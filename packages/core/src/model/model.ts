@@ -23,7 +23,12 @@ export interface ModelMaterial {
   glow?: number;
   /** Default 1. */
   opacity?: number;
-  /** A picture (asset-pipeline/models/surfaces) repeated over the surface; size: the metres one repeat covers. */
+  /** Seen from behind too: for outside models made of thin sheets. Costs more to draw. */
+  bothSides?: boolean;
+  /**
+   * A picture (asset-pipeline/models/surfaces) repeated over the surface; size: the metres one
+   * repeat covers. A mesh part places it as its own file does, whatever the size.
+   */
   texture?: { file: string; size: number };
 }
 
@@ -59,6 +64,11 @@ interface PartBase {
   mirror?: 'x' | 'z' | 'xz';
   /** Only in the high, or only in the low detail model (a plain stand-in). Default both. */
   detail?: 'high' | 'low';
+  /**
+   * It turns with this control of the wing part (on its side of the middle): an outside model's
+   * aileron, on the hinge of a wing that may itself be seen by nobody.
+   */
+  moves?: WingControl['kind'];
   /** Default by everyone. On a group, for all in it that do not say otherwise. */
   seen?: PartSeen;
   /** Can be hit: gives the collision boxes. On a group, one box round all of it. */
@@ -131,10 +141,15 @@ export interface LoftSection {
 }
 /** A body through sections along z, in order from the front to the back or the other way. */
 export interface LoftPart extends PartBase, Painted { shape: 'loft'; sections: LoftSection[] }
+/**
+ * A piece of an outside model (source.file), fitted into a box of this size round its origin. All
+ * that is measured or hit takes it as that box, so core needs no file for it.
+ */
+export interface MeshPart extends PartBase, Painted { shape: 'mesh'; piece: string; size: Vec3 }
 /** Parts that move and turn together. */
 export interface GroupPart extends PartBase { shape: 'group'; parts: ModelPart[] }
 
-export type ShapePart = BoxPart | CylinderPart | SpherePart | TubePart | PlatePart | LathePart | WingPart | LoftPart;
+export type ShapePart = BoxPart | CylinderPart | SpherePart | TubePart | PlatePart | LathePart | WingPart | LoftPart | MeshPart;
 export type ModelPart = ShapePart | GroupPart;
 
 /**
@@ -154,6 +169,8 @@ export interface ModelSource {
   url?: string;
   /** CC BY: the credit to show, as the licence asks (title, author, licence). */
   credit?: string;
+  /** The outside .glb its mesh parts come from, in asset-pipeline/models/imported. */
+  file?: string;
 }
 
 /** For a model that can be placed on a map: what the catalogue (props.ts) needs besides its shape. */
@@ -222,7 +239,7 @@ const BASE: Fields = {
   id: need(isId), shape: need(isText), at: may(isVec3), heading: may(isNumber), pitch: may(isNumber), roll: may(isNumber),
   repeat: may((v) => isObject(v) && Object.keys(v).length === 2 && Number.isInteger(v.count) && isPositive(v.count) && v.count <= MAX_REPEAT && isVec3(v.step)),
   mirror: may(oneOf('x', 'z', 'xz')), detail: may(oneOf('high', 'low')), solid: may(isBool),
-  role: may(oneOf(...PART_ROLES)), seen: may(oneOf(...PART_SEEN)),
+  role: may(oneOf(...PART_ROLES)), seen: may(oneOf(...PART_SEEN)), moves: may(oneOf(...CONTROL_KINDS)),
 };
 const PAINTED: Fields = { ...BASE, material: need((v) => isText(v) || listOf(isText, 1)(v)), mass: may(isPositive) };
 const SHAPES: Record<ModelPart['shape'], Fields> = {
@@ -240,6 +257,7 @@ const SHAPES: Record<ModelPart['shape'], Fields> = {
     airfoil: need((v) => isText(v) && Object.hasOwn(AIRFOILS, v)), thicknessRatio: may((v) => isPositive(v) && v <= 0.5), controls: may(listOf(isObject, 1)),
   },
   loft: { ...PAINTED, sections: need(listOf(isObject, 2)) },
+  mesh: { ...PAINTED, piece: need(isText), size: need((v) => isVec3(v) && v.every(isPositive)) },
   group: { ...BASE, parts: need(listOf(isObject, 1)) },
 };
 const CONTROL: Fields = {
@@ -265,11 +283,11 @@ const AIRCRAFT_BLOCK: Record<string, Fields> = {
   spoilers: { lift: may(isShare), drag: may(isNumber) },
 };
 const MATERIAL: Fields = {
-  colour: need((v) => isText(v) && /^#[0-9a-f]{6}$/i.test(v)), rough: may(isShare), metal: may(isShare), glow: may(isShare), opacity: may(isShare),
+  colour: need((v) => isText(v) && /^#[0-9a-f]{6}$/i.test(v)), rough: may(isShare), metal: may(isShare), glow: may(isShare), opacity: may(isShare), bothSides: may(isBool),
   texture: may((v) => isObject(v) && Object.keys(v).length === 2 && isPicture(v.file) && isPositive(v.size)),
 };
 const SOURCE: Fields = {
-  origin: need(oneOf(...MODEL_ORIGINS)), licence: need(oneOf(...MODEL_LICENCES)), author: may(isText), url: may(isText), credit: may(isText),
+  origin: need(oneOf(...MODEL_ORIGINS)), licence: need(oneOf(...MODEL_LICENCES)), author: may(isText), url: may(isText), credit: may(isText), file: may((v) => isText(v) && /^[A-Za-z]\w*\.glb$/.test(v)),
 };
 const PLACING: Fields = { surface: need(oneOf('grass', 'asphalt', 'concrete', 'water', 'tree')), stretch: may(isBool) };
 const MODEL: Fields = {
@@ -363,7 +381,10 @@ export function parseModel(json: unknown): Model {
     if (isObject(m)) check(m, MATERIAL, `materials.${name}.`);
     else problems.push(`materials.${name}`);
   }
-  if (isObject(json.source)) check(json.source, SOURCE, 'source.');
+  if (isObject(json.source)) {
+    check(json.source, SOURCE, 'source.');
+    if ((json.source.licence === 'CC-BY-3.0' || json.source.licence === 'CC-BY-4.0') && !json.source.credit) problems.push('source.credit: its licence asks for one');
+  }
   if (isObject(json.placing)) check(json.placing, PLACING, 'placing.');
   if (isObject(json.aircraft)) {
     for (const [path, fields] of Object.entries(AIRCRAFT_BLOCK)) {
@@ -374,6 +395,8 @@ export function parseModel(json: unknown): Model {
     if (isObject(motor) && !motor.piston && !(motor.kv && motor.resistance && battery)) problems.push('aircraft.motor: needs kv, resistance and a battery, or piston');
   }
 
+  /** The controls the wings have, and the parts that move with one. */
+  const controls = new Set<unknown>(), movers: { where: string; moves: unknown }[] = [];
   const checkParts = (list: readonly unknown[], group: string, inSolid: boolean) => {
     const ids = new Set<unknown>();
     list.forEach((p, i) => {
@@ -389,6 +412,9 @@ export function parseModel(json: unknown): Model {
         inner.list.forEach((v, k) => { if (isObject(v) && !check(v, inner.fields, `${where}.${inner.name}[${k}].`)) sound = false; });
       }
       if ((p.seen === 'pilot' || p.seen === 'outside') && ['wing', 'stabiliser', 'fin', 'propeller'].includes(p.role as string)) problems.push(`${where}.seen: wings, tails and propellers are seen by everyone`);
+      if (p.shape === 'wing' && Array.isArray(p.controls)) for (const c of p.controls) if (isObject(c)) controls.add(c.kind);
+      if (p.moves !== undefined) movers.push({ where, moves: p.moves });
+      if (p.shape === 'mesh' && !(isObject(json.source) && json.source.file)) problems.push(`${where}.piece: the model has no source.file`);
       if (inSolid && p.solid) problems.push(`${where}.solid: its group is solid already`);
       if (p.shape === 'group') {
         if (Array.isArray(p.parts)) checkParts(p.parts, `${where}/`, inSolid || p.solid === true);
@@ -396,6 +422,7 @@ export function parseModel(json: unknown): Model {
     });
   };
   if (Array.isArray(json.parts)) checkParts(json.parts, '', false);
+  for (const m of movers) if (!controls.has(m.moves)) problems.push(`${m.where}.moves: no wing has a control ${String(m.moves)}`);
   if (problems.length) throw new ModelError(problems);
   return json as unknown as Model;
 }

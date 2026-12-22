@@ -55,6 +55,7 @@ function rename(e: Event) {
       <label v-for="(base, k) in SHARES" :key="k">{{ tm.look[k] }}: {{ look[k] ?? base }}
         <input type="range" min="0" max="1" step="0.05" :value="look[k] ?? base" @input="emit('preview', share(k, $event))" @change="emit('change', share(k, $event))">
       </label>
+      <label class="check" :title="tm.tips.bothSides"><input type="checkbox" :checked="look.bothSides" @change="emit('change', patched({ bothSides: ($event.target as HTMLInputElement).checked || undefined }))">{{ tm.look.bothSides }}</label>
       <label :title="tm.tips.texture">{{ tm.look.texture }}
         <select :value="look.texture?.file ?? ''" @change="setTexture(valueOf($event))">
           <option value="">{{ tm.look.noTexture }}</option>

@@ -1,4 +1,6 @@
 // A made-up small-town airfield for training: two strips, hangars, and a roof to land on.
+import objects from './data/maps/town/objects.json' with { type: 'json' };
+import { parseMapObjects } from './props.ts';
 import { HILLS, PERIMETER, scatterTrees, type FieldMap, type Structure } from './map.ts';
 
 /**
@@ -40,6 +42,7 @@ const HOUSES: Structure[] = ([[166, 96, 0.1], [194, 96, -0.15], [165, 118, 1.6],
 
 export const TOWN_AIRFIELD: FieldMap = {
   id: 'town',
+  objects: parseMapObjects(objects),
   perimeter: PERIMETER,
   start: [0, 0, -40],
   startHeading: 0,
@@ -66,7 +69,7 @@ export const TOWN_AIRFIELD: FieldMap = {
     { x: -38, z: 10, halfX: 25, halfZ: 65 }, // lounge, RC aprons and small hangars
     { x: 180, z: 94, halfX: 6, halfZ: 14 }, // where drones start, and their pilot
     ...HOUSES.map(({ x, z, heading }) => ({ x, z, halfX: 7, halfZ: 8, heading })),
-  ]),
+  ]).filter(({ x, z }) => x < -154 || x > -32 || z < 83 || z > 170), // keep the rest of town's tree layout
   structures: [...AIRFIELD, ...HOUSES],
   // A windsock in its segmented circle west of the main runway, in sight of both pilots' spots.
   airportMeta: { windsock: { x: 45, z: -100, segmentedCircle: true } },

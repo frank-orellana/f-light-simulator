@@ -52,7 +52,8 @@ A small format of our own, like an SVG in 3D. The types and what each field mean
 - **Shapes:** `box`, `cylinder` (also cones and tapers), `sphere`, `tube` (a bar along a path),
   `plate` (a flat outline with a thickness: signs, side panels), `lathe` (an outline turned about
   y: tyres, bowls), `wing` (one side of a wing or tail, with its control surfaces), `loft` (a body
-  through rounded sections) and `group` (parts that move together).
+  through rounded sections), `mesh` (a piece of an outside model, "Importing models") and `group`
+  (parts that move together).
 - **`mirror` and `repeat`** keep pairs and rows as one part: changing one rung changes them all.
 - **Ids are stable.** The editor, undo and agents name a part by its id, `railing/post` in a group.
 - **Solid parts make the collision boxes**, the only shape the physics knows: a box gives itself, a
@@ -71,6 +72,7 @@ A small format of our own, like an SVG in 3D. The types and what each field mean
 |---|---|---|
 | Colour, shine, metal, glow, see-through | A material, per part | Built |
 | Several colours on one object | A material per part, per side of a box (`faces`), or in turn along a repeat (a red and white kerb) | Built |
+| Seen from both sides | A material's `bothSides`, for outside models of thin sheets that vanish from behind | Built |
 | Pattern pictures: wood, tread plate, asphalt | A material's `texture`, repeated every so many metres; no stretching when a part is resized | Built. Put the picture in `apps/tools/asset-pipeline/models/surfaces` (its README says which) |
 | Stickers: numbers, logos, stripes across parts | A picture projected on the parts it touches | Later, in the editor |
 | Free painting with a brush | One picture for the whole model, each surface with its own area in it, laid out by the tool | Later. Resizing a part after painting stretches its paint, so paint last |
@@ -229,17 +231,29 @@ scenery, need little more than a path (`RoadPiece`).
 
 ## Importing models
 
-A glTF from outside comes in as parts of the shape `mesh`, each naming a piece of the file (later
-version). Then it can be:
+In the editor, "Bring in an outside model": a `.glb`, its new name, its longest side in metres, where
+it came from and its licence (RACING.md lists the sources allowed). Then name its parts, paint and
+place them, and save. Other formats (OBJ, FBX, `.gltf` with files beside it) go through Blender first.
 
-- **named, grouped, coloured, placed, turned, scaled**, and given solid boxes and low detail;
-- **given roles** ("this is the left aileron"), and measured as an aircraft like any other;
-- **not reshaped inside**: "make the tube thicker" needs our own parts. A mesh in one piece must be
-  cut first, by picking its triangles here or in Blender. Pieces can be replaced by our own shapes
-  one at a time.
-
-Its author, page, licence and credit are kept in `source` (RACING.md lists the sources allowed).
-Other formats (OBJ, FBX) are converted to glTF first.
+- **Each piece becomes a part** of the shape `mesh`: one per object and material in the file, by the
+  names it has there, all in the group `imported`. `piece` names it; `size` is the box it fills, so
+  it is moved, turned, mirrored and stretched like a box.
+- **Measured and hit as that box.** Core never reads the file: collision boxes, balance and flight
+  data take a `mesh` part as its box. Solid boxes of a better shape are parts of our own, `seen`
+  by `never`. A propeller measures as its box's diagonal: use our own blades where that matters.
+- **As an aircraft:** put our own `wing` parts, with roles and controls, where its wings are, seen by
+  `never`: the flight data comes from them. Then give its ailerons, elevator and rudder `moves`, and
+  they turn on those hinges. A control that is not a piece of its own in the file cannot move.
+- **Not reshaped inside**: "make the tube thicker" needs our own parts. A mesh in one piece must be
+  cut first, in Blender for now. Pieces can be replaced by our own shapes one at a time.
+- **Low detail** is the same shape unless parts say otherwise (`detail`): give it plain stand-ins.
+- **Refused, saying why:** over 50,000 triangles, a picture over 1 MB, compressed files (Draco,
+  meshopt), CC BY without a title, author and page. Bones and animation are left out.
+- **Files:** the outside file as it came in `apps/tools/asset-pipeline/models/imported/<id>.glb`
+  (`source.file`), its pictures in `surfaces/<id>-1.png`; commit them with the model. They are
+  written when it is brought in, so delete them if you don't save it. Reader: `readGlb.ts`.
+- **In the game**, objects on maps that have such parts load their `.glb` (boxes until then);
+  our own shapes are drawn from the model file.
 
 ## What it is not for
 
@@ -260,6 +274,6 @@ building more.
 2. **The build** (done 2026-12-22): `pnpm models` writes their `.glb` files too, high and low, with textures.
 3. **Editor** (done 2026-12-22): open, pick, move, turn, resize, colour, undo, save.
 4. **Agent tools:** the MCP server, tried on a playground slide made by Frank and an agent together.
-5. **The Cadet proof** (done 2026-12-22, "Aircraft" above). Next: the switch, or importing
-   (`mesh` parts). Frank picks which first.
+5. **The Cadet proof** (done 2026-12-22, "Aircraft" above). Next: the switch.
+   Importing outside models is done too ("Importing models").
 6. **More models:** swings, climbing frame, container, tunnel, ramp. Stickers and painting.

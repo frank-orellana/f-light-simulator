@@ -6,29 +6,33 @@
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
 import { History } from '@f-light/core/editor/history';
 import {
-  addPart, duplicatePart, groupPart, newModel, partAt, partPaths, posePart, removePart, resizePart, updatePart, type PartPatch,
+  addPart, duplicatePart, groupPart, newModel, partAt, partPaths, posePart, removePart, resizePart, updatePart, type MadeShape, type PartPatch,
 } from '@f-light/core/model/edits';
 import { measureAirplane } from '@f-light/core/model/aircraft';
-import { modelMeshes, type Detail } from '@f-light/core/model/mesh';
-import { ModelError, parseModel, type Model, type ModelPlacing, type ShapePart } from '@f-light/core/model/model';
+import { modelMeshes, type Detail, type Pieces } from '@f-light/core/model/mesh';
+import { ModelError, parseModel, type Model, type ModelPlacing } from '@f-light/core/model/model';
 import { MODEL_ID, modelToJson } from '@f-light/core/model/modelJson';
 import { modelBounds } from '@f-light/core/model/solids';
 import { setLanguage, t } from './i18n';
+import ImportPanel from './ImportPanel.vue';
 import MaterialsPanel from './MaterialsPanel.vue';
 import { createModelView, type HandleChange, type HandleMode, type ModelView, type ViewOptions } from './modelView';
-import { loadModels, loadSurfaces, onModelsChanged, saveModel } from './modelsServer';
+import { importModel, loadModels, loadPieces, loadSurfaces, onModelsChanged, saveModel } from './modelsServer';
 import PartPanel from './PartPanel.vue';
 
 setLanguage(null);
 const tm = computed(() => t.model);
 const tb = computed(() => t.builder);
 
-const SHAPES: ShapePart['shape'][] = ['box', 'cylinder', 'sphere', 'tube', 'plate', 'lathe', 'wing', 'loft'];
+const SHAPES: MadeShape[] = ['box', 'cylinder', 'sphere', 'tube', 'plate', 'lathe', 'wing', 'loft'];
 const canvas = ref<HTMLCanvasElement>();
 let view: ModelView | undefined;
 
 const models = shallowRef<Model[]>([]);
 const surfaces = ref<string[]>([]);
+/** The outside file the open model is made from, and what is in it. */
+let piecesFile: string | undefined;
+const pieces = shallowRef<Pieces>();
 const edits = new History(newModel('new'));
 /** The model kept; while something is dragged, the view alone shows what it would be (preview). */
 const model = shallowRef<Model>(edits.value);
@@ -51,7 +55,7 @@ const part = computed(() => (picked.value === null ? undefined : partAt(model.va
 const rows = computed(() => partPaths(model.value.parts).map((path) => ({ path, part: partAt(model.value.parts, path)!, depth: path.split('/').length - 1 })));
 const textOf = (e: unknown) => (e instanceof ModelError ? e.problems.join('; ') : e instanceof Error ? e.message : String(e));
 
-const count = (detail: Detail) => (modelMeshes(model.value, detail).reduce((n, m) => n + m.indices.length, 0) / 3).toLocaleString();
+const count = (detail: Detail) => (modelMeshes(model.value, detail, pieces.value).reduce((n, m) => n + m.indices.length, 0) / 3).toLocaleString();
 const triangles = computed(() => tm.value.triangles(count('high'), count('low')));
 const size = computed(() => {
   const { min, max } = modelBounds(model.value);
@@ -124,7 +128,7 @@ function pick(path: string | null) {
 const undo = () => show(edits.undo());
 const redo = () => show(edits.redo());
 
-function add(shape: ShapePart['shape']) {
+function add(shape: MadeShape) {
   const path = picked.value ?? '';
   const res = addPart(edits.value, shape, part.value?.shape === 'group' ? path : path.split('/').slice(0, -1).join('/'));
   edit(res.model, res.path);
@@ -179,6 +183,25 @@ function setOption(change: Partial<ViewOptions>) {
 
 // ---- Files ----
 
+/** Until they are here, or if they cannot be read, mesh parts show as boxes. */
+async function readPieces({ source: { file } }: Model) {
+  if (file === piecesFile) return;
+  piecesFile = file;
+  const take = (got: Pieces | undefined) => {
+    if (file !== piecesFile) return; // another model was opened meanwhile
+    pieces.value = got;
+    view?.setPieces(got);
+    view?.show(model.value);
+  };
+  take(undefined);
+  if (!file) return;
+  try {
+    take(await loadPieces(file));
+  } catch (e) {
+    piecesFile = undefined;
+    message.value = tm.value.loadFailed(textOf(e));
+  }
+}
 function start(next: Model, onDisk: boolean) {
   pick(null);
   conflict.value = null;
@@ -187,6 +210,7 @@ function start(next: Model, onDisk: boolean) {
   if (options.value.seat) setOption({ seat: false });
   show(next);
   view?.frame();
+  readPieces(next).catch(console.error);
   const url = new URL(location.href);
   url.searchParams.set('model', next.id);
   window.history.replaceState(null, '', url);
@@ -206,6 +230,22 @@ function create() {
   message.value = '';
   newId.value = '';
   start(newModel(id), false);
+}
+async function bringIn(id: string, file: File, about: Record<string, string>) {
+  if (busy.value || (dirty.value && !confirm(tb.value.leave))) return;
+  busy.value = true;
+  message.value = tm.value.importing;
+  try {
+    const next = await importModel(id, file, about);
+    surfaces.value = await loadSurfaces();
+    start(next, false);
+    message.value = tm.value.imported;
+  } catch (e) {
+    const why = textOf(e), known: Record<string, string> = { id: tm.value.newModelId, taken: tm.value.idTaken, credit: tm.value.creditNeeded };
+    message.value = tm.value.importFailed(Object.hasOwn(known, why) ? known[why] : why);
+  } finally {
+    busy.value = false;
+  }
 }
 async function load() {
   const read = await loadModels();
@@ -373,6 +413,7 @@ onBeforeUnmount(() => {
         <label>{{ tm.newModelId }}<input v-model="newId" placeholder="slide" spellcheck="false" @keydown.enter="create"></label>
         <button :title="tm.tips.newModel" @click="create">{{ tm.newModel }}</button>
       </section>
+      <ImportPanel :busy="busy" @bring="bringIn" />
     </aside>
 
     <main class="view">

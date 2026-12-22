@@ -25,6 +25,21 @@ aside { overflow: auto; padding: 8px; background: #101820; }
   .left, .right { border: 0; border-top: 1px solid #2c3d4e; }
 }
 canvas { display: block; width: 100%; height: 100%; outline: none; touch-action: none; }
+.compass {
+  position: absolute; top: 12px; right: 12px; display: grid; justify-items: center; gap: 3px;
+  color: #f4f8ff; font-variant-numeric: tabular-nums; pointer-events: none;
+}
+.compass-dial {
+  position: relative; width: 56px; height: 56px; border-radius: 50%;
+  border: 1px solid #a9bbc9; background: #111c27d9;
+}
+.compass-needle { position: absolute; inset: 0; display: flex; justify-content: center; }
+.compass-needle b { height: 17px; color: #ffb36b; }
+.compass-needle::after {
+  position: absolute; top: 18px; content: ''; border: 5px solid transparent;
+  border-bottom: 10px solid #ffb36b; border-top: 0;
+}
+.compass > span { padding: 0 5px; border-radius: 4px; background: #111c27d9; }
 .help {
   position: absolute; left: 8px; bottom: 8px; right: 8px; margin: 0; padding: 4px 8px; border-radius: 6px;
   background: #0009; color: #cfdbe6; font-size: 12px; pointer-events: none;

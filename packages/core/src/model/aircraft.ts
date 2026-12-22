@@ -2,7 +2,7 @@
 // places from the parts by their roles, the balance and inertia from their masses, and what a
 // shape cannot tell from the file's aircraft block.
 import type { AirplaneSpec, ControlSurface } from '../airplane.ts';
-import { REST_DEPTH } from '../contacts.ts';
+import { REST_DEPTH } from '../rigidBody.ts';
 import { cross, dot, type Vec3 } from '../math.ts';
 import { modelMeshes, type PartMesh } from './mesh.ts';
 import { ModelError, type Model, type ModelPart, type PartRole, type WingControl, type WingPart } from './model.ts';
