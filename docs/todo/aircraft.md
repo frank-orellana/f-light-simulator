@@ -57,7 +57,7 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
           - [ ] 5. VR: banner board, fade, card placed by the aircraft, haptics and glow on the
                 real remote; the remotes' text guide removed. Done: the card by the aircraft in
                 the chase, the banner as the card's head, no readouts. Still to do: the banner's
-                own board, the fade, haptics, the glow, removing the text guide.
+                own board, the glow, removing the text guide. The fade and the haptics are in.
           - [ ] 6. VR: the 3D remote picture.
           - [P] 7. VR comfort chase (`cameras.ts` seat): follows without turning, cuts behind after 60°. Frank tries it.
           - [x] 8. Content: `rc-plane-controller` as the screenplay, en and es (played through in a test).

@@ -9,6 +9,7 @@ import { SEED_DB } from '@f-light/core/controllers/seed';
 import { CONTROL_NAMES, InputArbiter, readControls, type Binding, type ControlName, type Controls, type InputName, type Mapping, type SourceReading, type StickMode, type SwitchSteps } from '@f-light/core/input';
 import { mappingInMode, type Profile } from '@f-light/core/profile';
 import { knownFor } from './knownControllers';
+import { buzz, type Buzz, type HapticPad } from './haptics';
 import type { InputSource } from './sources';
 import { readXrRemotes, throttleOnTrigger, type XrRemote } from './xrRead';
 
@@ -50,11 +51,18 @@ export function createXrRemotes(profile: () => Profile, testDefaults: () => bool
   const source: InputSource & {
     attach(s: XRSession): void;
     detach(): void;
+    /** Vibrates one hand's remote, or both. */
+    buzz(kind: Buzz, hand?: XrRemote['hand']): void;
     /** Which hand's input flies control, and how (for the lesson's arrow on that remote). */
     bindings(control: InputName): { hand: XrRemote['hand']; binding: Binding }[];
   } = {
     attach(s) { session = s; },
     detach() { session = null; xrRemotes.value = []; arbiter.reset(); steps.clear(); },
+    buzz(kind, hand) {
+      for (const s of session?.inputSources ?? []) {
+        if (!hand || s.handedness === hand) buzz(s.gamepad as HapticPad | undefined, kind);
+      }
+    },
     read(): Controls | null {
       if (!session) return null;
       const remotes = readXrRemotes(session);

@@ -115,6 +115,8 @@ export interface Renderer {
   recentreVr(): void;
   /** In VR: the readouts, alert and menu to show (xrPanels.ts), from the next frame drawn. */
   setVrPanels(frame: VrPanelsFrame): void;
+  /** In VR: the hand carrying a board, as last drawn; null when none. */
+  vrCarrying(): XRHandedness | null;
   /** In VR: whether the player has moved a board, and all of them back to their own places. */
   vrBoardsMoved(): boolean;
   putVrBoardsBack(): void;
@@ -892,6 +894,10 @@ export function startRenderer(
     },
     setVrPanels(frame) {
       vrPanelsFrame = frame;
+    },
+    vrCarrying() {
+      const ray = vrPanels?.carrying() ?? null;
+      return ray === null ? null : vrInput?.controllers[ray]?.inputSource.handedness ?? null;
     },
     vrBoardsMoved: () => vrPanels?.moved() ?? false,
     putVrBoardsBack: () => vrPanels?.putBack(),

@@ -659,6 +659,8 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
       lasers.forEach((mesh, i) => { if (i >= rays.length || (!frame.menu && !aiming.has(i))) mesh.setEnabled(false); });
       return pointed;
     },
+    /** The ray (a remote) carrying a board, or null. */
+    carrying: () => drag?.ray ?? null,
     /** Whether the player has moved any board. */
     moved: () => Object.keys(places).length > 0,
     /** Every board back to its own place, and none kept. */

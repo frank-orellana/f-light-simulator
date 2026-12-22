@@ -188,10 +188,15 @@ export function useGamepad(profile: Ref<Profile>) {
     },
   };
 
+  /** The controller flying: the one whose stick moved last, as last read. */
+  const flown = () => gamepads.find((g) => arbiter.active === `pad-${g.index}`);
+  /** The selected one, set up or not. */
+  const selectedPad = () => gamepads.find((g) => g.index === pad.value?.index);
+
   const select = (index: number) => {
     selected.value = index;
     arbiter.claim(`pad-${index}`);
   };
 
-  return { pad, pads: list, select, active, config, mapping, name, source, known };
+  return { pad, pads: list, select, active, config, mapping, name, source, known, flown, selectedPad };
 }

@@ -313,6 +313,8 @@ export const en = {
   restartInPlace: 'After a crash, restart where it happened',
   debugPanel: 'Debug (?debug=1)',
   realBattery: 'Battery and fuel run down',
+  vibration: 'Controller vibration',
+  vibrationNote: 'Gamepads and VR remotes vibrate at gates, crashes and lesson steps, if the controller and the browser can.',
   mouseFlight: 'Fly with the mouse',
   mouseFlightNote: 'On a computer, where the pointer is from the middle of the screen is where the stick is: right and left roll, up pushes the nose down, down pulls it up. Holding a mouse button down pauses it, so the on-screen sticks and buttons still work.',
   skipControlsIntro: 'Skip meeting the controls in lessons',

@@ -307,6 +307,8 @@ export const es: Messages = {
   restartInPlace: 'Tras un choque, reiniciar donde ocurrió',
   debugPanel: 'Depuración (?debug=1)',
   realBattery: 'La batería y el combustible se gastan',
+  vibration: 'Vibración del mando',
+  vibrationNote: 'Los mandos y los controles de RV vibran al pasar puertas, al estrellarte y en los pasos de las lecciones, si el mando y el navegador lo permiten.',
   mouseFlight: 'Volar con el ratón',
   mouseFlightNote: 'En un ordenador, la posición del puntero respecto al centro de la pantalla es la del stick: derecha e izquierda alabean, arriba baja el morro y abajo lo sube. Con un botón del ratón pulsado se detiene, para que los sticks y botones en pantalla sigan funcionando.',
   skipControlsIntro: 'Saltar la presentación de los mandos en las lecciones',

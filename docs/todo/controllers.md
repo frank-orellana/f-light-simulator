@@ -31,6 +31,12 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
             straight into shipped.json on 2026-12-18, not from the dev screen.
             - [ ] Confirm its layout in Firefox with a real pad.
             - [ ] Ship it on the dev screen too, or the next `pnpm controllers:export` drops it.
+      - [P] Vibration (Frank, 2026-12-22): `input/haptics.ts`, on any controller whose browser offers
+            it (`pulse` or `playEffect`); gates, laps, countdowns, crashes, lesson steps, boards moved
+            in VR; a switch in Settings. Tried with recorded calls only. Feel it and tune the strengths on:
+            - [ ] Quest 3 remotes.
+            - [ ] An Xbox controller.
+            - [ ] Switch Pro and Joy-Cons over Bluetooth, in Chrome.
       - [ ] Upload an image for each controller.
       - [ ] Show known issues to players. The setup already lists the open ones for the
         controller, browser and system (`openIssues`), but only those marked shipped reach the

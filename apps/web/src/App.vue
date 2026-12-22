@@ -49,6 +49,7 @@ import { fetchSession, linkTelemetryInstall, type AccountUser } from './platform
 import { loadGhost, saveGhost } from './platform/ghostStore';
 import { localGameAccount } from './platform/gameAccount';
 import { useGamepad } from './input/gamepad';
+import { buzz, type Buzz } from './input/haptics';
 import { createKeyboard } from './input/keyboard';
 import { createMouse } from './input/mouse';
 import Checklist from './ui/Checklist.vue';
@@ -161,7 +162,7 @@ const startMenuUp = computed(() => loaded.value && !flying.value && !editingLayo
 
 const {
   pad, pads, select: selectPad, active: padActive, config: padConfig, mapping, name: padName, source: padSource,
-  known: padKnown,
+  known: padKnown, flown: flownPad, selectedPad,
 } = useGamepad(profile);
 // That controller went away: its setup closes. One connecting while the setup waits for it opens it.
 watch(() => pad.value?.id, (id, was) => { if (was && id !== was) calibrating.value = false; });
@@ -286,6 +287,7 @@ async function startVr() {
     inVr.value = true;
     showVrPadTip();
     vrStickWasPad = null;
+    vrCarried = null;
     vrWithPad.value = false; // the first frame says (stepVrPanels)
     // With a gamepad or a radio set up the remotes may be asleep: their guide waits for a visit without.
     if (!profile.value.vrGuideSeen && !padActive.value) openVrGuide();
@@ -576,6 +578,24 @@ function vrCue(): VrLine | undefined {
   if (!cue || !text) return undefined;
   return { text: cue.dir ? `${text} ${cue.dir}` : text, tone: cue.tone === 'ok' ? 'ok' : cue.tone === 'warn' ? 'bad' : 'plain' };
 }
+/** The hand carrying a board, and the lesson's step whose remote was last pointed out by a buzz. */
+let vrCarried: XRHandedness | null = null, vrShownStep = '';
+/** In VR a remote is felt as it takes or lets go of a board, and once as a lesson's step asks for it. */
+function buzzVrRemotes(cues: readonly VrRemoteCue[] | undefined) {
+  if (!profile.value.vibration) return;
+  const carrying = renderer!.vrCarrying();
+  if (carrying !== vrCarried) xrSource.buzz('touch', carrying ?? vrCarried!);
+  vrCarried = carrying;
+  const s = trainingSnapshot.value;
+  if (!s) vrShownStep = '';
+  // Not the rings' steering help: it changes hands all the time.
+  if (!s || !cues?.length || vrWithPad.value || !(s.controlHint || showingPause.value)) return;
+  const hands = [...new Set(cues.map((cue) => cue.hand))];
+  const step = `${s.stepIndex} ${hands}`;
+  if (step === vrShownStep) return;
+  vrShownStep = step;
+  for (const hand of hands) xrSource.buzz('show', hand);
+}
 function chooseVr(item: VrItem) {
   if (item === 'leave') { (vr?.exit())?.catch(reportAsyncError); return; }
   if (item === 'next') { startNextLesson(trainingSnapshot.value!.nextTutorialId!); return; }
@@ -651,6 +671,7 @@ function stepVrPanels(input: Controls) {
   }
   const paused = !flying.value;
   const card = vrLesson() ?? vrRace();
+  buzzVrRemotes(paused ? undefined : card?.remotes?.cues);
   const drone = open ? undefined : vrDroneOsd();
   renderer.setVrPanels({
     rows: drone || lessonMinimal.value ? [] : flightRows(profile.value.osd, status, controls),
@@ -673,6 +694,23 @@ function stepVrPanels(input: Controls) {
 // The mouse flies only while its setting is on and a flight is under way (not in the menus).
 const mouse = createMouse(() => profile.value.mouseFlight && flying.value && !settingsOpen.value && !editingLayout.value);
 const inputs = createInputs([keyboard, touch.source, padSource, xrSource, mouse]);
+/** A gamepad moved last of all the inputs: still so after a reset, which forgets who moved. */
+let padFlying = false;
+function notePadFlying() {
+  if (inputs.isActive(padSource)) padFlying = true;
+  else if ([keyboard, touch.source, xrSource, mouse].some((source) => inputs.isActive(source))) padFlying = false;
+}
+/** Vibrates what the player flies with, if it can: the remotes in VR, or the gamepad flying (not one lying on the desk). */
+function feel(kind: Buzz) {
+  if (!profile.value.vibration) return;
+  if (inVr.value && !vrWithPad.value) xrSource.buzz(kind);
+  else if (padFlying || inVr.value) buzz(flownPad(), kind);
+}
+/** A race's or mission's event, heard and felt. */
+function signal(cue: 'gate' | 'missed' | 'lap' | 'best' | 'finish' | 'count' | 'go') {
+  sound.play(cue, profile.value.soundVolume);
+  feel(cue);
+}
 /** A controller (gamepad, radio, headset remotes) is the active input: its chip shows in flight. */
 const controllerActive = ref(false);
 
@@ -839,10 +877,14 @@ function startTraining(choice: FlightChoice): boolean {
       if (!trainingUserChangedView && stepView !== lastLessonStepView) {
         setTrainingView(stepView);
       }
+    } else if (e.type === 'gate_passed') {
+      feel('gate');
     } else if (e.type === 'step_completed') {
+      feel('step');
       profile.value.progress = recordTutorialStep(profile.value.progress, lesson.id, e.stepIndex + 1);
       save();
     } else if (e.type === 'lesson_completed') {
+      feel(e.grade.passed ? 'finish' : 'missed');
       reportLessonEnd({ steps: lesson.steps.length, attempts: e.attempts, elapsed: e.elapsed });
       if (e.grade.passed) {
         const res = recordTutorialCompletion(profile.value.progress, lesson.id, {
@@ -1028,7 +1070,7 @@ function toGrid(runner: RaceRunner) {
   lapRecorder.clear();
   raceGhost = loadGhost(raceRecordKey());
   raceSnapshot.value = runner.snapshot(RACER, session.sim.time);
-  if (raceSnapshot.value.countdown) sound.play('count', profile.value.soundVolume);
+  if (raceSnapshot.value.countdown) signal('count');
 }
 
 /** Starts the chosen race on the loaded map; false (and no race) when the choice is not one. */
@@ -1045,7 +1087,7 @@ function startRace(choice: FlightChoice): boolean {
     if (e.id !== RACER) return;
     const cue = e.type === 'gate' ? 'gate' : e.type === 'missed' ? 'missed' : e.type === 'go' ? 'go'
       : e.type === 'finish' ? 'finish' : e.type === 'lap' ? (e.best && e.lap! > 1 ? 'best' : 'lap') : undefined;
-    if (cue) sound.play(cue, profile.value.soundVolume);
+    if (cue) signal(cue);
     if (e.type === 'lap') endLap(e.lapTime!);
     if (e.type === 'finish') {
       recordRace({ time: runner.result(RACER) });
@@ -1142,7 +1184,7 @@ function startMission(choice: FlightChoice): boolean {
   runner.on((e) => {
     const cue = e.type === 'objective' ? 'gate' : e.type === 'complete' ? 'finish'
       : e.type === 'engineFailure' || e.type === 'failed' ? 'missed' : undefined;
-    if (cue) sound.play(cue, profile.value.soundVolume);
+    if (cue) signal(cue);
   });
   missionRunner = runner;
   missionSnapshot.value = runner.snapshot(session.sim.time);
@@ -1589,6 +1631,11 @@ function changeSoundVolume(volume: number) {
   profile.value.soundVolume = volume;
   save();
 }
+function changeVibration(on: boolean) {
+  profile.value.vibration = on;
+  save();
+  if (on) buzz(selectedPad(), 'gate'); // a try, in the hand
+}
 function changeMouseFlight(on: boolean) {
   profile.value.mouseFlight = on;
   save();
@@ -1884,6 +1931,7 @@ function frame(elapsed: number) {
   // Sources are read even when their controls are unused: the calibration screen shows them.
   const input = inputs.read(Math.min(elapsed, 0.1));
   controllerActive.value = inputs.isActive(padSource) || inputs.isActive(xrSource);
+  notePadFlying();
   // aux: undefined first, so aux controls no longer given (controller unplugged) are cleared.
   Object.assign(controls, { aux: undefined }, calibrating.value || !flying.value ? NEUTRAL : input);
   if (controls.aux?.flaps !== undefined && !flownFlaps.value) controls.aux = { ...controls.aux, flaps: undefined };
@@ -1944,7 +1992,7 @@ function frame(elapsed: number) {
     else if (running) raceRunner.update(time, RACER, at);
     movedByReset = false;
     const snap = raceRunner.snapshot(RACER, time);
-    if (snap.countdown && snap.countdown !== raceSnapshot.value?.countdown) sound.play('count', profile.value.soundVolume);
+    if (snap.countdown && snap.countdown !== raceSnapshot.value?.countdown) signal('count');
     raceSnapshot.value = snap;
     const lapRunning = snap.phase === 'racing' && snap.lapClock >= 0;
     if (lapRunning) lapRecorder.sample(snap.lapClock, session.aircraft.state.position, session.aircraft.state.orientation);
@@ -1989,6 +2037,7 @@ function frame(elapsed: number) {
   status.assist = session.aircraft.assist;
   status.assistBySwitch = session.status.assistBySwitch;
   status.speed = Math.hypot(...s.velocity);
+  if (s.crashed && !status.crashed && running) feel('crash');
   status.crashed = s.crashed;
   status.inWater = s.crashed && !!s.inWater;
   status.turtle = !!s.turtle;
@@ -2463,7 +2512,7 @@ onErrorCaptured((_err, instance) => {
     :devices="pads" :device-index="pad?.index" @select-controller="selectPad"
     @account-change="setSignedInAccount" @sync-account="syncingProfileStore.syncNow(profile)"
     @use-controller="useController" @delete-controller="deleteController" @import-controller="importController"
-    @close="settingsOpen = false" @language="changeLanguage" @telemetry="changeTelemetry" @restart-in-place="changeRestartInPlace" @race-guide="changeRaceGuide" @race-ghost="changeRaceGhost" @show-welcome="changeShowWelcome" @look-mode="changeLookMode" @real-battery="changeRealBattery" @skip-controls-intro="changeSkipControlsIntro" @lesson-stick-help="changeLessonStickHelp" @mouse-flight="changeMouseFlight" @sound-volume="changeSoundVolume"
+    @close="settingsOpen = false" @language="changeLanguage" @telemetry="changeTelemetry" @restart-in-place="changeRestartInPlace" @race-guide="changeRaceGuide" @race-ghost="changeRaceGhost" @show-welcome="changeShowWelcome" @look-mode="changeLookMode" @real-battery="changeRealBattery" @skip-controls-intro="changeSkipControlsIntro" @lesson-stick-help="changeLessonStickHelp" @vibration="changeVibration" @mouse-flight="changeMouseFlight" @sound-volume="changeSoundVolume"
     @touch="changeTouch" @calibrate="calibrating = true" @graphics="changeGraphics" @osd="changeOsd" @edit-layout="editLayout"
     @keys="changeKeys" @key-rates="changeKeyRates" @stick-mode="changeStickMode"
   />

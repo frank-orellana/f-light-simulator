@@ -470,7 +470,7 @@ Advice on Frank's notes (points to change or watch):
 - **Words are not needed for "pause and look"**: freezing the world while the controller is
   shown already does it.
 - **Sound and touch help more than words in VR**: a soft chime on each "Good!", and the remote
-  to use buzzes once when a beat shows it (WebXR `gamepad.hapticActuators[0].pulse`). A voice
+  to use buzzes once when a beat shows it (built: `input/haptics.ts`). A voice
   reading the big messages is the best guide of all (later; record or synthesise per language).
 
 ### The screenplay (RC airplane, `rc-plane-controller`)
