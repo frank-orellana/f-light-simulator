@@ -8,6 +8,7 @@ import type { Vec3 } from '../src/math.ts';
 import { checkTrack, type TrackCheck, type TrackProblem } from '../src/race/check.ts';
 import { parseTrack, type RaceTrack } from '../src/race/track.ts';
 import { TRACKS } from '../src/race/tracks.ts';
+import { boxStructure, objectBoxes, parseMapObjects } from '../src/props.ts';
 import { decodeTerrain } from '../src/terrain.ts';
 import { TOWN_AIRFIELD } from '../src/town.ts';
 
@@ -46,7 +47,11 @@ test('every track file and built-in track can be flown in course order on its ma
   const maps = new Map<string, FieldMap>();
   for (const t of tracks.values()) {
     if (!maps.has(t.map)) maps.set(t.map, loaded(t.map));
-    const check = checkTrack(t, maps.get(t.map)!);
+    const objects = new URL('../src/data/maps/' + t.map + '/objects.json', import.meta.url);
+    const structures = existsSync(objects)
+      ? objectBoxes(parseMapObjects(JSON.parse(readFileSync(objects, 'utf8')))).map(boxStructure)
+      : undefined;
+    const check = checkTrack(t, maps.get(t.map)!, { structures });
     assert.ok(check.ok, describe(t, check));
     assert.ok(check.fits.length > 0);
   }
@@ -170,6 +175,12 @@ test('the room under a deck counts like a gate opening', () => {
   const before = checkTrack(line(), OPEN).fits;
   assert.ok(check.fits.length < before.length);
   assert.ok(check.fits.every((id) => before.includes(id)));
+
+  // The same track goes under the low side of a banked deck.
+  const banked: Structure = { ...bridge, x: -2, top: 3, bottom: 2.6, roll: 0.3 };
+  const bankedCheck = checkTrack(line(), OPEN, { structures: [banked] });
+  const expected = 2.8 - 2 * Math.tan(0.3) - 0.2 / Math.cos(0.3);
+  assert.ok(Math.abs(bankedCheck.clearance - expected) < 1e-6, describe(line(), bankedCheck));
 
   // A gate under it taller than the room: its top is in the deck.
   const tall = line({ gates: [square('a', [0, 0, 10]), square('b', [0, 0, 25]), square('c', [0, 0, 70])] });

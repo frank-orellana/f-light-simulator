@@ -8,7 +8,7 @@ import { AIRCRAFT, isFlyable, offeredIn } from '../aircraft.ts';
 import { gateAxes, gateMiddle, gateCrossing, gateRegion, gateSolids, type Gate } from '../gates.ts';
 import { heightAt, insideField, type FieldMap, type Structure } from '../map.ts';
 import type { Vec3 } from '../math.ts';
-import { fieldWorld, insideStructure, topAt, touch } from '../world.ts';
+import { bottomAt, fieldWorld, insideStructure, topAt, touch } from '../world.ts';
 import { COUNTDOWN, RaceRunner, type RaceEvent } from './runner.ts';
 import { FIT_CLEARANCE, lapsToFly, trackOpening, type CourseStep, type RaceTrack } from './track.ts';
 
@@ -340,13 +340,14 @@ export function checkTrack(track: RaceTrack, map: FieldMap, options: TrackCheckO
   if (decks.length) {
     for (const p of samples(path)) {
       for (const d of decks) {
-        if (!(p[1] < d.bottom!) || Number.isNaN(topAt(d, p[0], p[2]))) continue;
+        const underside = bottomAt(d, p[0], p[2]);
+        if (!(p[1] < underside)) continue;
         let below = heightAt(field, p[0], p[2]);
         for (const o of field.structures) {
           const top = o === d ? NaN : topAt(o, p[0], p[2]);
           if (top <= p[1] && top > below) below = top;
         }
-        const room = d.bottom! - below;
+        const room = underside - below;
         if (room < clearance) { clearance = room; under = { s: d, at: [p[0], p[1], p[2]] }; }
       }
     }
