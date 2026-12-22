@@ -123,7 +123,7 @@ const boxP = vec3(), boxFrom = vec3();
 const bounds = [0, 0, 0], origin = [0, 0, 0], up = [0, 0, 0];
 
 /** The highest point of a turned box above x, z: where a vertical line leaves it; NaN if it misses. */
-function turnedTopAt(s: Structure, x: number, z: number): number {
+function turnedTopAt(s: Structure, x: number, z: number, underside = false): number {
   const t = turnedBox(s), { level } = t;
   const dx = x - t.c[0], dz = z - t.c[2];
   // The line (x, c.y + k, z) in the box's axes: origin + k * up.
@@ -140,7 +140,7 @@ function turnedTopAt(s: Structure, x: number, z: number): number {
     lo = Math.max(lo, Math.min(a, b));
     hi = Math.min(hi, Math.max(a, b));
   }
-  return hi > lo ? t.c[1] + hi : NaN;
+  return hi > lo ? t.c[1] + (underside ? lo : hi) : NaN;
 }
 
 /** The height of the structure's top above x, z (its roof, sloping if pitched); NaN outside. */
@@ -155,6 +155,12 @@ export function topAt(s: Structure, x: number, z: number): number {
   // A pitched roof: highest along the middle (the ridge runs along the length), down to the
   // top (the eaves) at the sides.
   return s.ridge === undefined ? s.top : s.ridge - (s.ridge - s.top) * Math.abs(lx) / (s.width / 2);
+}
+
+/** The height of the structure's underside above x, z; NaN outside. */
+export function bottomAt(s: Structure, x: number, z: number): number {
+  if (isTurned(s)) return turnedTopAt(s, x, z, true);
+  return Number.isNaN(topAt(s, x, z)) ? NaN : s.bottom ?? -1;
 }
 
 /** A structure's faces, as ways out: its top, underside, and sides towards -x, +x, -z, +z
