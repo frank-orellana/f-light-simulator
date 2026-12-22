@@ -312,7 +312,7 @@ export const AIRCRAFT: AircraftSpec[] = [
   {
     // The same Cadet from its model file, to compare: dev builds only (release.ts). Its balance
     // is 3 cm higher than the one above has it, so what is seen from it is as much lower.
-    id: 'cadetModel', category: 'airplane', scale: 'rc', span: 1.4, mass: 1.5, modes: ['freeflight', 'race'],
+    id: 'cadetModel', category: 'airplane', scale: 'rc', span: 1.4, mass: 1.5, modes: ['freeflight', 'training', 'race'],
     flight: {
       model: 'airplane', get spec() { return cadetFromModel().spec; },
       look: {

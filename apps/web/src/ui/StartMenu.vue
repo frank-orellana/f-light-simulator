@@ -127,7 +127,7 @@ const tutorial = ref<TutorialSpec>(
   (savedTutorial && isTutorialPlayable(savedTutorial) ? savedTutorial : undefined) ?? firstTutorial()!,
 );
 const trainingAircraft = ref<string | undefined>(
-  tutorial.value.aircraft.includes(props.initial.aircraft)
+  tutorialAircraft(tutorial.value).some((a) => a.id === props.initial.aircraft)
     ? props.initial.aircraft
     : defaultTutorialAircraft(tutorial.value),
 );
@@ -322,7 +322,7 @@ function lessonStatus(lesson: TutorialSpec): { text: string; tone: 'soon' | 'don
 
 function pickTutorial(next: TutorialSpec) {
   tutorial.value = next;
-  if (!trainingAircraft.value || !next.aircraft.includes(trainingAircraft.value)) {
+  if (!trainingAircraft.value || !tutorialAircraft(next).some((a) => a.id === trainingAircraft.value)) {
     trainingAircraft.value = defaultTutorialAircraft(next);
   }
   if (!next.maps.includes(trainingMap.value)) {

@@ -3,7 +3,7 @@
     {
       "id": "rcPlane",
       "achievement": "track_rc_plane",
-      "aircraft": ["cadet", "kestrel"],
+      "aircraft": ["cadet", "cadetModel", "kestrel"],
       "maps": ["town"],
       "tutorials": [
         { "id": "rc-plane-controller", "achievement": "tutorial_rc_plane_controller", "assist": "trainer" },

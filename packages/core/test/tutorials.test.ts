@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { AVAILABLE_MODES, findAircraft } from '../src/aircraft.ts';
 import { isAssistLevel } from '../src/assist.ts';
 import { MAPS } from '../src/maps.ts';
+import { isShown, showUnreleased } from '../src/release.ts';
 import {
   TUTORIALS, TUTORIAL_TRACKS, TUTORIAL_TRACK_IDS,
   canStartTutorial, defaultTutorialAircraft, defaultTutorialMap, findTutorial, firstTutorial,
@@ -30,7 +31,7 @@ test('tutorial ids are unique and every configured aircraft, map and assist leve
     for (const aircraftId of tutorial.aircraft) {
       assert.ok(findAircraft(aircraftId), `unknown aircraft ${aircraftId} on ${tutorial.id}`);
     }
-    assert.equal(tutorialAircraft(tutorial).length, tutorial.aircraft.length);
+    assert.deepEqual(tutorialAircraft(tutorial).map((a) => a.id), tutorial.aircraft.filter((id) => isShown('aircraft', id)));
     assert.equal(tutorialMaps(tutorial).length, tutorial.maps.length);
     assert.equal(defaultTutorialMap(tutorial), 'town');
   }
@@ -68,6 +69,10 @@ test('a tutorial starts with an allowed flyable aircraft on an allowed map', () 
   const rcPlane = findTutorial('rc-plane-takeoff')!;
   assert.ok(canStartTutorial(rcPlane.id, 'cadet', 'town'));
   assert.ok(canStartTutorial(rcPlane.id, 'kestrel', 'town'));
+  assert.ok(!canStartTutorial(rcPlane.id, 'cadetModel', 'town')); // dev builds only
+  showUnreleased(true);
+  assert.ok(canStartTutorial(rcPlane.id, 'cadetModel', 'town'));
+  showUnreleased(false);
   assert.ok(!canStartTutorial(rcPlane.id, 'whoop', 'town')); // wrong aircraft for track
   assert.ok(!canStartTutorial(rcPlane.id, 'cadet', 'marshfield')); // map not allowed yet
 

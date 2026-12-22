@@ -21,9 +21,9 @@ const PLAY: Record<string, Partial<Controls>> = {
   'rc-power': { throttle: 1 }, 'rc-lift': { throttle: 1, pitch: 0.6 },
 };
 
-test('rc-plane-controller can be played through, scene by scene, with keys-sized moves', () => {
+for (const id of ['cadet', 'cadetModel']) test(`rc-plane-controller can be played through on the ${id}, scene by scene, with keys-sized moves`, () => {
   const lesson = findLesson('rc-plane-controller')!;
-  const model = createFlightModel(findAircraft('cadet')!.flight!);
+  const model = createFlightModel(findAircraft(id)!.flight!);
   const session = new FlightSession(TOWN_AIRFIELD, model);
   session.assist = 'trainer';
   const runner = new TrainingRunner(lesson, TOWN_AIRFIELD, (x, z) => session.sim.world.heightAt(x, z));

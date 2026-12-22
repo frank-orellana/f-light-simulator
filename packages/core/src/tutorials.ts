@@ -7,6 +7,7 @@ import { AVAILABLE_MODES, findAircraft, isFlyable, type AircraftSpec } from './a
 import type { AssistLevel } from './assist.ts';
 import type { FieldMap } from './map.ts';
 import { MAPS, type MapId } from './maps.ts';
+import { isShown } from './release.ts';
 import rawConfig from './data/tutorials.json' with { type: 'json' };
 
 export type TutorialTrackId = 'rcPlane' | 'realPlane' | 'rcHeli' | 'realHeli' | 'fpvDrone';
@@ -99,9 +100,9 @@ export const findTutorial = (id: string | undefined): TutorialSpec | undefined =
 export const tutorialsIn = (track: TutorialTrackId): TutorialSpec[] =>
   TUTORIALS.filter((t) => t.track === track);
 
-/** The catalogue aircraft allowed for this tutorial, in the config's order. */
+/** The catalogue aircraft allowed for this tutorial that this build shows (release.ts), in the config's order. */
 export const tutorialAircraft = (tutorial: TutorialSpec): AircraftSpec[] =>
-  tutorial.aircraft.map(findAircraft).filter((a): a is AircraftSpec => !!a);
+  tutorial.aircraft.map(findAircraft).filter((a): a is AircraftSpec => !!a && isShown('aircraft', a.id));
 
 /** The maps allowed for this tutorial, in the config's order. */
 export const tutorialMaps = (tutorial: TutorialSpec): FieldMap[] =>
@@ -150,7 +151,7 @@ export function canStartTutorial(
   if (!AVAILABLE_MODES.includes('training')) return false;
   const tutorial = findTutorial(tutorialId);
   if (!tutorial || !aircraftId || !mapId) return false;
-  if (!tutorial.aircraft.includes(aircraftId) || !tutorial.maps.includes(mapId as MapId)) return false;
+  if (!tutorialAircraft(tutorial).some((a) => a.id === aircraftId) || !tutorial.maps.includes(mapId as MapId)) return false;
   const aircraft = findAircraft(aircraftId);
   const map = MAPS.find((m) => m.id === mapId);
   return !!aircraft && isFlyable(aircraft) && !!map;
