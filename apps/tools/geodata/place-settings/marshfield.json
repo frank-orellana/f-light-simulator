@@ -16,6 +16,7 @@
     "airport": [{ "centre": [0, 0], "heading_deg": 46.09, "along": [-420, 120], "across": [-270, -60] }],
     "treeless": [{ "centre": [0, 0], "heading_deg": 46.09, "along": [-900, 900], "across": [-110, 150] }]
   },
+  "bundleIn": ["web", "android", "ios", "desktop", "steam", "quest"],
   "created": "2026-12-18T00:00:00.000Z",
   "updated": "2026-12-18T00:00:00.000Z"
 }

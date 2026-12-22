@@ -16,6 +16,7 @@ export function writePlacesIndex(placesDir: string): number {
       path: `${d.name}/place.json`,
       bytes: m.files.reduce((n, f) => n + f.bytes, statSync(path).size),
       shippable: m.release.shippable,
+      bundleIn: m.bundleIn,
     });
   }
   index.places.sort((a, b) => (a.id < b.id ? -1 : 1));

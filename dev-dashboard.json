@@ -110,7 +110,7 @@
       ]
     },
     "android": {
-      "summary": "Rebuilds apps/web/dist in Android offline mode, verifies brand assets, syncs Capacitor, and builds a debug APK.",
+      "summary": "Rebuilds apps/web/dist in Android offline mode, keeps only the places bundled in Android, verifies brand assets, syncs Capacitor, and builds a debug APK.",
       "details": "Requires JDK 21, Android SDK platform 36, build-tools 35.0.0, and platform-tools. Outputs apps/web/android/app/build/outputs/apk/debug/app-debug.apk.",
       "category": "app",
       "runnable": true
@@ -130,7 +130,7 @@
       ]
     },
     "desktop:build": {
-      "summary": "Builds the web app in preview mode into apps/desktop/dist for the Electron desktop prototype, with origins.json for its content security policy.",
+      "summary": "Builds the web app in preview mode into apps/desktop/dist for the Electron desktop prototype, with only the places bundled in desktop and origins.json for its content security policy.",
       "details": "Run this before `desktop` whenever you make changes to apps/web.",
       "category": "app",
       "runnable": true
@@ -143,9 +143,24 @@
     },
     "desktop:windows": {
       "summary": "Builds an offline standalone Windows test folder under apps/desktop/.perf/windows-*/ and runs its smoke test.",
-      "details": "Builds apps/web/dist in offline mode (no API/remote places), checks branding, packages f-light.exe with Electron, and verifies it boots and flies.",
+      "details": "Builds apps/web/dist in offline mode (no API/remote places), keeps only the places bundled in desktop, checks branding, packages f-light.exe with Electron, and verifies it boots and flies.",
       "category": "app",
       "runnable": true
+    },
+    "places:bundle": {
+      "summary": "Lists the places one build packs and checks their size against its budget; with --dist, trims a built app's places folder to them.",
+      "details": "Reads each place's bundleIn in the places index (apps/web/public/places, or <dist>/places). Budgets: BUNDLE_BUDGET_BYTES in packages/core/src/placeBundles.ts. Fails on a place that is not shippable, an unknown target or a build over budget. The android and desktop builds run it.",
+      "category": "release",
+      "runnable": true,
+      "supportsArgs": true,
+      "params": [
+        {
+          "name": "--target <web | android | ios | desktop | steam | quest>",
+          "description": "The build whose places to list or keep.",
+          "example": "--target android",
+          "examples": ["--target android", "--target quest", "--target desktop --dist apps/desktop/dist"]
+        }
+      ]
     },
     "desktop:smoke": {
       "summary": "Runs the automated Electron desktop smoke test with a temporary profile.",

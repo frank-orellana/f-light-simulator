@@ -3,7 +3,7 @@
 import { promises as fsp } from 'node:fs';
 import path from 'node:path';
 import { PLACES_DIR, WEB_PLACES_DIR } from '../paths.ts';
-import { PLACE_SCHEMA, type PlaceIndex, type PlaceManifest } from './manifest.ts';
+import { INDEX_SCHEMA, PLACE_SCHEMA, type PlaceIndex, type PlaceManifest } from './manifest.ts';
 
 export interface SyncPlaceResult {
   slug: string;
@@ -56,7 +56,7 @@ export async function syncPlaceToWeb(slug: string): Promise<SyncPlaceResult> {
 
   await fsp.mkdir(WEB_PLACES_DIR, { recursive: true });
   const indexPath = path.join(WEB_PLACES_DIR, 'index.json');
-  let index: PlaceIndex = { schema: 1, generated: new Date().toISOString(), places: [] };
+  let index: PlaceIndex = { schema: INDEX_SCHEMA, generated: new Date().toISOString(), places: [] };
   try {
     index = JSON.parse(await fsp.readFile(indexPath, 'utf8')) as PlaceIndex;
   } catch {
@@ -75,10 +75,11 @@ export async function syncPlaceToWeb(slug: string): Promise<SyncPlaceResult> {
     path: `${manifest.slug}/place.json`,
     bytes: totalBytes,
     shippable: manifest.release.shippable,
+    bundleIn: manifest.bundleIn,
   };
   const rest = (index.places || []).filter((p) => p.slug !== manifest.slug);
   const nextIndex: PlaceIndex = {
-    schema: 1,
+    schema: INDEX_SCHEMA,
     generated: new Date().toISOString(),
     places: [...rest, entry].sort((a, b) => a.slug.localeCompare(b.slug)),
   };

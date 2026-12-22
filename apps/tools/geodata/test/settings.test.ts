@@ -53,3 +53,14 @@ test('settingsFromManifest: a place built before settings keeps what its build c
   assert.equal(s.features, false); // the build had no scenery files
   rmSync(dir, { recursive: true, force: true });
 });
+
+test('bundleIn: a list of build targets, each once; it comes back from a built place', () => {
+  assert.deepEqual(checkSettings({ bundleIn: ['web', 'android', 'quest'] }), []);
+  assert.deepEqual(checkSettings({ bundleIn: [] }), []);
+  for (const bad of [['web', 'web'], ['switch'], 'web']) {
+    assert.match(checkSettings({ bundleIn: bad as never }).join(), /bundleIn: a list of build targets/);
+  }
+  const built = { slug: 'kowd', name: 'Norwood', kind: 'airport', origin: { lat: 42.19, lon: -71.17, elevation_m: 15 }, built: '2026-12-21T00:00:00Z', worldReach_m: 0 };
+  assert.deepEqual(settingsFromManifest({ ...built, bundleIn: ['android'] } as unknown as PlaceManifest).bundleIn, ['android']);
+  assert.equal(settingsFromManifest({ ...built, bundleIn: [] } as unknown as PlaceManifest).bundleIn, undefined);
+});

@@ -24,8 +24,9 @@ is not built yet is greyed out with "Later" in the UI:
       - [ ] Make starter shapes live Auto rules with per-area reset, including airport aprons
         and taxiways when licensed. Current suggestions use runway buffers and are snapshots.
       - [ ] Share bundled tiles between overlapping places and show savings by area.
-- [ ] Spots: several per kind for the player to choose from (named, one the default), and spots
-      from a race track's gates; one spot per kind of aircraft today (place.json `spots`).
+- [ ] Spots: several per kind for the player to choose from (named, one the default); one spot per
+      kind of aircraft today (place.json `spots`). Slots from a race track's gates are in core
+      (`race/startSpots.ts`); the track builder could offer them as a button.
 - [ ] A game link that opens a place to fly outside the dev preview (`?place=`); the tool's
       "Fly in the game" uses the dev preview (`?preview=<slug>&fly`) for now.
 - [ ] Scenery editing for roads, bridges and objects: in the map editor of the track builder, into
@@ -35,10 +36,10 @@ is not built yet is greyed out with "Later" in the UI:
       cached tiles no other place uses.
 
 ## Next
-- [ ] Places bundled per build (DECISIONS.md, Maps and content): a `bundleIn` list of build
-      targets on each place, set in the geodata tool and written to `place.json` and the places
-      index; each build's packaging copies only its places and checks its size budget; places
-      left out stay downloadable from the remote index.
+- [ ] Places bundled per build, what is left (the rest in done/2026-12.md): a `bundleIn` picker in
+      the geodata UI (the settings field and its check exist; edit place-settings/<slug>.json until
+      then), packaging for the iOS, Steam and Quest builds once they have scripts, and the budgets
+      in core `placeBundles.ts` checked against each store (todo/platforms.md, Shared release checks).
 - [P] Airport imagery fetcher: fit additional aerial imagery around airports into the ground
       pipeline (`pnpm build-place`, cached in `data/cache/build`):
       - [P] Fit the extra imagery into the ground pipeline.

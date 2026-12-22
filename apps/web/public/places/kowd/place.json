@@ -1,5 +1,5 @@
 {
-  "schema": 4,
+  "schema": 5,
   "id": "airport:KOWD",
   "slug": "kowd",
   "name": "Norwood Memorial Airport",
@@ -437,6 +437,14 @@
     "shippable": true,
     "reasons": []
   },
+  "bundleIn": [
+    "web",
+    "android",
+    "ios",
+    "desktop",
+    "steam",
+    "quest"
+  ],
   "files": [
     {
       "path": "ATTRIBUTION.txt",

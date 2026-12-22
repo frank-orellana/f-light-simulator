@@ -8,8 +8,12 @@
 
 import type { SpotKind } from './simCore.ts';
 
-export const PLACE_SCHEMA = 4;
-export const INDEX_SCHEMA = 1;
+export const PLACE_SCHEMA = 5;
+export const INDEX_SCHEMA = 2;
+
+/** The builds a place can be bundled in: core place.ts BUILD_TARGETS. */
+export const BUILD_TARGETS = ['web', 'android', 'ios', 'desktop', 'steam', 'quest'] as const;
+export type BuildTarget = typeof BUILD_TARGETS[number];
 
 /**
  * Current build-place algorithm version. Bump whenever the build pipeline output meaningfully
@@ -24,8 +28,9 @@ export const INDEX_SCHEMA = 1;
  *      place schema 3 (tier, detailPolygons, detailTiles)
  *   8: a start spot per kind of aircraft (spots: RC and full-size airplanes and helicopters,
  *      drones) in place of the one spawn; place schema 4
+ *   9: bundleIn, the builds whose package includes the place (from its settings); place schema 5
  */
-export const BUILDER_VERSION = 8;
+export const BUILDER_VERSION = 9;
 export const BUILDER_ID = `geodata build-place ${BUILDER_VERSION}`;
 
 /** Extracts the trailing integer version from a manifest's `builder` string (0 if unknown). */
@@ -105,6 +110,11 @@ export interface PlaceManifest {
   sources: PlaceSource[];
   /** Whether it may go into a shipped build, and if not, why. */
   release: { shippable: boolean; reasons: string[] };
+  /**
+   * The builds whose package includes it (from its settings); empty: online only. Packaging
+   * copies only a build's places and checks them against its budget (core placeBundles.ts).
+   */
+  bundleIn: BuildTarget[];
   /** Every file in the folder but place.json, paths relative to it. */
   files: PlaceFile[];
 }
@@ -245,6 +255,8 @@ export interface PlaceIndexEntry {
   /** All of the place's files, place.json included. */
   bytes: number;
   shippable: boolean;
+  /** As in its place.json. */
+  bundleIn: BuildTarget[];
 }
 
 /** Feet to metres, kept to the millimetre; null stays null. */

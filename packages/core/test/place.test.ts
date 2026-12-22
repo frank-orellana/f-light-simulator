@@ -89,7 +89,7 @@ test('buildings and water come from the files the manifest names', () => {
 
 test('another schema is refused', () => {
   assert.throws(() => fieldMapFromManifest({ ...place, schema: 1 }, ''));
-  assert.throws(() => fieldMapFromManifest({ ...place, schema: 2 }, ''), /schema 2, expected 4/);
+  assert.throws(() => fieldMapFromManifest({ ...place, schema: 2 }, ''), /schema 2, expected 5/);
 });
 
 const zone = { name: 'hub', x: 0, z: 0, radius_m: 2500, maxZoom: 15 };
@@ -129,18 +129,18 @@ test('a place\'s tier caps the zoom its detail areas stream to; no tier is high'
   assert.equal(fieldMapFromManifest({ ...place, tier: 'low', detailZones: [zone] }, '').detailZones![0].maxZoom, 13);
 });
 
-test('every place the game ships is schema 4 and reads', () => {
+test('every place the game ships is schema 5 and reads', () => {
   for (const slug of ['kbos', 'kowd', 'ktvl', 'marshfield', 'mslp']) {
     const url = new URL(`../../../apps/web/public/places/${slug}/place.json`, import.meta.url);
     const shipped = JSON.parse(readFileSync(url, 'utf8')) as PlaceManifest;
-    assert.equal(shipped.schema, 4, slug);
+    assert.equal(shipped.schema, 5, slug);
     assert.doesNotThrow(() => placeDetailAreas(shipped), slug);
   }
 });
 
 const entry = (slug: string, version: number, shippable = true, path = `${slug}/place.json`): PlaceIndexEntry => ({
   id: `airport:${slug.toUpperCase()}`, slug, name: slug, kind: 'airport',
-  lat: 42, lon: -70, version, path, bytes: 1_000_000, shippable,
+  lat: 42, lon: -70, version, path, bytes: 1_000_000, shippable, bundleIn: [],
 });
 
 test('mergePlaceCatalog lets newer remote versions override bundled places and gates unshippable remote entries', () => {
