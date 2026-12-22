@@ -44,11 +44,11 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       - [ ] Fewer collision boxes for a road whose width or bank changes: five stretches can take
             500 boxes and 0.4 s on a desktop. Work them out in the build or a worker, or allow
             more than 5 cm where nothing drives.
-      - [ ] Model files and the model editor (MODELS.md, "Plan"; steps 1 to 3 are done):
+      - [ ] Model files and the model editor (MODELS.md, "Plan"; steps 1 to 3 and the Cadet proof are done):
             - [ ] 4. Agent tools (MCP), tried on a playground slide. Then decide whether to go on.
             - [ ] Editor: open a model from an object on the map; an aircraft beside it for scale.
-            - [ ] 5. The Cadet as a model file, its flight spec measured from it and compared with
-                  today's. Importing glTF models as parts.
+            - [ ] 5. Switch the Cadet to its model file (MODELS.md, "Before switching"): hinges, the
+                  cowl for the cockpit view, Frank flies both. Importing glTF models as parts.
             - [ ] 6. More models: playground, container, tunnel, ramp, furniture; stickers, painting.
       - [ ] Placing and editing map objects in the editor.
       - [ ] 3D from the start (Frank, 2026-12-21; RACING.md, "Requirements from Frank"):

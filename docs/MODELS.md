@@ -51,7 +51,8 @@ A small format of our own, like an SVG in 3D. The types and what each field mean
 
 - **Shapes:** `box`, `cylinder` (also cones and tapers), `sphere`, `tube` (a bar along a path),
   `plate` (a flat outline with a thickness: signs, side panels), `lathe` (an outline turned about
-  y: tyres, bowls) and `group` (parts that move together).
+  y: tyres, bowls), `wing` (one side of a wing or tail, with its control surfaces), `loft` (a body
+  through rounded sections) and `group` (parts that move together).
 - **`mirror` and `repeat`** keep pairs and rows as one part: changing one rung changes them all.
 - **Ids are stable.** The editor, undo and agents name a part by its id, `railing/post` in a group.
 - **Solid parts make the collision boxes**, the only shape the physics knows: a box gives itself, a
@@ -60,7 +61,7 @@ A small format of our own, like an SVG in 3D. The types and what each field mean
 - **Low detail** has fewer sides on round shapes. `"detail": "high"` leaves a part out of it;
   `"detail": "low"` is a plain stand-in only there (the tyre wall's cylinders).
 - **`placing`** makes it an object for maps, in the catalogue (`props.ts`). Uses with other needs
-  get their own block later (`aircraft`, below), so one format serves them all.
+  get their own block (`aircraft`, below), so one format serves them all.
 - **Every problem is reported**, with the part it is in, and a misspelt field is a problem.
 - **To add one:** the file, and its line in `model/models.ts`.
 
@@ -90,7 +91,7 @@ A small format of our own, like an SVG in 3D. The types and what each field mean
   `mesh.ts` (triangles, by part and material), `solids.ts` (boxes, size), `edits.ts` (each edit
   returns a new model; `editor/history.ts` keeps them for undo), `modelJson.ts` (the file's text).
 - **One mesh builder for both uses.** The editor shows its result at once; the build writes the
-  same to `.glb`. So what is edited is what the game shows. Blender is not needed.
+  same to `.glb` (models with `placing` only). So what is edited is what the game shows. Blender is not needed.
 - **Triangles go round so that (b - a) x (c - a) points out.** Babylon's own shapes go the other
   way, so a mesh made from them needs `Material.ClockWiseSideOrientation`. The `.glb` files don't:
   the loader sees to it.
@@ -134,7 +135,8 @@ Code, Codex and Antigravity connect to the same editor:
 
 ## Aircraft: the model first, the physics from it
 
-Frank's idea (2026-12-22), to be proved on the Cadet before anything is switched.
+Frank's idea (2026-12-22), proved on the Cadet the same day. The game still flies and draws the
+old one: see "Before switching".
 
 Today a flight spec is written by hand and Blender draws the model from it. That order is history,
 not need: most of `AirplaneSpec` is measurements that can be read off a model whose parts say what
@@ -157,12 +159,49 @@ they are.
   and areas, not from the air round the exact shape, so two wings that differ only in their tips fly
   alike. Tuning by flying stays.
 - **Changing a shape changes how it flies.** So the editor shows the numbers that matter as they
-  change (wing loading, stall speed, balance point), and the flight tests run on the result.
-- **Needs first:** a `wing` shape (airfoil, taper, sweep) and a `loft` (a body through sections);
-  a `role` and properties on parts; and hinges, so surfaces, wheels and propellers move.
+  change (wing loading, balance point; stall speed later), and the flight tests run on the result.
 
-**The proof:** the Cadet as a model file, its spec measured from it, beside today's hand-written
-one. If they agree and it flies the same, new aircraft start in the editor and `airplane.py` goes.
+### In the file
+
+- **`role`** on a part says what it is: `wing`, `stabiliser`, `fin`, `fuselage`, `propeller`, `wheel`,
+  `noseWheel`. One part each; the wing, stabiliser and wheels mirrored.
+- **`mass`** on a part, kg for all its copies. Put what is inside (battery, radio) in as parts too:
+  they set the balance. Each is taken as solid and the same all through.
+- **`controls`** on a wing: `aileron`, `flap`, `elevator`, `rudder`, from and to along the span, the
+  share of the chord that moves, and the throw.
+- **`aircraft`** holds what is typed: motor, battery, mixer, spoilers, and `mass` and `balance` when
+  known (they beat the measured ones).
+- The model stands as parked, wheels on y 0. Core `measureAirplane(model)` (`model/aircraft.ts`) gives
+  the `AirplaneSpec`, or says what is missing. The editor shows the main numbers.
+
+### The Cadet proof (2026-12-22)
+
+`data/models/cadet.json`, drawn as today's model. Its spec passes all 14 of the Cadet's flight
+cases, which now run on both (`behaviour.test.ts`; sizes in `modelAircraft.test.ts`).
+
+| | By hand | Measured |
+|---|---|---|
+| Wing, tailplane, propeller, wheel track | | the same |
+| Fin area | 0.032 m² | 0.037 m²: the drawn fin is larger than the spec's |
+| Balance above the propeller's line | 0 | 3.3 cm: the wing is on top |
+| Inertia, pitch and roll | 0.094, 0.123 kg·m² (a formula) | 0.111, 0.085 |
+| Stall | 27.7 km/h | 27.6 |
+| Glide | 44.2 km/h, sinking 1.8 m/s | 44.9, 1.9 |
+| Full aileron, half up elevator | 179, 47 °/s | 189, 49 |
+| Take-off run (full power, a little up) | 10 m at 40 km/h | 8 m at 37 |
+| Hands off at 60% power, bank after 50 s | -2° | 14° |
+
+- **Trim is still set by flying.** The larger fin made it drift left with power; its right thrust went
+  from 0.9° to 1.7°, as on a real one. Any new shape will need that step.
+- **The part masses are estimates**, not weighed, and the battery was placed so that it balances at a
+  quarter of the chord, as a builder does. Weighing a real one would settle the inertia.
+- **Dihedral:** drawn and flown at 7°, as today, to stand in for what a high wing adds. A model drawn
+  with a real one's 4° would hold a bank less well until the flight model adds that itself.
+
+**Before switching** the Cadet over: hinges, so the game can move the surfaces and propeller of a
+model file; a cowl apart from the cabin for the cockpit view; someone flying both. Then new aircraft
+start in the editor and `airplane.py` goes. Not measured yet: V-tails, tailwheels, two wings, drones
+and helicopters.
 
 ## Karts, cars, trains
 
@@ -204,5 +243,6 @@ building more.
 2. **The build** (done 2026-12-22): `pnpm models` writes their `.glb` files too, high and low, with textures.
 3. **Editor** (done 2026-12-22): open, pick, move, turn, resize, colour, undo, save.
 4. **Agent tools:** the MCP server, tried on a playground slide made by Frank and an agent together.
-5. **The Cadet proof** ("Aircraft" above), and importing (`mesh` parts). Frank picks which first.
+5. **The Cadet proof** (done 2026-12-22, "Aircraft" above). Next: hinges and the switch, or importing
+   (`mesh` parts). Frank picks which first.
 6. **More models:** swings, climbing frame, container, tunnel, ramp. Stickers and painting.
