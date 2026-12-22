@@ -135,6 +135,24 @@ RaceTrack.scenery uses the MapObjects schema for that same map, embedded in the 
 now. Roads round-trip but have no point editor yet. raceMap composes from the base on flight
 entry. The game, viewport and core checker use this function. Existing Town scenery stays
 permanent. No scope switching, generated object replacement or shared map draft editor yet.
+Race-only objects are picked in the view like gates (selection type object): gizmos, groups,
+duplicate, and a panel for place, tilt and scale. The edits are core addObject, updateObject,
+duplicateObject, moveItems and removeItems. While dragged, an object shows as an outline: drawing
+it rebuilds the map, so that waits until it is let go.
 The builder Checks panel still uses editor checks. Wire the full core race checker into
 review before publishing to a remote catalogue. Large scenery will need a snapshot endpoint
 instead of the current Test Fly URL.
+
+The builder's Preview selector (Race, Free flight, Released course) and Layers are viewport
+state only. Released uses live from the track library, the released file under a draft. Any edit
+returns to Race. Permanent map objects can be hidden but not edited. Preview mode in the dev game
+(Show drafts) is still open.
+
+Geodata has a Releases page (#/releases, or #/releases/<content key> for one item, what it needs
+and what needs it), linked from the builder and each place. GET /api/content builds it with
+contentCatalogue.ts: working places and tracks against apps/web/public/places/index.json and the
+game's hand-made maps. Filters: state, blocked, type, build and text. It is read-only, and its
+blockers are not the release check: the shared review must still use contentPlan.ts and the race
+checker. Races and map scenery have no revision, size or bundleIn yet, so they show a dash and a
+build filter leaves them out. The Scenery step links to each race's objects in the builder;
+Edit scenery for the map itself waits for map drafts.
