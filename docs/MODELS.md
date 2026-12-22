@@ -165,6 +165,13 @@ they are.
 
 - **`role`** on a part says what it is: `wing`, `stabiliser`, `fin`, `fuselage`, `propeller`, `wheel`,
   `noseWheel`. One part each (the fuselage can be several, one behind the other); the wing, stabiliser and wheels mirrored.
+- **`seen`** says who sees a part, when not everyone: `pilot` (the cockpit), `outside` (dark windows,
+  which the pilot looks out through), `never` (a battery, there for its weight). On a group, all in it.
+- **The cockpit** is a group with the role `cockpit`, seen by the `pilot`; its origin is the pilot's
+  eye, so moving it moves the view. Surfaces are drawn from outside only, so from the seat the
+  fuselage is not there: what the pilot must not see through (floor, sides, wall behind) needs
+  parts in the cockpit. The editor's "From the seat" shows what the pilot sees. A model without a
+  cockpit gets the game's plain one. Live instruments (`cabin.ts`) are not in the file yet.
 - **`mass`** on a part, kg for all its copies. Put what is inside (battery, radio) in as parts too:
   they set the balance. Each is taken as solid and the same all through.
 - **`controls`** on a wing: `aileron`, `flap`, `elevator`, `rudder`, from and to along the span, the
@@ -205,8 +212,8 @@ cases, which now run on both (`behaviour.test.ts`; sizes in `modelAircraft.test.
 (`aileron_L`, `prop`, `wing_R_inner`, …; `glb.ts`), so the game moves both alike. For that:
 
 - the propeller part holds the blades only, in one material: at speed it gives way to a disc;
-- glass is the material named `glass`; the cowl is a fuselage part of its own, seen from the cockpit;
-- `inside` parts (battery, radio) are not drawn. The menu picture is taken by Blender
+- the cowl is a fuselage part of its own, seen from the cockpit; the material named `glass` is drawn
+  in front of the body it lies on. The menu picture is taken by Blender
   (`pnpm models cadet`).
 
 **Before switching:** Frank flies both. Then the old Cadet and its spec go, new aircraft start in the
