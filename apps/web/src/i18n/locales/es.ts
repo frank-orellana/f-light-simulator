@@ -1318,6 +1318,7 @@ export const es: Messages = {
     issues: 'Problemas conocidos de este control aquí',
     usual: (name: string) => `Es un ${name}: sus controles habituales son conocidos`,
     usualText: 'Cárgalos para empezar de nuevo desde ellos. Nada cambia hasta que guardes.',
+    usualSame: 'Los estás usando ahora. Si cambias alguno, puedes volver a cargarlos desde aquí.',
     load: 'Cargar sus controles habituales',
     betterIn: (here: string, there: string) => `Este control tiene problemas conocidos en ${here}. Funciona mejor en ${there}.`,
     gotIt: 'Entendido',

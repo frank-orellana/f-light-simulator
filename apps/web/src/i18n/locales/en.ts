@@ -1339,6 +1339,7 @@ export const en = {
     issues: 'Known problems with this controller here',
     usual: (name: string) => `This is a ${name}: its usual controls are known`,
     usualText: 'Load them to start again from them. Nothing changes until you save.',
+    usualSame: 'You are using them now. If you change any, you can load them again from here.',
     load: 'Load its usual controls',
     /** A controller with known problems here that another browser or the app avoids. */
     betterIn: (here: string, there: string) => `This controller has known problems in ${here}. It works better in ${there}.`,

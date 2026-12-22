@@ -3,6 +3,7 @@
 // screens (the maker's names on its inputs, its known issues).
 import { shallowRef } from 'vue';
 import { validateDb, type ControllerDb } from '@f-light/core/controllers/db';
+import { withModelsOf } from '@f-light/core/controllers/edit';
 import { knownSetup, type KnownSetup } from '@f-light/core/controllers/defaults';
 import { SHIPPED_DB } from '@f-light/core/controllers/shipped';
 import { systemFromUserAgent } from '@f-light/core/controllers/system';
@@ -15,15 +16,16 @@ export const system = systemFromUserAgent(navigator.userAgent, false, navigator.
 /** The shipped part of the database (packages/core/src/data/controllers/shipped.json). */
 export const knownDb = shallowRef<ControllerDb>(SHIPPED_DB);
 
-// Under pnpm dev, the local server's shipped layouts replace the built-in ones, so a layout
-// shipped on the controller manager is tried at once, before `pnpm controllers:export`.
+// Under pnpm dev, the local server's shipped models replace the same built-in ones, so a layout
+// shipped on the controller manager is tried at once, before `pnpm controllers:export`. A model
+// this server never shipped (another copy did) keeps its built-in setup.
 const API = import.meta.env.VITE_API_URL;
 if (import.meta.env.DEV && API && !navigator.webdriver) {
   fetch(`${API}/v1/controllers/shipped`)
     .then((r) => (r.ok ? r.json() : null))
     .then((v) => {
       const r = v && validateDb(v);
-      if (r && r.ok && r.value.layouts.length) knownDb.value = r.value;
+      if (r && r.ok && r.value.layouts.length) knownDb.value = withModelsOf(r.value, SHIPPED_DB);
     })
     .catch(() => { /* no server: the built-in layouts stay */ });
 }

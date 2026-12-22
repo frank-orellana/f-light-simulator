@@ -320,8 +320,8 @@ and `useGamepad`), only **shipped** layouts count:
   but reads differently here, and the setup opens starting from its usual controls.
 - A saved setup always wins. Saving or keeping writes it to the player's profile as usual.
 - A known controller the player already set up (or one only guessed) offers **Load its usual
-  controls** in the setup: on the Controls tab while the draft differs from them, beside the
-  guided calibration when nothing is bound, and on the Setup tab. It replaces the draft only;
+  controls** in the setup: on the Controls tab (which says so when the draft is already the
+  same), beside the guided calibration when nothing is bound, and on the Setup tab. It replaces the draft only;
   Save keeps it.
 - The setup, the Raw tab and every input label show the maker's names when the controller is
   known ("SA (Axis 5)"), and the setup lists the open known issues for it here.
@@ -329,8 +329,9 @@ and `useGamepad`), only **shipped** layouts count:
   (`betterIn`), the game says so once per controller and visit, after the setup prompt
   ("It works better in Chrome or Edge"), and the setup repeats it under the issues
   (`apps/web/src/ui/browserAdvice.ts`). Only shipped issues reach the game.
-- Under `pnpm dev`, the local server's shipped layouts replace the built-in file, so a layout
-  shipped on the manager is tried in the game at once, before the export.
+- Under `pnpm dev`, the local server's shipped models replace the same ones in the built-in
+  file, so a layout shipped on the manager is tried in the game at once, before the export. A
+  model this server never shipped keeps its built-in setup (`withModelsOf`).
 
 The system is read from the user agent by `systemFromUserAgent` (browser, engine, major
 version, OS, platform). Only those coarse values are stored with a layout; the user agent never is.

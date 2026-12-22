@@ -146,3 +146,21 @@ export function mapChannel(channels: readonly ChannelFact[], fact: ChannelFact):
   const kept = channels.filter((c) => !loses(c) && !(c.input === fact.input && (c.hat ?? '') === way));
   return { channels: [...kept, fact], replaced };
 }
+
+/** first, with the models of second that it does not have (their inputs, connections, layouts
+ *  and issues): a local server's shipped controllers over the ones built into the game. */
+export function withModelsOf(first: ControllerDb, second: ControllerDb): ControllerDb {
+  const had = new Set(first.models.map((m) => m.id));
+  const added = second.models.filter((m) => !had.has(m.id));
+  const ids = new Set(added.map((m) => m.id));
+  const connections = second.connections.filter((c) => ids.has(c.modelId));
+  const connectionIds = new Set(connections.map((c) => c.id));
+  const issueIds = new Set(first.issues.map((i) => i.id));
+  return {
+    models: [...first.models, ...added],
+    inputs: [...first.inputs, ...second.inputs.filter((i) => ids.has(i.modelId))],
+    connections: [...first.connections, ...connections],
+    layouts: [...first.layouts, ...second.layouts.filter((l) => connectionIds.has(l.connectionId))],
+    issues: [...first.issues, ...second.issues.filter((i) => !issueIds.has(i.id) && i.modelIds.some((m) => ids.has(m)))],
+  };
+}

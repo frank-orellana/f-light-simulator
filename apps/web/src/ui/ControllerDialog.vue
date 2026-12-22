@@ -135,8 +135,8 @@ function copyFrom() {
   dirty.value = true;
   tab.value = 'controls';
 }
-/** The controller database's usual controls for this controller, already set up otherwise:
- *  offered while the draft differs from them, to start again from them. */
+/** The controller database's usual controls for this controller, to start again from them:
+ *  always shown for a known controller, saying so when the draft is already the same. */
 const usual = computed(() => {
   const k = selectedKnown.value;
   if (!k?.profile.mapping) return null;
@@ -144,7 +144,9 @@ const usual = computed(() => {
   const m = inMode(copyMapping(k.profile.mapping), k.profile.mode ?? DEFAULT_STICK_MODE, mode.value, k.profile.type);
   return { name: knownModelName(k.match), type: k.profile.type, mapping: m };
 });
-const usualDiffers = computed(() => !!usual.value && JSON.stringify(usual.value.mapping) !== JSON.stringify(copyMapping(mapping.value)));
+/** The mapping as text whatever order its controls were set in. */
+const asText = (m: Mapping) => JSON.stringify(Object.entries(copyMapping(m)).map(([n, b]) => [n, Object.entries(b).sort()]).sort());
+const usualDiffers = computed(() => !!usual.value && asText(usual.value.mapping) !== asText(mapping.value));
 function loadUsual() {
   const u = usual.value;
   if (!u) return;
@@ -306,10 +308,10 @@ onBeforeUnmount(() => removeEventListener('keydown', onKey));
                   <span class="muted">{{ selectedKnown?.flies ? t.knownController.checkText : t.knownController.guessText }}</span></span>
                 <button @click="guided = true">{{ t.setupScreen.startGuided }}</button>
               </div>
-              <div v-if="!fromDatabase && !empty && usualDiffers" class="note" role="note">
-                <span><b>{{ t.knownController.usual(usual!.name) }}</b><br>
-                  <span class="muted">{{ t.knownController.usualText }}</span></span>
-                <button @click="loadUsual">{{ t.knownController.load }}</button>
+              <div v-if="usual && !empty && (usualDiffers || !fromDatabase)" class="note" role="note">
+                <span><b>{{ t.knownController.usual(usual.name) }}</b><br>
+                  <span class="muted">{{ usualDiffers ? t.knownController.usualText : t.knownController.usualSame }}</span></span>
+                <button v-if="usualDiffers" @click="loadUsual">{{ t.knownController.load }}</button>
               </div>
               <div v-if="issues.length" class="note warn-note" role="note">
                 <span><b>{{ t.knownController.issues }}</b>
