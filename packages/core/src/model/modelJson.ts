@@ -7,12 +7,12 @@ export const MODEL_ID = /^[a-z][A-Za-z0-9]{0,62}$/;
 
 /** A part's fields in the file's order; `parts` goes last, a line each. */
 const PART_KEYS = [
-  'id', 'shape', 'at', 'heading', 'pitch', 'roll', 'size', 'radius', 'topRadius', 'height', 'path', 'outline', 'profile', 'thickness',
+  'id', 'shape', 'piece', 'at', 'heading', 'pitch', 'roll', 'size', 'radius', 'topRadius', 'height', 'path', 'outline', 'profile', 'thickness',
   'span', 'chord', 'tipChord', 'sweep', 'airfoil', 'thicknessRatio', 'controls', 'sections',
-  'material', 'faces', 'repeat', 'mirror', 'solid', 'role', 'mass', 'seen', 'detail',
+  'material', 'faces', 'repeat', 'mirror', 'solid', 'role', 'moves', 'mass', 'seen', 'detail',
 ];
-const MATERIAL_KEYS: readonly (keyof ModelMaterial)[] = ['colour', 'rough', 'metal', 'glow', 'opacity', 'texture'];
-const SOURCE_KEYS: readonly (keyof ModelSource)[] = ['origin', 'licence', 'author', 'url', 'credit'];
+const MATERIAL_KEYS: readonly (keyof ModelMaterial)[] = ['colour', 'rough', 'metal', 'glow', 'opacity', 'bothSides', 'texture'];
+const SOURCE_KEYS: readonly (keyof ModelSource)[] = ['origin', 'licence', 'author', 'url', 'credit', 'file'];
 
 const AIRCRAFT_KEYS: readonly (keyof ModelAircraft)[] = ['mass', 'balance', 'motor', 'battery', 'mixer', 'spoilers'];
 

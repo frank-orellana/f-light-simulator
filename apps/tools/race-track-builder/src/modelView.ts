@@ -21,7 +21,7 @@ import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { Scene } from '@babylonjs/core/scene';
 import type { Vec3 } from '@f-light/core/math';
-import { modelMeshes, type Detail } from '@f-light/core/model/mesh';
+import { modelMeshes, type Detail, type Pieces } from '@f-light/core/model/mesh';
 import type { Model } from '@f-light/core/model/model';
 import { partAt, partPaths } from '@f-light/core/model/edits';
 import { firstFrames } from '@f-light/core/model/place';
@@ -44,6 +44,8 @@ export interface ViewOptions { detail: Detail; solids: boolean; person: boolean;
 
 export interface ModelView {
   show(model: Model): void;
+  /** What the outside model's pieces look like, for the next show. */
+  setPieces(pieces: Pieces | undefined): void;
   select(part: string | null): void;
   setMode(mode: HandleMode): void;
   setOptions(options: ViewOptions): void;
@@ -92,6 +94,7 @@ export function createModelView(canvas: HTMLCanvasElement, events: ModelViewEven
   for (const m of [grid, front, person]) m.isPickable = false;
 
   let model: Model | undefined;
+  let pieces: Pieces | undefined;
   let picked: string | null = null;
   let mode: HandleMode = 'move';
   let options: ViewOptions = { detail: 'high', solids: false, person: true, snap: true, seat: false };
@@ -123,6 +126,8 @@ export function createModelView(canvas: HTMLCanvasElement, events: ModelViewEven
       m.roughness = look.rough ?? 0.6;
       m.emissiveColor = colour.scale(look.glow ?? 0);
       m.alpha = look.opacity ?? 1;
+      m.backFaceCulling = !look.bothSides;
+      m.twoSidedLighting = !!look.bothSides;
       m.albedoTexture = look.texture ? textureFor(look.texture.file) : null;
     }
   }
@@ -134,7 +139,7 @@ export function createModelView(canvas: HTMLCanvasElement, events: ModelViewEven
     pilotOnly.clear();
     if (!model) return;
     paint(model);
-    for (const part of modelMeshes(model, options.detail)) {
+    for (const part of modelMeshes(model, options.detail, pieces)) {
       if (options.seat && (part.seen === 'outside' || part.seen === 'never')) continue;
       const mesh = new Mesh(`part:${part.part}`, scene), data = new VertexData();
       Object.assign(data, { positions: part.positions, normals: part.normals, uvs: part.uvs, indices: part.indices });
@@ -263,6 +268,7 @@ export function createModelView(canvas: HTMLCanvasElement, events: ModelViewEven
       draw();
       if (!dragging) placeAnchor();
     },
+    setPieces(next) { pieces = next; },
     select(part) {
       picked = part;
       mark();

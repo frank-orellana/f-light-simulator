@@ -1,4 +1,6 @@
+import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader';
 import { Material } from '@babylonjs/core/Materials/material';
+import type { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Matrix } from '@babylonjs/core/Maths/math.vector';
@@ -11,6 +13,7 @@ import { MODELS } from '@f-light/core/model/models';
 import { findProp, roadSurface, type MapObject, type MapObjects, type RoadPiece } from '@f-light/core/props';
 import type { SceneryDetail } from '@f-light/core/settings';
 import { axesOf } from '@f-light/core/turn';
+import { reportAsyncError } from '../platform/errors';
 import { instances } from './tiles';
 
 type Paint = (name: string, r: number, g: number, b: number) => StandardMaterial;
@@ -79,6 +82,37 @@ function drawRoad(scene: Scene, road: RoadPiece, paint: Paint): Mesh | undefined
   return newMesh(scene, 'road:' + road.id, data, material);
 }
 
+/**
+ * The true shapes of a model with pieces from outside, in place of the boxes drawn for them: from its
+ * glTF file, a mesh per material as drawn here.
+ */
+async function loadPieces(scene: Scene, file: string, drawn: ReadonlyMap<string, Mesh>, transforms: readonly Matrix[]) {
+  const response = await fetch(file);
+  if (!response.ok) throw new Error(`${file}: ${response.status}`);
+  const model = await LoadAssetContainerAsync(new Uint8Array(await response.arrayBuffer()), scene, {
+    pluginExtension: '.glb', name: file, pluginOptions: { gltf: { useSRGBBuffers: false } }, // the pictures as the paints here read them
+  });
+  for (const loaded of model.meshes) {
+    const mesh = drawn.get(loaded.material?.name ?? ''), look = loaded.material;
+    if (!mesh || mesh.isDisposed() || !(loaded instanceof Mesh) || !loaded.geometry) continue;
+    // The loader's root node turns glTF's axes into ours: baked in, as these stand alone.
+    loaded.bakeTransformIntoVertices(loaded.computeWorldMatrix(true));
+    VertexData.ExtractFromMesh(loaded, true, true).applyToMesh(mesh);
+    instances(mesh, transforms); // kept in the geometry
+    const paint = mesh.material as StandardMaterial, picture = (look as PBRMaterial).albedoTexture;
+    paint.unfreeze();
+    paint.backFaceCulling = look!.backFaceCulling;
+    paint.twoSidedLighting = !look!.backFaceCulling;
+    if (picture) {
+      paint.diffuseTexture = picture;
+      model.textures.splice(model.textures.indexOf(picture), 1); // the paint's now
+      scene.addTexture(picture);
+    }
+    paint.freeze();
+  }
+  model.dispose();
+}
+
 /** Static road meshes and one thin instance batch per model material. */
 export function drawMapObjects(scene: Scene, file: MapObjects, scenery: SceneryDetail, paint: Paint): Mesh[] {
   const meshes: Mesh[] = [];
@@ -103,6 +137,7 @@ export function drawMapObjects(scene: Scene, file: MapObjects, scenery: SceneryD
       for (const p of part.positions) batch.positions.push(p);
       for (const n of part.normals) batch.normals.push(n);
     }
+    const drawn = new Map<string, Mesh>();
     for (const [material, batch] of batches) {
       const name = 'prop:' + model.id + ':' + material;
       const color = Color3.FromHexString(model.materials[material].colour);
@@ -110,7 +145,10 @@ export function drawMapObjects(scene: Scene, file: MapObjects, scenery: SceneryD
       const mesh = newMesh(scene, name, data, paint(name, color.r, color.g, color.b));
       instances(mesh, transforms);
       meshes.push(mesh);
+      drawn.set(material, mesh);
     }
+    const files = findProp(model.id)?.model;
+    if (model.source.file && files) loadPieces(scene, detail === 'low' ? files.low : files.file, drawn, transforms).catch(reportAsyncError);
   }
   return meshes;
 }

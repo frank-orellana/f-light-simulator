@@ -36,6 +36,11 @@ export interface PartMesh {
   indices: number[];
 }
 
+/** Triangles as in PartMesh, in a box 1 m a side round the origin. */
+export type Piece = Pick<PartMesh, 'positions' | 'normals' | 'uvs' | 'indices'>;
+/** An outside model's pieces by name, read from its file by the tools (asset-pipeline/models/readGlb.ts). */
+export type Pieces = ReadonlyMap<string, Piece>;
+
 /** A corner: its place and its u, v in metres. */
 interface Corner { p: Vec3; uv: Vec2 }
 interface Triangle {
@@ -300,7 +305,7 @@ function loftTriangles({ sections }: LoftPart, detail: Detail): Triangle[] {
 
 function shapeTriangles(part: ShapePart, detail: Detail): Triangle[] {
   switch (part.shape) {
-    case 'box': return boxTriangles(part.size);
+    case 'box': case 'mesh': return boxTriangles(part.size); // a mesh without its piece at hand
     case 'cylinder': return latheTriangles(cylinderProfile(part.radius, part.topRadius ?? part.radius, part.height), detail);
     case 'sphere': return latheTriangles(circleProfile(part.radius, detail), detail, true);
     case 'lathe': return latheTriangles(part.profile, detail);
@@ -354,8 +359,37 @@ class Filling {
   }
 }
 
-/** The model's triangles: a mesh per part and material (and per moving part), parts in the file's order. */
-export function modelMeshes(model: Pick<Model, 'materials' | 'parts'>, detail: Detail): PartMesh[] {
+/** A piece stretched to a size, with its own normals. */
+function pieceTriangles({ positions, normals, uvs, indices }: Piece, size: Vec3): { triangles: Triangle[]; normals: Vec3[][] } {
+  const three = (list: number[], i: number): Vec3 => [list[i * 3], list[i * 3 + 1], list[i * 3 + 2]];
+  const corners = Array.from({ length: positions.length / 3 }, (_, i): Corner => ({ p: three(positions, i).map((v, k) => v * size[k]) as Vec3, uv: [uvs[i * 2], uvs[i * 2 + 1]] }));
+  const turned = corners.map((_, i) => normalize(three(normals, i)));
+  const of = <T>(list: readonly T[], t: number) => [list[indices[t * 3]], list[indices[t * 3 + 1]], list[indices[t * 3 + 2]]] as [T, T, T];
+  const count = indices.length / 3;
+  return { triangles: Array.from({ length: count }, (_, t) => ({ corners: of(corners, t) })), normals: Array.from({ length: count }, (_, t) => of(turned, t)) };
+}
+
+/** Every control's hinge, by its name in the game. */
+function hingesOf(parts: readonly ModelPart[], parent: Frame, out = new Map<string, Moving>()): Map<string, Moving> {
+  for (const part of parts) for (const { frame } of copiesOf(part, parent)) {
+    if (part.shape === 'group') hingesOf(part.parts, frame, out);
+    else if (part.shape === 'wing') for (const c of part.controls ?? []) { const m = movingOf(part, c, frame); if (!out.has(m.name)) out.set(m.name, m); }
+  }
+  return out;
+}
+
+/**
+ * The model's triangles: a mesh per part and material (and per moving part), parts in the file's
+ * order. pieces: what its mesh parts look like; without them they are boxes, as all that is
+ * measured takes them.
+ */
+export function modelMeshes(model: Pick<Model, 'materials' | 'parts'>, detail: Detail, pieces?: Pieces): PartMesh[] {
+  let hinges: Map<string, Moving> | undefined;
+  /** The control a part turns with: the one on its own side. */
+  const hingeAt = (kind: WingControl['kind'], x: number) => {
+    hinges ??= hingesOf(model.parts, MODEL_FRAME);
+    return hinges.get(kind) ?? hinges.get(`${kind}_${x < 0 ? 'L' : 'R'}`);
+  };
   const out = new Map<string, Filling>();
   const fillingFor = (part: string, material: string, more: Pick<PartMesh, 'moving' | 'piece' | 'seen'>) => {
     const key = `${part}|${material}|${more.moving?.name ?? more.piece ?? ''}`;
@@ -368,12 +402,14 @@ export function modelMeshes(model: Pick<Model, 'materials' | 'parts'>, detail: D
       if (part.detail && part.detail !== detail) continue;
       const id = group + part.id, copies = copiesOf(part, parent);
       const seen = part.seen ?? by;
-      const spins = (frame: Frame): Moving | undefined => (part.role === 'propeller' ? { name: 'prop', at: frame.at, axis: [0, 0, -1] } : prop);
+      const spins = (frame: Frame): Moving | undefined => (part.role === 'propeller' ? { name: 'prop', at: frame.at, axis: [0, 0, -1] } : part.moves ? hingeAt(part.moves, frame.at[0]) : prop);
       if (part.shape === 'group') {
         for (const { frame } of copies) walk(part.parts, frame, `${id}/`, spins(frame), seen);
         continue;
       }
-      const triangles = shapeTriangles(part, detail), normals = normalsOf(triangles);
+      const piece = part.shape === 'mesh' ? pieces?.get(part.piece) : undefined;
+      const plain = piece ? undefined : shapeTriangles(part, detail);
+      const { triangles, normals } = piece && part.shape === 'mesh' ? pieceTriangles(piece, part.size) : { triangles: plain!, normals: normalsOf(plain!) };
       const paints = [part.material].flat(), faces = part.shape === 'box' ? part.faces : undefined;
       for (const { frame, copy } of copies) {
         const turn: Frame = { ...frame, at: [0, 0, 0] };
@@ -382,8 +418,8 @@ export function modelMeshes(model: Pick<Model, 'materials' | 'parts'>, detail: D
         const side = frame.axes[0][0] < 0 ? 'L' : 'R';
         triangles.forEach((t, i) => {
           const material = t.material ?? (t.face === undefined ? undefined : faces?.[BOX_FACES[t.face]]) ?? paints[copy % paints.length];
-          const move = moving.get(t.control), piece = part.role === 'wing' && !t.control ? `${side}_${t.outer ? 'outer' : 'inner'}` : undefined;
-          const filling = fillingFor(id, material, { ...(move ? { moving: move } : {}), ...(piece ? { piece } : {}), ...(seen ? { seen } : {}) }), size = model.materials[material].texture?.size ?? 1;
+          const move = moving.get(t.control), wingPiece = part.role === 'wing' && !t.control ? `${side}_${t.outer ? 'outer' : 'inner'}` : undefined;
+          const filling = fillingFor(id, material, { ...(move ? { moving: move } : {}), ...(wingPiece ? { piece: wingPiece } : {}), ...(seen ? { seen } : {}) }), size = piece ? 1 : model.materials[material].texture?.size ?? 1;
           // A mirrored copy turns the triangles inside out: wound the other way round.
           for (const k of frame.mirrored ? [0, 2, 1] : [0, 1, 2]) {
             const { p, uv } = t.corners[k];

@@ -5,7 +5,7 @@
 import { extname } from 'node:path';
 import { cross, dot, sub, type Vec3 } from '../../../../packages/core/src/math.ts';
 import { massProperties } from '../../../../packages/core/src/model/aircraft.ts';
-import { modelMeshes, type Detail, type Moving, type PartMesh } from '../../../../packages/core/src/model/mesh.ts';
+import { modelMeshes, type Detail, type Moving, type PartMesh, type Pieces } from '../../../../packages/core/src/model/mesh.ts';
 import type { Model, ModelMaterial } from '../../../../packages/core/src/model/model.ts';
 
 /** A picture's bytes, by the name a material's texture gives. */
@@ -79,8 +79,8 @@ function quaternion([x, y, z]: [Vec3, Vec3, Vec3]): number[] {
 }
 
 /** The model as a .glb file. An aircraft's origin is its centre of gravity; what nobody sees is left out. */
-export function modelGlb(model: Model, detail: Detail, readTexture: ReadTexture): Uint8Array {
-  const meshes = modelMeshes(model, detail).filter((m) => m.seen !== 'never' && (model.aircraft || m.seen !== 'pilot'));
+export function modelGlb(model: Model, detail: Detail, readTexture: ReadTexture, pieces?: Pieces): Uint8Array {
+  const meshes = modelMeshes(model, detail, pieces).filter((m) => m.seen !== 'never' && (model.aircraft || m.seen !== 'pilot'));
   const origin: Vec3 = (model.aircraft && (model.aircraft.balance ?? massProperties(model)?.centre)) ?? [0, 0, 0];
   const names = Object.keys(model.materials).filter((name) => meshes.some((m) => m.material === name));
   const chunks: Uint8Array[] = [];
@@ -136,7 +136,7 @@ export function modelGlb(model: Model, detail: Detail, readTexture: ReadTexture)
   const gltfMeshes = nodes.map((n) => ({ name: n.name, primitives: primitivesOf(n) }));
 
   const materialJson = (name: string) => {
-    const { colour, rough = 0.6, metal = 0, glow = 0, opacity = 1, texture }: ModelMaterial = model.materials[name];
+    const { colour, rough = 0.6, metal = 0, glow = 0, opacity = 1, bothSides, texture }: ModelMaterial = model.materials[name];
     const rgb = linearColour(colour);
     return {
       name,
@@ -145,6 +145,7 @@ export function modelGlb(model: Model, detail: Detail, readTexture: ReadTexture)
         ...(texture ? { baseColorTexture: { index: files.indexOf(texture.file) } } : {}),
       },
       ...(glow ? { emissiveFactor: rgb.map((v) => Number((v * glow).toFixed(5))) } : {}),
+      ...(bothSides ? { doubleSided: true } : {}),
       ...(opacity < 1 ? { alphaMode: 'BLEND' } : {}),
     };
   };
