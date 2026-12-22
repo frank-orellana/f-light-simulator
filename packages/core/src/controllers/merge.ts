@@ -73,7 +73,7 @@ export function inputsToCopy(db: ControllerDb, from: string, into: string, note:
     taken.add(id);
     return {
       ...i, id, modelId: into, order: ++order, status: 'guessed', tested: undefined, sources: [...i.sources, note],
-      actions: i.actions.map((a) => ({ name: a.name, status: 'guessed', sources: a.sources })),
+      actions: i.actions.map((a) => ({ name: a.name, ...(a.way && { way: a.way }), status: 'guessed', sources: a.sources })),
     };
   });
 }
@@ -114,9 +114,12 @@ export const connectionLike = (db: ControllerDb, modelId: string, kind: Connecti
  * What to write so that into has everything from has: write these in order, then remove from.
  * Nothing is lost if that stops half way. inputs says which input is which (matchInputs), and two
  * may be the same one (canBeOne); any other is added. Layouts are all kept, and replace only an
- * empty one for the same system. Images are the server's: the caller copies from's.
+ * empty one for the same system. mappingsFrom: a layout of either whose mappings the others get
+ * where they have none (missingChannels). Images are the server's: the caller copies from's.
  */
-export function mergeModels(db: ControllerDb, from: string, into: string, inputs: Record<string, string | null>): Entry[] {
+export function mergeModels(
+  db: ControllerDb, from: string, into: string, inputs: Record<string, string | null>, mappingsFrom?: { layout: string; note: Fact['sources'][number] },
+): Entry[] {
   const a = db.models.find((m) => m.id === from);
   const b = db.models.find((m) => m.id === into);
   if (!a || !b || from === into) return [];
@@ -172,12 +175,31 @@ export function mergeModels(db: ControllerDb, from: string, into: string, inputs
       layouts.push({ kind: 'layout', value });
     }
   }
-  out.push(...layouts);
+  const source = mappingsFrom && db.layouts.find((l) => l.id === mappingsFrom.layout);
+  if (source) {
+    const facts = { ...source, channels: source.channels.map((ch) => ({ ...ch, input: inputNow.get(ch.input) ?? ch.input })) };
+    for (const l of layoutsOf(db, into)) if (!layouts.some((e) => e.value.id === l.id)) layouts.push({ kind: 'layout', value: l });
+    for (const e of layouts) {
+      const l = e.value as KnownLayout;
+      const added = missingChannels(facts, l, mappingsFrom.note);
+      if (added.length) e.value = { ...l, channels: [...l.channels, ...added] };
+    }
+  }
+  out.push(...layouts.filter((e) => !db.layouts.includes(e.value as KnownLayout)));
 
   for (const i of db.issues.filter((x) => x.modelIds.includes(from))) {
     out.push({ kind: 'issue', value: { ...i, modelIds: [...new Set(i.modelIds.map((m) => (m === from ? into : m)))] } });
   }
   return out;
+}
+
+/** What another layout maps that this one does not: neither the input nor its channel is used
+ *  here yet. As guesses, since another browser may number them its own way; none when the two
+ *  have other counts of axes or buttons, as a channel's number then means something else. */
+export function missingChannels(from: KnownLayout, to: KnownLayout, note: Fact['sources'][number]): KnownLayout['channels'] {
+  if (from.id === to.id || from.match.axes !== to.match.axes || from.match.buttons !== to.match.buttons) return [];
+  return from.channels.filter((c) => !to.channels.some((x) => (x.channel === c.channel || x.input === c.input) && (x.hat ?? '') === (c.hat ?? '')))
+    .map((c) => ({ ...c, status: 'guessed', tested: undefined, sources: [...c.sources, note].slice(-20) }));
 }
 
 const layoutsOf = (db: ControllerDb, modelId: string) => {

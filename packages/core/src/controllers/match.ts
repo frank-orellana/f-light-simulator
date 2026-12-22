@@ -1,11 +1,12 @@
 // Finding the known layout for a connected controller, and turning it into a mapping the game
 // flies with (docs/CONTROLLER_DB.md, "At runtime").
-import { AUX_CONTROLS, auxSteps, auxWay, isCentred, remapMode, type AuxName, type Binding, type InputName, type Mapping, type StickMode } from '../input.ts';
+import { AUX_CONTROLS, auxSteps, auxWay, isCentred, isNudgeAux, remapMode, takesTwoButtons, type AuxName, type Binding, type InputName, type Mapping, type StickMode } from '../input.ts';
 import { canShareInput } from '../auxGroups.ts';
 import {
   ACTION_MODE, isTrusted, modelOfLayout, type ChannelFact, type ControllerDb, type ControllerModel,
   type KnownInput, type KnownIssue, type KnownLayout,
 } from './db.ts';
+import { actionWay, gamepadParts } from './gamepadParts.ts';
 import type { SystemInfo } from './system.ts';
 
 /** A connected controller as the browser reports it. */
@@ -138,8 +139,9 @@ export function guessBinding(input: KnownInput, c: ChannelFact, action: InputNam
  * A mapping from a layout's channels and their inputs' default actions, in the pilot's stick
  * mode. Stick actions are written in Mode 2. Two inputs for one function: the first in the
  * model's input order wins (not the order the channels were mapped in), except two buttons for
- * a control buttons step (flaps, flight mode): the first steps it down the list of positions
- * (more flaps), the second back up. Switches share an
+ * a control buttons step (flight mode; flaps that say no way): the first steps it down the list of
+ * positions (more flaps), the second back up; and except the two buttons of a control that one
+ * moves one way only (look left and look right), whatever their order: actionWay. Switches share an
  * input only as canShareInput allows. A hat mapped without its way (x or y) is left out: one
  * channel carries both ways and rests outside -1..1, so it reads as neither axis nor button.
  */
@@ -151,13 +153,21 @@ export function mappingFromLayout(db: ControllerDb, layout: KnownLayout, mode: S
     .map((c) => ({ c, input: db.inputs.find((i) => i.id === c.input) }))
     .filter((f): f is { c: ChannelFact; input: KnownInput } => !!f.input && !(f.input.kind === 'hat' && !f.c.hat))
     .sort((a, b) => a.input.order - b.input.order || a.c.channel - b.c.channel);
+  const model = db.connections.find((x) => x.id === layout.connectionId)?.modelId;
+  const parts = model ? gamepadParts(db, model) : new Map<string, never>();
+  /** Controls with one of their two buttons so far, and the way it moves them. */
+  const half = new Map<InputName, 1 | -1>();
   for (const { c, input } of facts) {
     const onButton = layout.match.axes !== undefined ? c.channel >= layout.match.axes : input.kind === 'button';
     for (const action of input.actions) {
       const name = action.name;
       const had = m[name];
-      if (had) {
-        if (had.step && !had.opposite && onButton && name in AUX_CONTROLS && auxSteps(name as AuxName)) {
+      // Flaps step a notch a press, round, on a button that says no way.
+      /** On a button that moves it one way only: which. */
+      const push = onButton && takesTwoButtons(name) && (name !== 'flaps' || action.way) ? actionWay(action, parts.get(input.id)) : undefined;
+      const otherHalf = had && push && half.get(name) === -push;
+      if (had && !otherHalf) {
+        if (had.step && !had.opposite && !push && onButton && name in AUX_CONTROLS && auxSteps(name as AuxName)) {
           m[name] = { ...had, opposite: { channel: c.channel, rest: c.rest ?? 0, min: 0, max: 1, sign: c.sign ?? 1 } };
         }
         continue;
@@ -168,12 +178,31 @@ export function mappingFromLayout(db: ControllerDb, layout: KnownLayout, mode: S
       const slot = `${c.channel}:${c.hat ?? ''}`;
       const taken = auxOnChannel.get(slot) ?? [];
       if (name in AUX_CONTROLS && taken.some((t) => !(t in AUX_CONTROLS) || !canShareInput(t as never, name as never))) continue;
-      let b = guessBinding(input, c, name, onButton);
+      if (otherHalf) {
+        const here: Binding = { channel: c.channel, rest: c.rest ?? 0, min: 0, max: 1, sign: 1 };
+        const other: Binding = { ...had, sign: 1 };
+        m[name] = push === 1 ? { ...other, ...here, opposite: { ...here, channel: other.channel, rest: other.rest } } : { ...other, opposite: here };
+        half.delete(name);
+        auxOnChannel.set(slot, [...taken, name]);
+        continue;
+      }
+      const b = guessBinding(input, c, name, onButton);
+      if (push) {
+        half.set(name, push);
+        b.rest = c.rest ?? 0;
+        b.sign = push;
+      }
       // Roll, pitch and yaw on an input that does not centre would only reach one way.
-      if ((name === 'roll' || name === 'pitch' || name === 'yaw') && !isCentred(b)) continue;
+      if (!push && (name === 'roll' || name === 'pitch' || name === 'yaw') && !isCentred(b)) continue;
       m[name] = b;
       auxOnChannel.set(slot, [...taken, name]);
     }
+  }
+  // One button alone: it still looks one way or trims; a stick control needs both ways, and a
+  // lever or the flaps one that raises them.
+  for (const [name, way] of half) {
+    if (name === 'flaps') m.flaps = { ...m.flaps!, sign: 1 };
+    else if (!(name in AUX_CONTROLS) || (isNudgeAux(name as AuxName) && way === -1)) delete m[name];
   }
   return mode === ACTION_MODE ? m : remapMode(m, ACTION_MODE, mode);
 }

@@ -1,7 +1,7 @@
 // Which physical part of a gamepad each of its inputs is (the A button, the left trigger...),
 // whatever it was named: "Button 6", "RB" and "Right bumper" are one part. For telling that two
 // inputs are the same one (merge.ts) and for drawing it (the controller manager).
-import type { ControllerDb, KnownInput } from './db.ts';
+import type { ControllerDb, InputAction, KnownInput } from './db.ts';
 import { inputsOf } from './match.ts';
 
 const STICK_PARTS = ['left-x', 'left-y', 'right-x', 'right-y'] as const;
@@ -55,6 +55,16 @@ export function gamepadParts(db: ControllerDb, modelId: string): Map<string, Gam
     if (part) out.set(i.id, part);
   }
   return out;
+}
+
+const LEFT: readonly (GamepadPart | undefined)[] = ['left', 'lb', 'lt'];
+/** The way a button moves a control that takes two (input.ts takesTwoButtons): what its action
+ *  says, else what its place on the gamepad does: left is left, and down is down, but pulls back
+ *  for pitch and trim. */
+export function actionWay(action: Pick<InputAction, 'name' | 'way'>, part: GamepadPart | undefined): 1 | -1 {
+  if (action.way) return action.way;
+  if (action.name === 'pitch' || action.name === 'trim') return part === 'up' ? -1 : 1;
+  return LEFT.includes(part) || part === 'down' ? -1 : 1;
 }
 
 /** Whether a gamepad is laid out as an Xbox controller, by its name: "Xbox One Game Controller",

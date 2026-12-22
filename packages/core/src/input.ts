@@ -114,6 +114,11 @@ export const auxWay = (name: AuxName): 'x' | 'y' | undefined => (AUX_CONTROLS[na
 export const isNudgeAux = (name: AuxName) => 'nudge' in AUX_CONTROLS[name];
 /** A lever that reads -1..1 from its centre (trim), not 0..1 from its low end. */
 export const isCentredAux = (name: AuxName) => 'centred' in AUX_CONTROLS[name];
+/** A control one button moves one way only, so it takes a button for each: roll, pitch and yaw,
+ *  a lever around its centre (look, trim), one two buttons nudge, and flaps up and down. */
+export const takesTwoButtons = (name: InputName): boolean =>
+  name === 'roll' || name === 'pitch' || name === 'yaw' || name === 'flaps'
+  || (name in AUX_CONTROLS && (isCentredAux(name as AuxName) || isNudgeAux(name as AuxName)));
 /** How many positions a button steps a control through (Binding.step, Binding.each): a switch's
  *  positions, a lever's notches; 0 when buttons cannot step it (a press, a smooth lever). */
 export function auxSteps(name: AuxName): number {

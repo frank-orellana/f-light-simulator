@@ -73,6 +73,10 @@ export interface ControllerModel extends Fact {
  *  Stick actions are given for Mode 2 and moved to the pilot's mode (remapMode). */
 export interface InputAction extends Omit<Fact, 'editedBy' | 'updatedAt'> {
   name: InputName;
+  /** On a button, for a control one button moves one way only (takesTwoButtons): 1 right, up,
+   *  nose up or more (flaps down), -1 the other way. Left out: what the button's place says
+   *  (actionWay), such as left on the d-pad. */
+  way?: 1 | -1;
 }
 
 /** One physical input as the maker labels it. */
@@ -248,7 +252,7 @@ export function validateModel(v: unknown, opts: ValidateOptions = {}): Result<Co
 }
 
 function validAction(a: unknown, opts: ValidateOptions): boolean {
-  return isObj(a) && typeof a.name === 'string' && isInputName(a.name) && validMeta(a, opts) === null;
+  return isObj(a) && typeof a.name === 'string' && isInputName(a.name) && optOneOf([1, -1])(a.way) && validMeta(a, opts) === null;
 }
 
 export function validateInput(v: unknown, opts: ValidateOptions = {}): Result<KnownInput> {
@@ -267,7 +271,7 @@ export function validateInput(v: unknown, opts: ValidateOptions = {}): Result<Kn
   if (meta) return fail(`input.${meta}`);
   const out = pick<KnownInput>(v, ['id', 'modelId', 'label', 'short', 'kind', 'stick', 'axis', 'selfCentring', 'positions', 'momentary', 'where', 'at', 'order', ...META]);
   out.order ??= 0;
-  out.actions = (v.actions as Record<string, unknown>[]).map((a) => pick(a, ['name', 'status', 'sources', 'tested']));
+  out.actions = (v.actions as Record<string, unknown>[]).map((a) => pick(a, ['name', 'way', 'status', 'sources', 'tested']));
   return { ok: true, value: out };
 }
 
