@@ -58,6 +58,8 @@ export interface SurfaceSpec {
 
 export interface AirplaneSpec {
   mass: number;
+  /** Moments about x (pitch), y (yaw) and z (roll), kg·m². Missing: from the mass, span and length. */
+  inertia?: Vec3;
   /** flap: on the inner span, up to the ailerons; moved by the flaps lever (aux). */
   wing: SurfaceSpec & { dihedral?: number; aileron: ControlSurface; flap?: Omit<ControlSurface, 'span'> & {
     /** Equivalent airspeed in m/s for full travel and zero travel, respectively. */
@@ -67,8 +69,9 @@ export interface AirplaneSpec {
   stabiliser: SurfaceSpec & { dihedral?: number; elevator: ControlSurface };
   /** at: quarter-chord point at the fin's base. None on a V-tail. */
   fin?: { height: number; chord: number; at: Vec3; rudder: ControlSurface };
-  /** Fuselage box, for drag. frontDrag: its coefficient head on; default 0.5, a box's. */
-  body: { length: number; width: number; height: number; frontDrag?: number };
+  /** Fuselage box, for drag. frontDrag: its coefficient head on; default 0.5, a box's.
+   *  ends: where the nose or propeller and the tail touch, along z. Missing: from the box, round the centre of gravity. */
+  body: { length: number; width: number; height: number; frontDrag?: number; ends?: [nose: number, tail: number] };
   /**
    * at: the propeller's centre. The prop pulls along +z, turned by the mount's right thrust
    * and down thrust (rad), which kits use to cancel torque and the climb with power. An
@@ -81,6 +84,8 @@ export interface AirplaneSpec {
   gearHeight: number;
   /** Main wheels' distance apart; default 0.3 m (RC models). */
   gearTrack?: number;
+  /** Where the nose wheel and the main wheels are, along z. Missing: from the body's ends. */
+  axles?: [nose: number, main: number];
   /** How the controls reach the surfaces and the motor. Default: the normal setup. */
   mixer?: MixerSpec;
   /**
@@ -234,15 +239,16 @@ export class ComponentAirplane implements FlightModel {
     this.spec = spec;
     this.panels = buildPanels(spec);
     const { wing, stabiliser, body } = spec;
-    this.body = { mass: spec.mass, inertia: airplaneInertia(spec.mass, wing.span, body.length) };
+    this.body = { mass: spec.mass, inertia: spec.inertia ?? airplaneInertia(spec.mass, wing.span, body.length) };
     this.contacts = tricycleContacts({
       span: wing.span,
       tipY: wing.at[1] + wing.span / 2 * Math.sin(wing.dihedral ?? 0),
       rootY: wing.at[1],
-      nose: body.length / 2,
-      tail: Math.min(-body.length / 2, stabiliser.at[2] - 0.75 * stabiliser.chord),
+      nose: body.ends?.[0] ?? body.length / 2,
+      tail: body.ends?.[1] ?? Math.min(-body.length / 2, stabiliser.at[2] - 0.75 * stabiliser.chord),
       gearHeight: spec.gearHeight,
       gearTrack: spec.gearTrack,
+      axles: spec.axles,
     });
     this.spring = suspension(spec.mass, 3);
     this.wheelbase = this.contacts[0].at[2] - this.contacts[1].at[2];

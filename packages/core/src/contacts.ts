@@ -39,15 +39,17 @@ export interface AirplaneShape {
   gearHeight: number;
   /** Main wheels' distance apart; default 0.3 m. */
   gearTrack?: number;
+  /** Nose and main wheels, along z; default from the nose and tail. */
+  axles?: [nose: number, main: number];
 }
 
 /** Tricycle gear, plus the hard points that end a flight when they hit too hard. */
-export function tricycleContacts({ span, tipY, rootY = tipY, nose, tail, gearHeight: h, gearTrack = 0.3 }: AirplaneShape): Contact[] {
+export function tricycleContacts({ span, tipY, rootY = tipY, nose, tail, gearHeight: h, gearTrack = 0.3, axles = [0.6 * nose, 0.16 * tail] }: AirplaneShape): Contact[] {
   const midY = (rootY + tipY) / 2;
   return [
-    { at: [0, -h, 0.6 * nose], wheel: 'steered', crashSpeed: 3 },
-    { at: [-gearTrack / 2, -h, 0.16 * tail], wheel: 'fixed', crashSpeed: 3 },
-    { at: [gearTrack / 2, -h, 0.16 * tail], wheel: 'fixed', crashSpeed: 3 },
+    { at: [0, -h, axles[0]], wheel: 'steered', crashSpeed: 3 },
+    { at: [-gearTrack / 2, -h, axles[1]], wheel: 'fixed', crashSpeed: 3 },
+    { at: [gearTrack / 2, -h, axles[1]], wheel: 'fixed', crashSpeed: 3 },
     { at: [-span / 2, tipY, 0], crashSpeed: 1.5, crashSlide: 8 }, // wingtips
     { at: [span / 2, tipY, 0], crashSpeed: 1.5, crashSlide: 8 },
     { at: [0, 0, nose], crashSpeed: 1.5, crashSlide: 2 }, // nose and propeller
@@ -63,8 +65,11 @@ export function tricycleContacts({ span, tipY, rootY = tipY, nose, tail, gearHei
 /** How hard the ground pushes back: per contact, N/m and N·s/m. */
 export interface Suspension { stiffness: number; damping: number }
 
+/** How far an aircraft's springs settle when it is parked, m. */
+export const REST_DEPTH = 0.01;
+
 /** Springs that hold the mass `restDepth` deep on `wheels` wheels, damped near critically. */
-export function suspension(mass: number, wheels: number, restDepth = 0.01): Suspension {
+export function suspension(mass: number, wheels: number, restDepth = REST_DEPTH): Suspension {
   const stiffness = mass * 9.81 / (wheels * restDepth);
   return { stiffness, damping: 1.4 * Math.sqrt(stiffness * mass / wheels) };
 }
