@@ -530,6 +530,8 @@ screen the banner and card are HTML, the tags 3D).
   translucent plate when the sky behind is bright.
 - Flat: centred across the upper third of the screen, large (about 5 % of screen height),
   same fade.
+- Built in VR (`render/xrPanels.ts`): on a dark plate, over the aircraft and gliding with it, in the
+  ground view where the player looked; the card is then smaller, without words.
 - One at a time; a new banner replaces the old one.
 
 **Card** (the instruction and the controller picture):
@@ -555,7 +557,7 @@ screen the banner and card are HTML, the tags 3D).
   remote model (Babylon loads it for the hand already: clone its mesh, light its
   `xr-standard-trigger` or `xr-standard-thumbstick` component, turn the stick node); the 2D
   drawing in `xrRemotesDrawing.ts` is the fallback. The real remote in the hand also glows on
-  the same component and buzzes once.
+  the same component (`render/xrGlow.ts`; the models have no Menu button to light) and buzzes once.
 - The 2D drawing (since 2026-12-21, after Frank's reference drawing of the Touch Plus remotes):
   both remotes from above (stick, X/Y or A/B, Menu, thumb rest) under the card's words, the
   part to use glowing with an arrow gliding the way to push; a remote's side view (trigger,

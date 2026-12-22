@@ -47,6 +47,7 @@ import { isMovingPart, moveParts, PROP_DISC, type MovingModel } from './movingPa
 import { mergeStillParts } from './stillParts';
 import { createGhost } from './ghost';
 import { buildHeli, type HeliModel } from './heli';
+import { createRemoteGlow } from './xrGlow';
 import { createTrainingVisuals, HIGHLIGHTED_PARTS } from './training';
 import { createRaceVisuals, type RaceLayers, type RaceProgress } from './race';
 import type { Casters } from './sceneryShade';
@@ -547,6 +548,7 @@ export function startRenderer(
   let vrInput: WebXRInput | null = null;
   let vrPointed: number | null = null;
   let vrRemotesShown = true;
+  let vrGlow: ReturnType<typeof createRemoteGlow> | null = null;
   /** The eyes in the world; never lower than this over the ground, m at the player's full size. */
   const vrEye = new Vector3();
   const VR_EYE_FLOOR = 0.1;
@@ -789,6 +791,8 @@ export function startRenderer(
           remote.getWorldPointerRayToRef(ray);
           ray.direction.normalize();
         });
+        const lessonRemotes = vrPanelsFrame.card?.remotes;
+        vrGlow?.update(remotes, lessonRemotes && !lessonRemotes.sticks ? lessonRemotes.cues : []);
         // In the comfort chase the lesson's card sits by the aircraft: its direction from the head.
         let focus: { yaw: number; pitch: number } | undefined;
         if (view === 'chase') {
@@ -904,6 +908,8 @@ export function startRenderer(
       vrRecentre = true;
       vrPanels?.dispose();
       vrPanels = xr ? createXrPanels(scene, vrSeat) : null;
+      vrGlow?.dispose();
+      vrGlow = xr ? createRemoteGlow(scene) : null;
       const camera = vr;
       if (!camera) return;
       camera.parent = vrSeat;

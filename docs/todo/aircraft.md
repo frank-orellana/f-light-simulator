@@ -54,10 +54,11 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
           - [x] 2. Autopilot holds: speed, height, wings level (`autopilot.ts`, through the rescue switch).
           - [x] 3. Flat: banner, card as title and picture, readouts hidden, world paused, fade.
           - [P] 4. 3D tags on the aircraft's parts (`render/partTag.ts`), flat and VR; untried on the headset.
-          - [ ] 5. VR: banner board, fade, card placed by the aircraft, haptics and glow on the
+          - [P] 5. VR: banner board, fade, card placed by the aircraft, haptics and glow on the
                 real remote; the remotes' text guide removed. Done: the card by the aircraft in
-                the chase, the banner as the card's head, no readouts. Still to do: the banner's
-                own board, the glow, removing the text guide. The fade and the haptics are in.
+                the chase, the banner as the card's head, no readouts. The banner's
+                own board, the glow, the fade and the haptics are in; untried on the headset. Still to do:
+                removing the text guide.
           - [ ] 6. VR: the 3D remote picture.
           - [P] 7. VR comfort chase (`cameras.ts` seat): follows without turning, cuts behind after 60°. Frank tries it.
           - [x] 8. Content: `rc-plane-controller` as the screenplay, en and es (played through in a test).

@@ -460,7 +460,7 @@ function vrLesson(): VrCard | undefined {
     const cues = running ? vrRemoteCues() : [];
     const banner = s.phase === 'failed' ? copy.fail : copy.banner;
     return {
-      title: copy.prompt, sub: '', head: { text: banner, tone: s.phase === 'failed' ? 'bad' : 'plain' },
+      title: copy.prompt, sub: '', head: { text: '', tone: 'plain' }, banner: { text: banner, tone: s.phase === 'failed' ? 'bad' : 'plain' },
       lines: [],
       remotes: cues.length ? { cues, left: t.vrMenu.leftRemote, right: t.vrMenu.rightRemote, sticks: withPad && !showingPause.value } : undefined,
     };
