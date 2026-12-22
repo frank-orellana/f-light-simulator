@@ -6,7 +6,7 @@ import {
   FACT_STATUSES, INPUT_KINDS, slug, type ChannelFact, type ControllerDb, type FactStatus, type KnownInput, type KnownIssue, type KnownLayout, type Source, type Tested,
 } from '@f-light/core/controllers/db';
 import { mapChannel, type AnyRecord, type RecordKind } from '@f-light/core/controllers/edit';
-import { isSharedModel } from '@f-light/core/controllers/merge';
+import { inputsToCopy } from '@f-light/core/controllers/merge';
 import { controllerSvg, type LiveValue } from '@f-light/core/controllers/drawing';
 import { inputsOf, issuesFor, mappingFromLayout, scoreLayout } from '@f-light/core/controllers/match';
 import { systemFromSummary, type SystemInfo } from '@f-light/core/controllers/system';
@@ -57,6 +57,7 @@ const emit = defineEmits<{
   layoutHere: [pad: LivePad, connectionId: string];
   /** This controller is the same as into: inputs says which input is which. */
   merge: [into: string, inputs: Record<string, string | null>];
+  removeInputs: [ids: string[]];
   'exportPortable': [modelId: string];
   'importPortable': [text: string, modelId: string];
 }>();
@@ -550,19 +551,20 @@ function addInput() {
     status: 'guessed', sources: [ownerSource()], editedBy: 'owner', updatedAt: 0 });
   newInput.label = '';
 }
-/** Inputs looked up for another model, copied as a start (renamed and checked after). */
+function removeAllInputs() {
+  if (ask(ux.deleteAllConfirm(inputs.value.length, model.value!.name))) emit('removeInputs', inputs.value.map((i) => i.id));
+}
+/** Another model's inputs that this one does not have yet, copied as a start (renamed and checked after). */
 const copyFrom = ref('');
+const copyNote = ref('');
 function copyInputs() {
-  const from = inputsOf(props.db, copyFrom.value);
   const name = props.db.models.find((m) => m.id === copyFrom.value)?.name ?? copyFrom.value;
-  const list: [RecordKind, AnyRecord][] = from.filter((i) => !inputs.value.some((x) => x.label === i.label)).map((i) => ['input', {
-    ...i, id: `${props.modelId}/${i.id.slice(i.modelId.length + 1)}`, modelId: props.modelId, status: 'guessed' as const,
-    sources: [...i.sources, ownerSource(`copied from ${name}`)], tested: undefined,
-    actions: i.actions.map((a) => ({ name: a.name, status: 'guessed' as const, sources: a.sources })),
-  }]);
-  if (list.length) emit('saveMany', list);
+  const list = inputsToCopy(props.db, copyFrom.value, props.modelId, ownerSource(`copied from ${name}`));
+  if (list.length) emit('saveMany', list.map((i) => ['input', i]));
+  copyNote.value = list.length ? ux.copyDone(list.length) : ux.copyNone;
   copyFrom.value = '';
 }
+watch(() => props.modelId, () => { copyNote.value = ''; });
 const copyFromLayout = ref('');
 function copyMappings() {
   const target = shown.value;
@@ -633,7 +635,7 @@ const sourceText = (f: { sources: { kind: string; title?: string; url?: string; 
       </div>
       <button type="button" :title="tr.tips.loadSeedOne" :disabled="busy" @click="emit('loadSeed', model.id)">⤓ {{ tr.loadSeedOne }}</button>
       <button type="button" :title="tr.tips.editDetails" @click="editingDetails = true">✎ {{ ux.editDetails }}</button>
-      <button v-if="db.models.length > 1 && !isSharedModel(db, modelId)" type="button" :title="ux.merge.tip" @click="merging = true">⇄ {{ ux.merge.open }}</button>
+      <button v-if="db.models.length > 1" type="button" :title="ux.merge.tip" @click="merging = true">⇄ {{ ux.merge.open }}</button>
     </div>
 
     <div class="layout-bar">
@@ -736,11 +738,14 @@ const sourceText = (f: { sources: { kind: string; title?: string; url?: string; 
       <div class="panel">
         <div class="panel-head">
           <h3>{{ tr.inputs(inputs.length) }}</h3>
-          <span class="small muted help" :title="tr.mapHelp">{{ ux.whatIsThis }}</span>
+          <span class="row">
+            <span class="small muted help" :title="tr.mapHelp">{{ ux.whatIsThis }}</span>
+            <button v-if="inputs.length" type="button" class="sm danger" :disabled="busy" :title="ux.deleteAllTip" @click="removeAllInputs">🗑 {{ ux.deleteAll }}</button>
+          </span>
         </div>
         <div v-if="model.type === 'radio'" class="panel-body" style="padding-bottom: 0"><p class="callout info small">{{ tr.radioChannels }}</p></div>
         <div v-if="!inputs.length" class="panel-body"><div class="empty"><span>{{ ux.noInputs }}</span></div></div>
-        <div v-else class="table-wrap">
+        <div v-else class="inputs-table">
           <table>
             <thead><tr>
               <th :title="ux.colInputNameTip">{{ ux.colInputName }}</th>
@@ -817,6 +822,7 @@ const sourceText = (f: { sources: { kind: string; title?: string; url?: string; 
               <option v-for="m in db.models.filter((x) => x.id !== modelId)" :key="m.id" :value="m.id">{{ m.name }}</option></select>
             <button type="button" :disabled="!copyFrom" :title="tr.tips.copyInputs" @click="copyInputs">{{ tr.copy }}</button>
           </div>
+          <p v-if="copyNote" class="small muted" role="status">{{ copyNote }}</p>
           <p class="small faint">{{ tr.inputsHelp }}</p>
         </div>
       </div>

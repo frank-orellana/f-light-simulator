@@ -105,6 +105,8 @@ async function run(task: () => Promise<unknown>, done?: string) {
 const save = (kind: RecordKind, record: AnyRecord) => run(() => api.put(kind, record), tr.saved);
 const saveMany = (list: [RecordKind, AnyRecord][]) => run(async () => { for (const [k, r] of list) await api.put(k, r); }, tr.saved);
 const remove = (kind: RecordKind, id: string) => run(() => api.remove(kind, id), tr.removed);
+/** Every input of a controller, one by one: each takes its channels out of the layouts. */
+const removeInputs = (ids: string[]) => run(async () => { for (const id of ids) await api.remove('input', id); }, tr.removed);
 /** Moves everything of one controller into another, then removes it. It goes last, so nothing
  *  is lost if a write fails on the way. */
 const merge = (from: string, into: string, inputs: Record<string, string | null>) => run(async () => {
@@ -416,6 +418,7 @@ const captureLayout = computed(() => (page.value.page === 'capture' ? db.value?.
         v-else-if="db && page.page === 'model'"
         :db="db" :model-id="page.id" :pads="pads" :sys="sys" :busy="busy" :seen="seen"
         @save="save" @save-many="saveMany" @load-seed="loadSeedOf" @remove="(k: RecordKind, id: string) => { remove(k, id); if (k === 'model') back(); }"
+        @remove-inputs="removeInputs"
         @capture="(layoutId: string, pad: number) => go({ page: 'capture', layoutId, pad })"
         @pause="(on: boolean, pad: number) => (on ? nav.paused.add(pad) : nav.paused.delete(pad))"
         @live="(pad: number | null) => (nav.shown = pad)"
