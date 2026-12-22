@@ -50,6 +50,14 @@ test('a place folder comes from its index path, never from outside places/', () 
   assert.match(bundlePlan(index({ ...entry('x', ['web']), path: '../x/place.json' }), 'web').problems.join(), /x: index path/);
 });
 
+test('bundling rejects a shared folder and invalid size before it can prune any place', () => {
+  const kept = entry('kept', ['web']);
+  const excluded = { ...entry('excluded', [], -1), path: kept.path };
+  assert.deepEqual(bundlePlan(index(kept, excluded), 'web').problems, [
+    'excluded: invalid size in bytes', 'kept: place folder listed twice',
+  ]);
+});
+
 test('every build target has a budget', () => {
   for (const t of BUILD_TARGETS) assert.ok(BUNDLE_BUDGET_BYTES[t] > 0, t);
 });

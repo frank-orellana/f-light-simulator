@@ -5,8 +5,8 @@
 // a problem. With --dist it removes from <dist>/places the folders of places the target leaves out
 // and writes the target's own index.json there, so the package carries only its places; the rest
 // stay downloadable from the remote index.
-import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { existsSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 import { BUILD_TARGETS } from '../packages/core/src/place.ts';
 import { bundledIndex, bundlePlan, isBuildTarget, placeFolder } from '../packages/core/src/placeBundles.ts';
 import type { PlaceIndex } from '../packages/core/src/place.ts';
@@ -27,7 +27,9 @@ if (!isBuildTarget(target)) {
 }
 const root = resolve(import.meta.dirname, '..');
 const dist = flag('dist');
-const placesDir = dist ? resolve(dist, 'places') : join(root, 'apps/web/public/places');
+const sourcePlaces = join(root, 'apps/web/public/places');
+if (args.includes('--dist') && (!dist || dist.startsWith('--'))) throw new Error('--dist needs a built app folder');
+const placesDir = dist ? resolve(dist, 'places') : sourcePlaces;
 const indexPath = join(placesDir, 'index.json');
 if (!existsSync(indexPath)) {
   console.error(`no places index at ${indexPath}`);
@@ -44,6 +46,12 @@ if (plan.problems.length) {
   process.exit(1);
 }
 if (dist) {
-  for (const p of plan.left) rmSync(join(placesDir, placeFolder(p)), { recursive: true, force: true });
+  const builtPlaces = realpathSync(placesDir);
+  if (builtPlaces === realpathSync(sourcePlaces)) throw new Error('--dist must point to a build, not the source places');
+  const removals = plan.left.map((p) => join(builtPlaces, placeFolder(p))).filter(existsSync);
+  for (const folder of removals) {
+    if (dirname(realpathSync(folder)) !== builtPlaces) throw new Error('Place folder is outside the build: ' + folder);
+  }
+  for (const folder of removals) rmSync(folder, { recursive: true, force: true });
   writeFileSync(indexPath, JSON.stringify(bundledIndex(index, target), null, 2) + '\n');
 }

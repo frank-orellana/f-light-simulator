@@ -64,8 +64,16 @@ export function bundlePlan(index: PlaceIndex, target: BuildTarget, budget = BUND
   const problems = bundleMarkProblems(index);
   const places = index.places.filter((p) => Array.isArray(p.bundleIn) && p.bundleIn.includes(target));
   const left = index.places.filter((p) => !places.includes(p));
-  for (const p of [...places, ...left]) {
-    try { placeFolder(p); } catch (e) { problems.push((e as Error).message); }
+  const folders = new Set<string>();
+  for (const p of index.places) {
+    if (!Number.isSafeInteger(p.bytes) || p.bytes < 0) problems.push(p.slug + ': invalid size in bytes');
+    try {
+      const folder = placeFolder(p);
+      if (folders.has(folder)) problems.push(folder + ': place folder listed twice');
+      folders.add(folder);
+    } catch (e) {
+      problems.push((e as Error).message);
+    }
   }
   const bytes = places.reduce((n, p) => n + p.bytes, 0);
   if (budget > 0 && bytes > budget) {
