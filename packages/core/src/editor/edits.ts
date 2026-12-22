@@ -1,6 +1,6 @@
 // Track edits for the track builder (docs/RACING.md, "Track builder"): pure operations that
 // return a new track and never change the one given, so undo is keeping the old ones
-// (History). The map editor and a shared editing session later use the same kind of edits.
+// (editor/history.ts). The map editor and a shared editing session later use the same kind of edits.
 import { gateAxes, type GateKind } from '../gates.ts';
 import type { Vec3 } from '../math.ts';
 import type { CourseStep, RaceGate, RaceTrack, StartSlot } from '../race/track.ts';
@@ -287,57 +287,6 @@ export function nextIsBehind(track: RaceTrack, index: number): boolean {
   const sign = steps[index].reverse ? -1 : 1;
   const d: Vec3 = [to.position[0] - from.position[0], to.position[1] - from.position[1], to.position[2] - from.position[2]];
   return sign * (normal[0] * d[0] + normal[1] * d[1] + normal[2] * d[2]) < 0;
-}
-
-/** Keeps the tracks an editing session went through, for undo and redo. */
-export class History {
-  private past: RaceTrack[] = [];
-  private future: RaceTrack[] = [];
-  private current: RaceTrack;
-  private readonly limit: number;
-  constructor(track: RaceTrack, limit = 200) {
-    this.current = track;
-    this.limit = limit;
-  }
-
-  get track(): RaceTrack { return this.current; }
-  get canUndo(): boolean { return this.past.length > 0; }
-  get canRedo(): boolean { return this.future.length > 0; }
-
-  /** The track after an edit; an edit that changed nothing is not kept. */
-  apply(next: RaceTrack): RaceTrack {
-    if (next === this.current) return next;
-    this.past.push(this.current);
-    if (this.past.length > this.limit) this.past.shift();
-    this.future = [];
-    this.current = next;
-    return next;
-  }
-
-  undo(): RaceTrack {
-    const prev = this.past.pop();
-    if (prev) {
-      this.future.push(this.current);
-      this.current = prev;
-    }
-    return this.current;
-  }
-
-  redo(): RaceTrack {
-    const next = this.future.pop();
-    if (next) {
-      this.past.push(this.current);
-      this.current = next;
-    }
-    return this.current;
-  }
-
-  /** Starts over from this track (another one loaded): no undo past it. */
-  reset(track: RaceTrack) {
-    this.past = [];
-    this.future = [];
-    this.current = track;
-  }
 }
 
 /** An angle in -PI..PI. */

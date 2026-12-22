@@ -21,7 +21,7 @@ export interface ModelMaterial {
   glow?: number;
   /** Default 1. */
   opacity?: number;
-  /** A picture repeated over the surface; size: the metres one repeat covers. */
+  /** A picture (asset-pipeline/models/surfaces) repeated over the surface; size: the metres one repeat covers. */
   texture?: { file: string; size: number };
 }
 
@@ -121,6 +121,8 @@ const isVec3 = (v: unknown): v is Vec3 => Array.isArray(v) && v.length === 3 && 
 const isVec2 = (v: unknown): v is Vec2 => Array.isArray(v) && v.length === 2 && v.every(isNumber);
 const isText = (v: unknown): v is string => typeof v === 'string' && v !== '';
 const isId = (v: unknown) => isText(v) && /^[A-Za-z][\w-]*$/.test(v);
+/** A picture's plain file name: never a path. */
+const isPicture = (v: unknown) => isText(v) && /^\w[\w-]*\.(jpe?g|png)$/i.test(v);
 const isBool = (v: unknown) => typeof v === 'boolean';
 const oneOf = (...list: readonly unknown[]) => (v: unknown) => list.includes(v);
 const listOf = (item: (v: unknown) => boolean, least: number) => (v: unknown) => Array.isArray(v) && v.length >= least && v.every(item);
@@ -152,7 +154,7 @@ const SHAPES: Record<ModelPart['shape'], Fields> = {
 };
 const MATERIAL: Fields = {
   colour: need((v) => isText(v) && /^#[0-9a-f]{6}$/i.test(v)), rough: may(isShare), metal: may(isShare), glow: may(isShare), opacity: may(isShare),
-  texture: may((v) => isObject(v) && Object.keys(v).length === 2 && isText(v.file) && isPositive(v.size)),
+  texture: may((v) => isObject(v) && Object.keys(v).length === 2 && isPicture(v.file) && isPositive(v.size)),
 };
 const SOURCE: Fields = {
   origin: need(oneOf(...MODEL_ORIGINS)), licence: need(oneOf(...MODEL_LICENCES)), author: may(isText), url: may(isText), credit: may(isText),

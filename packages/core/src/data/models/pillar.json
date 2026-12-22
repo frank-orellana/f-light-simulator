@@ -3,7 +3,9 @@
   "id": "pillar",
   "source": { "origin": "own", "licence": "own" },
   "placing": { "surface": "concrete", "stretch": true },
-  "materials": { "concrete": { "colour": "#a8a59d", "rough": 0.9 } },
+  "materials": {
+    "concrete": { "colour": "#a8a59d", "rough": 0.9 }
+  },
   "parts": [
     { "id": "column", "shape": "box", "at": [0, 2.3, 0], "size": [0.6, 4.6, 0.6], "material": "concrete", "solid": true }
   ]

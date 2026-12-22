@@ -185,7 +185,7 @@ test('every model file is built in, under its own name', () => {
 test('parseModel: lists every problem, with the part it is in', () => {
   const all = problemsOf({
     version: 2, id: 'my model', source: { origin: 'web', licence: 'CC-BY-NC-4.0' }, colour: 'red',
-    materials: { red: { colour: 'red' }, wood: { colour: '#ffffff', texture: { file: 'w.jpg' } } },
+    materials: { red: { colour: 'red' }, wood: { colour: '#ffffff', texture: { file: 'w.jpg' } }, up: { colour: '#ffffff', texture: { file: '../w.jpg', size: 1 } } },
     parts: [
       { id: 'a', shape: 'box', size: [1, 0, 1], material: 'red' },
       { id: 'a', shape: 'box', size: [1, 1, 1], material: 'blue', faces: { up: 'red' } },
@@ -201,7 +201,7 @@ test('parseModel: lists every problem, with the part it is in', () => {
     ],
   });
   assert.deepEqual(all, [
-    'version', 'id', 'colour: unknown field', 'materials.red.colour', 'materials.wood.texture', 'source.origin', 'source.licence',
+    'version', 'id', 'colour: unknown field', 'materials.red.colour', 'materials.wood.texture', 'materials.up.texture', 'source.origin', 'source.licence',
     'a.size', 'a: id used twice', 'a.faces', 'b.shape blob', 'c.colour: unknown field', 'd.material: no material blue',
     'g/x.solid: its group is solid already', 'g/x.outline: crosses itself', 'g/y.path: bends too sharply at point 1',
     'g/z.profile: may touch the axis only at both ends', 'r.repeat',

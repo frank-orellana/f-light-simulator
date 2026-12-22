@@ -3,10 +3,11 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { checkTrack, canSave } from '../src/editor/checks.ts';
 import {
-  GATE_DEFAULTS, History, addGate, moveItems, removeItems, addSlot, addStep, duplicateGate, headingToNext, moveStep, newTrack, pasteGate, snapToGrid,
+  GATE_DEFAULTS, addGate, moveItems, removeItems, addSlot, addStep, duplicateGate, headingToNext, moveStep, newTrack, pasteGate, snapToGrid,
   nextIsBehind, removeGate, removeSlot, removeStep, reverseStep, setSettings, updateGate, updateSlot, wrapAngle,
   twoWayStep,
 } from '../src/editor/edits.ts';
+import { History } from '../src/editor/history.ts';
 import { RUN_UP, readTestTrackHash, testFromSlot, testFromStep, testTrackHash } from '../src/editor/testRun.ts';
 import { trackToJson } from '../src/editor/trackJson.ts';
 import { parseTrack } from '../src/race/track.ts';
@@ -110,7 +111,7 @@ test('History: undo and redo; an edit after undo drops the redo; no-op edits are
   assert.equal(h.canRedo, false);
   h.reset(t1);
   assert.equal(h.canUndo, false);
-  assert.equal(h.track, t1);
+  assert.equal(h.value, t1);
 });
 
 test('checkTrack lists what is wrong, by gate, step or slot', () => {

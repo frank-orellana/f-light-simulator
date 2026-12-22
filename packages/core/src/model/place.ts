@@ -19,6 +19,16 @@ const SIDES: Record<NonNullable<ModelPart['mirror']> | 'none', readonly (readonl
   none: [[1, 1]], x: [[1, 1], [-1, 1]], z: [[1, 1], [1, -1]], xz: [[1, 1], [-1, 1], [1, -1], [-1, -1]],
 };
 
+/** The frame of a part's first copy, and of the group (or model) it is in; undefined: no such part. */
+export function firstFrames(parts: readonly ModelPart[], path: string, parent: Frame = MODEL_FRAME): { parent: Frame; frame: Frame } | undefined {
+  const [id, ...rest] = path.split('/');
+  const part = parts.find((p) => p.id === id);
+  if (!part) return undefined;
+  const { frame } = copiesOf(part, parent)[0];
+  if (!rest.length) return { parent, frame };
+  return part.shape === 'group' ? firstFrames(part.parts, rest.join('/'), frame) : undefined;
+}
+
 /** A part's copies in the model's axes: its repeats, then the same mirrored. copy: which repeat. */
 export function copiesOf(part: ModelPart, parent: Frame): { frame: Frame; copy: number }[] {
   const at = part.at ?? [0, 0, 0], axes = axesOf(part.heading, part.pitch, part.roll);

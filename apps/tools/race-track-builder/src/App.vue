@@ -4,9 +4,10 @@
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import { canSave, checkTrack, type TrackIssue } from '@f-light/core/editor/checks';
 import {
-  History, addGate, addSlot, addStep, duplicateGate, headingToNext, moveItems, pasteGate, snapToGrid, moveStep, newTrack, removeGate,
+  addGate, addSlot, addStep, duplicateGate, headingToNext, moveItems, pasteGate, snapToGrid, moveStep, newTrack, removeGate,
   removeItems, removeSlot, removeStep, reverseStep, twoWayStep, setWaypoints, setSettings, updateGate, updateSlot, type GatePatch, type TrackSettings,
 } from '@f-light/core/editor/edits';
+import { History } from '@f-light/core/editor/history';
 import { testFromSlot, testFromStep, testTrackHash } from '@f-light/core/editor/testRun';
 import { trackToJson } from '@f-light/core/editor/trackJson';
 import type { GateKind, GateSide } from '@f-light/core/gates';
@@ -33,9 +34,9 @@ let map: FieldMap | undefined;
 
 const tracks = ref<RaceTrack[]>([]);
 const edits = new History(newTrack('new', 'town'));
-const track = shallowRef<RaceTrack>(edits.track);
+const track = shallowRef<RaceTrack>(edits.value);
 /** The track as it is on disk; null: never saved (new or imported). */
-const saved = shallowRef<RaceTrack | null>(edits.track);
+const saved = shallowRef<RaceTrack | null>(edits.value);
 const selection = ref<Selection | null>(null);
 /** Others picked along with the selection (Shift+click): they move, turn and go with it. */
 const others = ref<Selection[]>([]);
@@ -436,7 +437,7 @@ function pickIssue(i: TrackIssue) {
 
 let previewAt = 0;
 function onDrag(sel: Selection, position: Vec3, heading: number, done: boolean) {
-  const base = edits.track;
+  const base = edits.value;
   let next: RaceTrack;
   const group = others.value;
   if (group.length && viewport) {
