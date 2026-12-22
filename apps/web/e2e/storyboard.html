@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<!-- The storyboards' viewer (storyboard.ts copies it beside the runs): opened from disk, no server. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Storyboards</title>
+<style>
+  :root { color-scheme: dark; --line: #2b3a49; --dim: #9db0c1; --lit: #ffaa44; }
+  * { box-sizing: border-box; }
+  body { margin: 0; height: 100vh; height: 100dvh; display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); background: #0d141c; color: #eef3f7; font: 15px/1.4 system-ui, sans-serif; }
+  header, footer { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 10px 14px; }
+  select, button { font: inherit; color: inherit; background: #17222e; border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; min-height: 36px; max-width: 100%; }
+  button { cursor: pointer; }
+  button[aria-pressed="true"] { border-color: var(--lit); color: var(--lit); }
+  :focus-visible { outline: 2px solid var(--lit); outline-offset: 2px; }
+  .info { color: var(--dim); }
+  .bad { color: #ff9c9c; }
+  main { display: flex; gap: 8px; padding: 0 14px; min-height: 0; }
+  figure { flex: 1; min-width: 0; margin: 0; display: flex; flex-direction: column; }
+  figure img { flex: 1; min-height: 0; width: 100%; object-fit: contain; }
+  figcaption { text-align: center; padding: 6px 0; }
+  figcaption b { color: var(--lit); font-weight: 600; margin-right: 8px; }
+  footer { flex-wrap: nowrap; overflow-x: auto; }
+  footer button { padding: 3px; flex: none; }
+  footer img { display: block; height: 62px; border-radius: 5px; }
+  footer button[aria-current="true"] { border-color: var(--lit); outline: 1px solid var(--lit); }
+  .empty { margin: auto; color: var(--dim); }
+  @media (max-width: 700px) { main { flex-direction: column; } }
+</style>
+</head>
+<body>
+<header>
+  <select id="run"></select>
+  <select id="board"></select>
+  <button id="prev">←</button><button id="next">→</button>
+  <button id="play" aria-pressed="false"></button>
+  <button id="compare" aria-pressed="false"></button>
+  <span class="info" id="info"></span>
+</header>
+<main id="main"></main>
+<footer id="strip"></footer>
+<script src="runs.js"></script>
+<script>
+  const WORDS = {
+    en: {
+      run: 'Run', board: 'Storyboard', prev: 'Previous picture', next: 'Next picture', play: 'Play (Space)', compare: 'Compare with the run before (C)',
+      changed: 'with uncommitted changes', none: 'No runs yet: pnpm storyboard', before: 'Before', now: 'Now',
+      missing: 'Not in the run before', failed: 'Stopped early:', of: (i, n) => `${i} of ${n}`,
+    },
+    es: {
+      run: 'Pasada', board: 'Guion', prev: 'Imagen anterior', next: 'Imagen siguiente', play: 'Reproducir (Espacio)', compare: 'Comparar con la pasada anterior (C)',
+      changed: 'con cambios sin confirmar', none: 'Aún no hay pasadas: pnpm storyboard', before: 'Antes', now: 'Ahora',
+      missing: 'No está en la pasada anterior', failed: 'Se detuvo antes de tiempo:', of: (i, n) => `${i} de ${n}`,
+    },
+  };
+  const lang = navigator.language.startsWith('es') ? 'es' : 'en', w = WORDS[lang];
+  document.documentElement.lang = lang;
+  const $ = (id) => document.getElementById(id);
+  const runs = window.RUNS ?? [];
+  let run = 0, board = '', at = 0, compare = false, timer = 0;
+
+  const el = (tag, props = {}, ...children) => {
+    const node = Object.assign(document.createElement(tag), props);
+    node.append(...children);
+    return node;
+  };
+  const src = (r, frame) => `runs/${r.id}/${frame.file}`;
+  const shown = () => runs[run]?.boards.find((b) => b.name === board) ?? runs[run]?.boards[0];
+  /** The same step in the newest earlier run that has this storyboard, of the same aircraft if there is one. */
+  function before(step) {
+    const older = runs.slice(run + 1).filter((r) => r.boards.some((b) => b.name === board));
+    const r = older.find((o) => o.aircraft === runs[run].aircraft) ?? older[0];
+    const frame = r?.boards.find((b) => b.name === board).frames.find((f) => f.step === step);
+    return frame && { r, frame };
+  }
+  function figure(r, frame, label) {
+    return el('figure', {}, el('img', { src: src(r, frame), alt: frame.caption || frame.step }),
+      el('figcaption', {}, el('b', { textContent: label ? `${label} · ${frame.step}` : frame.step }), frame.caption));
+  }
+  function draw() {
+    const b = shown();
+    if (!b) { $('main').replaceChildren(el('p', { className: 'empty', textContent: w.none })); return; }
+    board = b.name;
+    at = Math.min(at, Math.max(0, b.frames.length - 1));
+    const r = runs[run], frame = b.frames[at];
+    $('board').replaceChildren(...r.boards.map((x) => el('option', { value: x.name, textContent: x.title, selected: x.name === board })));
+    const parts = [frame ? w.of(at + 1, b.frames.length) : '', r.aircraft, `${(r.bytes / 1e6).toFixed(1)} MB`, r.changed ? w.changed : ''];
+    $('info').replaceChildren(parts.filter(Boolean).join(' · '), ...(b.error ? [' ', el('span', { className: 'bad', textContent: `${w.failed} ${b.error}` })] : []));
+    const views = [];
+    if (frame && compare) {
+      const old = before(frame.step);
+      views.push(old ? figure(old.r, old.frame, w.before) : el('p', { className: 'empty', textContent: w.missing }));
+    }
+    if (frame) views.push(figure(r, frame, compare ? w.now : ''));
+    $('main').replaceChildren(...views);
+    $('strip').replaceChildren(...b.frames.map((f, i) => {
+      const button = el('button', { title: f.step, onclick: () => { at = i; draw(); } }, el('img', { src: src(r, f), alt: f.step, loading: 'lazy' }));
+      if (i === at) button.setAttribute('aria-current', 'true');
+      return button;
+    }));
+    $('strip').querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+    $('compare').setAttribute('aria-pressed', compare);
+    $('play').setAttribute('aria-pressed', !!timer);
+  }
+  function step(by) {
+    const n = shown()?.frames.length ?? 0;
+    if (n) at = (at + by + n) % n;
+    draw();
+  }
+  function toggle() {
+    if (timer) { clearInterval(timer); timer = 0; } else timer = setInterval(() => step(1), 1500);
+    draw();
+  }
+  $('run').append(...runs.map((r, i) => el('option', { value: i, textContent: `${new Date(r.at).toLocaleString(lang)} · ${r.commit}${r.note ? ` · ${r.note}` : ''}` })));
+  $('run').onchange = (e) => { run = Number(e.target.value); draw(); };
+  $('board').onchange = (e) => { board = e.target.value; at = 0; draw(); };
+  $('prev').onclick = () => step(-1);
+  $('next').onclick = () => step(1);
+  $('play').onclick = toggle;
+  $('compare').onclick = () => { compare = !compare; draw(); };
+  for (const id of ['run', 'board', 'prev', 'next']) $(id).setAttribute('aria-label', w[id]);
+  $('play').textContent = w.play;
+  $('compare').textContent = w.compare;
+  addEventListener('keydown', (e) => {
+    if (e.target.tagName === 'SELECT' || e.ctrlKey || e.metaKey || e.altKey) return;
+    const act = { ArrowLeft: () => step(-1), ArrowRight: () => step(1), ' ': toggle, c: () => $('compare').click(), C: () => $('compare').click() }[e.key];
+    if (!act) return;
+    e.preventDefault();
+    act();
+  });
+  draw();
+</script>
+</body>
+</html>

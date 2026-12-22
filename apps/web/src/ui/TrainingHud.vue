@@ -24,6 +24,7 @@ const banner = computed(() => (props.snapshot.phase === 'failed' ? copy.value.fa
     v-if="snapshot.phase !== 'lesson_complete'"
     class="training-hud"
     :class="[snapshot.phase, { minimal }]"
+    :data-step="snapshot.stepId"
     role="status"
     aria-live="polite"
   >

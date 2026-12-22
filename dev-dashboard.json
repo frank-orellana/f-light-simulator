@@ -280,6 +280,26 @@
       ],
       "examples": ["", "--menu", "--against main~3", "--only flight,ground --preset high", "--results --details"]
     },
+    "storyboard": {
+      "summary": "Plays lessons and VR menus by itself (VR in the emulated Quest) and keeps a picture of each moment, in a page to step through and compare with the run before.",
+      "details": "Saves to STORYBOARD_DIR, else D:\\dev\\flight-simulator\\storyboards where D:\\dev\\flight-simulator exists, else apps/web/.perf/storyboards. Open index.html there. Requires Playwright Chromium; VR needs internet for the remotes' models.",
+      "category": "perf",
+      "runnable": true,
+      "supportsArgs": true,
+      "params": [
+        { "name": "[storyboard ...]", "description": "Which to play: how-to-fly, how-to-fly-vr, vr-menus.", "default": "all", "example": "how-to-fly-vr" },
+        { "name": "--note <text>", "description": "A few words shown with the run.", "example": "--note \"bigger text\"" },
+        { "name": "--aircraft <id>", "description": "Aircraft for the lessons (cadet, cadetModel, kestrel).", "default": "cadet" },
+        { "name": "--size <WxH>", "description": "Picture size in pixels.", "default": "1280x720" },
+        { "name": "--dir <folder>", "description": "Where the runs are kept." },
+        { "name": "--open", "description": "Opens the page when done." },
+        { "name": "--view", "description": "Only opens the page; takes no pictures." },
+        { "name": "--list", "description": "Names the storyboards." },
+        { "name": "--keep <n>", "description": "Deletes all but the n newest runs; takes no pictures.", "example": "--keep 5" },
+        { "name": "--clear", "description": "Deletes every run." }
+      ],
+      "examples": ["--open", "how-to-fly-vr --open", "--view", "--keep 5", "--clear"]
+    },
     "shot": {
       "summary": "Captures clean PNG screenshots of the 3D game from any view, benchmark scene, or world coordinates (without menus).",
       "details": "Saves PNGs into apps/web/.perf. Requires Playwright Chromium. World coordinates are in meters (x = right/east, y = up/altitude, z = forward/north).",

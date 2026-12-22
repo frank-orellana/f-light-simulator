@@ -22,6 +22,7 @@ if something is missing and will be wanted again, add an option here rather than
 | Know if everything still holds (lint, types and tests) | `pnpm check`; `--full` adds the build and a smoke test; GitHub runs `--full` on pull requests and every push to main |
 | Push what I committed | `pnpm ship`: pulls, checks the two together, pushes |
 | See how something looks | `pnpm shot cockpit`, `pnpm shot --at 950,700`: a picture from anywhere, without the menus |
+| See a lesson or VR step by step without playing it | `pnpm storyboard --open`: a picture of each moment, in a page ([more](#storyboards)) |
 | Know if a change made drawing slower | `pnpm bench` |
 | Compare speed and pictures with another commit | `pnpm bench --against main~3` |
 | Know how long the start menu and the start of a flight take | `pnpm bench --menu`; `--against main~3` compares |
@@ -165,6 +166,17 @@ The smoke test also takes `--browser firefox` or `--browser webkit` after a
 (`--eye x,y,z --look x,y,z`). `--aircraft`, `--preset`, `--season`, `--map` and `--size` change
 the rest; `--ui` keeps the buttons. With `--at`, the camera looks into the sun, so shadows fall
 towards it and show; `--sun behind` hides most of them behind what casts them.
+
+## Storyboards
+`pnpm storyboard` plays "How to fly" on a screen and in VR (the emulated Quest), and the VR menus,
+and keeps a picture of each step, in about a minute. The page it prints (`index.html`, no server
+needed) steps through them: arrows, Space to play, C to compare with the run before. `--note "..."`
+names a run, `--view` opens the page only, `--aircraft cadetModel` flies the new Cadet.
+Runs go to `STORYBOARD_DIR`, else `D:\dev\flight-simulator\storyboards` on a computer with that
+folder (shared by the repo's copies), else `apps/web/.perf/storyboards`; about 6 MB each. `--keep 5`
+deletes all but the newest five, `--clear` all. After changing a lesson or VR, run it with a note so Frank
+can look. New ones: an entry in `apps/web/e2e/storyboards.ts`. It skips steps, so lessons end at 0%.
+Not shown: both eyes, blur, comfort, frame rate; those need the headset.
 
 ## Pushing
 `pnpm ship` wants everything committed. It stops without pushing if the pull conflicts or a check
