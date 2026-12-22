@@ -22,7 +22,7 @@ A map names an object only by its `kind`, the model's id. So an object can be re
 touching any map.
 
 All use the same conventions, those of `Structure`: metres, x right, y up, z to the front; the
-origin is the middle of the base; `heading`, `pitch` and `roll` in radians (the editor will show
+origin is the middle of the base; `heading`, `pitch` and `roll` in radians (the editor shows
 degrees).
 
 ## The model file
@@ -70,7 +70,7 @@ A small format of our own, like an SVG in 3D. The types and what each field mean
 |---|---|---|
 | Colour, shine, metal, glow, see-through | A material, per part | Built |
 | Several colours on one object | A material per part, per side of a box (`faces`), or in turn along a repeat (a red and white kerb) | Built |
-| Pattern pictures: wood, tread plate, asphalt | A material's `texture`, repeated every so many metres; no stretching when a part is resized | The file and the picture's place on every shape are built; the picture itself is drawn from step 2 |
+| Pattern pictures: wood, tread plate, asphalt | A material's `texture`, repeated every so many metres; no stretching when a part is resized | Built. Put the picture in `apps/tools/asset-pipeline/models/surfaces` (its README says which) |
 | Stickers: numbers, logos, stripes across parts | A picture projected on the parts it touches | Later, in the editor |
 | Free painting with a brush | One picture for the whole model, each surface with its own area in it, laid out by the tool | Later. Resizing a part after painting stretches its paint, so paint last |
 
@@ -87,14 +87,32 @@ A small format of our own, like an SVG in 3D. The types and what each field mean
 ## How it is built
 
 - **Core** (no Babylon): `model/model.ts` (types, parser), `place.ts` (groups, mirrors, repeats),
-  `mesh.ts` (triangles, by part and material), `solids.ts` (boxes, size). Next: the edits, each
-  returning a new model, with the builder's `History` for undo.
+  `mesh.ts` (triangles, by part and material), `solids.ts` (boxes, size), `edits.ts` (each edit
+  returns a new model; `editor/history.ts` keeps them for undo), `modelJson.ts` (the file's text).
 - **One mesh builder for both uses.** The editor shows its result at once; the build writes the
   same to `.glb`. So what is edited is what the game shows. Blender is not needed.
-- **A mode of the track builder**, not a new app: it has the game's renderer, picking, gizmos and
-  undo. Open a model from the catalogue or from an object on the map; click a part; move, turn or
-  resize it by handles or numbers; colour it; add, duplicate, delete. Show the solid boxes, the
-  low detail and an aircraft beside it for scale.
+- **Triangles go round so that (b - a) x (c - a) points out.** Babylon's own shapes go the other
+  way, so a mesh made from them needs `Material.ClockWiseSideOrientation`. The `.glb` files don't:
+  the loader sees to it.
+
+### The editor
+
+A page of the track builder, not a new app: `pnpm --filter race-track-builder dev`, then "Models"
+at the top, or `http://localhost:5180/?model=<id>`.
+
+- Click a part, or pick it in the list; move, turn or resize it by handles or numbers; colour it;
+  add, copy, group, mirror, repeat, delete; undo and redo. It can show the solid boxes, the low
+  detail and a person for scale.
+- An edit that would break the model is refused, saying why: what is on screen can be saved.
+- **Save** writes the model file and its two `.glb` files, and lists a new model in
+  `model/models.ts`. Commit them together. An open track builder shows them once loaded again.
+- **Until the tools below exist, an agent edits the JSON file.** The open editor shows the change at
+  once, as one more step to undo; with unsaved work, it asks which to keep. After editing by
+  hand, run `pnpm models --files <id>`. "Copy its name" gives `footbridge: railing/post` to
+  paste to an agent.
+- Code: `apps/tools/race-track-builder/src/ModelEditor.vue` and its panels, `modelView.ts` (3D),
+  `modelsApi.ts` (the server side).
+- Not yet: opening a model from an object on the map; an aircraft beside it for scale.
 
 ### Working with an agent
 
@@ -108,7 +126,7 @@ Code, Codex and Antigravity connect to the same editor:
 | `edit_model` | Core edits by part id, all or none; refused if the revision is old |
 | `picture` | The view as the user sees it, or from a given side |
 
-- Agents edit through the editor, not the file, while it is open. Their edits go on the same undo
+- Then agents edit through the editor, not the file, while it is open. Their edits go on the same undo
   list as the user's, and neither overwrites the other's.
 - The chat stays in the agent's own window (the builder can sit beside it in VS Code). No chat
   panel or VS Code extension for now.
@@ -183,8 +201,8 @@ building more.
 
 1. **The format in core** (done 2026-12-22): parser, triangles, solid boxes; the kerb, tyre wall,
    footbridge and pillar; the catalogue reads them.
-2. **The build:** `pnpm models` writes their `.glb` files too, high and low, with textures.
-3. **Editor:** open, pick, move, turn, resize, colour, undo, save.
+2. **The build** (done 2026-12-22): `pnpm models` writes their `.glb` files too, high and low, with textures.
+3. **Editor** (done 2026-12-22): open, pick, move, turn, resize, colour, undo, save.
 4. **Agent tools:** the MCP server, tried on a playground slide made by Frank and an agent together.
 5. **The Cadet proof** ("Aircraft" above), and importing (`mesh` parts). Frank picks which first.
 6. **More models:** swings, climbing frame, container, tunnel, ramp. Stickers and painting.
