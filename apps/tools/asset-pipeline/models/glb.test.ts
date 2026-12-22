@@ -11,6 +11,7 @@ import { GLB_DIR, glbFiles } from './modelFiles.ts';
 
 interface Gltf {
   materials: { name: string; alphaMode?: string; emissiveFactor?: number[]; pbrMetallicRoughness: { baseColorFactor: number[]; metallicFactor: number; baseColorTexture?: { index: number } } }[];
+  nodes: object[];
   meshes: { primitives: { attributes: Record<string, number>; indices: number; material: number }[] }[];
   accessors: { bufferView: number; componentType: number; count: number; type: string; min?: number[]; max?: number[] }[];
   bufferViews: { byteOffset: number; byteLength: number }[];
@@ -37,8 +38,8 @@ const noTextures = () => { throw new Error('no pictures here'); };
 test('glb: the triangles are the mesh builder\'s, facing out in glTF\'s right-handed axes', () => {
   for (const model of MODELS) for (const detail of ['high', 'low'] as const) {
     const { json, numbers } = read(modelGlb(model, detail, noTextures));
-    const wanted = modelMeshes(model, detail).reduce((sum, m) => sum + m.indices.length, 0);
-    const { primitives } = json.meshes[0];
+    const wanted = modelMeshes(model, detail).filter((m) => !m.inside).reduce((sum, m) => sum + m.indices.length, 0);
+    const primitives = json.meshes.flatMap((m) => m.primitives);
     assert.equal(primitives.reduce((sum, p) => sum + json.accessors[p.indices].count, 0), wanted);
     for (const p of primitives) {
       const at = numbers(p.attributes.POSITION), normal = numbers(p.attributes.NORMAL), index = numbers(p.indices);
@@ -79,6 +80,28 @@ test('glb: looks, and a picture inside once however many materials use it', () =
   assert.ok(Math.abs(linearColour('#808080')[0] - 0.21586) < 1e-5);
 });
 
+test('glb: an aircraft stands on its centre of gravity, its moving parts apart and turned to their hinges', () => {
+  const cadet = MODELS.find((m) => m.id === 'cadet')!, { json } = read(modelGlb(cadet, 'high', noTextures));
+  const nodes = json.nodes as { name: string; mesh: number; translation: number[]; rotation?: number[] }[];
+  assert.deepEqual(nodes.map((n) => n.name).sort(), [
+    'aileron_L', 'aileron_R', 'cadet', 'elevator', 'prop', 'rudder', 'wing_L_inner', 'wing_L_outer', 'wing_R_inner', 'wing_R_outer',
+  ]);
+  /** Where a node's own direction goes, in glTF's axes. */
+  const turned = (name: string, v: number[]) => {
+    const [x, y, z, w] = nodes.find((n) => n.name === name)!.rotation!;
+    const t = [2 * (y * v[2] - z * v[1]), 2 * (z * v[0] - x * v[2]), 2 * (x * v[1] - y * v[0])];
+    return [v[0] + w * t[0] + y * t[2] - z * t[1], v[1] + w * t[1] + z * t[0] - x * t[2], v[2] + w * t[2] + x * t[1] - y * t[0]];
+  };
+  const near = (a: number[], b: number[], what: string) => a.forEach((v, i) => assert.ok(Math.abs(v - b[i]) < 1e-3, `${what}: ${a}`));
+  // glTF's x is our left.
+  near(turned('aileron_R', [1, 0, 0]), [-Math.cos(0.12), Math.sin(0.12), 0], 'right aileron');
+  near(turned('aileron_L', [1, 0, 0]), [Math.cos(0.12), Math.sin(0.12), 0], 'left aileron');
+  near(turned('elevator', [1, 0, 0]), [-1, 0, 0], 'elevator');
+  near(turned('rudder', [1, 0, 0]), [0, 1, 0], 'rudder');
+  near(turned('prop', [0, 1, 0]), [0, 0, -1], 'propeller');
+  near(nodes.find((n) => n.name === 'prop')!.translation, [0, -0.0332, 0.5], 'the propeller, from the centre of gravity');
+});
+
 test('the game\'s files are up to date with the model files (else: pnpm models --files)', () => {
   const wanted = MODELS.flatMap((m) => glbFiles(m));
   for (const { name, bytes } of wanted) {
@@ -86,5 +109,6 @@ test('the game\'s files are up to date with the model files (else: pnpm models -
     assert.ok(existsSync(file), `${name} is missing`);
     assert.ok(readFileSync(file).equals(bytes), `${name} is not what its model file gives`);
   }
-  assert.deepEqual(readdirSync(GLB_DIR).sort(), wanted.map((f) => f.name).sort(), 'no files of models that are gone');
+  const there = ['props', 'aircraft'].flatMap((dir) => readdirSync(join(GLB_DIR, dir)).filter((f) => f.endsWith('.glb')).map((f) => `${dir}/${f}`));
+  assert.deepEqual(there.sort(), wanted.map((f) => f.name).sort(), 'no files of models that are gone');
 });

@@ -1,8 +1,11 @@
 // Writes a model file's triangles (core model/mesh.ts) as glTF, one binary file: a mesh with a
-// primitive per material, its pictures inside. The same model always gives the same bytes, so
+// primitive per material, its pictures inside. An aircraft's has more nodes: its moving parts and
+// wing pieces, named and turned as airplane.py's, so the game moves them alike. The same model always gives the same bytes, so
 // a test can tell a stale file.
 import { extname } from 'node:path';
-import { modelMeshes, type Detail, type PartMesh } from '../../../../packages/core/src/model/mesh.ts';
+import { cross, dot, sub, type Vec3 } from '../../../../packages/core/src/math.ts';
+import { massProperties } from '../../../../packages/core/src/model/aircraft.ts';
+import { modelMeshes, type Detail, type Moving, type PartMesh } from '../../../../packages/core/src/model/mesh.ts';
 import type { Model, ModelMaterial } from '../../../../packages/core/src/model/model.ts';
 
 /** A picture's bytes, by the name a material's texture gives. */
@@ -34,9 +37,50 @@ function merged(meshes: readonly PartMesh[]): Omit<PartMesh, 'part' | 'material'
   return out;
 }
 
-/** The model as a .glb file. */
+interface Node { name: string; meshes: PartMesh[]; moving?: Moving }
+
+/** The meshes by the node they are in: one for all that is still, and for an aircraft one per moving part and wing piece. */
+function nodesOf(model: Model, meshes: readonly PartMesh[]): Node[] {
+  const still: Node = { name: model.id, meshes: [] };
+  if (!model.aircraft) return [{ ...still, meshes: [...meshes] }];
+  const named = new Map<string, Node>();
+  for (const m of meshes) {
+    const name = m.moving?.name ?? (m.piece ? `wing_${m.piece}` : undefined);
+    if (!name) { still.meshes.push(m); continue; }
+    const node = named.get(name) ?? { name, meshes: [], moving: m.moving };
+    node.meshes.push(m);
+    named.set(name, node);
+  }
+  return [...(still.meshes.length ? [still] : []), ...named.values()];
+}
+
+/**
+ * A node's axes, in glTF's. A hinge lies along its x, and the propeller's shaft along its y: how
+ * the game turns them (apps/web movingParts.ts).
+ */
+function axesOf({ name, axis }: Moving): [Vec3, Vec3, Vec3] {
+  const flip = (v: Vec3): Vec3 => [-v[0] + 0, v[1], v[2]];
+  const main = flip(axis), unit = (v: Vec3) => { const l = Math.hypot(...v); return v.map((n) => n / l) as Vec3; };
+  const other: Vec3 = Math.abs(main[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
+  const across = unit(sub(other, main.map((v) => v * dot(other, main)) as Vec3));
+  return name === 'prop' ? [across, main, cross(across, main)] : [main, across, cross(main, across)];
+}
+
+/** A turn, given as its axes, as glTF's quaternion. */
+function quaternion([x, y, z]: [Vec3, Vec3, Vec3]): number[] {
+  const t = x[0] + y[1] + z[2];
+  const q = t > 0 ? [y[2] - z[1], z[0] - x[2], x[1] - y[0], 1 + t]
+    : x[0] > y[1] && x[0] > z[2] ? [1 + x[0] - y[1] - z[2], x[1] + y[0], x[2] + z[0], y[2] - z[1]]
+      : y[1] > z[2] ? [x[1] + y[0], 1 + y[1] - x[0] - z[2], y[2] + z[1], z[0] - x[2]]
+        : [x[2] + z[0], y[2] + z[1], 1 + z[2] - x[0] - y[1], x[1] - y[0]];
+  const l = Math.hypot(...q);
+  return q.map((v) => Number((v / l).toFixed(7)) + 0);
+}
+
+/** The model as a .glb file. An aircraft's origin is its centre of gravity; what is inside is left out. */
 export function modelGlb(model: Model, detail: Detail, readTexture: ReadTexture): Uint8Array {
-  const meshes = modelMeshes(model, detail);
+  const meshes = modelMeshes(model, detail).filter((m) => !m.inside);
+  const origin: Vec3 = (model.aircraft && (model.aircraft.balance ?? massProperties(model)?.centre)) ?? [0, 0, 0];
   const names = Object.keys(model.materials).filter((name) => meshes.some((m) => m.material === name));
   const chunks: Uint8Array[] = [];
   const bufferViews: object[] = [], accessors: object[] = [];
@@ -61,24 +105,34 @@ export function modelGlb(model: Model, detail: Detail, readTexture: ReadTexture)
   const files = [...new Set(names.flatMap((n) => model.materials[n].texture?.file ?? []))];
   const images = files.map((file) => ({ name: file, mimeType: MIME[extname(file).toLowerCase()], bufferView: addView(readTexture(file)) }));
 
-  const primitives = names.map((name, material) => {
-    const m = merged(meshes.filter((x) => x.material === name));
+  const nodes = nodesOf(model, meshes);
+  const primitivesOf = ({ meshes: own, moving }: Node) => names.flatMap((name, material) => {
+    if (!own.some((x) => x.material === name)) return [];
+    const m = merged(own.filter((x) => x.material === name));
     // glTF's x runs the other way (right-handed), as the Blender models' does; so the triangles
     // are wound the other way round too.
     const flipX = (list: readonly number[]) => Float32Array.from(list, (v, i) => (i % 3 === 0 ? -v : v) + 0);
     const indices = m.indices.map((_, i) => m.indices[i % 3 === 0 ? i : i % 3 === 1 ? i + 1 : i - 1]);
-    const positions = flipX(m.positions);
+    const axes = moving && axesOf(moving), at = moving ? moving.at : [0, 0, 0];
+    /** Into the node's own frame. */
+    const inNode = (list: Float32Array, from: readonly number[]) => (axes ? list.map((_, i) => {
+      const k = i - (i % 3), v: Vec3 = [list[k] + from[0], list[k + 1] - from[1], list[k + 2] - from[2]];
+      return dot(axes[(i % 3) as 0 | 1 | 2], v) + 0;
+    }) : list);
+    const positions = inNode(flipX(m.positions), at);
     const extent = (pick: (a: number, b: number) => number) => [0, 1, 2].map((k) => positions.reduce((e, v, i) => (i % 3 === k ? pick(e, v) : e), positions[k]));
-    return {
+    return [{
       attributes: {
         POSITION: addAccessor(positions, 'VEC3', VERTICES, { min: extent(Math.min), max: extent(Math.max) }),
-        NORMAL: addAccessor(flipX(m.normals), 'VEC3', VERTICES),
+        NORMAL: addAccessor(inNode(flipX(m.normals), [0, 0, 0]), 'VEC3', VERTICES),
         ...(model.materials[name].texture ? { TEXCOORD_0: addAccessor(Float32Array.from(m.uvs), 'VEC2', VERTICES) } : {}),
       },
       indices: addAccessor(positions.length / 3 > 65535 ? Uint32Array.from(indices) : Uint16Array.from(indices), 'SCALAR', INDICES),
       material,
-    };
+    }];
   });
+
+  const gltfMeshes = nodes.map((n) => ({ name: n.name, primitives: primitivesOf(n) }));
 
   const materialJson = (name: string) => {
     const { colour, rough = 0.6, metal = 0, glow = 0, opacity = 1, texture }: ModelMaterial = model.materials[name];
@@ -93,9 +147,14 @@ export function modelGlb(model: Model, detail: Detail, readTexture: ReadTexture)
       ...(opacity < 1 ? { alphaMode: 'BLEND' } : {}),
     };
   };
+  // An aircraft's nodes hang from its centre of gravity.
+  const place = (at: readonly number[]) => [-(at[0] - origin[0]), at[1] - origin[1], at[2] - origin[2]].map((v) => Number(v.toFixed(6)) + 0);
+  const gltfNodes = nodes.map((n, mesh) => ({
+    name: n.name, mesh, ...(model.aircraft ? { translation: place(n.moving?.at ?? [0, 0, 0]) } : {}), ...(n.moving ? { rotation: quaternion(axesOf(n.moving)) } : {}),
+  }));
   const json = {
     asset: { version: '2.0', generator: 'f-light models' },
-    scene: 0, scenes: [{ nodes: [0] }], nodes: [{ name: model.id, mesh: 0 }], meshes: [{ name: model.id, primitives }],
+    scene: 0, scenes: [{ nodes: gltfNodes.map((_, i) => i) }], nodes: gltfNodes, meshes: gltfMeshes,
     materials: names.map(materialJson),
     ...(images.length ? { images, samplers: [{ wrapS: 10497, wrapT: 10497 }], textures: files.map((_, source) => ({ source, sampler: 0 })) } : {}),
     accessors, bufferViews, buffers: [{ byteLength: length }],

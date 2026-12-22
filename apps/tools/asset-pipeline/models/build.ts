@@ -6,7 +6,7 @@
 //
 // ids: aircraft or model files; none: all. --files: the model files only (no Blender).
 // Writes apps/web/public/models/<id>.glb (high detail) and <id>-low.glb for aircraft, and the
-// same under models/props for model files. Set BLENDER to
+// same under models/props for model files; those that fly go under models/aircraft. Set BLENDER to
 // Blender's executable if it is not on the PATH or in its default Windows folder.
 import { spawnSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
@@ -65,7 +65,13 @@ function buildAll(temp: string) {
 
 for (const model of MODELS) if (!ids.length || ids.includes(model.id)) for (const line of writeGlbs(model)) console.log(line);
 try {
-  if (!filesOnly) withTempDir('f-light-models-', buildAll);
+  // Aircraft from model files: Blender only takes their picture for the start menu.
+  if (!filesOnly) {
+    for (const { id } of MODELS.filter((m) => m.aircraft && (!ids.length || ids.includes(m.id)))) {
+      blenderRun('thumb', [join(models, `aircraft/${id}.glb`), join(models, `aircraft/${id}-thumb.png`)], 'THUMB');
+    }
+    withTempDir('f-light-models-', buildAll);
+  }
 } catch (e) {
   if (!(e instanceof BlenderFailed)) throw e;
   process.exitCode = 1;

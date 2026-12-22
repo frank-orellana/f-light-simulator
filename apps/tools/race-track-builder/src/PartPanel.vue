@@ -166,6 +166,8 @@ function setCount(e: Event) {
     </label>
     <label v-if="part.shape !== 'group'" :title="tm.tips.mass">{{ tm.fields.mass }}<input type="number" min="0" step="0.01" :value="part.mass" @change="emit('patch', { mass: numberOf($event) || undefined })"></label>
 
+    <label class="check" :title="tm.tips.inside"><input type="checkbox" :checked="part.inside" @change="emit('patch', { inside: ($event.target as HTMLInputElement).checked || undefined })">{{ tm.fields.inside }}</label>
+
     <div class="buttons">
       <button :title="tm.tips.copyName" @click="emit('do', 'copyName')">{{ tm.copyName }}</button>
       <button :title="tm.tips.duplicate" @click="emit('do', 'duplicate')">{{ tb.duplicate }}</button>

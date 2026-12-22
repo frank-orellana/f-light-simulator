@@ -110,7 +110,8 @@ export function measureAirplane(model: Model): AirplaneSpec {
     return undefined;
   };
   const wing = surface('wing', 2), stabiliser = surface('stabiliser', 2), fin = surface('fin', 1);
-  const fuselage = one('fuselage'), propeller = one('propeller'), wheels = one('wheel'), noseWheel = one('noseWheel');
+  const fuselage = roles.get('fuselage') ?? [], propeller = one('propeller'), wheels = one('wheel'), noseWheel = one('noseWheel');
+  if (!fuselage.length) problems.push('role fuselage: 0 parts, needs 1 or more');
   if (wheels && wheels.frames.length !== 2) problems.push(`${wheels.path}: ${wheels.frames.length} copies, needs 2`);
 
   const balance = aircraft.balance ?? masses?.centre, mass = aircraft.mass ?? masses?.mass;
@@ -122,7 +123,7 @@ export function measureAirplane(model: Model): AirplaneSpec {
   };
   const aileron = control(wing, 'aileron'), flap = control(wing, 'flap', true);
   const elevator = control(stabiliser, 'elevator'), rudder = control(fin, 'rudder');
-  if (problems.length || !balance || !mass || !wing || !stabiliser || !fin || !fuselage || !propeller || !wheels || !noseWheel || !aileron || !elevator || !rudder) {
+  if (problems.length || !balance || !mass || !wing || !stabiliser || !fin || !propeller || !wheels || !noseWheel || !aileron || !elevator || !rudder) {
     throw new ModelError(problems);
   }
 
@@ -148,10 +149,10 @@ export function measureAirplane(model: Model): AirplaneSpec {
   };
   const main = both(wing), tail = both(stabiliser), upright = plain(fin);
 
-  const body = cornersOf(fuselage.path);
+  const body = fuselage.flatMap((f) => cornersOf(f.path));
   const width = most(body, 0) - least(body, 0), height = most(body, 1) - least(body, 1);
-  // Seen from the side, each triangle's shadow; every spot of it is under two, near and far.
-  const sideArea = trianglesOf(meshes.filter(inPart(fuselage.path))).reduce((sum, [a, b, c]) =>
+  // One behind the other (a cowl, a cabin), their sides add up. Seen from the side, each triangle's shadow; every spot of it is under two, near and far.
+  const sideArea = trianglesOf(fuselage.flatMap((f) => meshes.filter(inPart(f.path)))).reduce((sum, [a, b, c]) =>
     sum + Math.abs((b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1])) / 4, 0);
   const hub = propeller.frames[0].at;
   const reach = cornersOf(propeller.path).reduce((r, p) => Math.max(r, Math.hypot(p[0] - hub[0], p[1] - hub[1])), 0);
@@ -170,7 +171,7 @@ export function measureAirplane(model: Model): AirplaneSpec {
       length: tidy(sideArea / height), width: tidy(width), height: tidy(height),
       ends: [
         tidy(Math.max(most(body, 2), hub[2]) - balance[2]),
-        tidy(Math.min(...[fuselage, stabiliser, fin].map((f) => least(cornersOf(f.path), 2))) - balance[2]),
+        tidy(Math.min(...[...fuselage, stabiliser, fin].map((f) => least(cornersOf(f.path), 2))) - balance[2]),
       ],
     },
     motor: { ...motor, at: from(hub), prop: { ...prop, diameter: tidy(2 * reach) } } as AirplaneSpec['motor'],

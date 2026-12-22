@@ -48,6 +48,8 @@ interface PartBase {
   mirror?: 'x' | 'z' | 'xz';
   /** Only in the high, or only in the low detail model (a plain stand-in). Default both. */
   detail?: 'high' | 'low';
+  /** Inside another part: it counts for the weight, and only the editor draws it. */
+  inside?: boolean;
   /** Can be hit: gives the collision boxes. On a group, one box round all of it. */
   solid?: boolean;
   role?: PartRole;
@@ -209,7 +211,7 @@ const BASE: Fields = {
   id: need(isId), shape: need(isText), at: may(isVec3), heading: may(isNumber), pitch: may(isNumber), roll: may(isNumber),
   repeat: may((v) => isObject(v) && Object.keys(v).length === 2 && Number.isInteger(v.count) && isPositive(v.count) && v.count <= MAX_REPEAT && isVec3(v.step)),
   mirror: may(oneOf('x', 'z', 'xz')), detail: may(oneOf('high', 'low')), solid: may(isBool),
-  role: may(oneOf(...PART_ROLES)),
+  role: may(oneOf(...PART_ROLES)), inside: may(isBool),
 };
 const PAINTED: Fields = { ...BASE, material: need((v) => isText(v) || listOf(isText, 1)(v)), mass: may(isPositive) };
 const SHAPES: Record<ModelPart['shape'], Fields> = {

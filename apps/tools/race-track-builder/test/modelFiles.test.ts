@@ -30,7 +30,7 @@ test('saveModel: writes the file, its glTF files and the list, and reads back', 
   assert.deepEqual(saveModel(dirs, 'bench', modelToJson(newModel('bench'))), { saved: 'bench', new: true });
   assert.deepEqual(saveModel(dirs, 'slide', modelToJson(newModel('slide'))), { saved: 'slide', new: false });
   assert.deepEqual(listModels(dirs.models), [newModel('bench'), newModel('slide')]);
-  assert.deepEqual(readdirSync(dirs.glbs).sort(), ['bench-low.glb', 'bench.glb', 'slide-low.glb', 'slide.glb']);
+  assert.deepEqual(readdirSync(join(dirs.glbs, 'props')).sort(), ['bench-low.glb', 'bench.glb', 'slide-low.glb', 'slide.glb']);
   assert.equal(readFileSync(dirs.registry, 'utf8'), registrySource(['bench', 'slide']));
 });
 

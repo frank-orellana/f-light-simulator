@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CADET } from '../src/aircraft.ts';
 import { massProperties, measureAirplane } from '../src/model/aircraft.ts';
+import { modelMeshes } from '../src/model/mesh.ts';
 import { updatePart } from '../src/model/edits.ts';
 import { ModelError, parseModel, type Model } from '../src/model/model.ts';
 import { MODELS } from '../src/model/models.ts';
@@ -72,7 +73,23 @@ test('measuring: says what is missing, and what it has no place for', () => {
   assert.deepEqual(problemsOf(() => measureAirplane({ ...cadet, parts: cadet.parts.filter((p) => p.id !== 'fin') })), ['role fin: 0 parts, needs 1']);
   assert.deepEqual(problemsOf(() => measureAirplane(updatePart(cadet, 'wing', { mirror: undefined }))), ['wing: 1 copies, needs 2']);
   assert.deepEqual(problemsOf(() => measureAirplane(updatePart(cadet, 'wing', { controls: undefined }))), ['wing: no aileron']);
-  assert.deepEqual(problemsOf(() => measureAirplane(updatePart(cadet, 'motor', { role: 'fuselage' }))), ['role fuselage: 2 parts, needs 1']);
+  assert.deepEqual(problemsOf(() => measureAirplane(updatePart(cadet, 'motor', { role: 'fin' }))), ['role fin: 2 parts, needs 1']);
+});
+
+test('mesh: what turns stands apart, each side of a wing on its own, with its hinge', () => {
+  const meshes = modelMeshes(cadet, 'high');
+  const moving = new Map(meshes.flatMap((m) => (m.moving ? [[m.moving.name, m] as const] : [])));
+  assert.deepEqual([...moving.keys()].sort(), ['aileron_L', 'aileron_R', 'elevator', 'prop', 'rudder']);
+  for (const [name, { positions, moving: m }] of moving) {
+    if (name === 'prop') continue;
+    // Behind its hinge, all of it (an elevator's tapers a little across its own); and the hinge runs along it.
+    for (let i = 0; i < positions.length; i += 3) assert.ok(positions[i + 2] <= m!.at[2] + (name === 'elevator' ? 0.013 : 0.002), `${name}: ahead of its hinge`);
+    assert.ok(Math.abs(m!.axis[2]) < 0.01, name);
+  }
+  const { aileron_R: right, aileron_L: left } = Object.fromEntries(moving);
+  assert.ok(right.positions.every((v, i) => i % 3 || v > 0) && left.positions.every((v, i) => i % 3 || v < 0));
+  assert.deepEqual(meshes.flatMap((m) => m.piece ?? []).sort(), ['L_inner', 'L_outer', 'R_inner', 'R_outer']);
+  assert.deepEqual(meshes.filter((m) => m.inside).map((m) => m.part), ['battery', 'speedController', 'radio']);
 });
 
 test('parseModel: mistakes in a wing, a loft and the aircraft block', () => {
@@ -85,7 +102,7 @@ test('parseModel: mistakes in a wing, a loft and the aircraft block', () => {
   assert.deepEqual(problems((j) => { j.parts.find((p) => p.id === 'wing')!.controls = [wing, { ...wing, kind: 'flap', from: 0.2, to: 0.6 }]; }), ['wing.controls: end before they start, or overlap']);
   assert.deepEqual(problems((j) => { j.parts.find((p) => p.id === 'wing')!.controls = [{ ...wing, thrw: 1 }]; }), ['wing.controls[0].thrw: unknown field']);
   assert.deepEqual(problems((j) => { j.parts.find((p) => p.id === 'wing')!.controls = [{ ...wing, material: 'blue' }]; }), ['wing.material: no material blue']);
-  assert.deepEqual(problems((j) => { (j.parts[0].sections as { z: number }[])[1].z = 1; }), ['fuselage.sections: not in order along z']);
+  assert.deepEqual(problems((j) => { (j.parts[0].sections as { z: number }[])[1].z = 1; }), ['cowl.sections: not in order along z']);
   assert.deepEqual(problems((j) => { delete j.aircraft.battery; }), ['aircraft.motor: needs kv, resistance and a battery, or piston']);
   assert.deepEqual(problems((j) => { (j.aircraft.motor as { prop: object }).prop = { pich: 1 }; }), ['aircraft.motor.prop.pitch', 'aircraft.motor.prop.pich: unknown field']);
 });
