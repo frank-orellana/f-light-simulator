@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0f172a" />
+      <stop offset="100%" stop-color="#1e293b" />
+    </linearGradient>
+    <linearGradient id="border-grad" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38bdf8" />
+      <stop offset="55%" stop-color="#2dd4bf" />
+      <stop offset="100%" stop-color="#4ade80" />
+    </linearGradient>
+    <linearGradient id="shell-grad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#334155" />
+      <stop offset="60%" stop-color="#1e293b" />
+      <stop offset="100%" stop-color="#0f172a" />
+    </linearGradient>
+    <linearGradient id="wing-left" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38bdf8" />
+      <stop offset="100%" stop-color="#0284c7" />
+    </linearGradient>
+    <linearGradient id="wing-right" x1="100%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#4ade80" />
+      <stop offset="100%" stop-color="#0d9488" />
+    </linearGradient>
+    <radialGradient id="center-glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.28" />
+      <stop offset="100%" stop-color="#38bdf8" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+
+  <!-- Rounded App Icon Background -->
+  <rect x="20" y="20" width="472" height="472" rx="96" fill="url(#bg-grad)" stroke="url(#border-grad)" stroke-width="14" />
+
+  <!-- Subtle Ambient Glow -->
+  <circle cx="256" cy="256" r="185" fill="url(#center-glow)" />
+
+  <!-- Left Aviation Wings -->
+  <g fill="url(#wing-left)">
+    <path d="M 122 204 L 46 164 C 54 190, 74 208, 108 218 Z" />
+    <path d="M 112 224 L 58 202 C 66 224, 84 236, 108 242 Z" opacity="0.88" />
+    <path d="M 108 246 L 74 236 C 82 252, 94 260, 110 264 Z" opacity="0.72" />
+  </g>
+
+  <!-- Right Aviation Wings -->
+  <g fill="url(#wing-right)">
+    <path d="M 390 204 L 466 164 C 458 190, 438 208, 404 218 Z" />
+    <path d="M 400 224 L 454 202 C 446 224, 428 236, 404 242 Z" opacity="0.88" />
+    <path d="M 404 246 L 438 236 C 430 252, 418 260, 402 264 Z" opacity="0.72" />
+  </g>
+
+  <!-- Gamepad Body -->
+  <path d="M 186 176
+           C 226 166, 286 166, 326 176
+           C 368 186, 396 218, 406 270
+           C 416 320, 416 356, 392 372
+           C 370 386, 344 364, 324 334
+           C 310 314, 294 308, 256 308
+           C 218 308, 202 314, 188 334
+           C 168 364, 142 386, 120 372
+           C 96 356, 96 320, 106 270
+           C 116 218, 144 186, 186 176 Z"
+        fill="url(#shell-grad)" stroke="url(#border-grad)" stroke-width="10" stroke-linejoin="round" />
+
+  <!-- Left Thumbstick -->
+  <g>
+    <circle cx="164" cy="232" r="26" fill="#0f172a" stroke="#64748b" stroke-width="5" />
+    <circle cx="164" cy="232" r="15" fill="#334155" stroke="#38bdf8" stroke-width="3" />
+  </g>
+
+  <!-- D-Pad -->
+  <g fill="#475569" stroke="#94a3b8" stroke-width="3" stroke-linejoin="round">
+    <path d="M 200 264 H 214 V 278 H 228 V 292 H 214 V 306 H 200 V 292 H 186 V 278 H 200 Z" />
+  </g>
+
+  <!-- Right Thumbstick -->
+  <g>
+    <circle cx="304" cy="285" r="24" fill="#0f172a" stroke="#64748b" stroke-width="5" />
+    <circle cx="304" cy="285" r="13" fill="#334155" stroke="#4ade80" stroke-width="3" />
+  </g>
+
+  <!-- ABXY Face Buttons -->
+  <g>
+    <circle cx="348" cy="208" r="11" fill="#facc15" />
+    <circle cx="324" cy="230" r="11" fill="#60a5fa" />
+    <circle cx="372" cy="230" r="11" fill="#f87171" />
+    <circle cx="348" cy="252" r="11" fill="#4ade80" />
+  </g>
+
+  <!-- Center Calibration Crosshair / Reticle -->
+  <g stroke="url(#border-grad)" stroke-linecap="round" fill="none">
+    <circle cx="256" cy="234" r="26" stroke-width="5" />
+    <circle cx="256" cy="234" r="10" stroke-width="3.5" />
+    <circle cx="256" cy="234" r="3.5" fill="#e0f2fe" stroke="none" />
+    <line x1="256" y1="192" x2="256" y2="214" stroke-width="4.5" />
+    <line x1="256" y1="254" x2="256" y2="276" stroke-width="4.5" />
+    <line x1="214" y1="234" x2="236" y2="234" stroke-width="4.5" />
+    <line x1="276" y1="234" x2="298" y2="234" stroke-width="4.5" />
+  </g>
+</svg>

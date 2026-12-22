@@ -17,8 +17,8 @@ const pairedOnly = (): Plugin => {
 // WebXR board by path (@web), with its own translations.
 export default defineConfig({
   plugins: [pairedOnly(), vue()],
-  // The game's icons, as the game serves them.
-  publicDir: `${web}/public`,
+  // The controller manager's own icons (its favicon set).
+  publicDir: fileURLToPath(new URL('./public', import.meta.url)),
   resolve: { alias: { '@web': `${web}/src` } },
   // As the game: Babylon served as it is (its shaders load by dynamic import).
   optimizeDeps: { exclude: ['@babylonjs/core'] },
