@@ -24,6 +24,7 @@ import type { Scene } from '@babylonjs/core/scene';
 import { drawDroneOsd, type DroneOsdFrame } from '../ui/osd/droneOsd';
 import { drawRemotes, drawRemotesSheet, type RemoteHand, type RemotePart, type RemoteView } from './xrRemotesDrawing';
 import type { FlightRow } from '../ui/osd/flightRows';
+import { drawRadio, type VrRadio } from './xrRadio';
 
 /** The menu over the paused flight: its items, the one picked, and how to pick. */
 export interface VrMenu {
@@ -88,6 +89,8 @@ export interface VrPanelsFrame {
   guide?: VrCard;
   /** Shown while the flight is paused. */
   menu?: VrMenu;
+  /** The RC pilot's transmitter (the Ground view, the radio switched on in the OSD). */
+  radio?: VrRadio;
   /** 0..1: how dark the view is (a lesson's scene change, TrainingSnapshot.fade), boards and all. */
   fade?: number;
   /**
@@ -104,6 +107,8 @@ const FADE_GROUP = 3;
 /** Where the readouts sit from the seat, m at full size: low and ahead, tilted to the eyes. */
 const READOUTS_AT = new Vector3(0.4, -0.3, 0.45);
 const READOUTS_TURN = Math.atan2(0.4, 0.45), READOUTS_TILT = 0.5;
+/** The radio: in the hands, low and ahead of the seat, tilted up to the eyes; redrawn at most this often, ms. */
+const RADIO_AT = new Vector3(0, -0.42, 0.36), RADIO_TILT = 0.75, RADIO_EVERY = 50;
 /** The menu: this far ahead of the head when it opens, at eye height. */
 const MENU_DISTANCE = 0.8;
 /** The readouts change every frame (speed, height): redrawn at most this often, ms. */
@@ -201,6 +206,13 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
   readoutsAt.position.copyFrom(READOUTS_AT);
   readoutsAt.rotation.set(READOUTS_TILT, READOUTS_TURN, 0);
   const readouts = board(scene, 'vr-readouts', 0.34, 0.24, 768, readoutsAt);
+  const radioAt = new TransformNode('vr-radio', scene);
+  radioAt.parent = root;
+  radioAt.position.copyFrom(RADIO_AT);
+  radioAt.rotation.set(RADIO_TILT, 0, 0);
+  const radio = board(scene, 'vr-radio', 0.3, 0.22, 640, radioAt);
+  radio.mesh.setEnabled(false);
+  let shownRadio = '', radioDrawnAt = -Infinity;
   const menuAt = new TransformNode('vr-menu', scene);
   menuAt.parent = root;
   const menu = board(scene, 'vr-menu', 0.5, 0.42, 768, menuAt);
@@ -433,7 +445,7 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
   let drag: { node: TransformNode; ray: number; distance: number } | null = null;
   let gripsWere: readonly boolean[] = [];
   const toRoot = new Matrix(), carried = new Vector3();
-  const movable = [{ board: readouts, node: readoutsAt }, { board: card, node: cardAt }];
+  const movable = [{ board: readouts, node: readoutsAt }, { board: card, node: cardAt }, { board: radio, node: radioAt }];
   function carry(rays: readonly Ray[], grips: readonly boolean[], head: Vector3, scale: number): Set<number> {
     const aiming = new Set<number>();
     if (drag && !grips[drag.ray]) drag = null;
@@ -546,7 +558,7 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
           drawCard(frame.guide, guide);
         }
         // Only the guide: the rest would show through it, the menu it was opened from too.
-        for (const b of [readouts, card, drone, menu]) b.mesh.setEnabled(false);
+        for (const b of [readouts, card, drone, menu, radio]) b.mesh.setEnabled(false);
         menuOpen = false;
         lasers.forEach((mesh) => mesh.setEnabled(false));
         return null;
@@ -560,6 +572,17 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
       // Nothing to read: no board.
       const readable = !open && (frame.rows.length > 0 || !!frame.alert || !!frame.cue);
       if (readouts.mesh.isEnabled(false) !== readable) readouts.mesh.setEnabled(readable);
+      const holding = !open && !!frame.radio;
+      if (radio.mesh.isEnabled(false) !== holding) radio.mesh.setEnabled(holding);
+      if (holding && now - radioDrawnAt >= RADIO_EVERY) {
+        const key = JSON.stringify(frame.radio);
+        if (key !== shownRadio) {
+          shownRadio = key;
+          radioDrawnAt = now;
+          drawRadio(radio.ctx, radio.w, radio.h, frame.radio!);
+          radio.texture.update();
+        }
+      }
       const goggles = !open && !!frame.drone;
       if (drone.mesh.isEnabled(false) !== goggles) drone.mesh.setEnabled(goggles);
       if (goggles && now - droneDrawnAt >= DRONE_OSD_EVERY) {
@@ -596,6 +619,7 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
     },
     dispose() {
       readouts.dispose();
+      radio.dispose();
       menu.dispose();
       drone.dispose();
       card.dispose();

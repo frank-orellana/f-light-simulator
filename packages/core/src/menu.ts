@@ -8,20 +8,24 @@ import {
 } from './aircraft.ts';
 import { isShown } from './release.ts';
 
-export type MenuScreen = 'mode' | 'select' | 'maps' | 'training' | 'race';
+export type MenuScreen = 'mode' | 'select' | 'maps' | 'training' | 'race' | 'mission';
 
 /**
  * The screen the menu opens on: the mode screen on a first visit, otherwise straight to the
- * flight set up (lessons in training mode, tracks in race mode) with the last choices, one tap from flying.
- * Opened during a flight, always the current mode's set-up screen.
+ * flight set up (lessons in training mode, tracks in race mode, missions in mission mode) with
+ * the last choices, one tap from flying. Opened during a flight, always the current mode's set-up screen.
  */
 export const startScreen = (firstVisit: boolean, inFlight: boolean, mode: FlightMode = 'freeflight'): MenuScreen =>
-  firstVisit && !inFlight ? 'mode' : mode === 'training' ? 'training' : mode === 'race' ? 'race' : 'select';
+  firstVisit && !inFlight ? 'mode'
+    : mode === 'training' ? 'training'
+    : mode === 'race' ? 'race'
+    : mode === 'mission' ? 'mission'
+    : 'select';
 
-/** Where Back goes: maps back to the active set-up screen, set-up, training or race back to modes. */
+/** Where Back goes: maps back to the active set-up screen, set-up/training/race/mission back to modes. */
 export const backFrom = (screen: MenuScreen, mode: FlightMode = 'freeflight'): MenuScreen | undefined =>
   screen === 'maps' ? (mode === 'training' ? 'training' : 'select')
-    : screen === 'select' || screen === 'training' || screen === 'race' ? 'mode'
+    : screen === 'select' || screen === 'training' || screen === 'race' || screen === 'mission' ? 'mode'
     : undefined;
 
 /** The aircraft of a type this build shows (release builds leave out unreleased ones). */

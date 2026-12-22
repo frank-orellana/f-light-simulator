@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import type { AircraftState, FlightModel } from '../src/flightModel.ts';
 import type { Vec3 } from '../src/math.ts';
 import { MissionError, inZone, parseMission, pathLength, pathPoint, type Mission } from '../src/mission/mission.ts';
+import { MISSIONS, canStartMission, findMission, missionAircraft } from '../src/mission/missions.ts';
 import { MissionRunner, withEngineOut, type MissionEvent } from '../src/mission/runner.ts';
 import { Simulation, STEP } from '../src/simulation.ts';
 
@@ -409,4 +410,15 @@ test('an engine failure after an objective comes when that objective is done', (
   runner.update(12, state([0, 300, 510]));
   assert.ok(runner.engineOut);
   assert.deepEqual(events.map((e) => e.type), ['objective', 'engineFailure']);
+});
+
+test('built-in missions parse and list flyable airplanes for engine-failure landing', () => {
+  assert.ok(MISSIONS.length >= 1);
+  const m = findMission('town-engine-out');
+  assert.ok(m?.engineFailure);
+  const aircraft = missionAircraft(m);
+  assert.equal(aircraft[0]?.id, 'tourer');
+  assert.ok(aircraft.every((a) => a.category === 'airplane'));
+  assert.ok(canStartMission('town-engine-out', 'tourer'));
+  assert.ok(!canStartMission('town-engine-out', 'whoop'));
 });

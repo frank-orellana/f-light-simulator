@@ -135,7 +135,24 @@ export function reverseStep(track: RaceTrack, index: number): RaceTrack {
   if (index < 0 || index >= track.sequence.length || track.sequence[index].twoWay) return track;
   return {
     ...track,
-    sequence: track.sequence.map((s, i) => (i !== index ? s : s.reverse ? { gate: s.gate } : { gate: s.gate, reverse: true })),
+    sequence: track.sequence.map((s, i) => {
+      if (i !== index) return s;
+      const { reverse, ...rest } = s;
+      return reverse ? rest : { ...rest, reverse: true };
+    }),
+  };
+}
+
+/** Replaces the guide points on the leg arriving at this step. */
+export function setWaypoints(track: RaceTrack, index: number, waypoints: Vec3[]): RaceTrack {
+  if (!track.sequence[index]) return track;
+  return {
+    ...track,
+    sequence: track.sequence.map((step, i) => {
+      if (i !== index) return step;
+      const { waypoints: _previous, ...rest } = step;
+      return waypoints.length ? { ...rest, waypoints } : rest;
+    }),
   };
 }
 
@@ -250,7 +267,11 @@ export function twoWayStep(track: RaceTrack, index: number): RaceTrack {
   if (index < 0 || index >= track.sequence.length) return track;
   return {
     ...track,
-    sequence: track.sequence.map((s, i) => (i !== index ? s : s.twoWay ? { gate: s.gate } : { gate: s.gate, twoWay: true })),
+    sequence: track.sequence.map((s, i) => {
+      if (i !== index) return s;
+      const { reverse: _reverse, twoWay, ...rest } = s;
+      return twoWay ? rest : { ...rest, twoWay: true };
+    }),
   };
 }
 

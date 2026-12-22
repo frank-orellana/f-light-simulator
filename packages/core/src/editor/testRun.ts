@@ -29,7 +29,11 @@ export function testFromStep(track: RaceTrack, index: number, groundAt: (x: numb
   const through = gate.kind === 'bar' && (gate.side ?? 'above') === 'above' ? gate.height + 1.5 : gate.height / 2;
   const agl = Math.max(1, gate.position[1] + through - groundAt(x, z));
   const slot = { id: 'test', position: [x, 0, z] as [number, number, number], heading, agl };
-  const from = index > 0 ? track.sequence.slice(index) : track.sequence;
+  const from = track.sequence.slice(index);
+  if (index > 0) {
+    const { waypoints: _beforeSpawn, ...first } = from[0];
+    from[0] = first;
+  }
   const sequence = index > 0 && track.layout === 'circuit' ? [...from, track.sequence[0]] : from;
   const run = index > 0
     ? { layout: 'oneWay' as const, format: 'laps' as const, laps: 1 }

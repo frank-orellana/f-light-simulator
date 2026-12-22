@@ -36,7 +36,13 @@ export function trackToJson(track: RaceTrack): string {
   field('laps', plain(track.laps));
   field('start', plain(track.start));
   field('gates', `[\n${track.gates.map((g) => `    ${line(g, GATE_KEYS)}`).join(',\n')}\n  ]`);
-  field('sequence', `[\n    ${track.sequence.map((s) => `{ "gate": ${JSON.stringify(s.gate)}${s.twoWay ? ', "twoWay": true' : s.reverse ? ', "reverse": true' : ''} }`).join(', ')}\n  ]`);
+  const steps = track.sequence.map((step) => {
+    const { waypoints, ...gate } = step;
+    const fields = line(gate, ['gate', 'twoWay', 'reverse']);
+    if (!waypoints?.length) return fields;
+    return fields.slice(0, -2) + ', "waypoints": ' + plain(waypoints.map((p) => p.map(metres))) + ' }';
+  });
+  field('sequence', '[\n    ' + steps.join(', ') + '\n  ]');
   field('slots', `[\n${track.slots.map((s) => `    ${line(s, SLOT_KEYS)}`).join(',\n')}\n  ]`);
   field('missedGate', plain(track.missedGate));
   if (track.missedGate === 'penalty' || track.penaltySeconds !== 2) field('penaltySeconds', plain(track.penaltySeconds));
