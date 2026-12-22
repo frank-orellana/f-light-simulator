@@ -440,9 +440,11 @@ if (!imageryPlan && stepAsked('ground')) {
 if (!features && stepAsked('features')) {
   for (const f of Object.values(FEATURE_FILES)) rmSync(join(outDir, f), { force: true });
 }
+let builtWaterSourceId: string | undefined;
 if (features && doStep('features')) {
   markStep('Features');
-  await buildFeatures({ slug: place.slug, origin, outDir, pilot: [pilot[0], pilot[2]], fixes: place.sceneryFixes }, features);
+  const built = await buildFeatures({ slug: place.slug, origin, outDir, pilot: [pilot[0], pilot[2]], fixes: place.sceneryFixes }, features);
+  builtWaterSourceId = built.waterSourceId;
 }
 
 if (worldKm !== undefined) {
@@ -498,7 +500,7 @@ const featureFiles = features && {
   ...(has(FEATURE_FILES.buildings) && features.footprintsSourceId
     ? { buildings: { file: FEATURE_FILES.buildings, sourceId: features.footprintsSourceId } }
     : {}),
-  ...(has(FEATURE_FILES.water) ? { water: { file: FEATURE_FILES.water, sourceId: features.landCoverSourceId } } : {}),
+  ...(has(FEATURE_FILES.water) ? { water: { file: FEATURE_FILES.water, sourceId: builtWaterSourceId ?? features.landCoverSourceId } } : {}),
 };
 
 const half = TERRAIN_HALF;
