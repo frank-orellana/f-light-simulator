@@ -1,6 +1,7 @@
 // Race tracks as data (docs/RACING.md, "Tracks"): gates on a map, the order to fly them,
 // where pilots start, and the race's rules. Versioned JSON, checked by parseTrack.
 import { gateOpening, type Gate, type GateKind, type GateSide } from '../gates.ts';
+import { parseMapObjects, type MapObjects } from '../props.ts';
 import type { Vec3 } from '../math.ts';
 
 export const TRACK_VERSION = 1;
@@ -57,6 +58,8 @@ export interface RaceTrack {
   id: string;
   /** FieldMap.id. */
   map: string;
+  /** Additive props and roads only for this course. */
+  scenery?: MapObjects;
   layout: TrackLayout;
   format: RaceFormat;
   /** Laps to fly: 1 for one-way, 0 for the endless formats. */
@@ -199,6 +202,15 @@ function readTrack(json: unknown, draft: boolean): RaceTrack {
   if (t.layout === 'circuit' && t.format === 'laps' && t.laps === 0) fail('laps: a laps race needs one lap or more');
   if (t.penaltySeconds !== undefined && (!isNumber(t.penaltySeconds) || t.penaltySeconds < 0)) fail('penaltySeconds');
   if (t.suggested !== undefined && !(Array.isArray(t.suggested) && t.suggested.every((s) => typeof s === 'string'))) fail('suggested');
+  let scenery: MapObjects | undefined;
+  if (t.scenery !== undefined) {
+    try {
+      scenery = parseMapObjects(t.scenery);
+      if (scenery.map !== t.map) fail('scenery.map');
+    } catch (e) {
+      fail(String(e));
+    }
+  }
   if (problems.length) throw new TrackError(problems);
 
   const format = t.format as RaceFormat;
@@ -206,6 +218,7 @@ function readTrack(json: unknown, draft: boolean): RaceTrack {
     version: TRACK_VERSION,
     id: t.id as string,
     map: t.map as string,
+    ...(scenery ? { scenery } : {}),
     layout: t.layout as TrackLayout,
     format,
     laps: format === 'laps' ? (t.layout === 'oneWay' ? 1 : (t.laps as number | undefined) ?? 3) : 0,

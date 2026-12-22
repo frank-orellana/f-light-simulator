@@ -1,5 +1,13 @@
 export const es = {
   builder: {
+    props: {
+      title: 'Escenario de carrera', scope: 'Estos objetos solo se ven y tienen colisión en esta carrera. Se guardan con la pista.',
+      model: 'Modelo', choose: 'Elige un modelo del editor para colocarlo. Los objetos existentes no cambian.',
+      add: 'Colocar en el centro', addTip: 'Coloca el modelo en el suelo en el punto de mira y oriéntalo según la cámara.',
+      focus: 'Centra la cámara en el objeto para inspeccionarlo.',
+      move: 'Mover aquí', moveTip: 'Mueve el objeto al suelo en el punto de mira y oriéntalo según la cámara.',
+      remove: 'Quitar', removeTip: 'Quita el objeto de la pista. Deshacer lo recupera.',
+    },
     title: 'Constructor de pistas',
     models: 'Modelos',
     north: 'N',

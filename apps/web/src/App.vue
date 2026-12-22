@@ -21,6 +21,7 @@ import { findMap } from '@f-light/core/maps';
 import { isShown } from '@f-light/core/release';
 import { CRASH_RESET, FlightSession } from '@f-light/core/session';
 import { AIRPLANE_RESPAWN_SPEED, RaceRunner, type RaceSnapshot } from '@f-light/core/race/runner';
+import { raceMap } from '@f-light/core/race/scenery';
 import { findTrack, isTestTrack, raceAircraft, setTestTrack } from '@f-light/core/race/tracks';
 import { parseTrack } from '@f-light/core/race/track';
 import { readTestTrackHash } from '@f-light/core/editor/testRun';
@@ -1403,7 +1404,7 @@ const previewStats = reactive<PreviewStats>({
 const placeCatalog = ref<ResolvedPlaceEntry[]>([]);
 let catalogReady: Promise<ResolvedPlaceEntry[]> | undefined;
 /** Puts the session and the scenery on this map (the default one if unknown), on its terrain. */
-async function useMap(id: string | undefined) {
+async function useMap(id: string | undefined, courseId?: string) {
   const t0 = performance.now();
   if (previewSlug.value) {
     previewStats.loading = true;
@@ -1412,7 +1413,7 @@ async function useMap(id: string | undefined) {
   const catalog = await (catalogReady ?? Promise.resolve(placeCatalog.value));
   const resolved = await resolveMap(id, catalog);
   const tManifest = performance.now();
-  const map = await loadTerrain(resolved);
+  const map = raceMap(await loadTerrain(resolved), courseId ? findTrack(courseId) : undefined);
   const tDone = performance.now();
   const want = previewSlug.value || (profile.value.flight.map ?? findMap(undefined).id);
   if (map.id !== want && map.id !== findMap(want).id) return; // another was chosen meanwhile
@@ -1575,7 +1576,7 @@ async function startFlight(choice: FlightChoice) {
   session.assist = effectiveAssist;
   save();
   if (!renderer && !startRendering()) return; // tapped before the menu's aircraft was in
-  await useMap(choice.map);
+  await useMap(choice.map, choice.mode === 'race' ? choice.track : undefined);
   useAircraft(choice.aircraft);
   prepareGroundStart();
   if (startTraining(choice)) {

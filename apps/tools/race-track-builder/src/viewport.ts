@@ -14,6 +14,7 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { AircraftState } from '@f-light/core/flightModel';
 import { heightAt, type FieldMap } from '@f-light/core/map';
 import type { Vec3 } from '@f-light/core/math';
+import { raceMap } from '@f-light/core/race/scenery';
 import type { RaceTrack } from '@f-light/core/race/track';
 import { defaultGraphics } from '@f-light/core/settings';
 import { startRenderer, type Renderer } from '@web/render/scene';
@@ -54,6 +55,7 @@ const CLICK = 5;
 
 export function createViewport(canvas: HTMLCanvasElement, events: ViewportEvents): Viewport {
   let map: FieldMap | undefined;
+  let layer: RaceTrack['scenery'];
   let track: RaceTrack | undefined;
   let selection: Selection | null = null;
   let others: readonly Selection[] = [];
@@ -266,12 +268,17 @@ export function createViewport(canvas: HTMLCanvasElement, events: ViewportEvents
   return {
     setMap(next) {
       map = next;
+      layer = undefined;
       renderer.setMap(next);
       if (track) renderer.setRace(track, 0, true);
       buildPicks();
     },
     setTrack(next) {
       track = next;
+      if (map && layer !== next.scenery) {
+        layer = next.scenery;
+        renderer.setMap(raceMap(map, next));
+      }
       renderer.setRace(next, 0, true); // with the gates' course numbers
       showProgress();
       buildPicks();

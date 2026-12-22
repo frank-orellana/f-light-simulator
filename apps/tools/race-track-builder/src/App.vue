@@ -12,6 +12,7 @@ import { testFromSlot, testFromStep, testTrackHash } from '@f-light/core/editor/
 import { trackToJson } from '@f-light/core/editor/trackJson';
 import type { GateKind, GateSide } from '@f-light/core/gates';
 import { insideField, type FieldMap } from '@f-light/core/map';
+import { PROPS, OBJECTS_VERSION, type MapObject } from '@f-light/core/props';
 import { MAPS } from '@f-light/core/maps';
 import type { Vec3 } from '@f-light/core/math';
 import { parseTrackDraft, type RaceGate, type RaceTrack, type StartSlot } from '@f-light/core/race/track';
@@ -432,6 +433,33 @@ function setSlotAxis(axis: 0 | 2, e: Event) {
   setSlot({ position });
 }
 
+// The map layer is read-only here. These edits travel with the course and its undo history.
+const objectKinds = PROPS.filter(kind => kind.placement === 'object');
+const objectKind = ref(objectKinds[0]?.id);
+function changeScenery(objects: MapObject[]) {
+  const roads = track.value.scenery?.roads ?? [];
+  const scenery = objects.length || roads.length
+    ? { map: track.value.map, version: OBJECTS_VERSION, objects, roads } : undefined;
+  edit({ ...track.value, scenery });
+}
+function placeObject(existing?: MapObject) {
+  if (!viewport || !objectKind.value) return;
+  const layer = track.value.scenery;
+  const objects = layer?.objects ?? [];
+  const pose = { position: viewport.target(), heading: viewport.facing() };
+  if (existing) {
+    changeScenery(objects.map(obj => obj === existing ? { ...obj, ...pose } : obj));
+    return;
+  }
+  const taken = new Set([...objects, ...(layer?.roads ?? [])].map(obj => obj.id));
+  let n = 1;
+  while (taken.has('o' + n)) n++;
+  changeScenery([...objects, { id: 'o' + n, kind: objectKind.value, ...pose }]);
+}
+function removeObject(id: string) {
+  changeScenery(track.value.scenery!.objects.filter(obj => obj.id !== id));
+}
+
 // ---- Course and settings ----
 
 const stepLabel = (gateId: string) => {
@@ -645,6 +673,22 @@ onBeforeUnmount(() => {
         <ul class="steps">
           <li v-for="s in track.slots" :key="s.id" :class="{ on: isPicked('slot', s.id) }">
             <button class="link" :title="tb.tips.pickSlot" @click="pick({ type: 'slot', id: s.id }, $event.shiftKey); if (!$event.shiftKey) focusSelection()">{{ tb.slot(s.id) }}</button>
+          </li>
+        </ul>
+      </section>
+      <section>
+        <h2 :title="tb.props.scope">{{ tb.props.title }}</h2>
+        <label :title="tb.props.choose">{{ tb.props.model }}
+          <select v-model="objectKind" :title="tb.props.choose">
+            <option v-for="kind in objectKinds" :key="kind.id" :value="kind.id" :title="tb.props.choose">{{ kind.id }}</option>
+          </select>
+        </label>
+        <button :title="tb.props.addTip" :disabled="!objectKind" @click="placeObject()">{{ tb.props.add }}</button>
+        <ul class="steps" :title="tb.props.scope">
+          <li v-for="obj in track.scenery?.objects" :key="obj.id" :title="tb.props.scope">
+            <button class="link" :title="tb.props.focus" @click="viewport?.focus(obj.position, 18)">{{ obj.id }} · {{ obj.kind }}</button>
+            <button :title="tb.props.moveTip" @click="placeObject(obj)">{{ tb.props.move }}</button>
+            <button :title="tb.props.removeTip" @click="removeObject(obj.id)">{{ tb.props.remove }}</button>
           </li>
         </ul>
       </section>

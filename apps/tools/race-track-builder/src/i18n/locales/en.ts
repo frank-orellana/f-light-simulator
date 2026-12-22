@@ -1,5 +1,13 @@
 export const en = {
   builder: {
+    props: {
+      title: 'Race-only scenery', scope: 'These objects are visible and solid only in this race. Save them with the course.',
+      model: 'Model', choose: 'Pick a placeable model from the model editor. This does not change existing objects.',
+      add: 'Place at centre', addTip: 'Place the model on the ground at the camera target, facing along the view.',
+      focus: 'Centre the camera on this object to inspect it.',
+      move: 'Move here', moveTip: 'Move this object to the camera target on the ground and align it with the view.',
+      remove: 'Remove', removeTip: 'Remove this object from the course. Undo restores it.',
+    },
     title: 'Track builder',
     models: 'Models',
     north: 'N',

@@ -50,5 +50,6 @@ export function trackToJson(track: RaceTrack): string {
   field('solidGates', plain(track.solidGates));
   field('guide', plain(track.guide));
   field('suggested', plain(track.suggested));
+  if (track.scenery) field('scenery', JSON.stringify(track.scenery, null, 2).replaceAll('\n', '\n  '));
   return `{\n${out.join(',\n')}\n}\n`;
 }

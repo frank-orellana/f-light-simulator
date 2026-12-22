@@ -127,3 +127,14 @@ inferred offline additions. resolveContent expects a trusted typed catalogue and
 installed revisions. Callers must block on problems. This is a pure planner. The release UI,
 digest verification, manifest writer and packaging scripts still need integration. Run
 node --test test/contentPlan.test.ts from packages/core to compare all six target plans.
+
+Race-only props are now editable in the builder. Choose a model and Place at centre. The
+camera target supplies the ground position and the view supplies heading. Focus via the ID,
+move to a new target, remove or undo. Save draft and Test Fly include these objects.
+RaceTrack.scenery uses the MapObjects schema for that same map, embedded in the course for
+now. Roads round-trip but have no point editor yet. raceMap composes from the base on flight
+entry. The game, viewport and core checker use this function. Existing Town scenery stays
+permanent. No scope switching, generated object replacement or shared map draft editor yet.
+The builder Checks panel still uses editor checks. Wire the full core race checker into
+review before publishing to a remote catalogue. Large scenery will need a snapshot endpoint
+instead of the current Test Fly URL.
