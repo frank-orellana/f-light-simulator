@@ -5,12 +5,12 @@ import { checkTrack, canSave } from '../src/editor/checks.ts';
 import {
   GATE_DEFAULTS, addGate, moveItems, removeItems, addSlot, addStep, duplicateGate, headingToNext, moveStep, newTrack, pasteGate, snapToGrid,
   nextIsBehind, removeGate, removeSlot, removeStep, reverseStep, setSettings, updateGate, updateSlot, wrapAngle,
-  twoWayStep,
+  twoWayStep, addObject, updateObject, duplicateObject,
 } from '../src/editor/edits.ts';
 import { History } from '../src/editor/history.ts';
 import { RUN_UP, readTestTrackHash, testFromSlot, testFromStep, testTrackHash } from '../src/editor/testRun.ts';
 import { trackToJson } from '../src/editor/trackJson.ts';
-import { parseTrack } from '../src/race/track.ts';
+import { parseTrack, parseTrackDraft } from '../src/race/track.ts';
 import { findTrack, setTestTrack } from '../src/race/tracks.ts';
 
 const near = (a: number | undefined, b: number, eps = 1e-9) => assert.ok(a !== undefined && Math.abs(a - b) < eps, `${a} != ${b}`);
@@ -243,4 +243,31 @@ test('twoWayStep toggles a step to either way and back; reverseStep leaves a two
   assert.equal(reverseStep(both, 1), both);
   assert.equal(nextIsBehind(both, 1), false);
   assert.equal(parseTrack(JSON.parse(trackToJson(both))).sequence[1].twoWay, true);
+});
+
+test('race-only objects: added, changed, copied, moved with a gate and removed; the last one takes the scenery with it', () => {
+  const t0 = newTrack('x', 'town', [0, 0, 0], 0);
+  const a = addObject(t0, 'tyreWall', [1, 0, 0], 7);
+  assert.equal(a.id, 'o1');
+  assert.equal(t0.scenery, undefined, 'the old track is unchanged');
+  near(a.track.scenery!.objects[0].heading, wrapAngle(7));
+  const tilted = updateObject(a.track, 'o1', { heading: 0, pitch: 0.1, scale: 2 });
+  const b = duplicateObject(tilted, 'o1', [3, 0, 0]);
+  assert.deepEqual(b.track.scenery!.objects[1], { id: 'o2', kind: 'tyreWall', position: [4, 0, 0], heading: 0, pitch: 0.1, scale: 2 });
+  assert.deepEqual(updateObject(tilted, 'o1', { pitch: 0, scale: 1 }).scenery!.objects[0], { id: 'o1', kind: 'tyreWall', position: [1, 0, 0], heading: 0 });
+  assert.equal(updateObject(t0, 'o1', { pitch: 1 }), t0);
+  // On a slope the object follows the ground; its gate and the object left out do not lift.
+  const moved = moveItems(b.track, [{ type: 'gate', id: 'sf' }, { type: 'object', id: 'o1' }], [10, 0, 0], 0, [0, 0, 0], (x) => (x > 5 ? 2 : 0));
+  assert.deepEqual(moved.scenery!.objects.map((o) => o.position), [[11, 2, 0], [4, 0, 0]]);
+  assert.deepEqual(moved.gates[0].position, [10, 2, 10]);
+  const saved = parseTrackDraft(JSON.parse(trackToJson(moved)));
+  assert.deepEqual(saved.scenery, moved.scenery);
+  const bare = removeItems(moved, [{ type: 'object', id: 'o1' }, { type: 'object', id: 'o2' }]);
+  assert.ok(!('scenery' in bare));
+  assert.equal(bare.gates.length, 1);
+  const road = { id: 'o1', kind: 'footpath', points: [{ position: [0, 0, 0] as [number, number, number] }, { position: [5, 0, 0] as [number, number, number] }] };
+  const withRoad = { ...t0, scenery: { version: 1, map: 'town', objects: [], roads: [road] } };
+  const c = addObject(withRoad, 'pillar', [0, 0, 0], 0);
+  assert.equal(c.id, 'o2', 'ids are shared with roads');
+  assert.deepEqual(removeItems(c.track, [{ type: 'object', id: 'o2' }]).scenery!.roads, [road]);
 });

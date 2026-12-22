@@ -3,6 +3,7 @@
 // (editor/history.ts). The map editor and a shared editing session later use the same kind of edits.
 import { gateAxes, type GateKind } from '../gates.ts';
 import type { Vec3 } from '../math.ts';
+import { OBJECTS_VERSION, type MapObject } from '../props.ts';
 import type { CourseStep, RaceGate, RaceTrack, StartSlot } from '../race/track.ts';
 
 /** A new gate of each kind: sizes from RACING.md's table ("Kinds"). */
@@ -180,12 +181,51 @@ export function removeSlot(track: RaceTrack, id: string): RaceTrack {
   return { ...track, slots: track.slots.filter((s) => s.id !== id) };
 }
 
-/** A gate or start slot, as the builder picks them; several picked move and go together. */
-export interface ItemRef { type: 'gate' | 'slot'; id: string }
+/** The race-only objects (RaceTrack.scenery): with none, and no roads, the track keeps no scenery at all. */
+function setObjects(track: RaceTrack, objects: MapObject[]): RaceTrack {
+  const roads = track.scenery?.roads ?? [];
+  if (objects.length || roads.length) return { ...track, scenery: { version: OBJECTS_VERSION, map: track.map, objects, roads } };
+  const { scenery: _, ...rest } = track;
+  return rest;
+}
+
+/** Adds an object only this race has, of a catalogue kind (props.ts), standing at position. */
+export function addObject(track: RaceTrack, kind: string, position: Vec3, heading: number): { track: RaceTrack; id: string } {
+  const objects = track.scenery?.objects ?? [];
+  const id = nextId([...objects, ...(track.scenery?.roads ?? [])].map((o) => o.id), 'o');
+  return { track: setObjects(track, [...objects, { id, kind, position: [...position], heading: wrapAngle(heading) }]), id };
+}
+
+/** Changes an object's fields; no tilt and a scale of 1 are left out, as the file has them. */
+export function updateObject(track: RaceTrack, id: string, patch: Partial<Omit<MapObject, 'id'>>): RaceTrack {
+  const objects = track.scenery?.objects ?? [];
+  if (!objects.some((o) => o.id === id)) return track;
+  return setObjects(track, objects.map((o) => {
+    if (o.id !== id) return o;
+    const next: MapObject = { ...o, ...patch, id };
+    next.heading = wrapAngle(next.heading);
+    if (!next.pitch) delete next.pitch;
+    if (!next.roll) delete next.roll;
+    if (next.scale === undefined || next.scale === 1) delete next.scale;
+    return next;
+  }));
+}
+
+/** A copy of an object, `offset` away, with its tilt and scale. */
+export function duplicateObject(track: RaceTrack, id: string, offset: Vec3): { track: RaceTrack; id: string } {
+  const from = track.scenery?.objects.find((o) => o.id === id);
+  if (!from) return { track, id };
+  const { id: _, kind, position: p, heading, ...rest } = from;
+  const res = addObject(track, kind, [p[0] + offset[0], p[1] + offset[1], p[2] + offset[2]], heading);
+  return { track: updateObject(res.track, res.id, rest), id: res.id };
+}
+
+/** A gate, start slot or race-only object, as the builder picks them; several picked move and go together. */
+export interface ItemRef { type: 'gate' | 'slot' | 'object'; id: string }
 
 /**
- * Moves gates and slots together, as one: each is turned `turn` rad about `pivot` across the
- * ground (its heading turns as much), then moved by `delta`. A gate that stood on the ground
+ * Moves gates, slots and race-only objects together, as one: each is turned `turn` rad about `pivot` across the
+ * ground (its heading turns as much), then moved by `delta`. A gate or object that stood on the ground
  * (groundAt) stays on it when the move is level; slots keep y 0 (the surface is used).
  * Positions are rounded to the millimetre.
  */
@@ -195,7 +235,8 @@ export function moveItems(
 ): RaceTrack {
   const gates = new Set(items.filter((i) => i.type === 'gate').map((i) => i.id));
   const slots = new Set(items.filter((i) => i.type === 'slot').map((i) => i.id));
-  if (!gates.size && !slots.size) return track;
+  const objects = new Set(items.filter((i) => i.type === 'object').map((i) => i.id));
+  if (!gates.size && !slots.size && !objects.size) return track;
   const cos = Math.cos(turn), sin = Math.sin(turn);
   const mm = (v: number) => Math.round(v * 1000) / 1000;
   // Heading 0 is +z, turning towards +x: an offset turns the same way.
@@ -203,16 +244,17 @@ export function moveItems(
     const dx = p[0] - pivot[0], dz = p[2] - pivot[2];
     return [pivot[0] + dx * cos + dz * sin + delta[0], pivot[2] - dx * sin + dz * cos + delta[2]];
   };
+  const moved = <T extends { position: Vec3; heading: number }>(item: T): T => {
+    const [x, z] = across(item.position);
+    const grounded = !!groundAt && Math.abs(delta[1]) < 1e-6
+      && Math.abs(item.position[1] - groundAt(item.position[0], item.position[2])) < 0.05;
+    const y = grounded ? groundAt!(x, z) : item.position[1] + delta[1];
+    return { ...item, position: [mm(x), mm(y), mm(z)], heading: wrapAngle(item.heading + turn) };
+  };
+  const base = objects.size ? setObjects(track, (track.scenery?.objects ?? []).map((o) => (objects.has(o.id) ? moved(o) : o))) : track;
   return {
-    ...track,
-    gates: track.gates.map((g) => {
-      if (!gates.has(g.id)) return g;
-      const [x, z] = across(g.position);
-      const grounded = !!groundAt && Math.abs(delta[1]) < 1e-6
-        && Math.abs(g.position[1] - groundAt(g.position[0], g.position[2])) < 0.05;
-      const y = grounded ? groundAt!(x, z) : g.position[1] + delta[1];
-      return { ...g, position: [mm(x), mm(y), mm(z)], heading: wrapAngle(g.heading + turn) };
-    }),
+    ...base,
+    gates: track.gates.map((g) => (gates.has(g.id) ? moved(g) : g)),
     slots: track.slots.map((s) => {
       if (!slots.has(s.id)) return s;
       const [x, z] = across(s.position);
@@ -221,12 +263,13 @@ export function moveItems(
   };
 }
 
-/** Removes gates (and their course steps) and slots at once. */
+/** Removes gates (and their course steps), slots and race-only objects at once. */
 export function removeItems(track: RaceTrack, items: readonly ItemRef[]): RaceTrack {
   const gates = new Set(items.filter((i) => i.type === 'gate').map((i) => i.id));
   const slots = new Set(items.filter((i) => i.type === 'slot').map((i) => i.id));
+  const objects = new Set(items.filter((i) => i.type === 'object').map((i) => i.id));
   return {
-    ...track,
+    ...(objects.size ? setObjects(track, (track.scenery?.objects ?? []).filter((o) => !objects.has(o.id))) : track),
     gates: track.gates.filter((g) => !gates.has(g.id)),
     sequence: track.sequence.filter((s) => !gates.has(s.gate)),
     slots: track.slots.filter((s) => !slots.has(s.id)),
