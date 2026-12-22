@@ -16,6 +16,7 @@ if something is missing and will be wanted again, add an option here rather than
 | Build and test on an Android device | `pnpm android`, install with adb, then `pnpm android:smoke SERIAL` ([instructions](#android-debug-build)) |
 | Build and run the Windows Electron prototype | `pnpm desktop:build` then `pnpm desktop`. Repeat the build after web changes. |
 | Build and test a standalone Windows folder | `pnpm desktop:windows` ([details](#standalone-windows-test)) |
+| Build the Windows installer | `pnpm desktop:installer` ([details](#windows-installer)) |
 | See which places a build packs, and if they fit its budget | `pnpm places:bundle --target android` (`web`, `android`, `ios`, `desktop`, `steam`, `quest`); a place's `bundleIn` in its settings decides. `pnpm android` and the desktop builds run it with `--dist`, which removes the other places from the build |
 | Test the desktop bundle | `pnpm desktop:smoke` with the local API running. Opens a temporary profile, checks the API and sandbox, flies and closes. |
 | Check promise handling and Vue correctness in application sources | `pnpm lint`; also runs in `pnpm check` and CI |
@@ -129,6 +130,17 @@ The offline build disables API and remote place configuration. Its Electron shel
 also blocks the local proxy. It stores the player profile under `f-light-offline`,
 independent of the development window. This unsigned test uses Electron's prebuilt
 runtime and `resources/app`. Signing, installer tooling and production accounts remain open.
+
+### Windows installer
+
+Run `pnpm desktop:installer` on Windows. It makes the same offline build as `desktop:windows`,
+then electron-builder (`apps/desktop/installer.ts`, DECISIONS.md, Desktop) writes a fresh
+`apps/desktop/.perf/release-*/out/` with `f-light-setup-<version>.exe` and `win-unpacked/`, the
+app it installs, and runs the smoke test on `win-unpacked/f-light.exe`. The installer needs one
+click and no administrator: it installs for the current Windows user, with a Start menu entry,
+and the player profile lives under `f-light simulator` in the user's app data. CI builds it on
+every pull request. It is unsigned (Windows SmartScreen warns) and has no update feed yet, so an
+installed copy does not update itself (todo/platforms.md, Packaging).
 
 The shell's rules are in `apps/desktop/policy.cjs`, tested by `pnpm --filter @f-light/desktop test`
 (part of `pnpm check`): the content security policy (the game's origin plus `origins.json`, which

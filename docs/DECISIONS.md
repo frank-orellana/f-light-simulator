@@ -83,13 +83,6 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
 - **Desktop: operating systems.** Windows first, or Windows, Linux (Steam Deck) and macOS
   from the start. Each adds a build to test and sign; macOS needs an Apple developer account
   for notarisation, Windows a code-signing certificate to avoid SmartScreen warnings.
-- **Desktop: Electron packaging tool.** Electron Forge or electron-builder. Forge is the
-  official tool chain; electron-builder has more targets and its own auto-updater. Suggested
-  (2026-12-18, not yet confirmed): electron-builder, because the direct download (Decided below)
-  needs an installer and auto-update, and electron-builder gives both in one config: an NSIS
-  installer for Windows and electron-updater reading a feed from a static host (R2, like the
-  places), plus AppImage for the Steam Deck if Linux becomes a target. Forge's Windows updates
-  go through Squirrel and an update server.
 - **Desktop: PC VR route.** Electron's support for WebXR (PC VR through SteamVR's OpenXR) is
   not certain. If the prototype (todo/platforms.md, Desktop with Electron) shows it doesn't work, decide whether
   PC VR stays in Chrome and Edge only, or waits for a native client.
@@ -102,6 +95,13 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
 - **Desktop: a direct download besides Steam** (2026-12-18): the Windows app is also offered as a
   download outside Steam (our own site, or itch.io), with its own auto-update. The closed beta
   uses it before any Steam build. Signing waits for the developer accounts (Release above).
+- **Desktop: Electron packaging tool: electron-builder** (2026-12-22, Frank). One config gives
+  the Windows installer (NSIS, one click, for the current user) and, through electron-updater,
+  updates from a static feed (R2, like the places), which the direct download needs; Forge's
+  Windows updates go through Squirrel and an update server. The same config can make an MSIX
+  package for the Microsoft Store later (the Store signs and updates that one), and an AppImage
+  for the Steam Deck if Linux becomes a target. Steam builds turn the updater off: Steam updates
+  them. Built by `pnpm desktop:installer` (`apps/desktop/installer.ts`).
 
 ## Online
 
