@@ -29,6 +29,7 @@ const DEG = 180 / Math.PI;
 const round = (v: number, digits = 2) => Math.round(v * 10 ** digits) / 10 ** digits;
 
 const canvas = ref<HTMLCanvasElement>();
+const cameraHeading = ref(0);
 let viewport: Viewport | undefined;
 let map: FieldMap | undefined;
 
@@ -496,6 +497,7 @@ const beforeUnload = (e: BeforeUnloadEvent) => { if (dirty.value) e.preventDefau
 
 onMounted(async () => {
   viewport = createViewport(canvas.value!, {
+    heading: (degrees) => { cameraHeading.value = degrees; },
     select: (next, add) => pick(next, add),
     drag: onDrag,
     error: (m) => { message.value = m; },
@@ -686,6 +688,14 @@ onBeforeUnmount(() => {
 
     <main class="view">
       <canvas ref="canvas" />
+      <div class="compass" role="img" :aria-label="tb.cameraHeading(cameraHeading)" :title="tb.cameraHeading(cameraHeading)">
+        <div class="compass-dial" aria-hidden="true">
+          <div class="compass-needle" :style="{ transform: 'rotate(' + -cameraHeading + 'deg)' }">
+            <b :style="{ transform: 'rotate(' + cameraHeading + 'deg)' }">{{ tb.north }}</b>
+          </div>
+        </div>
+        <span aria-hidden="true">{{ cameraHeading }}&#176;</span>
+      </div>
       <p class="help">{{ tb.help }}</p>
       <p v-if="message" class="message" @click="message = ''">{{ message }}</p>
     </main>

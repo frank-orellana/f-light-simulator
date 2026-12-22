@@ -2,6 +2,8 @@ export const es = {
   builder: {
     title: 'Constructor de pistas',
     models: 'Modelos',
+    north: 'N',
+    cameraHeading: (degrees: number) => 'Rumbo de la cámara ' + degrees + '\u00b0',
     track: 'Pista',
     map: 'Mapa',
     newTrack: 'Pista nueva',

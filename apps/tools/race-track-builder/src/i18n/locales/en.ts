@@ -2,6 +2,8 @@ export const en = {
   builder: {
     title: 'Track builder',
     models: 'Models',
+    north: 'N',
+    cameraHeading: (degrees: number) => 'Camera heading ' + degrees + '\u00b0',
     track: 'Track',
     map: 'Map',
     newTrack: 'New track',
