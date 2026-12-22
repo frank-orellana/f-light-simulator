@@ -2,6 +2,9 @@
 // part to a line, so a saved model diffs well in review.
 import type { Model, ModelMaterial, ModelPart, ModelSource } from './model.ts';
 
+/** An id a model file may have, as its name: a lower case letter, then letters and digits. */
+export const MODEL_ID = /^[a-z][A-Za-z0-9]{0,62}$/;
+
 /** A part's fields in the file's order; `parts` goes last, a line each. */
 const PART_KEYS = [
   'id', 'shape', 'at', 'heading', 'pitch', 'roll', 'size', 'radius', 'topRadius', 'height', 'path', 'outline', 'profile', 'thickness',
