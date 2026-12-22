@@ -1,0 +1,286 @@
+// A model's triangles, from its parts: one builder for the editor's view and for the glTF files
+// the game loads, so what is edited is what is shown (docs/MODELS.md).
+import { cross, dot, normalize, sub, type Vec3 } from '../math.ts';
+import { BOX_FACES, type Model, type ModelPart, type PlatePart, type ShapePart, type TubePart, type Vec2 } from './model.ts';
+import { copiesOf, MODEL_FRAME, placePoint, type Frame } from './place.ts';
+
+export type Detail = 'high' | 'low';
+
+/** The triangles of one part (all its copies) in one material, in the model's axes. */
+export interface PartMesh {
+  /** The part's id, 'group/part' in a group: what a click in the editor picks. */
+  part: string;
+  material: string;
+  /** x, y, z per vertex. */
+  positions: number[];
+  normals: number[];
+  /** u, v per vertex: metres over the surface, or repeats of the material's texture; v runs down, as glTF's. */
+  uvs: number[];
+  /** Three per triangle; (b - a) × (c - a) points out of the part. */
+  indices: number[];
+}
+
+/** A corner: its place and its u, v in metres. */
+interface Corner { p: Vec3; uv: Vec2 }
+interface Triangle {
+  corners: [Corner, Corner, Corner];
+  /** Triangles of one part that share a number are shaded as one rounded surface; without it, flat. */
+  smooth?: number;
+  /** A box's side, as BOX_FACES. */
+  face?: number;
+}
+
+/** How many sides a round shape gets: more when it is bigger, half in low detail. */
+export function sidesFor(radius: number, detail: Detail): number {
+  const high = Math.max(8, Math.min(32, Math.round(8 + radius * 40)));
+  return detail === 'high' ? high : Math.max(5, Math.round(high / 2));
+}
+
+/** Profile corners sharper than this stay sharp, rad. */
+const CREASE = (40 * Math.PI) / 180;
+
+const quad = (a: Corner, b: Corner, c: Corner, d: Corner, more: Omit<Triangle, 'corners'> = {}): Triangle[] =>
+  [{ corners: [a, b, c], ...more }, { corners: [a, c, d], ...more }];
+
+function boxTriangles([w, h, l]: Vec3): Triangle[] {
+  const [x, y, z] = [w / 2, h / 2, l / 2];
+  // Each side as seen from outside: the way its picture's right and up run, and out. BOX_FACES' order.
+  const sides: [Vec3, Vec3, Vec3][] = [
+    [[0, 0, -z], [0, y, 0], [-x, 0, 0]], [[0, 0, z], [0, y, 0], [x, 0, 0]],
+    [[x, 0, 0], [0, 0, -z], [0, -y, 0]], [[x, 0, 0], [0, 0, z], [0, y, 0]],
+    [[x, 0, 0], [0, y, 0], [0, 0, -z]], [[-x, 0, 0], [0, y, 0], [0, 0, z]],
+  ];
+  return sides.flatMap(([r, u, o], face) => {
+    const across = 2 * Math.hypot(...r), up = 2 * Math.hypot(...u);
+    const corner = (s: number, t: number): Corner => ({
+      p: [o[0] + r[0] * s + u[0] * t, o[1] + r[1] * s + u[1] * t, o[2] + r[2] * s + u[2] * t],
+      uv: [((s + 1) / 2) * across, ((1 - t) / 2) * up],
+    });
+    const list = [corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)];
+    if (dot(cross(r, u), o) < 0) list.reverse(); // wound so that it faces out
+    return quad(list[0], list[1], list[2], list[3], { face });
+  });
+}
+
+const areaOf = (outline: readonly Vec2[]) =>
+  outline.reduce((sum, p, i) => { const q = outline[(i + 1) % outline.length]; return sum + (p[0] * q[1] - q[0] * p[1]) / 2; }, 0);
+const anticlockwise = (outline: readonly Vec2[]): Vec2[] => (areaOf(outline) < 0 ? [...outline].reverse() : [...outline]);
+
+/** An outline (radius, y) turned about y. round: no corner of the outline stays sharp. */
+function latheTriangles(profile: readonly Vec2[], detail: Detail, round = false): Triangle[] {
+  const line = anticlockwise(profile), n = line.length;
+  const widest = Math.max(...line.map((p) => p[0])), sides = sidesFor(widest, detail);
+  // From axis to axis, the side along the axis itself is not turned.
+  const axis = line.findIndex((p, i) => p[0] === 0 && line[(i + 1) % n][0] === 0);
+  const start = axis + 1, count = axis < 0 ? n : n - 1;
+  const at = (i: number) => line[(start + i) % n];
+  const angle = (i: number) => { const a = at(i), b = at(i + 1); return Math.atan2(b[1] - a[1], b[0] - a[0]); };
+  const isSharp = (i: number) => { const t = angle(i) - angle(i + n - 1); return !round && Math.abs(Math.atan2(Math.sin(t), Math.cos(t))) > CREASE; };
+  // The rounded surface each side of the outline is part of: a new one after each sharp corner.
+  const bands: number[] = [0];
+  for (let i = 1; i < count; i++) bands.push(bands[i - 1] + (isSharp(i) ? 1 : 0));
+  // A ring that is not sharp where it starts: its last surface runs on into its first.
+  const last = bands[count - 1];
+  const joined = axis < 0 && !isSharp(0);
+  const out: Triangle[] = [];
+  let along = 0;
+  for (let i = 0; i < count; i++) {
+    const a = at(i), b = at(i + 1), next = along + Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const more = { smooth: joined && bands[i] === last ? 0 : bands[i] };
+    const level = a[1] === b[1]; // an end, or a step: its picture lies flat on it
+    const corner = (p: Vec2, k: number, v: number): Corner => {
+      const t = (2 * Math.PI * (k % sides)) / sides;
+      const point: Vec3 = [p[0] * Math.cos(t), p[1], p[0] * Math.sin(t)];
+      return { p: point, uv: level ? [point[0], -point[2]] : [((2 * Math.PI * k) / sides) * widest, -v] };
+    };
+    for (let k = 0; k < sides; k++) {
+      const a0 = corner(a, k, along), a1 = corner(a, k + 1, along), b0 = corner(b, k, next), b1 = corner(b, k + 1, next);
+      if (a[0] === 0) out.push({ corners: [a0, b0, b1], ...more });
+      else if (b[0] === 0) out.push({ corners: [a0, b0, a1], ...more });
+      else out.push(...quad(a0, b0, b1, a1, more));
+    }
+    along = next;
+  }
+  return out;
+}
+
+/** A half circle from axis to axis. */
+function circleProfile(radius: number, detail: Detail): Vec2[] {
+  const n = Math.max(3, Math.round(sidesFor(radius, detail) / 2));
+  return Array.from({ length: n + 1 }, (_, i): Vec2 => {
+    const t = -Math.PI / 2 + (Math.PI * i) / n;
+    return [i === 0 || i === n ? 0 : radius * Math.cos(t), radius * Math.sin(t)];
+  });
+}
+
+const cylinderProfile = (radius: number, top: number, height: number): Vec2[] =>
+  [[0, -height / 2], [radius, -height / 2], ...(top > 0 ? [[top, height / 2] as Vec2] : []), [0, height / 2]];
+
+function tubeTriangles({ path, radius }: TubePart, detail: Detail): Triangle[] {
+  const n = path.length, sides = sidesFor(radius, detail);
+  const ways = path.slice(1).map((p, i) => normalize(sub(p, path[i])));
+  const less = (a: Vec3, b: Vec3, k: number): Vec3 => [a[0] - b[0] * k, a[1] - b[1] * k, a[2] - b[2] * k];
+  // The first ring is square across. At a bend the bar is cut along the plane halfway round it,
+  // and the next stretch starts from the same cut, so it keeps its thickness and does not twist.
+  const side = normalize(cross(ways[0], Math.abs(ways[0][1]) < 0.9 ? [0, 1, 0] : [1, 0, 0])), up = cross(ways[0], side);
+  let offsets = Array.from({ length: sides }, (_, i): Vec3 => {
+    const c = Math.cos((2 * Math.PI * i) / sides) * radius, s = Math.sin((2 * Math.PI * i) / sides) * radius;
+    return [side[0] * c + up[0] * s, side[1] * c + up[1] * s, side[2] * c + up[2] * s];
+  });
+  const rings: Vec3[][] = [];
+  const lengths: number[] = [];
+  path.forEach((p, i) => {
+    lengths.push(i ? lengths[i - 1] + Math.hypot(...sub(p, path[i - 1])) : 0);
+    const bend = i > 0 && i < n - 1;
+    if (bend) {
+      const before = ways[i - 1], after = ways[i];
+      const cut = normalize([before[0] + after[0], before[1] + after[1], before[2] + after[2]]);
+      offsets = offsets.map((o) => less(o, before, dot(o, cut) / dot(before, cut)));
+    }
+    rings.push(offsets.map((o) => [p[0] + o[0], p[1] + o[1], p[2] + o[2]]));
+    if (bend) offsets = offsets.map((o) => less(o, ways[i], dot(o, ways[i])));
+  });
+  const out: Triangle[] = [];
+  const corner = (ring: number, k: number): Corner => ({ p: rings[ring][k % sides], uv: [((2 * Math.PI * k) / sides) * radius, -lengths[ring]] });
+  for (let i = 0; i < n - 1; i++) {
+    for (let k = 0; k < sides; k++) out.push(...quad(corner(i, k), corner(i, k + 1), corner(i + 1, k + 1), corner(i + 1, k), { smooth: 0 }));
+  }
+  const cap = (ring: number, k: number): Corner => {
+    const t = (2 * Math.PI * k) / sides;
+    return { p: rings[ring][k], uv: [Math.cos(t) * radius, Math.sin(t) * radius] };
+  };
+  for (let k = 1; k + 1 < sides; k++) {
+    out.push({ corners: [cap(0, 0), cap(0, k + 1), cap(0, k)] }, { corners: [cap(n - 1, 0), cap(n - 1, k), cap(n - 1, k + 1)] });
+  }
+  return out;
+}
+
+/** An anticlockwise outline cut into triangles (their corners' numbers), by clipping its ears. */
+export function triangulate(outline: readonly Vec2[]): [number, number, number][] {
+  const left = outline.map((_, i) => i);
+  const side = (a: Vec2, b: Vec2, c: Vec2) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+  const out: [number, number, number][] = [];
+  while (left.length > 2) {
+    const n = left.length;
+    const around = (i: number) => [left[(i + n - 1) % n], left[i], left[(i + 1) % n]] as [number, number, number];
+    const turnAt = (i: number) => { const [a, b, c] = around(i); return side(outline[a], outline[b], outline[c]); };
+    const isEar = (i: number) => {
+      const corners = around(i), [a, b, c] = corners.map((k) => outline[k]);
+      return turnAt(i) > 0 && left.every((k) => corners.includes(k)
+        || side(a, b, outline[k]) < 0 || side(b, c, outline[k]) < 0 || side(c, a, outline[k]) < 0);
+    };
+    let i = left.findIndex((_, j) => isEar(j));
+    if (i >= 0) out.push(around(i));
+    else i = left.findIndex((_, j) => turnAt(j) === 0); // a point left over along a straight side
+    if (i < 0) break;
+    left.splice(i, 1);
+  }
+  return out;
+}
+
+function plateTriangles({ outline, thickness }: PlatePart): Triangle[] {
+  const line = anticlockwise(outline), z = thickness / 2;
+  const corner = (i: number, front: number): Corner => ({ p: [line[i][0], line[i][1], front * z], uv: [-front * line[i][0], -line[i][1]] });
+  const out = triangulate(line).flatMap(([a, b, c]): Triangle[] => [
+    { corners: [corner(a, 1), corner(b, 1), corner(c, 1)] }, { corners: [corner(a, -1), corner(c, -1), corner(b, -1)] },
+  ]);
+  let along = 0;
+  line.forEach((p, i) => {
+    const q = line[(i + 1) % line.length], next = along + Math.hypot(q[0] - p[0], q[1] - p[1]);
+    const edge = (c: Vec2, front: number, u: number): Corner => ({ p: [c[0], c[1], front * z], uv: [u, (1 - front) * z] });
+    out.push(...quad(edge(p, -1, along), edge(q, -1, next), edge(q, 1, next), edge(p, 1, along)));
+    along = next;
+  });
+  return out;
+}
+
+function shapeTriangles(part: ShapePart, detail: Detail): Triangle[] {
+  switch (part.shape) {
+    case 'box': return boxTriangles(part.size);
+    case 'cylinder': return latheTriangles(cylinderProfile(part.radius, part.topRadius ?? part.radius, part.height), detail);
+    case 'sphere': return latheTriangles(circleProfile(part.radius, detail), detail, true);
+    case 'lathe': return latheTriangles(part.profile, detail);
+    case 'tube': return tubeTriangles(part, detail);
+    case 'plate': return plateTriangles(part);
+  }
+}
+
+const keyOf = (v: readonly number[]) => v.map((n) => Math.round(n * 1e6)).join();
+
+/** Each triangle's three normals: its own, or shared with the rounded surface it is part of. */
+function normalsOf(triangles: readonly Triangle[]): Vec3[][] {
+  const flat = triangles.map(({ corners: [a, b, c] }) => normalize(cross(sub(b.p, a.p), sub(c.p, a.p))));
+  /** A triangle counts by its angle at the corner, so how a side is cut in two does not matter. */
+  const angleAt = ({ corners }: Triangle, k: number) => {
+    const p = corners[k].p, a = normalize(sub(corners[(k + 1) % 3].p, p)), b = normalize(sub(corners[(k + 2) % 3].p, p));
+    return Math.acos(Math.max(-1, Math.min(1, dot(a, b))));
+  };
+  const sums = new Map<string, Vec3>();
+  const key = (t: Triangle, c: Corner) => `${t.smooth}:${keyOf(c.p)}`;
+  triangles.forEach((t, i) => {
+    if (t.smooth === undefined) return;
+    t.corners.forEach((c, k) => {
+      const s = sums.get(key(t, c)) ?? [0, 0, 0], w = angleAt(t, k);
+      sums.set(key(t, c), [s[0] + flat[i][0] * w, s[1] + flat[i][1] * w, s[2] + flat[i][2] * w]);
+    });
+  });
+  return triangles.map((t, i) => t.corners.map((c) => normalize((t.smooth === undefined ? undefined : sums.get(key(t, c))) ?? flat[i])));
+}
+
+/** A mesh being filled: equal vertices are stored once. */
+class Filling {
+  readonly mesh: PartMesh;
+  private readonly seen = new Map<string, number>();
+  constructor(part: string, material: string) {
+    this.mesh = { part, material, positions: [], normals: [], uvs: [], indices: [] };
+  }
+  add(p: Vec3, normal: Vec3, uv: Vec2) {
+    const key = `${keyOf(p)}|${keyOf(normal)}|${keyOf(uv)}`;
+    let i = this.seen.get(key);
+    if (i === undefined) {
+      i = this.seen.size;
+      this.seen.set(key, i);
+      this.mesh.positions.push(...p);
+      this.mesh.normals.push(...normal);
+      this.mesh.uvs.push(...uv);
+    }
+    this.mesh.indices.push(i);
+  }
+}
+
+/** The model's triangles: a mesh per part and material, parts in the file's order. */
+export function modelMeshes(model: Pick<Model, 'materials' | 'parts'>, detail: Detail): PartMesh[] {
+  const out = new Map<string, Filling>();
+  const fillingFor = (part: string, material: string) => {
+    const key = `${part}|${material}`;
+    const filling = out.get(key) ?? new Filling(part, material);
+    out.set(key, filling);
+    return filling;
+  };
+  const walk = (parts: readonly ModelPart[], parent: Frame, group: string) => {
+    for (const part of parts) {
+      if (part.detail && part.detail !== detail) continue;
+      const id = group + part.id, copies = copiesOf(part, parent);
+      if (part.shape === 'group') {
+        for (const { frame } of copies) walk(part.parts, frame, `${id}/`);
+        continue;
+      }
+      const triangles = shapeTriangles(part, detail), normals = normalsOf(triangles);
+      const paints = [part.material].flat(), faces = part.shape === 'box' ? part.faces : undefined;
+      for (const { frame, copy } of copies) {
+        const turn: Frame = { ...frame, at: [0, 0, 0] };
+        triangles.forEach((t, i) => {
+          const material = (t.face === undefined ? undefined : faces?.[BOX_FACES[t.face]]) ?? paints[copy % paints.length];
+          const filling = fillingFor(id, material), size = model.materials[material].texture?.size ?? 1;
+          // A mirrored copy turns the triangles inside out: wound the other way round.
+          for (const k of frame.mirrored ? [0, 2, 1] : [0, 1, 2]) {
+            const { p, uv } = t.corners[k];
+            filling.add(placePoint(frame, p), placePoint(turn, normals[i][k]), [uv[0] / size, uv[1] / size]);
+          }
+        });
+      }
+    }
+  };
+  walk(model.parts, MODEL_FRAME, '');
+  return [...out.values()].map((f) => f.mesh);
+}

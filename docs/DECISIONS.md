@@ -204,6 +204,11 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
   for a built POI), never a build timestamp. Reject missing references in the editor so
   rebuilding imagery cannot silently move a start or drop a trigger.
 - **Engine-neutral content.** glTF models, JSON maps, places and tracks; no Babylon-only formats.
+- **Models are files of named parts** (2026-12-22; [MODELS.md](MODELS.md)). Our own small JSON
+  format is the source; glTF is built from it and never edited. One mesh builder in core serves
+  the editor and the build. The editor is a mode of the track builder, and agents connect to it.
+  Trees keep their Blender script. Aircraft do until the Cadet proves the other order: the model
+  first, and the flight spec measured from it, with typed values where a shape cannot tell.
 
 ## Rendering and performance
 

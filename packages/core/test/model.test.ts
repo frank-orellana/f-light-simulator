@@ -1,0 +1,210 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readdirSync } from 'node:fs';
+import { cross, dot, sub, type Vec3 } from '../src/math.ts';
+import { ModelError, parseModel, type Vec2 } from '../src/model/model.ts';
+import { modelMeshes, sidesFor, triangulate, type Detail, type PartMesh } from '../src/model/mesh.ts';
+import { MODELS } from '../src/model/models.ts';
+import { modelBounds, solidBoxes } from '../src/model/solids.ts';
+import { catalogueProblems, findProp, modelKind, type PropBox } from '../src/props.ts';
+import { axesOf } from '../src/turn.ts';
+
+const near = (a: number, b: number, eps = 1e-6) => Math.abs(a - b) <= eps;
+const nearAll = (a: readonly number[], b: readonly number[], eps = 1e-6) => a.length === b.length && a.every((v, i) => near(v, b[i], eps));
+const model = (parts: unknown[], more: object = {}) => ({
+  version: 1, id: 'm', source: { origin: 'own', licence: 'own' }, materials: { red: { colour: '#ff0000' }, white: { colour: '#ffffff' } }, parts, ...more,
+});
+const meshesOf = (parts: unknown[], detail: Detail = 'high') => modelMeshes(parseModel(model(parts)), detail);
+const problemsOf = (json: unknown) => {
+  try { parseModel(json); return []; } catch (e) { assert.ok(e instanceof ModelError); return e.problems; }
+};
+const triple = (list: readonly number[], i: number): Vec3 => [list[i * 3], list[i * 3 + 1], list[i * 3 + 2]];
+const trianglesOf = (meshes: readonly PartMesh[]) => meshes.flatMap((m) => Array.from({ length: m.indices.length / 3 }, (_, t) => {
+  const at = [0, 1, 2].map((k) => m.indices[t * 3 + k]);
+  return { p: at.map((i) => triple(m.positions, i)), n: at.map((i) => triple(m.normals, i)) };
+}));
+
+/** The volume the triangles close in: right only if they all face out and leave no hole. */
+const volumeOf = (meshes: readonly PartMesh[]) => trianglesOf(meshes).reduce((v, { p: [a, b, c] }) => v + dot(a, cross(b, c)) / 6, 0);
+
+/** Closed: every edge is walked once each way. Normals: unit length, on the side the triangle faces. */
+function assertSound(meshes: readonly PartMesh[], what: string) {
+  const edges = new Map<string, number>();
+  const key = (p: Vec3) => p.map((v) => Math.round(v * 1e5) + 0).join();
+  for (const { p, n } of trianglesOf(meshes)) {
+    const out = cross(sub(p[1], p[0]), sub(p[2], p[0]));
+    assert.ok(Math.hypot(...out) > 1e-12, `${what}: a triangle with no area`);
+    for (const v of n) {
+      assert.ok(near(Math.hypot(...v), 1), `${what}: a normal not of unit length`);
+      assert.ok(dot(v, out) > 0, `${what}: a normal that points in`);
+    }
+    for (let k = 0; k < 3; k++) {
+      const [a, b] = [key(p[k]), key(p[(k + 1) % 3])];
+      edges.set(`${a}>${b}`, (edges.get(`${a}>${b}`) ?? 0) + 1);
+    }
+  }
+  for (const [e, count] of edges) assert.equal(edges.get(e.split('>').reverse().join('>')), count, `${what}: open at ${e}`);
+}
+
+/** The area of a circle drawn with n sides. */
+const polygon = (r: number, n: number) => (n / 2) * r * r * Math.sin((2 * Math.PI) / n);
+const L: Vec2[] = [[0, 0], [2, 0], [2, 1], [1, 1], [1, 2], [0, 2]];
+const TYRE: Vec2[] = [[0.2, 0], [0.3, 0.05], [0.3, 0.15], [0.2, 0.2]];
+
+test('mesh: every shape is closed, faces out and has the volume it should, in both details', () => {
+  for (const detail of ['high', 'low'] as const) {
+    const cylinder = polygon(0.5, sidesFor(0.5, detail)), tube = polygon(0.05, sidesFor(0.05, detail));
+    // 2 pi, for a circle drawn with so many sides.
+    const ring = sidesFor(0.3, detail) * Math.sin((2 * Math.PI) / sidesFor(0.3, detail));
+    const shapes: [string, object, number | undefined][] = [
+      ['box', { shape: 'box', size: [1, 2, 3] }, 6],
+      ['cylinder', { shape: 'cylinder', radius: 0.5, height: 2 }, cylinder * 2],
+      ['cone', { shape: 'cylinder', radius: 0.5, topRadius: 0, height: 3 }, cylinder],
+      ['taper', { shape: 'cylinder', radius: 0.5, topRadius: 0.25, height: 3 }, cylinder * (1 + 0.5 + 0.25)],
+      ['sphere', { shape: 'sphere', radius: 0.5 }, undefined],
+      // Radius 0.2 to 0.3, its height going from 0.2 to 0.1: the sum of radius times height.
+      ['tyre', { shape: 'lathe', profile: TYRE }, ring * (0.01 - 0.019 / 3)],
+      ['tube', { shape: 'tube', radius: 0.05, path: [[0, 0, 0], [0, 0, 2]] }, tube * 2],
+      // Mitred at its bends, a bar holds as much as its middle line is long.
+      ['bent tube', { shape: 'tube', radius: 0.05, path: [[0, 0, 0], [0, 1, 0], [1, 1, 0], [1, 1.5, 0.7]] }, tube * (2 + Math.hypot(0.5, 0.7))],
+      ['plate', { shape: 'plate', outline: L, thickness: 0.1 }, 0.3],
+      ['plate, clockwise', { shape: 'plate', outline: [...L].reverse(), thickness: 0.1 }, 0.3],
+    ];
+    for (const [name, shape, volume] of shapes) {
+      const what = `${name}, ${detail}`;
+      const meshes = meshesOf([{ id: 'p', material: 'red', ...shape }], detail);
+      assertSound(meshes, what);
+      if (volume !== undefined) assert.ok(near(volumeOf(meshes), volume, 1e-6), `${what}: ${volumeOf(meshes)} vs ${volume}`);
+      // Mirrored and turned: the same, still facing out.
+      const turned = meshesOf([{ id: 'p', material: 'red', ...shape, at: [3, 1, 2], heading: 0.7, pitch: 0.3, roll: -1.1, mirror: 'xz' }], detail);
+      assertSound(turned, `${what}, mirrored`);
+      assert.ok(near(volumeOf(turned), 4 * volumeOf(meshes), 1e-5), `${what}, mirrored`);
+    }
+  }
+  const ball = volumeOf(meshesOf([{ id: 'p', shape: 'sphere', radius: 0.5, material: 'red' }]));
+  assert.ok(ball > 0.48 && ball < Math.PI / 6);
+});
+
+test('triangulate: a hollow outline with points along its sides keeps its area', () => {
+  const outline: Vec2[] = [[0, 0], [1, 0], [2, 0], [3, 0], [3, 3], [2, 3], [2, 1], [1, 1], [1, 3], [0, 3], [0, 1.5]];
+  const area = triangulate(outline).reduce((sum, t) => {
+    const [a, b, c] = t.map((i) => outline[i]);
+    const s = ((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])) / 2;
+    assert.ok(s > 0);
+    return sum + s;
+  }, 0);
+  assert.ok(near(area, 7));
+});
+
+test('mesh: round sides are shaded smooth, ends and corners sharp', () => {
+  const normals = (parts: unknown[]) => trianglesOf(meshesOf(parts)).flatMap((t) => t.p.map((p, i) => ({ p, n: t.n[i] })));
+  for (const { p, n } of normals([{ id: 'c', shape: 'cylinder', radius: 1, height: 2, material: 'red' }])) {
+    const upright = Math.abs(n[1]) > 0.5;
+    if (upright) assert.ok(nearAll(n, [0, Math.sign(p[1]), 0]));
+    else assert.ok(nearAll(n, [p[0], 0, p[2]], 0.01), 'straight out from the axis');
+  }
+  for (const { p, n } of normals([{ id: 's', shape: 'sphere', radius: 1, material: 'red' }])) assert.ok(nearAll(n, p, 0.05));
+});
+
+test('mesh: colours: repeats in turn, sides of a box, and textures in metres', () => {
+  const kerb = meshesOf([{ id: 'k', shape: 'box', size: [1, 1, 1], material: ['red', 'white'], repeat: { count: 3, step: [0, 0, 1] } }]);
+  assert.deepEqual(kerb.map((m) => [m.part, m.material, m.indices.length / 3]), [['k', 'red', 24], ['k', 'white', 12]]);
+  const sign = meshesOf([{ id: 'g', shape: 'group', parts: [{ id: 'b', shape: 'box', size: [2, 1, 0.1], material: 'white', faces: { front: 'red' } }] }]);
+  const front = sign.find((m) => m.material === 'red') as PartMesh;
+  assert.equal(front.part, 'g/b');
+  assert.equal(front.indices.length, 6);
+  assert.ok(front.normals.every((v, i) => near(v, i % 3 === 2 ? 1 : 0)));
+  // 2 m by 1 m, on a picture that covers half a metre: four repeats by two, its top at v 0 and
+  // its left where someone looking at the front has their left (+x).
+  const json = parseModel(model([{ id: 'b', shape: 'box', size: [2, 1, 0.1], material: 'wood' }], { materials: { wood: { colour: '#ffffff', texture: { file: 'wood.jpg', size: 0.5 } } } }));
+  const [m] = modelMeshes(json, 'high');
+  for (let i = 0; i < m.positions.length / 3; i++) {
+    if (m.normals[i * 3 + 2] < 0.9) continue;
+    assert.ok(nearAll([m.uvs[i * 2], m.uvs[i * 2 + 1]], [(1 - m.positions[i * 3]) * 2, (0.5 - m.positions[i * 3 + 1]) * 2]));
+  }
+});
+
+test('mesh: low detail leaves out small parts and uses fewer triangles, solid boxes stay', () => {
+  for (const m of MODELS) {
+    const count = (detail: Detail) => trianglesOf(modelMeshes(m, detail)).length;
+    assert.ok(count('low') <= count('high'), m.id);
+    assert.ok(count('low') <= 500, `${m.id}: ${count('low')} triangles in low detail`);
+  }
+  const bridge = MODELS.find((m) => m.id === 'footbridge') as typeof MODELS[number];
+  assert.ok(modelMeshes(bridge, 'high').some((m) => m.part === 'railing/bar'));
+  assert.ok(!modelMeshes(bridge, 'low').some((m) => m.part === 'railing/bar'));
+});
+
+test('solids: boxes hold every point of the solid part drawn, wherever it is turned or mirrored', () => {
+  const place = { at: [2, 1, -1], heading: 0.5, pitch: -0.4, roll: 0.3, mirror: 'x', repeat: { count: 2, step: [0, 3, 0.5] }, solid: true, material: 'red' };
+  const shapes: Record<string, unknown>[] = [
+    { shape: 'box', size: [1, 0.5, 2] }, { shape: 'cylinder', radius: 0.3, height: 1 }, { shape: 'plate', outline: L, thickness: 0.2 },
+    { shape: 'lathe', profile: TYRE }, { shape: 'sphere', radius: 0.4 }, { shape: 'tube', radius: 0.05, path: [[0, 0, 0], [0.3, 1, 0.2]] },
+  ];
+  const holds = (b: PropBox, p: Vec3) => axesOf(b.heading, b.pitch, b.roll).every((a, k) => Math.abs(dot(sub(p, b.at), a)) <= b.size[k] / 2 + 1e-6);
+  for (const shape of shapes) {
+    const m = parseModel(model([{ id: 'p', ...place, ...shape }]));
+    const boxes = solidBoxes(m);
+    assert.equal(boxes.length, 4);
+    for (const { p } of trianglesOf(modelMeshes(m, 'high'))) {
+      for (const c of p) assert.ok(boxes.some((b) => holds(b, c)), `${String(shape.shape)} at ${c.join()}`);
+    }
+  }
+  // A bent tube: one box per stretch. A solid group: one box round it all.
+  const bent = parseModel(model([{ id: 't', shape: 'tube', radius: 0.05, path: [[0, 0, 0], [0, 1, 0], [1, 1, 0]], material: 'red', solid: true }]));
+  assert.deepEqual(solidBoxes(bent).map((b) => b.at), [[0, 0.5, 0], [0.5, 1, 0]]);
+  const group = parseModel(model([{ id: 'g', shape: 'group', solid: true, at: [0, 1, 0], parts: [
+    { id: 'a', shape: 'box', size: [1, 1, 1], material: 'red' }, { id: 'b', shape: 'box', size: [1, 1, 1], at: [2, 0, 0], material: 'red' }] }]));
+  assert.deepEqual(solidBoxes(group), [{ at: [1, 1, 0], size: [3, 1, 1] }]);
+  assert.deepEqual(modelBounds(group), { min: [-0.5, 0.5, -0.5], max: [2.5, 1.5, 0.5] });
+});
+
+test('the catalogue: built-in models give the boxes and footprints the karting circuit counts on', () => {
+  const boxesOf = (id: string) => findProp(id)?.boxes;
+  assert.deepEqual(boxesOf('kerb'), [{ at: [0, 0.04, 0], size: [0.4, 0.08, 2] }]);
+  assert.deepEqual(boxesOf('tyreWall'), [{ at: [0, 0.35, 0], size: [0.6, 0.7, 2] }]);
+  assert.deepEqual(boxesOf('pillar'), [{ at: [0, 2.3, 0], size: [0.6, 4.6, 0.6] }]);
+  assert.deepEqual(boxesOf('footbridge'), [
+    { at: [0, 4.8, 0], size: [3, 0.4, 16] }, { at: [1.45, 5.55, 0], size: [0.1, 1.1, 16] }, { at: [-1.45, 5.55, 0], size: [0.1, 1.1, 16] },
+  ]);
+  const { width, length } = findProp('footbridge')?.footprint ?? { width: 0, length: 0 };
+  assert.ok(near(width, 3) && near(length, 16));
+  // A model that is not for maps is no kind; one that stretches may not have turned boxes.
+  const ramp = [{ id: 'r', shape: 'box', size: [1, 0.1, 2], pitch: 0.3, material: 'red', solid: true }];
+  assert.equal(modelKind(parseModel(model(ramp))), undefined);
+  const kind = modelKind(parseModel(model(ramp, { placing: { surface: 'concrete', stretch: true } })));
+  assert.ok(kind);
+  assert.match(catalogueProblems([kind]).join(), /cannot be turned/);
+});
+
+test('every model file is built in, under its own name', () => {
+  const files = readdirSync(new URL('../src/data/models/', import.meta.url)).map((f) => f.replace(/\.json$/, ''));
+  assert.deepEqual([...files].sort(), MODELS.map((m) => m.id).sort());
+});
+
+test('parseModel: lists every problem, with the part it is in', () => {
+  const all = problemsOf({
+    version: 2, id: 'my model', source: { origin: 'web', licence: 'CC-BY-NC-4.0' }, colour: 'red',
+    materials: { red: { colour: 'red' }, wood: { colour: '#ffffff', texture: { file: 'w.jpg' } } },
+    parts: [
+      { id: 'a', shape: 'box', size: [1, 0, 1], material: 'red' },
+      { id: 'a', shape: 'box', size: [1, 1, 1], material: 'blue', faces: { up: 'red' } },
+      { id: 'b', shape: 'blob' },
+      { id: 'c', shape: 'sphere', radius: 1, material: 'blue', colour: '#ffffff' },
+      { id: 'd', shape: 'sphere', radius: 1, material: 'blue' },
+      { id: 'g', shape: 'group', solid: true, parts: [
+        { id: 'x', shape: 'plate', outline: [[0, 0], [1, 1], [1, 0], [0, 1]], thickness: 0.1, material: 'red', solid: true },
+        { id: 'y', shape: 'tube', path: [[0, 0, 0], [0, 0, 1], [0, 0.1, 0]], radius: 0.1, material: 'red' },
+        { id: 'z', shape: 'lathe', profile: [[0, 0], [1, 0], [1, 1]], material: 'red' },
+      ] },
+      { id: 'r', shape: 'sphere', radius: 1, material: 'red', repeat: { count: 1e6, step: [1, 0, 0] } },
+    ],
+  });
+  assert.deepEqual(all, [
+    'version', 'id', 'colour: unknown field', 'materials.red.colour', 'materials.wood.texture', 'source.origin', 'source.licence',
+    'a.size', 'a: id used twice', 'a.faces', 'b.shape blob', 'c.colour: unknown field', 'd.material: no material blue',
+    'g/x.solid: its group is solid already', 'g/x.outline: crosses itself', 'g/y.path: bends too sharply at point 1',
+    'g/z.profile: may touch the axis only at both ends', 'r.repeat',
+  ]);
+  assert.deepEqual(problemsOf([]), ['not an object']);
+});

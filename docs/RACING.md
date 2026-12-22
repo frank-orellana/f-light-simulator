@@ -371,6 +371,9 @@ every place in the catalog). Built so far (2026-12-13), first slice:
 - Add any kind of gate where the camera looks, facing the same way, after the picked
   gate's step; a start slot; duplicate (beside it); delete; face the next gate; onto the
   ground; fly it again (a step through it); look at it.
+- The builder always shows the full race line. Under Guide waypoints, pick the leg into a
+  numbered gate to add points at the camera target, adjust their coordinates, and reorder
+  them. The race line runs through these points in order. Only gates count in the race.
 - The course list: earlier, later, the other way, out of the course. Start slots. Every
   track setting, and the suggested aircraft. A new track on any map.
 - Undo and redo (core `History`), keys (W move, E turn, F look, Ctrl+D, Delete, Ctrl+Z,
@@ -447,8 +450,8 @@ Same editor, a second layer: **map objects** next to the track.
   become editable as objects too.
 - **Catalogue** (core `props.ts`): for each kind its model file, footprint, and **collision
   boxes** in its own frame. The physics only knows boxes (`world.ts`), so a tunnel is a few
-  boxes, a slide a few more. Models are glTF, our own, made by Blender scripts like the
-  aircraft (`apps/tools/asset-pipeline/models/props.py`), with a low-detail version.
+  boxes, a slide a few more. Models are glTF with a low-detail version, built from a model
+  file: a list of named parts, edited in the builder ([MODELS.md](MODELS.md)).
 - **First kinds:** building and house (the generators exist), container, tunnel, ramp, wall,
   playground (slide, swings, climbing frame), tables and shelves, inflatable obstacles,
   trees, lights, flags.
@@ -459,6 +462,22 @@ Same editor, a second layer: **map objects** next to the track.
   tracks. Town's hand-written structures move into that file over time ("Maps as data").
 - **Drawing.** Objects of one kind are thin instances of one mesh; static, frozen; they
   join the shadow casters and the graphics presets' detail like buildings.
+
+- **Built in core (2026-12-21, `props.ts`, tests in `test/props.test.ts`; nothing drawn or in
+  the physics yet).** The catalogue `PROPS` (kinds `kartTrack`, `pitLane`, `footpath`, `kerb`,
+  `tyreWall`, `footbridge`, `pillar`, each with its model files, source, licence and credit,
+  checked by `catalogueProblems`); `MapObject` and `RoadPiece` (a centreline of points, each with
+  its height, bank and width) in the objects file, `src/data/maps/<map>/objects.json`, read by
+  `parseMapObjects`, which lists every problem. `objectBoxes` gives every object's and road's
+  collision boxes in world axes (road boxes have their top on the centreline and an underside
+  their kind's thickness below it, so a raised stretch is a deck open below), `boxStructure`
+  makes one a `Structure` for `fieldWorld`. A road's look and collision share one surface, the
+  ribbon: `roadEdges` (its banked, mitred edges) and `roadSurface` (the rows its mesh runs
+  through); `roadBoxes` are cut until each keeps within `ROAD_TOLERANCE` (5 cm) of it, with no
+  solid road outside it and no hole in it (`roadSurfaceAt` gives the drawn heights, for the
+  builder and tests). A turn is at most 90° at one point. `levelsAt` gives the levels to snap
+  to (tops covered by another solid left out) and `headroomAt` the room under a deck. Working out
+  the boxes takes about 0.3 s for the example on a desktop, so do it once when a map loads. An example with the overpass: `test/cases/karting-overpass.objects.json`.
 
 ### Requirements from Frank (2026-12-21)
 
@@ -493,8 +512,7 @@ made-up maps and real places alike.
   - Sketchfab: per model; CC BY is fine with a credit, never NC (non-commercial) or ND (no
     changes), and nothing ripped from other games.
   CC BY needs a credits screen in the game (none yet: build it with the first such model).
-  Our own Blender scripts (`apps/tools/asset-pipeline/models/props.py`) stay the default for
-  simple shapes.
+  Our own model files ([MODELS.md](MODELS.md)) are the default for simple shapes.
 - **Real places:** circuits that OpenStreetMap maps as `highway=raceway` (kart and car tracks)
   can be imported by the geodata tool into the same objects file, then fixed in the editor.
   OSM data is ODbL: keep it apart as geodata keeps buildings (todo/geodata.md, ODbL).

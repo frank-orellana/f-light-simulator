@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "id": "marshfield-tree-pylons",
+  "map": "marshfield",
+  "layout": "circuit",
+  "format": "laps",
+  "laps": 3,
+  "start": "flying",
+  "gates": [
+    { "id": "sf", "kind": "startFinish", "position": [-74.708, -0.003, -210.758], "heading": 2.7338674, "width": 18, "height": 14 },
+    { "id": "p1", "kind": "pole", "position": [-7.915, -0.003, -205.524], "heading": 1.4245499, "width": 0, "height": 14, "side": "right", "reach": 24, "extend": 2 },
+    { "id": "p2", "kind": "arch", "position": [52.95, -0.003, -191.954], "heading": 1.1123532, "width": 18, "height": 14 },
+    { "id": "p3", "kind": "pole", "position": [94.847, -0.003, -154.653], "heading": 1.163071, "width": 0, "height": 14, "side": "right", "reach": 24, "extend": 2 },
+    { "id": "p4", "kind": "arch", "position": [170.604, -0.003, -141.136], "heading": 0.7698313, "width": 18, "height": 14 },
+    { "id": "p5", "kind": "pole", "position": [194.033, -0.003, -53.521], "heading": -0.096857, "width": 0, "height": 14, "side": "right", "reach": 24, "extend": 2 },
+    { "id": "p6", "kind": "pole", "position": [155.528, -0.003, 8.212], "heading": -1.4788536, "width": 0, "height": 14, "side": "right", "reach": 24, "extend": 2 },
+    { "id": "p7", "kind": "pole", "position": [54.036, -0.003, -42.325], "heading": -2.1924798, "width": 0, "height": 14, "side": "right", "reach": 24, "extend": 2 },
+    { "id": "p8", "kind": "pole", "position": [-38.949, -0.003, -131.846], "heading": -2.502441, "width": 0, "height": 14, "side": "right", "reach": 24, "extend": 2 }
+  ],
+  "sequence": [
+    { "gate": "sf" }, { "gate": "p1" }, { "gate": "p2" }, { "gate": "p3" }, { "gate": "p4" }, { "gate": "p5" }, { "gate": "p6" }, { "gate": "p7" }, { "gate": "p8" }
+  ],
+  "slots": [
+    { "id": "s1", "position": [-92.551, -0.003, -169.447], "heading": 2.7338674, "agl": 7, "speed": 16 }
+  ],
+  "missedGate": "mustPass",
+  "crash": "lastGate",
+  "solidGates": true,
+  "guide": "ahead",
+  "suggested": ["cadet", "kestrel"]
+}

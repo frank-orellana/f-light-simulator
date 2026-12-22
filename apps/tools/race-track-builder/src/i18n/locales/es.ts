@@ -54,6 +54,12 @@ export const es = {
     later: 'Después',
     removeStep: 'Quitarla del recorrido',
     reversed: 'al revés',
+    waypoints: 'Puntos de la línea de carrera',
+    guideLeg: 'Tramo hacia la puerta',
+    waypointHelp: 'La línea de carrera pasa por estos puntos en orden.',
+    addWaypoint: 'Añadir punto',
+    addWaypointTip: 'Añade un punto 2 m sobre el suelo donde apunta la cámara',
+    waypoint: (n: number) => `Punto ${n}`,
     slots: 'Puestos de salida',
     settings: 'Ajustes',
     settingFields: {

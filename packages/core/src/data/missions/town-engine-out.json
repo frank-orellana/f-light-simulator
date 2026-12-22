@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "id": "town-engine-out",
+  "map": "town",
+  "frame": "map",
+  "start": {
+    "position": [70, 90, -900],
+    "heading": 0,
+    "agl": 90,
+    "speed": 32
+  },
+  "objectives": [
+    {
+      "id": "land",
+      "trigger": {
+        "kind": "landing",
+        "zone": {
+          "center": [70, 0, 0],
+          "radius": 360
+        }
+      }
+    }
+  ],
+  "failOnCrash": true,
+  "suggested": ["tourer", "cadet", "kestrel"],
+  "engineFailure": {
+    "at": 4
+  }
+}

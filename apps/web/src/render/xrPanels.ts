@@ -17,12 +17,14 @@ import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
 import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder';
+import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Scene } from '@babylonjs/core/scene';
 import { drawDroneOsd, type DroneOsdFrame } from '../ui/osd/droneOsd';
 import { drawRemotes, drawRemotesSheet, type RemoteHand, type RemotePart, type RemoteView } from './xrRemotesDrawing';
 import type { FlightRow } from '../ui/osd/flightRows';
+import { drawRadio, type VrRadio } from './xrRadio';
 
 /** The menu over the paused flight: its items, the one picked, and how to pick. */
 export interface VrMenu {
@@ -87,6 +89,10 @@ export interface VrPanelsFrame {
   guide?: VrCard;
   /** Shown while the flight is paused. */
   menu?: VrMenu;
+  /** The RC pilot's transmitter (the Ground view, the radio switched on in the OSD). */
+  radio?: VrRadio;
+  /** 0..1: how dark the view is (a lesson's scene change, TrainingSnapshot.fade), boards and all. */
+  fade?: number;
   /**
    * A drone's OSD, as its goggles show it: over the whole view from the drone's camera, fixed
    * to that view as the OSD is to the goggles' picture. The readouts then show only an alert.
@@ -96,9 +102,13 @@ export interface VrPanelsFrame {
 
 /** Drawn after the scene, its depth cleared: never behind the cockpit or the scenery. */
 const PANEL_GROUP = 2;
+/** The fade, after the boards. */
+const FADE_GROUP = 3;
 /** Where the readouts sit from the seat, m at full size: low and ahead, tilted to the eyes. */
 const READOUTS_AT = new Vector3(0.4, -0.3, 0.45);
 const READOUTS_TURN = Math.atan2(0.4, 0.45), READOUTS_TILT = 0.5;
+/** The radio: in the hands, low and ahead of the seat, tilted up to the eyes; redrawn at most this often, ms. */
+const RADIO_AT = new Vector3(0, -0.42, 0.36), RADIO_TILT = 0.75, RADIO_EVERY = 50;
 /** The menu: this far ahead of the head when it opens, at eye height. */
 const MENU_DISTANCE = 0.8;
 /** The readouts change every frame (speed, height): redrawn at most this often, ms. */
@@ -196,6 +206,13 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
   readoutsAt.position.copyFrom(READOUTS_AT);
   readoutsAt.rotation.set(READOUTS_TILT, READOUTS_TURN, 0);
   const readouts = board(scene, 'vr-readouts', 0.34, 0.24, 768, readoutsAt);
+  const radioAt = new TransformNode('vr-radio', scene);
+  radioAt.parent = root;
+  radioAt.position.copyFrom(RADIO_AT);
+  radioAt.rotation.set(RADIO_TILT, 0, 0);
+  const radio = board(scene, 'vr-radio', 0.3, 0.22, 640, radioAt);
+  radio.mesh.setEnabled(false);
+  let shownRadio = '', radioDrawnAt = -Infinity;
   const menuAt = new TransformNode('vr-menu', scene);
   menuAt.parent = root;
   const menu = board(scene, 'vr-menu', 0.5, 0.42, 768, menuAt);
@@ -214,6 +231,19 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
   const guide = board(scene, 'vr-guide', 0.66, 0.6, 1024, guideAt);
   guide.mesh.setEnabled(false);
   let shownGuide = '';
+  // The scene change's fade: a black sphere round the head, drawn last, over the boards too.
+  const fadeSphere = CreateSphere('vr-fade', { diameter: 0.5, segments: 8, sideOrientation: 1 /* back side, seen from inside */ }, scene);
+  fadeSphere.parent = root;
+  fadeSphere.isPickable = false;
+  fadeSphere.renderingGroupId = FADE_GROUP;
+  const fadeMaterial = new StandardMaterial('vr-fade', scene);
+  fadeMaterial.disableLighting = true;
+  fadeMaterial.diffuseColor = Color3.Black();
+  fadeMaterial.specularColor = Color3.Black();
+  fadeMaterial.emissiveColor = Color3.Black();
+  fadeMaterial.disableDepthWrite = true;
+  fadeSphere.material = fadeMaterial;
+  fadeSphere.setEnabled(false);
   card.mesh.setEnabled(false);
   let shownCard = '', cardDrawnAt = -Infinity;
   /** Where the card faces from the head (rad), and whether the player has put it somewhere. */
@@ -415,7 +445,7 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
   let drag: { node: TransformNode; ray: number; distance: number } | null = null;
   let gripsWere: readonly boolean[] = [];
   const toRoot = new Matrix(), carried = new Vector3();
-  const movable = [{ board: readouts, node: readoutsAt }, { board: card, node: cardAt }];
+  const movable = [{ board: readouts, node: readoutsAt }, { board: card, node: cardAt }, { board: radio, node: radioAt }];
   function carry(rays: readonly Ray[], grips: readonly boolean[], head: Vector3, scale: number): Set<number> {
     const aiming = new Set<number>();
     if (drag && !grips[drag.ray]) drag = null;
@@ -512,6 +542,12 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
         lastAlert = frame.alert;
         drawReadouts(frame.rows, frame.alert, frame.cue);
       }
+      const dark = frame.fade ?? 0;
+      fadeSphere.setEnabled(dark > 0);
+      if (dark > 0) {
+        fadeSphere.position.copyFrom(head);
+        fadeMaterial.alpha = dark;
+      }
       const guiding = !!frame.guide;
       if (guiding && !guide.mesh.isEnabled(false)) placeMenu(head, facing, scale, guideAt);
       if (guide.mesh.isEnabled(false) !== guiding) guide.mesh.setEnabled(guiding);
@@ -521,8 +557,9 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
           shownGuide = guideKey;
           drawCard(frame.guide, guide);
         }
-        // Only the guide: the rest would show through it.
-        for (const b of [readouts, card, drone]) b.mesh.setEnabled(false);
+        // Only the guide: the rest would show through it, the menu it was opened from too.
+        for (const b of [readouts, card, drone, menu, radio]) b.mesh.setEnabled(false);
+        menuOpen = false;
         lasers.forEach((mesh) => mesh.setEnabled(false));
         return null;
       }
@@ -535,6 +572,17 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
       // Nothing to read: no board.
       const readable = !open && (frame.rows.length > 0 || !!frame.alert || !!frame.cue);
       if (readouts.mesh.isEnabled(false) !== readable) readouts.mesh.setEnabled(readable);
+      const holding = !open && !!frame.radio;
+      if (radio.mesh.isEnabled(false) !== holding) radio.mesh.setEnabled(holding);
+      if (holding && now - radioDrawnAt >= RADIO_EVERY) {
+        const key = JSON.stringify(frame.radio);
+        if (key !== shownRadio) {
+          shownRadio = key;
+          radioDrawnAt = now;
+          drawRadio(radio.ctx, radio.w, radio.h, frame.radio!);
+          radio.texture.update();
+        }
+      }
       const goggles = !open && !!frame.drone;
       if (drone.mesh.isEnabled(false) !== goggles) drone.mesh.setEnabled(goggles);
       if (goggles && now - droneDrawnAt >= DRONE_OSD_EVERY) {
@@ -571,10 +619,13 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
     },
     dispose() {
       readouts.dispose();
+      radio.dispose();
       menu.dispose();
       drone.dispose();
       card.dispose();
       guide.dispose();
+      fadeSphere.dispose();
+      fadeMaterial.dispose();
       for (const beam of lasers) beam.dispose();
       laserMaterial.dispose();
       root.dispose();

@@ -77,22 +77,18 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       and dragging steps in the course list.
       - [ ] Play it on a phone and tune it.
       - [ ] Play it on a desktop and tune it.
-      - [ ] Track builder: a Marshfield track.
+      - [ ] Frank: fly and tune Marshfield Tree-line pylons (`marshfield-tree-pylons`) in the track builder.
       - [ ] One gate component for poles, bars and inclined poles, turned sideways.
       - Frank's notes after testing, 2026-12-18:
-      - [ ] Waypoints: course steps that are not gates, to lead around obstacles.
       - Then the map editor, indoor maps (Maps) and multiplayer races (Accounts and online).
 - [ ] Race starts: no collisions between pilots; manage the visibility of other pilots instead
       (RACING.md, "Multiplayer").
 - [ ] Mission mode (via `Simulation.on` events):
-      - [ ] Play missions in the game: the core runner (DONE.md) is not wired in yet.
       - [ ] Rescues: a rescue mission to play (the runner's slow hover is in, DONE.md).
       - [ ] Deliveries: a delivery mission to play (the runner's load and unload are in, DONE.md).
       - [ ] Pursuit: a pursuit mission to play, its target drawn (the runner's pursuit is in, DONE.md).
       - [ ] Air shows: a show to fly, its figures shown (the runner's loops and rolls are in, DONE.md).
-      - [ ] Engine failure landing (2026-12-18, Frank): a mission to play, the throttle closed in the
-        game from the runner's signal (the runner's engine failure is in, DONE.md); a helicopter
-        needs its model's own engine out for an autorotation.
+      - [ ] Engine failure landing for helicopters: a helicopter needs its model's own engine out for an autorotation.
 - [ ] Radio screen follow-ups:
       - [ ] Tune the analog snow's range (250 to 900 m, an estimate).
       - [ ] A tilted 3D radio held in front of the Ground camera (the video as its screen

@@ -1,0 +1,190 @@
+# Models: the model file and the model editor
+
+> **For agents.** How objects are described, edited and built: playgrounds, barriers and bridges
+> now, aircraft and vehicles later. Built so far: the format, its triangles and its collision
+> boxes, in core `model/` (tests: `model.test.ts`), and the first four models in `data/models/`.
+> Read "The three files" and "The model file" before making a model; "Plan" has the order.
+> Placing objects on a map: RACING.md, "Map editor". Open work: todo/maps.md.
+
+Frank wants to look at an object in 3D, click a part and change it himself, or tell an agent
+"make this wider" (2026-12-22). For that, an object is a list of named parts, in a file that
+people, agents and tools all edit, and not a finished mesh.
+
+## The three files
+
+| File | Says | Written by |
+|---|---|---|
+| Model file, `packages/core/src/data/models/<id>.json` | What an object is: its parts, colours, what is solid, where it came from | The model editor, agents |
+| Objects file, `packages/core/src/data/maps/<map>/objects.json` | Which objects stand where on a map, and its roads | The map editor, geodata |
+| glTF, `apps/web/public/models/props/<id>.glb` and `-low.glb` | The triangles the game loads | Built from the model file, never edited |
+
+A map names an object only by its `kind`, the model's id. So an object can be redrawn without
+touching any map.
+
+All use the same conventions, those of `Structure`: metres, x right, y up, z to the front; the
+origin is the middle of the base; `heading`, `pitch` and `roll` in radians (the editor will show
+degrees).
+
+## The model file
+
+A small format of our own, like an SVG in 3D. The types and what each field means are in
+`model/model.ts`. A playground slide:
+
+```json
+{
+  "version": 1,
+  "id": "slide",
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "concrete" },
+  "materials": {
+    "red": { "colour": "#c8332b", "rough": 0.4 },
+    "steel": { "colour": "#9a9da0", "rough": 0.35, "metal": 1 }
+  },
+  "parts": [
+    { "id": "chute", "shape": "box", "at": [0, 0.9, 0.6], "size": [0.6, 0.05, 3], "pitch": -0.6, "material": "red", "solid": true },
+    { "id": "rail", "shape": "tube", "path": [[0.28, 0, -1.1], [0.28, 1.75, -0.64]], "radius": 0.02, "material": "steel", "mirror": "x" },
+    { "id": "rung", "shape": "tube", "path": [[-0.28, 0.3, -1.02], [0.28, 0.3, -1.02]], "radius": 0.015, "material": "steel",
+      "repeat": { "count": 5, "step": [0, 0.3, 0.079] }, "detail": "high" }
+  ]
+}
+```
+
+- **Shapes:** `box`, `cylinder` (also cones and tapers), `sphere`, `tube` (a bar along a path),
+  `plate` (a flat outline with a thickness: signs, side panels), `lathe` (an outline turned about
+  y: tyres, bowls) and `group` (parts that move together).
+- **`mirror` and `repeat`** keep pairs and rows as one part: changing one rung changes them all.
+- **Ids are stable.** The editor, undo and agents name a part by its id, `railing/post` in a group.
+- **Solid parts make the collision boxes**, the only shape the physics knows: a box gives itself, a
+  round or flat shape the box around it, a tube a box per straight stretch. A solid group gives
+  one box around everything in it: use it for railings, tyre stacks and anything with many parts.
+- **Low detail** has fewer sides on round shapes. `"detail": "high"` leaves a part out of it;
+  `"detail": "low"` is a plain stand-in only there (the tyre wall's cylinders).
+- **`placing`** makes it an object for maps, in the catalogue (`props.ts`). Uses with other needs
+  get their own block later (`aircraft`, below), so one format serves them all.
+- **Every problem is reported**, with the part it is in, and a misspelt field is a problem.
+- **To add one:** the file, and its line in `model/models.ts`.
+
+### Colours, textures and paint
+
+| | How | State |
+|---|---|---|
+| Colour, shine, metal, glow, see-through | A material, per part | Built |
+| Several colours on one object | A material per part, per side of a box (`faces`), or in turn along a repeat (a red and white kerb) | Built |
+| Pattern pictures: wood, tread plate, asphalt | A material's `texture`, repeated every so many metres; no stretching when a part is resized | The file and the picture's place on every shape are built; the picture itself is drawn from step 2 |
+| Stickers: numbers, logos, stripes across parts | A picture projected on the parts it touches | Later, in the editor |
+| Free painting with a brush | One picture for the whole model, each surface with its own area in it, laid out by the tool | Later. Resizing a part after painting stretches its paint, so paint last |
+
+### Why our own format
+
+| Option | Why not as the file we edit |
+|---|---|
+| glTF | Holds finished triangles: a tube's radius is gone. It is what we build to, so the game stays engine neutral |
+| X3D | The closest to "SVG in 3D": boxes, cylinders and extrusions in XML. But large, with no loader in Babylon, and nothing for collision, mirroring or low detail |
+| OpenUSD | Has basic shapes, but is made for film pipelines: heavy to read and write in a browser |
+| OpenSCAD and other scripts | A program: a tool cannot safely write back "this part, 10 cm wider" |
+| Blender files | Binary: no useful diffs, and Blender is needed to read or change them |
+
+## How it is built
+
+- **Core** (no Babylon): `model/model.ts` (types, parser), `place.ts` (groups, mirrors, repeats),
+  `mesh.ts` (triangles, by part and material), `solids.ts` (boxes, size). Next: the edits, each
+  returning a new model, with the builder's `History` for undo.
+- **One mesh builder for both uses.** The editor shows its result at once; the build writes the
+  same to `.glb`. So what is edited is what the game shows. Blender is not needed.
+- **A mode of the track builder**, not a new app: it has the game's renderer, picking, gizmos and
+  undo. Open a model from the catalogue or from an object on the map; click a part; move, turn or
+  resize it by handles or numbers; colour it; add, duplicate, delete. Show the solid boxes, the
+  low detail and an aircraft beside it for scale.
+
+### Working with an agent
+
+The builder's dev server will also speak MCP, the protocol that lets agents use tools, so Claude
+Code, Codex and Antigravity connect to the same editor:
+
+| Tool | Does |
+|---|---|
+| `selection` | The open model, the picked parts and the camera: what "this" means |
+| `read_model` | The model as it is now, saved or not, with its revision |
+| `edit_model` | Core edits by part id, all or none; refused if the revision is old |
+| `picture` | The view as the user sees it, or from a given side |
+
+- Agents edit through the editor, not the file, while it is open. Their edits go on the same undo
+  list as the user's, and neither overwrites the other's.
+- The chat stays in the agent's own window (the builder can sit beside it in VS Code). No chat
+  panel or VS Code extension for now.
+- It answers only on this PC: narrower than the rest of the builder, which paired devices can open.
+
+## Aircraft: the model first, the physics from it
+
+Frank's idea (2026-12-22), to be proved on the Cadet before anything is switched.
+
+Today a flight spec is written by hand and Blender draws the model from it. That order is history,
+not need: most of `AirplaneSpec` is measurements that can be read off a model whose parts say what
+they are.
+
+| In the spec | Comes from |
+|---|---|
+| Wing, tailplane and fin: span, chord, place, incidence, dihedral | Measured: parts with the role wing, stabiliser, fin |
+| Ailerons, flaps, elevator, rudder: chord, span | Measured: parts with that role |
+| Body length, width, height; propeller centre and diameter; wheels, gear height and track | Measured |
+| Centre of gravity, inertia | Worked out from the parts' masses and places |
+| Mass | Typed when known (a kit's weight), else estimated from materials and volumes |
+| Control throws, airfoil | Typed on the part: a shape does not say how far it moves, and an airfoil is chosen by name |
+| Motor or engine, battery, propeller pitch | Typed, or picked from a list |
+| Drag details, spoiler effect | Estimated from the shape, and corrected by hand where a real one is known |
+
+- **A typed value beats a measured one**, and the editor shows which is which. The whoop and racer
+  are tuned to real flight logs: their values stay as typed.
+- **It makes a plausible aircraft, not a certified one.** The flight model works from spans, chords
+  and areas, not from the air round the exact shape, so two wings that differ only in their tips fly
+  alike. Tuning by flying stays.
+- **Changing a shape changes how it flies.** So the editor shows the numbers that matter as they
+  change (wing loading, stall speed, balance point), and the flight tests run on the result.
+- **Needs first:** a `wing` shape (airfoil, taper, sweep) and a `loft` (a body through sections);
+  a `role` and properties on parts; and hinges, so surfaces, wheels and propellers move.
+
+**The proof:** the Cadet as a model file, its spec measured from it, beside today's hand-written
+one. If they agree and it flies the same, new aircraft start in the editor and `airplane.py` goes.
+
+## Karts, cars, trains
+
+The format suits them: wheels, wheelbase, track, mass and seat are parts and measurements like an
+aircraft's. What is missing is the physics: core has flight models only. Something that drives
+needs its own model (tyres, steering, suspension); a train that follows a line, and karts as moving
+scenery, need little more than a path (`RoadPiece`).
+
+## Importing models
+
+A glTF from outside comes in as parts of the shape `mesh`, each naming a piece of the file (later
+version). Then it can be:
+
+- **named, grouped, coloured, placed, turned, scaled**, and given solid boxes and low detail;
+- **given roles** ("this is the left aileron"), and measured as an aircraft like any other;
+- **not reshaped inside**: "make the tube thicker" needs our own parts. A mesh in one piece must be
+  cut first, by picking its triangles here or in Blender. Pieces can be replaced by our own shapes
+  one at a time.
+
+Its author, page, licence and credit are kept in `source` (RACING.md lists the sources allowed).
+Other formats (OBJ, FBX) are converted to glTF first.
+
+## What it is not for
+
+- **Trees.** A tree is thousands of leaves placed by a generator (`trees.py`), and what is wrong
+  with ours is how leaves look near and far, which editing parts does not solve. A trunk could be a
+  model file; a crown would need its own shape here, with settings (height, density, species) and
+  not parts. Possible later; TREES.md first.
+- **People, animals, statues:** outside models.
+- **Not in the format, on purpose:** formulas, scripts, and cutting one shape out of another.
+
+## Plan
+
+Each step is useful alone. After step 4, compare it with asking an agent in plain chat before
+building more.
+
+1. **The format in core** (done 2026-12-22): parser, triangles, solid boxes; the kerb, tyre wall,
+   footbridge and pillar; the catalogue reads them.
+2. **The build:** `pnpm models` writes their `.glb` files too, high and low, with textures.
+3. **Editor:** open, pick, move, turn, resize, colour, undo, save.
+4. **Agent tools:** the MCP server, tried on a playground slide made by Frank and an agent together.
+5. **The Cadet proof** ("Aircraft" above), and importing (`mesh` parts). Frank picks which first.
+6. **More models:** swings, climbing frame, container, tunnel, ramp. Stickers and painting.
