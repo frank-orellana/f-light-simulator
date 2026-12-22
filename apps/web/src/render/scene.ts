@@ -40,6 +40,7 @@ import { createWorldAeroways } from './worldAeroways';
 import { createAirfieldAids, type AirfieldAids } from './airfieldAids';
 import { createPreviewMarkers } from './previewMarkers';
 import { createRadioScreen } from './radioScreen';
+import { VR_FOVEATION } from './xr';
 import { createXrPanels, type VrPanelsFrame, type XrPanels } from './xrPanels';
 import { buildCabin, type Cabin } from './cabin';
 import { isMovingPart, moveParts, PROP_DISC, type MovingModel } from './movingParts';
@@ -523,6 +524,7 @@ export function startRenderer(
   // Immersive VR: the headset's camera rides on a seat placed for the view (cameras.ts).
   let vr: WebXRCamera | null = null;
   let vrSession: WebXRSessionManager | null = null;
+  let vrFoveation = VR_FOVEATION; // as enterVr set it
   let vrRecentre = false;
   const vrSeat = new TransformNode('vr-seat', scene);
   let vrPanels: XrPanels | null = null;
@@ -748,6 +750,9 @@ export function startRenderer(
         // The player's size there: the eyes and head movement scale with it.
         const scale = main.seat(vrSeat, view, vrRecentre, dt);
         if (vrSession && vrSession.worldScalingFactor !== scale) vrSession.worldScalingFactor = scale;
+        // Sharp to its edges while a board of words is read, the flight held.
+        const foveation = vrPanelsFrame.guide || vrPanelsFrame.menu ? 0 : VR_FOVEATION;
+        if (vrSession && foveation !== vrFoveation) vrSession.fixedFoveation = vrFoveation = foveation;
         // Recentred before anything reads the head (the floor, the boards placed as they open).
         if (vrRecentre) recentreHead(vr);
         vrRecentre = false;
@@ -867,6 +872,7 @@ export function startRenderer(
     setVr(xr) {
       vr = xr?.camera ?? null;
       vrSession = xr?.sessionManager ?? null;
+      vrFoveation = VR_FOVEATION;
       vrInput = xr?.input ?? null;
       vrPointed = null;
       vrRecentre = true;

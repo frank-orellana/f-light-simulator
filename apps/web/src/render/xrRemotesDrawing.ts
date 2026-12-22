@@ -269,6 +269,17 @@ function stickArrows(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: n
   }
 }
 
+/** text on lines of at most width. */
+function wrapWords(ctx: CanvasRenderingContext2D, text: string, width: number): string[] {
+  const lines: string[] = [];
+  for (const word of text.split(' ')) {
+    const next = lines.length ? `${lines[lines.length - 1]} ${word}` : word;
+    if (lines.length && ctx.measureText(next).width <= width) lines[lines.length - 1] = next;
+    else lines.push(word);
+  }
+  return lines;
+}
+
 /** A ring growing out of a button, to press it. */
 function pulse(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, phase: number) {
   ctx.save();
@@ -307,11 +318,12 @@ function arrow(ctx: CanvasRenderingContext2D, x: number, y: number, dx: number, 
  * The four views (each remote from above and from its side) in a grid over (w, h) of ctx, each
  * part's label beside it, lit parts glowing: the controller manager's board in VR, with what
  * each input does. labels: per hand and part, the words; titles: each panel's heading.
+ * words: their size, 1 the usual; larger words take room from the drawings.
  */
 export function drawRemotesSheet(
   ctx: CanvasRenderingContext2D, w: number, h: number,
   labels: Record<RemoteHand, Partial<Record<RemotePart, string>>>, lit: Record<RemoteHand, ReadonlySet<RemotePart>>,
-  titles: Record<RemoteHand, Record<RemoteView, string>>,
+  titles: Record<RemoteHand, Record<RemoteView, string>>, words = 1,
 ) {
   const cw = w / 2, ch = h / 2;
   for (const [row, view] of (['top', 'side'] as const).entries()) {
@@ -330,16 +342,26 @@ export function drawRemotesSheet(
       ctx.fillText(titles[hand][view], px + 28, py + 44);
       const s = REMOTE_SHAPES[view];
       // Room for the heading above, and for the labels each side (about 110 units of words).
-      const scale = Math.min((ch - 110) / s.box.h, (cw - 40) / (2 * CALLOUT_X + 220));
+      const scale = Math.min((ch - 110) / s.box.h, (cw - 40) / (2 * CALLOUT_X + 220 * words));
       const ox = px + cw / 2, oy = py + 80 + (ch - 96) / 2 - (s.box.y + s.box.h / 2) * scale;
       drawRemote(ctx, hand, view, ox, oy, scale, lit[hand]);
       const m = mirrorOf(hand);
-      ctx.font = `600 ${Math.round(16 * Math.max(1, scale * 0.9))}px system-ui, sans-serif`;
-      for (const c of s.callouts) {
-        const words = labels[hand][c.part];
-        if (!words) continue;
+      ctx.font = `600 ${Math.round(16 * words * Math.max(1, scale * 0.9))}px system-ui, sans-serif`;
+      // Down each side, a label starts under the one before it.
+      const below = { left: -Infinity, right: -Infinity };
+      for (const c of [...s.callouts].sort((p, q) => p.y - q.y)) {
+        const label = labels[hand][c.part];
+        if (!label) continue;
         const side = c.side * m;
-        const ax = ox + c.at[0] * m * scale, ay = oy + c.at[1] * scale, ly = oy + c.y * scale;
+        const ax = ox + c.at[0] * m * scale, ay = oy + c.at[1] * scale;
+        // Up to the panel's edge: each use on a line of its own when they do not fit on one.
+        const lx = ox + side * CALLOUT_X * scale;
+        const room = side > 0 ? px + cw - 20 - lx : lx - px - 20;
+        const lines = ctx.measureText(label).width <= room ? [label] : label.split(' · ').flatMap((use) => wrapWords(ctx, use, room));
+        const step = 20 * words * Math.max(1, scale * 0.9), half = lines.length * step / 2;
+        const edge = side > 0 ? 'right' : 'left';
+        const ly = Math.max(oy + c.y * scale, below[edge] + half);
+        below[edge] = ly + half + step * 0.3;
         ctx.strokeStyle = '#64748b';
         ctx.lineWidth = 1.5;
         ctx.setLineDash([4, 4]);
@@ -356,11 +378,6 @@ export function drawRemotesSheet(
         ctx.fillStyle = lit[hand].has(c.part) ? C.lit : '#cbd5e1';
         ctx.textAlign = side > 0 ? 'left' : 'right';
         ctx.textBaseline = 'middle';
-        // Up to the panel's edge: each use on a line of its own when they do not fit on one.
-        const lx = ox + side * CALLOUT_X * scale;
-        const room = side > 0 ? px + cw - 20 - lx : lx - px - 20;
-        const lines = ctx.measureText(words).width <= room ? [words] : words.split(' · ');
-        const step = 22 * Math.max(1, scale * 0.9);
         lines.forEach((line, i) => ctx.fillText(line, lx, ly + (i - (lines.length - 1) / 2) * step, room));
         ctx.textBaseline = 'alphabetic';
       }

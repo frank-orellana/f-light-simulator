@@ -4,6 +4,7 @@
 // remotes' raw channels, to check them against the xr-standard mapping, and records them.
 // Needs a secure page: https, or localhost through `adb reverse`.
 import { WebXRDefaultExperience } from '@babylonjs/core/XR/webXRDefaultExperience';
+import { WebXRManagedOutputCanvasOptions } from '@babylonjs/core/XR/webXRManagedOutputCanvas';
 import type { WebXRCamera } from '@babylonjs/core/XR/webXRCamera';
 import type { WebXRSessionManager } from '@babylonjs/core/XR/webXRSessionManager';
 import type { WebXRInput } from '@babylonjs/core/XR/webXRInput';
@@ -14,7 +15,12 @@ import { createXrBoard } from './xrBoard';
 /** Refresh rate asked of the headset, Hz. */
 const VR_FRAME_RATE = 72;
 /** Fixed foveation, 0 (none) to 1: fewer pixels drawn towards the lenses' edges. */
-const VR_FOVEATION = 0.5;
+export const VR_FOVEATION = 0.5;
+/**
+ * Pixels drawn per side against the headset's default, which is under the Quest 3's own panels
+ * and blurs small text. Its GPU has the room (about 40% busy, docs/todo/platforms.md).
+ */
+const VR_PIXELS = 1.2;
 
 /** Whether this browser can enter immersive VR. */
 export async function canEnterVr(): Promise<boolean> {
@@ -37,7 +43,10 @@ export async function enterVr(
   scene: Scene, remotes: ((session: XRSession) => XrRemote[]) | null, onEnd: () => void, onFrame?: (remotes: XrRemote[]) => void,
   space: 'local' | 'local-floor' = 'local-floor',
 ): Promise<{ session: XRSession; camera: WebXRCamera; sessionManager: WebXRSessionManager; input: WebXRInput; exit(): Promise<void> }> {
+  const output = WebXRManagedOutputCanvasOptions.GetDefaults(scene.getEngine());
+  output.canvasOptions = { ...output.canvasOptions, framebufferScaleFactor: VR_PIXELS };
   const xr = await WebXRDefaultExperience.CreateAsync(scene, {
+    outputCanvasOptions: output,
     disableDefaultUI: true, disableTeleportation: true, disablePointerSelection: true,
     disableNearInteraction: true, disableHandTracking: true,
   });

@@ -148,12 +148,17 @@ const LASER_WIDTH = 0.003, LASER_REACH = 1.5;
 const ORANGE = '#ffb347', DIM = '#bcd', WHITE = '#fff', GREEN = '#7ef09a', RED = '#ff8080', BLUE = '#2f7de1';
 const TONES: Record<VrLine['tone'], string> = { plain: WHITE, dim: DIM, ok: GREEN, warn: ORANGE, bad: RED };
 
-function board(scene: Scene, name: string, width: number, height: number, px: number, parent: TransformNode) {
+/**
+ * A canvas on a plane, drawn as px wide. dense: canvas pixels per drawn one, for a board of
+ * small words seldom redrawn (each redraw uploads them all).
+ */
+function board(scene: Scene, name: string, width: number, height: number, px: number, parent: TransformNode, dense = 1) {
   const mesh = CreatePlane(name, { width, height }, scene);
   mesh.parent = parent;
   mesh.isPickable = false;
   mesh.renderingGroupId = PANEL_GROUP;
-  const texture = new DynamicTexture(name, { width: px, height: Math.round(px * height / width) }, scene, true);
+  const texture = new DynamicTexture(name, { width: px * dense, height: Math.round(px * dense * height / width) }, scene, true);
+  texture.anisotropicFilteringLevel = 8; // the boards are seen tilted
   texture.hasAlpha = true;
   const material = new StandardMaterial(name, scene);
   material.diffuseTexture = texture;
@@ -164,7 +169,8 @@ function board(scene: Scene, name: string, width: number, height: number, px: nu
   mesh.material = material;
   const ctx = texture.getContext() as unknown as CanvasRenderingContext2D;
   const size = texture.getSize();
-  return { mesh, texture, ctx, w: size.width, h: size.height, dispose() { mesh.dispose(); texture.dispose(); material.dispose(); } };
+  ctx.scale(dense, dense);
+  return { mesh, texture, ctx, w: size.width / dense, h: size.height / dense, dispose() { mesh.dispose(); texture.dispose(); material.dispose(); } };
 }
 
 function backdrop(ctx: CanvasRenderingContext2D, w: number, h: number) {
@@ -217,7 +223,7 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
   let shownRadio = '', radioDrawnAt = -Infinity;
   const menuAt = new TransformNode('vr-menu', scene);
   menuAt.parent = root;
-  const menu = board(scene, 'vr-menu', 0.5, 0.42, 768, menuAt);
+  const menu = board(scene, 'vr-menu', 0.54, 0.58, 768, menuAt, 2);
   menu.mesh.setEnabled(false);
   const droneAt = new TransformNode('vr-drone-osd', scene);
   droneAt.parent = root;
@@ -230,7 +236,7 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
   const card = board(scene, 'vr-card', 0.4, 0.3, 1024, cardAt);
   const guideAt = new TransformNode('vr-guide', scene);
   guideAt.parent = root;
-  const guide = board(scene, 'vr-guide', 0.66, 0.6, 1024, guideAt);
+  const guide = board(scene, 'vr-guide', 0.8, 0.68, 1024, guideAt, 2);
   guide.mesh.setEnabled(false);
   let shownGuide = '';
   // The scene change's fade: a black sphere round the head, drawn last, over the boards too.
@@ -431,7 +437,7 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
     ctx.translate((w - sw) / 2, top + (bottom - top - sh) / 2);
     ctx.scale(sw / 1200, sh / 840);
     const none = new Set<RemotePart>();
-    drawRemotesSheet(ctx, 1200, 840, l.sheet!.labels, { left: none, right: none }, l.sheet!.titles);
+    drawRemotesSheet(ctx, 1200, 840, l.sheet!.labels, { left: none, right: none }, l.sheet!.titles, SHEET_WORDS);
     ctx.restore();
     ctx.fillStyle = TONES[l.head.tone];
     ctx.textAlign = 'center';

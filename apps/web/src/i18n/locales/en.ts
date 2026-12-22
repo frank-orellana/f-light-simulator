@@ -37,7 +37,12 @@ export const en = {
     title: 'Paused',
     view: (name: string) => `View: ${name}`,
     leave: 'Leave VR',
-    hint: 'Point with a remote or push either stick up or down to pick, the trigger or the stick right to choose. Menu: back to flying.',
+    hint: 'Point and pull the trigger, or use a stick: up and down, right to choose. Menu: back to flying.',
+    /** A controller connected with no setup yet: it does nothing till then. */
+    padNotSetUp: (name: string) => `${name} is not set up: leave VR to do it.`,
+    /** With a gamepad or a radio. */
+    hintPad: 'Push the pitch stick up or down to pick; A, or the bank stick right, to choose. B: back to flying.',
+    choosePad: 'Push the pitch stick up or down to pick; A, or the bank stick right, to choose.',
     leftRemote: 'Left',
     guide: 'Remote controls',
     stickHelp: (on: boolean) => `Stick help: ${on ? 'on' : 'off'}`,
