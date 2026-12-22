@@ -1,0 +1,269 @@
+// The model editor's 3D view (docs/MODELS.md): the model's triangles from core's mesh builder,
+// lit directly as the game lights its models, with clicks that pick a part and handles that
+// move, turn and resize the one picked. It draws and reports; the edits are the page's.
+import '@babylonjs/core/Culling/ray'; // picking
+import '@babylonjs/core/Rendering/outlineRenderer';
+import { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera';
+import { Engine } from '@babylonjs/core/Engines/engine';
+import { PointerEventTypes } from '@babylonjs/core/Events/pointerEvents';
+import { GizmoManager } from '@babylonjs/core/Gizmos/gizmoManager';
+import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
+import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
+import { Material } from '@babylonjs/core/Materials/material';
+import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
+import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import { Texture } from '@babylonjs/core/Materials/Textures/texture';
+import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
+import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { Mesh } from '@babylonjs/core/Meshes/mesh';
+import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
+import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
+import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
+import { Scene } from '@babylonjs/core/scene';
+import type { Vec3 } from '@f-light/core/math';
+import { modelMeshes, type Detail } from '@f-light/core/model/mesh';
+import type { Model } from '@f-light/core/model/model';
+import { firstFrames } from '@f-light/core/model/place';
+import { modelBounds, solidBoxes } from '@f-light/core/model/solids';
+import type { Axes } from '@f-light/core/turn';
+
+export type HandleMode = 'move' | 'turn' | 'resize';
+/** What a handle did: a place and turn in the model's axes, or a factor along each of the part's own. */
+export type HandleChange = { at: Vec3; axes?: Axes } | { factors: Vec3 };
+
+export interface ModelViewEvents {
+  /** A part was clicked, or empty space (null). */
+  pick(part: string | null): void;
+  /** The picked part's handles moved, since the drag began; done: let go. */
+  drag(change: HandleChange, done: boolean): void;
+}
+export interface ViewOptions { detail: Detail; solids: boolean; person: boolean; snap: boolean }
+
+export interface ModelView {
+  show(model: Model): void;
+  select(part: string | null): void;
+  setMode(mode: HandleMode): void;
+  setOptions(options: ViewOptions): void;
+  /** Moves the camera to see the whole model. */
+  frame(): void;
+  dispose(): void;
+}
+
+/** With snap on: 5 cm, 5°, and a tenth of a part's size. */
+const SNAP = { move: 0.05, turn: Math.PI / 36, resize: 0.1 };
+const vec = (v: Vector3): Vec3 => [v.x, v.y, v.z];
+
+export function createModelView(canvas: HTMLCanvasElement, events: ModelViewEvents): ModelView {
+  const engine = new Engine(canvas, true, { stencil: true });
+  const scene = new Scene(engine);
+  scene.clearColor = new Color4(0.55, 0.68, 0.82, 1);
+  const camera = new ArcRotateCamera('camera', 1.05, 1.2, 6, new Vector3(0, 0.5, 0), scene);
+  camera.fov = 0.7;
+  camera.wheelDeltaPercentage = 0.02;
+  camera.pinchDeltaPercentage = 0.01;
+  camera.upperBetaLimit = Math.PI - 0.05;
+  camera.attachControl(canvas, true);
+  const sky = new HemisphericLight('sky', Vector3.Up(), scene);
+  sky.intensity = 1;
+  sky.groundColor = new Color3(0.4, 0.42, 0.45);
+  const sun = new DirectionalLight('sun', new Vector3(-0.5, -1, -0.4), scene);
+  sun.intensity = 2.2;
+
+  const flat = (name: string, colour: Color3, alpha = 1) => {
+    const m = new StandardMaterial(name, scene);
+    m.emissiveColor = colour;
+    m.disableLighting = true;
+    m.alpha = alpha;
+    return m;
+  };
+  // The ground: a line each metre, up to 10 m out, with the front (z) marked.
+  const lines: Vector3[][] = [];
+  for (let i = -10; i <= 10; i++) lines.push([new Vector3(i, 0, -10), new Vector3(i, 0, 10)], [new Vector3(-10, 0, i), new Vector3(10, 0, i)]);
+  const grid = MeshBuilder.CreateLineSystem('grid', { lines }, scene);
+  grid.color = new Color3(0.42, 0.53, 0.65);
+  const front = MeshBuilder.CreateLines('front', { points: [new Vector3(0, 0.002, 0), new Vector3(0, 0.002, 3), new Vector3(-0.15, 0.002, 2.7), new Vector3(0, 0.002, 3), new Vector3(0.15, 0.002, 2.7)] }, scene);
+  front.color = new Color3(0.15, 0.3, 0.75);
+  // Someone 1.8 m tall, for scale.
+  const person = MeshBuilder.CreateCapsule('person', { height: 1.8, radius: 0.22 }, scene);
+  person.material = flat('person', new Color3(0.25, 0.32, 0.4), 0.45);
+  for (const m of [grid, front, person]) m.isPickable = false;
+
+  let model: Model | undefined;
+  let picked: string | null = null;
+  let mode: HandleMode = 'move';
+  let options: ViewOptions = { detail: 'high', solids: false, person: true, snap: true };
+  let drawn: Mesh[] = [];
+  let boxes: Mesh[] = [];
+  const materials = new Map<string, PBRMaterial>();
+  const textures = new Map<string, Texture>();
+  const solidLook = flat('solid', new Color3(1, 0.35, 0.1), 0.35);
+  solidLook.zOffset = -1; // over the part's own faces, where they meet
+
+  const textureFor = (file: string) => {
+    let t = textures.get(file);
+    // As glTF's pictures: not flipped, v runs down.
+    if (!t) textures.set(file, t = new Texture(`/builder-api/surfaces/${encodeURIComponent(file)}`, scene, { invertY: false }));
+    return t;
+  };
+  /** The same numbers the glTF file gets (asset-pipeline/models/glb.ts), as Babylon's loader takes them. */
+  function paint(next: Model) {
+    for (const [name, look] of Object.entries(next.materials)) {
+      let m = materials.get(name);
+      if (!m) {
+        materials.set(name, m = new PBRMaterial(name, scene));
+        m.sideOrientation = Material.ClockWiseSideOrientation; // core's triangles go round the other way than Babylon's own
+      }
+      const colour = Color3.FromHexString(look.colour).toLinearSpace();
+      m.albedoColor = colour;
+      m.metallic = look.metal ?? 0;
+      m.roughness = look.rough ?? 0.6;
+      m.emissiveColor = colour.scale(look.glow ?? 0);
+      m.alpha = look.opacity ?? 1;
+      m.albedoTexture = look.texture ? textureFor(look.texture.file) : null;
+    }
+  }
+
+  function draw() {
+    for (const m of [...drawn, ...boxes]) m.dispose();
+    drawn = [];
+    boxes = [];
+    if (!model) return;
+    paint(model);
+    for (const part of modelMeshes(model, options.detail)) {
+      const mesh = new Mesh(`part:${part.part}`, scene), data = new VertexData();
+      Object.assign(data, { positions: part.positions, normals: part.normals, uvs: part.uvs, indices: part.indices });
+      data.applyToMesh(mesh);
+      mesh.material = materials.get(part.material)!;
+      mesh.metadata = part.part;
+      drawn.push(mesh);
+    }
+    if (options.solids) {
+      for (const b of solidBoxes(model)) {
+        const box = MeshBuilder.CreateBox('solid', { width: b.size[0], height: b.size[1], depth: b.size[2] }, scene);
+        box.position.set(...b.at);
+        box.rotation.set(-(b.pitch ?? 0), b.heading ?? 0, -(b.roll ?? 0));
+        box.material = solidLook;
+        box.isPickable = false;
+        boxes.push(box);
+      }
+    }
+    // Beside the model, whatever its size.
+    person.setEnabled(options.person);
+    person.position.set(modelBounds(model).max[0] + 0.6, 0.9, 0);
+    mark();
+  }
+
+  /** Outlines the picked part, or all of a picked group. */
+  function mark() {
+    const width = camera.radius * 0.0008;
+    for (const m of drawn) {
+      const path = m.metadata as string;
+      m.renderOutline = picked !== null && (path === picked || path.startsWith(`${picked}/`));
+      m.outlineColor = new Color3(1, 0.6, 0.1);
+      m.outlineWidth = width;
+    }
+  }
+
+  // The handles hold an anchor where the picked part's first copy stands.
+  const anchor = new TransformNode('anchor', scene);
+  const turnOf = (axes: Axes) => Quaternion.FromRotationMatrix(Matrix.FromValues(...axes[0], 0, ...axes[1], 0, ...axes[2], 0, 0, 0, 0, 1));
+  const gizmos = new GizmoManager(scene, 1.5);
+  gizmos.usePointerToAttachGizmos = false;
+  gizmos.positionGizmoEnabled = gizmos.rotationGizmoEnabled = gizmos.scaleGizmoEnabled = true;
+  const move = gizmos.gizmos.positionGizmo!, turn = gizmos.gizmos.rotationGizmo!, resize = gizmos.gizmos.scaleGizmo!;
+  move.updateGizmoRotationToMatchAttachedMesh = false; // along the model's axes
+  resize.sensitivity = 4; // pulled to twice its length, a handle doubles the part
+  let dragging = false;
+
+  function placeAnchor() {
+    const frames = model && picked !== null ? firstFrames(model.parts, picked) : undefined;
+    if (!frames) return void gizmos.attachToNode(null);
+    anchor.position.set(...frames.frame.at);
+    anchor.rotationQuaternion = turnOf(frames.frame.axes);
+    anchor.scaling.setAll(1);
+    gizmos.attachToNode(anchor);
+  }
+  function applyMode() {
+    gizmos.positionGizmoEnabled = mode === 'move';
+    gizmos.rotationGizmoEnabled = mode === 'turn';
+    gizmos.scaleGizmoEnabled = mode === 'resize';
+    move.snapDistance = options.snap ? SNAP.move : 0;
+    turn.snapDistance = options.snap ? SNAP.turn : 0;
+    resize.snapDistance = options.snap ? SNAP.resize : 0;
+    resize.incrementalSnap = true;
+    placeAnchor();
+  }
+  function change(): HandleChange {
+    if (mode === 'resize') return { factors: vec(anchor.scaling).map((v) => Math.max(0.01, Math.abs(v))) as Vec3 };
+    if (mode === 'move') return { at: vec(anchor.position) };
+    const m = Matrix.Identity();
+    anchor.rotationQuaternion!.toRotationMatrix(m);
+    return { at: vec(anchor.position), axes: [0, 1, 2].map((i) => vec(new Vector3(m.m[i * 4], m.m[i * 4 + 1], m.m[i * 4 + 2]))) as Axes };
+  }
+  for (const g of [move, turn, resize]) {
+    g.onDragStartObservable.add(() => { dragging = true; });
+    g.onDragObservable.add(() => { if (dragging) events.drag(change(), false); });
+    g.onDragEndObservable.add(() => {
+      if (!dragging) return;
+      const last = change();
+      dragging = false;
+      events.drag(last, true);
+      placeAnchor();
+    });
+  }
+
+  scene.onPointerObservable.add((info) => {
+    if (info.type !== PointerEventTypes.POINTERTAP || info.event.button !== 0 || gizmos.isHovered || dragging) return;
+    const hit = scene.pick(scene.pointerX, scene.pointerY, (m) => typeof m.metadata === 'string');
+    events.pick(hit?.pickedMesh ? hit.pickedMesh.metadata as string : null);
+  });
+  let zoom = 0;
+  scene.onBeforeRenderObservable.add(() => {
+    if (camera.radius === zoom) return;
+    zoom = camera.radius;
+    // Slower close up, for small parts.
+    camera.panningSensibility = 1500 / Math.max(0.05, zoom);
+    camera.minZ = Math.max(0.001, zoom / 200);
+    camera.maxZ = zoom * 20 + 100;
+    mark();
+  });
+  engine.runRenderLoop(() => scene.render());
+  const resizing = new ResizeObserver(() => engine.resize());
+  resizing.observe(canvas);
+
+  return {
+    show(next) {
+      model = next;
+      draw();
+      if (!dragging) placeAnchor();
+    },
+    select(part) {
+      picked = part;
+      mark();
+      placeAnchor();
+    },
+    setMode(next) {
+      mode = next;
+      applyMode();
+    },
+    setOptions(next) {
+      options = next;
+      draw();
+      applyMode();
+    },
+    frame() {
+      if (!model) return;
+      const { min, max } = modelBounds(model);
+      const size = Math.hypot(max[0] - min[0], max[1] - min[1], max[2] - min[2]);
+      const { alpha, beta } = camera; // a new target turns the camera: keep where it looks from
+      camera.setTarget(new Vector3((min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2));
+      Object.assign(camera, { alpha, beta, radius: Math.max(0.1, size * 1.6) });
+    },
+    dispose() {
+      resizing.disconnect();
+      gizmos.dispose();
+      scene.dispose();
+      engine.dispose();
+    },
+  };
+}

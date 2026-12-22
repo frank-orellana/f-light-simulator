@@ -1,4 +1,5 @@
 import { createApp } from 'vue';
-import App from './App.vue';
 
-createApp(App).mount('#app');
+// ?model=<id>: the model editor (docs/MODELS.md); otherwise the track builder.
+const page = new URL(location.href).searchParams.has('model') ? import('./ModelEditor.vue') : import('./App.vue');
+page.then(({ default: component }) => createApp(component).mount('#app')).catch(console.error);

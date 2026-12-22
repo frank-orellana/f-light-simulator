@@ -1,0 +1,34 @@
+// The model editor's calls to the builder's server (modelsApi.ts).
+import { ModelError, parseModel, type Model } from '@f-light/core/model/model';
+import { modelToJson } from '@f-light/core/model/modelJson';
+
+async function answer<T>(res: Response): Promise<T> {
+  const body = await res.json() as T & { error?: string };
+  if (!res.ok) throw new Error(body.error ?? res.statusText);
+  return body;
+}
+
+/** The models on disk, and what is wrong with those that cannot be read. */
+export async function loadModels(): Promise<{ models: Model[]; problems: string[] }> {
+  const models: Model[] = [], problems: string[] = [];
+  for (const json of await answer<unknown[]>(await fetch('/builder-api/models'))) {
+    try {
+      models.push(parseModel(json));
+    } catch (e) {
+      if (!(e instanceof ModelError)) throw e;
+      problems.push(`${String((json as { id?: unknown } | null)?.id)}: ${e.problems.join('; ')}`);
+    }
+  }
+  return { models, problems };
+}
+
+export const loadSurfaces = async () => answer<string[]>(await fetch('/builder-api/surfaces'));
+
+export const saveModel = async (model: Model) => answer<{ saved: string; new: boolean }>(await fetch(`/builder-api/models/${model.id}`, {
+  method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: modelToJson(model),
+}));
+
+/** Calls back when a model file changes on disk: an agent edited it, or another window saved. */
+export function onModelsChanged(changed: () => void) {
+  (import.meta as ImportMeta & { hot?: { on(event: string, cb: () => void): void } }).hot?.on('models:changed', changed);
+}

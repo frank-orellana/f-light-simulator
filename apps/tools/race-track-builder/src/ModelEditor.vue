@@ -1,0 +1,371 @@
+<script setup lang="ts">
+// The model editor (docs/MODELS.md): a model in 3D, its parts in a list, and the picked part's
+// fields. Every change is a core edit (model/edits.ts), checked before it is kept, so what is on
+// screen can always be saved. Its models come from the server, not from core's list: the page
+// would load again at each save.
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
+import { History } from '@f-light/core/editor/history';
+import {
+  addPart, duplicatePart, groupPart, newModel, partAt, partPaths, posePart, removePart, resizePart, updatePart, type PartPatch,
+} from '@f-light/core/model/edits';
+import { modelMeshes, type Detail } from '@f-light/core/model/mesh';
+import { ModelError, parseModel, type Model, type ModelPlacing, type ShapePart } from '@f-light/core/model/model';
+import { MODEL_ID, modelToJson } from '@f-light/core/model/modelJson';
+import { modelBounds } from '@f-light/core/model/solids';
+import { setLanguage, t } from './i18n';
+import MaterialsPanel from './MaterialsPanel.vue';
+import { createModelView, type HandleChange, type HandleMode, type ModelView, type ViewOptions } from './modelView';
+import { loadModels, loadSurfaces, onModelsChanged, saveModel } from './modelsServer';
+import PartPanel from './PartPanel.vue';
+
+setLanguage(null);
+const tm = computed(() => t.model);
+const tb = computed(() => t.builder);
+
+const SHAPES: ShapePart['shape'][] = ['box', 'cylinder', 'sphere', 'tube', 'plate', 'lathe'];
+const canvas = ref<HTMLCanvasElement>();
+let view: ModelView | undefined;
+
+const models = shallowRef<Model[]>([]);
+const surfaces = ref<string[]>([]);
+const edits = new History(newModel('new'));
+/** The model kept; while something is dragged, the view alone shows what it would be (preview). */
+const model = shallowRef<Model>(edits.value);
+/** As it is on disk; null: never saved. */
+const saved = shallowRef<Model | null>(edits.value);
+/** The file on disk, when it changed under unsaved work: which to keep is asked. */
+const conflict = shallowRef<Model | null>(null);
+const picked = ref<string | null>(null);
+const mode = ref<HandleMode>('move');
+const options = ref<ViewOptions>({ detail: 'high', solids: false, person: true, snap: true });
+const message = ref('');
+const busy = ref(false);
+const canUndo = ref(false);
+const canRedo = ref(false);
+/** Counts refused edits: the fields are made again, showing what is still there. */
+const refused = ref(0);
+const dirty = computed(() => model.value !== saved.value);
+
+const part = computed(() => (picked.value === null ? undefined : partAt(model.value.parts, picked.value)));
+const rows = computed(() => partPaths(model.value.parts).map((path) => ({ path, part: partAt(model.value.parts, path)!, depth: path.split('/').length - 1 })));
+const textOf = (e: unknown) => (e instanceof ModelError ? e.problems.join('; ') : e instanceof Error ? e.message : String(e));
+
+const count = (detail: Detail) => (modelMeshes(model.value, detail).reduce((n, m) => n + m.indices.length, 0) / 3).toLocaleString();
+const triangles = computed(() => tm.value.triangles(count('high'), count('low')));
+const size = computed(() => {
+  const { min, max } = modelBounds(model.value);
+  const [x, y, z] = [0, 1, 2].map((i) => (Math.round((max[i] - min[i]) * 100) / 100).toLocaleString());
+  return tm.value.size(x, y, z);
+});
+
+// ---- Edits ----
+
+function show(next: Model) {
+  model.value = next;
+  canUndo.value = edits.canUndo;
+  canRedo.value = edits.canRedo;
+  view?.show(next);
+  // The picked part may be gone (undo of an add, a delete): its group, if that is there.
+  let path = picked.value;
+  while (path && !partAt(next.parts, path)) path = path.split('/').slice(0, -1).join('/');
+  if ((path || null) !== picked.value) pick(path || null);
+}
+/** Every change goes through here: checked, kept for undo, drawn. False: refused, nothing changed. */
+function edit(next: Model, select?: string): boolean {
+  try {
+    if (next !== edits.value) parseModel(next);
+  } catch (e) {
+    message.value = tm.value.refused(textOf(e));
+    refused.value++;
+    show(edits.value);
+    return false;
+  }
+  message.value = '';
+  show(edits.apply(next));
+  if (select !== undefined) pick(select);
+  return true;
+}
+/** Shows an edit still being made. */
+function preview(next: Model) {
+  try {
+    view?.show(parseModel(next));
+  } catch { /* half way there */ }
+}
+function pick(path: string | null) {
+  picked.value = path;
+  view?.select(path);
+}
+const undo = () => show(edits.undo());
+const redo = () => show(edits.redo());
+
+function add(shape: ShapePart['shape']) {
+  const path = picked.value ?? '';
+  const res = addPart(edits.value, shape, part.value?.shape === 'group' ? path : path.split('/').slice(0, -1).join('/'));
+  edit(res.model, res.path);
+}
+function patch(change: PartPatch) {
+  const path = picked.value;
+  if (path === null) return;
+  const next = updatePart(edits.value, path, change);
+  // A new name: the same part, still picked.
+  edit(next, change.id === undefined ? undefined : [...path.split('/').slice(0, -1), change.id].join('/'));
+}
+function act(what: 'duplicate' | 'group' | 'copyName' | 'remove') {
+  const path = picked.value;
+  if (path === null) return;
+  if (what === 'remove') edit(removePart(edits.value, path));
+  else if (what === 'copyName') copyName(`${model.value.id}: ${path}`);
+  else {
+    const res = (what === 'duplicate' ? duplicatePart : groupPart)(edits.value, path);
+    edit(res.model, res.path);
+  }
+}
+/** A part's name for an agent; on the LAN over http there is no clipboard, so the message shows it. */
+function copyName(name: string) {
+  navigator.clipboard?.writeText(name).catch(console.error);
+  message.value = tm.value.copied(name);
+}
+function setPlacing(change: Partial<ModelPlacing> | null) {
+  const placing = change && { surface: 'concrete' as const, ...edits.value.placing, ...change };
+  const next: Model = { ...edits.value, placing: placing ?? undefined };
+  if (!placing) delete next.placing;
+  else if (!placing.stretch) delete placing.stretch;
+  edit(next);
+}
+
+let previewAt = 0;
+function onDrag(change: HandleChange, done: boolean) {
+  const path = picked.value;
+  if (path === null || (!done && performance.now() - previewAt < 40)) return;
+  previewAt = performance.now();
+  const next = 'factors' in change ? resizePart(edits.value, path, change.factors) : posePart(edits.value, path, change.at, change.axes);
+  if (done) edit(next);
+  else preview(next);
+}
+function setMode(next: HandleMode) {
+  mode.value = next;
+  view?.setMode(next);
+}
+function setOption(change: Partial<ViewOptions>) {
+  options.value = { ...options.value, ...change };
+  view?.setOptions(options.value);
+}
+
+// ---- Files ----
+
+function start(next: Model, onDisk: boolean) {
+  pick(null);
+  conflict.value = null;
+  edits.reset(next);
+  saved.value = onDisk ? next : null;
+  show(next);
+  view?.frame();
+  const url = new URL(location.href);
+  url.searchParams.set('model', next.id);
+  window.history.replaceState(null, '', url);
+}
+function onPickModel(e: Event) {
+  const select = e.target as HTMLSelectElement, next = models.value.find((m) => m.id === select.value);
+  if (!next || (dirty.value && !confirm(tb.value.leave))) return void (select.value = model.value.id);
+  message.value = '';
+  start(next, true);
+}
+const newId = ref('');
+function create() {
+  const id = newId.value.trim();
+  if (!MODEL_ID.test(id)) return void (message.value = tm.value.newModelId);
+  if (models.value.some((m) => m.id.toLowerCase() === id.toLowerCase())) return void (message.value = tm.value.idTaken);
+  if (dirty.value && !confirm(tb.value.leave)) return;
+  message.value = '';
+  newId.value = '';
+  start(newModel(id), false);
+}
+async function load() {
+  const read = await loadModels();
+  models.value = read.models;
+  if (read.problems.length) message.value = tm.value.badFiles(read.problems.join(' | '));
+}
+async function save() {
+  if (busy.value || !dirty.value) return;
+  busy.value = true;
+  message.value = tb.value.saving;
+  const sent = edits.value;
+  try {
+    const res = await saveModel(sent);
+    saved.value = sent;
+    conflict.value = null;
+    message.value = res.new ? tm.value.savedNew(sent.id) : tm.value.saved(sent.id);
+    await load();
+  } catch (e) {
+    message.value = tb.value.saveFailed(textOf(e));
+  } finally {
+    busy.value = false;
+  }
+}
+
+/** A model file changed on disk: an agent's edit shows here at once, as one more to undo. */
+async function onDiskChange() {
+  if (busy.value) return; // our own save, which reads them again
+  try {
+    await load();
+  } catch (e) {
+    return void (message.value = tm.value.loadFailed(textOf(e)));
+  }
+  const file = models.value.find((m) => m.id === model.value.id), text = file && modelToJson(file);
+  if (!file) return;
+  if (text === modelToJson(edits.value)) {
+    saved.value = edits.value;
+    conflict.value = null;
+  } else if (saved.value && text === modelToJson(saved.value)) conflict.value = null;
+  else if (dirty.value) conflict.value = file;
+  else takeFile(file);
+}
+function takeFile(file: Model) {
+  if (!edit(file)) return;
+  saved.value = file;
+  conflict.value = null;
+  message.value = tm.value.fileChanged;
+}
+onModelsChanged(() => { onDiskChange().catch(console.error); });
+
+// ---- Keys ----
+
+function onKey(e: KeyboardEvent) {
+  const key = e.key.toLowerCase(), ctrl = e.ctrlKey || e.metaKey;
+  if (ctrl && key === 's') {
+    // From a field too: leaving it first keeps what was typed.
+    (document.activeElement as HTMLElement | null)?.blur();
+    save().catch(console.error);
+  } else if ((e.target as HTMLElement).closest('input, select, textarea')) return;
+  else if (ctrl && key === 'z' && !e.shiftKey) undo();
+  else if (ctrl && (key === 'y' || key === 'z')) redo();
+  else if (ctrl && key === 'd') act('duplicate');
+  else if (ctrl) return;
+  else if (key === 'w') setMode('move');
+  else if (key === 'e') setMode('turn');
+  else if (key === 'r') setMode('resize');
+  else if (key === 'g') setOption({ snap: !options.value.snap });
+  else if (key === 'f') view?.frame();
+  else if (key === 'delete' || key === 'backspace') act('remove');
+  else if (key === 'escape') pick(null);
+  else return;
+  e.preventDefault();
+}
+const beforeUnload = (e: BeforeUnloadEvent) => { if (dirty.value) e.preventDefault(); };
+
+onMounted(async () => {
+  document.title = tm.value.title;
+  view = createModelView(canvas.value!, { pick, drag: onDrag });
+  view.setOptions(options.value);
+  view.setMode(mode.value);
+  window.addEventListener('keydown', onKey);
+  window.addEventListener('beforeunload', beforeUnload);
+  try {
+    surfaces.value = await loadSurfaces();
+    await load();
+  } catch (e) {
+    message.value = tm.value.loadFailed(textOf(e));
+  }
+  const wanted = new URL(location.href).searchParams.get('model');
+  const first = models.value.find((m) => m.id === wanted) ?? models.value[0];
+  if (first) start(first, true);
+});
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onKey);
+  window.removeEventListener('beforeunload', beforeUnload);
+  view?.dispose();
+});
+</script>
+
+<template>
+  <div class="builder">
+    <header class="bar">
+      <b class="title">{{ tm.title }}</b>
+      <a href="?" :title="tm.tips.tracks">{{ tm.tracks }}</a>
+      <label class="group">
+        <span>{{ tm.model }}</span>
+        <select :value="model.id" :title="tm.tips.model" @change="onPickModel">
+          <option v-if="!models.some((m) => m.id === model.id)" :value="model.id">{{ model.id }}</option>
+          <option v-for="m in models" :key="m.id" :value="m.id">{{ m.id }}</option>
+        </select>
+      </label>
+      <span class="group">
+        <button :disabled="!canUndo" :title="tb.tips.undo" @click="undo">↶ {{ tb.undo }}</button>
+        <button :disabled="!canRedo" :title="tb.tips.redo" @click="redo">↷ {{ tb.redo }}</button>
+      </span>
+      <span class="group" role="group">
+        <button :aria-pressed="mode === 'move'" :title="tm.tips.move" @click="setMode('move')">{{ tb.move }} (W)</button>
+        <button :aria-pressed="mode === 'turn'" :title="tm.tips.turn" @click="setMode('turn')">{{ tb.turn }} (E)</button>
+        <button :aria-pressed="mode === 'resize'" :title="tm.tips.resize" @click="setMode('resize')">{{ tm.resize }} (R)</button>
+        <button :aria-pressed="options.snap" :title="tm.tips.snap" @click="setOption({ snap: !options.snap })">{{ tm.snap }} (G)</button>
+      </span>
+      <span class="group">
+        <span>{{ tb.add }}:</span>
+        <button v-for="s in SHAPES" :key="s" :title="`${tm.tips.shapes[s]}. ${tm.tips.add}`" @click="add(s)">{{ tm.shapes[s] }}</button>
+      </span>
+      <span class="group" role="group">
+        <button :aria-pressed="options.solids" :title="tm.tips.solids" @click="setOption({ solids: !options.solids })">{{ tm.solids }}</button>
+        <button :aria-pressed="options.detail === 'low'" :title="tm.tips.low" @click="setOption({ detail: options.detail === 'low' ? 'high' : 'low' })">{{ tm.low }}</button>
+        <button :aria-pressed="options.person" :title="tm.tips.person" @click="setOption({ person: !options.person })">{{ tm.person }}</button>
+      </span>
+      <span class="spacer" />
+      <span v-if="dirty" class="dirty" :title="tb.tips.unsaved">{{ tb.unsaved }}</span>
+      <button class="primary" :disabled="busy || !dirty" :title="tm.tips.save" @click="save">{{ tb.save }}</button>
+    </header>
+
+    <aside class="left">
+      <section>
+        <h2>{{ tm.parts }}</h2>
+        <ul class="steps">
+          <li v-for="r in rows" :key="r.path" :class="{ on: r.path === picked }" :style="{ paddingLeft: `${4 + r.depth * 14}px` }">
+            <button class="link" @click="pick(r.path)">{{ r.part.id }} <span class="hint">{{ tm.shapes[r.part.shape] }}</span></button>
+          </li>
+        </ul>
+      </section>
+      <MaterialsPanel :key="`${model.id} ${refused}`" :model="model" :surfaces="surfaces" @preview="preview" @change="edit" />
+      <section>
+        <h2>{{ tm.onMaps }}</h2>
+        <label>{{ tm.surface }}
+          <select :value="model.placing?.surface ?? ''" @change="setPlacing(($event.target as HTMLSelectElement).value ? { surface: ($event.target as HTMLSelectElement).value as ModelPlacing['surface'] } : null)">
+            <option value="">{{ tm.noMaps }}</option>
+            <option v-for="(name, k) in tm.surfaces" :key="k" :value="k">{{ name }}</option>
+          </select>
+        </label>
+        <label v-if="model.placing" class="check" :title="tm.tips.stretch">
+          <input type="checkbox" :checked="model.placing.stretch" @change="setPlacing({ stretch: ($event.target as HTMLInputElement).checked })">{{ tm.stretch }}
+        </label>
+      </section>
+      <section>
+        <h2>{{ tm.newModel }}</h2>
+        <label>{{ tm.newModelId }}<input v-model="newId" placeholder="slide" spellcheck="false" @keydown.enter="create"></label>
+        <button :title="tm.tips.newModel" @click="create">{{ tm.newModel }}</button>
+      </section>
+    </aside>
+
+    <main class="view">
+      <canvas ref="canvas" />
+      <p class="help">{{ size }} · {{ triangles }}<br>{{ tm.help }}</p>
+      <div v-if="conflict" class="message">
+        {{ tm.fileConflict }}
+        <div class="buttons">
+          <button @click="takeFile(conflict)">{{ tm.useFile }}</button>
+          <button @click="conflict = null">{{ tm.keepMine }}</button>
+        </div>
+      </div>
+      <p v-else-if="message" class="message" @click="message = ''">{{ message }}</p>
+    </main>
+
+    <aside class="right">
+      <PartPanel
+        v-if="part && picked !== null" :key="`${picked} ${refused}`" :part="part" :path="picked" :materials="Object.keys(model.materials)"
+        @patch="patch" @pick="pick" @do="act"
+      />
+      <p v-else class="hint">{{ tm.nothingPicked }}</p>
+    </aside>
+  </div>
+</template>
+
+<style>
+html, body, #app { margin: 0; height: 100%; background: #0d141b; color: #e6edf3; font: 13px/1.4 system-ui, sans-serif; }
+</style>
+<style scoped src="./panels.css"></style>

@@ -3,6 +3,7 @@ import { defineConfig, type Plugin, type ViteDevServer } from 'vite';
 import vue from '@vitejs/plugin-vue';
 import { placesDevPath } from '../../web/placesProxy.ts';
 import { allowDevice } from 'web-dev-dashboard/guard';
+import { modelsApi } from './modelsApi.ts';
 import { listTracks, saveTrack, TRACK_ID } from './trackFiles.ts';
 
 const repoRoot = fileURLToPath(new URL('../../..', import.meta.url));
@@ -59,7 +60,7 @@ const tracksApi = (): Plugin => ({
 });
 
 export default defineConfig({
-  plugins: [pairedOnly(), vue(), tracksApi()],
+  plugins: [pairedOnly(), vue(), tracksApi(), modelsApi()],
   // The game's maps, tiles, models and trees, as the game serves them.
   publicDir: `${web}/public`,
   resolve: { alias: { '@web': `${web}/src` } },

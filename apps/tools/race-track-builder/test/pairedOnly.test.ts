@@ -64,6 +64,16 @@ test('an unpaired device on the LAN never reaches the tracks API', async () => {
   assert.equal(await call({ url: '/', from: '192.168.1.50', headers: { ...lan, accept: 'text/html' } }), 302);
 });
 
+test('nor the models API', async () => {
+  const lan = { host: '192.168.1.10:5180' };
+  assert.equal(await call({ url: '/builder-api/models', from: '192.168.1.50', headers: lan }), 401);
+  assert.equal(await call({ method: 'PUT', url: '/builder-api/models/guardTest', from: '192.168.1.50', headers: lan }), 401);
+  assert.equal(await call({ url: '/builder-api/surfaces', from: '192.168.1.50', headers: lan }), 401);
+  assert.equal(await call({ url: '/builder-api/models', from: '127.0.0.1' }), 200);
+  // Pictures by name only, never a path.
+  assert.equal(await call({ url: '/builder-api/surfaces/..%2FmodelFiles.ts', from: '127.0.0.1' }), 404);
+});
+
 test('a page on another host is refused, even from this PC', async () => {
   assert.equal(await write('127.0.0.1', { origin: 'https://evil.example' }), 403);
   assert.equal(await write('127.0.0.1', { origin: 'null' }), 403);
