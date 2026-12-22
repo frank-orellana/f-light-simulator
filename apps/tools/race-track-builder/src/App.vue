@@ -589,7 +589,7 @@ onBeforeUnmount(() => {
         <span>{{ tb.track }}</span>
         <select :value="track.id" :title="tb.tips.track" @change="onPickTrack">
           <option v-if="!tracks.some((x) => x.id === track.id)" :value="track.id">{{ track.id }}</option>
-          <option v-for="row in entries" :key="row.track.id" :value="row.track.id" :title="tb.tips.track">{{ row.track.id }} ({{ row.track.map }}) ? {{ row.draft ? tb.draft : tb.live }}</option>
+          <option v-for="row in entries" :key="row.track.id" :value="row.track.id" :title="tb.tips.track">{{ row.track.id }} ({{ row.track.map }}) · {{ row.draft ? tb.draft : tb.live }}</option>
         </select>
       </label>
       <span class="group">
