@@ -19,9 +19,9 @@ export type PropLicence = typeof PROP_LICENCES[number];
 /** Licences that need a credit in the game's credits screen. */
 export const needsCredit = (licence: PropLicence) => licence === 'CC-BY-3.0' || licence === 'CC-BY-4.0';
 
-/** Where a kind's model came from: our Blender scripts or an outside source, checked before use. */
+/** Where a kind's model came from: our own or an outside source, checked before use. */
 export interface PropSource {
-  /** 'own': apps/tools/asset-pipeline/models/props.py. Else the site it came from. */
+  /** 'own': made for this game (docs/PROPS.md). Else the site it came from. */
   origin: 'own' | 'kenney' | 'quaternius' | 'polyhaven' | 'polypizza' | 'sketchfab';
   licence: PropLicence;
   /** Outside models: who made it and the page it came from. */
