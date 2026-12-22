@@ -142,14 +142,14 @@ function menuHow(inputKind: TrainingInputKind, inVr: boolean): string {
 }
 
 /** The step's banner in words: its text, given how to move the step's control. */
-function bannerText(s: TrainingSnapshot, inputKind: TrainingInputKind, stickMode: StickMode, remotes?: RemoteCuesFor): string {
+function bannerText(s: TrainingSnapshot, inputKind: TrainingInputKind, stickMode: StickMode, remotes?: RemoteCuesFor, menu?: string): string {
   if (!s.banner) return '';
   const words = t.training.banners[s.banner as keyof typeof t.training.banners];
   if (typeof words !== 'function') return words ?? s.banner;
   const h = s.controlHint;
   const control = h?.control === 'collective' ? 'throttle' : h?.control;
   // The pause beat names the menu; the others the step's control.
-  const how = s.banner === 'pause' ? menuHow(inputKind, !!remotes)
+  const how = s.banner === 'pause' ? menu ?? menuHow(inputKind, !!remotes)
     : control === 'roll' || control === 'pitch' || control === 'yaw' || control === 'throttle'
       ? controlHow(control, h!.direction, inputKind, stickMode, remotes) : '';
   // A control used beside it (a turn's rudder), in words too.
@@ -160,8 +160,11 @@ function bannerText(s: TrainingSnapshot, inputKind: TrainingInputKind, stickMode
   return words(how, alsoHow);
 }
 
-/** remotes: in VR, so the words name the remotes' sticks and triggers. */
-export function trainingCopy(s: TrainingSnapshot, inputKind: TrainingInputKind, stickMode: StickMode, remotes?: RemoteCuesFor): TrainingCopy {
+/**
+ * remotes: in VR, so the words name the remotes' sticks and triggers. menu: how to pause, in
+ * words, when not the usual for inputKind (a gamepad in VR, where the page's button is not seen).
+ */
+export function trainingCopy(s: TrainingSnapshot, inputKind: TrainingInputKind, stickMode: StickMode, remotes?: RemoteCuesFor, menu?: string): TrainingCopy {
   const words = t.training.steps[s.promptKey as keyof typeof t.training.steps] ?? checklistCopy(s);
   const speedReached = s.phase === 'running' && s.speedState === 'ok'
     && s.controlHint?.control === 'throttle' && s.controlHint.direction > 0;
@@ -182,7 +185,7 @@ export function trainingCopy(s: TrainingSnapshot, inputKind: TrainingInputKind, 
     fail: s.failKey ? t.training.fails[s.failKey as keyof typeof t.training.fails] ?? '' : '',
     detail,
     live: s.liveCue && s.phase === 'running' ? t.training.liveCues[s.liveCue.key as keyof typeof t.training.liveCues] ?? '' : '',
-    banner: bannerText(s, inputKind, stickMode, remotes),
+    banner: bannerText(s, inputKind, stickMode, remotes, menu),
     tag: s.tag ? t.training.tags[s.tag.textKey as keyof typeof t.training.tags] ?? '' : '',
   };
 }

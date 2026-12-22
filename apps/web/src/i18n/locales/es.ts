@@ -32,6 +32,7 @@ export const es: Messages = {
     },
     leftTop: 'IZQUIERDO · DESDE ARRIBA', leftSide: 'IZQUIERDO · LADO', rightTop: 'DERECHO · DESDE ARRIBA', rightSide: 'DERECHO · LADO',
     start: 'Aprieta un gatillo para empezar a volar.',
+    startPad: 'Pulsa A, o mueve la palanca de alabeo a la derecha, para volar.',
   },
   vrMenu: {
     title: 'En pausa',
@@ -746,6 +747,7 @@ export const es: Messages = {
       menuRemote: 'el botón Menú del control izquierdo',
       menuKey: (key: string) => `pulsa ${key}`,
       menuButton: 'el botón de pausa',
+      menuStart: 'el botón Start',
     },
     banners: {
       start: '¡Empecemos!',

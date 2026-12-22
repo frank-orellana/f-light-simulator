@@ -258,6 +258,40 @@ export function drawRemotes(
   }
 }
 
+/**
+ * A gamepad's or a radio's two sticks in the box, in place of the remotes, when the player flies
+ * with one: the stick to move lit, its arrows as on the remotes. Takes what drawRemotes does.
+ */
+export function drawSticks(
+  ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number,
+  cues: readonly VrRemoteCue[], phase: number, labels: { left: string; right: string },
+) {
+  const labelRoom = 46, r = Math.min((h - labelRoom) * 0.36, w * 0.16);
+  for (const hand of ['left', 'right'] as const) {
+    const mine = cues.filter((c) => c.hand === hand);
+    const cx = x + w * (hand === 'left' ? 0.25 : 0.75), cy = y + (h - labelRoom) / 2;
+    ctx.save();
+    ctx.globalAlpha = cues.length && !mine.length ? 0.45 : 1;
+    ctx.fillStyle = '#16191e';
+    ctx.strokeStyle = '#64748b';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = mine.length ? C.lit : '#c9ced6';
+    ctx.beginPath();
+    ctx.arc(cx, cy, r * 0.36, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#bcd';
+    ctx.font = '600 30px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(labels[hand], cx, y + h - 10);
+    ctx.restore();
+    for (const c of mine) if (c.input === 'x' || c.input === 'y') stickArrows(ctx, cx, cy, r * 0.42, c, phase);
+  }
+}
+
 /** The way to move the stick: out from it, gliding; both ways when either will do. */
 function stickArrows(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, cue: VrRemoteCue, phase: number) {
   // Pulled back (y +) is down in the drawing, towards the player; x + is right.

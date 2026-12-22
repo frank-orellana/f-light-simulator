@@ -22,7 +22,7 @@ import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Scene } from '@babylonjs/core/scene';
 import { drawDroneOsd, type DroneOsdFrame } from '../ui/osd/droneOsd';
-import { drawRemotes, drawRemotesSheet, type RemoteHand, type RemotePart, type RemoteView } from './xrRemotesDrawing';
+import { drawRemotes, drawRemotesSheet, drawSticks, type RemoteHand, type RemotePart, type RemoteView } from './xrRemotesDrawing';
 import type { FlightRow } from '../ui/osd/flightRows';
 import { drawRadio, type VrRadio } from './xrRadio';
 
@@ -54,7 +54,11 @@ export interface VrCard {
   /** 0..1: the step's progress bar; none when undefined. */
   progress?: number;
   /** The remotes drawn beside the text, what to move lit; and their names. */
-  remotes?: { cues: readonly VrRemoteCue[]; left: string; right: string };
+  remotes?: {
+    cues: readonly VrRemoteCue[]; left: string; right: string;
+    /** Flown with a gamepad or a radio: its two sticks drawn, not the remotes. */
+    sticks?: boolean;
+  };
   /** Both remotes, each part labelled (the remotes' guide): drawn under the title, in place of the lines. */
   sheet?: { labels: Record<RemoteHand, Partial<Record<RemotePart, string>>>; titles: Record<RemoteHand, Record<RemoteView, string>> };
 }
@@ -407,7 +411,8 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
     }
     if (l.remotes) {
       const from = y + 16, to = h - pad - barRoom;
-      drawRemotes(ctx, pad, from, width, to - from, l.remotes.cues, (performance.now() % REMOTES_GLIDE) / REMOTES_GLIDE, l.remotes);
+      const draw = l.remotes.sticks ? drawSticks : drawRemotes;
+      draw(ctx, pad, from, width, to - from, l.remotes.cues, (performance.now() % REMOTES_GLIDE) / REMOTES_GLIDE, l.remotes);
     }
     if (l.progress !== undefined) {
       const top = h - pad - 24;

@@ -8,7 +8,7 @@ import { checklistFor } from '@f-light/core/checklists';
 import { selectRealism } from '@f-light/core/profile';
 import { ComponentAirplane } from '@f-light/core/airplane';
 import { inUnits, osdClock } from '@f-light/core/instruments';
-import { AUX_CONTROLS, CONTROL_NAMES, defaultMenuChannel, NEUTRAL, sticksFor, toStick, type AuxName, type Controls, type InputName, type StickMode } from '@f-light/core/input';
+import { AUX_CONTROLS, CONTROL_NAMES, controlsByChannel, defaultMenuChannel, NEUTRAL, STANDARD_START, sticksFor, toStick, type AuxName, type ControlName, type Controls, type InputName, type StickMode } from '@f-light/core/input';
 import { isAhead, lookAhead, stepLook, type LookMode } from '@f-light/core/look';
 import type { Quat, Vec3 } from '@f-light/core/math';
 import type { KeyBindings, KeyRates } from '@f-light/core/keys';
@@ -284,7 +284,11 @@ async function startVr() {
     xrSource.attach(vr.session);
     renderer.setVr(vr);
     inVr.value = true;
-    if (!profile.value.vrGuideSeen) openVrGuide();
+    showVrPadTip();
+    vrStickWasPad = null;
+    vrWithPad.value = false; // the first frame says (stepVrPanels)
+    // With a gamepad or a radio set up the remotes may be asleep: their guide waits for a visit without.
+    if (!profile.value.vrGuideSeen && !padActive.value) openVrGuide();
     flatGraphics = profile.value.graphics;
     if (vrGraphics) applyGraphics(vrGraphics).catch(reportAsyncError);
   } catch (e) {
@@ -299,6 +303,38 @@ async function startVr() {
 // the flight held, till a trigger is pulled.
 type VrItem = 'resume' | 'reset' | 'retryStep' | 'skipStep' | 'stickHelp' | 'view' | 'resetView' | 'guide' | 'leave' | 'next' | 'replay' | 'again';
 const vrGuideOpen = ref(false);
+/**
+ * In VR, flying with a gamepad or a radio and not the remotes: the one last moved, or the only
+ * one there (the remotes asleep). The lesson's words and drawings then name its sticks.
+ */
+const vrWithPad = ref(false);
+function noteVrController() {
+  if (!padActive.value) vrWithPad.value = false;
+  else if (!xrRemotes.value.length || padButtonHeld()) vrWithPad.value = true;
+  else if (xrRemotes.value.some((r) => (r.values[r.axes] ?? 0) > 0.7)) vrWithPad.value = false; // a trigger pulled
+  else if (inputs.isActive(padSource) !== inputs.isActive(xrSource)) {
+    // Whose stick moved last, once: a button since then stands.
+    const padMoved = inputs.isActive(padSource);
+    if (padMoved !== vrStickWasPad) vrWithPad.value = vrStickWasPad = padMoved;
+  }
+}
+let vrStickWasPad: boolean | null = null;
+/** A standard gamepad's button held, the triggers left out (they may rest a little pulled). */
+function padButtonHeld() {
+  const p = pad.value;
+  return !!p?.standard && !!navigator.getGamepads()[p.index]?.buttons.some((b, i) => b.pressed && i !== 6 && i !== 7);
+}
+/** A controller connected with no setup is silent in VR, its prompt on the page unseen: said on the readouts this long, s. */
+const VR_PAD_TIP_SECONDS = 12;
+let vrPadTipUntil = 0;
+const showVrPadTip = () => { vrPadTipUntil = performance.now() + VR_PAD_TIP_SECONDS * 1000; };
+watch(() => pad.value?.id, showVrPadTip);
+/** Choosing in VR: a remote's trigger, a standard gamepad's A, or the bank stick to the right. */
+function vrChoosePressed(input: Controls) {
+  const p = pad.value;
+  return input.roll > 0.6 || xrRemotes.value.some((r) => (r.values[r.axes] ?? 0) > 0.7)
+    || (!!p?.standard && !!navigator.getGamepads()[p.index]?.buttons[0]?.pressed);
+}
 /** A trigger held as the guide opened does not close it. */
 let vrGuideHeld = true;
 function openVrGuide() {
@@ -327,7 +363,7 @@ function vrGuide(): VrCard {
   }
   const joined = (hand: RemoteHand) => Object.fromEntries(Object.entries(labels[hand]).map(([part, list]) => [part, list!.join(' · ')]));
   return {
-    title: t.vrGuide.title, sub: '', head: { text: t.vrGuide.start, tone: 'ok' }, lines: [],
+    title: t.vrGuide.title, sub: '', head: { text: vrWithPad.value ? t.vrGuide.startPad : t.vrGuide.start, tone: 'ok' }, lines: [],
     sheet: {
       labels: { left: joined('left'), right: joined('right') },
       titles: { left: { top: t.vrGuide.leftTop, side: t.vrGuide.leftSide }, right: { top: t.vrGuide.rightTop, side: t.vrGuide.rightSide } },
@@ -378,7 +414,8 @@ function vrAlert(): string | undefined {
   if (status.turtle) return t.turtleMode;
   if (status.returnIn) return t.returnToField(status.returnIn);
   if (status.stall) return t.stall;
-  return status.rotorWarning && t.rotorWarnings[status.rotorWarning];
+  if (status.rotorWarning) return t.rotorWarnings[status.rotorWarning];
+  return pad.value && !mapping.value && performance.now() < vrPadTipUntil ? t.vrMenu.padNotSetUp(padName.value) : undefined;
 }
 /** A drone's OSD in its FPV view, as its goggles show it, when the OSD has it on. */
 const vrDroneFrames = createDroneFrames();
@@ -392,7 +429,11 @@ function vrDroneOsd() {
 function vrLesson(): VrCard | undefined {
   const s = trainingSnapshot.value;
   if (!s) return undefined;
-  const copy = trainingCopy(s, trainingInputKind.value, profile.value.stickMode, remoteCuesFor);
+  const withPad = vrWithPad.value;
+  const copy = trainingCopy(
+    s, trainingInputKind.value, profile.value.stickMode, withPad ? undefined : remoteCuesFor,
+    !withPad ? undefined : startPauses() ? t.training.how.menuStart : t.training.how.menuRemote, // a radio has no Start
+  );
   if (s.phase === 'lesson_complete') {
     const { grade } = s;
     const secs = Math.max(0, Math.round(s.elapsed));
@@ -417,7 +458,7 @@ function vrLesson(): VrCard | undefined {
     return {
       title: copy.prompt, sub: '', head: { text: banner, tone: s.phase === 'failed' ? 'bad' : 'plain' },
       lines: copy.tag ? [{ text: copy.tag, tone: 'dim' }] : [],
-      remotes: cues.length ? { cues, left: t.vrMenu.leftRemote, right: t.vrMenu.rightRemote } : undefined,
+      remotes: cues.length ? { cues, left: t.vrMenu.leftRemote, right: t.vrMenu.rightRemote, sticks: withPad && !showingPause.value } : undefined,
     };
   }
   const head: VrLine = s.phase === 'step_complete' ? { text: t.training.stepComplete, tone: 'ok' }
@@ -425,7 +466,7 @@ function vrLesson(): VrCard | undefined {
       : { text: copy.prompt, tone: 'plain' };
   const cues = running ? vrRemoteCues() : [];
   // On the remotes, said as the drawing shows it (the throttle is on a trigger there).
-  const cue = cues.length && !copy.cueOk ? cues.map(remoteCueText).join(' · ') : copy.cue;
+  const cue = cues.length && !copy.cueOk && !withPad ? cues.map(remoteCueText).join(' · ') : copy.cue;
   const lines: VrLine[] = running ? [
     { text: cue, tone: copy.cueOk ? 'ok' : 'plain' },
     { text: copy.hint, tone: 'dim' },
@@ -434,7 +475,7 @@ function vrLesson(): VrCard | undefined {
   ].filter((line): line is VrLine => !!line.text) : [];
   return {
     title: copy.lesson, sub: `${copy.step} · ${copy.timer}`, head, lines, progress: running ? s.stepProgress : undefined,
-    remotes: cues.length ? { cues, left: t.vrMenu.leftRemote, right: t.vrMenu.rightRemote } : undefined,
+    remotes: cues.length ? { cues, left: t.vrMenu.leftRemote, right: t.vrMenu.rightRemote, sticks: withPad } : undefined,
   };
 }
 /** A race's card: the clock, lap and gate as osd/OsdRace.vue shows them, or the results. */
@@ -481,12 +522,22 @@ function vrRace(): VrCard | undefined {
  */
 const XR_STICK_X = 2, XR_STICK_Y = 3, XR_TRIGGER = 4;
 function vrRemoteCues(): VrRemoteCue[] {
-  if (showingPause.value) return [{ hand: 'left', input: 'menu', way: 0 }];
+  // A gamepad's Start is only named: its two sticks are all that is drawn of it.
+  if (showingPause.value) return vrWithPad.value && startPauses() ? [] : [{ hand: 'left', input: 'menu', way: 0 }];
   return trainingStickHints.value.flatMap((hint) => {
     const control = hint.control === 'collective' ? 'throttle' : hint.control;
     if (control !== 'roll' && control !== 'pitch' && control !== 'yaw' && control !== 'throttle') return [];
-    return remoteCuesFor(control, hint.direction);
+    return vrWithPad.value ? stickCuesFor(control, hint.direction) : remoteCuesFor(control, hint.direction);
   });
+}
+/** Where control is on a gamepad's or a radio's two sticks, in the pilot's mode; a yoke or a wheel has none. */
+function stickCuesFor(control: ControlName, direction: number): VrRemoteCue[] {
+  if (['flightstick', 'yoke', 'wheel'].includes(trainingInputKind.value)) return [];
+  const [left] = sticksFor(profile.value.stickMode);
+  const input = control === 'roll' || control === 'yaw' ? 'x' : 'y';
+  // y as the remotes report it, pulled back +: nose up is +, more throttle is -.
+  const way = Math.sign(control === 'throttle' ? -direction : direction) as VrRemoteCue['way'];
+  return [{ hand: left.x === control || left.y === control ? 'left' : 'right', input, way }];
 }
 /** Where control is on the remotes, moved direction's way (0: either way). */
 function remoteCuesFor(control: 'roll' | 'pitch' | 'yaw' | 'throttle', direction: number): VrRemoteCue[] {
@@ -561,8 +612,10 @@ function vrRadio(): VrRadio | undefined {
 /** Each frame in VR: what the boards show, and the menu's picking. input: the controls as read. */
 function stepVrPanels(input: Controls) {
   if (!renderer) return;
+  noteVrController();
   if (vrGuideOpen.value) {
-    const pulled = xrRemotes.value.some((r) => (r.values[r.axes] ?? 0) > 0.7);
+    const pulled = vrChoosePressed(input);
+    showVrPadTip(); // counted from when the guide closes
     if (pulled && !vrGuideHeld) {
       vrGuideOpen.value = false;
       vrChoosing = true; // the same pull does not choose in a menu
@@ -582,7 +635,7 @@ function stepVrPanels(input: Controls) {
   vrMenuShown = shown;
   if (open) {
     const now = performance.now();
-    const pointed = renderer.vrPointed(); // a remote at an item picks it
+    const pointed = vrWithPad.value ? null : renderer.vrPointed(); // a remote at an item picks it, not one put down
     if (pointed !== null && pointed < items.length) vrIndex = pointed;
     const way = input.pitch < -0.6 ? -1 : input.pitch > 0.6 ? 1 : 0; // pushed up: the item above
     if (way && (way !== vrMoving || now - vrMovedAt > VR_REPEAT)) {
@@ -590,7 +643,7 @@ function stepVrPanels(input: Controls) {
       vrMovedAt = now;
     }
     vrMoving = way;
-    const choose = input.roll > 0.6 || xrRemotes.value.some((r) => (r.values[r.axes] ?? 0) > 0.7);
+    const choose = vrChoosePressed(input);
     if (choose && !vrChoosing) chooseVr(items[vrIndex]);
     vrChoosing = choose;
   }
@@ -610,7 +663,7 @@ function stepVrPanels(input: Controls) {
       title: paused ? t.vrMenu.title : card!.head.text,
       items: items.map(vrItemLabel),
       index: vrIndex,
-      hint: paused ? t.vrMenu.hint : t.vrMenu.choose,
+      hint: vrWithPad.value ? (paused ? t.vrMenu.hintPad : t.vrMenu.choosePad) : paused ? t.vrMenu.hint : t.vrMenu.choose,
     } : undefined,
   });
 }
@@ -1728,11 +1781,14 @@ const menuNavActive = () => startMenuUp.value && !welcomeUp.value && !settingsOp
 function padMenu(running: boolean, input: Controls) {
   const p = pad.value;
   const gp = p?.standard ? navigator.getGamepads()[p.index] : null;
-  const nav = menuNavActive();
+  // In VR the page's screens are not seen: its own menu reads the controller (stepVrPanels).
+  const nav = menuNavActive() && !inVr.value;
   const backDown = !!gp?.buttons[1]?.pressed;
   if (backDown && !lastPadBack) {
     if (nav) {
       if (!startMenuRef.value?.goBack() && hasFlown.value) flying.value = true;
+    } else if (inVr.value && backToFlight()) {
+      flying.value = true;
     } else if (running && !calibrating.value && p && defaultMenuChannel(mapping.value, p, 1) !== null) {
       flying.value = false;
     }
@@ -1742,7 +1798,7 @@ function padMenu(running: boolean, input: Controls) {
   const confirmDown = !!gp?.buttons[0]?.pressed;
   if (confirmDown && !lastPadConfirm) {
     if (nav) startMenuRef.value?.confirm();
-    else if (flying.value && (raceDone.value || trainingComplete.value || missionDone.value) && !settingsOpen.value && !calibrating.value) {
+    else if (!inVr.value && flying.value && (raceDone.value || trainingComplete.value || missionDone.value) && !settingsOpen.value && !calibrating.value) {
       (document.activeElement as HTMLElement | null)?.click();
     }
   }
@@ -1784,11 +1840,25 @@ function padMenu(running: boolean, input: Controls) {
     startMenuRef.value?.navigate(dx, dy);
   }
 }
-/** Start on a standard gamepad, 1 while held, when its setup gives the menu nothing and Start
- *  nothing else (defaultMenuChannel); undefined otherwise. */
+/** Start's raw channel when it opens the menu by default (defaultMenuChannel). In VR, where the
+ *  page's pause button is not seen, also when it only arms (the known setups) and no drone is flown. */
+function startChannel() {
+  const p = pad.value;
+  if (!p) return null;
+  const channel = defaultMenuChannel(mapping.value, p);
+  if (channel !== null || !inVr.value || !p.standard || !mapping.value || mapping.value.menu || flownDrone.value) return channel;
+  const start = p.axes + STANDARD_START;
+  return controlsByChannel(mapping.value).get(start)?.every((name) => name === 'arm') ? start : null;
+}
+/** Whether a gamepad's Start pauses, by default or as the player set it. */
+function startPauses() {
+  const p = pad.value;
+  return !!p?.standard && (startChannel() !== null || mapping.value?.menu?.channel === p.axes + STANDARD_START);
+}
+/** Start on a standard gamepad, 1 while held, when it opens the menu (startChannel); undefined otherwise. */
 function padStart() {
   const p = pad.value;
-  const channel = p ? defaultMenuChannel(mapping.value, p) : null;
+  const channel = startChannel();
   if (!p || channel === null) return undefined;
   return navigator.getGamepads()[p.index]?.buttons[channel - p.axes]?.pressed ? 1 : 0;
 }
@@ -1834,7 +1904,9 @@ function frame(elapsed: number) {
   lastFastSwitch = fastSwitch;
   // The menu button (a gamepad's Start, a HOTAS's MENU): the menu over the paused flight, and
   // from there back to flying, as Esc. Read also while the menu is up, but not in a setup.
-  const menuSwitch = running || backToFlight() ? input.aux?.menu ?? padStart() : undefined;
+  // Either one held: a headset's remotes, with a Menu of their own, do not mask a gamepad's Start.
+  const start = padStart(), menuInput = input.aux?.menu;
+  const menuSwitch = !running && !backToFlight() ? undefined : start === undefined ? menuInput : Math.max(menuInput ?? 0, start);
   if (menuSwitch === 1 && lastMenuSwitch === 0) flying.value = !flying.value;
   lastMenuSwitch = menuSwitch;
   const outsideSwitch = running ? input.aux?.outsideView : undefined;

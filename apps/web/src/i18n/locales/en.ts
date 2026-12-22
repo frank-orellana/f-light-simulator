@@ -32,6 +32,7 @@ export const en = {
     },
     leftTop: 'LEFT · FROM ABOVE', leftSide: 'LEFT · SIDE', rightTop: 'RIGHT · FROM ABOVE', rightSide: 'RIGHT · SIDE',
     start: 'Pull a trigger to start flying.',
+    startPad: 'Press A, or push the bank stick right, to fly.',
   },
   vrMenu: {
     title: 'Paused',
@@ -761,6 +762,7 @@ export const en = {
       menuRemote: 'the Menu button, left remote',
       menuKey: (key: string) => `press ${key}`,
       menuButton: 'the pause button',
+      menuStart: 'the Start button',
     },
     banners: {
       start: "Let's get started!",

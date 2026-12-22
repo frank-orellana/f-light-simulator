@@ -180,6 +180,17 @@ before building further.
               pass, measured on the Quest (`pnpm stats`, "high VR").
               Done cheap (`render/xrRadio.ts`): a board low in front, gimbals and telemetry, the
               grip moves it; untried on the headset. Left: the video.
+        - [P] The comfort chase nearer, as large as on a PC (Frank, 2026-12-22): 1.3 spans behind,
+              it was 2.2 and at least 3 m. Untried on the headset.
+        - [P] Blurry text (Frank, 2026-12-22): 1.2 times the pixels per side (`VR_PIXELS`, xr.ts),
+              no foveation while the guide or the menu is read, both boards denser with larger
+              words. To measure on the Quest: the frame rate with those pixels (`pnpm stats`,
+              "high VR"); lower it if it drops.
+        - [P] Flying VR with a gamepad or a radio (Frank, 2026-12-22): the lesson names and draws
+              its two sticks; Start pauses, A chooses, B goes back; no remotes' guide at the
+              start; a controller not set up says so. Tried with a pretend gamepad in the
+              emulator only. Left: a radio has no button to pause, unless set up with one; setting
+              a controller up without leaving VR.
       - [P] Headset cameras for Ground and Cockpit: the headset rides a seat per view (the
         pilot's spot, or the eye on the aircraft); Reset view recentres. Untried on a headset.
       - [P] No Chase view (motion sickness): left out of the views in VR; a crash from on board
