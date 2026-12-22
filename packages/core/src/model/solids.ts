@@ -4,6 +4,7 @@
 import { sub, type Vec3 } from '../math.ts';
 import type { PropBox } from '../props.ts';
 import { anglesOf, applyAxes, axesOf, type Axes } from '../turn.ts';
+import { airfoilOutline, THICKNESS_RATIO } from './airfoil.ts';
 import type { ModelPart, ShapePart, Vec2 } from './model.ts';
 import { copiesOf, MODEL_FRAME, placePoint, type Frame } from './place.ts';
 
@@ -28,6 +29,11 @@ function shapeBounds(part: ShapePart): Bounds {
       const [x0, x1] = range(part.outline, 0), [y0, y1] = range(part.outline, 1);
       return { min: [x0, y0, -part.thickness / 2], max: [x1, y1, part.thickness / 2] };
     }
+    case 'wing': {
+      const { span, chord, tipChord = chord, sweep = 0 } = part, outline = airfoilOutline(part.airfoil, part.thicknessRatio ?? THICKNESS_RATIO, 20);
+      return boundsOf([[0, chord, 0] as const, [span, tipChord, sweep] as const].flatMap(([x, c, back]) => outline.map(([u, y]): Vec3 => [x, y * c, (0.25 - u) * c - back])));
+    }
+    case 'loft': return boundsOf(part.sections.flatMap(({ z, width, height, y = 0 }) => [-0.5, 0.5].map((s): Vec3 => [s * width, y + s * height, z])));
     case 'tube': return boundsOf(part.path.slice(1).flatMap((b, i) => {
       // Each stretch's round ends, square across it.
       const a = part.path[i], d = sub(b, a), l = Math.hypot(...d);

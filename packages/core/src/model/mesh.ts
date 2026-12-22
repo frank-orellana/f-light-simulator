@@ -1,7 +1,8 @@
 // A model's triangles, from its parts: one builder for the editor's view and for the glTF files
 // the game loads, so what is edited is what is shown (docs/MODELS.md).
 import { cross, dot, normalize, sub, type Vec3 } from '../math.ts';
-import { BOX_FACES, type Model, type ModelPart, type PlatePart, type ShapePart, type TubePart, type Vec2 } from './model.ts';
+import { airfoilOutline, THICKNESS_RATIO } from './airfoil.ts';
+import { BOX_FACES, type LoftPart, type LoftSection, type Model, type ModelPart, type PlatePart, type ShapePart, type TubePart, type Vec2, type WingPart } from './model.ts';
 import { copiesOf, MODEL_FRAME, placePoint, type Frame } from './place.ts';
 
 export type Detail = 'high' | 'low';
@@ -28,6 +29,8 @@ interface Triangle {
   smooth?: number;
   /** A box's side, as BOX_FACES. */
   face?: number;
+  /** A material of its own (a wing's control surfaces). */
+  material?: string;
 }
 
 /** How many sides a round shape gets: more when it is bigger, half in low detail. */
@@ -194,6 +197,74 @@ function plateTriangles({ outline, thickness }: PlatePart): Triangle[] {
   return out;
 }
 
+/**
+ * A closed body through rings of as many points each. smooth: the rounded surface that the strip
+ * between two rings, from one point of them to the next, is part of; undefined: flat. pairs: a
+ * ring's end is filled between its two halves (a wing's upper and lower side), else from a corner.
+ */
+function skin(rings: readonly Vec3[][], smooth: (stretch: number, side: number) => number | undefined, pairs: boolean): Triangle[] {
+  const n = rings[0].length, out: Triangle[] = [];
+  const flat = (p: Vec3): Corner => ({ p, uv: [p[0], -p[1]] });
+  const around = rings.map((ring) => ring.reduce<number[]>((sum, p, i) => [...sum, sum[i] + Math.hypot(...sub(ring[(i + 1) % n], p))], [0]));
+  let along = 0;
+  for (let s = 0; s + 1 < rings.length; s++) {
+    const next = along + Math.hypot(...sub(rings[s + 1][0], rings[s][0]));
+    const corner = (ring: number, i: number): Corner => ({ p: rings[ring][i % n], uv: [around[ring][i], ring === s ? along : next] });
+    for (let i = 0; i < n; i++) out.push(...quad(corner(s, i), corner(s, i + 1), corner(s + 1, i + 1), corner(s + 1, i), { smooth: smooth(s, i) }));
+    along = next;
+  }
+  const end = (ring: readonly Vec3[]): Triangle[] => {
+    const c = ring.map(flat);
+    if (!pairs) return c.slice(2).map((p, i) => ({ corners: [c[0], c[i + 1], p] }));
+    return Array.from({ length: n / 2 - 1 }, (_, i) => quad(c[i], c[i + 1], c[n - 2 - i], c[n - 1 - i])).flat();
+  };
+  out.push(...end(rings[0]).map((t): Triangle => ({ ...t, corners: [t.corners[0], t.corners[2], t.corners[1]] })), ...end(rings[rings.length - 1]));
+  const found = out.filter(({ corners: [a, b, c] }) => Math.hypot(...cross(sub(b.p, a.p), sub(c.p, a.p))) > 1e-11);
+  // Whichever way the rings run, the triangles face out: they close in a volume above nothing.
+  const volume = found.reduce((v, { corners: [a, b, c] }) => v + dot(a.p, cross(b.p, c.p)), 0);
+  return volume > 0 ? found : found.map((t) => ({ ...t, corners: [t.corners[0], t.corners[2], t.corners[1]] }));
+}
+
+/** A wing, cut along its span where a control starts or ends, and there into what is fixed and what moves. */
+function wingTriangles(part: WingPart, detail: Detail): Triangle[] {
+  const { span, chord, tipChord = chord, sweep = 0, airfoil, thicknessRatio = THICKNESS_RATIO, controls = [] } = part;
+  const points = detail === 'high' ? 20 : 8;
+  const ring = (outline: readonly Vec2[], u: number) => {
+    const c = chord + (tipChord - chord) * u;
+    return outline.map(([x, y]): Vec3 => [u * span, y * c, (0.25 - x) * c - sweep * u]);
+  };
+  const cuts = [...new Set([0, 1, ...controls.flatMap((c) => [c.from, c.to])])].sort((a, b) => a - b);
+  return cuts.slice(1).flatMap((to, i) => {
+    const from = cuts[i], control = controls.find((c) => c.from <= from && c.to >= to);
+    const piece = (a: number, b: number, material?: string) => {
+      const outline = airfoilOutline(airfoil, thicknessRatio, points, a, b), back = outline.length / 2 - 1;
+      // The upper and lower side round the leading edge are one surface; a cut or the trailing edge is flat.
+      const smooth = (_: number, side: number) => (side === back || (side === outline.length - 1 && a > 0) ? undefined : 0);
+      return skin([ring(outline, from), ring(outline, to)], smooth, true).map((t) => (material ? { ...t, material } : t));
+    };
+    return control ? [...piece(0, 1 - control.chord), ...piece(1 - control.chord, 1, control.material)] : piece(0, 1);
+  });
+}
+
+function loftTriangles({ sections }: LoftPart, detail: Detail): Triangle[] {
+  const square = sections.every((s) => s.round === 0), steps = square ? 0 : detail === 'high' ? 6 : 2;
+  const ring = ({ z, width, height, y = 0, round = 0.5 }: LoftSection) => {
+    const r = (Math.min(width, height) / 2) * round;
+    return [[1, 1], [-1, 1], [-1, -1], [1, -1]].flatMap(([sx, sy], k) => Array.from({ length: steps + 1 }, (_, i): Vec3 => {
+      const t = (Math.PI / 2) * (k + (steps ? i / steps : 0));
+      return [sx * (width / 2 - r) + r * Math.cos(t), y + sy * (height / 2 - r) + r * Math.sin(t), z];
+    }));
+  };
+  // A new surface where the body's line bends sharply.
+  const slopes = sections.slice(1).map((b, i) => {
+    const a = sections[i], l = Math.abs(b.z - a.z), dy = (b.y ?? 0) - (a.y ?? 0);
+    return [(b.width - a.width) / 2, dy + (b.height - a.height) / 2, dy - (b.height - a.height) / 2].map((d) => Math.atan2(d, l));
+  });
+  const bands = [0];
+  for (let i = 1; i < slopes.length; i++) bands.push(bands[i - 1] + (slopes[i].some((a, k) => Math.abs(a - slopes[i - 1][k]) > CREASE) ? 1 : 0));
+  return skin(sections.map(ring), (stretch, side) => bands[stretch] * 4 + (square ? side : 0), false);
+}
+
 function shapeTriangles(part: ShapePart, detail: Detail): Triangle[] {
   switch (part.shape) {
     case 'box': return boxTriangles(part.size);
@@ -202,6 +273,8 @@ function shapeTriangles(part: ShapePart, detail: Detail): Triangle[] {
     case 'lathe': return latheTriangles(part.profile, detail);
     case 'tube': return tubeTriangles(part, detail);
     case 'plate': return plateTriangles(part);
+    case 'wing': return wingTriangles(part, detail);
+    case 'loft': return loftTriangles(part, detail);
   }
 }
 
@@ -270,7 +343,7 @@ export function modelMeshes(model: Pick<Model, 'materials' | 'parts'>, detail: D
       for (const { frame, copy } of copies) {
         const turn: Frame = { ...frame, at: [0, 0, 0] };
         triangles.forEach((t, i) => {
-          const material = (t.face === undefined ? undefined : faces?.[BOX_FACES[t.face]]) ?? paints[copy % paints.length];
+          const material = t.material ?? (t.face === undefined ? undefined : faces?.[BOX_FACES[t.face]]) ?? paints[copy % paints.length];
           const filling = fillingFor(id, material), size = model.materials[material].texture?.size ?? 1;
           // A mirrored copy turns the triangles inside out: wound the other way round.
           for (const k of frame.mirrored ? [0, 2, 1] : [0, 1, 2]) {

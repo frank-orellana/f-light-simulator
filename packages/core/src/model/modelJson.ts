@@ -1,6 +1,6 @@
 // A model as its file (packages/core/src/data/models/*.json): fields in a fixed order and a
 // part to a line, so a saved model diffs well in review.
-import type { Model, ModelMaterial, ModelPart, ModelSource } from './model.ts';
+import type { Model, ModelAircraft, ModelMaterial, ModelPart, ModelSource } from './model.ts';
 
 /** An id a model file may have, as its name: a lower case letter, then letters and digits. */
 export const MODEL_ID = /^[a-z][A-Za-z0-9]{0,62}$/;
@@ -8,10 +8,13 @@ export const MODEL_ID = /^[a-z][A-Za-z0-9]{0,62}$/;
 /** A part's fields in the file's order; `parts` goes last, a line each. */
 const PART_KEYS = [
   'id', 'shape', 'at', 'heading', 'pitch', 'roll', 'size', 'radius', 'topRadius', 'height', 'path', 'outline', 'profile', 'thickness',
-  'material', 'faces', 'repeat', 'mirror', 'solid', 'detail',
+  'span', 'chord', 'tipChord', 'sweep', 'airfoil', 'thicknessRatio', 'controls', 'sections',
+  'material', 'faces', 'repeat', 'mirror', 'solid', 'role', 'mass', 'detail',
 ];
 const MATERIAL_KEYS: readonly (keyof ModelMaterial)[] = ['colour', 'rough', 'metal', 'glow', 'opacity', 'texture'];
 const SOURCE_KEYS: readonly (keyof ModelSource)[] = ['origin', 'licence', 'author', 'url', 'credit'];
+
+const AIRCRAFT_KEYS: readonly (keyof ModelAircraft)[] = ['mass', 'balance', 'motor', 'battery', 'mixer', 'spoilers'];
 
 /** JSON on one line, with a space after each comma and colon and inside braces. */
 function line(v: unknown): string {
@@ -34,6 +37,7 @@ export function modelToJson(model: Model): string {
     `"id": ${JSON.stringify(model.id)}`,
     `"source": { ${fields(model.source, SOURCE_KEYS)} }`,
     ...(model.placing ? [`"placing": { ${fields(model.placing, ['surface', 'stretch'])} }`] : []),
+    ...(model.aircraft ? [`"aircraft": { ${fields(model.aircraft, AIRCRAFT_KEYS)} }`] : []),
     `"materials": {\n${Object.entries(model.materials).map(([name, m]) => `    ${JSON.stringify(name)}: { ${fields(m, MATERIAL_KEYS)} }`).join(',\n')}\n  }`,
     `"parts": [\n${model.parts.map((p) => partLines(p, '    ')).join(',\n')}\n  ]`,
   ];

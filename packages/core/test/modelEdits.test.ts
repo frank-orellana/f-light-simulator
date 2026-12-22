@@ -50,12 +50,12 @@ test('parts: found, changed, copied and removed by path, the model given untouch
 test('every new shape, and a new model, is valid', () => {
   let m = newModel('thing');
   parseModel(JSON.parse(modelToJson(m)));
-  for (const shape of ['box', 'cylinder', 'sphere', 'tube', 'plate', 'lathe'] as const) {
+  for (const shape of ['box', 'cylinder', 'sphere', 'tube', 'plate', 'lathe', 'wing', 'loft'] as const) {
     const added = addPart(m, shape);
     m = added.model;
     assert.equal(partAt(m.parts, added.path)?.shape, shape);
   }
-  assert.deepEqual(m.parts.map((p) => p.id), ['box', 'box2', 'cylinder', 'sphere', 'tube', 'plate', 'lathe']);
+  assert.deepEqual(m.parts.map((p) => p.id), ['box', 'box2', 'cylinder', 'sphere', 'tube', 'plate', 'lathe', 'wing', 'loft']);
   parseModel(JSON.parse(modelToJson(m)));
   assert.ok(modelBounds(m).min[1] >= 0, 'they stand on the ground');
   assert.equal(freeId(['a', 'a2'], 'a2'), 'a3');

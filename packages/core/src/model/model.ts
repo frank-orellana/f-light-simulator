@@ -2,6 +2,8 @@
 // tools all edit. Its triangles come from mesh.ts and its collision boxes from solids.ts.
 // Metres; x right, y up, z to the front; the origin is the middle of the base; turns in rad, as
 // a Structure's.
+import { AIRFOILS, type AirfoilName } from '../aero.ts';
+import type { AirplaneSpec } from '../airplane.ts';
 import type { SurfaceKind } from '../map.ts';
 import type { Vec3 } from '../math.ts';
 
@@ -28,6 +30,10 @@ export interface ModelMaterial {
 export const BOX_FACES = ['left', 'right', 'bottom', 'top', 'back', 'front'] as const;
 export type BoxFace = typeof BOX_FACES[number];
 
+/** What a part is on an aircraft: how its flight spec is measured from it (aircraft.ts). */
+export const PART_ROLES = ['wing', 'stabiliser', 'fin', 'fuselage', 'propeller', 'wheel', 'noseWheel'] as const;
+export type PartRole = typeof PART_ROLES[number];
+
 interface PartBase {
   /** Unique among its siblings; a part in a group is named 'group/part'. */
   id: string;
@@ -44,10 +50,15 @@ interface PartBase {
   detail?: 'high' | 'low';
   /** Can be hit: gives the collision boxes. On a group, one box round all of it. */
   solid?: boolean;
+  role?: PartRole;
 }
 
 /** Several materials: one for each repeat in turn (a red and white kerb). */
-interface Painted { material: string | string[] }
+interface Painted {
+  material: string | string[];
+  /** What it weighs, kg, all its copies together: for an aircraft's balance and inertia. */
+  mass?: number;
+}
 
 /** A box round its origin: width (x), height (y), length (z). faces: other materials on some sides. */
 export interface BoxPart extends PartBase, Painted { shape: 'box'; size: Vec3; faces?: Partial<Record<BoxFace, string>> }
@@ -63,10 +74,54 @@ export interface PlatePart extends PartBase, Painted { shape: 'plate'; outline: 
  * solid; otherwise its last point joins its first, a ring such as a tyre.
  */
 export interface LathePart extends PartBase, Painted { shape: 'lathe'; profile: Vec2[] }
+export const CONTROL_KINDS = ['aileron', 'flap', 'elevator', 'rudder'] as const;
+/** A part of a wing that moves on a hinge along it. */
+export interface WingControl {
+  kind: typeof CONTROL_KINDS[number];
+  /** Where it starts and ends, as shares of the wing part's span from its root. */
+  from: number;
+  to: number;
+  /** The share of the chord that moves: the back of it. */
+  chord: number;
+  /** Full deflection, rad. */
+  throw: number;
+  /** Default the wing's. */
+  material?: string;
+}
+/**
+ * One side of a wing or tail, from its root at its origin out along x, leading edge to the front.
+ * The origin is a quarter of the chord behind the leading edge, where the lift acts. Mirror it for
+ * the other side; roll lifts the tip (dihedral, negative on the right), or stands it up as a fin.
+ */
+export interface WingPart extends PartBase, Painted {
+  shape: 'wing';
+  span: number;
+  chord: number;
+  /** Default chord: no taper. */
+  tipChord?: number;
+  /** How far the tip's quarter chord is behind the root's, m. Default 0. */
+  sweep?: number;
+  airfoil: AirfoilName;
+  /** Thickest part as a share of the chord. Default 0.12. */
+  thicknessRatio?: number;
+  controls?: WingControl[];
+}
+/** A cross-section of a loft, square across z. */
+export interface LoftSection {
+  z: number;
+  width: number;
+  height: number;
+  /** The height of its middle. Default 0. */
+  y?: number;
+  /** How round its corners are, 0 square to 1 as round as fits. Default 0.5. */
+  round?: number;
+}
+/** A body through sections along z, in order from the front to the back or the other way. */
+export interface LoftPart extends PartBase, Painted { shape: 'loft'; sections: LoftSection[] }
 /** Parts that move and turn together. */
 export interface GroupPart extends PartBase { shape: 'group'; parts: ModelPart[] }
 
-export type ShapePart = BoxPart | CylinderPart | SpherePart | TubePart | PlatePart | LathePart;
+export type ShapePart = BoxPart | CylinderPart | SpherePart | TubePart | PlatePart | LathePart | WingPart | LoftPart;
 export type ModelPart = ShapePart | GroupPart;
 
 /**
@@ -96,6 +151,20 @@ export interface ModelPlacing {
   stretch?: boolean;
 }
 
+/**
+ * What an aircraft's shape does not tell. The rest of its flight spec is measured from the parts
+ * by their roles (aircraft.ts); a value typed here beats the measured one.
+ */
+export interface ModelAircraft extends Pick<AirplaneSpec, 'battery' | 'mixer' | 'spoilers'> {
+  /** Ready to fly, kg: the parts' masses are scaled to it. Missing: their sum. */
+  mass?: number;
+  /** The centre of gravity, in the model's axes. Missing: worked out from the parts' masses. */
+  balance?: Vec3;
+  /** As AirplaneSpec's, without what the propeller part gives: its place and its diameter. */
+  motor: DistributiveOmit<AirplaneSpec['motor'], 'at' | 'prop'> & { prop: Omit<AirplaneSpec['motor']['prop'], 'diameter'> };
+}
+type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
+
 export interface Model {
   version: number;
   id: string;
@@ -103,6 +172,8 @@ export interface Model {
   materials: Record<string, ModelMaterial>;
   parts: ModelPart[];
   placing?: ModelPlacing;
+  /** For a model that flies. */
+  aircraft?: ModelAircraft;
 }
 
 export class ModelError extends Error {
@@ -138,8 +209,9 @@ const BASE: Fields = {
   id: need(isId), shape: need(isText), at: may(isVec3), heading: may(isNumber), pitch: may(isNumber), roll: may(isNumber),
   repeat: may((v) => isObject(v) && Object.keys(v).length === 2 && Number.isInteger(v.count) && isPositive(v.count) && v.count <= MAX_REPEAT && isVec3(v.step)),
   mirror: may(oneOf('x', 'z', 'xz')), detail: may(oneOf('high', 'low')), solid: may(isBool),
+  role: may(oneOf(...PART_ROLES)),
 };
-const PAINTED: Fields = { ...BASE, material: need((v) => isText(v) || listOf(isText, 1)(v)) };
+const PAINTED: Fields = { ...BASE, material: need((v) => isText(v) || listOf(isText, 1)(v)), mass: may(isPositive) };
 const SHAPES: Record<ModelPart['shape'], Fields> = {
   box: {
     ...PAINTED, size: need((v) => isVec3(v) && v.every(isPositive)),
@@ -150,7 +222,34 @@ const SHAPES: Record<ModelPart['shape'], Fields> = {
   tube: { ...PAINTED, path: need(listOf(isVec3, 2)), radius: need(isPositive) },
   plate: { ...PAINTED, outline: need(listOf(isVec2, 3)), thickness: need(isPositive) },
   lathe: { ...PAINTED, profile: need(listOf((p) => isVec2(p) && p[0] >= 0, 3)) },
+  wing: {
+    ...PAINTED, span: need(isPositive), chord: need(isPositive), tipChord: may(isPositive), sweep: may(isNumber),
+    airfoil: need((v) => isText(v) && Object.hasOwn(AIRFOILS, v)), thicknessRatio: may((v) => isPositive(v) && v <= 0.5), controls: may(listOf(isObject, 1)),
+  },
+  loft: { ...PAINTED, sections: need(listOf(isObject, 2)) },
   group: { ...BASE, parts: need(listOf(isObject, 1)) },
+};
+const CONTROL: Fields = {
+  kind: need(oneOf(...CONTROL_KINDS)), from: need(isShare), to: need(isShare), chord: need((v) => isPositive(v) && v < 0.9), throw: need(isPositive), material: may(isText),
+};
+const SECTION: Fields = { z: need(isNumber), width: need(isPositive), height: need(isPositive), y: may(isNumber), round: may(isShare) };
+const MOTOR: Fields = {
+  kv: may(isPositive), resistance: may(isPositive), idleCurrent: may(isNumber), inertia: may(isPositive), braking: may(isBool),
+  piston: may(isObject), prop: need(isObject), rightThrust: may(isNumber), downThrust: may(isNumber),
+};
+const AIRCRAFT_BLOCK: Record<string, Fields> = {
+  '': { mass: may(isPositive), balance: may(isVec3), motor: need(isObject), battery: may(isObject), mixer: may(isObject), spoilers: may(isObject) },
+  motor: MOTOR,
+  'motor.piston': { power: need(isPositive), ratedRpm: need(isPositive), idleRpm: need(isPositive), inertia: may(isPositive), fuel: may(isPositive) },
+  'motor.prop': {
+    pitch: need(isPositive), turns: may(oneOf('clockwise', 'counterclockwise')), blades: may((v) => Number.isInteger(v) && isPositive(v)),
+    coefficients: may((v) => isObject(v) && Object.keys(v).length === 2 && isPositive(v.thrust) && isPositive(v.power)),
+  },
+  battery: { cells: need(isPositive), resistance: may(isPositive), capacity: may(isPositive) },
+  mixer: {
+    differential: may(isShare), flaperon: may(isNumber), throttleCurve: may(listOf(isNumber, 2)), throttleToRoll: may(isNumber), tail: may(oneOf('normal', 'vTail')),
+  },
+  spoilers: { lift: may(isShare), drag: may(isNumber) },
 };
 const MATERIAL: Fields = {
   colour: need((v) => isText(v) && /^#[0-9a-f]{6}$/i.test(v)), rough: may(isShare), metal: may(isShare), glow: may(isShare), opacity: may(isShare),
@@ -162,7 +261,7 @@ const SOURCE: Fields = {
 const PLACING: Fields = { surface: need(oneOf('grass', 'asphalt', 'concrete', 'water', 'tree')), stretch: may(isBool) };
 const MODEL: Fields = {
   version: need(oneOf(MODEL_VERSION)), id: need(isId), source: need(isObject), materials: need(isObject),
-  parts: need(listOf(isObject, 1)), placing: may(isObject),
+  parts: need(listOf(isObject, 1)), placing: may(isObject), aircraft: may(isObject),
 };
 
 /** Whether an outline is a simple shape: no side crosses or touches another. */
@@ -206,7 +305,8 @@ function pathProblem(path: readonly Vec3[]): string | undefined {
 /** What is wrong with a sound part's shape or paint, beyond its fields. */
 function shapeProblems(part: ShapePart, materials: Record<string, unknown>): string[] {
   const problems: string[] = [];
-  const used = [part.material, ...(part.shape === 'box' ? Object.values(part.faces ?? {}) : [])].flat();
+  const used = [part.material, ...(part.shape === 'box' ? Object.values(part.faces ?? {}) : []),
+    ...(part.shape === 'wing' ? (part.controls ?? []).flatMap((c) => c.material ?? []) : [])].flat();
   for (const m of new Set(used)) if (!Object.hasOwn(materials, m)) problems.push(`material: no material ${m}`);
   if (part.shape === 'plate' && !isSimpleOutline(part.outline)) problems.push('outline: crosses itself');
   if (part.shape === 'lathe') {
@@ -217,6 +317,14 @@ function shapeProblems(part: ShapePart, materials: Record<string, unknown>): str
   if (part.shape === 'tube') {
     const problem = pathProblem(part.path);
     if (problem) problems.push(`path: ${problem}`);
+  }
+  if (part.shape === 'wing') {
+    const controls = [...(part.controls ?? [])].sort((a, b) => a.from - b.from);
+    if (controls.some((c, i) => c.to - c.from < 1e-3 || (i > 0 && c.from < controls[i - 1].to - 1e-9))) problems.push('controls: end before they start, or overlap');
+  }
+  if (part.shape === 'loft') {
+    const way = Math.sign(part.sections[1].z - part.sections[0].z);
+    if (part.sections.some((s, i) => i > 0 && (s.z - part.sections[i - 1].z) * way < 1e-6)) problems.push('sections: not in order along z');
   }
   return problems;
 }
@@ -244,6 +352,14 @@ export function parseModel(json: unknown): Model {
   }
   if (isObject(json.source)) check(json.source, SOURCE, 'source.');
   if (isObject(json.placing)) check(json.placing, PLACING, 'placing.');
+  if (isObject(json.aircraft)) {
+    for (const [path, fields] of Object.entries(AIRCRAFT_BLOCK)) {
+      const block = (path ? path.split('.') : []).reduce<unknown>((v, k) => (isObject(v) ? v[k] : undefined), json.aircraft);
+      if (isObject(block)) check(block, fields, path ? `aircraft.${path}.` : 'aircraft.');
+    }
+    const { motor, battery } = json.aircraft;
+    if (isObject(motor) && !motor.piston && !(motor.kv && motor.resistance && battery)) problems.push('aircraft.motor: needs kv, resistance and a battery, or piston');
+  }
 
   const checkParts = (list: readonly unknown[], group: string, inSolid: boolean) => {
     const ids = new Set<unknown>();
@@ -254,7 +370,11 @@ export function parseModel(json: unknown): Model {
       ids.add(p.id);
       const fields = isText(p.shape) && Object.hasOwn(SHAPES, p.shape) ? SHAPES[p.shape as ModelPart['shape']] : undefined;
       if (!fields) { problems.push(`${where}.shape ${String(p.shape)}`); return; }
-      const sound = check(p, fields, `${where}.`);
+      let sound = check(p, fields, `${where}.`);
+      const inner = p.shape === 'wing' ? { name: 'controls', list: p.controls, fields: CONTROL } : p.shape === 'loft' ? { name: 'sections', list: p.sections, fields: SECTION } : undefined;
+      if (inner && Array.isArray(inner.list)) {
+        inner.list.forEach((v, k) => { if (isObject(v) && !check(v, inner.fields, `${where}.${inner.name}[${k}].`)) sound = false; });
+      }
       if (inSolid && p.solid) problems.push(`${where}.solid: its group is solid already`);
       if (p.shape === 'group') {
         if (Array.isArray(p.parts)) checkParts(p.parts, `${where}/`, inSolid || p.solid === true);

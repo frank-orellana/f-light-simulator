@@ -68,6 +68,14 @@ test('mesh: every shape is closed, faces out and has the volume it should, in bo
       // Mitred at its bends, a bar holds as much as its middle line is long.
       ['bent tube', { shape: 'tube', radius: 0.05, path: [[0, 0, 0], [0, 1, 0], [1, 1, 0], [1, 1.5, 0.7]] }, tube * (2 + Math.hypot(0.5, 0.7))],
       ['plate', { shape: 'plate', outline: L, thickness: 0.1 }, 0.3],
+      ['wing', {
+        shape: 'wing', span: 1, chord: 0.3, tipChord: 0.2, sweep: 0.1, airfoil: 'naca2412',
+        controls: [{ kind: 'flap', from: 0, to: 0.4, chord: 0.3, throw: 0.5 }, { kind: 'aileron', from: 0.5, to: 0.9, chord: 0.25, throw: 0.3, material: 'white' }],
+      }, undefined],
+      ['flat wing', { shape: 'wing', span: 1, chord: 0.3, airfoil: 'flat' }, undefined],
+      // Square ends of 1 and 0.25 m², 2 m apart: a cut pyramid.
+      ['square loft', { shape: 'loft', sections: [{ z: 1, width: 1, height: 1, round: 0 }, { z: -1, width: 0.5, height: 0.5, round: 0 }] }, 2 * (1 + 0.5 + 0.25) / 3],
+      ['round loft', { shape: 'loft', sections: [{ z: -1, width: 0.1, height: 0.2, y: 0.3 }, { z: 0, width: 1, height: 0.6, round: 1 }, { z: 1, width: 0.8, height: 0.6 }] }, undefined],
       ['plate, clockwise', { shape: 'plate', outline: [...L].reverse(), thickness: 0.1 }, 0.3],
     ];
     for (const [name, shape, volume] of shapes) {
@@ -128,7 +136,8 @@ test('mesh: low detail leaves out small parts and uses fewer triangles, solid bo
   for (const m of MODELS) {
     const count = (detail: Detail) => trianglesOf(modelMeshes(m, detail)).length;
     assert.ok(count('low') <= count('high'), m.id);
-    assert.ok(count('low') <= 500, `${m.id}: ${count('low')} triangles in low detail`);
+    // Many of a thing for maps are drawn at once; of an aircraft, a few.
+    assert.ok(count('low') <= (m.placing ? 500 : 1000), `${m.id}: ${count('low')} triangles in low detail`);
   }
   const bridge = MODELS.find((m) => m.id === 'footbridge') as typeof MODELS[number];
   assert.ok(modelMeshes(bridge, 'high').some((m) => m.part === 'railing/bar'));

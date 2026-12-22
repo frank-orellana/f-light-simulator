@@ -4,14 +4,15 @@
 import { dot, sub, type Vec3 } from '../math.ts';
 import { anglesOf, type Axes } from '../turn.ts';
 import {
-  MODEL_VERSION, type BoxPart, type CylinderPart, type GroupPart, type LathePart, type Model, type ModelMaterial, type ModelPart, type PlatePart,
-  type ShapePart, type SpherePart, type TubePart, type Vec2,
+  MODEL_VERSION, type BoxPart, type CylinderPart, type GroupPart, type LathePart, type LoftPart, type Model, type ModelMaterial, type ModelPart, type PlatePart,
+  type ShapePart, type SpherePart, type TubePart, type Vec2, type WingPart,
 } from './model.ts';
+import { THICKNESS_RATIO } from './airfoil.ts';
 import { firstFrames } from './place.ts';
 
 type Own<T> = Omit<T, 'shape' | 'parts'>;
 /** Fields an edit may change; undefined removes an optional one. */
-export type PartPatch = Partial<Own<BoxPart> & Own<CylinderPart> & Own<SpherePart> & Own<TubePart> & Own<PlatePart> & Own<LathePart>>;
+export type PartPatch = Partial<Own<BoxPart> & Own<CylinderPart> & Own<SpherePart> & Own<TubePart> & Own<PlatePart> & Own<LathePart> & Own<WingPart> & Own<LoftPart>>;
 
 /** To a tenth of a millimetre, and about a thousandth of a degree. */
 const metres = (v: number) => Math.round(v * 1e4) / 1e4 + 0;
@@ -74,6 +75,11 @@ function freshPart(shape: ShapePart['shape'], id: string, material: string): Sha
     case 'tube': return { id, shape, path: [[-0.4, 0, 0], [-0.4, 0.5, 0], [0.4, 0.5, 0], [0.4, 0, 0]], radius: 0.03, material };
     case 'plate': return { id, shape, outline: [[-0.4, 0], [0.4, 0], [0.4, 0.5], [0, 0.8], [-0.4, 0.5]], thickness: 0.04, material };
     case 'lathe': return { id, shape, profile: [[0.17, 0.03], [0.24, 0], [0.29, 0.03], [0.3, 0.115], [0.29, 0.2], [0.24, 0.23], [0.17, 0.2]], material };
+    case 'wing': return { id, shape, at: [0, 0.25, 0], span: 0.7, chord: 0.24, airfoil: 'flatBottom', material, mirror: 'x' };
+    case 'loft': return {
+      id, shape, at: [0, 0.25, 0], material,
+      sections: [{ z: 0.5, width: 0.1, height: 0.1 }, { z: 0.2, width: 0.14, height: 0.14 }, { z: -0.5, width: 0.04, height: 0.05 }],
+    };
   }
 }
 
@@ -167,6 +173,17 @@ function resized(part: ModelPart, f: Vec3): ModelPart {
     case 'tube': return { ...part, path: part.path.map((p) => point([p[0] * f[0], p[1] * f[1], p[2] * f[2]])), ...(whole ? { radius: size(part.radius * f[0]) } : {}) };
     case 'plate': return { ...part, outline: part.outline.map((p): Vec2 => [metres(p[0] * f[0]), metres(p[1] * f[1])]), thickness: size(part.thickness * f[2]) };
     case 'lathe': return { ...part, profile: part.profile.map((p): Vec2 => [metres(p[0] * across), metres(p[1] * f[1])]) };
+    case 'wing': return {
+      ...part, span: size(part.span * f[0]), chord: size(part.chord * f[2]),
+      ...(part.tipChord ? { tipChord: size(part.tipChord * f[2]) } : {}), ...(part.sweep ? { sweep: metres(part.sweep * f[2]) } : {}),
+      // Thicker only when it is pulled up.
+      ...(f[1] === f[2] ? {} : { thicknessRatio: Math.min(0.5, size((part.thicknessRatio ?? THICKNESS_RATIO) * f[1] / f[2])) }),
+    };
+    case 'loft': return {
+      ...part, sections: part.sections.map((s) => ({
+        ...s, z: metres(s.z * f[2]), width: size(s.width * f[0]), height: size(s.height * f[1]), ...(s.y ? { y: metres(s.y * f[1]) } : {}),
+      })),
+    };
     case 'group': {
       // Its parts may be turned any way, so a group is resized as a whole.
       const k = oneOf(f), by = (v: Vec3) => point([v[0] * k, v[1] * k, v[2] * k]);
@@ -199,7 +216,8 @@ export function updateMaterial(model: Model, name: string, patch: Partial<ModelM
 /** The materials some part uses. */
 export function usedMaterials(parts: readonly ModelPart[]): Set<string> {
   return new Set(parts.flatMap((p) => (p.shape === 'group' ? [...usedMaterials(p.parts)]
-    : [p.material, ...(p.shape === 'box' ? Object.values(p.faces ?? {}) : [])].flat())));
+    : [p.material, ...(p.shape === 'box' ? Object.values(p.faces ?? {}) : []),
+      ...(p.shape === 'wing' ? (p.controls ?? []).flatMap((c) => c.material ?? []) : [])].flat())));
 }
 
 /** Removes a material no part uses. */
@@ -216,6 +234,7 @@ export function renameMaterial(model: Model, from: string, to: string): Model {
   const inParts = (parts: readonly ModelPart[]): ModelPart[] => parts.map((p) => {
     if (p.shape === 'group') return { ...p, parts: inParts(p.parts) };
     const material = Array.isArray(p.material) ? p.material.map(name) : name(p.material);
+    if (p.shape === 'wing' && p.controls) return { ...p, material, controls: p.controls.map((c) => (c.material ? { ...c, material: name(c.material) } : c)) };
     return p.shape === 'box' && p.faces
       ? { ...p, material, faces: Object.fromEntries(Object.entries(p.faces).map(([k, m]) => [k, name(m)])) }
       : { ...p, material };
