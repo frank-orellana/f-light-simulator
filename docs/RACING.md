@@ -344,7 +344,7 @@ every place in the catalog). Built so far (2026-12-13), first slice:
 - Add any kind of gate where the camera looks, facing the same way, after the picked
   gate's step; a start slot; duplicate (beside it); delete; face the next gate; onto the
   ground; fly it again (a step through it); look at it.
-- The course list: earlier, later, the other way, out of the course. Start slots. Every
+- The builder always shows the full race line. Under Guide waypoints, pick the leg into a\n  numbered gate to add points at the camera target, adjust their coordinates, and reorder\n  them. The race line runs through these points in order. Only gates count in the race.\n- The course list: earlier, later, the other way, out of the course. Start slots. Every
   track setting, and the suggested aircraft. A new track on any map.
 - Undo and redo (core `History`), keys (W move, E turn, F look, Ctrl+D, Delete, Ctrl+Z,
   Ctrl+Y, Ctrl+S, Escape).

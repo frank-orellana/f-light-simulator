@@ -5,7 +5,7 @@ import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vu
 import { canSave, checkTrack, type TrackIssue } from '@f-light/core/editor/checks';
 import {
   History, addGate, addSlot, addStep, duplicateGate, headingToNext, moveItems, pasteGate, snapToGrid, moveStep, newTrack, removeGate,
-  removeItems, removeSlot, removeStep, reverseStep, twoWayStep, setSettings, updateGate, updateSlot, type GatePatch, type TrackSettings,
+  removeItems, removeSlot, removeStep, reverseStep, twoWayStep, setWaypoints, setSettings, updateGate, updateSlot, type GatePatch, type TrackSettings,
 } from '@f-light/core/editor/edits';
 import { testFromSlot, testFromStep, testTrackHash } from '@f-light/core/editor/testRun';
 import { trackToJson } from '@f-light/core/editor/trackJson';
@@ -128,6 +128,7 @@ async function open(next: RaceTrack) {
   if (dirty.value && !confirm(tb.value.leave)) return;
   pick(null);
   edits.reset(next);
+  guideLeg.value = 0;
   saved.value = next;
   await useMap(next.map);
   newMap.value = next.map; // a new track goes on this map unless another is picked
@@ -255,6 +256,37 @@ function dropStep(to: number) {
   if (dragFrom.value !== null && dragFrom.value !== to) edit(moveStep(track.value, dragFrom.value, to));
   dragFrom.value = dragTo.value = null;
 }
+const guideLeg = ref(0);
+const activeGuideLeg = computed(() => Math.min(guideLeg.value, track.value.sequence.length - 1));
+const waypoints = computed(() => track.value.sequence[activeGuideLeg.value]?.waypoints ?? []);
+const axes = [0, 1, 2] as const;
+
+function editWaypoints(points: Vec3[]) {
+  edit(setWaypoints(track.value, activeGuideLeg.value, points));
+}
+
+function addWaypoint() {
+  if (!viewport) return;
+  const [x, y, z] = viewport.target();
+  const point: Vec3 = [round(x, 3), round(y + 2, 3), round(z, 3)];
+  editWaypoints([...waypoints.value, point]);
+}
+
+function setWaypointAxis(index: number, axis: 0 | 1 | 2, e: Event) {
+  const value = numberOf(e);
+  if (value === undefined) return;
+  const position: Vec3 = [...waypoints.value[index]];
+  position[axis] = value;
+  editWaypoints(waypoints.value.map((point, i) => i === index ? position : point));
+}
+
+function moveWaypoint(index: number, offset: number) {
+  const points = [...waypoints.value];
+  const other = index + offset;
+  [points[index], points[other]] = [points[other], points[index]];
+  editWaypoints(points);
+}
+
 const inCourse = computed(() => !!gate.value && track.value.sequence.some((x) => x.gate === gate.value!.id));
 
 // ---- Gates and slots ----
@@ -550,6 +582,33 @@ onBeforeUnmount(() => {
         </ol>
       </section>
       <section>
+        <h2>{{ tb.waypoints }}</h2>
+        <label>
+          {{ tb.guideLeg }}
+          <select :value="activeGuideLeg" @change="guideLeg = Number(selectValue($event))" :disabled="!track.sequence.length">
+            <option v-for="(s, i) in track.sequence" :key="i" :value="i">
+              {{ i + 1 }}. {{ stepLabel(s.gate) }}{{ s.waypoints?.length ? ' (' + s.waypoints.length + ')' : '' }}
+            </option>
+          </select>
+        </label>
+        <p class="hint">{{ tb.waypointHelp }}</p>
+        <button :disabled="activeGuideLeg < 0" :title="tb.addWaypointTip" @click="addWaypoint">{{ tb.addWaypoint }}</button>
+        <div v-for="(point, i) in waypoints" :key="i" class="waypoint">
+          <div class="waypoint-actions">
+            <button class="link" :title="tb.tips.focus" @click="viewport?.focus(point)">{{ tb.waypoint(i + 1) }}</button>
+            <button :title="tb.earlier" :disabled="i === 0" @click="moveWaypoint(i, -1)">&#8593;</button>
+            <button :title="tb.later" :disabled="i === waypoints.length - 1" @click="moveWaypoint(i, 1)">&#8595;</button>
+            <button :title="tb.remove" @click="editWaypoints(waypoints.filter((_, j) => i !== j))">&#10005;</button>
+          </div>
+          <div class="xyz">
+            <label v-for="(name, axis) in axes" :key="name">
+              {{ [tb.fields.x, tb.fields.y, tb.fields.z][axis] }}
+              <input type="number" step="0.5" :value="point[axis]" @change="setWaypointAxis(i, name, $event)">
+            </label>
+          </div>
+        </div>
+      </section>
+      <section>
         <h2>{{ tb.slots }}</h2>
         <ul class="steps">
           <li v-for="s in track.slots" :key="s.id" :class="{ on: isPicked('slot', s.id) }">
@@ -728,6 +787,9 @@ html, body, #app { margin: 0; height: 100%; background: #0d141b; color: #e6edf3;
 .title { font-size: 15px; }
 .group { display: flex; align-items: center; gap: 4px; }
 .spacer { flex: 1; }
+.waypoint { margin-top: 8px; }
+.waypoint-actions { display: flex; align-items: center; gap: 4px; }
+.waypoint-actions .link { flex: 1; }
 .dirty { color: #ffb36b; }
 aside { overflow: auto; padding: 8px; background: #101820; }
 .left { grid-area: left; border-right: 1px solid #2c3d4e; }

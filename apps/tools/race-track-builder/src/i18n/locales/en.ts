@@ -54,6 +54,12 @@ export const en = {
     later: 'Later',
     removeStep: 'Take it out of the course',
     reversed: 'the other way',
+    waypoints: 'Guide waypoints',
+    guideLeg: 'Leg into gate',
+    waypointHelp: 'The race line passes through these points in order.',
+    addWaypoint: 'Add waypoint',
+    addWaypointTip: 'Add a point 2 m above the ground where the camera is aimed',
+    waypoint: (n: number) => `Waypoint ${n}`,
     slots: 'Start slots',
     settings: 'Settings',
     settingFields: {
