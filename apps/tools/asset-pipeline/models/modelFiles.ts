@@ -11,8 +11,9 @@ export const GLB_DIR = join(root, 'apps/web/public/models/props');
 /** The pictures materials name. */
 export const SURFACES_DIR = join(import.meta.dirname, 'surfaces');
 
-/** A model's two files, high and low detail: their names and bytes. */
+/** The files of a model for maps, high and low detail: their names and bytes. None for an aircraft (build.ts makes those). */
 export function glbFiles(model: Model, surfaces = SURFACES_DIR): { name: string; bytes: Uint8Array }[] {
+  if (!model.placing) return [];
   const read = (file: string) => readFileSync(join(surfaces, file));
   return [
     { name: `${model.id}.glb`, bytes: modelGlb(model, 'high', read) },

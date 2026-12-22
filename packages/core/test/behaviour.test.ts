@@ -1,10 +1,13 @@
-// Runs the behaviour cases in cases/airplanes.json (see "about" there).
+// Runs the behaviour cases in cases/airplanes.json (see "about" there), the Cadet's also on the
+// flight spec measured from its model file (docs/MODELS.md, "Aircraft").
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createFlightModel, findAircraft } from '../src/aircraft.ts';
+import { createFlightModel, findAircraft, type FlightSpec } from '../src/aircraft.ts';
 import { NEUTRAL, type Controls } from '../src/input.ts';
 import { rotate } from '../src/math.ts';
+import { measureAirplane } from '../src/model/aircraft.ts';
+import { MODELS } from '../src/model/models.ts';
 import { FLAT_WORLD } from '../src/world.ts';
 
 type Range = [number, number];
@@ -23,9 +26,17 @@ const { cases } = JSON.parse(readFileSync(new URL('cases/airplanes.json', import
 const DT = 1 / 240;
 const DEG = 180 / Math.PI;
 
-for (const c of cases) {
-  test(c.name, () => {
-    const model = createFlightModel(findAircraft(c.aircraft)!.flight!);
+const flights: { c: Case; name: string; flight: () => FlightSpec }[] = cases.flatMap((c) => {
+  const file = MODELS.find((m) => m.id === c.aircraft && m.aircraft);
+  return [
+    { c, name: c.name, flight: () => findAircraft(c.aircraft)!.flight! },
+    ...(file ? [{ c, name: `measured from its model: ${c.name}`, flight: (): FlightSpec => ({ model: 'airplane', spec: measureAirplane(file) }) }] : []),
+  ];
+});
+
+for (const { c, name: title, flight } of flights) {
+  test(title, () => {
+    const model = createFlightModel(flight());
     model.reset([0, 0, 0]);
     const s = model.state;
     if (c.start !== 'parked') {
