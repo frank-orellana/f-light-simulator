@@ -184,10 +184,12 @@ game's strings (`apps/web/src/i18n`) and VR board by path (`@web`). Players neve
 - **Seen by players:** one card per controller: every id that matches the same entry shares it,
   with search, filters, sorting and Details (ids, names given, each saved setup's mapping).
 - **Shared ids:** Firefox on Windows calls every XInput (Xbox-like) pad `xinput`, with no maker
-  or model (`isSharedKey` in `controllerInfo.ts`). It names no product, so it is never merged
-  into one: it belongs to the seed's `xinput-gamepad`, "Xbox-style controller", whose one layout
-  fits them all, and has its own card in Seen by players. The game calls such a pad that too,
-  unless the player named it. Two of them on one computer share one saved setup. Its layout
+  or model (`isSharedKey` in `controllerInfo.ts`). It names no product: in the seed
+  it belongs to `xinput-gamepad`, "Xbox-style controller", whose one layout fits them all, and it
+  has its own card in Seen by players. That entry can be merged into another (Frank, 2026-12-22:
+  into the Xbox One one, the dialog says what it means): every such pad then goes by that
+  entry's name and layout, unless the player named it. Mark the moved layout shipped before the
+  next export, or these pads lose their built-in setup. Two of them on one computer share one saved setup. Its layout
   ships, so such a pad flies at once with the Xbox controls and the player can remap them.
 - **Any browser:** a layout whose match has no `browser` and `os`. One added from Seen by players
   gets them from the setup it starts from; Only for … sets them on an older one, from its saved
@@ -195,11 +197,16 @@ game's strings (`apps/web/src/i18n`) and VR board by path (`@web`). Players neve
 - **Live channels:** a click on a channel with an input opens that input (its mapping, actions
   and the control); on a free one, it asks which input it is.
 - **Merging:** Merge into… on a controller's page makes two entries for one product into one
-  (`merge.ts`). Entries whose layouts share a key or an id are offered first. Inputs are
-  matched by id, label and button number, to check in the dialog; one with no match is added.
+  (`merge.ts`). Entries whose layouts share a key or an id are offered first, and for
+  an Xbox-style pad the others. Inputs are matched by id, by the part of a standard gamepad they
+  are (`gamepadParts.ts`: "A", "Button A" and button 1 are one), label and button number, to
+  check in the dialog; doubles of one part become one input, and one with no match is added.
   Connections, layouts (with the keys and ids they match), issues and the photo move, then
-  the duplicate is removed. For the same fact the better status wins. Keep the seed's entry:
-  a removed one comes back with the next Load the looked-up data.
+  the duplicate is removed. For the same fact the better status wins. Load the
+  looked-up data does not bring a merged entry back. Copying another controller's inputs matches
+  them the same way and adds only what is missing.
+- **Drawing:** VR remotes and Xbox-style pads have a drawing of their own, from Frank's
+  references (`remoteSvg.ts`, `gamepadSvg.ts` in the app), with each part's actions beside it.
 - **Guided stick setup:** with the layout read live, the layout bar's Guided stick setup runs
   the game's guided calibration for the sticks only (`useCalibration`): move everything, let
   go, then power, yaw, pitch and roll. Each goes to the input with that action (a new input

@@ -6,6 +6,7 @@ import {
   FACT_STATUSES, INPUT_KINDS, slug, type ChannelFact, type ControllerDb, type FactStatus, type KnownInput, type KnownIssue, type KnownLayout, type Source, type Tested,
 } from '@f-light/core/controllers/db';
 import { mapChannel, type AnyRecord, type RecordKind } from '@f-light/core/controllers/edit';
+import { gamepadParts, isXboxStyle } from '@f-light/core/controllers/gamepadParts';
 import { inputsToCopy } from '@f-light/core/controllers/merge';
 import { controllerSvg, type LiveValue } from '@f-light/core/controllers/drawing';
 import { inputsOf, issuesFor, mappingFromLayout, scoreLayout } from '@f-light/core/controllers/match';
@@ -30,6 +31,7 @@ import AddAction from './AddAction.vue';
 import Live from '@web/ui/Live.vue';
 import { usePadValues } from './padValues';
 import DrawingEditor from './DrawingEditor.vue';
+import { gamepadSvg } from './gamepadSvg';
 import { remoteHandOf, remoteSvg } from './remoteSvg';
 import Modal from './Modal.vue';
 import IssueDialog from './IssueDialog.vue';
@@ -259,12 +261,18 @@ const liveValues = computed(() => {
 });
 /** A VR hand remote is drawn as the game's lessons draw it (remoteSvg.ts); the rest by type. */
 const remoteHand = computed(() => (model.value ? remoteHandOf(model.value.id, inputs.value) : null));
+/** An Xbox-style pad is drawn as one (gamepadSvg.ts). */
+const xboxParts = computed(() => (isXboxStyle(props.db, props.modelId) ? gamepadParts(props.db, props.modelId) : null));
 const svg = computed(() => {
   if (!model.value) return '';
   const highlight = hovered.value ? new Set([...litNow.value, hovered.value]) : litNow.value;
   if (remoteHand.value) {
     return remoteSvg(remoteHand.value, inputs.value, (i) => (i.actions.length ? i.actions.map((a) => actionName(a.name)).join(', ') : i.label),
       { highlight, selected: selected.value });
+  }
+  if (xboxParts.value) {
+    return gamepadSvg(inputs.value, xboxParts.value, (i) => i.actions.map((a) => actionName(a.name)).join(', '),
+      { highlight, selected: selected.value, live: liveValues.value });
   }
   return controllerSvg(model.value.type, inputs.value, { highlight, selected: selected.value, live: liveValues.value, style: false });
 });
@@ -691,7 +699,7 @@ const sourceText = (f: { sources: { kind: string; title?: string; url?: string; 
         <div class="panel">
           <div class="panel-head">
             <h3>{{ ux.drawingTitle }}</h3>
-            <button type="button" class="sm" :disabled="!inputs.length" :title="tr.tips.editDrawing" @click="editingDrawing = true">✎ {{ ux.editDrawing }}</button>
+            <button v-if="!remoteHand && !xboxParts" type="button" class="sm" :disabled="!inputs.length" :title="tr.tips.editDrawing" @click="editingDrawing = true">✎ {{ ux.editDrawing }}</button>
           </div>
           <div class="panel-body">
             <div class="drawing" :title="tr.tips.drawing" @click="pickOnDrawing" v-html="svg" />
