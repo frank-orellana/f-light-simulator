@@ -16,7 +16,7 @@ people, agents and tools all edit, and not a finished mesh.
 |---|---|---|
 | Model file, `packages/core/src/data/models/<id>.json` | What an object is: its parts, colours, what is solid, where it came from | The model editor, agents |
 | Objects file, `packages/core/src/data/maps/<map>/objects.json` | Which objects stand where on a map, and its roads | The map editor, geodata |
-| glTF, `apps/web/public/models/props/<id>.glb` and `-low.glb` | The triangles the game loads | Built from the model file, never edited |
+| glTF, `apps/web/public/models/props/<id>.glb` and `-low.glb`, or `aircraft/<id>.glb` | The triangles the game loads | Built from the model file, never edited |
 
 A map names an object only by its `kind`, the model's id. So an object can be redrawn without
 touching any map.
@@ -91,7 +91,7 @@ A small format of our own, like an SVG in 3D. The types and what each field mean
   `mesh.ts` (triangles, by part and material), `solids.ts` (boxes, size), `edits.ts` (each edit
   returns a new model; `editor/history.ts` keeps them for undo), `modelJson.ts` (the file's text).
 - **One mesh builder for both uses.** The editor shows its result at once; the build writes the
-  same to `.glb` (models with `placing` only). So what is edited is what the game shows. Blender is not needed.
+  same to `.glb` (models with `placing` or `aircraft`). So what is edited is what the game shows. Blender is not needed.
 - **Triangles go round so that (b - a) x (c - a) points out.** Babylon's own shapes go the other
   way, so a mesh made from them needs `Material.ClockWiseSideOrientation`. The `.glb` files don't:
   the loader sees to it.
@@ -105,7 +105,7 @@ at the top, or `http://localhost:5180/?model=<id>`.
   add, copy, group, mirror, repeat, delete; undo and redo. It can show the solid boxes, the low
   detail and a person for scale.
 - An edit that would break the model is refused, saying why: what is on screen can be saved.
-- **Save** writes the model file and its two `.glb` files, and lists a new model in
+- **Save** writes the model file and its `.glb` files, and lists a new model in
   `model/models.ts`. Commit them together. An open track builder shows them once loaded again.
 - **Until the tools below exist, an agent edits the JSON file.** The open editor shows the change at
   once, as one more step to undo; with unsaved work, it asks which to keep. After editing by
@@ -135,8 +135,8 @@ Code, Codex and Antigravity connect to the same editor:
 
 ## Aircraft: the model first, the physics from it
 
-Frank's idea (2026-12-22), proved on the Cadet the same day. The game still flies and draws the
-old one: see "Before switching".
+Frank's idea (2026-12-22), proved on the Cadet the same day. The game has
+both, to compare ("In the game", below).
 
 Today a flight spec is written by hand and Blender draws the model from it. That order is history,
 not need: most of `AirplaneSpec` is measurements that can be read off a model whose parts say what
@@ -164,7 +164,7 @@ they are.
 ### In the file
 
 - **`role`** on a part says what it is: `wing`, `stabiliser`, `fin`, `fuselage`, `propeller`, `wheel`,
-  `noseWheel`. One part each; the wing, stabiliser and wheels mirrored.
+  `noseWheel`. One part each (the fuselage can be several, one behind the other); the wing, stabiliser and wheels mirrored.
 - **`mass`** on a part, kg for all its copies. Put what is inside (battery, radio) in as parts too:
   they set the balance. Each is taken as solid and the same all through.
 - **`controls`** on a wing: `aileron`, `flap`, `elevator`, `rudder`, from and to along the span, the
@@ -187,21 +187,31 @@ cases, which now run on both (`behaviour.test.ts`; sizes in `modelAircraft.test.
 | Inertia, pitch and roll | 0.094, 0.123 kg·m² (a formula) | 0.111, 0.085 |
 | Stall | 27.7 km/h | 27.6 |
 | Glide | 44.2 km/h, sinking 1.8 m/s | 44.9, 1.9 |
-| Full aileron, half up elevator | 179, 47 °/s | 189, 49 |
-| Take-off run (full power, a little up) | 10 m at 40 km/h | 8 m at 37 |
-| Hands off at 60% power, bank after 50 s | -2° | 14° |
+| Full aileron, half up elevator | 179, 47 °/s | 192, 49 |
+| Take-off run (full power, a little up) | 10.0 m at 40 km/h | 9.6 m at 39 |
+| Hands off at 60% power, bank after 50 s | -2° | -5° |
 
-- **Trim is still set by flying.** The larger fin made it drift left with power; its right thrust went
-  from 0.9° to 1.7°, as on a real one. Any new shape will need that step.
+- **Trim is still set by flying.** Two motor angles were typed again, as on a real kit: 1.7° of right
+  thrust, not 0.9°, for the larger fin; 4° of down thrust, not 2°, as the propeller pulls from below
+  the balance. Any new shape will need that step.
 - **The part masses are estimates**, not weighed, and the battery was placed so that it balances at a
   quarter of the chord, as a builder does. Weighing a real one would settle the inertia.
 - **Dihedral:** drawn and flown at 7°, as today, to stand in for what a high wing adds. A model drawn
   with a real one's 4° would hold a bank less well until the flight model adds that itself.
 
-**Before switching** the Cadet over: hinges, so the game can move the surfaces and propeller of a
-model file; a cowl apart from the cabin for the cockpit view; someone flying both. Then new aircraft
-start in the editor and `airplane.py` goes. Not measured yet: V-tails, tailwheels, two wings, drones
-and helicopters.
+**In the game** (dev builds only, `UNRELEASED` in core `release.ts`): "Cadet 140, new", id
+`cadetModel`, beside the other. In free flight, pause and pick the other to swap them in the air.
+`pnpm models` writes `models/aircraft/cadet.glb` with the nodes and hinges of `airplane.py`'s models
+(`aileron_L`, `prop`, `wing_R_inner`, …; `glb.ts`), so the game moves both alike. For that:
+
+- the propeller part holds the blades only, in one material: at speed it gives way to a disc;
+- glass is the material named `glass`; the cowl is a fuselage part of its own, seen from the cockpit;
+- `inside` parts (battery, radio) are not drawn. The menu picture is taken by Blender
+  (`pnpm models cadet`).
+
+**Before switching:** Frank flies both. Then the old Cadet and its spec go, new aircraft start in the
+editor, and `airplane.py` goes once the Tourer has a model file. Not measured yet: V-tails,
+tailwheels, two wings, drones and helicopters.
 
 ## Karts, cars, trains
 
@@ -243,6 +253,6 @@ building more.
 2. **The build** (done 2026-12-22): `pnpm models` writes their `.glb` files too, high and low, with textures.
 3. **Editor** (done 2026-12-22): open, pick, move, turn, resize, colour, undo, save.
 4. **Agent tools:** the MCP server, tried on a playground slide made by Frank and an agent together.
-5. **The Cadet proof** (done 2026-12-22, "Aircraft" above). Next: hinges and the switch, or importing
+5. **The Cadet proof** (done 2026-12-22, "Aircraft" above). Next: the switch, or importing
    (`mesh` parts). Frank picks which first.
 6. **More models:** swings, climbing frame, container, tunnel, ramp. Stickers and painting.
