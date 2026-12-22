@@ -193,7 +193,7 @@
       "params": [
         {
           "name": "--full",
-          "description": "Also runs the full production web build, brand check, and Playwright smoke test (matches GitHub PR checks)."
+          "description": "Also runs the full production web build, brand check, Playwright smoke test and `pnpm renders` (GitHub PR checks run all but the last)."
         }
       ],
       "examples": ["", "--full"]
@@ -279,6 +279,19 @@
         }
       ],
       "examples": ["", "--menu", "--against main~3", "--only flight,ground --preset high", "--results --details"]
+    },
+    "renders": {
+      "summary": "Visits the game's screens and the controller app with pretend controllers, and fails if a part of the interface renders every frame when it should rest.",
+      "details": "Takes under a minute. Dev builds report the same in the browser console. Requires Playwright Chromium.",
+      "category": "perf",
+      "runnable": true,
+      "supportsArgs": true,
+      "params": [
+        { "name": "[app ...]", "description": "Which to visit: game, controllers.", "default": "both", "example": "controllers" },
+        { "name": "--browser <name>", "description": "chromium or firefox.", "default": "chromium" },
+        { "name": "--shots", "description": "Keeps a picture of each screen in apps/web/.perf/renders." }
+      ],
+      "examples": ["", "game", "controllers --shots"]
     },
     "storyboard": {
       "summary": "Plays lessons and VR menus by itself (VR in the emulated Quest) and keeps a picture of each moment, in a page to step through and compare with the run before.",

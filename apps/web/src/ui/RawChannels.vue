@@ -6,6 +6,8 @@ import { raw } from './live';
 import { selectedKnown } from '../input/knownControllers';
 import { useMovedInputs } from './movedInputs';
 
+defineOptions({ live: true }); // follows every frame, as it should (dev/renderGuard.ts)
+
 /** axes: the controller's axis count; the raw channels after these are buttons. mapping: the
  *  draft setup, to mark the assigned inputs and what each drives. */
 const props = defineProps<{ axes: number; mapping: Mapping }>();

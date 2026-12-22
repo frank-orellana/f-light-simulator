@@ -7,6 +7,8 @@ import type { OsdSettings } from '@f-light/core/settings';
 import { t } from '../../i18n';
 import { raceDelta, raceTime } from '../raceTime';
 
+defineOptions({ live: true }); // follows every frame, as it should (dev/renderGuard.ts)
+
 /** snapshot: the race now, or a sample in the layout editor; pb: the stored personal best lap. */
 defineProps<{ osd: OsdSettings; snapshot: RaceSnapshot; pb?: number }>();
 </script>

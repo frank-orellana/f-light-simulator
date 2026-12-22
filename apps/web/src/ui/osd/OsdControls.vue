@@ -3,6 +3,8 @@ import { computed } from 'vue';
 import { t } from '../../i18n';
 import { controls, status } from '../live';
 
+defineOptions({ live: true }); // follows every frame, as it should (dev/renderGuard.ts)
+
 /**
  * An airplane's controls as the pilot moves them: the throttle lever, the rudder pedals, and
  * the yoke (aircraft flown from a cabin) or the stick. Roll right, nose up (pulled) and yaw

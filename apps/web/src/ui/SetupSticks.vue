@@ -3,6 +3,8 @@ import { computed } from 'vue';
 import { sticksFor, toStick, type ControlName, type Controls, type StickMode } from '@f-light/core/input';
 import { t } from '../i18n';
 
+defineOptions({ live: true }); // follows every frame, as it should (dev/renderGuard.ts)
+
 /**
  * The two virtual sticks of controller setup, whatever the controller (docs/CONTROLLERS.md,
  * Live view): laid out by stick mode, each axis labelled by what it does. Display only.

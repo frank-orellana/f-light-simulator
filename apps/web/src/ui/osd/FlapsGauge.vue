@@ -6,6 +6,8 @@ import { computed } from 'vue';
 import { FLAP_NOTCHES } from '../../input/keyboard';
 import { controls, status } from '../live';
 
+defineOptions({ live: true }); // follows every frame, as it should (dev/renderGuard.ts)
+
 const HINGE = { x: 31, y: 7 }, REACH = 17;
 const degrees = computed(() => status.flap * 180 / Math.PI);
 const tick = (share: number, from: number, to: number) => {

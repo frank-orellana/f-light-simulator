@@ -4,6 +4,7 @@ import { showUnreleased } from '@f-light/core/release';
 import { showFrameRateByDefault } from '@f-light/core/settings';
 import App from './App.vue';
 import { installErrorReporting } from './platform/errors';
+import { installRenderGuard } from './dev/renderGuard';
 
 showUnreleased(import.meta.env.DEV); // dev builds show unreleased modes, aircraft and maps
 showFrameRateByDefault(import.meta.env.DEV); // dev builds start with the frame rate on; it can be turned off
@@ -14,5 +15,6 @@ if (bench && bench !== 'run' && bench !== 'manual') {
 } else {
   const app = createApp(App);
   installErrorReporting(app);
+  if (import.meta.env.DEV) installRenderGuard(app);
   app.mount('#app');
 }
