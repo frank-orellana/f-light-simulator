@@ -120,3 +120,10 @@ Geodata Overview and map now use the same working library (apps/tools/trackLibra
 as the builder. The draft supersedes the released entry by ID in editor views only. Reload
 the place after saving. Run Geodata and the builder from the same checkout to see the same
 files. New track here still needs a place listed in the development index.
+
+Core contentPlan.ts resolves dependency order, pinned versions, missing downloads and
+per-target totals. placeItems maps Geodata slugs to place keys. contentBundlePlan reports
+inferred offline additions. resolveContent expects a trusted typed catalogue and verified
+installed revisions. Callers must block on problems. This is a pure planner. The release UI,
+digest verification, manifest writer and packaging scripts still need integration. Run
+node --test test/contentPlan.test.ts from packages/core to compare all six target plans.
