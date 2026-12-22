@@ -85,7 +85,7 @@ export function startedBatch(job: BatchJob): void {
 }
 
 /** The track builder (apps/tools/race-track-builder): a track, or a place ready for a new one; panel=scenery opens at its race-only objects. */
-export const builderUrl = (at: { track: string; panel?: 'scenery' } | { map: string }) => `http://localhost:5180/?${new URLSearchParams(at)}`;
+export const builderUrl = (at: { track: string; panel?: 'scenery' } | { map: string; panel?: 'scenery' }) => `http://localhost:5180/?${new URLSearchParams(at)}`;
 
 /** The game's 3D preview of a built place (apps/web, dev only). */
 export const previewUrl = (slug: string) => `http://localhost:5173/?preview=${encodeURIComponent(slug)}`;

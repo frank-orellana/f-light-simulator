@@ -54,10 +54,21 @@ test('filters add up; a focus keeps the item, what it needs and what needs it', 
   assert.equal(keys({}).length, rows.length);
   assert.deepEqual(keys({ show: 'unpublished', type: 'race' }), ['race:edited', 'race:fresh']);
   assert.deepEqual(keys({ show: 'blocked', type: 'place' }), ['place:closed']);
-  assert.deepEqual(keys({ target: 'quest' }), ['place:same']);
+  assert.deepEqual(keys({ target: 'quest' }), ['place:same', 'place:town', 'race:kart', 'scenery:town']);
   assert.deepEqual(keys({ query: ' TOWN ' }), ['place:town', 'race:kart', 'scenery:town']);
   assert.deepEqual(keys({ focus: 'race:kart' }), ['place:town', 'race:kart', 'scenery:town']);
   assert.deepEqual(keys({ focus: 'place:same' }), ['place:same', 'race:edited']);
   assert.deepEqual(keys({ focus: 'race:kart', show: 'unpublished' }), []);
   assert.deepEqual(keys({ focus: 'race:gone' }), []);
+});
+
+test('a map draft on a real place keeps the released layer and flags stale edits', () => {
+  const data = contentCatalogue({
+    places: [place('real', { version: 1 })], released: [live('real')], maps: [], tracks: [],
+    layers: [{ id: 'real', objects: 0, draft: true, released: true, stale: true }],
+  });
+  assert.deepEqual(data[0].blockers, [{ code: 'oldBuild' }]);
+  assert.deepEqual(data[1].bundleIn, ['web']);
+  assert.equal(data[1].state, 'changes');
+  assert.deepEqual(data[1].blockers, [{ code: 'conflict' }]);
 });

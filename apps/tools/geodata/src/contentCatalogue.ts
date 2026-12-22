@@ -1,7 +1,7 @@
 // The release catalogue (docs/CONTENT_RELEASES.md): everything that can be released, with what the
 // game has now, what is waiting and what stands in the way. Read-only and pure: server.ts gathers
 // the inputs, the Releases page (ui/pages/ReleasesPage.vue) shows and filters the rows.
-import type { BuildTarget, PlaceIndex } from '../../../../packages/core/src/place.ts';
+import { BUILD_TARGETS, type BuildTarget, type PlaceIndex } from '../../../../packages/core/src/place.ts';
 import type { ContentKey } from '../../../../packages/core/src/contentPlan.ts';
 
 /** Race-only objects travel inside their race for now, so they have no row of their own. */
@@ -47,11 +47,12 @@ export interface CatalogueInput {
   released: PlaceIndex['places'];
   /** The game's hand-made maps. */
   maps: readonly { id: string; name: string; objects: number }[];
+  layers?: readonly { id: string; draft: boolean; released: boolean; stale: boolean; objects: number }[];
   /** The builder's working library (trackLibrary.ts); complete: it passes the game's strict parser. */
   tracks: readonly { id: string; map: string; draft: boolean; released: boolean; stale: boolean; complete: boolean; objects: number }[];
 }
 
-export function contentCatalogue({ places, released, maps, tracks }: CatalogueInput): ContentRow[] {
+export function contentCatalogue({ places, released, maps, tracks, layers }: CatalogueInput): ContentRow[] {
   const rows: ContentRow[] = [];
   const live = new Map(released.map((p) => [p.slug, p]));
   const working = new Map(places.map((p) => [p.slug, p]));
@@ -61,7 +62,7 @@ export function contentCatalogue({ places, released, maps, tracks }: CatalogueIn
     const shippable = version === null ? r?.shippable : p?.shippable;
     const blockers: Blocker[] = [];
     if (shippable === false) blockers.push({ code: 'licence', ...(p?.reasons.length ? { detail: p.reasons.join('\n') } : {}) });
-    if (p?.status === 'oldBuilder') blockers.push({ code: 'oldBuild' });
+    if (p?.status === 'oldBuilder' || (r && version !== null && version < r.version)) blockers.push({ code: 'oldBuild' });
     const name = p?.name ?? r!.name;
     rows.push({
       key: `place:${slug}`, type: 'place', id: slug, name, place: slug, placeName: name,
@@ -73,11 +74,25 @@ export function contentCatalogue({ places, released, maps, tracks }: CatalogueIn
   for (const m of maps) {
     if (!rows.some((row) => row.key === `place:${m.id}`)) rows.push({
       key: `place:${m.id}`, type: 'place', id: m.id, name: m.name, place: m.id, placeName: m.name, state: 'released',
-      working: null, released: null, bytes: null, bundleIn: null, requires: [], blockers: [], objects: 0, handMade: true,
+      working: null, released: null, bytes: null, bundleIn: BUILD_TARGETS, requires: [], blockers: [], objects: 0, handMade: true,
     });
-    if (m.objects) rows.push({
-      key: `scenery:${m.id}`, type: 'scenery', id: m.id, name: m.name, place: m.id, placeName: m.name, state: 'released',
-      working: null, released: null, bytes: null, bundleIn: null, requires: [`place:${m.id}`], blockers: [], objects: m.objects, handMade: true,
+  }
+  // Static registrations are shipped on every target today. Report the effective
+  // offline set, intersecting with the base place (which can be download-only).
+  const offline = (id: string, place?: ContentRow) => live.get(id)?.bundleIn ?? (place?.handMade ? BUILD_TARGETS : null);
+  const overlays = layers ?? maps.filter(m => m.objects).map(m => ({ ...m, draft: false, released: true, stale: false }));
+  for (const layer of overlays) {
+    const place = rows.find(row => row.key === 'place:' + layer.id);
+    const blockers: Blocker[] = [];
+    if (layer.stale) blockers.push({ code: 'conflict' });
+    if (!place || place.state === 'notBuilt' || place.state === 'draft') blockers.push({ code: 'placeUnreleased' });
+    if (place?.blockers.some(b => b.code === 'licence')) blockers.push({ code: 'placeLicence' });
+    const name = place?.name ?? layer.id;
+    rows.push({
+      key: `scenery:${layer.id}`, type: 'scenery', id: layer.id, name, place: layer.id, placeName: name,
+      state: !layer.draft ? 'released' : layer.released ? 'changes' : 'draft',
+      working: null, released: null, bytes: null, bundleIn: layer.released ? offline(layer.id, place) : null,
+      requires: [`place:${layer.id}`], blockers, objects: layer.objects, handMade: false,
     });
   }
   const byKey = new Map(rows.map((row) => [row.key, row]));
@@ -92,7 +107,7 @@ export function contentCatalogue({ places, released, maps, tracks }: CatalogueIn
     rows.push({
       key: `race:${tr.id}`, type: 'race', id: tr.id, name: tr.id, place: tr.map, placeName: place?.name ?? tr.map,
       state: !tr.draft ? 'released' : tr.released ? 'changes' : 'draft',
-      working: null, released: null, bytes: null, bundleIn: null,
+      working: null, released: null, bytes: null, bundleIn: tr.released ? offline(tr.map, place) : null,
       requires: [`place:${tr.map}`, ...(byKey.has(scenery) ? [scenery] : [])], blockers, objects: tr.objects, handMade: false,
     });
   }

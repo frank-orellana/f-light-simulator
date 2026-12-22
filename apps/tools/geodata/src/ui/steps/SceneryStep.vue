@@ -103,6 +103,8 @@ function save(list: SceneryFix[]) {
     <details class="grp" open>
       <summary><h3>{{ t.scenery.races }}</h3><span class="gs">{{ t.scenery.racesWhere }}</span></summary>
       <p class="hint">{{ t.scenery.racesHint }}</p>
+      <a class="btn sm" :class="{ 'is-off': !store.builderUp }" :href="builderUrl({ map: s.slug, panel: 'scenery' })"
+        target="_blank" :data-tip="store.builderUp ? t.releases.viewMapTip : t.overview.builderDownTip">{{ t.releases.viewMap }} ↗</a>
       <div v-for="tr in detail.tracks" :key="tr.id" class="tool">
         <div class="m"><b>{{ tr.id }} <RaceChip :track="tr" /></b><span>{{ t.scenery.raceObjects(tr.objects) }}</span></div>
         <a class="btn sm" :class="{ 'is-off': !store.builderUp }" :href="builderUrl({ track: tr.id, panel: 'scenery' })" target="_blank"

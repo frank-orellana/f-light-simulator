@@ -133,7 +133,7 @@ function clear(): void {
             <td class="acts">
               <a v-if="row.type === 'race'" class="btn sm" :class="{ 'is-off': !store.builderUp }" :href="builderUrl({ track: row.id })" target="_blank"
                 :data-tip="store.builderUp ? t.releases.openRaceTip : t.overview.builderDownTip">{{ t.releases.openRace }} ↗</a>
-              <a v-else-if="row.handMade" class="btn sm" :class="{ 'is-off': !store.builderUp }" :href="builderUrl({ map: row.id })" target="_blank"
+              <a v-else-if="row.handMade || row.type === 'scenery'" class="btn sm" :class="{ 'is-off': !store.builderUp }" :href="builderUrl({ map: row.id, panel: 'scenery' })" target="_blank"
                 :data-tip="store.builderUp ? t.releases.viewMapTip : t.overview.builderDownTip">{{ t.releases.viewMap }} ↗</a>
               <button v-else class="btn sm" :data-tip="t.releases.openPlaceTip" @click="go({ page: 'place', slug: row.id, step: 'release' })">{{ t.places.release }}</button>
             </td>
