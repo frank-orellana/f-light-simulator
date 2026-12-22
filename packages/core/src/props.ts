@@ -7,29 +7,15 @@
 // the world take the boxes from objectBoxes when a map starts using an objects file.
 import type { Structure, SurfaceKind } from './map.ts';
 import type { Vec3 } from './math.ts';
+import { MODEL_LICENCES, type Model, type ModelLicence, type ModelSource } from './model/model.ts';
+import { MODELS } from './model/models.ts';
+import { modelBounds, solidBoxes } from './model/solids.ts';
+import { anglesOf, applyAxes, axesOf, type Axes } from './turn.ts';
 
 export const OBJECTS_VERSION = 1;
 
-/**
- * Licences a model may have: our own, or one that allows a commercial game and changes
- * (RACING.md, "Requirements from Frank"). Never NC (non-commercial) or ND (no changes).
- */
-export const PROP_LICENCES = ['own', 'CC0-1.0', 'CC-BY-3.0', 'CC-BY-4.0'] as const;
-export type PropLicence = typeof PROP_LICENCES[number];
 /** Licences that need a credit in the game's credits screen. */
-export const needsCredit = (licence: PropLicence) => licence === 'CC-BY-3.0' || licence === 'CC-BY-4.0';
-
-/** Where a kind's model came from: our own or an outside source, checked before use. */
-export interface PropSource {
-  /** 'own': made for this game (docs/PROPS.md). Else the site it came from. */
-  origin: 'own' | 'kenney' | 'quaternius' | 'polyhaven' | 'polypizza' | 'sketchfab';
-  licence: PropLicence;
-  /** Outside models: who made it and the page it came from. */
-  author?: string;
-  url?: string;
-  /** CC BY: the credit to show, as the licence asks (title, author, licence). */
-  credit?: string;
-}
+export const needsCredit = (licence: ModelLicence) => licence === 'CC-BY-3.0' || licence === 'CC-BY-4.0';
 
 /**
  * One collision box of a kind, in the kind's own frame: origin at the middle of its base on the
@@ -62,7 +48,7 @@ export interface PropKind {
    * their ribbon is built from the centreline. A file may not be made yet.
    */
   model?: { file: string; low: string };
-  source: PropSource;
+  source: ModelSource;
   /** What its top is made of. */
   surface: SurfaceKind;
   /** Objects: the ground it covers, width (x) and length (z), before scale. */
@@ -75,49 +61,30 @@ export interface PropKind {
   road?: RoadSpec;
 }
 
-const OWN: PropSource = { origin: 'own', licence: 'own' };
-const own = (id: string) => ({ file: `models/props/${id}.glb`, low: `models/props/${id}-low.glb` });
+const OWN: ModelSource = { origin: 'own', licence: 'own' };
 
-/** The footbridge's deck: its top above the base, and how thick it is. Clearance under it is the difference. */
-export const FOOTBRIDGE = { deck: 5, thickness: 0.4, width: 3, length: 16, railing: 1.1 };
+/** A model that can be placed on maps, as a kind: its boxes and footprint measured from its parts. */
+export function modelKind(model: Model): PropKind | undefined {
+  if (!model.placing) return undefined;
+  const { min, max } = modelBounds(model), { surface, stretch } = model.placing;
+  // The footprint is centred on the origin, however lopsided the model.
+  const across = (k: 0 | 2) => 2 * Math.max(-min[k], max[k]);
+  return {
+    id: model.id, placement: 'object', model: { file: `models/props/${model.id}.glb`, low: `models/props/${model.id}-low.glb` },
+    source: model.source, surface, footprint: { width: across(0), length: across(2) }, boxes: solidBoxes(model),
+    ...(stretch ? { stretch } : {}),
+  };
+}
 
 /**
- * The catalogue. The first kinds are the town's karting circuit (WEEK-2026-12-21.md): its
- * track, pit lane and paths, kerbs, tyre walls, and the footbridge with its pillars.
+ * The catalogue: the road kinds, and every built-in model that can be placed (docs/MODELS.md).
+ * The first are the town's karting circuit (WEEK-2026-12-21.md).
  */
 export const PROPS: readonly PropKind[] = [
   { id: 'kartTrack', placement: 'road', source: OWN, surface: 'asphalt', road: { width: 8, thickness: 0.5 } },
   { id: 'pitLane', placement: 'road', source: OWN, surface: 'asphalt', road: { width: 5, thickness: 0.3 } },
   { id: 'footpath', placement: 'road', source: OWN, surface: 'concrete', road: { width: 2.5, thickness: 0.3 } },
-  {
-    // A red and white kerb section, laid along a road's edge (roadEdges).
-    id: 'kerb', placement: 'object', model: own('kerb'), source: OWN, surface: 'concrete',
-    footprint: { width: 0.4, length: 2 }, boxes: [{ at: [0, 0.04, 0], size: [0.4, 0.08, 2] }],
-  },
-  {
-    // Kart tyres stacked three high, 2 m of wall.
-    id: 'tyreWall', placement: 'object', model: own('tyreWall'), source: OWN, surface: 'concrete',
-    footprint: { width: 0.6, length: 2 }, boxes: [{ at: [0, 0.35, 0], size: [0.6, 0.7, 2] }], stretch: true,
-  },
-  {
-    // A deck with railings, open below; it stands on pillars (their own pieces).
-    id: 'footbridge', placement: 'object', model: own('footbridge'), source: OWN, surface: 'concrete',
-    footprint: { width: FOOTBRIDGE.width, length: FOOTBRIDGE.length },
-    boxes: [
-      { at: [0, FOOTBRIDGE.deck - FOOTBRIDGE.thickness / 2, 0], size: [FOOTBRIDGE.width, FOOTBRIDGE.thickness, FOOTBRIDGE.length] },
-      ...[-1, 1].map((side): PropBox => ({
-        at: [side * (FOOTBRIDGE.width / 2 - 0.05), FOOTBRIDGE.deck + FOOTBRIDGE.railing / 2, 0],
-        size: [0.1, FOOTBRIDGE.railing, FOOTBRIDGE.length],
-      })),
-    ],
-  },
-  {
-    // A square pillar, stretched to the height it holds up.
-    id: 'pillar', placement: 'object', model: own('pillar'), source: OWN, surface: 'concrete',
-    footprint: { width: 0.6, length: 0.6 },
-    boxes: [{ at: [0, (FOOTBRIDGE.deck - FOOTBRIDGE.thickness) / 2, 0], size: [0.6, FOOTBRIDGE.deck - FOOTBRIDGE.thickness, 0.6] }],
-    stretch: true,
-  },
+  ...MODELS.map(modelKind).filter((k) => k !== undefined),
 ];
 
 export const findProp = (id: string, catalogue: readonly PropKind[] = PROPS) => catalogue.find((k) => k.id === id);
@@ -134,7 +101,7 @@ export function catalogueProblems(catalogue: readonly PropKind[] = PROPS): strin
     if (ids.has(k.id)) problems.push(`${k.id}: id used twice`);
     ids.add(k.id);
     const s = k.source;
-    if (!PROP_LICENCES.includes(s.licence)) problems.push(`${k.id}: licence ${String(s.licence)}`);
+    if (!MODEL_LICENCES.includes(s.licence)) problems.push(`${k.id}: licence ${String(s.licence)}`);
     if ((s.origin === 'own') !== (s.licence === 'own')) problems.push(`${k.id}: only our own models have the licence own`);
     if (s.origin !== 'own' && (!s.author || !s.url?.startsWith('https://'))) problems.push(`${k.id}: an outside model needs its author and page`);
     if (needsCredit(s.licence) && !s.credit) problems.push(`${k.id}: ${s.licence} needs a credit`);
@@ -302,43 +269,6 @@ export function parseMapObjects(json: unknown, catalogue: readonly PropKind[] = 
   return { version: OBJECTS_VERSION, map: json.map as string, objects, roads };
 }
 
-// --- Turning, as world.ts turns a Structure: roll about z, then pitch about x, then heading about y.
-
-/** A turn as its three axes (where the frame's x, y and z go), in world axes. */
-type Axes = [Vec3, Vec3, Vec3];
-
-function turnVec(v: Vec3, heading: number, pitch: number, roll: number): Vec3 {
-  let [x, y, z] = v;
-  const cr = Math.cos(roll), sr = Math.sin(roll);
-  [x, y] = [x * cr + y * sr, -x * sr + y * cr];
-  const cp = Math.cos(pitch), sp = Math.sin(pitch);
-  [y, z] = [y * cp + z * sp, -y * sp + z * cp];
-  const ch = Math.cos(heading), sh = Math.sin(heading);
-  [x, z] = [x * ch + z * sh, -x * sh + z * ch];
-  return [x, y, z];
-}
-
-const axesOf = (heading = 0, pitch = 0, roll = 0): Axes =>
-  [turnVec([1, 0, 0], heading, pitch, roll), turnVec([0, 1, 0], heading, pitch, roll), turnVec([0, 0, 1], heading, pitch, roll)];
-
-/** v (in the frame of `a`) in world axes. */
-const apply = (a: Axes, v: Vec3): Vec3 => [
-  a[0][0] * v[0] + a[1][0] * v[1] + a[2][0] * v[2],
-  a[0][1] * v[0] + a[1][1] * v[1] + a[2][1] * v[2],
-  a[0][2] * v[0] + a[1][2] * v[1] + a[2][2] * v[2],
-];
-
-const tidy = (v: number) => (Math.abs(v) < 1e-9 ? 0 : v);
-
-/** The heading, pitch and roll that give these axes (as Structure takes them). */
-export function anglesOf(a: Axes): { heading: number; pitch: number; roll: number } {
-  const [ex, ey, ez] = a;
-  const pitch = Math.asin(Math.max(-1, Math.min(1, ez[1])));
-  // Straight up or down, heading and roll are one turn: put it all in the heading.
-  if (Math.abs(ez[1]) > 1 - 1e-9) return { heading: tidy(Math.atan2(-ey[0] * Math.sign(ez[1]), -ey[2] * Math.sign(ez[1]))), pitch, roll: 0 };
-  return { heading: tidy(Math.atan2(ez[0], ez[2])), pitch: tidy(pitch), roll: tidy(Math.atan2(-ex[1], ey[1])) };
-}
-
 /**
  * A collision box in world axes, shaped as a Structure (without its kind): x, z the middle of
  * its footprint, top and bottom absolute, turned as world.ts turns boxes. Its prop kind and
@@ -376,9 +306,9 @@ export function objectBoxesOf(o: MapObject, kind: PropKind): ObjectBox[] {
   const turn = axesOf(o.heading, o.pitch, o.roll);
   return (kind.boxes ?? []).map((b) => {
     const local: Vec3 = [b.at[0] * s[0], b.at[1] * s[1], b.at[2] * s[2]];
-    const off = apply(turn, local);
+    const off = applyAxes(turn, local);
     const own = axesOf(b.heading, b.pitch, b.roll);
-    const axes: Axes = [apply(turn, own[0]), apply(turn, own[1]), apply(turn, own[2])];
+    const axes: Axes = [applyAxes(turn, own[0]), applyAxes(turn, own[1]), applyAxes(turn, own[2])];
     return box(kind.id, o.id, [o.position[0] + off[0], o.position[1] + off[1], o.position[2] + off[2]],
       [b.size[0] * s[0], b.size[1] * s[1], b.size[2] * s[2]], axes, b.surface ?? kind.surface);
   });

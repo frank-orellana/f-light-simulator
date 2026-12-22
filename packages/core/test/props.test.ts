@@ -3,14 +3,17 @@ import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { MAPS } from '../src/maps.ts';
 import {
-  FOOTBRIDGE, PROPS, ObjectsError, anglesOf, boxSpanAt, boxStructure, catalogueProblems, findProp, headroomAt,
+  PROPS, ObjectsError, boxSpanAt, boxStructure, catalogueProblems, findProp, headroomAt,
   levelsAt, objectBoxes, objectBoxesOf, parseMapObjects, propCredits, roadBoxes, roadEdges, roadSegments, roadSurface,
   roadSurfaceAt, ROAD_TOLERANCE,
   type MapObjects, type ObjectBox, type PropKind, type RoadPiece,
 } from '../src/props.ts';
+import { anglesOf } from '../src/turn.ts';
 import { insideStructure, topAt, touch } from '../src/world.ts';
 import type { Vec3 } from '../src/math.ts';
 
+/** The footbridge's measures (data/models/footbridge.json). */
+const FOOTBRIDGE = { deck: 5, thickness: 0.4, width: 3, length: 16 };
 const near = (a: number, b: number, eps = 1e-6) => Math.abs(a - b) <= eps;
 const sketch = () => JSON.parse(readFileSync(new URL('cases/karting-overpass.objects.json', import.meta.url), 'utf8')) as unknown;
 const problemsOf = (json: unknown) => {
