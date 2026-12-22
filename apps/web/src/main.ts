@@ -4,6 +4,7 @@ import { showUnreleased } from '@f-light/core/release';
 import { showFrameRateByDefault } from '@f-light/core/settings';
 import App from './App.vue';
 import { installErrorReporting } from './platform/errors';
+import { reportError } from './platform/telemetry';
 import { installRenderGuard } from './dev/renderGuard';
 
 showUnreleased(import.meta.env.DEV); // dev builds show unreleased modes, aircraft and maps
@@ -15,6 +16,10 @@ if (bench && bench !== 'run' && bench !== 'manual') {
 } else {
   const app = createApp(App);
   installErrorReporting(app);
+  // Preview builds too: they are what phones and headsets try. No console there, so it is reported.
   if (import.meta.env.DEV) installRenderGuard(app);
+  else if (import.meta.env.MODE === 'preview') {
+    installRenderGuard(app, { report: (r) => reportError({ level: 'warning', code: 'render_guard', message: `${r.component} renders ${r.perSecond} times a second`, source: r.component }) });
+  }
   app.mount('#app');
 }

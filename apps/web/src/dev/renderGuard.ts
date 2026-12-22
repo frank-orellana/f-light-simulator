@@ -1,4 +1,5 @@
-// Dev builds only, in the game and the tools: finds parts of the interface that render again and
+// Dev and preview builds, in the game and the tools (preview reports it as a warning, with no
+// cause, as Vue leaves that out of builds; Telemetry in the controller app shows it): finds parts of the interface that render again and
 // again, as when a page's template reads a value that changes every frame. It loads the computer
 // and makes open dropdowns flicker, and nothing shows it. Each such component is named once in the
 // console, with what set it off; `pnpm renders` visits the screens and fails on any.

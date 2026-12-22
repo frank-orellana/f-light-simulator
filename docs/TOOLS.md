@@ -182,7 +182,8 @@ Not shown: both eyes, blur, comfort, frame rate; those need the headset.
 ## Render guard
 A Vue template that reads a value changing every frame renders its whole component every frame: it
 loads the computer, and open dropdowns flicker. In dev builds of the game, the controller app, the
-geodata UI and the track builder, `apps/web/src/dev/renderGuard.ts` names any component that renders
+geodata UI and the track builder, and in the game's preview builds (as a warning in Telemetry, for
+phones and headsets), `apps/web/src/dev/renderGuard.ts` names any component that renders
 over 15 times a second for 2 s, once, in the console. Fix it with `<Live>` (`ui/Live.vue`) around what
 changes. A small component that only shows such values says so with `defineOptions({ live: true })`;
 it may not hold a plain `<select>`. `pnpm renders` visits the game's menus, setup, flights, a lesson and
