@@ -21,6 +21,7 @@ import { findMap } from '@f-light/core/maps';
 import { isShown } from '@f-light/core/release';
 import { CRASH_RESET, FlightSession } from '@f-light/core/session';
 import { AIRPLANE_RESPAWN_SPEED, RaceRunner, type RaceSnapshot } from '@f-light/core/race/runner';
+import { parseMapObjects, type MapObjects } from '@f-light/core/props';
 import { raceMap } from '@f-light/core/race/scenery';
 import { findTrack, isTestTrack, raceAircraft, setTestTrack } from '@f-light/core/race/tracks';
 import { parseTrack } from '@f-light/core/race/track';
@@ -1128,12 +1129,16 @@ function startRace(choice: FlightChoice): boolean {
  * flown at once, and again each time the builder sends it. Nothing from it is kept or
  * reported. false: there is none, or no aircraft may race it.
  */
+let testMap: MapObjects | undefined;
 async function flyTestTrack(): Promise<boolean> {
   const json = import.meta.env.DEV ? readTestTrackHash(location.hash) : null;
   if (!json) return false;
   let test;
   try {
     test = parseTrack(json);
+    const layer = (json as { testMap?: unknown }).testMap;
+    testMap = layer ? parseMapObjects(layer) : undefined;
+    if (testMap && testMap.map !== test.map) return false;
   } catch (e) {
     errorLog('test track', e);
     return false;
@@ -1419,7 +1424,10 @@ async function useMap(id: string | undefined, courseId?: string) {
   const catalog = await (catalogReady ?? Promise.resolve(placeCatalog.value));
   const resolved = await resolveMap(id, catalog);
   const tManifest = performance.now();
-  const map = raceMap(await loadTerrain(resolved), courseId ? findTrack(courseId) : undefined);
+  const terrain = await loadTerrain(resolved);
+  const base = import.meta.env.DEV && courseId && isTestTrack(courseId) && testMap?.map === terrain.id
+    ? { ...terrain, objects: testMap } : terrain;
+  const map = raceMap(base, courseId ? findTrack(courseId) : undefined);
   const tDone = performance.now();
   const want = previewSlug.value || (profile.value.flight.map ?? findMap(undefined).id);
   if (map.id !== want && map.id !== findMap(want).id) return; // another was chosen meanwhile

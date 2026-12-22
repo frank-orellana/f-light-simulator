@@ -1,10 +1,13 @@
 // The track files the builder's dev server reads and writes (vite.config.ts): the tracks in
 // packages/core/src/data/tracks, and the game's list of them in race/tracks.ts.
-import { readdirSync, readFileSync, writeFileSync, mkdirSync, renameSync, rmSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync, mkdirSync, renameSync, rmSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { parseTrack, parseTrackDraft } from '@f-light/core/race/track';
 import { trackToJson } from '@f-light/core/editor/trackJson';
-import { join } from 'node:path';
+import { mapEntry, mapFiles } from '../mapLibrary.ts';
+import { parseMapObjects } from '@f-light/core/props';
+import { trackStore } from '../trackLibrary.ts';
+import { dirname, join } from 'node:path';
 import { inspect, type TrackStore } from '../trackLibrary.ts';
 export { TRACK_ID, library } from '../trackLibrary.ts';
 
@@ -70,4 +73,67 @@ export function changeTrack(store: TrackStore, id: string, token: string, body: 
     rmSync(state.path);
   }
   return { token: inspect(store, id).token };
+}
+
+// One synchronous operation per builder process. Validate both revisions before touching
+// either layer. Restore the previous files on any write failure, including registration.
+export interface ProjectChange {
+  map: string;
+  mapToken: string;
+  scenery?: unknown;
+  course?: unknown;
+  includeMap: boolean;
+  includeCourse: boolean;
+}
+
+export function changeProject(root: string, id: string, token: string, request: ProjectChange, release: boolean) {
+  const store = trackStore(root);
+  const before = inspect(store, id);
+  const map = mapEntry(root, request.map);
+  const files = mapFiles(root, request.map);
+  if (map.token !== request.mapToken || (request.includeCourse && token !== before.token)) throw new Error('conflict');
+  if (request.includeMap && map.paired && (id !== map.paired || !request.includeCourse)) throw new Error('paired');
+  if (release && request.includeCourse && map.paired === id && !request.includeMap) throw new Error('paired');
+  if (request.includeMap && (map.stale || (release && !map.draft))) throw new Error('conflict');
+  const layer = request.includeMap && !release ? parseMapObjects(request.scenery) : map.layer;
+  if (layer.map !== request.map) throw new Error('map');
+  let paired = map.paired;
+  if (request.includeCourse) {
+    const course = release ? parseTrack(before.draft?.track) : parseTrackDraft(request.course);
+    if (course.id !== id || course.map !== request.map) throw new Error('id');
+    if (request.includeMap && !release) {
+      // A transfer must not be published as two independent changes. Compare both
+      // saved layers, including removals, even when a duplicate ID had to be renamed.
+      const oldCourse = before.draft?.track ?? (before.live ? JSON.parse(before.live) : undefined);
+      const oldObjects = oldCourse ? parseTrackDraft(oldCourse).scenery?.objects ?? [] : [];
+      const now = course.scenery?.objects ?? [];
+      const removed = (from: { id: string }[], to: { id: string }[]) =>
+        from.some(obj => !to.some(other => other.id === obj.id));
+      const moved = (removed(map.layer.objects, layer.objects) && removed(now, oldObjects))
+        || (removed(oldObjects, now) && removed(layer.objects, map.layer.objects));
+      if (moved) paired = id;
+    }
+  }
+  const changed = request.includeMap ? [files.path, ...(release ? [files.released] : [])] : [];
+  if (request.includeCourse && release) changed.push(before.path, before.released, store.registry);
+  const previous = changed.map(path => ({ path, data: existsSync(path) ? readFileSync(path, 'utf8') : null }));
+  let next = token;
+  try {
+    if (request.includeMap) {
+      const dest = release ? files.released : files.path;
+      mkdirSync(dirname(dest), { recursive: true });
+      atomic(dest, JSON.stringify(release ? layer : { base: map.base, layer, paired }, null, 2) + '\n');
+      if (release) rmSync(files.path);
+    }
+    if (request.includeCourse) {
+      next = changeTrack(store, id, token, release ? null : JSON.stringify(request.course)).token;
+    }
+  } catch (e) {
+    for (const { path, data } of previous) {
+      if (data === null) rmSync(path, { force: true });
+      else atomic(path, data);
+    }
+    throw e;
+  }
+  return { token: next, map: mapEntry(root, request.map) };
 }

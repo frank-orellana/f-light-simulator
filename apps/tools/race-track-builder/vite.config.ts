@@ -5,7 +5,8 @@ import { placesDevPath } from '../../web/placesProxy.ts';
 import { allowDevice } from 'web-dev-dashboard/guard';
 import { modelsApi } from './modelsApi.ts';
 import { trackStore } from '../trackLibrary.ts';
-import { library, changeTrack, TRACK_ID } from './trackFiles.ts';
+import { mapEntry, MAP_ID } from '../mapLibrary.ts';
+import { library, changeProject, TRACK_ID } from './trackFiles.ts';
 
 const repoRoot = fileURLToPath(new URL('../../..', import.meta.url));
 const web = fileURLToPath(new URL('../../web', import.meta.url));
@@ -32,6 +33,9 @@ const tracksApi = (): Plugin => ({
       };
       try {
         const id = decodeURIComponent((req.url ?? '/').replace(/^\//, '').split('?')[0]);
+        if (req.method === 'GET' && id.startsWith('map/') && MAP_ID.test(id.slice(4))) {
+          return send(200, mapEntry(repoRoot, id.slice(4)));
+        }
         if (req.method === 'GET' && !id) {
           return send(200, library(store));
         }
@@ -44,7 +48,7 @@ const tracksApi = (): Plugin => ({
           req.on('end', () => {
             try {
               if (body.length > 2000000) return send(413, { error: 'size' });
-              send(200, changeTrack(store, id, token, req.method === 'POST' ? null : body));
+              send(200, changeProject(repoRoot, id, token, JSON.parse(body), req.method === 'POST'));
             } catch (e) {
               send(e instanceof Error && e.message === 'conflict' ? 409 : 400, { error: String(e) });
             }

@@ -1,7 +1,14 @@
 export const es = {
   builder: {
     props: {
-      title: 'Escenario de carrera', scope: 'Solo se ve y tiene colisión durante esta carrera. Se guarda con la pista.',
+      title: 'Escenario', scope: 'Elige qué objetos listar y dónde colocar los nuevos. Abre un circuito para editar ambas capas.',
+      visibility: 'Visibilidad', map: 'Siempre en este mapa', race: 'Solo esta carrera', mapDraft: 'Borrador del mapa',
+      mapTip: 'Se comparte entre lecciones, vuelo libre y todas las carreras del mapa. Se guarda aparte de la pista.',
+      raceTip: 'Solo se ve y tiene colisión durante esta carrera. Se guarda con la pista.',
+      transfer: 'Mueve los objetos seleccionados entre mapa y carrera en un paso que puedes deshacer. Las demás pistas también usan el mapa.',
+      confirmMap: (map: string) => `¿Publicar localmente todos los cambios guardados del escenario de ${map}? Afecta a las lecciones, el vuelo libre y todas sus pistas.`,
+      paired: (id: string) => `Se movieron objetos entre este mapa y ${id}. Abre ese circuito para modificar o publicar ambos juntos.`,
+      needCourse: 'Crea o abre un circuito para editar las puertas y los ajustes de carrera.',
       model: 'Modelo', choose: 'El modelo que se colocará. Los objetos ya colocados no cambian.',
       add: 'Colocar en el centro', addTip: 'Coloca el modelo en el suelo donde mira la cámara, orientado como la vista.',
       pick: 'Elegir este objeto e ir a verlo (con Mayús, elegirlo junto con los demás)',
@@ -31,7 +38,7 @@ export const es = {
       },
       tips: {
         base: 'Los edificios y árboles propios del lugar. El suelo y las pistas de aterrizaje se ven siempre.',
-        mapObjects: 'Objetos y caminos que están siempre en este mapa, en todas las carreras y en vuelo libre. Aún no se pueden cambiar aquí.',
+        mapObjects: 'Objetos y caminos que están siempre en este mapa, en todas las carreras y en vuelo libre.',
         raceObjects: 'Objetos que solo se ven y tienen colisión durante esta carrera.',
         gates: 'Puertas y puestos de salida. Ocultos no se les puede hacer clic; elegir uno en una lista los vuelve a mostrar.',
         line: 'La línea que recorre la pista, de puerta en puerta.',
@@ -92,7 +99,7 @@ export const es = {
     gate: (id: string) => `Puerta ${id}`,
     object: (id: string) => `Objeto ${id}`,
     slot: (id: string) => `Puesto de salida ${id}`,
-    nothingPicked: 'Haz clic en una puerta, un puesto de salida o un objeto de carrera para cambiarlo, o añade uno. Mayús+clic elige varios.',
+    nothingPicked: 'Haz clic en una puerta, un puesto de salida o un objeto para cambiarlo, o añade uno. Mayús+clic elige varios.',
     pickedMore: (n: number) => (n === 1 ? 'Y 1 más elegido: se mueve y gira con este.' : `Y ${n} más elegidos: se mueven y giran con este.`),
     removePicked: (n: number) => `Borrar los ${n}`,
     fields: {
@@ -223,7 +230,7 @@ export const es = {
       issue: 'Haz clic para elegirlo e ir a verlo',
       unsaved: 'Guarda un borrador para conservar los cambios en el editor.',
     },
-    help: 'Arrastra para mirar, arrastra con el botón derecho o con Mayús para moverte, la rueda para acercarte. Haz clic en una puerta, un puesto o un objeto de carrera para elegirlo, Mayús+clic para elegir varios. Teclas: Ctrl+A todas las puertas, W mover, E girar, F ir a verlo, Ctrl+D duplicar, Supr borrar, Ctrl+Z deshacer, Ctrl+Y rehacer.',
+    help: 'Arrastra para mirar, arrastra con el botón derecho o con Mayús para moverte, la rueda para acercarte. Haz clic en una puerta, un puesto o un objeto para elegirlo, Mayús+clic para elegir varios. Teclas: Ctrl+A todas las puertas, W mover, E girar, F ir a verlo, Ctrl+D duplicar, Supr borrar, Ctrl+Z deshacer, Ctrl+Y rehacer.',
   },
   model: {
     title: 'Editor de modelos',

@@ -1,7 +1,14 @@
 export const en = {
   builder: {
     props: {
-      title: 'Race-only scenery', scope: 'Seen and solid only during this race. Saved with the course.',
+      title: 'Scenery', scope: 'Choose which objects to list and where new objects belong. Open a course to edit both layers.',
+      visibility: 'Visibility', map: 'Always on this map', race: 'Only this race', mapDraft: 'Map draft',
+      mapTip: 'Shared by training, free flight and every race on this map. Saved separately from the course.',
+      raceTip: 'Visible and solid only in this race. Saved with the course.',
+      transfer: 'Move the selected objects between map and race in one undoable change. Other courses use the map layer too.',
+      confirmMap: (map: string) => `Release all saved scenery changes on ${map} locally? This affects training, free flight and every course there.`,
+      paired: (id: string) => `Objects moved between this map and ${id}. Open that course to change or release both together.`,
+      needCourse: 'Create or open a course to edit gates and race settings.',
       model: 'Model', choose: 'The model to place next. Objects already placed do not change.',
       add: 'Place at centre', addTip: 'Place the model on the ground where the camera looks, facing along the view.',
       pick: 'Pick this object and look at it (with Shift, pick it along with the others)',
@@ -18,7 +25,7 @@ export const en = {
     preview: {
       title: 'Preview', tip: 'What the view shows: the race, the place without it, or the course players have now. Nothing is changed.',
       race: 'Race (editing)', free: 'Free flight', released: 'Released course', noReleased: 'Released course: none yet',
-      freeTip: 'The place without this race: no gates, line or race-only objects. Any edit goes back to the race.',
+      freeTip: 'The place without this race: no gates, line or objects. Any edit goes back to the race.',
       releasedTip: 'The course in the game now, without your changes. Any edit goes back to yours.',
     },
     layers: {
@@ -31,7 +38,7 @@ export const en = {
       },
       tips: {
         base: 'Buildings and trees of the place itself. The ground and runways always show.',
-        mapObjects: 'Objects and roads always on this map, in every race and in free flight. They cannot be changed here yet.',
+        mapObjects: 'Objects and roads always on this map, in every race and in free flight.',
         raceObjects: 'Objects seen and solid only during this race.',
         gates: 'Gates and start slots. While hidden they cannot be clicked; picking one in a list shows them again.',
         line: 'The line through the course, from gate to gate.',
@@ -92,7 +99,7 @@ export const en = {
     gate: (id: string) => `Gate ${id}`,
     object: (id: string) => `Object ${id}`,
     slot: (id: string) => `Start slot ${id}`,
-    nothingPicked: 'Click a gate, a start slot or a race-only object to change it, or add one. Shift+click picks several.',
+    nothingPicked: 'Click a gate, a start slot or a object to change it, or add one. Shift+click picks several.',
     pickedMore: (n: number) => (n === 1 ? 'And 1 more picked: it moves and turns with this one.' : `And ${n} more picked: they move and turn with this one.`),
     removePicked: (n: number) => `Delete all ${n}`,
     fields: {
@@ -223,7 +230,7 @@ export const en = {
       issue: 'Click to pick it and look at it',
       unsaved: 'Save a draft to keep these changes in the editor.',
     },
-    help: 'Drag to look around, right-drag or Shift-drag to move, wheel to zoom. Click a gate, start slot or race-only object to pick it, Shift+click to pick several. Keys: Ctrl+A every gate, W move, E turn, F look at it, Ctrl+D duplicate, Delete, Ctrl+Z undo, Ctrl+Y redo.',
+    help: 'Drag to look around, right-drag or Shift-drag to move, wheel to zoom. Click a gate, start slot or object to pick it, Shift+click to pick several. Keys: Ctrl+A every gate, W move, E turn, F look at it, Ctrl+D duplicate, Delete, Ctrl+Z undo, Ctrl+Y redo.',
   },
   model: {
     title: 'Model editor',

@@ -1,5 +1,7 @@
+/// <reference types="vite/client" />
 // Loads built places (place.json manifests and their data files) into FieldMaps.
 // Bundled places live under public/places/index.json; remote/dev places are merged in later.
+import { parseMapObjects } from '@f-light/core/props';
 import { reportAsyncError } from './errors';
 import type { BuildingRow } from '@f-light/core/buildings';
 import type { FieldMap, WaterGrid } from '@f-light/core/map';
@@ -259,7 +261,19 @@ export function loadPlaceMap(entry: ResolvedPlaceEntry, fallback?: FieldMap): Pr
  * Resolves a map id to a FieldMap, preferring a place.json entry from the catalog when present
  * and falling back to the built-in MAPS list if unavailable or if loading fails.
  */
-export async function resolveMap(
+// Only promoted overlays live here. Loading the place again after a terrain rebuild
+// reattaches the authored objects by stable slug. Town already includes its own layer.
+const releasedLayers = import.meta.glob('../../../../packages/core/src/data/maps/*/objects.json', { import: 'default' });
+export async function resolveMap(id: string | undefined, catalog: readonly ResolvedPlaceEntry[]): Promise<FieldMap> {
+  const base = await resolveBase(id, catalog);
+  const load = releasedLayers['../../../../packages/core/src/data/maps/' + base.id + '/objects.json'];
+  if (!load || base.objects) return base;
+  const objects = parseMapObjects(await load());
+  if (objects.map !== base.id) throw new Error('map');
+  return { ...base, objects };
+}
+
+async function resolveBase(
   id: string | undefined,
   catalog: readonly ResolvedPlaceEntry[],
 ): Promise<FieldMap> {

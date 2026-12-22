@@ -15,6 +15,7 @@ import type { AircraftState } from '@f-light/core/flightModel';
 import { heightAt, type FieldMap } from '@f-light/core/map';
 import type { Vec3 } from '@f-light/core/math';
 import { findProp, objectBoxesOf } from '@f-light/core/props';
+import { onMap } from './scopes';
 import { raceMap } from '@f-light/core/race/scenery';
 import type { RaceTrack } from '@f-light/core/race/track';
 import { defaultGraphics } from '@f-light/core/settings';
@@ -65,7 +66,7 @@ export function createViewport(canvas: HTMLCanvasElement, events: ViewportEvents
   let map: FieldMap | undefined;
   let layers: Layers = { base: true, mapObjects: true, raceObjects: true, gates: true, line: true, waypoints: true };
   /** What the drawn map was made from: it is built again only when one of these changes. */
-  let drawn: { map: FieldMap; scenery: RaceTrack['scenery']; mapObjects: boolean } | undefined;
+  let drawn: { map: FieldMap; scenery: RaceTrack['scenery']; mapObjects: boolean; raceObjects: boolean } | undefined;
   let track: RaceTrack | undefined;
   let selection: Selection | null = null;
   let others: readonly Selection[] = [];
@@ -118,7 +119,8 @@ export function createViewport(canvas: HTMLCanvasElement, events: ViewportEvents
     for (const m of picks) m.dispose();
     picks = [];
     if (!track) return;
-    if (layers.raceObjects && track.map === map?.id) for (const o of track.scenery?.objects ?? []) {
+    if (track.map === map?.id) for (const o of track.scenery?.objects ?? []) {
+      if (!(onMap(o.id) ? layers.mapObjects : layers.raceObjects)) continue;
       const kind = findProp(o.kind);
       for (const b of kind ? objectBoxesOf(o, kind) : []) {
         const box = MeshBuilder.CreateBox(`pick:object:${o.id}`, { width: b.width, height: b.top - b.bottom, depth: b.length }, scene);
@@ -199,7 +201,7 @@ export function createViewport(canvas: HTMLCanvasElement, events: ViewportEvents
 
   function placeAnchor() {
     const pose = selected();
-    if (!pose || !(selection?.type === 'object' ? layers.raceObjects : layers.gates)) {
+    if (!pose || !(selection?.type === 'object' ? (onMap(selection.id) ? layers.mapObjects : layers.raceObjects) : layers.gates)) {
       gizmos.attachToNode(null);
       return;
     }
@@ -296,11 +298,16 @@ export function createViewport(canvas: HTMLCanvasElement, events: ViewportEvents
   /** The map with the objects shown on it (race/scenery.ts), built again only when they change. */
   function drawMap() {
     if (!map) return;
-    const scenery = layers.raceObjects && track?.map === map.id ? track.scenery : undefined;
-    if (drawn && drawn.map === map && drawn.scenery === scenery && drawn.mapObjects === layers.mapObjects) return;
-    drawn = { map, scenery, mapObjects: layers.mapObjects };
+    const scenery = track?.map === map.id ? track.scenery : undefined;
+    if (drawn && drawn.map === map && drawn.scenery === scenery && drawn.mapObjects === layers.mapObjects
+      && drawn.raceObjects === layers.raceObjects) return;
+    drawn = { map, scenery, mapObjects: layers.mapObjects, raceObjects: layers.raceObjects };
     const base = layers.mapObjects ? map : { ...map, objects: undefined };
-    renderer.setMap(scenery ? raceMap(base, track) : base);
+    const visible = scenery && track ? { ...track, scenery: {
+      ...scenery, roads: layers.raceObjects ? scenery.roads : [],
+      objects: scenery.objects.filter(o => onMap(o.id) ? layers.mapObjects : layers.raceObjects),
+    } } : undefined;
+    renderer.setMap(raceMap(base, visible));
   }
 
   return {
