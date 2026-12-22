@@ -344,8 +344,8 @@ test('each aircraft has a start spot kind: RC or full-size airplane or helicopte
 
 test('a full-size aircraft starts in the cockpit and has no ground view; RC ones keep theirs', () => {
   const views = Object.fromEntries(AIRCRAFT.map((a) => [a.id, [startViewOf(a), ...viewsOf(a)].join(' ')]));
-  assert.equal(views.tourer, 'cockpit cockpit onboard chase');
-  assert.equal(views.heliPiston, 'cockpit cockpit chase onboard');
-  assert.equal(views.cadet, 'ground ground cockpit onboard chase');
+  assert.equal(views.tourer, 'cockpit cockpit chase');
+  assert.equal(views.heliPiston, 'cockpit cockpit chase');
+  assert.equal(views.cadet, 'ground ground cockpit chase');
   assert.equal(views.whoop.split(' ')[0], 'cockpit', 'drones still start through their camera');
 });

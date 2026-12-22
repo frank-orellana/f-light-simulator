@@ -10,10 +10,12 @@ import type { AirplaneLook } from '@f-light/core/aircraft';
 import { groundZoom, type FovView } from '@f-light/core/settings';
 import { lookAhead, type Look } from '@f-light/core/look';
 
-/** ground: standing beside the runway; onboard: camera on top of the fuselage; chase: follows behind. */
-export const VIEWS = ['ground', 'cockpit', 'onboard', 'chase'] as const;
+/** ground: standing beside the runway; cockpit: pilot's seat or FPV camera; chase: follows behind. */
+export const VIEWS = ['ground', 'cockpit', 'chase'] as const;
 export type View = typeof VIEWS[number];
-/** The view after this one in an aircraft's list (all four by default); from one not in it, its first. */
+/** Radio screen picture-in-picture also uses the RC model's onboard camera. */
+export type CameraView = View | 'onboard';
+/** The view after this one in an aircraft's list (all three by default); from one not in it, its first. */
 export const nextView = (view: View, views: readonly View[] = VIEWS) => views[(views.indexOf(view) + 1) % views.length];
 
 /** Layer of meshes only seen from the cockpit view. Babylon's default masks leave it out. */
@@ -49,7 +51,7 @@ export const PILOT = new Vector3(0, 1.7, 0);
  * Field of view in radians: the view's own value plus the player's change. Vertical,
  * except onboard, which is horizontal (see fovMode in update).
  */
-export function fieldOfView(look: AirplaneLook | undefined, view: Exclude<FovView, 'ground'>, changeDegrees: number) {
+export function fieldOfView(look: AirplaneLook | undefined, view: Exclude<CameraView, 'ground'>, changeDegrees: number) {
   const own = { cockpit: look?.cockpit.fpv?.fov ?? 1.2, onboard: look?.onboard.fov ?? 1.3, chase: 0.9 }[view];
   return Math.max(0.2, own + changeDegrees * DEG);
 }
@@ -76,7 +78,7 @@ export interface CameraRig {
    * (look.ts): from the cockpit and onboard the head turns, behind it the chase camera goes
    * round the aircraft and up over it. The ground view always follows the aircraft.
    */
-  update(view: View, dt: number, fov: Record<FovView, number>, crashed?: boolean, look?: Look, shake?: number): void;
+  update(view: CameraView, dt: number, fov: Record<FovView, number>, crashed?: boolean, look?: Look, shake?: number): void;
   /**
    * Immersive VR (xr.ts): puts the headset's seat for this view, the place the head moves
    * from. Ground: the pilot's eyes, level, facing where the aircraft was when the view began
@@ -189,7 +191,7 @@ export function createCameraRig(
    * shake: a wing's buffet, 0..1 (core buffetOf): the views on board shake with it, up to
    * SHAKE rad, at a few uneven beats a second so it reads as buffeting, not a wobble.
    */
-  function update(view: View, dt: number, fov: Record<FovView, number>, crashed = false, turn: Look = AHEAD, shake = 0) {
+  function update(view: CameraView, dt: number, fov: Record<FovView, number>, crashed = false, turn: Look = AHEAD, shake = 0) {
     shakeTime += dt;
     if (view !== 'chase') chasing = false;
     camera.layerMask = DEFAULT_LAYERS | (view === 'cockpit' ? COCKPIT_LAYER : EXTERIOR_LAYER);
@@ -213,7 +215,7 @@ export function createCameraRig(
       camera.rotationQuaternion = camera.rotationQuaternion!.multiply(Quaternion.RotationYawPitchRoll(
         a * 0.5 * Math.sin(t * 61), a * (Math.sin(t * 53) + 0.6 * Math.sin(t * 97)) / 1.6, a * Math.sin(t * 79)));
     }
-    camera.fov = fieldOfView(aircraft, view, fov[view]);
+    camera.fov = fieldOfView(aircraft, view, view === 'onboard' ? 0 : fov[view]);
   }
 
   let seatView: View | null = null;
@@ -250,10 +252,9 @@ export function createCameraRig(
       return 1;
     }
     seatView = view;
-    const mount = view === 'cockpit' ? aircraft.cockpit : aircraft.onboard;
-    // A drone's FPV camera keeps its tilt, as goggles show it; onboard's look down was only
-    // framing for the screen, the head looks down itself.
-    const pitchDown = view === 'cockpit' ? -(aircraft.cockpit.fpv?.tilt ?? 0) : 0;
+    const mount = aircraft.cockpit;
+    // A drone's FPV camera keeps its tilt, as goggles show it.
+    const pitchDown = -(aircraft.cockpit.fpv?.tilt ?? 0);
     plane.computeWorldMatrix(true);
     Vector3.TransformCoordinatesFromFloatsToRef(mount.eye[0], mount.eye[1], mount.eye[2], plane.getWorldMatrix(), seatEye);
     node.position.copyFrom(seatEye);

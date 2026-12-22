@@ -15,7 +15,7 @@ export const FPS_LIMITS: FpsLimit[] = [0, 30, 60];
  * Views whose field of view the player can widen or narrow. The ground's follows the aircraft's
  * distance by itself: its change multiplies that (groundZoom).
  */
-export const FOV_VIEWS = ['ground', 'cockpit', 'onboard', 'chase'] as const;
+export const FOV_VIEWS = ['ground', 'cockpit', 'chase'] as const;
 export type FovView = typeof FOV_VIEWS[number];
 /** Largest field-of-view change either way, in degrees. */
 export const FOV_RANGE = 20;
@@ -161,7 +161,7 @@ export interface OsdSettings {
 
 /** Medium until the web app guesses better for the device; see platform/device.ts. */
 export const defaultGraphics = (): GraphicsSettings => ({
-  ...PRESETS.medium, season: 'summer', fpsLimit: 0, fov: { ground: 0, cockpit: 0, onboard: 0, chase: 0 }, autoPreset: true,
+  ...PRESETS.medium, season: 'summer', fpsLimit: 0, fov: { ground: 0, cockpit: 0, chase: 0 }, autoPreset: true,
 });
 
 let frameRateByDefault = false;

@@ -33,12 +33,10 @@ const emit = defineEmits<{ menu: []; reset: []; cycleAssist: [] }>();
 const viewName = (v: View) => t.views[props.fpv && v === 'cockpit' ? 'fpv' : v];
 /**
  * Each view's icon (24 × 24 strokes): FPV crosshair brackets, cockpit yoke, chase airplane from
- * behind, ground RC transmitter with screen, onboard a plane with view lines.
+ * behind, ground RC transmitter with screen.
  */
-const PLANE_VIEW = 'M12.6 10.8L5.8 20.6M2.8 15.1L9.8 14.9L12 21.5M3.4 19.8L6.6 19.4L7.4 22.6M12.6 10.8L12.7 3.8M12.6 10.8L19.1 8.3';
 const ICONS = {
   fpv: 'M8.5 5.5h-2v13h2M6.5 12H8M15.5 5.5h2v13h-2M17.5 12H16M12 9v6M9.5 12h5',
-  onboard: PLANE_VIEW,
   cockpit: 'M6.2 6.2C4.4 9 4.4 14.5 8 15.2h8c3.6-.7 3.6-6.2 1.8-9M12 15.2V20M9.5 11.5h5',
   chase: 'M14.2 15a2.2 2.2 0 1 1-4.4 0 2.2 2.2 0 1 1 4.4 0M12 12.8V5.5M8.8 10.2h6.4M9.8 15L3.2 13.4M14.2 15l6.6-1.6',
   ground: 'M8.5 3.5h7a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1zM12 9.5v2M6.5 11.5h11a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-11a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2zM9.5 16a1.2 1.2 0 1 0-2.4 0 1.2 1.2 0 1 0 2.4 0M16.9 16a1.2 1.2 0 1 0-2.4 0 1.2 1.2 0 1 0 2.4 0M11.2 16h1.6',

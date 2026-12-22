@@ -71,7 +71,7 @@ const extra = (item: PlacedOsdItem) => (item === 'race' ? { snapshot: props.race
   : item === 'radioScreen' ? { telemetry: category.value === 'airplane', units: props.osd.units, stickMode: props.stickMode } : {});
 /** Elements that belong to some views only; shown in every view while editing, to place them. */
 // In the ground view the pilot stands at the start: no arrow needed.
-const ONLY_IN: Partial<Record<OsdItem, View[]>> = { radioScreen: ['ground'], homeArrow: ['cockpit', 'onboard', 'chase'] };
+const ONLY_IN: Partial<Record<OsdItem, View[]>> = { radioScreen: ['ground'], homeArrow: ['cockpit', 'chase'] };
 const IN_LESSONS_HIDDEN: OsdItem[] = ['flightData', 'attitude'];
 const on = (item: OsdItem) => props.osd.show[item];
 const shown = (item: OsdItem) => on(item) && osdItemFor(item, category.value) && (props.editing

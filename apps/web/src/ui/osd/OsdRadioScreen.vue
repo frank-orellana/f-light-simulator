@@ -51,7 +51,7 @@ onBeforeUnmount(() => {
 <template>
   <div class="radio" :style="{ '--grown': size }">
     <div class="bezel">
-      <div ref="screen" class="screen" role="img" :aria-label="t.views.onboard" />
+      <div ref="screen" class="screen" role="img" :aria-label="t.osd.items.radioScreen" />
       <div v-if="snow > 0" class="snow" :style="{ opacity: snow }" aria-hidden="true" />
       <div v-if="sensors.length" class="tele"><span v-for="(v, i) in sensors" :key="i">{{ v }}</span></div>
     </div>

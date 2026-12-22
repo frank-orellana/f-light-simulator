@@ -33,7 +33,7 @@ test('profile sync isolates owners, retries conflicts and ignores late responses
     let latest: Profile = defaultProfile();
     store.onSynced((p: Profile) => { latest = p; });
     const local = defaultProfile();
-    local.graphics.fov.onboard = 15;
+    local.graphics.fov.chase = 15;
     local.language = 'es';
     local.controllers = { radio: { type: 'radio' } };
     let puts = 0;
@@ -52,7 +52,7 @@ test('profile sync isolates owners, retries conflicts and ignores late responses
     assert.ok(await store.setAccount('alice', local));
     assert.equal(puts, 2);
     assert.equal(latest.telemetry, false);
-    assert.equal(latest.graphics.fov.onboard, 15);
+    assert.equal(latest.graphics.fov.chase, 15);
     const pending = Promise.withResolvers<Response>();
     globalThis.fetch = () => pending.promise;
     const stale = store.syncNow(latest);
@@ -65,7 +65,7 @@ test('profile sync isolates owners, retries conflicts and ignores late responses
     assert.deepEqual(guest.controllers, {});
     assert.equal(guest.language, null);
     assert.equal(guest.telemetry, false);
-    assert.equal(guest.graphics.fov.onboard, 15);
+    assert.equal(guest.graphics.fov.chase, 15);
     globalThis.fetch = async (url, init) => {
       assert.match(String(url), /owner=bob/);
       if (!init?.body) return Response.json({ profile: null });
