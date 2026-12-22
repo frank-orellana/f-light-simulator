@@ -12,18 +12,21 @@ import { drawnLabel } from '@f-light/core/controllers/drawing';
 import type { SystemInfo } from '@f-light/core/controllers/system';
 import { t } from './i18n';
 import type { LivePad } from './livePads';
-import { ownerSource, testedHere } from './records';
+import { ownerSource, testedHere, withAction } from './records';
 import Modal from './Modal.vue';
+import ActionChip from './ActionChip.vue';
 import AddAction from './AddAction.vue';
 import Live from '@web/ui/Live.vue';
 import { usePadValues } from './padValues';
-import { actionGroup, actionGroupName, actionName, meter } from './ui';
-import type { InputName } from '@f-light/core/input';
+import { meter, type PickedAction } from './ui';
+import type { GamepadPart } from '@f-light/core/controllers/gamepadParts';
 
 const props = defineProps<{
   input: KnownInput; inputs: KnownInput[]; modelName: string;
   layout: KnownLayout | null; layoutText: string; pad?: LivePad; strayPad?: LivePad;
   sys: SystemInfo; busy: boolean;
+  /** Which part of a gamepad it is (gamepadParts). */
+  part?: GamepadPart;
   /** Where setups saved in the game put this input, when it has no channel here yet. */
   suggest?: { channel: string; installs: number };
   /** The live channel it was opened from: another input can be put on it instead. */
@@ -153,11 +156,7 @@ function saveMapping() {
 const unmap = (c: ChannelFact) => props.layout && emit('save', 'layout', { ...props.layout, channels: props.layout.channels.filter((x) => x !== c) });
 
 // --- Its default actions, shared by every layout: saved at once, as in the inputs table.
-function addAction(name: string) {
-  const i = props.input;
-  if (!name || i.actions.some((a) => a.name === name)) return;
-  emit('save', 'input', { ...i, actions: [...i.actions, { name: name as InputName, status: 'guessed', sources: [ownerSource()] }] });
-}
+const addAction = (action: PickedAction) => emit('save', 'input', withAction(props.input, action));
 const dropAction = (name: string) => emit('save', 'input', { ...props.input, actions: props.input.actions.filter((a) => a.name !== name) });
 
 // --- The control itself, shared by every layout.
@@ -285,11 +284,8 @@ function saveInput(closeAfter = false) {
         <span class="small muted help" :title="tr.controlScope">{{ ux.everyLayout }}</span>
       </div>
       <div class="row" style="gap: 4px">
-        <span v-for="a in input.actions" :key="a.name" :class="['chip', a.status]">
-          {{ actionName(a.name) }}<span v-if="actionGroup(a.name) !== 'sticks'" class="tag">{{ actionGroupName(actionGroup(a.name)) }}</span>
-          <button type="button" :aria-label="tr.removeAction(actionName(a.name))" @click="dropAction(a.name)">✕</button>
-        </span>
-        <AddAction :actions="input.actions" :label="`＋ ${tr.addAction}`" :disabled="busy" @add="addAction" />
+        <ActionChip v-for="a in input.actions" :key="a.name" :input="input" :action="a" :part="part" :disabled="busy" @change="addAction" @drop="dropAction(a.name)" />
+        <AddAction :input="input" :part="part" :label="`＋ ${tr.addAction}`" :disabled="busy" @add="addAction" />
       </div>
     </section>
 

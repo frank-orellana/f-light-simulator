@@ -135,9 +135,10 @@
 .cdb .fixed { text-decoration: line-through; opacity: 0.6; }
 
 /* Tables. */
-/* The inputs table fits its panel and scrolls with the page; where it is narrow, each input is a
-   card with its buttons in the corner. */
-.cdb .inputs-table { container-type: inline-size; }
+/* The inputs table fits its panel and scrolls up and down in it, so the drawing beside it stays in
+   view; where it is narrow, each input is a card with its buttons in the corner. */
+.cdb .inputs-table { container-type: inline-size; overflow-y: auto; max-height: max(320px, calc(100vh - 330px)); }
+.cdb .inputs-table thead th { position: sticky; top: 0; z-index: 1; background: var(--surface); box-shadow: 0 1px 0 var(--line); }
 .cdb .inputs-table td { overflow-wrap: anywhere; }
 .cdb .inputs-table .chip { overflow-wrap: normal; }
 .cdb .inputs-table .chip .tag { white-space: nowrap; }
@@ -250,6 +251,7 @@
   .cdb .page { padding: 14px 10px 60px; }
   .cdb .layout-bar select, .cdb .copy-mappings select, .cdb .search { min-width: 0; width: 100%; flex: 1 1 100%; }
   .cdb .bar { position: static; }
+  .cdb .inputs-table { max-height: none; }
 }
 .cdb .drawing svg { width: 100%; height: auto; display: block; color: var(--text); }
 .cdb .drawing .in { cursor: pointer; }

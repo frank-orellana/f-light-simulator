@@ -204,7 +204,13 @@ game's strings (`apps/web/src/i18n`) and VR board by path (`@web`). Players neve
   Connections, layouts (with the keys and ids they match), issues and the photo move, then
   the duplicate is removed. For the same fact the better status wins. Load the
   looked-up data does not bring a merged entry back. Copying another controller's inputs matches
-  them the same way and adds only what is missing.
+  them the same way and adds only what is missing. When a layout lacks
+  mappings another has, the dialog asks whether to copy them: only the gaps are filled, as
+  guessed, between layouts with the same counts of axes and buttons.
+- **Ways:** a button moves look, trim, roll, pitch, yaw, the collective and the flaps one way only,
+  so its action says which (`InputAction.way`; "Look left", "Look right"), with ⇄ to turn it round.
+  Left out, the button's place says it (`actionWay`: d-pad left is left). `mappingFromLayout` joins
+  the two buttons into one control.
 - **Drawing:** VR remotes and Xbox-style pads have a drawing of their own, from Frank's
   references (`remoteSvg.ts`, `gamepadSvg.ts` in the app), with each part's actions beside it.
 - **Guided stick setup:** with the layout read live, the layout bar's Guided stick setup runs

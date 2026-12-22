@@ -25,8 +25,9 @@ import { channelsFromProfile, profileFromLayout, type SetupChannel } from '@f-li
 import { readControllerFile } from '@f-light/core/profile';
 import { downloadController } from '@web/ui/controllerFile';
 import type { LivePad } from './livePads';
-import { appSource, layoutIdHere, newConnection, ownerSource, testedHere } from './records';
+import { appSource, layoutIdHere, newConnection, ownerSource, testedHere, withAction } from './records';
 import InputDialog from './InputDialog.vue';
+import ActionChip from './ActionChip.vue';
 import AddAction from './AddAction.vue';
 import Live from '@web/ui/Live.vue';
 import { usePadValues } from './padValues';
@@ -38,7 +39,7 @@ import IssueDialog from './IssueDialog.vue';
 import GuidedSticks from './GuidedSticks.vue';
 import MergeDialog from './MergeDialog.vue';
 import NewControllerDialog from './NewControllerDialog.vue';
-import { TYPE_ICON, actionGroup, actionGroupName, actionName, meter } from './ui';
+import { TYPE_ICON, actionGroup, actionName, actionText, layoutLabel, meter, type PickedAction } from './ui';
 
 const props = defineProps<{
   db: ControllerDb; modelId: string; pads: LivePad[]; sys: SystemInfo; busy: boolean;
@@ -58,7 +59,7 @@ const emit = defineEmits<{
   live: [pad: number | null];
   layoutHere: [pad: LivePad, connectionId: string];
   /** This controller is the same as into: inputs says which input is which. */
-  merge: [into: string, inputs: Record<string, string | null>];
+  merge: [into: string, inputs: Record<string, string | null>, mappingsFrom?: string];
   removeInputs: [ids: string[]];
   'exportPortable': [modelId: string];
   'importPortable': [text: string, modelId: string];
@@ -139,13 +140,6 @@ const guessedIn = (l: KnownLayout | null | undefined) => (l?.channels ?? []).fil
 const strayPad = computed(() => (live.value ? null
   : props.pads.find((p) => allLayouts.value.some(({ l }) => l.match.key === p.key || l.match.ids?.includes(p.id)))));
 watch(() => (live.value?.pad ?? strayPad.value)?.index ?? null, (pad) => emit('live', pad), { immediate: true });
-const layoutLabel = (l: KnownLayout, c: { kind: keyof typeof tr.connectionKinds; via?: string }) => {
-  const m = l.match;
-  const system = [m.browser, m.os, m.platform && m.platform !== 'web' ? m.platform : ''].filter(Boolean).join(' / ') || tr.anySystem;
-  const counts = m.axes === undefined && m.buttons === undefined ? tr.anyCounts : tr.countsShort(m.axes ?? 0, m.buttons ?? 0);
-  const conn = tr.connectionKinds[c.kind] + (c.via ? ` (${c.via})` : '');
-  return tr.layoutOption(conn, system, counts, tr.status[l.status]);
-};
 
 // Each channel's resting value: its recorded rest, else what it read when first seen; and when
 // it last changed. An input lights while it is away from rest or still moving.
@@ -262,16 +256,18 @@ const liveValues = computed(() => {
 /** A VR hand remote is drawn as the game's lessons draw it (remoteSvg.ts); the rest by type. */
 const remoteHand = computed(() => (model.value ? remoteHandOf(model.value.id, inputs.value) : null));
 /** An Xbox-style pad is drawn as one (gamepadSvg.ts). */
-const xboxParts = computed(() => (isXboxStyle(props.db, props.modelId) ? gamepadParts(props.db, props.modelId) : null));
+const parts = computed(() => gamepadParts(props.db, props.modelId));
+const xboxParts = computed(() => (isXboxStyle(props.db, props.modelId) ? parts.value : null));
+const actionsText = (i: KnownInput) => i.actions.map((a) => actionText(i, a, parts.value.get(i.id))).join(', ');
 const svg = computed(() => {
   if (!model.value) return '';
   const highlight = hovered.value ? new Set([...litNow.value, hovered.value]) : litNow.value;
   if (remoteHand.value) {
-    return remoteSvg(remoteHand.value, inputs.value, (i) => (i.actions.length ? i.actions.map((a) => actionName(a.name)).join(', ') : i.label),
+    return remoteSvg(remoteHand.value, inputs.value, (i) => actionsText(i) || i.label,
       { highlight, selected: selected.value });
   }
   if (xboxParts.value) {
-    return gamepadSvg(inputs.value, xboxParts.value, (i) => i.actions.map((a) => actionName(a.name)).join(', '),
+    return gamepadSvg(inputs.value, xboxParts.value, actionsText,
       { highlight, selected: selected.value, live: liveValues.value });
   }
   return controllerSvg(model.value.type, inputs.value, { highlight, selected: selected.value, live: liveValues.value, style: false });
@@ -544,10 +540,7 @@ function layoutHere(p: LivePad) {
   emit('layoutHere', p, l.connectionId);
   picked.value = layoutIdHere(l.connectionId, props.sys);
 }
-function addAction(i: KnownInput, name: string) {
-  if (!name || i.actions.some((a) => a.name === name)) return;
-  emit('save', 'input', { ...i, actions: [...i.actions, { name: name as InputName, status: 'guessed', sources: [ownerSource()] }] });
-}
+const addAction = (i: KnownInput, action: PickedAction) => emit('save', 'input', withAction(i, action));
 const dropAction = (i: KnownInput, name: string) => emit('save', 'input', { ...i, actions: i.actions.filter((a) => a.name !== name) });
 const newInput = reactive({ label: '', kind: 'button' as KnownInput['kind'] });
 function addInput() {
@@ -791,10 +784,8 @@ const sourceText = (f: { sources: { kind: string; title?: string; url?: string; 
                   <div v-if="letGoOf(i)" class="sub" :title="tr.tips.letGo">{{ letGoText(letGoOf(i)) }}</div></td>
                 <td @click.stop>
                   <div class="row" style="gap: 4px">
-                    <span v-for="a in i.actions" :key="a.name" :class="['chip', a.status]" :title="sourceText(a)">
-                      {{ actionName(a.name) }}<span v-if="actionGroup(a.name) !== 'sticks'" class="tag">{{ actionGroupName(actionGroup(a.name)) }}</span> <button type="button" :aria-label="tr.removeAction(actionName(a.name))" @click="dropAction(i, a.name)">✕</button>
-                    </span>
-                    <AddAction :actions="i.actions" label="＋" @add="addAction(i, $event)" />
+                    <ActionChip v-for="a in i.actions" :key="a.name" :input="i" :action="a" :part="parts.get(i.id)" :title="sourceText(a)" @change="addAction(i, $event)" @drop="dropAction(i, a.name)" />
+                    <AddAction :input="i" :part="parts.get(i.id)" label="＋" @add="addAction(i, $event)" />
                   </div>
                 </td>
                 <td><span :class="['pill', i.status]" :title="sourceText(i)">{{ tr.status[i.status] }}</span></td>
@@ -909,7 +900,7 @@ const sourceText = (f: { sources: { kind: string; title?: string; url?: string; 
       <div><button type="button" :title="tr.tips.addIssue" @click="editingIssue = 'new'">＋ {{ tr.addIssue }}</button></div>
       <p class="small faint">{{ ux.issuesElsewhere }}</p>
     </div>
-    <MergeDialog v-if="merging" :db="db" :model-id="modelId" :busy="busy" @done="(into, map) => emit('merge', into, map)" @close="merging = false" />
+    <MergeDialog v-if="merging" :db="db" :model-id="modelId" :busy="busy" @done="(into, map, mappingsFrom) => emit('merge', into, map, mappingsFrom)" @close="merging = false" />
     <GuidedSticks v-if="guiding && live && model" :pad="live.pad.index" :axes="live.pad.axes" :type="model.type" :channel-name="channelName"
       @done="guidedDone" @close="guiding = false" />
     <IssueDialog v-if="editingIssue" :db="db" :busy="busy" :issue="editingIssue === 'new' ? null : editingIssue" :model-id="modelId" :sys="sys"
@@ -922,7 +913,7 @@ const sourceText = (f: { sources: { kind: string; title?: string; url?: string; 
       :key="openInput.id"
       :input="openInput" :inputs="inputs" :model-name="model.name"
       :layout="shown" :layout-text="shownText" :pad="live?.pad" :stray-pad="strayPad ?? undefined"
-      :sys="sys" :busy="busy"
+      :sys="sys" :busy="busy" :part="parts.get(openInput.id)"
       :suggest="hintFor(openInput.id) ? { channel: channelName(hintFor(openInput.id)!.channel), installs: hintFor(openInput.id)!.installs } : undefined"
       @use-suggestion="hintFor(openInput.id) && useHints([hintFor(openInput.id)!])"
       @save="(k: RecordKind, r: AnyRecord) => emit('save', k, r)"

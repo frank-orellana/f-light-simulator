@@ -276,6 +276,14 @@ export const en = {
       isNew: 'No, add a new one',
       looksLike: (names: string) => `Looks like: ${names}.`,
       noSetups: 'Players connected this one but saved no setup for it, so there is no mapping to start from. Connect it and use Guided stick setup, or copy another layout.',
+      otherWay: (action: string) => `Turn round: ${action}`,
+      /** What a button does to a control it moves one way: the lower way, then the higher. */
+      actionWays: {
+        roll: ['Roll left', 'Roll right'], pitch: ['Nose down', 'Nose up'], yaw: ['Yaw left', 'Yaw right'],
+        flaps: ['Flaps up a notch', 'Flaps down a notch'], collective: ['Collective down', 'Collective up'],
+        trim: ['Trim nose down', 'Trim nose up'], lookSide: ['Look left', 'Look right'], lookUp: ['Look down', 'Look up'],
+        twistGrip: ['Twist grip: less throttle', 'Twist grip: more throttle'],
+      },
       merge: {
         open: 'Merge into…',
         tip: 'This controller is a duplicate: move its layouts, inputs and issues into another one.',
@@ -287,6 +295,11 @@ export const en = {
         inputsHelp: 'Check which input of the controller you keep each one is; two can be the same one. The layouts follow.',
         addNew: 'Add as a new input',
         shared: 'Firefox calls every Xbox-style controller "xinput", so all of them will use the setup of the controller you keep.',
+        mappings: 'Copy mappings too?',
+        keepMappings: 'No, keep each layout as it is',
+        fromLayout: (name: string, layout: string, n: number) => `From ${name}: ${layout} (fills ${n})`,
+        mappingsHelp: 'Fills only what the other layouts lack, as guessed. Mappings they have stay.',
+        mappingsFull: 'No layout lacks a mapping another one has, so there is none to copy.',
         submit: 'Merge and remove this one',
         done: 'Merged.',
       },

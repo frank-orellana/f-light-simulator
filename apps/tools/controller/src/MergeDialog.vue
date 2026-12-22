@@ -5,12 +5,14 @@ import { computed, reactive, ref, watch } from 'vue';
 import type { ControllerDb } from '@f-light/core/controllers/db';
 import { inputsOf } from '@f-light/core/controllers/match';
 import { isXboxStyle } from '@f-light/core/controllers/gamepadParts';
-import { canBeOne, isSharedModel, likelyDuplicates, matchInputs } from '@f-light/core/controllers/merge';
+import { canBeOne, isSharedModel, likelyDuplicates, matchInputs, mergeModels } from '@f-light/core/controllers/merge';
 import { t } from './i18n';
 import Modal from './Modal.vue';
+import { ownerSource } from './records';
+import { layoutLabel } from './ui';
 
 const props = defineProps<{ db: ControllerDb; modelId: string; busy: boolean }>();
-const emit = defineEmits<{ done: [into: string, inputs: Record<string, string | null>]; close: [] }>();
+const emit = defineEmits<{ done: [into: string, inputs: Record<string, string | null>, mappingsFrom?: string]; close: [] }>();
 const tr = t.controllerDb;
 const g = tr.ux.merge;
 const modal = ref<InstanceType<typeof Modal>>();
@@ -32,9 +34,26 @@ const takenBy = (id: string, self: string) => inputs.some((i) => i.id !== self &
 /** One of the two stands for every Xbox-style controller in Firefox: say what merging it means. */
 const shared = computed(() => isSharedModel(props.db, props.modelId) || (!!into.value && isSharedModel(props.db, into.value)));
 
+const chosen = () => Object.fromEntries(inputs.map((i) => [i.id, map[i.id] || null]));
+// Whether the layouts that lack a mapping get it from another: asked, with how many each would add.
+const mappingsFrom = ref('');
+watch(into, () => { mappingsFrom.value = ''; });
+const sources = computed(() => {
+  if (!into.value) return [];
+  const own = props.db.connections.filter((c) => c.modelId === props.modelId || c.modelId === into.value);
+  const channels = (list: ReturnType<typeof mergeModels>) => new Map(list.flatMap((e) => ('channels' in e.value ? [[e.value.id, e.value.channels.length] as const] : [])));
+  const plain = channels(mergeModels(props.db, props.modelId, into.value, chosen()));
+  const size = (id: string) => plain.get(id) ?? props.db.layouts.find((l) => l.id === id)?.channels.length ?? 0;
+  return own.flatMap((c) => props.db.layouts.filter((l) => l.connectionId === c.id).map((l) => {
+    const filled = channels(mergeModels(props.db, props.modelId, into.value, chosen(), { layout: l.id, note: ownerSource() }));
+    const adds = [...filled].reduce((n, [id, count]) => n + count - size(id), 0);
+    return { id: l.id, adds, text: g.fromLayout(props.db.models.find((m) => m.id === c.modelId)?.name ?? c.modelId, layoutLabel(l, c), adds) };
+  })).filter((s) => s.adds > 0);
+});
+
 function done() {
   if (!into.value) return;
-  emit('done', into.value, Object.fromEntries(inputs.map((i) => [i.id, map[i.id] || null])));
+  emit('done', into.value, chosen(), sources.value.some((s) => s.id === mappingsFrom.value) ? mappingsFrom.value : undefined);
   modal.value?.close();
 }
 </script>
@@ -49,6 +68,14 @@ function done() {
         </select>
       </label>
       <p v-if="into && shared" class="callout info small">{{ g.shared }}</p>
+      <label v-if="sources.length" class="field">{{ g.mappings }}
+        <select v-model="mappingsFrom">
+          <option value="">{{ g.keepMappings }}</option>
+          <option v-for="s in sources" :key="s.id" :value="s.id">{{ s.text }}</option>
+        </select>
+        <span class="small muted">{{ g.mappingsHelp }}</span>
+      </label>
+      <p v-else-if="into" class="small muted">{{ g.mappingsFull }}</p>
       <template v-if="into && inputs.length">
         <p class="small muted">{{ g.inputsHelp }}</p>
         <div class="fields">

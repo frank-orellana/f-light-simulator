@@ -276,6 +276,14 @@ export const es = {
       isNew: 'No, añadir uno nuevo',
       looksLike: (names: string) => `Se parece a: ${names}.`,
       noSetups: 'Los jugadores conectaron este mando, pero no guardaron ninguna configuración, así que no hay asignaciones de partida. Conéctalo y usa la configuración guiada de sticks, o copia otra distribución.',
+      otherWay: (action: string) => `Al revés: ${action}`,
+      /** Lo que hace un botón con un control que mueve en un solo sentido: hacia abajo y hacia arriba. */
+      actionWays: {
+        roll: ['Alabeo a la izquierda', 'Alabeo a la derecha'], pitch: ['Morro abajo', 'Morro arriba'], yaw: ['Guiñada a la izquierda', 'Guiñada a la derecha'],
+        flaps: ['Subir flaps un punto', 'Bajar flaps un punto'], collective: ['Bajar el colectivo', 'Subir el colectivo'],
+        trim: ['Compensar morro abajo', 'Compensar morro arriba'], lookSide: ['Mirar a la izquierda', 'Mirar a la derecha'], lookUp: ['Mirar abajo', 'Mirar arriba'],
+        twistGrip: ['Puño: menos gas', 'Puño: más gas'],
+      },
       merge: {
         open: 'Fusionar con…',
         tip: 'Este mando está duplicado: pasa sus distribuciones, entradas y problemas a otro.',
@@ -287,6 +295,11 @@ export const es = {
         inputsHelp: 'Comprueba cuál es cada una en el mando que conservas; dos pueden ser la misma. Las distribuciones las siguen.',
         addNew: 'Añadir como entrada nueva',
         shared: 'Firefox llama "xinput" a todos los mandos tipo Xbox, así que todos usarán la configuración del mando que conserves.',
+        mappings: '¿Copiar también las asignaciones?',
+        keepMappings: 'No, dejar cada distribución como está',
+        fromLayout: (name: string, layout: string, n: number) => `De ${name}: ${layout} (completa ${n})`,
+        mappingsHelp: 'Completa solo lo que falta en las otras distribuciones, como supuesto. Las asignaciones que ya tienen se quedan.',
+        mappingsFull: 'A ninguna distribución le falta una asignación que otra tenga: no hay nada que copiar.',
         submit: 'Fusionar y eliminar este',
         done: 'Fusionado.',
       },
