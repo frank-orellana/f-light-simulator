@@ -4,7 +4,7 @@ import { computed } from 'vue';
 import type { Vec3 } from '@f-light/core/math';
 import type { PartPatch } from '@f-light/core/model/edits';
 import { AIRFOILS } from '@f-light/core/aero';
-import { BOX_FACES, PART_ROLES, PART_SEEN, type BoxFace, type LoftSection, type ModelPart, type Vec2, type WingControl, type WingPart } from '@f-light/core/model/model';
+import { BOX_FACES, CONTROL_KINDS, PART_ROLES, PART_SEEN, type BoxFace, type LoftSection, type ModelPart, type Vec2, type WingControl, type WingPart } from '@f-light/core/model/model';
 import { t } from './i18n';
 import PointsField from './PointsField.vue';
 
@@ -85,7 +85,7 @@ function setCount(e: Event) {
       <label v-for="k in TURNS" :key="k">{{ tm.fields[k] }}<input type="number" step="5" :value="Math.round((part[k] ?? 0) * DEG * 100) / 100" @change="setTurn(k, $event)"></label>
     </div>
 
-    <div v-if="part.shape === 'box'" class="xyz">
+    <div v-if="part.shape === 'box' || part.shape === 'mesh'" class="xyz">
       <label v-for="a in AXES" :key="a">{{ [tm.fields.width, tm.fields.height, tm.fields.length][a] }}<input type="number" min="0" step="0.05" :value="round(part.size[a])" @change="emit('patch', { size: withAxis(part.size, a, $event) })"></label>
     </div>
     <div v-if="part.shape === 'cylinder' || part.shape === 'sphere' || part.shape === 'tube'" class="xyz">
@@ -162,6 +162,12 @@ function setCount(e: Event) {
       <select :value="part.role ?? ''" @change="emit('patch', { role: (selectValue($event) || undefined) as ModelPart['role'] })">
         <option value="">{{ tm.noRole }}</option>
         <option v-for="r in PART_ROLES" :key="r" :value="r">{{ tm.roles[r] }}</option>
+      </select>
+    </label>
+    <label :title="tm.tips.moves">{{ tm.fields.moves }}
+      <select :value="part.moves ?? ''" @change="emit('patch', { moves: (selectValue($event) || undefined) as ModelPart['moves'] })">
+        <option value="">{{ tm.movesWithNone }}</option>
+        <option v-for="k in CONTROL_KINDS" :key="k" :value="k">{{ tm.controls[k] }}</option>
       </select>
     </label>
     <label v-if="part.shape !== 'group'" :title="tm.tips.mass">{{ tm.fields.mass }}<input type="number" min="0" step="0.01" :value="part.mass" @change="emit('patch', { mass: numberOf($event) || undefined })"></label>

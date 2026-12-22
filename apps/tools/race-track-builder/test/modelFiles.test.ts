@@ -6,12 +6,12 @@ import { after, test } from 'node:test';
 import { addMaterial, newModel } from '@f-light/core/model/edits';
 import { MODEL_ID, modelToJson } from '@f-light/core/model/modelJson';
 import { ModelError } from '@f-light/core/model/model';
-import { listModels, listSurfaces, registrySource, saveModel } from '../modelFiles.ts';
+import { importedPieces, importModel, listModels, listSurfaces, registrySource, saveModel } from '../modelFiles.ts';
 
 const core = join(import.meta.dirname, '../../../../packages/core/src');
 const dir = mkdtempSync(join(tmpdir(), 'model-editor-'));
 after(() => rmSync(dir, { recursive: true, force: true }));
-const dirs = { models: join(dir, 'models'), registry: join(dir, 'models.ts'), glbs: join(dir, 'glbs'), surfaces: join(dir, 'surfaces') };
+const dirs = { models: join(dir, 'models'), registry: join(dir, 'models.ts'), glbs: join(dir, 'glbs'), surfaces: join(dir, 'surfaces'), imported: join(dir, 'imported') };
 mkdirSync(dirs.models);
 mkdirSync(dirs.surfaces);
 
@@ -45,4 +45,23 @@ test('saveModel: refuses a wrong model, another id, a near-same name and a missi
   assert.throws(() => saveModel(dirs, 'sign', modelToJson(pictured)), /wood\.png/);
   assert.deepEqual(readdirSync(dirs.models), before);
   assert.deepEqual(listSurfaces(dirs.surfaces), []);
+});
+
+test('importModel: keeps the file, gives a model that saves with its true shapes, and the credit its licence asks for', () => {
+  const glb = readFileSync(join(import.meta.dirname, '../../../web/public/models/props/footbridge.glb'));
+  const about = { origin: 'polypizza', licence: 'CC-BY-4.0', author: 'Someone', url: 'https://example.com/bridge' } as const;
+  assert.throws(() => importModel(dirs, 'bridge', glb, about), { message: 'credit' });
+  assert.throws(() => importModel(dirs, 'Slide', glb, { ...about, title: 'Bridge' }), { message: 'id' });
+  assert.throws(() => importModel(dirs, 'slide', glb, { ...about, title: 'Bridge' }), { message: 'taken' });
+  assert.throws(() => importModel(dirs, 'bridge', glb.subarray(0, 10), { ...about, title: 'Bridge' }), /not a \.glb/);
+  assert.equal(importedPieces(dirs, 'bridge.glb'), undefined);
+
+  const model = importModel(dirs, 'bridge', glb, { ...about, title: 'Bridge' });
+  assert.equal(model.source.credit, '"Bridge" by Someone (https://example.com/bridge), CC BY 4.0, changed');
+  assert.ok(!listModels(dirs.models).some((m) => (m as { id: string }).id === 'bridge'), 'not saved yet');
+  assert.ok(Object.keys(importedPieces(dirs, 'bridge.glb')!).length);
+  assert.equal(importedPieces(dirs, '../models.ts'), undefined);
+  saveModel(dirs, 'bridge', modelToJson({ ...model, placing: { surface: 'concrete' } }));
+  const { length } = readFileSync(join(dirs.glbs, 'props/bridge.glb'));
+  assert.ok(length > glb.length * 0.7, 'the shapes, not their boxes');
 });

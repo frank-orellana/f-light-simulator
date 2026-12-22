@@ -655,6 +655,7 @@ export const en = {
   raceNoAircraft: 'No aircraft fits through this track’s gates yet.',
   raceReady: (track: string, aircraft: string, map: string) => `${track} · ${aircraft} at ${map}`,
   raceTracks: {
+    'town-karting': { name: 'Northside Kart Circuit', description: 'Three laps around the hairpins north of the RC hangars. Fly under the footbridge and up over the crossover.' },
     'marshfield-tree-pylons': { name: 'Tree-line pylons', description: 'Three laps beside the runway, weaving between the nearby trees. A flying start, six pylons and two broad arches for RC planes.' },
     'town-strip-loop': { name: 'Strip loop', description: 'Three laps round the RC strip: square and wide gates, a pole, a bar and a turn back home.' },
   },

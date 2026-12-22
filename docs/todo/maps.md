@@ -45,7 +45,7 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
             - [ ] 4. Agent tools (MCP), tried on a playground slide. Then decide whether to go on.
             - [ ] Editor: open a model from an object on the map; an aircraft beside it for scale.
             - [ ] 5. Switch the Cadet to its model file (MODELS.md, "Before switching"): Frank flies
-                  both, "Cadet 140, new" beside the old one in dev builds. Importing glTF models as parts.
+                  both, "Cadet 140, new" beside the old one in dev builds.
             - [ ] 6. More models: playground, container, tunnel, ramp, furniture; stickers, painting.
       - [ ] Placing and editing map objects in the editor.
       - [ ] 3D from the start (Frank, 2026-12-21; RACING.md, "Requirements from Frank"):

@@ -3,6 +3,7 @@
 // roof, a wall), with that surface's friction. A crash is a contact hitting or sliding harder
 // than it can take, or touching water or a tree. Allocation-free per step.
 import type { AircraftState } from './flightModel.ts';
+import { REST_DEPTH } from './rigidBody.ts';
 import {
   addScaled, crossInto, dot, rotateInto, setVec, unrotateInto, vec3, type Vec3,
 } from './math.ts';
@@ -64,9 +65,6 @@ export function tricycleContacts({ span, tipY, rootY = tipY, nose, tail, gearHei
 
 /** How hard the ground pushes back: per contact, N/m and N·s/m. */
 export interface Suspension { stiffness: number; damping: number }
-
-/** How far an aircraft's springs settle when it is parked, m. */
-export const REST_DEPTH = 0.01;
 
 /** Springs that hold the mass `restDepth` deep on `wheels` wheels, damped near critically. */
 export function suspension(mass: number, wheels: number, restDepth = REST_DEPTH): Suspension {

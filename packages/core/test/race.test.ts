@@ -63,7 +63,7 @@ test('the built-in tracks parse, are on their maps, and fit their suggested airc
   assert.ok(TRACKS.length >= 1);
   const loop = findTrack('town-strip-loop')!;
   assert.equal(findMap(loop.map).id, 'town');
-  assert.deepEqual(tracksOn('town').map((t) => t.id), ['town-strip-loop']);
+  assert.deepEqual(tracksOn('town').map((t) => t.id), ['town-strip-loop', 'town-karting']);
   for (const id of loop.suggested ?? []) assert.ok(fitsTrack(findAircraft(id)!.span, loop), id);
 });
 

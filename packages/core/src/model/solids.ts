@@ -21,7 +21,7 @@ const range = (points: readonly Vec2[], k: 0 | 1): [number, number] => [Math.min
 function shapeBounds(part: ShapePart): Bounds {
   const round = (r: number, y0: number, y1: number): Bounds => ({ min: [-r, y0, -r], max: [r, y1, r] });
   switch (part.shape) {
-    case 'box': return { min: part.size.map((v) => -v / 2) as Vec3, max: part.size.map((v) => v / 2) as Vec3 };
+    case 'box': case 'mesh': return { min: part.size.map((v) => -v / 2) as Vec3, max: part.size.map((v) => v / 2) as Vec3 };
     case 'cylinder': return round(Math.max(part.radius, part.topRadius ?? 0), -part.height / 2, part.height / 2);
     case 'sphere': return round(part.radius, -part.radius, part.radius);
     case 'lathe': return round(range(part.profile, 0)[1], ...range(part.profile, 1));

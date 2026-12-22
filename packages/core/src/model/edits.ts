@@ -4,7 +4,7 @@
 import { dot, sub, type Vec3 } from '../math.ts';
 import { anglesOf, type Axes } from '../turn.ts';
 import {
-  MODEL_VERSION, type BoxPart, type CylinderPart, type GroupPart, type LathePart, type LoftPart, type Model, type ModelMaterial, type ModelPart, type PlatePart,
+  MODEL_VERSION, type BoxPart, type CylinderPart, type GroupPart, type LathePart, type LoftPart, type MeshPart, type Model, type ModelMaterial, type ModelPart, type PlatePart,
   type ShapePart, type SpherePart, type TubePart, type Vec2, type WingPart,
 } from './model.ts';
 import { THICKNESS_RATIO } from './airfoil.ts';
@@ -12,7 +12,9 @@ import { firstFrames } from './place.ts';
 
 type Own<T> = Omit<T, 'shape' | 'parts'>;
 /** Fields an edit may change; undefined removes an optional one. */
-export type PartPatch = Partial<Own<BoxPart> & Own<CylinderPart> & Own<SpherePart> & Own<TubePart> & Own<PlatePart> & Own<LathePart> & Own<WingPart> & Own<LoftPart>>;
+export type PartPatch = Partial<Own<BoxPart> & Own<CylinderPart> & Own<SpherePart> & Own<TubePart> & Own<PlatePart> & Own<LathePart> & Own<WingPart> & Own<LoftPart> & Own<MeshPart>>;
+/** The shapes the editor makes; a mesh comes from a file. */
+export type MadeShape = Exclude<ShapePart['shape'], 'mesh'>;
 
 /** To a tenth of a millimetre, and about a thousandth of a degree. */
 const metres = (v: number) => Math.round(v * 1e4) / 1e4 + 0;
@@ -67,7 +69,7 @@ export const newModel = (id: string): Model => ({
 });
 
 /** A new part of each shape, half a metre or so across, standing on the ground. */
-function freshPart(shape: ShapePart['shape'], id: string, material: string): ShapePart {
+function freshPart(shape: MadeShape, id: string, material: string): ShapePart {
   switch (shape) {
     case 'box': return { id, shape, at: [0, 0.25, 0], size: [0.5, 0.5, 0.5], material };
     case 'cylinder': return { id, shape, at: [0, 0.25, 0], radius: 0.25, height: 0.5, material };
@@ -84,7 +86,7 @@ function freshPart(shape: ShapePart['shape'], id: string, material: string): Sha
 }
 
 /** Adds a part of a shape to a group ('': the model itself), in the model's first material. */
-export function addPart(model: Model, shape: ShapePart['shape'], group = ''): { model: Model; path: string } {
+export function addPart(model: Model, shape: MadeShape, group = ''): { model: Model; path: string } {
   const id = freeId(idsIn(model, group), shape), named = Object.keys(model.materials);
   const materials = named.length ? model.materials : { grey: { colour: '#9a9da0' } };
   const part = freshPart(shape, id, named[0] ?? 'grey');
@@ -163,7 +165,7 @@ function resized(part: ModelPart, f: Vec3): ModelPart {
   const across = f[0] === 1 ? f[2] : f[2] === 1 ? f[0] : Math.sqrt(f[0] * f[2]);
   const whole = f[0] === f[1] && f[1] === f[2];
   switch (part.shape) {
-    case 'box': return { ...part, size: [size(part.size[0] * f[0]), size(part.size[1] * f[1]), size(part.size[2] * f[2])] };
+    case 'box': case 'mesh': return { ...part, size: [size(part.size[0] * f[0]), size(part.size[1] * f[1]), size(part.size[2] * f[2])] };
     case 'cylinder': return {
       ...part, radius: size(part.radius * across), height: size(part.height * f[1]),
       ...(part.topRadius ? { topRadius: size(part.topRadius * across) } : {}),

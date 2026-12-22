@@ -6,4 +6,7 @@ Pictures (`.jpg`, `.png`) that a model file's material may name as its `texture`
 - Each goes inside every model that uses it: 512 × 512 and under 200 KB is plenty.
 - Only our own or CC0 ones (ambientCG, Poly Haven). List each here with its page.
 
+Pictures named `<model>-1.png` came inside an outside model (docs/MODELS.md, "Importing models"): their
+source and licence are in that model's file.
+
 None yet.

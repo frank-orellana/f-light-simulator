@@ -1,4 +1,5 @@
 // The model editor's calls to the builder's server (modelsApi.ts).
+import type { Piece, Pieces } from '@f-light/core/model/mesh';
 import { ModelError, parseModel, type Model } from '@f-light/core/model/model';
 import { modelToJson } from '@f-light/core/model/modelJson';
 
@@ -27,6 +28,15 @@ export const loadSurfaces = async () => answer<string[]>(await fetch('/builder-a
 export const saveModel = async (model: Model) => answer<{ saved: string; new: boolean }>(await fetch(`/builder-api/models/${model.id}`, {
   method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: modelToJson(model),
 }));
+
+/** What an outside file's pieces look like. */
+export const loadPieces = async (file: string): Promise<Pieces> =>
+  new Map(Object.entries(await answer<Record<string, Piece>>(await fetch(`/builder-api/pieces/${encodeURIComponent(file)}`))));
+
+/** Hands an outside .glb to the server, which keeps it, and returns its first model file, not saved yet. */
+export const importModel = async (id: string, file: File, about: Record<string, string>) => parseModel(await answer<unknown>(
+  await fetch(`/builder-api/import/${encodeURIComponent(id)}?${new URLSearchParams(about)}`, { method: 'POST', body: file }),
+));
 
 /** Calls back when a model file changes on disk: an agent edited it, or another window saved. */
 export function onModelsChanged(changed: () => void) {

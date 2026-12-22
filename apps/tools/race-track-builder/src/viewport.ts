@@ -22,6 +22,8 @@ export type Selection = { type: 'gate' | 'slot'; id: string };
 export type GizmoMode = 'move' | 'turn';
 
 export interface ViewportEvents {
+  /** Camera heading, rounded to a degree clockwise from north. */
+  heading(degrees: number): void;
   /** A gate or slot was clicked (null: empty space); add: with Shift, to pick it along with the others. */
   select(selection: Selection | null, add: boolean): void;
   /** The selected gate or slot is being dragged (done: let go). */
@@ -69,6 +71,17 @@ export function createViewport(canvas: HTMLCanvasElement, events: ViewportEvents
   scene.attachControl(); // the gizmos' pointer events
   renderer.setFreeCamera(true, [0, 0, 0]);
   const camera = () => scene.activeCamera as ArcRotateCamera;
+  let lastHeading = -1;
+  function facing() {
+    const cam = camera();
+    return Math.atan2(cam.target.x - cam.position.x, cam.target.z - cam.position.z);
+  }
+  const compass = scene.onBeforeRenderObservable.add(() => {
+    const heading = (Math.round(facing() * 180 / Math.PI) + 360) % 360;
+    if (heading === lastHeading) return;
+    lastHeading = heading;
+    events.heading(heading);
+  });
 
   // Pick boxes: invisible (never drawn; picked by name), one per gate and slot.
   let picks: AbstractMesh[] = [];
@@ -284,15 +297,12 @@ export function createViewport(canvas: HTMLCanvasElement, events: ViewportEvents
       const t = camera().target;
       return [t.x, map ? heightAt(map, t.x, t.z) : 0, t.z];
     },
-    facing() {
-      const cam = camera();
-      const dx = cam.target.x - cam.position.x, dz = cam.target.z - cam.position.z;
-      return Math.atan2(dx, dz);
-    },
+    facing,
     groundAt(x, z) {
       return map ? heightAt(map, x, z) : 0;
     },
     dispose() {
+      compass.remove();
       canvas.removeEventListener('pointerup', onUp);
       window.removeEventListener('pointermove', onTurnMove);
       window.removeEventListener('pointerup', onTurnEnd);

@@ -29,3 +29,9 @@ export function integrate(s: AircraftState, body: Body, force: Vec3, moment: Vec
   w[2] += (moment[2] - gz) / Iz * dt;
   turnBy(s.orientation, w, dt);
 }
+
+/**
+ * How far an aircraft's springs settle when it is parked, m. Here and not in contacts.ts, which
+ * needs the world and so every built-in model: the model tools measure with this and write those.
+ */
+export const REST_DEPTH = 0.01;
