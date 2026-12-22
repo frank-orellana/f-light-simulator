@@ -3,7 +3,8 @@
 import { computed } from 'vue';
 import type { Vec3 } from '@f-light/core/math';
 import type { PartPatch } from '@f-light/core/model/edits';
-import { BOX_FACES, type BoxFace, type ModelPart, type Vec2 } from '@f-light/core/model/model';
+import { AIRFOILS } from '@f-light/core/aero';
+import { BOX_FACES, PART_ROLES, type BoxFace, type LoftSection, type ModelPart, type Vec2, type WingControl, type WingPart } from '@f-light/core/model/model';
 import { t } from './i18n';
 import PointsField from './PointsField.vue';
 
@@ -53,6 +54,15 @@ function setFace(face: BoxFace, name: string) {
   if (!name) delete faces[face];
   emit('patch', { faces: Object.keys(faces).length ? faces : undefined });
 }
+/** A wing's lengths, and what an empty optional one means. */
+const WING = [['span', 0.05], ['chord', 0.01], ['tipChord', 0.01], ['sweep', 0.01], ['thicknessRatio', 0.01]] as const;
+const wingDefault = (w: WingPart, key: typeof WING[number][0]) => ({ span: '', chord: '', tipChord: String(round(w.chord)), sweep: '0', thicknessRatio: '0.12' })[key];
+function setControl(controls: readonly WingControl[], i: number, change: Partial<WingControl>) {
+  emit('patch', { controls: controls.map((c, k) => (k === i ? { ...c, ...change } : c)) });
+}
+/** A loft's sections as rows of numbers, and back. */
+const sectionRows = (sections: readonly LoftSection[]) => sections.map((s) => [s.z, s.width, s.height, s.y ?? 0, s.round ?? 0.5]);
+const toSections = (rows: number[][]): LoftSection[] => rows.map(([z, width, height, y, r]) => ({ z, width, height, ...(y ? { y } : {}), ...(r === 0.5 ? {} : { round: r }) }));
 function setCount(e: Event) {
   const count = numberOf(e) ?? 1;
   emit('patch', { repeat: count > 1 ? { count, step: props.part.repeat?.step ?? [0.5, 0, 0] } : undefined });
@@ -92,6 +102,23 @@ function setCount(e: Event) {
     </template>
     <PointsField v-if="part.shape === 'lathe'" :label="tm.fields.profile" :points="part.profile" :least="3" @change="emit('patch', { profile: $event as Vec2[] })" />
 
+    <template v-if="part.shape === 'wing'">
+      <div class="pairs">
+        <label v-for="[k, step] in WING" :key="k" :title="tm.tips[k]">{{ tm.fields[k] }}<input type="number" :step="step" :value="part[k]" :placeholder="wingDefault(part, k)" @change="emit('patch', { [k]: numberOf($event) })"></label>
+      </div>
+      <label :title="tm.tips.airfoil">{{ tm.fields.airfoil }}
+        <select :value="part.airfoil" @change="emit('patch', { airfoil: selectValue($event) as WingPart['airfoil'] })"><option v-for="(_, k) in AIRFOILS" :key="k" :value="k">{{ tm.airfoils[k] }}</option></select>
+      </label>
+      <template v-for="(c, i) in part.controls" :key="c.kind">
+        <span class="hint">{{ tm.controls[c.kind] }}</span>
+        <div class="pairs">
+          <label v-for="k in (['from', 'to', 'chord'] as const)" :key="k" :title="tm.tips.control[k]">{{ tm.controlFields[k] }}<input type="number" min="0" max="100" step="5" :value="Math.round(c[k] * 1000) / 10" @change="setControl(part.controls!, i, { [k]: (numberOf($event) ?? 0) / 100 })"></label>
+          <label :title="tm.tips.control.throw">{{ tm.controlFields.throw }}<input type="number" min="0" step="1" :value="Math.round(c.throw * DEG * 10) / 10" @change="setControl(part.controls!, i, { throw: Math.round((numberOf($event) ?? 0) / DEG * 1e5) / 1e5 })"></label>
+        </div>
+      </template>
+    </template>
+    <PointsField v-if="part.shape === 'loft'" :label="tm.fields.sections" :points="sectionRows(part.sections)" :least="2" @change="emit('patch', { sections: toSections($event) })" />
+
     <div v-if="part.shape !== 'group'" :title="tm.tips.material">
       <span class="hint">{{ tm.fields.material }}</span>
       <div v-for="(m, i) in painted" :key="i" class="xyz row">
@@ -130,6 +157,14 @@ function setCount(e: Event) {
       </select>
     </label>
     <label class="check" :title="tm.tips.solid"><input type="checkbox" :checked="part.solid" @change="emit('patch', { solid: ($event.target as HTMLInputElement).checked || undefined })">{{ tm.fields.solid }}</label>
+
+    <label :title="tm.tips.role">{{ tm.fields.role }}
+      <select :value="part.role ?? ''" @change="emit('patch', { role: (selectValue($event) || undefined) as ModelPart['role'] })">
+        <option value="">{{ tm.noRole }}</option>
+        <option v-for="r in PART_ROLES" :key="r" :value="r">{{ tm.roles[r] }}</option>
+      </select>
+    </label>
+    <label v-if="part.shape !== 'group'" :title="tm.tips.mass">{{ tm.fields.mass }}<input type="number" min="0" step="0.01" :value="part.mass" @change="emit('patch', { mass: numberOf($event) || undefined })"></label>
 
     <div class="buttons">
       <button :title="tm.tips.copyName" @click="emit('do', 'copyName')">{{ tm.copyName }}</button>

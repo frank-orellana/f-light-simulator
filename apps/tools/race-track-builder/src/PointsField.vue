@@ -25,7 +25,7 @@ function add(i: number) {
 <template>
   <div class="points">
     <span class="hint">{{ label }}</span>
-    <div v-for="(p, i) in points" :key="i" class="xyz">
+    <div v-for="(p, i) in points" :key="i" class="xyz" :class="{ many: p.length > 3 }">
       <input v-for="(v, axis) in p" :key="axis" type="number" step="0.01" :value="v" :aria-label="`${label} ${i + 1}`" @change="set(i, axis, $event)">
       <button :title="tm.tips.addPoint" @click="add(i)">+</button>
       <button :title="tm.tips.removePoint" :disabled="points.length <= least" @click="emit('change', copy().filter((_, k) => k !== i))">✕</button>
@@ -37,4 +37,9 @@ function add(i: number) {
 <style scoped>
 .points { margin-bottom: 8px; }
 .xyz { margin-top: 3px; }
+/* Five numbers in a row still show their digits. */
+.many { gap: 2px; }
+.many input { padding: 4px 2px; font-size: 11px; appearance: textfield; }
+.many input::-webkit-inner-spin-button { display: none; }
+.many button { padding: 4px 5px; }
 </style>

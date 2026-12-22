@@ -8,6 +8,7 @@ import { History } from '@f-light/core/editor/history';
 import {
   addPart, duplicatePart, groupPart, newModel, partAt, partPaths, posePart, removePart, resizePart, updatePart, type PartPatch,
 } from '@f-light/core/model/edits';
+import { measureAirplane } from '@f-light/core/model/aircraft';
 import { modelMeshes, type Detail } from '@f-light/core/model/mesh';
 import { ModelError, parseModel, type Model, type ModelPlacing, type ShapePart } from '@f-light/core/model/model';
 import { MODEL_ID, modelToJson } from '@f-light/core/model/modelJson';
@@ -22,7 +23,7 @@ setLanguage(null);
 const tm = computed(() => t.model);
 const tb = computed(() => t.builder);
 
-const SHAPES: ShapePart['shape'][] = ['box', 'cylinder', 'sphere', 'tube', 'plate', 'lathe'];
+const SHAPES: ShapePart['shape'][] = ['box', 'cylinder', 'sphere', 'tube', 'plate', 'lathe', 'wing', 'loft'];
 const canvas = ref<HTMLCanvasElement>();
 let view: ModelView | undefined;
 
@@ -56,6 +57,28 @@ const size = computed(() => {
   const { min, max } = modelBounds(model.value);
   const [x, y, z] = [0, 1, 2].map((i) => (Math.round((max[i] - min[i]) * 100) / 100).toLocaleString());
   return tm.value.size(x, y, z);
+});
+
+/** What the aircraft measures, or what it still needs. */
+const flight = computed(() => {
+  if (!model.value.aircraft) return undefined;
+  const show = (v: number, digits: number) => v.toLocaleString(undefined, { maximumFractionDigits: digits });
+  try {
+    const { mass, wing, stabiliser, body } = measureAirplane(model.value), area = wing.span * wing.chord;
+    return {
+      lines: [
+        tm.value.flight.mass(show(mass, 2)),
+        tm.value.flight.wing(show(wing.span, 2), show(area, 3)),
+        tm.value.flight.loading(show(mass / area, 1)),
+        // Behind the leading edge, as a kit's plan gives it.
+        tm.value.flight.balance(show((0.25 - wing.at[2] / wing.chord) * 100, 0)),
+        tm.value.flight.tail(show(wing.at[2] - stabiliser.at[2], 2)),
+        tm.value.flight.length(show((body.ends?.[0] ?? 0) - (body.ends?.[1] ?? 0), 2)),
+      ],
+    };
+  } catch (e) {
+    return { problem: tm.value.flight.missing(textOf(e)) };
+  }
 });
 
 // ---- Edits ----
@@ -323,6 +346,11 @@ onBeforeUnmount(() => {
         </ul>
       </section>
       <MaterialsPanel :key="`${model.id} ${refused}`" :model="model" :surfaces="surfaces" @preview="preview" @change="edit" />
+      <section v-if="flight" :title="tm.tips.flight">
+        <h2>{{ tm.flight.title }}</h2>
+        <p v-if="flight.problem" class="hint">{{ flight.problem }}</p>
+        <div v-for="line in flight.lines" :key="line">{{ line }}</div>
+      </section>
       <section>
         <h2>{{ tm.onMaps }}</h2>
         <label>{{ tm.surface }}
