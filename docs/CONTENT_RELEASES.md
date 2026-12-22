@@ -1,0 +1,103 @@
+# Content releases and editor handoff
+
+Editors save work as often as needed. A release selects a reviewed snapshot. Packaging decides
+which released bytes go into a build. A commit, a local release and a public deployment are
+different actions. There is no production content service yet.
+
+## Editor journey and design
+
+Keep the existing compact builder toolbar, Geodata step panels and their respective tooltip
+patterns. Every new control, option, status and disabled action needs explanatory text in EN
+and ES, including what changes, what stays local and how to unblock it. Use accessible labels,
+keyboard focus and touch help. Keep IDs, storage paths and dependency resolution out of the
+normal workflow. Preserve undo and warn before losing unsaved edits.
+
+1. Open the latest working copy. Show Draft, Released or Unpublished changes separately from
+   unsaved edits. Save draft (Ctrl+S) even during layout work. Never register a draft in game
+   data, the public directory, the download index or the service worker. Compare revisions
+   before writes. On conflict allow export and reload, never silently overwrite.
+2. Test Fly uses the current editor state, including unsaved changes. Keep the dev-only test
+   path and exclusion from records, ghosts and telemetry. Later add Show drafts to the dev
+   game and a preview selector for Race, Free flight and Released. Test from another checkout
+   using the builder's exact snapshot and dependencies, never its game server's latest draft.
+3. Place an object with one choice, Always on this map or Only during this race. Remember the
+   last choice per project, show the active scope and allow bulk changes. A move between scopes
+   is one undoable edit. Layer toggles for base, map objects, race objects, gates, line and
+   waypoints affect the viewport only. Geodata's Edit scenery opens the builder at that place.
+4. Review release opens a common page from either editor, filtered to the current item.
+   Show type, place, released and draft revisions, destination, changes, dependencies, licence
+   blockers, download delta and per-target totals. Allow map-only publication while a race
+   remains unfinished. Require confirmation of the exact changed set, including updates pulled
+   in by dependencies. Do not silently publish unrelated drafts. Show rollback and archive
+   separately. Archive hides discovery while retaining dependencies of existing releases.
+
+## Ownership and data boundaries
+
+- Geodata builds the base (imagery, terrain, generated buildings, trees and water). Keep its
+  large outputs in F_LIGHT_DATA, never Git. Preserve place schema and index coordination,
+  sources, credits, ODbL separation, shippable and bundleIn. Fictional bases use the same
+  identity convention, including town. Do not make terrain depend on any course.
+- Permanent scenery is an independently versioned overlay keyed by place. Town asphalt, kerbs,
+  pits and bridges stay visible during training, free flight and all races. Never bake edits
+  into regenerated tiles. Store stable object IDs, coordinate frame and vertical reference
+  (absolute or ground-relative). Reproject through the place anchor on rebuild. Flag terrain,
+  collision and missing anchor changes for revalidation. Imagery alone should not force a race
+  revision. Use a compatible coordinate/geometry revision for base dependencies.
+- A race references a place, required map scenery and optional private scenery. Gates, start
+  slots, rules and guide waypoints stay course data. Race props load only for the active
+  course. Compose objects once for rendering, collision, checker and start placement. Never
+  mutate a cached base. On exit, switch or retry restore the right set. Replacements need a
+  stable target ID and must remove both original mesh and collider. Defer generated replacements
+  until Geodata provides stable identifiers. Detail presets may simplify meshes independently
+  of delivery, preserving competitive collision.
+- Keep authored JSON in Git outside runtime imports until released. Saving locally does not
+  sync machines. Commit/pull draft files to share today. Later provide a shared revision store
+  for remote collaboration and large assets. Model editor currently writes live models, so
+  isolate model drafts before sharing draft references. No automatic Git push from the editor.
+
+## Release contract and migration
+
+Use typed keys (place, map scenery, race, race scenery, asset), content revision, required
+dependency revisions, bytes, integrity digest, sources, credits, distribution eligibility and
+bundleIn. Keep schema version separate from content revision and competitive revision. Change
+the latter for gates, rules, start or collision changes affecting results. Preserve boards for
+cosmetic changes. Classify ambiguous changes in review. Seed existing tracks and Town scenery
+from the current checked-in files. Treat them as the baseline. Rebuild generated outputs in one
+format migration, without parallel legacy readers.
+
+Resolve the complete graph before mutation. Reject missing/incompatible versions, cycles,
+duplicate keys, unlicensed dependencies, invalid tracks, unsupported targets and over-budget
+bundles. Count shared assets once. Use Geodata's six targets and budgets. For each bundled race
+include every offline requirement and show inferred additions to the reviewer. Empty bundleIn
+means download only unless needed by another bundle. Never infer permission from a target.
+Pin the reviewed revisions, recheck on apply and publish all dependencies before atomically
+switching one catalogue pointer. Keep previous immutable manifests for rollback. A failed
+upload or stale review leaves the previous catalogue intact.
+
+Development, staging and production have separate indexes. Geodata Online currently changes
+the dev index only. Production needs authenticated upload to R2 and CDN delivery. Download
+missing dependencies, verify before activation, cache by digest, allow offline pinning and
+evict only unreferenced unpinned data. Show required size before download. Web bundling means
+offline precache. Test cold install, interrupted download, cached update and offline restart.
+
+## Work packages and acceptance tests
+
+Use separate changes for each item. Check current implementation notes below before starting.
+
+1. Builder storage and review. Exercise a new course, an incomplete circuit, edits to an
+   existing course, stale tabs, reopen, Test Fly and explicit promotion in temporary folders.
+2. Shared planner in core. Use real PlaceIndex entries and synthetic race dependencies.
+   Exercise shared assets, cycles, blocked licences, version conflicts and target budgets.
+3. Scenery runtime. Extend the map object data and test-run payload together. Test Town and
+   a rebuilt real place across race A, race B, training and free flight. Benchmark and inspect.
+4. Editor work suitable for separate handoff after the data contract lands. Add layer controls,
+   scope selector, point editing, bulk moves, preview mode and the Geodata shortcut. Follow
+   docs/RACING.md and apps/tools/geodata/design. Verify both languages and narrow screens.
+5. Shared review page and local catalogue writer. Replace track-only promotion with the shared
+   transaction. Reuse Geodata Release styling, source checklist and target picker. Add stale
+   dependency and failed-write tests. Include model drafts and translated course names.
+6. Game and packaging. Consume the same plan in places:bundle, web precache and native builds.
+   Add dev draft discovery and record isolation tests. Split downloadable assets out of static
+   imports. Verify install and cache behavior on each target before enabling it.
+7. Hosting and operations. Add staged indexes, authenticated publish, rollback, archive,
+   auditing and shared drafts. Test concurrent publication and rollback with cached clients.
