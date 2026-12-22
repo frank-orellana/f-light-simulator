@@ -299,6 +299,21 @@ unchanged. The 0.01–0.65% that differs is one-pixel edges along the far tree l
 runway. The cockpit
 draws 1.5k more triangles: a merged part is drawn whole when any of it is on screen.
 
+### VR remotes (22 December 2026)
+
+What the two hand remotes' models cost on a Quest 3 (browser 158, 72 Hz), in VR, parked in the
+Ground view: 12 meshes, 8,940 triangles. The headset was not worn and its controllers asleep, so
+the same models were loaded in front of the head, on and off in turn, 4 stretches of 3 s each:
+
+| Preset | CPU ms, on → off | GPU ms, on → off | fps, on → off |
+| --- | ---: | ---: | ---: |
+| Low | 7.77 → 7.41 | 2.94 → 2.70 | 70.9 → 71.6 |
+| Medium | 8.56 → 8.39 | 5.13 → 4.83 | 68.7 → 67.7 |
+
+Small: 2-5 % of the script's time, no frame rate beyond the noise. So only Low leaves them out,
+and only in flight: lessons, menus, the guide and a held grip still show them. Not counted: moving
+their buttons and sticks each frame, which the loaded copies did not do.
+
 ### Measured so far
 
 **2026-12-15, evening (60a723c): trees cropped and dropped out of range, scenery built once.**

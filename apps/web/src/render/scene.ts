@@ -115,6 +115,8 @@ export interface Renderer {
   recentreVr(): void;
   /** In VR: the readouts, alert and menu to show (xrPanels.ts), from the next frame drawn. */
   setVrPanels(frame: VrPanelsFrame): void;
+  /** In VR: whether the remotes' models are drawn (one whose grip is held always is: it aims at a board). */
+  setVrRemotes(shown: boolean): void;
   /** In VR: the hand carrying a board, as last drawn; null when none. */
   vrCarrying(): XRHandedness | null;
   /** In VR: whether the player has moved a board, and all of them back to their own places. */
@@ -542,6 +544,7 @@ export function startRenderer(
   let vrPanelsFrame: VrPanelsFrame = { rows: [] };
   let vrInput: WebXRInput | null = null;
   let vrPointed: number | null = null;
+  let vrRemotesShown = true;
   /** The eyes in the world; never lower than this over the ground, m at the player's full size. */
   const vrEye = new Vector3();
   const VR_EYE_FLOOR = 0.1;
@@ -774,7 +777,9 @@ export function startRenderer(
         const floor = raceGround(vrEye.x, vrEye.z) + VR_EYE_FLOOR * scale;
         if (vrEye.y < floor) vrSeat.position.y += floor - vrEye.y;
         const remotes = vrInput?.controllers ?? [];
+        const gripped = (remote: (typeof remotes)[number]) => (remote.inputSource.gamepad?.buttons[XR_GRIP]?.value ?? 0) > 0.5;
         remotes.forEach((remote, i) => {
+          remote.motionController?.rootMesh?.setEnabled(vrRemotesShown || gripped(remote)); // no model till it is loaded
           const ray = vrRays[i] ??= new Ray(Vector3.Zero(), Vector3.Forward());
           remote.getWorldPointerRayToRef(ray);
           ray.direction.normalize();
@@ -788,7 +793,7 @@ export function startRenderer(
           focus = { yaw: Math.atan2(vrFocus.x, vrFocus.z), pitch: Math.atan2(vrFocus.y, Math.hypot(vrFocus.x, vrFocus.z)) };
         }
         vrPointed = vrPanels?.update(vrPanelsFrame, scale, vr.position, vr.rotationQuaternion.toEulerAngles().y, vrRays.slice(0, remotes.length),
-          remotes.map((remote) => (remote.inputSource.gamepad?.buttons[XR_GRIP]?.value ?? 0) > 0.5), focus) ?? null;
+          remotes.map(gripped), focus) ?? null;
         // Near enough for the boards, which shrink with the player (0.5 m ahead at full size).
         vr.minZ = Math.min(main.camera.minZ, VR_NEAR * scale);
         vr.maxZ = main.camera.maxZ;
@@ -900,6 +905,9 @@ export function startRenderer(
     },
     setVrPanels(frame) {
       vrPanelsFrame = frame;
+    },
+    setVrRemotes(shown) {
+      vrRemotesShown = shown;
     },
     vrCarrying() {
       const ray = vrPanels?.carrying() ?? null;

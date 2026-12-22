@@ -635,6 +635,9 @@ function vrRadio(): VrRadio | undefined {
 function stepVrPanels(input: Controls) {
   if (!renderer) return;
   noteVrController();
+  // On Low the remotes are not drawn in flight, for a few draws less (docs/PERFORMANCE.md, "VR remotes");
+  // a lesson always shows them, and so does a menu or the guide, which they point at.
+  renderer.setVrRemotes(presetOf(profile.value.graphics) !== 'low' || !!trainingSnapshot.value || vrGuideOpen.value || vrItems().length > 0);
   if (vrGuideOpen.value) {
     const pulled = vrChoosePressed(input);
     showVrPadTip(); // counted from when the guide closes
