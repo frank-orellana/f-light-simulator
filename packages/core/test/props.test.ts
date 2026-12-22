@@ -204,6 +204,32 @@ test('roadBoxes: a road that widens is solid as far as it is drawn, and no farth
   assert.ok(sampleRibbon(road).outside > 0);
 });
 
+test('roadBoxes: a stretch whose width changes lies along its edges: a few boxes, not one a metre', () => {
+  // 8 m narrowing to 4 m over 30 m: each half lies along its own edge (138 boxes before).
+  const narrowing = piece([[0, 0, 0], [0, 0, 30]]);
+  narrowing.points[0].width = 8;
+  narrowing.points[1].width = 4;
+  assert.ok(roadBoxes(narrowing, kart).length <= 12, `${roadBoxes(narrowing, kart).length} boxes`);
+  assert.ok(sampleRibbon(narrowing).outside > 0);
+  // A pit lane widening by 2 m over 60 m: one box per half (16 before).
+  const pits = piece([[-30, 0.05, -14], [30, 0.05, -14]]);
+  pits.points[0].width = 4;
+  pits.points[1].width = 6;
+  assert.ok(roadBoxes(pits, kart).length <= 2, `${roadBoxes(pits, kart).length} boxes`);
+  sampleRibbon(pits);
+  // Five stretches whose width and bank change, as a karting circuit's may (660 boxes before).
+  const circuit = piece([[0, 0, 0], [0, 0, 30], [20, 1, 50], [50, 2, 50], [70, 2, 20], [70, 0, 0]]);
+  [[], [10, 0.1], [7, -0.08], [12, 0.12], [8], [6, -0.1]].forEach(([width, bank], k) => Object.assign(circuit.points[k], width ? { width } : {}, bank ? { bank } : {}));
+  assert.ok(roadBoxes(circuit, kart).length < 200, `${roadBoxes(circuit, kart).length} boxes`);
+  const { inside, outside } = sampleRibbon(circuit);
+  assert.ok(inside > 100 && outside > 20);
+  // The overpass sketch's two roads: 326 boxes before.
+  const file = parseMapObjects(sketch());
+  const roads = objectBoxes(file).filter((b) => file.roads.some((r) => r.id === b.of));
+  assert.ok(roads.length < 250, `${roads.length} boxes`);
+  sampleRibbon(file.roads.find((r) => r.kind === 'kartTrack') as RoadPiece);
+});
+
 test('roadBoxes: a bank that changes along a stretch, up a ramp, matches the ribbon on both sides', () => {
   const banked = piece([[0, 5, 0], [0, 5, 20]]);
   banked.points[1].bank = 0.4;
