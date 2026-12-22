@@ -8,6 +8,7 @@ import { AIRCRAFT_CATEGORIES, findAircraft, type AircraftCategory } from '@f-lig
 import { t } from '../../i18n';
 import Dropdown from '../Dropdown.vue';
 import { status } from '../live';
+import Live from '../Live.vue';
 import type { AssistLevel } from '@f-light/core/assist';
 import { RACE_LIFT, placementAt, placementOf, placementStyle, useCanRotate, useOrientation } from './layout';
 import OsdRace from './OsdRace.vue';
@@ -37,8 +38,9 @@ import type { CrashRule } from '@f-light/core/race/track';
 const props = defineProps<{
   osd: OsdSettings; aircraft: string; editing: boolean; view: View; hideCrash?: boolean; raceCrash?: CrashRule; lesson?: boolean;
   leaving?: boolean;
-  /** The race being flown (its info is shown only then), and the stored personal best lap. */
-  race?: RaceSnapshot; racePb?: number;
+  /** Reads the race being flown, new every frame, so only inside <Live> (its info is shown only
+   *  then), and the stored personal best lap. */
+  race?: () => RaceSnapshot | null; racePb?: number;
   /** The pilot's transmitter mode, for the radio screen's gimbals. */
   stickMode?: StickMode;
 }>();
@@ -66,7 +68,7 @@ const SAMPLE_RACE: RaceSnapshot = {
   nextGate: null, afterGate: null, nextStep: -1, afterStep: -1, missed: false, lapTime: 12.1, lapClock: 12.1,
   lastLap: 30.2, bestLap: 30.2, delta: null, penalties: 0, position: 1, pilots: 1,
 };
-const extra = (item: PlacedOsdItem) => (item === 'race' ? { snapshot: props.race ?? SAMPLE_RACE, pb: props.racePb }
+const extra = (item: PlacedOsdItem) => (item === 'race' ? { snapshot: props.race?.() ?? SAMPLE_RACE, pb: props.racePb }
   : item === 'controls' ? { yoke: !!spec.value?.flight?.look.cockpit.cabin }
   : item === 'droneOsd' ? { scale: scaleOf(item), name: t.aircraft[props.aircraft as keyof typeof t.aircraft]?.name }
   : item === 'radioScreen' ? { telemetry: category.value === 'airplane', units: props.osd.units, stickMode: props.stickMode } : {});
@@ -158,14 +160,14 @@ function drop() {
 
 <template>
   <div ref="area" class="osd" :class="{ editing }">
-    <OsdHomeArrow v-if="(race ? !!race.nextGate : shown('homeArrow')) && !editing" :race="!!race" :missed="race?.missed" />
+    <Live><OsdHomeArrow v-if="(race ? !!race()?.nextGate : shown('homeArrow')) && !editing" :race="!!race" :missed="race?.()?.missed" /></Live>
     <template v-for="item in PLACED_OSD_ITEMS" :key="item">
       <div
         v-if="shown(item)" class="item" :class="[item, { selected: editing && selected === item }]"
         :style="itemStyle(item)"
         @pointerdown="pick(item, $event)" @pointermove="drag" @pointerup="drop" @pointercancel="drop"
       >
-        <component :is="ELEMENTS[item]" :osd="osd" v-bind="extra(item)" />
+        <Live><component :is="ELEMENTS[item]" :osd="osd" v-bind="extra(item)" /></Live>
       </div>
     </template>
     <div v-if="status.crashed && !editing && !hideCrash" class="crash" role="alert">

@@ -5,6 +5,8 @@ import type { TrainingSnapshot } from '@f-light/core/training';
 import { t } from '../i18n';
 import { trainingCopy, type TrainingInputKind } from './trainingCopy';
 
+defineOptions({ live: true }); // follows every frame, as it should (dev/renderGuard.ts)
+
 const props = defineProps<{
   snapshot: TrainingSnapshot;
   inputKind: TrainingInputKind;

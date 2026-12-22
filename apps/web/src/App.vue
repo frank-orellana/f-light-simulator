@@ -82,6 +82,7 @@ import { browserAdvice } from './ui/browserAdvice';
 import { knownFor } from './input/knownControllers';
 import ControllerConnect from './ui/ControllerConnect.vue';
 import ControllerStatus from './ui/ControllerStatus.vue';
+import Live from './ui/Live.vue';
 import Osd from './ui/osd/Osd.vue';
 import DebugPanel from './ui/DebugPanel.vue';
 import SettingsScreen, { type SettingsTab } from './ui/SettingsScreen.vue';
@@ -232,11 +233,18 @@ const trainingInputKind = computed<TrainingInputKind>(() => {
   if (radioActive.value) return padConfig.value?.type ?? pad.value?.info.type ?? 'gamepad';
   return onComputer.value ? 'keyboard' : 'touch';
 });
+/** A value worked out every frame that seldom changes: the same object until it does, so what shows it can rest. */
+function steady<T>(get: () => T) {
+  return computed<T>((old) => {
+    const now = get();
+    return old !== undefined && JSON.stringify(old) === JSON.stringify(now) ? old : now;
+  });
+}
 /**
  * The running step's controls to show: its control, then any it uses beside it (a turn's rudder);
  * with none, the live steering cue's stick move (the rings), unless stick help is off.
  */
-const trainingStickHints = computed(() => {
+const trainingStickHints = steady(() => {
   const s = trainingSnapshot.value;
   if (s?.phase !== 'running') return [];
   if (s.controlHint) return [s.controlHint, ...s.alsoHints];
@@ -753,7 +761,11 @@ async function restoreAccount() {
 }
 
 let trainingRunner: TrainingRunner | null = null;
+// The lesson's, the race's and the mission's snapshots are new every frame: in the template read
+// them only inside <Live>, else the whole page renders every frame; what seldom changes is below.
 const trainingSnapshot = ref<TrainingSnapshot | null>(null);
+const inLesson = computed(() => !!trainingSnapshot.value);
+const steerCue = steady(() => trainingSnapshot.value?.steerCue ?? null);
 // The pause menu opened: a lesson's step teaching it passes ("Your controller").
 watch(flying, (now) => { if (!now) trainingRunner?.notePause(); });
 /** A lesson's step is showing where pause is ("Your controller"): the Menu button and its key light up. */
@@ -958,6 +970,8 @@ const RACE_CRASH_DELAY = 2;
 let raceRunner: RaceRunner | null = null;
 const raceSnapshot = ref<RaceSnapshot | null>(null);
 const raceDone = computed(() => raceSnapshot.value?.phase === 'finished');
+const inRace = computed(() => !!raceSnapshot.value);
+const raceNow = () => raceSnapshot.value;
 /**
  * A race just started: held (the countdown too) behind a loading screen until the scene is
  * built around the start and the frame rate has settled there: RACE_SETTLED smooth frames in a
@@ -1171,6 +1185,7 @@ function restartRace() {
 let missionRunner: MissionRunner | null = null;
 let detachMission: (() => void) | null = null;
 const missionSnapshot = ref<MissionSnapshot | null>(null);
+const inMission = computed(() => !!missionSnapshot.value);
 const missionId = computed(() => missionRunner?.mission.id ?? '');
 const missionDone = computed(() => !!missionSnapshot.value && missionSnapshot.value.phase !== 'flying');
 
@@ -2461,7 +2476,7 @@ onErrorCaptured((_err, instance) => {
 
   <InGameMenu
     v-if="flying && !previewSlug" v-model:view="view" v-model:speed="speed"
-    :speeds="SPEEDS" :fpv="flownFpv" :views="flownViews" :training="!!trainingSnapshot" :race="!!raceSnapshot" :mission="!!missionSnapshot"
+    :speeds="SPEEDS" :fpv="flownFpv" :views="flownViews" :training="inLesson" :race="inRace" :mission="inMission"
     :beckon="showingPause" :assist="flownLevel" :assist-by-switch="status.assistBySwitch"
     @menu="flying = false" @reset="reset" @cycle-assist="cycleAssist"
   />
@@ -2470,8 +2485,8 @@ onErrorCaptured((_err, instance) => {
 
   <Osd
     v-if="(flying && !previewSlug) || editingLayout" :osd="osdShown" :aircraft="osdAircraft" :editing="editingLayout" :view="view"
-    :hide-crash="!!trainingSnapshot || !!missionSnapshot" :race-crash="raceCrash" :lesson="!!trainingSnapshot"
-    :leaving="leavingLayout" :race="raceSnapshot && !raceDone ? raceSnapshot : undefined" :race-pb="racePb?.bestLap"
+    :hide-crash="inLesson || inMission" :race-crash="raceCrash" :lesson="inLesson"
+    :leaving="leavingLayout" :race="inRace && !raceDone ? raceNow : undefined" :race-pb="racePb?.bestLap"
     :stick-mode="profile.stickMode"
     @move="moveOsdItem" @scale="scaleOsdItem" @reset="resetOsdLayout" @done="finishLayout"
     @category="layoutPick = $event"
@@ -2491,24 +2506,24 @@ onErrorCaptured((_err, instance) => {
     </button>
   </div>
 
-  <TrainingHud
+  <Live><TrainingHud
     v-if="flying && trainingSnapshot" :snapshot="trainingSnapshot"
     :input-kind="trainingInputKind" :stick-mode="profile.stickMode"
     @retry-step="retryTrainingStep" @restart-lesson="replayLesson" @skip-step="skipTrainingStep"
-  />
-  <TrainingSummary
+  /></Live>
+  <Live><TrainingSummary
     v-if="flying && trainingSnapshot?.phase === 'lesson_complete'"
     :snapshot="trainingSnapshot" :unlocked="trainingUnlocked"
     :best="profile.progress.tutorials[trainingSnapshot.tutorialId]"
     @replay="replayLesson" @next="startNextLesson" @menu="flying = false"
-  />
+  /></Live>
 
   <Checklist
     v-if="flownChecklist" :key="startNumber" v-show="flying && checklistOpen" :kind="flownChecklist" :keys="onComputer ? profile.keys : undefined"
     @close="checklistOpen = false"
   />
   <BuildTag />
-  <RaceHud v-if="flying && raceSnapshot && !raceDone && !raceLoading" :snapshot="raceSnapshot" />
+  <Live><RaceHud v-if="flying && raceSnapshot && !raceDone && !raceLoading" :snapshot="raceSnapshot" /></Live>
   <div v-if="flying && raceLoading" class="race-loading" role="status">{{ t.race.loading }}</div>
   <RaceSummary
     v-if="flying && raceRunner && raceDone" :track="raceName"
@@ -2516,11 +2531,11 @@ onErrorCaptured((_err, instance) => {
     :pb="racePb" :new-best="raceNewBest"
     @again="restartRace" @menu="flying = false"
   />
-  <MissionHud v-if="flying && missionSnapshot && !missionDone" :mission-id="missionId" :snapshot="missionSnapshot" />
-  <MissionSummary
+  <Live><MissionHud v-if="flying && missionSnapshot && !missionDone" :mission-id="missionId" :snapshot="missionSnapshot" /></Live>
+  <Live><MissionSummary
     v-if="flying && missionSnapshot && missionDone" :mission-id="missionId" :snapshot="missionSnapshot"
     @again="restartMission" @menu="flying = false"
-  />
+  /></Live>
 
   <AircraftSetupScreen
     v-if="setupAircraft" :aircraft="setupAircraft" :setup="profile.setups[setupAircraft.id] ?? {}"
@@ -2563,14 +2578,14 @@ onErrorCaptured((_err, instance) => {
 
   <ControllerConnect v-if="calibrating && !pad" @exit="calibrating = false" />
 
-  <OnScreenSticks
+  <Live><OnScreenSticks
     v-if="showSticks" :mode="profile.stickMode" :touchable="touchable"
     :hints="trainingStickHints" :speed-state="trainingSnapshot?.speedState ?? null"
-    :steer-cue="trainingSnapshot?.steerCue ?? null" :keyed="trainingInputKind === 'keyboard'"
+    :steer-cue="steerCue" :keyed="trainingInputKind === 'keyboard'"
     :flaps="flownFlaps ? touch.flaps.notch : undefined"
     @move="(side, x, y) => (touch.sticks[side] = { x, y })"
     @flaps="touch.stepFlaps"
-  />
+  /></Live>
 </template>
 
 <style>

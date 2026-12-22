@@ -6,6 +6,8 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import type { RaceSnapshot } from '@f-light/core/race/runner';
 import { t } from '../i18n';
 
+defineOptions({ live: true }); // follows every frame, as it should (dev/renderGuard.ts)
+
 const props = defineProps<{ snapshot: RaceSnapshot }>();
 
 /** GO stays up a moment after the countdown. */
