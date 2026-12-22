@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Releases: every place, map scenery and race in one list, with what the game has, what is waiting
 // and what stands in the way (docs/CONTENT_RELEASES.md). It only shows: a place is released from
-// its Release step and a race from the track builder, until the shared review is built.
+// its Release step. Course and scenery reviews open in the builder.
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { t } from '../../i18n/index.ts';
 import { filterContent, type ContentFilter, type ContentRow, type ContentState, type ContentType } from '../../contentCatalogue.ts';
@@ -131,6 +131,10 @@ function clear(): void {
               <span v-if="!row.blockers.length" class="muted">—</span>
             </td>
             <td class="acts">
+              <a v-if="row.type !== 'place' && row.state !== 'released' && !row.blockers.length" class="btn sm"
+                :class="{ 'is-off': !store.builderUp }" target="_blank"
+                :href="builderUrl(row.type === 'race' || row.paired ? { track: row.paired ?? row.id } : { map: row.id, panel: 'scenery' }) + '&review=1'"
+                :data-tip="store.builderUp ? t.releases.reviewTip : t.overview.builderDownTip">{{ t.releases.review }} ↗</a>
               <a v-if="row.type === 'race'" class="btn sm" :class="{ 'is-off': !store.builderUp }" :href="builderUrl({ track: row.id })" target="_blank"
                 :data-tip="store.builderUp ? t.releases.openRaceTip : t.overview.builderDownTip">{{ t.releases.openRace }} ↗</a>
               <a v-else-if="row.handMade || row.type === 'scenery'" class="btn sm" :class="{ 'is-off': !store.builderUp }" :href="builderUrl({ map: row.id, panel: 'scenery' })" target="_blank"

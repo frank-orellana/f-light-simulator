@@ -1,5 +1,12 @@
 export const es = {
   builder: {
+    review: {
+      title: 'Revisar publicación local', tip: 'Actualiza los archivos indicados de esta copia del juego. No se sube nada.',
+      checkTip: 'Revisa el terreno, los obstáculos, el orden de las puertas y las salidas. Los errores impiden publicar.',
+      checked: (n: number) => n === 1 ? 'Aprobada con 1 aviso' : n ? `Aprobada con ${n} avisos` : 'Aprobada',
+      blocked: (ids: string) => `Bloqueada. Revisa ${ids}`,
+      cancel: 'Seguir editando', cancelTip: 'Cierra sin cambiar el juego ni eliminar el borrador.', apply: 'Publicar localmente',
+    },
     props: {
       title: 'Escenario', scope: 'Elige qué objetos listar y dónde colocar los nuevos. Abre un circuito para editar ambas capas.',
       visibility: 'Visibilidad', map: 'Siempre en este mapa', race: 'Solo esta carrera', mapDraft: 'Borrador del mapa',

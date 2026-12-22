@@ -241,8 +241,8 @@ export async function contentRows(): Promise<ContentRow[]> {
     places: await listPlaceRows(),
     released: index.places,
     maps: MAPS.map((m) => ({ id: m.id, name: m.id, objects: (m.objects?.objects.length ?? 0) + (m.objects?.roads.length ?? 0) })),
-    layers: mapLibrary(join(ROOT, '../../..')).map(({ layer, base, draft, stale }) => ({
-      id: layer.map, draft, stale, released: !!base, objects: layer.objects.length + layer.roads.length,
+    layers: mapLibrary(join(ROOT, '../../..')).map(({ layer, base, draft, stale, paired }) => ({
+      id: layer.map, draft, stale, paired, released: !!base, objects: layer.objects.length + layer.roads.length,
     })),
     tracks: library(trackStore(join(ROOT, '../../..'))).map(({ track, draft, released, stale }) => ({
       id: track.id, map: track.map, draft, released, stale, complete: complete(track), objects: track.scenery?.objects.length ?? 0,

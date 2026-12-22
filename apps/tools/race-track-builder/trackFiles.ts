@@ -6,7 +6,7 @@ import { parseTrack, parseTrackDraft } from '@f-light/core/race/track';
 import { trackToJson } from '@f-light/core/editor/trackJson';
 import { mapEntry, mapFiles } from '../mapLibrary.ts';
 import { parseMapObjects } from '@f-light/core/props';
-import { trackStore } from '../trackLibrary.ts';
+import { library as readLibrary, trackStore } from '../trackLibrary.ts';
 import { dirname, join } from 'node:path';
 import { inspect, type TrackStore } from '../trackLibrary.ts';
 export { TRACK_ID, library } from '../trackLibrary.ts';
@@ -84,6 +84,7 @@ export interface ProjectChange {
   course?: unknown;
   includeMap: boolean;
   includeCourse: boolean;
+  reviewed?: string[];
 }
 
 export function changeProject(root: string, id: string, token: string, request: ProjectChange, release: boolean) {
@@ -95,6 +96,11 @@ export function changeProject(root: string, id: string, token: string, request: 
   if (request.includeMap && map.paired && (id !== map.paired || !request.includeCourse)) throw new Error('paired');
   if (release && request.includeCourse && map.paired === id && !request.includeMap) throw new Error('paired');
   if (request.includeMap && (map.stale || (release && !map.draft))) throw new Error('conflict');
+  if (release && request.includeMap) {
+    const expected = readLibrary(store).filter(row => (row.live ?? (row.released ? row.track : null))?.map === request.map)
+      .map(row => row.track.id + ':' + row.token).sort();
+    if (JSON.stringify(expected) !== JSON.stringify(request.reviewed)) throw new Error('conflict');
+  }
   const layer = request.includeMap && !release ? parseMapObjects(request.scenery) : map.layer;
   if (layer.map !== request.map) throw new Error('map');
   let paired = map.paired;

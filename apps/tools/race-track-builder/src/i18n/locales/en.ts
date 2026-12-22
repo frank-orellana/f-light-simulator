@@ -1,5 +1,12 @@
 export const en = {
   builder: {
+    review: {
+      title: 'Review local release', tip: 'Update the listed game files in this checkout. Nothing is uploaded.',
+      checkTip: 'Check the course against terrain, obstacles, gate order and start positions. Errors block this release.',
+      checked: (n: number) => n === 1 ? 'Passed with 1 warning' : n ? `Passed with ${n} warnings` : 'Passed',
+      blocked: (ids: string) => `Blocked. Check ${ids}`,
+      cancel: 'Keep editing', cancelTip: 'Close without changing game files or removing the draft.', apply: 'Release locally',
+    },
     props: {
       title: 'Scenery', scope: 'Choose which objects to list and where new objects belong. Open a course to edit both layers.',
       visibility: 'Visibility', map: 'Always on this map', race: 'Only this race', mapDraft: 'Map draft',

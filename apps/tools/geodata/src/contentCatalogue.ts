@@ -35,6 +35,7 @@ export interface ContentRow {
   objects: number;
   /** Made by hand in the game's code (town): there is no page to open. */
   handMade: boolean;
+  paired?: string | null;
 }
 
 export interface CatalogueInput {
@@ -47,7 +48,7 @@ export interface CatalogueInput {
   released: PlaceIndex['places'];
   /** The game's hand-made maps. */
   maps: readonly { id: string; name: string; objects: number }[];
-  layers?: readonly { id: string; draft: boolean; released: boolean; stale: boolean; objects: number }[];
+  layers?: readonly { paired?: string | null; id: string; draft: boolean; released: boolean; stale: boolean; objects: number }[];
   /** The builder's working library (trackLibrary.ts); complete: it passes the game's strict parser. */
   tracks: readonly { id: string; map: string; draft: boolean; released: boolean; stale: boolean; complete: boolean; objects: number }[];
 }
@@ -92,7 +93,7 @@ export function contentCatalogue({ places, released, maps, tracks, layers }: Cat
       key: `scenery:${layer.id}`, type: 'scenery', id: layer.id, name, place: layer.id, placeName: name,
       state: !layer.draft ? 'released' : layer.released ? 'changes' : 'draft',
       working: null, released: null, bytes: null, bundleIn: layer.released ? offline(layer.id, place) : null,
-      requires: [`place:${layer.id}`], blockers, objects: layer.objects, handMade: false,
+      requires: [`place:${layer.id}`], blockers, objects: layer.objects, handMade: false, paired: 'paired' in layer ? layer.paired : null,
     });
   }
   const byKey = new Map(rows.map((row) => [row.key, row]));

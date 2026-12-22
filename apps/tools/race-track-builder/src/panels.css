@@ -92,3 +92,7 @@ button.link { background: none; border: none; padding: 2px 0; text-align: left; 
 .issues li.error { color: #ff8f80; }
 .issues li.warning { color: #ffc98a; }
 a { color: #7fb6e6; }
+
+.review { width: min(420px, 80vw); color: inherit; background: #121c26; border: 1px solid #415872; border-radius: 10px; padding: 20px; }
+.review::backdrop { background: #03090eb3; }
+.review button + button { margin-left: 8px; }

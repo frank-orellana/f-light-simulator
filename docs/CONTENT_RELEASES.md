@@ -113,7 +113,7 @@ together to share the release. Git history is the only local rollback for commit
 Keep different editor sessions on one builder server per checkout. Compare tokens are not
 a distributed lock. On stale base, export the draft, reconcile against the released JSON,
 move the stale draft aside, reload, import the reconciled file and save. A merge UI is pending.
-Local promotion checks course structure only on the server. The shared licence, full geometry,
+The server checks structure and revision tokens. The builder checks geometry before confirmation. The shared licence, full geometry,
 asset and distribution review is still required before introducing remote publication.
 
 Geodata Overview and map now use the same working library (apps/tools/trackLibrary.ts)
@@ -134,25 +134,57 @@ move to a new target, remove or undo. Save draft and Test Fly include these obje
 RaceTrack.scenery uses the MapObjects schema for that same map, embedded in the course for
 now. Roads round-trip but have no point editor yet. raceMap composes from the base on flight
 entry. The game, viewport and core checker use this function. Existing Town scenery stays
-permanent. No scope switching, generated object replacement or shared map draft editor yet.
+permanent. Generated object replacement is pending.
 Race-only objects are picked in the view like gates (selection type object): gizmos, groups,
 duplicate, and a panel for place, tilt and scale. The edits are core addObject, updateObject,
 duplicateObject, moveItems and removeItems. While dragged, an object shows as an outline: drawing
 it rebuilds the map, so that waits until it is let go.
-The builder Checks panel still uses editor checks. Wire the full core race checker into
-review before publishing to a remote catalogue. Large scenery will need a snapshot endpoint
+The builder Checks panel still uses editor checks. Local release review also runs the core checker.
+Repeat it on trusted data before remote publication. Large scenery will need a snapshot endpoint
 instead of the current Test Fly URL.
 
 The builder's Preview selector (Race, Free flight, Released course) and Layers are viewport
 state only. Released uses live from the track library, the released file under a draft. Any edit
-returns to Race. Permanent map objects can be hidden but not edited. Preview mode in the dev game
+returns to Race. Permanent objects can be edited in Race or on a standalone map. Preview mode in the dev game
 (Show drafts) is still open.
 
 Geodata has a Releases page (#/releases, or #/releases/<content key> for one item, what it needs
 and what needs it), linked from the builder and each place. GET /api/content builds it with
 contentCatalogue.ts: working places and tracks against apps/web/public/places/index.json and the
-game's hand-made maps. Filters: state, blocked, type, build and text. It is read-only, and its
-blockers are not the release check: the shared review must still use contentPlan.ts and the race
-checker. Races and map scenery have no revision, size or bundleIn yet, so they show a dash and a
-build filter leaves them out. The Scenery step links to each race's objects in the builder;
-Edit scenery for the map itself waits for map drafts.
+game's hand-made maps. Filters: state, blocked, type, build and text.
+The build filter uses the base place's released targets for static courses and overlays.
+Hand-made Town ships everywhere. This reports current offline availability. Independent
+target selection and package size accounting remain open.
+
+## Permanent scenery and local review, 2026-12-22
+
+- In Geodata open Scenery → Edit map scenery, or in the builder use ?map=town&panel=scenery.
+  This edits the map without creating a course. In a course the left Visibility selector
+  controls placement and listing. The right selector changes the selected objects together.
+  A free flight preview hides race objects. Released preview restores the live map objects.
+  Test Fly includes the working map in the dev URL. Export JSON is course-only.
+- The editor joins both sets of props in one history (src/scopes.ts). Only editor IDs are
+  prefixed. On a name collision the moved object gets a suffix. Map and race roads stay in
+  their original layers. A map draft stores {base, layer, paired} in content/drafts/maps
+  by slug. The live files are packages/core/src/data/maps/<slug>/objects.json. Vite reads
+  only promoted files. Existing Town roads and objects stay in their original file.
+- The builder reads GET /builder-api/tracks/map/<slug>. PUT and POST now take ProjectChange
+  (trackFiles.ts) and the track revision header. They check the map token too. One server
+  serializes writes. A transfer inferred from a removal and addition across layers pairs
+  the draft with its course. A simultaneous unrelated delete and addition can conservatively
+  pair them too. Open that course to finish both together. Other course drafts are excluded.
+  A map-only release is possible from the map link when the draft is independent.
+- Geodata Review release links to the same builder dialog as Release locally. It runs core
+  race/check on the proposed course and all other shipped courses on a changed map. Review
+  displays warnings and blocks errors. The server rechecks the saved tokens and the set of
+  reviewed courses before writing. No GET or URL parameter publishes. Failed writes restore
+  the previous files, tested in temporary folders (test/scopes.test.ts). This is local file
+  rollback, not crash-safe production publication. A failed review requires reload after
+  external edits. The server still needs independent trusted geometry and licence checks.
+- Tested the catalogue with the real env-0 builds through F_LIGHT_PLACES, injecting the
+  resulting rows into the env-2 page. Five older builds were flagged. No rebuild or release
+  was performed. Configure the same places directory and checkout for day-to-day work.
+- Next handoffs: road point editing, object replacement and anchor migration, map export and
+  conflict comparison, actionable warning details in review, independent delivery settings,
+  shared catalogue transaction with Geodata place builds, and production packaging. Keep the
+  private preview payload out of the production catalogue and replace the URL for large maps.

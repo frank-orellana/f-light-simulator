@@ -368,6 +368,7 @@ export const en = {
       placeUnreleased: 'The game does not ship the place this race is on. Release the place first.',
       placeLicence: 'The place this race is on has a source that may not be redistributed.',
     },
+    review: 'Review release', reviewTip: 'Open the builder to check the affected courses and confirm a local release.',
     openRace: 'Open', openRaceTip: 'Opens this race in the track builder, where it is released.',
     viewMap: 'Edit map scenery', viewMapTip: 'Open the permanent objects shared by training, free flight and all races in the builder.',
     openPlaceTip: 'Opens this place at its Release step.',

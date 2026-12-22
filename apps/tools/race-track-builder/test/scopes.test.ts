@@ -47,7 +47,8 @@ test('a map alone can be drafted and promoted without changing a course, stale s
   assert.deepEqual(result.map.live, town);
   assert.deepEqual(result.map.layer, request.scenery);
   assert.throws(() => changeProject(root, 'new', 'new', request, false), /conflict/);
-  const release = changeProject(root, 'new', 'new', { ...request, mapToken: result.map.token }, true);
+  assert.throws(() => changeProject(root, 'new', 'new', { ...request, mapToken: result.map.token, reviewed: [] }, true), /conflict/);
+  const release = changeProject(root, 'new', 'new', { ...request, mapToken: result.map.token, reviewed: [course.id + ':' + token] }, true);
   assert.deepEqual(release.map.live, request.scenery);
   assert.equal(release.map.draft, false);
   assert.equal(inspect(store, course.id).token, token);
@@ -60,7 +61,7 @@ test('a transfer survives reopen and refuses partial release or an intervening c
     ...course, scenery: { ...town, roads: [], objects: town.objects.slice(0, 1) },
   } };
   const saved = changeProject(root, course.id, token, paired, false);
-  const review = { ...paired, mapToken: saved.map.token };
+  const review = { ...paired, mapToken: saved.map.token, reviewed: [course.id + ':' + saved.token] };
   assert.equal(mapEntry(root, town.map).paired, course.id);
   assert.throws(() => changeProject(root, 'new', 'new', { ...review, includeCourse: false }, true), /paired/);
   assert.throws(() => changeProject(root, course.id, token, review, true), /conflict/);
@@ -72,12 +73,12 @@ test('a transfer survives reopen and refuses partial release or an intervening c
 });
 
 test('restore both drafts if registration fails after the map write', () => {
-  const { root, store, request } = setup();
+  const { root, store, request, token } = setup();
   const id = 'new-test';
   writeFileSync(store.registry, 'invalid registry');
-  const change = { ...request, includeCourse: true, course: { ...course, id } };
+  const change = { ...request, includeCourse: true, reviewed: [course.id + ':' + token], course: { ...course, id } };
   const saved = changeProject(root, id, 'new', change, false);
-  assert.throws(() => changeProject(root, id, saved.token, { ...change, mapToken: saved.map.token }, true));
+  assert.throws(() => changeProject(root, id, saved.token, { ...change, mapToken: saved.map.token }, true), /no track imports/);
   assert.deepEqual(mapEntry(root, town.map), saved.map);
   assert.equal(inspect(store, id).token, saved.token);
 });

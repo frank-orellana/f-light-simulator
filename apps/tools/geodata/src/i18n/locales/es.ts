@@ -370,6 +370,7 @@ export const es: typeof en = {
       placeUnreleased: 'El juego no lleva el lugar de esta carrera. Publica primero el lugar.',
       placeLicence: 'El lugar de esta carrera tiene una fuente que no se puede redistribuir.',
     },
+    review: 'Revisar publicación', reviewTip: 'Abre el editor para comprobar los circuitos afectados y confirmar la publicación local.',
     openRace: 'Abrir', openRaceTip: 'Abre esta carrera en el editor de circuitos, desde donde se publica.',
     viewMap: 'Editar escenario del mapa', viewMapTip: 'Abre los objetos permanentes de las lecciones, el vuelo libre y todas las carreras en el editor.',
     openPlaceTip: 'Abre este lugar en su paso Publicar.',

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // The track builder (docs/RACING.md, "Track builder"): a map with its track, and panels to
 // change it. Every change is a core edit (editor/edits.ts) kept in a History for undo.
+import { checkTrack as checkCourse } from '@f-light/core/race/check';
 import { combine, separate, changeScope, onMap as permanent, localId } from './scopes';
 import { OBJECTS_VERSION, type MapObjects } from '@f-light/core/props';
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
@@ -250,6 +251,34 @@ const save = () => persist(false);
 const pairedElsewhere = computed(() => working.value.paired && (mapOnly.value || working.value.paired !== track.value.id));
 const releaseTip = computed(() => pairedElsewhere.value ? tb.value.props.paired(working.value.paired!) : working.value.stale || current.value?.stale ? tb.value.conflict
   : dirty.value ? tb.value.tips.save : current.value?.draft && !saveable.value ? tb.value.fixErrors : tb.value.tips.release);
+const reviewDialog = ref<HTMLDialogElement>();
+const reviewChecks = ref<{ id: string; blocked: string[]; warnings: number }[]>([]);
+function reviewRelease() {
+  if (!map || dirty.value || busy.value || pairedElsewhere.value || working.value.stale || current.value?.stale) return;
+  if (!working.value.draft && !current.value?.draft) return;
+  if (current.value?.draft && !saveable.value) return;
+  const field = { ...map, objects: working.value.layer };
+  const courses = new Map<string, RaceTrack>();
+  // Include every shipped course sharing a changed map. Other drafts remain private.
+  if (working.value.draft) for (const row of entries.value) {
+    const live = releasedOf(row);
+    if (live?.map === field.id) courses.set(live.id, live);
+  }
+  if (current.value?.draft) courses.set(current.value.track.id, current.value.track);
+  reviewChecks.value = [...courses.values()].map(course => {
+    const { problems } = checkCourse(course, field);
+    const blocked = problems.filter(p => p.level === 'error').map(p => p.gate ?? p.slot ?? course.id);
+    return { id: course.id, blocked: [...new Set(blocked)], warnings: problems.length - blocked.length };
+  });
+  reviewDialog.value?.showModal();
+}
+function reviewLink() {
+  const url = new URL(location.href);
+  if (!url.searchParams.has('review')) return;
+  url.searchParams.delete('review');
+  window.history.replaceState(null, '', url);
+  reviewRelease();
+}
 async function persist(release: boolean) {
   if (busy.value || (!release && !dirty.value)) return;
   const entry = current.value;
@@ -264,9 +293,8 @@ async function persist(release: boolean) {
   }
   if (release) {
     if (dirty.value || (includeCourse && (!saveable.value || entry?.stale)) || working.value.stale) return;
-    const review = [includeMap ? tb.value.props.confirmMap(snapshot.map) : '',
-      includeCourse ? tb.value.confirmRelease(snapshot.id, snapshot.map) : ''].filter(Boolean);
-    if (!review.length || !confirm(review.join('\n\n'))) return;
+    if (!reviewDialog.value?.open || reviewChecks.value.some(row => row.blocked.length)) return;
+    reviewDialog.value.close();
   }
   busy.value = true;
   message.value = tb.value.saving;
@@ -275,6 +303,8 @@ async function persist(release: boolean) {
       method: release ? 'POST' : 'PUT',
       headers: { 'Content-Type': 'application/json', 'X-Track-Revision': entry?.token ?? 'new' },
       body: JSON.stringify({ map: course.map, mapToken: working.value.token, includeMap, includeCourse,
+        reviewed: release && includeMap ? entries.value.filter(row => releasedOf(row)?.map === course.map)
+          .map(row => row.track.id + ':' + row.token).sort() : undefined,
         course: !release && includeCourse ? JSON.parse(trackToJson(course)) : undefined,
         scenery: !release && includeMap ? scenery : undefined }),
     });
@@ -642,7 +672,7 @@ function onDrag(sel: Selection, position: Vec3, heading: number, done: boolean) 
 
 function onKey(e: KeyboardEvent) {
   const target = e.target as HTMLElement;
-  if (target.closest('input, select, textarea')) return;
+  if (reviewDialog.value?.open || target.closest('input, select, textarea')) return;
   const ctrl = e.ctrlKey || e.metaKey;
   if (ctrl && e.key.toLowerCase() === 'z' && !e.shiftKey) undo();
   else if (ctrl && (e.key.toLowerCase() === 'y' || (e.key.toLowerCase() === 'z' && e.shiftKey))) redo();
@@ -703,10 +733,12 @@ onMounted(async () => {
     show(edits.value);
     if (params.get('panel') === 'scenery') sceneryPanel.value?.scrollIntoView();
     viewport?.focus(newMapStart(), 90);
+    reviewLink();
     return;
   }
   const first = tracks.value.find((x) => x.id === wanted) ?? tracks.value[0];
   if (first) await open(first);
+  if (wanted === first?.id) reviewLink();
   // ?panel=scenery (geodata's "Race scenery"): the race-only objects in sight.
   if (params.get('panel') === 'scenery') sceneryPanel.value?.scrollIntoView();
 });
@@ -719,6 +751,18 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="builder">
+    <dialog ref="reviewDialog" class="review" :title="tb.review.tip" aria-labelledby="review-heading">
+      <h2 id="review-heading" :title="tb.review.tip">{{ tb.review.title }}</h2>
+      <p v-if="working.draft" :title="tb.props.mapTip">{{ tb.props.confirmMap(track.map) }}</p>
+      <p v-if="current?.draft" :title="tb.tips.release">{{ tb.confirmRelease(track.id, track.map) }}</p>
+      <ul v-if="reviewChecks.length" :title="tb.review.checkTip">
+        <li v-for="row in reviewChecks" :key="row.id" :title="tb.review.checkTip" :class="{ dirty: row.blocked.length }">
+          {{ row.id }} · {{ row.blocked.length ? tb.review.blocked(row.blocked.join(', ')) : tb.review.checked(row.warnings) }}
+        </li>
+      </ul>
+      <button autofocus :title="tb.review.cancelTip" @click="reviewDialog?.close()">{{ tb.review.cancel }}</button>
+      <button class="primary" :title="tb.review.tip" :disabled="reviewChecks.some(row => row.blocked.length)" @click="persist(true)">{{ tb.review.apply }}</button>
+    </dialog>
     <header class="bar">
       <b class="title">{{ tb.title }}</b>
       <a href="?model" :title="tb.tips.models">{{ tb.models }}</a>
@@ -754,7 +798,7 @@ onBeforeUnmount(() => {
       <input ref="importInput" type="file" accept=".json,application/json" hidden @change="importJson">
       <button class="primary" :disabled="busy || !dirty" :title="tb.tips.save" @click="save">{{ tb.save }}</button>
       <span v-if="current?.draft || working.draft" :title="releaseTip">
-        <button :disabled="busy || dirty || !!pairedElsewhere || working.stale || (current?.draft && (!saveable || current.stale))" :title="releaseTip" @click="persist(true)">{{ tb.release }}</button>
+        <button :disabled="busy || dirty || !!pairedElsewhere || working.stale || (current?.draft && (!saveable || current.stale))" :title="releaseTip" @click="reviewRelease">{{ tb.release }}</button>
       </span>
     </header>
 
