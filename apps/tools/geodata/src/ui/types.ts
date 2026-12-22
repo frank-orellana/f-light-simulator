@@ -135,7 +135,7 @@ export interface Poi {
   tileJobs: TileJob[];
 }
 
-export interface Track { id: string; layout: string | null; format: string | null; gates: number; length_m: number; path: [number, number][] }
+export interface Track { draft: boolean; id: string; layout: string | null; format: string | null; gates: number; length_m: number; path: [number, number][] }
 
 export interface PlaceDetail {
   spotAreas: import('../place/sharpAreas.ts').SharpArea[];

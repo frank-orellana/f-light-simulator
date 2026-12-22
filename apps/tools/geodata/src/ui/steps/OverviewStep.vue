@@ -112,7 +112,7 @@ async function setKind(kind: PlaceKind): Promise<void> {
     <div v-if="!detail.tracks.length" class="small muted">{{ t.overview.noTracks(slugOf) }}</div>
     <div v-for="tr in detail.tracks" :key="tr.id" class="tool">
       <span class="ic" style="background:#fee2e2">🏁</span>
-      <div class="m"><b>{{ tr.id }}</b><span>{{ t.overview.track(tr.gates, tr.length_m, tr.format ?? '') }}</span></div>
+      <div class="m"><b>{{ tr.id }} <small v-if="tr.draft" class="chip" :data-tip="t.overview.draftTip">{{ t.overview.trackDraft }}</small></b><span>{{ t.overview.track(tr.gates, tr.length_m, tr.format ?? '') }}</span></div>
       <a class="btn sm" :href="`http://localhost:5180/?track=${encodeURIComponent(tr.id)}`" target="_blank" :data-tip="t.overview.editTrackTip">{{ t.overview.editTrack }} ↗</a>
     </div>
     <a v-if="listed" class="btn sm" style="margin-top:6px" :href="`http://localhost:5180/?map=${encodeURIComponent(slugOf)}`" target="_blank" :data-tip="t.overview.newTrackTip">{{ t.overview.newTrack }} ↗</a>

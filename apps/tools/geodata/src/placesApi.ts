@@ -19,7 +19,7 @@ import {
   type PlaceKind, type PlaceSettings,
 } from './place/settings.ts';
 
-const TRACKS_DIR = join(ROOT, '../../../packages/core/src/data/tracks');
+import { library, trackStore } from '../../trackLibrary.ts';
 
 /** One plain status for a place, named after its build (design/README.md, Published vs bundled). */
 export type PlaceStatus = 'notBuilt' | 'oldBuilder' | 'newer' | 'upToDate' | 'notReleased';
@@ -219,32 +219,28 @@ export async function estimateNextBuild(s: PlaceSettings, airportRadius_m: numbe
 }
 
 export interface TrackInfo {
+  draft: boolean;
   id: string; layout: string | null; format: string | null; gates: number; length_m: number;
   /** Gate centres [x, z] in the place's frame, in race order. */
   path: [number, number][];
 }
 
 /** Race tracks made for this place in the track builder (their map is the place's slug). */
-export async function tracksFor(slug: string): Promise<TrackInfo[]> {
-  if (!existsSync(TRACKS_DIR)) return [];
+export async function tracksFor(slug: string, store = trackStore(join(ROOT, '../../..'))): Promise<TrackInfo[]> {
   const out: TrackInfo[] = [];
-  for (const f of await fsp.readdir(TRACKS_DIR)) {
-    if (!f.endsWith('.json')) continue;
-    try {
-      const t = JSON.parse(await fsp.readFile(join(TRACKS_DIR, f), 'utf8')) as {
-        id: string; map: string; layout?: string; format?: string; gates?: { position: number[] }[];
-      };
-      if (t.map !== slug) continue;
-      const g = t.gates ?? [];
-      let length = 0;
-      for (let i = 1; i < g.length; i++) length += Math.hypot(g[i].position[0] - g[i - 1].position[0], g[i].position[2] - g[i - 1].position[2]);
-      out.push({
-        id: t.id, layout: t.layout ?? null, format: t.format ?? null, gates: g.length, length_m: Math.round(length),
-        path: g.map((x) => [Math.round(x.position[0] * 10) / 10, Math.round(x.position[2] * 10) / 10]),
-      });
-    } catch {
-      /* not a track */
+  for (const { track, draft } of library(store)) {
+    if (track.map !== slug) continue;
+    const gates = new Map(track.gates.map(g => [g.id, g.position]));
+    const points = track.sequence.map(step => gates.get(step.gate)!);
+    let length = 0;
+    for (let i = 1; i < points.length; i++) {
+      length += Math.hypot(points[i][0] - points[i - 1][0], points[i][2] - points[i - 1][2]);
     }
+    out.push({
+      id: track.id, draft, layout: track.layout, format: track.format, gates: track.gates.length,
+      length_m: Math.round(length),
+      path: points.map(([x, , z]) => [Math.round(x * 10) / 10, Math.round(z * 10) / 10]),
+    });
   }
   return out;
 }

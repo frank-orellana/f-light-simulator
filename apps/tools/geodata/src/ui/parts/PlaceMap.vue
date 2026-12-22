@@ -514,7 +514,7 @@ const disabled = (k: LayerKey) => (k === 'photos' && !view.photoSource) || (['bu
           <summary><span>{{ t.map.tracks }}</span><i>{{ detail.tracks.length }}</i></summary>
           <div v-if="!detail.tracks.length" class="small muted" style="padding-left:14px">{{ t.map.noTracks }}</div>
           <label v-for="tr in detail.tracks" :key="tr.id" :data-tip="t.map.trackTip"><input v-model="shownTracks" type="checkbox" :value="tr.id">
-            <span class="sw" style="background:#f97316"></span>{{ tr.id }}</label>
+            <span class="sw" style="background:#f97316"></span>{{ tr.id }} <small v-if="tr.draft" class="chip" :data-tip="t.overview.draftTip">{{ t.overview.trackDraft }}</small></label>
         </details>
       </div>
     </div>

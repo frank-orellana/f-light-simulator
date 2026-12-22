@@ -115,3 +115,8 @@ a distributed lock. On stale base, export the draft, reconcile against the relea
 move the stale draft aside, reload, import the reconciled file and save. A merge UI is pending.
 Local promotion checks course structure only on the server. The shared licence, full geometry,
 asset and distribution review is still required before introducing remote publication.
+
+Geodata Overview and map now use the same working library (apps/tools/trackLibrary.ts)
+as the builder. The draft supersedes the released entry by ID in editor views only. Reload
+the place after saving. Run Geodata and the builder from the same checkout to see the same
+files. New track here still needs a place listed in the development index.
