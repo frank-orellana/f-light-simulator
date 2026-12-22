@@ -423,8 +423,8 @@ Same editor, a second layer: **map objects** next to the track.
   become editable as objects too.
 - **Catalogue** (core `props.ts`): for each kind its model file, footprint, and **collision
   boxes** in its own frame. The physics only knows boxes (`world.ts`), so a tunnel is a few
-  boxes, a slide a few more. Models are glTF with a low-detail version, built from a prop
-  file: a list of named parts, edited in the builder's object mode ([PROPS.md](PROPS.md)).
+  boxes, a slide a few more. Models are glTF with a low-detail version, built from a model
+  file: a list of named parts, edited in the builder ([MODELS.md](MODELS.md)).
 - **First kinds:** building and house (the generators exist), container, tunnel, ramp, wall,
   playground (slide, swings, climbing frame), tables and shelves, inflatable obstacles,
   trees, lights, flags.
@@ -485,7 +485,7 @@ made-up maps and real places alike.
   - Sketchfab: per model; CC BY is fine with a credit, never NC (non-commercial) or ND (no
     changes), and nothing ripped from other games.
   CC BY needs a credits screen in the game (none yet: build it with the first such model).
-  Our own prop files ([PROPS.md](PROPS.md)) are the default for simple shapes.
+  Our own model files ([MODELS.md](MODELS.md)) are the default for simple shapes.
 - **Real places:** circuits that OpenStreetMap maps as `highway=raceway` (kart and car tracks)
   can be imported by the geodata tool into the same objects file, then fixed in the editor.
   OSM data is ODbL: keep it apart as geodata keeps buildings (todo/geodata.md, ODbL).

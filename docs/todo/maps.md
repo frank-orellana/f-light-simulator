@@ -46,14 +46,13 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       - [ ] Fewer collision boxes for a road whose width or bank changes: five stretches can take
             500 boxes and 0.4 s on a desktop. Work them out in the build or a worker, or allow
             more than 5 cm where nothing drives.
-      - [ ] Prop files and the object editor (PROPS.md, "Plan"):
-            - [ ] 1. The format in core: parser, mesh builder, solid boxes; the kerb, tyre wall,
-                  footbridge and pillar as prop files.
-            - [ ] 2. `pnpm props`: the models, high and low detail.
-            - [ ] 3. Object mode in the track builder.
+      - [ ] Model files and the model editor (MODELS.md, "Plan"; step 1 is done):
+            - [ ] 2. `pnpm models` writes their `.glb` files, high and low detail, with textures.
+            - [ ] 3. The editor, a mode of the track builder.
             - [ ] 4. Agent tools (MCP), tried on a playground slide. Then decide whether to go on.
-            - [ ] 5. More props: playground, container, tunnel, ramp, furniture; outside models.
-            - [ ] 6. Aircraft look sliders *(maybe)*.
+            - [ ] 5. The Cadet as a model file, its flight spec measured from it and compared with
+                  today's. Importing glTF models as parts.
+            - [ ] 6. More models: playground, container, tunnel, ramp, furniture; stickers, painting.
       - [ ] Placing and editing map objects in the editor.
       - [ ] 3D from the start (Frank, 2026-12-21; RACING.md, "Requirements from Frank"):
             road pieces (kart and car circuits) as centrelines with a height and bank per
