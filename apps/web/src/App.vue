@@ -1948,7 +1948,7 @@ function frame(elapsed: number) {
   if (controls.aux?.flaps !== undefined && !flownFlaps.value) controls.aux = { ...controls.aux, flaps: undefined };
   // Paused while a menu or completion overlay covers the screen.
   if (raceLoading.value && flying.value) settleRace(elapsed);
-  let running = flying.value && !vrGuideOpen.value && !settingsOpen.value && !editingLayout.value && !setupFor.value && !trainingComplete.value
+  let running = flying.value && !vrGuideOpen.value && !settingsOpen.value && !calibrating.value && !editingLayout.value && !setupFor.value && !trainingComplete.value
     && !raceDone.value && !raceLoading.value && !missionDone.value;
   padMenu(running, input);
   running &&= flying.value;
@@ -2211,8 +2211,9 @@ function startRendering(): Renderer | undefined {
   renderer.setDrawing(drawing.value);
   return renderer;
 }
-/** The 3D view stops behind the start menu, but not in VR: the headset would have no picture. */
-const drawing = computed(() => !startMenuUp.value || inVr.value);
+/** The 3D view stops behind the full-screen start menu, settings and controller setup, but not
+ *  in VR: the headset would have no picture. */
+const drawing = computed(() => !(startMenuUp.value || settingsOpen.value || calibrating.value) || inVr.value);
 watch(startMenuUp, (up) => {
   if (!up) startScene().catch(reportAsyncError);
 });
