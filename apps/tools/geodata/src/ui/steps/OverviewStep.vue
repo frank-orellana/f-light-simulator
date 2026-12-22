@@ -3,9 +3,10 @@
 import { computed, ref } from 'vue';
 import { t } from '../../i18n/index.ts';
 import { api } from '../api.ts';
+import RaceChip from '../parts/RaceChip.vue';
 import SizeBar from '../parts/SizeBar.vue';
 import StepPanel from '../parts/StepPanel.vue';
-import { loadPlaces, startedBatch, store } from '../store.ts';
+import { builderUrl, loadPlaces, startedBatch, store } from '../store.ts';
 import type { PlaceDetail, PlaceKind } from '../types.ts';
 import { bytes, ftToM, go, when } from '../util.ts';
 
@@ -112,10 +113,10 @@ async function setKind(kind: PlaceKind): Promise<void> {
     <div v-if="!detail.tracks.length" class="small muted">{{ t.overview.noTracks(slugOf) }}</div>
     <div v-for="tr in detail.tracks" :key="tr.id" class="tool">
       <span class="ic" style="background:#fee2e2">🏁</span>
-      <div class="m"><b>{{ tr.id }} <small v-if="tr.draft" class="chip" :data-tip="t.overview.draftTip">{{ t.overview.trackDraft }}</small></b><span>{{ t.overview.track(tr.gates, tr.length_m, tr.format ?? '') }}</span></div>
-      <a class="btn sm" :href="`http://localhost:5180/?track=${encodeURIComponent(tr.id)}`" target="_blank" :data-tip="t.overview.editTrackTip">{{ t.overview.editTrack }} ↗</a>
+      <div class="m"><b>{{ tr.id }} <RaceChip :track="tr" /></b><span>{{ t.overview.track(tr.gates, tr.length_m, tr.format ?? '') }}</span></div>
+      <a class="btn sm" :class="{ 'is-off': !store.builderUp }" :href="builderUrl({ track: tr.id })" target="_blank" :data-tip="store.builderUp ? t.overview.editTrackTip : t.overview.builderDownTip">{{ t.overview.editTrack }} ↗</a>
     </div>
-    <a v-if="listed" class="btn sm" style="margin-top:6px" :href="`http://localhost:5180/?map=${encodeURIComponent(slugOf)}`" target="_blank" :data-tip="t.overview.newTrackTip">{{ t.overview.newTrack }} ↗</a>
+    <a v-if="listed" class="btn sm" :class="{ 'is-off': !store.builderUp }" style="margin-top:6px" :href="builderUrl({ map: slugOf })" target="_blank" :data-tip="store.builderUp ? t.overview.newTrackTip : t.overview.builderDownTip">{{ t.overview.newTrack }} ↗</a>
     <button v-else class="btn sm" style="margin-top:6px" disabled :data-tip="t.overview.newTrackNeedsOnline">{{ t.overview.newTrack }}</button>
 
     <h3>{{ t.overview.kind }}</h3>

@@ -138,7 +138,7 @@ src/
   placesApi.ts                  Places list rows, place detail, build flags from settings, storage report
   place/settings.ts             Per-place settings (place-settings/<slug>.json)
   i18n/                         UI words (locales/en.ts, es.ts)
-  ui/                           The Vue UI: pages/ (Places, Place, Sources, Storage), steps/, parts/
+  ui/                           The Vue UI: pages/ (Places, Place, Releases, Sources, Storage), steps/, parts/
   airports.ts                   CLI: fetch current 28-day FAA NASR cycle into data/index.sqlite
   places.ts                     CLI: query airports, runways, and downloaded assets
   buildPlace.ts                 CLI: build a place (place.json, imagery, terrain, features) + places/index.json

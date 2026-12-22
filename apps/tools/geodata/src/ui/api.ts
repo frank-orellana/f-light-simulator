@@ -1,4 +1,5 @@
 // The geodata server's API (src/server.ts), as the UI uses it.
+import type { ContentRow } from '../contentCatalogue.ts';
 import type {
   BuildJob, BatchJob, PlaceDetail, PlaceRow, PlaceSettings, ProbeResult, Source, SourceRow, StorageReport, TileJob,
 } from './types.ts';
@@ -34,7 +35,8 @@ export const api = {
   batch: (body: { mode: 'outdated' | 'all' | 'slugs'; slugs?: string[]; autoSync: boolean }) => call<BatchJob>('/api/batch-build', json('POST', body)),
   batchStatus: () => call<BatchJob | null>('/api/batch-build'),
   cancelBatch: () => call<BatchJob | null>('/api/batch-build/cancel', json('POST', {})),
-  game: () => call<{ up: boolean }>('/api/game'),
+  game: () => call<{ up: boolean; builderUp: boolean }>('/api/game'),
+  content: () => call<ContentRow[]>('/api/content'),
   airports: (q: string) => call<{ code: string; ident: string; name: string; city?: string; country: string; type: string; lat: number; lon: number; elevation_ft?: number | null; faa?: { runways?: unknown[] } | null }[]>(`/api/airports?q=${encodeURIComponent(q)}`),
   geocode: (q: string) => call<{ name: string; lat: number; lon: number }[]>(`/api/geocode?q=${encodeURIComponent(q)}`),
   probe: (lat: number, lon: number) => call<ProbeResult[]>(`/api/probe?lat=${lat}&lon=${lon}`),

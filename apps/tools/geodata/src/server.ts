@@ -17,7 +17,7 @@ import {
 } from './ourairports.ts';
 import { CACHE, DATA, INDEX_DB, PLACES_DIR, ROOT, TILES_DIR, UA } from './paths.ts';
 import {
-  buildArgs, deleteUnusedCache, ensureSettings, isListed, gameServerUp, listPlaceRows, openFolder, placeDetail, settingsOf, storageReport, unbundlePlace,
+  buildArgs, deleteUnusedCache, ensureSettings, contentRows, isListed, listPlaceRows, openFolder, placeDetail, serverUp, settingsOf, storageReport, unbundlePlace,
 } from './placesApi.ts';
 import { deleteSettings, readSettings, saveSettings, slugFor, type PlaceSettings, type SettingsPatch } from './place/settings.ts';
 import { airportAeroways } from './place/airportAeroways.ts';
@@ -571,7 +571,11 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     return send(res, 200, cancelBuildPlace(m[1]));
   }
   if (req.method === 'GET' && p === '/api/game') {
-    return send(res, 200, { up: await gameServerUp() });
+    const [up, builderUp] = await Promise.all([serverUp(5173), serverUp(5180)]);
+    return send(res, 200, { up, builderUp });
+  }
+  if (req.method === 'GET' && p === '/api/content') {
+    return send(res, 200, await contentRows());
   }
   if (req.method === 'GET' && p === '/api/places') {
     return send(res, 200, {

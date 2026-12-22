@@ -47,20 +47,30 @@ export function toLocal(o: { lat: number; lon: number }, lat: number, lon: numbe
   return [(lon - o.lon) / (lon1 - o.lon), (lat - o.lat) / (lat1 - o.lat)];
 }
 
-// ---------- route: #/places, #/place/<slug>/<step>, #/sources, #/storage ----------
+// ---------- route: #/places, #/place/<slug>/<step>, #/releases[/<content key>], #/sources, #/storage ----------
 
 export const STEPS = ['overview', 'photos', 'areas', 'spots', 'scenery', 'build', 'release'] as const;
 export type Step = (typeof STEPS)[number];
-export type Route = { page: 'places' } | { page: 'sources' } | { page: 'storage' } | { page: 'place'; slug: string; step: Step };
+export type Route = { page: 'places' } | { page: 'sources' } | { page: 'storage' } | { page: 'releases'; focus: string } | { page: 'place'; slug: string; step: Step };
 
+/** A hash typed by hand may not decode: it then means nothing. */
+function decoded(part = ''): string {
+  try {
+    return decodeURIComponent(part);
+  } catch {
+    return '';
+  }
+}
 function parse(hash: string): Route {
   const [, page, slug, step] = hash.replace(/^#/, '').split('/');
   if (page === 'sources' || page === 'storage') return { page };
+  if (page === 'releases') return { page, focus: decoded(slug) };
   if (page === 'place' && slug) return { page: 'place', slug, step: (STEPS as readonly string[]).includes(step) ? (step as Step) : 'overview' };
   return { page: 'places' };
 }
 export const route = reactive<{ r: Route }>({ r: parse(location.hash) });
 window.addEventListener('hashchange', () => { route.r = parse(location.hash); });
 export function go(r: Route): void {
-  location.hash = r.page === 'place' ? `#/place/${r.slug}/${r.step}` : `#/${r.page}`;
+  location.hash = r.page === 'place' ? `#/place/${r.slug}/${r.step}`
+    : r.page === 'releases' && r.focus ? `#/releases/${encodeURIComponent(r.focus)}` : `#/${r.page}`;
 }

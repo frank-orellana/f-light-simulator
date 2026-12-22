@@ -17,7 +17,7 @@ test('Geodata shows the working copy once and follows step order', async () => {
   writeFileSync(join(store.drafts, track.id + '.json'), JSON.stringify({ base: null, track: reversed }));
   const rows = await tracksFor(track.map, store);
   assert.equal(rows.length, 1);
-  assert.equal(rows[0].draft, true);
+  assert.deepEqual([rows[0].draft, rows[0].released, rows[0].stale, rows[0].objects], [true, true, true, 0]);
   const [x, , z] = track.gates.find(g => g.id === reversed.sequence[0].gate)!.position;
   assert.deepEqual(rows[0].path[0], [Math.round(x * 10) / 10, Math.round(z * 10) / 10]);
   assert.deepEqual(await tracksFor('unrelated', store), []);

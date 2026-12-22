@@ -8,6 +8,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { t } from '../../i18n/index.ts';
 import { api } from '../api.ts';
 import { store } from '../store.ts';
+import RaceChip from './RaceChip.vue';
 import { SPOT_KINDS, type PlaceDetail, type Runway, type SpotKind } from '../types.ts';
 import { ftToM, go, heading, toLatLon, toLocal } from '../util.ts';
 import { LAYERS, useView, type LayerGroup, type LayerKey } from '../view.ts';
@@ -514,7 +515,7 @@ const disabled = (k: LayerKey) => (k === 'photos' && !view.photoSource) || (['bu
           <summary><span>{{ t.map.tracks }}</span><i>{{ detail.tracks.length }}</i></summary>
           <div v-if="!detail.tracks.length" class="small muted" style="padding-left:14px">{{ t.map.noTracks }}</div>
           <label v-for="tr in detail.tracks" :key="tr.id" :data-tip="t.map.trackTip"><input v-model="shownTracks" type="checkbox" :value="tr.id">
-            <span class="sw" style="background:#f97316"></span>{{ tr.id }} <small v-if="tr.draft" class="chip" :data-tip="t.overview.draftTip">{{ t.overview.trackDraft }}</small></label>
+            <span class="sw" style="background:#f97316"></span>{{ tr.id }} <RaceChip :track="tr" /></label>
         </details>
       </div>
     </div>
