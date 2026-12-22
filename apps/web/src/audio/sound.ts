@@ -4,6 +4,7 @@
 // laps, countdown), the flap motor and a soft tick in the menus. What to play comes from core sound.ts.
 // Browsers only start audio after the player touches or types, so it starts on the first one.
 
+import { desktop } from '../platform/desktop';
 import { reportAsyncError } from '../platform/errors';
 import type { SoundLevels } from '@f-light/core/sound';
 
@@ -188,7 +189,8 @@ export function createSound() {
   let graph: Graph | undefined;
   let unavailable = false;
   let disposed = false;
-  let wanted = false; // the player has touched or typed: audio may start
+  // Electron lifts the autoplay gesture gate (apps/desktop/main.cjs); browsers wait for a touch, click or key.
+  let wanted = !!desktop();
   let quietFor = 0, beepClock = 0, wasCrashed = false;
 
   const ensureGraph = (): Graph | undefined => {
@@ -226,7 +228,7 @@ export function createSound() {
     wanted = true;
     if (!inactive() && graph) resume(graph.ctx);
   };
-  for (const type of ['pointerdown', 'keydown'] as const) addEventListener(type, unlock, { capture: true });
+  for (const type of ['pointerdown', 'keydown', 'click'] as const) addEventListener(type, unlock, { capture: true });
   // Another tab or the screen off: no frames come to quiet the sound, so it stops here; the next frame resumes it.
   const onVisibility = () => { if (document.hidden && graph) suspend(graph.ctx); };
   document.addEventListener('visibilitychange', onVisibility);
@@ -234,6 +236,8 @@ export function createSound() {
   const set = (param: AudioParam, value: number, ctx: AudioContext) => param.setTargetAtTime(value, ctx.currentTime, FOLLOW);
 
   return {
+    /** True in browsers until the player touches, clicks or presses a key (gamepad buttons do not unlock Web Audio). */
+    needsGesture: () => !wanted && !unavailable,
     /** A short cue for a game event (a gate passed, a lap, the countdown), at the player's volume. */
     play(cue: Cue, volume: number) {
       if (!wanted || volume <= 0 || inactive()) return;
@@ -285,7 +289,7 @@ export function createSound() {
     },
     dispose() {
       disposed = true;
-      for (const type of ['pointerdown', 'keydown'] as const) removeEventListener(type, unlock, { capture: true });
+      for (const type of ['pointerdown', 'keydown', 'click'] as const) removeEventListener(type, unlock, { capture: true });
       document.removeEventListener('visibilitychange', onVisibility);
       for (const h of capHandles.splice(0)) void h.remove().catch(() => {});
       graph?.ctx.close().catch(() => {});

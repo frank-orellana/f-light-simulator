@@ -1589,6 +1589,7 @@ async function startFlight(choice: FlightChoice) {
   }
   flying.value = true;
   hasFlown.value = true;
+  if (profile.value.soundVolume > 0 && sound.needsGesture()) showHint(t.inGame.soundUnlock);
   crashCrumb('flight', [choice.mode, choice.aircraft, choice.map ?? profile.value.flight.map, choice.track ?? choice.tutorial ?? '']
     .filter(Boolean).join(' '));
   crashCrumb('graphics', presetOf(profile.value.graphics));

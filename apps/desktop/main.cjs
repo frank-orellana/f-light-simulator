@@ -41,6 +41,9 @@ async function serve(request) {
 
 const readText = (/** @type {string} */ path) => { try { return readFileSync(path, 'utf8'); } catch { return ''; } };
 
+// Lift the browser autoplay gesture gate so gamepad-only players hear sound right away.
+app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
+
 app.whenReady().then(async () => {
   if (!existsSync(join(root, 'index.html'))) throw new Error('Run pnpm desktop:build first.');
   // The packaged game has no menu: its shortcuts reload, open developer tools and close the window.

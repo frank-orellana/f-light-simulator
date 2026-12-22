@@ -499,6 +499,7 @@ export const es: Messages = {
     viewNow: (view: string) => `Cambiar vista, ahora ${view}`,
     viewToast: (view: string) => `Vista: ${view}`,
     speedToast: (speed: string) => `Velocidad del tiempo ${speed}`,
+    soundUnlock: 'Haz clic, toca o pulsa una tecla para activar el sonido',
   },
   soon: 'Próximamente',
   span: 'Envergadura',

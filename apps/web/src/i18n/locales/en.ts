@@ -514,6 +514,7 @@ export const en = {
     // Toasts: the quick buttons show icons only.
     viewToast: (view: string) => `View: ${view}`,
     speedToast: (speed: string) => `Time speed ${speed}`,
+    soundUnlock: 'Click, tap or press any key to turn on sound',
   },
   soon: 'Coming soon',
   span: 'Span',
