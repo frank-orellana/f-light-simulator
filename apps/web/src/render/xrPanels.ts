@@ -25,6 +25,7 @@ import { drawDroneOsd, type DroneOsdFrame } from '../ui/osd/droneOsd';
 import { drawRemotes, drawRemotesSheet, drawSticks, type RemoteHand, type RemotePart, type RemoteView } from './xrRemotesDrawing';
 import type { FlightRow } from '../ui/osd/flightRows';
 import { drawRadio, type VrRadio } from './xrRadio';
+import { loadVrBoards, saveVrBoards, type VrBoardName } from '../platform/vrBoards';
 
 /** The menu over the paused flight: its items, the one picked, and how to pick. */
 export interface VrMenu {
@@ -113,6 +114,8 @@ const READOUTS_AT = new Vector3(0.4, -0.3, 0.45);
 const READOUTS_TURN = Math.atan2(0.4, 0.45), READOUTS_TILT = 0.5;
 /** The radio: in the hands, low and ahead of the seat, tilted up to the eyes; redrawn at most this often, ms. */
 const RADIO_AT = new Vector3(0, -0.42, 0.36), RADIO_TILT = 0.75, RADIO_EVERY = 50;
+/** A board carried less than this, m, was only touched: it is not kept there. */
+const MOVED = 0.03;
 /** The menu: this far ahead of the head when it opens, at eye height. */
 const MENU_DISTANCE = 0.8;
 /** The readouts change every frame (speed, height): redrawn at most this often, ms. */
@@ -130,7 +133,7 @@ const DRONE_OSD_EVERY = 50;
  * the card: this far from the head, this far below eye level (rad), a little left of where the
  * head faces; it stays put while the head turns less than CARD_MARGIN (rad) away, then glides
  * back at CARD_EASE per second (docs/TRAINING.md, "WebXR placement & comfort rules"). Once the
- * player has moved it (the grip), it stays where it was put. Its timer runs: redrawn at most
+ * player has moved it (the grip), it stays where it was put, the next times in VR too. Its timer runs: redrawn at most
  * every CARD_EVERY ms.
  */
 const CARD_DISTANCE = 0.6, CARD_DROP = 0.42, CARD_SIDE = -0.28, CARD_MARGIN = 0.45, CARD_EASE = 2.5;
@@ -215,13 +218,9 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
   root.parent = seat;
   const readoutsAt = new TransformNode('vr-readouts', scene);
   readoutsAt.parent = root;
-  readoutsAt.position.copyFrom(READOUTS_AT);
-  readoutsAt.rotation.set(READOUTS_TILT, READOUTS_TURN, 0);
   const readouts = board(scene, 'vr-readouts', 0.34, 0.24, 768, readoutsAt);
   const radioAt = new TransformNode('vr-radio', scene);
   radioAt.parent = root;
-  radioAt.position.copyFrom(RADIO_AT);
-  radioAt.rotation.set(RADIO_TILT, 0, 0);
   const radio = board(scene, 'vr-radio', 0.3, 0.22, 640, radioAt);
   radio.mesh.setEnabled(false);
   let shownRadio = '', radioDrawnAt = -Infinity;
@@ -453,26 +452,56 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
 
   /**
    * Moving a board: a remote pointed at it and its grip held carries it at the same distance,
-   * turned to the head. While a grip is held its laser shows, to aim.
+   * turned to the head. While a grip is held its laser shows, to aim. Let go, its place is kept
+   * for the next times in VR (platform/vrBoards.ts).
    */
-  let drag: { node: TransformNode; ray: number; distance: number } | null = null;
+  let drag: { name: VrBoardName; node: TransformNode; ray: number; distance: number; from: Vector3 } | null = null;
   let gripsWere: readonly boolean[] = [];
   const toRoot = new Matrix(), carried = new Vector3();
-  const movable = [{ board: readouts, node: readoutsAt }, { board: card, node: cardAt }, { board: radio, node: radioAt }];
+  const movable = [
+    { name: 'readouts', board: readouts, node: readoutsAt }, { name: 'card', board: card, node: cardAt }, { name: 'radio', board: radio, node: radioAt },
+  ] as const;
+  const places = loadVrBoards();
+  /** Every board where the player put it, or at its own place; the card then follows the view. */
+  function placeBoards() {
+    readoutsAt.position.copyFrom(READOUTS_AT);
+    readoutsAt.rotation.set(READOUTS_TILT, READOUTS_TURN, 0);
+    radioAt.position.copyFrom(RADIO_AT);
+    radioAt.rotation.set(RADIO_TILT, 0, 0);
+    for (const { name, node } of movable) {
+      const place = places[name];
+      if (!place) continue;
+      node.position.set(...place.at);
+      node.rotation.set(place.tilt, place.yaw, 0);
+    }
+    cardPinned = !!places.card;
+    cardYaw = cardUp = null;
+  }
+  placeBoards();
+  function letGo() {
+    if (!drag) return;
+    const { name, node, from } = drag;
+    drag = null;
+    if (Vector3.Distance(from, node.position) >= MOVED) {
+      places[name] = { at: [node.position.x, node.position.y, node.position.z], tilt: node.rotation.x, yaw: node.rotation.y };
+      saveVrBoards(places);
+    }
+    cardPinned = !!places.card;
+  }
   function carry(rays: readonly Ray[], grips: readonly boolean[], head: Vector3, scale: number): Set<number> {
     const aiming = new Set<number>();
-    if (drag && !grips[drag.ray]) drag = null;
+    if (drag && !grips[drag.ray]) letGo();
     rays.forEach((ray, i) => {
       if (!grips[i]) return;
       aiming.add(i);
       let length = LASER_REACH * scale;
-      for (const { board: b, node } of movable) {
+      for (const { name, board: b, node } of movable) {
         if (!b.mesh.isEnabled(false)) continue;
         const hit = ray.intersectsMesh(b.mesh);
         if (!hit.hit) continue;
         length = hit.distance;
         if (!drag && !gripsWere[i]) {
-          drag = { node, ray: i, distance: hit.distance };
+          drag = { name, node, ray: i, distance: hit.distance, from: node.position.clone() };
           if (node === cardAt) cardPinned = true;
         }
         break;
@@ -630,7 +659,17 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
       lasers.forEach((mesh, i) => { if (i >= rays.length || (!frame.menu && !aiming.has(i))) mesh.setEnabled(false); });
       return pointed;
     },
+    /** Whether the player has moved any board. */
+    moved: () => Object.keys(places).length > 0,
+    /** Every board back to its own place, and none kept. */
+    putBack() {
+      drag = null;
+      for (const { name } of movable) delete places[name];
+      saveVrBoards(places);
+      placeBoards();
+    },
     dispose() {
+      letGo(); // left VR with a board in hand
       readouts.dispose();
       radio.dispose();
       menu.dispose();

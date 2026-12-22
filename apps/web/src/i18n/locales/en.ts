@@ -46,6 +46,8 @@ export const en = {
     choosePad: 'Push the pitch stick up or down to pick; A, or the bank stick right, to choose.',
     leftRemote: 'Left',
     guide: 'Remote controls',
+    /** The boards the player moved, back to their own places. */
+    boards: 'Put boards back',
     stickHelp: (on: boolean) => `Stick help: ${on ? 'on' : 'off'}`,
     remoteStick: (left: boolean, dir: string) => `${left ? 'Left' : 'Right'} stick ${dir}`,
     remoteTrigger: (left: boolean) => `Pull the ${left ? 'left' : 'right'} trigger`,

@@ -115,6 +115,9 @@ export interface Renderer {
   recentreVr(): void;
   /** In VR: the readouts, alert and menu to show (xrPanels.ts), from the next frame drawn. */
   setVrPanels(frame: VrPanelsFrame): void;
+  /** In VR: whether the player has moved a board, and all of them back to their own places. */
+  vrBoardsMoved(): boolean;
+  putVrBoardsBack(): void;
   /** In VR: the menu item a remote points at, as last drawn; null when none. */
   vrPointed(): number | null;
   /** The race ghost, a see-through copy of the flown aircraft, here; null hides it. */
@@ -890,6 +893,8 @@ export function startRenderer(
     setVrPanels(frame) {
       vrPanelsFrame = frame;
     },
+    vrBoardsMoved: () => vrPanels?.moved() ?? false,
+    putVrBoardsBack: () => vrPanels?.putBack(),
     vrPointed: () => vrPointed,
     setPilot(at) {
       if (debugPilot) return; // a test spot stays put

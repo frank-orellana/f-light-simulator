@@ -164,13 +164,14 @@ before building further.
               left stick up and down free; changeable later in the remotes' setup.
         - [P] The readouts board out of the way (it sat between the pilot and the airplane):
               lower and to the right; and movable: point at a board, hold the grip, move it;
-              where it was put is kept.
+              where it was put is kept, on that headset, for the next times in VR ("Put boards
+              back" in the pause menu undoes it).
         - [P] The lesson board follows the view (lazy follow): it stays low in the view, beside
               the aircraft being watched, and catches up when the head turns past a margin.
         - [P] The stick arrows move off the real remotes onto the lesson board, as a drawing
               of the remotes (TRAINING.md, "Your controller").
-              All five built 2026-12-21, untried on a headset. Still to do: keep where a board
-              was moved for the next session; the setting for throttle on the stick.
+              All five built 2026-12-21, untried on a headset. Still to do: the setting for
+              throttle on the stick.
         - [P] The radio in VR's Ground view (Frank, 2026-12-21: "if it's not too costly"). The
               flat screen's radio draws the aircraft's onboard camera, a second render of the
               scene (`render/radioScreen.ts`); in VR it is off (`scene.ts`, `radio.update(vr ?

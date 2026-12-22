@@ -301,7 +301,7 @@ async function startVr() {
 // lesson or race. Either stick up and down picks; a remote's trigger, or the stick pushed
 // right, chooses. The first time in VR (and from the pause menu) the remotes' guide shows,
 // the flight held, till a trigger is pulled.
-type VrItem = 'resume' | 'reset' | 'retryStep' | 'skipStep' | 'stickHelp' | 'view' | 'resetView' | 'guide' | 'leave' | 'next' | 'replay' | 'again';
+type VrItem = 'resume' | 'reset' | 'retryStep' | 'skipStep' | 'stickHelp' | 'view' | 'resetView' | 'boards' | 'guide' | 'leave' | 'next' | 'replay' | 'again';
 const vrGuideOpen = ref(false);
 /**
  * In VR, flying with a gamepad or a radio and not the remotes: the one last moved, or the only
@@ -385,7 +385,7 @@ function vrItems(): VrItem[] {
     return [...(lesson.grade.passed && lesson.nextTutorialId ? ['next' as const] : []), 'replay', 'leave'];
   }
   const steps = lesson && lesson.phase !== 'lesson_complete' ? ['retryStep', 'skipStep', 'stickHelp'] as const : [];
-  return ['resume', 'reset', ...steps, 'view', 'resetView', 'guide', 'leave'];
+  return ['resume', 'reset', ...steps, 'view', 'resetView', ...(renderer?.vrBoardsMoved() ? ['boards' as const] : []), 'guide', 'leave'];
 }
 function vrItemLabel(item: VrItem) {
   if (item === 'resume') return t.inGame.resume;
@@ -394,6 +394,7 @@ function vrItemLabel(item: VrItem) {
   if (item === 'replay') return t.training.replay;
   if (item === 'again') return t.race.again;
   if (item === 'guide') return t.vrMenu.guide;
+  if (item === 'boards') return t.vrMenu.boards;
   if (item === 'stickHelp') return t.vrMenu.stickHelp(profile.value.lessonStickHelp);
   if (item === 'next') {
     const id = trainingSnapshot.value?.nextTutorialId;
@@ -587,6 +588,7 @@ function chooseVr(item: VrItem) {
   else if (item === 'reset') reset();
   else if (item === 'view') view.value = nextView(view.value, flownViews.value);
   else if (item === 'resetView') recentreView();
+  else if (item === 'boards') renderer?.putVrBoardsBack();
   flying.value = true;
 }
 /**

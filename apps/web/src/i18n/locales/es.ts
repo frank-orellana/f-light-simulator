@@ -44,6 +44,7 @@ export const es: Messages = {
     choosePad: 'Mueve la palanca de cabeceo arriba o abajo para elegir; A, o la de alabeo a la derecha, para aceptar.',
     leftRemote: 'Izquierdo',
     guide: 'Controles',
+    boards: 'Devolver paneles a su sitio',
     stickHelp: (on: boolean) => `Ayuda con las palancas: ${on ? 'sí' : 'no'}`,
     remoteStick: (left: boolean, dir: string) => `Palanca ${left ? 'izquierda' : 'derecha'} ${dir}`,
     remoteTrigger: (left: boolean) => `Aprieta el gatillo ${left ? 'izquierdo' : 'derecho'}`,
