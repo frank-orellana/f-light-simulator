@@ -72,3 +72,6 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm desktop:windows
+      # The installer from the same web build (pnpm desktop:installer without the rebuild), and
+      # the smoke test on the app it installs.
+      - run: node apps/desktop/installer.ts
