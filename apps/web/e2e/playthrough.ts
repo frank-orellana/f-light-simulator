@@ -32,6 +32,8 @@ const PAGES = process.env.CI ? 2 : 5;
 /** Known controllers are listed by system: GitHub's Linux would have none for this one. */
 const WINDOWS = args.browser === 'firefox' ? 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:145.0) Gecko/20100101 Firefox/145.0'
   : 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36';
+/** Longest a run may take: a page that froze answers nothing, and would keep the rest waiting for good. */
+const LONGEST = process.env.CI ? 600_000 : 150_000;
 /** More steps than any lesson has: skipping that never ends is a fault. */
 const MOST_STEPS = 40;
 interface Run { name: string; kind: 'free' | 'mission' | 'race' | 'lesson' | 'screen' | 'tool'; menu: RegExp; flight: Profile['flight'] }
@@ -109,6 +111,18 @@ const server = await devServer();
 const builder = runs.some((r) => r.kind === 'tool') ? await devServer(join(root, '../tools/race-track-builder')) : undefined;
 const browser = args.browser === 'firefox' ? await firefox.launch({ headless: !process.env.CI })
   : await launch(!!process.env.CI); // GitHub has no GPU, and without one Firefox has WebGL only in a window
+async function limited(run: Run) {
+  let timer: NodeJS.Timeout | undefined;
+  const late = new Promise<void>((done) => {
+    timer = setTimeout(() => {
+      note(run, `still not done after ${LONGEST / 1000} s: a page that froze?`);
+      console.log(`FAIL ${run.name}`);
+      done();
+    }, LONGEST);
+  });
+  await Promise.race([play(run), late]);
+  clearTimeout(timer);
+}
 async function play(run: Run) {
   const page = await browser.newPage({ viewport: { width: 900, height: 560 }, locale: 'en-US', ...(process.env.CI && { userAgent: WINDOWS }) });
   page.setDefaultTimeout(process.env.CI ? 60_000 : 25_000);
@@ -162,10 +176,10 @@ async function play(run: Run) {
 const queue = [...runs];
 try {
   await Promise.all(Array.from({ length: PAGES }, async () => {
-    for (let run = queue.shift(); run; run = queue.shift()) await play(run);
+    for (let run = queue.shift(); run; run = queue.shift()) await limited(run);
   }));
 } finally {
-  await browser.close();
+  await Promise.race([browser.close(), new Promise((done) => { setTimeout(done, 10_000); })]); // one with a frozen page may not close
   await Promise.all([server.close(), builder?.close()]);
 }
 for (const [text, where] of problems) console.log(`FAIL ${[...where].join(', ')}\n     ${text}`);
