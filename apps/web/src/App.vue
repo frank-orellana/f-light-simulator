@@ -75,6 +75,7 @@ import { ControlWatch } from '@f-light/core/controlWatch';
 import { nextView, startRenderer, VIEWS, type DebugLayers, type Renderer, type ScreenPoint, type ShaderFailure, type View } from './render/scene';
 import { treeShape } from '@f-light/core/trees';
 import { loadTerrain, loadTreeFile } from './render/field';
+import { createMissionMarkers, type MissionMarkers } from './render/missionMarkers';
 import { clearPlaceCache, loadPlaceCatalog, resolveMap, type ResolvedPlaceEntry } from './platform/places';
 import PoiPreviewHud, { type PreviewStats } from './dev/PoiPreviewHud.vue';
 import { i18n, setLanguage, signedDegrees, t } from './i18n';
@@ -1195,8 +1196,21 @@ let missionRunner: MissionRunner | null = null;
 let detachMission: (() => void) | null = null;
 const missionSnapshot = ref<MissionSnapshot | null>(null);
 const inMission = computed(() => !!missionSnapshot.value);
-const missionId = computed(() => missionRunner?.mission.id ?? '');
+// Read through the snapshot, so a new mission's run is seen (missionRunner is not reactive).
+const shownMission = computed(() => (missionSnapshot.value ? missionRunner?.mission : undefined));
+const missionId = computed(() => shownMission.value?.id ?? '');
 const missionDone = computed(() => !!missionSnapshot.value && missionSnapshot.value.phase !== 'flying');
+
+/** The next objective drawn in the 3D view (render/missionMarkers.ts), in the current renderer's scene. */
+let missionMarkers: MissionMarkers | null = null;
+function drawMission() {
+  const scene = missionRunner ? renderer?.scene : undefined;
+  if (missionMarkers && missionMarkers.scene !== scene) {
+    missionMarkers.dispose();
+    missionMarkers = null;
+  }
+  if (scene) (missionMarkers ??= createMissionMarkers(scene)).update(missionSnapshot.value, session.aircraft.state.position);
+}
 
 function stopMission() {
   detachMission?.();
@@ -2085,6 +2099,7 @@ function frame(elapsed: number) {
     missionRunner.update(session.sim.time, session.aircraft.state);
     missionSnapshot.value = missionRunner.snapshot(session.sim.time);
   }
+  drawMission();
   taxiing.value = realisticPlane.value && session.aircraft.state.onGround;
   if (raceRunner) {
     const time = session.sim.time;
@@ -2602,7 +2617,7 @@ onErrorCaptured((_err, instance) => {
     :pb="racePb" :new-best="raceNewBest"
     @again="restartRace" @menu="flying = false"
   />
-  <Live><MissionHud v-if="flying && missionSnapshot && !missionDone" :mission-id="missionId" :snapshot="missionSnapshot" /></Live>
+  <Live><MissionHud v-if="flying && missionSnapshot && shownMission && !missionDone" :mission-id="missionId" :mission="shownMission" :snapshot="missionSnapshot" /></Live>
   <Live><MissionSummary
     v-if="flying && missionSnapshot && missionDone" :mission-id="missionId" :snapshot="missionSnapshot"
     @again="restartMission" @menu="flying = false"
