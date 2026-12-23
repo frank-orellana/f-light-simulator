@@ -27,7 +27,7 @@ import { receiveShade, type Casters } from './sceneryShade';
 import { terrainMeshes } from './terrain';
 import { DEFAULT_LAYERS } from './cameras';
 import { instances, levelDistance, tiled, TILE } from './tiles';
-import { loadTreeFile, loadTrees, plantTrees } from './vegetation';
+import { disposeTrees, loadTreeFile, loadTrees, plantTrees } from './vegetation';
 import type { TreeBox } from './worldTrees';
 import { drawMapObjects } from './mapObjects';
 import { buildRunwayOverlay } from './runwayOverlay';
@@ -435,7 +435,7 @@ export function buildField(
   // the models have loaded (none if they fail: the photo still shows the woods).
   let removed = false;
   void Promise.all([map.treeFile ? loadTreeFile(map.treeFile) : [], loadTrees(scene, scenery)]).then(async ([fromFile, models]) => {
-    if (removed) return;
+    if (removed) { disposeTrees(models); return; }
     if (onTreeBox) {
       const box = { x0: Infinity, z0: Infinity, x1: -Infinity, z1: -Infinity };
       for (const t of fromFile) {
@@ -445,6 +445,7 @@ export function buildField(
       onTreeBox(fromFile.length ? box : undefined);
     }
     const planted = await plantTrees(scene, [...map.trees, ...fromFile], map, share, treeReach, scenery, models, () => removed);
+    if (!planted?.meshes.length) disposeTrees(models);
     if (!planted) return;
     for (const mesh of [...planted.meshes, ...planted.casters]) mesh.freezeWorldMatrix();
     meshes.push(...planted.meshes, ...planted.casters);

@@ -138,6 +138,7 @@ export function createWorldTrees(scene: Scene, builds: BuildQueue) {
   function ensureTemplate() {
     if (!impostors) return;
     if (template && templateScenery === scenery) return;
+    for (const entry of loaded.values()) clearMesh(entry); // drawn with the old one's material: built again
     disposeTemplate();
     template = createWorldImpostorTemplate(scene, impostors, PRESET[scenery].reach);
     templateScenery = scenery;
@@ -295,7 +296,7 @@ export function createWorldTrees(scene: Scene, builds: BuildQueue) {
   function rebuildAll() {
     ensureTemplate();
     for (const entry of loaded.values()) {
-      if (entry.status === 'ready') buildTileMesh(entry);
+      queueBuild(entry);
     }
   }
 
