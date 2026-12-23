@@ -25,6 +25,7 @@ function unlit(scene: Scene, name: string, hex: string, front = false): Standard
   mat.diffuseColor = Color3.Black();
   mat.specularColor = Color3.Black();
   if (front) inFront(mat);
+  mat.freeze(); // never changed
   return mat;
 }
 
@@ -68,6 +69,7 @@ function makeLabel(scene: Scene, name: string, text: string, accentHex: string):
   mat.emissiveTexture = tex;
   mat.useAlphaFromDiffuseTexture = true;
   mat.backFaceCulling = false;
+  mat.freeze(); // never changed: the label is drawn once
 
   const mesh = MeshBuilder.CreatePlane(name, { width: 12.8, height: 2.4 }, scene);
   mesh.material = mat;

@@ -177,12 +177,29 @@ function loadImageElement(url: string): Promise<HTMLImageElement> {
   });
 }
 
+/** A photo as a texture, once loaded; rejected, and freed, if it cannot be. */
+function loadTexture(scene: Scene, url: string): Promise<Texture> {
+  return new Promise((resolve, reject) => {
+    let tex: Texture | undefined;
+    // Later, not inside the constructor, where tex is not yet set.
+    const done = (ok: boolean) => queueMicrotask(() => {
+      if (ok) return resolve(tex!);
+      tex?.dispose();
+      reject(new Error('image decode failed'));
+    });
+    tex = new Texture(url, scene, false, true, Texture.TRILINEAR_SAMPLINGMODE, () => done(true), () => done(false));
+    tex.wrapU = tex.wrapV = Texture.CLAMP_ADDRESSMODE;
+    tex.anisotropicFilteringLevel = 8;
+  });
+}
+
 export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOrigin?: (covered: boolean) => void) {
   const material = new StandardMaterial('worldGround', scene);
   material.diffuseColor = Color3.White(); // the vertices' colours
   material.specularColor = Color3.Black();
   material.zOffset = 3; // farthest ground tier: behind local terrain (+36), aprons (+30), taxiways, runways, and buildings (0)
   material.zOffsetUnits = 42;
+  material.freeze(); // never changed after (a tile with a photo has a material of its own)
   const loaded = new Map<string, Loaded>();
   const coarseTerrain = new Map<string, CoarseTerrainEntry>();
   const imagery = new Map<string, ImageryEntry>();
@@ -299,6 +316,7 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
       mat.diffuseTexture = cloned;
       entry.clonedTex = cloned;
     }
+    mat.freeze(); // never changed after: a finer photo gets a new one
     entry.ownMaterial = mat;
     entry.mesh.material = mat;
     entry.mesh.useVertexColors = false;
@@ -375,18 +393,17 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
         }
         const objectUrl = URL.createObjectURL(blob);
         try {
-          const img = await loadImageElement(objectUrl);
+          // Decoded only where it is used: as an image for a tile painted onto the local
+          // ground's canvas (overlapsBase), and as a texture for one drawn on its own mesh.
+          // A tile wholly inside the local grid is only painted: no GPU copy.
+          const img = overlapsBase ? await loadImageElement(objectUrl) : undefined;
+          const tex = insideLocal(r) ? undefined : await loadTexture(scene, objectUrl);
           if (map !== forMap || imagery.get(name) !== entry) {
+            tex?.dispose();
             URL.revokeObjectURL(objectUrl);
             return;
           }
-          // A tile wholly inside the local grid is painted onto it. No second GPU copy.
-          if (!insideLocal(r)) {
-            const tex = new Texture(objectUrl, scene, false, true, Texture.TRILINEAR_SAMPLINGMODE);
-            tex.wrapU = tex.wrapV = Texture.CLAMP_ADDRESSMODE;
-            tex.anisotropicFilteringLevel = 8;
-            entry.texture = tex;
-          }
+          entry.texture = tex;
           entry.objectUrl = objectUrl;
           entry.img = img;
           entry.status = 'ok';

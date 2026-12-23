@@ -176,14 +176,18 @@ const ATTITUDE_PER_DEGREE = 0.011;
 export function buildCabin(scene: Scene, parent: TransformNode, w: number, layer: number, heli = false): Cabin {
   const node = new TransformNode('cabin', scene);
   node.parent = parent;
+  /** Every material made here: frozen once built, all but the two whose texture slides. */
+  const made: StandardMaterial[] = [];
   const paint = (name: string, r: number, g: number, b: number) => {
     const m = new StandardMaterial(name, scene);
+    made.push(m);
     m.diffuseColor = new Color3(r, g, b);
     m.specularColor = Color3.Black();
     return m;
   };
   const glow = (name: string, colour: Color3) => { // unlit: readable whatever the sun does
     const m = new StandardMaterial(name, scene);
+    made.push(m);
     m.disableLighting = true;
     m.emissiveColor = colour;
     return m;
@@ -491,6 +495,9 @@ export function buildCabin(scene: Scene, parent: TransformNode, w: number, layer
     }
   }
   for (const mesh of node.getChildMeshes()) mesh.layerMask = layer;
+  // The attitude ball's and the compass card's textures slide (vOffset, uOffset in update()),
+  // which a frozen material would not send on; the rest never change.
+  for (const m of made) if (m !== attitude.face.material && m !== compassFace) m.freeze();
 
   return {
     node,
