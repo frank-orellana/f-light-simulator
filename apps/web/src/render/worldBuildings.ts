@@ -6,12 +6,10 @@
 // floating origin). Walls omit their hidden top face so roofs never z-fight at long view distances.
 // Buildings inside a built POI's own buildings.json reach or overlapping runways/aprons are skipped
 // so there is zero overlap.
-import { instances } from './tiles';
+import { Houses, houseMaterial } from './houses';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
-import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
-import { Mesh } from '@babylonjs/core/Meshes/mesh';
-import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
+import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Scene } from '@babylonjs/core/scene';
 import { heightAt, type FieldMap, type Structure } from '@f-light/core/map';
 import type { SceneryDetail } from '@f-light/core/settings';
@@ -55,54 +53,6 @@ const ROOFS = [
 // terminals and commercial blocks in OSM) share identical shading and never z-fight at distance.
 const FLAT_ROOF_COL = [0.35, 0.36, 0.38];
 
-/** A mesh of these triangles, with their normals: the shapes below. */
-function meshOf(name: string, scene: Scene, positions: number[], indices: number[]): Mesh {
-  const data = new VertexData();
-  data.positions = positions;
-  data.indices = indices;
-  data.normals = [];
-  VertexData.ComputeNormals(positions, indices, data.normals);
-  const mesh = new Mesh(name, scene);
-  data.applyToMesh(mesh);
-  return mesh;
-}
-
-/** Four vertical sides of a unit box (no top or bottom face, so roofs never z-fight walls). */
-function createWallSides(name: string, scene: Scene): Mesh {
-  const positions = [
-    // -Z
-    -0.5, -0.5, -0.5, 0.5, -0.5, -0.5, 0.5, 0.5, -0.5, -0.5, 0.5, -0.5,
-    // +Z
-    0.5, -0.5, 0.5, -0.5, -0.5, 0.5, -0.5, 0.5, 0.5, 0.5, 0.5, 0.5,
-    // -X
-    -0.5, -0.5, 0.5, -0.5, -0.5, -0.5, -0.5, 0.5, -0.5, -0.5, 0.5, 0.5,
-    // +X
-    0.5, -0.5, -0.5, 0.5, -0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, -0.5,
-  ];
-  const indices = [
-    0, 1, 2, 0, 2, 3,
-    4, 5, 6, 4, 6, 7,
-    8, 9, 10, 8, 10, 11,
-    12, 13, 14, 12, 14, 15,
-  ];
-  return meshOf(name, scene, positions, indices);
-}
-
-/** Unit horizontal quad (+Y normal) capping a flat-roofed building at y = 0. */
-function createFlatRoof(name: string, scene: Scene): Mesh {
-  const positions = [-0.5, 0, -0.5, 0.5, 0, -0.5, 0.5, 0, 0.5, -0.5, 0, 0.5];
-  const indices = [0, 1, 2, 0, 2, 3];
-  return meshOf(name, scene, positions, indices);
-}
-
-function createPrism(name: string, scene: Scene, part: 'slopes' | 'ends'): Mesh {
-  const positions = part === 'slopes'
-    ? [-0.5, 0, -0.5, 0, 1, -0.5, 0, 1, 0.5, -0.5, 0, 0.5, 0.5, 0, 0.5, 0, 1, 0.5, 0, 1, -0.5, 0.5, 0, -0.5]
-    : [-0.5, 0, -0.5, 0.5, 0, -0.5, 0, 1, -0.5, 0.5, 0, 0.5, -0.5, 0, 0.5, 0, 1, 0.5];
-  const indices = part === 'slopes' ? [0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7] : [0, 1, 2, 3, 4, 5];
-  return meshOf(name, scene, positions, indices);
-}
-
 interface TileEntry {
   tile: TileKey;
   status: 'loading' | 'ready' | 'missing';
@@ -114,29 +64,12 @@ interface TileEntry {
 }
 
 
-function applyThinInstances(mesh: Mesh, matrices: readonly Matrix[], colors: readonly number[]): void {
-  instances(mesh, matrices);
-  mesh.thinInstanceSetBuffer('color', new Float32Array(colors), 4, true);
-  mesh.isPickable = false;
-  mesh.receiveShadows = true;
-  mesh.freezeWorldMatrix();
-}
-
 export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
-  const wallMaterial = new StandardMaterial('worldBuildingWall', scene);
-  wallMaterial.diffuseColor = Color3.White();
-  wallMaterial.specularColor = Color3.Black();
-  receiveShade(wallMaterial, true);
-  wallMaterial.freeze();
-
-  // Slight depth bias so roofs always win cleanly over wall/gable edges at long distances.
-  const roofMaterial = new StandardMaterial('worldBuildingRoof', scene);
-  roofMaterial.diffuseColor = Color3.White();
-  roofMaterial.specularColor = Color3.Black();
-  roofMaterial.zOffset = -1;
-  roofMaterial.zOffsetUnits = -4;
-  receiveShade(roofMaterial, true);
-  roofMaterial.freeze();
+  const material = houseMaterial(new StandardMaterial('worldBuildings', scene));
+  material.diffuseColor = Color3.White();
+  material.specularColor = Color3.Black();
+  receiveShade(material, true);
+  material.freeze();
 
   const loaded = new Map<string, TileEntry>();
   let map: FieldMap | undefined;
@@ -169,11 +102,8 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
     const width = r.x1 - r.x0, depth = r.z1 - r.z0;
     const seedBase = entry.tile.x * 53 + entry.tile.y * 131;
 
-    const wallMats: Matrix[] = [], wallCols: number[] = [];
-    const flatRoofMats: Matrix[] = [], flatRoofCols: number[] = [];
-    const slopeMats: Matrix[] = [], slopeCols: number[] = [];
-    const gableMats: Matrix[] = [], gableCols: number[] = [];
-
+    const houses = new Houses(cx, cz);
+    let any = false;
     for (let i = 0; i < entry.buildings.length; i++) {
       const b = entry.buildings[i];
       if (minArea > 0 && b.width * b.length < minArea) continue;
@@ -184,82 +114,31 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
       if (paving.length && onPaving(paving, x, z, CLEAR)) continue;
 
       const ground = heightAt(map, x, z);
-      const lx = x - cx, lz = z - cz;
-      const turn = Quaternion.RotationAxis(Vector3.Up(), b.heading);
-      const h = b.eave + FOUNDATION;
       const wallCol = b.kind === 'house'
         ? WALLS[Math.floor(pick(seedBase + i) * WALLS.length)]
         : COMMERCIAL[Math.floor(pick(seedBase + i) * COMMERCIAL.length)];
       const roofCol = ROOFS[Math.floor(pick(seedBase + i + 0.5) * ROOFS.length)];
 
-      wallMats.push(Matrix.Compose(new Vector3(b.width, h, b.length), turn, new Vector3(lx, ground + b.eave - h / 2, lz)));
-      wallCols.push(wallCol[0], wallCol[1], wallCol[2], 1);
-
-      if (b.ridge > b.eave + 0.2) {
-        const rise = b.ridge - b.eave;
-        const eave = 0.35;
-        const drop = eave * rise / Math.max(1, b.width / 2);
-        slopeMats.push(Matrix.Compose(
-          new Vector3(b.width + 2 * eave, rise + drop, b.length + 2 * eave),
-          turn,
-          new Vector3(lx, ground + b.eave - drop, lz),
-        ));
-        slopeCols.push(roofCol[0], roofCol[1], roofCol[2], 1);
-        gableMats.push(Matrix.Compose(
-          new Vector3(b.width, rise, b.length),
-          turn,
-          new Vector3(lx, ground + b.eave, lz),
-        ));
-        gableCols.push(wallCol[0], wallCol[1], wallCol[2], 1);
-      } else {
-        flatRoofMats.push(Matrix.Compose(
-          new Vector3(b.width, 1, b.length),
-          turn,
-          new Vector3(lx, ground + b.eave, lz),
-        ));
-        flatRoofCols.push(FLAT_ROOF_COL[0], FLAT_ROOF_COL[1], FLAT_ROOF_COL[2], 1);
-      }
+      const pitched = b.ridge > b.eave + 0.2;
+      houses.add({
+        x, z, heading: b.heading, width: b.width, length: b.length, foot: ground - FOUNDATION, top: ground + b.eave,
+        ridge: pitched ? ground + b.ridge : undefined, eave: 0.35, wall: wallCol, roof: pitched ? roofCol : FLAT_ROOF_COL,
+      });
+      any = true;
     }
 
     entry.builtScenery = scenery;
     entry.builtGround = map.world?.chunksIn(r) ?? [];
 
     const name = tileName(entry.tile);
-    const meshes: Mesh[] = [];
-    if (wallMats.length) {
-      const m = createWallSides(`worldBldgWall@${name}`, scene);
-      m.material = wallMaterial;
-      m.position.set(cx, 0, cz);
-      applyThinInstances(m, wallMats, wallCols);
-      m.setEnabled(enabled);
-      meshes.push(m);
-    }
-    if (flatRoofMats.length) {
-      const m = createFlatRoof(`worldBldgFlatRoof@${name}`, scene);
-      m.material = roofMaterial;
-      m.position.set(cx, 0, cz);
-      applyThinInstances(m, flatRoofMats, flatRoofCols);
-      m.setEnabled(enabled);
-      meshes.push(m);
-    }
-    if (slopeMats.length) {
-      const m = createPrism(`worldBldgSlope@${name}`, scene, 'slopes');
-      m.material = roofMaterial;
-      m.position.set(cx, 0, cz);
-      applyThinInstances(m, slopeMats, slopeCols);
-      m.setEnabled(enabled);
-      meshes.push(m);
-    }
-    if (gableMats.length) {
-      const m = createPrism(`worldBldgGable@${name}`, scene, 'ends');
-      m.material = wallMaterial;
-      m.position.set(cx, 0, cz);
-      applyThinInstances(m, gableMats, gableCols);
-      m.setEnabled(enabled);
-      meshes.push(m);
-    }
-    entry.meshes = meshes;
-    if (meshes.length) version++;
+    if (!any) return;
+    const mesh = houses.mesh(`worldBldg@${name}`, scene, material);
+    mesh.isPickable = false;
+    mesh.receiveShadows = true;
+    mesh.freezeWorldMatrix();
+    mesh.setEnabled(enabled);
+    entry.meshes = [mesh];
+    version++;
   }
 
   /** Whether it was never built, or what it was built for has changed since. */
@@ -374,8 +253,7 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
     },
     dispose() {
       for (const name of [...loaded.keys()]) drop(name);
-      wallMaterial.dispose();
-      roofMaterial.dispose();
+      material.dispose();
     },
   };
 }

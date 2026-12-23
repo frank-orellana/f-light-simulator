@@ -26,7 +26,8 @@ import { DEFAULT_LATITUDE, noonSun } from '@f-light/core/sun';
 import { receiveShade, type Casters } from './sceneryShade';
 import { terrainMeshes } from './terrain';
 import { DEFAULT_LAYERS } from './cameras';
-import { instances, levelDistance, tiled, TILE, type CloseUp } from './tiles';
+import { Houses, houseMaterial } from './houses';
+import { instances, levelDistance, TILE, type CloseUp } from './tiles';
 import { disposeTrees, inSlices, loadTreeFile, loadTrees, plantTrees, type Planted } from './vegetation';
 import type { TreeBox } from './worldTrees';
 import { drawMapObjects } from './mapObjects';
@@ -148,9 +149,8 @@ const FLAT_ROOF = [0.38, 0.37, 0.36];
  * Houses are in tiles that show within reach.
  */
 function buildStructures(scene: Scene, structures: readonly Structure[], paint: Paint, reach: number, photo?: Material) {
-  const white = paint('tinted', 1, 1, 1); // coloured per instance
-  const roofWhite = paint('tintedRoof', 1, 1, 1); // tinted roofs drawn cleanly ahead of wall edges
-  const parts: Record<string, { material: Material; shape: 'box' | 'wallBox' | 'flatRoof' | 'slopes' | 'ends'; tinted?: boolean }> = {
+  const tinted = houseMaterial(paint('tinted', 1, 1, 1)); // coloured per house
+  const parts: Record<string, { material: Material; shape: 'box' | 'wallBox' | 'flatRoof' | 'slopes' | 'ends' }> = {
     paving: { material: photo ?? paint('paving', 0.3, 0.3, 0.32), shape: 'box' },
     asphalt: { material: paint('asphalt', 0.3, 0.3, 0.32), shape: 'box' },
     concrete: { material: paint('concrete', 0.62, 0.62, 0.6), shape: 'box' },
@@ -163,40 +163,33 @@ function buildStructures(scene: Scene, structures: readonly Structure[], paint: 
     wall: { material: paint('buildingWall', 0.9, 0.86, 0.76), shape: 'wallBox' },
     window: { material: paint('window', 0.15, 0.2, 0.28), shape: 'wallBox' },
     roof: { material: paint('roof', 0.4, 0.38, 0.36), shape: 'flatRoof' },
-    walls: { material: white, shape: 'wallBox', tinted: true },
-    gables: { material: white, shape: 'ends', tinted: true },
-    slopes: { material: roofWhite, shape: 'slopes', tinted: true },
-    flatRoofs: { material: roofWhite, shape: 'flatRoof', tinted: true },
   };
   // Roofs win over wall/gable edges at long distances; window bands sit 2 cm out from walls.
   inFront(parts.roof.material);
   inFront(parts.hangarRoof.material);
-  inFront(roofWhite);
   inFront(parts.window.material);
   inFront(parts.marking.material); // 5 mm above the runway
   inFront(parts.taxiLine.material); // 5 mm above taxiways
-  const placed: Record<string, { matrices: Matrix[]; colours: number[][]; where: number[] }> =
-    Object.fromEntries(Object.keys(parts).map((p) => [p, { matrices: [], colours: [], where: [] }]));
+  const placed: Record<string, Matrix[]> = Object.fromEntries(Object.keys(parts).map((p) => [p, []]));
+  const tiles = new Map<string, Houses>();
   const overlays: Mesh[] = [];
   const BELOW = 0.02; // flat paving sits flush on the ground
   const FOUNDATION = 1.5; // buildings extend below ground so sloped hills never expose gaps
   for (const [n, s] of structures.entries()) {
     const turn = Quaternion.RotationAxis(Vector3.Up(), s.heading ?? 0);
     // A part in the structure's own axes: centre (x, y, z) from its footprint's centre.
-    const add = (part: string, x: number, y: number, z: number, w: number, h: number, l: number, colour?: number[]) => {
+    const add = (part: string, x: number, y: number, z: number, w: number, h: number, l: number) => {
       const offset = new Vector3(x, y, z).applyRotationQuaternion(turn);
-      placed[part].matrices.push(Matrix.Compose(new Vector3(w, h, l), turn, offset.addInPlaceFromFloats(s.x, 0, s.z)));
-      placed[part].where.push(s.x, s.z);
-      if (colour) placed[part].colours.push(colour);
+      placed[part].push(Matrix.Compose(new Vector3(w, h, l), turn, offset.addInPlaceFromFloats(s.x, 0, s.z)));
     };
     const paving = s.kind === 'runway' || s.kind === 'taxiway' || s.kind === 'apron';
     const ground = s.ground ?? 0, h = s.top - ground + (paving ? BELOW : FOUNDATION);
-    const body = (part: string, colour?: number[]) => add(part, 0, s.top - h / 2, 0, s.width, h, s.length, colour);
+    const body = (part: string) => add(part, 0, s.top - h / 2, 0, s.width, h, s.length);
     /** A pitched roof from the top to the ridge, overhanging by eave metres; its gable ends. */
-    const pitched = (slopes: string, ends: string, eave: number, roof?: number[], wall?: number[]) => {
+    const pitched = (slopes: string, ends: string, eave: number) => {
       const rise = s.ridge! - s.top, drop = eave * rise / (s.width / 2); // the slope carried on past the walls
-      add(slopes, 0, s.top - drop, 0, s.width + 2 * eave, rise + drop, s.length + 2 * eave, roof);
-      add(ends, 0, s.top, 0, s.width, rise, s.length, wall);
+      add(slopes, 0, s.top - drop, 0, s.width + 2 * eave, rise + drop, s.length + 2 * eave);
+      add(ends, 0, s.top, 0, s.width, rise, s.length);
     };
     if (s.kind === 'runway' && s.runway) {
       // Procedural runway overlays render the full pavement and markings (or grass corner
@@ -227,9 +220,13 @@ function buildStructures(scene: Scene, structures: readonly Structure[], paint: 
       }
     } else if (s.kind === 'house' || s.ridge !== undefined) {
       const wall = WALLS[Math.floor(pick(n) * WALLS.length)], roof = ROOFS[Math.floor(pick(n + 0.5) * ROOFS.length)];
-      body('walls', wall);
-      if (s.ridge !== undefined) pitched('slopes', 'gables', 0.4, roof, wall);
-      else add('flatRoofs', 0, s.top, 0, s.width, 1, s.length, FLAT_ROOF);
+      const i = Math.floor(s.x / TILE), j = Math.floor(s.z / TILE), key = `${i},${j}`;
+      let tile = tiles.get(key);
+      if (!tile) tiles.set(key, tile = new Houses((i + 0.5) * TILE, (j + 0.5) * TILE));
+      tile.add({
+        x: s.x, z: s.z, heading: s.heading ?? 0, width: s.width, length: s.length, foot: s.top - h, top: s.top,
+        ridge: s.ridge, eave: 0.4, wall, roof: s.ridge !== undefined ? roof : FLAT_ROOF,
+      });
     } else {
       body('wall');
       add('roof', 0, s.top, 0, s.width, 1, s.length);
@@ -239,13 +236,13 @@ function buildStructures(scene: Scene, structures: readonly Structure[], paint: 
       }
     }
   }
-  const BUILDING_PARTS = new Set(['hangar', 'hangarEnds', 'hangarRoof', 'door', 'wall', 'window', 'roof', 'walls', 'gables', 'slopes', 'flatRoofs']);
+  const BUILDING_PARTS = new Set(['hangar', 'hangarEnds', 'hangarRoof', 'door', 'wall', 'window', 'roof']);
   const meshes: Mesh[] = [...overlays];
   const buildings: Mesh[] = [];
   const houses: Mesh[] = []; // the tiles among them
   const used = new Set<Material>();
   for (const [name, part] of Object.entries(parts)) {
-    const { matrices, colours, where } = placed[name];
+    const matrices = placed[name];
     if (!matrices.length) continue;
     const mesh = part.shape === 'box' ? MeshBuilder.CreateBox(name, { size: 1 }, scene)
       : part.shape === 'wallBox' ? wallBox(name, scene)
@@ -253,20 +250,18 @@ function buildStructures(scene: Scene, structures: readonly Structure[], paint: 
       : prism(name, scene, part.shape);
     mesh.material = part.material;
     used.add(part.material);
-    if (part.tinted) { // houses
-      const tiles = tiled(mesh, reach);
-      matrices.forEach((m, i) => tiles.add(where[2 * i], where[2 * i + 1], m, colours[i]));
-      const built = tiles.build().meshes;
-      meshes.push(...built);
-      houses.push(...built);
-      if (BUILDING_PARTS.has(name)) buildings.push(...built);
-      mesh.dispose(false, false); // not its material: the tiles use it
-    } else {
-      instances(mesh, matrices);
-      meshes.push(mesh);
-      if (BUILDING_PARTS.has(name)) buildings.push(mesh);
-    }
+    instances(mesh, matrices);
+    meshes.push(mesh);
+    if (BUILDING_PARTS.has(name)) buildings.push(mesh);
   }
+  for (const [key, tile] of tiles) {
+    const mesh = tile.mesh(`houses@${key}`, scene, tinted);
+    if (reach !== Infinity) mesh.addLODLevel(reach + TILE * 0.71, null);
+    houses.push(mesh);
+  }
+  meshes.push(...houses);
+  buildings.push(...houses);
+  if (!houses.length) tinted.dispose();
   // Materials not on this map.
   for (const material of new Set(Object.values(parts).map((p) => p.material))) {
     if (!used.has(material) && material !== photo) material.dispose();

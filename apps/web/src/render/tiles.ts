@@ -1,5 +1,4 @@
-// Thin instances in square tiles, for scenery by the thousand (houses and trees, field.ts and
-// vegetation.ts): each tile is one draw call, a camera skips the tiles out of its sight and
+// Thin instances in square tiles, for trees by the thousand (vegetation.ts): each tile is one draw call, a camera skips the tiles out of its sight and
 // those beyond reach.
 import '@babylonjs/core/Meshes/thinInstanceMesh';
 import { Buffer, VertexBuffer } from '@babylonjs/core/Buffers/buffer';
@@ -9,7 +8,7 @@ import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import { Geometry } from '@babylonjs/core/Meshes/geometry';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 
-/** Side of the tiles of houses and the old trees, in metres. */
+/** Side of the tiles of houses (houses.ts), in metres. */
 export const TILE = 500;
 
 /** Level distance from (x, z) to the nearest part of a mesh's box, m (0 inside it). */
@@ -79,9 +78,9 @@ function copyOf(source: Mesh, name: string) {
  * Copies of one mesh, gathered into tiles of side metres by where they stand: a copy of the
  * mesh per tile, each one draw call, hidden from cameras farther than reach.
  * Colours: per copy, one list per look (season), the first shown, in the instance
- * attribute named colour ('color' is the one standard materials multiply by).
+ * attribute named colour.
  */
-export function tiled(source: Mesh, reach: number, side = TILE, colour = 'color') {
+export function tiled(source: Mesh, reach: number, side: number, colour: string) {
   const tiles = new Map<string, { matrices: Matrix[]; looks: number[][] }>();
   return {
     add(x: number, z: number, matrix: Matrix, ...looks: number[][]) {
@@ -89,8 +88,7 @@ export function tiled(source: Mesh, reach: number, side = TILE, colour = 'color'
       let tile = tiles.get(key);
       if (!tile) tiles.set(key, tile = { matrices: [], looks: looks.map(() => []) });
       tile.matrices.push(matrix);
-      // Houses supply RGB. Tree tints also carry their atlas index, including zero.
-      looks.forEach((c, i) => tile.looks[i].push(c[0], c[1], c[2], c[3] ?? 1));
+      looks.forEach((c, i) => tile.looks[i].push(c[0], c[1], c[2], c[3]));
     },
     /** The tiles' meshes, and what shows look i on all of them. Then dispose of the source. */
     build() {

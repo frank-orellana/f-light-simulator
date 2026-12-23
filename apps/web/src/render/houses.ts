@@ -1,0 +1,136 @@
+// Houses by the thousand: the walls, gables and roofs of all those in a tile in one mesh, one draw
+// call (instances took one a part). For the map's own (field.ts) and the streamed world's (worldBuildings.ts).
+import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
+import { Constants } from '@babylonjs/core/Engines/constants';
+import type { Material } from '@babylonjs/core/Materials/material';
+import { MaterialPluginBase } from '@babylonjs/core/Materials/materialPluginBase';
+import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import { Mesh } from '@babylonjs/core/Meshes/mesh';
+import type { Scene } from '@babylonjs/core/scene';
+
+/** Corners of flat faces, one after another, each wound clockwise from outside; quads or triangles. */
+type Shape = readonly (readonly (readonly [number, number, number])[])[];
+
+/** The sides of a unit box round the origin (no top or bottom, so roofs never z-fight walls). */
+const SIDES: Shape = [
+  [[-0.5, -0.5, -0.5], [0.5, -0.5, -0.5], [0.5, 0.5, -0.5], [-0.5, 0.5, -0.5]],
+  [[0.5, -0.5, 0.5], [-0.5, -0.5, 0.5], [-0.5, 0.5, 0.5], [0.5, 0.5, 0.5]],
+  [[-0.5, -0.5, 0.5], [-0.5, -0.5, -0.5], [-0.5, 0.5, -0.5], [-0.5, 0.5, 0.5]],
+  [[0.5, -0.5, -0.5], [0.5, -0.5, 0.5], [0.5, 0.5, 0.5], [0.5, 0.5, -0.5]],
+];
+/** A pitched roof's slopes and gable ends: x and z -0.5..0.5, y 0..1, the ridge along z. */
+const SLOPES: Shape = [
+  [[-0.5, 0, -0.5], [0, 1, -0.5], [0, 1, 0.5], [-0.5, 0, 0.5]],
+  [[0.5, 0, 0.5], [0, 1, 0.5], [0, 1, -0.5], [0.5, 0, -0.5]],
+];
+const GABLES: Shape = [
+  [[-0.5, 0, -0.5], [0.5, 0, -0.5], [0, 1, -0.5]],
+  [[0.5, 0, 0.5], [-0.5, 0, 0.5], [0, 1, 0.5]],
+];
+const FLAT: Shape = [[[-0.5, 0, -0.5], [0.5, 0, -0.5], [0.5, 0, 0.5], [-0.5, 0, 0.5]]];
+
+export interface House {
+  x: number;
+  z: number;
+  /** Turned about the vertical axis, rad (core Structure.heading). */
+  heading: number;
+  width: number;
+  length: number;
+  /** Heights, m: the walls' foot and top, and the ridge along the length (none: a flat roof). */
+  foot: number;
+  top: number;
+  ridge?: number;
+  /** How far a pitched roof reaches past the walls, m. */
+  eave: number;
+  wall: readonly number[];
+  roof: readonly number[];
+}
+
+/** Roofs this many steps of the depth buffer ahead of the walls whose tops lie in their planes. */
+const AHEAD = 8;
+
+/**
+ * Draws roofs in front of the walls they rest on: far away a depth step is several centimetres,
+ * and a wall's top edge flickered through. (A depth bias as inFront's is for a whole draw call.)
+ * The roofs are what has alpha 0 in its colours, which nothing else uses.
+ */
+class RoofsAhead extends MaterialPluginBase {
+  constructor(material: Material) {
+    super(material, 'RoofsAhead', 220, { ROOFS_AHEAD: false });
+    this._enable(true);
+  }
+  override getClassName() { return 'RoofsAhead'; }
+  override prepareDefines(defines: Record<string, unknown>) { defines.ROOFS_AHEAD = true; }
+  override getCustomCode(shaderType: string): Record<string, string> | null {
+    if (shaderType !== 'vertex') return null;
+    return {
+      CUSTOM_VERTEX_MAIN_END: `
+#if defined(ROOFS_AHEAD) && defined(VERTEXCOLOR)
+  gl_Position.z -= (1.0 - color.a) * ${(AHEAD * 2 / 2 ** 24).toExponential(3)} * gl_Position.w;
+#endif`,
+    };
+  }
+}
+
+/** Prepares the material the houses' meshes are drawn with (white: they are coloured by vertex). */
+export function houseMaterial(material: StandardMaterial) {
+  new RoofsAhead(material);
+  return material;
+}
+
+/** Gathers houses round (x, z) into one mesh, placed there: 32-bit positions stay sharp. */
+export class Houses {
+  private readonly positions: number[] = [];
+  private readonly normals: number[] = [];
+  private readonly colours: number[] = [];
+  private readonly indices: number[] = [];
+  private readonly x: number;
+  private readonly z: number;
+  constructor(x: number, z: number) {
+    this.x = x;
+    this.z = z;
+  }
+
+  add(h: House) {
+    const tall = h.top - h.foot, rise = h.ridge === undefined ? 0 : h.ridge - h.top;
+    this.part(SIDES, h, h.foot + tall / 2, h.width, tall, h.length, h.wall, false);
+    if (rise > 0) {
+      const drop = h.eave * rise / Math.max(1, h.width / 2); // the slope carried on past the walls
+      this.part(SLOPES, h, h.top - drop, h.width + 2 * h.eave, rise + drop, h.length + 2 * h.eave, h.roof, true);
+      this.part(GABLES, h, h.top, h.width, rise, h.length, h.wall, false);
+    } else this.part(FLAT, h, h.top, h.width, 1, h.length, h.roof, true);
+  }
+
+  private part(shape: Shape, h: House, y: number, w: number, tall: number, l: number, colour: readonly number[], roof: boolean) {
+    const cos = Math.cos(h.heading), sin = Math.sin(h.heading), { positions: p } = this;
+    for (const face of shape) {
+      const first = p.length / 3;
+      for (const [u, v, k] of face) {
+        const x = u * w, z = k * l;
+        p.push(h.x - this.x + x * cos + z * sin, y + v * tall, h.z - this.z - x * sin + z * cos);
+        this.colours.push(...colour.slice(0, 3).map((n) => Math.round(n * 255)), roof ? 0 : 255);
+      }
+      // The faces' corners go round so that this product points in: turned about.
+      const at = (corner: number, axis: number) => p[3 * (first + corner) + axis] - p[3 * first + axis];
+      const nx = at(1, 1) * at(2, 2) - at(1, 2) * at(2, 1), ny = at(1, 2) * at(2, 0) - at(1, 0) * at(2, 2), nz = at(1, 0) * at(2, 1) - at(1, 1) * at(2, 0);
+      const size = -127 / (Math.hypot(nx, ny, nz) || 1);
+      for (let i = 0; i < face.length; i++) this.normals.push(Math.round(nx * size), Math.round(ny * size), Math.round(nz * size), 0);
+      for (let i = 2; i < face.length; i++) this.indices.push(first, first + i - 1, first + i);
+    }
+  }
+
+  mesh(name: string, scene: Scene, material: Material) {
+    const mesh = new Mesh(name, scene), engine = scene.getEngine();
+    mesh.setVerticesData(VertexBuffer.PositionKind, new Float32Array(this.positions));
+    // A byte each, a third of the memory.
+    const bytes = (kind: string, data: Int8Array | Uint8Array, size: number, type: number) => mesh.setVerticesBuffer(
+      new VertexBuffer(engine, data, kind, { stride: 4, size, type, normalized: true, useBytes: true }),
+    );
+    bytes(VertexBuffer.NormalKind, new Int8Array(this.normals), 3, Constants.BYTE);
+    bytes(VertexBuffer.ColorKind, new Uint8Array(this.colours), 4, Constants.UNSIGNED_BYTE);
+    mesh.setIndices(this.indices);
+    mesh.position.set(this.x, 0, this.z);
+    mesh.material = material;
+    return mesh;
+  }
+}
