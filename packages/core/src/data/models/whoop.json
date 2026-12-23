@@ -1,0 +1,97 @@
+{
+  "version": 1,
+  "id": "whoop",
+  "category": "aircraft",
+  "source": { "origin": "own", "licence": "own" },
+  "aircraft": { "balance": [0, 0.015, 0] },
+  "materials": {
+    "duct": { "colour": "#aae4e6", "rough": 0.65 },
+    "ink": { "colour": "#303034", "rough": 0.6 },
+    "copper": { "colour": "#e0ae7c", "rough": 0.35, "metal": 1 },
+    "bell": { "colour": "#4fbcc9", "rough": 0.3, "metal": 0.7 },
+    "metal": { "colour": "#dadadc", "rough": 0.3, "metal": 1 },
+    "propClear": { "colour": "#f3f6f1", "rough": 0.15, "opacity": 0.6 },
+    "board": { "colour": "#404a45", "rough": 0.5 },
+    "chip": { "colour": "#626265", "rough": 0.4 },
+    "battery": { "colour": "#6f7277", "rough": 0.45 },
+    "label": { "colour": "#eecd62", "rough": 0.5 },
+    "ledGreen": { "colour": "#89ffb1", "glow": 1 },
+    "ledBlue": { "colour": "#7cbcff", "glow": 1 },
+    "ledRed": { "colour": "#ff6c59", "glow": 1 },
+    "lens": { "colour": "#20263a", "rough": 0.05, "metal": 0.3 },
+    "canopy": { "colour": "#eff7f6", "rough": 0.75 }
+  },
+  "parts": [
+    { "id": "duct", "shape": "group", "at": [0.02652, 0, 0.02652], "mirror": "xz", "parts": [
+      { "id": "ring", "shape": "lathe", "at": [0, 0, 0], "profile": [[0.024, 0.0076], [0.0236, 0.007], [0.0246, 0.0066], [0.0256, 0.0072], [0.0251, 0.008], [0.0251, 0.0096], [0.0256, 0.0104], [0.0246, 0.011], [0.0236, 0.0106], [0.024, 0.01]], "sides": 40, "material": "duct", "detail": "high" },
+      { "id": "ringPlain", "shape": "lathe", "at": [0, 0, 0], "profile": [[0.024, 0.0068], [0.0254, 0.0068], [0.0254, 0.0108], [0.024, 0.0108]], "sides": 24, "material": "duct", "detail": "low" },
+      { "id": "mount", "shape": "cylinder", "at": [0, 0.0012, 0], "radius": 0.006, "height": 0.0024, "sides": 16, "material": "duct", "detail": "high" },
+      { "id": "mountPlain", "shape": "group", "at": [0, 0.0012, 0], "detail": "low", "parts": [
+        { "id": "plain", "shape": "loft", "pitch": 1.5708, "sections": [{ "z": -0.0012, "width": 0.0108, "height": 0.0108, "round": 0 }, { "z": 0.0012, "width": 0.0108, "height": 0.0108, "round": 0 }], "material": "duct" }
+      ] },
+      { "id": "spoke1", "shape": "tube", "radius": 0.0006, "path": [[0.005, 0.0014, 0], [0.0243, 0.0074, 0]], "material": "duct", "detail": "high" },
+      { "id": "spoke2", "shape": "tube", "radius": 0.0006, "path": [[0, 0.0014, -0.005], [0, 0.0074, -0.0243]], "material": "duct", "detail": "high" },
+      { "id": "spoke3", "shape": "tube", "radius": 0.0006, "path": [[-0.005, 0.0014, 0], [-0.0243, 0.0074, 0]], "material": "duct", "detail": "high" },
+      { "id": "spoke4", "shape": "tube", "radius": 0.0006, "path": [[0, 0.0014, 0.005], [0, 0.0074, 0.0243]], "material": "duct", "detail": "high" }
+    ] },
+    { "id": "arm", "shape": "tube", "radius": 0.0014, "path": [[0.02121, 0.0018, 0.02121], [0.00928, 0.009, 0.00928]], "material": "duct", "mirror": "xz" },
+    { "id": "bridge", "shape": "box", "at": [0, 0.0076, 0.02652], "size": [0.005, 0.0016, 0.005], "material": "duct", "mirror": "z" },
+    { "id": "bridgeSide", "shape": "box", "at": [0.02652, 0.0076, 0], "size": [0.005, 0.0016, 0.005], "material": "duct", "mirror": "x" },
+    { "id": "plate", "shape": "box", "at": [0, 0.009, 0], "size": [0.03, 0.0018, 0.032], "material": "duct" },
+    { "id": "motor", "shape": "group", "at": [0.02652, 0, 0.02652], "mirror": "xz", "parts": [
+      { "id": "stator", "shape": "cylinder", "at": [0, 0.0032, 0], "radius": 0.0042, "height": 0.0016, "sides": 16, "material": "ink", "detail": "high" },
+      { "id": "winding", "shape": "cylinder", "at": [0, 0.0046, 0], "radius": 0.0043, "height": 0.0012, "sides": 16, "material": "copper", "detail": "high" },
+      { "id": "bell", "shape": "cylinder", "at": [0, 0.0068, 0], "radius": 0.0046, "topRadius": 0.0041, "height": 0.0032, "sides": 20, "material": "bell", "detail": "high" },
+      { "id": "bellPlain", "shape": "group", "at": [0, 0.0068, 0], "detail": "low", "parts": [
+        { "id": "plain", "shape": "loft", "pitch": 1.5708, "sections": [{ "z": -0.0016, "width": 0.00828, "height": 0.00828, "round": 0 }, { "z": 0.0016, "width": 0.00738, "height": 0.00738, "round": 0 }], "material": "bell" }
+      ] },
+      { "id": "shaft", "shape": "cylinder", "at": [0, 0.0101, 0], "radius": 0.0006, "height": 0.0034, "material": "metal", "detail": "high" }
+    ] },
+    { "id": "rotor", "shape": "group", "at": [0.02652, 0.0096, 0.02652], "mirror": "xz", "role": "rotor", "parts": [
+      { "id": "hub", "shape": "cylinder", "at": [0, 0, 0], "radius": 0.0024, "height": 0.0036, "sides": 14, "material": "propClear", "detail": "high" },
+      { "id": "blade1", "shape": "group", "heading": 0.2, "roll": -0.24, "parts": [
+        { "id": "foil", "shape": "plate", "at": [0, 0, 0], "pitch": -1.5708, "outline": [[0.0022, 0.0012], [0.00349, 0.00398], [0.0035, 0.00694], [0.00294, 0.00989], [0.00218, 0.01282], [0.00061, 0.01572], [-0.00164, 0.01765], [-0.00349, 0.01958], [-0.0053, 0.01958], [-0.00548, 0.01765], [-0.00623, 0.01572], [-0.00589, 0.01282], [-0.00513, 0.00989], [-0.00457, 0.00694], [-0.00385, 0.00398], [-0.00223, 0.0012]], "thickness": 0.0005, "material": "propClear", "detail": "high" },
+        { "id": "foilPlain", "shape": "plate", "at": [0, 0, 0], "pitch": -1.5708, "outline": [[-0.00369, 0.00203], [0.00369, 0.00203], [-0.00203, 0.01928], [-0.00406, 0.01888]], "thickness": 0.0005, "material": "propClear", "detail": "low" }
+      ] },
+      { "id": "blade2", "shape": "group", "heading": 2.2944, "roll": -0.24, "parts": [
+        { "id": "foil", "shape": "plate", "at": [0, 0, 0], "pitch": -1.5708, "outline": [[0.0022, 0.0012], [0.00349, 0.00398], [0.0035, 0.00694], [0.00294, 0.00989], [0.00218, 0.01282], [0.00061, 0.01572], [-0.00164, 0.01765], [-0.00349, 0.01958], [-0.0053, 0.01958], [-0.00548, 0.01765], [-0.00623, 0.01572], [-0.00589, 0.01282], [-0.00513, 0.00989], [-0.00457, 0.00694], [-0.00385, 0.00398], [-0.00223, 0.0012]], "thickness": 0.0005, "material": "propClear", "detail": "high" },
+        { "id": "foilPlain", "shape": "plate", "at": [0, 0, 0], "pitch": -1.5708, "outline": [[-0.00369, 0.00203], [0.00369, 0.00203], [-0.00203, 0.01928], [-0.00406, 0.01888]], "thickness": 0.0005, "material": "propClear", "detail": "low" }
+      ] },
+      { "id": "blade3", "shape": "group", "heading": 4.38879, "roll": -0.24, "parts": [
+        { "id": "foil", "shape": "plate", "at": [0, 0, 0], "pitch": -1.5708, "outline": [[0.0022, 0.0012], [0.00349, 0.00398], [0.0035, 0.00694], [0.00294, 0.00989], [0.00218, 0.01282], [0.00061, 0.01572], [-0.00164, 0.01765], [-0.00349, 0.01958], [-0.0053, 0.01958], [-0.00548, 0.01765], [-0.00623, 0.01572], [-0.00589, 0.01282], [-0.00513, 0.00989], [-0.00457, 0.00694], [-0.00385, 0.00398], [-0.00223, 0.0012]], "thickness": 0.0005, "material": "propClear", "detail": "high" },
+        { "id": "foilPlain", "shape": "plate", "at": [0, 0, 0], "pitch": -1.5708, "outline": [[-0.00369, 0.00203], [0.00369, 0.00203], [-0.00203, 0.01928], [-0.00406, 0.01888]], "thickness": 0.0005, "material": "propClear", "detail": "low" }
+      ] }
+    ] },
+    { "id": "board", "shape": "box", "at": [0, 0.0107, 0], "size": [0.026, 0.0016, 0.026], "material": "board" },
+    { "id": "processor", "shape": "box", "at": [0.002, 0.0119, -0.004], "size": [0.007, 0.001, 0.007], "material": "chip", "detail": "high" },
+    { "id": "receiver", "shape": "box", "at": [-0.008, 0.0118, 0.004], "size": [0.004, 0.0008, 0.005], "material": "chip", "detail": "high" },
+    { "id": "chip", "shape": "box", "at": [0.008, 0.0118, 0.005], "size": [0.003, 0.0008, 0.003], "material": "chip", "detail": "high" },
+    { "id": "chipBack", "shape": "box", "at": [0.006, 0.0118, -0.01], "size": [0.005, 0.0008, 0.0025], "material": "chip", "detail": "high" },
+    { "id": "battery", "shape": "box", "at": [0, 0.0045, -0.003], "size": [0.0165, 0.008, 0.042], "material": "battery" },
+    { "id": "label", "shape": "box", "at": [0, 0.0045, -0.003], "size": [0.0168, 0.0082, 0.012], "material": "label" },
+    { "id": "ledGreen", "shape": "box", "at": [0.0115, 0.0119, 0.009], "size": [0.002, 0.0012, 0.0025], "material": "ledGreen" },
+    { "id": "ledGreenBack", "shape": "box", "at": [-0.0115, 0.0119, -0.009], "size": [0.002, 0.0012, 0.0025], "material": "ledGreen" },
+    { "id": "ledBlue", "shape": "box", "at": [0.001, 0.0119, 0.002], "size": [0.0018, 0.0012, 0.0018], "material": "ledBlue" },
+    { "id": "ledRed", "shape": "box", "at": [-0.0115, 0.0119, 0.009], "size": [0.002, 0.0012, 0.0025], "material": "ledRed" },
+    { "id": "camera", "shape": "group", "at": [0, 0.022, 0.015], "role": "camera", "seen": "outside", "parts": [
+      { "id": "case", "shape": "box", "at": [0, 0, 0], "size": [0.0115, 0.0115, 0.008], "material": "ink" },
+      { "id": "barrel", "shape": "cylinder", "at": [0, 0, 0.007], "pitch": -1.5708, "radius": 0.0045, "height": 0.006, "sides": 18, "material": "ink", "detail": "high" },
+      { "id": "barrelPlain", "shape": "group", "at": [0, 0, 0.007], "pitch": -1.5708, "detail": "low", "parts": [
+        { "id": "plain", "shape": "loft", "pitch": 1.5708, "sections": [{ "z": -0.003, "width": 0.0081, "height": 0.0081, "round": 0 }, { "z": 0.003, "width": 0.0081, "height": 0.0081, "round": 0 }], "material": "ink" }
+      ] },
+      { "id": "glass", "shape": "cylinder", "at": [0, 0, 0.0104], "pitch": -1.5708, "radius": 0.0034, "height": 0.0006, "sides": 14, "material": "lens", "detail": "high" },
+      { "id": "glassPlain", "shape": "group", "at": [0, 0, 0.0104], "pitch": -1.5708, "detail": "low", "parts": [
+        { "id": "plain", "shape": "loft", "pitch": 1.5708, "sections": [{ "z": -0.0003, "width": 0.00612, "height": 0.00612, "round": 0 }, { "z": 0.0003, "width": 0.00612, "height": 0.00612, "round": 0 }], "material": "lens" }
+      ] }
+    ] },
+    { "id": "cheek", "shape": "box", "at": [0.00695, 0.021, 0.015], "pitch": 0.349, "size": [0.0022, 0.0155, 0.0075], "material": "canopy", "mirror": "x", "seen": "outside" },
+    { "id": "rail", "shape": "box", "at": [0.0115, 0.0134, 0.001], "size": [0.0024, 0.004, 0.03], "material": "canopy", "mirror": "x", "seen": "outside", "detail": "high" },
+    { "id": "archFront", "shape": "tube", "radius": 0.0011, "path": [[0.007, 0.0144, 0.009], [0.00647, 0.01842, 0.009], [0.00495, 0.02182, 0.009], [0.00268, 0.0241, 0.009], [0, 0.0249, 0.009], [-0.00268, 0.0241, 0.009], [-0.00495, 0.02182, 0.009], [-0.00647, 0.01842, 0.009], [-0.007, 0.0144, 0.009]], "material": "canopy", "seen": "outside", "detail": "high" },
+    { "id": "archBack", "shape": "tube", "radius": 0.0011, "path": [[0.0115, 0.0139, -0.009], [0.01062, 0.0162, -0.009], [0.00813, 0.01814, -0.009], [0.0044, 0.01944, -0.009], [0, 0.0199, -0.009], [-0.0044, 0.01944, -0.009], [-0.00813, 0.01814, -0.009], [-0.01062, 0.0162, -0.009], [-0.0115, 0.0139, -0.009]], "material": "canopy", "seen": "outside", "detail": "high" },
+    { "id": "loop", "shape": "tube", "radius": 0.0011, "path": [[0, 0.0268, 0.012], [0, 0.02805, 0.00833], [0, 0.02897, 0.00467], [0, 0.0293, 0.001], [0, 0.02897, -0.00267], [0, 0.02805, -0.00633], [0, 0.0268, -0.01]], "material": "canopy", "seen": "outside", "detail": "high" },
+    { "id": "antenna", "shape": "cylinder", "at": [0.002, 0.0269, -0.004], "radius": 0.0018, "topRadius": 0.0015, "height": 0.026, "sides": 10, "material": "ink", "seen": "outside", "detail": "high" },
+    { "id": "antennaPlain", "shape": "group", "at": [0.002, 0.0269, -0.004], "detail": "low", "parts": [
+      { "id": "plain", "shape": "loft", "pitch": 1.5708, "sections": [{ "z": -0.013, "width": 0.00324, "height": 0.00324, "round": 0 }, { "z": 0.013, "width": 0.0027, "height": 0.0027, "round": 0 }], "material": "ink" }
+    ] }
+  ]
+}

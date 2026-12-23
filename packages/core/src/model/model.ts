@@ -37,9 +37,11 @@ export type BoxFace = typeof BOX_FACES[number];
 
 /**
  * What a part is on an aircraft: how its flight spec is measured from it (aircraft.ts). The
- * cockpit's origin is the pilot's eye.
+ * cockpit's origin is the pilot's eye. rotor: a drone's propeller, each copy its own, or a helicopter's main
+ * rotor; it and the tailRotor turn about their own y. camera: an FPV camera, made level with its origin
+ * at its middle; the game tilts it.
  */
-export const PART_ROLES = ['wing', 'stabiliser', 'fin', 'fuselage', 'propeller', 'wheel', 'noseWheel', 'cockpit'] as const;
+export const PART_ROLES = ['wing', 'stabiliser', 'fin', 'fuselage', 'propeller', 'rotor', 'tailRotor', 'wheel', 'noseWheel', 'cockpit', 'camera'] as const;
 export type PartRole = typeof PART_ROLES[number];
 
 /**
@@ -88,8 +90,8 @@ interface Painted {
 
 /** A box round its origin: width (x), height (y), length (z). faces: other materials on some sides. */
 export interface BoxPart extends PartBase, Painted { shape: 'box'; size: Vec3; faces?: Partial<Record<BoxFace, string>> }
-/** Upright, round its origin. topRadius: a cone (0) or a taper. */
-export interface CylinderPart extends PartBase, Painted { shape: 'cylinder'; radius: number; topRadius?: number; height: number }
+/** Upright, round its origin. topRadius: a cone (0) or a taper. sides: how many it has, half in low detail; missing: by its size. */
+export interface CylinderPart extends PartBase, Painted { shape: 'cylinder'; radius: number; topRadius?: number; height: number; sides?: number }
 export interface SpherePart extends PartBase, Painted { shape: 'sphere'; radius: number }
 /** A round bar along a path, mitred at its bends. */
 export interface TubePart extends PartBase, Painted { shape: 'tube'; path: Vec3[]; radius: number }
@@ -97,9 +99,9 @@ export interface TubePart extends PartBase, Painted { shape: 'tube'; path: Vec3[
 export interface PlatePart extends PartBase, Painted { shape: 'plate'; outline: Vec2[]; thickness: number }
 /**
  * An outline (radius, y) turned about the y axis. From axis to axis (both ends at radius 0) it is
- * solid; otherwise its last point joins its first, a ring such as a tyre.
+ * solid; otherwise its last point joins its first, a ring such as a tyre. sides: as a cylinder's.
  */
-export interface LathePart extends PartBase, Painted { shape: 'lathe'; profile: Vec2[] }
+export interface LathePart extends PartBase, Painted { shape: 'lathe'; profile: Vec2[]; sides?: number }
 export const CONTROL_KINDS = ['aileron', 'flap', 'elevator', 'rudder'] as const;
 /** A part of a wing that moves on a hinge along it. */
 export interface WingControl {
@@ -193,8 +195,11 @@ export interface ModelAircraft extends Pick<AirplaneSpec, 'battery' | 'mixer' | 
   mass?: number;
   /** The centre of gravity, in the model's axes. Missing: worked out from the parts' masses. */
   balance?: Vec3;
-  /** As AirplaneSpec's, without what the propeller part gives: its place and its diameter. */
-  motor: DistributiveOmit<AirplaneSpec['motor'], 'at' | 'prop'> & { prop: Omit<AirplaneSpec['motor']['prop'], 'diameter'> };
+  /**
+   * As AirplaneSpec's, without what the propeller part gives: its place and its diameter. Missing: the
+   * file gives only the aircraft's look, and core has its flight spec (../aircraft.ts).
+   */
+  motor?: DistributiveOmit<AirplaneSpec['motor'], 'at' | 'prop'> & { prop: Omit<AirplaneSpec['motor']['prop'], 'diameter'> };
 }
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
 
@@ -248,6 +253,8 @@ type Fields = Record<string, { ok: (v: unknown) => boolean; optional?: true }>;
 const need = (ok: (v: unknown) => boolean) => ({ ok });
 const may = (ok: (v: unknown) => boolean) => ({ ok, optional: true as const });
 
+/** A round shape's sides: from a prism to finer than the eye sees. */
+const isSides = (v: unknown) => Number.isInteger(v) && (v as number) >= 3 && (v as number) <= 64;
 /** The most copies one repeat may make: a slip of the hand must not hang the editor. */
 const MAX_REPEAT = 500;
 const BASE: Fields = {
@@ -262,11 +269,11 @@ const SHAPES: Record<ModelPart['shape'], Fields> = {
     ...PAINTED, size: need((v) => isVec3(v) && v.every(isPositive)),
     faces: may((v) => isObject(v) && Object.keys(v).every(oneOf(...BOX_FACES)) && Object.values(v).every(isText)),
   },
-  cylinder: { ...PAINTED, radius: need(isPositive), topRadius: may((v) => isNumber(v) && v >= 0), height: need(isPositive) },
+  cylinder: { ...PAINTED, radius: need(isPositive), topRadius: may((v) => isNumber(v) && v >= 0), height: need(isPositive), sides: may(isSides) },
   sphere: { ...PAINTED, radius: need(isPositive) },
   tube: { ...PAINTED, path: need(listOf(isVec3, 2)), radius: need(isPositive) },
   plate: { ...PAINTED, outline: need(listOf(isVec2, 3)), thickness: need(isPositive) },
-  lathe: { ...PAINTED, profile: need(listOf((p) => isVec2(p) && p[0] >= 0, 3)) },
+  lathe: { ...PAINTED, profile: need(listOf((p) => isVec2(p) && p[0] >= 0, 3)), sides: may(isSides) },
   wing: {
     ...PAINTED, span: need(isPositive), chord: need(isPositive), tipChord: may(isPositive), sweep: may(isNumber),
     airfoil: need((v) => isText(v) && Object.hasOwn(AIRFOILS, v)), thicknessRatio: may((v) => isPositive(v) && v <= 0.5), controls: may(listOf(isObject, 1)),
@@ -284,7 +291,7 @@ const MOTOR: Fields = {
   piston: may(isObject), prop: need(isObject), rightThrust: may(isNumber), downThrust: may(isNumber),
 };
 const AIRCRAFT_BLOCK: Record<string, Fields> = {
-  '': { mass: may(isPositive), balance: may(isVec3), motor: need(isObject), battery: may(isObject), mixer: may(isObject), spoilers: may(isObject) },
+  '': { mass: may(isPositive), balance: may(isVec3), motor: may(isObject), battery: may(isObject), mixer: may(isObject), spoilers: may(isObject) },
   motor: MOTOR,
   'motor.piston': { power: need(isPositive), ratedRpm: need(isPositive), idleRpm: need(isPositive), inertia: may(isPositive), fuel: may(isPositive) },
   'motor.prop': {
@@ -429,7 +436,7 @@ export function parseModel(json: unknown): Model {
       if (inner && Array.isArray(inner.list)) {
         inner.list.forEach((v, k) => { if (isObject(v) && !check(v, inner.fields, `${where}.${inner.name}[${k}].`)) sound = false; });
       }
-      if ((p.seen === 'pilot' || p.seen === 'outside') && ['wing', 'stabiliser', 'fin', 'propeller'].includes(p.role as string)) problems.push(`${where}.seen: wings, tails and propellers are seen by everyone`);
+      if ((p.seen === 'pilot' || p.seen === 'outside') && ['wing', 'stabiliser', 'fin', 'propeller', 'rotor', 'tailRotor'].includes(p.role as string)) problems.push(`${where}.seen: wings, tails and propellers are seen by everyone`);
       if (p.shape === 'wing' && Array.isArray(p.controls)) for (const c of p.controls) if (isObject(c)) controls.add(c.kind);
       if (p.moves !== undefined) movers.push({ where, moves: p.moves });
       if (p.shape === 'mesh' && isText(p.piece) && !files.has(p.piece.split('/')[0])) problems.push(`${where}.piece: its file is no source of the model`);

@@ -1,6 +1,7 @@
-// A helicopter drawn from simple shapes (no model yet): bubble cabin, tail boom, fin and
-// stabiliser, skids, mast, main rotor (blades and a blur disc that tilts with the cyclic)
-// and the tail rotor. Body axes, metres, from the flight data (HeliShape).
+// A helicopter drawn from simple shapes until its model has loaded (or if it fails to): bubble
+// cabin, tail boom, fin and stabiliser, skids, mast, main rotor (blades and a blur disc that tilts
+// with the cyclic) and the tail rotor. Body axes, metres, from the flight data (HeliShape). Its
+// model takes the shapes' place, its rotors on the same turning heads.
 import type { Scene } from '@babylonjs/core/scene';
 import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
@@ -14,7 +15,13 @@ import { PROP_DISC } from './movingParts';
 
 export interface HeliPaint { body: StandardMaterial; blades: StandardMaterial; trim: StandardMaterial; dark: StandardMaterial; blur: StandardMaterial }
 
-export interface HeliModel { node: TransformNode; update(state: AircraftState): void; dispose(): void }
+export interface HeliModel {
+  node: TransformNode;
+  update(state: AircraftState): void;
+  /** Takes on its loaded model, by its nodes: prop_0 is the main rotor, tail_rotor the tail's. */
+  wear(nodes: readonly TransformNode[]): void;
+  dispose(): void;
+}
 
 /** Above this rotor speed (a share of 100 %) the blades blur into a disc. */
 const BLUR = 0.3;
@@ -90,6 +97,8 @@ export function buildHeli(scene: Scene, parent: TransformNode, shape: HeliShape,
   tailDisc.rotation.y = Math.PI / 2; // facing sideways
   const tailBlade = add(MeshBuilder.CreateBox('tailBlade', { width: 0.1 * boom, height: 2 * tail.radius, depth: 0.15 * tail.radius }, scene), paint.blades, Vector3.Zero(), tailHead);
   disc.isVisible = tailDisc.isVisible = false; // stopped until the first update
+  /** The rotors standing still or slow, hidden behind their blur when fast. */
+  let turning: TransformNode[] = [...blades, tailBlade];
 
   return {
     node,
@@ -101,9 +110,19 @@ export function buildHeli(scene: Scene, parent: TransformNode, shape: HeliShape,
       spinner.rotation.y = parts.rotor ?? 0;
       tailHead.rotation.x = parts.tailRotor ?? 0;
       const blurred = (r?.rpm ?? 0) > BLUR;
-      for (const b of blades) b.isVisible = !blurred;
-      tailBlade.isVisible = !blurred;
+      for (const b of turning) b.setEnabled(!blurred);
       disc.isVisible = tailDisc.isVisible = blurred;
+    },
+    wear(nodes) {
+      const on = [['prop_0', spinner], ['tail_rotor', tailHead]] as const;
+      for (const mesh of node.getChildMeshes()) if (mesh !== disc && mesh !== tailDisc) mesh.dispose();
+      // Hung on the heads as they are at rest, then turned with them from the next update.
+      for (const at of [head, spinner, tailHead]) at.rotation.setAll(0);
+      turning = on.flatMap(([name, at]) => {
+        const rotor = nodes.find((n) => n.name === name);
+        rotor?.setParent(at);
+        return rotor ?? [];
+      });
     },
     dispose() {
       node.dispose(false, false); // shared materials stay

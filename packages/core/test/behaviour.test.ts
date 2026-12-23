@@ -27,7 +27,7 @@ const DT = 1 / 240;
 const DEG = 180 / Math.PI;
 
 const flights: { c: Case; name: string; flight: () => FlightSpec }[] = cases.flatMap((c) => {
-  const file = MODELS.find((m) => m.id === c.aircraft && m.aircraft);
+  const file = MODELS.find((m) => m.id === c.aircraft && m.aircraft?.motor);
   return [
     { c, name: c.name, flight: () => findAircraft(c.aircraft)!.flight! },
     ...(file ? [{ c, name: `measured from its model: ${c.name}`, flight: (): FlightSpec => ({ model: 'airplane', spec: measureAirplane(file) }) }] : []),

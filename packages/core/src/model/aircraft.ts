@@ -108,6 +108,7 @@ const tidy = (v: number) => Math.round(v * 1e6) / 1e6 + 0;
 export function measureAirplane(model: Model): AirplaneSpec {
   const { aircraft } = model;
   if (!aircraft) throw new ModelError(['aircraft: missing']);
+  if (!aircraft.motor) throw new ModelError(['aircraft.motor: missing, so it gives only the look']);
   const problems: string[] = [];
   const roles = findRoles(model.parts), meshes = meshesOf(model), masses = massProperties(model);
   const one = (role: PartRole): Found | undefined => {

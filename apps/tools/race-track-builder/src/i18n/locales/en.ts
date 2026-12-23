@@ -304,7 +304,7 @@ export const en = {
     controls: { aileron: 'Aileron', flap: 'Flap', elevator: 'Elevator', rudder: 'Rudder' },
     controlFields: { from: 'From (%)', to: 'To (%)', chord: 'Depth (%)', throw: 'Moves (°)' },
     noRole: 'Nothing special',
-    roles: { wing: 'Main wing', stabiliser: 'Tailplane', fin: 'Fin', fuselage: 'Fuselage', propeller: 'Propeller', wheel: 'Main wheels', noseWheel: 'Nose wheel', cockpit: 'Cockpit: its origin is the pilot\'s eye' },
+    roles: { wing: 'Main wing', stabiliser: 'Tailplane', fin: 'Fin', fuselage: 'Fuselage', propeller: 'Propeller', rotor: 'Rotor, turning about its own height (a drone\'s propeller, a helicopter\'s main rotor)', tailRotor: 'Tail rotor, turning about its own height', camera: 'FPV camera: its origin is where it tilts', wheel: 'Main wheels', noseWheel: 'Nose wheel', cockpit: 'Cockpit: its origin is the pilot\'s eye' },
     seenByAll: 'Everyone, or as its group',
     seen: { pilot: 'Only the pilot, from the seat', outside: 'Only from outside', never: 'Nobody: for its weight or solid box' },
     flight: {
@@ -315,6 +315,7 @@ export const en = {
       balance: (percent: string) => `Balances at ${percent}% of the wing's chord`,
       tail: (m: string) => `Tail ${m} m behind the wing`,
       length: (m: string) => `Length: ${m} m`,
+      lookOnly: 'The flight data stays the game\'s own: this file gives how it looks',
       missing: (why: string) => `Cannot be measured yet: ${why}`,
     },
     size: (x: string, y: string, z: string) => `${x} m wide, ${y} m high, ${z} m long`,
@@ -332,7 +333,7 @@ export const en = {
     },
     fields: {
       id: 'Name', x: 'Right (m)', y: 'Up (m)', z: 'Front (m)', heading: 'Heading (°)', pitch: 'Pitch (°)', roll: 'Roll (°)',
-      width: 'Width (m)', height: 'Height (m)', length: 'Length (m)', radius: 'Radius (m)', topRadius: 'Top radius (m)', thickness: 'Thickness (m)',
+      width: 'Width (m)', height: 'Height (m)', length: 'Length (m)', radius: 'Radius (m)', topRadius: 'Top radius (m)', sides: 'Sides', auto: 'by its size', thickness: 'Thickness (m)',
       path: 'Path: right, up, front (m)', outline: 'Outline: right, up (m)', profile: 'Profile: radius, up (m)',
       material: 'Material', faces: 'Other materials on some sides', sameFace: 'As the rest', count: 'Copies', step: 'Each copy moved by', mirror: 'Mirrored', detail: 'Shown in', solid: 'Solid: aircraft hit it', solidShape: 'Aircraft hit it as',
       span: 'Span, one side (m)', chord: 'Chord (m)', tipChord: 'Tip chord (m)', sweep: 'Sweep (m)', thicknessRatio: 'Thickness ÷ chord', airfoil: 'Airfoil',
@@ -443,6 +444,7 @@ export const en = {
       material: 'With several, each copy takes the next one in turn (a red and white kerb)',
       addTurn: 'Another material, for the next copy',
       removeTurn: 'Take this one out',
+      sides: 'How round it is: 6 is a hexagon, 32 looks smooth. Half as many in low detail. Empty: more when it is bigger',
       topRadius: 'Empty: the same as the radius. 0: a cone',
       mirror: 'Mirrored copies across the middle of its group, or of the model',
       detail: 'A plain part shown only in low detail can stand in for many small ones',

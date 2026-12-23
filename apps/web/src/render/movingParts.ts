@@ -32,12 +32,28 @@ const PARTS: { name: string; axis: Vector3; angle: (p: MovingParts) => number }[
   { name: 'prop', axis: Vector3.Up(), angle: (p) => p.prop },
 ];
 
-/** Whether a model's node moves: a control surface, the prop, or one of a quad's props. */
-export const isMovingPart = (name: string) => PARTS.some((p) => p.name === name) || /^prop_\d+$/.test(name);
+/** A quad's prop, or a helicopter's main rotor (prop_0) or tail rotor. */
+const ROTOR = /^(prop_\d+|tail_rotor)$/;
+/** Whether a model's node moves: a control surface, the prop or a rotor. */
+export const isMovingPart = (name: string) => PARTS.some((p) => p.name === name) || ROTOR.test(name);
 
 export interface MovingModel {
   update(state: AircraftState): void;
   dispose(): void;
+}
+
+/**
+ * How far a turning part reaches from its shaft, its node's y, in the plane's metres. A part in
+ * several materials is a node with a mesh for each.
+ */
+function reachOf(node: TransformNode): number {
+  let reach = 0;
+  for (const mesh of [node, ...node.getChildMeshes()]) {
+    if (!('getBoundingInfo' in mesh) || !(mesh as AbstractMesh).getTotalVertices()) continue;
+    const { minimum, maximum } = (mesh as AbstractMesh).getBoundingInfo().boundingBox;
+    reach = Math.max(reach, -minimum.x, maximum.x, -minimum.z, maximum.z);
+  }
+  return reach;
 }
 
 /** Finds the moving parts among a loaded model's nodes. plane: the aircraft's node. */
@@ -52,13 +68,11 @@ export function moveParts(scene: Scene, plane: TransformNode, nodes: readonly Tr
   });
 
   // The disc: as wide as the blades, where they turn, facing forward.
-  const prop = found.find((p) => p.name === 'prop')?.node as AbstractMesh | undefined;
+  const prop = found.find((p) => p.name === 'prop')?.node;
   let disc: Mesh | undefined;
-  if (prop?.getBoundingInfo) {
+  if (prop) {
     prop.computeWorldMatrix(true);
-    const box = prop.getBoundingInfo().boundingBox;
-    const diameter = 2 * Math.max(box.extendSizeWorld.x, box.extendSizeWorld.y);
-    disc = MeshBuilder.CreateDisc(PROP_DISC, { radius: diameter / 2, tessellation: 48, sideOrientation: Mesh.DOUBLESIDE }, scene);
+    disc = MeshBuilder.CreateDisc(PROP_DISC, { radius: reachOf(prop), tessellation: 48, sideOrientation: Mesh.DOUBLESIDE }, scene);
     const material = new StandardMaterial('propDisc', scene);
     material.diffuseColor = new Color3(0.1, 0.1, 0.1);
     material.specularColor = Color3.Black();
@@ -66,27 +80,26 @@ export function moveParts(scene: Scene, plane: TransformNode, nodes: readonly Tr
     disc.material = material;
     disc.parent = plane;
     const toPlane = plane.computeWorldMatrix(true).clone().invert();
-    disc.position = Vector3.TransformCoordinates(box.centerWorld, toPlane);
+    disc.position = Vector3.TransformCoordinates(prop.getAbsolutePosition(), toPlane);
     disc.setEnabled(false);
   }
 
   // A quad's props (prop_0, prop_1, ...): shown standing still; spinning, a pale disc each,
   // facing up, as wide as the blades.
-  const rotors = nodes.filter((n): n is AbstractMesh => /^prop_\d+$/.test(n.name) && 'getBoundingInfo' in n);
+  const rotors = nodes.filter((n) => /^prop_\d+$/.test(n.name));
   let rotorBlur: StandardMaterial | undefined;
   const rotorDiscs = rotors.map((rotor) => {
     rotorBlur ??= Object.assign(new StandardMaterial('rotorDisc', scene), {
       diffuseColor: new Color3(0.6, 0.62, 0.6), specularColor: Color3.Black(), alpha: 0.25,
     });
     rotor.computeWorldMatrix(true);
-    const box = rotor.getBoundingInfo().boundingBox;
     const d = MeshBuilder.CreateDisc(PROP_DISC, {
-      radius: Math.max(Math.abs(box.extendSize.x), Math.abs(box.extendSize.z)), tessellation: 32, sideOrientation: Mesh.DOUBLESIDE,
+      radius: reachOf(rotor), tessellation: 32, sideOrientation: Mesh.DOUBLESIDE,
     }, scene);
     d.rotation.x = Math.PI / 2;
     d.material = rotorBlur;
     d.parent = plane;
-    d.position = Vector3.TransformCoordinates(box.centerWorld, plane.computeWorldMatrix(true).clone().invert());
+    d.position = Vector3.TransformCoordinates(rotor.getAbsolutePosition(), plane.computeWorldMatrix(true).clone().invert());
     d.setEnabled(false);
     return d;
   });

@@ -376,6 +376,7 @@ export function startRenderer(
         cabin = buildCabin(scene, plane, look.cockpit.width, COCKPIT_LAYER, true);
         cabin.node.position.set(...look.cockpit.eye);
       }
+      if (look.model) loadModel(look.model, load, []).catch(reportAsyncError);
       shadowCasters = undefined;
       return;
     }
@@ -469,7 +470,9 @@ export function startRenderer(
     loaded.ready('shapes').catch(reportAsyncError);
     // The loader's root node turns glTF's right-handed axes into the scene's.
     for (const node of model.rootNodes) node.parent = plane;
-    moving = moveParts(scene, plane, [...model.transformNodes, ...model.meshes]);
+    const nodes = [...model.transformNodes, ...model.meshes];
+    if (heli) heli.wear(nodes);
+    else moving = moveParts(scene, plane, nodes);
     ghost.invalidate();
     for (const material of model.materials) {
       // The windows lie a hair off the fuselage: drawn in front of it however far away.
@@ -483,8 +486,8 @@ export function startRenderer(
     for (const mesh of model.meshes) {
       if (mesh.material?.name === 'glass' || mesh.name.startsWith('outside_')) mesh.layerMask = EXTERIOR_LAYER;
       else if (mesh.name.startsWith('cockpit_')) mesh.layerMask = COCKPIT_LAYER;
-      if (FPV_CAMERA.includes(mesh.name)) mesh.rotationQuaternion = Quaternion.RotationAxis(Vector3.Right(), -tilt);
     }
+    for (const node of nodes) if (FPV_CAMERA.includes(node.name)) node.rotationQuaternion = Quaternion.RotationAxis(Vector3.Right(), -tilt);
     // A model with a cockpit of its own takes the place of the plain one.
     if (model.meshes.some((m) => m.layerMask === COCKPIT_LAYER)) {
       cockpit?.dispose();

@@ -35,7 +35,7 @@ if something is missing and will be wanted again, add an option here rather than
 | Open owner reports | `pnpm --filter controller dev` → Telemetry. Leave the token blank for local dev writes. For a remote API use HTTPS and the server's admin token. The token stays in the tab's form until you leave the report page. |
 | Copy the production database here | `pnpm db:pull` |
 | Ship the controller database | `pnpm controllers:export` (CONTROLLER_DB.md) |
-| Rebuild the aircraft or tree models | `pnpm models`, `pnpm trees` (need Blender) |
+| Rebuild the aircraft with their menu pictures, or the tree models | `pnpm models`, `pnpm trees` (need Blender) |
 | Rebuild the props' models from their model files | `pnpm models --files` (no Blender; the model editor does it when it saves) |
 | Build a real place, terrain or world tiles | `pnpm --filter geodata build-place <ICAO>` and others (TERRAIN.md) |
 | See and change the models placed on maps | `pnpm --filter race-track-builder dev`, then "Models" (MODELS.md, The editor) |

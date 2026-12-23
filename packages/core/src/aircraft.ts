@@ -308,7 +308,7 @@ export const AIRCRAFT: AircraftSpec[] = [
     flight: {
       model: 'airplane', spec: TOURER,
       look: {
-        model: 'tourer', struts: true,
+        model: 'aircraft/tourer', struts: true, // its look only, as the drones' and helicopters': the flight data is TOURER
         span: 11, length: 8.6, chord: 1.48, wingY: 1,
         fuselage: [0.95, 0.95, 0.95], wing: [0.92, 0.92, 0.92], trim: [0.12, 0.22, 0.5],
         // In the cabin under the wing, looking over the cowl.
@@ -325,6 +325,7 @@ export const AIRCRAFT: AircraftSpec[] = [
     flight: {
       model: 'heli', spec: SPORT_450,
       look: {
+        model: 'aircraft/heliTrainer',
         heli: heliShape(SPORT_450, { size: [0.07, 0.09, 0.2], at: [0, 0.01, 0.05] }),
         span: 0.71, length: 0.64, chord: 0.07, wingY: 0,
         fuselage: [0.95, 0.72, 0.1], wing: [0.08, 0.08, 0.09], trim: [0.16, 0.16, 0.18],
@@ -344,6 +345,7 @@ export const AIRCRAFT: AircraftSpec[] = [
     flight: {
       model: 'heli', spec: PISTON_TRAINER,
       look: {
+        model: 'aircraft/heliPiston',
         heli: heliShape(PISTON_TRAINER, { size: [1.1, 1.5, 2.4], at: [0, 0.2, 0.5] }),
         span: 7.67, length: 6.24, chord: 1.1, wingY: 0,
         fuselage: [0.72, 0.78, 0.84], wing: [0.18, 0.18, 0.2], trim: [0.12, 0.3, 0.52],
@@ -361,7 +363,7 @@ export const AIRCRAFT: AircraftSpec[] = [
       model: 'quad', spec: WHOOP,
       look: {
         // Pale aqua ducts, teal motor bells and a frosted canopy, like the user's own.
-        model: 'whoop', // apps/tools/asset-pipeline/models/quad.py
+        model: 'aircraft/whoop',
         quad: { size: 0.075, duct: 0.048, motor: [0.08, 0.5, 0.58] },
         span: 0.1, length: 0.1, chord: 0.1, wingY: 0,
         fuselage: [0.05, 0.07, 0.06], wing: [0.4, 0.78, 0.8], trim: [0.86, 0.93, 0.92],
@@ -379,7 +381,7 @@ export const AIRCRAFT: AircraftSpec[] = [
       model: 'quad', spec: RACER,
       look: {
         // Carbon frame, black canopy pod, black bells on red LED bases, red props.
-        model: 'racer', // apps/tools/asset-pipeline/models/racer.py
+        model: 'aircraft/racer',
         quad: { size: 0.21, duct: 0, motor: [0.05, 0.05, 0.055], prop: [0.95, 0.12, 0.08] },
         span: 0.21, length: 0.2, chord: 0.2, wingY: 0,
         fuselage: [0.06, 0.06, 0.065], wing: [0.07, 0.07, 0.075], trim: [0.09, 0.085, 0.085],

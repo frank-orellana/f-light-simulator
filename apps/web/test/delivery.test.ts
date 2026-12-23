@@ -56,10 +56,10 @@ test('a build drops the model files nothing in it uses', () => {
   const dist = mkdtempSync(join(tmpdir(), 'model-files-'));
   mkdirSync(join(dist, 'models/aircraft'), { recursive: true });
   mkdirSync(join(dist, 'models/props'));
-  for (const file of ['tourer.glb', 'tourer-low.glb', 'tourer-thumb.png', 'aircraft/cadet.glb', 'aircraft/notOffered.glb', 'props/onNoMap-low.glb']) {
+  for (const file of ['tourer.glb', 'tourer-thumb.png', 'aircraft/cadet.glb', 'aircraft/tourer-thumb.png', 'aircraft/notOffered.glb', 'props/onNoMap-low.glb']) {
     writeFileSync(join(dist, 'models', file), '');
   }
-  assert.deepEqual(unusedModelFiles(dist, source), ['aircraft/notOffered.glb', 'props/onNoMap-low.glb'].map(f => join(dist, 'models', f)));
+  assert.deepEqual(unusedModelFiles(dist, source), ['tourer-thumb.png', 'tourer.glb', 'aircraft/notOffered.glb', 'props/onNoMap-low.glb'].map(f => join(dist, 'models', f)));
 });
 
 test('target edits refuse stale catalogue writes and duplicate platforms', () => {

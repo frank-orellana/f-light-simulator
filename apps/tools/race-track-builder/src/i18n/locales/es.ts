@@ -304,7 +304,7 @@ export const es = {
     controls: { aileron: 'Alerón', flap: 'Flap', elevator: 'Elevador', rudder: 'Timón' },
     controlFields: { from: 'Desde (%)', to: 'Hasta (%)', chord: 'Fondo (%)', throw: 'Se mueve (°)' },
     noRole: 'Nada especial',
-    roles: { wing: 'Ala principal', stabiliser: 'Estabilizador', fin: 'Deriva', fuselage: 'Fuselaje', propeller: 'Hélice', wheel: 'Ruedas principales', noseWheel: 'Rueda de morro', cockpit: 'Cabina: su origen es el ojo del piloto' },
+    roles: { wing: 'Ala principal', stabiliser: 'Estabilizador', fin: 'Deriva', fuselage: 'Fuselaje', propeller: 'Hélice', rotor: 'Rotor, gira sobre su propia altura (hélice de dron, rotor principal de helicóptero)', tailRotor: 'Rotor de cola, gira sobre su propia altura', camera: 'Cámara FPV: se inclina por su origen', wheel: 'Ruedas principales', noseWheel: 'Rueda de morro', cockpit: 'Cabina: su origen es el ojo del piloto' },
     seenByAll: 'Todos, o como su grupo',
     seen: { pilot: 'Solo el piloto, desde el asiento', outside: 'Solo desde fuera', never: 'Nadie: por su peso o su caja sólida' },
     flight: {
@@ -315,6 +315,7 @@ export const es = {
       balance: (percent: string) => `Se equilibra al ${percent}% de la cuerda del ala`,
       tail: (m: string) => `Cola ${m} m detrás del ala`,
       length: (m: string) => `Largo: ${m} m`,
+      lookOnly: 'Los datos de vuelo son los del juego: este archivo da su aspecto',
       missing: (why: string) => `Aún no se puede medir: ${why}`,
     },
     size: (x: string, y: string, z: string) => `${x} m de ancho, ${y} m de alto, ${z} m de largo`,
@@ -332,7 +333,7 @@ export const es = {
     },
     fields: {
       id: 'Nombre', x: 'Derecha (m)', y: 'Arriba (m)', z: 'Frente (m)', heading: 'Rumbo (°)', pitch: 'Cabeceo (°)', roll: 'Alabeo (°)',
-      width: 'Ancho (m)', height: 'Alto (m)', length: 'Largo (m)', radius: 'Radio (m)', topRadius: 'Radio de arriba (m)', thickness: 'Grosor (m)',
+      width: 'Ancho (m)', height: 'Alto (m)', length: 'Largo (m)', radius: 'Radio (m)', topRadius: 'Radio de arriba (m)', sides: 'Lados', auto: 'según su tamaño', thickness: 'Grosor (m)',
       path: 'Recorrido: derecha, arriba, frente (m)', outline: 'Contorno: derecha, arriba (m)', profile: 'Perfil: radio, arriba (m)',
       material: 'Material', faces: 'Otros materiales en algunas caras', sameFace: 'Como el resto', count: 'Copias', step: 'Cada copia se mueve', mirror: 'Reflejada', detail: 'Se ve con', solid: 'Sólida: las aeronaves chocan', solidShape: 'Se choca como',
       span: 'Envergadura, un lado (m)', chord: 'Cuerda (m)', tipChord: 'Cuerda en la punta (m)', sweep: 'Flecha (m)', thicknessRatio: 'Grosor ÷ cuerda', airfoil: 'Perfil del ala',
@@ -443,6 +444,7 @@ export const es = {
       material: 'Con varios, cada copia toma el siguiente por turno (un bordillo rojo y blanco)',
       addTurn: 'Otro material, para la siguiente copia',
       removeTurn: 'Quitar este',
+      sides: 'Qué tan redondo es: 6 es un hexágono, 32 se ve liso. La mitad con poco detalle. Vacío: más cuanto más grande',
       topRadius: 'Vacío: igual que el radio. 0: un cono',
       mirror: 'Copias reflejadas al otro lado del centro de su grupo, o del modelo',
       detail: 'Una parte simple que solo se ve con poco detalle puede sustituir a muchas pequeñas',

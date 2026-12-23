@@ -2,18 +2,18 @@
 // the game loads, so what is edited is what is shown (docs/MODELS.md).
 import { cross, dot, normalize, sub, type Vec3 } from '../math.ts';
 import { airfoilOutline, THICKNESS_RATIO } from './airfoil.ts';
-import { BOX_FACES, type LoftPart, type LoftSection, type Model, type ModelPart, type PartSeen, type PlatePart, type ShapePart, type TubePart, type Vec2, type WingControl, type WingPart } from './model.ts';
+import { BOX_FACES, type LoftPart, type LoftSection, type Model, type ModelPart, type PartRole, type PartSeen, type PlatePart, type ShapePart, type TubePart, type Vec2, type WingControl, type WingPart } from './model.ts';
 import { copiesOf, MODEL_FRAME, placePoint, type Frame } from './place.ts';
 
 export type Detail = 'high' | 'low';
 
-/** What turns on an aircraft: a control surface about its hinge, or the propeller. */
+/** What turns on an aircraft: a control surface about its hinge, a propeller or rotor, or its FPV camera. */
 export interface Moving {
-  /** aileron_L, aileron_R, flap_L, flap_R, elevator, rudder or prop, as the game names them. */
+  /** aileron_L, aileron_R, flap_L, flap_R, elevator, rudder, prop, prop_0 and on (rotors), tail_rotor or outside_camera, as the game names them. */
   name: string;
   /** A place on its hinge or shaft, in the model's axes. */
   at: Vec3;
-  /** Along a hinge from the wing's root to its tip (the right half's, for an elevator); the propeller's shaft, to the back. */
+  /** Along a hinge from the wing's root to its tip (the right half's, for an elevator); a propeller's shaft, to the back; a rotor's, up. */
   axis: Vec3;
 }
 
@@ -93,9 +93,9 @@ const areaOf = (outline: readonly Vec2[]) =>
 const anticlockwise = (outline: readonly Vec2[]): Vec2[] => (areaOf(outline) < 0 ? [...outline].reverse() : [...outline]);
 
 /** An outline (radius, y) turned about y. round: no corner of the outline stays sharp. */
-function latheTriangles(profile: readonly Vec2[], detail: Detail, round = false): Triangle[] {
+function latheTriangles(profile: readonly Vec2[], detail: Detail, given?: number, round = false): Triangle[] {
   const line = anticlockwise(profile), n = line.length;
-  const widest = Math.max(...line.map((p) => p[0])), sides = sidesFor(widest, detail);
+  const widest = Math.max(...line.map((p) => p[0])), sides = given ? (detail === 'high' ? given : Math.max(3, Math.round(given / 2))) : sidesFor(widest, detail);
   // From axis to axis, the side along the axis itself is not turned.
   const axis = line.findIndex((p, i) => p[0] === 0 && line[(i + 1) % n][0] === 0);
   const start = axis + 1, count = axis < 0 ? n : n - 1;
@@ -306,9 +306,9 @@ function loftTriangles({ sections }: LoftPart, detail: Detail): Triangle[] {
 function shapeTriangles(part: ShapePart, detail: Detail): Triangle[] {
   switch (part.shape) {
     case 'box': case 'mesh': return boxTriangles(part.size); // a mesh without its piece at hand
-    case 'cylinder': return latheTriangles(cylinderProfile(part.radius, part.topRadius ?? part.radius, part.height), detail);
-    case 'sphere': return latheTriangles(circleProfile(part.radius, detail), detail, true);
-    case 'lathe': return latheTriangles(part.profile, detail);
+    case 'cylinder': return latheTriangles(cylinderProfile(part.radius, part.topRadius ?? part.radius, part.height), detail, part.sides);
+    case 'sphere': return latheTriangles(circleProfile(part.radius, detail), detail, undefined, true);
+    case 'lathe': return latheTriangles(part.profile, detail, part.sides);
     case 'tube': return tubeTriangles(part, detail);
     case 'plate': return plateTriangles(part);
     case 'wing': return wingTriangles(part, detail);
@@ -390,6 +390,14 @@ export function modelMeshes(model: Pick<Model, 'materials' | 'parts'>, detail: D
     hinges ??= hingesOf(model.parts, MODEL_FRAME);
     return hinges.get(kind) ?? hinges.get(`${kind}_${x < 0 ? 'L' : 'R'}`);
   };
+  /** Each copy of a rotor is its own. */
+  let rotors = 0;
+  const turnsBy: Partial<Record<PartRole, (frame: Frame) => Moving>> = {
+    propeller: ({ at }) => ({ name: 'prop', at, axis: [0, 0, -1] }),
+    rotor: ({ at, axes }) => ({ name: `prop_${rotors++}`, at, axis: axes[1] }),
+    tailRotor: ({ at, axes }) => ({ name: 'tail_rotor', at, axis: axes[1] }),
+    camera: ({ at }) => ({ name: 'outside_camera', at, axis: [1, 0, 0] }),
+  };
   const out = new Map<string, Filling>();
   const fillingFor = (part: string, material: string, more: Pick<PartMesh, 'moving' | 'piece' | 'seen'>) => {
     const key = `${part}|${material}|${more.moving?.name ?? more.piece ?? ''}`;
@@ -402,7 +410,7 @@ export function modelMeshes(model: Pick<Model, 'materials' | 'parts'>, detail: D
       if (part.detail && part.detail !== detail) continue;
       const id = group + part.id, copies = copiesOf(part, parent);
       const seen = part.seen ?? by;
-      const spins = (frame: Frame): Moving | undefined => (part.role === 'propeller' ? { name: 'prop', at: frame.at, axis: [0, 0, -1] } : part.moves ? hingeAt(part.moves, frame.at[0]) : prop);
+      const spins = (frame: Frame): Moving | undefined => ((part.role && turnsBy[part.role]?.(frame)) ?? (part.moves ? hingeAt(part.moves, frame.at[0]) : prop));
       if (part.shape === 'group') {
         for (const { frame } of copies) walk(part.parts, frame, `${id}/`, spins(frame), seen);
         continue;

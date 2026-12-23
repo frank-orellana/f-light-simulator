@@ -2,6 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { findAircraft, KESTREL } from '../src/aircraft.ts';
+import type { HeliSpec } from '../src/helicopter.ts';
+import type { QuadSpec } from '../src/quadcopter.ts';
 import { massProperties, measureAirplane, pilotEye } from '../src/model/aircraft.ts';
 import { modelMeshes } from '../src/model/mesh.ts';
 import { updatePart } from '../src/model/edits.ts';
@@ -139,4 +141,56 @@ test('the glider and the aerobatic plane measure as aircraft that balance at a q
     const spec = measureAirplane(MODELS.find((m) => m.id === id)!);
     near(spec.wing.at[2], 0, 0.05 * spec.wing.chord, id);
   }
+});
+
+test('the drones, the Tourer and the helicopters: only their look is in the file, drawn to their flight data', () => {
+  const lookOf = (id: string) => {
+    const { spec, look } = findAircraft(id)!.flight!, model = MODELS.find((m) => m.id === id)!;
+    assert.equal(look.model, `aircraft/${id}`);
+    assert.deepEqual(problemsOf(() => measureAirplane(model)), ['aircraft.motor: missing, so it gives only the look']);
+    const [, balance] = model.aircraft!.balance!, meshes = modelMeshes(model, 'high');
+    const reach = (name: string, across: 0 | 1 | 2) => {
+      const own = meshes.filter((m) => m.moving?.name === name), { at } = own[0].moving!;
+      return { at: [at[0], at[1] - balance, at[2]], radius: Math.max(...own.flatMap((m) => m.positions.flatMap((v, i) => (i % 3 === across ? [Math.abs(v - at[across])] : [])))) };
+    };
+    return { spec, look, reach, low: Math.min(...meshes.flatMap((m) => m.positions.filter((_, i) => i % 3 === 1))), balance };
+  };
+  for (const id of ['racer', 'whoop']) {
+    const { spec, look, reach, low, balance } = lookOf(id), { size, body, prop } = spec as QuadSpec, a = size / 2 / Math.SQRT2;
+    near(low, 0, 1e-4, `${id} stands on the ground`);
+    near(balance, body.height / 2, 1e-6, `${id} contacts`);
+    const props = [0, 1, 2, 3].map((k) => reach(`prop_${k}`, 2));
+    for (const { at, radius } of props) {
+      near(Math.abs(at[0]), a, 1e-4, `${id} motor`);
+      near(Math.abs(at[2]), a, 1e-4, `${id} motor`);
+      assert.ok(radius < prop.diameter / 2 + 1e-4 && radius > 0.4 * prop.diameter, `${id} propeller ${radius}`);
+    }
+    assert.equal(new Set(props.map(({ at }) => at.map(Math.sign).join())).size, 4, 'one on each corner');
+    // The camera the player sees through is just ahead of the one drawn.
+    const { at } = reach('outside_camera', 2), eye = look.cockpit.eye;
+    assert.ok(Math.hypot(at[1] - eye[1], at[2] - eye[2]) < 0.02, `${id} camera`);
+  }
+  for (const id of ['heliTrainer', 'heliPiston']) {
+    const { spec, reach } = lookOf(id), { rotor, tail } = spec as HeliSpec;
+    const main = reach('prop_0', 2), side = reach('tail_rotor', 2);
+    main.at.forEach((v, i) => near(v, rotor.hub[i], 1e-3, `${id} rotor head: the game turns it there`));
+    near(main.radius, rotor.radius, 0.002 * rotor.radius, `${id} rotor`);
+    [1, 2].forEach((i) => near(side.at[i], tail.at[i], 1e-3, `${id} tail rotor`));
+    near(side.radius, tail.radius, 0.01 * tail.radius, `${id} tail rotor`);
+  }
+  const { spec, reach, low, balance } = lookOf('tourer'), plane = spec as typeof KESTREL;
+  near(low, 0, 1e-3, 'wheels on the ground');
+  near(balance, plane.gearHeight - 0.01, 1e-6, 'parked');
+  const prop = reach('prop', 1);
+  near(prop.at[2], plane.motor.at[2], 1e-3, 'propeller');
+  near(prop.radius, plane.motor.prop.diameter / 2, 1e-3, 'propeller');
+  assert.deepEqual(['aileron_L', 'aileron_R', 'flap_L', 'flap_R', 'elevator', 'rudder'].filter((n) => !modelMeshes(MODELS.find((m) => m.id === 'tourer')!, 'high').some((m) => m.moving?.name === n)), []);
+});
+
+test('sides: how round a cylinder is, half in low detail', () => {
+  const nut = solid([{ id: 'nut', shape: 'cylinder', radius: 1, height: 1, sides: 6, material: 'red' }]);
+  const count = (detail: 'high' | 'low') => modelMeshes(nut, detail)[0].indices.length / 3;
+  assert.equal(count('high'), 6 * 4); // two for each side, one at each end
+  assert.equal(count('low'), 3 * 4);
+  assert.deepEqual(problemsOf(() => solid([{ id: 'nut', shape: 'cylinder', radius: 1, height: 1, sides: 2, material: 'red' }])), ['nut.sides']);
 });

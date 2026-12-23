@@ -2,7 +2,8 @@
 export const es: Readonly<Record<string, string>> = {
   // Aircraft
   aerobat: 'Avión acrobático', biplane: 'Biplano', businessJet: 'Jet ejecutivo', cadet: 'Cadet', kestrel: 'Kestrel',
-  lowWingTourer: 'Avioneta de ala baja', motorGlider: 'Motovelero',
+  heliPiston: 'Helicóptero de pistón', heliTrainer: 'Helicóptero RC', lowWingTourer: 'Avioneta de ala baja', motorGlider: 'Motovelero',
+  racer: 'Dron de carreras', tourer: 'Avioneta de ala alta', whoop: 'Whoop',
   // Vehicles
   dirtBuggy: 'Buggy todoterreno', formulaCar: 'Monoplaza', gtCar: 'Coche GT', kart: 'Kart', kartRacing: 'Kart con piloto',
   pickupTruck: 'Camioneta', raceTransporter: 'Camión de carreras', safetyCar: 'Coche de seguridad', stepVan: 'Furgón de reparto',

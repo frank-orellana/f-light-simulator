@@ -57,6 +57,8 @@ A small format of our own, like an SVG in 3D. The types and what each field mean
   y: tyres, bowls), `wing` (one side of a wing or tail, with its control surfaces), `loft` (a body
   through rounded sections), `mesh` (a piece of an outside model, "Importing models") and `group`
   (parts that move together).
+- **`sides`** on a cylinder or a lathe: how round it is. Missing: by its size, which is coarse on something as
+  small as a whoop's duct.
 - **`mirror` and `repeat`** keep pairs and rows as one part: changing one rung changes them all.
 - **Ids are stable.** The editor, undo and agents name a part by its id, `railing/post` in a group.
 - **Solid parts make the collision boxes**, the only shape the physics knows: a box gives itself, a
@@ -189,7 +191,8 @@ they are.
 ### In the file
 
 - **`role`** on a part says what it is: `wing`, `stabiliser`, `fin`, `fuselage`, `propeller`, `wheel`,
-  `noseWheel`. One part each (the fuselage can be several, one behind the other); the wing, stabiliser and wheels mirrored.
+  `noseWheel`; for drones and helicopters `rotor` and `tailRotor`, which turn about their own height (y), and
+  `camera`, an FPV camera the game tilts. One part each (the fuselage can be several, one behind the other); the wing, stabiliser and wheels mirrored.
 - **`seen`** says who sees a part, when not everyone: `pilot` (the cockpit), `outside` (dark windows,
   which the pilot looks out through), `never` (a battery, there for its weight). On a group, all in it.
 - **The cockpit** is a group with the role `cockpit`, seen by the `pilot`; its origin is the pilot's
@@ -202,7 +205,8 @@ they are.
 - **`controls`** on a wing: `aileron`, `flap`, `elevator`, `rudder`, from and to along the span, the
   share of the chord that moves, and the throw.
 - **`aircraft`** holds what is typed: motor, battery, mixer, spoilers, and `mass` and `balance` when
-  known (they beat the measured ones).
+  known (they beat the measured ones). Without a `motor` the file gives only the look, and the flight
+  data stays in core: the Tourer, the drones and the helicopters.
 - The model stands as parked, wheels on y 0. Core `measureAirplane(model)` (`model/aircraft.ts`) gives
   the `AirplaneSpec`, or says what is missing. The editor shows the main numbers.
 
@@ -242,8 +246,19 @@ replaced.
   in front of the body it lies on. The menu picture is taken by Blender
   (`pnpm models cadet`).
 
-**Next:** new aircraft start in the editor, and `airplane.py` goes once the Tourer has a model file.
-Not measured yet: V-tails, tailwheels, two wings, drones and helicopters.
+**Every aircraft has a model file** since 2026-12-23. For the ones that give only their look:
+
+- **They are drawn to their flight data** (`modelAircraft.test.ts`): motors, rotor heads, propeller
+  sizes and where they stand. Move one of those and the test says so; the look between them is free.
+- A drone's rotors (one part, `"mirror": "xz"`) become `prop_0` to `prop_3`, each a pale disc when it spins.
+- A helicopter's `rotor` and `tailRotor` hang on the turning heads of `render/heli.ts`, which draws
+  their blur. Its simple shapes show until the model has loaded.
+- What the FPV camera or the pilot sits in is `seen` `outside`. In the Tourer the cowl stops ahead of
+  the instrument panel, and the last of it (`cowlBack`) is seen from outside only.
+
+**Next:** the Blender scripts and their files (`airplane.py`, `quad.py`, `racer.py`,
+`public/models/*.glb`) go once Frank has seen the new ones fly; no build carries them. Not measured
+yet: V-tails, tailwheels, two wings, drones and helicopters.
 
 ## Models inside models
 

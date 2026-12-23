@@ -56,15 +56,16 @@ function nodesOf(model: Model, meshes: readonly PartMesh[]): Node[] {
 }
 
 /**
- * A node's axes, in glTF's. A hinge lies along its x, and the propeller's shaft along its y: how
- * the game turns them (apps/web movingParts.ts).
+ * A node's axes, in glTF's. A hinge lies along its x, and a propeller's or rotor's shaft along its y: how
+ * the game turns them (apps/web movingParts.ts). The camera's are the model's.
  */
 function axesOf({ name, axis }: Moving): [Vec3, Vec3, Vec3] {
+  if (name === 'outside_camera') return [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
   const flip = (v: Vec3): Vec3 => [-v[0] + 0, v[1], v[2]];
   const main = flip(axis), unit = (v: Vec3) => { const l = Math.hypot(...v); return v.map((n) => n / l) as Vec3; };
   const other: Vec3 = Math.abs(main[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
   const across = unit(sub(other, main.map((v) => v * dot(other, main)) as Vec3));
-  return name === 'prop' ? [across, main, cross(across, main)] : [main, across, cross(main, across)];
+  return /^(prop|tail_rotor)/.test(name) ? [across, main, cross(across, main)] : [main, across, cross(main, across)];
 }
 
 /** A turn, given as its axes, as glTF's quaternion. */

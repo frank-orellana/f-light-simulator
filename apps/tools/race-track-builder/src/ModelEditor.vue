@@ -79,6 +79,7 @@ const hasSeat = computed(() => rows.value.some((r) => r.part.role === 'cockpit')
 /** What the aircraft measures, or what it still needs. */
 const flight = computed(() => {
   if (!model.value.aircraft) return undefined;
+  if (!model.value.aircraft.motor) return { lines: [tm.value.flight.lookOnly] };
   const show = (v: number, digits: number) => v.toLocaleString(undefined, { maximumFractionDigits: digits });
   try {
     const { mass, wing, stabiliser, body } = measureAirplane(model.value), area = wing.span * wing.chord;
