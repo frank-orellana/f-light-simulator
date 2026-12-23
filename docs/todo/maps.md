@@ -8,7 +8,6 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
 - [ ] Terrain data:
       - [ ] USGS 3DEP 1 m lidar for US maps.
       - [ ] Copernicus GLO-30 elsewhere.
-- [ ] Terrain: check the Terrain Tiles attribution wording for each source region.
 - [ ] Shadows on High, now that the scenery's are kept (`sceneryShade.ts`):
       - [ ] Measure them on phones.
       - [ ] Measure them on the Quest 3.

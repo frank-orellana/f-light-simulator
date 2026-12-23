@@ -22,8 +22,9 @@ import {
 } from './placesApi.ts';
 import { deleteSettings, readSettings, saveSettings, slugFor, type PlaceSettings, type SettingsPatch } from './place/settings.ts';
 import { airportAeroways } from './place/airportAeroways.ts';
+import { editPlace } from './place/edits.ts';
 import { saveFlyingArea } from './place/flyingArea.ts';
-import { BUILDER_VERSION, ftToM } from './place/manifest.ts';
+import { BUILDER_VERSION, ftToM, type BuildTarget } from './place/manifest.ts';
 import { writePlacesIndex } from './place/placesIndex.ts';
 import { getOrBakeWorldTile, type DynamicTileKind } from './place/onDemandTiles.ts';
 import { SyncError, syncPlaceToWeb } from './place/sync.ts';
@@ -241,6 +242,8 @@ interface BatchBuildJob {
 }
 
 let ACTIVE_BATCH: BatchBuildJob | null = null;
+/** How a batch names a place: its airport code, or its slug (a field or a nature place has none). */
+const codeOf = (p: { icao: string | null; slug: string }) => p.icao ?? p.slug;
 let ACTIVE_BATCH_PROC: ChildProcess | null = null;
 let BATCH_CANCEL = false;
 
@@ -280,8 +283,8 @@ async function startBatchBuild(input: {
     total: targets.length,
     stage: `Queued ${targets.length} place(s)…`,
     startedAt: new Date().toISOString(),
-    results: targets.map((p) => ({ slug: p.slug, icao: p.icao!, name: p.name, status: 'pending' })),
-    log: [`Batch build (${mode}): ${targets.map((p) => p.icao).join(', ')}`],
+    results: targets.map((p) => ({ slug: p.slug, icao: codeOf(p), name: p.name, status: 'pending' })),
+    log: [`Batch build (${mode}): ${targets.map(codeOf).join(', ')}`],
   };
   ACTIVE_BATCH = batch;
   BATCH_CANCEL = false;
@@ -299,16 +302,27 @@ async function startBatchBuild(input: {
         continue;
       }
       const p = targets[i];
+      const code = codeOf(p);
       const item = batch.results[i];
       item.status = 'running';
       batch.currentIndex = i;
       batch.currentSlug = p.slug;
-      batch.currentIcao = p.icao!;
-      batch.stage = `[${i + 1}/${targets.length}] ${p.icao} — Starting…`;
+      batch.currentIcao = code;
+      batch.stage = `[${i + 1}/${targets.length}] ${code} — Starting…`;
       batch.progress = Math.max(2, Math.round((i / targets.length) * 100));
-      pushLog(`\n=== [${i + 1}/${targets.length}] ${p.icao} (${p.slug}) ===`);
+      pushLog(`\n=== [${i + 1}/${targets.length}] ${code} (${p.slug}) ===`);
 
-      const args = [path.join(ROOT, 'src', 'buildPlace.ts'), ...buildArgs(ensureSettings(p.slug, p)!, { world, noCache: input.noCache, clean: input.clean })];
+      let args: string[];
+      try {
+        args = [path.join(ROOT, 'src', 'buildPlace.ts'), ...buildArgs(ensureSettings(p.slug, p)!, { world, noCache: input.noCache, clean: input.clean })];
+      } catch (e) {
+        // This place only (an airport without its code): the batch goes on.
+        item.status = 'failed';
+        item.error = e instanceof Error ? e.message : String(e);
+        anyFailed = true;
+        pushLog(`✗ ${code}: ${item.error}`);
+        continue;
+      }
       const wasBundled = p.syncState !== 'unshipped';
 
       const exitCode = await new Promise<number>((resolve) => {
@@ -322,7 +336,7 @@ async function startBatchBuild(input: {
             const sm = /^\[step (\d+)\/(\d+)\]\s*(.+)$/.exec(line);
             if (sm) {
               const cur = Number(sm[1]), tot = Math.max(1, Number(sm[2]));
-              batch.stage = `[${i + 1}/${targets.length}] ${p.icao} — ${sm[3]}`;
+              batch.stage = `[${i + 1}/${targets.length}] ${code} — ${sm[3]}`;
               batch.progress = Math.min(99, Math.round(((i + (cur - 0.5) / tot) / targets.length) * 100));
             }
           }
@@ -347,7 +361,7 @@ async function startBatchBuild(input: {
         item.status = 'failed';
         item.error = `exit code ${exitCode}`;
         anyFailed = true;
-        pushLog(`✗ Failed ${p.icao} (exit ${exitCode})`);
+        pushLog(`✗ Failed ${code} (exit ${exitCode})`);
         continue;
       }
       item.status = 'done';
@@ -688,6 +702,21 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       if (!built && action === 'archive') throw httpErr(404, 'not built');
       return send(res, 200, { slug, archivedTo });
     }
+    if (req.method === 'PUT' && (action === 'name' || action === 'bundle-in')) {
+      // Into the built place.json too, without a rebuild (place/edits.ts).
+      if (anyBuildRunning()) throw httpErr(409, 'Wait for the running build to finish.');
+      const base = settingsOf(slug, await builtOf());
+      if (!base) throw httpErr(404, 'no such place');
+      const body = await readBody<{ name?: unknown; bundleIn?: unknown }>(req);
+      try {
+        const { settings, manifest } = editPlace(PLACES_DIR, slug, base, action === 'name'
+          ? { name: String(body.name ?? '') }
+          : { bundleIn: (body.bundleIn ?? []) as BuildTarget[] });
+        return send(res, 200, { settings, version: manifest?.version ?? null });
+      } catch (e) {
+        throw httpErr(400, e instanceof Error ? e.message : String(e));
+      }
+    }
     if (req.method === 'PUT' && action === 'flying-area') {
       if (anyBuildRunning()) throw httpErr(409, 'Wait for the running build to finish.');
       const body = await readBody<{ area: { x?: unknown; z?: unknown; half_m?: unknown } | null }>(req);
@@ -944,6 +973,19 @@ async function shouldOpenBrowser(): Promise<boolean> {
   return true;
 }
 
+/**
+ * Every request to the server: through the developer dashboard's guard first (this PC and paired
+ * devices only; test/pairedOnly.test.ts), then the API, the places and the UI.
+ */
+export function onRequest(req: IncomingMessage, res: ServerResponse): void {
+  if (!allowDevice(req, res)) return;
+  handle(req, res).catch((e: unknown) => {
+    const code = e instanceof HttpError || e instanceof SyncError ? e.code : 500;
+    const msg = e instanceof Error ? e.message : String(e);
+    send(res, code, { error: msg });
+  });
+}
+
 async function main(): Promise<void> {
   db = openIndex();
   ensureSourcesSeeded(db, DEFAULT_SOURCES);
@@ -953,16 +995,19 @@ async function main(): Promise<void> {
   await loadJobs(SOURCES, db);
   await rebuildIndex();
 
-  const server = http.createServer((req, res) => {
-    if (!allowDevice(req, res)) return;
-    handle(req, res).catch((e: unknown) => {
-      const code = e instanceof HttpError || e instanceof SyncError ? e.code : 500;
-      const msg = e instanceof Error ? e.message : String(e);
-      send(res, code, { error: msg });
-    });
-  });
+  const server = http.createServer(onRequest);
 
   const shutdown = () => {
+    // The builds stop with the server: one left running would write a place nobody watches,
+    // beside the next server's.
+    BATCH_CANCEL = true;
+    for (const proc of [...BUILD_PROCS.values(), ACTIVE_BATCH_PROC]) {
+      try {
+        proc?.kill();
+      } catch {
+        /* already gone */
+      }
+    }
     for (const r of LIVE) {
       try {
         r.end();
@@ -975,6 +1020,8 @@ async function main(): Promise<void> {
   };
   process.on('SIGTERM', shutdown);
   process.on('SIGINT', shutdown);
+  // From pnpm dev (dev.ts): on Windows its kill would end this at once, before the builds stop.
+  process.on('message', (m) => { if (m === 'shutdown') shutdown(); });
 
   if (process.argv.includes('--dev')) {
     // The UI with hot reload, from the same port as the API and the places.
@@ -996,4 +1043,5 @@ async function main(): Promise<void> {
   if (await shouldOpenBrowser()) openBrowser(url);
 }
 
-main().catch((error) => { console.error(error); process.exitCode = 1; });
+// Started as a program (pnpm dev, pnpm serve); a test imports it for onRequest alone.
+if ((import.meta as ImportMeta & { main?: boolean }).main) main().catch((error) => { console.error(error); process.exitCode = 1; });

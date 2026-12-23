@@ -19,6 +19,8 @@ const PROJECTS = ['@f-light/core', '@f-light/server', 'asset-pipeline', 'race-tr
 const STEPS = [
   ['lint', 'pnpm lint'],
   ['types: web', 'pnpm --filter @f-light/web exec vue-tsc --noEmit'],
+  // Its tests and browser tools, with Node's types (apps/web/tsconfig.test.json).
+  ['types: web tests', 'pnpm --filter @f-light/web exec tsc --noEmit -p tsconfig.test.json'],
   ...PROJECTS.map((name) => [`types: ${name.replace('@f-light/', '')}`, `pnpm --filter ${name} build`]),
   ...PROJECTS.map((name) => [`tests: ${name.replace('@f-light/', '')}`, `pnpm --filter ${name} test`]),
   // The web app's types and build are above; its tests are scans of its sources and profile

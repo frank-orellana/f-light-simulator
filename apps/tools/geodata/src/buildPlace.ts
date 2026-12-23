@@ -18,6 +18,7 @@ import { mergeLandmarks } from './landmarks/merge.ts';
 import { findAirportByCode, getNearbyNavaids, getOurAirportFrequencies, getOurAirportRunways } from './ourairports.ts';
 import { PLACES_DIR } from './paths.ts';
 import { elevation, TERRAIN_SOURCE } from './place/elevation.ts';
+import { terrainTilesAttribution, terrainTilesCredit } from './place/terrainCredit.ts';
 import { buildFeatures, FEATURE_FILES, type FeatureRecipe } from './place/features.ts';
 import { buildImage } from './place/ground.ts';
 import {
@@ -535,7 +536,7 @@ const sources: PlaceSource[] = used.map((id) => {
   return {
     id,
     licence: row.licence,
-    credit: row.credit,
+    credit: id === TERRAIN_SOURCE ? terrainTilesCredit(region.country === 'US' || !!region.state) : row.credit,
     commercialRedistribution: row.commercial_redistribution,
     attributionRequired: row.attribution_required,
     termsUrl: row.terms_url,
@@ -547,7 +548,8 @@ const sources: PlaceSource[] = used.map((id) => {
 writeFileSync(join(outDir, 'ATTRIBUTION.txt'), sources.map((s) => {
   const row = sourceRow(s.id);
   return `${s.credit ?? row?.name ?? s.id}\n  Source: ${s.id}${s.vintage ? ` (${s.vintage})` : ''}\n  Licence: ${s.licence}`
-    + `\n  Commercial redistribution: ${s.commercialRedistribution ?? 'unknown'}${s.termsUrl ? `\n  Terms: ${s.termsUrl}` : ''}`;
+    + `\n  Commercial redistribution: ${s.commercialRedistribution ?? 'unknown'}${s.termsUrl ? `\n  Terms: ${s.termsUrl}` : ''}`
+    + (s.id === TERRAIN_SOURCE ? terrainTilesAttribution() : '');
 }).join('\n\n') + '\n');
 
 function listFiles(dir: string): PlaceFile[] {

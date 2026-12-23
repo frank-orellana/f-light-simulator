@@ -111,6 +111,9 @@ export interface PlaceSettings {
   updated: string;
 }
 
+/** The longest name a place may have. */
+export const NAME_MAX = 100;
+
 const SLUG = /^[a-z0-9][a-z0-9-]{0,62}$/;
 
 export function slugFor(text: string): string {
@@ -195,6 +198,7 @@ export function checkSettings(s: Partial<PlaceSettings>): string[] {
   if (s.sceneryFixes !== undefined && (!Array.isArray(s.sceneryFixes) || s.sceneryFixes.length > 256 || !s.sceneryFixes.every(validFix))) {
     errors.push('sceneryFixes: expected up to 256 polygons or building centres');
   }
+  if (s.name !== undefined && !(typeof s.name === 'string' && s.name.trim() && s.name.length <= NAME_MAX)) errors.push(`name: 1 to ${NAME_MAX} characters`);
   if (s.kind !== undefined && !(PLACE_KINDS as readonly string[]).includes(s.kind)) errors.push(`kind: one of ${PLACE_KINDS.join(', ')}`);
   if (s.lat !== undefined && !(Number.isFinite(s.lat) && Math.abs(s.lat) <= 85)) errors.push('lat: -85 to 85');
   if (s.lon !== undefined && !(Number.isFinite(s.lon) && Math.abs(s.lon) <= 180)) errors.push('lon: -180 to 180');

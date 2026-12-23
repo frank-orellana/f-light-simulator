@@ -20,6 +20,7 @@ if something is missing and will be wanted again, add an option here rather than
 | Check the combined size of places, race courses and scenery | `pnpm places:bundle --target android` (`web`, `android`, `ios`, `desktop`, `steam`, `quest`); uses place settings and `content/targets.json` from Geodata Releases, including dependencies. `pnpm android` and the desktop builds run it with `--dist`, which verifies content files and removes the other places from the build |
 | Test the desktop bundle | `pnpm desktop:smoke` with the local API running. Opens a temporary profile, checks the API and sandbox, flies and closes. |
 | Check promise handling and Vue correctness in application sources | `pnpm lint`; also runs in `pnpm check` and CI |
+| Type-check every package and build the game, or run every package's tests | `pnpm build`, `pnpm test` (`pnpm check` runs the types and tests, with lint) |
 | Know if everything still holds (lint, types and tests) | `pnpm check`; `--full` adds the build, a smoke test, `pnpm playthrough screen tool` and `pnpm renders` (not on GitHub, which draws too slowly for it); GitHub runs `--full` on pull requests and every push to main |
 | Push what I committed | `pnpm ship`: pulls, checks the two together, pushes |
 | See how something looks | `pnpm shot cockpit`, `pnpm shot --at 950,700`: a picture from anywhere, without the menus |
@@ -33,8 +34,9 @@ if something is missing and will be wanted again, add an option here rather than
 | Measure on a phone or headset | `pnpm bench --serve`, then `pnpm bench --results` |
 | See what players and testers get: frame rates, aircraft loading, errors, controllers | `pnpm stats`; `--remote` for production |
 | Open owner reports | `pnpm --filter controller dev` → Telemetry. Leave the token blank for local dev writes. For a remote API use HTTPS and the server's admin token. The token stays in the tab's form until you leave the report page. |
-| Copy the production database here | `pnpm db:pull` |
+| Copy the production database here | `pnpm db:pull` (`--local`: the local `wrangler dev` one) |
 | Ship the controller database | `pnpm controllers:export` (CONTROLLER_DB.md) |
+| Name controllers from SDL's database | `pnpm controllers:sdl-names` (CONTROLLER_DB.md, Names from SDL) |
 | Rebuild the aircraft or tree models | `pnpm models`, `pnpm trees` (need Blender) |
 | Rebuild the props' models from their model files | `pnpm models --files` (no Blender; the model editor does it when it saves) |
 | Build a real place, terrain or world tiles | `pnpm --filter geodata build-place <ICAO>` and others (TERRAIN.md) |

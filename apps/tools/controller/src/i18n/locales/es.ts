@@ -1,4 +1,7 @@
-export const es = {
+import type { en } from './en';
+
+// The same keys as en.ts, so a missing or extra one fails the type check.
+export const es: typeof en = {
   controllerDb: {
     reportPerformance: 'Coste por vista · últimos 500 informes de rendimiento',
     performanceColumns: ['Navegador / SO', 'Núcleos', 'RAM (GB)', 'GPU', 'Calidad', 'Versión', 'Vista', 'Segundos', 'FPS', 'CPU (ms)', 'GPU (ms)', 'Llamadas de dibujo', 'Triángulos (miles)'],
