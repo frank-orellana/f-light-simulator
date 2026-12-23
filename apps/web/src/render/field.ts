@@ -27,7 +27,7 @@ import { receiveShade, type Casters } from './sceneryShade';
 import { terrainMeshes } from './terrain';
 import { DEFAULT_LAYERS } from './cameras';
 import { instances, levelDistance, tiled, TILE, type CloseUp } from './tiles';
-import { disposeTrees, loadTreeFile, loadTrees, plantTrees } from './vegetation';
+import { disposeTrees, inSlices, loadTreeFile, loadTrees, plantTrees, type Planted } from './vegetation';
 import type { TreeBox } from './worldTrees';
 import { drawMapObjects } from './mapObjects';
 import { buildRunwayOverlay } from './runwayOverlay';
@@ -458,7 +458,20 @@ export function buildField(
   const isTree = new Set<AbstractMesh>(), isHouse = new Set<AbstractMesh>(builtStructures.houses);
   meshes.push(...builtStructures.all);
   const forests: { show(season: Season): void }[] = [];
-  let close: CloseUp | undefined;
+  let close: CloseUp | undefined, toCast: Planted['casters'] | undefined, castersAsked = false;
+  /** The first time the scenery's shadows are drawn (sun.ts); they show a moment after the trees. */
+  function askCasters() {
+    if (castersAsked || !toCast) return;
+    castersAsked = true;
+    inSlices(toCast.steps(), () => removed).then((made) => {
+      if (!made) return;
+      for (const mesh of made.meshes) { mesh.freezeWorldMatrix(); shadowOnly.add(mesh); }
+      meshes.push(...made.meshes);
+      treeCasters.push(...made.meshes);
+      stale = true;
+      version = ++versions;
+    }).catch((e: unknown) => { if (!scene.isDisposed) reportMissing('tree shadows', e); });
+  }
   function closeUpMade(made: readonly Mesh[]) {
     for (const mesh of made) {
       mesh.freezeWorldMatrix();
@@ -517,10 +530,9 @@ export function buildField(
     const planted = await plantTrees(scene, [...map.trees, ...fromFile], map, share, treeReach, scenery, models, () => removed);
     if (!planted?.meshes.length) disposeTrees(models);
     if (!planted) return;
-    for (const mesh of [...planted.meshes, ...planted.casters]) mesh.freezeWorldMatrix();
-    meshes.push(...planted.meshes, ...planted.casters);
-    treeCasters.push(...planted.casters);
-    for (const mesh of planted.casters) shadowOnly.add(mesh);
+    for (const mesh of planted.meshes) mesh.freezeWorldMatrix();
+    meshes.push(...planted.meshes);
+    toCast = planted.casters;
     version = ++versions;
     trees.push(...planted.meshes);
     for (const mesh of planted.meshes) isTree.add(mesh);
@@ -532,10 +544,13 @@ export function buildField(
     forests.push(planted);
   }).catch((e: unknown) => { if (!scene.isDisposed) reportMissing('trees', e); });
   return {
-    casters: (x, z) => ({
-      trees: treesShown ? treeCasters.filter((m) => levelDistance(m, x, z) <= treeReach) : [],
-      buildings: buildingsShown ? builtStructures.buildings.filter((m) => levelDistance(m, x, z) <= reach) : [],
-    }),
+    casters(x, z) {
+      askCasters();
+      return {
+        trees: treesShown ? treeCasters.filter((m) => levelDistance(m, x, z) <= treeReach) : [],
+        buildings: buildingsShown ? builtStructures.buildings.filter((m) => levelDistance(m, x, z) <= reach) : [],
+      };
+    },
     trees,
     get version() { return version; },
     tileBeyond: (mesh, x, z, reach) => (isTree.has(mesh) || isHouse.has(mesh)) && levelDistance(mesh, x, z) > reach,
@@ -597,6 +612,7 @@ export function buildField(
       for (const m of close?.materials ?? []) materials.add(m);
       for (const mesh of meshes) mesh.dispose();
       close?.dispose();
+      toCast?.dispose();
       for (const m of materials) m?.dispose(true, true);
     },
   };

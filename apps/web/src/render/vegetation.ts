@@ -885,8 +885,14 @@ export interface Planted {
   /**
    * The billboards' tiles, a mesh per kind, that cast the scenery's shadows: drawn only into its
    * maps (sceneryShade.ts shows them meanwhile), so never enabled, nor in a camera's candidates.
+   * Made only once asked for: most graphics settings have no such shadows.
    */
-  casters: Mesh[];
+  casters: {
+    /** Makes them one at a time, yielding each. */
+    steps(): Generator<Mesh, { meshes: Mesh[] }>;
+    /** What they are copies of, material included; not the ones made. */
+    dispose(): void;
+  };
   /** Those of trees drawn near the camera or the aircraft only (see field.ts). */
   near: Mesh[];
   /** How far each mesh's trees are drawn, m: past it from every camera, it can be disabled. */
@@ -912,10 +918,11 @@ export function planter(scene: Scene, trees: Trees, scenery: SceneryDetail, reac
   const levels: { sources: Mesh[][]; end: number; side: number }[] = [
     { sources: meshes.billboards.map(() => [meshes.merged]), end: end1, side: SIDES[1] },
     { sources: meshes.billboards.map(() => [meshes.impostor]), end: reach, side: SIDES[2] },
-    // The shadows' (Planted.casters).
-    { sources: meshes.billboards.map((b) => [b]), end: end1, side: SIDES[1] },
   ];
-  const casting = new Set(meshes.billboards);
+  const casters = meshes.billboards.map((b) => tiled(b, end1, SIDES[1], 'tint'));
+  // Never drawn, only copied.
+  for (const mesh of meshes.billboards) scene.removeMesh(mesh);
+  const disposeCasters = () => { for (const mesh of meshes.billboards) mesh.dispose(false, true); };
   const ends = new Map<Mesh, number>();
   const sets = () => {
     const tiles = new Map<Mesh, ReturnType<typeof tiled>>();
@@ -934,6 +941,7 @@ export function planter(scene: Scene, trees: Trees, scenery: SceneryDetail, reac
       const tiles = nearOnly ? near : far, tinted = looks.map((c) => [c[0], c[1], c[2], kind]);
       for (const { sources } of levels) for (const source of sources[kind]) tiles.get(source)!.add(x, z, matrix, ...tinted);
       close?.add(x, z, kind, matrix, ...tinted);
+      casters[kind].add(x, z, matrix, tinted[0]);
     },
     /** Makes the tiles one at a time, yielding each mesh. Left halfway, the materials go too. */
     *build(): Generator<Mesh, Planted> {
@@ -950,18 +958,25 @@ export function planter(scene: Scene, trees: Trees, scenery: SceneryDetail, reac
         whole = true;
       } finally {
         for (const source of far.keys()) source.dispose(false, !whole); // whole: the tiles use the materials
+        if (!whole) disposeCasters();
         if (!whole && close) {
           close.dispose();
           for (const m of close.materials) m.dispose(true, true);
         }
       }
-      const seen = (p: { source: Mesh }) => !casting.has(p.source);
-      const parts = [...farParts, ...nearParts].filter(seen);
+      const parts = [...farParts, ...nearParts];
       return {
         meshes: parts.flatMap((p) => p.meshes),
         closeUp: close,
-        casters: [...farParts, ...nearParts].filter((p) => !seen(p)).flatMap((p) => p.meshes),
-        near: nearParts.filter(seen).flatMap((p) => p.meshes),
+        casters: {
+          *steps() {
+            const made: Mesh[] = [];
+            for (const set of casters) made.push(...(yield* set.steps()).meshes);
+            return { meshes: made };
+          },
+          dispose: disposeCasters,
+        },
+        near: nearParts.flatMap((p) => p.meshes),
         reach: new Map(parts.flatMap((p) => p.meshes.map((m) => [m, ends.get(p.source)!] as const))),
         show: (look) => {
           for (const p of parts) p.show(look);
@@ -1001,12 +1016,33 @@ export function loadTreeFile(file: string): Promise<FileTree[]> {
 const SLICE = 8;
 
 /**
+ * Takes the steps a little each frame, each mesh hidden as it is made: a map has thousands of
+ * tiles, seconds of work on a phone. Nothing, and what was made gone, once stopped() says so.
+ */
+export async function inSlices<T>(steps: Generator<Mesh, T>, stopped: () => boolean): Promise<T | undefined> {
+  const made: Mesh[] = [];
+  let until = performance.now() + SLICE;
+  for (;;) {
+    const step = steps.next();
+    if (step.done) return step.value;
+    step.value.setEnabled(false);
+    made.push(step.value);
+    if (performance.now() < until) continue;
+    await new Promise((r) => setTimeout(r));
+    if (stopped()) {
+      for (const mesh of made) mesh.dispose();
+      steps.return(undefined as never);
+      return undefined;
+    }
+    until = performance.now() + SLICE;
+  }
+}
+
+/**
  * Trees (core FieldMap.treeFile) as the models above, each standing as core treeShape
  * says (the physics makes the same solid), coloured by its species in summer and autumn.
  * share: the part of them drawn far away; the others are in tiles of their own (near), shown
- * only near the camera or the aircraft.
- * A map has thousands of tiles, seconds of work on a phone: made a little each frame, hidden.
- * Nothing once stopped() says so.
+ * only near the camera or the aircraft. Nothing once stopped() says so (inSlices).
  */
 export async function plantTrees(
   scene: Scene, trees: readonly (Tree & { seed?: number })[], map: FieldMap, share: number, reach: number, scenery: SceneryDetail, models: Trees,
@@ -1026,22 +1062,8 @@ export async function plantTrees(
     const matrix = Matrix.Compose(size.set(wide, tall, deep), turn, centre.set(t.x, ground, t.z));
     planted.add(t.x, t.z, matrix, !treeShown(i, share), TREE_KINDS.indexOf(kind), summer, autumn);
   }
-  const steps = planted.build(), made: Mesh[] = [];
-  let built: Planted | undefined, until = performance.now() + SLICE;
-  while (!built) {
-    const step = steps.next();
-    if (step.done) { built = step.value; break; }
-    step.value.setEnabled(false);
-    made.push(step.value);
-    if (performance.now() < until) continue;
-    await new Promise((r) => setTimeout(r));
-    if (stopped()) {
-      for (const mesh of made) mesh.dispose();
-      steps.return(undefined as never);
-      return undefined;
-    }
-    until = performance.now() + SLICE;
-  }
+  const built = await inSlices(planted.build(), stopped);
+  if (!built) return undefined;
   const looks: Record<Season, number> = { summer: 0, autumn: 1 };
   return { ...built, show: (season: Season) => built.show(looks[season]) };
 }
