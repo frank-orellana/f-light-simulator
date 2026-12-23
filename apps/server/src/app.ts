@@ -61,8 +61,9 @@ export function createApp({ now = Date.now, ...rest }: AppOptions) {
     maxAge: 86400,
   }));
 
-  // skippedEvents: types of events sent by clients newer than this server, not stored.
-  app.get('/v1/health', async (c) => c.json({ ok: true, skippedEvents: await deps.stores.events.skipped() }));
+  // Public and cheap: no database read. The event types it skipped are an owner's report
+  // (/v1/controllers/reports/skipped).
+  app.get('/v1/health', (c) => c.json({ ok: true }));
   app.route('/v1/events', eventRoutes(deps));
   app.route('/v1/reports', reportRoutes(deps));
   app.route('/v1/controllers', controllerRoutes(deps));

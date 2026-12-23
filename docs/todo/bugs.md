@@ -74,9 +74,9 @@ Known issues, to deal with later:
       - [ ] Expand server tests for handle/identity/password/OTP/cron. (The N+1 joins in
         `d1/authStore.ts`: see "The N+1 joins" in the 2026-12-20 audit below.)
 - [ ] **Checks, dev tools, single-format rule & docs hygiene:**
-      - [ ] Left of the config and docs drift (the rest: done file, 2026-12-23): the hardcoded
-        `'Pilot'` fallback (`platform/account.ts:79`), dead code in `field.ts` (`FADE` and the
-        `fadeWithDistance` import are unused; the trees fade in `vegetation.ts`, with `BAND`).
+      - [ ] Left of the config and docs drift (the rest: done file, 2026-12-23): dead code in
+        `field.ts` (`FADE` and the `fadeWithDistance` import are unused; the trees fade in
+        `vegetation.ts`, with `BAND`).
       - [ ] Decide & clean up pre-launch legacy profile/settings/rates shims
         (`packages/core/src/profile.ts`, `settings.ts`, `rates.ts`,
         `apps/web/src/App.vue:786-799`) per `DECISIONS.md` ("One version of each file format
@@ -120,12 +120,6 @@ Left for later:
       - [ ] `POST /v1/events` counts an install's recent events, then inserts: batches sent at
         the same moment can pass the 300 per 10 minutes cap. Low risk behind the per-IP limit;
         an insert that counts in the same statement, or a D1 batch, would close it.
-      - [ ] `GET /v1/health` is public and reads `skipped_events` from D1 on every call: a
-        health probe hits the database and lists event types the server doesn't know. Answer
-        `{ ok: true }` there and move the list to the admin reports (`app.ts`, after PR 74).
-      - [ ] `GET /v1/controllers/shipped` reads the whole controller database on every public
-        request, with no `Cache-Control`. A short public cache (a few minutes) or the Workers
-        cache would spare D1; check `pnpm controllers:export` still gets fresh data.
 - [ ] **Good practices:**
       - [ ] `pnpm alloc` (2026-12-23, Node 22) finds 2.4 to 6.7 KB allocated per flight step on
         every aircraft, confirmed by the scavenges of a plain loop (about 2.6 KB a step), not the

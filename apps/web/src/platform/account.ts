@@ -76,7 +76,7 @@ function toAccountUser(raw: Record<string, unknown> | null | undefined): Account
   if (!raw || typeof raw.id !== 'string') return null;
   return {
     id: raw.id,
-    name: typeof raw.name === 'string' ? raw.name : 'Pilot',
+    name: typeof raw.name === 'string' ? raw.name : '',
     handle: typeof raw.handle === 'string' && raw.handle ? raw.handle : null,
     email: typeof raw.email === 'string' ? raw.email : '',
     emailVerified: raw.emailVerified === true,

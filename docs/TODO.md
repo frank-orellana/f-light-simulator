@@ -2,6 +2,8 @@
 
 **This week (2026-12-21 to 27):** [the week plan](todo/WEEK-2026-12-21.md): priorities, and each agent's lane and folders.
 
+**To test:** [docs/todo/to-test/](todo/to-test/README.md): test steps for work not yet tried in a browser or on a device, one file per pull request.
+
 **Frank:** [P5 accounts and deployment checklist](todo/accounts.md#p5-setup-for-frank) · [LLC and launch decisions](todo/accounts.md#account-owner-and-llc)
 
 Features still to build, one file per area: open only the file for your task. Design notes for several of
