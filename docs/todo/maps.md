@@ -79,9 +79,10 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       - [ ] The countdown: leaving the polygon starts it, coming back stops it, and at zero the
             track's crash rule restarts the pilot (race runner and `FlightSession`), tested. The
             haze itself does nothing.
-      - [ ] Countdown lengths: a default per kind of aircraft (examples: drones 5 s, RC
+      - [ ] Countdown lengths: a default per kind of aircraft (starting values: drones 5 s, RC
             helicopters 10 s, RC planes 15 s, helicopters 30 s, airplanes 45 s), with an override
-            per race map. Frank: the real numbers.
+            per race track.
+            - [ ] Frank: tune them after flying the town karting race and the Marshfield pylons.
       - [ ] Track checker: `outsideRaceArea` and the run-up warning (RACING.md, "Track checker").
       - [ ] Track builder: draw the area's edge and list the new problems.
       - [ ] Drawing: the haze at the area's edge, and nothing loaded or drawn past it (terrain,
@@ -89,7 +90,8 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       - [ ] Graphics inside a race: view distance from the haze and more detail near the eye
             (todo/screen.md, Graphics presets); a race scene in `pnpm bench`.
       - [ ] Race packages that carry only the area (todo/geodata.md, Places bundled per build).
-      - [ ] Frank: a radius for each existing track (town strip loop, town karting, Marshfield
-            Tree-line pylons), after flying them with it.
+      - [ ] With the radius field: set the existing tracks' radii (Frank, 2026-12-23): town
+            karting about 50 m, town strip loop 150 m, Marshfield Tree-line pylons 300 m. Frank
+            tunes them after flying them.
 - [ ] Test field: more reference objects (buildings, hangar; the town airfield has a windsock) once textures and
       models are in; measure each with the `performance` reports.

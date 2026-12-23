@@ -554,9 +554,13 @@ areas). Free flight, training and missions keep the flying area as it is (core `
   - **The fly area polygon.** Leaving it starts the countdown. It lies inside the haze or along
     it, and is drawn by hand (or by an agent) to the track's shape and size, in the track
     builder.
-  - **The countdown's length** has a default per kind of aircraft, which a race map may
-    override. For example 5 s for drones, 10 s for RC helicopters, 15 s for RC planes, 30 s for
-    helicopters and 45 s for airplanes; the real numbers are to be decided.
+  - **The countdown's length** has a default per kind of aircraft, which a race track may
+    override (like the haze distance and the polygon, per track). The starting values are 5 s
+    for drones, 10 s for RC helicopters, 15 s for RC planes, 30 s for helicopters and 45 s for
+    airplanes, to tune after flying the town karting race and the Marshfield pylons.
+  - **Haze distances for today's tracks** (Frank, 2026-12-23; to set in the track files once
+    the field exists): town karting about 50 m, town strip loop 150 m, Marshfield Tree-line
+    pylons 300 m (planes need room to turn).
   - **The haze does nothing.** It is not a wall and does not reset: the pilot flies back, or flies
     on into nothing until the countdown ends and restarts them.
 - **Indoor: the room is the world.** An indoor race map draws only the indoor space ("Indoor
@@ -673,6 +677,5 @@ Small vertical slices, one commit per concern:
 - Solid gates on Easy: off, or soft (bump, no crash)? Leaning to soft: nothing hard-crashes
   in easy. Off for now.
 - Player tracks are shared and rated; moderated or not? (With accounts.)
-- Race area: the countdown's default for each kind of aircraft (the numbers in "The race area" are examples).
 - Track files grow with props: one file per track plus one per map, or a package per place
   like the POI packages (TERRAIN.md)?
