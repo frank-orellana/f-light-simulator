@@ -132,6 +132,12 @@ Left for later:
         to 1.2, and the step 10 to 30 % faster. What is left is boxed numbers in the big `step` functions (airplane, helicopter)
         and in helpers they call without inlining them (`dot`, `restHeight`); runs of the same
         build differ by up to 3 times, because V8's inlining choices change from run to run.
+        Measured on the Blackview (2026-12-23, Chrome 159, `pnpm prof flight --preset low --aircraft
+        cadet --android`, before and after in turns): the step 45 to 39.5 KB a frame, about 12 % less
+        (not the 42 % of Node on the PC); the whole frame the same (142 to 146 KB) and so is the frame
+        rate (16.3 to 16.5 fps, two flights each). So this is not what holds that phone back:
+        drawing is. Of the step's garbage most is in the contacts: `touchAt` (world.ts),
+        `insideStructure` (world.ts) and `contactForces` (contacts.ts), 32 of 45 KB before.
         For a desktop agent, on the PC and a phone:
         1. In Chrome (desktop, then the Blackview by remote debugging), fly the cadet for a minute,
            DevTools Memory, "Allocation sampling", and rank what is allocated under the flight
