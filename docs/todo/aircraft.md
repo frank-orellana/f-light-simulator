@@ -15,7 +15,6 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
             - [ ] With an RC pilot.
             - [ ] With a helicopter instructor.
       - [ ] 3D models (original, no maker's trade dress).
-      - [ ] Mission mode for the piston trainer.
       - [ ] Playtest and tune the helicopter lessons' steps (`rcHeli.ts`, `realHeli.ts`, now
         authored and unit-tested against `SPORT_450` and `PISTON_TRAINER`).
 - [ ] Whoop 75 follow-ups: fitted to the user's own 75 mm whoop's blackbox (braking ESC,
@@ -88,10 +87,6 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
 - [ ] Race starts: no collisions between pilots; manage the visibility of other pilots instead
       (RACING.md, "Multiplayer").
 - [ ] Mission mode (via `Simulation.on` events):
-      - [ ] Rescues: a rescue mission to play (the runner's slow hover is in, DONE.md).
-      - [ ] Deliveries: a delivery mission to play (the runner's load and unload are in, DONE.md).
-      - [ ] Pursuit: a pursuit mission to play, its target drawn (the runner's pursuit is in, DONE.md).
-      - [ ] Air shows: a show to fly, its figures shown (the runner's loops and rolls are in, DONE.md).
       - [ ] Engine failure landing for helicopters: a helicopter needs its model's own engine out for an autorotation.
 - [ ] Radio screen follow-ups:
       - [ ] Tune the analog snow's range (250 to 900 m, an estimate).

@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "id": "town-airshow",
+  "map": "town",
+  "frame": "map",
+  "start": {
+    "position": [0, 0, -40],
+    "heading": 0
+  },
+  "objectives": [
+    { "id": "takeoff", "trigger": { "kind": "takeoff" } },
+    { "id": "loop", "trigger": { "kind": "manoeuvre", "manoeuvre": "loop" } },
+    { "id": "roll", "trigger": { "kind": "manoeuvre", "manoeuvre": "roll" } },
+    {
+      "id": "pass",
+      "trigger": {
+        "kind": "gate",
+        "gate": { "kind": "checkpoint", "position": [0, 0, 20], "heading": 0, "width": 30, "height": 12 }
+      }
+    },
+    {
+      "id": "land",
+      "trigger": {
+        "kind": "landing",
+        "zone": { "center": [0, 0, 20], "radius": 50 }
+      }
+    }
+  ],
+  "timeLimit": 360,
+  "failOnCrash": true,
+  "suggested": ["kestrel", "cadet", "racer"]
+}

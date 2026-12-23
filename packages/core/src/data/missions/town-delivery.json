@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "id": "town-delivery",
+  "map": "town",
+  "frame": "map",
+  "start": {
+    "position": [180, 0, 100],
+    "heading": -2.53
+  },
+  "objectives": [
+    {
+      "id": "pickup",
+      "trigger": {
+        "kind": "landing",
+        "zone": { "center": [100, 0, -15], "radius": 15 }
+      },
+      "cargo": "load"
+    },
+    {
+      "id": "drop",
+      "trigger": {
+        "kind": "landing",
+        "zone": { "center": [-42, 6, -20], "radius": 7, "below": 1, "above": 3 }
+      },
+      "cargo": "unload"
+    }
+  ],
+  "timeLimit": 300,
+  "failOnCrash": true,
+  "suggested": ["racer", "whoop", "heliPiston"],
+  "cargo": { "maxDescent": 2.5 }
+}

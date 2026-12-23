@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import type { Mission } from '@f-light/core/mission/mission';
 import type { MissionSnapshot } from '@f-light/core/mission/runner';
 import { t } from '../i18n';
 import { raceTime } from './raceTime';
@@ -8,6 +9,7 @@ defineOptions({ live: true }); // follows every frame, as it should (dev/renderG
 
 const props = defineProps<{
   missionId: string;
+  mission: Mission;
   snapshot: MissionSnapshot;
 }>();
 
@@ -20,6 +22,19 @@ const objectiveText = computed(() => {
 });
 const stepNumber = computed(() => Math.min(props.snapshot.index + 1, props.snapshot.count));
 const clock = computed(() => raceTime(props.snapshot.timeLeft ?? props.snapshot.time));
+/** An air show's figures (loops, rolls) in order: the one to fly now, which of how many, and each one's state. */
+const figures = computed(() => {
+  const { next, index } = props.snapshot, trigger = next?.trigger;
+  if (trigger?.kind !== 'manoeuvre') return null;
+  const all = props.mission.objectives.flatMap((o, i) => (o.trigger.kind === 'manoeuvre' ? [i] : []));
+  const now = all.indexOf(index);
+  return {
+    text: t.mission.figure(now + 1, all.length, t.mission.figures[trigger.manoeuvre]),
+    steps: all.map((i) => (i < index ? 'done' : i === index ? 'now' : 'todo')),
+  };
+});
+/** A hover held or a target kept near: how much of it so far, 0 to 1. */
+const heldShare = computed(() => (props.snapshot.held ? Math.min(1, props.snapshot.held.seconds / props.snapshot.held.needed) : 0));
 </script>
 
 <template>
@@ -30,6 +45,15 @@ const clock = computed(() => raceTime(props.snapshot.timeLeft ?? props.snapshot.
       <span class="timer">{{ clock }}</span>
     </div>
     <p v-if="objectiveText" class="obj">{{ objectiveText }}</p>
+    <div v-if="figures" class="figures">
+      <span>{{ figures.text }}</span>
+      <span v-for="(step, i) in figures.steps" :key="i" class="dot" :class="step" />
+    </div>
+    <div v-if="snapshot.held" class="held">
+      <span class="bar"><span :style="{ width: `${heldShare * 100}%` }" /></span>
+      <span class="secs">{{ t.mission.held(snapshot.held.seconds, snapshot.held.needed) }}</span>
+    </div>
+    <p v-if="snapshot.loaded" class="loaded">{{ t.mission.loaded }}</p>
   </aside>
 
   <div v-if="snapshot.phase === 'flying' && snapshot.engineOut" class="engine-out" role="alert">
@@ -62,6 +86,16 @@ const clock = computed(() => raceTime(props.snapshot.timeLeft ?? props.snapshot.
 }
 .timer { margin-left: auto; font-variant-numeric: tabular-nums; font-weight: 600; color: #c7d6e3; }
 .obj { margin: 5px 0 0; font-size: 14px; font-weight: 600; color: #eef3f7; }
+.figures { display: flex; align-items: center; gap: 6px; margin-top: 5px; font-size: 13px; font-weight: 700; color: #ffb178; }
+.figures span:first-child { margin-right: 4px; }
+.dot { width: 9px; height: 9px; border-radius: 50%; border: 2px solid #ffb178; box-sizing: border-box; }
+.dot.done { background: #3fd17a; border-color: #3fd17a; }
+.dot.now { background: #ff8a3d; border-color: #ff8a3d; }
+.held { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+.bar { flex: 1; height: 6px; border-radius: 3px; background: #2e4256; overflow: hidden; }
+.bar span { display: block; height: 100%; background: #3fd17a; }
+.secs { font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; color: #c7d6e3; }
+.loaded { margin: 5px 0 0; font-size: 12px; font-weight: 700; color: #ffd27a; }
 
 .engine-out {
   position: fixed;

@@ -624,9 +624,49 @@ export const es: Messages = {
         land: 'Planea y aterriza de forma segura en la pista principal.',
       },
     },
+    'town-rescue': {
+      name: 'Rescate de un excursionista',
+      description: 'Un excursionista está herido en el campo al noroeste del aeródromo del pueblo. Vuela hasta allí, mantente en vuelo estacionario bajo y estable sobre él y tráelo de vuelta a la plataforma.',
+      objectives: {
+        takeoff: 'Despega desde la plataforma.',
+        hover: 'Vuela hasta el excursionista al noroeste del campo y mantente bajo (a menos de 20 m) y lento sobre él.',
+        return: 'Vuelve y aterriza con suavidad en la plataforma.',
+      },
+    },
+    'town-delivery': {
+      name: 'Paquete a la azotea',
+      description: 'Recoge un paquete en la plataforma junto a los hangares grandes y déjalo en la azotea del salón de pilotos. Aterriza con suavidad mientras lo llevas.',
+      objectives: {
+        pickup: 'Aterriza en la plataforma frente a los hangares grandes para recoger el paquete.',
+        drop: 'Deja el paquete con suavidad en la azotea del salón de pilotos, al oeste de la pista RC.',
+      },
+    },
+    'town-pursuit': {
+      name: 'Persigue al intruso',
+      description: 'Un intruso da vueltas sobre el aeródromo. Despega y mantente cerca, detrás de él, hasta tener su foto.',
+      objectives: {
+        takeoff: 'Despega desde la pista RC.',
+        chase: 'Sigue a la aeronave naranja y mantente dentro de su burbuja.',
+      },
+    },
+    'town-airshow': {
+      name: 'Exhibición aérea',
+      description: 'Vuela una exhibición corta para el público de la pista RC: un rizo, un tonel, una pasada baja por el arco de la exhibición y aterriza.',
+      objectives: {
+        takeoff: 'Despega desde la pista RC.',
+        loop: 'Haz un rizo: tira hacia arriba hasta dar la vuelta completa.',
+        roll: 'Haz un tonel: una vuelta completa sobre el eje del morro.',
+        pass: 'Haz una pasada baja hacia el norte a lo largo de la pista RC, por el arco de la exhibición.',
+        land: 'Aterriza en la pista RC.',
+      },
+    },
   },
   mission: {
     objective: (n: number, total: number) => `Objetivo ${n}/${total}`,
+    held: (seconds: number, needed: number) => `${Math.floor(seconds)} / ${needed} s`,
+    loaded: 'Paquete a bordo: aterriza con suavidad',
+    figure: (n: number, total: number, name: string) => `Figura ${n}/${total}: ${name}`,
+    figures: { loop: 'Rizo', roll: 'Tonel' },
     engineOutTag: 'Fallo de motor',
     engineOutBanner: 'FALLO DE MOTOR',
     engineOutSub: 'Gas cortado: planea hasta aterrizar seguro',
