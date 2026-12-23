@@ -147,21 +147,24 @@ export async function failedFlight(page: Page, note: Note) {
 
 /** Picks each option of the first dropdown on the page in turn, and leaves each open a moment. */
 async function openEach(page: Page) {
+  // Before the library is in, the only choice is the empty one the page starts with.
+  await page.locator('.builder:not([inert]) .bar label:first-of-type select option:nth-child(2)').waitFor({ state: 'attached' });
   const list = page.locator('.bar select').first();
   const values = await list.locator('option').evaluateAll((all) => all.map((o) => (o as HTMLOptionElement).value));
   for (const value of values) {
+    if (!await list.locator(`option[value="${value}"]`).count()) continue;
     await list.selectOption(value);
-    await page.waitForTimeout(400);
+    await page.waitForTimeout(150);
+    await page.locator('.builder:not([inert])').waitFor();
   }
   return values.length;
 }
-const editing = (page: Page) => page.locator('.dirty').first().isVisible();
+const editing = (page: Page) => page.locator('.dirty').first().waitFor({ timeout: 5000 }).then(() => true, () => false);
 /** The track builder: every track opened, a gate added and undone. Nothing is saved (playthrough.ts refuses it). */
 export async function trackBuilder(page: Page, note: Note) {
   await page.locator('.left .steps li').first().waitFor();
   if (!await openEach(page)) note('track builder: no tracks');
   await press(page, /^(Square|Gate|Ring|Hoop|Pylon|Arch)/i, '.bar button');
-  await page.waitForTimeout(300);
   if (!await editing(page)) note('track builder: adding a gate changes nothing');
   await press(page, 'Undo');
 }
@@ -170,7 +173,6 @@ export async function modelEditor(page: Page, note: Note) {
   await page.locator('.left .steps li').first().waitFor();
   if (!await openEach(page)) note('model editor: no models');
   await press(page, /^Box/i, '.bar button');
-  await page.waitForTimeout(300);
   if (!await editing(page)) note('model editor: adding a box changes nothing');
   await press(page, 'Undo');
 }
