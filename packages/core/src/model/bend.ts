@@ -27,6 +27,40 @@ export const canBend = (width: number, length: number, bend: number) =>
 
 export interface BendMesh { positions: number[]; normals: number[]; indices: number[] }
 
+/**
+ * Whether a vertex is in a piece longer than a slice. One no longer (a kerb's stripe, a post) is not cut:
+ * its corners go round and it stays straight between them, no farther off the arc than a slice is.
+ * A piece: the triangles joined corner to corner, so none is cut on one side of an edge only.
+ */
+function longer({ positions, indices }: BendMesh, step: number): (vertex: number) => boolean {
+  const ids = new Map<string, number>(), corner: number[] = [], parent: number[] = [], from: number[] = [], to: number[] = [];
+  for (let i = 0; i < positions.length; i += 3) {
+    const key = `${Math.round(positions[i] * 1e5)} ${Math.round(positions[i + 1] * 1e5)} ${Math.round(positions[i + 2] * 1e5)}`;
+    let id = ids.get(key);
+    if (id === undefined) {
+      ids.set(key, id = parent.length);
+      parent.push(id);
+      from.push(positions[i + 2]);
+      to.push(positions[i + 2]);
+    }
+    corner.push(id);
+  }
+  const root = (id: number): number => {
+    while (parent[id] !== id) id = parent[id] = parent[parent[id]];
+    return id;
+  };
+  for (let i = 0; i < indices.length; i += 3) {
+    for (const k of [1, 2]) {
+      const a = root(corner[indices[i]]), b = root(corner[indices[i + k]]);
+      if (a === b) continue;
+      parent[b] = a;
+      from[a] = Math.min(from[a], from[b]);
+      to[a] = Math.max(to[a], to[b]);
+    }
+  }
+  return (vertex) => { const id = root(corner[vertex]); return to[id] - from[id] > step + 1e-6; };
+}
+
 /** A mesh bent, cut finely enough to look round. */
 export function bendMesh(mesh: BendMesh, length: number, bend: number): BendMesh {
   const step = length / slicesFor(length, bend, STRAY, TURN);
@@ -52,6 +86,7 @@ export function bendMesh(mesh: BendMesh, length: number, bend: number): BendMesh
     }
     return here;
   });
+  const cutHere = longer(mesh, step);
   // Slices are counted from the middle, so the cuts do not depend on where a mesh ends.
   const sliceOf = (z: number) => z / step;
   for (let i = 0; i < mesh.indices.length; i += 3) {
@@ -59,6 +94,10 @@ export function bendMesh(mesh: BendMesh, length: number, bend: number): BendMesh
       const j = mesh.indices[i + k] * 3;
       return [...mesh.positions.slice(j, j + 3), ...mesh.normals.slice(j, j + 3)];
     });
+    if (!cutHere(mesh.indices[i])) {
+      out.indices.push(...rest.map(add));
+      continue;
+    }
     const zs = rest.map((v) => v[2]);
     const first = Math.floor(sliceOf(Math.min(...zs)) + 1e-6) + 1, last = Math.ceil(sliceOf(Math.max(...zs)) - 1e-6) - 1;
     const pieces: Vertex[][] = [];

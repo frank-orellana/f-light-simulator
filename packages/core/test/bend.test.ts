@@ -41,6 +41,17 @@ test('bendMesh: stays closed, facing outwards, with normals as its faces', () =>
   for (let i = 0; i < bent.normals.length; i += 3) near(Math.hypot(...bent.normals.slice(i, i + 3)), 1, 1e-6);
 });
 
+test('bendMesh: a kerb\'s stripes turn with the arc without being cut, and still meet its ends', () => {
+  for (const detail of ['high', 'low'] as const) {
+    const stripes = modelMeshes(findModel('kerbWide')!, detail).filter((p) => p.material !== 'concrete');
+    for (const part of stripes) {
+      const bent = bendMesh(part, 2, 0.35);
+      assert.equal(bent.indices.length, part.indices.length);
+      nearV(bent.positions.slice(0, 3) as Vec3, bendPoint(part.positions.slice(0, 3) as Vec3, 2, 0.35));
+    }
+  }
+});
+
 test('a bent object is solid where it is drawn, and not where it was', () => {
   const kind = kindOf('trackWall');
   const o: MapObject = { id: 'w', kind: 'trackWall', position: [50, 2, -20], heading: 0.7, scale: [1, 1, 3], bend: 1.2 };

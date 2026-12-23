@@ -469,7 +469,8 @@ Same editor, a second layer: **map objects** next to the track.
   `kind` is a catalogue id. Existing `Structure` boxes (runways, hangars, houses) stay and
   become editable as objects too.
 - **Round corners** (2026-12-23). `bend` on a `MapObject`: the rad it turns from its back to its front, right for
-  positive; its length stays, its look and its boxes curve (`model/bend.ts`). Only kinds that say `bends`: kerbs,
+  positive; its length stays, its look and its boxes curve (`model/bend.ts`). Pieces shorter than a slice (a
+  kerb's stripes) stay straight and only their corners move, which adds no triangles. Only kinds that say `bends`: kerbs,
   walls, barriers, fences. In the builder an object within 30 m of a road shows how far it is from its edge, "Fit to
   road" and "Continue", which adds more after it, end to end (`editor/alongRoad.ts`). Within 30 cm of the edge a
   piece takes the road's height and bank, and one lying on the road is laid on its surface where it twists;
