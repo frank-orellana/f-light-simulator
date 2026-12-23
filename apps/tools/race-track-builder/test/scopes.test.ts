@@ -8,6 +8,8 @@ import { parseMapObjects } from '@f-light/core/props';
 import { mapEntry, mapFiles } from '../../mapLibrary.ts';
 import { inspect, trackStore } from '../../trackLibrary.ts';
 import { changeProject } from '../trackFiles.ts';
+import { editRoad, insertPoint } from '../src/roads.ts';
+import { History } from '@f-light/core/editor/history';
 import { combine, separate, changeScope } from '../src/scopes.ts';
 
 const src = join(import.meta.dirname, '../../../../packages/core/src');
@@ -24,6 +26,40 @@ test('group moves keep IDs unique, preserve roads and never leak permanent objec
   assert.deepEqual(split.scenery.roads, town.roads);
   assert.equal(parseTrack(split.course).scenery!.objects.length, 4);
   assert.deepEqual(separate(working, town).scenery, town);
+});
+
+test('road edits survive a map draft, leave the released circuit alone and undo in one step', () => {
+  const { root, request } = setup();
+  const original = combine(course, town);
+  const history = new History(original);
+  const road = original.scenery!.roads[0];
+  assert.ok(road.closed);
+  const points = insertPoint(road, road.points.length - 1);
+  const i = points.length - 1;
+  assert.equal(points[i].position[0], (points[0].position[0] + points[i - 1].position[0]) / 2);
+  points[i].bank = 0.1;
+  points[i].width = 5;
+  const changed = history.apply(editRoad(original, road, points));
+  const { scenery, course: race } = separate(changed, town);
+  assert.deepEqual(race, course);
+  const saved = changeProject(root, 'new', 'new', { ...request, scenery }, false);
+  assert.deepEqual(saved.map.live, town);
+  assert.deepEqual(mapEntry(root, town.map).layer.roads[0].points[i], points[i]);
+  assert.deepEqual(separate(history.undo(), town).scenery, town);
+  assert.deepEqual(separate(history.redo(), town).scenery, scenery);
+});
+
+test('road validation rejects invalid edits and keeps race roads with reserved names independent', () => {
+  const road = town.roads[0];
+  const race = { ...course, scenery: { ...town, objects: [], roads: [{ ...road, id: 'map/' + road.id }] } };
+  const track = combine(race, town);
+  const [temporary, permanent] = track.scenery!.roads;
+  assert.throws(() => editRoad(track, temporary, temporary.points));
+  assert.throws(() => editRoad(track, permanent, permanent.points.slice(0, 2)));
+  for (const change of [{ width: 0 }, { bank: 1 }, { position: road.points[1].position }]) {
+    assert.throws(() => editRoad(track, permanent, [{ ...road.points[0], ...change }, ...road.points.slice(1)]));
+  }
+  assert.deepEqual(separate(track, town), { course: race, scenery: town });
 });
 
 function setup() {

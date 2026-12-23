@@ -201,6 +201,16 @@ Town's base ships everywhere. Its scenery and courses can be selected independen
   shared catalogue transaction with Geodata place builds, and production packaging. Keep the
   private preview payload out of the production catalogue and replace the URL for large maps.
 
+### Editing existing roads (2026-12-23)
+
+In the builder's left panel, choose a **Map road** and a point. Center view returns to
+that point. Edit its world coordinates, absolute height, bank in degrees or width in metres.
+Insert after splits a segment halfway, including the final segment of a loop. Remove point
+joins the neighbours. Invalid shapes leave the draft unchanged. Undo and redo work across
+objects, gates and roads. Save draft before review. Road changes affect every course on
+that map after release. Race-only roads stay separate and have no point controls yet.
+Road creation, dragging points and snapping props to a chosen deck remain open.
+
 ## Build selection and delivery
 
 In Geodata → Releases choose Builds beside a released course or scenery layer. Check the

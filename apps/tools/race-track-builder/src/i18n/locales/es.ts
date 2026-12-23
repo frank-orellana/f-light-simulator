@@ -7,6 +7,16 @@ export const es = {
       blocked: (ids: string) => `Bloqueada. Revisa ${ids}`,
       cancel: 'Seguir editando', cancelTip: 'Cierra sin cambiar el juego ni eliminar el borrador.', apply: 'Publicar localmente',
     },
+    roads: {
+      title: 'Vía del mapa', choose: 'Elige una vía', tip: 'Los cambios afectan al borrador del mapa y a todas sus carreras al publicarlo.',
+      point: 'Punto', center: 'Centrar vista', focus: 'Muestra los objetos del mapa y centra la cámara en este punto.',
+      axes: ['X (m)', 'Altura (m)', 'Z (m)'], position: 'Coordenadas del mundo en metros. Altura absoluta en el centro de la vía.',
+      bank: 'Peralte (°)', bankTip: 'De −45° a 45°. Un valor positivo baja el borde derecho en el sentido de marcha.',
+      width: 'Ancho (m)', widthTip: 'Indica un ancho positivo aquí. La vía se adapta al ancho de los puntos vecinos.',
+      add: 'Insertar después', addTip: 'Añade un punto a mitad del siguiente tramo. Una vía abierta termina en su último punto.',
+      remove: 'Quitar punto', removeTip: 'Une los puntos vecinos. Conserva tres puntos en un circuito o dos en una vía abierta.',
+      error: 'Punto sin cambios. Revisa el ancho, el peralte, los puntos superpuestos, las pendientes de más de 45° y los giros de más de 90°.',
+    },
     props: {
       title: 'Escenario', scope: 'Elige qué objetos listar y dónde colocar los nuevos. Abre un circuito para editar ambas capas.',
       visibility: 'Visibilidad', map: 'Siempre en este mapa', race: 'Solo esta carrera', mapDraft: 'Borrador del mapa',

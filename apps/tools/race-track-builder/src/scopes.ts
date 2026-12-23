@@ -13,27 +13,33 @@ export function combine(track: RaceTrack, layer: MapObjects): RaceTrack {
     ...(track.scenery?.objects ?? []).map(o => ({ ...o, id: raceId(o.id) })),
     ...layer.objects.map(o => ({ ...o, id: 'map/' + o.id })),
   ];
-  if (!objects.length) return track;
-  return { ...track, scenery: { map: track.map, version: OBJECTS_VERSION, objects, roads: track.scenery?.roads ?? [] } };
+  const roads = [
+    ...(track.scenery?.roads ?? []).map(r => ({ ...r, id: raceId(r.id) })),
+    ...layer.roads.map(r => ({ ...r, id: 'map/' + r.id })),
+  ];
+  if (!objects.length && !roads.length) return track;
+  return { ...track, scenery: { map: track.map, version: OBJECTS_VERSION, objects, roads } };
 }
 
 export function separate(track: RaceTrack, layer: MapObjects) {
   const list = track.scenery?.objects ?? [];
   const objects = (permanent: boolean) => list.filter(o => onMap(o.id) === permanent)
     .map(o => ({ ...o, id: localId(o.id) }));
+  const roads = (permanent: boolean) => (track.scenery?.roads ?? []).filter(r => onMap(r.id) === permanent)
+    .map(r => ({ ...r, id: localId(r.id) }));
   const course = { ...track };
   if (track.scenery) {
-    course.scenery = { ...track.scenery, objects: objects(false) };
+    course.scenery = { ...track.scenery, objects: objects(false), roads: roads(false) };
     if (!course.scenery.objects.length && !course.scenery.roads.length) delete course.scenery;
   }
-  return { course, scenery: { ...layer, objects: objects(true) } };
+  return { course, scenery: { ...layer, objects: objects(true), roads: roads(true) } };
 }
 
 export function changeScope(track: RaceTrack, ids: string[], permanent: boolean, layer: MapObjects) {
   const scenery = track.scenery!;
   const taken = new Set(scenery.objects.map(o => o.id));
   for (const r of layer.roads) taken.add('map/' + r.id);
-  for (const r of scenery.roads) taken.add(raceId(r.id));
+  for (const r of scenery.roads) taken.add(r.id);
   const renamed = new Map<string, string>();
   const objects = scenery.objects.map(o => {
     if (!ids.includes(o.id) || onMap(o.id) === permanent) return o;
