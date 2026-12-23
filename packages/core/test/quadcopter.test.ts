@@ -5,7 +5,7 @@ import { assistFromSwitch } from '../src/assist.ts';
 import { NEUTRAL, type Controls } from '../src/input.ts';
 import { attitude } from '../src/instruments.ts';
 import { fromAxisAngle, rotate, type Vec3 } from '../src/math.ts';
-import { AUTO_ARM_SECONDS, groundEffect, Quadcopter, type QuadSpec } from '../src/quadcopter.ts';
+import { AUTO_ARM_SECONDS, groundEffect, LEVEL_RATES, Quadcopter, type QuadSpec } from '../src/quadcopter.ts';
 import { rateAt } from '../src/rates.ts';
 import { gateSolids, type Gate } from '../src/gates.ts';
 import { TOWN_AIRFIELD } from '../src/town.ts';
@@ -277,6 +277,20 @@ test('acro: each axis turns at its own rate, and the rates can change in flight'
   // Half stick: the curve keeps it well under half the full rate.
   run(q, { throttle: 0.35, yaw: 0.5 }, 0.4);
   assert.ok(q.state.rates[1] * DEG < 120, `half stick ${q.state.rates[1] * DEG}`);
+});
+
+test("easy and trainer: yaw at the level's own rates, which the setup can change in flight", () => {
+  const q = hovering('trainer');
+  // Easy holds height with the throttle centred; trainer's is the pilot's.
+  const yawAt = (throttle: number) => { run(q, { throttle, yaw: 1 }, 0.6); return q.state.rates[1] * DEG; };
+  const throttle = q.hoverOutput;
+  assert.ok(Math.abs(yawAt(throttle) - LEVEL_RATES.trainer.rate) < 25, `trainer ${q.state.rates[1] * DEG}`);
+  q.levelRates = { trainer: { rcRate: 70, rate: 120, expo: 0 } };
+  assert.ok(Math.abs(yawAt(throttle) - 120) < 15, `set ${q.state.rates[1] * DEG}`);
+  q.assist = 'easy';
+  assert.ok(Math.abs(yawAt(0.5) - LEVEL_RATES.easy.rate) < 20, `easy ${q.state.rates[1] * DEG}`);
+  q.levelRates = { ...q.levelRates, easy: { rcRate: 60, rate: 250, expo: 0 } };
+  assert.ok(Math.abs(yawAt(0.5) - 250) < 25, `easy set ${q.state.rates[1] * DEG}`);
 });
 
 test('ground effect: a prop close over the ground pushes harder, gone a few diameters up, upside down or at speed', () => {

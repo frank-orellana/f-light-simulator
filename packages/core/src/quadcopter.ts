@@ -55,9 +55,21 @@ interface ModeTuning {
   hold: boolean;
 }
 
+/** The levels with rates of their own: the player can change them (AircraftSetup.levelRates). */
+export const RATED_LEVELS = ['easy', 'trainer'] as const;
+export type RatedLevel = typeof RATED_LEVELS[number];
+/**
+ * Their rates as built, as Actual rates on every axis. The sticks lean the quad in these levels,
+ * so it is the yaw that turns at these rates.
+ */
+export const LEVEL_RATES: Readonly<Record<RatedLevel, AxisRates>> = {
+  easy: { rcRate: 60, rate: 150, expo: 0.3 },
+  trainer: { rcRate: 70, rate: 300, expo: 0.4 },
+};
+
 const TUNING: Record<AssistLevel, ModeTuning> = {
-  easy: { angle: 30 * DEG, rate: { rcRate: 60, rate: 150, expo: 0.3 }, horizon: false, hold: true },
-  trainer: { angle: 55 * DEG, rate: { rcRate: 70, rate: 300, expo: 0.4 }, horizon: false, hold: false },
+  easy: { angle: 30 * DEG, rate: LEVEL_RATES.easy, horizon: false, hold: true },
+  trainer: { angle: 55 * DEG, rate: LEVEL_RATES.trainer, horizon: false, hold: false },
   sport: { angle: 55 * DEG, horizon: true, hold: false },
   acro: { angle: 0, horizon: false, hold: false },
 };
@@ -91,6 +103,8 @@ export class Quadcopter implements FlightModel {
   readonly spec: QuadSpec;
   /** Rates in acro and sport: the spec's, or the player's from the aircraft's setup. */
   rates: QuadRates;
+  /** Easy's and trainer's own rates where the player changed them (aircraft setup); else LEVEL_RATES. */
+  levelRates: Partial<Record<RatedLevel, AxisRates>> = {};
   /** Motor output at a hover, 0..1, and the most thrust of one motor (N): from the spec. */
   readonly hoverOutput: number;
   readonly maxThrust: number;
@@ -348,8 +362,9 @@ export class Quadcopter implements FlightModel {
     const pitch = Math.asin(Math.max(-1, Math.min(1, forward[1])));
 
     // Turn rates asked for, rad/s: roll right, pitch up, yaw right.
-    let wantRoll = this.rate(c.roll, 'roll', mode.rate), wantPitch = this.rate(c.pitch, 'pitch', mode.rate);
-    const wantYaw = this.rate(c.yaw, 'yaw', mode.rate);
+    const own = mode.rate && (this.levelRates[this.assist as RatedLevel] ?? mode.rate);
+    let wantRoll = this.rate(c.roll, 'roll', own), wantPitch = this.rate(c.pitch, 'pitch', own);
+    const wantYaw = this.rate(c.yaw, 'yaw', own);
     if (mode.angle > 0) {
       let tiltRoll = c.roll * mode.angle, tiltPitch = c.pitch * mode.angle;
       if (mode.hold) {

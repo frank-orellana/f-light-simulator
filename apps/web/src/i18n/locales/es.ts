@@ -581,6 +581,8 @@ export const es: Messages = {
   degrees: (n: number) => `${n}°`,
   setupRates: 'Tasas',
   quadRatesNote: 'Las tasas de Betaflight, en el tipo que conoces: cópialas de tu dron. En Acro, y en Sport hacia el stick a fondo.',
+  levelRatesTitle: 'Tasas de Fácil y Entrenador',
+  levelRatesNote: 'Tasas Actual de los dos niveles que se nivelan solos. En ellos los sticks inclinan el dron, así que estos fijan lo rápido que gira en guiñada.',
   ratesType: 'Tipo de tasas',
   ratesTypes: { betaflight: 'Betaflight', raceflight: 'Raceflight', kiss: 'KISS', actual: 'Actual', quick: 'Quick' },
   rateFields: {

@@ -5,11 +5,10 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
 - [ ] *(maybe)* JSBSim adapter as a `FlightModel`, only for full-size aircraft, as a separate
       WebAssembly module loaded on demand (LGPL-2.1: library source offered, replaceable
       module, no ban on reverse engineering in our terms; not on consoles).
-- [ ] The easy and trainer levels' own rates are still fixed.
 - [ ] Aircraft setup (core `setup.ts`, `ui/AircraftSetup.vue`, saved per aircraft in the
       profile, opened from the selection screens, before or during a flight). Built: the FPV
-      camera angle, and rates (a quad's Betaflight rates per axis, an airplane's dual rates and
-      expo).
+      camera angle, and rates (a quad's Betaflight rates per axis and its easy and trainer
+      levels' own, an airplane's dual rates and expo).
 - [ ] Realism setting, beside the assist level: relaxed (engine running, ready to go, quick
       resets) or realistic. Each realistic part on its own:
       - [ ] Wind: a setting of its own now (Settings, Flying: off, light, gusty; free flight

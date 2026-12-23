@@ -596,6 +596,8 @@ export const en = {
   degrees: (n: number) => `${n}°`,
   setupRates: 'Rates',
   quadRatesNote: 'Betaflight\'s rates, in the type you know: copy them from your quad. Used in Acro, and in Sport towards full stick.',
+  levelRatesTitle: 'Easy and Trainer rates',
+  levelRatesNote: 'Actual rates for the two levelled levels. There the sticks lean the drone, so these set how fast it turns on yaw.',
   ratesType: 'Rates type',
   ratesTypes: { betaflight: 'Betaflight', raceflight: 'Raceflight', kiss: 'KISS', actual: 'Actual', quick: 'Quick' },
   rateFields: {

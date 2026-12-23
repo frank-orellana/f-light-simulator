@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import { createFlightModel, findAircraft, RACER, WHOOP } from '../src/aircraft.ts';
 import { ComponentAirplane } from '../src/airplane.ts';
 import { FULL_THROWS } from '../src/input.ts';
-import type { Quadcopter } from '../src/quadcopter.ts';
+import { LEVEL_RATES, type Quadcopter } from '../src/quadcopter.ts';
 import { DEFAULT_RATES } from '../src/rates.ts';
-import { applySetup, cameraFov, cameraTilt, normalizeSetups, ratesOf, withSetup } from '../src/setup.ts';
+import { applySetup, cameraFov, cameraTilt, levelRatesOf, normalizeSetups, ratesOf, withSetup } from '../src/setup.ts';
 
 const whoop = findAircraft('whoop')!.flight!.look;
 const cadet = findAircraft('cadet')!.flight!.look;
@@ -71,4 +71,19 @@ test('stored setups: kept when valid, clamped to the range, dropped otherwise', 
   assert.deepEqual(normalizeSetups({ p: { stickRates: { roll: stick, pitch: stick, yaw: stick } } }).p.stickRates!.yaw,
     { rate: 0.1, expo: 0.4 });
   assert.deepEqual(normalizeSetups({ p: { autoBrake: false }, q: { autoBrake: 'yes' } }), { p: { autoBrake: false } });
+});
+
+test("a quad's easy and trainer rates: as built until set, saved per level, kept in Actual's range", () => {
+  assert.deepEqual(levelRatesOf(), LEVEL_RATES);
+  const slow = { rcRate: 40, rate: 100, expo: 0 };
+  assert.deepEqual(levelRatesOf({ levelRates: { easy: slow } }), { easy: slow, trainer: LEVEL_RATES.trainer });
+  const quad = createFlightModel(findAircraft('whoop')!.flight!) as Quadcopter;
+  applySetup(quad, { levelRates: { easy: slow } });
+  assert.deepEqual(quad.levelRates, { easy: slow });
+  applySetup(quad, {});
+  assert.deepEqual(quad.levelRates, {});
+  // Rounded to Actual's steps and range; a level missing a number is dropped, the other kept.
+  const saved = normalizeSetups({ q: { levelRates: { easy: { rcRate: 64, rate: 5000, expo: -1 }, trainer: { rcRate: 70 } } } });
+  assert.deepEqual(saved, { q: { levelRates: { easy: { rcRate: 60, rate: 2000, expo: 0 } } } });
+  assert.deepEqual(normalizeSetups({ q: { levelRates: 'fast' } }), {});
 });
