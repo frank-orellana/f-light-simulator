@@ -111,11 +111,19 @@ before building further.
       - [ ] Upload builds with SteamPipe (depots per OS); a beta branch for testing.
       - [ ] Store page assets (capsules, screenshots, trailer).
 - [ ] Packaging (tool, OSes and distribution as decided in DECISIONS.md):
-      - [ ] Build per OS from one script (`pnpm desktop:build` or similar).
-      - [ ] Windows code signing.
+      - [P] Build per OS from one script: Windows has `pnpm desktop:installer` (electron-builder,
+            an NSIS installer, built in CI; TOOLS.md, Windows installer). Other OSes when they
+            become targets. Still to do on Windows: the app icon (a 256 px or larger picture;
+            Electron's own icon until then).
+      - [ ] Windows code signing (Microsoft's Artifact Signing, about $10 a month, or an OV
+            certificate; waits for the LLC and its accounts). The Microsoft Store's MSIX package
+            needs none: the Store signs it.
       - [ ] macOS signing and notarisation, if macOS is a target.
       - [ ] Linux build for the Steam Deck, if Linux is a target.
-      - [ ] Auto-update for a build outside Steam, if there is one.
+      - [ ] Auto-update for the direct download: electron-updater in `main.cjs`, a feed on a static
+            host (R2: `latest.yml` beside the installers, set as electron-builder's `publish`), off
+            in Steam and Store builds. Works unsigned, but SmartScreen warns on each new installer.
+      - [ ] *(later)* The Microsoft Store: an MSIX (`appx`) target in the same config, its updater off.
 - [ ] Multiple monitors in the desktop app (Screen and settings).
 
 ## Quest and other platforms

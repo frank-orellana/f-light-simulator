@@ -147,6 +147,12 @@
       "category": "app",
       "runnable": true
     },
+    "desktop:installer": {
+      "summary": "Builds the Windows installer (electron-builder, NSIS) from the offline web build under apps/desktop/.perf/release-*/ and runs the smoke test on the app it installs.",
+      "details": "Windows only. Same web build as desktop:windows (offline mode, desktop places, branding check), then f-light-setup-<version>.exe and win-unpacked/f-light.exe. One-click install for the current user. Unsigned and with no update feed yet.",
+      "category": "release",
+      "runnable": true
+    },
     "places:bundle": {
       "summary": "Lists places, scenery and courses with their combined budget. With --dist, verifies the content files and trims the places folder.",
       "details": "Reads the places index and content/targets.json. Required dependencies are included automatically. Budgets: BUNDLE_BUDGET_BYTES in packages/core/src/placeBundles.ts. Fails on a place that is not shippable, an unknown target or a build over budget. The android and desktop builds run it.",
