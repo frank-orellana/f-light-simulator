@@ -1,10 +1,38 @@
+/** What a release problem's text may name (ReviewProblems.vue). */
+export interface ProblemValues { thing: string; blocked: boolean; from: string; other: string; metres: string }
+
 export const en = {
   builder: {
     review: {
       title: 'Review local release', tip: 'Update the listed game files in this checkout. Nothing is uploaded.',
       checkTip: 'Check the course against terrain, obstacles, gate order and start positions. Errors block this release.',
       checked: (n: number) => n === 1 ? 'Passed with 1 warning' : n ? `Passed with ${n} warnings` : 'Passed',
-      blocked: (ids: string) => `Blocked. Check ${ids}`,
+      blocked: (n: number) => n === 1 ? 'Blocked by 1 error' : `Blocked by ${n} errors`,
+      show: 'Show', showTip: 'Leave the review, open this course and look at the place. Nothing is released.',
+      olderCopy: 'The released course was checked. It has a draft, which is what opens here and may differ.',
+      things: {
+        ground: 'the ground', tree: 'a tree', gate: 'a gate', runway: 'the runway', taxiway: 'a taxiway', apron: 'an apron',
+        hangar: 'a hangar', building: 'a building or object', house: 'a house', other: 'something solid',
+      },
+      namedGate: (id: string) => `gate ${id}`, start: 'the start',
+      problems: {
+        outsideArea: () => ({ what: 'outside the flying area.', fix: 'Move it closer to the middle of the map.' }),
+        outsideGroundView: () => ({ what: 'too far for a pilot on the ground to see.', fix: 'Move it closer, unless the race is meant for the chase or onboard camera.' }),
+        buried: (p: ProblemValues) => ({ what: `${p.metres} m of it is under the ground.`, fix: 'Put it onto the ground, or raise it.' }),
+        inSolid: (p: ProblemValues) => ({ what: `its opening or frame is inside ${p.thing}.`, fix: 'Move the gate, or what it touches.' }),
+        blockedGate: (p: ProblemValues) => ({ what: `${p.thing} is in the way just before or after it.`, fix: 'Move or turn the gate so that the way through is clear.' }),
+        unreachable: (p: ProblemValues) => p.blocked
+          ? { what: `no way here from ${p.from}: ${p.thing} is in the way.`, fix: 'Move the gate, or add one before it that leads around.' }
+          : { what: `no way here from ${p.from} without crossing a gate out of order.`, fix: 'Move the gates apart, or change their order or direction.' },
+        detour: (p: ProblemValues) => ({ what: `${p.thing} is on the straight line from ${p.from}.`, fix: 'There is a way around. Add a gate or a guide waypoint to show it.' }),
+        order: () => ({ what: 'flying the course did not count this gate in its turn.', fix: 'Check its direction and order, and that no other gate overlaps it.' }),
+        lowClearance: (p: ProblemValues) => ({ what: `the way under ${p.thing} is ${p.metres} m high, less than the smallest gate.`, fix: 'Raise it, or lead the course around it.' }),
+        noAircraft: (p: ProblemValues) => ({ what: `no race aircraft fits through ${p.metres} m.`, fix: 'Widen the smallest gate, or raise what the course goes under.' }),
+        slotsTooClose: (p: ProblemValues) => ({ what: `${p.metres} m from start slot ${p.other}, too close for the widest aircraft.`, fix: 'Move them apart.' }),
+        slotInGate: (p: ProblemValues) => ({ what: `inside the frame of ${p.thing}.`, fix: 'Move the slot away from the gate.' }),
+        slotOnDeck: () => ({ what: 'aircraft start on top of the deck above it.', fix: 'Move it if they should start on the ground below.' }),
+        noStartFinish: () => ({ what: 'the circuit starts at another kind of gate.', fix: 'Change its kind to Start/finish.' }),
+      },
       cancel: 'Keep editing', cancelTip: 'Close without changing game files or removing the draft.', apply: 'Release locally',
     },
     roads: {

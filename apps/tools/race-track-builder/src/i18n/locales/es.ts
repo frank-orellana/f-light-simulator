@@ -1,4 +1,4 @@
-import type { en } from './en';
+import type { en, ProblemValues } from './en';
 
 // The same keys as en.ts, so a missing or extra one fails the type check.
 export const es: typeof en = {
@@ -7,7 +7,32 @@ export const es: typeof en = {
       title: 'Revisar publicación local', tip: 'Actualiza los archivos indicados de esta copia del juego. No se sube nada.',
       checkTip: 'Revisa el terreno, los obstáculos, el orden de las puertas y las salidas. Los errores impiden publicar.',
       checked: (n: number) => n === 1 ? 'Aprobada con 1 aviso' : n ? `Aprobada con ${n} avisos` : 'Aprobada',
-      blocked: (ids: string) => `Bloqueada. Revisa ${ids}`,
+      blocked: (n: number) => n === 1 ? 'Bloqueada por 1 error' : `Bloqueada por ${n} errores`,
+      show: 'Ver', showTip: 'Sale de la revisión, abre este circuito y muestra el lugar. No se publica nada.',
+      olderCopy: 'Se revisó el circuito publicado. Tiene un borrador, que es el que se abre aquí y puede ser distinto.',
+      things: {
+        ground: 'el suelo', tree: 'un árbol', gate: 'una puerta', runway: 'la pista de aterrizaje', taxiway: 'una calle de rodaje', apron: 'una plataforma',
+        hangar: 'un hangar', building: 'un edificio u objeto', house: 'una casa', other: 'algo sólido',
+      },
+      namedGate: (id: string) => `la puerta ${id}`, start: 'la salida',
+      problems: {
+        outsideArea: () => ({ what: 'fuera de la zona de vuelo.', fix: 'Acércalo al centro del mapa.' }),
+        outsideGroundView: () => ({ what: 'demasiado lejos para que la vea un piloto desde el suelo.', fix: 'Acércala, salvo que la carrera sea para la cámara de persecución o a bordo.' }),
+        buried: (p: ProblemValues) => ({ what: `tiene ${p.metres} m bajo el suelo.`, fix: 'Ponla en el suelo o súbela.' }),
+        inSolid: (p: ProblemValues) => ({ what: `su hueco o su marco está dentro de algo: ${p.thing}.`, fix: 'Mueve la puerta o lo que toca.' }),
+        blockedGate: (p: ProblemValues) => ({ what: `${p.thing} estorba justo antes o después.`, fix: 'Mueve o gira la puerta para despejar el paso.' }),
+        unreachable: (p: ProblemValues) => p.blocked
+          ? { what: `no se puede llegar desde ${p.from}: ${p.thing} estorba.`, fix: 'Mueve la puerta o añade antes otra que lleve por un lado.' }
+          : { what: `no se puede llegar desde ${p.from} sin cruzar una puerta fuera de orden.`, fix: 'Separa las puertas, o cambia su orden o su sentido.' },
+        detour: (p: ProblemValues) => ({ what: `${p.thing} está en la línea recta desde ${p.from}.`, fix: 'Se puede rodear. Añade una puerta o un punto de guía que lo indique.' }),
+        order: () => ({ what: 'al volar el circuito, esta puerta no contó cuando le tocaba.', fix: 'Revisa su sentido y su orden, y que ninguna otra puerta se superponga.' }),
+        lowClearance: (p: ProblemValues) => ({ what: `el paso por debajo de ${p.thing} mide ${p.metres} m de alto, menos que la puerta más pequeña.`, fix: 'Súbelo o lleva el circuito por otro lado.' }),
+        noAircraft: (p: ProblemValues) => ({ what: `ninguna aeronave de carreras cabe por ${p.metres} m.`, fix: 'Ensancha la puerta más pequeña o sube lo que el circuito pasa por debajo.' }),
+        slotsTooClose: (p: ProblemValues) => ({ what: `a ${p.metres} m del puesto de salida ${p.other}, demasiado cerca para la aeronave más ancha.`, fix: 'Sepáralos.' }),
+        slotInGate: (p: ProblemValues) => ({ what: `dentro del marco de ${p.thing}.`, fix: 'Aleja el puesto de la puerta.' }),
+        slotOnDeck: () => ({ what: 'las aeronaves salen encima de la plataforma que tiene sobre él.', fix: 'Muévelo si deben salir en el suelo, debajo.' }),
+        noStartFinish: () => ({ what: 'el circuito empieza en otro tipo de puerta.', fix: 'Cambia su tipo a Salida/meta.' }),
+      },
       cancel: 'Seguir editando', cancelTip: 'Cierra sin cambiar el juego ni eliminar el borrador.', apply: 'Publicar localmente',
     },
     roads: {

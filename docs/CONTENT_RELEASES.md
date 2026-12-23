@@ -191,13 +191,16 @@ Town's base ships everywhere. Its scenery and courses can be selected independen
   displays warnings and blocks errors. The server rechecks the saved tokens and the set of
   reviewed courses before writing. No GET or URL parameter publishes. Failed writes restore
   the previous files, tested in temporary folders (test/scopes.test.ts). This is local file
-  rollback, not crash-safe production publication. A failed review requires reload after
+  rollback, not crash-safe production publication. The review lists each course's errors and
+  warnings: what is wrong, what to do, and Show, which leaves the review, opens that course and
+  looks at the place (src/ReviewProblems.vue; a new code in core race/check.ts needs its text
+  in both locales, or the type check fails). A failed review requires reload after
   external edits. The server still needs independent trusted geometry and licence checks.
 - Tested the catalogue with the real env-0 builds through F_LIGHT_PLACES, injecting the
   resulting rows into the env-2 page. Five older builds were flagged. No rebuild or release
   was performed. Configure the same places directory and checkout for day-to-day work.
 - Next handoffs: object replacement and anchor migration, map export and
-  conflict comparison, actionable warning details in review, offline cache controls,
+  conflict comparison, offline cache controls,
   shared catalogue transaction with Geodata place builds, and production packaging. Keep the
   private preview payload out of the production catalogue and replace the URL for large maps.
 

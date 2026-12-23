@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The track builder (docs/RACING.md, "Track builder"): a map with its track, and panels to
 // change it. Every change is a core edit (editor/edits.ts) kept in a History for undo.
-import { checkTrack as checkCourse } from '@f-light/core/race/check';
+import { checkTrack as checkCourse, type TrackProblem } from '@f-light/core/race/check';
 import { combine, separate, changeScope, onMap as permanent, localId } from './scopes';
 import { OBJECTS_VERSION, type MapObjects } from '@f-light/core/props';
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
@@ -28,6 +28,7 @@ import { setLanguage, t } from './i18n';
 import { modelName } from './i18n/modelNames';
 import { countOf } from './modelCounts';
 import RoadEditor from './RoadEditor.vue';
+import ReviewProblems, { type ReviewRow } from './ReviewProblems.vue';
 import { editRoad, findPoint, slide } from './roads';
 import ModelCatalogue from './ModelCatalogue.vue';
 import { loadTerrain } from '@web/render/field';
@@ -274,7 +275,8 @@ const pairedElsewhere = computed(() => working.value.paired && (mapOnly.value ||
 const releaseTip = computed(() => pairedElsewhere.value ? tb.value.props.paired(working.value.paired!) : working.value.stale || current.value?.stale ? tb.value.conflict
   : dirty.value ? tb.value.tips.save : current.value?.draft && !saveable.value ? tb.value.fixErrors : tb.value.tips.release);
 const reviewDialog = ref<HTMLDialogElement>();
-const reviewChecks = ref<{ id: string; blocked: string[]; warnings: number }[]>([]);
+const reviewChecks = shallowRef<ReviewRow[]>([]);
+const reviewBlocked = computed(() => reviewChecks.value.some(row => row.problems.some(p => p.level === 'error')));
 function reviewRelease() {
   if (!map || dirty.value || busy.value || pairedElsewhere.value || working.value.stale || current.value?.stale) return;
   if (!working.value.draft && !current.value?.draft) return;
@@ -288,11 +290,25 @@ function reviewRelease() {
   }
   if (current.value?.draft) courses.set(current.value.track.id, current.value.track);
   reviewChecks.value = [...courses.values()].map(course => {
-    const { problems } = checkCourse(course, field);
-    const blocked = problems.filter(p => p.level === 'error').map(p => p.gate ?? p.slot ?? course.id);
-    return { id: course.id, blocked: [...new Set(blocked)], warnings: problems.length - blocked.length };
+    const entry = entries.value.find(row => row.track.id === course.id);
+    return { id: course.id, problems: checkCourse(course, field).problems, olderCopy: !!entry?.draft && entry.track !== course };
   });
   reviewDialog.value?.showModal();
+}
+/** Leaves the review for the place of a problem, opening its course if it is another one. */
+async function showProblem(id: string, p: TrackProblem) {
+  reviewDialog.value?.close();
+  if (current.value?.track.id !== id) {
+    const entry = entries.value.find(row => row.track.id === id);
+    if (!entry || !await open(entry.track)) return;
+  }
+  const sel: Selection | null = p.gate ? { type: 'gate', id: p.gate } : p.slot ? { type: 'slot', id: p.slot } : null;
+  if (sel && itemIn(track.value, sel)) {
+    pick(sel);
+    focusSelection();
+  }
+  // The spot itself, such as what is in the way. Outside the area `at` has no height: stay on the gate.
+  if (p.at && p.code !== 'outsideArea' && p.code !== 'outsideGroundView') viewport?.focus(p.at, 25);
 }
 function reviewLink() {
   const url = new URL(location.href);
@@ -315,7 +331,7 @@ async function persist(release: boolean) {
   }
   if (release) {
     if (dirty.value || (includeCourse && (!saveable.value || entry?.stale)) || working.value.stale) return;
-    if (!reviewDialog.value?.open || reviewChecks.value.some(row => row.blocked.length)) return;
+    if (!reviewDialog.value?.open || reviewBlocked.value) return;
     reviewDialog.value.close();
   }
   busy.value = true;
@@ -886,13 +902,9 @@ onBeforeUnmount(() => {
       <h2 id="review-heading" :title="tb.review.tip">{{ tb.review.title }}</h2>
       <p v-if="working.draft" :title="tb.props.mapTip">{{ tb.props.confirmMap(track.map) }}</p>
       <p v-if="current?.draft" :title="tb.tips.release">{{ tb.confirmRelease(track.id, track.map) }}</p>
-      <ul v-if="reviewChecks.length" :title="tb.review.checkTip">
-        <li v-for="row in reviewChecks" :key="row.id" :title="tb.review.checkTip" :class="{ dirty: row.blocked.length }">
-          {{ row.id }} · {{ row.blocked.length ? tb.review.blocked(row.blocked.join(', ')) : tb.review.checked(row.warnings) }}
-        </li>
-      </ul>
+      <ReviewProblems :rows="reviewChecks" @show="(id, p) => showProblem(id, p).catch(console.error)" />
       <button autofocus :title="tb.review.cancelTip" @click="reviewDialog?.close()">{{ tb.review.cancel }}</button>
-      <button class="primary" :title="tb.review.tip" :disabled="reviewChecks.some(row => row.blocked.length)" @click="persist(true)">{{ tb.review.apply }}</button>
+      <button class="primary" :title="tb.review.tip" :disabled="reviewBlocked" @click="persist(true)">{{ tb.review.apply }}</button>
     </dialog>
     <header class="bar">
       <b class="title">{{ tb.title }}</b>
