@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "id": "trafficCone",
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "concrete" },
+  "materials": {
+    "black": { "colour": "#26272a", "rough": 0.6 },
+    "orange": { "colour": "#e0701f", "rough": 0.45 },
+    "white": { "colour": "#eceae4", "rough": 0.5 }
+  },
+  "parts": [
+    { "id": "foot", "shape": "box", "at": [0, 0.02, 0], "size": [0.38, 0.04, 0.38], "material": "black", "solid": true },
+    { "id": "cone", "shape": "cylinder", "at": [0, 0.38, 0], "radius": 0.14, "topRadius": 0.03, "height": 0.68, "material": "orange", "solid": true },
+    { "id": "band", "shape": "cylinder", "at": [0, 0.42, 0], "radius": 0.107, "topRadius": 0.081, "height": 0.16, "material": "white" }
+  ]
+}

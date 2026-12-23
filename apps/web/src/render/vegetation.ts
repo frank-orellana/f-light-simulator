@@ -218,6 +218,11 @@ export async function loadTrees(scene: Scene, scenery: SceneryDetail = 'high'): 
   };
 }
 
+/** Trees loaded but not planted (another map meanwhile, or none on this one): no mesh's material frees their pictures. */
+export function disposeTrees({ near, billboards, crowns, impostor, impostorNormal }: Trees) {
+  for (const t of [near?.bark, near?.barkNormal, near?.sprigs, billboards, crowns, impostor, impostorNormal]) t?.dispose();
+}
+
 /** How a material draws trees (TreeLook). */
 interface Look {
   /** Which parts take the tree's tint: none (bark), all (leaves), by the cover row above (billboards), impostor. */

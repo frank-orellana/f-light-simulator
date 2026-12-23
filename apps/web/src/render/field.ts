@@ -18,6 +18,7 @@ import {
 } from '@f-light/core/map';
 import { withBuildings, type BuildingRow } from '@f-light/core/buildings';
 import { decodeTerrain } from '@f-light/core/terrain';
+import { reportMissing } from '../platform/errors';
 import type { Season, SceneryDetail } from '@f-light/core/settings';
 import { fadeWithDistance } from './distanceFade';
 import { GRASS, groundMaterial, type WorldBaseTexture } from './groundMaterial';
@@ -26,7 +27,7 @@ import { receiveShade, type Casters } from './sceneryShade';
 import { terrainMeshes } from './terrain';
 import { DEFAULT_LAYERS } from './cameras';
 import { instances, levelDistance, tiled, TILE } from './tiles';
-import { loadTreeFile, loadTrees, plantTrees } from './vegetation';
+import { disposeTrees, loadTreeFile, loadTrees, plantTrees } from './vegetation';
 import type { TreeBox } from './worldTrees';
 import { drawMapObjects } from './mapObjects';
 import { buildRunwayOverlay } from './runwayOverlay';
@@ -272,7 +273,7 @@ function buildStructures(scene: Scene, structures: readonly Structure[], paint: 
 const onTerrain = new Map<string, Promise<FieldMap>>();
 /** A map's buildings file (FieldMap.buildingsFile); none if it fails to load. */
 const loadBuildings = (file: string): Promise<BuildingRow[]> => fetch(file).then((r) => r.json()).catch((e: unknown) => {
-  console.warn(`buildings ${file}:`, e);
+  reportMissing(`buildings ${file}`, e);
   return [];
 });
 /**
@@ -292,7 +293,7 @@ export function loadTerrain(map: FieldMap): Promise<FieldMap> {
     onTerrain.set(map.id, loaded);
   }
   return loaded.catch((e: unknown) => {
-    console.warn(`terrain ${map.terrainFile}:`, e);
+    reportMissing(`terrain ${map.terrainFile}`, e);
     return map;
   });
 }
@@ -434,7 +435,7 @@ export function buildField(
   // the models have loaded (none if they fail: the photo still shows the woods).
   let removed = false;
   void Promise.all([map.treeFile ? loadTreeFile(map.treeFile) : [], loadTrees(scene, scenery)]).then(async ([fromFile, models]) => {
-    if (removed) return;
+    if (removed) { disposeTrees(models); return; }
     if (onTreeBox) {
       const box = { x0: Infinity, z0: Infinity, x1: -Infinity, z1: -Infinity };
       for (const t of fromFile) {
@@ -444,6 +445,7 @@ export function buildField(
       onTreeBox(fromFile.length ? box : undefined);
     }
     const planted = await plantTrees(scene, [...map.trees, ...fromFile], map, share, treeReach, scenery, models, () => removed);
+    if (!planted?.meshes.length) disposeTrees(models);
     if (!planted) return;
     for (const mesh of [...planted.meshes, ...planted.casters]) mesh.freezeWorldMatrix();
     meshes.push(...planted.meshes, ...planted.casters);
@@ -457,7 +459,7 @@ export function buildField(
     lastEye.x = Infinity; // show and hide the new tiles at the next update
     planted.show(season);
     forests.push(planted);
-  }).catch((e: unknown) => console.warn('trees:', e));
+  }).catch((e: unknown) => { if (!scene.isDisposed) reportMissing('trees', e); });
   return {
     casters: (x, z) => ({
       trees: treesShown ? treeCasters.filter((m) => levelDistance(m, x, z) <= treeReach) : [],

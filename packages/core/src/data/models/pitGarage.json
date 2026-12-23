@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "pitGarage",
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "concrete" },
+  "materials": {
+    "white": { "colour": "#eceae4", "rough": 0.5 },
+    "dark": { "colour": "#4a4d52", "rough": 0.6 },
+    "red": { "colour": "#c8332b", "rough": 0.4 },
+    "steel": { "colour": "#9a9da0", "rough": 0.4, "metal": 0.6 },
+    "blue": { "colour": "#2b62a8", "rough": 0.45 },
+    "lamp": { "colour": "#fff3cf", "rough": 0.3, "glow": 0.6 }
+  },
+  "parts": [
+    { "id": "wall", "shape": "box", "at": [2.35, 1.6, 0], "size": [0.2, 3.2, 7], "material": "white", "mirror": "x", "solid": true },
+    { "id": "back", "shape": "box", "at": [0, 1.6, -3.4], "size": [4.6, 3.2, 0.2], "material": "white", "solid": true },
+    { "id": "roof", "shape": "box", "at": [0, 3.3, 0.1], "size": [4.9, 0.2, 7.4], "material": "dark", "solid": true },
+    { "id": "sign", "shape": "box", "at": [0, 3, 3.55], "size": [4.9, 0.55, 0.12], "material": "red", "solid": true },
+    { "id": "shutter", "shape": "box", "at": [0, 2.68, 3.35], "size": [4.5, 0.16, 0.25], "material": "steel" },
+    { "id": "bench", "shape": "box", "at": [0, 0.85, -3], "size": [3.6, 0.08, 0.6], "material": "steel", "solid": true },
+    { "id": "cabinet", "shape": "box", "at": [-1.4, 0.4, -3], "size": [0.7, 0.8, 0.55], "material": ["red", "blue", "red"], "repeat": { "count": 3, "step": [1.4, 0, 0] } },
+    { "id": "light", "shape": "box", "at": [0, 3.17, -1.6], "size": [2, 0.05, 0.2], "material": "lamp", "repeat": { "count": 2, "step": [0, 0, 3] } }
+  ]
+}

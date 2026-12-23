@@ -492,6 +492,8 @@ export const es: Messages = {
     headsetFly: (vr: boolean) => `Los mandos del visor no vuelan en la ventana del navegador. Conecta un mando o una emisora RC, apunta a las palancas en pantalla y mantén el gatillo${vr ? ', o pulsa Prueba VR para volar con ellos en VR' : ''}.`,
     menu: 'Menú',
     starting: 'Cargando…',
+    startFailed: 'No se pudo cargar este vuelo. Revisa tu conexión e inténtalo de nuevo, o elige otro lugar.',
+    vrFailed: 'No se pudo iniciar la realidad virtual. Comprueba que el visor esté encendido e inténtalo de nuevo.',
     resume: 'Continuar',
     modeToast: (mode: string) => `Modo de vuelo: ${mode}`,
     resetFlight: 'Reiniciar vuelo',

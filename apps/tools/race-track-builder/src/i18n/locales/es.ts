@@ -283,7 +283,7 @@ export const es = {
     noRole: 'Nada especial',
     roles: { wing: 'Ala principal', stabiliser: 'Estabilizador', fin: 'Deriva', fuselage: 'Fuselaje', propeller: 'Hélice', wheel: 'Ruedas principales', noseWheel: 'Rueda de morro', cockpit: 'Cabina: su origen es el ojo del piloto' },
     seenByAll: 'Todos, o como su grupo',
-    seen: { pilot: 'Solo el piloto, desde el asiento', outside: 'Solo desde fuera', never: 'Nadie: solo pesa' },
+    seen: { pilot: 'Solo el piloto, desde el asiento', outside: 'Solo desde fuera', never: 'Nadie: por su peso o su caja sólida' },
     flight: {
       title: 'Como aeronave',
       mass: (kg: string) => `Masa: ${kg} kg`,
@@ -411,7 +411,7 @@ export const es = {
       },
       role: 'Los datos de vuelo se miden en las partes con estos papeles',
       mass: 'Para el punto de equilibrio y lo fácil que gira',
-      seen: 'La cabina es para el piloto; las ventanas oscuras son para fuera, así el piloto mira a través; una batería solo cuenta para el peso. En un grupo: todo lo que tiene',
+      seen: 'La cabina es para el piloto; las ventanas oscuras son para fuera, así el piloto mira a través; lo que nadie ve cuenta por su peso (una batería) o como caja sólida, y aquí se ve tenue: elígelo en la lista. En un grupo: todo lo que tiene',
       flight: 'Medido en las partes y sus masas',
       save: 'Escribir el modelo y sus archivos del juego, listos para el commit (Ctrl+S)',
       newModel: 'Empezar un modelo nuevo con una caja',

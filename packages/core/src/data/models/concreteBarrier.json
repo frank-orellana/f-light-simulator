@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "id": "concreteBarrier",
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "concrete", "stretch": true },
+  "materials": {
+    "concrete": { "colour": "#a8a59d", "rough": 0.9 }
+  },
+  "parts": [
+    { "id": "block", "shape": "plate", "at": [0, 0, 0], "outline": [[-0.3, 0], [0.3, 0], [0.3, 0.08], [0.16, 0.3], [0.1, 0.82], [-0.1, 0.82], [-0.16, 0.3], [-0.3, 0.08]], "thickness": 2, "material": "concrete" },
+    { "id": "foot", "shape": "box", "at": [0, 0.12, 0], "size": [0.56, 0.24, 2], "material": "concrete", "solid": true, "seen": "never", "detail": "high" },
+    { "id": "wall", "shape": "box", "at": [0, 0.53, 0], "size": [0.28, 0.58, 2], "material": "concrete", "solid": true, "seen": "never", "detail": "high" }
+  ]
+}

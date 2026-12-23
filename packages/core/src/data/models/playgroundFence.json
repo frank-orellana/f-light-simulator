@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "id": "playgroundFence",
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "concrete", "stretch": true },
+  "materials": {
+    "green": { "colour": "#3f8f4a", "rough": 0.5 },
+    "yellow": { "colour": "#e8b325", "rough": 0.45 },
+    "red": { "colour": "#c8332b", "rough": 0.4 },
+    "blue": { "colour": "#2b62a8", "rough": 0.45 }
+  },
+  "parts": [
+    { "id": "panel", "shape": "group", "solid": true, "parts": [
+      { "id": "post", "shape": "box", "at": [0, 0.55, -1.17], "size": [0.06, 1.1, 0.06], "material": "green", "mirror": "z" },
+      { "id": "rail", "shape": "box", "at": [0, 0.2, 0], "size": [0.03, 0.05, 2.3], "material": "green", "repeat": { "count": 2, "step": [0, 0.75, 0] } },
+      { "id": "bar", "shape": "tube", "radius": 0.01, "path": [[0, 0.1, -1], [0, 1.05, -1]], "material": ["yellow", "red", "blue"], "repeat": { "count": 15, "step": [0, 0, 0.1429] } }
+    ] }
+  ]
+}

@@ -148,6 +148,11 @@ export function createModelView(canvas: HTMLCanvasElement, events: ModelViewEven
       mesh.metadata = part.part;
       drawn.push(mesh);
       if (part.seen === 'pilot') pilotOnly.add(mesh);
+      if (part.seen === 'never') {
+        // A battery inside, a plain box to hit: faint, and clicks go through to what is seen. Picked in the list.
+        mesh.visibility = 0.15;
+        mesh.isPickable = false;
+      }
     }
     if (options.solids) {
       for (const b of solidBoxes(model)) {

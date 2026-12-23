@@ -63,24 +63,11 @@ Known issues, to deal with later:
 ## Housekeeping (2026-12-19 audit)
 
 - [ ] **Web runtime reliability & leaks:**
-      - [ ] Fix stale GLB `loadModel` race in `apps/web/src/render/scene.ts` (`loads++` for
-        non-GLB aircraft such as helicopters/Kestrel; check `scene.isDisposed` after `await` in
-        `scene.ts` and `modelLoad.ts`) and call `field?.dispose()` + cancel `ahead` in
-        `scene.stop()`.
-      - [ ] Guard concurrent async flows in `apps/web/src/App.vue`: request token for
-        `fly()`/`startFlight()`/`useMap()`, serialize `applyGraphics()`, re-entrancy guard on
-        `startVr()`, and avoid destroying the active XR canvas on `vrGraphics` antialias mismatch.
-      - [ ] Fix `apps/web/src/render/worldTrees.ts` scenery-detail switch disposing
-        `template.material` while tiles without ground still reference it, queue
-        `worldTrees`/`worldBuildings` rebuilds through `buildQueue.ts`, and add
-        `buildQueue.clear()` on map switch / `stop()`.
-      - [ ] Fix resource leaks & missing cleanup: `trim` material leak on quad switch (`scene.ts`),
-        `wing` material leak on drone/heli preview (`preview.ts`), tree textures leaked when
-        `field.dispose()` fires mid-`loadTrees()` or on 0-tree maps (`field.ts`/`vegetation.ts`).
+      - [ ] Queue `worldBuildings` rebuilds through `buildQueue.ts` as `worldTrees` does, if a
+        switch of scenery detail stutters.
+      - [ ] `wing` material leak on drone previews with no model (`preview.ts`): one small material.
       - [ ] Fix `apps/web/src/render/cabin.ts` turn coordinator using wall clock and updating
         while paused, and skip building/updating hidden airplane controls in heli cabin.
-      - [ ] Add `reportError` on silent load/VR failures (`places.ts`, `scene.ts`, `preview.ts`,
-        `field.ts`, `worldTrees.ts`, `App.vue` `startVr`).
 - [ ] **Frame pacing, GC pressure & Vue churn:**
       - [ ] Short-circuit `canvas.getBoundingClientRect()` in `apps/web/src/render/radioScreen.ts`
         when `screen` is null, and freeze `screenMaterial`.
@@ -184,5 +171,5 @@ Left for later:
 - [ ] Left by the audit of 2026-12-22 (done file):
       - [ ] The track builder's test "saveModel: refuses a wrong model" failed once, when two test runs
         went at the same time: a `ModelError` of another copy of the module. Not seen again; cause unknown.
-      - [ ] A saved profile that cannot be read is replaced by the defaults, calibrations included
-        (`localProfileStore.ts`): keep the damaged text aside so it can be recovered.
+      - [ ] The geodata tool's pages are opened by no test (`pnpm playthrough tool` opens the track
+        builder and the model editor): it needs a server on a database of its own.

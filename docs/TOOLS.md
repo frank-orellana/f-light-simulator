@@ -20,11 +20,11 @@ if something is missing and will be wanted again, add an option here rather than
 | Check the combined size of places, race courses and scenery | `pnpm places:bundle --target android` (`web`, `android`, `ios`, `desktop`, `steam`, `quest`); uses place settings and `content/targets.json` from Geodata Releases, including dependencies. `pnpm android` and the desktop builds run it with `--dist`, which verifies content files and removes the other places from the build |
 | Test the desktop bundle | `pnpm desktop:smoke` with the local API running. Opens a temporary profile, checks the API and sandbox, flies and closes. |
 | Check promise handling and Vue correctness in application sources | `pnpm lint`; also runs in `pnpm check` and CI |
-| Know if everything still holds (lint, types and tests) | `pnpm check`; `--full` adds the build, a smoke test and `pnpm renders` (not on GitHub, which draws too slowly for it); GitHub runs `--full` on pull requests and every push to main |
+| Know if everything still holds (lint, types and tests) | `pnpm check`; `--full` adds the build, a smoke test, `pnpm playthrough screen tool` and `pnpm renders` (not on GitHub, which draws too slowly for it); GitHub runs `--full` on pull requests and every push to main |
 | Push what I committed | `pnpm ship`: pulls, checks the two together, pushes |
 | See how something looks | `pnpm shot cockpit`, `pnpm shot --at 950,700`: a picture from anywhere, without the menus |
 | See a lesson or VR step by step without playing it | `pnpm storyboard --open`: a picture of each moment, in a page ([more](#storyboards)) |
-| Know if everything still plays, start to pause, before testing by hand | `pnpm playthrough` (every aircraft, mission, race and lesson; `pnpm playthrough lesson` for some) |
+| Know if everything still plays, start to pause, before testing by hand | `pnpm playthrough` (every aircraft, mission, race and lesson, every setting, the controller setup, the track builder and model editor; `pnpm playthrough lesson` for some; `pnpm playthrough screen --browser firefox` for the screens in Firefox) |
 | Know if a screen renders every frame when it should rest (flickering dropdowns, a busy computer) | `pnpm renders`; dev builds also say so in the console ([more](#render-guard)) |
 | Know if a change made drawing slower | `pnpm bench` |
 | Compare speed and pictures with another commit | `pnpm bench --against main~3` |

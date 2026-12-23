@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "id": "merryGoRound",
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "concrete" },
+  "materials": {
+    "dark": { "colour": "#4a4d52", "rough": 0.6 },
+    "red": { "colour": "#c8332b", "rough": 0.4 },
+    "yellow": { "colour": "#e8b325", "rough": 0.45 },
+    "steel": { "colour": "#9a9da0", "rough": 0.4, "metal": 0.6 },
+    "blue": { "colour": "#2b62a8", "rough": 0.45 }
+  },
+  "parts": [
+    { "id": "foot", "shape": "cylinder", "at": [0, 0.08, 0], "radius": 0.25, "height": 0.16, "material": "dark" },
+    { "id": "deck", "shape": "cylinder", "at": [0, 0.2, 0], "radius": 1.1, "height": 0.08, "material": "red", "solid": true },
+    { "id": "rim", "shape": "lathe", "at": [0, 0.16, 0], "profile": [[1.09, 0], [1.13, 0], [1.13, 0.09], [1.09, 0.09]], "material": "yellow" },
+    { "id": "hub", "shape": "cylinder", "at": [0, 0.6, 0], "radius": 0.05, "height": 0.76, "material": "steel", "solid": true },
+    { "id": "wheel", "shape": "lathe", "at": [0, 0.95, 0], "profile": [[0.24, 0], [0.27, 0], [0.27, 0.03], [0.24, 0.03]], "material": "steel" },
+    { "id": "rail", "shape": "group", "mirror": "x", "solid": true, "parts": [
+      { "id": "bar", "shape": "tube", "radius": 0.018, "path": [[0.3, 0.24, 0], [0.3, 0.95, 0], [1.02, 0.95, 0], [1.02, 0.24, 0]], "material": "blue" }
+    ] },
+    { "id": "railAcross", "shape": "group", "heading": 1.5708, "mirror": "z", "solid": true, "parts": [
+      { "id": "bar", "shape": "tube", "radius": 0.018, "path": [[0.3, 0.24, 0], [0.3, 0.95, 0], [1.02, 0.95, 0], [1.02, 0.24, 0]], "material": "blue" }
+    ] }
+  ]
+}

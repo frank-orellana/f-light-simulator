@@ -2,7 +2,7 @@
 // 10 cm whoop or an 11 m tourer), turning slowly and turned by dragging. Its own small engine
 // and scene, drawn only while turning or when something changes. Later the same turntable can
 // stand in a VR menu.
-import { reportAsyncError } from '../platform/errors';
+import { reportAsyncError, reportMissing } from '../platform/errors';
 import { Engine } from '@babylonjs/core/Engines/engine';
 import { EngineStore } from '@babylonjs/core/Engines/engineStore';
 import { OverrideMatrixFunctions } from '@babylonjs/core/Materials/floatingOriginMatrixOverrides';
@@ -210,7 +210,7 @@ export function createPreview(canvas: HTMLCanvasElement, onLoading: (loading: bo
         ready().catch(reportAsyncError);
       }, (e: unknown) => {
         if (scene.isDisposed) return;
-        console.warn(`model ${model}:`, e);
+        reportMissing(`model ${model}`, e);
         if (load === shown) placeholder(aircraft); // the shapes, then
       }).finally(() => {
         if (load !== shown) return;

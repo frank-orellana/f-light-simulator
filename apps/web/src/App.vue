@@ -71,6 +71,7 @@ import { createViewCosts } from './platform/viewCosts';
 import { browserSummary, reportError, setTelemetryEnabled, telemetryInstallId, track } from './platform/telemetry';
 import { crashCrumb, describeError } from './platform/errors';
 import { debug, errorLog } from './platform/debug';
+import { ControlWatch } from '@f-light/core/controlWatch';
 import { nextView, startRenderer, VIEWS, type DebugLayers, type Renderer, type ScreenPoint, type ShaderFailure, type View } from './render/scene';
 import { treeShape } from '@f-light/core/trees';
 import { loadTerrain, loadTreeFile } from './render/field';
@@ -79,6 +80,8 @@ import PoiPreviewHud, { type PreviewStats } from './dev/PoiPreviewHud.vue';
 import { i18n, setLanguage, signedDegrees, t } from './i18n';
 import ControllerDialog from './ui/ControllerDialog.vue';
 import { browserAdvice } from './ui/browserAdvice';
+import { correctedSticks } from '@f-light/core/controllers/defaults';
+import { mappingInMode } from '@f-light/core/profile';
 import { knownFor } from './input/knownControllers';
 import ControllerConnect from './ui/ControllerConnect.vue';
 import ControllerStatus from './ui/ControllerStatus.vue';
@@ -275,8 +278,10 @@ let vrGraphics: GraphicsSettings | null = null;
 // On a computer with no headset, an emulated Quest 3 in the window (render/xrEmulator.ts).
 const xrEmulated = () => import.meta.env.DEV ? import('./render/xrEmulator').then((m) => m.installXrEmulator()) : Promise.resolve();
 if (xrTest) xrEmulated().then(canEnterVr).then((ok) => { vrReady.value = ok; }).catch(reportAsyncError);
+let enteringVr = false; // a second press while the headset asks
 async function startVr() {
-  if (!renderer || inVr.value) return;
+  if (!renderer || inVr.value || enteringVr) return;
+  enteringVr = true;
   reportFrames(); // what was measured belongs to the flat screen
   try {
     vr = await enterVr(renderer.scene, null, () => {
@@ -305,7 +310,10 @@ async function startVr() {
     flatGraphics = profile.value.graphics;
     if (vrGraphics) applyGraphics(vrGraphics).catch(reportAsyncError);
   } catch (e) {
-    console.error('VR test: could not enter VR', e);
+    reportError({ level: 'error', code: 'vr_start', message: describeError(e) });
+    showHint(t.inGame.vrFailed, FAILED_MS);
+  } finally {
+    enteringVr = false;
   }
 }
 // In VR (render/xrPanels.ts) the page is not seen: the flight readouts and an alert on a board
@@ -1262,6 +1270,12 @@ async function setUpController(index: number) {
 function saveCalibration(controller: ControllerProfile) {
   const p = pad.value!; // the dialog is only open while the controller is connected
   const key = p.calibration;
+  // Sticks the player had to put right in a setup the game knew: that known setup is likely wrong.
+  const usual = knownFor(p, profile.value.stickMode), saved = mappingInMode(controller, profile.value.stickMode);
+  const corrected = usual?.flies && saved ? correctedSticks(usual.profile.mapping!, saved) : [];
+  if (corrected.length) {
+    reportError({ level: 'warning', code: 'known_setup_corrected', message: `${usual!.match.layout.id}: ${corrected.join(', ')}`, source: p.key });
+  }
   profile.value.controllers[key] = withProduct(controller);
   selectPad(p.index);
   calibrating.value = false;
@@ -1590,7 +1604,15 @@ function pickAssist({ assist, realistic }: FlightChoice) {
 }
 /** Fly was tapped and the flight is not up yet: the map and the aircraft load. */
 const starting = ref(false);
+let flightsAsked = 0; // the last Fly pressed wins: an earlier one still loading stops
+/** How long a message about something that failed stays, ms; and a start this long is reported. */
+const FAILED_MS = 8000, SLOW_START_MS = 30_000;
 async function fly(choice: FlightChoice) {
+  const asked = ++flightsAsked, latest = () => asked === flightsAsked;
+  const what = [choice.mode, choice.aircraft, choice.map, choice.track ?? choice.tutorial].filter(Boolean).join(' ');
+  const slow = setTimeout(() => {
+    reportError({ level: 'warning', code: 'flight_start_slow', message: `${what}: not up after ${SLOW_START_MS / 1000} s`, source: choice.mode });
+  }, SLOW_START_MS);
   starting.value = true;
   try {
     // Painted before the scenery holds the script, else the menu just stands still: a
@@ -1598,12 +1620,16 @@ async function fly(choice: FlightChoice) {
     // VR: the page is not drawn there, and its frames never come while the headset draws.
     await nextTick();
     if (!inVr.value) await new Promise((painted) => requestAnimationFrame(() => setTimeout(painted)));
-    await startFlight(choice);
+    await startFlight(choice, latest);
+  } catch (e) {
+    reportError({ level: 'error', code: 'flight_start', message: `${what}: ${describeError(e)}`, source: choice.mode });
+    if (latest()) showHint(t.inGame.startFailed, FAILED_MS);
   } finally {
-    starting.value = false;
+    clearTimeout(slow);
+    if (latest()) starting.value = false;
   }
 }
-async function startFlight(choice: FlightChoice) {
+async function startFlight(choice: FlightChoice, latest: () => boolean) {
   const lessonAssist = choice.mode === 'training' ? findTutorial(choice.tutorial)?.assist : undefined;
   const effectiveAssist = lessonAssist ?? (isAssistLevel(choice.assist) ? choice.assist : DEFAULT_ASSIST);
   if (choice.realistic !== undefined) selectRealism(profile.value, choice.realistic);
@@ -1612,8 +1638,15 @@ async function startFlight(choice: FlightChoice) {
   save();
   if (!renderer && !startRendering()) return; // tapped before the menu's aircraft was in
   await useMap(choice.map, choice.mode === 'race' ? choice.track : undefined);
+  if (!latest()) return;
+  // Its place could not be loaded, or it is gone: said, instead of a free flight somewhere else.
+  const course = choice.mode === 'race' ? findTrack(choice.track ?? '') : choice.mode === 'mission' ? findMission(choice.track ?? '') : undefined;
+  if (choice.mode === 'race' || choice.mode === 'mission') {
+    if (course?.map !== session.map.id) throw new Error(`${choice.track} is on ${course?.map ?? 'no map'}, not on ${session.map.id}`);
+  } else if (choice.mode === 'training' && !findLesson(choice.tutorial)) throw new Error(`No lesson ${choice.tutorial}`);
   useAircraft(choice.aircraft);
   prepareGroundStart();
+  controlWatch = new ControlWatch();
   if (startTraining(choice)) {
     stopRace();
     stopMission();
@@ -1646,7 +1679,9 @@ function resumeWith(choice: FlightChoice) {
   if (choice.aircraft !== profile.value.flight.aircraft) {
     profile.value.flight = { ...profile.value.flight, aircraft: choice.aircraft };
     save();
+    reportRaceEnd(false);
     useAircraft(choice.aircraft, true);
+    if (raceRunner) restartRace(); // its laps and times would be kept as this aircraft's
   }
   flying.value = true;
 }
@@ -1973,6 +2008,25 @@ let frameTime = 0; // s, averaged over the last frames
 let lastFlap = 0; // rad: the flaps' angle last frame, for the flap motor's sound
 let flapSoundAt = 0; // ms (performance.now): a lever moved smoothly sounds once, not every frame
 
+let controlWatch = new ControlWatch(); // a new one each flight
+/** Faults that raise no error by themselves: a position that is no number, controls set up wrong. */
+function watchFlight(elapsed: number) {
+  const s = session.aircraft.state;
+  const about = `${flown.value}, ${pad.value?.key ?? 'no controller'}`;
+  const sum = [...s.position, ...s.velocity, ...s.orientation].reduce((a, b) => a + b, 0);
+  if (!Number.isFinite(sum)) {
+    reportError({ level: 'error', code: 'flight_not_finite', message: `${about}: position ${s.position.join(', ')}, controls ${JSON.stringify(controls)}`, source: flown.value });
+    useAircraft(flown.value!);
+    reset();
+    return;
+  }
+  // Only controllers: a key is held on purpose. A lesson moves and stops the controls itself.
+  if (!inputs.isActive(padSource) || trainingRunner || raceSnapshot.value?.holdControls) return;
+  const { roll, pitch, yaw, throttle } = controls;
+  const problem = controlWatch.update(Math.min(elapsed, 0.1), { roll, pitch, yaw, throttle, position: s.position, crashed: s.crashed });
+  if (problem) reportError({ level: 'warning', code: problem.code, message: `${problem.message} (${about})`, source: pad.value?.key });
+}
+
 function frame(elapsed: number) {
   // Sources are read even when their controls are unused: the calibration screen shows them.
   const input = inputs.read(Math.min(elapsed, 0.1));
@@ -2026,6 +2080,7 @@ function frame(elapsed: number) {
     : controls;
   // A lesson's step can hold the world still while it shows a control (the controls still read).
   session.update(stepDt, flightControls, running && !trainingSnapshot.value?.freeze);
+  if (running) watchFlight(elapsed);
   if (missionRunner && running) {
     missionRunner.update(session.sim.time, session.aircraft.state);
     missionSnapshot.value = missionRunner.snapshot(session.sim.time);
@@ -2222,7 +2277,10 @@ let renderer: Renderer | undefined;
 let mapLoaded = false; // the scenery waits for the first map's terrain: built without it, it was all built twice
 let look: AirplaneLook | undefined; // what the renderer shows, kept across restarts
 
+let drawnAntialias = true; // as the renderer was started: WebGL fixes it
+
 function startRendering(): Renderer | undefined {
+  drawnAntialias = (previewSlug.value ? previewGraphics.value : profile.value.graphics).antialias;
   try {
     renderer = startRenderer(
       canvas.value!, frame, shownView, () => session.status, graphicsFailure,
@@ -2285,11 +2343,12 @@ async function applyGraphics(graphics: GraphicsSettings) {
   reportFrames(); // what was measured belongs to the old settings
   recentFps.length = 0;
   settling = SETTLE_SECONDS;
-  const restart = graphics.antialias !== profile.value.graphics.antialias;
   profile.value.graphics = graphics;
   save();
-  if (!restart || !renderer) return;
+  // Not in VR, where a new renderer would end the headset's picture: antialiasing stays as it was.
+  if (!renderer || inVr.value || graphics.antialias === drawnAntialias) return;
   renderer.stop();
+  renderer = undefined; // asked again before the new one is up: that one takes the latest settings
   canvasKey.value++;
   await nextTick(); // the new canvas is in the page
   startRendering();

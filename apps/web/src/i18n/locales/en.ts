@@ -505,6 +505,8 @@ export const en = {
     menu: 'Menu',
     // After Fly is tapped, while the map and the aircraft load.
     starting: 'Loading…',
+    startFailed: 'This flight could not be loaded. Check your connection and try again, or pick another place.',
+    vrFailed: 'VR could not start. Check that the headset is on and try again.',
     resume: 'Resume',
     // The assist level, picked in flight (M key): shown in a toast.
     modeToast: (mode: string) => `Flight mode: ${mode}`,

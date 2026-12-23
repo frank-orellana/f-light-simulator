@@ -105,7 +105,7 @@ const raceable = AIRCRAFT.filter((a) => isFlyable(a));
 
 /** Every change goes through here: kept for undo, drawn, checked. */
 function edit(next: RaceTrack) {
-  if (next === track.value) return;
+  if (next === track.value || opening.value) return;
   if (mapOnly.value && next.scenery === track.value.scenery) {
     message.value = tb.value.props.needCourse;
     return;
@@ -188,11 +188,14 @@ async function useMap(id: string) {
   viewport?.setMap(map);
 }
 
+/** A track is on its way: an edit now would be of the last one, and lost. */
+const opening = ref(false);
 async function open(next: RaceTrack) {
   if (dirty.value && !confirm(tb.value.leave)) return false;
   pick(null);
   setPreview('race');
-  await useMap(next.map);
+  opening.value = true;
+  try { await useMap(next.map); } finally { opening.value = false; }
   mapOnly.value = false;
   next = combine(next, working.value.layer);
   edits.reset(next);
@@ -212,7 +215,10 @@ async function open(next: RaceTrack) {
 function onPickTrack(e: Event) {
   const id = (e.target as HTMLSelectElement).value;
   const next = tracks.value.find((x) => x.id === id);
-  if (next) open(next).catch(console.error);
+  if (next) open(next).catch((err: unknown) => {
+    console.error(err);
+    message.value = tb.value.loadFailed;
+  });
 }
 
 const newId = ref('');
@@ -751,7 +757,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="builder">
+  <div class="builder" :inert="opening">
     <dialog ref="reviewDialog" class="review" :title="tb.review.tip" aria-labelledby="review-heading">
       <h2 id="review-heading" :title="tb.review.tip">{{ tb.review.title }}</h2>
       <p v-if="working.draft" :title="tb.props.mapTip">{{ tb.props.confirmMap(track.map) }}</p>

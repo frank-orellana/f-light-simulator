@@ -1,7 +1,7 @@
 // What the game does with the database when a controller connects (docs/CONTROLLER_DB.md,
 // "At runtime"): the best shipped layout for it becomes a setup to fly with at once and check,
 // or, when it is only a guess, a setup to start the calibration from.
-import type { StickMode } from '../input.ts';
+import { CONTROL_NAMES, type Mapping, type StickMode } from '../input.ts';
 import { usesStickMode, withDeadZones, type ControllerProfile } from '../profile.ts';
 import { ACTION_MODE, type ControllerDb, type KnownIssue } from './db.ts';
 import { bestLayout, channelNames, issuesFor, mappingFromLayout, type LayoutMatchResult, type PadSeen } from './match.ts';
@@ -31,6 +31,17 @@ export function knownSetup(db: ControllerDb, pad: PadSeen, sys: SystemInfo, mode
     match, names, flies: match.quality !== 'guess',
     profile: { type: match.model.type, mapping, mode },
   };
+}
+
+/** The flying controls a player's setup has on another input than the known one, or the other way
+ *  round ("pitch reversed"); one the player left out is not a correction. */
+export function correctedSticks(known: Mapping, saved: Mapping): string[] {
+  return CONTROL_NAMES.flatMap((name) => {
+    const was = known[name], is = saved[name];
+    if (!was || !is) return [];
+    if (was.channel !== is.channel) return [`${name} from channel ${was.channel} to ${is.channel}`];
+    return was.sign === is.sign ? [] : [`${name} reversed`];
+  });
 }
 
 /** Open known issues that may affect this controller here (any controller's too). */

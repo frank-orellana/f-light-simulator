@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "id": "foamBarrier",
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "concrete", "stretch": true },
+  "materials": {
+    "blue": { "colour": "#2b62a8", "rough": 0.45 },
+    "white": { "colour": "#eceae4", "rough": 0.5 },
+    "dark": { "colour": "#4a4d52", "rough": 0.6 }
+  },
+  "parts": [
+    { "id": "block", "shape": "box", "at": [0, 0.55, -0.75], "size": [0.8, 1.1, 1.44], "material": ["blue", "white"], "repeat": { "count": 2, "step": [0, 0, 1.5] }, "solid": true },
+    { "id": "strap", "shape": "box", "at": [0.02, 0.3, 0], "size": [0.8, 0.06, 2.9], "material": "dark", "repeat": { "count": 2, "step": [0, 0.5, 0] } }
+  ]
+}

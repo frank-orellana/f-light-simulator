@@ -60,7 +60,10 @@ A small format of our own, like an SVG in 3D. The types and what each field mean
   flat shape or a ball the box around it, an upright round shape two crossed boxes (within an eighth
   of its radius), a tube or a loft a box per stretch, tilted with it (a slide's chute). A solid group gives one box
   around everything in it (railings), or with `"solid": "round"` one upright round shape (a stack of tyres).
-- **Low detail** has fewer sides on round shapes. `"detail": "high"` leaves a part out of it;
+- **Parts nobody sees** (`seen` `never`) can be solid: plain boxes that stand for a shape too fine or
+  too hollow to hit as it is (a kart, a tunnel's walls). The editor shows them faint.
+- **Low detail** has fewer sides on round shapes, and is what Low and Medium scenery show even close
+  by. At most 500 triangles for a model on maps (a test): square-edged stand-ins for rounded bodies. `"detail": "high"` leaves a part out of it;
   `"detail": "low"` is a plain stand-in only there (the tyre wall's cylinders).
 - **`placing`** makes it an object for maps, in the catalogue (`props.ts`). Uses with other needs
   get their own block (`aircraft`, below), so one format serves them all.
@@ -291,4 +294,15 @@ building more.
    with: the slide and the swings (2026-12-22), which an agent wrote as files and looked at in the editor.
 5. **The Cadet proof and the switch** (done 2026-12-22, "Aircraft" above).
    Importing outside models is done too ("Importing models").
-6. **More models:** the slide and swings are in (2026-12-22); left: climbing frame, container, tunnel, ramp. Stickers and painting.
+6. **More models** (2026-12-22, first versions, for Frank to pick from and improve; on no map yet):
+   - playground: `slide`, `swings`, `climbingFrame`, `climbingDome`, `seesaw`, `merryGoRound`, `monkeyBars`,
+     `springRider`, `sandbox`, `crawlTunnel`, `bench`, `picnicTable`, `litterBin`, `playgroundFence`, `streetLamp`;
+   - racetrack: `concreteBarrier`, `trackWall`, `waterBarrier`, `guardRail`, `catchFence`, `foamBarrier`,
+     `trafficCone`, `hayBale`, `cornerBoard`, `brakeBoard1` to `3`, `startGantry`, `grandstand`, `marshalPost`,
+     `pitWall`, `pitGarage`, `podium`, `roadTunnel`, `jumpRamp`, `container`, `containerOpen`;
+   - vehicles, parked: `kart`, `kartRacing` (with its driver), `touringCar`, `gtCar`, `formulaCar`, `safetyCar`,
+     `dirtBuggy`, `pickupTruck`, `stepVan`, `raceTransporter`;
+   - airplanes: `kestrel` (the game's Kestrel 160: its look only, its flight data is still `KESTREL`);
+     `motorGlider` and `aerobat`, whose flight data measures and flies in a test, not in the menus;
+     `biplane`, `lowWingTourer`, `businessJet`, parked only.
+   Left: furniture, stickers and painting.

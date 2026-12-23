@@ -42,6 +42,13 @@ browser and GPU), which the server stores in its own `errors` table. Report erro
 `reportError()` in `apps/web/src/platform/telemetry.ts`. `platform/errors.ts` reports uncaught
 errors (codes `uncaught`, `unhandled_rejection`, `vue`); others in use: `shader_compile`,
 `profile_load`, `profile_save`, `load_stuck` (a model still loading after 30 s).
+Some faults raise no error, so the game looks for them: `flight_start` and `flight_start_slow` (Fly
+led nowhere, or took 30 s), `flight_not_finite` (a position that is no number; the aircraft is put
+back), `setting_not_kept` (a new setting `migrateProfile` does not know), `asset_load`, `place_load`,
+`place_index` (a file the game goes on without), `telemetry_event` (an event the server would refuse
+with all sent beside it), and, flying with a controller, `control_held`, `no_takeoff`, `crash_loop`
+(core `controlWatch.ts`) and `known_setup_corrected` (the player turned round a stick of a setup the
+game knew). All also show in the console, where `pnpm playthrough` fails on them.
 **Crashes**, where a page can report nothing itself: each page on screen keeps a heartbeat in
 localStorage, and the next page to start reports a stale one as `crash` (every browser).
 Chrome and Edge also send their own crash report (`crash_oom`, `crash_unresponsive`) to

@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "id": "streetLamp",
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "concrete" },
+  "materials": {
+    "dark": { "colour": "#4a4d52", "rough": 0.6 },
+    "lamp": { "colour": "#fff3cf", "rough": 0.3, "glow": 0.6 }
+  },
+  "parts": [
+    { "id": "foot", "shape": "cylinder", "at": [0, 0.15, 0], "radius": 0.12, "height": 0.3, "material": "dark" },
+    { "id": "post", "shape": "cylinder", "at": [0, 2.6, 0], "radius": 0.06, "topRadius": 0.04, "height": 5, "material": "dark", "solid": true },
+    { "id": "arm", "shape": "tube", "radius": 0.035, "path": [[0, 5, 0], [0, 5.35, 0.2], [0, 5.45, 0.9]], "material": "dark", "solid": true },
+    { "id": "head", "shape": "box", "at": [0, 5.45, 1.15], "size": [0.24, 0.09, 0.6], "material": "dark", "solid": true },
+    { "id": "light", "shape": "box", "at": [0, 5.4, 1.17], "size": [0.18, 0.02, 0.48], "material": "lamp" }
+  ]
+}

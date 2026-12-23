@@ -1,7 +1,8 @@
 // Loads built places (place.json manifests and their data files) into FieldMaps.
 // Bundled places live under public/places/index.json; remote/dev places are merged in later.
 import { mapScenery } from './courseContent';
-import { reportAsyncError } from './errors';
+import { describeError, reportAsyncError, reportMissing } from './errors';
+import { reportError } from './telemetry';
 import type { BuildingRow } from '@f-light/core/buildings';
 import type { FieldMap, WaterGrid } from '@f-light/core/map';
 import { findMap, MAPS } from '@f-light/core/maps';
@@ -96,9 +97,9 @@ export async function fetchPlaceIndex(
 ): Promise<ResolvedPlaceEntry[]> {
   try {
     const res = await fetch(indexUrl);
-    if (!res.ok) return [];
+    if (!res.ok) throw new Error(`${res.status} ${indexUrl}`);
     const index = (await res.json()) as PlaceIndex;
-    if (index.schema !== INDEX_SCHEMA || !Array.isArray(index.places)) return [];
+    if (index.schema !== INDEX_SCHEMA || !Array.isArray(index.places)) throw new Error(`Not a place index: ${indexUrl}`);
     const indexDir = dirnameUrl(indexUrl);
     return index.places.map((entry) => {
       const manifestUrl = resolveUrlPath(indexDir, entry.path);
@@ -109,7 +110,9 @@ export async function fetchPlaceIndex(
         origin,
       };
     });
-  } catch {
+  } catch (err) {
+    // The remote one is often away (offline, or no geodata server); the game's own never should be.
+    if (origin === 'bundled') reportError({ level: 'error', code: 'place_index', message: describeError(err) });
     return [];
   }
 }
@@ -230,10 +233,20 @@ export function loadPlaceMap(entry: ResolvedPlaceEntry, fallback?: FieldMap): Pr
       const files = placeDataFiles(manifest);
       const buildingsUrl = files.buildings ? resolveUrlPath(entry.basePath, files.buildings) : undefined;
       const waterUrl = files.water ? resolveUrlPath(entry.basePath, files.water) : undefined;
-      const [buildings, water] = await Promise.all([
-        buildingsUrl ? fetchPlaceJson<BuildingRow[]>(buildingsUrl, useCache).catch(() => undefined) : undefined,
-        waterUrl ? fetchPlaceJson<WaterGrid>(waterUrl, useCache).catch(() => undefined) : undefined,
-      ]);
+      /** Without one of its files the place is flown all the same, and loaded anew the next time. */
+      const data = async <T>(url: string | undefined): Promise<T | undefined> => {
+        if (!url) return undefined;
+        try {
+          const read = await fetchPlaceJson<T>(url, useCache);
+          if (read !== undefined) return read;
+          throw new Error(`Failed loading ${url}`);
+        } catch (err) {
+          reportMissing(url, err);
+          loadedCache.delete(key);
+          return undefined;
+        }
+      };
+      const [buildings, water] = await Promise.all([data<BuildingRow[]>(buildingsUrl), data<WaterGrid>(waterUrl)]);
       if (useCache) {
         const urls = [entry.manifestUrl, buildingsUrl, waterUrl].filter((u): u is string => !!u);
         touchRemoteCache(entry, urls).catch(reportAsyncError);
@@ -267,7 +280,7 @@ export async function resolveMap(id: string | undefined, catalog: readonly Resol
   const cached = decorated.get(base);
   if (cached) return cached;
   const objects = await mapScenery(base.id).catch((error: unknown) => {
-    console.warn('Scenery unavailable', error);
+    reportMissing(`scenery ${base.id}`, error);
     return undefined;
   });
   if (!objects) return base;
@@ -287,7 +300,8 @@ async function resolveBase(
     try {
       return await loadPlaceMap(entry, builtin);
     } catch (err) {
-      console.warn(`Failed to load place ${entry.slug} from ${entry.manifestUrl}, falling back:`, err);
+      // Its built-in map, or the default one, is flown instead.
+      reportError({ level: 'error', code: 'place_load', message: describeError(err), source: entry.slug });
     }
   }
   if (builtin) return builtin;

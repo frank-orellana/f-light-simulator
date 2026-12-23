@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "marshalPost",
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "concrete" },
+  "materials": {
+    "wood": { "colour": "#a9763f", "rough": 0.8 },
+    "dark": { "colour": "#4a4d52", "rough": 0.6 },
+    "orange": { "colour": "#e0701f", "rough": 0.45 },
+    "white": { "colour": "#eceae4", "rough": 0.5 },
+    "steel": { "colour": "#9a9da0", "rough": 0.4, "metal": 0.6 },
+    "yellow": { "colour": "#e8b325", "rough": 0.45 }
+  },
+  "parts": [
+    { "id": "floor", "shape": "box", "at": [0, 1.2, 0], "size": [1.8, 0.1, 1.8], "material": "wood", "solid": true },
+    { "id": "post", "shape": "box", "at": [0.85, 1.8, 0.85], "size": [0.09, 3.6, 0.09], "material": "dark", "mirror": "xz", "solid": true },
+    { "id": "wall", "shape": "box", "at": [0.85, 1.75, 0], "size": [0.04, 1, 1.62], "material": "orange", "mirror": "x", "solid": true },
+    { "id": "front", "shape": "box", "at": [0, 1.75, 0.85], "size": [1.62, 1, 0.04], "material": "orange", "solid": true },
+    { "id": "roof", "shape": "box", "at": [0, 3.65, 0], "pitch": 0.06, "size": [2.2, 0.08, 2.2], "material": "white", "solid": true },
+    { "id": "ladder", "shape": "group", "parts": [
+      { "id": "rail", "shape": "tube", "radius": 0.02, "path": [[0.22, 0, -1.45], [0.22, 1.9, -0.92]], "material": "steel", "mirror": "x" },
+      { "id": "rung", "shape": "tube", "radius": 0.015, "path": [[-0.22, 0.25, -1.38], [0.22, 0.25, -1.38]], "material": "steel", "repeat": { "count": 4, "step": [0, 0.28, 0.078] } }
+    ] },
+    { "id": "flagPole", "shape": "tube", "radius": 0.012, "path": [[0.95, 2.2, 0.95], [0.95, 3.4, 1.45]], "material": "steel" },
+    { "id": "flag", "shape": "box", "at": [0.95, 3.1, 1.5], "pitch": -0.2, "size": [0.01, 0.45, 0.6], "material": "yellow" }
+  ]
+}

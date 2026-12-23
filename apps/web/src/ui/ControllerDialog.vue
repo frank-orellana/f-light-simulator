@@ -231,7 +231,7 @@ async function importFile(e: Event) {
   const file = input.files?.[0];
   input.value = ''; // the same file can be picked again
   if (!file) return;
-  const imported = readControllerFile(await file.text(), file.name)?.controller;
+  const imported = readControllerFile(await file.text().catch(() => ''), file.name)?.controller;
   fileError.value = imported?.mapping ? '' : t.importInvalid;
   if (!imported?.mapping) return;
   mapping.value = inMode(copyMapping(imported.mapping), imported.mode ?? DEFAULT_STICK_MODE, mode.value, imported.type);

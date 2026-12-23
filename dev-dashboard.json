@@ -199,7 +199,7 @@
       "params": [
         {
           "name": "--full",
-          "description": "Also runs the full production web build, brand check, Playwright smoke test and `pnpm renders` (GitHub PR checks run all but the last)."
+          "description": "Also runs the full production web build, brand check, Playwright smoke test, `pnpm playthrough screen tool` and `pnpm renders` (GitHub PR checks run all but the last)."
         }
       ],
       "examples": ["", "--full"]
@@ -300,15 +300,16 @@
       "examples": ["", "game", "controllers --shots"]
     },
     "playthrough": {
-      "summary": "Plays every aircraft, mission, race and lesson with a pretend Xbox controller, and fails on page errors, console warnings, screens with no way on or values shown as NaN.",
+      "summary": "Plays every aircraft, mission, race and lesson with a pretend Xbox controller, changes every setting, sets the controller up, and fails on page errors, console warnings, screens with no way on or values shown as NaN.",
       "details": "Takes about a minute and a half for everything. Lessons are skipped step by step to their end. Requires Playwright Chromium.",
       "category": "perf",
       "runnable": true,
       "supportsArgs": true,
       "params": [
-        { "name": "[words ...]", "description": "Only the runs whose name has them: free, mission, race, lesson, or an aircraft's, track's or lesson's id.", "default": "all", "example": "lesson" }
+        { "name": "[words ...]", "description": "Only the runs whose name has them: free, mission, race, lesson, screen, tool, or an aircraft's, track's or lesson's id.", "default": "all", "example": "lesson" },
+        { "name": "--browser", "description": "firefox: the screens only (it draws flights too slowly).", "default": "chromium", "example": "firefox" }
       ],
-      "examples": ["", "lesson", "race", "free cadet"]
+      "examples": ["", "lesson", "race", "free cadet", "screen --browser firefox"]
     },
     "storyboard": {
       "summary": "Plays lessons and VR menus by itself (VR in the emulated Quest) and keeps a picture of each moment, in a page to step through and compare with the run before.",

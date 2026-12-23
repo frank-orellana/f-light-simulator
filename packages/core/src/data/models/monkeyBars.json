@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "id": "monkeyBars",
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "concrete" },
+  "materials": {
+    "blue": { "colour": "#2b62a8", "rough": 0.45 },
+    "yellow": { "colour": "#e8b325", "rough": 0.45 },
+    "red": { "colour": "#c8332b", "rough": 0.4 }
+  },
+  "parts": [
+    { "id": "post", "shape": "tube", "radius": 0.035, "path": [[0.42, 0, 1.5], [0.42, 2.15, 1.5]], "material": "blue", "mirror": "xz", "solid": true },
+    { "id": "rail", "shape": "tube", "radius": 0.03, "path": [[0.42, 2.15, -1.5], [0.42, 2.15, 1.5]], "material": "blue", "mirror": "x", "solid": true },
+    { "id": "rung", "shape": "tube", "radius": 0.018, "path": [[-0.42, 2.15, -1.25], [0.42, 2.15, -1.25]], "material": "yellow", "repeat": { "count": 9, "step": [0, 0, 0.3125] }, "solid": true },
+    { "id": "step", "shape": "tube", "radius": 0.018, "path": [[-0.42, 0.4, 1.5], [0.42, 0.4, 1.5]], "material": "red", "repeat": { "count": 4, "step": [0, 0.4, 0] }, "mirror": "z" }
+  ]
+}

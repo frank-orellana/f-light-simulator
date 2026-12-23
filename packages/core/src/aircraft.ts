@@ -291,6 +291,7 @@ export const AIRCRAFT: AircraftSpec[] = [
     flight: {
       model: 'airplane', spec: KESTREL,
       look: {
+        model: 'aircraft/kestrel', // drawn to these sizes; its flight data stays KESTREL (modelAircraft.test.ts)
         span: 1.6, length: 1.15, chord: 0.27, wingY: -0.05,
         fuselage: [0.15, 0.3, 0.7], wing: [0.95, 0.8, 0.15], trim: [0.15, 0.3, 0.7],
         // Low wing: the pilot sits above the fuselage, looking over the nose.

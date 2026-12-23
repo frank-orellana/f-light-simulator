@@ -1,0 +1,178 @@
+// The screens where a player changes things, for playthrough.ts: every setting changed, and still
+// so after a reload; and the controller setup from a controller's first connection to its save, with
+// what each stick does read off the screen (forward is nose down, and so on). And a flight that
+// cannot be loaded: the player is told, and the menu still works.
+import { TRACKS } from '@f-light/core/race/tracks';
+import { testTrackHash } from '@f-light/core/editor/testRun';
+import type { Page } from 'playwright';
+
+export type Note = (text: string) => void;
+const press = (page: Page, words: string | RegExp, within = 'button') =>
+  page.locator(within).filter({ hasText: words, visible: true }).first().click({ timeout: 10_000 });
+const stored = (page: Page) => page.evaluate(() => localStorage.getItem('f-light.profile') ?? '');
+
+/** Every switch, choice and slider on the open settings tab: its name and what it shows. */
+const readTab = (page: Page) => page.evaluate(() => {
+  const name = (el: Element) => el.getAttribute('aria-label') ?? '?';
+  const out: Record<string, string> = {};
+  for (const el of document.querySelectorAll('.settings .main [role=switch]')) out[`switch ${name(el)}`] = el.getAttribute('aria-checked') ?? '';
+  for (const el of document.querySelectorAll('.settings .main .seg')) out[`choice ${name(el)}`] = el.querySelector('[aria-pressed=true]')?.textContent?.trim() ?? '';
+  for (const el of document.querySelectorAll<HTMLInputElement>('.settings .main input[type=range]')) out[`slider ${name(el)}`] = el.value;
+  return out;
+});
+
+/** Changes each control on the open tab; says which did not move, or did not reach the profile. */
+async function changeTab(page: Page, tab: string, note: Note) {
+  const names = Object.keys(await readTab(page));
+  if (!names.length) note(`settings, ${tab}: nothing to change on it`);
+  for (const name of names) {
+    const before = { shown: (await readTab(page))[name], stored: await stored(page) };
+    await page.evaluate((wanted) => {
+      const [, kind, label] = /^(\w+) (.*)$/.exec(wanted)!;
+      const named = (selector: string) => [...document.querySelectorAll<HTMLElement>(`.settings .main ${selector}`)].find((el) => el.getAttribute('aria-label') === label);
+      if (kind === 'switch') named('[role=switch]')?.click();
+      else if (kind === 'choice') {
+        const others = [...named('.seg')!.querySelectorAll<HTMLButtonElement>('button[aria-pressed=false]:not(:disabled)')];
+        others.at(-1)?.click();
+      } else {
+        const slider = named('input[type=range]') as HTMLInputElement;
+        slider.value = String(Number(slider.value) + Number(slider.step) * (slider.value === slider.max ? -2 : 1));
+        slider.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+    }, name);
+    for (let tries = 0; tries < 50 && ((await readTab(page))[name] === before.shown || await stored(page) === before.stored); tries++) await page.waitForTimeout(60);
+    if ((await readTab(page))[name] === before.shown) note(`settings, ${tab}: "${name}" does not change`);
+    else if (await stored(page) === before.stored) note(`settings, ${tab}: "${name}" changes but is not saved`);
+  }
+  return readTab(page);
+}
+
+const TABS = ['General', 'Controls', 'Graphics'];
+export async function settings(page: Page, note: Note) {
+  const openTab = async (tab: string) => {
+    await page.locator('.settings[role=dialog] [role=tab]').filter({ hasText: tab }).first().click();
+    await page.waitForTimeout(150);
+  };
+  await press(page, 'Settings');
+  const wanted: Record<string, Record<string, string>> = {};
+  for (const tab of TABS) {
+    await openTab(tab);
+    wanted[tab] = await changeTab(page, tab, note);
+  }
+  await page.reload();
+  await press(page, 'Continue'); // the welcome, which this turned on
+  await press(page, 'Settings');
+  for (const tab of TABS) {
+    await openTab(tab);
+    const now = await readTab(page);
+    for (const [name, value] of Object.entries(wanted[tab])) {
+      if (now[name] !== value) note(`settings, ${tab}: "${name}" was ${value}, and ${now[name]} after a reload`);
+    }
+  }
+}
+
+/** Mode 2, an Xbox-style pad's axes: where each stick is put, and which control must read which way. */
+const STICKS: { does: string; axes: number[]; control: string; way: 1 | -1 }[] = [
+  { does: 'left stick forward is more power', axes: [0, -1, 0, 0], control: 'Power', way: 1 },
+  { does: 'left stick right is yaw right', axes: [1, 0, 0, 0], control: 'Yaw', way: 1 },
+  { does: 'right stick right is roll right', axes: [0, 0, 1, 0], control: 'Roll', way: 1 },
+  { does: 'right stick forward is nose down', axes: [0, 0, 0, -1], control: 'Pitch', way: -1 },
+  { does: 'right stick back is nose up', axes: [0, 0, 0, 1], control: 'Pitch', way: 1 },
+];
+const row = (page: Page, control: string) => page.locator('.cs .row').filter({ hasText: control }).first();
+/** What a control reads, once it is past 0.8 the way asked; as it is after 5 s if it never is (GitHub draws
+ *  a few frames a second). */
+async function reads(page: Page, control: string, way: 1 | -1) {
+  const until = Date.now() + 5000;
+  for (;;) {
+    const value = Number(await row(page, control).locator('.value').innerText());
+    if (value * way > 0.8 || Date.now() > until) return value;
+    await page.waitForTimeout(100);
+  }
+}
+async function sticksRight(page: Page, note: Note, when: string) {
+  for (const { does, axes, control, way } of STICKS) {
+    await page.evaluate((a) => { Object.assign(globalThis, { __axes: a }); }, axes);
+    const value = await reads(page, control, way);
+    if (!(value * way > 0.8)) note(`controller setup, ${when}: ${does}, but ${control} reads ${value}`);
+  }
+  await page.evaluate(() => { Object.assign(globalThis, { __axes: [0, 0, 0, 0] }); });
+}
+
+export async function setup(page: Page, note: Note) {
+  const dialog = page.locator('.cs');
+  const open = async () => {
+    await press(page, 'Settings');
+    await page.locator('.settings[role=dialog] [role=tab]').filter({ hasText: 'Controls' }).first().click();
+    await press(page, 'Controller config');
+    await dialog.waitFor();
+  };
+  await open();
+  await sticksRight(page, note, 'first connected');
+  // Esc closes the setup and no more.
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({ state: 'detached' });
+  if (!await page.locator('.settings[role=dialog]').isVisible()) note('controller setup: Esc closed the settings behind it too');
+  // Turned round, and back with the usual controls.
+  await press(page, 'Controller config');
+  await row(page, 'Pitch').getByRole('button', { name: 'Edit' }).click();
+  await press(page, 'Invert', '.cs button');
+  await page.evaluate(() => { Object.assign(globalThis, { __axes: [0, 0, 0, 1] }); });
+  const turned = await reads(page, 'Pitch', -1);
+  if (!(turned < -0.8)) note(`controller setup: Pitch reads ${turned} after Invert`);
+  await page.evaluate(() => { Object.assign(globalThis, { __axes: [0, 0, 0, 0] }); });
+  await press(page, 'Load its usual controls', '.cs button');
+  await sticksRight(page, note, 'its usual controls loaded');
+  await press(page, 'Centre the sticks', '.cs button');
+  await page.locator('.cs .ft .primary').click();
+  await dialog.waitFor({ state: 'detached' });
+  if (!/"mapping":\{/.test(await stored(page))) note('controller setup: saved, but the profile has no controller');
+  await page.reload();
+  await open();
+  await sticksRight(page, note, 'saved and reloaded');
+}
+
+/** The report a flight that cannot start leaves in the console (App.vue, fly). */
+export const FAILS_AS = 'flight_start';
+export async function failedFlight(page: Page, note: Note) {
+  // A race in a place that is not there, as the track builder sends its tests.
+  await page.evaluate((hash) => { location.hash = hash; }, testTrackHash({ ...TRACKS[0], id: 'nowhere', map: 'nowhere' }));
+  await page.locator('.hint').filter({ hasText: 'could not be loaded' }).waitFor({ timeout: 10_000 })
+    .catch(() => note('a flight that cannot be loaded says nothing'));
+  const fly = page.locator('button.fly').first();
+  if (!await fly.isVisible()) await press(page, /Free flight/);
+  await fly.click();
+  await page.locator('button.fly').waitFor({ state: 'detached', timeout: 20_000 }).catch(() => note('no flight starts after one that failed'));
+}
+
+/** Picks each option of the first dropdown on the page in turn, and leaves each open a moment. */
+async function openEach(page: Page) {
+  // Before the library is in, the only choice is the empty one the page starts with.
+  await page.locator('.builder:not([inert]) .bar label:first-of-type select option:nth-child(2)').waitFor({ state: 'attached' });
+  const list = page.locator('.bar select').first();
+  const values = await list.locator('option').evaluateAll((all) => all.map((o) => (o as HTMLOptionElement).value));
+  for (const value of values) {
+    if (!await list.locator(`option[value="${value}"]`).count()) continue;
+    await list.selectOption(value);
+    await page.waitForTimeout(150);
+    await page.locator('.builder:not([inert])').waitFor();
+  }
+  return values.length;
+}
+const editing = (page: Page) => page.locator('.dirty').first().waitFor({ timeout: 5000 }).then(() => true, () => false);
+/** The track builder: every track opened, a gate added and undone. Nothing is saved (playthrough.ts refuses it). */
+export async function trackBuilder(page: Page, note: Note) {
+  await page.locator('.left .steps li').first().waitFor();
+  if (!await openEach(page)) note('track builder: no tracks');
+  await press(page, /^(Square|Gate|Ring|Hoop|Pylon|Arch)/i, '.bar button');
+  if (!await editing(page)) note('track builder: adding a gate changes nothing');
+  await press(page, 'Undo');
+}
+/** The model editor: every model opened, a box added and undone. */
+export async function modelEditor(page: Page, note: Note) {
+  await page.locator('.left .steps li').first().waitFor();
+  if (!await openEach(page)) note('model editor: no models');
+  await press(page, /^Box/i, '.bar button');
+  if (!await editing(page)) note('model editor: adding a box changes nothing');
+  await press(page, 'Undo');
+}
