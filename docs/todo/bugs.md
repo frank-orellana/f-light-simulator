@@ -34,6 +34,8 @@ Known issues, to deal with later:
               screen) is this item; changing the map no longer loads the model again (done file).
             - [ ] The map's ground and buildings in pieces too (`buildField`: one task of 2 s with
               the CPU 4× slower; the trees are done): `terrainMeshes` first.
+            - [ ] Trees on a slow phone: 3 s of work took 22 s on the Blackview, 8 ms between whole frames
+              (`inSlices`). Slices as long as a share of the frame (PERFORMANCE.md, Profiles 2026-12-23).
             - [ ] Smaller tree pictures: `billboards.png` is 2.7 MB; KTX2, below.
       - [ ] The woods on Medium and High, slow on nearly every device (Quest 3 46 fps, but 90 and 76 on 2026-12-23, not in VR; HP Pavilion
         30, S21 Ultra on High 10-15): on Medium, most of it is the near trees' leaf clusters.

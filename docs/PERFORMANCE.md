@@ -36,6 +36,9 @@ tried with `--note`. Each, in `~/.f-light-sim/perf/profiles/<timestamp>-<target>
 3. `allocations.heapprofile` is the sampled allocation profile. `Garbage.json` ranks
    KB/frame allocated, including collected objects. This is neither retained heap nor GC time.
 
+`--loading` samples the script from opening the page until no mesh has been added for 6 s, in
+`loading.json` and `Script.json` (ms in all, not a frame).
+
 Moving scenes replay the entire path separately for each sampler after loading settles.
 Previously `prof flight` stayed at the starting position. Static sampling uses `--seconds`
 per sampler. `--filter` accepts comma-separated case-insensitive substrings and `--top`
@@ -405,7 +408,6 @@ What it says:
   `pixels` is near 0 in `chase`), so simpler graphics would gain little there.
 - The S21 Ultra in Firefox on High is slower than in the first round (chase 55, now 46), and not
   from heat: its work was no higher at the end. Not explained.
-- The Quest 3 has not run since the first round.
 
 **2026-12-15, afternoon: the benchmark's first version** (window, portrait, frames a second; scenes where the
 screen slept left out), before trees stopped being drawn in the levels they are out of:
@@ -652,6 +654,64 @@ All four reports had zero errors. Local files match `~/.f-light-sim/perf/results
 Flight slowed across passes even after reverting. No clear phone gain, and no Low
 phone sample. Avoid another per-frame scan. First count how often movement invalidates
 the cached list while every tile keeps the same enabled state.
+
+### Profiles on four devices (2026-12-23)
+
+`pnpm prof` at cbbadba6 (the 2026-12-16 table below, repeated, and the woods).
+Tourer, summer, dev server, a flat page (not VR), 1600 × 900, all settled and uninterrupted. In brackets,
+2026-12-16, with a sixth of today's trees. One capture a row but for the two marked. Times in ms.
+
+| Device | Preset / scene | FPS | p95 interval | CPU median / p95 | Draws | What limits it |
+| --- | --- | ---: | ---: | ---: | ---: | --- |
+| Blackview | Low chase | 40.2 (24.6) | 34.8 (66.7) | 19.2 / 29.3 (21.9 / 35.0) | 79 (94) | script |
+| Blackview | Low flight | 16.7 (11.6) | 119 (160) | 28 / 47.5 (37.3 / 56.9) | 59 (77) | GPU, then script |
+| Blackview | Low woods, twice | 7.5, 7.9 | 160, 220 | 51, 57 / 72, 78 | 93 | GPU: the trees' layer ~105 |
+| S21 Ultra | Low flight | 60 (60.1) | 20 (19.3) | 6.2 / 8.7 (5.7 / 8.8) | 59 (77) | nothing |
+| S21 Ultra | High flight | 59.3 (60.1) | 22.4 (21.3) | 8.5 / 13.5 (8.5 / 13.7) | 155 (178) | nothing |
+| S21 Ultra | High woods, twice | 54.6, 54.4 | 40.5, 37.3 | 10.4, 10.5 / 19.1, 17.1 | 300 | GPU: the trees' layer 32-36 |
+| kPad | Low flight | 25.2 | 87 | 6.5 / 8.9 | 59 | GPU |
+| kPad | Low woods | 18.7 | 111 | 8.3 / 10.7 | 93 | GPU |
+| kPad | Medium woods | 7.1 | 269 | 13.4 / 17.1 | 178 | GPU |
+| Quest 3 | High woods | 66.8 | 23.6 | 9.4 / 12.6 | 300 | both, near the 11.1 of 90 Hz |
+| Quest 3 | Medium woods, at 2000 × 1125 | 70.6 | 25.3 | 6.4 / 9.5 | 178 | GPU |
+
+- 1600 × 900 is far more than a phone draws on Low (the Blackview: 720 × 360), so these rates are for
+  comparing captures, not what a player sees. `pnpm bench` says that: the same day (6b492e5f) the
+  Blackview on Low averaged 41-48 fps, 30-36 in the woods. The layer probes wait for the GPU:
+  compare them, do not add them.
+- The Quest's Medium row did not keep the size asked for (56% more pixels than High's): not a fair pair.
+- A third S21 woods run, with `pnpm check` busy on the PC, gave 34.5 fps: keep the PC quiet too.
+- Half the script or more is still Babylon's `Mesh.render` on every device (Quest High woods 6.5 of
+  10.5 ms, S21 8.4 of 12.5, Blackview chase 12.6 of 24.9), about half of that binding materials; culling
+  is 1.0-1.5 ms on the fast ones, 4-8 on the Blackview. Garbage collection hardly shows.
+- Each house is three meshes (`walls`, `gables`, `slopes`): 108 of the 287 draws in High woods.
+
+**Loading**, `pnpm prof --loading --preset low`: the dev server, with the profiler on and the game opened
+straight into flight, so slower than for a player. Use the shares, not the totals.
+
+| Script, ms | Blackview | kPad |
+| --- | ---: | ---: |
+| The game up / all built | 45,900 / 67,000 | 14,000 / 17,200 |
+| Drawing frames meanwhile | 16,300 | 1,900 |
+| Shaders (their text, then compiling) | 7,400 | 1,800 |
+| The first WebGL context (the menu's aircraft) | 4,500 | 160 |
+| The ground's mesh (`terrainMeshes`, `rtin.ts`), in one go | 3,300 | 1,100 |
+| `isReady` checks | 2,000 | 650 |
+| Garbage collection | 1,700 | 590 |
+| `treeGrid` (the trees to hit) | 840 | 380 |
+
+On the Blackview the last 22 s are about 3 s of work: `inSlices` (`vegetation.ts`) builds trees for 8 ms,
+then waits for a whole frame. With the menu up the flight view is not drawn, so a player who waits there
+should lose less; not measured.
+
+**What to try, the most promising first** (none tried; each needs an A/B run):
+1. Slices as long as a share of the last frame instead of 8 ms: most of those 22 s on a slow phone.
+2. The ground's mesh in a worker, or made with the place's file: 1-3 s in one go on slow phones.
+3. The woods' pixels (VR's worst case too): the trees' layer is the largest there, but on the kPad on Low.
+4. The three parts of a house in one mesh: up to 72 draws fewer in High woods.
+5. Fewer kinds of shader: both slow devices compile them one at a time, holding the script.
+
+Not measured: VR, GPU time by pass (no device gives it), Firefox.
 
 ### Ranked profiling targets (2026-12-16)
 
