@@ -106,6 +106,10 @@ try {
     start();
     await waitForActivity(true);
     await page.waitForFunction(() => !document.hidden);
+    // The game waits paused under its menu, silent, until the player resumes (platform/background.ts).
+    await page.locator('.start').waitFor({ timeout: 15000 });
+    await page.locator('button').filter({ hasText: /^\s*(Resume|Continuar)/i, visible: true }).first().click();
+    await page.locator('.start').waitFor({ state: 'detached', timeout: 15000 });
     await expectAudio('running');
     adb('shell', 'input', 'keyevent', 'KEYCODE_BACK');
     await page.locator('.start').waitFor({ timeout: 15000 });
