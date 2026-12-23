@@ -30,6 +30,9 @@ export const api = {
   deleteBuild: (slug: string) => call<{ archivedTo: string | null }>(at(slug, '/archive'), json('POST', {})),
   deleteEverything: (slug: string) => call<{ archivedTo: string | null }>(at(slug), json('DELETE')),
   openFolder: (slug: string) => call<{ dir: string }>(at(slug, '/open-folder'), json('POST', {})),
+  /** A new name, or the builds that bundle it: into its settings and its built place.json (place/edits.ts). */
+  rename: (slug: string, name: string) => call<{ settings: PlaceSettings; version: number | null }>(at(slug, '/name'), json('PUT', { name })),
+  setBundleIn: (slug: string, bundleIn: string[]) => call<{ settings: PlaceSettings; version: number | null }>(at(slug, '/bundle-in'), json('PUT', { bundleIn })),
   saveFlyingArea: (slug: string, area: { x: number; z: number; half_m: number } | null) =>
     call<{ version: number }>(at(slug, '/flying-area'), json('PUT', { area })),
   batch: (body: { mode: 'outdated' | 'all' | 'slugs'; slugs?: string[]; autoSync: boolean }) => call<BatchJob>('/api/batch-build', json('POST', body)),

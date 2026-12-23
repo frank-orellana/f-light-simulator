@@ -22,8 +22,9 @@ import {
 } from './placesApi.ts';
 import { deleteSettings, readSettings, saveSettings, slugFor, type PlaceSettings, type SettingsPatch } from './place/settings.ts';
 import { airportAeroways } from './place/airportAeroways.ts';
+import { editPlace } from './place/edits.ts';
 import { saveFlyingArea } from './place/flyingArea.ts';
-import { BUILDER_VERSION, ftToM } from './place/manifest.ts';
+import { BUILDER_VERSION, ftToM, type BuildTarget } from './place/manifest.ts';
 import { writePlacesIndex } from './place/placesIndex.ts';
 import { getOrBakeWorldTile, type DynamicTileKind } from './place/onDemandTiles.ts';
 import { SyncError, syncPlaceToWeb } from './place/sync.ts';
@@ -700,6 +701,21 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       if (!action) deleteSettings(slug);
       if (!built && action === 'archive') throw httpErr(404, 'not built');
       return send(res, 200, { slug, archivedTo });
+    }
+    if (req.method === 'PUT' && (action === 'name' || action === 'bundle-in')) {
+      // Into the built place.json too, without a rebuild (place/edits.ts).
+      if (anyBuildRunning()) throw httpErr(409, 'Wait for the running build to finish.');
+      const base = settingsOf(slug, await builtOf());
+      if (!base) throw httpErr(404, 'no such place');
+      const body = await readBody<{ name?: unknown; bundleIn?: unknown }>(req);
+      try {
+        const { settings, manifest } = editPlace(PLACES_DIR, slug, base, action === 'name'
+          ? { name: String(body.name ?? '') }
+          : { bundleIn: (body.bundleIn ?? []) as BuildTarget[] });
+        return send(res, 200, { settings, version: manifest?.version ?? null });
+      } catch (e) {
+        throw httpErr(400, e instanceof Error ? e.message : String(e));
+      }
     }
     if (req.method === 'PUT' && action === 'flying-area') {
       if (anyBuildRunning()) throw httpErr(409, 'Wait for the running build to finish.');
