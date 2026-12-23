@@ -15,7 +15,7 @@
 .dirty { color: #ffb36b; }
 .state { padding: 1px 8px; border-radius: 10px; font-size: 12px; background: #26333f; color: #cfdbe6; }
 .state.released { background: #17402a; color: #9be8b6; }
-.state.draft, .state.changes { background: #1d3550; color: #9fd4ff; }
+.state.draft, .state.changes, .state.mapChanges { background: #1d3550; color: #9fd4ff; }
 .state.conflict { background: #4d2320; color: #ffb0a6; }
 aside { overflow: auto; padding: 8px; background: #101820; }
 .left { grid-area: left; border-right: 1px solid #2c3d4e; }

@@ -189,6 +189,11 @@ const mapIds = ref<string[]>(MAPS.map((m) => m.id));
 interface MapEntry { paired: string | null; layer: MapObjects; live: MapObjects; token: string; draft: boolean; stale: boolean }
 const empty = { map: 'town', version: OBJECTS_VERSION, objects: [], roads: [] };
 const working = shallowRef<MapEntry>({ paired: null, layer: empty, live: empty, token: '', draft: false, stale: false });
+/** A released course can still wait on its map: what is always on the map is saved and released apart. */
+const shownState = (entry?: Entry) => {
+  const state = stateOf(entry);
+  return state === 'released' && working.value.draft && entry?.track.map === working.value.layer.map ? 'mapChanges' : state;
+};
 const mapOnly = ref(false);
 const placeOnMap = ref(false);
 async function useMap(id: string) {
@@ -938,10 +943,10 @@ onBeforeUnmount(() => {
         <span>{{ mapOnly ? track.map : tb.track }}</span>
         <select :value="track.id" :title="tb.tips.track" @change="onPickTrack">
           <option v-if="!tracks.some((x) => x.id === track.id)" :value="track.id">{{ track.id }}</option>
-          <option v-for="row in entries" :key="row.track.id" :value="row.track.id" :title="tb.tips.track">{{ row.track.id }} ({{ row.track.map }}) · {{ tb.states[stateOf(row)] }}</option>
+          <option v-for="row in entries" :key="row.track.id" :value="row.track.id" :title="tb.tips.track">{{ row.track.id }} ({{ row.track.map }}) · {{ tb.states[shownState(row)] }}</option>
         </select>
       </label>
-      <span v-if="!mapOnly" class="state" :class="stateOf(current)" :title="tb.stateTips[stateOf(current)]">{{ tb.states[stateOf(current)] }}</span>
+      <span v-if="!mapOnly" class="state" :class="shownState(current)" :title="tb.stateTips[shownState(current)]">{{ tb.states[shownState(current)] }}</span>
       <a :href="catalogueUrl" target="_blank" :title="tb.catalogueTip">{{ tb.catalogue }} ↗</a>
       <span class="group">
         <button :disabled="!canUndo" :title="tb.tips.undo" @click="undo">↶ {{ tb.undo }}</button>
