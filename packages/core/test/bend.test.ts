@@ -5,7 +5,7 @@ import type { Vec3 } from '../src/math.ts';
 import { bendMesh, bendPoint } from '../src/model/bend.ts';
 import { modelMeshes } from '../src/model/mesh.ts';
 import '../src/model/models.ts';
-import { boxSpanAt, findModel, findProp, objectBoxesOf, parseMapObjects, scaleOf, type MapObject, type PropKind, type RoadPiece } from '../src/props.ts';
+import { boxSpanAt, findModel, findProp, objectBoxesOf, parseMapObjects, roadHeights, scaleOf, type MapObject, type PropKind, type RoadPiece } from '../src/props.ts';
 import { applyAxes, axesOf } from '../src/turn.ts';
 
 const kindOf = (id: string) => findProp(id) as PropKind;
@@ -116,4 +116,26 @@ test('alongRoad: an open road ends the row; a rising, banked edge is followed; a
   const flat = { levels: () => [0], follow: () => 0 };
   for (const f of alongRoad(wall, kindOf('trackWall'), besideRoad(wall, kindOf('trackWall'), [road])!, 3, flat)) assert.deepEqual([f.position[1], f.pitch], [0, 0]);
   assert.equal(besideRoad({ ...o, position: [60, 0, 0] }, kindOf('kerb'), [road]), undefined);
+});
+
+test('alongRoad: where a road climbs round a hairpin and twists, kerbs neither sink into it nor float', () => {
+  // The town's kart circuit, corners 13 and 14.
+  const points = ([[-47.5, 0.08, 114.5], [-45.7, 0.08, 112.4], [-45.02, 0.08, 110.23], [-45, 0.08, 108], [-45.55, 0.23, 105.85], [-46.63, 0.43, 103.69],
+    [-48.14, 0.69, 101.93], [-50, 1, 101], [-51.78, 1.28, 100.98], [-53.87, 1.6, 101.47], [-56.17, 1.94, 102.37], [-58.58, 2.31, 103.58]] as Vec3[]).map((position) => ({ position }));
+  const kind = kindOf('kerbWide'), width = kind.footprint!.width;
+  const road: RoadPiece = { id: 'r', kind: 'kartTrack', points, width: 5.6 }, height = roadHeights(road, findProp('kartTrack'));
+  const o: MapObject = { id: 'k', kind: 'kerbWide', position: [-47.3, 0.08, 110], heading: Math.PI };
+  const list = alongRoad(o, kind, { road, side: 'right', gap: -width - 0.02 }, 5);
+  assert.ok(list.length === 6 && list.some((f) => Math.abs(f.bend!) > 0.5));
+  for (const f of list) {
+    const axes = axesOf(f.heading, f.pitch, f.roll), length = 2 * scaleOf(f)[2];
+    for (const x of [-width / 2, 0, width / 2]) {
+      for (const z of [-0.45, 0, 0.45]) {
+        const own: Vec3 = [x, 0, z * length];
+        const [px, py, pz] = applyAxes(axes, f.bend ? bendPoint(own, length, f.bend) : own).map((v, i) => v + f.position[i]);
+        const over = py - height(px, pz, py)!;
+        assert.ok(over > -0.015 && over < 0.12, `${over} m over the road`);
+      }
+    }
+  }
 });

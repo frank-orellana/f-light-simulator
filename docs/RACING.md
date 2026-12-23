@@ -460,7 +460,8 @@ Same editor, a second layer: **map objects** next to the track.
   positive; its length stays, its look and its boxes curve (`model/bend.ts`). Only kinds that say `bends`: kerbs,
   walls, barriers, fences. In the builder an object within 30 m of a road shows how far it is from its edge, "Fit to
   road" and "Continue", which adds more after it, end to end (`editor/alongRoad.ts`). Within 30 cm of the edge a
-  piece takes the road's height and bank; farther out it stands on the ground. Straight ones are still thin
+  piece takes the road's height and bank, and one lying on the road is laid on its surface where it twists;
+  farther out it stands on the ground. Straight ones are still thin
   instances; the bent ones of a kind are one mesh per material.
 - **Catalogue** (core `props.ts`): for each kind its model file, footprint, and **collision
   boxes** in its own frame. The physics only knows boxes (`world.ts`), so a tunnel is a few

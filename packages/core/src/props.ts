@@ -507,6 +507,22 @@ function heightIn(t: Triangle, x: number, z: number): number | undefined {
   return u >= e && v >= e && u + v <= 1 - e ? u * a[1] + v * b[1] + (1 - u - v) * c[1] : undefined;
 }
 
+/** The drawn road's height at x, z: the one nearest to y, as a road can cross itself; undefined off the road. */
+export function roadHeights(piece: RoadPiece, kind?: PropKind): (x: number, z: number, y: number) => number | undefined {
+  const all = ribbonTriangles(roadSurface(piece, kind)).map((t) => ({
+    t, x0: Math.min(...t.map((p) => p[0])), x1: Math.max(...t.map((p) => p[0])), z0: Math.min(...t.map((p) => p[2])), z1: Math.max(...t.map((p) => p[2])),
+  }));
+  return (x, z, y) => {
+    let best: number | undefined;
+    for (const { t, x0, x1, z0, z1 } of all) {
+      if (x < x0 || x > x1 || z < z0 || z > z1) continue;
+      const h = heightIn(t, x, z);
+      if (h !== undefined && (best === undefined || Math.abs(h - y) < Math.abs(best - y))) best = h;
+    }
+    return best;
+  };
+}
+
 /** How far x, z is from a triangle seen from above, m (0 inside it). */
 function distanceTo(t: Triangle, x: number, z: number): number {
   if (heightIn(t, x, z) !== undefined) return 0;

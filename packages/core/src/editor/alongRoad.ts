@@ -1,8 +1,8 @@
 // Fits kerbs, barriers and fences to a road in the track builder: each piece runs along the road's
 // edge at a distance from it, stretched and bent so that its ends meet its neighbours'.
 import type { Vec3 } from '../math.ts';
-import { canBend } from '../model/bend.ts';
-import { findProp, roadEdges, scaleOf, type MapObject, type PropKind, type RoadPiece } from '../props.ts';
+import { bendPoint, canBend } from '../model/bend.ts';
+import { findProp, roadEdges, roadHeights, scaleOf, type MapObject, type PropKind, type RoadPiece } from '../props.ts';
 import type { Surfaces } from './levels.ts';
 
 /** Nearer than this to the road's edge, m, a piece takes the road's height and bank; farther, the ground's. */
@@ -11,6 +11,8 @@ const TOUCHING = 0.3;
 const DROP = 0.5;
 /** Bent less than this, rad, a piece stays straight. */
 const STRAIGHT = 0.2 * Math.PI / 180;
+/** How deep a piece lying on the road may sink into it where it twists, m: more would hide a kerb's lip. */
+const SINK = 0.008;
 /** The farthest a piece may be from a road to follow it, m. */
 export const REACH = 30;
 
@@ -57,6 +59,47 @@ export function besideRoad(o: MapObject, kind: PropKind, roads: readonly RoadPie
 }
 
 /**
+ * A piece lying on a road, laid on it: where the road climbs round a bend its surface twists, and one
+ * laid by its ends alone would sink into it. The plane nearest to the road under it, then up until no
+ * part is deeper than SINK. As it was where the road is flat under it, or little of it is on the road.
+ */
+function laidOn(f: Fit, width: number, length: number, heightAt: ReturnType<typeof roadHeights>): Fit {
+  const c = Math.cos(f.heading), s = Math.sin(f.heading), points: Vec3[] = [], ALONG = 6, ACROSS = 3;
+  for (let i = -ALONG; i <= ALONG; i++) {
+    for (let k = -ACROSS; k <= ACROSS; k++) {
+      const at: Vec3 = [(k / ACROSS / 2) * width, 0, (i / ALONG / 2) * length];
+      const [x, , z] = f.bend ? bendPoint(at, length, f.bend) : at;
+      const y = heightAt(f.position[0] + x * c + z * s, f.position[2] - x * s + z * c, f.position[1]);
+      if (y !== undefined) points.push([x, y - f.position[1], z]);
+    }
+  }
+  if (points.length < 0.7 * (2 * ALONG + 1) * (2 * ACROSS + 1)) return f;
+  const under = (up: number, right: number, ahead: number) => points.map(([x, y, z]) => y - (up + right * x + ahead * z));
+  const now = under(0, -Math.tan(f.roll ?? 0), Math.tan(f.pitch ?? 0));
+  if (Math.max(...now.map(Math.abs)) < 0.001) return f;
+  // Least squares: y = up + right x + ahead z.
+  const rows = [0, 1, 2].map(() => [0, 0, 0, 0]);
+  for (const [x, y, z] of points) {
+    const v = [1, x, z, y];
+    for (let r = 0; r < 3; r++) for (let q = 0; q < 4; q++) rows[r][q] += v[r] * v[q];
+  }
+  for (let r = 0; r < 3; r++) {
+    for (let o = 0; o < 3; o++) {
+      if (o === r) continue;
+      const by = rows[o][r] / rows[r][r];
+      for (let q = 0; q < 4; q++) rows[o][q] -= by * rows[r][q];
+    }
+  }
+  const [up, right, ahead] = rows.map((row, r) => row[3] / row[r]);
+  const lift = Math.max(0, Math.max(...under(up, right, ahead)) - SINK);
+  const pitch = Math.atan(ahead);
+  return {
+    ...f, pitch, roll: -Math.atan(right * Math.cos(pitch)),
+    position: [f.position[0], Math.round((f.position[1] + up + lift) * 1000) / 1000, f.position[2]],
+  };
+}
+
+/**
  * The object fitted to the road it is beside, and `more` pieces after it, the way it faces. gap: how far their
  * near side is from the road's edge. Fewer come back where an open road ends, a loop is full or a corner is
  * too tight for them; none, if the first does not fit.
@@ -99,6 +142,7 @@ export function alongRoad(o: MapObject, kind: PropKind, { road, side, gap }: Bes
   if (under !== undefined) last = [last[0], under, last[2]];
   const heightAt = (p: Vec3) => (touches ? p[1] : surfaces?.follow(last, p[0], p[2]) ?? p[1] + over);
   const out: Fit[] = [];
+  const roadAt = gap < -width / 2 ? roadHeights(road, findProp(road.kind)) : undefined;
   const count = Math.min(more + 1, Math.floor((total + 0.01) / length));
   for (let n = 0; n < count; n++, middle += length) {
     if (!road.closed && (middle - length / 2 < -0.01 || middle + length / 2 > total + 0.01)) break;
@@ -118,10 +162,11 @@ export function alongRoad(o: MapObject, kind: PropKind, { road, side, gap }: Bes
     last = [x, y, z];
     const pitch = Math.atan2(yb - ya, chord), roll = touches ? m.bank : 0;
     const stretched: Vec3 = [scale[0], scale[1], arc / own], mm = (v: number) => Math.round(v * 1000) / 1000;
-    out.push({
+    const fit: Fit = {
       position: [mm(x), mm(y), mm(z)], heading: Math.atan2(dx, dz), pitch, roll, bend,
       scale: kind.stretch ? stretched : o.scale,
-    });
+    };
+    out.push(roadAt ? laidOn(fit, width, arc, roadAt) : fit);
   }
   return out;
 }
