@@ -32,6 +32,12 @@ const isModelFile = (file: string) => normalize(dirname(file)) === normalize(dir
 export const modelsApi = (): Plugin => ({
   name: 'models-api',
   apply: 'serve',
+  // The server's own code reads the game's models too, so Vite takes their files for its settings:
+  // each save would start it again and load the page again, losing the undo. A new model still does
+  // (models.ts), as maps are checked against the list of kinds.
+  configResolved({ configFileDependencies: files }) {
+    files.splice(0, files.length, ...files.filter((f) => !isModelFile(f)));
+  },
   // The editor takes the change itself; a page reload would lose its undo.
   handleHotUpdate({ file, modules }) {
     return isModelFile(file) || normalize(file) === normalize(dirs.registry) ? [] : modules;
