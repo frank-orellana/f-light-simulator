@@ -46,6 +46,7 @@ import { buildCabin, type Cabin } from './cabin';
 import { isMovingPart, moveParts, PROP_DISC, type MovingModel } from './movingParts';
 import { mergeStillParts } from './stillParts';
 import { createGhost } from './ghost';
+import { createGoggles } from './goggles';
 import { buildHeli, type HeliModel } from './heli';
 import { createRemoteGlow } from './xrGlow';
 import { createTrainingVisuals, HIGHLIGHTED_PARTS } from './training';
@@ -543,6 +544,7 @@ export function startRenderer(
   }
 
   const main = createCameraRig(scene, plane, () => current);
+  const goggles = createGoggles(scene, main.camera);
   // Immersive VR: the headset's camera rides on a seat placed for the view (cameras.ts).
   let vr: WebXRCamera | null = null;
   let vrSession: WebXRSessionManager | null = null;
@@ -842,7 +844,10 @@ export function startRenderer(
     }
     training?.update(trainingMarkers, trainingCallout, dt, trainingTag, vr ? vrEye : null);
     race.update(dt);
-    radio.update(vr ? null : getRadioScreen(), canvas, dt, graphics.fov, graphics.radioVideo);
+    // FPV goggles (goggles.ts), not in VR nor the free camera; the radio's pass off with them, as in VR.
+    const gogglesView = vr || freeCamActive ? 'off' : graphics.goggles;
+    radio.update(vr || gogglesView !== 'off' ? null : getRadioScreen(), canvas, dt, graphics.fov, graphics.radioVideo);
+    goggles.update(gogglesView);
     scene.render();
     warm ||= scene.isReady();
     cost.cpu = performance.now() - now;
@@ -1006,6 +1011,7 @@ export function startRenderer(
       worldBuildings.dispose();
       worldAeroways.dispose();
       world.dispose();
+      goggles.dispose();
       engine.dispose();
     },
   };
