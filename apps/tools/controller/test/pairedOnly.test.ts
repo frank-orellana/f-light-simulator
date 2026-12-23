@@ -8,13 +8,16 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { IncomingMessage, ServerResponse } from 'node:http';
 import { Socket } from 'node:net';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { after, before, test } from 'node:test';
 import { createServer, type ViteDevServer } from 'vite';
 
 const root = join(import.meta.dirname, '..');
 const scratch = mkdtempSync(join(tmpdir(), 'f-light-controller-guard-'));
 const token = randomBytes(24).toString('hex');
+/** The tool cookie of a dashboard with a devices file of its own (DASHBOARD_DEVICES): named after the file. */
+const cookieOf = (devices: string) =>
+  `web_dev_dashboard_tool_${createHash('sha256').update(resolve(devices).replace(/\\/g, '/').toLowerCase()).digest('hex').slice(0, 8)}`;
 let vite: ViteDevServer;
 
 before(async () => {
@@ -75,6 +78,6 @@ test('this PC, a page on this host from another port, and a paired device get it
   assert.equal(await call({ url: icon, from: '127.0.0.1', headers: { origin: 'http://localhost:5173' } }), 200);
   const lan = { host: '192.168.1.10:5181', origin: 'http://192.168.1.10:5173' };
   assert.equal(await call({ url: icon, from: '192.168.1.50', headers: { ...lan, authorization: `Bearer ${token}` } }), 200);
-  assert.equal(await call({ url: icon, from: '192.168.1.50', headers: { ...lan, cookie: `web_dev_dashboard_tool=${token}` } }), 200);
+  assert.equal(await call({ url: icon, from: '192.168.1.50', headers: { ...lan, cookie: `${cookieOf(join(scratch, 'devices.json'))}=${token}` } }), 200);
   assert.equal(await call({ url: icon, from: '192.168.1.50', headers: lan }), 401, 'the same file, unpaired');
 });
