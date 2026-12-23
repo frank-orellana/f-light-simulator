@@ -293,7 +293,7 @@ export function buildRunwayOverlay(scene: Scene, s: Structure, index: number): M
   mat.freeze();
 
   const mesh = MeshBuilder.CreateGround(name, { width: s.width, height: s.length, subdivisions: 1 }, scene);
-  mesh.position.set(s.x, s.top + 0.045 + index * 0.008, s.z);
+  mesh.position.set(s.x, s.top + 0.006 + index * 0.002, s.z);
   mesh.rotation.y = s.heading ?? 0;
   mesh.material = mat;
   mesh.isPickable = false;
