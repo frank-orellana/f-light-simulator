@@ -258,7 +258,8 @@ export function startRenderer(
   const worldTrees = createWorldTrees(scene, builds);
   const worldBuildings = createWorldBuildings(scene, builds);
   const worldAeroways = createWorldAeroways(scene, builds);
-  const previewMarkers = createPreviewMarkers(scene);
+  // The place preview's markers (developers only): left out of the game's own build.
+  const previewMarkers = import.meta.env.DEV ? createPreviewMarkers(scene) : undefined;
   // What the trees cost, per pass (developers: ?debug=1).
   let treeStats: { dispose(): void } | undefined, stopped = false;
   if (debug) {
@@ -308,7 +309,7 @@ export function startRenderer(
     worldTrees.setMap(map, scenery, season);
     worldBuildings.setMap(map, scenery);
     worldAeroways.setMap(map);
-    previewMarkers.setMap(map);
+    previewMarkers?.setMap(map);
     field = buildField(scene, map, paint, scenery, season, world.baseTexture, (box) => worldTrees.setSkip(box));
     airfieldAids = createAirfieldAids(scene, map);
     if (world.coversOrigin) field.showFallbackGround(false);
@@ -581,7 +582,7 @@ export function startRenderer(
     airfieldAids?.setVisible(debugLayers.runways);
     worldAeroways.setEnabled(debugLayers.runways && debugLayers.worldTerrain);
     world.setEnabled(debugLayers.worldTerrain);
-    previewMarkers.setVisible(debugLayers.markers);
+    previewMarkers?.setVisible(debugLayers.markers);
     scene.forceWireframe = debugLayers.wireframe;
     scene.fogEnabled = debugLayers.fog;
   }
@@ -761,7 +762,7 @@ export function startRenderer(
       worldBuildings.update(dt, eye.x, eye.z);
       worldAeroways.update(dt, eye.x, eye.z);
       airfieldAids?.update(eye, dt);
-      previewMarkers.update(eye);
+      previewMarkers?.update(eye);
       field?.update(eye, freeCam.target);
     } else {
       const shown = getView();
@@ -815,7 +816,7 @@ export function startRenderer(
       worldBuildings.update(dt, eye.x, eye.z);
       worldAeroways.update(dt, eye.x, eye.z);
       airfieldAids?.update(eye, dt);
-      previewMarkers.update(eye);
+      previewMarkers?.update(eye);
       field?.update(eye, plane.position);
     }
     builds.run();
@@ -989,7 +990,7 @@ export function startRenderer(
       training?.dispose();
       race.dispose();
       ghost.dispose();
-      previewMarkers.dispose();
+      previewMarkers?.dispose();
       airfieldAids?.dispose();
       worldTrees.dispose();
       worldBuildings.dispose();
