@@ -199,11 +199,12 @@ async function profile() {
   await cpu(cdp, wait);
   if (moving) await call('show', scene);
   await garbage(cdp, wait);
-  // The meshes the main camera drew: the last camera can be another one (the radio screen's).
-  await page.evaluate(`new Promise((done) => {
+  // The meshes the view's camera drew (camera, or previewCam for the bench's own views): the last can be the radio screen's.
+  await page.evaluate(`new Promise((done, fail) => {
+    setTimeout(() => fail(new Error('No frame of the view in 20 s: no meshes listed')), 20000);
     const scene = __bench.scene();
     const seen = scene.onAfterActiveMeshesEvaluationObservable.add(() => {
-      if (scene.activeCamera?.name !== 'camera') return;
+      if (!scene.activeCamera || scene.activeCamera.name.startsWith('radio')) return;
       const active = scene.getActiveMeshes();
       globalThis.__mainDrawn = active.data.slice(0, active.length);
       scene.onAfterActiveMeshesEvaluationObservable.remove(seen);
