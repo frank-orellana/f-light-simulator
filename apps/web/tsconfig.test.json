@@ -1,0 +1,11 @@
+{
+  // The type check of the web app's tests (test/) and browser tools (e2e/), in pnpm check: Node's
+  // types beside the DOM's (pages are driven from Node), kept out of src/, whose tsconfig has the
+  // DOM's alone. The two disagree on timers and the like, so src/ gets none of Node's. The web app
+  // has no @types/node of its own: they come with vite and playwright, which refer to them.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": []
+  },
+  "include": ["test/**/*.ts", "e2e/**/*.ts"]
+}
