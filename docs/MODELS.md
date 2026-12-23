@@ -223,6 +223,19 @@ cases, which now run on both (`behaviour.test.ts`; sizes in `modelAircraft.test.
 editor, and `airplane.py` goes once the Tourer has a model file. Not measured yet: V-tails,
 tailwheels, two wings, drones and helicopters.
 
+## Models inside models
+
+"Another model…" in the editor puts a copy of one model in another, as a group (`addModel`,
+`takeAgain` in `edits.ts`). Never by reference: a change to the first would change, and could break,
+every model that has it.
+
+- The group's `from` names the model it was copied from. "Update the copy" takes that model again, as
+  it is now: the group stays where it is, what was changed inside it is lost.
+- Materials come along; one whose name is taken by another look gets a new name.
+- Left out: what only its pilot sees, its roles, and in an aircraft its controls. A model with nothing
+  solid (a parked aircraft) is one solid box on a map.
+- Its outside sources go in `includes`, with their files and credits, and go when the copy does.
+
 ## Karts, cars, trains
 
 The format suits them: wheels, wheelbase, track, mass and seat are parts and measurements like an
@@ -237,7 +250,7 @@ it came from and its licence (RACING.md lists the sources allowed). Then name it
 place them, and save. Other formats (OBJ, FBX, `.gltf` with files beside it) go through Blender first.
 
 - **Each piece becomes a part** of the shape `mesh`: one per object and material in the file, by the
-  names it has there, all in the group `imported`. `piece` names it; `size` is the box it fills, so
+  names it has there, all in the group `imported`. `piece` names it (`<file>/<name>`); `size` is the box it fills, so
   it is moved, turned, mirrored and stretched like a box.
 - **Measured and hit as that box.** Core never reads the file: collision boxes, balance and flight
   data take a `mesh` part as its box. Solid boxes of a better shape are parts of our own, `seen`

@@ -145,12 +145,12 @@ export interface LoftSection {
 /** A body through sections along z, in order from the front to the back or the other way. */
 export interface LoftPart extends PartBase, Painted { shape: 'loft'; sections: LoftSection[] }
 /**
- * A piece of an outside model (source.file), fitted into a box of this size round its origin. All
+ * A piece of an outside model ('<source.file>/<its name there>'), fitted into a box of this size round its origin. All
  * that is measured or hit takes it as that box, so core needs no file for it.
  */
 export interface MeshPart extends PartBase, Painted { shape: 'mesh'; piece: string; size: Vec3 }
-/** Parts that move and turn together. */
-export interface GroupPart extends PartBase { shape: 'group'; parts: ModelPart[] }
+/** Parts that move and turn together. from: the model they were copied from (edits.ts, addModel). */
+export interface GroupPart extends PartBase { shape: 'group'; from?: string; parts: ModelPart[] }
 
 export type ShapePart = BoxPart | CylinderPart | SpherePart | TubePart | PlatePart | LathePart | WingPart | LoftPart | MeshPart;
 export type ModelPart = ShapePart | GroupPart;
@@ -202,12 +202,19 @@ export interface Model {
   version: number;
   id: string;
   source: ModelSource;
+  /** The outside models that parts copied from other models came from. */
+  includes?: ModelSource[];
   materials: Record<string, ModelMaterial>;
   parts: ModelPart[];
   placing?: ModelPlacing;
   /** For a model that flies. */
   aircraft?: ModelAircraft;
 }
+
+/** Every place a model's parts came from. */
+export const sourcesOf = ({ source, includes = [] }: Pick<Model, 'source' | 'includes'>): ModelSource[] => [source, ...includes];
+/** The outside files a model's mesh parts are pieces of. */
+export const filesOf = (model: Pick<Model, 'source' | 'includes'>): string[] => sourcesOf(model).flatMap((s) => s.file ?? []);
 
 export class ModelError extends Error {
   readonly problems: string[];
@@ -261,7 +268,7 @@ const SHAPES: Record<ModelPart['shape'], Fields> = {
   },
   loft: { ...PAINTED, sections: need(listOf(isObject, 2)) },
   mesh: { ...PAINTED, piece: need(isText), size: need((v) => isVec3(v) && v.every(isPositive)) },
-  group: { ...BASE, solid: may(oneOf(true, false, 'round')), parts: need(listOf(isObject, 1)) },
+  group: { ...BASE, from: may(isId), solid: may(oneOf(true, false, 'round')), parts: need(listOf(isObject, 1)) },
 };
 const CONTROL: Fields = {
   kind: need(oneOf(...CONTROL_KINDS)), from: need(isShare), to: need(isShare), chord: need((v) => isPositive(v) && v < 0.9), throw: need(isPositive), material: may(isText),
@@ -294,7 +301,7 @@ const SOURCE: Fields = {
 };
 const PLACING: Fields = { surface: need(oneOf('grass', 'asphalt', 'concrete', 'water', 'tree')), stretch: may(isBool) };
 const MODEL: Fields = {
-  version: need(oneOf(MODEL_VERSION)), id: need(isId), source: need(isObject), materials: need(isObject),
+  version: need(oneOf(MODEL_VERSION)), id: need(isId), source: need(isObject), includes: may(listOf(isObject, 1)), materials: need(isObject),
   parts: need(listOf(isObject, 1)), placing: may(isObject), aircraft: may(isObject),
 };
 
@@ -384,9 +391,12 @@ export function parseModel(json: unknown): Model {
     if (isObject(m)) check(m, MATERIAL, `materials.${name}.`);
     else problems.push(`materials.${name}`);
   }
-  if (isObject(json.source)) {
-    check(json.source, SOURCE, 'source.');
-    if ((json.source.licence === 'CC-BY-3.0' || json.source.licence === 'CC-BY-4.0') && !json.source.credit) problems.push('source.credit: its licence asks for one');
+  const files = new Set<unknown>();
+  for (const [where, source] of [['source', json.source], ...(Array.isArray(json.includes) ? json.includes : []).map((v, i) => [`includes[${i}]`, v])] as [string, unknown][]) {
+    if (!isObject(source)) continue; // told above
+    check(source, SOURCE, `${where}.`);
+    if ((source.licence === 'CC-BY-3.0' || source.licence === 'CC-BY-4.0') && !source.credit) problems.push(`${where}.credit: its licence asks for one`);
+    if (source.file) files.add(source.file);
   }
   if (isObject(json.placing)) check(json.placing, PLACING, 'placing.');
   if (isObject(json.aircraft)) {
@@ -417,7 +427,7 @@ export function parseModel(json: unknown): Model {
       if ((p.seen === 'pilot' || p.seen === 'outside') && ['wing', 'stabiliser', 'fin', 'propeller'].includes(p.role as string)) problems.push(`${where}.seen: wings, tails and propellers are seen by everyone`);
       if (p.shape === 'wing' && Array.isArray(p.controls)) for (const c of p.controls) if (isObject(c)) controls.add(c.kind);
       if (p.moves !== undefined) movers.push({ where, moves: p.moves });
-      if (p.shape === 'mesh' && !(isObject(json.source) && json.source.file)) problems.push(`${where}.piece: the model has no source.file`);
+      if (p.shape === 'mesh' && isText(p.piece) && !files.has(p.piece.split('/')[0])) problems.push(`${where}.piece: its file is no source of the model`);
       if (inSolid && p.solid) problems.push(`${where}.solid: its group is solid already`);
       if (p.shape === 'group') {
         if (Array.isArray(p.parts)) checkParts(p.parts, `${where}/`, inSolid || !!p.solid);

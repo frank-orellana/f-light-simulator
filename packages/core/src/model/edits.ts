@@ -4,7 +4,7 @@
 import { dot, sub, type Vec3 } from '../math.ts';
 import { anglesOf, type Axes } from '../turn.ts';
 import {
-  MODEL_VERSION, type BoxPart, type CylinderPart, type GroupPart, type LathePart, type LoftPart, type MeshPart, type Model, type ModelMaterial, type ModelPart, type PlatePart,
+  MODEL_VERSION, type BoxPart, type CylinderPart, type GroupPart, type LathePart, type LoftPart, type MeshPart, type Model, type ModelMaterial, type ModelPart, type ModelSource, type PlatePart,
   type ShapePart, type SpherePart, type TubePart, type Vec2, type WingPart,
 } from './model.ts';
 import { THICKNESS_RATIO } from './airfoil.ts';
@@ -106,7 +106,7 @@ export function removePart(model: Model, path: string): Model {
   if (!partAt(model.parts, path)) return model;
   const group = parentOf(path);
   if (idsIn(model, group).length === 1) return group ? removePart(model, group) : model;
-  return { ...model, parts: changeList(model.parts, group, (list) => list.filter((p) => join(group, p.id) !== path)) };
+  return withoutSpares({ ...model, parts: changeList(model.parts, group, (list) => list.filter((p) => join(group, p.id) !== path)) });
 }
 
 /** A copy right after a part, in the same place. */
@@ -229,20 +229,96 @@ export function removeMaterial(model: Model, name: string): Model {
   return { ...model, materials };
 }
 
+/** The parts with every material's name changed. */
+const withNames = (parts: readonly ModelPart[], name: (material: string) => string): ModelPart[] => parts.map((p) => {
+  if (p.shape === 'group') return { ...p, parts: withNames(p.parts, name) };
+  const material = Array.isArray(p.material) ? p.material.map(name) : name(p.material);
+  if (p.shape === 'wing' && p.controls) return { ...p, material, controls: p.controls.map((c) => (c.material ? { ...c, material: name(c.material) } : c)) };
+  return p.shape === 'box' && p.faces
+    ? { ...p, material, faces: Object.fromEntries(Object.entries(p.faces).map(([k, m]) => [k, name(m)])) }
+    : { ...p, material };
+});
+
 /** Renames a material, on every part too. A name taken or not given changes nothing. */
 export function renameMaterial(model: Model, from: string, to: string): Model {
   if (!to || Object.hasOwn(model.materials, to) || !Object.hasOwn(model.materials, from)) return model;
   const name = (m: string) => (m === from ? to : m);
-  const inParts = (parts: readonly ModelPart[]): ModelPart[] => parts.map((p) => {
-    if (p.shape === 'group') return { ...p, parts: inParts(p.parts) };
-    const material = Array.isArray(p.material) ? p.material.map(name) : name(p.material);
-    if (p.shape === 'wing' && p.controls) return { ...p, material, controls: p.controls.map((c) => (c.material ? { ...c, material: name(c.material) } : c)) };
-    return p.shape === 'box' && p.faces
-      ? { ...p, material, faces: Object.fromEntries(Object.entries(p.faces).map(([k, m]) => [k, name(m)])) }
-      : { ...p, material };
-  });
   return {
-    ...model, parts: inParts(model.parts),
+    ...model, parts: withNames(model.parts, name),
     materials: Object.fromEntries(Object.entries(model.materials).map(([k, look]) => [name(k), look])),
   };
+}
+
+// ---- Models in models ----
+// Always a copy: a change to the other model must not break this one. The group remembers which
+// it was (from), so the other can be taken again when the user asks for it.
+
+const same = (a: object, b: object) => {
+  const sorted = (v: object) => JSON.stringify(Object.entries(v).sort(([x], [y]) => (x < y ? -1 : 1)));
+  return sorted(a) === sorted(b);
+};
+const all = (parts: readonly ModelPart[]): ModelPart[] => parts.flatMap((p) => (p.shape === 'group' ? [p, ...all(p.parts)] : [p]));
+
+/** Without the outside sources nothing in it comes from any more: no piece, and no copy of that model. */
+function withoutSpares(model: Model): Model {
+  if (!model.includes) return model;
+  const used = new Set(all(model.parts).flatMap((p) => (p.shape === 'mesh' ? p.piece.split('/')[0] : p.shape === 'group' && p.from ? `${p.from}.glb` : [])));
+  const { includes, ...rest } = model, kept = includes.filter((s) => !s.file || used.has(s.file));
+  return kept.length ? { ...rest, includes: kept } : rest;
+}
+
+/**
+ * Another model's parts as they go into this one, and this one with the materials and sources they
+ * need. Left out: what only its pilot sees, its roles and, in an aircraft, its controls (this
+ * one's own fly it), and what is solid where the model is not hit or the group is solid already.
+ */
+function takeParts(model: Model, other: Model, hit: boolean): { model: Model; parts: ModelPart[] } {
+  const parts = (list: readonly ModelPart[]): ModelPart[] => list.filter((p) => p.seen !== 'pilot').flatMap((p): ModelPart[] => {
+    const next = { ...p };
+    delete next.role;
+    if (!hit) delete next.solid;
+    if (model.aircraft) {
+      delete next.moves;
+      if (next.shape === 'wing') delete next.controls;
+    }
+    if (next.shape !== 'group') return [next];
+    next.parts = parts(next.parts);
+    return next.parts.length ? [next] : [];
+  });
+  const taken = parts(other.parts), used = usedMaterials(taken), materials = { ...model.materials }, names = new Map<string, string>();
+  for (const [name, look] of Object.entries(other.materials)) {
+    if (!used.has(name)) continue;
+    const free = Object.hasOwn(materials, name) && same(materials[name], look) ? name : freeId(Object.keys(materials), name);
+    materials[free] = look;
+    names.set(name, free);
+  }
+  const sources: ModelSource[] = [...(model.includes ?? [])];
+  for (const s of [other.source, ...(other.includes ?? [])]) {
+    if (s.origin !== 'own' && ![model.source, ...sources].some((have) => same(have, s))) sources.push(s);
+  }
+  return { model: { ...model, ...(sources.length ? { includes: sources } : {}), materials }, parts: withNames(taken, (m) => names.get(m) ?? m) };
+}
+
+const solidAround = (model: Model, path: string): boolean => !!path && (!!partAt(model.parts, path)?.solid || solidAround(model, parentOf(path)));
+
+/** Adds a copy of another model, as a group, to a group ('': the model itself). */
+export function addModel(model: Model, other: Model, group = ''): { model: Model; path: string } {
+  const id = freeId(idsIn(model, group), other.id), hit = !!model.placing && !solidAround(model, group);
+  const { model: next, parts } = takeParts(model, other, hit);
+  if (!parts.length) return { model, path: group };
+  // A model that is never hit on its own (an aircraft) is one box here: nothing flies through it.
+  const solid = hit && !all(parts).some((p) => p.solid);
+  const copy: GroupPart = { id, shape: 'group', from: other.id, ...(solid ? { solid } : {}), parts };
+  return { model: { ...next, parts: changeList(next.parts, group, (list) => [...list, copy]) }, path: join(group, id) };
+}
+
+/** Takes the model a group was copied from again, as it is now: what was changed inside is lost, where it stands is kept. */
+export function takeAgain(model: Model, path: string, other: Model): Model {
+  const group = partAt(model.parts, path);
+  if (group?.shape !== 'group' || group.from !== other.id) return model;
+  // Materials only the old copy used go with it.
+  const before = usedMaterials(group.parts), alone = editPart(model, path, (p) => ({ ...p, parts: [] }) as GroupPart), still = usedMaterials(alone.parts);
+  const materials = Object.fromEntries(Object.entries(model.materials).filter(([name]) => !before.has(name) || still.has(name)));
+  const { model: next, parts } = takeParts({ ...alone, materials }, other, !!model.placing && !solidAround(model, path));
+  return parts.length ? withoutSpares(editPart(next, path, (p) => ({ ...p, parts }) as GroupPart)) : model;
 }

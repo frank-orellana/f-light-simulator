@@ -86,5 +86,5 @@ export function importModel(dirs: ModelDirs, id: string, glb: Uint8Array, { titl
 export function importedPieces(dirs: ModelDirs, file: string) {
   // Only a name on the list: never a path.
   if (!existsSync(dirs.imported) || !readdirSync(dirs.imported).includes(file)) return undefined;
-  return Object.fromEntries(glbPieces(readFileSync(join(dirs.imported, file))));
+  return Object.fromEntries(glbPieces(readFileSync(join(dirs.imported, file)), file));
 }

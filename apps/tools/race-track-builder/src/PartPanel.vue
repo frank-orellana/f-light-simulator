@@ -14,11 +14,13 @@ const props = defineProps<{
   placed: boolean;
   /** The group whose box already makes it solid. */
   solidGroup?: string;
+  /** The model it is a copy of is still there, to take again. */
+  original: boolean;
 }>();
 const emit = defineEmits<{
   patch: [patch: PartPatch];
   pick: [path: string | null];
-  do: [what: 'duplicate' | 'group' | 'copyName' | 'remove'];
+  do: [what: 'duplicate' | 'group' | 'copyName' | 'remove' | 'takeAgain'];
 }>();
 const tm = computed(() => t.model);
 const tb = computed(() => t.builder);
@@ -83,6 +85,10 @@ function setCount(e: Event) {
       <template v-for="g in groups" :key="g.path"> › <button class="link" :title="tm.tips.openGroup" @click="emit('pick', g.path)">{{ g.name }}</button></template>
       › {{ part.id }}
     </p>
+    <div v-if="part.shape === 'group' && part.from" class="copy">
+      <span :title="tm.tips.copyOf">{{ tm.copyOf(part.from) }}</span>
+      <button :disabled="!original" :title="tm.tips.takeAgain" @click="emit('do', 'takeAgain')">{{ tm.takeAgain }}</button>
+    </div>
     <label :title="tm.tips.id">{{ tm.fields.id }}<input :value="part.id" spellcheck="false" @change="emit('patch', { id: ($event.target as HTMLInputElement).value.trim() })"></label>
     <div class="xyz">
       <label v-for="a in AXES" :key="a" :title="[tm.tips.x, tm.tips.y, tm.tips.z][a]">{{ [tm.fields.x, tm.fields.y, tm.fields.z][a] }}<input type="number" step="0.05" :value="part.at?.[a] ?? 0" @change="setAt(a, $event)"></label>
@@ -207,6 +213,7 @@ function setCount(e: Event) {
 <style scoped>
 .crumbs { margin: 0 0 6px; }
 .crumbs .link { color: #7fb6e6; }
+.copy { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 6px; }
 .row { margin: 3px 0; }
 .row select { flex: 1; min-width: 0; }
 .xyz label { justify-content: flex-end; }

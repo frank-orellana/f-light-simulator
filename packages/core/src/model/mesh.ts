@@ -38,7 +38,7 @@ export interface PartMesh {
 
 /** Triangles as in PartMesh, in a box 1 m a side round the origin. */
 export type Piece = Pick<PartMesh, 'positions' | 'normals' | 'uvs' | 'indices'>;
-/** An outside model's pieces by name, read from its file by the tools (asset-pipeline/models/readGlb.ts). */
+/** Outside models' pieces, as mesh parts name them ('<file>/<name>'), read from the files by the tools (asset-pipeline/models/readGlb.ts). */
 export type Pieces = ReadonlyMap<string, Piece>;
 
 /** A corner: its place and its u, v in metres. */

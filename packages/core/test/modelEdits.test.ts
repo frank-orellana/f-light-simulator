@@ -2,14 +2,15 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  addMaterial, addPart, duplicatePart, freeId, groupPart, newModel, partAt, partPaths, posePart, removeMaterial, removePart, renameMaterial, resizePart,
-  updateMaterial, updatePart,
+  addMaterial, addModel, addPart, duplicatePart, freeId, groupPart, newModel, partAt, partPaths, posePart, removeMaterial, removePart, renameMaterial, resizePart,
+  takeAgain, updateMaterial, updatePart,
 } from '../src/model/edits.ts';
 import { modelToJson } from '../src/model/modelJson.ts';
-import { parseModel, type BoxPart, type CylinderPart, type GroupPart, type Model, type ShapePart, type TubePart } from '../src/model/model.ts';
+import { filesOf, parseModel, type BoxPart, type CylinderPart, type GroupPart, type Model, type ShapePart, type TubePart } from '../src/model/model.ts';
 import { MODELS } from '../src/model/models.ts';
 import { firstFrames } from '../src/model/place.ts';
-import { modelBounds } from '../src/model/solids.ts';
+import { modelBounds, solidBoxes } from '../src/model/solids.ts';
+import { modelKind, propCredits } from '../src/props.ts';
 import { axesOf } from '../src/turn.ts';
 
 const near = (a: readonly number[], b: readonly number[], eps = 2e-4) => a.length === b.length && a.every((v, i) => Math.abs(v - b[i]) <= eps);
@@ -109,4 +110,60 @@ test('materials: added, changed, renamed everywhere, and removed only when unuse
   assert.deepEqual([block.material, block.faces], [['blue', 'white'], { top: 'blue' }]);
   assert.deepEqual(Object.keys(renamed.materials), ['blue', 'white']);
   assert.equal(renameMaterial(kerb, 'red', 'white'), kerb, 'taken');
+});
+
+test('models in models: a copy, with its materials and sources, that the other cannot change', () => {
+  const wall = model('tyreWall'), kerb = model('kerb');
+  const { model: both, path } = addModel(kerb, wall);
+  parseModel(JSON.parse(modelToJson(both)));
+  assert.equal(path, 'tyreWall');
+  assert.equal((partAt(both.parts, path) as GroupPart).from, 'tyreWall');
+  assert.equal(solidBoxes(both).length, solidBoxes(kerb).length + solidBoxes(wall).length);
+  // A material of the same name that looks different gets another name; the parts follow.
+  const red = updateMaterial(kerb, 'red', { colour: '#123456' }), mixed = addModel(red, wall).model;
+  assert.equal(mixed.materials.red.colour, '#123456');
+  assert.deepEqual(mixed.materials.red2, wall.materials.red);
+  assert.deepEqual((partAt(mixed.parts, 'tyreWall/wall/stack/tyre') as ShapePart).material, ['red2', 'white2']);
+  assert.equal(addModel(both, wall).path, 'tyreWall2');
+
+  // Taken again when asked: as it is now, where it stands, without the paint only the old one used.
+  const moved = updatePart(mixed, 'tyreWall', { at: [3, 0, 0] });
+  const shorter = updatePart(updateMaterial(wall, 'red', { colour: '#00ff00' }), 'wall/stack', { repeat: undefined });
+  const again = takeAgain(moved, 'tyreWall', shorter);
+  parseModel(JSON.parse(modelToJson(again)));
+  assert.deepEqual(partAt(again.parts, 'tyreWall')!.at, [3, 0, 0]);
+  assert.equal(partAt(again.parts, 'tyreWall/wall/stack')!.repeat, undefined);
+  assert.equal(again.materials.red2.colour, '#00ff00');
+  assert.equal(takeAgain(moved, 'tyreWall', kerb), moved, 'only the model it is a copy of');
+});
+
+test('models in models: an aircraft on a map has no pilot, no roles, and is one box; in a solid group nothing is solid by itself', () => {
+  const cadet = model('cadet'), parked = addModel(model('kerb'), cadet);
+  parseModel(JSON.parse(modelToJson(parked.model)));
+  const group = partAt(parked.model.parts, parked.path) as GroupPart;
+  assert.equal(group.solid, true);
+  assert.ok(!JSON.stringify(group).includes('"role"') && !JSON.stringify(group).includes('"pilot"'));
+  // Into an aircraft: its own controls fly it, and nothing is solid.
+  const both = addModel(cadet, cadet).model;
+  parseModel(JSON.parse(modelToJson(both)));
+  assert.ok(!JSON.stringify(partAt(both.parts, 'cadet')).includes('"controls"'));
+  assert.deepEqual(solidBoxes(addModel(cadet, model('tyreWall')).model), []);
+  const inside = updatePart(groupPart(model('pillar'), 'column').model, 'group/column', { solid: undefined });
+  parseModel(JSON.parse(modelToJson(addModel(updatePart(inside, 'group', { solid: true }), model('tyreWall'), 'group').model)));
+});
+
+test('models in models: an outside model brings its file and its credit, and takes them away when it goes', () => {
+  const credit = 'Truck by A (CC BY 4.0)', source = { origin: 'sketchfab', licence: 'CC-BY-4.0', author: 'A', url: 'https://a', credit, file: 'truck.glb' } as const;
+  const truck = parseModel({
+    ...newModel('truck'), source, parts: [{ id: 'cab', shape: 'mesh', piece: 'truck.glb/Cab', size: [1, 1, 1], material: 'grey', solid: true }],
+  });
+  const { model: yard, path } = addModel(model('kerb'), truck);
+  parseModel(JSON.parse(modelToJson(yard)));
+  assert.deepEqual(filesOf(yard), ['truck.glb']);
+  assert.deepEqual(propCredits([modelKind(yard)!]), [credit]);
+  assert.deepEqual(addModel(yard, truck).model.includes, [source], 'once');
+  // Through another model too.
+  assert.deepEqual(addModel(model('pillar'), { ...yard, id: 'yard' }).model.includes, [source]);
+  assert.equal(removePart(yard, path).includes, undefined);
+  assert.throws(() => parseModel({ ...yard, includes: undefined }), /its file is no source/);
 });

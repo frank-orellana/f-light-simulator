@@ -6,11 +6,11 @@
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
 import { History } from '@f-light/core/editor/history';
 import {
-  addPart, duplicatePart, groupPart, newModel, partAt, partPaths, posePart, removePart, resizePart, updatePart, type MadeShape, type PartPatch,
+  addModel, addPart, duplicatePart, groupPart, newModel, partAt, partPaths, posePart, removePart, resizePart, takeAgain, updatePart, type MadeShape, type PartPatch,
 } from '@f-light/core/model/edits';
 import { measureAirplane } from '@f-light/core/model/aircraft';
 import { modelMeshes, type Detail, type Pieces } from '@f-light/core/model/mesh';
-import { ModelError, parseModel, type Model, type ModelPlacing } from '@f-light/core/model/model';
+import { filesOf, ModelError, parseModel, type Model, type ModelPlacing } from '@f-light/core/model/model';
 import { MODEL_ID, modelToJson } from '@f-light/core/model/modelJson';
 import { modelBounds } from '@f-light/core/model/solids';
 import { setLanguage, t } from './i18n';
@@ -30,8 +30,8 @@ let view: ModelView | undefined;
 
 const models = shallowRef<Model[]>([]);
 const surfaces = ref<string[]>([]);
-/** The outside file the open model is made from, and what is in it. */
-let piecesFile: string | undefined;
+/** The outside files the open model has pieces of, and what is in them. */
+let piecesFiles = '';
 const pieces = shallowRef<Pieces>();
 const edits = new History(newModel('new'));
 /** The model kept; while something is dragged, the view alone shows what it would be (preview). */
@@ -52,6 +52,8 @@ const refused = ref(0);
 const dirty = computed(() => model.value !== saved.value);
 
 const part = computed(() => (picked.value === null ? undefined : partAt(model.value.parts, picked.value)));
+/** The model the picked group is a copy of. */
+const copyOf = computed(() => (part.value?.shape === 'group' ? part.value.from : undefined));
 /** The solid group round the picked part: its one box has the part in it. */
 const solidGroup = computed(() => {
   const names = picked.value?.split('/').slice(0, -1) ?? [];
@@ -104,6 +106,7 @@ function show(next: Model) {
   let path = picked.value;
   while (path && !partAt(next.parts, path)) path = path.split('/').slice(0, -1).join('/');
   if ((path || null) !== picked.value) pick(path || null);
+  readPieces(next).catch(console.error);
 }
 /** Every change goes through here: checked, kept for undo, drawn. False: refused, nothing changed. */
 function edit(next: Model, select?: string): boolean {
@@ -133,9 +136,19 @@ function pick(path: string | null) {
 const undo = () => show(edits.undo());
 const redo = () => show(edits.redo());
 
+/** Where a new part goes: the group picked, or the one the picked part is in. */
+const groupForNew = () => (part.value?.shape === 'group' ? picked.value! : (picked.value ?? '').split('/').slice(0, -1).join('/'));
 function add(shape: MadeShape) {
-  const path = picked.value ?? '';
-  const res = addPart(edits.value, shape, part.value?.shape === 'group' ? path : path.split('/').slice(0, -1).join('/'));
+  const res = addPart(edits.value, shape, groupForNew());
+  edit(res.model, res.path);
+}
+/** The other models, for a copy of one in this one. */
+const others = computed(() => models.value.filter((m) => m.id !== model.value.id));
+function onAddModel(e: Event) {
+  const select = e.target as HTMLSelectElement, other = others.value.find((m) => m.id === select.value);
+  select.value = '';
+  if (!other) return;
+  const res = addModel(edits.value, other, groupForNew());
   edit(res.model, res.path);
 }
 function patch(change: PartPatch) {
@@ -145,11 +158,14 @@ function patch(change: PartPatch) {
   // A new name: the same part, still picked.
   edit(next, change.id === undefined ? undefined : [...path.split('/').slice(0, -1), change.id].join('/'));
 }
-function act(what: 'duplicate' | 'group' | 'copyName' | 'remove') {
+function act(what: 'duplicate' | 'group' | 'copyName' | 'remove' | 'takeAgain') {
   const path = picked.value;
   if (path === null) return;
   if (what === 'remove') edit(removePart(edits.value, path));
-  else if (what === 'copyName') copyName(`${model.value.id}: ${path}`);
+  else if (what === 'takeAgain') {
+    const other = models.value.find((m) => m.id === copyOf.value);
+    if (other) edit(takeAgain(edits.value, path, other));
+  } else if (what === 'copyName') copyName(`${model.value.id}: ${path}`);
   else {
     const res = (what === 'duplicate' ? duplicatePart : groupPart)(edits.value, path);
     edit(res.model, res.path);
@@ -189,21 +205,21 @@ function setOption(change: Partial<ViewOptions>) {
 // ---- Files ----
 
 /** Until they are here, or if they cannot be read, mesh parts show as boxes. */
-async function readPieces({ source: { file } }: Model) {
-  if (file === piecesFile) return;
-  piecesFile = file;
+async function readPieces(of: Model) {
+  const files = filesOf(of), key = files.join();
+  if (key === piecesFiles) return;
+  piecesFiles = key;
   const take = (got: Pieces | undefined) => {
-    if (file !== piecesFile) return; // another model was opened meanwhile
+    if (key !== piecesFiles) return; // another model was opened meanwhile
     pieces.value = got;
     view?.setPieces(got);
     view?.show(model.value);
   };
-  take(undefined);
-  if (!file) return;
+  if (!files.length) return take(undefined);
   try {
-    take(await loadPieces(file));
+    take(new Map((await Promise.all(files.map(loadPieces))).flatMap((got) => [...got])));
   } catch (e) {
-    piecesFile = undefined;
+    if (key === piecesFiles) piecesFiles = '';
     message.value = tm.value.loadFailed(textOf(e));
   }
 }
@@ -215,7 +231,6 @@ function start(next: Model, onDisk: boolean) {
   if (options.value.seat) setOption({ seat: false });
   show(next);
   view?.frame();
-  readPieces(next).catch(console.error);
   const url = new URL(location.href);
   url.searchParams.set('model', next.id);
   window.history.replaceState(null, '', url);
@@ -374,6 +389,10 @@ onBeforeUnmount(() => {
       <span class="group">
         <span>{{ tb.add }}:</span>
         <button v-for="s in SHAPES" :key="s" :title="`${tm.tips.shapes[s]}. ${tm.tips.add}`" @click="add(s)">{{ tm.shapes[s] }}</button>
+        <select v-if="others.length" :title="tm.tips.addModel" @change="onAddModel">
+          <option value="">{{ tm.addModel }}</option>
+          <option v-for="m in others" :key="m.id" :value="m.id">{{ m.id }}</option>
+        </select>
       </span>
       <span class="group" role="group">
         <button :aria-pressed="options.solids" :title="tm.tips.solids" @click="setOption({ solids: !options.solids })">{{ tm.solids }}</button>
@@ -437,7 +456,7 @@ onBeforeUnmount(() => {
     <aside class="right">
       <PartPanel
         v-if="part && picked !== null" :key="`${picked} ${refused}`" :part="part" :path="picked" :materials="Object.keys(model.materials)"
-        :placed="!!model.placing" :solid-group="solidGroup"
+        :placed="!!model.placing" :solid-group="solidGroup" :original="models.some((m) => m.id === copyOf)"
         @patch="patch" @pick="pick" @do="act"
       />
       <p v-else class="hint">{{ tm.nothingPicked }}</p>

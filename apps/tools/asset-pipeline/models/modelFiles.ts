@@ -2,7 +2,7 @@
 // by the model editor's server when it saves one. No Blender.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import type { Model, ModelPart } from '../../../../packages/core/src/model/model.ts';
+import { filesOf, type Model, type ModelPart } from '../../../../packages/core/src/model/model.ts';
 import type { Pieces } from '../../../../packages/core/src/model/mesh.ts';
 import { modelGlb } from './glb.ts';
 import { glbPieces } from './readGlb.ts';
@@ -18,12 +18,13 @@ export const IMPORTED_DIR = join(import.meta.dirname, 'imported');
 
 /** What a model's mesh parts look like; throws, naming it, on a piece its file does not have. */
 export function piecesOf(model: Model, imported = IMPORTED_DIR): Pieces | undefined {
-  if (!model.source.file) return undefined;
-  const pieces = glbPieces(readFileSync(join(imported, model.source.file)));
+  const files = filesOf(model);
+  if (!files.length) return undefined;
+  const pieces = new Map(files.flatMap((file) => [...glbPieces(readFileSync(join(imported, file)), file)]));
   const check = (parts: readonly ModelPart[]) => {
     for (const p of parts) {
       if (p.shape === 'group') check(p.parts);
-      else if (p.shape === 'mesh' && !pieces.has(p.piece)) throw new Error(`${p.id}: no piece ${p.piece} in ${model.source.file!}`);
+      else if (p.shape === 'mesh' && !pieces.has(p.piece)) throw new Error(`${p.id}: no piece ${p.piece}`);
     }
   };
   check(model.parts);

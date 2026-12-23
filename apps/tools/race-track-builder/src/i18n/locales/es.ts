@@ -242,6 +242,9 @@ export const es = {
   },
   model: {
     save: 'Guardar',
+    addModel: 'Otro modelo…',
+    copyOf: (id: string) => `Una copia de ${id}`,
+    takeAgain: 'Actualizar la copia',
     title: 'Editor de modelos',
     tracks: 'Constructor de pistas',
     model: 'Modelo',
@@ -322,6 +325,9 @@ export const es = {
     copyName: 'Copiar su nombre',
     copied: (what: string) => `Copiado «${what}»: pégaselo a un agente y dile qué cambiar`,
     tips: {
+      addModel: 'Poner una copia de otro modelo en este. Los cambios del otro no llegan a la copia, salvo que los pidas (Actualizar la copia)',
+      copyOf: 'Es una copia: cámbiala sin miedo, el otro modelo se queda como está',
+      takeAgain: 'Traer ese modelo otra vez, como se guardó por última vez. Se queda en su sitio, pero se pierde lo que cambiaste dentro de la copia, también su tamaño (Ctrl+Z lo recupera)',
       closeMaterial: 'Cerrar (Esc)',
       openMaterial: 'Abrirlo para cambiar su aspecto',
       addMaterial: 'Un material nuevo, que empieza como copia del abierto',

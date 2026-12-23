@@ -242,6 +242,9 @@ export const en = {
   },
   model: {
     save: 'Save',
+    addModel: 'Another model…',
+    copyOf: (id: string) => `A copy of ${id}`,
+    takeAgain: 'Update the copy',
     title: 'Model editor',
     tracks: 'Track builder',
     model: 'Model',
@@ -322,6 +325,9 @@ export const en = {
     copyName: 'Copy its name',
     copied: (what: string) => `Copied "${what}": paste it to an agent and say what to change`,
     tips: {
+      addModel: 'Put a copy of another model in this one. Changes to the other do not reach the copy, unless you ask for them (Update the copy)',
+      copyOf: 'It is a copy: change it freely, the other model stays as it is',
+      takeAgain: 'Take that model again, as it was last saved. It stays where it is, but what you changed inside the copy is lost, its size too (Ctrl+Z brings it back)',
       closeMaterial: 'Close (Esc)',
       openMaterial: 'Open it to change how it looks',
       addMaterial: 'A new material, starting as a copy of the open one',
