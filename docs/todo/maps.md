@@ -42,10 +42,10 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
 - [ ] Map editor (RACING.md, "Map editor"); shares the track builder's selection, gizmos and
       undo:
       - [ ] Model files and the model editor (MODELS.md, "Plan"; steps 1 to 3 and 5 are done):
-            - [ ] 4. Agent tools (MCP), tried on a playground slide. Then decide whether to go on.
+            - [ ] 4. Agent tools (MCP), tried on a model made together. Then decide whether to go on.
             - [ ] Editor: open a model from an object on the map; an aircraft beside it for scale.
             - [ ] Editor: a design round for the panels (Frank asked, 2026-12-22), once more models are made in it.
-            - [ ] 6. More models: playground, container, tunnel, ramp, furniture; stickers, painting.
+            - [ ] 6. More models: climbing frame, container, tunnel, ramp, furniture; stickers, painting.
       - [ ] Placing and editing map objects in the editor.
       - [ ] 3D from the start (Frank, 2026-12-21; RACING.md, "Requirements from Frank"):
             road pieces (kart and car circuits) as centrelines with a height and bank per

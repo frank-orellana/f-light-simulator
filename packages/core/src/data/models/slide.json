@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "id": "slide",
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "concrete" },
+  "materials": {
+    "red": { "colour": "#c8332b", "rough": 0.4 },
+    "yellow": { "colour": "#e8b325", "rough": 0.45 },
+    "blue": { "colour": "#2b62a8", "rough": 0.45 },
+    "steel": { "colour": "#9a9da0", "rough": 0.4, "metal": 0.6 }
+  },
+  "parts": [
+    { "id": "chute", "shape": "group", "at": [0, 0, -0.75], "parts": [
+      { "id": "bed", "shape": "loft", "sections": [{ "z": 0, "y": 1.5, "width": 0.52, "height": 0.05, "round": 0 }, { "z": 0.25, "y": 1.42, "width": 0.52, "height": 0.06, "round": 0 }, { "z": 1.55, "y": 0.48, "width": 0.52, "height": 0.06, "round": 0 }, { "z": 1.9, "y": 0.32, "width": 0.52, "height": 0.05, "round": 0 }, { "z": 2.55, "y": 0.28, "width": 0.52, "height": 0.05, "round": 0 }], "material": "yellow", "solid": true },
+      { "id": "side", "shape": "loft", "at": [0.28, 0.07, 0], "sections": [{ "z": 0, "y": 1.5, "width": 0.04, "height": 0.2 }, { "z": 0.25, "y": 1.42, "width": 0.04, "height": 0.23 }, { "z": 1.55, "y": 0.48, "width": 0.04, "height": 0.23 }, { "z": 1.9, "y": 0.32, "width": 0.04, "height": 0.2 }, { "z": 2.55, "y": 0.28, "width": 0.04, "height": 0.16 }], "material": "yellow", "mirror": "x" },
+      { "id": "foot", "shape": "tube", "at": [0.2, 0, 2.2], "radius": 0.025, "path": [[0, 0, 0], [0, 0.28, 0]], "material": "steel", "mirror": "x" }
+    ] },
+    { "id": "tower", "shape": "group", "at": [0, 0, -1.1], "parts": [
+      { "id": "floor", "shape": "box", "at": [0, 1.47, 0], "size": [0.8, 0.06, 0.8], "material": "blue", "solid": true },
+      { "id": "post", "shape": "box", "at": [0.37, 1.2, 0.37], "size": [0.07, 2.4, 0.07], "material": "blue", "mirror": "xz", "solid": true },
+      { "id": "panel", "shape": "box", "at": [0.37, 1.82, 0], "size": [0.03, 0.55, 0.67], "material": "red", "mirror": "x", "solid": true },
+      { "id": "gable", "shape": "plate", "at": [0, 2.36, 0.37], "outline": [[-0.4, 0], [0.4, 0], [0, 0.36]], "thickness": 0.03, "material": "yellow", "mirror": "z" },
+      { "id": "roof", "shape": "box", "at": [0.24, 2.55, 0], "roll": 0.733, "size": [0.68, 0.035, 0.96], "material": "red", "mirror": "x", "solid": true }
+    ] },
+    { "id": "ladder", "shape": "group", "at": [0, 0, -1.82], "pitch": 0.2, "solid": true, "parts": [
+      { "id": "rail", "shape": "tube", "at": [0.24, 0, 0], "radius": 0.02, "path": [[0, 0, 0], [0, 1.6, 0]], "material": "steel", "mirror": "x" },
+      { "id": "rung", "shape": "tube", "radius": 0.016, "path": [[-0.24, 0.28, 0], [0.24, 0.28, 0]], "material": "steel", "repeat": { "count": 5, "step": [0, 0.28, 0] }, "detail": "high" }
+    ] }
+  ]
+}

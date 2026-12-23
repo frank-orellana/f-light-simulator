@@ -58,7 +58,7 @@ test('parseMapObjects: lists every problem it finds', () => {
       { id: 'a', kind: 'kerb', position: [0, 0, 0], heading: 0 },
       { id: 'a', kind: 'kerb', position: [0, 0], heading: 0 },
       { id: 'b', kind: 'kartTrack', position: [0, 0, 0], heading: 0 },
-      { id: 'c', kind: 'slide', position: [0, 0, 0], heading: 0 },
+      { id: 'c', kind: 'noSuchKind', position: [0, 0, 0], heading: 0 },
       { id: 'd', kind: 'footbridge', position: [0, 0, 0], heading: 0, scale: [1, 2, 1] },
       { id: 'e', kind: 'pillar', position: [0, 0, 0], heading: 0, scale: [1, 2, 1] },
       { id: 'f', kind: 'pillar', position: [0, 0, 0], heading: 0, scale: -1 },
@@ -76,7 +76,7 @@ test('parseMapObjects: lists every problem it finds', () => {
   });
   const all = problems.join('\n');
   for (const p of [
-    /version 2/, /^map$/m, /id a used twice/, /a\.position/, /b\.kind: kartTrack is a road/, /c\.kind slide/,
+    /version 2/, /^map$/m, /id a used twice/, /a\.position/, /b\.kind: kartTrack is a road/, /c\.kind noSuchKind/,
     /d\.scale: footbridge does not stretch/, /f\.scale/, /r1\.kind: kerb is not a road/, /r2\.points: two or more/,
     /r3\.points: a loop needs three/, /r4: steeper than 45/, /r5: turns too sharply at point 1/, /r8: turns too sharply at point 1/, /r6: points 0 and 1 are closer/,
     /r7\.points\[0\]\.bank/,

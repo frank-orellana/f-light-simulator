@@ -28,7 +28,7 @@ degrees).
 ## The model file
 
 A small format of our own, like an SVG in 3D. The types and what each field means are in
-`model/model.ts`. A playground slide:
+`model/model.ts`. A plain playground slide (the built-in one, `slide.json`, has a tower and a curved chute):
 
 ```json
 {
@@ -58,8 +58,8 @@ A small format of our own, like an SVG in 3D. The types and what each field mean
 - **Ids are stable.** The editor, undo and agents name a part by its id, `railing/post` in a group.
 - **Solid parts make the collision boxes**, the only shape the physics knows: a box gives itself, a
   flat shape or a ball the box around it, an upright round shape two crossed boxes (within an eighth
-  of its radius), a tube a box per straight stretch. A solid group gives one box around everything
-  in it (railings), or with `"solid": "round"` one upright round shape (a stack of tyres).
+  of its radius), a tube or a loft a box per stretch, tilted with it (a slide's chute). A solid group gives one box
+  around everything in it (railings), or with `"solid": "round"` one upright round shape (a stack of tyres).
 - **Low detail** has fewer sides on round shapes. `"detail": "high"` leaves a part out of it;
   `"detail": "low"` is a plain stand-in only there (the tyre wall's cylinders).
 - **`placing`** makes it an object for maps, in the catalogue (`props.ts`). Uses with other needs
@@ -287,7 +287,8 @@ building more.
    footbridge and pillar; the catalogue reads them.
 2. **The build** (done 2026-12-22): `pnpm models` writes their `.glb` files too, high and low, with textures.
 3. **Editor** (done 2026-12-22): open, pick, move, turn, resize, colour, undo, save.
-4. **Agent tools:** the MCP server, tried on a playground slide made by Frank and an agent together.
+4. **Agent tools:** the MCP server, tried on a model made by Frank and an agent together. To compare
+   with: the slide and the swings (2026-12-22), which an agent wrote as files and looked at in the editor.
 5. **The Cadet proof and the switch** (done 2026-12-22, "Aircraft" above).
    Importing outside models is done too ("Importing models").
-6. **More models:** swings, climbing frame, container, tunnel, ramp. Stickers and painting.
+6. **More models:** the slide and swings are in (2026-12-22); left: climbing frame, container, tunnel, ramp. Stickers and painting.

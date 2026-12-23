@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "swings",
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "concrete" },
+  "materials": {
+    "blue": { "colour": "#2b62a8", "rough": 0.45 },
+    "red": { "colour": "#c8332b", "rough": 0.4 },
+    "rubber": { "colour": "#26272a", "rough": 0.85 },
+    "steel": { "colour": "#9a9da0", "rough": 0.4, "metal": 0.6 }
+  },
+  "parts": [
+    { "id": "beam", "shape": "tube", "radius": 0.045, "path": [[-1.75, 2.3, 0], [1.75, 2.3, 0]], "material": "red", "solid": true },
+    { "id": "leg", "shape": "tube", "radius": 0.035, "path": [[1.85, 0, 0.85], [1.65, 2.3, 0]], "material": "blue", "mirror": "xz", "solid": true },
+    { "id": "brace", "shape": "tube", "radius": 0.025, "path": [[1.785, 0.75, -0.573], [1.785, 0.75, 0.573]], "material": "blue", "mirror": "x", "solid": true },
+    { "id": "swing", "shape": "group", "at": [-0.75, 0, 0], "repeat": { "count": 2, "step": [1.5, 0, 0] }, "parts": [
+      { "id": "chain", "shape": "tube", "at": [0.22, 0, 0], "radius": 0.008, "path": [[0, 0.48, 0], [0, 2.27, 0]], "material": "steel", "mirror": "x" },
+      { "id": "seat", "shape": "box", "at": [0, 0.47, 0], "size": [0.5, 0.04, 0.2], "material": "rubber", "solid": true }
+    ] }
+  ]
+}
