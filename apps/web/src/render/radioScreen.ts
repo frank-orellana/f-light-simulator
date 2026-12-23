@@ -90,6 +90,7 @@ export function createRadioScreen(
   screenMaterial.disableLighting = true; // the video as it is: emissive only
   screenMaterial.diffuseColor = screenMaterial.specularColor = Color3.Black();
   screenMaterial.emissiveTexture = video;
+  screenMaterial.freeze(); // never changed: the video resizes, but stays the same texture
   const square = MeshBuilder.CreatePlane('radioScreen', { size: 1 }, scene);
   square.position.copyFrom(AT);
   square.material = screenMaterial;
@@ -123,9 +124,9 @@ export function createRadioScreen(
     fov: Record<FovView, number>, quality: VideoQuality,
   ) {
     const box = screen?.getBoundingClientRect();
-    const area = canvas.getBoundingClientRect();
     turn(!!box && box.width > 0 && box.height > 0);
-    if (!on || !box) return;
+    if (!on || !box) return; // most frames: no screen, and no layout read for the canvas
+    const area = canvas.getBoundingClientRect();
     const size = videoSize(box.width, quality);
     if (size.width !== video.getSize().width) video.resize(size);
     // Only on a change: setting it restarts the count, and the video would draw every frame.
