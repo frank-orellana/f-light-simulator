@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "id": "crawlTunnel",
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "concrete" },
+  "materials": {
+    "green": { "colour": "#3f8f4a", "rough": 0.5 },
+    "yellow": { "colour": "#e8b325", "rough": 0.45 },
+    "concrete": { "colour": "#a8a59d", "rough": 0.9 },
+    "dark": { "colour": "#4a4d52", "rough": 0.6 }
+  },
+  "parts": [
+    { "id": "pipe", "shape": "group", "at": [0, 0.67, 0], "pitch": 1.5708, "parts": [
+      { "id": "wall", "shape": "lathe", "at": [0, 0, 0], "profile": [[0.55, -1.1], [0.62, -1.1], [0.62, 1.1], [0.55, 1.1]], "material": "green" },
+      { "id": "hoop", "shape": "lathe", "at": [0, -1.1, 0], "profile": [[0.6, 0], [0.67, 0], [0.67, 0.1], [0.6, 0.1]], "material": "yellow", "repeat": { "count": 3, "step": [0, 1.05, 0] }, "detail": "high" }
+    ] },
+    { "id": "solid", "shape": "group", "parts": [
+      { "id": "stave1", "shape": "box", "at": [0, 1.255, 0], "roll": 0, "size": [0.5136, 0.07, 2.2], "material": "concrete", "solid": true, "seen": "never", "detail": "high" },
+      { "id": "stave2", "shape": "box", "at": [0.4137, 1.0837, 0], "roll": 0.7854, "size": [0.5136, 0.07, 2.2], "material": "concrete", "solid": true, "seen": "never", "detail": "high" },
+      { "id": "stave3", "shape": "box", "at": [0.585, 0.67, 0], "roll": 1.5708, "size": [0.5136, 0.07, 2.2], "material": "concrete", "solid": true, "seen": "never", "detail": "high" },
+      { "id": "stave4", "shape": "box", "at": [0.4137, 0.2563, 0], "roll": 2.3562, "size": [0.5136, 0.07, 2.2], "material": "concrete", "solid": true, "seen": "never", "detail": "high" },
+      { "id": "stave5", "shape": "box", "at": [0, 0.085, 0], "roll": 3.1416, "size": [0.5136, 0.07, 2.2], "material": "concrete", "solid": true, "seen": "never", "detail": "high" },
+      { "id": "stave6", "shape": "box", "at": [-0.4137, 0.2563, 0], "roll": 3.927, "size": [0.5136, 0.07, 2.2], "material": "concrete", "solid": true, "seen": "never", "detail": "high" },
+      { "id": "stave7", "shape": "box", "at": [-0.585, 0.67, 0], "roll": 4.7124, "size": [0.5136, 0.07, 2.2], "material": "concrete", "solid": true, "seen": "never", "detail": "high" },
+      { "id": "stave8", "shape": "box", "at": [-0.4137, 1.0837, 0], "roll": 5.4978, "size": [0.5136, 0.07, 2.2], "material": "concrete", "solid": true, "seen": "never", "detail": "high" }
+    ] },
+    { "id": "chock", "shape": "box", "at": [0.4, 0.06, 0.8], "size": [0.3, 0.12, 0.12], "material": "dark", "mirror": "xz", "detail": "high" }
+  ]
+}

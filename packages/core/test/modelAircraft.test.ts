@@ -1,7 +1,7 @@
 // The flight spec measured from a model file, and the Cadet's beside the one written by hand.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { findAircraft } from '../src/aircraft.ts';
+import { findAircraft, KESTREL } from '../src/aircraft.ts';
 import { massProperties, measureAirplane, pilotEye } from '../src/model/aircraft.ts';
 import { modelMeshes } from '../src/model/mesh.ts';
 import { updatePart } from '../src/model/edits.ts';
@@ -120,4 +120,23 @@ test('parseModel: mistakes in a wing, a loft and the aircraft block', () => {
   assert.deepEqual(problems((j) => { (j.parts[0].sections as { z: number }[])[1].z = 1; }), ['cowl.sections: not in order along z']);
   assert.deepEqual(problems((j) => { delete j.aircraft.battery; }), ['aircraft.motor: needs kv, resistance and a battery, or piston']);
   assert.deepEqual(problems((j) => { (j.aircraft.motor as { prop: object }).prop = { pich: 1 }; }), ['aircraft.motor.prop.pitch', 'aircraft.motor.prop.pich: unknown field']);
+});
+
+test("the Kestrel's model is drawn to its flight data, which stays the hand-written one", () => {
+  const drawn = measureAirplane(MODELS.find((m) => m.id === 'kestrel')!);
+  near(drawn.wing.span, KESTREL.wing.span, 0.001, 'span');
+  near(drawn.wing.chord, KESTREL.wing.chord, 0.001, 'chord');
+  near(drawn.stabiliser.span, KESTREL.stabiliser.span, 0.001, 'tail span');
+  near(drawn.gearHeight, KESTREL.gearHeight, 0.001, 'wheels on the ground');
+  near(drawn.motor.prop.diameter, KESTREL.motor.prop.diameter, 0.001, 'propeller');
+  for (const [a, b] of [[drawn.wing.at, KESTREL.wing.at], [drawn.stabiliser.at, KESTREL.stabiliser.at], [drawn.motor.at, KESTREL.motor.at]]) {
+    a.forEach((v, i) => near(v, b[i], 0.012, 'place'));
+  }
+});
+
+test('the glider and the aerobatic plane measure as aircraft that balance at a quarter of the chord', () => {
+  for (const id of ['motorGlider', 'aerobat']) {
+    const spec = measureAirplane(MODELS.find((m) => m.id === id)!);
+    near(spec.wing.at[2], 0, 0.05 * spec.wing.chord, id);
+  }
 });

@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "podium",
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "concrete" },
+  "materials": {
+    "yellow": { "colour": "#e8b325", "rough": 0.45 },
+    "silver": { "colour": "#c3c7cb", "rough": 0.35, "metal": 0.5 },
+    "orange": { "colour": "#e0701f", "rough": 0.45 },
+    "navy": { "colour": "#1f2f55", "rough": 0.4 },
+    "white": { "colour": "#eceae4", "rough": 0.5 },
+    "black": { "colour": "#26272a", "rough": 0.6 }
+  },
+  "parts": [
+    { "id": "first", "shape": "box", "at": [0, 0.35, 0], "size": [1.1, 0.7, 1], "material": "yellow", "solid": true },
+    { "id": "second", "shape": "box", "at": [-1.1, 0.25, 0], "size": [1.1, 0.5, 1], "material": "silver", "solid": true },
+    { "id": "third", "shape": "box", "at": [1.1, 0.17, 0], "size": [1.1, 0.34, 1], "material": "orange", "solid": true },
+    { "id": "backdrop", "shape": "box", "at": [0, 1.5, -0.7], "size": [4.4, 3, 0.1], "material": "navy", "solid": true },
+    { "id": "checks", "shape": "box", "at": [-2.05, 2.8, -0.7], "size": [0.3, 0.3, 0.13], "material": ["white", "black"], "repeat": { "count": 14, "step": [0.315, 0, 0] } }
+  ]
+}

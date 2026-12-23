@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "id": "sandbox",
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "grass" },
+  "materials": {
+    "sand": { "colour": "#d9c08a", "rough": 0.95 },
+    "wood": { "colour": "#a9763f", "rough": 0.8 },
+    "green": { "colour": "#3f8f4a", "rough": 0.5 },
+    "blue": { "colour": "#2b62a8", "rough": 0.45 }
+  },
+  "parts": [
+    { "id": "sand", "shape": "box", "at": [0, 0.08, 0], "size": [2.3, 0.16, 2.3], "material": "sand", "solid": true },
+    { "id": "edge", "shape": "box", "at": [1.2, 0.13, 0], "size": [0.12, 0.26, 2.52], "material": "wood", "mirror": "x", "solid": true },
+    { "id": "edgeAcross", "shape": "box", "at": [0, 0.13, 1.2], "size": [2.28, 0.26, 0.12], "material": "wood", "mirror": "z", "solid": true },
+    { "id": "seat", "shape": "box", "at": [1.05, 0.275, 1.05], "size": [0.5, 0.03, 0.5], "material": "green", "mirror": "xz" },
+    { "id": "bucket", "shape": "lathe", "at": [-0.45, 0.16, 0.3], "profile": [[0, 0], [0.08, 0], [0.11, 0.2], [0.095, 0.2], [0.07, 0.02], [0, 0.02]], "material": "blue" }
+  ]
+}

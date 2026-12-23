@@ -103,7 +103,6 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       (apps/tools/asset-pipeline/models), to apps/web/public/models. Cadet done (high and low detail).
       The Cadet is a model file now, built with no Blender (MODELS.md, "Aircraft"), with one file and no
       low one yet; new aircraft can start as model files. Next:
-      - [ ] The Kestrel.
       - [ ] Model detail in the graphics presets (low file on low).
       - [ ] The low file far away (distance LOD).
       - [ ] Meshopt compression once the files grow.

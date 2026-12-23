@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "bench",
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "concrete" },
+  "materials": {
+    "wood": { "colour": "#a9763f", "rough": 0.8 },
+    "dark": { "colour": "#4a4d52", "rough": 0.6 }
+  },
+  "parts": [
+    { "id": "seat", "shape": "group", "solid": true, "parts": [
+      { "id": "slat", "shape": "box", "at": [0, 0.45, -0.13], "size": [1.6, 0.03, 0.1], "material": "wood", "repeat": { "count": 4, "step": [0, 0, 0.115] } }
+    ] },
+    { "id": "back", "shape": "group", "solid": true, "parts": [
+      { "id": "slat", "shape": "box", "at": [0, 0.62, -0.24], "size": [1.6, 0.1, 0.03], "material": "wood", "repeat": { "count": 3, "step": [0, 0.13, -0.03] } }
+    ] },
+    { "id": "leg", "shape": "tube", "radius": 0.02, "path": [[0.62, 0, 0.24], [0.62, 0.42, 0.22], [0.62, 0.42, -0.2], [0.62, 0.95, -0.33]], "material": "dark", "mirror": "x" },
+    { "id": "backLeg", "shape": "tube", "radius": 0.02, "path": [[0.62, 0.42, -0.18], [0.62, 0, -0.3]], "material": "dark", "mirror": "x" }
+  ]
+}

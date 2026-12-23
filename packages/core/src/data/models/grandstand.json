@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "id": "grandstand",
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "concrete" },
+  "materials": {
+    "concrete": { "colour": "#a8a59d", "rough": 0.9 },
+    "blue": { "colour": "#2b62a8", "rough": 0.45 },
+    "white": { "colour": "#eceae4", "rough": 0.5 },
+    "steel": { "colour": "#9a9da0", "rough": 0.4, "metal": 0.6 },
+    "red": { "colour": "#c8332b", "rough": 0.4 }
+  },
+  "parts": [
+    { "id": "step", "shape": "box", "at": [0, 0.25, 2.1], "size": [10, 0.5, 0.9], "material": "concrete", "solid": true },
+    { "id": "step2", "shape": "box", "at": [0, 0.475, 1.2], "size": [10, 0.95, 0.9], "material": "concrete", "solid": true },
+    { "id": "step3", "shape": "box", "at": [0, 0.7, 0.3], "size": [10, 1.4, 0.9], "material": "concrete", "solid": true },
+    { "id": "step4", "shape": "box", "at": [0, 0.925, -0.6], "size": [10, 1.85, 0.9], "material": "concrete", "solid": true },
+    { "id": "step5", "shape": "box", "at": [0, 1.15, -1.5], "size": [10, 2.3, 0.9], "material": "concrete", "solid": true },
+    { "id": "step6", "shape": "box", "at": [0, 1.375, -2.4], "size": [10, 2.75, 0.9], "material": "concrete", "solid": true },
+    { "id": "row1", "shape": "group", "parts": [
+      { "id": "seat", "shape": "box", "at": [-4.6, 0.72, 2], "size": [0.44, 0.06, 0.4], "material": ["blue", "blue", "white"], "repeat": { "count": 19, "step": [0.511, 0, 0] }, "detail": "high" },
+      { "id": "plain", "shape": "box", "at": [0, 0.8, 1.88], "size": [9.64, 0.3, 0.3], "material": "blue", "detail": "low" },
+      { "id": "back", "shape": "box", "at": [-4.6, 0.92, 1.79], "size": [0.44, 0.36, 0.05], "material": ["blue", "blue", "white"], "repeat": { "count": 19, "step": [0.511, 0, 0] }, "detail": "high" }
+    ] },
+    { "id": "row2", "shape": "group", "parts": [
+      { "id": "seat", "shape": "box", "at": [-4.6, 1.17, 1.1], "size": [0.44, 0.06, 0.4], "material": ["blue", "blue", "white"], "repeat": { "count": 19, "step": [0.511, 0, 0] }, "detail": "high" },
+      { "id": "plain", "shape": "box", "at": [0, 1.25, 0.98], "size": [9.64, 0.3, 0.3], "material": "blue", "detail": "low" },
+      { "id": "back", "shape": "box", "at": [-4.6, 1.37, 0.89], "size": [0.44, 0.36, 0.05], "material": ["blue", "blue", "white"], "repeat": { "count": 19, "step": [0.511, 0, 0] }, "detail": "high" }
+    ] },
+    { "id": "row3", "shape": "group", "parts": [
+      { "id": "seat", "shape": "box", "at": [-4.6, 1.62, 0.2], "size": [0.44, 0.06, 0.4], "material": ["blue", "blue", "white"], "repeat": { "count": 19, "step": [0.511, 0, 0] }, "detail": "high" },
+      { "id": "plain", "shape": "box", "at": [0, 1.7, 0.08], "size": [9.64, 0.3, 0.3], "material": "blue", "detail": "low" },
+      { "id": "back", "shape": "box", "at": [-4.6, 1.82, -0.01], "size": [0.44, 0.36, 0.05], "material": ["blue", "blue", "white"], "repeat": { "count": 19, "step": [0.511, 0, 0] }, "detail": "high" }
+    ] },
+    { "id": "row4", "shape": "group", "parts": [
+      { "id": "seat", "shape": "box", "at": [-4.6, 2.07, -0.7], "size": [0.44, 0.06, 0.4], "material": ["blue", "blue", "white"], "repeat": { "count": 19, "step": [0.511, 0, 0] }, "detail": "high" },
+      { "id": "plain", "shape": "box", "at": [0, 2.15, -0.82], "size": [9.64, 0.3, 0.3], "material": "blue", "detail": "low" },
+      { "id": "back", "shape": "box", "at": [-4.6, 2.27, -0.91], "size": [0.44, 0.36, 0.05], "material": ["blue", "blue", "white"], "repeat": { "count": 19, "step": [0.511, 0, 0] }, "detail": "high" }
+    ] },
+    { "id": "row5", "shape": "group", "parts": [
+      { "id": "seat", "shape": "box", "at": [-4.6, 2.52, -1.6], "size": [0.44, 0.06, 0.4], "material": ["blue", "blue", "white"], "repeat": { "count": 19, "step": [0.511, 0, 0] }, "detail": "high" },
+      { "id": "plain", "shape": "box", "at": [0, 2.6, -1.72], "size": [9.64, 0.3, 0.3], "material": "blue", "detail": "low" },
+      { "id": "back", "shape": "box", "at": [-4.6, 2.72, -1.81], "size": [0.44, 0.36, 0.05], "material": ["blue", "blue", "white"], "repeat": { "count": 19, "step": [0.511, 0, 0] }, "detail": "high" }
+    ] },
+    { "id": "row6", "shape": "group", "parts": [
+      { "id": "seat", "shape": "box", "at": [-4.6, 2.97, -2.5], "size": [0.44, 0.06, 0.4], "material": ["blue", "blue", "white"], "repeat": { "count": 19, "step": [0.511, 0, 0] }, "detail": "high" },
+      { "id": "plain", "shape": "box", "at": [0, 3.05, -2.62], "size": [9.64, 0.3, 0.3], "material": "blue", "detail": "low" },
+      { "id": "back", "shape": "box", "at": [-4.6, 3.17, -2.71], "size": [0.44, 0.36, 0.05], "material": ["blue", "blue", "white"], "repeat": { "count": 19, "step": [0.511, 0, 0] }, "detail": "high" }
+    ] },
+    { "id": "post", "shape": "tube", "radius": 0.09, "path": [[-4.8, 0, -3], [-4.8, 5.9, -3]], "material": "steel", "repeat": { "count": 4, "step": [3.2, 0, 0] }, "solid": true },
+    { "id": "roof", "shape": "box", "at": [0, 5.75, -0.3], "pitch": 0.12, "size": [10.4, 0.12, 6.2], "material": "red", "solid": true },
+    { "id": "strut", "shape": "tube", "radius": 0.05, "path": [[-4.8, 4.2, -3], [-4.8, 5.7, -0.6]], "material": "steel", "repeat": { "count": 4, "step": [3.2, 0, 0] } },
+    { "id": "rail", "shape": "tube", "radius": 0.03, "path": [[-5, 1.5, 2.5], [5, 1.5, 2.5]], "material": "steel", "solid": true },
+    { "id": "railPost", "shape": "tube", "radius": 0.03, "path": [[-5, 0, 2.6], [-5, 1.5, 2.5]], "material": "steel", "repeat": { "count": 6, "step": [2, 0, 0] } }
+  ]
+}

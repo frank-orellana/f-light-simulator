@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "roadTunnel",
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "concrete" },
+  "materials": {
+    "concrete": { "colour": "#a8a59d", "rough": 0.9 },
+    "white": { "colour": "#eceae4", "rough": 0.5 },
+    "red": { "colour": "#c8332b", "rough": 0.4 },
+    "lamp": { "colour": "#fff3cf", "rough": 0.3, "glow": 0.6 }
+  },
+  "parts": [
+    { "id": "arch", "shape": "plate", "at": [0, 0, 0], "outline": [[-4.7, 0], [-4.7, 3.2], [-3.1, 4.9], [3.1, 4.9], [4.7, 3.2], [4.7, 0], [4.2, 0], [4.2, 3], [2.9, 4.4], [-2.9, 4.4], [-4.2, 3], [-4.2, 0]], "thickness": 12, "material": "concrete" },
+    { "id": "portal", "shape": "plate", "at": [0, 0, 5.9], "outline": [[-4.982, 0], [-4.982, 3.45], [-3.286, 5.15], [3.286, 5.15], [4.982, 3.45], [4.982, 0], [4.2, 0], [4.2, 3], [2.9, 4.4], [-2.9, 4.4], [-4.2, 3], [-4.2, 0]], "thickness": 0.5, "material": "white", "mirror": "z" },
+    { "id": "stripe", "shape": "box", "at": [4.185, 0.5, -5.5], "size": [0.05, 0.5, 1], "material": ["red", "white"], "repeat": { "count": 12, "step": [0, 0, 1] }, "mirror": "x" },
+    { "id": "light", "shape": "box", "at": [0, 4.38, -4.5], "size": [0.5, 0.06, 1.4], "material": "lamp", "repeat": { "count": 4, "step": [0, 0, 3] } },
+    { "id": "wall", "shape": "box", "at": [4.45, 1.6, 0], "size": [0.5, 3.2, 12], "material": "concrete", "mirror": "x", "solid": true, "seen": "never", "detail": "high" },
+    { "id": "shoulder", "shape": "box", "at": [3.8, 3.95, 0], "roll": 0.82, "size": [2.2, 0.45, 12], "material": "concrete", "mirror": "x", "solid": true, "seen": "never", "detail": "high" },
+    { "id": "top", "shape": "box", "at": [0, 4.65, 0], "size": [6.2, 0.5, 12], "material": "concrete", "solid": true, "seen": "never", "detail": "high" }
+  ]
+}

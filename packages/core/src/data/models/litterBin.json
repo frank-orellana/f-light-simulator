@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "id": "litterBin",
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "concrete" },
+  "materials": {
+    "green": { "colour": "#3f8f4a", "rough": 0.5 },
+    "dark": { "colour": "#4a4d52", "rough": 0.6 }
+  },
+  "parts": [
+    { "id": "bin", "shape": "lathe", "at": [0, 0.06, 0], "profile": [[0.2, 0], [0.24, 0.7], [0.22, 0.7], [0.18, 0.02]], "material": "green", "solid": true },
+    { "id": "bottom", "shape": "cylinder", "at": [0, 0.08, 0], "radius": 0.19, "height": 0.03, "material": "dark" },
+    { "id": "lid", "shape": "cylinder", "at": [0, 0.93, 0], "radius": 0.27, "topRadius": 0.12, "height": 0.1, "material": "dark" },
+    { "id": "post", "shape": "tube", "radius": 0.015, "path": [[0.23, 0, 0], [0.23, 0.9, 0]], "material": "dark", "mirror": "x" }
+  ]
+}
