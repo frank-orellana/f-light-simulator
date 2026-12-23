@@ -14,7 +14,7 @@ import {
 } from '@f-light/core/profile';
 import {
   groundZoom, FLIGHT_DATA_FIELDS, FOV_RANGE, FOV_VIEWS, FPS_LIMITS, GRAPHICS_PRESETS, OSD_ITEMS, PLACED_OSD_ITEMS, RENDER_SCALES, SCENERY_DETAILS,
-  SEASONS, SHADOW_DETAILS, UNITS, VIDEO_QUALITIES, osdOpacity, presetOf, withPreset, type FlightDataField, type FovView,
+  GOGGLES_VIEWS, SEASONS, SHADOW_DETAILS, UNITS, VIDEO_QUALITIES, osdOpacity, presetOf, withPreset, type FlightDataField, type FovView,
   type GraphicsSettings, type OsdItem, type OsdSettings, type PlacedOsdItem, type RenderScale,
 } from '@f-light/core/settings';
 import { languages, signedDegrees, t } from '../i18n';
@@ -430,6 +430,12 @@ async function importFile(e: Event) {
               <div class="rl"><b>{{ t.graphics.season }}</b></div>
               <div class="seg ctl wide" role="group" :aria-label="t.graphics.season">
                 <button v-for="v in SEASONS" :key="v" :aria-pressed="profile.graphics.season === v" @click="setGraphics({ season: v })">{{ t.graphics.seasons[v] }}</button>
+              </div>
+            </div>
+            <div class="row">
+              <div class="rl"><b>{{ t.graphics.goggles }}</b><span class="hp">{{ t.graphics.gogglesNote }}</span></div>
+              <div class="seg ctl wide" role="group" :aria-label="t.graphics.goggles">
+                <button v-for="v in GOGGLES_VIEWS" :key="v" :aria-pressed="profile.graphics.goggles === v" @click="setGraphics({ goggles: v })">{{ t.graphics.gogglesViews[v] }}</button>
               </div>
             </div>
           </section>

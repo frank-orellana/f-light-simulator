@@ -116,8 +116,10 @@ the aircraft approaches, and some POIs ship with the app.
    has some, and everything fades into haze from 6 km. Plain land and sea colours.
    The physics stands on the tiles shown: the renderer hands them to `FieldMap.world`
    (core `WorldGround`), whose sea counts as water. Where no tile is shown, the edge of the
-   map's terrain carries on. At Marshfield the two meet within 0.4 m on average (2.7 m at
-   worst). A tile turning into its children can still shift the ground slightly.
+   map's terrain carries on. At Marshfield the two were measured apart by 0.4 m on average
+   (2.7 m at worst): the tiles ease into the terrain's edge over 250 m (`EDGE_BLEND`), and the
+   physics stands on the eased tiles. A tile turning into its children can still shift the
+   ground slightly.
    The views following the aircraft may fly as far as the world terrain is baked
    (`FieldMap.worldReach`, 10 km at Marshfield, which geodata's
    `pnpm world-terrain KGHG` bakes); the RC view keeps its line-of-sight limit. Not yet: a floating origin for the

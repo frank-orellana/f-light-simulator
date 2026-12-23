@@ -15,7 +15,7 @@ test('profiles saved before graphics and OSD settings get the defaults', () => {
 test('valid settings are kept', () => {
   const graphics = {
     renderScale: 0.5, antialias: false, fpsLimit: 30, fov: { ground: 0, cockpit: -5, chase: 10 },
-    radioVideo: 'high', scenery: 'low', shadows: 'all', season: 'autumn', autoPreset: false,
+    radioVideo: 'high', scenery: 'low', shadows: 'all', season: 'autumn', goggles: 'stereo', autoPreset: false,
   };
   const osd = {
     units: 'knots',
@@ -33,7 +33,7 @@ test('valid settings are kept', () => {
 });
 
 test('invalid or partial settings fall back field by field', () => {
-  const g = normalizeGraphics({ renderScale: 2, antialias: 'yes', fpsLimit: 45, fov: { cockpit: 99, chase: 'x' } });
+  const g = normalizeGraphics({ renderScale: 2, antialias: 'yes', fpsLimit: 45, fov: { cockpit: 99, chase: 'x' }, goggles: 'vr' });
   assert.deepEqual(g, { ...defaultGraphics(), fov: { ground: 0, cockpit: FOV_RANGE, chase: 0 }, autoPreset: false });
 
   const o = normalizeOsd({
@@ -72,11 +72,17 @@ test('graphics presets are read from the values, and only an automatic one is lo
   assert.equal(g.autoPreset, true);
   assert.equal(presetOf({ ...g, antialias: false, radioVideo: 'low', scenery: 'low', shadows: 'off' }), 'low');
   assert.equal(presetOf({ ...g, season: 'autumn' }), 'medium'); // taste, not speed
+  assert.equal(presetOf({ ...g, goggles: 'duplicate' }), 'medium'); // the player's hardware
   assert.equal(presetOf({ ...g, antialias: false }), 'custom');
   assert.equal(presetOf({ ...g, renderScale: 0.5 }), 'custom');
   assert.equal(lowerPreset(withPreset(g, 'high', true)), 'medium');
   assert.equal(lowerPreset(withPreset(g, 'low', true)), null);
   assert.equal(lowerPreset({ ...g, renderScale: 0.5 }), null);
+  // Ultra supersamples, which only it does: High is not mistaken for it, nor it for High.
+  assert.equal(PRESETS.ultra.renderScale, 1.5);
+  assert.equal(presetOf(withPreset(g, 'ultra', false)), 'ultra');
+  assert.equal(normalizeGraphics(withPreset(g, 'ultra', false)).renderScale, 1.5);
+  assert.equal(lowerPreset(withPreset(g, 'ultra', true)), 'high');
   // The player's own settings from before presets are never changed automatically.
   assert.equal(normalizeGraphics({ renderScale: 1 }).autoPreset, false);
   assert.equal(normalizeGraphics(undefined).autoPreset, true);

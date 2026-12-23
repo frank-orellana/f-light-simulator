@@ -8,10 +8,10 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       - [ ] The ground up close, the weakest part of every picture: the photo is blurred at a few
         metres. Detail textures by land cover (grass, soil, asphalt) mixed in near the eye.
       - [ ] Sharper ground photos where the source has them (USGS NAIP: 0.6 m a pixel).
-      - [ ] Larger tree pictures (`sprigs`, `billboards`), and trees cast shadows past 1.2 km.
+      - [ ] Larger tree pictures (`sprigs`, `billboards`).
       - [ ] Grass and bushes near the runway.
       - [ ] Buildings: windows, doors and roof shapes near the eye.
-      - [ ] Water that reflects the sky; ambient occlusion; supersampling (a 1.5× resolution).
+      - [ ] Water that reflects the sky.
       - [ ] Aircraft models with finer textures.
 - [ ] In-game menu follow-ups (the implemented menu and Settings are in DONE.md):
       - [ ] The remaining choices in the design README under "Built differently from the
@@ -53,6 +53,5 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
 - [ ] Multiple monitors, for professional simulator setups: in the Electron desktop app (one
       window per monitor; see Multiple simultaneous views in DECISIONS.md).
 - [ ] VR headsets (e.g. Quest 3), like Assetto Corsa's OpenVR support; WebXR in the browser.
-- [ ] FPV goggles, split screen (Multiple simultaneous views in DECISIONS.md):
-      - [ ] Duplicated image (the default).
-      - [ ] Stereoscopic, with two camera viewports.
+- [ ] FPV goggles (Settings > Graphics; the two views are in): the OSD and the menus are drawn
+      once across the whole screen; draw them in each half.

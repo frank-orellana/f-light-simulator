@@ -46,6 +46,8 @@ import { buildCabin, type Cabin } from './cabin';
 import { isMovingPart, moveParts, PROP_DISC, type MovingModel } from './movingParts';
 import { mergeStillParts } from './stillParts';
 import { createGhost } from './ghost';
+import { createGoggles } from './goggles';
+import { createAmbientOcclusion } from './ambientOcclusion';
 import { buildHeli, type HeliModel } from './heli';
 import { createRemoteGlow } from './xrGlow';
 import { createTrainingVisuals, HIGHLIGHTED_PARTS } from './training';
@@ -168,12 +170,17 @@ export interface Renderer {
   stop(): void;
 }
 
+/** The longest side supersampling draws, pixels: 4K screens are already sharp, and memory runs out. */
+const SUPERSAMPLED_SIDE = 4096;
 /**
  * Canvas pixels per CSS pixel. 'auto' draws one pixel per CSS pixel, as before these
- * settings existed; a percentage is of the screen's native (device) resolution.
+ * settings existed; a percentage is of the screen's native (device) resolution. Above 100%
+ * (supersampling) no finer than SUPERSAMPLED_SIDE along longSide (CSS pixels), never coarser than native.
  */
-export function pixelRatio(scale: RenderScale, devicePixelRatio = window.devicePixelRatio || 1) {
-  return scale === 'auto' ? 1 : scale * devicePixelRatio;
+export function pixelRatio(scale: RenderScale, devicePixelRatio = window.devicePixelRatio || 1, longSide = 0) {
+  if (scale === 'auto') return 1;
+  if (scale <= 1 || !longSide) return scale * devicePixelRatio;
+  return Math.max(devicePixelRatio, Math.min(scale * devicePixelRatio, SUPERSAMPLED_SIDE / longSide));
 }
 
 // Floating-origin transforms get a new update flag for every bind, even for consecutive
@@ -539,6 +546,8 @@ export function startRenderer(
   }
 
   const main = createCameraRig(scene, plane, () => current);
+  const goggles = createGoggles(scene, main.camera);
+  const occlusion = createAmbientOcclusion(scene, main.camera);
   // Immersive VR: the headset's camera rides on a seat placed for the view (cameras.ts).
   let vr: WebXRCamera | null = null;
   let vrSession: WebXRSessionManager | null = null;
@@ -669,21 +678,26 @@ export function startRenderer(
   const raceGround = (x: number, z: number) => (fieldMap ? heightAt(fieldMap, x, z) : 0);
   let race = createRaceVisuals(scene, main.camera, trainingQuality, raceGround);
   /**
-   * What casts the scenery's kept shadows (sceneryShade.ts): the field's houses and trees, and a
-   * race's gates, which stand still as they do. Its version changes with either.
+   * What casts the scenery's kept shadows (sceneryShade.ts): the field's houses and trees, a
+   * race's gates, which stand still as they do, and the streamed world's trees and buildings.
+   * Its version changes with any of them (a world tile built or dropped).
    */
-  let shadeField = NaN, shadeRace = NaN, shadeVersion = 0;
+  let shadeField = NaN, shadeRace = NaN, shadeTrees = NaN, shadeBuildings = NaN, shadeVersion = 0;
   const NO_CASTERS: Casters = { trees: [], buildings: [] };
   const withGates = {
     casters(x: number, z: number): Casters {
       const own = field?.casters(x, z) ?? NO_CASTERS;
-      return race.casters.length ? { trees: own.trees, buildings: [...own.buildings, ...race.casters] } : own;
+      const farTrees = worldTrees.casters(), farBuildings = worldBuildings.casters();
+      if (!race.casters.length && !farTrees.length && !farBuildings.length) return own;
+      return { trees: farTrees.length ? [...own.trees, ...farTrees] : own.trees, buildings: [...own.buildings, ...race.casters, ...farBuildings] };
     },
     get version() {
       const f = field?.version ?? -1;
-      if (f !== shadeField || race.version !== shadeRace) {
+      if (f !== shadeField || race.version !== shadeRace || worldTrees.version !== shadeTrees || worldBuildings.version !== shadeBuildings) {
         shadeField = f;
         shadeRace = race.version;
+        shadeTrees = worldTrees.version;
+        shadeBuildings = worldBuildings.version;
         shadeVersion++;
       }
       return shadeVersion;
@@ -720,7 +734,9 @@ export function startRenderer(
     lastFrame = now;
 
     // Also follows window resizes and moves to a screen with another pixel density.
-    const level = 1 / pixelRatio(graphics.renderScale);
+    // The canvas's size only when supersampling: reading it can cost a layout.
+    const long = graphics.renderScale !== 'auto' && graphics.renderScale > 1 ? Math.max(canvas.clientWidth, canvas.clientHeight) : 0;
+    const level = 1 / pixelRatio(graphics.renderScale, undefined, long);
     if (engine.getHardwareScalingLevel() !== level) engine.setHardwareScalingLevel(level);
 
     if (fieldMap && graphics.scenery !== scenery) setMap(fieldMap);
@@ -831,7 +847,11 @@ export function startRenderer(
     }
     training?.update(trainingMarkers, trainingCallout, dt, trainingTag, vr ? vrEye : null);
     race.update(dt);
-    radio.update(vr ? null : getRadioScreen(), canvas, dt, graphics.fov, graphics.radioVideo);
+    // FPV goggles (goggles.ts), not in VR nor the free camera; the radio's pass off with them, as in VR.
+    const gogglesView = vr || freeCamActive ? 'off' : graphics.goggles;
+    radio.update(vr || gogglesView !== 'off' ? null : getRadioScreen(), canvas, dt, graphics.fov, graphics.radioVideo);
+    goggles.update(gogglesView);
+    occlusion.update(graphics.scenery === 'ultra' && !vr && !freeCamActive && graphics.goggles === 'off');
     scene.render();
     warm ||= scene.isReady();
     cost.cpu = performance.now() - now;
@@ -996,6 +1016,8 @@ export function startRenderer(
       worldBuildings.dispose();
       worldAeroways.dispose();
       world.dispose();
+      goggles.dispose();
+      occlusion.dispose();
       engine.dispose();
     },
   };

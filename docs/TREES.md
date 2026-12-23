@@ -27,7 +27,7 @@ history.
 | Draw | `render/vegetation.ts` `planter` | Near clusters, crossed billboards, impostors (below). Thin instances in tiles of 125, 250 and 500 m. |
 | Cull | `field.ts` `update` | Tiles past their level's reach from both the camera and the aircraft are disabled; levels hand over with a dither fade. |
 | Season | `Field.setSeason` | Swaps the instance colour buffer (summer, autumn). |
-| Shadows | `sceneryShade.ts` | Only the billboards cast (alpha tested), into two maps round the camera, 300 m and 1250 m (coarser), each drawn once and kept until the camera has moved 60 or 125 m or the trees change. A third, to 3 km, has the buildings only. |
+| Shadows | `sceneryShade.ts` | Only the billboards cast (alpha tested), into two maps round the camera, 300 m and 1250 m (coarser), each drawn once and kept until the camera has moved 60 or 125 m or the trees change. A third, to 3 km, has the buildings only (on Ultra the trees too). The streamed world's trees cast on High and Ultra, from two crossed quads per kind cut from the impostor (`createWorldTreeCasters`). |
 | Scene | `scene.ts` | Large-world rendering (floating origin, 64-bit matrices); linear fog from 6 to 11.5 km, far beyond the trees. |
 | Physics | core `trees.ts` `treeGrid` | The trunk, limbs and leaf clusters as drawn near (see What is solid). Every tree is solid on every device. |
 

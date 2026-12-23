@@ -15,7 +15,7 @@ import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { Scene } from '@babylonjs/core/scene';
 import { applyPoiFlatten, type FieldMap } from '@f-light/core/map';
 import { FLAT, rtinFor } from '@f-light/core/rtin';
-import { decodeTerrain, terrainReach, type TerrainChunk } from '@f-light/core/terrain';
+import { decodeTerrain, terrainHeight, terrainReach, type TerrainChunk } from '@f-light/core/terrain';
 import {
   ancestorTile, COARSE_ZOOMS, MAX_TERRAIN_ZOOM, TILE_K, sampleSubChunk, tileName, tileRect, tilesAround, WORLD_TILES, type TileChoice, type TileKey,
 } from '@f-light/core/worldTiles';
@@ -38,6 +38,11 @@ const KEEP_IMAGERY = 200;
 const BASE_PX = 2048;
 /** On Ultra the ground (its shape and its photo) is as fine this many times farther away. */
 const ULTRA_SPLIT = 1.6;
+/**
+ * Beside a map's own terrain the tiles' ground eases into its edge over this many metres: the
+ * two are measured apart and met with a step (up to 2.7 m at Marshfield).
+ */
+const EDGE_BLEND = 250;
 
 interface Loaded {
   tile: TileKey;
@@ -91,6 +96,22 @@ function tileMesh(scene: Scene, material: StandardMaterial, map: FieldMap, tile:
       for (let c = 0; c < size; c++) {
         const idx = rw * size + c;
         meshHeights[idx] = applyPoiFlatten(paddedPois, r.x0 + c * dx, z, heights[idx] - base) + base;
+      }
+    }
+  }
+  // Eased into the map's terrain (EDGE_BLEND). Only on the tiles that load (to z15): finer ones
+  // are cut from those, so they have it already, and the physics stands on the same ground.
+  const terrain = map.terrain;
+  if (terrain && skip > 0 && tile.z <= MAX_TERRAIN_ZOOM && r.x0 < skip + EDGE_BLEND && r.x1 > -skip - EDGE_BLEND
+    && r.z0 < skip + EDGE_BLEND && r.z1 > -skip - EDGE_BLEND) {
+    const from = meshHeights, edge = skip - 0.01;
+    meshHeights = new Float32Array(size * size);
+    for (let rw = 0; rw < size; rw++) {
+      const z = r.z0 + rw * dz, ez = Math.min(edge, Math.max(-edge, z));
+      for (let c = 0; c < size; c++) {
+        const x = r.x0 + c * dx, ex = Math.min(edge, Math.max(-edge, x)), idx = rw * size + c;
+        const t = Math.min(1, Math.hypot(x - ex, z - ez) / EDGE_BLEND), keep = t * t * (3 - 2 * t);
+        meshHeights[idx] = keep === 1 ? from[idx] : from[idx] + (terrainHeight(terrain, ex, ez) + base - from[idx]) * (1 - keep);
       }
     }
   }

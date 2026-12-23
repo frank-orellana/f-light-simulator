@@ -4,7 +4,7 @@
 // anew every frame, these shadows took a third of the frame on the High preset. The
 // aircraft's shadow, the one that moves, has its own small map every frame (sun.ts).
 // There are three maps (TIERS), each wider and coarser than the one before, which fades into
-// it. The last has the buildings only: they are few triangles, and trees many, cut out.
+// it. The last has the buildings only (on Ultra the trees too): they are few triangles, and trees many, cut out.
 // Nothing is made beforehand and nothing is known of what casts: whatever trees and scenery
 // the field has are drawn, so new kinds need nothing here. What changes the casters must say
 // so (the version given to update).
@@ -257,10 +257,13 @@ function createTier(scene: Scene, sun: DirectionalLight, { reach, step, size: wa
 
 /**
  * The scenery's shadows from this sun, until disposed of. Mark materials dirty after either.
- * sharp: the nearest map twice as fine (Ultra).
+ * sharp: the nearest map twice as fine, and trees in the last too, so they cast past the
+ * second's 1.25 km (Ultra).
  */
 export function createSceneryShade(scene: Scene, sun: DirectionalLight, sharp: boolean) {
-  const tiers = TIERS.map((tier, i) => createTier(scene, sun, sharp && i === 0 ? { ...tier, size: 2 * tier.size } : tier));
+  const last = TIERS.length - 1;
+  const tiers = TIERS.map((tier, i) => createTier(scene, sun, !sharp ? tier
+    : i === 0 ? { ...tier, size: 2 * tier.size } : i === last ? { ...tier, trees: true } : tier));
   shades.set(scene, {
     tiers: tiers.map((tier) => tier.shade), origin: new Vector3(), matrices: tiers.map(() => new Matrix()), stamp: undefined,
   });

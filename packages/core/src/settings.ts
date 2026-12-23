@@ -3,9 +3,12 @@
 
 import { AIRCRAFT_CATEGORIES, type AircraftCategory } from './aircraft.ts';
 
-/** Render resolution as a fraction of the screen's; 'auto' lets the renderer choose. */
-export type RenderScale = 'auto' | 0.5 | 0.75 | 1;
-export const RENDER_SCALES: RenderScale[] = ['auto', 0.5, 0.75, 1];
+/**
+ * Render resolution as a fraction of the screen's; 'auto' lets the renderer choose. Above 1
+ * it is supersampling: drawn finer than the screen and scaled down, smoother edges (Ultra).
+ */
+export type RenderScale = 'auto' | 0.5 | 0.75 | 1 | 1.5;
+export const RENDER_SCALES: RenderScale[] = ['auto', 0.5, 0.75, 1, 1.5];
 
 /** Frames drawn per second at most; 0 = no limit. Physics runs at its fixed rate regardless. */
 export type FpsLimit = 0 | 30 | 60;
@@ -38,6 +41,14 @@ export const SHADOW_DETAILS: ShadowDetail[] = ['off', 'aircraft', 'all'];
 export type Season = 'summer' | 'autumn';
 export const SEASONS: Season[] = ['summer', 'autumn'];
 
+/**
+ * For FPV goggles or a phone headset fed this screen (HDMI, or a phone in a headset): the view
+ * drawn twice side by side, the same image (duplicate) or one for each eye (stereo). Not in
+ * WebXR, which has its own two views. See render/goggles.ts.
+ */
+export type GogglesView = 'off' | 'duplicate' | 'stereo';
+export const GOGGLES_VIEWS: GogglesView[] = ['off', 'duplicate', 'stereo'];
+
 export interface GraphicsSettings {
   renderScale: RenderScale;
   antialias: boolean;
@@ -48,6 +59,7 @@ export interface GraphicsSettings {
   scenery: SceneryDetail;
   shadows: ShadowDetail;
   season: Season;
+  goggles: GogglesView;
   /**
    * The game chose the preset (see presetOf) and may lower it if the game runs slowly.
    * False once the player changes any graphics setting.
@@ -58,7 +70,8 @@ export interface GraphicsSettings {
 /**
  * Graphics presets: the settings that trade looks for speed. The frame-rate limit (battery)
  * and the field of view (taste) are the player's and are left alone. More settings join
- * the presets as the graphics grow (texture quality). The season is taste too.
+ * the presets as the graphics grow (texture quality). The season is taste too, and the
+ * goggles the player's hardware.
  * Ultra is for strong graphics cards, and only ever the player's choice: no device starts on it.
  */
 export const GRAPHICS_PRESETS = ['low', 'medium', 'high', 'ultra'] as const;
@@ -68,7 +81,7 @@ export const PRESETS: Record<GraphicsPreset, PresetValues> = {
   low: { renderScale: 'auto', antialias: false, radioVideo: 'low', scenery: 'low', shadows: 'off' },
   medium: { renderScale: 'auto', antialias: true, radioVideo: 'medium', scenery: 'medium', shadows: 'aircraft' },
   high: { renderScale: 1, antialias: true, radioVideo: 'high', scenery: 'high', shadows: 'all' },
-  ultra: { renderScale: 1, antialias: true, radioVideo: 'high', scenery: 'ultra', shadows: 'all' },
+  ultra: { renderScale: 1.5, antialias: true, radioVideo: 'high', scenery: 'ultra', shadows: 'all' },
 };
 
 /** The preset these settings match, or custom when the player changed any of its values. */
@@ -184,7 +197,7 @@ export interface OsdSettings {
 
 /** Medium until the web app guesses better for the device; see platform/device.ts. */
 export const defaultGraphics = (): GraphicsSettings => ({
-  ...PRESETS.medium, season: 'summer', fpsLimit: 0, fov: { ground: 0, cockpit: 0, chase: 0 }, autoPreset: true,
+  ...PRESETS.medium, season: 'summer', goggles: 'off', fpsLimit: 0, fov: { ground: 0, cockpit: 0, chase: 0 }, autoPreset: true,
 });
 
 let frameRateByDefault = false;
@@ -241,6 +254,7 @@ export function normalizeGraphics(saved: unknown): GraphicsSettings {
     scenery,
     shadows,
     season: oneOf(s.season, SEASONS, d.season),
+    goggles: oneOf(s.goggles, GOGGLES_VIEWS, d.goggles),
     // Settings saved before presets existed were the player's own: leave them alone.
     autoPreset: bool(s.autoPreset, saved === undefined),
   };

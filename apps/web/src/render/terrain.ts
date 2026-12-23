@@ -14,6 +14,12 @@ import { terrainHeight, terrainReach, type Terrain } from '@f-light/core/terrain
 const BLOCK = 4;
 /** How far skirts hang below the edge, m: more than neighbouring chunks can disagree. */
 const SKIRT = 6;
+/**
+ * Where the edge is at the terrain's lowest (the sea, on a coast), m: no neighbour can be lower
+ * there, so this covers the hairline gaps between chunks. Within the 5 cm the ground's colour
+ * counts as sea (groundMaterial.ts): a deeper skirt is grass, and showed through as faint lines.
+ */
+const SHALLOW_SKIRT = 0.04;
 
 /**
  * A mesh being built: vertices with the terrain's normals, and triangles. Vertices are kept
@@ -24,7 +30,8 @@ class Builder {
   readonly positions: number[] = [];
   readonly normals: number[] = [];
   readonly indices: number[] = [];
-  constructor(private readonly terrain: Terrain, private readonly x0: number, private readonly z0: number) {}
+  /** lowest: the terrain's lowest height (SHALLOW_SKIRT). */
+  constructor(private readonly terrain: Terrain, private readonly x0: number, private readonly z0: number, private readonly lowest: number) {}
 
   /** A vertex at x, y, z (map axes); e: how far apart to sample the slope (the chunk's spacing). */
   vertex(x: number, y: number, z: number, e: number) {
@@ -62,11 +69,17 @@ class Builder {
     }
   }
 
-  /** A skirt below the edge between vertices i and j, both faces: seen from either side. */
+  /**
+   * A skirt below the edge between vertices i and j, both faces: seen from either side. Shallow
+   * where the whole edge is at the terrain's lowest: the mesh's edges are straight, and no
+   * vertex of a neighbour is lower.
+   */
   private skirt(i: number, j: number, spacing: number) {
     const p = this.positions;
-    const li = this.vertex(p[3 * i] + this.x0, p[3 * i + 1] - SKIRT, p[3 * i + 2] + this.z0, spacing);
-    const lj = this.vertex(p[3 * j] + this.x0, p[3 * j + 1] - SKIRT, p[3 * j + 2] + this.z0, spacing);
+    const low = (k: number) => p[3 * k + 1] <= this.lowest + 1e-3;
+    const depth = low(i) && low(j) ? SHALLOW_SKIRT : SKIRT;
+    const li = this.vertex(p[3 * i] + this.x0, p[3 * i + 1] - depth, p[3 * i + 2] + this.z0, spacing);
+    const lj = this.vertex(p[3 * j] + this.x0, p[3 * j + 1] - depth, p[3 * j + 2] + this.z0, spacing);
     this.indices.push(i, li, j, j, li, lj, i, j, li, j, lj, li);
   }
 
@@ -86,9 +99,11 @@ class Builder {
 export function terrainMeshes(scene: Scene, terrain: Terrain, material: Material): Mesh[] {
   const reach = terrainReach(terrain), meshes: Mesh[] = [];
   const tolerance = FLAT + terrain.step; // the file's rounding
+  let lowest = Infinity;
+  for (const { heights } of terrain.chunks) for (const h of heights) if (h < lowest) lowest = h;
   for (let bj = 0; bj < terrain.count; bj += BLOCK) {
     for (let bi = 0; bi < terrain.count; bi += BLOCK) {
-      const block = new Builder(terrain, -reach + (bi + BLOCK / 2) * terrain.chunk, -reach + (bj + BLOCK / 2) * terrain.chunk);
+      const block = new Builder(terrain, -reach + (bi + BLOCK / 2) * terrain.chunk, -reach + (bj + BLOCK / 2) * terrain.chunk, lowest);
       for (let cj = bj; cj < Math.min(terrain.count, bj + BLOCK); cj++) {
         for (let ci = bi; ci < Math.min(terrain.count, bi + BLOCK); ci++) {
           block.chunk(ci, cj, -reach + ci * terrain.chunk, -reach + cj * terrain.chunk, tolerance);
