@@ -16,7 +16,8 @@ behind the same interface (see "Other models" below).
   a product page. No aerodynamic tables to invent. A few numbers give a flyable aircraft;
   more numbers refine it.
 - **Portable and cheap.** Plain TypeScript in `packages/core`: no DOM, no allocations per
-  step, a few hundred force evaluations per step at 240 Hz even on old phones.
+  step, a few hundred force evaluations per step at 240 Hz even on old phones. `pnpm alloc`
+  measures the bytes per step of each aircraft (opt-in, too noisy for CI).
 - **Testable.** Each part has unit tests. Whole-aircraft behaviour is checked against cases
   stored as data files, so a port to another language can run the same checks.
 

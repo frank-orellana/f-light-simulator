@@ -472,6 +472,40 @@
       ],
       "examples": ["flight", "ground --seconds 8", "flight --submissions"]
     },
+    "alloc": {
+      "summary": "Reports the bytes the flight step allocates per step, and its time, for each flyable aircraft.",
+      "details": "Opt-in check of FLIGHT_MODEL.md's goal that the step allocates nothing (too noisy for CI). Runs the core flight models in Node with --expose-gc, in blocks between garbage collections. Compare before and after a change.",
+      "category": "perf",
+      "runnable": true,
+      "supportsArgs": true,
+      "params": [
+        {
+          "name": "--aircraft <id>",
+          "description": "One aircraft instead of every flyable one.",
+          "example": "--aircraft whoop"
+        },
+        {
+          "name": "--wind <off | light | gusty>",
+          "description": "Flies in the wind setting's air.",
+          "default": "off"
+        },
+        {
+          "name": "--field",
+          "description": "Over the town airfield's ground instead of flat ground."
+        },
+        {
+          "name": "--steps <n>",
+          "description": "Steps measured per aircraft.",
+          "default": "24000"
+        },
+        {
+          "name": "--max <bytes>",
+          "description": "Fails if any aircraft allocates more bytes per step.",
+          "example": "--max 64"
+        }
+      ],
+      "examples": ["--aircraft cadet", "--wind gusty --field", "--max 64"]
+    },
     "stats": {
       "summary": "Prints a one-page telemetry report of frame rates, aircraft load times, errors, and controller usage.",
       "details": "Reads the local dev D1 SQLite database by default, or production when --remote is passed.",
