@@ -15,7 +15,7 @@ import type { AssistLevel } from './assist.ts';
 import { contactForces, contactResult, resetContactResult, stepWaterCrash, suspension, type Contact, type Suspension } from './contacts.ts';
 import { airborneState, movingParts, parkedState, type AircraftState, type FlightModel, type RotorState, type SpawnOptions } from './flightModel.ts';
 import { flownRates, FULL_THROWS, shapeStick, type Controls, type StickRates } from './input.ts';
-import { addScaled, crossInto, dot, rotateInto, setVec, unrotateInto, vec3, type Vec3 } from './math.ts';
+import { addScaled, crossInto, dot, magnitude, rotateInto, setVec, unrotateInto, vec3, type Vec3 } from './math.ts';
 import { EMPTY_CELL, FULL_CELL, type BatterySpec, type PowerState } from './propulsion.ts';
 import { integrate, type Body } from './rigidBody.ts';
 import type { World } from './world.ts';
@@ -244,7 +244,7 @@ export function hoverPower(spec: HeliSpec, mass: number, density: number, skidHe
   const height = skidHeight + spec.skids.height + rotor.hub[1];
   const ground = Number.isFinite(height) ? groundEffect(height, rotor.radius) : 1;
   const main = trimRotor(rotor, omega, mass * G / (1 - DOWNLOAD), 0, 0, density, ground);
-  const arm = Math.hypot(tail.at[0], tail.at[2]);
+  const arm = magnitude(tail.at[0], tail.at[2]);
   const anti = trimRotor(tail, omega * tail.gear, main.torque / arm, 0, 0, density);
   return {
     power: (main.power + anti.power) / (1 - spec.drive.losses),
@@ -416,8 +416,8 @@ export class Helicopter implements FlightModel {
     const thrustSlope = (a.loads.thrust - trim.main.loads.thrust) / (a.pitch - trim.collective || 1e-6);
     this.hover = { collective: trim.collective, tail: trim.tailPitch, torque: trim.main.torque, thrustSlope };
     // Moment per rad of disc tilt: the hub's spring and the thrust's lever at a hover.
-    const tilt = rotor.stiffness + mass * G * Math.hypot(rotor.hub[1], 0);
-    const arm = Math.hypot(tail.at[0], tail.at[2]);
+    const tilt = rotor.stiffness + mass * G * magnitude(rotor.hub[1], 0);
+    const arm = magnitude(tail.at[0], tail.at[2]);
     const tailSlope = trimRotor(tail, omega * tail.gear, trim.tail.loads.thrust + 0.05 * mass * G, 0, 0, SEA_LEVEL);
     const yaw = arm * (tailSlope.loads.thrust - trim.tail.loads.thrust) / (tailSlope.pitch - trim.tailPitch || 1e-6);
     this.authority = [tilt / spec.inertia[2], tilt / spec.inertia[0], yaw / spec.inertia[1]];
@@ -516,7 +516,7 @@ export class Helicopter implements FlightModel {
     crossInto(local, s.rates, rotor.hub);
     addScaled(local, vb, 1);
     setVec(n, this.discRoll, 1, this.discPitch);
-    const norm = Math.hypot(n[0], n[1], n[2]);
+    const norm = magnitude(n[0], n[1], n[2]);
     n[0] /= norm; n[1] /= norm; n[2] /= norm;
     const climb = dot(local, n);
     const edgewise = Math.sqrt(Math.max(0, dot(local, local) - climb * climb));
@@ -556,7 +556,7 @@ export class Helicopter implements FlightModel {
     crossInto(local, s.rates, tail.at);
     addScaled(local, vb, 1);
     const tailClimb = side * local[0];
-    const tailEdge = Math.hypot(local[1], local[2]);
+    const tailEdge = magnitude(local[1], local[2]);
     const tailOmega = this.omega * tail.gear;
     const tl = rotorLoads(tail, tailOmega, this.tailPitch, tailClimb, tailEdge, this.tailInduced, rho, this.tailLoads);
     const tailTarget = inducedVelocity(tl.thrust, tailClimb, tailEdge, rho, discArea(tail));
@@ -589,7 +589,7 @@ export class Helicopter implements FlightModel {
     const tip = Math.max(1, this.omega * rotor.radius);
     const mu = edgewise / tip, lambda = (climb + this.induced) / tip;
     const blowback = Math.min(Math.PI / 2, Math.max(0, 2 * mu * (4 / 3 * this.collective - lambda) / Math.max(0.2, 1 - mu * mu / 2)));
-    const plane = Math.hypot(vb[0], vb[2]) || 1;
+    const plane = magnitude(vb[0], vb[2]) || 1;
     const wantPitch = -control.pitch * rotor.cyclic - blowback * vb[2] / plane;
     const wantRoll = control.roll * rotor.cyclic - blowback * vb[0] / plane;
     const lag = 16 / (rotor.lock * Math.max(this.omega, 0.2 * this.omega100));
@@ -597,7 +597,7 @@ export class Helicopter implements FlightModel {
     this.discPitch += (wantPitch - this.discPitch) * k - s.rates[0] * dt;
     this.discRoll += (wantRoll - this.discRoll) * k + s.rates[2] * dt;
     const stop = rotor.flapStop;
-    if (stop !== undefined && Math.hypot(this.discPitch, this.discRoll) > stop && !s.onGround) s.crashed = true;
+    if (stop !== undefined && magnitude(this.discPitch, this.discRoll) > stop && !s.onGround) s.crashed = true;
 
     // Fuselage drag, and the tail's surfaces (lift through their angle, flat plates past the stall).
     const half = 0.5 * rho;
@@ -644,7 +644,7 @@ export class Helicopter implements FlightModel {
     crossInto(local, this.state.rates, s.at);
     addScaled(local, this.airspeed, 1);
     const across = local[axis];
-    const along = Math.hypot(local[0], local[1], local[2]) ** 2 - across * across;
+    const along = magnitude(local[0], local[1], local[2]) ** 2 - across * across;
     const normal = -half * s.area * across * (SURFACE_SLOPE * Math.sqrt(Math.max(0, along)) + 1.2 * Math.abs(across));
     setVec(f, 0, 0, 0);
     f[axis] = normal;
@@ -741,7 +741,7 @@ export class Helicopter implements FlightModel {
       if (mode.cyclic === 'attitude') {
         let tiltRoll = c.roll * mode.angle, tiltPitch = c.pitch * mode.angle;
         if (mode.hold) {
-          const h = Math.hypot(forward[0], forward[2]) || 1;
+          const h = magnitude(forward[0], forward[2]) || 1;
           const vf = (s.velocity[0] * forward[0] + s.velocity[2] * forward[2]) / h;
           const vr = (s.velocity[0] * forward[2] - s.velocity[2] * forward[0]) / h;
           const d = this.drift;

@@ -10,7 +10,7 @@ import {
 import { airborneState, movingParts, parkedState, type AircraftState, type FlightModel, type SpawnOptions } from './flightModel.ts';
 import { flownRates, FULL_THROWS, shapeStick, type Controls, type StickRates } from './input.ts';
 import {
-  addScaled, crossInto, dot, rotateInto, setVec, unrotateInto, vec3, type Vec3,
+  addScaled, crossInto, dot, magnitude, rotateInto, setVec, unrotateInto, vec3, type Vec3,
 } from './math.ts';
 import { mix, surfaces, type MixerSpec, type SurfaceName } from './mixer.ts';
 import {
@@ -412,7 +412,7 @@ export class ComponentAirplane implements FlightModel {
     rotateInto(worldForce, q, force);
     worldForce[1] -= this.spec.mass * G;
 
-    const groundSpeed = Math.hypot(s.velocity[0], s.velocity[2]);
+    const groundSpeed = magnitude(s.velocity[0], s.velocity[2]);
     const steer = c.yaw * Math.atan(this.wheelbase / Math.max(4, groundSpeed));
     // Wheel braking: the brake control (aux) at any throttle, as much as it is pulled; at idle,
     // the automatic brakes (autoBrake), or full forward elevator as an old trick for sport/acro.

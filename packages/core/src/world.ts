@@ -3,7 +3,7 @@
 // Solid things are the terrain and the map's structures: boxes such as a runway's pavement, a
 // hangar or a building, which can be landed on and flown into.
 import { heightAt, MAX_WATER_DEPTH, waterAt, waterDepthAt, worldSea, type FieldMap, type Structure, type SurfaceKind, type Tree } from './map.ts';
-import { setVec, vec3, type Vec3 } from './math.ts';
+import { magnitude, setVec, vec3, type Vec3 } from './math.ts';
 import { boxStructure, objectBoxes, type MapObjects } from './props.ts';
 import { treeGrid } from './trees.ts';
 
@@ -262,7 +262,7 @@ function structureGrid(structures: readonly Structure[], cell = 32) {
   const key = (ix: number, iz: number) => (ix + 32768) * 65536 + (iz + 32768);
   for (const s of structures) {
     // A tilted box can reach as far out as its corners, its height included.
-    const r = isTurned(s) ? Math.hypot(s.width, s.length, s.top - (s.bottom ?? -1)) / 2 : Math.hypot(s.width, s.length) / 2;
+    const r = isTurned(s) ? magnitude(s.width, s.length, s.top - (s.bottom ?? -1)) / 2 : magnitude(s.width, s.length) / 2;
     for (let iz = Math.floor((s.z - r) / cell); iz <= Math.floor((s.z + r) / cell); iz++) {
       for (let ix = Math.floor((s.x - r) / cell); ix <= Math.floor((s.x + r) / cell); ix++) {
         const k = key(ix, iz);
@@ -361,7 +361,7 @@ export function fieldWorld(map: FieldMap, trees: readonly Tree[] = map.trees, so
       const dz = (height(x, z + e) - height(x, z - e)) / (2 * e);
       if (dx === 0 && dz === 0) setVec(out.normal, 0, 1, 0);
       else {
-        const len = Math.hypot(dx, 1, dz);
+        const len = magnitude(dx, 1, dz);
         setVec(out.normal, -dx / len, 1 / len, -dz / len);
       }
       out.depth = (h - p[1]) * out.normal[1]; // vertical depth, measured along the normal

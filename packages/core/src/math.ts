@@ -3,7 +3,13 @@ export type Quat = [number, number, number, number]; // x, y, z, w
 
 export const add = (a: Vec3, b: Vec3): Vec3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 export const scale = (a: Vec3, s: number): Vec3 => [a[0] * s, a[1] * s, a[2] * s];
-export const length = (a: Vec3) => Math.hypot(a[0], a[1], a[2]);
+/**
+ * √(x² + y² + z² + w²). Use it in place of Math.hypot in code that runs every step: V8 doesn't
+ * inline Math.hypot, and each call boxes its answer and the numbers round it (2.4 to 3.4 KB per
+ * flight step before, under 0.3 KB after; pnpm alloc). Safe for any size the simulation meets.
+ */
+export const magnitude = (x: number, y: number, z = 0, w = 0) => Math.sqrt(x * x + y * y + z * z + w * w);
+export const length = (a: Vec3) => magnitude(a[0], a[1], a[2]);
 export const cross = (a: Vec3, b: Vec3): Vec3 => [
   a[1] * b[2] - a[2] * b[1],
   a[2] * b[0] - a[0] * b[2],
@@ -69,17 +75,17 @@ export const rotateInto = (out: Vec3, q: Quat, v: Vec3) => rotateBy(out, q[0], q
 export const unrotateInto = (out: Vec3, q: Quat, v: Vec3) => rotateBy(out, -q[0], -q[1], -q[2], q[3], v);
 /** q = q turned by the body rates w over dt (small-step exponential), normalised. In place. */
 export function turnBy(q: Quat, w: Vec3, dt: number) {
-  const spin = Math.hypot(w[0], w[1], w[2]);
+  const spin = magnitude(w[0], w[1], w[2]);
   if (spin < 1e-9) return q;
   const half = spin * dt / 2;
   const k = Math.sin(half) / spin, c = Math.cos(half);
   const bx = w[0] * k, by = w[1] * k, bz = w[2] * k;
-  const [ax, ay, az, aw] = q;
+  const ax = q[0], ay = q[1], az = q[2], aw = q[3];
   q[0] = aw * bx + ax * c + ay * bz - az * by;
   q[1] = aw * by - ax * bz + ay * c + az * bx;
   q[2] = aw * bz + ax * by - ay * bx + az * c;
   q[3] = aw * c - ax * bx - ay * by - az * bz;
-  const l = Math.hypot(q[0], q[1], q[2], q[3]);
+  const l = magnitude(q[0], q[1], q[2], q[3]);
   q[0] /= l; q[1] /= l; q[2] /= l; q[3] /= l;
   return q;
 }

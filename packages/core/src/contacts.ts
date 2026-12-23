@@ -6,7 +6,7 @@ import type { AircraftState } from './flightModel.ts';
 import { integrate, REST_DEPTH, type Body } from './rigidBody.ts';
 const G = 9.81;
 import {
-  addScaled, crossInto, dot, rotateInto, setVec, unrotateInto, vec3, type Vec3,
+  addScaled, crossInto, dot, magnitude, rotateInto, setVec, unrotateInto, vec3, type Vec3,
 } from './math.ts';
 import { SURFACES, touch, type World } from './world.ts';
 
@@ -144,7 +144,7 @@ export function contactForces(
     const c = contacts[i], last = out.outside[i];
     rotateInto(p, q, c.at);
     addScaled(p, s.position, 1);
-    const near = out.known[i] && Math.hypot(p[0] - last[0], p[1] - last[1], p[2] - last[2]) < LOST;
+    const near = out.known[i] && magnitude(p[0] - last[0], p[1] - last[1], p[2] - last[2]) < LOST;
     const { depth, normal: n } = world.touchAt(p, hit, near ? last : undefined);
     if (depth <= 0) {
       setVec(last, p[0], p[1], p[2]);
@@ -172,7 +172,7 @@ export function contactForces(
         addScaled(f, n, press);
         setVec(along, v[0], v[1], v[2]);
         addScaled(along, n, -vn);
-        const slide = Math.hypot(along[0], along[1], along[2]);
+        const slide = magnitude(along[0], along[1], along[2]);
         if (slide > 1e-9) addScaled(f, along, -SCRAPE * press * soft(slide, ROLL_SOFT) / slide);
       }
       addScaled(out.force, f, 1);
@@ -188,7 +188,7 @@ export function contactForces(
     addScaled(along, n, -vn);
     setVec(f, n[0] * press, n[1] * press, n[2] * press);
     if (c.wheel === 'skid' && n[1] > LEVEL) {
-      const slide = Math.hypot(along[0], along[1], along[2]);
+      const slide = magnitude(along[0], along[1], along[2]);
       if (slide > 1e-9) addScaled(f, along, -SURFACES[hit.surface].grip * press * soft(slide, c.slip ?? GRIP_SOFT) / slide);
       out.onGround = true;
     } else if (c.wheel && n[1] > LEVEL) {
@@ -197,7 +197,7 @@ export function contactForces(
       rotateInto(heading, q, setVec(heading, Math.sin(angle), 0, Math.cos(angle)));
       setVec(forward, heading[0], heading[1], heading[2]);
       addScaled(forward, n, -dot(heading, n));
-      const length = Math.hypot(forward[0], forward[1], forward[2]);
+      const length = magnitude(forward[0], forward[1], forward[2]);
       if (length > 1e-6) {
         forward[0] /= length; forward[1] /= length; forward[2] /= length;
         crossInto(side, n, forward);
@@ -207,7 +207,7 @@ export function contactForces(
       }
       out.onGround = true;
     } else {
-      const slide = Math.hypot(along[0], along[1], along[2]);
+      const slide = magnitude(along[0], along[1], along[2]);
       if (c.crashSlide !== undefined && slide > c.crashSlide) out.crashed = true;
       if (slide > 1e-9) addScaled(f, along, -SCRAPE * press * soft(slide, ROLL_SOFT) / slide);
     }

@@ -122,11 +122,24 @@ Left for later:
         an insert that counts in the same statement, or a D1 batch, would close it.
 - [ ] **Good practices:**
       - [ ] `pnpm alloc` (2026-12-23, Node 22) finds 2.4 to 6.7 KB allocated per flight step on
-        every aircraft, confirmed by the scavenges of a plain loop (about 2.6 KB a step), not the
-        20 bytes of the 2026-12-20 audit: about 0.6 to 1.6 MB a second at 240 Hz. The step functions
-        are optimised (TurboFan); V8's inlining flags change the number a lot, so it looks like
-        temporaries or boxed numbers in helpers that are not inlined. Find them (`--heap-prof` keeps
-        only live objects; a `--inspect` allocation timeline may), then `pnpm alloc --max 64`.
+        every aircraft, not the 20 bytes of the 2026-12-20 audit: about 0.6 to 1.6 MB a second at
+        240 Hz. Found (cloud, 2026-12-23, V8's sampling heap profiler with collected objects kept):
+        `Math.hypot`, which V8 does not inline, boxed its answer and the numbers round it, about
+        0.7 KB a step on its own. Core's `magnitude()` (math.ts) now stands in for it in the step's
+        files, and `turnBy` reads the quaternion without destructuring: one aircraft at a time,
+        cadet 3.4 to 1.5 KB, heliPiston 2.9 to 0.8 KB, whoop 2.2 to 0.6 KB, and the step 10 to 30 %
+        faster. What is left is boxed numbers in the big `step` functions (airplane, helicopter)
+        and in helpers they call without inlining them (`dot`, `restHeight`); runs of the same
+        build differ by up to 3 times, because V8's inlining choices change from run to run.
+        For a desktop agent, on the PC and a phone:
+        1. In Chrome (desktop, then the Blackview by remote debugging), fly the cadet for a minute,
+           DevTools Memory, "Allocation sampling", and rank what is allocated under the flight
+           step; the browser's V8 may inline differently from Node.
+        2. If it is still above about 0.5 KB a step there: split each aircraft's `step` into smaller
+           functions TurboFan inlines whole, or keep the busiest temporaries in a Float64Array, and
+           compare `pnpm alloc` before and after over 5 runs (medians); the behaviour tests
+           (`pnpm check`) must stay green, since nothing the game shows may change.
+        3. Then `pnpm alloc --max` at what is reached, and close this item.
 
 - [ ] Left by the audit of 2026-12-22 (done file):
       - [ ] The track builder's test "saveModel: refuses a wrong model" failed once, when two test runs
