@@ -14,6 +14,7 @@ import type { SceneryDetail, Season } from '@f-light/core/settings';
 import { terrainReach, type TerrainChunk } from '@f-light/core/terrain';
 import { tileName, tileRect, type TileKey } from '@f-light/core/worldTiles';
 import { decodeWorldTrees, WORLD_TREE_ZOOM, worldTreeTilesAround, type WorldTree } from '@f-light/core/worldTrees';
+import { reportMissing } from '../platform/errors';
 import { PLACES_BASE_URL, resolveUrlPath } from '../platform/places';
 import { sameGround, type BuildQueue } from './buildQueue';
 import { createWorldImpostorTemplate, KINDS, loadTreeImpostors, type Kind, type TreeImpostors } from './vegetation';
@@ -125,7 +126,7 @@ export function createWorldTrees(scene: Scene, builds: BuildQueue) {
     impostors = assets;
     ensureTemplate();
     wait = 0;
-  }).catch((e: unknown) => console.warn('worldTrees impostors:', e));
+  }).catch((e: unknown) => { if (!disposed && !scene.isDisposed) reportMissing('far trees', e); });
 
   function disposeTemplate() {
     template?.quad.dispose(false, false);

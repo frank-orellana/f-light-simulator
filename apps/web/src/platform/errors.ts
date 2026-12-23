@@ -168,6 +168,11 @@ function watchForCrashes() {
   shown();
 }
 
+/** A file the game goes on without (a model, trees, buildings): what is missing, and why. */
+export function reportMissing(what: string, error: unknown): void {
+  reportError({ level: 'warning', code: 'asset_load', message: describeError(error), source: what });
+}
+
 /** Record failures from background work whose caller cannot await it. */
 export function reportAsyncError(error: unknown): void {
   reportError({

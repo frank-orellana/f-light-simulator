@@ -18,6 +18,7 @@ import {
 } from '@f-light/core/map';
 import { withBuildings, type BuildingRow } from '@f-light/core/buildings';
 import { decodeTerrain } from '@f-light/core/terrain';
+import { reportMissing } from '../platform/errors';
 import type { Season, SceneryDetail } from '@f-light/core/settings';
 import { fadeWithDistance } from './distanceFade';
 import { GRASS, groundMaterial, type WorldBaseTexture } from './groundMaterial';
@@ -272,7 +273,7 @@ function buildStructures(scene: Scene, structures: readonly Structure[], paint: 
 const onTerrain = new Map<string, Promise<FieldMap>>();
 /** A map's buildings file (FieldMap.buildingsFile); none if it fails to load. */
 const loadBuildings = (file: string): Promise<BuildingRow[]> => fetch(file).then((r) => r.json()).catch((e: unknown) => {
-  console.warn(`buildings ${file}:`, e);
+  reportMissing(`buildings ${file}`, e);
   return [];
 });
 /**
@@ -292,7 +293,7 @@ export function loadTerrain(map: FieldMap): Promise<FieldMap> {
     onTerrain.set(map.id, loaded);
   }
   return loaded.catch((e: unknown) => {
-    console.warn(`terrain ${map.terrainFile}:`, e);
+    reportMissing(`terrain ${map.terrainFile}`, e);
     return map;
   });
 }
@@ -457,7 +458,7 @@ export function buildField(
     lastEye.x = Infinity; // show and hide the new tiles at the next update
     planted.show(season);
     forests.push(planted);
-  }).catch((e: unknown) => console.warn('trees:', e));
+  }).catch((e: unknown) => { if (!scene.isDisposed) reportMissing('trees', e); });
   return {
     casters: (x, z) => ({
       trees: treesShown ? treeCasters.filter((m) => levelDistance(m, x, z) <= treeReach) : [],

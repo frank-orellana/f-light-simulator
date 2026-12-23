@@ -1,4 +1,4 @@
-import { reportAsyncError } from '../platform/errors';
+import { reportAsyncError, reportMissing } from '../platform/errors';
 import { Engine } from '@babylonjs/core/Engines/engine';
 import '@babylonjs/core/Engines/AbstractEngine/abstractEngine.timeQuery';
 import '@babylonjs/core/Engines/Extensions/engine.query';
@@ -459,7 +459,7 @@ export function startRenderer(
     try {
       loaded = await takeModel(name);
     } catch (e) {
-      if (!scene.isDisposed) console.warn(`model ${name}:`, e);
+      if (!scene.isDisposed) reportMissing(`model ${name}`, e);
       return;
     }
     const model = loaded.container;
