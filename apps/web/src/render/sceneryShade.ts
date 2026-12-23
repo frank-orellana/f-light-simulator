@@ -85,8 +85,11 @@ class ReceiveShade extends MaterialPluginBase {
   /** The buffer last written and the matrices it was given (Shades.stamp). */
   private sent: { ubo?: UniformBuffer; stamp?: number } = {}; // changed in place: no garbage per mesh drawn
 
-  constructor(material: StandardMaterial, private readonly casts: boolean) {
+  private readonly casts: boolean;
+
+  constructor(material: StandardMaterial, casts: boolean) {
     super(material, 'SceneryShade', 230, { SCENERY_SHADE: false, SCENERY_CASTS: false });
+    this.casts = casts;
     this.registerForExtraEvents = true; // for hardBindForSubMesh
     this._enable(true);
   }
@@ -194,12 +197,17 @@ function createTier(scene: Scene, sun: DirectionalLight, { reach, step, size: wa
 
   // The trees that cast are hidden past where others stand for them (vegetation.ts): shown
   // while the map is drawn.
-  let hidden: AbstractMesh[] = [];
+  const hidden: AbstractMesh[] = [];
+  // Asking whether the map is ready can bind it too, so these nest: the list grows, never starts
+  // again (the streamed world's stood in sight for good, white crosses in its trees).
   const showAll = () => {
-    hidden = map.renderList!.filter((mesh) => !mesh.isEnabled(false));
-    for (const mesh of hidden) mesh.setEnabled(true);
+    for (const mesh of map.renderList!) {
+      if (mesh.isEnabled(false)) continue;
+      hidden.push(mesh);
+      mesh.setEnabled(true);
+    }
   };
-  const hideAgain = () => { for (const mesh of hidden) mesh.setEnabled(false); };
+  const hideAgain = () => { for (const mesh of hidden.splice(0)) mesh.setEnabled(false); };
   map.onBeforeBindObservable.add(() => {
     showAll();
     scene.customLODSelector = (mesh) => mesh;

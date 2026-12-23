@@ -1,0 +1,27 @@
+// What only casts shadows is shown while its map is drawn, and never stays in sight.
+import assert from 'node:assert/strict';
+import { registerHooks } from 'node:module';
+import { test } from 'node:test';
+import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera.js';
+import { NullEngine } from '@babylonjs/core/Engines/nullEngine.js';
+import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight.js';
+import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial.js';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector.js';
+import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder.js';
+import { Scene } from '@babylonjs/core/scene.js';
+
+registerHooks({ resolve: (id, context, next) => next(/^@babylonjs\/.*(?<!\.js)$/.test(id) ? `${id}.js` : id, context) });
+const { createSceneryShade } = await import('../src/render/sceneryShade.ts');
+
+test('hidden casters are hidden again, also when asking for the map binds it', () => {
+  const scene = new Scene(new NullEngine()), tree = MeshBuilder.CreateBox('caster', {}, scene);
+  tree.material = new StandardMaterial('m', scene);
+  tree.setEnabled(false);
+  let shown = 0;
+  tree.onEnabledStateChangedObservable.add((on) => { if (on) shown++; });
+  new FreeCamera('camera', new Vector3(0, 2, -5), scene);
+  const shade = createSceneryShade(scene, new DirectionalLight('sun', new Vector3(-1, -2, 1), scene), false);
+  for (let i = 0; i < 6; i++) shade.update(() => ({ trees: [tree], buildings: [] }), 1, Vector3.Zero(), () => 0);
+  assert.ok(shown > 0, 'shown for the maps');
+  assert.equal(tree.isEnabled(false), false, 'and hidden again');
+});
