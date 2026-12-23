@@ -969,6 +969,16 @@ async function main(): Promise<void> {
   const server = http.createServer(onRequest);
 
   const shutdown = () => {
+    // The builds stop with the server: one left running would write a place nobody watches,
+    // beside the next server's.
+    BATCH_CANCEL = true;
+    for (const proc of [...BUILD_PROCS.values(), ACTIVE_BATCH_PROC]) {
+      try {
+        proc?.kill();
+      } catch {
+        /* already gone */
+      }
+    }
     for (const r of LIVE) {
       try {
         r.end();
@@ -981,6 +991,8 @@ async function main(): Promise<void> {
   };
   process.on('SIGTERM', shutdown);
   process.on('SIGINT', shutdown);
+  // From pnpm dev (dev.ts): on Windows its kill would end this at once, before the builds stop.
+  process.on('message', (m) => { if (m === 'shutdown') shutdown(); });
 
   if (process.argv.includes('--dev')) {
     // The UI with hot reload, from the same port as the API and the places.

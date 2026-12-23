@@ -149,7 +149,7 @@ src/
 place-settings/                 Each place's settings (in Git; place/settings.ts)
 public/                         Favicons
 design/                         The UI design (mockup and notes)
-start.bat                       Windows one-click launcher (`node --watch src/server.ts --dev --open`)
+start.bat                       Windows one-click launcher (`node src/dev.ts --open`, as pnpm dev)
 
 data/                           (gitignored; or point F_LIGHT_DATA to another drive)
   index.sqlite                  Unified SQLite database (single runtime source of truth)
