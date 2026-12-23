@@ -37,6 +37,17 @@ test('plantTreeRecords: no centre is the origin, as before; the same square give
   });
 });
 
+test('plantTreeRecords: reaching farther adds trees and moves none', () => {
+  const pilot: [number, number] = [-40, 1150];
+  const near = plantTreeRecords(woods, 1000, pilot), far = plantTreeRecords(woods, 1500, pilot), farther = plantTreeRecords(woods, 2000, pilot);
+  assert.deepEqual(far.slice(0, near.length), near);
+  const at = (t: { x: number; z: number }) => `${t.x},${t.z}`;
+  const all = new Set(farther.map(at));
+  assert.equal(all.size, farther.length);
+  assert.ok(far.every((t) => all.has(at(t))));
+  assert.ok(Math.abs(far.length / near.length - 1.5 ** 2) < 0.05, `${far.length} of ${near.length}`);
+});
+
 test('plantTreeRecords: treeless ground and buildings keep their trees out', () => {
   const trees = plantTreeRecords({ ...woods, treeless: (x) => x < 0, onBuilding: (_x, z) => z < 0 }, 200);
   assert.ok(trees.length > 0 && trees.every((t) => t.x >= 0 && t.z >= 0));

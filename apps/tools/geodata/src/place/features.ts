@@ -234,27 +234,40 @@ export interface TreeGround {
   onBuilding: (x: number, z: number) => boolean;
 }
 
+/** The inner square's half side, m: planted from one random sequence, row by row. */
+const INNER_REACH = 1000;
+
 /**
  * The trees in the square reach around centre (x, z in the place's frame): a jittered grid, a
  * tree in a cell where the cell's point is in a stand, as dense as it is. The same ground and
- * square give the same trees.
+ * square give the same trees. Reaching farther than INNER_REACH only adds trees: races are laid
+ * out among them, so those already there must stay. Beyond it, each cell has its own randomness.
  */
 export function plantTreeRecords(ground: TreeGround, reach: number, [cx, cz]: Point = [0, 0]): TreeRecord[] {
   const { forest, treeless, classAt, onBuilding } = ground;
   const SPACING = 9;
+  const out: TreeRecord[] = [];
+  const plant = (x: number, z: number, rand: () => number, seedRand: () => number) => {
+    const tx = x + rand() * SPACING, tz = z + rand() * SPACING, here = rand(), conifer = rand(), size = rand();
+    const stand = forest[classAt(tx, tz)];
+    if (!stand || here >= stand.density || treeless(tx, tz) || onBuilding(tx, tz)) return;
+    const [low, high] = stand.height;
+    const tall = low + (high - low) * Math.sqrt(size); // more tall trees than short ones
+    const species = (conifer < stand.conifers ? 1 : 0) + 2 * stand.place;
+    out.push({ x: tx, z: tz, height: tall, species, seed: Math.floor(seedRand() * 256) });
+  };
+  const inner = Math.min(reach, INNER_REACH), cells = Math.ceil(2 * inner / SPACING);
   const rand = random(17);
   // Each tree's own random choices, from a sequence of their own so they do not move the trees.
   const seedRand = random(31);
-  const out: TreeRecord[] = [];
-  for (let z = cz - reach; z < cz + reach; z += SPACING) {
-    for (let x = cx - reach; x < cx + reach; x += SPACING) {
-      const tx = x + rand() * SPACING, tz = z + rand() * SPACING, here = rand(), conifer = rand(), size = rand();
-      const stand = forest[classAt(tx, tz)];
-      if (!stand || here >= stand.density || treeless(tx, tz) || onBuilding(tx, tz)) continue;
-      const [low, high] = stand.height;
-      const tall = low + (high - low) * Math.sqrt(size); // more tall trees than short ones
-      const species = (conifer < stand.conifers ? 1 : 0) + 2 * stand.place;
-      out.push({ x: tx, z: tz, height: tall, species, seed: Math.floor(seedRand() * 256) });
+  for (let j = 0; j < cells; j++) for (let i = 0; i < cells; i++) plant(cx - inner + i * SPACING, cz - inner + j * SPACING, rand, seedRand);
+  // The same grid, on out to reach.
+  const first = -Math.floor((reach - inner) / SPACING), last = Math.ceil((reach + inner) / SPACING);
+  for (let j = first; j < last; j++) {
+    for (let i = first; i < last; i++) {
+      if (i >= 0 && i < cells && j >= 0 && j < cells) continue;
+      const own = random(Math.imul(i, 73856093) ^ Math.imul(j, 19349663));
+      plant(cx - inner + i * SPACING, cz - inner + j * SPACING, own, own);
     }
   }
   return out;
