@@ -1,5 +1,5 @@
 import {
-  browserSummaryOf, LIMITS, TELEMETRY_VERSION, type ErrorLevel, type TelemetryBatch, type TelemetryEvent,
+  browserSummaryOf, LIMITS, TELEMETRY_VERSION, validEvent, type ErrorLevel, type TelemetryBatch, type TelemetryEvent,
 } from '@f-light/core/telemetry';
 import { batchesToSend, holdEvents, parseOutbox, type HeldBatch } from '@f-light/core/telemetryOutbox';
 import { debug, debugLog, errorLog } from './debug';
@@ -128,6 +128,13 @@ export function track(event: NewEvent) {
     e.message = clip(e.message.trim(), LIMITS.message) || '(no message)';
     e.source = clip(e.source, LIMITS.text);
     e.gpu = clip(e.gpu, LIMITS.id);
+  }
+  const { type } = e;
+  if (!validEvent(e)) {
+    // The server would refuse everything sent with it, errors too: only this one is dropped.
+    errorLog('telemetry: not a valid event', e);
+    if (type !== 'error') reportError({ level: 'warning', code: 'telemetry_event', message: 'an event the server would refuse', source: type });
+    return;
   }
   if (decided && !enabled) {
     debugLog(`telemetry: ${e.type} (not sent: telemetry off)`, e);
