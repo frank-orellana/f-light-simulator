@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "cactus",
+  "category": "nature",
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "tree" },
+  "materials": {
+    "leaf": { "colour": "#3f7a35", "rough": 0.95 },
+    "pink": { "colour": "#d9779a", "rough": 0.7 }
+  },
+  "parts": [
+    { "id": "trunk", "shape": "cylinder", "at": [0, 1.4, 0], "radius": 0.22, "height": 2.8, "material": "leaf", "solid": true },
+    { "id": "top", "shape": "sphere", "at": [0, 2.8, 0], "radius": 0.22, "material": "leaf" },
+    { "id": "arm", "shape": "tube", "radius": 0.14, "path": [[0.1, 1.3, 0], [0.75, 1.35, 0], [0.78, 2.2, 0]], "material": "leaf", "solid": true },
+    { "id": "armTop", "shape": "sphere", "at": [0.78, 2.2, 0], "radius": 0.14, "material": "leaf" },
+    { "id": "armLeft", "shape": "tube", "radius": 0.12, "path": [[-0.1, 1.7, 0], [-0.6, 1.75, 0], [-0.63, 2.4, 0]], "material": "leaf", "solid": true },
+    { "id": "armLeftTop", "shape": "sphere", "at": [-0.63, 2.4, 0], "radius": 0.12, "material": "leaf" },
+    { "id": "bloom", "shape": "sphere", "at": [0, 3.03, 0], "radius": 0.07, "material": "pink" }
+  ]
+}

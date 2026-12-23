@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "id": "pallet",
+  "category": "indoor",
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "tree" },
+  "materials": {
+    "paleWood": { "colour": "#cda56f", "rough": 0.7 },
+    "timber": { "colour": "#6e4a2a", "rough": 0.85 }
+  },
+  "parts": [
+    { "id": "board", "shape": "box", "at": [0, 0.13, -0.45], "size": [1.2, 0.022, 0.1], "material": "paleWood", "repeat": { "count": 7, "step": [0, 0, 0.15] } },
+    { "id": "runner", "shape": "box", "at": [0, 0.07, -0.4], "size": [1.2, 0.1, 0.09], "material": "timber", "repeat": { "count": 3, "step": [0, 0, 0.4] } },
+    { "id": "low", "shape": "box", "at": [-0.55, 0.011, 0], "size": [0.1, 0.022, 0.9], "material": "paleWood", "repeat": { "count": 3, "step": [0.55, 0, 0] } },
+    { "id": "hit", "shape": "box", "at": [0, 0.07, 0], "size": [1.2, 0.14, 1], "material": "paleWood", "solid": true, "seen": "never", "detail": "high" }
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "id": "ceilingFan",
+  "category": "indoor",
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "tree" },
+  "materials": {
+    "gold": { "colour": "#c9a33a", "rough": 0.35, "metal": 0.5 },
+    "darkWood": { "colour": "#4a3020", "rough": 0.7 },
+    "lamp": { "colour": "#fff3cf", "rough": 0.3, "glow": 0.6 }
+  },
+  "parts": [
+    { "id": "rod", "shape": "cylinder", "at": [0, 2.85, 0], "radius": 0.02, "height": 0.5, "material": "gold" },
+    { "id": "rose", "shape": "cylinder", "at": [0, 3.08, 0], "radius": 0.08, "height": 0.05, "material": "gold" },
+    { "id": "motor", "shape": "cylinder", "at": [0, 2.55, 0], "radius": 0.12, "height": 0.14, "material": "gold", "solid": true },
+    { "id": "blade1", "shape": "group", "at": [0, 2.55, 0], "heading": 0, "solid": true, "parts": [
+      { "id": "blade", "shape": "box", "at": [0, 0, 0.42], "roll": 0.2, "size": [0.14, 0.015, 0.6], "material": "darkWood" }
+    ] },
+    { "id": "blade2", "shape": "group", "at": [0, 2.55, 0], "heading": 1.2566, "solid": true, "parts": [
+      { "id": "blade", "shape": "box", "at": [0, 0, 0.42], "roll": 0.2, "size": [0.14, 0.015, 0.6], "material": "darkWood" }
+    ] },
+    { "id": "blade3", "shape": "group", "at": [0, 2.55, 0], "heading": 2.5133, "solid": true, "parts": [
+      { "id": "blade", "shape": "box", "at": [0, 0, 0.42], "roll": 0.2, "size": [0.14, 0.015, 0.6], "material": "darkWood" }
+    ] },
+    { "id": "blade4", "shape": "group", "at": [0, 2.55, 0], "heading": 3.7699, "solid": true, "parts": [
+      { "id": "blade", "shape": "box", "at": [0, 0, 0.42], "roll": 0.2, "size": [0.14, 0.015, 0.6], "material": "darkWood" }
+    ] },
+    { "id": "blade5", "shape": "group", "at": [0, 2.55, 0], "heading": 5.0265, "solid": true, "parts": [
+      { "id": "blade", "shape": "box", "at": [0, 0, 0.42], "roll": 0.2, "size": [0.14, 0.015, 0.6], "material": "darkWood" }
+    ] },
+    { "id": "lamp", "shape": "sphere", "at": [0, 2.45, 0], "radius": 0.1, "material": "lamp" }
+  ]
+}

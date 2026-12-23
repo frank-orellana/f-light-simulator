@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "id": "bollard",
+  "category": "street",
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "concrete" },
+  "materials": {
+    "dark": { "colour": "#4a4d52", "rough": 0.6 },
+    "reflect": { "colour": "#e9f0b0", "rough": 0.4, "glow": 0.2 }
+  },
+  "parts": [
+    { "id": "post", "shape": "cylinder", "at": [0, 0.45, 0], "radius": 0.08, "height": 0.9, "material": "dark", "solid": true },
+    { "id": "band", "shape": "cylinder", "at": [0, 0.75, 0], "radius": 0.083, "height": 0.1, "material": "reflect" },
+    { "id": "top", "shape": "sphere", "at": [0, 0.9, 0], "radius": 0.08, "material": "dark" }
+  ]
+}

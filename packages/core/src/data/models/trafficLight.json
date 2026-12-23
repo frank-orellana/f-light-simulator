@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "id": "trafficLight",
+  "category": "street",
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "concrete" },
+  "materials": {
+    "dark": { "colour": "#4a4d52", "rough": 0.6 },
+    "black": { "colour": "#26272a", "rough": 0.6 },
+    "tail": { "colour": "#b01818", "rough": 0.3, "glow": 0.25 },
+    "amber": { "colour": "#f29a1f", "rough": 0.3, "glow": 0.4 },
+    "signGreen": { "colour": "#2c9a4b", "rough": 0.4, "glow": 0.35 }
+  },
+  "parts": [
+    { "id": "post", "shape": "cylinder", "at": [0, 1.7, 0], "radius": 0.06, "height": 3.4, "material": "dark", "solid": true },
+    { "id": "case", "shape": "box", "at": [0, 3.05, 0.12], "size": [0.32, 0.95, 0.22], "material": "black", "solid": true },
+    { "id": "red", "shape": "cylinder", "at": [0, 3.36, 0.24], "pitch": 1.5708, "radius": 0.1, "height": 0.03, "material": "tail" },
+    { "id": "amberLamp", "shape": "cylinder", "at": [0, 3.06, 0.24], "pitch": 1.5708, "radius": 0.1, "height": 0.03, "material": "amber" },
+    { "id": "greenLamp", "shape": "cylinder", "at": [0, 2.76, 0.24], "pitch": 1.5708, "radius": 0.1, "height": 0.03, "material": "signGreen" },
+    { "id": "hood", "shape": "box", "at": [0, 2.88, 0.29], "size": [0.24, 0.02, 0.12], "material": "black", "repeat": { "count": 3, "step": [0, 0.3, 0] } },
+    { "id": "foot", "shape": "cylinder", "at": [0, 0.1, 0], "radius": 0.14, "height": 0.2, "material": "dark" }
+  ]
+}

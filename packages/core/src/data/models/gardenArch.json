@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "gardenArch",
+  "category": "fences",
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "grass" },
+  "materials": {
+    "white": { "colour": "#eceae4", "rough": 0.5 },
+    "leaf": { "colour": "#3f7a35", "rough": 0.95 },
+    "leafDark": { "colour": "#2c5a2b", "rough": 0.95 },
+    "pink": { "colour": "#d9779a", "rough": 0.7 }
+  },
+  "parts": [
+    { "id": "post", "shape": "box", "at": [0.75, 1.1, 0], "size": [0.08, 2.2, 0.5], "material": "white", "mirror": "x", "solid": true },
+    { "id": "arch", "shape": "tube", "radius": 0.04, "path": [[0.75, 2.2, 0.21], [0.5303, 2.6243, 0.21], [0, 2.8, 0.21], [-0.5303, 2.6243, 0.21], [-0.75, 2.2, 0.21]], "material": "white", "mirror": "z", "solid": true, "detail": "high" },
+    { "id": "archPlain", "shape": "plate", "at": [0, 2.2, 0], "outline": [[0.79, 0], [0.5586, 0.4525], [0, 0.64], [-0.5586, 0.4525], [-0.79, 0], [-0.71, 0], [-0.502, 0.396], [0, 0.56], [0.502, 0.396], [0.71, 0]], "thickness": 0.46, "material": "white", "detail": "low" },
+    { "id": "bloom1", "shape": "sphere", "at": [0.6668, 2.54, 0], "radius": 0.2, "material": "leaf", "detail": "high" },
+    { "id": "bloom1Plain", "shape": "group", "at": [0.6668, 2.54, 0], "detail": "low", "parts": [
+      { "id": "plain", "shape": "loft", "pitch": 1.5708, "sections": [{ "z": -0.184, "width": 0.18, "height": 0.18, "round": 0 }, { "z": 0, "width": 0.35, "height": 0.35, "round": 0 }, { "z": 0.184, "width": 0.18, "height": 0.18, "round": 0 }], "material": "leaf" }
+    ] },
+    { "id": "bloom2", "shape": "sphere", "at": [0.385, 2.7669, 0], "radius": 0.2, "material": "leafDark" },
+    { "id": "bloom3", "shape": "sphere", "at": [0, 2.85, 0], "radius": 0.2, "material": "leaf" },
+    { "id": "bloom4", "shape": "sphere", "at": [-0.385, 2.7669, 0], "radius": 0.2, "material": "leafDark" },
+    { "id": "bloom5", "shape": "sphere", "at": [-0.6668, 2.54, 0], "radius": 0.2, "material": "leaf" },
+    { "id": "flower", "shape": "sphere", "at": [0.4, 2.85, 0.18], "radius": 0.07, "material": "pink", "mirror": "xz" },
+    { "id": "leaves", "shape": "sphere", "at": [0.78, 1.5, 0], "radius": 0.22, "material": "leaf", "mirror": "x" }
+  ]
+}

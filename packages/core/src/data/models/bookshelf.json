@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "id": "bookshelf",
+  "category": "indoor",
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "tree" },
+  "materials": {
+    "timber": { "colour": "#6e4a2a", "rough": 0.85 },
+    "darkWood": { "colour": "#4a3020", "rough": 0.7 },
+    "signRed": { "colour": "#c22222", "rough": 0.4 },
+    "blue": { "colour": "#2b62a8", "rough": 0.45 },
+    "green": { "colour": "#3f8f4a", "rough": 0.5 },
+    "yellow": { "colour": "#e8b325", "rough": 0.45 },
+    "leather": { "colour": "#7a4b2c", "rough": 0.6 },
+    "clothDark": { "colour": "#3b4653", "rough": 0.95 },
+    "purple": { "colour": "#6d4a94", "rough": 0.7 },
+    "khaki": { "colour": "#9c8a63", "rough": 0.85 },
+    "porcelain": { "colour": "#f4f4f2", "rough": 0.15 }
+  },
+  "parts": [
+    { "id": "side", "shape": "box", "at": [0.48, 1, 0], "size": [0.04, 2, 0.3], "material": "timber", "mirror": "x", "solid": true },
+    { "id": "back", "shape": "box", "at": [0, 1, -0.14], "size": [0.94, 2, 0.02], "material": "darkWood", "solid": true },
+    { "id": "shelf", "shape": "box", "at": [0, 0.05, 0], "size": [0.94, 0.03, 0.3], "material": "timber", "repeat": { "count": 6, "step": [0, 0.386, 0] }, "solid": true },
+    { "id": "books1", "shape": "box", "at": [-0.42, 0.18, 0], "size": [0.05, 0.23, 0.19], "material": ["signRed", "blue", "green", "yellow", "leather", "clothDark", "purple"], "repeat": { "count": 14, "step": [0.06, 0, 0] }, "detail": "high" },
+    { "id": "books2", "shape": "box", "at": [-0.42, 0.566, 0], "size": [0.05, 0.25, 0.19], "material": ["blue", "green", "yellow", "leather", "clothDark", "purple", "signRed"], "repeat": { "count": 10, "step": [0.06, 0, 0] } },
+    { "id": "books3", "shape": "box", "at": [-0.42, 0.952, 0], "size": [0.05, 0.23, 0.19], "material": ["green", "yellow", "leather", "clothDark", "purple", "signRed", "blue"], "repeat": { "count": 14, "step": [0.06, 0, 0] }, "detail": "high" },
+    { "id": "books4", "shape": "box", "at": [-0.42, 1.338, 0], "size": [0.05, 0.25, 0.19], "material": ["yellow", "leather", "clothDark", "purple", "signRed", "blue", "green"], "repeat": { "count": 10, "step": [0.06, 0, 0] } },
+    { "id": "box", "shape": "box", "at": [0.28, 0.66, 0], "size": [0.24, 0.2, 0.22], "material": "khaki" },
+    { "id": "vase", "shape": "lathe", "at": [-0.2, 1.61, 0], "profile": [[0, 0], [0.06, 0], [0.09, 0.1], [0.04, 0.2], [0.055, 0.24], [0, 0.2]], "material": "porcelain", "detail": "high" }
+  ]
+}

@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "stopSign",
+  "category": "street",
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "concrete" },
+  "materials": {
+    "steel": { "colour": "#9a9da0", "rough": 0.4, "metal": 0.6 },
+    "white": { "colour": "#eceae4", "rough": 0.5 },
+    "signRed": { "colour": "#c22222", "rough": 0.4 }
+  },
+  "parts": [
+    { "id": "post", "shape": "cylinder", "at": [0, 1.2, 0], "radius": 0.035, "height": 2.4, "material": "steel", "solid": true },
+    { "id": "rim", "shape": "plate", "at": [0, 2.4, 0.04], "outline": [[0.388, 0.1607], [0.1607, 0.388], [-0.1607, 0.388], [-0.388, 0.1607], [-0.388, -0.1607], [-0.1607, -0.388], [0.1607, -0.388], [0.388, -0.1607]], "thickness": 0.02, "material": "white", "solid": true },
+    { "id": "board", "shape": "plate", "at": [0, 2.4, 0.055], "outline": [[0.3557, 0.1473], [0.1473, 0.3557], [-0.1473, 0.3557], [-0.3557, 0.1473], [-0.3557, -0.1473], [-0.1473, -0.3557], [0.1473, -0.3557], [0.3557, -0.1473]], "thickness": 0.02, "material": "signRed" },
+    { "id": "letterS", "shape": "group", "at": [0.21, 2.4, 0.075], "parts": [
+      { "id": "stroke1", "shape": "box", "at": [0, 0.085, 0], "size": [0.09, 0.03, 0.01], "material": "white" },
+      { "id": "stroke2", "shape": "box", "at": [0, 0, 0], "size": [0.09, 0.03, 0.01], "material": "white" },
+      { "id": "stroke3", "shape": "box", "at": [0, -0.085, 0], "size": [0.09, 0.03, 0.01], "material": "white" },
+      { "id": "stroke4", "shape": "box", "at": [0.03, 0.0425, 0], "size": [0.03, 0.12, 0.01], "material": "white" },
+      { "id": "stroke5", "shape": "box", "at": [-0.03, -0.0425, 0], "size": [0.03, 0.12, 0.01], "material": "white" }
+    ] },
+    { "id": "letterT", "shape": "group", "at": [0.07, 2.4, 0.075], "parts": [
+      { "id": "stroke1", "shape": "box", "at": [0, 0.085, 0], "size": [0.11, 0.03, 0.01], "material": "white" },
+      { "id": "stroke2", "shape": "box", "at": [0, 0, 0], "size": [0.03, 0.2, 0.01], "material": "white" }
+    ] },
+    { "id": "letterO", "shape": "group", "at": [-0.07, 2.4, 0.075], "parts": [
+      { "id": "stroke1", "shape": "box", "at": [0, 0.085, 0], "size": [0.1, 0.03, 0.01], "material": "white" },
+      { "id": "stroke2", "shape": "box", "at": [0, -0.085, 0], "size": [0.1, 0.03, 0.01], "material": "white" },
+      { "id": "stroke3", "shape": "box", "at": [0.04, 0, 0], "size": [0.03, 0.2, 0.01], "material": "white" },
+      { "id": "stroke4", "shape": "box", "at": [-0.04, 0, 0], "size": [0.03, 0.2, 0.01], "material": "white" }
+    ] },
+    { "id": "letterP", "shape": "group", "at": [-0.21, 2.4, 0.075], "parts": [
+      { "id": "stroke1", "shape": "box", "at": [0, 0.085, 0], "size": [0.1, 0.03, 0.01], "material": "white" },
+      { "id": "stroke2", "shape": "box", "at": [0, 0, 0], "size": [0.1, 0.03, 0.01], "material": "white" },
+      { "id": "stroke3", "shape": "box", "at": [0.04, 0, 0], "size": [0.03, 0.2, 0.01], "material": "white" },
+      { "id": "stroke4", "shape": "box", "at": [-0.04, 0.0425, 0], "size": [0.03, 0.12, 0.01], "material": "white" }
+    ] }
+  ]
+}

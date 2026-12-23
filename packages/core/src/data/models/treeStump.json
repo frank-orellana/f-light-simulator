@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "treeStump",
+  "category": "nature",
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "tree" },
+  "materials": {
+    "bark": { "colour": "#5f4a38", "rough": 0.95 },
+    "paleWood": { "colour": "#cda56f", "rough": 0.7 },
+    "timber": { "colour": "#6e4a2a", "rough": 0.85 }
+  },
+  "parts": [
+    { "id": "stump", "shape": "cylinder", "at": [0, 0.25, 0], "radius": 0.42, "topRadius": 0.36, "height": 0.5, "material": "bark", "solid": true },
+    { "id": "top", "shape": "cylinder", "at": [0, 0.505, 0], "radius": 0.34, "height": 0.02, "material": "paleWood" },
+    { "id": "grain", "shape": "lathe", "at": [0, 0.505, 0], "profile": [[0.17, 0], [0.2, 0], [0.2, 0.018], [0.17, 0.018]], "material": "timber" },
+    { "id": "root1", "shape": "tube", "radius": 0.08, "path": [[0, 0.2, 0.3], [0, 0.02, 0.65]], "material": "bark" },
+    { "id": "root2", "shape": "tube", "radius": 0.08, "path": [[0.2999, 0.2, -0.0088], [0.6497, 0.02, -0.019]], "material": "bark" },
+    { "id": "root3", "shape": "tube", "radius": 0.08, "path": [[-0.0175, 0.2, -0.2995], [-0.0379, 0.02, -0.6489]], "material": "bark" },
+    { "id": "root4", "shape": "tube", "radius": 0.08, "path": [[-0.2988, 0.2, 0.0262], [-0.6475, 0.02, 0.0569]], "material": "bark" }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "flagpole",
+  "category": "street",
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "concrete" },
+  "materials": {
+    "stone": { "colour": "#8d8a82", "rough": 0.95 },
+    "white": { "colour": "#eceae4", "rough": 0.5 },
+    "gold": { "colour": "#c9a33a", "rough": 0.35, "metal": 0.5 },
+    "blue": { "colour": "#2b62a8", "rough": 0.45 }
+  },
+  "parts": [
+    { "id": "foot", "shape": "cylinder", "at": [0, 0.15, 0], "radius": 0.35, "height": 0.3, "material": "stone", "solid": true },
+    { "id": "pole", "shape": "cylinder", "at": [0, 4.2, 0], "radius": 0.06, "topRadius": 0.035, "height": 8, "material": "white", "solid": true },
+    { "id": "ball", "shape": "sphere", "at": [0, 8.25, 0], "radius": 0.09, "material": "gold" },
+    { "id": "flag", "shape": "loft", "sections": [{ "z": 0.04, "y": 7.45, "width": 0.02, "height": 1.1, "round": 0.2 }, { "z": 0.6, "y": 7.4, "width": 0.02, "height": 1.1, "round": 0.2 }, { "z": 1.2, "y": 7.5, "width": 0.02, "height": 1.1, "round": 0.2 }, { "z": 1.8, "y": 7.4, "width": 0.02, "height": 1.1, "round": 0.2 }], "material": "blue" },
+    { "id": "stripe", "shape": "loft", "sections": [{ "z": 0.04, "y": 7.45, "width": 0.03, "height": 0.3, "round": 0.2 }, { "z": 0.6, "y": 7.4, "width": 0.03, "height": 0.3, "round": 0.2 }, { "z": 1.2, "y": 7.5, "width": 0.03, "height": 0.3, "round": 0.2 }, { "z": 1.8, "y": 7.4, "width": 0.03, "height": 0.3, "round": 0.2 }], "material": "white" }
+  ]
+}

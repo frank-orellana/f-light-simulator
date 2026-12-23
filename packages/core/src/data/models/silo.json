@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "id": "silo",
+  "category": "buildings",
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "concrete" },
+  "materials": {
+    "silver": { "colour": "#c3c7cb", "rough": 0.35, "metal": 0.5 },
+    "steel": { "colour": "#9a9da0", "rough": 0.4, "metal": 0.6 }
+  },
+  "parts": [
+    { "id": "tower", "shape": "cylinder", "at": [0, 5, 0], "radius": 2, "height": 10, "material": "silver", "solid": true },
+    { "id": "hoop1", "shape": "lathe", "at": [0, 1, 0], "profile": [[1.98, 0], [2.05, 0], [2.05, 0.12], [1.98, 0.12]], "material": "steel", "detail": "high" },
+    { "id": "hoop2", "shape": "lathe", "at": [0, 3, 0], "profile": [[1.98, 0], [2.05, 0], [2.05, 0.12], [1.98, 0.12]], "material": "steel", "detail": "high" },
+    { "id": "hoop3", "shape": "lathe", "at": [0, 5, 0], "profile": [[1.98, 0], [2.05, 0], [2.05, 0.12], [1.98, 0.12]], "material": "steel", "detail": "high" },
+    { "id": "hoop4", "shape": "lathe", "at": [0, 7, 0], "profile": [[1.98, 0], [2.05, 0], [2.05, 0.12], [1.98, 0.12]], "material": "steel", "detail": "high" },
+    { "id": "hoop5", "shape": "lathe", "at": [0, 9, 0], "profile": [[1.98, 0], [2.05, 0], [2.05, 0.12], [1.98, 0.12]], "material": "steel" },
+    { "id": "dome", "shape": "sphere", "at": [0, 10, 0], "radius": 2, "material": "steel" },
+    { "id": "domeSolid", "shape": "box", "at": [0, 10.8, 0], "size": [2.8, 1.6, 2.8], "material": "steel", "solid": true, "seen": "never", "detail": "high" },
+    { "id": "chute", "shape": "box", "at": [0, 5.2, 2.15], "size": [0.7, 9, 0.5], "material": "steel", "solid": true }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "id": "toilet",
+  "category": "indoor",
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "tree" },
+  "materials": {
+    "porcelain": { "colour": "#f4f4f2", "rough": 0.15 },
+    "white": { "colour": "#eceae4", "rough": 0.5 },
+    "silver": { "colour": "#c3c7cb", "rough": 0.35, "metal": 0.5 }
+  },
+  "parts": [
+    { "id": "bowl", "shape": "loft", "sections": [{ "z": -0.2, "y": 0.2, "width": 0.24, "height": 0.4, "round": 0.4 }, { "z": 0, "y": 0.2, "width": 0.36, "height": 0.4, "round": 0.5 }, { "z": 0.2, "y": 0.25, "width": 0.34, "height": 0.3, "round": 0.6 }, { "z": 0.32, "y": 0.325, "width": 0.2, "height": 0.15, "round": 0.8 }], "material": "porcelain", "solid": true },
+    { "id": "tank", "shape": "box", "at": [0, 0.6, -0.3], "size": [0.4, 0.42, 0.18], "material": "porcelain", "solid": true },
+    { "id": "tankLid", "shape": "box", "at": [0, 0.82, -0.3], "size": [0.43, 0.03, 0.21], "material": "porcelain" },
+    { "id": "lid", "shape": "loft", "sections": [{ "z": -0.2, "y": 0.415, "width": 0.34, "height": 0.03, "round": 0.4 }, { "z": 0.1, "y": 0.415, "width": 0.38, "height": 0.03, "round": 0.5 }, { "z": 0.33, "y": 0.415, "width": 0.2, "height": 0.03, "round": 0.6 }], "material": "white" },
+    { "id": "button", "shape": "cylinder", "at": [0, 0.84, -0.3], "radius": 0.03, "height": 0.015, "material": "silver" }
+  ]
+}

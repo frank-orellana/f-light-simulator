@@ -1,0 +1,102 @@
+{
+  "version": 1,
+  "id": "ropeBridge",
+  "category": "bridges",
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "grass" },
+  "materials": {
+    "timber": { "colour": "#6e4a2a", "rough": 0.85 },
+    "straw": { "colour": "#cfae58", "rough": 0.95 },
+    "darkWood": { "colour": "#4a3020", "rough": 0.7 },
+    "stone": { "colour": "#8d8a82", "rough": 0.95 }
+  },
+  "parts": [
+    { "id": "deck", "shape": "loft", "sections": [{ "z": -6, "y": 3.625, "width": 1.1, "height": 0.05, "round": 0 }, { "z": -4, "y": 3.0694, "width": 1.1, "height": 0.05, "round": 0 }, { "z": -2, "y": 2.7361, "width": 1.1, "height": 0.05, "round": 0 }, { "z": 0, "y": 2.625, "width": 1.1, "height": 0.05, "round": 0 }, { "z": 2, "y": 2.7361, "width": 1.1, "height": 0.05, "round": 0 }, { "z": 4, "y": 3.0694, "width": 1.1, "height": 0.05, "round": 0 }, { "z": 6, "y": 3.625, "width": 1.1, "height": 0.05, "round": 0 }], "material": "timber", "solid": true, "detail": "high" },
+    { "id": "deckPlain", "shape": "loft", "sections": [{ "z": -6, "y": 3.625, "width": 1.1, "height": 0.05, "round": 0 }, { "z": -4, "y": 3.0694, "width": 1.1, "height": 0.05, "round": 0 }, { "z": -2, "y": 2.7361, "width": 1.1, "height": 0.05, "round": 0 }, { "z": 0, "y": 2.625, "width": 1.1, "height": 0.05, "round": 0 }, { "z": 2, "y": 2.7361, "width": 1.1, "height": 0.05, "round": 0 }, { "z": 4, "y": 3.0694, "width": 1.1, "height": 0.05, "round": 0 }, { "z": 6, "y": 3.625, "width": 1.1, "height": 0.05, "round": 0 }], "material": "timber", "detail": "low" },
+    { "id": "side1", "shape": "group", "parts": [
+      { "id": "rope", "shape": "tube", "radius": 0.03, "path": [[-0.62, 4.6, -6], [-0.62, 3.85, -3], [-0.62, 3.6, 0], [-0.62, 3.85, 3], [-0.62, 4.6, 6]], "material": "straw", "solid": true },
+      { "id": "ropeLow", "shape": "tube", "radius": 0.018, "path": [[-0.58, 4.1, -6], [-0.58, 3.35, -3], [-0.58, 3.1, 0], [-0.58, 3.35, 3], [-0.58, 4.1, 6]], "material": "straw" },
+      { "id": "tie1", "shape": "tube", "radius": 0.012, "path": [[-0.55, 3.2944, -5], [-0.62, 4.2944, -5]], "material": "straw", "detail": "high" },
+      { "id": "tie1Plain", "shape": "group", "detail": "low", "parts": [
+        { "id": "stretch1", "shape": "box", "at": [-0.585, 3.7944, -5], "heading": -1.5708, "pitch": 1.5009, "size": [0.0216, 0.0216, 1.0024], "material": "straw" }
+      ] },
+      { "id": "tie2", "shape": "tube", "radius": 0.012, "path": [[-0.55, 2.96, -3.6], [-0.62, 3.96, -3.6]], "material": "straw", "detail": "high" },
+      { "id": "tie2Plain", "shape": "group", "detail": "low", "parts": [
+        { "id": "stretch1", "shape": "box", "at": [-0.585, 3.46, -3.6], "heading": -1.5708, "pitch": 1.5009, "size": [0.0216, 0.0216, 1.0024], "material": "straw" }
+      ] },
+      { "id": "tie3", "shape": "tube", "radius": 0.012, "path": [[-0.55, 2.76, -2.4], [-0.62, 3.76, -2.4]], "material": "straw", "detail": "high" },
+      { "id": "tie3Plain", "shape": "group", "detail": "low", "parts": [
+        { "id": "stretch1", "shape": "box", "at": [-0.585, 3.26, -2.4], "heading": -1.5708, "pitch": 1.5009, "size": [0.0216, 0.0216, 1.0024], "material": "straw" }
+      ] },
+      { "id": "tie4", "shape": "tube", "radius": 0.012, "path": [[-0.55, 2.64, -1.2], [-0.62, 3.64, -1.2]], "material": "straw", "detail": "high" },
+      { "id": "tie4Plain", "shape": "group", "detail": "low", "parts": [
+        { "id": "stretch1", "shape": "box", "at": [-0.585, 3.14, -1.2], "heading": -1.5708, "pitch": 1.5009, "size": [0.0216, 0.0216, 1.0024], "material": "straw" }
+      ] },
+      { "id": "tie5", "shape": "tube", "radius": 0.012, "path": [[-0.55, 2.6, 0], [-0.62, 3.6, 0]], "material": "straw", "detail": "high" },
+      { "id": "tie5Plain", "shape": "group", "detail": "low", "parts": [
+        { "id": "stretch1", "shape": "box", "at": [-0.585, 3.1, 0], "heading": -1.5708, "pitch": 1.5009, "size": [0.0216, 0.0216, 1.0024], "material": "straw" }
+      ] },
+      { "id": "tie6", "shape": "tube", "radius": 0.012, "path": [[-0.55, 2.64, 1.2], [-0.62, 3.64, 1.2]], "material": "straw", "detail": "high" },
+      { "id": "tie6Plain", "shape": "group", "detail": "low", "parts": [
+        { "id": "stretch1", "shape": "box", "at": [-0.585, 3.14, 1.2], "heading": -1.5708, "pitch": 1.5009, "size": [0.0216, 0.0216, 1.0024], "material": "straw" }
+      ] },
+      { "id": "tie7", "shape": "tube", "radius": 0.012, "path": [[-0.55, 2.76, 2.4], [-0.62, 3.76, 2.4]], "material": "straw", "detail": "high" },
+      { "id": "tie7Plain", "shape": "group", "detail": "low", "parts": [
+        { "id": "stretch1", "shape": "box", "at": [-0.585, 3.26, 2.4], "heading": -1.5708, "pitch": 1.5009, "size": [0.0216, 0.0216, 1.0024], "material": "straw" }
+      ] },
+      { "id": "tie8", "shape": "tube", "radius": 0.012, "path": [[-0.55, 2.96, 3.6], [-0.62, 3.96, 3.6]], "material": "straw", "detail": "high" },
+      { "id": "tie8Plain", "shape": "group", "detail": "low", "parts": [
+        { "id": "stretch1", "shape": "box", "at": [-0.585, 3.46, 3.6], "heading": -1.5708, "pitch": 1.5009, "size": [0.0216, 0.0216, 1.0024], "material": "straw" }
+      ] },
+      { "id": "tie9", "shape": "tube", "radius": 0.012, "path": [[-0.55, 3.2944, 5], [-0.62, 4.2944, 5]], "material": "straw", "detail": "high" },
+      { "id": "tie9Plain", "shape": "group", "detail": "low", "parts": [
+        { "id": "stretch1", "shape": "box", "at": [-0.585, 3.7944, 5], "heading": -1.5708, "pitch": 1.5009, "size": [0.0216, 0.0216, 1.0024], "material": "straw" }
+      ] }
+    ] },
+    { "id": "side2", "shape": "group", "parts": [
+      { "id": "rope", "shape": "tube", "radius": 0.03, "path": [[0.62, 4.6, -6], [0.62, 3.85, -3], [0.62, 3.6, 0], [0.62, 3.85, 3], [0.62, 4.6, 6]], "material": "straw", "solid": true },
+      { "id": "ropeLow", "shape": "tube", "radius": 0.018, "path": [[0.58, 4.1, -6], [0.58, 3.35, -3], [0.58, 3.1, 0], [0.58, 3.35, 3], [0.58, 4.1, 6]], "material": "straw" },
+      { "id": "tie1", "shape": "tube", "radius": 0.012, "path": [[0.55, 3.2944, -5], [0.62, 4.2944, -5]], "material": "straw", "detail": "high" },
+      { "id": "tie1Plain", "shape": "group", "detail": "low", "parts": [
+        { "id": "stretch1", "shape": "box", "at": [0.585, 3.7944, -5], "heading": 1.5708, "pitch": 1.5009, "size": [0.0216, 0.0216, 1.0024], "material": "straw" }
+      ] },
+      { "id": "tie2", "shape": "tube", "radius": 0.012, "path": [[0.55, 2.96, -3.6], [0.62, 3.96, -3.6]], "material": "straw", "detail": "high" },
+      { "id": "tie2Plain", "shape": "group", "detail": "low", "parts": [
+        { "id": "stretch1", "shape": "box", "at": [0.585, 3.46, -3.6], "heading": 1.5708, "pitch": 1.5009, "size": [0.0216, 0.0216, 1.0024], "material": "straw" }
+      ] },
+      { "id": "tie3", "shape": "tube", "radius": 0.012, "path": [[0.55, 2.76, -2.4], [0.62, 3.76, -2.4]], "material": "straw", "detail": "high" },
+      { "id": "tie3Plain", "shape": "group", "detail": "low", "parts": [
+        { "id": "stretch1", "shape": "box", "at": [0.585, 3.26, -2.4], "heading": 1.5708, "pitch": 1.5009, "size": [0.0216, 0.0216, 1.0024], "material": "straw" }
+      ] },
+      { "id": "tie4", "shape": "tube", "radius": 0.012, "path": [[0.55, 2.64, -1.2], [0.62, 3.64, -1.2]], "material": "straw", "detail": "high" },
+      { "id": "tie4Plain", "shape": "group", "detail": "low", "parts": [
+        { "id": "stretch1", "shape": "box", "at": [0.585, 3.14, -1.2], "heading": 1.5708, "pitch": 1.5009, "size": [0.0216, 0.0216, 1.0024], "material": "straw" }
+      ] },
+      { "id": "tie5", "shape": "tube", "radius": 0.012, "path": [[0.55, 2.6, 0], [0.62, 3.6, 0]], "material": "straw", "detail": "high" },
+      { "id": "tie5Plain", "shape": "group", "detail": "low", "parts": [
+        { "id": "stretch1", "shape": "box", "at": [0.585, 3.1, 0], "heading": 1.5708, "pitch": 1.5009, "size": [0.0216, 0.0216, 1.0024], "material": "straw" }
+      ] },
+      { "id": "tie6", "shape": "tube", "radius": 0.012, "path": [[0.55, 2.64, 1.2], [0.62, 3.64, 1.2]], "material": "straw", "detail": "high" },
+      { "id": "tie6Plain", "shape": "group", "detail": "low", "parts": [
+        { "id": "stretch1", "shape": "box", "at": [0.585, 3.14, 1.2], "heading": 1.5708, "pitch": 1.5009, "size": [0.0216, 0.0216, 1.0024], "material": "straw" }
+      ] },
+      { "id": "tie7", "shape": "tube", "radius": 0.012, "path": [[0.55, 2.76, 2.4], [0.62, 3.76, 2.4]], "material": "straw", "detail": "high" },
+      { "id": "tie7Plain", "shape": "group", "detail": "low", "parts": [
+        { "id": "stretch1", "shape": "box", "at": [0.585, 3.26, 2.4], "heading": 1.5708, "pitch": 1.5009, "size": [0.0216, 0.0216, 1.0024], "material": "straw" }
+      ] },
+      { "id": "tie8", "shape": "tube", "radius": 0.012, "path": [[0.55, 2.96, 3.6], [0.62, 3.96, 3.6]], "material": "straw", "detail": "high" },
+      { "id": "tie8Plain", "shape": "group", "detail": "low", "parts": [
+        { "id": "stretch1", "shape": "box", "at": [0.585, 3.46, 3.6], "heading": 1.5708, "pitch": 1.5009, "size": [0.0216, 0.0216, 1.0024], "material": "straw" }
+      ] },
+      { "id": "tie9", "shape": "tube", "radius": 0.012, "path": [[0.55, 3.2944, 5], [0.62, 4.2944, 5]], "material": "straw", "detail": "high" },
+      { "id": "tie9Plain", "shape": "group", "detail": "low", "parts": [
+        { "id": "stretch1", "shape": "box", "at": [0.585, 3.7944, 5], "heading": 1.5708, "pitch": 1.5009, "size": [0.0216, 0.0216, 1.0024], "material": "straw" }
+      ] }
+    ] },
+    { "id": "post", "shape": "cylinder", "at": [0.65, 2.4, 6.1], "radius": 0.11, "height": 4.8, "material": "darkWood", "mirror": "xz", "solid": true, "detail": "high" },
+    { "id": "postPlain", "shape": "group", "at": [0.65, 2.4, 6.1], "mirror": "xz", "detail": "low", "parts": [
+      { "id": "plain", "shape": "loft", "pitch": 1.5708, "sections": [{ "z": -2.4, "width": 0.198, "height": 0.198, "round": 0 }, { "z": 2.4, "width": 0.198, "height": 0.198, "round": 0 }], "material": "darkWood", "detail": "high" }
+    ] },
+    { "id": "platform", "shape": "box", "at": [0, 1.75, 7.2], "size": [2, 3.5, 2], "material": "stone", "mirror": "z", "solid": true }
+  ]
+}

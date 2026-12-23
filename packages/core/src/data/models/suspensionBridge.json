@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "id": "suspensionBridge",
+  "category": "bridges",
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "concrete" },
+  "materials": {
+    "concrete": { "colour": "#a8a59d", "rough": 0.9 },
+    "steel": { "colour": "#9a9da0", "rough": 0.4, "metal": 0.6 },
+    "signRed": { "colour": "#c22222", "rough": 0.4 }
+  },
+  "parts": [
+    { "id": "deck", "shape": "box", "at": [0, 3.6, 0], "size": [4, 0.35, 44], "material": "concrete", "solid": true },
+    { "id": "kerb", "shape": "box", "at": [1.9, 3.9, 0], "size": [0.15, 0.3, 44], "material": "steel", "mirror": "x" },
+    { "id": "tower", "shape": "box", "at": [2.3, 6.5, 14], "size": [0.6, 13, 0.8], "material": "signRed", "mirror": "xz", "solid": true },
+    { "id": "crossbar", "shape": "box", "at": [0, 11.6, 14], "size": [4.2, 0.6, 0.6], "material": "signRed", "mirror": "z", "solid": true },
+    { "id": "crossbarLow", "shape": "box", "at": [0, 3.1, 14], "size": [4.2, 0.5, 0.6], "material": "signRed", "mirror": "z", "solid": true },
+    { "id": "cable", "shape": "tube", "radius": 0.08, "path": [[2.3, 12.6, -14], [2.3, 9.3625, -10.5], [2.3, 7.05, -7], [2.3, 5.6625, -3.5], [2.3, 5.2, 0], [2.3, 5.6625, 3.5], [2.3, 7.05, 7], [2.3, 9.3625, 10.5], [2.3, 12.6, 14]], "material": "signRed", "mirror": "x", "solid": true, "detail": "high" },
+    { "id": "cablePlain", "shape": "group", "mirror": "x", "detail": "low", "parts": [
+      { "id": "stretch1", "shape": "box", "at": [2.3, 10.9812, -12.25], "heading": 0, "pitch": -0.7465, "size": [0.144, 0.144, 4.7677], "material": "signRed" },
+      { "id": "stretch2", "shape": "box", "at": [2.3, 8.2063, -8.75], "heading": 0, "pitch": -0.5839, "size": [0.144, 0.144, 4.195], "material": "signRed" },
+      { "id": "stretch3", "shape": "box", "at": [2.3, 6.3562, -5.25], "heading": 0, "pitch": -0.3774, "size": [0.144, 0.144, 3.765], "material": "signRed" },
+      { "id": "stretch4", "shape": "box", "at": [2.3, 5.4313, -1.75], "heading": 0, "pitch": -0.1314, "size": [0.144, 0.144, 3.5304], "material": "signRed" },
+      { "id": "stretch5", "shape": "box", "at": [2.3, 5.4313, 1.75], "heading": 0, "pitch": 0.1314, "size": [0.144, 0.144, 3.5304], "material": "signRed" },
+      { "id": "stretch6", "shape": "box", "at": [2.3, 6.3562, 5.25], "heading": 0, "pitch": 0.3774, "size": [0.144, 0.144, 3.765], "material": "signRed" },
+      { "id": "stretch7", "shape": "box", "at": [2.3, 8.2063, 8.75], "heading": 0, "pitch": 0.5839, "size": [0.144, 0.144, 4.195], "material": "signRed" },
+      { "id": "stretch8", "shape": "box", "at": [2.3, 10.9812, 12.25], "heading": 0, "pitch": 0.7465, "size": [0.144, 0.144, 4.7677], "material": "signRed" }
+    ] },
+    { "id": "backstay", "shape": "tube", "radius": 0.08, "path": [[2.3, 12.6, 14], [2.3, 3.8, 22]], "material": "signRed", "mirror": "xz", "solid": true, "detail": "high" },
+    { "id": "backstayPlain", "shape": "group", "mirror": "xz", "detail": "low", "parts": [
+      { "id": "stretch1", "shape": "box", "at": [2.3, 8.2, 18], "heading": 0, "pitch": -0.833, "size": [0.144, 0.144, 11.8929], "material": "signRed" }
+    ] },
+    { "id": "hanger1", "shape": "tube", "radius": 0.025, "path": [[2.3, 3.7, 2], [2.3, 5.351, 2]], "material": "steel", "mirror": "xz", "detail": "high" },
+    { "id": "hanger1Plain", "shape": "group", "mirror": "xz", "detail": "low", "parts": [
+      { "id": "stretch1", "shape": "box", "at": [2.3, 4.5255, 2], "heading": 0, "pitch": 1.5708, "size": [0.045, 0.045, 1.651], "material": "steel", "detail": "high" }
+    ] },
+    { "id": "hanger2", "shape": "tube", "radius": 0.025, "path": [[2.3, 3.7, 4], [2.3, 5.8041, 4]], "material": "steel", "mirror": "xz", "detail": "high" },
+    { "id": "hanger2Plain", "shape": "group", "mirror": "xz", "detail": "low", "parts": [
+      { "id": "stretch1", "shape": "box", "at": [2.3, 4.7521, 4], "heading": 0, "pitch": 1.5708, "size": [0.045, 0.045, 2.1041], "material": "steel", "detail": "high" }
+    ] },
+    { "id": "hanger3", "shape": "tube", "radius": 0.025, "path": [[2.3, 3.7, 6], [2.3, 6.5592, 6]], "material": "steel", "mirror": "xz", "detail": "high" },
+    { "id": "hanger3Plain", "shape": "group", "mirror": "xz", "detail": "low", "parts": [
+      { "id": "stretch1", "shape": "box", "at": [2.3, 5.1296, 6], "heading": 0, "pitch": 1.5708, "size": [0.045, 0.045, 2.8592], "material": "steel", "detail": "high" }
+    ] },
+    { "id": "hanger4", "shape": "tube", "radius": 0.025, "path": [[2.3, 3.7, 8], [2.3, 7.6163, 8]], "material": "steel", "mirror": "xz", "detail": "high" },
+    { "id": "hanger4Plain", "shape": "group", "mirror": "xz", "detail": "low", "parts": [
+      { "id": "stretch1", "shape": "box", "at": [2.3, 5.6582, 8], "heading": 0, "pitch": 1.5708, "size": [0.045, 0.045, 3.9163], "material": "steel", "detail": "high" }
+    ] },
+    { "id": "hanger5", "shape": "tube", "radius": 0.025, "path": [[2.3, 3.7, 10], [2.3, 8.9755, 10]], "material": "steel", "mirror": "xz", "detail": "high" },
+    { "id": "hanger5Plain", "shape": "group", "mirror": "xz", "detail": "low", "parts": [
+      { "id": "stretch1", "shape": "box", "at": [2.3, 6.3377, 10], "heading": 0, "pitch": 1.5708, "size": [0.045, 0.045, 5.2755], "material": "steel", "detail": "high" }
+    ] },
+    { "id": "hanger6", "shape": "tube", "radius": 0.025, "path": [[2.3, 3.7, 12], [2.3, 10.6367, 12]], "material": "steel", "mirror": "xz", "detail": "high" },
+    { "id": "hanger6Plain", "shape": "group", "mirror": "xz", "detail": "low", "parts": [
+      { "id": "stretch1", "shape": "box", "at": [2.3, 7.1684, 12], "heading": 0, "pitch": 1.5708, "size": [0.045, 0.045, 6.9367], "material": "steel" }
+    ] },
+    { "id": "anchor", "shape": "box", "at": [0, 1.7, 21.5], "size": [4.8, 3.4, 2], "material": "concrete", "mirror": "z", "solid": true }
+  ]
+}

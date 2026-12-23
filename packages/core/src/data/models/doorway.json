@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "id": "doorway",
+  "category": "indoor",
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "concrete" },
+  "materials": {
+    "plaster": { "colour": "#e6dcc6", "rough": 0.9 },
+    "white": { "colour": "#eceae4", "rough": 0.5 },
+    "paleWood": { "colour": "#cda56f", "rough": 0.7 },
+    "gold": { "colour": "#c9a33a", "rough": 0.35, "metal": 0.5 }
+  },
+  "parts": [
+    { "id": "side", "shape": "box", "at": [1.25, 1.2, 0], "size": [1.5, 2.4, 0.15], "material": "plaster", "mirror": "x", "solid": true },
+    { "id": "lintel", "shape": "box", "at": [0, 2.55, 0], "size": [4, 0.3, 0.15], "material": "plaster", "solid": true },
+    { "id": "frame", "shape": "box", "at": [0.53, 1.2, 0], "size": [0.07, 2.4, 0.2], "material": "white", "mirror": "x" },
+    { "id": "frameTop", "shape": "box", "at": [0, 2.38, 0], "size": [1.13, 0.07, 0.2], "material": "white" },
+    { "id": "skirting", "shape": "box", "at": [1.28, 0.06, 0], "size": [1.43, 0.12, 0.18], "material": "white", "mirror": "x" },
+    { "id": "door", "shape": "box", "at": [-0.5, 1.17, 0.47], "size": [0.04, 2.32, 0.9], "material": "paleWood", "solid": true },
+    { "id": "knob", "shape": "sphere", "at": [-0.44, 1.05, 0.84], "radius": 0.035, "material": "gold" }
+  ]
+}

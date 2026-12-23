@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "snowman",
+  "category": "nature",
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "grass" },
+  "materials": {
+    "snow": { "colour": "#f3f6fa", "rough": 0.9 },
+    "orange": { "colour": "#e0701f", "rough": 0.45 },
+    "black": { "colour": "#26272a", "rough": 0.6 },
+    "bark": { "colour": "#5f4a38", "rough": 0.95 },
+    "signRed": { "colour": "#c22222", "rough": 0.4 }
+  },
+  "parts": [
+    { "id": "bottom", "shape": "sphere", "at": [0, 0.42, 0], "radius": 0.48, "material": "snow", "solid": true },
+    { "id": "middle", "shape": "sphere", "at": [0, 1.05, 0], "radius": 0.34, "material": "snow", "solid": true },
+    { "id": "head", "shape": "sphere", "at": [0, 1.52, 0], "radius": 0.23, "material": "snow", "solid": true, "detail": "high" },
+    { "id": "headPlain", "shape": "group", "at": [0, 1.52, 0], "detail": "low", "parts": [
+      { "id": "plain", "shape": "loft", "pitch": 1.5708, "sections": [{ "z": -0.2116, "width": 0.207, "height": 0.207, "round": 0 }, { "z": 0, "width": 0.4025, "height": 0.4025, "round": 0 }, { "z": 0.2116, "width": 0.207, "height": 0.207, "round": 0 }], "material": "snow" }
+    ] },
+    { "id": "nose", "shape": "cylinder", "at": [0, 1.52, 0.32], "pitch": 1.5708, "radius": 0.035, "topRadius": 0.004, "height": 0.25, "material": "orange", "detail": "high" },
+    { "id": "nosePlain", "shape": "group", "at": [0, 1.52, 0.32], "pitch": 1.5708, "detail": "low", "parts": [
+      { "id": "plain", "shape": "loft", "pitch": 1.5708, "sections": [{ "z": -0.125, "width": 0.063, "height": 0.063, "round": 0 }, { "z": 0.125, "width": 0.0072, "height": 0.0072, "round": 0 }], "material": "orange" }
+    ] },
+    { "id": "eye", "shape": "sphere", "at": [0.08, 1.6, 0.2], "radius": 0.025, "material": "black", "mirror": "x" },
+    { "id": "button", "shape": "sphere", "at": [0, 1, 0.34], "radius": 0.028, "material": "black", "repeat": { "count": 3, "step": [0, 0.12, -0.015] } },
+    { "id": "arm", "shape": "tube", "radius": 0.02, "path": [[0.3, 1.12, 0], [0.75, 1.45, 0.05]], "material": "bark", "mirror": "x", "detail": "high" },
+    { "id": "armPlain", "shape": "group", "mirror": "x", "detail": "low", "parts": [
+      { "id": "stretch1", "shape": "box", "at": [0.525, 1.285, 0.025], "heading": 1.4601, "pitch": 0.6298, "size": [0.036, 0.036, 0.5603], "material": "bark" }
+    ] },
+    { "id": "brim", "shape": "cylinder", "at": [0, 1.7, 0], "radius": 0.26, "height": 0.02, "material": "black", "detail": "high" },
+    { "id": "brimPlain", "shape": "group", "at": [0, 1.7, 0], "detail": "low", "parts": [
+      { "id": "plain", "shape": "loft", "pitch": 1.5708, "sections": [{ "z": -0.01, "width": 0.468, "height": 0.468, "round": 0 }, { "z": 0.01, "width": 0.468, "height": 0.468, "round": 0 }], "material": "black" }
+    ] },
+    { "id": "hat", "shape": "cylinder", "at": [0, 1.84, 0], "radius": 0.16, "height": 0.27, "material": "black", "detail": "high" },
+    { "id": "hatPlain", "shape": "group", "at": [0, 1.84, 0], "detail": "low", "parts": [
+      { "id": "plain", "shape": "loft", "pitch": 1.5708, "sections": [{ "z": -0.135, "width": 0.288, "height": 0.288, "round": 0 }, { "z": 0.135, "width": 0.288, "height": 0.288, "round": 0 }], "material": "black" }
+    ] },
+    { "id": "scarf", "shape": "lathe", "at": [0, 1.29, 0], "profile": [[0.17, 0], [0.25, 0], [0.25, 0.09], [0.17, 0.09]], "material": "signRed", "detail": "high" }
+  ]
+}

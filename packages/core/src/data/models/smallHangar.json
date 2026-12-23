@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "id": "smallHangar",
+  "category": "buildings",
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "concrete" },
+  "materials": {
+    "silver": { "colour": "#c3c7cb", "rough": 0.35, "metal": 0.5 },
+    "slate": { "colour": "#4c535c", "rough": 0.8 },
+    "blue": { "colour": "#2b62a8", "rough": 0.45 },
+    "dark": { "colour": "#4a4d52", "rough": 0.6 },
+    "lamp": { "colour": "#fff3cf", "rough": 0.3, "glow": 0.6 },
+    "timber": { "colour": "#6e4a2a", "rough": 0.85 },
+    "signRed": { "colour": "#c22222", "rough": 0.4 }
+  },
+  "parts": [
+    { "id": "wall", "shape": "box", "at": [7.4, 2.5, 0], "size": [0.2, 5, 12], "material": "silver", "mirror": "x", "solid": true },
+    { "id": "back", "shape": "box", "at": [0, 2.5, -5.9], "size": [14.6, 5, 0.2], "material": "silver", "solid": true },
+    { "id": "gables", "shape": "group", "parts": [
+      { "id": "gable", "shape": "plate", "at": [0, 5, 5.9], "outline": [[-7.5, 0], [7.5, 0], [0, 2.4]], "thickness": 0.2, "material": "silver", "mirror": "z" },
+      { "id": "gableStep1", "shape": "box", "at": [0, 5.3636, 5.9], "size": [11.5909, 0.7273, 0.2], "material": "silver", "mirror": "z", "solid": true, "seen": "never", "detail": "high" },
+      { "id": "gableStep2", "shape": "box", "at": [0, 6.0909, 5.9], "size": [7.0455, 0.7273, 0.2], "material": "silver", "mirror": "z", "solid": true, "seen": "never", "detail": "high" },
+      { "id": "gableStep3", "shape": "box", "at": [0, 6.8182, 5.9], "size": [2.5, 0.7273, 0.2], "material": "silver", "mirror": "z", "solid": true, "seen": "never", "detail": "high" }
+    ] },
+    { "id": "roof", "shape": "box", "at": [3.8929, 6.2243, 0], "roll": 0.3097, "size": [8.1746, 0.14, 12.6], "material": "slate", "mirror": "x", "solid": true },
+    { "id": "door", "shape": "box", "at": [6.5, 2.4, 6.15], "size": [1.7, 4.8, 0.12], "material": "blue", "mirror": "x", "solid": true },
+    { "id": "beam", "shape": "box", "at": [0, 5, 6], "size": [15, 0.35, 0.25], "material": "dark" },
+    { "id": "frame", "shape": "box", "at": [7.2, 2.5, -4], "size": [0.25, 5, 0.25], "material": "dark", "repeat": { "count": 3, "step": [0, 0, 4] }, "mirror": "x" },
+    { "id": "light", "shape": "box", "at": [0, 6, -3], "size": [1.4, 0.08, 0.3], "material": "lamp", "repeat": { "count": 3, "step": [0, 0, 3] } },
+    { "id": "bench", "shape": "box", "at": [-3, 0.9, -5.4], "size": [5, 0.1, 0.7], "material": "timber", "solid": true },
+    { "id": "toolbox", "shape": "box", "at": [3, 0.55, -5.4], "size": [1, 1.1, 0.6], "material": "signRed", "solid": true }
+  ]
+}

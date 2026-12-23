@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "id": "farmGate",
+  "category": "fences",
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "grass" },
+  "materials": {
+    "silver": { "colour": "#c3c7cb", "rough": 0.35, "metal": 0.5 },
+    "timber": { "colour": "#6e4a2a", "rough": 0.85 }
+  },
+  "parts": [
+    { "id": "gate", "shape": "group", "solid": true, "parts": [
+      { "id": "bar", "shape": "tube", "radius": 0.025, "path": [[-1.6, 0.25, 0], [1.6, 0.25, 0]], "material": "silver", "repeat": { "count": 5, "step": [0, 0.24, 0] } },
+      { "id": "end", "shape": "tube", "radius": 0.03, "path": [[1.6, 0.2, 0], [1.6, 1.26, 0]], "material": "silver", "mirror": "x" },
+      { "id": "brace", "shape": "tube", "radius": 0.02, "path": [[-1.6, 0.25, 0], [1.6, 1.2, 0]], "material": "silver" }
+    ] },
+    { "id": "post", "shape": "box", "at": [1.85, 0.75, 0], "size": [0.2, 1.5, 0.2], "material": "timber", "mirror": "x", "solid": true }
+  ]
+}

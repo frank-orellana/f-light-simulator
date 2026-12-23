@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "id": "diningChair",
+  "category": "indoor",
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "tree" },
+  "materials": {
+    "timber": { "colour": "#6e4a2a", "rough": 0.85 }
+  },
+  "parts": [
+    { "id": "seat", "shape": "box", "at": [0, 0.45, 0], "size": [0.44, 0.04, 0.44], "material": "timber", "solid": true },
+    { "id": "leg", "shape": "box", "at": [0.19, 0.22, 0.19], "size": [0.04, 0.44, 0.04], "material": "timber", "mirror": "x" },
+    { "id": "back", "shape": "box", "at": [0.19, 0.48, -0.2], "size": [0.04, 0.96, 0.04], "material": "timber", "mirror": "x", "solid": true },
+    { "id": "slat", "shape": "box", "at": [0, 0.62, -0.2], "size": [0.36, 0.07, 0.02], "material": "timber", "repeat": { "count": 3, "step": [0, 0.13, 0] } }
+  ]
+}

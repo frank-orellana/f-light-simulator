@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "id": "fridge",
+  "category": "indoor",
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "tree" },
+  "materials": {
+    "silver": { "colour": "#c3c7cb", "rough": 0.35, "metal": 0.5 },
+    "dark": { "colour": "#4a4d52", "rough": 0.6 },
+    "steel": { "colour": "#9a9da0", "rough": 0.4, "metal": 0.6 },
+    "yellow": { "colour": "#e8b325", "rough": 0.45 },
+    "pink": { "colour": "#d9779a", "rough": 0.7 },
+    "black": { "colour": "#26272a", "rough": 0.6 }
+  },
+  "parts": [
+    { "id": "body", "shape": "box", "at": [0, 0.93, 0], "size": [0.75, 1.82, 0.68], "material": "silver", "solid": true },
+    { "id": "door", "shape": "box", "at": [0, 1.22, 0.355], "size": [0.74, 1.2, 0.04], "material": "silver" },
+    { "id": "doorLow", "shape": "box", "at": [0, 0.33, 0.355], "size": [0.74, 0.54, 0.04], "material": "silver" },
+    { "id": "gap", "shape": "box", "at": [0, 0.61, 0.35], "size": [0.75, 0.02, 0.04], "material": "dark" },
+    { "id": "handle", "shape": "box", "at": [-0.3, 1.1, 0.4], "size": [0.025, 0.6, 0.03], "material": "steel" },
+    { "id": "handleLow", "shape": "box", "at": [-0.3, 0.45, 0.4], "size": [0.025, 0.24, 0.03], "material": "steel" },
+    { "id": "note", "shape": "box", "at": [0.12, 1.45, 0.378], "size": [0.12, 0.12, 0.006], "material": "yellow" },
+    { "id": "noteLow", "shape": "box", "at": [0.2, 1.25, 0.378], "size": [0.1, 0.14, 0.006], "material": "pink" },
+    { "id": "foot", "shape": "box", "at": [0, 0.015, 0], "size": [0.7, 0.03, 0.6], "material": "black" }
+  ]
+}

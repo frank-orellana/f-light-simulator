@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "id": "officeChair",
+  "category": "indoor",
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "tree" },
+  "materials": {
+    "clothDark": { "colour": "#3b4653", "rough": 0.95 },
+    "silver": { "colour": "#c3c7cb", "rough": 0.35, "metal": 0.5 },
+    "dark": { "colour": "#4a4d52", "rough": 0.6 },
+    "rubber": { "colour": "#1f2022", "rough": 0.9 }
+  },
+  "parts": [
+    { "id": "seat", "shape": "loft", "at": [0, 0.435, 0], "sections": [{ "z": -0.25, "y": 0.045, "width": 0.47, "height": 0.0684, "round": 0.3 }, { "z": -0.2, "y": 0.045, "width": 0.5, "height": 0.09, "round": 0.25 }, { "z": 0.2, "y": 0.045, "width": 0.5, "height": 0.09, "round": 0.25 }, { "z": 0.25, "y": 0.045, "width": 0.47, "height": 0.0684, "round": 0.3 }], "material": "clothDark", "solid": true },
+    { "id": "back", "shape": "loft", "at": [0, 0.57, -0.25], "pitch": -0.1, "sections": [{ "z": -0.04, "y": 0.29, "width": 0.4324, "height": 0.4408, "round": 0.3 }, { "z": -0.032, "y": 0.29, "width": 0.46, "height": 0.58, "round": 0.25 }, { "z": 0.032, "y": 0.29, "width": 0.46, "height": 0.58, "round": 0.25 }, { "z": 0.04, "y": 0.29, "width": 0.4324, "height": 0.4408, "round": 0.3 }], "material": "clothDark", "solid": true },
+    { "id": "post", "shape": "cylinder", "at": [0, 0.28, 0], "radius": 0.03, "height": 0.32, "material": "silver" },
+    { "id": "foot1", "shape": "tube", "radius": 0.02, "path": [[0, 0.13, 0], [0, 0.08, 0.3]], "material": "dark" },
+    { "id": "foot2", "shape": "tube", "radius": 0.02, "path": [[0, 0.13, 0], [0.2853, 0.08, 0.0927]], "material": "dark" },
+    { "id": "foot3", "shape": "tube", "radius": 0.02, "path": [[0, 0.13, 0], [0.1764, 0.08, -0.2427]], "material": "dark" },
+    { "id": "foot4", "shape": "tube", "radius": 0.02, "path": [[0, 0.13, 0], [-0.1763, 0.08, -0.2427]], "material": "dark" },
+    { "id": "foot5", "shape": "tube", "radius": 0.02, "path": [[0, 0.13, 0], [-0.2853, 0.08, 0.0927]], "material": "dark" },
+    { "id": "castor1", "shape": "sphere", "at": [0, 0.035, 0.3], "radius": 0.035, "material": "rubber" },
+    { "id": "castor2", "shape": "sphere", "at": [0.2853, 0.035, 0.0927], "radius": 0.035, "material": "rubber" },
+    { "id": "castor3", "shape": "sphere", "at": [0.1764, 0.035, -0.2427], "radius": 0.035, "material": "rubber" },
+    { "id": "castor4", "shape": "sphere", "at": [-0.1763, 0.035, -0.2427], "radius": 0.035, "material": "rubber" },
+    { "id": "castor5", "shape": "sphere", "at": [-0.2853, 0.035, 0.0927], "radius": 0.035, "material": "rubber" },
+    { "id": "arm", "shape": "box", "at": [0.28, 0.7, 0], "size": [0.05, 0.03, 0.28], "material": "dark", "mirror": "x" },
+    { "id": "armPost", "shape": "box", "at": [0.28, 0.59, -0.05], "size": [0.03, 0.2, 0.05], "material": "dark", "mirror": "x" }
+  ]
+}

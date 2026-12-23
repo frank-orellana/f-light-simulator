@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "bathtub",
+  "category": "indoor",
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "tree" },
+  "materials": {
+    "porcelain": { "colour": "#f4f4f2", "rough": 0.15 },
+    "water": { "colour": "#3f7f9c", "rough": 0.1 },
+    "silver": { "colour": "#c3c7cb", "rough": 0.35, "metal": 0.5 },
+    "yellow": { "colour": "#e8b325", "rough": 0.45 }
+  },
+  "parts": [
+    { "id": "side", "shape": "box", "at": [0.37, 0.3, 0], "size": [0.08, 0.56, 1.7], "material": "porcelain", "mirror": "x", "solid": true },
+    { "id": "end", "shape": "box", "at": [0, 0.3, 0.81], "size": [0.7, 0.56, 0.08], "material": "porcelain", "mirror": "z", "solid": true },
+    { "id": "bottom", "shape": "box", "at": [0, 0.08, 0], "size": [0.7, 0.1, 1.6], "material": "porcelain", "solid": true },
+    { "id": "water", "shape": "box", "at": [0, 0.42, 0], "size": [0.67, 0.02, 1.55], "material": "water" },
+    { "id": "rim", "shape": "box", "at": [0.38, 0.59, 0], "size": [0.14, 0.04, 1.76], "material": "porcelain", "mirror": "x" },
+    { "id": "rimEnd", "shape": "box", "at": [0, 0.59, 0.82], "size": [0.64, 0.04, 0.12], "material": "porcelain", "mirror": "z" },
+    { "id": "tap", "shape": "tube", "radius": 0.018, "path": [[0, 0.58, -0.82], [0, 0.78, -0.82], [0, 0.76, -0.66]], "material": "silver" },
+    { "id": "duck", "shape": "sphere", "at": [0.1, 0.46, 0.3], "radius": 0.05, "material": "yellow" },
+    { "id": "duckHead", "shape": "sphere", "at": [0.1, 0.53, 0.33], "radius": 0.03, "material": "yellow" }
+  ]
+}

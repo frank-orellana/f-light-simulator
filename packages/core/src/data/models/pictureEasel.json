@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "pictureEasel",
+  "category": "indoor",
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "tree" },
+  "materials": {
+    "timber": { "colour": "#6e4a2a", "rough": 0.85 },
+    "white": { "colour": "#eceae4", "rough": 0.5 },
+    "blue": { "colour": "#2b62a8", "rough": 0.45 },
+    "leaf": { "colour": "#3f7a35", "rough": 0.95 }
+  },
+  "parts": [
+    { "id": "leg", "shape": "tube", "radius": 0.018, "path": [[0.35, 0, 0.25], [0.05, 1.7, -0.05]], "material": "timber", "mirror": "x", "solid": true },
+    { "id": "legBack", "shape": "tube", "radius": 0.018, "path": [[0, 0, -0.55], [0, 1.65, -0.07]], "material": "timber", "solid": true },
+    { "id": "ledge", "shape": "box", "at": [0, 0.75, 0.16], "size": [0.8, 0.04, 0.08], "material": "timber" },
+    { "id": "canvas", "shape": "box", "at": [0, 1.12, 0.12], "pitch": 0.17, "size": [0.75, 0.62, 0.03], "material": "white", "solid": true },
+    { "id": "sky", "shape": "plate", "at": [0, 1.14, 0.138], "pitch": 0.17, "outline": [[-0.34, -0.05], [0.34, -0.05], [0.34, 0.26], [-0.34, 0.26]], "thickness": 0.004, "material": "blue" },
+    { "id": "land", "shape": "plate", "at": [0, 0.96, 0.168], "pitch": 0.17, "outline": [[-0.34, -0.12], [0.34, -0.12], [0.34, 0.08], [0.05, 0.18], [-0.34, 0.1]], "thickness": 0.004, "material": "leaf" }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "id": "hedge",
+  "category": "fences",
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "tree", "stretch": true },
+  "materials": {
+    "leafDark": { "colour": "#2c5a2b", "rough": 0.95 }
+  },
+  "parts": [
+    { "id": "hedge", "shape": "loft", "sections": [{ "z": -2, "y": 0.725, "width": 0.75, "height": 1.45, "round": 0.35 }, { "z": -1.9, "y": 0.8, "width": 0.9, "height": 1.6, "round": 0.3 }, { "z": -0.7, "y": 0.775, "width": 0.85, "height": 1.55, "round": 0.35 }, { "z": 0.6, "y": 0.81, "width": 0.92, "height": 1.62, "round": 0.3 }, { "z": 1.9, "y": 0.79, "width": 0.88, "height": 1.58, "round": 0.3 }, { "z": 2, "y": 0.725, "width": 0.75, "height": 1.45, "round": 0.35 }], "material": "leafDark" },
+    { "id": "hit", "shape": "box", "at": [0, 0.78, 0], "size": [0.86, 1.56, 4], "material": "leafDark", "solid": true, "seen": "never", "detail": "high" }
+  ]
+}

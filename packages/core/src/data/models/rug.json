@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "rug",
+  "category": "indoor",
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "tree" },
+  "materials": {
+    "signRed": { "colour": "#c22222", "rough": 0.4 },
+    "gold": { "colour": "#c9a33a", "rough": 0.35, "metal": 0.5 },
+    "blue": { "colour": "#2b62a8", "rough": 0.45 },
+    "linen": { "colour": "#ded6c6", "rough": 0.95 }
+  },
+  "parts": [
+    { "id": "rug", "shape": "box", "at": [0, 0.006, 0], "size": [2.4, 0.012, 1.6], "material": "signRed", "solid": true },
+    { "id": "border", "shape": "box", "at": [0, 0.0125, 0.68], "size": [2.2, 0.004, 0.06], "material": "gold", "mirror": "z" },
+    { "id": "borderEnd", "shape": "box", "at": [1.07, 0.0125, 0], "size": [0.06, 0.004, 1.42], "material": "gold", "mirror": "x" },
+    { "id": "diamond", "shape": "box", "at": [0, 0.013, 0], "heading": 0.7854, "size": [0.6, 0.004, 0.6], "material": "blue" },
+    { "id": "fringe", "shape": "box", "at": [1.23, 0.004, 0], "size": [0.08, 0.008, 1.56], "material": "linen", "mirror": "x" }
+  ]
+}

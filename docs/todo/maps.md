@@ -45,8 +45,9 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
             - [ ] 4. Agent tools (MCP), tried on a model made together. Then decide whether to go on.
             - [ ] Editor: open a model from an object on the map; an aircraft beside it for scale.
             - [ ] Editor: a design round for the panels (Frank asked, 2026-12-22), once more models are made in it.
-            - [ ] 6. More models: furniture; stickers, painting. The first 53 are in (MODELS.md, Plan): Frank picks
-                  which to improve and where they go on the maps (a playground, the kart circuit, the airfield).
+            - [ ] 6. More models: stickers, painting. 177 are in (MODELS.md, Plan): Frank picks which to improve
+                  and where they go on the maps (a playground, the kart circuit, the airfield, an indoor map).
+            - [ ] Leave the `.glb` files of models no map uses out of the released game (10 MB in all, 2026-12-23).
       - [ ] Placing and editing map objects in the editor.
       - [ ] 3D from the start (Frank, 2026-12-21; RACING.md, "Requirements from Frank"):
             road pieces (kart and car circuits) as centrelines with a height and bank per

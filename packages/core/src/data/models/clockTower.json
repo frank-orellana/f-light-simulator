@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "clockTower",
+  "category": "buildings",
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "concrete" },
+  "materials": {
+    "stone": { "colour": "#8d8a82", "rough": 0.95 },
+    "brick": { "colour": "#9c4a37", "rough": 0.9 },
+    "white": { "colour": "#eceae4", "rough": 0.5 },
+    "black": { "colour": "#26272a", "rough": 0.6 },
+    "copper": { "colour": "#6fa58c", "rough": 0.7 },
+    "gold": { "colour": "#c9a33a", "rough": 0.35, "metal": 0.5 },
+    "darkWood": { "colour": "#4a3020", "rough": 0.7 }
+  },
+  "parts": [
+    { "id": "base", "shape": "box", "at": [0, 1, 0], "size": [4.6, 2, 4.6], "material": "stone", "solid": true },
+    { "id": "tower", "shape": "box", "at": [0, 8, 0], "size": [3.8, 12, 3.8], "material": "brick", "solid": true },
+    { "id": "corner", "shape": "box", "at": [1.85, 8, 1.85], "size": [0.35, 12, 0.35], "material": "stone", "mirror": "xz", "detail": "high" },
+    { "id": "belt", "shape": "box", "at": [0, 14.1, 0], "size": [4.4, 0.4, 4.4], "material": "stone", "solid": true },
+    { "id": "clockRoom", "shape": "box", "at": [0, 15.9, 0], "size": [4, 3.2, 4], "material": "brick", "solid": true },
+    { "id": "clock1", "shape": "group", "at": [0, 16, 0], "heading": 0, "mirror": "z", "parts": [
+      { "id": "face", "shape": "cylinder", "at": [0, 0, 2.02], "pitch": 1.5708, "radius": 1.25, "height": 0.1, "material": "white", "detail": "high" },
+      { "id": "facePlain", "shape": "group", "at": [0, 0, 2.02], "pitch": 1.5708, "detail": "low", "parts": [
+        { "id": "plain", "shape": "loft", "pitch": 1.5708, "sections": [{ "z": -0.05, "width": 2.25, "height": 2.25, "round": 0 }, { "z": 0.05, "width": 2.25, "height": 2.25, "round": 0 }], "material": "white" }
+      ] },
+      { "id": "rim", "shape": "lathe", "at": [0, 0, 2], "pitch": 1.5708, "profile": [[1.2, -0.08], [1.35, -0.08], [1.35, 0.08], [1.2, 0.08]], "material": "black", "detail": "high" },
+      { "id": "hour", "shape": "box", "at": [0, 0.3, 2.1], "roll": 0, "size": [0.12, 0.7, 0.04], "material": "black" },
+      { "id": "minute", "shape": "box", "at": [0.4, 0, 2.1], "size": [0.95, 0.08, 0.04], "material": "black" }
+    ] },
+    { "id": "clock2", "shape": "group", "at": [0, 16, 0], "heading": 1.5708, "mirror": "x", "parts": [
+      { "id": "face", "shape": "cylinder", "at": [0, 0, 2.02], "pitch": 1.5708, "radius": 1.25, "height": 0.1, "material": "white" },
+      { "id": "rim", "shape": "lathe", "at": [0, 0, 2], "pitch": 1.5708, "profile": [[1.2, -0.08], [1.35, -0.08], [1.35, 0.08], [1.2, 0.08]], "material": "black", "detail": "high" },
+      { "id": "hour", "shape": "box", "at": [0, 0.3, 2.1], "roll": 0, "size": [0.12, 0.7, 0.04], "material": "black" },
+      { "id": "minute", "shape": "box", "at": [0.4, 0, 2.1], "size": [0.95, 0.08, 0.04], "material": "black" }
+    ] },
+    { "id": "beltHigh", "shape": "box", "at": [0, 17.6, 0], "size": [4.6, 0.3, 4.6], "material": "stone", "solid": true },
+    { "id": "roof", "shape": "cylinder", "at": [0, 19.6, 0], "radius": 3, "topRadius": 0.1, "height": 3.8, "material": "copper", "solid": true },
+    { "id": "ball", "shape": "sphere", "at": [0, 21.6, 0], "radius": 0.22, "material": "gold", "detail": "high" },
+    { "id": "ballPlain", "shape": "group", "at": [0, 21.6, 0], "detail": "low", "parts": [
+      { "id": "plain", "shape": "loft", "pitch": 1.5708, "sections": [{ "z": -0.2024, "width": 0.198, "height": 0.198, "round": 0 }, { "z": 0, "width": 0.385, "height": 0.385, "round": 0 }, { "z": 0.2024, "width": 0.198, "height": 0.198, "round": 0 }], "material": "gold" }
+    ] },
+    { "id": "door", "shape": "box", "at": [0, 1.4, 2.32], "size": [1.4, 2.4, 0.1], "material": "darkWood" }
+  ]
+}

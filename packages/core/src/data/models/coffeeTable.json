@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "id": "coffeeTable",
+  "category": "indoor",
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "tree" },
+  "materials": {
+    "paleWood": { "colour": "#cda56f", "rough": 0.7 },
+    "darkWood": { "colour": "#4a3020", "rough": 0.7 },
+    "blue": { "colour": "#2b62a8", "rough": 0.45 },
+    "signRed": { "colour": "#c22222", "rough": 0.4 },
+    "porcelain": { "colour": "#f4f4f2", "rough": 0.15 }
+  },
+  "parts": [
+    { "id": "top", "shape": "box", "at": [0, 0.42, 0], "size": [1.2, 0.05, 0.6], "material": "paleWood", "solid": true },
+    { "id": "shelf", "shape": "box", "at": [0, 0.16, 0], "size": [1.06, 0.03, 0.48], "material": "paleWood", "solid": true },
+    { "id": "leg", "shape": "box", "at": [0.54, 0.2, 0.25], "size": [0.05, 0.4, 0.05], "material": "darkWood", "mirror": "xz" },
+    { "id": "book", "shape": "box", "at": [0.3, 0.46, 0.05], "heading": 0.3, "size": [0.24, 0.03, 0.17], "material": "blue" },
+    { "id": "bookHigh", "shape": "box", "at": [0.3, 0.49, 0.05], "heading": 0.1, "size": [0.2, 0.03, 0.15], "material": "signRed" },
+    { "id": "mug", "shape": "cylinder", "at": [-0.25, 0.49, 0.08], "radius": 0.04, "height": 0.09, "material": "porcelain" }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "id": "wallPanel",
+  "category": "indoor",
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "concrete" },
+  "materials": {
+    "plaster": { "colour": "#e6dcc6", "rough": 0.9 },
+    "white": { "colour": "#eceae4", "rough": 0.5 },
+    "gold": { "colour": "#c9a33a", "rough": 0.35, "metal": 0.5 },
+    "blue": { "colour": "#2b62a8", "rough": 0.45 },
+    "leaf": { "colour": "#3f7a35", "rough": 0.95 }
+  },
+  "parts": [
+    { "id": "wall", "shape": "box", "at": [0, 1.35, 0], "size": [4, 2.7, 0.15], "material": "plaster", "solid": true },
+    { "id": "skirting", "shape": "box", "at": [0, 0.06, 0], "size": [4, 0.12, 0.18], "material": "white" },
+    { "id": "cornice", "shape": "box", "at": [0, 2.66, 0], "size": [4, 0.08, 0.2], "material": "white" },
+    { "id": "frame", "shape": "box", "at": [-0.7, 1.65, 0.085], "size": [0.9, 0.65, 0.03], "material": "gold" },
+    { "id": "picture", "shape": "box", "at": [-0.7, 1.65, 0.1], "size": [0.8, 0.55, 0.01], "material": "blue" },
+    { "id": "hills", "shape": "plate", "at": [-0.7, 1.38, 0.106], "outline": [[-0.39, 0], [0.39, 0], [0.25, 0.2], [0, 0.06], [-0.2, 0.28]], "thickness": 0.004, "material": "leaf" },
+    { "id": "switch", "shape": "box", "at": [1.6, 1.15, 0.08], "size": [0.08, 0.08, 0.015], "material": "white" }
+  ]
+}

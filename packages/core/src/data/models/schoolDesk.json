@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "id": "schoolDesk",
+  "category": "indoor",
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "tree" },
+  "materials": {
+    "paleWood": { "colour": "#cda56f", "rough": 0.7 },
+    "steel": { "colour": "#9a9da0", "rough": 0.4, "metal": 0.6 },
+    "signGreen": { "colour": "#2c9a4b", "rough": 0.4, "glow": 0.35 },
+    "blue": { "colour": "#2b62a8", "rough": 0.45 }
+  },
+  "parts": [
+    { "id": "top", "shape": "box", "at": [0, 0.72, 0.1], "size": [0.65, 0.04, 0.5], "material": "paleWood", "solid": true },
+    { "id": "leg", "shape": "tube", "radius": 0.015, "path": [[0.28, 0, 0.3], [0.28, 0.7, 0.3], [0.28, 0.7, -0.1], [0.28, 0, -0.1]], "material": "steel", "mirror": "x" },
+    { "id": "tray", "shape": "box", "at": [0, 0.6, 0.1], "size": [0.55, 0.02, 0.42], "material": "steel" },
+    { "id": "book", "shape": "box", "at": [-0.12, 0.75, 0.1], "heading": 0.2, "size": [0.2, 0.025, 0.27], "material": "signGreen" },
+    { "id": "seat", "shape": "box", "at": [0, 0.44, -0.5], "size": [0.4, 0.03, 0.4], "material": "blue", "solid": true },
+    { "id": "back", "shape": "box", "at": [0, 0.76, -0.7], "size": [0.4, 0.26, 0.03], "material": "blue", "solid": true },
+    { "id": "seatLeg", "shape": "tube", "radius": 0.013, "path": [[0.17, 0, -0.33], [0.17, 0.43, -0.35], [0.17, 0.43, -0.69], [0.17, 0.85, -0.71]], "material": "steel", "mirror": "x" },
+    { "id": "seatLegBack", "shape": "tube", "radius": 0.013, "path": [[0.17, 0.43, -0.6], [0.17, 0, -0.7]], "material": "steel", "mirror": "x" }
+  ]
+}

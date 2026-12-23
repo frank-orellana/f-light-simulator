@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "id": "windowWall",
+  "category": "indoor",
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "concrete" },
+  "materials": {
+    "plaster": { "colour": "#e6dcc6", "rough": 0.9 },
+    "white": { "colour": "#eceae4", "rough": 0.5 },
+    "pane": { "colour": "#8fb4c4", "rough": 0.1 },
+    "cloth": { "colour": "#6f7f8f", "rough": 0.95 },
+    "darkWood": { "colour": "#4a3020", "rough": 0.7 }
+  },
+  "parts": [
+    { "id": "side", "shape": "box", "at": [1.4, 1.35, 0], "size": [1.2, 2.7, 0.15], "material": "plaster", "mirror": "x", "solid": true },
+    { "id": "low", "shape": "box", "at": [0, 0.45, 0], "size": [1.6, 0.9, 0.15], "material": "plaster", "solid": true },
+    { "id": "high", "shape": "box", "at": [0, 2.4, 0], "size": [1.6, 0.6, 0.15], "material": "plaster", "solid": true },
+    { "id": "frame", "shape": "box", "at": [0.78, 1.5, 0], "size": [0.06, 1.2, 0.18], "material": "white", "mirror": "x" },
+    { "id": "frameLow", "shape": "box", "at": [0, 0.92, 0.03], "size": [1.7, 0.05, 0.28], "material": "white" },
+    { "id": "frameTop", "shape": "box", "at": [0, 2.08, 0], "size": [1.62, 0.05, 0.18], "material": "white" },
+    { "id": "sash", "shape": "box", "at": [-0.4, 1.52, -0.06], "size": [0.76, 1.12, 0.02], "material": "pane", "solid": true },
+    { "id": "curtain", "shape": "box", "at": [0.82, 1.42, 0.15], "size": [0.34, 1.7, 0.08], "material": "cloth", "mirror": "x" },
+    { "id": "rail", "shape": "tube", "radius": 0.015, "path": [[-1.1, 2.3, 0.15], [1.1, 2.3, 0.15]], "material": "darkWood" },
+    { "id": "skirting", "shape": "box", "at": [0, 0.06, 0], "size": [4, 0.12, 0.18], "material": "white" }
+  ]
+}

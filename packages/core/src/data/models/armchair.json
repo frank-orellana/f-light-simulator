@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "id": "armchair",
+  "category": "indoor",
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "tree" },
+  "materials": {
+    "leather": { "colour": "#7a4b2c", "rough": 0.6 },
+    "darkWood": { "colour": "#4a3020", "rough": 0.7 }
+  },
+  "parts": [
+    { "id": "base", "shape": "box", "at": [0, 0.24, 0], "size": [0.9, 0.24, 0.85], "material": "leather", "solid": true },
+    { "id": "back", "shape": "loft", "at": [0, 0.31, -0.34], "pitch": -0.08, "sections": [{ "z": -0.11, "y": 0.35, "width": 0.8272, "height": 0.532, "round": 0.3 }, { "z": -0.088, "y": 0.35, "width": 0.88, "height": 0.7, "round": 0.25 }, { "z": 0.088, "y": 0.35, "width": 0.88, "height": 0.7, "round": 0.25 }, { "z": 0.11, "y": 0.35, "width": 0.8272, "height": 0.532, "round": 0.3 }], "material": "leather", "solid": true },
+    { "id": "arm", "shape": "loft", "at": [0.4, 0.25, 0.02], "sections": [{ "z": -0.41, "y": 0.23, "width": 0.1692, "height": 0.3496, "round": 0.3 }, { "z": -0.328, "y": 0.23, "width": 0.18, "height": 0.46, "round": 0.25 }, { "z": 0.328, "y": 0.23, "width": 0.18, "height": 0.46, "round": 0.25 }, { "z": 0.41, "y": 0.23, "width": 0.1692, "height": 0.3496, "round": 0.3 }], "material": "leather", "mirror": "x", "solid": true },
+    { "id": "cushion", "shape": "loft", "at": [0, 0.34, 0.08], "sections": [{ "z": -0.33, "y": 0.09, "width": 0.564, "height": 0.1368, "round": 0.3 }, { "z": -0.264, "y": 0.09, "width": 0.6, "height": 0.18, "round": 0.25 }, { "z": 0.264, "y": 0.09, "width": 0.6, "height": 0.18, "round": 0.25 }, { "z": 0.33, "y": 0.09, "width": 0.564, "height": 0.1368, "round": 0.3 }], "material": "leather" },
+    { "id": "foot", "shape": "box", "at": [0.38, 0.06, 0.36], "size": [0.06, 0.12, 0.06], "material": "darkWood", "mirror": "xz" }
+  ]
+}

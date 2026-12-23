@@ -1,0 +1,95 @@
+{
+  "version": 1,
+  "id": "pondReeds",
+  "category": "nature",
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "water" },
+  "materials": {
+    "water": { "colour": "#3f7f9c", "rough": 0.1 },
+    "soil": { "colour": "#4c3827", "rough": 0.95 },
+    "leaf": { "colour": "#3f7a35", "rough": 0.95 },
+    "darkWood": { "colour": "#4a3020", "rough": 0.7 },
+    "pink": { "colour": "#d9779a", "rough": 0.7 }
+  },
+  "parts": [
+    { "id": "water", "shape": "cylinder", "at": [0, 0.02, 0], "radius": 1.8, "height": 0.04, "material": "water" },
+    { "id": "bank", "shape": "lathe", "at": [0, 0, 0], "profile": [[1.75, 0], [2.1, 0], [1.95, 0.1], [1.75, 0.05]], "material": "soil", "solid": true },
+    { "id": "reed1", "shape": "tube", "radius": 0.014, "path": [[1.45, 0, 0], [1.4, 1.1, 0]], "material": "leaf", "detail": "high" },
+    { "id": "reed1Plain", "shape": "group", "detail": "low", "parts": [
+      { "id": "stretch1", "shape": "box", "at": [1.425, 0.55, 0], "heading": -1.5708, "pitch": 1.5254, "size": [0.0252, 0.0252, 1.1011], "material": "leaf" }
+    ] },
+    { "id": "reed2", "shape": "tube", "radius": 0.014, "path": [[1.3621, 0, 0.4972], [1.3621, 1.22, 0.5372]], "material": "leaf", "detail": "high" },
+    { "id": "reed2Plain", "shape": "group", "detail": "low", "parts": [
+      { "id": "stretch1", "shape": "box", "at": [1.3621, 0.61, 0.5172], "heading": 0, "pitch": 1.538, "size": [0.0252, 0.0252, 1.2207], "material": "leaf" }
+    ] },
+    { "id": "reed3", "shape": "tube", "radius": 0.014, "path": [[1.109, 0, 0.9341], [1.159, 1.34, 0.9341]], "material": "leaf", "detail": "high" },
+    { "id": "reed3Plain", "shape": "group", "detail": "low", "parts": [
+      { "id": "stretch1", "shape": "box", "at": [1.134, 0.67, 0.9341], "heading": 1.5708, "pitch": 1.5335, "size": [0.0252, 0.0252, 1.3409], "material": "leaf" }
+    ] },
+    { "id": "reed4", "shape": "tube", "radius": 0.014, "path": [[0.7215, 0, 1.2578], [0.6715, 1.46, 1.2978]], "material": "leaf", "detail": "high" },
+    { "id": "reed4Plain", "shape": "group", "detail": "low", "parts": [
+      { "id": "stretch1", "shape": "box", "at": [0.6965, 0.73, 1.2778], "heading": -0.8961, "pitch": 1.527, "size": [0.0252, 0.0252, 1.4614], "material": "leaf" }
+    ] },
+    { "id": "reed5", "shape": "tube", "radius": 0.014, "path": [[0.2465, 0, 1.4289], [0.2465, 1.1, 1.4289]], "material": "leaf", "detail": "high" },
+    { "id": "reed5Plain", "shape": "group", "detail": "low", "parts": [
+      { "id": "stretch1", "shape": "box", "at": [0.2465, 0.55, 1.4289], "heading": 0, "pitch": 1.5708, "size": [0.0252, 0.0252, 1.1], "material": "leaf" }
+    ] },
+    { "id": "reed6", "shape": "tube", "radius": 0.014, "path": [[-0.2585, 0, 1.4268], [-0.2085, 1.22, 1.4668]], "material": "leaf", "detail": "high" },
+    { "id": "reed6Plain", "shape": "group", "detail": "low", "parts": [
+      { "id": "stretch1", "shape": "box", "at": [-0.2335, 0.61, 1.4468], "heading": 0.8961, "pitch": 1.5184, "size": [0.0252, 0.0252, 1.2217], "material": "leaf" }
+    ] },
+    { "id": "reed7", "shape": "tube", "radius": 0.014, "path": [[-0.732, 0, 1.2517], [-0.782, 1.34, 1.2517]], "material": "leaf", "detail": "high" },
+    { "id": "reed7Plain", "shape": "group", "detail": "low", "parts": [
+      { "id": "stretch1", "shape": "box", "at": [-0.757, 0.67, 1.2517], "heading": -1.5708, "pitch": 1.5335, "size": [0.0252, 0.0252, 1.3409], "material": "leaf" }
+    ] },
+    { "id": "reed8", "shape": "tube", "radius": 0.014, "path": [[-1.1168, 0, 0.9248], [-1.1168, 1.46, 0.9648]], "material": "leaf", "detail": "high" },
+    { "id": "reed8Plain", "shape": "group", "detail": "low", "parts": [
+      { "id": "stretch1", "shape": "box", "at": [-1.1168, 0.73, 0.9448], "heading": 0, "pitch": 1.5434, "size": [0.0252, 0.0252, 1.4605], "material": "leaf" }
+    ] },
+    { "id": "reed9", "shape": "tube", "radius": 0.014, "path": [[-1.3662, 0, 0.4857], [-1.3162, 1.1, 0.4857]], "material": "leaf", "detail": "high" },
+    { "id": "reed9Plain", "shape": "group", "detail": "low", "parts": [
+      { "id": "stretch1", "shape": "box", "at": [-1.3412, 0.55, 0.4857], "heading": 1.5708, "pitch": 1.5254, "size": [0.0252, 0.0252, 1.1011], "material": "leaf" }
+    ] },
+    { "id": "head1", "shape": "cylinder", "at": [1.4, 1.12, 0], "radius": 0.03, "height": 0.2, "material": "darkWood", "detail": "high" },
+    { "id": "head1Plain", "shape": "group", "at": [1.4, 1.12, 0], "detail": "low", "parts": [
+      { "id": "plain", "shape": "loft", "pitch": 1.5708, "sections": [{ "z": -0.1, "width": 0.054, "height": 0.054, "round": 0 }, { "z": 0.1, "width": 0.054, "height": 0.054, "round": 0 }], "material": "darkWood" }
+    ] },
+    { "id": "head2", "shape": "cylinder", "at": [1.3621, 1.24, 0.5372], "radius": 0.03, "height": 0.2, "material": "darkWood", "detail": "high" },
+    { "id": "head2Plain", "shape": "group", "at": [1.3621, 1.24, 0.5372], "detail": "low", "parts": [
+      { "id": "plain", "shape": "loft", "pitch": 1.5708, "sections": [{ "z": -0.1, "width": 0.054, "height": 0.054, "round": 0 }, { "z": 0.1, "width": 0.054, "height": 0.054, "round": 0 }], "material": "darkWood" }
+    ] },
+    { "id": "head3", "shape": "cylinder", "at": [1.159, 1.36, 0.9341], "radius": 0.03, "height": 0.2, "material": "darkWood", "detail": "high" },
+    { "id": "head3Plain", "shape": "group", "at": [1.159, 1.36, 0.9341], "detail": "low", "parts": [
+      { "id": "plain", "shape": "loft", "pitch": 1.5708, "sections": [{ "z": -0.1, "width": 0.054, "height": 0.054, "round": 0 }, { "z": 0.1, "width": 0.054, "height": 0.054, "round": 0 }], "material": "darkWood" }
+    ] },
+    { "id": "head4", "shape": "cylinder", "at": [0.6715, 1.48, 1.2978], "radius": 0.03, "height": 0.2, "material": "darkWood", "detail": "high" },
+    { "id": "head4Plain", "shape": "group", "at": [0.6715, 1.48, 1.2978], "detail": "low", "parts": [
+      { "id": "plain", "shape": "loft", "pitch": 1.5708, "sections": [{ "z": -0.1, "width": 0.054, "height": 0.054, "round": 0 }, { "z": 0.1, "width": 0.054, "height": 0.054, "round": 0 }], "material": "darkWood" }
+    ] },
+    { "id": "head5", "shape": "cylinder", "at": [0.2465, 1.12, 1.4289], "radius": 0.03, "height": 0.2, "material": "darkWood", "detail": "high" },
+    { "id": "head5Plain", "shape": "group", "at": [0.2465, 1.12, 1.4289], "detail": "low", "parts": [
+      { "id": "plain", "shape": "loft", "pitch": 1.5708, "sections": [{ "z": -0.1, "width": 0.054, "height": 0.054, "round": 0 }, { "z": 0.1, "width": 0.054, "height": 0.054, "round": 0 }], "material": "darkWood" }
+    ] },
+    { "id": "head6", "shape": "cylinder", "at": [-0.2085, 1.24, 1.4668], "radius": 0.03, "height": 0.2, "material": "darkWood", "detail": "high" },
+    { "id": "head6Plain", "shape": "group", "at": [-0.2085, 1.24, 1.4668], "detail": "low", "parts": [
+      { "id": "plain", "shape": "loft", "pitch": 1.5708, "sections": [{ "z": -0.1, "width": 0.054, "height": 0.054, "round": 0 }, { "z": 0.1, "width": 0.054, "height": 0.054, "round": 0 }], "material": "darkWood" }
+    ] },
+    { "id": "head7", "shape": "cylinder", "at": [-0.782, 1.36, 1.2517], "radius": 0.03, "height": 0.2, "material": "darkWood", "detail": "high" },
+    { "id": "head7Plain", "shape": "group", "at": [-0.782, 1.36, 1.2517], "detail": "low", "parts": [
+      { "id": "plain", "shape": "loft", "pitch": 1.5708, "sections": [{ "z": -0.1, "width": 0.054, "height": 0.054, "round": 0 }, { "z": 0.1, "width": 0.054, "height": 0.054, "round": 0 }], "material": "darkWood" }
+    ] },
+    { "id": "head8", "shape": "cylinder", "at": [-1.1168, 1.48, 0.9648], "radius": 0.03, "height": 0.2, "material": "darkWood", "detail": "high" },
+    { "id": "head8Plain", "shape": "group", "at": [-1.1168, 1.48, 0.9648], "detail": "low", "parts": [
+      { "id": "plain", "shape": "loft", "pitch": 1.5708, "sections": [{ "z": -0.1, "width": 0.054, "height": 0.054, "round": 0 }, { "z": 0.1, "width": 0.054, "height": 0.054, "round": 0 }], "material": "darkWood" }
+    ] },
+    { "id": "head9", "shape": "cylinder", "at": [-1.3162, 1.12, 0.4857], "radius": 0.03, "height": 0.2, "material": "darkWood", "detail": "high" },
+    { "id": "head9Plain", "shape": "group", "at": [-1.3162, 1.12, 0.4857], "detail": "low", "parts": [
+      { "id": "plain", "shape": "loft", "pitch": 1.5708, "sections": [{ "z": -0.1, "width": 0.054, "height": 0.054, "round": 0 }, { "z": 0.1, "width": 0.054, "height": 0.054, "round": 0 }], "material": "darkWood" }
+    ] },
+    { "id": "lily", "shape": "cylinder", "at": [-0.6, 0.045, -0.5], "radius": 0.2, "height": 0.012, "material": "leaf", "repeat": { "count": 3, "step": [0.5, 0, -0.2] }, "detail": "high" },
+    { "id": "lilyPlain", "shape": "group", "at": [-0.6, 0.045, -0.5], "repeat": { "count": 3, "step": [0.5, 0, -0.2] }, "detail": "low", "parts": [
+      { "id": "plain", "shape": "loft", "pitch": 1.5708, "sections": [{ "z": -0.006, "width": 0.36, "height": 0.36, "round": 0 }, { "z": 0.006, "width": 0.36, "height": 0.36, "round": 0 }], "material": "leaf" }
+    ] },
+    { "id": "lilyFlower", "shape": "sphere", "at": [-0.6, 0.09, -0.5], "radius": 0.05, "material": "pink" }
+  ]
+}

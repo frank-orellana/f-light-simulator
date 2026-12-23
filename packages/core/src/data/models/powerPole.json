@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "powerPole",
+  "category": "street",
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "concrete" },
+  "materials": {
+    "timber": { "colour": "#6e4a2a", "rough": 0.85 },
+    "porcelain": { "colour": "#f4f4f2", "rough": 0.15 },
+    "steel": { "colour": "#9a9da0", "rough": 0.4, "metal": 0.6 }
+  },
+  "parts": [
+    { "id": "pole", "shape": "cylinder", "at": [0, 4.5, 0], "radius": 0.16, "topRadius": 0.11, "height": 9, "material": "timber", "solid": true },
+    { "id": "arm", "shape": "box", "at": [0, 8.3, 0], "size": [2.4, 0.12, 0.12], "material": "timber", "solid": true },
+    { "id": "armLow", "shape": "box", "at": [0, 7.5, 0], "size": [1.8, 0.12, 0.12], "material": "timber", "solid": true },
+    { "id": "insulator", "shape": "cylinder", "at": [-1.05, 8.45, 0], "radius": 0.05, "height": 0.2, "material": "porcelain", "repeat": { "count": 4, "step": [0.7, 0, 0] } },
+    { "id": "transformer", "shape": "cylinder", "at": [0.35, 6.6, 0], "radius": 0.28, "height": 0.9, "material": "steel", "solid": true },
+    { "id": "brace", "shape": "tube", "radius": 0.025, "path": [[0.8, 8.3, 0], [0, 7.7, 0]], "material": "steel", "mirror": "x" }
+  ]
+}

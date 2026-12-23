@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "id": "barn",
+  "category": "buildings",
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "grass" },
+  "materials": {
+    "barnRed": { "colour": "#8f2f26", "rough": 0.85 },
+    "slate": { "colour": "#4c535c", "rough": 0.8 },
+    "white": { "colour": "#eceae4", "rough": 0.5 },
+    "darkWood": { "colour": "#4a3020", "rough": 0.7 }
+  },
+  "parts": [
+    { "id": "wall", "shape": "box", "at": [4.4, 2.2, 0], "size": [0.2, 4.4, 14], "material": "barnRed", "mirror": "x", "solid": true },
+    { "id": "front", "shape": "box", "at": [3.2, 2.2, 6.9], "size": [2.4, 4.4, 0.2], "material": "barnRed", "mirror": "xz", "solid": true },
+    { "id": "lintel", "shape": "box", "at": [0, 4.2, 6.9], "size": [4, 0.5, 0.2], "material": "barnRed", "mirror": "z", "solid": true },
+    { "id": "gables", "shape": "group", "parts": [
+      { "id": "gable", "shape": "plate", "at": [0, 4.4, 6.9], "outline": [[-4.5, 0], [4.5, 0], [0, 3.2]], "thickness": 0.2, "material": "barnRed", "mirror": "z" },
+      { "id": "gableStep1", "shape": "box", "at": [0, 4.8848, 6.9], "size": [6.9545, 0.9697, 0.2], "material": "barnRed", "mirror": "z", "solid": true, "seen": "never", "detail": "high" },
+      { "id": "gableStep2", "shape": "box", "at": [0, 5.8545, 6.9], "size": [4.2273, 0.9697, 0.2], "material": "barnRed", "mirror": "z", "solid": true, "seen": "never", "detail": "high" },
+      { "id": "gableStep3", "shape": "box", "at": [0, 6.8242, 6.9], "size": [1.5, 0.9697, 0.2], "material": "barnRed", "mirror": "z", "solid": true, "seen": "never", "detail": "high" }
+    ] },
+    { "id": "roof", "shape": "box", "at": [2.4537, 5.9251, 0], "roll": 0.6181, "size": [6.0218, 0.14, 14.8], "material": "slate", "mirror": "x", "solid": true },
+    { "id": "trim", "shape": "box", "at": [2.05, 2, 7.02], "size": [0.14, 4, 0.06], "material": "white", "mirror": "xz" },
+    { "id": "trimTop", "shape": "box", "at": [0, 4.02, 7.02], "size": [4.24, 0.14, 0.06], "material": "white", "mirror": "z" },
+    { "id": "loft", "shape": "box", "at": [0, 5.6, 7], "size": [1.3, 1.3, 0.1], "material": "white", "mirror": "z" },
+    { "id": "loftDoor", "shape": "box", "at": [0, 5.6, 7.03], "size": [1.1, 1.1, 0.1], "material": "darkWood", "mirror": "z" },
+    { "id": "corner", "shape": "box", "at": [4.45, 2.2, 6.95], "size": [0.16, 4.4, 0.16], "material": "white", "mirror": "xz" },
+    { "id": "door", "shape": "box", "at": [3.15, 1.95, 7.15], "size": [2.1, 3.8, 0.1], "material": "white", "mirror": "x" },
+    { "id": "doorPanel", "shape": "box", "at": [3.15, 1.95, 7.18], "size": [1.8, 3.5, 0.1], "material": "barnRed", "mirror": "x" }
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "id": "campfire",
+  "category": "nature",
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "grass" },
+  "materials": {
+    "stoneDark": { "colour": "#6b6962", "rough": 0.95 },
+    "stone": { "colour": "#8d8a82", "rough": 0.95 },
+    "bark": { "colour": "#5f4a38", "rough": 0.95 },
+    "fire": { "colour": "#ff8a2a", "rough": 0.6, "glow": 0.9 },
+    "amber": { "colour": "#f29a1f", "rough": 0.3, "glow": 0.4 }
+  },
+  "parts": [
+    { "id": "stone1", "shape": "sphere", "at": [0.55, 0.08, 0], "radius": 0.13, "material": "stoneDark", "detail": "high" },
+    { "id": "stone1Plain", "shape": "group", "at": [0.55, 0.08, 0], "detail": "low", "parts": [
+      { "id": "plain", "shape": "loft", "pitch": 1.5708, "sections": [{ "z": -0.1196, "width": 0.117, "height": 0.117, "round": 0 }, { "z": 0, "width": 0.2275, "height": 0.2275, "round": 0 }, { "z": 0.1196, "width": 0.117, "height": 0.117, "round": 0 }], "material": "stoneDark" }
+    ] },
+    { "id": "stone2", "shape": "sphere", "at": [0.4213, 0.08, 0.3535], "radius": 0.13, "material": "stone" },
+    { "id": "stone3", "shape": "sphere", "at": [0.0955, 0.08, 0.5416], "radius": 0.13, "material": "stoneDark" },
+    { "id": "stone4", "shape": "sphere", "at": [-0.275, 0.08, 0.4763], "radius": 0.13, "material": "stone" },
+    { "id": "stone5", "shape": "sphere", "at": [-0.5168, 0.08, 0.1881], "radius": 0.13, "material": "stoneDark" },
+    { "id": "stone6", "shape": "sphere", "at": [-0.5168, 0.08, -0.1881], "radius": 0.13, "material": "stone" },
+    { "id": "stone7", "shape": "sphere", "at": [-0.275, 0.08, -0.4763], "radius": 0.13, "material": "stoneDark" },
+    { "id": "stone8", "shape": "sphere", "at": [0.0955, 0.08, -0.5416], "radius": 0.13, "material": "stone" },
+    { "id": "stone9", "shape": "sphere", "at": [0.4213, 0.08, -0.3535], "radius": 0.13, "material": "stoneDark" },
+    { "id": "log1", "shape": "tube", "radius": 0.05, "path": [[0.3821, 0.08, 0.1182], [-0.0382, 0.42, -0.0118]], "material": "bark" },
+    { "id": "log2", "shape": "tube", "radius": 0.05, "path": [[-0.1179, 0.08, 0.3822], [0.0118, 0.42, -0.0382]], "material": "bark" },
+    { "id": "log3", "shape": "tube", "radius": 0.05, "path": [[-0.3823, 0.08, -0.1176], [0.0382, 0.42, 0.0118]], "material": "bark" },
+    { "id": "log4", "shape": "tube", "radius": 0.05, "path": [[0.1173, 0.08, -0.3824], [-0.0117, 0.42, 0.0382]], "material": "bark" },
+    { "id": "flame", "shape": "cylinder", "at": [0, 0.4, 0], "radius": 0.17, "topRadius": 0.01, "height": 0.55, "material": "fire" },
+    { "id": "flameSmall", "shape": "cylinder", "at": [0.1, 0.3, 0.05], "radius": 0.1, "topRadius": 0.01, "height": 0.35, "material": "amber" },
+    { "id": "hit", "shape": "cylinder", "at": [0, 0.25, 0], "radius": 0.6, "height": 0.5, "material": "stone", "solid": true, "seen": "never", "detail": "high" }
+  ]
+}

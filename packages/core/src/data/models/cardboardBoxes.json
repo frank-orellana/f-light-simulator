@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "cardboardBoxes",
+  "category": "indoor",
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "tree" },
+  "materials": {
+    "card": { "colour": "#b98d5b", "rough": 0.9 },
+    "linen": { "colour": "#ded6c6", "rough": 0.95 },
+    "white": { "colour": "#eceae4", "rough": 0.5 }
+  },
+  "parts": [
+    { "id": "box", "shape": "box", "at": [0, 0.3, 0], "size": [0.8, 0.6, 0.6], "material": "card", "solid": true },
+    { "id": "box2", "shape": "box", "at": [0.75, 0.22, 0.1], "heading": 0.3, "size": [0.55, 0.44, 0.5], "material": "card", "solid": true },
+    { "id": "box3", "shape": "box", "at": [-0.05, 0.8, 0], "heading": -0.2, "size": [0.55, 0.4, 0.45], "material": "card", "solid": true },
+    { "id": "tape", "shape": "box", "at": [0, 0.602, 0], "size": [0.07, 0.006, 0.61], "material": "linen" },
+    { "id": "tape2", "shape": "box", "at": [0.75, 0.442, 0.1], "heading": 0.3, "size": [0.06, 0.006, 0.51], "material": "linen" },
+    { "id": "tape3", "shape": "box", "at": [-0.05, 1.002, 0], "heading": -0.2, "size": [0.06, 0.006, 0.46], "material": "linen" },
+    { "id": "label", "shape": "box", "at": [0.18, 0.35, 0.303], "size": [0.2, 0.14, 0.006], "material": "white" }
+  ]
+}

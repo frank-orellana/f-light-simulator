@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "id": "marquee",
+  "category": "buildings",
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "grass" },
+  "materials": {
+    "silver": { "colour": "#c3c7cb", "rough": 0.35, "metal": 0.5 },
+    "white": { "colour": "#eceae4", "rough": 0.5 },
+    "blue": { "colour": "#2b62a8", "rough": 0.45 },
+    "linen": { "colour": "#ded6c6", "rough": 0.95 }
+  },
+  "parts": [
+    { "id": "pole", "shape": "tube", "radius": 0.06, "path": [[4.9, 0, -7.5], [4.9, 2.6, -7.5]], "material": "silver", "repeat": { "count": 4, "step": [0, 0, 5] }, "mirror": "x", "solid": true, "detail": "high" },
+    { "id": "polePlain", "shape": "group", "repeat": { "count": 4, "step": [0, 0, 5] }, "mirror": "x", "detail": "low", "parts": [
+      { "id": "stretch1", "shape": "box", "at": [4.9, 1.3, -7.5], "heading": 0, "pitch": 1.5708, "size": [0.108, 0.108, 2.6], "material": "silver" }
+    ] },
+    { "id": "roof", "shape": "box", "at": [2.5461, 3.6606, 0], "roll": 0.3976, "size": [5.5231, 0.06, 15.1], "material": "white", "mirror": "x", "solid": true },
+    { "id": "gable", "shape": "plate", "at": [0, 2.6, 7.4], "outline": [[-5, 0], [5, 0], [0, 2.1]], "thickness": 0.04, "material": "white", "mirror": "z" },
+    { "id": "gableStep1", "shape": "box", "at": [0, 2.9182, 7.4], "size": [7.7273, 0.6364, 0.04], "material": "white", "mirror": "z", "solid": true, "seen": "never", "detail": "high" },
+    { "id": "gableStep2", "shape": "box", "at": [0, 3.5545, 7.4], "size": [4.697, 0.6364, 0.04], "material": "white", "mirror": "z", "solid": true, "seen": "never", "detail": "high" },
+    { "id": "gableStep3", "shape": "box", "at": [0, 4.1909, 7.4], "size": [1.6667, 0.6364, 0.04], "material": "white", "mirror": "z", "solid": true, "seen": "never", "detail": "high" },
+    { "id": "valance", "shape": "box", "at": [4.97, 2.45, -6.75], "size": [0.05, 0.35, 1.5], "material": ["blue", "white"], "repeat": { "count": 10, "step": [0, 0, 1.5] }, "mirror": "x" },
+    { "id": "guy", "shape": "tube", "radius": 0.015, "path": [[5, 2.6, -7.5], [6.6, 0, -7.5]], "material": "linen", "repeat": { "count": 4, "step": [0, 0, 5] }, "mirror": "x", "detail": "high" },
+    { "id": "guyPlain", "shape": "group", "repeat": { "count": 4, "step": [0, 0, 5] }, "mirror": "x", "detail": "low", "parts": [
+      { "id": "stretch1", "shape": "box", "at": [5.8, 1.3, -7.5], "heading": 1.5708, "pitch": -1.0191, "size": [0.027, 0.027, 3.0529], "material": "linen" }
+    ] }
+  ]
+}

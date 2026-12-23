@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "id": "ironFence",
+  "category": "fences",
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "concrete", "stretch": true },
+  "materials": {
+    "black": { "colour": "#26272a", "rough": 0.6 },
+    "gold": { "colour": "#c9a33a", "rough": 0.35, "metal": 0.5 }
+  },
+  "parts": [
+    { "id": "fence", "shape": "group", "solid": true, "parts": [
+      { "id": "bar", "shape": "tube", "radius": 0.012, "path": [[0, 0.1, -1.86], [0, 1.75, -1.86]], "material": "black", "repeat": { "count": 24, "step": [0, 0, 0.162] } },
+      { "id": "rail", "shape": "box", "at": [0, 0.2, 0], "size": [0.03, 0.05, 4], "material": "black", "repeat": { "count": 2, "step": [0, 1.35, 0] } },
+      { "id": "spike", "shape": "cylinder", "at": [0, 1.82, -1.86], "radius": 0.022, "topRadius": 0.002, "height": 0.14, "material": "gold", "repeat": { "count": 24, "step": [0, 0, 0.162] }, "detail": "high" },
+      { "id": "post", "shape": "box", "at": [0, 0.95, 1.96], "size": [0.08, 1.9, 0.08], "material": "black", "mirror": "z" }
+    ] }
+  ]
+}

@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "id": "lighthouse",
+  "category": "buildings",
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "concrete" },
+  "materials": {
+    "stone": { "colour": "#8d8a82", "rough": 0.95 },
+    "signRed": { "colour": "#c22222", "rough": 0.4 },
+    "white": { "colour": "#eceae4", "rough": 0.5 },
+    "dark": { "colour": "#4a4d52", "rough": 0.6 },
+    "pane": { "colour": "#8fb4c4", "rough": 0.1 },
+    "lamp": { "colour": "#fff3cf", "rough": 0.3, "glow": 0.6 },
+    "gold": { "colour": "#c9a33a", "rough": 0.35, "metal": 0.5 },
+    "darkWood": { "colour": "#4a3020", "rough": 0.7 }
+  },
+  "parts": [
+    { "id": "base", "shape": "cylinder", "at": [0, 0.6, 0], "radius": 3.4, "height": 1.2, "material": "stone", "solid": true },
+    { "id": "tower1", "shape": "cylinder", "at": [0, 2.7, 0], "radius": 2.4, "topRadius": 2.2, "height": 3, "material": "signRed", "solid": true },
+    { "id": "tower2", "shape": "cylinder", "at": [0, 5.7, 0], "radius": 2.2, "topRadius": 2, "height": 3, "material": "white", "solid": true },
+    { "id": "tower3", "shape": "cylinder", "at": [0, 8.7, 0], "radius": 2, "topRadius": 1.8, "height": 3, "material": "signRed", "solid": true },
+    { "id": "tower4", "shape": "cylinder", "at": [0, 11.7, 0], "radius": 1.8, "topRadius": 1.6, "height": 3, "material": "white", "solid": true, "detail": "high" },
+    { "id": "tower4Plain", "shape": "group", "at": [0, 11.7, 0], "detail": "low", "parts": [
+      { "id": "plain", "shape": "loft", "pitch": 1.5708, "sections": [{ "z": -1.5, "width": 3.24, "height": 3.24, "round": 0 }, { "z": 1.5, "width": 2.88, "height": 2.88, "round": 0 }], "material": "white" }
+    ] },
+    { "id": "tower5", "shape": "cylinder", "at": [0, 14.7, 0], "radius": 1.6, "topRadius": 1.4, "height": 3, "material": "signRed", "solid": true, "detail": "high" },
+    { "id": "tower5Plain", "shape": "group", "at": [0, 14.7, 0], "detail": "low", "parts": [
+      { "id": "plain", "shape": "loft", "pitch": 1.5708, "sections": [{ "z": -1.5, "width": 2.88, "height": 2.88, "round": 0 }, { "z": 1.5, "width": 2.52, "height": 2.52, "round": 0 }], "material": "signRed" }
+    ] },
+    { "id": "gallery", "shape": "lathe", "at": [0, 16.2, 0], "profile": [[0, 0], [2.1, 0], [2.1, 0.18], [0, 0.18]], "material": "dark", "solid": true },
+    { "id": "rail", "shape": "lathe", "at": [0, 17.15, 0], "profile": [[1.98, 0], [2.05, 0], [2.05, 0.06], [1.98, 0.06]], "material": "dark", "detail": "high" },
+    { "id": "lantern", "shape": "cylinder", "at": [0, 17.3, 0], "radius": 1.05, "height": 1.9, "material": "pane", "solid": true, "detail": "high" },
+    { "id": "lanternPlain", "shape": "group", "at": [0, 17.3, 0], "detail": "low", "parts": [
+      { "id": "plain", "shape": "loft", "pitch": 1.5708, "sections": [{ "z": -0.95, "width": 1.89, "height": 1.89, "round": 0 }, { "z": 0.95, "width": 1.89, "height": 1.89, "round": 0 }], "material": "pane" }
+    ] },
+    { "id": "light", "shape": "cylinder", "at": [0, 17.3, 0], "radius": 0.4, "height": 1, "material": "lamp", "detail": "high" },
+    { "id": "lightPlain", "shape": "group", "at": [0, 17.3, 0], "detail": "low", "parts": [
+      { "id": "plain", "shape": "loft", "pitch": 1.5708, "sections": [{ "z": -0.5, "width": 0.72, "height": 0.72, "round": 0 }, { "z": 0.5, "width": 0.72, "height": 0.72, "round": 0 }], "material": "lamp" }
+    ] },
+    { "id": "roof", "shape": "cylinder", "at": [0, 18.75, 0], "radius": 1.35, "topRadius": 0.15, "height": 1, "material": "signRed", "solid": true, "detail": "high" },
+    { "id": "roofPlain", "shape": "group", "at": [0, 18.75, 0], "detail": "low", "parts": [
+      { "id": "plain", "shape": "loft", "pitch": 1.5708, "sections": [{ "z": -0.5, "width": 2.43, "height": 2.43, "round": 0 }, { "z": 0.5, "width": 0.27, "height": 0.27, "round": 0 }], "material": "signRed" }
+    ] },
+    { "id": "ball", "shape": "sphere", "at": [0, 19.4, 0], "radius": 0.18, "material": "gold", "detail": "high" },
+    { "id": "ballPlain", "shape": "group", "at": [0, 19.4, 0], "detail": "low", "parts": [
+      { "id": "plain", "shape": "loft", "pitch": 1.5708, "sections": [{ "z": -0.1656, "width": 0.162, "height": 0.162, "round": 0 }, { "z": 0, "width": 0.315, "height": 0.315, "round": 0 }, { "z": 0.1656, "width": 0.162, "height": 0.162, "round": 0 }], "material": "gold" }
+    ] },
+    { "id": "door", "shape": "box", "at": [0, 2.2, 2.33], "size": [1, 2, 0.15], "material": "darkWood" },
+    { "id": "window", "shape": "group", "at": [0, 7.2, 2.07], "parts": [
+      { "id": "pane", "shape": "box", "at": [0, 0, 0], "size": [0.5, 0.8, 0.06], "material": "pane" },
+      { "id": "frame", "shape": "box", "at": [0, 0.4, 0], "size": [0.62, 0.08, 0.1], "material": "white" },
+      { "id": "sill", "shape": "box", "at": [0, -0.4, 0.03], "size": [0.66, 0.07, 0.16], "material": "white", "detail": "high" },
+      { "id": "jamb", "shape": "box", "at": [0.25, 0, 0], "size": [0.07, 0.8, 0.1], "material": "white", "mirror": "x", "detail": "high" },
+      { "id": "bar", "shape": "box", "at": [0, 0, 0], "size": [0.04, 0.8, 0.08], "material": "white", "detail": "high" }
+    ] },
+    { "id": "windowHigh", "shape": "group", "at": [0, 13.2, 1.68], "parts": [
+      { "id": "pane", "shape": "box", "at": [0, 0, 0], "size": [0.5, 0.8, 0.06], "material": "pane" },
+      { "id": "frame", "shape": "box", "at": [0, 0.4, 0], "size": [0.62, 0.08, 0.1], "material": "white" },
+      { "id": "sill", "shape": "box", "at": [0, -0.4, 0.03], "size": [0.66, 0.07, 0.16], "material": "white", "detail": "high" },
+      { "id": "jamb", "shape": "box", "at": [0.25, 0, 0], "size": [0.07, 0.8, 0.1], "material": "white", "mirror": "x", "detail": "high" },
+      { "id": "bar", "shape": "box", "at": [0, 0, 0], "size": [0.04, 0.8, 0.08], "material": "white", "detail": "high" }
+    ] },
+    { "id": "step", "shape": "box", "at": [0, 0.9, 3.3], "size": [1.6, 0.6, 1.2], "material": "stone" }
+  ]
+}

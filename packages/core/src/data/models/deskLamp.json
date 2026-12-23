@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "id": "deskLamp",
+  "category": "indoor",
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "tree" },
+  "materials": {
+    "signRed": { "colour": "#c22222", "rough": 0.4 },
+    "silver": { "colour": "#c3c7cb", "rough": 0.35, "metal": 0.5 },
+    "lamp": { "colour": "#fff3cf", "rough": 0.3, "glow": 0.6 }
+  },
+  "parts": [
+    { "id": "foot", "shape": "cylinder", "at": [0, 0.015, 0], "radius": 0.09, "height": 0.03, "material": "signRed", "solid": true },
+    { "id": "arm", "shape": "tube", "radius": 0.01, "path": [[0, 0.02, 0], [0, 0.3, -0.1], [0, 0.46, 0.1]], "material": "silver", "solid": true },
+    { "id": "shade", "shape": "cylinder", "at": [0, 0.44, 0.14], "pitch": 0.5, "radius": 0.08, "topRadius": 0.03, "height": 0.12, "material": "signRed", "solid": true },
+    { "id": "bulb", "shape": "sphere", "at": [0, 0.39, 0.17], "radius": 0.03, "material": "lamp" }
+  ]
+}

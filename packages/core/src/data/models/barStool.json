@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "id": "barStool",
+  "category": "indoor",
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "tree" },
+  "materials": {
+    "leather": { "colour": "#7a4b2c", "rough": 0.6 },
+    "silver": { "colour": "#c3c7cb", "rough": 0.35, "metal": 0.5 }
+  },
+  "parts": [
+    { "id": "seat", "shape": "cylinder", "at": [0, 0.75, 0], "radius": 0.18, "height": 0.07, "material": "leather", "solid": true },
+    { "id": "post", "shape": "cylinder", "at": [0, 0.38, 0], "radius": 0.03, "height": 0.7, "material": "silver", "solid": true },
+    { "id": "foot", "shape": "cylinder", "at": [0, 0.02, 0], "radius": 0.2, "height": 0.04, "material": "silver" },
+    { "id": "ring", "shape": "lathe", "at": [0, 0.28, 0], "profile": [[0.15, 0], [0.17, 0], [0.17, 0.02], [0.15, 0.02]], "material": "silver" }
+  ]
+}

@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "id": "pagoda",
+  "category": "buildings",
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "concrete" },
+  "materials": {
+    "stone": { "colour": "#8d8a82", "rough": 0.95 },
+    "signRed": { "colour": "#c22222", "rough": 0.4 },
+    "darkWood": { "colour": "#4a3020", "rough": 0.7 },
+    "linen": { "colour": "#ded6c6", "rough": 0.95 },
+    "slate": { "colour": "#4c535c", "rough": 0.8 },
+    "gold": { "colour": "#c9a33a", "rough": 0.35, "metal": 0.5 }
+  },
+  "parts": [
+    { "id": "base", "shape": "box", "at": [0, 0.4, 0], "size": [8, 0.8, 8], "material": "stone", "solid": true },
+    { "id": "wall1", "shape": "box", "at": [0, 1.9, 0], "size": [5.4, 2.2, 5.4], "material": "signRed", "solid": true },
+    { "id": "post1", "shape": "box", "at": [2.7, 1.9, 2.7], "size": [0.25, 2.2, 0.25], "material": "darkWood", "mirror": "xz" },
+    { "id": "window1", "shape": "box", "at": [0, 1.9, 0], "size": [2.7, 1.2, 5.45], "material": "linen" },
+    { "id": "roof1", "shape": "loft", "pitch": 1.5708, "sections": [{ "z": 2.95, "width": 8, "height": 8, "round": 0 }, { "z": 3.2, "width": 6.9, "height": 6.9, "round": 0 }, { "z": 3.85, "width": 4.5, "height": 4.5, "round": 0 }], "material": "slate", "solid": true },
+    { "id": "wall2", "shape": "box", "at": [0, 4.9, 0], "size": [4.5, 2.2, 4.5], "material": "signRed", "solid": true },
+    { "id": "post2", "shape": "box", "at": [2.25, 4.9, 2.25], "size": [0.25, 2.2, 0.25], "material": "darkWood", "mirror": "xz" },
+    { "id": "window2", "shape": "box", "at": [0, 4.9, 0], "size": [2.25, 1.2, 4.55], "material": "linen" },
+    { "id": "roof2", "shape": "loft", "pitch": 1.5708, "sections": [{ "z": 5.95, "width": 7.1, "height": 7.1, "round": 0 }, { "z": 6.2, "width": 6, "height": 6, "round": 0 }, { "z": 6.85, "width": 3.6, "height": 3.6, "round": 0 }], "material": "slate", "solid": true },
+    { "id": "wall3", "shape": "box", "at": [0, 7.9, 0], "size": [3.6, 2.2, 3.6], "material": "signRed", "solid": true },
+    { "id": "post3", "shape": "box", "at": [1.8, 7.9, 1.8], "size": [0.25, 2.2, 0.25], "material": "darkWood", "mirror": "xz" },
+    { "id": "window3", "shape": "box", "at": [0, 7.9, 0], "size": [1.8, 1.2, 3.65], "material": "linen" },
+    { "id": "roof3", "shape": "loft", "pitch": 1.5708, "sections": [{ "z": 8.95, "width": 6.2, "height": 6.2, "round": 0 }, { "z": 9.2, "width": 5.1, "height": 5.1, "round": 0 }, { "z": 9.85, "width": 2.7, "height": 2.7, "round": 0 }], "material": "slate", "solid": true },
+    { "id": "wall4", "shape": "box", "at": [0, 10.9, 0], "size": [2.7, 2.2, 2.7], "material": "signRed", "solid": true },
+    { "id": "post4", "shape": "box", "at": [1.35, 10.9, 1.35], "size": [0.25, 2.2, 0.25], "material": "darkWood", "mirror": "xz" },
+    { "id": "window4", "shape": "box", "at": [0, 10.9, 0], "size": [1.35, 1.2, 2.75], "material": "linen" },
+    { "id": "roof4", "shape": "loft", "pitch": 1.5708, "sections": [{ "z": 11.95, "width": 5.3, "height": 5.3, "round": 0 }, { "z": 12.2, "width": 4.2, "height": 4.2, "round": 0 }, { "z": 12.85, "width": 1.8, "height": 1.8, "round": 0 }], "material": "slate", "solid": true },
+    { "id": "spire", "shape": "tube", "radius": 0.09, "path": [[0, 12.7, 0], [0, 15.4, 0]], "material": "gold", "solid": true },
+    { "id": "door", "shape": "box", "at": [0, 1.9, 2.75], "size": [1.4, 2.1, 0.1], "material": "darkWood" }
+  ]
+}

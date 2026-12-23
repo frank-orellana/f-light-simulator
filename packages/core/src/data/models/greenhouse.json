@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "id": "greenhouse",
+  "category": "buildings",
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "grass" },
+  "materials": {
+    "brick": { "colour": "#9c4a37", "rough": 0.9 },
+    "pane": { "colour": "#8fb4c4", "rough": 0.1 },
+    "white": { "colour": "#eceae4", "rough": 0.5 },
+    "soil": { "colour": "#4c3827", "rough": 0.95 },
+    "leaf": { "colour": "#3f7a35", "rough": 0.95 }
+  },
+  "parts": [
+    { "id": "plinth", "shape": "box", "at": [1.75, 0.25, 0], "size": [0.12, 0.5, 6], "material": "brick", "mirror": "x", "solid": true },
+    { "id": "plinthEnd", "shape": "box", "at": [1.15, 0.25, 2.95], "size": [1.2, 0.5, 0.12], "material": "brick", "mirror": "xz", "solid": true },
+    { "id": "wall", "shape": "box", "at": [1.75, 1.25, 0], "size": [0.03, 1.5, 6], "material": "pane", "mirror": "x", "solid": true },
+    { "id": "end", "shape": "box", "at": [1.15, 1.25, 2.95], "size": [1.2, 1.5, 0.03], "material": "pane", "mirror": "xz", "solid": true },
+    { "id": "gable", "shape": "plate", "at": [0, 2, 2.95], "outline": [[-1.75, 0], [1.75, 0], [0, 1.1]], "thickness": 0.03, "material": "pane", "mirror": "z" },
+    { "id": "gableStep1", "shape": "box", "at": [0, 2.1667, 2.95], "size": [2.7045, 0.3333, 0.03], "material": "pane", "mirror": "z", "solid": true, "seen": "never", "detail": "high" },
+    { "id": "gableStep2", "shape": "box", "at": [0, 2.5, 2.95], "size": [1.6439, 0.3333, 0.03], "material": "pane", "mirror": "z", "solid": true, "seen": "never", "detail": "high" },
+    { "id": "gableStep3", "shape": "box", "at": [0, 2.8333, 2.95], "size": [0.5833, 0.3333, 0.03], "material": "pane", "mirror": "z", "solid": true, "seen": "never", "detail": "high" },
+    { "id": "roof", "shape": "box", "at": [0.9089, 2.5437, 0], "roll": 0.5612, "size": [2.147, 0.03, 6.1], "material": "pane", "mirror": "x", "solid": true },
+    { "id": "rib", "shape": "box", "at": [1.75, 1.25, -3], "size": [0.06, 1.6, 0.06], "material": "white", "repeat": { "count": 7, "step": [0, 0, 1] }, "mirror": "x", "detail": "high" },
+    { "id": "rafter", "shape": "box", "at": [0.88, 2.6, -3], "roll": 0.561, "size": [2.1, 0.06, 0.06], "material": "white", "repeat": { "count": 7, "step": [0, 0, 1] }, "mirror": "x" },
+    { "id": "ridge", "shape": "box", "at": [0, 3.13, 0], "size": [0.1, 0.08, 6.1], "material": "white" },
+    { "id": "bed", "shape": "box", "at": [1.1, 0.45, 0], "size": [1, 0.3, 5], "material": "soil", "mirror": "x" },
+    { "id": "plant", "shape": "sphere", "at": [1.1, 0.8, -2], "radius": 0.3, "material": "leaf", "repeat": { "count": 6, "step": [0, 0, 0.8] }, "mirror": "x", "detail": "high" }
+  ]
+}

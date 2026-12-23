@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "id": "brickWall",
+  "category": "fences",
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "concrete", "stretch": true },
+  "materials": {
+    "brick": { "colour": "#9c4a37", "rough": 0.9 },
+    "plaster": { "colour": "#e6dcc6", "rough": 0.9 },
+    "stone": { "colour": "#8d8a82", "rough": 0.95 }
+  },
+  "parts": [
+    { "id": "wall", "shape": "box", "at": [0, 1, 0], "size": [0.24, 2, 4], "material": "brick", "solid": true },
+    { "id": "joint", "shape": "box", "at": [0, 0.25, 0], "size": [0.25, 0.015, 4], "material": "plaster", "repeat": { "count": 7, "step": [0, 0.25, 0] }, "detail": "high" },
+    { "id": "pier", "shape": "box", "at": [0, 1.05, -1.8], "size": [0.42, 2.1, 0.42], "material": "brick", "repeat": { "count": 2, "step": [0, 0, 3.6] }, "solid": true },
+    { "id": "cap", "shape": "box", "at": [0, 2.13, 1.8], "size": [0.52, 0.1, 0.52], "material": "stone", "mirror": "z" },
+    { "id": "coping", "shape": "box", "at": [0, 2.03, 0], "size": [0.34, 0.07, 3.2], "material": "stone" }
+  ]
+}

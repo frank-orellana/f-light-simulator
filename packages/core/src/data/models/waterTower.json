@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "id": "waterTower",
+  "category": "buildings",
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "concrete" },
+  "materials": {
+    "steel": { "colour": "#9a9da0", "rough": 0.4, "metal": 0.6 },
+    "dark": { "colour": "#4a4d52", "rough": 0.6 },
+    "white": { "colour": "#eceae4", "rough": 0.5 },
+    "blue": { "colour": "#2b62a8", "rough": 0.45 }
+  },
+  "parts": [
+    { "id": "leg1", "shape": "tube", "radius": 0.14, "path": [[3.6, 0, 0], [2.5, 12, 0]], "material": "steel", "solid": true, "detail": "high" },
+    { "id": "leg1Plain", "shape": "group", "detail": "low", "parts": [
+      { "id": "stretch1", "shape": "box", "at": [3.05, 6, 0], "heading": -1.5708, "pitch": 1.4794, "size": [0.252, 0.252, 12.0503], "material": "steel" }
+    ] },
+    { "id": "leg2", "shape": "tube", "radius": 0.14, "path": [[1.8, 0, 3.1177], [1.25, 12, 2.1651]], "material": "steel", "solid": true, "detail": "high" },
+    { "id": "leg2Plain", "shape": "group", "detail": "low", "parts": [
+      { "id": "stretch1", "shape": "box", "at": [1.525, 6, 2.6414], "heading": -2.618, "pitch": 1.4794, "size": [0.252, 0.252, 12.0503], "material": "steel" }
+    ] },
+    { "id": "leg3", "shape": "tube", "radius": 0.14, "path": [[-1.8, 0, 3.1177], [-1.25, 12, 2.1651]], "material": "steel", "solid": true, "detail": "high" },
+    { "id": "leg3Plain", "shape": "group", "detail": "low", "parts": [
+      { "id": "stretch1", "shape": "box", "at": [-1.525, 6, 2.6414], "heading": 2.618, "pitch": 1.4794, "size": [0.252, 0.252, 12.0503], "material": "steel" }
+    ] },
+    { "id": "leg4", "shape": "tube", "radius": 0.14, "path": [[-3.6, 0, 0], [-2.5, 12, 0]], "material": "steel", "solid": true, "detail": "high" },
+    { "id": "leg4Plain", "shape": "group", "detail": "low", "parts": [
+      { "id": "stretch1", "shape": "box", "at": [-3.05, 6, 0], "heading": 1.5708, "pitch": 1.4794, "size": [0.252, 0.252, 12.0503], "material": "steel" }
+    ] },
+    { "id": "leg5", "shape": "tube", "radius": 0.14, "path": [[-1.8, 0, -3.1177], [-1.25, 12, -2.1651]], "material": "steel", "solid": true, "detail": "high" },
+    { "id": "leg5Plain", "shape": "group", "detail": "low", "parts": [
+      { "id": "stretch1", "shape": "box", "at": [-1.525, 6, -2.6414], "heading": 0.5236, "pitch": 1.4794, "size": [0.252, 0.252, 12.0503], "material": "steel" }
+    ] },
+    { "id": "leg6", "shape": "tube", "radius": 0.14, "path": [[1.8, 0, -3.1177], [1.25, 12, -2.1651]], "material": "steel", "solid": true, "detail": "high" },
+    { "id": "leg6Plain", "shape": "group", "detail": "low", "parts": [
+      { "id": "stretch1", "shape": "box", "at": [1.525, 6, -2.6414], "heading": -0.5236, "pitch": 1.4794, "size": [0.252, 0.252, 12.0503], "material": "steel" }
+    ] },
+    { "id": "ring1", "shape": "tube", "radius": 0.06, "path": [[3.2333, 4, 0], [1.6167, 4, 2.8001], [-1.6167, 4, 2.8001], [-3.2333, 4, 0], [-1.6167, 4, -2.8001], [1.6167, 4, -2.8001], [3.2333, 4, 0]], "material": "steel" },
+    { "id": "ring2", "shape": "tube", "radius": 0.06, "path": [[2.8667, 8, 0], [1.4333, 8, 2.4826], [-1.4333, 8, 2.4826], [-2.8667, 8, 0], [-1.4333, 8, -2.4826], [1.4333, 8, -2.4826], [2.8667, 8, 0]], "material": "steel" },
+    { "id": "pipe", "shape": "cylinder", "at": [0, 6, 0], "radius": 0.35, "height": 12, "material": "steel", "solid": true, "detail": "high" },
+    { "id": "pipePlain", "shape": "group", "at": [0, 6, 0], "detail": "low", "parts": [
+      { "id": "plain", "shape": "loft", "pitch": 1.5708, "sections": [{ "z": -6, "width": 0.63, "height": 0.63, "round": 0 }, { "z": 6, "width": 0.63, "height": 0.63, "round": 0 }], "material": "steel" }
+    ] },
+    { "id": "walkway", "shape": "lathe", "at": [0, 11.9, 0], "profile": [[2.6, 0], [4, 0], [4, 0.12], [2.6, 0.12]], "material": "dark", "solid": true },
+    { "id": "tank", "shape": "cylinder", "at": [0, 14.5, 0], "radius": 3.2, "height": 5, "material": "white", "solid": true, "detail": "high" },
+    { "id": "tankPlain", "shape": "group", "at": [0, 14.5, 0], "detail": "low", "parts": [
+      { "id": "plain", "shape": "loft", "pitch": 1.5708, "sections": [{ "z": -2.5, "width": 5.76, "height": 5.76, "round": 0 }, { "z": 2.5, "width": 5.76, "height": 5.76, "round": 0 }], "material": "white" }
+    ] },
+    { "id": "band", "shape": "cylinder", "at": [0, 14.6, 0], "radius": 3.22, "height": 0.9, "material": "blue", "detail": "high" },
+    { "id": "bandPlain", "shape": "group", "at": [0, 14.6, 0], "detail": "low", "parts": [
+      { "id": "plain", "shape": "loft", "pitch": 1.5708, "sections": [{ "z": -0.45, "width": 5.796, "height": 5.796, "round": 0 }, { "z": 0.45, "width": 5.796, "height": 5.796, "round": 0 }], "material": "blue" }
+    ] },
+    { "id": "bottom", "shape": "cylinder", "at": [0, 11.7, 0], "radius": 1, "topRadius": 3, "height": 0.8, "material": "white", "detail": "high" },
+    { "id": "bottomPlain", "shape": "group", "at": [0, 11.7, 0], "detail": "low", "parts": [
+      { "id": "plain", "shape": "loft", "pitch": 1.5708, "sections": [{ "z": -0.4, "width": 1.8, "height": 1.8, "round": 0 }, { "z": 0.4, "width": 5.4, "height": 5.4, "round": 0 }], "material": "white" }
+    ] },
+    { "id": "roof", "shape": "cylinder", "at": [0, 17.7, 0], "radius": 3.4, "topRadius": 0.2, "height": 1.5, "material": "blue", "solid": true }
+  ]
+}

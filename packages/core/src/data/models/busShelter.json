@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "id": "busShelter",
+  "category": "street",
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "concrete" },
+  "materials": {
+    "dark": { "colour": "#4a4d52", "rough": 0.6 },
+    "pane": { "colour": "#8fb4c4", "rough": 0.1 },
+    "timber": { "colour": "#6e4a2a", "rough": 0.85 },
+    "yellow": { "colour": "#e8b325", "rough": 0.45 },
+    "steel": { "colour": "#9a9da0", "rough": 0.4, "metal": 0.6 },
+    "blue": { "colour": "#2b62a8", "rough": 0.45 }
+  },
+  "parts": [
+    { "id": "roof", "shape": "box", "at": [0, 2.5, 0], "size": [4, 0.1, 1.6], "material": "dark", "solid": true },
+    { "id": "back", "shape": "box", "at": [0, 1.35, -0.72], "size": [3.9, 1.9, 0.04], "material": "pane", "solid": true },
+    { "id": "sidePane", "shape": "box", "at": [1.95, 1.35, -0.1], "size": [0.04, 1.9, 1.2], "material": "pane", "mirror": "x", "solid": true },
+    { "id": "post", "shape": "box", "at": [1.95, 1.25, 0.65], "size": [0.08, 2.5, 0.08], "material": "dark", "mirror": "xz" },
+    { "id": "bench", "shape": "box", "at": [-0.3, 0.5, -0.4], "size": [2.4, 0.06, 0.4], "material": "timber", "solid": true },
+    { "id": "benchLeg", "shape": "box", "at": [-1.2, 0.25, -0.4], "size": [0.08, 0.5, 0.3], "material": "dark", "repeat": { "count": 2, "step": [1.8, 0, 0] } },
+    { "id": "poster", "shape": "box", "at": [1.4, 1.4, -0.68], "size": [0.8, 1.4, 0.03], "material": "yellow" },
+    { "id": "signPost", "shape": "tube", "radius": 0.03, "path": [[2.6, 0, 0.6], [2.6, 2.9, 0.6]], "material": "steel" },
+    { "id": "sign", "shape": "cylinder", "at": [2.6, 2.7, 0.62], "pitch": 1.5708, "radius": 0.25, "height": 0.03, "material": "blue" }
+  ]
+}

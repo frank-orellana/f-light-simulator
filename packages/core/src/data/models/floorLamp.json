@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "id": "floorLamp",
+  "category": "indoor",
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "tree" },
+  "materials": {
+    "dark": { "colour": "#4a4d52", "rough": 0.6 },
+    "linen": { "colour": "#ded6c6", "rough": 0.95 },
+    "lamp": { "colour": "#fff3cf", "rough": 0.3, "glow": 0.6 }
+  },
+  "parts": [
+    { "id": "foot", "shape": "cylinder", "at": [0, 0.02, 0], "radius": 0.16, "height": 0.04, "material": "dark" },
+    { "id": "post", "shape": "cylinder", "at": [0, 0.8, 0], "radius": 0.015, "height": 1.55, "material": "dark", "solid": true },
+    { "id": "shade", "shape": "cylinder", "at": [0, 1.6, 0], "radius": 0.23, "topRadius": 0.15, "height": 0.32, "material": "linen", "solid": true },
+    { "id": "bulb", "shape": "sphere", "at": [0, 1.48, 0], "radius": 0.05, "material": "lamp" }
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "spectatorWaving",
+  "category": "people",
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "concrete" },
+  "materials": {
+    "yellow": { "colour": "#e8b325", "rough": 0.45 },
+    "skinDark": { "colour": "#7a4f35", "rough": 0.7 },
+    "black": { "colour": "#26272a", "rough": 0.6 },
+    "hairDark": { "colour": "#2a1f1a", "rough": 0.9 },
+    "denim": { "colour": "#3a4f74", "rough": 0.85 }
+  },
+  "parts": [
+    { "id": "person", "shape": "group", "solid": true, "parts": [
+      { "id": "body", "shape": "group", "at": [0, 0, 0], "parts": [
+        { "id": "torso", "shape": "loft", "pitch": 1.5708, "sections": [{ "z": 0.9, "y": 0, "width": 0.32, "height": 0.2, "round": 0.8 }, { "z": 1.02, "y": 0, "width": 0.29, "height": 0.19, "round": 0.8 }, { "z": 1.25, "y": -0.01, "width": 0.36, "height": 0.22, "round": 0.8 }, { "z": 1.4, "y": 0, "width": 0.38, "height": 0.19, "round": 0.8 }, { "z": 1.47, "y": 0, "width": 0.2, "height": 0.13, "round": 0.8 }], "material": "yellow", "detail": "high" },
+        { "id": "torsoPlain", "shape": "loft", "pitch": 1.5708, "sections": [{ "z": 0.9, "y": 0, "width": 0.32, "height": 0.2, "round": 0 }, { "z": 1.02, "y": 0, "width": 0.29, "height": 0.19, "round": 0 }, { "z": 1.25, "y": -0.01, "width": 0.36, "height": 0.22, "round": 0 }, { "z": 1.4, "y": 0, "width": 0.38, "height": 0.19, "round": 0 }, { "z": 1.47, "y": 0, "width": 0.2, "height": 0.13, "round": 0 }], "material": "yellow", "detail": "low" },
+        { "id": "neck", "shape": "loft", "pitch": 1.5708, "sections": [{ "z": 1.44, "y": 0, "width": 0.11, "height": 0.11, "round": 0.8 }, { "z": 1.56, "y": -0.01, "width": 0.1, "height": 0.11, "round": 0.8 }], "material": "skinDark", "detail": "high" },
+        { "id": "neckPlain", "shape": "loft", "pitch": 1.5708, "sections": [{ "z": 1.44, "y": 0, "width": 0.11, "height": 0.11, "round": 0 }, { "z": 1.56, "y": -0.01, "width": 0.1, "height": 0.11, "round": 0 }], "material": "skinDark", "detail": "low" },
+        { "id": "head", "shape": "loft", "pitch": 1.5708, "sections": [{ "z": 1.52, "y": -0.03, "width": 0.07, "height": 0.09, "round": 1 }, { "z": 1.56, "y": -0.02, "width": 0.125, "height": 0.15, "round": 1 }, { "z": 1.65, "y": -0.01, "width": 0.155, "height": 0.19, "round": 1 }, { "z": 1.72, "y": 0, "width": 0.14, "height": 0.175, "round": 1 }, { "z": 1.76, "y": 0, "width": 0.07, "height": 0.09, "round": 1 }], "material": "skinDark" },
+        { "id": "nose", "shape": "box", "at": [0, 1.625, 0.11], "size": [0.022, 0.035, 0.03], "material": "skinDark" },
+        { "id": "eye", "shape": "sphere", "at": [0.032, 1.655, 0.095], "radius": 0.011, "material": "black", "mirror": "x", "detail": "high" },
+        { "id": "hair", "shape": "loft", "pitch": 1.5708, "sections": [{ "z": 1.6, "y": 0.075, "width": 0.1, "height": 0.05, "round": 1 }, { "z": 1.66, "y": 0.028, "width": 0.172, "height": 0.15, "round": 1 }, { "z": 1.72, "y": 0.008, "width": 0.165, "height": 0.19, "round": 1 }, { "z": 1.785, "y": 0.005, "width": 0.08, "height": 0.1, "round": 1 }], "material": "hairDark" },
+        { "id": "sleeveR", "shape": "tube", "radius": 0.058, "path": [[0.2, 1.38, 0], [0.305, 1.47, 0]], "material": "yellow" },
+        { "id": "armR", "shape": "tube", "radius": 0.038, "path": [[0.298, 1.464, 0], [0.34, 1.5, 0], [0.4, 1.76, 0.04]], "material": "skinDark" },
+        { "id": "handR", "shape": "sphere", "at": [0.4, 1.76, 0.04], "radius": 0.045, "material": "skinDark" },
+        { "id": "sleeveL", "shape": "tube", "radius": 0.058, "path": [[-0.2, 1.38, 0], [-0.2112, 1.185, -0.015]], "material": "yellow" },
+        { "id": "armL", "shape": "tube", "radius": 0.038, "path": [[-0.2105, 1.198, -0.014], [-0.215, 1.12, -0.02], [-0.225, 0.87, 0.06]], "material": "skinDark" },
+        { "id": "handL", "shape": "sphere", "at": [-0.225, 0.87, 0.06], "radius": 0.045, "material": "skinDark" }
+      ] },
+      { "id": "hips", "shape": "loft", "at": [0, 0, 0], "pitch": 1.5708, "sections": [{ "z": 0.84, "y": 0, "width": 0.3, "height": 0.2, "round": 0.8 }, { "z": 0.9, "y": 0, "width": 0.345, "height": 0.225, "round": 0.8 }, { "z": 0.985, "y": 0, "width": 0.325, "height": 0.215, "round": 0.8 }], "material": "denim", "detail": "high" },
+      { "id": "hipsPlain", "shape": "loft", "at": [0, 0, 0], "pitch": 1.5708, "sections": [{ "z": 0.84, "y": 0, "width": 0.3, "height": 0.2, "round": 0 }, { "z": 0.9, "y": 0, "width": 0.345, "height": 0.225, "round": 0 }, { "z": 0.985, "y": 0, "width": 0.325, "height": 0.215, "round": 0 }], "material": "denim", "detail": "low" },
+      { "id": "legR", "shape": "tube", "radius": 0.07, "path": [[0.09, 0.92, 0], [0.1, 0.5, 0.02], [0.105, 0.09, -0.02]], "material": "denim" },
+      { "id": "shoeR", "shape": "loft", "at": [0.105, 0, 0], "sections": [{ "z": 0.15, "y": 0.03, "width": 0.075, "height": 0.06, "round": 0.7 }, { "z": 0.03, "y": 0.055, "width": 0.095, "height": 0.11, "round": 0.6 }, { "z": -0.1, "y": 0.055, "width": 0.08, "height": 0.11, "round": 0.6 }], "material": "black", "detail": "high" },
+      { "id": "shoeRPlain", "shape": "loft", "at": [0.105, 0, 0], "sections": [{ "z": 0.15, "y": 0.03, "width": 0.075, "height": 0.06, "round": 0 }, { "z": 0.03, "y": 0.055, "width": 0.095, "height": 0.11, "round": 0 }, { "z": -0.1, "y": 0.055, "width": 0.08, "height": 0.11, "round": 0 }], "material": "black", "detail": "low" },
+      { "id": "legL", "shape": "tube", "radius": 0.07, "path": [[-0.09, 0.92, 0], [-0.1, 0.5, 0.02], [-0.105, 0.09, -0.02]], "material": "denim" },
+      { "id": "shoeL", "shape": "loft", "at": [-0.105, 0, 0], "sections": [{ "z": 0.15, "y": 0.03, "width": 0.075, "height": 0.06, "round": 0.7 }, { "z": 0.03, "y": 0.055, "width": 0.095, "height": 0.11, "round": 0.6 }, { "z": -0.1, "y": 0.055, "width": 0.08, "height": 0.11, "round": 0.6 }], "material": "black", "detail": "high" },
+      { "id": "shoeLPlain", "shape": "loft", "at": [-0.105, 0, 0], "sections": [{ "z": 0.15, "y": 0.03, "width": 0.075, "height": 0.06, "round": 0 }, { "z": 0.03, "y": 0.055, "width": 0.095, "height": 0.11, "round": 0 }, { "z": -0.1, "y": 0.055, "width": 0.08, "height": 0.11, "round": 0 }], "material": "black", "detail": "low" }
+    ] }
+  ]
+}

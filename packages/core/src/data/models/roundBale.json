@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "id": "roundBale",
+  "category": "nature",
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "grass" },
+  "materials": {
+    "straw": { "colour": "#cfae58", "rough": 0.95 },
+    "linen": { "colour": "#ded6c6", "rough": 0.95 },
+    "khaki": { "colour": "#9c8a63", "rough": 0.85 }
+  },
+  "parts": [
+    { "id": "bale", "shape": "cylinder", "at": [0, 0.75, 0], "roll": 1.5708, "radius": 0.75, "height": 1.3, "material": "straw", "solid": true },
+    { "id": "band", "shape": "lathe", "at": [-0.02, 0.75, 0], "roll": 1.5708, "profile": [[0.74, -0.35], [0.765, -0.35], [0.765, -0.31], [0.74, -0.31]], "material": "linen" },
+    { "id": "spiral", "shape": "lathe", "at": [0.65, 0.75, 0], "roll": 1.5708, "profile": [[0.35, 0], [0.4, 0], [0.4, 0.015], [0.35, 0.015]], "material": "khaki" }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "id": "basketballHoop",
+  "category": "indoor",
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "concrete" },
+  "materials": {
+    "dark": { "colour": "#4a4d52", "rough": 0.6 },
+    "white": { "colour": "#eceae4", "rough": 0.5 },
+    "signRed": { "colour": "#c22222", "rough": 0.4 },
+    "orange": { "colour": "#e0701f", "rough": 0.45 }
+  },
+  "parts": [
+    { "id": "post", "shape": "cylinder", "at": [0, 1.7, -0.9], "radius": 0.08, "height": 3.4, "material": "dark", "solid": true },
+    { "id": "base", "shape": "box", "at": [0, 0.1, -1], "size": [1, 0.2, 0.9], "material": "dark", "solid": true },
+    { "id": "arm", "shape": "box", "at": [0, 3.3, -0.55], "size": [0.1, 0.1, 0.75], "material": "dark", "solid": true },
+    { "id": "board", "shape": "box", "at": [0, 3.5, -0.17], "size": [1.8, 1.05, 0.05], "material": "white", "solid": true },
+    { "id": "squareSide", "shape": "box", "at": [0.29, 3.4, -0.14], "size": [0.04, 0.45, 0.01], "material": "signRed", "mirror": "x" },
+    { "id": "square", "shape": "box", "at": [0, 3.2, -0.14], "size": [0.62, 0.04, 0.01], "material": "signRed", "repeat": { "count": 2, "step": [0, 0.42, 0] } },
+    { "id": "ring", "shape": "lathe", "at": [0, 3.05, 0.15], "profile": [[0.225, -0.01], [0.245, -0.01], [0.245, 0.01], [0.225, 0.01]], "material": "orange", "solid": true },
+    { "id": "net1", "shape": "tube", "radius": 0.006, "path": [[0.225, 3.04, 0.15], [0.1197, 2.62, 0.2006]], "material": "white" },
+    { "id": "net2", "shape": "tube", "radius": 0.006, "path": [[0.1591, 3.04, 0.3091], [0.0489, 2.62, 0.2705]], "material": "white" },
+    { "id": "net3", "shape": "tube", "radius": 0.006, "path": [[0, 3.04, 0.375], [-0.0506, 2.62, 0.2697]], "material": "white" },
+    { "id": "net4", "shape": "tube", "radius": 0.006, "path": [[-0.1591, 3.04, 0.3091], [-0.1205, 2.62, 0.1989]], "material": "white" },
+    { "id": "net5", "shape": "tube", "radius": 0.006, "path": [[-0.225, 3.04, 0.15], [-0.1197, 2.62, 0.0994]], "material": "white" },
+    { "id": "net6", "shape": "tube", "radius": 0.006, "path": [[-0.1591, 3.04, -0.0091], [-0.0489, 2.62, 0.0295]], "material": "white" },
+    { "id": "net7", "shape": "tube", "radius": 0.006, "path": [[0, 3.04, -0.075], [0.0506, 2.62, 0.0303]], "material": "white" },
+    { "id": "net8", "shape": "tube", "radius": 0.006, "path": [[0.1591, 3.04, -0.0091], [0.1205, 2.62, 0.1011]], "material": "white" },
+    { "id": "bracket", "shape": "box", "at": [0, 3.05, -0.1], "size": [0.12, 0.04, 0.1], "material": "orange" }
+  ]
+}

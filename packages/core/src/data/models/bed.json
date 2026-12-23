@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "id": "bed",
+  "category": "indoor",
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "tree" },
+  "materials": {
+    "timber": { "colour": "#6e4a2a", "rough": 0.85 },
+    "white": { "colour": "#eceae4", "rough": 0.5 },
+    "blue": { "colour": "#2b62a8", "rough": 0.45 },
+    "linen": { "colour": "#ded6c6", "rough": 0.95 }
+  },
+  "parts": [
+    { "id": "frame", "shape": "box", "at": [0, 0.25, 0], "size": [1.7, 0.16, 2.1], "material": "timber", "solid": true },
+    { "id": "head", "shape": "box", "at": [0, 0.55, -1.05], "size": [1.7, 1.1, 0.07], "material": "timber", "solid": true },
+    { "id": "mattress", "shape": "loft", "at": [0, 0.31, 0.02], "sections": [{ "z": -1, "y": 0.11, "width": 1.504, "height": 0.1672, "round": 0.3 }, { "z": -0.8, "y": 0.11, "width": 1.6, "height": 0.22, "round": 0.25 }, { "z": 0.8, "y": 0.11, "width": 1.6, "height": 0.22, "round": 0.25 }, { "z": 1, "y": 0.11, "width": 1.504, "height": 0.1672, "round": 0.3 }], "material": "white", "solid": true },
+    { "id": "blanket", "shape": "loft", "at": [0, 0.37, 0.35], "sections": [{ "z": -0.7, "y": 0.1, "width": 1.5792, "height": 0.152, "round": 0.3 }, { "z": -0.56, "y": 0.1, "width": 1.68, "height": 0.2, "round": 0.25 }, { "z": 0.56, "y": 0.1, "width": 1.68, "height": 0.2, "round": 0.25 }, { "z": 0.7, "y": 0.1, "width": 1.5792, "height": 0.152, "round": 0.3 }], "material": "blue" },
+    { "id": "fold", "shape": "box", "at": [0, 0.575, -0.36], "size": [1.66, 0.03, 0.22], "material": "linen" },
+    { "id": "pillow", "shape": "loft", "at": [0.4, 0.52, -0.75], "sections": [{ "z": -0.2, "y": 0.07, "width": 0.611, "height": 0.1064, "round": 0.3 }, { "z": -0.16, "y": 0.07, "width": 0.65, "height": 0.14, "round": 0.25 }, { "z": 0.16, "y": 0.07, "width": 0.65, "height": 0.14, "round": 0.25 }, { "z": 0.2, "y": 0.07, "width": 0.611, "height": 0.1064, "round": 0.3 }], "material": "white", "mirror": "x" },
+    { "id": "foot", "shape": "box", "at": [0.78, 0.09, 0.98], "size": [0.07, 0.18, 0.07], "material": "timber", "mirror": "xz" }
+  ]
+}

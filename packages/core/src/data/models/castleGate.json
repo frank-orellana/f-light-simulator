@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "castleGate",
+  "category": "buildings",
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "concrete" },
+  "materials": {
+    "stone": { "colour": "#8d8a82", "rough": 0.95 },
+    "stoneDark": { "colour": "#6b6962", "rough": 0.95 },
+    "black": { "colour": "#26272a", "rough": 0.6 },
+    "signRed": { "colour": "#c22222", "rough": 0.4 },
+    "dark": { "colour": "#4a4d52", "rough": 0.6 },
+    "timber": { "colour": "#6e4a2a", "rough": 0.85 }
+  },
+  "parts": [
+    { "id": "tower", "shape": "box", "at": [4.6, 5, 0], "size": [4, 10, 5], "material": "stone", "mirror": "x", "solid": true },
+    { "id": "arch", "shape": "plate", "at": [0, 0, 0], "outline": [[-2.6, 0], [-2.6, 9], [2.6, 9], [2.6, 0], [2.1, 0], [2.1, 3.8], [1.5, 5.2], [0, 5.8], [-1.5, 5.2], [-2.1, 3.8], [-2.1, 0]], "thickness": 3.4, "material": "stone" },
+    { "id": "archTop", "shape": "box", "at": [0, 7.4, 0], "size": [5.2, 3.2, 3.4], "material": "stone", "solid": true, "seen": "never", "detail": "high" },
+    { "id": "archSide", "shape": "box", "at": [2.35, 2.4, 0], "size": [0.5, 4.8, 3.4], "material": "stone", "mirror": "x", "solid": true, "seen": "never", "detail": "high" },
+    { "id": "battlement", "shape": "box", "at": [3, 10.5, 2.25], "size": [0.9, 1, 0.5], "material": "stone", "repeat": { "count": 3, "step": [1.6, 0, 0] }, "mirror": "xz" },
+    { "id": "battlementMiddle", "shape": "box", "at": [-1.8, 9.45, 1.45], "size": [0.8, 0.9, 0.5], "material": "stone", "repeat": { "count": 3, "step": [1.8, 0, 0] }, "mirror": "z" },
+    { "id": "band", "shape": "box", "at": [4.6, 7.8, 0], "size": [4.2, 0.35, 5.2], "material": "stoneDark", "mirror": "x" },
+    { "id": "slit", "shape": "box", "at": [4.6, 5, 2.52], "size": [0.25, 1.5, 0.1], "material": "black", "mirror": "x" },
+    { "id": "banner", "shape": "box", "at": [4.6, 6.2, 2.56], "size": [1.1, 2.2, 0.05], "material": "signRed", "mirror": "x" },
+    { "id": "chain", "shape": "tube", "radius": 0.04, "path": [[1.7, 4.2, 1.7], [1.5, 0.2, 5.2]], "material": "dark", "mirror": "x" },
+    { "id": "drawbridge", "shape": "box", "at": [0, 0.12, 4.3], "size": [3.8, 0.2, 5], "material": "timber", "solid": true }
+  ]
+}

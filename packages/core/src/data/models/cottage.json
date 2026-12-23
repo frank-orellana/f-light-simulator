@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "id": "cottage",
+  "category": "buildings",
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "grass" },
+  "materials": {
+    "plaster": { "colour": "#e6dcc6", "rough": 0.9 },
+    "tile": { "colour": "#a2472f", "rough": 0.85 },
+    "brick": { "colour": "#9c4a37", "rough": 0.9 },
+    "blue": { "colour": "#2b62a8", "rough": 0.45 },
+    "stone": { "colour": "#8d8a82", "rough": 0.95 },
+    "pane": { "colour": "#8fb4c4", "rough": 0.1 },
+    "white": { "colour": "#eceae4", "rough": 0.5 }
+  },
+  "parts": [
+    { "id": "wall", "shape": "box", "at": [0, 1.4, 0], "size": [7, 2.8, 5.4], "material": "plaster", "solid": true },
+    { "id": "gable", "shape": "plate", "at": [3.35, 2.8, 0], "heading": 1.5708, "outline": [[-2.7, 0], [2.7, 0], [0, 2.2]], "thickness": 0.3, "material": "plaster", "mirror": "x" },
+    { "id": "roofs", "shape": "group", "heading": 1.5708, "parts": [
+      { "id": "gableStep1", "shape": "box", "at": [0, 3.1333, 3.35], "size": [4.1727, 0.6667, 0.3], "material": "plaster", "mirror": "z", "solid": true, "seen": "never", "detail": "high" },
+      { "id": "gableStep2", "shape": "box", "at": [0, 3.8, 3.35], "size": [2.5364, 0.6667, 0.3], "material": "plaster", "mirror": "z", "solid": true, "seen": "never", "detail": "high" },
+      { "id": "gableStep3", "shape": "box", "at": [0, 4.4667, 3.35], "size": [0.9, 0.6667, 0.3], "material": "plaster", "mirror": "z", "solid": true, "seen": "never", "detail": "high" },
+      { "id": "roof", "shape": "box", "at": [1.5244, 3.8379, 0], "roll": 0.6837, "size": [3.9328, 0.16, 7.8], "material": "tile", "mirror": "x", "solid": true }
+    ] },
+    { "id": "chimney", "shape": "box", "at": [2.2, 4.8, -0.6], "size": [0.7, 2.2, 0.7], "material": "brick", "solid": true },
+    { "id": "pot", "shape": "box", "at": [2.2, 6, -0.6], "size": [0.35, 0.3, 0.35], "material": "tile" },
+    { "id": "door", "shape": "box", "at": [0, 1.05, 2.72], "size": [1, 2.1, 0.1], "material": "blue" },
+    { "id": "step", "shape": "box", "at": [0, 0.08, 3], "size": [1.4, 0.16, 0.6], "material": "stone" },
+    { "id": "window", "shape": "group", "at": [2.1, 1.6, 2.72], "mirror": "x", "parts": [
+      { "id": "pane", "shape": "box", "at": [0, 0, 0], "size": [1.2, 1.1, 0.06], "material": "pane" },
+      { "id": "frame", "shape": "box", "at": [0, 0.55, 0], "size": [1.32, 0.08, 0.1], "material": "white" },
+      { "id": "sill", "shape": "box", "at": [0, -0.55, 0.03], "size": [1.36, 0.07, 0.16], "material": "white" },
+      { "id": "jamb", "shape": "box", "at": [0.6, 0, 0], "size": [0.07, 1.1, 0.1], "material": "white", "mirror": "x", "detail": "high" },
+      { "id": "bar", "shape": "box", "at": [0, 0, 0], "size": [0.04, 1.1, 0.08], "material": "white", "detail": "high" }
+    ] },
+    { "id": "windowBack", "shape": "group", "at": [1.7, 1.6, -2.72], "heading": 3.1416, "mirror": "x", "parts": [
+      { "id": "pane", "shape": "box", "at": [0, 0, 0], "size": [1.2, 1.1, 0.06], "material": "pane" },
+      { "id": "frame", "shape": "box", "at": [0, 0.55, 0], "size": [1.32, 0.08, 0.1], "material": "white" },
+      { "id": "sill", "shape": "box", "at": [0, -0.55, 0.03], "size": [1.36, 0.07, 0.16], "material": "white" },
+      { "id": "jamb", "shape": "box", "at": [0.6, 0, 0], "size": [0.07, 1.1, 0.1], "material": "white", "mirror": "x", "detail": "high" },
+      { "id": "bar", "shape": "box", "at": [0, 0, 0], "size": [0.04, 1.1, 0.08], "material": "white", "detail": "high" }
+    ] },
+    { "id": "windowSide", "shape": "group", "at": [3.52, 1.6, 0], "heading": 1.5708, "mirror": "x", "parts": [
+      { "id": "pane", "shape": "box", "at": [0, 0, 0], "size": [1.2, 1.1, 0.06], "material": "pane" },
+      { "id": "frame", "shape": "box", "at": [0, 0.55, 0], "size": [1.32, 0.08, 0.1], "material": "white" },
+      { "id": "sill", "shape": "box", "at": [0, -0.55, 0.03], "size": [1.36, 0.07, 0.16], "material": "white" },
+      { "id": "jamb", "shape": "box", "at": [0.6, 0, 0], "size": [0.07, 1.1, 0.1], "material": "white", "mirror": "x", "detail": "high" },
+      { "id": "bar", "shape": "box", "at": [0, 0, 0], "size": [0.04, 1.1, 0.08], "material": "white", "detail": "high" }
+    ] },
+    { "id": "plinth", "shape": "box", "at": [0, 0.15, 0], "size": [7.1, 0.3, 5.5], "material": "stone" }
+  ]
+}

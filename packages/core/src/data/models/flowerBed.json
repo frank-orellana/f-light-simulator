@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "id": "flowerBed",
+  "category": "nature",
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "grass" },
+  "materials": {
+    "stone": { "colour": "#8d8a82", "rough": 0.95 },
+    "soil": { "colour": "#4c3827", "rough": 0.95 },
+    "leaf": { "colour": "#3f7a35", "rough": 0.95 },
+    "pink": { "colour": "#d9779a", "rough": 0.7 },
+    "yellow": { "colour": "#e8b325", "rough": 0.45 },
+    "white": { "colour": "#eceae4", "rough": 0.5 },
+    "purple": { "colour": "#6d4a94", "rough": 0.7 },
+    "signRed": { "colour": "#c22222", "rough": 0.4 }
+  },
+  "parts": [
+    { "id": "edge", "shape": "box", "at": [0, 0.12, 0], "size": [2.6, 0.24, 1.2], "material": "stone", "solid": true },
+    { "id": "soil", "shape": "box", "at": [0, 0.24, 0], "size": [2.4, 0.04, 1], "material": "soil" },
+    { "id": "bush", "shape": "sphere", "at": [-1, 0.32, 0], "radius": 0.2, "material": "leaf", "repeat": { "count": 5, "step": [0.5, 0, 0] } },
+    { "id": "flower", "shape": "sphere", "at": [-1.05, 0.49, 0.14], "radius": 0.075, "material": ["pink", "yellow", "white", "purple", "signRed"], "repeat": { "count": 9, "step": [0.26, 0, 0] } },
+    { "id": "flowerBack", "shape": "sphere", "at": [-1.05, 0.5, -0.12], "radius": 0.075, "material": ["yellow", "signRed", "purple", "pink", "white"], "repeat": { "count": 9, "step": [0.26, 0, 0] }, "detail": "high" }
+  ]
+}

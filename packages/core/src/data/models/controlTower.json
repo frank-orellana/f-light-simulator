@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "controlTower",
+  "category": "buildings",
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "concrete" },
+  "materials": {
+    "plaster": { "colour": "#e6dcc6", "rough": 0.9 },
+    "concrete": { "colour": "#a8a59d", "rough": 0.9 },
+    "pane": { "colour": "#8fb4c4", "rough": 0.1 },
+    "dark": { "colour": "#4a4d52", "rough": 0.6 },
+    "steel": { "colour": "#9a9da0", "rough": 0.4, "metal": 0.6 },
+    "white": { "colour": "#eceae4", "rough": 0.5 },
+    "tail": { "colour": "#b01818", "rough": 0.3, "glow": 0.25 },
+    "blue": { "colour": "#2b62a8", "rough": 0.45 }
+  },
+  "parts": [
+    { "id": "building", "shape": "box", "at": [0, 1.8, 0], "size": [9, 3.6, 8], "material": "plaster", "solid": true },
+    { "id": "shaft", "shape": "box", "at": [0, 8, 0], "size": [4.4, 9, 4.4], "material": "concrete", "solid": true },
+    { "id": "stripe", "shape": "box", "at": [0, 8, 2.22], "size": [1.2, 8.6, 0.06], "material": "pane" },
+    { "id": "floor", "shape": "box", "at": [0, 12.7, 0], "size": [6.6, 0.4, 6.6], "material": "dark", "solid": true },
+    { "id": "cab", "shape": "cylinder", "at": [0, 14.2, 0], "radius": 3, "topRadius": 3.6, "height": 2.6, "material": "pane", "solid": true },
+    { "id": "rail", "shape": "lathe", "at": [0, 13.7, 0], "profile": [[3.95, 0], [4, 0], [4, 0.05], [3.95, 0.05]], "material": "steel" },
+    { "id": "roof", "shape": "cylinder", "at": [0, 15.7, 0], "radius": 3.9, "height": 0.4, "material": "white", "solid": true },
+    { "id": "mast", "shape": "tube", "radius": 0.05, "path": [[1, 15.9, 0], [1, 20, 0]], "material": "steel", "solid": true },
+    { "id": "beacon", "shape": "box", "at": [1, 20.1, 0], "size": [0.2, 0.25, 0.2], "material": "tail" },
+    { "id": "radar", "shape": "lathe", "at": [-1.2, 16.4, 0], "profile": [[0, 0], [0.9, 0.5], [0.9, 0.56], [0, 0.1]], "material": "white" },
+    { "id": "window", "shape": "group", "at": [-3, 2, 4.02], "repeat": { "count": 3, "step": [3, 0, 0] }, "parts": [
+      { "id": "pane", "shape": "box", "at": [0, 0, 0], "size": [1.5, 1.2, 0.06], "material": "pane" },
+      { "id": "frame", "shape": "box", "at": [0, 0.6, 0], "size": [1.62, 0.08, 0.1], "material": "white" },
+      { "id": "sill", "shape": "box", "at": [0, -0.6, 0.03], "size": [1.66, 0.07, 0.16], "material": "white", "detail": "high" },
+      { "id": "jamb", "shape": "box", "at": [0.75, 0, 0], "size": [0.07, 1.2, 0.1], "material": "white", "mirror": "x", "detail": "high" },
+      { "id": "bar", "shape": "box", "at": [0, 0, 0], "size": [0.04, 1.2, 0.08], "material": "white", "detail": "high" }
+    ] },
+    { "id": "door", "shape": "box", "at": [4.52, 1.1, 0], "size": [0.06, 2.2, 1.2], "material": "blue" }
+  ]
+}

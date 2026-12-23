@@ -1,0 +1,127 @@
+{
+  "version": 1,
+  "id": "radioMast",
+  "category": "buildings",
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "grass" },
+  "materials": {
+    "signRed": { "colour": "#c22222", "rough": 0.4 },
+    "white": { "colour": "#eceae4", "rough": 0.5 },
+    "tail": { "colour": "#b01818", "rough": 0.3, "glow": 0.25 },
+    "plaster": { "colour": "#e6dcc6", "rough": 0.9 }
+  },
+  "parts": [
+    { "id": "leg1", "shape": "tube", "radius": 0.07, "path": [[0, 0, 1.2], [0, 30, 0.25]], "material": "signRed", "solid": true },
+    { "id": "leg2", "shape": "tube", "radius": 0.07, "path": [[1.0392, 0, -0.6], [0.2165, 30, -0.125]], "material": "signRed", "solid": true },
+    { "id": "leg3", "shape": "tube", "radius": 0.07, "path": [[-1.0392, 0, -0.6], [-0.2165, 30, -0.125]], "material": "signRed", "solid": true },
+    { "id": "ring1", "shape": "group", "parts": [
+      { "id": "bar1", "shape": "tube", "radius": 0.035, "path": [[0, 1.5, 1.1525], [0.9981, 2.9, -0.5762]], "material": "signRed" },
+      { "id": "bar2", "shape": "tube", "radius": 0.035, "path": [[0.9981, 1.5, -0.5762], [-0.9981, 2.9, -0.5763]], "material": "signRed" },
+      { "id": "bar3", "shape": "tube", "radius": 0.035, "path": [[-0.9981, 1.5, -0.5763], [0, 2.9, 1.1525]], "material": "signRed" }
+    ] },
+    { "id": "ring2", "shape": "group", "parts": [
+      { "id": "bar1", "shape": "tube", "radius": 0.035, "path": [[0, 4.7, 1.0512], [0.9103, 6.1, -0.5256]], "material": "white" },
+      { "id": "bar2", "shape": "tube", "radius": 0.035, "path": [[0.9103, 4.7, -0.5256], [-0.9103, 6.1, -0.5256]], "material": "white" },
+      { "id": "bar3", "shape": "tube", "radius": 0.035, "path": [[-0.9103, 4.7, -0.5256], [0, 6.1, 1.0512]], "material": "white" }
+    ] },
+    { "id": "ring3", "shape": "group", "parts": [
+      { "id": "bar1", "shape": "tube", "radius": 0.035, "path": [[0, 7.9, 0.9498], [0.8226, 9.3, -0.4749]], "material": "signRed", "detail": "high" },
+      { "id": "bar1Plain", "shape": "group", "detail": "low", "parts": [
+        { "id": "stretch1", "shape": "box", "at": [0.4113, 8.6, 0.2374], "heading": 2.618, "pitch": 0.7051, "size": [0.063, 0.063, 2.1602], "material": "signRed" }
+      ] },
+      { "id": "bar2", "shape": "tube", "radius": 0.035, "path": [[0.8226, 7.9, -0.4749], [-0.8226, 9.3, -0.4749]], "material": "signRed" },
+      { "id": "bar3", "shape": "tube", "radius": 0.035, "path": [[-0.8226, 7.9, -0.4749], [0, 9.3, 0.9498]], "material": "signRed" }
+    ] },
+    { "id": "ring4", "shape": "group", "parts": [
+      { "id": "bar1", "shape": "tube", "radius": 0.035, "path": [[0, 11.1, 0.8485], [0.7348, 12.5, -0.4242]], "material": "white", "detail": "high" },
+      { "id": "bar1Plain", "shape": "group", "detail": "low", "parts": [
+        { "id": "stretch1", "shape": "box", "at": [0.3674, 11.8, 0.2122], "heading": 2.618, "pitch": 0.7612, "size": [0.063, 0.063, 2.0297], "material": "white" }
+      ] },
+      { "id": "bar2", "shape": "tube", "radius": 0.035, "path": [[0.7348, 11.1, -0.4242], [-0.7348, 12.5, -0.4243]], "material": "white" },
+      { "id": "bar3", "shape": "tube", "radius": 0.035, "path": [[-0.7348, 11.1, -0.4243], [0, 12.5, 0.8485]], "material": "white", "detail": "high" },
+      { "id": "bar3Plain", "shape": "group", "detail": "low", "parts": [
+        { "id": "stretch1", "shape": "box", "at": [-0.3674, 11.8, 0.2121], "heading": 0.5236, "pitch": 0.7611, "size": [0.063, 0.063, 2.0298], "material": "white" }
+      ] }
+    ] },
+    { "id": "ring5", "shape": "group", "parts": [
+      { "id": "bar1", "shape": "tube", "radius": 0.035, "path": [[0, 14.3, 0.7472], [0.6471, 15.7, -0.3736]], "material": "signRed", "detail": "high" },
+      { "id": "bar1Plain", "shape": "group", "detail": "low", "parts": [
+        { "id": "stretch1", "shape": "box", "at": [0.3236, 15, 0.1868], "heading": 2.618, "pitch": 0.8247, "size": [0.063, 0.063, 1.9065], "material": "signRed" }
+      ] },
+      { "id": "bar2", "shape": "tube", "radius": 0.035, "path": [[0.6471, 14.3, -0.3736], [-0.6471, 15.7, -0.3736]], "material": "signRed", "detail": "high" },
+      { "id": "bar2Plain", "shape": "group", "detail": "low", "parts": [
+        { "id": "stretch1", "shape": "box", "at": [0, 15, -0.3736], "heading": -1.5708, "pitch": 0.8246, "size": [0.063, 0.063, 1.9066], "material": "signRed" }
+      ] },
+      { "id": "bar3", "shape": "tube", "radius": 0.035, "path": [[-0.6471, 14.3, -0.3736], [0, 15.7, 0.7472]], "material": "signRed", "detail": "high" },
+      { "id": "bar3Plain", "shape": "group", "detail": "low", "parts": [
+        { "id": "stretch1", "shape": "box", "at": [-0.3236, 15, 0.1868], "heading": 0.5236, "pitch": 0.8247, "size": [0.063, 0.063, 1.9065], "material": "signRed" }
+      ] }
+    ] },
+    { "id": "ring6", "shape": "group", "parts": [
+      { "id": "bar1", "shape": "tube", "radius": 0.035, "path": [[0, 17.5, 0.6458], [0.5593, 18.9, -0.3229]], "material": "white", "detail": "high" },
+      { "id": "bar1Plain", "shape": "group", "detail": "low", "parts": [
+        { "id": "stretch1", "shape": "box", "at": [0.2797, 18.2, 0.1615], "heading": 2.618, "pitch": 0.8967, "size": [0.063, 0.063, 1.792], "material": "white" }
+      ] },
+      { "id": "bar2", "shape": "tube", "radius": 0.035, "path": [[0.5593, 17.5, -0.3229], [-0.5593, 18.9, -0.3229]], "material": "white", "detail": "high" },
+      { "id": "bar2Plain", "shape": "group", "detail": "low", "parts": [
+        { "id": "stretch1", "shape": "box", "at": [0, 18.2, -0.3229], "heading": -1.5708, "pitch": 0.8967, "size": [0.063, 0.063, 1.792], "material": "white" }
+      ] },
+      { "id": "bar3", "shape": "tube", "radius": 0.035, "path": [[-0.5593, 17.5, -0.3229], [0, 18.9, 0.6458]], "material": "white", "detail": "high" },
+      { "id": "bar3Plain", "shape": "group", "detail": "low", "parts": [
+        { "id": "stretch1", "shape": "box", "at": [-0.2797, 18.2, 0.1615], "heading": 0.5236, "pitch": 0.8967, "size": [0.063, 0.063, 1.792], "material": "white" }
+      ] }
+    ] },
+    { "id": "ring7", "shape": "group", "parts": [
+      { "id": "bar1", "shape": "tube", "radius": 0.035, "path": [[0, 20.7, 0.5445], [0.4716, 22.1, -0.2722]], "material": "signRed", "detail": "high" },
+      { "id": "bar1Plain", "shape": "group", "detail": "low", "parts": [
+        { "id": "stretch1", "shape": "box", "at": [0.2358, 21.4, 0.1361], "heading": 2.6179, "pitch": 0.978, "size": [0.063, 0.063, 1.688], "material": "signRed" }
+      ] },
+      { "id": "bar2", "shape": "tube", "radius": 0.035, "path": [[0.4716, 20.7, -0.2722], [-0.4716, 22.1, -0.2723]], "material": "signRed", "detail": "high" },
+      { "id": "bar2Plain", "shape": "group", "detail": "low", "parts": [
+        { "id": "stretch1", "shape": "box", "at": [0, 21.4, -0.2722], "heading": -1.5709, "pitch": 0.9779, "size": [0.063, 0.063, 1.6881], "material": "signRed" }
+      ] },
+      { "id": "bar3", "shape": "tube", "radius": 0.035, "path": [[-0.4716, 20.7, -0.2723], [0, 22.1, 0.5445]], "material": "signRed", "detail": "high" },
+      { "id": "bar3Plain", "shape": "group", "detail": "low", "parts": [
+        { "id": "stretch1", "shape": "box", "at": [-0.2358, 21.4, 0.1361], "heading": 0.5236, "pitch": 0.9779, "size": [0.063, 0.063, 1.6881], "material": "signRed" }
+      ] }
+    ] },
+    { "id": "ring8", "shape": "group", "parts": [
+      { "id": "bar1", "shape": "tube", "radius": 0.035, "path": [[0, 23.9, 0.4432], [0.3838, 25.3, -0.2216]], "material": "white", "detail": "high" },
+      { "id": "bar1Plain", "shape": "group", "detail": "low", "parts": [
+        { "id": "stretch1", "shape": "box", "at": [0.1919, 24.6, 0.1108], "heading": 2.618, "pitch": 1.0693, "size": [0.063, 0.063, 1.5966], "material": "white" }
+      ] },
+      { "id": "bar2", "shape": "tube", "radius": 0.035, "path": [[0.3838, 23.9, -0.2216], [-0.3838, 25.3, -0.2216]], "material": "white", "detail": "high" },
+      { "id": "bar2Plain", "shape": "group", "detail": "low", "parts": [
+        { "id": "stretch1", "shape": "box", "at": [0, 24.6, -0.2216], "heading": -1.5708, "pitch": 1.0693, "size": [0.063, 0.063, 1.5966], "material": "white" }
+      ] },
+      { "id": "bar3", "shape": "tube", "radius": 0.035, "path": [[-0.3838, 23.9, -0.2216], [0, 25.3, 0.4432]], "material": "white", "detail": "high" },
+      { "id": "bar3Plain", "shape": "group", "detail": "low", "parts": [
+        { "id": "stretch1", "shape": "box", "at": [-0.1919, 24.6, 0.1108], "heading": 0.5236, "pitch": 1.0693, "size": [0.063, 0.063, 1.5966], "material": "white" }
+      ] }
+    ] },
+    { "id": "ring9", "shape": "group", "parts": [
+      { "id": "bar1", "shape": "tube", "radius": 0.035, "path": [[0, 27.1, 0.3418], [0.296, 28.5, -0.1709]], "material": "signRed", "detail": "high" },
+      { "id": "bar1Plain", "shape": "group", "detail": "low", "parts": [
+        { "id": "stretch1", "shape": "box", "at": [0.148, 27.8, 0.0854], "heading": 2.618, "pitch": 1.1707, "size": [0.063, 0.063, 1.52], "material": "signRed" }
+      ] },
+      { "id": "bar2", "shape": "tube", "radius": 0.035, "path": [[0.296, 27.1, -0.1709], [-0.296, 28.5, -0.1709]], "material": "signRed", "detail": "high" },
+      { "id": "bar2Plain", "shape": "group", "detail": "low", "parts": [
+        { "id": "stretch1", "shape": "box", "at": [0, 27.8, -0.1709], "heading": -1.5708, "pitch": 1.1707, "size": [0.063, 0.063, 1.52], "material": "signRed" }
+      ] },
+      { "id": "bar3", "shape": "tube", "radius": 0.035, "path": [[-0.296, 27.1, -0.1709], [0, 28.5, 0.3418]], "material": "signRed", "detail": "high" },
+      { "id": "bar3Plain", "shape": "group", "detail": "low", "parts": [
+        { "id": "stretch1", "shape": "box", "at": [-0.148, 27.8, 0.0854], "heading": 0.5236, "pitch": 1.1707, "size": [0.063, 0.063, 1.52], "material": "signRed" }
+      ] }
+    ] },
+    { "id": "aerial", "shape": "tube", "radius": 0.05, "path": [[0, 29.5, 0], [0, 34, 0]], "material": "white", "solid": true, "detail": "high" },
+    { "id": "aerialPlain", "shape": "group", "detail": "low", "parts": [
+      { "id": "stretch1", "shape": "box", "at": [0, 31.75, 0], "heading": 0, "pitch": 1.5708, "size": [0.09, 0.09, 4.5], "material": "white" }
+    ] },
+    { "id": "drum", "shape": "cylinder", "at": [0.7, 22, 0], "roll": 1.5708, "radius": 0.6, "height": 0.35, "material": "white", "repeat": { "count": 2, "step": [0, -4, 0] }, "detail": "high" },
+    { "id": "drumPlain", "shape": "group", "at": [0.7, 22, 0], "roll": 1.5708, "repeat": { "count": 2, "step": [0, -4, 0] }, "detail": "low", "parts": [
+      { "id": "plain", "shape": "loft", "pitch": 1.5708, "sections": [{ "z": -0.175, "width": 1.08, "height": 1.08, "round": 0 }, { "z": 0.175, "width": 1.08, "height": 1.08, "round": 0 }], "material": "white" }
+    ] },
+    { "id": "beacon", "shape": "box", "at": [0, 34.1, 0], "size": [0.2, 0.3, 0.2], "material": "tail" },
+    { "id": "hut", "shape": "box", "at": [2.6, 1.1, 0], "size": [2, 2.2, 2.4], "material": "plaster", "solid": true }
+  ]
+}

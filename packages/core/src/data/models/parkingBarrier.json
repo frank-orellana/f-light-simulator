@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "id": "parkingBarrier",
+  "category": "street",
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "concrete" },
+  "materials": {
+    "yellow": { "colour": "#e8b325", "rough": 0.45 },
+    "signRed": { "colour": "#c22222", "rough": 0.4 },
+    "white": { "colour": "#eceae4", "rough": 0.5 },
+    "dark": { "colour": "#4a4d52", "rough": 0.6 },
+    "amber": { "colour": "#f29a1f", "rough": 0.3, "glow": 0.4 }
+  },
+  "parts": [
+    { "id": "cabinet", "shape": "box", "at": [1.9, 0.55, 0], "size": [0.4, 1.1, 0.4], "material": "yellow", "solid": true },
+    { "id": "arm", "shape": "box", "at": [1.5, 1, 0.24], "size": [0.45, 0.1, 0.05], "material": ["signRed", "white"], "repeat": { "count": 9, "step": [-0.45, 0, 0] } },
+    { "id": "armSolid", "shape": "box", "at": [-0.3, 1, 0.24], "size": [4.05, 0.1, 0.05], "material": "white", "solid": true, "seen": "never", "detail": "high" },
+    { "id": "rest", "shape": "box", "at": [-2.3, 0.5, 0.24], "size": [0.1, 0.95, 0.12], "material": "dark", "solid": true },
+    { "id": "light", "shape": "box", "at": [1.9, 1.16, 0], "size": [0.12, 0.1, 0.12], "material": "amber" }
+  ]
+}

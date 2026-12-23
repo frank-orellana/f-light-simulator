@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "id": "sofa",
+  "category": "indoor",
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "tree" },
+  "materials": {
+    "cloth": { "colour": "#6f7f8f", "rough": 0.95 },
+    "clothDark": { "colour": "#3b4653", "rough": 0.95 },
+    "yellow": { "colour": "#e8b325", "rough": 0.45 },
+    "darkWood": { "colour": "#4a3020", "rough": 0.7 }
+  },
+  "parts": [
+    { "id": "base", "shape": "box", "at": [0, 0.24, 0], "size": [2.1, 0.24, 0.9], "material": "cloth", "solid": true },
+    { "id": "back", "shape": "loft", "at": [0, 0.32, -0.36], "sections": [{ "z": -0.12, "y": 0.3, "width": 1.974, "height": 0.456, "round": 0.3 }, { "z": -0.096, "y": 0.3, "width": 2.1, "height": 0.6, "round": 0.25 }, { "z": 0.096, "y": 0.3, "width": 2.1, "height": 0.6, "round": 0.25 }, { "z": 0.12, "y": 0.3, "width": 1.974, "height": 0.456, "round": 0.3 }], "material": "cloth", "solid": true },
+    { "id": "arm", "shape": "loft", "at": [0.97, 0.23, 0.02], "sections": [{ "z": -0.43, "y": 0.25, "width": 0.188, "height": 0.38, "round": 0.3 }, { "z": -0.344, "y": 0.25, "width": 0.2, "height": 0.5, "round": 0.25 }, { "z": 0.344, "y": 0.25, "width": 0.2, "height": 0.5, "round": 0.25 }, { "z": 0.43, "y": 0.25, "width": 0.188, "height": 0.38, "round": 0.3 }], "material": "cloth", "mirror": "x", "solid": true, "detail": "high" },
+    { "id": "armPlain", "shape": "loft", "at": [0.97, 0.23, 0.02], "sections": [{ "z": -0.43, "y": 0.25, "width": 0.188, "height": 0.38, "round": 0 }, { "z": -0.344, "y": 0.25, "width": 0.2, "height": 0.5, "round": 0 }, { "z": 0.344, "y": 0.25, "width": 0.2, "height": 0.5, "round": 0 }, { "z": 0.43, "y": 0.25, "width": 0.188, "height": 0.38, "round": 0 }], "material": "cloth", "mirror": "x", "detail": "low" },
+    { "id": "cushion", "shape": "loft", "at": [-0.43, 0.34, 0.08], "sections": [{ "z": -0.35, "y": 0.09, "width": 0.7896, "height": 0.1368, "round": 0.3 }, { "z": -0.28, "y": 0.09, "width": 0.84, "height": 0.18, "round": 0.25 }, { "z": 0.28, "y": 0.09, "width": 0.84, "height": 0.18, "round": 0.25 }, { "z": 0.35, "y": 0.09, "width": 0.7896, "height": 0.1368, "round": 0.3 }], "material": "clothDark", "repeat": { "count": 2, "step": [0.86, 0, 0] } },
+    { "id": "pillow", "shape": "loft", "at": [0.62, 0.47, -0.12], "pitch": 0.2, "sections": [{ "z": -0.07, "y": 0.19, "width": 0.3948, "height": 0.2888, "round": 0.3 }, { "z": -0.056, "y": 0.19, "width": 0.42, "height": 0.38, "round": 0.25 }, { "z": 0.056, "y": 0.19, "width": 0.42, "height": 0.38, "round": 0.25 }, { "z": 0.07, "y": 0.19, "width": 0.3948, "height": 0.2888, "round": 0.3 }], "material": "yellow", "detail": "high" },
+    { "id": "pillowPlain", "shape": "loft", "at": [0.62, 0.47, -0.12], "pitch": 0.2, "sections": [{ "z": -0.07, "y": 0.19, "width": 0.3948, "height": 0.2888, "round": 0 }, { "z": -0.056, "y": 0.19, "width": 0.42, "height": 0.38, "round": 0 }, { "z": 0.056, "y": 0.19, "width": 0.42, "height": 0.38, "round": 0 }, { "z": 0.07, "y": 0.19, "width": 0.3948, "height": 0.2888, "round": 0 }], "material": "yellow", "detail": "low" },
+    { "id": "foot", "shape": "box", "at": [0.95, 0.06, 0.38], "size": [0.07, 0.12, 0.07], "material": "darkWood", "mirror": "xz" }
+  ]
+}

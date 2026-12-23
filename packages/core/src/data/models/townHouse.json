@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "id": "townHouse",
+  "category": "buildings",
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "concrete" },
+  "materials": {
+    "brick": { "colour": "#9c4a37", "rough": 0.9 },
+    "cream": { "colour": "#e9dfc4", "rough": 0.8 },
+    "pane": { "colour": "#8fb4c4", "rough": 0.1 },
+    "darkWood": { "colour": "#4a3020", "rough": 0.7 },
+    "signGreen": { "colour": "#2c9a4b", "rough": 0.4, "glow": 0.35 },
+    "white": { "colour": "#eceae4", "rough": 0.5 },
+    "stone": { "colour": "#8d8a82", "rough": 0.95 }
+  },
+  "parts": [
+    { "id": "wall", "shape": "box", "at": [0, 4.5, 0], "size": [6, 9, 9], "material": "brick", "solid": true },
+    { "id": "shop", "shape": "box", "at": [0, 1.5, 4.52], "size": [5.4, 2.6, 0.12], "material": "cream" },
+    { "id": "shopPane", "shape": "box", "at": [-0.8, 1.45, 4.6], "size": [3, 1.9, 0.08], "material": "pane" },
+    { "id": "door", "shape": "box", "at": [1.8, 1.2, 4.6], "size": [1, 2.3, 0.08], "material": "darkWood" },
+    { "id": "awning", "shape": "plate", "at": [0, 2.95, 5.05], "pitch": -0.4, "outline": [[-2.7, 0], [2.7, 0], [2.7, 0.06], [-2.7, 0.06]], "thickness": 1.1, "material": "signGreen" },
+    { "id": "window1", "shape": "group", "at": [-1.9, 4.6, 4.52], "repeat": { "count": 3, "step": [1.9, 0, 0] }, "parts": [
+      { "id": "pane", "shape": "box", "at": [0, 0, 0], "size": [1, 1.5, 0.06], "material": "pane" },
+      { "id": "frame", "shape": "box", "at": [0, 0.75, 0], "size": [1.12, 0.08, 0.1], "material": "white" },
+      { "id": "sill", "shape": "box", "at": [0, -0.75, 0.03], "size": [1.16, 0.07, 0.16], "material": "white", "detail": "high" },
+      { "id": "jamb", "shape": "box", "at": [0.5, 0, 0], "size": [0.07, 1.5, 0.1], "material": "white", "mirror": "x", "detail": "high" },
+      { "id": "bar", "shape": "box", "at": [0, 0, 0], "size": [0.04, 1.5, 0.08], "material": "white", "detail": "high" }
+    ] },
+    { "id": "window2", "shape": "group", "at": [-1.9, 7.3, 4.52], "repeat": { "count": 3, "step": [1.9, 0, 0] }, "parts": [
+      { "id": "pane", "shape": "box", "at": [0, 0, 0], "size": [1, 1.5, 0.06], "material": "pane" },
+      { "id": "frame", "shape": "box", "at": [0, 0.75, 0], "size": [1.12, 0.08, 0.1], "material": "white" },
+      { "id": "sill", "shape": "box", "at": [0, -0.75, 0.03], "size": [1.16, 0.07, 0.16], "material": "white", "detail": "high" },
+      { "id": "jamb", "shape": "box", "at": [0.5, 0, 0], "size": [0.07, 1.5, 0.1], "material": "white", "mirror": "x", "detail": "high" },
+      { "id": "bar", "shape": "box", "at": [0, 0, 0], "size": [0.04, 1.5, 0.08], "material": "white", "detail": "high" }
+    ] },
+    { "id": "windowBack1", "shape": "group", "at": [-1.9, 4.6, -4.52], "heading": 3.1416, "repeat": { "count": 3, "step": [1.9, 0, 0] }, "parts": [
+      { "id": "pane", "shape": "box", "at": [0, 0, 0], "size": [1, 1.5, 0.06], "material": "pane" },
+      { "id": "frame", "shape": "box", "at": [0, 0.75, 0], "size": [1.12, 0.08, 0.1], "material": "white" },
+      { "id": "sill", "shape": "box", "at": [0, -0.75, 0.03], "size": [1.16, 0.07, 0.16], "material": "white" },
+      { "id": "jamb", "shape": "box", "at": [0.5, 0, 0], "size": [0.07, 1.5, 0.1], "material": "white", "mirror": "x", "detail": "high" },
+      { "id": "bar", "shape": "box", "at": [0, 0, 0], "size": [0.04, 1.5, 0.08], "material": "white", "detail": "high" }
+    ] },
+    { "id": "windowBack2", "shape": "group", "at": [-1.9, 7.3, -4.52], "heading": 3.1416, "repeat": { "count": 3, "step": [1.9, 0, 0] }, "parts": [
+      { "id": "pane", "shape": "box", "at": [0, 0, 0], "size": [1, 1.5, 0.06], "material": "pane" },
+      { "id": "frame", "shape": "box", "at": [0, 0.75, 0], "size": [1.12, 0.08, 0.1], "material": "white" },
+      { "id": "sill", "shape": "box", "at": [0, -0.75, 0.03], "size": [1.16, 0.07, 0.16], "material": "white" },
+      { "id": "jamb", "shape": "box", "at": [0.5, 0, 0], "size": [0.07, 1.5, 0.1], "material": "white", "mirror": "x", "detail": "high" },
+      { "id": "bar", "shape": "box", "at": [0, 0, 0], "size": [0.04, 1.5, 0.08], "material": "white", "detail": "high" }
+    ] },
+    { "id": "cornice", "shape": "box", "at": [0, 9.05, 0], "size": [6.4, 0.35, 9.4], "material": "stone", "solid": true },
+    { "id": "parapet", "shape": "box", "at": [0, 9.4, 4.45], "size": [6, 0.6, 0.25], "material": "brick", "solid": true },
+    { "id": "chimney", "shape": "box", "at": [2.4, 9.9, -2], "size": [0.8, 1.8, 0.8], "material": "brick", "solid": true }
+  ]
+}
