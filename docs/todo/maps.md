@@ -95,7 +95,10 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
 
 Grass, dirt and paving show close up (2026-12-23, `render/groundDetail.ts`): one picture, a pattern
 per colour channel, over the colour the ground has anyway. Suggested next, in this order:
-- [ ] Measure it on the Blackview, the S21 and the Quest 3. Drawn by the processor, Low's ground view costs 7% more.
+- [ ] Measure it on the S21 and the Quest 3 (in VR; its room needs light, or tracking stops). Done on the
+      Blackview, 2026-12-23, Low, 720×360, 3 runs each in turns: adding the detail changed no frame rate. The
+      13 m pattern that keeps dry ground from looking smooth in the chase view, with 2× slant filtering: ground
+      37.5 → 37.2 fps, chase 54.3 → 52.9 (about 4 ms more to draw), flight 55.3 → 55.4.
 - [ ] Paint surfaces in the track builder (dirt, gravel, worn grass, mud) as polygons saved with the map,
       and let the wheels feel them: the ground is one kind of surface everywhere but on structures.
 - [ ] Real places: choose the pattern by the land cover geodata has, not by the photo's colour. The streamed

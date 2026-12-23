@@ -22,8 +22,8 @@ export function detailTexture(scene: Scene, scenery: SceneryDetail): Texture {
     texture = new Texture(FILE, scene);
     textures.set(scene, texture);
   }
-  // Seen at a slant nearly always. Cheap GPUs pay for each step (docs/PERFORMANCE.md).
-  texture.anisotropicFilteringLevel = scenery === 'low' ? 1 : 8;
+  // Seen at a slant nearly always; at 1 it smears. Cheap GPUs pay for each step (docs/PERFORMANCE.md).
+  texture.anisotropicFilteringLevel = scenery === 'low' ? 2 : 8;
   return texture;
 }
 
@@ -42,13 +42,9 @@ vec3 detailedPhoto(vec3 colour, vec2 at, float amount) {
   float grey = 1.0 - smoothstep(0.05, 0.14, (most - least) / max(most, 0.05));
   float grass = smoothstep(-0.16, 0.02, colour.g - colour.r);
   vec3 near = groundPattern(at, 2.6, 0.0);
-#ifdef DETAIL_LEAN
-  vec3 broad = vec3(0.0);
-#else
-  vec3 broad = groundPattern(at, 11.0, 0.5);
-#endif
+  vec3 broad = groundPattern(at, 13.0, 0.0); // clods and tufts: what is left of it from the chase view
   float close = mix(mix(near.g, near.r, grass), near.b * 0.6, grey);
-  return colour * (1.0 + (close * 0.8 + (broad.g + broad.r) * 0.25 * (1.0 - grey)) * amount);
+  return colour * (1.0 + (close * 0.8 + (broad.g * 0.55 + broad.r * 0.25) * (1.0 - grey)) * amount);
 }
 `;
 
