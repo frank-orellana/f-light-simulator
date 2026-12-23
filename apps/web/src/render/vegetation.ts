@@ -704,6 +704,55 @@ export function createWorldImpostorTemplate(scene: Scene, impostors: TreeImposto
   return { quad, material };
 }
 
+/**
+ * What casts the streamed world's trees' shadows (worldTrees.ts, sceneryShade.ts): per kind, a
+ * tree 1 m tall as two crossed quads showing its impostor's level views from the front (+z) and
+ * the side (+x), cut from the impostor's own pictures as its shader picks them. Disabled: only
+ * the shadow maps draw them (and their copies).
+ */
+export function createWorldTreeCasters(scene: Scene, impostors: TreeImpostors) {
+  const { kinds, grid, radius, centre, crops } = impostors.info;
+  const material = new StandardMaterial('worldTreeCaster', scene);
+  material.diffuseTexture = impostors.impostor;
+  material.useAlphaFromDiffuseTexture = true;
+  material.transparencyMode = Material.MATERIAL_ALPHATEST;
+  material.alphaCutOff = 0.5;
+  material.backFaceCulling = false;
+  material.specularColor = Color3.Black();
+  // The view's cell in the grid, and the screen's right seen from there (TREE_IMPOSTOR).
+  const views = [{ cell: [grid - 1, 0], right: [-1, 0] }, { cell: [grid - 1, grid - 1], right: [0, 1] }];
+  const meshes = kinds.map((kind, k) => {
+    const [x0, y0, x1, y1] = crops.impostor[k];
+    const positions: number[] = [], normals: number[] = [], uvs: number[] = [], indices: number[] = [];
+    for (const { cell, right } of views) {
+      const base = positions.length / 3;
+      for (const [x, y] of [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]) {
+        const across = (x - 0.5) * 2 * radius;
+        positions.push(centre[0] + right[0] * across, centre[1] + (y - 0.5) * 2 * radius, centre[2] + right[1] * across);
+        normals.push(0, 1, 0);
+        uvs.push(((cell[0] + x) / grid + k) / kinds.length, (cell[1] + y) / grid);
+      }
+      indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    }
+    const data = new VertexData();
+    Object.assign(data, { positions, normals, uvs, indices });
+    const mesh = new Mesh(`worldTreeCaster_${kind}`, scene);
+    data.applyToMesh(mesh);
+    mesh.material = material;
+    mesh.isPickable = false;
+    mesh.setEnabled(false);
+    return mesh;
+  });
+  return {
+    meshes,
+    /** Keeps the pictures: they are the impostors'. */
+    dispose() {
+      for (const mesh of meshes) mesh.dispose(false, false);
+      material.dispose(false, false);
+    },
+  };
+}
+
 export function treeMeshes(scene: Scene, trees: Trees, quads = trees.info.sides): TreeMeshes {
   const { kinds, crops, radius, tops } = trees.info;
   const bark = trees.near && treeMaterial(scene, 'treeBark', trees, trees.near.bark, { leaves: 'none' });

@@ -187,6 +187,8 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
   let enabled = true;
   let wait = 0;
   let clock = 0;
+  /** Another number whenever what casts changes (sceneryShade.ts). */
+  let version = 0;
 
   async function fetchTile(name: string): Promise<ArrayBuffer | undefined> {
     const local = await fetch(`tiles/buildings/${name}.bin`).catch(() => undefined);
@@ -210,6 +212,7 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
   }
 
   function clearMeshes(entry: TileEntry) {
+    if (entry.meshes.length) version++;
     for (const m of entry.meshes) m.dispose(false, false); // keep shared material
     entry.meshes = [];
     entry.builtScenery = undefined;
@@ -317,6 +320,7 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
       meshes.push(m);
     }
     entry.meshes = meshes;
+    if (meshes.length) version++;
   }
 
   /** Whether it was never built, or what it was built for has changed since. */
@@ -383,9 +387,19 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
       buildingSkip = maxBldg > 0 ? maxBldg + 25 : 0;
       wait = 0;
     },
+    /** What casts the scenery's shadows (sceneryShade.ts): every tile's, near the eye or not. */
+    casters(): Mesh[] {
+      if (!enabled) return [];
+      const all: Mesh[] = [];
+      for (const entry of loaded.values()) all.push(...entry.meshes);
+      return all;
+    },
+    /** Another number whenever casters() changes. */
+    get version() { return version; },
     setEnabled(on: boolean) {
       if (enabled === on) return;
       enabled = on;
+      version++;
       for (const entry of loaded.values()) {
         for (const m of entry.meshes) m.setEnabled(on);
       }
