@@ -4,6 +4,19 @@ Editors save work as often as needed. A release selects a reviewed snapshot. Pac
 which released bytes go into a build. A commit, a local release and a public deployment are
 different actions. There is no production content service yet.
 
+## Decision, 2026-12-23
+
+Frank chose **Geodata → Releases** as the release manager. Start there to check status,
+review dependencies and choose offline builds. Keep specialist editing in the builder
+and the place workflow. Today place promotion still runs in the place Release step,
+and scenery and course review opens the builder. Both promote locally. Preserve those
+links as review moves into Geodata and reuse the same validators and revision checks.
+
+Add history and rollback to this catalogue. Record the exact released dependency set
+and build policy for each snapshot. Review a restore as a new release against current
+licences and budgets, preserve working drafts and keep the previous snapshot available
+if validation or activation fails. Desktop app updates have their own lifecycle.
+
 ## Editor journey and design
 
 Keep the existing compact builder toolbar, Geodata step panels and their respective tooltip
