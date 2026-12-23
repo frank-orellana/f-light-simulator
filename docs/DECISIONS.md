@@ -163,7 +163,7 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
     countdown starts at the race's fly area polygon, inside the haze or along it, drawn by hand
     (or by an agent) to the track's shape and size. Its length has a default per kind of aircraft
     (for example 5 s for drones, 10 s for RC helicopters, 15 s for RC planes, 30 s for helicopters,
-    45 s for airplanes; real numbers to be decided), which a race map may override. Reaching the
+    45 s for airplanes; starting values, tuned after flying the races), which a race track may override. Reaching the
     haze does nothing: the pilot flies back, or on into nothing until the countdown restarts them.
   - *Indoor races:* the world is the indoor space alone. Where it has windows, a low-quality
     backdrop is drawn outside them (fake trees, mountains far off).
