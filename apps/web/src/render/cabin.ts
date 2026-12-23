@@ -22,6 +22,11 @@ const PEDAL_TRAVEL = 0.2;
 /** Push-pull knobs (throttle, mixture), out of the panel closed or cut off; the flaps lever's
  *  travel down its slot from up to full. Shares of the cabin's width. */
 const KNOB_TRAVEL = 0.06, FLAP_LEVER_TRAVEL = 0.08;
+/** The panel's switches (master, avionics, magnetos), tipped up on and down off, rad; each is
+ *  switched on this long after the cabin is first shown, one after another as in a start-up,
+ *  and takes SWITCH_FLIP seconds to go over. */
+const SWITCH_ON = -0.4, SWITCH_OFF = 0.4;
+const SWITCH_AFTER = [0.5, 0.9, 1.3], SWITCH_FLIP = 0.12;
 /** A helicopter's cyclic stick leans this many times its rotor disc's tilt (8° of tilt: 16°). */
 const CYCLIC_LEAN = 2;
 /** A helicopter's collective lever: raised this far at the top of its range, rad. */
@@ -375,6 +380,8 @@ export function buildCabin(scene: Scene, parent: TransformNode, w: number, layer
   box('compassLubber', [0.004 * w, compassH, 0.002], [0, 0, -0.002], orange, compass);
   /** Turn rate, rad/s, smoothed like the real gyro. */
   let turnRate = 0;
+  /** Seconds the cabin has been shown, for the start-up's switches. */
+  let shown = 0;
   // The aircraft's axes and spin in the world, written each frame: no garbage.
   const fwd = vec3(), up = vec3(), right = vec3(), spin = vec3();
   // Fixed marks over the moving parts: the little airplane and the heading's lubber line.
@@ -429,13 +436,14 @@ export function buildCabin(scene: Scene, parent: TransformNode, w: number, layer
     box('flapSlot', [0.01 * w, 0.1 * w, 0.004 * w], [0.32 * w, flapTop - 0.04 * w, front - 0.002 * w], black, knobs);
     const flapLever = box('flapLever', [0.04 * w, 0.012 * w, 0.03 * w], [0.32 * w, flapTop, front - 0.015 * w], frame, knobs);
     const switchPlate = paint('switchPlate', 0.75, 0.1, 0.08);
-    for (const [i, name] of ['master', 'avionics', 'magnetos'].entries()) {
+    const switches = ['master', 'avionics', 'magnetos'].map((name, i) => {
       const x = -0.36 * w + i * 0.05 * w;
       box(`${name}Base`, [0.03 * w, 0.05 * w, 0.004 * w], [x, knobY, front - 0.002 * w], name === 'master' ? switchPlate : black, knobs);
       const toggle = box(`${name}Toggle`, [0.012 * w, 0.025 * w, 0.012 * w], [x, knobY + 0.008 * w, front - 0.01 * w], frame, knobs);
-      toggle.rotation.x = -0.4; // on: tipped up
-    }
-    return { yoke, wheel, knobs, throttleKnob, mixtureKnob, flapLever };
+      toggle.rotation.x = SWITCH_OFF; // switched on in update(), as in a start-up
+      return toggle;
+    });
+    return { yoke, wheel, knobs, throttleKnob, mixtureKnob, flapLever, switches };
   }
   // A helicopter's cyclic stick between the knees, leaning as the rotor disc tilts, and its
   // collective lever at the seat's left, raised with the blade pitch.
@@ -470,7 +478,7 @@ export function buildCabin(scene: Scene, parent: TransformNode, w: number, layer
   // new that does must be in it, or it stays where it is drawn now.
   const moves = new Set<TransformNode>([
     ...node.getDescendants(false, (n) => n.name === 'pivot') as TransformNode[], turnPlane, ball, ...pedals,
-    ...controls ? Object.values(controls) : [],
+    ...controls ? [controls.yoke, controls.wheel, controls.knobs, controls.throttleKnob, controls.mixtureKnob, controls.flapLever, ...controls.switches] : [],
     airspeed.face, attitude.face, altimeter.face, heading.face, vertical.face, turn.face, tachometer.face, fuel.face,
   ]);
   if (cyclic) moves.add(cyclic);
@@ -556,6 +564,18 @@ export function buildCabin(scene: Scene, parent: TransformNode, w: number, layer
           controls.mixtureKnob.position.z = front - (parts.cutoff ? KNOB_TRAVEL * w : 0);
           // The flaps lever slides down its slot, a notch for each of 10°, 20° and 30°.
           controls.flapLever.position.y = flapTop - (parts.flapLever ?? 0) * FLAP_LEVER_TRAVEL * w;
+        }
+      }
+      if (controls) {
+        // On one after another; the magnetos off while the engine is stopped (no spark), as
+        // a pilot shuts down. Core has no switches of its own: this is all they show.
+        shown += dt;
+        const step = (SWITCH_OFF - SWITCH_ON) / SWITCH_FLIP * dt;
+        for (let i = 0; i < controls.switches.length; i++) {
+          const toggle = controls.switches[i];
+          const on = shown >= SWITCH_AFTER[i] && !(i === 2 && parts?.cutoff);
+          const want = on ? SWITCH_ON : SWITCH_OFF;
+          toggle.rotation.x += Math.max(-step, Math.min(step, want - toggle.rotation.x));
         }
       }
     },
