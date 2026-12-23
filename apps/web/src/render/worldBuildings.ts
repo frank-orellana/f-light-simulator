@@ -362,9 +362,8 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
       const sameMap = next === map;
       scenery = nextScenery;
       if (sameMap) {
-        for (const entry of loaded.values()) {
-          if (entry.status === 'ready') buildTileMeshes(entry);
-        }
+        // A little each frame, as they stream in: all at once held a frame on a change of detail.
+        for (const entry of loaded.values()) queueBuild(entry);
         wait = 0;
         return;
       }
