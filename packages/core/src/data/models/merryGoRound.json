@@ -17,11 +17,11 @@
     { "id": "rim", "shape": "lathe", "at": [0, 0.16, 0], "profile": [[1.09, 0], [1.13, 0], [1.13, 0.09], [1.09, 0.09]], "material": "yellow" },
     { "id": "hub", "shape": "cylinder", "at": [0, 0.6, 0], "radius": 0.05, "height": 0.76, "material": "steel", "solid": true },
     { "id": "wheel", "shape": "lathe", "at": [0, 0.95, 0], "profile": [[0.24, 0], [0.27, 0], [0.27, 0.03], [0.24, 0.03]], "material": "steel" },
-    { "id": "rail", "shape": "group", "mirror": "x", "solid": true, "parts": [
-      { "id": "bar", "shape": "tube", "radius": 0.018, "path": [[0.3, 0.24, 0], [0.3, 0.95, 0], [1.02, 0.95, 0], [1.02, 0.24, 0]], "material": "blue" }
+    { "id": "rail", "shape": "group", "mirror": "x", "parts": [
+      { "id": "bar", "shape": "tube", "radius": 0.018, "path": [[0.3, 0.24, 0], [0.3, 0.95, 0], [1.02, 0.95, 0], [1.02, 0.24, 0]], "material": "blue", "solid": true }
     ] },
-    { "id": "railAcross", "shape": "group", "heading": 1.5708, "mirror": "z", "solid": true, "parts": [
-      { "id": "bar", "shape": "tube", "radius": 0.018, "path": [[0.3, 0.24, 0], [0.3, 0.95, 0], [1.02, 0.95, 0], [1.02, 0.24, 0]], "material": "blue" }
+    { "id": "railAcross", "shape": "group", "heading": 1.5708, "mirror": "z", "parts": [
+      { "id": "bar", "shape": "tube", "radius": 0.018, "path": [[0.3, 0.24, 0], [0.3, 0.95, 0], [1.02, 0.95, 0], [1.02, 0.24, 0]], "material": "blue", "solid": true }
     ] }
   ]
 }

@@ -6,8 +6,9 @@ import { ModelError, parseModel, type Vec2 } from '../src/model/model.ts';
 import { modelMeshes, sidesFor, triangulate, type Detail, type PartMesh } from '../src/model/mesh.ts';
 import { MODELS } from '../src/model/models.ts';
 import { modelBounds, solidBoxes } from '../src/model/solids.ts';
-import { catalogueProblems, findProp, modelKind, type PropBox } from '../src/props.ts';
+import { boxStructure, catalogueProblems, findProp, modelKind, type ObjectBox, type PropBox } from '../src/props.ts';
 import { axesOf } from '../src/turn.ts';
+import { insideStructure, touch } from '../src/world.ts';
 
 const near = (a: number, b: number, eps = 1e-6) => Math.abs(a - b) <= eps;
 const nearAll = (a: readonly number[], b: readonly number[], eps = 1e-6) => a.length === b.length && a.every((v, i) => near(v, b[i], eps));
@@ -139,9 +140,9 @@ test('mesh: low detail leaves out small parts and uses fewer triangles, solid bo
     // Many of a thing for maps are drawn at once; of an aircraft, a few.
     assert.ok(count('low') <= (m.placing ? 500 : 1000), `${m.id}: ${count('low')} triangles in low detail`);
   }
-  const bridge = MODELS.find((m) => m.id === 'footbridge') as typeof MODELS[number];
-  assert.ok(modelMeshes(bridge, 'high').some((m) => m.part === 'railing/bar'));
-  assert.ok(!modelMeshes(bridge, 'low').some((m) => m.part === 'railing/bar'));
+  const fence = MODELS.find((m) => m.id === 'chainLinkFence') as typeof MODELS[number];
+  assert.ok(modelMeshes(fence, 'high').some((m) => m.part === 'fence/wire'));
+  assert.ok(!modelMeshes(fence, 'low').some((m) => m.part === 'fence/wire'));
 });
 
 test('solids: boxes hold every point of the solid part drawn (nearly, if round), wherever it is turned or mirrored', () => {
@@ -188,9 +189,9 @@ test('the catalogue: built-in models give the boxes and footprints the karting c
   // Each stack on its own, round: a gap between two is a gap.
   assert.deepEqual(boxesOf('tyreWall'), [-0.7, 0, 0.7].flatMap((z) => [[0.54, 0.372], [0.372, 0.54]].map(([x, l]) => ({ at: [0, 0.35, z], size: [x, 0.7, l] }))));
   assert.deepEqual(boxesOf('pillar'), [{ at: [0, 2.3, 0], size: [0.6, 4.6, 0.6] }]);
-  assert.deepEqual(boxesOf('footbridge'), [
-    { at: [0, 4.8, 0], size: [3, 0.4, 16] }, { at: [1.45, 5.55, 0], size: [0.1, 1.1, 16] }, { at: [-1.45, 5.55, 0], size: [0.1, 1.1, 16] },
-  ]);
+  // The footbridge: its deck, and on each side 11 posts and two rails, open between them.
+  assert.deepEqual(boxesOf('footbridge')?.[0], { at: [0, 4.8, 0], size: [3, 0.4, 16] });
+  assert.equal(boxesOf('footbridge')?.length, 1 + 2 * (11 + 2));
   const { width, length } = findProp('footbridge')?.footprint ?? { width: 0, length: 0 };
   assert.ok(near(width, 3) && near(length, 16));
   // A model that is not for maps is no kind; one that stretches may not have turned boxes.
@@ -199,6 +200,27 @@ test('the catalogue: built-in models give the boxes and footprints the karting c
   const kind = modelKind(parseModel(model(ramp, { placing: { surface: 'concrete', stretch: true } })));
   assert.ok(kind);
   assert.match(catalogueProblems([kind]).join(), /cannot be turned/);
+});
+
+test('solids: what looks open can be flown through', () => {
+  // A 0.3 m wide, 0.15 m high drone going through: whether any box is in the way.
+  const free = (id: string, from: Vec3, to: Vec3) => (findProp(id)?.boxes ?? []).every((b) => {
+    const s = boxStructure({ x: b.at[0], z: b.at[2], width: b.size[0], length: b.size[2], top: b.at[1] + b.size[1] / 2, bottom: b.at[1] - b.size[1] / 2, heading: b.heading, pitch: b.pitch, roll: b.roll } as ObjectBox);
+    for (let i = 0; i <= 200; i++) {
+      const p = from.map((v, k) => v + (to[k] - v) * i / 200) as Vec3;
+      for (const dx of [-0.15, 0, 0.15]) for (const dy of [-0.075, 0, 0.075]) for (const dz of [-0.15, 0, 0.15]) {
+        if (insideStructure(s, [p[0] + dx, p[1] + dy, p[2] + dz], touch())) return false;
+      }
+    }
+    return true;
+  });
+  assert.ok(free('footbridge', [3, 5.65, 0.8], [-3, 5.65, 0.8]), 'over the low rail, between two posts');
+  assert.ok(!free('footbridge', [3, 5.65, 0], [-3, 5.65, 0]), 'into a post');
+  assert.ok(!free('footbridge', [3, 6.07, 0.8], [-3, 6.07, 0.8]), 'into the handrail');
+  assert.ok(free('startGantry', [4, 3, 0], [7, 3, 0]), 'sideways through a tower');
+  assert.ok(free('merryGoRound', [0.66, 0.6, 1.5], [0.66, 0.6, -1.5]), 'through a hand rail');
+  assert.ok(free('dirtBuggy', [2, 1.1, 0.1], [-2, 1.1, 0.1]), 'through the cage');
+  assert.ok(free('pitWall', [-0.75, 0.5, 3], [-0.75, 0.5, -3]), 'under the desk');
 });
 
 test('every model file is built in, under its own name', () => {

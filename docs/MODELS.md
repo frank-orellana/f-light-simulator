@@ -66,7 +66,8 @@ A small format of our own, like an SVG in 3D. The types and what each field mean
 - **Solid parts make the collision boxes**, the only shape the physics knows: a box gives itself, a
   flat shape or a ball the box around it, an upright round shape two crossed boxes (within an eighth
   of its radius), a tube or a loft a box per stretch, tilted with it (a slide's chute). A solid group gives one box
-  around everything in it (railings), or with `"solid": "round"` one upright round shape (a stack of tyres).
+  around everything in it (a wire net), with no way through: for what looks open (railings, a truss), make the
+  parts inside solid instead, and draw them in low detail too. Or with `"solid": "round"` one upright round shape (a stack of tyres).
 - **Parts nobody sees** (`seen` `never`) can be solid: plain boxes that stand for a shape too fine or
   too hollow to hit as it is (a kart, a tunnel's walls). The editor shows them faint.
 - **Low detail** has fewer sides on round shapes, and is what Low and Medium scenery show even close

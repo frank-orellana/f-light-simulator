@@ -141,9 +141,8 @@ test('objectBoxesOf: boxes follow the object turned, tilted and stretched', () =
   assert.ok(!hit(10, 21), 'across its width');
   // The footbridge's railings stand on the edges of its deck, wherever it is turned.
   const bridge = objectBoxesOf({ id: 'f', kind: 'footbridge', position: [0, 0, 0], heading: 0.4 }, findProp('footbridge') as PropKind);
-  assert.equal(bridge.length, 3);
   assert.ok(near(bridge[0].top, FOOTBRIDGE.deck) && near(bridge[0].bottom, FOOTBRIDGE.deck - FOOTBRIDGE.thickness));
-  for (const r of bridge.slice(1)) assert.ok(near(r.bottom, FOOTBRIDGE.deck) && near(Math.hypot(r.x, r.z), FOOTBRIDGE.width / 2 - 0.05));
+  for (const r of bridge.slice(1)) assert.ok(r.bottom > FOOTBRIDGE.deck - 1e-9 && near(Math.abs(r.x * Math.cos(0.4) - r.z * Math.sin(0.4)), FOOTBRIDGE.width / 2 - 0.05));
   // Tilted 10°: its front end is higher than its back.
   const ramp = objectBoxesOf({ id: 'r', kind: 'tyreWall', position: [0, 0, 0], heading: 0, pitch: 0.17 }, wall);
   const topOf = (z: number) => Math.max(...ramp.map((b) => boxSpanAt(b, 0, z)?.[1] ?? 0));

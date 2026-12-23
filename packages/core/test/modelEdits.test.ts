@@ -26,13 +26,13 @@ test('modelToJson: every built-in file is as the editor writes it, and reads bac
 
 test('parts: found, changed, copied and removed by path, the model given untouched', () => {
   const bridge = model('footbridge'), before = modelToJson(bridge);
-  assert.deepEqual(partPaths(bridge.parts), ['deck', 'railing', 'railing/post', 'railing/handrail', 'railing/bar']);
-  assert.equal(partAt(bridge.parts, 'railing/bar')?.shape, 'tube');
+  assert.deepEqual(partPaths(bridge.parts), ['deck', 'railing', 'railing/post', 'railing/handrail', 'railing/lowRail']);
+  assert.equal(partAt(bridge.parts, 'railing/lowRail')?.shape, 'box');
   assert.equal(partAt(bridge.parts, 'deck/bar'), undefined);
-  const thicker = updatePart(bridge, 'railing/bar', { radius: 0.03, detail: undefined });
-  const bar = partAt(thicker.parts, 'railing/bar') as TubePart;
-  assert.equal(bar.radius, 0.03);
-  assert.ok(!('detail' in bar));
+  const thicker = updatePart(bridge, 'railing/lowRail', { size: [0.1, 0.08, 16], solid: undefined });
+  const rail = partAt(thicker.parts, 'railing/lowRail') as BoxPart;
+  assert.deepEqual(rail.size, [0.1, 0.08, 16]);
+  assert.ok(!('solid' in rail));
   const copy = duplicatePart(bridge, 'railing/post');
   assert.equal(copy.path, 'railing/post2');
   assert.deepEqual(partPaths(copy.model.parts).slice(2, 4), ['railing/post', 'railing/post2']);
