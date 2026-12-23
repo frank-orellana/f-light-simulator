@@ -1,7 +1,7 @@
 // Race gates in 3D (docs/RACING.md, "Look"): built once per track, never per frame. Each
 // gate is a dark frame body with neon edges coloured by its state (next, after, passed,
-// missed, waiting), with glowing glass across where to fly through while it is one of the next
-// two; its course number floating above it, start pads on the ground, and a
+// missed, waiting), with glowing glass across where to fly through while it is the next;
+// its course number floating above it, start pads on the ground, and a
 // neon guide through the course. Shares the neon materials and glow with training
 // (render/neon.ts).
 import type { Camera } from '@babylonjs/core/Cameras/camera';
@@ -72,7 +72,7 @@ interface BuiltGate {
   neon: Mesh;
   state: GateState;
   flash: number;
-  /** The glass across where to fly; hidden while the gate waits its turn. */
+  /** The glass across where to fly; seen on the next gate only. */
   glass: Mesh;
 }
 
@@ -88,14 +88,12 @@ export function createRaceVisuals(
     missed: kit.neon('raceMissed', [0.95, 0.14, 0.14], [1.0, 0.42, 0.38]),
     idle: kit.neon('raceIdle', [0.5, 0.6, 0.72], [0.82, 0.88, 0.95], 0.55),
   };
-  const glass: Record<Exclude<GateState, 'idle'>, StandardMaterial> = {
-    next: kit.glass('raceGlassNext', [1, 0.42, 0.04]),
-    after: kit.glass('raceGlassAfter', [0.05, 0.5, 1]),
-    passed: kit.glass('raceGlassPassed', [0.2, 0.95, 0.45]),
+  const glass: Partial<Record<GateState, StandardMaterial>> = {
+    next: kit.glass('raceGlassNext', [0.1, 1, 0.25]),
     missed: kit.glass('raceGlassMissed', [1, 0.24, 0.2]),
   };
   // The next gate pulses: only its materials change each frame.
-  const pulsing = [mats.next, glass.next].map((m) => {
+  const pulsing = [mats.next, glass.next!].map((m) => {
     m.unfreeze();
     return { colour: m.emissiveColor, base: m.emissiveColor.clone() };
   });
@@ -409,8 +407,9 @@ export function createRaceVisuals(
       if (state !== g.state) {
         g.state = state;
         g.neon.material = mats[state];
-        g.glass.setEnabled(state !== 'idle');
-        if (state !== 'idle') g.glass.material = glass[state];
+        const pane = glass[state];
+        g.glass.setEnabled(!!pane);
+        if (pane) g.glass.material = pane;
       }
     });
     const mode = progress.guide ?? track.guide;
