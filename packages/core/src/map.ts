@@ -201,6 +201,8 @@ export interface FieldMap {
   anchors?: Record<string, MapAnchor>;
   /** Hills begin this far from the centre (in the square's own measure), rise over ramp. */
   hills: { from: number; ramp: number; height: number };
+  /** Mounds and hollows in the flat ground (not on real terrain). */
+  bumps?: readonly Bump[];
   trees: Tree[];
   structures: Structure[];
   /** Trees beyond the list above: a tree file (treeFile.ts), under the web app's public folder. */
@@ -251,6 +253,19 @@ export interface FieldMap {
  */
 export interface Poi { name: string; x: number; z: number; radius: number; flatten?: number; blend?: number }
 
+/** A round mound, or a hollow (height below 0): height m at x, z, level with the ground radius m out. */
+export interface Bump { x: number; z: number; radius: number; height: number }
+
+/** How far the bumps raise the ground at x, z, m. */
+function bumpAt(bumps: readonly Bump[], x: number, z: number): number {
+  let h = 0;
+  for (const b of bumps) {
+    const d = Math.hypot(x - b.x, z - b.z);
+    if (d < b.radius) h += b.height * (1 + Math.cos(Math.PI * d / b.radius)) / 2;
+  }
+  return h;
+}
+
 /** Repeatable random numbers in 0..1 (mulberry32): the same seed gives the same map. */
 export function random(seed: number) {
   let a = seed >>> 0;
@@ -290,13 +305,14 @@ export function heightAt(map: FieldMap, x: number, z: number) {
     const world = map.world.heightAt(x, z);
     if (world !== undefined) return applyPoiFlatten(map.pois, x, z, world);
   }
+  const bump = map.bumps ? bumpAt(map.bumps, x, z) : 0;
   const { from, ramp, height } = map.hills;
   const t = Math.min(1, Math.max(0, (squareDistance(x, z) - from) / ramp));
-  if (t === 0) return 0;
+  if (t === 0) return bump;
   const rise = t * t * (3 - 2 * t); // smoothstep
   // Rolling hills from a few long waves, 0..1.
   const waves = (Math.sin(x * 0.011 + 1.3) * Math.cos(z * 0.009) + Math.sin((x + z) * 0.006) * 0.6 + 1.6) / 3.2;
-  return height * rise * waves;
+  return height * rise * waves + bump;
 }
 
 /** Whether x, z is beyond the map's terrain (or has no local terrain file), where the world's tiles are the ground. */

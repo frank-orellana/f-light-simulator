@@ -58,6 +58,15 @@ export const TOWN_AIRFIELD: FieldMap = {
   },
   spots: { drone: { position: [180, 0, 100], heading: 0, pilot: [180, 1.7, 88] } },
   hills: HILLS,
+  // Uneven grass west of the RC strip, south of the kart circuit: clear of what the lessons and races use.
+  bumps: [
+    { x: -125, z: 45, radius: 20, height: 2.5 }, // a mound, 11° at its steepest
+    { x: -160, z: 25, radius: 10, height: 2.2 }, // a knoll, 19°
+    { x: -165, z: 60, radius: 14, height: -0.9 }, // a hollow
+    { x: -112, z: 12, radius: 5, height: 0.35 },
+    { x: -122, z: 10, radius: 4, height: 0.25 },
+    { x: -131, z: 14, radius: 5, height: -0.3 },
+  ],
   trees: scatterTrees(7, HILLS.from, [
     { x: 0, z: 0, halfX: 30, halfZ: 160 }, // the small strip
     { x: -12, z: -30, halfX: 25, halfZ: 25 }, // the RC pilot's spot

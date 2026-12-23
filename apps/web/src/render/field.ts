@@ -10,7 +10,6 @@ import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
-import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { Scene } from '@babylonjs/core/scene';
 import {
@@ -41,6 +40,8 @@ type Paint = (name: string, r: number, g: number, b: number) => StandardMaterial
 /** Ground size and the spacing of its grid, in metres: hills need vertices to bend. */
 const GROUND = 14000;
 const CELL = 100;
+/** Where the map has bumps, a cell is cut this many times each way: 1.25 m, for mounds a few metres wide. */
+const CUTS = 80;
 
 /**
  * Drawn in front of what lies in the same plane or a few centimetres behind it: a depth
@@ -332,6 +333,40 @@ export interface Field {
 /** The last field's version. */
 let versions = 0;
 
+/** The made-up ground (heightAt), one mesh: a coarse grid, its cells with bumps cut finer. */
+function groundMesh(scene: Scene, map: FieldMap): Mesh {
+  const positions: number[] = [], indices: number[] = [], normals: number[] = [];
+  /** cells x cells quads from x, z, those `skip` names left out. */
+  const grid = (x0: number, z0: number, size: number, cells: number, skip?: (x: number, z: number) => boolean) => {
+    const first = positions.length / 3, step = size / cells;
+    for (let j = 0; j <= cells; j++) {
+      for (let i = 0; i <= cells; i++) {
+        const x = x0 + i * step, z = z0 + j * step;
+        positions.push(x, heightAt(map, x, z), z);
+      }
+    }
+    for (let j = 0; j < cells; j++) {
+      for (let i = 0; i < cells; i++) {
+        if (skip?.(x0 + i * step, z0 + j * step)) continue;
+        const a = first + j * (cells + 1) + i, b = a + cells + 1;
+        indices.push(a, a + 1, b + 1, a, b + 1, b);
+      }
+    }
+  };
+  const bumpy = (x: number, z: number) => !!map.bumps?.some((b) =>
+    b.x + b.radius > x && b.x - b.radius < x + CELL && b.z + b.radius > z && b.z - b.radius < z + CELL);
+  grid(-GROUND / 2, -GROUND / 2, GROUND, GROUND / CELL, map.bumps && bumpy);
+  if (map.bumps) {
+    for (let z = -GROUND / 2; z < GROUND / 2; z += CELL) {
+      for (let x = -GROUND / 2; x < GROUND / 2; x += CELL) if (bumpy(x, z)) grid(x, z, CELL, CUTS);
+    }
+  }
+  VertexData.ComputeNormals(positions, indices, normals);
+  const mesh = new Mesh('ground', scene);
+  Object.assign(new VertexData(), { positions, indices, normals }).applyToMesh(mesh);
+  return mesh;
+}
+
 /** Builds the map's scenery, with this much detail, its trees coloured for the season. */
 export function buildField(
   scene: Scene,
@@ -363,16 +398,7 @@ export function buildField(
   if (map.terrain) meshes.push(...terrainMeshes(scene, map.terrain, groundPaint));
   else {
     // Ground: flat inside the field, hills beyond (heightAt), lit by recomputed normals.
-    const ground = MeshBuilder.CreateGround(
-      'ground', { width: GROUND, height: GROUND, subdivisions: GROUND / CELL, updatable: true }, scene,
-    );
-    const positions = ground.getVerticesData(VertexBuffer.PositionKind)!;
-    for (let i = 0; i < positions.length; i += 3) positions[i + 1] = heightAt(map, positions[i], positions[i + 2]);
-    const normals: number[] = [];
-    VertexData.ComputeNormals(positions, ground.getIndices()!, normals);
-    ground.updateVerticesData(VertexBuffer.PositionKind, positions);
-    ground.updateVerticesData(VertexBuffer.NormalKind, normals);
-    ground.refreshBoundingInfo();
+    const ground = groundMesh(scene, map);
     ground.material = groundPaint;
     fallbackGround = ground;
     meshes.push(ground);
