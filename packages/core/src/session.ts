@@ -1,9 +1,9 @@
 // The rules of a flight, for one local pilot: the clock, the field, and the automatic resets
 // after a crash or too long outside the perimeter. No DOM or renderer: every UI (web, in-world
 // VR, a native client) shows `status` and calls `update` and `reset`.
-import type { FlightModel, SpawnOptions } from './flightModel.ts';
+import type { AircraftState, FlightModel, SpawnOptions } from './flightModel.ts';
 import type { Controls } from './input.ts';
-import { length, rotate, type Vec3 } from './math.ts';
+import { addScaled, length, rotate, turnBy, type Quat, type Vec3 } from './math.ts';
 import { flyingArea, flyingAreaCentre, insideField, waterAt, worldSea, type FieldMap, type MapAnchor, type Structure, type Tree } from './map.ts';
 import { Simulation } from './simulation.ts';
 import { fieldWorld } from './world.ts';
@@ -99,6 +99,21 @@ export class FlightSession {
   }
 
   get aircraft(): FlightModel { return this.sim.get(LOCAL); }
+
+  /**
+   * The aircraft where it is at this moment, to draw it: its last whole step carried on over
+   * the part of a step left (Simulation.ahead). Drawn at whole steps, it would move by 3 of
+   * them one frame and 4 the next: at 15 m/s, 6 cm of shaking for eyes that glide beside it
+   * (VR's chase). Only for drawing: rules and gates read aircraft.state.
+   */
+  drawn(): AircraftState {
+    const s = this.aircraft.state, position: Vec3 = [...s.position], orientation: Quat = [...s.orientation];
+    if (!s.crashed) {
+      addScaled(position, s.velocity, this.sim.ahead);
+      turnBy(orientation, s.rates, this.sim.ahead);
+    }
+    return { ...s, position, orientation };
+  }
 
   /** Puts a new aircraft on the runway. */
   setAircraft(model: FlightModel) {

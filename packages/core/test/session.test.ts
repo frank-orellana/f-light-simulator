@@ -315,3 +315,27 @@ test('rescue, held: the easy level flies the aircraft; let go, the chosen level 
   session.update(1 / 60, { ...NEUTRAL, aux: { rescue: 0 } }, true);
   assert.equal(model.assist, 'acro');
 });
+
+test('drawn moves by the same amount every frame, whatever the steps in each', () => {
+  class Steady extends Parked implements FlightModel {
+    override step(_?: unknown, dt = 0) { this.state.position[2] += 15 * dt; }
+  }
+  const model = new Steady(), session = new FlightSession(map, model);
+  model.state.velocity = [0, 0, 15];
+  model.state.onGround = false;
+  for (const rate of [60, 72, 90, 144]) {
+    let before = session.drawn().position[2];
+    for (let i = 0; i < 50; i++) {
+      session.update(1 / rate, NEUTRAL, true);
+      const now = session.drawn().position[2];
+      assert.ok(Math.abs(now - before - 15 / rate) < 1e-9, `${rate} Hz, frame ${i}: moved ${now - before} m`);
+      before = now;
+    }
+  }
+  // Paused, it stands still; crashed, it is drawn where it lies.
+  const still = session.drawn().position[2];
+  session.update(1 / 60, NEUTRAL, false);
+  assert.equal(session.drawn().position[2], still);
+  model.state.crashed = true;
+  assert.deepEqual(session.drawn().position, model.state.position);
+});

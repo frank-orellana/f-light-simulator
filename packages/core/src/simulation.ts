@@ -37,6 +37,9 @@ export class Simulation {
     return () => { this.listeners.delete(listener); };
   }
 
+  /** Seconds passed but not yet flown: less than a STEP, flown with the next frame's. */
+  get ahead() { return this.pending; }
+
   /**
    * Advance by elapsed seconds in fixed steps. Callers cap a long real frame (a hitch, a
    * paused tab) before any fast forward; past MAX_ADVANCE the time is dropped, not caught up.

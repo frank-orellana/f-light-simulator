@@ -2252,7 +2252,7 @@ function frame(elapsed: number) {
   lastFlap = flap;
   if (inVr.value) stepVrPanels(input);
   sound.update(running ? soundLevels(s) : null, running && status.stall, s.crashed, profile.value.soundVolume, elapsed, flownDrone.value);
-  return s;
+  return session.drawn();
 }
 
 // Frame rate: reported every REPORT_EVERY seconds of flying (more often on the dev server,
