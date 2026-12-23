@@ -407,7 +407,7 @@ let vrIndex = 0, vrMenuShown = '', vrMovedAt = 0, vrMoving = 0, vrChoosing = tru
  */
 function vrItems(): VrItem[] {
   const lesson = trainingSnapshot.value;
-  if (flying.value) {
+  if (flying.value || raceDone.value || trainingComplete.value) {
     if (raceRunner && raceDone.value) return ['again', 'leave'];
     if (lesson?.phase !== 'lesson_complete') return [];
     return [...(lesson.grade.passed && lesson.nextTutorialId ? ['next' as const] : []), 'replay', 'leave'];
@@ -626,7 +626,7 @@ function chooseVr(item: VrItem) {
   if (item === 'leave') { (vr?.exit())?.catch(reportAsyncError); return; }
   if (item === 'next') { startNextLesson(trainingSnapshot.value!.nextTutorialId!); return; }
   if (item === 'replay') { replayLesson(); return; }
-  if (item === 'again') { restartRace(); return; }
+  if (item === 'again') { restartRace(); flying.value = true; return; }
   if (item === 'guide') openVrGuide();
   else if (item === 'stickHelp') changeLessonStickHelp(!profile.value.lessonStickHelp);
   if (item === 'retryStep') retryTrainingStep();
@@ -1019,8 +1019,10 @@ const raceName = computed(() => {
   return t.raceTracks[id as keyof typeof t.raceTracks]?.name ?? id;
 });
 const groundAt = (x: number, z: number) => session.sim.world.heightAt(x, z);
+/** The flight mode this race is flown in, from its start: changing it starts the race again. */
+const raceLevel = ref<AssistLevel>(DEFAULT_ASSIST);
 /** This race's bests are kept per track, aircraft and flight mode (progress raceKey). */
-const raceRecordKey = () => raceKey(raceRunner?.track.id ?? '', flown.value ?? '', flownLevel.value);
+const raceRecordKey = () => raceKey(raceRunner?.track.id ?? '', flown.value ?? '', raceLevel.value);
 /** The stored personal bests for what is flown now (the HUD's PB). */
 const racePb = computed(() => {
   void raceSnapshot.value; // again as the race goes on (a new best, another flight mode)
@@ -1060,7 +1062,7 @@ function endLap(lapTime: number) {
 
 /**
  * The race's gates are solid when its track says so, except on Easy (soft gates: an open
- * question in RACING.md). Again whenever the flight mode changes.
+ * question in RACING.md).
  */
 function raceSolids() {
   const track = raceRunner?.track;
@@ -1071,7 +1073,7 @@ function raceSolids() {
 /** This run's misses and crashes, for telemetry; reported: its end was sent. */
 const raceRun = { missed: 0, crashes: 0, reported: true };
 const raceFacts = (runner: RaceRunner) => ({
-  track: runner.track.id, aircraft: flown.value ?? '', assist: flownLevel.value, format: runner.track.format,
+  track: runner.track.id, aircraft: flown.value ?? '', assist: raceLevel.value, format: runner.track.format,
 });
 function reportRaceStart(runner: RaceRunner) {
   raceRun.missed = raceRun.crashes = 0;
@@ -1109,6 +1111,8 @@ const raceStartSlot = (runner: RaceRunner) => runner.track.slots.indexOf(runner.
 
 /** Puts the aircraft on its slot, with the race's clock where it is. */
 function toGrid(runner: RaceRunner) {
+  raceLevel.value = flownLevel.value;
+  raceSolids();
   const slot = runner.slotOf(RACER);
   const pilot = slot.pilot ?? session.map.pilot;
   session.startAt = { position: slot.position, heading: slot.heading, pilot };
@@ -1157,7 +1161,6 @@ function startRace(choice: FlightChoice): boolean {
   renderer?.setRace(track, raceStartSlot(runner));
   raceLoading.value = true;
   raceSmooth = raceLoadTime = 0;
-  raceSolids();
   runner.start(session.sim.time);
   toGrid(runner);
   reportRaceStart(runner);
@@ -1217,6 +1220,9 @@ const inMission = computed(() => !!missionSnapshot.value);
 const shownMission = computed(() => (missionSnapshot.value ? missionRunner?.mission : undefined));
 const missionId = computed(() => shownMission.value?.id ?? '');
 const missionDone = computed(() => !!missionSnapshot.value && missionSnapshot.value.phase !== 'flying');
+/** The run is over, its results seen: the menu has nothing to resume. */
+const runOver = computed(() => raceDone.value || missionDone.value || trainingComplete.value);
+const canReturn = computed(() => hasFlown.value && !runOver.value);
 
 /** The next objective drawn in the 3D view (render/missionMarkers.ts), in the current renderer's scene. */
 let missionMarkers: MissionMarkers | null = null;
@@ -1626,10 +1632,12 @@ async function solidTrees() {
  */
 /** The flight mode flown: the one a switch picked, else the one chosen in a menu. */
 const flownLevel = computed(() => (status.assistBySwitch ? status.assist : profile.value.flight.assist) ?? DEFAULT_ASSIST);
-watch(flownLevel, () => {
-  if (!raceRunner) return;
-  raceSolids();
-  raceGhost = loadGhost(raceRecordKey()); // bests are kept per flight mode
+// Bests are kept per flight mode, so a race is flown in one: the menu offers a new race and the
+// in-flight button is put away, but a controller's switch can still change it.
+watch(flownLevel, (level) => {
+  if (!raceRunner || raceDone.value || starting.value) return;
+  restartRace();
+  showHint(t.race.modeRestarts(t.assists[level].name), FAILED_MS);
 });
 /** A flight mode picked in flight (in-game menu or key): shown in a toast. */
 function pickLevel(assist: AssistLevel) {
@@ -1898,7 +1906,7 @@ function onKey(code: string) {
     return;
   }
   if (!flying.value) {
-    if (code === 'Escape' && hasFlown.value) flying.value = true;
+    if (code === 'Escape' && canReturn.value) flying.value = true;
     return;
   }
   // Menu: the selection screens, over the paused run.
@@ -1906,7 +1914,7 @@ function onKey(code: string) {
     flying.value = false;
     return;
   }
-  if (code === keys.flightMode && !trainingSnapshot.value) cycleAssist();
+  if (code === keys.flightMode && !trainingSnapshot.value && !inRace.value) cycleAssist();
   if (code === keys.reset) reset();
   if (code === keys.view) view.value = nextView(view.value, flownViews.value);
   if (code === keys.fastForward) nextSpeed();
@@ -1964,7 +1972,7 @@ function padMenu(running: boolean, input: Controls) {
   const backDown = !!gp?.buttons[1]?.pressed;
   if (backDown && !lastPadBack) {
     if (nav) {
-      if (!startMenuRef.value?.goBack() && hasFlown.value) flying.value = true;
+      if (!startMenuRef.value?.goBack() && canReturn.value) flying.value = true;
     } else if (inVr.value && backToFlight()) {
       flying.value = true;
     } else if (running && !calibrating.value && p && defaultMenuChannel(mapping.value, p, 1) !== null) {
@@ -2042,7 +2050,7 @@ function padStart() {
 }
 /** On the selection screens over a paused run, with no setup or settings open: a button can
  *  go back to the flight. */
-const backToFlight = () => startMenuUp.value && !welcomeUp.value && hasFlown.value && !settingsOpen.value
+const backToFlight = () => startMenuUp.value && !welcomeUp.value && canReturn.value && !settingsOpen.value
   && !calibrating.value && !setupFor.value;
 const home: ScreenPoint = { x: 0, y: 0, ahead: true, bearing: 0, distance: 0 };
 let raceArrowGateId: string | null = null;
@@ -2573,7 +2581,7 @@ onErrorCaptured((_err, instance) => {
   <!-- Under the welcome screen too: its aircraft loads meanwhile. -->
   <StartMenu v-if="startMenuUp" ref="startMenuRef" :inert="welcomeUp" :initial="profile.flight" :progress="profile.progress"
     :places="placeCatalog"
-    :closable="hasFlown" :first-visit="firstVisit" :switch-bound="!!mapping?.flightMode"
+    :closable="canReturn" :after-run="hasFlown" :first-visit="firstVisit" :switch-bound="!!mapping?.flightMode"
     :switch-level="status.assistBySwitch ? status.assist : undefined" :pad-hints="!!pad?.standard" @fly="fly" @resume="resumeWith" @change="pickAssist" @configure="setupFor = $event" @settings="settingsOpen = true" @close="flying = true"
     @loading="menuLoading"
   />
@@ -2605,7 +2613,7 @@ onErrorCaptured((_err, instance) => {
   <InGameMenu
     v-if="flying && !previewSlug" v-model:view="view" v-model:speed="speed"
     :speeds="SPEEDS" :fpv="flownFpv" :views="flownViews" :training="inLesson" :race="inRace" :mission="inMission"
-    :beckon="showingPause" :assist="flownLevel" :assist-by-switch="status.assistBySwitch"
+    :beckon="showingPause" :assist="inRace ? undefined : flownLevel" :assist-by-switch="status.assistBySwitch"
     @menu="flying = false" @reset="reset" @cycle-assist="cycleAssist"
   />
 

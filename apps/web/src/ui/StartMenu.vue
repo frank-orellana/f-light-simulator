@@ -47,7 +47,7 @@ export interface FlightChoice {
 }
 
 /**
- * closable: opened over a paused run (initial is the one flown), which close (Back to flight,
+ * afterRun: something was flown; the menu opens on its screen. closable: opened over a paused run (initial is the one flown), which close (Back to flight,
  * lesson, race or mission) returns to unchanged: picks made here then only count with Resume or
  * New. firstVisit: never
  * played, so the menu opens on the modes. switchBound: the controller has a flight mode
@@ -55,7 +55,7 @@ export interface FlightChoice {
  * now instead of the one chosen here.
  */
 const props = defineProps<{
-  initial: FlightChoice; progress?: Progress; places?: readonly ResolvedPlaceEntry[]; closable: boolean; firstVisit?: boolean; switchBound?: boolean; switchLevel?: AssistLevel; padHints?: boolean;
+  initial: FlightChoice; progress?: Progress; places?: readonly ResolvedPlaceEntry[]; closable: boolean; afterRun: boolean; firstVisit?: boolean; switchBound?: boolean; switchLevel?: AssistLevel; padHints?: boolean;
 }>();
 /**
  * change: each pick, kept even if the menu is closed without flying (not over a paused run);
@@ -69,7 +69,7 @@ const emit = defineEmits<{
 
 const mode = ref<FlightMode>(props.initial.mode);
 const realistic = ref(props.initial.realistic === true);
-const screen = ref<MenuScreen>(startScreen(!!props.firstVisit, props.closable, mode.value));
+const screen = ref<MenuScreen>(startScreen(!!props.firstVisit, props.afterRun, mode.value));
 onMounted(() => {
   if (screen.value !== 'mode') return;
   // No aircraft on this screen: the likely one loads meanwhile, for the next.
@@ -121,7 +121,8 @@ onBeforeUnmount(() => {
   searchSeq++;
   disposeTurntable();
 });
-const assist = ref<AssistLevel>(isAssistLevel(props.initial.assist) ? props.initial.assist : DEFAULT_ASSIST);
+const openedAssist = isAssistLevel(props.initial.assist) ? props.initial.assist : DEFAULT_ASSIST;
+const assist = ref<AssistLevel>(openedAssist);
 const savedTutorial = findTutorial(props.initial.tutorial);
 const tutorial = ref<TutorialSpec>(
   (savedTutorial && isTutorialPlayable(savedTutorial) ? savedTutorial : undefined) ?? firstTutorial()!,
@@ -453,6 +454,8 @@ const defaultMap = findMap(undefined).id;
 const resumeAs = computed(() => {
   if (!props.closable) return undefined;
   if (mode.value === 'freeflight' && realistic.value !== (props.initial.realistic === true)) return undefined;
+  // A race is flown in one flight mode: its times are kept by it.
+  if (mode.value === 'race' && assist.value !== openedAssist) return undefined;
   const kind = resumeKind(props.initial, choice(), defaultMap);
   return kind === 'same' || (kind === 'swap' && flyable.value) ? kind : undefined;
 });

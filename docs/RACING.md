@@ -133,8 +133,7 @@ effect, respawn height). Hitting one hard is a crash, a slow bump is not.
 - Boxes are at least `SOLID_DEPTH` (0.3 m) deep along the gate's facing: at the 240 Hz
   physics step a 45 m/s quad moves 0.19 m, so it cannot step over one. Checked with a
   whoop and a 5" quad: posts stop them at every speed, the opening never touches them.
-- Off on Easy for now (the open question below: soft or off); the app sets them again when
-  the flight mode changes mid-race.
+- Off on Easy for now (the open question below: soft or off).
 - Thin boxes trapped drones ("drones stuck in walls", fixed): see FLIGHT_MODEL.md, Contacts.
   A core test flies a racer into a post and the top beam at several speeds.
 
@@ -206,7 +205,9 @@ countdown), consecutive laps (the best three in a row).
   drops the lap in progress (the best lap stays). Flying close to the race area's haze counts
   as a crash ("The race area").
 - `suggested`: aircraft the menu offers first. It does not limit who may fly.
-- Every assist level may race; the level flown is saved with each time, and boards compare a
+- Every assist level may race; the level flown is saved with each time. One race is flown in one
+  level: the menu only offers a new race for another, and a controller's flight mode switch
+  starts the race again (Frank, 2026-12-23). Also, boards compare a
   time with others in the same level first (an option shows all levels).
 
 ### Who may fly a track

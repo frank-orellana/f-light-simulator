@@ -487,14 +487,14 @@ export const en = {
     same: {
       freeflight: 'Resume continues where you paused; New flight starts it again. Back to flight (top right) cancels any changes.',
       training: 'Resume continues your paused lesson. Back to lesson (top right) cancels any changes.',
-      race: 'Resume continues where you paused; New race starts it again. The aircraft is fixed for a race. Back to race (top right) cancels any changes.',
+      race: 'Resume continues where you paused; New race starts it again. The aircraft and flight mode are fixed for a race. Back to race (top right) cancels any changes.',
       mission: 'Resume continues where you paused; New mission starts it again. The aircraft is fixed for a mission. Back to mission (top right) cancels any changes.',
     },
     swap: 'Resume keeps your position and swaps the aircraft.',
     fixed: {
       freeflight: '',
       training: 'The aircraft is fixed during a lesson.',
-      race: 'The aircraft is fixed during a race.',
+      race: 'The aircraft and flight mode are fixed during a race.',
       mission: 'The aircraft is fixed during a mission.',
     },
     lost: {
@@ -740,6 +740,7 @@ export const en = {
     personalBest: 'Personal best',
     newBest: 'New personal best!',
     newBestLap: 'New personal best lap!',
+    modeRestarts: (mode: string) => `Flight mode: ${mode}. Times are kept per mode, so the race starts again.`,
     again: 'Race again',
     menu: 'Track list',
     layouts: { oneWay: 'One-way', circuit: 'Circuit' },

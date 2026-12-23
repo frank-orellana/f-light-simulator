@@ -477,14 +477,14 @@ export const es: Messages = {
     same: {
       freeflight: 'Continuar sigue donde pausaste; Nuevo vuelo lo empieza de nuevo. Volver al vuelo (arriba a la derecha) descarta los cambios.',
       training: 'Continuar sigue con tu lección en pausa. Volver a la lección (arriba a la derecha) descarta los cambios.',
-      race: 'Continuar sigue donde pausaste; Nueva carrera la empieza de nuevo. La aeronave no cambia durante una carrera. Volver a la carrera (arriba a la derecha) descarta los cambios.',
+      race: 'Continuar sigue donde pausaste; Nueva carrera la empieza de nuevo. La aeronave y el modo de vuelo no cambian durante una carrera. Volver a la carrera (arriba a la derecha) descarta los cambios.',
       mission: 'Continuar sigue donde pausaste; Nueva misión la empieza de nuevo. La aeronave no cambia durante una misión. Volver a la misión (arriba a la derecha) descarta los cambios.',
     },
     swap: 'Continuar mantiene tu posición y cambia la aeronave.',
     fixed: {
       freeflight: '',
       training: 'La aeronave no cambia durante una lección.',
-      race: 'La aeronave no cambia durante una carrera.',
+      race: 'La aeronave y el modo de vuelo no cambian durante una carrera.',
       mission: 'La aeronave no cambia durante una misión.',
     },
     lost: {
@@ -724,6 +724,7 @@ export const es: Messages = {
     personalBest: 'Tu récord',
     newBest: '¡Nuevo récord personal!',
     newBestLap: '¡Nueva mejor vuelta personal!',
+    modeRestarts: (mode: string) => `Modo de vuelo: ${mode}. Los tiempos se guardan por modo, así que la carrera vuelve a empezar.`,
     voidLap: 'Anulada',
     again: 'Correr otra vez',
     menu: 'Lista de circuitos',

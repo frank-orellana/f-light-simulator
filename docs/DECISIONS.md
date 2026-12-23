@@ -172,6 +172,9 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
   the track's crash rule (back at the previous gate, or from the beginning). It is about races: free flight, training and missions keep today's flying area. Design and open
   points: [RACING.md](RACING.md), "The race area"; the work: todo/maps.md, "Race areas".
 
+- **A race is flown in one flight mode** (2026-12-23, Frank). Changing the assist level starts the
+  race again, so each time belongs to one leaderboard.
+
 - **Geodata is the release manager** (2026-12-23, Frank). Use Geodata → Releases as the
   shared catalogue for places, permanent scenery and races. Editors save drafts and link
   to the relevant review. Keep one set of release checks per content type, regardless of
