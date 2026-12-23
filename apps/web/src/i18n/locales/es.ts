@@ -493,6 +493,7 @@ export const es: Messages = {
     menu: 'Menú',
     starting: 'Cargando…',
     startFailed: 'No se pudo cargar este vuelo. Revisa tu conexión e inténtalo de nuevo, o elige otro lugar.',
+    placeUnknown: (slug: string) => `Este juego no tiene el lugar "${slug}": elige uno en el menú.`,
     vrFailed: 'No se pudo iniciar la realidad virtual. Comprueba que el visor esté encendido e inténtalo de nuevo.',
     resume: 'Continuar',
     modeToast: (mode: string) => `Modo de vuelo: ${mode}`,

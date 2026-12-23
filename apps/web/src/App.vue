@@ -1541,6 +1541,15 @@ function focusPreviewPoint(target: [number, number, number]) {
   previewFreeCamera.value = true;
   renderer?.setFreeCamera(true, target);
 }
+/** A link to a place (?place=<slug>, the geodata tool's "Fly in the game"): a free flight there, if this build has it. */
+async function flyLinkedPlace(slug: string) {
+  const known = (await catalogReady!).some((p) => p.slug === slug) || findMap(slug).id === slug;
+  const url = new URL(location.href);
+  url.searchParams.delete('place');
+  history.replaceState(null, '', url.toString());
+  if (!known) return showHint(t.inGame.placeUnknown(slug), FAILED_MS);
+  await fly({ ...profile.value.flight, mode: 'freeflight', map: slug, track: undefined, tutorial: undefined });
+}
 function exitPreview() {
   previewSlug.value = '';
   previewFreeCamera.value = false;
@@ -2435,6 +2444,8 @@ onMounted(async () => {
     previewGraphics.value = { ...profile.value.graphics, autoPreset: false };
     profile.value.flight = { ...profile.value.flight, map: previewSlug.value };
   }
+  const linkedPlace = previewSlug.value ? '' : new URLSearchParams(location.search).get('place')?.trim();
+  if (linkedPlace) welcomeUp.value = false;
   if (!profile.value.updatedAt && g.autoPreset) profile.value.graphics = withPreset(g, guessPreset(), true);
   loaded.value = true;
   zoom = createZoomGestures(() => (flying.value || editingLayout.value) && !settingsOpen.value && !(previewSlug.value && previewFreeCamera.value), zoomBy, zoomDone);
@@ -2442,6 +2453,7 @@ onMounted(async () => {
     placeCatalog.value = list;
     return list;
   });
+  if (linkedPlace) flyLinkedPlace(linkedPlace).catch(reportAsyncError);
   useAircraft(profile.value.flight.aircraft); // shown parked behind the start screen
   // Else once the menu's aircraft shows (menuLoading), also under the welcome screen.
   const mapReady = benchOn || !startMenuUp.value ? startScene() : undefined;
