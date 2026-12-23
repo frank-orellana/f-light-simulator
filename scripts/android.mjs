@@ -13,7 +13,7 @@ if (!env.JAVA_HOME && existsSync(cache)) {
 }
 if (process.platform === 'win32') {
   if (env.LOCALAPPDATA && !env.ANDROID_SDK_ROOT) env.ANDROID_HOME ??= join(env.LOCALAPPDATA, 'Android/Sdk');
-  execFileSync('cmd.exe', ['/d', '/c', 'gradlew.bat', 'assembleDebug'], { cwd, env, stdio: 'inherit' });
+  execFileSync('cmd.exe', ['/d', '/c', '.\\gradlew.bat', 'assembleDebug'], { cwd, env, stdio: 'inherit' });
 } else {
   execFileSync('./gradlew', ['assembleDebug'], { cwd, env, stdio: 'inherit' });
 }
