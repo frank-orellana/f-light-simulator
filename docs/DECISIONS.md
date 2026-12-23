@@ -167,7 +167,9 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
     haze does nothing: the pilot flies back, or on into nothing until the countdown restarts them.
   - *Indoor races:* the world is the indoor space alone. Where it has windows, a low-quality
     backdrop is drawn outside them (fake trees, mountains far off).
-  It is about races: free flight, training and missions keep today's flying area. Design and open
+  - *Hybrid tracks,* partly outdoors and partly indoors, follow the outdoor rules.
+  The distance is measured flat, so the area's edge is a wall at any height. The restart follows
+  the track's crash rule (back at the previous gate, or from the beginning). It is about races: free flight, training and missions keep today's flying area. Design and open
   points: [RACING.md](RACING.md), "The race area"; the work: todo/maps.md, "Race areas".
 
 - **Geodata is the release manager** (2026-12-23, Frank). Use Geodata → Releases as the

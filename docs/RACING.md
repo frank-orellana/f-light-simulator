@@ -540,7 +540,8 @@ areas). Free flight, training and missions keep the flying area as it is (core `
 
 - **Outdoor: haze round the race line.** The race area is everything within the map's race
   radius of the race line: the line the track checker flies from the start slots through every
-  gate, with its detours ("Track checker"). The radius is 25 to 500 m and set per map (a field
+  gate, with its detours ("Track checker"). The distance is measured flat, over the ground, so
+  the edge is a wall at any height, like the flying area's today (Frank, 2026-12-23). The radius is 25 to 500 m and set per map (a field
   such as `raceRadius`, in the map's objects file or its place settings: decided with the
   format). At the edge the world fades into haze, as at the flying area's haze wall today
   (`render/boundary.ts`), and nothing beyond it is drawn: no terrain, imagery, buildings, trees,
@@ -562,6 +563,8 @@ areas). Free flight, training and missions keep the flying area as it is (core `
   maps"). Where it has windows or open doors, a low-quality backdrop is drawn outside them:
   flat or low-poly trees, mountains far off, a sky. It is not solid and nothing behind it is
   drawn: flying out through an opening starts the same countdown.
+- **Hybrid tracks**, partly outdoors and partly indoors (in and out of a hangar, say), follow the
+  outdoor rules: the haze, the fly area polygon and its countdown (Frank, 2026-12-23).
 - **What it frees.** Inside the area the graphics presets can afford more near the eye (detail
   textures, grass, denser trees, finer buildings, shadows for all of it), and the view distance
   is the haze, not the scenery's edge. The presets keep their job: Low on the budget phone must
@@ -670,10 +673,7 @@ Small vertical slices, one commit per concern:
 - Solid gates on Easy: off, or soft (bump, no crash)? Leaning to soft: nothing hard-crashes
   in easy. Off for now.
 - Player tracks are shared and rated; moderated or not? (With accounts.)
-- Race area: is the distance to the race line measured flat (a band over the ground, any
-  height) or in 3D (a tube, so climbing far above the course is out too)? Does a track ever
-  need a radius of its own, smaller than its map's? The countdown's default for each kind of
-  aircraft (the numbers in "The race area" are examples). Should the restart always start the
-  run again, rather than follow the track's crash rule (`lastGate` by default)?
+- Race area: does a track ever need a radius of its own, smaller than its map's? The
+  countdown's default for each kind of aircraft (the numbers in "The race area" are examples).
 - Track files grow with props: one file per track plus one per map, or a package per place
   like the POI packages (TERRAIN.md)?
