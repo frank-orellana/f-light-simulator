@@ -15,6 +15,26 @@ export const launch = (software = false) => chromium.launch({
   args: software ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--enable-precise-memory-info'] : ['--enable-gpu', '--ignore-gpu-blocklist', '--enable-precise-memory-info', ...(process.platform === 'win32' ? ['--use-angle=d3d11'] : [])],
 });
 
+/**
+ * Fills a USB phone's screen with a page of as many pixels as `view`, in the screen's own shape:
+ * any other shape leaves part of it unpainted, or out of sight. Lock the phone first, which
+ * turns it to landscape (`pnpm devices lock`).
+ */
+export async function phoneView(page: Page, view: { width: number; height: number; deviceScaleFactor: number; mobile: boolean }) {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.clearDeviceMetricsOverride');
+  // Not outerWidth: that counts the strip beside the camera, where no page is drawn.
+  const screen = await page.evaluate(() => {
+    const { width, height, scale } = visualViewport!;
+    return { width: width * scale, height: height * scale };
+  });
+  if (view.width > view.height && screen.width < screen.height) throw new Error('The phone is upright: take its lock first (pnpm devices lock SERIAL), which turns it.');
+  const grow = Math.sqrt(view.width * view.height / (screen.width * screen.height));
+  const width = Math.round(screen.width * grow), height = Math.round(screen.height * grow);
+  await cdp.send('Emulation.setDeviceMetricsOverride', { ...view, width, height, scale: 1 / grow });
+  console.log(`# Page ${width}x${height}, filling the phone's screen`);
+}
+
 /** A dev server of our own (the game's, or a tool's by its folder) on a free port: quicker than a build, and functions keep their names. */
 export async function devServer(at = root) {
   const server = await createServer({ root: at, logLevel: 'error', server: { port: 5300, host: '127.0.0.1', hmr: false, watch: null } });

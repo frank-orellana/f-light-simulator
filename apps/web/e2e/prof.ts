@@ -18,7 +18,7 @@ import { summarize, traceFlight } from './schedule.ts';
 import { submissions } from './submissions.ts';
 import { help } from '../../../scripts/help.ts';
 import { currentVersion } from '../version.ts';
-import { devServer, launch, openGame } from './game.ts';
+import { devServer, launch, openGame, phoneView } from './game.ts';
 import { captures, describeVersion, newCapture } from './perfStore.ts';
 
 help(import.meta.url);
@@ -151,8 +151,7 @@ async function profile() {
     // Android Chrome exposes its existing context. Only navigate and close our own tab.
     tab = await browser.contexts()[0].newPage();
     await tab.bringToFront();
-    const session = await tab.context().newCDPSession(tab);
-    await session.send('Emulation.setDeviceMetricsOverride', {
+    await phoneView(tab, {
       width: args.half ? 800 : 1600, height: args.half ? 450 : 900, deviceScaleFactor: 1, mobile: false,
     });
   }

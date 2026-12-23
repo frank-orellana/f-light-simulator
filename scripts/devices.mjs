@@ -12,12 +12,16 @@
 //   pnpm devices                          link every connected device; show who holds each
 //   pnpm devices SERIAL                   link one device
 //   pnpm devices status                   who holds what, and until when
-//   pnpm devices lock SERIAL [--for 30m] [--why "VR frame rate"] [--by NAME] [--force]
+//   pnpm devices lock SERIAL [--for 30m] [--why "VR frame rate"] [--portrait] [--by NAME] [--force]
 //   pnpm devices unlock SERIAL [--by NAME] [--force]
 //
 // NAME defaults to the repo copy's folder name (cadet-env-0, cadets-env-1...).
 // A lock held by someone else is refused, unless it has run out or --force is given. Locking
 // again with the same NAME extends it.
+//
+// Locking turns a phone or tablet to landscape, as the game is played: a wide page forced onto a
+// phone held upright is only half painted. Unlocking (or the next command after the lock ran
+// out) puts its rotation settings back. --portrait leaves it as it is.
 import { execFileSync } from 'node:child_process';
 import { closeSync, mkdirSync, openSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
@@ -28,6 +32,8 @@ const PORTS = [5173, 4173, 8787, 8790, 5181];
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const DIR = process.env.DEVICE_LOCKS || resolve(ROOT, '..', 'data', 'misc');
 const FILE = join(DIR, 'device-locks.json');
+/** Rotation settings to put back, by serial. */
+const TURNED = join(DIR, 'device-rotation.json');
 const MUTEX = join(DIR, 'device-locks.mutex');
 /** A lock's length when --for is not given. */
 const DEFAULT_FOR = '30m';
@@ -46,6 +52,7 @@ const by = String(option('by') ?? basename(ROOT));
 const why = option('why');
 const length = option('for');
 const force = option('force') === true;
+const portrait = option('portrait') === true;
 const [command, serialArg] = args;
 
 const adb = (...a) => execFileSync('adb', a, { encoding: 'utf8' }).trim();
@@ -102,6 +109,42 @@ function withLocks(change) {
   }
 }
 
+const setting = (serial, name, value) => adb('-s', serial, 'shell', 'settings', ...(value === undefined ? ['get', 'system', name] : ['put', 'system', name, String(value)]));
+function readTurned() {
+  try { return JSON.parse(readFileSync(TURNED, 'utf8')); } catch { return {}; }
+}
+function turn(serial) {
+  if (/vr/.test(adb('-s', serial, 'shell', 'getprop', 'ro.build.characteristics')) || /Quest/.test(adb('-s', serial, 'shell', 'getprop', 'ro.product.model'))) return;
+  const turned = readTurned();
+  turned[serial] ??= { auto: setting(serial, 'accelerometer_rotation'), rotation: setting(serial, 'user_rotation') };
+  writeFileSync(TURNED, JSON.stringify(turned, null, 2) + '\n'); // first: a stopped run can then still be undone
+  const [, width, height] = /(\d+)x(\d+)/.exec(adb('-s', serial, 'shell', 'wm', 'size')).map(Number);
+  setting(serial, 'accelerometer_rotation', 0);
+  // Turning auto-rotate off makes some Androids write the rotation they are at, a moment later, over ours.
+  const wanted = width < height ? 1 : 0;
+  for (let i = 0; i < 3; i++) {
+    setting(serial, 'user_rotation', wanted);
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 400);
+    if (setting(serial, 'user_rotation') === String(wanted)) return;
+  }
+  console.error(`${serial} did not turn to landscape: turn it by hand.`);
+}
+/** Puts back the rotation of every device no lock holds any more. */
+function turnBack(locks) {
+  const turned = readTurned(), here = new Set(connected().map(([serial]) => serial));
+  let changed = false;
+  for (const [serial, { auto, rotation }] of Object.entries(turned)) {
+    if (locks[serial] || !here.has(serial)) continue;
+    try {
+      setting(serial, 'user_rotation', rotation);
+      setting(serial, 'accelerometer_rotation', auto);
+    } catch { continue; } // unplugged just now: next time
+    delete turned[serial];
+    changed = true;
+  }
+  if (changed) writeFileSync(TURNED, JSON.stringify(turned, null, 2) + '\n');
+}
+
 const describe = (lock) => {
   const left = Math.max(0, Math.round((Date.parse(lock.until) - Date.now()) / 60_000));
   return `held by ${lock.by}${lock.why ? ` (${lock.why})` : ''}, ${left} min left`;
@@ -130,6 +173,7 @@ function link(serialWanted) {
 }
 
 function status() {
+  withLocks(turnBack);
   const locks = readLocks();
   const devices = connected();
   const serials = new Set([...devices.map(([s]) => s), ...Object.keys(locks)]);
@@ -154,6 +198,7 @@ function lock(serial) {
       since: held?.by === by ? held.since : new Date().toISOString(),
       until: new Date(Date.now() + ms).toISOString(),
     };
+    if (!portrait) turn(serial);
     console.log(`${serial} locked by ${by} for ${Math.round(ms / 60_000)} min. Release it with: pnpm devices unlock ${serial}`);
   });
 }
@@ -162,12 +207,16 @@ function unlock(serial) {
   if (!serial) throw new Error('pnpm devices unlock SERIAL: which device?');
   withLocks((locks) => {
     const held = locks[serial];
-    if (!held) return console.log(`${serial} was free.`);
+    if (!held) {
+      turnBack(locks);
+      return console.log(`${serial} was free.`);
+    }
     if (held.by !== by && !force) {
       console.error(`${serial} is ${describe(held)}, not yours (${by}). Use --force to release it anyway.`);
       process.exit(2);
     }
     delete locks[serial];
+    turnBack(locks);
     console.log(`${serial} released.`);
   });
 }

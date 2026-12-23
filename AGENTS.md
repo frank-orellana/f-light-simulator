@@ -28,7 +28,9 @@ if the developer dashboard is running, inspect and start/restart/stop services t
 (`node_modules/web-dev-dashboard/API.md`) instead of launching duplicate servers.
 USB phones and headsets are shared by every agent: `pnpm devices lock SERIAL --why "..."` before
 driving one (pages, taps, VR, profiling), `pnpm devices unlock SERIAL` when done; respect a lock
-held by someone else (`pnpm devices status`).
+held by someone else (`pnpm devices status`). The lock turns a phone to landscape and unlocking puts
+it back; to give its page a size, use `phoneView` (`apps/web/e2e/game.ts`), never a fixed wide size,
+which leaves the screen half painted.
 
 ## Rules
 - Use pnpm only.

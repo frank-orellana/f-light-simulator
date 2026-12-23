@@ -20,8 +20,10 @@ pnpm prof chase --preset low --seconds 8 --capture --filter mesh.pure,bindForSub
 ```
 
 Android implies capture. Both targets use the development server for readable symbols,
-a 1600 × 900 viewport at 1× and the same offline map policy. Check actual render dimensions
-in the report. Chrome on Android uses a temporary tab in the existing context. Normal exit
+as many pixels as 1600 × 900 at 1× and the same offline map policy. Lock the phone first
+(`pnpm devices lock SERIAL`), which turns it to landscape. Its page then has its screen's shape, so
+that all of it is painted: 2126 × 677 on a Galaxy S21, a wider view than the 1600 × 900 of captures
+before 2026-12-23, so don't compare the two. Check actual render dimensions in the report. Chrome on Android uses a temporary tab in the existing context. Normal exit
 removes the tool's ADB forwarding. Keep other workloads quiet and repeat after cooling
 before attributing small differences to code. Use production `pnpm bench` for validation.
 
