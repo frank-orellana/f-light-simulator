@@ -150,14 +150,17 @@ effect, respawn height). Hitting one hard is a crash, a slow bump is not.
   scenery's (`sceneryShade.ts`, the presets with all shadows), on maps drawn once and kept,
   not every frame. Thin instances are for later, if long tracks show the draw calls on phones.
 - **State colours:** next gate bright, the one after dimmer, the rest faint, passed gates
-  green then faint, a missed gate orange until passed. The next gate pulses and has a
-  bobbing arrow over it.
+  green then faint, a missed gate orange until passed. The next gate pulses.
+- **Glowing glass** shows where to fly: over the whole opening of a gate, and beside a pole or
+  over or under a bar and in an arch, brightest where it is best and fading towards what is
+  allowed but far from it (`render/neon.ts`, `glass`). On every preset: filling the screen, it costs
+  0.3 ms a frame on Low and 0.8 on High on a Galaxy S21, and 1.8 (Low) and 2.7 (Medium) on a
+  Blackview BV4900 Pro.
 - **Sounds** (`audio/sound.ts` cues): a chime per gate, a low buzz for a miss, countdown
   beeps and GO, a lap chime (brighter for a new best), a finish fanfare.
 - **Numbers.** The course position floats over each gate, facing the camera (a small
   texture drawn once per gate); a gate flown twice shows both ("3·7").
-- **Start/finish** has a chequered banner; start slots show as pads on the ground. Poles
-  and bars carry neon chevrons pointing the side (or over, or under) to pass.
+- **Start/finish** has a chequered banner; start slots show as pads on the ground. No arrows.
 - **Original designs**, no league or sponsor branding (the build's brand check applies).
 
 ### Guide tube

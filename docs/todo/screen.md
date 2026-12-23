@@ -16,6 +16,8 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
 - [ ] In-game menu follow-ups (the implemented menu and Settings are in DONE.md):
       - [ ] The remaining choices in the design README under "Built differently from the
         mocks".
+- [ ] On a phone in the browser, not full screen, the race clock lies over the readings (and on a
+      Galaxy S21 over the buttons): too little height for both. Seen 2026-12-23.
 - [ ] Welcome screen:
       - [ ] A "recommended radio controllers" link (affiliate, with its "we may earn a
         commission" note) once there is a page to link to.
