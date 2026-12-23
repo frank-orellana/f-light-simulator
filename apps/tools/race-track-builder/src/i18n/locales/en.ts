@@ -42,6 +42,8 @@ export const en = {
       scale: 'Scale (×)', scaleTip: 'Its size, 1 as modelled. Its solid parts grow with it.',
       scaleAxes: ['Width (×)', 'Height (×)', 'Length (×)'], stretchTip: 'Stretches it along one side, 1 as modelled. Its solid parts stretch with it.',
       groundTip: 'Put its base on the terrain under it',
+      lay: 'Lay on slope', layTip: 'Tilt it to lie flat on what it stands on. It then keeps to the slope as you move or turn it.',
+      upright: 'Stand upright', uprightTip: 'Take its tilt away. It stays upright as you move it over slopes.',
       move: 'Move here', moveTip: 'Move it to the ground where the camera looks, facing along the view',
       duplicateTip: 'A copy beside it (Ctrl+D)', removeTip: 'Take it out of the course (Delete). Undo brings it back.',
     },

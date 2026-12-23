@@ -7,7 +7,7 @@ import {
   nextIsBehind, removeGate, removeSlot, removeStep, reverseStep, setSettings, updateGate, updateSlot, wrapAngle,
   twoWayStep, addObject, updateObject, duplicateObject,
 } from '../src/editor/edits.ts';
-import { standingLevels } from '../src/editor/levels.ts';
+import { surfacesOf } from '../src/editor/levels.ts';
 import { parseMapObjects } from '../src/props.ts';
 import { findMap } from '../src/maps.ts';
 import { History } from '../src/editor/history.ts';
@@ -17,6 +17,12 @@ import { parseTrack, parseTrackDraft } from '../src/race/track.ts';
 import { findTrack, setTestTrack } from '../src/race/tracks.ts';
 
 const near = (a: number | undefined, b: number, eps = 1e-9) => assert.ok(a !== undefined && Math.abs(a - b) < eps, `${a} != ${b}`);
+
+/** Bare ground this high, for moveItems. */
+const slope = (y: (x: number) => number) => ({
+  follow: (from: readonly number[], x: number) => (Math.abs(from[1] - y(from[0])) < 0.05 ? y(x) : undefined),
+  tiltAt: () => ({ pitch: 0, roll: 0 }),
+});
 
 test('a new track parses: a start/finish ahead of one slot', () => {
   const t = newTrack('test', 'town', [0, 0, 0], Math.PI / 2);
@@ -218,7 +224,7 @@ test('moveItems moves gates and slots as one; a turn swings them about the pivot
 test('moveItems keeps gates on the ground on a level move; a climb lifts them all', () => {
   let t = newTrack('x', 'town', [0, 0, 0], 0);
   t = addGate(t, 'square', [0, 3, 20], 0).track; // g1: 3 m up, over ground at 0
-  const ground = (x: number) => x / 10; // a slope
+  const ground = slope((x) => x / 10);
   const items = [{ type: 'gate' as const, id: 'sf' }, { type: 'gate' as const, id: 'g1' }];
   const level = moveItems(t, items, [10, 0, 0], 0, [0, 0, 0], ground);
   assert.equal(level.gates[0].position[1], 1, 'on the ground before, on it after');
@@ -260,7 +266,7 @@ test('race-only objects: added, changed, copied, moved with a gate and removed; 
   assert.deepEqual(updateObject(tilted, 'o1', { pitch: 0, scale: 1 }).scenery!.objects[0], { id: 'o1', kind: 'tyreWall', position: [1, 0, 0], heading: 0 });
   assert.equal(updateObject(t0, 'o1', { pitch: 1 }), t0);
   // On a slope the object follows the ground; its gate and the object left out do not lift.
-  const moved = moveItems(b.track, [{ type: 'gate', id: 'sf' }, { type: 'object', id: 'o1' }], [10, 0, 0], 0, [0, 0, 0], (x) => (x > 5 ? 2 : 0));
+  const moved = moveItems(b.track, [{ type: 'gate', id: 'sf' }, { type: 'object', id: 'o1' }], [10, 0, 0], 0, [0, 0, 0], slope((x) => (x > 5 ? 2 : 0)));
   assert.deepEqual(moved.scenery!.objects.map((o) => o.position), [[11, 2, 0], [4, 0, 0]]);
   assert.deepEqual(moved.gates[0].position, [10, 2, 10]);
   const saved = parseTrackDraft(JSON.parse(trackToJson(moved)));
@@ -275,7 +281,7 @@ test('race-only objects: added, changed, copied, moved with a gate and removed; 
   assert.deepEqual(removeItems(c.track, [{ type: 'object', id: 'o2' }]).scenery!.roads, [road]);
 });
 
-test('standingLevels: the ground first, then each deck and roof over it, never the object itself', () => {
+test('levels: the ground first, then each deck and roof over it, never the object itself', () => {
   const town = { ...findMap('town')!, structures: [
     { kind: 'hangar' as const, x: 100, z: 0, width: 10, length: 10, top: 4, ridge: 6, surface: 'concrete' as const },
   ] };
@@ -287,10 +293,44 @@ test('standingLevels: the ground first, then each deck and roof over it, never t
       { id: 'high', kind: 'kartTrack', points: [{ position: [0, 5, 0] }, { position: [0, 5, 20] }] },
     ],
   });
-  const at = (x: number, z: number, except?: string) => standingLevels(town, scenery, x, z, except).map((y) => Math.round(y * 100) / 100);
+  const at = (x: number, z: number, except?: string) => surfacesOf(town, scenery, except ? [except] : []).levels(x, z).map((y) => Math.round(y * 100) / 100);
   assert.deepEqual(at(0, 10, 't'), [0, 0.05, 5]);
   assert.deepEqual(at(0, 10), [0, 0.05, 5.7], 'another object can stand on it');
   assert.deepEqual(at(50, 0), [0]);
   assert.deepEqual(at(100, 0), [0, 6], 'the ridge');
   assert.deepEqual(at(105 - 1e-6, 0), [0, 4], 'the eaves');
+});
+
+test('things follow the surface they stand on: up a ramp, under a deck, off its side, over a bump', () => {
+  const map = { ...findMap('town')!, structures: [], bumps: [{ x: 200, z: 0, radius: 20, height: 2 }] };
+  const scenery = parseMapObjects({
+    version: 1, map: 'town', objects: [],
+    roads: [{ id: 'ramp', kind: 'kartTrack', points: [{ position: [0, 0.08, 0] }, { position: [0, 0.08, 10] }, { position: [0, 5.08, 30] }, { position: [0, 5.08, 50] }] }],
+  });
+  const on = surfacesOf(map, scenery);
+  near(on.follow([0, 0.08, 5], 0, 45), 5.08, 0.01);
+  near(on.follow([0, 0, -5], 0, 20), 2.58, 0.05); // from the grass onto the road and up it
+  assert.equal(on.follow([20, 0, 40], 0, 40), 0, 'from the ground beside it, under the deck');
+  assert.equal(on.follow([0, 5.08, 40], 20, 40), 0, 'off its side, to the ground');
+  assert.equal(on.follow([0, 3, 40], 0, 45), undefined, 'in the air');
+  near(on.follow([170, 0, 0], 200, 0), 2, 1e-6);
+
+  // Up the ramp: nose up as the road is; facing back down it, nose down; across it, leaning.
+  const grade = Math.atan2(5, 20);
+  near(on.tiltAt([0, 2.58, 20], 0).pitch, grade, 0.01);
+  near(on.tiltAt([0, 2.58, 20], Math.PI).pitch, -grade, 0.01);
+  near(Math.abs(on.tiltAt([0, 2.58, 20], Math.PI / 2).roll), grade, 0.01);
+  assert.deepEqual(on.tiltAt([3.9, 5.08, 40], 0), { pitch: 0, roll: 0 }, 'beside a drop');
+
+  const track = addObject({ ...newTrack('x', 'town'), scenery }, 'tyreWall', [0, 2.58, 20], 0).track;
+  const upright = moveItems(track, [{ type: 'object', id: 'o1' }], [0, 0, 4], 0, [0, 0, 0], on).scenery!.objects[0];
+  near(upright.position[1], 3.58, 0.02);
+  assert.equal(upright.pitch, undefined);
+  const laid = updateObject(track, 'o1', on.tiltAt([0, 2.58, 20], 0));
+  const turned = moveItems(laid, [{ type: 'object', id: 'o1' }], [0, 0, 0], Math.PI, [0, 0, 20], on).scenery!.objects[0];
+  near(turned.pitch, -grade, 0.01);
+  const flat = moveItems(laid, [{ type: 'object', id: 'o1' }], [0, 0, 20], 0, [0, 0, 0], on).scenery!.objects[0];
+  assert.ok(!('pitch' in flat), 'level again on the flat deck');
+  const leaning = updateObject(track, 'o1', { pitch: 0.8 });
+  near(moveItems(leaning, [{ type: 'object', id: 'o1' }], [0, 0, 20], 0, [0, 0, 0], on).scenery!.objects[0].pitch, 0.8);
 });

@@ -3,6 +3,7 @@
 // (editor/history.ts). The map editor and a shared editing session later use the same kind of edits.
 import { gateAxes, type GateKind } from '../gates.ts';
 import type { Vec3 } from '../math.ts';
+import type { Surfaces } from './levels.ts';
 import { OBJECTS_VERSION, type MapObject } from '../props.ts';
 import type { CourseStep, RaceGate, RaceTrack, StartSlot } from '../race/track.ts';
 
@@ -223,15 +224,20 @@ export function duplicateObject(track: RaceTrack, id: string, offset: Vec3): { t
 /** A gate, start slot or race-only object, as the builder picks them; several picked move and go together. */
 export interface ItemRef { type: 'gate' | 'slot' | 'object'; id: string }
 
+/** An object tilted within this of the slope under it, rad, was laid on it. */
+const SAME_TILT = Math.PI / 180;
+
 /**
  * Moves gates, slots and race-only objects together, as one: each is turned `turn` rad about `pivot` across the
- * ground (its heading turns as much), then moved by `delta`. A gate or object that stood on the ground
- * (groundAt) stays on it when the move is level; slots keep y 0 (the surface is used).
+ * ground (its heading turns as much), then moved by `delta`. A gate or object that stood on
+ * a surface follows it when the move is level: up a ramp, over a bump. An object laid on a slope
+ * (tilted as it is) is laid on the slope where it ends; an upright one stays upright. Slots keep
+ * y 0 (the surface is used).
  * Positions are rounded to the millimetre.
  */
 export function moveItems(
   track: RaceTrack, items: readonly ItemRef[], delta: Vec3, turn = 0, pivot: Vec3 = [0, 0, 0],
-  groundAt?: (x: number, z: number) => number,
+  surfaces?: Pick<Surfaces, 'follow' | 'tiltAt'>,
 ): RaceTrack {
   const gates = new Set(items.filter((i) => i.type === 'gate').map((i) => i.id));
   const slots = new Set(items.filter((i) => i.type === 'slot').map((i) => i.id));
@@ -246,12 +252,19 @@ export function moveItems(
   };
   const moved = <T extends { position: Vec3; heading: number }>(item: T): T => {
     const [x, z] = across(item.position);
-    const grounded = !!groundAt && Math.abs(delta[1]) < 1e-6
-      && Math.abs(item.position[1] - groundAt(item.position[0], item.position[2])) < 0.05;
-    const y = grounded ? groundAt!(x, z) : item.position[1] + delta[1];
-    return { ...item, position: [mm(x), mm(y), mm(z)], heading: wrapAngle(item.heading + turn) };
+    const surface = Math.abs(delta[1]) < 1e-6 ? surfaces?.follow(item.position, x, z) : undefined;
+    return { ...item, position: [mm(x), mm(surface ?? item.position[1] + delta[1]), mm(z)], heading: wrapAngle(item.heading + turn) };
   };
-  const base = objects.size ? setObjects(track, (track.scenery?.objects ?? []).map((o) => (objects.has(o.id) ? moved(o) : o))) : track;
+  const laid = (o: MapObject): MapObject => {
+    const next = moved(o);
+    if (!surfaces || (!o.pitch && !o.roll)) return next;
+    const was = surfaces.tiltAt(o.position, o.heading);
+    if (Math.hypot(was.pitch - (o.pitch ?? 0), was.roll - (o.roll ?? 0)) > SAME_TILT) return next;
+    const { pitch: _p, roll: _r, ...upright } = next;
+    const { pitch, roll } = surfaces.tiltAt(next.position, next.heading);
+    return { ...upright, ...(pitch ? { pitch } : {}), ...(roll ? { roll } : {}) };
+  };
+  const base = objects.size ? setObjects(track, (track.scenery?.objects ?? []).map((o) => (objects.has(o.id) ? laid(o) : o))) : track;
   return {
     ...base,
     gates: track.gates.map((g) => (gates.has(g.id) ? moved(g) : g)),

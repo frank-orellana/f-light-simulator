@@ -217,8 +217,18 @@ Moving a road between map and race, and moving a whole road at once, remain open
 
 **Stands on** (the panel of a picked gate or object) lists the ground and every deck, road and
 roof at that spot, lowest first, and puts its base on the one chosen (core `editor/levels.ts`).
-Placing and Move here still use the ground: place first, then choose the level. A level move
-keeps the height, so on a sloping deck choose the level again.
+Placing and Move here still use the ground: place first, then choose the level.
+
+**Moving over slopes.** What stands on a surface follows it as it is dragged or its East or
+North is typed: up a ramp, over a bump, and down when it leaves a deck's side. It climbs steps up
+to 0.35 m, so it goes onto a road but not onto a wall. Raise it with the green arrow and it keeps
+its height. It stays upright unless laid down: **Lay on slope** tilts an object to the surface
+(kerbs, tyre walls, parked vehicles), and from then on it keeps to the slope as it moves or turns.
+Gates, poles, trees and buildings are best left upright. Nothing is saved for this: an object
+tilted as the slope under it is counts as laid on it. So over flat ground it becomes upright, and
+has to be laid again on the next slope. What stands on another object does not yet ride along
+with it over a slope. The town map has mounds and hollows to try this on, south of the kart
+circuit (`bumps` in core `town.ts`).
 
 ## Build selection and delivery
 

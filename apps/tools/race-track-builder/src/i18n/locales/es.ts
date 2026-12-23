@@ -45,6 +45,8 @@ export const es: typeof en = {
       scale: 'Escala (×)', scaleTip: 'Su tamaño, 1 como en el modelo. Sus partes sólidas crecen con él.',
       scaleAxes: ['Ancho (×)', 'Alto (×)', 'Largo (×)'], stretchTip: 'Lo estira por un lado, 1 como en el modelo. Sus partes sólidas se estiran con él.',
       groundTip: 'Pone su base sobre el terreno que tiene debajo',
+      lay: 'Adaptar a la pendiente', layTip: 'Lo inclina para que quede plano sobre lo que lo sostiene. Después sigue la pendiente al moverlo o girarlo.',
+      upright: 'Poner vertical', uprightTip: 'Le quita la inclinación. Sigue vertical al moverlo por pendientes.',
       move: 'Mover aquí', moveTip: 'Lo mueve al suelo donde mira la cámara, orientado como la vista',
       duplicateTip: 'Una copia a su lado (Ctrl+D)', removeTip: 'Lo quita de la pista (Supr). Deshacer lo recupera.',
     },
