@@ -30,6 +30,7 @@ import type { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
 import type { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
+import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader';
@@ -492,6 +493,14 @@ const fragmentLeaves = /* glsl */ `
 #endif
 `;
 
+/** Materials whose shader places the vertices (the leaf clusters, billboards in one mesh, impostors). */
+const placing = new WeakSet<Material>();
+/**
+ * Whether a mesh is drawn elsewhere than its vertices say: what draws it with another shader
+ * (a geometry buffer: ambientOcclusion.ts) would see it in the wrong place.
+ */
+export const placedByShader = (mesh: AbstractMesh) => !!mesh.material && placing.has(mesh.material);
+
 /** A tree's look on a standard material (see Look). */
 class TreeLook extends MaterialPluginBase {
   constructor(material: Material, private readonly trees: Pick<Trees, 'info' | 'impostor' | 'impostorNormal'>, private readonly look: Look) {
@@ -500,6 +509,7 @@ class TreeLook extends MaterialPluginBase {
       TREE_MERGED: false, TREE_SIDES: 0, TREE_COLS: 0, TREE_HALF: 0, TREE_SWAY: false, TREE_BLEND: false,
     });
     this._enable(true);
+    if (look.facing || look.merged || look.leaves === 'impostor') placing.add(material);
   }
 
   private crops?: Float32Array;
