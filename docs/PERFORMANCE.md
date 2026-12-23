@@ -706,14 +706,32 @@ On the Blackview the last 22 s are about 3 s of work: `inSlices` (`vegetation.ts
 then waits for a whole frame. With the menu up the flight view is not drawn, so a player who waits there
 should lose less; not measured.
 
-**What to try, the most promising first** (none tried; each needs an A/B run):
+**What to try, the most promising first** (1, 2 and 4 done the same day, below):
 1. Slices as long as a share of the last frame instead of 8 ms: most of those 22 s on a slow phone.
-2. The ground's mesh in a worker, or made with the place's file: 1-3 s in one go on slow phones.
+2. The ground's mesh: 1-3 s in one go on slow phones.
 3. The woods' pixels (VR's worst case too): the trees' layer is the largest there, but on the kPad on Low.
 4. The three parts of a house in one mesh: up to 72 draws fewer in High woods.
 5. Fewer kinds of shader: both slow devices compile them one at a time, holding the script.
 
 Not measured: VR, GPU time by pass (no device gives it), Firefox.
+
+**Done the same day**, before and after in turn, the average of two runs each (`--loading`, Low; seconds):
+
+| | Blackview | kPad |
+| --- | ---: | ---: |
+| The game up | 40.0 → 37.1 | 14.5 → 13.4 |
+| Trees whole after that | 18.2 → 10.1 | 3.4 → 2.2 |
+| The ground's mesh, in one go | 3.3 → 1.05 | 1.1 → 0.37 |
+
+- `inSlices` takes half of what the page last took in between, 8 to 40 ms.
+- `rtin.ts` `errors(heights, enough)`: a triangle's error is at most its halves' plus how far its middle
+  is off, so most samples are looked at once, not once a level. The same meshes in every place. The
+  streamed world's ground gains too.
+- **A worker for the ground was tried and left out**: on the Blackview it starts slowly and shares the
+  processor with the page drawing. The game was up no sooner (kPad, S21) or later (39 and 46 s, not 37).
+- Houses: walls, gables and roofs of a tile in one mesh (`houses.ts`), the streamed world's as well. High
+  woods 300 → 228 draws, Low flight 59 → 46. CPU median in High woods: S21 10.2 → 9.7 ms, Quest 9.6 → 9.2;
+  the frame rate there is the GPU's, and stayed.
 
 ### Ranked profiling targets (2026-12-16)
 
