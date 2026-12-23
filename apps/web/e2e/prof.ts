@@ -6,6 +6,7 @@
 // --filter name,file limits printed rows to matching substrings. Moving scenes use the whole path.
 // --submissions saves per-material WebGL call counts and a separate fence pass instead of CPU sampling.
 // --schedule FRAME traces five seconds of Android scheduling on flight. --half uses an 800x450 diagnostic viewport.
+// --loading profiles the script from opening the page until nothing more is being built, instead of a scene.
 // Options: --preset, --aircraft, --season, --seconds 6, --top 25.
 import { parseArgs } from 'node:util';
 import { chromium, type CDPSession, type Page } from 'playwright';
@@ -26,7 +27,7 @@ const { values: args, positionals: [scene = 'chase'] } = parseArgs({
   args: process.argv.slice(2).filter((arg) => arg !== '--'),
   allowPositionals: true,
   options: {
-    list: { type: 'boolean' }, note: { type: 'string' }, half: { type: 'boolean' }, schedule: { type: 'string' },
+    list: { type: 'boolean' }, note: { type: 'string' }, half: { type: 'boolean' }, loading: { type: 'boolean' }, schedule: { type: 'string' },
     submissions: { type: 'boolean' }, capture: { type: 'boolean' }, android: { type: 'string' }, filter: { type: 'string' },
     preset: { type: 'string', default: 'high' }, aircraft: { type: 'string', default: 'tourer' },
     season: { type: 'string', default: 'summer' }, seconds: { type: 'string', default: '6' }, top: { type: 'string', default: '25' },
@@ -73,10 +74,11 @@ function show(title: string, unit: string, per: number, own: Map<string, number>
   })).sort((a, b) => b.perFrame - a.perFrame);
   const self = rank(own), inclusive = rank(withCalls);
   save(title + '.json', { frames: per, unit, self, inclusive });
+  const each = args.loading ? `${unit} in all` : `${unit} a frame`;
   const list = (rows: typeof self) => rows.filter(({ name }) => filters.some((part) => name.toLowerCase().includes(part))).slice(0, top)
     .map(({ name, perFrame }) => `  ${perFrame.toFixed(2).padStart(8)}  ${name}`).join('\n');
-  console.log(`\n## ${title}: in the function itself, ${unit} a frame\n${list(self)}`);
-  console.log(`\n## ${title}: with what it calls, ${unit} a frame\n${list(inclusive)}`);
+  console.log(`\n## ${title}: in the function itself, ${each}\n${list(self)}`);
+  console.log(`\n## ${title}: with what it calls, ${each}\n${list(inclusive)}`);
 }
 const add = (to: Map<string, number>, name: string, value: number) => to.set(name, (to.get(name) ?? 0) + value);
 
@@ -92,6 +94,18 @@ function total<N>(node: N, call: (n: N) => Call, value: (n: N) => number, childr
   };
   walk(node, []);
   return { own, withCalls };
+}
+
+/** Waits until no mesh has been added for a while, saying how it goes; ms since the page was opened. */
+async function built(page: Page) {
+  const QUIET = 6000, LONGEST = 300_000;
+  let last = -1, since = 0;
+  for (;;) {
+    const { meshes, now } = await page.evaluate<{ meshes: number; now: number }>('({ meshes: __bench.scene().meshes.length, now: performance.now() })');
+    if (meshes !== last) { last = meshes; since = now; }
+    if (now - since > QUIET || now > LONGEST) return { meshes, ms: Math.round(since), whole: now - since > QUIET };
+    await page.waitForTimeout(500);
+  }
 }
 
 async function cpu(cdp: CDPSession, wait: () => Promise<number>) {
@@ -141,6 +155,17 @@ async function profile() {
     await session.send('Emulation.setDeviceMetricsOverride', {
       width: args.half ? 800 : 1600, height: args.half ? 450 : 900, deviceScaleFactor: 1, mobile: false,
     });
+  }
+  if (args.loading) {
+    const page = tab ?? await browser.newPage({ locale: 'en-US', viewport: { width: 1600, height: 900 } });
+    await cpu(await page.context().newCDPSession(page), async () => {
+      await openGame(browser!, server.url, { preset: args.preset, aircraft: args.aircraft, season: args.season }, page);
+      const ready = Math.round(await page.evaluate<number>('performance.now()')), end = await built(page);
+      save('loading.json', { options: { ...args, android: !!args.android }, ready, ...end });
+      console.log(`# Loading, ${args.preset}: the game up after ${ready} ms, ${end.whole ? 'all built' : 'NOT all built'} after ${end.ms} ms, ${end.meshes} meshes`);
+      return 1; // the totals, not a frame's share
+    });
+    return;
   }
   const { page, names, call } = await openGame(browser, server.url, { preset: args.preset, aircraft: args.aircraft, season: args.season }, tab);
   if (!names.includes(scene)) throw new Error(`No scene ${scene}; there are ${names.join(', ')}`);

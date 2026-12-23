@@ -482,6 +482,10 @@
           "description": "Says with the capture what was tried."
         },
         {
+          "name": "--loading",
+          "description": "Profile the script from opening the page until everything is built, instead of a scene."
+        },
+        {
           "name": "--submissions",
           "description": "Measure per-material WebGL call counts and GPU fence pass instead of CPU sampling."
         },
