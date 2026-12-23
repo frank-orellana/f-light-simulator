@@ -103,15 +103,17 @@ export const AUX_CONTROLS = {
   // Helicopters with the governor off (full size, acro): the throttle's twist grip, -1..1;
   // held off centre it rolls on or off from the correlator's setting and stays there.
   twistGrip: { kind: 'lever', centred: true },
-  rescue: { kind: 'switch', positions: 2 }, // every aircraft: held at 1, the easy level flies it back to level, whatever the assist level
+  rescue: { kind: 'switch', positions: 2, hold: true }, // every aircraft: held at 1, the easy level flies it back to level, whatever the assist level
   rates: { kind: 'switch', positions: 2 }, // airplanes and helicopters: 0 = low rates (the aircraft setup's), 1 = high (full throw, no expo); unbound, the setup's
-} as const satisfies Record<string, { kind: 'lever'; notches?: number; centred?: true; nudge?: true; way?: 'x' | 'y' } | { kind: 'switch'; positions: number; press?: true }>;
+} as const satisfies Record<string, { kind: 'lever'; notches?: number; centred?: true; nudge?: true; way?: 'x' | 'y' } | { kind: 'switch'; positions: number; press?: true; hold?: true }>;
 export type AuxName = keyof typeof AUX_CONTROLS;
 export const AUX_NAMES = Object.keys(AUX_CONTROLS) as AuxName[];
 /** The hat way (x or y) a control takes on a hat, if it is one of a pair (look around). */
 export const auxWay = (name: AuxName): 'x' | 'y' | undefined => (AUX_CONTROLS[name] as { way?: 'x' | 'y' }).way;
 /** A smooth lever two buttons can nudge up and down (the collective): see LeverNudge. */
 export const isNudgeAux = (name: AuxName) => 'nudge' in AUX_CONTROLS[name];
+/** A switch a button works while it is held (rescue), rather than a position a press. */
+export const isHoldAux = (name: AuxName) => 'hold' in AUX_CONTROLS[name];
 /** A lever that reads -1..1 from its centre (trim), not 0..1 from its low end. */
 export const isCentredAux = (name: AuxName) => 'centred' in AUX_CONTROLS[name];
 /** A control one button moves one way only, so it takes a button for each: roll, pitch and yaw,
