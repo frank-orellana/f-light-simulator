@@ -66,15 +66,20 @@ function build(web: string, name: string) {
 function buildRef(ref: string) {
   const sha = execFileSync('git', ['rev-parse', '--verify', '--end-of-options', `${ref}^{commit}`], { cwd: repo, encoding: 'utf8' }).trim();
   const tree = join(tmpdir(), `f-light-bench-${sha.slice(0, 12)}`);
-  execFileSync('git', ['worktree', 'prune'], { cwd: repo });
-  if (!existsSync(tree)) execFileSync('git', ['worktree', 'add', '--detach', tree, sha], { cwd: repo, stdio: 'ignore' });
+  removeTree(tree); // left by a run that was stopped
+  execFileSync('git', ['worktree', 'add', '--detach', tree, sha], { cwd: repo, stdio: 'ignore' });
   try {
     if (!existsSync(join(tree, 'apps/web/src/dev/bench.ts'))) throw new Error(`${ref} is from before the benchmark: it can't be compared.`);
     run(tree, 'pnpm install --prefer-offline --frozen-lockfile');
     return build(join(tree, 'apps/web'), sha.slice(0, 7));
   } finally {
-    execFileSync('git', ['worktree', 'remove', '--force', tree], { cwd: repo });
+    removeTree(tree);
   }
+}
+/** Not git worktree remove: on Windows it leaves the packages' links behind, and the next run stops at them. */
+function removeTree(tree: string) {
+  rmSync(tree, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); // links are removed, not followed
+  execFileSync('git', ['worktree', 'prune'], { cwd: repo });
 }
 
 /** The builds of servers (--serve) that have stopped. */
