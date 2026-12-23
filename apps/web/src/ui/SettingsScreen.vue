@@ -138,7 +138,7 @@ async function importFile(e: Event) {
   const file = input.files?.[0];
   input.value = ''; // the same file can be picked again
   if (!file) return;
-  const imported = readControllerFile(await file.text(), file.name);
+  const imported = readControllerFile(await file.text().catch(() => ''), file.name);
   const key = imported && (imported.model && imported.model !== calibrationModel(props.deviceKey)
     ? imported.model : props.deviceKey);
   if (!imported || !key) {
