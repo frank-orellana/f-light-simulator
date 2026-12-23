@@ -26,7 +26,8 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       - [ ] Check portrait and landscape.
 - [ ] Graphics presets: add each as it arrives:
       - [ ] Shadows.
-      - [ ] View distance.
+      - [ ] View distance. In a race it is the race area's haze, and the presets may give more
+            detail inside the area (todo/maps.md, Race areas).
       - [ ] Vegetation rings (TREES.md).
       - [ ] Texture quality.
 - [ ] Drone OSD:

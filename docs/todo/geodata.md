@@ -39,6 +39,8 @@ is not built yet is greyed out with "Later" in the UI:
       the geodata UI (the settings field and its check exist; edit place-settings/<slug>.json until
       then), packaging for the iOS, Steam and Quest builds once they have scripts, and the budgets
       in core `placeBundles.ts` checked against each store (todo/platforms.md, Shared release checks).
+      - [ ] A race package with only its race area: the ground, imagery, buildings and objects
+            within the map's race radius of the course (RACING.md, "The race area").
 - [P] Airport imagery fetcher: fit additional aerial imagery around airports into the ground
       pipeline (`pnpm build-place`, cached in `data/cache/build`):
       - [P] Fit the extra imagery into the ground pipeline.

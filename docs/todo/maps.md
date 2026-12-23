@@ -58,7 +58,26 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
 - [ ] Indoor maps (RACING.md, "Indoor maps"):
       - [ ] Floor, walls and ceiling.
       - [ ] Their own lights.
-      - [ ] The room as the flying area.
+      - [ ] The room as the flying area, and in a race the whole world (RACING.md, "The race
+            area"): an opening out of the room resets the pilot.
+      - [ ] Backdrops outside windows and open doors: low-quality trees, mountains far off, a
+            sky; drawn cheaply and never flown in.
       - [ ] Whoop tracks first.
+- [ ] Race areas: a race draws only the world near its course, ending in haze (DECISIONS.md, Maps
+      and content, "Races have a limited world"; RACING.md, "The race area"):
+      - [ ] The race radius per map (25 to 500 m): where it is kept (the objects file or the
+            place settings), its parser and check.
+      - [ ] Core: the race area from the race line and the radius, with tests of what is in and out.
+      - [ ] The reset at the haze: within the margin, the track's crash rule at once, no countdown
+            (race runner and `FlightSession`), tested; counted as a crash in race telemetry.
+      - [ ] Track checker: `outsideRaceArea` and the run-up warning (RACING.md, "Track checker").
+      - [ ] Track builder: draw the area's edge and list the new problems.
+      - [ ] Drawing: the haze at the area's edge, and nothing loaded or drawn past it (terrain,
+            imagery, buildings, trees, world tiles, hills).
+      - [ ] Graphics inside a race: view distance from the haze and more detail near the eye
+            (todo/screen.md, Graphics presets); a race scene in `pnpm bench`.
+      - [ ] Race packages that carry only the area (todo/geodata.md, Places bundled per build).
+      - [ ] Frank: a radius for each map with races (town, Marshfield), after flying the town
+            karting race and the Tree-line pylons with it.
 - [ ] Test field: more reference objects (buildings, hangar; the town airfield has a windsock) once textures and
       models are in; measure each with the `performance` reports.
