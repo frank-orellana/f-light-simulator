@@ -1,6 +1,6 @@
 // Links out of the game in the phone apps: a page from another site (a setup guide, a shop, the
-// privacy policy) opens in the phone's browser (Capacitor Browser: a Custom Tab on Android),
-// never inside the app's WebView, where the player would be stuck on it. Same rule as the desktop
+// privacy policy) opens over the game (Capacitor Browser: a Custom Tab on Android), and closing it
+// is back in the game. Without this, Capacitor's WebView leaves for the browser app itself. Same rule as the desktop
 // app (apps/desktop/policy.cjs, opensExternally): plain https addresses only, with no user name or
 // password in them. Links inside the game, and anything not https, are left as they were.
 
