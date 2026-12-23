@@ -168,12 +168,17 @@ export interface Renderer {
   stop(): void;
 }
 
+/** The longest side supersampling draws, pixels: 4K screens are already sharp, and memory runs out. */
+const SUPERSAMPLED_SIDE = 4096;
 /**
  * Canvas pixels per CSS pixel. 'auto' draws one pixel per CSS pixel, as before these
- * settings existed; a percentage is of the screen's native (device) resolution.
+ * settings existed; a percentage is of the screen's native (device) resolution. Above 100%
+ * (supersampling) no finer than SUPERSAMPLED_SIDE along longSide (CSS pixels), never coarser than native.
  */
-export function pixelRatio(scale: RenderScale, devicePixelRatio = window.devicePixelRatio || 1) {
-  return scale === 'auto' ? 1 : scale * devicePixelRatio;
+export function pixelRatio(scale: RenderScale, devicePixelRatio = window.devicePixelRatio || 1, longSide = 0) {
+  if (scale === 'auto') return 1;
+  if (scale <= 1 || !longSide) return scale * devicePixelRatio;
+  return Math.max(devicePixelRatio, Math.min(scale * devicePixelRatio, SUPERSAMPLED_SIDE / longSide));
 }
 
 // Floating-origin transforms get a new update flag for every bind, even for consecutive
@@ -719,7 +724,9 @@ export function startRenderer(
     lastFrame = now;
 
     // Also follows window resizes and moves to a screen with another pixel density.
-    const level = 1 / pixelRatio(graphics.renderScale);
+    // The canvas's size only when supersampling: reading it can cost a layout.
+    const long = graphics.renderScale !== 'auto' && graphics.renderScale > 1 ? Math.max(canvas.clientWidth, canvas.clientHeight) : 0;
+    const level = 1 / pixelRatio(graphics.renderScale, undefined, long);
     if (engine.getHardwareScalingLevel() !== level) engine.setHardwareScalingLevel(level);
 
     if (fieldMap && graphics.scenery !== scenery) setMap(fieldMap);

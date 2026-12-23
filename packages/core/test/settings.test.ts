@@ -77,6 +77,11 @@ test('graphics presets are read from the values, and only an automatic one is lo
   assert.equal(lowerPreset(withPreset(g, 'high', true)), 'medium');
   assert.equal(lowerPreset(withPreset(g, 'low', true)), null);
   assert.equal(lowerPreset({ ...g, renderScale: 0.5 }), null);
+  // Ultra supersamples, which only it does: High is not mistaken for it, nor it for High.
+  assert.equal(PRESETS.ultra.renderScale, 1.5);
+  assert.equal(presetOf(withPreset(g, 'ultra', false)), 'ultra');
+  assert.equal(normalizeGraphics(withPreset(g, 'ultra', false)).renderScale, 1.5);
+  assert.equal(lowerPreset(withPreset(g, 'ultra', true)), 'high');
   // The player's own settings from before presets are never changed automatically.
   assert.equal(normalizeGraphics({ renderScale: 1 }).autoPreset, false);
   assert.equal(normalizeGraphics(undefined).autoPreset, true);

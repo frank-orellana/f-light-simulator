@@ -3,9 +3,12 @@
 
 import { AIRCRAFT_CATEGORIES, type AircraftCategory } from './aircraft.ts';
 
-/** Render resolution as a fraction of the screen's; 'auto' lets the renderer choose. */
-export type RenderScale = 'auto' | 0.5 | 0.75 | 1;
-export const RENDER_SCALES: RenderScale[] = ['auto', 0.5, 0.75, 1];
+/**
+ * Render resolution as a fraction of the screen's; 'auto' lets the renderer choose. Above 1
+ * it is supersampling: drawn finer than the screen and scaled down, smoother edges (Ultra).
+ */
+export type RenderScale = 'auto' | 0.5 | 0.75 | 1 | 1.5;
+export const RENDER_SCALES: RenderScale[] = ['auto', 0.5, 0.75, 1, 1.5];
 
 /** Frames drawn per second at most; 0 = no limit. Physics runs at its fixed rate regardless. */
 export type FpsLimit = 0 | 30 | 60;
@@ -68,7 +71,7 @@ export const PRESETS: Record<GraphicsPreset, PresetValues> = {
   low: { renderScale: 'auto', antialias: false, radioVideo: 'low', scenery: 'low', shadows: 'off' },
   medium: { renderScale: 'auto', antialias: true, radioVideo: 'medium', scenery: 'medium', shadows: 'aircraft' },
   high: { renderScale: 1, antialias: true, radioVideo: 'high', scenery: 'high', shadows: 'all' },
-  ultra: { renderScale: 1, antialias: true, radioVideo: 'high', scenery: 'ultra', shadows: 'all' },
+  ultra: { renderScale: 1.5, antialias: true, radioVideo: 'high', scenery: 'ultra', shadows: 'all' },
 };
 
 /** The preset these settings match, or custom when the player changed any of its values. */
