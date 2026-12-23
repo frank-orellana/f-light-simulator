@@ -142,8 +142,19 @@ then electron-builder (`apps/desktop/installer.ts`, DECISIONS.md, Desktop) write
 app it installs, and runs the smoke test on `win-unpacked/f-light.exe`. The installer needs one
 click and no administrator: it installs for the current Windows user, with a Start menu entry,
 and the player profile lives under `f-light simulator` in the user's app data. CI builds it on
-every pull request. It is unsigned (Windows SmartScreen warns) and has no update feed yet, so an
-installed copy does not update itself (todo/platforms.md, Packaging).
+every pull request. It is unsigned (Windows SmartScreen warns; todo/platforms.md, Packaging).
+
+**Auto-update.** Build with `FLIGHT_UPDATE_URL` set to the https folder the update files will be
+served from, for example a `desktop/windows/` folder beside the places on R2:
+`$env:FLIGHT_UPDATE_URL = "https://<your host>/desktop/windows/"; pnpm desktop:installer` in
+PowerShell. The address goes into the app, and the build prints the three files to upload to that
+folder: `latest.yml`, `f-light-setup-<version>.exe` and its `.blockmap`. Upload each new version's
+three (the new `latest.yml` replaces the old one; older installers can stay). An installed copy
+checks the folder's `latest.yml` at each launch, downloads a newer version in the background and
+installs it when the game is closed, showing nothing (`apps/desktop/update.cjs`). It never checks
+when Steam starts it, and a build without the variable never checks. A new version needs a higher
+`version` in `apps/web/package.json`, or it is not seen as newer. Without the variable, the build
+says so and the installer does not update itself.
 
 The shell's rules are in `apps/desktop/policy.cjs`, tested by `pnpm --filter @f-light/desktop test`
 (part of `pnpm check`): the content security policy (the game's origin plus `origins.json`, which
