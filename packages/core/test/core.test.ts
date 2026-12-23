@@ -7,8 +7,10 @@ import { rotate } from '../src/math.ts';
 import { Simulation } from '../src/simulation.ts';
 import { FLAT_WORLD } from '../src/world.ts';
 import { controllerFromText, controllerToFile, defaultProfile, migrateProfile, readControllerFile } from '../src/profile.ts';
-import { AIRCRAFT, AVAILABLE_MODES, CADET, createFlightModel, FLIGHT_MODES, hasFlaps, isFlyable, spotKindOf, startViewOf, TOURER, viewsOf } from '../src/aircraft.ts';
+import { AIRCRAFT, AVAILABLE_MODES, cadetSpec, createFlightModel, FLIGHT_MODES, hasFlaps, isFlyable, spotKindOf, startViewOf, TOURER, viewsOf } from '../src/aircraft.ts';
 import { describeController, describeKey, parseGamepadId } from '../src/controllerInfo.ts';
+
+const CADET = cadetSpec();
 
 const idle = { roll: 0, pitch: 0, yaw: 0, throttle: 0 };
 const run = (m: FlightModel, c: Partial<typeof idle>, seconds: number) => {
@@ -336,7 +338,7 @@ test('race settings: the track\'s guide and the ghost by default; saved values k
 test('each aircraft has a start spot kind: RC or full-size airplane or helicopter, or drone', () => {
   const kinds = Object.fromEntries(AIRCRAFT.map((a) => [a.id, spotKindOf(a)]));
   assert.deepEqual(kinds, {
-    cadet: 'rcAirplane', cadetModel: 'rcAirplane', kestrel: 'rcAirplane', tourer: 'airplane',
+    cadet: 'rcAirplane', kestrel: 'rcAirplane', tourer: 'airplane',
     heliTrainer: 'rcHelicopter', heliPiston: 'helicopter', whoop: 'drone', racer: 'drone',
   });
   for (const a of AIRCRAFT) assert.equal(a.scale === 'fullSize', Boolean(a.flight?.look.cockpit.cabin), `${a.id}: full size has a cabin`);

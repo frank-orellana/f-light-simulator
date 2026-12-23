@@ -252,8 +252,8 @@ Each step ends with something flyable and tested.
    on a body with inertia. Tricycle gear, plus wingtips, nose, tail and top as hard points.
    The extra state (rpm, battery) comes with step 3.
 2. ~~**Surfaces and body.**~~ Done: core `aero.ts` (coefficients), `airplane.ts`
-   (`ComponentAirplane`, panels built from `AirplaneSpec`), the Cadet 140 as `CADET` in
-   `aircraft.ts`. Behaviour cases in `test/cases/airplanes.json`. Allocation-free maths in
+   (`ComponentAirplane`, panels built from `AirplaneSpec`), the Cadet 140 in
+   `aircraft.ts` (measured from its model file since 2026-12-22, `cadetSpec`). Behaviour cases in `test/cases/airplanes.json`. Allocation-free maths in
    the new code, the rigid body and the contacts. Placeholders until later steps: thrust
    (`thrust.max`, `pitchSpeed`) until step 3, a fixed control mapping until the mixer in
    step 4. Knife edge and hover cases wait for the propeller (step 3). The Kestrel still uses

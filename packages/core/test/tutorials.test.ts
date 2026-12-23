@@ -69,10 +69,6 @@ test('a tutorial starts with an allowed flyable aircraft on an allowed map', () 
   const rcPlane = findTutorial('rc-plane-takeoff')!;
   assert.ok(canStartTutorial(rcPlane.id, 'cadet', 'town'));
   assert.ok(canStartTutorial(rcPlane.id, 'kestrel', 'town'));
-  assert.ok(!canStartTutorial(rcPlane.id, 'cadetModel', 'town')); // dev builds only
-  showUnreleased(true);
-  assert.ok(canStartTutorial(rcPlane.id, 'cadetModel', 'town'));
-  showUnreleased(false);
   assert.ok(!canStartTutorial(rcPlane.id, 'whoop', 'town')); // wrong aircraft for track
   assert.ok(!canStartTutorial(rcPlane.id, 'cadet', 'marshfield')); // map not allowed yet
 

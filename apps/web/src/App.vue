@@ -14,7 +14,7 @@ import type { Quat, Vec3 } from '@f-light/core/math';
 import type { KeyBindings, KeyRates } from '@f-light/core/keys';
 import { layoutOf } from '@f-light/core/telemetry';
 import {
-  AIRCRAFT, CADET, createFlightModel, findAircraft, hasFlaps, isFlyable, type AircraftCategory, type AircraftSpec, type AirplaneLook,
+  AIRCRAFT, createFlightModel, findAircraft, hasFlaps, isFlyable, type AircraftCategory, type AircraftSpec, type AirplaneLook,
   spotKindOf, startViewOf, viewsOf,
 } from '@f-light/core/aircraft';
 import { findMap } from '@f-light/core/maps';
@@ -114,7 +114,7 @@ import { guardBackButton, pressEscape } from './platform/backButton';
 /** The aircraft was put somewhere (any reset): a race must not count gates across the jump. */
 let movedByReset = false;
 // The game rules live in core (session.ts); this file only shows them and feeds them input.
-const session = new FlightSession(findMap(undefined), createFlightModel({ model: 'airplane', spec: CADET }), () => {
+const session = new FlightSession(findMap(undefined), createFlightModel(findAircraft('cadet')!.flight!), () => {
   inputs.reset();
   movedByReset = true;
 });

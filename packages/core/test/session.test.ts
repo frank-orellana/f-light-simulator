@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CADET, WHOOP } from '../src/aircraft.ts';
+import { cadetSpec, WHOOP } from '../src/aircraft.ts';
 import { ComponentAirplane } from '../src/airplane.ts';
 import type { AssistLevel } from '../src/assist.ts';
 import type { AircraftState, FlightModel } from '../src/flightModel.ts';
@@ -14,6 +14,8 @@ import { touch } from '../src/world.ts';
 import { WorldGround } from '../src/worldTiles.ts';
 import { TOWN_AIRFIELD as map } from '../src/town.ts';
 import { CRASH_RESET, FlightSession, OUT_OF_SIGHT_RESET, OUTSIDE_RESET } from '../src/session.ts';
+
+const CADET = cadetSpec();
 
 /** Stays wherever the test puts it. */
 class Parked implements FlightModel {

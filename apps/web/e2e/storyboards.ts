@@ -62,7 +62,7 @@ async function playLesson(stage: Stage, lesson: string, vr: boolean) {
   await press(page, 'Training');
   await page.waitForTimeout(600);
   if (!(await press(page, lesson))) throw new Error(`No lesson called ${lesson}`);
-  const chip = { cadetModel: 'Cadet 140, new', kestrel: 'Kestrel' }[stage.aircraft];
+  const chip = { kestrel: 'Kestrel' }[stage.aircraft];
   if (chip && !(await press(page, chip))) throw new Error(`No aircraft called ${chip} in ${lesson}`);
   await page.waitForTimeout(400);
   await page.evaluate(() => document.querySelector<HTMLElement>('button.fly')?.click());

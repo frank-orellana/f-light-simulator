@@ -1,12 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ComponentAirplane, type AirplaneSpec } from '../src/airplane.ts';
-import { CADET, KESTREL, TOURER } from '../src/aircraft.ts';
+import { cadetSpec, KESTREL, TOURER } from '../src/aircraft.ts';
 import { NEUTRAL, type Controls } from '../src/input.ts';
 import { MAX_WATER_DEPTH, MIN_WATER_DEPTH, waterDepthAt, type WaterGrid } from '../src/map.ts';
 import { TOWN_AIRFIELD as TEST_FIELD } from '../src/town.ts';
 import { fromAxisAngle, rotate } from '../src/math.ts';
 import { fieldWorld, FLAT_WORLD, touch, type World } from '../src/world.ts';
+
+const CADET = cadetSpec();
 
 const run = (m: ComponentAirplane, c: Partial<Controls>, seconds: number, world: World = FLAT_WORLD) => {
   for (let i = 0; i < seconds * 240; i++) m.step({ ...NEUTRAL, ...c }, 1 / 240, world);

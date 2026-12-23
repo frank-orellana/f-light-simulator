@@ -186,8 +186,9 @@ they are.
 
 ### The Cadet proof (2026-12-22)
 
-`data/models/cadet.json`, drawn as today's model. Its spec passes all 14 of the Cadet's flight
-cases, which now run on both (`behaviour.test.ts`; sizes in `modelAircraft.test.ts`).
+`data/models/cadet.json`, drawn as the Blender model it replaced. Its spec passes all 14 of the
+Cadet's flight cases (`behaviour.test.ts`; sizes in `modelAircraft.test.ts`). "By hand" is the spec it
+replaced.
 
 | | By hand | Measured |
 |---|---|---|
@@ -209,8 +210,8 @@ cases, which now run on both (`behaviour.test.ts`; sizes in `modelAircraft.test.
 - **Dihedral:** drawn and flown at 7°, as today, to stand in for what a high wing adds. A model drawn
   with a real one's 4° would hold a bank less well until the flight model adds that itself.
 
-**In the game** (dev builds only, `UNRELEASED` in core `release.ts`): "Cadet 140, new", id
-`cadetModel`, beside the other, in free flight, races and the RC airplane lessons. In free flight, pause and pick the other to swap them in the air.
+**In the game** it is the Cadet 140, the only one since 2026-12-22, when Frank had flown both. Core
+`aircraft.ts` measures its spec when it is first asked for (`cadetSpec`).
 `pnpm models` writes `models/aircraft/cadet.glb` with the nodes and hinges of `airplane.py`'s models
 (`aileron_L`, `prop`, `wing_R_inner`, …; `glb.ts`), so the game moves both alike. For that:
 
@@ -219,9 +220,8 @@ cases, which now run on both (`behaviour.test.ts`; sizes in `modelAircraft.test.
   in front of the body it lies on. The menu picture is taken by Blender
   (`pnpm models cadet`).
 
-**Before switching:** Frank flies both. Then the old Cadet and its spec go, new aircraft start in the
-editor, and `airplane.py` goes once the Tourer has a model file. Not measured yet: V-tails,
-tailwheels, two wings, drones and helicopters.
+**Next:** new aircraft start in the editor, and `airplane.py` goes once the Tourer has a model file.
+Not measured yet: V-tails, tailwheels, two wings, drones and helicopters.
 
 ## Models inside models
 
@@ -288,6 +288,6 @@ building more.
 2. **The build** (done 2026-12-22): `pnpm models` writes their `.glb` files too, high and low, with textures.
 3. **Editor** (done 2026-12-22): open, pick, move, turn, resize, colour, undo, save.
 4. **Agent tools:** the MCP server, tried on a playground slide made by Frank and an agent together.
-5. **The Cadet proof** (done 2026-12-22, "Aircraft" above). Next: the switch.
+5. **The Cadet proof and the switch** (done 2026-12-22, "Aircraft" above).
    Importing outside models is done too ("Importing models").
 6. **More models:** swings, climbing frame, container, tunnel, ramp. Stickers and painting.

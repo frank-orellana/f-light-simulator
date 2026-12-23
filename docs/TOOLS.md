@@ -172,7 +172,7 @@ towards it and show; `--sun behind` hides most of them behind what casts them.
 `pnpm storyboard` plays "How to fly" on a screen and in VR (the emulated Quest), and the VR menus,
 and keeps a picture of each step, in about a minute. The page it prints (`index.html`, no server
 needed) steps through them: arrows, Space to play, C to compare with the run before. `--note "..."`
-names a run, `--view` opens the page only, `--aircraft cadetModel` flies the new Cadet.
+names a run, `--view` opens the page only, `--aircraft kestrel` flies the Kestrel.
 Runs go to `STORYBOARD_DIR`, else `D:\dev\flight-simulator\storyboards` on a computer with that
 folder (shared by the repo's copies), else `apps/web/.perf/storyboards`; about 6 MB each. `--keep 5`
 deletes all but the newest five, `--clear` all. After changing a lesson or VR, run it with a note so Frank

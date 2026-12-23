@@ -541,7 +541,6 @@ export const es: Messages = {
   categories: { airplane: 'Avión', helicopter: 'Helicóptero', drone: 'Dron' },
   aircraft: {
     cadet: { name: 'Cadet 140', description: 'Entrenador de ala alta. Estable y noble: el lugar para empezar.' },
-    cadetModel: { name: 'Cadet 140, nuevo', description: 'El Cadet hecho en el editor de modelos, que vuela con datos medidos en su forma. Para compararlo con el otro.' },
     kestrel: { name: 'Kestrel 160', description: 'Entrenador de ala baja más grande. Más pesado y tranquilo, con tasas suaves.' },
     tourer: { name: 'Tourer', description: 'Avioneta de ala alta de cuatro plazas, a escala real. Mucho más rápida: dale espacio.' },
     heliTrainer: { name: '450 Electric Sport', description: 'Helicóptero RC clase 450 sin flybar, con batería 3S: régimen del rotor gobernado y cola con bloqueo de rumbo. Primero, el estacionario.' },

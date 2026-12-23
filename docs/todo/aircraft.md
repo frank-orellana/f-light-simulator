@@ -99,8 +99,8 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
 ## Aircraft models
 - [ ] 3D models: `pnpm models` builds each airplane in Blender from its flight spec
       (apps/tools/asset-pipeline/models), to apps/web/public/models. Cadet done (high and low detail).
-      The Cadet is also a model file now, built with no Blender (MODELS.md, "Aircraft"; todo/maps.md,
-      Model files); once Frank switches it, new aircraft can start as model files. Next:
+      The Cadet is a model file now, built with no Blender (MODELS.md, "Aircraft"), with one file and no
+      low one yet; new aircraft can start as model files. Next:
       - [ ] The Kestrel.
       - [ ] Model detail in the graphics presets (low file on low).
       - [ ] The low file far away (distance LOD).

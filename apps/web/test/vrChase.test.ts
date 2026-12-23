@@ -8,7 +8,9 @@ import { NullEngine } from '@babylonjs/core/Engines/nullEngine.js';
 import { Quaternion } from '@babylonjs/core/Maths/math.vector.js';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
 import { Scene } from '@babylonjs/core/scene.js';
-import { CADET, findAircraft } from '@f-light/core/aircraft';
+import { cadetSpec, findAircraft } from '@f-light/core/aircraft';
+
+const CADET = cadetSpec();
 
 type Rig = { seat(node: TransformNode, view: 'chase', recentre: boolean, dt: number): number };
 

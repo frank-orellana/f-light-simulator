@@ -1,13 +1,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ComponentAirplane } from '../src/airplane.ts';
-import { CADET } from '../src/aircraft.ts';
+import { cadetSpec } from '../src/aircraft.ts';
 import { NEUTRAL, type Controls } from '../src/input.ts';
 import { treeShown, type Structure } from '../src/map.ts';
 import { TOWN_AIRFIELD as TEST_FIELD } from '../src/town.ts';
 import type { Vec3 } from '../src/math.ts';
 import { FlightSession } from '../src/session.ts';
 import { fieldWorld, insideStructure, touch, type World } from '../src/world.ts';
+
+const CADET = cadetSpec();
 
 const field = (...structures: Structure[]) => fieldWorld({ ...TEST_FIELD, structures });
 const box = (s: Partial<Structure>): Structure =>

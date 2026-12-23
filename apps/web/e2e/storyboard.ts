@@ -7,7 +7,7 @@
 //   pnpm storyboard --open                 opens the page after; alone with --view: only opens it
 //   pnpm storyboard --keep 5               deletes all but the 5 newest runs, and takes no pictures
 //   pnpm storyboard --clear                deletes every run
-// Options: --aircraft cadetModel (lessons), --size 1280x720, --dir folder (else STORYBOARD_DIR, else
+// Options: --aircraft kestrel (lessons), --size 1280x720, --dir folder (else STORYBOARD_DIR, else
 // D:\dev\flight-simulator\storyboards where that drive has the folder, else apps/web/.perf/storyboards).
 import { execFileSync, spawn } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';

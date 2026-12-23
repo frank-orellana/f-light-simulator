@@ -181,31 +181,6 @@ export const RACER: QuadSpec = {
   battery: { cells: 4, resistance: 0.03, capacity: 1300 },
 };
 
-/** Cadet 140: a high-wing trainer with a flat-bottom wing and a little dihedral. */
-export const CADET: AirplaneSpec = {
-  mass: 1.5,
-  spoilers: { lift: 0.32, drag: 0.065 }, // gradual sink for the trainer
-  wing: {
-    // 7° of dihedral: the real 4° plus what the high wing adds, so a bank holds hands-off.
-    span: 1.4, chord: 0.24, at: [0, 0.09, 0], dihedral: 0.12, airfoil: 'flatBottom',
-    aileron: { chord: 0.25, throw: 0.3 },
-  },
-  // The incidence sets the hands-off speed: about 45 km/h.
-  stabiliser: { span: 0.5, chord: 0.144, at: [0, 0.02, -0.6], incidence: 0.02, elevator: { chord: 0.4, throw: 0.3 } },
-  fin: { height: 0.22, chord: 0.144, at: [0, 0.07, -0.6], rudder: { chord: 0.45, throw: 0.45 } },
-  body: { length: 1, width: 0.14, height: 0.14 },
-  // A typical 3S trainer setup, 10x6 prop: about 11 N of static thrust at 9700 rpm. The mount
-  // angles, as on the kits: 2° of down thrust keeps a full-power climb steady, and under 1° of
-  // right thrust cancels what the slipstream leaves of the torque, so it flies straight hands
-  // off from 40% to 75% throttle.
-  motor: {
-    kv: 1000, resistance: 0.08, at: [0, 0, 0.5], prop: { diameter: 0.254, pitch: 0.152 },
-    downThrust: 0.035, rightThrust: 0.015,
-  },
-  battery: { cells: 3, capacity: 2200 },
-  gearHeight: 0.18,
-};
-
 /** Kestrel 160: a heavier low-wing trainer, semi-symmetric wing, 4S power. */
 export const KESTREL: AirplaneSpec = {
   mass: 2.2,
@@ -257,13 +232,15 @@ export const TOURER: AirplaneSpec = {
   mixer: { throttleToRoll: 0.026 },
 };
 
-/** The Cadet's flight data measured from its model file (docs/MODELS.md, "Aircraft"), when first asked for. */
+/** The Cadet's flight data, measured from its model file (docs/MODELS.md, "Aircraft") when first asked for. */
 let measuredCadet: { spec: AirplaneSpec; eye: Vec3 } | undefined;
-const cadetFromModel = () => {
+function cadet() {
   if (measuredCadet) return measuredCadet;
   const model = MODELS.find((m) => m.id === 'cadet')!;
   return measuredCadet = { spec: measureAirplane(model), eye: pilotEye(model)! };
-};
+}
+/** Cadet 140: a high-wing trainer with a flat-bottom wing and a little dihedral. */
+export const cadetSpec = (): AirplaneSpec => cadet().spec;
 
 /** A catalogue entry. Names and descriptions live in the locales under `aircraft.<id>`. */
 export interface AircraftSpec {
@@ -297,29 +274,13 @@ export const AIRCRAFT: AircraftSpec[] = [
   {
     id: 'cadet', category: 'airplane', scale: 'rc', span: 1.4, mass: 1.5,
     flight: {
-      model: 'airplane', spec: CADET,
-      look: {
-        model: 'cadet',
-        span: 1.4, length: 1, chord: 0.24, wingY: 0.09,
-        fuselage: [0.95, 0.95, 0.95], wing: [0.85, 0.1, 0.1], trim: [0.85, 0.1, 0.1],
-        // High wing: the pilot sits in the cabin under the wing, eyes just above the cowl.
-        cockpit: { eye: [0, 0.08, 0.02], width: 0.12 },
-        onboard: { eye: [0, 0.36, -0.3], pitchDown: 0.2, fov: 1.87 },
-        chase: { distance: 5, height: 1.6 },
-      },
-    },
-  },
-  {
-    // The same Cadet from its model file, to compare: dev builds only (release.ts). Its balance
-    // is 3 cm higher than the one above has it, so what is seen from it is as much lower.
-    id: 'cadetModel', category: 'airplane', scale: 'rc', span: 1.4, mass: 1.5, modes: ['freeflight', 'training', 'race'],
-    flight: {
-      model: 'airplane', get spec() { return cadetFromModel().spec; },
+      model: 'airplane', get spec() { return cadetSpec(); },
       look: {
         model: 'aircraft/cadet',
         span: 1.4, length: 1, chord: 0.24, wingY: 0.057,
         fuselage: [0.95, 0.95, 0.95], wing: [0.85, 0.1, 0.1], trim: [0.85, 0.1, 0.1],
-        cockpit: { get eye() { return cadetFromModel().eye; }, width: 0.12 },
+        // High wing: the pilot sits in the cabin under the wing, eyes just above the cowl.
+        cockpit: { get eye() { return cadet().eye; }, width: 0.12 },
         onboard: { eye: [0, 0.327, -0.3], pitchDown: 0.2, fov: 1.87 },
         chase: { distance: 5, height: 1.6 },
       },

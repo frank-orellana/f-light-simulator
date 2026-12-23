@@ -302,7 +302,7 @@
       "params": [
         { "name": "[storyboard ...]", "description": "Which to play: how-to-fly, how-to-fly-vr, vr-menus.", "default": "all", "example": "how-to-fly-vr" },
         { "name": "--note <text>", "description": "A few words shown with the run.", "example": "--note \"bigger text\"" },
-        { "name": "--aircraft <id>", "description": "Aircraft for the lessons (cadet, cadetModel, kestrel).", "default": "cadet" },
+        { "name": "--aircraft <id>", "description": "Aircraft for the lessons (cadet, kestrel).", "default": "cadet" },
         { "name": "--size <WxH>", "description": "Picture size in pixels.", "default": "1280x720" },
         { "name": "--dir <folder>", "description": "Where the runs are kept." },
         { "name": "--open", "description": "Opens the page when done." },
