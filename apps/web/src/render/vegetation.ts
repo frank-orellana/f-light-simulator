@@ -12,6 +12,7 @@
 // its own size (tiles.ts), small near, where trees cost most.
 // Per tree: its place, turn and size (the matrix), its leaves' colour (tint rgb, per season)
 // and its kind (tint w).
+// On High and Ultra the near trees and billboards sway in a breeze (Look.sway).
 // Only the billboards cast shadows: they are drawn in their tiles from the camera out, near
 // trees too. The camera sees all kinds' billboards in one mesh a tile (mergedBillboards: one
 // draw, not one per kind), the shadows a mesh per kind, made as before and never drawn by a camera. None takes the sun's shadows: the shadow of one level would fall on another in
@@ -235,7 +236,17 @@ interface Look {
   planes?: boolean;
   /** All kinds' billboards in one mesh (mergedBillboards): each tree's quads made from its kind's crops. */
   merged?: boolean;
+  /** Sways in the breeze (High and Ultra): every part of a tree alike, so they stay together. */
+  sway?: boolean;
 }
+
+/**
+ * The breeze the trees sway in, the way it blows (x east, z north): from the west-north-west,
+ * as the windsock drifts when calm (airfieldAids.ts). No session wind reaches the scenery yet.
+ */
+const BREEZE = [Math.sin(0.625 * Math.PI), Math.cos(0.625 * Math.PI)];
+/** The sway's clock wraps every this many seconds; its rates are whole multiples of 2π over it. */
+const SWAY_PERIOD = 100 * Math.PI;
 
 const vertexDefinitions = /* glsl */ `
 #ifdef TREE_LOOK
@@ -295,6 +306,18 @@ const worldVertex = /* glsl */ `
     up = dot(up, up) > 1e-6 ? normalize(up) : vec3(0.0, 0.0, 1.0);
     vec3 right = cross(view, up);
     worldPos.xyz += (right * treeCorner.x + up * treeCorner.y) * length(finalWorld[1].xyz);
+  }
+#endif
+#ifdef TREE_SWAY
+  {
+    // Bent downwind, the more the higher (as the square of the height in the tree), a little to
+    // and fro, and across; each tree in its own time, from its turn and size (not its place,
+    // which the floating origin moves).
+    float bend = clamp(positionUpdated.y, 0.0, 1.2);
+    bend *= bend * length(finalWorld[1].xyz);
+    float phase = 6.2832 * fract(sin(dot(vec3(finalWorld[0].x, finalWorld[0].z, finalWorld[2].x), vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+    vec3 down = vec3(treeWind.x, 0.0, treeWind.y), across = vec3(-treeWind.y, 0.0, treeWind.x);
+    worldPos.xyz += bend * (down * (0.006 + 0.004 * sin(1.1 * treeWind.z + phase)) + across * (0.0015 * sin(2.7 * treeWind.z + 1.7 * phase)));
   }
 #endif
 #ifdef TREE_IMPOSTOR
@@ -435,7 +458,7 @@ class TreeLook extends MaterialPluginBase {
   constructor(material: Material, private readonly trees: Pick<Trees, 'info' | 'impostor' | 'impostorNormal'>, private readonly look: Look) {
     super(material, 'TreeLook', 220, {
       TREE_LOOK: false, TREE_LEAVES: false, TREE_COVER: false, TREE_IMPOSTOR: false, TREE_FACING: false, TREE_THROUGH: false, TREE_PLANES: false,
-      TREE_MERGED: false, TREE_SIDES: 0, TREE_COLS: 0, TREE_HALF: 0,
+      TREE_MERGED: false, TREE_SIDES: 0, TREE_COLS: 0, TREE_HALF: 0, TREE_SWAY: false,
     });
     this._enable(true);
   }
@@ -457,6 +480,7 @@ class TreeLook extends MaterialPluginBase {
     defines.TREE_THROUGH = !!this.look.through;
     defines.TREE_PLANES = !!this.look.planes;
     defines.TREE_MERGED = !!this.look.merged;
+    defines.TREE_SWAY = !!this.look.sway;
     const { sides, tops } = this.trees.info;
     defines.TREE_SIDES = sides;
     defines.TREE_COLS = sides + (tops ? 1 : 0);
@@ -480,6 +504,7 @@ uniform vec3 treeSunColour;
 uniform vec3 treeSky;
 uniform vec3 treeGround;
 uniform vec4 treeCrops[${KINDS.length}];
+uniform vec4 treeWind;
 #ifdef TREE_MERGED
 uniform vec4 treeBillboards[${this.billboardsSize}];
 #endif
@@ -490,6 +515,7 @@ uniform vec4 treeBillboards[${this.billboardsSize}];
         { name: 'treeSun', size: 4, type: 'vec4' }, { name: 'treeSunColour', size: 3, type: 'vec3' },
         { name: 'treeSky', size: 3, type: 'vec3' }, { name: 'treeGround', size: 3, type: 'vec3' },
         { name: 'treeCrops', size: 4, type: 'vec4', arraySize: KINDS.length },
+        { name: 'treeWind', size: 4, type: 'vec4' },
         ...this.look.merged ? [{ name: 'treeBillboards', size: 4, type: 'vec4', arraySize: this.billboardsSize }] : [],
       ],
       vertex: declarations,
@@ -508,6 +534,7 @@ uniform vec4 treeBillboards[${this.billboardsSize}];
     light('treeSunColour', sun.diffuse, sun.intensity);
     light('treeSky', sky.diffuse, sky.intensity);
     light('treeGround', sky.groundColor, sky.intensity);
+    if (this.look.sway) ubo.updateFloat4('treeWind', BREEZE[0], BREEZE[1], (performance.now() / 1000) % SWAY_PERIOD, 0);
     if (this.look.merged) {
       const { kinds, sides, crops, tops } = this.trees.info;
       ubo.updateFloatArray('treeBillboards', this.billboardCrops ??= new Float32Array(kinds.flatMap((_, k) => [
@@ -556,11 +583,11 @@ uniform vec4 treeBillboards[${this.billboardsSize}];
  * the camera), the billboards (the impostors reach as far as the trees do); and whether near
  * trees have a core. Each fades into the next over the last BAND of its reach.
  */
-const LEVELS: Record<SceneryDetail, { near: number; billboards: number; quads: number; core: boolean }> = {
-  low: { near: 0, billboards: 200, quads: 3, core: false },
-  medium: { near: 100, billboards: 500, quads: 6, core: false },
-  high: { near: 150, billboards: 600, quads: 6, core: true },
-  ultra: { near: 300, billboards: 1200, quads: 6, core: true },
+const LEVELS: Record<SceneryDetail, { near: number; billboards: number; quads: number; core: boolean; sway: boolean }> = {
+  low: { near: 0, billboards: 200, quads: 3, core: false, sway: false },
+  medium: { near: 100, billboards: 500, quads: 6, core: false, sway: false },
+  high: { near: 150, billboards: 600, quads: 6, core: true, sway: true },
+  ultra: { near: 300, billboards: 1200, quads: 6, core: true, sway: true },
 };
 /** A set to compare (dev/treeSet.ts) has no models, and a roof, with which 3 billboards look like 6. */
 const levelsOf = (scenery: SceneryDetail) => ({ ...LEVELS[scenery], ...(treeFolder() !== 'trees' && { near: 0, quads: 3, core: false }) });
@@ -753,14 +780,15 @@ export function createWorldTreeCasters(scene: Scene, impostors: TreeImpostors) {
   };
 }
 
-export function treeMeshes(scene: Scene, trees: Trees, quads = trees.info.sides): TreeMeshes {
+/** sway: the trees cameras draw sway in the breeze (Look.sway); the shadows' stand still. */
+export function treeMeshes(scene: Scene, trees: Trees, quads = trees.info.sides, sway = false): TreeMeshes {
   const { kinds, crops, radius, tops } = trees.info;
-  const bark = trees.near && treeMaterial(scene, 'treeBark', trees, trees.near.bark, { leaves: 'none' });
+  const bark = trees.near && treeMaterial(scene, 'treeBark', trees, trees.near.bark, { leaves: 'none', sway });
   if (bark && trees.near) bark.bumpTexture = trees.near.barkNormal;
-  const leaves = trees.near && treeMaterial(scene, 'treeClusters', trees, trees.near.sprigs, { leaves: 'all', facing: true, through: 0.9 });
-  const core = trees.crowns && treeMaterial(scene, 'treeCores', trees, trees.crowns, { leaves: 'all' });
+  const leaves = trees.near && treeMaterial(scene, 'treeClusters', trees, trees.near.sprigs, { leaves: 'all', facing: true, through: 0.9, sway });
+  const core = trees.crowns && treeMaterial(scene, 'treeCores', trees, trees.crowns, { leaves: 'all', sway });
   const billboard = treeMaterial(scene, 'treeBillboardKinds', trees, trees.billboards, { leaves: 'cover', planes: !!tops });
-  const merged = treeMaterial(scene, 'treeBillboards', trees, trees.billboards, { leaves: 'cover', planes: !!tops, merged: true });
+  const merged = treeMaterial(scene, 'treeBillboards', trees, trees.billboards, { leaves: 'cover', planes: !!tops, merged: true, sway });
   const mesh = (name: string, data: VertexData, material: Material) => {
     const m = new Mesh(name, scene);
     data.applyToMesh(m);
@@ -816,8 +844,8 @@ export interface Planted {
  * drawn near only (add's near), in tiles of their own.
  */
 export function planter(scene: Scene, trees: Trees, scenery: SceneryDetail, reach: number, split: boolean) {
-  const { near: end0, billboards: end1, quads, core } = levelsOf(scenery);
-  const meshes = treeMeshes(scene, trees, quads);
+  const { near: end0, billboards: end1, quads, core, sway } = levelsOf(scenery);
+  const meshes = treeMeshes(scene, trees, quads, sway);
   const nearMeshes = [meshes.trunks, meshes.clusters, ...core ? [meshes.cores] : []];
   const materials = (list: Mesh[][]) => [...new Set(list.flat().map((m) => m.material!))];
   if (end0) for (const m of materials(nearMeshes)) fadeWithDistance(m, end0 * (1 - BAND), end0);
