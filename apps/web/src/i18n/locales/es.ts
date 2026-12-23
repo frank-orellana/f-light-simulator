@@ -604,7 +604,7 @@ export const es: Messages = {
   assistSwitchBadge: 'Interruptor',
   assistSwitchNote: 'Tu control tiene un interruptor de modo de vuelo: al moverlo en vuelo elige Entrenador, Sport o Acro en lugar del nivel elegido aquí, hasta que elijas uno aquí de nuevo.',
   assists: {
-    easy: { name: 'Fácil', description: 'Para niños y primeros vuelos. Límites suaves, se nivela sola y evita la pérdida; un dron además mantiene la altura.' },
+    easy: { name: 'Fácil', description: 'Para niños y primeros vuelos. Límites suaves, se nivela sola y evita la pérdida; un dron además mantiene la altura y un avión, la velocidad.' },
     trainer: { name: 'Entrenador', description: 'Los sticks la inclinan, nunca demasiado; al soltar se nivela. El acelerador es tuyo.' },
     sport: { name: 'Sport', description: 'Se nivela como Entrenador cerca del centro; con stick a fondo da vueltas y flips.' },
     acro: { name: 'Acro', description: 'Sin ayudas: los sticks fijan la velocidad de giro. Al soltar mantiene su actitud.' },

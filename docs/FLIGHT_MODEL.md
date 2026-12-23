@@ -208,7 +208,8 @@ Both implement `FlightModel`, use the same spawn helpers, resolve contacts throu
 
   A bound flight-mode switch picks trainer, sport or acro, as on a real quad. Airplanes fly the
   same levels through `stabiliser.ts`, like an RC gyro receiver. Easy and trainer are angle
-  mode with a coordinated rudder; sport is horizon; acro passes the sticks through. Its gains
+  mode with a coordinated rudder, easy with an auto throttle that holds the speed the throttle
+  was left at; sport is horizon; acro passes the sticks through. Its gains
   scale with airspeed over span, and it never pulls the wing into a stall.
 - **Helicopter** (`helicopter.ts`): both the electric and piston trainers have a single
   main rotor with cyclic and collective, a geared tail rotor and skid contacts. Rotor

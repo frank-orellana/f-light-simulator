@@ -619,7 +619,7 @@ export const en = {
   assistSwitchBadge: 'Switch',
   assistSwitchNote: 'Your controller has a flight mode switch: moving it in flight picks Trainer, Sport or Acro instead of the level chosen here, until you pick one here again.',
   assists: {
-    easy: { name: 'Easy', description: 'For kids and first flights. Gentle limits, levels itself, keeps out of a stall; a drone also holds its height.' },
+    easy: { name: 'Easy', description: 'For kids and first flights. Gentle limits, levels itself, keeps out of a stall; a drone also holds its height, an airplane its speed.' },
     trainer: { name: 'Trainer', description: 'Sticks tilt it, never too far; let go and it levels. The throttle is yours.' },
     sport: { name: 'Sport', description: 'Levels like Trainer near the centre; full stick flips and rolls.' },
     acro: { name: 'Acro', description: 'No help: sticks set how fast it turns. Let go and it holds its attitude.' },

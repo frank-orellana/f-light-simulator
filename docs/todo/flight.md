@@ -15,7 +15,6 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
         only). Open: whether Realistic should pick one, and the windsock showing it
         (`render/airfieldAids.ts` takes a wind, `scene.ts` passes none).
 - [ ] Assist follow-ups:
-      - [ ] An airplane's easy level could also hold speed (auto throttle).
       - [ ] Tune the levels with real pilots (easy's dive limit near the ground, 15 m to 3 m,
         included).
 - [ ] Phone as a controller: a page or app on the same network that controls the PC session
