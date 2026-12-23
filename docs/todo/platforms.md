@@ -22,29 +22,25 @@ platforms it affects. Sound and full screen on the keyboard are in [Screen and s
 
 - [ ] Full screen in the apps: hide the system bars (Android immersive mode, the iOS status bar).
       The Full screen button stays hidden on iPhone (`canFullscreen`). *Android and iOS apps.*
-- [ ] Turning the screen: `screen.orientation.lock` works only in full screen in Android browsers
-      and never on iPhone. The apps need a plugin, or a fixed orientation in their settings.
-      *Android and iOS apps.*
+- [ ] Turning the screen in the iOS app (none yet): `screen.orientation.lock` never works on
+      iPhone; give it a plugin like the Android app's (`ScreenTurnPlugin.java`), or a fixed
+      orientation in its settings. *iOS app.*
 - [ ] Hidden window in Electron: with background throttling off, `document.hidden` stays false, so
       the game keeps drawing while minimised, and the frame report and telemetry sent on
       `visibilitychange` wait until quit. Send hidden and shown from the preload API and treat them
       as `document.hidden` (keep reading the controllers). *Electron.*
-- [ ] Back from the background on a phone: the page stops, and the flight carries on from where it
-      was (App.vue cuts the long frame). Open the menu over the paused flight on return instead
-      (`visibilitychange`; Capacitor's `pause` and `resume`). *Phones, tablets, apps, Quest.*
-- [ ] Keep the screen on while flying with a controller and no touches: the Screen Wake Lock API in
-      browsers (only the benchmark uses it now), a keep-awake plugin in the apps. Electron keeps
-      the display awake while the game has focus (DONE.md). *Phones, tablets, apps.*
+- [ ] Keep the screen on in the apps while flying with a controller: the game asks for the Screen
+      Wake Lock (`platform/wakeLock.ts`, browsers done). Check that Android's WebView keeps the
+      screen on with it (the kPad, 2+ minutes with a gamepad), else the app's own plugin sets
+      `FLAG_KEEP_SCREEN_ON` while flying. *Android and iOS apps.*
 - [ ] Saving a file (controller file, account data export; `<a download>` with a blob URL):
       Android's WebView ignores it, so use Capacitor's Filesystem and Share in the apps. Check the
       save dialog in Electron and downloads on Quest and iOS Safari. *Apps, Electron, Quest, iOS.*
 - [ ] Opening a file (controller import, `<input type="file">`): check the picker in the Android
       and iOS apps, Electron and Quest. *Apps, Electron, Quest.*
-- [ ] Saves in `localStorage` (profile, settings, OSD layout): Safari clears them after 7 days
-      without a visit for a site not on the Home Screen, and iOS can clear an app's WebView
-      storage. Ask for persistent storage (`navigator.storage.persist`), and in the apps keep the
-      profile with Capacitor Preferences. Profile sync only helps signed-in players. *iOS Safari,
-      iOS app, other browsers.*
+- [ ] Saves in the apps: iOS can clear an app's WebView storage, so keep the profile with
+      Capacitor Preferences there (browsers ask for persistent storage after a flight,
+      `platform/storage.ts`, done). Profile sync only helps signed-in players. *iOS app.*
 - [ ] Links out (the setup guide, recommended controllers, privacy policy): open them with
       Capacitor's Browser plugin in the apps. Electron opens https links in the system browser
       (DONE.md). *Apps.*
@@ -134,8 +130,9 @@ before building further.
 
 ## Quest and other platforms
 
-- [ ] Prepare a hosted HTTPS PWA with manifest, stable ID, scope, launch URL and icons.
-      Test windowed launch, cache updates and offline behavior on Quest 3.
+- [ ] Host the PWA over HTTPS (Frank; the manifest has its stable id, scope, launch URL and icons:
+      `apps/web/public/site.webmanifest`). Test windowed launch, cache updates and offline
+      behavior on Quest 3.
 - [ ] Decide whether to offer a free windowed site and a paid direct-to-VR store app.
       Verify upfront pricing eligibility and purchase validation for hosted content
       before committing. A launch URL or debug flag cannot prove ownership.
