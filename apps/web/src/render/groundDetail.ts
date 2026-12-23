@@ -1,0 +1,142 @@
+// The ground close up: grass blades, dirt and pebbles, the stones in asphalt and concrete. One
+// small picture that repeats (public/ground/detail.png, drawn by asset-pipeline's
+// models/ground.ts: a pattern in each colour channel, how light or dark the ground is there)
+// over the colour the ground has anyway, a photo's or a plain one. Its mean is one half, so far
+// away, where its mipmaps average it out, it changes nothing and cannot shimmer. Made-up ground
+// also gets broad patches of drier grass and bare dirt, and dirt on its steep sides.
+// The aerial photos' own shader (groundMaterial.ts) uses the same patterns.
+import { MaterialPluginBase } from '@babylonjs/core/Materials/materialPluginBase';
+import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import { Texture } from '@babylonjs/core/Materials/Textures/texture';
+import type { UniformBuffer } from '@babylonjs/core/Materials/uniformBuffer';
+import type { Scene } from '@babylonjs/core/scene';
+import type { SceneryDetail } from '@f-light/core/settings';
+
+const FILE = 'ground/detail.png';
+
+const textures = new WeakMap<Scene, Texture>();
+/** The scene's one copy, kept as long as the scene: every field uses it. */
+export function detailTexture(scene: Scene, scenery: SceneryDetail): Texture {
+  let texture = textures.get(scene);
+  if (!texture) {
+    texture = new Texture(FILE, scene);
+    textures.set(scene, texture);
+  }
+  // Seen at a slant nearly always. Cheap GPUs pay for each step (docs/PERFORMANCE.md).
+  texture.anisotropicFilteringLevel = scenery === 'low' ? 1 : 8;
+  return texture;
+}
+
+/** What the shaders share. at: metres on the map; detailOn: 1 once the picture has loaded; DETAIL_LEAN: on Low, the picture is read less. */
+export const DETAIL_SHADER = /* glsl */ `
+// The three patterns, -0.5..0.5: grass, dirt, paving. size: metres the picture covers.
+// Each size is turned its own way, so where one repeats another does not.
+vec3 groundPattern(vec2 at, float size, float blur) {
+  float turn = size * 1.7;
+  float c = cos(turn), s = sin(turn);
+  return (texture2D(groundDetail, vec2(at.x * c - at.y * s, at.x * s + at.y * c) / size, blur).rgb - 0.5) * detailOn;
+}
+// A photo's ground: the pattern its colour suggests, green or tan grass, brown dirt, grey paving.
+vec3 detailedPhoto(vec3 colour, vec2 at, float amount) {
+  float most = max(colour.r, max(colour.g, colour.b)), least = min(colour.r, min(colour.g, colour.b));
+  float grey = 1.0 - smoothstep(0.05, 0.14, (most - least) / max(most, 0.05));
+  float grass = smoothstep(-0.16, 0.02, colour.g - colour.r);
+  vec3 near = groundPattern(at, 2.6, 0.0);
+#ifdef DETAIL_LEAN
+  vec3 broad = vec3(0.0);
+#else
+  vec3 broad = groundPattern(at, 11.0, 0.5);
+#endif
+  float close = mix(mix(near.g, near.r, grass), near.b * 0.6, grey);
+  return colour * (1.0 + (close * 0.8 + (broad.g + broad.r) * 0.25 * (1.0 - grey)) * amount);
+}
+`;
+
+type Kind = 'grass' | 'paving';
+
+class GroundDetail extends MaterialPluginBase {
+  constructor(material: StandardMaterial, private readonly texture: Texture, private readonly kind: Kind, private readonly strength: number, private readonly lean: boolean) {
+    super(material, 'GroundDetail', 205, { GROUND_DETAIL: false, GROUND_GRASS: false, DETAIL_LEAN: false });
+    this._enable(true);
+  }
+
+  override getClassName() { return 'GroundDetail'; }
+  override prepareDefines(defines: Record<string, unknown>) {
+    defines.GROUND_DETAIL = true;
+    defines.GROUND_GRASS = this.kind === 'grass';
+    defines.DETAIL_LEAN = this.lean;
+  }
+  override getSamplers(samplers: string[]) { samplers.push('groundDetail'); }
+  override getUniforms() {
+    return {
+      ubo: [
+        { name: 'detailOrigin', size: 3, type: 'vec3' },
+        { name: 'detailOn', size: 1, type: 'float' },
+        { name: 'detailStrength', size: 1, type: 'float' },
+      ],
+      fragment: `#ifdef GROUND_DETAIL
+uniform vec3 detailOrigin;
+uniform float detailOn;
+uniform float detailStrength;
+#endif`,
+    };
+  }
+  override bindForSubMesh(ubo: UniformBuffer, scene: Scene) {
+    ubo.updateVector3('detailOrigin', scene.floatingOriginOffset);
+    ubo.updateFloat('detailOn', this.texture.isReady() ? 1 : 0);
+    ubo.updateFloat('detailStrength', this.strength);
+    ubo.setTexture('groundDetail', this.texture);
+  }
+  override getCustomCode(shaderType: string): Record<string, string> | null {
+    if (shaderType !== 'fragment') return null;
+    return {
+      CUSTOM_FRAGMENT_DEFINITIONS: `
+#ifdef GROUND_DETAIL
+uniform sampler2D groundDetail;
+${DETAIL_SHADER}
+vec3 detailedGrass(vec3 colour, vec2 at, float steep) {
+  vec3 near = groundPattern(at, 2.6, 0.0);
+#ifdef DETAIL_LEAN
+  vec3 broad = vec3(0.0);
+  float patches = groundPattern(at, 230.0, 2.0).g * 1.4;
+#else
+  vec3 broad = groundPattern(at, 13.0, 0.5);
+  float patches = groundPattern(at, 170.0, 2.0).g + groundPattern(at, 610.0, 2.0).g;
+#endif
+  float dry = smoothstep(-0.1, 0.45, patches + broad.g * 0.3);
+  vec3 grass = mix(colour, vec3(0.42, 0.45, 0.2), 0.12 + dry * 0.48 * detailOn) * (1.0 + near.r * 0.95 + broad.r * 0.45);
+  float bare = max(smoothstep(0.5, 0.62, patches + broad.g * 0.35 + near.g * 0.2),
+    smoothstep(0.045, 0.075, steep + (broad.g + near.g) * 0.02));
+  vec3 dirt = vec3(0.36, 0.32, 0.22) * (1.0 + near.g * 0.8 + broad.g * 0.5);
+  return mix(grass, dirt, bare * detailOn);
+}
+vec3 detailedPaving(vec3 colour, vec2 at) {
+  float stones = groundPattern(at, 1.6, 0.0).b * 0.6;
+#ifndef DETAIL_LEAN
+  stones += groundPattern(at, 70.0, 3.0).r * 0.6; // wear
+#endif
+  return colour * (1.0 + stones * detailStrength);
+}
+#endif`,
+      // Shader positions are relative to the floating origin (scene.ts); the ground is not.
+      // A slab's sides would show the pattern as streaks: they stay plain.
+      CUSTOM_FRAGMENT_UPDATE_DIFFUSE: `
+#ifdef GROUND_DETAIL
+  {
+    vec2 at = vPositionW.xz + detailOrigin.xz;
+#ifdef GROUND_GRASS
+    diffuseColor = detailedGrass(diffuseColor, at, 1.0 - normalW.y);
+#else
+    if (normalW.y > 0.5) diffuseColor = detailedPaving(diffuseColor, at);
+#endif
+  }
+#endif`,
+    };
+  }
+}
+
+/** Gives a plain material the ground's detail. strength: of paving, 1 for asphalt. */
+export function detailGround(material: StandardMaterial, scenery: SceneryDetail, kind: Kind, strength = 1) {
+  material.unfreeze(); // the floating origin moves
+  new GroundDetail(material, detailTexture(material.getScene(), scenery), kind, strength, scenery === 'low');
+}

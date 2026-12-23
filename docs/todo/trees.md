@@ -52,4 +52,3 @@ The plan is TREES.md; steps in its order.
       - [ ] On the world tiles (`worldTiles` `z/x/y` grid, per-tile local origins for float32
         precision): impostors only, sparser, driven by land cover.
 - [ ] Bushes and hedgerows near POIs *(maybe)*.
-- [ ] Grass as ground texture detail only.

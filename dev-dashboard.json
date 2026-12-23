@@ -594,6 +594,11 @@
       "details": "Requires Blender installed and on PATH.",
       "category": "assets",
       "runnable": true
+    },
+    "ground": {
+      "summary": "Draws the ground's close-up detail picture: grass, dirt and paving (public/ground/detail.png).",
+      "category": "assets",
+      "runnable": true
     }
   }
 }

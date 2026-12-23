@@ -1,6 +1,6 @@
 // The ground's look on maps with aerial photos (FieldMap.imagery): each photo covers a square,
-// the sharper ones drawn over the wider; beyond them, plain grass. Close to the camera a fine
-// grain is added, finer than any photo: the eye judges height by it. One material for the
+// the sharper ones drawn over the wider; beyond them, plain grass. Close to the camera the
+// ground's own detail is added (groundDetail.ts), finer than any photo: the eye judges height by it. One material for the
 // whole ground (and runway tops), picked by world position, so it is one draw call and the
 // photos line up across meshes. Ground at sea level is sea, as on the world's terrain
 // (worldTerrain.ts). A standard material whose colour comes from a plugin, so the
@@ -14,6 +14,8 @@ import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Vector3, Vector4 } from '@babylonjs/core/Maths/math.vector';
 import type { Scene } from '@babylonjs/core/scene';
 import type { GroundImage, WaterGrid } from '@f-light/core/map';
+import type { SceneryDetail } from '@f-light/core/settings';
+import { DETAIL_SHADER, detailTexture } from './groundDetail';
 
 /** The ground's colours beyond the photos, here and on the world's terrain. */
 export const GRASS = new Color3(0.25, 0.45, 0.2);
@@ -37,6 +39,7 @@ const definitions = /* glsl */ `
 uniform sampler2D photo0;
 uniform sampler2D photo1;
 uniform sampler2D photo2;
+uniform sampler2D groundDetail;
 #ifdef WORLD_BASE
 uniform sampler2D worldBase;
 #endif
@@ -44,6 +47,7 @@ uniform sampler2D worldBase;
 uniform sampler2D waterTex;
 #endif
 
+${DETAIL_SHADER}
 float coverage(vec4 s, vec2 at) {
   vec2 d = s.z - abs(at - s.xy);
   return clamp(min(d.x, d.y) / s.w, 0.0, 1.0);
@@ -147,12 +151,11 @@ vec3 groundColour(vec3 world, vec3 eye) {
   colour = photoLayer(colour, photo2, square2, world.xz, top);
 #endif
   float wet = waterMask(world);
-  // Grain at 0.3 m and 1.5 m, gone by 120 m away (where it would only shimmer) and off water.
-  float near = (1.0 - smoothstep(30.0, 120.0, distance(eye, world))) * (1.0 - wet);
-  if (near > 0.0) {
-    float grain = groundNoise(world.xz * 3.3) * 0.6 + groundNoise(world.xz * 0.7) * 0.4;
-    colour *= 1.0 + (grain - 0.5) * 0.35 * near;
-  }
+  // Not on the skirts between pieces of terrain (terrain.ts): seen through a joint, upright, they
+  // would show the pattern sharp among its averaged neighbours, as a dotted line.
+  vec3 face = cross(dFdx(world), dFdy(world));
+  float level = step(0.2 * length(face), abs(face.y));
+  colour = detailedPhoto(colour, world.xz, (1.0 - wet) * level);
   if (wet > 0.01) colour = shadeWater(colour, world, eye, wet);
   return colour;
 }
@@ -171,11 +174,13 @@ class PhotoGround extends MaterialPluginBase {
     // The sea's colour, and the sea's height in the map's frame (ground there is sea).
     private readonly sea: Vector4,
     private readonly sun: Vector3,
+    private readonly detail: Texture,
+    private readonly lean: boolean,
     private readonly worldBase?: WorldBaseTexture,
     private readonly waterTex?: RawTexture,
     private readonly waterReach = 0,
   ) {
-    super(material, 'PhotoGround', 200, { PHOTO_GROUND: false, WORLD_BASE: false, TILE_WINDOWS: false, WATER_MASK: false });
+    super(material, 'PhotoGround', 200, { PHOTO_GROUND: false, WORLD_BASE: false, TILE_WINDOWS: false, WATER_MASK: false, DETAIL_LEAN: false });
     this._enable(true);
   }
 
@@ -186,9 +191,10 @@ class PhotoGround extends MaterialPluginBase {
     defines.TILE_WINDOWS = !!this.worldBase?.windows.length;
     defines.WORLD_BASE = !!this.worldBase;
     defines.WATER_MASK = !!this.waterTex;
+    defines.DETAIL_LEAN = this.lean;
   }
   override getSamplers(samplers: string[]) {
-    samplers.push('photo0', 'photo1', 'photo2');
+    samplers.push('photo0', 'photo1', 'photo2', 'groundDetail');
     if (this.worldBase) samplers.push('worldBase');
     if (this.waterTex) samplers.push('waterTex');
   }
@@ -205,6 +211,7 @@ class PhotoGround extends MaterialPluginBase {
         { name: 'waterSun', size: 3, type: 'vec3' },
         { name: 'waterReach', size: 1, type: 'float' },
         { name: 'waterTime', size: 1, type: 'float' },
+        { name: 'detailOn', size: 1, type: 'float' },
       ],
       fragment: `#ifdef PHOTO_GROUND
 uniform vec4 square0;
@@ -217,6 +224,7 @@ uniform float worldReach;
 uniform vec3 waterSun;
 uniform float waterReach;
 uniform float waterTime;
+uniform float detailOn;
 #endif`,
     };
   }
@@ -236,6 +244,8 @@ uniform float waterTime;
     ubo.updateVector3('waterSun', this.sun);
     ubo.updateFloat('waterReach', this.waterReach);
     ubo.updateFloat('waterTime', (performance.now() * 0.001) % 3600);
+    ubo.updateFloat('detailOn', this.detail.isReady() ? 1 : 0);
+    ubo.setTexture('groundDetail', this.detail);
     if (this.waterTex) ubo.setTexture('waterTex', this.waterTex);
     if (this.worldBase) {
       ubo.setTexture('worldBase', this.worldBase.texture);
@@ -301,6 +311,7 @@ function waterMaskTexture(scene: Scene, grid: WaterGrid): RawTexture {
 export function groundMaterial(
   scene: Scene,
   images: readonly GroundImage[],
+  scenery: SceneryDetail,
   grass: Color3,
   seaLevel = -Infinity,
   worldBase?: WorldBaseTexture,
@@ -342,6 +353,8 @@ export function groundMaterial(
     grass,
     new Vector4(SEA.r, SEA.g, SEA.b, Math.max(-1e9, seaLevel)),
     new Vector3(sunDir[0], sunDir[1], sunDir[2]).normalize(),
+    detailTexture(scene, scenery),
+    scenery === 'low',
     worldBase,
     waterTex,
     water?.reach ?? 0,

@@ -20,6 +20,7 @@ import { decodeTerrain } from '@f-light/core/terrain';
 import { reportMissing } from '../platform/errors';
 import type { Season, SceneryDetail } from '@f-light/core/settings';
 import { fadeWithDistance } from './distanceFade';
+import { detailGround } from './groundDetail';
 import { GRASS, groundMaterial, type WorldBaseTexture } from './groundMaterial';
 import { DEFAULT_LATITUDE, noonSun } from '@f-light/core/sun';
 import { receiveShade, type Casters } from './sceneryShade';
@@ -367,6 +368,9 @@ function groundMesh(scene: Scene, map: FieldMap): Mesh {
   return mesh;
 }
 
+/** The paving's paints, and how strongly its stones show: asphalt's more than smooth concrete's. */
+const PAVED: Partial<Record<string, number>> = { asphalt: 1, 'kart-asphalt': 1.2, concrete: 0.45, path: 0.5 };
+
 /** Builds the map's scenery, with this much detail, its trees coloured for the season. */
 export function buildField(
   scene: Scene,
@@ -382,7 +386,7 @@ export function buildField(
 
   const photo = map.imagery?.length || worldBase
     ? groundMaterial(
-      scene, map.imagery ?? [], GRASS, map.origin ? -map.origin.elevation : -Infinity, worldBase,
+      scene, map.imagery ?? [], scenery, GRASS, map.origin ? -map.origin.elevation : -Infinity, worldBase,
       map.water, noonSun(map.origin?.lat ?? DEFAULT_LATITUDE, season),
     )
     : undefined;
@@ -391,7 +395,7 @@ export function buildField(
     g.unfreeze();
     g.zOffset = 2.5;
     g.zOffsetUnits = 36;
-    g.freeze();
+    detailGround(g, scenery, 'grass');
     return g;
   })();
   let fallbackGround: Mesh | undefined;
@@ -454,6 +458,10 @@ export function buildField(
   for (const mesh of meshes) {
     mesh.freezeWorldMatrix();
     mesh.receiveShadows = true;
+  }
+  for (const material of new Set(meshes.map((m) => m.material))) {
+    const strength = PAVED[material?.name ?? ''];
+    if (strength) detailGround(material as StandardMaterial, scenery, 'paving', strength);
   }
   const casting = new Set(builtStructures.buildings.map((m) => m.material));
   for (const material of new Set(meshes.map((m) => m.material))) receiveShade(material as StandardMaterial, casting.has(material));

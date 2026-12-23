@@ -90,3 +90,15 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
             tunes them after flying them.
 - [ ] Test field: more reference objects (buildings, hangar; the town airfield has a windsock) once textures and
       models are in; measure each with the `performance` reports.
+
+## Ground close up
+
+Grass, dirt and paving show close up (2026-12-23, `render/groundDetail.ts`): one picture, a pattern
+per colour channel, over the colour the ground has anyway. Suggested next, in this order:
+- [ ] Measure it on the Blackview, the S21 and the Quest 3. Drawn by the processor, Low's ground view costs 7% more.
+- [ ] Paint surfaces in the track builder (dirt, gravel, worn grass, mud) as polygons saved with the map,
+      and let the wheels feel them: the ground is one kind of surface everywhere but on structures.
+- [ ] Real places: choose the pattern by the land cover geodata has, not by the photo's colour. The streamed
+      world tiles (`worldTerrain.ts`) and the painted runways (`runwayOverlay.ts`) have no detail yet.
+- [ ] High and Ultra: relief that catches the sun (a normal map).
+- [ ] Ultra: a ring of real grass blades round the RC pilot (TREES.md). Last: it costs most for what it shows.
