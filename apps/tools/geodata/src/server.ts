@@ -241,6 +241,8 @@ interface BatchBuildJob {
 }
 
 let ACTIVE_BATCH: BatchBuildJob | null = null;
+/** How a batch names a place: its airport code, or its slug (a field or a nature place has none). */
+const codeOf = (p: { icao: string | null; slug: string }) => p.icao ?? p.slug;
 let ACTIVE_BATCH_PROC: ChildProcess | null = null;
 let BATCH_CANCEL = false;
 
@@ -280,8 +282,8 @@ async function startBatchBuild(input: {
     total: targets.length,
     stage: `Queued ${targets.length} place(s)…`,
     startedAt: new Date().toISOString(),
-    results: targets.map((p) => ({ slug: p.slug, icao: p.icao!, name: p.name, status: 'pending' })),
-    log: [`Batch build (${mode}): ${targets.map((p) => p.icao).join(', ')}`],
+    results: targets.map((p) => ({ slug: p.slug, icao: codeOf(p), name: p.name, status: 'pending' })),
+    log: [`Batch build (${mode}): ${targets.map(codeOf).join(', ')}`],
   };
   ACTIVE_BATCH = batch;
   BATCH_CANCEL = false;
@@ -299,16 +301,27 @@ async function startBatchBuild(input: {
         continue;
       }
       const p = targets[i];
+      const code = codeOf(p);
       const item = batch.results[i];
       item.status = 'running';
       batch.currentIndex = i;
       batch.currentSlug = p.slug;
-      batch.currentIcao = p.icao!;
-      batch.stage = `[${i + 1}/${targets.length}] ${p.icao} — Starting…`;
+      batch.currentIcao = code;
+      batch.stage = `[${i + 1}/${targets.length}] ${code} — Starting…`;
       batch.progress = Math.max(2, Math.round((i / targets.length) * 100));
-      pushLog(`\n=== [${i + 1}/${targets.length}] ${p.icao} (${p.slug}) ===`);
+      pushLog(`\n=== [${i + 1}/${targets.length}] ${code} (${p.slug}) ===`);
 
-      const args = [path.join(ROOT, 'src', 'buildPlace.ts'), ...buildArgs(ensureSettings(p.slug, p)!, { world, noCache: input.noCache, clean: input.clean })];
+      let args: string[];
+      try {
+        args = [path.join(ROOT, 'src', 'buildPlace.ts'), ...buildArgs(ensureSettings(p.slug, p)!, { world, noCache: input.noCache, clean: input.clean })];
+      } catch (e) {
+        // This place only (an airport without its code): the batch goes on.
+        item.status = 'failed';
+        item.error = e instanceof Error ? e.message : String(e);
+        anyFailed = true;
+        pushLog(`✗ ${code}: ${item.error}`);
+        continue;
+      }
       const wasBundled = p.syncState !== 'unshipped';
 
       const exitCode = await new Promise<number>((resolve) => {
@@ -322,7 +335,7 @@ async function startBatchBuild(input: {
             const sm = /^\[step (\d+)\/(\d+)\]\s*(.+)$/.exec(line);
             if (sm) {
               const cur = Number(sm[1]), tot = Math.max(1, Number(sm[2]));
-              batch.stage = `[${i + 1}/${targets.length}] ${p.icao} — ${sm[3]}`;
+              batch.stage = `[${i + 1}/${targets.length}] ${code} — ${sm[3]}`;
               batch.progress = Math.min(99, Math.round(((i + (cur - 0.5) / tot) / targets.length) * 100));
             }
           }
@@ -347,7 +360,7 @@ async function startBatchBuild(input: {
         item.status = 'failed';
         item.error = `exit code ${exitCode}`;
         anyFailed = true;
-        pushLog(`✗ Failed ${p.icao} (exit ${exitCode})`);
+        pushLog(`✗ Failed ${code} (exit ${exitCode})`);
         continue;
       }
       item.status = 'done';

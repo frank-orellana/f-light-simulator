@@ -155,7 +155,7 @@ async function setKind(kind: PlaceKind): Promise<void> {
       <button class="btn danger" :disabled="busy || pl?.bundledVersion != null" :data-tip="pl?.bundledVersion != null ? t.place.unbundleFirst : t.place.deleteAllTip" @click="deleteAll">{{ t.place.deleteAll }}…</button>
     </template>
     <template #primary>
-      <button v-if="pl" class="btn pri" :disabled="busy || store.build?.status === 'running' || store.batch?.status === 'running' || s.kind !== 'airport'" :data-tip="t.overview.rebuildTip(store.builderVersion)" @click="rebuild">{{ t.places.rebuild }}</button>
+      <button v-if="pl" class="btn pri" :disabled="busy || store.build?.status === 'running' || store.batch?.status === 'running' || (s.kind === 'airport' && !s.code)" :data-tip="t.overview.rebuildTip(store.builderVersion)" @click="rebuild">{{ t.places.rebuild }}</button>
       <button v-else class="btn pri" @click="go({ page: 'place', slug: slugOf, step: 'photos' })">{{ t.steps.next(t.steps.names.photos) }} →</button>
     </template>
   </StepPanel>
