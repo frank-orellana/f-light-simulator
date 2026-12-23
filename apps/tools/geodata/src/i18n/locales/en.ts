@@ -358,6 +358,7 @@ export const en = {
       draft: 'Saved in the track builder only: the game does not have this race yet.', changes: 'The game has an older version. The saved draft is not in the game yet.',
       released: 'The game has the saved version of this race.', conflict: 'The released race changed after this draft began. Compare them in the track builder before releasing.',
     },
+    mapWaiting: 'Map scenery not released', mapWaitingTip: 'The race is in the game, but saved changes to its map scenery are not. Release them from the Map scenery row.',
     versions: (released: number | null, working: number | null) => [released === null ? '' : `game v${released}`, working === null || working === released ? '' : `here v${working}`].filter(Boolean).join(' · '),
     models: (n: number) => `${n} ${n === 1 ? 'model' : 'models'}`, modelsTip: (names: string) => `Models it places. They go into the same builds, and their size is counted: ${names}`,
     objects: (n: number) => `${n} ${n === 1 ? 'object or road' : 'objects and roads'}`,

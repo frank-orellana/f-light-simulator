@@ -360,6 +360,7 @@ export const es: typeof en = {
       draft: 'Guardada solo en el editor de circuitos: el juego aún no tiene esta carrera.', changes: 'El juego tiene una versión anterior. El borrador guardado aún no está en el juego.',
       released: 'El juego tiene la versión guardada de esta carrera.', conflict: 'La carrera publicada cambió después de empezar este borrador. Compáralas en el editor de circuitos antes de publicar.',
     },
+    mapWaiting: 'Escenario del mapa sin publicar', mapWaitingTip: 'La carrera está en el juego, pero los cambios guardados del escenario de su mapa no. Publícalos desde la fila del escenario.',
     versions: (released: number | null, working: number | null) => [released === null ? '' : `juego v${released}`, working === null || working === released ? '' : `aquí v${working}`].filter(Boolean).join(' · '),
     models: (n: number) => `${n} ${n === 1 ? 'modelo' : 'modelos'}`, modelsTip: (names: string) => `Modelos que coloca. Van en las mismas versiones de la app, y su tamaño está contado: ${names}`,
     objects: (n: number) => `${n} ${n === 1 ? 'objeto o camino' : 'objetos y caminos'}`,

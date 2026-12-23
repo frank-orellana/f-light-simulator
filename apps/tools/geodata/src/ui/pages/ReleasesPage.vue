@@ -75,6 +75,9 @@ const label = (key: string) => {
   const row = rows.value.find((r) => r.key === key);
   return row ? `${t.releases.types[row.type]} · ${nameOf(row)}` : key;
 };
+/** A race the game has, on a map whose scenery has changes waiting: the race looks different in the builder. */
+const mapWaiting = (row: ContentRow) => row.type === 'race' && row.state === 'released'
+  && rows.value.some((r) => r.key === `scenery:${row.place}` && r.state !== 'released');
 const placeOf = (row: ContentRow) => t.releases.maps[row.placeName as 'town'] ?? row.placeName;
 const cls: Record<ContentState, string> = { draft: 'mute', changes: 'info', released: 'ok', notBuilt: 'mute' };
 const icon: Record<ContentType, string> = { place: '⛰', scenery: '⛲', race: '🏁' };
@@ -154,6 +157,7 @@ function clear(): void {
             <td>{{ row.type === 'place' ? '—' : placeOf(row) }}</td>
             <td>
               <span class="chip" :class="cls[row.state]" :data-tip="row.type === 'race' && row.state !== 'notBuilt' ? t.releases.raceTips[row.state] : t.releases.stateTips[row.state]">{{ t.releases.states[row.state] }}</span>
+              <div v-if="mapWaiting(row)" class="small muted" :data-tip="t.releases.mapWaitingTip">{{ t.releases.mapWaiting }}</div>
               <div v-if="row.released !== null || row.working !== null" class="small muted">{{ t.releases.versions(row.released, row.working) }}</div>
             </td>
             <td>
