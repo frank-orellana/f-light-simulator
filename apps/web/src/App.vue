@@ -7,6 +7,7 @@ import {
 import { checklistFor } from '@f-light/core/checklists';
 import { selectRealism } from '@f-light/core/profile';
 import { ComponentAirplane } from '@f-light/core/airplane';
+import { Helicopter } from '@f-light/core/helicopter';
 import { windIn, type WindSetting } from '@f-light/core/wind';
 import { inUnits, osdClock } from '@f-light/core/instruments';
 import { AUX_CONTROLS, CONTROL_NAMES, controlsByChannel, defaultMenuChannel, NEUTRAL, STANDARD_START, sticksFor, toStick, type AuxName, type ControlName, type Controls, type InputName, type StickMode } from '@f-light/core/input';
@@ -1381,7 +1382,7 @@ function prepareGroundStart() {
   if (realistic && realisticPlane.value) {
     setSwitch('engineStop', 1);
     setSwitch('parkingBrake', 1);
-  }
+  } else if (realistic && session.aircraft instanceof Helicopter) session.aircraft.startCold(); // spools up
 }
 const flownDrone = computed(() => !!flown.value && findAircraft(flown.value)?.category === 'drone');
 /** Whether the flown aircraft has flaps: without, the flaps keys and channel do nothing and show nothing. */

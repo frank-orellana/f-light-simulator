@@ -213,8 +213,10 @@ Both implement `FlightModel`, use the same spawn helpers, resolve contacts throu
   scale with airspeed over span, and it never pulls the wing into a stall.
 - **Helicopter** (`helicopter.ts`): both the electric and piston trainers have a single
   main rotor with cyclic and collective, a geared tail rotor and skid contacts. Rotor
-  inertia and the one-way clutch let the rotor keep turning in autorotation. See
-  [the rotor model](helicopter-physics-decision.md).
+  inertia and the one-way clutch let the rotor keep turning in autorotation. Both start spun
+  up at their governed rpm; a realistic free flight's ground start is cold (`startCold`): the
+  rotor spools up over `SPOOL_UP` seconds (8 for RC, 15 full size) once the throttle hold is
+  off. See [the rotor model](helicopter-physics-decision.md).
 
 ## Other models
 JSBSim, if it comes, implements the same `FlightModel` and reads the same `World`. JSBSim

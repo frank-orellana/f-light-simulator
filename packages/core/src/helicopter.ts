@@ -323,6 +323,9 @@ const GOVERNOR_ON = 0.8;
 /** The twist grip: its dead zone, how fast it rolls held at full (share of its range per s), and
  *  the most throttle it adds or takes from the correlator's. */
 const GRIP_DEAD = 0.1, GRIP_RATE = 0.5, GRIP_RANGE = 0.3; // ESTIMATE
+/** A cold start's spool-up (startCold), s from a standing rotor to the governed rpm: an RC
+ *  ESC's soft start, a full-size engine's run-up with the clutch in. */
+export const SPOOL_UP = { rc: 8, full: 15 }; // ESTIMATE
 
 // Scratch, reused every step.
 const up = vec3(), right = vec3(), forward = vec3(), vb = vec3(), force = vec3(), moment = vec3();
@@ -366,6 +369,9 @@ export class Helicopter implements FlightModel {
   /** Rate mode: the cyclic's asked roll and pitch rates, eased in (no overshoot on a stick snap). */
   private readonly asked = [0, 0];
   private governorIntegral = 0;
+  /** A cold start's spool-up, 0 to 1: the governor's rpm rises with it to the governed one. 1:
+   *  spun up (every start but startCold's). */
+  private spool = 1;
   /** The twist grip, -1..1: rolled on or off from the correlator's throttle (governor off). */
   private grip = 0;
   /** Easy: the drift summed up (forward, right), so the hover leans against the tail rotor's push. */
@@ -421,9 +427,10 @@ export class Helicopter implements FlightModel {
   private get tuning() { return (this.spec.flybarless ? RC : FULL_SIZE)[this.assist]; }
 
   private parked(at: Vec3, heading: number): AircraftState {
-    // Ready to lift: the rotor at its governed speed, collective down (a relaxed start; the
-    // start-up procedure is in docs/TODO.md).
+    // Ready to lift: the rotor at its governed speed, collective down (a relaxed start; a
+    // realistic one then calls startCold).
     this.omega = this.engine = this.omega100 * this.spec.governed;
+    this.spool = 1;
     this.induced = this.tailInduced = 0;
     this.discPitch = this.discRoll = 0;
     this.time = 0;
@@ -460,6 +467,20 @@ export class Helicopter implements FlightModel {
       return;
     }
     this.state = base;
+  }
+
+  /**
+   * A cold start, on the ground after a reset: the rotor stands still, then spools up to its
+   * governed rpm over SPOOL_UP seconds once the throttle hold is off (or unbound). Too slow to
+   * lift before: the thrust grows with the rpm squared.
+   */
+  startCold() {
+    if (!this.state.onGround) return;
+    this.omega = this.engine = 0;
+    this.spool = 0;
+    this.governorIntegral = 0;
+    this.rotor.rpm = this.rotor.engine = 0;
+    if (this.power) this.power.rpm = 0;
   }
 
   /** Where the collective lever (0..1) holds a hover at sea level, in the current assist level. */
@@ -782,14 +803,17 @@ export class Helicopter implements FlightModel {
     const d = spec.drive;
     const hold = (c.aux?.throttleHold ?? 0) >= 0.5;
     const governorOn = c.aux?.governor !== undefined ? c.aux.governor >= 0.5 : mode.governor;
-    const rpm = this.omega / this.omega100, target = spec.governed;
+    const rpm = this.omega / this.omega100;
+    // Spooling up: the governor brings the rpm up to a target that rises to the governed one.
+    if (this.spool < 1 && !hold) this.spool = Math.min(1, this.spool + dt / SPOOL_UP[spec.flybarless ? 'rc' : 'full']);
+    const spooling = this.spool < 1, target = spec.governed * this.spool;
     let throttle: number, governing = false;
     if (d.kind === 'piston') {
       const share = (this.collective - low) / (high - low || 1);
       const correlator = d.correlator[0] + (d.correlator[1] - d.correlator[0]) * share;
       throttle = correlator;
       if (hold) throttle = d.idle;
-      else if (governorOn && rpm > GOVERNOR_ON) {
+      else if (spooling || (governorOn && rpm > GOVERNOR_ON)) {
         governing = true;
         const error = target - rpm;
         this.governorIntegral = clamp(this.governorIntegral + error * dt, 0.5);
@@ -810,7 +834,7 @@ export class Helicopter implements FlightModel {
       if (hold) {
         throttle = 0;
         this.governorIntegral = 0;
-      } else if (governorOn) {
+      } else if (governorOn || spooling) {
         governing = true;
         const error = target - rpm;
         this.governorIntegral = clamp(this.governorIntegral + error * dt, 0.3);
