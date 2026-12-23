@@ -10,7 +10,7 @@ import type { AssistLevel } from './assist.ts';
 import { contactForces, contactResult, resetContactResult, stepWaterCrash, suspension, type Contact, type Suspension } from './contacts.ts';
 import { airborneState, parkedState, type AircraftState, type FlightModel, type SpawnOptions } from './flightModel.ts';
 import type { Controls } from './input.ts';
-import { addScaled, crossInto, length, rotateInto, setVec, unrotateInto, vec3, type Vec3 } from './math.ts';
+import { addScaled, crossInto, magnitude, rotateInto, setVec, unrotateInto, vec3, type Vec3 } from './math.ts';
 import { ElectricPower, type BatterySpec, type MotorSpec, type PowerState, type PropSpec } from './propulsion.ts';
 import { DEFAULT_RATES, rateAt, type AxisRates, type QuadRates } from './rates.ts';
 import { integrate, type Body } from './rigidBody.ts';
@@ -265,7 +265,7 @@ export class Quadcopter implements FlightModel {
     rotateInto(up, q, setVec(up, 0, 1, 0));
     const ground = s.position[1] - world.heightAt(s.position[0], s.position[2]);
     const radius = this.spec.prop.diameter / 2, area = Math.PI * radius * radius;
-    const across = Math.hypot(vb[0], vb[2]);
+    const across = magnitude(vb[0], vb[2]);
     for (let i = 0; i < 4; i++) {
       const m = this.motors[i], p = this.at[i];
       crossInto(u, s.rates, p);
@@ -293,7 +293,7 @@ export class Quadcopter implements FlightModel {
       const into = Math.max(0, 1 - Math.abs(sink / induced - 1)) / (1 + (across / induced) ** 2);
       if (into > 0) {
         this.washTime += dt;
-        const t = this.washTime, k = PROP_WASH * into * thrust * Math.hypot(this.at[0][0], this.at[0][2]);
+        const t = this.washTime, k = PROP_WASH * into * thrust * magnitude(this.at[0][0], this.at[0][2]);
         moment[0] += k * (Math.sin(41 * t) + 0.7 * Math.sin(67 * t + 1));
         moment[2] += k * (Math.sin(47 * t + 2) + 0.7 * Math.sin(73 * t));
       }
@@ -369,14 +369,14 @@ export class Quadcopter implements FlightModel {
       let tiltRoll = c.roll * mode.angle, tiltPitch = c.pitch * mode.angle;
       if (mode.hold) {
         // Lean against the drift, in the heading's own frame: the sticks let go, it stops.
-        const h = Math.hypot(forward[0], forward[2]) || 1;
+        const h = magnitude(forward[0], forward[2]) || 1;
         const vf = (s.velocity[0] * forward[0] + s.velocity[2] * forward[2]) / h;
         const vr = (s.velocity[0] * forward[2] - s.velocity[2] * forward[0]) / h;
         tiltPitch = clamp(tiltPitch + BRAKE * vf * (1 - Math.abs(c.pitch)), mode.angle);
         tiltRoll = clamp(tiltRoll - BRAKE * vr * (1 - Math.abs(c.roll)), mode.angle);
       }
       // The limit is on the whole tilt: both sticks to a corner lean it no further than one.
-      const tilt = Math.hypot(tiltRoll, tiltPitch);
+      const tilt = magnitude(tiltRoll, tiltPitch);
       if (tilt > mode.angle) {
         tiltRoll *= mode.angle / tilt;
         tiltPitch *= mode.angle / tilt;
@@ -445,13 +445,13 @@ export class Quadcopter implements FlightModel {
     const sw = c.aux?.turtle;
     const manual = sw !== undefined && sw >= 0.5;
     const auto = sw === undefined && TURTLE_LEVELS.includes(this.assist);
-    const tipped = (manual || auto) && up[1] < TIPPED, touching = length(this.touch.force) > 0;
+    const tipped = (manual || auto) && up[1] < TIPPED, touching = magnitude(this.touch.force[0], this.touch.force[1], this.touch.force[2]) > 0;
     // It starts lying on something, and goes on until it is the right way up (it may hop).
     if (!tipped) this.flipping = false;
     else if (manual) this.flipping ||= touching;
     else if (this.flipping) this.flipping = (this.flippingFor += dt) < TURTLE_TRY;
     else {
-      this.lyingFor = touching && length(s.velocity) < STILL ? this.lyingFor + dt : 0;
+      this.lyingFor = touching && magnitude(s.velocity[0], s.velocity[1], s.velocity[2]) < STILL ? this.lyingFor + dt : 0;
       this.flipping = this.lyingFor >= TURTLE_WAIT;
     }
     if (!this.flipping) this.flippingFor = 0;
@@ -478,7 +478,7 @@ export class Quadcopter implements FlightModel {
       wx = -c.pitch; wz = -c.roll;
     } else {
       unrotateInto(u, s.orientation, setVec(u, -up[2], 0, up[0]));
-      const n = Math.hypot(u[0], u[2]);
+      const n = magnitude(u[0], u[2]);
       if (n < 0.05) { wx = 0; wz = 1; } else { wx = u[0] / n; wz = u[2] / n; }
     }
     // A backwards prop pushes down the body's y: about x, the motors in front (z > 0) turn it
