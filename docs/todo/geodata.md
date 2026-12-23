@@ -37,21 +37,18 @@ is not built yet is greyed out with "Later" in the UI:
       done/2026-12.md): packaging for the iOS, Steam and Quest builds once they have scripts, and
       the budgets in core `placeBundles.ts` checked against each store (todo/platforms.md, Shared
       release checks).
-      - [ ] Check the place sizes on the PC once the places are rebuilt with trees at 2.5 km
-            (to-test/tools.md, step 6), and settle the budgets. Measured in the cloud (2026-12-23),
-            the places in `apps/web/public/places` as built on 2026-12-21, before the trees reached
-            2.5 km; MB as `pnpm places:bundle` counts them (MiB), gzip as a download sees them:
+      - [ ] Settle the place size budgets. Measured on the PC (2026-12-23), the places in
+            `apps/web/public/places` as rebuilt that day with trees at 2.5 km; MB as
+            `pnpm places:bundle` counts them (MiB), gzip as a download sees them:
             | Place | MB | gzip MB | trees.bin KB |
             | --- | --- | --- | --- |
-            | KBOS | 8.3 | 5.5 | none |
-            | KTVL | 6.4 | 5.2 | 266 |
-            | KOWD | 4.4 | 3.4 | 89 |
-            | Marshfield | 3.9 | 2.7 | 109 |
-            | MSLP | 3.5 | 1.7 | 165 |
-            Every build bundles all five today: web, Android and Windows each carry 26.5 MB (18.5 MB
-            gzipped) of their 50, 150 and 500 MB budgets. Before this, only the geodata tool's
-            per-place Size and the build log line showed sizes; nothing was written down. With 4 to
-            7 times the trees, trees.bin grows to about 0.4 to 1.9 MB, so no place should pass 10 MB.
+            | KBOS | 8.4 | 5.6 | 91 |
+            | KTVL | 7.8 | 6.3 | 1,721 |
+            | KOWD | 5.0 | 3.9 | 770 |
+            | Marshfield | 4.4 | 3.2 | 643 |
+            | MSLP | 4.0 | 2.2 | 699 |
+            Every build bundles all five today: web, Android and Windows each carry 29.7 MB (21.1 MB
+            gzipped) of their 50, 150 and 500 MB budgets. No place passes 10 MB.
             Suggested (Frank agreed to the idea, 2026-12-23; not in code yet): keep 15 MB a place for
             every place a web, Android, iOS or Quest build bundles; a place only Windows or Steam
             bundles may set its `budget_mb` up to 40, for sharper imagery; keep the build totals.
