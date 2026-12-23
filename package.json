@@ -26,6 +26,7 @@
     "shot": "node apps/web/e2e/shot.ts",
     "storyboard": "node apps/web/e2e/storyboard.ts",
     "renders": "node apps/web/e2e/renders.ts",
+    "playthrough": "node apps/web/e2e/playthrough.ts",
     "prof": "node apps/web/e2e/prof.ts",
     "stats": "node apps/server/scripts/stats.ts",
     "db:pull": "pnpm --filter @f-light/server db:pull",

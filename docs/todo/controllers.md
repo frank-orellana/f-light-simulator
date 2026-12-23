@@ -106,3 +106,8 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       other simulators; each a game action in core `AUX_CONTROLS`, then a default action in the
       seed):
       - [ ] Give the HOTAS One's two buttons flaps in the seed, once the owner says which.
+
+- [ ] RadioMaster Pocket over Bluetooth on Windows (2026-12-22, audit), with the radio in hand: the
+      layout for browsers has pitch turned over by hand in the local database, the desktop app's and
+      the built-in ones do not. Which is right? And neither has SB, so no flight mode switch: move it
+      on the controller page.

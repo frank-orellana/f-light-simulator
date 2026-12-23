@@ -180,3 +180,9 @@ Left for later:
       - [ ] The flight step's "allocates nothing" goal (FLIGHT_MODEL.md, Goals) has no check;
         heap counts are too noisy for CI. An opt-in script beside `pnpm bench` could report
         bytes per step per aircraft, as measured on 2026-12-20 (done file).
+
+- [ ] Left by the audit of 2026-12-22 (done file):
+      - [ ] The track builder's test "saveModel: refuses a wrong model" failed once, when two test runs
+        went at the same time: a `ModelError` of another copy of the module. Not seen again; cause unknown.
+      - [ ] A saved profile that cannot be read is replaced by the defaults, calibrations included
+        (`localProfileStore.ts`): keep the damaged text aside so it can be recovered.

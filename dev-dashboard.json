@@ -293,6 +293,17 @@
       ],
       "examples": ["", "game", "controllers --shots"]
     },
+    "playthrough": {
+      "summary": "Plays every aircraft, mission, race and lesson with a pretend Xbox controller, and fails on page errors, console warnings, screens with no way on or values shown as NaN.",
+      "details": "Takes about a minute and a half for everything. Lessons are skipped step by step to their end. Requires Playwright Chromium.",
+      "category": "perf",
+      "runnable": true,
+      "supportsArgs": true,
+      "params": [
+        { "name": "[words ...]", "description": "Only the runs whose name has them: free, mission, race, lesson, or an aircraft's, track's or lesson's id.", "default": "all", "example": "lesson" }
+      ],
+      "examples": ["", "lesson", "race", "free cadet"]
+    },
     "storyboard": {
       "summary": "Plays lessons and VR menus by itself (VR in the emulated Quest) and keeps a picture of each moment, in a page to step through and compare with the run before.",
       "details": "Saves to STORYBOARD_DIR, else D:\\dev\\flight-simulator\\storyboards where D:\\dev\\flight-simulator exists, else apps/web/.perf/storyboards. Open index.html there. Requires Playwright Chromium; VR needs internet for the remotes' models.",
