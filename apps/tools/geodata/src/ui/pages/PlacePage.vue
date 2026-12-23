@@ -87,7 +87,7 @@ const goStep = (step: Step) => go({ page: 'place', slug: props.slug, step });
       <div class="sp"></div>
       <a v-if="detail" class="btn" :data-tip="t.place.releasesTip" @click="go({ page: 'releases', focus: `place:${slug}` })">{{ t.place.races(detail.tracks.length, unpublished) }}</a>
       <a v-if="built" class="btn" :class="{ 'is-off': !store.gameUp }" :href="previewUrl(slug)" target="_blank" :data-tip="store.gameUp ? t.place.open3dTip : t.place.gameDownTip">{{ t.place.open3d }}</a>
-      <a v-if="built" class="btn" :class="{ 'is-off': !store.gameUp }" :href="flyUrl(slug)" target="_blank" :data-tip="store.gameUp ? t.place.flyTip : t.place.gameDownTip">{{ t.place.fly }}</a>
+      <a v-if="built" class="btn" :class="{ 'is-off': !store.gameUp }" :href="flyUrl(slug, detail.online)" target="_blank" :data-tip="store.gameUp ? (detail.online ? t.place.flyTip : t.place.flyDraftTip) : t.place.gameDownTip">{{ t.place.fly }}</a>
     </div>
     <div class="steps">
       <button v-for="(s, i) in STEPS" :key="s" class="step" :class="{ done: i < idx, cur: i === idx, attn: i > idx && attention[s] }" :data-tip="t.steps.tips[s]" @click="goStep(s)">
