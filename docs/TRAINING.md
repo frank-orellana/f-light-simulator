@@ -442,8 +442,9 @@ Frank has played it (a helicopter or drone uses its own controls and "roll" for 
   4. **Notice:** one short line points at what just happened (at most one per control).
   5. **Done:** "Good!", a second, and a fade to the next scene.
 - **Few words, big.** At most about 8 words per message. Nothing to read longer than a line;
-  no paragraphs anywhere. The present "text guide" (`vrGuide()` in `App.vue`, the remotes'
-  guide card) is replaced by this lesson and is removed.
+  no paragraphs anywhere. The remotes' guide (`vrGuide()` in `App.vue`, now a
+  drawing) does not open before this lesson, which replaces it; it opens on the first other flight in VR
+  and from the pause menu.
 - **Look at the aircraft, not at the text.** The player watches the aircraft; everything they
   need sits near it: the instruction card just above and to the left of it, labels on the
   aircraft itself, the controller picture on the card. The flight readouts are hidden in this

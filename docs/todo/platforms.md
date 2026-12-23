@@ -170,8 +170,8 @@ before building further.
               the aircraft being watched, and catches up when the head turns past a margin.
         - [P] The stick arrows move off the real remotes onto the lesson board, as a drawing
               of the remotes (TRAINING.md, "Your controller").
-              All five built 2026-12-21, untried on a headset. Still to do: the setting for
-              throttle on the stick.
+              All five built 2026-12-21, untried on a headset. Throttle on the stick is a setting
+              (Settings > General, Flying, 2026-12-22).
         - [P] The radio in VR's Ground view (Frank, 2026-12-21: "if it's not too costly"). The
               flat screen's radio draws the aircraft's onboard camera, a second render of the
               scene (`render/radioScreen.ts`); in VR it is off (`scene.ts`, `radio.update(vr ?

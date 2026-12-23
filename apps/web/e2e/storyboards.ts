@@ -42,11 +42,12 @@ async function openMenu({ page, url }: Stage, vr: boolean) {
   }
 }
 
-/** Into the emulated headset; the first time its guide opens, which a click closes. */
-async function enterVr(stage: Stage) {
+/** Into the emulated headset. guide: outside "How to fly", the first time its guide opens, which a click closes. */
+async function enterVr(stage: Stage, guide: boolean) {
   const { page, keep } = stage;
   await page.click('.vr-test');
   await page.waitForTimeout(3500); // the session, and the remotes' models
+  if (!guide) return;
   await keep(page, 'guide', 'The remotes\' guide, the first time in VR');
   const { width, height } = page.viewportSize()!;
   await page.mouse.click(width / 2, height / 2);
@@ -68,7 +69,7 @@ async function playLesson(stage: Stage, lesson: string, vr: boolean) {
   await page.evaluate(() => document.querySelector<HTMLElement>('button.fly')?.click());
   await page.waitForSelector('.training-hud');
   await page.waitForTimeout(SETTLE);
-  if (vr) await enterVr(stage);
+  if (vr) await enterVr(stage, false);
   // In VR the page's own words are the keyboard's: the card's name says enough.
   const words = () => page.evaluate((selector) => [...document.querySelectorAll(selector)].at(-1)?.textContent ?? '',
     vr ? '.training-hud .lesson' : '.banner, .training-hud .prompt');
@@ -100,7 +101,7 @@ async function vrMenus(stage: Stage) {
   await page.evaluate(() => document.querySelector<HTMLElement>('button.fly')?.click());
   await page.waitForSelector('.vr-test');
   await page.waitForTimeout(SETTLE);
-  await enterVr(stage);
+  await enterVr(stage, true);
   await keep(page, 'flight', 'Free flight, the readouts low on the right');
   await page.mouse.down({ button: 'right' });
   await page.waitForTimeout(500);

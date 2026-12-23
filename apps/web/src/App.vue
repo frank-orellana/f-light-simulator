@@ -300,7 +300,8 @@ async function startVr() {
     vrCarried = null;
     vrWithPad.value = false; // the first frame says (stepVrPanels)
     // With a gamepad or a radio set up the remotes may be asleep: their guide waits for a visit without.
-    if (!profile.value.vrGuideSeen && !padActive.value) openVrGuide();
+    // "How to fly" shows the remotes itself, one control at a time: the guide waits for another flight.
+    if (!profile.value.vrGuideSeen && !padActive.value && trainingSnapshot.value?.hud !== 'minimal') openVrGuide();
     flatGraphics = profile.value.graphics;
     if (vrGraphics) applyGraphics(vrGraphics).catch(reportAsyncError);
   } catch (e) {
@@ -1665,6 +1666,10 @@ function changeSoundVolume(volume: number) {
   profile.value.soundVolume = volume;
   save();
 }
+function changeVrStickThrottle(on: boolean) {
+  profile.value.vrStickThrottle = on;
+  save();
+}
 function changeVibration(on: boolean) {
   profile.value.vibration = on;
   save();
@@ -2547,7 +2552,7 @@ onErrorCaptured((_err, instance) => {
     :devices="pads" :device-index="pad?.index" @select-controller="selectPad"
     @account-change="setSignedInAccount" @sync-account="syncingProfileStore.syncNow(profile)"
     @use-controller="useController" @delete-controller="deleteController" @import-controller="importController"
-    @close="settingsOpen = false" @language="changeLanguage" @telemetry="changeTelemetry" @restart-in-place="changeRestartInPlace" @race-guide="changeRaceGuide" @race-ghost="changeRaceGhost" @show-welcome="changeShowWelcome" @look-mode="changeLookMode" @real-battery="changeRealBattery" @skip-controls-intro="changeSkipControlsIntro" @lesson-stick-help="changeLessonStickHelp" @vibration="changeVibration" @mouse-flight="changeMouseFlight" @sound-volume="changeSoundVolume"
+    @close="settingsOpen = false" @language="changeLanguage" @telemetry="changeTelemetry" @restart-in-place="changeRestartInPlace" @vr-stick-throttle="changeVrStickThrottle" @race-guide="changeRaceGuide" @race-ghost="changeRaceGhost" @show-welcome="changeShowWelcome" @look-mode="changeLookMode" @real-battery="changeRealBattery" @skip-controls-intro="changeSkipControlsIntro" @lesson-stick-help="changeLessonStickHelp" @vibration="changeVibration" @mouse-flight="changeMouseFlight" @sound-volume="changeSoundVolume"
     @touch="changeTouch" @calibrate="calibrating = true" @graphics="changeGraphics" @osd="changeOsd" @edit-layout="editLayout"
     @keys="changeKeys" @key-rates="changeKeyRates" @stick-mode="changeStickMode"
   />

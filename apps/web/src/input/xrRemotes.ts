@@ -45,7 +45,7 @@ export function createXrRemotes(profile: () => Profile, testDefaults: () => bool
     const seen = { key: r.key, id: r.profiles.join(' '), standard: false, axes: r.axes, buttons: r.buttons };
     const known = knownFor(seen, p.stickMode);
     const shipped = known?.flies ? known.profile.mapping ?? null : testDefaults() ? seedMapping(r.key, p.stickMode) : null;
-    return shipped && throttleOnTrigger(shipped);
+    return shipped && !p.vrStickThrottle ? throttleOnTrigger(shipped) : shipped;
   }
 
   const source: InputSource & {

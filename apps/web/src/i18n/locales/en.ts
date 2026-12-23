@@ -313,6 +313,8 @@ export const en = {
   restartInPlace: 'After a crash, restart where it happened',
   debugPanel: 'Debug (?debug=1)',
   realBattery: 'Battery and fuel run down',
+  vrStickThrottle: 'VR remotes: power on the stick',
+  vrStickThrottleNote: 'Instead of the trigger. The stick springs back, so letting go gives half power.',
   vibration: 'Controller vibration',
   vibrationNote: 'Gamepads and VR remotes vibrate at gates, crashes and lesson steps, if the controller and the browser can.',
   mouseFlight: 'Fly with the mouse',
