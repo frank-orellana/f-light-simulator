@@ -944,6 +944,19 @@ async function shouldOpenBrowser(): Promise<boolean> {
   return true;
 }
 
+/**
+ * Every request to the server: through the developer dashboard's guard first (this PC and paired
+ * devices only; test/pairedOnly.test.ts), then the API, the places and the UI.
+ */
+export function onRequest(req: IncomingMessage, res: ServerResponse): void {
+  if (!allowDevice(req, res)) return;
+  handle(req, res).catch((e: unknown) => {
+    const code = e instanceof HttpError || e instanceof SyncError ? e.code : 500;
+    const msg = e instanceof Error ? e.message : String(e);
+    send(res, code, { error: msg });
+  });
+}
+
 async function main(): Promise<void> {
   db = openIndex();
   ensureSourcesSeeded(db, DEFAULT_SOURCES);
@@ -953,14 +966,7 @@ async function main(): Promise<void> {
   await loadJobs(SOURCES, db);
   await rebuildIndex();
 
-  const server = http.createServer((req, res) => {
-    if (!allowDevice(req, res)) return;
-    handle(req, res).catch((e: unknown) => {
-      const code = e instanceof HttpError || e instanceof SyncError ? e.code : 500;
-      const msg = e instanceof Error ? e.message : String(e);
-      send(res, code, { error: msg });
-    });
-  });
+  const server = http.createServer(onRequest);
 
   const shutdown = () => {
     for (const r of LIVE) {
@@ -996,4 +1002,5 @@ async function main(): Promise<void> {
   if (await shouldOpenBrowser()) openBrowser(url);
 }
 
-main().catch((error) => { console.error(error); process.exitCode = 1; });
+// Started as a program (pnpm dev, pnpm serve); a test imports it for onRequest alone.
+if ((import.meta as ImportMeta & { main?: boolean }).main) main().catch((error) => { console.error(error); process.exitCode = 1; });
