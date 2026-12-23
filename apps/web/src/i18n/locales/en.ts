@@ -638,9 +638,49 @@ export const en = {
         land: 'Glide in and land safely on the main runway.',
       },
     },
+    'town-rescue': {
+      name: 'Hiker rescue',
+      description: 'A hiker is hurt in the field north-west of the town airfield. Fly out, hover low and steady over them, then bring them back to the apron.',
+      objectives: {
+        takeoff: 'Lift off from the apron.',
+        hover: 'Fly to the hiker north-west of the field and hover low (under 20 m) and slow over them.',
+        return: 'Fly back and land gently on the apron.',
+      },
+    },
+    'town-delivery': {
+      name: 'Parcel to the roof',
+      description: 'Pick up a parcel on the apron by the big hangars and set it down on the flat roof of the pilots’ lounge. Land gently with it aboard.',
+      objectives: {
+        pickup: 'Land on the apron in front of the big hangars to pick up the parcel.',
+        drop: 'Set the parcel down gently on the pilots’ lounge roof, west of the RC strip.',
+      },
+    },
+    'town-pursuit': {
+      name: 'Chase the intruder',
+      description: 'An intruder circles the airfield. Take off and stay close behind it until you have its picture.',
+      objectives: {
+        takeoff: 'Take off from the RC strip.',
+        chase: 'Follow the orange aircraft and stay inside its bubble.',
+      },
+    },
+    'town-airshow': {
+      name: 'Air show',
+      description: 'Fly a short show for the crowd at the RC strip: a loop, a roll, a low pass through the show gate, then land.',
+      objectives: {
+        takeoff: 'Take off from the RC strip.',
+        loop: 'Fly a loop: pull up all the way round.',
+        roll: 'Fly a roll: a whole turn about the nose.',
+        pass: 'Make a low pass north along the RC strip, through the show gate.',
+        land: 'Land on the RC strip.',
+      },
+    },
   },
   mission: {
     objective: (n: number, total: number) => `Objective ${n}/${total}`,
+    held: (seconds: number, needed: number) => `${Math.floor(seconds)} / ${needed} s`,
+    loaded: 'Parcel aboard: land gently',
+    figure: (n: number, total: number, name: string) => `Figure ${n}/${total}: ${name}`,
+    figures: { loop: 'Loop', roll: 'Roll' },
     engineOutTag: 'Engine failure',
     engineOutBanner: 'ENGINE FAILURE',
     engineOutSub: 'Throttle cut — glide to a safe landing',
