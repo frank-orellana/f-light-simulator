@@ -1012,8 +1012,13 @@ export function loadTreeFile(file: string): Promise<FileTree[]> {
   return trees;
 }
 
-/** ms of planting at a time (plantTrees), the page answering in between. */
-const SLICE = 8;
+/** ms of planting at a time (plantTrees), the page answering in between: at least, and at most. */
+const SLICE = 8, LONGEST_SLICE = 40;
+/**
+ * A slice's share of what the page last took in between: a whole frame, on a slow phone 75 ms,
+ * for which 8 ms at a time made 3 s of planting take 22.
+ */
+const SLICE_SHARE = 0.5;
 
 /**
  * Takes the steps a little each frame, each mesh hidden as it is made: a map has thousands of
@@ -1028,13 +1033,15 @@ export async function inSlices<T>(steps: Generator<Mesh, T>, stopped: () => bool
     step.value.setEnabled(false);
     made.push(step.value);
     if (performance.now() < until) continue;
+    const left = performance.now();
     await new Promise((r) => setTimeout(r));
+    const back = performance.now();
     if (stopped()) {
       for (const mesh of made) mesh.dispose();
       steps.return(undefined as never);
       return undefined;
     }
-    until = performance.now() + SLICE;
+    until = back + Math.min(LONGEST_SLICE, Math.max(SLICE, (back - left) * SLICE_SHARE));
   }
 }
 
