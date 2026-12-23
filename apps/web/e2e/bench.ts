@@ -48,7 +48,7 @@ const baselineFile = join(root, 'e2e', 'bench-baseline.json');
 
 type Reports = Record<string, BenchReport>; // by preset
 /** The same in every run and on every computer, so a little more fails: over this share, and at least this much. */
-const GATED = { draws: [0.01, 2], maxDraws: [0.01, 3], triangles: [0.01, 1], shadowDraws: [0, 1], textures: [0.01, 1] } as const;
+const GATED = { draws: [0.01, 2], maxDraws: [0.01, 3], triangles: [0.01, 1], shadowDraws: [0, 1], textures: [0.01, 1], buffers: [0.02, 50] } as const;
 type Gated = keyof typeof GATED;
 type Baseline = Record<string, Record<string, Record<Gated, number>>>;
 

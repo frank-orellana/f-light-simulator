@@ -217,6 +217,16 @@ class FlightEngine extends Engine {
  * active flying area (m), where the haze wall stands. getRadioScreen: the element to draw the
  * onboard video into, or null when it is not on the page.
  */
+/** Vertex and index buffers the scene's meshes keep in the GPU: a phone has room for some tens of thousands. */
+export function countBuffers(scene: Scene): number {
+  const buffers = new Set<unknown>();
+  for (const geometry of scene.geometries) {
+    for (const kind of geometry.getVerticesDataKinds()) buffers.add(geometry.getVertexBuffer(kind)?.getBuffer());
+    buffers.add(geometry.getIndexBuffer());
+  }
+  return buffers.size;
+}
+
 export function startRenderer(
   canvas: HTMLCanvasElement,
   onFrame: (elapsed: number) => AircraftState,
@@ -225,11 +235,14 @@ export function startRenderer(
   onError: (failure: ShaderFailure) => void,
   getGraphics: () => GraphicsSettings,
   getRadioScreen: () => HTMLElement | null,
+  /** The browser took the GPU away, mostly for want of memory: what the scene had there. */
+  onLost?: (held: string) => void,
 ): Renderer {
   // Large worlds: 64-bit matrices, and everything drawn relative to the camera (a floating
   // origin), so the scenery stays sharp however far from the map's origin. World positions
   // in shaders are then the camera's offset away (scene.floatingOriginOffset).
   const engine = new FlightEngine(canvas, getGraphics().antialias, { useLargeWorldRendering: true });
+  engine.onContextLostObservable.add(() => onLost?.(`${scene.meshes.length} meshes, ${countBuffers(scene)} buffers, ${engine.getLoadedTexturesCache().length} textures`));
   // Fires only once every fallback of an effect has failed.
   engine.onEffectErrorObservable.add(({ effect, errors }) => {
     const { name } = effect;

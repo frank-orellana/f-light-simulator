@@ -12,7 +12,7 @@ import type { Engine } from '@babylonjs/core/Engines/engine';
 import type { InternalTexture } from '@babylonjs/core/Materials/Textures/internalTexture';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { browserSummary } from '../platform/telemetry';
-import type { Renderer, View } from '../render/scene';
+import { countBuffers, type Renderer, type View } from '../render/scene';
 import { benchAircraft, benchPreset } from './benchProfile';
 
 /** Looking at a spot on the map from away metres off and up above it; sun: where the sun is. */
@@ -94,6 +94,8 @@ export interface BenchResult {
   shadowDraws: number;
   /** Calculated from sizes and formats, MB. */
   textures: number;
+  /** Vertex and index buffers in the GPU (scene.ts). */
+  buffers: number;
   /** New objects for the garbage collector, KB a frame (Chromium only). */
   garbage?: number;
   /** Pixels drawn: a browser's bars come and go. */
@@ -395,6 +397,7 @@ export function createBench(getRenderer: () => Renderer, setView: (view: View) =
       ...(gpu.length ? { gpu: spread(gpu).median } : {}),
       draws: calls.median, maxDraws: calls.max, triangles: round(spread(triangles).median), shadowDraws,
       textures: round(engine.getLoadedTexturesCache().reduce((sum, tex) => sum + textureBytes(tex), 0) / 2 ** 20),
+      buffers: countBuffers(scene),
       ...(used === undefined ? {} : { garbage: round(garbage / count / 1024) }),
       width, height, at: since, settled, interrupted: 0,
       ...(work && { work }), ...(layers && { layers }),

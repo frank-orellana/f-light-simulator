@@ -2331,6 +2331,7 @@ function startRendering(): Renderer | undefined {
       canvas.value!, frame, shownView, () => session.status, graphicsFailure,
       () => (previewSlug.value ? previewGraphics.value : profile.value.graphics),
       () => radioScreen.value,
+      graphicsLost,
     );
   } catch (e) {
     renderer = undefined;
@@ -2450,6 +2451,11 @@ function welcomeSetUp(never: boolean, index?: number) {
 function graphicsFailure({ shader, errors, gpu }: ShaderFailure) {
   graphicsFailed.value = true;
   reportError({ level: 'fatal', code: 'shader_compile', message: errors, source: shader, gpu });
+}
+
+/** Told apart from the failures to start that follow it: a browser gives a page that lost it twice no other. */
+function graphicsLost(held: string) {
+  reportError({ level: 'fatal', code: 'webgl_context_lost', message: `${session.map.id}, ${profile.value.flight.aircraft}, ${presetOf(profile.value.graphics)}: ${held}`, source: 'renderer', gpu: renderer?.info().gpu });
 }
 
 // The back button goes back a screen, as Esc does, and never leaves the game.

@@ -62,7 +62,7 @@ build, with `--against`), `--size 360x594`. `--software` draws with the processo
 shows what pixels cost, as on a phone with a slow GPU (with `--throttle 1`).
 
 **Regression checks** cover draw calls (median, and the
-most in one frame), triangles, shadow maps redrawn and texture memory. **Times** depend on the
+most in one frame), triangles, shadow maps redrawn, texture memory and GPU buffers. **Times** depend on the
 computer and on what else it is doing, so they are shown, not checked; to compare them, use
 `--against`. There a `*` marks a difference larger than the runs of one build have among
 themselves. Commits from before the benchmark can't be compared.
