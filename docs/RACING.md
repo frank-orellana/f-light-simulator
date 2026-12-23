@@ -128,8 +128,7 @@ size they are drawn (`gateBeam`, `POLE_THICKNESS`; the renderer uses the same). 
 to `fieldWorld` as `solids`, through `FlightSession.setSolids`: hit by `touchAt` like
 buildings, but never stood on by `heightAt`, so under a gate's top beam is not a roof (ground
 effect, respawn height). Hitting one hard is a crash, a slow bump is not.
-- Only level gates are solid (boxes turn about the vertical only); tilted gates, rings and
-  checkpoints are not, for now.
+- Rings (16 short beams in a circle) and tilted gates are solid too; checkpoints never are.
 - Boxes are at least `SOLID_DEPTH` (0.3 m) deep along the gate's facing: at the 240 Hz
   physics step a 45 m/s quad moves 0.19 m, so it cannot step over one. Checked with a
   whoop and a 5" quad: posts stop them at every speed, the opening never touches them.

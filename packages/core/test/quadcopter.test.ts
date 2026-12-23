@@ -203,21 +203,24 @@ test('turtle mode: sport and acro leave it on its back, unless the turtle switch
 test('flown into a solid gate\'s post or beam, a racer never ends up stuck inside it', () => {
   // A 2 m gate's posts are 0.12 m across: less than the gaps between the racer's outer
   // contact points. Pressed in, then pulled back and up, as a pilot would.
-  const gate: Gate = { kind: 'square', position: [0, 0, 300], heading: 0, width: 2, height: 2 };
-  const world = fieldWorld({ ...TOWN_AIRFIELD, structures: [], trees: [] }, [], gateSolids(gate));
-  const t = touch();
-  for (const assist of ['easy', 'acro'] as const) {
-    for (const x of [1, 1.06, 1.12, 1.18]) {
-      for (const speed of [1, 2, 4, 5, 6]) {
-        const q = new Quadcopter(RACER);
-        q.assist = assist;
-        q.reset([x, 0, 299.2], 0, { agl: 1, speed });
-        const throttle = assist === 'easy' ? 0.5 : q.hoverOutput + 0.02;
-        run(q, { throttle }, 1.5, world);
-        run(q, { pitch: 0.5, throttle: Math.min(1, throttle + 0.25) }, 2.5, world);
-        const { crashed, position } = q.state;
-        assert.ok(crashed || world.touchAt(position, t).depth <= 0.02,
-          `${assist} from x ${x} at ${speed} m/s: stuck at ${position.map((v) => v.toFixed(2))}`);
+  // The ring's side, at the same height, is where the post is.
+  for (const kind of ['square', 'ring'] as const) {
+    const gate: Gate = { kind, position: [0, 0, 300], heading: 0, width: 2, height: 2 };
+    const world = fieldWorld({ ...TOWN_AIRFIELD, structures: [], trees: [] }, [], gateSolids(gate));
+    const t = touch();
+    for (const assist of ['easy', 'acro'] as const) {
+      for (const x of [1, 1.06, 1.12, 1.18]) {
+        for (const speed of [1, 2, 4, 5, 6]) {
+          const q = new Quadcopter(RACER);
+          q.assist = assist;
+          q.reset([x, 0, 299.2], 0, { agl: 1, speed });
+          const throttle = assist === 'easy' ? 0.5 : q.hoverOutput + 0.02;
+          run(q, { throttle }, 1.5, world);
+          run(q, { pitch: 0.5, throttle: Math.min(1, throttle + 0.25) }, 2.5, world);
+          const { crashed, position } = q.state;
+          assert.ok(crashed || world.touchAt(position, t).depth <= 0.02,
+            `${kind}, ${assist} from x ${x} at ${speed} m/s: stuck at ${position.map((v) => v.toFixed(2))}`);
+        }
       }
     }
   }

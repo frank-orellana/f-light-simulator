@@ -215,12 +215,16 @@ export function checkTrack(track: RaceTrack, map: FieldMap, options: TrackCheckO
         else error({ code: 'inSolid', gate: g.id, hit: h.hit, other: h.other, at: h.at });
       }
     }
-    // Its frame: clear of the map's structures above the ground (posts go into the ground).
+    // Its frame: clear of the map's structures above what it stands on (posts go into the ground, or a deck).
+    const stands = bare.heightAt(g.position[0], g.position[2]);
+    const floor = stands <= g.position[1] + BASE_SINK ? stands : -Infinity;
     for (const [box, id] of solidsOf) {
       if (found || id !== g.id) continue;
-      const bottom = Math.max(box.bottom ?? -1, heightAt(field, box.x, box.z) + BASE_SINK);
-      for (const y of spread(box.top - bottom, 0.25).map((v) => (bottom + box.top) / 2 + v)) {
-        const p: Vec3 = [box.x, y, box.z];
+      const { bottom = -1, heading = 0 } = box;
+      const long = gateAxes({ ...box, heading }).up;
+      for (const v of spread(box.top - bottom, 0.25)) {
+        const p: Vec3 = [box.x + long[0] * v, (bottom + box.top) / 2 + long[1] * v, box.z + long[2] * v];
+        if (p[1] < Math.max(floor, heightAt(field, p[0], p[2])) + BASE_SINK) continue;
         const s = structures.find((o) => insideStructure(o, p, out));
         if (s) { error({ code: 'inSolid', gate: g.id, hit: s.kind, at: p }); found = true; break; }
       }

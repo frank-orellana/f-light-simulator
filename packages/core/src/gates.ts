@@ -185,29 +185,35 @@ export const POLE_THICKNESS = 0.16;
  * aircraft moves about 0.2 m, and a thinner box could be stepped over.
  */
 export const SOLID_DEPTH = 0.3;
+/** Beams that make a ring's circle: their corners stand out from it by 2% of its radius. */
+const RING_SIDES = 16;
 /** A gate this far above the ground stands on legs. */
 export const FLOATING = 0.2;
 
 /**
- * What of the gate is solid, as boxes in world axes, the same size as it is drawn: a frame's
- * beams and posts (and legs under a floating one), a pole, a bar and its posts. Only level
- * gates (boxes turn about the vertical only); rings and checkpoints are never solid.
+ * What of the gate is solid, as boxes turned with it, the same size as it is drawn: a frame's
+ * beams and posts (and legs under a level one that floats), a ring as a circle of short beams, a
+ * pole, a bar and its posts. Checkpoints are never solid.
  * ground: the height of the ground under it, for the legs.
  */
 export function gateSolids(gate: Gate, ground = gate.position[1]): Structure[] {
-  if (Math.abs(gate.pitch ?? 0) > 1e-3 || Math.abs(gate.roll ?? 0) > 1e-3) return [];
-  const { width: w, height: h, heading } = gate;
+  const { width: w, height: h, heading, pitch = 0, roll = 0 } = gate;
+  const { right, up } = gateAxes(gate);
   const [x, y, z] = gate.position;
   const beam = gateBeam(gate);
   const lift = y - ground;
   const floating = lift > FLOATING;
-  const ch = Math.cos(heading), sh = Math.sin(heading);
+  const level = Math.abs(pitch) < 0.1 && Math.abs(roll) < 0.1;
   const out: Structure[] = [];
-  // A box across u (its middle), from v0 to v1 up, thick across and `depth` along the facing.
-  const add = (u: number, across: number, v0: number, v1: number, depth = Math.max(beam, SOLID_DEPTH)) => {
+  // A box across u (its middle), from v0 to v1 up, thick across and `depth` along the facing;
+  // turn: about its own middle, in the gate's plane.
+  const add = (u: number, across: number, v0: number, v1: number, depth = Math.max(beam, SOLID_DEPTH), turn = 0) => {
+    const v = (v0 + v1) / 2, middle = y + right[1] * u + up[1] * v;
     out.push({
       kind: 'building', surface: 'concrete', heading,
-      x: x + ch * u, z: z - sh * u, width: across, length: depth, bottom: y + v0, top: y + v1,
+      x: x + right[0] * u + up[0] * v, z: z + right[2] * u + up[2] * v, width: across, length: depth,
+      bottom: middle - (v1 - v0) / 2, top: middle + (v1 - v0) / 2,
+      ...(pitch ? { pitch } : {}), ...(roll + turn ? { roll: roll + turn } : {}),
     });
   };
   const posts = (u: number) => [-u, u];
@@ -227,10 +233,19 @@ export function gateSolids(gate: Gate, ground = gate.position[1]): Structure[] {
       for (const u of posts(w / 2 + beam / 2)) add(u, beam, floating ? -beam : -1, h);
       if (floating) {
         add(0, w + 2 * beam, -beam, 0);
-        for (const u of posts(w / 2 + beam / 2)) add(u, beam * 0.6, -lift - 1, -beam);
+        if (level) for (const u of posts(w / 2 + beam / 2)) add(u, beam * 0.6, -lift - 1, -beam);
       }
       break;
-    default: // ring, checkpoint
+    case 'ring': {
+      const r = (w + beam) / 2, side = 2 * (w / 2 + beam) * Math.tan(Math.PI / RING_SIDES);
+      for (let i = 0; i < RING_SIDES; i++) {
+        const a = (i / RING_SIDES) * 2 * Math.PI, v = w / 2 + Math.cos(a) * r;
+        add(Math.sin(a) * r, side, v - beam / 2, v + beam / 2, undefined, a);
+      }
+      if (floating && level) add(0, beam * 0.6, -lift - 1, -beam);
+      break;
+    }
+    default: // checkpoint
       break;
   }
   return out;

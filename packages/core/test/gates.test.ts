@@ -115,7 +115,7 @@ test('gateSolids: a square frame is a top beam and two posts, as drawn; floating
   const beam = gateBeam(square);
   const [top, left, right] = gateSolids(square);
   assert.equal(gateSolids(square).length, 3);
-  assert.equal(top.bottom, 2);
+  assert.ok(Math.abs(top.bottom - 2) < 1e-9);
   assert.ok(Math.abs(top.top - (2 + beam)) < 1e-9);
   assert.equal(top.width, 3 + 2 * beam);
   assert.equal(top.heading, Math.PI / 2);
@@ -123,10 +123,34 @@ test('gateSolids: a square frame is a top beam and two posts, as drawn; floating
   assert.ok(Math.abs(left.x - 10) < 1e-9 && Math.abs(Math.abs(left.z - 50) - (1.5 + beam / 2)) < 1e-9);
   assert.ok(Math.abs(left.z - 50 + (right.z - 50)) < 1e-9);
   assert.equal(gateSolids({ ...square, position: [10, 4, 50] }, 0).length, 6);
-  assert.deepEqual(gateSolids({ ...square, pitch: 0.5 }), [], 'tilted gates are never solid');
   assert.deepEqual(gateSolids({ ...square, kind: 'checkpoint' }), []);
   assert.equal(gateSolids({ kind: 'pole', position: [0, 0, 0], heading: 0, width: 0, height: 8 }).length, 1);
   assert.equal(gateSolids({ kind: 'bar', position: [0, 0, 0], heading: 0, width: 6, height: 1.5 }).length, 3);
+});
+
+test('rings and tilted gates are solid where they are drawn, and their opening is clear', () => {
+  const inside = touch();
+  const ring: Gate = { kind: 'ring', position: [0, 5, 300], heading: 0.7, width: 2.6, height: 2.6 };
+  const square: Gate = { kind: 'square', position: [0, 5, 300], heading: 0.7, width: 3, height: 2 };
+  for (const [pitch, roll] of [[0, 0], [Math.PI / 2, 0], [0.4, -0.6]]) {
+    for (const gate of [{ ...ring, pitch, roll }, { ...square, pitch, roll }]) {
+      const world = fieldWorld({ ...TOWN_AIRFIELD, structures: [], trees: [] }, [], gateSolids(gate, 0));
+      const { right, up } = gateAxes(gate), beam = gateBeam(gate), m = gate.kind === 'ring' ? gate.width / 2 : gate.height / 2;
+      const depthAt = (u: number, v: number) => {
+        world.touchAt([0, 1, 2].map((i) => gate.position[i] + right[i] * u + up[i] * (m + v)) as Vec3, inside);
+        return inside.depth;
+      };
+      for (let a = 0; a < 2 * Math.PI; a += 0.1) {
+        const c = Math.cos(a), s = Math.sin(a);
+        // Out from the middle to the frame, along this direction.
+        const edge = gate.kind === 'ring' ? gate.width / 2 : Math.min(gate.width / 2 / Math.abs(c), gate.height / 2 / Math.abs(s));
+        const thick = gate.kind === 'ring' ? beam / 2 : beam / 2 / Math.max(Math.abs(c) * (edge * Math.abs(c) > gate.width / 2 - 1e-9 ? 1 : 0), Math.abs(s) * (edge * Math.abs(s) > gate.height / 2 - 1e-9 ? 1 : 0));
+        const at = (d: number) => depthAt(c * d, s * d);
+        assert.ok(at(edge + thick) > 0, `${gate.kind} tilted ${pitch}, ${roll}: solid at ${a.toFixed(1)}`);
+        assert.ok(at(edge - 0.03) <= 0, `${gate.kind} tilted ${pitch}, ${roll}: clear at ${a.toFixed(1)}`);
+      }
+    }
+  }
 });
 
 test('solid gates are hit in fieldWorld but never stood on: under the top beam is not a roof', () => {
