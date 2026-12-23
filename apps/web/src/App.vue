@@ -1623,6 +1623,7 @@ async function startFlight(choice: FlightChoice) {
     startRace(choice);
     startMission(choice);
   }
+  speed.value = 1; // a lesson or race at the last flight's 4× would be over before it is understood
   flying.value = true;
   hasFlown.value = true;
   if (profile.value.soundVolume > 0 && sound.needsGesture()) showHint(t.inGame.soundUnlock);
@@ -1799,6 +1800,7 @@ function discardLayout() {
 /** Keys pressed, for menus and shortcuts; flying keys are read by the keyboard source. */
 function onKey(code: string) {
   const keys = profile.value.keys;
+  if (calibrating.value) return; // the controller setup is over everything and has its own Esc
   if (settingsOpen.value) {
     if (code === 'Escape') settingsOpen.value = false;
     return;
