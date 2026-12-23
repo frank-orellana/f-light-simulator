@@ -10,7 +10,7 @@ import { Matrix } from '@babylonjs/core/Maths/math.vector';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { AircraftState } from '@f-light/core/flightModel';
-import { rotate } from '@f-light/core/math';
+import { rotateInto, vec3, type Vec3 } from '@f-light/core/math';
 
 const DEG = Math.PI / 180;
 const KNOTS = 1.9438, FEET = 3.2808, FPM = 196.85; // per m/s, m, m/s
@@ -22,6 +22,11 @@ const PEDAL_TRAVEL = 0.2;
 /** Push-pull knobs (throttle, mixture), out of the panel closed or cut off; the flaps lever's
  *  travel down its slot from up to full. Shares of the cabin's width. */
 const KNOB_TRAVEL = 0.06, FLAP_LEVER_TRAVEL = 0.08;
+/** The panel's switches (master, avionics, magnetos), tipped up on and down off, rad; each is
+ *  switched on this long after the cabin is first shown, one after another as in a start-up,
+ *  and takes SWITCH_FLIP seconds to go over. */
+const SWITCH_ON = -0.4, SWITCH_OFF = 0.4;
+const SWITCH_AFTER = [0.5, 0.9, 1.3], SWITCH_FLIP = 0.12;
 /** A helicopter's cyclic stick leans this many times its rotor disc's tilt (8° of tilt: 16°). */
 const CYCLIC_LEAN = 2;
 /** A helicopter's collective lever: raised this far at the top of its range, rad. */
@@ -29,7 +34,8 @@ const COLLECTIVE_RAISE = 0.35;
 
 export interface Cabin {
   readonly node: TransformNode;
-  update(state: AircraftState): void;
+  /** dt: seconds since the last call. */
+  update(state: AircraftState, dt: number): void;
   dispose(): void;
 }
 
@@ -84,6 +90,7 @@ const vsiAngle = (fpm: number) => -90 + Math.min(2000, Math.max(-2000, fpm)) / 2
 // minutes a full turn) banks its little airplane to the 20° marks.
 const fuelAngle = (share: number) => -60 + Math.min(1, Math.max(0, share)) * 120;
 const STANDARD_RATE = 3 * DEG, STANDARD_BANK = 20 * DEG;
+const AHEAD: Vec3 = [0, 0, 1], ABOVE: Vec3 = [0, 1, 0], RIGHT: Vec3 = [1, 0, 0];
 /** The compass card shows this much of its 360° at a time, degrees. */
 const COMPASS_WINDOW = 60;
 
@@ -174,14 +181,18 @@ const ATTITUDE_PER_DEGREE = 0.011;
 export function buildCabin(scene: Scene, parent: TransformNode, w: number, layer: number, heli = false): Cabin {
   const node = new TransformNode('cabin', scene);
   node.parent = parent;
+  /** Every material made here: frozen once built, all but the two whose texture slides. */
+  const made: StandardMaterial[] = [];
   const paint = (name: string, r: number, g: number, b: number) => {
     const m = new StandardMaterial(name, scene);
+    made.push(m);
     m.diffuseColor = new Color3(r, g, b);
     m.specularColor = Color3.Black();
     return m;
   };
   const glow = (name: string, colour: Color3) => { // unlit: readable whatever the sun does
     const m = new StandardMaterial(name, scene);
+    made.push(m);
     m.disableLighting = true;
     m.emissiveColor = colour;
     return m;
@@ -367,8 +378,12 @@ export function buildCabin(scene: Scene, parent: TransformNode, w: number, layer
   glass.material = compassFace;
   glass.parent = compass;
   box('compassLubber', [0.004 * w, compassH, 0.002], [0, 0, -0.002], orange, compass);
-  /** Turn rate, rad/s, from the heading between frames, smoothed like the real gyro. */
-  let lastHeading: number | undefined, lastTime = 0, turnRate = 0;
+  /** Turn rate, rad/s, smoothed like the real gyro. */
+  let turnRate = 0;
+  /** Seconds the cabin has been shown, for the start-up's switches. */
+  let shown = 0;
+  // The aircraft's axes and spin in the world, written each frame: no garbage.
+  const fwd = vec3(), up = vec3(), right = vec3(), spin = vec3();
   // Fixed marks over the moving parts: the little airplane and the heading's lubber line.
   for (const x of [-1, 1]) box('wingMark', [0.35 * r, 0.06 * r, 0.002], [x * 0.3 * r, 0, -0.005], orange, attitude.at);
   box('dot', [0.08 * r, 0.08 * r, 0.002], [0, 0, -0.005], orange, attitude.at);
@@ -378,53 +393,57 @@ export function buildCabin(scene: Scene, parent: TransformNode, w: number, layer
   // its column slides out of the panel as it is pulled, and the wheel turns with the ailerons.
   const black = paint('yoke', 0.06, 0.06, 0.07);
   const hubY = -0.27 * w, hubZ = 0.38 * w;
-  const yoke = new TransformNode('yoke', scene);
-  yoke.parent = node;
-  yoke.position.set(0, hubY, hubZ);
-  // The column slopes down into the panel under the gauges, not across them.
-  const reach = front - hubZ, drop = 0.15 * w;
-  const column = box('column', [0.025 * w, 0.025 * w, Math.hypot(reach, drop)], [0, -drop / 2, reach / 2], black, yoke);
-  column.rotation.x = Math.atan2(drop, reach);
-  const wheel = new TransformNode('wheel', scene);
-  wheel.parent = yoke;
-  const half = 0.17 * w, horn = 0.09 * w, bar = 0.022 * w;
-  box('bar', [2 * half, bar, bar], [0, 0, 0], black, wheel);
-  for (const x of [-half, half]) box('grip', [bar * 1.2, horn, bar * 1.2], [x, horn / 2, 0], black, wheel);
-  yoke.setEnabled(!heli);
-  // An airplane's lower panel: the throttle (black) and mixture (red) knobs right of the
-  // column, pulled out as they close; the flaps lever further right, down a notch at a time;
-  // the master and magneto switches on the left.
-  const knobs = new TransformNode('knobs', scene);
-  knobs.parent = node;
-  knobs.setEnabled(!heli);
   const knobY = sill - 0.3 * w;
-  const plunger = (name: string, x: number, colour: StandardMaterial) => {
-    const at = new TransformNode(name, scene);
-    at.parent = knobs;
-    at.position.set(x, knobY, front);
-    const shaft = MeshBuilder.CreateCylinder(`${name}Shaft`, { diameter: 0.008 * w, height: 0.1 * w, tessellation: 8 }, scene);
-    shaft.rotation.x = Math.PI / 2;
-    shaft.position.z = 0.04 * w; // mostly inside the panel
-    shaft.material = frame;
-    shaft.parent = at;
-    const knob = MeshBuilder.CreateCylinder(`${name}Knob`, { diameter: 0.035 * w, height: 0.02 * w, tessellation: 16 }, scene);
-    knob.rotation.x = Math.PI / 2;
-    knob.position.z = -0.012 * w;
-    knob.material = colour;
-    knob.parent = at;
-    return at;
-  };
-  const throttleKnob = plunger('throttleKnob', 0.1 * w, black);
-  const mixtureKnob = plunger('mixtureKnob', 0.17 * w, paint('mixture', 0.7, 0.08, 0.06));
   const flapTop = knobY + 0.05 * w;
-  box('flapSlot', [0.01 * w, 0.1 * w, 0.004 * w], [0.32 * w, flapTop - 0.04 * w, front - 0.002 * w], black, knobs);
-  const flapLever = box('flapLever', [0.04 * w, 0.012 * w, 0.03 * w], [0.32 * w, flapTop, front - 0.015 * w], frame, knobs);
-  const switchPlate = paint('switchPlate', 0.75, 0.1, 0.08);
-  for (const [i, name] of ['master', 'avionics', 'magnetos'].entries()) {
-    const x = -0.36 * w + i * 0.05 * w;
-    box(`${name}Base`, [0.03 * w, 0.05 * w, 0.004 * w], [x, knobY, front - 0.002 * w], name === 'master' ? switchPlate : black, knobs);
-    const toggle = box(`${name}Toggle`, [0.012 * w, 0.025 * w, 0.012 * w], [x, knobY + 0.008 * w, front - 0.01 * w], frame, knobs);
-    toggle.rotation.x = -0.4; // on: tipped up
+  // Not built in a helicopter, which has none of them.
+  const controls = heli ? undefined : airplaneControls();
+  function airplaneControls() {
+    const yoke = new TransformNode('yoke', scene);
+    yoke.parent = node;
+    yoke.position.set(0, hubY, hubZ);
+    // The column slopes down into the panel under the gauges, not across them.
+    const reach = front - hubZ, drop = 0.15 * w;
+    const column = box('column', [0.025 * w, 0.025 * w, Math.hypot(reach, drop)], [0, -drop / 2, reach / 2], black, yoke);
+    column.rotation.x = Math.atan2(drop, reach);
+    const wheel = new TransformNode('wheel', scene);
+    wheel.parent = yoke;
+    const half = 0.17 * w, horn = 0.09 * w, bar = 0.022 * w;
+    box('bar', [2 * half, bar, bar], [0, 0, 0], black, wheel);
+    for (const x of [-half, half]) box('grip', [bar * 1.2, horn, bar * 1.2], [x, horn / 2, 0], black, wheel);
+    // An airplane's lower panel: the throttle (black) and mixture (red) knobs right of the
+    // column, pulled out as they close; the flaps lever further right, down a notch at a time;
+    // the master and magneto switches on the left.
+    const knobs = new TransformNode('knobs', scene);
+    knobs.parent = node;
+    const plunger = (name: string, x: number, colour: StandardMaterial) => {
+      const at = new TransformNode(name, scene);
+      at.parent = knobs;
+      at.position.set(x, knobY, front);
+      const shaft = MeshBuilder.CreateCylinder(`${name}Shaft`, { diameter: 0.008 * w, height: 0.1 * w, tessellation: 8 }, scene);
+      shaft.rotation.x = Math.PI / 2;
+      shaft.position.z = 0.04 * w; // mostly inside the panel
+      shaft.material = frame;
+      shaft.parent = at;
+      const knob = MeshBuilder.CreateCylinder(`${name}Knob`, { diameter: 0.035 * w, height: 0.02 * w, tessellation: 16 }, scene);
+      knob.rotation.x = Math.PI / 2;
+      knob.position.z = -0.012 * w;
+      knob.material = colour;
+      knob.parent = at;
+      return at;
+    };
+    const throttleKnob = plunger('throttleKnob', 0.1 * w, black);
+    const mixtureKnob = plunger('mixtureKnob', 0.17 * w, paint('mixture', 0.7, 0.08, 0.06));
+    box('flapSlot', [0.01 * w, 0.1 * w, 0.004 * w], [0.32 * w, flapTop - 0.04 * w, front - 0.002 * w], black, knobs);
+    const flapLever = box('flapLever', [0.04 * w, 0.012 * w, 0.03 * w], [0.32 * w, flapTop, front - 0.015 * w], frame, knobs);
+    const switchPlate = paint('switchPlate', 0.75, 0.1, 0.08);
+    const switches = ['master', 'avionics', 'magnetos'].map((name, i) => {
+      const x = -0.36 * w + i * 0.05 * w;
+      box(`${name}Base`, [0.03 * w, 0.05 * w, 0.004 * w], [x, knobY, front - 0.002 * w], name === 'master' ? switchPlate : black, knobs);
+      const toggle = box(`${name}Toggle`, [0.012 * w, 0.025 * w, 0.012 * w], [x, knobY + 0.008 * w, front - 0.01 * w], frame, knobs);
+      toggle.rotation.x = SWITCH_OFF; // switched on in update(), as in a start-up
+      return toggle;
+    });
+    return { yoke, wheel, knobs, throttleKnob, mixtureKnob, flapLever, switches };
   }
   // A helicopter's cyclic stick between the knees, leaning as the rotor disc tilts, and its
   // collective lever at the seat's left, raised with the blade pitch.
@@ -458,8 +477,8 @@ export function buildCabin(scene: Scene, parent: TransformNode, w: number, layer
   // per box. moves: what update() moves or setEnabled() hides, with what hangs on it. Anything
   // new that does must be in it, or it stays where it is drawn now.
   const moves = new Set<TransformNode>([
-    ...node.getDescendants(false, (n) => n.name === 'pivot') as TransformNode[], turnPlane, yoke, wheel, ball, ...pedals,
-    knobs, throttleKnob, mixtureKnob, flapLever,
+    ...node.getDescendants(false, (n) => n.name === 'pivot') as TransformNode[], turnPlane, ball, ...pedals,
+    ...controls ? [controls.yoke, controls.wheel, controls.knobs, controls.throttleKnob, controls.mixtureKnob, controls.flapLever, ...controls.switches] : [],
     airspeed.face, attitude.face, altimeter.face, heading.face, vertical.face, turn.face, tachometer.face, fuel.face,
   ]);
   if (cyclic) moves.add(cyclic);
@@ -484,14 +503,19 @@ export function buildCabin(scene: Scene, parent: TransformNode, w: number, layer
     }
   }
   for (const mesh of node.getChildMeshes()) mesh.layerMask = layer;
+  // The attitude ball's and the compass card's textures slide (vOffset, uOffset in update()),
+  // which a frozen material would not send on; the rest never change.
+  for (const m of made) if (m !== attitude.face.material && m !== compassFace) m.freeze();
 
   return {
     node,
-    update(s) { // what it moves is in moves, above
-      const fwd = rotate(s.orientation, [0, 0, 1]);
-      const up = rotate(s.orientation, [0, 1, 0]);
-      const right = rotate(s.orientation, [1, 0, 0]);
-      speedNeedle.rotation.z = -asiAngle(Math.hypot(...s.velocity) * KNOTS) * DEG;
+    update(s, dt) { // what it moves is in moves, above
+      rotateInto(fwd, s.orientation, AHEAD);
+      rotateInto(up, s.orientation, ABOVE);
+      rotateInto(right, s.orientation, RIGHT);
+      const [vx, vy, vz] = s.velocity;
+      const speedNow = Math.hypot(vx, vy, vz);
+      speedNeedle.rotation.z = -asiAngle(speedNow * KNOTS) * DEG;
       const feet = s.position[1] * FEET;
       hundreds.rotation.z = -(feet / 1000) * 2 * Math.PI;
       thousands.rotation.z = -(feet / 10000) * 2 * Math.PI;
@@ -508,19 +532,15 @@ export function buildCabin(scene: Scene, parent: TransformNode, w: number, layer
       heading.face.rotation.z = course;
       // Babylon scales about the texture's middle: the window's centre shows 0.5 + uOffset.
       compassTexture.uOffset = ((course / DEG + 360) % 360) / 360 - 0.5;
-      const now = performance.now() / 1000;
-      if (lastHeading !== undefined && now > lastTime) {
-        let change = course - lastHeading;
-        change -= Math.round(change / (2 * Math.PI)) * 2 * Math.PI;
-        const dt = now - lastTime;
-        turnRate += (change / dt - turnRate) * Math.min(1, dt / 0.3);
-      }
-      lastHeading = course;
-      lastTime = now;
+      // How fast that heading changes, from the body's rates, not from the clock between
+      // frames: paused, it holds (the rates do), and a slow frame does not jolt it.
+      rotateInto(spin, s.orientation, s.rates);
+      const level = fwd[0] * fwd[0] + fwd[2] * fwd[2];
+      const rate = level > 1e-6 ? spin[1] - fwd[1] * (spin[0] * fwd[0] + spin[2] * fwd[2]) / level : 0;
+      turnRate += (rate - turnRate) * Math.min(1, dt / 0.3);
       turnPlane.rotation.z = -Math.max(-1.6, Math.min(1.6, turnRate / STANDARD_RATE)) * STANDARD_BANK;
       // The ball: out to the side the aircraft slides towards (air from that side).
-      const speedNow = Math.hypot(...s.velocity);
-      const slip = speedNow > 3 ? (s.velocity[0] * right[0] + s.velocity[1] * right[1] + s.velocity[2] * right[2]) / speedNow : 0;
+      const slip = speedNow > 3 ? (vx * right[0] + vy * right[1] + vz * right[2]) / speedNow : 0;
       ball.position.x = Math.max(-0.42, Math.min(0.42, slip * 2.5)) * r;
       const pitch = Math.asin(Math.max(-1, Math.min(1, fwd[1])));
       const bank = Math.atan2(-right[1], up[1]); // right wing down: positive
@@ -529,18 +549,34 @@ export function buildCabin(scene: Scene, parent: TransformNode, w: number, layer
       const parts = s.parts;
       if (parts) {
         // Full aileron (about 0.3 rad) turns the wheel about 45°; full up elevator pulls 10 cm.
-        wheel.rotation.z = -(parts.aileronLeft - parts.aileronRight) / 2 * YOKE_TURN;
-        yoke.position.z = hubZ + parts.elevator * YOKE_TRAVEL;
+        if (controls) {
+          controls.wheel.rotation.z = -(parts.aileronLeft - parts.aileronRight) / 2 * YOKE_TURN;
+          controls.yoke.position.z = hubZ + parts.elevator * YOKE_TRAVEL;
+        }
         // Rudder positive is left rudder (yaw left): the left pedal forward.
         pedals[0].position.z = pedalZ + parts.rudder * PEDAL_TRAVEL;
         pedals[1].position.z = pedalZ - parts.rudder * PEDAL_TRAVEL;
         // The disc tilts forward and right positive: the stick's top goes the same way.
         if (cyclic) cyclic.rotation.set((parts.discPitch ?? 0) * CYCLIC_LEAN, 0, -(parts.discRoll ?? 0) * CYCLIC_LEAN);
         if (collective) collective.rotation.x = -0.1 - (parts.collective ?? 0) * COLLECTIVE_RAISE; // the front end up
-        throttleKnob.position.z = front - (1 - (parts.throttle ?? 0)) * KNOB_TRAVEL * w;
-        mixtureKnob.position.z = front - (parts.cutoff ? KNOB_TRAVEL * w : 0);
-        // The flaps lever slides down its slot, a notch for each of 10°, 20° and 30°.
-        flapLever.position.y = flapTop - (parts.flapLever ?? 0) * FLAP_LEVER_TRAVEL * w;
+        if (controls) {
+          controls.throttleKnob.position.z = front - (1 - (parts.throttle ?? 0)) * KNOB_TRAVEL * w;
+          controls.mixtureKnob.position.z = front - (parts.cutoff ? KNOB_TRAVEL * w : 0);
+          // The flaps lever slides down its slot, a notch for each of 10°, 20° and 30°.
+          controls.flapLever.position.y = flapTop - (parts.flapLever ?? 0) * FLAP_LEVER_TRAVEL * w;
+        }
+      }
+      if (controls) {
+        // On one after another; the magnetos off while the engine is stopped (no spark), as
+        // a pilot shuts down. Core has no switches of its own: this is all they show.
+        shown += dt;
+        const step = (SWITCH_OFF - SWITCH_ON) / SWITCH_FLIP * dt;
+        for (let i = 0; i < controls.switches.length; i++) {
+          const toggle = controls.switches[i];
+          const on = shown >= SWITCH_AFTER[i] && !(i === 2 && parts?.cutoff);
+          const want = on ? SWITCH_ON : SWITCH_OFF;
+          toggle.rotation.x += Math.max(-step, Math.min(step, want - toggle.rotation.x));
+        }
       }
     },
     dispose() {

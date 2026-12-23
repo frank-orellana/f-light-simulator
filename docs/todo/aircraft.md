@@ -5,7 +5,6 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
 - [ ] More airplanes, including aerobatic ones.
 - [ ] Full cockpits for the full-size aircraft, starting with the tourer. Now boxes: frame,
       window frames, seats, door panels, carpet and headliner (`render/cabin.ts`).
-      - [ ] The panel's master, avionics and magneto switches move (the panel is in DONE.md).
 - [ ] Tourer follow-ups:
       - [ ] Tune the spiral and phugoid (big pitch swings hands off).
 - [ ] Helicopter follow-ups (`heliTrainer`, the 450; `heliPiston`, the piston trainer):

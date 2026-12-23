@@ -79,7 +79,8 @@ export function createSun(scene: Scene) {
         generator.getShadowMap()!.renderList = [...aircraft];
         listed = aircraft;
       }
-      sun.position.copyFrom(at).subtractInPlace(sun.direction.scale(BEFORE));
+      const towards = sun.direction; // no new vector each frame
+      sun.position.set(at.x - towards.x * BEFORE, at.y - towards.y * BEFORE, at.z - towards.z * BEFORE);
       if (scenery) shade?.update(scenery.casters, scenery.version, eye, ground);
     },
   };

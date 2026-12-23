@@ -2,7 +2,7 @@
 import { reportAsyncError } from './platform/errors';
 
 import {
-  computed, nextTick, onBeforeUnmount, onErrorCaptured, onMounted, reactive, ref, watch, watchEffect,
+  computed, defineAsyncComponent, nextTick, onBeforeUnmount, onErrorCaptured, onMounted, reactive, ref, watch, watchEffect,
 } from 'vue';
 import { checklistFor } from '@f-light/core/checklists';
 import { selectRealism } from '@f-light/core/profile';
@@ -77,7 +77,7 @@ import { treeShape } from '@f-light/core/trees';
 import { loadTerrain, loadTreeFile } from './render/field';
 import { createMissionMarkers, type MissionMarkers } from './render/missionMarkers';
 import { clearPlaceCache, loadPlaceCatalog, resolveMap, type ResolvedPlaceEntry } from './platform/places';
-import PoiPreviewHud, { type PreviewStats } from './dev/PoiPreviewHud.vue';
+import type { PreviewStats } from './dev/PoiPreviewHud.vue';
 import { i18n, setLanguage, signedDegrees, t } from './i18n';
 import ControllerDialog from './ui/ControllerDialog.vue';
 import { browserAdvice } from './ui/browserAdvice';
@@ -1452,6 +1452,8 @@ function useAircraft(id: string, keepPlace = false) {
 }
 /** Dev-only 3D POI Preview mode (?preview=<slug>): opens straight into the 3D scene with dev HUD; &fly starts flying, not on the free camera. */
 const previewSlug = ref(import.meta.env.DEV ? (new URLSearchParams(location.search).get('preview')?.trim() || '') : '');
+// Its HUD: loaded only in preview mode, and left out of the game's own build.
+const PoiPreviewHud = defineAsyncComponent(() => (import.meta.env.DEV ? import('./dev/PoiPreviewHud.vue') : Promise.reject(new Error('preview: developers only'))));
 const previewFreeCamera = ref(!new URLSearchParams(location.search).has('fly'));
 const previewTelemetry = ref(false);
 const previewLayers = reactive<DebugLayers>({

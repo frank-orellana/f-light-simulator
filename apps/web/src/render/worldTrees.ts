@@ -15,15 +15,16 @@ import { terrainReach, type TerrainChunk } from '@f-light/core/terrain';
 import { tileName, tileRect, type TileKey } from '@f-light/core/worldTiles';
 import { decodeWorldTrees, WORLD_TREE_ZOOM, worldTreeTilesAround, type WorldTree } from '@f-light/core/worldTrees';
 import { reportMissing } from '../platform/errors';
-import { PLACES_BASE_URL, resolveUrlPath } from '../platform/places';
 import { sameGround, type BuildQueue } from './buildQueue';
+import { fetchTileFile, groundUnder, onPaving, pavingOf, type Clearance } from './worldFiles';
 import { createWorldImpostorTemplate, KINDS, loadTreeImpostors, type Kind, type TreeImpostors } from './vegetation';
 
 /** Seconds between checking wanted tree tiles around the camera. */
 const EVERY = 0.5;
 /** Maximum cached z14 tree tiles before least-recently-used tiles are evicted. */
 const KEEP = 64;
-const TILE_CACHE = 'f-light-world-tiles-v1';
+/** No trees this near paving: past a runway's ends, beside it, round the rest (m). */
+const CLEAR: Clearance = { ends: 60, sides: 25, other: 12 };
 
 const PRESET: Record<SceneryDetail, { reach: number; share: number }> = {
   low: { reach: 1200, share: 0.45 },
@@ -66,38 +67,6 @@ interface TileEntry {
   used: number;
 }
 
-async function fetchRemoteCached(url: string): Promise<Response | undefined> {
-  const useCache = !import.meta.env.DEV && typeof caches !== 'undefined';
-  if (useCache) {
-    try {
-      const cache = await caches.open(TILE_CACHE);
-      const hit = await cache.match(url);
-      if (hit?.ok) return hit;
-      const res = await fetch(url);
-      if (res.ok) void cache.put(url, res.clone()).catch(() => {});
-      return res;
-    } catch {
-      /* fall through */
-    }
-  }
-  return fetch(url);
-}
-
-/** True when (x, z) lies inside a runway, taxiway, or apron (plus safety clearance). */
-function onPaving(structures: readonly Structure[], x: number, z: number): boolean {
-  for (const s of structures) {
-    if (s.kind !== 'runway' && s.kind !== 'taxiway' && s.kind !== 'apron') continue;
-    const h = s.heading ?? 0;
-    const sin = Math.sin(h), cos = Math.cos(h);
-    const dx = x - s.x, dz = z - s.z;
-    const along = dx * sin + dz * cos;
-    const across = dx * cos - dz * sin;
-    const marginL = s.kind === 'runway' ? 60 : 12;
-    const marginW = s.kind === 'runway' ? 25 : 12;
-    if (Math.abs(along) < s.length / 2 + marginL && Math.abs(across) < s.width / 2 + marginW) return true;
-  }
-  return false;
-}
 
 export function createWorldTrees(scene: Scene, builds: BuildQueue) {
   const loaded = new Map<string, TileEntry>();
@@ -144,28 +113,6 @@ export function createWorldTrees(scene: Scene, builds: BuildQueue) {
     templateScenery = scenery;
   }
 
-  async function fetchTile(name: string): Promise<ArrayBuffer | undefined> {
-    const local = await fetch(`tiles/trees/${name}.bin`).catch(() => undefined);
-    if (local?.ok) return local.arrayBuffer();
-    if (PLACES_BASE_URL) {
-      const remote = await fetchRemoteCached(resolveUrlPath(PLACES_BASE_URL, `tiles/trees/${name}.bin`)).catch(() => undefined);
-      if (remote?.ok) return remote.arrayBuffer();
-    }
-    return undefined;
-  }
-
-  /** True when ground heights are available for all four corners of this z14 tile. */
-  function hasGroundFor(tile: TileKey): boolean {
-    if (!map?.origin) return false;
-    const r = tileRect(map.origin, tile);
-    const inLocal = (x: number, z: number) => Math.abs(x) < terrainSkip && Math.abs(z) < terrainSkip;
-    for (const [x, z] of [[r.x0, r.z0], [r.x1, r.z0], [r.x0, r.z1], [r.x1, r.z1]]) {
-      if (inLocal(x, z)) continue;
-      if (map.world?.heightAt(x, z) === undefined) return false;
-    }
-    return true;
-  }
-
   function clearMesh(entry: TileEntry) {
     entry.mesh?.dispose();
     entry.mesh = undefined;
@@ -179,7 +126,7 @@ export function createWorldTrees(scene: Scene, builds: BuildQueue) {
 
   function buildTileMesh(entry: TileEntry) {
     if (!map?.origin || !template || !entry.trees) return;
-    if (!hasGroundFor(entry.tile)) return;
+    if (!groundUnder(map, terrainSkip, entry.tile)) return;
     clearMesh(entry);
 
     const { share } = PRESET[scenery];
@@ -199,7 +146,7 @@ export function createWorldTrees(scene: Scene, builds: BuildQueue) {
       const z = r.z0 + t.v * depth;
       // Skip trees inside the POI's own dense trees.bin square or on runways/taxiways/aprons.
       if (treeSkip && x > treeSkip.x0 && x < treeSkip.x1 && z > treeSkip.z0 && z < treeSkip.z1) continue;
-      if (paving.length && onPaving(paving, x, z)) continue;
+      if (paving.length && onPaving(paving, x, z, CLEAR)) continue;
       if (map.world?.surfaceAt(x, z, 6)) continue;
 
       const ground = heightAt(map, x, z);
@@ -267,7 +214,7 @@ export function createWorldTrees(scene: Scene, builds: BuildQueue) {
     const name = tileName(tile), forMap = map!;
     const entry: TileEntry = { tile, status: 'loading', used: clock };
     loaded.set(name, entry);
-    void fetchTile(name)
+    void fetchTileFile('trees', name)
       .then((buf) => {
         if (map !== forMap || loaded.get(name) !== entry) return;
         if (!buf) {
@@ -313,7 +260,7 @@ export function createWorldTrees(scene: Scene, builds: BuildQueue) {
       }
       for (const name of [...loaded.keys()]) drop(name);
       map = next?.origin ? next : undefined;
-      paving = map ? map.structures.filter((s) => s.kind === 'runway' || s.kind === 'taxiway' || s.kind === 'apron') : [];
+      paving = pavingOf(map);
       terrainSkip = map?.terrain ? terrainReach(map.terrain) : 0;
       // Until the file says where its trees are (setSkip): 1 km round the pilot, as geodata plants them.
       treeSkip = map?.treeFile
@@ -353,7 +300,7 @@ export function createWorldTrees(scene: Scene, builds: BuildQueue) {
         const entry = loaded.get(name);
         if (!entry) {
           // Only fetch z14 world trees once ground exists under the tile (avoids 404s on unbaked regions).
-          if (hasGroundFor(tile)) load(tile);
+          if (groundUnder(map, terrainSkip, tile)) load(tile);
         } else {
           entry.used = clock;
           queueBuild(entry);

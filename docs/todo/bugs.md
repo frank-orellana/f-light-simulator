@@ -56,26 +56,15 @@ Known issues, to deal with later:
 
 ## Housekeeping (2026-12-19 audit)
 
-- [ ] **Web runtime reliability & leaks:**
-      - [ ] Queue `worldBuildings` rebuilds through `buildQueue.ts` as `worldTrees` does, if a
-        switch of scenery detail stutters.
-      - [ ] `wing` material leak on drone previews with no model (`preview.ts`): one small material.
-      - [ ] Fix `apps/web/src/render/cabin.ts` turn coordinator using wall clock and updating
-        while paused, and skip building/updating hidden airplane controls in heli cabin.
 - [ ] **Frame pacing, GC pressure & Vue churn:**
-      - [ ] Short-circuit `canvas.getBoundingClientRect()` in `apps/web/src/render/radioScreen.ts`
-        when `screen` is null, and freeze `screenMaterial`.
       - [ ] Eliminate per-frame `Vector3`/`Quaternion`/object allocations in
-        `apps/web/src/render/cameras.ts`, `scene.ts` (`screenPoint` `Vector3.Forward()`/`Up()`,
-        VR `toEulerAngles()`), `sun.ts` (`direction.scale`), `sceneryShade.ts` (`this.sent`),
-        `cabin.ts`, and cache `sun`/`sky` lights in `vegetation.ts` `TreeLook.bindForSubMesh`.
-      - [ ] Freeze static `StandardMaterial`s in `worldTerrain.ts` (`worldGround`, per-tile
-        `worldImg`), `vegetation.ts`, `cabin.ts`, `movingParts.ts`, `xrPanels.ts`, and
-        `previewMarkers.ts`; avoid double-decoding and retaining non-overlapping
-        `HTMLImageElement`s in `worldTerrain.ts`.
-      - [ ] Avoid eager GPU/bundle costs in production: gate `previewMarkers` and
-        `PoiPreviewHud.vue` behind `DEV`, and lazy-init `race.ts` visuals (`GlowLayer`) when a
-        race starts.
+        `apps/web/src/render/cameras.ts`, and cache `sun`/`sky` lights in `vegetation.ts`
+        `TreeLook.bindForSubMesh` (scene, sun, scenery shade and cabin: done 2026-12-23).
+      - [ ] Freeze static `StandardMaterial`s in `vegetation.ts` and `xrPanels.ts`. In
+        `worldTerrain.ts` the photo tiles at the local ground's edge are still decoded twice: an
+        image for its canvas and a texture for their own mesh (the rest: done 2026-12-23).
+      - [ ] Avoid eager GPU costs in production: lazy-init `race.ts` visuals (`GlowLayer`) when a
+        race starts (the preview markers and HUD are dev-only since 2026-12-23).
       - [ ] Split live `raw.value` reads out of `<select>` templates in
         `ControllerDialog.vue`/`LiveControls.vue`/`AuxControls.vue`, gate `OsdDrone.vue` RAF on
         pause/`fpsLimit`, skip `JSON.stringify` in `xrPanels.ts` when throttled/hidden, and avoid
@@ -93,8 +82,8 @@ Known issues, to deal with later:
         `apps/web/src/App.vue:786-799`) per `DECISIONS.md` ("One version of each file format
         until launch").
       - [ ] Maintainability refactors (gradual): break up `apps/web/src/App.vue` (1,996 lines)
-        into composables and deduplicate `fetchRemoteCached`/`hasGroundFor`/building & leaf
-        helpers across `world*.ts` and `field.ts`.
+        into composables, and deduplicate the building and leaf helpers between `field.ts`
+        (Codex's lane) and the `world*.ts` files (those share `worldFiles.ts` since 2026-12-23).
 
 ## Repository (Frank, on GitHub)
 
