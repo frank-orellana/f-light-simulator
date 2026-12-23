@@ -45,7 +45,7 @@ canvas { display: block; width: 100%; height: 100%; outline: none; touch-action:
 }
 .compass > span { padding: 0 5px; border-radius: 4px; background: #111c27d9; }
 .look {
-  position: absolute; top: 8px; left: 8px; width: 190px; padding: 6px 8px; border-radius: 6px;
+  position: absolute; top: 8px; left: 66px; width: 190px; padding: 6px 8px; border-radius: 6px;
   background: #111c27e6; border: 1px solid #2c3d4e; font-size: 12px;
 }
 .look summary { cursor: pointer; }

@@ -9,6 +9,7 @@ import type { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
+import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { AircraftState } from '@f-light/core/flightModel';
@@ -17,14 +18,16 @@ import type { Vec3 } from '@f-light/core/math';
 import { findProp, objectBoxesOf, roadEdges } from '@f-light/core/props';
 import { onMap } from './scopes';
 import { findPoint, pointId } from './roads';
+import { fieldWorld, type World } from '@f-light/core/world';
 import { raceMap } from '@f-light/core/race/scenery';
-import type { RaceTrack } from '@f-light/core/race/track';
+import type { RaceTrack, StartSlot } from '@f-light/core/race/track';
 import { defaultGraphics } from '@f-light/core/settings';
 import { startRenderer, type Renderer } from '@web/render/scene';
 
 /** point: a road's (roads.ts, pointId), picked alone; its road's other points then show too. */
 export type Selection = { type: 'gate' | 'slot' | 'object' | 'point'; id: string };
-export type GizmoMode = 'move' | 'turn';
+/** select: clicks pick, and no arrows or ring are in the way. */
+export type GizmoMode = 'select' | 'move' | 'turn';
 
 /** What the view draws. For looking only: the track, its checks and test flights keep everything. */
 export const LAYERS = ['base', 'mapObjects', 'raceObjects', 'gates', 'line', 'waypoints'] as const;
@@ -60,11 +63,15 @@ export interface Viewport {
   facing(): number;
   /** The ground height under a point (the terrain). */
   groundAt(x: number, z: number): number;
+  /** Where an aircraft put there starts: on the ground, or on the road, deck or roof over it. */
+  surfaceAt(x: number, z: number): number;
   dispose(): void;
 }
 
 /** A click moves the pointer less than this, px; more is a camera drag. */
 const CLICK = 5;
+/** A start slot's marker is this far above where the aircraft stands, m, and this long. */
+const START_LIFT = 0.35, START_LONG = 1.6;
 
 export function createViewport(canvas: HTMLCanvasElement, events: ViewportEvents): Viewport {
   let map: FieldMap | undefined;
@@ -103,12 +110,28 @@ export function createViewport(canvas: HTMLCanvasElement, events: ViewportEvents
   // Pick boxes: invisible (never drawn; picked by name), one per gate and slot, and an object's
   // collision boxes, so a gate under a bridge can still be clicked.
   let picks: AbstractMesh[] = [];
+  let starts: AbstractMesh[] = [];
+  /** What the map and the race's objects are to an aircraft: where it stands (drawMap). */
+  let world: World | undefined;
+  const surfaceAt = (x: number, z: number) => world?.heightAt(x, z) ?? 0;
+  const slotHeight = (s: StartSlot) => surfaceAt(s.position[0], s.position[2]) + (s.agl ?? 0);
   const root = new TransformNode('builderPicks', scene);
   // With several picked, each shows its pick box as an outline: the gizmos sit on one only.
   const outline = new StandardMaterial('builderPicked', scene);
   outline.wireframe = true;
   outline.disableLighting = true;
   outline.emissiveColor = new Color3(0.4, 0.8, 1);
+  // What a click would pick, under the pointer.
+  const hint = new StandardMaterial('builderHover', scene);
+  hint.wireframe = true;
+  hint.disableLighting = true;
+  hint.emissiveColor = new Color3(1, 1, 0.75);
+  let hovered: Selection | null = null;
+  // Where the race starts: an arrow on the start slot, at its height, the way the aircraft faces.
+  const startMark = new StandardMaterial('builderStart', scene);
+  startMark.disableLighting = true;
+  startMark.emissiveColor = new Color3(0.25, 0.9, 1);
+  startMark.backFaceCulling = false;
   // The points of the road being edited, and its edges as they would be.
   const handle = new StandardMaterial('builderPoint', scene);
   handle.disableLighting = true;
@@ -122,15 +145,45 @@ export function createViewport(canvas: HTMLCanvasElement, events: ViewportEvents
     && [selection, ...others].some((s) => s && s.type === meta.type && s.id === meta.id);
   function showPicked() {
     for (const box of picks) {
-      if ((box.metadata as Selection).type === 'point') continue; // always seen
-      box.material = outline;
-      box.isVisible = isPicked(box.metadata as Selection);
+      const meta = box.metadata as Selection;
+      const under = hovered?.type === meta.type && hovered.id === meta.id;
+      if (meta.type === 'point') { // always seen
+        box.scaling.setAll(under ? 1.35 : 1);
+        continue;
+      }
+      const picked = isPicked(meta);
+      box.material = picked ? outline : hint;
+      box.isVisible = picked || (under && !dragging);
     }
   }
 
+  /** The arrow of a start slot; one in the air has a line down to the surface under it. */
+  function startArrow(s: StartSlot, y: number) {
+    const parts = [
+      MeshBuilder.CreateCylinder('start', { diameterTop: 0, diameterBottom: 0.7, height: 0.7, tessellation: 4 }, scene),
+      MeshBuilder.CreateBox('start', { width: 0.22, height: 0.22, depth: START_LONG - 0.7 }, scene),
+    ];
+    parts[0].rotation.x = Math.PI / 2;
+    parts[0].position.z = START_LONG / 2 - 0.35;
+    parts[1].position.z = -0.35;
+    if (s.agl) {
+      const line = MeshBuilder.CreateCylinder('start', { diameter: 0.05, height: s.agl, tessellation: 6 }, scene);
+      line.position.y = -START_LIFT - s.agl / 2;
+      parts.push(line);
+    }
+    const mesh = Mesh.MergeMeshes(parts, true)!;
+    mesh.parent = root;
+    mesh.position.set(s.position[0], y + START_LIFT, s.position[2]);
+    mesh.rotation.y = s.heading;
+    mesh.material = startMark;
+    mesh.isPickable = false;
+    return mesh;
+  }
+
   function buildPicks() {
-    for (const m of [...picks, ...edges]) m.dispose();
+    for (const m of [...picks, ...edges, ...starts]) m.dispose();
     picks = [];
+    starts = [];
     edges = [];
     if (!track) return;
     const road = track.map === map?.id ? editedRoad() : undefined;
@@ -185,10 +238,11 @@ export function createViewport(canvas: HTMLCanvasElement, events: ViewportEvents
       box.onDisposeObservable.addOnce(() => node.dispose());
     }
     if (layers.gates) for (const s of track.slots) {
-      const y = map ? heightAt(map, s.position[0], s.position[2]) : s.position[1];
-      const box = MeshBuilder.CreateBox(`pick:slot:${s.id}`, { width: 1.4, height: 0.6, depth: 1.4 }, scene);
+      const y = slotHeight(s);
+      starts.push(startArrow(s, y));
+      const box = MeshBuilder.CreateBox(`pick:slot:${s.id}`, { width: 1.4, height: 0.7, depth: START_LONG }, scene);
       box.parent = root;
-      box.position.set(s.position[0], y + 0.3, s.position[2]);
+      box.position.set(s.position[0], y + START_LIFT, s.position[2]);
       box.rotation.y = s.heading;
       box.isVisible = false;
       box.metadata = { type: 'slot', id: s.id };
@@ -210,14 +264,14 @@ export function createViewport(canvas: HTMLCanvasElement, events: ViewportEvents
   rotationGizmo!.xGizmo.isEnabled = false; // heading only: pitch and roll are typed in
   rotationGizmo!.zGizmo.isEnabled = false;
   rotationGizmo!.snapDistance = Math.PI / 12; // 15°
-  let mode: GizmoMode = 'move';
+  let mode: GizmoMode = 'select';
   let wholeRoad = false;
   let dragging = false;
 
   /** Whether the selection can turn: a road point alone has no heading. */
   const turns = () => selection?.type !== 'point' || wholeRoad;
   function applyMode() {
-    gizmos.positionGizmoEnabled = mode === 'move' || !turns();
+    gizmos.positionGizmoEnabled = mode === 'move' || (mode === 'turn' && !turns());
     gizmos.rotationGizmoEnabled = mode === 'turn' && turns();
   }
 
@@ -238,8 +292,7 @@ export function createViewport(canvas: HTMLCanvasElement, events: ViewportEvents
     }
     const s = track.slots.find((x) => x.id === selection!.id);
     if (!s) return undefined;
-    const y = map ? heightAt(map, s.position[0], s.position[2]) : s.position[1];
-    return { position: [s.position[0], y, s.position[2]], heading: s.heading };
+    return { position: [s.position[0], slotHeight(s), s.position[2]], heading: s.heading };
   }
 
   function placeAnchor() {
@@ -305,7 +358,7 @@ export function createViewport(canvas: HTMLCanvasElement, events: ViewportEvents
   // A press on a gizmo or a gate is the builder's; anything else turns the camera.
   let down: { x: number; y: number; hit: Selection | null } | undefined;
   function pickAt(x: number, y: number): Selection | null {
-    const hit = scene.pick(x, y, (m) => picks.includes(m));
+    const hit = scene.pick(x, y, (m) => m.name.startsWith('pick:'));
     const meta = hit?.pickedMesh?.metadata as Selection | undefined;
     return meta ? { type: meta.type, id: meta.id } : null;
   }
@@ -332,6 +385,29 @@ export function createViewport(canvas: HTMLCanvasElement, events: ViewportEvents
   };
   canvas.addEventListener('pointerup', onUp);
 
+  // Under a still button-less pointer, what a click would pick shows: looked up once a frame.
+  let pointer: { x: number; y: number } | null = null;
+  const onHover = (e: PointerEvent) => {
+    pointer = e.pointerType === 'touch' || e.buttons ? null : { x: e.offsetX, y: e.offsetY };
+  };
+  const onLeave = () => { pointer = null; };
+  canvas.addEventListener('pointermove', onHover);
+  canvas.addEventListener('pointerleave', onLeave);
+  let looked: { x: number; y: number } | null = null;
+  const hover = scene.onBeforeRenderObservable.add(() => {
+    if (looked === pointer) return;
+    looked = pointer;
+    const next = pointer && !gizmos.isHovered ? pickAt(pointer.x, pointer.y) : null;
+    canvas.style.cursor = next ? 'pointer' : '';
+    if (next?.type === hovered?.type && next?.id === hovered?.id) return;
+    hovered = next;
+    showPicked();
+  });
+  // The panels and the toolbar change the view's size without the window changing: drawn at
+  // another size than it is seen at, clicks would land beside what is under the pointer.
+  const sized = new ResizeObserver(() => scene.getEngine().resize());
+  sized.observe(canvas);
+
   // The selected step glows as the next gate does in a race; the whole course shows.
   function showProgress() {
     const step = selection?.type === 'gate' && track ? track.sequence.findIndex((s) => s.gate === selection!.id) : -1;
@@ -350,7 +426,9 @@ export function createViewport(canvas: HTMLCanvasElement, events: ViewportEvents
       ...scenery, roads: scenery.roads.filter(r => onMap(r.id) ? layers.mapObjects : layers.raceObjects),
       objects: scenery.objects.filter(o => onMap(o.id) ? layers.mapObjects : layers.raceObjects),
     } } : undefined;
-    renderer.setMap(raceMap(base, visible));
+    const shown = raceMap(base, visible);
+    renderer.setMap(shown);
+    world = fieldWorld(raceMap(map, track?.map === map.id ? track : undefined), []);
   }
 
   return {
@@ -403,11 +481,16 @@ export function createViewport(canvas: HTMLCanvasElement, events: ViewportEvents
       return [t.x, map ? heightAt(map, t.x, t.z) : 0, t.z];
     },
     facing,
+    surfaceAt,
     groundAt(x, z) {
       return map ? heightAt(map, x, z) : 0;
     },
     dispose() {
       compass.remove();
+      hover.remove();
+      sized.disconnect();
+      canvas.removeEventListener('pointermove', onHover);
+      canvas.removeEventListener('pointerleave', onLeave);
       canvas.removeEventListener('pointerup', onUp);
       window.removeEventListener('pointermove', onTurnMove);
       window.removeEventListener('pointerup', onTurnEnd);

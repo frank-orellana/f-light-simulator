@@ -4,7 +4,7 @@
 import { checkTrack as checkCourse, type TrackProblem } from '@f-light/core/race/check';
 import { combine, separate, changeScope, onMap as permanent, localId } from './scopes';
 import { OBJECTS_VERSION, type MapObjects } from '@f-light/core/props';
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import { canSave, checkTrack, type TrackIssue } from '@f-light/core/editor/checks';
 import {
   addGate, addObject, addSlot, addStep, duplicateGate, duplicateObject, headingToNext, moveItems, pasteGate, snapToGrid, moveStep, newTrack, removeGate,
@@ -22,7 +22,7 @@ import { MAPS } from '@f-light/core/maps';
 import { canBend } from '@f-light/core/model/bend';
 import { MODELS } from '@f-light/core/model/models';
 import type { Vec3 } from '@f-light/core/math';
-import { parseTrackDraft, type RaceGate, type RaceTrack, type StartSlot } from '@f-light/core/race/track';
+import { countedSteps, parseTrackDraft, type RaceGate, type RaceTrack, type StartSlot } from '@f-light/core/race/track';
 import { AIRCRAFT, isFlyable } from '@f-light/core/aircraft';
 import { setLanguage, t } from './i18n';
 import { modelName } from './i18n/modelNames';
@@ -33,6 +33,8 @@ import { editRoad, findPoint, moveRoad, pointId, slide } from './roads';
 import ModelCatalogue from './ModelCatalogue.vue';
 import { loadTerrain } from '@web/render/field';
 import { loadPlaceCatalog, resolveMap } from '@web/platform/places';
+import ToolBar from './ToolBar.vue';
+import { dropUnsaved, keepUnsaved, readUnsaved, unsavedKey, type Unsaved } from './unsaved';
 import { createViewport, LAYERS, type GizmoMode, type Layer, type Layers, type Selection, type Viewport } from './viewport';
 
 setLanguage(null);
@@ -93,7 +95,7 @@ const others = ref<Selection[]>([]);
 const same = (a: Selection, b: Selection | null) => !!b && a.type === b.type && a.id === b.id;
 const isPicked = (type: Selection['type'], id: string) =>
   same({ type, id }, selection.value) || others.value.some((o) => o.type === type && o.id === id);
-const mode = ref<GizmoMode>('move');
+const mode = ref<GizmoMode>('select');
 const message = ref('');
 const busy = ref(false);
 const canUndo = ref(false);
@@ -210,15 +212,49 @@ async function useMap(id: string) {
   viewport?.setMap(map);
 }
 
+// ---- Edits not saved yet (unsaved.ts) ----
+
+const baseOf = () => `${current.value?.token ?? 'new'} ${working.value.token}`;
+/** Edits kept from before, waiting for a yes or no; nothing else is kept until then. */
+const offer = shallowRef<Unsaved | null>(null);
+const offerDialog = ref<HTMLDialogElement>();
+let keepTimer: ReturnType<typeof setTimeout> | undefined;
+/** Keeps this browser's copy as the edits are now; false when they are not safe there. */
+function keepNow() {
+  clearTimeout(keepTimer);
+  keepTimer = undefined;
+  if (offer.value) return true;
+  const key = unsavedKey(track.value, mapOnly.value);
+  if (dirty.value) return keepUnsaved(key, { at: Date.now(), base: baseOf(), track: track.value });
+  dropUnsaved(key);
+  return true;
+}
+watch([track, saved], () => {
+  if (offer.value || opening.value) return;
+  clearTimeout(keepTimer);
+  keepTimer = setTimeout(keepNow, 400);
+});
+function offerUnsaved(next: RaceTrack) {
+  offer.value = readUnsaved(unsavedKey(next, mapOnly.value));
+  if (offer.value) nextTick(() => offerDialog.value?.showModal()).catch(console.error);
+}
+function answerOffer(restore: boolean) {
+  const kept = offer.value;
+  offer.value = null;
+  if (restore && kept) edit(kept.track);
+  else keepNow();
+}
+
 /** A track is on its way: an edit now would be of the last one, and lost. */
 const opening = ref(false);
 async function open(next: RaceTrack) {
-  if (dirty.value && !confirm(tb.value.leave)) return false;
+  if (!keepNow() && !confirm(tb.value.leave)) return false;
   pick(null);
   setPreview('race');
   opening.value = true;
   try { await useMap(next.map); } finally { opening.value = false; }
   mapOnly.value = false;
+  offerUnsaved(next);
   next = combine(next, working.value.layer);
   edits.reset(next);
   guideLeg.value = 0;
@@ -227,11 +263,14 @@ async function open(next: RaceTrack) {
   show(next);
   const at = next.slots[0]?.position ?? next.gates[0]?.position ?? [0, 0, 0];
   viewport?.focus([at[0], viewport.groundAt(at[0], at[2]), at[2]], 90);
+  addressOf(next.id);
+  return true;
+}
+function addressOf(id: string) {
   const url = new URL(location.href);
   url.searchParams.delete('map');
-  url.searchParams.set('track', next.id);
+  url.searchParams.set('track', id);
   window.history.replaceState(null, '', url);
-  return true;
 }
 
 function onPickTrack(e: Event) {
@@ -254,7 +293,7 @@ function createTrack() {
   const id = newId.value.trim();
   if (!/^[a-z0-9][a-z0-9-]{0,62}$/.test(id)) return void (message.value = tb.value.newTrackId);
   if (tracks.value.some((x) => x.id === id)) return void (message.value = tb.value.idTaken);
-  if (dirty.value && !confirm(tb.value.leave)) return;
+  if (!keepNow() && !confirm(tb.value.leave)) return;
   (async () => {
     const otherMap = map?.id !== newMap.value;
     await useMap(newMap.value);
@@ -270,6 +309,7 @@ function createTrack() {
     show(edits.value);
     newId.value = '';
     message.value = '';
+    addressOf(id);
   })().catch(console.error);
 }
 
@@ -548,11 +588,13 @@ function reshape(road: RoadPiece, points: RoadPoint[]) {
     show(edits.value);
   }
 }
+/** The height an aircraft starts at on this slot. */
+const startHeight = (s: StartSlot) => (viewport?.surfaceAt(s.position[0], s.position[2]) ?? 0) + (s.agl ?? 0);
 function focusSelection() {
   const pose = gate.value ?? object.value ?? slot.value ?? roadPoint.value?.point;
   if (!pose || !viewport) return;
   const [x, , z] = pose.position;
-  viewport.focus([x, slot.value ? viewport.groundAt(x, z) : pose.position[1], z], 25);
+  viewport.focus([x, slot.value ? startHeight(slot.value) : pose.position[1], z], 25);
 }
 function faceNext() {
   const g = gate.value;
@@ -601,10 +643,7 @@ function toLevel(e: Event) {
   if (gate.value) setGate({ position });
   else setObject({ position });
 }
-function setMode(next: GizmoMode) {
-  mode.value = next;
-  viewport?.setMode(next);
-}
+watch(mode, (next) => viewport?.setMode(next));
 
 /** A number field: metres, or degrees shown for radians. */
 function numberOf(e: Event): number | undefined {
@@ -630,7 +669,7 @@ function setGateNumber(key: 'width' | 'height' | 'reach' | 'extend', e: Event) {
 function setKind(e: Event) {
   const kind = (e.target as HTMLSelectElement).value as GateKind;
   const side = kind === 'pole' ? 'right' : kind === 'bar' ? 'above' : undefined;
-  setGate({ kind, side, reach: kind === 'pole' ? 30 : kind === 'bar' ? 20 : undefined, extend: undefined });
+  setGate({ kind, side, required: undefined, reach: kind === 'pole' ? 30 : kind === 'bar' ? 20 : undefined, extend: undefined });
 }
 function setSlot(patch: Partial<Omit<StartSlot, 'id'>>) {
   if (slot.value) edit(updateSlot(track.value, slot.value.id, patch));
@@ -767,6 +806,8 @@ function setScale(axis: 0 | 1 | 2 | null, e: Event) {
 
 // ---- Course and settings ----
 
+/** The steps that must be flown; the others are checkpoints that are only waypoints. */
+const counted = computed(() => new Set(countedSteps(track.value)));
 const stepLabel = (gateId: string) => {
   const g = track.value.gates.find((x) => x.id === gateId);
   return g ? `${g.id} · ${tb.value.kinds[g.kind]}` : gateId;
@@ -825,14 +866,18 @@ function onDrag(sel: Selection, position: Vec3, heading: number, done: boolean) 
     // Several picked: they follow the dragged one, turning about it as it turns.
     const from = itemIn(base, sel);
     if (!from) return;
-    const at: Vec3 = sel.type !== 'slot' ? from.position : [from.position[0], viewport.groundAt(from.position[0], from.position[2]), from.position[2]];
+    const at: Vec3 = sel.type !== 'slot' ? from.position : [from.position[0], startHeight(from as StartSlot), from.position[2]];
     const [x, , z] = snap.value ? snapToGrid(position, GRID) : position;
     const dy = sel.type !== 'slot' ? position[1] - at[1] : 0;
     next = moveItems(base, movable([sel, ...group]), [x - at[0], Math.abs(dy) < 1e-6 ? 0 : dy, z - at[2]], heading - from.heading, at,
       surfaces(objectIds([sel, ...group]), base.scenery));
   } else {
     const [x, , z] = snap.value ? snapToGrid(position, GRID) : position;
-    next = updateSlot(base, sel.id, { position: [round(x, 3), 0, round(z, 3)], heading });
+    // Dragged up it starts in the air; across, it keeps its height over what is under it.
+    const from = base.slots.find((s) => s.id === sel.id);
+    const climb = from ? position[1] - startHeight(from) : 0;
+    const agl = Math.abs(climb) < 1e-3 ? from?.agl : round(Math.max(0, (from?.agl ?? 0) + climb), 1) || undefined;
+    next = updateSlot(base, sel.id, { position: [round(x, 3), 0, round(z, 3)], heading, agl });
   }
   dragged(next, done);
 }
@@ -849,25 +894,32 @@ function dragged(next: RaceTrack, done: boolean) {
 
 function onKey(e: KeyboardEvent) {
   const target = e.target as HTMLElement;
-  if (reviewDialog.value?.open || target.closest('input, select, textarea')) return;
+  if (reviewDialog.value?.open || offer.value) return;
   const ctrl = e.ctrlKey || e.metaKey;
+  if (ctrl && e.key.toLowerCase() === 's') { // from a field too: what is typed there counts first
+    e.preventDefault();
+    if (target.matches('input, textarea')) target.blur();
+    save().catch(console.error);
+    return;
+  }
+  if (target.closest('input, select, textarea')) return;
   if (ctrl && e.key.toLowerCase() === 'z' && !e.shiftKey) undo();
   else if (ctrl && (e.key.toLowerCase() === 'y' || (e.key.toLowerCase() === 'z' && e.shiftKey))) redo();
   else if (ctrl && e.key.toLowerCase() === 'd') duplicate();
   else if (ctrl && e.key.toLowerCase() === 'c') copyGate();
   else if (ctrl && e.key.toLowerCase() === 'v') paste();
   else if (!ctrl && e.key.toLowerCase() === 'g') snap.value = !snap.value;
-  else if (ctrl && e.key.toLowerCase() === 's') save().catch(console.error);
   else if (ctrl && e.key.toLowerCase() === 'a') pickAllGates();
   else if (e.key === 'Delete' || e.key === 'Backspace') remove();
-  else if (!ctrl && e.key.toLowerCase() === 'w') setMode('move');
-  else if (!ctrl && e.key.toLowerCase() === 'e') setMode('turn');
+  else if (!ctrl && e.key.toLowerCase() === 'w') mode.value = 'move';
+  else if (!ctrl && e.key.toLowerCase() === 'e') mode.value = 'select';
+  else if (!ctrl && e.key.toLowerCase() === 'r') mode.value = 'turn';
   else if (!ctrl && e.key.toLowerCase() === 'f') focusSelection();
   else if (e.key === 'Escape') pick(null);
   else return;
   e.preventDefault();
 }
-const beforeUnload = (e: BeforeUnloadEvent) => { if (dirty.value) e.preventDefault(); };
+const beforeUnload = (e: BeforeUnloadEvent) => { if (!keepNow()) e.preventDefault(); };
 
 const sceneryPanel = ref<HTMLElement>();
 /** This course in geodata's release catalogue, with the place it needs. */
@@ -905,12 +957,26 @@ onMounted(async () => {
     mapOnly.value = true;
     placeOnMap.value = true;
     const blank = { ...newTrack('new', onMap), gates: [], slots: [], sequence: [] };
+    offerUnsaved(blank);
     edits.reset(combine(blank, working.value.layer));
     saved.value = edits.value;
     show(edits.value);
     if (params.get('panel') === 'scenery') sceneryPanel.value?.scrollIntoView();
     viewport?.focus(newMapStart(), 90);
     reviewLink();
+    return;
+  }
+  // A new course never saved: only this browser has it.
+  const fresh = wanted && !tracks.value.some((x) => x.id === wanted) ? readUnsaved(unsavedKey({ id: wanted }, false)) : null;
+  if (fresh) {
+    await useMap(fresh.track.map);
+    saved.value = null;
+    edits.reset(fresh.track);
+    newMap.value = fresh.track.map;
+    show(fresh.track);
+    const at = fresh.track.slots[0]?.position ?? newMapStart();
+    viewport?.focus([at[0], viewport.groundAt(at[0], at[2]), at[2]], 90);
+    message.value = tb.value.kept.restored;
     return;
   }
   const first = tracks.value.find((x) => x.id === wanted) ?? tracks.value[0];
@@ -936,6 +1002,13 @@ onBeforeUnmount(() => {
       <button autofocus :title="tb.review.cancelTip" @click="reviewDialog?.close()">{{ tb.review.cancel }}</button>
       <button class="primary" :title="tb.review.tip" :disabled="reviewBlocked" @click="persist(true)">{{ tb.review.apply }}</button>
     </dialog>
+    <dialog v-if="offer" ref="offerDialog" class="review" aria-labelledby="offer-heading" @cancel.prevent>
+      <h2 id="offer-heading">{{ tb.kept.title }}</h2>
+      <p>{{ tb.kept.text(mapOnly ? track.map : track.id, new Date(offer.at).toLocaleString()) }}</p>
+      <p v-if="offer.base !== baseOf()" class="dirty">{{ tb.kept.changed }}</p>
+      <button class="primary" autofocus :title="tb.kept.restoreTip" @click="answerOffer(true)">{{ tb.kept.restore }}</button>
+      <button :title="tb.kept.discardTip" @click="answerOffer(false)">{{ tb.kept.discard }}</button>
+    </dialog>
     <header class="bar">
       <b class="title">{{ tb.title }}</b>
       <a href="?model" :title="tb.tips.models">{{ tb.models }}</a>
@@ -951,11 +1024,6 @@ onBeforeUnmount(() => {
       <span class="group">
         <button :disabled="!canUndo" :title="tb.tips.undo" @click="undo">↶ {{ tb.undo }}</button>
         <button :disabled="!canRedo" :title="tb.tips.redo" @click="redo">↷ {{ tb.redo }}</button>
-      </span>
-      <span class="group" role="group">
-        <button :aria-pressed="mode === 'move'" :title="tb.tips.move" @click="setMode('move')">{{ tb.move }} (W)</button>
-        <button :aria-pressed="mode === 'turn'" :title="tb.tips.turn" @click="setMode('turn')">{{ tb.turn }} (E)</button>
-        <button :aria-pressed="snap" :title="tb.tips.snap" @click="snap = !snap">{{ tb.snap }} (G)</button>
       </span>
       <span v-if="!mapOnly" class="group">
         <span>{{ tb.add }}:</span>
@@ -986,7 +1054,7 @@ onBeforeUnmount(() => {
             @dragstart="dragFrom = i" @dragover.prevent="dragTo = i" @drop.prevent="dropStep(i)" @dragend="dragFrom = dragTo = null"
           >
             <button class="link" :title="tb.tips.pickStep" @click="pick({ type: 'gate', id: s.gate }, $event.shiftKey); if (!$event.shiftKey) focusSelection()">
-              {{ i + 1 }}. {{ stepLabel(s.gate) }}<i v-if="s.twoWay"> &middot; {{ tb.twoWay }}</i><i v-else-if="s.reverse"> · {{ tb.reversed }}</i>
+              {{ i + 1 }}. {{ stepLabel(s.gate) }}<i v-if="!counted.has(i)" :title="tb.tips.onlyWaypoint"> &middot; {{ tb.onlyWaypoint }}</i><i v-if="s.twoWay"> &middot; {{ tb.twoWay }}</i><i v-else-if="s.reverse"> · {{ tb.reversed }}</i>
             </button>
             <span class="tools">
               <button :title="tb.earlier" :disabled="i === 0" @click="edit(moveStep(track, i, i - 1))">↑</button>
@@ -1125,6 +1193,7 @@ onBeforeUnmount(() => {
 
     <main class="view">
       <canvas ref="canvas" />
+      <ToolBar v-model:mode="mode" v-model:snap="snap" />
       <div class="look">
         <label v-if="!mapOnly" :title="tb.preview.tip">{{ tb.preview.title }}
           <select :value="preview" @change="setPreview(selectValue($event) as Preview)">
@@ -1182,6 +1251,9 @@ onBeforeUnmount(() => {
           <label v-if="gate.kind !== 'pole'" :title="tb.tips.fields.width">{{ tb.fields.width }}<input type="number" min="0.1" step="0.25" :value="gate.width" @change="setGateNumber('width', $event)"></label>
           <label :title="tb.tips.fields.height">{{ tb.fields.height }}<input type="number" min="0.1" step="0.25" :value="gate.height" @change="setGateNumber('height', $event)"></label>
         </div>
+        <label v-if="gate.kind === 'checkpoint'" class="check" :title="tb.tips.required">
+          <input type="checkbox" :checked="!!gate.required" @change="setGate({ required: ($event.target as HTMLInputElement).checked || undefined })"> {{ tb.required }}
+        </label>
         <template v-if="gate.kind === 'pole' || gate.kind === 'bar'">
           <label :title="tb.tips.fields.side">{{ tb.fields.side }}
             <select :value="gate.side ?? sideOptions[gate.kind === 'pole' ? 1 : 0]" @change="setGate({ side: selectValue($event) as GateSide })">
