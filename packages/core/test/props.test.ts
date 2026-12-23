@@ -132,19 +132,20 @@ test('boxSpanAt: its top is what the physics stands on, its bottom where a deck 
 test('objectBoxesOf: boxes follow the object turned, tilted and stretched', () => {
   const wall = findProp('tyreWall') as PropKind;
   // Turned to run east-west and stretched to 4 m long.
-  const [b] = objectBoxesOf({ id: 't', kind: 'tyreWall', position: [10, 1, 20], heading: Math.PI / 2, scale: [1, 1, 2] }, wall);
-  assert.equal(b.length, 4);
-  assert.ok(near(b.top, 1.7) && near(b.bottom, 1));
-  assert.ok(boxSpanAt(b, 11.9, 20), 'east end');
-  assert.equal(boxSpanAt(b, 10, 21), undefined, 'across its width');
+  const stretched = objectBoxesOf({ id: 't', kind: 'tyreWall', position: [10, 1, 20], heading: Math.PI / 2, scale: [1, 1, 2] }, wall);
+  for (const b of stretched) assert.ok(near(b.top, 1.7) && near(b.bottom, 1));
+  const hit = (x: number, z: number) => stretched.some((b) => boxSpanAt(b, x, z));
+  assert.ok(hit(11.9, 20), 'east end');
+  assert.ok(!hit(10, 21), 'across its width');
   // The footbridge's railings stand on the edges of its deck, wherever it is turned.
   const bridge = objectBoxesOf({ id: 'f', kind: 'footbridge', position: [0, 0, 0], heading: 0.4 }, findProp('footbridge') as PropKind);
   assert.equal(bridge.length, 3);
   assert.ok(near(bridge[0].top, FOOTBRIDGE.deck) && near(bridge[0].bottom, FOOTBRIDGE.deck - FOOTBRIDGE.thickness));
   for (const r of bridge.slice(1)) assert.ok(near(r.bottom, FOOTBRIDGE.deck) && near(Math.hypot(r.x, r.z), FOOTBRIDGE.width / 2 - 0.05));
   // Tilted 10°: its front end is higher than its back.
-  const [ramp] = objectBoxesOf({ id: 'r', kind: 'tyreWall', position: [0, 0, 0], heading: 0, pitch: 0.17 }, wall);
-  assert.ok((boxSpanAt(ramp, 0, 0.9)?.[1] ?? 0) > (boxSpanAt(ramp, 0, -0.9)?.[1] ?? 0));
+  const ramp = objectBoxesOf({ id: 'r', kind: 'tyreWall', position: [0, 0, 0], heading: 0, pitch: 0.17 }, wall);
+  const topOf = (z: number) => Math.max(...ramp.map((b) => boxSpanAt(b, 0, z)?.[1] ?? 0));
+  assert.ok(topOf(0.8) > topOf(-0.8) && topOf(-0.8) > 0);
 });
 
 const piece = (points: Vec3[], extra: Partial<RoadPiece> = {}): RoadPiece => ({ id: 'r', kind: 'kartTrack', points: points.map((position) => ({ position })), ...extra });

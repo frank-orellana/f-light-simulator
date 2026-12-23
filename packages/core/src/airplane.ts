@@ -5,7 +5,7 @@ import {
   AIRFOILS, coefficients, flapEffectiveness, liftSlope, type Airfoil, type AirfoilName,
 } from './aero.ts';
 import {
-  contactForces, contactResult, resetContactResult, suspension, tricycleContacts, type Contact, type Suspension,
+  contactForces, contactResult, resetContactResult, stepWaterCrash, suspension, tricycleContacts, type Contact, type Suspension,
 } from './contacts.ts';
 import { airborneState, movingParts, parkedState, type AircraftState, type FlightModel, type SpawnOptions } from './flightModel.ts';
 import { flownRates, FULL_THROWS, shapeStick, type Controls, type StickRates } from './input.ts';
@@ -304,7 +304,10 @@ export class ComponentAirplane implements FlightModel {
 
   step(sticks: Controls, dt: number, world: World, time = 0) {
     const s = this.state;
-    if (s.crashed) return;
+    if (s.crashed) {
+      if (s.inWater) stepWaterCrash(s, this.body, this.contacts, this.spring, world, this.touch, dt);
+      return;
+    }
     const q = s.orientation;
     const air = world.air(s.position, time);
     setVec(airVelocity, s.velocity[0] - air.wind[0], s.velocity[1] - air.wind[1], s.velocity[2] - air.wind[2]);

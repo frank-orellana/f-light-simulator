@@ -1,7 +1,9 @@
 // Small shared bits of the manager's look.
 import type { ControllerType } from '@f-light/core/profile';
 import { AUX_GROUP_NAMES, AUX_GROUPS, auxGroup, type AuxGroup } from '@f-light/core/auxGroups';
-import { CONTROL_NAMES, type AuxName, type InputName } from '@f-light/core/input';
+import { CONTROL_NAMES, takesTwoButtons, type AuxName, type InputName } from '@f-light/core/input';
+import type { InputAction, KnownInput, KnownLayout } from '@f-light/core/controllers/db';
+import { actionWay, type GamepadPart } from '@f-light/core/controllers/gamepadParts';
 import { t } from './i18n';
 
 /** A glyph per controller type, for cards and headers. */
@@ -27,3 +29,43 @@ export const ACTION_GROUPS: { key: ActionGroup; names: InputName[] }[] = [
 ];
 export const actionGroupName = (g: ActionGroup) => (g === 'sticks' ? t.controllerDb.ux.sticksGroup : t.setupScreen.groups[g]);
 export const actionName = (n: InputName) => (isStick(n) ? t.controls[n as 'roll'] : t.auxControls[n as AuxName]);
+
+/** An action as it is picked: its name, and on a button that moves it one way only, the way. */
+export type PickedAction = Pick<InputAction, 'name' | 'way'>;
+const isButton = (i: Pick<KnownInput, 'kind'>) => i.kind === 'button' || i.kind === 'trigger';
+/** The way an input's action moves its control, or undefined when it moves it both ways (a stick,
+ *  a hat) or has none (a switch; flaps a notch a press). */
+export const wayOf = (i: Pick<KnownInput, 'kind'>, a: PickedAction, part?: GamepadPart): 1 | -1 | undefined =>
+  (isButton(i) && takesTwoButtons(a.name) && (a.name !== 'flaps' || a.way) ? actionWay(a, part) : undefined);
+const wayName = (n: InputName, way: 1 | -1) => t.controllerDb.ux.actionWays[n as keyof typeof t.controllerDb.ux.actionWays][way === 1 ? 1 : 0];
+/** What an input does, in words: "Look left" on a button, "Look left and right" on a stick. */
+export function actionText(i: Pick<KnownInput, 'kind'>, a: PickedAction, part?: GamepadPart): string {
+  const way = wayOf(i, a, part);
+  return way ? wayName(a.name, way) : actionName(a.name);
+}
+/** The actions an input can be given, by group: on a button, each way of a control on its own. */
+export const actionOptions = (i: Pick<KnownInput, 'kind'>): { key: ActionGroup; options: { value: string; text: string }[] }[] =>
+  ACTION_GROUPS.map(({ key, names }) => ({
+    key,
+    options: names.flatMap((n) => [
+      ...(isButton(i) && takesTwoButtons(n) && n !== 'flaps' ? [] : [{ value: n as string, text: actionName(n) }]),
+      ...(isButton(i) && takesTwoButtons(n) ? ([-1, 1] as const).map((way) => ({ value: `${n}:${way}`, text: wayName(n, way) })) : []),
+    ]),
+  }));
+export const actionValue = (i: Pick<KnownInput, 'kind'>, a: PickedAction, part?: GamepadPart) => {
+  const way = wayOf(i, a, part);
+  return way ? `${a.name}:${way}` : a.name;
+};
+export function pickedAction(value: string): PickedAction {
+  const [name, way] = value.split(':');
+  return { name: name as InputName, ...(way && { way: way === '1' ? 1 as const : -1 as const }) };
+}
+
+/** A layout in words: its connection, browser and system, counts and status. */
+export function layoutLabel(l: KnownLayout, c: { kind: keyof typeof t.controllerDb.connectionKinds; via?: string }) {
+  const tr = t.controllerDb, m = l.match;
+  const system = [m.browser, m.os, m.platform && m.platform !== 'web' ? m.platform : ''].filter(Boolean).join(' / ') || tr.anySystem;
+  const counts = m.axes === undefined && m.buttons === undefined ? tr.anyCounts : tr.countsShort(m.axes ?? 0, m.buttons ?? 0);
+  const conn = tr.connectionKinds[c.kind] + (c.via ? ` (${c.via})` : '');
+  return tr.layoutOption(conn, system, counts, tr.status[l.status]);
+}

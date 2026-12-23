@@ -1,7 +1,7 @@
 // Building records in the dev screen: who and where, sources from the app, new models from a
 // connected controller or from telemetry.
 import { describeController } from '@f-light/core/controllerInfo';
-import { slug, today, type ControllerDb, type ControllerModel, type Connection, type ConnectionKind, type KnownInput, type KnownLayout, type Source, type Tested, type ChannelFact } from '@f-light/core/controllers/db';
+import { slug, today, type ControllerDb, type ControllerModel, type Connection, type ConnectionKind, type KnownInput, type KnownLayout, type Source, type Tested, type ChannelFact, type InputAction } from '@f-light/core/controllers/db';
 import { mapChannel, newId } from '@f-light/core/controllers/edit';
 import { inputsOf } from '@f-light/core/controllers/match';
 import { freeId } from '@f-light/core/controllers/merge';
@@ -141,4 +141,11 @@ export function fromTelemetry(row: Seen, kind: ConnectionKind, via: string | und
   const layout = newLayout(connection.id, telemetryMatch(row), `${connection.id}/telemetry`, src);
   layout.channels = channels;
   return { model, connection, inputs, layout };
+}
+
+/** An input with an action added; one it has already for the same control (the other way) is replaced. */
+export function withAction(i: KnownInput, picked: Pick<InputAction, 'name' | 'way'>): KnownInput {
+  const action: InputAction = { ...picked, status: 'guessed', sources: [ownerSource()] };
+  const had = i.actions.some((a) => a.name === picked.name);
+  return { ...i, actions: had ? i.actions.map((a) => (a.name === picked.name ? action : a)) : [...i.actions, action] };
 }

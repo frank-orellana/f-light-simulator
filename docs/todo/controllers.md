@@ -37,6 +37,15 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
             - [ ] Quest 3 remotes.
             - [ ] An Xbox controller.
             - [ ] Switch Pro and Joy-Cons over Bluetooth, in Chrome.
+      - [ ] Xbox One controller (Frank, 2026-12-22):
+            - [ ] A default action for the Y button, left empty: "Cockpit or outside" repeats what
+              View does. Suggested: the parking brake.
+            - [ ] Export its shipped layout for players (`pnpm controllers:export`; it has Firefox's
+              `xinput` name since 2026-12-22), and update the core tests that name `xinput-gamepad`.
+      - [ ] The Xbox drawing of the controller app (`gamepadSvg.ts`) in the game: in the guided
+            calibration or elsewhere in the setup, clear of the virtual sticks being set up
+            (Frank, 2026-12-22).
+      - [ ] The controller setup made smaller, to see more options at once (Frank, 2026-12-22).
       - [ ] Upload an image for each controller.
       - [ ] Show known issues to players. The setup already lists the open ones for the
         controller, browser and system (`openIssues`), but only those marked shipped reach the
@@ -97,3 +106,8 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       other simulators; each a game action in core `AUX_CONTROLS`, then a default action in the
       seed):
       - [ ] Give the HOTAS One's two buttons flaps in the seed, once the owner says which.
+
+- [ ] RadioMaster Pocket over Bluetooth on Windows (2026-12-22, audit), with the radio in hand: the
+      layout for browsers has pitch turned over by hand in the local database, the desktop app's and
+      the built-in ones do not. Which is right? And neither has SB, so no flight mode switch: move it
+      on the controller page.

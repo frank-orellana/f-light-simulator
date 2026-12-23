@@ -96,9 +96,10 @@ export interface CameraRig {
 
 /** A camera following plane; look() is the aircraft shown, if any. */
 /** VR's comfort chase: behind the aircraft by this many spans (at least VR_CHASE_MIN m), near
- *  enough to look as large as on the flat screen, this far above it (m); it eases after it over VR_CHASE_EASE s, and cuts behind it again once it
- *  has turned VR_CHASE_TURN from the seat's heading. */
-const VR_CHASE_BACK = 1.3, VR_CHASE_MIN = 1.3, VR_CHASE_UP = 0.35, VR_CHASE_EASE = 0.15, VR_CHASE_TURN = Math.PI / 3;
+ *  enough to look as large as on the flat screen, this far above it (m). It eases changes of speed over
+ *  VR_CHASE_EASE s, without trailing behind at a steady one; it cuts behind it again once it has
+ *  turned VR_CHASE_TURN from the seat's heading or jumped VR_CHASE_JUMP m (a scene's start). */
+const VR_CHASE_BACK = 1.3, VR_CHASE_MIN = 1.3, VR_CHASE_UP = 0.35, VR_CHASE_EASE = 0.15, VR_CHASE_TURN = Math.PI / 3, VR_CHASE_JUMP = 10;
 /** The most a buffet turns the view on board, rad (about 0.6°). */
 const SHAKE = 0.01;
 
@@ -222,6 +223,8 @@ export function createCameraRig(
   let seatYaw = 0;
   let chaseYaw = 0;
   const seatEye = new Vector3();
+  /** The comfort chase's spot a frame ago, and how fast it moves (smoothed, m/s). */
+  const seatWas = new Vector3(), seatSpeed = new Vector3(), seatMoved = new Vector3();
   /** Where the comfort chase sits, behind the aircraft in the seat's own heading (chaseYaw). */
   function chaseSpot(aircraft: AirplaneLook | undefined, out: Vector3) {
     const back = Math.max(VR_CHASE_BACK * (aircraft?.span ?? 1), VR_CHASE_MIN);
@@ -238,9 +241,20 @@ export function createCameraRig(
       if (cut) chaseYaw = heading;
       seatView = view;
       chaseSpot(aircraft, seatEye);
+      seatEye.subtractToRef(seatWas, seatMoved);
+      seatWas.copyFrom(seatEye);
       // A cut jumps there; otherwise the seat eases after the aircraft (no turn: comfortable).
-      if (cut) node.position.copyFrom(seatEye);
-      else Vector3.LerpToRef(node.position, seatEye, 1 - Math.exp(-dt / VR_CHASE_EASE), node.position);
+      if (cut || seatMoved.length() > VR_CHASE_JUMP) {
+        node.position.copyFrom(seatEye);
+        // Turned in flight: as fast as before. Put somewhere else: from rest.
+        if (recentre || seatMoved.length() > VR_CHASE_JUMP) seatSpeed.setAll(0);
+      } else if (dt > 0) {
+        const ease = 1 - Math.exp(-dt / VR_CHASE_EASE);
+        Vector3.LerpToRef(seatSpeed, seatMoved.scaleInPlace(1 / dt), ease, seatSpeed);
+        // Easing alone would trail by its time's worth of flying (2 m at 15 m/s): aim ahead by it.
+        seatEye.addInPlace(seatMoved.copyFrom(seatSpeed).scaleInPlace(dt * (1 - ease) / ease));
+        Vector3.LerpToRef(node.position, seatEye, ease, node.position);
+      }
       Quaternion.RotationYawPitchRollToRef(chaseYaw, 0, 0, node.rotationQuaternion);
       return 1;
     }

@@ -18,7 +18,7 @@ import {
 import { isTutorialCompleted, trackCompletion, type Progress } from '@f-light/core/progress';
 import { DEFAULT_PASS_SCORE } from '@f-light/core/training';
 import { FIT_CLEARANCE, lapsToFly, trackOpening, type RaceTrack } from '@f-light/core/race/track';
-import { TRACKS, canRace, findTrack, raceAircraft } from '@f-light/core/race/tracks';
+import { TRACKS, canRace, findTrack, raceAircraft, optionalCourses, downloadBytes, installCourse } from '../platform/courseContent';
 import type { Mission } from '@f-light/core/mission/mission';
 import { MISSIONS, canStartMission, findMission, missionAircraft } from '@f-light/core/mission/missions';
 import {
@@ -127,7 +127,7 @@ const tutorial = ref<TutorialSpec>(
   (savedTutorial && isTutorialPlayable(savedTutorial) ? savedTutorial : undefined) ?? firstTutorial()!,
 );
 const trainingAircraft = ref<string | undefined>(
-  tutorial.value.aircraft.includes(props.initial.aircraft)
+  tutorialAircraft(tutorial.value).some((a) => a.id === props.initial.aircraft)
     ? props.initial.aircraft
     : defaultTutorialAircraft(tutorial.value),
 );
@@ -137,8 +137,26 @@ const trainingMap = ref<MapId>(
     : defaultTutorialMap(tutorial.value)) ?? (findMap(map.value).id as MapId),
 );
 
-const raceTrack = ref<RaceTrack>(findTrack(props.initial.track ?? '') ?? TRACKS[0]);
-const racers = computed(() => raceAircraft(raceTrack.value));
+const downloading = ref('');
+const failedCourse = ref('');
+async function downloadCourse(file: typeof optionalCourses[number]) {
+  if (downloading.value) return;
+  downloading.value = file.key;
+  failedCourse.value = '';
+  try {
+    const track = await installCourse(file);
+    if (!track) throw new Error(file.key);
+    TRACKS.push(track);
+    optionalCourses.splice(optionalCourses.indexOf(file), 1);
+    raceTrack.value = track;
+  } catch {
+    failedCourse.value = file.key;
+  } finally {
+    downloading.value = '';
+  }
+}
+const raceTrack = ref<RaceTrack | undefined>(findTrack(props.initial.track ?? '') ?? TRACKS[0]);
+const racers = computed(() => raceTrack.value ? raceAircraft(raceTrack.value) : []);
 const raceAircraftId = ref<string | undefined>(
   racers.value.some((a) => a.id === props.initial.aircraft) ? props.initial.aircraft : racers.value[0]?.id,
 );
@@ -146,7 +164,7 @@ watch(raceTrack, () => {
   if (!racers.value.some((a) => a.id === raceAircraftId.value)) raceAircraftId.value = racers.value[0]?.id;
 });
 const raceAircraftSpec = computed(() => (raceAircraftId.value ? findAircraft(raceAircraftId.value) : undefined));
-const raceFlyable = computed(() => canRace(raceTrack.value.id, raceAircraftId.value));
+const raceFlyable = computed(() => canRace(raceTrack.value?.id, raceAircraftId.value));
 const mission = ref<Mission>(findMission(props.initial.track ?? '') ?? MISSIONS[0]);
 const missionAircraftList = computed(() => missionAircraft(mission.value));
 const missionAircraftId = ref<string | undefined>(
@@ -163,7 +181,7 @@ const missionAircraftSpec = computed(() => (missionAircraftId.value ? findAircra
 const missionFlyable = computed(() => canStartMission(mission.value.id, missionAircraftId.value));
 const missionText = (m: Mission) =>
   t.missions[m.id as keyof typeof t.missions] ?? { name: m.id, description: '', objectives: {} };
-const trackText = (track: RaceTrack) =>
+const trackText = (track: Pick<RaceTrack, 'id'>) =>
   t.raceTracks[track.id as keyof typeof t.raceTracks] ?? { name: track.id, description: '' };
 /** A track's shape in a line: layout, laps (or endless), gates, and the biggest span that fits. */
 function trackMeta(track: RaceTrack) {
@@ -272,7 +290,7 @@ const summary = computed(() => (soon.value
 const trainingSummary = computed(() => (trainingFlyable.value && trainingAircraftSpec.value
   ? t.trainingReady(lessonText(tutorial.value).name, text(trainingAircraftSpec.value).name, place(trainingMap.value).name)
   : t.trainingComingSoon(t.tutorialTracks[tutorial.value.track])));
-const raceSummary = computed(() => (raceAircraftSpec.value
+const raceSummary = computed(() => (raceTrack.value && raceAircraftSpec.value
   ? t.raceReady(trackText(raceTrack.value).name, text(raceAircraftSpec.value).name, place(raceTrack.value.map).name)
   : t.raceNoAircraft));
 const missionSummary = computed(() => (missionAircraftSpec.value
@@ -322,7 +340,7 @@ function lessonStatus(lesson: TutorialSpec): { text: string; tone: 'soon' | 'don
 
 function pickTutorial(next: TutorialSpec) {
   tutorial.value = next;
-  if (!trainingAircraft.value || !next.aircraft.includes(trainingAircraft.value)) {
+  if (!trainingAircraft.value || !tutorialAircraft(next).some((a) => a.id === trainingAircraft.value)) {
     trainingAircraft.value = defaultTutorialAircraft(next);
   }
   if (!next.maps.includes(trainingMap.value)) {
@@ -384,7 +402,7 @@ function pickMap(id: string) {
   }
 }
 
-const choice = (): FlightChoice => (mode.value === 'race'
+const choice = (): FlightChoice => (mode.value === 'race' && raceTrack.value
   ? {
       aircraft: raceAircraftId.value ?? aircraft.value.id,
       mode: 'race',
@@ -717,7 +735,7 @@ defineExpose({ navigate, confirm, goBack });
           <div class="lessons" role="list" :aria-label="t.raceTracksLabel">
             <button
               v-for="(track, i) in TRACKS" :key="track.id" role="listitem"
-              :aria-current="track.id === raceTrack.id ? 'true' : undefined" :aria-pressed="track.id === raceTrack.id"
+              :aria-current="track.id === raceTrack?.id ? 'true' : undefined" :aria-pressed="track.id === raceTrack?.id"
               @click="raceTrack = track"
             >
               <span class="lesson-num">{{ i + 1 }}</span>
@@ -727,6 +745,14 @@ defineExpose({ navigate, confirm, goBack });
                 <span class="desc ldesc">{{ place(track.map).name }} · {{ trackMeta(track) }}</span>
               </span>
             </button>
+            <button v-for="file in optionalCourses" :key="file.key" role="listitem"
+              :title="t.courseDownloadTip" :disabled="!!downloading" @click="downloadCourse(file)">
+              <span class="about" :title="t.courseDownloadTip">
+                <h3 :title="t.courseDownloadTip">{{ trackText({ id: file.key.slice(5) }).name }}</h3>
+                <span class="desc ldesc" :title="t.courseDownloadTip">{{ downloading === file.key ? t.courseLoading : failedCourse === file.key ? t.courseRetry : t.courseDownload(Math.ceil(downloadBytes(file) / 1024)) }}</span>
+              </span>
+            </button>
+            <p v-if="!TRACKS.length && !optionalCourses.length" :title="t.courseDownloadTip">{{ t.noCourses }}</p>
           </div>
         </section>
 
@@ -757,7 +783,7 @@ defineExpose({ navigate, confirm, goBack });
           </div>
           <p class="assist-text">{{ t.assists[assist].description }}</p>
 
-          <div class="map-row">
+          <div v-if="raceTrack" class="map-row">
             <svg viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
               <rect width="160" height="90" :fill="SKY" />
               <path :d="art(raceTrack.map).far" :fill="art(raceTrack.map).farColour" />

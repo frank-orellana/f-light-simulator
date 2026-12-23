@@ -3,6 +3,8 @@ import { computed } from 'vue';
 import { t } from '../../i18n';
 import { status } from '../live';
 
+defineOptions({ live: true }); // follows every frame, as it should (dev/renderGuard.ts)
+
 /**
  * Where the start (free flight) or next gate (race) is (status.home*, from the renderer):
  * - Free flight: a yellow ring on the start while in sight, otherwise a compass arrow at the

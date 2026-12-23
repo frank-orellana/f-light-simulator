@@ -7,7 +7,7 @@
 // from objectBoxes when a map uses an objects file.
 import type { Structure, SurfaceKind } from './map.ts';
 import type { Vec3 } from './math.ts';
-import { MODEL_LICENCES, type Model, type ModelLicence, type ModelSource } from './model/model.ts';
+import { MODEL_LICENCES, sourcesOf, type Model, type ModelLicence, type ModelSource } from './model/model.ts';
 import { MODELS } from './model/models.ts';
 import { modelBounds, solidBoxes } from './model/solids.ts';
 import { anglesOf, applyAxes, axesOf, type Axes } from './turn.ts';
@@ -49,6 +49,8 @@ export interface PropKind {
    */
   model?: { file: string; low: string };
   source: ModelSource;
+  /** Other models' parts in it, from outside. */
+  includes?: ModelSource[];
   /** What its top is made of. */
   surface: SurfaceKind;
   /** Objects: the ground it covers, width (x) and length (z), before scale. */
@@ -72,7 +74,7 @@ export function modelKind(model: Model): PropKind | undefined {
   return {
     id: model.id, placement: 'object', model: { file: `models/props/${model.id}.glb`, low: `models/props/${model.id}-low.glb` },
     source: model.source, surface, footprint: { width: across(0), length: across(2) }, boxes: solidBoxes(model),
-    ...(stretch ? { stretch } : {}),
+    ...(model.includes ? { includes: model.includes } : {}), ...(stretch ? { stretch } : {}),
   };
 }
 
@@ -91,7 +93,7 @@ export const findProp = (id: string, catalogue: readonly PropKind[] = PROPS) => 
 
 /** Every credit an outside model needs, once each, for the credits screen. */
 export const propCredits = (catalogue: readonly PropKind[] = PROPS): string[] =>
-  [...new Set(catalogue.filter((k) => needsCredit(k.source.licence) && k.source.credit).map((k) => k.source.credit as string))];
+  [...new Set(catalogue.flatMap(sourcesOf).filter((s) => needsCredit(s.licence) && s.credit).map((s) => s.credit as string))];
 
 /** Problems with a catalogue: unknown or missing licences and credits, bad boxes, ids used twice. */
 export function catalogueProblems(catalogue: readonly PropKind[] = PROPS): string[] {
@@ -100,11 +102,12 @@ export function catalogueProblems(catalogue: readonly PropKind[] = PROPS): strin
   for (const k of catalogue) {
     if (ids.has(k.id)) problems.push(`${k.id}: id used twice`);
     ids.add(k.id);
-    const s = k.source;
-    if (!MODEL_LICENCES.includes(s.licence)) problems.push(`${k.id}: licence ${String(s.licence)}`);
-    if ((s.origin === 'own') !== (s.licence === 'own')) problems.push(`${k.id}: only our own models have the licence own`);
-    if (s.origin !== 'own' && (!s.author || !s.url?.startsWith('https://'))) problems.push(`${k.id}: an outside model needs its author and page`);
-    if (needsCredit(s.licence) && !s.credit) problems.push(`${k.id}: ${s.licence} needs a credit`);
+    for (const s of sourcesOf(k)) {
+      if (!MODEL_LICENCES.includes(s.licence)) problems.push(`${k.id}: licence ${String(s.licence)}`);
+      if ((s.origin === 'own') !== (s.licence === 'own')) problems.push(`${k.id}: only our own models have the licence own`);
+      if (s.origin !== 'own' && (!s.author || !s.url?.startsWith('https://'))) problems.push(`${k.id}: an outside model needs its author and page`);
+      if (needsCredit(s.licence) && !s.credit) problems.push(`${k.id}: ${s.licence} needs a credit`);
+    }
     if (k.placement === 'road') {
       if (!k.road || !(k.road.width > 0) || !(k.road.thickness > 0)) problems.push(`${k.id}: a road needs a width and a thickness`);
       if (k.boxes || k.model) problems.push(`${k.id}: a road's boxes and look come from its centreline`);

@@ -5,7 +5,8 @@ import { useView } from '../view.ts';
 import { t } from '../../i18n/index.ts';
 import { api } from '../api.ts';
 import StepPanel from '../parts/StepPanel.vue';
-import { store } from '../store.ts';
+import RaceChip from '../parts/RaceChip.vue';
+import { builderUrl, store } from '../store.ts';
 import type { PlaceDetail } from '../types.ts';
 
 const props = defineProps<{ detail: PlaceDetail }>();
@@ -97,6 +98,19 @@ function save(list: SceneryFix[]) {
         <button class="btn sm" :disabled="!!view.drawing || s.features === false" @click="view.focusFix = fix">{{ i + 1 }} · {{ t.scenery[fix.kind] }}</button>
         <button class="btn sm" :disabled="saving || !!view.drawing" @click="save(fixes.filter((_, j) => i !== j))">{{ t.common.delete }}</button>
       </div>
+    </details>
+
+    <details class="grp" open>
+      <summary><h3>{{ t.scenery.races }}</h3><span class="gs">{{ t.scenery.racesWhere }}</span></summary>
+      <p class="hint">{{ t.scenery.racesHint }}</p>
+      <a class="btn sm" :class="{ 'is-off': !store.builderUp }" :href="builderUrl({ map: s.slug, panel: 'scenery' })"
+        target="_blank" :data-tip="store.builderUp ? t.releases.viewMapTip : t.overview.builderDownTip">{{ t.releases.viewMap }} ↗</a>
+      <div v-for="tr in detail.tracks" :key="tr.id" class="tool">
+        <div class="m"><b>{{ tr.id }} <RaceChip :track="tr" /></b><span>{{ t.scenery.raceObjects(tr.objects) }}</span></div>
+        <a class="btn sm" :class="{ 'is-off': !store.builderUp }" :href="builderUrl({ track: tr.id, panel: 'scenery' })" target="_blank"
+          :data-tip="store.builderUp ? t.scenery.editRaceTip : t.overview.builderDownTip">{{ t.scenery.editRace }} ↗</a>
+      </div>
+      <p v-if="!detail.tracks.length" class="small muted">{{ t.overview.noTracks(s.slug) }}</p>
     </details>
 
     <details class="grp">

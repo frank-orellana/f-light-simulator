@@ -1,10 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ComponentAirplane } from '../src/airplane.ts';
-import { CADET } from '../src/aircraft.ts';
+import { cadetSpec } from '../src/aircraft.ts';
 import { NEUTRAL, type Controls } from '../src/input.ts';
 import { mix, surfaces, type MixerSpec } from '../src/mixer.ts';
 import { FLAT_WORLD } from '../src/world.ts';
+
+const CADET = cadetSpec();
 
 const mixed = (c: Partial<Controls>, m: MixerSpec = {}) => mix({ ...NEUTRAL, ...c }, m, surfaces());
 

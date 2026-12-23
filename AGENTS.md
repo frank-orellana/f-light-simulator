@@ -18,7 +18,8 @@ pnpm workspace: `apps/web` (the game), `apps/server` (API), `packages/core` (sha
 
 ## Tools
 Use these rather than one-off scripts (all: docs/TOOLS.md; options: `--help`). `pnpm check`: types and
-tests. `pnpm ship`: pull, check, push. `pnpm shot`: a picture of the game. `pnpm bench`, `pnpm prof`:
+tests. `pnpm ship`: pull, check, push. `pnpm shot`: a picture of the game. `pnpm storyboard`: pictures of
+a lesson or VR step by step, kept for Frank to look at. `pnpm bench`, `pnpm prof`:
 performance. `pnpm stats`: telemetry. When adding or changing a root `package.json` script or its
 CLI options, update `dev-dashboard.json` so the developer dashboard shows accurate descriptions and parameters.
 Before starting a dev, preview, API, or tool server yourself, ping `http://127.0.0.1:5190/dashboard-api/health`;

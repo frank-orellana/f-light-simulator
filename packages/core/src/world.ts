@@ -2,7 +2,7 @@
 // session, so every model (ours, a future JSBSim) flies over the same hills in the same wind.
 // Solid things are the terrain and the map's structures: boxes such as a runway's pavement, a
 // hangar or a building, which can be landed on and flown into.
-import { heightAt, waterAt, worldSea, type FieldMap, type Structure, type SurfaceKind, type Tree } from './map.ts';
+import { heightAt, MAX_WATER_DEPTH, waterAt, waterDepthAt, worldSea, type FieldMap, type Structure, type SurfaceKind, type Tree } from './map.ts';
 import { setVec, vec3, type Vec3 } from './math.ts';
 import { boxStructure, objectBoxes, type MapObjects } from './props.ts';
 import { treeGrid } from './trees.ts';
@@ -16,8 +16,10 @@ export interface Touch {
   /** Way out (unit length): up on the ground or a roof, sideways against a wall. */
   normal: Vec3;
   surface: SurfaceKind;
+  /** Estimated depth (m) to the seabed when surface is 'water'; 0 on dry surfaces. */
+  waterDepth: number;
 }
-export const touch = (): Touch => ({ depth: 0, normal: [0, 1, 0], surface: 'grass' });
+export const touch = (): Touch => ({ depth: 0, normal: [0, 1, 0], surface: 'grass', waterDepth: 0 });
 
 export interface World {
   /** Height in metres of the highest solid top at x, z: terrain or a structure's roof. */
@@ -339,13 +341,17 @@ export function fieldWorld(map: FieldMap, trees: readonly Tree[] = map.trees, so
           if (!solidAt(exit, best)) break;
           covered |= 1 << face;
         }
+        out.waterDepth = 0;
         return out;
       }
-      if (inTree(p, out)) return out;
+      if (inTree(p, out)) { out.waterDepth = 0; return out; }
       const x = p[0], z = p[2];
       const h = height(x, z);
       const paved = map.world?.surfaceAt(x, z);
-      out.surface = paved ?? ((map.water && waterAt(map.water, x, z)) || worldSea(map, x, z, h) ? 'water' : 'grass');
+      const inGridWater = !paved && !!map.water && waterAt(map.water, x, z);
+      const inSea = !paved && !inGridWater && worldSea(map, x, z, h);
+      out.surface = paved ?? (inGridWater || inSea ? 'water' : 'grass');
+      out.waterDepth = inGridWater ? waterDepthAt(map.water!, x, z) : inSea ? MAX_WATER_DEPTH : 0;
       if (h <= p[1]) {
         out.depth = h - p[1];
         setVec(out.normal, 0, 1, 0);

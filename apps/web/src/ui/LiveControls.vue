@@ -14,6 +14,8 @@ import { useStickAssign } from './useStickAssign';
 import { useMovedInputs } from './movedInputs';
 import ControlHelp from './ControlHelp.vue';
 import ControlDemo from './ControlDemo.vue';
+import Dropdown from './Dropdown.vue';
+import Live from './Live.vue';
 
 /** none: the stick controls this controller does not have. */
 const props = defineProps<{ mapping: Mapping; axes: number; type: ControllerType; none: ControlName[] }>();
@@ -32,9 +34,10 @@ const moved = useMovedInputs(() => props.mapping).controls;
 /** A stick that rests a little off centre (worn or loose) reads as centre within its dead zone. */
 const deadPercent = (name: ControlName) => Math.round((props.mapping[name]?.dead ?? 0) * 100);
 const setDead = (name: ControlName, e: Event) => emit('dead', name, Number((e.target as HTMLInputElement).value) / 100);
-function setMiddle(e: Event) {
+const MIDDLES = ['off', 'half'] as const;
+function setMiddle(middle: (typeof MIDDLES)[number]) {
   const { fromRest: _, ...b } = props.mapping.throttle!;
-  emit('bind', 'throttle', (e.target as HTMLSelectElement).value === 'off' ? { ...b, fromRest: true } : b);
+  emit('bind', 'throttle', middle === 'off' ? { ...b, fromRest: true } : b);
 }
 /** The value bar: from the centre for a centred control, from the left for power. */
 function bar(name: ControlName) {
@@ -89,10 +92,10 @@ function clear(name: ControlName) {
   <h2 class="grp">{{ t.setupScreen.flying }}</h2>
   <div v-for="name in CONTROL_NAMES" :key="name" class="row" :class="{ hot: moved.has(name) }">
     <div class="what">
-      <ControlDemo v-if="assigning === name || mapping[name]" class="inline-demo" :name="name" :value="assigning === name ? asked : values[name]" />
+      <Live><ControlDemo v-if="assigning === name || mapping[name]" class="inline-demo" :name="name" :value="assigning === name ? asked : values[name]" /></Live>
       <div>
         <b>{{ t.controls[name] }}</b>
-        <span v-if="mapping[name]" class="value">{{ values[name].toFixed(2) }}</span>
+        <span v-if="mapping[name]" class="value"><Live>{{ values[name].toFixed(2) }}</Live></span>
         <div class="muted">{{ mapping[name] ? inputLabel(mapping[name]!, axes) : unboundText(name) }}</div>
       </div>
     </div>
@@ -103,7 +106,7 @@ function clear(name: ControlName) {
         {{ open === name ? t.setupScreen.done : t.setupScreen.edit }}
       </button>
     </div>
-    <div v-if="mapping[name]" class="bar"><span :style="bar(name)" /></div>
+    <div v-if="mapping[name]" class="bar"><Live><span :style="bar(name)" /></Live></div>
     <div v-else-if="assigning !== name" class="extra">
       <button class="lnk" @click="emit('none', name, none.includes(name))">
         {{ none.includes(name) ? t.setupScreen.doesHave : t.setupScreen.hasNo(t.guided.sticks[name]) }}
@@ -124,9 +127,10 @@ function clear(name: ControlName) {
       </label>
       <!-- A gamepad's stick, let go in its middle: no power there, or half. -->
       <label v-if="name === 'throttle' && type === 'gamepad' && !mapping[name]!.hat && isCentred(mapping[name]!)">{{ t.guided.middleTitle }}
-        <select :value="mapping[name]!.fromRest ? 'off' : 'half'" @change="setMiddle">
-          <option v-for="m in (['off', 'half'] as const)" :key="m" :value="m">{{ t.guided.middle[m] }}</option>
-        </select>
+        <Dropdown
+          :value="mapping[name]!.fromRest ? 'off' : 'half'" :options="MIDDLES.map((m) => ({ value: m, text: t.guided.middle[m] }))"
+          @change="setMiddle"
+        />
       </label>
       <button @click="assign(name)">{{ t.setupScreen.reassign }}</button>
       <button @click="emit('invert', name)">{{ t.invert }}</button>

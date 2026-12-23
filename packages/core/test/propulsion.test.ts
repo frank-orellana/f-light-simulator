@@ -1,10 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ComponentAirplane } from '../src/airplane.ts';
-import { CADET } from '../src/aircraft.ts';
+import { cadetSpec } from '../src/aircraft.ts';
 import { NEUTRAL } from '../src/input.ts';
 import { ElectricPower, PistonPower, propCoefficients } from '../src/propulsion.ts';
 import { FLAT_WORLD } from '../src/world.ts';
+
+const CADET = cadetSpec();
 
 const DT = 1 / 240;
 const motor = { kv: 1000, resistance: 0.08 };

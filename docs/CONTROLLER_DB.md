@@ -180,26 +180,48 @@ game's strings (`apps/web/src/i18n`) and VR board by path (`@web`). Players neve
   connection. Each layout keeps the key and ids it matches (`match.key`, `match.ids`), so they
   are exported and merged with it; there is no separate list per controller. Adding a connected
   or seen device asks whether it is a controller already known: then it gets a layout there,
-  with its ids, instead of a second entry.
+  with its ids, instead of a second entry. Connections and layouts lists these names per layout
+  ("For any browser and system, when the controller reports one of these names"), with the browsers
+  each was seen in; add one from the controllers connected or seen, or take one away.
 - **Seen by players:** one card per controller: every id that matches the same entry shares it,
   with search, filters, sorting and Details (ids, names given, each saved setup's mapping).
 - **Shared ids:** Firefox on Windows calls every XInput (Xbox-like) pad `xinput`, with no maker
-  or model (`isSharedKey` in `controllerInfo.ts`). It names no product, so it is never merged
-  into one: it belongs to the seed's `xinput-gamepad`, "Xbox-style controller", whose one layout
-  fits them all, and has its own card in Seen by players. The game calls such a pad that too,
-  unless the player named it. Two of them on one computer share one saved setup. Its layout
+  or model (`isSharedKey` in `controllerInfo.ts`). It names no product: in the seed
+  it belongs to `xinput-gamepad`, "Xbox-style controller", whose one layout fits them all, and it
+  has its own card in Seen by players. That entry can be merged into another (Frank, 2026-12-22:
+  into the Xbox One one, the dialog says what it means): every such pad then goes by that
+  entry's name and layout, unless the player named it. Mark the moved layout shipped before the
+  next export, or these pads lose their built-in setup. Two of them on one computer share one saved setup. Its layout
   ships, so such a pad flies at once with the Xbox controls and the player can remap them.
 - **Any browser:** a layout whose match has no `browser` and `os`. One added from Seen by players
   gets them from the setup it starts from; Only for … sets them on an older one, from its saved
-  setups or the controller connected here.
+  setups or the controller connected here. Any browser is about the system only: the layout still
+  needs each name the controller goes by (`xinput` in Firefox, `Xbox One Game Controller...` in Chrome).
+- **Joining layouts:** Join with… makes two layouts of one connection with the same counts into one
+  (`joinLayouts`), for the names and browsers of both. It says first which inputs the two map
+  differently; the kept one's mappings stay. Ship asks the same for each other layout not shipped, as
+  the names it is for would keep the old built-in controls, or none.
+- **Copying:** Copy from… over the inputs has both kinds: another controller's inputs, and the
+  mappings of another layout of this one.
 - **Live channels:** a click on a channel with an input opens that input (its mapping, actions
   and the control); on a free one, it asks which input it is.
 - **Merging:** Merge into… on a controller's page makes two entries for one product into one
-  (`merge.ts`). Entries whose layouts share a key or an id are offered first. Inputs are
-  matched by id, label and button number, to check in the dialog; one with no match is added.
+  (`merge.ts`). Entries whose layouts share a key or an id are offered first, and for
+  an Xbox-style pad the others. Inputs are matched by id, by the part of a standard gamepad they
+  are (`gamepadParts.ts`: "A", "Button A" and button 1 are one), label and button number, to
+  check in the dialog; doubles of one part become one input, and one with no match is added.
   Connections, layouts (with the keys and ids they match), issues and the photo move, then
-  the duplicate is removed. For the same fact the better status wins. Keep the seed's entry:
-  a removed one comes back with the next Load the looked-up data.
+  the duplicate is removed. For the same fact the better status wins. Load the
+  looked-up data does not bring a merged entry back. Copying another controller's inputs matches
+  them the same way and adds only what is missing. When a layout lacks
+  mappings another has, the dialog asks whether to copy them: only the gaps are filled, as
+  guessed, between layouts with the same counts of axes and buttons.
+- **Ways:** a button moves look, trim, roll, pitch, yaw, the collective and the flaps one way only,
+  so its action says which (`InputAction.way`; "Look left", "Look right"), with ⇄ to turn it round.
+  Left out, the button's place says it (`actionWay`: d-pad left is left). `mappingFromLayout` joins
+  the two buttons into one control.
+- **Drawing:** VR remotes and Xbox-style pads have a drawing of their own, from Frank's
+  references (`remoteSvg.ts`, `gamepadSvg.ts` in the app), with each part's actions beside it.
 - **Guided stick setup:** with the layout read live, the layout bar's Guided stick setup runs
   the game's guided calibration for the sticks only (`useCalibration`): move everything, let
   go, then power, yaw, pitch and roll. Each goes to the input with that action (a new input
@@ -298,8 +320,10 @@ issues into `packages/core/src/data/controllers/shipped.json`, which the game im
 
 `packages/core/src/controllers/match.ts`:
 
-1. The model key (`vendor:product`, or the cleaned name) or one of the layout's ids must match.
+1. The model key (`vendor:product`, or the cleaned name) or the raw id must be one of the layout's
+   names (`layoutNames`: its key and ids).
 2. Then the browser (or its engine), version range, OS, platform and the counts score it.
+   A layout that names no browser is for any of them: exact with the same counts.
    Another browser with the same counts is a close match; same browser with other counts is a
    guess; another browser *and* other counts is not a match.
 3. `mappingFromLayout` builds the mapping from the layout's channels and the inputs' actions.
@@ -316,12 +340,14 @@ and `useGamepad`), only **shipped** layouts count:
   the player to check the controls (the setup opens on them, Save keeps them) or to keep them
   as they are (Looks right). The guided calibration stays one button away. Exact and close
   are worded apart ("made for another browser or system").
+- A centred stick's recorded rest is not used as the centre (`guessBinding`): one worn unit's would
+  turn everyone else's. A player centres their own with Centre the sticks in the setup (`centredHere`).
 - A guess (same model, other counts) does not fly: the prompt says it looks like that model
   but reads differently here, and the setup opens starting from its usual controls.
 - A saved setup always wins. Saving or keeping writes it to the player's profile as usual.
 - A known controller the player already set up (or one only guessed) offers **Load its usual
-  controls** in the setup: on the Controls tab while the draft differs from them, beside the
-  guided calibration when nothing is bound, and on the Setup tab. It replaces the draft only;
+  controls** in the setup: on the Controls tab (which says so when the draft is already the
+  same), beside the guided calibration when nothing is bound, and on the Setup tab. It replaces the draft only;
   Save keeps it.
 - The setup, the Raw tab and every input label show the maker's names when the controller is
   known ("SA (Axis 5)"), and the setup lists the open known issues for it here.
@@ -329,8 +355,10 @@ and `useGamepad`), only **shipped** layouts count:
   (`betterIn`), the game says so once per controller and visit, after the setup prompt
   ("It works better in Chrome or Edge"), and the setup repeats it under the issues
   (`apps/web/src/ui/browserAdvice.ts`). Only shipped issues reach the game.
-- Under `pnpm dev`, the local server's shipped layouts replace the built-in file, so a layout
-  shipped on the manager is tried in the game at once, before the export.
+- Under `pnpm dev`, the local server's shipped models replace the same ones in the built-in
+  file, so a layout shipped on the manager is tried in the game at once, before the export. A
+  model this server never shipped keeps its built-in setup (`withModelsOf`), unless a shipped layout
+  here already covers all of its layouts (it was merged into another).
 
 The system is read from the user agent by `systemFromUserAgent` (browser, engine, major
 version, OS, platform). Only those coarse values are stored with a layout; the user agent never is.

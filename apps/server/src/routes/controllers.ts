@@ -4,6 +4,7 @@
 import { Hono, type MiddlewareHandler } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { validateDb, validateModel, validateInput, validateConnection, validateLayout, validateIssue } from '@f-light/core/controllers/db';
+import { layoutNames } from '@f-light/core/controllers/match';
 import { putRecord, removeRecord, RECORD_KINDS, seedImport, seedOfModel, shippedDb, type Entry, type RecordKind } from '@f-light/core/controllers/edit';
 import { SEED_DB } from '@f-light/core/controllers/seed';
 import type { AppDeps } from '../app.ts';
@@ -100,7 +101,7 @@ export function controllerRoutes({ stores, now, controllerAccess }: AppDeps) {
     const byKey = new Map<string, string>();
     for (const l of db.layouts) {
       const conn = db.connections.find((x) => x.id === l.connectionId);
-      if (conn && !byKey.has(l.match.key)) byKey.set(l.match.key, conn.modelId);
+      if (conn) for (const name of layoutNames(l.match)) if (!byKey.has(name)) byKey.set(name, conn.modelId);
     }
     return c.json(seen.map((s) => ({ ...s, modelId: byKey.get(s.key) ?? null })));
   });

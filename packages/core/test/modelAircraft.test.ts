@@ -1,7 +1,7 @@
 // The flight spec measured from a model file, and the Cadet's beside the one written by hand.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CADET, findAircraft } from '../src/aircraft.ts';
+import { findAircraft } from '../src/aircraft.ts';
 import { massProperties, measureAirplane, pilotEye } from '../src/model/aircraft.ts';
 import { modelMeshes } from '../src/model/mesh.ts';
 import { updatePart } from '../src/model/edits.ts';
@@ -33,25 +33,24 @@ test('massProperties: a box, two of them, and one turned', () => {
   assert.equal(massProperties(solid([{ ...box, mass: undefined }].map(({ mass: _, ...b }) => b))), undefined);
 });
 
-test('the Cadet measured from its model: close to the spec written by hand', () => {
+test('the Cadet measured from its model: the sizes of a typical 1.4 m trainer kit', () => {
   const spec = measureAirplane(cadet);
   const close = (a: number, b: number, share: number, what: string) => near(a, b, Math.abs(b) * share, what);
-  close(spec.wing.span, CADET.wing.span, 0.001, 'span');
-  close(spec.wing.chord, CADET.wing.chord, 0.001, 'chord');
-  close(spec.wing.dihedral!, CADET.wing.dihedral!, 0.001, 'dihedral');
-  assert.deepEqual(spec.wing.aileron, { ...CADET.wing.aileron, span: 0.5 });
-  close(spec.stabiliser.span, CADET.stabiliser.span, 0.001, 'tail span');
-  close(spec.stabiliser.chord, CADET.stabiliser.chord, 0.001, 'tail chord');
-  near(spec.stabiliser.incidence!, CADET.stabiliser.incidence!, 1e-6, 'tail incidence');
+  close(spec.wing.span, 1.4, 0.001, 'span');
+  close(spec.wing.chord, 0.24, 0.001, 'chord');
+  close(spec.wing.dihedral!, 0.12, 0.001, 'dihedral');
+  assert.deepEqual(spec.wing.aileron, { chord: 0.25, throw: 0.3, span: 0.5 });
+  close(spec.stabiliser.span, 0.5, 0.001, 'tail span');
+  close(spec.stabiliser.chord, 0.144, 0.001, 'tail chord');
+  near(spec.stabiliser.incidence!, 0.02, 1e-6, 'tail incidence');
   near(spec.wing.at[2], 0, 0.002, 'it balances at a quarter of the chord');
-  near(spec.stabiliser.at[2], CADET.stabiliser.at[2], 0.01, 'tail arm');
-  close(spec.fin!.height * spec.fin!.chord, CADET.fin!.height * CADET.fin!.chord, 0.2, 'fin area');
-  close(spec.body.length * spec.body.height, CADET.body.length * CADET.body.height, 0.02, 'side area');
-  close(spec.motor.prop.diameter, CADET.motor.prop.diameter, 0.001, 'propeller');
-  near(spec.motor.at[2], CADET.motor.at[2], 0.001, 'propeller place');
+  near(spec.stabiliser.at[2], -0.6, 0.01, 'tail arm');
+  close(spec.fin!.height * spec.fin!.chord, 0.032, 0.2, 'fin area');
+  close(spec.body.length * spec.body.height, 0.14, 0.02, 'side area');
+  close(spec.motor.prop.diameter, 0.254, 0.001, 'propeller');
+  near(spec.motor.at[2], 0.5, 0.001, 'propeller place');
   near(spec.gearTrack!, 0.3, 1e-6, 'track');
-  // The wing on top lifts the balance above the propeller's line, where the hand-written one has it.
-  near(spec.motor.at[1], CADET.motor.at[1], 0.04, 'thrust line');
+  near(spec.motor.at[1], 0, 0.04, 'thrust line');
 });
 
 test('measuring: a typed balance and mass beat the measured, and a wider wing measures wider', () => {
@@ -94,7 +93,7 @@ test('mesh: what turns stands apart, each side of a wing on its own, with its hi
 
 test('the cockpit: a group at the pilot\'s eye, all of it for the pilot only, closed under and behind', () => {
   const eye = pilotEye(cadet)!;
-  assert.deepEqual(eye, findAircraft('cadetModel')!.flight!.look.cockpit.eye);
+  assert.deepEqual(eye, findAircraft('cadet')!.flight!.look.cockpit.eye);
   near(eye[1], 0.047, 0.001, 'eye above the balance');
   const cockpit = modelMeshes(cadet, 'high').filter((m) => m.part.startsWith('cockpit/'));
   assert.ok(cockpit.length && cockpit.every((m) => m.seen === 'pilot'));

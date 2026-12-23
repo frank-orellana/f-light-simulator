@@ -33,7 +33,7 @@ test('importGlb: the Cadet\'s own file comes back the same: parts by name, size,
   const left = partsIn(model).find((p) => p.id === 'aileron_L')!;
   assert.ok(left.at![0] < 0 && partsIn(model).find((p) => p.id === 'prop')!.at![2] > 0.5, 'left is left, and the nose ahead');
   const seen = modelMeshes(cadet, 'high').filter((m) => m.seen !== 'never');
-  assert.ok(Math.abs(area(modelMeshes(model, 'high', glbPieces(glb))) / area(seen) - 1) < 1e-3, 'the same surface');
+  assert.ok(Math.abs(area(modelMeshes(model, 'high', glbPieces(glb, 'plane.glb'))) / area(seen) - 1) < 1e-3, 'the same surface');
 
 });
 
@@ -44,7 +44,7 @@ test('a mesh part: its box when measured or hit, stretched with it, and its shap
   const prop = partsIn(model).find((p) => p.id === 'prop')!, alone: Model = { ...model, parts: [{ ...prop, at: [0, 1, 0], solid: true, size: [2, 1, 0.5] } as ModelPart] };
   assert.deepEqual(solidBoxes(alone).map((b) => b.size), [[2, 1, 0.5]]);
   assert.equal(modelMeshes(alone, 'high')[0].indices.length, 36);
-  const drawn = modelMeshes(alone, 'high', glbPieces(glb))[0], xs = drawn.positions.filter((_, i) => i % 3 === 0);
+  const drawn = modelMeshes(alone, 'high', glbPieces(glb, 'plane.glb'))[0], xs = drawn.positions.filter((_, i) => i % 3 === 0);
   near([Math.min(...xs), Math.max(...xs)], [-1, 1], 1e-6, 'fills its box');
 });
 
@@ -53,7 +53,7 @@ test('moves: an outside model\'s aileron turns on the hinge of a wing nobody see
   const wing = cadet.parts.find((p) => p.id === 'wing')!;
   const parts = partsIn(model).map((p): ModelPart => (p.id.startsWith('aileron') ? { ...p, moves: 'aileron' } : p));
   const rigged = parseModel({ ...model, parts: [{ ...model.parts[0], parts }, { ...wing, material: 'red', seen: 'never' }] });
-  const moving = modelMeshes(rigged, 'high', glbPieces(glb)).filter((m) => m.moving && m.seen !== 'never');
+  const moving = modelMeshes(rigged, 'high', glbPieces(glb, 'plane.glb')).filter((m) => m.moving && m.seen !== 'never');
   assert.deepEqual(moving.map((m) => [m.part, m.moving!.name]).sort(), [['imported/aileron_L', 'aileron_L'], ['imported/aileron_R', 'aileron_R']]);
   assert.throws(() => parseModel({ ...model, parts: [{ ...model.parts[0], parts }] }),
     (e: ModelError) => e.problems.length === 2 && e.problems[0] === 'imported/aileron_R.moves: no wing has a control aileron');

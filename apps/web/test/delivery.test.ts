@@ -1,0 +1,93 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { cpSync, existsSync, mkdtempSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { deliveryPlan, readSource, readTargets, releasedContent, setTargets, targetRevision, writeContent } from '../../tools/delivery.ts';
+import { payloadPath } from '../../../packages/core/src/delivery.ts';
+import { BUILD_TARGETS } from '../../../packages/core/src/place.ts';
+
+const root = join(import.meta.dirname, '../../..');
+const { index, source } = readSource(root);
+
+test('promoted race and scenery payloads match the approved digests and never include draft paths', () => {
+  for (const t of BUILD_TARGETS) {
+    const { delivery, plan } = deliveryPlan(index, source, t);
+    assert.ok(plan.bytes <= plan.budget);
+    for (const file of delivery.files) {
+      assert.match(payloadPath(file), /^content\/[a-f0-9]{64}\.json$/);
+      const json = source.files.get(payloadPath(file))!;
+      assert.equal(Buffer.byteLength(json), file.bytes);
+      assert.equal(JSON.parse(json).map, file.map);
+    }
+  }
+});
+
+test('an offline course pulls in otherwise optional scenery and its place exactly once', () => {
+  const marks = { ...readTargets(root), 'scenery:town': [], 'race:town-karting': ['android' as const] };
+  const config = releasedContent(root, index, { ...marks, 'race:town-strip-loop': [] });
+  const { plan, delivery } = deliveryPlan(index, config, 'android');
+  assert.deepEqual(plan.inferred.filter(i => i.key === 'scenery:town').map(i => i.key), ['scenery:town']);
+  assert.ok(delivery.files.find(f => f.key === 'scenery:town')?.bundled);
+  assert.ok(!delivery.files.find(f => f.key === 'race:town-strip-loop')?.bundled);
+});
+
+test('target edits refuse stale catalogue writes and duplicate platforms', () => {
+  const copy = mkdtempSync(join(tmpdir(), 'course-builds-'));
+  for (const dir of ['content/targets.json', 'packages/core/src/data/maps', 'packages/core/src/data/tracks',
+    'packages/core/src/race/tracks.ts', 'apps/web/public/places/index.json']) {
+    cpSync(join(root, dir), join(copy, dir), { recursive: true });
+  }
+  const revision = targetRevision(source, index);
+  const key = 'race:town-karting';
+  assert.throws(() => setTargets(copy, key, ['ios', 'ios'], revision), /targets/);
+  const desired = readTargets(copy)[key]?.length ? [] : ['web' as const];
+  setTargets(copy, key, desired, revision);
+  assert.deepEqual(readTargets(copy)[key], desired);
+  assert.throws(() => setTargets(copy, key, ['web'], revision), /conflict/);
+});
+
+test('reduced build omits optional content, rejects a corrupt response and reuses verified cache offline', async t => {
+  const config = releasedContent(root, index, { ...readTargets(root),
+    'race:town-karting': [], 'race:town-strip-loop': [], 'scenery:town': [] });
+  const { delivery } = deliveryPlan(index, config, 'web');
+  const dist = mkdtempSync(join(tmpdir(), 'reduced-game-'));
+  writeContent(dist, config, delivery);
+  for (const item of delivery.files) assert.equal(existsSync(join(dist, payloadPath(item))), item.bundled);
+  const contents = new Map<string, Response>();
+  const cache = {
+    match: async (key: string) => contents.get(key)?.clone(),
+    put: async (key: string, response: Response) => { contents.set(key, response); },
+    delete: async (key: string) => contents.delete(key),
+  };
+  Object.defineProperty(globalThis, 'caches', { configurable: true, value: { open: async () => cache } });
+  t.after(() => { Reflect.deleteProperty(globalThis, 'caches'); });
+  let corrupt = true;
+  let offline = false;
+  let requests = 0;
+  t.mock.method(globalThis, 'fetch', async (path: string) => {
+    if (!path.startsWith('remote/')) return new Response(readFileSync(join(dist, path)));
+    requests++;
+    if (offline) throw new Error('offline');
+    const body = config.files.get(path.slice('remote/'.length))!;
+    return new Response(corrupt ? 'x' + body.slice(1) : body);
+  });
+  const runtime = await import('../src/platform/courseContent.ts');
+  await runtime.loadCourses('remote');
+  assert.equal(requests, 0);
+  const race = runtime.optionalCourses.find(f => f.key === 'race:town-karting')!;
+  assert.ok(race);
+  await assert.rejects(runtime.installCourse(race), /digest/);
+  assert.equal(contents.size, 0);
+  corrupt = false;
+  assert.equal((await runtime.installCourse(race))?.id, 'town-karting');
+  assert.equal(contents.size, 2);
+  assert.equal((await runtime.mapScenery('town'))?.map, 'town');
+  assert.equal(requests, 3);
+  offline = true;
+  const fresh: typeof runtime = await import('../src/platform/courseContent.ts' + '?offline');
+  await fresh.loadCourses('remote');
+  assert.equal(fresh.findTrack('town-karting')?.map, 'town');
+  assert.equal((await fresh.mapScenery('town'))?.map, 'town');
+  assert.equal(requests, 3);
+});

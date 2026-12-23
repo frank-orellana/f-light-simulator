@@ -11,7 +11,7 @@
 | `apps/web/android` | Capacitor Android host, hardware Back via `platform/backButton.ts` | Android-mode web build, Capacitor App plugin |
 | `apps/desktop` | Electron main process, Windows packaging and flight test | built web game, local Worker in development, shared Playwright flight |
 | `apps/server` | API (Hono on Cloudflare Workers, D1) | core |
-| `apps/tools/race-track-builder` | track builder and model editor, a dev tool (RACING.md, MODELS.md): panels, gizmos, picking; saves tracks and models into core through its Vite dev server | core, `apps/web/src` by path (renderer, places); local translations |
+| `apps/tools/race-track-builder` | track builder and model editor, a dev tool (RACING.md, MODELS.md): panels, gizmos, picking; [drafts and releases](CONTENT_RELEASES.md) through its Vite dev server | core, `apps/web/src` by path (renderer, places); local translations |
 | `apps/tools/controller` | controller manager, a dev tool (CONTROLLER_DB.md): edits, captures and ships the controller database through the server's API | core, `apps/web/src` by path (VR board); local translations |
 | `apps/tools/geodata` | place and terrain data tools (`pnpm build-place <ICAO>`, `pnpm world-terrain`; see TERRAIN.md) | core |
 | `apps/tools/asset-pipeline` | build-time generators, run by hand: `pnpm models` (aircraft GLBs, Blender: `airplane.py`, `quad.py`), `pnpm trees` (tree models and impostors, Blender: `trees.py`; TREES.md); `brand/` checks the build for forbidden brand terms | core |

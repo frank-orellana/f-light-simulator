@@ -66,7 +66,7 @@ admin pages, not part of building a place.
 
 | Today | New place |
 |---|---|
-| Top tabs "Explore & Build" / "Places & Releases" | Top nav: Places · Sources · Storage |
+| Top tabs "Explore & Build" / "Places & Releases" | Top nav: Places · Releases · Sources · Storage |
 | Sidebar "Built places" box | Places list (home) |
 | Step 1 Location (airport search, geocode, lat/lon) | "New place" dialog, one search box |
 | Step 2 Imagery + "Check coverage" + "Use" | Place › Photos (auto-check, the selected row is used) |

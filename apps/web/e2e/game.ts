@@ -15,9 +15,9 @@ export const launch = (software = false) => chromium.launch({
   args: software ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--enable-precise-memory-info'] : ['--enable-gpu', '--ignore-gpu-blocklist', '--enable-precise-memory-info', ...(process.platform === 'win32' ? ['--use-angle=d3d11'] : [])],
 });
 
-/** A dev server of our own on a free port: quicker than a build, and functions keep their names. */
-export async function devServer() {
-  const server = await createServer({ root, logLevel: 'error', server: { port: 5300, host: '127.0.0.1', hmr: false, watch: null } });
+/** A dev server of our own (the game's, or a tool's by its folder) on a free port: quicker than a build, and functions keep their names. */
+export async function devServer(at = root) {
+  const server = await createServer({ root: at, logLevel: 'error', server: { port: 5300, host: '127.0.0.1', hmr: false, watch: null } });
   await server.listen();
   return { url: server.resolvedUrls!.local[0], close: () => server.close() };
 }

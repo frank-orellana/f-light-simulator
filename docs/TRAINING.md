@@ -442,8 +442,9 @@ Frank has played it (a helicopter or drone uses its own controls and "roll" for 
   4. **Notice:** one short line points at what just happened (at most one per control).
   5. **Done:** "Good!", a second, and a fade to the next scene.
 - **Few words, big.** At most about 8 words per message. Nothing to read longer than a line;
-  no paragraphs anywhere. The present "text guide" (`vrGuide()` in `App.vue`, the remotes'
-  guide card) is replaced by this lesson and is removed.
+  no paragraphs anywhere. The remotes' guide (`vrGuide()` in `App.vue`, now a
+  drawing) does not open before this lesson, which replaces it; it opens on the first other flight in VR
+  and from the pause menu.
 - **Look at the aircraft, not at the text.** The player watches the aircraft; everything they
   need sits near it: the instruction card just above and to the left of it, labels on the
   aircraft itself, the controller picture on the card. The flight readouts are hidden in this
@@ -530,6 +531,8 @@ screen the banner and card are HTML, the tags 3D).
   translucent plate when the sky behind is bright.
 - Flat: centred across the upper third of the screen, large (about 5 % of screen height),
   same fade.
+- Built in VR (`render/xrPanels.ts`): on a dark plate, over the aircraft and gliding with it, in the
+  ground view where the player looked; the card is then smaller, without words.
 - One at a time; a new banner replaces the old one.
 
 **Card** (the instruction and the controller picture):
@@ -544,8 +547,9 @@ screen the banner and card are HTML, the tags 3D).
 
 **Tag** (a label on the aircraft part):
 - A short label ("Watch the tail fin") with a thin leader line to the part, which glows and
-  pulses (the existing callouts in `render/training.ts`). It faces the camera and keeps a
-  steady size on screen. In 3D for both VR and flat screens.
+  pulses (the callouts in `render/training.ts`). It faces the camera and keeps a
+  steady size on screen. In 3D for both VR and flat screens. Built (`render/partTag.ts`): it takes
+  the place of the callout's arrows; the ailerons and the elevator get a line to each side.
 
 **Controller picture** (what to press):
 - The remotes (VR): a picture of the one remote to use, large, the control glowing and moving:
@@ -554,7 +558,7 @@ screen the banner and card are HTML, the tags 3D).
   remote model (Babylon loads it for the hand already: clone its mesh, light its
   `xr-standard-trigger` or `xr-standard-thumbstick` component, turn the stick node); the 2D
   drawing in `xrRemotesDrawing.ts` is the fallback. The real remote in the hand also glows on
-  the same component and buzzes once.
+  the same component (`render/xrGlow.ts`; the models have no Menu button to light) and buzzes once.
 - The 2D drawing (since 2026-12-21, after Frank's reference drawing of the Touch Plus remotes):
   both remotes from above (stick, X/Y or A/B, Menu, thumb rest) under the card's words, the
   part to use glowing with an arrow gliding the way to push; a remote's side view (trigger,
@@ -616,7 +620,7 @@ New, all optional, so other lessons are unchanged:
    level for 60 s on its own at the scene's checkpoint.
 3. Web, flat: the banner (new `TrainingBanner.vue`), the card reduced to a title and the
    picture, readouts hidden with `hud: 'minimal'`, the world paused while `freeze`, the fade.
-4. Web, 3D tags (`render/training.ts`): label and leader line on the callout part.
+4. Web, 3D tags (`render/partTag.ts`): label and leader line on the callout part. Done.
 5. VR: banner board and fade sphere (`xrPanels.ts`); card placed relative to the aircraft;
    the remotes' guide card removed (the lesson replaces it); the haptic pulse and the glow on
    the real remote's component.

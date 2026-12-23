@@ -6,7 +6,7 @@
 import { shallowRef } from 'vue';
 import { mappingFromLayout } from '@f-light/core/controllers/match';
 import { SEED_DB } from '@f-light/core/controllers/seed';
-import { CONTROL_NAMES, InputArbiter, readControls, type Binding, type ControlName, type Controls, type InputName, type Mapping, type SourceReading, type StickMode, type SwitchSteps } from '@f-light/core/input';
+import { CONTROL_NAMES, flownControls, InputArbiter, resetSteps, type Binding, type ControlName, type Controls, type InputName, type Mapping, type SourceReading, type StickMode, type SwitchSteps } from '@f-light/core/input';
 import { mappingInMode, type Profile } from '@f-light/core/profile';
 import { knownFor } from './knownControllers';
 import { buzz, type Buzz, type HapticPad } from './haptics';
@@ -45,7 +45,7 @@ export function createXrRemotes(profile: () => Profile, testDefaults: () => bool
     const seen = { key: r.key, id: r.profiles.join(' '), standard: false, axes: r.axes, buttons: r.buttons };
     const known = knownFor(seen, p.stickMode);
     const shipped = known?.flies ? known.profile.mapping ?? null : testDefaults() ? seedMapping(r.key, p.stickMode) : null;
-    return shipped && throttleOnTrigger(shipped);
+    return shipped && !p.vrStickThrottle ? throttleOnTrigger(shipped) : shipped;
   }
 
   const source: InputSource & {
@@ -74,11 +74,14 @@ export function createXrRemotes(profile: () => Profile, testDefaults: () => bool
         if (!steps.has(r.key)) steps.set(r.key, {});
         // A hand binds only its own stick's controls: the other hand's are left to it.
         const bound = new Set<ControlName>(CONTROL_NAMES.filter((n) => m[n]));
-        readings.push({ id: r.key, controls: readControls(r.values, m, steps.get(r.key)), bound });
+        readings.push({ id: r.key, controls: flownControls(r.values, m, steps.get(r.key)!), bound });
       }
       return readings.length ? arbiter.read(readings) : null;
     },
-    reset() { arbiter.reset(); },
+    reset() {
+      arbiter.reset();
+      for (const s of steps.values()) resetSteps(s);
+    },
     bindings(control) {
       return xrRemotes.value.flatMap((r) => {
         const binding = mappingFor(r)?.[control];

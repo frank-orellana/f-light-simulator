@@ -21,7 +21,7 @@ export const XR_TRIGGER = 4;
  * The remotes' sticks spring back to the middle, so power does not stay where it was put: a
  * shipped layout's throttle moves to the trigger of the hand whose stick had it (the left in
  * Mode 2), from released (none) to pulled (full), and that stick's up and down is left free.
- * A setup the player saved is theirs, as it is. (A setting to keep it on the stick: later.)
+ * A setup the player saved is theirs, as it is. Settings can keep it on the stick (Profile.vrStickThrottle).
  */
 export function throttleOnTrigger(m: Mapping): Mapping {
   if (!m.throttle || m.throttle.channel === XR_TRIGGER) return m;

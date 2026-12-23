@@ -21,6 +21,7 @@ import { decodeTerrain } from '@f-light/core/terrain';
 import type { Season, SceneryDetail } from '@f-light/core/settings';
 import { fadeWithDistance } from './distanceFade';
 import { GRASS, groundMaterial, type WorldBaseTexture } from './groundMaterial';
+import { DEFAULT_LATITUDE, noonSun } from '@f-light/core/sun';
 import { receiveShade, type Casters } from './sceneryShade';
 import { terrainMeshes } from './terrain';
 import { DEFAULT_LAYERS } from './cameras';
@@ -344,7 +345,10 @@ export function buildField(
   const { trees: share, dense, reach, treeReach } = SCENERY[scenery];
 
   const photo = map.imagery?.length || worldBase
-    ? groundMaterial(scene, map.imagery ?? [], GRASS, map.origin ? -map.origin.elevation : -Infinity, worldBase)
+    ? groundMaterial(
+      scene, map.imagery ?? [], GRASS, map.origin ? -map.origin.elevation : -Infinity, worldBase,
+      map.water, noonSun(map.origin?.lat ?? DEFAULT_LATITUDE, season),
+    )
     : undefined;
   const groundPaint = photo ?? (() => {
     const g = paint('grass', GRASS.r, GRASS.g, GRASS.b);
@@ -374,8 +378,8 @@ export function buildField(
   }
 
   const builtStructures = buildStructures(scene, map.structures, paint, reach, photo);
-  if (map.objects) {
-    const authored = drawMapObjects(scene, map.objects, scenery, paint);
+  const authored = map.objects ? drawMapObjects(scene, map.objects, scenery, paint) : [];
+  if (authored.length) {
     builtStructures.all.push(...authored);
     builtStructures.buildings.push(...authored);
   }
@@ -489,7 +493,8 @@ export function buildField(
     showBuildings(shown) {
       buildingsShown = shown;
       version = ++versions;
-      for (const mesh of builtStructures.buildings) mesh.setEnabled(shown);
+      const placed = new Set(authored); // objects placed on the map are not its buildings
+      for (const mesh of builtStructures.buildings) if (!placed.has(mesh)) mesh.setEnabled(shown);
       stale = true;
       lastEye.x = Infinity; // the tiles in reach, at the next update
     },

@@ -19,7 +19,14 @@ import {
   type PlaceKind, type PlaceSettings,
 } from './place/settings.ts';
 
-const TRACKS_DIR = join(ROOT, '../../../packages/core/src/data/tracks');
+import { deliveryPlan, releasedContent, targetRevision } from '../../delivery.ts';
+import { BUILD_TARGETS } from '../../../../packages/core/src/place.ts';
+import { mapLibrary } from '../../mapLibrary.ts';
+import { library, trackStore } from '../../trackLibrary.ts';
+import { MAPS } from '../../../../packages/core/src/maps.ts';
+import type { BuildTarget, PlaceIndex } from '../../../../packages/core/src/place.ts';
+import { parseTrack } from '../../../../packages/core/src/race/track.ts';
+import { contentCatalogue, type ContentRow } from './contentCatalogue.ts';
 
 /** One plain status for a place, named after its build (design/README.md, Published vs bundled). */
 export type PlaceStatus = 'notBuilt' | 'oldBuilder' | 'newer' | 'upToDate' | 'notReleased';
@@ -46,6 +53,8 @@ export interface PlaceRow {
   updated: string;
   hasSettings: boolean;
   online: boolean;
+  /** The builds that carry it offline, from its settings. */
+  bundleIn: BuildTarget[];
 }
 
 /** The settings of a place, or what its last build chose when none were saved (a place built before settings). */
@@ -108,6 +117,7 @@ export async function listPlaceRows(): Promise<PlaceRow[]> {
       budget_mb: s.budget_mb ?? DEFAULT_BUDGET_MB,
       updated: [b?.built ?? '', readSettings(slug)?.updated ?? ''].sort().at(-1) ?? '',
       hasSettings: Boolean(readSettings(slug)),
+      bundleIn: s.bundleIn ?? [],
     });
   }
   return rows.sort((a, b) => a.name.localeCompare(b.name));
@@ -218,33 +228,74 @@ export async function estimateNextBuild(s: PlaceSettings, airportRadius_m: numbe
   return { files: files.filter((f) => f.bytes > 0), fromOthers };
 }
 
+/** Everything that can be released, for the Releases page (contentCatalogue.ts). */
+export async function contentRows(): Promise<ContentRow[]> {
+  const index = JSON.parse(readFileSync(join(WEB_PLACES_DIR, 'index.json'), 'utf8')) as PlaceIndex;
+  const complete = (track: unknown) => {
+    try {
+      parseTrack(track);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  const rows = contentCatalogue({
+    places: await listPlaceRows(),
+    released: index.places,
+    maps: MAPS.map((m) => ({ id: m.id, name: m.id, objects: (m.objects?.objects.length ?? 0) + (m.objects?.roads.length ?? 0) })),
+    layers: mapLibrary(join(ROOT, '../../..')).map(({ layer, base, draft, stale, paired }) => ({
+      id: layer.map, draft, stale, paired, released: !!base, objects: layer.objects.length + layer.roads.length,
+    })),
+    tracks: library(trackStore(join(ROOT, '../../..'))).map(({ track, draft, released, stale }) => ({
+      id: track.id, map: track.map, draft, released, stale, complete: complete(track), objects: track.scenery?.objects.length ?? 0,
+    })),
+  });
+  const source = releasedContent(join(ROOT, '../../..'), index);
+  const revision = targetRevision(source, index);
+  const plans = BUILD_TARGETS.map(target => ({ target, ...deliveryPlan(index, source, target) }));
+  for (const row of rows) {
+    const file = source.payloads.find(f => f.key === row.key);
+    if (file) {
+      row.requested = file.bundleIn;
+      row.bytes = file.bytes;
+      row.revision = revision;
+    }
+    if (file || (row.type === 'place' && index.places.some(p => p.slug === row.id))) {
+      row.bundleIn = plans.filter(p => p.selected.has(row.key)).map(p => p.target);
+    }
+  }
+  return rows;
+}
+
 export interface TrackInfo {
+  draft: boolean;
+  /** The game has this track (with a draft: an older version of it). */
+  released: boolean;
+  /** The released file changed after the draft began. */
+  stale: boolean;
+  /** Race-only objects. */
+  objects: number;
   id: string; layout: string | null; format: string | null; gates: number; length_m: number;
   /** Gate centres [x, z] in the place's frame, in race order. */
   path: [number, number][];
 }
 
 /** Race tracks made for this place in the track builder (their map is the place's slug). */
-export async function tracksFor(slug: string): Promise<TrackInfo[]> {
-  if (!existsSync(TRACKS_DIR)) return [];
+export async function tracksFor(slug: string, store = trackStore(join(ROOT, '../../..'))): Promise<TrackInfo[]> {
   const out: TrackInfo[] = [];
-  for (const f of await fsp.readdir(TRACKS_DIR)) {
-    if (!f.endsWith('.json')) continue;
-    try {
-      const t = JSON.parse(await fsp.readFile(join(TRACKS_DIR, f), 'utf8')) as {
-        id: string; map: string; layout?: string; format?: string; gates?: { position: number[] }[];
-      };
-      if (t.map !== slug) continue;
-      const g = t.gates ?? [];
-      let length = 0;
-      for (let i = 1; i < g.length; i++) length += Math.hypot(g[i].position[0] - g[i - 1].position[0], g[i].position[2] - g[i - 1].position[2]);
-      out.push({
-        id: t.id, layout: t.layout ?? null, format: t.format ?? null, gates: g.length, length_m: Math.round(length),
-        path: g.map((x) => [Math.round(x.position[0] * 10) / 10, Math.round(x.position[2] * 10) / 10]),
-      });
-    } catch {
-      /* not a track */
+  for (const { track, draft, released, stale } of library(store)) {
+    if (track.map !== slug) continue;
+    const gates = new Map(track.gates.map(g => [g.id, g.position]));
+    const points = track.sequence.map(step => gates.get(step.gate)!);
+    let length = 0;
+    for (let i = 1; i < points.length; i++) {
+      length += Math.hypot(points[i][0] - points[i - 1][0], points[i][2] - points[i - 1][2]);
     }
+    out.push({
+      id: track.id, draft, released, stale, objects: track.scenery?.objects.length ?? 0, layout: track.layout, format: track.format, gates: track.gates.length,
+      length_m: Math.round(length),
+      path: points.map(([x, , z]) => [Math.round(x * 10) / 10, Math.round(z * 10) / 10]),
+    });
   }
   return out;
 }
@@ -264,10 +315,10 @@ export function openFolder(dir: string): void {
   spawn(cmd, args, { stdio: 'ignore', detached: true }).unref();
 }
 
-/** Whether the game's dev server answers, for "Open in 3D" and "Fly in the game". */
-export async function gameServerUp(): Promise<boolean> {
+/** Whether a dev server on this computer answers: the game (5173, for "Open in 3D" and "Fly in the game") or the track builder (5180). */
+export async function serverUp(port: number): Promise<boolean> {
   try {
-    const r = await fetch('http://127.0.0.1:5173/', { method: 'HEAD', signal: AbortSignal.timeout(800) });
+    const r = await fetch(`http://127.0.0.1:${port}/`, { method: 'HEAD', signal: AbortSignal.timeout(800) });
     return r.status < 500;
   } catch {
     return false;

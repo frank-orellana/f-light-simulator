@@ -1,4 +1,260 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="14" fill="#2f6fb5"/>
-  <path fill="#fff" d="M32 4C34 4 35 7 35 11V23L60 33V38L35 32V47L44 53V57L33 54H31L20 57V53L29 47V32L4 38V33L29 23V11C29 7 30 4 32 4Z"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <!-- Deep Avionics Slate Background -->
+    <linearGradient id="bg-grad" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#090f1d" />
+      <stop offset="100%" stop-color="#172236" />
+    </linearGradient>
+
+    <!-- Signature Cyan-to-Green Border Gradient -->
+    <linearGradient id="rim-grad" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38bdf8" />
+      <stop offset="55%" stop-color="#22d3ee" />
+      <stop offset="100%" stop-color="#4ade80" />
+    </linearGradient>
+
+    <!-- Sleek Dark Metallic Visor Chassis -->
+    <linearGradient id="chassis-grad" x1="256" y1="100" x2="256" y2="412" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#334155" />
+      <stop offset="50%" stop-color="#1e293b" />
+      <stop offset="100%" stop-color="#0f172a" />
+    </linearGradient>
+
+    <!-- Rich Atmospheric Sky Gradient -->
+    <linearGradient id="sky-grad" x1="256" y1="100" x2="256" y2="256" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#082f49" />
+      <stop offset="55%" stop-color="#0369a1" />
+      <stop offset="100%" stop-color="#38bdf8" />
+    </linearGradient>
+
+    <!-- Deep Emerald Terrain Gradient -->
+    <linearGradient id="ground-grad" x1="256" y1="246" x2="256" y2="420" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#16a34a" />
+      <stop offset="35%" stop-color="#15803d" />
+      <stop offset="100%" stop-color="#052e16" />
+    </linearGradient>
+
+    <!-- Runway Asphalt Gradient -->
+    <linearGradient id="runway-grad" x1="256" y1="246" x2="256" y2="395" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#334155" />
+      <stop offset="100%" stop-color="#0f172a" />
+    </linearGradient>
+
+    <!-- FPV Racing Gate Gradient -->
+    <linearGradient id="gate-grad" x1="280" y1="250" x2="365" y2="335" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#fb923c" />
+      <stop offset="100%" stop-color="#facc15" />
+    </linearGradient>
+
+    <!-- Subtle Ambient Glow Behind Visor -->
+    <radialGradient id="ambient-glow" cx="50%" cy="50%" r="48%">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.22" />
+      <stop offset="65%" stop-color="#22d3ee" stop-opacity="0.06" />
+      <stop offset="100%" stop-color="#0b1120" stop-opacity="0" />
+    </radialGradient>
+
+    <!-- Sleek Modern HMD / FPV Visor Lens ClipPath -->
+    <clipPath id="lens-clip">
+      <path d="M 118 148
+               L 394 148
+               C 424 148, 438 168, 434 202
+               L 424 294
+               C 420 330, 398 352, 362 354
+               L 312 354
+               C 294 354, 282 342, 272 324
+               C 265 312, 247 312, 240 324
+               C 230 342, 218 354, 200 354
+               L 150 354
+               C 114 352, 92 330, 88 294
+               L 78 202
+               C 74 168, 88 148, 118 148 Z" />
+    </clipPath>
+  </defs>
+
+  <!-- Rounded App Icon Container -->
+  <rect x="20" y="20" width="472" height="472" rx="96" fill="url(#bg-grad)" stroke="url(#rim-grad)" stroke-width="14" />
+
+  <!-- Subtle Radial Glow -->
+  <circle cx="256" cy="256" r="205" fill="url(#ambient-glow)" />
+
+  <!-- Subtle Technical Corner Accents -->
+  <g stroke="#334155" stroke-width="4" fill="none" stroke-linecap="round">
+    <path d="M 76 100 V 76 H 100" />
+    <path d="M 436 100 V 76 H 412" />
+    <path d="M 76 412 V 436 H 100" />
+    <path d="M 436 412 V 436 H 412" />
+  </g>
+
+  <!-- Low-Profile Dual FPV Stubby Antennas -->
+  <g>
+    <rect x="136" y="88" width="16" height="42" rx="6" fill="#334155" stroke="#64748b" stroke-width="3" />
+    <rect x="133" y="78" width="22" height="16" rx="6" fill="#38bdf8" />
+    <rect x="360" y="88" width="16" height="42" rx="6" fill="#334155" stroke="#64748b" stroke-width="3" />
+    <rect x="357" y="78" width="22" height="16" rx="6" fill="#4ade80" />
+  </g>
+
+  <!-- Outer Sculpted Visor Hardware Housing -->
+  <path d="M 110 124
+           L 402 124
+           C 444 124, 464 152, 458 198
+           L 446 304
+           C 440 352, 412 380, 366 382
+           L 310 382
+           C 288 382, 276 368, 268 350
+           C 262 338, 250 338, 244 350
+           C 236 368, 224 382, 202 382
+           L 146 382
+           C 100 380, 72 352, 66 304
+           L 54 198
+           C 48 152, 68 124, 110 124 Z"
+        fill="url(#chassis-grad)" stroke="#475569" stroke-width="8" stroke-linejoin="round" />
+
+  <!-- Side Headstrap Mount Notches -->
+  <rect x="44" y="218" width="14" height="58" rx="6" fill="#1e293b" stroke="#64748b" stroke-width="4" />
+  <rect x="454" y="218" width="14" height="58" rx="6" fill="#1e293b" stroke="#64748b" stroke-width="4" />
+
+  <!-- Inner Visor Lens: World + Multi-Aircraft Elements + HUD -->
+  <g clip-path="url(#lens-clip)">
+    <g transform="rotate(-10 256 248)">
+      <!-- Sky -->
+      <rect x="-40" y="0" width="592" height="248" fill="url(#sky-grad)" />
+
+      <!-- Distant Rolling Hills along Horizon -->
+      <path d="M -40 248
+               Q 45 206, 125 232
+               Q 195 208, 265 234
+               Q 345 198, 430 228
+               Q 490 212, 552 248 Z"
+            fill="#0d5c46" opacity="0.72" />
+      <path d="M -40 248
+               Q 80 222, 170 242
+               Q 250 224, 340 240
+               Q 425 218, 552 248 Z"
+            fill="#14532d" opacity="0.88" />
+
+      <!-- Ground Plane -->
+      <rect x="-40" y="248" width="592" height="260" fill="url(#ground-grad)" />
+
+      <!-- Subtle Terrain Grid Lines -->
+      <g stroke="#4ade80" stroke-opacity="0.18" stroke-width="2">
+        <line x1="0" y1="274" x2="512" y2="274" />
+        <line x1="-20" y1="312" x2="532" y2="312" />
+        <line x1="-40" y1="364" x2="552" y2="364" />
+      </g>
+
+      <!-- Perspective Runway (Left-Center leading to Horizon) -->
+      <polygon points="210,248 228,248 188,392 92,392" fill="url(#runway-grad)" stroke="#64748b" stroke-width="2.5" />
+      <!-- Runway Edge & Centerline Markings -->
+      <line x1="219" y1="254" x2="213" y2="266" stroke="#e2e8f0" stroke-width="3" stroke-linecap="round" />
+      <line x1="208" y1="276" x2="198" y2="296" stroke="#e2e8f0" stroke-width="4" stroke-linecap="round" />
+      <line x1="191" y1="310" x2="176" y2="338" stroke="#e2e8f0" stroke-width="5" stroke-linecap="round" />
+      <line x1="168" y1="354" x2="152" y2="384" stroke="#e2e8f0" stroke-width="6" stroke-linecap="round" />
+
+      <!-- FPV Racing Gates (Right-Center on the Terrain) -->
+      <!-- Distant Gate -->
+      <path d="M 282 272 V 256 C 282 250, 306 250, 306 256 V 272"
+            fill="none" stroke="url(#gate-grad)" stroke-width="4.5" stroke-linecap="round" opacity="0.82" />
+      <!-- Foreground Glowing Racing Gate -->
+      <path d="M 318 332 V 292 C 318 274, 374 274, 374 292 V 332"
+            fill="#fb923c" fill-opacity="0.14" stroke="url(#gate-grad)" stroke-width="8" stroke-linecap="round" />
+      <path d="M 318 332 V 292 C 318 274, 374 274, 374 292 V 332"
+            fill="none" stroke="#fef08a" stroke-width="2.5" stroke-linecap="round" opacity="0.9" />
+
+      <!-- Crisp Horizon Line -->
+      <line x1="-40" y1="248" x2="552" y2="248" stroke="#bae6fd" stroke-width="3.5" opacity="0.85" />
+
+      <!-- Distant Helicopter Silhouette (Upper-Left Sky) -->
+      <g transform="translate(154, 190) scale(0.95)" fill="#e0f2fe" opacity="0.72">
+        <!-- Main Rotor -->
+        <rect x="-26" y="-12" width="52" height="3.2" rx="1.6" />
+        <rect x="-2" y="-10" width="4" height="6" />
+        <!-- Cabin Body -->
+        <ellipse cx="4" cy="0" rx="14" ry="7.5" />
+        <!-- Tail Boom & Tail Rotor -->
+        <path d="M -8 -2 L -28 -5 L -28 -1 L -8 3 Z" />
+        <rect x="-30" y="-10" width="3" height="11" rx="1.5" />
+        <!-- Skids -->
+        <path d="M -6 10 H 15 M -2 7 V 10 M 10 7 V 10" stroke="#e0f2fe" stroke-width="2.2" stroke-linecap="round" fill="none" />
+      </g>
+
+      <!-- Distant Quadcopter / FPV Drone Silhouette (Upper-Right Sky) -->
+      <g transform="translate(352, 192) rotate(8) scale(0.92)" fill="#e0f2fe" opacity="0.76">
+        <!-- Arms -->
+        <path d="M -20 -6 L 20 6 M -20 6 L 20 -6" stroke="#e0f2fe" stroke-width="3.2" stroke-linecap="round" />
+        <!-- Center Frame -->
+        <rect x="-9" y="-4.5" width="18" height="9" rx="4" />
+        <!-- 4 Spinning Prop Discs -->
+        <ellipse cx="-20" cy="-7" rx="9" ry="2.6" />
+        <ellipse cx="20" cy="-7" rx="9" ry="2.6" />
+        <ellipse cx="-20" cy="7" rx="9" ry="2.6" />
+        <ellipse cx="20" cy="7" rx="9" ry="2.6" />
+      </g>
+
+      <!-- Subtle Precision Pitch Ladder -->
+      <g stroke="#e0f2fe" stroke-opacity="0.55" stroke-width="3.5" stroke-linecap="round">
+        <line x1="184" y1="208" x2="218" y2="208" />
+        <line x1="294" y1="208" x2="328" y2="208" />
+        <line x1="184" y1="288" x2="218" y2="288" stroke-dasharray="8 7" />
+        <line x1="294" y1="288" x2="328" y2="288" stroke-dasharray="8 7" />
+      </g>
+    </g>
+
+    <!-- Fixed Top Roll-Angle Arc & Pointer -->
+    <g stroke="#bae6fd" stroke-opacity="0.65" fill="none" stroke-linecap="round">
+      <path d="M 190 182 A 80 80 0 0 1 322 182" stroke-width="3.2" stroke-dasharray="6 10" />
+      <polygon points="256,156 250,167 262,167" fill="#38bdf8" stroke="none" />
+    </g>
+
+    <!-- Fixed Side Airspeed / Altitude Tape Ticks -->
+    <g stroke="#4ade80" stroke-opacity="0.78" stroke-width="3.5" stroke-linecap="round">
+      <line x1="108" y1="196" x2="108" y2="296" />
+      <line x1="108" y1="208" x2="119" y2="208" />
+      <line x1="108" y1="246" x2="123" y2="246" />
+      <line x1="108" y1="284" x2="119" y2="284" />
+      <line x1="404" y1="196" x2="404" y2="296" />
+      <line x1="393" y1="208" x2="404" y2="208" />
+      <line x1="389" y1="246" x2="404" y2="246" />
+      <line x1="393" y1="284" x2="404" y2="284" />
+    </g>
+
+    <!-- Subtle Diagonal Glass Sheen -->
+    <path d="M 90 140 L 200 140 L 130 360 L 65 360 Z" fill="#ffffff" opacity="0.06" />
+  </g>
+
+  <!-- Crisp Glowing Inner Lens Bezel -->
+  <path d="M 118 148
+           L 394 148
+           C 424 148, 438 168, 434 202
+           L 424 294
+           C 420 330, 398 352, 362 354
+           L 312 354
+           C 294 354, 282 342, 272 324
+           C 265 312, 247 312, 240 324
+           C 230 342, 218 354, 200 354
+           L 150 354
+           C 114 352, 92 330, 88 294
+           L 78 202
+           C 74 168, 88 148, 118 148 Z"
+        fill="none" stroke="url(#rim-grad)" stroke-width="7" stroke-linejoin="round" />
+
+  <!-- Center Glowing Flight Path Vector (-O-) -->
+  <g>
+    <g stroke="#090f1d" stroke-opacity="0.6" fill="none" stroke-linecap="round" stroke-width="15">
+      <circle cx="256" cy="246" r="22" />
+      <line x1="256" y1="202" x2="256" y2="224" />
+      <line x1="198" y1="246" x2="234" y2="246" />
+      <line x1="278" y1="246" x2="314" y2="246" />
+    </g>
+    <g stroke="#4ade80" fill="none" stroke-linecap="round" stroke-width="7.5">
+      <circle cx="256" cy="246" r="22" />
+      <line x1="256" y1="202" x2="256" y2="224" />
+      <line x1="198" y1="246" x2="234" y2="246" />
+      <line x1="278" y1="246" x2="314" y2="246" />
+    </g>
+    <circle cx="256" cy="246" r="4.5" fill="#dcfce7" />
+  </g>
+
+  <!-- Subtle Bottom Status LEDs on Visor Chin -->
+  <circle cx="152" cy="368" r="5" fill="#38bdf8" />
+  <circle cx="360" cy="368" r="5" fill="#4ade80" />
 </svg>

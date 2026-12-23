@@ -4,6 +4,8 @@ import type { MissionSnapshot } from '@f-light/core/mission/runner';
 import { t } from '../i18n';
 import { raceTime } from './raceTime';
 
+defineOptions({ live: true }); // follows every frame, as it should (dev/renderGuard.ts)
+
 const props = defineProps<{
   missionId: string;
   snapshot: MissionSnapshot;

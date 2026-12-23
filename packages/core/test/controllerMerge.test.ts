@@ -1,8 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { validateDb, type ControllerDb, type KnownInput, type KnownLayout } from '../src/controllers/db.ts';
-import { mapChannel, putRecord, removeRecord } from '../src/controllers/edit.ts';
-import { isSharedModel, likelyDuplicates, matchInputs, mergeModels } from '../src/controllers/merge.ts';
+import { mapChannel, putRecord, removeRecord, seedImport, withModelsOf } from '../src/controllers/edit.ts';
+import { ACTION_MODE } from '../src/controllers/db.ts';
+import { bestLayout, mappingFromLayout } from '../src/controllers/match.ts';
+import { centredHere, readControls, type InputName } from '../src/input.ts';
+import { gamepadParts } from '../src/controllers/gamepadParts.ts';
+import { canJoinLayouts, inputsToCopy, isSharedModel, joinLayouts, layoutDifferences, likelyDuplicates, matchInputs, mergeModels } from '../src/controllers/merge.ts';
 import { SEED_DB } from '../src/controllers/seed.ts';
 
 const INTO = 'thrustmaster-tflight-hotas-one';
@@ -61,7 +65,7 @@ test('merging: layouts, ids, new inputs and issues move over, valid at every ste
   assert.equal(x.short, 'Stick', 'filled in from the other');
 });
 
-test('merging: two inputs cannot become one, and a layout replaces only an empty one for its system', () => {
+test('merging: two controls cannot become one input, and a layout replaces only an empty one for its system', () => {
   const db = withDuplicate();
   const both = { ...matchInputs(db, FROM, INTO), [`${FROM}/button-13`]: `${INTO}/b9` };
   const l = mergeModels(db, FROM, INTO, both).find((e) => e.kind === 'layout')!.value as KnownLayout;
@@ -88,4 +92,182 @@ test('an id many controllers share never makes two entries duplicates', () => {
   assert.deepEqual(likelyDuplicates(db, 'xinput-gamepad'), []);
   assert.equal(isSharedModel(db, 'xinput-gamepad'), true);
   assert.equal(isSharedModel(db, INTO), false);
+});
+
+const XINPUT = 'xinput-gamepad', XBOX = 'xbox-one';
+/** The seed with an Xbox One pad whose inputs a player's setup named by number. */
+function withXbox(): ControllerDb {
+  const db: ControllerDb = JSON.parse(JSON.stringify(SEED_DB));
+  db.models.push({ id: XBOX, name: 'Xbox One Game Controller', type: 'gamepad', ...owner });
+  const named: [string, string, number][] = [['axis-1', 'Axis 1', 0], ['axis-2', 'Axis 2', 1], ['button-a', 'Button A', 4], ['button-6', 'Button 6', 9], ['button-7', 'Left Trigger', 10], ['button-13', 'D-PAD UP', 16]];
+  for (const [id, label] of named) db.inputs.push({ ...input(id, label), id: `${XBOX}/${id}`, modelId: XBOX, actions: [{ name: 'view', status: 'guessed', sources: src }] });
+  db.connections.push({ id: `${XBOX}/usb`, modelId: XBOX, kind: 'usb', ...owner });
+  db.layouts.push({ id: `${XBOX}/usb/here`, connectionId: `${XBOX}/usb`, match: { key: 'Xbox One Game Controller', standard: true, axes: 4, buttons: 17 }, ...owner,
+    channels: named.map(([id,, channel]) => ({ input: `${XBOX}/${id}`, channel, status: 'guessed' as const, sources: src })) });
+  return db;
+}
+const partsOf = (db: ControllerDb, id: string) => [...gamepadParts(db, id).values()];
+
+test('a gamepad\'s inputs are known by their part, however they are named', () => {
+  const db = withXbox();
+  assert.deepEqual(partsOf(db, XBOX), ['left-x', 'left-y', 'a', 'rb', 'lt', 'up']);
+  assert.equal(new Set(partsOf(db, XINPUT)).size, 20);
+  assert.equal(gamepadParts(db, 'nintendo-switch-pro').get('nintendo-switch-pro/b'), 'a', 'by place, not by the letter on it');
+  assert.equal(gamepadParts(db, INTO).size, 0, 'only gamepads');
+  const m = matchInputs(db, XINPUT, XBOX);
+  assert.deepEqual([m[`${XINPUT}/rb`], m[`${XINPUT}/lt`], m[`${XINPUT}/x`]], [`${XBOX}/button-6`, `${XBOX}/button-7`, null]);
+});
+
+test('copying inputs adds only the parts a gamepad lacks, once', () => {
+  const db = withXbox();
+  const added = inputsToCopy(db, XINPUT, XBOX, src[0]);
+  assert.equal(added.length, 14);
+  assert.ok(added.every((i) => i.status === 'guessed' && i.modelId === XBOX));
+  db.inputs.push(...added);
+  assert.ok(validateDb(db).ok);
+  assert.equal(new Set(partsOf(db, XBOX)).size, 20);
+  assert.deepEqual(inputsToCopy(db, XINPUT, XBOX, src[0]), []);
+});
+
+test('the shared Xbox-style entry merges into a product, its doubled inputs as one, and loading the seed does not bring it back', () => {
+  let db = withXbox();
+  // The doubles an older copy left: no channel, another name.
+  for (const [id, label] of [['button-6', 'Button 6'], ['button-x', 'Button X']]) db.inputs.push({ ...input(id, label), id: `${XINPUT}/${id}`, modelId: XINPUT });
+  for (const e of mergeModels(db, XINPUT, XBOX, matchInputs(db, XINPUT, XBOX))) {
+    const r = putRecord(db, e);
+    assert.ok(r.ok, r.ok ? '' : r.error);
+    db = r.value;
+  }
+  db = removeRecord(db, 'model', XINPUT).db;
+  const parts = partsOf(db, XBOX);
+  assert.deepEqual([parts.length, new Set(parts).size], [20, 20]);
+  const lb = db.inputs.find((i) => i.id === `${XBOX}/button-6`)!;
+  assert.deepEqual([lb.label, lb.actions.map((a) => a.name)], ['Button 6', ['view']], 'what the owner chose stays over what was looked up');
+  const layout = db.layouts.find((l) => l.match.key === 'xinput')!;
+  assert.equal(layout.channels.length, 20);
+  assert.equal(layout.channels.find((c) => c.channel === 9)!.input, `${XBOX}/button-6`);
+  const again = seedImport(db, SEED_DB).db;
+  assert.equal(again.models.some((m) => m.id === XINPUT), false);
+  assert.ok(validateDb(again).ok);
+});
+
+/** The seed's Xbox-style pad with these actions, and what the game reads with one button held. */
+function padWith(actions: Record<string, [InputName, (1 | -1)?][]>) {
+  const db: ControllerDb = JSON.parse(JSON.stringify(SEED_DB));
+  for (const i of db.inputs) {
+    if (i.modelId === XINPUT) i.actions = (actions[i.id.slice(XINPUT.length + 1)] ?? []).map(([name, way]) => ({ name, ...(way && { way }), status: 'guessed', sources: src }));
+  }
+  assert.ok(validateDb(db).ok);
+  const layout = db.layouts.find((l) => l.connectionId.startsWith(`${XINPUT}/`))!;
+  const mapping = mappingFromLayout(db, layout, ACTION_MODE);
+  const held = (id: string) => {
+    const raw = Array<number>(21).fill(0);
+    raw[layout.channels.find((c) => c.input === `${XINPUT}/${id}`)!.channel] = 1;
+    return readControls(raw, mapping);
+  };
+  return { db, mapping, held };
+}
+const PAD = Object.fromEntries([...gamepadParts(SEED_DB, XINPUT)].map(([id, part]) => [part, id.slice(XINPUT.length + 1)]));
+
+test('two buttons on one control move it each way: by what the action says, else by their place', () => {
+  const byPlace = padWith({ [PAD.left]: [['lookSide']], [PAD.right]: [['lookSide']], [PAD.up]: [['lookUp']], [PAD.down]: [['lookUp']], [PAD.lb]: [['yaw']], [PAD.rb]: [['yaw']] });
+  assert.equal(byPlace.held(PAD.left).aux!.lookSide, -1);
+  assert.equal(byPlace.held(PAD.right).aux!.lookSide, 1);
+  assert.equal(byPlace.held(PAD.up).aux!.lookUp, 1);
+  assert.equal(byPlace.held(PAD.down).aux!.lookUp, -1);
+  assert.equal(byPlace.held(PAD.lb).yaw, -1);
+  assert.equal(byPlace.held(PAD.rb).yaw, 1);
+  const said = padWith({ [PAD.left]: [['lookSide', 1]], [PAD.right]: [['lookSide', -1]] });
+  assert.equal(said.held(PAD.left).aux!.lookSide, 1, 'the action says the other way');
+  assert.equal(said.held(PAD.right).aux!.lookSide, -1);
+  const alone = padWith({ [PAD.left]: [['lookSide']], [PAD.lb]: [['yaw']] });
+  assert.equal(alone.held(PAD.left).aux!.lookSide, -1, 'one button alone looks its way');
+  assert.equal(alone.mapping.yaw, undefined, 'a stick control needs both');
+});
+
+test('flaps on two buttons go down on the one that says so, whichever comes first', () => {
+  const { mapping } = padWith({ [PAD.lb]: [['flaps', -1]], [PAD.rb]: [['flaps', 1]] });
+  assert.deepEqual([mapping.flaps?.channel, mapping.flaps?.opposite?.channel, mapping.flaps?.step], [9, 8, true]);
+  const steps = {};
+  const raw = Array<number>(21).fill(0);
+  readControls(raw, mapping, steps);
+  raw[9] = 1;
+  assert.ok(readControls(raw, mapping, steps).aux!.flaps! > 0);
+  raw[9] = 0; raw[8] = 1;
+  assert.equal(readControls(raw, mapping, steps).aux!.flaps, 0);
+});
+
+test('merging can fill the other layouts from one of them, only where they have nothing', () => {
+  let db = withXbox();
+  const source = db.layouts.find((l) => l.connectionId.startsWith(`${XINPUT}/`))!;
+  const kept = db.layouts.find((l) => l.connectionId.startsWith(`${XBOX}/`))!;
+  const before = kept.channels;
+  for (const e of mergeModels(db, XINPUT, XBOX, matchInputs(db, XINPUT, XBOX), { layout: source.id, note: src[0] })) {
+    const r = putRecord(db, e);
+    assert.ok(r.ok, r.ok ? '' : r.error);
+    db = r.value;
+  }
+  const now = db.layouts.find((l) => l.id === kept.id)!;
+  assert.deepEqual(now.channels.slice(0, before.length), before, 'its own mappings stay');
+  assert.equal(now.channels.length, 20);
+  assert.ok(now.channels.slice(before.length).every((c) => c.status === 'guessed' && c.input.startsWith(`${XBOX}/`)));
+});
+
+test('joining two layouts: one for the names and browsers of both, in the game too', () => {
+  const db: ControllerDb = JSON.parse(JSON.stringify(SEED_DB));
+  const shared = db.layouts.find((l) => l.match.key === 'xinput')!;
+  const chrome: KnownLayout = {
+    ...shared, id: 'mine/usb/any', connectionId: 'mine/usb', status: 'shipped',
+    match: { key: 'Xbox One Game Controller (STANDARD GAMEPAD)', standard: true, axes: 4, buttons: 17 },
+    channels: shared.channels.slice(1).map((c) => (c.channel === 1 ? { ...c, sign: undefined } : c)),
+  };
+  const firefox = { ...shared, connectionId: 'mine/usb' };
+  assert.ok(canJoinLayouts(chrome, firefox));
+  assert.ok(!canJoinLayouts(chrome, { ...firefox, match: { ...firefox.match, axes: 6 } }), 'other counts: other channels');
+  assert.deepEqual(layoutDifferences(chrome, firefox), [shared.channels.find((c) => c.channel === 1)!.input], 'the throttle turned round');
+  const joined = joinLayouts(chrome, firefox, src[0]);
+  assert.deepEqual(joined.match.ids, ['xinput']);
+  assert.equal(joined.match.browser, undefined);
+  assert.equal(joined.channels.length, shared.channels.length, 'its gap filled');
+  // Over the built-in entry for Firefox, which it now stands for.
+  const from = db.connections.find((c) => c.id === shared.connectionId)!.modelId;
+  const local: ControllerDb = {
+    models: [{ ...db.models.find((m) => m.id === from)!, id: 'mine' }], inputs: db.inputs.filter((i) => i.modelId === from).map((i) => ({ ...i, id: i.id.replace(from, 'mine'), modelId: 'mine' })),
+    connections: [{ id: 'mine/usb', modelId: 'mine', kind: 'usb', ...owner }], issues: [],
+    layouts: [{ ...joined, channels: joined.channels.map((c) => ({ ...c, input: c.input.replace(from, 'mine') })) }],
+  };
+  const both = withModelsOf(local, db);
+  assert.ok(validateDb(both).ok);
+  for (const [id, browser, engine] of [['xinput', 'firefox', 'gecko'], ['Xbox One Game Controller (STANDARD GAMEPAD)', 'chrome', 'chromium']]) {
+    const best = bestLayout(both, { key: id, id, standard: true, axes: 4, buttons: 17 }, { browser, engine, version: 160, os: 'windows', platform: 'web' }, true);
+    assert.equal(best?.model.id, 'mine');
+    assert.equal(best?.quality, 'exact', 'any browser is this one too: no layout to add for it');
+  }
+  assert.equal(seedImport(local, db).db.models.some((m) => m.id === from), false, 'the looked-up data does not bring the other back');
+});
+
+test('one worn stick\'s rest is not everyone\'s centre; each player centres their own', () => {
+  const db: ControllerDb = JSON.parse(JSON.stringify(SEED_DB));
+  const l = db.layouts.find((x) => x.match.key === 'xinput')!;
+  l.channels = l.channels.map((c) => (c.channel === 0 ? { ...c, rest: 0.443 } : c));
+  const m = mappingFromLayout(db, l, ACTION_MODE);
+  const at = (x: number) => [x, 0, 0, 0, ...Array<number>(17).fill(0)];
+  assert.equal(readControls(at(0), m).yaw, 0, 'a healthy stick flies straight');
+  const mine = centredHere(at(0.443), m);
+  assert.equal(readControls(at(0.443), mine).yaw, 0, 'the worn one, once centred');
+  assert.deepEqual([readControls(at(-1), mine).yaw, readControls(at(1), mine).yaw], [-1, 1], 'with its full travel');
+  assert.equal(centredHere(at(0.95), m).yaw?.rest, 0, 'held to one side: not a centre');
+});
+
+test('rescue on a button works while held; the gear a press', () => {
+  const db: ControllerDb = JSON.parse(JSON.stringify(SEED_DB));
+  const l = db.layouts.find((x) => x.match.key === 'xinput')!;
+  const on = (channel: number, name: InputName) => {
+    db.inputs.find((i) => i.id === l.channels.find((c) => c.channel === channel)!.input)!.actions = [{ name, status: 'guessed', sources: src }];
+  };
+  for (const i of db.inputs) i.actions = [];
+  on(5, 'rescue'); on(6, 'gear');
+  const m = mappingFromLayout(db, l, ACTION_MODE);
+  assert.equal(m.rescue?.step, undefined);
+  assert.equal(m.gear?.step, true);
 });

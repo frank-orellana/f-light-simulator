@@ -103,17 +103,24 @@ export const AUX_CONTROLS = {
   // Helicopters with the governor off (full size, acro): the throttle's twist grip, -1..1;
   // held off centre it rolls on or off from the correlator's setting and stays there.
   twistGrip: { kind: 'lever', centred: true },
-  rescue: { kind: 'switch', positions: 2 }, // every aircraft: held at 1, the easy level flies it back to level, whatever the assist level
+  rescue: { kind: 'switch', positions: 2, hold: true }, // every aircraft: held at 1, the easy level flies it back to level, whatever the assist level
   rates: { kind: 'switch', positions: 2 }, // airplanes and helicopters: 0 = low rates (the aircraft setup's), 1 = high (full throw, no expo); unbound, the setup's
-} as const satisfies Record<string, { kind: 'lever'; notches?: number; centred?: true; nudge?: true; way?: 'x' | 'y' } | { kind: 'switch'; positions: number; press?: true }>;
+} as const satisfies Record<string, { kind: 'lever'; notches?: number; centred?: true; nudge?: true; way?: 'x' | 'y' } | { kind: 'switch'; positions: number; press?: true; hold?: true }>;
 export type AuxName = keyof typeof AUX_CONTROLS;
 export const AUX_NAMES = Object.keys(AUX_CONTROLS) as AuxName[];
 /** The hat way (x or y) a control takes on a hat, if it is one of a pair (look around). */
 export const auxWay = (name: AuxName): 'x' | 'y' | undefined => (AUX_CONTROLS[name] as { way?: 'x' | 'y' }).way;
 /** A smooth lever two buttons can nudge up and down (the collective): see LeverNudge. */
 export const isNudgeAux = (name: AuxName) => 'nudge' in AUX_CONTROLS[name];
+/** A switch a button works while it is held (rescue), rather than a position a press. */
+export const isHoldAux = (name: AuxName) => 'hold' in AUX_CONTROLS[name];
 /** A lever that reads -1..1 from its centre (trim), not 0..1 from its low end. */
 export const isCentredAux = (name: AuxName) => 'centred' in AUX_CONTROLS[name];
+/** A control one button moves one way only, so it takes a button for each: roll, pitch and yaw,
+ *  a lever around its centre (look, trim), one two buttons nudge, and flaps up and down. */
+export const takesTwoButtons = (name: InputName): boolean =>
+  name === 'roll' || name === 'pitch' || name === 'yaw' || name === 'flaps'
+  || (name in AUX_CONTROLS && (isCentredAux(name as AuxName) || isNudgeAux(name as AuxName)));
 /** How many positions a button steps a control through (Binding.step, Binding.each): a switch's
  *  positions, a lever's notches; 0 when buttons cannot step it (a press, a smooth lever). */
 export function auxSteps(name: AuxName): number {
@@ -695,7 +702,7 @@ export function readSwitch(raw: number[], b: Binding, positions: number): number
 
 /** Switches on buttons that step (Binding.step) or have one per position (Binding.each):
  *  whether each button was down, and where the switch is. */
-export type SwitchSteps = Partial<Record<AuxName, { down: boolean; position: number; back?: boolean; held?: boolean[] }>>;
+export type SwitchSteps = Partial<Record<AuxName, { down: boolean; position: number; back?: boolean; held?: boolean[]; moved?: boolean }>>;
 
 const pressed = (raw: number[], channel: number) => (raw[channel] ?? 0) > 0.5;
 type StepState = NonNullable<SwitchSteps[AuxName]>;
@@ -726,9 +733,37 @@ function readStep(raw: number[], b: Binding, total: number, s: StepState): numbe
     if (down && !s.down) s.position = Math.min(s.position + 1, total - 1);
     if (back && !s.back) s.position = Math.max(s.position - 1, 0);
   } else if (down && !s.down) s.position = (s.position + 1) % total;
+  if ((down && !s.down) || (back && !s.back)) s.moved = true;
   s.down = down;
   s.back = back;
   return Math.min(s.position, total - 1);
+}
+
+/** A switch a button steps, whose place before the first press is only where it was built to start.
+ *  The flight mode counts by its changes alone (FlightSession.assist), so it always reads. */
+const saysNothingYet = (name: AuxName, b: Binding | undefined, steps: SwitchSteps) =>
+  !!b?.step && name !== 'flightMode' && AUX_CONTROLS[name].kind === 'switch' && !steps[name]?.moved;
+
+/**
+ * Controls as flown: a switch on a button that steps it is left out until the button is first pressed, as
+ * the keyboard's are. Off and not said differ: with nothing said a drone arms and turns itself over, and a
+ * helicopter's governor is the assist level's.
+ */
+export function flownControls(raw: number[], m: Mapping, steps: SwitchSteps): Controls {
+  const c = readControls(raw, m, steps);
+  if (c.aux) for (const name of AUX_NAMES) if (saysNothingYet(name, m[name], steps)) delete c.aux[name];
+  return c;
+}
+
+/** The aircraft was put back at its start: what buttons stepped starts again too. The flight mode stays, and
+ *  so does a switch with a button for each position, which a radio may be holding. */
+export function resetSteps(steps: SwitchSteps) {
+  for (const name of AUX_NAMES) if (name !== 'flightMode' && !steps[name]?.held) delete steps[name];
+}
+
+/** The game moves a switch itself (a cold start's parking brake): the button that steps it goes on from there. */
+export function setStep(steps: SwitchSteps, m: Mapping, name: AuxName, position: number) {
+  if (m[name]?.step) steps[name] = { down: true, back: true, position, moved: true }; // down: a button held now is no press
 }
 
 /** steps: kept by the caller between reads, so a stepping switch moves on each press;
@@ -770,6 +805,19 @@ export function isCentred(b: Binding): boolean {
   if (b.hat) return true;
   const margin = (b.max - b.min) * 0.25;
   return b.rest - b.min > margin && b.max - b.rest > margin;
+}
+
+/** The mapping with roll, pitch and yaw centred where the sticks rest now (raw, let go), for a stick
+ *  that does not rest in the middle. One held near an end keeps its centre. */
+export function centredHere(raw: number[], m: Mapping): Mapping {
+  const out = { ...m };
+  for (const name of ['roll', 'pitch', 'yaw'] as const) {
+    const b = m[name], rest = b && raw[b.channel];
+    if (!b || b.hat || b.opposite || rest === undefined || !isCentred(b)) continue;
+    const here = { ...b, rest };
+    if (isCentred(here)) out[name] = here;
+  }
+  return out;
 }
 
 /**

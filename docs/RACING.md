@@ -379,11 +379,9 @@ every place in the catalog). Built so far (2026-12-13), first slice:
 - Undo and redo (core `History`), keys (W move, E turn, F look, Ctrl+D, Delete, Ctrl+Z,
   Ctrl+Y, Ctrl+S, Escape).
 - Checks (core `editor/checks.ts`), listed by gate, step or slot, click to go there;
-  errors stop a save.
-- Save: the builder's dev server (a Vite plugin in `apps/tools/race-track-builder/vite.config.ts`) writes
-  `packages/core/src/data/tracks/<id>.json` with core `trackToJson` (a stable layout that
-  diffs well) and lists a new track in `race/tracks.ts`, ready to commit. Export and import
-  a file.
+  errors stop Test Fly and release. Save draft keeps incomplete layouts.
+- [Drafts and local release](CONTENT_RELEASES.md): Save draft writes content/drafts/tracks/<id>.json.
+  Release locally promotes the saved course into core and registers it for game builds.
 - Test fly: Test fly (the first slot), or Fly from here on a slot or a gate, opens the game
   (its dev server, at the address under Test flying; default http://localhost:5173/) in one
   window kept for test flights, with the track as it is now in the URL (`#test-track=…`,
@@ -391,7 +389,7 @@ every place in the catalog). Built so far (2026-12-13), first slice:
   rest of the course and, on a circuit, back through the start/finish. The game flies it at
   once and again each time the builder sends it, as a test track (`setTestTrack`: found
   before a built-in one with the same id). Dev only; no personal best, ghost or telemetry
-  is kept from it. Tested before saving: errors in Checks stop it as they stop a save.
+  is kept from it. Tested before saving: errors in Checks stop it as they stop a release.
 - Tooltips on every button and field.
 - Later (2026-12-14 and 15): copy and paste, snapping to a grid, dragging a step in the course
   list onto another, and a check for start slots off the ground.
@@ -420,8 +418,7 @@ Next: a Marshfield track made with it.
 - **Undo and redo** for everything.
 - **Test fly:** one key flies the track from a chosen slot or gate; Escape comes back to the
   editor where the camera was (the builder opens the game on the track, or embeds its flight).
-- **Save and load:** the builder's local server writes the JSON into
-  `packages/core/src/data/tracks/` so a track can be committed; export and import a file;
+- **Save and load:** the builder opens working drafts before released courses; export and import a file;
   player tracks later in a `TrackStore` (local first, the server once accounts exist),
   shared and rated by players.
 - **Checks** (core `checkTrack`, "Track checker"; the builder's list is still to do), shown as a list: gates buried in terrain or a structure,

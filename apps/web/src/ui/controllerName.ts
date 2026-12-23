@@ -1,12 +1,12 @@
 import { describeKey, isSharedKey, type ControllerInfo } from '@f-light/core/controllerInfo';
-import type { LayoutMatchResult } from '@f-light/core/controllers/match';
+import { layoutNames, type LayoutMatchResult } from '@f-light/core/controllers/match';
 import { calibrationModel, type ControllerProfile, type ControllerType } from '@f-light/core/profile';
 import { t } from '../i18n';
 
 /** What to call a model the controller database knows: one entry stands for every Xbox-style
  *  controller, where the browser hides which it is. */
 export const knownModelName = (match: LayoutMatchResult) =>
-  (isSharedKey(match.layout.match.key) ? t.xboxStyleController : match.model.name);
+  (layoutNames(match.layout.match).some(isSharedKey) ? t.xboxStyleController : match.model.name);
 
 /** The product name when the controller reports a useful one, else e.g. "Radio 1". */
 export function defaultControllerName(info: ControllerInfo, key: string, index: number, type?: ControllerType | null) {

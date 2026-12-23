@@ -8,7 +8,7 @@ import { TrainingRunner, type LessonDefinition } from '../src/training.ts';
 
 const FRAME = 1 / 60;
 
-/** Flies the RC trainer from 60 m up at 15 m/s with the given holds; yaw: the player's rudder. */
+/** Flies an RC trainer from 60 m up at 15 m/s with the given holds; yaw: the player's rudder. */
 function fly(holds: LessonDefinition['steps'][number]['autopilot'], seconds: number, yaw = 0) {
   const lesson: LessonDefinition = {
     id: 'autopilot-test', track: 'rcPlane', recommendedView: 'ground',
@@ -40,13 +40,13 @@ function fly(holds: LessonDefinition['steps'][number]['autopilot'], seconds: num
   return { start, lowest, highest, slowest, fastest, steepest };
 }
 
-test('the autopilot holds the RC trainer level at its height and speed for a minute', () => {
+test(`the autopilot holds the Cadet level at its height and speed for a minute`, () => {
   const r = fly(['speed', 'height', 'wings'], 60);
   assert.ok(r.lowest > r.start - 6 && r.highest < r.start + 6, `height ${r.lowest.toFixed(1)}..${r.highest.toFixed(1)} from ${r.start.toFixed(1)}`);
   assert.ok(r.slowest > 12 && r.fastest < 18, `speed ${r.slowest.toFixed(1)}..${r.fastest.toFixed(1)}`);
 });
 
-test('with the player on the rudder, the autopilot still keeps the height', () => {
+test(`with the player on the Cadet's rudder, the autopilot still keeps the height`, () => {
   const r = fly(['speed', 'height', 'wings'], 40, 0.6);
   assert.ok(r.lowest > r.start - 10 && r.highest < r.start + 10, `height ${r.lowest.toFixed(1)}..${r.highest.toFixed(1)} from ${r.start.toFixed(1)}`);
 });

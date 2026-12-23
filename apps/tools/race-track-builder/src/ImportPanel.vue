@@ -31,17 +31,17 @@ function bring() {
 
 <template>
   <details>
-    <summary>{{ tm.importModel }}</summary>
+    <summary :title="tm.tips.importMore">{{ tm.importModel }}</summary>
     <label :title="tm.tips.importFile">{{ tm.importFields.file }}<input type="file" accept=".glb" @change="choose"></label>
-    <label>{{ tm.newModelId }}<input v-model="id" spellcheck="false"></label>
+    <label :title="tm.tips.newModelId">{{ tm.newModelId }}<input v-model="id" spellcheck="false"></label>
     <label :title="tm.tips.longest">{{ tm.importFields.longest }}<input v-model="longest" type="number" min="0" step="0.1"></label>
-    <label>{{ tm.importFields.origin }}
+    <label :title="tm.tips.origin">{{ tm.importFields.origin }}
       <select v-model="origin"><option v-for="o in MODEL_ORIGINS" :key="o" :value="o">{{ tm.origins[o] }}</option></select>
     </label>
     <label :title="tm.tips.licence">{{ tm.importFields.licence }}
       <select v-model="licence"><option v-for="l in MODEL_LICENCES" :key="l" :value="l">{{ l === 'own' ? tm.ownLicence : LICENCES[l] }}</option></select>
     </label>
-    <label v-for="(_, k) in about" :key="k">{{ tm.importFields[k] }}<input v-model="about[k]" spellcheck="false"></label>
+    <label v-for="(_, k) in about" :key="k" :title="tm.tips[k]">{{ tm.importFields[k] }}<input v-model="about[k]" spellcheck="false"></label>
     <button :disabled="busy || !file" :title="tm.tips.bring" @click="bring">{{ tm.bring }}</button>
   </details>
 </template>

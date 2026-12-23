@@ -47,8 +47,9 @@ import { isMovingPart, moveParts, PROP_DISC, type MovingModel } from './movingPa
 import { mergeStillParts } from './stillParts';
 import { createGhost } from './ghost';
 import { buildHeli, type HeliModel } from './heli';
+import { createRemoteGlow } from './xrGlow';
 import { createTrainingVisuals, HIGHLIGHTED_PARTS } from './training';
-import { createRaceVisuals, type RaceProgress } from './race';
+import { createRaceVisuals, type RaceLayers, type RaceProgress } from './race';
 import type { Casters } from './sceneryShade';
 import type { RaceTrack } from '@f-light/core/race/track';
 import { lookAhead, type Look } from '@f-light/core/look';
@@ -97,13 +98,15 @@ export interface Renderer {
   prepareModel(name: string): void;
   /** Builds this map's scenery in place of the last one's. */
   setMap(map: FieldMap, rebuild?: boolean): void;
-  /** Sets the 3D spatial markers and optional aircraft part callout arrow (empty hides all). */
-  setTraining(markers: readonly TrainingMarker[], callout?: PartCallout | null): void;
+  /** Sets the 3D spatial markers and optional aircraft part callout, with words on it (tag) or arrows (empty hides all). */
+  setTraining(markers: readonly TrainingMarker[], callout?: PartCallout | null, tag?: string): void;
   /** Shows a race track's gates, guide and start pads (null hides them). */
   /** numbers: each gate's course number above it (the builder; races go without). */
   setRace(track: RaceTrack | null, start?: number, numbers?: boolean): void;
   /** Colours the race's gates and guide for where the pilot is on the course. */
   setRaceProgress(progress: RaceProgress): void;
+  /** Tools (the track builder): hides the race's gates, line or waypoints. */
+  setRaceLayers(layers: RaceLayers): void;
   /** Where the player turned the view (look.ts), from the next frame. */
   setLook(look: Look): void;
   /**
@@ -545,6 +548,7 @@ export function startRenderer(
   let vrInput: WebXRInput | null = null;
   let vrPointed: number | null = null;
   let vrRemotesShown = true;
+  let vrGlow: ReturnType<typeof createRemoteGlow> | null = null;
   /** The eyes in the world; never lower than this over the ground, m at the player's full size. */
   const vrEye = new Vector3();
   const VR_EYE_FLOOR = 0.1;
@@ -659,6 +663,7 @@ export function startRenderer(
   let training: ReturnType<typeof createTrainingVisuals> | undefined;
   let trainingMarkers: readonly TrainingMarker[] = [];
   let trainingCallout: PartCallout | null = null;
+  let trainingTag = '';
   const raceGround = (x: number, z: number) => (fieldMap ? heightAt(fieldMap, x, z) : 0);
   let race = createRaceVisuals(scene, main.camera, trainingQuality, raceGround);
   /**
@@ -687,6 +692,7 @@ export function startRenderer(
   let raceStart = 0; // the pilot's start slot: the guide to the first gate starts there
   let raceNumbers = false;
   let raceProgress: RaceProgress = { next: -1, after: -1, missed: false };
+  let raceLayers: RaceLayers = { gates: true, line: true, waypoints: true };
 
   // Frame costs for the performance reports. GPU time where timer queries exist (not on
   // desktop Chrome, which hides them).
@@ -722,6 +728,7 @@ export function startRenderer(
       training = undefined;
       race.dispose();
       race = createRaceVisuals(scene, main.camera, trainingQuality, raceGround);
+      race.setLayers(raceLayers);
       race.setTrack(raceTrack, raceStart, raceNumbers);
       race.setProgress(raceProgress);
     }
@@ -784,6 +791,8 @@ export function startRenderer(
           remote.getWorldPointerRayToRef(ray);
           ray.direction.normalize();
         });
+        const lessonRemotes = vrPanelsFrame.card?.remotes;
+        vrGlow?.update(remotes, lessonRemotes && !lessonRemotes.sticks ? lessonRemotes.cues : []);
         // In the comfort chase the lesson's card sits by the aircraft: its direction from the head.
         let focus: { yaw: number; pitch: number } | undefined;
         if (view === 'chase') {
@@ -818,7 +827,7 @@ export function startRenderer(
     if (trainingMarkers.length || trainingCallout) {
       training ??= createTrainingVisuals(scene, plane, () => current, main.camera, trainingQuality);
     }
-    training?.update(trainingMarkers, trainingCallout, dt, !!vr);
+    training?.update(trainingMarkers, trainingCallout, dt, trainingTag, vr ? vrEye : null);
     race.update(dt);
     radio.update(vr ? null : getRadioScreen(), canvas, dt, graphics.fov, graphics.radioVideo);
     scene.render();
@@ -864,9 +873,10 @@ export function startRenderer(
       setMap(map);
       applyDebugLayers();
     },
-    setTraining(markers, callout = null) {
+    setTraining(markers, callout = null, tag = '') {
       trainingMarkers = markers;
       trainingCallout = callout;
+      trainingTag = tag;
     },
     setRace(track, start = 0, numbers = false) {
       raceTrack = track;
@@ -882,6 +892,10 @@ export function startRenderer(
       raceProgress = progress;
       race.setProgress(progress);
     },
+    setRaceLayers(layers) {
+      raceLayers = layers;
+      race.setLayers(layers);
+    },
     setLook(to) {
       look = to;
     },
@@ -894,6 +908,8 @@ export function startRenderer(
       vrRecentre = true;
       vrPanels?.dispose();
       vrPanels = xr ? createXrPanels(scene, vrSeat) : null;
+      vrGlow?.dispose();
+      vrGlow = xr ? createRemoteGlow(scene) : null;
       const camera = vr;
       if (!camera) return;
       camera.parent = vrSeat;

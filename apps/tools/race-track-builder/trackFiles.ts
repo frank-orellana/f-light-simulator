@@ -1,13 +1,15 @@
 // The track files the builder's dev server reads and writes (vite.config.ts): the tracks in
 // packages/core/src/data/tracks, and the game's list of them in race/tracks.ts.
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
-
-/** A track id the server writes a file for: lower case, digits and dashes, as a file name. */
-export const TRACK_ID = /^[a-z0-9][a-z0-9-]{0,62}$/;
-
-/** The track's import name in tracks.ts: camel case, never starting with a digit. */
-export const trackVar = (id: string) => id.replace(/-([a-z0-9])/g, (_, c: string) => c.toUpperCase()).replace(/^(\d)/, '_$1');
+import { existsSync, readdirSync, readFileSync, writeFileSync, mkdirSync, renameSync, rmSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
+import { parseTrack, parseTrackDraft } from '@f-light/core/race/track';
+import { trackToJson } from '@f-light/core/editor/trackJson';
+import { mapEntry, mapFiles } from '../mapLibrary.ts';
+import { parseMapObjects } from '@f-light/core/props';
+import { library as readLibrary, trackStore } from '../trackLibrary.ts';
+import { dirname, join } from 'node:path';
+import { inspect, type TrackStore } from '../trackLibrary.ts';
+export { TRACK_ID, library } from '../trackLibrary.ts';
 
 /**
  * tracks.ts with a track added to the game's list: an import, and an entry in TRACKS. A track
@@ -16,14 +18,16 @@ export const trackVar = (id: string) => id.replace(/-([a-z0-9])/g, (_, c: string
 export function addTrackToRegistry(source: string, id: string) {
   const file = `../data/tracks/${id}.json`;
   if (source.includes(file)) return source;
-  const name = trackVar(id);
+  const name = 'course_' + id.replaceAll('-', '_');
   const imports = [...source.matchAll(/^import \w+ from '\.\.\/data\/tracks\/[^']+' with \{ type: 'json' \};$/gm)];
   const last = imports[imports.length - 1];
   if (!last) throw new Error('tracks.ts: no track imports to add to');
   const at = last.index! + last[0].length;
   source = `${source.slice(0, at)}\nimport ${name} from '${file}' with { type: 'json' };${source.slice(at)}`;
-  return source.replace(/export const TRACKS: readonly RaceTrack\[\] = \[([^\]]*)\];/, (_, list: string) =>
+  const result = source.replace(/export const TRACKS: readonly RaceTrack\[\] = \[([^\]]*)\];/, (_, list: string) =>
     `export const TRACKS: readonly RaceTrack[] = [${list}, parseTrack(${name})];`);
+  if (result === source) throw new Error('registry');
+  return result;
 }
 
 /** Every track file in the folder, read, in file-name order. */
@@ -32,16 +36,111 @@ export function listTracks(tracksDir: string): unknown[] {
     .map((f) => JSON.parse(readFileSync(join(tracksDir, f), 'utf8')));
 }
 
-/**
- * Writes a track the builder has checked to <id>.json (ending in a newline) and lists a new
- * one in the game. Throws if the body is not JSON or names another id ('id').
- */
-export function saveTrack(tracksDir: string, registry: string, id: string, body: string) {
-  const track = JSON.parse(body) as { id?: unknown };
-  if (track.id !== id) throw new Error('id');
-  const path = join(tracksDir, `${id}.json`);
-  const isNew = !existsSync(path);
-  writeFileSync(path, body.endsWith('\n') ? body : `${body}\n`);
-  writeFileSync(registry, addTrackToRegistry(readFileSync(registry, 'utf8'), id));
-  return { saved: id, new: isNew };
+function atomic(path: string, body: string) {
+  const temp = path + '.' + randomUUID() + '.tmp';
+  try {
+    writeFileSync(temp, body);
+    renameSync(temp, path);
+  } finally {
+    rmSync(temp, { force: true });
+  }
+}
+
+// Synchronous compare and replace on the builder server. Never trust a browser-supplied release body.
+export function changeTrack(store: TrackStore, id: string, token: string, body: string | null) {
+  const state = inspect(store, id);
+  if (token !== state.token) throw new Error('conflict');
+  if (body !== null) {
+    const track = parseTrackDraft(JSON.parse(body));
+    if (track.id !== id) throw new Error('id');
+    mkdirSync(store.drafts, { recursive: true });
+    const base = state.draft ? state.draft.base : state.base;
+    atomic(state.path, JSON.stringify({ base, track }, null, 2) + '\n');
+  } else {
+    if (!state.draft || state.draft.base !== state.base) throw new Error('conflict');
+    const track = parseTrack(state.draft.track);
+    if (track.id !== id) throw new Error('id');
+    const source = readFileSync(store.registry, 'utf8');
+    const next = addTrackToRegistry(source, id);
+    atomic(state.released, trackToJson(track));
+    try {
+      if (next !== source) atomic(store.registry, next);
+    } catch (err) {
+      if (state.live) atomic(state.released, state.live);
+      else rmSync(state.released);
+      throw err;
+    }
+    rmSync(state.path);
+  }
+  return { token: inspect(store, id).token };
+}
+
+// One synchronous operation per builder process. Validate both revisions before touching
+// either layer. Restore the previous files on any write failure, including registration.
+export interface ProjectChange {
+  map: string;
+  mapToken: string;
+  scenery?: unknown;
+  course?: unknown;
+  includeMap: boolean;
+  includeCourse: boolean;
+  reviewed?: string[];
+}
+
+export function changeProject(root: string, id: string, token: string, request: ProjectChange, release: boolean, verifyRelease?: () => void) {
+  const store = trackStore(root);
+  const before = inspect(store, id);
+  const map = mapEntry(root, request.map);
+  const files = mapFiles(root, request.map);
+  if (map.token !== request.mapToken || (request.includeCourse && token !== before.token)) throw new Error('conflict');
+  if (request.includeMap && map.paired && (id !== map.paired || !request.includeCourse)) throw new Error('paired');
+  if (release && request.includeCourse && map.paired === id && !request.includeMap) throw new Error('paired');
+  if (request.includeMap && (map.stale || (release && !map.draft))) throw new Error('conflict');
+  if (release && request.includeMap) {
+    const expected = readLibrary(store).filter(row => (row.live ?? (row.released ? row.track : null))?.map === request.map)
+      .map(row => row.track.id + ':' + row.token).sort();
+    if (JSON.stringify(expected) !== JSON.stringify(request.reviewed)) throw new Error('conflict');
+  }
+  const layer = request.includeMap && !release ? parseMapObjects(request.scenery) : map.layer;
+  if (layer.map !== request.map) throw new Error('map');
+  let paired = map.paired;
+  if (request.includeCourse) {
+    const course = release ? parseTrack(before.draft?.track) : parseTrackDraft(request.course);
+    if (course.id !== id || course.map !== request.map) throw new Error('id');
+    if (request.includeMap && !release) {
+      // A transfer must not be published as two independent changes. Compare both
+      // saved layers, including removals, even when a duplicate ID had to be renamed.
+      const oldCourse = before.draft?.track ?? (before.live ? JSON.parse(before.live) : undefined);
+      const oldObjects = oldCourse ? parseTrackDraft(oldCourse).scenery?.objects ?? [] : [];
+      const now = course.scenery?.objects ?? [];
+      const removed = (from: { id: string }[], to: { id: string }[]) =>
+        from.some(obj => !to.some(other => other.id === obj.id));
+      const moved = (removed(map.layer.objects, layer.objects) && removed(now, oldObjects))
+        || (removed(oldObjects, now) && removed(layer.objects, map.layer.objects));
+      if (moved) paired = id;
+    }
+  }
+  const changed = request.includeMap ? [files.path, ...(release ? [files.released] : [])] : [];
+  if (request.includeCourse && release) changed.push(before.path, before.released, store.registry);
+  const previous = changed.map(path => ({ path, data: existsSync(path) ? readFileSync(path, 'utf8') : null }));
+  let next = token;
+  try {
+    if (request.includeMap) {
+      const dest = release ? files.released : files.path;
+      mkdirSync(dirname(dest), { recursive: true });
+      atomic(dest, JSON.stringify(release ? layer : { base: map.base, layer, paired }, null, 2) + '\n');
+      if (release) rmSync(files.path);
+    }
+    if (request.includeCourse) {
+      next = changeTrack(store, id, token, release ? null : JSON.stringify(request.course)).token;
+    }
+    if (release) verifyRelease?.();
+  } catch (e) {
+    for (const { path, data } of previous) {
+      if (data === null) rmSync(path, { force: true });
+      else atomic(path, data);
+    }
+    throw e;
+  }
+  return { token: next, map: mapEntry(root, request.map) };
 }

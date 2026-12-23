@@ -1,6 +1,4 @@
 // A made-up small-town airfield for training: two strips, hangars, and a roof to land on.
-import objects from './data/maps/town/objects.json' with { type: 'json' };
-import { parseMapObjects } from './props.ts';
 import { HILLS, PERIMETER, scatterTrees, type FieldMap, type Structure } from './map.ts';
 
 /**
@@ -42,7 +40,6 @@ const HOUSES: Structure[] = ([[166, 96, 0.1], [194, 96, -0.15], [165, 118, 1.6],
 
 export const TOWN_AIRFIELD: FieldMap = {
   id: 'town',
-  objects: parseMapObjects(objects),
   perimeter: PERIMETER,
   start: [0, 0, -40],
   startHeading: 0,

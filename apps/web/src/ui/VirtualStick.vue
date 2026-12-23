@@ -7,6 +7,8 @@ import { t } from '../i18n';
 import { keyHints, keyLabel } from './keyHints';
 import { controls } from './live';
 
+defineOptions({ live: true }); // follows every frame, as it should (dev/renderGuard.ts)
+
 /**
  * One on-screen stick. It shows the controls as the sim reads them (keyboard, controller or
  * touch combined), or the finger while touched. touchable: false shows without taking input,

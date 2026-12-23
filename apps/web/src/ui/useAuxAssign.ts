@@ -6,7 +6,7 @@
 // calibration.
 import { ref, shallowRef, watch, type Ref } from 'vue';
 import {
-  auxSteps, detectAux, followBinding, hatStepBinding, isCentred, isCentredAux, isHatRest, mirrorHalf, updateRanges,
+  auxSteps, detectAux, followBinding, hatStepBinding, isCentred, isCentredAux, isHatRest, isHoldAux, mirrorHalf, updateRanges,
   type AuxName, type Binding, type Range,
 } from '@f-light/core/input';
 import { useAutoNext } from './useCalibration';
@@ -70,12 +70,12 @@ export function useAuxAssign(
     }
     if (!b) return;
     // A button: travels 0..1 and is let go again by now. It steps a switch on each press,
-    // or the switch would only hold its position while pressed.
+    // or the switch would only hold its position while pressed (which is right for rescue).
     const button = b.min === 0 && b.max === 1 && (raw.value[b.channel] ?? 0) === b.rest;
     // A hat for a switch: the direction pressed steps it (its lowest reading: let go reads above).
     const hatStep = steppable(name) && isHatRest(b.rest) ? hatStepBinding(b.channel, b.rest, b.min) : null;
     if (hatStep) { onFound(name, hatStep); return; }
-    onFound(name, steppable(name) && button ? { ...b, step: true } : b);
+    onFound(name, steppable(name) && !isHoldAux(name) && button ? { ...b, step: true } : b);
   }
   function cancel() { assigning.value = candidate.value = half.value = null; }
 

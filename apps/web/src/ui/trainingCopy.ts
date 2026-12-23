@@ -33,9 +33,11 @@ export interface TrainingCopy {
   live: string;
   /** The big message ("Your controller"), naming the player's own control; '' when none. */
   banner: string;
-  /** The label on the aircraft's part; '' when none. */
-  tag: string;
 }
+
+/** The label on the aircraft's part (render/partTag.ts); '' when none. */
+export const tagCopy = (s: TrainingSnapshot): string =>
+  s.tag ? t.training.tags[s.tag.textKey as keyof typeof t.training.tags] ?? '' : '';
 
 /** In VR: which remote's stick or trigger moves a control, and which way (App.vue's remoteCuesFor). */
 export type RemoteCuesFor = (control: ControlName, direction: number) => VrRemoteCue[];
@@ -186,6 +188,5 @@ export function trainingCopy(s: TrainingSnapshot, inputKind: TrainingInputKind, 
     detail,
     live: s.liveCue && s.phase === 'running' ? t.training.liveCues[s.liveCue.key as keyof typeof t.training.liveCues] ?? '' : '',
     banner: bannerText(s, inputKind, stickMode, remotes, menu),
-    tag: s.tag ? t.training.tags[s.tag.textKey as keyof typeof t.training.tags] ?? '' : '',
   };
 }

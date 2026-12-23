@@ -6,6 +6,8 @@ import type { Units } from '@f-light/core/settings';
 import { t } from '../../i18n';
 import { controls, radioScreen, status } from '../live';
 
+defineOptions({ live: true }); // follows every frame, as it should (dev/renderGuard.ts)
+
 /**
  * telemetry: an airplane's, along the screen's bottom as an EdgeTX radio shows its sensors:
  * the flight pack's volts and current, height, speed and the timer.

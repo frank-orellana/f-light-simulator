@@ -5,6 +5,8 @@ import { computed } from 'vue';
 import { AUX_CONTROLS, isCentredAux, type AuxName } from '@f-light/core/input';
 import ControlDemo from './ControlDemo.vue';
 
+defineOptions({ live: true }); // follows every frame, as it should (dev/renderGuard.ts)
+
 /**
  * value: the control's reading (AUX_CONTROLS): -1..1, 0..1 or a switch's position.
  * asking: look around is being assigned: the way to press now; found: pressed; otherFound: the

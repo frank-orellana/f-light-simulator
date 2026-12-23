@@ -9,13 +9,14 @@ import { ChannelWatch, type KindGuess } from '@f-light/core/controllers/capture'
 import type { AnyRecord, RecordKind } from '@f-light/core/controllers/edit';
 import { inputsOf } from '@f-light/core/controllers/match';
 import type { SystemInfo } from '@f-light/core/controllers/system';
-import { AUX_NAMES, CONTROL_NAMES, type InputName } from '@f-light/core/input';
+import { AUX_NAMES, CONTROL_NAMES } from '@f-light/core/input';
 import { t } from './i18n';
 import type { LivePad } from './livePads';
-import Live from './Live.vue';
+import Live from '@web/ui/Live.vue';
 import { usePadValues } from './padValues';
 import { ownerSource, testedHere } from './records';
-import { ACTION_GROUPS, actionGroupName, actionName, meter } from './ui';
+import { actionGroupName, actionName, actionOptions, actionText, actionValue, meter, pickedAction } from './ui';
+import { gamepadParts } from '@f-light/core/controllers/gamepadParts';
 
 const props = defineProps<{ db: ControllerDb; layout: KnownLayout; pad: LivePad; sys: SystemInfo; busy: boolean }>();
 const values = usePadValues();
@@ -86,19 +87,21 @@ onBeforeUnmount(() => emit('pause', false));
 // The form for what moved.
 const form = reactive({
   input: '' as string, label: '', kind: 'button' as KnownInput['kind'], positions: 2, stick: '' as '' | 'left' | 'right', axis: '' as '' | 'x' | 'y',
-  hat: '' as '' | 'x' | 'y', action: '' as InputName | '', invert: false, letGo: '' as '' | 'back' | 'stays',
+  hat: '' as '' | 'x' | 'y', action: '', invert: false, letGo: '' as '' | 'back' | 'stays',
 });
 const letGoOf = (i: KnownInput | undefined): '' | 'back' | 'stays' => {
   const v = i && (i.kind === 'stick' ? i.selfCentring : i.momentary);
   return v === undefined ? '' : v ? 'back' : 'stays';
 };
+const parts = computed(() => (model.value ? gamepadParts(props.db, model.value.id) : new Map()));
+const firstAction = (i: KnownInput | undefined) => (i?.actions[0] ? actionValue(i, i.actions[0], parts.value.get(i.id)) : '');
 function prefill() {
   const f = found.value!;
   const already = mapped(f.channel)[0];
   const known = already ? inputs.value.find((i) => i.id === already.input) : undefined;
   Object.assign(form, {
     input: known?.id ?? '', label: known?.label ?? '', kind: known?.kind ?? f.guess.kind, positions: known?.positions ?? f.guess.positions ?? 2,
-    stick: known?.stick ?? '', axis: known?.axis ?? '', hat: already?.hat ?? '', action: known?.actions[0]?.name ?? '', invert: already?.sign === -1,
+    stick: known?.stick ?? '', axis: known?.axis ?? '', hat: already?.hat ?? '', action: firstAction(known), invert: already?.sign === -1,
     letGo: letGoOf(known) || (f.guess.selfCentring === undefined ? '' : f.guess.selfCentring ? 'back' : 'stays'),
   });
 }
@@ -106,7 +109,7 @@ watch(() => form.input, (id) => {
   const i = inputs.value.find((x) => x.id === id);
   if (!i) return;
   Object.assign(form, { label: i.label, kind: i.kind, positions: i.positions ?? form.positions, stick: i.stick ?? '', axis: i.axis ?? '',
-    action: i.actions[0]?.name ?? form.action, letGo: letGoOf(i) || form.letGo });
+    action: firstAction(i) || form.action, letGo: letGoOf(i) || form.letGo });
 });
 
 function save() {
@@ -119,8 +122,11 @@ function save() {
   const label = (form.label.trim() || existing?.label || channelName(f.channel)).slice(0, 200);
   let id = existing?.id ?? `${m.id}/${slug(label)}`;
   while (!existing && inputs.value.some((i) => i.id === id)) id += '-2';
-  const action = form.action
-    ? [{ name: form.action, status: 'tested' as const, tested, sources: [source] }] : [];
+  // An action's way only where the input is a button now (its kind may have changed since it was picked).
+  const chosen = form.action ? pickedAction(form.action) : undefined;
+  if (chosen?.way && !['button', 'trigger'].includes(form.kind)) delete chosen.way;
+  const action = chosen
+    ? [{ ...chosen, status: 'tested' as const, tested, sources: [source] }] : [];
   const input: KnownInput = {
     ...(existing ?? { id, modelId: m.id, order: inputs.value.length + 1, actions: [], editedBy: 'owner' as const, updatedAt: 0, sources: [] }),
     label, kind: form.kind, status: 'tested', tested, sources: [...(existing?.sources ?? []), source].slice(-20),
@@ -129,7 +135,7 @@ function save() {
     axis: form.kind === 'stick' && form.axis ? form.axis : undefined,
     selfCentring: form.kind === 'stick' ? (form.letGo ? form.letGo === 'back' : f.guess.selfCentring ?? existing?.selfCentring) : undefined,
     momentary: form.kind !== 'stick' && form.letGo ? form.letGo === 'back' : form.kind !== 'stick' ? existing?.momentary : undefined,
-    actions: [...action, ...(existing?.actions ?? []).filter((a) => a.name !== form.action)],
+    actions: [...action, ...(existing?.actions ?? []).filter((a) => a.name !== chosen?.name)],
   };
   const hat = form.kind === 'hat' && form.hat ? form.hat : undefined;
   const channel: ChannelFact = {
@@ -142,7 +148,7 @@ function save() {
     ...(props.layout.status !== 'shipped' && { status: 'tested', tested }),
   };
   emit('saveMany', [['input', input], ['layout', layout]]);
-  captured.value = [`${channelName(f.channel)} → ${label}${form.action ? ` (${actionName(form.action)})` : ''}`, ...captured.value];
+  captured.value = [`${channelName(f.channel)} → ${label}${chosen ? ` (${actionText(form, chosen)})` : ''}`, ...captured.value];
   found.value = null;
   phase.value = 'rest';
   restSince = performance.now();
@@ -217,7 +223,7 @@ const kindHint = computed(() => found.value && tr.looksLike(tr.kinds[found.value
               </template>
               <label v-if="form.kind === 'hat'" class="field" :title="tr.tips.hatWay">{{ tr.hatWay }} <select v-model="form.hat"><option value="" /><option value="x">x</option><option value="y">y</option></select></label>
               <label class="field" :title="tr.tips.defaultAction">{{ tr.defaultAction }}
-                <select v-model="form.action"><option value="">{{ tr.noAction }}</option><optgroup v-for="g in ACTION_GROUPS" :key="g.key" :label="actionGroupName(g.key)"><option v-for="n in g.names" :key="n" :value="n">{{ actionName(n) }}</option></optgroup></select>
+                <select v-model="form.action"><option value="">{{ tr.noAction }}</option><optgroup v-for="g in actionOptions(form)" :key="g.key" :label="actionGroupName(g.key)"><option v-for="o in g.options" :key="o.value" :value="o.value">{{ o.text }}</option></optgroup></select>
               </label>
               <label class="check" :title="tr.tips.invert"><input v-model="form.invert" type="checkbox"> {{ tr.invert }}</label>
             </div>

@@ -1,6 +1,7 @@
 // A model's collision boxes and size, from its parts. The physics only knows boxes (world.ts):
-// a solid box gives itself, a round or flat shape the box around it, a tube a box per straight
-// stretch, and a solid group one box around everything in it. Detail never changes them.
+// a solid box gives itself, a flat shape or a ball the box around it, an upright round shape two
+// crossed boxes, a tube a box per straight stretch, and a solid group one box (or round shape)
+// around everything in it. Detail never changes them.
 import { sub, type Vec3 } from '../math.ts';
 import type { PropBox } from '../props.ts';
 import { anglesOf, applyAxes, axesOf, type Axes } from '../turn.ts';
@@ -71,6 +72,12 @@ function boxIn(frame: Frame, at: Vec3, size: Vec3, turn: Axes = MODEL_FRAME.axes
   };
 }
 
+/**
+ * Two boxes crossed for an upright round shape, as shares of its width: within an eighth of its
+ * radius all round, where one box's corners stick out by two fifths.
+ */
+const CROSSED = [[0.9, 0.62], [0.62, 0.9]] as const;
+
 /** The collision boxes of a model's solid parts, in the model's frame. */
 export function solidBoxes(model: { parts: readonly ModelPart[] }): PropBox[] {
   const out: PropBox[] = [];
@@ -86,7 +93,9 @@ export function solidBoxes(model: { parts: readonly ModelPart[] }): PropBox[] {
         });
       } else {
         const { min, max } = part.shape === 'group' ? partsBounds(part.parts) : shapeBounds(part);
-        out.push(boxIn(frame, min.map((v, k) => (v + max[k]) / 2) as Vec3, sub(max, min)));
+        const middle = min.map((v, k) => (v + max[k]) / 2) as Vec3, size = sub(max, min);
+        const round = part.shape === 'cylinder' || part.shape === 'lathe' || part.solid === 'round';
+        for (const [x, z] of round ? CROSSED : [[1, 1]]) out.push(boxIn(frame, middle, [size[0] * x, size[1], size[2] * z]));
       }
     }
   };

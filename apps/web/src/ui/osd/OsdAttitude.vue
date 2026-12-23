@@ -4,6 +4,8 @@ import { attitude } from '@f-light/core/instruments';
 import { t } from '../../i18n';
 import { status } from '../live';
 
+defineOptions({ live: true }); // follows every frame, as it should (dev/renderGuard.ts)
+
 const PX_PER_DEG = 1.6; // pitch ladder spacing: 10° = 16 units of the 120-unit dial
 const a = computed(() => attitude(status.orientation));
 const heading = computed(() => String(Math.round(a.value.heading) % 360).padStart(3, '0'));

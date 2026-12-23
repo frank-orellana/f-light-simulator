@@ -1,5 +1,6 @@
 // Loads built places (place.json manifests and their data files) into FieldMaps.
 // Bundled places live under public/places/index.json; remote/dev places are merged in later.
+import { mapScenery } from './courseContent';
 import { reportAsyncError } from './errors';
 import type { BuildingRow } from '@f-light/core/buildings';
 import type { FieldMap, WaterGrid } from '@f-light/core/map';
@@ -255,11 +256,27 @@ export function loadPlaceMap(entry: ResolvedPlaceEntry, fallback?: FieldMap): Pr
   return pending;
 }
 
+const decorated = new WeakMap<FieldMap, FieldMap>();
+
 /**
  * Resolves a map id to a FieldMap, preferring a place.json entry from the catalog when present
  * and falling back to the built-in MAPS list if unavailable or if loading fails.
  */
-export async function resolveMap(
+export async function resolveMap(id: string | undefined, catalog: readonly ResolvedPlaceEntry[]): Promise<FieldMap> {
+  const base = await resolveBase(id, catalog);
+  const cached = decorated.get(base);
+  if (cached) return cached;
+  const objects = await mapScenery(base.id).catch((error: unknown) => {
+    console.warn('Scenery unavailable', error);
+    return undefined;
+  });
+  if (!objects) return base;
+  const field = { ...base, objects };
+  decorated.set(base, field);
+  return field;
+}
+
+async function resolveBase(
   id: string | undefined,
   catalog: readonly ResolvedPlaceEntry[],
 ): Promise<FieldMap> {

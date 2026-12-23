@@ -5,6 +5,8 @@ import type { TrainingSnapshot } from '@f-light/core/training';
 import { t } from '../i18n';
 import { trainingCopy, type TrainingInputKind } from './trainingCopy';
 
+defineOptions({ live: true }); // follows every frame, as it should (dev/renderGuard.ts)
+
 const props = defineProps<{
   snapshot: TrainingSnapshot;
   inputKind: TrainingInputKind;
@@ -24,6 +26,7 @@ const banner = computed(() => (props.snapshot.phase === 'failed' ? copy.value.fa
     v-if="snapshot.phase !== 'lesson_complete'"
     class="training-hud"
     :class="[snapshot.phase, { minimal }]"
+    :data-step="snapshot.stepId"
     role="status"
     aria-live="polite"
   >
@@ -50,9 +53,7 @@ const banner = computed(() => (props.snapshot.phase === 'failed' ? copy.value.fa
       </div>
     </div>
 
-    <!-- Until the labels are on the airplane itself (docs/TRAINING.md, build order 4). -->
-    <p v-if="minimal" class="hint-line">{{ copy.tag }}</p>
-    <template v-else>
+    <template v-if="!minimal">
     <p v-if="snapshot.phase === 'step_complete'" class="prompt done">{{ t.training.stepComplete }}</p>
     <p v-else-if="snapshot.phase === 'failed'" class="prompt fail" role="alert">
       {{ copy.fail }}

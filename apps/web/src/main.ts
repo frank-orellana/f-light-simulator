@@ -1,9 +1,13 @@
 import { reportAsyncError } from './platform/errors';
+import { loadCourses } from './platform/courseContent';
+import { PLACES_BASE_URL } from './platform/places';
 import { createApp } from 'vue';
 import { showUnreleased } from '@f-light/core/release';
 import { showFrameRateByDefault } from '@f-light/core/settings';
 import App from './App.vue';
 import { installErrorReporting } from './platform/errors';
+import { reportError } from './platform/telemetry';
+import { installRenderGuard } from './dev/renderGuard';
 
 showUnreleased(import.meta.env.DEV); // dev builds show unreleased modes, aircraft and maps
 showFrameRateByDefault(import.meta.env.DEV); // dev builds start with the frame rate on; it can be turned off
@@ -14,5 +18,10 @@ if (bench && bench !== 'run' && bench !== 'manual') {
 } else {
   const app = createApp(App);
   installErrorReporting(app);
-  app.mount('#app');
+  // Preview builds too: they are what phones and headsets try. No console there, so it is reported.
+  if (import.meta.env.DEV) installRenderGuard(app);
+  else if (import.meta.env.MODE === 'preview') {
+    installRenderGuard(app, { report: (r) => reportError({ level: 'warning', code: 'render_guard', message: `${r.component} renders ${r.perSecond} times a second`, source: r.component }) });
+  }
+  loadCourses(PLACES_BASE_URL).catch(reportAsyncError).finally(() => app.mount('#app')).catch(reportAsyncError);
 }

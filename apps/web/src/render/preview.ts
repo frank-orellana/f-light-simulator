@@ -205,6 +205,8 @@ export function createPreview(canvas: HTMLCanvasElement, onLoading: (loading: bo
         onStage = container;
         container.addAllToScene();
         for (const node of container.rootNodes) node.parent = holder;
+        // Only the pilot sees the cockpit: its window frame would stand over the painted windows.
+        for (const mesh of container.meshes) if (mesh.name.startsWith('cockpit_')) mesh.setEnabled(false);
         ready().catch(reportAsyncError);
       }, (e: unknown) => {
         if (scene.isDisposed) return;

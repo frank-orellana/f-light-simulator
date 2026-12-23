@@ -26,12 +26,20 @@ const trianglesOf = (meshes: readonly PartMesh[]) => meshes.flatMap(({ positions
     return [positions[i], positions[i + 1], positions[i + 2]];
   }) as [Vec3, Vec3, Vec3]));
 
+/** A model's triangles, built once for all that is measured from them (an edit gives a new model). */
+const built = new WeakMap<object, PartMesh[]>();
+function meshesOf(model: Pick<Model, 'materials' | 'parts'>): PartMesh[] {
+  const meshes = built.get(model) ?? modelMeshes(model, 'high');
+  built.set(model, meshes);
+  return meshes;
+}
+
 /**
  * The parts that have a mass, each taken as solid and the same all through. That is right for
  * where a hollow wing or fuselage balances, and close enough for its inertia. Undefined: none has one.
  */
 export function massProperties(model: Pick<Model, 'materials' | 'parts'>): MassProperties | undefined {
-  const meshes = modelMeshes(model, 'high');
+  const meshes = meshesOf(model);
   let mass = 0;
   const first: Vec3 = [0, 0, 0], second: Vec3 = [0, 0, 0]; // mass × x, and mass × x²
   const add = (path: string, own: number) => {
@@ -101,7 +109,7 @@ export function measureAirplane(model: Model): AirplaneSpec {
   const { aircraft } = model;
   if (!aircraft) throw new ModelError(['aircraft: missing']);
   const problems: string[] = [];
-  const roles = findRoles(model.parts), meshes = modelMeshes(model, 'high'), masses = massProperties(model);
+  const roles = findRoles(model.parts), meshes = meshesOf(model), masses = massProperties(model);
   const one = (role: PartRole): Found | undefined => {
     const list = roles.get(role) ?? [];
     if (list.length !== 1) problems.push(`role ${role}: ${list.length} parts, needs 1`);

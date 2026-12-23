@@ -135,8 +135,8 @@ function findPieces(file: { json: Gltf; bin: Uint8Array }): Found[] {
   return out;
 }
 
-/** The pieces a model file's mesh parts name, each in a box 1 m a side round its origin. */
-export const glbPieces = (glb: Uint8Array): Pieces => new Map(findPieces(open(glb)).map((f) => [f.name, f.piece]));
+/** A file's pieces, as mesh parts name them ('<file>/<name>'), each in a box 1 m a side round its origin. */
+export const glbPieces = (glb: Uint8Array, file: string): Pieces => new Map(findPieces(open(glb)).map((f) => [`${file}/${f.name}`, f.piece]));
 
 /** glTF's linear light as '#rrggbb'. */
 const hex = (rgb: readonly number[]) => `#${rgb.slice(0, 3).map((v) => {
@@ -195,7 +195,7 @@ export function importGlb(glb: Uint8Array, { id, source, longest }: ImportOption
       const partId = freeId(inGroup, named.get(f.material)!);
       inGroup.add(partId);
       return {
-        id: partId, shape: 'mesh', piece: f.name, material: named.get(f.material)!,
+        id: partId, shape: 'mesh', piece: `${id}.glb/${f.name}`, material: named.get(f.material)!,
         at: f.centre.map((v, k) => round((v - origin[k]) * scale)) as Vec3, size: f.size.map((v) => Math.max(0.0001, round(v * scale))) as Vec3,
       };
     });

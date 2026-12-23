@@ -1,11 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ComponentAirplane, type AirplaneSpec } from '../src/airplane.ts';
-import { CADET, KESTREL, TOURER } from '../src/aircraft.ts';
+import { cadetSpec, KESTREL, TOURER } from '../src/aircraft.ts';
 import { NEUTRAL, type Controls } from '../src/input.ts';
+import { MAX_WATER_DEPTH, MIN_WATER_DEPTH, waterDepthAt, type WaterGrid } from '../src/map.ts';
 import { TOWN_AIRFIELD as TEST_FIELD } from '../src/town.ts';
 import { fromAxisAngle, rotate } from '../src/math.ts';
 import { fieldWorld, FLAT_WORLD, touch, type World } from '../src/world.ts';
+
+const CADET = cadetSpec();
 
 const run = (m: ComponentAirplane, c: Partial<Controls>, seconds: number, world: World = FLAT_WORLD) => {
   for (let i = 0; i < seconds * 240; i++) m.step({ ...NEUTRAL, ...c }, 1 / 240, world);
@@ -49,6 +52,42 @@ test('touching water is a crash, however gentle', () => {
   const dry = landing(0, 0.3);
   run(dry, {}, 2, fieldWorld({ ...TEST_FIELD, structures: [] }));
   assert.ok(!dry.state.crashed);
+});
+
+test('waterDepthAt slopes gently off a beach and reaches MAX_WATER_DEPTH offshore', () => {
+  // West half (cols 0..9, x < 0) is dry beach; east half (cols 10..19, x >= 0) is water (5 m cells).
+  const beach: WaterGrid = { cell: 5, reach: 50, rows: Array.from({ length: 20 }, () => [10, 20]) };
+  assert.equal(waterDepthAt(beach, -10, 0), 0);
+  const surf = waterDepthAt(beach, 2, 0); // 1 cell (5 m) from dry beach -> 0.4 m
+  const mid = waterDepthAt(beach, 12, 0); // 3 cells (15 m) from dry beach -> 1.2 m
+  const offshore = waterDepthAt(beach, 47, 0); // 10 cells (50 m) from dry beach -> capped at MAX_WATER_DEPTH
+  assert.ok(surf >= MIN_WATER_DEPTH && surf < mid && mid < offshore, `${surf} < ${mid} < ${offshore}`);
+  assert.equal(offshore, MAX_WATER_DEPTH);
+  // All-wet lake (no interior shore) stays at MAX_WATER_DEPTH everywhere.
+  const openSea: WaterGrid = { cell: 10, reach: 100, rows: Array.from({ length: 20 }, () => [0, 20]) };
+  assert.equal(waterDepthAt(openSea, 0, 0), MAX_WATER_DEPTH);
+});
+
+test('plunging near a shallow beach stops on the seabed higher than in deep water', () => {
+  // Dry beach for x < 0, water for x >= 0 (5 m cells): at x = 2 m, depth is 0.4 m.
+  const beach = fieldWorld({ ...TEST_FIELD, structures: [], water: { cell: 5, reach: 50, rows: Array.from({ length: 20 }, () => [10, 20]) } });
+  const deep = fieldWorld({ ...TEST_FIELD, structures: [], water: { cell: 10, reach: 100, rows: Array.from({ length: 20 }, () => [0, 20]) } });
+  const shallowPlunge = new ComponentAirplane(CADET);
+  Object.assign(shallowPlunge.state, { position: [2, 0.5, 0], velocity: [0, -1, 6], onGround: false });
+  run(shallowPlunge, {}, 3, beach);
+  const deepPlunge = new ComponentAirplane(CADET);
+  Object.assign(deepPlunge.state, { position: [2, 0.5, 0], velocity: [0, -1, 6], onGround: false });
+  run(deepPlunge, {}, 3, deep);
+
+  assert.ok(shallowPlunge.state.crashed && shallowPlunge.state.inWater);
+  assert.ok(deepPlunge.state.crashed && deepPlunge.state.inWater);
+  // Both sink into the water, and the shallow beach holds the aircraft much higher than deep water.
+  assert.ok(shallowPlunge.state.position[1] < 0, `shallow y=${shallowPlunge.state.position[1]}`);
+  assert.ok(deepPlunge.state.position[1] < shallowPlunge.state.position[1] - 0.5,
+    `deep y=${deepPlunge.state.position[1]} should be deeper than shallow y=${shallowPlunge.state.position[1]}`);
+  // Both settle smoothly without exploding.
+  assert.ok(Number.isFinite(shallowPlunge.state.position[1]) && Math.hypot(...shallowPlunge.state.velocity) < 1);
+  assert.ok(Number.isFinite(deepPlunge.state.position[1]) && Math.hypot(...deepPlunge.state.velocity) < 2);
 });
 
 test('upside down on the ground is a crash', () => {

@@ -32,6 +32,9 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
 - [ ] Glider:
       - [ ] An airplane without a motor.
       - [ ] Thermals, later.
+- [ ] "How to fly", Bank right on a flat screen: the label "Watch the wing tips" (`render/partTag.ts`)
+      lands on the big message; the Cadet from its model file sits 3 cm lower in view. The message
+      cannot just move up: on phones it would cover the buttons.
 - [ ] Training mode: guided lessons across all five disciplines, from taxiing to landing
       (see [TRAINING.md](../TRAINING.md)). Phases 1–5 are built: core runner & spawns, pooled 3D
       markers & pulsing surface callouts, weighted 70% grading & timer, redesigned training
@@ -53,11 +56,11 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
                 (the runner and snapshot; the web app does not use them yet).
           - [x] 2. Autopilot holds: speed, height, wings level (`autopilot.ts`, through the rescue switch).
           - [x] 3. Flat: banner, card as title and picture, readouts hidden, world paused, fade.
-          - [ ] 4. 3D tags on the aircraft's parts.
-          - [ ] 5. VR: banner board, fade, card placed by the aircraft, haptics and glow on the
-                real remote; the remotes' text guide removed. Done: the card by the aircraft in
-                the chase, the banner as the card's head, no readouts. Still to do: the banner's
-                own board, the glow, removing the text guide. The fade and the haptics are in.
+          - [P] 4. 3D tags on the aircraft's parts (`render/partTag.ts`), flat and VR; untried on the headset.
+          - [P] 5. VR: banner board, fade, card placed by the aircraft, haptics and glow on the
+                real remote; the remotes' guide not opened before this lesson. Done: the card by the aircraft in
+                the chase, the banner as the card's head, no readouts. The banner's
+                own board, the glow, the fade, the haptics and the guide are in; untried on the headset.
           - [ ] 6. VR: the 3D remote picture.
           - [P] 7. VR comfort chase (`cameras.ts` seat): follows without turning, cuts behind after 60°. Frank tries it.
           - [x] 8. Content: `rc-plane-controller` as the screenplay, en and es (played through in a test).
@@ -98,8 +101,8 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
 ## Aircraft models
 - [ ] 3D models: `pnpm models` builds each airplane in Blender from its flight spec
       (apps/tools/asset-pipeline/models), to apps/web/public/models. Cadet done (high and low detail).
-      The Cadet is also a model file now, built with no Blender (MODELS.md, "Aircraft"; todo/maps.md,
-      Model files); once Frank switches it, new aircraft can start as model files. Next:
+      The Cadet is a model file now, built with no Blender (MODELS.md, "Aircraft"), with one file and no
+      low one yet; new aircraft can start as model files. Next:
       - [ ] The Kestrel.
       - [ ] Model detail in the graphics presets (low file on low).
       - [ ] The low file far away (distance LOD).

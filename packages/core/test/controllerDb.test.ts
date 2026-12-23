@@ -518,3 +518,15 @@ test('a known HOTAS: its axes stay put in any stick mode, input order decides, a
   assert.equal(looks.lookSide?.hat, 'x');
   assert.equal(looks.lookUp?.hat, 'y');
 });
+
+test('a local server\'s shipped models go over the built-in ones, which keep the models it lacks', async () => {
+  const { withModelsOf } = await import('../src/controllers/edit.ts');
+  const pocket = SHIPPED_DB.models.find((m) => m.id === 'radiomaster-pocket')!;
+  const local: ControllerDb = { ...emptyDb(), models: [{ ...pocket, name: 'Mine' }] };
+  const db = withModelsOf(local, SHIPPED_DB);
+  assert.ok(validateDb(db).ok);
+  assert.deepEqual(db.models.filter((m) => m.id === pocket.id).map((m) => m.name), ['Mine']);
+  assert.equal(inputsOf(db, pocket.id).length, 0, 'its own version only');
+  const pad = { key: 'xinput', id: 'xinput', standard: true, axes: 4, buttons: 17 };
+  assert.equal(bestLayout(db, pad, systemFromUserAgent(FIREFOX_WIN), true)?.model.id, 'xinput-gamepad');
+});

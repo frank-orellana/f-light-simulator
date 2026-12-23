@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  auxOf, auxSteps, bindingInputs, controlsByChannel, copyMapping, followBinding, detectAux, detectBinding, inputRef, DIGITAL_RAMP, DIGITAL_START, DigitalSticks,fromStick, InputArbiter, invertBinding, isCentred, mirrorHalf, NEUTRAL, readCentred, readControls, readThrottle, hatStepBinding, isNudgePair, LeverNudge, NUDGE_RATE, remapMode, sticksFor, STICK_MODES,
+  auxOf, auxSteps, bindingInputs, controlsByChannel, copyMapping, followBinding, detectAux, detectBinding, inputRef, DIGITAL_RAMP, DIGITAL_START, DigitalSticks, flownControls, fromStick, InputArbiter, invertBinding, isCentred, mirrorHalf, NEUTRAL, readCentred, readControls, readThrottle, hatStepBinding, isNudgePair, LeverNudge, NUDGE_RATE, remapMode, resetSteps, setStep, sticksFor, STICK_MODES,
   toStick, type Binding, type ControlName, type Controls, type Mapping, type SwitchSteps,
 } from '../src/input.ts';
 import { controllerFromText, mappingInMode, migrateProfile, withDeadZones } from '../src/profile.ts';
@@ -170,6 +170,27 @@ test('a switch on a button that steps moves on each press; without stepping it h
   const easy: SwitchSteps = {};
   const withEasy = (pressed: number) => readControls([0, pressed], { ...m, flightMode: { ...y, step: true, easy: true } }, easy).aux!.flightMode;
   assert.deepEqual([0, 1, 0, 1, 0, 1, 0, 1].map(withEasy), [-1, 0, 0, 1, 1, 2, 2, -1]);
+});
+
+test('a switch on a button says nothing in flight until it is pressed, and again after a reset', () => {
+  const b = (channel: number): Binding => ({ channel, rest: 0, min: 0, max: 1, sign: 1, step: true });
+  const m: Mapping = { arm: b(0), turtle: b(1), flaps: b(2), flightMode: b(3), governor: { ...b(4), step: undefined }, parkingBrake: b(5) };
+  const steps: SwitchSteps = {};
+  const fly = (...down: number[]) => flownControls([0, 1, 2, 3, 4, 5].map((c) => (down.includes(c) ? 1 : 0)), m, steps).aux;
+  // Off would keep a drone from arming and turning itself over. A held switch is where it is, and so says it.
+  assert.deepEqual(fly(), { flaps: 0, flightMode: 0, governor: 0 });
+  assert.equal(fly(0)?.arm, 1);
+  assert.equal(fly()?.arm, 1);
+  assert.equal(fly(0)?.arm, 0); // off, and said
+  fly(2);
+  fly(3);
+  assert.deepEqual(fly(), { arm: 0, flaps: 1 / 3, flightMode: 1, governor: 0 });
+  resetSteps(steps);
+  assert.deepEqual(fly(), { flaps: 0, flightMode: 1, governor: 0 });
+  // A cold start puts the parking brake on: the button's first press lets it go.
+  setStep(steps, m, 'parkingBrake', 1);
+  assert.equal(fly()?.parkingBrake, 1);
+  assert.equal(fly(5)?.parkingBrake, 0);
 });
 
 test('keys and d-pads: part of the throw at a press, full after holding, centre at once on release', () => {

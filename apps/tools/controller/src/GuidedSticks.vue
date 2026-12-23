@@ -10,7 +10,7 @@ import { useCalibration } from '@web/ui/useCalibration';
 import ControlDemo from '@web/ui/ControlDemo.vue';
 import SetupSticks from '@web/ui/SetupSticks.vue';
 import { t } from './i18n';
-import Live from './Live.vue';
+import Live from '@web/ui/Live.vue';
 import Modal from './Modal.vue';
 import { usePadValues } from './padValues';
 

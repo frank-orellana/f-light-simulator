@@ -71,6 +71,7 @@ const attention = computed<Partial<Record<Step, boolean>>>(() => ({
   build: !built.value || built.value.needsRebuild,
   release: detail.value?.status === 'newer',
 }));
+const unpublished = computed(() => detail.value?.tracks.filter((tr) => tr.draft).length ?? 0);
 const idx = computed(() => STEPS.indexOf(props.step));
 const goStep = (step: Step) => go({ page: 'place', slug: props.slug, step });
 </script>
@@ -84,6 +85,7 @@ const goStep = (step: Step) => go({ page: 'place', slug: props.slug, step });
         <StatusChip :status="detail.status" :row="built ? { builderVersion: built.builderVersion, version: built.version, bundledVersion: built.bundledVersion } : undefined" />
       </template>
       <div class="sp"></div>
+      <a v-if="detail" class="btn" :data-tip="t.place.releasesTip" @click="go({ page: 'releases', focus: `place:${slug}` })">{{ t.place.races(detail.tracks.length, unpublished) }}</a>
       <a v-if="built" class="btn" :class="{ 'is-off': !store.gameUp }" :href="previewUrl(slug)" target="_blank" :data-tip="store.gameUp ? t.place.open3dTip : t.place.gameDownTip">{{ t.place.open3d }}</a>
       <a v-if="built" class="btn" :class="{ 'is-off': !store.gameUp }" :href="flyUrl(slug)" target="_blank" :data-tip="store.gameUp ? t.place.flyTip : t.place.gameDownTip">{{ t.place.fly }}</a>
     </div>

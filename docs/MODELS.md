@@ -57,8 +57,9 @@ A small format of our own, like an SVG in 3D. The types and what each field mean
 - **`mirror` and `repeat`** keep pairs and rows as one part: changing one rung changes them all.
 - **Ids are stable.** The editor, undo and agents name a part by its id, `railing/post` in a group.
 - **Solid parts make the collision boxes**, the only shape the physics knows: a box gives itself, a
-  round or flat shape the box around it, a tube a box per straight stretch. A solid group gives
-  one box around everything in it: use it for railings, tyre stacks and anything with many parts.
+  flat shape or a ball the box around it, an upright round shape two crossed boxes (within an eighth
+  of its radius), a tube a box per straight stretch. A solid group gives one box around everything
+  in it (railings), or with `"solid": "round"` one upright round shape (a stack of tyres).
 - **Low detail** has fewer sides on round shapes. `"detail": "high"` leaves a part out of it;
   `"detail": "low"` is a plain stand-in only there (the tyre wall's cylinders).
 - **`placing`** makes it an object for maps, in the catalogue (`props.ts`). Uses with other needs
@@ -185,8 +186,9 @@ they are.
 
 ### The Cadet proof (2026-12-22)
 
-`data/models/cadet.json`, drawn as today's model. Its spec passes all 14 of the Cadet's flight
-cases, which now run on both (`behaviour.test.ts`; sizes in `modelAircraft.test.ts`).
+`data/models/cadet.json`, drawn as the Blender model it replaced. Its spec passes all 14 of the
+Cadet's flight cases (`behaviour.test.ts`; sizes in `modelAircraft.test.ts`). "By hand" is the spec it
+replaced.
 
 | | By hand | Measured |
 |---|---|---|
@@ -208,8 +210,8 @@ cases, which now run on both (`behaviour.test.ts`; sizes in `modelAircraft.test.
 - **Dihedral:** drawn and flown at 7°, as today, to stand in for what a high wing adds. A model drawn
   with a real one's 4° would hold a bank less well until the flight model adds that itself.
 
-**In the game** (dev builds only, `UNRELEASED` in core `release.ts`): "Cadet 140, new", id
-`cadetModel`, beside the other. In free flight, pause and pick the other to swap them in the air.
+**In the game** it is the Cadet 140, the only one since 2026-12-22, when Frank had flown both. Core
+`aircraft.ts` measures its spec when it is first asked for (`cadetSpec`).
 `pnpm models` writes `models/aircraft/cadet.glb` with the nodes and hinges of `airplane.py`'s models
 (`aileron_L`, `prop`, `wing_R_inner`, …; `glb.ts`), so the game moves both alike. For that:
 
@@ -218,9 +220,21 @@ cases, which now run on both (`behaviour.test.ts`; sizes in `modelAircraft.test.
   in front of the body it lies on. The menu picture is taken by Blender
   (`pnpm models cadet`).
 
-**Before switching:** Frank flies both. Then the old Cadet and its spec go, new aircraft start in the
-editor, and `airplane.py` goes once the Tourer has a model file. Not measured yet: V-tails,
-tailwheels, two wings, drones and helicopters.
+**Next:** new aircraft start in the editor, and `airplane.py` goes once the Tourer has a model file.
+Not measured yet: V-tails, tailwheels, two wings, drones and helicopters.
+
+## Models inside models
+
+"Another model…" in the editor puts a copy of one model in another, as a group (`addModel`,
+`takeAgain` in `edits.ts`). Never by reference: a change to the first would change, and could break,
+every model that has it.
+
+- The group's `from` names the model it was copied from. "Update the copy" takes that model again, as
+  it is now: the group stays where it is, what was changed inside it is lost.
+- Materials come along; one whose name is taken by another look gets a new name.
+- Left out: what only its pilot sees, its roles, and in an aircraft its controls. A model with nothing
+  solid (a parked aircraft) is one solid box on a map.
+- Its outside sources go in `includes`, with their files and credits, and go when the copy does.
 
 ## Karts, cars, trains
 
@@ -236,7 +250,7 @@ it came from and its licence (RACING.md lists the sources allowed). Then name it
 place them, and save. Other formats (OBJ, FBX, `.gltf` with files beside it) go through Blender first.
 
 - **Each piece becomes a part** of the shape `mesh`: one per object and material in the file, by the
-  names it has there, all in the group `imported`. `piece` names it; `size` is the box it fills, so
+  names it has there, all in the group `imported`. `piece` names it (`<file>/<name>`); `size` is the box it fills, so
   it is moved, turned, mirrored and stretched like a box.
 - **Measured and hit as that box.** Core never reads the file: collision boxes, balance and flight
   data take a `mesh` part as its box. Solid boxes of a better shape are parts of our own, `seen`
@@ -274,6 +288,6 @@ building more.
 2. **The build** (done 2026-12-22): `pnpm models` writes their `.glb` files too, high and low, with textures.
 3. **Editor** (done 2026-12-22): open, pick, move, turn, resize, colour, undo, save.
 4. **Agent tools:** the MCP server, tried on a playground slide made by Frank and an agent together.
-5. **The Cadet proof** (done 2026-12-22, "Aircraft" above). Next: the switch.
+5. **The Cadet proof and the switch** (done 2026-12-22, "Aircraft" above).
    Importing outside models is done too ("Importing models").
 6. **More models:** swings, climbing frame, container, tunnel, ramp. Stickers and painting.

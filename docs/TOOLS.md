@@ -17,12 +17,15 @@ if something is missing and will be wanted again, add an option here rather than
 | Build and run the Windows Electron prototype | `pnpm desktop:build` then `pnpm desktop`. Repeat the build after web changes. |
 | Build and test a standalone Windows folder | `pnpm desktop:windows` ([details](#standalone-windows-test)) |
 | Build the Windows installer | `pnpm desktop:installer` ([details](#windows-installer)) |
-| See which places a build packs, and if they fit its budget | `pnpm places:bundle --target android` (`web`, `android`, `ios`, `desktop`, `steam`, `quest`); a place's `bundleIn` in its settings decides. `pnpm android` and the desktop builds run it with `--dist`, which removes the other places from the build |
+| Check the combined size of places, race courses and scenery | `pnpm places:bundle --target android` (`web`, `android`, `ios`, `desktop`, `steam`, `quest`); uses place settings and `content/targets.json` from Geodata Releases, including dependencies. `pnpm android` and the desktop builds run it with `--dist`, which verifies content files and removes the other places from the build |
 | Test the desktop bundle | `pnpm desktop:smoke` with the local API running. Opens a temporary profile, checks the API and sandbox, flies and closes. |
 | Check promise handling and Vue correctness in application sources | `pnpm lint`; also runs in `pnpm check` and CI |
-| Know if everything still holds (lint, types and tests) | `pnpm check`; `--full` adds the build and a smoke test; GitHub runs `--full` on pull requests and every push to main |
+| Know if everything still holds (lint, types and tests) | `pnpm check`; `--full` adds the build, a smoke test and `pnpm renders` (not on GitHub, which draws too slowly for it); GitHub runs `--full` on pull requests and every push to main |
 | Push what I committed | `pnpm ship`: pulls, checks the two together, pushes |
 | See how something looks | `pnpm shot cockpit`, `pnpm shot --at 950,700`: a picture from anywhere, without the menus |
+| See a lesson or VR step by step without playing it | `pnpm storyboard --open`: a picture of each moment, in a page ([more](#storyboards)) |
+| Know if everything still plays, start to pause, before testing by hand | `pnpm playthrough` (every aircraft, mission, race and lesson; `pnpm playthrough lesson` for some) |
+| Know if a screen renders every frame when it should rest (flickering dropdowns, a busy computer) | `pnpm renders`; dev builds also say so in the console ([more](#render-guard)) |
 | Know if a change made drawing slower | `pnpm bench` |
 | Compare speed and pictures with another commit | `pnpm bench --against main~3` |
 | Know how long the start menu and the start of a flight take | `pnpm bench --menu`; `--against main~3` compares |
@@ -177,6 +180,28 @@ The smoke test also takes `--browser firefox` or `--browser webkit` after a
 (`--eye x,y,z --look x,y,z`). `--aircraft`, `--preset`, `--season`, `--map` and `--size` change
 the rest; `--ui` keeps the buttons. With `--at`, the camera looks into the sun, so shadows fall
 towards it and show; `--sun behind` hides most of them behind what casts them.
+
+## Storyboards
+`pnpm storyboard` plays "How to fly" on a screen and in VR (the emulated Quest), and the VR menus,
+and keeps a picture of each step, in about a minute. The page it prints (`index.html`, no server
+needed) steps through them: arrows, Space to play, C to compare with the run before. `--note "..."`
+names a run, `--view` opens the page only, `--aircraft kestrel` flies the Kestrel.
+Runs go to `STORYBOARD_DIR`, else `D:\dev\flight-simulator\storyboards` on a computer with that
+folder (shared by the repo's copies), else `apps/web/.perf/storyboards`; about 6 MB each. `--keep 5`
+deletes all but the newest five, `--clear` all. After changing a lesson or VR, run it with a note so Frank
+can look. New ones: an entry in `apps/web/e2e/storyboards.ts`. It skips steps, so lessons end at 0%.
+Not shown: both eyes, blur, comfort, frame rate; those need the headset.
+
+## Render guard
+A Vue template that reads a value changing every frame renders its whole component every frame: it
+loads the computer, and open dropdowns flicker. In dev builds of the game, the controller app, the
+geodata UI and the track builder, and in the game's preview builds (as a warning in Telemetry, for
+phones and headsets), `apps/web/src/dev/renderGuard.ts` names any component that renders
+over 15 times a second for 2 s, once, in the console. Fix it with `<Live>` (`ui/Live.vue`) around what
+changes. A small component that only shows such values says so with `defineOptions({ live: true })`;
+it may not hold a plain `<select>`. `pnpm renders` visits the game's menus, setup, flights, a lesson and
+a race, and the controller app, with pretend controllers, in under a minute; `--shots` keeps pictures.
+A new screen with live values: add it to `apps/web/e2e/renders.ts`.
 
 ## Pushing
 `pnpm ship` wants everything committed. It stops without pushing if the pull conflicts or a check

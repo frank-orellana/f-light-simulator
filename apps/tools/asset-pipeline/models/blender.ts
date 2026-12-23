@@ -34,6 +34,7 @@ export function parseBuildArgs(args: readonly string[]) {
  * have none (undefined): the game draws them from their flight data.
  */
 export function builderScript(flight: NonNullable<AircraftSpec['flight']>) {
+  if (flight.look.model?.startsWith('aircraft/')) return undefined; // built from its model file
   if (flight.model === 'airplane') return 'airplane';
   if (flight.model === 'heli') return undefined;
   return flight.look.quad?.duct ? 'quad' : 'racer';

@@ -208,8 +208,8 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
   format is the source; glTF is built from it and never edited. One mesh builder in core serves
   the editor and the build. The editor is a mode of the track builder, and agents connect to it.
   Trees keep their Blender script. The Cadet proved the model first, its flight spec measured from
-  it, with typed values where a shape cannot tell; the old Cadet stays until Frank has flown both
-  (MODELS.md, "Before switching").
+  it, with typed values where a shape cannot tell; Frank flew both and it replaced the old Cadet.
+  A model put in another is a copy, taken again only when asked, never a reference.
 
 ## Rendering and performance
 

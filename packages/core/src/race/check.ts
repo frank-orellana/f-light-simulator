@@ -9,6 +9,7 @@ import { gateAxes, gateMiddle, gateCrossing, gateRegion, gateSolids, type Gate }
 import { heightAt, insideField, type FieldMap, type Structure } from '../map.ts';
 import type { Vec3 } from '../math.ts';
 import { bottomAt, fieldWorld, insideStructure, mapStructures, topAt, touch } from '../world.ts';
+import { raceMap } from './scenery.ts';
 import { COUNTDOWN, RaceRunner, type RaceEvent } from './runner.ts';
 import { FIT_CLEARANCE, lapsToFly, trackOpening, type CourseStep, type RaceTrack } from './track.ts';
 
@@ -139,6 +140,7 @@ export function checkTrack(track: RaceTrack, map: FieldMap, options: TrackCheckO
   const error = (p: Omit<TrackProblem, 'level'>) => problems.push({ level: 'error', ...p });
   const warn = (p: Omit<TrackProblem, 'level'>) => problems.push({ level: 'warning', ...p });
 
+  map = raceMap(map, track);
   const field: FieldMap = options.structures?.length ? { ...map, structures: [...map.structures, ...options.structures] } : map;
   const structures = mapStructures(field);
   const bare = fieldWorld(field);

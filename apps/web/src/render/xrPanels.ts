@@ -52,6 +52,11 @@ export interface VrCard {
   /** Large: the instruction, the race clock, or the result. */
   head: VrLine;
   lines: readonly VrLine[];
+  /**
+   * The big message ("Now left", TrainingHud.vue's banner), on a board of its own over the
+   * aircraft: the card is then smaller, only the title and the remotes, and none without remotes.
+   */
+  banner?: VrLine;
   /** 0..1: the step's progress bar; none when undefined. */
   progress?: number;
   /** The remotes drawn beside the text, what to move lit; and their names. */
@@ -144,6 +149,16 @@ const CARD_EVERY = 100;
  * CARD_EASE; the player watches the aircraft and reads beside it.
  */
 const CARD_BY_SIDE = -0.4, CARD_BY_UP = 0.38, CARD_BY_DISTANCE = 0.8;
+/**
+ * The big message (docs/TRAINING.md, "Banner"), m at full size: this far away, centred over the
+ * aircraft (BANNER_UP rad above it, beside the smaller card), or in a ground view this far above
+ * eye level. It glides after the aircraft as the card does; elsewhere it stays put until the head
+ * turns CARD_MARGIN away. Words BANNER_WORDS tall (2.7° there); it fades in and out in BANNER_FADE s.
+ */
+const BANNER_DISTANCE = 1.5, BANNER_UP = 0.4, BANNER_LEVEL_UP = 0.24, BANNER_WORDS = 0.07, BANNER_FADE = 0.25;
+const BANNER_WIDTH = 0.86, BANNER_HEIGHT = 0.34, BANNER_PX = 1280;
+/** The card beside the big message: this size of itself, and further left. */
+const CARD_SMALL = 0.8, CARD_SMALL_SIDE = -0.57;
 /** The card keeps at least this much under its words for the remotes, px. */
 const REMOTES_ROOM = 330;
 /** The guide's words against the sheet's own: large enough to read at arm's length. */
@@ -237,6 +252,13 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
   const cardAt = new TransformNode('vr-card', scene);
   cardAt.parent = root;
   const card = board(scene, 'vr-card', 0.4, 0.3, 1024, cardAt);
+  const bannerAt = new TransformNode('vr-banner', scene);
+  bannerAt.parent = root;
+  const banner = board(scene, 'vr-banner', BANNER_WIDTH, BANNER_HEIGHT, BANNER_PX, bannerAt);
+  banner.mesh.setEnabled(false);
+  banner.mesh.visibility = 0;
+  let shownBanner = '';
+  let bannerYaw: number | null = null, bannerUp = 0;
   const guideAt = new TransformNode('vr-guide', scene);
   guideAt.parent = root;
   const guide = board(scene, 'vr-guide', 0.8, 0.68, 1024, guideAt, 2);
@@ -258,7 +280,7 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
   card.mesh.setEnabled(false);
   let shownCard = '', cardDrawnAt = -Infinity;
   /** Where the card faces from the head (rad), and whether the player has put it somewhere. */
-  let cardYaw: number | null = null, cardPinned = false, followedAt = performance.now();
+  let cardYaw: number | null = null, cardPinned = false, steppedAt = performance.now();
   let cardUp: number | null = null;
 
   /** Where the menu's items are on its canvas, px: the first's top, each one's height. */
@@ -392,7 +414,8 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
     let y = pad + 110;
     ctx.fillStyle = TONES[l.head.tone];
     ctx.font = '700 54px system-ui, sans-serif';
-    for (const text of wrap(ctx, l.head.text, width).slice(0, l.remotes ? 2 : 3)) {
+    if (l.banner) y -= 40; // no words here: the remotes right under the title
+    else for (const text of wrap(ctx, l.head.text, width).slice(0, l.remotes ? 2 : 3)) {
       y += 62;
       ctx.fillText(text, pad, y);
     }
@@ -425,6 +448,66 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
       ctx.fill();
     }
     on.texture.update();
+  }
+
+  function drawBanner(line: VrLine) {
+    const { ctx, w, h } = banner;
+    const font = Math.round(BANNER_WORDS / BANNER_WIDTH * BANNER_PX), step = font * 1.15, pad = 40;
+    ctx.clearRect(0, 0, w, h);
+    ctx.font = `700 ${font}px Barlow, system-ui, sans-serif`;
+    let lines = wrap(ctx, line.text, w - 2 * pad).slice(0, 4);
+    // Lines of about the same length, no word alone on the last: as narrow as so many lines allow.
+    for (let room = w - 2 * pad - 20; lines.length > 1 && room > w / 3; room -= 20) {
+      const narrower = wrap(ctx, line.text, room);
+      if (narrower.length > lines.length) break;
+      lines = narrower;
+    }
+    // Four lines do not fit at full size.
+    const shrink = Math.min(1, (h - pad) / (lines.length * step));
+    ctx.save();
+    ctx.translate(w / 2, h / 2);
+    ctx.scale(shrink, shrink);
+    const wide = Math.max(...lines.map((text) => ctx.measureText(text).width)) + 2 * pad, tall = lines.length * step + pad * 0.8;
+    ctx.fillStyle = 'rgba(16, 20, 26, 0.6)';
+    ctx.beginPath();
+    ctx.roundRect(-wide / 2, -tall / 2, wide, tall, 32);
+    ctx.fill();
+    ctx.fillStyle = TONES[line.tone];
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    lines.forEach((text, i) => ctx.fillText(text, 0, (i - (lines.length - 1) / 2) * step + font * 0.04));
+    ctx.restore();
+    banner.texture.update();
+  }
+
+  /** The big message: drawn when it changes, faded, kept over the aircraft or where the head looked. */
+  function stepBanner(line: VrLine | undefined, head: Vector3, facing: number, scale: number, dt: number, focus?: VrFocus) {
+    const { mesh } = banner;
+    const key = line?.text ? JSON.stringify(line) : '';
+    if (key && key !== shownBanner) {
+      shownBanner = key;
+      mesh.visibility = 0;
+      drawBanner(line!);
+    }
+    mesh.visibility = Math.min(1, Math.max(0, mesh.visibility + (key ? dt : -dt) / BANNER_FADE));
+    const shown = !!key || mesh.visibility > 0;
+    if (mesh.isEnabled(false) !== shown) mesh.setEnabled(shown);
+    if (!shown) {
+      shownBanner = '';
+      bannerYaw = null;
+      return;
+    }
+    const yawTo = focus?.yaw ?? facing, upTo = focus ? focus.pitch + BANNER_UP : BANNER_LEVEL_UP;
+    if (bannerYaw === null) { bannerYaw = yawTo; bannerUp = upTo; }
+    const off = Math.atan2(Math.sin(yawTo - bannerYaw), Math.cos(yawTo - bannerYaw));
+    const ease = Math.min(1, CARD_EASE * dt);
+    if (focus || Math.abs(off) > CARD_MARGIN) bannerYaw += off * ease;
+    bannerUp += (upTo - bannerUp) * ease;
+    const level = Math.cos(bannerUp) * BANNER_DISTANCE;
+    bannerAt.position.set(
+      head.x / scale + Math.sin(bannerYaw) * level, head.y / scale + Math.sin(bannerUp) * BANNER_DISTANCE, head.z / scale + Math.cos(bannerYaw) * level,
+    );
+    bannerAt.rotation.set(-bannerUp, bannerYaw, 0);
   }
 
   /** The remotes' guide: the title, the remotes' sheet, and the head (how to go on) under it. */
@@ -524,13 +607,11 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
    * The card low in the view, a little left, catching up with the head lazily; or, given the
    * aircraft's direction from the head (focus), up and left of it.
    */
-  function follow(head: Vector3, facing: number, scale: number, now: number, focus?: VrFocus) {
-    const dt = Math.min(0.1, (now - followedAt) / 1000);
-    followedAt = now;
+  function follow(head: Vector3, facing: number, scale: number, dt: number, small: boolean, focus?: VrFocus) {
     if (cardPinned) return;
     if (focus) {
       const ease = Math.min(1, CARD_EASE * dt);
-      const yawTo = focus.yaw + CARD_BY_SIDE, upTo = focus.pitch + CARD_BY_UP;
+      const yawTo = focus.yaw + (small ? CARD_SMALL_SIDE : CARD_BY_SIDE), upTo = focus.pitch + CARD_BY_UP;
       cardYaw ??= yawTo;
       cardUp ??= upTo;
       cardYaw += Math.atan2(Math.sin(yawTo - cardYaw), Math.cos(yawTo - cardYaw)) * ease;
@@ -575,6 +656,8 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
     ): number | null {
       if (root.scaling.x !== scale) root.scaling.setAll(scale);
       const now = performance.now();
+      const dt = Math.min(0.1, (now - steppedAt) / 1000);
+      steppedAt = now;
       const readoutsKey = JSON.stringify([frame.rows, frame.alert, frame.cue]);
       // An alert's first frame shows at once; numbers moving wait their turn.
       const due = now - drawnAt >= READOUTS_EVERY || frame.alert !== lastAlert;
@@ -600,7 +683,7 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
           drawCard(frame.guide, guide);
         }
         // Only the guide: the rest would show through it, the menu it was opened from too.
-        for (const b of [readouts, card, drone, menu, radio]) b.mesh.setEnabled(false);
+        for (const b of [readouts, card, drone, menu, radio, banner]) b.mesh.setEnabled(false);
         menuOpen = false;
         lasers.forEach((mesh) => mesh.setEnabled(false));
         return null;
@@ -632,11 +715,14 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
         drawDroneOsd(drone.ctx, drone.w, drone.h, frame.drone!);
         drone.texture.update();
       }
-      const coached = !!frame.card;
+      stepBanner(open ? undefined : frame.card?.banner, head, facing, scale, dt, focus);
+      const small = !!frame.card?.banner;
+      const coached = !!frame.card && (!small || !!frame.card.remotes);
+      if (coached) cardAt.scaling.setAll(small ? CARD_SMALL : 1);
       if (card.mesh.isEnabled(false) !== coached) card.mesh.setEnabled(coached);
       // With a menu up (a lesson's end) the card holds still, as the menu does, so they never cross.
-      if (frame.card && !open) follow(head, facing, scale, now, focus);
-      if (frame.card && now - cardDrawnAt >= CARD_EVERY) {
+      if (coached && !open) follow(head, facing, scale, dt, small, focus);
+      if (coached && frame.card && now - cardDrawnAt >= CARD_EVERY) {
         const cardKey = JSON.stringify(frame.card);
         // The remotes' arrows glide: redrawn as often as the card may be.
         if (cardKey !== shownCard || frame.card.remotes?.cues.length) {
@@ -677,6 +763,7 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
       menu.dispose();
       drone.dispose();
       card.dispose();
+      banner.dispose();
       guide.dispose();
       fadeSphere.dispose();
       fadeMaterial.dispose();

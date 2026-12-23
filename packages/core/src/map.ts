@@ -340,6 +340,69 @@ export function waterAt(grid: WaterGrid, x: number, z: number) {
   return false;
 }
 
+/** Synthetic seabed depth bounds (m) and beach slope (m depth per m offshore) from WaterGrid. */
+export const MIN_WATER_DEPTH = 0.15;
+export const MAX_WATER_DEPTH = 3;
+const BEACH_SLOPE = 0.08;
+const shoreDistances = new WeakMap<WaterGrid, Uint8Array>();
+
+/**
+ * 2-pass Manhattan distance (in grid cells, capped at 255) from each wet cell to the nearest
+ * dry cell. Grid borders are not treated as shorelines so open sea stays at MAX_WATER_DEPTH.
+ */
+function shoreDistanceGrid(grid: WaterGrid): Uint8Array {
+  const cached = shoreDistances.get(grid);
+  if (cached) return cached;
+  const n = grid.rows.length;
+  const dist = new Uint8Array(n * n);
+  for (let j = 0; j < n; j++) {
+    const row = grid.rows[j], base = j * n;
+    for (let k = 0; k + 1 < row.length; k += 2) {
+      const i0 = Math.max(0, row[k]), i1 = Math.min(n, row[k + 1]);
+      for (let i = i0; i < i1; i++) dist[base + i] = 255;
+    }
+  }
+  // Forward pass (south-west to north-east)
+  for (let j = 0; j < n; j++) {
+    const base = j * n;
+    for (let i = 0; i < n; i++) {
+      let d = dist[base + i];
+      if (!d) continue;
+      if (i > 0 && dist[base + i - 1] + 1 < d) d = dist[base + i - 1] + 1;
+      if (j > 0 && dist[base - n + i] + 1 < d) d = dist[base - n + i] + 1;
+      dist[base + i] = d;
+    }
+  }
+  // Backward pass (north-east to south-west)
+  for (let j = n - 1; j >= 0; j--) {
+    const base = j * n;
+    for (let i = n - 1; i >= 0; i--) {
+      let d = dist[base + i];
+      if (!d) continue;
+      if (i + 1 < n && dist[base + i + 1] + 1 < d) d = dist[base + i + 1] + 1;
+      if (j + 1 < n && dist[base + n + i] + 1 < d) d = dist[base + n + i] + 1;
+      dist[base + i] = d;
+    }
+  }
+  shoreDistances.set(grid, dist);
+  return dist;
+}
+
+/**
+ * Estimated water depth at x, z (m): 0 on dry land, shallow near a beach (MIN_WATER_DEPTH to
+ * ~0.4 m at 5 m offshore), deepening with distance from shore up to MAX_WATER_DEPTH.
+ */
+export function waterDepthAt(grid: WaterGrid, x: number, z: number): number {
+  const n = grid.rows.length;
+  const j = Math.floor((z + grid.reach) / grid.cell);
+  const i = Math.floor((x + grid.reach) / grid.cell);
+  if (j < 0 || j >= n || i < 0 || i >= n) return 0;
+  const cells = shoreDistanceGrid(grid)[j * n + i];
+  if (cells === 0) return 0;
+  if (cells >= 255) return MAX_WATER_DEPTH;
+  return Math.max(MIN_WATER_DEPTH, Math.min(MAX_WATER_DEPTH, cells * grid.cell * BEACH_SLOPE));
+}
+
 /** From the ground view, a pilot keeps an aircraft in sight to about this many wingspans away. */
 export const SIGHT_SPANS = 700;
 

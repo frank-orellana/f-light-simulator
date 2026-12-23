@@ -7,9 +7,11 @@ import { MARSHFIELD_BUILDINGS } from './marshfieldBuildings.ts';
 import { MARSHFIELD, RUNWAY_HEADING, RUNWAY_LENGTH } from '../src/marshfield.ts';
 import { TOWN_AIRFIELD as map } from '../src/town.ts';
 import { ComponentAirplane } from '../src/airplane.ts';
-import { CADET } from '../src/aircraft.ts';
+import { cadetSpec } from '../src/aircraft.ts';
 import { FlightSession } from '../src/session.ts';
 import { fieldWorld, touch } from '../src/world.ts';
+
+const CADET = cadetSpec();
 
 test('the field is flat inside, with hills only beyond the perimeter', () => {
   const { following, ground } = map.perimeter;

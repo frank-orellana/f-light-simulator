@@ -1,4 +1,5 @@
-import { join } from 'node:path';
+import { deliveryPlan, readSource, writeContent } from '../tools/delivery.ts';
+import { join, resolve } from 'node:path';
 import { execSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { appendFileSync, createReadStream, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -144,9 +145,34 @@ const crashReports = (api: string | undefined): Plugin => {
 const i18nLib = fileURLToPath(new URL('../../../simple-i18n-ts', import.meta.url));
 const useLocalI18n = existsSync(`${i18nLib}/src/i18n.ts`);
 
+// Development serves all promoted files. Preview is also the Electron preview build.
+function content(mode: string): Plugin {
+  return {
+    name: 'course-content',
+    configureServer(server) {
+      server.middlewares.use('/content', (req, res, next) => {
+        const path = 'content' + req.url?.split('?')[0];
+        if (!/^content\/(index|[a-f0-9]{64})\.json$/.test(path)) return next();
+        const { index, source } = readSource(repoRoot);
+        const body = path === 'content/index.json' ? JSON.stringify(deliveryPlan(index, source, 'dev').delivery) : source.files.get(path);
+        if (!body) return void res.writeHead(404).end();
+        res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+        res.end(body);
+      });
+    },
+    writeBundle(options) {
+      if (!options.dir) throw new Error('Missing content output path');
+      const { source, index } = readSource(repoRoot);
+      const target = mode === 'android' ? 'android' : mode === 'preview' || mode === 'offline' ? 'desktop' : 'web';
+      const { delivery } = deliveryPlan(index, source, target);
+      writeContent(resolve(options.dir), source, delivery);
+    },
+  };
+}
+
 export default defineConfig(({ command, mode }) => ({
   base: './',
-  plugins: [vue(), devVersion(), treeSet(), missingFiles(), renderReload(), devPerf(), crashReports(['preview', 'offline', 'android'].includes(mode) ? undefined : loadEnv(mode, fileURLToPath(new URL('.', import.meta.url)), 'VITE_').VITE_API_URL)],
+  plugins: [vue(), content(mode), devVersion(), treeSet(), missingFiles(), renderReload(), devPerf(), crashReports(['preview', 'offline', 'android'].includes(mode) ? undefined : loadEnv(mode, fileURLToPath(new URL('.', import.meta.url)), 'VITE_').VITE_API_URL)],
   define: {
     __APP_VERSION__: command === 'serve' ? 'globalThis.__appVersion' : JSON.stringify(currentVersion()),
     // Keep preview traffic on the local Worker even with a release API in the environment, and

@@ -7,7 +7,7 @@ export const MODEL_ID = /^[a-z][A-Za-z0-9]{0,62}$/;
 
 /** A part's fields in the file's order; `parts` goes last, a line each. */
 const PART_KEYS = [
-  'id', 'shape', 'piece', 'at', 'heading', 'pitch', 'roll', 'size', 'radius', 'topRadius', 'height', 'path', 'outline', 'profile', 'thickness',
+  'id', 'shape', 'from', 'piece', 'at', 'heading', 'pitch', 'roll', 'size', 'radius', 'topRadius', 'height', 'path', 'outline', 'profile', 'thickness',
   'span', 'chord', 'tipChord', 'sweep', 'airfoil', 'thicknessRatio', 'controls', 'sections',
   'material', 'faces', 'repeat', 'mirror', 'solid', 'role', 'moves', 'mass', 'seen', 'detail',
 ];
@@ -36,6 +36,7 @@ export function modelToJson(model: Model): string {
     `"version": ${model.version}`,
     `"id": ${JSON.stringify(model.id)}`,
     `"source": { ${fields(model.source, SOURCE_KEYS)} }`,
+    ...(model.includes ? [`"includes": [\n${model.includes.map((v) => `    { ${fields(v, SOURCE_KEYS)} }`).join(',\n')}\n  ]`] : []),
     ...(model.placing ? [`"placing": { ${fields(model.placing, ['surface', 'stretch'])} }`] : []),
     ...(model.aircraft ? [`"aircraft": { ${fields(model.aircraft, AIRCRAFT_KEYS)} }`] : []),
     `"materials": {\n${Object.entries(model.materials).map(([name, m]) => `    ${JSON.stringify(name)}: { ${fields(m, MATERIAL_KEYS)} }`).join(',\n')}\n  }`,

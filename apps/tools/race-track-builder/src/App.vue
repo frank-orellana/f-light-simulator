@@ -1,25 +1,29 @@
 <script setup lang="ts">
 // The track builder (docs/RACING.md, "Track builder"): a map with its track, and panels to
 // change it. Every change is a core edit (editor/edits.ts) kept in a History for undo.
+import { checkTrack as checkCourse } from '@f-light/core/race/check';
+import { combine, separate, changeScope, onMap as permanent, localId } from './scopes';
+import { OBJECTS_VERSION, type MapObjects } from '@f-light/core/props';
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import { canSave, checkTrack, type TrackIssue } from '@f-light/core/editor/checks';
 import {
-  addGate, addSlot, addStep, duplicateGate, headingToNext, moveItems, pasteGate, snapToGrid, moveStep, newTrack, removeGate,
-  removeItems, removeSlot, removeStep, reverseStep, twoWayStep, setWaypoints, setSettings, updateGate, updateSlot, type GatePatch, type TrackSettings,
+  addGate, addObject, addSlot, addStep, duplicateGate, duplicateObject, headingToNext, moveItems, pasteGate, snapToGrid, moveStep, newTrack, removeGate,
+  removeItems, removeSlot, removeStep, reverseStep, twoWayStep, setWaypoints, setSettings, updateGate, updateObject, updateSlot, type GatePatch, type TrackSettings,
 } from '@f-light/core/editor/edits';
 import { History } from '@f-light/core/editor/history';
 import { testFromSlot, testFromStep, testTrackHash } from '@f-light/core/editor/testRun';
 import { trackToJson } from '@f-light/core/editor/trackJson';
 import type { GateKind, GateSide } from '@f-light/core/gates';
 import { insideField, type FieldMap } from '@f-light/core/map';
+import { findProp, PROPS, type MapObject } from '@f-light/core/props';
 import { MAPS } from '@f-light/core/maps';
 import type { Vec3 } from '@f-light/core/math';
-import { parseTrack, type RaceGate, type RaceTrack, type StartSlot } from '@f-light/core/race/track';
+import { parseTrackDraft, type RaceGate, type RaceTrack, type StartSlot } from '@f-light/core/race/track';
 import { AIRCRAFT, isFlyable } from '@f-light/core/aircraft';
 import { setLanguage, t } from './i18n';
 import { loadTerrain } from '@web/render/field';
 import { loadPlaceCatalog, resolveMap } from '@web/platform/places';
-import { createViewport, type GizmoMode, type Selection, type Viewport } from './viewport';
+import { createViewport, LAYERS, type GizmoMode, type Layer, type Layers, type Selection, type Viewport } from './viewport';
 
 setLanguage(null);
 const tb = computed(() => t.builder);
@@ -33,12 +37,45 @@ const cameraHeading = ref(0);
 let viewport: Viewport | undefined;
 let map: FieldMap | undefined;
 
-const tracks = ref<RaceTrack[]>([]);
+interface Entry { track: RaceTrack; token: string; draft: boolean; released: boolean; stale: boolean; live: RaceTrack | null }
+/** The course as the game has it, if it does. */
+const releasedOf = (entry?: Entry) => entry?.live ?? (entry?.released && !entry.draft ? entry.track : null);
+const stateOf = (entry?: Entry) => (!entry ? 'unsaved' : entry.stale ? 'conflict' : !entry.draft ? 'released' : entry.released ? 'changes' : 'draft');
+const entries = shallowRef<Entry[]>([]);
+const tracks = computed(() => entries.value.map((entry) => entry.track));
+const current = computed(() => mapOnly.value ? undefined : entries.value.find((entry) => entry.track.id === track.value.id));
 const edits = new History(newTrack('new', 'town'));
 const track = shallowRef<RaceTrack>(edits.value);
 /** The track as it is on disk; null: never saved (new or imported). */
 const saved = shallowRef<RaceTrack | null>(edits.value);
 const selection = ref<Selection | null>(null);
+/** What the view shows (viewport.ts, LAYERS), and which version of the place: only to look at. */
+const layers = ref<Layers>({ base: true, mapObjects: true, raceObjects: true, gates: true, line: true, waypoints: true });
+type Preview = 'race' | 'free' | 'released';
+const preview = ref<Preview>('race');
+const hiddenLayers = computed(() => LAYERS.filter((k) => !layers.value[k]).length);
+const inFree = (layer: Layer) => layer === 'base' || layer === 'mapObjects';
+const layerOf = (sel: Selection): Layer => (sel.type === 'object' ? (permanent(sel.id) ? 'mapObjects' : 'raceObjects') : 'gates');
+/** The released course, when it is on the map shown. */
+const releasedHere = computed(() => {
+  const live = releasedOf(current.value);
+  return live?.map === track.value.map ? live : null;
+});
+function setLayers(next: Layers) {
+  layers.value = next;
+  viewport?.setLayers(preview.value === 'free'
+    ? Object.fromEntries(LAYERS.map((k) => [k, inFree(k) && next[k]])) as Layers : next);
+}
+function setPreview(next: Preview) {
+  if (next === preview.value || (next === 'released' && !releasedHere.value)) return;
+  const from = preview.value;
+  preview.value = next;
+  if (next !== 'race') pick(null);
+  if (next === 'released') viewport?.setTrack(combine(releasedHere.value!, working.value.live));
+  else if (from === 'released') viewport?.setTrack(track.value);
+  if (next === 'free' || from === 'free') setLayers(layers.value);
+}
+
 /** Others picked along with the selection (Shift+click): they move, turn and go with it. */
 const others = ref<Selection[]>([]);
 const same = (a: Selection, b: Selection | null) => !!b && a.type === b.type && a.id === b.id;
@@ -61,28 +98,38 @@ const gate = computed<RaceGate | undefined>(() =>
   selection.value?.type === 'gate' ? track.value.gates.find((g) => g.id === selection.value!.id) : undefined);
 const slot = computed<StartSlot | undefined>(() =>
   selection.value?.type === 'slot' ? track.value.slots.find((s) => s.id === selection.value!.id) : undefined);
+const object = computed<MapObject | undefined>(() =>
+  selection.value?.type === 'object' ? track.value.scenery?.objects.find((o) => o.id === selection.value!.id) : undefined);
 const sideOptions = computed<GateSide[]>(() => (gate.value?.kind === 'pole' ? ['left', 'right'] : ['above', 'below']));
 const raceable = AIRCRAFT.filter((a) => isFlyable(a));
 
 /** Every change goes through here: kept for undo, drawn, checked. */
 function edit(next: RaceTrack) {
   if (next === track.value) return;
+  if (mapOnly.value && next.scenery === track.value.scenery) {
+    message.value = tb.value.props.needCourse;
+    return;
+  }
   show(edits.apply(next));
 }
+/** The gate, slot or object picked, in this track. */
+const itemIn = (t: RaceTrack, s: Selection) =>
+  (s.type === 'gate' ? t.gates : s.type === 'slot' ? t.slots : t.scenery?.objects ?? []).find((x) => x.id === s.id);
 function show(next: RaceTrack) {
+  setPreview('race'); // editing goes back to the course being edited
   track.value = next;
   viewport?.setTrack(next);
   canUndo.value = edits.canUndo;
   canRedo.value = edits.canRedo;
   // The selection may be gone (undo of an add, a delete).
-  const exists = (s: Selection) => (s.type === 'gate' ? next.gates : next.slots).some((x) => x.id === s.id);
+  const exists = (s: Selection) => !!itemIn(next, s);
   const sel = selection.value;
   const kept = others.value.filter(exists);
   if (sel && !exists(sel)) pick(kept.pop() ?? null, false, kept);
   else if (kept.length !== others.value.length) pick(sel, false, kept);
 }
 /**
- * Picks a gate or slot (null: none). add (Shift+click): picks it along with the others, or
+ * Picks a gate, slot or race-only object (null: none). add (Shift+click): picks it along with the others, or
  * leaves it out if it was picked; the last one picked gets the gizmos and the panel.
  */
 function pick(next: Selection | null, add = false, keep: Selection[] = []) {
@@ -93,6 +140,11 @@ function pick(next: Selection | null, add = false, keep: Selection[] = []) {
       rest = all.filter((s) => !same(s, next));
       next = rest.pop() ?? null;
     } else rest = all;
+  }
+  if (next) {
+    setPreview('race');
+    // What is picked is always shown.
+    if (!layers.value[layerOf(next)]) setLayers({ ...layers.value, [layerOf(next)]: true });
   }
   selection.value = next;
   others.value = next ? rest : [];
@@ -110,36 +162,51 @@ const redo = () => show(edits.redo());
 
 async function loadTracks() {
   const res = await fetch('/builder-api/tracks');
-  const list = (await res.json()) as unknown[];
-  tracks.value = list.flatMap((json) => {
-    try { return [parseTrack(json)]; } catch { return []; }
-  });
+  if (!res.ok) throw new Error(res.statusText);
+  entries.value = await res.json();
 }
 
 let catalog: Awaited<ReturnType<typeof loadPlaceCatalog>> = [];
 /** Maps a new track can go on: the hand-made ones and every place in the catalog. */
 const mapIds = ref<string[]>(MAPS.map((m) => m.id));
+interface MapEntry { paired: string | null; layer: MapObjects; live: MapObjects; token: string; draft: boolean; stale: boolean }
+const empty = { map: 'town', version: OBJECTS_VERSION, objects: [], roads: [] };
+const working = shallowRef<MapEntry>({ paired: null, layer: empty, live: empty, token: '', draft: false, stale: false });
+const mapOnly = ref(false);
+const placeOnMap = ref(false);
 async function useMap(id: string) {
-  if (map?.id === id) return;
+  const response = await fetch('/builder-api/tracks/map/' + encodeURIComponent(id));
+  if (!response.ok) throw new Error(tb.value.loadFailed);
+  const entry: MapEntry = await response.json();
   const resolved = await resolveMap(id, catalog);
-  map = await loadTerrain(resolved);
+  if (resolved.id !== id) throw new Error(tb.value.loadFailed);
+  const terrain = await loadTerrain(resolved);
+  working.value = entry;
+  placeOnMap.value = localStorage.getItem('builder.scope.' + id) === 'map';
+  // Permanent objects join the same gizmo history as gates. Roads stay on the base.
+  map = { ...terrain, objects: { ...entry.layer, objects: [] } };
   viewport?.setMap(map);
 }
 
 async function open(next: RaceTrack) {
-  if (dirty.value && !confirm(tb.value.leave)) return;
+  if (dirty.value && !confirm(tb.value.leave)) return false;
   pick(null);
+  setPreview('race');
+  await useMap(next.map);
+  mapOnly.value = false;
+  next = combine(next, working.value.layer);
   edits.reset(next);
   guideLeg.value = 0;
   saved.value = next;
-  await useMap(next.map);
   newMap.value = next.map; // a new track goes on this map unless another is picked
   show(next);
   const at = next.slots[0]?.position ?? next.gates[0]?.position ?? [0, 0, 0];
   viewport?.focus([at[0], viewport.groundAt(at[0], at[2]), at[2]], 90);
   const url = new URL(location.href);
+  url.searchParams.delete('map');
   url.searchParams.set('track', next.id);
   window.history.replaceState(null, '', url);
+  return true;
 }
 
 function onPickTrack(e: Event) {
@@ -159,6 +226,7 @@ function createTrack() {
   const id = newId.value.trim();
   if (!/^[a-z0-9][a-z0-9-]{0,62}$/.test(id)) return void (message.value = tb.value.newTrackId);
   if (tracks.value.some((x) => x.id === id)) return void (message.value = tb.value.idTaken);
+  if (dirty.value && !confirm(tb.value.leave)) return;
   (async () => {
     const otherMap = map?.id !== newMap.value;
     await useMap(newMap.value);
@@ -169,8 +237,9 @@ function createTrack() {
     const ahead: Vec3 = [at[0] + Math.sin(viewport!.facing()) * 40, at[1], at[2] + Math.cos(viewport!.facing()) * 40];
     const withGate = addGate(fresh, 'square', ahead, viewport!.facing()).track;
     saved.value = null;
-    edits.reset(withGate);
-    show(withGate);
+    mapOnly.value = false;
+    edits.reset(combine(withGate, working.value.layer));
+    show(edits.value);
     newId.value = '';
     message.value = '';
   })().catch(console.error);
@@ -178,19 +247,82 @@ function createTrack() {
 
 // ---- Saving ----
 
-async function save() {
-  if (!saveable.value) return void (message.value = tb.value.fixErrors);
+const save = () => persist(false);
+const pairedElsewhere = computed(() => working.value.paired && (mapOnly.value || working.value.paired !== track.value.id));
+const releaseTip = computed(() => pairedElsewhere.value ? tb.value.props.paired(working.value.paired!) : working.value.stale || current.value?.stale ? tb.value.conflict
+  : dirty.value ? tb.value.tips.save : current.value?.draft && !saveable.value ? tb.value.fixErrors : tb.value.tips.release);
+const reviewDialog = ref<HTMLDialogElement>();
+const reviewChecks = ref<{ id: string; blocked: string[]; warnings: number }[]>([]);
+function reviewRelease() {
+  if (!map || dirty.value || busy.value || pairedElsewhere.value || working.value.stale || current.value?.stale) return;
+  if (!working.value.draft && !current.value?.draft) return;
+  if (current.value?.draft && !saveable.value) return;
+  const field = { ...map, objects: working.value.layer };
+  const courses = new Map<string, RaceTrack>();
+  // Include every shipped course sharing a changed map. Other drafts remain private.
+  if (working.value.draft) for (const row of entries.value) {
+    const live = releasedOf(row);
+    if (live?.map === field.id) courses.set(live.id, live);
+  }
+  if (current.value?.draft) courses.set(current.value.track.id, current.value.track);
+  reviewChecks.value = [...courses.values()].map(course => {
+    const { problems } = checkCourse(course, field);
+    const blocked = problems.filter(p => p.level === 'error').map(p => p.gate ?? p.slot ?? course.id);
+    return { id: course.id, blocked: [...new Set(blocked)], warnings: problems.length - blocked.length };
+  });
+  reviewDialog.value?.showModal();
+}
+function reviewLink() {
+  const url = new URL(location.href);
+  if (!url.searchParams.has('review')) return;
+  url.searchParams.delete('review');
+  window.history.replaceState(null, '', url);
+  reviewRelease();
+}
+async function persist(release: boolean) {
+  if (busy.value || (!release && !dirty.value)) return;
+  const entry = current.value;
+  const snapshot = track.value;
+  const { course, scenery } = separate(snapshot, working.value.layer);
+  const includeMap = release ? working.value.draft : JSON.stringify(scenery) !== JSON.stringify(working.value.layer);
+  const includeCourse = !mapOnly.value && (release ? !!entry?.draft :
+    !entry || (includeMap && working.value.paired === snapshot.id) || trackToJson(course) !== trackToJson(entry.track));
+  if (includeMap && pairedElsewhere.value) {
+    message.value = tb.value.props.paired(working.value.paired!);
+    return;
+  }
+  if (release) {
+    if (dirty.value || (includeCourse && (!saveable.value || entry?.stale)) || working.value.stale) return;
+    if (!reviewDialog.value?.open || reviewChecks.value.some(row => row.blocked.length)) return;
+    reviewDialog.value.close();
+  }
   busy.value = true;
   message.value = tb.value.saving;
   try {
-    const res = await fetch(`/builder-api/tracks/${encodeURIComponent(track.value.id)}`, {
-      method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: trackToJson(track.value),
+    const res = await fetch('/builder-api/tracks/' + encodeURIComponent(snapshot.id), {
+      method: release ? 'POST' : 'PUT',
+      headers: { 'Content-Type': 'application/json', 'X-Track-Revision': entry?.token ?? 'new' },
+      body: JSON.stringify({ map: course.map, mapToken: working.value.token, includeMap, includeCourse,
+        reviewed: release && includeMap ? entries.value.filter(row => releasedOf(row)?.map === course.map)
+          .map(row => row.track.id + ':' + row.token).sort() : undefined,
+        course: !release && includeCourse ? JSON.parse(trackToJson(course)) : undefined,
+        scenery: !release && includeMap ? scenery : undefined }),
     });
-    const body = await res.json() as { saved?: string; new?: boolean; error?: string };
-    if (!res.ok) throw new Error(body.error ?? res.statusText);
-    saved.value = track.value;
-    message.value = body.new ? tb.value.savedNew(track.value.id) : tb.value.saved(track.value.id);
-    await loadTracks();
+    if (res.status === 422) throw new Error(tb.value.deliveryFailed);
+    if (res.status === 409) throw new Error(tb.value.conflict);
+    if (!res.ok) throw new Error(tb.value.invalidDraft);
+    const { token, map: after } = await res.json() as { token: string; map: MapEntry };
+    if (track.value.map === snapshot.map) working.value = after;
+    const updated = { track: course, token, draft: !release, released: release || !!entry?.released, stale: !!entry?.stale, live: release ? null : releasedOf(entry) };
+    if (includeCourse) entries.value = entry ? entries.value.map((row) => row === entry ? updated : row) : [...entries.value, updated];
+    if (track.value.id === snapshot.id && track.value.map === snapshot.map) {
+      saved.value = snapshot;
+      const url = new URL(location.href);
+      if (!mapOnly.value) url.searchParams.set('track', snapshot.id);
+      window.history.replaceState(null, '', url);
+    }
+    const name = includeCourse ? snapshot.id : snapshot.map;
+    message.value = release ? tb.value.released(name) : tb.value.saved(name);
   } catch (e) {
     message.value = tb.value.saveFailed(e instanceof Error ? e.message : String(e));
   } finally {
@@ -199,7 +331,7 @@ async function save() {
 }
 
 function exportJson() {
-  const blob = new Blob([trackToJson(track.value)], { type: 'application/json' });
+  const blob = new Blob([trackToJson(separate(track.value, working.value.layer).course)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = `${track.value.id}.json`;
@@ -211,9 +343,8 @@ async function importJson(e: Event) {
   const file = (e.target as HTMLInputElement).files?.[0];
   if (!file) return;
   try {
-    const next = parseTrack(JSON.parse(await file.text()));
-    await open(next);
-    saved.value = null; // not in the repo yet
+    const next = parseTrackDraft(JSON.parse(await file.text()));
+    if (await open(next)) saved.value = null; // not in the repo yet
   } catch (err) {
     message.value = tb.value.importFailed(err instanceof Error ? err.message : String(err));
   } finally {
@@ -234,7 +365,8 @@ watch(gameAddress, (v) => localStorage.setItem(GAME_KEY, v.trim()));
  */
 function testFly(from?: 'gate' | 'slot') {
   if (!saveable.value) return void (message.value = tb.value.testNeedsFix);
-  let run = track.value;
+  const { course, scenery } = separate(track.value, working.value.layer);
+  let run = course;
   if (from === 'slot' && slot.value) run = testFromSlot(run, slot.value.id);
   if (from === 'gate' && gate.value && viewport) {
     const step = run.sequence.findIndex((x) => x.gate === gate.value!.id);
@@ -247,7 +379,7 @@ function testFly(from?: 'gate' | 'slot') {
   } catch {
     return void (message.value = tb.value.tips.gameAddress);
   }
-  url.hash = testTrackHash(run, Date.now());
+  url.hash = testTrackHash({ ...run, testMap: scenery } as RaceTrack, Date.now());
   window.open(url.href, 'f-light-test')?.focus();
   message.value = tb.value.testOpened;
 }
@@ -328,7 +460,13 @@ function addStartSlot() {
 function duplicate() {
   const sel = selection.value;
   if (!sel) return;
-  if (sel.type === 'gate') {
+  if (sel.type === 'object') {
+    const o = object.value!;
+    const scale = typeof o.scale === 'object' ? o.scale[0] : o.scale ?? 1;
+    const step = (findProp(o.kind)?.footprint?.width ?? 2) * scale + 0.5;
+    const res = duplicateObject(track.value, sel.id, [Math.cos(o.heading) * step, 0, -Math.sin(o.heading) * step]);
+    finishObject(res, permanent(sel.id));
+  } else if (sel.type === 'gate') {
     const g = gate.value!;
     // Beside it, a gate's width and a bit to its right.
     const step = Math.max(2, g.width + 2);
@@ -347,14 +485,14 @@ function remove() {
   if (!sel) return;
   const group = others.value;
   pick(null);
-  if (group.length) edit(removeItems(track.value, [sel, ...group]));
+  if (group.length || sel.type === 'object') edit(removeItems(track.value, [sel, ...group]));
   else edit(sel.type === 'gate' ? removeGate(track.value, sel.id) : removeSlot(track.value, sel.id));
 }
 function focusSelection() {
-  const pose = gate.value ?? slot.value;
+  const pose = gate.value ?? object.value ?? slot.value;
   if (!pose || !viewport) return;
   const [x, , z] = pose.position;
-  viewport.focus([x, gate.value ? pose.position[1] : viewport.groundAt(x, z), z], 25);
+  viewport.focus([x, slot.value ? viewport.groundAt(x, z) : pose.position[1], z], 25);
 }
 function faceNext() {
   const g = gate.value;
@@ -412,6 +550,66 @@ function setSlotAxis(axis: 0 | 2, e: Event) {
   setSlot({ position });
 }
 
+// ---- Map and race objects ----
+
+function rememberScope(value: boolean) {
+  placeOnMap.value = value;
+  localStorage.setItem('builder.scope.' + track.value.map, value ? 'map' : 'race');
+}
+function finishObject(result: { track: RaceTrack; id: string }, shared: boolean) {
+  const { track: next, renamed } = changeScope(result.track, [result.id], shared, working.value.layer);
+  edit(next);
+  pick({ type: 'object', id: renamed.get(result.id) ?? result.id });
+}
+function switchScope(shared: boolean) {
+  if (!object.value || mapOnly.value) return;
+  const ids = [...others.value.filter(o => o.type === 'object').map(o => o.id), object.value.id];
+  const result = changeScope(track.value, ids, shared, working.value.layer);
+  rememberScope(shared);
+  edit(result.track);
+  const group = ids.map((id): Selection => ({ type: 'object', id: result.renamed.get(id) ?? id }));
+  pick(group.pop()!, false, group);
+}
+const visibleObjects = computed(() => track.value.scenery?.objects.filter(o => permanent(o.id) === placeOnMap.value));
+const objectKinds = PROPS.filter(kind => kind.placement === 'object');
+const objectKind = ref(objectKinds[0]?.id);
+function placeObject() {
+  if (!viewport || !objectKind.value || !working.value.token) return;
+  const res = addObject(track.value, objectKind.value, viewport.target(), viewport.facing());
+  finishObject(res, placeOnMap.value);
+}
+function setObject(patch: Partial<Omit<MapObject, 'id'>>) {
+  if (object.value) edit(updateObject(track.value, object.value.id, patch));
+}
+function moveObjectHere() {
+  if (viewport) setObject({ position: viewport.target(), heading: viewport.facing() });
+}
+function objectToGround() {
+  if (!object.value || !viewport) return;
+  const [x, , z] = object.value.position;
+  setObject({ position: [x, viewport.groundAt(x, z), z] });
+}
+function setObjectAxis(axis: 0 | 1 | 2, e: Event) {
+  const v = numberOf(e);
+  if (v === undefined || !object.value) return;
+  const position: Vec3 = [...object.value.position];
+  position[axis] = v;
+  setObject({ position });
+}
+/** Kinds that stretch have a scale for each axis; the others one for all three. */
+const stretches = computed(() => !!object.value && !!findProp(object.value.kind)?.stretch);
+const scales = computed<Vec3>(() => {
+  const s = object.value?.scale ?? 1;
+  return typeof s === 'number' ? [s, s, s] : s;
+});
+function setScale(axis: 0 | 1 | 2 | null, e: Event) {
+  const v = numberOf(e);
+  if (v === undefined || v <= 0) return void ((e.target as HTMLInputElement).value = String(scales.value[axis ?? 0]));
+  const next: Vec3 = axis === null ? [v, v, v] : [...scales.value];
+  if (axis !== null) next[axis] = v;
+  setObject({ scale: next[0] === next[1] && next[1] === next[2] ? next[0] : next });
+}
+
 // ---- Course and settings ----
 
 const stepLabel = (gateId: string) => {
@@ -441,13 +639,13 @@ function onDrag(sel: Selection, position: Vec3, heading: number, done: boolean) 
   const base = edits.value;
   let next: RaceTrack;
   const group = others.value;
-  if (group.length && viewport) {
+  if ((group.length || sel.type === 'object') && viewport) {
     // Several picked: they follow the dragged one, turning about it as it turns.
-    const from = sel.type === 'gate' ? base.gates.find((x) => x.id === sel.id) : base.slots.find((x) => x.id === sel.id);
+    const from = itemIn(base, sel);
     if (!from) return;
-    const at: Vec3 = sel.type === 'gate' ? from.position : [from.position[0], viewport.groundAt(from.position[0], from.position[2]), from.position[2]];
+    const at: Vec3 = sel.type !== 'slot' ? from.position : [from.position[0], viewport.groundAt(from.position[0], from.position[2]), from.position[2]];
     const [x, , z] = snap.value ? snapToGrid(position, GRID) : position;
-    const dy = sel.type === 'gate' ? position[1] - at[1] : 0;
+    const dy = sel.type !== 'slot' ? position[1] - at[1] : 0;
     next = moveItems(base, [sel, ...group], [x - at[0], Math.abs(dy) < 1e-6 ? 0 : dy, z - at[2]], heading - from.heading, at, viewport.groundAt);
   } else if (sel.type === 'gate') {
     const g = base.gates.find((x) => x.id === sel.id);
@@ -475,7 +673,7 @@ function onDrag(sel: Selection, position: Vec3, heading: number, done: boolean) 
 
 function onKey(e: KeyboardEvent) {
   const target = e.target as HTMLElement;
-  if (target.closest('input, select, textarea')) return;
+  if (reviewDialog.value?.open || target.closest('input, select, textarea')) return;
   const ctrl = e.ctrlKey || e.metaKey;
   if (ctrl && e.key.toLowerCase() === 'z' && !e.shiftKey) undo();
   else if (ctrl && (e.key.toLowerCase() === 'y' || (e.key.toLowerCase() === 'z' && e.shiftKey))) redo();
@@ -495,10 +693,15 @@ function onKey(e: KeyboardEvent) {
 }
 const beforeUnload = (e: BeforeUnloadEvent) => { if (dirty.value) e.preventDefault(); };
 
+const sceneryPanel = ref<HTMLElement>();
+/** This course in geodata's release catalogue, with the place it needs. */
+const locationHost = location.hostname;
+const catalogueUrl = computed(() => `http://${location.hostname}:8790/#/releases/${encodeURIComponent(mapOnly.value ? 'scenery:' + track.value.map : 'race:' + track.value.id)}`);
+
 onMounted(async () => {
   viewport = createViewport(canvas.value!, {
     heading: (degrees) => { cameraHeading.value = degrees; },
-    select: (next, add) => pick(next, add),
+    select: (next, add) => { if (preview.value === 'race') pick(next, add); }, // a preview is only looked at
     drag: onDrag,
     error: (m) => { message.value = m; },
   });
@@ -506,19 +709,39 @@ onMounted(async () => {
   window.addEventListener('beforeunload', beforeUnload);
   catalog = await loadPlaceCatalog().catch(() => []);
   mapIds.value = [...new Set([...MAPS.map((m) => m.id), ...catalog.map((p) => p.slug)])];
-  await loadTracks();
+  try {
+    await loadTracks();
+  } catch {
+    message.value = tb.value.loadFailed;
+    return;
+  }
   const params = new URL(location.href).searchParams;
   const wanted = params.get('track');
   // ?map=<place> (geodata's "New track here"): that map, ready for a new track on it.
   const onMap = params.get('map');
-  if (onMap && !wanted && mapIds.value.includes(onMap)) {
+  if (onMap && !wanted && !mapIds.value.includes(onMap)) {
+    message.value = tb.value.loadFailed;
+    return;
+  }
+  if (onMap && !wanted) {
     newMap.value = onMap;
     await useMap(onMap);
+    mapOnly.value = true;
+    placeOnMap.value = true;
+    const blank = { ...newTrack('new', onMap), gates: [], slots: [], sequence: [] };
+    edits.reset(combine(blank, working.value.layer));
+    saved.value = edits.value;
+    show(edits.value);
+    if (params.get('panel') === 'scenery') sceneryPanel.value?.scrollIntoView();
     viewport?.focus(newMapStart(), 90);
+    reviewLink();
     return;
   }
   const first = tracks.value.find((x) => x.id === wanted) ?? tracks.value[0];
   if (first) await open(first);
+  if (wanted === first?.id) reviewLink();
+  // ?panel=scenery (geodata's "Race scenery"): the race-only objects in sight.
+  if (params.get('panel') === 'scenery') sceneryPanel.value?.scrollIntoView();
 });
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKey);
@@ -529,16 +752,30 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="builder">
+    <dialog ref="reviewDialog" class="review" :title="tb.review.tip" aria-labelledby="review-heading">
+      <h2 id="review-heading" :title="tb.review.tip">{{ tb.review.title }}</h2>
+      <p v-if="working.draft" :title="tb.props.mapTip">{{ tb.props.confirmMap(track.map) }}</p>
+      <p v-if="current?.draft" :title="tb.tips.release">{{ tb.confirmRelease(track.id, track.map) }}</p>
+      <ul v-if="reviewChecks.length" :title="tb.review.checkTip">
+        <li v-for="row in reviewChecks" :key="row.id" :title="tb.review.checkTip" :class="{ dirty: row.blocked.length }">
+          {{ row.id }} · {{ row.blocked.length ? tb.review.blocked(row.blocked.join(', ')) : tb.review.checked(row.warnings) }}
+        </li>
+      </ul>
+      <button autofocus :title="tb.review.cancelTip" @click="reviewDialog?.close()">{{ tb.review.cancel }}</button>
+      <button class="primary" :title="tb.review.tip" :disabled="reviewChecks.some(row => row.blocked.length)" @click="persist(true)">{{ tb.review.apply }}</button>
+    </dialog>
     <header class="bar">
       <b class="title">{{ tb.title }}</b>
       <a href="?model" :title="tb.tips.models">{{ tb.models }}</a>
       <label class="group">
-        <span>{{ tb.track }}</span>
+        <span>{{ mapOnly ? track.map : tb.track }}</span>
         <select :value="track.id" :title="tb.tips.track" @change="onPickTrack">
           <option v-if="!tracks.some((x) => x.id === track.id)" :value="track.id">{{ track.id }}</option>
-          <option v-for="x in tracks" :key="x.id" :value="x.id">{{ x.id }} ({{ x.map }})</option>
+          <option v-for="row in entries" :key="row.track.id" :value="row.track.id" :title="tb.tips.track">{{ row.track.id }} ({{ row.track.map }}) · {{ tb.states[stateOf(row)] }}</option>
         </select>
       </label>
+      <span v-if="!mapOnly" class="state" :class="stateOf(current)" :title="tb.stateTips[stateOf(current)]">{{ tb.states[stateOf(current)] }}</span>
+      <a :href="catalogueUrl" target="_blank" :title="tb.catalogueTip">{{ tb.catalogue }} ↗</a>
       <span class="group">
         <button :disabled="!canUndo" :title="tb.tips.undo" @click="undo">↶ {{ tb.undo }}</button>
         <button :disabled="!canRedo" :title="tb.tips.redo" @click="redo">↷ {{ tb.redo }}</button>
@@ -548,22 +785,26 @@ onBeforeUnmount(() => {
         <button :aria-pressed="mode === 'turn'" :title="tb.tips.turn" @click="setMode('turn')">{{ tb.turn }} (E)</button>
         <button :aria-pressed="snap" :title="tb.tips.snap" @click="snap = !snap">{{ tb.snap }} (G)</button>
       </span>
-      <span class="group">
+      <span v-if="!mapOnly" class="group">
         <span>{{ tb.add }}:</span>
         <button v-for="k in KINDS" :key="k" :title="`${tb.tips.kinds[k]}. ${tb.tips.addHere}`" @click="add(k)">{{ tb.kinds[k] }}</button>
         <button :title="tb.tips.addSlot" @click="addStartSlot">{{ tb.addSlot }}</button>
       </span>
       <span class="spacer" />
+      <a v-if="working.draft" :title="pairedElsewhere ? releaseTip : working.stale ? tb.conflict : tb.props.mapTip" :href="pairedElsewhere ? '?track=' + working.paired : 'http://' + locationHost + ':8790/#/releases/scenery:' + track.map" target="_blank">{{ tb.props.mapDraft }}</a>
       <span v-if="dirty" class="dirty" :title="tb.tips.unsaved">{{ tb.unsaved }}</span>
-      <button :title="tb.tips.testFly" @click="testFly()">▶ {{ tb.testFly }}</button>
-      <button :title="tb.tips.exportJson" @click="exportJson">{{ tb.exportJson }}</button>
+      <button v-if="!mapOnly" :title="tb.tips.testFly" @click="testFly()">▶ {{ tb.testFly }}</button>
+      <button v-if="!mapOnly" :title="tb.tips.exportJson" @click="exportJson">{{ tb.exportJson }}</button>
       <button :title="tb.tips.importJson" @click="importInput?.click()">{{ tb.importJson }}</button>
       <input ref="importInput" type="file" accept=".json,application/json" hidden @change="importJson">
-      <button class="primary" :disabled="busy || !dirty" :title="saveable ? tb.tips.save : tb.fixErrors" @click="save">{{ tb.save }}</button>
+      <button class="primary" :disabled="busy || !dirty" :title="tb.tips.save" @click="save">{{ tb.save }}</button>
+      <span v-if="current?.draft || working.draft" :title="releaseTip">
+        <button :disabled="busy || dirty || !!pairedElsewhere || working.stale || (current?.draft && (!saveable || current.stale))" :title="releaseTip" @click="reviewRelease">{{ tb.release }}</button>
+      </span>
     </header>
 
     <aside class="left">
-      <section>
+      <section v-if="!mapOnly">
         <h2>{{ tb.course }}</h2>
         <ol class="steps">
           <li
@@ -585,7 +826,7 @@ onBeforeUnmount(() => {
           </li>
         </ol>
       </section>
-      <section>
+      <section v-if="!mapOnly">
         <h2>{{ tb.waypoints }}</h2>
         <label>
           {{ tb.guideLeg }}
@@ -612,7 +853,7 @@ onBeforeUnmount(() => {
           </div>
         </div>
       </section>
-      <section>
+      <section v-if="!mapOnly">
         <h2>{{ tb.slots }}</h2>
         <ul class="steps">
           <li v-for="s in track.slots" :key="s.id" :class="{ on: isPicked('slot', s.id) }">
@@ -620,7 +861,28 @@ onBeforeUnmount(() => {
           </li>
         </ul>
       </section>
-      <section>
+      <section ref="sceneryPanel">
+        <h2 :title="tb.props.scope">{{ tb.props.title }}</h2>
+        <p class="hint">{{ tb.props.scope }}</p>
+        <label :title="tb.props.scope">{{ tb.props.visibility }}
+          <select :value="placeOnMap ? 'map' : 'race'" :disabled="mapOnly" :title="tb.props.scope" @change="rememberScope(selectValue($event) === 'map')">
+            <option value="race" :title="tb.props.raceTip">{{ tb.props.race }}</option>
+            <option value="map" :title="tb.props.mapTip">{{ tb.props.map }}</option>
+          </select>
+        </label>
+        <label :title="tb.props.choose">{{ tb.props.model }}
+          <select v-model="objectKind">
+            <option v-for="kind in objectKinds" :key="kind.id" :value="kind.id">{{ kind.id }}</option>
+          </select>
+        </label>
+        <button :title="tb.props.addTip" :disabled="!objectKind" @click="placeObject">{{ tb.props.add }}</button>
+        <ul class="steps">
+          <li v-for="obj in visibleObjects" :key="obj.id" :class="{ on: isPicked('object', obj.id) }">
+            <button class="link" :title="tb.props.pick" @click="pick({ type: 'object', id: obj.id }, $event.shiftKey); if (!$event.shiftKey) focusSelection()">{{ localId(obj.id) }} · {{ obj.kind }}</button>
+          </li>
+        </ul>
+      </section>
+      <section v-if="!mapOnly">
         <h2>{{ tb.settings }}</h2>
         <label :title="tb.tips.settings.layout">{{ tb.settingFields.layout }}
           <select :value="track.layout" @change="setSetting('layout', selectValue($event) as RaceTrack['layout'])">
@@ -672,7 +934,7 @@ onBeforeUnmount(() => {
           </button>
         </div>
       </section>
-      <section>
+      <section v-if="!mapOnly">
         <h2>{{ tb.testing }}</h2>
         <label :title="tb.tips.gameAddress">{{ tb.gameAddress }}<input v-model.lazy="gameAddress" spellcheck="false"></label>
       </section>
@@ -688,6 +950,25 @@ onBeforeUnmount(() => {
 
     <main class="view">
       <canvas ref="canvas" />
+      <div class="look">
+        <label v-if="!mapOnly" :title="tb.preview.tip">{{ tb.preview.title }}
+          <select :value="preview" @change="setPreview(selectValue($event) as Preview)">
+            <option value="race">{{ tb.preview.race }}</option>
+            <option value="free">{{ tb.preview.free }}</option>
+            <option value="released" :disabled="!releasedHere">{{ releasedHere ? tb.preview.released : tb.preview.noReleased }}</option>
+          </select>
+        </label>
+        <p v-if="preview !== 'race'" class="hint">{{ preview === 'free' ? tb.preview.freeTip : tb.preview.releasedTip }}</p>
+        <details>
+          <summary :title="tb.layers.tip">{{ tb.layers.title }}<template v-if="hiddenLayers"> · {{ tb.layers.hidden(hiddenLayers) }}</template></summary>
+          <label v-for="k in mapOnly ? LAYERS.filter(inFree) : LAYERS" :key="k" class="check" :title="preview === 'free' && !inFree(k) ? tb.layers.notInFree : tb.layers.tips[k]">
+            <input type="checkbox" :checked="layers[k] && (preview !== 'free' || inFree(k))" :disabled="preview === 'free' && !inFree(k)"
+              @change="setLayers({ ...layers, [k]: ($event.target as HTMLInputElement).checked })">
+            {{ tb.layers.names[k] }}
+          </label>
+          <p class="hint">{{ tb.layers.tip }}</p>
+        </details>
+      </div>
       <div class="compass" role="img" :aria-label="tb.cameraHeading(cameraHeading)" :title="tb.cameraHeading(cameraHeading)">
         <div class="compass-dial" aria-hidden="true">
           <div class="compass-needle" :style="{ transform: 'rotate(' + -cameraHeading + 'deg)' }">
@@ -767,9 +1048,45 @@ onBeforeUnmount(() => {
           <button class="danger" :title="tb.tips.remove" @click="remove">{{ tb.remove }}</button>
         </div>
       </section>
+      <section v-else-if="object">
+        <h2>{{ tb.object(localId(object.id)) }}</h2>
+        <p class="hint">{{ permanent(object.id) ? tb.props.mapTip : tb.props.raceTip }}</p>
+        <label :title="tb.props.transfer">{{ tb.props.visibility }}
+          <select :value="permanent(object.id) ? 'map' : 'race'" :disabled="mapOnly" :title="tb.props.transfer" @change="switchScope(selectValue($event) === 'map')">
+            <option value="race" :title="tb.props.raceTip">{{ tb.props.race }}</option>
+            <option value="map" :title="tb.props.mapTip">{{ tb.props.map }}</option>
+          </select>
+        </label>
+        <label :title="tb.props.kindTip">{{ tb.fields.kind }}
+          <select :value="object.kind" @change="setObject({ kind: selectValue($event), scale: undefined })">
+            <option v-for="kind in objectKinds" :key="kind.id" :value="kind.id">{{ kind.id }}</option>
+          </select>
+        </label>
+        <div class="xyz">
+          <label :title="tb.tips.fields.x">{{ tb.fields.x }}<input type="number" step="0.5" :value="round(object.position[0])" @change="setObjectAxis(0, $event)"></label>
+          <label :title="tb.props.yTip">{{ tb.fields.y }}<input type="number" step="0.5" :value="round(object.position[1])" @change="setObjectAxis(1, $event)"></label>
+          <label :title="tb.tips.fields.z">{{ tb.fields.z }}<input type="number" step="0.5" :value="round(object.position[2])" @change="setObjectAxis(2, $event)"></label>
+        </div>
+        <div class="xyz">
+          <label :title="tb.props.headingTip">{{ tb.fields.heading }}<input type="number" step="15" :value="round(object.heading * DEG, 1)" @change="setObject({ heading: (numberOf($event) ?? 0) / DEG })"></label>
+          <label :title="tb.props.pitchTip">{{ tb.fields.pitch }}<input type="number" step="5" :value="round((object.pitch ?? 0) * DEG, 1)" @change="setObject({ pitch: (numberOf($event) ?? 0) / DEG })"></label>
+          <label :title="tb.props.rollTip">{{ tb.fields.roll }}<input type="number" step="5" :value="round((object.roll ?? 0) * DEG, 1)" @change="setObject({ roll: (numberOf($event) ?? 0) / DEG })"></label>
+        </div>
+        <div v-if="stretches" class="xyz">
+          <label v-for="(name, axis) in tb.props.scaleAxes" :key="axis" :title="tb.props.stretchTip">{{ name }}<input type="number" min="0.1" step="0.1" :value="round(scales[axis])" @change="setScale(axis as 0 | 1 | 2, $event)"></label>
+        </div>
+        <label v-else :title="tb.props.scaleTip">{{ tb.props.scale }}<input type="number" min="0.1" step="0.1" :value="round(scales[0])" @change="setScale(null, $event)"></label>
+        <div class="buttons">
+          <button :title="tb.props.groundTip" @click="objectToGround">{{ tb.toGround }}</button>
+          <button :title="tb.props.moveTip" @click="moveObjectHere">{{ tb.props.move }}</button>
+          <button :title="tb.tips.focus" @click="focusSelection">{{ tb.focus }} (F)</button>
+          <button :title="tb.props.duplicateTip" @click="duplicate">{{ tb.duplicate }}</button>
+          <button class="danger" :title="tb.props.removeTip" @click="remove">{{ tb.remove }}</button>
+        </div>
+      </section>
       <p v-else class="hint">{{ tb.nothingPicked }}</p>
 
-      <section>
+      <section v-if="!mapOnly">
         <h2>{{ tb.checks }}</h2>
         <p v-if="!issues.length" class="hint">{{ tb.allGood }}</p>
         <ul class="issues">

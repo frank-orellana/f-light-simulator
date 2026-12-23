@@ -4,6 +4,8 @@
 import { computed } from 'vue';
 import type { ControlName } from '@f-light/core/input';
 
+defineOptions({ live: true }); // follows every frame, as it should (dev/renderGuard.ts)
+
 /** value: the control's reading, -1..1 (power 0..1). */
 const props = defineProps<{ name: ControlName; value: number }>();
 

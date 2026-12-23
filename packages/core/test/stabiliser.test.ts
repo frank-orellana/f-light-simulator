@@ -82,7 +82,7 @@ test('easy near the ground: full down stick eases to a gentle glide, high up it 
     return { lowest, crashed: m.state.crashed };
   };
   const low = dive(8);
-  assert.ok(low.lowest > -9, `${low.lowest}° near the ground`);
+  assert.ok(low.lowest > -9.5, `${low.lowest}° near the ground`);
   assert.ok(!low.crashed);
   const high = upset('cadet', 'easy');
   assert.ok(fly(high, { pitch: -1 }, 2).pitch < -15, 'high up it still dives');

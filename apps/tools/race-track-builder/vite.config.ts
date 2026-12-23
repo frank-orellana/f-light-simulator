@@ -4,12 +4,15 @@ import vue from '@vitejs/plugin-vue';
 import { placesDevPath } from '../../web/placesProxy.ts';
 import { allowDevice } from 'web-dev-dashboard/guard';
 import { modelsApi } from './modelsApi.ts';
-import { listTracks, saveTrack, TRACK_ID } from './trackFiles.ts';
+import { BUILD_TARGETS } from '@f-light/core/place';
+import { deliveryPlan, readSource } from '../delivery.ts';
+import { trackStore } from '../trackLibrary.ts';
+import { mapEntry, MAP_ID } from '../mapLibrary.ts';
+import { library, changeProject, TRACK_ID } from './trackFiles.ts';
 
 const repoRoot = fileURLToPath(new URL('../../..', import.meta.url));
 const web = fileURLToPath(new URL('../../web', import.meta.url));
-const tracksDir = fileURLToPath(new URL('../../../packages/core/src/data/tracks/', import.meta.url));
-const registry = fileURLToPath(new URL('../../../packages/core/src/race/tracks.ts', import.meta.url));
+const store = trackStore(repoRoot);
 
 /** It writes track files, and is open to the LAN: only this PC and paired devices (guard.ts). */
 const pairedOnly = (): Plugin => {
@@ -19,11 +22,7 @@ const pairedOnly = (): Plugin => {
   return { name: 'paired-only', configureServer: guard, configurePreviewServer: guard };
 };
 
-/**
- * The builder's local server (dev only): GET /builder-api/tracks lists the track files as
- * they are on disk; PUT /builder-api/tracks/<id> writes one (the builder has checked it) and
- * lists a new one in the game, ready to commit.
- */
+/** Dev-only library. PUT saves a draft. POST promotes the exact reviewed draft. */
 const tracksApi = (): Plugin => ({
   name: 'tracks-api',
   apply: 'serve',
@@ -36,17 +35,33 @@ const tracksApi = (): Plugin => ({
       };
       try {
         const id = decodeURIComponent((req.url ?? '/').replace(/^\//, '').split('?')[0]);
-        if (req.method === 'GET' && !id) {
-          return send(200, listTracks(tracksDir));
+        if (req.method === 'GET' && id.startsWith('map/') && MAP_ID.test(id.slice(4))) {
+          return send(200, mapEntry(repoRoot, id.slice(4)));
         }
-        if (req.method === 'PUT' && TRACK_ID.test(id)) {
+        if (req.method === 'GET' && !id) {
+          return send(200, library(store));
+        }
+        if ((req.method === 'PUT' || req.method === 'POST') && TRACK_ID.test(id)) {
+          const token = req.headers['x-track-revision'];
+          if (typeof token !== 'string') return send(409, { error: 'conflict' });
+          req.setEncoding('utf8');
           let body = '';
-          req.on('data', (chunk: Buffer) => { body += chunk.toString('utf8'); });
+          req.on('data', (chunk: string) => { if (body.length <= 2000000) body += chunk; });
           req.on('end', () => {
             try {
-              send(200, saveTrack(tracksDir, registry, id, body));
+              if (body.length > 2000000) return send(413, { error: 'size' });
+              send(200, changeProject(repoRoot, id, token, JSON.parse(body), req.method === 'POST', () => {
+                try {
+                  const { source, index } = readSource(repoRoot);
+                  for (const target of BUILD_TARGETS) deliveryPlan(index, source, target);
+                } catch (error) {
+                  console.error(error);
+                  throw new Error('delivery');
+                }
+              }));
             } catch (e) {
-              send(400, { error: e instanceof Error && e.message === 'id' ? 'id' : String(e) });
+              const code = e instanceof Error ? e.message : '';
+              send(code === 'conflict' ? 409 : code === 'delivery' ? 422 : 400, { error: String(e) });
             }
           });
           return;

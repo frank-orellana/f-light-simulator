@@ -8,6 +8,7 @@ export const store = reactive({
   places: [] as PlaceRow[],
   builderVersion: 0,
   gameUp: false,
+  builderUp: false,
   sources: [] as Source[],
   build: null as BuildJob | null,
   batch: null as BatchJob | null,
@@ -43,7 +44,9 @@ export async function loadSources(): Promise<void> {
 }
 
 export async function checkGame(): Promise<void> {
-  store.gameUp = (await api.game().catch(() => ({ up: false }))).up;
+  const { up, builderUp } = await api.game().catch(() => ({ up: false, builderUp: false }));
+  store.gameUp = up;
+  store.builderUp = builderUp;
 }
 
 /** Polls the running build and batch until both stop, then reloads the list. */
@@ -80,6 +83,9 @@ export function startedBatch(job: BatchJob): void {
   store.batch = job;
   poll();
 }
+
+/** The track builder (apps/tools/race-track-builder): a track, or a place ready for a new one; panel=scenery opens at its race-only objects. */
+export const builderUrl = (at: { track: string; panel?: 'scenery' } | { map: string; panel?: 'scenery' }) => `http://localhost:5180/?${new URLSearchParams(at)}`;
 
 /** The game's 3D preview of a built place (apps/web, dev only). */
 export const previewUrl = (slug: string) => `http://localhost:5173/?preview=${encodeURIComponent(slug)}`;

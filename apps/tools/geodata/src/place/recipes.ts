@@ -57,7 +57,9 @@ const MA_FEATURES = {
   landCoverSourceId: 'us-ma-ccap-2016',
   forest: MA_FOREST,
   // Open water, palustrine and estuarine aquatic beds; 0 (no data) is the sea beyond the coast.
+  // Tries USGS NHD surveyed outlines first and falls back to NOAA C-CAP when NHD is unavailable.
   water: [0, 21, 22, 23],
+  waterSource: 'usgs-nhd' as const,
   buildingReach: 2500,
   treeReach: 1000,
   waterReach: 2500,
@@ -74,7 +76,12 @@ const MA_IMAGERY: PlaceRecipe['imagery'] = {
   ],
 };
 
-const MA_VINTAGE = { 'us-ma-massgis-ortho-2025': '2025', 'us-ma-massgis-structures': 'current', 'us-ma-ccap-2016': '2016' };
+const MA_VINTAGE = {
+  'us-ma-massgis-ortho-2025': '2025',
+  'us-ma-massgis-structures': 'current',
+  'us-ma-ccap-2016': '2016',
+  'us-usgs-nhd': 'current',
+};
 
 /** Any airport: its buildings within 300 m of a runway's centre line, no trees by the runways. */
 const nearRunways = (runways: RunwayAxes[], within: number, past: number) => (x: number, z: number) =>
@@ -256,14 +263,15 @@ export function regionalDefaultsFor(
   }
   if (cc === 'US' || (st && !cc)) {
     return {
-      label: 'US NAIP imagery + ESA WorldCover 10 m trees & water',
+      label: 'US NAIP imagery + USGS NHD water + ESA WorldCover 10 m trees',
       imagery: US_NAIP_IMAGERY,
       features: (runways) => ({
         ...ESA_WORLDCOVER_FEATURES,
+        waterSource: 'usgs-nhd',
         airport: nearRunways(runways, 300, 0),
         treeless: nearRunways(runways, 110, 300),
       }),
-      vintage: { 'world-esa-worldcover': '2021' },
+      vintage: { 'world-esa-worldcover': '2021', 'us-usgs-nhd': 'current' },
     };
   }
   if (cc) {

@@ -40,19 +40,20 @@ function rename(e: Event) {
 </script>
 
 <template>
-  <section>
+  <section @keydown.esc="opened = null">
     <h2>{{ tm.materials }}</h2>
     <ul class="steps">
       <li v-for="(m, name) in model.materials" :key="name" :class="{ on: opened === name }">
-        <button class="link" :aria-expanded="opened === name" @click="opened = opened === name ? null : String(name)">
+        <button class="link" :aria-expanded="opened === name" :title="tm.tips.openMaterial" @click="opened = opened === name ? null : String(name)">
           <i class="swatch" :style="{ background: m.colour }" />{{ name }}
         </button>
       </li>
     </ul>
-    <div v-if="look && opened !== null" class="look">
-      <label>{{ tm.look.name }}<input :value="opened" spellcheck="false" @change="rename"></label>
-      <label>{{ tm.look.colour }}<input type="color" :value="look.colour" @input="emit('preview', patched({ colour: valueOf($event) }))" @change="emit('change', patched({ colour: valueOf($event) }))"></label>
-      <label v-for="(base, k) in SHARES" :key="k">{{ tm.look[k] }}: {{ look[k] ?? base }}
+    <div v-if="look && opened !== null" class="material">
+      <div class="head"><b>{{ opened }}</b><button :title="tm.tips.closeMaterial" :aria-label="tm.tips.closeMaterial" @click="opened = null">✕</button></div>
+      <label :title="tm.tips.look.name">{{ tm.look.name }}<input :value="opened" spellcheck="false" @change="rename"></label>
+      <label :title="tm.tips.look.colour">{{ tm.look.colour }}<input type="color" :value="look.colour" @input="emit('preview', patched({ colour: valueOf($event) }))" @change="emit('change', patched({ colour: valueOf($event) }))"></label>
+      <label v-for="(base, k) in SHARES" :key="k" :title="tm.tips.look[k]">{{ tm.look[k] }}: {{ look[k] ?? base }}
         <input type="range" min="0" max="1" step="0.05" :value="look[k] ?? base" @input="emit('preview', share(k, $event))" @change="emit('change', share(k, $event))">
       </label>
       <label class="check" :title="tm.tips.bothSides"><input type="checkbox" :checked="look.bothSides" @change="emit('change', patched({ bothSides: ($event.target as HTMLInputElement).checked || undefined }))">{{ tm.look.bothSides }}</label>
@@ -62,19 +63,20 @@ function rename(e: Event) {
           <option v-for="f in surfaces" :key="f" :value="f">{{ f }}</option>
         </select>
       </label>
-      <label v-if="look.texture">{{ tm.look.textureSize }}
+      <label v-if="look.texture" :title="tm.tips.look.textureSize">{{ tm.look.textureSize }}
         <input type="number" min="0.01" step="0.1" :value="look.texture.size" @change="emit('change', patched({ texture: { file: look.texture.file, size: Number(valueOf($event)) } }))">
       </label>
       <button class="danger" :disabled="used.has(opened)" :title="tm.tips.removeMaterial" @click="emit('change', removeMaterial(model, opened))">{{ tb.remove }}</button>
     </div>
-    <button @click="add">+ {{ tm.addMaterial }}</button>
+    <button :title="tm.tips.addMaterial" @click="add">+ {{ tm.addMaterial }}</button>
   </section>
 </template>
 
 <style scoped src="./panels.css"></style>
 <style scoped>
 .swatch { display: inline-block; width: 14px; height: 14px; margin-right: 6px; border-radius: 4px; border: 1px solid #0006; vertical-align: -3px; }
-.look { margin: 6px 0; padding: 6px; border: 1px solid #2c3d4e; border-radius: 6px; }
+.material { margin: 6px 0; padding: 6px; border: 1px solid #2c3d4e; border-radius: 6px; }
+.head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
 .steps { margin-bottom: 6px; }
 input[type='color'] { width: 100%; height: 28px; padding: 2px; box-sizing: border-box; }
 input[type='range'] { padding: 0; }

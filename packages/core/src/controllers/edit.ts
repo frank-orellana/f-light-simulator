@@ -4,6 +4,7 @@ import {
   slug, validateDb, type ChannelFact, type ControllerDb, type ControllerModel, type Connection, type KnownInput, type KnownIssue,
   type KnownLayout, type ValidateOptions,
 } from './db.ts';
+import { coversMatch } from './merge.ts';
 
 export const RECORD_KINDS = ['model', 'input', 'connection', 'layout', 'issue'] as const;
 export type RecordKind = typeof RECORD_KINDS[number];
@@ -87,17 +88,36 @@ export function seedOfModel(seed: ControllerDb, modelId: string): ControllerDb {
   };
 }
 
-/** What a seed import writes: records that are new, or that the seed wrote and nobody since. */
+/** The seed's models that were merged into another one here (merge.ts): gone, with every layout of
+ *  theirs on some other model. */
+function mergedAway(current: ControllerDb, seed: ControllerDb): Set<string> {
+  const out = new Set<string>();
+  for (const m of seed.models) {
+    if (current.models.some((x) => x.id === m.id)) continue;
+    const layouts = seedOfModel(seed, m.id).layouts;
+    if (layouts.length && layouts.every((l) => current.layouts.some((x) => coversMatch(x.match, l.match)))) out.add(m.id);
+  }
+  return out;
+}
+
+/** What a seed import writes: records that are new, or that the seed wrote and nobody since. A
+ *  model merged into another is not brought back. */
 export function seedImport(current: ControllerDb, seed: ControllerDb): { db: ControllerDb; written: Entry[]; kept: number } {
   const written: Entry[] = [];
   let kept = 0;
   const next = { ...current } as ControllerDb;
+  const merged = mergedAway(current, seed);
   for (const kind of RECORD_KINDS) {
     const list = [...listOf(next, kind)];
     for (const r of listOf(seed, kind)) {
+      if (kind !== 'issue' && merged.has(modelIdOf(seed, { kind, value: r }) ?? '')) { kept++; continue; }
       const i = list.findIndex((x) => x.id === r.id);
       if (i >= 0 && !seedMayReplace(list[i])) { kept++; continue; }
       const value = { ...r, editedBy: 'seed' as const };
+      if (kind === 'issue' && (value as KnownIssue).modelIds.some((m) => merged.has(m))) {
+        if (i >= 0) { kept++; continue; } // it names the model merged into
+        (value as KnownIssue).modelIds = (value as KnownIssue).modelIds.filter((m) => !merged.has(m));
+      }
       if (i >= 0) list[i] = value; else list.push(value);
       written.push({ kind, value });
     }
@@ -145,4 +165,27 @@ export function mapChannel(channels: readonly ChannelFact[], fact: ChannelFact):
   const replaced = [...new Set(channels.filter(loses).map((c) => c.input))];
   const kept = channels.filter((c) => !loses(c) && !(c.input === fact.input && (c.hat ?? '') === way));
   return { channels: [...kept, fact], replaced };
+}
+
+/** first, with the models of second that it does not have (their inputs, connections, layouts
+ *  and issues): a local server's shipped controllers over the ones built into the game. A model
+ *  whose layouts first has on another one (merged into it there) is left out. */
+export function withModelsOf(first: ControllerDb, second: ControllerDb): ControllerDb {
+  const had = new Set(first.models.map((m) => m.id));
+  const mergedInto = (id: string) => {
+    const { layouts } = seedOfModel(second, id);
+    return layouts.length > 0 && layouts.every((l) => first.layouts.some((x) => coversMatch(x.match, l.match)));
+  };
+  const added = second.models.filter((m) => !had.has(m.id) && !mergedInto(m.id));
+  const ids = new Set(added.map((m) => m.id));
+  const connections = second.connections.filter((c) => ids.has(c.modelId));
+  const connectionIds = new Set(connections.map((c) => c.id));
+  const issueIds = new Set(first.issues.map((i) => i.id));
+  return {
+    models: [...first.models, ...added],
+    inputs: [...first.inputs, ...second.inputs.filter((i) => ids.has(i.modelId))],
+    connections: [...first.connections, ...connections],
+    layouts: [...first.layouts, ...second.layouts.filter((l) => connectionIds.has(l.connectionId))],
+    issues: [...first.issues, ...second.issues.filter((i) => !issueIds.has(i.id) && i.modelIds.some((m) => ids.has(m)))],
+  };
 }

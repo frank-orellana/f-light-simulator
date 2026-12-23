@@ -5,6 +5,8 @@ import { controls, status } from '../live';
 import FlapsGauge from './FlapsGauge.vue';
 import { flightRows } from './flightRows';
 
+defineOptions({ live: true }); // follows every frame, as it should (dev/renderGuard.ts)
+
 const props = defineProps<{ osd: OsdSettings }>();
 const rows = computed(() => flightRows(props.osd, status, controls));
 </script>

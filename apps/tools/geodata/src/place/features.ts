@@ -12,6 +12,7 @@ import { join } from 'node:path';
 import { fixSampler, type SceneryFix } from './sceneryFixes.ts';
 import sharp from 'sharp';
 import { EsaWorldCoverSampler } from './esaWorldCover.ts';
+import { fetchNhdWater, USGS_NHD_SOURCE_ID, type NhdPageFetcher } from './usgsNhd.ts';
 import {
   buildingCover, encodeTreeFile, geoToLocal, localToGeo, random, TREE_SPECIES, type BuildingRow, type GeoPoint, type TreeRecord,
 } from './simCore.ts';
@@ -36,6 +37,8 @@ export interface FeatureRecipe {
   landCoverSourceId: string;
   forest: Record<number, Stand>;
   water: number[];
+  /** Optional vector water provider tried before land-cover water (falls back to landCoverSourceId on error). */
+  waterSource?: 'usgs-nhd';
   /** Buildings are fetched this far from the origin (square measure), trees this far, water this far. */
   buildingReach: number;
   treeReach: number;
@@ -308,14 +311,50 @@ export function dropSmallPatches(wet: Uint8Array, n: number, minCells: number, s
 }
 
 /** Water over the whole flying area: rows of 5 m cells from the south, as runs of columns. */
-async function water(ctx: FeatureContext, s: FeatureRecipe, esa?: EsaWorldCoverSampler) {
+export async function buildWater(
+  ctx: FeatureContext,
+  s: FeatureRecipe,
+  esa?: EsaWorldCoverSampler,
+  fetchNhd?: NhdPageFetcher,
+): Promise<{ waterSourceId: string }> {
   const CELL = 5, reach = s.waterReach, n = 2 * reach / CELL;
-  const classAt = await classSampler(ctx, s, reach, 2000, esa);
-  const classes = new Set(s.water);
   const middle = (i: number) => -reach + (i + 0.5) * CELL;
-  const wet = new Uint8Array(n * n);
-  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) if (classes.has(classAt(middle(i), middle(j)))) wet[j * n + i] = 1;
-  if (esa) dropSmallPatches(wet, n, MIN_AIRPORT_WATER / CELL ** 2, (i, j) => s.airport(middle(i), middle(j)));
+  let wet: Uint8Array = new Uint8Array(n * n);
+  let waterSourceId = s.landCoverSourceId;
+  let usedNhd = false;
+
+  if (s.waterSource === 'usgs-nhd') {
+    try {
+      const nhd = await fetchNhdWater(ctx.slug, ctx.origin, reach, CELL, fetchNhd);
+      wet = nhd.wet;
+      waterSourceId = USGS_NHD_SOURCE_ID;
+      usedNhd = true;
+      // NHD covers surveyed inland/estuarine water; keep open sea (class 0) from land cover on coasts.
+      if (s.water.includes(0)) {
+        try {
+          const classAt = await classSampler(ctx, s, reach, 2000, esa);
+          for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+            if (classAt(middle(i), middle(j)) === 0) wet[j * n + i] = 1;
+          }
+        } catch (err) {
+          console.warn(`${ctx.slug}: coastal sea check skipped (${err instanceof Error ? err.message : String(err)})`);
+        }
+      }
+      console.log(`${ctx.slug}: USGS NHD water (${nhd.polygons} polygons)`);
+    } catch (err) {
+      console.warn(
+        `${ctx.slug}: USGS NHD water failed (${err instanceof Error ? err.message : String(err)}); falling back to ${s.landCoverSourceId}`,
+      );
+    }
+  }
+
+  if (!usedNhd) {
+    const classAt = await classSampler(ctx, s, reach, 2000, esa);
+    const classes = new Set(s.water);
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) if (classes.has(classAt(middle(i), middle(j)))) wet[j * n + i] = 1;
+    if (esa) dropSmallPatches(wet, n, MIN_AIRPORT_WATER / CELL ** 2, (i, j) => s.airport(middle(i), middle(j)));
+  }
+
   // Explicit water survives the airport noise filter, even for a single wet cell.
   if (ctx.fixes?.some(f => f.kind === 'water' || f.kind === 'dry')) {
     const sample = fixSampler(ctx.fixes, 'water', 'dry');
@@ -338,7 +377,8 @@ async function water(ctx: FeatureContext, s: FeatureRecipe, esa?: EsaWorldCoverS
   }
   mkdirSync(ctx.outDir, { recursive: true });
   writeFileSync(join(ctx.outDir, FEATURE_FILES.water), JSON.stringify({ cell: CELL, reach, rows }) + '\n');
-  console.log(`${ctx.slug}: water ${(cells * CELL * CELL / 1e6).toFixed(2)} km², ${(JSON.stringify(rows).length / 1024).toFixed(0)} KB`);
+  console.log(`${ctx.slug}: water (${waterSourceId}) ${(cells * CELL * CELL / 1e6).toFixed(2)} km², ${(JSON.stringify(rows).length / 1024).toFixed(0)} KB`);
+  return { waterSourceId };
 }
 
 /** Writes buildings.json (when footprints configured), trees.bin and water.json into ctx.outDir. */
@@ -346,5 +386,5 @@ export async function buildFeatures(ctx: FeatureContext, s: FeatureRecipe) {
   const built = s.footprints ? await buildings(ctx, s) : [];
   const esa = s.landCoverKind === 'esa-worldcover' ? new EsaWorldCoverSampler() : undefined;
   await trees(ctx, s, esa, built);
-  await water(ctx, s, esa);
+  return buildWater(ctx, s, esa);
 }

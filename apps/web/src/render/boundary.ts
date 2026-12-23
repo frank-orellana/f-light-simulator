@@ -4,7 +4,7 @@
 // post-processing pass.
 import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial';
 import { Constants } from '@babylonjs/core/Engines/constants';
-import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { Vector2, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { Scene } from '@babylonjs/core/scene';
@@ -37,6 +37,7 @@ uniform vec3 aircraft;
 uniform vec3 haze;
 uniform float height;
 uniform float near;
+uniform vec2 fogRange;
 
 // 1 on a grid line every 'every' metres, as wide as about a pixel at this distance.
 float grid(vec2 p, float every, float width) {
@@ -48,7 +49,11 @@ void main() {
   float fade = 1.0 - smoothstep(height * 0.4, height, vWorld.y);
   // The wall's own horizontal measure: whichever of x and z runs along it.
   vec2 along = vec2(abs(vSide.x) > abs(vSide.y) ? vWorld.z : vWorld.x, vWorld.y);
-  float width = 0.15 + distance(eye, vWorld) * 0.0015;
+  // Long sides of the perimeter can cross the far clip plane. Fade them into the
+  // same fog as the ground before they are clipped, leaving the nearby grid intact.
+  float range = distance(eye, vWorld);
+  fade *= 1.0 - smoothstep(fogRange.x, fogRange.y, range);
+  float width = 0.15 + range * 0.0015;
   float close = 1.0 - smoothstep(near * 0.15, near, distance(aircraft, vWorld));
   float lines = grid(along, 10.0, width) * close;
   float alpha = (0.32 + 0.25 * close + 0.55 * lines) * fade;
@@ -80,7 +85,7 @@ export function createBoundary(scene: Scene, haze: Vector3): Boundary {
 
   const material = new ShaderMaterial('boundary', scene, { vertexSource: vertex, fragmentSource: fragment }, {
     attributes: ['position'],
-    uniforms: ['world', 'viewProjection', 'eye', 'aircraft', 'haze', 'height', 'near'],
+    uniforms: ['world', 'viewProjection', 'eye', 'aircraft', 'haze', 'height', 'near', 'fogRange'],
     needAlphaBlending: true,
   });
   material.backFaceCulling = false; // seen from inside and out
@@ -93,6 +98,7 @@ export function createBoundary(scene: Scene, haze: Vector3): Boundary {
   material.setVector3('haze', haze);
   material.setFloat('height', HEIGHT);
   material.setFloat('near', NEAR);
+  material.setVector2('fogRange', new Vector2(scene.fogStart, scene.fogEnd));
   const aircraft = new Vector3(), relative = new Vector3();
   // Positions in the shader are relative to the floating origin (scene.ts): these too.
   material.onBindObservable.add(() => {

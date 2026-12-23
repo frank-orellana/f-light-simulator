@@ -20,6 +20,7 @@ import type { Vec3 } from '@f-light/core/math';
 import type { SceneryDetail } from '@f-light/core/settings';
 import type { PartCallout, TrainingMarker } from '@f-light/core/training';
 import { createNeon } from './neon';
+import { createPartTag } from './partTag';
 
 const GATE_POOL = 12;
 const ZONE_POOL = 4;
@@ -27,6 +28,8 @@ const VOLUME_POOL = 2;
 const PATH_POOL = 24;
 const GUIDE_POOL = 2;
 const ORB_POOL = 1;
+/** A label's height on its aircraft part, as an angle in VR (its words about 1.5°), rad; and as a share of a flat screen's height. */
+const TAG_VR = 0.045, TAG_FLAT = 0.05;
 
 interface QualitySpec {
   gateTess: number;
@@ -73,9 +76,10 @@ export const HIGHLIGHTED_PARTS = new Set(Object.values(CALLOUT_PARTS).flat());
 export interface TrainingVisuals {
   /**
    * Updates all pooled 3D markers and optional aircraft control-surface glow/pointer. vr: the
-   * bloom runs on the flat screen's camera only, so in VR the gates wear a halo instead.
+   * bloom runs on the flat screen's camera only, so in VR the gates wear a halo instead. tag:
+   * words on the callout's part, in place of its arrows ('': none); vrEye: the head in VR, world m.
    */
-  update(markers: readonly TrainingMarker[], callout: PartCallout | null, dt: number, vr?: boolean): void;
+  update(markers: readonly TrainingMarker[], callout: PartCallout | null, dt: number, tag?: string, vrEye?: Vector3 | null): void;
   /** Restores any glowing aircraft meshes to their original material before rebuilding the aircraft. */
   clearHighlight(): void;
   dispose(): void;
@@ -407,6 +411,12 @@ export function createTrainingVisuals(
     return node;
   });
 
+  const tagLabel = createPartTag(scene, root, calloutArrows.length);
+  const tagPoints: Vector3[] = [];
+  const halves = [new Vector3(), new Vector3()];
+  /** The fin and rudder: from behind they would cut through the elevator's words, if lower. */
+  let fins: AbstractMesh[] = [];
+
   const highlighted = new Map<AbstractMesh, Material | null>();
   let highlightedKind: PartCallout | null = null;
 
@@ -416,6 +426,7 @@ export function createTrainingVisuals(
     }
     highlighted.clear();
     highlightedKind = null;
+    fins = [];
   }
 
   function syncPartGlow(callout: PartCallout | null) {
@@ -446,6 +457,7 @@ export function createTrainingVisuals(
           mesh.material = partGlowMat;
         }
         highlightedKind = callout;
+        if (callout === 'elevator') fins = plane.getChildMeshes(false).filter((m) => CALLOUT_PARTS.rudder.includes(m.name));
       }
     }
     if (highlighted.size > 0) {
@@ -456,10 +468,47 @@ export function createTrainingVisuals(
 
   let time = 0;
 
-  function updateCallout(callout: PartCallout | null) {
+  /** The words over the glowing parts, a line to each. */
+  function updateTag(text: string, vrEye: Vector3 | null) {
+    tagPoints.length = 0;
+    let top = -Infinity;
+    if (text) {
+      for (const mesh of highlighted.keys()) {
+        if (tagPoints.length >= calloutArrows.length) break;
+        const info = mesh.getBoundingInfo();
+        info.update(mesh.computeWorldMatrix(true));
+        tagPoints.push(info.boundingBox.centerWorld);
+        top = Math.max(top, info.boundingBox.maximumWorld.y);
+      }
+      // One part across the tail, the elevator: a line to each half, its middle is behind the fin.
+      if (highlightedKind === 'elevator' && tagPoints.length === 1) {
+        const [mesh] = highlighted.keys();
+        const middle = tagPoints[0], reach = mesh.getBoundingInfo().boundingSphere.radiusWorld * 0.55;
+        plane.getDirectionToRef(Vector3.RightReadOnly, halves[0]);
+        halves[0].scaleInPlace(reach);
+        middle.subtractToRef(halves[0], halves[1]);
+        halves[0].addInPlace(middle);
+        tagPoints.length = 0;
+        tagPoints.push(...halves);
+      }
+      for (const fin of fins) {
+        const info = fin.getBoundingInfo();
+        info.update(fin.computeWorldMatrix(true));
+        top = Math.max(top, info.boundingBox.maximumWorld.y);
+      }
+      if (!tagPoints.length) { // a model without that part: over the aircraft
+        tagPoints.push(plane.position);
+        top = plane.position.y;
+      }
+    }
+    tagLabel.update(text, tagPoints, top, vrEye ?? camera.globalPosition, vrEye ? TAG_VR : TAG_FLAT * 2 * Math.tan(camera.fov / 2));
+  }
+
+  function updateCallout(callout: PartCallout | null, tag: string, vrEye: Vector3 | null) {
     syncPartGlow(callout);
+    updateTag(tag, vrEye);
     const aircraft = look();
-    if (!callout || !aircraft) {
+    if (!callout || !aircraft || tag) {
       calloutArrows[0].setEnabled(false);
       calloutArrows[1].setEnabled(false);
       return;
@@ -513,10 +562,10 @@ export function createTrainingVisuals(
     }
   }
 
-  function update(markers: readonly TrainingMarker[], callout: PartCallout | null, dt: number, vr = false) {
-    const haloed = vr || !glowLayer;
+  function update(markers: readonly TrainingMarker[], callout: PartCallout | null, dt: number, tag = '', vrEye: Vector3 | null = null) {
+    const haloed = !!vrEye || !glowLayer;
     time += dt;
-    updateCallout(callout);
+    updateCallout(callout, tag, vrEye);
     let gi = 0, zi = 0, vi = 0, pi = 0, gui = 0, oi = 0;
 
     for (let i = 0; i < markers.length; i++) {
@@ -645,6 +694,7 @@ export function createTrainingVisuals(
     clearHighlight,
     dispose() {
       clearHighlight();
+      tagLabel.dispose();
       kit.dispose();
       root.dispose(false, false);
       for (const m of materials) m.dispose();
