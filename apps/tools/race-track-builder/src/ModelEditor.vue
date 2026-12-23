@@ -12,7 +12,7 @@ import { measureAirplane } from '@f-light/core/model/aircraft';
 import { trianglesOf, type Pieces } from '@f-light/core/model/mesh';
 import { filesOf, MODEL_CATEGORIES, MODEL_THEMES, ModelError, parseModel, type Model, type ModelCategory, type ModelPlacing, type ModelTheme } from '@f-light/core/model/model';
 import { MODEL_ID, modelToJson } from '@f-light/core/model/modelJson';
-import { modelBounds } from '@f-light/core/model/solids';
+import { modelBounds, solidBoxes } from '@f-light/core/model/solids';
 import { setLanguage, t } from './i18n';
 import { modelName } from './i18n/modelNames';
 import ImportPanel from './ImportPanel.vue';
@@ -77,6 +77,9 @@ const size = computed(() => {
 
 /** The pilot's eye is where the cockpit's origin is. */
 const hasSeat = computed(() => rows.value.some((r) => r.part.role === 'cockpit'));
+
+/** What can be hit; an aircraft's file has none, its contacts are in its flight data. */
+const hasSolids = computed(() => solidBoxes(model.value).length > 0);
 
 /** What the aircraft measures, or what it still needs. */
 const flight = computed(() => {
@@ -418,7 +421,7 @@ onBeforeUnmount(() => {
         <button v-if="others.length" :title="tm.tips.addModel" @click="browsing = 'add'">{{ tm.addModel }}</button>
       </span>
       <span class="group" role="group">
-        <button :aria-pressed="options.solids" :title="tm.tips.solids" @click="setOption({ solids: !options.solids })">{{ tm.solids }}</button>
+        <button :aria-pressed="options.solids" :disabled="!hasSolids" :title="hasSolids ? tm.tips.solids : model.aircraft ? tm.tips.solidsAircraft : tm.tips.solidsNone" @click="setOption({ solids: !options.solids })">{{ tm.solids }}</button>
         <button :aria-pressed="options.detail === 'low'" :title="tm.tips.low" @click="setOption({ detail: options.detail === 'low' ? 'high' : 'low' })">{{ tm.low }}</button>
         <button :aria-pressed="options.person" :title="tm.tips.person" @click="setOption({ person: !options.person })">{{ tm.person }}</button>
         <select v-model="besideId" :title="tm.tips.beside" :aria-label="tm.tips.beside">

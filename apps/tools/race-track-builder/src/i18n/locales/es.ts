@@ -478,6 +478,8 @@ export const es: typeof en = {
       resize: 'Arrastra los tiradores para cambiar el tamaño de la parte elegida; lo redondo sigue redondo, y un grupo cambia entero (R)',
       snap: 'Mover de 5 en 5 cm, girar de 5 en 5°, tamaño por décimas (G)',
       solids: 'Mostrar las cajas con las que se puede chocar',
+      solidsNone: 'Ninguna parte es sólida: todo atraviesa este modelo',
+      solidsAircraft: 'Una aeronave no tiene cajas sólidas: dónde tocan sus ruedas, alas y hélices sale de sus datos de vuelo',
       low: 'Mostrar la versión simple que se dibuja de lejos',
       moves: 'Gira con este control del ala que está en su lado: el alerón de un modelo de fuera. Esa ala puede no verla nadie',
       bothSides: 'Para modelos de fuera hechos de láminas finas que desaparecen por detrás',

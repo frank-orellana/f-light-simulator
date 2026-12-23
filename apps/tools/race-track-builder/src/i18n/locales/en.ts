@@ -478,6 +478,8 @@ export const en = {
       resize: 'Drag the handles to resize the picked part; round parts stay round, and a group is resized as a whole (R)',
       snap: 'Move by 5 cm, turn by 5°, resize by tenths (G)',
       solids: 'Show the boxes that can be hit',
+      solidsNone: 'No part is marked solid: everything passes through this model',
+      solidsAircraft: 'An aircraft has no solid boxes: where its wheels, wings and propellers touch comes from its flight data',
       low: 'Show the plain version drawn far away',
       moves: 'It turns with this control of the wing part on its side: an outside model\'s aileron. That wing can be seen by nobody',
       bothSides: 'For outside models made of thin sheets that vanish from behind',
