@@ -25,6 +25,7 @@ history.
 | Thin out | core `treeShown(index, share)` | Far from both the camera and the aircraft only: low 30 %, medium 55 %, high 100 % of trees, by index. Near (300 m low, 500 m medium) every tree is drawn. |
 | Place | `render/vegetation.ts` `plantTrees` | Per tree one of five models (by species), a `Matrix.Compose` on `heightAt` with random turn, lean and width; leaf colour by species and place, summer and autumn kept per instance. |
 | Draw | `render/vegetation.ts` `planter` | Near clusters, crossed billboards, impostors (below). Thin instances in tiles of 125, 250 and 500 m. |
+| Near trees | `tiles.ts` `closeUp` | Made only round the camera and the aircraft, dropped behind. Every tile's meshes share the model's GPU buffers (`shared`). For the whole forest, with copies, they crashed phones (2026-12-23). |
 | Cull | `field.ts` `update` | Tiles past their level's reach from both the camera and the aircraft are disabled; levels hand over with a dither fade. |
 | Season | `Field.setSeason` | Swaps the instance colour buffer (summer, autumn). |
 | Shadows | `sceneryShade.ts` | Only the billboards cast (alpha tested), into two maps round the camera, 300 m and 1250 m (coarser), each drawn once and kept until the camera has moved 60 or 125 m or the trees change. A third, to 3 km, has the buildings only (on Ultra the trees too). The streamed world's trees cast on High and Ultra, from two crossed quads per kind cut from the impostor (`createWorldTreeCasters`). |

@@ -2,8 +2,11 @@
 // vegetation.ts): each tile is one draw call, a camera skips the tiles out of its sight and
 // those beyond reach.
 import '@babylonjs/core/Meshes/thinInstanceMesh';
+import { Buffer, VertexBuffer } from '@babylonjs/core/Buffers/buffer';
+import type { DataArray } from '@babylonjs/core/types';
 import type { Matrix } from '@babylonjs/core/Maths/math.vector';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
+import { Geometry } from '@babylonjs/core/Meshes/geometry';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 
 /** Side of the tiles of houses and the old trees, in metres. */
@@ -18,22 +21,51 @@ export function levelDistance(mesh: AbstractMesh, x: number, z: number) {
   return Math.sqrt(dx * dx + dz * dz);
 }
 
-/** Copies of mesh at each transform, drawn in one call. */
-export function instances(mesh: Mesh, transforms: readonly Matrix[]) {
+function packed(transforms: readonly Matrix[]) {
   const buffer = new Float32Array(transforms.length * 16);
   transforms.forEach((m, i) => m.copyToArray(buffer, i * 16));
+  return buffer;
+}
+
+/** Copies of mesh at each transform, drawn in one call. */
+export function instances(mesh: Mesh, transforms: readonly Matrix[] | Float32Array) {
+  const buffer = transforms instanceof Float32Array ? transforms : packed(transforms);
   // Setting the matrix buffer also computes the tile bounds across all instances.
   mesh.thinInstanceSetBuffer('matrix', buffer, 16, true);
 }
 
 /**
- * A mesh with the same material and a copy of the geometry (instances are kept in the geometry:
+ * A geometry of its own on the same buffers in the GPU, freed with the last that uses them.
+ * With copies (Geometry.copy), a big forest's tiles took 110,000 buffers and crashed phones.
+ */
+function shared(source: Geometry, name: string) {
+  const scene = source.getScene(), engine = scene.getEngine(), geometry = new Geometry(name, scene);
+  for (const kind of source.getVerticesDataKinds()) {
+    const from = source.getVertexBuffer(kind)!, data = from.getBuffer()!;
+    data.references++;
+    const buffer = new Buffer(engine, data, false, from.byteStride, false, false, true);
+    // For the bounds, and to make the buffer again if the browser loses the GPU's memory.
+    (buffer as unknown as { _data: DataArray | null })._data = from.getData();
+    geometry.setVerticesBuffer(new VertexBuffer(engine, buffer, kind, {
+      useBytes: true, stride: from.byteStride, offset: from.byteOffset, size: from.getSize(), type: from.type, normalized: from.normalized,
+      takeBufferOwnership: true,
+    }), source.getTotalVertices());
+  }
+  const indices = source.getIndexBuffer()!;
+  indices.references++;
+  geometry.setIndexBuffer(indices, source.getTotalVertices(), source.getTotalIndices(), indices.is32Bits);
+  (geometry as unknown as { _indices: unknown })._indices = source.getIndices(); // the same: setIndexBuffer forgets them
+  return geometry;
+}
+
+/**
+ * A mesh with the same material and geometry (its own object: instances are kept in it, and
  * shared, every tile would draw the last's). Not Mesh.clone: it walks every property there is,
  * some 5 ms a tile on a phone, seconds for a map's trees.
  */
 function copyOf(source: Mesh, name: string) {
   const mesh = new Mesh(name, source.getScene());
-  source.geometry!.copy(name).applyToMesh(mesh);
+  shared(source.geometry!, name).applyToMesh(mesh);
   mesh.material = source.material;
   mesh.sideOrientation = source.sideOrientation;
   mesh.hasVertexAlpha = source.hasVertexAlpha;
@@ -84,3 +116,94 @@ export function tiled(source: Mesh, reach: number, side = TILE, colour = 'color'
     },
   };
 }
+
+/** Close-up tiles (closeUp) are made this far before they show, m, and dropped this far past it. */
+const AHEAD = 125, BEHIND = 250;
+
+/**
+ * Tiles of what is only drawn close to the camera or the aircraft, made as either comes near and
+ * dropped behind: made for a whole map, they were nine tenths of its forest's memory, nearly all
+ * of it never drawn. sources: per kind, the meshes of one copy.
+ */
+export function closeUp(sources: readonly (readonly Mesh[])[], reach: number, side: number, colour: string) {
+  interface Group { sources: readonly Mesh[]; matrices: Matrix[] | Float32Array; looks: (number[] | Float32Array)[]; meshes: Mesh[] }
+  interface Tile { key: string; x: number; z: number; groups: Map<number, Group> }
+  const tiles = new Map<string, Tile>(), live = new Set<Tile>();
+  const templates = [...new Set(sources.flat())];
+  // Never drawn, only copied: the scene need not go through them.
+  for (const mesh of templates) mesh.getScene().removeMesh(mesh);
+  let waiting: { tile: Tile; group: Group }[] = [], look = 0;
+  function make({ key }: Tile, group: Group) {
+    if (!(group.matrices instanceof Float32Array)) {
+      group.matrices = packed(group.matrices);
+      group.looks = group.looks.map((l) => new Float32Array(l));
+    }
+    for (const source of group.sources) {
+      const mesh = copyOf(source, `${source.name}@${key}`);
+      instances(mesh, group.matrices);
+      mesh.addLODLevel(reach + side * 0.71, null);
+      mesh.thinInstanceSetBuffer(colour, group.looks[look] as Float32Array, 4, true);
+      group.meshes.push(mesh);
+    }
+    return group.meshes;
+  }
+  return {
+    materials: [...new Set(templates.map((m) => m.material!))],
+    /** How far the meshes are drawn, m. */
+    reach,
+    add(x: number, z: number, kind: number, matrix: Matrix, ...looks: number[][]) {
+      const i = Math.floor(x / side), j = Math.floor(z / side), key = `${i},${j}`;
+      let tile = tiles.get(key);
+      if (!tile) tiles.set(key, tile = { key, x: (i + 0.5) * side, z: (j + 0.5) * side, groups: new Map() });
+      let group = tile.groups.get(kind);
+      if (!group) tile.groups.set(kind, group = { sources: sources[kind], matrices: [], looks: looks.map(() => []), meshes: [] });
+      (group.matrices as Matrix[]).push(matrix);
+      looks.forEach((c, n) => (group.looks[n] as number[]).push(c[0], c[1], c[2], c[3]));
+    },
+    /** With the camera and the aircraft here: makes the tiles that show, drops those far behind, and lists those to make next. */
+    move(places: readonly { x: number; z: number }[]) {
+      const made: Mesh[] = [], gone: Mesh[] = [], next: { tile: Tile; group: Group; away: number }[] = [];
+      for (const tile of tiles.values()) {
+        const away = Math.min(...places.map((p) => Math.hypot(Math.max(0, Math.abs(p.x - tile.x) - side / 2), Math.max(0, Math.abs(p.z - tile.z) - side / 2))));
+        if (away > reach + BEHIND) {
+          if (!live.delete(tile)) continue;
+          for (const group of tile.groups.values()) {
+            for (const mesh of group.meshes) mesh.dispose();
+            gone.push(...group.meshes);
+            group.meshes = [];
+          }
+        } else if (away <= reach + AHEAD) {
+          live.add(tile);
+          for (const group of tile.groups.values()) {
+            if (group.meshes.length) continue;
+            if (away <= reach + 20) made.push(...make(tile, group));
+            else next.push({ tile, group, away });
+          }
+        }
+      }
+      waiting = next.sort((a, b) => b.away - a.away);
+      return { made, gone };
+    },
+    /** Makes the nearest of the listed ones. */
+    makeNext(): Mesh[] {
+      const next = waiting.pop();
+      return next ? make(next.tile, next.group) : [];
+    },
+    /** Shows look i (season). */
+    show(i: number) {
+      look = i;
+      for (const tile of live) {
+        for (const { meshes, looks } of tile.groups.values()) for (const mesh of meshes) mesh.thinInstanceSetBuffer(colour, looks[i] as Float32Array, 4, true);
+      }
+    },
+    /** Not the materials. */
+    dispose() {
+      for (const tile of live) for (const { meshes } of tile.groups.values()) for (const mesh of meshes) mesh.dispose();
+      for (const mesh of templates) mesh.dispose();
+      live.clear();
+      tiles.clear();
+      waiting = [];
+    },
+  };
+}
+export type CloseUp = ReturnType<typeof closeUp>;

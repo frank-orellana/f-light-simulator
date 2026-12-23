@@ -43,7 +43,7 @@ import { TREE_KINDS, treeLook, treeRandom, treeShape, type TreeKind, type TreeSp
 import type { Season, SceneryDetail } from '@f-light/core/settings';
 import { fadeWithDistance } from './distanceFade';
 import { treeFolder } from '../dev/treeSet';
-import { tiled } from './tiles';
+import { closeUp, tiled, type CloseUp } from './tiles';
 
 /** The kinds of tree, in the order of the pictures (trees.py). */
 export const KINDS = TREE_KINDS;
@@ -878,8 +878,10 @@ export function treeMeshes(scene: Scene, trees: Trees, quads = trees.info.sides,
 }
 
 export interface Planted {
-  /** Every tile's mesh cameras draw, all levels. */
+  /** Every tile's mesh cameras draw, all levels but the near trees. */
   meshes: Mesh[];
+  /** The near trees, made round the camera and the aircraft only (field.ts); none on Low. */
+  closeUp?: CloseUp;
   /**
    * The billboards' tiles, a mesh per kind, that cast the scenery's shadows: drawn only into its
    * maps (sceneryShade.ts shows them meanwhile), so never enabled, nor in a camera's candidates.
@@ -906,8 +908,8 @@ export function planter(scene: Scene, trees: Trees, scenery: SceneryDetail, reac
   fadeWithDistance(meshes.merged.material!, end1 * (1 - BAND), end1, ...end0 ? [end0 * (1 - BAND), end0] : []);
   fadeWithDistance(meshes.impostor.material!, reach * (1 - BAND), reach, end1 * (1 - BAND), end1);
   // Per level, per kind: the meshes of its trees.
+  const close = end0 ? closeUp(meshes.trunks.map((t, k) => [t, meshes.clusters[k], ...core ? [meshes.cores[k]] : []]), end0, SIDES[0], 'tint') : undefined;
   const levels: { sources: Mesh[][]; end: number; side: number }[] = [
-    ...end0 ? [{ sources: meshes.trunks.map((t, k) => [t, meshes.clusters[k], ...core ? [meshes.cores[k]] : []]), end: end0, side: SIDES[0] }] : [],
     { sources: meshes.billboards.map(() => [meshes.merged]), end: end1, side: SIDES[1] },
     { sources: meshes.billboards.map(() => [meshes.impostor]), end: reach, side: SIDES[2] },
     // The shadows' (Planted.casters).
@@ -931,6 +933,7 @@ export function planter(scene: Scene, trees: Trees, scenery: SceneryDetail, reac
     add(x: number, z: number, matrix: Matrix, nearOnly: boolean, kind: number, ...looks: number[][]) {
       const tiles = nearOnly ? near : far, tinted = looks.map((c) => [c[0], c[1], c[2], kind]);
       for (const { sources } of levels) for (const source of sources[kind]) tiles.get(source)!.add(x, z, matrix, ...tinted);
+      close?.add(x, z, kind, matrix, ...tinted);
     },
     /** Makes the tiles one at a time, yielding each mesh. Left halfway, the materials go too. */
     *build(): Generator<Mesh, Planted> {
@@ -947,15 +950,23 @@ export function planter(scene: Scene, trees: Trees, scenery: SceneryDetail, reac
         whole = true;
       } finally {
         for (const source of far.keys()) source.dispose(false, !whole); // whole: the tiles use the materials
+        if (!whole && close) {
+          close.dispose();
+          for (const m of close.materials) m.dispose(true, true);
+        }
       }
       const seen = (p: { source: Mesh }) => !casting.has(p.source);
       const parts = [...farParts, ...nearParts].filter(seen);
       return {
         meshes: parts.flatMap((p) => p.meshes),
+        closeUp: close,
         casters: [...farParts, ...nearParts].filter((p) => !seen(p)).flatMap((p) => p.meshes),
         near: nearParts.filter(seen).flatMap((p) => p.meshes),
         reach: new Map(parts.flatMap((p) => p.meshes.map((m) => [m, ends.get(p.source)!] as const))),
-        show: (look) => { for (const p of parts) p.show(look); },
+        show: (look) => {
+          for (const p of parts) p.show(look);
+          close?.show(look);
+        },
       };
     },
   };
