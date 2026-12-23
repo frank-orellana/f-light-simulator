@@ -8,7 +8,9 @@
 import { existsSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { BUILD_TARGETS } from '../packages/core/src/place.ts';
-import { bundledIndex, bundlePlan, isBuildTarget, placeFolder } from '../packages/core/src/placeBundles.ts';
+import { deliveryPlan, releasedContent } from '../apps/tools/delivery.ts';
+import { payloadPath } from '../packages/core/src/delivery.ts';
+import { isBuildTarget, placeFolder } from '../packages/core/src/placeBundles.ts';
 import type { PlaceIndex } from '../packages/core/src/place.ts';
 
 const args = process.argv.slice(2);
@@ -36,22 +38,35 @@ if (!existsSync(indexPath)) {
   process.exit(1);
 }
 const index = JSON.parse(readFileSync(indexPath, 'utf8')) as PlaceIndex;
-const plan = bundlePlan(index, target);
+const source = releasedContent(root, index);
+const { plan, selected, delivery } = deliveryPlan(index, source, target);
+const places = index.places.filter(p => selected.has('place:' + p.slug));
+const left = index.places.filter(p => !places.includes(p));
+console.log('Bundled content: ' + delivery.files.filter(p => p.bundled).map(p => p.key).join(', '));
+if (plan.inferred.length) console.log('Required by dependencies: ' + plan.inferred.map(p => p.key).join(', '));
 const mb = (b: number) => (b / 1024 / 1024).toFixed(1);
-console.log(`${target}: ${plan.places.length} places, ${mb(plan.bytes)} of ${mb(plan.budget)} MB`
-  + (plan.places.length ? ` (${plan.places.map((p) => p.slug).join(', ')})` : ''));
-if (plan.left.length) console.log(`  online only in this build: ${plan.left.map((p) => p.slug).join(', ')}`);
+console.log(`${target}: ${places.length} places, ${mb(plan.bytes)} of ${mb(plan.budget)} MB`
+  + (places.length ? ` (${places.map((p) => p.slug).join(', ')})` : ''));
+if (left.length) console.log(`  online only in this build: ${left.map((p) => p.slug).join(', ')}`);
 if (plan.problems.length) {
   for (const p of plan.problems) console.error(`  ${p}`);
   process.exit(1);
 }
 if (dist) {
+  // Refuse a mismatched or stale build before removing any place files.
+  const actual = JSON.parse(readFileSync(join(dist, 'content/index.json'), 'utf8'));
+  if (JSON.stringify(actual) !== JSON.stringify(delivery)) throw new Error('Rebuild the game for ' + target);
+  for (const file of delivery.files) {
+    const path = payloadPath(file);
+    const body = existsSync(join(dist, path)) ? readFileSync(join(dist, path), 'utf8') : undefined;
+    if (body !== (file.bundled ? source.files.get(path) : undefined)) throw new Error('Wrong payload: ' + file.key);
+  }
   const builtPlaces = realpathSync(placesDir);
   if (builtPlaces === realpathSync(sourcePlaces)) throw new Error('--dist must point to a build, not the source places');
-  const removals = plan.left.map((p) => join(builtPlaces, placeFolder(p))).filter(existsSync);
+  const removals = left.map((p) => join(builtPlaces, placeFolder(p))).filter(existsSync);
   for (const folder of removals) {
     if (dirname(realpathSync(folder)) !== builtPlaces) throw new Error('Place folder is outside the build: ' + folder);
   }
   for (const folder of removals) rmSync(folder, { recursive: true, force: true });
-  writeFileSync(indexPath, JSON.stringify(bundledIndex(index, target), null, 2) + '\n');
+  writeFileSync(indexPath, JSON.stringify({ ...index, places }, null, 2) + '\n');
 }

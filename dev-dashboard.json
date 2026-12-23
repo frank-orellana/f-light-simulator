@@ -148,15 +148,15 @@
       "runnable": true
     },
     "places:bundle": {
-      "summary": "Lists the places one build packs and checks their size against its budget; with --dist, trims a built app's places folder to them.",
-      "details": "Reads each place's bundleIn in the places index (apps/web/public/places, or <dist>/places). Budgets: BUNDLE_BUDGET_BYTES in packages/core/src/placeBundles.ts. Fails on a place that is not shippable, an unknown target or a build over budget. The android and desktop builds run it.",
+      "summary": "Lists places, scenery and courses with their combined budget. With --dist, verifies the content files and trims the places folder.",
+      "details": "Reads the places index and content/targets.json. Required dependencies are included automatically. Budgets: BUNDLE_BUDGET_BYTES in packages/core/src/placeBundles.ts. Fails on a place that is not shippable, an unknown target or a build over budget. The android and desktop builds run it.",
       "category": "release",
       "runnable": true,
       "supportsArgs": true,
       "params": [
         {
           "name": "--target <web | android | ios | desktop | steam | quest>",
-          "description": "The build whose places to list or keep.",
+          "description": "The build whose content to list or verify.",
           "example": "--target android",
           "examples": ["--target android", "--target quest", "--target desktop --dist apps/desktop/dist"]
         }

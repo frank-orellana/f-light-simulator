@@ -16,7 +16,7 @@ if something is missing and will be wanted again, add an option here rather than
 | Build and test on an Android device | `pnpm android`, install with adb, then `pnpm android:smoke SERIAL` ([instructions](#android-debug-build)) |
 | Build and run the Windows Electron prototype | `pnpm desktop:build` then `pnpm desktop`. Repeat the build after web changes. |
 | Build and test a standalone Windows folder | `pnpm desktop:windows` ([details](#standalone-windows-test)) |
-| See which places a build packs, and if they fit its budget | `pnpm places:bundle --target android` (`web`, `android`, `ios`, `desktop`, `steam`, `quest`); a place's `bundleIn` in its settings decides. `pnpm android` and the desktop builds run it with `--dist`, which removes the other places from the build |
+| Check the combined size of places, race courses and scenery | `pnpm places:bundle --target android` (`web`, `android`, `ios`, `desktop`, `steam`, `quest`); uses place settings and `content/targets.json` from Geodata Releases, including dependencies. `pnpm android` and the desktop builds run it with `--dist`, which verifies content files and removes the other places from the build |
 | Test the desktop bundle | `pnpm desktop:smoke` with the local API running. Opens a temporary profile, checks the API and sandbox, flies and closes. |
 | Check promise handling and Vue correctness in application sources | `pnpm lint`; also runs in `pnpm check` and CI |
 | Know if everything still holds (lint, types and tests) | `pnpm check`; `--full` adds the build, a smoke test and `pnpm renders` (not on GitHub, which draws too slowly for it); GitHub runs `--full` on pull requests and every push to main |

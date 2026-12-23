@@ -23,7 +23,7 @@ import { CRASH_RESET, FlightSession } from '@f-light/core/session';
 import { AIRPLANE_RESPAWN_SPEED, RaceRunner, type RaceSnapshot } from '@f-light/core/race/runner';
 import { parseMapObjects, type MapObjects } from '@f-light/core/props';
 import { raceMap } from '@f-light/core/race/scenery';
-import { findTrack, isTestTrack, raceAircraft, setTestTrack } from '@f-light/core/race/tracks';
+import { findTrack, isTestTrack, raceAircraft, setTestTrack } from './platform/courseContent';
 import { parseTrack } from '@f-light/core/race/track';
 import { readTestTrackHash } from '@f-light/core/editor/testRun';
 import { findMission } from '@f-light/core/mission/missions';

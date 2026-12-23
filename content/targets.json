@@ -1,0 +1,34 @@
+{
+  "race:town-strip-loop": [
+    "web",
+    "android",
+    "ios",
+    "desktop",
+    "steam",
+    "quest"
+  ],
+  "race:town-karting": [
+    "web",
+    "android",
+    "ios",
+    "desktop",
+    "steam",
+    "quest"
+  ],
+  "race:marshfield-tree-pylons": [
+    "web",
+    "android",
+    "ios",
+    "desktop",
+    "steam",
+    "quest"
+  ],
+  "scenery:town": [
+    "web",
+    "android",
+    "ios",
+    "desktop",
+    "steam",
+    "quest"
+  ]
+}

@@ -1,4 +1,6 @@
 import { reportAsyncError } from './platform/errors';
+import { loadCourses } from './platform/courseContent';
+import { PLACES_BASE_URL } from './platform/places';
 import { createApp } from 'vue';
 import { showUnreleased } from '@f-light/core/release';
 import { showFrameRateByDefault } from '@f-light/core/settings';
@@ -21,5 +23,5 @@ if (bench && bench !== 'run' && bench !== 'manual') {
   else if (import.meta.env.MODE === 'preview') {
     installRenderGuard(app, { report: (r) => reportError({ level: 'warning', code: 'render_guard', message: `${r.component} renders ${r.perSecond} times a second`, source: r.component }) });
   }
-  app.mount('#app');
+  loadCourses(PLACES_BASE_URL).catch(reportAsyncError).finally(() => app.mount('#app')).catch(reportAsyncError);
 }

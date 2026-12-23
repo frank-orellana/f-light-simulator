@@ -4,10 +4,13 @@ import { trackToJson } from '../src/editor/trackJson.ts';
 import { testTrackHash, readTestTrackHash } from '../src/editor/testRun.ts';
 import { parseTrack, parseTrackDraft } from '../src/race/track.ts';
 import { raceMap } from '../src/race/scenery.ts';
-import { TOWN_AIRFIELD as town } from '../src/town.ts';
+import objects from '../src/data/maps/town/objects.json' with { type: 'json' };
+import { parseMapObjects } from '../src/props.ts';
+import { TOWN_AIRFIELD } from '../src/town.ts';
 import { mapStructures } from '../src/world.ts';
 import course from '../src/data/tracks/town-strip-loop.json' with { type: 'json' };
 
+const town = { ...TOWN_AIRFIELD, objects: parseMapObjects(objects) };
 const scenery = { version: 1, map: town.id, roads: [], objects: [
   { id: 'barrier', kind: 'tyreWall', position: [23, 0, 10], heading: 0 },
 ] };
