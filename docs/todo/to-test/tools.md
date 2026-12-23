@@ -72,6 +72,8 @@ Fails if: a place goes over budget, a build fails on land cover, trees stop at 1
 regresses badly on Medium or Low.
 
 ## 7. Rename a place (docs/todo/geodata.md, POI imagery administrator)
+After step 6: until a place is rebuilt by builder 10, its Release step asks for a rebuild and shows
+no choices (steps 7, 8 and 10 need the rebuilt places).
 1. Geodata UI, open a built place in the app (e.g. KOWD), Overview, Name: type "Norwood, MA",
    press Rename.
 2. The header shows the new name, and the message says to release it again. The version under
