@@ -23,7 +23,7 @@ const notWhole = (one: Sent) => one.screen === 'full' && !!one.device
   && one.device.window[0] * one.device.window[1] < 0.9 * one.device.screen[0] * one.device.screen[1];
 function versionText(version?: string, from?: From) {
   const { sha, dirty, age, subject } = describeVersion(version);
-  return `${sha}${dirty ? ' with changes not committed' : ''} (${age})${subject ? ` "${subject}"` : ''}${from ? `, from ${from.copy}${from.branch ? ` on ${from.branch}` : ''}` : ''}`;
+  return `${sha}${dirty ? ' with changes not committed' : ''} (${age})${subject ? ` "${subject}"` : ''}${from ? `, from ${from.copy}${from.branch ? ` on ${from.branch}` : ''}${from.note ? `: ${from.note}` : ''}` : ''}`;
 }
 
 /** The benchmark servers of every copy: which commit each serves, so a device opens the right one. */
@@ -51,7 +51,7 @@ export function showHistory({ device, commit, presets, scenes }: Which) {
       `${one.width}×${one.height}${notWhole(one) ? '!' : ''}`, chosen.length, all((r) => r.fps), worst[1].fps, worst[0], all((r) => r.work?.all ?? 0), all((r) => r.draws), all((r) => r.triangles)];
     const key = `${whoIs(one)}, ${SCREENS[one.screen] ?? one.screen}, ${one.preset}`;
     groups.set(key, [...groups.get(key) ?? [],
-      `  ${(one.session ?? '').slice(0, 16).replace('T', ' ')}  ${(sha + (dirty ? '*' : '')).padEnd(10)}${line(['', ...cells]).slice(16)}   ${one.from?.copy ?? '?'}, ${age}`]);
+      `  ${(one.session ?? '').slice(0, 16).replace('T', ' ')}  ${(sha + (dirty ? '*' : '')).padEnd(10)}${line(['', ...cells]).slice(16)}   ${one.from?.copy ?? '?'}, ${age}${one.from?.note ? `: ${one.from.note}` : ''}`]);
   }
   if (!groups.size) console.log('No such run is kept.');
   for (const [key, rows] of [...groups].sort(([a], [b]) => a.localeCompare(b))) {

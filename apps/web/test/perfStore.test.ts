@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, utimesSync, wr
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, beforeEach, test } from 'node:test';
-import { describeVersion, KEEP, readResults, removeOldBuilds, saveResult, servers } from '../e2e/perfStore.ts';
+import { captures, describeVersion, KEEP, KEEP_PROFILES, newCapture, readResults, removeOldBuilds, saveResult, servers } from '../e2e/perfStore.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'perf-store-'));
 process.env.FLIGHT_PERF_DIR = dir;
@@ -43,6 +43,16 @@ test('builds are deleted once their process has ended', () => {
   utimesSync(join(builds, 'here'), 0, 0);
   removeOldBuilds(builds);
   assert.deepEqual(names.filter((name) => existsSync(join(builds, name))), [names[0], 'abc1234']);
+});
+
+test('the newest captures of the profiler are kept, with what they are of', () => {
+  for (let i = 0; i < KEEP_PROFILES + 2; i++) mkdirSync(join(dir, 'profiles', `${1_797_000_000_000 + i}-desktop`), { recursive: true });
+  process.env.FLIGHT_PERF_NOTE = 'no shadows';
+  const folder = newCapture('android', '0.2.0+0000000', 'woods, high');
+  delete process.env.FLIGHT_PERF_NOTE;
+  const all = captures(), last = all.at(-1)!;
+  assert.equal(all.length, KEEP_PROFILES);
+  assert.deepEqual([last.folder, last.what, last.from?.note], [folder, 'woods, high', 'no shadows']);
 });
 
 test('a version says its commit, and whether there were changes', () => {

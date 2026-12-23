@@ -1,7 +1,8 @@
 // Where a frame goes, when pnpm bench says it costs more: for one scene of the benchmark
 // (pnpm prof ground), the functions that take the script's time and that make garbage, the
 // textures by size, and the meshes drawn and looked through.
-// --capture saves frame data and raw profiles under .perf. --android SERIAL captures over USB.
+// --capture saves frame data and raw profiles where every copy of the repo finds them (perfStore.ts);
+// --note says what was tried; --list lists them. --android SERIAL captures over USB.
 // --filter name,file limits printed rows to matching substrings. Moving scenes use the whole path.
 // --submissions saves per-material WebGL call counts and a separate fence pass instead of CPU sampling.
 // --schedule FRAME traces five seconds of Android scheduling on flight. --half uses an 800x450 diagnostic viewport.
@@ -9,13 +10,15 @@
 import { parseArgs } from 'node:util';
 import { chromium, type CDPSession, type Page } from 'playwright';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { BenchResult } from '../src/dev/bench.ts';
 import { summarize, traceFlight } from './schedule.ts';
 import { submissions } from './submissions.ts';
 import { help } from '../../../scripts/help.ts';
-import { devServer, launch, openGame, perf } from './game.ts';
+import { currentVersion } from '../version.ts';
+import { devServer, launch, openGame } from './game.ts';
+import { captures, describeVersion, newCapture } from './perfStore.ts';
 
 help(import.meta.url);
 
@@ -23,12 +26,21 @@ const { values: args, positionals: [scene = 'chase'] } = parseArgs({
   args: process.argv.slice(2).filter((arg) => arg !== '--'),
   allowPositionals: true,
   options: {
-    half: { type: 'boolean' }, schedule: { type: 'string' },
+    list: { type: 'boolean' }, note: { type: 'string' }, half: { type: 'boolean' }, schedule: { type: 'string' },
     submissions: { type: 'boolean' }, capture: { type: 'boolean' }, android: { type: 'string' }, filter: { type: 'string' },
     preset: { type: 'string', default: 'high' }, aircraft: { type: 'string', default: 'tourer' },
     season: { type: 'string', default: 'summer' }, seconds: { type: 'string', default: '6' }, top: { type: 'string', default: '25' },
   },
 });
+if (args.list) {
+  for (const { folder, version, from, what } of captures()) {
+    const { sha, dirty, age } = describeVersion(version);
+    const when = new Date(Number(/(\d{13})[^\\/]*$/.exec(folder!)?.[1] ?? 0)).toISOString().slice(0, 16).replace('T', ' ');
+    console.log(`${when}  ${folder}\n    ${version ? `${sha}${dirty ? '*' : ''} (${age}), ` : ''}${what ?? 'no details kept'}${from ? `, from ${from.copy}` : ''}${from?.note ? `: ${from.note}` : ''}`);
+  }
+  process.exit();
+}
+if (args.note) process.env.FLIGHT_PERF_NOTE = args.note;
 if (args.half && (!args.android || args.schedule === undefined)) throw new Error('--half requires --android and --schedule');
 if (args.schedule !== undefined) {
   const start = Number(args.schedule);
@@ -40,10 +52,10 @@ const top = Number(args.top), ms = Number(args.seconds) * 1000;
 
 const filters = (args.filter ?? '').toLowerCase().split(',');
 const capture = args.capture || args.android || args.submissions;
-const folder = join(perf, 'profiles', String(Date.now()) + (args.android ? '-android' : '-desktop'));
+const folder = capture ? newCapture(args.android ? 'android' : 'desktop', currentVersion(),
+  `${scene}, ${args.preset}, ${args.aircraft}${args.android ? `, on ${args.android}` : ''}`) : '';
 function save(file: string, data: unknown) {
   if (!capture) return;
-  mkdirSync(folder, { recursive: true });
   writeFileSync(join(folder, file), JSON.stringify(data));
 }
 

@@ -263,6 +263,10 @@
           "example": "--commit 6b492e5f"
         },
         {
+          "name": "--note <text>",
+          "description": "With a run or --serve: what was tried, shown with its results in --history."
+        },
+        {
           "name": "--device <name>",
           "description": "With --results or --history: only this device's results.",
           "example": "--device s21"
@@ -444,7 +448,7 @@
     },
     "prof": {
       "summary": "Profiles one benchmark scene to find CPU hotspots, GC allocations, largest textures, and mesh/draw counts.",
-      "details": "Use after `bench` shows a slowdown. Outputs profile artifacts into apps/web/.perf.",
+      "details": "Use after `bench` shows a slowdown. Captures go to ~/.f-light-sim/perf/profiles, shared by every copy of the repo.",
       "category": "perf",
       "runnable": true,
       "supportsArgs": true,
@@ -467,7 +471,15 @@
         },
         {
           "name": "--capture",
-          "description": "Save raw frame data and CPU profile files under apps/web/.perf."
+          "description": "Save raw frame data and CPU profile files in ~/.f-light-sim/perf/profiles."
+        },
+        {
+          "name": "--list",
+          "description": "Lists the captures of every copy of the repo, with their commit."
+        },
+        {
+          "name": "--note <text>",
+          "description": "Says with the capture what was tried."
         },
         {
           "name": "--submissions",

@@ -14,6 +14,7 @@
 //                                 --details: also loading, and the long frames
 //   pnpm bench --history          a line for each run kept, with its commit, to compare changes;
 //                                 --device, --preset, --only (scenes), --commit 6b492e5f
+//                                 --note "no normal map", with any run or --serve, is shown there
 //   pnpm bench --servers          the benchmark servers running now, and the commit each serves
 // Options: --preset low,medium,high (all; with --against: high), --aircraft tourer,
 // --throttle 4 (the CPU slowed this many times, nearer to a phone), --runs 3 (--against: of each),
@@ -43,12 +44,14 @@ const { values: args } = parseArgs({
   args: process.argv.slice(2).filter((arg) => arg !== '--'), // pnpm passes its own -- on
   options: {
     save: { type: 'boolean' }, menu: { type: 'boolean' }, serve: { type: 'boolean' }, results: { type: 'boolean' },
-    history: { type: 'boolean' }, servers: { type: 'boolean' }, commit: { type: 'string' }, against: { type: 'string' },
+    history: { type: 'boolean' }, servers: { type: 'boolean' }, commit: { type: 'string' }, note: { type: 'string' }, against: { type: 'string' },
     preset: { type: 'string' }, aircraft: { type: 'string', default: 'tourer' }, only: { type: 'string' }, season: { type: 'string', default: 'summer' },
     size: { type: 'string', default: '1600x900' }, software: { type: 'boolean' }, device: { type: 'string' }, details: { type: 'boolean' },
     throttle: { type: 'string', default: '4' }, runs: { type: 'string', default: '3' },
   },
 });
+
+if (args.note) process.env.FLIGHT_PERF_NOTE = args.note; // what the results kept say of it (perfStore.ts)
 
 const repo = fileURLToPath(new URL('../../..', import.meta.url));
 const baselineFile = join(root, 'e2e', 'bench-baseline.json');

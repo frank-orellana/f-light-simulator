@@ -25,7 +25,9 @@ in the report. Chrome on Android uses a temporary tab in the existing context. N
 removes the tool's ADB forwarding. Keep other workloads quiet and repeat after cooling
 before attributing small differences to code. Use production `pnpm bench` for validation.
 
-Each capture in `apps/web/.perf/profiles/<timestamp>-<target>/` has three passes.
+`pnpm prof --list` shows the captures of every copy of the repo, with their commit; say what you
+tried with `--note`. Each, in `~/.f-light-sim/perf/profiles/<timestamp>-<target>/`, has three passes
+(and `source.json`: the commit, the copy, the scene).
 
 1. `frames.json` contains the bench report with per-frame intervals, CPU times, long
    frames, layer probes and GPU time when available. Check settled, interrupted, errors
@@ -92,13 +94,15 @@ repo on this computer sees the same results. Another computer has its own; copy 
   that commit is behind yours, or that it is not in your branch. Check it before you use a number.
 - **Several servers at once.** Each has its own port, and says which commit it serves; so does the
   page it opens. `pnpm bench --servers` lists them all. Give a device the address of yours.
-- **To compare a change on a device:** commit it, `pnpm bench --serve`, run the device, then
-  `pnpm bench --history --device NAME`. Give the device the same name as before. Compare the same
+- **To compare a change on a device:** commit it, `pnpm bench --serve --note "what is new"`, run the device, then
+  `pnpm bench --history --device NAME`, which shows the note. Give the device the same name as before. Compare the same
   scenes at the same size: a `!` marks a full screen run whose browser kept its bars, which draws
   less and looks faster. For a close call measure both commits one after the other: heat and
   other programs change the times between days.
+- **Experiments of before 2026-12-23** are in `~/.f-light-sim/perf/archive/<copy>/`: logs, patches,
+  pictures and scripts that this document names as local files or under `.perf`. Their profiles are in `profiles/`.
 - **What is deleted.** The newest 10 runs of each device, browser, screen and preset stay, 1,000
-  files at most, and the last thousand or two of stutter reports. Builds stay in each copy's
+  files at most, and the last thousand or two of stutter reports, and 100 profiler captures. Builds stay in each copy's
   `apps/web/.perf/builds` while in use; one whose run was stopped goes when the next one starts.
 - **Do not start a device by script through the browser's debugger** and trust its full screen: the
   bars stayed on three devices on 2026-12-23. Tap Start by hand or with `adb shell input tap`.
