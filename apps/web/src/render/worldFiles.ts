@@ -1,0 +1,75 @@
+// What the streamed world layers (worldTerrain, worldTrees, worldBuildings, worldAeroways) share:
+// fetching their tile files, whether the ground is in under a tile, and the paving they keep off.
+import type { FieldMap, Structure } from '@f-light/core/map';
+import { tileRect, type TileKey } from '@f-light/core/worldTiles';
+import { PLACES_BASE_URL, resolveUrlPath } from '../platform/places';
+
+const TILE_CACHE = 'f-light-world-tiles-v1';
+
+/** A file from the places server, kept in the browser's cache once fetched (not in development). */
+export async function fetchRemoteCached(url: string): Promise<Response | undefined> {
+  const useCache = !import.meta.env.DEV && typeof caches !== 'undefined';
+  if (useCache) {
+    try {
+      const cache = await caches.open(TILE_CACHE);
+      const hit = await cache.match(url);
+      if (hit?.ok) return hit;
+      const res = await fetch(url);
+      if (res.ok) void cache.put(url, res.clone()).catch(() => {});
+      return res;
+    } catch {
+      /* fall through to plain fetch */
+    }
+  }
+  return fetch(url);
+}
+
+/** A layer's tile (tiles/<layer>/<name>.bin): the game's own copy, else the places server's; undefined: neither has it. */
+export async function fetchTileFile(layer: string, name: string): Promise<ArrayBuffer | undefined> {
+  const path = `tiles/${layer}/${name}.bin`;
+  const local = await fetch(path).catch(() => undefined);
+  if (local?.ok) return local.arrayBuffer();
+  if (PLACES_BASE_URL) {
+    const remote = await fetchRemoteCached(resolveUrlPath(PLACES_BASE_URL, path)).catch(() => undefined);
+    if (remote?.ok) return remote.arrayBuffer();
+  }
+  return undefined;
+}
+
+/**
+ * True when ground heights are there for all four corners of this tile: the map's own terrain
+ * within reach (m, either way from its origin), the world's streamed ground beyond.
+ */
+export function groundUnder(map: FieldMap | undefined, reach: number, tile: TileKey): boolean {
+  if (!map?.origin) return false;
+  const r = tileRect(map.origin, tile);
+  const inLocal = (x: number, z: number) => Math.abs(x) < reach && Math.abs(z) < reach;
+  for (const [x, z] of [[r.x0, r.z0], [r.x1, r.z0], [r.x0, r.z1], [r.x1, r.z1]]) {
+    if (inLocal(x, z)) continue;
+    if (map.world?.heightAt(x, z) === undefined) return false;
+  }
+  return true;
+}
+
+const isPaving = (s: Structure) => s.kind === 'runway' || s.kind === 'taxiway' || s.kind === 'apron';
+/** The map's runways, taxiways and aprons, for onPaving. */
+export const pavingOf = (map: FieldMap | undefined): Structure[] => (map ? map.structures.filter(isPaving) : []);
+
+/** How far from paving (m): past a runway's ends, beside it, and round a taxiway or apron. */
+export interface Clearance { ends: number; sides: number; other: number }
+
+/** True when (x, z) lies on a runway, taxiway or apron, or within its clearance. */
+export function onPaving(structures: readonly Structure[], x: number, z: number, clear: Clearance): boolean {
+  for (const s of structures) {
+    if (!isPaving(s)) continue;
+    const h = s.heading ?? 0;
+    const sin = Math.sin(h), cos = Math.cos(h);
+    const dx = x - s.x, dz = z - s.z;
+    const along = dx * sin + dz * cos;
+    const across = dx * cos - dz * sin;
+    const marginL = s.kind === 'runway' ? clear.ends : clear.other;
+    const marginW = s.kind === 'runway' ? clear.sides : clear.other;
+    if (Math.abs(along) < s.length / 2 + marginL && Math.abs(across) < s.width / 2 + marginW) return true;
+  }
+  return false;
+}

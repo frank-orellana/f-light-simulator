@@ -25,9 +25,9 @@ import {
   createAerowaySurfaceChecker, decodeWorldAeroways, defaultTaxiwayWidth,
   WORLD_AEROWAY_ZOOM, worldAerowayTilesAround, type WorldAeroways,
 } from '@f-light/core/worldAeroways';
-import { PLACES_BASE_URL, resolveUrlPath } from '../platform/places';
 import { sameGround, type BuildQueue } from './buildQueue';
 import { receiveShade } from './sceneryShade';
+import { fetchTileFile, groundUnder } from './worldFiles';
 
 /** Seconds between checking wanted aeroway tiles around the camera. */
 const EVERY = 0.5;
@@ -35,7 +35,6 @@ const EVERY = 0.5;
 const REACH = 3500;
 /** Maximum cached z14 aeroway tiles before least-recently-used tiles are evicted. */
 const KEEP = 32;
-const TILE_CACHE = 'f-light-world-tiles-v1';
 /** Max segment length (m) before subdividing a taxiway polyline to follow terrain slope cleanly. */
 const MAX_SEG_M = 35;
 /** Vertical offsets above ground (m): terrain < apron < taxiway pavement < centreline < runway. */
@@ -342,23 +341,6 @@ function createApronTexture(scene: Scene): DynamicTexture {
   return tex;
 }
 
-async function fetchRemoteCached(url: string): Promise<Response | undefined> {
-  const useCache = !import.meta.env.DEV && typeof caches !== 'undefined';
-  if (useCache) {
-    try {
-      const cache = await caches.open(TILE_CACHE);
-      const hit = await cache.match(url);
-      if (hit?.ok) return hit;
-      const res = await fetch(url);
-      if (res.ok) void cache.put(url, res.clone()).catch(() => {});
-      return res;
-    } catch {
-      /* fall through */
-    }
-  }
-  return fetch(url);
-}
-
 export function createWorldAeroways(scene: Scene, builds: BuildQueue) {
   const apronTex = createApronTexture(scene);
   const apronMat = new StandardMaterial('worldAerowayApron', scene);
@@ -393,27 +375,6 @@ export function createWorldAeroways(scene: Scene, builds: BuildQueue) {
   let wait = 0;
   let clock = 0;
 
-  async function fetchTile(name: string): Promise<ArrayBuffer | undefined> {
-    const local = await fetch(`tiles/aeroways/${name}.bin`).catch(() => undefined);
-    if (local?.ok) return local.arrayBuffer();
-    if (PLACES_BASE_URL) {
-      const remote = await fetchRemoteCached(resolveUrlPath(PLACES_BASE_URL, `tiles/aeroways/${name}.bin`)).catch(() => undefined);
-      if (remote?.ok) return remote.arrayBuffer();
-    }
-    return undefined;
-  }
-
-  function hasGroundFor(tile: TileKey): boolean {
-    if (!map?.origin) return false;
-    const r = tileRect(map.origin, tile);
-    const inLocal = (x: number, z: number) => Math.abs(x) < terrainSkip && Math.abs(z) < terrainSkip;
-    for (const [x, z] of [[r.x0, r.z0], [r.x1, r.z0], [r.x0, r.z1], [r.x1, r.z1]]) {
-      if (inLocal(x, z)) continue;
-      if (map.world?.heightAt(x, z) === undefined) return false;
-    }
-    return true;
-  }
-
   function clearMeshes(entry: TileEntry) {
     for (const m of entry.meshes) m.dispose(false, false); // keep shared materials
     entry.meshes = [];
@@ -422,7 +383,7 @@ export function createWorldAeroways(scene: Scene, builds: BuildQueue) {
 
   function buildTileMeshes(entry: TileEntry) {
     if (!map?.origin || !entry.data) return;
-    if (!hasGroundFor(entry.tile)) return;
+    if (!groundUnder(map, terrainSkip, entry.tile)) return;
     clearMeshes(entry);
 
     const activeMap = map;
@@ -496,7 +457,7 @@ export function createWorldAeroways(scene: Scene, builds: BuildQueue) {
     const name = tileName(tile), forMap = map!;
     const entry: TileEntry = { tile, status: 'loading', meshes: [], used: clock };
     loaded.set(name, entry);
-    void fetchTile(name)
+    void fetchTileFile('aeroways', name)
       .then((buf) => {
         if (map !== forMap || loaded.get(name) !== entry) return;
         if (!buf) {
@@ -565,7 +526,7 @@ export function createWorldAeroways(scene: Scene, builds: BuildQueue) {
         active.add(name);
         const entry = loaded.get(name);
         if (!entry) {
-          if (hasGroundFor(tile)) load(tile);
+          if (groundUnder(map, terrainSkip, tile)) load(tile);
         } else {
           entry.used = clock;
           queueBuild(entry);

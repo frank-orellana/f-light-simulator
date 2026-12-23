@@ -23,6 +23,7 @@ import type { SceneryDetail } from '@f-light/core/settings';
 import { GRASS, SEA, SEA_LEVEL, type WorldBaseTexture } from './groundMaterial';
 import { PLACES_BASE_URL, resolveUrlPath } from '../platform/places';
 import { photoChain } from './photoChain';
+import { fetchRemoteCached } from './worldFiles';
 import type { BuildQueue } from './buildQueue';
 
 /** Seconds between choosing tiles: the camera moves little in between. */
@@ -37,7 +38,6 @@ const KEEP_IMAGERY = 200;
 const BASE_PX = 2048;
 /** On Ultra the ground (its shape and its photo) is as fine this many times farther away. */
 const ULTRA_SPLIT = 1.6;
-const TILE_CACHE = 'f-light-world-tiles-v1';
 
 interface Loaded {
   tile: TileKey;
@@ -149,23 +149,6 @@ function tileMesh(scene: Scene, material: StandardMaterial, map: FieldMap, tile:
   mesh.isPickable = false;
   mesh.freezeWorldMatrix();
   return { mesh, hasGeometry: indices.length > 0, chunk: meshHeights === heights ? chunk : { size, heights: meshHeights } };
-}
-
-async function fetchRemoteCached(url: string): Promise<Response | undefined> {
-  const useCache = !import.meta.env.DEV && typeof caches !== 'undefined';
-  if (useCache) {
-    try {
-      const cache = await caches.open(TILE_CACHE);
-      const hit = await cache.match(url);
-      if (hit?.ok) return hit;
-      const res = await fetch(url);
-      if (res.ok) void cache.put(url, res.clone()).catch(() => {});
-      return res;
-    } catch {
-      /* fall through to plain fetch */
-    }
-  }
-  return fetch(url);
 }
 
 function loadImageElement(url: string): Promise<HTMLImageElement> {
