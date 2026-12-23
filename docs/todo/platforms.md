@@ -109,8 +109,12 @@ before building further.
 - [ ] Packaging (tool, OSes and distribution as decided in DECISIONS.md):
       - [P] Build per OS from one script: Windows has `pnpm desktop:installer` (electron-builder,
             an NSIS installer, built in CI; TOOLS.md, Windows installer). Other OSes when they
-            become targets. Still to do on Windows: the app icon (a 256 px or larger picture;
-            Electron's own icon until then).
+            become targets.
+      - [ ] App icon: for now the game's high-res favicon (`apps/web/public/icon-512.png`) is the
+            Windows installer's icon and the Android launcher icon (`res/mipmap-*`, made from it;
+            the splash keeps `drawable/flight.xml`) (Frank, 2026-12-23: "see how it goes").
+            Revisit before the closed beta: a final icon, an Android adaptive icon (foreground and
+            background layers), and the desktop window's icon when run unpackaged.
       - [ ] Windows code signing (Microsoft's Artifact Signing, about $10 a month, or an OV
             certificate; waits for the LLC and its accounts). The Microsoft Store's MSIX package
             needs none: the Store signs it.
