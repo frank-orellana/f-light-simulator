@@ -50,9 +50,6 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
         asks for playback (`navigator.audioSession`, Safari 17), and a call or Siri leaves the
         audio interrupted: resume it after. *iOS Safari, iOS app.*
       - [ ] The apps: quiet on Capacitor's `pause`, back on `resume`. *Android and iOS apps.*
-- [ ] Esc in full screen: browsers and Electron leave full screen on Esc, and the game may not
-      get the key that also opens the menu. Check what happens, decide what Esc does there, and
-      try the Keyboard Lock API (Chromium, Electron). *Computer browsers, Electron.*
 - [ ] Multiple monitors, for professional simulator setups: in the Electron desktop app (one
       window per monitor; see Multiple simultaneous views in DECISIONS.md).
 - [ ] VR headsets (e.g. Quest 3), like Assetto Corsa's OpenVR support; WebXR in the browser.

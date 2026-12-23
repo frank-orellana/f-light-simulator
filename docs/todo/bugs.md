@@ -14,9 +14,6 @@ Known issues, to deal with later:
       (PowerVR, 7 to 14 before) Low 24, Medium 17.
 - [ ] Security check, 2026-12-20 (Duet). Fixed in PR 72: Steam sign-in took an unsigned
       claimed_id, and a tab in callbackURL redirected off-site. Left for later:
-      - [ ] Check the hosted game response for a content security policy and add one
-        where missing. Cover Capacitor in `apps/web/index.html` too. Use desktop policy.cjs
-        as a reference and verify loading with the smoke test and `pnpm shot`.
       - [ ] Decide how `POST /v1/account/install` should handle shared devices. The same
         telemetry install ID can belong to multiple accounts. Check what a link exposes
         and whether linking needs proof of possession before changing that behavior.
@@ -41,9 +38,6 @@ Known issues, to deal with later:
       - [ ] The woods on Medium and High, slow on nearly every device (Quest 3 46 fps, HP Pavilion
         30, S21 Ultra on High 10-15): on Medium, most of it is the near trees' leaf clusters.
         The most important one for VR.
-      - [ ] The first preset on slow phones: the browser tells the memory only over HTTPS, and
-        Firefox never, so an 8-core budget phone starts on Medium (4 to 18 fps) and takes about
-        25 s to go down to Low (`guessPreset`, `checkFrameRate`).
       - [ ] S21 Ultra, Firefox, High: slower since 2026-12-15 (chase 55, then 46 fps), not from
         heat. The trees drawn near to far? Try without `setRenderingOrder` (`scene.ts`).
       - [ ] Draw calls: a tile of houses is three meshes (walls, gables, slopes). As one it would
@@ -131,10 +125,9 @@ Left for later:
       `ROW_NUMBER()` for the per-parent limit: written and reverted in PR 76) and the server
       tests run with it. Small gain: few Better Auth calls list rows with a join. Decide.
 - [ ] **Security:**
-      - [ ] The hosted game's `_headers` (written by `apps/web/vite.config.ts`) sends only
-        `Reporting-Endpoints`. With the CSP item above, add `X-Content-Type-Options: nosniff`,
-        `Referrer-Policy: strict-origin-when-cross-origin` and `frame-ancestors` (or
-        `X-Frame-Options`), unless the game is to be embedded elsewhere (itch.io?): Frank decides.
+      - [ ] Frank decides: should other sites embed the game in a frame (itch.io?)? If not, add
+        `frame-ancestors 'none'` to the hosted game's policy (`apps/web/securityHeaders.ts`,
+        `hostedHeaders`; X-Frame-Options for old browsers).
       - [ ] `POST /v1/events` counts an install's recent events, then inserts: batches sent at
         the same moment can pass the 300 per 10 minutes cap. Low risk behind the per-IP limit;
         an insert that counts in the same statement, or a D1 batch, would close it.

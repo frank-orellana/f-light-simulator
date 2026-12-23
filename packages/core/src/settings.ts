@@ -93,6 +93,29 @@ export function heldAt30(before: number, after: number) {
   return at30(before) && at30(after);
 }
 
+/** Seconds of frame rates frameRateVerdict looks at, at most: keep this many. */
+export const FRAME_RATE_SECONDS = 20;
+
+/**
+ * Whether an automatic graphics preset should step down, from the frame rates of the last
+ * seconds (one a second, newest last): the average of the stretch judged, and slow when it was
+ * too slow; undefined while too few seconds are in. From the quickest check:
+ * - far too slow: each of the last 5 seconds under 24 fps, averaging under 15 (a budget phone
+ *   that started on Medium at 4 to 18 fps);
+ * - too slow to fly: the last 10 averaging under 20;
+ * - slower than wanted: the last 20 averaging under `wanted` (40 fps, or most of a headset's).
+ * One slow second among fast ones (a hitch, the scenery being built) never passes the first,
+ * and is a tenth or less of the others.
+ */
+export function frameRateVerdict(recent: readonly number[], wanted: number): { average: number; slow: boolean } | undefined {
+  const average = (seconds: number) => recent.slice(-seconds).reduce((a, b) => a + b, 0) / seconds;
+  if (recent.length >= 5 && Math.max(...recent.slice(-5)) < 24 && average(5) < 15) return { average: average(5), slow: true };
+  if (recent.length >= 10 && average(10) < 20) return { average: average(10), slow: true };
+  if (recent.length < FRAME_RATE_SECONDS) return undefined;
+  const all = average(FRAME_RATE_SECONDS);
+  return { average: all, slow: all < wanted };
+}
+
 export type Units = 'metric' | 'imperial' | 'knots';
 export const UNITS: Units[] = ['metric', 'imperial', 'knots'];
 
