@@ -1,4 +1,5 @@
 // Finding a model among many (docs/MODELS.md, "The catalogue"): by words of its name and by its category.
+import type { MapObjects } from '../props.ts';
 import type { ModelCategory } from './model.ts';
 
 export interface CatalogueEntry {
@@ -8,6 +9,15 @@ export interface CatalogueEntry {
   category?: ModelCategory;
   /** Its category's name, which finds it too. */
   categoryName?: string;
+}
+
+/** Which places (courses, maps) use each model, by its id: what a build that has one of them carries. */
+export function usesOf(places: readonly { name: string; objects?: Pick<MapObjects, 'objects'> }[]): Map<string, string[]> {
+  const uses = new Map<string, string[]>();
+  for (const { name, objects } of places) {
+    for (const kind of new Set(objects?.objects.map((o) => o.kind))) uses.set(kind, [...(uses.get(kind) ?? []), name]);
+  }
+  return uses;
 }
 
 const INITIALS = /\b(rc|fpv|gt|tv)\b/g;

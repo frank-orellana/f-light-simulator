@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "id": "golfGreen",
+  "category": "playground",
+  "themes": ["minigolf"],
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "concrete" },
+  "materials": {
+    "turf": { "colour": "#2f9a52", "rough": 0.95 },
+    "brickEdge": { "colour": "#b5533c", "rough": 0.8 },
+    "cup": { "colour": "#15181a", "rough": 0.9 },
+    "white": { "colour": "#eceae4", "rough": 0.5 },
+    "signRed": { "colour": "#c22222", "rough": 0.4 }
+  },
+  "parts": [
+    { "id": "felt", "shape": "plate", "at": [0, 0.03, 0], "pitch": -1.5708, "outline": [[-0.5, -1.2], [0.5, -1.2], [0.5, -0.75], [0.92, -0.35], [0.92, 0.55], [0.5, 0.95], [-0.5, 0.95], [-0.92, 0.55], [-0.92, -0.35], [-0.5, -0.75]], "thickness": 0.06, "material": "turf", "solid": true },
+    { "id": "neck", "shape": "box", "at": [0.55, 0.08, -0.98], "size": [0.1, 0.16, 0.46], "material": "brickEdge", "mirror": "x", "solid": true },
+    { "id": "edgeOut", "shape": "box", "at": [0.76, 0.08, -0.565], "heading": 0.7974, "size": [0.1, 0.16, 0.6469], "material": "brickEdge", "mirror": "x", "solid": true },
+    { "id": "edgeSide", "shape": "box", "at": [0.97, 0.08, 0.1], "heading": 0, "size": [0.1, 0.16, 0.98], "material": "brickEdge", "mirror": "x", "solid": true },
+    { "id": "edgeIn", "shape": "box", "at": [0.76, 0.08, 0.77], "heading": -0.7854, "size": [0.1, 0.16, 0.654], "material": "brickEdge", "mirror": "x", "solid": true },
+    { "id": "borderEnd", "shape": "box", "at": [0, 0.08, 1], "size": [1.16, 0.16, 0.1], "material": "brickEdge", "solid": true },
+    { "id": "cup", "shape": "group", "at": [0, 0.06, 0.2], "parts": [
+      { "id": "hole", "shape": "cylinder", "at": [0, 0.002, 0], "radius": 0.054, "height": 0.004, "sides": 20, "material": "cup" },
+      { "id": "lip", "shape": "lathe", "at": [0, 0.001, 0], "profile": [[0.054, 0], [0.064, 0], [0.064, 0.004], [0.054, 0.004]], "sides": 20, "material": "white", "detail": "high" }
+    ] },
+    { "id": "flag", "shape": "group", "at": [0, 0.06, 0.2], "parts": [
+      { "id": "pole", "shape": "tube", "radius": 0.009, "path": [[0, 0, 0], [0, 0.95, 0]], "material": "white" },
+      { "id": "cloth", "shape": "plate", "at": [0, 0.8, 0], "outline": [[0.008, 0.13], [0.34, 0.03], [0.008, -0.07]], "thickness": 0.012, "material": "signRed" }
+    ] }
+  ]
+}

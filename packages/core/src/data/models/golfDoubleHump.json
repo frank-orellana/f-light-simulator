@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "id": "golfDoubleHump",
+  "category": "playground",
+  "themes": ["minigolf"],
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "concrete" },
+  "materials": {
+    "turf": { "colour": "#2f9a52", "rough": 0.95 },
+    "brickEdge": { "colour": "#b5533c", "rough": 0.8 }
+  },
+  "parts": [
+    { "id": "felt", "shape": "loft", "sections": [{ "z": -1.2, "y": 0.03, "width": 1, "height": 0.06, "round": 0 }, { "z": -1.05, "y": 0.041, "width": 1, "height": 0.082, "round": 0 }, { "z": -0.9, "y": 0.0675, "width": 1, "height": 0.135, "round": 0 }, { "z": -0.75, "y": 0.094, "width": 1, "height": 0.188, "round": 0 }, { "z": -0.6, "y": 0.105, "width": 1, "height": 0.21, "round": 0 }, { "z": -0.45, "y": 0.094, "width": 1, "height": 0.188, "round": 0 }, { "z": -0.3, "y": 0.0675, "width": 1, "height": 0.135, "round": 0 }, { "z": -0.15, "y": 0.041, "width": 1, "height": 0.082, "round": 0 }, { "z": 0, "y": 0.03, "width": 1, "height": 0.06, "round": 0 }, { "z": 0.15, "y": 0.041, "width": 1, "height": 0.082, "round": 0 }, { "z": 0.3, "y": 0.0675, "width": 1, "height": 0.135, "round": 0 }, { "z": 0.45, "y": 0.094, "width": 1, "height": 0.188, "round": 0 }, { "z": 0.6, "y": 0.105, "width": 1, "height": 0.21, "round": 0 }, { "z": 0.75, "y": 0.094, "width": 1, "height": 0.188, "round": 0 }, { "z": 0.9, "y": 0.0675, "width": 1, "height": 0.135, "round": 0 }, { "z": 1.05, "y": 0.041, "width": 1, "height": 0.082, "round": 0 }, { "z": 1.2, "y": 0.03, "width": 1, "height": 0.06, "round": 0 }], "material": "turf", "solid": true },
+    { "id": "borderSide", "shape": "loft", "at": [0.55, 0, 0], "sections": [{ "z": -1.2, "y": 0.08, "width": 0.1, "height": 0.16, "round": 0 }, { "z": -0.9, "y": 0.1175, "width": 0.1, "height": 0.235, "round": 0 }, { "z": -0.6, "y": 0.155, "width": 0.1, "height": 0.31, "round": 0 }, { "z": -0.3, "y": 0.1175, "width": 0.1, "height": 0.235, "round": 0 }, { "z": 0, "y": 0.08, "width": 0.1, "height": 0.16, "round": 0 }, { "z": 0.3, "y": 0.1175, "width": 0.1, "height": 0.235, "round": 0 }, { "z": 0.6, "y": 0.155, "width": 0.1, "height": 0.31, "round": 0 }, { "z": 0.9, "y": 0.1175, "width": 0.1, "height": 0.235, "round": 0 }, { "z": 1.2, "y": 0.08, "width": 0.1, "height": 0.16, "round": 0 }], "material": "brickEdge", "mirror": "x", "solid": true }
+  ]
+}

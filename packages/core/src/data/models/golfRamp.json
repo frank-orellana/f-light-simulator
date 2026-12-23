@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "id": "golfRamp",
+  "category": "playground",
+  "themes": ["minigolf"],
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "concrete" },
+  "materials": {
+    "turf": { "colour": "#2f9a52", "rough": 0.95 },
+    "brickEdge": { "colour": "#b5533c", "rough": 0.8 }
+  },
+  "parts": [
+    { "id": "felt", "shape": "loft", "sections": [{ "z": -1.2, "y": 0.03, "width": 1, "height": 0.06, "round": 0 }, { "z": -0.9, "y": 0.04, "width": 1, "height": 0.08, "round": 0 }, { "z": 0.6, "y": 0.305, "width": 1, "height": 0.61, "round": 0 }, { "z": 0.9, "y": 0.33, "width": 1, "height": 0.66, "round": 0 }, { "z": 1.2, "y": 0.33, "width": 1, "height": 0.66, "round": 0 }], "material": "turf", "solid": true },
+    { "id": "borderSide", "shape": "loft", "at": [0.55, 0, 0], "sections": [{ "z": -1.2, "y": 0.08, "width": 0.1, "height": 0.16, "round": 0 }, { "z": -0.9, "y": 0.09, "width": 0.1, "height": 0.18, "round": 0 }, { "z": 0.6, "y": 0.355, "width": 0.1, "height": 0.71, "round": 0 }, { "z": 0.9, "y": 0.38, "width": 0.1, "height": 0.76, "round": 0 }, { "z": 1.2, "y": 0.38, "width": 0.1, "height": 0.76, "round": 0 }], "material": "brickEdge", "mirror": "x", "solid": true }
+  ]
+}

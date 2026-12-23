@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "id": "golfCorner",
+  "category": "playground",
+  "themes": ["minigolf"],
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "concrete" },
+  "materials": {
+    "turf": { "colour": "#2f9a52", "rough": 0.95 },
+    "brickEdge": { "colour": "#b5533c", "rough": 0.8 }
+  },
+  "parts": [
+    { "id": "felt", "shape": "plate", "at": [0, 0.03, 0], "pitch": -1.5708, "outline": [[-0.59, -0.6], [0.59, -0.6], [0.6, -0.59], [0.6, 0.59], [-0.2, 0.59], [-0.59, 0.2]], "thickness": 0.06, "material": "turf", "solid": true },
+    { "id": "border", "shape": "box", "at": [-0.55, 0.08, -0.15], "size": [0.1, 0.16, 0.9], "material": "brickEdge", "solid": true },
+    { "id": "borderEnd", "shape": "box", "at": [0.15, 0.08, 0.55], "size": [0.9, 0.16, 0.1], "material": "brickEdge", "solid": true },
+    { "id": "bank", "shape": "box", "at": [-0.4, 0.08, 0.4], "heading": 0.7854, "size": [0.1, 0.16, 0.55], "material": "brickEdge", "solid": true },
+    { "id": "post", "shape": "box", "at": [0.55, 0.08, -0.55], "size": [0.1, 0.16, 0.1], "material": "brickEdge", "solid": true }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "id": "golfTee",
+  "category": "playground",
+  "themes": ["minigolf"],
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "concrete" },
+  "materials": {
+    "turf": { "colour": "#2f9a52", "rough": 0.95 },
+    "brickEdge": { "colour": "#b5533c", "rough": 0.8 },
+    "black": { "colour": "#26272a", "rough": 0.6 },
+    "white": { "colour": "#eceae4", "rough": 0.5 },
+    "cream": { "colour": "#efe4c8", "rough": 0.75 },
+    "timber": { "colour": "#6e4a2a", "rough": 0.85 }
+  },
+  "parts": [
+    { "id": "felt", "shape": "box", "at": [0, 0.03, 0], "size": [1, 0.06, 2.4], "material": "turf", "solid": true },
+    { "id": "border", "shape": "box", "at": [0.55, 0.08, 0], "size": [0.1, 0.16, 2.4], "material": "brickEdge", "mirror": "x", "solid": true },
+    { "id": "borderEnd", "shape": "box", "at": [0, 0.08, -1.15], "size": [1.2, 0.16, 0.1], "material": "brickEdge", "solid": true },
+    { "id": "mat", "shape": "box", "at": [0, 0.066, -0.7], "size": [0.6, 0.012, 0.45], "material": "black" },
+    { "id": "spot", "shape": "cylinder", "at": [0, 0.074, -0.7], "radius": 0.03, "height": 0.006, "sides": 14, "material": "white" },
+    { "id": "ball", "shape": "sphere", "at": [0, 0.0975, -0.7], "radius": 0.0215, "material": "white", "detail": "high" },
+    { "id": "sign", "shape": "box", "at": [0.82, 0.55, -0.95], "pitch": 0.25, "size": [0.34, 0.42, 0.03], "material": "cream" },
+    { "id": "signPost", "shape": "box", "at": [0.82, 0.2, -0.98], "size": [0.05, 0.4, 0.05], "material": "timber", "solid": true }
+  ]
+}

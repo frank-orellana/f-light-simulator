@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "id": "golfLaneHigh",
+  "category": "playground",
+  "themes": ["minigolf"],
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "concrete", "stretch": true },
+  "materials": {
+    "turf": { "colour": "#2f9a52", "rough": 0.95 },
+    "brickEdge": { "colour": "#b5533c", "rough": 0.8 }
+  },
+  "parts": [
+    { "id": "felt", "shape": "box", "at": [0, 0.33, 0], "size": [1, 0.66, 2.4], "material": "turf", "solid": true },
+    { "id": "border", "shape": "box", "at": [0.55, 0.38, 0], "size": [0.1, 0.76, 2.4], "material": "brickEdge", "mirror": "x", "solid": true }
+  ]
+}

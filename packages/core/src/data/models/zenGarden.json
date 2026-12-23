@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "zenGarden",
+  "category": "nature",
+  "themes": ["japaneseGarden"],
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "grass" },
+  "materials": {
+    "gravel": { "colour": "#d8d2c2", "rough": 0.95 },
+    "darkWood": { "colour": "#4a3020", "rough": 0.7 },
+    "rake": { "colour": "#c3bcaa", "rough": 0.95 },
+    "moss": { "colour": "#6b7f3a", "rough": 0.95 },
+    "stoneDark": { "colour": "#6b6962", "rough": 0.95 },
+    "stone": { "colour": "#8d8a82", "rough": 0.95 }
+  },
+  "parts": [
+    { "id": "gravel", "shape": "box", "at": [0, 0.05, 0], "size": [6, 0.1, 4], "material": "gravel", "solid": true },
+    { "id": "edge", "shape": "box", "at": [3.06, 0.09, 0], "size": [0.12, 0.18, 4.24], "material": "darkWood", "mirror": "x", "solid": true },
+    { "id": "edgeEnd", "shape": "box", "at": [0, 0.09, 2.06], "size": [6, 0.18, 0.12], "material": "darkWood", "mirror": "z", "solid": true },
+    { "id": "furrow", "shape": "box", "at": [0, 0.103, -1.85], "size": [5.9, 0.014, 0.05], "material": "rake", "repeat": { "count": 20, "step": [0, 0, 0.195] }, "detail": "high" },
+    { "id": "furrowWide", "shape": "box", "at": [0, 0.103, -1.5], "size": [5.9, 0.014, 0.12], "material": "rake", "repeat": { "count": 6, "step": [0, 0, 0.6] }, "detail": "low" },
+    { "id": "island1", "shape": "group", "at": [-1.5, 0, 0.45], "parts": [
+      { "id": "smooth", "shape": "cylinder", "at": [0, 0.108, 0], "radius": 1.24, "height": 0.016, "sides": 32, "material": "gravel", "detail": "high" },
+      { "id": "ring1", "shape": "lathe", "at": [0, 0.113, 0], "profile": [[0.72, 0], [0.77, 0], [0.77, 0.014], [0.72, 0.014]], "sides": 32, "material": "rake", "detail": "high" },
+      { "id": "ring2", "shape": "lathe", "at": [0, 0.113, 0], "profile": [[0.9, 0], [0.95, 0], [0.95, 0.014], [0.9, 0.014]], "sides": 32, "material": "rake", "detail": "high" },
+      { "id": "ring3", "shape": "lathe", "at": [0, 0.113, 0], "profile": [[1.08, 0], [1.13, 0], [1.13, 0.014], [1.08, 0.014]], "sides": 32, "material": "rake", "detail": "high" },
+      { "id": "moss", "shape": "cylinder", "at": [0, 0.13, 0], "radius": 0.62, "height": 0.05, "sides": 16, "material": "moss" },
+      { "id": "rock", "shape": "loft", "at": [0, 0.1, 0], "heading": 0.5, "sections": [{ "z": -0.3565, "y": 0.2137, "width": 0.2945, "height": 0.4275, "round": 0.7 }, { "z": -0.1569, "y": 0.475, "width": 0.5595, "height": 0.95, "round": 0.6 }, { "z": 0.1426, "y": 0.3895, "width": 0.589, "height": 0.779, "round": 0.6 }, { "z": 0.3565, "y": 0.1662, "width": 0.2651, "height": 0.3325, "round": 0.7 }], "material": "stoneDark", "solid": true },
+      { "id": "rockLow", "shape": "loft", "at": [0.341, 0.1, 0.186], "heading": 0, "sections": [{ "z": -0.186, "y": 0.0675, "width": 0.155, "height": 0.135, "round": 0.7 }, { "z": -0.0818, "y": 0.15, "width": 0.2945, "height": 0.3, "round": 0.6 }, { "z": 0.0744, "y": 0.123, "width": 0.31, "height": 0.246, "round": 0.6 }, { "z": 0.186, "y": 0.0525, "width": 0.1395, "height": 0.105, "round": 0.7 }], "material": "stone", "detail": "high" },
+      { "id": "rockLowPlain", "shape": "loft", "at": [0.341, 0.1, 0.186], "heading": 0, "sections": [{ "z": -0.186, "y": 0.0675, "width": 0.155, "height": 0.135, "round": 0 }, { "z": -0.0818, "y": 0.15, "width": 0.2945, "height": 0.3, "round": 0 }, { "z": 0.0744, "y": 0.123, "width": 0.31, "height": 0.246, "round": 0 }, { "z": 0.186, "y": 0.0525, "width": 0.1395, "height": 0.105, "round": 0 }], "material": "stone", "detail": "low" }
+    ] },
+    { "id": "island2", "shape": "group", "at": [1.6, 0, -0.55], "parts": [
+      { "id": "smooth", "shape": "cylinder", "at": [0, 0.108, 0], "radius": 1.1, "height": 0.016, "sides": 32, "material": "gravel", "detail": "high" },
+      { "id": "ring1", "shape": "lathe", "at": [0, 0.113, 0], "profile": [[0.58, 0], [0.63, 0], [0.63, 0.014], [0.58, 0.014]], "sides": 32, "material": "rake", "detail": "high" },
+      { "id": "ring2", "shape": "lathe", "at": [0, 0.113, 0], "profile": [[0.76, 0], [0.81, 0], [0.81, 0.014], [0.76, 0.014]], "sides": 32, "material": "rake", "detail": "high" },
+      { "id": "ring3", "shape": "lathe", "at": [0, 0.113, 0], "profile": [[0.94, 0], [0.99, 0], [0.99, 0.014], [0.94, 0.014]], "sides": 32, "material": "rake", "detail": "high" },
+      { "id": "moss", "shape": "cylinder", "at": [0, 0.13, 0], "radius": 0.48, "height": 0.05, "sides": 16, "material": "moss" },
+      { "id": "rock", "shape": "loft", "at": [0, 0.1, 0], "heading": 1.5, "sections": [{ "z": -0.276, "y": 0.1125, "width": 0.228, "height": 0.225, "round": 0.7 }, { "z": -0.1214, "y": 0.25, "width": 0.4332, "height": 0.5, "round": 0.6 }, { "z": 0.1104, "y": 0.205, "width": 0.456, "height": 0.41, "round": 0.6 }, { "z": 0.276, "y": 0.0875, "width": 0.2052, "height": 0.175, "round": 0.7 }], "material": "stoneDark", "solid": true },
+      { "id": "rockLow", "shape": "loft", "at": [0.264, 0.1, 0.144], "heading": 2, "sections": [{ "z": -0.144, "y": 0.0675, "width": 0.12, "height": 0.135, "round": 0.7 }, { "z": -0.0634, "y": 0.15, "width": 0.228, "height": 0.3, "round": 0.6 }, { "z": 0.0576, "y": 0.123, "width": 0.24, "height": 0.246, "round": 0.6 }, { "z": 0.144, "y": 0.0525, "width": 0.108, "height": 0.105, "round": 0.7 }], "material": "stone", "detail": "high" },
+      { "id": "rockLowPlain", "shape": "loft", "at": [0.264, 0.1, 0.144], "heading": 2, "sections": [{ "z": -0.144, "y": 0.0675, "width": 0.12, "height": 0.135, "round": 0 }, { "z": -0.0634, "y": 0.15, "width": 0.228, "height": 0.3, "round": 0 }, { "z": 0.0576, "y": 0.123, "width": 0.24, "height": 0.246, "round": 0 }, { "z": 0.144, "y": 0.0525, "width": 0.108, "height": 0.105, "round": 0 }], "material": "stone", "detail": "low" }
+    ] }
+  ]
+}

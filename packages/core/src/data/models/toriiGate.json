@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "id": "toriiGate",
+  "category": "buildings",
+  "themes": ["japaneseGarden"],
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "concrete" },
+  "materials": {
+    "red": { "colour": "#c23a2b", "rough": 0.5 },
+    "black": { "colour": "#26272a", "rough": 0.6 },
+    "gold": { "colour": "#c9a33a", "rough": 0.35, "metal": 0.5 }
+  },
+  "parts": [
+    { "id": "pillar", "shape": "cylinder", "at": [1.9, 2.1, 0], "radius": 0.2, "topRadius": 0.17, "height": 4.2, "material": "red", "mirror": "x", "solid": true },
+    { "id": "foot", "shape": "cylinder", "at": [1.9, 0.18, 0], "radius": 0.27, "height": 0.36, "material": "black", "mirror": "x" },
+    { "id": "tie", "shape": "box", "at": [0, 3.25, 0], "size": [4.9, 0.26, 0.16], "material": "red", "solid": true },
+    { "id": "strut", "shape": "box", "at": [0, 3.62, 0], "size": [0.2, 0.5, 0.12], "material": "red" },
+    { "id": "lintel", "shape": "plate", "at": [0, 4.12, 0], "outline": [[-2.75, 0.14], [-1.6, 0.02], [0, 0], [1.6, 0.02], [2.75, 0.14], [2.85, 0.42], [1.6, 0.26], [0, 0.24], [-1.6, 0.26], [-2.85, 0.42]], "thickness": 0.3, "material": "red" },
+    { "id": "cap", "shape": "plate", "at": [0, 4.36, 0], "outline": [[-2.88, 0.18], [-1.6, 0.02], [0, 0], [1.6, 0.02], [2.88, 0.18], [3, 0.36], [1.6, 0.16], [0, 0.13], [-1.6, 0.16], [-3, 0.36]], "thickness": 0.42, "material": "black" },
+    { "id": "lintelSolid", "shape": "box", "at": [0, 4.32, 0], "size": [5.6, 0.4, 0.4], "material": "red", "solid": true, "seen": "never", "detail": "high" },
+    { "id": "plaque", "shape": "box", "at": [0, 3.62, 0.09], "size": [0.42, 0.5, 0.06], "material": "gold" }
+  ]
+}

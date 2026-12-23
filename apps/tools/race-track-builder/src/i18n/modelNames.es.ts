@@ -45,6 +45,20 @@ export const es: Readonly<Record<string, string>> = {
   // Nature
   boulder: 'Peñasco', cactus: 'Cactus', campfire: 'Hoguera', fallenLog: 'Tronco caído', flowerBed: 'Parterre de flores',
   pondReeds: 'Estanque con juncos', rockPile: 'Montón de rocas', roundBale: 'Bala redonda', snowman: 'Muñeco de nieve', treeStump: 'Tocón',
+  // Japanese garden
+  bambooFence: 'Valla de bambú', bambooFountain: 'Fuente de bambú', bambooGrove: 'Bosquecillo de bambú', bonsai: 'Bonsái',
+  cherryBlossom: 'Cerezo en flor', cloudPine: 'Pino podado en nubes', gardenGate: 'Portal de jardín japonés', gardenWall: 'Muro con tejas',
+  koiPond: 'Estanque de carpas koi', lanternString: 'Farolillos colgantes', moonBridge: 'Puente arqueado rojo', moonGate: 'Puerta de la luna',
+  parasolBench: 'Banco con sombrilla', redMaple: 'Arce rojo', rockWaterfall: 'Cascada de rocas', shojiScreen: 'Biombo de papel',
+  steppingStones: 'Piedras de paso', stoneLantern: 'Farol de piedra', teaHouse: 'Casa de té', templeBell: 'Campana de templo',
+  toriiGate: 'Puerta torii', zenGarden: 'Jardín zen', zigzagBridge: 'Pasarela en zigzag',
+  // Minigolf
+  giantGolfBall: 'Bola de golf gigante', golfBridge: 'Minigolf: puente', golfCastle: 'Minigolf: castillo', golfClubRack: 'Minigolf: soporte de palos',
+  golfCorner: 'Minigolf: esquina', golfDoubleHump: 'Minigolf: dos lomas', golfFlag: 'Minigolf: hoyo con bandera', golfGreen: 'Minigolf: final con hoyo',
+  golfHoleSign: 'Minigolf: señal de hoyo', golfHump: 'Minigolf: loma', golfKiosk: 'Minigolf: quiosco', golfLane: 'Minigolf: recta',
+  golfLaneHigh: 'Minigolf: recta elevada', golfLoop: 'Minigolf: rizo', golfPegs: 'Minigolf: clavijas', golfPipes: 'Minigolf: tubos',
+  golfRamp: 'Minigolf: rampa', golfSpinner: 'Minigolf: aspas giratorias', golfTee: 'Minigolf: salida', golfTunnel: 'Minigolf: túnel',
+  golfVolcano: 'Minigolf: volcán', golfWhale: 'Minigolf: ballena', golfWindmill: 'Minigolf: molino', golfZigzag: 'Minigolf: zigzag',
   // Indoor
   armchair: 'Sillón', barStool: 'Taburete de bar', basketballHoop: 'Canasta de baloncesto', bathtub: 'Bañera', bed: 'Cama', bookshelf: 'Estantería de libros',
   cardboardBoxes: 'Cajas de cartón', ceilingFan: 'Ventilador de techo', coffeeTable: 'Mesa de centro', deskLamp: 'Lámpara de escritorio',

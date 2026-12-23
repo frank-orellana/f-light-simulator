@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "id": "templeBell",
+  "category": "buildings",
+  "themes": ["japaneseGarden"],
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "concrete" },
+  "materials": {
+    "stone": { "colour": "#8d8a82", "rough": 0.95 },
+    "darkWood": { "colour": "#4a3020", "rough": 0.7 },
+    "slate": { "colour": "#4c535c", "rough": 0.8 },
+    "bronze": { "colour": "#4d6256", "rough": 0.5, "metal": 0.5 },
+    "gold": { "colour": "#c9a33a", "rough": 0.35, "metal": 0.5 },
+    "black": { "colour": "#26272a", "rough": 0.6 },
+    "paleWood": { "colour": "#cda56f", "rough": 0.7 },
+    "rope": { "colour": "#b89b62", "rough": 0.95 }
+  },
+  "parts": [
+    { "id": "base", "shape": "box", "at": [0, 0.2, 0], "size": [4, 0.4, 4], "material": "stone", "solid": true },
+    { "id": "post", "shape": "tube", "radius": 0.12, "path": [[1.55, 0.4, 1.55], [1.25, 3.3, 1.25]], "material": "darkWood", "mirror": "xz", "solid": true },
+    { "id": "beam", "shape": "box", "at": [0, 3.3, 1.25], "size": [3.2, 0.22, 0.18], "material": "darkWood", "mirror": "z" },
+    { "id": "beamSide", "shape": "box", "at": [1.25, 3.45, 0], "size": [0.18, 0.22, 3.2], "material": "darkWood", "mirror": "x" },
+    { "id": "roof", "shape": "loft", "pitch": 1.5708, "sections": [{ "z": 3.55, "width": 4.9, "height": 4.9, "round": 0 }, { "z": 3.998, "width": 3.626, "height": 3.92, "round": 0 }, { "z": 5.15, "width": 0.588, "height": 2.058, "round": 0 }], "material": "slate", "solid": true, "detail": "high" },
+    { "id": "roofPlain", "shape": "loft", "pitch": 1.5708, "sections": [{ "z": 3.55, "width": 4.9, "height": 4.9, "round": 0 }, { "z": 3.998, "width": 3.626, "height": 3.92, "round": 0 }, { "z": 5.15, "width": 0.588, "height": 2.058, "round": 0 }], "material": "slate", "detail": "low" },
+    { "id": "bell", "shape": "lathe", "at": [0, 1.35, 0], "profile": [[0, 0.05], [0.52, 0.05], [0.52, -0.05], [0.6, -0.05], [0.56, 0.35], [0.5, 1], [0.36, 1.3], [0, 1.38]], "sides": 24, "material": "bronze", "solid": true },
+    { "id": "band", "shape": "lathe", "at": [0, 1.7, 0], "profile": [[0.54, 0], [0.575, 0], [0.56, 0.1], [0.53, 0.1]], "sides": 24, "material": "gold" },
+    { "id": "hanger", "shape": "tube", "radius": 0.05, "path": [[0, 2.7, 0], [0, 3.4, 0]], "material": "black", "detail": "high" },
+    { "id": "hangerPlain", "shape": "group", "detail": "low", "parts": [
+      { "id": "stretch1", "shape": "box", "at": [0, 3.05, 0], "heading": 0, "pitch": 1.5708, "size": [0.09, 0.09, 0.7], "material": "black" }
+    ] },
+    { "id": "striker", "shape": "tube", "radius": 0.09, "path": [[0, 1.75, 0.85], [0, 1.75, 2.4]], "material": "paleWood" },
+    { "id": "cord", "shape": "tube", "radius": 0.015, "path": [[0, 1.8, 1.1], [0, 3.3, 1.2]], "material": "rope", "repeat": { "count": 2, "step": [0, 0, 0.9] } }
+  ]
+}

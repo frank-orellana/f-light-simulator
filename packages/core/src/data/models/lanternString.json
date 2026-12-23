@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "id": "lanternString",
+  "category": "street",
+  "themes": ["japaneseGarden"],
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "concrete" },
+  "materials": {
+    "darkWood": { "colour": "#4a3020", "rough": 0.7 },
+    "black": { "colour": "#26272a", "rough": 0.6 },
+    "red": { "colour": "#c23a2b", "rough": 0.5 },
+    "paper": { "colour": "#f3ead2", "rough": 0.8, "glow": 0.35 }
+  },
+  "parts": [
+    { "id": "pole", "shape": "tube", "radius": 0.05, "path": [[2.9, 0, 0], [2.9, 3.1, 0]], "material": "darkWood", "mirror": "x", "solid": true },
+    { "id": "rope", "shape": "tube", "radius": 0.012, "path": [[-2.9, 3.05, 0], [-2.175, 2.8312, 0], [-1.45, 2.675, 0], [-0.725, 2.5812, 0], [0, 2.55, 0], [0.725, 2.5812, 0], [1.45, 2.675, 0], [2.175, 2.8312, 0], [2.9, 3.05, 0]], "material": "black" },
+    { "id": "lantern1", "shape": "group", "at": [-2.175, 2.8312, 0], "parts": [
+      { "id": "paper", "shape": "lathe", "at": [0, -0.26, 0], "profile": [[0, -0.17], [0.1, -0.17], [0.165, 0], [0.1, 0.17], [0, 0.17]], "sides": 12, "material": "red" },
+      { "id": "capTop", "shape": "cylinder", "at": [0, -0.08, 0], "radius": 0.08, "height": 0.03, "material": "black", "detail": "high" },
+      { "id": "capLow", "shape": "cylinder", "at": [0, -0.44, 0], "radius": 0.08, "height": 0.03, "material": "black", "detail": "high" }
+    ] },
+    { "id": "lantern2", "shape": "group", "at": [-1.45, 2.675, 0], "parts": [
+      { "id": "paper", "shape": "lathe", "at": [0, -0.26, 0], "profile": [[0, -0.17], [0.1, -0.17], [0.165, 0], [0.1, 0.17], [0, 0.17]], "sides": 12, "material": "paper" },
+      { "id": "capTop", "shape": "cylinder", "at": [0, -0.08, 0], "radius": 0.08, "height": 0.03, "material": "black", "detail": "high" },
+      { "id": "capLow", "shape": "cylinder", "at": [0, -0.44, 0], "radius": 0.08, "height": 0.03, "material": "black", "detail": "high" }
+    ] },
+    { "id": "lantern3", "shape": "group", "at": [-0.725, 2.5812, 0], "parts": [
+      { "id": "paper", "shape": "lathe", "at": [0, -0.26, 0], "profile": [[0, -0.17], [0.1, -0.17], [0.165, 0], [0.1, 0.17], [0, 0.17]], "sides": 12, "material": "red" },
+      { "id": "capTop", "shape": "cylinder", "at": [0, -0.08, 0], "radius": 0.08, "height": 0.03, "material": "black", "detail": "high" },
+      { "id": "capLow", "shape": "cylinder", "at": [0, -0.44, 0], "radius": 0.08, "height": 0.03, "material": "black", "detail": "high" }
+    ] },
+    { "id": "lantern4", "shape": "group", "at": [0, 2.55, 0], "parts": [
+      { "id": "paper", "shape": "lathe", "at": [0, -0.26, 0], "profile": [[0, -0.17], [0.1, -0.17], [0.165, 0], [0.1, 0.17], [0, 0.17]], "sides": 12, "material": "paper" },
+      { "id": "capTop", "shape": "cylinder", "at": [0, -0.08, 0], "radius": 0.08, "height": 0.03, "material": "black", "detail": "high" },
+      { "id": "capLow", "shape": "cylinder", "at": [0, -0.44, 0], "radius": 0.08, "height": 0.03, "material": "black", "detail": "high" }
+    ] },
+    { "id": "lantern5", "shape": "group", "at": [0.725, 2.5812, 0], "parts": [
+      { "id": "paper", "shape": "lathe", "at": [0, -0.26, 0], "profile": [[0, -0.17], [0.1, -0.17], [0.165, 0], [0.1, 0.17], [0, 0.17]], "sides": 12, "material": "red" },
+      { "id": "capTop", "shape": "cylinder", "at": [0, -0.08, 0], "radius": 0.08, "height": 0.03, "material": "black", "detail": "high" },
+      { "id": "capLow", "shape": "cylinder", "at": [0, -0.44, 0], "radius": 0.08, "height": 0.03, "material": "black", "detail": "high" }
+    ] },
+    { "id": "lantern6", "shape": "group", "at": [1.45, 2.675, 0], "parts": [
+      { "id": "paper", "shape": "lathe", "at": [0, -0.26, 0], "profile": [[0, -0.17], [0.1, -0.17], [0.165, 0], [0.1, 0.17], [0, 0.17]], "sides": 12, "material": "paper" },
+      { "id": "capTop", "shape": "cylinder", "at": [0, -0.08, 0], "radius": 0.08, "height": 0.03, "material": "black", "detail": "high" },
+      { "id": "capLow", "shape": "cylinder", "at": [0, -0.44, 0], "radius": 0.08, "height": 0.03, "material": "black", "detail": "high" }
+    ] },
+    { "id": "lantern7", "shape": "group", "at": [2.175, 2.8312, 0], "parts": [
+      { "id": "paper", "shape": "lathe", "at": [0, -0.26, 0], "profile": [[0, -0.17], [0.1, -0.17], [0.165, 0], [0.1, 0.17], [0, 0.17]], "sides": 12, "material": "red" },
+      { "id": "capTop", "shape": "cylinder", "at": [0, -0.08, 0], "radius": 0.08, "height": 0.03, "material": "black", "detail": "high" },
+      { "id": "capLow", "shape": "cylinder", "at": [0, -0.44, 0], "radius": 0.08, "height": 0.03, "material": "black", "detail": "high" }
+    ] }
+  ]
+}

@@ -137,10 +137,22 @@ place one on a map or swap one for another.
   arrow keys go through the pictures; Esc empties the search, then closes.
 - **Categories:** aircraft, vehicles, people, racetrack, playground, buildings, bridges, fences, street,
   nature, indoor (`MODEL_CATEGORIES`). Each shows how many the words find in it.
+- **Sets** (`themes` in the file, from `MODEL_THEMES`): models from any category that make one kind of
+  map together. Japanese garden and minigolf so far. The model editor ticks them, under Category.
+- **Recent** has the last 24 picked in this browser. The list goes by name or by size.
+- **The one looked at** (pointed at, or with the focus) is large at the side, turning, with its size, triangles,
+  solid boxes, where it came from, and the released maps and courses that use it: a model on none is in no build.
 - **Pictures** are drawn from the models as they come into sight, so there are no files to update.
 - **Names:** English reads the id (`crawlTunnel` is "Crawl tunnel"); Spanish is in
   `src/i18n/modelNames.es.ts`, and a test finds a built-in model without one.
-- Code: core `model/catalogue.ts` (search), `ModelCatalogue.vue`, `modelPictures.ts`.
+- Code: core `model/catalogue.ts` (search, uses), `ModelCatalogue.vue`, `modelPictures.ts`, `modelUses.ts`.
+
+### Minigolf pieces
+
+One lane system: 1.2 m wide over its borders, felt 6 cm up, both ends open at 1.2 m from the middle. So any
+piece joins any other 2.4 m further on (a corner 1.8 m, a green 2.4 m). `golfRamp` climbs to
+`golfLaneHigh`, 60 cm higher. The openings are 50 cm or more, wide enough for a racing drone. `golfFlag` is
+a hole for anywhere. A test keeps the ends the same.
 
 ### Working with an agent
 

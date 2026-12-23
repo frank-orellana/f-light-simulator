@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "giantGolfBall",
+  "category": "playground",
+  "themes": ["minigolf"],
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "concrete" },
+  "materials": {
+    "signRed": { "colour": "#c22222", "rough": 0.4 },
+    "white": { "colour": "#eceae4", "rough": 0.5 },
+    "silver": { "colour": "#c3c7cb", "rough": 0.35, "metal": 0.5 }
+  },
+  "parts": [
+    { "id": "tee", "shape": "cylinder", "at": [0, 0.3, 0], "radius": 0.1, "topRadius": 0.12, "height": 0.6, "sides": 20, "material": "signRed", "solid": true },
+    { "id": "teeTop", "shape": "cylinder", "at": [0, 0.66, 0], "radius": 0.13, "topRadius": 0.34, "height": 0.18, "sides": 20, "material": "signRed" },
+    { "id": "ball", "shape": "sphere", "at": [0, 1.3, 0], "radius": 0.62, "material": "white", "solid": true },
+    { "id": "dimple1", "shape": "cylinder", "at": [0.1534, 1.9007, 0], "heading": 1.5708, "pitch": -0.25, "radius": 0.055, "height": 0.012, "sides": 10, "material": "silver", "detail": "high" },
+    { "id": "dimple2", "shape": "cylinder", "at": [0, 1.9007, 0.1534], "heading": 0, "pitch": -0.25, "radius": 0.055, "height": 0.012, "sides": 10, "material": "silver", "detail": "high" },
+    { "id": "dimple3", "shape": "cylinder", "at": [-0.1534, 1.9007, 0], "heading": -1.5708, "pitch": -0.25, "radius": 0.055, "height": 0.012, "sides": 10, "material": "silver", "detail": "high" },
+    { "id": "dimple4", "shape": "cylinder", "at": [0, 1.9007, -0.1534], "heading": -3.1416, "pitch": -0.25, "radius": 0.055, "height": 0.012, "sides": 10, "material": "silver", "detail": "high" },
+    { "id": "dimple13", "shape": "cylinder", "at": [0.3679, 1.7742, 0.1555], "heading": 1.1708, "pitch": -0.7, "radius": 0.055, "height": 0.012, "sides": 10, "material": "silver", "detail": "high" },
+    { "id": "dimple14", "shape": "cylinder", "at": [0.1818, 1.7742, 0.3556], "heading": 0.4727, "pitch": -0.7, "radius": 0.055, "height": 0.012, "sides": 10, "material": "silver", "detail": "high" },
+    { "id": "dimple15", "shape": "cylinder", "at": [-0.0893, 1.7742, 0.3893], "heading": -0.2255, "pitch": -0.7, "radius": 0.055, "height": 0.012, "sides": 10, "material": "silver", "detail": "high" },
+    { "id": "dimple16", "shape": "cylinder", "at": [-0.3186, 1.7742, 0.2408], "heading": -0.9236, "pitch": -0.7, "radius": 0.055, "height": 0.012, "sides": 10, "material": "silver", "detail": "high" },
+    { "id": "dimple17", "shape": "cylinder", "at": [-0.3989, 1.7742, -0.0203], "heading": -1.6217, "pitch": -0.7, "radius": 0.055, "height": 0.012, "sides": 10, "material": "silver", "detail": "high" },
+    { "id": "dimple18", "shape": "cylinder", "at": [-0.2925, 1.7742, -0.272], "heading": -2.3199, "pitch": -0.7, "radius": 0.055, "height": 0.012, "sides": 10, "material": "silver", "detail": "high" },
+    { "id": "dimple19", "shape": "cylinder", "at": [-0.0492, 1.7742, -0.3964], "heading": -3.018, "pitch": -0.7, "radius": 0.055, "height": 0.012, "sides": 10, "material": "silver", "detail": "high" },
+    { "id": "dimple20", "shape": "cylinder", "at": [0.2171, 1.7742, -0.3353], "heading": -3.7161, "pitch": -0.7, "radius": 0.055, "height": 0.012, "sides": 10, "material": "silver", "detail": "high" },
+    { "id": "dimple21", "shape": "cylinder", "at": [0.3818, 1.7742, -0.1173], "heading": -4.4143, "pitch": -0.7, "radius": 0.055, "height": 0.012, "sides": 10, "material": "silver", "detail": "high" },
+    { "id": "dimple25", "shape": "cylinder", "at": [0.3943, 1.5533, 0.406], "heading": 0.7708, "pitch": -1.15, "radius": 0.055, "height": 0.012, "sides": 10, "material": "silver", "detail": "high" },
+    { "id": "dimple26", "shape": "cylinder", "at": [0.1385, 1.5533, 0.5487], "heading": 0.2472, "pitch": -1.15, "radius": 0.055, "height": 0.012, "sides": 10, "material": "silver", "detail": "high" },
+    { "id": "dimple27", "shape": "cylinder", "at": [-0.1544, 1.5533, 0.5444], "heading": -0.2764, "pitch": -1.15, "radius": 0.055, "height": 0.012, "sides": 10, "material": "silver", "detail": "high" },
+    { "id": "dimple28", "shape": "cylinder", "at": [-0.406, 1.5533, 0.3943], "heading": -0.8, "pitch": -1.15, "radius": 0.055, "height": 0.012, "sides": 10, "material": "silver", "detail": "high" },
+    { "id": "dimple29", "shape": "cylinder", "at": [-0.5487, 1.5533, 0.1385], "heading": -1.3236, "pitch": -1.15, "radius": 0.055, "height": 0.012, "sides": 10, "material": "silver", "detail": "high" },
+    { "id": "dimple30", "shape": "cylinder", "at": [-0.5444, 1.5533, -0.1544], "heading": -1.8472, "pitch": -1.15, "radius": 0.055, "height": 0.012, "sides": 10, "material": "silver", "detail": "high" },
+    { "id": "dimple31", "shape": "cylinder", "at": [-0.3943, 1.5533, -0.406], "heading": -2.3708, "pitch": -1.15, "radius": 0.055, "height": 0.012, "sides": 10, "material": "silver", "detail": "high" },
+    { "id": "dimple32", "shape": "cylinder", "at": [-0.1385, 1.5533, -0.5487], "heading": -2.8944, "pitch": -1.15, "radius": 0.055, "height": 0.012, "sides": 10, "material": "silver", "detail": "high" },
+    { "id": "dimple33", "shape": "cylinder", "at": [0.1544, 1.5533, -0.5444], "heading": -3.418, "pitch": -1.15, "radius": 0.055, "height": 0.012, "sides": 10, "material": "silver", "detail": "high" },
+    { "id": "dimple34", "shape": "cylinder", "at": [0.406, 1.5533, -0.3943], "heading": -3.9416, "pitch": -1.15, "radius": 0.055, "height": 0.012, "sides": 10, "material": "silver", "detail": "high" },
+    { "id": "dimple35", "shape": "cylinder", "at": [0.5487, 1.5533, -0.1385], "heading": -4.4652, "pitch": -1.15, "radius": 0.055, "height": 0.012, "sides": 10, "material": "silver", "detail": "high" },
+    { "id": "dimple36", "shape": "cylinder", "at": [0.5444, 1.5533, 0.1544], "heading": -4.9888, "pitch": -1.15, "radius": 0.055, "height": 0.012, "sides": 10, "material": "silver", "detail": "high" }
+  ]
+}

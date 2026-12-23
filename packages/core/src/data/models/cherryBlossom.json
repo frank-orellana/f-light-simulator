@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "cherryBlossom",
+  "category": "nature",
+  "themes": ["japaneseGarden"],
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "tree" },
+  "materials": {
+    "bark": { "colour": "#5f4a38", "rough": 0.95 },
+    "blossom": { "colour": "#e88fae", "rough": 0.95 },
+    "blossomPale": { "colour": "#f3b4c8", "rough": 0.95 }
+  },
+  "parts": [
+    { "id": "trunk", "shape": "tube", "radius": 0.15, "path": [[0, 0, 0], [0.18, 0.792, 0.05], [-0.05, 1.512, 0], [0.1, 2.232, -0.05]], "material": "bark", "solid": true },
+    { "id": "branch1", "shape": "tube", "radius": 0.055, "path": [[0.04, 1.368, 0], [1.02, 2.85, 0.255]], "material": "bark" },
+    { "id": "branch2", "shape": "tube", "radius": 0.055, "path": [[0.04, 1.368, 0], [-1.02, 2.75, 0.425]], "material": "bark" },
+    { "id": "branch3", "shape": "tube", "radius": 0.055, "path": [[0.04, 1.368, 0], [0.255, 2.8, -1.02]], "material": "bark" },
+    { "id": "branch4", "shape": "tube", "radius": 0.055, "path": [[0.04, 1.368, 0], [-0.17, 2.95, 1.02]], "material": "bark" },
+    { "id": "puff1", "shape": "lathe", "at": [1.2, 2.9, 0.3], "profile": [[0, -0.475], [0.72, -0.342], [1, -0.019], [0.74, 0.323], [0, 0.475]], "sides": 12, "material": "blossom", "solid": true },
+    { "id": "puff2", "shape": "lathe", "at": [-1.2, 2.8, 0.5], "profile": [[0, -0.5], [0.756, -0.36], [1.05, -0.02], [0.777, 0.34], [0, 0.5]], "sides": 12, "material": "blossomPale", "solid": true },
+    { "id": "puff3", "shape": "lathe", "at": [0.3, 2.85, -1.2], "profile": [[0, -0.45], [0.684, -0.324], [0.95, -0.018], [0.703, 0.306], [0, 0.45]], "sides": 12, "material": "blossom", "solid": true },
+    { "id": "puff4", "shape": "lathe", "at": [-0.2, 3, 1.2], "profile": [[0, -0.45], [0.684, -0.324], [0.95, -0.018], [0.703, 0.306], [0, 0.45]], "sides": 12, "material": "blossomPale", "solid": true },
+    { "id": "puff5", "shape": "lathe", "at": [0.1, 3.7, 0], "profile": [[0, -0.575], [0.9, -0.414], [1.25, -0.023], [0.925, 0.391], [0, 0.575]], "sides": 12, "material": "blossom", "solid": true },
+    { "id": "puff6", "shape": "lathe", "at": [1, 3.4, -0.7], "profile": [[0, -0.4], [0.612, -0.288], [0.85, -0.016], [0.629, 0.272], [0, 0.4]], "sides": 12, "material": "blossomPale", "solid": true },
+    { "id": "puff7", "shape": "lathe", "at": [-0.9, 3.5, -0.6], "profile": [[0, -0.4], [0.648, -0.288], [0.9, -0.016], [0.666, 0.272], [0, 0.4]], "sides": 12, "material": "blossom" },
+    { "id": "petal1", "shape": "plate", "at": [0.6, 0.006, 0], "pitch": -1.5708, "outline": [[0.1272, 0], [0.0618, 0.0892], [-0.0582, 0.084], [-0.1128, 0], [-0.0582, -0.084], [0.0618, -0.0892]], "thickness": 0.012, "material": "blossom", "detail": "high" },
+    { "id": "petal2", "shape": "plate", "at": [-0.5088, 0.006, 0.4661], "pitch": -1.5708, "outline": [[0.1801, 0], [0.0808, 0.1153], [-0.0972, 0.1387], [-0.1599, 0], [-0.0892, -0.1272], [0.0728, -0.1038]], "thickness": 0.012, "material": "blossomPale", "detail": "high" },
+    { "id": "petal3", "shape": "plate", "at": [0.0682, 0.006, -0.777], "pitch": -1.5708, "outline": [[0.2314, 0], [0.0935, 0.0736], [-0.1178, 0.0928], [-0.2086, 0], [-0.1265, -0.0996], [0.1022, -0.0804]], "thickness": 0.012, "material": "blossom", "detail": "high" },
+    { "id": "petal4", "shape": "plate", "at": [0.5293, 0.006, 0.6905], "pitch": -1.5708, "outline": [[0.1286, 0], [0.06, 0.1213], [-0.0582, 0.1177], [-0.1114, 0], [-0.06, -0.1212], [0.0618, -0.1248]], "thickness": 0.012, "material": "blossomPale", "detail": "high" },
+    { "id": "petal5", "shape": "plate", "at": [-0.9453, 0.006, -0.1674], "pitch": -1.5708, "outline": [[0.1557, 0], [0.0954, 0.0972], [-0.0833, 0.0849], [-0.1843, 0], [-0.0746, -0.076], [0.0867, -0.0883]], "thickness": 0.012, "material": "blossom", "detail": "high" },
+    { "id": "petal6", "shape": "plate", "at": [0.886, 0.006, -0.5634], "pitch": -1.5708, "outline": [[0.1878, 0], [0.1147, 0.1264], [-0.0991, 0.1092], [-0.2522, 0], [-0.1053, -0.1161], [0.1209, -0.1332]], "thickness": 0.012, "material": "blossomPale", "detail": "high" },
+    { "id": "petal7", "shape": "plate", "at": [-0.2962, 0.006, 1.1008], "pitch": -1.5708, "outline": [[0.1227, 0], [0.0615, 0.0888], [-0.0551, 0.0796], [-0.1173, 0], [-0.0585, -0.0844], [0.0649, -0.0936]], "thickness": 0.012, "material": "blossom", "detail": "high" },
+    { "id": "petal8", "shape": "plate", "at": [-0.5666, 0.006, -1.0917], "pitch": -1.5708, "outline": [[0.1826, 0], [0.0841, 0.12], [-0.0946, 0.135], [-0.1574, 0], [-0.0859, -0.1225], [0.0754, -0.1075]], "thickness": 0.012, "material": "blossomPale", "detail": "high" },
+    { "id": "petal9", "shape": "plate", "at": [1.2398, 0.006, 0.4532], "pitch": -1.5708, "outline": [[0.2291, 0], [0.0943, 0.0743], [-0.1224, 0.0964], [-0.2109, 0], [-0.1257, -0.099], [0.0976, -0.0768]], "thickness": 0.012, "material": "blossom", "detail": "high" },
+    { "id": "petal10", "shape": "plate", "at": [-1.3035, 0.006, 0.5376], "pitch": -1.5708, "outline": [[0.1297, 0], [0.0564, 0.1139], [-0.0589, 0.1191], [-0.1103, 0], [-0.0636, -0.1286], [0.0611, -0.1234]], "thickness": 0.012, "material": "blossomPale", "detail": "high" },
+    { "id": "petal11", "shape": "plate", "at": [0.6363, 0.006, -1.3584], "pitch": -1.5708, "outline": [[0.1649, 0], [0.0947, 0.0965], [-0.0834, 0.0849], [-0.1751, 0], [-0.0753, -0.0767], [0.0866, -0.0883]], "thickness": 0.012, "material": "blossom", "detail": "high" },
+    { "id": "petal12", "shape": "plate", "at": [0.4752, 0.006, 1.5173], "pitch": -1.5708, "outline": [[0.1848, 0], [0.1176, 0.1297], [-0.1022, 0.1127], [-0.2552, 0], [-0.1024, -0.1128], [0.1178, -0.1298]], "thickness": 0.012, "material": "blossomPale", "detail": "high" },
+    { "id": "petal13", "shape": "plate", "at": [-1.4532, 0.006, -0.843], "pitch": -1.5708, "outline": [[0.1166, 0], [0.0612, 0.0883], [-0.0532, 0.0768], [-0.1234, 0], [-0.0588, -0.0849], [0.0668, -0.0964]], "thickness": 0.012, "material": "blossom", "detail": "high" },
+    { "id": "petal14", "shape": "plate", "at": [1.7289, 0.006, -0.3792], "pitch": -1.5708, "outline": [[0.1837, 0], [0.0864, 0.1233], [-0.0903, 0.1288], [-0.1563, 0], [-0.0836, -0.1192], [0.0797, -0.1137]], "thickness": 0.012, "material": "blossomPale", "detail": "high" }
+  ]
+}

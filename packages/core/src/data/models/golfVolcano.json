@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "id": "golfVolcano",
+  "category": "playground",
+  "themes": ["minigolf"],
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "concrete" },
+  "materials": {
+    "turf": { "colour": "#2f9a52", "rough": 0.95 },
+    "brickEdge": { "colour": "#b5533c", "rough": 0.8 },
+    "ash": { "colour": "#5a4a44", "rough": 0.95 },
+    "lava": { "colour": "#ff6a1f", "rough": 0.5, "glow": 0.8 },
+    "cup": { "colour": "#15181a", "rough": 0.9 },
+    "white": { "colour": "#eceae4", "rough": 0.5 },
+    "yellow": { "colour": "#e8b325", "rough": 0.45 }
+  },
+  "parts": [
+    { "id": "felt", "shape": "plate", "at": [0, 0.03, 0], "pitch": -1.5708, "outline": [[1.25, 0], [1.0825, 0.625], [0.625, 1.0825], [0, 1.25], [-0.625, 1.0825], [-1.0825, 0.625], [-1.25, 0], [-1.0825, -0.625], [-0.625, -1.0825], [0, -1.25], [0.625, -1.0825], [1.0825, -0.625]], "thickness": 0.06, "material": "turf", "solid": true },
+    { "id": "edge", "shape": "lathe", "at": [0, 0, 0], "profile": [[1.22, 0], [1.34, 0], [1.34, 0.16], [1.22, 0.16]], "sides": 24, "material": "brickEdge" },
+    { "id": "cone", "shape": "cylinder", "at": [0, 0.26, 0], "radius": 0.85, "topRadius": 0.24, "height": 0.4, "sides": 18, "material": "ash", "solid": true },
+    { "id": "top", "shape": "cylinder", "at": [0, 0.465, 0], "radius": 0.24, "height": 0.012, "sides": 18, "material": "lava" },
+    { "id": "lava1", "shape": "tube", "radius": 0.035, "path": [[0.2102, 0.47, 0.065], [0.479, 0.29, 0.2025], [0.6782, 0.15, 0.1732]], "material": "lava" },
+    { "id": "lava2", "shape": "tube", "radius": 0.035, "path": [[-0.0283, 0.47, 0.2182], [-0.1181, 0.29, 0.5064], [-0.0585, 0.15, 0.7377]], "material": "lava" },
+    { "id": "lava3", "shape": "tube", "radius": 0.035, "path": [[-0.2136, 0.47, 0.0526], [-0.5148, 0.29, 0.0734], [-0.7471, 0.15, 0.2242]], "material": "lava" },
+    { "id": "lava4", "shape": "tube", "radius": 0.035, "path": [[-0.0676, 0.47, -0.2094], [-0.1096, 0.29, -0.5083], [-0.2482, 0.15, -0.6545]], "material": "lava" },
+    { "id": "lava5", "shape": "tube", "radius": 0.035, "path": [[0.1396, 0.47, -0.17], [0.3685, 0.29, -0.3669], [0.4405, 0.15, -0.5946]], "material": "lava" },
+    { "id": "cup", "shape": "group", "at": [0, 0.472, 0], "parts": [
+      { "id": "hole", "shape": "cylinder", "at": [0, 0.002, 0], "radius": 0.054, "height": 0.004, "sides": 20, "material": "cup" },
+      { "id": "lip", "shape": "lathe", "at": [0, 0.001, 0], "profile": [[0.054, 0], [0.064, 0], [0.064, 0.004], [0.054, 0.004]], "sides": 20, "material": "white", "detail": "high" }
+    ] },
+    { "id": "flag", "shape": "group", "at": [0, 0.47, 0], "parts": [
+      { "id": "pole", "shape": "tube", "radius": 0.009, "path": [[0, 0, 0], [0, 0.95, 0]], "material": "white" },
+      { "id": "cloth", "shape": "plate", "at": [0, 0.8, 0], "outline": [[0.008, 0.13], [0.34, 0.03], [0.008, -0.07]], "thickness": 0.012, "material": "yellow" }
+    ] }
+  ]
+}

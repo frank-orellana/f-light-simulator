@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "id": "golfWindmill",
+  "category": "playground",
+  "themes": ["minigolf"],
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "concrete" },
+  "materials": {
+    "turf": { "colour": "#2f9a52", "rough": 0.95 },
+    "brickEdge": { "colour": "#b5533c", "rough": 0.8 },
+    "cream": { "colour": "#efe4c8", "rough": 0.75 },
+    "dark": { "colour": "#4a4d52", "rough": 0.6 },
+    "white": { "colour": "#eceae4", "rough": 0.5 },
+    "signRed": { "colour": "#c22222", "rough": 0.4 },
+    "pane": { "colour": "#8fb4c4", "rough": 0.1 }
+  },
+  "parts": [
+    { "id": "felt", "shape": "box", "at": [0, 0.03, 0], "size": [1, 0.06, 2.4], "material": "turf", "solid": true },
+    { "id": "border", "shape": "box", "at": [0.55, 0.08, 0], "size": [0.1, 0.16, 2.4], "material": "brickEdge", "mirror": "x", "solid": true },
+    { "id": "wall", "shape": "plate", "at": [0, 0, 0], "outline": [[-0.75, 0], [-0.25, 0], [-0.25, 0.37], [-0.175, 0.55], [0, 0.62], [0.175, 0.55], [0.25, 0.37], [0.25, 0], [0.75, 0], [0.75, 0.95], [-0.75, 0.95]], "thickness": 1.1, "material": "cream" },
+    { "id": "sideHit", "shape": "box", "at": [0.5, 0.475, 0], "size": [0.5, 0.95, 1.1], "material": "cream", "mirror": "x", "solid": true, "seen": "never", "detail": "high" },
+    { "id": "topHit", "shape": "box", "at": [0, 0.785, 0], "size": [1.5, 0.33, 1.1], "material": "cream", "solid": true, "seen": "never", "detail": "high" },
+    { "id": "trim", "shape": "box", "at": [0, 0.96, 0], "size": [1.6, 0.06, 1.2], "material": "brickEdge" },
+    { "id": "tower", "shape": "loft", "pitch": 1.5708, "sections": [{ "z": 0.98, "width": 1.3, "height": 1, "round": 0.35 }, { "z": 2.05, "width": 0.86, "height": 0.76, "round": 0.35 }], "material": "cream", "solid": true },
+    { "id": "roof", "shape": "loft", "pitch": 1.5708, "sections": [{ "z": 2.05, "width": 1.05, "height": 0.95, "round": 0.35 }, { "z": 2.55, "width": 0.12, "height": 0.12, "round": 0.35 }], "material": "brickEdge", "solid": true },
+    { "id": "hub", "shape": "cylinder", "at": [0, 1.95, 0.62], "pitch": 1.5708, "radius": 0.08, "height": 0.26, "sides": 14, "material": "dark" },
+    { "id": "sail1", "shape": "group", "at": [0, 1.95, 0.72], "roll": 0.5, "solid": true, "parts": [
+      { "id": "spar", "shape": "box", "at": [0, 0.52, 0], "size": [0.05, 1.04, 0.04], "material": "white" },
+      { "id": "sail", "shape": "box", "at": [0.12, 0.62, 0], "size": [0.22, 0.78, 0.015], "material": "signRed" },
+      { "id": "batten", "shape": "box", "at": [0.12, 0.3, 0.012], "size": [0.24, 0.025, 0.02], "material": "white", "repeat": { "count": 5, "step": [0, 0.16, 0] }, "detail": "high" }
+    ] },
+    { "id": "sail2", "shape": "group", "at": [0, 1.95, 0.72], "roll": 2.0708, "solid": true, "parts": [
+      { "id": "spar", "shape": "box", "at": [0, 0.52, 0], "size": [0.05, 1.04, 0.04], "material": "white" },
+      { "id": "sail", "shape": "box", "at": [0.12, 0.62, 0], "size": [0.22, 0.78, 0.015], "material": "signRed" },
+      { "id": "batten", "shape": "box", "at": [0.12, 0.3, 0.012], "size": [0.24, 0.025, 0.02], "material": "white", "repeat": { "count": 5, "step": [0, 0.16, 0] }, "detail": "high" }
+    ] },
+    { "id": "sail3", "shape": "group", "at": [0, 1.95, 0.72], "roll": 3.6416, "solid": true, "parts": [
+      { "id": "spar", "shape": "box", "at": [0, 0.52, 0], "size": [0.05, 1.04, 0.04], "material": "white" },
+      { "id": "sail", "shape": "box", "at": [0.12, 0.62, 0], "size": [0.22, 0.78, 0.015], "material": "signRed" },
+      { "id": "batten", "shape": "box", "at": [0.12, 0.3, 0.012], "size": [0.24, 0.025, 0.02], "material": "white", "repeat": { "count": 5, "step": [0, 0.16, 0] }, "detail": "high" }
+    ] },
+    { "id": "sail4", "shape": "group", "at": [0, 1.95, 0.72], "roll": 5.2124, "solid": true, "parts": [
+      { "id": "spar", "shape": "box", "at": [0, 0.52, 0], "size": [0.05, 1.04, 0.04], "material": "white" },
+      { "id": "sail", "shape": "box", "at": [0.12, 0.62, 0], "size": [0.22, 0.78, 0.015], "material": "signRed" },
+      { "id": "batten", "shape": "box", "at": [0.12, 0.3, 0.012], "size": [0.24, 0.025, 0.02], "material": "white", "repeat": { "count": 5, "step": [0, 0.16, 0] }, "detail": "high" }
+    ] },
+    { "id": "window", "shape": "box", "at": [0, 1.42, 0.49], "pitch": 0.12, "size": [0.22, 0.3, 0.04], "material": "pane" }
+  ]
+}

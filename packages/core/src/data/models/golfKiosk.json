@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "id": "golfKiosk",
+  "category": "buildings",
+  "themes": ["minigolf"],
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "concrete" },
+  "materials": {
+    "timber": { "colour": "#6e4a2a", "rough": 0.85 },
+    "cream": { "colour": "#efe4c8", "rough": 0.75 },
+    "turf": { "colour": "#2f9a52", "rough": 0.95 },
+    "paleWood": { "colour": "#cda56f", "rough": 0.7 },
+    "signRed": { "colour": "#c22222", "rough": 0.4 },
+    "white": { "colour": "#eceae4", "rough": 0.5 },
+    "brickEdge": { "colour": "#b5533c", "rough": 0.8 },
+    "yellow": { "colour": "#e8b325", "rough": 0.45 },
+    "blue": { "colour": "#2b62a8", "rough": 0.45 }
+  },
+  "parts": [
+    { "id": "floor", "shape": "box", "at": [0, 0.05, 0], "size": [2.6, 0.1, 2.2], "material": "timber", "solid": true },
+    { "id": "wall", "shape": "box", "at": [1.2, 1.2, 0], "size": [0.1, 2.2, 2], "material": "cream", "mirror": "x", "solid": true },
+    { "id": "back", "shape": "box", "at": [0, 1.2, -0.95], "size": [2.4, 2.2, 0.1], "material": "cream", "solid": true },
+    { "id": "counter", "shape": "box", "at": [0, 0.55, 0.95], "size": [2.52, 1, 0.12], "material": "turf", "solid": true },
+    { "id": "counterTop", "shape": "box", "at": [0, 1.08, 1], "size": [2.6, 0.06, 0.45], "material": "paleWood", "solid": true },
+    { "id": "lintel", "shape": "box", "at": [0, 2.15, 0.95], "size": [2.5, 0.35, 0.1], "material": "cream", "solid": true },
+    { "id": "awning", "shape": "plate", "at": [0, 2.12, 1.35], "pitch": -0.35, "outline": [[-1.35, 0], [1.35, 0], [1.35, 0.04], [-1.35, 0.04]], "thickness": 0.8, "material": "signRed" },
+    { "id": "awningStripe", "shape": "box", "at": [-1.05, 2.155, 1.35], "pitch": -0.35, "size": [0.3, 0.045, 0.81], "material": "white", "repeat": { "count": 4, "step": [0.7, 0, 0] } },
+    { "id": "roof", "shape": "loft", "pitch": 1.5708, "sections": [{ "z": 2.32, "width": 3, "height": 2.5, "round": 0 }, { "z": 3, "width": 0.5, "height": 0.4, "round": 0 }], "material": "brickEdge", "solid": true },
+    { "id": "ball", "shape": "sphere", "at": [0, 3.15, 0], "radius": 0.2, "material": "white" },
+    { "id": "shelf", "shape": "box", "at": [0, 1.4, -0.8], "size": [2.2, 0.05, 0.25], "material": "paleWood" },
+    { "id": "ballShop", "shape": "sphere", "at": [-0.9, 1.49, -0.8], "radius": 0.06, "material": ["white", "signRed", "yellow", "blue"], "repeat": { "count": 8, "step": [0.25, 0, 0] }, "detail": "high" }
+  ]
+}

@@ -206,11 +206,16 @@ type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K>
 /** Where the catalogue lists a model (catalogue.ts), in the order it shows them. */
 export const MODEL_CATEGORIES = ['aircraft', 'vehicles', 'people', 'racetrack', 'playground', 'buildings', 'bridges', 'fences', 'street', 'nature', 'indoor'] as const;
 export type ModelCategory = typeof MODEL_CATEGORIES[number];
+/** Sets of models, from any category, that make one kind of map together. */
+export const MODEL_THEMES = ['japaneseGarden', 'minigolf'] as const;
+export type ModelTheme = typeof MODEL_THEMES[number];
 
 export interface Model {
   version: number;
   id: string;
   category?: ModelCategory;
+  /** The sets it belongs to: the catalogue lists each together. */
+  themes?: ModelTheme[];
   source: ModelSource;
   /** The outside models that parts copied from other models came from. */
   includes?: ModelSource[];
@@ -313,7 +318,7 @@ const SOURCE: Fields = {
 };
 const PLACING: Fields = { surface: need(oneOf('grass', 'asphalt', 'concrete', 'water', 'tree')), stretch: may(isBool) };
 const MODEL: Fields = {
-  version: need(oneOf(MODEL_VERSION)), id: need(isId), category: may(oneOf(...MODEL_CATEGORIES)), source: need(isObject), includes: may(listOf(isObject, 1)), materials: need(isObject),
+  version: need(oneOf(MODEL_VERSION)), id: need(isId), category: may(oneOf(...MODEL_CATEGORIES)), themes: may(listOf(oneOf(...MODEL_THEMES), 1)), source: need(isObject), includes: may(listOf(isObject, 1)), materials: need(isObject),
   parts: need(listOf(isObject, 1)), placing: may(isObject), aircraft: may(isObject),
 };
 

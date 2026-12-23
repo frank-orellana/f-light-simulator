@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "id": "golfClubRack",
+  "category": "playground",
+  "themes": ["minigolf"],
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "concrete" },
+  "materials": {
+    "timber": { "colour": "#6e4a2a", "rough": 0.85 },
+    "steel": { "colour": "#9a9da0", "rough": 0.4, "metal": 0.6 },
+    "black": { "colour": "#26272a", "rough": 0.6 },
+    "silver": { "colour": "#c3c7cb", "rough": 0.35, "metal": 0.5 },
+    "brickEdge": { "colour": "#b5533c", "rough": 0.8 },
+    "white": { "colour": "#eceae4", "rough": 0.5 },
+    "signRed": { "colour": "#c22222", "rough": 0.4 },
+    "yellow": { "colour": "#e8b325", "rough": 0.45 },
+    "blue": { "colour": "#2b62a8", "rough": 0.45 },
+    "green": { "colour": "#3f8f4a", "rough": 0.5 }
+  },
+  "parts": [
+    { "id": "base", "shape": "box", "at": [0, 0.05, 0], "size": [1.2, 0.1, 0.4], "material": "timber", "solid": true },
+    { "id": "post", "shape": "box", "at": [0.56, 0.5, -0.1], "size": [0.07, 0.9, 0.07], "material": "timber", "mirror": "x", "solid": true },
+    { "id": "rail", "shape": "box", "at": [0, 0.8, -0.06], "size": [1.15, 0.06, 0.12], "material": "timber" },
+    { "id": "putter", "shape": "group", "at": [-0.44, 0, 0], "repeat": { "count": 6, "step": [0.176, 0, 0] }, "parts": [
+      { "id": "shaft", "shape": "tube", "radius": 0.008, "path": [[0, 0.14, 0.1], [0, 0.86, -0.04]], "material": "steel" },
+      { "id": "grip", "shape": "tube", "radius": 0.014, "path": [[0, 0.84, -0.036], [0, 1.05, -0.077]], "material": "black" },
+      { "id": "head", "shape": "box", "at": [0.03, 0.125, 0.105], "size": [0.12, 0.03, 0.03], "material": "silver" }
+    ] },
+    { "id": "tray", "shape": "box", "at": [0, 0.13, 0.27], "size": [1.1, 0.06, 0.12], "material": "brickEdge" },
+    { "id": "ball", "shape": "sphere", "at": [-0.45, 0.18, 0.27], "radius": 0.03, "material": ["white", "signRed", "yellow", "blue", "green"], "repeat": { "count": 10, "step": [0.1, 0, 0] }, "detail": "high" },
+    { "id": "hit", "shape": "box", "at": [0, 0.5, 0], "size": [1.2, 1, 0.4], "material": "timber", "solid": true, "seen": "never", "detail": "high" }
+  ]
+}

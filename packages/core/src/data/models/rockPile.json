@@ -2,6 +2,7 @@
   "version": 1,
   "id": "rockPile",
   "category": "nature",
+  "themes": ["japaneseGarden"],
   "source": { "origin": "own", "licence": "own" },
   "placing": { "surface": "concrete" },
   "materials": {

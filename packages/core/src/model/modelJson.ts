@@ -36,6 +36,7 @@ export function modelToJson(model: Model): string {
     `"version": ${model.version}`,
     `"id": ${JSON.stringify(model.id)}`,
     ...(model.category ? [`"category": ${JSON.stringify(model.category)}`] : []),
+    ...(model.themes ? [`"themes": ${line(model.themes)}`] : []),
     `"source": { ${fields(model.source, SOURCE_KEYS)} }`,
     ...(model.includes ? [`"includes": [\n${model.includes.map((v) => `    { ${fields(v, SOURCE_KEYS)} }`).join(',\n')}\n  ]`] : []),
     ...(model.placing ? [`"placing": { ${fields(model.placing, ['surface', 'stretch'])} }`] : []),

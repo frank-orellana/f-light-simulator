@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "id": "parasolBench",
+  "category": "street",
+  "themes": ["japaneseGarden"],
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "concrete" },
+  "materials": {
+    "red": { "colour": "#c23a2b", "rough": 0.5 },
+    "darkWood": { "colour": "#4a3020", "rough": 0.7 },
+    "bambooDry": { "colour": "#c8ad6a", "rough": 0.7 },
+    "paper": { "colour": "#f3ead2", "rough": 0.8, "glow": 0.35 },
+    "black": { "colour": "#26272a", "rough": 0.6 },
+    "porcelain": { "colour": "#f4f4f2", "rough": 0.15 }
+  },
+  "parts": [
+    { "id": "seat", "shape": "box", "at": [0, 0.4, 0], "size": [1.9, 0.08, 0.9], "material": "red", "solid": true },
+    { "id": "cloth", "shape": "box", "at": [0, 0.3, 0.455], "size": [1.9, 0.22, 0.02], "material": "red" },
+    { "id": "leg", "shape": "box", "at": [0.8, 0.18, 0.35], "size": [0.08, 0.36, 0.08], "material": "darkWood", "mirror": "xz" },
+    { "id": "pole", "shape": "tube", "radius": 0.03, "path": [[-1.15, 0, -0.2], [-1.15, 2.55, -0.2]], "material": "bambooDry", "solid": true },
+    { "id": "parasol", "shape": "cylinder", "at": [-1, 2.42, -0.2], "roll": 0.12, "radius": 1.35, "topRadius": 0.05, "height": 0.42, "sides": 20, "material": "red", "solid": true },
+    { "id": "ringPale", "shape": "cylinder", "at": [-1, 2.41, -0.2], "roll": 0.12, "radius": 1, "topRadius": 0.1, "height": 0.33, "sides": 20, "material": "paper", "seen": "never", "detail": "high" },
+    { "id": "tip", "shape": "cylinder", "at": [-1.02, 2.67, -0.2], "radius": 0.05, "height": 0.12, "material": "black", "detail": "high" },
+    { "id": "cup", "shape": "cylinder", "at": [0.3, 0.48, 0.1], "radius": 0.045, "height": 0.07, "material": "porcelain", "detail": "high" }
+  ]
+}

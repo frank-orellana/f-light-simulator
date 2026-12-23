@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "id": "golfPegs",
+  "category": "playground",
+  "themes": ["minigolf"],
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "concrete" },
+  "materials": {
+    "turf": { "colour": "#2f9a52", "rough": 0.95 },
+    "brickEdge": { "colour": "#b5533c", "rough": 0.8 },
+    "signRed": { "colour": "#c22222", "rough": 0.4 },
+    "yellow": { "colour": "#e8b325", "rough": 0.45 },
+    "blue": { "colour": "#2b62a8", "rough": 0.45 }
+  },
+  "parts": [
+    { "id": "felt", "shape": "box", "at": [0, 0.03, 0], "size": [1, 0.06, 2.4], "material": "turf", "solid": true },
+    { "id": "border", "shape": "box", "at": [0.55, 0.08, 0], "size": [0.1, 0.16, 2.4], "material": "brickEdge", "mirror": "x", "solid": true },
+    { "id": "peg1", "shape": "cylinder", "at": [-0.3, 0.14, -0.6], "radius": 0.035, "topRadius": 0.03, "height": 0.16, "sides": 12, "material": "signRed", "solid": true },
+    { "id": "peg2", "shape": "cylinder", "at": [0, 0.14, -0.6], "radius": 0.035, "topRadius": 0.03, "height": 0.16, "sides": 12, "material": "yellow", "solid": true },
+    { "id": "peg3", "shape": "cylinder", "at": [0.3, 0.14, -0.6], "radius": 0.035, "topRadius": 0.03, "height": 0.16, "sides": 12, "material": "blue", "solid": true },
+    { "id": "peg4", "shape": "cylinder", "at": [-0.15, 0.14, -0.2], "radius": 0.035, "topRadius": 0.03, "height": 0.16, "sides": 12, "material": "signRed", "solid": true },
+    { "id": "peg5", "shape": "cylinder", "at": [0.15, 0.14, -0.2], "radius": 0.035, "topRadius": 0.03, "height": 0.16, "sides": 12, "material": "yellow", "solid": true },
+    { "id": "peg6", "shape": "cylinder", "at": [-0.3, 0.14, 0.2], "radius": 0.035, "topRadius": 0.03, "height": 0.16, "sides": 12, "material": "blue", "solid": true },
+    { "id": "peg7", "shape": "cylinder", "at": [0, 0.14, 0.2], "radius": 0.035, "topRadius": 0.03, "height": 0.16, "sides": 12, "material": "signRed", "solid": true },
+    { "id": "peg8", "shape": "cylinder", "at": [0.3, 0.14, 0.2], "radius": 0.035, "topRadius": 0.03, "height": 0.16, "sides": 12, "material": "yellow", "solid": true },
+    { "id": "peg9", "shape": "cylinder", "at": [-0.15, 0.14, 0.6], "radius": 0.035, "topRadius": 0.03, "height": 0.16, "sides": 12, "material": "blue", "solid": true },
+    { "id": "peg10", "shape": "cylinder", "at": [0.15, 0.14, 0.6], "radius": 0.035, "topRadius": 0.03, "height": 0.16, "sides": 12, "material": "signRed", "solid": true }
+  ]
+}

@@ -1,0 +1,94 @@
+{
+  "version": 1,
+  "id": "bambooGrove",
+  "category": "nature",
+  "themes": ["japaneseGarden"],
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "tree" },
+  "materials": {
+    "soil": { "colour": "#4c3827", "rough": 0.95 },
+    "bamboo": { "colour": "#8fa04a", "rough": 0.6 },
+    "leafDark": { "colour": "#2c5a2b", "rough": 0.95 },
+    "leaf": { "colour": "#3f7a35", "rough": 0.95 },
+    "bambooDry": { "colour": "#c8ad6a", "rough": 0.7 }
+  },
+  "parts": [
+    { "id": "ground", "shape": "plate", "at": [0, 0.025, 0], "pitch": -1.5708, "outline": [[1.3388, 0], [1.1454, 0.529], [0.588, 0.8147], [0, 0.8697], [-0.7329, 1.0155], [-1.0892, 0.5031], [-1.1612, 0], [-1.0197, -0.471], [-0.662, -0.9173], [0, -1.1303], [0.5171, -0.7165], [1.0759, -0.4969]], "thickness": 0.05, "material": "soil" },
+    { "id": "stalk1", "shape": "group", "at": [0, 0, 0], "parts": [
+      { "id": "culm1", "shape": "tube", "radius": 0.045, "path": [[0, 0, 0], [0.105, 3.36, 0.07], [0.3, 5.6, 0.2]], "material": "bamboo", "solid": true, "detail": "high" },
+      { "id": "culm1Plain", "shape": "group", "detail": "low", "parts": [
+        { "id": "stretch1", "shape": "box", "at": [0.0525, 1.68, 0.035], "heading": 0.9828, "pitch": 1.5333, "size": [0.081, 0.081, 3.3624], "material": "bamboo" },
+        { "id": "stretch2", "shape": "box", "at": [0.2025, 4.48, 0.135], "heading": 0.9828, "pitch": 1.4666, "size": [0.081, 0.081, 2.2522], "material": "bamboo" }
+      ] },
+      { "id": "leaves1", "shape": "lathe", "at": [0.1376, 2.52, 0.2645], "profile": [[0, -0.17], [0.42, -0.03], [0.2772, 0.11], [0, 0.18]], "sides": 8, "material": "leafDark", "detail": "high" },
+      { "id": "leaves2", "shape": "lathe", "at": [-0.0913, 3.472, -0.0007], "profile": [[0, -0.17], [0.37, -0.03], [0.2442, 0.11], [0, 0.18]], "sides": 8, "material": "leaf" },
+      { "id": "leaves3", "shape": "lathe", "at": [0.3861, 4.48, 0.0138], "profile": [[0, -0.17], [0.32, -0.03], [0.2112, 0.11], [0, 0.18]], "sides": 8, "material": "leafDark" },
+      { "id": "leaves4", "shape": "lathe", "at": [0.2753, 5.432, 0.41], "profile": [[0, -0.17], [0.27, -0.03], [0.1782, 0.11], [0, 0.18]], "sides": 8, "material": "leaf" },
+      { "id": "joint1", "shape": "cylinder", "at": [0.0263, 0.84, 0.0175], "radius": 0.053, "height": 0.03, "material": "bambooDry", "detail": "high" },
+      { "id": "joint2", "shape": "cylinder", "at": [0.0525, 1.68, 0.035], "radius": 0.053, "height": 0.03, "material": "bambooDry", "detail": "high" },
+      { "id": "joint3", "shape": "cylinder", "at": [0.0788, 2.52, 0.0525], "radius": 0.053, "height": 0.03, "material": "bambooDry", "detail": "high" }
+    ] },
+    { "id": "stalk2", "shape": "group", "at": [0.5, 0, 0.25], "parts": [
+      { "id": "culm2", "shape": "tube", "radius": 0.045, "path": [[0, 0, 0], [0.245, 3, 0.035], [0.7, 5, 0.1]], "material": "bamboo", "solid": true },
+      { "id": "leaves1", "shape": "lathe", "at": [-0.0048, 2.25, 0.1397], "profile": [[0, -0.17], [0.42, -0.03], [0.2772, 0.11], [0, 0.18]], "sides": 8, "material": "leafDark", "detail": "high" },
+      { "id": "leaves2", "shape": "lathe", "at": [0.287, 3.1, -0.1809], "profile": [[0, -0.17], [0.37, -0.03], [0.2442, 0.11], [0, 0.18]], "sides": 8, "material": "leaf" },
+      { "id": "leaves3", "shape": "lathe", "at": [0.6384, 4, 0.212], "profile": [[0, -0.17], [0.32, -0.03], [0.2112, 0.11], [0, 0.18]], "sides": 8, "material": "leafDark" },
+      { "id": "leaves4", "shape": "lathe", "at": [0.4514, 4.85, 0.1442], "profile": [[0, -0.17], [0.27, -0.03], [0.1782, 0.11], [0, 0.18]], "sides": 8, "material": "leaf" },
+      { "id": "joint1", "shape": "cylinder", "at": [0.0612, 0.75, 0.0087], "radius": 0.053, "height": 0.03, "material": "bambooDry", "detail": "high" },
+      { "id": "joint2", "shape": "cylinder", "at": [0.1225, 1.5, 0.0175], "radius": 0.053, "height": 0.03, "material": "bambooDry", "detail": "high" },
+      { "id": "joint3", "shape": "cylinder", "at": [0.1837, 2.25, 0.0263], "radius": 0.053, "height": 0.03, "material": "bambooDry", "detail": "high" }
+    ] },
+    { "id": "stalk3", "shape": "group", "at": [-0.5, 0, 0.2], "parts": [
+      { "id": "culm3", "shape": "tube", "radius": 0.045, "path": [[0, 0, 0], [-0.21, 3.18, 0.105], [-0.6, 5.3, 0.3]], "material": "bamboo", "solid": true },
+      { "id": "leaves1", "shape": "lathe", "at": [-0.3172, 2.385, -0.0726], "profile": [[0, -0.17], [0.42, -0.03], [0.2772, 0.11], [0, 0.18]], "sides": 8, "material": "leafDark", "detail": "high" },
+      { "id": "leaves2", "shape": "lathe", "at": [-0.0132, 3.286, 0.0747], "profile": [[0, -0.17], [0.37, -0.03], [0.2442, 0.11], [0, 0.18]], "sides": 8, "material": "leaf" },
+      { "id": "leaves3", "shape": "lathe", "at": [-0.4999, 4.24, 0.401], "profile": [[0, -0.17], [0.32, -0.03], [0.2112, 0.11], [0, 0.18]], "sides": 8, "material": "leafDark" },
+      { "id": "leaves4", "shape": "lathe", "at": [-0.6754, 5.141, 0.0918], "profile": [[0, -0.17], [0.27, -0.03], [0.1782, 0.11], [0, 0.18]], "sides": 8, "material": "leaf" },
+      { "id": "joint1", "shape": "cylinder", "at": [-0.0525, 0.795, 0.0263], "radius": 0.053, "height": 0.03, "material": "bambooDry", "detail": "high" },
+      { "id": "joint2", "shape": "cylinder", "at": [-0.105, 1.59, 0.0525], "radius": 0.053, "height": 0.03, "material": "bambooDry", "detail": "high" },
+      { "id": "joint3", "shape": "cylinder", "at": [-0.1575, 2.385, 0.0788], "radius": 0.053, "height": 0.03, "material": "bambooDry", "detail": "high" }
+    ] },
+    { "id": "stalk4", "shape": "group", "at": [0.25, 0, -0.45], "parts": [
+      { "id": "culm4", "shape": "tube", "radius": 0.045, "path": [[0, 0, 0], [0.14, 2.76, -0.21], [0.4, 4.6, -0.6]], "material": "bamboo", "solid": true, "detail": "high" },
+      { "id": "culm4Plain", "shape": "group", "detail": "low", "parts": [
+        { "id": "stretch1", "shape": "box", "at": [0.07, 1.38, -0.105], "heading": 2.5536, "pitch": 1.4796, "size": [0.081, 0.081, 2.7715], "material": "bamboo" },
+        { "id": "stretch2", "shape": "box", "at": [0.27, 3.68, -0.405], "heading": 2.5536, "pitch": 1.3214, "size": [0.081, 0.081, 1.8988], "material": "bamboo" }
+      ] },
+      { "id": "leaves1", "shape": "lathe", "at": [0.2081, 2.07, -0.3519], "profile": [[0, -0.17], [0.42, -0.03], [0.2772, 0.11], [0, 0.18]], "sides": 8, "material": "leafDark", "detail": "high" },
+      { "id": "leaves2", "shape": "lathe", "at": [0.2495, 2.852, -0.0318], "profile": [[0, -0.17], [0.37, -0.03], [0.2442, 0.11], [0, 0.18]], "sides": 8, "material": "leaf" },
+      { "id": "leaves3", "shape": "lathe", "at": [0.0534, 3.68, -0.4434], "profile": [[0, -0.17], [0.32, -0.03], [0.2112, 0.11], [0, 0.18]], "sides": 8, "material": "leafDark" },
+      { "id": "leaves4", "shape": "lathe", "at": [0.539, 4.462, -0.7233], "profile": [[0, -0.17], [0.27, -0.03], [0.1782, 0.11], [0, 0.18]], "sides": 8, "material": "leaf" },
+      { "id": "joint1", "shape": "cylinder", "at": [0.035, 0.69, -0.0525], "radius": 0.053, "height": 0.03, "material": "bambooDry", "detail": "high" },
+      { "id": "joint2", "shape": "cylinder", "at": [0.07, 1.38, -0.105], "radius": 0.053, "height": 0.03, "material": "bambooDry", "detail": "high" },
+      { "id": "joint3", "shape": "cylinder", "at": [0.105, 2.07, -0.1575], "radius": 0.053, "height": 0.03, "material": "bambooDry", "detail": "high" }
+    ] },
+    { "id": "stalk5", "shape": "group", "at": [-0.35, 0, -0.4], "parts": [
+      { "id": "culm5", "shape": "tube", "radius": 0.045, "path": [[0, 0, 0], [-0.175, 2.94, -0.175], [-0.5, 4.9, -0.5]], "material": "bamboo", "solid": true, "detail": "high" },
+      { "id": "culm5Plain", "shape": "group", "detail": "low", "parts": [
+        { "id": "stretch1", "shape": "box", "at": [-0.0875, 1.47, -0.0875], "heading": -2.3562, "pitch": 1.4868, "size": [0.081, 0.081, 2.9504], "material": "bamboo" },
+        { "id": "stretch2", "shape": "box", "at": [-0.3375, 3.92, -0.3375], "heading": -2.3562, "pitch": 1.3405, "size": [0.081, 0.081, 2.0132], "material": "bamboo" }
+      ] },
+      { "id": "leaves1", "shape": "lathe", "at": [0.0836, 2.205, -0.0839], "profile": [[0, -0.17], [0.42, -0.03], [0.2772, 0.11], [0, 0.18]], "sides": 8, "material": "leafDark", "detail": "high" },
+      { "id": "leaves2", "shape": "lathe", "at": [-0.356, 3.038, -0.0454], "profile": [[0, -0.17], [0.37, -0.03], [0.2442, 0.11], [0, 0.18]], "sides": 8, "material": "leaf" },
+      { "id": "leaves3", "shape": "lathe", "at": [-0.3585, 3.92, -0.5565], "profile": [[0, -0.17], [0.32, -0.03], [0.2112, 0.11], [0, 0.18]], "sides": 8, "material": "leafDark" },
+      { "id": "leaves4", "shape": "lathe", "at": [-0.2862, 4.753, -0.3637], "profile": [[0, -0.17], [0.27, -0.03], [0.1782, 0.11], [0, 0.18]], "sides": 8, "material": "leaf" },
+      { "id": "joint1", "shape": "cylinder", "at": [-0.0437, 0.735, -0.0437], "radius": 0.053, "height": 0.03, "material": "bambooDry", "detail": "high" },
+      { "id": "joint2", "shape": "cylinder", "at": [-0.0875, 1.47, -0.0875], "radius": 0.053, "height": 0.03, "material": "bambooDry", "detail": "high" },
+      { "id": "joint3", "shape": "cylinder", "at": [-0.1313, 2.205, -0.1313], "radius": 0.053, "height": 0.03, "material": "bambooDry", "detail": "high" }
+    ] },
+    { "id": "stalk6", "shape": "group", "at": [0.8, 0, -0.2], "parts": [
+      { "id": "culm6", "shape": "tube", "radius": 0.045, "path": [[0, 0, 0], [0.28, 2.46, -0.105], [0.8, 4.1, -0.3]], "material": "bamboo", "solid": true, "detail": "high" },
+      { "id": "culm6Plain", "shape": "group", "detail": "low", "parts": [
+        { "id": "stretch1", "shape": "box", "at": [0.14, 1.23, -0.0525], "heading": 1.9296, "pitch": 1.4498, "size": [0.081, 0.081, 2.4781], "material": "bamboo" },
+        { "id": "stretch2", "shape": "box", "at": [0.54, 3.28, -0.2025], "heading": 1.9296, "pitch": 1.2443, "size": [0.081, 0.081, 1.7315], "material": "bamboo" }
+      ] },
+      { "id": "leaves1", "shape": "lathe", "at": [0.2219, 1.845, 0.1409], "profile": [[0, -0.17], [0.42, -0.03], [0.2772, 0.11], [0, 0.18]], "sides": 8, "material": "leafDark", "detail": "high" },
+      { "id": "leaves2", "shape": "lathe", "at": [0.1214, 2.542, -0.2344], "profile": [[0, -0.17], [0.37, -0.03], [0.2442, 0.11], [0, 0.18]], "sides": 8, "material": "leaf" },
+      { "id": "leaves3", "shape": "lathe", "at": [0.7454, 3.28, -0.2813], "profile": [[0, -0.17], [0.32, -0.03], [0.2112, 0.11], [0, 0.18]], "sides": 8, "material": "leafDark" },
+      { "id": "leaves4", "shape": "lathe", "at": [0.7038, 3.977, -0.0729], "profile": [[0, -0.17], [0.27, -0.03], [0.1782, 0.11], [0, 0.18]], "sides": 8, "material": "leaf" },
+      { "id": "joint1", "shape": "cylinder", "at": [0.07, 0.615, -0.0263], "radius": 0.053, "height": 0.03, "material": "bambooDry", "detail": "high" },
+      { "id": "joint2", "shape": "cylinder", "at": [0.14, 1.23, -0.0525], "radius": 0.053, "height": 0.03, "material": "bambooDry", "detail": "high" },
+      { "id": "joint3", "shape": "cylinder", "at": [0.21, 1.845, -0.0788], "radius": 0.053, "height": 0.03, "material": "bambooDry", "detail": "high" }
+    ] }
+  ]
+}

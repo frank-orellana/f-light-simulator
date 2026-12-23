@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "id": "golfBridge",
+  "category": "playground",
+  "themes": ["minigolf"],
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "concrete" },
+  "materials": {
+    "water": { "colour": "#3f7f9c", "rough": 0.1 },
+    "stone": { "colour": "#8d8a82", "rough": 0.95 },
+    "turf": { "colour": "#2f9a52", "rough": 0.95 },
+    "timber": { "colour": "#6e4a2a", "rough": 0.85 }
+  },
+  "parts": [
+    { "id": "water", "shape": "box", "at": [0, 0.02, 0], "size": [2.4, 0.04, 1.7], "material": "water" },
+    { "id": "rim", "shape": "box", "at": [0, 0.07, 0.88], "size": [2.5, 0.14, 0.1], "material": "stone", "mirror": "z" },
+    { "id": "rimSide", "shape": "box", "at": [1.2, 0.07, 0], "size": [0.1, 0.14, 1.8], "material": "stone", "mirror": "x" },
+    { "id": "felt", "shape": "loft", "sections": [{ "z": -1.2, "y": 0.03, "width": 1.08, "height": 0.06, "round": 0 }, { "z": -0.96, "y": 0.0374, "width": 1.08, "height": 0.0747, "round": 0 }, { "z": -0.72, "y": 0.0835, "width": 1.08, "height": 0.08, "round": 0 }, { "z": -0.48, "y": 0.1471, "width": 1.08, "height": 0.08, "round": 0 }, { "z": -0.24, "y": 0.1997, "width": 1.08, "height": 0.08, "round": 0 }, { "z": 0, "y": 0.22, "width": 1.08, "height": 0.08, "round": 0 }, { "z": 0.24, "y": 0.1997, "width": 1.08, "height": 0.08, "round": 0 }, { "z": 0.48, "y": 0.1471, "width": 1.08, "height": 0.08, "round": 0 }, { "z": 0.72, "y": 0.0835, "width": 1.08, "height": 0.08, "round": 0 }, { "z": 0.96, "y": 0.0374, "width": 1.08, "height": 0.0747, "round": 0 }, { "z": 1.2, "y": 0.03, "width": 1.08, "height": 0.06, "round": 0 }], "material": "turf", "solid": true },
+    { "id": "borderSide", "shape": "loft", "at": [0.57, 0, 0], "sections": [{ "z": -1.2, "y": 0.065, "width": 0.06, "height": 0.13, "round": 0 }, { "z": -0.9, "y": 0.0793, "width": 0.06, "height": 0.15, "round": 0 }, { "z": -0.6, "y": 0.1501, "width": 0.06, "height": 0.15, "round": 0 }, { "z": -0.3, "y": 0.2239, "width": 0.06, "height": 0.15, "round": 0 }, { "z": 0, "y": 0.255, "width": 0.06, "height": 0.15, "round": 0 }, { "z": 0.3, "y": 0.2239, "width": 0.06, "height": 0.15, "round": 0 }, { "z": 0.6, "y": 0.1501, "width": 0.06, "height": 0.15, "round": 0 }, { "z": 0.9, "y": 0.0793, "width": 0.06, "height": 0.15, "round": 0 }, { "z": 1.2, "y": 0.065, "width": 0.06, "height": 0.13, "round": 0 }], "material": "timber", "mirror": "x", "solid": true },
+    { "id": "post1", "shape": "tube", "radius": 0.025, "path": [[0.57, 0.1, -0.8], [0.57, 0.55, -0.8]], "material": "timber", "mirror": "x" },
+    { "id": "post2", "shape": "tube", "radius": 0.025, "path": [[0.57, 0.1, 0], [0.57, 0.72, 0]], "material": "timber", "mirror": "x" },
+    { "id": "post3", "shape": "tube", "radius": 0.025, "path": [[0.57, 0.1, 0.8], [0.57, 0.55, 0.8]], "material": "timber", "mirror": "x" },
+    { "id": "hand", "shape": "tube", "radius": 0.025, "path": [[0.57, 0.53, -0.85], [0.57, 0.7, 0], [0.57, 0.53, 0.85]], "material": "timber", "mirror": "x" }
+  ]
+}

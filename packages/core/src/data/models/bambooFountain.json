@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "id": "bambooFountain",
+  "category": "street",
+  "themes": ["japaneseGarden"],
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "concrete" },
+  "materials": {
+    "stone": { "colour": "#8d8a82", "rough": 0.95 },
+    "stoneDark": { "colour": "#6b6962", "rough": 0.95 },
+    "water": { "colour": "#3f7f9c", "rough": 0.1 },
+    "bamboo": { "colour": "#8fa04a", "rough": 0.6 },
+    "bambooDry": { "colour": "#c8ad6a", "rough": 0.7 },
+    "darkWood": { "colour": "#4a3020", "rough": 0.7 },
+    "concrete": { "colour": "#a8a59d", "rough": 0.9 }
+  },
+  "parts": [
+    { "id": "basin", "shape": "loft", "at": [0, 0, 0.2], "sections": [{ "z": -0.55, "y": 0.1125, "width": 0.475, "height": 0.225, "round": 0.7 }, { "z": -0.242, "y": 0.25, "width": 0.9025, "height": 0.5, "round": 0.6 }, { "z": 0.22, "y": 0.205, "width": 0.95, "height": 0.41, "round": 0.6 }, { "z": 0.55, "y": 0.0875, "width": 0.4275, "height": 0.175, "round": 0.7 }], "material": "stone", "solid": true },
+    { "id": "bowl", "shape": "cylinder", "at": [0, 0.44, 0.16], "radius": 0.27, "height": 0.06, "sides": 18, "material": "stoneDark" },
+    { "id": "water", "shape": "cylinder", "at": [0, 0.47, 0.16], "radius": 0.24, "height": 0.02, "sides": 18, "material": "water" },
+    { "id": "post", "shape": "cylinder", "at": [-0.62, 0.55, -0.35], "radius": 0.045, "height": 1.1, "material": "bamboo", "solid": true },
+    { "id": "postBack", "shape": "cylinder", "at": [-0.5, 0.42, -0.62], "radius": 0.04, "height": 0.84, "material": "bamboo", "detail": "high" },
+    { "id": "spout", "shape": "tube", "radius": 0.04, "path": [[-0.72, 1, -0.5], [-0.08, 0.78, 0.08]], "material": "bambooDry", "solid": true },
+    { "id": "stream", "shape": "tube", "radius": 0.012, "path": [[-0.09, 0.77, 0.07], [-0.05, 0.47, 0.11]], "material": "water" },
+    { "id": "tipper", "shape": "tube", "radius": 0.045, "path": [[0.62, 0.72, -0.35], [0.62, 0.42, 0.42]], "material": "bamboo" },
+    { "id": "stand", "shape": "box", "at": [0.55, 0.32, -0.05], "size": [0.05, 0.64, 0.05], "material": "darkWood", "repeat": { "count": 2, "step": [0.14, 0, 0] } },
+    { "id": "stone1", "shape": "loft", "at": [0.75, 0, 0.65], "heading": 0.6, "sections": [{ "z": -0.25, "y": 0.0563, "width": 0.2, "height": 0.1125, "round": 0.7 }, { "z": -0.11, "y": 0.125, "width": 0.38, "height": 0.25, "round": 0.6 }, { "z": 0.1, "y": 0.1025, "width": 0.4, "height": 0.205, "round": 0.6 }, { "z": 0.25, "y": 0.0437, "width": 0.18, "height": 0.0875, "round": 0.7 }], "material": "stoneDark" },
+    { "id": "stone2", "shape": "loft", "at": [-0.7, 0, 0.7], "heading": 2, "sections": [{ "z": -0.275, "y": 0.0495, "width": 0.225, "height": 0.099, "round": 0.7 }, { "z": -0.121, "y": 0.11, "width": 0.4275, "height": 0.22, "round": 0.6 }, { "z": 0.11, "y": 0.0902, "width": 0.45, "height": 0.1804, "round": 0.6 }, { "z": 0.275, "y": 0.0385, "width": 0.2025, "height": 0.077, "round": 0.7 }], "material": "concrete" },
+    { "id": "ladle", "shape": "cylinder", "at": [0.12, 0.5, 0.24], "radius": 0.05, "height": 0.06, "material": "bambooDry", "detail": "high" }
+  ]
+}

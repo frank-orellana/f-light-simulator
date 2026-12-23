@@ -2,6 +2,7 @@
   "version": 1,
   "id": "pondReeds",
   "category": "nature",
+  "themes": ["japaneseGarden"],
   "source": { "origin": "own", "licence": "own" },
   "placing": { "surface": "water" },
   "materials": {

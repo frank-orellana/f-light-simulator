@@ -2,6 +2,7 @@
   "version": 1,
   "id": "stoneWall",
   "category": "fences",
+  "themes": ["japaneseGarden"],
   "source": { "origin": "own", "licence": "own" },
   "placing": { "surface": "concrete", "stretch": true },
   "materials": {

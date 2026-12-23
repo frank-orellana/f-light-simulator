@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "id": "rockWaterfall",
+  "category": "nature",
+  "themes": ["japaneseGarden"],
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "concrete" },
+  "materials": {
+    "stoneDark": { "colour": "#6b6962", "rough": 0.95 },
+    "stone": { "colour": "#8d8a82", "rough": 0.95 },
+    "concrete": { "colour": "#a8a59d", "rough": 0.9 },
+    "foam": { "colour": "#cfe6ee", "rough": 0.2, "opacity": 0.85 },
+    "water": { "colour": "#3f7f9c", "rough": 0.1 },
+    "leaf": { "colour": "#3f7a35", "rough": 0.95 },
+    "leafDark": { "colour": "#2c5a2b", "rough": 0.95 },
+    "moss": { "colour": "#6b7f3a", "rough": 0.95 }
+  },
+  "parts": [
+    { "id": "rockBack", "shape": "loft", "at": [0, -0.1, -0.6], "sections": [{ "z": -0.75, "y": 0.6075, "width": 1.3, "height": 1.215, "round": 0.7 }, { "z": -0.33, "y": 1.35, "width": 2.47, "height": 2.7, "round": 0.6 }, { "z": 0.3, "y": 1.107, "width": 2.6, "height": 2.214, "round": 0.6 }, { "z": 0.75, "y": 0.4725, "width": 1.17, "height": 0.945, "round": 0.7 }], "material": "stoneDark", "solid": true },
+    { "id": "rockLeft", "shape": "loft", "at": [-1.25, -0.1, 0.1], "heading": 0.4, "sections": [{ "z": -0.85, "y": 0.4275, "width": 0.7, "height": 0.855, "round": 0.7 }, { "z": -0.374, "y": 0.95, "width": 1.33, "height": 1.9, "round": 0.6 }, { "z": 0.34, "y": 0.779, "width": 1.4, "height": 1.558, "round": 0.6 }, { "z": 0.85, "y": 0.3325, "width": 0.63, "height": 0.665, "round": 0.7 }], "material": "stone", "solid": true },
+    { "id": "rockRight", "shape": "loft", "at": [1.25, -0.1, 0.15], "heading": -0.5, "sections": [{ "z": -0.8, "y": 0.36, "width": 0.65, "height": 0.72, "round": 0.7 }, { "z": -0.352, "y": 0.8, "width": 1.235, "height": 1.6, "round": 0.6 }, { "z": 0.32, "y": 0.656, "width": 1.3, "height": 1.312, "round": 0.6 }, { "z": 0.8, "y": 0.28, "width": 0.585, "height": 0.56, "round": 0.7 }], "material": "stone", "solid": true, "detail": "high" },
+    { "id": "rockRightPlain", "shape": "loft", "at": [1.25, -0.1, 0.15], "heading": -0.5, "sections": [{ "z": -0.8, "y": 0.36, "width": 0.65, "height": 0.72, "round": 0 }, { "z": -0.352, "y": 0.8, "width": 1.235, "height": 1.6, "round": 0 }, { "z": 0.32, "y": 0.656, "width": 1.3, "height": 1.312, "round": 0 }, { "z": 0.8, "y": 0.28, "width": 0.585, "height": 0.56, "round": 0 }], "material": "stone", "detail": "low" },
+    { "id": "ledge", "shape": "loft", "at": [0, -0.1, 0.05], "sections": [{ "z": -0.45, "y": 0.3038, "width": 0.65, "height": 0.6075, "round": 0.7 }, { "z": -0.198, "y": 0.675, "width": 1.235, "height": 1.35, "round": 0.6 }, { "z": 0.18, "y": 0.5535, "width": 1.3, "height": 1.107, "round": 0.6 }, { "z": 0.45, "y": 0.2362, "width": 0.585, "height": 0.4725, "round": 0.7 }], "material": "stoneDark", "solid": true, "detail": "high" },
+    { "id": "ledgePlain", "shape": "loft", "at": [0, -0.1, 0.05], "sections": [{ "z": -0.45, "y": 0.3038, "width": 0.65, "height": 0.6075, "round": 0 }, { "z": -0.198, "y": 0.675, "width": 1.235, "height": 1.35, "round": 0 }, { "z": 0.18, "y": 0.5535, "width": 1.3, "height": 1.107, "round": 0 }, { "z": 0.45, "y": 0.2362, "width": 0.585, "height": 0.4725, "round": 0 }], "material": "stoneDark", "detail": "low" },
+    { "id": "rockFront", "shape": "loft", "at": [-0.95, -0.05, 1.4], "heading": 1, "sections": [{ "z": -0.4, "y": 0.1125, "width": 0.35, "height": 0.225, "round": 0.7 }, { "z": -0.176, "y": 0.25, "width": 0.665, "height": 0.5, "round": 0.6 }, { "z": 0.16, "y": 0.205, "width": 0.7, "height": 0.41, "round": 0.6 }, { "z": 0.4, "y": 0.0875, "width": 0.315, "height": 0.175, "round": 0.7 }], "material": "concrete", "detail": "high" },
+    { "id": "rockFrontPlain", "shape": "loft", "at": [-0.95, -0.05, 1.4], "heading": 1, "sections": [{ "z": -0.4, "y": 0.1125, "width": 0.35, "height": 0.225, "round": 0 }, { "z": -0.176, "y": 0.25, "width": 0.665, "height": 0.5, "round": 0 }, { "z": 0.16, "y": 0.205, "width": 0.7, "height": 0.41, "round": 0 }, { "z": 0.4, "y": 0.0875, "width": 0.315, "height": 0.175, "round": 0 }], "material": "concrete", "detail": "low" },
+    { "id": "rockFront2", "shape": "loft", "at": [1, -0.05, 1.35], "heading": 2, "sections": [{ "z": -0.35, "y": 0.09, "width": 0.3, "height": 0.18, "round": 0.7 }, { "z": -0.154, "y": 0.2, "width": 0.57, "height": 0.4, "round": 0.6 }, { "z": 0.14, "y": 0.164, "width": 0.6, "height": 0.328, "round": 0.6 }, { "z": 0.35, "y": 0.07, "width": 0.27, "height": 0.14, "round": 0.7 }], "material": "stoneDark", "detail": "high" },
+    { "id": "rockFront2Plain", "shape": "loft", "at": [1, -0.05, 1.35], "heading": 2, "sections": [{ "z": -0.35, "y": 0.09, "width": 0.3, "height": 0.18, "round": 0 }, { "z": -0.154, "y": 0.2, "width": 0.57, "height": 0.4, "round": 0 }, { "z": 0.14, "y": 0.164, "width": 0.6, "height": 0.328, "round": 0 }, { "z": 0.35, "y": 0.07, "width": 0.27, "height": 0.14, "round": 0 }], "material": "stoneDark", "detail": "low" },
+    { "id": "fallHigh", "shape": "box", "at": [0, 1.75, 0.26], "pitch": -0.12, "size": [0.55, 1, 0.05], "material": "foam" },
+    { "id": "fallLow", "shape": "box", "at": [0, 0.65, 0.62], "pitch": -0.05, "size": [0.75, 1.3, 0.05], "material": "foam" },
+    { "id": "pool", "shape": "plate", "at": [0, 0.045, 1.15], "pitch": -1.5708, "outline": [[1.1781, 0], [1.0438, 0.3427], [0.6911, 0.5909], [0.2034, 0.6076], [-0.2474, 0.7391], [-0.8067, 0.6897], [-0.9622, 0.3159], [-1.0219, 0], [-0.9384, -0.3081], [-0.6806, -0.5819], [-0.2862, -0.8548], [0.2421, -0.7233], [0.5649, -0.483], [1.0199, -0.3349]], "thickness": 0.09, "material": "water" },
+    { "id": "fern1", "shape": "lathe", "at": [-0.75, 1.75, 0.3], "profile": [[0, -0.15], [0.216, -0.108], [0.3, -0.006], [0.222, 0.102], [0, 0.15]], "sides": 7, "material": "leaf" },
+    { "id": "fern2", "shape": "lathe", "at": [0.95, 1.45, 0.5], "profile": [[0, -0.14], [0.2016, -0.1008], [0.28, -0.0056], [0.2072, 0.0952], [0, 0.14]], "sides": 7, "material": "leafDark" },
+    { "id": "moss", "shape": "lathe", "at": [0.1, 2.6, -0.5], "profile": [[0, -0.1], [0.36, -0.072], [0.5, -0.004], [0.37, 0.068], [0, 0.1]], "sides": 9, "material": "moss" }
+  ]
+}

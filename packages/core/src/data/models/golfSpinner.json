@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "golfSpinner",
+  "category": "playground",
+  "themes": ["minigolf"],
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "concrete" },
+  "materials": {
+    "turf": { "colour": "#2f9a52", "rough": 0.95 },
+    "brickEdge": { "colour": "#b5533c", "rough": 0.8 },
+    "timber": { "colour": "#6e4a2a", "rough": 0.85 },
+    "steel": { "colour": "#9a9da0", "rough": 0.4, "metal": 0.6 },
+    "signRed": { "colour": "#c22222", "rough": 0.4 },
+    "white": { "colour": "#eceae4", "rough": 0.5 },
+    "yellow": { "colour": "#e8b325", "rough": 0.45 },
+    "blue": { "colour": "#2b62a8", "rough": 0.45 }
+  },
+  "parts": [
+    { "id": "felt", "shape": "box", "at": [0, 0.03, 0], "size": [1, 0.06, 2.4], "material": "turf", "solid": true },
+    { "id": "border", "shape": "box", "at": [0.55, 0.08, 0], "size": [0.1, 0.16, 2.4], "material": "brickEdge", "mirror": "x", "solid": true },
+    { "id": "leg", "shape": "box", "at": [0.68, 0.42, 0], "size": [0.09, 0.84, 0.14], "material": "timber", "mirror": "x", "solid": true },
+    { "id": "axle", "shape": "tube", "radius": 0.025, "path": [[-0.72, 0.62, 0], [0.72, 0.62, 0]], "material": "steel" },
+    { "id": "paddle1", "shape": "group", "at": [0, 0.62, 0], "pitch": 0.45, "solid": true, "parts": [
+      { "id": "blade", "shape": "box", "at": [0, 0.29, 0], "size": [0.9, 0.46, 0.025], "material": "signRed" },
+      { "id": "edge", "shape": "box", "at": [0, 0.51, 0], "size": [0.92, 0.04, 0.04], "material": "white", "detail": "high" }
+    ] },
+    { "id": "paddle2", "shape": "group", "at": [0, 0.62, 0], "pitch": 2.0208, "solid": true, "parts": [
+      { "id": "blade", "shape": "box", "at": [0, 0.29, 0], "size": [0.9, 0.46, 0.025], "material": "yellow" },
+      { "id": "edge", "shape": "box", "at": [0, 0.51, 0], "size": [0.92, 0.04, 0.04], "material": "white", "detail": "high" }
+    ] },
+    { "id": "paddle3", "shape": "group", "at": [0, 0.62, 0], "pitch": 3.5916, "solid": true, "parts": [
+      { "id": "blade", "shape": "box", "at": [0, 0.29, 0], "size": [0.9, 0.46, 0.025], "material": "blue" },
+      { "id": "edge", "shape": "box", "at": [0, 0.51, 0], "size": [0.92, 0.04, 0.04], "material": "white", "detail": "high" }
+    ] },
+    { "id": "paddle4", "shape": "group", "at": [0, 0.62, 0], "pitch": 5.1624, "solid": true, "parts": [
+      { "id": "blade", "shape": "box", "at": [0, 0.29, 0], "size": [0.9, 0.46, 0.025], "material": "white" },
+      { "id": "edge", "shape": "box", "at": [0, 0.51, 0], "size": [0.92, 0.04, 0.04], "material": "white", "detail": "high" }
+    ] }
+  ]
+}

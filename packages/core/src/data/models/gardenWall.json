@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "id": "gardenWall",
+  "category": "fences",
+  "themes": ["japaneseGarden"],
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "concrete", "stretch": true },
+  "materials": {
+    "stone": { "colour": "#8d8a82", "rough": 0.95 },
+    "plaster": { "colour": "#e6dcc6", "rough": 0.9 },
+    "darkWood": { "colour": "#4a3020", "rough": 0.7 },
+    "slate": { "colour": "#4c535c", "rough": 0.8 },
+    "black": { "colour": "#26272a", "rough": 0.6 }
+  },
+  "parts": [
+    { "id": "foot", "shape": "box", "at": [0, 0.15, 0], "size": [4, 0.3, 0.46], "material": "stone" },
+    { "id": "wall", "shape": "box", "at": [0, 1, 0], "size": [3.96, 1.6, 0.3], "material": "plaster" },
+    { "id": "beam", "shape": "box", "at": [-1.95, 1, 0], "size": [0.1, 1.6, 0.34], "material": "darkWood", "repeat": { "count": 3, "step": [1.95, 0, 0] } },
+    { "id": "tiles", "shape": "plate", "at": [0, 1.8, 0], "heading": 1.5708, "outline": [[-0.42, 0], [0.42, 0], [0.1, 0.24], [-0.1, 0.24]], "thickness": 4.1, "material": "slate" },
+    { "id": "ridge", "shape": "tube", "radius": 0.07, "path": [[-2.05, 2.06, 0], [2.05, 2.06, 0]], "material": "black" },
+    { "id": "hit", "shape": "box", "at": [0, 1.02, 0], "size": [4, 2.04, 0.5], "material": "plaster", "solid": true, "seen": "never", "detail": "high" }
+  ]
+}

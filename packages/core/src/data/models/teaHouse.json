@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "id": "teaHouse",
+  "category": "buildings",
+  "themes": ["japaneseGarden"],
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "concrete" },
+  "materials": {
+    "paleWood": { "colour": "#cda56f", "rough": 0.7 },
+    "stone": { "colour": "#8d8a82", "rough": 0.95 },
+    "darkWood": { "colour": "#4a3020", "rough": 0.7 },
+    "slate": { "colour": "#4c535c", "rough": 0.8 },
+    "black": { "colour": "#26272a", "rough": 0.6 },
+    "paper": { "colour": "#f3ead2", "rough": 0.8, "glow": 0.35 },
+    "straw": { "colour": "#cfae58", "rough": 0.95 },
+    "porcelain": { "colour": "#f4f4f2", "rough": 0.15 }
+  },
+  "parts": [
+    { "id": "floor", "shape": "box", "at": [0, 0.5, 0], "size": [5.4, 0.16, 4.6], "material": "paleWood", "solid": true },
+    { "id": "footing", "shape": "cylinder", "at": [2.4, 0.2, 2], "radius": 0.18, "height": 0.44, "material": "stone", "mirror": "xz" },
+    { "id": "post", "shape": "box", "at": [2.3, 1.75, 1.9], "size": [0.16, 2.4, 0.16], "material": "darkWood", "mirror": "xz", "solid": true },
+    { "id": "beam", "shape": "box", "at": [0, 2.95, 1.9], "size": [5, 0.2, 0.18], "material": "darkWood", "mirror": "z" },
+    { "id": "beamSide", "shape": "box", "at": [2.3, 2.95, 0], "size": [0.18, 0.2, 4], "material": "darkWood", "mirror": "x" },
+    { "id": "roof", "shape": "loft", "pitch": 1.5708, "sections": [{ "z": 3.05, "width": 7, "height": 6.2, "round": 0 }, { "z": 3.582, "width": 5.18, "height": 4.96, "round": 0 }, { "z": 4.95, "width": 0.84, "height": 2.604, "round": 0 }], "material": "slate", "solid": true },
+    { "id": "ridge", "shape": "box", "at": [0, 4.98, 0], "size": [1.1, 0.2, 2.8], "material": "black" },
+    { "id": "back", "shape": "group", "at": [0, 1.72, -1.9], "solid": true, "parts": [
+      { "id": "paper", "shape": "box", "at": [0, 0, 0], "size": [4.4, 2.2, 0.04], "material": "paper" },
+      { "id": "bar", "shape": "box", "at": [-2.2, 0, 0], "size": [0.06, 2.2, 0.09], "material": "darkWood", "repeat": { "count": 6, "step": [0.88, 0, 0] } },
+      { "id": "rail", "shape": "box", "at": [0, -1.05, 0], "size": [4.46, 0.08, 0.09], "material": "darkWood", "repeat": { "count": 4, "step": [0, 0.7, 0] } }
+    ] },
+    { "id": "mat", "shape": "box", "at": [-1.15, 0.6, 0], "size": [1.1, 0.04, 2.6], "material": "straw", "repeat": { "count": 3, "step": [1.15, 0, 0] } },
+    { "id": "table", "shape": "box", "at": [0, 0.86, 0.1], "size": [1.1, 0.06, 0.7], "material": "darkWood", "solid": true },
+    { "id": "tableLeg", "shape": "box", "at": [0.48, 0.73, 0.38], "size": [0.06, 0.22, 0.06], "material": "darkWood", "mirror": "x", "detail": "high" },
+    { "id": "cup", "shape": "cylinder", "at": [-0.25, 0.93, 0.1], "radius": 0.045, "height": 0.07, "material": "porcelain", "repeat": { "count": 2, "step": [0.5, 0, 0.1] }, "detail": "high" },
+    { "id": "teapot", "shape": "cylinder", "at": [0.02, 0.95, 0], "radius": 0.09, "height": 0.12, "material": "black", "detail": "high" },
+    { "id": "step", "shape": "box", "at": [0, 0.2, 2.65], "size": [1.4, 0.36, 0.5], "material": "stone", "solid": true }
+  ]
+}
