@@ -354,6 +354,8 @@ export const en = {
   guidedCalibration: 'Guided calibration',
   // The full-screen controller setup (docs/design/source/Controller.dc.html).
   setupScreen: {
+    centre: 'Centre the sticks',
+    centreNote: 'If one rests off the middle: let go of both, then press.',
     title: 'Controller setup',
     calibrate: 'Calibrate',
     live: 'What the aircraft receives',
@@ -1337,12 +1339,11 @@ export const en = {
     check: 'Check the controls',
     keep: 'Looks right',
     makerName: (maker: string, input: string) => `${maker} (${input})`,
-    fromDb: (name: string) => `Set up as a ${name}`,
     checkText: 'Move each control to check it does what it says, then Save. A full guided calibration is still there if you prefer.',
     guessText: 'These are its usual controls, guessed for how it reads here. Check each one, or run the guided calibration.',
     issues: 'Known problems with this controller here',
-    usual: (name: string) => `This is a ${name}: its usual controls are known`,
-    usualText: 'Load them to start again from them. Nothing changes until you save.',
+    usual: (name: string) => `${name}: its usual controls are known`,
+    usualText: 'Your setup here is different. Load them to start again from them. Nothing changes until you save.',
     usualSame: 'You are using them now. If you change any, you can load them again from here.',
     load: 'Load its usual controls',
     /** A controller with known problems here that another browser or the app avoids. */

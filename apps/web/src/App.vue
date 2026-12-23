@@ -191,7 +191,7 @@ const knownPrompt = computed(() => {
   const k = padKnown.value;
   if (!k) return t.newController(padName.value);
   const name = knownModelName(k.match);
-  return k.flies ? (k.match.quality === 'exact' ? t.knownController.exact : t.knownController.close)(name)
+  return k.flies ? (k.match.reasons.some((r) => r.startsWith('-')) ? t.knownController.close : t.knownController.exact)(name)
     : t.knownController.guess(name);
 });
 // A controller with known problems in this browser that another browser or the desktop app

@@ -199,7 +199,8 @@ game's strings (`apps/web/src/i18n`) and VR board by path (`@web`). Players neve
   needs each name the controller goes by (`xinput` in Firefox, `Xbox One Game Controller...` in Chrome).
 - **Joining layouts:** Join with… makes two layouts of one connection with the same counts into one
   (`joinLayouts`), for the names and browsers of both. It says first which inputs the two map
-  differently; the kept one's mappings stay.
+  differently; the kept one's mappings stay. Ship asks the same for each other layout not shipped, as
+  the names it is for would keep the old built-in controls, or none.
 - **Copying:** Copy from… over the inputs has both kinds: another controller's inputs, and the
   mappings of another layout of this one.
 - **Live channels:** a click on a channel with an input opens that input (its mapping, actions
@@ -338,6 +339,8 @@ and `useGamepad`), only **shipped** layouts count:
   the player to check the controls (the setup opens on them, Save keeps them) or to keep them
   as they are (Looks right). The guided calibration stays one button away. Exact and close
   are worded apart ("made for another browser or system").
+- A centred stick's recorded rest is not used as the centre (`guessBinding`): one worn unit's would
+  turn everyone else's. A player centres their own with Centre the sticks in the setup (`centredHere`).
 - A guess (same model, other counts) does not fly: the prompt says it looks like that model
   but reads differently here, and the setup opens starting from its usual controls.
 - A saved setup always wins. Saving or keeping writes it to the player's profile as usual.

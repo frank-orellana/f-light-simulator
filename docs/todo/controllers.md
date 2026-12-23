@@ -40,9 +40,8 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       - [ ] Xbox One controller (Frank, 2026-12-22):
             - [ ] A default action for the Y button, left empty: "Cockpit or outside" repeats what
               View does. Suggested: the parking brake.
-            - [ ] One layout for every browser. The game uses neither of its two layouts until one is
-              shipped. In the owner's copy: turn the throttle round in "any browser" (stick up
-              gives no power there), Join with the Firefox one, Ship, export.
+            - [ ] Export its shipped layout for players (`pnpm controllers:export`; it has Firefox's
+              `xinput` name since 2026-12-22), and update the core tests that name `xinput-gamepad`.
       - [ ] The Xbox drawing of the controller app (`gamepadSvg.ts`) in the game: in the guided
             calibration or elsewhere in the setup, clear of the virtual sticks being set up
             (Frank, 2026-12-22).

@@ -7,7 +7,7 @@ const plain = (r: InputRef) => (r.kind === 'axis' ? t.inputNames.axis(r.n) : t.i
 /** With the maker's name when the controller is known: "SA (Axis 5)". */
 const one = (r: InputRef, axes: number) => {
   const maker = selectedKnown.value?.names.get(channelOf(r, axes));
-  return maker ? t.knownController.makerName(maker, plain(r)) : plain(r);
+  return maker && maker !== plain(r) ? t.knownController.makerName(maker, plain(r)) : plain(r);
 };
 
 /** What a binding reads, in the player's words: "Axis 3", "Buttons 5 and 6", "Hat (Axis 10),

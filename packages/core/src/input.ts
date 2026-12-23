@@ -779,6 +779,19 @@ export function isCentred(b: Binding): boolean {
   return b.rest - b.min > margin && b.max - b.rest > margin;
 }
 
+/** The mapping with roll, pitch and yaw centred where the sticks rest now (raw, let go), for a stick
+ *  that does not rest in the middle. One held near an end keeps its centre. */
+export function centredHere(raw: number[], m: Mapping): Mapping {
+  const out = { ...m };
+  for (const name of ['roll', 'pitch', 'yaw'] as const) {
+    const b = m[name], rest = b && raw[b.channel];
+    if (!b || b.hat || b.opposite || rest === undefined || !isCentred(b)) continue;
+    const here = { ...b, rest };
+    if (isCentred(here)) out[name] = here;
+  }
+  return out;
+}
+
 /**
  * A stick axis seen moving one way only from a rest near its middle (one control assigned
  * without the full-range sweep): its other half is taken as the mirror of the half seen, so

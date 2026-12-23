@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { AircraftCategory } from '@f-light/core/aircraft';
 import type { ControllerInfo } from '@f-light/core/controllerInfo';
 import {
-  AUX_NAMES, auxOf, CONTROL_NAMES, copyMapping, DEFAULT_STICK_MODE, invertBinding, readControls, remapMode, STICK_MODES,
+  AUX_NAMES, auxOf, centredHere, CONTROL_NAMES, copyMapping, DEFAULT_STICK_MODE, invertBinding, readControls, remapMode, STICK_MODES,
   type AuxName, type Binding, type ControlName, type Mapping, type StickMode, type SwitchSteps,
 } from '@f-light/core/input';
 import { CONTROLLER_TYPES, readControllerFile, usesStickMode, withDeadZones, type ControllerProfile, type ControllerType } from '@f-light/core/profile';
@@ -144,9 +144,17 @@ const usual = computed(() => {
   const m = inMode(copyMapping(k.profile.mapping), k.profile.mode ?? DEFAULT_STICK_MODE, mode.value, k.profile.type);
   return { name: knownModelName(k.match), type: k.profile.type, mapping: m };
 });
-/** The mapping as text whatever order its controls were set in. */
-const asText = (m: Mapping) => JSON.stringify(Object.entries(copyMapping(m)).map(([n, b]) => [n, Object.entries(b).sort()]).sort());
+/** The mapping as text whatever order its controls were set in. The sticks' own centre is left out:
+ *  it is this unit's (centreHere), not another setup. */
+const asText = (m: Mapping) => JSON.stringify(Object.entries(copyMapping(m)).map(([n, b]) =>
+  [n, Object.entries(b).filter(([k]) => k !== 'rest' || !['roll', 'pitch', 'yaw'].includes(n)).sort()]).sort());
 const usualDiffers = computed(() => !!usual.value && asText(usual.value.mapping) !== asText(mapping.value));
+const usualText = computed(() => {
+  const k = t.knownController;
+  if (usualDiffers.value) return k.usualText;
+  if (!props.fromDatabase) return k.usualSame;
+  return selectedKnown.value?.flies ? k.checkText : k.guessText;
+});
 function loadUsual() {
   const u = usual.value;
   if (!u) return;
@@ -169,6 +177,11 @@ function invert(name: ControlName) {
   const b = mapping.value[name];
   if (!b) return;
   mapping.value[name] = invertBinding(b);
+  dirty.value = true;
+}
+/** The sticks let go: where they rest now is their centre. */
+function centreHere() {
+  mapping.value = centredHere(raw.value, mapping.value);
   dirty.value = true;
 }
 function setDead(name: ControlName, dead: number) {
@@ -292,7 +305,11 @@ onBeforeUnmount(() => removeEventListener('keydown', onKey));
           <div v-if="chips.length" class="aux">
             <div v-for="c in chips" :key="c.name"><AuxDemo class="chip-demo" :name="c.name" :value="c.now" /><span><span class="muted">{{ c.label }}</span><br><b>{{ c.value }}</b></span></div>
           </div>
-        </Live></section>
+        </Live>
+          <div v-if="!guided && usesStickMode(type) && (bound.roll || bound.pitch || bound.yaw)" class="centre">
+            <button @click="centreHere">{{ t.setupScreen.centre }}</button><span class="muted">{{ t.setupScreen.centreNote }}</span>
+          </div>
+        </section>
 
         <section class="right">
           <div class="tabs" role="tablist">
@@ -303,14 +320,10 @@ onBeforeUnmount(() => removeEventListener('keydown', onKey));
           </div>
           <div class="scroll" role="tabpanel">
             <template v-if="tab === 'controls'">
-              <div v-if="fromDatabase && knownModel && !empty" class="note" role="status">
-                <span><b>{{ t.knownController.fromDb(knownModel.name) }}</b><br>
-                  <span class="muted">{{ selectedKnown?.flies ? t.knownController.checkText : t.knownController.guessText }}</span></span>
-                <button @click="guided = true">{{ t.setupScreen.startGuided }}</button>
-              </div>
-              <div v-if="usual && !empty && (usualDiffers || !fromDatabase)" class="note" role="note">
+              <!-- One note in every browser: only its second line says how this setup compares. -->
+              <div v-if="usual && !empty" class="note" role="note">
                 <span><b>{{ t.knownController.usual(usual.name) }}</b><br>
-                  <span class="muted">{{ usualDiffers ? t.knownController.usualText : t.knownController.usualSame }}</span></span>
+                  <span class="muted">{{ usualText }}</span></span>
                 <button v-if="usualDiffers" @click="loadUsual">{{ t.knownController.load }}</button>
               </div>
               <div v-if="issues.length" class="note warn-note" role="note">
@@ -430,6 +443,7 @@ h1 { margin: 0; font-size: 22px; line-height: 1.1; }
 .body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); }
 .left { container-type: size; min-height: 0; display: flex; flex-direction: column; gap: 8px; padding: 12px; }
 .sticks { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; --pad: min(40cqw, 52cqh, 240px); }
+.centre { display: flex; align-items: center; justify-content: center; gap: 10px; }
 .aux { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; max-height: 30cqh; overflow: auto; }
 .aux div { display: flex; align-items: center; gap: 6px; padding: 3px 8px; border-radius: 8px; background: #17222e; border: 1px solid #2c3d4e; font-size: 12px; text-align: center; line-height: 1.25; }
 .right { min-height: 0; display: flex; flex-direction: column; background: #111b25; }

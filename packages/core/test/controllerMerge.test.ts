@@ -4,7 +4,7 @@ import { validateDb, type ControllerDb, type KnownInput, type KnownLayout } from
 import { mapChannel, putRecord, removeRecord, seedImport, withModelsOf } from '../src/controllers/edit.ts';
 import { ACTION_MODE } from '../src/controllers/db.ts';
 import { bestLayout, mappingFromLayout } from '../src/controllers/match.ts';
-import { readControls, type InputName } from '../src/input.ts';
+import { centredHere, readControls, type InputName } from '../src/input.ts';
 import { gamepadParts } from '../src/controllers/gamepadParts.ts';
 import { canJoinLayouts, inputsToCopy, isSharedModel, joinLayouts, layoutDifferences, likelyDuplicates, matchInputs, mergeModels } from '../src/controllers/merge.ts';
 import { SEED_DB } from '../src/controllers/seed.ts';
@@ -244,6 +244,19 @@ test('joining two layouts: one for the names and browsers of both, in the game t
     assert.equal(best?.quality, 'close', 'it flies at once');
   }
   assert.equal(seedImport(local, db).db.models.some((m) => m.id === from), false, 'the looked-up data does not bring the other back');
+});
+
+test('one worn stick\'s rest is not everyone\'s centre; each player centres their own', () => {
+  const db: ControllerDb = JSON.parse(JSON.stringify(SEED_DB));
+  const l = db.layouts.find((x) => x.match.key === 'xinput')!;
+  l.channels = l.channels.map((c) => (c.channel === 0 ? { ...c, rest: 0.443 } : c));
+  const m = mappingFromLayout(db, l, ACTION_MODE);
+  const at = (x: number) => [x, 0, 0, 0, ...Array<number>(17).fill(0)];
+  assert.equal(readControls(at(0), m).yaw, 0, 'a healthy stick flies straight');
+  const mine = centredHere(at(0.443), m);
+  assert.equal(readControls(at(0.443), mine).yaw, 0, 'the worn one, once centred');
+  assert.deepEqual([readControls(at(-1), mine).yaw, readControls(at(1), mine).yaw], [-1, 1], 'with its full travel');
+  assert.equal(centredHere(at(0.95), m).yaw?.rest, 0, 'held to one side: not a centre');
 });
 
 test('rescue on a button works while held; the gear a press', () => {

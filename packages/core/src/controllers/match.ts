@@ -119,7 +119,10 @@ export function guessBinding(input: KnownInput, c: ChannelFact, action: InputNam
   const max = 1;
   const centred = input.kind === 'stick' ? input.selfCentring !== false
     : input.kind === 'knob' || input.kind === 'slider' ? true : false;
-  let rest = c.rest ?? (centred && !onButton ? 0 : sign === 1 ? min : max);
+  // A centred control rests at 0 for everyone: a little off is that one unit's worn stick, which
+  // would turn every other one. Each player centres their own (input.ts, centredHere).
+  const springs = centred && !onButton && Math.abs(c.rest ?? 0) < 0.5;
+  let rest = springs ? 0 : c.rest ?? (sign === 1 ? min : max);
   const spec = (AUX_CONTROLS as Record<string, { kind: string; positions?: number; press?: true }>)[action];
   const b: Binding = { channel: c.channel, rest, min, max, sign };
   if (action === 'throttle' || spec?.kind === 'lever') {
