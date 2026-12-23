@@ -65,15 +65,25 @@ export interface PropKind {
 
 const OWN: ModelSource = { origin: 'own', licence: 'own' };
 
-/** A model that can be placed on maps, as a kind: its boxes and footprint measured from its parts. */
+/**
+ * A model that can be placed on maps, as a kind: its boxes and footprint measured from its parts, when
+ * first asked for. The catalogue is long, and a game uses a few of it.
+ */
 export function modelKind(model: Model): PropKind | undefined {
   if (!model.placing) return undefined;
-  const { min, max } = modelBounds(model), { surface, stretch } = model.placing;
-  // The footprint is centred on the origin, however lopsided the model.
-  const across = (k: 0 | 2) => 2 * Math.max(-min[k], max[k]);
+  const { surface, stretch } = model.placing;
+  let footprint: PropKind['footprint'], boxes: PropBox[] | undefined;
+  const measure = () => {
+    const { min, max } = modelBounds(model);
+    // Centred on the origin, however lopsided the model.
+    const across = (k: 0 | 2) => 2 * Math.max(-min[k], max[k]);
+    return { width: across(0), length: across(2) };
+  };
   return {
     id: model.id, placement: 'object', model: { file: `models/props/${model.id}.glb`, low: `models/props/${model.id}-low.glb` },
-    source: model.source, surface, footprint: { width: across(0), length: across(2) }, boxes: solidBoxes(model),
+    source: model.source, surface,
+    get footprint() { return footprint ??= measure(); },
+    get boxes() { return boxes ??= solidBoxes(model); },
     ...(model.includes ? { includes: model.includes } : {}), ...(stretch ? { stretch } : {}),
   };
 }
