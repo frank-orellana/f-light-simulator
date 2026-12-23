@@ -182,7 +182,8 @@ for (const [name, make] of [['memory', () => memoryStores()], ['D1', () => d1Sto
     assert.equal((await post(app, body([newer]))).status, 204); // nothing known in it
     assert.equal(await stores.events.countSince(installId, 0), 1);
     assert.deepEqual(await (await app.request('/v1/health')).json(), { ok: true });
-    assert.deepEqual(await stores.events.skipped(),
+    // As JSON: D1's rows have no prototype.
+    assert.deepEqual(JSON.parse(JSON.stringify(await stores.events.skipped())),
       [{ type: 'newer_thing', count: 3, firstAt: 5000, lastAt: 6000, appVersion: '0.2.0' }]);
   });
 
