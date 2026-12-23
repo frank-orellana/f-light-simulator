@@ -1,7 +1,9 @@
 // Wind for World.air (FLIGHT_MODEL.md, step 5): a steady wind that grows with height above the
 // ground, gusts on top of it, and slope lift where the wind meets rising ground. windyWorld wraps
-// any World, so every flight model flies in the same air. Off until a setting turns it on.
+// any World, so every flight model flies in the same air. Off until a setting turns it on
+// (windFor, FlightSession.wind).
 // The step allocates nothing: air() fills and returns one object.
+import type { FlightMode } from './aircraft.ts';
 import type { Vec3 } from './math.ts';
 import type { Air, World } from './world.ts';
 
@@ -104,3 +106,24 @@ export function windyWorld(base: World, wind: Wind): World {
     },
   };
 }
+
+/** The wind setting (Profile.wind): still air, a light breeze, or a gusty day. Off by default. */
+export const WIND_SETTINGS = ['off', 'light', 'gusty'] as const;
+export type WindSetting = typeof WIND_SETTINGS[number];
+export const DEFAULT_WIND: WindSetting = 'off';
+/** What each setting blows: m/s 10 m up, and its gusts' rms (ESTIMATE: a calm-ish and a breezy day at the field). */
+export const WIND_PRESETS: Record<Exclude<WindSetting, 'off'>, { speed: number; gust: number }> = {
+  light: { speed: 3, gust: 0.7 },
+  gusty: { speed: 6, gust: 2.5 },
+};
+
+/**
+ * The wind a setting blows, or undefined for still air. It comes from where the start faces
+ * (heading, rad), as a field's runway is laid into the usual wind, so take-offs are into it.
+ */
+export function windFor(setting: WindSetting, heading: number): Wind | undefined {
+  return setting === 'off' ? undefined : { ...WIND_PRESETS[setting], from: heading, seed: 1 };
+}
+
+/** The setting flown in a mode: free flight only, so lessons, races and missions keep still air. */
+export const windIn = (setting: WindSetting, mode: FlightMode): WindSetting => (mode === 'freeflight' ? setting : 'off');

@@ -231,6 +231,7 @@ export function mergeProfile(
     soundVolume: pick(local.soundVolume, remote.soundVolume, base?.soundVolume, localNewer),
     raceGuide: pick(local.raceGuide, remote.raceGuide, base?.raceGuide, localNewer),
     raceGhost: pick(local.raceGhost, remote.raceGhost, base?.raceGhost, localNewer),
+    wind: pick(local.wind, remote.wind, base?.wind, localNewer),
   };
 }
 

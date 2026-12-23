@@ -7,6 +7,7 @@ import { length, rotate, type Vec3 } from './math.ts';
 import { flyingArea, flyingAreaCentre, insideField, waterAt, worldSea, type FieldMap, type MapAnchor, type Structure, type Tree } from './map.ts';
 import { Simulation } from './simulation.ts';
 import { fieldWorld } from './world.ts';
+import { DEFAULT_WIND, windFor, windyWorld, type WindSetting } from './wind.ts';
 import { assistFromSwitch, DEFAULT_ASSIST, type AssistLevel } from './assist.ts';
 
 /** Seconds after a crash before the aircraft is put back on the runway. */
@@ -120,18 +121,37 @@ export class FlightSession {
 
   private trees: readonly Tree[] | undefined;
   private solids: readonly Structure[] = [];
+  private windSetting: WindSetting = DEFAULT_WIND;
+
+  /**
+   * The wind every aircraft flies in (wind.ts, windFor): off, the default, is still air. It
+   * blows from where the map's start faces, and stays across maps; the aircraft stays where it is.
+   */
+  get wind() { return this.windSetting; }
+  set wind(setting: WindSetting) {
+    if (setting === this.windSetting) return;
+    this.windSetting = setting;
+    this.sim.world = this.world();
+  }
 
   /** The trees that are solid on this map (see fieldWorld); the aircraft stays where it is. */
   setTrees(trees: readonly Tree[]) {
     this.trees = trees;
-    this.sim.world = fieldWorld(this.map, trees, this.solids);
+    this.sim.world = this.world();
   }
 
   /** More boxes to hit on this map, such as a race's gates (see fieldWorld); none: []. */
   setSolids(solids: readonly Structure[]) {
     if (!solids.length && !this.solids.length) return;
     this.solids = solids;
-    this.sim.world = fieldWorld(this.map, this.trees, solids);
+    this.sim.world = this.world();
+  }
+
+  /** The map's ground, trees and solids, in the wind. */
+  private world() {
+    const ground = fieldWorld(this.map, this.trees, this.solids);
+    const wind = windFor(this.windSetting, this.map.startHeading);
+    return wind ? windyWorld(ground, wind) : ground;
   }
 
   /** Another map: its ground under every aircraft, and back to its start. */
@@ -140,7 +160,7 @@ export class FlightSession {
     this.startAt = undefined;
     this.trees = undefined;
     this.solids = [];
-    this.sim.world = fieldWorld(map);
+    this.sim.world = this.world();
     this.reset();
   }
 

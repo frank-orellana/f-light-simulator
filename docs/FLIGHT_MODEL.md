@@ -271,7 +271,8 @@ Each step ends with something flyable and tested.
    thrust, or a hands-off full-power takeoff climbs into a stall. Also fixed: the battery's
    sag swung between full and no current when the pack's resistance matched the motor's
    (now solved together).
-5. **Wind:** steady wind and gusts in `World.air`, a setting for it, and slope lift later.
+5. ~~**Wind:**~~ Done: steady wind, gusts and slope lift in `wind.ts` (`windyWorld`), and its
+   setting (Profile.wind: off, light, gusty; free flight only), which `FlightSession.wind` flies.
 6. **Quad and helicopter** on the same base (done, reviewed 2026-12-15). No shared
    integration work remains. Both pass zero for time to `world.air`, so step 5 must
    supply simulation time for gusts. Racer blackbox tuning is separate aircraft work.

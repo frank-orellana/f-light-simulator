@@ -7,6 +7,7 @@ import {
 import { STICK_MODES, type StickMode } from '@f-light/core/input';
 import { calibrationModel, RACE_GUIDES, type RaceGuide } from '@f-light/core/profile';
 import { LOOK_MODES, type LookMode } from '@f-light/core/look';
+import { WIND_SETTINGS, type WindSetting } from '@f-light/core/wind';
 import {
   controllerFromText, readControllerFile,
   type ControllerProfile, type Profile, type TouchMode,
@@ -54,6 +55,7 @@ const emit = defineEmits<{
   restartInPlace: [on: boolean];
   lookMode: [mode: LookMode];
   realBattery: [on: boolean];
+  wind: [setting: WindSetting];
   skipControlsIntro: [on: boolean];
   lessonStickHelp: [on: boolean];
   vibration: [on: boolean];
@@ -222,6 +224,12 @@ async function importFile(e: Event) {
             <div class="row">
               <div class="rl"><b>{{ t.realBattery }}</b><span class="hp">{{ t.realBatteryNote }}</span></div>
               <button class="sw" role="switch" :aria-checked="profile.realBattery" :aria-label="t.realBattery" @click="emit('realBattery', !profile.realBattery)"><i /></button>
+            </div>
+            <div class="row">
+              <div class="rl"><b>{{ t.wind }}</b><span class="hp">{{ t.windNote }}</span></div>
+              <div class="seg ctl wide" role="group" :aria-label="t.wind">
+                <button v-for="w in WIND_SETTINGS" :key="w" :aria-pressed="w === profile.wind" @click="emit('wind', w)">{{ t.winds[w] }}</button>
+              </div>
             </div>
             <div class="row">
               <div class="rl"><b>{{ t.vibration }}</b><span class="hp">{{ t.vibrationNote }}</span></div>
