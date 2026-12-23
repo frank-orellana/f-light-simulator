@@ -199,7 +199,7 @@
       "params": [
         {
           "name": "--full",
-          "description": "Also runs the full production web build, brand check, Playwright smoke test, `pnpm playthrough screen` and `pnpm renders` (GitHub PR checks run all but the last)."
+          "description": "Also runs the full production web build, brand check, Playwright smoke test, `pnpm playthrough screen tool` and `pnpm renders` (GitHub PR checks run all but the last)."
         }
       ],
       "examples": ["", "--full"]
@@ -306,7 +306,7 @@
       "runnable": true,
       "supportsArgs": true,
       "params": [
-        { "name": "[words ...]", "description": "Only the runs whose name has them: free, mission, race, lesson, screen, or an aircraft's, track's or lesson's id.", "default": "all", "example": "lesson" },
+        { "name": "[words ...]", "description": "Only the runs whose name has them: free, mission, race, lesson, screen, tool, or an aircraft's, track's or lesson's id.", "default": "all", "example": "lesson" },
         { "name": "--browser", "description": "firefox: the screens only (it draws flights too slowly).", "default": "chromium", "example": "firefox" }
       ],
       "examples": ["", "lesson", "race", "free cadet", "screen --browser firefox"]

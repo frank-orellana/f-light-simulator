@@ -5,8 +5,10 @@
 // (screens.ts). It says nothing about how it looks or feels.
 //   pnpm playthrough                    all of it, about a minute and a half
 //   pnpm playthrough lesson             the runs whose name has this: free, mission, race, lesson,
-//                                       screen (settings, controller setup, a flight that fails), an id
+//                                       screen (settings, controller setup, a flight that fails),
+//                                       tool (the track builder and the model editor), an id
 // Options: --browser firefox (the screens only: it draws the flights in software, too slowly).
+import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { firefox, type Page } from 'playwright';
 import { AIRCRAFT, isFlyable } from '@f-light/core/aircraft';
@@ -15,8 +17,8 @@ import { defaultProfile, type Profile } from '@f-light/core/profile';
 import { raceAircraft, TRACKS } from '@f-light/core/race/tracks';
 import { defaultTutorialAircraft, defaultTutorialMap, isTutorialPlayable, TUTORIALS } from '@f-light/core/tutorials';
 import { help } from '../../../scripts/help.ts';
-import { devServer, launch, withoutWorld } from './game.ts';
-import { FAILS_AS, failedFlight, settings, setup } from './screens.ts';
+import { devServer, launch, root, withoutWorld } from './game.ts';
+import { FAILS_AS, failedFlight, modelEditor, settings, setup, trackBuilder } from './screens.ts';
 
 help(import.meta.url);
 const { positionals, values: args } = parseArgs({
@@ -28,14 +30,18 @@ if (!['chromium', 'firefox'].includes(args.browser)) throw new Error(`Not a brow
 /** Side by side: more, and a computer draws each too slowly to play. */
 const PAGES = 5;
 /** Known controllers are listed by system: GitHub's Linux would have none for this one. */
-const WINDOWS = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36';
+const WINDOWS = args.browser === 'firefox' ? 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:145.0) Gecko/20100101 Firefox/145.0'
+  : 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36';
 /** More steps than any lesson has: skipping that never ends is a fault. */
 const MOST_STEPS = 40;
-interface Run { name: string; kind: 'free' | 'mission' | 'race' | 'lesson' | 'screen'; menu: RegExp; flight: Profile['flight'] }
+interface Run { name: string; kind: 'free' | 'mission' | 'race' | 'lesson' | 'screen' | 'tool'; menu: RegExp; flight: Profile['flight'] }
 const SCREENS = { 'screen settings': settings, 'screen controller setup': setup, 'screen failed flight': failedFlight };
+/** The track builder's pages: where, and what is done there. */
+const TOOLS = { 'tool track builder': { at: '', play: trackBuilder }, 'tool model editor': { at: '?model', play: modelEditor } };
 const parked: Profile['flight'] = { aircraft: 'cadet', mode: 'freeflight', map: 'marshfield' };
 const runs: Run[] = [
   ...Object.keys(SCREENS).map((name): Run => ({ name, kind: 'screen', menu: /Free flight/, flight: parked })),
+  ...Object.keys(TOOLS).map((name): Run => ({ name, kind: 'tool', menu: /./, flight: parked })),
   ...AIRCRAFT.filter(isFlyable).map((a): Run => ({ name: `free ${a.id}`, kind: 'free', menu: /Free flight/, flight: { aircraft: a.id, mode: 'freeflight', map: 'marshfield' } })),
   ...MISSIONS.map((m): Run => ({ name: `mission ${m.id}`, kind: 'mission', menu: /mission/i, flight: { aircraft: missionAircraft(m)[0]?.id ?? 'cadet', mode: 'mission', map: m.map, track: m.id } })),
   ...TRACKS.map((r): Run => ({ name: `race ${r.id}`, kind: 'race', menu: /against the clock/, flight: { aircraft: raceAircraft(r)[0]?.id ?? 'racer', mode: 'race', map: r.map, track: r.id } })),
@@ -99,7 +105,9 @@ async function skipThrough(page: Page, run: Run) {
 }
 
 const server = await devServer();
-const browser = args.browser === 'firefox' ? await firefox.launch() : await launch(!!process.env.CI); // GitHub has no GPU
+const builder = runs.some((r) => r.kind === 'tool') ? await devServer(join(root, '../tools/race-track-builder')) : undefined;
+const browser = args.browser === 'firefox' ? await firefox.launch({ headless: !process.env.CI })
+  : await launch(!!process.env.CI); // GitHub has no GPU, and without one Firefox has WebGL only in a window
 async function play(run: Run) {
   const page = await browser.newPage({ viewport: { width: 900, height: 560 }, locale: 'en-US', ...(process.env.CI && { userAgent: WINDOWS }) });
   page.setDefaultTimeout(25_000);
@@ -112,8 +120,16 @@ async function play(run: Run) {
   await page.addInitScript(pretend);
   await page.addInitScript((text) => { if (!localStorage.getItem('f-light.profile')) localStorage.setItem('f-light.profile', text); },
     JSON.stringify({ ...defaultProfile(), updatedAt: 1, showWelcome: false, flight: run.flight }));
-  await withoutWorld(page, server.url);
+  await withoutWorld(page, run.kind === 'tool' ? builder!.url : server.url);
   try {
+    if (run.kind === 'tool') {
+      const { at, play } = TOOLS[run.name as keyof typeof TOOLS];
+      // It writes this repository's files: nothing it sends gets there.
+      await page.route('**/builder-api/**', (route) => (route.request().method() === 'GET' ? route.fallback() : route.abort()));
+      await page.goto(builder!.url + at);
+      await play(page, (text) => note(run, text));
+      return;
+    }
     await page.goto(server.url);
     const start = page.locator('button.fly').first();
     await page.locator('button.fly, button').filter({ visible: true }).first().waitFor();
@@ -149,7 +165,7 @@ try {
   }));
 } finally {
   await browser.close();
-  await server.close();
+  await Promise.all([server.close(), builder?.close()]);
 }
 for (const [text, where] of problems) console.log(`FAIL ${[...where].join(', ')}\n     ${text}`);
 console.log(problems.size ? `\n${problems.size} problems in ${runs.length} runs` : `Played ${runs.length} runs, nothing wrong`);

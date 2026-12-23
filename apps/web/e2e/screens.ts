@@ -136,3 +136,33 @@ export async function failedFlight(page: Page, note: Note) {
   await fly.click();
   await page.locator('button.fly').waitFor({ state: 'detached', timeout: 20_000 }).catch(() => note('no flight starts after one that failed'));
 }
+
+/** Picks each option of the first dropdown on the page in turn, and leaves each open a moment. */
+async function openEach(page: Page) {
+  const list = page.locator('.bar select').first();
+  const values = await list.locator('option').evaluateAll((all) => all.map((o) => (o as HTMLOptionElement).value));
+  for (const value of values) {
+    await list.selectOption(value);
+    await page.waitForTimeout(400);
+  }
+  return values.length;
+}
+const editing = (page: Page) => page.locator('.dirty').first().isVisible();
+/** The track builder: every track opened, a gate added and undone. Nothing is saved (playthrough.ts refuses it). */
+export async function trackBuilder(page: Page, note: Note) {
+  await page.locator('.left .steps li').first().waitFor();
+  if (!await openEach(page)) note('track builder: no tracks');
+  await press(page, /^(Square|Gate|Ring|Hoop|Pylon|Arch)/i, '.bar button');
+  await page.waitForTimeout(300);
+  if (!await editing(page)) note('track builder: adding a gate changes nothing');
+  await press(page, 'Undo');
+}
+/** The model editor: every model opened, a box added and undone. */
+export async function modelEditor(page: Page, note: Note) {
+  await page.locator('.left .steps li').first().waitFor();
+  if (!await openEach(page)) note('model editor: no models');
+  await press(page, /^Box/i, '.bar button');
+  await page.waitForTimeout(300);
+  if (!await editing(page)) note('model editor: adding a box changes nothing');
+  await press(page, 'Undo');
+}
