@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { AIRCRAFT, createFlightModel } from '../src/aircraft.ts';
+import type { ComponentAirplane } from '../src/airplane.ts';
 import type { AssistLevel } from '../src/assist.ts';
 import { NEUTRAL, type Controls } from '../src/input.ts';
 import { attitude } from '../src/instruments.ts';
@@ -13,7 +14,7 @@ const AIRPLANES = AIRCRAFT.filter((a) => a.flight?.model === 'airplane');
 /** An airplane in this level, cruising high up, banked 30° left. */
 function upset(id: string, assist: AssistLevel) {
   const a = AIRPLANES.find((p) => p.id === id)!;
-  const m = createFlightModel(a.flight!);
+  const m = createFlightModel(a.flight!) as ComponentAirplane;
   m.assist = assist;
   Object.assign(m.state, {
     position: [0, 800, 0], velocity: [0, 0, 16 * Math.sqrt(a.span / 1.4)], onGround: false,
@@ -86,4 +87,44 @@ test('easy near the ground: full down stick eases to a gentle glide, high up it 
   assert.ok(!low.crashed);
   const high = upset('cadet', 'easy');
   assert.ok(fly(high, { pitch: -1 }, 2).pitch < -15, 'high up it still dives');
+});
+
+test('easy holds the speed (auto throttle) through turns and climbs; trainer leaves the throttle alone', () => {
+  for (const id of ['cadet', 'kestrel']) {
+    const easy = upset(id, 'easy'), trainer = upset(id, 'trainer');
+    fly(easy, {}, 10);
+    fly(trainer, {}, 10);
+    const held = easy.airspeed[2];
+    const speeds = (m: typeof easy, c: Partial<Controls>) => {
+      const out: number[] = [];
+      for (let i = 0; i < 6; i++) { fly(m, c, 1); out.push(m.airspeed[2]); }
+      return out;
+    };
+    // A 30° turn, then a climb at half the stick: held within a band, where trainer slows.
+    for (const [what, c] of [['turn', { roll: 1 }], ['climb', { pitch: 0.5 }]] as const) {
+      const e = speeds(easy, c), t = speeds(trainer, c);
+      assert.ok(e.every((v) => Math.abs(v - held) < 1.5), `${id} easy ${what}: ${e.map((v) => v.toFixed(1))} vs ${held.toFixed(1)}`);
+      if (what === 'climb') assert.ok(Math.min(...t) < held - 3, `${id} trainer slows in the climb: ${t.map((v) => v.toFixed(1))}`);
+    }
+    assert.ok(!easy.state.crashed && !trainer.state.crashed);
+  }
+});
+
+test('easy auto throttle: the pilot overrides it by moving the throttle; at idle it holds nothing', () => {
+  const m = upset('cadet', 'easy');
+  fly(m, {}, 10);
+  const held = m.airspeed[2];
+  fly(m, { throttle: 1 }, 5);
+  assert.ok(m.airspeed[2] > held + 1.5, `full throttle: ${m.airspeed[2]} vs ${held}`);
+  // The stabiliser itself: the stick passes through until it has rested, and always at idle.
+  const st = new Stabiliser(1.4), s = { ...m.state, onGround: false };
+  const air: [number, number, number] = [0, 0, 15];
+  assert.equal(st.apply('easy', { ...NEUTRAL, throttle: 0.5 }, s, air, 0.1).throttle, 0.5);
+  for (let i = 0; i < 10; i++) st.apply('easy', { ...NEUTRAL, throttle: 0.5 }, s, air, 0.1); // held at 15 m/s
+  const slow: [number, number, number] = [0, 0, 12];
+  assert.ok(st.apply('easy', { ...NEUTRAL, throttle: 0.5 }, s, slow, 0.1).throttle > 0.7, 'more power when slow');
+  assert.equal(st.apply('easy', { ...NEUTRAL, throttle: 0.3 }, s, slow, 0.1).throttle, 0.3, 'moved: the pilot\'s');
+  for (let i = 0; i < 10; i++) st.apply('easy', { ...NEUTRAL, throttle: 0.05 }, s, slow, 0.1);
+  assert.equal(st.apply('easy', { ...NEUTRAL, throttle: 0.05 }, s, slow, 0.1).throttle, 0.05, 'idle: a glide');
+  assert.equal(st.apply('trainer', { ...NEUTRAL, throttle: 0.5 }, s, slow, 0.1).throttle, 0.5);
 });

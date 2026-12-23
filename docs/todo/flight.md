@@ -2,22 +2,19 @@
 
 Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Decisions to keep to: [DECISIONS.md](../DECISIONS.md), section Flight. Finished items go to [DONE.md](../others/DONE.md).
 
-- [ ] Component flight model (docs/FLIGHT_MODEL.md; steps 1–4 and 6 done):
-      - [ ] Step 5, wind (steady wind, gusts and slope lift are in core `wind.ts`, DONE.md):
-            - [ ] A setting for it: wrap the session's world in `windyWorld` when it is on.
 - [ ] *(maybe)* JSBSim adapter as a `FlightModel`, only for full-size aircraft, as a separate
       WebAssembly module loaded on demand (LGPL-2.1: library source offered, replaceable
       module, no ban on reverse engineering in our terms; not on consoles).
-- [ ] The easy and trainer levels' own rates are still fixed.
 - [ ] Aircraft setup (core `setup.ts`, `ui/AircraftSetup.vue`, saved per aircraft in the
       profile, opened from the selection screens, before or during a flight). Built: the FPV
-      camera angle, and rates (a quad's Betaflight rates per axis, an airplane's dual rates and
-      expo).
+      camera angle, and rates (a quad's Betaflight rates per axis and its easy and trainer
+      levels' own, an airplane's dual rates and expo).
 - [ ] Realism setting, beside the assist level: relaxed (engine running, ready to go, quick
       resets) or realistic. Each realistic part on its own:
-      - [ ] Wind and turbulence, once there are any (flight model step 5).
+      - [ ] Wind: a setting of its own now (Settings, Flying: off, light, gusty; free flight
+        only). Open: whether Realistic should pick one, and the windsock showing it
+        (`render/airfieldAids.ts` takes a wind, `scene.ts` passes none).
 - [ ] Assist follow-ups:
-      - [ ] An airplane's easy level could also hold speed (auto throttle).
       - [ ] Tune the levels with real pilots (easy's dive limit near the ground, 15 m to 3 m,
         included).
 - [ ] Phone as a controller: a page or app on the same network that controls the PC session

@@ -8,7 +8,8 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
 - [ ] Tourer follow-ups:
       - [ ] Tune the spiral and phugoid (big pitch swings hands off).
 - [ ] Helicopter follow-ups (`heliTrainer`, the 450; `heliPiston`, the piston trainer):
-      - [ ] A start-up and spool-up procedure: both start spun up at their governed rpm.
+      - [ ] The full-size start-up checklist steps (master, starter, clutch, warm-up) before the
+        spool-up: a realistic ground start now only spools the rotor up (`startCold`).
       - [ ] Validate the estimates (docs/aircraft-open-questions.md); the 450 in acro tops out
         near 360°/s of its 400 (cyclic authority):
             - [ ] With an RC pilot.

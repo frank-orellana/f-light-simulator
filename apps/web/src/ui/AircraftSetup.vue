@@ -8,7 +8,8 @@ import {
   AXES, RATE_FIELDS, RATES_TYPES, centreAndMax, convertRates, rateAt, tidyAxis,
   type AxisRates, type QuadRates, type RatesType,
 } from '@f-light/core/rates';
-import { CAMERA_FOV, CAMERA_TILT_MAX, STICK_RATE_MIN, cameraFov, cameraTilt, ratesOf, type AircraftSetup } from '@f-light/core/setup';
+import { RATED_LEVELS, type RatedLevel } from '@f-light/core/quadcopter';
+import { CAMERA_FOV, CAMERA_TILT_MAX, STICK_RATE_MIN, cameraFov, cameraTilt, levelRatesOf, ratesOf, type AircraftSetup } from '@f-light/core/setup';
 import { t } from '../i18n';
 
 const props = defineProps<{ aircraft: AircraftSpec; setup: AircraftSetup }>();
@@ -86,6 +87,18 @@ function setQuad(axis: Axis, key: keyof AxisRates, e: Event) {
 function range(axis: Axis) {
   if (rates.value?.model !== 'quad') return '';
   const { centre, max } = centreAndMax(rates.value.rates.type, rates.value.rates[axis]);
+  return t.rateRangeValue(Math.round(centre), Math.round(max));
+}
+// A quad's easy and trainer levels' own rates (Actual), which turn its yaw: the sticks lean it there.
+const levelRates = computed(() => levelRatesOf(props.setup));
+function setLevel(level: RatedLevel, key: keyof AxisRates, e: Event) {
+  const value = input(e);
+  if (!Number.isFinite(value)) return;
+  const rates = tidyAxis('actual', { ...levelRates.value[level], [key]: value });
+  emit('change', { ...props.setup, levelRates: { ...props.setup.levelRates, [level]: rates } });
+}
+function levelRange(level: RatedLevel) {
+  const { centre, max } = centreAndMax('actual', levelRates.value[level]);
   return t.rateRangeValue(Math.round(centre), Math.round(max));
 }
 /** Airplane rates are shown as percentages. */
@@ -197,6 +210,32 @@ const curves = computed(() => {
         </svg>
         <p v-if="converted" class="explain converted" role="status">{{ t.ratesConverted(t.ratesTypes[converted.from], converted.full, converted.within) }}</p>
         <p class="explain">{{ rates.model === 'quad' ? t.quadRatesNote : t.planeRatesNote }}</p>
+        <template v-if="rates.model === 'quad'">
+          <h2>{{ t.levelRatesTitle }}</h2>
+          <table class="rates">
+            <thead>
+              <tr>
+                <th />
+                <th v-for="(label, i) in t.rateFields.actual" :key="i">{{ label }}</th>
+                <th>{{ t.rateRange }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="level in RATED_LEVELS" :key="level">
+                <th scope="row">{{ t.assists[level].name }}</th>
+                <td v-for="(key, i) in FIELDS" :key="key">
+                  <input
+                    type="number" :min="RATE_FIELDS.actual[key].min" :max="RATE_FIELDS.actual[key].max"
+                    :step="RATE_FIELDS.actual[key].step" :value="levelRates[level][key]"
+                    :aria-label="`${t.assists[level].name} ${t.rateFields.actual[i]}`" @change="setLevel(level, key, $event)"
+                  >
+                </td>
+                <td class="range">{{ levelRange(level) }}</td>
+              </tr>
+            </tbody>
+          </table>
+          <p class="explain">{{ t.levelRatesNote }}</p>
+        </template>
       </template>
 
       <template v-if="isAirplane">

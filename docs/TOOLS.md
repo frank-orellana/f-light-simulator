@@ -31,6 +31,7 @@ if something is missing and will be wanted again, add an option here rather than
 | Compare speed and pictures with another commit | `pnpm bench --against main~3` |
 | Know how long the start menu and the start of a flight take | `pnpm bench --menu`; `--against main~3` compares |
 | Find what makes it slow | `pnpm prof flight`: the functions, garbage, textures and meshes of one scene |
+| Know what the flight step allocates, per aircraft | `pnpm alloc` (`--aircraft whoop`, `--wind gusty`, `--field`, `--max 64` to fail above it): bytes and µs per step in Node; opt-in, too noisy for CI |
 | Measure on a phone or headset | `pnpm bench --serve`, then `pnpm bench --results` |
 | See what players and testers get: frame rates, aircraft loading, errors, controllers | `pnpm stats`; `--remote` for production |
 | Open owner reports | `pnpm --filter controller dev` → Telemetry. Leave the token blank for local dev writes. For a remote API use HTTPS and the server's admin token. The token stays in the tab's form until you leave the report page. |

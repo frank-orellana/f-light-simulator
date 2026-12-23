@@ -5,7 +5,10 @@ import { NEUTRAL } from '../src/input.ts';
 import type { Vec3 } from '../src/math.ts';
 import { Quadcopter } from '../src/quadcopter.ts';
 import { Simulation } from '../src/simulation.ts';
-import { SLOPE_DEPTH, windAt, windyWorld, type Wind } from '../src/wind.ts';
+import { defaultProfile, migrateProfile } from '../src/profile.ts';
+import { FlightSession } from '../src/session.ts';
+import { TOWN_AIRFIELD } from '../src/town.ts';
+import { SLOPE_DEPTH, WIND_PRESETS, windAt, windFor, windIn, windyWorld, type Wind } from '../src/wind.ts';
 import { FLAT_WORLD, type World } from '../src/world.ts';
 
 const near = (a: number, b: number, tol: number, what = '') => assert.ok(Math.abs(a - b) <= tol, `${what} ${a} vs ${b}`);
@@ -144,4 +147,45 @@ test('slope lift: a wall counts no steeper than a 45° hill', () => {
   const w = windyWorld(wall, { speed: 8, from: Math.PI });
   const up = airAt(w, [0, 10, -1])[1];
   assert.ok(up > 0 && up <= windAt(8, 10) * 1 + 1e-9, `${up}`);
+});
+
+// The setting.
+
+test('wind setting: off is still air; light and gusty blow from where the start faces, gusty harder', () => {
+  assert.equal(windFor('off', 0), undefined);
+  const light = windFor('light', Math.PI / 2)!, gusty = windFor('gusty', Math.PI / 2)!;
+  assert.equal(light.from, Math.PI / 2);
+  assert.ok(gusty.speed > light.speed && (gusty.gust ?? 0) > (light.gust ?? 0));
+  // From the east (+x): blowing towards -x, into the face of an aircraft started facing east.
+  const w = airAt(windyWorld(FLAT_WORLD, { ...light, gust: 0 }), [0, 10, 0]);
+  near(w[0], -WIND_PRESETS.light.speed, 1e-9, 'x');
+  near(w[2], 0, 1e-9, 'z');
+});
+
+test('wind setting: only in free flight; lessons, races and missions keep still air', () => {
+  assert.equal(windIn('gusty', 'freeflight'), 'gusty');
+  for (const mode of ['training', 'race', 'mission'] as const) assert.equal(windIn('gusty', mode), 'off');
+});
+
+test('wind setting: off by default in the profile; a stored one is kept, a bad one is off', () => {
+  assert.equal(defaultProfile().wind, 'off');
+  assert.equal(migrateProfile({ ...defaultProfile(), wind: 'gusty' }).wind, 'gusty');
+  assert.equal(migrateProfile({ ...defaultProfile(), wind: 'hurricane' }).wind, 'off');
+});
+
+test('FlightSession.wind: the session\'s world blows as set, keeps its ground, and stays across a new map', () => {
+  const model = new Quadcopter(WHOOP);
+  const session = new FlightSession(TOWN_AIRFIELD, model);
+  const [x, , z] = TOWN_AIRFIELD.start, ground = session.sim.world.heightAt(x, z);
+  const p: Vec3 = [x, ground + 10, z];
+  assert.deepEqual(airAt(session.sim.world, p), [0, 0, 0]);
+  session.wind = 'light';
+  const blowing = airAt(session.sim.world, p);
+  assert.ok(Math.hypot(blowing[0], blowing[2]) > 1, `wind ${blowing}`);
+  assert.equal(session.sim.world.heightAt(x, z), ground);
+  session.setTrees([]);
+  session.setMap(TOWN_AIRFIELD);
+  assert.ok(Math.hypot(...airAt(session.sim.world, p)) > 1, 'still blowing');
+  session.wind = 'off';
+  assert.deepEqual(airAt(session.sim.world, p), [0, 0, 0]);
 });

@@ -127,9 +127,12 @@ Left for later:
         request, with no `Cache-Control`. A short public cache (a few minutes) or the Workers
         cache would spare D1; check `pnpm controllers:export` still gets fresh data.
 - [ ] **Good practices:**
-      - [ ] The flight step's "allocates nothing" goal (FLIGHT_MODEL.md, Goals) has no check;
-        heap counts are too noisy for CI. An opt-in script beside `pnpm bench` could report
-        bytes per step per aircraft, as measured on 2026-12-20 (done file).
+      - [ ] `pnpm alloc` (2026-12-23, Node 22) finds 2.4 to 6.7 KB allocated per flight step on
+        every aircraft, confirmed by the scavenges of a plain loop (about 2.6 KB a step), not the
+        20 bytes of the 2026-12-20 audit: about 0.6 to 1.6 MB a second at 240 Hz. The step functions
+        are optimised (TurboFan); V8's inlining flags change the number a lot, so it looks like
+        temporaries or boxed numbers in helpers that are not inlined. Find them (`--heap-prof` keeps
+        only live objects; a `--inspect` allocation timeline may), then `pnpm alloc --max 64`.
 
 - [ ] Left by the audit of 2026-12-22 (done file):
       - [ ] The track builder's test "saveModel: refuses a wrong model" failed once, when two test runs

@@ -7,6 +7,8 @@ import {
 import { checklistFor } from '@f-light/core/checklists';
 import { selectRealism } from '@f-light/core/profile';
 import { ComponentAirplane } from '@f-light/core/airplane';
+import { Helicopter } from '@f-light/core/helicopter';
+import { windIn, type WindSetting } from '@f-light/core/wind';
 import { inUnits, osdClock } from '@f-light/core/instruments';
 import { AUX_CONTROLS, CONTROL_NAMES, controlsByChannel, defaultMenuChannel, NEUTRAL, STANDARD_START, sticksFor, toStick, type AuxName, type ControlName, type Controls, type InputName, type StickMode } from '@f-light/core/input';
 import { isAhead, lookAhead, stepLook, type LookMode } from '@f-light/core/look';
@@ -1407,7 +1409,7 @@ function prepareGroundStart() {
   if (realistic && realisticPlane.value) {
     setSwitch('engineStop', 1);
     setSwitch('parkingBrake', 1);
-  }
+  } else if (realistic && session.aircraft instanceof Helicopter) session.aircraft.startCold(); // spools up
 }
 const flownDrone = computed(() => !!flown.value && findAircraft(flown.value)?.category === 'drone');
 /** Whether the flown aircraft has flaps: without, the flaps keys and channel do nothing and show nothing. */
@@ -1673,6 +1675,7 @@ async function startFlight(choice: FlightChoice, latest: () => boolean) {
   if (choice.realistic !== undefined) selectRealism(profile.value, choice.realistic);
   profile.value.flight = { ...choice, assist: effectiveAssist, realistic: profile.value.flight.realistic };
   session.assist = effectiveAssist;
+  session.wind = windIn(profile.value.wind, choice.mode);
   save();
   if (!renderer && !startRendering()) return; // tapped before the menu's aircraft was in
   await useMap(choice.map, choice.mode === 'race' ? choice.track : undefined);
@@ -1768,6 +1771,11 @@ function changeSkipControlsIntro(on: boolean) {
 }
 function changeRealBattery(on: boolean) {
   profile.value.realBattery = on; // from the next flight or reset of the aircraft
+  save();
+}
+function changeWind(setting: WindSetting) {
+  profile.value.wind = setting;
+  session.wind = windIn(setting, profile.value.flight.mode); // at once, mid-flight
   save();
 }
 function changeLookMode(mode: LookMode) {
@@ -2659,7 +2667,7 @@ onErrorCaptured((_err, instance) => {
     :devices="pads" :device-index="pad?.index" @select-controller="selectPad"
     @account-change="setSignedInAccount" @sync-account="syncingProfileStore.syncNow(profile)"
     @use-controller="useController" @delete-controller="deleteController" @import-controller="importController"
-    @close="settingsOpen = false" @language="changeLanguage" @telemetry="changeTelemetry" @restart-in-place="changeRestartInPlace" @vr-stick-throttle="changeVrStickThrottle" @race-guide="changeRaceGuide" @race-ghost="changeRaceGhost" @show-welcome="changeShowWelcome" @look-mode="changeLookMode" @real-battery="changeRealBattery" @skip-controls-intro="changeSkipControlsIntro" @lesson-stick-help="changeLessonStickHelp" @vibration="changeVibration" @mouse-flight="changeMouseFlight" @sound-volume="changeSoundVolume"
+    @close="settingsOpen = false" @language="changeLanguage" @telemetry="changeTelemetry" @restart-in-place="changeRestartInPlace" @vr-stick-throttle="changeVrStickThrottle" @race-guide="changeRaceGuide" @race-ghost="changeRaceGhost" @show-welcome="changeShowWelcome" @look-mode="changeLookMode" @real-battery="changeRealBattery" @wind="changeWind" @skip-controls-intro="changeSkipControlsIntro" @lesson-stick-help="changeLessonStickHelp" @vibration="changeVibration" @mouse-flight="changeMouseFlight" @sound-volume="changeSoundVolume"
     @touch="changeTouch" @calibrate="calibrating = true" @graphics="changeGraphics" @osd="changeOsd" @edit-layout="editLayout"
     @keys="changeKeys" @key-rates="changeKeyRates" @stick-mode="changeStickMode"
   />

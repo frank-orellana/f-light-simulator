@@ -324,6 +324,9 @@ export const en = {
   lessonStickHelpNote: 'While you steer on your own (the rings), the sticks or remotes show which way to move to reach the next one. In VR, also in the pause menu.',
   skipControlsIntroNote: 'Lessons start after the steps that show which stick moves which control surface. They still show which way to move the sticks.',
   realBatteryNote: 'The pack empties as you fly, as a real one does: a few minutes on a drone, longer on an airplane or a helicopter. The tourer burns its fuel in a few hours. Off: unlimited flight time. From the next flight or the next aircraft chosen.',
+  wind: 'Wind',
+  windNote: 'Free flight only: a steady breeze from where the start faces, so take-offs go into it, stronger higher up, with gusts and lift where it meets a slope. Lessons, races and missions stay calm.',
+  winds: { off: 'Off', light: 'Light', gusty: 'Gusty' },
   lookMode: 'Looking around',
   lookModeNote: 'What the look controls do. Glides back: 3 s after you let go, the view returns to the front. Quick views: held, it snaps left, right, back or up, as in MSFS. Reset view (C) recentres it.',
   lookModes: { back: 'Glides back', stay: 'Stays turned', quick: 'Quick views' },
@@ -594,6 +597,8 @@ export const en = {
   degrees: (n: number) => `${n}°`,
   setupRates: 'Rates',
   quadRatesNote: 'Betaflight\'s rates, in the type you know: copy them from your quad. Used in Acro, and in Sport towards full stick.',
+  levelRatesTitle: 'Easy and Trainer rates',
+  levelRatesNote: 'Actual rates for the two levelled levels. There the sticks lean the drone, so these set how fast it turns on yaw.',
   ratesType: 'Rates type',
   ratesTypes: { betaflight: 'Betaflight', raceflight: 'Raceflight', kiss: 'KISS', actual: 'Actual', quick: 'Quick' },
   rateFields: {
@@ -615,7 +620,7 @@ export const en = {
   assistSwitchBadge: 'Switch',
   assistSwitchNote: 'Your controller has a flight mode switch: moving it in flight picks Trainer, Sport or Acro instead of the level chosen here, until you pick one here again.',
   assists: {
-    easy: { name: 'Easy', description: 'For kids and first flights. Gentle limits, levels itself, keeps out of a stall; a drone also holds its height.' },
+    easy: { name: 'Easy', description: 'For kids and first flights. Gentle limits, levels itself, keeps out of a stall; a drone also holds its height, an airplane its speed.' },
     trainer: { name: 'Trainer', description: 'Sticks tilt it, never too far; let go and it levels. The throttle is yours.' },
     sport: { name: 'Sport', description: 'Levels like Trainer near the centre; full stick flips and rolls.' },
     acro: { name: 'Acro', description: 'No help: sticks set how fast it turns. Let go and it holds its attitude.' },

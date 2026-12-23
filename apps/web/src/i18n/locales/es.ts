@@ -318,6 +318,9 @@ export const es: Messages = {
   lessonStickHelpNote: 'Cuando diriges tú solo (los aros), las palancas o los mandos muestran hacia dónde moverte para llegar al siguiente. En RV, también en el menú de pausa.',
   skipControlsIntroNote: 'Las lecciones empiezan tras los pasos que muestran qué palanca mueve cada superficie de control. Siguen indicando hacia dónde mover las palancas.',
   realBatteryNote: 'La batería se vacía al volar, como una real: unos minutos en un dron, más en un avión o un helicóptero. El avión de turismo gasta su combustible en unas horas. Desactivado: tiempo de vuelo ilimitado. Desde el próximo vuelo o el próximo aparato elegido.',
+  wind: 'Viento',
+  windNote: 'Solo en vuelo libre: una brisa constante desde donde mira la salida, para despegar contra el viento, más fuerte en altura, con ráfagas y ascendencia donde choca con una ladera. Las lecciones, carreras y misiones siguen en calma.',
+  winds: { off: 'Desactivado', light: 'Suave', gusty: 'Racheado' },
   lookMode: 'Mirar alrededor',
   lookModeNote: 'Qué hacen los mandos de mirar. Vuelve sola: 3 s después de soltarlos, la vista vuelve al frente. Vistas rápidas: mantenidos, la vista salta a la izquierda, la derecha, atrás o arriba, como en MSFS. Restablecer vista (C) la centra.',
   lookModes: { back: 'Vuelve sola', stay: 'Se queda girada', quick: 'Vistas rápidas' },
@@ -579,6 +582,8 @@ export const es: Messages = {
   degrees: (n: number) => `${n}°`,
   setupRates: 'Tasas',
   quadRatesNote: 'Las tasas de Betaflight, en el tipo que conoces: cópialas de tu dron. En Acro, y en Sport hacia el stick a fondo.',
+  levelRatesTitle: 'Tasas de Fácil y Entrenador',
+  levelRatesNote: 'Tasas Actual de los dos niveles que se nivelan solos. En ellos los sticks inclinan el dron, así que estos fijan lo rápido que gira en guiñada.',
   ratesType: 'Tipo de tasas',
   ratesTypes: { betaflight: 'Betaflight', raceflight: 'Raceflight', kiss: 'KISS', actual: 'Actual', quick: 'Quick' },
   rateFields: {
@@ -600,7 +605,7 @@ export const es: Messages = {
   assistSwitchBadge: 'Interruptor',
   assistSwitchNote: 'Tu control tiene un interruptor de modo de vuelo: al moverlo en vuelo elige Entrenador, Sport o Acro en lugar del nivel elegido aquí, hasta que elijas uno aquí de nuevo.',
   assists: {
-    easy: { name: 'Fácil', description: 'Para niños y primeros vuelos. Límites suaves, se nivela sola y evita la pérdida; un dron además mantiene la altura.' },
+    easy: { name: 'Fácil', description: 'Para niños y primeros vuelos. Límites suaves, se nivela sola y evita la pérdida; un dron además mantiene la altura y un avión, la velocidad.' },
     trainer: { name: 'Entrenador', description: 'Los sticks la inclinan, nunca demasiado; al soltar se nivela. El acelerador es tuyo.' },
     sport: { name: 'Sport', description: 'Se nivela como Entrenador cerca del centro; con stick a fondo da vueltas y flips.' },
     acro: { name: 'Acro', description: 'Sin ayudas: los sticks fijan la velocidad de giro. Al soltar mantiene su actitud.' },
