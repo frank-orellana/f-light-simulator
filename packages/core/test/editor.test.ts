@@ -7,6 +7,9 @@ import {
   nextIsBehind, removeGate, removeSlot, removeStep, reverseStep, setSettings, updateGate, updateSlot, wrapAngle,
   twoWayStep, addObject, updateObject, duplicateObject,
 } from '../src/editor/edits.ts';
+import { standingLevels } from '../src/editor/levels.ts';
+import { parseMapObjects } from '../src/props.ts';
+import { findMap } from '../src/maps.ts';
 import { History } from '../src/editor/history.ts';
 import { RUN_UP, readTestTrackHash, testFromSlot, testFromStep, testTrackHash } from '../src/editor/testRun.ts';
 import { trackToJson } from '../src/editor/trackJson.ts';
@@ -270,4 +273,24 @@ test('race-only objects: added, changed, copied, moved with a gate and removed; 
   const c = addObject(withRoad, 'pillar', [0, 0, 0], 0);
   assert.equal(c.id, 'o2', 'ids are shared with roads');
   assert.deepEqual(removeItems(c.track, [{ type: 'object', id: 'o2' }]).scenery!.roads, [road]);
+});
+
+test('standingLevels: the ground first, then each deck and roof over it, never the object itself', () => {
+  const town = { ...findMap('town')!, structures: [
+    { kind: 'hangar' as const, x: 100, z: 0, width: 10, length: 10, top: 4, ridge: 6, surface: 'concrete' as const },
+  ] };
+  const scenery = parseMapObjects({
+    version: 1, map: 'town',
+    objects: [{ id: 't', kind: 'tyreWall', position: [0, 5, 10], heading: 0 }],
+    roads: [
+      { id: 'low', kind: 'kartTrack', points: [{ position: [0, 0.05, 0] }, { position: [0, 0.05, 20] }] },
+      { id: 'high', kind: 'kartTrack', points: [{ position: [0, 5, 0] }, { position: [0, 5, 20] }] },
+    ],
+  });
+  const at = (x: number, z: number, except?: string) => standingLevels(town, scenery, x, z, except).map((y) => Math.round(y * 100) / 100);
+  assert.deepEqual(at(0, 10, 't'), [0, 0.05, 5]);
+  assert.deepEqual(at(0, 10), [0, 0.05, 5.7], 'another object can stand on it');
+  assert.deepEqual(at(50, 0), [0]);
+  assert.deepEqual(at(100, 0), [0, 6], 'the ridge');
+  assert.deepEqual(at(105 - 1e-6, 0), [0, 4], 'the eaves');
 });

@@ -209,7 +209,12 @@ Insert after splits a segment halfway, including the final segment of a loop. Re
 joins the neighbours. Invalid shapes leave the draft unchanged. Undo and redo work across
 objects, gates and roads. Save draft before review. Road changes affect every course on
 that map after release. Race-only roads stay separate and have no point controls yet.
-Road creation, dragging points and snapping props to a chosen deck remain open.
+Road creation and dragging points remain open.
+
+**Stands on** (the panel of a picked gate or object) lists the ground and every deck, road and
+roof at that spot, lowest first, and puts its base on the one chosen (core `editor/levels.ts`).
+Placing and Move here still use the ground: place first, then choose the level. A level move
+keeps the height, so on a sloping deck choose the level again.
 
 ## Build selection and delivery
 

@@ -39,6 +39,11 @@ export const en = {
       move: 'Move here', moveTip: 'Move it to the ground where the camera looks, facing along the view',
       duplicateTip: 'A copy beside it (Ctrl+D)', removeTip: 'Take it out of the course (Delete). Undo brings it back.',
     },
+    levels: {
+      title: 'Stands on', tip: 'Puts its base on the ground, or on a deck, road or roof over it. Its place on the map stays.',
+      none: 'Only the ground is under it here. Move it over a deck, road or roof to stand it on that.',
+      ground: (m: number) => `Ground (${m} m)`, level: (m: number) => `Level at ${m} m`, other: 'Another height',
+    },
     preview: {
       title: 'Preview', tip: 'What the view shows: the race, the place without it, or the course players have now. Nothing is changed.',
       race: 'Race (editing)', free: 'Free flight', released: 'Released course', noReleased: 'Released course: none yet',

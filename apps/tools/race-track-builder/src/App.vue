@@ -11,6 +11,7 @@ import {
   removeItems, removeSlot, removeStep, reverseStep, twoWayStep, setWaypoints, setSettings, updateGate, updateObject, updateSlot, type GatePatch, type TrackSettings,
 } from '@f-light/core/editor/edits';
 import { History } from '@f-light/core/editor/history';
+import { standingLevels } from '@f-light/core/editor/levels';
 import { testFromSlot, testFromStep, testTrackHash } from '@f-light/core/editor/testRun';
 import { trackToJson } from '@f-light/core/editor/trackJson';
 import type { GateKind, GateSide } from '@f-light/core/gates';
@@ -514,6 +515,22 @@ function toGround() {
   const g = gate.value;
   if (!g || !viewport) return;
   edit(updateGate(track.value, g.id, { position: [g.position[0], viewport.groundAt(g.position[0], g.position[2]), g.position[2]] }));
+}
+/** What the picked gate or object can stand on where it is: the ground, then the decks and roofs over it. */
+const levels = computed(() => {
+  const item = gate.value ?? object.value;
+  if (!item || !map || map.id !== track.value.map) return [];
+  return standingLevels(map, track.value.scenery, item.position[0], item.position[2], object.value?.id);
+});
+/** The one it stands on; -1: none, it is in the air or below. */
+const levelIndex = computed(() => levels.value.findIndex((y) => Math.abs(y - (gate.value ?? object.value)!.position[1]) < 0.01));
+function toLevel(e: Event) {
+  const y = levels.value[Number(selectValue(e))];
+  const item = gate.value ?? object.value;
+  if (y === undefined || !item) return;
+  const position: Vec3 = [item.position[0], round(y, 3), item.position[2]];
+  if (gate.value) setGate({ position });
+  else setObject({ position });
 }
 function setMode(next: GizmoMode) {
   mode.value = next;
@@ -1041,6 +1058,12 @@ onBeforeUnmount(() => {
             <label :title="tb.tips.fields.extend">{{ tb.fields.extend }}<input type="number" min="0" step="0.5" :value="gate.extend" :placeholder="gate.kind === 'pole' ? '3' : '2'" @change="setGateNumber('extend', $event)"></label>
           </div>
         </template>
+        <label :title="levels.length > 1 ? tb.levels.tip : tb.levels.none">{{ tb.levels.title }}
+          <select :value="levelIndex" :disabled="levels.length < 2" :title="levels.length > 1 ? tb.levels.tip : tb.levels.none" @change="toLevel">
+            <option v-if="levelIndex < 0" :value="-1" disabled>{{ tb.levels.other }}</option>
+            <option v-for="(y, n) in levels" :key="n" :value="n" :title="tb.levels.tip">{{ n ? tb.levels.level(round(y)) : tb.levels.ground(round(y)) }}</option>
+          </select>
+        </label>
         <div class="buttons">
           <button :disabled="!inCourse" :title="tb.tips.flyFromGate" @click="testFly('gate')">▶ {{ tb.flyFromHere }}</button>
           <button :title="tb.tips.faceNext" @click="faceNext">{{ tb.faceNext }}</button>
@@ -1097,6 +1120,12 @@ onBeforeUnmount(() => {
           <label v-for="(name, axis) in tb.props.scaleAxes" :key="axis" :title="tb.props.stretchTip">{{ name }}<input type="number" min="0.1" step="0.1" :value="round(scales[axis])" @change="setScale(axis as 0 | 1 | 2, $event)"></label>
         </div>
         <label v-else :title="tb.props.scaleTip">{{ tb.props.scale }}<input type="number" min="0.1" step="0.1" :value="round(scales[0])" @change="setScale(null, $event)"></label>
+        <label :title="levels.length > 1 ? tb.levels.tip : tb.levels.none">{{ tb.levels.title }}
+          <select :value="levelIndex" :disabled="levels.length < 2" :title="levels.length > 1 ? tb.levels.tip : tb.levels.none" @change="toLevel">
+            <option v-if="levelIndex < 0" :value="-1" disabled>{{ tb.levels.other }}</option>
+            <option v-for="(y, n) in levels" :key="n" :value="n" :title="tb.levels.tip">{{ n ? tb.levels.level(round(y)) : tb.levels.ground(round(y)) }}</option>
+          </select>
+        </label>
         <div class="buttons">
           <button :title="tb.props.groundTip" @click="objectToGround">{{ tb.toGround }}</button>
           <button :title="tb.props.moveTip" @click="moveObjectHere">{{ tb.props.move }}</button>

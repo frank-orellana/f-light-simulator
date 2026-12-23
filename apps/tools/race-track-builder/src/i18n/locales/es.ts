@@ -39,6 +39,11 @@ export const es = {
       move: 'Mover aquí', moveTip: 'Lo mueve al suelo donde mira la cámara, orientado como la vista',
       duplicateTip: 'Una copia a su lado (Ctrl+D)', removeTip: 'Lo quita de la pista (Supr). Deshacer lo recupera.',
     },
+    levels: {
+      title: 'Apoyado en', tip: 'Pone su base en el suelo, o en un tablero, una pista o un tejado que tenga encima. No cambia su sitio en el mapa.',
+      none: 'Aquí solo tiene el suelo debajo. Muévelo a un tablero, una pista o un tejado para apoyarlo ahí.',
+      ground: (m: number) => `Suelo (${m} m)`, level: (m: number) => `Nivel a ${m} m`, other: 'Otra altura',
+    },
     preview: {
       title: 'Vista previa', tip: 'Qué muestra la vista: la carrera, el lugar sin ella o la pista que tienen ahora los jugadores. No cambia nada.',
       race: 'Carrera (edición)', free: 'Vuelo libre', released: 'Pista publicada', noReleased: 'Pista publicada: aún no hay',
