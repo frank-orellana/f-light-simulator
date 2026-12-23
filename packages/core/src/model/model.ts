@@ -89,7 +89,8 @@ interface Painted {
 }
 
 /** A box round its origin: width (x), height (y), length (z). faces: other materials on some sides. */
-export interface BoxPart extends PartBase, Painted { shape: 'box'; size: Vec3; faces?: Partial<Record<BoxFace, string>> }
+/** bevel: how far its edges are rounded off, m, in high detail; at most half its thinnest side counts. */
+export interface BoxPart extends PartBase, Painted { shape: 'box'; size: Vec3; bevel?: number; faces?: Partial<Record<BoxFace, string>> }
 /** Upright, round its origin. topRadius: a cone (0) or a taper. sides: how many it has, half in low detail; missing: by its size. */
 export interface CylinderPart extends PartBase, Painted { shape: 'cylinder'; radius: number; topRadius?: number; height: number; sides?: number }
 export interface SpherePart extends PartBase, Painted { shape: 'sphere'; radius: number }
@@ -273,7 +274,7 @@ const BASE: Fields = {
 const PAINTED: Fields = { ...BASE, material: need((v) => isText(v) || listOf(isText, 1)(v)), mass: may(isPositive) };
 const SHAPES: Record<ModelPart['shape'], Fields> = {
   box: {
-    ...PAINTED, size: need((v) => isVec3(v) && v.every(isPositive)),
+    ...PAINTED, size: need((v) => isVec3(v) && v.every(isPositive)), bevel: may(isPositive),
     faces: may((v) => isObject(v) && Object.keys(v).every(oneOf(...BOX_FACES)) && Object.values(v).every(isText)),
   },
   cylinder: { ...PAINTED, radius: need(isPositive), topRadius: may((v) => isNumber(v) && v >= 0), height: need(isPositive), sides: may(isSides) },

@@ -100,6 +100,7 @@ function setCount(e: Event) {
     <div v-if="part.shape === 'box' || part.shape === 'mesh'" class="xyz">
       <label v-for="a in AXES" :key="a" :title="[tm.tips.width, tm.tips.height, tm.tips.length][a]">{{ [tm.fields.width, tm.fields.height, tm.fields.length][a] }}<input type="number" min="0" step="0.05" :value="round(part.size[a])" @change="emit('patch', { size: withAxis(part.size, a, $event) })"></label>
     </div>
+    <label v-if="part.shape === 'box'" :title="tm.tips.bevel">{{ tm.fields.bevel }}<input type="number" min="0" step="0.005" :value="part.bevel ?? 0" @change="emit('patch', { bevel: numberOf($event) || undefined })"></label>
     <div v-if="part.shape === 'cylinder' || part.shape === 'sphere' || part.shape === 'tube'" class="xyz">
       <label :title="tm.tips.radius">{{ tm.fields.radius }}<input type="number" min="0" step="0.01" :value="round(part.radius)" @change="emit('patch', { radius: numberOf($event) ?? 0 })"></label>
       <template v-if="part.shape === 'cylinder'">

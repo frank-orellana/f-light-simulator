@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "id": "ornateLamp",
+  "category": "street",
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "concrete" },
+  "materials": {
+    "iron": { "colour": "#23282b", "rough": 0.45, "metal": 0.3 },
+    "glow": { "colour": "#ffe9b0", "rough": 0.3, "glow": 0.7 }
+  },
+  "parts": [
+    { "id": "plinth", "shape": "lathe", "at": [0, 0, 0], "profile": [[0, 0], [0.24, 0], [0.24, 0.08], [0.2, 0.12], [0.19, 0.3], [0.21, 0.34], [0.15, 0.4], [0, 0.4]], "sides": 8, "material": "iron", "detail": "high" },
+    { "id": "foot", "shape": "lathe", "at": [0, 0.4, 0], "profile": [[0, 0], [0.13, 0], [0.14, 0.04], [0.11, 0.08], [0.085, 0.2], [0.1, 0.24], [0.085, 0.29], [0.07, 0.5], [0.08, 0.54], [0.06, 0.6], [0, 0.6]], "sides": 28, "material": "iron", "detail": "high" },
+    { "id": "shaft", "shape": "cylinder", "at": [0, 2.05, 0], "radius": 0.055, "topRadius": 0.04, "height": 2.15, "sides": 20, "material": "iron", "detail": "high" },
+    { "id": "flute1", "shape": "tube", "radius": 0.008, "path": [[0.056, 1.02, 0], [0.044, 2.9, 0]], "material": "iron", "detail": "high" },
+    { "id": "flute2", "shape": "tube", "radius": 0.008, "path": [[0.0396, 1.02, 0.0396], [0.0311, 2.9, 0.0311]], "material": "iron", "detail": "high" },
+    { "id": "flute3", "shape": "tube", "radius": 0.008, "path": [[0, 1.02, 0.056], [0, 2.9, 0.044]], "material": "iron", "detail": "high" },
+    { "id": "flute4", "shape": "tube", "radius": 0.008, "path": [[-0.0396, 1.02, 0.0396], [-0.0311, 2.9, 0.0311]], "material": "iron", "detail": "high" },
+    { "id": "flute5", "shape": "tube", "radius": 0.008, "path": [[-0.056, 1.02, 0], [-0.044, 2.9, 0]], "material": "iron", "detail": "high" },
+    { "id": "flute6", "shape": "tube", "radius": 0.008, "path": [[-0.0396, 1.02, -0.0396], [-0.0311, 2.9, -0.0311]], "material": "iron", "detail": "high" },
+    { "id": "flute7", "shape": "tube", "radius": 0.008, "path": [[0, 1.02, -0.056], [0, 2.9, -0.044]], "material": "iron", "detail": "high" },
+    { "id": "flute8", "shape": "tube", "radius": 0.008, "path": [[0.0396, 1.02, -0.0396], [0.0311, 2.9, -0.0311]], "material": "iron", "detail": "high" },
+    { "id": "collar", "shape": "lathe", "at": [0, 3.05, 0], "profile": [[0, 0], [0.06, 0], [0.085, 0.04], [0.06, 0.08], [0.05, 0.16], [0.09, 0.2], [0.05, 0.25], [0.04, 0.5], [0.055, 0.53], [0.03, 0.58], [0.045, 0.64], [0.02, 0.7], [0, 0.76]], "sides": 24, "material": "iron", "detail": "high" },
+    { "id": "arm", "shape": "tube", "radius": 0.018, "path": [[0.05, 3.15, 0], [0.0958, 3.1934, 0], [0.1417, 3.2354, 0], [0.1875, 3.2747, 0], [0.2333, 3.3101, 0], [0.2792, 3.3405, 0], [0.325, 3.3647, 0], [0.3708, 3.3819, 0], [0.4167, 3.3915, 0], [0.4625, 3.3931, 0], [0.5083, 3.3862, 0], [0.5542, 3.371, 0], [0.6, 3.3475, 0]], "material": "iron", "mirror": "x", "detail": "high" },
+    { "id": "scroll", "shape": "tube", "radius": 0.011, "path": [[0.3, 3.03, 0], [0.3546, 3.048, 0], [0.3939, 3.0866, 0], [0.4113, 3.1364, 0], [0.4051, 3.1862, 0], [0.3788, 3.2262, 0], [0.3397, 3.2491, 0], [0.2968, 3.252, 0], [0.2593, 3.2365, 0], [0.2343, 3.2078, 0], [0.2253, 3.1732, 0], [0.2323, 3.1406, 0], [0.2517, 3.1165, 0], [0.2777, 3.1048, 0], [0.3038, 3.106, 0], [0.3244, 3.1178, 0], [0.3359, 3.1358, 0], [0.3375, 3.1547, 0], [0.3309, 3.17, 0]], "material": "iron", "mirror": "x", "detail": "high" },
+    { "id": "brace", "shape": "tube", "radius": 0.012, "path": [[0.05, 2.85, 0], [0.2, 2.95, 0], [0.3, 3.03, 0]], "material": "iron", "mirror": "x", "detail": "high" },
+    { "id": "knob", "shape": "sphere", "at": [0.62, 3.33, 0], "radius": 0.03, "material": "iron", "mirror": "x", "detail": "high" },
+    { "id": "lantern", "shape": "group", "at": [0.6, 2.98, 0], "mirror": "x", "detail": "high", "parts": [
+      { "id": "hook", "shape": "lathe", "at": [0, 0.32, 0], "profile": [[0, 0], [0.015, 0], [0.015, 0.14], [0, 0.14]], "sides": 10, "material": "iron" },
+      { "id": "cap", "shape": "lathe", "at": [0, 0, 0], "profile": [[0, 0.1], [0.17, 0.1], [0.18, 0.12], [0.1, 0.22], [0.06, 0.25], [0.07, 0.28], [0.03, 0.33], [0, 0.33]], "sides": 6, "material": "iron" },
+      { "id": "glass", "shape": "lathe", "at": [0, -0.24, 0], "profile": [[0, 0], [0.1, 0], [0.155, 0.34], [0, 0.34]], "sides": 6, "material": "glow" },
+      { "id": "rib1", "shape": "tube", "radius": 0.008, "path": [[0.1, -0.24, 0], [0.158, 0.1, 0]], "material": "iron", "detail": "high" },
+      { "id": "rib2", "shape": "tube", "radius": 0.008, "path": [[0.05, -0.24, 0.0866], [0.079, 0.1, 0.1368]], "material": "iron", "detail": "high" },
+      { "id": "rib3", "shape": "tube", "radius": 0.008, "path": [[-0.05, -0.24, 0.0866], [-0.079, 0.1, 0.1368]], "material": "iron", "detail": "high" },
+      { "id": "rib4", "shape": "tube", "radius": 0.008, "path": [[-0.1, -0.24, 0], [-0.158, 0.1, 0]], "material": "iron", "detail": "high" },
+      { "id": "rib5", "shape": "tube", "radius": 0.008, "path": [[-0.05, -0.24, -0.0866], [-0.079, 0.1, -0.1368]], "material": "iron", "detail": "high" },
+      { "id": "rib6", "shape": "tube", "radius": 0.008, "path": [[0.05, -0.24, -0.0866], [0.079, 0.1, -0.1368]], "material": "iron", "detail": "high" },
+      { "id": "base", "shape": "lathe", "at": [0, -0.32, 0], "profile": [[0, 0], [0.02, 0], [0.05, 0.04], [0.11, 0.06], [0.115, 0.09], [0, 0.09]], "sides": 6, "material": "iron" }
+    ] },
+    { "id": "hitPost", "shape": "cylinder", "at": [0, 1.8, 0], "radius": 0.09, "height": 3.6, "material": "iron", "solid": true, "seen": "never", "detail": "high" },
+    { "id": "hitFoot", "shape": "cylinder", "at": [0, 0.2, 0], "radius": 0.22, "height": 0.4, "material": "iron", "solid": true, "seen": "never", "detail": "high" },
+    { "id": "hitLantern", "shape": "box", "at": [0.6, 2.98, 0], "size": [0.32, 0.7, 0.3], "material": "iron", "mirror": "x", "solid": true, "seen": "never", "detail": "high" },
+    { "id": "plinthLow", "shape": "cylinder", "at": [0, 0.2, 0], "radius": 0.2, "height": 0.4, "sides": 16, "material": "iron", "detail": "low" },
+    { "id": "footLow", "shape": "cylinder", "at": [0, 0.7, 0], "radius": 0.11, "topRadius": 0.06, "height": 0.6, "sides": 14, "material": "iron", "detail": "low" },
+    { "id": "shaftLow", "shape": "cylinder", "at": [0, 2.3, 0], "radius": 0.055, "topRadius": 0.04, "height": 2.65, "sides": 12, "material": "iron", "detail": "low" },
+    { "id": "knobsLow", "shape": "box", "at": [0, 3.65, 0], "size": [0.07, 0.3, 0.07], "material": "iron", "detail": "low" },
+    { "id": "armLow", "shape": "tube", "radius": 0.02, "path": [[0.03, 3.2, 0], [0.35, 3.42, 0], [0.6, 3.33, 0]], "material": "iron", "mirror": "x", "detail": "low" },
+    { "id": "glassLow", "shape": "cylinder", "at": [0.6, 2.91, 0], "radius": 0.1, "topRadius": 0.155, "height": 0.34, "sides": 12, "material": "glow", "mirror": "x", "detail": "low" },
+    { "id": "capLow", "shape": "cylinder", "at": [0.6, 3.19, 0], "radius": 0.18, "topRadius": 0.03, "height": 0.22, "sides": 12, "material": "iron", "mirror": "x", "detail": "low" }
+  ]
+}

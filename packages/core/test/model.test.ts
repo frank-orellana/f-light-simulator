@@ -232,3 +232,25 @@ test('parseModel: lists every problem, with the part it is in', () => {
   ]);
   assert.deepEqual(problemsOf([]), ['not an object']);
 });
+
+test('bevel: a closed box of the same size with 44 triangles, its normals outwards; plain in low detail', () => {
+  const m = parseModel(model([{ id: 'b', shape: 'box', size: [1, 0.4, 2], bevel: 0.05, material: 'red' }]));
+  const [high] = modelMeshes(m, 'high'), at = (list: number[], i: number) => list.slice(i * 3, i * 3 + 3) as Vec3;
+  assert.equal(high.indices.length / 3, 44);
+  assert.equal(modelMeshes(m, 'low')[0].indices.length / 3, 12);
+  const edges = new Set<string>();
+  for (let i = 0; i < high.indices.length; i += 3) {
+    const t = [0, 1, 2].map((k) => high.indices[i + k]), [a, b, c] = t.map((k) => at(high.positions, k));
+    const n = cross(sub(b, a), sub(c, a));
+    assert.ok(dot(n, a) > 0 && t.every((k) => dot(n, at(high.normals, k)) > 0));
+    for (const [p, q] of [[a, b], [b, c], [c, a]]) {
+      assert.ok(!edges.has(`${p}|${q}`));
+      edges.add(`${p}|${q}`);
+    }
+  }
+  for (const e of edges) assert.ok(edges.has(e.split('|').reverse().join('|')), e);
+  assert.ok(nearAll([0, 1, 2].map((k) => Math.max(...high.positions.filter((_, i) => i % 3 === k))), [0.5, 0.2, 1]));
+  // Too much for a thin box: as round as it goes, not inside out.
+  const thin = modelMeshes(parseModel(model([{ id: 'b', shape: 'box', size: [1, 0.02, 1], bevel: 0.3, material: 'red' }])), 'high')[0];
+  assert.ok(Math.max(...thin.positions) <= 0.5);
+});

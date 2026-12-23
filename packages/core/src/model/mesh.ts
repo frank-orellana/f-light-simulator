@@ -47,6 +47,8 @@ interface Triangle {
   corners: [Corner, Corner, Corner];
   /** Triangles of one part that share a number are shaded as one rounded surface; without it, flat. */
   smooth?: number;
+  /** The corners' own normals, in place of what its shading gives. */
+  normals?: [Vec3, Vec3, Vec3];
   /** A box's side, as BOX_FACES. */
   face?: number;
   /** A material of its own (a wing's control surfaces). */
@@ -86,6 +88,41 @@ function boxTriangles([w, h, l]: Vec3): Triangle[] {
     if (dot(cross(r, u), o) < 0) list.reverse(); // wound so that it faces out
     return quad(list[0], list[1], list[2], list[3], { face });
   });
+}
+
+/**
+ * A box with its edges rounded off: its sides stay flat, and a strip along each edge and a triangle at each
+ * corner turn from one side's normal to the next's, which looks round for 44 triangles in all.
+ */
+function bevelledBox(size: Vec3, bevel: number): Triangle[] {
+  const half = size.map((v) => v / 2) as Vec3, b = Math.min(bevel, ...half.map((v) => v * 0.98));
+  /** The corner (signs s) of the side across axis k. */
+  const at = (s: Vec3, k: number): { c: Corner; n: Vec3 } => {
+    const p = s.map((v, i) => v * (half[i] - (i === k ? 0 : b))) as Vec3, n = [0, 0, 0] as Vec3;
+    n[k] = s[k];
+    const [u, v] = k === 0 ? [p[2] * -s[0], p[1]] : k === 1 ? [p[0], p[2] * s[1]] : [p[0] * s[2], p[1]];
+    return { c: { p, uv: [u, -v] }, n };
+  };
+  const out: Triangle[] = [];
+  const add = (list: { c: Corner; n: Vec3 }[], face: number) => {
+    for (let i = 2; i < list.length; i++) {
+      const t = [list[0], list[i - 1], list[i]];
+      const facing = cross(sub(t[1].c.p, t[0].c.p), sub(t[2].c.p, t[0].c.p));
+      if (dot(facing, t[0].n) + dot(facing, t[1].n) + dot(facing, t[2].n) < 0) t.reverse();
+      out.push({ corners: [t[0].c, t[1].c, t[2].c], normals: [t[0].n, t[1].n, t[2].n], face });
+    }
+  };
+  const signs = [-1, 1];
+  const faceOf = (k: number, s: number) => k * 2 + (s > 0 ? 1 : 0); // BOX_FACES' order
+  for (const k of [0, 1, 2]) {
+    const [i, j] = [(k + 1) % 3, (k + 2) % 3];
+    const corner = (sk: number, si: number, sj: number) => { const s = [0, 0, 0] as Vec3; s[k] = sk; s[i] = si; s[j] = sj; return s; };
+    for (const s of signs) add([at(corner(s, -1, -1), k), at(corner(s, 1, -1), k), at(corner(s, 1, 1), k), at(corner(s, -1, 1), k)], faceOf(k, s));
+    // The four edges along axis k, between the sides across i and across j.
+    for (const si of signs) for (const sj of signs) add([at(corner(-1, si, sj), i), at(corner(1, si, sj), i), at(corner(1, si, sj), j), at(corner(-1, si, sj), j)], faceOf(i, si));
+  }
+  for (const x of signs) for (const y of signs) for (const z of signs) add([0, 1, 2].map((k) => at([x, y, z], k)), faceOf(1, y));
+  return out;
 }
 
 const areaOf = (outline: readonly Vec2[]) =>
@@ -305,7 +342,8 @@ function loftTriangles({ sections }: LoftPart, detail: Detail): Triangle[] {
 
 function shapeTriangles(part: ShapePart, detail: Detail): Triangle[] {
   switch (part.shape) {
-    case 'box': case 'mesh': return boxTriangles(part.size); // a mesh without its piece at hand
+    case 'box': return part.bevel && detail === 'high' ? bevelledBox(part.size, part.bevel) : boxTriangles(part.size);
+    case 'mesh': return boxTriangles(part.size); // without its piece at hand
     case 'cylinder': return latheTriangles(cylinderProfile(part.radius, part.topRadius ?? part.radius, part.height), detail, part.sides);
     case 'sphere': return latheTriangles(circleProfile(part.radius, detail), detail, undefined, true);
     case 'lathe': return latheTriangles(part.profile, detail, part.sides);
@@ -335,7 +373,7 @@ function normalsOf(triangles: readonly Triangle[]): Vec3[][] {
       sums.set(key(t, c), [s[0] + flat[i][0] * w, s[1] + flat[i][1] * w, s[2] + flat[i][2] * w]);
     });
   });
-  return triangles.map((t, i) => t.corners.map((c) => normalize((t.smooth === undefined ? undefined : sums.get(key(t, c))) ?? flat[i])));
+  return triangles.map((t, i) => t.normals ?? t.corners.map((c) => normalize((t.smooth === undefined ? undefined : sums.get(key(t, c))) ?? flat[i])));
 }
 
 /** A mesh being filled: equal vertices are stored once. */

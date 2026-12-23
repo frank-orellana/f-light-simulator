@@ -67,4 +67,6 @@ export const es: Readonly<Record<string, string>> = {
   officeDesk: 'Escritorio', pallet: 'Palé', piano: 'Piano', pictureEasel: 'Caballete', poolTable: 'Mesa de billar', pottedPlant: 'Planta en maceta',
   rug: 'Alfombra', schoolDesk: 'Pupitre', sofa: 'Sofá', staircase: 'Escalera', toilet: 'Inodoro', tvStand: 'Mueble de televisión',
   ventDuct: 'Conducto de ventilación', wallPanel: 'Pared', wardrobe: 'Armario', warehouseRack: 'Estantería de almacén', windowWall: 'Pared con ventana',
+  bicycle: 'Bicicleta', cafeSet: 'Mesa de café', kartPro: 'Kart de carreras detallado', kerbSausage: 'Piano de salchicha', kerbWide: 'Piano ancho', kettleGrill: 'Barbacoa',
+  ornateLamp: 'Farola antigua', raceTrophy: 'Trofeo', scooter: 'Escúter clásica', toolTrolley: 'Carro de herramientas',
 };

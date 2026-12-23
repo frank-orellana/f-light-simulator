@@ -59,6 +59,8 @@ A small format of our own, like an SVG in 3D. The types and what each field mean
   (parts that move together).
 - **`sides`** on a cylinder or a lathe: how round it is. Missing: by its size, which is coarse on something as
   small as a whoop's duct.
+- **`bevel`** on a box: how far its edges are rounded off, m, in high detail. Its sides stay flat, and the strips
+  between them are shaded round: 44 triangles in place of 12.
 - **`mirror` and `repeat`** keep pairs and rows as one part: changing one rung changes them all.
 - **Ids are stable.** The editor, undo and agents name a part by its id, `railing/post` in a group.
 - **Solid parts make the collision boxes**, the only shape the physics knows: a box gives itself, a
@@ -149,6 +151,13 @@ place one on a map or swap one for another.
 - **Names:** English reads the id (`crawlTunnel` is "Crawl tunnel"); Spanish is in
   `src/i18n/modelNames.es.ts`, and a test finds a built-in model without one.
 - Code: core `model/catalogue.ts` (search, uses), `ModelCatalogue.vue`, `modelPictures.ts`, `modelUses.ts`.
+
+### Finer models
+
+`kartPro`, `scooter`, `bicycle`, `ornateLamp`, `cafeSet`, `kettleGrill`, `toolTrolley` and `raceTrophy` are the high
+quality ones: 3,500 to 9,500 triangles, bevelled boxes, 24 to 48 `sides` on what is seen close by. Each has a
+second set of parts of its own for low detail (`…Low`, `"detail": "low"`), under 420 triangles: past some 2,000, that
+looks better than leaving parts out. Use a few on a map, not rows of them.
 
 ### Minigolf pieces
 

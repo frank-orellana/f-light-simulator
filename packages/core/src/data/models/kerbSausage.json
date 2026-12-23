@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "id": "kerbSausage",
+  "category": "racetrack",
+  "source": { "origin": "own", "licence": "own" },
+  "placing": { "surface": "concrete", "stretch": true, "bends": true },
+  "materials": {
+    "kerbYellow": { "colour": "#e8b325", "rough": 0.7 },
+    "steel": { "colour": "#9a9da0", "rough": 0.4, "metal": 0.6 },
+    "black": { "colour": "#26272a", "rough": 0.6 }
+  },
+  "parts": [
+    { "id": "lump", "shape": "plate", "at": [0, 0, 0], "outline": [[-0.2, 0], [-0.2, 0.015], [-0.17, 0.055], [-0.12, 0.09], [-0.06, 0.112], [0, 0.12], [0.06, 0.112], [0.12, 0.09], [0.17, 0.055], [0.2, 0.015], [0.2, 0]], "thickness": 1.99, "material": "kerbYellow" },
+    { "id": "bolt", "shape": "cylinder", "at": [0.09, 0.108, -0.75], "roll": -0.4, "radius": 0.016, "height": 0.012, "sides": 12, "material": "steel", "repeat": { "count": 4, "step": [0, 0, 0.5] }, "mirror": "x", "detail": "high" },
+    { "id": "band", "shape": "plate", "at": [0, 0, -0.98], "outline": [[-0.203, 0], [-0.203, 0.017], [-0.172, 0.058], [-0.122, 0.093], [-0.06, 0.115], [0, 0.123], [0.06, 0.115], [0.122, 0.093], [0.172, 0.058], [0.203, 0.017], [0.203, 0]], "thickness": 0.04, "material": "black", "repeat": { "count": 2, "step": [0, 0, 1.96] } },
+    { "id": "hit", "shape": "box", "at": [0, 0.05, 0], "size": [0.32, 0.1, 2], "material": "kerbYellow", "solid": true, "seen": "never", "detail": "high" }
+  ]
+}
