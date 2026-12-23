@@ -23,10 +23,20 @@ export default [
       '@typescript-eslint/no-floating-promises': ['error', { ignoreVoid: false }],
       '@typescript-eslint/no-misused-promises': 'error',
       '@typescript-eslint/await-thenable': 'error',
+      // A new mode, phase or kind handled everywhere it is told apart.
+      '@typescript-eslint/switch-exhaustiveness-check': ['error', { considerDefaultExhaustiveForUnions: true }],
     },
   },
   {
     files: ['**/*.vue'],
     languageOptions: { parser: vueParser, parserOptions: { parser: tseslint.parser } },
+    // Two parts that must agree: an event nobody declares or sends, a ref to nothing in the template.
+    rules: {
+      'vue/require-explicit-emits': 'error',
+      'vue/no-unused-emit-declarations': 'error',
+      'vue/no-unused-refs': 'error',
+      'vue/no-watch-after-await': 'error',
+      'vue/no-lifecycle-after-await': 'error',
+    },
   },
 ];
