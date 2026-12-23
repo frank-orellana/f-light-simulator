@@ -4,7 +4,7 @@ import {
   slug, validateDb, type ChannelFact, type ControllerDb, type ControllerModel, type Connection, type KnownInput, type KnownIssue,
   type KnownLayout, type ValidateOptions,
 } from './db.ts';
-import { sameMatch } from './merge.ts';
+import { coversMatch } from './merge.ts';
 
 export const RECORD_KINDS = ['model', 'input', 'connection', 'layout', 'issue'] as const;
 export type RecordKind = typeof RECORD_KINDS[number];
@@ -95,7 +95,7 @@ function mergedAway(current: ControllerDb, seed: ControllerDb): Set<string> {
   for (const m of seed.models) {
     if (current.models.some((x) => x.id === m.id)) continue;
     const layouts = seedOfModel(seed, m.id).layouts;
-    if (layouts.length && layouts.every((l) => current.layouts.some((x) => sameMatch(x.match, l.match)))) out.add(m.id);
+    if (layouts.length && layouts.every((l) => current.layouts.some((x) => coversMatch(x.match, l.match)))) out.add(m.id);
   }
   return out;
 }
@@ -168,10 +168,15 @@ export function mapChannel(channels: readonly ChannelFact[], fact: ChannelFact):
 }
 
 /** first, with the models of second that it does not have (their inputs, connections, layouts
- *  and issues): a local server's shipped controllers over the ones built into the game. */
+ *  and issues): a local server's shipped controllers over the ones built into the game. A model
+ *  whose layouts first has on another one (merged into it there) is left out. */
 export function withModelsOf(first: ControllerDb, second: ControllerDb): ControllerDb {
   const had = new Set(first.models.map((m) => m.id));
-  const added = second.models.filter((m) => !had.has(m.id));
+  const mergedInto = (id: string) => {
+    const { layouts } = seedOfModel(second, id);
+    return layouts.length > 0 && layouts.every((l) => first.layouts.some((x) => coversMatch(x.match, l.match)));
+  };
+  const added = second.models.filter((m) => !had.has(m.id) && !mergedInto(m.id));
   const ids = new Set(added.map((m) => m.id));
   const connections = second.connections.filter((c) => ids.has(c.modelId));
   const connectionIds = new Set(connections.map((c) => c.id));

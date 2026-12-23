@@ -4,7 +4,7 @@ import type { Connection, ControllerDb, ControllerModel, Fact, FactStatus, Known
 import { isSharedKey } from '../controllerInfo.ts';
 import type { Entry } from './edit.ts';
 import { gamepadParts } from './gamepadParts.ts';
-import { inputsOf } from './match.ts';
+import { inputsOf, layoutNames } from './match.ts';
 
 /** An id not taken yet: the one given, or with -2, -3... */
 export function freeId(id: string, taken: ReadonlySet<string>): string {
@@ -105,6 +105,32 @@ function joinInput(kept: KnownInput, other: KnownInput): KnownInput | null {
 
 const MATCH_KEYS = ['key', 'standard', 'axes', 'buttons', 'browser', 'minVersion', 'maxVersion', 'os', 'platform'] as const;
 export const sameMatch = (a: LayoutMatch, b: LayoutMatch) => MATCH_KEYS.every((k) => a[k] === b[k]);
+
+/** Whether every controller b is for, a is for too: b's key, on b's system, with b's counts. */
+export const coversMatch = (a: LayoutMatch, b: LayoutMatch): boolean => layoutNames(a).includes(b.key)
+  && MATCH_KEYS.every((k) => k === 'key' || a[k] === undefined || a[k] === b[k]);
+
+/** Whether two layouts can be one: a channel's number means the same only with the same counts. */
+export const canJoinLayouts = (a: KnownLayout, b: KnownLayout): boolean => a.id !== b.id && a.connectionId === b.connectionId
+  && a.match.axes === b.match.axes && a.match.buttons === b.match.buttons && a.match.standard === b.match.standard;
+
+/** The inputs two layouts map differently: to another channel, or turned round. */
+export function layoutDifferences(a: KnownLayout, b: KnownLayout): string[] {
+  const of = (l: KnownLayout, input: string) => l.channels.filter((c) => c.input === input)
+    .map((c) => `${c.channel}:${c.hat ?? ''}:${c.sign ?? 1}`).sort().join();
+  return [...new Set(a.channels.map((c) => c.input))].filter((i) => of(b, i) && of(a, i) !== of(b, i));
+}
+
+/** One layout for what two were for (canJoinLayouts): keep, with the other's names, for any
+ *  browser or system on which they differ. keep's mappings stay; its gaps are filled as guesses. */
+export function joinLayouts(keep: KnownLayout, other: KnownLayout, note: Fact['sources'][number]): KnownLayout {
+  const match = { ...keep.match };
+  for (const k of ['browser', 'os', 'platform'] as const) if (match[k] !== other.match[k]) delete match[k];
+  for (const k of ['minVersion', 'maxVersion'] as const) if (!match.browser || match[k] !== other.match[k]) delete match[k];
+  const names = [...new Set([...layoutNames(keep.match), ...layoutNames(other.match)])];
+  match.ids = names.filter((n) => n !== match.key || keep.match.ids?.includes(n));
+  return { ...keep, match, channels: [...keep.channels, ...missingChannels(other, keep, note)], sources: [...keep.sources, note].slice(-20) };
+}
 
 /** The connection of a controller a new one would repeat: the same kind (and, for "other", the same way). */
 export const connectionLike = (db: ControllerDb, modelId: string, kind: Connection['kind'], via?: string) =>
@@ -216,7 +242,7 @@ export function isSharedModel(db: ControllerDb, modelId: string): boolean {
 /** Other entries that are probably the same controller: a layout of theirs matches a key or an
  *  id that one of this one's does too. A key many models share says nothing. */
 export function likelyDuplicates(db: ControllerDb, modelId: string): string[] {
-  const of = (id: string) => layoutsOf(db, id).flatMap((l) => [l.match.key, ...(l.match.ids ?? [])]).filter((k) => !isSharedKey(k));
+  const of = (id: string) => layoutsOf(db, id).flatMap((l) => layoutNames(l.match)).filter((k) => !isSharedKey(k));
   const ours = new Set(of(modelId));
   return db.models.filter((m) => m.id !== modelId && of(m.id).some((k) => ours.has(k))).map((m) => m.id);
 }

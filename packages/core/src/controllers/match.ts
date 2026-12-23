@@ -1,10 +1,10 @@
 // Finding the known layout for a connected controller, and turning it into a mapping the game
 // flies with (docs/CONTROLLER_DB.md, "At runtime").
-import { AUX_CONTROLS, auxSteps, auxWay, isCentred, isNudgeAux, remapMode, takesTwoButtons, type AuxName, type Binding, type InputName, type Mapping, type StickMode } from '../input.ts';
+import { AUX_CONTROLS, auxSteps, auxWay, isCentred, isHoldAux, isNudgeAux, remapMode, takesTwoButtons, type AuxName, type Binding, type InputName, type Mapping, type StickMode } from '../input.ts';
 import { canShareInput } from '../auxGroups.ts';
 import {
   ACTION_MODE, isTrusted, modelOfLayout, type ChannelFact, type ControllerDb, type ControllerModel,
-  type KnownInput, type KnownIssue, type KnownLayout,
+  type KnownInput, type KnownIssue, type KnownLayout, type LayoutMatch,
 } from './db.ts';
 import { actionWay, gamepadParts } from './gamepadParts.ts';
 import type { SystemInfo } from './system.ts';
@@ -33,11 +33,17 @@ export interface LayoutMatchResult {
   reasons: string[];
 }
 
+/** Every name a layout goes by: its key, and the other keys and Gamepad ids it is for. */
+export const layoutNames = (m: LayoutMatch): string[] => [...new Set([m.key, ...(m.ids ?? [])])];
+/** Whether a layout is for a controller with this key or id, whatever the browser and counts. */
+export const isNamed = (m: LayoutMatch, pad: Pick<PadSeen, 'key' | 'id'>): boolean =>
+  layoutNames(m).some((n) => n === pad.key || n === pad.id);
+
 /** How well one layout fits; null when it cannot be this controller. */
 export function scoreLayout(layout: KnownLayout, pad: PadSeen, sys: SystemInfo): Omit<LayoutMatchResult, 'model'> | null {
   const m = layout.match;
   const reasons: string[] = [];
-  if (m.key !== pad.key && !m.ids?.includes(pad.id)) return null;
+  if (!isNamed(m, pad)) return null;
   let score = 100;
   let systemOk = true;
   if (m.browser !== undefined) {
@@ -125,8 +131,8 @@ export function guessBinding(input: KnownInput, c: ChannelFact, action: InputNam
   if (spec?.kind === 'switch' && !spec.press) {
     const own = input.kind === 'switch' ? (input.positions ?? 2) : onButton ? 1 : 2;
     // A button flips a switch a position a press (gear, parking brake: on, then off), as the
-    // game's own setup does when a button is assigned.
-    if (onButton) b.step = true;
+    // game's own setup does when a button is assigned; rescue works while held.
+    if (onButton) { if (!isHoldAux(action as AuxName)) b.step = true; }
     else if (input.kind === 'switch' && own < (spec.positions ?? 2)) {
       // A 2-position switch for a 3-position function: its ends stand for the function's ends.
       b.positions = [0, (spec.positions ?? 2) - 1];

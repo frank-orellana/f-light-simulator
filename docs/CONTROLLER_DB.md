@@ -180,7 +180,9 @@ game's strings (`apps/web/src/i18n`) and VR board by path (`@web`). Players neve
   connection. Each layout keeps the key and ids it matches (`match.key`, `match.ids`), so they
   are exported and merged with it; there is no separate list per controller. Adding a connected
   or seen device asks whether it is a controller already known: then it gets a layout there,
-  with its ids, instead of a second entry.
+  with its ids, instead of a second entry. Connections and layouts lists these names per layout
+  ("For any browser and system, when the controller reports one of these names"), with the browsers
+  each was seen in; add one from the controllers connected or seen, or take one away.
 - **Seen by players:** one card per controller: every id that matches the same entry shares it,
   with search, filters, sorting and Details (ids, names given, each saved setup's mapping).
 - **Shared ids:** Firefox on Windows calls every XInput (Xbox-like) pad `xinput`, with no maker
@@ -193,7 +195,13 @@ game's strings (`apps/web/src/i18n`) and VR board by path (`@web`). Players neve
   ships, so such a pad flies at once with the Xbox controls and the player can remap them.
 - **Any browser:** a layout whose match has no `browser` and `os`. One added from Seen by players
   gets them from the setup it starts from; Only for … sets them on an older one, from its saved
-  setups or the controller connected here.
+  setups or the controller connected here. Any browser is about the system only: the layout still
+  needs each name the controller goes by (`xinput` in Firefox, `Xbox One Game Controller...` in Chrome).
+- **Joining layouts:** Join with… makes two layouts of one connection with the same counts into one
+  (`joinLayouts`), for the names and browsers of both. It says first which inputs the two map
+  differently; the kept one's mappings stay.
+- **Copying:** Copy from… over the inputs has both kinds: another controller's inputs, and the
+  mappings of another layout of this one.
 - **Live channels:** a click on a channel with an input opens that input (its mapping, actions
   and the control); on a free one, it asks which input it is.
 - **Merging:** Merge into… on a controller's page makes two entries for one product into one
@@ -311,7 +319,8 @@ issues into `packages/core/src/data/controllers/shipped.json`, which the game im
 
 `packages/core/src/controllers/match.ts`:
 
-1. The model key (`vendor:product`, or the cleaned name) or one of the layout's ids must match.
+1. The model key (`vendor:product`, or the cleaned name) or the raw id must be one of the layout's
+   names (`layoutNames`: its key and ids).
 2. Then the browser (or its engine), version range, OS, platform and the counts score it.
    Another browser with the same counts is a close match; same browser with other counts is a
    guess; another browser *and* other counts is not a match.
@@ -344,7 +353,8 @@ and `useGamepad`), only **shipped** layouts count:
   (`apps/web/src/ui/browserAdvice.ts`). Only shipped issues reach the game.
 - Under `pnpm dev`, the local server's shipped models replace the same ones in the built-in
   file, so a layout shipped on the manager is tried in the game at once, before the export. A
-  model this server never shipped keeps its built-in setup (`withModelsOf`).
+  model this server never shipped keeps its built-in setup (`withModelsOf`), unless a shipped layout
+  here already covers all of its layouts (it was merged into another).
 
 The system is read from the user agent by `systemFromUserAgent` (browser, engine, major
 version, OS, platform). Only those coarse values are stored with a layout; the user agent never is.

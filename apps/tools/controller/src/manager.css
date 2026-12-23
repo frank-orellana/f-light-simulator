@@ -238,8 +238,10 @@
 .cdb .layout-bar { position: sticky; top: 57px; z-index: 5; display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap; padding: 10px 14px; margin-bottom: 16px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); box-shadow: 0 8px 20px #0007; }
 .cdb .layout-bar select { min-width: 260px; max-width: 100%; flex: 1; }
 .cdb .layout-bar .label { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
-.cdb .copy-mappings { padding: 0 2px 14px; }
-.cdb .copy-mappings select { min-width: 220px; max-width: 100%; flex: 1; }
+.cdb .applies { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.cdb .applies .channel-list { align-self: stretch; }
+.cdb .applies .name { color: var(--text); overflow-wrap: anywhere; }
+.cdb .applies select { max-width: 100%; }
 .cdb .workspace { display: grid; grid-template-columns: minmax(280px, 390px) minmax(0, 1fr); gap: 16px; align-items: start; }
 .cdb .workspace .side { position: sticky; top: 132px; display: flex; flex-direction: column; gap: 12px; }
 @media (max-width: 920px) {
@@ -249,7 +251,7 @@
 /* Phones: no fixed minimum widths, tighter padding. */
 @media (max-width: 560px) {
   .cdb .page { padding: 14px 10px 60px; }
-  .cdb .layout-bar select, .cdb .copy-mappings select, .cdb .search { min-width: 0; width: 100%; flex: 1 1 100%; }
+  .cdb .layout-bar select, .cdb .search { min-width: 0; width: 100%; flex: 1 1 100%; }
   .cdb .bar { position: static; }
   .cdb .inputs-table { max-height: none; }
 }

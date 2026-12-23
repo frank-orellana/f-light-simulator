@@ -7,9 +7,9 @@ import {
 } from '@f-light/core/controllers/db';
 import { mapChannel, type AnyRecord, type RecordKind } from '@f-light/core/controllers/edit';
 import { gamepadParts, isXboxStyle } from '@f-light/core/controllers/gamepadParts';
-import { inputsToCopy } from '@f-light/core/controllers/merge';
+import { canJoinLayouts, joinLayouts, layoutDifferences } from '@f-light/core/controllers/merge';
 import { controllerSvg, type LiveValue } from '@f-light/core/controllers/drawing';
-import { inputsOf, issuesFor, mappingFromLayout, scoreLayout } from '@f-light/core/controllers/match';
+import { inputsOf, isNamed, issuesFor, layoutNames, mappingFromLayout, scoreLayout } from '@f-light/core/controllers/match';
 import { systemFromSummary, type SystemInfo } from '@f-light/core/controllers/system';
 import {
   AUX_CONTROLS, AUX_NAMES, CONTROL_NAMES, hatDirection, isInputName, readControls, type AuxName, type InputName, type Mapping, type StickMode, type SwitchSteps,
@@ -31,6 +31,8 @@ import ActionChip from './ActionChip.vue';
 import AddAction from './AddAction.vue';
 import Live from '@web/ui/Live.vue';
 import { usePadValues } from './padValues';
+import CopyDialog from './CopyDialog.vue';
+import LayoutFor from './LayoutFor.vue';
 import DrawingEditor from './DrawingEditor.vue';
 import { gamepadSvg } from './gamepadSvg';
 import { remoteHandOf, remoteSvg } from './remoteSvg';
@@ -61,6 +63,8 @@ const emit = defineEmits<{
   /** This controller is the same as into: inputs says which input is which. */
   merge: [into: string, inputs: Record<string, string | null>, mappingsFrom?: string];
   removeInputs: [ids: string[]];
+  /** Two layouts made into one: joined is saved, then the other is removed. */
+  joinLayouts: [joined: KnownLayout, gone: string];
   'exportPortable': [modelId: string];
   'importPortable': [text: string, modelId: string];
 }>();
@@ -138,7 +142,7 @@ const live = computed(() => {
 const guessedIn = (l: KnownLayout | null | undefined) => (l?.channels ?? []).filter((c) => c.status !== 'tested' && c.status !== 'shipped');
 /** A connected controller of this model that no layout of it matches here (another key). */
 const strayPad = computed(() => (live.value ? null
-  : props.pads.find((p) => allLayouts.value.some(({ l }) => l.match.key === p.key || l.match.ids?.includes(p.id)))));
+  : props.pads.find((p) => allLayouts.value.some(({ l }) => isNamed(l.match, p)))));
 watch(() => (live.value?.pad ?? strayPad.value)?.index ?? null, (pad) => emit('live', pad), { immediate: true });
 
 // Each channel's resting value: its recorded rest, else what it read when first seen; and when
@@ -345,10 +349,10 @@ const channelName = (c: number) => {
 const hints = computed<Hint[]>(() => {
   const l = shown.value;
   if (!l || !props.seen) return [];
-  const ids = new Set(l.match.ids ?? []);
+  const names = new Set(layoutNames(l.match));
   const tally = new Map<string, Hint>();
   const setups = props.seen
-    .filter((row) => row.key === l.match.key || row.ids.some((id) => ids.has(id)))
+    .filter((row) => names.has(row.key) || row.ids.some((id) => names.has(id)))
     .flatMap((row) => row.saved)
     .filter((setup) => l.match.axes === undefined || setup.axes === undefined || setup.axes === l.match.axes);
   // Browsers of another engine or OS can number the same controller's channels differently:
@@ -381,11 +385,12 @@ function sameSystem(browser: string | undefined, m: KnownLayout['match']): boole
  *  saved on with its key, else this one when its controller is connected. */
 function systemOf(l: KnownLayout): Pick<KnownLayout['match'], 'browser' | 'os' | 'platform'> | null {
   if (l.match.browser && l.match.os) return null;
-  const all = (props.seen ?? []).filter((r) => r.key === l.match.key).flatMap((r) => r.saved).map((s) => systemFromSummary(s.browser));
+  const names = layoutNames(l.match);
+  const all = (props.seen ?? []).filter((r) => names.includes(r.key)).flatMap((r) => r.saved).map((s) => systemFromSummary(s.browser));
   const first = all[0];
   if (first && all.every((s) => s?.browser === first.browser && s.os === first.os)) return first;
   const { engine, browser, os, platform } = props.sys;
-  return !all.length && props.pads.some((p) => p.key === l.match.key) ? { browser: engine === 'other' ? browser : engine, os, platform } : null;
+  return !all.length && props.pads.some((p) => isNamed(l.match, p)) ? { browser: engine === 'other' ? browser : engine, os, platform } : null;
 }
 const onlyHere = (l: KnownLayout) => emit('save', 'layout', { ...l, match: { ...l.match, ...systemOf(l) } });
 /** The suggestion for an input with no channel here; the ones for actions no input has. */
@@ -535,7 +540,7 @@ const shownText = computed(() => {
 });
 /** A new layout here for a connected controller none of the layouts matches, then shown. */
 function layoutHere(p: LivePad) {
-  const l = allLayouts.value.find(({ l }) => l.match.key === p.key || l.match.ids?.includes(p.id))?.l ?? shown.value;
+  const l = allLayouts.value.find(({ l }) => isNamed(l.match, p))?.l ?? shown.value;
   if (!l) return;
   emit('layoutHere', p, l.connectionId);
   picked.value = layoutIdHere(l.connectionId, props.sys);
@@ -555,42 +560,23 @@ function addInput() {
 function removeAllInputs() {
   if (ask(ux.deleteAllConfirm(inputs.value.length, model.value!.name))) emit('removeInputs', inputs.value.map((i) => i.id));
 }
-/** Another model's inputs that this one does not have yet, copied as a start (renamed and checked after). */
-const copyFrom = ref('');
-const copyNote = ref('');
-function copyInputs() {
-  const name = props.db.models.find((m) => m.id === copyFrom.value)?.name ?? copyFrom.value;
-  const list = inputsToCopy(props.db, copyFrom.value, props.modelId, ownerSource(`copied from ${name}`));
-  if (list.length) emit('saveMany', list.map((i) => ['input', i]));
-  copyNote.value = list.length ? ux.copyDone(list.length) : ux.copyNone;
-  copyFrom.value = '';
-}
-watch(() => props.modelId, () => { copyNote.value = ''; });
-const copyFromLayout = ref('');
-function copyMappings() {
-  const target = shown.value;
-  const source = allLayouts.value.find(({ l }) => l.id === copyFromLayout.value)?.l;
-  if (!target || !source || source.id === target.id) return;
-  if ((target.channels.length || target.status === 'shipped') && !ask(tr.copyMappingsConfirm(layoutLabel(target, connections.value.find((c) => c.id === target.connectionId)!),
-    layoutLabel(source, connections.value.find((c) => c.id === source.connectionId)!)))) return;
-  const note = ownerSource(`copied mappings from ${source.id}`);
-  emit('save', 'layout', {
-    ...target,
-    channels: source.channels.map((channel) => ({
-      ...channel, status: 'guessed' as const, tested: undefined, sources: [...channel.sources, note].slice(-20),
-    })),
-    status: 'guessed',
-    tested: undefined,
-    sources: [...target.sources, note].slice(-20),
-  });
-  copyFromLayout.value = '';
-}
+/** Another controller's inputs or another layout's mappings, as a start (CopyDialog.vue). */
+const copying = ref(false);
 
 // --- Connections and layouts.
 const addingConnection = ref(false);
 function addConnection(v: { kind: 'usb' | 'bluetooth' | 'other'; via?: string }) {
   const c = newConnection(props.modelId, v.kind, v.via, ownerSource());
   if (!connections.value.some((x) => x.id === c.id)) emit('save', 'connection', c);
+}
+/** The other layouts of the same connection that this one can take in (merge.ts, joinLayouts). */
+const joinable = (l: KnownLayout) => allLayouts.value.filter((x) => canJoinLayouts(l, x.l));
+function join(l: KnownLayout, other: { l: KnownLayout; c: typeof connections.value[number] }) {
+  const text = layoutLabel(other.l, other.c);
+  const differs = layoutDifferences(l, other.l).map(inputLabel).join(', ');
+  if (!ask(differs ? ux.joinDiffers(text, differs) : ux.joinConfirm(text))) return;
+  picked.value = l.id;
+  emit('joinLayouts', joinLayouts(l, other.l, ownerSource(`joined with ${other.l.id}`)), other.l.id);
 }
 const unconfirmed = (l: KnownLayout) => l.channels.filter((c) => c.status !== 'tested' && c.status !== 'shipped').length
   + inputs.value.filter((i) => l.channels.some((c) => c.input === i.id)).flatMap((i) => i.actions).filter((a) => a.status !== 'tested' && a.status !== 'shipped').length;
@@ -600,7 +586,7 @@ function ship(l: KnownLayout, on: boolean) {
 }
 const matchText = (l: KnownLayout) => {
   const m = l.match;
-  return [m.key, m.standard === undefined ? '' : m.standard ? tr.standard : tr.notStandard, m.axes === undefined ? '' : tr.axesButtons(m.axes, m.buttons ?? 0),
+  return [m.standard === undefined ? '' : m.standard ? tr.standard : tr.notStandard, m.axes === undefined ? '' : tr.axesButtons(m.axes, m.buttons ?? 0),
     m.browser, m.os, m.platform, m.minVersion || m.maxVersion ? `${m.minVersion ?? ''}–${m.maxVersion ?? ''}` : ''].filter(Boolean).join(' · ');
 };
 const editMatch = ref<string | null>(null);
@@ -656,6 +642,7 @@ const sourceText = (f: { sources: { kind: string; title?: string; url?: string; 
         @click="confirmingAll = !confirmingAll">{{ confirmingAll ? ux.confirmingAll(guessedIn(live.layout).length) : ux.confirmAll(guessedIn(live.layout).length) }}</button>
       <span v-else-if="!live && guessedIn(shown).length" class="small muted" :title="ux.confirmElsewhereTip">{{ ux.confirmElsewhere(guessedIn(shown).length) }}</span>
       <button v-if="live" type="button" class="primary" :disabled="busy" :title="ux.guidedSticksTip" @click="guiding = true">{{ ux.guidedSticks }}</button>
+      <button v-if="shown && shown.status !== 'shipped'" type="button" :disabled="busy" :title="tr.tips.ship" @click="ship(shown, true)">🚀 {{ ux.notInGame }}</button>
       <template v-if="shown">
         <button type="button" :disabled="busy" :title="tr.tips.importFile" @click="fileInput?.click()">⤓ {{ ux.importFile }}</button>
         <button type="button" :title="tr.tips.exportFile" @click="exportFile">⤒ {{ ux.exportFile }}</button>
@@ -664,14 +651,6 @@ const sourceText = (f: { sources: { kind: string; title?: string; url?: string; 
         <button type="button" :disabled="busy" :title="tr.tips.portableImportController" @click="portableInput?.click()">⤓ {{ ux.importController }}</button>
         <input ref="portableInput" type="file" accept=".json,application/json" hidden @change="importPortableFile">
       </template>
-    </div>
-    <div v-if="shown && otherLayouts.length" class="row copy-mappings">
-      <span class="small muted">{{ ux.copyMappings }}</span>
-      <select v-model="copyFromLayout" :aria-label="ux.copyMappings">
-        <option value="">{{ ux.chooseLayout }}</option>
-        <option v-for="{ l, c } in otherLayouts" :key="l.id" :value="l.id">{{ layoutLabel(l, c) }}</option>
-      </select>
-      <button type="button" :disabled="!copyFromLayout || busy" :title="tr.tips.copyMappings" @click="copyMappings">{{ ux.copyMappingsButton }}</button>
     </div>
     <p v-if="fileNote" class="callout info small" role="status" style="margin-bottom: 14px">{{ fileNote }}
       <button type="button" class="sm ghost" :aria-label="tr.cancel" @click="fileNote = ''">✕</button></p>
@@ -741,6 +720,7 @@ const sourceText = (f: { sources: { kind: string; title?: string; url?: string; 
           <h3>{{ tr.inputs(inputs.length) }}</h3>
           <span class="row">
             <span class="small muted help" :title="tr.mapHelp">{{ ux.whatIsThis }}</span>
+            <button type="button" class="sm" :disabled="busy" :title="ux.copyTip" @click="copying = true">⧉ {{ ux.copyOpen }}</button>
             <button v-if="inputs.length" type="button" class="sm danger" :disabled="busy" :title="ux.deleteAllTip" @click="removeAllInputs">🗑 {{ ux.deleteAll }}</button>
           </span>
         </div>
@@ -815,13 +795,6 @@ const sourceText = (f: { sources: { kind: string; title?: string; url?: string; 
             <select v-model="newInput.kind" :aria-label="tr.kind" :title="tr.kindTips[newInput.kind]"><option v-for="k in INPUT_KINDS" :key="k" :value="k">{{ tr.kinds[k] }}</option></select>
             <button type="submit" :disabled="!newInput.label.trim()" :title="tr.tips.newInput">＋ {{ ux.addInput }}</button>
           </form>
-          <div class="row">
-            <span class="small muted">{{ ux.orCopy }}</span>
-            <select v-model="copyFrom" :aria-label="tr.copyFrom"><option value="">{{ tr.copyFrom }}</option>
-              <option v-for="m in db.models.filter((x) => x.id !== modelId)" :key="m.id" :value="m.id">{{ m.name }}</option></select>
-            <button type="button" :disabled="!copyFrom" :title="tr.tips.copyInputs" @click="copyInputs">{{ tr.copy }}</button>
-          </div>
-          <p v-if="copyNote" class="small muted" role="status">{{ copyNote }}</p>
           <p class="small faint">{{ tr.inputsHelp }}</p>
         </div>
       </div>
@@ -860,7 +833,12 @@ const sourceText = (f: { sources: { kind: string; title?: string; url?: string; 
                 <button type="button" class="icon danger" :title="tr.tips.removeLayout" :aria-label="tr.remove" @click="ask(tr.removeLayout) && emit('remove', 'layout', l.id)">🗑</button>
               </div>
             </div>
+            <LayoutFor :layout="l" :model-id="modelId" :seen="seen" :pads="pads" :busy="busy" @save="(x) => emit('save', 'layout', x)" />
+            <div v-if="joinable(l).length" class="row">
+              <button v-for="x in joinable(l)" :key="x.l.id" type="button" class="sm" :disabled="busy" :title="ux.joinTip" @click="join(l, x)">⇄ {{ ux.join(layoutLabel(x.l, x.c)) }}</button>
+            </div>
             <code class="small faint" :title="tr.tips.editMatch">{{ matchText(l) }}</code>
+            <p v-if="l.status !== 'shipped'" class="small muted">{{ ux.notShipped }}</p>
             <p v-if="l.notes" class="small muted">{{ l.notes }}</p>
             <details :open="l.channels.length <= 8">
               <summary>{{ tr.layoutChannels(l.channels.length) }}</summary>
@@ -901,6 +879,9 @@ const sourceText = (f: { sources: { kind: string; title?: string; url?: string; 
       <p class="small faint">{{ ux.issuesElsewhere }}</p>
     </div>
     <MergeDialog v-if="merging" :db="db" :model-id="modelId" :busy="busy" @done="(into, map, mappingsFrom) => emit('merge', into, map, mappingsFrom)" @close="merging = false" />
+    <CopyDialog v-if="copying" :db="db" :model-id="modelId" :busy="busy" :target="shown && { layout: shown, text: shownText }"
+      :others="otherLayouts.map(({ l, c }) => ({ layout: l, text: layoutLabel(l, c) }))"
+      @inputs="(list) => emit('saveMany', list.map((i) => ['input', i]))" @mappings="(l) => emit('save', 'layout', l)" @close="copying = false" />
     <GuidedSticks v-if="guiding && live && model" :pad="live.pad.index" :axes="live.pad.axes" :type="model.type" :channel-name="channelName"
       @done="guidedDone" @close="guiding = false" />
     <IssueDialog v-if="editingIssue" :db="db" :busy="busy" :issue="editingIssue === 'new' ? null : editingIssue" :model-id="modelId" :sys="sys"
