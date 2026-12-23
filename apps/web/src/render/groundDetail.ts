@@ -16,18 +16,19 @@ const FILE = 'ground/detail.png';
 
 const textures = new WeakMap<Scene, Texture>();
 /** The scene's one copy, kept as long as the scene: every field uses it. */
-export function detailTexture(scene: Scene, scenery: SceneryDetail): Texture {
+export function detailTexture(scene: Scene): Texture {
   let texture = textures.get(scene);
   if (!texture) {
     texture = new Texture(FILE, scene);
+    // Seen at a slant nearly always: at 1 it smears. At 8 it took 2 ms more a frame on an S21 Ultra,
+    // High, for a little more in the middle distance (docs/PERFORMANCE.md). Ultra raises it (scene.ts).
+    texture.anisotropicFilteringLevel = 2;
     textures.set(scene, texture);
   }
-  // Seen at a slant nearly always; at 1 it smears. Cheap GPUs pay for each step (docs/PERFORMANCE.md).
-  texture.anisotropicFilteringLevel = scenery === 'low' ? 2 : 8;
   return texture;
 }
 
-/** What the shaders share. at: metres on the map; detailOn: 1 once the picture has loaded; DETAIL_LEAN: on Low, the picture is read less. */
+/** What the shaders share. at: metres on the map; detailOn: 1 once the picture has loaded; DETAIL_LEAN: on Low, plain ground reads the picture less. */
 export const DETAIL_SHADER = /* glsl */ `
 // The three patterns, -0.5..0.5: grass, dirt, paving. size: metres the picture covers.
 // Each size is turned its own way, so where one repeats another does not.
@@ -134,5 +135,5 @@ vec3 detailedPaving(vec3 colour, vec2 at) {
 /** Gives a plain material the ground's detail. strength: of paving, 1 for asphalt. */
 export function detailGround(material: StandardMaterial, scenery: SceneryDetail, kind: Kind, strength = 1) {
   material.unfreeze(); // the floating origin moves
-  new GroundDetail(material, detailTexture(material.getScene(), scenery), kind, strength, scenery === 'low');
+  new GroundDetail(material, detailTexture(material.getScene()), kind, strength, scenery === 'low');
 }

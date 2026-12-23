@@ -343,6 +343,25 @@ Small: 2-5 % of the script's time, no frame rate beyond the noise. So only Low l
 and only in flight: lessons, menus, the guide and a held grip still show them. Not counted: moving
 their buttons and sticks each frame, which the loaded copies did not do.
 
+### Ground detail (23 December 2026)
+
+What the close-up pattern on photo ground (`groundDetail.ts`) costs: ms a frame more than none, the
+shader versions swapped in shuffled turns within one loaded page (30 to 40 rounds), so the phone's
+drift falls on all of them. Filling: 1.7 m over the ground, looking across it.
+
+| Device, preset, pixels | Old noise grain | Slant filtering 8× | 4× | 2× | 1× |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| S21 Ultra High 3198×1440, chase | 1.2 ± 1.1 | 3.7 ± 1.1 | 1.9 ± 1.0 | 1.4 ± 1.4 | 1.0 ± 1.4 |
+| S21 Ultra High, filling | 2.4 ± 0.7 | 4.9 ± 0.7 | 3.1 ± 0.8 | 3.0 ± 0.9 | 2.8 ± 0.7 |
+| KPad Low 1000×600, chase | 0.7 ± 0.3 | | | 0.6 ± 0.2 | |
+| KPad Low, filling | 2.4 ± 0.8 | | | 2.1 ± 0.4 | |
+
+So 2× on every preset; Ultra still raises it to 16×. Blackview Low (no slant filtering at all): 0.5 ± 2.9
+in chase, 2.0 ± 1.8 filling. The Quest 3's browser window stayed at its 90 Hz cap with all of them; VR is not
+measured. No gain from skipping the pattern far away (`textureGrad` in a branch) or simpler sums.
+Comparing two builds page by page was too coarse for this: on the Blackview two sets of runs
+disagreed by 7 ms in the same scene.
+
 ### Measured so far
 
 **2026-12-23 (099f4932): Quest 3, browser window 1280×670 (cap 90), not VR, with Marshfield's trees out to 2.5 km.**

@@ -14,7 +14,6 @@ import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Vector3, Vector4 } from '@babylonjs/core/Maths/math.vector';
 import type { Scene } from '@babylonjs/core/scene';
 import type { GroundImage, WaterGrid } from '@f-light/core/map';
-import type { SceneryDetail } from '@f-light/core/settings';
 import { DETAIL_SHADER, detailTexture } from './groundDetail';
 
 /** The ground's colours beyond the photos, here and on the world's terrain. */
@@ -175,12 +174,11 @@ class PhotoGround extends MaterialPluginBase {
     private readonly sea: Vector4,
     private readonly sun: Vector3,
     private readonly detail: Texture,
-    private readonly lean: boolean,
     private readonly worldBase?: WorldBaseTexture,
     private readonly waterTex?: RawTexture,
     private readonly waterReach = 0,
   ) {
-    super(material, 'PhotoGround', 200, { PHOTO_GROUND: false, WORLD_BASE: false, TILE_WINDOWS: false, WATER_MASK: false, DETAIL_LEAN: false });
+    super(material, 'PhotoGround', 200, { PHOTO_GROUND: false, WORLD_BASE: false, TILE_WINDOWS: false, WATER_MASK: false });
     this._enable(true);
   }
 
@@ -191,7 +189,6 @@ class PhotoGround extends MaterialPluginBase {
     defines.TILE_WINDOWS = !!this.worldBase?.windows.length;
     defines.WORLD_BASE = !!this.worldBase;
     defines.WATER_MASK = !!this.waterTex;
-    defines.DETAIL_LEAN = this.lean;
   }
   override getSamplers(samplers: string[]) {
     samplers.push('photo0', 'photo1', 'photo2', 'groundDetail');
@@ -311,7 +308,6 @@ function waterMaskTexture(scene: Scene, grid: WaterGrid): RawTexture {
 export function groundMaterial(
   scene: Scene,
   images: readonly GroundImage[],
-  scenery: SceneryDetail,
   grass: Color3,
   seaLevel = -Infinity,
   worldBase?: WorldBaseTexture,
@@ -353,8 +349,7 @@ export function groundMaterial(
     grass,
     new Vector4(SEA.r, SEA.g, SEA.b, Math.max(-1e9, seaLevel)),
     new Vector3(sunDir[0], sunDir[1], sunDir[2]).normalize(),
-    detailTexture(scene, scenery),
-    scenery === 'low',
+    detailTexture(scene),
     worldBase,
     waterTex,
     water?.reach ?? 0,

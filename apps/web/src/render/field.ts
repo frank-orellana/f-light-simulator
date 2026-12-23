@@ -388,7 +388,7 @@ export function buildField(
 
   const photo = map.imagery?.length || worldBase
     ? groundMaterial(
-      scene, map.imagery ?? [], scenery, GRASS, map.origin ? -map.origin.elevation : -Infinity, worldBase,
+      scene, map.imagery ?? [], GRASS, map.origin ? -map.origin.elevation : -Infinity, worldBase,
       map.water, noonSun(map.origin?.lat ?? DEFAULT_LATITUDE, season),
     )
     : undefined;
