@@ -55,6 +55,22 @@ test('any Xbox-style pad in Firefox on Windows gets the generic entry, with ever
   assert.deepEqual([m.yaw?.channel, m.throttle?.channel, m.throttle?.sign, m.roll?.channel, m.pitch?.channel], [0, 1, -1, 2, 3]);
 });
 
+// The browser lays a standard gamepad out the same whatever its make (W3C: up and left are -1), so
+// here a wrong sign is a fault for certain. The other tests name the axis, not its way.
+test('no known setup of a standard gamepad flies upside down or backwards', () => {
+  let checked = 0;
+  for (const db of [SEED_DB, SHIPPED_DB]) for (const layout of db.layouts.filter((l) => l.match.standard)) {
+    const m = mappingFromLayout(db, layout, 2);
+    const way = [['yaw', 0, 1], ['throttle', 1, -1], ['roll', 2, 1], ['pitch', 3, 1]] as const;
+    for (const [name, channel, sign] of way) {
+      if (m[name]?.channel !== channel) continue; // on another input
+      assert.equal(m[name].sign, sign, `${layout.id}: ${name} is the wrong way round`);
+      checked++;
+    }
+  }
+  assert.ok(checked >= 8, `only ${checked} sticks checked`);
+});
+
 test('the game ships the Xbox-style setup: an "xinput" pad in Firefox flies at once and stays the player\'s to change', async () => {
   const { knownSetup } = await import('../src/controllers/defaults.ts');
   const ff = systemFromUserAgent(FIREFOX_WIN);
