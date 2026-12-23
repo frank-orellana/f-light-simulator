@@ -3,7 +3,7 @@
 import { computed } from 'vue';
 import { t } from './i18n';
 
-const props = defineProps<{ label: string; points: readonly (readonly number[])[]; least: number }>();
+const props = defineProps<{ label: string; tip: string; points: readonly (readonly number[])[]; least: number }>();
 const emit = defineEmits<{ change: [points: number[][]] }>();
 const tm = computed(() => t.model);
 const copy = () => props.points.map((p) => [...p]);
@@ -23,7 +23,7 @@ function add(i: number) {
 </script>
 
 <template>
-  <div class="points">
+  <div class="points" :title="tip">
     <span class="hint">{{ label }}</span>
     <div v-for="(p, i) in points" :key="i" class="xyz" :class="{ many: p.length > 3 }">
       <input v-for="(v, axis) in p" :key="axis" type="number" step="0.01" :value="v" :aria-label="`${label} ${i + 1}`" @change="set(i, axis, $event)">

@@ -52,6 +52,11 @@ const refused = ref(0);
 const dirty = computed(() => model.value !== saved.value);
 
 const part = computed(() => (picked.value === null ? undefined : partAt(model.value.parts, picked.value)));
+/** The solid group round the picked part: its one box has the part in it. */
+const solidGroup = computed(() => {
+  const names = picked.value?.split('/').slice(0, -1) ?? [];
+  return names.find((_, i) => partAt(model.value.parts, names.slice(0, i + 1).join('/'))?.solid);
+});
 const rows = computed(() => partPaths(model.value.parts).map((path) => ({ path, part: partAt(model.value.parts, path)!, depth: path.split('/').length - 1 })));
 const textOf = (e: unknown) => (e instanceof ModelError ? e.problems.join('; ') : e instanceof Error ? e.message : String(e));
 
@@ -349,9 +354,9 @@ onBeforeUnmount(() => {
     <header class="bar">
       <b class="title">{{ tm.title }}</b>
       <a href="?" :title="tm.tips.tracks">{{ tm.tracks }}</a>
-      <label class="group">
+      <label class="group" :title="tm.tips.model">
         <span>{{ tm.model }}</span>
-        <select :value="model.id" :title="tm.tips.model" @change="onPickModel">
+        <select :value="model.id" @change="onPickModel">
           <option v-if="!models.some((m) => m.id === model.id)" :value="model.id">{{ model.id }}</option>
           <option v-for="m in models" :key="m.id" :value="m.id">{{ m.id }}</option>
         </select>
@@ -377,8 +382,8 @@ onBeforeUnmount(() => {
         <button v-if="hasSeat || options.seat" :aria-pressed="options.seat" :title="tm.tips.fromSeat" @click="setOption({ seat: !options.seat })">{{ tm.fromSeat }}</button>
       </span>
       <span class="spacer" />
-      <span v-if="dirty" class="dirty" :title="tb.tips.unsaved">{{ tb.unsaved }}</span>
-      <button class="primary" :disabled="busy || !dirty" :title="tm.tips.save" @click="save">{{ tb.save }}</button>
+      <span v-if="dirty" class="dirty" :title="tm.tips.unsaved">{{ tb.unsaved }}</span>
+      <button class="primary" :disabled="busy || !dirty" :title="tm.tips.save" @click="save">{{ tm.save }}</button>
     </header>
 
     <aside class="left">
@@ -386,7 +391,7 @@ onBeforeUnmount(() => {
         <h2>{{ tm.parts }}</h2>
         <ul class="steps">
           <li v-for="r in rows" :key="r.path" :class="{ on: r.path === picked }" :style="{ paddingLeft: `${4 + r.depth * 14}px` }">
-            <button class="link" @click="pick(r.path)">{{ r.part.id }} <span class="hint">{{ tm.shapes[r.part.shape] }}</span></button>
+            <button class="link" :title="tm.tips.pickPart" @click="pick(r.path)">{{ r.part.id }} <span class="hint">{{ tm.shapes[r.part.shape] }}</span></button>
           </li>
         </ul>
       </section>
@@ -398,7 +403,7 @@ onBeforeUnmount(() => {
       </section>
       <section>
         <h2>{{ tm.onMaps }}</h2>
-        <label>{{ tm.surface }}
+        <label :title="tm.tips.surface">{{ tm.surface }}
           <select :value="model.placing?.surface ?? ''" @change="setPlacing(($event.target as HTMLSelectElement).value ? { surface: ($event.target as HTMLSelectElement).value as ModelPlacing['surface'] } : null)">
             <option value="">{{ tm.noMaps }}</option>
             <option v-for="(name, k) in tm.surfaces" :key="k" :value="k">{{ name }}</option>
@@ -410,7 +415,7 @@ onBeforeUnmount(() => {
       </section>
       <section>
         <h2>{{ tm.newModel }}</h2>
-        <label>{{ tm.newModelId }}<input v-model="newId" placeholder="slide" spellcheck="false" @keydown.enter="create"></label>
+        <label :title="tm.tips.newModelId">{{ tm.newModelId }}<input v-model="newId" placeholder="slide" spellcheck="false" @keydown.enter="create"></label>
         <button :title="tm.tips.newModel" @click="create">{{ tm.newModel }}</button>
       </section>
       <ImportPanel :busy="busy" @bring="bringIn" />
@@ -422,8 +427,8 @@ onBeforeUnmount(() => {
       <div v-if="conflict" class="message">
         {{ tm.fileConflict }}
         <div class="buttons">
-          <button @click="takeFile(conflict)">{{ tm.useFile }}</button>
-          <button @click="conflict = null">{{ tm.keepMine }}</button>
+          <button :title="tm.tips.useFile" @click="takeFile(conflict)">{{ tm.useFile }}</button>
+          <button :title="tm.tips.keepMine" @click="conflict = null">{{ tm.keepMine }}</button>
         </div>
       </div>
       <p v-else-if="message" class="message" @click="message = ''">{{ message }}</p>
@@ -432,6 +437,7 @@ onBeforeUnmount(() => {
     <aside class="right">
       <PartPanel
         v-if="part && picked !== null" :key="`${picked} ${refused}`" :part="part" :path="picked" :materials="Object.keys(model.materials)"
+        :placed="!!model.placing" :solid-group="solidGroup"
         @patch="patch" @pick="pick" @do="act"
       />
       <p v-else class="hint">{{ tm.nothingPicked }}</p>

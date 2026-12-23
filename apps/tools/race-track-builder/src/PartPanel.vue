@@ -8,7 +8,13 @@ import { BOX_FACES, CONTROL_KINDS, PART_ROLES, PART_SEEN, type BoxFace, type Lof
 import { t } from './i18n';
 import PointsField from './PointsField.vue';
 
-const props = defineProps<{ part: ModelPart; path: string; materials: string[] }>();
+const props = defineProps<{
+  part: ModelPart; path: string; materials: string[];
+  /** The model goes on maps: only there can it be hit. */
+  placed: boolean;
+  /** The group whose box already makes it solid. */
+  solidGroup?: string;
+}>();
 const emit = defineEmits<{
   patch: [patch: PartPatch];
   pick: [path: string | null];
@@ -73,34 +79,34 @@ function setCount(e: Event) {
   <section>
     <h2>{{ tm.shapes[part.shape] }}: {{ part.id }}</h2>
     <p class="hint crumbs">
-      <button class="link" @click="emit('pick', null)">{{ tm.wholeModel }}</button>
-      <template v-for="g in groups" :key="g.path"> › <button class="link" @click="emit('pick', g.path)">{{ g.name }}</button></template>
+      <button class="link" :title="tm.tips.wholeModel" @click="emit('pick', null)">{{ tm.wholeModel }}</button>
+      <template v-for="g in groups" :key="g.path"> › <button class="link" :title="tm.tips.openGroup" @click="emit('pick', g.path)">{{ g.name }}</button></template>
       › {{ part.id }}
     </p>
     <label :title="tm.tips.id">{{ tm.fields.id }}<input :value="part.id" spellcheck="false" @change="emit('patch', { id: ($event.target as HTMLInputElement).value.trim() })"></label>
     <div class="xyz">
-      <label v-for="a in AXES" :key="a">{{ [tm.fields.x, tm.fields.y, tm.fields.z][a] }}<input type="number" step="0.05" :value="part.at?.[a] ?? 0" @change="setAt(a, $event)"></label>
+      <label v-for="a in AXES" :key="a" :title="[tm.tips.x, tm.tips.y, tm.tips.z][a]">{{ [tm.fields.x, tm.fields.y, tm.fields.z][a] }}<input type="number" step="0.05" :value="part.at?.[a] ?? 0" @change="setAt(a, $event)"></label>
     </div>
     <div class="xyz">
-      <label v-for="k in TURNS" :key="k">{{ tm.fields[k] }}<input type="number" step="5" :value="Math.round((part[k] ?? 0) * DEG * 100) / 100" @change="setTurn(k, $event)"></label>
+      <label v-for="k in TURNS" :key="k" :title="tm.tips[k]">{{ tm.fields[k] }}<input type="number" step="5" :value="Math.round((part[k] ?? 0) * DEG * 100) / 100" @change="setTurn(k, $event)"></label>
     </div>
 
     <div v-if="part.shape === 'box' || part.shape === 'mesh'" class="xyz">
-      <label v-for="a in AXES" :key="a">{{ [tm.fields.width, tm.fields.height, tm.fields.length][a] }}<input type="number" min="0" step="0.05" :value="round(part.size[a])" @change="emit('patch', { size: withAxis(part.size, a, $event) })"></label>
+      <label v-for="a in AXES" :key="a" :title="[tm.tips.width, tm.tips.height, tm.tips.length][a]">{{ [tm.fields.width, tm.fields.height, tm.fields.length][a] }}<input type="number" min="0" step="0.05" :value="round(part.size[a])" @change="emit('patch', { size: withAxis(part.size, a, $event) })"></label>
     </div>
     <div v-if="part.shape === 'cylinder' || part.shape === 'sphere' || part.shape === 'tube'" class="xyz">
-      <label>{{ tm.fields.radius }}<input type="number" min="0" step="0.01" :value="round(part.radius)" @change="emit('patch', { radius: numberOf($event) ?? 0 })"></label>
+      <label :title="tm.tips.radius">{{ tm.fields.radius }}<input type="number" min="0" step="0.01" :value="round(part.radius)" @change="emit('patch', { radius: numberOf($event) ?? 0 })"></label>
       <template v-if="part.shape === 'cylinder'">
         <label :title="tm.tips.topRadius">{{ tm.fields.topRadius }}<input type="number" min="0" step="0.01" :value="part.topRadius" :placeholder="String(round(part.radius))" @change="emit('patch', { topRadius: numberOf($event) })"></label>
-        <label>{{ tm.fields.height }}<input type="number" min="0" step="0.05" :value="round(part.height)" @change="emit('patch', { height: numberOf($event) ?? 0 })"></label>
+        <label :title="tm.tips.height">{{ tm.fields.height }}<input type="number" min="0" step="0.05" :value="round(part.height)" @change="emit('patch', { height: numberOf($event) ?? 0 })"></label>
       </template>
     </div>
-    <PointsField v-if="part.shape === 'tube'" :label="tm.fields.path" :points="part.path" :least="2" @change="emit('patch', { path: $event as Vec3[] })" />
+    <PointsField v-if="part.shape === 'tube'" :label="tm.fields.path" :tip="tm.tips.path" :points="part.path" :least="2" @change="emit('patch', { path: $event as Vec3[] })" />
     <template v-if="part.shape === 'plate'">
-      <label>{{ tm.fields.thickness }}<input type="number" min="0" step="0.01" :value="round(part.thickness)" @change="emit('patch', { thickness: numberOf($event) ?? 0 })"></label>
-      <PointsField :label="tm.fields.outline" :points="part.outline" :least="3" @change="emit('patch', { outline: $event as Vec2[] })" />
+      <label :title="tm.tips.thickness">{{ tm.fields.thickness }}<input type="number" min="0" step="0.01" :value="round(part.thickness)" @change="emit('patch', { thickness: numberOf($event) ?? 0 })"></label>
+      <PointsField :label="tm.fields.outline" :tip="tm.tips.outline" :points="part.outline" :least="3" @change="emit('patch', { outline: $event as Vec2[] })" />
     </template>
-    <PointsField v-if="part.shape === 'lathe'" :label="tm.fields.profile" :points="part.profile" :least="3" @change="emit('patch', { profile: $event as Vec2[] })" />
+    <PointsField v-if="part.shape === 'lathe'" :label="tm.fields.profile" :tip="tm.tips.profile" :points="part.profile" :least="3" @change="emit('patch', { profile: $event as Vec2[] })" />
 
     <template v-if="part.shape === 'wing'">
       <div class="pairs">
@@ -117,7 +123,7 @@ function setCount(e: Event) {
         </div>
       </template>
     </template>
-    <PointsField v-if="part.shape === 'loft'" :label="tm.fields.sections" :points="sectionRows(part.sections)" :least="2" @change="emit('patch', { sections: toSections($event) })" />
+    <PointsField v-if="part.shape === 'loft'" :label="tm.fields.sections" :tip="tm.tips.sections" :points="sectionRows(part.sections)" :least="2" @change="emit('patch', { sections: toSections($event) })" />
 
     <div v-if="part.shape !== 'group'" :title="tm.tips.material">
       <span class="hint">{{ tm.fields.material }}</span>
@@ -127,7 +133,7 @@ function setCount(e: Event) {
         <button v-if="painted.length > 1" :title="tm.tips.removeTurn" @click="setMaterial(i, null)">✕</button>
       </div>
     </div>
-    <details v-if="part.shape === 'box'" :open="!!part.faces">
+    <details v-if="part.shape === 'box'" :title="tm.tips.faces" :open="!!part.faces">
       <summary class="hint">{{ tm.fields.faces }}</summary>
       <div class="pairs">
         <label v-for="f in BOX_FACES" :key="f">{{ tm.faces[f] }}
@@ -139,10 +145,10 @@ function setCount(e: Event) {
       </div>
     </details>
 
-    <label>{{ tm.fields.count }}<input type="number" min="1" max="500" step="1" :value="part.repeat?.count ?? 1" @change="setCount"></label>
+    <label :title="tm.tips.count">{{ tm.fields.count }}<input type="number" min="1" max="500" step="1" :value="part.repeat?.count ?? 1" @change="setCount"></label>
     <template v-if="part.repeat">
-      <span class="hint">{{ tm.fields.step }}</span>
-      <div class="xyz">
+      <span class="hint" :title="tm.tips.step">{{ tm.fields.step }}</span>
+      <div class="xyz" :title="tm.tips.step">
         <label v-for="a in AXES" :key="a">{{ [tm.fields.x, tm.fields.y, tm.fields.z][a] }}<input type="number" step="0.05" :value="part.repeat.step[a]" @change="emit('patch', { repeat: { count: part.repeat.count, step: withAxis(part.repeat.step, a, $event) } })"></label>
       </div>
     </template>
@@ -156,7 +162,9 @@ function setCount(e: Event) {
         <option v-for="(name, k) in tm.details" :key="k" :value="k">{{ name }}</option>
       </select>
     </label>
-    <label class="check" :title="tm.tips.solid"><input type="checkbox" :checked="part.solid" @change="emit('patch', { solid: ($event.target as HTMLInputElement).checked || undefined })">{{ tm.fields.solid }}</label>
+    <label v-if="placed || part.solid" class="check" :title="solidGroup ? tm.tips.solidInGroup(solidGroup) : tm.tips.solid">
+      <input type="checkbox" :checked="part.solid || !!solidGroup" :disabled="!!solidGroup" @change="emit('patch', { solid: ($event.target as HTMLInputElement).checked || undefined })">{{ tm.fields.solid }}
+    </label>
 
     <label :title="tm.tips.role">{{ tm.fields.role }}
       <select :value="part.role ?? ''" @change="emit('patch', { role: (selectValue($event) || undefined) as ModelPart['role'] })">
