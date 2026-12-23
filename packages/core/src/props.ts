@@ -736,16 +736,27 @@ function triangleGrid(triangles: readonly Triangle[], cell = 4): (lo: number[], 
 /** How far road boxes overlap their neighbours along the road, m: no seam to slip through. */
 const JOINT_OVERLAP = 0.01;
 
-/** Every collision box of a map's objects and roads, in world axes. */
+/** Boxes worked out before, by the object or road: a new one is made for each edit, so they never change. */
+const knownBoxes = new WeakMap<MapObject | RoadPiece, { kind: PropKind; boxes: readonly ObjectBox[] }>();
+function boxesOf<T extends MapObject | RoadPiece>(piece: T, kind: PropKind, make: (piece: T, kind: PropKind) => ObjectBox[]) {
+  let known = knownBoxes.get(piece);
+  if (known?.kind !== kind) knownBoxes.set(piece, known = { kind, boxes: make(piece, kind) });
+  return known.boxes;
+}
+
+/**
+ * Every collision box of a map's objects and roads, in world axes. A piece's are kept with it: the
+ * track builder asks at each move of the pointer, and a circuit's roads take tens of milliseconds.
+ */
 export function objectBoxes(file: MapObjects, catalogue: readonly PropKind[] = PROPS): ObjectBox[] {
   const out: ObjectBox[] = [];
   for (const o of file.objects) {
     const kind = findProp(o.kind, catalogue);
-    if (kind) out.push(...objectBoxesOf(o, kind));
+    if (kind) for (const b of boxesOf(o, kind, objectBoxesOf)) out.push(b);
   }
   for (const r of file.roads) {
     const kind = findProp(r.kind, catalogue);
-    if (kind) out.push(...roadBoxes(r, kind));
+    if (kind) for (const b of boxesOf(r, kind, roadBoxes)) out.push(b);
   }
   return out;
 }

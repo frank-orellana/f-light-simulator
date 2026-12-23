@@ -150,8 +150,8 @@ entry. The game, viewport and core checker use this function. Existing Town scen
 permanent. Generated object replacement is pending.
 Race-only objects are picked in the view like gates (selection type object): gizmos, groups,
 duplicate, and a panel for place, tilt and scale. The edits are core addObject, updateObject,
-duplicateObject, moveItems and removeItems. While dragged, an object shows as an outline: drawing
-it rebuilds the map, so that waits until it is let go.
+duplicateObject, moveItems and removeItems. A dragged object moves with the
+mouse: only the objects that changed are drawn again (`createMapObjects`), never the whole map.
 The builder Checks panel still uses editor checks. Local release review also runs the core checker.
 Repeat it on trusted data before remote publication. Large scenery will need a snapshot endpoint
 instead of the current Test Fly URL.

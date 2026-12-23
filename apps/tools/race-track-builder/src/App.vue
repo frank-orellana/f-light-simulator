@@ -851,7 +851,7 @@ function onDrag(sel: Selection, position: Vec3, heading: number, done: boolean) 
 }
 function dragged(next: RaceTrack, done: boolean) {
   if (done) edit(next);
-  else if (performance.now() - previewAt > 120) {
+  else if (performance.now() - previewAt > 30) {
     previewAt = performance.now();
     track.value = next;
     viewport?.setTrack(next);

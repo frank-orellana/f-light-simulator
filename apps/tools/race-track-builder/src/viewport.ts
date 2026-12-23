@@ -15,7 +15,7 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { AircraftState } from '@f-light/core/flightModel';
 import { heightAt, type FieldMap } from '@f-light/core/map';
 import type { Vec3 } from '@f-light/core/math';
-import { findProp, objectBoxesOf, roadEdges } from '@f-light/core/props';
+import { findProp, objectBoxesOf, roadEdges, type MapObject } from '@f-light/core/props';
 import { onMap } from './scopes';
 import { findPoint, pointId } from './roads';
 import { fieldWorld, type World } from '@f-light/core/world';
@@ -140,8 +140,7 @@ export function createViewport(canvas: HTMLCanvasElement, events: ViewportEvents
   /** Which road's points are shown. */
   let shownRoad: string | undefined;
   const editedRoad = () => (selection?.type === 'point' && track ? findPoint(track, selection.id)?.road : undefined);
-  // A dragged object is an outline until it is let go: drawing it means building the map again.
-  const isPicked = (meta: Selection) => (others.length > 0 || (dragging && meta.type === 'object'))
+  const isPicked = (meta: Selection) => others.length > 0
     && [selection, ...others].some((s) => s && s.type === meta.type && s.id === meta.id);
   function showPicked() {
     for (const box of picks) {
@@ -180,24 +179,56 @@ export function createViewport(canvas: HTMLCanvasElement, events: ViewportEvents
     return mesh;
   }
 
+  /** The objects' pick boxes, kept while an object is the same: a drag changes one of hundreds. */
+  let objectPicks = new Map<MapObject, AbstractMesh[]>();
+  function objectBoxPicks(o: MapObject): AbstractMesh[] {
+    const kind = findProp(o.kind);
+    return (kind ? objectBoxesOf(o, kind) : []).map((b) => {
+      const box = MeshBuilder.CreateBox(`pick:object:${o.id}`, { width: b.width, height: b.top - b.bottom, depth: b.length }, scene);
+      box.parent = root;
+      box.position.set(b.x, (b.top + b.bottom) / 2, b.z);
+      box.rotation.set(-(b.pitch ?? 0), b.heading ?? 0, -(b.roll ?? 0));
+      box.isVisible = false;
+      box.metadata = { type: 'object', id: o.id };
+      return box;
+    });
+  }
+
+  /** The balls of the road being edited, a point each: a drag only moves them. */
+  let pointPicks: AbstractMesh[] = [];
+
   function buildPicks() {
-    for (const m of [...picks, ...edges, ...starts]) m.dispose();
+    const road = track?.map === map?.id ? editedRoad() : undefined;
+    const sameRoad = road?.id === shownRoad && road?.points.length === pointPicks.length;
+    const before = objectPicks, kept = new Set([...before.values(), sameRoad ? pointPicks : []].flat());
+    for (const m of [...picks, ...edges, ...starts]) if (!kept.has(m)) m.dispose();
+    objectPicks = new Map();
     picks = [];
     starts = [];
     edges = [];
-    if (!track) return;
-    const road = track.map === map?.id ? editedRoad() : undefined;
+    const objects = track?.map === map?.id ? track?.scenery?.objects ?? [] : [];
+    for (const o of objects) {
+      if (!(onMap(o.id) ? layers.mapObjects : layers.raceObjects)) continue;
+      const boxes = before.get(o) ?? objectBoxPicks(o);
+      objectPicks.set(o, boxes);
+      picks.push(...boxes);
+    }
+    for (const [o, boxes] of before) if (!objectPicks.has(o)) for (const m of boxes) m.dispose();
     shownRoad = road?.id;
-    if (road) {
-      road.points.forEach((p, i) => {
-        const id = pointId(road.id, i);
+    if (!sameRoad) {
+      pointPicks = (road?.points ?? []).map((_, i) => {
+        const id = pointId(road!.id, i);
         const ball = MeshBuilder.CreateSphere(`pick:point:${id}`, { diameter: 1, segments: 8 }, scene);
         ball.parent = root;
-        ball.position.set(...p.position);
         ball.material = handle;
         ball.metadata = { type: 'point', id };
-        picks.push(ball);
+        return ball;
       });
+    }
+    if (!track) return;
+    picks.push(...pointPicks);
+    if (road) {
+      road.points.forEach((p, i) => pointPicks[i].position.set(...p.position));
       const { left, right } = roadEdges(road, findProp(road.kind));
       for (const side of [left, right]) {
         const points = (road.closed ? [...side, side[0]] : side).map(([x, y, z]) => new Vector3(x, y + 0.1, z));
@@ -206,19 +237,6 @@ export function createViewport(canvas: HTMLCanvasElement, events: ViewportEvents
         line.color = handle.emissiveColor;
         line.isPickable = false;
         edges.push(line);
-      }
-    }
-    if (track.map === map?.id) for (const o of track.scenery?.objects ?? []) {
-      if (!(onMap(o.id) ? layers.mapObjects : layers.raceObjects)) continue;
-      const kind = findProp(o.kind);
-      for (const b of kind ? objectBoxesOf(o, kind) : []) {
-        const box = MeshBuilder.CreateBox(`pick:object:${o.id}`, { width: b.width, height: b.top - b.bottom, depth: b.length }, scene);
-        box.parent = root;
-        box.position.set(b.x, (b.top + b.bottom) / 2, b.z);
-        box.rotation.set(-(b.pitch ?? 0), b.heading ?? 0, -(b.roll ?? 0));
-        box.isVisible = false;
-        box.metadata = { type: 'object', id: o.id };
-        picks.push(box);
       }
     }
     if (layers.gates) for (const g of track.gates) {
@@ -414,7 +432,7 @@ export function createViewport(canvas: HTMLCanvasElement, events: ViewportEvents
     renderer.setRaceProgress({ next: step, after: -1, missed: false, guide: 'full' });
   }
 
-  /** The map with the objects shown on it (race/scenery.ts), built again only when they change. */
+  /** The map with the objects shown on it (race/scenery.ts): what changed is drawn again, also as it is dragged. */
   function drawMap() {
     if (!map) return;
     const scenery = track?.map === map.id ? track.scenery : undefined;
@@ -428,7 +446,7 @@ export function createViewport(canvas: HTMLCanvasElement, events: ViewportEvents
     } } : undefined;
     const shown = raceMap(base, visible);
     renderer.setMap(shown);
-    world = fieldWorld(raceMap(map, track?.map === map.id ? track : undefined), []);
+    if (!dragging) world = fieldWorld(raceMap(map, track?.map === map.id ? track : undefined), []); // a drag's end draws once more
   }
 
   return {
@@ -447,10 +465,15 @@ export function createViewport(canvas: HTMLCanvasElement, events: ViewportEvents
       placeAnchor();
     },
     setTrack(next) {
+      const before = track;
       track = next;
-      if (!dragging) drawMap();
-      renderer.setRace(next, 0, true); // with the gates' course numbers
-      showProgress();
+      drawMap();
+      // Only an object or road changed: the gates stay as they are.
+      const keys = Object.keys({ ...before, ...next }) as (keyof RaceTrack)[];
+      if (!before || keys.some((k) => k !== 'scenery' && before[k] !== next[k])) {
+        renderer.setRace(next, 0, true); // with the gates' course numbers
+        showProgress();
+      }
       buildPicks();
       if (!dragging) placeAnchor();
     },

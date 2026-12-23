@@ -10,6 +10,7 @@ import type { Scene } from '@babylonjs/core/scene';
 import { cross, normalize, sub, type Vec3 } from '@f-light/core/math';
 import { bendMesh } from '@f-light/core/model/bend';
 import { modelMeshes } from '@f-light/core/model/mesh';
+import type { Model } from '@f-light/core/model/model';
 import { findModel, findProp, roadSurface, scaleOf, type MapObject, type MapObjects, type RoadPiece } from '@f-light/core/props';
 import type { SceneryDetail } from '@f-light/core/settings';
 import { axesOf } from '@f-light/core/turn';
@@ -114,10 +115,10 @@ async function loadPieces(scene: Scene, file: string, drawn: ReadonlyMap<string,
 
 type Shape = { positions: number[]; normals: number[]; indices: number[] };
 
-/** The bent objects of a kind in one material, as one mesh where they stand: each has its own shape. */
-function bentTogether(shape: Shape, objects: readonly MapObject[], length: number): Shape {
+/** The bent objects of a kind in one material, as one mesh where they stand: each has its own shape. known: those bent before. */
+function bentTogether(shape: Shape, objects: readonly MapObject[], length: number, known: Map<string, Shape>): Shape {
   const all: Shape = { positions: [], normals: [], indices: [] };
-  for (const o of objects) {
+  const bendOne = (o: MapObject) => {
     const scale = scaleOf(o);
     const positions = shape.positions.map((v, i) => v * scale[i % 3]);
     const normals = shape.normals.slice();
@@ -125,8 +126,13 @@ function bentTogether(shape: Shape, objects: readonly MapObject[], length: numbe
       const n = normalize([normals[i] / scale[0], normals[i + 1] / scale[1], normals[i + 2] / scale[2]]);
       [normals[i], normals[i + 1], normals[i + 2]] = n;
     }
-    const bent = bendMesh({ positions, normals, indices: shape.indices }, length * scale[2], o.bend!);
-    const data = Object.assign(new VertexData(), bent);
+    return bendMesh({ positions, normals, indices: shape.indices }, length * scale[2], o.bend!);
+  };
+  for (const o of objects) {
+    const key = `${o.bend} ${scaleOf(o).join(' ')}`;
+    let bent = known.get(key);
+    if (!bent) known.set(key, bent = bendOne(o));
+    const data = Object.assign(new VertexData(), { positions: bent.positions.slice(), normals: bent.normals.slice(), indices: bent.indices });
     data.transform(transform(o));
     const offset = all.positions.length / 3;
     for (const v of data.positions!) all.positions.push(v);
@@ -136,20 +142,37 @@ function bentTogether(shape: Shape, objects: readonly MapObject[], length: numbe
   return all;
 }
 
+/** The objects and roads drawn on a map. */
+export interface DrawnObjects {
+  readonly meshes: readonly Mesh[];
+  /**
+   * Draws these in place of the ones before: only the roads and the kinds of model that changed are made
+   * again, so one moved in the track builder leaves the rest of the map as it is.
+   */
+  set(file: MapObjects | undefined): { added: Mesh[]; removed: Mesh[] };
+  /** Their paints, kept from one set to the next, so nothing waits for its shaders. */
+  readonly materials: Iterable<StandardMaterial>;
+}
+
 /** Static road meshes and, per model material, a thin instance batch, and a mesh of the bent ones. */
-export function drawMapObjects(scene: Scene, file: MapObjects, scenery: SceneryDetail, paint: Paint): Mesh[] {
-  const meshes: Mesh[] = [];
-  for (const road of file.roads) {
-    const mesh = drawRoad(scene, road, paint);
-    if (mesh) meshes.push(mesh);
-  }
-  for (const id of new Set(file.objects.map((o) => o.kind))) {
-    const model = findModel(id);
-    if (!model) continue;
-    const placed = file.objects.filter((o) => o.kind === id), bent = placed.filter((o) => o.bend);
+export function createMapObjects(scene: Scene, scenery: SceneryDetail, makePaint: Paint): DrawnObjects {
+  const detail = scenery === 'low' || scenery === 'medium' ? 'low' : 'high';
+  const paints = new Map<string, StandardMaterial>();
+  const paint: Paint = (name, r, g, b) => {
+    const key = `${name} ${r} ${g} ${b}`; // a model's colours may be edited
+    let made = paints.get(key);
+    if (!made) paints.set(key, made = makePaint(name, r, g, b));
+    return made;
+  };
+  /** What stands for each road and kind: from what it was drawn, and its meshes. */
+  const drawn = new Map<string, { from: readonly unknown[]; meshes: Mesh[] }>();
+  const bentBefore = new Map<string, Map<string, Shape>>();
+  let meshes: Mesh[] = [];
+
+  function drawKind(model: Model, placed: readonly MapObject[]): Mesh[] {
+    const out: Mesh[] = [], bent = placed.filter((o) => o.bend);
     const transforms = placed.filter((o) => !o.bend).map(transform);
-    const length = bent.length ? findProp(id)?.footprint?.length : undefined;
-    const detail = scenery === 'low' || scenery === 'medium' ? 'low' : 'high';
+    const length = bent.length ? findProp(model.id)?.footprint?.length : undefined;
     const batches = new Map<string, Shape>();
     for (const part of modelMeshes(model, detail)) {
       if (part.seen === 'never' || part.seen === 'pilot') continue;
@@ -163,20 +186,62 @@ export function drawMapObjects(scene: Scene, file: MapObjects, scenery: SceneryD
       for (const p of part.positions) batch.positions.push(p);
       for (const n of part.normals) batch.normals.push(n);
     }
-    const drawn = new Map<string, Mesh>();
+    const inMaterial = new Map<string, Mesh>();
     for (const [material, batch] of batches) {
       const name = 'prop:' + model.id + ':' + material;
       const color = Color3.FromHexString(model.materials[material].colour);
       const look = paint(name, color.r, color.g, color.b);
-      if (length) meshes.push(newMesh(scene, name + ':bent', Object.assign(new VertexData(), bentTogether(batch, bent, length)), look));
+      if (length) {
+        const known = bentBefore.get(name) ?? new Map<string, Shape>();
+        bentBefore.set(name, known);
+        out.push(newMesh(scene, name + ':bent', Object.assign(new VertexData(), bentTogether(batch, bent, length, known)), look));
+      }
       if (!transforms.length) continue;
       const mesh = newMesh(scene, name, Object.assign(new VertexData(), batch), look);
       instances(mesh, transforms);
-      meshes.push(mesh);
-      drawn.set(material, mesh);
+      out.push(mesh);
+      inMaterial.set(material, mesh);
     }
     const files = findProp(model.id)?.model;
-    if (files) loadPieces(scene, detail === 'low' ? files.low : files.file, drawn, transforms).catch(reportAsyncError);
+    if (files) loadPieces(scene, detail === 'low' ? files.low : files.file, inMaterial, transforms).catch(reportAsyncError);
+    return out;
   }
-  return meshes;
+
+  return {
+    get meshes() { return meshes; },
+    materials: { [Symbol.iterator]: () => paints.values() },
+    set(file) {
+      const added: Mesh[] = [], removed: Mesh[] = [], still = new Set<string>();
+      const put = (key: string, from: readonly unknown[], make: () => Mesh[]) => {
+        still.add(key);
+        const before = drawn.get(key);
+        if (before && before.from.length === from.length && before.from.every((v, i) => v === from[i])) return;
+        const made = make();
+        added.push(...made);
+        removed.push(...(before?.meshes ?? []));
+        drawn.set(key, { from, meshes: made });
+      };
+      for (const road of file?.roads ?? []) {
+        put('road:' + road.id, [road], () => { const mesh = drawRoad(scene, road, paint); return mesh ? [mesh] : []; });
+      }
+      const byKind = new Map<string, MapObject[]>();
+      for (const o of file?.objects ?? []) {
+        const list = byKind.get(o.kind);
+        if (list) list.push(o);
+        else byKind.set(o.kind, [o]);
+      }
+      for (const [id, placed] of byKind) {
+        const model = findModel(id);
+        if (model) put('kind:' + id, [model, ...placed], () => drawKind(model, placed));
+      }
+      for (const [key, { meshes: old }] of drawn) {
+        if (still.has(key)) continue;
+        removed.push(...old);
+        drawn.delete(key);
+      }
+      for (const mesh of removed) mesh.dispose();
+      meshes = [...drawn.values()].flatMap((d) => d.meshes);
+      return { added, removed };
+    },
+  };
 }

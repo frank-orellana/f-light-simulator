@@ -30,7 +30,7 @@ import { Houses, houseMaterial } from './houses';
 import { instances, levelDistance, TILE, type CloseUp } from './tiles';
 import { disposeTrees, inSlices, loadTreeFile, loadTrees, plantTrees, type Planted } from './vegetation';
 import type { TreeBox } from './worldTrees';
-import { drawMapObjects } from './mapObjects';
+import { createMapObjects } from './mapObjects';
 import { buildRunwayOverlay } from './runwayOverlay';
 
 
@@ -322,6 +322,8 @@ export interface Field {
   showRunways(shown: boolean): void;
   /** Shows or hides the flat procedural ground plane (hidden when world terrain tiles cover a basic airport). */
   showFallbackGround(shown: boolean): void;
+  /** Draws these objects and roads in place of the ones on the map, leaving the rest as it is. */
+  setObjects(objects: FieldMap['objects']): void;
   /** Recolours the trees. */
   setSeason(season: Season): void;
   /** Removes the scenery, materials included. */
@@ -406,11 +408,9 @@ export function buildField(
   }
 
   const builtStructures = buildStructures(scene, map.structures, paint, reach, photo);
-  const authored = map.objects ? drawMapObjects(scene, map.objects, scenery, paint) : [];
-  if (authored.length) {
-    builtStructures.all.push(...authored);
-    builtStructures.buildings.push(...authored);
-  }
+  const authored = createMapObjects(scene, scenery, paint);
+  /** What casts shadows: the map's own buildings, and the objects placed on it. */
+  const buildings = () => [...builtStructures.buildings, ...authored.meshes];
   // The trees that cast the scenery's shadows: never drawn by a camera (vegetation.ts Planted.casters).
   const treeCasters: Mesh[] = [], shadowOnly = new Set<AbstractMesh>();
 
@@ -499,16 +499,28 @@ export function buildField(
     } while (performance.now() < until);
     return changed;
   }
-  for (const mesh of meshes) {
-    mesh.freezeWorldMatrix();
-    mesh.receiveShadows = true;
+  const finished = new Set<unknown>();
+  /** Ground and scenery that stands still, ready to be drawn; its materials once each. */
+  function finish(made: readonly Mesh[], casting: ReadonlySet<unknown>) {
+    for (const mesh of made) {
+      mesh.freezeWorldMatrix();
+      mesh.receiveShadows = true;
+      const material = mesh.material as StandardMaterial;
+      if (finished.has(material)) continue;
+      finished.add(material);
+      const strength = PAVED[material?.name ?? ''];
+      if (strength) detailGround(material, scenery, 'paving', strength);
+      receiveShade(material, casting.has(material));
+    }
   }
-  for (const material of new Set(meshes.map((m) => m.material))) {
-    const strength = PAVED[material?.name ?? ''];
-    if (strength) detailGround(material as StandardMaterial, scenery, 'paving', strength);
+  finish(meshes, new Set(builtStructures.buildings.map((m) => m.material)));
+  function setObjects(objects: FieldMap['objects']) {
+    const { added: made } = authored.set(objects);
+    finish(made, new Set(made.map((m) => m.material)));
+    version = ++versions;
+    stale = true;
   }
-  const casting = new Set(builtStructures.buildings.map((m) => m.material));
-  for (const material of new Set(meshes.map((m) => m.material))) receiveShade(material as StandardMaterial, casting.has(material));
+  setObjects(map.objects);
   // Trees, the map's and those from a file (FieldMap.treeFile): planted when the file and
   // the models have loaded (none if they fail: the photo still shows the woods).
   let removed = false;
@@ -543,7 +555,7 @@ export function buildField(
       askCasters();
       return {
         trees: treesShown ? treeCasters.filter((m) => levelDistance(m, x, z) <= treeReach) : [],
-        buildings: buildingsShown ? builtStructures.buildings.filter((m) => levelDistance(m, x, z) <= reach) : [],
+        buildings: buildingsShown ? buildings().filter((m) => levelDistance(m, x, z) <= reach) : [],
       };
     },
     trees,
@@ -579,8 +591,7 @@ export function buildField(
     showBuildings(shown) {
       buildingsShown = shown;
       version = ++versions;
-      const placed = new Set(authored); // objects placed on the map are not its buildings
-      for (const mesh of builtStructures.buildings) if (!placed.has(mesh)) mesh.setEnabled(shown);
+      for (const mesh of builtStructures.buildings) mesh.setEnabled(shown); // not the objects placed on the map
       stale = true;
       lastEye.x = Infinity; // the tiles in reach, at the next update
     },
@@ -594,6 +605,7 @@ export function buildField(
       fallbackGround.setEnabled(shown);
       stale = true;
     },
+    setObjects,
     setSeason(next) {
       season = next;
       for (const forest of forests) forest.show(season);
@@ -603,9 +615,9 @@ export function buildField(
       added.remove();
       removedMesh.remove();
       scene.setDefaultCandidateProviders();
-      const materials = new Set(meshes.map((m) => m.material));
+      const materials = new Set([...meshes.map((m) => m.material), ...authored.materials]);
       for (const m of close?.materials ?? []) materials.add(m);
-      for (const mesh of meshes) mesh.dispose();
+      for (const mesh of [...meshes, ...authored.meshes]) mesh.dispose();
       close?.dispose();
       toCast?.dispose();
       for (const m of materials) m?.dispose(true, true);

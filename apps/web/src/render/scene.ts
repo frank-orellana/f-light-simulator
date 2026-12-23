@@ -337,12 +337,17 @@ export function startRenderer(
     sun.place(map, season);
     placePilot(map);
   }
+  /** Whether two maps are the same place but for the objects and roads on it: another race's, or one moved in the track builder. */
+  function sameButObjects(a: FieldMap, b: FieldMap) {
+    const keys = new Set([...Object.keys(a), ...Object.keys(b)]) as Set<keyof FieldMap>;
+    return [...keys].every((k) => k === 'objects' || a[k] === b[k]);
+  }
   function placePilot(map: FieldMap) {
     if (debugPilot) PILOT.set(debugPilot[0], heightAt(map, debugPilot[0], debugPilot[1]) + 1.7, debugPilot[1]);
     else PILOT.set(...map.pilot);
   }
 
-  // Box-built airplane, rebuilt whenever the aircraft changes.
+  // The aircraft, drawn anew whenever it changes.
   const plane = new TransformNode('plane', scene);
   plane.rotationQuaternion = new Quaternion();
   const dark = paint('dark', 0.1, 0.1, 0.1);
@@ -908,6 +913,12 @@ export function startRenderer(
     prepareModel,
     setMap(map, rebuild = false) {
       if (!rebuild && map === fieldMap) return placePilot(map); // built already, behind the menu or for the last flight
+      if (!rebuild && field && fieldMap && sameButObjects(map, fieldMap)) {
+        warm = false;
+        field.setObjects(map.objects);
+        fieldMap = map;
+        return placePilot(map);
+      }
       warm = false; // its scenery's shaders
       setMap(map);
       applyDebugLayers();
