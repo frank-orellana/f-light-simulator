@@ -821,7 +821,7 @@ export function startRenderer(
     builds.run();
     const sceneryEnd = performance.now();
     sun.update(graphics.shadows, graphics.scenery === 'ultra', shadowCasters, plane.position, sceneryCasters(), (freeCamActive && freeCam ? freeCam : main.camera).globalPosition, raceGround);
-    if (cabin && !freeCamActive && getView() === 'cockpit') cabin.update(state);
+    if (cabin && !freeCamActive && getView() === 'cockpit') cabin.update(state, dt);
     moving?.update(state);
     heli?.update(state);
     // Keep the marker pools out of every camera's mesh scan until a lesson needs them.
