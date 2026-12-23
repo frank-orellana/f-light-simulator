@@ -36,7 +36,7 @@ are now covered by `pnpm desktop:smoke`.
 | Saves | `platform/localProfileStore.ts`, `ui/osd/layout.ts` (`localStorage`), `platform/storage.ts` | Safari clears it after 7 days unvisited, unless kept (persistent storage, asked after a flight; Firefox asks the player); iOS can clear an app's WebView storage; Electron keeps it (smoke test) | Browsers done; the iOS app open |
 | Cached places and tiles | `platform/places.ts`, `render/world*.ts` (Cache API) | Remote places need Electron's content security policy opened; offline only in the desktop app | Open |
 | Saving and opening files | `ui/controllerFile.ts`, `ui/AccountPanel.vue`, `ui/SettingsScreen.vue` | `<a download>` does nothing in Android's WebView; file pickers in the apps, Electron, Quest | Open |
-| Links out | (none yet) | Electron blocks new windows and navigation; the apps need the system browser | Open |
+| Links out | `apps/desktop/main.cjs`, `platform/linksOut.ts` | Electron opens https links in the system browser; the Android app sends links to other sites (clicks and `window.open`) to the phone's browser with Capacitor Browser | Electron and Android done; iOS app to check |
 | Sign-in | `platform/account.ts` | Google refuses embedded WebViews; Electron and the apps need the system browser and a return link; Steam ticket | todo/accounts.md |
 | Electron menu and shortcuts | `apps/desktop/main.cjs` | The default menu's Alt, reload, developer tools, zoom and close shortcuts stay in the packaged game | Open |
 | Graphics preset and layout guess | `platform/device.ts` | Memory only in Chromium; iPads say Macintosh; the Steam Deck has a touch screen; driver blocklists in Electron | Open |

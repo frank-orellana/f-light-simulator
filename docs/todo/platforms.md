@@ -41,9 +41,6 @@ platforms it affects. Sound and full screen on the keyboard are in [Screen and s
 - [ ] Saves in the apps: iOS can clear an app's WebView storage, so keep the profile with
       Capacitor Preferences there (browsers ask for persistent storage after a flight,
       `platform/storage.ts`, done). Profile sync only helps signed-in players. *iOS app.*
-- [ ] Links out (the setup guide, recommended controllers, privacy policy): open them with
-      Capacitor's Browser plugin in the apps. Electron opens https links in the system browser
-      (DONE.md). *Apps.*
 - [ ] The first graphics preset and layout (`guessPreset`, `formFactor`) on: the Steam Deck (a
       touch screen: taken for a tablet with touch sticks?), Electron on weak laptops, iPads (they
       say Macintosh) and the apps. In Electron, read the GPU's state (`app.getGPUFeatureStatus`)
