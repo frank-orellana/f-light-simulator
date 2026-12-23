@@ -161,6 +161,15 @@ test('solids: boxes hold every point of the solid part drawn (nearly, if round),
       for (const c of p) assert.ok(boxes.some((b) => holds(b, c, spare)), `${String(shape.shape)} at ${c.join()}`);
     }
   }
+  // A loft: one box per stretch, tilted with it, whichever way its sections go.
+  const sections = [{ z: -1, y: 1, width: 0.5, height: 0.1 }, { z: 0, width: 0.6, height: 0.1 }, { z: 1, width: 0.6, height: 0.1 }];
+  for (const list of [sections, [...sections].reverse()]) {
+    const chute = parseModel(model([{ id: 'c', shape: 'loft', sections: list, material: 'red', solid: true, at: [0, 2, 0], heading: 0.4 }]));
+    const boxes = solidBoxes(chute);
+    assert.deepEqual(boxes.map((b) => near(b.pitch ?? 0, 0) ? 'flat' : near(b.pitch!, -Math.PI / 4) ? 'down' : 'wrong').sort(), ['down', 'flat']);
+    assert.ok(boxes.every((b) => b.size[1] < 0.11), 'as thin as the chute');
+    for (const { p } of trianglesOf(modelMeshes(chute, 'high'))) for (const c of p) assert.ok(boxes.some((b) => holds(b, c, 1e-6)), c.join());
+  }
   // A bent tube: one box per stretch. A solid group: one box round it all.
   const bent = parseModel(model([{ id: 't', shape: 'tube', radius: 0.05, path: [[0, 0, 0], [0, 1, 0], [1, 1, 0]], material: 'red', solid: true }]));
   assert.deepEqual(solidBoxes(bent).map((b) => b.at), [[0, 0.5, 0], [0.5, 1, 0]]);

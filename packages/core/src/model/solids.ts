@@ -1,8 +1,8 @@
 // A model's collision boxes and size, from its parts. The physics only knows boxes (world.ts):
 // a solid box gives itself, a flat shape or a ball the box around it, an upright round shape two
-// crossed boxes, a tube a box per straight stretch, and a solid group one box (or round shape)
+// crossed boxes, a tube or a loft a box per stretch, and a solid group one box (or round shape)
 // around everything in it. Detail never changes them.
-import { sub, type Vec3 } from '../math.ts';
+import { dot, sub, type Vec3 } from '../math.ts';
 import type { PropBox } from '../props.ts';
 import { anglesOf, applyAxes, axesOf, type Axes } from '../turn.ts';
 import { airfoilOutline, THICKNESS_RATIO } from './airfoil.ts';
@@ -90,6 +90,15 @@ export function solidBoxes(model: { parts: readonly ModelPart[] }): PropBox[] {
           const a = part.path[i], d = sub(b, a), l = Math.hypot(...d);
           const middle = a.map((v, k) => (v + b[k]) / 2) as Vec3;
           out.push(boxIn(frame, middle, [part.radius * 2, part.radius * 2, l], axesOf(Math.atan2(d[0], d[2]), Math.asin(d[1] / l))));
+        });
+      } else if (part.shape === 'loft') {
+        part.sections.slice(1).forEach((s, i) => {
+          // Between two sections: the box around both, tilted with the line through their middles.
+          const [a, b] = s.z > part.sections[i].z ? [part.sections[i], s] : [s, part.sections[i]];
+          const turn = axesOf(0, Math.atan2((b.y ?? 0) - (a.y ?? 0), b.z - a.z));
+          const corners = [a, b].flatMap(({ z, width, height, y = 0 }) => [-0.5, 0.5].map((k): Vec3 => [width / 2, y + k * height, z]));
+          const { min, max } = boundsOf(corners.map((p) => turn.map((axis) => dot(p, axis)) as Vec3));
+          out.push(boxIn(frame, applyAxes(turn, [0, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2]), [max[0] * 2, max[1] - min[1], max[2] - min[2]], turn));
         });
       } else {
         const { min, max } = part.shape === 'group' ? partsBounds(part.parts) : shapeBounds(part);
