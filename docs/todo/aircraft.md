@@ -24,7 +24,6 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
         may fit one later).
       - [ ] Tune the prop wash wobble against the real whoop (an estimate).
       - [ ] Tune ground effect against the real whoop (an estimate).
-      - [ ] The model (packages/core/src/data/models/whoop.json): its canopy cheeks are still blocks.
       - [ ] The model: the props are flat blades in a blur disc when spinning, no motion blur.
 - [ ] Racer 5 follow-ups: tuning against a real 5" blackbox like the whoop's. Crash speeds are
       per quad now (`QuadSpec.crash`); the racer keeps the defaults (6 m/s landing, 7 m/s frame).
