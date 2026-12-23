@@ -5,9 +5,9 @@
 import { computed, ref, shallowRef, watchEffect, type Ref } from 'vue';
 import { controllerKey, describeController, type ControllerInfo } from '@f-light/core/controllerInfo';
 import {
-  AUX_NAMES, CONTROL_NAMES, DigitalSticks, InputArbiter, isNudgePair, LeverNudge, NEUTRAL, rampsLikeKeys, readControls,
-  readRaw, readThrottle,
-  type ControlName, type Controls, type SourceReading, type SwitchSteps,
+  AUX_NAMES, CONTROL_NAMES, DigitalSticks, flownControls, InputArbiter, isNudgePair, LeverNudge, NEUTRAL, rampsLikeKeys,
+  readRaw, readThrottle, resetSteps, setStep,
+  type AuxName, type ControlName, type Controls, type SourceReading, type SwitchSteps,
 } from '@f-light/core/input';
 import { calibrationKey, mappingInMode, type Profile } from '@f-light/core/profile';
 import { track } from '../platform/telemetry';
@@ -123,7 +123,7 @@ export function useGamepad(profile: Ref<Profile>) {
   const nudges = new Map<number, LeverNudge>();
   const boundSets = new Map<number, Set<ControlName>>();
   const readingSlots = new Map<number, { id: string; controls: Controls; bound: Set<ControlName> }>();
-  const source: InputSource = {
+  const source: InputSource & { setSwitch(name: AuxName, value: number): void } = {
     read(dt: number) {
       // Browsers only list a controller after a button or stick moves on the page.
       gamepads.length = 0;
@@ -159,7 +159,7 @@ export function useGamepad(profile: Ref<Profile>) {
           readingSlots.set(g.index, { id: `pad-${g.index}`, controls: NEUTRAL, bound });
         }
         if (!m) continue;
-        const c = readControls(values, m, steps.get(g.index));
+        const c = flownControls(values, m, steps.get(g.index)!);
         const ramp = ramps.get(g.index)!;
         // Only d-pads and pairs of buttons ramp; sticks, wheels and pedals read as they are.
         for (let ai = 0; ai < RAMP_AXES.length; ai++) {
@@ -185,6 +185,18 @@ export function useGamepad(profile: Ref<Profile>) {
         return null;
       }
       return arbiter.read(readings);
+    },
+    /** What buttons put somewhere goes back, as the keys' does: the flaps, a brake, the collective. */
+    reset() {
+      for (const s of steps.values()) resetSteps(s);
+      for (const index of nudges.keys()) nudges.set(index, new LeverNudge());
+    },
+    /** The game moves a switch itself: the buttons that step it go on from there. */
+    setSwitch(name, value) {
+      for (const p of pads.value) {
+        const m = mappingOf(p), s = steps.get(p.index);
+        if (m && s) setStep(s, m, name, value);
+      }
     },
   };
 

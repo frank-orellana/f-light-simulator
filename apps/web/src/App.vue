@@ -11,7 +11,7 @@ import { inUnits, osdClock } from '@f-light/core/instruments';
 import { AUX_CONTROLS, CONTROL_NAMES, controlsByChannel, defaultMenuChannel, NEUTRAL, STANDARD_START, sticksFor, toStick, type AuxName, type ControlName, type Controls, type InputName, type StickMode } from '@f-light/core/input';
 import { isAhead, lookAhead, stepLook, type LookMode } from '@f-light/core/look';
 import type { Quat, Vec3 } from '@f-light/core/math';
-import type { KeyBindings, KeyRates } from '@f-light/core/keys';
+import type { KeyBindings, KeyRates, KeySwitch } from '@f-light/core/keys';
 import { layoutOf } from '@f-light/core/telemetry';
 import {
   AIRCRAFT, createFlightModel, findAircraft, hasFlaps, isFlyable, type AircraftCategory, type AircraftSpec, type AirplaneLook,
@@ -1352,6 +1352,11 @@ const realisticPlane = computed(() => profile.value.flight.mode === 'freeflight'
 const startEngine = computed(() => realisticPlane.value && controls.aux?.engineStop === 1);
 const taxiing = ref(false);
 const parked = computed(() => controls.aux?.parkingBrake === 1);
+/** The game or a button on the screen moves a switch: the keys and the controllers go on from there. */
+function setSwitch(name: KeySwitch, value: number) {
+  keyboard.setSwitch(name, value);
+  padSource.setSwitch(name, value);
+}
 /** New free flights and manual restarts only. Resume and airborne swaps keep their state. */
 function prepareGroundStart() {
   startNumber.value++;
@@ -1359,8 +1364,8 @@ function prepareGroundStart() {
   const realistic = flight.mode === 'freeflight' && flight.realistic === true && session.aircraft.state.onGround;
   checklistOpen.value = realistic && !!flownChecklist.value;
   if (realistic && realisticPlane.value) {
-    keyboard.setSwitch('engineStop', 1);
-    keyboard.setSwitch('parkingBrake', 1);
+    setSwitch('engineStop', 1);
+    setSwitch('parkingBrake', 1);
   }
 }
 const flownDrone = computed(() => !!flown.value && findAircraft(flown.value)?.category === 'drone');
@@ -2505,8 +2510,8 @@ onErrorCaptured((_err, instance) => {
   <output v-else-if="starting && !flying" class="hint" role="status">{{ t.inGame.starting }}</output>
 
   <div v-if="flying && !checklistOpen && realisticPlane" class="start-controls">
-    <button v-if="startEngine" @click="keyboard.setSwitch('engineStop', 0)">{{ t.startEngine }}</button>
-    <button v-if="taxiing || parked" @click="keyboard.setSwitch('parkingBrake', parked ? 0 : 1)">
+    <button v-if="startEngine" @click="setSwitch('engineStop', 0)">{{ t.startEngine }}</button>
+    <button v-if="taxiing || parked" @click="setSwitch('parkingBrake', parked ? 0 : 1)">
       {{ parked ? t.releaseBrake : t.osd.parkingBrake }}
     </button>
   </div>

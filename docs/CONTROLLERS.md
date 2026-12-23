@@ -150,6 +150,9 @@ Planned additions to `Binding` this needs, each optional, so old setups still re
   on two buttons make such a pair: the first in input order steps down, the second up.
 - **One button per position** (built: `Binding.each`): the last pressed sets the switch. Some
   radios send a 3-position switch as buttons with none for the middle: not covered yet.
+- **Before the first press** (built: `flownControls`): in flight a switch on a stepping button says
+  nothing until it is pressed, as the keys do, so the game decides: a drone arms, Easy turns it back
+  over, the governor is the assist level's. A reset starts them again; the flight mode always reads.
 - **Up/down stepping** (built for two buttons: `Binding.step` with `opposite`); a hat axis
   stepping up and down is planned.
 

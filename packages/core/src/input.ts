@@ -702,7 +702,7 @@ export function readSwitch(raw: number[], b: Binding, positions: number): number
 
 /** Switches on buttons that step (Binding.step) or have one per position (Binding.each):
  *  whether each button was down, and where the switch is. */
-export type SwitchSteps = Partial<Record<AuxName, { down: boolean; position: number; back?: boolean; held?: boolean[] }>>;
+export type SwitchSteps = Partial<Record<AuxName, { down: boolean; position: number; back?: boolean; held?: boolean[]; moved?: boolean }>>;
 
 const pressed = (raw: number[], channel: number) => (raw[channel] ?? 0) > 0.5;
 type StepState = NonNullable<SwitchSteps[AuxName]>;
@@ -733,9 +733,37 @@ function readStep(raw: number[], b: Binding, total: number, s: StepState): numbe
     if (down && !s.down) s.position = Math.min(s.position + 1, total - 1);
     if (back && !s.back) s.position = Math.max(s.position - 1, 0);
   } else if (down && !s.down) s.position = (s.position + 1) % total;
+  if ((down && !s.down) || (back && !s.back)) s.moved = true;
   s.down = down;
   s.back = back;
   return Math.min(s.position, total - 1);
+}
+
+/** A switch a button steps, whose place before the first press is only where it was built to start.
+ *  The flight mode counts by its changes alone (FlightSession.assist), so it always reads. */
+const saysNothingYet = (name: AuxName, b: Binding | undefined, steps: SwitchSteps) =>
+  !!b?.step && name !== 'flightMode' && AUX_CONTROLS[name].kind === 'switch' && !steps[name]?.moved;
+
+/**
+ * Controls as flown: a switch on a button that steps it is left out until the button is first pressed, as
+ * the keyboard's are. Off and not said differ: with nothing said a drone arms and turns itself over, and a
+ * helicopter's governor is the assist level's.
+ */
+export function flownControls(raw: number[], m: Mapping, steps: SwitchSteps): Controls {
+  const c = readControls(raw, m, steps);
+  if (c.aux) for (const name of AUX_NAMES) if (saysNothingYet(name, m[name], steps)) delete c.aux[name];
+  return c;
+}
+
+/** The aircraft was put back at its start: what buttons stepped starts again too. The flight mode stays, and
+ *  so does a switch with a button for each position, which a radio may be holding. */
+export function resetSteps(steps: SwitchSteps) {
+  for (const name of AUX_NAMES) if (name !== 'flightMode' && !steps[name]?.held) delete steps[name];
+}
+
+/** The game moves a switch itself (a cold start's parking brake): the button that steps it goes on from there. */
+export function setStep(steps: SwitchSteps, m: Mapping, name: AuxName, position: number) {
+  if (m[name]?.step) steps[name] = { down: true, back: true, position, moved: true }; // down: a button held now is no press
 }
 
 /** steps: kept by the caller between reads, so a stepping switch moves on each press;
