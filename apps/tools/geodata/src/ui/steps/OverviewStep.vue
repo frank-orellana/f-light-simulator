@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Overview: what the current build has, where it is available, and the airport, for reference.
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { t } from '../../i18n/index.ts';
 import { api } from '../api.ts';
 import RaceChip from '../parts/RaceChip.vue';
@@ -49,6 +49,13 @@ function deleteBuild(): void {
 function deleteAll(): void {
   if (!confirm(t.place.confirmDeleteAll(s.value.name))) return;
   act(() => api.deleteEverything(slugOf.value), t.place.allDeleted).then(() => go({ page: 'places' })).catch(console.error);
+}
+/** The name the player sees in the game's list; the slug (folder, links, tracks) stays. */
+const name = ref(s.value.name);
+watch(() => s.value.name, (n) => { name.value = n; });
+const renamable = computed(() => !busy.value && name.value.trim() !== '' && name.value.trim() !== s.value.name && store.build?.status !== 'running' && store.batch?.status !== 'running');
+function rename(): void {
+  if (renamable.value) act(() => api.rename(slugOf.value, name.value.trim()), t.overview.renamed(name.value.trim(), pl.value != null && pl.value.bundledVersion != null)).catch(console.error);
 }
 async function setKind(kind: PlaceKind): Promise<void> {
   await api.saveSettings(slugOf.value, { kind });
@@ -118,6 +125,13 @@ async function setKind(kind: PlaceKind): Promise<void> {
     </div>
     <a v-if="listed" class="btn sm" :class="{ 'is-off': !store.builderUp }" style="margin-top:6px" :href="builderUrl({ map: slugOf })" target="_blank" :data-tip="store.builderUp ? t.overview.newTrackTip : t.overview.builderDownTip">{{ t.overview.newTrack }} ↗</a>
     <button v-else class="btn sm" style="margin-top:6px" disabled :data-tip="t.overview.newTrackNeedsOnline">{{ t.overview.newTrack }}</button>
+
+    <h3 :data-tip="t.overview.nameTip">{{ t.overview.name }}</h3>
+    <form class="row" @submit.prevent="rename">
+      <input v-model="name" type="text" maxlength="100" style="flex:1" :aria-label="t.overview.name" :disabled="busy">
+      <button class="btn sm" type="submit" :disabled="!renamable" :data-tip="t.overview.renameTip">{{ t.overview.rename }}</button>
+    </form>
+    <div class="hint">{{ t.overview.nameHint(slugOf) }}</div>
 
     <h3>{{ t.overview.kind }}</h3>
     <div class="seg2">
