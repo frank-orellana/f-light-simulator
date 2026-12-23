@@ -1,8 +1,9 @@
 // Everything that must hold before a push, at once and in a few lines: lint, every project's types
 // and tests. Says nothing more about what passes; shows what fails.
 //   pnpm check          lint, types and tests
-//   pnpm check --full   also the production build, its brand check, the smoke test (a flight) and
-//                       the render guard's visit (pnpm renders)
+//   pnpm check --full   also the production build, its brand check, the smoke test (a flight), the
+//                       settings and controller setup (pnpm playthrough screen) and the render
+//                       guard's visit (pnpm renders)
 import { spawn } from 'node:child_process';
 import { availableParallelism } from 'node:os';
 import { fileURLToPath } from 'node:url';
@@ -30,6 +31,8 @@ const STEPS = [
 const FULL = [
   ['web: build', 'pnpm --filter @f-light/web build:bundle'],
   ['web: smoke test', 'pnpm --filter @f-light/web smoke:built'],
+  // Every setting, the controller setup and a flight that fails (pnpm playthrough for the rest).
+  ['web: screens', 'node apps/web/e2e/playthrough.ts screen'],
   // GitHub draws in software, too slowly to tell what renders every frame.
   ...(process.env.CI ? [] : [['web: renders', 'node apps/web/e2e/renders.ts']]),
 ];

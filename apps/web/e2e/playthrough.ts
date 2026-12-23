@@ -1,11 +1,14 @@
 // Plays everything the game has with a pretend Xbox controller: each aircraft in free flight, each
 // mission, race and lesson (skipped step by step to its end), with the views, the controller's
 // buttons, a reset, a pause and back. Fails on a page error, a console warning, a screen with no way
-// on, or a value shown as NaN or undefined. It says nothing about how it looks or feels.
+// on, or a value shown as NaN or undefined. Also changes every setting and sets a controller up
+// (screens.ts). It says nothing about how it looks or feels.
 //   pnpm playthrough                    all of it, about a minute and a half
-//   pnpm playthrough lesson             the runs whose name has this: free, mission, race, lesson, an id
+//   pnpm playthrough lesson             the runs whose name has this: free, mission, race, lesson,
+//                                       screen (settings, controller setup, a flight that fails), an id
+// Options: --browser firefox (the screens only: it draws the flights in software, too slowly).
 import { parseArgs } from 'node:util';
-import type { Page } from 'playwright';
+import { firefox, type Page } from 'playwright';
 import { AIRCRAFT, isFlyable } from '@f-light/core/aircraft';
 import { MISSIONS, missionAircraft } from '@f-light/core/mission/missions';
 import { defaultProfile, type Profile } from '@f-light/core/profile';
@@ -13,21 +16,32 @@ import { raceAircraft, TRACKS } from '@f-light/core/race/tracks';
 import { defaultTutorialAircraft, defaultTutorialMap, isTutorialPlayable, TUTORIALS } from '@f-light/core/tutorials';
 import { help } from '../../../scripts/help.ts';
 import { devServer, launch, withoutWorld } from './game.ts';
+import { FAILS_AS, failedFlight, settings, setup } from './screens.ts';
 
 help(import.meta.url);
-const { positionals } = parseArgs({ args: process.argv.slice(2).filter((arg) => arg !== '--'), allowPositionals: true, options: {} });
+const { positionals, values: args } = parseArgs({
+  args: process.argv.slice(2).filter((arg) => arg !== '--'), allowPositionals: true,
+  options: { browser: { type: 'string', default: 'chromium' } },
+});
+if (!['chromium', 'firefox'].includes(args.browser)) throw new Error(`Not a browser this knows: ${args.browser}`);
 
 /** Side by side: more, and a computer draws each too slowly to play. */
 const PAGES = 5;
+/** Known controllers are listed by system: GitHub's Linux would have none for this one. */
+const WINDOWS = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36';
 /** More steps than any lesson has: skipping that never ends is a fault. */
 const MOST_STEPS = 40;
-interface Run { name: string; kind: 'free' | 'mission' | 'race' | 'lesson'; menu: RegExp; flight: Profile['flight'] }
+interface Run { name: string; kind: 'free' | 'mission' | 'race' | 'lesson' | 'screen'; menu: RegExp; flight: Profile['flight'] }
+const SCREENS = { 'screen settings': settings, 'screen controller setup': setup, 'screen failed flight': failedFlight };
+const parked: Profile['flight'] = { aircraft: 'cadet', mode: 'freeflight', map: 'marshfield' };
 const runs: Run[] = [
+  ...Object.keys(SCREENS).map((name): Run => ({ name, kind: 'screen', menu: /Free flight/, flight: parked })),
   ...AIRCRAFT.filter(isFlyable).map((a): Run => ({ name: `free ${a.id}`, kind: 'free', menu: /Free flight/, flight: { aircraft: a.id, mode: 'freeflight', map: 'marshfield' } })),
   ...MISSIONS.map((m): Run => ({ name: `mission ${m.id}`, kind: 'mission', menu: /mission/i, flight: { aircraft: missionAircraft(m)[0]?.id ?? 'cadet', mode: 'mission', map: m.map, track: m.id } })),
   ...TRACKS.map((r): Run => ({ name: `race ${r.id}`, kind: 'race', menu: /against the clock/, flight: { aircraft: raceAircraft(r)[0]?.id ?? 'racer', mode: 'race', map: r.map, track: r.id } })),
   ...TUTORIALS.filter(isTutorialPlayable).map((l): Run => ({ name: `lesson ${l.id}`, kind: 'lesson', menu: /Guided lessons/, flight: { aircraft: defaultTutorialAircraft(l) ?? 'cadet', mode: 'training', map: defaultTutorialMap(l), tutorial: l.id, assist: l.assist } })),
-].filter((r) => !positionals.length || positionals.some((words) => r.name.includes(words)));
+].filter((r) => (args.browser === 'chromium' || r.kind === 'screen')
+  && (!positionals.length || positionals.some((words) => r.name.includes(words))));
 if (!runs.length) throw new Error(`Nothing is called ${positionals.join(', ')}`);
 
 interface Pretend { __axes: number[]; __down: number[] }
@@ -85,17 +99,18 @@ async function skipThrough(page: Page, run: Run) {
 }
 
 const server = await devServer();
-const browser = await launch();
+const browser = args.browser === 'firefox' ? await firefox.launch() : await launch(!!process.env.CI); // GitHub has no GPU
 async function play(run: Run) {
-  const page = await browser.newPage({ viewport: { width: 900, height: 560 }, locale: 'en-US' });
+  const page = await browser.newPage({ viewport: { width: 900, height: 560 }, locale: 'en-US', ...(process.env.CI && { userAgent: WINDOWS }) });
   page.setDefaultTimeout(25_000);
   page.on('pageerror', (err) => note(run, `page error: ${(err.stack ?? err.message).split('\n').slice(0, 3).join(' | ')}`));
   page.on('console', (m) => {
+    if (run.name === 'screen failed flight' && m.text().includes(FAILS_AS)) return;
     // The world's tiles are left out (withoutWorld), and the graphics driver has its own remarks.
-    if (['error', 'warning'].includes(m.type()) && !/404|Failed to load resource|GPU stall|GL Driver/.test(m.text())) note(run, `${m.type()}: ${m.text().slice(0, 260)}`);
+    if (['error', 'warning'].includes(m.type()) && !/404|Failed to load resource|GPU stall|GL Driver|JavaScript Warning: "(WebGL|WEBGL)/.test(m.text())) note(run, `${m.type()}: ${m.text().slice(0, 260)}`);
   });
   await page.addInitScript(pretend);
-  await page.addInitScript((text) => { localStorage.setItem('f-light.profile', text); },
+  await page.addInitScript((text) => { if (!localStorage.getItem('f-light.profile')) localStorage.setItem('f-light.profile', text); },
     JSON.stringify({ ...defaultProfile(), updatedAt: 1, showWelcome: false, flight: run.flight }));
   await withoutWorld(page, server.url);
   try {
@@ -103,6 +118,10 @@ async function play(run: Run) {
     const start = page.locator('button.fly').first();
     await page.locator('button.fly, button').filter({ visible: true }).first().waitFor();
     await page.waitForTimeout(800);
+    if (run.kind === 'screen') {
+      await SCREENS[run.name as keyof typeof SCREENS](page, (text) => note(run, text));
+      return;
+    }
     if (!await start.isVisible()) await page.locator('button').filter({ hasText: run.menu, visible: true }).first().click();
     await start.click();
     await page.locator('button.fly').waitFor({ state: 'detached' });
@@ -117,9 +136,10 @@ async function play(run: Run) {
       .catch(async () => note(run, `paused with no way back: ${await words(page)}`));
   } catch (err) {
     note(run, `stuck: ${String(err).split('\n')[0]}: ${await words(page).catch(() => 'the page is gone')}`);
+  } finally {
+    await page.close();
+    console.log(`${[...problems.values()].some((names) => names.has(run.name)) ? 'FAIL' : 'ok  '} ${run.name}`);
   }
-  await page.close();
-  console.log(`${[...problems.values()].some((names) => names.has(run.name)) ? 'FAIL' : 'ok  '} ${run.name}`);
 }
 
 const queue = [...runs];
