@@ -11,7 +11,7 @@ import {
   removeItems, removeSlot, removeStep, reverseStep, twoWayStep, setWaypoints, setSettings, updateGate, updateObject, updateSlot, type GatePatch, type ItemRef, type TrackSettings,
 } from '@f-light/core/editor/edits';
 import { History } from '@f-light/core/editor/history';
-import { standingLevels } from '@f-light/core/editor/levels';
+import { surfacesOf, type Surfaces } from '@f-light/core/editor/levels';
 import { testFromSlot, testFromStep, testTrackHash } from '@f-light/core/editor/testRun';
 import { trackToJson } from '@f-light/core/editor/trackJson';
 import type { GateKind, GateSide } from '@f-light/core/gates';
@@ -483,8 +483,11 @@ function duplicate() {
     const o = object.value!;
     const scale = typeof o.scale === 'object' ? o.scale[0] : o.scale ?? 1;
     const step = (findProp(o.kind)?.footprint?.width ?? 2) * scale + 0.5;
-    const res = duplicateObject(track.value, sel.id, [Math.cos(o.heading) * step, 0, -Math.sin(o.heading) * step]);
-    finishObject(res, permanent(sel.id));
+    // Copied where it is, then moved beside: over a slope it follows it.
+    const res = duplicateObject(track.value, sel.id, [0, 0, 0]);
+    const beside: Vec3 = [Math.cos(o.heading) * step, 0, -Math.sin(o.heading) * step];
+    const moved = moveItems(res.track, [{ type: 'object', id: res.id }], beside, 0, [0, 0, 0], surfaces([sel.id]));
+    finishObject({ track: moved, id: res.id }, permanent(sel.id));
   } else if (sel.type === 'gate') {
     const g = gate.value!;
     // Beside it, a gate's width and a bit to its right.
@@ -538,11 +541,31 @@ function toGround() {
   if (!g || !viewport) return;
   edit(updateGate(track.value, g.id, { position: [g.position[0], viewport.groundAt(g.position[0], g.position[2]), g.position[2]] }));
 }
+/** What things stand on, but for the objects being moved: kept while neither changes, as a drag asks each time. */
+let known: { map: FieldMap; scenery: RaceTrack['scenery']; except: string; surfaces: Surfaces } | undefined;
+function surfaces(except: string[], scenery = track.value.scenery): Surfaces | undefined {
+  if (!map || map.id !== track.value.map) return undefined;
+  const key = except.join(' ');
+  if (known?.map !== map || known.scenery !== scenery || known.except !== key) {
+    known = { map, scenery, except: key, surfaces: surfacesOf(map, scenery, except) };
+  }
+  return known.surfaces;
+}
+const objectIds = (list: readonly Selection[]) => list.filter((s) => s.type === 'object').map((s) => s.id);
+/** Moves the picked gate or object along an axis to v; across, it follows what it stands on. */
+function moveAxis(axis: 0 | 1 | 2, v: number) {
+  const item = gate.value ?? object.value;
+  const sel = selection.value;
+  if (!item || !sel) return;
+  const delta: Vec3 = [0, 0, 0];
+  delta[axis] = v - item.position[axis];
+  edit(moveItems(track.value, movable([sel]), delta, 0, [0, 0, 0], surfaces(objectIds([sel]))));
+}
 /** What the picked gate or object can stand on where it is: the ground, then the decks and roofs over it. */
 const levels = computed(() => {
   const item = gate.value ?? object.value;
   if (!item || !map || map.id !== track.value.map) return [];
-  return standingLevels(map, track.value.scenery, item.position[0], item.position[2], object.value?.id);
+  return surfaces(object.value ? [object.value.id] : [])!.levels(item.position[0], item.position[2]);
 });
 /** The one it stands on; -1: none, it is in the air or below. */
 const levelIndex = computed(() => levels.value.findIndex((y) => Math.abs(y - (gate.value ?? object.value)!.position[1]) < 0.01));
@@ -569,10 +592,7 @@ function setGate(patch: GatePatch) {
 }
 function setGateAxis(axis: 0 | 1 | 2, e: Event) {
   const v = numberOf(e);
-  if (v === undefined || !gate.value) return;
-  const position: Vec3 = [...gate.value.position];
-  position[axis] = v;
-  setGate({ position });
+  if (v !== undefined) moveAxis(axis, v);
 }
 function setGateAngle(key: 'heading' | 'pitch' | 'roll', e: Event) {
   const v = numberOf(e);
@@ -652,10 +672,12 @@ function objectToGround() {
 }
 function setObjectAxis(axis: 0 | 1 | 2, e: Event) {
   const v = numberOf(e);
-  if (v === undefined || !object.value) return;
-  const position: Vec3 = [...object.value.position];
-  position[axis] = v;
-  setObject({ position });
+  if (v !== undefined) moveAxis(axis, v);
+}
+/** Laid on what it stands on, or upright. */
+function layObject(slope: boolean) {
+  const o = object.value;
+  if (o) setObject(slope ? surfaces([o.id])?.tiltAt(o.position, o.heading) ?? {} : { pitch: 0, roll: 0 });
 }
 /** Kinds that stretch have a scale for each axis; the others one for all three. */
 const stretches = computed(() => !!object.value && !!findProp(object.value.kind)?.stretch);
@@ -715,24 +737,15 @@ function onDrag(sel: Selection, position: Vec3, heading: number, done: boolean) 
     } catch {
       return; // the lines stay at the last shape that works
     }
-  } else if ((group.length || sel.type === 'object') && viewport) {
+  } else if ((group.length || sel.type !== 'slot') && viewport) {
     // Several picked: they follow the dragged one, turning about it as it turns.
     const from = itemIn(base, sel);
     if (!from) return;
     const at: Vec3 = sel.type !== 'slot' ? from.position : [from.position[0], viewport.groundAt(from.position[0], from.position[2]), from.position[2]];
     const [x, , z] = snap.value ? snapToGrid(position, GRID) : position;
     const dy = sel.type !== 'slot' ? position[1] - at[1] : 0;
-    next = moveItems(base, movable([sel, ...group]), [x - at[0], Math.abs(dy) < 1e-6 ? 0 : dy, z - at[2]], heading - from.heading, at, viewport.groundAt);
-  } else if (sel.type === 'gate') {
-    const g = base.gates.find((x) => x.id === sel.id);
-    if (!g || !viewport) return;
-    // A gate standing on the ground stays on it as it moves.
-    const grounded = Math.abs(g.position[1] - viewport.groundAt(g.position[0], g.position[2])) < 0.05
-      && Math.abs(position[1] - g.position[1]) < 1e-6;
-    const y = grounded ? viewport.groundAt(position[0], position[2]) : position[1];
-    const [x, , z] = snap.value ? snapToGrid(position, GRID) : position;
-    const ground = grounded ? viewport.groundAt(x, z) : y;
-    next = updateGate(base, sel.id, { position: [round(x, 3), round(ground, 3), round(z, 3)], heading });
+    next = moveItems(base, movable([sel, ...group]), [x - at[0], Math.abs(dy) < 1e-6 ? 0 : dy, z - at[2]], heading - from.heading, at,
+      surfaces(objectIds([sel, ...group]), base.scenery));
   } else {
     const [x, , z] = snap.value ? snapToGrid(position, GRID) : position;
     next = updateSlot(base, sel.id, { position: [round(x, 3), 0, round(z, 3)], heading });
@@ -1165,6 +1178,8 @@ onBeforeUnmount(() => {
         </label>
         <div class="buttons">
           <button :title="tb.props.groundTip" @click="objectToGround">{{ tb.toGround }}</button>
+          <button :title="tb.props.layTip" @click="layObject(true)">{{ tb.props.lay }}</button>
+          <button v-if="object.pitch || object.roll" :title="tb.props.uprightTip" @click="layObject(false)">{{ tb.props.upright }}</button>
           <button :title="tb.props.moveTip" @click="moveObjectHere">{{ tb.props.move }}</button>
           <button :title="tb.tips.focus" @click="focusSelection">{{ tb.focus }} (F)</button>
           <button :title="tb.props.duplicateTip" @click="duplicate">{{ tb.duplicate }}</button>
