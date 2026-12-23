@@ -32,7 +32,9 @@ if something is missing and will be wanted again, add an option here rather than
 | Know how long the start menu and the start of a flight take | `pnpm bench --menu`; `--against main~3` compares |
 | Find what makes it slow | `pnpm prof flight`: the functions, garbage, textures and meshes of one scene |
 | Know what the flight step allocates, per aircraft | `pnpm alloc` (`--aircraft whoop`, `--wind gusty`, `--field`, `--max 64` to fail above it): bytes and µs per step in Node; opt-in, too noisy for CI |
-| Measure on a phone or headset | `pnpm bench --serve`, then `pnpm bench --results` |
+| Measure on a phone, a headset or another computer | `pnpm bench --serve`, then `pnpm bench --results` |
+| Compare with what any copy measured before, by commit | `pnpm bench --history --device s21` (PERFORMANCE.md, "Where results are kept") |
+| See which benchmark servers run, and what commit they serve | `pnpm bench --servers` |
 | See what players and testers get: frame rates, aircraft loading, errors, controllers | `pnpm stats`; `--remote` for production |
 | Open owner reports | `pnpm --filter controller dev` → Telemetry. Leave the token blank for local dev writes. For a remote API use HTTPS and the server's admin token. The token stays in the tab's form until you leave the report page. |
 | Copy the production database here | `pnpm db:pull` (`--local`: the local `wrangler dev` one) |
@@ -185,7 +187,8 @@ A clean checkout omits generated tiles. These numbers describe this checkout onl
 
 `bench`, `shot`, `prof` and `preview:smoke` need Playwright's Chromium, once:
 `pnpm --filter @f-light/web exec playwright install chromium` (`pnpm bootstrap` does it). Their
-pictures and numbers go to `apps/web/.perf` (not in git). More on them: PERFORMANCE.md.
+pictures and numbers go to `apps/web/.perf` (not in git); what devices measured, to
+`~/.f-light-sim/perf`, shared by the repo's copies. More on them: PERFORMANCE.md.
 The smoke test also takes `--browser firefox` or `--browser webkit` after a
 `playwright install firefox` or `webkit`, as GitHub does on pull requests and pushes to main.
 

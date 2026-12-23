@@ -6,7 +6,7 @@ import { chromium, type Browser, type Page } from 'playwright';
 import { createServer } from 'vite';
 
 export const root = fileURLToPath(new URL('..', import.meta.url));
-/** Measurements and pictures; not in git. */
+/** This copy's pictures, builds and profiles; not in git. What devices measured is shared: perfStore.ts. */
 export const perf = join(root, '.perf');
 const LOAD_MS = 120_000;
 

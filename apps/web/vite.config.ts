@@ -1,30 +1,16 @@
 import { deliveryPlan, readSource, writeContent } from '../tools/delivery.ts';
 import { join, resolve } from 'node:path';
-import { execSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
-import { appendFileSync, createReadStream, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createReadStream, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath, URL } from 'node:url';
 import { defineConfig, loadEnv, type Connect, type Plugin } from 'vite';
 import vue from '@vitejs/plugin-vue';
+import { currentVersion } from './version.ts';
+import { saveHitches, saveResult } from './e2e/perfStore.ts';
 import { placesDevPath } from './placesProxy.ts';
 import { contentSecurityPolicy, headersFile, hostedHeaders, readHeadersFile } from './securityHeaders.ts';
 
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
-const { version: release } = JSON.parse(readFileSync(new URL('package.json', import.meta.url), 'utf8'));
-// The version in reports, so a report says which code a device ran: the release, the commit,
-// and with changes not committed, .dirty and a fingerprint of them. A build is stamped once;
-// the dev server stamps each page as it loads (devVersion), so hot edits show too.
-const git = (args: string) => execSync(`git ${args}`, { cwd: repoRoot, encoding: 'utf8' }).trim();
-function currentVersion() {
-  try {
-    if (!git('status --porcelain')) return `${release}+${git('rev-parse --short HEAD')}`;
-    const changes = createHash('sha1').update(git('diff HEAD')).digest('hex').slice(0, 6);
-    return `${release}+${git('rev-parse --short HEAD')}.dirty.${changes}`;
-  } catch {
-    return release; // no git: the release alone
-  }
-}
 
 /** Dev only: the tree set to compare the game's with (src/dev/treeSet.ts), from the shared data folder. */
 const treeSet = (): Plugin => ({
@@ -85,8 +71,8 @@ const renderReload = (): Plugin => {
 };
 
 /**
- * Dev and bench builds only: keeps what devices measured (src/dev/sendPerf.ts) in .perf, not in
- * git: each benchmark in a file, the long frames as lines of hitches.jsonl.
+ * Dev and bench builds only: keeps what devices measured (src/dev/sendPerf.ts) in the user's
+ * folder that every copy of the repo shares (e2e/perfStore.ts).
  */
 const devPerf = (): Plugin => {
   const take: Connect.NextHandleFunction = (req, res, next) => {
@@ -102,12 +88,8 @@ const devPerf = (): Plugin => {
     req.on('end', () => {
       try {
         const data = JSON.parse(body);
-        const dir = fileURLToPath(new URL('.perf', import.meta.url)), now = new Date().toISOString();
-        mkdirSync(dir, { recursive: true });
-        if (data.kind === 'bench') {
-          const name = `${now.slice(0, 19)} ${data.name} ${data.browser} ${data.screen} ${data.preset}`.replace(/[^\w-]+/g, '-');
-          writeFileSync(`${dir}/${name}.json`, `${JSON.stringify(data, null, 1)}\n`);
-        } else if (data.kind === 'hitches') appendFileSync(`${dir}/hitches.jsonl`, `${JSON.stringify({ received: now, ...data })}\n`);
+        if (data.kind === 'bench') saveResult(data);
+        else if (data.kind === 'hitches') saveHitches(data);
         else throw new Error('kind');
         res.statusCode = 204;
       } catch {

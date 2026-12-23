@@ -9,26 +9,32 @@
 //   pnpm bench --menu             how long the aircraft take to show in the start menu, and the
 //                                 flight to start; with --against, before and after
 //   pnpm bench --serve            serves the build on the LAN, for a phone or a headset
-//   pnpm bench --results          shows what devices measured, and their stutters; --device s21: of
-//                                 one; --details: also loading, and the long frames
+//   pnpm bench --results          shows what devices measured last, by any copy of the repo on this
+//                                 computer, and their stutters; --device s21: of one;
+//                                 --details: also loading, and the long frames
+//   pnpm bench --history          a line for each run kept, with its commit, to compare changes;
+//                                 --device, --preset, --only (scenes), --commit 6b492e5f
+//   pnpm bench --servers          the benchmark servers running now, and the commit each serves
 // Options: --preset low,medium,high (all; with --against: high), --aircraft tourer,
 // --throttle 4 (the CPU slowed this many times, nearer to a phone), --runs 3 (--against: of each),
 // --only flight,ground (scenes), --season summer (a lower sun, longer shadows: winter),
 // --size 360x594, --software (drawn by the processor: work then shows what the pixels cost,
 // as on a phone with a slow GPU; not checked against the baseline).
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { hostname, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import type { Browser, Page } from 'playwright';
 import { preview } from 'vite';
 import type { BenchReport, BenchResult } from '../src/dev/bench.ts';
+import { currentVersion } from '../version.ts';
 import { help } from '../../../scripts/help.ts';
 import { measureMenu, type MenuTimes } from './benchMenu.ts';
-import { showResults } from './benchResults.ts';
+import { showHistory, showResults, showServers } from './benchResults.ts';
 import { launch, openGame, perf, root } from './game.ts';
+import { announce, removeOldBuilds, saveResult } from './perfStore.ts';
 import { line, median } from './table.ts';
 
 help(import.meta.url);
@@ -36,7 +42,8 @@ help(import.meta.url);
 const { values: args } = parseArgs({
   args: process.argv.slice(2).filter((arg) => arg !== '--'), // pnpm passes its own -- on
   options: {
-    save: { type: 'boolean' }, menu: { type: 'boolean' }, serve: { type: 'boolean' }, results: { type: 'boolean' }, against: { type: 'string' },
+    save: { type: 'boolean' }, menu: { type: 'boolean' }, serve: { type: 'boolean' }, results: { type: 'boolean' },
+    history: { type: 'boolean' }, servers: { type: 'boolean' }, commit: { type: 'string' }, against: { type: 'string' },
     preset: { type: 'string' }, aircraft: { type: 'string', default: 'tourer' }, only: { type: 'string' }, season: { type: 'string', default: 'summer' },
     size: { type: 'string', default: '1600x900' }, software: { type: 'boolean' }, device: { type: 'string' }, details: { type: 'boolean' },
     throttle: { type: 'string', default: '4' }, runs: { type: 'string', default: '3' },
@@ -55,10 +62,14 @@ type Baseline = Record<string, Record<string, Record<Gated, number>>>;
 /** pnpm and npx are scripts on Windows: they need a shell, so nothing here comes from outside but the ref, checked first. */
 const run = (cwd: string, command: string) => execFileSync(command, { cwd, shell: true, stdio: ['ignore', 'ignore', 'inherit'] });
 
+const builds = join(perf, 'builds');
+const made: string[] = [];
 function build(web: string, name: string) {
-  const outDir = join(perf, 'builds', name);
+  // Its process in the name: other runs here leave it alone, and the next one after it deletes it.
+  const outDir = join(builds, `${name}-${process.pid}`);
   console.log(`Building ${name}…`);
   run(web, `pnpm exec vite build --mode bench --logLevel error --emptyOutDir --outDir "${outDir}"`);
+  made.push(outDir);
   return outDir;
 }
 
@@ -80,20 +91,6 @@ function buildRef(ref: string) {
 function removeTree(tree: string) {
   rmSync(tree, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); // links are removed, not followed
   execFileSync('git', ['worktree', 'prune'], { cwd: repo });
-}
-
-/** The builds of servers (--serve) that have stopped. */
-function removeOldServed() {
-  const builds = join(perf, 'builds');
-  for (const name of existsSync(builds) ? readdirSync(builds) : []) {
-    const pid = Number(/^serve-(\d+)$/.exec(name)?.[1]);
-    if (!pid) continue;
-    try {
-      process.kill(pid, 0); // only asks if it runs
-    } catch {
-      rmSync(join(builds, name), { recursive: true, force: true });
-    }
-  }
 }
 
 /** On this port, or the next free one: another may be serving to a device. */
@@ -182,6 +179,13 @@ function checkBaseline(reports: Reports) {
   return worse;
 }
 
+/** The usual run, for the other copies to compare theirs with (--history); not one with options of its own. */
+function keep(reports: Reports) {
+  if (args.software || args.size !== '1600x900' || args.throttle !== '4' || args.aircraft !== 'tourer' || args.season !== 'summer') return;
+  const session = new Date().toISOString().slice(0, 19);
+  for (const report of Object.values(reports)) saveResult({ ...report, session, name: hostname(), screen: 'bench' });
+}
+
 function saveBaseline(reports: Reports) {
   const baseline: Baseline = existsSync(baselineFile) ? JSON.parse(readFileSync(baselineFile, 'utf8')) : {};
   for (const [preset, { scenes }] of Object.entries(reports)) {
@@ -247,8 +251,13 @@ async function menu(browser: Browser, urls: Record<string, string>, presets: str
   }
 }
 
-if (args.results) {
-  showResults(args.device, !!args.details);
+if (args.servers) {
+  if (!showServers()) console.log('No benchmark server is running: pnpm bench --serve');
+  process.exit();
+}
+if (args.history || args.results) {
+  if (args.history) showHistory({ device: args.device, commit: args.commit, presets: args.preset?.split(','), scenes: args.only?.split(',') });
+  else showResults(args.device, !!args.details, args.commit);
   process.exit();
 }
 
@@ -257,15 +266,18 @@ const servers: { close(): Promise<void> }[] = [];
 let browser: Browser | undefined;
 let failed = false;
 try {
+  removeOldBuilds(builds);
   const refBuild = args.against ? buildRef(args.against) : undefined;
-  // A build of its own to serve: a later one must not change what a device is loading.
-  if (args.serve) removeOldServed();
-  const here = build(root, args.serve ? `serve-${process.pid}` : 'here');
+  const version = currentVersion(); // as the build stamps it
+  const here = build(root, args.serve ? 'serve' : 'here');
   const { url, server } = await serve(here, 4318, args.serve ? '0.0.0.0' : undefined);
   servers.push(server);
   if (args.serve) {
     console.log('\nOpen this in the device\'s browser (same Wi-Fi) and tap Start:\n');
-    for (const lan of server.resolvedUrls?.network ?? []) console.log(`    ${lan}b`);
+    const urls = (server.resolvedUrls?.network ?? []).map((lan) => `${lan}b`);
+    for (const lan of urls) console.log(`    ${lan}`);
+    announce(urls, version);
+    showServers();
     console.log('\nIt says when it is done; then: pnpm bench --results. Ctrl+C stops this.');
     await new Promise(() => {});
   }
@@ -279,6 +291,7 @@ try {
     for (const preset of presets) showTimes(reports[preset] = await measure(browser, url, preset, join(perf, 'shots', 'last')));
     mkdirSync(perf, { recursive: true });
     writeFileSync(join(perf, 'last.json'), `${JSON.stringify(reports, null, 1)}\n`);
+    keep(reports);
     console.log('');
     if (args.save) saveBaseline(reports);
     else if (!args.software && args.size === '1600x900') failed = checkBaseline(reports);
@@ -289,5 +302,6 @@ try {
 } finally {
   await browser?.close();
   for (const server of servers) await server.close();
+  for (const outDir of made) rmSync(outDir, { recursive: true, force: true });
 }
 process.exit(failed ? 1 : 0);

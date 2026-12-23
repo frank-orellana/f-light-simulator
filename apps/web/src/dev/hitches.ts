@@ -1,6 +1,6 @@
 // Dev only: frames that took much longer than the ones round them, with what the script did in
 // them and what was built or loaded meanwhile, so a stutter felt on a phone or a headset can be
-// looked up after: the dev server adds them to apps/web/.perf/hitches.jsonl.
+// looked up after: the dev server keeps them (e2e/perfStore.ts).
 import { reportAsyncError } from '../platform/errors';
 import { browserSummary } from '../platform/telemetry';
 import type { Renderer, View } from '../render/scene';

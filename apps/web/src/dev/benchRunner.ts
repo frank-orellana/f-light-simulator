@@ -116,7 +116,9 @@ export function startRunner() {
     el.addEventListener('click', () => { go(resume).catch(reportAsyncError); });
     return el;
   };
-  card.append(about, which, label, ...unfinished ? [button(t.bench.resume, true)] : [], button(t.bench.start, false));
+  // Which code it is: several builds may be served at once.
+  const version = element('small', 'opacity:0.7', __APP_VERSION__);
+  card.append(about, which, version, label, ...unfinished ? [button(t.bench.resume, true)] : [], button(t.bench.start, false));
   const status = element('div', 'position:fixed;inset:auto 0 0 0;z-index:3;padding:6px 10px;background:#000c;font-size:14px;pointer-events:none');
   status.hidden = true;
   document.body.append(card, status);
@@ -186,7 +188,7 @@ export function startRunner() {
       }
       const { report, error } = await runOne(run, runs.indexOf(run));
       waiting.push({
-        ...(report ?? { kind: 'bench', preset: run.preset, error }),
+        ...(report ?? { kind: 'bench', version: __APP_VERSION__, preset: run.preset, error }),
         session: session.id, name: session.name, screen: run.screen, refresh, awake: awake.on(),
       });
       await send();

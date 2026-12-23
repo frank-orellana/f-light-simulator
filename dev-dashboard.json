@@ -223,7 +223,7 @@
     },
     "bench": {
       "summary": "Runs headless Playwright performance benchmarks and compares draw calls, triangles, shadows, and texture memory against baseline.",
-      "details": "Saves reports and comparison screenshots into apps/web/.perf. Requires Playwright Chromium.",
+      "details": "Saves reports and comparison screenshots into apps/web/.perf, and what devices and the usual run measured into ~/.f-light-sim/perf, shared by every copy of the repo. Requires Playwright Chromium.",
       "category": "perf",
       "runnable": true,
       "supportsArgs": true,
@@ -247,11 +247,24 @@
         },
         {
           "name": "--results",
-          "description": "Prints results collected from devices (use with --device <name> or --details)."
+          "description": "Prints what each device measured last, in any copy of the repo, and its commit (use with --device <name>, --commit <sha> or --details)."
+        },
+        {
+          "name": "--history",
+          "description": "Prints a line for each run kept, with its commit and copy, to compare changes (use with --device, --preset, --only or --commit)."
+        },
+        {
+          "name": "--servers",
+          "description": "Lists the benchmark servers running now in any copy, and the commit each serves."
+        },
+        {
+          "name": "--commit <sha>",
+          "description": "With --results or --history: only runs of this commit.",
+          "example": "--commit 6b492e5f"
         },
         {
           "name": "--device <name>",
-          "description": "With --results: only this device's results.",
+          "description": "With --results or --history: only this device's results.",
           "example": "--device s21"
         },
         {
@@ -297,7 +310,8 @@
           "description": "Forces software WebGL rendering to measure pixel/shader cost."
         }
       ],
-      "examples": ["", "--menu", "--against main~3", "--only flight,ground --preset high", "--results --details"]
+      "examples": ["", "--menu", "--against main~3", "--only flight,ground --preset high", "--results --details",
+        "--history --device s21 --preset high"]
     },
     "renders": {
       "summary": "Visits the game's screens and the controller app with pretend controllers, and fails if a part of the interface renders every frame when it should rest.",

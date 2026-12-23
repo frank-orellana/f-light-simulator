@@ -1,31 +1,85 @@
-// What phones and headsets measured (pnpm bench --results; src/dev/benchRunner.ts sends it,
-// vite.config.ts keeps it in .perf): the latest time each device was measured.
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+// What phones, headsets and other computers measured (src/dev/benchRunner.ts sends it, perfStore.ts
+// keeps it for every copy of the repo): the latest time of each (pnpm bench --results), or a line for
+// each run kept (--history).
+import { existsSync, readFileSync } from 'node:fs';
 import type { BenchReport } from '../src/dev/bench.ts';
-import { perf } from './game.ts';
+import { describeVersion, hitchesFile, perfDir, readResults, servers, type From } from './perfStore.ts';
 import { line, median } from './table.ts';
 
-/** A preset, as benchRunner.ts sends it; error in place of the report if it failed. */
-type Sent = BenchReport & { session?: string; name: string; screen: 'full' | 'window'; refresh: number; awake: boolean; error?: string };
+/** A preset, as benchRunner.ts sends it; error in place of the report if it failed. screen bench: pnpm bench on a computer. */
+type Sent = BenchReport & { session?: string; name: string; screen: 'full' | 'window' | 'bench'; refresh: number; awake: boolean; error?: string; from?: From };
+const SCREENS = { full: 'Full screen', window: 'Window', bench: 'pnpm bench, CPU 4× slower' };
+
+const whoIs = (one: Sent) => one.name || `${one.browser}, ${one.gpu}, ${one.device?.screen.join('×')}`;
+const matches = (one: Sent, device?: string, commit?: string) =>
+  (!device || `${whoIs(one)} ${one.browser}`.toLowerCase().includes(device.toLowerCase())) && (!commit || sameCommit(one.version, commit));
+/** Either may be the shorter. */
+function sameCommit(version: string | undefined, commit: string) {
+  const { sha } = describeVersion(version);
+  return sha.startsWith(commit) || commit.startsWith(sha);
+}
+/** Measured in full screen, but the browser kept its bars: fewer pixels than the player gets, so it looks faster. */
+const notWhole = (one: Sent) => one.screen === 'full' && !!one.device
+  && one.device.window[0] * one.device.window[1] < 0.9 * one.device.screen[0] * one.device.screen[1];
+function versionText(version?: string, from?: From) {
+  const { sha, dirty, age, subject } = describeVersion(version);
+  return `${sha}${dirty ? ' with changes not committed' : ''} (${age})${subject ? ` "${subject}"` : ''}${from ? `, from ${from.copy}${from.branch ? ` on ${from.branch}` : ''}` : ''}`;
+}
+
+/** The benchmark servers of every copy: which commit each serves, so a device opens the right one. */
+export function showServers() {
+  const all = servers();
+  if (all.length) console.log('\nBenchmark servers running now:');
+  for (const one of all) console.log(`  ${one.urls[0] ?? '?'}  since ${one.since.slice(0, 16).replace('T', ' ')} UTC, process ${one.pid}\n    ${versionText(one.version, one.from)}`);
+  return all.length;
+}
+
+export interface Which { device?: string; commit?: string; presets?: string[]; scenes?: string[] }
+/** A line for each run kept, oldest first, so a change can be compared with what others measured. */
+export function showHistory({ device, commit, presets, scenes }: Which) {
+  const groups = new Map<string, string[]>();
+  let bars = false;
+  for (const one of readResults<Sent>()) {
+    if (!matches(one, device, commit) || (presets && !presets.includes(one.preset))) continue;
+    const { sha, dirty, age } = describeVersion(one.version);
+    const chosen = Object.entries(one.scenes ?? {}).filter(([name]) => !scenes || scenes.includes(name));
+    if (!chosen.length && !one.error) continue;
+    const worst = chosen.reduce((a, b) => (b && (!a || b[1].fps < a[1].fps) ? b : a), chosen[0]);
+    const all = (of: (r: BenchReport['scenes'][string]) => number) => median(chosen.map(([, r]) => of(r)));
+    bars ||= notWhole(one);
+    const cells = one.error ? [`FAILED: ${one.error}`] : [
+      `${one.width}×${one.height}${notWhole(one) ? '!' : ''}`, chosen.length, all((r) => r.fps), worst[1].fps, worst[0], all((r) => r.work?.all ?? 0), all((r) => r.draws), all((r) => r.triangles)];
+    const key = `${whoIs(one)}, ${SCREENS[one.screen] ?? one.screen}, ${one.preset}`;
+    groups.set(key, [...groups.get(key) ?? [],
+      `  ${(one.session ?? '').slice(0, 16).replace('T', ' ')}  ${(sha + (dirty ? '*' : '')).padEnd(10)}${line(['', ...cells]).slice(16)}   ${one.from?.copy ?? '?'}, ${age}`]);
+  }
+  if (!groups.size) console.log('No such run is kept.');
+  for (const [key, rows] of [...groups].sort(([a], [b]) => a.localeCompare(b))) {
+    console.log(`\n# ${key}\n  ${'measured (UTC)'.padEnd(18)}${'commit'.padEnd(10)}${line(['', 'pixels', 'scenes', 'fps', 'worst', 'in', 'work', 'draws', 'k tris']).slice(16)}   by`);
+    for (const row of rows) console.log(row);
+  }
+  console.log('\nfps, work, draws and k tris: the middle scene; compare runs of the same scenes and pixels (--only woods). *: with changes not committed.');
+  if (bars) console.log('!: the browser kept its bars, so it drew less than the whole screen and looks faster than it is.');
+}
+
 
 /** device: only those whose name or browser has this in it. details: what to look into a problem with. */
-export function showResults(device: string | undefined, details: boolean) {
-  const files = existsSync(perf) ? readdirSync(perf).filter((name) => /^\d{4}-.*\.json$/.test(name)).sort() : [];
-  const sent = files.map((file) => JSON.parse(readFileSync(join(perf, file), 'utf8')) as Sent);
-  const old = sent.filter((one) => !one.session).length;
+export function showResults(device: string | undefined, details: boolean, commit?: string) {
   const sessions = new Map<string, Sent[]>();
-  for (const one of sent) if (one.session) sessions.set(`${one.session} ${one.name}`, [...sessions.get(`${one.session} ${one.name}`) ?? [], one]);
+  for (const one of readResults<Sent>()) {
+    const id = `${one.session} ${one.name} ${one.screen === 'bench'}`;
+    if (one.session) sessions.set(id, [...sessions.get(id) ?? [], one]);
+  }
   const latest = new Map<string, Sent[]>();
   for (const all of sessions.values()) {
     const known = all.find((one) => one.browser) ?? all[0];
-    const who = known.name || `${known.browser}, ${known.gpu}, ${known.device?.screen.join('×')}`;
-    if (!device || `${who} ${known.browser}`.toLowerCase().includes(device.toLowerCase())) latest.set(who, all);
+    if (matches(known, device, commit)) latest.set(`${whoIs(known)}${known.screen === 'bench' ? ', pnpm bench' : ''}`, all);
   }
-  if (!latest.size) console.log('No device has run it yet: pnpm bench --serve');
+  if (!latest.size) console.log(device || commit ? 'No such run is kept.' : 'No device has run it yet: pnpm bench --serve');
   for (const [who, all] of latest) showDevice(who, all, details);
-  if (old) console.log(`\n${old} files of the benchmark's first version are not shown: docs/PERFORMANCE.md, Measured so far.`);
   showHitches();
+  showServers();
+  console.log(`\nEach device's latest run; all of them: pnpm bench --history. Kept in ${perfDir()}`);
 }
 
 function showDevice(who: string, all: Sent[], details: boolean) {
@@ -33,12 +87,14 @@ function showDevice(who: string, all: Sent[], details: boolean) {
   console.log(`\n# ${who}, ${all[0].session!.slice(0, 10)}`);
   if (known) {
     const d = known.device;
-    console.log(`${known.browser}, ${known.gpu}, ${d.cores} cores, ${d.memory ?? '?'} GB, screen ${d.screen.join('×')} at ${d.pixelRatio}, ${Math.round(1000 / known.refresh)} Hz, ${known.version}`);
+    console.log(`${known.browser}, ${known.gpu}, ${d.cores} cores, ${d.memory ?? '?'} GB, screen ${d.screen.join('×')} at ${d.pixelRatio}, ${known.refresh ? `${Math.round(1000 / known.refresh)} Hz` : 'no screen'}`);
   }
-  if (all.some((one) => !one.awake)) console.log('! The browser did not keep the screen on.');
+  console.log(`Commit ${versionText(all[0].version, all[0].from)}`);
+  if (all.some((one) => one.awake === false)) console.log('! The browser did not keep the screen on.');
   for (const one of all) {
-    console.log(`\n${one.screen === 'full' ? 'Full screen' : 'Window'}, ${one.preset}${one.error ? `: FAILED, ${one.error}` : `, ${one.width}×${one.height}, up in ${(one.loaded / 1000).toFixed(0)} s`}`);
+    console.log(`\n${SCREENS[one.screen] ?? one.screen}, ${one.preset}${one.error ? `: FAILED, ${one.error}` : `, ${one.width}×${one.height}, up in ${(one.loaded / 1000).toFixed(0)} s`}`);
     if (one.error) continue;
+    if (notWhole(one)) console.log('! The browser kept its bars: fewer pixels than the whole screen, so it looks faster than it is.');
     console.log(line(['', 'fps', 'ms p95', 'ms max', 'cpu', 'work', 'script', 'pixels', 'draws', 'k tris', 'trees', 'buildings', 'ground']));
     for (const [name, r] of Object.entries(one.scenes)) {
       const { work, layers } = r;
@@ -73,7 +129,7 @@ function showDetails({ scenes, loading, started, loaded }: Sent) {
 }
 
 function showHitches() {
-  const log = join(perf, 'hitches.jsonl');
+  const log = hitchesFile();
   if (!existsSync(log)) return;
   interface Hitch { view: string; ms: number; cpu: number; shaders: number; meshes: number; textures: number }
   const groups = new Map<string, number[]>();
@@ -85,7 +141,7 @@ function showHitches() {
       groups.set(key, [...groups.get(key) ?? [], h.ms]);
     }
   }
-  console.log('\nStutters while playing on the dev server (delete apps/web/.perf/hitches.jsonl to start over)');
+  console.log(`\nStutters while playing on the dev server (delete ${log} to start over)`);
   for (const [key, times] of [...groups].sort((a, b) => b[1].length - a[1].length)) {
     console.log(`  ${String(times.length).padStart(5)} × ${Math.round(median(times))} ms, at most ${Math.round(Math.max(...times))}   ${key}`);
   }

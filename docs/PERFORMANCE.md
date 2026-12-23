@@ -53,7 +53,9 @@ Babylon's version. It needs a computer with a GPU and Playwright's Chromium
 | `pnpm bench --save` | Keeps these numbers as the baseline (`apps/web/e2e/bench-baseline.json`, in git). Say why in the commit |
 | `pnpm bench --against main~3` | Builds that commit too, runs both in turns and compares times and pictures (High unless `--preset`) |
 | `pnpm bench --serve` | Serves the build on the LAN, for a phone or a headset (below) |
-| `pnpm bench --results` | Shows what those devices measured, and the stutters noted while playing |
+| `pnpm bench --results` | Shows what each device measured last, in any copy of the repo, and the stutters noted while playing |
+| `pnpm bench --history` | A line for each run kept, with its commit and copy, to compare a change with earlier ones: `--device s21 --preset high --only woods`, `--commit 6b492e5f` |
+| `pnpm bench --servers` | The benchmark servers running now in any copy, and the commit each serves |
 | `pnpm prof flight` | When a scene costs more: which functions, garbage, textures and meshes |
 
 Options: `--preset high`, `--only flight,ground`, `--aircraft tourer`, `--season winter` (a lower
@@ -77,6 +79,29 @@ they hide behind what casts them.** To check shadows, look at the pictures of `h
 `housesInWoods` and `overview` (into the sun), not only at `sunBehind`.
 
 Pictures and the last numbers are in `apps/web/.perf` (not in git).
+
+### Where results are kept
+
+What devices measure, the usual `pnpm bench` here and the stutters noted while playing go to
+`~/.f-light-sim/perf` (`FLIGHT_PERF_DIR` changes it): one folder for the user, so every copy of the
+repo on this computer sees the same results. Another computer has its own; copy the folder's
+`results` to take them along. Code: `apps/web/e2e/perfStore.ts`.
+
+- **Which code was measured.** Each result has the version with its commit (`.dirty` with changes
+  not committed) and the copy and branch that served it. `--results` and `--history` say how far
+  that commit is behind yours, or that it is not in your branch. Check it before you use a number.
+- **Several servers at once.** Each has its own port, and says which commit it serves; so does the
+  page it opens. `pnpm bench --servers` lists them all. Give a device the address of yours.
+- **To compare a change on a device:** commit it, `pnpm bench --serve`, run the device, then
+  `pnpm bench --history --device NAME`. Give the device the same name as before. Compare the same
+  scenes at the same size: a `!` marks a full screen run whose browser kept its bars, which draws
+  less and looks faster. For a close call measure both commits one after the other: heat and
+  other programs change the times between days.
+- **What is deleted.** The newest 10 runs of each device, browser, screen and preset stay, 1,000
+  files at most, and the last thousand or two of stutter reports. Builds stay in each copy's
+  `apps/web/.perf/builds` while in use; one whose run was stopped goes when the next one starts.
+- **Do not start a device by script through the browser's debugger** and trust its full screen: the
+  bars stayed on three devices on 2026-12-23. Tap Start by hand or with `adb shell input tap`.
 
 Columns: `cpu` is script for a whole frame, of which `sim` the simulation, `scenery` choosing
 and loading what is near, `culling` Babylon evaluating active meshes across cameras. `KB/frame` is
@@ -174,10 +199,10 @@ retry in a fresh tab and check thermal state and console errors before comparing
   | `pixels` | Of `work`, what is saved drawing an eighth of the width and height: the GPU filling pixels |
   | `trees`, `buildings`, `ground` | ms less without them (full screen only); `?`: too little to tell from the device's own ups and downs |
 
-  The files in `apps/web/.perf` have more: every frame's times, the browser and GPU's details,
+  The files in `~/.f-light-sim/perf/results` have more: every frame's times, the browser and GPU's details,
   texture formats, memory. Small differences (1 ms or so) are noise.
 - **Stutters while playing** (`pnpm dev` only): frames of over 20 ms that also took twice the
-  usual time go to `apps/web/.perf/hitches.jsonl` (`pnpm bench --results` sums them up), with the view, the place, what the script did
+  usual time go to `~/.f-light-sim/perf/hitches.jsonl` (`pnpm bench --results` sums them up), with the view, the place, what the script did
   and whether shaders, meshes or textures were made just then. A long frame with a low `cpu` and
   nothing made was the GPU, the garbage collector or the device itself.
 - **On screen** (`pnpm dev` only): under the frame rate, the script's and GPU's time, draw calls
@@ -593,7 +618,7 @@ the other way in all four scenes (ground 4.6 to 6.3 ms). Pictures looked similar
 with at most 0.17% different pixels. High ground draws varied from 227 to 229.
 
 Samsung S21 Ultra High, 3198x1440, same build with the filter toggled per pass.
-All four reports had zero errors. Local files match `apps/web/.perf/*-cull-*.json`.
+All four reports had zero errors. Local files match `~/.f-light-sim/perf/results/*-cull-*.json`.
 
 | FPS | Original | Filter | Filter | Original |
 | --- | ---: | ---: | ---: | ---: |
