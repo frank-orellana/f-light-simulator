@@ -123,8 +123,9 @@ before building further.
       - [P] Auto-update for the direct download: built (`apps/desktop/update.cjs`, electron-updater;
             TOOLS.md, Windows installer, "Auto-update"), off in Steam launches and in builds without
             `FLIGHT_UPDATE_URL`. CI runs the check against an address that never answers. Left:
-            - [ ] Frank: the R2 folder for the feed (beside the places, e.g. `desktop/windows/`) and its
-                  public address; build with it and upload the three files.
+            - [ ] Frank: the feed's R2 folder is `desktop/windows/` beside the places for now (Frank,
+                  2026-12-23: "ok for now"); confirm it, and its public address, at the first
+                  upload; build with it and upload the three files.
             - [ ] Try it once: install a version, upload a higher one, start the game twice.
             - [ ] Bump the version for each release (`apps/web/package.json`), or a script that does.
             - [ ] Signed installers: once there is a certificate, add the publisher name so the
