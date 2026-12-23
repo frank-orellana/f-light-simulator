@@ -149,7 +149,7 @@ export function createWorldTrees(scene: Scene, builds: BuildQueue) {
     if (template && templateScenery === scenery) return;
     for (const entry of loaded.values()) clearMesh(entry); // drawn with the old one's material: built again
     disposeTemplate();
-    template = createWorldImpostorTemplate(scene, impostors, PRESET[scenery].reach);
+    template = createWorldImpostorTemplate(scene, impostors, PRESET[scenery].reach, scenery === 'high' || scenery === 'ultra');
     templateScenery = scenery;
   }
 
