@@ -278,8 +278,10 @@ let vrGraphics: GraphicsSettings | null = null;
 // On a computer with no headset, an emulated Quest 3 in the window (render/xrEmulator.ts).
 const xrEmulated = () => import.meta.env.DEV ? import('./render/xrEmulator').then((m) => m.installXrEmulator()) : Promise.resolve();
 if (xrTest) xrEmulated().then(canEnterVr).then((ok) => { vrReady.value = ok; }).catch(reportAsyncError);
+let enteringVr = false; // a second press while the headset asks
 async function startVr() {
-  if (!renderer || inVr.value) return;
+  if (!renderer || inVr.value || enteringVr) return;
+  enteringVr = true;
   reportFrames(); // what was measured belongs to the flat screen
   try {
     vr = await enterVr(renderer.scene, null, () => {
@@ -310,6 +312,8 @@ async function startVr() {
   } catch (e) {
     reportError({ level: 'error', code: 'vr_start', message: describeError(e) });
     showHint(t.inGame.vrFailed, FAILED_MS);
+  } finally {
+    enteringVr = false;
   }
 }
 // In VR (render/xrPanels.ts) the page is not seen: the flight readouts and an alert on a board
@@ -2273,7 +2277,10 @@ let renderer: Renderer | undefined;
 let mapLoaded = false; // the scenery waits for the first map's terrain: built without it, it was all built twice
 let look: AirplaneLook | undefined; // what the renderer shows, kept across restarts
 
+let drawnAntialias = true; // as the renderer was started: WebGL fixes it
+
 function startRendering(): Renderer | undefined {
+  drawnAntialias = (previewSlug.value ? previewGraphics.value : profile.value.graphics).antialias;
   try {
     renderer = startRenderer(
       canvas.value!, frame, shownView, () => session.status, graphicsFailure,
@@ -2336,11 +2343,12 @@ async function applyGraphics(graphics: GraphicsSettings) {
   reportFrames(); // what was measured belongs to the old settings
   recentFps.length = 0;
   settling = SETTLE_SECONDS;
-  const restart = graphics.antialias !== profile.value.graphics.antialias;
   profile.value.graphics = graphics;
   save();
-  if (!restart || !renderer) return;
+  // Not in VR, where a new renderer would end the headset's picture: antialiasing stays as it was.
+  if (!renderer || inVr.value || graphics.antialias === drawnAntialias) return;
   renderer.stop();
+  renderer = undefined; // asked again before the new one is up: that one takes the latest settings
   canvasKey.value++;
   await nextTick(); // the new canvas is in the page
   startRendering();
