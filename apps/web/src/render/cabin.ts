@@ -362,7 +362,7 @@ export function buildCabin(scene: Scene, parent: TransformNode, w: number, layer
       g.font = `bold ${NAMES[h] ? 56 : 44}px sans-serif`;
       g.fillText(NAMES[h] ?? String(h / 10), x, 88);
     }
-    compassTexture.update(false);
+    compassTexture.update();
   }
   compassTexture.wrapU = Texture.WRAP_ADDRESSMODE;
   compassTexture.wrapV = Texture.CLAMP_ADDRESSMODE;
