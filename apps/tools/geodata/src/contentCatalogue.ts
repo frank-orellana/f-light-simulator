@@ -38,6 +38,8 @@ export interface ContentRow {
   paired?: string | null;
   /** Explicit requests vs. effective bundleIn (also pulled in by another item). */
   requested?: readonly BuildTarget[];
+  /** The models it places, which go with it; its bytes count them. */
+  models?: readonly string[];
   revision?: string;
 }
 

@@ -257,7 +257,9 @@ export async function contentRows(): Promise<ContentRow[]> {
     const file = source.payloads.find(f => f.key === row.key);
     if (file) {
       row.requested = file.bundleIn;
-      row.bytes = file.bytes;
+      const models = source.payloads.filter(p => p.key.startsWith('asset:') && file.requires.some(r => r.key === p.key));
+      row.models = models.map(p => p.key.slice('asset:'.length));
+      row.bytes = models.reduce((n, p) => n + p.bytes, file.bytes);
       row.revision = revision;
     }
     if (file || (row.type === 'place' && index.places.some(p => p.slug === row.id))) {

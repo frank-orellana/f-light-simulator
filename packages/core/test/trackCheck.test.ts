@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { withBuildings, type BuildingRow } from '../src/buildings.ts';
+import '../src/model/models.ts'; // every built-in model in the catalogue
 import { withTerrain, type FieldMap, type Structure } from '../src/map.ts';
 import { MAPS } from '../src/maps.ts';
 import type { Vec3 } from '../src/math.ts';

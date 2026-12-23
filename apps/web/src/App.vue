@@ -23,7 +23,7 @@ import { CRASH_RESET, FlightSession } from '@f-light/core/session';
 import { AIRPLANE_RESPAWN_SPEED, RaceRunner, type RaceSnapshot } from '@f-light/core/race/runner';
 import { parseMapObjects, type MapObjects } from '@f-light/core/props';
 import { raceMap } from '@f-light/core/race/scenery';
-import { findTrack, isTestTrack, raceAircraft, setTestTrack } from './platform/courseContent';
+import { findTrack, isTestTrack, loadModels, raceAircraft, setTestTrack } from './platform/courseContent';
 import { parseTrack } from '@f-light/core/race/track';
 import { readTestTrackHash } from '@f-light/core/editor/testRun';
 import { findMission } from '@f-light/core/mission/missions';
@@ -1158,8 +1158,9 @@ async function flyTestTrack(): Promise<boolean> {
   if (!json) return false;
   let test;
   try {
+    const { scenery, testMap: layer } = json as Partial<Record<'scenery' | 'testMap', { objects?: { kind: string }[] }>>;
+    await loadModels([scenery, layer].flatMap((l) => l?.objects?.map((o) => o.kind) ?? []));
     test = parseTrack(json);
-    const layer = (json as { testMap?: unknown }).testMap;
     testMap = layer ? parseMapObjects(layer) : undefined;
     if (testMap && testMap.map !== test.map) return false;
   } catch (e) {

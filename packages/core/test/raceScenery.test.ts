@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { trackToJson } from '../src/editor/trackJson.ts';
+import '../src/model/models.ts'; // every built-in model in the catalogue
 import { testTrackHash, readTestTrackHash } from '../src/editor/testRun.ts';
 import { parseTrack, parseTrackDraft } from '../src/race/track.ts';
 import { raceMap } from '../src/race/scenery.ts';

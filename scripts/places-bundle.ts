@@ -42,8 +42,12 @@ const source = releasedContent(root, index);
 const { plan, selected, delivery } = deliveryPlan(index, source, target);
 const places = index.places.filter(p => selected.has('place:' + p.slug));
 const left = index.places.filter(p => !places.includes(p));
-console.log('Bundled content: ' + delivery.files.filter(p => p.bundled).map(p => p.key).join(', '));
-if (plan.inferred.length) console.log('Required by dependencies: ' + plan.inferred.map(p => p.key).join(', '));
+const isModel = (p: { key: string }) => p.key.startsWith('asset:');
+const bundled = delivery.files.filter(p => p.bundled), inferred = plan.inferred.filter(p => !isModel(p)), models = bundled.filter(isModel);
+console.log('Bundled content: ' + bundled.filter(p => !isModel(p)).map(p => p.key).join(', '));
+if (inferred.length) console.log('Required by dependencies: ' + inferred.map(p => p.key).join(', '));
+console.log(`Models its maps and races use: ${models.length}, ${(models.reduce((n, p) => n + p.bytes, 0) / 1024).toFixed(0)} KB`
+  + (models.length ? ` (${models.map(p => p.key.slice('asset:'.length)).join(', ')})` : ''));
 const mb = (b: number) => (b / 1024 / 1024).toFixed(1);
 console.log(`${target}: ${places.length} places, ${mb(plan.bytes)} of ${mb(plan.budget)} MB`
   + (places.length ? ` (${places.map((p) => p.slug).join(', ')})` : ''));

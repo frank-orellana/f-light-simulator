@@ -9,9 +9,7 @@ import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { Scene } from '@babylonjs/core/scene';
 import { cross, normalize, sub, type Vec3 } from '@f-light/core/math';
 import { modelMeshes } from '@f-light/core/model/mesh';
-import { filesOf } from '@f-light/core/model/model';
-import { MODELS } from '@f-light/core/model/models';
-import { findProp, roadSurface, type MapObject, type MapObjects, type RoadPiece } from '@f-light/core/props';
+import { findModel, findProp, roadSurface, type MapObject, type MapObjects, type RoadPiece } from '@f-light/core/props';
 import type { SceneryDetail } from '@f-light/core/settings';
 import { axesOf } from '@f-light/core/turn';
 import { reportAsyncError } from '../platform/errors';
@@ -121,9 +119,10 @@ export function drawMapObjects(scene: Scene, file: MapObjects, scenery: SceneryD
     const mesh = drawRoad(scene, road, paint);
     if (mesh) meshes.push(mesh);
   }
-  for (const model of MODELS) {
-    const transforms = file.objects.filter((o) => o.kind === model.id).map(transform);
-    if (!transforms.length) continue;
+  for (const id of new Set(file.objects.map((o) => o.kind))) {
+    const model = findModel(id);
+    if (!model) continue;
+    const transforms = file.objects.filter((o) => o.kind === id).map(transform);
     const detail = scenery === 'low' || scenery === 'medium' ? 'low' : 'high';
     const batches = new Map<string, { positions: number[]; normals: number[]; indices: number[] }>();
     for (const part of modelMeshes(model, detail)) {
@@ -149,7 +148,7 @@ export function drawMapObjects(scene: Scene, file: MapObjects, scenery: SceneryD
       drawn.set(material, mesh);
     }
     const files = findProp(model.id)?.model;
-    if (filesOf(model).length && files) loadPieces(scene, detail === 'low' ? files.low : files.file, drawn, transforms).catch(reportAsyncError);
+    if (files) loadPieces(scene, detail === 'low' ? files.low : files.file, drawn, transforms).catch(reportAsyncError);
   }
   return meshes;
 }

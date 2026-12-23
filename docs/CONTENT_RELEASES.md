@@ -65,8 +65,9 @@ normal workflow. Preserve undo and warn before losing unsaved edits.
   of delivery, preserving competitive collision.
 - Keep authored JSON in Git outside runtime imports until released. Saving locally does not
   sync machines. Commit/pull draft files to share today. Later provide a shared revision store
-  for remote collaboration and large assets. Model editor currently writes live models, so
-  isolate model drafts before sharing draft references. No automatic Git push from the editor.
+  for remote collaboration and large assets. Model editor currently writes live models: a
+  save changes the content of every release that places the model. Isolate model drafts before
+  sharing draft references. No automatic Git push from the editor.
 
 ## Release contract and migration
 
@@ -218,6 +219,17 @@ A required dependency still travels with its parent. This applies to places too.
   versions. Full SHA-256 digests pin payloads. File sizes cover serialized data, not already
   shared model code. All plans include the base map and any permanent layer required by a
   selected course. Run pnpm places:bundle --target android to inspect them.
+- Models are assets (2026-12-23). Each model file that a released map layer or a race's scenery
+  places is a payload, asset:<model id>, required by it. So the planner counts it once, a
+  build carries the models of its own maps and races, and a download brings the ones it lacks.
+  They have no targets of their own. The rest of the library is in no build: core props.ts
+  starts with the road kinds alone and addModels takes in what loads. Tools and tests import
+  model/models.ts, which adds every model. Tool code run by a Vite config must import core by
+  path, not as @f-light/core: that would be a second, empty catalogue. The dev server lists
+  every model, for Test Fly. writeContent also removes from the build the glTF files of aircraft the game
+  does not offer, and of props no released content places. A prop has such files only with
+  pieces from outside, and while a map or race uses it they stay in every build. Before
+  releasing one that is download only, make them payloads too.
 - Vite emits content/index.json and the selected content/<digest>.json files. The game
   uses race/catalog.ts instead of importing the source registry into the JavaScript bundle.
   Town is a base map. resolveMap attaches the released scenery, and the builder attaches

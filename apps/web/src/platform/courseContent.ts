@@ -1,23 +1,26 @@
 // The local build pins the approved digests. Downloads can supply data, never code or
 // alternative URLs. The course catalogue is populated before the menu is mounted.
 import { shallowReactive } from 'vue';
-import { payloadPath, type Delivery } from '@f-light/core/delivery';
+import { payloadPath, type CoursePayload, type Delivery } from '@f-light/core/delivery';
+import { parseModel } from '@f-light/core/model/model';
 import { raceCatalog } from '@f-light/core/race/catalog';
 import { parseTrack, type RaceTrack } from '@f-light/core/race/track';
-import { parseMapObjects, type MapObjects } from '@f-light/core/props';
+import { addModels, findModel, parseMapObjects, type MapObjects } from '@f-light/core/props';
 import { resolveUrlPath } from './urlPath.ts';
 
 export const TRACKS = shallowReactive<RaceTrack[]>([]);
 export const { findTrack, canRace, setTestTrack, isTestTrack } = raceCatalog(TRACKS);
 export { raceAircraft } from '@f-light/core/race/catalog';
-type File = Delivery['files'][number];
+type AnyFile = Delivery['files'][number];
+type File = CoursePayload & { bundled: boolean };
 export const optionalCourses = shallowReactive<File[]>([]);
 const layers = new Map<string, File>();
+const models = new Map<string, AnyFile>();
 const ready = new Map<string, MapObjects>();
 const pending = new Map<string, Promise<MapObjects>>();
 let remote = '';
 
-async function decode(response: Response, file: File) {
+async function decode(response: Response, file: AnyFile) {
   if (!response.ok) throw new Error(file.key);
   const bytes = await response.arrayBuffer();
   if (bytes.byteLength !== file.bytes) throw new Error('Wrong size: ' + file.key);
@@ -30,7 +33,7 @@ async function decode(response: Response, file: File) {
   return JSON.parse(new TextDecoder().decode(bytes)) as unknown;
 }
 
-async function read(file: File, cachedOnly = false): Promise<unknown> {
+async function read(file: AnyFile, cachedOnly = false): Promise<unknown> {
   const path = payloadPath(file);
   if (file.bundled) return decode(await fetch(path), file);
   const cache = await globalThis.caches?.open('flight-content-v1').catch(() => undefined);
@@ -47,11 +50,24 @@ async function read(file: File, cachedOnly = false): Promise<unknown> {
   return json;
 }
 
+/** The models these ids name, in the catalogue. false: only looked for here, and one is not. */
+export async function loadModels(ids: readonly string[], cachedOnly = false): Promise<boolean> {
+  const got = await Promise.all(ids.map(async id => {
+    const file = models.get(id);
+    if (findModel(id) || !file) return true; // one that is in no release: its map says which it misses
+    const json = await read(file, cachedOnly);
+    if (json) addModels([parseModel(json)]);
+    return !!json;
+  }));
+  return got.every(Boolean);
+}
+const modelsOf = (file: File) => file.requires.filter(r => r.key.startsWith('asset:')).map(r => r.key.slice('asset:'.length));
+
 export async function mapScenery(id: string): Promise<MapObjects | undefined> {
   const file = layers.get(id);
   if (!file || ready.has(id)) return ready.get(id);
   if (!pending.has(id)) {
-    const load = read(file).then(json => {
+    const load = Promise.all([read(file), loadModels(modelsOf(file))]).then(([json]) => {
       const layer = parseMapObjects(json);
       if (layer.map !== id) throw new Error(file.key);
       ready.set(id, layer);
@@ -64,12 +80,14 @@ export async function mapScenery(id: string): Promise<MapObjects | undefined> {
 
 export function downloadBytes(file: File) {
   const layer = layers.get(file.map);
-  return file.bytes + (layer && !layer.bundled && !ready.has(file.map) ? layer.bytes : 0);
+  const uses = new Set([...modelsOf(file), ...(layer ? modelsOf(layer) : [])].filter(id => !findModel(id)));
+  return file.bytes + (layer && !layer.bundled && !ready.has(file.map) ? layer.bytes : 0)
+    + [...uses].reduce((n, id) => { const m = models.get(id); return n + (m && !m.bundled ? m.bytes : 0); }, 0);
 }
 
 export async function installCourse(file: File, localOnly = false): Promise<RaceTrack | undefined> {
   const json = await read(file, localOnly);
-  if (!json) return undefined;
+  if (!json || !await loadModels(modelsOf(file), localOnly)) return undefined;
   const track = parseTrack(json);
   if ('race:' + track.id !== file.key || track.map !== file.map) throw new Error(file.key);
   const layer = layers.get(track.map);
@@ -78,7 +96,7 @@ export async function installCourse(file: File, localOnly = false): Promise<Race
   else if (layer) {
     if (localOnly && !ready.has(track.map)) {
       const data = await read(layer, true);
-      if (!data) return undefined;
+      if (!data || !await loadModels(modelsOf(layer), true)) return undefined;
       const parsed = parseMapObjects(data);
       if (parsed.map !== track.map) throw new Error(layer.key);
       ready.set(track.map, parsed);
@@ -93,8 +111,11 @@ export async function loadCourses(base: string) {
   if (!res.ok) throw new Error('Missing content catalogue');
   const index = await res.json() as Delivery;
   if (index.schema !== 1) throw new Error('Invalid content catalogue');
-  for (const file of index.files) if (file.key === 'scenery:' + file.map) layers.set(file.map, file);
-  const courses = index.files.filter(f => f.key.startsWith('race:'));
+  for (const file of index.files) {
+    if (!('map' in file)) models.set(file.key.slice('asset:'.length), file);
+    else if (file.key === 'scenery:' + file.map) layers.set(file.map, file);
+  }
+  const courses = index.files.filter((f): f is File => f.key.startsWith('race:'));
   const result = await Promise.allSettled(courses.map(file => installCourse(file, true)));
   result.forEach((row, i) => {
     if (row.status === 'fulfilled' && row.value) TRACKS.push(row.value);

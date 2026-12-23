@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
 import { addMaterial, newModel } from '@f-light/core/model/edits';
 import { MODEL_ID, modelToJson } from '@f-light/core/model/modelJson';
 import { ModelError } from '@f-light/core/model/model';
+import { MODELS } from '../../../../packages/core/src/model/models.ts';
+import { findProp } from '../../../../packages/core/src/props.ts';
+import { modelGlb } from '../../asset-pipeline/models/glb.ts';
 import { importedPieces, importModel, listModels, listSurfaces, registrySource, saveModel } from '../modelFiles.ts';
 
 const core = join(import.meta.dirname, '../../../../packages/core/src');
@@ -30,7 +33,8 @@ test('saveModel: writes the file, its glTF files and the list, and reads back', 
   assert.deepEqual(saveModel(dirs, 'bench', modelToJson(newModel('bench'))), { saved: 'bench', new: true });
   assert.deepEqual(saveModel(dirs, 'slide', modelToJson(newModel('slide'))), { saved: 'slide', new: false });
   assert.deepEqual(listModels(dirs.models), [newModel('bench'), newModel('slide')]);
-  assert.deepEqual(readdirSync(join(dirs.glbs, 'props')).sort(), ['bench-low.glb', 'bench.glb', 'slide-low.glb', 'slide.glb']);
+  assert.ok(!existsSync(dirs.glbs), 'the game draws them from their files');
+  assert.deepEqual(findProp('bench')?.placement, 'object', 'a map saved next can place it');
   assert.equal(readFileSync(dirs.registry, 'utf8'), registrySource(['bench', 'slide']));
 });
 
@@ -48,7 +52,7 @@ test('saveModel: refuses a wrong model, another id, a near-same name and a missi
 });
 
 test('importModel: keeps the file, gives a model that saves with its true shapes, and the credit its licence asks for', () => {
-  const glb = readFileSync(join(import.meta.dirname, '../../../web/public/models/props/footbridge.glb'));
+  const glb = modelGlb(MODELS.find((m) => m.id === 'footbridge')!, 'high', () => new Uint8Array());
   const about = { origin: 'polypizza', licence: 'CC-BY-4.0', author: 'Someone', url: 'https://example.com/bridge' } as const;
   assert.throws(() => importModel(dirs, 'bridge', glb, about), { message: 'credit' });
   assert.throws(() => importModel(dirs, 'Slide', glb, { ...about, title: 'Bridge' }), { message: 'id' });
