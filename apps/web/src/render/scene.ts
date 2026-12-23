@@ -806,7 +806,7 @@ export function startRenderer(
     if (trainingMarkers.length || trainingCallout) {
       training ??= createTrainingVisuals(scene, plane, () => current, main.camera, trainingQuality);
     }
-    training?.update(trainingMarkers, trainingCallout, dt, trainingTag, vr ? vrEye : null);
+    training?.update(trainingMarkers, trainingCallout, dt, trainingTag, vr ? vrSeat : null);
     race.update(dt);
     // FPV goggles (goggles.ts), not in VR nor the free camera; the radio's pass off with them, as in VR.
     const gogglesView = vr || freeCamActive ? 'off' : graphics.goggles;

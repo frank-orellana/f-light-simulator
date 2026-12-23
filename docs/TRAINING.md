@@ -498,8 +498,10 @@ the English copy (keys `rcPlaneController.*`; Spanish alongside).
 | 13 | Same start. Runs; autopilot holds speed and height only. | "To turn: bank, and a little rudder" | roll + yaw shown together | — | heading changed 90° | "Good!" → fade |
 | 14 | Same start, three rings ahead: one bending left, two bending right. | "Put it together: fly through the rings" | all three mirrored | — | three rings (wide, soft) | "Good!" → fade |
 | 15 | Ground view (the RC pilot's spot), the plane on the strip in front. Frozen. | "Now as an RC pilot" | — | — | 2.5 s | — |
+| 15b | Same. Frozen. | "Your radio's screen shows the airplane's view: use it when it is far away" (VR, no video there: "…its speed and height: look down at it") | — | — | 6 s | — |
 | 16 | Runs; autopilot holds nothing. | "Full power: pull the left trigger" | throttle | — | throttle ≥ 0.9 | — |
-| 17 | Runs. | "Then nose up: right stick down" | pitch | — | lift off, 3 m up | "You flew!" → lesson complete |
+| 17 | Runs. | "Then nose up: right stick down" | pitch | — | lift off, 3 m up | "Good!" → fade |
+| 18 | Ground view, in the air ahead of the pilot, three rings curving right. Autopilot holds speed and height. | "Turn right through the rings: right stick right" | roll | — | three rings gone by (a missed one counts as gone by) | "You flew!" → lesson complete |
 
 Notes:
 - **Scenes 4–14 time out at 1:30**, fading back to the scene's start ("Let's try that again",
@@ -547,9 +549,13 @@ screen the banner and card are HTML, the tags 3D).
 
 **Tag** (a label on the aircraft part):
 - A short label ("Watch the tail fin") with a thin leader line to the part, which glows and
-  pulses (the callouts in `render/training.ts`). It faces the camera and keeps a
-  steady size on screen. In 3D for both VR and flat screens. Built (`render/partTag.ts`): it takes
-  the place of the callout's arrows; the ailerons and the elevator get a line to each side.
+  pulses (the callouts in `render/training.ts`). Built (`render/partTag.ts`), in 3D for both VR
+  and flat screens; it takes the place of the callout's arrows, and the ailerons and the elevator
+  get a line to each side.
+- **The words keep still and only the lines follow the part** (Frank, 2026-12-23: words on the part
+  moved too much, off the screen or onto the banner). Flat: top right, above the banner's line.
+  VR: right of the banner, fixed to the seat. In VR the banner and the card also hold still
+  until the aircraft is 8° from where they were placed by.
 
 **Controller picture** (what to press):
 - The remotes (VR): a picture of the one remote to use, large, the control glowing and moving:

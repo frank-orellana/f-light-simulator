@@ -1,6 +1,6 @@
 // A label on a part of the aircraft in a lesson ("Watch the tail fin", docs/TRAINING.md, "Tag"):
-// words above the part and a thin line down to it, in the world, so flat screens and VR show the
-// same. It faces the eyes, stays upright and keeps one size to them whatever the distance.
+// words that keep still, out of the way, and a thin line from them to each part, which follows it.
+// In the world, so flat screens and VR show the same.
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
@@ -12,17 +12,16 @@ import type { Scene } from '@babylonjs/core/scene';
 
 /** The texture, px: words FONT tall on a plate PLATE tall, as wide as they need. */
 const WIDTH = 1024, PLATE = 128, FONT = 76, PAD = 44;
-/** The label's bottom above the part's top, in label heights. */
-const LIFT = 0.9;
 /** The line's thickness, in label heights. */
 const LINE = 0.045;
 
 export interface PartTag {
   /**
-   * Shows text over `top`, a line to each of `points` (all world m), facing eye. size: the
-   * plate's height per metre of distance. Empty text or no point hides it.
+   * Shows text with a line to each of `points` (world m). The plate's right edge, halfway up, is
+   * at `right`, turned as `turn`, and `height` tall (m): long words grow away from the edge.
+   * Empty text or no point hides it.
    */
-  update(text: string, points: readonly Vector3[], top: number, eye: Vector3, size: number): void;
+  update(text: string, points: readonly Vector3[], right: Vector3, turn: Quaternion, height: number): void;
   dispose(): void;
 }
 
@@ -49,19 +48,21 @@ export function createPartTag(scene: Scene, parent: TransformNode, lines: number
     return mesh;
   };
   const label = own(MeshBuilder.CreatePlane('trainTag', { width: WIDTH / PLATE, height: 1 }, scene), words);
+  label.rotationQuaternion = new Quaternion();
   const leaders = Array.from({ length: lines }, (_, i) => {
     const line = own(MeshBuilder.CreateCylinder(`trainTagLine${i}`, { height: 1, diameter: 1, tessellation: 6 }, scene), ink);
     line.rotationQuaternion = new Quaternion();
     return line;
   });
 
-  let drawn = '';
+  let drawn = '', plate = 0; // the plate's width, in heights
   function draw(text: string) {
     drawn = text;
     let font = FONT;
     do ctx.font = `700 ${font}px Barlow, system-ui, sans-serif`;
     while (ctx.measureText(text).width > WIDTH - 2 * PAD && --font > 30);
     const width = ctx.measureText(text).width + 2 * PAD;
+    plate = width / PLATE;
     ctx.clearRect(0, 0, WIDTH, PLATE);
     ctx.fillStyle = 'rgba(16, 20, 26, 0.82)';
     ctx.beginPath();
@@ -74,25 +75,20 @@ export function createPartTag(scene: Scene, parent: TransformNode, lines: number
     texture.update();
   }
 
-  const at = new Vector3(), foot = new Vector3(), along = new Vector3();
+  const foot = new Vector3(), along = new Vector3(), side = new Vector3();
   return {
-    update(text, points, top, eye, size) {
+    update(text, points, right, turn, height) {
       const on = !!text && points.length > 0;
       label.setEnabled(on);
       for (let i = 0; i < lines; i++) leaders[i].setEnabled(on && i < points.length);
       if (!on) return;
       if (text !== drawn) draw(text);
-      at.setAll(0);
-      for (const p of points) at.addInPlace(p);
-      at.scaleInPlace(1 / points.length);
-      const height = size * Vector3.Distance(at, eye);
-      at.y = top + height * (LIFT + 0.5);
-      label.position.copyFrom(at);
+      label.rotationQuaternion!.copyFrom(turn);
       label.scaling.setAll(height);
-      const dx = at.x - eye.x, dy = at.y - eye.y, dz = at.z - eye.z;
-      label.rotation.set(-Math.atan2(dy, Math.hypot(dx, dz)), Math.atan2(dx, dz), 0);
-      foot.copyFrom(at);
-      foot.y -= height * 0.5;
+      Vector3.RightReadOnly.rotateByQuaternionToRef(turn, side);
+      side.scaleAndAddToRef(-height * plate / 2, label.position.copyFrom(right));
+      Vector3.UpReadOnly.rotateByQuaternionToRef(turn, side);
+      side.scaleAndAddToRef(-height / 2, foot.copyFrom(label.position)); // the plate's lower edge
       for (let i = 0; i < Math.min(lines, points.length); i++) {
         const line = leaders[i];
         foot.subtractToRef(points[i], along);

@@ -97,7 +97,7 @@ const banner = computed(() => (props.snapshot.phase === 'failed' ? copy.value.fa
 <style scoped>
 /* "Your controller": the big message, the scene change's fade. */
 .banner {
-  position: fixed; left: 50%; top: 22vh; transform: translateX(-50%); z-index: 6;
+  position: fixed; left: 50%; top: max(22vh, calc(env(safe-area-inset-top) + 112px)); /* below the card on a phone */ transform: translateX(-50%); z-index: 6;
   margin: 0; max-width: min(90vw, 26em); text-align: center; pointer-events: none;
   font-family: Barlow, system-ui, sans-serif; font-weight: 700; font-size: clamp(22px, 4.6vh, 44px); line-height: 1.15;
   color: #f4f6f8; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.75), 0 0 2px rgba(0, 0, 0, 0.9);

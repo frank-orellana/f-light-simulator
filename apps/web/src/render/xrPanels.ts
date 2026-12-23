@@ -143,6 +143,8 @@ const DRONE_OSD_EVERY = 50;
  */
 const CARD_DISTANCE = 0.6, CARD_DROP = 0.42, CARD_SIDE = -0.28, CARD_MARGIN = 0.45, CARD_EASE = 2.5;
 const CARD_EVERY = 100;
+/** Beside the aircraft, the card and the big message hold still until it is this far (rad) from where they were placed by. */
+const FOCUS_MARGIN = 0.14;
 /**
  * By the aircraft (the comfort chase, docs/TRAINING.md "Card"): the card this far left of the
  * line to the aircraft and this far above it (rad), at CARD_BY_DISTANCE m, gliding after it at
@@ -155,7 +157,7 @@ const CARD_BY_SIDE = -0.4, CARD_BY_UP = 0.38, CARD_BY_DISTANCE = 0.8;
  * eye level. It glides after the aircraft as the card does; elsewhere it stays put until the head
  * turns CARD_MARGIN away. Words BANNER_WORDS tall (2.7° there); it fades in and out in BANNER_FADE s.
  */
-const BANNER_DISTANCE = 1.5, BANNER_UP = 0.4, BANNER_LEVEL_UP = 0.24, BANNER_WORDS = 0.07, BANNER_FADE = 0.25;
+const BANNER_DISTANCE = 1.5, BANNER_UP = 0.4, BANNER_LEVEL_UP = 0.45, BANNER_WORDS = 0.07, BANNER_FADE = 0.25;
 const BANNER_WIDTH = 0.86, BANNER_HEIGHT = 0.34, BANNER_PX = 1280;
 /** The card beside the big message: this size of itself, and further left. */
 const CARD_SMALL = 0.8, CARD_SMALL_SIDE = -0.57;
@@ -259,6 +261,8 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
   banner.mesh.visibility = 0;
   let shownBanner = '';
   let bannerYaw: number | null = null, bannerUp = 0;
+  /** The aircraft's direction the boards are placed by. */
+  let held: VrFocus | null = null;
   const guideAt = new TransformNode('vr-guide', scene);
   guideAt.parent = root;
   const guide = board(scene, 'vr-guide', 0.8, 0.68, 1024, guideAt, 2);
@@ -478,6 +482,23 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
     lines.forEach((text, i) => ctx.fillText(text, 0, (i - (lines.length - 1) / 2) * step + font * 0.04));
     ctx.restore();
     banner.texture.update();
+  }
+
+  /**
+   * The aircraft's direction for the boards by it: words that follow every move of it are hard
+   * to read, so it stays the same until the aircraft is FOCUS_MARGIN away, then catches up.
+   */
+  function hold(focus: VrFocus | undefined, dt: number): VrFocus | undefined {
+    if (!focus) { held = null; return undefined; }
+    held ??= { ...focus };
+    const yaw = Math.atan2(Math.sin(focus.yaw - held.yaw), Math.cos(focus.yaw - held.yaw)), pitch = focus.pitch - held.pitch;
+    const off = Math.hypot(yaw, pitch);
+    if (off > FOCUS_MARGIN) {
+      const part = (1 - FOCUS_MARGIN * 0.5 / off) * Math.min(1, CARD_EASE * dt);
+      held.yaw += yaw * part;
+      held.pitch += pitch * part;
+    }
+    return held;
   }
 
   /** The big message: drawn when it changes, faded, kept over the aircraft or where the head looked. */
@@ -715,13 +736,14 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
         drawDroneOsd(drone.ctx, drone.w, drone.h, frame.drone!);
         drone.texture.update();
       }
-      stepBanner(open ? undefined : frame.card?.banner, head, facing, scale, dt, focus);
+      const by = hold(focus, dt);
+      stepBanner(open ? undefined : frame.card?.banner, head, facing, scale, dt, by);
       const small = !!frame.card?.banner;
       const coached = !!frame.card && (!small || !!frame.card.remotes);
       if (coached) cardAt.scaling.setAll(small ? CARD_SMALL : 1);
       if (card.mesh.isEnabled(false) !== coached) card.mesh.setEnabled(coached);
       // With a menu up (a lesson's end) the card holds still, as the menu does, so they never cross.
-      if (coached && !open) follow(head, facing, scale, dt, small, focus);
+      if (coached && !open) follow(head, facing, scale, dt, small, by);
       if (coached && frame.card && now - cardDrawnAt >= CARD_EVERY) {
         const cardKey = JSON.stringify(frame.card);
         // The remotes' arrows glide: redrawn as often as the card may be.

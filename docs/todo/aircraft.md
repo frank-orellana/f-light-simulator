@@ -30,9 +30,6 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
 - [ ] Glider:
       - [ ] An airplane without a motor.
       - [ ] Thermals, later.
-- [ ] "How to fly", Bank right on a flat screen: the label "Watch the wing tips" (`render/partTag.ts`)
-      lands on the big message; the Cadet from its model file sits 3 cm lower in view. The message
-      cannot just move up: on phones it would cover the buttons.
 - [ ] Training mode: guided lessons across all five disciplines, from taxiing to landing
       (see [TRAINING.md](../TRAINING.md)). Phases 1–5 are built: core runner & spawns, pooled 3D
       markers & pulsing surface callouts, weighted 70% grading & timer, redesigned training
