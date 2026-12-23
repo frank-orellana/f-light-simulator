@@ -162,9 +162,16 @@ function setCount(e: Event) {
         <option v-for="(name, k) in tm.details" :key="k" :value="k">{{ name }}</option>
       </select>
     </label>
-    <label v-if="placed || part.solid" class="check" :title="solidGroup ? tm.tips.solidInGroup(solidGroup) : tm.tips.solid">
-      <input type="checkbox" :checked="part.solid || !!solidGroup" :disabled="!!solidGroup" @change="emit('patch', { solid: ($event.target as HTMLInputElement).checked || undefined })">{{ tm.fields.solid }}
-    </label>
+    <template v-if="placed || part.solid">
+      <label v-if="part.shape === 'group' && !solidGroup" :title="tm.tips.solidShape">{{ tm.fields.solidShape }}
+        <select :value="part.solid === 'round' ? 'round' : part.solid ? 'box' : 'parts'" @change="emit('patch', { solid: { parts: undefined, box: true, round: 'round' as const }[selectValue($event)] })">
+          <option v-for="(name, k) in tm.solidShapes" :key="k" :value="k">{{ name }}</option>
+        </select>
+      </label>
+      <label v-else class="check" :title="solidGroup ? tm.tips.solidInGroup(solidGroup) : tm.tips.solid">
+        <input type="checkbox" :checked="!!part.solid || !!solidGroup" :disabled="!!solidGroup" @change="emit('patch', { solid: ($event.target as HTMLInputElement).checked || undefined })">{{ tm.fields.solid }}
+      </label>
+    </template>
 
     <label :title="tm.tips.role">{{ tm.fields.role }}
       <select :value="part.role ?? ''" @change="emit('patch', { role: (selectValue($event) || undefined) as ModelPart['role'] })">

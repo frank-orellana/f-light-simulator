@@ -8,8 +8,8 @@
     "white": { "colour": "#dedcd5", "rough": 0.85 }
   },
   "parts": [
-    { "id": "wall", "shape": "group", "solid": true, "parts": [
-      { "id": "stack", "shape": "group", "at": [0, 0, -0.7], "repeat": { "count": 3, "step": [0, 0, 0.7] }, "parts": [
+    { "id": "wall", "shape": "group", "parts": [
+      { "id": "stack", "shape": "group", "at": [0, 0, -0.7], "repeat": { "count": 3, "step": [0, 0, 0.7] }, "solid": "round", "parts": [
         { "id": "tyre", "shape": "lathe", "profile": [[0.17, 0.03], [0.24, 0], [0.29, 0.03], [0.3, 0.115], [0.29, 0.2], [0.24, 0.23], [0.17, 0.2]], "material": ["red", "white"], "repeat": { "count": 3, "step": [0, 0.235, 0] }, "detail": "high" },
         { "id": "plain", "shape": "cylinder", "at": [0, 0.115, 0], "radius": 0.3, "height": 0.23, "material": ["red", "white"], "repeat": { "count": 3, "step": [0, 0.235, 0] }, "detail": "low" }
       ] }

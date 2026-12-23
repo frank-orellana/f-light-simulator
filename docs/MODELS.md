@@ -57,8 +57,9 @@ A small format of our own, like an SVG in 3D. The types and what each field mean
 - **`mirror` and `repeat`** keep pairs and rows as one part: changing one rung changes them all.
 - **Ids are stable.** The editor, undo and agents name a part by its id, `railing/post` in a group.
 - **Solid parts make the collision boxes**, the only shape the physics knows: a box gives itself, a
-  round or flat shape the box around it, a tube a box per straight stretch. A solid group gives
-  one box around everything in it: use it for railings, tyre stacks and anything with many parts.
+  flat shape or a ball the box around it, an upright round shape two crossed boxes (within an eighth
+  of its radius), a tube a box per straight stretch. A solid group gives one box around everything
+  in it (railings), or with `"solid": "round"` one upright round shape (a stack of tyres).
 - **Low detail** has fewer sides on round shapes. `"detail": "high"` leaves a part out of it;
   `"detail": "low"` is a plain stand-in only there (the tyre wall's cylinders).
 - **`placing`** makes it an object for maps, in the catalogue (`props.ts`). Uses with other needs

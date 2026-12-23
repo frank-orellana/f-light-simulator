@@ -71,8 +71,11 @@ interface PartBase {
   moves?: WingControl['kind'];
   /** Default by everyone. On a group, for all in it that do not say otherwise. */
   seen?: PartSeen;
-  /** Can be hit: gives the collision boxes. On a group, one box round all of it. */
-  solid?: boolean;
+  /**
+   * Can be hit: gives the collision boxes (solids.ts). On a group, one box round all of it, or
+   * 'round': one upright round shape (a stack of tyres).
+   */
+  solid?: boolean | 'round';
   role?: PartRole;
 }
 
@@ -258,7 +261,7 @@ const SHAPES: Record<ModelPart['shape'], Fields> = {
   },
   loft: { ...PAINTED, sections: need(listOf(isObject, 2)) },
   mesh: { ...PAINTED, piece: need(isText), size: need((v) => isVec3(v) && v.every(isPositive)) },
-  group: { ...BASE, parts: need(listOf(isObject, 1)) },
+  group: { ...BASE, solid: may(oneOf(true, false, 'round')), parts: need(listOf(isObject, 1)) },
 };
 const CONTROL: Fields = {
   kind: need(oneOf(...CONTROL_KINDS)), from: need(isShare), to: need(isShare), chord: need((v) => isPositive(v) && v < 0.9), throw: need(isPositive), material: may(isText),
@@ -417,7 +420,7 @@ export function parseModel(json: unknown): Model {
       if (p.shape === 'mesh' && !(isObject(json.source) && json.source.file)) problems.push(`${where}.piece: the model has no source.file`);
       if (inSolid && p.solid) problems.push(`${where}.solid: its group is solid already`);
       if (p.shape === 'group') {
-        if (Array.isArray(p.parts)) checkParts(p.parts, `${where}/`, inSolid || p.solid === true);
+        if (Array.isArray(p.parts)) checkParts(p.parts, `${where}/`, inSolid || !!p.solid);
       } else if (sound) problems.push(...shapeProblems(p as unknown as ShapePart, materials).map((s) => `${where}.${s}`));
     });
   };

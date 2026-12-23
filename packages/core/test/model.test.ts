@@ -144,19 +144,21 @@ test('mesh: low detail leaves out small parts and uses fewer triangles, solid bo
   assert.ok(!modelMeshes(bridge, 'low').some((m) => m.part === 'railing/bar'));
 });
 
-test('solids: boxes hold every point of the solid part drawn, wherever it is turned or mirrored', () => {
+test('solids: boxes hold every point of the solid part drawn (nearly, if round), wherever it is turned or mirrored', () => {
   const place = { at: [2, 1, -1], heading: 0.5, pitch: -0.4, roll: 0.3, mirror: 'x', repeat: { count: 2, step: [0, 3, 0.5] }, solid: true, material: 'red' };
   const shapes: Record<string, unknown>[] = [
     { shape: 'box', size: [1, 0.5, 2] }, { shape: 'cylinder', radius: 0.3, height: 1 }, { shape: 'plate', outline: L, thickness: 0.2 },
     { shape: 'lathe', profile: TYRE }, { shape: 'sphere', radius: 0.4 }, { shape: 'tube', radius: 0.05, path: [[0, 0, 0], [0.3, 1, 0.2]] },
   ];
-  const holds = (b: PropBox, p: Vec3) => axesOf(b.heading, b.pitch, b.roll).every((a, k) => Math.abs(dot(sub(p, b.at), a)) <= b.size[k] / 2 + 1e-6);
+  const holds = (b: PropBox, p: Vec3, spare: number) => axesOf(b.heading, b.pitch, b.roll).every((a, k) => Math.abs(dot(sub(p, b.at), a)) <= b.size[k] / 2 + spare);
   for (const shape of shapes) {
     const m = parseModel(model([{ id: 'p', ...place, ...shape }]));
     const boxes = solidBoxes(m);
-    assert.equal(boxes.length, 4);
+    // An upright round shape is two crossed boxes, a little inside it in places.
+    const round = shape.shape === 'cylinder' || shape.shape === 'lathe', spare = round ? 0.04 : 1e-6;
+    assert.equal(boxes.length, round ? 8 : 4);
     for (const { p } of trianglesOf(modelMeshes(m, 'high'))) {
-      for (const c of p) assert.ok(boxes.some((b) => holds(b, c)), `${String(shape.shape)} at ${c.join()}`);
+      for (const c of p) assert.ok(boxes.some((b) => holds(b, c, spare)), `${String(shape.shape)} at ${c.join()}`);
     }
   }
   // A bent tube: one box per stretch. A solid group: one box round it all.
@@ -165,13 +167,17 @@ test('solids: boxes hold every point of the solid part drawn, wherever it is tur
   const group = parseModel(model([{ id: 'g', shape: 'group', solid: true, at: [0, 1, 0], parts: [
     { id: 'a', shape: 'box', size: [1, 1, 1], material: 'red' }, { id: 'b', shape: 'box', size: [1, 1, 1], at: [2, 0, 0], material: 'red' }] }]));
   assert.deepEqual(solidBoxes(group), [{ at: [1, 1, 0], size: [3, 1, 1] }]);
+  const round = parseModel(model([{ ...group.parts[0], solid: 'round' }]));
+  assert.deepEqual(solidBoxes(round), [{ at: [1, 1, 0], size: [2.7, 1, 0.62] }, { at: [1, 1, 0], size: [1.86, 1, 0.9] }]);
+  assert.match(problemsOf(model([{ id: 'b', shape: 'box', size: [1, 1, 1], material: 'red', solid: 'round' }])).join(), /solid/);
   assert.deepEqual(modelBounds(group), { min: [-0.5, 0.5, -0.5], max: [2.5, 1.5, 0.5] });
 });
 
 test('the catalogue: built-in models give the boxes and footprints the karting circuit counts on', () => {
   const boxesOf = (id: string) => findProp(id)?.boxes;
   assert.deepEqual(boxesOf('kerb'), [{ at: [0, 0.04, 0], size: [0.4, 0.08, 2] }]);
-  assert.deepEqual(boxesOf('tyreWall'), [{ at: [0, 0.35, 0], size: [0.6, 0.7, 2] }]);
+  // Each stack on its own, round: a gap between two is a gap.
+  assert.deepEqual(boxesOf('tyreWall'), [-0.7, 0, 0.7].flatMap((z) => [[0.54, 0.372], [0.372, 0.54]].map(([x, l]) => ({ at: [0, 0.35, z], size: [x, 0.7, l] }))));
   assert.deepEqual(boxesOf('pillar'), [{ at: [0, 2.3, 0], size: [0.6, 4.6, 0.6] }]);
   assert.deepEqual(boxesOf('footbridge'), [
     { at: [0, 4.8, 0], size: [3, 0.4, 16] }, { at: [1.45, 5.55, 0], size: [0.1, 1.1, 16] }, { at: [-1.45, 5.55, 0], size: [0.1, 1.1, 16] },
