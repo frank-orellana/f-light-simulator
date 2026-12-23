@@ -323,6 +323,7 @@ issues into `packages/core/src/data/controllers/shipped.json`, which the game im
 1. The model key (`vendor:product`, or the cleaned name) or the raw id must be one of the layout's
    names (`layoutNames`: its key and ids).
 2. Then the browser (or its engine), version range, OS, platform and the counts score it.
+   A layout that names no browser is for any of them: exact with the same counts.
    Another browser with the same counts is a close match; same browser with other counts is a
    guess; another browser *and* other counts is not a match.
 3. `mappingFromLayout` builds the mapping from the layout's channels and the inputs' actions.

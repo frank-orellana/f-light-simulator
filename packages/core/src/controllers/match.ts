@@ -19,8 +19,8 @@ export interface PadSeen {
 }
 
 /**
- * exact: made for this browser, OS and platform, with the same counts; close: same model and
- * counts, another browser or OS; guess: same model only, counts differ or unknown.
+ * exact: made for this browser, OS and platform, or for any, with the same counts; close: same model
+ * and counts, another browser or OS; guess: same model only, counts differ or unknown.
  */
 export type MatchQuality = 'exact' | 'close' | 'guess';
 
@@ -71,7 +71,8 @@ export function scoreLayout(layout: KnownLayout, pad: PadSeen, sys: SystemInfo):
   // the counts agree (CONTROLLERS.md, Recognising a controller).
   if (!systemOk && countsOk === false) return null;
   if (isTrusted(layout.status)) score += 3;
-  const quality: MatchQuality = systemOk && countsOk !== false && m.browser !== undefined && m.os !== undefined
+  // One that names no browser is for this one too: "close" would ask for another layout beside it.
+  const quality: MatchQuality = systemOk && (countsOk ?? (m.browser !== undefined && m.os !== undefined))
     ? 'exact' : countsOk ? 'close' : 'guess';
   return { layout, quality, score, reasons };
 }

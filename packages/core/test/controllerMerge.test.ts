@@ -241,7 +241,7 @@ test('joining two layouts: one for the names and browsers of both, in the game t
   for (const [id, browser, engine] of [['xinput', 'firefox', 'gecko'], ['Xbox One Game Controller (STANDARD GAMEPAD)', 'chrome', 'chromium']]) {
     const best = bestLayout(both, { key: id, id, standard: true, axes: 4, buttons: 17 }, { browser, engine, version: 160, os: 'windows', platform: 'web' }, true);
     assert.equal(best?.model.id, 'mine');
-    assert.equal(best?.quality, 'close', 'it flies at once');
+    assert.equal(best?.quality, 'exact', 'any browser is this one too: no layout to add for it');
   }
   assert.equal(seedImport(local, db).db.models.some((m) => m.id === from), false, 'the looked-up data does not bring the other back');
 });
