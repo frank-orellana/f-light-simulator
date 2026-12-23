@@ -91,25 +91,9 @@ Known issues, to deal with later:
       - [ ] Expand server tests for handle/identity/password/OTP/cron. (The N+1 joins in
         `d1/authStore.ts`: see "The N+1 joins" in the 2026-12-20 audit below.)
 - [ ] **Checks, dev tools, single-format rule & docs hygiene:**
-      - [ ] Expand `tsconfig` coverage to scripts and test folders. The web app's tests and e2e
-        need Node's types beside the game's DOM ones: with `@types/node` in its tsconfig, `src/`
-        gets 16 type errors where the two disagree (2026-12-20), so give the tests their own tsconfig.
-        (The desktop app's type check and `profileSync.test.ts` run in `pnpm check` since
-        2026-12-20, done file.)
-      - [ ] Harden dev servers: `apps/tools/geodata`
-        child-process cleanup in `shutdown()`/`dev.ts`, `start.bat` away from `node --watch`,
-        non-airport rebuild/sync handling.
-        (`models/build.ts` temp dir cleanup and `brand/check.ts` covering desktop and
-        Android: done 2026-12-20, done file.)
-      - [ ] Align config/i18n/docs drift: `dev-dashboard.json` CLI args (`bench`, `prof`,
-        `db:pull`, `models`, `controllers:sdl-names`, `desktop:smoke`, `bootstrap`),
-        `docs/TOOLS.md` missing scripts, `geodata/package.json` Node engine `>=22.18` vs `>=24`,
-        `vue-tsc`/`@types/node` manifest versions, `es.ts` `: typeof en` typing + wording fixes
-        (`apps/web/src/i18n/locales/es.ts:455,1272`), hardcoded `'Pilot'` fallback
-        (`platform/account.ts:79`), dead code in `field.ts` (`FADE` and the
-        `fadeWithDistance` import are unused; the trees fade in `vegetation.ts`, with `BAND`),
-        stale `schema 1` comments
-        (`place.ts`, `POI_MANIFEST.md`).
+      - [ ] Left of the config and docs drift (the rest: done file, 2026-12-23): the hardcoded
+        `'Pilot'` fallback (`platform/account.ts:79`), dead code in `field.ts` (`FADE` and the
+        `fadeWithDistance` import are unused; the trees fade in `vegetation.ts`, with `BAND`).
       - [ ] Decide & clean up pre-launch legacy profile/settings/rates shims
         (`packages/core/src/profile.ts`, `settings.ts`, `rates.ts`,
         `apps/web/src/App.vue:786-799`) per `DECISIONS.md` ("One version of each file format
@@ -160,9 +144,6 @@ Left for later:
       - [ ] `GET /v1/controllers/shipped` reads the whole controller database on every public
         request, with no `Cache-Control`. A short public cache (a few minutes) or the Workers
         cache would spare D1; check `pnpm controllers:export` still gets fresh data.
-      - [ ] The geodata server checks the dashboard guard on every request (`server.ts`, read
-        2026-12-20), but has no test like the controller and track builder ones: `server.ts`
-        starts on import, so the handler needs to move out of `main()` first.
 - [ ] **Good practices:**
       - [ ] The flight step's "allocates nothing" goal (FLIGHT_MODEL.md, Goals) has no check;
         heap counts are too noisy for CI. An opt-in script beside `pnpm bench` could report

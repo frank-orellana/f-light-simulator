@@ -6,7 +6,8 @@ How the ground's shape is made, loaded and drawn, and the plan for flying anywhe
 
 - **Source.** [Terrain Tiles on AWS](https://registry.opendata.aws/terrain-tiles/)
   (Mapzen's terrarium PNGs: height = R·256 + G + B/256 − 32768 m). Free, no key, credit
-  required (shown on the start screen). In the US the data is USGS 3DEP (about 3–10 m);
+  required (shown on the start screen; each region's statement in the place's ATTRIBUTION.txt,
+  geodata `src/place/terrainCredit.ts`). In the US the data is USGS 3DEP (about 3–10 m);
   elsewhere SRTM and others (about 30–90 m).
 - **Importer.** `pnpm build-place <ICAO>` in the geodata app (`src/place/terrain.ts`) runs on our
   machines only. Tiles are cached in its `data/cache/build`. Players get our file and never contact AWS.

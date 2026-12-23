@@ -49,9 +49,6 @@ The plan is TREES.md; steps in its order.
 - [ ] Autumn atlas.
 - [ ] Winter (bare branches) *(maybe)*.
 - [ ] Trees beyond a map's square:
-      - [ ] Short-term stopgap: raise `treeReach` in `apps/tools/geodata/src/place/recipes.ts`
-        from `1000` m toward `2000–2500` m (within the 15 MB per-airport budget) to match
-        `field.ts` High reach.
       - [ ] On the world tiles (`worldTiles` `z/x/y` grid, per-tile local origins for float32
         precision): impostors only, sparser, driven by land cover.
 - [ ] Bushes and hedgerows near POIs *(maybe)*.
