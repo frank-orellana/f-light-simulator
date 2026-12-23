@@ -21,7 +21,8 @@ export const knownDb = shallowRef<ControllerDb>(SHIPPED_DB);
 // this server never shipped (another copy did) keeps its built-in setup.
 const API = import.meta.env.VITE_API_URL;
 if (import.meta.env.DEV && API && !navigator.webdriver) {
-  fetch(`${API}/v1/controllers/shipped`)
+  // Never the browser's copy: a layout just changed in the controllers app shows on reload.
+  fetch(`${API}/v1/controllers/shipped`, { cache: 'no-store' })
     .then((r) => (r.ok ? r.json() : null))
     .then((v) => {
       const r = v && validateDb(v);
