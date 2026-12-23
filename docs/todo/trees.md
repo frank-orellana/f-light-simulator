@@ -42,10 +42,10 @@ The plan is TREES.md; steps in its order.
       - [ ] Model the oak by hand in Blender.
       - [ ] `trees.py` takes the trunk and leaves from a .blend.
       - [ ] `trees.py` makes every level of detail and the solid parts from that one model.
-- [ ] Impostors: blend the three nearest views instead of showing the nearest.
 - [ ] `render/vegetation.ts` out of `field.ts`:
       - [ ] Build the buffers in a Web Worker.
-- [ ] Wind sway on High.
+- [ ] Wind sway (in on High and Ultra): follow the session's wind once the scenery is given it (a
+      fixed breeze now).
 - [ ] Autumn atlas.
 - [ ] Winter (bare branches) *(maybe)*.
 - [ ] Trees beyond a map's square:
