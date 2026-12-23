@@ -1,6 +1,7 @@
 {
   "version": 1,
   "id": "aerobat",
+  "category": "aircraft",
   "source": { "origin": "own", "licence": "own" },
   "placing": { "surface": "grass" },
   "aircraft": { "mass": 1.7, "motor": { "kv": 750, "resistance": 0.05, "prop": { "pitch": 0.18 }, "downThrust": 0.03, "rightThrust": 0.03 }, "battery": { "cells": 4, "capacity": 2600 }, "spoilers": { "lift": 0.4, "drag": 0.08 } },

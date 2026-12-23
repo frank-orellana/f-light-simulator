@@ -1,6 +1,7 @@
 {
   "version": 1,
   "id": "catchFence",
+  "category": "racetrack",
   "source": { "origin": "own", "licence": "own" },
   "placing": { "surface": "concrete", "stretch": true },
   "materials": {

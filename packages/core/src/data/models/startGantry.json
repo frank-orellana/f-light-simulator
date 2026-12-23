@@ -1,6 +1,7 @@
 {
   "version": 1,
   "id": "startGantry",
+  "category": "racetrack",
   "source": { "origin": "own", "licence": "own" },
   "placing": { "surface": "concrete" },
   "materials": {

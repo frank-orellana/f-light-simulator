@@ -1,6 +1,7 @@
 {
   "version": 1,
   "id": "dirtBuggy",
+  "category": "vehicles",
   "source": { "origin": "own", "licence": "own" },
   "placing": { "surface": "grass" },
   "materials": {

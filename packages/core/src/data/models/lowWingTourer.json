@@ -1,6 +1,7 @@
 {
   "version": 1,
   "id": "lowWingTourer",
+  "category": "aircraft",
   "source": { "origin": "own", "licence": "own" },
   "placing": { "surface": "concrete" },
   "materials": {

@@ -1,6 +1,7 @@
 {
   "version": 1,
   "id": "springRider",
+  "category": "playground",
   "source": { "origin": "own", "licence": "own" },
   "placing": { "surface": "concrete" },
   "materials": {

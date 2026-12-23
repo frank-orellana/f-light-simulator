@@ -1,6 +1,7 @@
 {
   "version": 1,
   "id": "sandbox",
+  "category": "playground",
   "source": { "origin": "own", "licence": "own" },
   "placing": { "surface": "grass" },
   "materials": {

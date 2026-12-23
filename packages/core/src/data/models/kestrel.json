@@ -1,6 +1,7 @@
 {
   "version": 1,
   "id": "kestrel",
+  "category": "aircraft",
   "source": { "origin": "own", "licence": "own" },
   "aircraft": { "mass": 2.2, "balance": [0, 0.19, 0], "motor": { "kv": 600, "resistance": 0.06, "prop": { "pitch": 0.152 }, "downThrust": 0.06, "rightThrust": 0.012 }, "battery": { "cells": 4, "capacity": 2200 }, "mixer": { "differential": 0.3 }, "spoilers": { "lift": 0.45, "drag": 0.09 } },
   "materials": {
