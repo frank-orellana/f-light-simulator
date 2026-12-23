@@ -32,7 +32,7 @@ export interface RaceProgress {
 }
 
 /** Tools (the track builder): the parts of a race to draw. gates takes the start pads with it. */
-export interface RaceLayers { gates: boolean; line: boolean; waypoints: boolean }
+export interface RaceLayers { gates: boolean; line: boolean }
 
 export interface RaceVisuals {
   /**
@@ -132,8 +132,8 @@ export function createRaceVisuals(
   /** Checkpoints that are only waypoints: seen in the builder, not in a race. */
   let hidden: BuiltGate[] = [];
   let guides: Mesh[] = [];
-  let markers: Mesh[] = [], pads: Mesh[] = [];
-  let layers: RaceLayers = { gates: true, line: true, waypoints: true };
+  let pads: Mesh[] = [];
+  let layers: RaceLayers = { gates: true, line: true };
   let extras: (Mesh | DynamicTexture | StandardMaterial)[] = [];
   let casters: Mesh[] = [];
   let version = ++versions;
@@ -366,7 +366,7 @@ export function createRaceVisuals(
   }
 
   /** A smooth curve leaving `a` along `da` and arriving at `b` along `db` (Hermite). */
-  function curve(a: Vec3, da: Vec3, b: Vec3, db: Vec3, followGround: boolean): Vector3[] {
+  function curve(a: Vec3, da: Vec3, b: Vec3, db: Vec3): Vector3[] {
     const d = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
     const L = d * 0.6;
     const pts: Vector3[] = [];
@@ -375,7 +375,7 @@ export function createRaceVisuals(
       const h00 = 2 * t3 - 3 * t2 + 1, h10 = t3 - 2 * t2 + t, h01 = -2 * t3 + 3 * t2, h11 = t3 - t2;
       const p = [0, 1, 2].map((i) => h00 * a[i] + h10 * L * da[i] + h01 * b[i] + h11 * L * db[i]);
       // Never below the ground: a guide that dips into a hill is hidden.
-      if (followGround) p[1] = Math.max(p[1], groundAt(p[0], p[2]) + 0.3);
+      p[1] = Math.max(p[1], groundAt(p[0], p[2]) + 0.3);
       pts.push(new Vector3(p[0], p[1], p[2]));
     }
     return pts;
@@ -388,7 +388,6 @@ export function createRaceVisuals(
     built = [];
     hidden = [];
     guides = [];
-    markers = [];
     pads = [];
     extras = [];
     casters = [];
@@ -425,7 +424,6 @@ export function createRaceVisuals(
   function applyLayers() {
     for (const g of built) g.node.setEnabled(layers.gates && !hidden.includes(g));
     for (const pad of pads) pad.setEnabled(layers.gates);
-    for (const marker of markers) marker.setEnabled(layers.waypoints);
   }
 
   return {
@@ -469,32 +467,9 @@ export function createRaceVisuals(
           from = [slot.position[0], groundAt(slot.position[0], slot.position[2]) + Math.max(1, slot.agl ?? 0), slot.position[2]];
           fromDir = [Math.sin(slot.heading), 0, Math.cos(slot.heading)];
         }
-        const waypoints = next.sequence[step].waypoints ?? [];
-        const points = [from, ...waypoints, middleOf(step)];
-        const directions = [fromDir, ...waypoints.map((p, i): Vec3 => {
-          const before = Vector3.FromArray(p).subtract(Vector3.FromArray(points[i])).normalize();
-          const after = Vector3.FromArray(points[i + 2]).subtract(Vector3.FromArray(p)).normalize();
-          const tangent = before.add(after).normalize();
-          return [tangent.x, tangent.y, tangent.z];
-        }), dirOf(step)];
-        const path: Vector3[] = [Vector3.FromArray(from)];
-        for (let i = 1; i < points.length; i++) {
-          const segment = curve(points[i - 1], directions[i - 1], points[i], directions[i], !waypoints.length);
-          if (i === 1) path[0] = segment[0];
-          for (const point of segment.slice(1)) {
-            if (!point.equalsWithEpsilon(path[path.length - 1])) path.push(point);
-          }
-        }
-        // A repeated gate or point can leave a leg with no length.
-        if (path.length < 2) path.push(path[0].add(new Vector3(0, 0.001, 0)));
-        if (numbers) for (const point of waypoints) {
-          const marker = MeshBuilder.CreateSphere('raceWaypoint', { diameter: 0.9, segments: 8 }, scene);
-          marker.position.set(...point);
-          done(marker);
-          marker.material = guideNext;
-          extras.push(marker);
-          markers.push(marker);
-        }
+        const path = curve(from, fromDir, middleOf(step), dirOf(step));
+        // A repeated gate can leave a leg with no length.
+        if (path.every((p) => p.equalsWithEpsilon(path[0]))) path.push(path[0].add(new Vector3(0, 0.001, 0)));
         const m = done(kit.addGlow(MeshBuilder.CreateTube(`raceGuide${step}`, {
           path, radius: numbers ? 0.22 : 0.025, tessellation: tess.tube,
         }, scene)));

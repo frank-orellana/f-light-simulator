@@ -24,7 +24,7 @@ export const en = {
         unreachable: (p: ProblemValues) => p.blocked
           ? { what: `no way here from ${p.from}: ${p.thing} is in the way.`, fix: 'Move the gate, or add one before it that leads around.' }
           : { what: `no way here from ${p.from} without crossing a gate out of order.`, fix: 'Move the gates apart, or change their order or direction.' },
-        detour: (p: ProblemValues) => ({ what: `${p.thing} is on the straight line from ${p.from}.`, fix: 'There is a way around. Add a gate or a guide waypoint to show it.' }),
+        detour: (p: ProblemValues) => ({ what: `${p.thing} is on the straight line from ${p.from}.`, fix: 'There is a way around. Add a gate or a checkpoint to show it.' }),
         order: () => ({ what: 'flying the course did not count this gate in its turn.', fix: 'Check its direction and order, and that no other gate overlaps it.' }),
         lowClearance: (p: ProblemValues) => ({ what: `the way under ${p.thing} is ${p.metres} m high, less than the smallest gate.`, fix: 'Raise it, or lead the course around it.' }),
         noAircraft: (p: ProblemValues) => ({ what: `no race aircraft fits through ${p.metres} m.`, fix: 'Widen the smallest gate, or raise what the course goes under.' }),
@@ -106,7 +106,7 @@ export const en = {
       notInFree: 'Not part of free flight. Set Preview to Race to show it.',
       names: {
         base: 'Buildings and trees', mapObjects: 'Map objects', raceObjects: 'Race-only objects', gates: 'Gates and start slots',
-        line: 'Race line', waypoints: 'Waypoints',
+        line: 'Race line',
       },
       tips: {
         base: 'Buildings and trees of the place itself. The ground and runways always show.',
@@ -114,7 +114,6 @@ export const en = {
         raceObjects: 'Objects seen and solid only during this race.',
         gates: 'Gates and start slots. While hidden they cannot be clicked; picking one in a list shows them again.',
         line: 'The line through the course, from gate to gate.',
-        waypoints: 'The points that bend the race line between gates.',
       },
     },
     catalogue: 'Releases', catalogueTip: 'This course and the place it needs in the release catalogue (the geodata tool must be running)',
@@ -203,12 +202,6 @@ export const en = {
     later: 'Later',
     removeStep: 'Take it out of the course',
     reversed: 'the other way',
-    waypoints: 'Guide waypoints',
-    guideLeg: 'Leg into gate',
-    waypointHelp: 'The race line passes through these points in order.',
-    addWaypoint: 'Add waypoint',
-    addWaypointTip: 'Add a point 2 m above the ground where the camera is aimed',
-    waypoint: (n: number) => `Waypoint ${n}`,
     slots: 'Start slots',
     settings: 'Settings',
     settingFields: {
@@ -281,7 +274,7 @@ export const en = {
         penaltySeconds: 'Seconds added for each missed gate',
         crash: 'Where the aircraft is put back after a crash',
         guide: 'The line that shows the way to the next gates (a player may hide it)',
-        solidGates: 'Gate frames and poles can be hit (never on Easy)',
+        solidGates: 'Gate frames, rings and poles can be hit (never on Easy)',
         suggested: 'The aircraft offered first for this track; others that fit through its smallest gate may fly it too',
       },
       newTrackId: 'Lowercase letters, digits and dashes; also the file name',

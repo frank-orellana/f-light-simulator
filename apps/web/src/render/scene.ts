@@ -107,7 +107,7 @@ export interface Renderer {
   setRace(track: RaceTrack | null, start?: number, numbers?: boolean): void;
   /** Colours the race's gates and guide for where the pilot is on the course. */
   setRaceProgress(progress: RaceProgress): void;
-  /** Tools (the track builder): hides the race's gates, line or waypoints. */
+  /** Tools (the track builder): hides the race's gates or line. */
   setRaceLayers(layers: RaceLayers): void;
   /** Where the player turned the view (look.ts), from the next frame. */
   setLook(look: Look): void;
@@ -724,7 +724,7 @@ export function startRenderer(
   let raceStart = 0; // the pilot's start slot: the guide to the first gate starts there
   let raceNumbers = false;
   let raceProgress: RaceProgress = { next: -1, after: -1, missed: false };
-  let raceLayers: RaceLayers = { gates: true, line: true, waypoints: true };
+  let raceLayers: RaceLayers = { gates: true, line: true };
 
   // Frame costs for the performance reports. GPU time where timer queries exist (not on
   // desktop Chrome, which hides them).

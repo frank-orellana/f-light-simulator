@@ -115,7 +115,7 @@ test('gateSolids: a square frame is a top beam and two posts, as drawn; floating
   const beam = gateBeam(square);
   const [top, left, right] = gateSolids(square);
   assert.equal(gateSolids(square).length, 3);
-  assert.ok(Math.abs(top.bottom - 2) < 1e-9);
+  assert.ok(Math.abs(top.bottom! - 2) < 1e-9);
   assert.ok(Math.abs(top.top - (2 + beam)) < 1e-9);
   assert.equal(top.width, 3 + 2 * beam);
   assert.equal(top.heading, Math.PI / 2);

@@ -36,12 +36,7 @@ export function trackToJson(track: RaceTrack): string {
   field('laps', plain(track.laps));
   field('start', plain(track.start));
   field('gates', `[\n${track.gates.map((g) => `    ${line(g, GATE_KEYS)}`).join(',\n')}\n  ]`);
-  const steps = track.sequence.map((step) => {
-    const { waypoints, ...gate } = step;
-    const fields = line(gate, ['gate', 'twoWay', 'reverse']);
-    if (!waypoints?.length) return fields;
-    return fields.slice(0, -2) + ', "waypoints": ' + plain(waypoints.map((p) => p.map(metres))) + ' }';
-  });
+  const steps = track.sequence.map((step) => line(step, ['gate', 'twoWay', 'reverse']));
   field('sequence', '[\n    ' + steps.join(', ') + '\n  ]');
   field('slots', `[\n${track.slots.map((s) => `    ${line(s, SLOT_KEYS)}`).join(',\n')}\n  ]`);
   field('missedGate', plain(track.missedGate));

@@ -35,8 +35,8 @@ normal workflow. Preserve undo and warn before losing unsaved edits.
    using the builder's exact snapshot and dependencies, never its game server's latest draft.
 3. Place an object with one choice, Always on this map or Only during this race. Remember the
    last choice per project, show the active scope and allow bulk changes. A move between scopes
-   is one undoable edit. Layer toggles for base, map objects, race objects, gates, line and
-   waypoints affect the viewport only. Geodata's Edit scenery opens the builder at that place.
+   is one undoable edit. Layer toggles for base, map objects, race objects, gates and
+   line affect the viewport only. Geodata's Edit scenery opens the builder at that place.
 4. Review release opens a common page from either editor, filtered to the current item.
    Show type, place, released and draft revisions, destination, changes, dependencies, licence
    blockers, download delta and per-target totals. Allow map-only publication while a race
@@ -57,7 +57,7 @@ normal workflow. Preserve undo and warn before losing unsaved edits.
   collision and missing anchor changes for revalidation. Imagery alone should not force a race
   revision. Use a compatible coordinate/geometry revision for base dependencies.
 - A race references a place, required map scenery and optional private scenery. Gates, start
-  slots, rules and guide waypoints stay course data. Race props load only for the active
+  slots and rules stay course data. Race props load only for the active
   course. Compose objects once for rendering, collision, checker and start placement. Never
   mutate a cached base. On exit, switch or retry restore the right set. Replacements need a
   stable target ID and must remove both original mesh and collider. Defer generated replacements

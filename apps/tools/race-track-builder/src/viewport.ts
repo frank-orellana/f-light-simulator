@@ -30,7 +30,7 @@ export type Selection = { type: 'gate' | 'slot' | 'object' | 'point'; id: string
 export type GizmoMode = 'select' | 'move' | 'turn';
 
 /** What the view draws. For looking only: the track, its checks and test flights keep everything. */
-export const LAYERS = ['base', 'mapObjects', 'raceObjects', 'gates', 'line', 'waypoints'] as const;
+export const LAYERS = ['base', 'mapObjects', 'raceObjects', 'gates', 'line'] as const;
 export type Layer = (typeof LAYERS)[number];
 export type Layers = Record<Layer, boolean>;
 
@@ -75,7 +75,7 @@ const START_LIFT = 0.35, START_LONG = 1.6;
 
 export function createViewport(canvas: HTMLCanvasElement, events: ViewportEvents): Viewport {
   let map: FieldMap | undefined;
-  let layers: Layers = { base: true, mapObjects: true, raceObjects: true, gates: true, line: true, waypoints: true };
+  let layers: Layers = { base: true, mapObjects: true, raceObjects: true, gates: true, line: true };
   /** What the drawn map was made from: it is built again only when one of these changes. */
   let drawn: { map: FieldMap; scenery: RaceTrack['scenery']; mapObjects: boolean; raceObjects: boolean } | undefined;
   let track: RaceTrack | undefined;

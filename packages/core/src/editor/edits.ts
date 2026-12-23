@@ -145,19 +145,6 @@ export function reverseStep(track: RaceTrack, index: number): RaceTrack {
   };
 }
 
-/** Replaces the guide points on the leg arriving at this step. */
-export function setWaypoints(track: RaceTrack, index: number, waypoints: Vec3[]): RaceTrack {
-  if (!track.sequence[index]) return track;
-  return {
-    ...track,
-    sequence: track.sequence.map((step, i) => {
-      if (i !== index) return step;
-      const { waypoints: _previous, ...rest } = step;
-      return waypoints.length ? { ...rest, waypoints } : rest;
-    }),
-  };
-}
-
 export function addSlot(track: RaceTrack, position: Vec3, heading: number): { track: RaceTrack; id: string } {
   const id = nextId(track.slots.map((s) => s.id), 's');
   return { track: { ...track, slots: [...track.slots, { id, position: [...position], heading: wrapAngle(heading) }] }, id };

@@ -24,7 +24,7 @@ export const es: typeof en = {
         unreachable: (p: ProblemValues) => p.blocked
           ? { what: `no se puede llegar desde ${p.from}: ${p.thing} estorba.`, fix: 'Mueve la puerta o añade antes otra que lleve por un lado.' }
           : { what: `no se puede llegar desde ${p.from} sin cruzar una puerta fuera de orden.`, fix: 'Separa las puertas, o cambia su orden o su sentido.' },
-        detour: (p: ProblemValues) => ({ what: `${p.thing} está en la línea recta desde ${p.from}.`, fix: 'Se puede rodear. Añade una puerta o un punto de guía que lo indique.' }),
+        detour: (p: ProblemValues) => ({ what: `${p.thing} está en la línea recta desde ${p.from}.`, fix: 'Se puede rodear. Añade una puerta o un control que lo indique.' }),
         order: () => ({ what: 'al volar el circuito, esta puerta no contó cuando le tocaba.', fix: 'Revisa su sentido y su orden, y que ninguna otra puerta se superponga.' }),
         lowClearance: (p: ProblemValues) => ({ what: `el paso por debajo de ${p.thing} mide ${p.metres} m de alto, menos que la puerta más pequeña.`, fix: 'Súbelo o lleva el circuito por otro lado.' }),
         noAircraft: (p: ProblemValues) => ({ what: `ninguna aeronave de carreras cabe por ${p.metres} m.`, fix: 'Ensancha la puerta más pequeña o sube lo que el circuito pasa por debajo.' }),
@@ -106,7 +106,7 @@ export const es: typeof en = {
       notInFree: 'No forma parte del vuelo libre. Pon Vista previa en Carrera para mostrarla.',
       names: {
         base: 'Edificios y árboles', mapObjects: 'Objetos del mapa', raceObjects: 'Objetos de carrera', gates: 'Puertas y puestos de salida',
-        line: 'Línea de carrera', waypoints: 'Puntos de la línea',
+        line: 'Línea de carrera',
       },
       tips: {
         base: 'Los edificios y árboles propios del lugar. El suelo y las pistas de aterrizaje se ven siempre.',
@@ -114,7 +114,6 @@ export const es: typeof en = {
         raceObjects: 'Objetos que solo se ven y tienen colisión durante esta carrera.',
         gates: 'Puertas y puestos de salida. Ocultos no se les puede hacer clic; elegir uno en una lista los vuelve a mostrar.',
         line: 'La línea que recorre la pista, de puerta en puerta.',
-        waypoints: 'Los puntos que curvan la línea de carrera entre puertas.',
       },
     },
     catalogue: 'Publicaciones', catalogueTip: 'Esta pista y el lugar que necesita en el catálogo de publicaciones (la herramienta geodata debe estar en marcha)',
@@ -203,12 +202,6 @@ export const es: typeof en = {
     later: 'Después',
     removeStep: 'Quitarla del recorrido',
     reversed: 'al revés',
-    waypoints: 'Puntos de la línea de carrera',
-    guideLeg: 'Tramo hacia la puerta',
-    waypointHelp: 'La línea de carrera pasa por estos puntos en orden.',
-    addWaypoint: 'Añadir punto',
-    addWaypointTip: 'Añade un punto 2 m sobre el suelo donde apunta la cámara',
-    waypoint: (n: number) => `Punto ${n}`,
     slots: 'Puestos de salida',
     settings: 'Ajustes',
     settingFields: {
@@ -281,7 +274,7 @@ export const es: typeof en = {
         penaltySeconds: 'Segundos que se suman por cada puerta saltada',
         crash: 'Dónde vuelve la aeronave tras estrellarse',
         guide: 'La línea que muestra el camino a las siguientes puertas (el jugador puede ocultarla)',
-        solidGates: 'Los marcos y postes se pueden golpear (nunca en Fácil)',
+        solidGates: 'Los marcos, aros y postes se pueden golpear (nunca en Fácil)',
         suggested: 'Las aeronaves que se ofrecen primero en esta pista; las demás que caben por su puerta más pequeña también pueden volarla',
       },
       newTrackId: 'Minúsculas, dígitos y guiones; también es el nombre del archivo',

@@ -150,7 +150,7 @@ effect, respawn height). Hitting one hard is a crash, a slow bump is not.
   not every frame. Thin instances are for later, if long tracks show the draw calls on phones.
 - **State colours:** next gate bright, the one after dimmer, the rest faint, passed gates
   green then faint, a missed gate orange until passed. The next gate pulses.
-- **Glowing glass** shows where to fly: over the whole opening of a gate, and beside a pole or
+- **Glowing glass**, neon green, on the next gate only, shows where to fly: over the whole opening of a gate, and beside a pole or
   over or under a bar and in an arch, brightest where it is best and fading towards what is
   allowed but far from it (`render/neon.ts`, `glass`). On every preset: filling the screen, it costs
   0.3 ms a frame on Low and 0.8 on High on a Galaxy S21, and 1.8 (Low) and 2.7 (Medium) on a
@@ -385,13 +385,11 @@ every place in the catalog). Built so far (2026-12-13), first slice:
 - Add any kind of gate where the camera looks, facing the same way, after the picked
   gate's step; a start slot; duplicate (beside it); delete; face the next gate; onto the
   ground; fly it again (a step through it); look at it.
-- The builder always shows the full race line. Under Guide waypoints, pick the leg into a
-  numbered gate to add points at the camera target, adjust their coordinates, and reorder
-  them. The race line runs through these points in order. Only gates count in the race.
+- The builder always shows the full race line. To bend it between gates, put a checkpoint there.
 - A checkpoint is a waypoint with a direction (core `track.ts`, `countedSteps`): the race line
   goes through it the way it faces, and once flown through, a crash puts the aircraft back there.
   Skipping it is no miss, and it is not drawn in a race. After a crash at a gate, the aircraft
-  faces the next waypoint or checkpoint of the leg, if it has one. Must be flown through
+  faces the leg's next checkpoint, if it has one. Must be flown through
   (`required`) makes it count as a gate; the first gate, and a one-way course's last, always count.
 - Tools down the side of the view: E select (the default: no arrows in the way), W move, R turn,
   G grid. What a click would pick is outlined under the pointer.

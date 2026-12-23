@@ -221,7 +221,7 @@ export class RaceRunner {
 
   /**
    * Where to put a pilot's aircraft back after a crash (CrashRule lastGate) or a restart.
-   * Past a gate it faces the leg's first waypoint, if it has one, else on through the gate.
+   * Past a gate it faces the leg's first waypoint checkpoint, if it has one, else on through the gate.
    * speed: given to an aircraft put back in the air (airplanes: AIRPLANE_RESPAWN_SPEED).
    */
   respawnPose(id: string, groundAt: (x: number, z: number) => number, speed?: number): { at: Vec3; heading: number; spawn?: SpawnOptions } {
@@ -323,11 +323,10 @@ export class RaceRunner {
     }
   }
 
-  /** The first point the guide goes through after step i, where the course gives one: a waypoint, or a waypoint checkpoint. */
+  /** The middle of the waypoint checkpoint the guide goes through after step i, if one is next. */
   private guideFrom(i: number): Vec3 | undefined {
     const k = this.track.layout === 'circuit' ? (i + 1) % this.gates.length : i + 1;
-    const step = this.track.sequence[k];
-    return step?.waypoints?.[0] ?? (step && !this.counted.includes(k) ? gateMiddle(this.gates[k]) : undefined);
+    return this.gates[k] && !this.counted.includes(k) ? gateMiddle(this.gates[k]) : undefined;
   }
 
   private begin(p: Pilot, time: number) {

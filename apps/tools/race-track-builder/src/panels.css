@@ -9,9 +9,6 @@
 .title { font-size: 15px; }
 .group { display: flex; align-items: center; gap: 4px; }
 .spacer { flex: 1; }
-.waypoint { margin-top: 8px; }
-.waypoint-actions { display: flex; align-items: center; gap: 4px; }
-.waypoint-actions .link { flex: 1; }
 .dirty { color: #ffb36b; }
 .state { padding: 1px 8px; border-radius: 10px; font-size: 12px; background: #26333f; color: #cfdbe6; }
 .state.released { background: #17402a; color: #9be8b6; }
