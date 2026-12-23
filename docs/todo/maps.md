@@ -65,8 +65,8 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       - [ ] Whoop tracks first.
 - [ ] Race areas: a race draws only the world near its course, ending in haze (DECISIONS.md, Maps
       and content, "Races have a limited world"; RACING.md, "The race area"):
-      - [ ] The race radius per map (25 to 500 m): where it is kept (the objects file or the
-            place settings), its parser and check.
+      - [ ] The race radius per track (25 to 500 m), in the track file: its parser and check, and
+            setting it in the track builder.
       - [ ] Core: the race area from the race line and the radius, with tests of what is in and out.
       - [ ] The fly area polygon (inside the haze or along it, drawn by hand or by an agent to the
             track's shape and size): where it is kept, its parser and check, and drawing it in
@@ -84,7 +84,7 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       - [ ] Graphics inside a race: view distance from the haze and more detail near the eye
             (todo/screen.md, Graphics presets); a race scene in `pnpm bench`.
       - [ ] Race packages that carry only the area (todo/geodata.md, Places bundled per build).
-      - [ ] Frank: a radius for each map with races (town, Marshfield), after flying the town
-            karting race and the Tree-line pylons with it.
+      - [ ] Frank: a radius for each existing track (town strip loop, town karting, Marshfield
+            Tree-line pylons), after flying them with it.
 - [ ] Test field: more reference objects (buildings, hangar; the town airfield has a windsock) once textures and
       models are in; measure each with the `performance` reports.

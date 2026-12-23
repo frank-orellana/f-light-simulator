@@ -47,7 +47,7 @@ Decided (2026-12-12):
 
 Decided (2026-12-23):
 14. **A race draws only its race area**, so its scenery can be of high quality at the highest
-    frame rate: outdoors the world ends in haze 25 to 500 m from the race line (set per map),
+    frame rate: outdoors the world ends in haze 25 to 500 m from the race line (set per track),
     and flying close to the haze starts a countdown, then a restart as after a crash; indoors the world is the room,
     with a low-quality backdrop outside its windows (see "The race area").
 
@@ -538,12 +538,12 @@ It holds on real places and made-up maps alike. None of it is built yet (todo/ma
 areas). Free flight, training and missions keep the flying area as it is (core `map.ts`,
 `flyingArea`), also on maps that have races.
 
-- **Outdoor: haze round the race line.** The race area is everything within the map's race
+- **Outdoor: haze round the race line.** The race area is everything within the track's race
   radius of the race line: the line the track checker flies from the start slots through every
   gate, with its detours ("Track checker"). The distance is measured flat, over the ground, so
-  the edge is a wall at any height, like the flying area's today (Frank, 2026-12-23). The radius is 25 to 500 m and set per map (a field
-  such as `raceRadius`, in the map's objects file or its place settings: decided with the
-  format). At the edge the world fades into haze, as at the flying area's haze wall today
+  the edge is a wall at any height, like the flying area's today (Frank, 2026-12-23). The radius is 25 to 500 m and set per race track, not per map (a field such as
+  `raceRadius` in the track file; Frank, 2026-12-23), so a whoop course and a plane circuit on
+  the same map each get their own. At the edge the world fades into haze, as at the flying area's haze wall today
   (`render/boundary.ts`), and nothing beyond it is drawn: no terrain, imagery, buildings, trees,
   world tiles or hills.
 - **Near the haze, a countdown.** Flying close to the haze counts as leaving the flying area, as
@@ -571,7 +571,7 @@ areas). Free flight, training and missions keep the flying area as it is (core `
   still hold its frame rate (DECISIONS.md, "Performance budget"), so `pnpm bench` gets a race
   scene.
 - **What it needs from the data and the tools.**
-  - The map's race radius, with its check (25 to 500 m), and the fly area polygon where the
+  - The track's race radius, with its check (25 to 500 m), and the fly area polygon where the
     countdown starts.
   - The track checker's new problems (above, "Track checker").
   - A race package can carry only the area: the terrain, imagery, buildings and objects within
@@ -673,7 +673,6 @@ Small vertical slices, one commit per concern:
 - Solid gates on Easy: off, or soft (bump, no crash)? Leaning to soft: nothing hard-crashes
   in easy. Off for now.
 - Player tracks are shared and rated; moderated or not? (With accounts.)
-- Race area: does a track ever need a radius of its own, smaller than its map's? The
-  countdown's default for each kind of aircraft (the numbers in "The race area" are examples).
+- Race area: the countdown's default for each kind of aircraft (the numbers in "The race area" are examples).
 - Track files grow with props: one file per track plus one per map, or a package per place
   like the POI packages (TERRAIN.md)?
