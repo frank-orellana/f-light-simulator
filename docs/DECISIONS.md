@@ -159,8 +159,12 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
   holds on real places and made-up maps alike.
   - *Outdoor races:* the world ends in haze at 25 to 500 m from the race line, the distance set
     per map. Nothing is drawn beyond the haze. Flying close to the haze counts as leaving the
-    flying area: a countdown starts, and when it ends the pilot restarts as after a crash. One
-    way to build it: a fly area polygon, inside the haze or along it, where the countdown starts.
+    flying area: a countdown starts, and when it ends the pilot restarts as after a crash. The
+    countdown starts at the race's fly area polygon, inside the haze or along it, drawn by hand
+    (or by an agent) to the track's shape and size. Its length has a default per kind of aircraft
+    (for example 5 s for drones, 10 s for RC helicopters, 15 s for RC planes, 30 s for helicopters,
+    45 s for airplanes; real numbers to be decided), which a race map may override. Reaching the
+    haze does nothing: the pilot flies back, or on into nothing until the countdown restarts them.
   - *Indoor races:* the world is the indoor space alone. Where it has windows, a low-quality
     backdrop is drawn outside them (fake trees, mountains far off).
   It is about races: free flight, training and missions keep today's flying area. Design and open

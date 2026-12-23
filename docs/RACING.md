@@ -548,14 +548,20 @@ areas). Free flight, training and missions keep the flying area as it is (core `
 - **Near the haze, a countdown.** Flying close to the haze counts as leaving the flying area, as
   in free flight (core `session.ts`, `OUTSIDE_RESET`): a countdown starts, flying back in stops
   it, and when it ends the pilot restarts as after a crash, by the track's `crash` rule (back at
-  the last gate with `lastGate`, or the run again with `restart`; "Rules a track sets"). A way to
-  build it (Frank, 2026-12-23): a **fly area polygon** for the race, inside the haze or along
-  it; leaving the polygon starts the countdown. The countdown's length for races, and what
-  happens if the pilot reaches the haze before it ends, are open (below).
+  the last gate with `lastGate`, or the run again with `restart`; "Rules a track sets"). Frank,
+  2026-12-23:
+  - **The fly area polygon.** Leaving it starts the countdown. It lies inside the haze or along
+    it, and is drawn by hand (or by an agent) to the track's shape and size, in the track
+    builder.
+  - **The countdown's length** has a default per kind of aircraft, which a race map may
+    override. For example 5 s for drones, 10 s for RC helicopters, 15 s for RC planes, 30 s for
+    helicopters and 45 s for airplanes; the real numbers are to be decided.
+  - **The haze does nothing.** It is not a wall and does not reset: the pilot flies back, or flies
+    on into nothing until the countdown ends and restarts them.
 - **Indoor: the room is the world.** An indoor race map draws only the indoor space ("Indoor
   maps"). Where it has windows or open doors, a low-quality backdrop is drawn outside them:
-  flat or low-poly trees, mountains far off, a sky. It is never flown in: an opening out of the
-  room is the edge of the race area, with the same reset.
+  flat or low-poly trees, mountains far off, a sky. It is not solid and nothing behind it is
+  drawn: flying out through an opening starts the same countdown.
 - **What it frees.** Inside the area the graphics presets can afford more near the eye (detail
   textures, grass, denser trees, finer buildings, shadows for all of it), and the view distance
   is the haze, not the scenery's edge. The presets keep their job: Low on the budget phone must
@@ -666,9 +672,8 @@ Small vertical slices, one commit per concern:
 - Player tracks are shared and rated; moderated or not? (With accounts.)
 - Race area: is the distance to the race line measured flat (a band over the ground, any
   height) or in 3D (a tube, so climbing far above the course is out too)? Does a track ever
-  need a radius of its own, smaller than its map's? Fly area polygon: drawn by hand per map or per
-  track, or made from the radius? How long is a race's countdown (free flight's is 60 s), and
-  does reaching the haze before it ends restart at once? Should the restart always start the run
-  again, rather than follow the track's crash rule (`lastGate` by default)?
+  need a radius of its own, smaller than its map's? The countdown's default for each kind of
+  aircraft (the numbers in "The race area" are examples). Should the restart always start the
+  run again, rather than follow the track's crash rule (`lastGate` by default)?
 - Track files grow with props: one file per track plus one per map, or a package per place
   like the POI packages (TERRAIN.md)?
