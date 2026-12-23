@@ -258,6 +258,17 @@ export const es = {
     all: 'Todos', allTip: 'Todas las categorías', category: 'Categoría', categoryTip: 'Solo estos; otra vez para todos', closeTip: 'Cerrar (Esc)',
     size: (x: string, y: string, z: string) => `${x} × ${y} × ${z} m`,
     noCategory: 'Ninguna aún', editTip: 'El estante del catálogo donde está',
+    order: { name: 'Por nombre', size: 'Por tamaño' }, orderTip: 'Orden: por nombre, o los más pequeños primero',
+    recent: 'Recientes', recentTip: 'Los últimos modelos que elegiste en este navegador', sets: 'Conjuntos', setTip: 'Modelos de todas las categorías para un tipo de mapa; otra vez para todos',
+    themes: { japaneseGarden: 'Jardín japonés', minigolf: 'Minigolf' }, themesTip: 'Los conjuntos del catálogo a los que pertenece',
+    details: {
+      title: 'Sobre este modelo', triangles: (high: string, low: string) => `${high} triángulos, ${low} con poco detalle`,
+      boxes: (n: number) => (n === 0 ? 'No es sólido: las aeronaves lo atraviesan' : n === 1 ? 'Sólido: 1 caja' : `Sólido: ${n} cajas`),
+      stretch: 'Se puede estirar en cada dirección', source: (origin: string, licence: string) => `De ${origin}, ${licence}`, own: 'Nuestro',
+      uses: (places: string) => `Se usa en: ${places}`, flown: 'Se vuela en el juego', unused: 'En ningún mapa publicado: ninguna versión lo lleva',
+      usesTip: 'Los mapas y circuitos publicados que lo colocan. Cada versión del juego lleva solo los modelos que usan sus mapas y circuitos',
+      hint: 'Apunta a un modelo para verlo aquí',
+    },
     categories: {
       aircraft: 'Aeronaves', vehicles: 'Vehículos', people: 'Personas', racetrack: 'Circuito', playground: 'Parque infantil', buildings: 'Edificios',
       bridges: 'Puentes', fences: 'Vallas y muros', street: 'Calle', nature: 'Naturaleza', indoor: 'Interior',

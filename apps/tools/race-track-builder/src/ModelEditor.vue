@@ -10,7 +10,7 @@ import {
 } from '@f-light/core/model/edits';
 import { measureAirplane } from '@f-light/core/model/aircraft';
 import { modelMeshes, type Detail, type Pieces } from '@f-light/core/model/mesh';
-import { filesOf, MODEL_CATEGORIES, ModelError, parseModel, type Model, type ModelCategory, type ModelPlacing } from '@f-light/core/model/model';
+import { filesOf, MODEL_CATEGORIES, MODEL_THEMES, ModelError, parseModel, type Model, type ModelCategory, type ModelPlacing, type ModelTheme } from '@f-light/core/model/model';
 import { MODEL_ID, modelToJson } from '@f-light/core/model/modelJson';
 import { modelBounds } from '@f-light/core/model/solids';
 import { setLanguage, t } from './i18n';
@@ -182,6 +182,12 @@ function copyName(name: string) {
 function setCategory(category: string) {
   const next: Model = { ...edits.value, category: category as ModelCategory };
   if (!category) delete next.category;
+  edit(next);
+}
+function setTheme(theme: ModelTheme, on: boolean) {
+  const themes = MODEL_THEMES.filter((k) => (k === theme ? on : edits.value.themes?.includes(k)));
+  const next: Model = { ...edits.value, themes };
+  if (!themes.length) delete next.themes;
   edit(next);
 }
 function setPlacing(change: Partial<ModelPlacing> | null) {
@@ -438,6 +444,7 @@ onBeforeUnmount(() => {
             <option v-for="k in MODEL_CATEGORIES" :key="k" :value="k">{{ tc.categories[k] }}</option>
           </select>
         </label>
+        <label v-for="k in MODEL_THEMES" :key="k" class="check" :title="tc.themesTip"><input type="checkbox" :checked="model.themes?.includes(k)" @change="setTheme(k, ($event.target as HTMLInputElement).checked)">{{ tc.themes[k] }}</label>
       </section>
       <section>
         <h2>{{ tm.onMaps }}</h2>
