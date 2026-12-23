@@ -113,6 +113,10 @@ import MissionHud from './ui/MissionHud.vue';
 import MissionSummary from './ui/MissionSummary.vue';
 import { knownModelName, savedControllerLabel } from './ui/controllerName';
 import { guardBackButton, pressEscape } from './platform/backButton';
+import { onBackground } from './platform/background';
+import { keepSaves } from './platform/storage';
+import { keepScreenOn } from './platform/wakeLock';
+import { onFullscreenLeft } from './ui/fullscreen';
 
 /** The aircraft was put somewhere (any reset): a race must not count gates across the jump. */
 let movedByReset = false;
@@ -777,6 +781,15 @@ const inLesson = computed(() => !!trainingSnapshot.value);
 const steerCue = steady(() => trainingSnapshot.value?.steerCue ?? null);
 // The pause menu opened: a lesson's step teaching it passes ("Your controller").
 watch(flying, (now) => { if (!now) trainingRunner?.notePause(); });
+// Platform hooks (docs/PLATFORMS.md). The screen stays on while flown with a controller or a
+// headset's remotes, which touch nothing. Sent to the background or out of full screen (Esc
+// there, where the browser keeps the key), the flight pauses under the menu. After a flight,
+// the browser is asked to keep the saves.
+watchEffect(() => keepScreenOn(flying.value && controllerActive.value && !benchOn));
+const pauseFlight = () => { if (flying.value && !benchOn && !previewSlug.value) flying.value = false; };
+const stopBackground = onBackground(pauseFlight);
+const stopFullscreenLeft = onFullscreenLeft(pauseFlight);
+watch(flying, (now) => { if (!now && hasFlown.value) keepSaves(); });
 /** A lesson's step is showing where pause is ("Your controller"): the Menu button and its key light up. */
 const showingPause = computed(() => trainingSnapshot.value?.phase === 'running' && trainingSnapshot.value.banner === 'pause');
 /** The lesson shows no flight readouts (the player watches the aircraft). */
@@ -2461,6 +2474,9 @@ onMounted(async () => {
 });
 onBeforeUnmount(() => {
   stopBackGuard();
+  stopBackground();
+  stopFullscreenLeft();
+  keepScreenOn(false);
   removeEventListener('online', onOnline);
   removeEventListener('keydown', keyPressed);
   removeEventListener('click', onUiClick, { capture: true });
