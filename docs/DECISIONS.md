@@ -154,6 +154,12 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
 
 ### Decided
 
+- **Geodata is the release manager** (2026-12-23, Frank). Use Geodata → Releases as the
+  shared catalogue for places, permanent scenery and races. Editors save drafts and link
+  to the relevant review. Keep one set of release checks per content type, regardless of
+  where review starts. Build inclusion is a separate choice. Put future publication,
+  history and rollback here. See [Content releases](CONTENT_RELEASES.md).
+
 - **Places bundled per build** (2026-12-18). Two separate marks on a place:
   - `release.shippable` (exists): whether its sources allow it to be distributed at all. An
     unshippable place is never bundled and never published.
