@@ -3,7 +3,7 @@
   "id": "brickWall",
   "category": "fences",
   "source": { "origin": "own", "licence": "own" },
-  "placing": { "surface": "concrete", "stretch": true },
+  "placing": { "surface": "concrete", "stretch": true, "bends": true },
   "materials": {
     "brick": { "colour": "#9c4a37", "rough": 0.9 },
     "plaster": { "colour": "#e6dcc6", "rough": 0.9 },

@@ -8,8 +8,9 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { Scene } from '@babylonjs/core/scene';
 import { cross, normalize, sub, type Vec3 } from '@f-light/core/math';
+import { bendMesh } from '@f-light/core/model/bend';
 import { modelMeshes } from '@f-light/core/model/mesh';
-import { findModel, findProp, roadSurface, type MapObject, type MapObjects, type RoadPiece } from '@f-light/core/props';
+import { findModel, findProp, roadSurface, scaleOf, type MapObject, type MapObjects, type RoadPiece } from '@f-light/core/props';
 import type { SceneryDetail } from '@f-light/core/settings';
 import { axesOf } from '@f-light/core/turn';
 import { reportAsyncError } from '../platform/errors';
@@ -19,8 +20,7 @@ type Paint = (name: string, r: number, g: number, b: number) => StandardMaterial
 
 function transform(object: MapObject): Matrix {
   const [x, y, z] = axesOf(object.heading, object.pitch, object.roll);
-  const scale = object.scale ?? 1;
-  const [sx, sy, sz] = typeof scale === 'number' ? [scale, scale, scale] : scale;
+  const [sx, sy, sz] = object.bend ? [1, 1, 1] : scaleOf(object); // a bent one's vertices have it already
   return Matrix.FromValues(
     x[0] * sx, x[1] * sx, x[2] * sx, 0,
     y[0] * sy, y[1] * sy, y[2] * sy, 0,
@@ -112,7 +112,31 @@ async function loadPieces(scene: Scene, file: string, drawn: ReadonlyMap<string,
   model.dispose();
 }
 
-/** Static road meshes and one thin instance batch per model material. */
+type Shape = { positions: number[]; normals: number[]; indices: number[] };
+
+/** The bent objects of a kind in one material, as one mesh where they stand: each has its own shape. */
+function bentTogether(shape: Shape, objects: readonly MapObject[], length: number): Shape {
+  const all: Shape = { positions: [], normals: [], indices: [] };
+  for (const o of objects) {
+    const scale = scaleOf(o);
+    const positions = shape.positions.map((v, i) => v * scale[i % 3]);
+    const normals = shape.normals.slice();
+    for (let i = 0; i < normals.length; i += 3) {
+      const n = normalize([normals[i] / scale[0], normals[i + 1] / scale[1], normals[i + 2] / scale[2]]);
+      [normals[i], normals[i + 1], normals[i + 2]] = n;
+    }
+    const bent = bendMesh({ positions, normals, indices: shape.indices }, length * scale[2], o.bend!);
+    const data = Object.assign(new VertexData(), bent);
+    data.transform(transform(o));
+    const offset = all.positions.length / 3;
+    for (const v of data.positions!) all.positions.push(v);
+    for (const v of data.normals!) all.normals.push(v);
+    for (const i of data.indices!) all.indices.push(i + offset);
+  }
+  return all;
+}
+
+/** Static road meshes and, per model material, a thin instance batch, and a mesh of the bent ones. */
 export function drawMapObjects(scene: Scene, file: MapObjects, scenery: SceneryDetail, paint: Paint): Mesh[] {
   const meshes: Mesh[] = [];
   for (const road of file.roads) {
@@ -122,9 +146,11 @@ export function drawMapObjects(scene: Scene, file: MapObjects, scenery: SceneryD
   for (const id of new Set(file.objects.map((o) => o.kind))) {
     const model = findModel(id);
     if (!model) continue;
-    const transforms = file.objects.filter((o) => o.kind === id).map(transform);
+    const placed = file.objects.filter((o) => o.kind === id), bent = placed.filter((o) => o.bend);
+    const transforms = placed.filter((o) => !o.bend).map(transform);
+    const length = bent.length ? findProp(id)?.footprint?.length : undefined;
     const detail = scenery === 'low' || scenery === 'medium' ? 'low' : 'high';
-    const batches = new Map<string, { positions: number[]; normals: number[]; indices: number[] }>();
+    const batches = new Map<string, Shape>();
     for (const part of modelMeshes(model, detail)) {
       if (part.seen === 'never' || part.seen === 'pilot') continue;
       let batch = batches.get(part.material);
@@ -141,8 +167,10 @@ export function drawMapObjects(scene: Scene, file: MapObjects, scenery: SceneryD
     for (const [material, batch] of batches) {
       const name = 'prop:' + model.id + ':' + material;
       const color = Color3.FromHexString(model.materials[material].colour);
-      const data = Object.assign(new VertexData(), batch);
-      const mesh = newMesh(scene, name, data, paint(name, color.r, color.g, color.b));
+      const look = paint(name, color.r, color.g, color.b);
+      if (length) meshes.push(newMesh(scene, name + ':bent', Object.assign(new VertexData(), bentTogether(batch, bent, length)), look));
+      if (!transforms.length) continue;
+      const mesh = newMesh(scene, name, Object.assign(new VertexData(), batch), look);
       instances(mesh, transforms);
       meshes.push(mesh);
       drawn.set(material, mesh);

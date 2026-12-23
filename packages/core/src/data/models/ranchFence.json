@@ -3,7 +3,7 @@
   "id": "ranchFence",
   "category": "fences",
   "source": { "origin": "own", "licence": "own" },
-  "placing": { "surface": "grass", "stretch": true },
+  "placing": { "surface": "grass", "stretch": true, "bends": true },
   "materials": {
     "timber": { "colour": "#6e4a2a", "rough": 0.85 }
   },

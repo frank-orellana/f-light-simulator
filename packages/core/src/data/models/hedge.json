@@ -3,7 +3,7 @@
   "id": "hedge",
   "category": "fences",
   "source": { "origin": "own", "licence": "own" },
-  "placing": { "surface": "tree", "stretch": true },
+  "placing": { "surface": "tree", "stretch": true, "bends": true },
   "materials": {
     "leafDark": { "colour": "#2c5a2b", "rough": 0.95 }
   },

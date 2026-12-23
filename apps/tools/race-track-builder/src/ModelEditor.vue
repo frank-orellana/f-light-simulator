@@ -9,7 +9,7 @@ import {
   addModel, addPart, duplicatePart, groupPart, newModel, partAt, partPaths, posePart, removePart, resizePart, takeAgain, updatePart, type MadeShape, type PartPatch,
 } from '@f-light/core/model/edits';
 import { measureAirplane } from '@f-light/core/model/aircraft';
-import { modelMeshes, type Detail, type Pieces } from '@f-light/core/model/mesh';
+import { trianglesOf, type Pieces } from '@f-light/core/model/mesh';
 import { filesOf, MODEL_CATEGORIES, MODEL_THEMES, ModelError, parseModel, type Model, type ModelCategory, type ModelPlacing, type ModelTheme } from '@f-light/core/model/model';
 import { MODEL_ID, modelToJson } from '@f-light/core/model/modelJson';
 import { modelBounds } from '@f-light/core/model/solids';
@@ -65,8 +65,10 @@ const solidGroup = computed(() => {
 const rows = computed(() => partPaths(model.value.parts).map((path) => ({ path, part: partAt(model.value.parts, path)!, depth: path.split('/').length - 1 })));
 const textOf = (e: unknown) => (e instanceof ModelError ? e.problems.join('; ') : e instanceof Error ? e.message : String(e));
 
-const count = (detail: Detail) => (modelMeshes(model.value, detail, pieces.value).reduce((n, m) => n + m.indices.length, 0) / 3).toLocaleString();
-const triangles = computed(() => tm.value.triangles(count('high'), count('low')));
+const counts = computed(() => ({ high: trianglesOf(model.value, 'high', pieces.value), low: trianglesOf(model.value, 'low', pieces.value) }));
+/** In the detail shown; a part it leaves out has none. */
+const partCounts = computed(() => counts.value[options.value.detail]);
+const triangles = computed(() => `${tm.value.triangles(counts.value.high.get('')!.toLocaleString(), counts.value.low.get('')!.toLocaleString())} · ${tc.value.details.materials(Object.keys(model.value.materials).length)}`);
 const size = computed(() => {
   const { min, max } = modelBounds(model.value);
   const [x, y, z] = [0, 1, 2].map((i) => (Math.round((max[i] - min[i]) * 100) / 100).toLocaleString());
@@ -194,7 +196,7 @@ function setPlacing(change: Partial<ModelPlacing> | null) {
   const placing = change && { surface: 'concrete' as const, ...edits.value.placing, ...change };
   const next: Model = { ...edits.value, placing: placing ?? undefined };
   if (!placing) delete next.placing;
-  else if (!placing.stretch) delete placing.stretch;
+  else for (const k of ['stretch', 'bends'] as const) if (!placing[k]) delete placing[k];
   edit(next);
 }
 
@@ -427,6 +429,7 @@ onBeforeUnmount(() => {
         <ul class="steps">
           <li v-for="r in rows" :key="r.path" :class="{ on: r.path === picked }" :style="{ paddingLeft: `${4 + r.depth * 14}px` }">
             <button class="link" :title="tm.tips.pickPart" @click="pick(r.path)">{{ r.part.id }} <span class="hint">{{ tm.shapes[r.part.shape] }}</span></button>
+            <span v-if="partCounts.has(r.path)" class="hint" :title="tm.partTriangles">{{ partCounts.get(r.path)!.toLocaleString() }} △</span>
           </li>
         </ul>
       </section>
@@ -456,6 +459,9 @@ onBeforeUnmount(() => {
         </label>
         <label v-if="model.placing" class="check" :title="tm.tips.stretch">
           <input type="checkbox" :checked="model.placing.stretch" @change="setPlacing({ stretch: ($event.target as HTMLInputElement).checked })">{{ tm.stretch }}
+        </label>
+        <label v-if="model.placing" class="check" :title="tm.tips.bends">
+          <input type="checkbox" :checked="model.placing.bends" @change="setPlacing({ bends: ($event.target as HTMLInputElement).checked })">{{ tm.bends }}
         </label>
       </section>
       <section>

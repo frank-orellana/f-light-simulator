@@ -3,7 +3,7 @@
   "id": "catchFence",
   "category": "racetrack",
   "source": { "origin": "own", "licence": "own" },
-  "placing": { "surface": "concrete", "stretch": true },
+  "placing": { "surface": "concrete", "stretch": true, "bends": true },
   "materials": {
     "concrete": { "colour": "#a8a59d", "rough": 0.9 },
     "steel": { "colour": "#9a9da0", "rough": 0.4, "metal": 0.6 },

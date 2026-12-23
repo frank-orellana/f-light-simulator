@@ -3,7 +3,7 @@
   "id": "guardRail",
   "category": "racetrack",
   "source": { "origin": "own", "licence": "own" },
-  "placing": { "surface": "concrete", "stretch": true },
+  "placing": { "surface": "concrete", "stretch": true, "bends": true },
   "materials": {
     "dark": { "colour": "#4a4d52", "rough": 0.6 },
     "silver": { "colour": "#c3c7cb", "rough": 0.35, "metal": 0.5 }

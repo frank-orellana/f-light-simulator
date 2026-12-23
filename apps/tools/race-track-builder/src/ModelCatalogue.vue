@@ -4,11 +4,11 @@
 // page opens it to pick one: to edit, to place, or to copy into another.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { searchCatalogue } from '@f-light/core/model/catalogue';
-import { modelMeshes, type Detail } from '@f-light/core/model/mesh';
 import { MODEL_CATEGORIES, MODEL_THEMES, sourcesOf, type Model } from '@f-light/core/model/model';
 import { modelBounds, solidBoxes } from '@f-light/core/model/solids';
 import { t } from './i18n';
 import { modelName } from './i18n/modelNames';
+import { countOf } from './modelCounts';
 import { lastLooked, picked, recent, type Order, type Shelf } from './lastLooked';
 import { pictureOf, showTurning } from './modelPictures';
 import { FLOWN, MODEL_USES } from './modelUses';
@@ -48,7 +48,13 @@ const lengthOf = (model: Model) => Math.max(...sidesOf(model));
 const found = computed(() => {
   const k = shelf.value, list = k ? matching.value.filter((e) => isOn(e, k)) : matching.value;
   if (order.value === 'size') return [...list].sort((a, b) => lengthOf(a.model) - lengthOf(b.model));
+  if (order.value === 'triangles') return [...list].sort((a, b) => countOf(b.model, 'high') - countOf(a.model, 'high'));
   return k === 'recent' ? [...list].sort((a, b) => recent.value.indexOf(a.id) - recent.value.indexOf(b.id)) : list;
+});
+/** What the shelf shown weighs in all. */
+const total = computed(() => {
+  const sum = (detail: 'high' | 'low') => found.value.reduce((n, e) => n + countOf(e.model, detail), 0).toLocaleString();
+  return tc.value.total(sum('high'), sum('low'));
 });
 const countsOf = <K extends Shelf>(shelves: readonly K[]) => shelves
   .map((k) => ({ k, n: matching.value.filter((e) => isOn(e, k)).length }))
@@ -72,13 +78,12 @@ const looked = computed(() => found.value.find((e) => e.id === lookedAt.value));
 const about = computed(() => {
   if (!looked.value) return undefined;
   const { id, name, model } = looked.value, td = tc.value.details, boxes = solidBoxes(model).length;
-  const count = (detail: Detail) => modelMeshes(model, detail).reduce((sum, m) => sum + m.indices.length / 3, 0).toLocaleString();
   const uses = [...(FLOWN.has(id) ? [td.flown] : []), ...(MODEL_USES.has(id) ? [td.uses(MODEL_USES.get(id)!.join(', '))] : [])];
   return {
     id, name, shelves: [model.category && tc.value.categories[model.category], ...(model.themes ?? []).map((k) => tc.value.themes[k])].filter(Boolean).join(' · '),
     lines: [
-      sizeOf(model), td.triangles(count('high'), count('low')),
-      ...(model.placing ? [td.boxes(boxes)] : []), ...(model.placing?.stretch ? [td.stretch] : []),
+      sizeOf(model), td.triangles(countOf(model, 'high').toLocaleString(), countOf(model, 'low').toLocaleString()), td.materials(Object.keys(model.materials).length),
+      ...(model.placing ? [td.boxes(boxes)] : []), ...(model.placing?.stretch ? [td.stretch] : []), ...(model.placing?.bends ? [td.bends] : []),
       ...sourcesOf(model).map((s) => (s.origin === 'own' ? td.own : s.credit ?? td.source(s.origin, s.licence))),
     ],
     uses: uses.length ? uses : [td.unused],
@@ -148,8 +153,8 @@ onBeforeUnmount(() => watcher?.disconnect());
       <header>
         <b>{{ title }}</b>
         <input ref="search" v-model="query" type="search" :placeholder="tc.search" :aria-label="tc.search" :title="tc.searchTip" spellcheck="false" @keydown.enter="pickFirst" @keydown.left.stop @keydown.right.stop>
-        <span class="count" aria-live="polite">{{ tc.found(found.length) }}</span>
-        <select v-model="order" @keydown.stop :title="tc.orderTip" :aria-label="tc.orderTip"><option v-for="k in (['name', 'size'] as const)" :key="k" :value="k">{{ tc.order[k] }}</option></select>
+        <span class="count" aria-live="polite" :title="total">{{ tc.found(found.length) }}</span>
+        <select v-model="order" @keydown.stop :title="tc.orderTip" :aria-label="tc.orderTip"><option v-for="k in (['name', 'size', 'triangles'] as const)" :key="k" :value="k">{{ tc.order[k] }}</option></select>
         <button :title="tc.closeTip" :aria-label="tc.closeTip" @click="emit('close')">✕</button>
       </header>
       <div class="kinds" role="group" :aria-label="tc.category">
@@ -165,7 +170,7 @@ onBeforeUnmount(() => watcher?.disconnect());
       <div class="cards">
         <button v-for="e in found" :key="e.id" :data-id="e.id" class="card" :class="{ on: e.id === current }" :title="`${e.id} · ${sizeOf(e.model)}`" @click="pick(e.id)" @pointerenter="lookedAt = e.id" @focus="lookedAt = e.id">
           <img v-if="pictures[e.id]" :src="pictures[e.id]" alt=""><span v-else class="waiting" />
-          <b>{{ e.name }}</b><small>{{ sizeOf(e.model) }}</small>
+          <b>{{ e.name }}</b><small>{{ sizeOf(e.model) }}</small><small>{{ tc.triangles(countOf(e.model, 'high').toLocaleString()) }}</small>
         </button>
         <p v-if="!found.length" class="none">{{ tc.none }}</p>
       </div>

@@ -4,7 +4,7 @@
   "category": "fences",
   "themes": ["japaneseGarden"],
   "source": { "origin": "own", "licence": "own" },
-  "placing": { "surface": "concrete", "stretch": true },
+  "placing": { "surface": "concrete", "stretch": true, "bends": true },
   "materials": {
     "stoneDark": { "colour": "#6b6962", "rough": 0.95 },
     "stone": { "colour": "#8d8a82", "rough": 0.95 },

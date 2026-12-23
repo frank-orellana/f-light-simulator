@@ -3,7 +3,7 @@
   "id": "playgroundFence",
   "category": "playground",
   "source": { "origin": "own", "licence": "own" },
-  "placing": { "surface": "concrete", "stretch": true },
+  "placing": { "surface": "concrete", "stretch": true, "bends": true },
   "materials": {
     "green": { "colour": "#3f8f4a", "rough": 0.5 },
     "yellow": { "colour": "#e8b325", "rough": 0.45 },

@@ -3,7 +3,7 @@
   "id": "kerb",
   "category": "racetrack",
   "source": { "origin": "own", "licence": "own" },
-  "placing": { "surface": "concrete" },
+  "placing": { "surface": "concrete", "stretch": true, "bends": true },
   "materials": {
     "red": { "colour": "#c22a22", "rough": 0.7 },
     "white": { "colour": "#e8e6e0", "rough": 0.7 }

@@ -3,7 +3,7 @@
   "id": "concreteBarrier",
   "category": "racetrack",
   "source": { "origin": "own", "licence": "own" },
-  "placing": { "surface": "concrete", "stretch": true },
+  "placing": { "surface": "concrete", "stretch": true, "bends": true },
   "materials": {
     "concrete": { "colour": "#a8a59d", "rough": 0.9 }
   },

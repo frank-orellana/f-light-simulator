@@ -4,7 +4,7 @@
   "category": "playground",
   "themes": ["minigolf"],
   "source": { "origin": "own", "licence": "own" },
-  "placing": { "surface": "concrete", "stretch": true },
+  "placing": { "surface": "concrete", "stretch": true, "bends": true },
   "materials": {
     "turf": { "colour": "#2f9a52", "rough": 0.95 },
     "brickEdge": { "colour": "#b5533c", "rough": 0.8 }

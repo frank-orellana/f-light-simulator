@@ -3,7 +3,7 @@
   "id": "foamBarrier",
   "category": "racetrack",
   "source": { "origin": "own", "licence": "own" },
-  "placing": { "surface": "concrete", "stretch": true },
+  "placing": { "surface": "concrete", "stretch": true, "bends": true },
   "materials": {
     "blue": { "colour": "#2b62a8", "rough": 0.45 },
     "white": { "colour": "#eceae4", "rough": 0.5 },

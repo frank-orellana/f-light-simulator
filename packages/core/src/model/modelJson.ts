@@ -39,7 +39,7 @@ export function modelToJson(model: Model): string {
     ...(model.themes ? [`"themes": ${line(model.themes)}`] : []),
     `"source": { ${fields(model.source, SOURCE_KEYS)} }`,
     ...(model.includes ? [`"includes": [\n${model.includes.map((v) => `    { ${fields(v, SOURCE_KEYS)} }`).join(',\n')}\n  ]`] : []),
-    ...(model.placing ? [`"placing": { ${fields(model.placing, ['surface', 'stretch'])} }`] : []),
+    ...(model.placing ? [`"placing": { ${fields(model.placing, ['surface', 'stretch', 'bends'])} }`] : []),
     ...(model.aircraft ? [`"aircraft": { ${fields(model.aircraft, AIRCRAFT_KEYS)} }`] : []),
     `"materials": {\n${Object.entries(model.materials).map(([name, m]) => `    ${JSON.stringify(name)}: { ${fields(m, MATERIAL_KEYS)} }`).join(',\n')}\n  }`,
     `"parts": [\n${model.parts.map((p) => partLines(p, '    ')).join(',\n')}\n  ]`,

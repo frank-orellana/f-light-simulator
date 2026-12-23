@@ -208,6 +208,7 @@ export function updateObject(track: RaceTrack, id: string, patch: Partial<Omit<M
     if (!next.pitch) delete next.pitch;
     if (!next.roll) delete next.roll;
     if (next.scale === undefined || next.scale === 1) delete next.scale;
+    if (!next.bend) delete next.bend;
     return next;
   }));
 }

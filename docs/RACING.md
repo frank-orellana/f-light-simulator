@@ -453,9 +453,15 @@ Next: a Marshfield track made with it.
 
 Same editor, a second layer: **map objects** next to the track.
 
-- **Objects.** A `MapObject` is `{ id, kind, position, heading, pitch?, roll?, scale }`, where
+- **Objects.** A `MapObject` is `{ id, kind, position, heading, pitch?, roll?, scale?, bend? }`, where
   `kind` is a catalogue id. Existing `Structure` boxes (runways, hangars, houses) stay and
   become editable as objects too.
+- **Round corners** (2026-12-23). `bend` on a `MapObject`: the rad it turns from its back to its front, right for
+  positive; its length stays, its look and its boxes curve (`model/bend.ts`). Only kinds that say `bends`: kerbs,
+  walls, barriers, fences. In the builder an object within 30 m of a road shows how far it is from its edge, "Fit to
+  road" and "Continue", which adds more after it, end to end (`editor/alongRoad.ts`). Within 30 cm of the edge a
+  piece takes the road's height and bank; farther out it stands on the ground. Straight ones are still thin
+  instances; the bent ones of a kind are one mesh per material.
 - **Catalogue** (core `props.ts`): for each kind its model file, footprint, and **collision
   boxes** in its own frame. The physics only knows boxes (`world.ts`), so a tunnel is a few
   boxes, a slide a few more. Models are glTF with a low-detail version, built from a model

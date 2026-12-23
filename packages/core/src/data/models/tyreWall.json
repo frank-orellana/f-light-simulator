@@ -3,7 +3,7 @@
   "id": "tyreWall",
   "category": "racetrack",
   "source": { "origin": "own", "licence": "own" },
-  "placing": { "surface": "concrete", "stretch": true },
+  "placing": { "surface": "concrete", "stretch": true, "bends": true },
   "materials": {
     "red": { "colour": "#b3261e", "rough": 0.85 },
     "white": { "colour": "#dedcd5", "rough": 0.85 }

@@ -3,7 +3,7 @@
   "id": "waterBarrier",
   "category": "racetrack",
   "source": { "origin": "own", "licence": "own" },
-  "placing": { "surface": "concrete", "stretch": true },
+  "placing": { "surface": "concrete", "stretch": true, "bends": true },
   "materials": {
     "red": { "colour": "#c8332b", "rough": 0.4 },
     "white": { "colour": "#eceae4", "rough": 0.5 },

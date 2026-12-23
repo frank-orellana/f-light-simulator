@@ -3,7 +3,7 @@
   "id": "picketFence",
   "category": "fences",
   "source": { "origin": "own", "licence": "own" },
-  "placing": { "surface": "grass", "stretch": true },
+  "placing": { "surface": "grass", "stretch": true, "bends": true },
   "materials": {
     "white": { "colour": "#eceae4", "rough": 0.5 }
   },

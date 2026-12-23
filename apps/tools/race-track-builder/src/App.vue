@@ -11,19 +11,22 @@ import {
   removeItems, removeSlot, removeStep, reverseStep, twoWayStep, setWaypoints, setSettings, updateGate, updateObject, updateSlot, type GatePatch, type ItemRef, type TrackSettings,
 } from '@f-light/core/editor/edits';
 import { History } from '@f-light/core/editor/history';
+import { alongRoad, besideRoad } from '@f-light/core/editor/alongRoad';
 import { surfacesOf, type Surfaces } from '@f-light/core/editor/levels';
 import { testFromSlot, testFromStep, testTrackHash } from '@f-light/core/editor/testRun';
 import { trackToJson } from '@f-light/core/editor/trackJson';
 import type { GateKind, GateSide } from '@f-light/core/gates';
 import { insideField, type FieldMap } from '@f-light/core/map';
-import { findProp, type MapObject, type RoadPiece, type RoadPoint } from '@f-light/core/props';
+import { findModel, findProp, scaleOf, type MapObject, type RoadPiece, type RoadPoint } from '@f-light/core/props';
 import { MAPS } from '@f-light/core/maps';
+import { canBend } from '@f-light/core/model/bend';
 import { MODELS } from '@f-light/core/model/models';
 import type { Vec3 } from '@f-light/core/math';
 import { parseTrackDraft, type RaceGate, type RaceTrack, type StartSlot } from '@f-light/core/race/track';
 import { AIRCRAFT, isFlyable } from '@f-light/core/aircraft';
 import { setLanguage, t } from './i18n';
 import { modelName } from './i18n/modelNames';
+import { countOf } from './modelCounts';
 import RoadEditor from './RoadEditor.vue';
 import { editRoad, findPoint, slide } from './roads';
 import ModelCatalogue from './ModelCatalogue.vue';
@@ -645,13 +648,15 @@ function switchScope(shared: boolean) {
   pick(group.pop()!, false, group);
 }
 const visibleObjects = computed(() => track.value.scenery?.objects.filter(o => permanent(o.id) === placeOnMap.value));
+/** The triangles of the objects listed. */
+const sceneryCount = (detail: 'high' | 'low') => (visibleObjects.value ?? []).reduce((n, o) => { const m = findModel(o.kind); return m ? n + countOf(m, detail) : n; }, 0).toLocaleString();
 const placeable = MODELS.filter(model => model.placing);
 const objectKind = ref(placeable[0]?.id);
 /** The catalogue is open: for the next object, or to swap the picked one's model. */
 const browsing = ref<'place' | 'swap' | null>(null);
 function onBrowsed(id: string) {
   if (browsing.value === 'place') objectKind.value = id;
-  else if (id !== object.value?.kind) setObject({ kind: id, scale: undefined });
+  else if (id !== object.value?.kind) setObject({ kind: id, scale: undefined, bend: undefined });
   browsing.value = null;
 }
 function placeObject() {
@@ -679,6 +684,42 @@ function layObject(slope: boolean) {
   const o = object.value;
   if (o) setObject(slope ? surfaces([o.id])?.tiltAt(o.position, o.heading) ?? {} : { pitch: 0, roll: 0 });
 }
+// ---- Round corners: a piece's bend, and rows of them along a road ----
+
+const kindPicked = computed(() => (object.value ? findProp(object.value.kind) : undefined));
+const pickedModel = computed(() => (object.value ? findModel(object.value.kind) : undefined));
+const lengthOf = (o: MapObject) => (findProp(o.kind)?.footprint?.length ?? 0) * scaleOf(o)[2];
+/** The radius the picked piece is bent to, m. */
+const bendRadius = computed(() => (object.value?.bend ? Math.abs(lengthOf(object.value) / object.value.bend) : undefined));
+function setBend(e: Event) {
+  const o = object.value, bend = (numberOf(e) ?? 0) / DEG;
+  if (!o) return;
+  if (canBend((kindPicked.value?.footprint?.width ?? 0) * scaleOf(o)[0], lengthOf(o), bend)) return setObject({ bend });
+  message.value = tb.value.along.tight;
+  (e.target as HTMLInputElement).value = String(round((o.bend ?? 0) * DEG, 1));
+}
+const beside = computed(() => (object.value && kindPicked.value ? besideRoad(object.value, kindPicked.value, track.value.scenery?.roads ?? []) : undefined));
+/** How many more pieces the next click adds. */
+const moreAlong = ref(5);
+/** Fits the picked piece to the road beside it, `more` new ones following; the last is picked, to go on from. */
+function followRoad(more: number, gap = beside.value?.gap) {
+  const o = object.value;
+  if (!o || !kindPicked.value || !beside.value || gap === undefined) return;
+  const [first, ...next] = alongRoad(o, kindPicked.value, { ...beside.value, gap }, more, surfaces([o.id]));
+  if (!first) return void (message.value = tb.value.along.tight);
+  let all = updateObject(track.value, o.id, first), last = o.id;
+  const added: string[] = [];
+  for (const fit of next) {
+    const res = addObject(all, o.kind, fit.position, fit.heading);
+    all = updateObject(res.track, res.id, fit);
+    added.push(last = res.id);
+  }
+  const { track: scoped, renamed } = added.length ? changeScope(all, added, permanent(o.id), working.value.layer) : { track: all, renamed: new Map<string, string>() };
+  edit(scoped);
+  pick({ type: 'object', id: renamed.get(last) ?? last });
+  if (next.length < more) message.value = tb.value.along.ended(next.length);
+}
+
 /** Kinds that stretch have a scale for each axis; the others one for all three. */
 const stretches = computed(() => !!object.value && !!findProp(object.value.kind)?.stretch);
 const scales = computed<Vec3>(() => {
@@ -966,6 +1007,7 @@ onBeforeUnmount(() => {
           <button @click="browsing = 'place'">{{ objectKind ? modelName(objectKind) : '' }} ▾</button>
         </label>
         <button :title="tb.props.addTip" :disabled="!objectKind" @click="placeObject">{{ tb.props.add }}</button>
+        <p v-if="visibleObjects?.length" class="hint" :title="tb.along.trianglesTip">{{ tb.along.total(visibleObjects.length, sceneryCount('high'), sceneryCount('low')) }}</p>
         <ul class="steps">
           <li v-for="obj in visibleObjects" :key="obj.id" :class="{ on: isPicked('object', obj.id) }">
             <button class="link" :title="tb.props.pick" @click="pick({ type: 'object', id: obj.id }, $event.shiftKey); if (!$event.shiftKey) focusSelection()">{{ localId(obj.id) }} · {{ modelName(obj.kind) }}</button>
@@ -1170,6 +1212,17 @@ onBeforeUnmount(() => {
           <label v-for="(name, axis) in tb.props.scaleAxes" :key="axis" :title="tb.props.stretchTip">{{ name }}<input type="number" min="0.1" step="0.1" :value="round(scales[axis])" @change="setScale(axis as 0 | 1 | 2, $event)"></label>
         </div>
         <label v-else :title="tb.props.scaleTip">{{ tb.props.scale }}<input type="number" min="0.1" step="0.1" :value="round(scales[0])" @change="setScale(null, $event)"></label>
+        <label v-if="kindPicked?.bends" :title="tb.along.bendTip">{{ tb.along.bend }}<input type="number" step="5" min="-180" max="180" :value="round((object.bend ?? 0) * DEG, 1)" @change="setBend"></label>
+        <p v-if="bendRadius" class="hint">{{ tb.along.radius(round(bendRadius, 1)) }}</p>
+        <template v-if="beside">
+          <label :title="tb.along.gapTip">{{ tb.along.gap }}<input type="number" step="0.1" :value="round(beside.gap, 2)" @change="followRoad(0, numberOf($event))"></label>
+          <label :title="tb.along.moreTip">{{ tb.along.more }}<input v-model.number="moreAlong" type="number" min="1" max="200" step="1"></label>
+          <div class="buttons">
+            <button :title="tb.along.fitTip" @click="followRoad(0)">{{ tb.along.fit }}</button>
+            <button :title="tb.along.addTip" :disabled="!(moreAlong >= 1)" @click="followRoad(Math.min(200, Math.floor(moreAlong)))">{{ tb.along.add }}</button>
+          </div>
+        </template>
+        <p v-if="pickedModel" class="hint" :title="tb.along.trianglesTip">{{ tb.along.triangles(countOf(pickedModel, 'high').toLocaleString(), countOf(pickedModel, 'low').toLocaleString()) }}</p>
         <label :title="levels.length > 1 ? tb.levels.tip : tb.levels.none">{{ tb.levels.title }}
           <select :value="levelIndex" :disabled="levels.length < 2" :title="levels.length > 1 ? tb.levels.tip : tb.levels.none" @change="toLevel">
             <option v-if="levelIndex < 0" :value="-1" disabled>{{ tb.levels.other }}</option>

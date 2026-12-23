@@ -378,6 +378,21 @@ function hingesOf(parts: readonly ModelPart[], parent: Frame, out = new Map<stri
   return out;
 }
 
+/** How many triangles each part has with all its copies, by its id ('group/part'); a group, all in it; '', the model. pieces: as modelMeshes. */
+export function trianglesOf(model: Pick<Model, 'parts'>, detail: Detail, pieces?: Pieces): Map<string, number> {
+  const out = new Map<string, number>();
+  const walk = (parts: readonly ModelPart[], group: string, copies: number): number => parts.reduce((sum, part) => {
+    if (part.detail && part.detail !== detail) return sum;
+    const id = group + part.id, all = copies * copiesOf(part, MODEL_FRAME).length;
+    const piece = part.shape === 'mesh' ? pieces?.get(part.piece) : undefined;
+    const n = part.shape === 'group' ? walk(part.parts, `${id}/`, all) : all * (piece ? piece.indices.length / 3 : shapeTriangles(part, detail).length);
+    out.set(id, n);
+    return sum + n;
+  }, 0);
+  out.set('', walk(model.parts, '', 1));
+  return out;
+}
+
 /**
  * The model's triangles: a mesh per part and material (and per moving part), parts in the file's
  * order. pieces: what its mesh parts look like; without them they are boxes, as all that is

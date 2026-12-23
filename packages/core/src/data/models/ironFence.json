@@ -3,7 +3,7 @@
   "id": "ironFence",
   "category": "fences",
   "source": { "origin": "own", "licence": "own" },
-  "placing": { "surface": "concrete", "stretch": true },
+  "placing": { "surface": "concrete", "stretch": true, "bends": true },
   "materials": {
     "black": { "colour": "#26272a", "rough": 0.6 },
     "gold": { "colour": "#c9a33a", "rough": 0.35, "metal": 0.5 }

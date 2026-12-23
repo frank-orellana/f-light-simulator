@@ -184,6 +184,8 @@ export interface ModelPlacing {
   surface: SurfaceKind;
   /** Whether a map may scale it differently per axis (not with turned collision boxes). */
   stretch?: boolean;
+  /** Whether a map may bend it along its length, z, to follow a corner (bend.ts; not with turned collision boxes). */
+  bends?: boolean;
 }
 
 /**
@@ -316,7 +318,7 @@ const MATERIAL: Fields = {
 const SOURCE: Fields = {
   origin: need(oneOf(...MODEL_ORIGINS)), licence: need(oneOf(...MODEL_LICENCES)), author: may(isText), url: may(isText), credit: may(isText), file: may((v) => isText(v) && /^[A-Za-z]\w*\.glb$/.test(v)),
 };
-const PLACING: Fields = { surface: need(oneOf('grass', 'asphalt', 'concrete', 'water', 'tree')), stretch: may(isBool) };
+const PLACING: Fields = { surface: need(oneOf('grass', 'asphalt', 'concrete', 'water', 'tree')), stretch: may(isBool), bends: may(isBool) };
 const MODEL: Fields = {
   version: need(oneOf(MODEL_VERSION)), id: need(isId), category: may(oneOf(...MODEL_CATEGORIES)), themes: may(listOf(oneOf(...MODEL_THEMES), 1)), source: need(isObject), includes: may(listOf(isObject, 1)), materials: need(isObject),
   parts: need(listOf(isObject, 1)), placing: may(isObject), aircraft: may(isObject),

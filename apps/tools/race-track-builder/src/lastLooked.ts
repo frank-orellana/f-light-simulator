@@ -3,7 +3,7 @@ import type { ModelCategory, ModelTheme } from '@f-light/core/model/model';
 
 /** What the catalogue shows besides a category: a set, or the models picked last. */
 export type Shelf = ModelCategory | ModelTheme | 'recent';
-export type Order = 'name' | 'size';
+export type Order = 'name' | 'size' | 'triangles';
 
 /** What the catalogue last showed: it opens there again, to place one more from the same shelf. */
 export const lastLooked: { query: string; shelf?: Shelf; order: Order } = { query: '', order: 'name' };

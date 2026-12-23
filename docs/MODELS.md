@@ -72,6 +72,9 @@ A small format of our own, like an SVG in 3D. The types and what each field mean
   `"detail": "low"` is a plain stand-in only there (the tyre wall's cylinders).
 - **`placing`** makes it an object for maps, in the catalogue (`props.ts`). Uses with other needs
   get their own block (`aircraft`, below), so one format serves them all.
+- **`stretch` and `bends`** in `placing`: whether a map may size it along each axis, and curve it along its length,
+  z, to follow a corner (`model/bend.ts`). Neither goes with turned collision boxes, nor `bends` with
+  pieces from outside. Model such a piece straight, front to back, its ends flat, so pieces join.
 - **`category`** is the shelf of the catalogue it is on ("The catalogue", below).
 - **Every problem is reported**, with the part it is in, and a misspelt field is a problem.
 - **To add one:** the file, its line in `model/models.ts`, and its Spanish name ("The catalogue").
@@ -139,7 +142,7 @@ place one on a map or swap one for another.
   nature, indoor (`MODEL_CATEGORIES`). Each shows how many the words find in it.
 - **Sets** (`themes` in the file, from `MODEL_THEMES`): models from any category that make one kind of
   map together. Japanese garden and minigolf so far. The model editor ticks them, under Category.
-- **Recent** has the last 24 picked in this browser. The list goes by name or by size.
+- **Recent** has the last 24 picked in this browser. The list goes by name, by size or by triangles (the most first).
 - **The one looked at** (pointed at, or with the focus) is large at the side, turning, with its size, triangles,
   solid boxes, where it came from, and the released maps and courses that use it: a model on none is in no build.
 - **Pictures** are drawn from the models as they come into sight, so there are no files to update.

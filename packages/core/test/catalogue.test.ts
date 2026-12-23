@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { searchCatalogue, usesOf, wordsOfId } from '../src/model/catalogue.ts';
-import { modelMeshes } from '../src/model/mesh.ts';
+import { modelMeshes, trianglesOf } from '../src/model/mesh.ts';
 import { modelToJson } from '../src/model/modelJson.ts';
 import { MODEL_CATEGORIES, MODEL_THEMES, parseModel } from '../src/model/model.ts';
 import { MODELS } from '../src/model/models.ts';
@@ -60,4 +60,12 @@ test('minigolf lanes join: the same width and felt height at each open end', () 
     assert.deepEqual([feltAt(id, -1.2), feltAt(id, 1.2)], [[60, 500], [60, 500]], id);
   }
   assert.deepEqual([feltAt('golfRamp', -1.2), feltAt('golfRamp', 1.2), feltAt('golfLaneHigh', 1.2)], [[60, 500], [660, 500], [660, 500]]);
+});
+
+test('trianglesOf: counts as modelMeshes draws, by part, copies and groups included', () => {
+  for (const m of MODELS) for (const detail of ['high', 'low'] as const) {
+    assert.equal(trianglesOf(m, detail).get(''), modelMeshes(m, detail).reduce((n, x) => n + x.indices.length / 3, 0), `${m.id} ${detail}`);
+  }
+  const kerb = trianglesOf(MODELS.find((m) => m.id === 'kerb')!, 'high');
+  assert.deepEqual([...kerb], [['section/block', 48], ['section', 48], ['', 48]]);
 });

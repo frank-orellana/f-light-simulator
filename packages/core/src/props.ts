@@ -7,6 +7,7 @@
 // from objectBoxes when a map uses an objects file.
 import type { Structure, SurfaceKind } from './map.ts';
 import type { Vec3 } from './math.ts';
+import { bendBoxes, canBend } from './model/bend.ts';
 import { filesOf, MODEL_LICENCES, sourcesOf, type Model, type ModelLicence, type ModelSource } from './model/model.ts';
 import { modelBounds, solidBoxes } from './model/solids.ts';
 import { anglesOf, applyAxes, axesOf, type Axes } from './turn.ts';
@@ -58,6 +59,8 @@ export interface PropKind {
   boxes?: PropBox[];
   /** Objects: whether scale may differ per axis (only for kinds whose boxes are not turned). */
   stretch?: boolean;
+  /** Objects: whether one may be bent along its length, z (model/bend.ts; its boxes not turned either). */
+  bends?: boolean;
   /** Roads: the ribbon. */
   road?: RoadSpec;
 }
@@ -70,7 +73,7 @@ const OWN: ModelSource = { origin: 'own', licence: 'own' };
  */
 export function modelKind(model: Model): PropKind | undefined {
   if (!model.placing) return undefined;
-  const { surface, stretch } = model.placing;
+  const { surface, stretch, bends } = model.placing;
   let footprint: PropKind['footprint'], boxes: PropBox[] | undefined;
   const measure = () => {
     const { min, max } = modelBounds(model);
@@ -84,7 +87,7 @@ export function modelKind(model: Model): PropKind | undefined {
     source: model.source, surface,
     get footprint() { return footprint ??= measure(); },
     get boxes() { return boxes ??= solidBoxes(model); },
-    ...(model.includes ? { includes: model.includes } : {}), ...(stretch ? { stretch } : {}),
+    ...(model.includes ? { includes: model.includes } : {}), ...(stretch ? { stretch } : {}), ...(bends ? { bends } : {}),
   };
 }
 
@@ -140,7 +143,8 @@ export function catalogueProblems(catalogue: readonly PropKind[] = PROPS): strin
       if (!k.footprint || !(k.footprint.width > 0) || !(k.footprint.length > 0)) problems.push(`${k.id}: footprint`);
       if (!k.boxes?.length) problems.push(`${k.id}: no collision boxes`);
       for (const b of k.boxes ?? []) if (!b.size.every((v) => v > 0)) problems.push(`${k.id}: a box with no size`);
-      if (k.stretch && k.boxes?.some((b) => b.heading || b.pitch || b.roll)) problems.push(`${k.id}: a stretched kind's boxes cannot be turned`);
+      if ((k.stretch || k.bends) && k.boxes?.some((b) => b.heading || b.pitch || b.roll)) problems.push(`${k.id}: a stretched or bent kind's boxes cannot be turned`);
+      if (k.bends && k.model) problems.push(`${k.id}: a model with pieces from outside cannot bend`);
     }
   }
   return problems;
@@ -161,7 +165,14 @@ export interface MapObject {
   roll?: number;
   /** One number, or [x, y, z] for kinds that stretch. Default 1. */
   scale?: number | Vec3;
+  /**
+   * rad: how much it turns from its back to its front, to the right for a positive one, for kinds that
+   * bend (model/bend.ts). Its length stays; position and heading are its middle's.
+   */
+  bend?: number;
 }
+
+export const scaleOf = (o: Pick<MapObject, 'scale'>): Vec3 => (typeof o.scale === 'number' ? [o.scale, o.scale, o.scale] : o.scale ?? [1, 1, 1]);
 
 /** A point of a road's centreline. */
 export interface RoadPoint {
@@ -250,11 +261,20 @@ export function parseMapObjects(json: unknown, catalogue: readonly PropKind[] = 
       else if (!isVec3(scale) || !scale.every((v) => v > 0)) fail(`${o.id}.scale`);
       else if (kind && !kind.stretch && !(scale[0] === scale[1] && scale[1] === scale[2])) fail(`${o.id}.scale: ${kind.id} does not stretch`);
     }
+    if (o.bend !== undefined) {
+      if (!isNumber(o.bend)) fail(`${o.id}.bend`);
+      else if (kind && o.bend && !kind.bends) fail(`${o.id}.bend: ${kind.id} does not bend`);
+      else if (kind?.footprint) {
+        const [sx, , sz] = scaleOf({ scale: scale as MapObject['scale'] });
+        if (!canBend(kind.footprint.width * sx, kind.footprint.length * sz, o.bend)) fail(`${o.id}.bend: too tight for its width`);
+      }
+    }
     objects.push({
       id: o.id, kind: o.kind as string, position: o.position as Vec3, heading: o.heading as number,
       ...(isNumber(o.pitch) && o.pitch ? { pitch: o.pitch } : {}),
       ...(isNumber(o.roll) && o.roll ? { roll: o.roll } : {}),
       ...(scale !== undefined && scale !== 1 ? { scale: scale as number | Vec3 } : {}),
+      ...(isNumber(o.bend) && o.bend ? { bend: o.bend } : {}),
     });
   });
 
@@ -329,15 +349,16 @@ function box(prop: string, of: string, middle: Vec3, size: Vec3, a: Axes, surfac
 
 /** One placed object's collision boxes in world axes. */
 export function objectBoxesOf(o: MapObject, kind: PropKind): ObjectBox[] {
-  const s: Vec3 = typeof o.scale === 'number' ? [o.scale, o.scale, o.scale] : o.scale ?? [1, 1, 1];
+  const s = scaleOf(o);
   const turn = axesOf(o.heading, o.pitch, o.roll);
-  return (kind.boxes ?? []).map((b) => {
-    const local: Vec3 = [b.at[0] * s[0], b.at[1] * s[1], b.at[2] * s[2]];
-    const off = applyAxes(turn, local);
+  const sized = (kind.boxes ?? []).map((b): PropBox =>
+    ({ ...b, at: [b.at[0] * s[0], b.at[1] * s[1], b.at[2] * s[2]], size: [b.size[0] * s[0], b.size[1] * s[1], b.size[2] * s[2]] }));
+  return (o.bend && kind.footprint ? bendBoxes(sized, kind.footprint.length * s[2], o.bend) : sized).map((b) => {
+    const off = applyAxes(turn, b.at);
     const own = axesOf(b.heading, b.pitch, b.roll);
     const axes: Axes = [applyAxes(turn, own[0]), applyAxes(turn, own[1]), applyAxes(turn, own[2])];
     return box(kind.id, o.id, [o.position[0] + off[0], o.position[1] + off[1], o.position[2] + off[2]],
-      [b.size[0] * s[0], b.size[1] * s[1], b.size[2] * s[2]], axes, b.surface ?? kind.surface);
+      b.size, axes, b.surface ?? kind.surface);
   });
 }
 

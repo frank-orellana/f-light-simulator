@@ -4,18 +4,18 @@
   "category": "fences",
   "themes": ["japaneseGarden"],
   "source": { "origin": "own", "licence": "own" },
-  "placing": { "surface": "concrete" },
+  "placing": { "surface": "concrete", "stretch": true, "bends": true },
   "materials": {
     "bambooDry": { "colour": "#c8ad6a", "rough": 0.7 },
     "bamboo": { "colour": "#8fa04a", "rough": 0.6 },
     "black": { "colour": "#26272a", "rough": 0.6 }
   },
   "parts": [
-    { "id": "post", "shape": "cylinder", "at": [0.95, 0.75, 0], "radius": 0.055, "height": 1.5, "material": "bambooDry", "mirror": "x", "solid": true },
-    { "id": "cane", "shape": "cylinder", "at": [-0.84, 0.68, 0], "radius": 0.032, "height": 1.3, "material": "bambooDry", "repeat": { "count": 15, "step": [0.12, 0, 0] } },
-    { "id": "rail", "shape": "tube", "radius": 0.03, "path": [[-1, 0.3, 0.045], [1, 0.3, 0.045]], "material": "bamboo", "repeat": { "count": 3, "step": [0, 0.45, 0] } },
-    { "id": "knot", "shape": "box", "at": [-0.6, 0.3, 0.06], "size": [0.05, 0.09, 0.05], "material": "black", "repeat": { "count": 4, "step": [0.4, 0, 0] }, "detail": "high" },
-    { "id": "knotHigh", "shape": "box", "at": [-0.6, 1.2, 0.06], "size": [0.05, 0.09, 0.05], "material": "black", "repeat": { "count": 4, "step": [0.4, 0, 0] }, "detail": "high" },
-    { "id": "hit", "shape": "box", "at": [0, 0.7, 0], "size": [2, 1.4, 0.12], "material": "bamboo", "solid": true, "seen": "never", "detail": "high" }
+    { "id": "post", "shape": "cylinder", "at": [0, 0.75, 0.95], "radius": 0.055, "height": 1.5, "material": "bambooDry", "mirror": "z" },
+    { "id": "cane", "shape": "cylinder", "at": [0, 0.68, -0.84], "radius": 0.032, "height": 1.3, "material": "bambooDry", "repeat": { "count": 15, "step": [0, 0, 0.12] } },
+    { "id": "rail", "shape": "tube", "radius": 0.03, "path": [[0.045, 0.3, -1], [0.045, 0.3, 1]], "material": "bamboo", "repeat": { "count": 3, "step": [0, 0.45, 0] } },
+    { "id": "knot", "shape": "box", "at": [0.06, 0.3, -0.6], "size": [0.05, 0.09, 0.05], "material": "black", "repeat": { "count": 4, "step": [0, 0, 0.4] }, "detail": "high" },
+    { "id": "knotHigh", "shape": "box", "at": [0.06, 1.2, -0.6], "size": [0.05, 0.09, 0.05], "material": "black", "repeat": { "count": 4, "step": [0, 0, 0.4] }, "detail": "high" },
+    { "id": "hit", "shape": "box", "at": [0, 0.7, 0], "size": [0.12, 1.4, 2], "material": "bamboo", "solid": true, "seen": "never", "detail": "high" }
   ]
 }
