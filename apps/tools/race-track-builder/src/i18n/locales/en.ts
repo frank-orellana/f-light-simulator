@@ -35,6 +35,7 @@ export const en = {
       model: 'Model', choose: 'The model to place next. Objects already placed do not change.',
       add: 'Place at centre', addTip: 'Place the model on the ground where the camera looks, facing along the view.',
       pick: 'Pick this object and look at it (with Shift, pick it along with the others)',
+      editModel: 'Edit this model', editModelTip: 'Open it in the model editor, in another tab. A change shows on every map that uses it, here once this page is loaded again.',
       kindTip: 'Swap the model, keeping where it stands. Its scale goes back to 1.',
       yTip: 'Height of its base, metres. Onto the ground puts it on the terrain.',
       headingTip: 'The way its front faces, degrees from north, clockwise',
@@ -324,6 +325,7 @@ export const en = {
     solids: 'Solid boxes',
     low: 'Low detail',
     person: 'Person',
+    noAircraft: 'No aircraft beside',
     fromSeat: 'From the seat',
     movesWithNone: 'Nothing',
     importModel: 'Bring in an outside model',
@@ -446,6 +448,7 @@ export const en = {
       bring: 'Keeps the file with the project; the model is saved when you press Save',
       fromSeat: 'Look round from the pilot\'s eye, with only what the pilot sees',
       person: 'Show someone 1.8 m tall beside it, for scale',
+      beside: 'An aircraft to stand beside it, for scale. It is not part of the model',
       add: 'Added to the group picked, or beside the part picked',
       shapes: {
         box: 'A box',

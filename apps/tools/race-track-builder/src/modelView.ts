@@ -18,7 +18,7 @@ import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { Scene } from '@babylonjs/core/scene';
 import type { Vec3 } from '@f-light/core/math';
-import { modelMeshes, type Detail, type Pieces } from '@f-light/core/model/mesh';
+import { modelMeshes, type Detail, type PartMesh, type Pieces } from '@f-light/core/model/mesh';
 import type { Model } from '@f-light/core/model/model';
 import { partAt, partPaths } from '@f-light/core/model/edits';
 import { firstFrames } from '@f-light/core/model/place';
@@ -38,7 +38,7 @@ export interface ModelViewEvents {
   /** The picked part's handles moved, since the drag began; done: let go. */
   drag(change: HandleChange, done: boolean): void;
 }
-export interface ViewOptions { detail: Detail; solids: boolean; person: boolean; snap: boolean; seat: boolean }
+export interface ViewOptions { detail: Detail; solids: boolean; person: boolean; snap: boolean; seat: boolean; /** Another model stood beside it, for scale. */ beside?: Model }
 
 export interface ModelView {
   show(model: Model): void;
@@ -99,9 +99,38 @@ export function createModelView(canvas: HTMLCanvasElement, events: ModelViewEven
   let drawn: Mesh[] = [];
   const pilotOnly = new Set<Mesh>();
   let boxes: Mesh[] = [];
+  let beside: Mesh[] = [];
   const { materials, paint } = createPaint(scene);
+  const besidePaint = createPaint(scene); // its own: two models may name a material alike
   const solidLook = flat('solid', new Color3(1, 0.35, 0.1), 0.35);
   solidLook.zOffset = -1; // over the part's own faces, where they meet
+
+  function meshOf(part: PartMesh, look: typeof materials) {
+    const mesh = new Mesh(`part:${part.part}`, scene), data = new VertexData();
+    Object.assign(data, { positions: part.positions, normals: part.normals, uvs: part.uvs, indices: part.indices });
+    data.applyToMesh(mesh);
+    mesh.material = look.get(part.material)!;
+    return mesh;
+  }
+  /** Where the model beside stands: to the left, clear of this one, their lowest points level for two aircraft. */
+  function besideAt(of: Model, other: Model): Vec3 {
+    const { min } = modelBounds(of), its = modelBounds(other);
+    return [min[0] - 0.6 - its.max[0], (of.category === 'aircraft' ? min[1] : 0) - its.min[1], 0];
+  }
+  function drawBeside() {
+    for (const m of beside) m.dispose();
+    beside = [];
+    if (!model || !options.beside || options.seat) return;
+    besidePaint.paint(options.beside);
+    const at = besideAt(model, options.beside);
+    for (const part of modelMeshes(options.beside, options.detail)) {
+      if (part.seen === 'pilot' || part.seen === 'never') continue;
+      const mesh = meshOf(part, besidePaint.materials);
+      mesh.position.set(...at);
+      mesh.isPickable = false;
+      beside.push(mesh);
+    }
+  }
 
   function draw() {
     for (const m of [...drawn, ...boxes]) m.dispose();
@@ -112,10 +141,7 @@ export function createModelView(canvas: HTMLCanvasElement, events: ModelViewEven
     paint(model);
     for (const part of modelMeshes(model, options.detail, pieces)) {
       if (options.seat && (part.seen === 'outside' || part.seen === 'never')) continue;
-      const mesh = new Mesh(`part:${part.part}`, scene), data = new VertexData();
-      Object.assign(data, { positions: part.positions, normals: part.normals, uvs: part.uvs, indices: part.indices });
-      data.applyToMesh(mesh);
-      mesh.material = materials.get(part.material)!;
+      const mesh = meshOf(part, materials);
       mesh.metadata = part.part;
       drawn.push(mesh);
       if (part.seen === 'pilot') pilotOnly.add(mesh);
@@ -138,6 +164,7 @@ export function createModelView(canvas: HTMLCanvasElement, events: ModelViewEven
     // Beside the model, whatever its size.
     person.setEnabled(options.person);
     person.position.set(modelBounds(model).max[0] + 0.6, 0.9, 0);
+    drawBeside();
     mark();
   }
 
@@ -230,6 +257,13 @@ export function createModelView(canvas: HTMLCanvasElement, events: ModelViewEven
       return;
     }
     const { min, max } = modelBounds(model);
+    if (options.beside) {
+      const at = besideAt(model, options.beside), its = modelBounds(options.beside);
+      for (const i of [0, 1, 2]) {
+        min[i] = Math.min(min[i], at[i] + its.min[i]);
+        max[i] = Math.max(max[i], at[i] + its.max[i]);
+      }
+    }
     const size = Math.hypot(max[0] - min[0], max[1] - min[1], max[2] - min[2]);
     const { alpha, beta } = wasSeat ? { alpha: 1.05, beta: 1.2 } : camera; // a new target turns the camera: keep where it looks from
     camera.setTarget(new Vector3((min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2));
@@ -255,7 +289,7 @@ export function createModelView(canvas: HTMLCanvasElement, events: ModelViewEven
       applyMode();
     },
     setOptions(next) {
-      const moved = next.seat !== options.seat;
+      const moved = next.seat !== options.seat || next.beside?.id !== options.beside?.id;
       options = next;
       draw();
       applyMode();

@@ -1198,6 +1198,7 @@ onBeforeUnmount(() => {
         <label :title="tb.props.kindTip">{{ tb.fields.kind }}
           <button @click="browsing = 'swap'">{{ modelName(object.kind) }} ▾</button>
         </label>
+        <a :href="`?model=${object.kind}`" target="_blank" :title="tb.props.editModelTip">{{ tb.props.editModel }}</a>
         <div class="xyz">
           <label :title="tb.tips.fields.x">{{ tb.fields.x }}<input type="number" step="0.5" :value="round(object.position[0])" @change="setObjectAxis(0, $event)"></label>
           <label :title="tb.props.yTip">{{ tb.fields.y }}<input type="number" step="0.5" :value="round(object.position[1])" @change="setObjectAxis(1, $event)"></label>

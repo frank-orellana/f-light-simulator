@@ -38,6 +38,7 @@ export const es: typeof en = {
       model: 'Modelo', choose: 'El modelo que se colocará. Los objetos ya colocados no cambian.',
       add: 'Colocar en el centro', addTip: 'Coloca el modelo en el suelo donde mira la cámara, orientado como la vista.',
       pick: 'Elegir este objeto e ir a verlo (con Mayús, elegirlo junto con los demás)',
+      editModel: 'Editar este modelo', editModelTip: 'Lo abre en el editor de modelos, en otra pestaña. El cambio se ve en todos los mapas que lo usan; aquí, al recargar la página.',
       kindTip: 'Cambia el modelo sin moverlo. Su escala vuelve a 1.',
       yTip: 'Altura de su base, en metros. Al suelo lo pone sobre el terreno.',
       headingTip: 'Hacia dónde mira su frente, en grados desde el norte, en sentido horario',
@@ -327,6 +328,7 @@ export const es: typeof en = {
     solids: 'Cajas sólidas',
     low: 'Poco detalle',
     person: 'Persona',
+    noAircraft: 'Ninguna aeronave al lado',
     fromSeat: 'Desde el asiento',
     movesWithNone: 'Nada',
     importModel: 'Traer un modelo de fuera',
@@ -449,6 +451,7 @@ export const es: typeof en = {
       bring: 'Guarda el archivo con el proyecto; el modelo se guarda al pulsar Guardar',
       fromSeat: 'Mirar alrededor desde el ojo del piloto, solo con lo que ve el piloto',
       person: 'Mostrar a alguien de 1,8 m al lado, para comparar',
+      beside: 'Una aeronave al lado, para comparar tamaños. No forma parte del modelo',
       add: 'Se añade al grupo elegido, o junto a la parte elegida',
       shapes: {
         box: 'Una caja',

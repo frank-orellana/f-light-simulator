@@ -116,11 +116,11 @@ A small format of our own, like an SVG in 3D. The types and what each field mean
 ### The editor
 
 A page of the track builder, not a new app: `pnpm --filter race-track-builder dev`, then "Models"
-at the top, or `http://localhost:5180/?model=<id>`.
+at the top, or `http://localhost:5180/?model=<id>`. From an object picked on a map: "Edit this model", in another tab.
 
 - Click a part, or pick it in the list; move, turn or resize it by handles or numbers; colour it;
   add, copy, group, mirror, repeat, delete; undo and redo. It can show the solid boxes, the low
-  detail and a person for scale.
+  detail, and a person and any of the aircraft beside it for scale.
 - An edit that would break the model is refused, saying why: what is on screen can be saved.
 - **Save** writes the model file and its `.glb` files, and lists a new model in
   `model/models.ts`. Commit them together. An open track builder shows them once loaded again.
@@ -130,7 +130,6 @@ at the top, or `http://localhost:5180/?model=<id>`.
   paste to an agent.
 - Code: `apps/tools/race-track-builder/src/ModelEditor.vue` and its panels, `modelView.ts` (3D),
   `modelsApi.ts` (the server side).
-- Not yet: opening a model from an object on the map; an aircraft beside it for scale.
 
 ### The catalogue
 

@@ -3,7 +3,7 @@
 // fields. Every change is a core edit (model/edits.ts), checked before it is kept, so what is on
 // screen can always be saved. Its models come from the server, not from core's list: the page
 // would load again at each save.
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import { History } from '@f-light/core/editor/history';
 import {
   addModel, addPart, duplicatePart, groupPart, newModel, partAt, partPaths, posePart, removePart, resizePart, takeAgain, updatePart, type MadeShape, type PartPatch,
@@ -218,6 +218,11 @@ function setOption(change: Partial<ViewOptions>) {
   view?.setOptions(options.value);
 }
 
+/** The aircraft that can stand beside the model, for scale; and the one that does. */
+const aircraft = computed(() => models.value.filter((m) => m.category === 'aircraft'));
+const besideId = ref('');
+watch([besideId, aircraft], () => setOption({ beside: aircraft.value.find((m) => m.id === besideId.value) }));
+
 // ---- Files ----
 
 /** Until they are here, or if they cannot be read, mesh parts show as boxes. */
@@ -416,6 +421,10 @@ onBeforeUnmount(() => {
         <button :aria-pressed="options.solids" :title="tm.tips.solids" @click="setOption({ solids: !options.solids })">{{ tm.solids }}</button>
         <button :aria-pressed="options.detail === 'low'" :title="tm.tips.low" @click="setOption({ detail: options.detail === 'low' ? 'high' : 'low' })">{{ tm.low }}</button>
         <button :aria-pressed="options.person" :title="tm.tips.person" @click="setOption({ person: !options.person })">{{ tm.person }}</button>
+        <select v-model="besideId" :title="tm.tips.beside" :aria-label="tm.tips.beside">
+          <option value="">{{ tm.noAircraft }}</option>
+          <option v-for="m in aircraft" :key="m.id" :value="m.id">{{ modelName(m.id) }}</option>
+        </select>
         <button v-if="hasSeat || options.seat" :aria-pressed="options.seat" :title="tm.tips.fromSeat" @click="setOption({ seat: !options.seat })">{{ tm.fromSeat }}</button>
       </span>
       <span class="spacer" />
