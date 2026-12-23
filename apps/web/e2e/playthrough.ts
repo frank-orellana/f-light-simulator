@@ -27,8 +27,8 @@ const { positionals, values: args } = parseArgs({
 });
 if (!['chromium', 'firefox'].includes(args.browser)) throw new Error(`Not a browser this knows: ${args.browser}`);
 
-/** Side by side: more, and a computer draws each too slowly to play. */
-const PAGES = 5;
+/** Side by side: more, and a computer draws each too slowly to play. GitHub draws with its processor. */
+const PAGES = process.env.CI ? 2 : 5;
 /** Known controllers are listed by system: GitHub's Linux would have none for this one. */
 const WINDOWS = args.browser === 'firefox' ? 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:145.0) Gecko/20100101 Firefox/145.0'
   : 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36';
@@ -57,6 +57,7 @@ function pretend() {
   const page = globalThis as unknown as Pretend;
   page.__axes = [0, 0, 0, 0];
   page.__down = [];
+  navigator.sendBeacon = () => true; // its telemetry is no player's: not sent (a request sent this way passes page.route)
   navigator.getGamepads = () => [{
     id: 'xinput', index: 0, mapping: 'standard', connected: true, timestamp: performance.now(), axes: [...page.__axes],
     buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: page.__down.includes(i), touched: false, value: page.__down.includes(i) ? 1 : 0 })),
@@ -110,7 +111,7 @@ const browser = args.browser === 'firefox' ? await firefox.launch({ headless: !p
   : await launch(!!process.env.CI); // GitHub has no GPU, and without one Firefox has WebGL only in a window
 async function play(run: Run) {
   const page = await browser.newPage({ viewport: { width: 900, height: 560 }, locale: 'en-US', ...(process.env.CI && { userAgent: WINDOWS }) });
-  page.setDefaultTimeout(25_000);
+  page.setDefaultTimeout(process.env.CI ? 60_000 : 25_000);
   page.on('pageerror', (err) => note(run, `page error: ${(err.stack ?? err.message).split('\n').slice(0, 3).join(' | ')}`));
   page.on('console', (m) => {
     if (run.name === 'screen failed flight' && m.text().includes(FAILS_AS)) return;

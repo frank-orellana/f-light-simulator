@@ -6,9 +6,11 @@ import { TRACKS } from '@f-light/core/race/tracks';
 import { testTrackHash } from '@f-light/core/editor/testRun';
 import type { Page } from 'playwright';
 
+/** The longest wait for the page to answer: GitHub builds the scenery with no graphics card, which holds it. */
+const SLOW = process.env.CI ? 60_000 : 15_000;
 export type Note = (text: string) => void;
 const press = (page: Page, words: string | RegExp, within = 'button') =>
-  page.locator(within).filter({ hasText: words, visible: true }).first().click({ timeout: 10_000 });
+  page.locator(within).filter({ hasText: words, visible: true }).first().click({ timeout: SLOW });
 const stored = (page: Page) => page.evaluate(() => localStorage.getItem('f-light.profile') ?? '');
 
 /** Every switch, choice and slider on the open settings tab: its name and what it shows. */
@@ -137,12 +139,12 @@ export const FAILS_AS = 'flight_start';
 export async function failedFlight(page: Page, note: Note) {
   // A race in a place that is not there, as the track builder sends its tests.
   await page.evaluate((hash) => { location.hash = hash; }, testTrackHash({ ...TRACKS[0], id: 'nowhere', map: 'nowhere' }));
-  await page.locator('.hint').filter({ hasText: 'could not be loaded' }).waitFor({ timeout: 10_000 })
+  await page.locator('.hint').filter({ hasText: 'could not be loaded' }).waitFor({ timeout: SLOW })
     .catch(() => note('a flight that cannot be loaded says nothing'));
   const fly = page.locator('button.fly').first();
   if (!await fly.isVisible()) await press(page, /Free flight/);
   await fly.click();
-  await page.locator('button.fly').waitFor({ state: 'detached', timeout: 20_000 }).catch(() => note('no flight starts after one that failed'));
+  await page.locator('button.fly').waitFor({ state: 'detached', timeout: SLOW }).catch(() => note('no flight starts after one that failed'));
 }
 
 /** Picks each option of the first dropdown on the page in turn, and leaves each open a moment. */
