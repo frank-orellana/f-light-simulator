@@ -8,6 +8,7 @@ import { parseTrack, parseTrackDraft } from '../../../packages/core/src/race/tra
 import { trackToJson } from '../../../packages/core/src/editor/trackJson.ts';
 import { mapEntry, mapFiles } from '../mapLibrary.ts';
 import { parseMapObjects } from '../../../packages/core/src/props.ts';
+import { pairedAfter } from './src/moves.ts';
 import { library as readLibrary, trackStore } from '../trackLibrary.ts';
 import { dirname, join } from 'node:path';
 import { inspect, type TrackStore } from '../trackLibrary.ts';
@@ -95,7 +96,7 @@ export function changeProject(root: string, id: string, token: string, request: 
   const map = mapEntry(root, request.map);
   const files = mapFiles(root, request.map);
   if (map.token !== request.mapToken || (request.includeCourse && token !== before.token)) throw new Error('conflict');
-  if (request.includeMap && map.paired && (id !== map.paired || !request.includeCourse)) throw new Error('paired');
+  if (release && request.includeMap && map.paired && (id !== map.paired || !request.includeCourse)) throw new Error('paired');
   if (release && request.includeCourse && map.paired === id && !request.includeMap) throw new Error('paired');
   if (request.includeMap && (map.stale || (release && !map.draft))) throw new Error('conflict');
   if (release && request.includeMap) {
@@ -110,17 +111,10 @@ export function changeProject(root: string, id: string, token: string, request: 
     const course = release ? parseTrack(before.draft?.track) : parseTrackDraft(request.course);
     if (course.id !== id || course.map !== request.map) throw new Error('id');
     if (request.includeMap && !release) {
-      // A transfer must not be published as two independent changes. Compare both
-      // saved layers, including removals, even when a duplicate ID had to be renamed.
-      const oldCourse = before.draft?.track ?? (before.live ? JSON.parse(before.live) : undefined);
-      const old = oldCourse ? parseTrackDraft(oldCourse).scenery : undefined;
-      const removed = (from: { id: string }[] = [], to: { id: string }[] = []) =>
-        from.some(obj => !to.some(other => other.id === obj.id));
-      const moved = (['objects', 'roads'] as const).some(kind => {
-        const was = map.layer[kind], next = layer[kind], raced = old?.[kind], races = course.scenery?.[kind];
-        return (removed(was, next) && removed(races, raced)) || (removed(raced, races) && removed(next, was));
-      });
-      if (moved) paired = id;
+      const race = (text: unknown) => (text ? parseTrackDraft(text).scenery : undefined);
+      const live = before.live ? JSON.parse(before.live) : undefined;
+      paired = pairedAfter(map.paired, id, { map: map.live, race: race(live) },
+        { map: map.layer, race: race(before.draft?.track ?? live) }, { map: layer, race: course.scenery });
     }
   }
   const changed = request.includeMap ? [files.path, ...(release ? [files.released] : [])] : [];

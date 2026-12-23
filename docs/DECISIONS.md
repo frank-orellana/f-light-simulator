@@ -181,6 +181,11 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
   where review starts. Build inclusion is a separate choice. Put future publication,
   history and rollback here. See [Content releases](CONTENT_RELEASES.md).
 
+- **A race and its map's scenery are released apart** (2026-12-23, Frank). Each has its own draft;
+  one Save draft and one Release… serve both, with a tick for each in the review. A race goes out
+  only on scenery that is released, before or with it. Things moved between the two go together.
+  See [Content releases](CONTENT_RELEASES.md).
+
 - **Places bundled per build** (2026-12-18). Two separate marks on a place:
   - `release.shippable` (exists): whether its sources allow it to be distributed at all. An
     unshippable place is never bundled and never published.

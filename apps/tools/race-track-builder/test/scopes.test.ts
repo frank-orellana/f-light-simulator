@@ -168,6 +168,52 @@ test('a transfer survives reopen and refuses partial release or an intervening c
   assert.equal(parseTrack(JSON.parse(inspect(store, course.id).live)).scenery!.objects.length, 1);
 });
 
+test('each part is released alone while the other keeps its draft', () => {
+  const both = () => {
+    const at = setup();
+    const change = { ...at.request, includeCourse: true, course: { ...course, laps: 4 } };
+    const saved = changeProject(at.root, course.id, at.token, change, false);
+    assert.equal(saved.map.paired, null, 'two unrelated changes are not tied');
+    return { ...at, saved, release: { ...change, mapToken: saved.map.token, reviewed: [course.id + ':' + saved.token] } };
+  };
+  const a = both();
+  const race = changeProject(a.root, course.id, a.saved.token, { ...a.release, includeMap: false }, true);
+  assert.equal(parseTrack(JSON.parse(inspect(a.store, course.id).live)).laps, 4);
+  assert.equal(inspect(a.store, course.id).draft, null);
+  assert.deepEqual(race.map, a.saved.map, 'the scenery draft stays');
+
+  const b = both();
+  const map = changeProject(b.root, course.id, b.saved.token, { ...b.release, includeCourse: false }, true);
+  assert.deepEqual([map.map.draft, map.map.live], [false, b.request.scenery]);
+  const kept = inspect(b.store, course.id);
+  assert.deepEqual([JSON.parse(kept.live).laps, parseTrack(kept.draft!.track).laps, kept.token], [course.laps, 4, b.saved.token]);
+});
+
+test('a move undone unties the map from the race, and other races stay free of it', () => {
+  const { root, store, request, token } = setup();
+  const [kerb] = town.objects;
+  const moved = { ...course, scenery: { ...town, roads: [], objects: [kerb] } };
+  const tied = changeProject(root, course.id, token, { ...request, includeCourse: true, course: moved }, false);
+  assert.equal(tied.map.paired, course.id);
+  // Another race on the map: released on its own, and it may save the scenery, but not move things.
+  const other = { ...course, id: 'other-race' };
+  const change = { ...request, mapToken: tied.map.token, includeCourse: true, course: other,
+    scenery: { ...town, objects: town.objects.slice(1, -1) } };
+  const saved = changeProject(root, other.id, 'new', change, false);
+  assert.equal(saved.map.paired, course.id);
+  const next = { ...change, mapToken: saved.map.token };
+  assert.throws(() => changeProject(root, other.id, saved.token, { ...next, scenery: { ...town, objects: town.objects.slice(2, -1) },
+    course: { ...other, scenery: { ...town, roads: [], objects: [town.objects[1]] } } }, false), /paired/);
+  assert.throws(() => changeProject(root, other.id, saved.token, { ...next, reviewed: [course.id + ':' + tied.token] }, true), /paired/);
+  changeProject(root, other.id, saved.token, { ...next, includeMap: false }, true);
+  assert.ok(inspect(store, other.id).live);
+  // Back on the map.
+  const back = changeProject(root, course.id, tied.token, { ...next, course: { ...course, laps: 4 }, scenery: { ...town, objects: town.objects.slice(0, -1) } }, false);
+  assert.equal(back.map.paired, null);
+  changeProject(root, course.id, back.token, { ...next, mapToken: back.map.token, includeMap: false }, true);
+  assert.equal(mapEntry(root, town.map).draft, true);
+});
+
 test('restore both drafts if registration fails after the map write', () => {
   const { root, store, request, token } = setup();
   const id = 'new-test';

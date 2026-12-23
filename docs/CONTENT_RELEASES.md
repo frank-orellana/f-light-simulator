@@ -17,6 +17,31 @@ and build policy for each snapshot. Review a restore as a new release against cu
 licences and budgets, preserve working drafts and keep the previous snapshot available
 if validation or activation fails. Desktop app updates have their own lifecycle.
 
+## A race and its map's scenery (Frank's choice, 2026-12-23)
+
+They are two things, each with its own draft and release. The builder and Geodata use the same
+words for them: **Race**, **Map scenery**; where an object belongs, Map scenery or This race.
+
+- The builder's second row shows both with their state (Unsaved changes, Draft, Released, Changed
+  elsewhere) and two buttons for both. **Save draft** (Ctrl+S) saves whichever changed and names it.
+- **Draft scenery / Released scenery** is the scenery being worked on: the view, Test fly and what
+  a release starts from. It opens on the draft. The released one is only looked at; the draft,
+  also when not saved, is kept. With no draft there is nothing to choose, and the first change starts one.
+- **Release…** always opens the review: a tick for each part with a draft, what changes in the
+  game, the checks, and what stays a draft. It saves unsaved changes first. The draft scenery ticks
+  both parts, the released one only the race. A part that cannot go says why; the other still can.
+- A race goes out on released scenery only: the one released with it, else the one the game has. It is
+  checked on that. If it needs the draft, the review asks to tick both; if the draft would break
+  it later, it warns. Releasing scenery checks every released race on the map, not their drafts.
+- Something moved between the map and a race ties the two until both are released, or until it is
+  moved back and saved. With another race open the scenery cannot go and the review leads to the
+  tied one; that other race can still be released on its own.
+- The Open list also has each map's scenery alone, with no race.
+
+In code: `src/moves.ts` (ties, shared with the server), `src/release.ts` (what changes, which
+scenery a race is checked on), `src/ReleaseReview.vue`, and `parts` in `App.vue`. Tests:
+`test/scopes.test.ts` and `test/release.test.ts`.
+
 ## Editor journey and design
 
 Keep the existing compact builder toolbar, Geodata step panels and their respective tooltip
@@ -25,15 +50,14 @@ and ES, including what changes, what stays local and how to unblock it. Use acce
 keyboard focus and touch help. Keep IDs, storage paths and dependency resolution out of the
 normal workflow. Preserve undo and warn before losing unsaved edits.
 
-1. Open the latest working copy. Show Draft, Released or Unpublished changes separately from
-   unsaved edits. Save draft (Ctrl+S) even during layout work. Never register a draft in game
+1. Open the latest working copy. Show each part's own state (above). Save draft (Ctrl+S) even during layout work. Never register a draft in game
    data, the public directory, the download index or the service worker. Compare revisions
    before writes. On conflict allow export and reload, never silently overwrite.
 2. Test Fly uses the current editor state, including unsaved changes. Keep the dev-only test
    path and exclusion from records, ghosts and telemetry. Later add Show drafts to the dev
    game and a preview selector for Race, Free flight and Released. Test from another checkout
    using the builder's exact snapshot and dependencies, never its game server's latest draft.
-3. Place an object with one choice, Always on this map or Only during this race. Remember the
+3. Place an object with one choice, Map scenery or This race. Remember the
    last choice per project, show the active scope and allow bulk changes. A move between scopes
    is one undoable edit. Layer toggles for base, map objects, race objects, gates and
    line affect the viewport only. Geodata's Edit scenery opens the builder at that place.
@@ -171,7 +195,7 @@ Town's base ships everywhere. Its scenery and courses can be selected independen
 ## Permanent scenery and local review, 2026-12-22
 
 - In Geodata open Scenery → Edit map scenery, or in the builder use ?map=town&panel=scenery.
-  This edits the map without creating a course. In a course the left Visibility selector
+  This edits the map without creating a course. In a race the left Belongs to selector
   controls placement and listing. The right selector changes the selected objects together.
   A free flight preview hides race objects. Released preview restores the live map objects.
   Test Fly includes the working map in the dev URL. Export JSON is course-only.
@@ -181,11 +205,10 @@ Town's base ships everywhere. Its scenery and courses can be selected independen
   only promoted files. Existing Town roads and objects stay in their original file.
 - The builder reads GET /builder-api/tracks/map/<slug>. PUT and POST now take ProjectChange
   (trackFiles.ts) and the track revision header. They check the map token too. One server
-  serializes writes. A transfer inferred from a removal and addition across layers pairs
-  the draft with its course. A simultaneous unrelated delete and addition can conservatively
-  pair them too. Open that course to finish both together. Other course drafts are excluded.
-  A map-only release is possible from the map link when the draft is independent.
-- Geodata Review release links to the same builder dialog as Release locally. It runs core
+  serializes writes. What leaves one side and comes to the other under its id ties the map
+  draft to that race (`src/moves.ts`), compared with the released files at every save.
+- Geodata's Release… opens the builder's review with that part ticked (`?review=race` or
+  `scenery`). The review runs core
   race/check on the proposed course and all other shipped courses on a changed map. Review
   displays warnings and blocks errors. The server rechecks the saved tokens and the set of
   reviewed courses before writing. No GET or URL parameter publishes. Failed writes restore
@@ -206,7 +229,7 @@ Town's base ships everywhere. Its scenery and courses can be selected independen
 ### Making and editing roads (2026-12-23)
 
 **Roads**, in the builder's left panel, holds the map's roads and this race's. Make a road here
-lays a short straight one where the camera looks, on the layer Visibility (under Scenery) is
+lays a short straight one where the camera looks, on the layer Belongs to (under Objects) is
 set to. Choose a road to show its points in the view: click one, then drag its arrows. Yellow
 lines show the new edges; the road is drawn again when let go. A point near the ground follows
 it, one on a deck keeps its height. Center view returns to the point. Edit its world coordinates, absolute height, bank in degrees or width in metres.
@@ -218,8 +241,8 @@ that map after release. Race-only roads are saved with the course.
 **Move the whole road** makes a point's arrows and coordinates move every point with it; with
 Turn (E), or Ctrl and drag, the road turns about that point. Moved level, points near the
 ground follow it and decks keep their height. Objects beside the road (kerbs) stay behind.
-**Visibility**, for the road picked, moves it between the map and this race, as for objects:
-the two drafts are then paired and released together.
+**Belongs to**, for the road picked, moves it between the map and this race, as for objects:
+the two are then released together.
 
 **Stands on** (the panel of a picked gate or object) lists the ground and every deck, road and
 roof at that spot, lowest first, and puts its base on the one chosen (core `editor/levels.ts`).

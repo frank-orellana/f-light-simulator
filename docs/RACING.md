@@ -397,14 +397,14 @@ every place in the catalog). Built so far (2026-12-13), first slice:
   it, facing its way; drag it up for a start in the air.
 - Edits not saved are kept in the browser, one copy per course and per map (`src/unsaved.ts`),
   and offered again when it is opened.
-- The course list: earlier, later, the other way, out of the course. Start slots. Every
+- Gate order: earlier, later, the other way, out of the course. Start slots. Every
   track setting, and the suggested aircraft. A new track on any map.
 - Undo and redo (core `History`), keys (E select, W move, R turn, F look, Ctrl+D, Delete, Ctrl+Z,
   Ctrl+Y, Ctrl+S, Escape).
 - Checks (core `editor/checks.ts`), listed by gate, step or slot, click to go there;
   errors stop Test Fly and release. Save draft keeps incomplete layouts.
 - [Drafts and local release](CONTENT_RELEASES.md): Save draft writes content/drafts/tracks/<id>.json.
-  Release locally promotes the saved course into core and registers it for game builds.
+  Release… reviews the race and the map scenery, each with a tick, and puts them in the game's files.
 - Test fly: Test fly (the first slot), or Fly from here on a slot or a gate, opens the game
   (its dev server, at the address under Test flying; default http://localhost:5173/) in one
   window kept for test flights, with the track as it is now in the URL (`#test-track=…`,

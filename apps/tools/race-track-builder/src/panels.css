@@ -6,13 +6,16 @@
   grid-area: bar; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 6px 10px;
   background: #121c26; border-bottom: 1px solid #2c3d4e;
 }
+/* The race and the map's scenery open, and the two buttons for both. */
+.parts { flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 20px; padding-top: 6px; border-top: 1px solid #223141; }
 .title { font-size: 15px; }
 .group { display: flex; align-items: center; gap: 4px; }
 .spacer { flex: 1; }
 .dirty { color: #ffb36b; }
 .state { padding: 1px 8px; border-radius: 10px; font-size: 12px; background: #26333f; color: #cfdbe6; }
 .state.released { background: #17402a; color: #9be8b6; }
-.state.draft, .state.changes, .state.mapChanges { background: #1d3550; color: #9fd4ff; }
+.state.unsaved { background: #4a3313; color: #ffcf94; }
+.state.draft, .state.changes { background: #1d3550; color: #9fd4ff; }
 .state.conflict { background: #4d2320; color: #ffb0a6; }
 aside { overflow: auto; padding: 8px; background: #101820; }
 .left { grid-area: left; border-right: 1px solid #2c3d4e; }
@@ -58,6 +61,8 @@ canvas { display: block; width: 100%; height: 100%; outline: none; touch-action:
   border-radius: 6px; background: #1d2f40; border: 1px solid #3a5670; cursor: pointer; max-width: 80%;
 }
 section { margin-bottom: 14px; }
+label.opener { flex-direction: row; align-items: center; gap: 6px; margin: 0; }
+.opener select { width: 210px; }
 h2 { margin: 4px 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; color: #7fb6e6; }
 label { display: flex; flex-direction: column; gap: 2px; margin-bottom: 6px; color: #a9bac9; font-size: 12px; }
 label.check { flex-direction: row; align-items: center; gap: 6px; }

@@ -149,23 +149,25 @@ export async function failedFlight(page: Page, note: Note) {
 
 /** Picks each option of the first dropdown on the page in turn, and leaves each open a moment. */
 async function openEach(page: Page) {
-  // Before the library is in, the only choice is the empty one the page starts with.
-  await page.locator('.builder:not([inert]) .bar label:first-of-type select option:nth-child(2)').waitFor({ state: 'attached' });
+  // The races come last: before them there are only the empty one the page starts with, and maps.
+  await page.locator('.builder:not([inert]) .bar label:first-of-type select optgroup option:not([value^="map/"])').first().waitFor({ state: 'attached' });
   const list = page.locator('.bar select').first();
-  const values = await list.locator('option').evaluateAll((all) => all.map((o) => (o as HTMLOptionElement).value));
+  const values = await list.locator('optgroup option').evaluateAll((all) => all.map((o) => (o as HTMLOptionElement).value));
   for (const value of values) {
     if (!await list.locator(`option[value="${value}"]`).count()) continue;
     await list.selectOption(value);
     await page.waitForTimeout(150);
     await page.locator('.builder:not([inert])').waitFor();
   }
+  if (values.length) await list.selectOption(values[0]); // the last is a map's scenery alone
+  await page.locator('.builder:not([inert])').waitFor();
   return values.length;
 }
-const editing = (page: Page) => page.locator('.dirty').first().waitFor({ timeout: 5000 }).then(() => true, () => false);
-/** The track builder: every track opened, a gate added and undone. Nothing is saved (playthrough.ts refuses it). */
+const editing = (page: Page) => page.locator('.dirty, .state.unsaved').first().waitFor({ timeout: 5000 }).then(() => true, () => false);
+/** The track builder: every race and map's scenery opened, a gate added and undone. Nothing is saved (playthrough.ts refuses it). */
 export async function trackBuilder(page: Page, note: Note) {
   await page.locator('.left .steps li').first().waitFor();
-  if (!await openEach(page)) note('track builder: no tracks');
+  if (!await openEach(page)) note('track builder: no races');
   await press(page, /^(Square|Gate|Ring|Hoop|Pylon|Arch)/i, '.bar button');
   if (!await editing(page)) note('track builder: adding a gate changes nothing');
   await press(page, 'Undo');
