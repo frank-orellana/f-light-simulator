@@ -422,6 +422,7 @@ export const es = {
       joinTip: 'Una sola distribución para las dos: las asignaciones de esta, para los mandos y navegadores de ambas. La otra se quita.',
       joinConfirm: (layout: string) => `¿Unir con ${layout}? Esta distribución servirá también para sus mandos y navegadores, y la otra se quita. Sus asignaciones coinciden.`,
       joinDiffers: (layout: string, inputs: string) => `Cuidado, las dos distribuciones asignan distinto estas entradas: ${inputs}. Si las unes, quedan las asignaciones de esta y se quitan las de ${layout}. ¿Unir?`,
+      shipJoin: (layout: string, names: string, inputs: string) => `El juego no usará esta distribución con los mandos que dicen "${names}": están en ${layout}, que no está publicada.${inputs ? ` Las dos asignan distinto: ${inputs}.` : ''} ¿Unirla a esta, para que ambas tengan estos controles? Cancelar publica solo esta.`,
       appliesTo: {
         any: 'Para cualquier navegador y sistema, cuando el mando dice uno de estos nombres:',
         only: (system: string) => `Solo en ${system}, cuando el mando dice uno de estos nombres:`,

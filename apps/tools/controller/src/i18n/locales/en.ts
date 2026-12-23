@@ -422,6 +422,7 @@ export const en = {
       joinTip: 'One layout for both: this one\'s mappings, for the controllers and browsers of both. The other layout is removed.',
       joinConfirm: (layout: string) => `Join with ${layout}? This layout will also be for its controllers and browsers, and that one is removed. Their mappings agree.`,
       joinDiffers: (layout: string, inputs: string) => `Careful, the two layouts map these differently: ${inputs}. If you join them, this layout\'s mappings stay and those of ${layout} are removed. Join?`,
+      shipJoin: (layout: string, names: string, inputs: string) => `The game will not use this layout for controllers that report "${names}": those are in ${layout}, which is not shipped.${inputs ? ` The two map these differently: ${inputs}.` : ''} Join it into this one, so both get these controls? Cancel ships only this one.`,
       appliesTo: {
         any: 'For any browser and system, when the controller reports one of these names:',
         only: (system: string) => `Only in ${system}, when the controller reports one of these names:`,

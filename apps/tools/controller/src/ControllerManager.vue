@@ -107,8 +107,8 @@ const saveMany = (list: [RecordKind, AnyRecord][]) => run(async () => { for (con
 const remove = (kind: RecordKind, id: string) => run(() => api.remove(kind, id), tr.removed);
 /** Every input of a controller, one by one: each takes its channels out of the layouts. */
 const removeInputs = (ids: string[]) => run(async () => { for (const id of ids) await api.remove('input', id); }, tr.removed);
-/** Two layouts made into one: the other goes last, so nothing is lost if this stops half way. */
-const joinLayouts = (joined: AnyRecord, gone: string) => run(async () => { await api.put('layout', joined); await api.remove('layout', gone); }, tr.saved);
+/** Layouts made into one: the others go last, so nothing is lost if this stops half way. */
+const joinLayouts = (joined: AnyRecord, gone: string[]) => run(async () => { await api.put('layout', joined); for (const id of gone) await api.remove('layout', id); }, tr.saved);
 /** Moves everything of one controller into another, then removes it. It goes last, so nothing
  *  is lost if a write fails on the way. */
 const merge = (from: string, into: string, inputs: Record<string, string | null>, mappingsFrom?: string) => run(async () => {

@@ -63,8 +63,8 @@ const emit = defineEmits<{
   /** This controller is the same as into: inputs says which input is which. */
   merge: [into: string, inputs: Record<string, string | null>, mappingsFrom?: string];
   removeInputs: [ids: string[]];
-  /** Two layouts made into one: joined is saved, then the other is removed. */
-  joinLayouts: [joined: KnownLayout, gone: string];
+  /** Layouts made into one: joined is saved, then the others are removed. */
+  joinLayouts: [joined: KnownLayout, gone: string[]];
   'exportPortable': [modelId: string];
   'importPortable': [text: string, modelId: string];
 }>();
@@ -576,12 +576,27 @@ function join(l: KnownLayout, other: { l: KnownLayout; c: typeof connections.val
   const differs = layoutDifferences(l, other.l).map(inputLabel).join(', ');
   if (!ask(differs ? ux.joinDiffers(text, differs) : ux.joinConfirm(text))) return;
   picked.value = l.id;
-  emit('joinLayouts', joinLayouts(l, other.l, ownerSource(`joined with ${other.l.id}`)), other.l.id);
+  emit('joinLayouts', joinLayouts(l, other.l, ownerSource(`joined with ${other.l.id}`)), [other.l.id]);
 }
 const unconfirmed = (l: KnownLayout) => l.channels.filter((c) => c.status !== 'tested' && c.status !== 'shipped').length
   + inputs.value.filter((i) => l.channels.some((c) => c.input === i.id)).flatMap((i) => i.actions).filter((a) => a.status !== 'tested' && a.status !== 'shipped').length;
 function ship(l: KnownLayout, on: boolean) {
   if (on && unconfirmed(l) && !ask(tr.shipUnconfirmed(unconfirmed(l)))) return;
+  // Another layout left out of the game: the browsers and names it is for would keep the old
+  // controls or none, whatever this one says about "any browser".
+  let joined = l;
+  const gone: string[] = [];
+  for (const x of on ? joinable(l).filter((o) => o.l.status !== 'shipped') : []) {
+    const differs = layoutDifferences(joined, x.l).map(inputLabel).join(', ');
+    if (!ask(ux.shipJoin(layoutLabel(x.l, x.c), layoutNames(x.l.match).join(', '), differs))) continue;
+    joined = joinLayouts(joined, x.l, ownerSource(`joined with ${x.l.id}`));
+    gone.push(x.l.id);
+  }
+  if (gone.length) {
+    picked.value = l.id;
+    emit('joinLayouts', { ...joined, status: 'shipped' }, gone);
+    return;
+  }
   emit('save', 'layout', { ...l, status: on ? 'shipped' : 'tested', ...(on || l.tested ? {} : { status: 'guessed' }) });
 }
 const matchText = (l: KnownLayout) => {
