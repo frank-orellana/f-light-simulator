@@ -343,6 +343,7 @@ export function startRenderer(
     if (key === shownLook) return;
     shownLook = key;
     current = look;
+    const load = ++loads; // also when this one has no model: the last one's may still be on its way
     for (const child of plane.getChildMeshes()) {
       if (!shared.has(child.material as StandardMaterial)) child.material?.dispose();
       child.dispose();
@@ -356,14 +357,14 @@ export function startRenderer(
     const { span, length: l, chord, wingY } = look;
     const body = paint('fuselage', ...look.fuselage);
     const wing = paint('wing', ...look.wing);
-    const trim = paint('trim', ...look.trim);
     if (look.quad) {
       // Drawn from simple shapes until its model has loaded (or if it fails to).
       quadNode = buildQuad(look.quad, body, wing);
-      if (look.model) loadModel(look.model, ++loads, quadNode.getChildMeshes()).catch(reportAsyncError);
+      if (look.model) loadModel(look.model, load, quadNode.getChildMeshes()).catch(reportAsyncError);
       shadowCasters = undefined;
       return;
     }
+    const trim = paint('trim', ...look.trim);
     if (look.heli) {
       // A rotor's blur: darker and denser than a small prop's, seen from far behind.
       const blur = paint('rotorBlur', 0.22, 0.22, 0.24);
@@ -388,7 +389,7 @@ export function startRenderer(
     if (look.cockpit.cabin) cabin = buildCabin(scene, plane, look.cockpit.width, COCKPIT_LAYER);
     else cockpit = buildCockpit(look.cockpit.width);
     (cabin?.node ?? cockpit)!.position.set(...look.cockpit.eye);
-    if (look.model) loadModel(look.model, ++loads, boxes).catch(reportAsyncError);
+    if (look.model) loadModel(look.model, load, boxes).catch(reportAsyncError);
     shadowCasters = undefined;
   }
 
@@ -463,7 +464,7 @@ export function startRenderer(
       return;
     }
     const model = loaded.container;
-    if (load !== loads) return model.dispose(); // another aircraft was picked meanwhile
+    if (load !== loads || scene.isDisposed) return model.dispose(); // another aircraft was picked meanwhile
     model.addAllToScene();
     loaded.ready('shapes').catch(reportAsyncError);
     // The loader's root node turns glTF's right-handed axes into the scene's.
