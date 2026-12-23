@@ -55,6 +55,30 @@ function opensExternally(url) {
 /** Launched by Steam: it sets SteamAppId (or SteamGameId) for the game it starts. */
 const isSteamLaunch = (/** @type {Record<string, string | undefined>} */ env) => !!(env.SteamAppId || env.SteamGameId);
 
+/**
+ * The direct download's update feed, from FLIGHT_UPDATE_URL when the installer is built: an https
+ * folder (it ends in /), with no query, fragment or user. Unset or empty: no feed, no updates.
+ * @param {Record<string, string | undefined>} env
+ * @returns {string | undefined}
+ */
+function updateFeed(env) {
+  const text = env.FLIGHT_UPDATE_URL?.trim();
+  if (!text) return undefined;
+  /** @type {URL} */
+  let url;
+  try { url = new URL(text); } catch { throw new Error('FLIGHT_UPDATE_URL is not an address: ' + text); }
+  if (url.protocol !== 'https:' || url.search || url.hash || url.username || url.password)
+    throw new Error('FLIGHT_UPDATE_URL must be a plain https folder: ' + text);
+  return url.href.endsWith('/') ? url.href : url.href + '/';
+}
+
+/**
+ * Whether the app checks its feed for a newer version: only the installed direct download (packaged,
+ * with a feed built in), never when Steam started it, since Steam updates its own builds.
+ * @param {{ packaged: boolean, steam: boolean, feed: boolean }} launch
+ */
+const checksForUpdates = ({ packaged, steam, feed }) => packaged && feed && !steam;
+
 /** The window's saved state (window.json in the user data folder); anything unreadable is the default. */
 /** @param {string} text */
 function readWindowState(text) {
@@ -72,6 +96,6 @@ const isFullScreenKey = (/** @type {Partial<import('electron').Input> | undefine
   !input.control && !input.alt && !input.meta && !input.shift;
 
 module.exports = {
-  buildOrigins, contentSecurityPolicy, isFullScreenKey, isSteamLaunch, opensExternally, originsOf,
-  readOrigins, readWindowState,
+  buildOrigins, checksForUpdates, contentSecurityPolicy, isFullScreenKey, isSteamLaunch, opensExternally,
+  originsOf, readOrigins, readWindowState, updateFeed,
 };

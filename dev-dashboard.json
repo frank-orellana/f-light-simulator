@@ -149,7 +149,7 @@
     },
     "desktop:installer": {
       "summary": "Builds the Windows installer (electron-builder, NSIS) from the offline web build under apps/desktop/.perf/release-*/ and runs the smoke test on the app it installs.",
-      "details": "Windows only. Same web build as desktop:windows (offline mode, desktop places, branding check), then f-light-setup-<version>.exe and win-unpacked/f-light.exe. One-click install for the current user. Unsigned and with no update feed yet.",
+      "details": "Windows only. Same web build as desktop:windows (offline mode, desktop places, branding check), then f-light-setup-<version>.exe and win-unpacked/f-light.exe. One-click install for the current user. Unsigned. Set FLIGHT_UPDATE_URL (an https folder) to build it with auto-update; the build then lists latest.yml, the installer and its .blockmap to upload there.",
       "category": "release",
       "runnable": true
     },

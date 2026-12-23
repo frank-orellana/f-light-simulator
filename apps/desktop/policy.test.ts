@@ -51,3 +51,19 @@ test('F11 alone toggles full screen; held down or with a modifier it does not', 
   assert.equal(policy.isFullScreenKey({ type: 'keyDown', key: 'F11', control: true }), false);
   assert.equal(policy.isFullScreenKey({ type: 'keyDown', key: 'F10' }), false);
 });
+
+test('the update feed is a plain https folder, or none', () => {
+  assert.equal(policy.updateFeed({}), undefined);
+  assert.equal(policy.updateFeed({ FLIGHT_UPDATE_URL: ' ' }), undefined);
+  assert.equal(policy.updateFeed({ FLIGHT_UPDATE_URL: 'https://cdn.example.com/desktop/windows' }), 'https://cdn.example.com/desktop/windows/');
+  assert.equal(policy.updateFeed({ FLIGHT_UPDATE_URL: 'https://cdn.example.com/desktop/windows/' }), 'https://cdn.example.com/desktop/windows/');
+  for (const bad of ['http://cdn.example.com/w/', 'https://cdn.example.com/w/?k=1', 'https://u:p@cdn.example.com/w/', 'not an address'])
+    assert.throws(() => policy.updateFeed({ FLIGHT_UPDATE_URL: bad }), /FLIGHT_UPDATE_URL/);
+});
+
+test('only the installed direct download checks for updates, never a Steam launch', () => {
+  assert.equal(policy.checksForUpdates({ packaged: true, steam: false, feed: true }), true);
+  assert.equal(policy.checksForUpdates({ packaged: true, steam: true, feed: true }), false);
+  assert.equal(policy.checksForUpdates({ packaged: true, steam: false, feed: false }), false);
+  assert.equal(policy.checksForUpdates({ packaged: false, steam: false, feed: true }), false);
+});
