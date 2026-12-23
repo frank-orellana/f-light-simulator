@@ -383,6 +383,22 @@ export function migrateProfile(saved: unknown): Profile {
   return defaultProfile();
 }
 
+/**
+ * The settings of a profile that reading it back would lose or change, as paths ("graphics.fov"):
+ * a new one that migrateProfile was not told about, or a value it does not accept.
+ */
+export function lostInSaving(profile: Profile): string[] {
+  const lost: string[] = [];
+  const compare = (was: unknown, is: unknown, path: string) => {
+    if (was && is && typeof was === 'object' && typeof is === 'object' && !Array.isArray(was)) {
+      for (const [k, v] of Object.entries(was)) compare(v, (is as Record<string, unknown>)[k], path ? `${path}.${k}` : k);
+    } else if (JSON.stringify(was) !== JSON.stringify(is)) lost.push(path);
+  };
+  const saved = JSON.parse(JSON.stringify(profile)) as Profile;
+  compare(saved, migrateProfile(saved), '');
+  return lost;
+}
+
 export type CloudProfile = Omit<Profile, 'graphics' | 'flight' | 'touch' | 'osd'> & Partial<Layout>;
 
 /** Keep legacy layouts readable until a client can assign them to a form factor. */
