@@ -19,7 +19,7 @@ const LOAD_MS = 90_000;
 /** The keys a step of "How to fly" asks for, held while its picture is taken. */
 const HELD: Record<string, string[]> = {
   'power-apply': ['KeyW'], 'yaw-right': ['KeyD'], 'yaw-left': ['KeyA'], 'pitch-up': ['ArrowDown'], 'pitch-down': ['ArrowUp'],
-  'bank-right': ['ArrowRight'], 'bank-left': ['ArrowLeft'], turn: ['ArrowRight'], 'rc-power': ['KeyW'], 'rc-lift': ['KeyW', 'ArrowDown'],
+  'bank-right': ['ArrowRight'], 'bank-left': ['ArrowLeft'], turn: ['ArrowRight'], 'rc-power': ['KeyW'], 'rc-lift': ['KeyW', 'ArrowDown'], 'rc-rings': ['ArrowRight'],
 };
 
 /** Presses the button with these words, if it is there. */

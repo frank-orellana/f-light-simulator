@@ -18,6 +18,8 @@ const BESIDE: Vec3 = [-2.2, 1.6, -2.2];
 const AIR = { anchor: 'rcStrip', offset: [0, 60, 0] as Vec3, speed: 15 };
 /** The rings start 50 m further back, time to line up and correct before the first (Frank, 2026-12-21). */
 const RINGS_START = { ...AIR, offset: [0, 60, -50] as Vec3 };
+/** The RC pilot's rings: near enough to see the airplane from the pilot's spot, flying away. */
+const RC_RINGS_START = { ...AIR, offset: [0, 14, 35] as Vec3 };
 /** Too long (1:30), too far or down: back to the scene's start. */
 const AIR_FAILS: readonly StepFail[] = [
   { kind: 'timeout', seconds: 90 },
@@ -127,7 +129,7 @@ export const RC_PLANE_LESSONS: readonly LessonDefinition[] = [
         autopilot: ['speed'], lockControls: ['throttle'],
         after: { textKey: 'good', seconds: 1.5 },
         goal: {
-          kind: 'gateSequence', forgiving: true, weight: 15, labelKey: 'rings',
+          kind: 'gateSequence', forgiving: true, weight: 10, labelKey: 'rings',
           gates: [
             { at: [-20, 60, 80], radius: 9, headingOffset: -0.5 },
             { at: [-10, 60, 165], radius: 9, headingOffset: 0.5 },
@@ -136,11 +138,15 @@ export const RC_PLANE_LESSONS: readonly LessonDefinition[] = [
         },
         fail: AIR_FAILS,
       },
-      // As an RC pilot, from the ground: full power and lift off.
+      // As an RC pilot, from the ground: the radio's screen, full power and lift off, a turn.
       {
         id: 'rc-start', promptKey: 'rcPlaneController.rcStart', banner: 'rcStart',
         view: 'ground', checkpoint: { anchor: 'rcStrip' }, teleportOnEnter: true, fade: true, sceneStart: true,
         freeze: true, scoreWeight: 0, goal: { kind: 'wait', seconds: 2.5 },
+      },
+      {
+        id: 'rc-screen', promptKey: 'rcPlaneController.rcStart', banner: 'rcScreen',
+        view: 'ground', freeze: true, scoreWeight: 0, goal: { kind: 'wait', seconds: 6 },
       },
       {
         id: 'rc-power', promptKey: 'rcPlaneController.power', banner: 'rcPower',
@@ -153,9 +159,27 @@ export const RC_PLANE_LESSONS: readonly LessonDefinition[] = [
         id: 'rc-lift', promptKey: 'rcPlaneController.liftOff', banner: 'rcLift',
         view: 'ground',
         controlHint: { control: 'pitch', direction: 1 },
-        after: { textKey: 'flew', seconds: 2.5 },
+        after: { textKey: 'good', seconds: 1.5 },
         scoreWeight: 10, scoreLabelKey: 'takeoff',
         goal: { kind: 'takeoff', minAgl: 3 },
+      },
+      // Already flying away from the pilot: three wide rings, turning right. Only the turn is
+      // theirs, and a missed ring counts as gone by, so it always ends.
+      {
+        id: 'rc-rings', promptKey: 'rcPlaneController.rcRings', banner: 'rcRings',
+        view: 'ground', checkpoint: RC_RINGS_START, teleportOnEnter: true, fade: true, sceneStart: true,
+        autopilot: ['speed', 'height'], lockControls: ['throttle', 'pitch'],
+        controlHint: { control: 'roll', direction: 1 },
+        after: { textKey: 'flew', seconds: 2.5 },
+        goal: {
+          kind: 'gateSequence', forgiving: true, weight: 5, labelKey: 'rings',
+          gates: [
+            { at: [2, 14, 80], radius: 9, headingOffset: 0.15 },
+            { at: [14, 14, 118], radius: 9, headingOffset: 0.5 },
+            { at: [40, 14, 148], radius: 9, headingOffset: 0.95 },
+          ],
+        },
+        fail: AIR_FAILS,
       },
     ],
   },

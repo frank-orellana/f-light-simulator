@@ -146,7 +146,9 @@ function menuHow(inputKind: TrainingInputKind, inVr: boolean): string {
 /** The step's banner in words: its text, given how to move the step's control. */
 function bannerText(s: TrainingSnapshot, inputKind: TrainingInputKind, stickMode: StickMode, remotes?: RemoteCuesFor, menu?: string): string {
   if (!s.banner) return '';
-  const words = t.training.banners[s.banner as keyof typeof t.training.banners];
+  // In VR (its words come with remotes or a menu's name) the radio's screen has no video (render/xrRadio.ts).
+  const key = s.banner === 'rcScreen' && (remotes || menu !== undefined) ? 'rcScreenVr' : s.banner;
+  const words = t.training.banners[key as keyof typeof t.training.banners];
   if (typeof words !== 'function') return words ?? s.banner;
   const h = s.controlHint;
   const control = h?.control === 'collective' ? 'throttle' : h?.control;

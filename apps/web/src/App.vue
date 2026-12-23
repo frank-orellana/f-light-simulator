@@ -643,7 +643,7 @@ function chooseVr(item: VrItem) {
  */
 function vrRadio(): VrRadio | undefined {
   const osd = profile.value.osd;
-  if (view.value !== 'ground' || !osd.show.radioScreen) return undefined;
+  if (view.value !== 'ground' || !osdShown.value.show.radioScreen) return undefined;
   const [left, right] = sticksFor(profile.value.stickMode).map((axes) => {
     const p = toStick(axes, controls);
     return { x: Math.round(p.x * 50) / 50, y: Math.round(p.y * 50) / 50 };
@@ -800,12 +800,12 @@ const showingPause = computed(() => trainingSnapshot.value?.phase === 'running' 
 const lessonMinimal = computed(() => trainingSnapshot.value?.hud === 'minimal');
 /**
  * The OSD as shown: a minimal lesson hides the readouts but keeps the radio (the RC pilot's
- * transmitter in the Ground view), as the player has it.
+ * transmitter in the Ground view), also when the player has it off: it teaches its screen.
  */
 const osdShown = computed(() => {
   const osd = profile.value.osd;
   if (!lessonMinimal.value || editingLayout.value) return osd;
-  const show = Object.fromEntries(Object.keys(osd.show).map((k) => [k, k === 'radioScreen' && osd.show.radioScreen])) as typeof osd.show;
+  const show = Object.fromEntries(Object.keys(osd.show).map((k) => [k, k === 'radioScreen'])) as typeof osd.show;
   return { ...osd, show };
 });
 const trainingUnlocked = ref<AchievementSpec[]>([]);
@@ -921,6 +921,7 @@ function startTraining(choice: FlightChoice): boolean {
   runner.on((e) => {
     if (e.type === 'spawn_requested') {
       applySpawn(e.spawn);
+      if (inVr.value) renderer?.recentreVr(); // put elsewhere: in front of the eyes, not behind them
     } else if (e.type === 'step_started') {
       const stepView = lesson.steps[e.stepIndex]?.view ?? lesson.recommendedView;
       if (!trainingUserChangedView && stepView !== lastLessonStepView) {

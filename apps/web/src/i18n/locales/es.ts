@@ -835,8 +835,11 @@ export const es: Messages = {
       turn: (bank: string, rudder: string) => `Gira a la derecha: alabea (${bank}), un poco de timón (${rudder})`,
       rings: 'Todo junto: pasa por los aros',
       rcStart: 'Ahora como piloto RC',
+      rcScreen: 'La pantalla de tu radio muestra la vista del avión: úsala cuando esté lejos',
+      rcScreenVr: 'La pantalla de tu radio muestra su velocidad y altura: mira hacia abajo', // no video there
       rcPower: (how: string) => `Toda la potencia: ${how}`,
       rcLift: (how: string) => `Luego morro arriba: ${how}`,
+      rcRings: (how: string) => `Gira a la derecha por los aros: ${how}`,
     },
     tags: {
       tagPower: 'Potencia',
@@ -968,6 +971,7 @@ export const es: Messages = {
       'rcPlaneController.rings': { prompt: 'Aros', hint: '' },
       'rcPlaneController.rcStart': { prompt: 'Piloto RC', hint: '' },
       'rcPlaneController.liftOff': { prompt: 'Despegue', hint: '' },
+      'rcPlaneController.rcRings': { prompt: 'Giro a la derecha', hint: '' },
       'rotorController.lift': {
         prompt: 'Sube la potencia suavemente: despega un poco.',
         hint: 'Mueve el mando resaltado hacia donde indica la flecha, despacio, hasta que deje el suelo.',

@@ -851,8 +851,11 @@ export const en = {
       turn: (bank: string, rudder: string) => `Turn right: bank (${bank}), a little rudder (${rudder})`,
       rings: 'Put it together: fly through the rings',
       rcStart: 'Now as an RC pilot',
+      rcScreen: "Your radio's screen shows the airplane's view: use it when it is far away",
+      rcScreenVr: "Your radio's screen shows its speed and height: look down at it", // no video there
       rcPower: (how: string) => `Full power: ${how}`,
       rcLift: (how: string) => `Then nose up: ${how}`,
+      rcRings: (how: string) => `Turn right through the rings: ${how}`,
     },
     tags: {
       tagPower: 'Power',
@@ -984,6 +987,7 @@ export const en = {
       'rcPlaneController.rings': { prompt: 'Rings', hint: '' },
       'rcPlaneController.rcStart': { prompt: 'RC pilot', hint: '' },
       'rcPlaneController.liftOff': { prompt: 'Lift off', hint: '' },
+      'rcPlaneController.rcRings': { prompt: 'Turning right', hint: '' },
       'rotorController.lift': {
         prompt: 'Raise the power gently: lift off a little.',
         hint: 'Move the highlighted control the way the arrow shows, slowly, until it leaves the ground.',
