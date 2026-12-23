@@ -8,7 +8,7 @@ everything else to `events`.
 
 Events of a type the server does not know yet (from a newer client) are skipped, not the
 whole batch: the rest are stored, and the skipped ones counted per type in `skipped_events`.
-`GET /v1/health` lists them (`skippedEvents`): a type there means the server needs updating.
+`GET /v1/controllers/reports/skipped` lists them (owner only): a type there means the server needs updating.
 
 ## Layout (kept portable)
 - `src/app.ts`: builds the Hono app: CORS, JSON 404 and 500, and mounts each router under

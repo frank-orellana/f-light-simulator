@@ -19,6 +19,8 @@ export interface ControllerAccess {
 
 const RECORD_BYTES = 256 * 1024;
 export const IMAGE_BYTES = 512 * 1024;
+/** Seconds a browser may keep the shipped layouts (GET /v1/controllers/shipped). */
+export const SHIPPED_MAX_AGE = 300;
 const IMAGE_TYPES = ['image/webp', 'image/jpeg', 'image/png'];
 
 const VALIDATE = {
@@ -62,7 +64,13 @@ export function controllerRoutes({ stores, now, controllerAccess }: AppDeps) {
   const app = new Hono();
 
   // What the game may use; also what `pnpm controllers:export` writes into core.
-  app.get('/shipped', async (c) => c.json(shippedDb(await store.all())));
+  // Cached for a few minutes, so every game start doesn't read the whole database; a layout
+  // shipped reaches players within that time. pnpm controllers:export fetches from Node, which
+  // keeps no HTTP cache, so it always gets fresh data.
+  app.get('/shipped', async (c) => {
+    c.header('Cache-Control', `public, max-age=${SHIPPED_MAX_AGE}`);
+    return c.json(shippedDb(await store.all()));
+  });
 
   app.get('/images/:model', async (c) => {
     const img = await store.image(c.req.param('model'));
@@ -85,6 +93,8 @@ export function controllerRoutes({ stores, now, controllerAccess }: AppDeps) {
     const rows = await stores.events.errorCounts();
     return c.json(rows.map((r) => [r.code, r.version, r.total]));
   });
+  // Types of events sent by clients newer than this server, not stored.
+  app.get('/reports/skipped', async (c) => c.json(await stores.events.skipped()));
   app.get('/reports/controllers', async (c) => {
     const rows = await stores.events.controllers();
     return c.json(rows.map((r) => [r.key, r.installs, r.saved.length]));

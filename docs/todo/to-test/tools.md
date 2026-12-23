@@ -112,3 +112,22 @@ Fails if: the link opens the menu for a known place, flies somewhere else, or er
    AWS"; MSLP (El Salvador) credits the global sets, without 3DEP.
 3. `pnpm dev`, start menu, a real place: the terrain credit line shows the same.
 Fails if: a US place lacks 3DEP, a place outside the US names it, or a line is missing.
+
+## 11. An account with no name (docs/todo/bugs.md, config drift)
+1. `pnpm dev`, sign in with an account whose display name is empty (or set it empty in Settings >
+   Account and save), then open Settings > Account in English and in Spanish.
+2. The account card shows "Pilot" in English and "Piloto" in Spanish; the name box is empty, with
+   that word as its grey placeholder.
+Fails if: the box holds the word "Pilot" as text, or the card shows nothing or English in Spanish.
+
+## 12. The health check and the shipped controllers (docs/todo/bugs.md, Security)
+1. `pnpm --filter @f-light/server test` passes (the new controllers test and the changed health test).
+2. With `pnpm dev` running: `curl -s http://127.0.0.1:8787/v1/health` (the server's port from
+   `pnpm dev`'s output) prints exactly `{"ok":true}`.
+3. `curl -s http://127.0.0.1:8787/v1/controllers/reports/skipped` from the same machine (local dev
+   may write) prints a JSON list, `[]` on a fresh database.
+4. `curl -sI http://127.0.0.1:8787/v1/controllers/shipped` shows `cache-control: public, max-age=300`.
+5. `pnpm controllers:export` against the local server still writes shipped.json with no change.
+6. In the game, Settings > Controls still names a known controller (the shipped list loads).
+Fails if: health shows skippedEvents, the report is reachable without owner access in production, or
+the export or the game's controller names break.
