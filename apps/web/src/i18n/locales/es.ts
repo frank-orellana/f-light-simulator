@@ -489,7 +489,7 @@ export const es: Messages = {
     },
   },
   inGame: {
-    headsetFly: (vr: boolean) => `Los mandos del visor no vuelan en la ventana del navegador. Conecta un mando o una emisora RC, apunta a las palancas en pantalla y mantén el gatillo${vr ? ', o pulsa Prueba VR para volar con ellos en VR' : ''}.`,
+    headsetFly: (vr: boolean) => `Los mandos del visor no vuelan en la ventana del navegador. Conecta un mando o una emisora RC, apunta a los sticks de la pantalla y mantén el gatillo${vr ? ', o pulsa Prueba de RV para volar con ellos en RV' : ''}.`,
     menu: 'Menú',
     starting: 'Cargando…',
     startFailed: 'No se pudo cargar este vuelo. Revisa tu conexión e inténtalo de nuevo, o elige otro lugar.',
@@ -1423,7 +1423,7 @@ export const es: Messages = {
       rate_limited: 'Demasiados intentos. Espera un minuto e inténtalo de nuevo.',
       email_delivery_not_configured: 'Los códigos por correo todavía no están activos en este servidor.',
       eligibility_required: 'Elige Crear una cuenta para comprobar los requisitos antes de registrarte.',
-      account_not_linked: 'Ya hay una cuenta con este correo. Inicia sesión en ella y vincula Google desde allí.',
+      account_not_linked: 'Ya hay una cuenta con este correo. Inicia sesión en ella y vincula este acceso desde allí.',
       invalid_password: 'La contraseña debe tener al menos 8 caracteres.',
       reauth_required: 'Cierra sesión y vuelve a iniciarla antes de solicitar la eliminación.',
       deletion_unavailable: 'El plazo terminó o la solicitud ya se canceló.',

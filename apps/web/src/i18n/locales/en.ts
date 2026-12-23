@@ -1446,7 +1446,7 @@ export const en = {
       rate_limited: 'Too many attempts. Please wait a minute and try again.',
       email_delivery_not_configured: 'Email codes are not enabled on this server yet.',
       eligibility_required: 'Choose Create an account to check eligibility before registering.',
-      account_not_linked: 'This email has an account, sign in to it and link from there.',
+      account_not_linked: 'This email already has an account. Sign in to it and link this sign-in from there.',
       invalid_password: 'Password must be at least 8 characters.',
       reauth_required: 'Sign out and sign back in before requesting deletion.',
       deletion_unavailable: 'The cancellation period ended or the request was already cancelled.',
