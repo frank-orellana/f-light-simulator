@@ -46,7 +46,7 @@ The airport comes from `data/index.sqlite` (FAA NASR) by ICAO; the rest from its
 | `id` | `airport:KPYM`, `landmark:wikidata:Q…` or `area:<slug>` |
 | `slug`, `name`, `kind` | folder name; display name; `airport` \| `landmark` \| `area` |
 | `tier` | optional `hero` \| `high` \| `medium` \| `low` (absent: `high`), from `--tier` and kept by rebuilds: the game holds every detail area's zoom to the tier's cap (core `TIER_MAX_ZOOM`: 19, 18, 14, 13) |
-| `version`, `built`, `builder` | build counter; ISO time; `geodata build-place 1` |
+| `version`, `built`, `builder` | build counter; ISO time; `geodata build-place <n>`, n its `BUILDER_VERSION` (`src/place/manifest.ts`) |
 | `origin` | `{lat, lon, elevation_m, src?: {elevation_ft}}`: the FAA reference point, unless the recipe pins the frame of a map that already ships (Marshfield) |
 | `bounds` | `{half_m, south, west, north, east}`: the square the place's own terrain covers |
 | `airport` | `{icao, faaSiteNo, faaCycle, patternAltitude_m, src, runways[]}` |
@@ -69,7 +69,7 @@ The airport comes from `data/index.sqlite` (FAA NASR) by ICAO; the rest from its
 | `files[]` | `{path, bytes, sha256}` for every file but place.json |
 
 Taxiways and aprons are not in place.json: the game streams them from `tiles/aeroways`, which
-geodata makes on demand from OpenStreetMap (ODbL, so kept apart). Not in v1 yet: those and hangars traced by hand (Marshfield keeps them in `marshfield.ts`),
+geodata makes on demand from OpenStreetMap (ODbL, so kept apart). Not in place.json yet: those and hangars traced by hand (Marshfield keeps them in `marshfield.ts`),
 gates and mission triggers, multiple imagery vintages per place.
 
 ## index.json
@@ -104,8 +104,8 @@ relative to `places/`.
   may be flown locally in dev but are blocked from bundling or publishing.
 - **Size & cache budget:** Target `<= 15 MB` per built airport; client cache budget is **300 MB**
   with LRU eviction (bundled and pinned airports exempt).
-- **Sharp area trial** (2026-12-19). The authoring list lives in place settings. Schema 4
-  uses its existing geometry arrays and `files[]` inventory. Each bundled area includes
+- **Sharp area trial** (2026-12-19). The authoring list lives in place settings. Schema 5
+  keeps the existing geometry arrays and `files[]` inventory. Each bundled area includes
   `tiles/imagery/z/x/y.jpg` through its level and `tiles/terrain/z/x/y.bin` through z15,
   starting at z9. Overlap shares files. Streamed areas add geometry only. The game looks up
   package files before shared world tiles. The trial omits photo rings in tile builds.

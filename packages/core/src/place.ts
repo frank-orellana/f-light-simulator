@@ -1,4 +1,4 @@
-// Places built by geodata (pnpm build-place): a place.json manifest (schema 1) and
+// Places built by geodata (pnpm build-place): a place.json manifest (PLACE_SCHEMA) and
 // its files, turned into a FieldMap. The types mirror geodata/src/place/manifest.ts,
 // which docs/POI_MANIFEST.md there describes: metres and degrees, in a map's local frame (x
 // east, z north, y up from the origin; headings from true north, clockwise).
