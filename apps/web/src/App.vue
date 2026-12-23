@@ -789,7 +789,8 @@ watch(flying, (now) => { if (!now) trainingRunner?.notePause(); });
 // there, where the browser keeps the key), the flight pauses under the menu. After a flight,
 // the browser is asked to keep the saves.
 watchEffect(() => keepScreenOn(flying.value && controllerActive.value && !benchOn));
-const pauseFlight = () => { if (flying.value && !benchOn && !previewSlug.value) flying.value = false; };
+// Not on the way into VR or in it: the headset's session takes the page out of full screen, and may hide it.
+const pauseFlight = () => { if (flying.value && !benchOn && !previewSlug.value && !enteringVr && !inVr.value) flying.value = false; };
 const stopBackground = onBackground(pauseFlight);
 const stopFullscreenLeft = onFullscreenLeft(pauseFlight);
 watch(flying, (now) => { if (!now && hasFlown.value) keepSaves(); });
