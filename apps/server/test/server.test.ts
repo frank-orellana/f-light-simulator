@@ -205,7 +205,6 @@ for (const [name, make] of [['memory', () => memoryStores()], ['D1', () => d1Sto
     for (let i = 0; i < RATE.events / 50; i++) assert.equal((await post(app, fifty)).status, 204);
     const res = await post(app, body([{ type: 'newer_thing', at: 1 }]));
     assert.equal(res.status, 429);
-    const health = await (await app.request('/v1/health')).json() as { skippedEvents: unknown[] };
-    assert.deepEqual(health.skippedEvents, []);
+    assert.deepEqual(await stores.events.skipped(), []);
   });
 }
