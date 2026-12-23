@@ -10,7 +10,7 @@ import type { AssistLevel } from './assist.ts';
 import { contactForces, contactResult, resetContactResult, stepWaterCrash, suspension, type Contact, type Suspension } from './contacts.ts';
 import { airborneState, parkedState, type AircraftState, type FlightModel, type SpawnOptions } from './flightModel.ts';
 import type { Controls } from './input.ts';
-import { addScaled, crossInto, length, magnitude, rotateInto, setVec, unrotateInto, vec3, type Vec3 } from './math.ts';
+import { addScaled, crossInto, magnitude, rotateInto, setVec, unrotateInto, vec3, type Vec3 } from './math.ts';
 import { ElectricPower, type BatterySpec, type MotorSpec, type PowerState, type PropSpec } from './propulsion.ts';
 import { DEFAULT_RATES, rateAt, type AxisRates, type QuadRates } from './rates.ts';
 import { integrate, type Body } from './rigidBody.ts';
@@ -445,13 +445,13 @@ export class Quadcopter implements FlightModel {
     const sw = c.aux?.turtle;
     const manual = sw !== undefined && sw >= 0.5;
     const auto = sw === undefined && TURTLE_LEVELS.includes(this.assist);
-    const tipped = (manual || auto) && up[1] < TIPPED, touching = length(this.touch.force) > 0;
+    const tipped = (manual || auto) && up[1] < TIPPED, touching = magnitude(this.touch.force[0], this.touch.force[1], this.touch.force[2]) > 0;
     // It starts lying on something, and goes on until it is the right way up (it may hop).
     if (!tipped) this.flipping = false;
     else if (manual) this.flipping ||= touching;
     else if (this.flipping) this.flipping = (this.flippingFor += dt) < TURTLE_TRY;
     else {
-      this.lyingFor = touching && length(s.velocity) < STILL ? this.lyingFor + dt : 0;
+      this.lyingFor = touching && magnitude(s.velocity[0], s.velocity[1], s.velocity[2]) < STILL ? this.lyingFor + dt : 0;
       this.flipping = this.lyingFor >= TURTLE_WAIT;
     }
     if (!this.flipping) this.flippingFor = 0;

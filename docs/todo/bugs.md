@@ -126,9 +126,10 @@ Left for later:
         240 Hz. Found (cloud, 2026-12-23, V8's sampling heap profiler with collected objects kept):
         `Math.hypot`, which V8 does not inline, boxed its answer and the numbers round it, about
         0.7 KB a step on its own. Core's `magnitude()` (math.ts) now stands in for it in the step's
-        files, and `turnBy` reads the quaternion without destructuring: one aircraft at a time,
-        cadet 3.4 to 1.5 KB, heliPiston 2.9 to 0.8 KB, whoop 2.2 to 0.6 KB, and the step 10 to 30 %
-        faster. What is left is boxed numbers in the big `step` functions (airplane, helicopter)
+        files (not `length`, whose last digit the model files depend on), and `turnBy` reads the
+        quaternion without destructuring: one aircraft at a time, 3 runs each, cadet 3.0 to 3.4 KB
+        down to 1.2 to 1.7, heliPiston 2.9 to 3.1 down to 1.0 to 1.2, whoop 2.1 to 2.8 down to 0.6
+        to 1.2, and the step 10 to 30 % faster. What is left is boxed numbers in the big `step` functions (airplane, helicopter)
         and in helpers they call without inlining them (`dot`, `restHeight`); runs of the same
         build differ by up to 3 times, because V8's inlining choices change from run to run.
         For a desktop agent, on the PC and a phone:

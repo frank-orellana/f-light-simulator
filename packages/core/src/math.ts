@@ -6,10 +6,12 @@ export const scale = (a: Vec3, s: number): Vec3 => [a[0] * s, a[1] * s, a[2] * s
 /**
  * √(x² + y² + z² + w²). Use it in place of Math.hypot in code that runs every step: V8 doesn't
  * inline Math.hypot, and each call boxes its answer and the numbers round it (2.4 to 3.4 KB per
- * flight step before, under 0.3 KB after; pnpm alloc). Safe for any size the simulation meets.
+ * flight step before, 0.6 to 1.7 KB after; pnpm alloc). Safe for any size the simulation meets.
+ * Its last digit can differ from Math.hypot's, so code whose output is kept as files (models,
+ * through length and normalize) keeps Math.hypot.
  */
 export const magnitude = (x: number, y: number, z = 0, w = 0) => Math.sqrt(x * x + y * y + z * z + w * w);
-export const length = (a: Vec3) => magnitude(a[0], a[1], a[2]);
+export const length = (a: Vec3) => Math.hypot(a[0], a[1], a[2]);
 export const cross = (a: Vec3, b: Vec3): Vec3 => [
   a[1] * b[2] - a[2] * b[1],
   a[2] * b[0] - a[0] * b[2],
