@@ -19,12 +19,13 @@ export function createGoggles(scene: Scene, main: Camera) {
   // Left, then right; neither made the scene's active camera.
   const eyes = [0, 1].map((i) => {
     const eye = new TargetCamera(`goggles${i}`, Vector3.Zero(), scene, false);
-    eye.rotationQuaternion = new Quaternion();
+    const turn = eye.rotationQuaternion = new Quaternion();
     eye.updateUpVectorFromRotation = true;
     eye.viewport = new Viewport(i * 0.5, 0, 0.5, 1);
-    return eye;
+    return { eye, turn };
   });
-  const ours = (camera: Camera | null) => !!camera && (eyes as Camera[]).includes(camera);
+  const cameras = eyes.map(({ eye }) => eye);
+  const ours = (camera: Camera | null) => !!camera && (cameras as Camera[]).includes(camera);
   const across = Vector3.Right(), right = new Vector3();
   let shown = false;
 
@@ -40,13 +41,13 @@ export function createGoggles(scene: Scene, main: Camera) {
         return;
       }
       shown = true;
-      if (scene.activeCameras?.length !== 2 || !ours(scene.activeCameras[0])) scene.activeCameras = [...eyes];
+      if (scene.activeCameras?.length !== 2 || !ours(scene.activeCameras[0])) scene.activeCameras = [...cameras];
       main.getViewMatrix(true); // where it is this frame
       const rotation = main.absoluteRotation, apart = view === 'stereo' ? EYE_SEPARATION / 2 : 0;
       across.rotateByQuaternionToRef(rotation, right);
-      eyes.forEach((eye, i) => {
+      eyes.forEach(({ eye, turn }, i) => {
         right.scaleAndAddToRef(i ? apart : -apart, eye.position.copyFrom(main.globalPosition));
-        eye.rotationQuaternion.copyFrom(rotation);
+        turn.copyFrom(rotation);
         eye.fov = main.fov;
         eye.fovMode = main.fovMode;
         eye.minZ = main.minZ;
@@ -55,7 +56,7 @@ export function createGoggles(scene: Scene, main: Camera) {
       });
     },
     dispose() {
-      for (const eye of eyes) eye.dispose();
+      for (const eye of cameras) eye.dispose();
     },
   };
 }
