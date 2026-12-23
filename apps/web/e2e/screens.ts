@@ -40,7 +40,7 @@ async function changeTab(page: Page, tab: string, note: Note) {
         slider.dispatchEvent(new Event('input', { bubbles: true }));
       }
     }, name);
-    await page.waitForTimeout(60);
+    for (let tries = 0; tries < 50 && ((await readTab(page))[name] === before.shown || await stored(page) === before.stored); tries++) await page.waitForTimeout(60);
     if ((await readTab(page))[name] === before.shown) note(`settings, ${tab}: "${name}" does not change`);
     else if (await stored(page) === before.stored) note(`settings, ${tab}: "${name}" changes but is not saved`);
   }
@@ -80,11 +80,20 @@ const STICKS: { does: string; axes: number[]; control: string; way: 1 | -1 }[] =
   { does: 'right stick back is nose up', axes: [0, 0, 0, 1], control: 'Pitch', way: 1 },
 ];
 const row = (page: Page, control: string) => page.locator('.cs .row').filter({ hasText: control }).first();
+/** What a control reads, once it is past 0.8 the way asked; as it is after 5 s if it never is (GitHub draws
+ *  a few frames a second). */
+async function reads(page: Page, control: string, way: 1 | -1) {
+  const until = Date.now() + 5000;
+  for (;;) {
+    const value = Number(await row(page, control).locator('.value').innerText());
+    if (value * way > 0.8 || Date.now() > until) return value;
+    await page.waitForTimeout(100);
+  }
+}
 async function sticksRight(page: Page, note: Note, when: string) {
   for (const { does, axes, control, way } of STICKS) {
     await page.evaluate((a) => { Object.assign(globalThis, { __axes: a }); }, axes);
-    await page.waitForTimeout(200);
-    const value = Number(await row(page, control).locator('.value').innerText());
+    const value = await reads(page, control, way);
     if (!(value * way > 0.8)) note(`controller setup, ${when}: ${does}, but ${control} reads ${value}`);
   }
   await page.evaluate(() => { Object.assign(globalThis, { __axes: [0, 0, 0, 0] }); });
@@ -109,8 +118,7 @@ export async function setup(page: Page, note: Note) {
   await row(page, 'Pitch').getByRole('button', { name: 'Edit' }).click();
   await press(page, 'Invert', '.cs button');
   await page.evaluate(() => { Object.assign(globalThis, { __axes: [0, 0, 0, 1] }); });
-  await page.waitForTimeout(200);
-  const turned = Number(await row(page, 'Pitch').locator('.value').innerText());
+  const turned = await reads(page, 'Pitch', -1);
   if (!(turned < -0.8)) note(`controller setup: Pitch reads ${turned} after Invert`);
   await page.evaluate(() => { Object.assign(globalThis, { __axes: [0, 0, 0, 0] }); });
   await press(page, 'Load its usual controls', '.cs button');
