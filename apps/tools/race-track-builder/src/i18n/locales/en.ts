@@ -240,6 +240,19 @@ export const en = {
     },
     help: 'Drag to look around, right-drag or Shift-drag to move, wheel to zoom. Click a gate, start slot or object to pick it, Shift+click to pick several. Keys: Ctrl+A every gate, W move, E turn, F look at it, Ctrl+D duplicate, Delete, Ctrl+Z undo, Ctrl+Y redo.',
   },
+  catalogue: {
+    open: 'Models', openTip: 'Search every model by name or category, with pictures',
+    addTitle: 'Add a copy of a model', placeTitle: 'Model to place', swapTitle: 'Swap it for',
+    search: 'Search: chair, bridge, kart…', searchTip: 'Words of the name, in any order. Enter picks the first; the down arrow goes to the pictures',
+    found: (n: number) => (n === 1 ? '1 model' : `${n} models`), none: 'No model has all those words. Try fewer, or another category.',
+    all: 'All', allTip: 'Every category', category: 'Category', categoryTip: 'Only these; again for all', closeTip: 'Close (Esc)',
+    size: (x: string, y: string, z: string) => `${x} × ${y} × ${z} m`,
+    noCategory: 'None yet', editTip: 'The shelf of the catalogue it is on',
+    categories: {
+      aircraft: 'Aircraft', vehicles: 'Vehicles', people: 'People', racetrack: 'Racetrack', playground: 'Playground', buildings: 'Buildings',
+      bridges: 'Bridges', fences: 'Fences and walls', street: 'Street', nature: 'Nature', indoor: 'Indoor',
+    },
+  },
   model: {
     save: 'Save',
     addModel: 'Another model…',

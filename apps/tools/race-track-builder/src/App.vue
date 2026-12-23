@@ -15,12 +15,15 @@ import { testFromSlot, testFromStep, testTrackHash } from '@f-light/core/editor/
 import { trackToJson } from '@f-light/core/editor/trackJson';
 import type { GateKind, GateSide } from '@f-light/core/gates';
 import { insideField, type FieldMap } from '@f-light/core/map';
-import { findProp, PROPS, type MapObject } from '@f-light/core/props';
+import { findProp, type MapObject } from '@f-light/core/props';
 import { MAPS } from '@f-light/core/maps';
+import { MODELS } from '@f-light/core/model/models';
 import type { Vec3 } from '@f-light/core/math';
 import { parseTrackDraft, type RaceGate, type RaceTrack, type StartSlot } from '@f-light/core/race/track';
 import { AIRCRAFT, isFlyable } from '@f-light/core/aircraft';
 import { setLanguage, t } from './i18n';
+import { modelName } from './i18n/modelNames';
+import ModelCatalogue from './ModelCatalogue.vue';
 import { loadTerrain } from '@web/render/field';
 import { loadPlaceCatalog, resolveMap } from '@web/platform/places';
 import { createViewport, LAYERS, type GizmoMode, type Layer, type Layers, type Selection, type Viewport } from './viewport';
@@ -577,8 +580,15 @@ function switchScope(shared: boolean) {
   pick(group.pop()!, false, group);
 }
 const visibleObjects = computed(() => track.value.scenery?.objects.filter(o => permanent(o.id) === placeOnMap.value));
-const objectKinds = PROPS.filter(kind => kind.placement === 'object');
-const objectKind = ref(objectKinds[0]?.id);
+const placeable = MODELS.filter(model => model.placing);
+const objectKind = ref(placeable[0]?.id);
+/** The catalogue is open: for the next object, or to swap the picked one's model. */
+const browsing = ref<'place' | 'swap' | null>(null);
+function onBrowsed(id: string) {
+  if (browsing.value === 'place') objectKind.value = id;
+  else if (id !== object.value?.kind) setObject({ kind: id, scale: undefined });
+  browsing.value = null;
+}
 function placeObject() {
   if (!viewport || !objectKind.value || !working.value.token) return;
   const res = addObject(track.value, objectKind.value, viewport.target(), viewport.facing());
@@ -877,14 +887,12 @@ onBeforeUnmount(() => {
           </select>
         </label>
         <label :title="tb.props.choose">{{ tb.props.model }}
-          <select v-model="objectKind">
-            <option v-for="kind in objectKinds" :key="kind.id" :value="kind.id">{{ kind.id }}</option>
-          </select>
+          <button @click="browsing = 'place'">{{ objectKind ? modelName(objectKind) : '' }} ▾</button>
         </label>
         <button :title="tb.props.addTip" :disabled="!objectKind" @click="placeObject">{{ tb.props.add }}</button>
         <ul class="steps">
           <li v-for="obj in visibleObjects" :key="obj.id" :class="{ on: isPicked('object', obj.id) }">
-            <button class="link" :title="tb.props.pick" @click="pick({ type: 'object', id: obj.id }, $event.shiftKey); if (!$event.shiftKey) focusSelection()">{{ localId(obj.id) }} · {{ obj.kind }}</button>
+            <button class="link" :title="tb.props.pick" @click="pick({ type: 'object', id: obj.id }, $event.shiftKey); if (!$event.shiftKey) focusSelection()">{{ localId(obj.id) }} · {{ modelName(obj.kind) }}</button>
           </li>
         </ul>
       </section>
@@ -1064,9 +1072,7 @@ onBeforeUnmount(() => {
           </select>
         </label>
         <label :title="tb.props.kindTip">{{ tb.fields.kind }}
-          <select :value="object.kind" @change="setObject({ kind: selectValue($event), scale: undefined })">
-            <option v-for="kind in objectKinds" :key="kind.id" :value="kind.id">{{ kind.id }}</option>
-          </select>
+          <button @click="browsing = 'swap'">{{ modelName(object.kind) }} ▾</button>
         </label>
         <div class="xyz">
           <label :title="tb.tips.fields.x">{{ tb.fields.x }}<input type="number" step="0.5" :value="round(object.position[0])" @change="setObjectAxis(0, $event)"></label>
@@ -1104,6 +1110,7 @@ onBeforeUnmount(() => {
         </ul>
       </section>
     </aside>
+    <ModelCatalogue v-if="browsing" :models="placeable" :current="browsing === 'swap' ? object?.kind : objectKind" :title="browsing === 'swap' ? t.catalogue.swapTitle : t.catalogue.placeTitle" @pick="onBrowsed" @close="browsing = null" />
   </div>
 </template>
 

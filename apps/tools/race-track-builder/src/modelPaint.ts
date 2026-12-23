@@ -1,0 +1,39 @@
+// A model's materials in Babylon, for the editor's view and the catalogue's pictures.
+import { Material } from '@babylonjs/core/Materials/material';
+import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
+import { Texture } from '@babylonjs/core/Materials/Textures/texture';
+import { Color3 } from '@babylonjs/core/Maths/math.color';
+import type { Scene } from '@babylonjs/core/scene';
+import type { Model } from '@f-light/core/model/model';
+
+/** The scene's materials by name; paint makes or changes them to a model's. */
+export function createPaint(scene: Scene) {
+  const materials = new Map<string, PBRMaterial>();
+  const textures = new Map<string, Texture>();
+  const textureFor = (file: string) => {
+    let t = textures.get(file);
+    // As glTF's pictures: not flipped, v runs down.
+    if (!t) textures.set(file, t = new Texture(`/builder-api/surfaces/${encodeURIComponent(file)}`, scene, { invertY: false }));
+    return t;
+  };
+  /** The same numbers the glTF file gets (asset-pipeline/models/glb.ts), as Babylon's loader takes them. */
+  function paint(next: Model) {
+    for (const [name, look] of Object.entries(next.materials)) {
+      let m = materials.get(name);
+      if (!m) {
+        materials.set(name, m = new PBRMaterial(name, scene));
+        m.sideOrientation = Material.ClockWiseSideOrientation; // core's triangles go round the other way than Babylon's own
+      }
+      const colour = Color3.FromHexString(look.colour).toLinearSpace();
+      m.albedoColor = colour;
+      m.metallic = look.metal ?? 0;
+      m.roughness = look.rough ?? 0.6;
+      m.emissiveColor = colour.scale(look.glow ?? 0);
+      m.alpha = look.opacity ?? 1;
+      m.backFaceCulling = !look.bothSides;
+      m.twoSidedLighting = !!look.bothSides;
+      m.albedoTexture = look.texture ? textureFor(look.texture.file) : null;
+    }
+  }
+  return { materials, paint };
+}

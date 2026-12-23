@@ -67,8 +67,9 @@ A small format of our own, like an SVG in 3D. The types and what each field mean
   `"detail": "low"` is a plain stand-in only there (the tyre wall's cylinders).
 - **`placing`** makes it an object for maps, in the catalogue (`props.ts`). Uses with other needs
   get their own block (`aircraft`, below), so one format serves them all.
+- **`category`** is the shelf of the catalogue it is on ("The catalogue", below).
 - **Every problem is reported**, with the part it is in, and a misspelt field is a problem.
-- **To add one:** the file, and its line in `model/models.ts`.
+- **To add one:** the file, its line in `model/models.ts`, and its Spanish name ("The catalogue").
 
 ### Colours, textures and paint
 
@@ -120,6 +121,21 @@ at the top, or `http://localhost:5180/?model=<id>`.
 - Code: `apps/tools/race-track-builder/src/ModelEditor.vue` and its panels, `modelView.ts` (3D),
   `modelsApi.ts` (the server side).
 - Not yet: opening a model from an object on the map; an aircraft beside it for scale.
+
+### The catalogue
+
+How both pages of the track builder find a model: to open one, to add a copy of one to another, to
+place one on a map or swap one for another.
+
+- **Search** by words of the name, in any order, without minding accents or capitals; the category's
+  name and the id find it too. Names that start with the first word come first. Enter picks the first; the
+  arrow keys go through the pictures; Esc empties the search, then closes.
+- **Categories:** aircraft, vehicles, people, racetrack, playground, buildings, bridges, fences, street,
+  nature, indoor (`MODEL_CATEGORIES`). Each shows how many the words find in it.
+- **Pictures** are drawn from the models as they come into sight, so there are no files to update.
+- **Names:** English reads the id (`crawlTunnel` is "Crawl tunnel"); Spanish is in
+  `src/i18n/modelNames.es.ts`, and a test finds a built-in model without one.
+- Code: core `model/catalogue.ts` (search), `ModelCatalogue.vue`, `modelPictures.ts`.
 
 ### Working with an agent
 
@@ -305,4 +321,13 @@ building more.
    - airplanes: `kestrel` (the game's Kestrel 160: its look only, its flight data is still `KESTREL`);
      `motorGlider` and `aerobat`, whose flight data measures and flies in a test, not in the menus;
      `biplane`, `lowWingTourer`, `businessJet`, parked only.
-   Left: furniture, stickers and painting.
+   Then, 2026-12-23, 119 more:
+   - people (18): pilots (`rcPilot`, `fpvPilot`, `pilot`, `airlinePilot`, `pilotSeated`), spectators, race and
+     airfield staff, children, a farmer. One figure with other clothes and arms; they do not move;
+   - buildings (23): `windmill`, `farmWindPump`, `windTurbine`, `lighthouse`, `castleGate`, `pagoda`, `barn` and more.
+     The barn, hangar, marquee, greenhouse and castle gate can be flown through;
+   - bridges (7, and the footbridge) with room under them, fences and walls (10), street (14), nature (10);
+   - indoor (37): furniture for a living room, kitchen, bathroom, bedroom, office and school; walls to build
+     rooms with (`wallPanel`, `doorway`, `windowWall`, all 4 m wide and 2.7 m high) and `staircase`; a
+     warehouse's racks, boxes and pallets; `ventDuct` and `hoopGate` to fly through.
+   Left: stickers and painting.

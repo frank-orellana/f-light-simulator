@@ -10,12 +10,14 @@ import {
 } from '@f-light/core/model/edits';
 import { measureAirplane } from '@f-light/core/model/aircraft';
 import { modelMeshes, type Detail, type Pieces } from '@f-light/core/model/mesh';
-import { filesOf, ModelError, parseModel, type Model, type ModelPlacing } from '@f-light/core/model/model';
+import { filesOf, MODEL_CATEGORIES, ModelError, parseModel, type Model, type ModelCategory, type ModelPlacing } from '@f-light/core/model/model';
 import { MODEL_ID, modelToJson } from '@f-light/core/model/modelJson';
 import { modelBounds } from '@f-light/core/model/solids';
 import { setLanguage, t } from './i18n';
+import { modelName } from './i18n/modelNames';
 import ImportPanel from './ImportPanel.vue';
 import MaterialsPanel from './MaterialsPanel.vue';
+import ModelCatalogue from './ModelCatalogue.vue';
 import { createModelView, type HandleChange, type HandleMode, type ModelView, type ViewOptions } from './modelView';
 import { importModel, loadModels, loadPieces, loadSurfaces, onModelsChanged, saveModel } from './modelsServer';
 import PartPanel from './PartPanel.vue';
@@ -23,6 +25,7 @@ import PartPanel from './PartPanel.vue';
 setLanguage(null);
 const tm = computed(() => t.model);
 const tb = computed(() => t.builder);
+const tc = computed(() => t.catalogue);
 
 const SHAPES: MadeShape[] = ['box', 'cylinder', 'sphere', 'tube', 'plate', 'lathe', 'wing', 'loft'];
 const canvas = ref<HTMLCanvasElement>();
@@ -144,9 +147,8 @@ function add(shape: MadeShape) {
 }
 /** The other models, for a copy of one in this one. */
 const others = computed(() => models.value.filter((m) => m.id !== model.value.id));
-function onAddModel(e: Event) {
-  const select = e.target as HTMLSelectElement, other = others.value.find((m) => m.id === select.value);
-  select.value = '';
+function onAddModel(id: string) {
+  const other = others.value.find((m) => m.id === id);
   if (!other) return;
   const res = addModel(edits.value, other, groupForNew());
   edit(res.model, res.path);
@@ -175,6 +177,11 @@ function act(what: 'duplicate' | 'group' | 'copyName' | 'remove' | 'takeAgain') 
 function copyName(name: string) {
   navigator.clipboard?.writeText(name).catch(console.error);
   message.value = tm.value.copied(name);
+}
+function setCategory(category: string) {
+  const next: Model = { ...edits.value, category: category as ModelCategory };
+  if (!category) delete next.category;
+  edit(next);
 }
 function setPlacing(change: Partial<ModelPlacing> | null) {
   const placing = change && { surface: 'concrete' as const, ...edits.value.placing, ...change };
@@ -235,9 +242,17 @@ function start(next: Model, onDisk: boolean) {
   url.searchParams.set('model', next.id);
   window.history.replaceState(null, '', url);
 }
-function onPickModel(e: Event) {
-  const select = e.target as HTMLSelectElement, next = models.value.find((m) => m.id === select.value);
-  if (!next || (dirty.value && !confirm(tb.value.leave))) return void (select.value = model.value.id);
+/** The catalogue is open: to open a model, or to add a copy of one. */
+const browsing = ref<'open' | 'add' | null>(null);
+function onBrowsed(id: string) {
+  const what = browsing.value;
+  browsing.value = null;
+  if (what === 'add') onAddModel(id);
+  else if (id !== model.value.id) onPickModel(id);
+}
+function onPickModel(id: string) {
+  const next = models.value.find((m) => m.id === id);
+  if (!next || (dirty.value && !confirm(tb.value.leave))) return;
   message.value = '';
   start(next, true);
 }
@@ -369,13 +384,10 @@ onBeforeUnmount(() => {
     <header class="bar">
       <b class="title">{{ tm.title }}</b>
       <a href="?" :title="tm.tips.tracks">{{ tm.tracks }}</a>
-      <label class="group" :title="tm.tips.model">
+      <span class="group" :title="tm.tips.model">
         <span>{{ tm.model }}</span>
-        <select :value="model.id" @change="onPickModel">
-          <option v-if="!models.some((m) => m.id === model.id)" :value="model.id">{{ model.id }}</option>
-          <option v-for="m in models" :key="m.id" :value="m.id">{{ m.id }}</option>
-        </select>
-      </label>
+        <button class="which" @click="browsing = 'open'">{{ modelName(model.id) }} ▾</button>
+      </span>
       <span class="group">
         <button :disabled="!canUndo" :title="tb.tips.undo" @click="undo">↶ {{ tb.undo }}</button>
         <button :disabled="!canRedo" :title="tb.tips.redo" @click="redo">↷ {{ tb.redo }}</button>
@@ -389,10 +401,7 @@ onBeforeUnmount(() => {
       <span class="group">
         <span>{{ tb.add }}:</span>
         <button v-for="s in SHAPES" :key="s" :title="`${tm.tips.shapes[s]}. ${tm.tips.add}`" @click="add(s)">{{ tm.shapes[s] }}</button>
-        <select v-if="others.length" :title="tm.tips.addModel" @change="onAddModel">
-          <option value="">{{ tm.addModel }}</option>
-          <option v-for="m in others" :key="m.id" :value="m.id">{{ m.id }}</option>
-        </select>
+        <button v-if="others.length" :title="tm.tips.addModel" @click="browsing = 'add'">{{ tm.addModel }}</button>
       </span>
       <span class="group" role="group">
         <button :aria-pressed="options.solids" :title="tm.tips.solids" @click="setOption({ solids: !options.solids })">{{ tm.solids }}</button>
@@ -419,6 +428,15 @@ onBeforeUnmount(() => {
         <h2>{{ tm.flight.title }}</h2>
         <p v-if="flight.problem" class="hint">{{ flight.problem }}</p>
         <div v-for="line in flight.lines" :key="line">{{ line }}</div>
+      </section>
+      <section>
+        <h2>{{ tc.category }}</h2>
+        <label :title="tc.editTip">{{ tc.category }}
+          <select :value="model.category ?? ''" @change="setCategory(($event.target as HTMLSelectElement).value)">
+            <option value="">{{ tc.noCategory }}</option>
+            <option v-for="k in MODEL_CATEGORIES" :key="k" :value="k">{{ tc.categories[k] }}</option>
+          </select>
+        </label>
       </section>
       <section>
         <h2>{{ tm.onMaps }}</h2>
@@ -461,6 +479,7 @@ onBeforeUnmount(() => {
       />
       <p v-else class="hint">{{ tm.nothingPicked }}</p>
     </aside>
+    <ModelCatalogue v-if="browsing" :models="browsing === 'add' ? others : models" :current="model.id" :title="browsing === 'add' ? tc.addTitle : tc.open" @pick="onBrowsed" @close="browsing = null" />
   </div>
 </template>
 

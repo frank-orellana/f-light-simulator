@@ -240,6 +240,19 @@ export const es = {
     },
     help: 'Arrastra para mirar, arrastra con el botón derecho o con Mayús para moverte, la rueda para acercarte. Haz clic en una puerta, un puesto o un objeto para elegirlo, Mayús+clic para elegir varios. Teclas: Ctrl+A todas las puertas, W mover, E girar, F ir a verlo, Ctrl+D duplicar, Supr borrar, Ctrl+Z deshacer, Ctrl+Y rehacer.',
   },
+  catalogue: {
+    open: 'Modelos', openTip: 'Busca entre todos los modelos por nombre o categoría, con imágenes',
+    addTitle: 'Añadir una copia de un modelo', placeTitle: 'Modelo a colocar', swapTitle: 'Cambiarlo por',
+    search: 'Buscar: silla, puente, kart…', searchTip: 'Palabras del nombre, en cualquier orden. Intro elige el primero; la flecha abajo va a las imágenes',
+    found: (n: number) => (n === 1 ? '1 modelo' : `${n} modelos`), none: 'Ningún modelo tiene todas esas palabras. Prueba con menos o con otra categoría.',
+    all: 'Todos', allTip: 'Todas las categorías', category: 'Categoría', categoryTip: 'Solo estos; otra vez para todos', closeTip: 'Cerrar (Esc)',
+    size: (x: string, y: string, z: string) => `${x} × ${y} × ${z} m`,
+    noCategory: 'Ninguna aún', editTip: 'El estante del catálogo donde está',
+    categories: {
+      aircraft: 'Aeronaves', vehicles: 'Vehículos', people: 'Personas', racetrack: 'Circuito', playground: 'Parque infantil', buildings: 'Edificios',
+      bridges: 'Puentes', fences: 'Vallas y muros', street: 'Calle', nature: 'Naturaleza', indoor: 'Interior',
+    },
+  },
   model: {
     save: 'Guardar',
     addModel: 'Otro modelo…',

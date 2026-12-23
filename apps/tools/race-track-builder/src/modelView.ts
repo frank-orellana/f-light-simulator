@@ -9,10 +9,7 @@ import { PointerEventTypes } from '@babylonjs/core/Events/pointerEvents';
 import { GizmoManager } from '@babylonjs/core/Gizmos/gizmoManager';
 import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
 import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
-import { Material } from '@babylonjs/core/Materials/material';
-import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
-import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
 import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
@@ -27,6 +24,7 @@ import { partAt, partPaths } from '@f-light/core/model/edits';
 import { firstFrames } from '@f-light/core/model/place';
 import { modelBounds, solidBoxes } from '@f-light/core/model/solids';
 import type { Axes } from '@f-light/core/turn';
+import { createPaint } from './modelPaint';
 
 export type HandleMode = 'move' | 'turn' | 'resize';
 /** A field of view from the seat about as wide as the game's, rad; and outside. */
@@ -101,36 +99,9 @@ export function createModelView(canvas: HTMLCanvasElement, events: ModelViewEven
   let drawn: Mesh[] = [];
   const pilotOnly = new Set<Mesh>();
   let boxes: Mesh[] = [];
-  const materials = new Map<string, PBRMaterial>();
-  const textures = new Map<string, Texture>();
+  const { materials, paint } = createPaint(scene);
   const solidLook = flat('solid', new Color3(1, 0.35, 0.1), 0.35);
   solidLook.zOffset = -1; // over the part's own faces, where they meet
-
-  const textureFor = (file: string) => {
-    let t = textures.get(file);
-    // As glTF's pictures: not flipped, v runs down.
-    if (!t) textures.set(file, t = new Texture(`/builder-api/surfaces/${encodeURIComponent(file)}`, scene, { invertY: false }));
-    return t;
-  };
-  /** The same numbers the glTF file gets (asset-pipeline/models/glb.ts), as Babylon's loader takes them. */
-  function paint(next: Model) {
-    for (const [name, look] of Object.entries(next.materials)) {
-      let m = materials.get(name);
-      if (!m) {
-        materials.set(name, m = new PBRMaterial(name, scene));
-        m.sideOrientation = Material.ClockWiseSideOrientation; // core's triangles go round the other way than Babylon's own
-      }
-      const colour = Color3.FromHexString(look.colour).toLinearSpace();
-      m.albedoColor = colour;
-      m.metallic = look.metal ?? 0;
-      m.roughness = look.rough ?? 0.6;
-      m.emissiveColor = colour.scale(look.glow ?? 0);
-      m.alpha = look.opacity ?? 1;
-      m.backFaceCulling = !look.bothSides;
-      m.twoSidedLighting = !!look.bothSides;
-      m.albedoTexture = look.texture ? textureFor(look.texture.file) : null;
-    }
-  }
 
   function draw() {
     for (const m of [...drawn, ...boxes]) m.dispose();
