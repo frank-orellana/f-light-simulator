@@ -170,10 +170,31 @@ export async function trackBuilder(page: Page, note: Note) {
   if (!await editing(page)) note('track builder: adding a gate changes nothing');
   await press(page, 'Undo');
 }
-/** The model editor: every model opened, a box added and undone. */
+/** The model editor: every model's picture drawn, one of each category opened, a box added and undone. */
 export async function modelEditor(page: Page, note: Note) {
   await page.locator('.left .steps li').first().waitFor();
-  if (!await openEach(page)) note('model editor: no models');
+  const open = page.locator('.bar button.which'), cards = page.locator('.catalogue .card');
+  await open.click();
+  await cards.first().waitFor();
+  // A picture is drawn when its card comes into sight, from the same meshes and paint as the editor.
+  for (const card of await cards.all()) {
+    await card.scrollIntoViewIfNeeded();
+    if (!await card.locator('img').waitFor({ timeout: SLOW }).then(() => true, () => false)) {
+      note(`model editor: no picture of ${await card.getAttribute('data-id')}`);
+    }
+  }
+  const kinds = page.locator('.catalogue .kinds button:not(:first-child)');
+  const count = await kinds.count();
+  if (!count) note('model editor: no categories');
+  for (let i = 0; i < count; i++) {
+    if (i) await open.click();
+    // The catalogue comes back with the category looked at last, and a second press would clear it.
+    await kinds.nth(i).click();
+    const card = cards.last(), id = await card.getAttribute('data-id');
+    await card.click();
+    await page.locator('.catalogue').waitFor({ state: 'detached' });
+    if (new URL(page.url()).searchParams.get('model') !== id) note(`model editor: ${id} was picked, but does not open`);
+  }
   await press(page, /^Box/i, '.bar button');
   if (!await editing(page)) note('model editor: adding a box changes nothing');
   await press(page, 'Undo');
