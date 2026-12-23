@@ -1,5 +1,5 @@
 // A mission's next objective in 3D (docs/todo/aircraft.md, Mission mode): its zone as a ring on
-// the ground with a see-through column over it and a beam to find it from afar (a hiker in a
+// the ground with a see-through column over it (a spot's, not a wide field's) and a beam to find it from afar (a hiker in a
 // rescue's, a parcel where one is picked up), a gate as its frame, and a pursuit's target as a
 // small orange aircraft where the runner says it is, in a bubble of the pursuit's radius that
 // turns green while the pilot is inside it. Built once per objective, moved per frame; unlit
@@ -27,6 +27,8 @@ export interface MissionMarkers {
 
 /** How high a column stands over a zone that counts at any height, m. */
 const COLUMN = 30;
+/** Wider zones are fields to land in, not spots: a ring without a column. */
+const SPOT = 60;
 /** How high the beam over a zone or gate reaches, to find it from afar, m. */
 const BEAM = 80;
 /** A target this many times its pursuit radius / 10 m across 2 m: big enough to see, at most 4×. */
@@ -57,13 +59,15 @@ export function createMissionMarkers(scene: Scene): MissionMarkers {
   const body = unlit(scene, 'missionTarget', TARGET);
   const white = unlit(scene, 'missionWhite', '#f4f7fa');
   const bubbleMat = unlit(scene, 'missionBubble', FAR, 0.08);
-  const near = Color3.FromHexString(NEAR), far = Color3.FromHexString(FAR);
+  const nearColour = Color3.FromHexString(NEAR), farColour = Color3.FromHexString(FAR);
   const materials = [...Object.values(solid), ...Object.values(glass), ...Object.values(beamMat), body, white, bubbleMat];
 
   let shown: MissionObjective | null = null;
   let root: TransformNode | null = null;
   let pulse: Mesh[] = []; // beacons that breathe
-  let target: { node: TransformNode; bubble: Mesh; radius: number; last: Vector3 | null } | null = null;
+  /** Beams, hidden once the pilot is this near (m, across the ground), not to fly in one. */
+  let beams: { mesh: Mesh; x: number; z: number; near: number }[] = [];
+  let target: { node: TransformNode; radius: number; last: Vector3 | null } | null = null;
 
   function part<T extends Mesh>(mesh: T, mat: StandardMaterial, parent: TransformNode): T {
     mesh.material = mat;
@@ -73,9 +77,10 @@ export function createMissionMarkers(scene: Scene): MissionMarkers {
     return mesh;
   }
 
-  function beam(at: Vector3, height: number, thick: number, tint: Tint, parent: TransformNode) {
-    const m = part(MeshBuilder.CreateCylinder('missionBeam', { height, diameter: thick, tessellation: 12 }, scene), beamMat[tint], parent);
-    m.position.set(at.x, at.y + height / 2, at.z);
+  function beam(at: Vector3, reach: number, thick: number, tint: Tint, parent: TransformNode) {
+    const m = part(MeshBuilder.CreateCylinder('missionBeam', { height: BEAM, diameter: thick, tessellation: 12 }, scene), beamMat[tint], parent);
+    m.position.set(at.x, at.y + BEAM / 2, at.z);
+    beams.push({ mesh: m, x: at.x, z: at.z, near: reach + 40 });
   }
 
   function zone(z: MissionZone, tint: Tint, what: 'hiker' | 'parcel' | null, parent: TransformNode) {
@@ -83,10 +88,12 @@ export function createMissionMarkers(scene: Scene): MissionMarkers {
     const r = z.radius;
     const ring = part(MeshBuilder.CreateTorus('missionRing', { diameter: 2 * r, thickness: Math.min(1.2, Math.max(0.15, 0.04 * r)), tessellation: 64 }, scene), solid[tint], parent);
     ring.position.set(x, y + 0.2, zz);
-    const height = z.above ?? COLUMN;
-    const column = part(MeshBuilder.CreateCylinder('missionColumn', { height, diameter: 2 * r, tessellation: 48, cap: Mesh.NO_CAP }, scene), glass[tint], parent);
-    column.position.set(x, y + height / 2, zz);
-    beam(new Vector3(x, y, zz), BEAM, Math.max(0.3, 0.05 * r), tint, parent);
+    if (r <= SPOT) {
+      const height = z.above ?? COLUMN;
+      const column = part(MeshBuilder.CreateCylinder('missionColumn', { height, diameter: 2 * r, tessellation: 48, cap: Mesh.NO_CAP }, scene), glass[tint], parent);
+      column.position.set(x, y + height / 2, zz);
+    }
+    beam(new Vector3(x, y, zz), r, Math.min(2, Math.max(0.3, 0.05 * r)), tint, parent);
     if (what === 'hiker') {
       // Someone standing, waiting: a body and a head.
       const person = part(MeshBuilder.CreateCylinder('missionHiker', { height: 1.3, diameter: 0.5, tessellation: 12 }, scene), body, parent);
@@ -123,7 +130,7 @@ export function createMissionMarkers(scene: Scene): MissionMarkers {
       if (g.position[1] > 0.5) path.push(path[0].clone());
       part(MeshBuilder.CreateTube('missionGateFrame', { path, radius, tessellation: 10, cap: Mesh.CAP_ALL }, scene), solid.gate, node);
     }
-    beam(new Vector3(g.position[0], g.position[1] + Math.max(h, g.kind === 'ring' ? w : 0), g.position[2]), BEAM, 0.4, 'gate', parent);
+    beam(new Vector3(g.position[0], g.position[1] + Math.max(h, g.kind === 'ring' ? w : 0), g.position[2]), w / 2, 0.4, 'gate', parent);
   }
 
   /** A small airplane, 2 m across before scaling, nose along +z. */
@@ -146,8 +153,8 @@ export function createMissionMarkers(scene: Scene): MissionMarkers {
     const light = part(MeshBuilder.CreateSphere('missionTargetBeacon', { diameter: 0.35, segments: 8 }, scene), white, shape);
     light.position.y = 0.45;
     pulse.push(light);
-    const bubble = part(MeshBuilder.CreateSphere('missionTargetBubble', { diameter: 2 * radius, segments: 24, sideOrientation: Mesh.DOUBLESIDE }, scene), bubbleMat, node);
-    target = { node, bubble, radius, last: null };
+    part(MeshBuilder.CreateSphere('missionTargetBubble', { diameter: 2 * radius, segments: 24, sideOrientation: Mesh.DOUBLESIDE }, scene), bubbleMat, node);
+    target = { node, radius, last: null };
   }
 
   function clear() {
@@ -156,6 +163,7 @@ export function createMissionMarkers(scene: Scene): MissionMarkers {
     shown = null;
     target = null;
     pulse = [];
+    beams = [];
   }
 
   function build(o: MissionObjective) {
@@ -180,6 +188,7 @@ export function createMissionMarkers(scene: Scene): MissionMarkers {
       if (snapshot.next !== shown) build(snapshot.next);
       const k = 1 + 0.25 * Math.sin(snapshot.time * 5);
       for (const m of pulse) m.scaling.set(k, k, k);
+      for (const b of beams) b.mesh.isVisible = Math.hypot(at[0] - b.x, at[2] - b.z) > b.near;
       const where = snapshot.target;
       if (target && where) {
         const p = new Vector3(...where);
@@ -189,7 +198,7 @@ export function createMissionMarkers(scene: Scene): MissionMarkers {
         target.node.position.copyFrom(p);
         target.last = p;
         const inside = Math.hypot(at[0] - where[0], at[1] - where[1], at[2] - where[2]) <= target.radius;
-        bubbleMat.emissiveColor.copyFrom(inside ? near : far);
+        bubbleMat.emissiveColor.copyFrom(inside ? nearColour : farColour);
       }
     },
     dispose() {
