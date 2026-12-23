@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { defaultProfile, migrateProfile } from '../src/profile.ts';
 import {
-  defaultGraphics, defaultOsd, emptyOsdLayout, heldAt30, lowerPreset, normalizeGraphics, normalizeOsd, osdItemFor, osdLayoutOf, osdOpacity, osdScale, presetOf, showFrameRateByDefault, withPreset, FOV_RANGE, OSD_SCALE, PRESETS,
+  defaultGraphics, defaultOsd, emptyOsdLayout, frameRateVerdict, heldAt30, lowerPreset, normalizeGraphics, normalizeOsd, osdItemFor, osdLayoutOf, osdOpacity, osdScale, presetOf, showFrameRateByDefault, withPreset, FOV_RANGE, OSD_SCALE, PRESETS,
 } from '../src/settings.ts';
 
 test('profiles saved before graphics and OSD settings get the defaults', () => {
@@ -151,6 +151,26 @@ test('a device holding the frame rate at 30 is told from a slow one', () => {
   assert.ok(heldAt30(30.1, 29.8));
   assert.ok(!heldAt30(30, 44), 'lowering helped');
   assert.ok(!heldAt30(24, 30), 'it was slower than the limit');
+});
+
+test('a preset far too slow steps down in seconds, a hitch on a fast device never', () => {
+  const seconds = (n: number, fps: number) => Array<number>(n).fill(fps);
+  // A budget phone on Medium, 4 to 18 fps: after 5 s, not 10 or 20.
+  assert.equal(frameRateVerdict([8, 12, 4, 18, 9].slice(0, 4), 40), undefined);
+  assert.deepEqual(frameRateVerdict([8, 12, 4, 18, 9], 40), { average: 10.2, slow: true });
+  // One slow second (the scenery being built) among fast ones: nothing yet, then not slow.
+  const hitch = [...seconds(4, 60), 3];
+  assert.equal(frameRateVerdict(hitch, 40), undefined);
+  assert.deepEqual(frameRateVerdict([...hitch, ...seconds(15, 60)], 40), { average: 57.15, slow: false });
+  // Too slow to fly, but not far too slow: the 10 s check, under 20 on average.
+  assert.equal(frameRateVerdict(seconds(9, 18), 40), undefined);
+  assert.deepEqual(frameRateVerdict(seconds(10, 18), 40), { average: 18, slow: true });
+  // Far too slow but for one fast second in the last 5: also the 10 s check.
+  assert.equal(frameRateVerdict([10, 10, 10, 10, 10, 10, 30, 10, 10], 40), undefined);
+  // Playable but under what is wanted: judged on the whole 20 s.
+  assert.equal(frameRateVerdict(seconds(19, 30), 40), undefined);
+  assert.deepEqual(frameRateVerdict(seconds(20, 30), 40), { average: 30, slow: true });
+  assert.deepEqual(frameRateVerdict(seconds(25, 30), 28), { average: 30, slow: false });
 });
 
 test('the frame rate starts on in dev builds only, and the player can turn it off', () => {

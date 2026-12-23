@@ -43,7 +43,7 @@ import { TrainingRunner, type ResolvedSpawn, type TrainingSnapshot } from '@f-li
 import { findTutorial } from '@f-light/core/tutorials';
 import { applySetup, withSetup, type AircraftSetup } from '@f-light/core/setup';
 import {
-  FOV_RANGE, emptyOsdLayout, groundZoom, heldAt30, lowerPreset, presetOf, withPreset, type GraphicsPreset, type GraphicsSettings,
+  FOV_RANGE, FRAME_RATE_SECONDS, emptyOsdLayout, frameRateVerdict, groundZoom, heldAt30, lowerPreset, presetOf, withPreset, type GraphicsPreset, type GraphicsSettings,
   type Orientation, type OsdPlacement, type OsdSettings, type PlacedOsdItem, type Season,
 } from '@f-light/core/settings';
 import { syncingProfileStore } from './platform/syncProfileStore';
@@ -2200,18 +2200,14 @@ function frame(elapsed: number) {
 
 // Frame rate: reported every REPORT_EVERY seconds of flying (more often on the dev server,
 // for testing on devices) and when the page is hidden. An
-// automatic graphics preset steps down when the last SLOW_SECONDS averaged under SLOW_FPS,
-// or sooner, after VERY_SLOW_SECONDS, when far too slow to fly (a budget phone that started a
-// preset too high). Long enough that the scenery's build, which holds a frame for seconds,
-// can't bring a fast device under it.
+// automatic graphics preset steps down when the last 20 s averaged under SLOW_FPS, or sooner
+// when far too slow to fly (a budget phone that started a preset too high): core
+// frameRateVerdict, whose checks one slow second (the scenery's build) can't pass.
 const REPORT_EVERY = import.meta.env.DEV ? 10 : 120;
 const MIN_REPORT = 10; // shorter stretches say little
-const SLOW_SECONDS = 20;
 const SLOW_FPS = 40;
 /** In VR the rate to keep is the headset's: lowered under this share of it (65 at 72 Hz), not below Medium. */
 const VR_SLOW_SHARE = 0.9;
-const VERY_SLOW_SECONDS = 10;
-const VERY_SLOW_FPS = 20;
 const recentFps: number[] = [];
 /** Seconds not counted after the settings change: building the scenery again stutters. */
 const SETTLE_SECONDS = 5;
@@ -2249,12 +2245,13 @@ function checkFrameRate(fps: number) {
     return;
   }
   recentFps.push(fps);
-  if (recentFps.length > SLOW_SECONDS) recentFps.shift();
+  if (recentFps.length > FRAME_RATE_SECONDS) recentFps.shift();
   const g = profile.value.graphics;
   // With a frame-rate limit, slow is what the player asked for.
-  if (!g.autoPreset || g.fpsLimit || recentFps.length < VERY_SLOW_SECONDS) return;
-  const average = recentFps.reduce((a, b) => a + b) / recentFps.length;
-  if (recentFps.length < SLOW_SECONDS && average >= VERY_SLOW_FPS) return;
+  if (!g.autoPreset || g.fpsLimit) return;
+  const verdict = frameRateVerdict(recentFps, vr ? VR_SLOW_SHARE * (vr.session.frameRate ?? 72) : SLOW_FPS);
+  if (!verdict) return;
+  const { average } = verdict;
   const before = lowered;
   lowered = undefined;
   if (before && heldAt30(before.fps, average)) {
@@ -2263,8 +2260,7 @@ function checkFrameRate(fps: number) {
     showHint(t.graphics.heldAt30(t.graphics.presets[presetOf(before.from) as GraphicsPreset]), 4000);
     return;
   }
-  const slow = vr ? VR_SLOW_SHARE * (vr.session.frameRate ?? 72) : SLOW_FPS;
-  if (average >= slow || (held && average >= 28)) return;
+  if (!verdict.slow || (held && average >= 28)) return;
   const lower = lowerPreset(g);
   // In VR, Low looks too poor to fly (Frank, 2026-12-18): Medium is the floor there.
   if (!lower || (vr && lower === 'low')) return;
