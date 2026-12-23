@@ -35,7 +35,7 @@ Known issues, to deal with later:
             - [ ] The map's ground and buildings in pieces too (`buildField`: one task of 2 s with
               the CPU 4× slower; the trees are done): `terrainMeshes` first.
             - [ ] Smaller tree pictures: `billboards.png` is 2.7 MB; KTX2, below.
-      - [ ] The woods on Medium and High, slow on nearly every device (Quest 3 46 fps, HP Pavilion
+      - [ ] The woods on Medium and High, slow on nearly every device (Quest 3 46 fps, but 90 and 76 on 2026-12-23, not in VR; HP Pavilion
         30, S21 Ultra on High 10-15): on Medium, most of it is the near trees' leaf clusters.
         The most important one for VR.
       - [ ] S21 Ultra, Firefox, High: slower since 2026-12-15 (chase 55, then 46 fps), not from

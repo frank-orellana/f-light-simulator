@@ -316,6 +316,17 @@ their buttons and sticks each frame, which the loaded copies did not do.
 
 ### Measured so far
 
+**2026-12-23 (099f4932): Quest 3, browser window 1280×670 (cap 90), not VR, with Marshfield's trees out to 2.5 km.**
+Frames a second over the nine scenes; in brackets, the first round's (2026-12-15, a sixth of the trees):
+
+| | Low | Medium | High | Ultra (1920×1005) |
+|---|---|---|---|---|
+| Woods | 89 (73) | 90 (46) | 76 (43) | 52 |
+| RC view (`ground`) | 90 | 90 (90) | 90 (64) | 38 |
+| The rest | 90 | 90 | 89-90 | 41-90 |
+
+VR draws two eyes and is not in the benchmark: these say nothing of it.
+
 **2026-12-15, evening (60a723c): trees cropped and dropped out of range, scenery built once.**
 Frames a second over the nine scenes; every screen but the S25's in Firefox (120 Hz) is 60 Hz.
 
