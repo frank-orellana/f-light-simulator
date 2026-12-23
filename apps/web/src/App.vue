@@ -2,11 +2,13 @@
 import { reportAsyncError } from './platform/errors';
 
 import {
-  computed, nextTick, onBeforeUnmount, onErrorCaptured, onMounted, reactive, ref, watch, watchEffect,
+  computed, defineAsyncComponent, nextTick, onBeforeUnmount, onErrorCaptured, onMounted, reactive, ref, watch, watchEffect,
 } from 'vue';
 import { checklistFor } from '@f-light/core/checklists';
 import { selectRealism } from '@f-light/core/profile';
 import { ComponentAirplane } from '@f-light/core/airplane';
+import { Helicopter } from '@f-light/core/helicopter';
+import { windIn, type WindSetting } from '@f-light/core/wind';
 import { inUnits, osdClock } from '@f-light/core/instruments';
 import { AUX_CONTROLS, CONTROL_NAMES, controlsByChannel, defaultMenuChannel, NEUTRAL, STANDARD_START, sticksFor, toStick, type AuxName, type ControlName, type Controls, type InputName, type StickMode } from '@f-light/core/input';
 import { isAhead, lookAhead, stepLook, type LookMode } from '@f-light/core/look';
@@ -43,7 +45,7 @@ import { TrainingRunner, type ResolvedSpawn, type TrainingSnapshot } from '@f-li
 import { findTutorial } from '@f-light/core/tutorials';
 import { applySetup, withSetup, type AircraftSetup } from '@f-light/core/setup';
 import {
-  FOV_RANGE, emptyOsdLayout, groundZoom, heldAt30, lowerPreset, presetOf, withPreset, type GraphicsPreset, type GraphicsSettings,
+  FOV_RANGE, FRAME_RATE_SECONDS, emptyOsdLayout, frameRateVerdict, groundZoom, heldAt30, lowerPreset, presetOf, withPreset, type GraphicsPreset, type GraphicsSettings,
   type Orientation, type OsdPlacement, type OsdSettings, type PlacedOsdItem, type Season,
 } from '@f-light/core/settings';
 import { syncingProfileStore } from './platform/syncProfileStore';
@@ -75,8 +77,9 @@ import { ControlWatch } from '@f-light/core/controlWatch';
 import { nextView, startRenderer, VIEWS, type DebugLayers, type Renderer, type ScreenPoint, type ShaderFailure, type View } from './render/scene';
 import { treeShape } from '@f-light/core/trees';
 import { loadTerrain, loadTreeFile } from './render/field';
+import { createMissionMarkers, type MissionMarkers } from './render/missionMarkers';
 import { clearPlaceCache, loadPlaceCatalog, resolveMap, type ResolvedPlaceEntry } from './platform/places';
-import PoiPreviewHud, { type PreviewStats } from './dev/PoiPreviewHud.vue';
+import type { PreviewStats } from './dev/PoiPreviewHud.vue';
 import { i18n, setLanguage, signedDegrees, t } from './i18n';
 import ControllerDialog from './ui/ControllerDialog.vue';
 import { browserAdvice } from './ui/browserAdvice';
@@ -113,6 +116,10 @@ import MissionHud from './ui/MissionHud.vue';
 import MissionSummary from './ui/MissionSummary.vue';
 import { knownModelName, savedControllerLabel } from './ui/controllerName';
 import { guardBackButton, pressEscape } from './platform/backButton';
+import { onBackground } from './platform/background';
+import { keepSaves } from './platform/storage';
+import { keepScreenOn } from './platform/wakeLock';
+import { onFullscreenLeft } from './ui/fullscreen';
 
 /** The aircraft was put somewhere (any reset): a race must not count gates across the jump. */
 let movedByReset = false;
@@ -777,6 +784,16 @@ const inLesson = computed(() => !!trainingSnapshot.value);
 const steerCue = steady(() => trainingSnapshot.value?.steerCue ?? null);
 // The pause menu opened: a lesson's step teaching it passes ("Your controller").
 watch(flying, (now) => { if (!now) trainingRunner?.notePause(); });
+// Platform hooks (docs/PLATFORMS.md). The screen stays on while flown with a controller or a
+// headset's remotes, which touch nothing. Sent to the background or out of full screen (Esc
+// there, where the browser keeps the key), the flight pauses under the menu. After a flight,
+// the browser is asked to keep the saves.
+watchEffect(() => keepScreenOn(flying.value && controllerActive.value && !benchOn));
+// Not on the way into VR or in it: the headset's session takes the page out of full screen, and may hide it.
+const pauseFlight = () => { if (flying.value && !benchOn && !previewSlug.value && !enteringVr && !inVr.value) flying.value = false; };
+const stopBackground = onBackground(pauseFlight);
+const stopFullscreenLeft = onFullscreenLeft(pauseFlight);
+watch(flying, (now) => { if (!now && hasFlown.value) keepSaves(); });
 /** A lesson's step is showing where pause is ("Your controller"): the Menu button and its key light up. */
 const showingPause = computed(() => trainingSnapshot.value?.phase === 'running' && trainingSnapshot.value.banner === 'pause');
 /** The lesson shows no flight readouts (the player watches the aircraft). */
@@ -1196,8 +1213,21 @@ let missionRunner: MissionRunner | null = null;
 let detachMission: (() => void) | null = null;
 const missionSnapshot = ref<MissionSnapshot | null>(null);
 const inMission = computed(() => !!missionSnapshot.value);
-const missionId = computed(() => missionRunner?.mission.id ?? '');
+// Read through the snapshot, so a new mission's run is seen (missionRunner is not reactive).
+const shownMission = computed(() => (missionSnapshot.value ? missionRunner?.mission : undefined));
+const missionId = computed(() => shownMission.value?.id ?? '');
 const missionDone = computed(() => !!missionSnapshot.value && missionSnapshot.value.phase !== 'flying');
+
+/** The next objective drawn in the 3D view (render/missionMarkers.ts), in the current renderer's scene. */
+let missionMarkers: MissionMarkers | null = null;
+function drawMission() {
+  const scene = missionRunner ? renderer?.scene : undefined;
+  if (missionMarkers && missionMarkers.scene !== scene) {
+    missionMarkers.dispose();
+    missionMarkers = null;
+  }
+  if (scene) (missionMarkers ??= createMissionMarkers(scene)).update(missionSnapshot.value, session.aircraft.state.position);
+}
 
 function stopMission() {
   detachMission?.();
@@ -1381,7 +1411,7 @@ function prepareGroundStart() {
   if (realistic && realisticPlane.value) {
     setSwitch('engineStop', 1);
     setSwitch('parkingBrake', 1);
-  }
+  } else if (realistic && session.aircraft instanceof Helicopter) session.aircraft.startCold(); // spools up
 }
 const flownDrone = computed(() => !!flown.value && findAircraft(flown.value)?.category === 'drone');
 /** Whether the flown aircraft has flaps: without, the flaps keys and channel do nothing and show nothing. */
@@ -1426,6 +1456,8 @@ function useAircraft(id: string, keepPlace = false) {
 }
 /** Dev-only 3D POI Preview mode (?preview=<slug>): opens straight into the 3D scene with dev HUD; &fly starts flying, not on the free camera. */
 const previewSlug = ref(import.meta.env.DEV ? (new URLSearchParams(location.search).get('preview')?.trim() || '') : '');
+// Its HUD: loaded only in preview mode, and left out of the game's own build.
+const PoiPreviewHud = defineAsyncComponent(() => (import.meta.env.DEV ? import('./dev/PoiPreviewHud.vue') : Promise.reject(new Error('preview: developers only'))));
 const previewFreeCamera = ref(!new URLSearchParams(location.search).has('fly'));
 const previewTelemetry = ref(false);
 const previewLayers = reactive<DebugLayers>({
@@ -1542,6 +1574,15 @@ function focusPreviewPoint(target: [number, number, number]) {
   previewFreeCamera.value = true;
   renderer?.setFreeCamera(true, target);
 }
+/** A link to a place (?place=<slug>, the geodata tool's "Fly in the game"): a free flight there, if this build has it. */
+async function flyLinkedPlace(slug: string) {
+  const known = (await catalogReady!).some((p) => p.slug === slug) || findMap(slug).id === slug;
+  const url = new URL(location.href);
+  url.searchParams.delete('place');
+  history.replaceState(null, '', url.toString());
+  if (!known) return showHint(t.inGame.placeUnknown(slug), FAILED_MS);
+  await fly({ ...profile.value.flight, mode: 'freeflight', map: slug, track: undefined, tutorial: undefined });
+}
 function exitPreview() {
   previewSlug.value = '';
   previewFreeCamera.value = false;
@@ -1636,6 +1677,7 @@ async function startFlight(choice: FlightChoice, latest: () => boolean) {
   if (choice.realistic !== undefined) selectRealism(profile.value, choice.realistic);
   profile.value.flight = { ...choice, assist: effectiveAssist, realistic: profile.value.flight.realistic };
   session.assist = effectiveAssist;
+  session.wind = windIn(profile.value.wind, choice.mode);
   save();
   if (!renderer && !startRendering()) return; // tapped before the menu's aircraft was in
   await useMap(choice.map, choice.mode === 'race' ? choice.track : undefined);
@@ -1731,6 +1773,11 @@ function changeSkipControlsIntro(on: boolean) {
 }
 function changeRealBattery(on: boolean) {
   profile.value.realBattery = on; // from the next flight or reset of the aircraft
+  save();
+}
+function changeWind(setting: WindSetting) {
+  profile.value.wind = setting;
+  session.wind = windIn(setting, profile.value.flight.mode); // at once, mid-flight
   save();
 }
 function changeLookMode(mode: LookMode) {
@@ -2086,6 +2133,7 @@ function frame(elapsed: number) {
     missionRunner.update(session.sim.time, session.aircraft.state);
     missionSnapshot.value = missionRunner.snapshot(session.sim.time);
   }
+  drawMission();
   taxiing.value = realisticPlane.value && session.aircraft.state.onGround;
   if (raceRunner) {
     const time = session.sim.time;
@@ -2201,18 +2249,14 @@ function frame(elapsed: number) {
 
 // Frame rate: reported every REPORT_EVERY seconds of flying (more often on the dev server,
 // for testing on devices) and when the page is hidden. An
-// automatic graphics preset steps down when the last SLOW_SECONDS averaged under SLOW_FPS,
-// or sooner, after VERY_SLOW_SECONDS, when far too slow to fly (a budget phone that started a
-// preset too high). Long enough that the scenery's build, which holds a frame for seconds,
-// can't bring a fast device under it.
+// automatic graphics preset steps down when the last 20 s averaged under SLOW_FPS, or sooner
+// when far too slow to fly (a budget phone that started a preset too high): core
+// frameRateVerdict, whose checks one slow second (the scenery's build) can't pass.
 const REPORT_EVERY = import.meta.env.DEV ? 10 : 120;
 const MIN_REPORT = 10; // shorter stretches say little
-const SLOW_SECONDS = 20;
 const SLOW_FPS = 40;
 /** In VR the rate to keep is the headset's: lowered under this share of it (65 at 72 Hz), not below Medium. */
 const VR_SLOW_SHARE = 0.9;
-const VERY_SLOW_SECONDS = 10;
-const VERY_SLOW_FPS = 20;
 const recentFps: number[] = [];
 /** Seconds not counted after the settings change: building the scenery again stutters. */
 const SETTLE_SECONDS = 5;
@@ -2250,12 +2294,13 @@ function checkFrameRate(fps: number) {
     return;
   }
   recentFps.push(fps);
-  if (recentFps.length > SLOW_SECONDS) recentFps.shift();
+  if (recentFps.length > FRAME_RATE_SECONDS) recentFps.shift();
   const g = profile.value.graphics;
   // With a frame-rate limit, slow is what the player asked for.
-  if (!g.autoPreset || g.fpsLimit || recentFps.length < VERY_SLOW_SECONDS) return;
-  const average = recentFps.reduce((a, b) => a + b) / recentFps.length;
-  if (recentFps.length < SLOW_SECONDS && average >= VERY_SLOW_FPS) return;
+  if (!g.autoPreset || g.fpsLimit) return;
+  const verdict = frameRateVerdict(recentFps, vr ? VR_SLOW_SHARE * (vr.session.frameRate ?? 72) : SLOW_FPS);
+  if (!verdict) return;
+  const { average } = verdict;
   const before = lowered;
   lowered = undefined;
   if (before && heldAt30(before.fps, average)) {
@@ -2264,8 +2309,7 @@ function checkFrameRate(fps: number) {
     showHint(t.graphics.heldAt30(t.graphics.presets[presetOf(before.from) as GraphicsPreset]), 4000);
     return;
   }
-  const slow = vr ? VR_SLOW_SHARE * (vr.session.frameRate ?? 72) : SLOW_FPS;
-  if (average >= slow || (held && average >= 28)) return;
+  if (!verdict.slow || (held && average >= 28)) return;
   const lower = lowerPreset(g);
   // In VR, Low looks too poor to fly (Frank, 2026-12-18): Medium is the floor there.
   if (!lower || (vr && lower === 'low')) return;
@@ -2436,6 +2480,8 @@ onMounted(async () => {
     previewGraphics.value = { ...profile.value.graphics, autoPreset: false };
     profile.value.flight = { ...profile.value.flight, map: previewSlug.value };
   }
+  const linkedPlace = previewSlug.value ? '' : new URLSearchParams(location.search).get('place')?.trim();
+  if (linkedPlace) welcomeUp.value = false;
   if (!profile.value.updatedAt && g.autoPreset) profile.value.graphics = withPreset(g, guessPreset(), true);
   loaded.value = true;
   zoom = createZoomGestures(() => (flying.value || editingLayout.value) && !settingsOpen.value && !(previewSlug.value && previewFreeCamera.value), zoomBy, zoomDone);
@@ -2443,6 +2489,7 @@ onMounted(async () => {
     placeCatalog.value = list;
     return list;
   });
+  if (linkedPlace) flyLinkedPlace(linkedPlace).catch(reportAsyncError);
   useAircraft(profile.value.flight.aircraft); // shown parked behind the start screen
   // Else once the menu's aircraft shows (menuLoading), also under the welcome screen.
   const mapReady = benchOn || !startMenuUp.value ? startScene() : undefined;
@@ -2466,6 +2513,9 @@ onMounted(async () => {
 });
 onBeforeUnmount(() => {
   stopBackGuard();
+  stopBackground();
+  stopFullscreenLeft();
+  keepScreenOn(false);
   removeEventListener('online', onOnline);
   removeEventListener('keydown', keyPressed);
   removeEventListener('click', onUiClick, { capture: true });
@@ -2603,7 +2653,7 @@ onErrorCaptured((_err, instance) => {
     :pb="racePb" :new-best="raceNewBest"
     @again="restartRace" @menu="flying = false"
   />
-  <Live><MissionHud v-if="flying && missionSnapshot && !missionDone" :mission-id="missionId" :snapshot="missionSnapshot" /></Live>
+  <Live><MissionHud v-if="flying && missionSnapshot && shownMission && !missionDone" :mission-id="missionId" :mission="shownMission" :snapshot="missionSnapshot" /></Live>
   <Live><MissionSummary
     v-if="flying && missionSnapshot && missionDone" :mission-id="missionId" :snapshot="missionSnapshot"
     @again="restartMission" @menu="flying = false"
@@ -2619,7 +2669,7 @@ onErrorCaptured((_err, instance) => {
     :devices="pads" :device-index="pad?.index" @select-controller="selectPad"
     @account-change="setSignedInAccount" @sync-account="syncingProfileStore.syncNow(profile)"
     @use-controller="useController" @delete-controller="deleteController" @import-controller="importController"
-    @close="settingsOpen = false" @language="changeLanguage" @telemetry="changeTelemetry" @restart-in-place="changeRestartInPlace" @vr-stick-throttle="changeVrStickThrottle" @race-guide="changeRaceGuide" @race-ghost="changeRaceGhost" @show-welcome="changeShowWelcome" @look-mode="changeLookMode" @real-battery="changeRealBattery" @skip-controls-intro="changeSkipControlsIntro" @lesson-stick-help="changeLessonStickHelp" @vibration="changeVibration" @mouse-flight="changeMouseFlight" @sound-volume="changeSoundVolume"
+    @close="settingsOpen = false" @language="changeLanguage" @telemetry="changeTelemetry" @restart-in-place="changeRestartInPlace" @vr-stick-throttle="changeVrStickThrottle" @race-guide="changeRaceGuide" @race-ghost="changeRaceGhost" @show-welcome="changeShowWelcome" @look-mode="changeLookMode" @real-battery="changeRealBattery" @wind="changeWind" @skip-controls-intro="changeSkipControlsIntro" @lesson-stick-help="changeLessonStickHelp" @vibration="changeVibration" @mouse-flight="changeMouseFlight" @sound-volume="changeSoundVolume"
     @touch="changeTouch" @calibrate="calibrating = true" @graphics="changeGraphics" @osd="changeOsd" @edit-layout="editLayout"
     @keys="changeKeys" @key-rates="changeKeyRates" @stick-mode="changeStickMode"
   />

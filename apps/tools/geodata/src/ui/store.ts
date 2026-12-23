@@ -89,6 +89,9 @@ export const builderUrl = (at: { track: string; panel?: 'scenery' } | { map: str
 
 /** The game's 3D preview of a built place (apps/web, dev only). */
 export const previewUrl = (slug: string) => `http://localhost:5173/?preview=${encodeURIComponent(slug)}`;
-/** The game itself; it has no link to start at a place yet, so the place is picked there. */
-/** The same, flying the aircraft at the place instead of the free camera. */
-export const flyUrl = (slug: string) => `${previewUrl(slug)}&fly`;
+/**
+ * A flight at the place: in the game as players get it (?place=, any build) once the places index
+ * lists it (Online or in the app); a draft only in the dev preview, flying instead of the free camera.
+ */
+export const flyUrl = (slug: string, listed: boolean) =>
+  (listed ? `http://localhost:5173/?place=${encodeURIComponent(slug)}` : `${previewUrl(slug)}&fly`);

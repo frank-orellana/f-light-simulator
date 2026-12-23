@@ -43,6 +43,14 @@ export interface PlaceRecipe {
 
 // --- Massachusetts: MassGIS photos and footprints, NOAA C-CAP land cover -----------------
 
+/**
+ * The place's own trees, m each way round the pilot: as far as High draws them (web field.ts,
+ * SCENERY). At 1,000 m the bundled places had 1,000 to 33,000 trees (8 bytes each, 260 KB at
+ * Lake Tahoe); 2.5 times as far is 6.25 times the square, under 2 MB at the most wooded, well
+ * within a place's 15 MB. Beyond it the world's tree tiles go on (TREES.md, Step 5).
+ */
+const TREE_REACH = 2500;
+
 const MA_FOREST: Record<number, Stand> = {
   9: { place: 0, conifers: 0.2, density: 1, height: [10, 22] }, // deciduous: oaks, maples, some white pine
   10: { place: 0, conifers: 0.75, density: 1, height: [9, 24] }, // evergreen: pines, with oaks
@@ -61,7 +69,7 @@ const MA_FEATURES = {
   water: [0, 21, 22, 23],
   waterSource: 'usgs-nhd' as const,
   buildingReach: 2500,
-  treeReach: 1000,
+  treeReach: TREE_REACH,
   waterReach: 2500,
 };
 
@@ -233,7 +241,7 @@ const ESA_WORLDCOVER_FEATURES = {
   forest: ESA_WORLDCOVER_FOREST,
   water: [0, 80], // 80 = permanent water bodies; 0 = ocean outside land COG tiles
   buildingReach: 0,
-  treeReach: 1000,
+  treeReach: TREE_REACH,
   waterReach: 2500,
 };
 

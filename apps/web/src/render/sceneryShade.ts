@@ -4,7 +4,7 @@
 // anew every frame, these shadows took a third of the frame on the High preset. The
 // aircraft's shadow, the one that moves, has its own small map every frame (sun.ts).
 // There are three maps (TIERS), each wider and coarser than the one before, which fades into
-// it. The last has the buildings only: they are few triangles, and trees many, cut out.
+// it. The last has the buildings only (on Ultra the trees too): they are few triangles, and trees many, cut out.
 // Nothing is made beforehand and nothing is known of what casts: whatever trees and scenery
 // the field has are drawn, so new kinds need nothing here. What changes the casters must say
 // so (the version given to update).
@@ -83,7 +83,7 @@ let stamps = 0;
 /** Multiplies the scenery's shade into the sun's other shadow (the aircraft's). */
 class ReceiveShade extends MaterialPluginBase {
   /** The buffer last written and the matrices it was given (Shades.stamp). */
-  private sent: { ubo?: UniformBuffer; stamp?: number } = {};
+  private sent: { ubo?: UniformBuffer; stamp?: number } = {}; // changed in place: no garbage per mesh drawn
 
   constructor(material: StandardMaterial, private readonly casts: boolean) {
     super(material, 'SceneryShade', 230, { SCENERY_SHADE: false, SCENERY_CASTS: false });
@@ -95,7 +95,7 @@ class ReceiveShade extends MaterialPluginBase {
   override prepareDefines(defines: Record<string, unknown>, scene: Scene, mesh: AbstractMesh) {
     defines.SCENERY_SHADE = shades.has(scene) && mesh.receiveShadows;
     defines.SCENERY_CASTS = this.casts;
-    this.sent = {}; // the buffer may be laid out again, empty
+    this.sent.ubo = this.sent.stamp = undefined; // the buffer may be laid out again, empty
   }
   override getSamplers(samplers: string[]) { samplers.push(...SAMPLERS); }
   override getUniforms() {
@@ -121,7 +121,7 @@ ${TIERS.map((_, i) => `uniform mat4 shadeMatrix${i};\nuniform vec2 shadeSize${i}
       now.stamp = ++stamps;
     }
     const send = !ubo.useUbo || !now || this.sent.ubo !== ubo || this.sent.stamp !== now.stamp;
-    if (send) this.sent = { ubo, stamp: now?.stamp };
+    if (send) { this.sent.ubo = ubo; this.sent.stamp = now?.stamp; }
     for (let i = 0; i < TIERS.length; i++) {
       // None: just gone; until its new shader is ready, the old one is still drawn with.
       const shade = now?.tiers[i];
@@ -257,10 +257,13 @@ function createTier(scene: Scene, sun: DirectionalLight, { reach, step, size: wa
 
 /**
  * The scenery's shadows from this sun, until disposed of. Mark materials dirty after either.
- * sharp: the nearest map twice as fine (Ultra).
+ * sharp: the nearest map twice as fine, and trees in the last too, so they cast past the
+ * second's 1.25 km (Ultra).
  */
 export function createSceneryShade(scene: Scene, sun: DirectionalLight, sharp: boolean) {
-  const tiers = TIERS.map((tier, i) => createTier(scene, sun, sharp && i === 0 ? { ...tier, size: 2 * tier.size } : tier));
+  const last = TIERS.length - 1;
+  const tiers = TIERS.map((tier, i) => createTier(scene, sun, !sharp ? tier
+    : i === 0 ? { ...tier, size: 2 * tier.size } : i === last ? { ...tier, trees: true } : tier));
   shades.set(scene, {
     tiers: tiers.map((tier) => tier.shade), origin: new Vector3(), matrices: tiers.map(() => new Matrix()), stamp: undefined,
   });

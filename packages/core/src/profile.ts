@@ -9,6 +9,7 @@ import { emptyProgress, normalizeProgress, type Progress } from './progress.ts';
 import { normalizeSetups, type AircraftSetup } from './setup.ts';
 import { LOOK_MODES, type LookMode } from './look.ts';
 import { DEFAULT_SOUND_VOLUME, normalizeVolume } from './sound.ts';
+import { DEFAULT_WIND, WIND_SETTINGS, type WindSetting } from './wind.ts';
 import {
   defaultGraphics, defaultOsd, normalizeGraphics, normalizeOsd, type GraphicsSettings, type OsdSettings,
 } from './settings.ts';
@@ -122,6 +123,7 @@ export interface Profile {
   soundVolume: number; // 0 (off) to 1: see sound.ts
   raceGuide: RaceGuide; // the neon line through a race's gates: as the track sets it, or the player's
   raceGhost: boolean; // fly against the ghost of the personal best lap
+  wind: WindSetting; // the wind in free flight (wind.ts, FlightSession.wind): off by default
 }
 
 /** The race guide setting: the track's own, or one for every track. */
@@ -158,6 +160,7 @@ export const defaultProfile = (): Profile => ({
   soundVolume: DEFAULT_SOUND_VOLUME,
   raceGuide: 'track',
   raceGhost: true,
+  wind: DEFAULT_WIND,
 });
 
 /** Gamepad has no transport property. Keep distinct reported layouts separate even
@@ -366,6 +369,7 @@ export function migrateProfile(saved: unknown): Profile {
       soundVolume: normalizeVolume(s.soundVolume),
       raceGuide: RACE_GUIDES.includes(s.raceGuide as RaceGuide) ? s.raceGuide as RaceGuide : 'track',
       raceGhost: s.raceGhost !== false,
+      wind: WIND_SETTINGS.includes(s.wind as WindSetting) ? s.wind as WindSetting : DEFAULT_WIND,
     };
   }
   if (p.version === 1) {

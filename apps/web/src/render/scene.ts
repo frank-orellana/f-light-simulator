@@ -46,6 +46,8 @@ import { buildCabin, type Cabin } from './cabin';
 import { isMovingPart, moveParts, PROP_DISC, type MovingModel } from './movingParts';
 import { mergeStillParts } from './stillParts';
 import { createGhost } from './ghost';
+import { createGoggles } from './goggles';
+import { createAmbientOcclusion } from './ambientOcclusion';
 import { buildHeli, type HeliModel } from './heli';
 import { createRemoteGlow } from './xrGlow';
 import { createTrainingVisuals, HIGHLIGHTED_PARTS } from './training';
@@ -168,12 +170,17 @@ export interface Renderer {
   stop(): void;
 }
 
+/** The longest side supersampling draws, pixels: 4K screens are already sharp, and memory runs out. */
+const SUPERSAMPLED_SIDE = 4096;
 /**
  * Canvas pixels per CSS pixel. 'auto' draws one pixel per CSS pixel, as before these
- * settings existed; a percentage is of the screen's native (device) resolution.
+ * settings existed; a percentage is of the screen's native (device) resolution. Above 100%
+ * (supersampling) no finer than SUPERSAMPLED_SIDE along longSide (CSS pixels), never coarser than native.
  */
-export function pixelRatio(scale: RenderScale, devicePixelRatio = window.devicePixelRatio || 1) {
-  return scale === 'auto' ? 1 : scale * devicePixelRatio;
+export function pixelRatio(scale: RenderScale, devicePixelRatio = window.devicePixelRatio || 1, longSide = 0) {
+  if (scale === 'auto') return 1;
+  if (scale <= 1 || !longSide) return scale * devicePixelRatio;
+  return Math.max(devicePixelRatio, Math.min(scale * devicePixelRatio, SUPERSAMPLED_SIDE / longSide));
 }
 
 // Floating-origin transforms get a new update flag for every bind, even for consecutive
@@ -258,7 +265,8 @@ export function startRenderer(
   const worldTrees = createWorldTrees(scene, builds);
   const worldBuildings = createWorldBuildings(scene, builds);
   const worldAeroways = createWorldAeroways(scene, builds);
-  const previewMarkers = createPreviewMarkers(scene);
+  // The place preview's markers (developers only): left out of the game's own build.
+  const previewMarkers = import.meta.env.DEV ? createPreviewMarkers(scene) : undefined;
   // What the trees cost, per pass (developers: ?debug=1).
   let treeStats: { dispose(): void } | undefined, stopped = false;
   if (debug) {
@@ -308,7 +316,7 @@ export function startRenderer(
     worldTrees.setMap(map, scenery, season);
     worldBuildings.setMap(map, scenery);
     worldAeroways.setMap(map);
-    previewMarkers.setMap(map);
+    previewMarkers?.setMap(map);
     field = buildField(scene, map, paint, scenery, season, world.baseTexture, (box) => worldTrees.setSkip(box));
     airfieldAids = createAirfieldAids(scene, map);
     if (world.coversOrigin) field.showFallbackGround(false);
@@ -541,6 +549,8 @@ export function startRenderer(
   }
 
   const main = createCameraRig(scene, plane, () => current);
+  const goggles = createGoggles(scene, main.camera);
+  const occlusion = createAmbientOcclusion(scene, main.camera);
   // Immersive VR: the headset's camera rides on a seat placed for the view (cameras.ts).
   let vr: WebXRCamera | null = null;
   let vrSession: WebXRSessionManager | null = null;
@@ -562,7 +572,7 @@ export function startRenderer(
   const XR_GRIP = 1;
   /** The remotes' pointing rays, kept from frame to frame. */
   const vrRays: Ray[] = [];
-  const vrSeatInverse = new Matrix(), vrFocus = new Vector3();
+  const vrSeatInverse = new Matrix(), vrFocus = new Vector3(), vrHead = new Vector3();
   /** The headset back to the seat: no offset, facing ahead; the head's tilt is kept. */
   function recentreHead(camera: WebXRCamera) {
     const tilt = camera.rotationQuaternion.toEulerAngles();
@@ -584,7 +594,7 @@ export function startRenderer(
     airfieldAids?.setVisible(debugLayers.runways);
     worldAeroways.setEnabled(debugLayers.runways && debugLayers.worldTerrain);
     world.setEnabled(debugLayers.worldTerrain);
-    previewMarkers.setVisible(debugLayers.markers);
+    previewMarkers?.setVisible(debugLayers.markers);
     scene.forceWireframe = debugLayers.wireframe;
     scene.fogEnabled = debugLayers.fog;
   }
@@ -671,21 +681,26 @@ export function startRenderer(
   const raceGround = (x: number, z: number) => (fieldMap ? heightAt(fieldMap, x, z) : 0);
   let race = createRaceVisuals(scene, main.camera, trainingQuality, raceGround);
   /**
-   * What casts the scenery's kept shadows (sceneryShade.ts): the field's houses and trees, and a
-   * race's gates, which stand still as they do. Its version changes with either.
+   * What casts the scenery's kept shadows (sceneryShade.ts): the field's houses and trees, a
+   * race's gates, which stand still as they do, and the streamed world's trees and buildings.
+   * Its version changes with any of them (a world tile built or dropped).
    */
-  let shadeField = NaN, shadeRace = NaN, shadeVersion = 0;
+  let shadeField = NaN, shadeRace = NaN, shadeTrees = NaN, shadeBuildings = NaN, shadeVersion = 0;
   const NO_CASTERS: Casters = { trees: [], buildings: [] };
   const withGates = {
     casters(x: number, z: number): Casters {
       const own = field?.casters(x, z) ?? NO_CASTERS;
-      return race.casters.length ? { trees: own.trees, buildings: [...own.buildings, ...race.casters] } : own;
+      const farTrees = worldTrees.casters(), farBuildings = worldBuildings.casters();
+      if (!race.casters.length && !farTrees.length && !farBuildings.length) return own;
+      return { trees: farTrees.length ? [...own.trees, ...farTrees] : own.trees, buildings: [...own.buildings, ...race.casters, ...farBuildings] };
     },
     get version() {
       const f = field?.version ?? -1;
-      if (f !== shadeField || race.version !== shadeRace) {
+      if (f !== shadeField || race.version !== shadeRace || worldTrees.version !== shadeTrees || worldBuildings.version !== shadeBuildings) {
         shadeField = f;
         shadeRace = race.version;
+        shadeTrees = worldTrees.version;
+        shadeBuildings = worldBuildings.version;
         shadeVersion++;
       }
       return shadeVersion;
@@ -722,7 +737,9 @@ export function startRenderer(
     lastFrame = now;
 
     // Also follows window resizes and moves to a screen with another pixel density.
-    const level = 1 / pixelRatio(graphics.renderScale);
+    // The canvas's size only when supersampling: reading it can cost a layout.
+    const long = graphics.renderScale !== 'auto' && graphics.renderScale > 1 ? Math.max(canvas.clientWidth, canvas.clientHeight) : 0;
+    const level = 1 / pixelRatio(graphics.renderScale, undefined, long);
     if (engine.getHardwareScalingLevel() !== level) engine.setHardwareScalingLevel(level);
 
     if (fieldMap && graphics.scenery !== scenery) setMap(fieldMap);
@@ -764,7 +781,7 @@ export function startRenderer(
       worldBuildings.update(dt, eye.x, eye.z);
       worldAeroways.update(dt, eye.x, eye.z);
       airfieldAids?.update(eye, dt);
-      previewMarkers.update(eye);
+      previewMarkers?.update(eye);
       field?.update(eye, freeCam.target);
     } else {
       const shown = getView();
@@ -805,7 +822,7 @@ export function startRenderer(
           vrFocus.subtractInPlace(vr.position);
           focus = { yaw: Math.atan2(vrFocus.x, vrFocus.z), pitch: Math.atan2(vrFocus.y, Math.hypot(vrFocus.x, vrFocus.z)) };
         }
-        vrPointed = vrPanels?.update(vrPanelsFrame, scale, vr.position, vr.rotationQuaternion.toEulerAngles().y, vrRays.slice(0, remotes.length),
+        vrPointed = vrPanels?.update(vrPanelsFrame, scale, vr.position, vr.rotationQuaternion.toEulerAnglesToRef(vrHead).y, vrRays.slice(0, remotes.length),
           remotes.map(gripped), focus) ?? null;
         // Near enough for the boards, which shrink with the player (0.5 m ahead at full size).
         vr.minZ = Math.min(main.camera.minZ, VR_NEAR * scale);
@@ -818,13 +835,13 @@ export function startRenderer(
       worldBuildings.update(dt, eye.x, eye.z);
       worldAeroways.update(dt, eye.x, eye.z);
       airfieldAids?.update(eye, dt);
-      previewMarkers.update(eye);
+      previewMarkers?.update(eye);
       field?.update(eye, plane.position);
     }
     builds.run();
     const sceneryEnd = performance.now();
     sun.update(graphics.shadows, graphics.scenery === 'ultra', shadowCasters, plane.position, sceneryCasters(), (freeCamActive && freeCam ? freeCam : main.camera).globalPosition, raceGround);
-    if (cabin && !freeCamActive && getView() === 'cockpit') cabin.update(state);
+    if (cabin && !freeCamActive && getView() === 'cockpit') cabin.update(state, dt);
     moving?.update(state);
     heli?.update(state);
     // Keep the marker pools out of every camera's mesh scan until a lesson needs them.
@@ -833,7 +850,11 @@ export function startRenderer(
     }
     training?.update(trainingMarkers, trainingCallout, dt, trainingTag, vr ? vrEye : null);
     race.update(dt);
-    radio.update(vr ? null : getRadioScreen(), canvas, dt, graphics.fov, graphics.radioVideo);
+    // FPV goggles (goggles.ts), not in VR nor the free camera; the radio's pass off with them, as in VR.
+    const gogglesView = vr || freeCamActive ? 'off' : graphics.goggles;
+    radio.update(vr || gogglesView !== 'off' ? null : getRadioScreen(), canvas, dt, graphics.fov, graphics.radioVideo);
+    goggles.update(gogglesView);
+    occlusion.update(graphics.scenery === 'ultra' && !vr && !freeCamActive && graphics.goggles === 'off');
     scene.render();
     warm ||= scene.isReady();
     cost.cpu = performance.now() - now;
@@ -844,7 +865,8 @@ export function startRenderer(
     if (timed) cost.gpu = engine.getGPUFrameTimeCounter().lastSecAverage / 1e6; // ns
   });
 
-  const seen = new Vector3(), facing = new Vector3();
+  // Kept, not made each call: called for every marker every frame.
+  const seen = new Vector3(), facing = new Vector3(), AHEAD = new Vector3(0, 0, 1), ABOVE = new Vector3(0, 1, 0);
   function screenPoint([x, y, z]: Vec3, out: ScreenPoint) {
     const camera = main.camera;
     Vector3.TransformCoordinatesFromFloatsToRef(x, y, z, camera.getViewMatrix(), seen);
@@ -855,8 +877,8 @@ export function startRenderer(
     out.ahead = seen.z > 0;
     // Level: which way the camera faces (its up when it looks straight down) and where the point is.
     const eye = camera.globalPosition;
-    camera.getDirectionToRef(Vector3.Forward(), facing);
-    if (Math.hypot(facing.x, facing.z) < 1e-3) camera.getDirectionToRef(Vector3.Up(), facing);
+    camera.getDirectionToRef(AHEAD, facing);
+    if (Math.hypot(facing.x, facing.z) < 1e-3) camera.getDirectionToRef(ABOVE, facing);
     const dx = x - eye.x, dz = z - eye.z;
     out.bearing = Math.atan2(dx, dz) - Math.atan2(facing.x, facing.z);
     out.distance = Math.hypot(dx, dz);
@@ -991,12 +1013,14 @@ export function startRenderer(
       training?.dispose();
       race.dispose();
       ghost.dispose();
-      previewMarkers.dispose();
+      previewMarkers?.dispose();
       airfieldAids?.dispose();
       worldTrees.dispose();
       worldBuildings.dispose();
       worldAeroways.dispose();
       world.dispose();
+      goggles.dispose();
+      occlusion.dispose();
       engine.dispose();
     },
   };

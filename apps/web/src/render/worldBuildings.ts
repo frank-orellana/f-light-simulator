@@ -20,15 +20,16 @@ import { tileName, tileRect, type TileKey } from '@f-light/core/worldTiles';
 import {
   decodeWorldBuildings, WORLD_BUILDING_ZOOM, worldBuildingTilesAround, type WorldBuilding,
 } from '@f-light/core/worldBuildings';
-import { PLACES_BASE_URL, resolveUrlPath } from '../platform/places';
 import { sameGround, type BuildQueue } from './buildQueue';
 import { receiveShade } from './sceneryShade';
+import { fetchTileFile, groundUnder, onPaving, pavingOf, type Clearance } from './worldFiles';
 
 /** Seconds between checking wanted building tiles around the camera. */
 const EVERY = 0.5;
 /** Maximum cached z14 building tiles before least-recently-used tiles are evicted. */
 const KEEP = 40;
-const TILE_CACHE = 'f-light-world-tiles-v1';
+/** No buildings this near paving: past a runway's ends, beside it, round the rest (m). */
+const CLEAR: Clearance = { ends: 50, sides: 20, other: 10 };
 /** Foundation depth below ground (m) so buildings on sloped terrain never float. */
 const FOUNDATION = 1.2;
 
@@ -54,6 +55,18 @@ const ROOFS = [
 // terminals and commercial blocks in OSM) share identical shading and never z-fight at distance.
 const FLAT_ROOF_COL = [0.35, 0.36, 0.38];
 
+/** A mesh of these triangles, with their normals: the shapes below. */
+function meshOf(name: string, scene: Scene, positions: number[], indices: number[]): Mesh {
+  const data = new VertexData();
+  data.positions = positions;
+  data.indices = indices;
+  data.normals = [];
+  VertexData.ComputeNormals(positions, indices, data.normals);
+  const mesh = new Mesh(name, scene);
+  data.applyToMesh(mesh);
+  return mesh;
+}
+
 /** Four vertical sides of a unit box (no top or bottom face, so roofs never z-fight walls). */
 function createWallSides(name: string, scene: Scene): Mesh {
   const positions = [
@@ -72,28 +85,14 @@ function createWallSides(name: string, scene: Scene): Mesh {
     8, 9, 10, 8, 10, 11,
     12, 13, 14, 12, 14, 15,
   ];
-  const data = new VertexData();
-  data.positions = positions;
-  data.indices = indices;
-  data.normals = [];
-  VertexData.ComputeNormals(positions, indices, data.normals);
-  const mesh = new Mesh(name, scene);
-  data.applyToMesh(mesh);
-  return mesh;
+  return meshOf(name, scene, positions, indices);
 }
 
 /** Unit horizontal quad (+Y normal) capping a flat-roofed building at y = 0. */
 function createFlatRoof(name: string, scene: Scene): Mesh {
   const positions = [-0.5, 0, -0.5, 0.5, 0, -0.5, 0.5, 0, 0.5, -0.5, 0, 0.5];
   const indices = [0, 1, 2, 0, 2, 3];
-  const data = new VertexData();
-  data.positions = positions;
-  data.indices = indices;
-  data.normals = [];
-  VertexData.ComputeNormals(positions, indices, data.normals);
-  const mesh = new Mesh(name, scene);
-  data.applyToMesh(mesh);
-  return mesh;
+  return meshOf(name, scene, positions, indices);
 }
 
 function createPrism(name: string, scene: Scene, part: 'slopes' | 'ends'): Mesh {
@@ -101,14 +100,7 @@ function createPrism(name: string, scene: Scene, part: 'slopes' | 'ends'): Mesh 
     ? [-0.5, 0, -0.5, 0, 1, -0.5, 0, 1, 0.5, -0.5, 0, 0.5, 0.5, 0, 0.5, 0, 1, 0.5, 0, 1, -0.5, 0.5, 0, -0.5]
     : [-0.5, 0, -0.5, 0.5, 0, -0.5, 0, 1, -0.5, 0.5, 0, 0.5, -0.5, 0, 0.5, 0, 1, 0.5];
   const indices = part === 'slopes' ? [0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7] : [0, 1, 2, 3, 4, 5];
-  const data = new VertexData();
-  data.positions = positions;
-  data.indices = indices;
-  data.normals = [];
-  VertexData.ComputeNormals(positions, indices, data.normals);
-  const mesh = new Mesh(name, scene);
-  data.applyToMesh(mesh);
-  return mesh;
+  return meshOf(name, scene, positions, indices);
 }
 
 interface TileEntry {
@@ -121,38 +113,6 @@ interface TileEntry {
   used: number;
 }
 
-async function fetchRemoteCached(url: string): Promise<Response | undefined> {
-  const useCache = !import.meta.env.DEV && typeof caches !== 'undefined';
-  if (useCache) {
-    try {
-      const cache = await caches.open(TILE_CACHE);
-      const hit = await cache.match(url);
-      if (hit?.ok) return hit;
-      const res = await fetch(url);
-      if (res.ok) void cache.put(url, res.clone()).catch(() => {});
-      return res;
-    } catch {
-      /* fall through */
-    }
-  }
-  return fetch(url);
-}
-
-/** True when (x, z) lies inside a runway, taxiway, or apron (plus safety clearance). */
-function onPaving(structures: readonly Structure[], x: number, z: number): boolean {
-  for (const s of structures) {
-    if (s.kind !== 'runway' && s.kind !== 'taxiway' && s.kind !== 'apron') continue;
-    const h = s.heading ?? 0;
-    const sin = Math.sin(h), cos = Math.cos(h);
-    const dx = x - s.x, dz = z - s.z;
-    const along = dx * sin + dz * cos;
-    const across = dx * cos - dz * sin;
-    const marginL = s.kind === 'runway' ? 50 : 10;
-    const marginW = s.kind === 'runway' ? 20 : 10;
-    if (Math.abs(along) < s.length / 2 + marginL && Math.abs(across) < s.width / 2 + marginW) return true;
-  }
-  return false;
-}
 
 function applyThinInstances(mesh: Mesh, matrices: readonly Matrix[], colors: readonly number[]): void {
   instances(mesh, matrices);
@@ -187,29 +147,11 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
   let enabled = true;
   let wait = 0;
   let clock = 0;
-
-  async function fetchTile(name: string): Promise<ArrayBuffer | undefined> {
-    const local = await fetch(`tiles/buildings/${name}.bin`).catch(() => undefined);
-    if (local?.ok) return local.arrayBuffer();
-    if (PLACES_BASE_URL) {
-      const remote = await fetchRemoteCached(resolveUrlPath(PLACES_BASE_URL, `tiles/buildings/${name}.bin`)).catch(() => undefined);
-      if (remote?.ok) return remote.arrayBuffer();
-    }
-    return undefined;
-  }
-
-  function hasGroundFor(tile: TileKey): boolean {
-    if (!map?.origin) return false;
-    const r = tileRect(map.origin, tile);
-    const inLocal = (x: number, z: number) => Math.abs(x) < terrainSkip && Math.abs(z) < terrainSkip;
-    for (const [x, z] of [[r.x0, r.z0], [r.x1, r.z0], [r.x0, r.z1], [r.x1, r.z1]]) {
-      if (inLocal(x, z)) continue;
-      if (map.world?.heightAt(x, z) === undefined) return false;
-    }
-    return true;
-  }
+  /** Another number whenever what casts changes (sceneryShade.ts). */
+  let version = 0;
 
   function clearMeshes(entry: TileEntry) {
+    if (entry.meshes.length) version++;
     for (const m of entry.meshes) m.dispose(false, false); // keep shared material
     entry.meshes = [];
     entry.builtScenery = undefined;
@@ -218,7 +160,7 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
 
   function buildTileMeshes(entry: TileEntry) {
     if (!map?.origin || !entry.buildings) return;
-    if (!hasGroundFor(entry.tile)) return;
+    if (!groundUnder(map, terrainSkip, entry.tile)) return;
     clearMeshes(entry);
 
     const { minArea } = PRESET[scenery];
@@ -239,7 +181,7 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
       const z = r.z0 + b.v * depth;
       // Skip buildings already provided by the POI's own buildings.json or overlapping paving.
       if (buildingSkip > 0 && Math.abs(x) < buildingSkip && Math.abs(z) < buildingSkip) continue;
-      if (paving.length && onPaving(paving, x, z)) continue;
+      if (paving.length && onPaving(paving, x, z, CLEAR)) continue;
 
       const ground = heightAt(map, x, z);
       const lx = x - cx, lz = z - cz;
@@ -317,6 +259,7 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
       meshes.push(m);
     }
     entry.meshes = meshes;
+    if (meshes.length) version++;
   }
 
   /** Whether it was never built, or what it was built for has changed since. */
@@ -331,7 +274,7 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
     const name = tileName(tile), forMap = map!;
     const entry: TileEntry = { tile, status: 'loading', meshes: [], used: clock };
     loaded.set(name, entry);
-    void fetchTile(name)
+    void fetchTileFile('buildings', name)
       .then((buf) => {
         if (map !== forMap || loaded.get(name) !== entry) return;
         if (!buf) {
@@ -362,15 +305,14 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
       const sameMap = next === map;
       scenery = nextScenery;
       if (sameMap) {
-        for (const entry of loaded.values()) {
-          if (entry.status === 'ready') buildTileMeshes(entry);
-        }
+        // A little each frame, as they stream in: all at once held a frame on a change of detail.
+        for (const entry of loaded.values()) queueBuild(entry);
         wait = 0;
         return;
       }
       for (const name of [...loaded.keys()]) drop(name);
       map = next?.origin ? next : undefined;
-      paving = map ? map.structures.filter((s) => s.kind === 'runway' || s.kind === 'taxiway' || s.kind === 'apron') : [];
+      paving = pavingOf(map);
       terrainSkip = map?.terrain ? terrainReach(map.terrain) : 0;
       let maxBldg = 0;
       if (map) {
@@ -383,9 +325,19 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
       buildingSkip = maxBldg > 0 ? maxBldg + 25 : 0;
       wait = 0;
     },
+    /** What casts the scenery's shadows (sceneryShade.ts): every tile's, near the eye or not. */
+    casters(): Mesh[] {
+      if (!enabled) return [];
+      const all: Mesh[] = [];
+      for (const entry of loaded.values()) all.push(...entry.meshes);
+      return all;
+    },
+    /** Another number whenever casters() changes. */
+    get version() { return version; },
     setEnabled(on: boolean) {
       if (enabled === on) return;
       enabled = on;
+      version++;
       for (const entry of loaded.values()) {
         for (const m of entry.meshes) m.setEnabled(on);
       }
@@ -403,7 +355,7 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
         active.add(name);
         const entry = loaded.get(name);
         if (!entry) {
-          if (hasGroundFor(tile)) load(tile);
+          if (groundUnder(map, terrainSkip, tile)) load(tile);
         } else {
           entry.used = clock;
           queueBuild(entry);

@@ -77,6 +77,7 @@ export function moveParts(scene: Scene, plane: TransformNode, nodes: readonly Tr
     material.diffuseColor = new Color3(0.1, 0.1, 0.1);
     material.specularColor = Color3.Black();
     material.alpha = 0.22;
+    material.freeze(); // never changed
     disc.material = material;
     disc.parent = plane;
     const toPlane = plane.computeWorldMatrix(true).clone().invert();
@@ -89,9 +90,12 @@ export function moveParts(scene: Scene, plane: TransformNode, nodes: readonly Tr
   const rotors = nodes.filter((n) => /^prop_\d+$/.test(n.name));
   let rotorBlur: StandardMaterial | undefined;
   const rotorDiscs = rotors.map((rotor) => {
-    rotorBlur ??= Object.assign(new StandardMaterial('rotorDisc', scene), {
-      diffuseColor: new Color3(0.6, 0.62, 0.6), specularColor: Color3.Black(), alpha: 0.25,
-    });
+    if (!rotorBlur) {
+      rotorBlur = Object.assign(new StandardMaterial('rotorDisc', scene), {
+        diffuseColor: new Color3(0.6, 0.62, 0.6), specularColor: Color3.Black(), alpha: 0.25,
+      });
+      rotorBlur.freeze(); // never changed
+    }
     rotor.computeWorldMatrix(true);
     const d = MeshBuilder.CreateDisc(PROP_DISC, {
       radius: reachOf(rotor), tessellation: 32, sideOrientation: Mesh.DOUBLESIDE,

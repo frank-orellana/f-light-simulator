@@ -462,7 +462,7 @@ function onSyncClick() {
         <h2>{{ t.account.signedInTitle }}</h2>
         <div class="row">
           <div class="rl">
-            <b>{{ user.name }}<span v-if="user.handle" class="handle-tag"> @{{ user.handle }}</span></b>
+            <b>{{ user.name || t.account.displayNamePlaceholder }}<span v-if="user.handle" class="handle-tag"> @{{ user.handle }}</span></b>
             <span v-if="visibleEmail" class="hp">{{ visibleEmail }}</span>
           </div>
           <div class="btns">

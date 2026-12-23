@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { defaultProfile, migrateProfile } from '../src/profile.ts';
 import {
-  defaultGraphics, defaultOsd, emptyOsdLayout, heldAt30, lowerPreset, normalizeGraphics, normalizeOsd, osdItemFor, osdLayoutOf, osdOpacity, osdScale, presetOf, showFrameRateByDefault, withPreset, FOV_RANGE, OSD_SCALE, PRESETS,
+  defaultGraphics, defaultOsd, emptyOsdLayout, frameRateVerdict, heldAt30, lowerPreset, normalizeGraphics, normalizeOsd, osdItemFor, osdLayoutOf, osdOpacity, osdScale, presetOf, showFrameRateByDefault, withPreset, FOV_RANGE, OSD_SCALE, PRESETS,
 } from '../src/settings.ts';
 
 test('profiles saved before graphics and OSD settings get the defaults', () => {
@@ -15,7 +15,7 @@ test('profiles saved before graphics and OSD settings get the defaults', () => {
 test('valid settings are kept', () => {
   const graphics = {
     renderScale: 0.5, antialias: false, fpsLimit: 30, fov: { ground: 0, cockpit: -5, chase: 10 },
-    radioVideo: 'high', scenery: 'low', shadows: 'all', season: 'autumn', autoPreset: false,
+    radioVideo: 'high', scenery: 'low', shadows: 'all', season: 'autumn', goggles: 'stereo', autoPreset: false,
   };
   const osd = {
     units: 'knots',
@@ -33,7 +33,7 @@ test('valid settings are kept', () => {
 });
 
 test('invalid or partial settings fall back field by field', () => {
-  const g = normalizeGraphics({ renderScale: 2, antialias: 'yes', fpsLimit: 45, fov: { cockpit: 99, chase: 'x' } });
+  const g = normalizeGraphics({ renderScale: 2, antialias: 'yes', fpsLimit: 45, fov: { cockpit: 99, chase: 'x' }, goggles: 'vr' });
   assert.deepEqual(g, { ...defaultGraphics(), fov: { ground: 0, cockpit: FOV_RANGE, chase: 0 }, autoPreset: false });
 
   const o = normalizeOsd({
@@ -72,11 +72,17 @@ test('graphics presets are read from the values, and only an automatic one is lo
   assert.equal(g.autoPreset, true);
   assert.equal(presetOf({ ...g, antialias: false, radioVideo: 'low', scenery: 'low', shadows: 'off' }), 'low');
   assert.equal(presetOf({ ...g, season: 'autumn' }), 'medium'); // taste, not speed
+  assert.equal(presetOf({ ...g, goggles: 'duplicate' }), 'medium'); // the player's hardware
   assert.equal(presetOf({ ...g, antialias: false }), 'custom');
   assert.equal(presetOf({ ...g, renderScale: 0.5 }), 'custom');
   assert.equal(lowerPreset(withPreset(g, 'high', true)), 'medium');
   assert.equal(lowerPreset(withPreset(g, 'low', true)), null);
   assert.equal(lowerPreset({ ...g, renderScale: 0.5 }), null);
+  // Ultra supersamples, which only it does: High is not mistaken for it, nor it for High.
+  assert.equal(PRESETS.ultra.renderScale, 1.5);
+  assert.equal(presetOf(withPreset(g, 'ultra', false)), 'ultra');
+  assert.equal(normalizeGraphics(withPreset(g, 'ultra', false)).renderScale, 1.5);
+  assert.equal(lowerPreset(withPreset(g, 'ultra', true)), 'high');
   // The player's own settings from before presets are never changed automatically.
   assert.equal(normalizeGraphics({ renderScale: 1 }).autoPreset, false);
   assert.equal(normalizeGraphics(undefined).autoPreset, true);
@@ -151,6 +157,26 @@ test('a device holding the frame rate at 30 is told from a slow one', () => {
   assert.ok(heldAt30(30.1, 29.8));
   assert.ok(!heldAt30(30, 44), 'lowering helped');
   assert.ok(!heldAt30(24, 30), 'it was slower than the limit');
+});
+
+test('a preset far too slow steps down in seconds, a hitch on a fast device never', () => {
+  const seconds = (n: number, fps: number) => Array<number>(n).fill(fps);
+  // A budget phone on Medium, 4 to 18 fps: after 5 s, not 10 or 20.
+  assert.equal(frameRateVerdict([8, 12, 4, 18, 9].slice(0, 4), 40), undefined);
+  assert.deepEqual(frameRateVerdict([8, 12, 4, 18, 9], 40), { average: 10.2, slow: true });
+  // One slow second (the scenery being built) among fast ones: nothing yet, then not slow.
+  const hitch = [...seconds(4, 60), 3];
+  assert.equal(frameRateVerdict(hitch, 40), undefined);
+  assert.deepEqual(frameRateVerdict([...hitch, ...seconds(15, 60)], 40), { average: 57.15, slow: false });
+  // Too slow to fly, but not far too slow: the 10 s check, under 20 on average.
+  assert.equal(frameRateVerdict(seconds(9, 18), 40), undefined);
+  assert.deepEqual(frameRateVerdict(seconds(10, 18), 40), { average: 18, slow: true });
+  // Far too slow but for one fast second in the last 5: also the 10 s check.
+  assert.equal(frameRateVerdict([10, 10, 10, 10, 10, 10, 30, 10, 10], 40), undefined);
+  // Playable but under what is wanted: judged on the whole 20 s.
+  assert.equal(frameRateVerdict(seconds(19, 30), 40), undefined);
+  assert.deepEqual(frameRateVerdict(seconds(20, 30), 40), { average: 30, slow: true });
+  assert.deepEqual(frameRateVerdict(seconds(25, 30), 28), { average: 30, slow: false });
 });
 
 test('the frame rate starts on in dev builds only, and the player can turn it off', () => {

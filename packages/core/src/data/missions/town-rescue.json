@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "id": "town-rescue",
+  "map": "town",
+  "frame": "map",
+  "start": {
+    "position": [100, 0, -15],
+    "heading": 0
+  },
+  "objectives": [
+    { "id": "takeoff", "trigger": { "kind": "takeoff" } },
+    {
+      "id": "hover",
+      "trigger": {
+        "kind": "zone",
+        "zone": { "center": [-260, 0, 420], "radius": 30, "above": 20 },
+        "hold": 6,
+        "maxSpeed": 4
+      }
+    },
+    {
+      "id": "return",
+      "trigger": {
+        "kind": "landing",
+        "zone": { "center": [100, 0, -15], "radius": 40 },
+        "maxSpeed": 5
+      }
+    }
+  ],
+  "timeLimit": 360,
+  "failOnCrash": true,
+  "suggested": ["heliPiston", "racer", "whoop"]
+}

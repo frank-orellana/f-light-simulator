@@ -41,8 +41,8 @@
   ],
   "scripts": {
     "bootstrap": {
-      "summary": "One-time machine setup: installs dependencies and Playwright's Chromium browser.",
-      "details": "Run once on a fresh machine or after a clean clone.",
+      "summary": "Machine setup: packages, the local database, the world terrain around the maps, Playwright's Chromium, then the tests.",
+      "details": "Run on a fresh machine or after a clean clone; safe to run again (each step skips what is done). Needs Node 22.18 or newer. Takes no options.",
       "category": "release",
       "runnable": false,
       "reason": "One-time machine setup — run from your terminal."
@@ -172,7 +172,11 @@
       "summary": "Runs the automated Electron desktop smoke test with a temporary profile.",
       "details": "Requires the local API Worker (:8787) running. Checks launch mode, sandbox, catalog, fullscreen, flight, and audio mute/restore.",
       "category": "quality",
-      "runnable": true
+      "runnable": true,
+      "supportsArgs": true,
+      "params": [
+        { "name": "[executable]", "description": "A packaged app to test instead of apps/desktop run by Electron (pnpm desktop:windows and the installer pass the app they made)." }
+      ]
     },
     "build": {
       "summary": "Type-checks all workspace packages and builds the production web bundle into apps/web/dist.",
@@ -244,6 +248,15 @@
         {
           "name": "--results",
           "description": "Prints results collected from devices (use with --device <name> or --details)."
+        },
+        {
+          "name": "--device <name>",
+          "description": "With --results: only this device's results.",
+          "example": "--device s21"
+        },
+        {
+          "name": "--details",
+          "description": "With --results: also the loading times and the long frames."
         },
         {
           "name": "--preset <list>",
@@ -455,6 +468,15 @@
           "description": "Profile directly on a USB-connected Android device (combine with --schedule FRAME and optional --half)."
         },
         {
+          "name": "--schedule <frame>",
+          "description": "With flight and --android: traces five seconds of Android scheduling from this frame (1 to 699).",
+          "example": "--schedule 300"
+        },
+        {
+          "name": "--half",
+          "description": "With --android and --schedule: an 800x450 diagnostic viewport."
+        },
+        {
           "name": "--preset <name>",
           "description": "Graphics quality preset.",
           "default": "high"
@@ -471,6 +493,40 @@
         }
       ],
       "examples": ["flight", "ground --seconds 8", "flight --submissions"]
+    },
+    "alloc": {
+      "summary": "Reports the bytes the flight step allocates per step, and its time, for each flyable aircraft.",
+      "details": "Opt-in check of FLIGHT_MODEL.md's goal that the step allocates nothing (too noisy for CI). Runs the core flight models in Node with --expose-gc, in blocks between garbage collections. Compare before and after a change.",
+      "category": "perf",
+      "runnable": true,
+      "supportsArgs": true,
+      "params": [
+        {
+          "name": "--aircraft <id>",
+          "description": "One aircraft instead of every flyable one.",
+          "example": "--aircraft whoop"
+        },
+        {
+          "name": "--wind <off | light | gusty>",
+          "description": "Flies in the wind setting's air.",
+          "default": "off"
+        },
+        {
+          "name": "--field",
+          "description": "Over the town airfield's ground instead of flat ground."
+        },
+        {
+          "name": "--steps <n>",
+          "description": "Steps measured per aircraft.",
+          "default": "24000"
+        },
+        {
+          "name": "--max <bytes>",
+          "description": "Fails if any aircraft allocates more bytes per step.",
+          "example": "--max 64"
+        }
+      ],
+      "examples": ["--aircraft cadet", "--wind gusty --field", "--max 64"]
     },
     "stats": {
       "summary": "Prints a one-page telemetry report of frame rates, aircraft load times, errors, and controller usage.",
@@ -494,9 +550,13 @@
     },
     "db:pull": {
       "summary": "Downloads a copy of the production Cloudflare D1 database into apps/server/data/f-light.sqlite.",
-      "details": "Requires an authenticated `wrangler login` session.",
+      "details": "Production needs an authenticated `wrangler login` session; --local copies the local `wrangler dev` database instead.",
       "category": "data",
-      "runnable": true
+      "runnable": true,
+      "supportsArgs": true,
+      "params": [
+        { "name": "--local", "description": "The local `wrangler dev` database instead of production." }
+      ]
     },
     "controllers:export": {
       "summary": "Exports the local controller database from the dev API into the repository for shipping.",
@@ -506,14 +566,28 @@
     },
     "controllers:sdl-names": {
       "summary": "Imports human-readable controller names from SDL GameControllerDB into the controller dataset.",
+      "details": "Writes packages/core/src/data/controllers/sdl-names.json from the pinned commit (only the names; docs/CONTROLLER_DB.md, Names from SDL).",
       "category": "data",
-      "runnable": true
+      "runnable": true,
+      "supportsArgs": true,
+      "params": [
+        { "name": "[commit]", "description": "Another SDL_GameControllerDB commit to download (then update COMMIT in the script).", "default": "the pinned commit" },
+        { "name": "--file <path>", "description": "Reads a gamecontrollerdb.txt already downloaded; use with --commit." },
+        { "name": "--commit <sha>", "description": "The commit that file came from, recorded in the output." }
+      ]
     },
     "models": {
       "summary": "Rebuilds the 3D models: the model files (docs/MODELS.md) and the aircraft.",
-      "details": "Ids after it build only those. --files builds only the model files; the aircraft need Blender installed and on PATH.",
+      "details": "Ids after it build only those. --files builds only the model files; the aircraft need Blender installed and on PATH (or BLENDER set).",
       "category": "assets",
-      "runnable": true
+      "runnable": true,
+      "supportsArgs": true,
+      "params": [
+        { "name": "[ids ...]", "description": "Aircraft or model files to build.", "default": "all", "example": "cadet" },
+        { "name": "--files", "description": "Only the model files (no Blender)." },
+        { "name": "--previews <dir>", "description": "Also renders a preview picture of each aircraft into this folder (Blender).", "example": "--previews out/pics" }
+      ],
+      "examples": ["", "--files", "cadet"]
     },
     "trees": {
       "summary": "Rebuilds 3D tree models and billboard/impostor textures via the asset pipeline.",

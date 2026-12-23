@@ -220,6 +220,9 @@ async function classSampler(
   return classes(origin, await landCover(ctx, s, reach, size, [cx, cz]));
 }
 
+/** The most pixels a side asked of a land-cover image server: ArcGIS image services often send no more than about 4,000. */
+const LAND_COVER_PX = 4000;
+
 /** The tree file's tiles, m: the near ring's (TREES.md, Step 4). */
 const TREE_TILE = 125;
 
@@ -275,7 +278,8 @@ export function treeGround(s: FeatureRecipe, source: TreeGround['classAt'], onBu
 
 async function trees(ctx: FeatureContext, s: FeatureRecipe, esa?: EsaWorldCoverSampler, built: readonly BuildingRow[] = []) {
   const centre: Point = ctx.pilot ?? [0, 0];
-  const classAt = await classSampler(ctx, s, s.treeReach, 2 * s.treeReach, esa, centre);
+  // A metre a pixel, up to LAND_COVER_PX: 1.25 m at 2.5 km, still finer than the 9 m between trees.
+  const classAt = await classSampler(ctx, s, s.treeReach, Math.min(2 * s.treeReach, LAND_COVER_PX), esa, centre);
   // Land cover is coarse (10 m pixels), so it can put a tree inside a building: keep them 1.5 m off the walls.
   const onBuilding = buildingCover(built, 1.5);
   const out = plantTreeRecords(treeGround(s, classAt, onBuilding, ctx.fixes), s.treeReach, centre);

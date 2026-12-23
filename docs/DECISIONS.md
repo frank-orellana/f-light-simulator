@@ -259,6 +259,13 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
   own elements and layout (core `OsdSettings.layouts`, `OSD_ITEM_CATEGORIES`). The drone OSD is
   drawn on a canvas so WebXR can reuse it. Open: are shown elements and flight data fields per
   kind too (now the same for every aircraft)?
+- **Esc in full screen** (2026-12-23): Esc is the game's menu key everywhere, but a browser
+  leaves full screen on it and keeps the key. Where the Keyboard Lock API is (Chromium,
+  Electron), the game locks Esc while in full screen: a press opens or closes the menu, and
+  holding it leaves full screen (the browser says so at the top). Elsewhere (Firefox, Safari) Esc
+  leaves full screen only, and full screen left by Esc or the browser while flying opens the
+  menu over the paused flight, so the player gets what Esc is for either way. The game's own
+  Full screen button leaves without pausing (`ui/fullscreen.ts`, `onFullscreenLeft`).
 
 ## Controls
 

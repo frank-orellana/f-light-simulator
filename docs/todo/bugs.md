@@ -14,9 +14,6 @@ Known issues, to deal with later:
       (PowerVR, 7 to 14 before) Low 24, Medium 17.
 - [ ] Security check, 2026-12-20 (Duet). Fixed in PR 72: Steam sign-in took an unsigned
       claimed_id, and a tab in callbackURL redirected off-site. Left for later:
-      - [ ] Check the hosted game response for a content security policy and add one
-        where missing. Cover Capacitor in `apps/web/index.html` too. Use desktop policy.cjs
-        as a reference and verify loading with the smoke test and `pnpm shot`.
       - [ ] Decide how `POST /v1/account/install` should handle shared devices. The same
         telemetry install ID can belong to multiple accounts. Check what a link exposes
         and whether linking needs proof of possession before changing that behavior.
@@ -41,9 +38,6 @@ Known issues, to deal with later:
       - [ ] The woods on Medium and High, slow on nearly every device (Quest 3 46 fps, HP Pavilion
         30, S21 Ultra on High 10-15): on Medium, most of it is the near trees' leaf clusters.
         The most important one for VR.
-      - [ ] The first preset on slow phones: the browser tells the memory only over HTTPS, and
-        Firefox never, so an 8-core budget phone starts on Medium (4 to 18 fps) and takes about
-        25 s to go down to Low (`guessPreset`, `checkFrameRate`).
       - [ ] S21 Ultra, Firefox, High: slower since 2026-12-15 (chase 55, then 46 fps), not from
         heat. The trees drawn near to far? Try without `setRenderingOrder` (`scene.ts`).
       - [ ] Draw calls: a tile of houses is three meshes (walls, gables, slopes). As one it would
@@ -62,26 +56,15 @@ Known issues, to deal with later:
 
 ## Housekeeping (2026-12-19 audit)
 
-- [ ] **Web runtime reliability & leaks:**
-      - [ ] Queue `worldBuildings` rebuilds through `buildQueue.ts` as `worldTrees` does, if a
-        switch of scenery detail stutters.
-      - [ ] `wing` material leak on drone previews with no model (`preview.ts`): one small material.
-      - [ ] Fix `apps/web/src/render/cabin.ts` turn coordinator using wall clock and updating
-        while paused, and skip building/updating hidden airplane controls in heli cabin.
 - [ ] **Frame pacing, GC pressure & Vue churn:**
-      - [ ] Short-circuit `canvas.getBoundingClientRect()` in `apps/web/src/render/radioScreen.ts`
-        when `screen` is null, and freeze `screenMaterial`.
       - [ ] Eliminate per-frame `Vector3`/`Quaternion`/object allocations in
-        `apps/web/src/render/cameras.ts`, `scene.ts` (`screenPoint` `Vector3.Forward()`/`Up()`,
-        VR `toEulerAngles()`), `sun.ts` (`direction.scale`), `sceneryShade.ts` (`this.sent`),
-        `cabin.ts`, and cache `sun`/`sky` lights in `vegetation.ts` `TreeLook.bindForSubMesh`.
-      - [ ] Freeze static `StandardMaterial`s in `worldTerrain.ts` (`worldGround`, per-tile
-        `worldImg`), `vegetation.ts`, `cabin.ts`, `movingParts.ts`, `xrPanels.ts`, and
-        `previewMarkers.ts`; avoid double-decoding and retaining non-overlapping
-        `HTMLImageElement`s in `worldTerrain.ts`.
-      - [ ] Avoid eager GPU/bundle costs in production: gate `previewMarkers` and
-        `PoiPreviewHud.vue` behind `DEV`, and lazy-init `race.ts` visuals (`GlowLayer`) when a
-        race starts.
+        `apps/web/src/render/cameras.ts`, and cache `sun`/`sky` lights in `vegetation.ts`
+        `TreeLook.bindForSubMesh` (scene, sun, scenery shade and cabin: done 2026-12-23).
+      - [ ] Freeze static `StandardMaterial`s in `vegetation.ts` and `xrPanels.ts`. In
+        `worldTerrain.ts` the photo tiles at the local ground's edge are still decoded twice: an
+        image for its canvas and a texture for their own mesh (the rest: done 2026-12-23).
+      - [ ] Avoid eager GPU costs in production: lazy-init `race.ts` visuals (`GlowLayer`) when a
+        race starts (the preview markers and HUD are dev-only since 2026-12-23).
       - [ ] Split live `raw.value` reads out of `<select>` templates in
         `ControllerDialog.vue`/`LiveControls.vue`/`AuxControls.vue`, gate `OsdDrone.vue` RAF on
         pause/`fpsLimit`, skip `JSON.stringify` in `xrPanels.ts` when throttled/hidden, and avoid
@@ -91,32 +74,16 @@ Known issues, to deal with later:
       - [ ] Expand server tests for handle/identity/password/OTP/cron. (The N+1 joins in
         `d1/authStore.ts`: see "The N+1 joins" in the 2026-12-20 audit below.)
 - [ ] **Checks, dev tools, single-format rule & docs hygiene:**
-      - [ ] Expand `tsconfig` coverage to scripts and test folders. The web app's tests and e2e
-        need Node's types beside the game's DOM ones: with `@types/node` in its tsconfig, `src/`
-        gets 16 type errors where the two disagree (2026-12-20), so give the tests their own tsconfig.
-        (The desktop app's type check and `profileSync.test.ts` run in `pnpm check` since
-        2026-12-20, done file.)
-      - [ ] Harden dev servers: `apps/tools/geodata`
-        child-process cleanup in `shutdown()`/`dev.ts`, `start.bat` away from `node --watch`,
-        non-airport rebuild/sync handling.
-        (`models/build.ts` temp dir cleanup and `brand/check.ts` covering desktop and
-        Android: done 2026-12-20, done file.)
-      - [ ] Align config/i18n/docs drift: `dev-dashboard.json` CLI args (`bench`, `prof`,
-        `db:pull`, `models`, `controllers:sdl-names`, `desktop:smoke`, `bootstrap`),
-        `docs/TOOLS.md` missing scripts, `geodata/package.json` Node engine `>=22.18` vs `>=24`,
-        `vue-tsc`/`@types/node` manifest versions, `es.ts` `: typeof en` typing + wording fixes
-        (`apps/web/src/i18n/locales/es.ts:455,1272`), hardcoded `'Pilot'` fallback
-        (`platform/account.ts:79`), dead code in `field.ts` (`FADE` and the
-        `fadeWithDistance` import are unused; the trees fade in `vegetation.ts`, with `BAND`),
-        stale `schema 1` comments
-        (`place.ts`, `POI_MANIFEST.md`).
+      - [ ] Left of the config and docs drift (the rest: done file, 2026-12-23): dead code in
+        `field.ts` (`FADE` and the `fadeWithDistance` import are unused; the trees fade in
+        `vegetation.ts`, with `BAND`).
       - [ ] Decide & clean up pre-launch legacy profile/settings/rates shims
         (`packages/core/src/profile.ts`, `settings.ts`, `rates.ts`,
         `apps/web/src/App.vue:786-799`) per `DECISIONS.md` ("One version of each file format
         until launch").
       - [ ] Maintainability refactors (gradual): break up `apps/web/src/App.vue` (1,996 lines)
-        into composables and deduplicate `fetchRemoteCached`/`hasGroundFor`/building & leaf
-        helpers across `world*.ts` and `field.ts`.
+        into composables, and deduplicate the building and leaf helpers between `field.ts`
+        (Codex's lane) and the `world*.ts` files (those share `worldFiles.ts` since 2026-12-23).
 
 ## Repository (Frank, on GitHub)
 
@@ -147,26 +114,19 @@ Left for later:
       `ROW_NUMBER()` for the per-parent limit: written and reverted in PR 76) and the server
       tests run with it. Small gain: few Better Auth calls list rows with a join. Decide.
 - [ ] **Security:**
-      - [ ] The hosted game's `_headers` (written by `apps/web/vite.config.ts`) sends only
-        `Reporting-Endpoints`. With the CSP item above, add `X-Content-Type-Options: nosniff`,
-        `Referrer-Policy: strict-origin-when-cross-origin` and `frame-ancestors` (or
-        `X-Frame-Options`), unless the game is to be embedded elsewhere (itch.io?): Frank decides.
+      - [ ] Frank decides: should other sites embed the game in a frame (itch.io?)? If not, add
+        `frame-ancestors 'none'` to the hosted game's policy (`apps/web/securityHeaders.ts`,
+        `hostedHeaders`; X-Frame-Options for old browsers).
       - [ ] `POST /v1/events` counts an install's recent events, then inserts: batches sent at
         the same moment can pass the 300 per 10 minutes cap. Low risk behind the per-IP limit;
         an insert that counts in the same statement, or a D1 batch, would close it.
-      - [ ] `GET /v1/health` is public and reads `skipped_events` from D1 on every call: a
-        health probe hits the database and lists event types the server doesn't know. Answer
-        `{ ok: true }` there and move the list to the admin reports (`app.ts`, after PR 74).
-      - [ ] `GET /v1/controllers/shipped` reads the whole controller database on every public
-        request, with no `Cache-Control`. A short public cache (a few minutes) or the Workers
-        cache would spare D1; check `pnpm controllers:export` still gets fresh data.
-      - [ ] The geodata server checks the dashboard guard on every request (`server.ts`, read
-        2026-12-20), but has no test like the controller and track builder ones: `server.ts`
-        starts on import, so the handler needs to move out of `main()` first.
 - [ ] **Good practices:**
-      - [ ] The flight step's "allocates nothing" goal (FLIGHT_MODEL.md, Goals) has no check;
-        heap counts are too noisy for CI. An opt-in script beside `pnpm bench` could report
-        bytes per step per aircraft, as measured on 2026-12-20 (done file).
+      - [ ] `pnpm alloc` (2026-12-23, Node 22) finds 2.4 to 6.7 KB allocated per flight step on
+        every aircraft, confirmed by the scavenges of a plain loop (about 2.6 KB a step), not the
+        20 bytes of the 2026-12-20 audit: about 0.6 to 1.6 MB a second at 240 Hz. The step functions
+        are optimised (TurboFan); V8's inlining flags change the number a lot, so it looks like
+        temporaries or boxed numbers in helpers that are not inlined. Find them (`--heap-prof` keeps
+        only live objects; a `--inspect` allocation timeline may), then `pnpm alloc --max 64`.
 
 - [ ] Left by the audit of 2026-12-22 (done file):
       - [ ] The track builder's test "saveModel: refuses a wrong model" failed once, when two test runs

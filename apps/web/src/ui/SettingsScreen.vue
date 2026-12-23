@@ -7,13 +7,14 @@ import {
 import { STICK_MODES, type StickMode } from '@f-light/core/input';
 import { calibrationModel, RACE_GUIDES, type RaceGuide } from '@f-light/core/profile';
 import { LOOK_MODES, type LookMode } from '@f-light/core/look';
+import { WIND_SETTINGS, type WindSetting } from '@f-light/core/wind';
 import {
   controllerFromText, readControllerFile,
   type ControllerProfile, type Profile, type TouchMode,
 } from '@f-light/core/profile';
 import {
   groundZoom, FLIGHT_DATA_FIELDS, FOV_RANGE, FOV_VIEWS, FPS_LIMITS, GRAPHICS_PRESETS, OSD_ITEMS, PLACED_OSD_ITEMS, RENDER_SCALES, SCENERY_DETAILS,
-  SEASONS, SHADOW_DETAILS, UNITS, VIDEO_QUALITIES, osdOpacity, presetOf, withPreset, type FlightDataField, type FovView,
+  GOGGLES_VIEWS, SEASONS, SHADOW_DETAILS, UNITS, VIDEO_QUALITIES, osdOpacity, presetOf, withPreset, type FlightDataField, type FovView,
   type GraphicsSettings, type OsdItem, type OsdSettings, type PlacedOsdItem, type RenderScale,
 } from '@f-light/core/settings';
 import { languages, signedDegrees, t } from '../i18n';
@@ -54,6 +55,7 @@ const emit = defineEmits<{
   restartInPlace: [on: boolean];
   lookMode: [mode: LookMode];
   realBattery: [on: boolean];
+  wind: [setting: WindSetting];
   skipControlsIntro: [on: boolean];
   lessonStickHelp: [on: boolean];
   vibration: [on: boolean];
@@ -222,6 +224,12 @@ async function importFile(e: Event) {
             <div class="row">
               <div class="rl"><b>{{ t.realBattery }}</b><span class="hp">{{ t.realBatteryNote }}</span></div>
               <button class="sw" role="switch" :aria-checked="profile.realBattery" :aria-label="t.realBattery" @click="emit('realBattery', !profile.realBattery)"><i /></button>
+            </div>
+            <div class="row">
+              <div class="rl"><b>{{ t.wind }}</b><span class="hp">{{ t.windNote }}</span></div>
+              <div class="seg ctl wide" role="group" :aria-label="t.wind">
+                <button v-for="w in WIND_SETTINGS" :key="w" :aria-pressed="w === profile.wind" @click="emit('wind', w)">{{ t.winds[w] }}</button>
+              </div>
             </div>
             <div class="row">
               <div class="rl"><b>{{ t.vibration }}</b><span class="hp">{{ t.vibrationNote }}</span></div>
@@ -422,6 +430,12 @@ async function importFile(e: Event) {
               <div class="rl"><b>{{ t.graphics.season }}</b></div>
               <div class="seg ctl wide" role="group" :aria-label="t.graphics.season">
                 <button v-for="v in SEASONS" :key="v" :aria-pressed="profile.graphics.season === v" @click="setGraphics({ season: v })">{{ t.graphics.seasons[v] }}</button>
+              </div>
+            </div>
+            <div class="row">
+              <div class="rl"><b>{{ t.graphics.goggles }}</b><span class="hp">{{ t.graphics.gogglesNote }}</span></div>
+              <div class="seg ctl wide" role="group" :aria-label="t.graphics.goggles">
+                <button v-for="v in GOGGLES_VIEWS" :key="v" :aria-pressed="profile.graphics.goggles === v" @click="setGraphics({ goggles: v })">{{ t.graphics.gogglesViews[v] }}</button>
               </div>
             </div>
           </section>

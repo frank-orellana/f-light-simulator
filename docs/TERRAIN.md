@@ -6,7 +6,8 @@ How the ground's shape is made, loaded and drawn, and the plan for flying anywhe
 
 - **Source.** [Terrain Tiles on AWS](https://registry.opendata.aws/terrain-tiles/)
   (Mapzen's terrarium PNGs: height = R·256 + G + B/256 − 32768 m). Free, no key, credit
-  required (shown on the start screen). In the US the data is USGS 3DEP (about 3–10 m);
+  required (shown on the start screen; each region's statement in the place's ATTRIBUTION.txt,
+  geodata `src/place/terrainCredit.ts`). In the US the data is USGS 3DEP (about 3–10 m);
   elsewhere SRTM and others (about 30–90 m).
 - **Importer.** `pnpm build-place <ICAO>` in the geodata app (`src/place/terrain.ts`) runs on our
   machines only. Tiles are cached in its `data/cache/build`. Players get our file and never contact AWS.
@@ -115,8 +116,10 @@ the aircraft approaches, and some POIs ship with the app.
    has some, and everything fades into haze from 6 km. Plain land and sea colours.
    The physics stands on the tiles shown: the renderer hands them to `FieldMap.world`
    (core `WorldGround`), whose sea counts as water. Where no tile is shown, the edge of the
-   map's terrain carries on. At Marshfield the two meet within 0.4 m on average (2.7 m at
-   worst). A tile turning into its children can still shift the ground slightly.
+   map's terrain carries on. At Marshfield the two were measured apart by 0.4 m on average
+   (2.7 m at worst): the tiles ease into the terrain's edge over 250 m (`EDGE_BLEND`), and the
+   physics stands on the eased tiles. A tile turning into its children can still shift the
+   ground slightly.
    The views following the aircraft may fly as far as the world terrain is baked
    (`FieldMap.worldReach`, 10 km at Marshfield, which geodata's
    `pnpm world-terrain KGHG` bakes); the RC view keeps its line-of-sight limit. Not yet: a floating origin for the

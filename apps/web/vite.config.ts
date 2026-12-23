@@ -7,6 +7,7 @@ import { fileURLToPath, URL } from 'node:url';
 import { defineConfig, loadEnv, type Connect, type Plugin } from 'vite';
 import vue from '@vitejs/plugin-vue';
 import { placesDevPath } from './placesProxy.ts';
+import { contentSecurityPolicy, headersFile, hostedHeaders, readHeadersFile } from './securityHeaders.ts';
 
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
@@ -126,20 +127,46 @@ const devPerf = (): Plugin => {
  * Chrome and Edge send a crash report (out of memory, a hung page) to the endpoint the page's
  * Reporting-Endpoints header names: the API's /v1/reports. Only from a secure page (localhost
  * or https), and only to https or localhost. Dev and preview send the header themselves; a
- * build with an absolute API writes it into _headers (Cloudflare Pages) beside index.html.
+ * build for the web with an https API writes it into _headers (securityHeaders, below).
  */
-const crashReports = (api: string | undefined): Plugin => {
+const crashReports = (): Plugin => {
   const header = (url: string) => `crash-reporting="${url}/v1/reports"`;
   return {
     name: 'crash-reports',
     configureServer: (server) => { server.middlewares.use((_req, res, next) => { res.setHeader('Reporting-Endpoints', header('/api')); next(); }); },
     configurePreviewServer: (server) => { server.middlewares.use((_req, res, next) => { res.setHeader('Reporting-Endpoints', header('/api')); next(); }); },
-    generateBundle() {
-      if (!api || !/^https:\/\//.test(api)) return;
-      this.emitFile({ type: 'asset', fileName: '_headers', source: `/*\n  Reporting-Endpoints: ${header(api.replace(/\/$/, ''))}\n` });
-    },
   };
 };
+
+/**
+ * The hosted game's security headers (securityHeaders.ts): a build for the web writes them into
+ * _headers beside index.html (Cloudflare Pages), and the preview server sends a build's
+ * _headers as Pages would, so the smoke test loads the game under them. The Android app gets
+ * its content security policy as a meta tag. The desktop builds have the desktop app's own
+ * (policy.cjs); the benchmark build plays a data: video to keep the screen on, and has none.
+ */
+const securityHeaders = (mode: string, api: string | undefined, places: string | undefined): Plugin => ({
+  name: 'security-headers',
+  configurePreviewServer(server) {
+    const file = resolve(server.config.root, server.config.build.outDir, '_headers');
+    if (!existsSync(file)) return;
+    const headers = readHeadersFile(readFileSync(file, 'utf8'));
+    server.middlewares.use((_req, res, next) => {
+      for (const [name, value] of headers) res.setHeader(name, value);
+      next();
+    });
+  },
+  transformIndexHtml() {
+    if (mode !== 'android') return;
+    return [{ tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy', content: contentSecurityPolicy([], { inlineScripts: true }) }, injectTo: 'head-prepend' }];
+  },
+  generateBundle() {
+    if (!hostedMode(mode)) return;
+    this.emitFile({ type: 'asset', fileName: '_headers', source: headersFile(hostedHeaders(api, places)) });
+  },
+});
+/** A build for the hosted site: not the desktop app's, the Android app's or the benchmark's. */
+const hostedMode = (mode: string) => !['preview', 'offline', 'android', 'bench'].includes(mode);
 
 // pnpm dev uses the sibling simple-i18n-ts source when present; builds use the npm package.
 const i18nLib = fileURLToPath(new URL('../../../simple-i18n-ts', import.meta.url));
@@ -174,9 +201,15 @@ function content(mode: string): Plugin {
   };
 }
 
+/** The API's and remote places' addresses a build for the web is made with (.env files, or the environment). */
+function builtUrls(mode: string): [string | undefined, string | undefined] {
+  const env = loadEnv(mode, fileURLToPath(new URL('.', import.meta.url)), 'VITE_');
+  return [env.VITE_API_URL, env.VITE_PLACES_BASE_URL];
+}
+
 export default defineConfig(({ command, mode }) => ({
   base: './',
-  plugins: [vue(), content(mode), devVersion(), treeSet(), missingFiles(), renderReload(), devPerf(), crashReports(['preview', 'offline', 'android'].includes(mode) ? undefined : loadEnv(mode, fileURLToPath(new URL('.', import.meta.url)), 'VITE_').VITE_API_URL)],
+  plugins: [vue(), content(mode), devVersion(), treeSet(), missingFiles(), renderReload(), devPerf(), crashReports(), securityHeaders(mode, ...builtUrls(mode))],
   define: {
     __APP_VERSION__: command === 'serve' ? 'globalThis.__appVersion' : JSON.stringify(currentVersion()),
     // Keep preview traffic on the local Worker even with a release API in the environment, and

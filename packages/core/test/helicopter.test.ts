@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  availablePower, Helicopter, hoverPower, trimRotor, type HeliSpec,
+  availablePower, Helicopter, hoverPower, SPOOL_UP, trimRotor, type HeliSpec,
 } from '../src/helicopter.ts';
 import { PISTON_TRAINER, SPORT_450 } from '../src/helicopters.ts';
 import { NEUTRAL, type Controls } from '../src/input.ts';
@@ -235,4 +235,42 @@ test('reset clears stale rotor loads so first step matches a fresh helicopter', 
 
   assert.equal(reused.state.rotor!.rpm, fresh.state.rotor!.rpm);
   assert.equal(reused.state.parts!.collective, fresh.state.parts!.collective);
+});
+
+test('a cold start: the rotor spools up from standing to its governed rpm over a few seconds, too slow to lift before', () => {
+  for (const [name, spec, time] of [['450', SPORT_450, SPOOL_UP.rc], ['piston', PISTON_TRAINER, SPOOL_UP.full]] as const) {
+    const h = new Helicopter(spec);
+    h.reset([0, 0, 0]);
+    assert.equal(h.state.rotor!.rpm, spec.governed, 'a relaxed start is spun up');
+    h.startCold();
+    assert.equal(h.state.rotor!.rpm, 0);
+    // The collective where it hovers once spun up: it stays down until the rpm is nearly there.
+    const lever = h.hoverLever;
+    let last = 0, lifted = Infinity;
+    for (let t = 1; t <= time + 4; t++) {
+      run(h, { throttle: lever }, 1);
+      const rpm = h.state.rotor!.rpm / spec.governed;
+      if (t === 1) assert.ok(rpm > 0.02 && rpm < 0.3, `${name} after a second: ${rpm}`);
+      if (t < time) assert.ok(rpm > last, `${name} rising at ${t} s: ${rpm} after ${last}`);
+      if (!h.state.onGround) lifted = Math.min(lifted, t);
+      if (rpm < 0.8) assert.ok(h.state.onGround, `${name} lifted at ${rpm} of its rpm`);
+      last = rpm;
+    }
+    assert.ok(Math.abs(last - 1) < 0.03, `${name} governed: ${last}`);
+    assert.ok(lifted > 0.6 * time && lifted < Infinity, `${name} lifts once spun up, at ${lifted} s`);
+    assert.ok(!h.state.crashed);
+  }
+});
+
+test('a cold start waits for the throttle hold; in the air there is none', () => {
+  const h = new Helicopter(SPORT_450);
+  h.reset([0, 0, 0]);
+  h.startCold();
+  run(h, { aux: { throttleHold: 1 } }, 3);
+  assert.ok(h.state.rotor!.rpm < 0.05, `held: ${h.state.rotor!.rpm}`);
+  run(h, { aux: { throttleHold: 0 } }, SPOOL_UP.rc + 3);
+  assert.ok(Math.abs(h.state.rotor!.rpm / SPORT_450.governed - 1) < 0.03, `${h.state.rotor!.rpm}`);
+  const up = flying(SPORT_450, 'trainer');
+  up.startCold();
+  assert.equal(up.state.rotor!.rpm, SPORT_450.governed);
 });

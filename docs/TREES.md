@@ -19,7 +19,7 @@ history.
 
 | Stage | Where | What it does |
 |---|---|---|
-| Generate | geodata (`pnpm build-place`), listed in the place's `place.json` (`features.trees`, read by core `place.ts`) | Land-cover raster over a 2 km square, a 9 m jittered grid, a tree per cell by stand density. Kind = shape (broadleaf, conifer) + 2 × place (upland, swamp, scrub). |
+| Generate | geodata (`pnpm build-place`), listed in the place's `place.json` (`features.trees`, read by core `place.ts`) | Land-cover raster over a 5 km square, a 9 m jittered grid, a tree per cell by stand density. Kind = shape (broadleaf, conifer) + 2 × place (upland, swamp, scrub). |
 | Store | `trees.bin` in `apps/web/public/places/<place>` | Core `treeFile.ts`, 'FLTE': a header with the species, trees sorted by 125 m tile with an index, 8 bytes a tree: x, z, height (dm), species, seed. Marshfield: 13,277 trees, 106 KB, mean height 15.5 m (6.7k upland broadleaf, 2.2k upland conifer, 3.8k swamp broadleaf, 0.5k swamp conifer, 84 scrub). |
 | Load | `render/vegetation.ts` `loadTreeFile`, core `treeFile.ts` `decodeTrees` | Fetched once on the main thread, decoded into one JS object per tree. Fetched twice in effect: for the renderer and for the physics (`App.vue` `solidTrees`), sharing the promise. |
 | Thin out | core `treeShown(index, share)` | Far from both the camera and the aircraft only: low 30 %, medium 55 %, high 100 % of trees, by index. Near (300 m low, 500 m medium) every tree is drawn. |
@@ -27,7 +27,7 @@ history.
 | Draw | `render/vegetation.ts` `planter` | Near clusters, crossed billboards, impostors (below). Thin instances in tiles of 125, 250 and 500 m. |
 | Cull | `field.ts` `update` | Tiles past their level's reach from both the camera and the aircraft are disabled; levels hand over with a dither fade. |
 | Season | `Field.setSeason` | Swaps the instance colour buffer (summer, autumn). |
-| Shadows | `sceneryShade.ts` | Only the billboards cast (alpha tested), into two maps round the camera, 300 m and 1250 m (coarser), each drawn once and kept until the camera has moved 60 or 125 m or the trees change. A third, to 3 km, has the buildings only. |
+| Shadows | `sceneryShade.ts` | Only the billboards cast (alpha tested), into two maps round the camera, 300 m and 1250 m (coarser), each drawn once and kept until the camera has moved 60 or 125 m or the trees change. A third, to 3 km, has the buildings only (on Ultra the trees too). The streamed world's trees cast on High and Ultra, from two crossed quads per kind cut from the impostor (`createWorldTreeCasters`). |
 | Scene | `scene.ts` | Large-world rendering (floating origin, 64-bit matrices); linear fog from 6 to 11.5 km, far beyond the trees. |
 | Physics | core `trees.ts` `treeGrid` | The trunk, limbs and leaf clusters as drawn near (see What is solid). Every tree is solid on every device. |
 
@@ -182,10 +182,10 @@ The tasks are in [todo/trees.md](todo/trees.md).
 
 - **The tree file** has the header, tile index, species and seeds (Today, Store). Each tree's
   look comes from its seed (core `treeLook`). Left: building a tile at a time from the index.
-- **Beyond the 2 km square.** Today `recipes.ts` sets `treeReach = 1000` m (a 2 km square round the pilot), even
-  though `field.ts` already draws impostors out to 1.5 km (Medium) / 2.5 km (High). Raising
-  `treeReach` to 2,000–2,500 m is a quick stopgap for single POIs (staying within the 15 MB
-  per-airport budget), but scaling to fly-anywhere requires moving distant trees onto the shared
+- **Beyond the 5 km square.** `recipes.ts` sets `TREE_REACH = 2500` m (a 5 km square round the
+  pilot, builder 10, 2026-12-23), as far as `field.ts` draws trees on High (Medium 1.5 km); it was
+  1,000 m. That stopgap suits single POIs (an estimated 2 MB of trees at the most wooded, within
+  the 15 MB per-airport budget), but scaling to fly-anywhere requires moving distant trees onto the shared
   Web Mercator `worldTiles` `z/x/y` grid—generated from land cover, impostor-only and sparser,
   streamed with the world terrain/imagery tiles, with each tile using its own local origin so
   float32 thin-instances stay sharp under floating origin. POI packages keep their dense near

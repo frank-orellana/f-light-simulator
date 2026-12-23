@@ -26,8 +26,6 @@ is not built yet is greyed out with "Later" in the UI:
       kind of aircraft today (place.json `spots`). Slots from a race track's gates are in core
       (`race/startSpots.ts`); the track builder could offer them as a button. Named spots change
       the `spots` format, so they need the geodata map page and the game's start too.
-- [ ] A game link that opens a place to fly outside the dev preview (`?place=`); the tool's
-      "Fly in the game" uses the dev preview (`?preview=<slug>&fly`) for now.
 - [ ] Scenery editing for roads, bridges and objects: in the map editor of the track builder, into
       the same objects file, not a second editor here (Frank, 2026-12-21; RACING.md, Map editor).
 - [ ] Your own photos (drone orthophotos) as a Photos source.
@@ -35,10 +33,10 @@ is not built yet is greyed out with "Later" in the UI:
       cached tiles no other place uses.
 
 ## Next
-- [ ] Places bundled per build, what is left (the rest in done/2026-12.md): a `bundleIn` picker in
-      the geodata UI (the settings field and its check exist; edit place-settings/<slug>.json until
-      then), packaging for the iOS, Steam and Quest builds once they have scripts, and the budgets
-      in core `placeBundles.ts` checked against each store (todo/platforms.md, Shared release checks).
+- [ ] Places bundled per build, what is left (the rest, the picker in Release too, in
+      done/2026-12.md): packaging for the iOS, Steam and Quest builds once they have scripts, and
+      the budgets in core `placeBundles.ts` checked against each store (todo/platforms.md, Shared
+      release checks).
       - [ ] A race package with only its race area: the ground, imagery, buildings and objects
             within the track's race radius of its course (RACING.md, "The race area").
 - [P] Airport imagery fetcher: fit additional aerial imagery around airports into the ground
@@ -131,7 +129,6 @@ is not built yet is greyed out with "Later" in the UI:
   repo format agnostic to how tiles were acquired.
 
 ## POI imagery administrator
-- [ ] Rename a place in the UI.
 - [ ] Publish to the R2 bucket (see Production hosting).
 - [ ] Support importing custom imagery (e.g. personal drone orthophotos such as El Salvador) into
       the same POI repository format with proper attribution metadata.

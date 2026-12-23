@@ -15,7 +15,7 @@ import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { Scene } from '@babylonjs/core/scene';
 import { applyPoiFlatten, type FieldMap } from '@f-light/core/map';
 import { FLAT, rtinFor } from '@f-light/core/rtin';
-import { decodeTerrain, terrainReach, type TerrainChunk } from '@f-light/core/terrain';
+import { decodeTerrain, terrainHeight, terrainReach, type TerrainChunk } from '@f-light/core/terrain';
 import {
   ancestorTile, COARSE_ZOOMS, MAX_TERRAIN_ZOOM, TILE_K, sampleSubChunk, tileName, tileRect, tilesAround, WORLD_TILES, type TileChoice, type TileKey,
 } from '@f-light/core/worldTiles';
@@ -23,6 +23,7 @@ import type { SceneryDetail } from '@f-light/core/settings';
 import { GRASS, SEA, SEA_LEVEL, type WorldBaseTexture } from './groundMaterial';
 import { PLACES_BASE_URL, resolveUrlPath } from '../platform/places';
 import { photoChain } from './photoChain';
+import { fetchRemoteCached } from './worldFiles';
 import type { BuildQueue } from './buildQueue';
 
 /** Seconds between choosing tiles: the camera moves little in between. */
@@ -37,7 +38,11 @@ const KEEP_IMAGERY = 200;
 const BASE_PX = 2048;
 /** On Ultra the ground (its shape and its photo) is as fine this many times farther away. */
 const ULTRA_SPLIT = 1.6;
-const TILE_CACHE = 'f-light-world-tiles-v1';
+/**
+ * Beside a map's own terrain the tiles' ground eases into its edge over this many metres: the
+ * two are measured apart and met with a step (up to 2.7 m at Marshfield).
+ */
+const EDGE_BLEND = 250;
 
 interface Loaded {
   tile: TileKey;
@@ -91,6 +96,22 @@ function tileMesh(scene: Scene, material: StandardMaterial, map: FieldMap, tile:
       for (let c = 0; c < size; c++) {
         const idx = rw * size + c;
         meshHeights[idx] = applyPoiFlatten(paddedPois, r.x0 + c * dx, z, heights[idx] - base) + base;
+      }
+    }
+  }
+  // Eased into the map's terrain (EDGE_BLEND). Only on the tiles that load (to z15): finer ones
+  // are cut from those, so they have it already, and the physics stands on the same ground.
+  const terrain = map.terrain;
+  if (terrain && skip > 0 && tile.z <= MAX_TERRAIN_ZOOM && r.x0 < skip + EDGE_BLEND && r.x1 > -skip - EDGE_BLEND
+    && r.z0 < skip + EDGE_BLEND && r.z1 > -skip - EDGE_BLEND) {
+    const from = meshHeights, edge = skip - 0.01;
+    meshHeights = new Float32Array(size * size);
+    for (let rw = 0; rw < size; rw++) {
+      const z = r.z0 + rw * dz, ez = Math.min(edge, Math.max(-edge, z));
+      for (let c = 0; c < size; c++) {
+        const x = r.x0 + c * dx, ex = Math.min(edge, Math.max(-edge, x)), idx = rw * size + c;
+        const t = Math.min(1, Math.hypot(x - ex, z - ez) / EDGE_BLEND), keep = t * t * (3 - 2 * t);
+        meshHeights[idx] = keep === 1 ? from[idx] : from[idx] + (terrainHeight(terrain, ex, ez) + base - from[idx]) * (1 - keep);
       }
     }
   }
@@ -151,23 +172,6 @@ function tileMesh(scene: Scene, material: StandardMaterial, map: FieldMap, tile:
   return { mesh, hasGeometry: indices.length > 0, chunk: meshHeights === heights ? chunk : { size, heights: meshHeights } };
 }
 
-async function fetchRemoteCached(url: string): Promise<Response | undefined> {
-  const useCache = !import.meta.env.DEV && typeof caches !== 'undefined';
-  if (useCache) {
-    try {
-      const cache = await caches.open(TILE_CACHE);
-      const hit = await cache.match(url);
-      if (hit?.ok) return hit;
-      const res = await fetch(url);
-      if (res.ok) void cache.put(url, res.clone()).catch(() => {});
-      return res;
-    } catch {
-      /* fall through to plain fetch */
-    }
-  }
-  return fetch(url);
-}
-
 function loadImageElement(url: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new Image();
@@ -177,12 +181,29 @@ function loadImageElement(url: string): Promise<HTMLImageElement> {
   });
 }
 
+/** A photo as a texture, once loaded; rejected, and freed, if it cannot be. */
+function loadTexture(scene: Scene, url: string): Promise<Texture> {
+  return new Promise((resolve, reject) => {
+    let tex: Texture | undefined;
+    // Later, not inside the constructor, where tex is not yet set.
+    const done = (ok: boolean) => queueMicrotask(() => {
+      if (ok) return resolve(tex!);
+      tex?.dispose();
+      reject(new Error('image decode failed'));
+    });
+    tex = new Texture(url, scene, false, true, Texture.TRILINEAR_SAMPLINGMODE, () => done(true), () => done(false));
+    tex.wrapU = tex.wrapV = Texture.CLAMP_ADDRESSMODE;
+    tex.anisotropicFilteringLevel = 8;
+  });
+}
+
 export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOrigin?: (covered: boolean) => void) {
   const material = new StandardMaterial('worldGround', scene);
   material.diffuseColor = Color3.White(); // the vertices' colours
   material.specularColor = Color3.Black();
   material.zOffset = 3; // farthest ground tier: behind local terrain (+36), aprons (+30), taxiways, runways, and buildings (0)
   material.zOffsetUnits = 42;
+  material.freeze(); // never changed after (a tile with a photo has a material of its own)
   const loaded = new Map<string, Loaded>();
   const coarseTerrain = new Map<string, CoarseTerrainEntry>();
   const imagery = new Map<string, ImageryEntry>();
@@ -299,6 +320,7 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
       mat.diffuseTexture = cloned;
       entry.clonedTex = cloned;
     }
+    mat.freeze(); // never changed after: a finer photo gets a new one
     entry.ownMaterial = mat;
     entry.mesh.material = mat;
     entry.mesh.useVertexColors = false;
@@ -375,18 +397,17 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
         }
         const objectUrl = URL.createObjectURL(blob);
         try {
-          const img = await loadImageElement(objectUrl);
+          // Decoded only where it is used: as an image for a tile painted onto the local
+          // ground's canvas (overlapsBase), and as a texture for one drawn on its own mesh.
+          // A tile wholly inside the local grid is only painted: no GPU copy.
+          const img = overlapsBase ? await loadImageElement(objectUrl) : undefined;
+          const tex = insideLocal(r) ? undefined : await loadTexture(scene, objectUrl);
           if (map !== forMap || imagery.get(name) !== entry) {
+            tex?.dispose();
             URL.revokeObjectURL(objectUrl);
             return;
           }
-          // A tile wholly inside the local grid is painted onto it. No second GPU copy.
-          if (!insideLocal(r)) {
-            const tex = new Texture(objectUrl, scene, false, true, Texture.TRILINEAR_SAMPLINGMODE);
-            tex.wrapU = tex.wrapV = Texture.CLAMP_ADDRESSMODE;
-            tex.anisotropicFilteringLevel = 8;
-            entry.texture = tex;
-          }
+          entry.texture = tex;
           entry.objectUrl = objectUrl;
           entry.img = img;
           entry.status = 'ok';

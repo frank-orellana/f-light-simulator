@@ -172,7 +172,7 @@ test('browser crash reports are stored as fatal errors; other reports are ignore
 });
 
 for (const [name, make] of [['memory', () => memoryStores()], ['D1', () => d1Stores(sqliteD1())]] as const) {
-  test(`${name} store: events of unknown types are skipped and counted, shown by health`, async () => {
+  test(`${name} store: events of unknown types are skipped and counted, not shown by health`, async () => {
     let now = 5000;
     const stores = make();
     const app = createApp({ stores, allowedOrigins: [ORIGIN], now: () => now });
@@ -181,11 +181,10 @@ for (const [name, make] of [['memory', () => memoryStores()], ['D1', () => d1Sto
     now = 6000;
     assert.equal((await post(app, body([newer]))).status, 204); // nothing known in it
     assert.equal(await stores.events.countSince(installId, 0), 1);
-    const health = await (await app.request('/v1/health')).json();
-    assert.deepEqual(health, {
-      ok: true,
-      skippedEvents: [{ type: 'newer_thing', count: 3, firstAt: 5000, lastAt: 6000, appVersion: '0.2.0' }],
-    });
+    assert.deepEqual(await (await app.request('/v1/health')).json(), { ok: true });
+    // As JSON: D1's rows have no prototype.
+    assert.deepEqual(JSON.parse(JSON.stringify(await stores.events.skipped())),
+      [{ type: 'newer_thing', count: 3, firstAt: 5000, lastAt: 6000, appVersion: '0.2.0' }]);
   });
 
   test(`${name} store: at most ${MAX_SKIPPED_TYPES} skipped types are kept`, async () => {
@@ -207,7 +206,6 @@ for (const [name, make] of [['memory', () => memoryStores()], ['D1', () => d1Sto
     for (let i = 0; i < RATE.events / 50; i++) assert.equal((await post(app, fifty)).status, 204);
     const res = await post(app, body([{ type: 'newer_thing', at: 1 }]));
     assert.equal(res.status, 429);
-    const health = await (await app.request('/v1/health')).json() as { skippedEvents: unknown[] };
-    assert.deepEqual(health.skippedEvents, []);
+    assert.deepEqual(await stores.events.skipped(), []);
   });
 }

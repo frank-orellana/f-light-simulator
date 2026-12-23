@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createApp } from '../src/app.ts';
 import { d1Stores } from '../src/d1/index.ts';
 import { memoryStores } from '../src/stores/index.ts';
-import { IMAGE_BYTES } from '../src/routes/controllers.ts';
+import { IMAGE_BYTES, SHIPPED_MAX_AGE } from '../src/routes/controllers.ts';
 import { SEED_DB } from '@f-light/core/controllers/seed';
 import { sqliteD1 } from './sqliteD1.ts';
 
@@ -29,6 +29,17 @@ for (const [name, make] of [['memory', () => memoryStores()], ['D1', () => d1Sto
     }
     assert.deepEqual(await (await app.request('/v1/controllers/reports/errors')).json(),
       [['load', 'a', 2], ['load', 'b', 1]]);
+  });
+
+  test(`${name}: skipped event types are an owner's report; the shipped layouts are cached briefly`, async () => {
+    const { app, stores } = setup();
+    await stores.events.countSkipped({ newer_thing: 2 }, 'a', 10);
+    const skipped = await (await app.request('/v1/controllers/reports/skipped')).json() as { type: string; count: number }[];
+    assert.deepEqual(skipped.map((s) => [s.type, s.count]), [['newer_thing', 2]]);
+    assert.equal((await setup({ devWrites: false }).app.request('/v1/controllers/reports/skipped')).status, 403);
+    const shipped = await app.request('/v1/controllers/shipped');
+    assert.equal(shipped.status, 200);
+    assert.equal(shipped.headers.get('cache-control'), `public, max-age=${SHIPPED_MAX_AGE}`);
   });
 
   test(`${name}: session starts count flights, including older sessions without an assist`, async () => {

@@ -22,6 +22,8 @@ export interface PlaceSettings {
   features?: boolean;
   budget_mb?: number;
   online?: boolean;
+  /** The builds that carry it offline; absent: online only. */
+  bundleIn?: import('../place/manifest.ts').BuildTarget[];
   spots?: Partial<Record<SpotKind, SpotSetting>>;
   created: string;
   updated: string;

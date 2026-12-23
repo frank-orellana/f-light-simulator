@@ -1,4 +1,7 @@
-export const es = {
+import type { en } from './en';
+
+// The same keys as en.ts, so a missing or extra one fails the type check.
+export const es: typeof en = {
   builder: {
     review: {
       title: 'Revisar publicación local', tip: 'Actualiza los archivos indicados de esta copia del juego. No se sube nada.',

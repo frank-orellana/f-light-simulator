@@ -16,7 +16,8 @@ behind the same interface (see "Other models" below).
   a product page. No aerodynamic tables to invent. A few numbers give a flyable aircraft;
   more numbers refine it.
 - **Portable and cheap.** Plain TypeScript in `packages/core`: no DOM, no allocations per
-  step, a few hundred force evaluations per step at 240 Hz even on old phones.
+  step, a few hundred force evaluations per step at 240 Hz even on old phones. `pnpm alloc`
+  measures the bytes per step of each aircraft (opt-in, too noisy for CI).
 - **Testable.** Each part has unit tests. Whole-aircraft behaviour is checked against cases
   stored as data files, so a port to another language can run the same checks.
 
@@ -208,12 +209,15 @@ Both implement `FlightModel`, use the same spawn helpers, resolve contacts throu
 
   A bound flight-mode switch picks trainer, sport or acro, as on a real quad. Airplanes fly the
   same levels through `stabiliser.ts`, like an RC gyro receiver. Easy and trainer are angle
-  mode with a coordinated rudder; sport is horizon; acro passes the sticks through. Its gains
+  mode with a coordinated rudder, easy with an auto throttle that holds the speed the throttle
+  was left at; sport is horizon; acro passes the sticks through. Its gains
   scale with airspeed over span, and it never pulls the wing into a stall.
 - **Helicopter** (`helicopter.ts`): both the electric and piston trainers have a single
   main rotor with cyclic and collective, a geared tail rotor and skid contacts. Rotor
-  inertia and the one-way clutch let the rotor keep turning in autorotation. See
-  [the rotor model](helicopter-physics-decision.md).
+  inertia and the one-way clutch let the rotor keep turning in autorotation. Both start spun
+  up at their governed rpm; a realistic free flight's ground start is cold (`startCold`): the
+  rotor spools up over `SPOOL_UP` seconds (8 for RC, 15 full size) once the throttle hold is
+  off. See [the rotor model](helicopter-physics-decision.md).
 
 ## Other models
 JSBSim, if it comes, implements the same `FlightModel` and reads the same `World`. JSBSim
@@ -271,7 +275,8 @@ Each step ends with something flyable and tested.
    thrust, or a hands-off full-power takeoff climbs into a stall. Also fixed: the battery's
    sag swung between full and no current when the pack's resistance matched the motor's
    (now solved together).
-5. **Wind:** steady wind and gusts in `World.air`, a setting for it, and slope lift later.
+5. ~~**Wind:**~~ Done: steady wind, gusts and slope lift in `wind.ts` (`windyWorld`), and its
+   setting (Profile.wind: off, light, gusty; free flight only), which `FlightSession.wind` flies.
 6. **Quad and helicopter** on the same base (done, reviewed 2026-12-15). No shared
    integration work remains. Both pass zero for time to `world.air`, so step 5 must
    supply simulation time for gusts. Racer blackbox tuning is separate aircraft work.

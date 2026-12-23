@@ -1,4 +1,5 @@
 @echo off
 cd /d %~dp0
-node --watch --watch-preserve-output src/server.ts --dev --open
+rem pnpm dev's restarts (src/dev.ts), not node --watch: on Windows a file only read restarts that.
+node src\dev.ts --open
 pause

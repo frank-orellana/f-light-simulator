@@ -2,11 +2,15 @@
 //   pnpm --filter geodata rebuild-places --outdated --world --sync
 //   pnpm --filter geodata rebuild-places --world --clean
 //   pnpm --filter geodata rebuild-places --sync-only
+// Every built place, airports by code and the others (fields, nature) by slug. --sync copies again
+// only what the app already bundles (apps/web/public/places): putting a place there is the Release
+// step's choice, as in the UI's batch.
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { ROOT } from './paths.ts';
 import { BUILDER_VERSION } from './place/manifest.ts';
 import { syncPlaceToWeb } from './place/sync.ts';
+import { ensureSettings } from './placesApi.ts';
 import { loadBuiltPlaces } from './poi.ts';
 
 const args = process.argv.slice(2);
@@ -18,9 +22,9 @@ const clean = args.includes('--clean');
 const doSync = args.includes('--sync') || args.includes('--sync-only');
 const syncOnly = args.includes('--sync-only');
 
-function runBuild(icao: string): Promise<number> {
+function runBuild(slug: string): Promise<number> {
   return new Promise((resolve) => {
-    const cliArgs = [path.join(ROOT, 'src', 'buildPlace.ts'), icao];
+    const cliArgs = [path.join(ROOT, 'src', 'buildPlace.ts'), slug];
     if (withWorld) cliArgs.push('--world');
     if (noFeatures) cliArgs.push('--no-features');
     if (noCache) cliArgs.push('--no-cache');
@@ -38,8 +42,8 @@ if (!places.length) {
 }
 
 const targets = syncOnly
-  ? places.filter((p) => p.shippable && p.syncState !== 'synced')
-  : places.filter((p) => p.icao && (!onlyOutdated || p.needsRebuild));
+  ? places.filter((p) => p.shippable && p.syncState === 'stale')
+  : places.filter((p) => !onlyOutdated || p.needsRebuild);
 
 console.log(
   `Builder v${BUILDER_VERSION}: ${places.length} built place(s), `
@@ -49,15 +53,16 @@ console.log(
 let failed = 0, synced = 0;
 for (const [idx, place] of targets.entries()) {
   if (!syncOnly) {
-    console.log(`\n=== [${idx + 1}/${targets.length}] ${place.icao} (${place.slug}) ===`);
-    const code = await runBuild(place.icao!);
+    console.log(`\n=== [${idx + 1}/${targets.length}] ${place.icao ?? place.slug} (${place.slug}) ===`);
+    ensureSettings(place.slug, place); // a place built before it had settings: from its place.json
+    const code = await runBuild(place.slug);
     if (code !== 0) {
       console.error(`Failed to build ${place.slug} (exit ${code})`);
       failed++;
       continue;
     }
   }
-  if (doSync) {
+  if (doSync && place.syncState !== 'unshipped') {
     try {
       const r = await syncPlaceToWeb(place.slug);
       console.log(`Synced ${r.slug} v${r.version} (${(r.bytes / 1e6).toFixed(2)} MB, ${r.files} files) → apps/web/public/places/`);

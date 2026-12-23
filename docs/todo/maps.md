@@ -8,21 +8,16 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
 - [ ] Terrain data:
       - [ ] USGS 3DEP 1 m lidar for US maps.
       - [ ] Copernicus GLO-30 elsewhere.
-- [ ] Terrain: check the Terrain Tiles attribution wording for each source region.
 - [ ] Shadows on High, now that the scenery's are kept (`sceneryShade.ts`):
       - [ ] Measure them on phones.
       - [ ] Measure them on the Quest 3.
       - [ ] If they are as cheap there as on desktop, give Medium the scenery's shadows too,
         perhaps without the 4096 map (it takes 80 MB, the three 120).
-- [ ] Shadows: the streamed world's trees and buildings cast none. They could join the kept
-      map: add them to the casters and change the version when a tile loads.
 - [ ] World terrain:
-      - [ ] Faint lines at the map terrain's chunk edges over the sea (skirts showing through).
       - [ ] Host the tiles (R2 behind the CDN).
       - [ ] Bake more of the world.
       - [ ] The ground can shift a little when a tile turns into its children (physics stands
         on the shown tile).
-      - [ ] A step of up to 2.7 m where Marshfield's own terrain meets the tiles.
 - [ ] Plymouth (PYM) and Boston Logan (BOS) as maps: world tiles are baked 10 km around each
       (geodata: `pnpm world-terrain 41.909,-70.729 10` and `42.363,-71.006 10`, not in the bootstrap).
       - [ ] Plymouth map.
