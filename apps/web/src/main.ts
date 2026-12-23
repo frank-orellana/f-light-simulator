@@ -8,6 +8,7 @@ import App from './App.vue';
 import { installErrorReporting } from './platform/errors';
 import { reportError } from './platform/telemetry';
 import { installRenderGuard } from './dev/renderGuard';
+import { installLinksOut } from './platform/linksOut';
 
 showUnreleased(import.meta.env.DEV); // dev builds show unreleased modes, aircraft and maps
 showFrameRateByDefault(import.meta.env.DEV); // dev builds start with the frame rate on; it can be turned off
@@ -17,6 +18,8 @@ if (bench && bench !== 'run' && bench !== 'manual') {
   import('./dev/benchRunner').then(({ startRunner }) => startRunner()).catch(reportAsyncError);
 } else {
   const app = createApp(App);
+  // The phone app sends links to other sites to the phone's browser (platform/linksOut.ts).
+  if (import.meta.env.MODE === 'android') installLinksOut(reportAsyncError);
   installErrorReporting(app);
   // Preview builds too: they are what phones and headsets try. No console there, so it is reported.
   if (import.meta.env.DEV) installRenderGuard(app);
