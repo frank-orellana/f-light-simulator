@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Releases: every place, map scenery and race in one list, with what the game has, what is waiting
 // and what stands in the way (docs/CONTENT_RELEASES.md). Edit build targets here. A place is released from
-// its Release step. Course and scenery reviews open in the builder.
+// its Release step. Race and map scenery reviews open in the builder.
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { t } from '../../i18n/index.ts';
 import { filterContent, type ContentFilter, type ContentRow, type ContentState, type ContentType } from '../../contentCatalogue.ts';
@@ -75,9 +75,19 @@ const label = (key: string) => {
   const row = rows.value.find((r) => r.key === key);
   return row ? `${t.releases.types[row.type]} · ${nameOf(row)}` : key;
 };
-/** A race the game has, on a map whose scenery has changes waiting: the race looks different in the builder. */
-const mapWaiting = (row: ContentRow) => row.type === 'race' && row.state === 'released'
-  && rows.value.some((r) => r.key === `scenery:${row.place}` && r.state !== 'released');
+/** What a race and its map's scenery go out with, when something moved between them. */
+const tiedTo = (row: ContentRow) => (row.type === 'scenery' ? row.paired && `${t.releases.types.race} · ${row.paired}`
+  : row.type === 'race' && rows.value.some((r) => r.paired === row.id) ? t.releases.types.scenery : '');
+/** The builder's words for a race and map scenery: a draft is a draft, released before or not. */
+function stateOf(row: ContentRow): { text: string; tip: string } {
+  const { states, stateTips, raceState, raceTips, sceneryTips } = t.releases;
+  if (row.type === 'place' || row.state === 'notBuilt') return { text: states[row.state], tip: stateTips[row.state] };
+  return row.type === 'race' ? { text: raceState[row.state], tip: raceTips[row.state] }
+    : { text: states[row.state === 'released' ? 'released' : 'draft'], tip: sceneryTips[row.state] };
+}
+/** The builder's review, with this row's part ticked. */
+const reviewUrl = (row: ContentRow) => builderUrl(row.type === 'race' || row.paired ? { track: row.paired ?? row.id } : { map: row.id, panel: 'scenery' })
+  + '&review=' + row.type;
 const placeOf = (row: ContentRow) => t.releases.maps[row.placeName as 'town'] ?? row.placeName;
 const cls: Record<ContentState, string> = { draft: 'mute', changes: 'info', released: 'ok', notBuilt: 'mute' };
 const icon: Record<ContentType, string> = { place: '⛰', scenery: '⛲', race: '🏁' };
@@ -156,8 +166,8 @@ function clear(): void {
             </td>
             <td>{{ row.type === 'place' ? '—' : placeOf(row) }}</td>
             <td>
-              <span class="chip" :class="cls[row.state]" :data-tip="row.type === 'race' && row.state !== 'notBuilt' ? t.releases.raceTips[row.state] : t.releases.stateTips[row.state]">{{ t.releases.states[row.state] }}</span>
-              <div v-if="mapWaiting(row)" class="small muted" :data-tip="t.releases.mapWaitingTip">{{ t.releases.mapWaiting }}</div>
+              <span class="chip" :class="cls[row.state]" :data-tip="stateOf(row).tip">{{ stateOf(row).text }}</span>
+              <div v-if="tiedTo(row)" class="small muted" :data-tip="t.releases.tiedTip">{{ t.releases.tied(tiedTo(row)!) }}</div>
               <div v-if="row.released !== null || row.working !== null" class="small muted">{{ t.releases.versions(row.released, row.working) }}</div>
             </td>
             <td>
@@ -175,7 +185,7 @@ function clear(): void {
               <button v-if="row.requested" class="btn sm" :disabled="saving" :data-tip="t.releases.packTip" @click="choose(row)">{{ t.releases.pack }}</button>
               <a v-if="row.type !== 'place' && row.state !== 'released' && !row.blockers.length" class="btn sm"
                 :class="{ 'is-off': !store.builderUp }" target="_blank"
-                :href="builderUrl(row.type === 'race' || row.paired ? { track: row.paired ?? row.id } : { map: row.id, panel: 'scenery' }) + '&review=1'"
+                :href="reviewUrl(row)"
                 :data-tip="store.builderUp ? t.releases.reviewTip : t.overview.builderDownTip">{{ t.releases.review }} ↗</a>
               <a v-if="row.type === 'race'" class="btn sm" :class="{ 'is-off': !store.builderUp }" :href="builderUrl({ track: row.id })" target="_blank"
                 :data-tip="store.builderUp ? t.releases.openRaceTip : t.overview.builderDownTip">{{ t.releases.openRace }} ↗</a>

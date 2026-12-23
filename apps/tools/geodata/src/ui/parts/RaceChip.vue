@@ -10,5 +10,5 @@ const cls = { conflict: 'err', released: 'ok', changes: 'info', draft: 'mute' };
 </script>
 
 <template>
-  <small class="chip" :class="cls[state]" :data-tip="t.releases.raceTips[state]">{{ state === 'conflict' ? t.releases.conflict : t.releases.states[state] }}</small>
+  <small class="chip" :class="cls[state]" :data-tip="t.releases.raceTips[state]">{{ state === 'conflict' ? t.releases.conflict : t.releases.raceState[state] }}</small>
 </template>
