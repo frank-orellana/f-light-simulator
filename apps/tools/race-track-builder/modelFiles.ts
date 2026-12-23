@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { join } from 'node:path';
 import { MODEL_ID, modelToJson } from '../../../packages/core/src/model/modelJson.ts';
 import { parseModel, type ModelSource } from '../../../packages/core/src/model/model.ts';
+import { addModels } from '../../../packages/core/src/props.ts';
 import { writeGlbs } from '../asset-pipeline/models/modelFiles.ts';
 import { glbPieces, importGlb } from '../asset-pipeline/models/readGlb.ts';
 
@@ -22,12 +23,14 @@ export interface ModelDirs {
 const idsIn = (models: string) => readdirSync(models).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)).sort();
 
 /** model/models.ts for these models: written whole, in id order. */
-export const registrySource = (ids: readonly string[]) => `// The built-in models (packages/core/src/data/models), checked when loaded. Written by the
-// model editor when it saves a new one; by hand, add its import and its name to the list.
+export const registrySource = (ids: readonly string[]) => `// The built-in models (packages/core/src/data/models), checked and put in the catalogue (props.ts)
+// when imported: by tools and tests. The game loads only those its maps use (delivery.ts). Written by
+// the model editor when it saves a new one; by hand, add its import and its name to the list.
 ${ids.map((id) => `import ${id}Json from '../data/models/${id}.json' with { type: 'json' };`).join('\n')}
+import { addModels } from '../props.ts';
 import { parseModel, type Model } from './model.ts';
 
-export const MODELS: readonly Model[] = [${ids.map((id) => `${id}Json`).join(', ')}].map(parseModel);
+export const MODELS: readonly Model[] = addModels([${ids.map((id) => `${id}Json`).join(', ')}].map(parseModel));
 `;
 
 /** Every model file, read, in id order. Throws, naming it, on one that is not JSON. */
@@ -53,10 +56,14 @@ export function saveModel(dirs: ModelDirs, id: string, body: string) {
   const isNew = !idsIn(dirs.models).includes(id);
   if (isNew && idsIn(dirs.models).some((other) => other.toLowerCase() === id.toLowerCase())) throw new Error('taken');
   // First what can fail (a picture that is not there).
+  for (const { texture } of Object.values(model.materials)) {
+    if (texture && !existsSync(join(dirs.surfaces, texture.file))) throw new Error(`${texture.file}: no such picture`);
+  }
   writeGlbs(model, dirs.glbs, dirs.surfaces, dirs.imported);
   writeFileSync(join(dirs.models, `${id}.json`), modelToJson(model));
   const source = registrySource(idsIn(dirs.models));
   if (!existsSync(dirs.registry) || readFileSync(dirs.registry, 'utf8') !== source) writeFileSync(dirs.registry, source);
+  addModels([model]); // so a map or course saved next can place it
   return { saved: id, new: isNew };
 }
 

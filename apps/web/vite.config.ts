@@ -177,10 +177,14 @@ function content(mode: string): Plugin {
   return {
     name: 'course-content',
     configureServer(server) {
+      let read: ReturnType<typeof readSource> & { at: number } | undefined;
       server.middlewares.use('/content', (req, res, next) => {
         const path = 'content' + req.url?.split('?')[0];
         if (!/^content\/(index|[a-f0-9]{64})\.json$/.test(path)) return next();
-        const { index, source } = readSource(repoRoot);
+        // Every model too: a course sent from the builder can place any. A page asks for many files at
+        // once, so what was read serves for a moment.
+        if (!read || Date.now() - read.at > 2000) read = { at: Date.now(), ...readSource(repoRoot, true) };
+        const { index, source } = read;
         const body = path === 'content/index.json' ? JSON.stringify(deliveryPlan(index, source, 'dev').delivery) : source.files.get(path);
         if (!body) return void res.writeHead(404).end();
         res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });

@@ -361,6 +361,7 @@ export const es: typeof en = {
       released: 'El juego tiene la versión guardada de esta carrera.', conflict: 'La carrera publicada cambió después de empezar este borrador. Compáralas en el editor de circuitos antes de publicar.',
     },
     versions: (released: number | null, working: number | null) => [released === null ? '' : `juego v${released}`, working === null || working === released ? '' : `aquí v${working}`].filter(Boolean).join(' · '),
+    models: (n: number) => `${n} ${n === 1 ? 'modelo' : 'modelos'}`, modelsTip: (names: string) => `Modelos que coloca. Van en las mismas versiones de la app, y su tamaño está contado: ${names}`,
     objects: (n: number) => `${n} ${n === 1 ? 'objeto o camino' : 'objetos y caminos'}`,
     maps: { town: 'Aeródromo del pueblo' },
     everyBuild: 'Todas las versiones', bundledCode: 'Forma parte del propio juego, así que lo llevan todas las versiones.', bundledRace: 'No hay una copia publicada sin conexión.',

@@ -359,6 +359,7 @@ export const en = {
       released: 'The game has the saved version of this race.', conflict: 'The released race changed after this draft began. Compare them in the track builder before releasing.',
     },
     versions: (released: number | null, working: number | null) => [released === null ? '' : `game v${released}`, working === null || working === released ? '' : `here v${working}`].filter(Boolean).join(' · '),
+    models: (n: number) => `${n} ${n === 1 ? 'model' : 'models'}`, modelsTip: (names: string) => `Models it places. They go into the same builds, and their size is counted: ${names}`,
     objects: (n: number) => `${n} ${n === 1 ? 'object or road' : 'objects and roads'}`,
     maps: { town: 'Town airfield' },
     everyBuild: 'Every build', bundledCode: 'Part of the game itself, so every build has it.', bundledRace: 'No released offline copy is available.',

@@ -7,8 +7,7 @@
 // from objectBoxes when a map uses an objects file.
 import type { Structure, SurfaceKind } from './map.ts';
 import type { Vec3 } from './math.ts';
-import { MODEL_LICENCES, sourcesOf, type Model, type ModelLicence, type ModelSource } from './model/model.ts';
-import { MODELS } from './model/models.ts';
+import { filesOf, MODEL_LICENCES, sourcesOf, type Model, type ModelLicence, type ModelSource } from './model/model.ts';
 import { modelBounds, solidBoxes } from './model/solids.ts';
 import { anglesOf, applyAxes, axesOf, type Axes } from './turn.ts';
 
@@ -44,8 +43,8 @@ export interface PropKind {
   /** object: placed at a point. road: a ribbon along a centreline (RoadPiece). */
   placement: 'object' | 'road';
   /**
-   * glTF files under the web app's public folder, high and low detail. Road pieces have none:
-   * their ribbon is built from the centreline. A file may not be made yet.
+   * glTF files under the web app's public folder, high and low detail: only for a model with pieces
+   * from outside. The others are drawn from their model file, and a road from its centreline.
    */
   model?: { file: string; low: string };
   source: ModelSource;
@@ -80,7 +79,8 @@ export function modelKind(model: Model): PropKind | undefined {
     return { width: across(0), length: across(2) };
   };
   return {
-    id: model.id, placement: 'object', model: { file: `models/props/${model.id}.glb`, low: `models/props/${model.id}-low.glb` },
+    id: model.id, placement: 'object',
+    ...(filesOf(model).length ? { model: { file: `models/props/${model.id}.glb`, low: `models/props/${model.id}-low.glb` } } : {}),
     source: model.source, surface,
     get footprint() { return footprint ??= measure(); },
     get boxes() { return boxes ??= solidBoxes(model); },
@@ -88,16 +88,31 @@ export function modelKind(model: Model): PropKind | undefined {
   };
 }
 
-/**
- * The catalogue: the road kinds, and every built-in model that can be placed (docs/MODELS.md).
- * The first are the town's karting circuit (WEEK-2026-12-21.md).
- */
-export const PROPS: readonly PropKind[] = [
+const kinds: PropKind[] = [
   { id: 'kartTrack', placement: 'road', source: OWN, surface: 'asphalt', road: { width: 8, thickness: 0.5 } },
   { id: 'pitLane', placement: 'road', source: OWN, surface: 'asphalt', road: { width: 5, thickness: 0.3 } },
   { id: 'footpath', placement: 'road', source: OWN, surface: 'concrete', road: { width: 2.5, thickness: 0.3 } },
-  ...MODELS.map(modelKind).filter((k) => k !== undefined),
 ];
+const library = new Map<string, Model>();
+
+/**
+ * The catalogue: the road kinds, and the models added so far that can be placed (docs/MODELS.md). The
+ * game adds those its maps use, as it loads them (docs/CONTENT_RELEASES.md); importing
+ * model/models.ts adds every built-in one, for the tools and tests.
+ */
+export const PROPS: readonly PropKind[] = kinds;
+
+/** Adds models to the catalogue, or puts them in the place of the ones with their ids. */
+export function addModels(models: readonly Model[]): readonly Model[] {
+  for (const model of models) {
+    library.set(model.id, model);
+    const kind = modelKind(model), at = kinds.findIndex((k) => k.id === model.id);
+    if (at >= 0) kinds.splice(at, 1);
+    if (kind) kinds.push(kind);
+  }
+  return models;
+}
+export const findModel = (id: string) => library.get(id);
 
 export const findProp = (id: string, catalogue: readonly PropKind[] = PROPS) => catalogue.find((k) => k.id === id);
 
@@ -122,7 +137,6 @@ export function catalogueProblems(catalogue: readonly PropKind[] = PROPS): strin
       if (!k.road || !(k.road.width > 0) || !(k.road.thickness > 0)) problems.push(`${k.id}: a road needs a width and a thickness`);
       if (k.boxes || k.model) problems.push(`${k.id}: a road's boxes and look come from its centreline`);
     } else {
-      if (!k.model) problems.push(`${k.id}: no model`);
       if (!k.footprint || !(k.footprint.width > 0) || !(k.footprint.length > 0)) problems.push(`${k.id}: footprint`);
       if (!k.boxes?.length) problems.push(`${k.id}: no collision boxes`);
       for (const b of k.boxes ?? []) if (!b.size.every((v) => v > 0)) problems.push(`${k.id}: a box with no size`);

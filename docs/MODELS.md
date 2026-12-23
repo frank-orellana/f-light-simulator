@@ -16,10 +16,13 @@ people, agents and tools all edit, and not a finished mesh.
 |---|---|---|
 | Model file, `packages/core/src/data/models/<id>.json` | What an object is: its parts, colours, what is solid, where it came from | The model editor, agents |
 | Objects file, `packages/core/src/data/maps/<map>/objects.json` | Which objects stand where on a map, and its roads | The map editor, geodata |
-| glTF, `apps/web/public/models/props/<id>.glb` and `-low.glb`, or `aircraft/<id>.glb` | The triangles the game loads | Built from the model file, never edited |
+| glTF, `apps/web/public/models/aircraft/<id>.glb`, and `props/<id>.glb` and `-low.glb` for models with pieces from outside | Triangles the game loads | Built from the model file, never edited |
 
 A map names an object only by its `kind`, the model's id. So an object can be redrawn without
 touching any map.
+
+**Being in the library puts a model in no build.** A build carries the models its own maps and races place,
+as data (CONTENT_RELEASES.md, "Build selection and delivery"), and the game draws them from their files.
 
 All use the same conventions, those of `Structure`: metres, x right, y up, z to the front; the
 origin is the middle of the base; `heading`, `pitch` and `roll` in radians (the editor shows

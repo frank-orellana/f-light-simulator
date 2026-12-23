@@ -4,7 +4,8 @@ import type { FlightModel } from './flightModel.ts';
 import { Helicopter, type HeliSpec } from './helicopter.ts';
 import { PISTON_TRAINER, SPORT_450 } from './helicopters.ts';
 import { measureAirplane, pilotEye } from './model/aircraft.ts';
-import { MODELS } from './model/models.ts';
+import cadetJson from './data/models/cadet.json' with { type: 'json' };
+import { parseModel } from './model/model.ts';
 import { Quadcopter, type QuadSpec } from './quadcopter.ts';
 
 export type AircraftCategory = 'airplane' | 'helicopter' | 'drone';
@@ -236,7 +237,7 @@ export const TOURER: AirplaneSpec = {
 let measuredCadet: { spec: AirplaneSpec; eye: Vec3 } | undefined;
 function cadet() {
   if (measuredCadet) return measuredCadet;
-  const model = MODELS.find((m) => m.id === 'cadet')!;
+  const model = parseModel(cadetJson);
   return measuredCadet = { spec: measureAirplane(model), eye: pilotEye(model)! };
 }
 /** Cadet 140: a high-wing trainer with a flat-bottom wing and a little dihedral. */

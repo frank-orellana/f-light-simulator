@@ -6,7 +6,8 @@
 //
 // ids: aircraft or model files; none: all. --files: the model files only (no Blender).
 // Writes apps/web/public/models/<id>.glb (high detail) and <id>-low.glb for aircraft, and the
-// same under models/props for model files; those that fly go under models/aircraft. Set BLENDER to
+// same under models/props for model files with pieces from outside (the game draws the others from the
+// file itself); those that fly go under models/aircraft. Set BLENDER to
 // Blender's executable if it is not on the PATH or in its default Windows folder.
 import { spawnSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';

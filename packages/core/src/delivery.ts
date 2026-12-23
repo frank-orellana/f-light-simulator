@@ -1,11 +1,19 @@
 import type { BuildTarget } from './place.ts';
 import type { ContentItem } from './contentPlan.ts';
 
-export interface Payload extends ContentItem {
-  key: `race:${string}` | `scenery:${string}`;
-  map: string;
+interface Digested extends ContentItem {
   digest: string;
 }
+/** A race or a map's scenery. */
+export interface CoursePayload extends Digested {
+  key: `race:${string}` | `scenery:${string}`;
+  map: string;
+}
+/** A model file (docs/MODELS.md), required by what places it. */
+export interface ModelPayload extends Digested {
+  key: `asset:${string}`;
+}
+export type Payload = CoursePayload | ModelPayload;
 export interface Delivery {
   schema: 1;
   target: BuildTarget | 'dev';

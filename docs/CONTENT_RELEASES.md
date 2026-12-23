@@ -4,6 +4,19 @@ Editors save work as often as needed. A release selects a reviewed snapshot. Pac
 which released bytes go into a build. A commit, a local release and a public deployment are
 different actions. There is no production content service yet.
 
+## Decision, 2026-12-23
+
+Frank chose **Geodata → Releases** as the release manager. Start there to check status,
+review dependencies and choose offline builds. Keep specialist editing in the builder
+and the place workflow. Today place promotion still runs in the place Release step,
+and scenery and course review opens the builder. Both promote locally. Preserve those
+links as review moves into Geodata and reuse the same validators and revision checks.
+
+Add history and rollback to this catalogue. Record the exact released dependency set
+and build policy for each snapshot. Review a restore as a new release against current
+licences and budgets, preserve working drafts and keep the previous snapshot available
+if validation or activation fails. Desktop app updates have their own lifecycle.
+
 ## Editor journey and design
 
 Keep the existing compact builder toolbar, Geodata step panels and their respective tooltip
@@ -52,8 +65,9 @@ normal workflow. Preserve undo and warn before losing unsaved edits.
   of delivery, preserving competitive collision.
 - Keep authored JSON in Git outside runtime imports until released. Saving locally does not
   sync machines. Commit/pull draft files to share today. Later provide a shared revision store
-  for remote collaboration and large assets. Model editor currently writes live models, so
-  isolate model drafts before sharing draft references. No automatic Git push from the editor.
+  for remote collaboration and large assets. Model editor currently writes live models: a
+  save changes the content of every release that places the model. Isolate model drafts before
+  sharing draft references. No automatic Git push from the editor.
 
 ## Release contract and migration
 
@@ -187,6 +201,16 @@ Town's base ships everywhere. Its scenery and courses can be selected independen
   shared catalogue transaction with Geodata place builds, and production packaging. Keep the
   private preview payload out of the production catalogue and replace the URL for large maps.
 
+### Editing existing roads (2026-12-23)
+
+In the builder's left panel, choose a **Map road** and a point. Center view returns to
+that point. Edit its world coordinates, absolute height, bank in degrees or width in metres.
+Insert after splits a segment halfway, including the final segment of a loop. Remove point
+joins the neighbours. Invalid shapes leave the draft unchanged. Undo and redo work across
+objects, gates and roads. Save draft before review. Road changes affect every course on
+that map after release. Race-only roads stay separate and have no point controls yet.
+Road creation, dragging points and snapping props to a chosen deck remain open.
+
 ## Build selection and delivery
 
 In Geodata → Releases choose Builds beside a released course or scenery layer. Check the
@@ -205,6 +229,17 @@ A required dependency still travels with its parent. This applies to places too.
   versions. Full SHA-256 digests pin payloads. File sizes cover serialized data, not already
   shared model code. All plans include the base map and any permanent layer required by a
   selected course. Run pnpm places:bundle --target android to inspect them.
+- Models are assets (2026-12-23). Each model file that a released map layer or a race's scenery
+  places is a payload, asset:<model id>, required by it. So the planner counts it once, a
+  build carries the models of its own maps and races, and a download brings the ones it lacks.
+  They have no targets of their own. The rest of the library is in no build: core props.ts
+  starts with the road kinds alone and addModels takes in what loads. Tools and tests import
+  model/models.ts, which adds every model. Tool code run by a Vite config must import core by
+  path, not as @f-light/core: that would be a second, empty catalogue. The dev server lists
+  every model, for Test Fly. writeContent also removes from the build the glTF files of aircraft the game
+  does not offer, and of props no released content places. A prop has such files only with
+  pieces from outside, and while a map or race uses it they stay in every build. Before
+  releasing one that is download only, make them payloads too.
 - Vite emits content/index.json and the selected content/<digest>.json files. The game
   uses race/catalog.ts instead of importing the source registry into the JavaScript bundle.
   Town is a base map. resolveMap attaches the released scenery, and the builder attaches

@@ -23,6 +23,7 @@ import { parseTrackDraft, type RaceGate, type RaceTrack, type StartSlot } from '
 import { AIRCRAFT, isFlyable } from '@f-light/core/aircraft';
 import { setLanguage, t } from './i18n';
 import { modelName } from './i18n/modelNames';
+import RoadEditor from './RoadEditor.vue';
 import ModelCatalogue from './ModelCatalogue.vue';
 import { loadTerrain } from '@web/render/field';
 import { loadPlaceCatalog, resolveMap } from '@web/platform/places';
@@ -186,8 +187,8 @@ async function useMap(id: string) {
   const terrain = await loadTerrain(resolved);
   working.value = entry;
   placeOnMap.value = localStorage.getItem('builder.scope.' + id) === 'map';
-  // Permanent objects join the same gizmo history as gates. Roads stay on the base.
-  map = { ...terrain, objects: { ...entry.layer, objects: [] } };
+  // The combined editing snapshot owns both layers, including their roads.
+  map = { ...terrain, objects: undefined };
   viewport?.setMap(map);
 }
 
@@ -559,6 +560,12 @@ function setSlotAxis(axis: 0 | 2, e: Event) {
   setSlot({ position });
 }
 
+function focusRoad(point: Vec3) {
+  pick(null);
+  if (!layers.value.mapObjects) setLayers({ ...layers.value, mapObjects: true });
+  viewport?.focus(point, 22);
+}
+
 // ---- Map and race objects ----
 
 function rememberScope(value: boolean) {
@@ -877,6 +884,8 @@ onBeforeUnmount(() => {
           </li>
         </ul>
       </section>
+      <RoadEditor v-if="preview === 'race'" :key="track.map + '/' + track.id" :track="track"
+        @edit="edit" @focus="focusRoad" />
       <section ref="sceneryPanel">
         <h2 :title="tb.props.scope">{{ tb.props.title }}</h2>
         <p class="hint">{{ tb.props.scope }}</p>

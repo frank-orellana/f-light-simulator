@@ -149,6 +149,7 @@ function clear(): void {
             <td class="pname">
               <b>{{ icon[row.type] }} {{ nameOf(row) }}</b>
               <span>{{ t.releases.types[row.type] }}<template v-if="row.objects"> · {{ row.type === 'race' ? t.scenery.raceObjects(row.objects) : t.releases.objects(row.objects) }}</template></span>
+              <span v-if="row.models?.length" :data-tip="t.releases.modelsTip(row.models.join(', '))">{{ t.releases.models(row.models.length) }}</span>
             </td>
             <td>{{ row.type === 'place' ? '—' : placeOf(row) }}</td>
             <td>

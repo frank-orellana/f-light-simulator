@@ -2,10 +2,12 @@
 // packages/core/src/data/tracks, and the game's list of them in race/tracks.ts.
 import { existsSync, readdirSync, readFileSync, writeFileSync, mkdirSync, renameSync, rmSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
-import { parseTrack, parseTrackDraft } from '@f-light/core/race/track';
-import { trackToJson } from '@f-light/core/editor/trackJson';
+// By path, as the libraries below: through the package the dev server would have a second copy of the
+// catalogue (props.ts), without the models the editor adds to the first (modelFiles.ts).
+import { parseTrack, parseTrackDraft } from '../../../packages/core/src/race/track.ts';
+import { trackToJson } from '../../../packages/core/src/editor/trackJson.ts';
 import { mapEntry, mapFiles } from '../mapLibrary.ts';
-import { parseMapObjects } from '@f-light/core/props';
+import { parseMapObjects } from '../../../packages/core/src/props.ts';
 import { library as readLibrary, trackStore } from '../trackLibrary.ts';
 import { dirname, join } from 'node:path';
 import { inspect, type TrackStore } from '../trackLibrary.ts';

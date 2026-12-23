@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
+import '../../packages/core/src/model/models.ts'; // every kind a map can place
 import { OBJECTS_VERSION, parseMapObjects } from '../../packages/core/src/props.ts';
 
 export const MAP_ID = /^[a-z0-9][a-z0-9_-]{0,95}$/;

@@ -7,6 +7,16 @@ export const en = {
       blocked: (ids: string) => `Blocked. Check ${ids}`,
       cancel: 'Keep editing', cancelTip: 'Close without changing game files or removing the draft.', apply: 'Release locally',
     },
+    roads: {
+      title: 'Map road', choose: 'Choose a road', tip: 'Edits affect the map draft and every race here after release.',
+      point: 'Point', center: 'Center view', focus: 'Show map objects and center the camera on this point.',
+      axes: ['X (m)', 'Height (m)', 'Z (m)'], position: 'World coordinates in metres. Height is absolute at the road centre.',
+      bank: 'Bank (°)', bankTip: 'From −45° to 45°. Positive lowers the right edge in driving order.',
+      width: 'Width (m)', widthTip: 'Set a positive width at this point. The road tapers to its neighbours.',
+      add: 'Insert after', addTip: 'Add a point halfway to the next one. An open road has no segment after its end.',
+      remove: 'Remove point', removeTip: 'Join the neighbours. Keep at least three points in a loop or two on an open road.',
+      error: 'Point unchanged. Check width, bank, overlapping neighbours, slopes over 45° and turns over 90°.',
+    },
     props: {
       title: 'Scenery', scope: 'Choose which objects to list and where new objects belong. Open a course to edit both layers.',
       visibility: 'Visibility', map: 'Always on this map', race: 'Only this race', mapDraft: 'Map draft',

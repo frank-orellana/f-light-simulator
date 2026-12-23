@@ -2,8 +2,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { MAPS } from '../src/maps.ts';
+import { filesOf } from '../src/model/model.ts';
+import '../src/model/models.ts'; // every built-in model in the catalogue
 import {
-  PROPS, ObjectsError, boxSpanAt, boxStructure, catalogueProblems, findProp, headroomAt,
+  PROPS, ObjectsError, boxSpanAt, boxStructure, catalogueProblems, findModel, findProp, headroomAt,
   levelsAt, objectBoxes, objectBoxesOf, parseMapObjects, propCredits, roadBoxes, roadEdges, roadSegments, roadSurface,
   roadSurfaceAt, ROAD_TOLERANCE,
   type MapObjects, type ObjectBox, type PropKind, type RoadPiece,
@@ -347,7 +349,7 @@ test('every objects file in core parses, for a known map', () => {
   }
 });
 
-test('every kind is in the catalogue once, with a model where it needs one', () => {
+test('every kind is in the catalogue once, with files only for pieces from outside', () => {
   assert.equal(new Set(PROPS.map((k) => k.id)).size, PROPS.length);
-  for (const k of PROPS) assert.equal(!!k.model, k.placement === 'object', k.id);
+  for (const k of PROPS) assert.equal(!!k.model, !!findModel(k.id) && filesOf(findModel(k.id)!).length > 0, k.id);
 });

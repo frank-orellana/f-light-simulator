@@ -304,7 +304,7 @@ export function createViewport(canvas: HTMLCanvasElement, events: ViewportEvents
     drawn = { map, scenery, mapObjects: layers.mapObjects, raceObjects: layers.raceObjects };
     const base = layers.mapObjects ? map : { ...map, objects: undefined };
     const visible = scenery && track ? { ...track, scenery: {
-      ...scenery, roads: layers.raceObjects ? scenery.roads : [],
+      ...scenery, roads: scenery.roads.filter(r => onMap(r.id) ? layers.mapObjects : layers.raceObjects),
       objects: scenery.objects.filter(o => onMap(o.id) ? layers.mapObjects : layers.raceObjects),
     } } : undefined;
     renderer.setMap(raceMap(base, visible));

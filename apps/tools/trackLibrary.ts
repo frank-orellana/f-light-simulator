@@ -2,6 +2,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
+import '../../packages/core/src/model/models.ts'; // every kind a race's scenery can place
 import { parseTrack, parseTrackDraft } from '../../packages/core/src/race/track.ts';
 
 export const trackStore = (root: string): TrackStore => ({

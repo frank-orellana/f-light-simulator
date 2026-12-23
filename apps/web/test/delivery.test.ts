@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { cpSync, existsSync, mkdtempSync, readFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { deliveryPlan, readSource, readTargets, releasedContent, setTargets, targetRevision, writeContent } from '../../tools/delivery.ts';
+import { deliveryPlan, readSource, readTargets, releasedContent, setTargets, targetRevision, unusedModelFiles, writeContent } from '../../tools/delivery.ts';
 import { payloadPath } from '../../../packages/core/src/delivery.ts';
 import { BUILD_TARGETS } from '../../../packages/core/src/place.ts';
 
@@ -18,7 +18,8 @@ test('promoted race and scenery payloads match the approved digests and never in
       assert.match(payloadPath(file), /^content\/[a-f0-9]{64}\.json$/);
       const json = source.files.get(payloadPath(file))!;
       assert.equal(Buffer.byteLength(json), file.bytes);
-      assert.equal(JSON.parse(json).map, file.map);
+      if ('map' in file) assert.equal(JSON.parse(json).map, file.map);
+      else assert.equal('asset:' + JSON.parse(json).id, file.key);
     }
   }
 });
@@ -32,9 +33,38 @@ test('an offline course pulls in otherwise optional scenery and its place exactl
   assert.ok(!delivery.files.find(f => f.key === 'race:town-strip-loop')?.bundled);
 });
 
+test('a build carries the models its own maps and races place, and no others', () => {
+  const placed = (key: string) => source.payloads.find(p => p.key === key)!.requires.map(r => r.key).filter(k => k.startsWith('asset:'));
+  const town = JSON.parse(readFileSync(join(root, 'packages/core/src/data/maps/town/objects.json'), 'utf8')) as { objects: { kind: string }[] };
+  assert.deepEqual(placed('scenery:town'), [...new Set(town.objects.map(o => 'asset:' + o.kind))].sort());
+  const modelsIn = (marks: Partial<ReturnType<typeof readTargets>>, target: typeof BUILD_TARGETS[number]) =>
+    deliveryPlan(index, releasedContent(root, index, { ...readTargets(root), ...marks } as ReturnType<typeof readTargets>), target)
+      .delivery.files.filter(f => f.bundled && f.key.startsWith('asset:')).map(f => f.key).sort();
+  // Every map's and race's, and nothing that is only in the library.
+  const all = [...new Set(source.payloads.flatMap(p => p.requires.map(r => r.key)).filter(k => k.startsWith('asset:')))].sort();
+  assert.deepEqual(source.payloads.map(p => p.key).filter(k => k.startsWith('asset:')).sort(), all);
+  // Town only on Android: its models go there, not to the web.
+  const races = Object.fromEntries(source.payloads.filter(p => p.key.startsWith('race:')).map(p => [p.key, []]));
+  assert.deepEqual(modelsIn({ ...races, 'scenery:town': ['android'] }, 'android'), placed('scenery:town'));
+  assert.deepEqual(modelsIn({ ...races, 'scenery:town': ['android'] }, 'web'), []);
+  // The builder's test flights on the dev server can use any.
+  assert.equal(readSource(root, true).source.payloads.filter(p => p.key.startsWith('asset:')).length,
+    readdirSync(join(root, 'packages/core/src/data/models')).length);
+});
+
+test('a build drops the model files nothing in it uses', () => {
+  const dist = mkdtempSync(join(tmpdir(), 'model-files-'));
+  mkdirSync(join(dist, 'models/aircraft'), { recursive: true });
+  mkdirSync(join(dist, 'models/props'));
+  for (const file of ['tourer.glb', 'tourer-low.glb', 'tourer-thumb.png', 'aircraft/cadet.glb', 'aircraft/notOffered.glb', 'props/onNoMap-low.glb']) {
+    writeFileSync(join(dist, 'models', file), '');
+  }
+  assert.deepEqual(unusedModelFiles(dist, source), ['aircraft/notOffered.glb', 'props/onNoMap-low.glb'].map(f => join(dist, 'models', f)));
+});
+
 test('target edits refuse stale catalogue writes and duplicate platforms', () => {
   const copy = mkdtempSync(join(tmpdir(), 'course-builds-'));
-  for (const dir of ['content/targets.json', 'packages/core/src/data/maps', 'packages/core/src/data/tracks',
+  for (const dir of ['content/targets.json', 'packages/core/src/data/models', 'packages/core/src/data/maps', 'packages/core/src/data/tracks',
     'packages/core/src/race/tracks.ts', 'apps/web/public/places/index.json']) {
     cpSync(join(root, dir), join(copy, dir), { recursive: true });
   }

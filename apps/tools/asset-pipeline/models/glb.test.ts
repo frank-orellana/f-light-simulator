@@ -109,6 +109,6 @@ test('the game\'s files are up to date with the model files (else: pnpm models -
     assert.ok(existsSync(file), `${name} is missing`);
     assert.ok(readFileSync(file).equals(bytes), `${name} is not what its model file gives`);
   }
-  const there = ['props', 'aircraft'].flatMap((dir) => readdirSync(join(GLB_DIR, dir)).filter((f) => f.endsWith('.glb')).map((f) => `${dir}/${f}`));
+  const there = ['props', 'aircraft'].filter((dir) => existsSync(join(GLB_DIR, dir))).flatMap((dir) => readdirSync(join(GLB_DIR, dir)).filter((f) => f.endsWith('.glb')).map((f) => `${dir}/${f}`));
   assert.deepEqual(there.sort(), wanted.map((f) => f.name).sort(), 'no files of models that are gone');
 });
