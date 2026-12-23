@@ -1,10 +1,11 @@
 // The flight spec measured from a model file, and the Cadet's beside the one written by hand.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { findAircraft, KESTREL } from '../src/aircraft.ts';
+import { AIRCRAFT, findAircraft, KESTREL } from '../src/aircraft.ts';
 import type { HeliSpec } from '../src/helicopter.ts';
 import type { QuadSpec } from '../src/quadcopter.ts';
 import { massProperties, measureAirplane, pilotEye } from '../src/model/aircraft.ts';
+import { flyableModel } from '../src/model/flyable.ts';
 import { modelMeshes } from '../src/model/mesh.ts';
 import { updatePart } from '../src/model/edits.ts';
 import { ModelError, parseModel, type Model } from '../src/model/model.ts';
@@ -17,6 +18,17 @@ const problemsOf = (run: () => unknown) => {
 };
 const solid = (parts: unknown[]): Model => parseModel({
   version: 1, id: 'm', source: { origin: 'own', licence: 'own' }, materials: { red: { colour: '#ff0000' } }, parts,
+});
+
+test('flyableModel: the low detail of every aircraft that flies, as in the catalogue', () => {
+  for (const { id, flight } of AIRCRAFT) {
+    if (!flight) continue;
+    const model = flyableModel(flight.look.model);
+    assert.ok(model, id);
+    assert.deepEqual(model, MODELS.find((m) => m.id === model.id));
+    assert.ok(modelMeshes(model, 'low').length, id);
+  }
+  assert.equal(flyableModel('aircraft/none'), undefined);
 });
 
 test('massProperties: a box, two of them, and one turned', () => {

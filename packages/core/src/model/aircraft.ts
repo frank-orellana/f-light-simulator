@@ -91,7 +91,8 @@ function findRoles(parts: readonly ModelPart[]): Map<PartRole, Found[]> {
   return out;
 }
 
-const balanceOf = ({ aircraft }: Model, masses: MassProperties | undefined) => aircraft?.balance ?? masses?.centre;
+/** Its centre of gravity: the one its file gives, else as its parts weigh. */
+export const balanceOf = (model: Model, masses?: MassProperties) => model.aircraft?.balance ?? (masses ?? massProperties(model))?.centre;
 
 /** The pilot's eye from the centre of gravity: the origin of the part with the role cockpit. Undefined: it has none. */
 export function pilotEye(model: Model): Vec3 | undefined {

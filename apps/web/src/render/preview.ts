@@ -19,7 +19,9 @@ import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { registerBuiltInLoaders } from '@babylonjs/loaders/dynamic';
 import type { AircraftSpec } from '@f-light/core/aircraft';
-import { buildHeli } from './heli';
+import { flyableModel } from '@f-light/core/model/flyable';
+import { COCKPIT_LAYER } from './cameras';
+import { buildLowModel } from './lowModel';
 
 registerBuiltInLoaders();
 
@@ -112,13 +114,17 @@ export function createPreview(canvas: HTMLCanvasElement, onLoading: (loading: bo
     mesh.parent = holder;
   };
 
-  /** Simple shapes from the catalogue: aircraft with no model yet, or none at all (coming soon). */
+  /** An aircraft with no full model to show: in low detail, or none in the game (coming soon) in simple shapes. */
   function placeholder(a: AircraftSpec) {
-    const look = a.flight?.look;
+    const file = a.flight && flyableModel(a.flight.look.model);
+    if (file) {
+      buildLowModel(scene, holder, file, false);
+      // Only the pilot sees the cockpit.
+      for (const mesh of holder.getChildMeshes()) if (mesh.layerMask === COCKPIT_LAYER) mesh.setEnabled(false);
+      return;
+    }
     const s = a.span;
-    const body = look ? paint(...look.fuselage) : paint(0.55, 0.6, 0.65);
-    // Made where it is used: one made for a drone, which has none, was never freed.
-    const wingPaint = () => (look ? paint(...look.wing) : paint(0.75, 0.78, 0.8));
+    const body = paint(0.55, 0.6, 0.65);
     if (a.category === 'drone') {
       const arm = s / 2;
       box([s * 0.25, s * 0.08, s * 0.4], [0, 0, 0], body);
@@ -130,10 +136,6 @@ export function createPreview(canvas: HTMLCanvasElement, onLoading: (loading: bo
         disc.parent = holder;
         box([s * 0.04, s * 0.03, arm * 1.1], [(x * arm) / 2 / Math.SQRT2, 0, (z * arm) / 2 / Math.SQRT2], body);
       }
-    } else if (look?.heli) {
-      buildHeli(scene, holder, look.heli, {
-        body, blades: wingPaint(), trim: paint(...look.trim), dark: paint(0.1, 0.1, 0.1), blur: paint(0.8, 0.85, 0.9, 0.3),
-      }, false);
     } else if (a.category === 'helicopter') {
       box([s * 0.25, s * 0.3, s * 0.5], [0, 0, 0], body);
       box([s * 0.06, s * 0.06, s * 0.6], [0, s * 0.05, -s * 0.5], body);
@@ -143,11 +145,9 @@ export function createPreview(canvas: HTMLCanvasElement, onLoading: (loading: bo
       rotor.material = paint(0.8, 0.85, 0.9, 0.3);
       rotor.parent = holder;
     } else {
-      const l = look?.length ?? s * 0.7;
-      const chord = look?.chord ?? s * 0.17;
-      const wing = wingPaint();
+      const l = s * 0.7, chord = s * 0.17, wing = paint(0.75, 0.78, 0.8);
       box([l * 0.13, l * 0.13, l], [0, 0, 0], body);
-      box([s, chord * 0.12, chord], [0, look?.wingY ?? l * 0.08, 0.08 * l], wing);
+      box([s, chord * 0.12, chord], [0, l * 0.08, 0.08 * l], wing);
       box([s * 0.36, chord * 0.08, chord * 0.6], [0, 0.02 * l, -0.46 * l], wing);
       box([chord * 0.08, l * 0.2, chord * 0.6], [0, 0.12 * l, -0.46 * l], wing);
     }
@@ -196,7 +196,7 @@ export function createPreview(canvas: HTMLCanvasElement, onLoading: (loading: bo
       pauseUntil = 0;
       lastTime = 0;
       const model = aircraft.flight?.look.model;
-      // No model (yet): simple shapes. Else nothing, under the loading screen, till it is in.
+      // Coming soon: simple shapes. Else nothing, under the loading screen, till it is in.
       if (!model) placeholder(aircraft);
       pending = !!model;
       setLoading(true);
@@ -213,7 +213,7 @@ export function createPreview(canvas: HTMLCanvasElement, onLoading: (loading: bo
       }, (e: unknown) => {
         if (scene.isDisposed) return;
         reportMissing(`model ${model}`, e);
-        if (load === shown) placeholder(aircraft); // the shapes, then
+        if (load === shown) placeholder(aircraft); // its low detail, then
       }).finally(() => {
         if (load !== shown) return;
         pending = false;

@@ -24,6 +24,7 @@ import type { AirplaneLook } from '@f-light/core/aircraft';
 import type { Quat, Vec3 } from '@f-light/core/math';
 import type { SessionStatus } from '@f-light/core/session';
 import { heightAt, type FieldMap } from '@f-light/core/map';
+import { flyableModel } from '@f-light/core/model/flyable';
 import type { AircraftState } from '@f-light/core/flightModel';
 import { buffetOf } from '@f-light/core/sound';
 import type { PartCallout, TrainingMarker } from '@f-light/core/training';
@@ -49,6 +50,7 @@ import { createGhost } from './ghost';
 import { createGoggles } from './goggles';
 import { createAmbientOcclusion } from './ambientOcclusion';
 import { buildHeli, type HeliModel } from './heli';
+import { buildLowModel, type LowModel } from './lowModel';
 import { createRemoteGlow } from './xrGlow';
 import { createTrainingVisuals, HIGHLIGHTED_PARTS } from './training';
 import { createRaceVisuals, type RaceLayers, type RaceProgress } from './race';
@@ -358,7 +360,7 @@ export function startRenderer(
   let cockpit: TransformNode | undefined;
   let cabin: Cabin | undefined;
   let moving: MovingModel | undefined;
-  let quadNode: TransformNode | undefined;
+  let low: LowModel | undefined; // until the full model can be drawn
   let heli: HeliModel | undefined;
   let shownLook = ''; // the aircraft shown (or loading), to keep it when asked for again
   function setAircraft(look: AirplaneLook) {
@@ -377,87 +379,25 @@ export function startRenderer(
     cockpit?.dispose();
     cabin?.dispose();
     moving?.dispose();
-    quadNode?.dispose();
+    low?.dispose();
     heli?.dispose();
-    cockpit = cabin = moving = quadNode = heli = undefined;
-    const { span, length: l, chord, wingY } = look;
-    const body = paint('fuselage', ...look.fuselage);
-    const wing = paint('wing', ...look.wing);
-    if (look.quad) {
-      // Drawn from simple shapes until its model has loaded (or if it fails to).
-      quadNode = buildQuad(look.quad, body, wing);
-      if (look.model) loadModel(look.model, load, quadNode.getChildMeshes()).catch(reportAsyncError);
-      shadowCasters = undefined;
-      return;
+    cockpit = cabin = moving = low = heli = undefined;
+    if (look.heli) heli = buildHeli(scene, plane, look.heli);
+    const file = flyableModel(look.model);
+    if (file) low = buildLowModel(scene, plane, file, !heli);
+    if (heli && low) heli.wear(low.rotors);
+    if (look.cockpit.cabin) {
+      cabin = buildCabin(scene, plane, look.cockpit.width, COCKPIT_LAYER, !!heli);
+      cabin.node.position.set(...look.cockpit.eye);
+    } else if (!look.quad && !heli && !low?.cockpit) {
+      cockpit = buildCockpit(look.cockpit.width);
+      cockpit.position.set(...look.cockpit.eye);
     }
-    const trim = paint('trim', ...look.trim);
-    if (look.heli) {
-      // A rotor's blur: darker and denser than a small prop's, seen from far behind.
-      const blur = paint('rotorBlur', 0.22, 0.22, 0.24);
-      blur.unfreeze();
-      blur.alpha = 0.4;
-      blur.freeze();
-      heli = buildHeli(scene, plane, look.heli, { body, blades: wing, trim, dark, blur });
-      if (look.cockpit.cabin) {
-        cabin = buildCabin(scene, plane, look.cockpit.width, COCKPIT_LAYER, true);
-        cabin.node.position.set(...look.cockpit.eye);
-      }
-      if (look.model) loadModel(look.model, load, []).catch(reportAsyncError);
-      shadowCasters = undefined;
-      return;
-    }
-    const boxes = [
-      box('fuselage', [0.14, 0.14, l], [0, 0, 0], body, plane),
-      box('wing', [span, 0.03, chord], [0, wingY, 0.08 * l], wing, plane),
-      box('tailplane', [span * 0.36, 0.02, chord * 0.6], [0, 0.02, -0.46 * l], trim, plane),
-      box('fin', [0.02, 0.22, chord * 0.6], [0, 0.13, -0.46 * l], trim, plane),
-      box('gear', [0.3, 0.12, 0.05], [0, -0.12, 0.15 * l], dark, plane),
-    ];
-    if (look.cockpit.cabin) cabin = buildCabin(scene, plane, look.cockpit.width, COCKPIT_LAYER);
-    else cockpit = buildCockpit(look.cockpit.width);
-    (cabin?.node ?? cockpit)!.position.set(...look.cockpit.eye);
-    if (look.model) loadModel(look.model, load, boxes).catch(reportAsyncError);
+    loadModel(look.model, load).catch(reportAsyncError);
     shadowCasters = undefined;
   }
 
-  /**
-   * A quadcopter drawn from simple shapes until its model has loaded, or if it fails to: the
-   * frame, battery and camera, and at each corner a duct round a faint prop disc.
-   */
-  function buildQuad({ size, duct }: { size: number; duct: number }, frameColour: StandardMaterial, ductColour: StandardMaterial) {
-    const node = new TransformNode('quadShapes', scene);
-    node.parent = plane;
-    const a = size / 2 / Math.SQRT2;
-    const k = size / 0.075; // sized for a 75 mm whoop, scaled for bigger frames
-    box('frame', [2 * a, 0.003 * k, 2 * a], [0, -0.006 * k, 0], ductColour, node);
-    box('board', [0.026 * k, 0.003 * k, 0.026 * k], [0, -0.004 * k, 0], frameColour, node);
-    box('battery', [0.016 * k, 0.008 * k, 0.042 * k], [0, -0.0105 * k, -0.003 * k], dark, node);
-    box('camera', [0.012 * k, 0.012 * k, 0.008 * k], [0, 0.007 * k, 0.015 * k], dark, node).layerMask = EXTERIOR_LAYER;
-    for (const [x, z] of [[a, a], [a, -a], [-a, -a], [-a, a]]) {
-      if (duct) {
-        const ring = MeshBuilder.CreateCylinder('duct', {
-          diameter: duct, height: 0.004, tessellation: 24, cap: Mesh.NO_CAP, sideOrientation: Mesh.DOUBLESIDE,
-        }, scene);
-        ring.position.set(x, -0.0049, z);
-        ring.material = ductColour;
-        ring.parent = node;
-      }
-      // Open props: about as wide as the arms are long.
-      const radius = duct ? duct / 2 - 0.002 : 0.6 * a;
-      const disc = MeshBuilder.CreateDisc(PROP_DISC, { radius, tessellation: 24, sideOrientation: Mesh.DOUBLESIDE }, scene);
-      disc.rotation.x = Math.PI / 2; // facing up
-      disc.position.set(x, duct ? -0.0042 : 0.02, z);
-      disc.material = propBlur;
-      disc.parent = node;
-    }
-    return node;
-  }
   const ghost = createGhost(scene, plane, (mesh) => mesh.name === PROP_DISC);
-  const propBlur = paint('propBlur', 0.6, 0.62, 0.6);
-  propBlur.unfreeze();
-  propBlur.alpha = 0.25;
-  propBlur.freeze();
-  shared.add(propBlur);
 
   /** The aircraft's meshes seen from outside: what casts its shadow. Undefined when changed. */
   let shadowCasters: AbstractMesh[] | undefined;
@@ -480,12 +420,16 @@ export function startRenderer(
     return model;
   }
 
-  /** Swaps the boxes for the aircraft's 3D model once it has loaded; keeps them if it fails. */
+  /** Puts the aircraft's 3D model in the place of its low detail once it can be drawn; keeps that if it fails. */
   let loads = 0;
-  async function loadModel(name: string, load: number, boxes: Mesh[]) {
+  /** The longest a loaded model waits for its shaders before it shows, ms. */
+  const SHADERS_MS = 20_000;
+  async function loadModel(name: string, load: number) {
     let loaded: LoadedModel;
     try {
       loaded = await takeModel(name);
+      // Its shaders first, or nothing shows meanwhile. One that never compiles: the rest of it is drawn.
+      await Promise.race([loaded.ready('low'), new Promise((resolve) => { setTimeout(resolve, SHADERS_MS); })]);
     } catch (e) {
       if (!scene.isDisposed) reportMissing(`model ${name}`, e);
       return;
@@ -493,7 +437,6 @@ export function startRenderer(
     const model = loaded.container;
     if (load !== loads || scene.isDisposed) return model.dispose(); // another aircraft was picked meanwhile
     model.addAllToScene();
-    loaded.ready('shapes').catch(reportAsyncError);
     // The loader's root node turns glTF's right-handed axes into the scene's.
     for (const node of model.rootNodes) node.parent = plane;
     const nodes = [...model.transformNodes, ...model.meshes];
@@ -522,12 +465,8 @@ export function startRenderer(
     // The rest, one draw per material and layer; the parts found by name stay apart.
     mergeStillParts(plane, model.meshes, ({ name }) => isMovingPart(name) || HIGHLIGHTED_PARTS.has(name) || FPV_CAMERA.includes(name));
     training?.clearHighlight();
-    for (const mesh of boxes) {
-      if (!shared.has(mesh.material as StandardMaterial)) mesh.material?.dispose();
-      mesh.dispose();
-    }
-    quadNode?.dispose();
-    quadNode = undefined;
+    low?.dispose();
+    low = undefined;
     shadowCasters = undefined;
   }
 
@@ -861,6 +800,7 @@ export function startRenderer(
     sun.update(graphics.shadows, graphics.scenery === 'ultra', shadowCasters, plane.position, sceneryCasters(), (freeCamActive && freeCam ? freeCam : main.camera).globalPosition, raceGround);
     if (cabin && !freeCamActive && getView() === 'cockpit') cabin.update(state, dt);
     moving?.update(state);
+    low?.update(state);
     heli?.update(state);
     // Keep the marker pools out of every camera's mesh scan until a lesson needs them.
     if (trainingMarkers.length || trainingCallout) {

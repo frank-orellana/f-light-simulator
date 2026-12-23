@@ -46,7 +46,7 @@ const models = join(root, 'apps/web/public/models');
 function buildAll(temp: string) {
   for (const aircraft of AIRCRAFT) {
     const flight = aircraft.flight;
-    if (!flight || flight.look.model?.startsWith('aircraft/') || (ids.length && !ids.includes(aircraft.id))) continue;
+    if (!flight || flight.look.model.startsWith('aircraft/') || (ids.length && !ids.includes(aircraft.id))) continue;
     const script = builderScript(flight);
     if (!script) {
       console.log(`SKIPPED ${aircraft.id}: no Blender script for a ${flight.model}`);

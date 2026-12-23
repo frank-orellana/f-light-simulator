@@ -275,7 +275,9 @@ replaced.
   sizes and where they stand. Move one of those and the test says so; the look between them is free.
 - A drone's rotors (one part, `"mirror": "xz"`) become `prop_0` to `prop_3`, each a pale disc when it spins.
 - A helicopter's `rotor` and `tailRotor` hang on the turning heads of `render/heli.ts`, which draws
-  their blur. Its simple shapes show until the model has loaded.
+  their blur.
+- **Until the `.glb` has loaded**, the game and the start menu draw the aircraft from its model file, low
+  detail (`render/lowModel.ts`), so give the low detail the same colours and outline.
 - What the FPV camera or the pilot sits in is `seen` `outside`. In the Tourer the cowl stops ahead of
   the instrument panel, and the last of it (`cowlBack`) is seen from outside only.
 

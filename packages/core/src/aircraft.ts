@@ -39,13 +39,13 @@ export type AircraftView = 'ground' | 'cockpit' | 'chase';
 export const AIRCRAFT_VIEWS: readonly AircraftView[] = ['ground', 'cockpit', 'chase'];
 export type Vec3 = [x: number, y: number, z: number];
 
-/** Box-model proportions for the renderer, in metres. wingY > 0 is a high wing. */
+/** What the renderer needs of an aircraft, in metres. wingY > 0 is a high wing. */
 export interface AirplaneLook {
   /**
-   * The 3D model's name: models/<name>.glb, built by apps/tools/asset-pipeline/models from the flight spec. The
-   * boxes stand in while it loads, or when there is none.
+   * The 3D model's name: models/<name>.glb, built by apps/tools/asset-pipeline/models. Its model file in
+   * low detail stands in while it loads (model/flyable.ts).
    */
-  model?: string;
+  model: string;
   span: number;
   length: number;
   chord: number;
@@ -72,7 +72,7 @@ export interface AirplaneLook {
    * the wing's its frame (or ducts), the trim its canopy.
    */
   quad?: { size: number; duct: number; motor: Rgb; prop?: Rgb };
-  /** A helicopter, drawn as its rotors, cabin, boom and skids instead of the airplane's boxes.
+  /** A helicopter, whose turning heads and blur `render/heli.ts` draws.
    *  The fuselage colour is its cabin, the wing's its blades, the trim its boom and skids. */
   heli?: HeliShape;
   /** Wing struts from the fuselage to the wing (strut-braced high wings). */
@@ -89,15 +89,13 @@ export interface AirplaneLook {
 export interface HeliShape {
   rotor: { radius: number; hub: Vec3; blades: number; turns: 'clockwise' | 'counterclockwise' };
   tail: { radius: number; at: Vec3 };
-  skids: { height: number; track: number; front: number; back: number };
   /** The cabin: width, height and length, and its centre. */
   cabin: { size: Vec3; at: Vec3 };
 }
 
-export const heliShape = ({ rotor, tail, skids }: HeliSpec, cabin: HeliShape['cabin']): HeliShape => ({
+export const heliShape = ({ rotor, tail }: HeliSpec, cabin: HeliShape['cabin']): HeliShape => ({
   rotor: { radius: rotor.radius, hub: rotor.hub, blades: rotor.blades, turns: rotor.turns },
   tail: { radius: tail.radius, at: tail.at },
-  skids,
   cabin,
 });
 
