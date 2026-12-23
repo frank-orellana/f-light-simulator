@@ -12,6 +12,15 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
         actions (the controls list does it, under Edit).
       - [ ] The controller setup tested with a pretend gamepad, as `pnpm shot` runs the game: the
         guided calibration and the controls list, with the d-pad as buttons and as a hat.
+      - [ ] Virtual controllers for tests (Frank, 2026-12-23): devices the system itself sees, so
+        the browser's own ids, axis order and mapping are tested. `pnpm playthrough` replaces
+        `navigator.getGamepads` and skips them.
+            - [ ] ViGEmBus on Frank's Windows PC (a driver: Frank approves the install): a virtual
+              Xbox 360 pad, tried first on the `xinput` layout in Firefox. Keep `navigator.webdriver`
+              hidden, or the game ignores controllers, and press a button first.
+            - [ ] A Raspberry Pi Pico 2 W as a USB controller with a recorded controller's ids and
+              report descriptor, moved over Wi-Fi: Windows, Android and Quest (Frank buys the board).
+            - [ ] Try Linux `uhid` on GitHub's machines, for a check on every push.
       - [ ] Verify on real hardware, each on its own:
             - [ ] Xbox One controller: the guided calibration again after the fixes of 2026-12-15.
             - [ ] RadioMaster Pocket over USB.
