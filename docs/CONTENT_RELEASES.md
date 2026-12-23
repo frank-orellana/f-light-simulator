@@ -196,20 +196,24 @@ Town's base ships everywhere. Its scenery and courses can be selected independen
 - Tested the catalogue with the real env-0 builds through F_LIGHT_PLACES, injecting the
   resulting rows into the env-2 page. Five older builds were flagged. No rebuild or release
   was performed. Configure the same places directory and checkout for day-to-day work.
-- Next handoffs: road point editing, object replacement and anchor migration, map export and
+- Next handoffs: object replacement and anchor migration, map export and
   conflict comparison, actionable warning details in review, offline cache controls,
   shared catalogue transaction with Geodata place builds, and production packaging. Keep the
   private preview payload out of the production catalogue and replace the URL for large maps.
 
-### Editing existing roads (2026-12-23)
+### Making and editing roads (2026-12-23)
 
-In the builder's left panel, choose a **Map road** and a point. Center view returns to
-that point. Edit its world coordinates, absolute height, bank in degrees or width in metres.
-Insert after splits a segment halfway, including the final segment of a loop. Remove point
+**Roads**, in the builder's left panel, holds the map's roads and this race's. Make a road here
+lays a short straight one where the camera looks, on the layer Visibility (under Scenery) is
+set to. Choose a road to show its points in the view: click one, then drag its arrows. Yellow
+lines show the new edges; the road is drawn again when let go. A point near the ground follows
+it, one on a deck keeps its height. Center view returns to the point. Edit its world coordinates, absolute height, bank in degrees or width in metres.
+Insert after splits a segment halfway, including the final segment of a loop.
+After the end of an open road it carries on 15 m straight ahead. Loop joins the ends. Remove point
 joins the neighbours. Invalid shapes leave the draft unchanged. Undo and redo work across
 objects, gates and roads. Save draft before review. Road changes affect every course on
-that map after release. Race-only roads stay separate and have no point controls yet.
-Road creation and dragging points remain open.
+that map after release. Race-only roads are saved with the course.
+Moving a road between map and race, and moving a whole road at once, remain open.
 
 **Stands on** (the panel of a picked gate or object) lists the ground and every deck, road and
 roof at that spot, lowest first, and puts its base on the one chosen (core `editor/levels.ts`).

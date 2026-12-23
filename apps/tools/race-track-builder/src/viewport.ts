@@ -4,7 +4,7 @@
 // picked along with it, which show as outlines).
 import '@babylonjs/core/Culling/ray'; // scene.pick
 import { GizmoManager } from '@babylonjs/core/Gizmos/gizmoManager';
-import { Quaternion } from '@babylonjs/core/Maths/math.vector';
+import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
@@ -14,14 +14,16 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { AircraftState } from '@f-light/core/flightModel';
 import { heightAt, type FieldMap } from '@f-light/core/map';
 import type { Vec3 } from '@f-light/core/math';
-import { findProp, objectBoxesOf } from '@f-light/core/props';
+import { findProp, objectBoxesOf, roadEdges } from '@f-light/core/props';
 import { onMap } from './scopes';
+import { findPoint, pointId } from './roads';
 import { raceMap } from '@f-light/core/race/scenery';
 import type { RaceTrack } from '@f-light/core/race/track';
 import { defaultGraphics } from '@f-light/core/settings';
 import { startRenderer, type Renderer } from '@web/render/scene';
 
-export type Selection = { type: 'gate' | 'slot' | 'object'; id: string };
+/** point: a road's (roads.ts, pointId), picked alone; its road's other points then show too. */
+export type Selection = { type: 'gate' | 'slot' | 'object' | 'point'; id: string };
 export type GizmoMode = 'move' | 'turn';
 
 /** What the view draws. For looking only: the track, its checks and test flights keep everything. */
@@ -32,7 +34,7 @@ export type Layers = Record<Layer, boolean>;
 export interface ViewportEvents {
   /** Camera heading, rounded to a degree clockwise from north. */
   heading(degrees: number): void;
-  /** A gate, slot or race-only object was clicked (null: empty space); add: with Shift, to pick it along with the others. */
+  /** A gate, slot, object or road point was clicked (null: empty space); add: with Shift, to pick it along with the others. */
   select(selection: Selection | null, add: boolean): void;
   /** The selected item is being dragged (done: let go). */
   drag(selection: Selection, position: Vec3, heading: number, done: boolean): void;
@@ -105,20 +107,52 @@ export function createViewport(canvas: HTMLCanvasElement, events: ViewportEvents
   outline.wireframe = true;
   outline.disableLighting = true;
   outline.emissiveColor = new Color3(0.4, 0.8, 1);
+  // The points of the road being edited, and its edges as they would be.
+  const handle = new StandardMaterial('builderPoint', scene);
+  handle.disableLighting = true;
+  handle.emissiveColor = new Color3(1, 0.75, 0.2);
+  let edges: AbstractMesh[] = [];
+  /** Which road's points are shown. */
+  let shownRoad: string | undefined;
+  const editedRoad = () => (selection?.type === 'point' && track ? findPoint(track, selection.id)?.road : undefined);
   // A dragged object is an outline until it is let go: drawing it means building the map again.
   const isPicked = (meta: Selection) => (others.length > 0 || (dragging && meta.type === 'object'))
     && [selection, ...others].some((s) => s && s.type === meta.type && s.id === meta.id);
   function showPicked() {
     for (const box of picks) {
+      if ((box.metadata as Selection).type === 'point') continue; // always seen
       box.material = outline;
       box.isVisible = isPicked(box.metadata as Selection);
     }
   }
 
   function buildPicks() {
-    for (const m of picks) m.dispose();
+    for (const m of [...picks, ...edges]) m.dispose();
     picks = [];
+    edges = [];
     if (!track) return;
+    const road = track.map === map?.id ? editedRoad() : undefined;
+    shownRoad = road?.id;
+    if (road) {
+      road.points.forEach((p, i) => {
+        const id = pointId(road.id, i);
+        const ball = MeshBuilder.CreateSphere(`pick:point:${id}`, { diameter: 1, segments: 8 }, scene);
+        ball.parent = root;
+        ball.position.set(...p.position);
+        ball.material = handle;
+        ball.metadata = { type: 'point', id };
+        picks.push(ball);
+      });
+      const { left, right } = roadEdges(road, findProp(road.kind));
+      for (const side of [left, right]) {
+        const points = (road.closed ? [...side, side[0]] : side).map(([x, y, z]) => new Vector3(x, y + 0.1, z));
+        const line = MeshBuilder.CreateLines('roadEdge', { points }, scene);
+        line.parent = root;
+        line.color = handle.emissiveColor;
+        line.isPickable = false;
+        edges.push(line);
+      }
+    }
     if (track.map === map?.id) for (const o of track.scenery?.objects ?? []) {
       if (!(onMap(o.id) ? layers.mapObjects : layers.raceObjects)) continue;
       const kind = findProp(o.kind);
@@ -178,8 +212,9 @@ export function createViewport(canvas: HTMLCanvasElement, events: ViewportEvents
   let dragging = false;
 
   function applyMode() {
-    gizmos.positionGizmoEnabled = mode === 'move';
-    gizmos.rotationGizmoEnabled = mode === 'turn';
+    const point = selection?.type === 'point'; // it has no heading to turn
+    gizmos.positionGizmoEnabled = mode === 'move' || point;
+    gizmos.rotationGizmoEnabled = mode === 'turn' && !point;
   }
 
   /** The selection's pose, where the anchor goes. */
@@ -193,6 +228,10 @@ export function createViewport(canvas: HTMLCanvasElement, events: ViewportEvents
       const o = track.scenery?.objects.find((x) => x.id === selection!.id);
       return o && { position: o.position, heading: o.heading };
     }
+    if (selection.type === 'point') {
+      const found = findPoint(track, selection.id);
+      return found && { position: found.point.position, heading: 0 };
+    }
     const s = track.slots.find((x) => x.id === selection!.id);
     if (!s) return undefined;
     const y = map ? heightAt(map, s.position[0], s.position[2]) : s.position[1];
@@ -201,7 +240,7 @@ export function createViewport(canvas: HTMLCanvasElement, events: ViewportEvents
 
   function placeAnchor() {
     const pose = selected();
-    if (!pose || !(selection?.type === 'object' ? (onMap(selection.id) ? layers.mapObjects : layers.raceObjects) : layers.gates)) {
+    if (!pose || !(selection?.type === 'object' || selection?.type === 'point' ? (onMap(selection.id) ? layers.mapObjects : layers.raceObjects) : layers.gates)) {
       gizmos.attachToNode(null);
       return;
     }
@@ -271,7 +310,7 @@ export function createViewport(canvas: HTMLCanvasElement, events: ViewportEvents
     const hit = gizmos.isHovered ? null : pickAt(e.offsetX, e.offsetY);
     const onSelection = gizmos.isHovered || (!!hit && hit.type === selection?.type && hit.id === selection.id);
     const pose = selected();
-    if ((e.ctrlKey || e.metaKey) && onSelection && pose) {
+    if ((e.ctrlKey || e.metaKey) && onSelection && pose && selection?.type !== 'point') {
       turning = { x: e.clientX, heading: pose.heading, position: pose.position, pointer: e.pointerId };
       dragging = true;
       down = undefined;
@@ -336,7 +375,8 @@ export function createViewport(canvas: HTMLCanvasElement, events: ViewportEvents
     select(next, more = []) {
       selection = next;
       others = next ? more : [];
-      showPicked();
+      if (editedRoad()?.id !== shownRoad) buildPicks();
+      else showPicked();
       applyMode();
       placeAnchor();
       showProgress();

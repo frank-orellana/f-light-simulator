@@ -8,7 +8,7 @@ import { parseMapObjects } from '@f-light/core/props';
 import { mapEntry, mapFiles } from '../../mapLibrary.ts';
 import { inspect, trackStore } from '../../trackLibrary.ts';
 import { changeProject } from '../trackFiles.ts';
-import { editRoad, insertPoint } from '../src/roads.ts';
+import { addRoad, editRoad, findPoint, insertPoint, pointId, removeRoad, slide } from '../src/roads.ts';
 import { History } from '@f-light/core/editor/history';
 import { combine, separate, changeScope } from '../src/scopes.ts';
 
@@ -39,7 +39,7 @@ test('road edits survive a map draft, leave the released circuit alone and undo 
   assert.equal(points[i].position[0], (points[0].position[0] + points[i - 1].position[0]) / 2);
   points[i].bank = 0.1;
   points[i].width = 5;
-  const changed = history.apply(editRoad(original, road, points));
+  const changed = history.apply(editRoad(original, road, { points }));
   const { scenery, course: race } = separate(changed, town);
   assert.deepEqual(race, course);
   const saved = changeProject(root, 'new', 'new', { ...request, scenery }, false);
@@ -54,12 +54,40 @@ test('road validation rejects invalid edits and keeps race roads with reserved n
   const race = { ...course, scenery: { ...town, objects: [], roads: [{ ...road, id: 'map/' + road.id }] } };
   const track = combine(race, town);
   const [temporary, permanent] = track.scenery!.roads;
-  assert.throws(() => editRoad(track, temporary, temporary.points));
-  assert.throws(() => editRoad(track, permanent, permanent.points.slice(0, 2)));
+  assert.throws(() => editRoad(track, { ...temporary }, {}), 'a road from another revision');
+  assert.throws(() => editRoad(track, permanent, { points: permanent.points.slice(0, 2) }));
   for (const change of [{ width: 0 }, { bank: 1 }, { position: road.points[1].position }]) {
-    assert.throws(() => editRoad(track, permanent, [{ ...road.points[0], ...change }, ...road.points.slice(1)]));
+    assert.throws(() => editRoad(track, permanent, { points: [{ ...road.points[0], ...change }, ...road.points.slice(1)] }));
   }
   assert.deepEqual(separate(track, town), { course: race, scenery: town });
+});
+
+test('roads are made on the map or in the race, carried on, closed and deleted without touching the other layer', () => {
+  const { scenery: _, ...plain } = course;
+  const slope = (x: number) => x / 10;
+  const race = addRoad(plain, 'footpath', false, [0, 0, 0], Math.PI / 2, slope);
+  assert.equal(race.id, 'road-1');
+  const [road] = race.track.scenery!.roads;
+  assert.deepEqual(road.points.map(p => p.position), [[-7.5, -0.67, 0], [7.5, 0.83, 0]]);
+  const on = insertPoint(road, 1, slope);
+  assert.deepEqual(on[2].position, [22.5, 2.33, 0], 'straight on, following the ground');
+  assert.throws(() => editRoad(race.track, road, { points: on, closed: true }), 'a straight line is no loop');
+  const bent = [...on.slice(0, 2), { position: [0, 0.08, 15] as [number, number, number] }];
+  assert.throws(() => editRoad(race.track, road, { points: bent, closed: true }), 'turns over 90 degrees');
+  const square = ([[0, 0], [20, 0], [20, 20], [0, 20]] as const).map(([x, z]) => ({ position: [x, 1, z] as [number, number, number] }));
+  const loop = editRoad(race.track, road, { points: square, closed: true });
+  assert.ok(loop.scenery!.roads[0].closed);
+  assert.equal(findPoint(loop, pointId('road-1', 3))!.point.position[2], 20);
+  assert.equal(findPoint(loop, pointId('road-1', 4)), undefined);
+  const both = addRoad(loop, 'kartTrack', true, [100, 0, 0], 0, () => 0);
+  assert.equal(both.id, 'map/road-2');
+  const split = separate(both.track, { ...town, objects: [], roads: [] });
+  assert.deepEqual([split.course.scenery!.roads.length, split.scenery.roads.map(r => r.id)], [1, ['road-2']]);
+  const bare = both.track.scenery!.roads.reduce((t, r) => removeRoad(t, r), both.track);
+  assert.ok(!('scenery' in bare));
+  // Near the ground a dragged point follows it; a deck keeps its height.
+  assert.deepEqual(slide([0, 0.08, 0], 10, 5, slope), [10, 1.08, 5]);
+  assert.deepEqual(slide([0, 5, 0], 10, 5, slope), [10, 5, 5]);
 });
 
 function setup() {

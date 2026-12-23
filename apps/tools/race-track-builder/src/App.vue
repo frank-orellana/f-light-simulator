@@ -8,7 +8,7 @@ import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vu
 import { canSave, checkTrack, type TrackIssue } from '@f-light/core/editor/checks';
 import {
   addGate, addObject, addSlot, addStep, duplicateGate, duplicateObject, headingToNext, moveItems, pasteGate, snapToGrid, moveStep, newTrack, removeGate,
-  removeItems, removeSlot, removeStep, reverseStep, twoWayStep, setWaypoints, setSettings, updateGate, updateObject, updateSlot, type GatePatch, type TrackSettings,
+  removeItems, removeSlot, removeStep, reverseStep, twoWayStep, setWaypoints, setSettings, updateGate, updateObject, updateSlot, type GatePatch, type ItemRef, type TrackSettings,
 } from '@f-light/core/editor/edits';
 import { History } from '@f-light/core/editor/history';
 import { standingLevels } from '@f-light/core/editor/levels';
@@ -16,7 +16,7 @@ import { testFromSlot, testFromStep, testTrackHash } from '@f-light/core/editor/
 import { trackToJson } from '@f-light/core/editor/trackJson';
 import type { GateKind, GateSide } from '@f-light/core/gates';
 import { insideField, type FieldMap } from '@f-light/core/map';
-import { findProp, type MapObject } from '@f-light/core/props';
+import { findProp, type MapObject, type RoadPiece, type RoadPoint } from '@f-light/core/props';
 import { MAPS } from '@f-light/core/maps';
 import { MODELS } from '@f-light/core/model/models';
 import type { Vec3 } from '@f-light/core/math';
@@ -25,6 +25,7 @@ import { AIRCRAFT, isFlyable } from '@f-light/core/aircraft';
 import { setLanguage, t } from './i18n';
 import { modelName } from './i18n/modelNames';
 import RoadEditor from './RoadEditor.vue';
+import { editRoad, findPoint, slide } from './roads';
 import ModelCatalogue from './ModelCatalogue.vue';
 import { loadTerrain } from '@web/render/field';
 import { loadPlaceCatalog, resolveMap } from '@web/platform/places';
@@ -40,6 +41,8 @@ const round = (v: number, digits = 2) => Math.round(v * 10 ** digits) / 10 ** di
 const canvas = ref<HTMLCanvasElement>();
 const cameraHeading = ref(0);
 let viewport: Viewport | undefined;
+/** The view, for the panels that place things where it looks. */
+const view = shallowRef<Viewport>();
 let map: FieldMap | undefined;
 
 interface Entry { track: RaceTrack; token: string; draft: boolean; released: boolean; stale: boolean; live: RaceTrack | null }
@@ -60,7 +63,7 @@ type Preview = 'race' | 'free' | 'released';
 const preview = ref<Preview>('race');
 const hiddenLayers = computed(() => LAYERS.filter((k) => !layers.value[k]).length);
 const inFree = (layer: Layer) => layer === 'base' || layer === 'mapObjects';
-const layerOf = (sel: Selection): Layer => (sel.type === 'object' ? (permanent(sel.id) ? 'mapObjects' : 'raceObjects') : 'gates');
+const layerOf = (sel: Selection): Layer => (sel.type === 'object' || sel.type === 'point' ? (permanent(sel.id) ? 'mapObjects' : 'raceObjects') : 'gates');
 /** The released course, when it is on the map shown. */
 const releasedHere = computed(() => {
   const live = releasedOf(current.value);
@@ -105,6 +108,7 @@ const slot = computed<StartSlot | undefined>(() =>
   selection.value?.type === 'slot' ? track.value.slots.find((s) => s.id === selection.value!.id) : undefined);
 const object = computed<MapObject | undefined>(() =>
   selection.value?.type === 'object' ? track.value.scenery?.objects.find((o) => o.id === selection.value!.id) : undefined);
+const roadPoint = computed(() => (selection.value?.type === 'point' ? findPoint(track.value, selection.value.id) : undefined));
 const sideOptions = computed<GateSide[]>(() => (gate.value?.kind === 'pole' ? ['left', 'right'] : ['above', 'below']));
 const raceable = AIRCRAFT.filter((a) => isFlyable(a));
 
@@ -117,8 +121,10 @@ function edit(next: RaceTrack) {
   }
   show(edits.apply(next));
 }
+/** What moves and goes as a group: not a road's point, picked alone. */
+const movable = (list: Selection[]) => list.filter((s): s is ItemRef => s.type !== 'point');
 /** The gate, slot or object picked, in this track. */
-const itemIn = (t: RaceTrack, s: Selection) =>
+const itemIn = (t: RaceTrack, s: Selection) => s.type === 'point' ? undefined :
   (s.type === 'gate' ? t.gates : s.type === 'slot' ? t.slots : t.scenery?.objects ?? []).find((x) => x.id === s.id);
 function show(next: RaceTrack) {
   setPreview('race'); // editing goes back to the course being edited
@@ -127,7 +133,7 @@ function show(next: RaceTrack) {
   canUndo.value = edits.canUndo;
   canRedo.value = edits.canRedo;
   // The selection may be gone (undo of an add, a delete).
-  const exists = (s: Selection) => !!itemIn(next, s);
+  const exists = (s: Selection) => !!(s.type === 'point' ? findPoint(next, s.id) : itemIn(next, s));
   const sel = selection.value;
   const kept = others.value.filter(exists);
   if (sel && !exists(sel)) pick(kept.pop() ?? null, false, kept);
@@ -138,6 +144,8 @@ function show(next: RaceTrack) {
  * leaves it out if it was picked; the last one picked gets the gizmos and the panel.
  */
 function pick(next: Selection | null, add = false, keep: Selection[] = []) {
+  // A road point is picked alone.
+  if (next?.type === 'point' || selection.value?.type === 'point') add = false;
   let rest = keep;
   if (add && next) {
     const all = [...others.value, ...(selection.value ? [selection.value] : [])];
@@ -470,7 +478,7 @@ function addStartSlot() {
 }
 function duplicate() {
   const sel = selection.value;
-  if (!sel) return;
+  if (!sel || sel.type === 'point') return;
   if (sel.type === 'object') {
     const o = object.value!;
     const scale = typeof o.scale === 'object' ? o.scale[0] : o.scale ?? 1;
@@ -494,13 +502,27 @@ function duplicate() {
 function remove() {
   const sel = selection.value;
   if (!sel) return;
+  if (roadPoint.value) {
+    const { road, index } = roadPoint.value;
+    reshape(road, road.points.filter((_, i) => i !== index));
+    return;
+  }
   const group = others.value;
   pick(null);
-  if (group.length || sel.type === 'object') edit(removeItems(track.value, [sel, ...group]));
+  if (group.length || sel.type === 'object') edit(removeItems(track.value, movable([sel, ...group])));
   else edit(sel.type === 'gate' ? removeGate(track.value, sel.id) : removeSlot(track.value, sel.id));
 }
+/** New points for a road; a broken shape leaves it as it was and says so. */
+function reshape(road: RoadPiece, points: RoadPoint[]) {
+  try {
+    edit(editRoad(edits.value, road, { points }));
+  } catch {
+    message.value = tb.value.roads.error;
+    show(edits.value);
+  }
+}
 function focusSelection() {
-  const pose = gate.value ?? object.value ?? slot.value;
+  const pose = gate.value ?? object.value ?? slot.value ?? roadPoint.value?.point;
   if (!pose || !viewport) return;
   const [x, , z] = pose.position;
   viewport.focus([x, slot.value ? viewport.groundAt(x, z) : pose.position[1], z], 25);
@@ -577,10 +599,9 @@ function setSlotAxis(axis: 0 | 2, e: Event) {
   setSlot({ position });
 }
 
-function focusRoad(point: Vec3) {
-  pick(null);
-  if (!layers.value.mapObjects) setLayers({ ...layers.value, mapObjects: true });
-  viewport?.focus(point, 22);
+function pickRoadPoint(id: string | null, look: boolean) {
+  pick(id === null ? null : { type: 'point', id });
+  if (look && roadPoint.value) viewport?.focus(roadPoint.value.point.position, 22);
 }
 
 // ---- Map and race objects ----
@@ -679,14 +700,29 @@ function onDrag(sel: Selection, position: Vec3, heading: number, done: boolean) 
   const base = edits.value;
   let next: RaceTrack;
   const group = others.value;
-  if ((group.length || sel.type === 'object') && viewport) {
+  if (sel.type === 'point') {
+    const found = findPoint(base, sel.id);
+    if (!found || !viewport) return;
+    const { road, index, point } = found;
+    const [x, , z] = snap.value ? snapToGrid(position, GRID) : position;
+    const climb = position[1] - point.position[1];
+    const at = slide(point.position, x, z, viewport.groundAt);
+    if (Math.abs(climb) > 1e-6) at[1] = round(position[1], 3);
+    const points = road.points.map((p, i) => (i === index ? { ...p, position: at } : p));
+    if (done) return reshape(road, points);
+    try {
+      next = editRoad(base, road, { points });
+    } catch {
+      return; // the lines stay at the last shape that works
+    }
+  } else if ((group.length || sel.type === 'object') && viewport) {
     // Several picked: they follow the dragged one, turning about it as it turns.
     const from = itemIn(base, sel);
     if (!from) return;
     const at: Vec3 = sel.type !== 'slot' ? from.position : [from.position[0], viewport.groundAt(from.position[0], from.position[2]), from.position[2]];
     const [x, , z] = snap.value ? snapToGrid(position, GRID) : position;
     const dy = sel.type !== 'slot' ? position[1] - at[1] : 0;
-    next = moveItems(base, [sel, ...group], [x - at[0], Math.abs(dy) < 1e-6 ? 0 : dy, z - at[2]], heading - from.heading, at, viewport.groundAt);
+    next = moveItems(base, movable([sel, ...group]), [x - at[0], Math.abs(dy) < 1e-6 ? 0 : dy, z - at[2]], heading - from.heading, at, viewport.groundAt);
   } else if (sel.type === 'gate') {
     const g = base.gates.find((x) => x.id === sel.id);
     if (!g || !viewport) return;
@@ -739,7 +775,7 @@ const locationHost = location.hostname;
 const catalogueUrl = computed(() => `http://${location.hostname}:8790/#/releases/${encodeURIComponent(mapOnly.value ? 'scenery:' + track.value.map : 'race:' + track.value.id)}`);
 
 onMounted(async () => {
-  viewport = createViewport(canvas.value!, {
+  view.value = viewport = createViewport(canvas.value!, {
     heading: (degrees) => { cameraHeading.value = degrees; },
     select: (next, add) => { if (preview.value === 'race') pick(next, add); }, // a preview is only looked at
     drag: onDrag,
@@ -901,8 +937,9 @@ onBeforeUnmount(() => {
           </li>
         </ul>
       </section>
-      <RoadEditor v-if="preview === 'race'" :key="track.map + '/' + track.id" :track="track"
-        @edit="edit" @focus="focusRoad" />
+      <RoadEditor
+        v-if="preview === 'race'" :track="track" :picked="selection?.type === 'point' ? selection.id : null"
+        :shared="placeOnMap" :view="view" @edit="edit" @pick="pickRoadPoint" />
       <section ref="sceneryPanel">
         <h2 :title="tb.props.scope">{{ tb.props.title }}</h2>
         <p class="hint">{{ tb.props.scope }}</p>
@@ -1134,6 +1171,7 @@ onBeforeUnmount(() => {
           <button class="danger" :title="tb.props.removeTip" @click="remove">{{ tb.remove }}</button>
         </div>
       </section>
+      <p v-else-if="roadPoint" class="hint">{{ tb.roads.picked(localId(roadPoint.road.id), roadPoint.index + 1) }}</p>
       <p v-else class="hint">{{ tb.nothingPicked }}</p>
 
       <section v-if="!mapOnly">
