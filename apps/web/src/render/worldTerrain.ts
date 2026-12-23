@@ -116,7 +116,7 @@ function tileMesh(scene: Scene, material: StandardMaterial, map: FieldMap, tile:
     }
   }
   const rtin = rtinFor(size);
-  const { vertices, triangles } = rtin.mesh(rtin.errors(meshHeights), FLAT + 0.01);
+  const { vertices, triangles } = rtin.mesh(rtin.errors(meshHeights, FLAT + 0.01), FLAT + 0.01);
   const yAt = (col: number, row: number) => {
     const c = Math.min(max, Math.max(0, col)), rw = Math.min(max, Math.max(0, row));
     return meshHeights[rw * size + c] - base;

@@ -54,8 +54,10 @@ export class Rtin {
    * For each split point, how far the samples stray from the surface unless it is split
    * there: what mesh() compares to its tolerance. The worst sample under each triangle
    * counts, not only the split point (as in Martini), so the tolerance is a true bound.
+   * enough: the only tolerance they are for, several times faster: each is then only sure to
+   * be on its right side of it. Most triangles are, without looking at their samples again.
    */
-  errors(heights: ArrayLike<number>): Float32Array {
+  errors(heights: ArrayLike<number>, enough = Infinity): Float32Array {
     const { size, sides } = this;
     const errors = new Float32Array(size * size);
     for (let i = sides.length / 4 - 1; i >= 0; i--) {
@@ -64,11 +66,15 @@ export class Rtin {
       const mx = (ax + bx) >> 1, my = (ay + by) >> 1;
       const cx = mx + my - ay, cy = my + ax - mx;
       const middle = my * size + mx;
-      let e = Math.max(errors[middle], stray(heights, size, ax, ay, bx, by, cx, cy));
+      const off = Math.abs(heights[middle] - (heights[ay * size + ax] + heights[by * size + bx]) / 2);
+      let halves = 0;
       if (i < this.parents) { // its children's split points, worst of their own subtrees
-        e = Math.max(e, errors[((ay + cy) >> 1) * size + ((ax + cx) >> 1)], errors[((by + cy) >> 1) * size + ((bx + cx) >> 1)]);
+        halves = Math.max(errors[((ay + cy) >> 1) * size + ((ax + cx) >> 1)], errors[((by + cy) >> 1) * size + ((bx + cx) >> 1)]);
       }
-      errors[middle] = e;
+      const e = Math.max(errors[middle], halves, off);
+      // No sample is farther from it than from its halves and those, at their shared corner, from it.
+      errors[middle] = e > enough ? e : enough < Infinity && halves + off <= enough ? Math.max(e, halves + off)
+        : Math.max(e, stray(heights, size, ax, ay, bx, by, cx, cy, enough));
     }
     return errors;
   }
@@ -123,13 +129,36 @@ function overTriangle(
   }
 }
 
-/** The farthest any sample in the triangle lies from the flat triangle through its corners. */
-function stray(heights: ArrayLike<number>, size: number, ax: number, ay: number, bx: number, by: number, cx: number, cy: number) {
+/** Whether row y crosses a side between these rows; not one along it, whose ends the others have. */
+const between = (y: number, a: number, b: number) => a !== b && (y - a) * (y - b) <= 0;
+/** A side's step along x a row: -1, 0 or 1. */
+const lean = (ax: number, ay: number, bx: number, by: number) => (bx - ax) / (by - ay);
+
+/**
+ * The farthest any sample in the triangle lies from the flat triangle through its corners: c at
+ * the right angle, so every side runs along the grid or at 45 degrees and crosses each row at a
+ * sample. Asked for every triangle there could be, a million on a map: hence no overTriangle.
+ * Past enough, any such sample's.
+ */
+function stray(heights: ArrayLike<number>, size: number, ax: number, ay: number, bx: number, by: number, cx: number, cy: number, enough: number) {
+  const ha = heights[ay * size + ax], hb = heights[by * size + bx], hc = heights[cy * size + cx];
+  const det = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy);
+  const east = ((by - cy) * (ha - hc) + (cy - ay) * (hb - hc)) / det; // the flat triangle's slopes
+  const north = ((cx - bx) * (ha - hc) + (ax - cx) * (hb - hc)) / det;
+  // The rows' ends: both on sides that lean by a sample a row at most, or one that runs along x.
+  const low = Math.min(ay, by, cy), top = Math.max(ay, by, cy);
   let worst = 0;
-  overTriangle(heights, size, ax, ay, bx, by, cx, cy, (x, y, h) => {
-    const d = Math.abs(heights[y * size + x] - h);
-    if (d > worst) worst = d;
-  });
+  for (let y = low; y <= top && worst <= enough; y++) {
+    let from = size, to = 0;
+    if (between(y, ay, by)) { const x = ax + (y - ay) * lean(ax, ay, bx, by); from = Math.min(from, x); to = Math.max(to, x); }
+    if (between(y, by, cy)) { const x = bx + (y - by) * lean(bx, by, cx, cy); from = Math.min(from, x); to = Math.max(to, x); }
+    if (between(y, cy, ay)) { const x = cx + (y - cy) * lean(cx, cy, ax, ay); from = Math.min(from, x); to = Math.max(to, x); }
+    let h = hc + (from - cx) * east + (y - cy) * north;
+    for (let x = from, at = y * size + from; x <= to; x++, at++, h += east) {
+      const d = Math.abs(heights[at] - h);
+      if (d > worst) worst = d;
+    }
+  }
   return worst;
 }
 

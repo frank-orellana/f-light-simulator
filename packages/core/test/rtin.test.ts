@@ -50,6 +50,11 @@ test('every sample is within the tolerance of the mesh', () => {
   }
 });
 
+test('errors for one tolerance give the same mesh there', () => {
+  const size = 65, heights = hills(size), rtin = rtinFor(size);
+  for (const tolerance of [0.01, 0.3, 2]) assert.deepEqual(rtin.mesh(rtin.errors(heights, tolerance), tolerance), rtin.mesh(rtin.errors(heights), tolerance));
+});
+
 test('a lone spike is kept', () => {
   const size = 33, heights = new Float32Array(size * size);
   heights[10 * size + 7] = 5;
