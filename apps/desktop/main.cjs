@@ -107,6 +107,11 @@ app.whenReady().then(async () => {
     if (policy.opensExternally(url)) shell.openExternal(url).catch(() => {});
   });
   await window.loadURL(origin + '/');
+  // The installed direct download keeps itself up to date (update.cjs); unpackaged, Steam and builds
+  // with no feed (no app-update.yml beside the app) don't check.
+  const feed = existsSync(join(process.resourcesPath, 'app-update.yml'));
+  if (policy.checksForUpdates({ packaged: app.isPackaged, steam: policy.isSteamLaunch(process.env), feed }))
+    require('./update.cjs').checkForUpdates();
 }).catch(error => {
   console.error(error);
   app.exit(1);

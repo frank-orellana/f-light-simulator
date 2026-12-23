@@ -120,9 +120,15 @@ before building further.
             needs none: the Store signs it.
       - [ ] macOS signing and notarisation, if macOS is a target.
       - [ ] Linux build for the Steam Deck, if Linux is a target.
-      - [ ] Auto-update for the direct download: electron-updater in `main.cjs`, a feed on a static
-            host (R2: `latest.yml` beside the installers, set as electron-builder's `publish`), off
-            in Steam and Store builds. Works unsigned, but SmartScreen warns on each new installer.
+      - [P] Auto-update for the direct download: built (`apps/desktop/update.cjs`, electron-updater;
+            TOOLS.md, Windows installer, "Auto-update"), off in Steam launches and in builds without
+            `FLIGHT_UPDATE_URL`. CI runs the check against an address that never answers. Left:
+            - [ ] Frank: the R2 folder for the feed (beside the places, e.g. `desktop/windows/`) and its
+                  public address; build with it and upload the three files.
+            - [ ] Try it once: install a version, upload a higher one, start the game twice.
+            - [ ] Bump the version for each release (`apps/web/package.json`), or a script that does.
+            - [ ] Signed installers: once there is a certificate, add the publisher name so the
+                  updater checks each download's signature.
       - [ ] *(later)* The Microsoft Store: an MSIX (`appx`) target in the same config, its updater off.
 - [ ] Multiple monitors in the desktop app (Screen and settings).
 

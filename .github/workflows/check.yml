@@ -76,5 +76,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm desktop:windows
       # The installer from the same web build (pnpm desktop:installer without the rebuild), and
-      # the smoke test on the app it installs.
+      # the smoke test on the app it installs. Its update feed is an address that never answers
+      # (.invalid), so the app's update check runs and fails quietly while it flies.
       - run: node apps/desktop/installer.ts
+        env:
+          FLIGHT_UPDATE_URL: https://updates.invalid/desktop/windows/
