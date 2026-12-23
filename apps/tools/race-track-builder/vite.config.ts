@@ -4,6 +4,8 @@ import vue from '@vitejs/plugin-vue';
 import { placesDevPath } from '../../web/placesProxy.ts';
 import { allowDevice } from 'web-dev-dashboard/guard';
 import { modelsApi } from './modelsApi.ts';
+import { BUILD_TARGETS } from '@f-light/core/place';
+import { deliveryPlan, readSource } from '../delivery.ts';
 import { trackStore } from '../trackLibrary.ts';
 import { mapEntry, MAP_ID } from '../mapLibrary.ts';
 import { library, changeProject, TRACK_ID } from './trackFiles.ts';
@@ -48,9 +50,18 @@ const tracksApi = (): Plugin => ({
           req.on('end', () => {
             try {
               if (body.length > 2000000) return send(413, { error: 'size' });
-              send(200, changeProject(repoRoot, id, token, JSON.parse(body), req.method === 'POST'));
+              send(200, changeProject(repoRoot, id, token, JSON.parse(body), req.method === 'POST', () => {
+                try {
+                  const { source, index } = readSource(repoRoot);
+                  for (const target of BUILD_TARGETS) deliveryPlan(index, source, target);
+                } catch (error) {
+                  console.error(error);
+                  throw new Error('delivery');
+                }
+              }));
             } catch (e) {
-              send(e instanceof Error && e.message === 'conflict' ? 409 : 400, { error: String(e) });
+              const code = e instanceof Error ? e.message : '';
+              send(code === 'conflict' ? 409 : code === 'delivery' ? 422 : 400, { error: String(e) });
             }
           });
           return;

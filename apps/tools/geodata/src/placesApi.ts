@@ -19,6 +19,8 @@ import {
   type PlaceKind, type PlaceSettings,
 } from './place/settings.ts';
 
+import { deliveryPlan, releasedContent, targetRevision } from '../../delivery.ts';
+import { BUILD_TARGETS } from '../../../../packages/core/src/place.ts';
 import { mapLibrary } from '../../mapLibrary.ts';
 import { library, trackStore } from '../../trackLibrary.ts';
 import { MAPS } from '../../../../packages/core/src/maps.ts';
@@ -237,7 +239,7 @@ export async function contentRows(): Promise<ContentRow[]> {
       return false;
     }
   };
-  return contentCatalogue({
+  const rows = contentCatalogue({
     places: await listPlaceRows(),
     released: index.places,
     maps: MAPS.map((m) => ({ id: m.id, name: m.id, objects: (m.objects?.objects.length ?? 0) + (m.objects?.roads.length ?? 0) })),
@@ -248,6 +250,21 @@ export async function contentRows(): Promise<ContentRow[]> {
       id: track.id, map: track.map, draft, released, stale, complete: complete(track), objects: track.scenery?.objects.length ?? 0,
     })),
   });
+  const source = releasedContent(join(ROOT, '../../..'), index);
+  const revision = targetRevision(source, index);
+  const plans = BUILD_TARGETS.map(target => ({ target, ...deliveryPlan(index, source, target) }));
+  for (const row of rows) {
+    const file = source.payloads.find(f => f.key === row.key);
+    if (file) {
+      row.requested = file.bundleIn;
+      row.bytes = file.bytes;
+      row.revision = revision;
+    }
+    if (file || (row.type === 'place' && index.places.some(p => p.slug === row.id))) {
+      row.bundleIn = plans.filter(p => p.selected.has(row.key)).map(p => p.target);
+    }
+  }
+  return rows;
 }
 
 export interface TrackInfo {

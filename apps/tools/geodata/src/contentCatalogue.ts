@@ -36,6 +36,9 @@ export interface ContentRow {
   /** Made by hand in the game's code (town): there is no page to open. */
   handMade: boolean;
   paired?: string | null;
+  /** Explicit requests vs. effective bundleIn (also pulled in by another item). */
+  requested?: readonly BuildTarget[];
+  revision?: string;
 }
 
 export interface CatalogueInput {

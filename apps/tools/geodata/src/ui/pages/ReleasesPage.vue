@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Releases: every place, map scenery and race in one list, with what the game has, what is waiting
-// and what stands in the way (docs/CONTENT_RELEASES.md). It only shows: a place is released from
+// and what stands in the way (docs/CONTENT_RELEASES.md). Edit build targets here. A place is released from
 // its Release step. Course and scenery reviews open in the builder.
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { t } from '../../i18n/index.ts';
@@ -21,6 +21,29 @@ const SHOW: ContentFilter['show'][] = ['all', 'unpublished', 'released', 'blocke
 const TYPES: ContentType[] = ['place', 'scenery', 'race'];
 const TARGETS = ['web', 'android', 'ios', 'desktop', 'steam', 'quest'] as const;
 
+const editing = ref<ContentRow>();
+const picked = ref<string[]>([]);
+const saving = ref(false);
+const failed = ref(false);
+function choose(row: ContentRow) {
+  editing.value = row;
+  picked.value = [...(row.requested ?? [])];
+  failed.value = false;
+}
+async function saveTargets() {
+  const row = editing.value;
+  if (!row?.revision || saving.value) return;
+  saving.value = true;
+  try {
+    await api.setTargets(row.key, picked.value, row.revision);
+    editing.value = undefined;
+    await load();
+  } catch {
+    failed.value = true;
+  } finally {
+    saving.value = false;
+  }
+}
 async function load(): Promise<void> {
   try {
     rows.value = await api.content();
@@ -77,6 +100,19 @@ function clear(): void {
       <button class="btn sm" :data-tip="t.releases.showAllTip" @click="go({ page: 'releases', focus: '' })">{{ t.releases.showAll }}</button>
     </div>
 
+    <section v-if="editing" class="notice" :data-tip="t.releases.packTip">
+      <b :data-tip="t.releases.packTip">{{ t.releases.pack }} · {{ editing.id }}</b>
+      <p :data-tip="t.releases.packTip">{{ t.releases.packHelp }}</p>
+      <div class="filters" :data-tip="t.releases.packTip">
+        <label v-for="targetName in TARGETS" :key="targetName" :data-tip="t.releases.packTip">
+          <input v-model="picked" type="checkbox" :value="targetName" :disabled="saving" :title="t.releases.packTip">
+          {{ t.release.targets[targetName] }}
+        </label>
+        <button class="btn sm" :disabled="saving" :data-tip="t.releases.cancelPackTip" @click="editing = undefined">{{ t.releases.cancelPack }}</button>
+        <button class="btn sm" :disabled="saving" :data-tip="t.releases.savePackTip" @click="saveTargets">{{ t.releases.savePack }}</button>
+      </div>
+      <p v-if="failed" class="notice err" :data-tip="t.releases.savePackTip">{{ t.releases.packFailed }}</p>
+    </section>
     <div class="filters">
       <button v-for="f in SHOW" :key="f" class="f" :class="{ on: show === f }" :aria-pressed="show === f" :data-tip="t.releases.showTips[f]" @click="show = f">{{ t.releases.show[f] }} {{ counts[f] }}</button>
       <select v-model="type" class="f" :aria-label="t.releases.typeTip" :data-tip="t.releases.typeTip">
@@ -131,6 +167,7 @@ function clear(): void {
               <span v-if="!row.blockers.length" class="muted">—</span>
             </td>
             <td class="acts">
+              <button v-if="row.requested" class="btn sm" :disabled="saving" :data-tip="t.releases.packTip" @click="choose(row)">{{ t.releases.pack }}</button>
               <a v-if="row.type !== 'place' && row.state !== 'released' && !row.blockers.length" class="btn sm"
                 :class="{ 'is-off': !store.builderUp }" target="_blank"
                 :href="builderUrl(row.type === 'race' || row.paired ? { track: row.paired ?? row.id } : { map: row.id, panel: 'scenery' }) + '&review=1'"

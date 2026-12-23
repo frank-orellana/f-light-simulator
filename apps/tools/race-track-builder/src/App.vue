@@ -308,6 +308,7 @@ async function persist(release: boolean) {
         course: !release && includeCourse ? JSON.parse(trackToJson(course)) : undefined,
         scenery: !release && includeMap ? scenery : undefined }),
     });
+    if (res.status === 422) throw new Error(tb.value.deliveryFailed);
     if (res.status === 409) throw new Error(tb.value.conflict);
     if (!res.ok) throw new Error(tb.value.invalidDraft);
     const { token, map: after } = await res.json() as { token: string; map: MapEntry };

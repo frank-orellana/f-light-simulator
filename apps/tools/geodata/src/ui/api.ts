@@ -36,6 +36,8 @@ export const api = {
   batchStatus: () => call<BatchJob | null>('/api/batch-build'),
   cancelBatch: () => call<BatchJob | null>('/api/batch-build/cancel', json('POST', {})),
   game: () => call<{ up: boolean; builderUp: boolean }>('/api/game'),
+  setTargets: (key: string, targets: string[], revision: string) =>
+    call<{ ok: boolean }>('/api/content/targets', json('PUT', { key, targets, revision })),
   content: () => call<ContentRow[]>('/api/content'),
   airports: (q: string) => call<{ code: string; ident: string; name: string; city?: string; country: string; type: string; lat: number; lon: number; elevation_ft?: number | null; faa?: { runways?: unknown[] } | null }[]>(`/api/airports?q=${encodeURIComponent(q)}`),
   geocode: (q: string) => call<{ name: string; lat: number; lon: number }[]>(`/api/geocode?q=${encodeURIComponent(q)}`),

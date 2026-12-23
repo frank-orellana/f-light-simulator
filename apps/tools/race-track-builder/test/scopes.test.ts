@@ -82,3 +82,13 @@ test('restore both drafts if registration fails after the map write', () => {
   assert.deepEqual(mapEntry(root, town.map), saved.map);
   assert.equal(inspect(store, id).token, saved.token);
 });
+
+test('a failed packaging check restores the previous course and working copy', () => {
+  const { root, request, token, store } = setup();
+  const update = { ...request, includeMap: false, includeCourse: true, course: { ...course, laps: 4 } };
+  const saved = changeProject(root, course.id, token, update, false);
+  assert.throws(() => changeProject(root, course.id, saved.token, update, true, () => {
+    throw new Error('over budget');
+  }), /over budget/);
+  assert.equal(inspect(store, course.id).token, saved.token);
+});

@@ -78,6 +78,7 @@ export const en = {
     confirmRelease: (id: string, map: string) => `Release the saved draft of ${id} on ${map}? This updates the game files in this checkout and clears the draft. No upload or deployment.`,
     conflict: 'The files changed elsewhere. Export your work and reload to compare before replacing anything.',
     loadFailed: 'Cannot open the course library. Check the server and JSON files, then reload.',
+    deliveryFailed: 'Release cancelled. Check the released base map, licences and build budgets in Geodata.',
     invalidDraft: 'Check the track ID, file size and field values.',
     saveFailed: (why: string) => `Could not save: ${why}`,
     fixErrors: 'Fix the errors in Checks first',

@@ -124,8 +124,7 @@ files. New track here still needs a place listed in the development index.
 Core contentPlan.ts resolves dependency order, pinned versions, missing downloads and
 per-target totals. placeItems maps Geodata slugs to place keys. contentBundlePlan reports
 inferred offline additions. resolveContent expects a trusted typed catalogue and verified
-installed revisions. Callers must block on problems. This is a pure planner. The release UI,
-digest verification, manifest writer and packaging scripts still need integration. Run
+installed revisions. Callers must block on problems. This is a pure planner. Delivery integration is described below. Run
 node --test test/contentPlan.test.ts from packages/core to compare all six target plans.
 
 Race-only props are now editable in the builder. Choose a model and Place at centre. The
@@ -152,9 +151,8 @@ Geodata has a Releases page (#/releases, or #/releases/<content key> for one ite
 and what needs it), linked from the builder and each place. GET /api/content builds it with
 contentCatalogue.ts: working places and tracks against apps/web/public/places/index.json and the
 game's hand-made maps. Filters: state, blocked, type, build and text.
-The build filter uses the base place's released targets for static courses and overlays.
-Hand-made Town ships everywhere. This reports current offline availability. Independent
-target selection and package size accounting remain open.
+The build filter shows the effective offline targets after dependency resolution.
+Town's base ships everywhere. Its scenery and courses can be selected independently.
 
 ## Permanent scenery and local review, 2026-12-22
 
@@ -185,6 +183,50 @@ target selection and package size accounting remain open.
   resulting rows into the env-2 page. Five older builds were flagged. No rebuild or release
   was performed. Configure the same places directory and checkout for day-to-day work.
 - Next handoffs: road point editing, object replacement and anchor migration, map export and
-  conflict comparison, actionable warning details in review, independent delivery settings,
+  conflict comparison, actionable warning details in review, offline cache controls,
   shared catalogue transaction with Geodata place builds, and production packaging. Keep the
   private preview payload out of the production catalogue and replace the URL for large maps.
+
+## Build selection and delivery
+
+In Geodata → Releases choose Builds beside a released course or scenery layer. Check the
+builds that should carry it, then Save builds. The checkboxes show direct requests. The
+Offline in column shows the result after dependencies. If a map stays bundled after clearing
+its targets, check which races require it. A draft over a release changes no shipped bytes.
+Saving targets writes content/targets.json for the next build. It neither publishes drafts nor
+changes installed games. Existing choices include every target. New entries inherit the
+released place's bundleIn until explicitly changed. An empty list requests no local copy.
+A required dependency still travels with its parent. This applies to places too.
+
+- apps/tools/delivery.ts builds from the promoted track registry, map files and released
+  places index. It rejects stale settings writes, invalid models, missing bases and blocked
+  distribution. The local promotion transaction checks each build plan and restores files
+  on failure. Content versions are digest-derived identifiers, not schema or leaderboard
+  versions. Full SHA-256 digests pin payloads. File sizes cover serialized data, not already
+  shared model code. All plans include the base map and any permanent layer required by a
+  selected course. Run pnpm places:bundle --target android to inspect them.
+- Vite emits content/index.json and the selected content/<digest>.json files. The game
+  uses race/catalog.ts instead of importing the source registry into the JavaScript bundle.
+  Town is a base map. resolveMap attaches the released scenery, and the builder attaches
+  its working layer independently. Code using the core base directly must supply overlays.
+  Vite dev serves every release. Web and bench use web targets. Preview and offline desktop
+  use desktop targets. Android uses android. The Android and desktop packaging steps verify
+  file contents and trim places using the same graph. iOS, Quest and Steam have target
+  planning only until their build pipelines exist. No web service worker precache yet.
+- The app reads the local index and local courses before mounting. In Race, an optional
+  course has a download action when a remote place origin is configured. The displayed
+  size covers course and required scenery JSON. Geodata serves current promoted data at
+  /places/content/<digest>.json. Dev preview proxies it through places-dev. Downloaded and
+  cached payloads require digest verification, hence a secure browser context. Cache Storage
+  is best effort, namespaced flight-content-v1. The place loader owns the separate terrain
+  download and cache. In ordinary flight optional scenery can be absent when offline.
+- No remote CDN has been deployed. Keep required content selected for offline builds.
+  Android and offline desktop currently have an empty remote base. To test optional files
+  locally use a preview build with a running, matching Geodata checkout. Geodata serves
+  only current digests. Production needs immutable storage for old digests, authenticated
+  publication, catalogue updates, cache management and rollback before distributing updates.
+- Regression coverage in apps/web/test/delivery.test.ts exercises a reduced temporary build,
+  missing optional files, corruption, cache reuse after reload, shared dependencies and stale
+  target changes. Use an isolated targets file or test fixture for these checks. A Chromium
+  test also fetched an omitted Town course and layer from Geodata and reloaded them from
+  browser cache with its server blocked.

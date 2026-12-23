@@ -78,6 +78,7 @@ export const es = {
     confirmRelease: (id: string, map: string) => `¿Publicar el borrador guardado de ${id} en ${map}? Se actualizan los archivos locales del juego y se retira el borrador. No se sube nada a Internet.`,
     conflict: 'Los archivos cambiaron en otra sesión. Exporta tu trabajo y vuelve a cargar para comparar.',
     loadFailed: 'No se puede abrir la biblioteca. Revisa el servidor y los archivos JSON y vuelve a cargar.',
+    deliveryFailed: 'Publicación cancelada. Verifica el mapa base publicado, las licencias y los límites de tamaño en Geodata.',
     invalidDraft: 'Revisa el identificador, el tamaño del archivo y los valores.',
     saveFailed: (why: string) => `No se pudo guardar: ${why}`,
     fixErrors: 'Primero corrige los errores de Revisión',

@@ -87,7 +87,7 @@ export interface ProjectChange {
   reviewed?: string[];
 }
 
-export function changeProject(root: string, id: string, token: string, request: ProjectChange, release: boolean) {
+export function changeProject(root: string, id: string, token: string, request: ProjectChange, release: boolean, verifyRelease?: () => void) {
   const store = trackStore(root);
   const before = inspect(store, id);
   const map = mapEntry(root, request.map);
@@ -134,6 +134,7 @@ export function changeProject(root: string, id: string, token: string, request: 
     if (request.includeCourse) {
       next = changeTrack(store, id, token, release ? null : JSON.stringify(request.course)).token;
     }
+    if (release) verifyRelease?.();
   } catch (e) {
     for (const { path, data } of previous) {
       if (data === null) rmSync(path, { force: true });
