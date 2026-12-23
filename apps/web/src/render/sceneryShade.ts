@@ -83,7 +83,7 @@ let stamps = 0;
 /** Multiplies the scenery's shade into the sun's other shadow (the aircraft's). */
 class ReceiveShade extends MaterialPluginBase {
   /** The buffer last written and the matrices it was given (Shades.stamp). */
-  private sent: { ubo?: UniformBuffer; stamp?: number } = {};
+  private sent: { ubo?: UniformBuffer; stamp?: number } = {}; // changed in place: no garbage per mesh drawn
 
   constructor(material: StandardMaterial, private readonly casts: boolean) {
     super(material, 'SceneryShade', 230, { SCENERY_SHADE: false, SCENERY_CASTS: false });
@@ -95,7 +95,7 @@ class ReceiveShade extends MaterialPluginBase {
   override prepareDefines(defines: Record<string, unknown>, scene: Scene, mesh: AbstractMesh) {
     defines.SCENERY_SHADE = shades.has(scene) && mesh.receiveShadows;
     defines.SCENERY_CASTS = this.casts;
-    this.sent = {}; // the buffer may be laid out again, empty
+    this.sent.ubo = this.sent.stamp = undefined; // the buffer may be laid out again, empty
   }
   override getSamplers(samplers: string[]) { samplers.push(...SAMPLERS); }
   override getUniforms() {
@@ -121,7 +121,7 @@ ${TIERS.map((_, i) => `uniform mat4 shadeMatrix${i};\nuniform vec2 shadeSize${i}
       now.stamp = ++stamps;
     }
     const send = !ubo.useUbo || !now || this.sent.ubo !== ubo || this.sent.stamp !== now.stamp;
-    if (send) this.sent = { ubo, stamp: now?.stamp };
+    if (send) { this.sent.ubo = ubo; this.sent.stamp = now?.stamp; }
     for (let i = 0; i < TIERS.length; i++) {
       // None: just gone; until its new shader is ready, the old one is still drawn with.
       const shade = now?.tiers[i];

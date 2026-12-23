@@ -10,7 +10,7 @@ import { Matrix } from '@babylonjs/core/Maths/math.vector';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { AircraftState } from '@f-light/core/flightModel';
-import { rotate } from '@f-light/core/math';
+import { rotateInto, vec3, type Vec3 } from '@f-light/core/math';
 
 const DEG = Math.PI / 180;
 const KNOTS = 1.9438, FEET = 3.2808, FPM = 196.85; // per m/s, m, m/s
@@ -85,6 +85,7 @@ const vsiAngle = (fpm: number) => -90 + Math.min(2000, Math.max(-2000, fpm)) / 2
 // minutes a full turn) banks its little airplane to the 20° marks.
 const fuelAngle = (share: number) => -60 + Math.min(1, Math.max(0, share)) * 120;
 const STANDARD_RATE = 3 * DEG, STANDARD_BANK = 20 * DEG;
+const AHEAD: Vec3 = [0, 0, 1], ABOVE: Vec3 = [0, 1, 0], RIGHT: Vec3 = [1, 0, 0];
 /** The compass card shows this much of its 360° at a time, degrees. */
 const COMPASS_WINDOW = 60;
 
@@ -370,6 +371,8 @@ export function buildCabin(scene: Scene, parent: TransformNode, w: number, layer
   box('compassLubber', [0.004 * w, compassH, 0.002], [0, 0, -0.002], orange, compass);
   /** Turn rate, rad/s, smoothed like the real gyro. */
   let turnRate = 0;
+  // The aircraft's axes and spin in the world, written each frame: no garbage.
+  const fwd = vec3(), up = vec3(), right = vec3(), spin = vec3();
   // Fixed marks over the moving parts: the little airplane and the heading's lubber line.
   for (const x of [-1, 1]) box('wingMark', [0.35 * r, 0.06 * r, 0.002], [x * 0.3 * r, 0, -0.005], orange, attitude.at);
   box('dot', [0.08 * r, 0.08 * r, 0.002], [0, 0, -0.005], orange, attitude.at);
@@ -492,10 +495,12 @@ export function buildCabin(scene: Scene, parent: TransformNode, w: number, layer
   return {
     node,
     update(s, dt) { // what it moves is in moves, above
-      const fwd = rotate(s.orientation, [0, 0, 1]);
-      const up = rotate(s.orientation, [0, 1, 0]);
-      const right = rotate(s.orientation, [1, 0, 0]);
-      speedNeedle.rotation.z = -asiAngle(Math.hypot(...s.velocity) * KNOTS) * DEG;
+      rotateInto(fwd, s.orientation, AHEAD);
+      rotateInto(up, s.orientation, ABOVE);
+      rotateInto(right, s.orientation, RIGHT);
+      const [vx, vy, vz] = s.velocity;
+      const speedNow = Math.hypot(vx, vy, vz);
+      speedNeedle.rotation.z = -asiAngle(speedNow * KNOTS) * DEG;
       const feet = s.position[1] * FEET;
       hundreds.rotation.z = -(feet / 1000) * 2 * Math.PI;
       thousands.rotation.z = -(feet / 10000) * 2 * Math.PI;
@@ -514,14 +519,13 @@ export function buildCabin(scene: Scene, parent: TransformNode, w: number, layer
       compassTexture.uOffset = ((course / DEG + 360) % 360) / 360 - 0.5;
       // How fast that heading changes, from the body's rates, not from the clock between
       // frames: paused, it holds (the rates do), and a slow frame does not jolt it.
-      const spin = rotate(s.orientation, s.rates);
+      rotateInto(spin, s.orientation, s.rates);
       const level = fwd[0] * fwd[0] + fwd[2] * fwd[2];
       const rate = level > 1e-6 ? spin[1] - fwd[1] * (spin[0] * fwd[0] + spin[2] * fwd[2]) / level : 0;
       turnRate += (rate - turnRate) * Math.min(1, dt / 0.3);
       turnPlane.rotation.z = -Math.max(-1.6, Math.min(1.6, turnRate / STANDARD_RATE)) * STANDARD_BANK;
       // The ball: out to the side the aircraft slides towards (air from that side).
-      const speedNow = Math.hypot(...s.velocity);
-      const slip = speedNow > 3 ? (s.velocity[0] * right[0] + s.velocity[1] * right[1] + s.velocity[2] * right[2]) / speedNow : 0;
+      const slip = speedNow > 3 ? (vx * right[0] + vy * right[1] + vz * right[2]) / speedNow : 0;
       ball.position.x = Math.max(-0.42, Math.min(0.42, slip * 2.5)) * r;
       const pitch = Math.asin(Math.max(-1, Math.min(1, fwd[1])));
       const bank = Math.atan2(-right[1], up[1]); // right wing down: positive
