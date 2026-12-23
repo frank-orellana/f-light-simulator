@@ -98,17 +98,28 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
             - [ ] The setup's banner for a guessed setup and the pedals prompt.
 - [ ] More controllers from free databases. Done 2026-12-16: names for vague pads from
       SDL_GameControllerDB (CONTROLLER_DB.md, "Names from SDL", with why its button maps and
-      three npm projects were left out). Not looked at yet, each to check for content and
-      licence (commercial use) before importing anything:
-      - [ ] Chromium's own remapping tables (`device/gamepad/gamepad_standard_mappings_*`,
-        BSD-3): which vendor:product ids Chrome turns into the standard layout, per OS. Facts the
-        game can trust for Chrome and Edge.
-      - [ ] Firefox's `dom/gamepad/GamepadRemapping.cpp` (MPL 2.0): the same for Firefox. Take
-        facts (ids and button order), not code.
-      - [ ] SDL's `controller_list.h` (zlib): the controller type (Xbox, PlayStation, Switch) by
-        vendor:product, for face-button labels and drawings.
-      - [ ] The USB ID list (`usb.ids`, GPL-2.0 or BSD-3, take it under BSD): maker and product names,
-        including the STM and pid.codes ids that EdgeTX and other radios report.
+      three npm projects were left out). The other four, checked in the cloud on 2026-12-23
+      (licence from each file's own header; nothing imported yet, because using any of them
+      changes what the controller screens show, which needs the controllers lane):
+      - [ ] SDL's `src/joystick/controller_list.h` (zlib, Valve's notice in the file; the same
+        terms as the names already taken): 629 vendor:product ids with a controller type, mostly
+        Xbox 360 (194), Xbox One (195), PS3 (81), PS4 (62), PS5 (15) and Switch kinds. The most
+        useful: face-button labels (A/B or cross/circle) and which drawing to show. Can use: import
+        type by id with a script like `import-sdl-names.ts`, keep the zlib notice beside the data.
+      - [ ] Chromium's `device/gamepad/gamepad_standard_mappings_{win,linux,mac}.cc` and
+        `gamepad_id_list.cc` (BSD-3): about 38 pads remapped to the standard layout on Windows and
+        67 on Linux, out of 550 known ids. The game already reads `mapping === 'standard'` live,
+        so this only helps the controller tool guess for a pad nobody has tested in Chrome or Edge.
+        Can use: ids and which pads are remapped, with the BSD notice in the credits.
+      - [ ] Firefox's `dom/gamepad/GamepadRemapping.cpp` (MPL 2.0, with Chromium's BSD notice for
+        the parts it took): 35 pads remapped. Same use as Chromium's, for Firefox. Can use the facts
+        (ids, button order); copying its code would bring MPL's file-level terms, so don't.
+      - [ ] The USB ID list (`usb.ids`, version 2026.11.25, from the usbids GitHub mirror; its
+        maintainers give it as GPL-2.0-or-later or BSD-3, to confirm on linux-usb.org, which the
+        cloud couldn't reach): 3,427 makers with their products. Useful for a maker name on an
+        unknown device; STM's 0483:5710 "Joystick in FS Mode" (radios on OpenTX/EdgeTX firmware) is
+        there, pid.codes' 1209:4f54 is not. Can use under BSD-3: maker names only would be small;
+        product names mostly repeat SDL's.
 - [ ] Multiplayer on one device: several controllers, split screen, up to four players
       (2026-12-18, Frank). See also Multiple simultaneous views in DECISIONS.md.
 - [ ] Functions for HOTAS and flight stick buttons (what the T.Flight HOTAS One's buttons do in

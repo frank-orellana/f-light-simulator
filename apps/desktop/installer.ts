@@ -65,7 +65,9 @@ const config: Configuration = {
   nodeGypRebuild: false,
   // The feed goes into resources/app-update.yml; electron-builder only writes the files, never uploads.
   publish: feed ? [{ provider: 'generic', url: feed }] : null,
-  win: { target: ['nsis'], artifactName: 'f-light-setup-${version}.${ext}' },
+  // The app icon: the game's high-res favicon for now (todo/platforms.md, Packaging); electron-builder
+  // makes the .ico from a picture of 256 px or more.
+  win: { target: ['nsis'], artifactName: 'f-light-setup-${version}.${ext}', icon: join(web, 'public/icon-512.png') },
   // One click, for this Windows user only: no administrator, no questions.
   nsis: { oneClick: true, perMachine: false, deleteAppDataOnUninstall: false },
 };

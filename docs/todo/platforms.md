@@ -106,8 +106,12 @@ before building further.
 - [ ] Packaging (tool, OSes and distribution as decided in DECISIONS.md):
       - [P] Build per OS from one script: Windows has `pnpm desktop:installer` (electron-builder,
             an NSIS installer, built in CI; TOOLS.md, Windows installer). Other OSes when they
-            become targets. Still to do on Windows: the app icon (a 256 px or larger picture;
-            Electron's own icon until then).
+            become targets.
+      - [ ] App icon: for now the game's high-res favicon (`apps/web/public/icon-512.png`) is the
+            Windows installer's icon and the Android launcher icon (`res/mipmap-*`, made from it;
+            the splash keeps `drawable/flight.xml`) (Frank, 2026-12-23: "see how it goes").
+            Revisit before the closed beta: a final icon, an Android adaptive icon (foreground and
+            background layers), and the desktop window's icon when run unpackaged.
       - [ ] Windows code signing (Microsoft's Artifact Signing, about $10 a month, or an OV
             certificate; waits for the LLC and its accounts). The Microsoft Store's MSIX package
             needs none: the Store signs it.
@@ -116,8 +120,9 @@ before building further.
       - [P] Auto-update for the direct download: built (`apps/desktop/update.cjs`, electron-updater;
             TOOLS.md, Windows installer, "Auto-update"), off in Steam launches and in builds without
             `FLIGHT_UPDATE_URL`. CI runs the check against an address that never answers. Left:
-            - [ ] Frank: the R2 folder for the feed (beside the places, e.g. `desktop/windows/`) and its
-                  public address; build with it and upload the three files.
+            - [ ] Frank: the feed's R2 folder is `desktop/windows/` beside the places for now (Frank,
+                  2026-12-23: "ok for now"); confirm it, and its public address, at the first
+                  upload; build with it and upload the three files.
             - [ ] Try it once: install a version, upload a higher one, start the game twice.
             - [ ] Bump the version for each release (`apps/web/package.json`), or a script that does.
             - [ ] Signed installers: once there is a certificate, add the publisher name so the
