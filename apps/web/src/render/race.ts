@@ -1,6 +1,7 @@
 // Race gates in 3D (docs/RACING.md, "Look"): built once per track, never per frame. Each
 // gate is a dark frame body with neon edges coloured by its state (next, after, passed,
-// missed, waiting), its course number floating above it, start pads on the ground, and a
+// missed, waiting), with glowing glass across where to fly through while it is one of the next
+// two; its course number floating above it, start pads on the ground, and a
 // neon guide through the course. Shares the neon materials and glow with training
 // (render/neon.ts).
 import type { Camera } from '@babylonjs/core/Cameras/camera';
@@ -10,12 +11,13 @@ import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
+import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Scene } from '@babylonjs/core/scene';
-import { FLOATING, gateAxes, gateBeam, gateMiddle, POLE_THICKNESS, type Gate } from '@f-light/core/gates';
+import { FLOATING, gateAxes, gateBeam, gateMiddle, gateRegion, POLE_THICKNESS, type Gate } from '@f-light/core/gates';
 import type { Vec3 } from '@f-light/core/math';
-import type { GuideMode, RaceTrack } from '@f-light/core/race/track';
+import { countedSteps, type GuideMode, type RaceTrack } from '@f-light/core/race/track';
 import type { SceneryDetail } from '@f-light/core/settings';
 import { createNeon, type NeonKit } from './neon';
 
@@ -29,7 +31,7 @@ export interface RaceProgress {
   guide?: GuideMode;
 }
 
-/** Tools (the track builder): the parts of a race to draw. gates takes the start pads and the next gate's arrow with it. */
+/** Tools (the track builder): the parts of a race to draw. gates takes the start pads with it. */
 export interface RaceLayers { gates: boolean; line: boolean; waypoints: boolean }
 
 export interface RaceVisuals {
@@ -52,6 +54,10 @@ export interface RaceVisuals {
 type GateState = 'next' | 'after' | 'passed' | 'missed' | 'idle';
 /** Seconds a passed gate shows green before it goes back to waiting. */
 const PASSED_FLASH = 0.9;
+/** Cells across and up a gate's glass. */
+const GLASS_CELLS = 12;
+/** 1 at 0 and below, falling smoothly to 0 at 1. */
+const fade = (x: number) => { const k = Math.min(1, Math.max(0, x)); return 1 - k * k * (3 - 2 * k); };
 /** Shared by every RaceVisuals, so a new one's casters never pass for an old one's. */
 let versions = 0;
 const TESS: Record<SceneryDetail, { tube: number; round: number; guide: number }> = {
@@ -66,8 +72,8 @@ interface BuiltGate {
   neon: Mesh;
   state: GateState;
   flash: number;
-  /** Where the arrow over it points down from, in world metres. */
-  above: Vector3;
+  /** The glass across where to fly; hidden while the gate waits its turn. */
+  glass: Mesh;
 }
 
 export function createRaceVisuals(
@@ -82,9 +88,17 @@ export function createRaceVisuals(
     missed: kit.neon('raceMissed', [0.95, 0.14, 0.14], [1.0, 0.42, 0.38]),
     idle: kit.neon('raceIdle', [0.5, 0.6, 0.72], [0.82, 0.88, 0.95], 0.55),
   };
-  // The next gate pulses: its material alone changes each frame.
-  mats.next.unfreeze();
-  const pulseBase = mats.next.emissiveColor.clone();
+  const glass: Record<Exclude<GateState, 'idle'>, StandardMaterial> = {
+    next: kit.glass('raceGlassNext', [1, 0.42, 0.04]),
+    after: kit.glass('raceGlassAfter', [0.05, 0.5, 1]),
+    passed: kit.glass('raceGlassPassed', [0.2, 0.95, 0.45]),
+    missed: kit.glass('raceGlassMissed', [1, 0.24, 0.2]),
+  };
+  // The next gate pulses: only its materials change each frame.
+  const pulsing = [mats.next, glass.next].map((m) => {
+    m.unfreeze();
+    return { colour: m.emissiveColor, base: m.emissiveColor.clone() };
+  });
   const guideNext = kit.neon('raceGuideNext', [0.08, 0.62, 0.98], [0.34, 0.86, 1.0], 0.9);
   const guideRest = kit.neon('raceGuideRest', [0.2, 0.42, 0.62], [0.5, 0.66, 0.8], 0.4);
   const padMat = kit.flat('racePad', 0.2, 0.75, 1.0, 0.35, true);
@@ -111,21 +125,14 @@ export function createRaceVisuals(
   checker.freeze();
 
   const root = new TransformNode('raceVisuals', scene);
-  // A neon arrow over the next gate, pointing down at it and bobbing.
-  const arrow = kit.addGlow(Mesh.MergeMeshes([
-    MeshBuilder.CreateTube('raceArrowL', { path: [new Vector3(-0.45, 0.45, 0), new Vector3(0, 0, 0)], radius: 0.06, tessellation: 8, cap: Mesh.CAP_ALL }, scene),
-    MeshBuilder.CreateTube('raceArrowR', { path: [new Vector3(0.45, 0.45, 0), new Vector3(0, 0, 0)], radius: 0.06, tessellation: 8, cap: Mesh.CAP_ALL }, scene),
-    MeshBuilder.CreateTube('raceArrowS', { path: [new Vector3(0, 1.1, 0), new Vector3(0, 0, 0)], radius: 0.06, tessellation: 8, cap: Mesh.CAP_ALL }, scene),
-  ], true, true)!);
-  arrow.material = mats.next;
-  arrow.billboardMode = Mesh.BILLBOARDMODE_Y;
-  arrow.isPickable = false;
-  arrow.setEnabled(false);
-  let arrowAt: Vector3 | null = null;
   let clock = 0;
   let built: BuiltGate[] = [];
   let gateOfStep: number[] = [];
+  /** For each step, the place among the gates that must be flown (track.ts, countedSteps) of the one it leads to. */
+  let legOf: number[] = [];
   let builderPreview = false;
+  /** Checkpoints that are only waypoints: seen in the builder, not in a race. */
+  let hidden: BuiltGate[] = [];
   let guides: Mesh[] = [];
   let markers: Mesh[] = [], pads: Mesh[] = [];
   let layers: RaceLayers = { gates: true, line: true, waypoints: true };
@@ -193,16 +200,9 @@ export function createRaceVisuals(
         pole.position.y = h / 2;
         bodyParts.push(pole);
         neonParts.push(tube([new Vector3(side * 0.1, 0.05, 0), new Vector3(side * 0.1, h, 0)], r));
-        // Chevrons pointing to the side to pass.
-        for (const y of [h * 0.55, h * 0.8]) {
-          neonParts.push(tube([
-            new Vector3(side * 0.3, y + 0.35, 0), new Vector3(side * 0.75, y, 0), new Vector3(side * 0.3, y - 0.35, 0),
-          ], r));
-        }
         break;
       }
       case 'bar': {
-        const over = g.side !== 'below';
         for (const u of [-w / 2, w / 2]) bodyParts.push(box(beam, h, beam, u, h / 2));
         const bar = MeshBuilder.CreateCylinder('raceBar', { height: w + beam, diameter: beam, tessellation: 12 }, scene);
         bar.rotation.z = Math.PI / 2;
@@ -211,15 +211,7 @@ export function createRaceVisuals(
         for (const z of [-face, face]) {
           neonParts.push(tube([new Vector3(-w / 2, h, z), new Vector3(w / 2, h, z)], r));
         }
-        // Chevrons over (or under) the bar, pointing the way through.
-        const dir = over ? 1 : -1;
-        const base = over ? h + 0.45 : h - 0.45;
-        for (const u of [-w / 4, w / 4]) {
-          neonParts.push(tube([
-            new Vector3(u - 0.35, base, 0), new Vector3(u, base + dir * 0.35, 0), new Vector3(u + 0.35, base, 0),
-          ], r));
-        }
-        top = h + (over ? 1 : 0.3);
+        top = h + 0.3;
         break;
       }
       case 'arch': {
@@ -274,9 +266,75 @@ export function createRaceVisuals(
     const numX = g.kind === 'pole' ? (g.side === 'left' ? -1 : 1) * 0.5 : 0, numY = top + numSize * 0.7;
     if (label !== null) buildNumber(index, label, numSize, numX, numY, node);
 
+    const pane = done(glassPane(g), node);
+    pane.setEnabled(false);
     node.freezeWorldMatrix();
-    const above = Vector3.TransformCoordinates(new Vector3(numX, numY + numSize * 0.9 + 0.4, 0), node.getWorldMatrix());
-    return { node, neon, state: 'idle', flash: 0, above };
+    return { node, neon, glass: pane, state: 'idle', flash: 0 };
+  }
+
+  /**
+   * The glass across a gate, in its own frame: all of a closed gate, brighter along its frame. An
+   * arch, a bar or a pole counts passes far beyond what is drawn: there it covers the
+   * best way through and fades out towards the rest.
+   */
+  function glassPane(g: Gate): Mesh {
+    const w = g.width, h = g.height;
+    const [u0, u1, v0, v1] = gateRegion(g);
+    const positions: number[] = [], colors: number[] = [], uvs: number[] = [], indices: number[] = [];
+    /** A grid over the unit square, placed and shaded by `at`: [u, v, alpha]. */
+    const grid = (at: (s: number, t: number) => [number, number, number]) => {
+      const n = GLASS_CELLS;
+      for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) {
+        const [u, v, alpha] = at(i / n, j / n);
+        positions.push(u, v, 0);
+        uvs.push(i / n, j / n);
+        colors.push(1, 1, 1, alpha);
+        if (i === n || j === n) continue;
+        const a = j * (n + 1) + i;
+        indices.push(a, a + 1, a + n + 2, a, a + n + 2, a + n + 1);
+      }
+    };
+    // Cells are smaller near the edges, where the shade changes.
+    const eased = (s: number) => (1 - Math.cos(s * Math.PI)) / 2;
+    const rim = (d: number, size: number) => 0.3 + 0.4 * fade(d / (0.2 * size));
+    if (g.kind === 'ring') {
+      const R = w / 2;
+      grid((s, t) => {
+        const r = R * Math.sqrt(t), a = s * 2 * Math.PI;
+        return [Math.cos(a) * r, R + Math.sin(a) * r, rim(R - r, w)];
+      });
+      // Across the disc, not round it.
+      for (let k = 0; k < uvs.length / 2; k++) {
+        uvs[k * 2] = positions[k * 3] / w + 0.5;
+        uvs[k * 2 + 1] = positions[k * 3 + 1] / w;
+      }
+    } else if (g.kind === 'pole') {
+      const out = Math.min(u1 - u0, Math.max(4, 1.5 * h)), side = Math.sign(u0 + u1), top = Math.min(v1, 1.6 * h);
+      grid((s, t) => {
+        const v = t * top;
+        return [side * s * out, v, 0.75 * fade(s) * fade((v - 0.7 * h) / Math.max(0.01, top - 0.7 * h))];
+      });
+    } else if (g.kind === 'bar') {
+      const below = g.side === 'below', half = Math.min(u1, w), high = below ? h : Math.min(v1 - v0, Math.max(3, 0.8 * w));
+      grid((s, t) => {
+        const u = (eased(s) * 2 - 1) * half;
+        return [u, v0 + t * high, (below ? 0.4 : 0.75 * fade(t)) * fade((Math.abs(u) - 0.35 * w) / Math.max(0.01, half - 0.35 * w))];
+      });
+    } else if (g.kind === 'arch') {
+      grid((s, t) => {
+        const u = (eased(s) - 0.5) * w, v = eased(t) * h;
+        return [u, v, 0.1 + (rim(w / 2 - Math.abs(u), w) - 0.1) * fade(Math.abs(v - h / 2) / (h / 2))];
+      });
+    } else {
+      grid((s, t) => {
+        const u = (eased(s) - 0.5) * w, v = eased(t) * h;
+        return [u, v, rim(Math.min(w / 2 - Math.abs(u), v, h - v), Math.min(w, h))];
+      });
+    }
+    const pane = new Mesh('raceGlass', scene);
+    Object.assign(new VertexData(), { positions, colors, uvs, indices }).applyToMesh(pane);
+    pane.hasVertexAlpha = true;
+    return pane;
   }
 
   function buildNumber(index: number, label: string, numSize: number, x: number, y: number, node: TransformNode) {
@@ -330,6 +388,7 @@ export function createRaceVisuals(
     for (const m of guides) m.dispose();
     for (const e of extras) e.dispose();
     built = [];
+    hidden = [];
     guides = [];
     markers = [];
     pads = [];
@@ -337,35 +396,35 @@ export function createRaceVisuals(
     casters = [];
     version = ++versions;
     gateOfStep = [];
+    legOf = [];
   }
 
   function applyStates() {
     if (!track) return;
     const next = progress.next >= 0 ? gateOfStep[progress.next] : -1;
     const after = progress.after >= 0 ? gateOfStep[progress.after] : -1;
-    const target = next >= 0 ? built[next] : undefined;
-    arrowAt = target ? target.above : null;
-    arrow.setEnabled(!!target && layers.gates);
-    arrow.material = progress.missed ? mats.missed : mats.next;
     built.forEach((g, i) => {
       const state: GateState = i === next ? (progress.missed ? 'missed' : 'next')
         : g.flash > 0 ? 'passed' : i === after ? 'after' : 'idle';
       if (state !== g.state) {
         g.state = state;
         g.neon.material = mats[state];
+        g.glass.setEnabled(state !== 'idle');
+        if (state !== 'idle') g.glass.material = glass[state];
       }
     });
     const mode = progress.guide ?? track.guide;
-    const n = guides.length;
+    // Counted by the gate each piece leads to: those to a waypoint on the way go with it.
+    const n = Math.max(...legOf) + 1;
     guides.forEach((m, i) => {
-      const ahead = progress.next < 0 ? Infinity : (i - progress.next + n) % n;
+      const ahead = progress.next < 0 ? Infinity : (legOf[i] - legOf[progress.next] + n) % n;
       const show = mode === 'full' || (mode === 'ahead' && ahead <= 1);
       m.setEnabled(layers.line && (builderPreview || (show && progress.next >= 0)));
       m.material = ahead === 0 ? guideNext : guideRest;
     });
   }
   function applyLayers() {
-    for (const g of built) g.node.setEnabled(layers.gates);
+    for (const g of built) g.node.setEnabled(layers.gates && !hidden.includes(g));
     for (const pad of pads) pad.setEnabled(layers.gates);
     for (const marker of markers) marker.setEnabled(layers.waypoints);
   }
@@ -379,13 +438,17 @@ export function createRaceVisuals(
       builderPreview = numbers;
       progress = { next: -1, after: -1, missed: false };
       kit.setGlowing(!!next);
-      arrowAt = null;
-      arrow.setEnabled(false);
       if (!next) return;
       const index = new Map(next.gates.map((g, i) => [g.id, i]));
       gateOfStep = next.sequence.map((s) => index.get(s.gate)!);
+      const counted = countedSteps(next);
+      legOf = next.sequence.map((_, i) => counted.findIndex((c) => c >= i));
+      // On a circuit, past its last gate it is the first again.
+      if (legOf.includes(-1)) legOf = legOf.map((k) => (k < 0 ? 0 : k));
       const labels = next.gates.map((_, i) => gateOfStep.flatMap((gi, step) => (gi === i ? [String(step + 1)] : [])).join('·'));
       built = next.gates.map((g, i) => buildGate(g, i, numbers ? labels[i] || '' : null));
+      const flown = new Set(counted.map((step) => gateOfStep[step]));
+      hidden = numbers ? [] : built.filter((_, i) => next.gates[i].kind === 'checkpoint' && !flown.has(i));
 
       // The guide: one piece per course step, arriving at that step's gate.
       const steps = next.sequence.length;
@@ -404,7 +467,7 @@ export function createRaceVisuals(
           fromDir = dirOf(prev);
         } else {
           const slot = next.slots[start] ?? next.slots[0];
-          from = [slot.position[0], groundAt(slot.position[0], slot.position[2]) + 1, slot.position[2]];
+          from = [slot.position[0], groundAt(slot.position[0], slot.position[2]) + Math.max(1, slot.agl ?? 0), slot.position[2]];
           fromDir = [Math.sin(slot.heading), 0, Math.cos(slot.heading)];
         }
         const waypoints = next.sequence[step].waypoints ?? [];
@@ -472,8 +535,7 @@ export function createRaceVisuals(
       clock += dt;
       if (track) {
         const k = 0.75 + 0.45 * (0.5 + 0.5 * Math.sin(clock * 6));
-        mats.next.emissiveColor.set(pulseBase.r * k, pulseBase.g * k, pulseBase.b * k);
-        if (arrowAt) arrow.position.set(arrowAt.x, arrowAt.y + 0.25 * Math.sin(clock * 3), arrowAt.z);
+        for (const { colour, base } of pulsing) base.scaleToRef(k, colour);
       }
       let ended = false;
       for (const g of built) {
@@ -486,7 +548,6 @@ export function createRaceVisuals(
     },
     dispose() {
       clear();
-      arrow.dispose();
       root.dispose();
       kit.dispose();
       body.dispose();
