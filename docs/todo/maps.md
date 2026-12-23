@@ -49,8 +49,8 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       - [ ] 3D from the start (Frank, 2026-12-21; RACING.md, "Requirements from Frank"):
             road pieces (kart and car circuits) as centrelines with a height and bank per
             point, decks with an underside (the karting circuit's overpass), placing snapped to
-            the surface at that level. Done, with making them in the editor (done/2026-12.md).
-            Left: a whole road moved at once, or from the map to a race.
+            the surface at that level. Done, with making and moving them in the editor (done/2026-12.md).
+            Left: a road's kerbs and other objects beside it moving with it.
       - [ ] Models from outside sources whose licence allows a commercial game (CC0, or CC BY
             with a credits screen), each with its source and licence recorded.
       - [ ] Real circuits from OpenStreetMap (`highway=raceway`) through the geodata tool.

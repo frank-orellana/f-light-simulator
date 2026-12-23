@@ -35,20 +35,25 @@ export function separate(track: RaceTrack, layer: MapObjects) {
   return { course, scenery: { ...layer, objects: objects(true), roads: roads(true) } };
 }
 
+/**
+ * Moves objects and roads (their ids) to the map or to the race. renamed: their new ids. An id
+ * the map's saved layer has for something else is not used again, so that the server still
+ * sees what left and what came (trackFiles.ts, a transfer).
+ */
 export function changeScope(track: RaceTrack, ids: string[], permanent: boolean, layer: MapObjects) {
   const scenery = track.scenery!;
-  const taken = new Set(scenery.objects.map(o => o.id));
-  for (const r of layer.roads) taken.add('map/' + r.id);
-  for (const r of scenery.roads) taken.add(r.id);
+  const taken = new Set([...scenery.objects, ...scenery.roads].map(o => o.id));
+  const inLayer = new Map([...layer.objects, ...layer.roads].map(o => ['map/' + o.id, JSON.stringify({ ...o, id: '' })]));
   const renamed = new Map<string, string>();
-  const objects = scenery.objects.map(o => {
+  const change = <T extends { id: string }>(o: T): T => {
     if (!ids.includes(o.id) || onMap(o.id) === permanent) return o;
     const name = permanent ? 'map/' + localId(o.id) : raceId(localId(o.id));
+    const free = (id: string) => !taken.has(id) && (!inLayer.has(id) || inLayer.get(id) === JSON.stringify({ ...o, id: '' }));
     let id = name;
-    for (let i = 2; taken.has(id); i++) id = name + '-' + i;
+    for (let i = 2; !free(id); i++) id = name + '-' + i;
     taken.add(id);
     renamed.set(o.id, id);
     return { ...o, id };
-  });
-  return { track: { ...track, scenery: { ...scenery, objects } }, renamed };
+  };
+  return { track: { ...track, scenery: { ...scenery, objects: scenery.objects.map(change), roads: scenery.roads.map(change) } }, renamed };
 }

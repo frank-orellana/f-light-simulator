@@ -40,6 +40,8 @@ export const en = {
       kind: 'New road', kindTip: 'What the next road is: its surface and usual width.', kinds: { kartTrack: 'Kart track', pitLane: 'Pit lane', footpath: 'Footpath' },
       create: 'Make a road here', createTip: 'A short straight road on the ground where the camera looks, along the view. Visibility, under Scenery, says whether the map or this race has it.',
       drag: 'Drag a point\'s arrows in the view to move it. The lines show the road\'s new edges.', picked: (road: string, n: number) => `Point ${n} of ${road}: its settings are under Roads, on the left.`,
+      whole: 'Move the whole road', wholeTip: 'A point\'s arrows and coordinates move every point with it, and Turn (E) turns the road about it. Points near the ground follow it. Objects beside the road stay.',
+      scopeTip: 'Move this road between the map and this race, in one step you can undo. Other courses use the map\'s roads too.',
       closed: 'Loop', closedTip: 'Join the last point to the first. Needs three points or more.',
       delete: 'Delete road', deleteTip: 'Take away the whole road. Undo brings it back.',
       tip: 'Edits affect the map draft and every race here after release.',
@@ -49,7 +51,7 @@ export const en = {
       width: 'Width (m)', widthTip: 'Set a positive width at this point. The road tapers to its neighbours.',
       add: 'Insert after', addTip: 'Add a point halfway to the next one. After the end of an open road, carry on 15 m straight ahead.',
       remove: 'Remove point', removeTip: 'Join the neighbours. Keep at least three points in a loop or two on an open road.',
-      error: 'Point unchanged. Check width, bank, overlapping neighbours, slopes over 45° and turns over 90°.',
+      error: 'Road unchanged. Check width, bank, overlapping neighbours, slopes over 45° and turns over 90°.',
     },
     props: {
       title: 'Scenery', scope: 'Choose which objects to list and where new objects belong. Open a course to edit both layers.',

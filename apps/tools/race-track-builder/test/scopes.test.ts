@@ -8,7 +8,7 @@ import { parseMapObjects } from '@f-light/core/props';
 import { mapEntry, mapFiles } from '../../mapLibrary.ts';
 import { inspect, trackStore } from '../../trackLibrary.ts';
 import { changeProject } from '../trackFiles.ts';
-import { addRoad, editRoad, findPoint, insertPoint, pointId, removeRoad, slide } from '../src/roads.ts';
+import { addRoad, editRoad, findPoint, insertPoint, moveRoad, pointId, removeRoad, slide } from '../src/roads.ts';
 import { History } from '@f-light/core/editor/history';
 import { combine, separate, changeScope } from '../src/scopes.ts';
 
@@ -88,6 +88,38 @@ test('roads are made on the map or in the race, carried on, closed and deleted w
   // Near the ground a dragged point follows it; a deck keeps its height.
   assert.deepEqual(slide([0, 0.08, 0], 10, 5, slope), [10, 1.08, 5]);
   assert.deepEqual(slide([0, 5, 0], 10, 5, slope), [10, 5, 5]);
+});
+
+test('a whole road moves, turns about a point and follows the ground, or keeps its deck level', () => {
+  const slope = (x: number) => x / 10;
+  const { scenery: _, ...plain } = course;
+  const { track } = addRoad(plain, 'footpath', false, [0, 0, 0], 0, slope);
+  const [road] = track.scenery!.roads;
+  assert.deepEqual(road.points.map(p => p.position), [[0, 0.08, -7.5], [0, 0.08, 7.5]]);
+  const places = (t: typeof track) => t.scenery!.roads[0].points.map(p => p.position);
+  assert.deepEqual(places(moveRoad(track, road, [10, 0, 5], 0, [0, 0, 0], slope)), [[10, 1.08, -2.5], [10, 1.08, 12.5]]);
+  assert.deepEqual(places(moveRoad(track, road, [0, 0, 0], Math.PI / 2, road.points[0].position, slope)), [[0, 0.08, -7.5], [15, 1.58, -7.5]]);
+  const raised = moveRoad(track, road, [0, 4, 0], 0, [0, 0, 0], slope);
+  assert.deepEqual(places(moveRoad(raised, raised.scenery!.roads[0], [10, 0, 0], 0, [0, 0, 0], slope)), [[10, 4.08, -7.5], [10, 4.08, 7.5]]);
+  assert.throws(() => moveRoad(track, road, [10, 0, 0], 0, [0, 0, 0], (x, z) => (x < 5 ? 0 : z * 2)), 'too steep there');
+});
+
+test('a road moves between map and race, keeps its id on the way back, and pairs the two saves', () => {
+  const { root, token, request } = setup();
+  const original = combine(course, town);
+  const id = 'map/' + town.roads[0].id;
+  const out = changeScope(original, [id], false, town);
+  const now = out.renamed.get(id)!;
+  assert.equal(now, town.roads[0].id);
+  assert.deepEqual(separate(changeScope(out.track, [now], true, town).track, town), { course, scenery: town });
+  const split = separate(out.track, town);
+  assert.deepEqual(split.course.scenery!.roads, [town.roads[0]]);
+  assert.equal(split.scenery.roads.length, town.roads.length - 1);
+  const saved = changeProject(root, course.id, token, { ...request, includeCourse: true, course: split.course, scenery: split.scenery }, false);
+  assert.equal(saved.map.paired, course.id);
+  // Another road in the race with an id the map's saved layer has: a new one, so the move still shows.
+  const other = editRoad(out.track, out.track.scenery!.roads.find(r => r.id === now)!, { points: insertPoint(town.roads[0], 0) });
+  assert.equal(changeScope(other, [now], true, town).renamed.get(now), id + '-2');
 });
 
 function setup() {

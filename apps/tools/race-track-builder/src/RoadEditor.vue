@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import type { RaceTrack } from '@f-light/core/race/track';
+import type { Vec3 } from '@f-light/core/math';
 import type { RoadPiece, RoadPoint } from '@f-light/core/props';
 import { localId, onMap } from './scopes';
-import { addRoad, editRoad, findPoint, insertPoint, pointId, removeRoad, ROAD_KINDS, width, type RoadKind } from './roads';
+import { addRoad, editRoad, findPoint, insertPoint, moveRoad, pointId, removeRoad, ROAD_KINDS, width, type RoadKind } from './roads';
 import type { Viewport } from './viewport';
 import { t } from './i18n';
 
@@ -14,9 +15,13 @@ const props = defineProps<{
   /** New roads belong to the map, not to this race. */
   shared: boolean;
   view: Viewport | undefined;
+  /** No course is open: every road is the map's. */
+  mapOnly: boolean;
 }>();
-/** pick: a road point (null: none); look: and centre the camera on it. */
-const emit = defineEmits<{ edit: [RaceTrack]; pick: [id: string | null, look: boolean] }>();
+/** Moving a point moves its whole road. */
+const whole = defineModel<boolean>('whole', { required: true });
+/** pick: a road point (null: none); look: and centre the camera on it. scope: the road belongs to the map, or to this race. */
+const emit = defineEmits<{ edit: [RaceTrack]; pick: [id: string | null, look: boolean]; scope: [shared: boolean] }>();
 const labels = computed(() => t.builder.roads);
 const roads = computed(() => props.track.scenery?.roads ?? []);
 const found = computed(() => (props.picked ? findPoint(props.track, props.picked) : undefined));
@@ -72,7 +77,12 @@ function update(event: Event, field: number | 'bank' | 'width') {
     next.position = [...current.position];
     next.position[field] = value;
   }
-  apply(road.value!.points.map((p, i) => i === index.value ? next : p), index.value);
+  if (whole.value && typeof field === 'number') {
+    const r = road.value!, i = index.value;
+    const delta: Vec3 = [0, 0, 0];
+    delta[field] = value - current.position[field];
+    change(() => moveRoad(props.track, r, delta, 0, current.position, groundAt), () => pointId(r.id, i));
+  } else apply(road.value!.points.map((p, i) => i === index.value ? next : p), index.value);
   if (invalid.value) input.value = String(field === 'width' ? width(road.value!, current)
     : field === 'bank' ? Number(((current.bank ?? 0) * degrees).toFixed(5)) : current.position[field]);
 }
@@ -96,6 +106,14 @@ function update(event: Event, field: number | 'bank' | 'width') {
     </label>
     <template v-if="road && point">
       <p class="hint">{{ onMap(road.id) ? labels.tip : t.builder.props.raceTip }} {{ labels.drag }}</p>
+      <label :title="labels.scopeTip">{{ t.builder.props.visibility }}
+        <select :value="onMap(road.id) ? 'map' : 'race'" :disabled="mapOnly" :title="labels.scopeTip"
+          @change="emit('scope', ($event.target as HTMLSelectElement).value === 'map')">
+          <option value="race" :title="t.builder.props.raceTip">{{ t.builder.props.race }}</option>
+          <option value="map" :title="t.builder.props.mapTip">{{ t.builder.props.map }}</option>
+        </select>
+      </label>
+      <label class="check" :title="labels.wholeTip"><input v-model="whole" type="checkbox"> {{ labels.whole }}</label>
       <label :title="labels.focus">{{ labels.point }}
         <select :value="index" :title="labels.focus" @change="emit('pick', pointId(road.id, Number(($event.target as HTMLSelectElement).value)), true)">
           <option v-for="(_, i) in road.points" :key="i" :value="i" :title="labels.focus">{{ i + 1 }} / {{ road.points.length }}</option>

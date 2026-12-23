@@ -29,7 +29,7 @@ import { modelName } from './i18n/modelNames';
 import { countOf } from './modelCounts';
 import RoadEditor from './RoadEditor.vue';
 import ReviewProblems, { type ReviewRow } from './ReviewProblems.vue';
-import { editRoad, findPoint, slide } from './roads';
+import { editRoad, findPoint, moveRoad, pointId, slide } from './roads';
 import ModelCatalogue from './ModelCatalogue.vue';
 import { loadTerrain } from '@web/render/field';
 import { loadPlaceCatalog, resolveMap } from '@web/platform/places';
@@ -638,6 +638,16 @@ function setSlotAxis(axis: 0 | 2, e: Event) {
   setSlot({ position });
 }
 
+/** Dragging or typing a point's place moves its whole road. */
+const wholeRoad = ref(false);
+watch(wholeRoad, (whole) => viewport?.setWholeRoad(whole));
+function switchRoadScope(shared: boolean) {
+  const found = roadPoint.value;
+  if (!found || mapOnly.value) return;
+  const { track: next, renamed } = changeScope(track.value, [found.road.id], shared, working.value.layer);
+  edit(next);
+  pickRoadPoint(pointId(renamed.get(found.road.id) ?? found.road.id, found.index), false);
+}
 function pickRoadPoint(id: string | null, look: boolean) {
   pick(id === null ? null : { type: 'point', id });
   if (look && roadPoint.value) viewport?.focus(roadPoint.value.point.position, 22);
@@ -785,6 +795,18 @@ function onDrag(sel: Selection, position: Vec3, heading: number, done: boolean) 
     const { road, index, point } = found;
     const [x, , z] = snap.value ? snapToGrid(position, GRID) : position;
     const climb = position[1] - point.position[1];
+    if (wholeRoad.value) {
+      try {
+        next = moveRoad(base, road, [x - point.position[0], climb, z - point.position[2]], heading, point.position, viewport.groundAt);
+      } catch {
+        if (done) {
+          message.value = tb.value.roads.error;
+          show(base);
+        }
+        return;
+      }
+      return dragged(next, done);
+    }
     const at = slide(point.position, x, z, viewport.groundAt);
     if (Math.abs(climb) > 1e-6) at[1] = round(position[1], 3);
     const points = road.points.map((p, i) => (i === index ? { ...p, position: at } : p));
@@ -807,6 +829,9 @@ function onDrag(sel: Selection, position: Vec3, heading: number, done: boolean) 
     const [x, , z] = snap.value ? snapToGrid(position, GRID) : position;
     next = updateSlot(base, sel.id, { position: [round(x, 3), 0, round(z, 3)], heading });
   }
+  dragged(next, done);
+}
+function dragged(next: RaceTrack, done: boolean) {
   if (done) edit(next);
   else if (performance.now() - previewAt > 120) {
     previewAt = performance.now();
@@ -1005,7 +1030,8 @@ onBeforeUnmount(() => {
       </section>
       <RoadEditor
         v-if="preview === 'race'" :track="track" :picked="selection?.type === 'point' ? selection.id : null"
-        :shared="placeOnMap" :view="view" @edit="edit" @pick="pickRoadPoint" />
+        :shared="placeOnMap" :view="view" :map-only="mapOnly" v-model:whole="wholeRoad"
+        @edit="edit" @pick="pickRoadPoint" @scope="switchRoadScope" />
       <section ref="sceneryPanel">
         <h2 :title="tb.props.scope">{{ tb.props.title }}</h2>
         <p class="hint">{{ tb.props.scope }}</p>

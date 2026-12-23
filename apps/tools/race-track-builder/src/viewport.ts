@@ -50,6 +50,8 @@ export interface Viewport {
   /** The picked item (gizmos, panel), and others picked along with it. */
   select(selection: Selection | null, others?: readonly Selection[]): void;
   setMode(mode: GizmoMode): void;
+  /** A picked road point stands for its whole road: it can be turned as well. */
+  setWholeRoad(whole: boolean): void;
   /** Moves the camera to look at a point from `radius` m. */
   focus(at: Vec3, radius?: number): void;
   /** Where the camera looks, on the ground: where new gates go. */
@@ -209,12 +211,14 @@ export function createViewport(canvas: HTMLCanvasElement, events: ViewportEvents
   rotationGizmo!.zGizmo.isEnabled = false;
   rotationGizmo!.snapDistance = Math.PI / 12; // 15°
   let mode: GizmoMode = 'move';
+  let wholeRoad = false;
   let dragging = false;
 
+  /** Whether the selection can turn: a road point alone has no heading. */
+  const turns = () => selection?.type !== 'point' || wholeRoad;
   function applyMode() {
-    const point = selection?.type === 'point'; // it has no heading to turn
-    gizmos.positionGizmoEnabled = mode === 'move' || point;
-    gizmos.rotationGizmoEnabled = mode === 'turn' && !point;
+    gizmos.positionGizmoEnabled = mode === 'move' || !turns();
+    gizmos.rotationGizmoEnabled = mode === 'turn' && turns();
   }
 
   /** The selection's pose, where the anchor goes. */
@@ -310,7 +314,7 @@ export function createViewport(canvas: HTMLCanvasElement, events: ViewportEvents
     const hit = gizmos.isHovered ? null : pickAt(e.offsetX, e.offsetY);
     const onSelection = gizmos.isHovered || (!!hit && hit.type === selection?.type && hit.id === selection.id);
     const pose = selected();
-    if ((e.ctrlKey || e.metaKey) && onSelection && pose && selection?.type !== 'point') {
+    if ((e.ctrlKey || e.metaKey) && onSelection && pose && turns()) {
       turning = { x: e.clientX, heading: pose.heading, position: pose.position, pointer: e.pointerId };
       dragging = true;
       down = undefined;
@@ -383,6 +387,11 @@ export function createViewport(canvas: HTMLCanvasElement, events: ViewportEvents
     },
     setMode(next) {
       mode = next;
+      applyMode();
+      placeAnchor();
+    },
+    setWholeRoad(whole) {
+      wholeRoad = whole;
       applyMode();
       placeAnchor();
     },

@@ -40,6 +40,8 @@ export const es: typeof en = {
       kind: 'Vía nueva', kindTip: 'Qué será la próxima vía: su superficie y su ancho habitual.', kinds: { kartTrack: 'Pista de karts', pitLane: 'Calle de boxes', footpath: 'Sendero' },
       create: 'Crear una vía aquí', createTip: 'Una vía recta y corta en el suelo donde mira la cámara, en la dirección de la vista. Visibilidad, en Escenario, indica si es del mapa o de esta carrera.',
       drag: 'Arrastra las flechas de un punto en la vista para moverlo. Las líneas muestran los nuevos bordes de la vía.', picked: (road: string, n: number) => `Punto ${n} de ${road}: sus ajustes están en Vías, a la izquierda.`,
+      whole: 'Mover la vía entera', wholeTip: 'Las flechas y las coordenadas de un punto mueven todos los demás con él, y Girar (E) gira la vía a su alrededor. Los puntos cercanos al suelo lo siguen. Los objetos junto a la vía no se mueven.',
+      scopeTip: 'Mueve esta vía entre el mapa y esta carrera en un paso que puedes deshacer. Las demás pistas también usan las vías del mapa.',
       closed: 'Circuito cerrado', closedTip: 'Une el último punto con el primero. Necesita al menos tres puntos.',
       delete: 'Eliminar vía', deleteTip: 'Quita la vía entera. Deshacer la recupera.',
       tip: 'Los cambios afectan al borrador del mapa y a todas sus carreras al publicarlo.',
@@ -49,7 +51,7 @@ export const es: typeof en = {
       width: 'Ancho (m)', widthTip: 'Indica un ancho positivo aquí. La vía se adapta al ancho de los puntos vecinos.',
       add: 'Insertar después', addTip: 'Añade un punto a mitad del siguiente tramo. Tras el final de una vía abierta, sigue 15 m en línea recta.',
       remove: 'Quitar punto', removeTip: 'Une los puntos vecinos. Conserva tres puntos en un circuito o dos en una vía abierta.',
-      error: 'Punto sin cambios. Revisa el ancho, el peralte, los puntos superpuestos, las pendientes de más de 45° y los giros de más de 90°.',
+      error: 'Vía sin cambios. Revisa el ancho, el peralte, los puntos superpuestos, las pendientes de más de 45° y los giros de más de 90°.',
     },
     props: {
       title: 'Escenario', scope: 'Elige qué objetos listar y dónde colocar los nuevos. Abre un circuito para editar ambas capas.',

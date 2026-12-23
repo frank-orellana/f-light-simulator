@@ -113,12 +113,13 @@ export function changeProject(root: string, id: string, token: string, request: 
       // A transfer must not be published as two independent changes. Compare both
       // saved layers, including removals, even when a duplicate ID had to be renamed.
       const oldCourse = before.draft?.track ?? (before.live ? JSON.parse(before.live) : undefined);
-      const oldObjects = oldCourse ? parseTrackDraft(oldCourse).scenery?.objects ?? [] : [];
-      const now = course.scenery?.objects ?? [];
-      const removed = (from: { id: string }[], to: { id: string }[]) =>
+      const old = oldCourse ? parseTrackDraft(oldCourse).scenery : undefined;
+      const removed = (from: { id: string }[] = [], to: { id: string }[] = []) =>
         from.some(obj => !to.some(other => other.id === obj.id));
-      const moved = (removed(map.layer.objects, layer.objects) && removed(now, oldObjects))
-        || (removed(oldObjects, now) && removed(layer.objects, map.layer.objects));
+      const moved = (['objects', 'roads'] as const).some(kind => {
+        const was = map.layer[kind], next = layer[kind], raced = old?.[kind], races = course.scenery?.[kind];
+        return (removed(was, next) && removed(races, raced)) || (removed(raced, races) && removed(next, was));
+      });
       if (moved) paired = id;
     }
   }

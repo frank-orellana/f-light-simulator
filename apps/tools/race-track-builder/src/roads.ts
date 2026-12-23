@@ -78,6 +78,23 @@ export function editRoad(track: RaceTrack, road: RoadPiece, change: Partial<Pick
   return setRoads(track, roads.map(r => r === road ? next : r));
 }
 
+/**
+ * Moves a whole road: turned `turn` rad about `pivot` across the ground, then moved by `delta`. Moved
+ * level, its points near the ground follow it and the others keep their height; raised or
+ * lowered, all of them are. Throws when that makes it too steep or too sharp.
+ */
+export function moveRoad(track: RaceTrack, road: RoadPiece, delta: Vec3, turn: number, pivot: Vec3, groundAt: GroundAt) {
+  const cos = Math.cos(turn), sin = Math.sin(turn);
+  const level = Math.abs(delta[1]) < 1e-6;
+  const points = road.points.map((p): RoadPoint => {
+    // Heading 0 is +z, turning towards +x, as in core moveItems.
+    const dx = p.position[0] - pivot[0], dz = p.position[2] - pivot[2];
+    const x = pivot[0] + dx * cos + dz * sin + delta[0], z = pivot[2] - dx * sin + dz * cos + delta[2];
+    return { ...p, position: level ? slide(p.position, x, z, groundAt) : [mm(x), mm(p.position[1] + delta[1]), mm(z)] };
+  });
+  return editRoad(track, road, { points });
+}
+
 /** A short straight road on the ground, its middle at `at`, along heading. */
 export function addRoad(track: RaceTrack, kind: RoadKind, permanent: boolean, at: Vec3, heading: number, groundAt: GroundAt) {
   const roads = track.scenery?.roads ?? [];

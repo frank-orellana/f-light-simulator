@@ -176,8 +176,7 @@ Town's base ships everywhere. Its scenery and courses can be selected independen
   A free flight preview hides race objects. Released preview restores the live map objects.
   Test Fly includes the working map in the dev URL. Export JSON is course-only.
 - The editor joins both sets of props in one history (src/scopes.ts). Only editor IDs are
-  prefixed. On a name collision the moved object gets a suffix. Map and race roads stay in
-  their original layers. A map draft stores {base, layer, paired} in content/drafts/maps
+  prefixed. On a name collision the moved object or road gets a suffix. A map draft stores {base, layer, paired} in content/drafts/maps
   by slug. The live files are packages/core/src/data/maps/<slug>/objects.json. Vite reads
   only promoted files. Existing Town roads and objects stay in their original file.
 - The builder reads GET /builder-api/tracks/map/<slug>. PUT and POST now take ProjectChange
@@ -216,7 +215,11 @@ After the end of an open road it carries on 15 m straight ahead. Loop joins the 
 joins the neighbours. Invalid shapes leave the draft unchanged. Undo and redo work across
 objects, gates and roads. Save draft before review. Road changes affect every course on
 that map after release. Race-only roads are saved with the course.
-Moving a road between map and race, and moving a whole road at once, remain open.
+**Move the whole road** makes a point's arrows and coordinates move every point with it; with
+Turn (E), or Ctrl and drag, the road turns about that point. Moved level, points near the
+ground follow it and decks keep their height. Objects beside the road (kerbs) stay behind.
+**Visibility**, for the road picked, moves it between the map and this race, as for objects:
+the two drafts are then paired and released together.
 
 **Stands on** (the panel of a picked gate or object) lists the ground and every deck, road and
 roof at that spot, lowest first, and puts its base on the one chosen (core `editor/levels.ts`).
