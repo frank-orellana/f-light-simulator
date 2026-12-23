@@ -59,7 +59,7 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       - [ ] Floor, walls and ceiling.
       - [ ] Their own lights.
       - [ ] The room as the flying area, and in a race the whole world (RACING.md, "The race
-            area"): an opening out of the room resets the pilot.
+            area"): an opening out of the room starts the countdown.
       - [ ] Backdrops outside windows and open doors: low-quality trees, mountains far off, a
             sky; drawn cheaply and never flown in.
       - [ ] Whoop tracks first.
@@ -68,8 +68,10 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       - [ ] The race radius per map (25 to 500 m): where it is kept (the objects file or the
             place settings), its parser and check.
       - [ ] Core: the race area from the race line and the radius, with tests of what is in and out.
-      - [ ] The reset at the haze: within the margin, the track's crash rule at once, no countdown
-            (race runner and `FlightSession`), tested; counted as a crash in race telemetry.
+      - [ ] The fly area polygon (inside the haze or along it): where it is kept, its parser and
+            check, and the track builder edits it.
+      - [ ] The countdown: leaving the polygon starts it, coming back stops it, and at zero the
+            track's crash rule restarts the pilot (race runner and `FlightSession`), tested.
       - [ ] Track checker: `outsideRaceArea` and the run-up warning (RACING.md, "Track checker").
       - [ ] Track builder: draw the area's edge and list the new problems.
       - [ ] Drawing: the haze at the area's edge, and nothing loaded or drawn past it (terrain,

@@ -83,7 +83,7 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       - [ ] Frank: fly and tune Marshfield Tree-line pylons (`marshfield-tree-pylons`) in the track builder.
       - [ ] One gate component for poles, bars and inclined poles, turned sideways.
       - [ ] Race areas: only the world near the course is drawn, ending in haze, and flying close
-            to it resets like a crash (todo/maps.md, Race areas).
+            to it starts a countdown, then a restart (todo/maps.md, Race areas).
       - Frank's notes after testing, 2026-12-18: all three done 2026-12-21 (two-way steps and
         waypoints in the builder, one next-gate arrow and no start marker; done/2026-12.md).
       - Then the map editor, indoor maps (Maps) and multiplayer races (Accounts and online).

@@ -48,7 +48,7 @@ Decided (2026-12-12):
 Decided (2026-12-23):
 14. **A race draws only its race area**, so its scenery can be of high quality at the highest
     frame rate: outdoors the world ends in haze 25 to 500 m from the race line (set per map),
-    and flying close to the haze resets the pilot like a crash; indoors the world is the room,
+    and flying close to the haze starts a countdown, then a restart as after a crash; indoors the world is the room,
     with a low-quality backdrop outside its windows (see "The race area").
 
 Added here, because they are cheap now and costly later:
@@ -327,8 +327,8 @@ the same problems.
   `detour` (the straight line hits something, a way round is clear), `lowClearance`,
   `slotOnDeck` (it starts on top), `noStartFinish`.
 - **To add, the race area** ("The race area"): `outsideRaceArea`, an error, where the flown
-  line, a gate or a slot comes closer to the haze than the reset margin; a warning where the
-  haze cuts into a gate's straight run-up or exit (`LEAD`).
+  line, a gate or a slot leaves the race's fly area polygon (or the haze); a warning where the
+  polygon's edge cuts into a gate's straight run-up or exit (`LEAD`).
 - **Levels:** the room under a deck along the line (its underside down to what is under the
   line) counts like a gate's opening: `opening` and `fits` use it. `fitsTrack` and the race
   menu do not yet; wiring it in changes who is offered a track with a bridge.
@@ -545,12 +545,13 @@ areas). Free flight, training and missions keep the flying area as it is (core `
   format). At the edge the world fades into haze, as at the flying area's haze wall today
   (`render/boundary.ts`), and nothing beyond it is drawn: no terrain, imagery, buildings, trees,
   world tiles or hills.
-- **Close to the haze is out.** A pilot who comes within a margin of the haze is treated as
-  after a crash, at once: the track's `crash` rule puts them back at the last gate (`lastGate`)
-  or starts the run again (`restart`), as on any crash ("Rules a track sets"). There is no
-  countdown as outside free flight's flying area (core `session.ts`, `OUTSIDE_RESET`, 60 s), and
-  a reset at the haze counts as a crash in the race telemetry. The margin is a few metres, to
-  tune so the haze still reads as a wall and never as an invisible one.
+- **Near the haze, a countdown.** Flying close to the haze counts as leaving the flying area, as
+  in free flight (core `session.ts`, `OUTSIDE_RESET`): a countdown starts, flying back in stops
+  it, and when it ends the pilot restarts as after a crash, by the track's `crash` rule (back at
+  the last gate with `lastGate`, or the run again with `restart`; "Rules a track sets"). A way to
+  build it (Frank, 2026-12-23): a **fly area polygon** for the race, inside the haze or along
+  it; leaving the polygon starts the countdown. The countdown's length for races, and what
+  happens if the pilot reaches the haze before it ends, are open (below).
 - **Indoor: the room is the world.** An indoor race map draws only the indoor space ("Indoor
   maps"). Where it has windows or open doors, a low-quality backdrop is drawn outside them:
   flat or low-poly trees, mountains far off, a sky. It is never flown in: an opening out of the
@@ -561,7 +562,8 @@ areas). Free flight, training and missions keep the flying area as it is (core `
   still hold its frame rate (DECISIONS.md, "Performance budget"), so `pnpm bench` gets a race
   scene.
 - **What it needs from the data and the tools.**
-  - The map's race radius, with its check (25 to 500 m).
+  - The map's race radius, with its check (25 to 500 m), and the fly area polygon where the
+    countdown starts.
   - The track checker's new problems (above, "Track checker").
   - A race package can carry only the area: the terrain, imagery, buildings and objects within
     the radius, and the backdrop, not the whole place (todo/geodata.md, Places bundled per build;
@@ -579,7 +581,7 @@ For whoops above all: a gym, a warehouse, a house.
   countdown; the ground view stands in the room.
 - In a race the room is the whole world ("The race area"): outside it, only a low-quality
   backdrop seen through windows and open doors (fake trees, mountains far off). Flying out
-  through an opening resets the pilot as at the outdoor haze.
+  through an opening starts the same countdown as near the outdoor haze.
 - Small spaces can afford more detail; measure on the budget phone and Quest 3 anyway.
 
 ## Maps and first tracks
@@ -651,8 +653,8 @@ Small vertical slices, one commit per concern:
    physics, objects files; town's race park.
 6. **Indoor maps:** environment, floor, walls and ceiling, lights; a first indoor track.
 7. **Multiplayer races** with the rooms (Accounts and online), leaderboards.
-8. **Race areas** ("The race area"): the map's radius, the area and the reset at the haze in
-   core with tests, the checker's new problems, then the haze and drawing only the area, the
+8. **Race areas** ("The race area"): the map's radius, the area, the fly area polygon and its
+   countdown in core with tests, the checker's new problems, then the haze and drawing only the area, the
    presets inside it and race packages. Indoor maps (step 6) take their window backdrops from
    it.
 
@@ -664,7 +666,9 @@ Small vertical slices, one commit per concern:
 - Player tracks are shared and rated; moderated or not? (With accounts.)
 - Race area: is the distance to the race line measured flat (a band over the ground, any
   height) or in 3D (a tube, so climbing far above the course is out too)? Does a track ever
-  need a radius of its own, smaller than its map's? Should a reset at the haze always restart
-  the run, rather than follow the track's crash rule (`lastGate` by default)?
+  need a radius of its own, smaller than its map's? Fly area polygon: drawn by hand per map or per
+  track, or made from the radius? How long is a race's countdown (free flight's is 60 s), and
+  does reaching the haze before it ends restart at once? Should the restart always start the run
+  again, rather than follow the track's crash rule (`lastGate` by default)?
 - Track files grow with props: one file per track plus one per map, or a package per place
   like the POI packages (TERRAIN.md)?
