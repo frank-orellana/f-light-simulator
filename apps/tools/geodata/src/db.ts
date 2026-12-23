@@ -314,12 +314,16 @@ export function upsertSources(db: DatabaseSync, rows: SourceRecord[], pruneUnref
   }
 }
 
-/** Seeds `sources` from defaults only when the table is empty, so direct SQLite edits are preserved. */
+/**
+ * Adds the defaults `sources` does not have, all of them the first time. Rows already there are left
+ * alone, so edits are preserved. A source added to the code later must reach an older index too:
+ * without its row, the licence gate keeps every place built with it out of the game.
+ */
 export function ensureSourcesSeeded(db: DatabaseSync, defaults: SourceRecord[]): number {
-  const { n } = db.prepare('SELECT count(*) AS n FROM sources').get() as { n: number };
-  if (n > 0) return n;
-  upsertSources(db, defaults, false);
-  return defaults.length;
+  const have = new Set((db.prepare('SELECT id FROM sources').all() as { id: string }[]).map((r) => r.id));
+  const missing = defaults.filter((s) => !have.has(s.id));
+  if (missing.length) upsertSources(db, missing, false);
+  return have.size + missing.length;
 }
 
 export function listAllSources(db: DatabaseSync): SourceRecord[] {

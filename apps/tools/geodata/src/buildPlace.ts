@@ -13,7 +13,8 @@
 import { createHash } from 'node:crypto';
 import { renameSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
-import { openIndex } from './db.ts';
+import { ensureSourcesSeeded, openIndex } from './db.ts';
+import { DEFAULT_SOURCES } from './defaultSources.ts';
 import { mergeLandmarks } from './landmarks/merge.ts';
 import { findAirportByCode, getNearbyNavaids, getOurAirportFrequencies, getOurAirportRunways } from './ourairports.ts';
 import { PLACES_DIR } from './paths.ts';
@@ -102,6 +103,7 @@ const lookupCode = (saved?.code ?? code).toUpperCase();
 // --- The airport, from the index ---------------------------------------------------------
 
 const db = openIndex();
+ensureSourcesSeeded(db, DEFAULT_SOURCES);
 interface AirportRow {
   site_no: string; id: string; icao: string | null; name: string; state: string | null; country: string | null; lat: number; lon: number;
   elevation_ft: number | null; pattern_altitude_ft: number | null; cycle: string;
