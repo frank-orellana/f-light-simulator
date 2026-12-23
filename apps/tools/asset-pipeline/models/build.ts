@@ -11,10 +11,13 @@
 import { spawnSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { help } from '../../../../scripts/help.ts';
 import { AIRCRAFT, createFlightModel } from '../../../../packages/core/src/aircraft.ts';
 import { MODELS } from '../../../../packages/core/src/model/models.ts';
 import { builderScript, findBlender, markerLine, parseBuildArgs, withTempDir } from './blender.ts';
 import { writeGlbs } from './modelFiles.ts';
+
+help(import.meta.url);
 
 const root = join(import.meta.dirname, '../../../..');
 const { ids, previews, filesOnly } = parseBuildArgs(process.argv.slice(2));

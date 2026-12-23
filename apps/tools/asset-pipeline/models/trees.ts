@@ -8,7 +8,10 @@
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, renameSync } from 'node:fs';
 import { join } from 'node:path';
+import { help } from '../../../../scripts/help.ts';
 import { findBlender, markerLine } from './blender.ts';
+
+help(import.meta.url);
 
 const root = join(import.meta.dirname, '../../../..');
 
