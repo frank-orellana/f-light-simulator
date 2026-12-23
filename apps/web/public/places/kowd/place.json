@@ -4,9 +4,9 @@
   "slug": "kowd",
   "name": "Norwood Memorial Airport",
   "kind": "airport",
-  "version": 14,
-  "built": "2026-12-19T01:47:13.199Z",
-  "builder": "geodata build-place 8",
+  "version": 17,
+  "built": "2026-12-23T08:59:06.180Z",
+  "builder": "geodata build-place 10",
   "origin": {
     "lat": 42.19052027,
     "lon": -71.17293083,
@@ -372,7 +372,7 @@
     },
     "water": {
       "file": "water.json",
-      "sourceId": "us-ma-ccap-2016"
+      "sourceId": "us-usgs-nhd"
     }
   },
   "landmarks": [],
@@ -408,7 +408,7 @@
     {
       "id": "world-terrain-tiles-aws",
       "licence": "Open data (per-source attribution required; see Tilezen Joerd attribution)",
-      "credit": "Terrain tiles by Mapzen / AWS Open Data (USGS 3DEP/SRTM/GMTED2010, EU-DEM Copernicus, Environment Agency, Kartverket, NOAA ETOPO1)",
+      "credit": "United States 3DEP (formerly NED) and global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey; ETOPO1: U.S. NOAA; via Terrain Tiles on AWS",
       "commercialRedistribution": "yes",
       "attributionRequired": "yes",
       "termsUrl": "https://github.com/tilezen/joerd/blob/master/docs/attribution.md",
@@ -431,6 +431,15 @@
       "attributionRequired": "requested",
       "termsUrl": "https://www.mass.gov/orgs/massgis-bureau-of-geographic-information",
       "vintage": "current"
+    },
+    {
+      "id": "us-usgs-nhd",
+      "licence": "Public domain",
+      "credit": "U.S. Geological Survey National Hydrography Dataset",
+      "commercialRedistribution": "yes",
+      "attributionRequired": "no",
+      "termsUrl": null,
+      "vintage": "current"
     }
   ],
   "release": {
@@ -448,8 +457,8 @@
   "files": [
     {
       "path": "ATTRIBUTION.txt",
-      "bytes": 1349,
-      "sha256": "ff1640d91824584f18e503640d78dfdbbdbcfb9c604478d137c0b57bff4bdfed"
+      "bytes": 2715,
+      "sha256": "ab7d7da46bb961e8f67e315fa6ed22215a68dbfb292a9eaf5f063a41f37c4103"
     },
     {
       "path": "buildings.json",
@@ -478,13 +487,13 @@
     },
     {
       "path": "trees.bin",
-      "bytes": 88856,
-      "sha256": "0c2592b309e4eb6e3b958699391a73d853f38e816d428188609d19d5c6e4370c"
+      "bytes": 788460,
+      "sha256": "7d8238d78fe7b76646988876ba33404ab015d08586e811c262c2942e2f79ad50"
     },
     {
       "path": "water.json",
-      "bytes": 11732,
-      "sha256": "f8e4f2e95510c0b1d28bcbbd43535f4b85e11755afedd02e7b3dc797a659417d"
+      "bytes": 27261,
+      "sha256": "1277be3c5308bd37a9930b4e835d63525f7b659059b715e3db62bc0d170ccfe5"
     }
   ]
 }

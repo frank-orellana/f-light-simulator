@@ -4,9 +4,9 @@
   "slug": "ktvl",
   "name": "Lake Tahoe Airport",
   "kind": "airport",
-  "version": 5,
-  "built": "2026-12-19T01:47:14.298Z",
-  "builder": "geodata build-place 8",
+  "version": 8,
+  "built": "2026-12-23T08:59:23.839Z",
+  "builder": "geodata build-place 10",
   "origin": {
     "lat": 38.89388888,
     "lon": -119.99533333,
@@ -231,7 +231,7 @@
     },
     "water": {
       "file": "water.json",
-      "sourceId": "world-esa-worldcover"
+      "sourceId": "us-usgs-nhd"
     }
   },
   "landmarks": [],
@@ -267,7 +267,7 @@
     {
       "id": "world-terrain-tiles-aws",
       "licence": "Open data (per-source attribution required; see Tilezen Joerd attribution)",
-      "credit": "Terrain tiles by Mapzen / AWS Open Data (USGS 3DEP/SRTM/GMTED2010, EU-DEM Copernicus, Environment Agency, Kartverket, NOAA ETOPO1)",
+      "credit": "United States 3DEP (formerly NED) and global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey; ETOPO1: U.S. NOAA; via Terrain Tiles on AWS",
       "commercialRedistribution": "yes",
       "attributionRequired": "yes",
       "termsUrl": "https://github.com/tilezen/joerd/blob/master/docs/attribution.md",
@@ -281,6 +281,15 @@
       "attributionRequired": "yes",
       "termsUrl": "https://registry.opendata.aws/esa-worldcover-vito/",
       "vintage": "2021"
+    },
+    {
+      "id": "us-usgs-nhd",
+      "licence": "Public domain",
+      "credit": "U.S. Geological Survey National Hydrography Dataset",
+      "commercialRedistribution": "yes",
+      "attributionRequired": "no",
+      "termsUrl": null,
+      "vintage": "current"
     }
   ],
   "release": {
@@ -298,8 +307,8 @@
   "files": [
     {
       "path": "ATTRIBUTION.txt",
-      "bytes": 1124,
-      "sha256": "37584e83453d886aad4955f415406fe23dcd4005efcb80fa1f2eed6aea97363f"
+      "bytes": 2490,
+      "sha256": "9004d69f62093ce0ea380240671919595a7fd7c8def31069df0eff130e0899fb"
     },
     {
       "path": "far.jpg",
@@ -323,13 +332,13 @@
     },
     {
       "path": "trees.bin",
-      "bytes": 266072,
-      "sha256": "c6caf840772e214d43bf8345388f1c75df3dd92311c924c72ee8d7d64e389f58"
+      "bytes": 1761912,
+      "sha256": "19dfb486534ce4f357f86fa7ae555537f819627e5751718427b174a7601548f5"
     },
     {
       "path": "water.json",
-      "bytes": 3370,
-      "sha256": "2b6baf92b77df9e95765cb94e9f673e84b04456274d3be4fed9249eac223a2dd"
+      "bytes": 5453,
+      "sha256": "2aa4e93e002caff5e6626a21f6312915645d55927fd7e0bb1d557548d4243bf2"
     }
   ]
 }

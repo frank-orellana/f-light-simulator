@@ -4,9 +4,9 @@
   "slug": "mslp",
   "name": "El Salvador International Airport Saint Óscar Arnulfo Romero y Galdámez",
   "kind": "airport",
-  "version": 9,
-  "built": "2026-12-19T01:47:15.653Z",
-  "builder": "geodata build-place 8",
+  "version": 11,
+  "built": "2026-12-23T08:59:51.987Z",
+  "builder": "geodata build-place 10",
   "origin": {
     "lat": 13.44447,
     "lon": -89.055784,
@@ -271,7 +271,7 @@
     {
       "id": "world-terrain-tiles-aws",
       "licence": "Open data (per-source attribution required; see Tilezen Joerd attribution)",
-      "credit": "Terrain tiles by Mapzen / AWS Open Data (USGS 3DEP/SRTM/GMTED2010, EU-DEM Copernicus, Environment Agency, Kartverket, NOAA ETOPO1)",
+      "credit": "Global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey; ETOPO1: U.S. NOAA; regional data as in ATTRIBUTION.txt; via Terrain Tiles on AWS",
       "commercialRedistribution": "yes",
       "attributionRequired": "yes",
       "termsUrl": "https://github.com/tilezen/joerd/blob/master/docs/attribution.md",
@@ -302,8 +302,8 @@
   "files": [
     {
       "path": "ATTRIBUTION.txt",
-      "bytes": 1039,
-      "sha256": "36629618cebe691527d2d56cba622a2ce7f59a511e4ba6b4ec1abab3ff3458c7"
+      "bytes": 2261,
+      "sha256": "51726dd0c76cfec187684b514d3e6c638f0e33be29ce630009b4fe83fcf41adb"
     },
     {
       "path": "far.jpg",
@@ -322,8 +322,8 @@
     },
     {
       "path": "trees.bin",
-      "bytes": 165320,
-      "sha256": "dac58150bdd7671fea6e2b1899fdb1a6394f2d71d5d3d57b3d88e104ad9245cf"
+      "bytes": 715932,
+      "sha256": "f758a862884cf2a23c7bd1b1031fd8d4bd17f461b0f2d9f2bb500321d1ac1738"
     },
     {
       "path": "water.json",

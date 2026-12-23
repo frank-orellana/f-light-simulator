@@ -4,9 +4,9 @@
   "slug": "marshfield",
   "name": "Marshfield Municipal (George Harlow Field)",
   "kind": "airport",
-  "version": 8,
-  "built": "2026-12-19T01:47:10.854Z",
-  "builder": "geodata build-place 8",
+  "version": 11,
+  "built": "2026-12-23T08:59:43.658Z",
+  "builder": "geodata build-place 10",
   "origin": {
     "lat": 42.097499,
     "lon": -70.67302,
@@ -309,7 +309,7 @@
     },
     "water": {
       "file": "water.json",
-      "sourceId": "us-ma-ccap-2016"
+      "sourceId": "us-usgs-nhd"
     }
   },
   "landmarks": [],
@@ -345,7 +345,7 @@
     {
       "id": "world-terrain-tiles-aws",
       "licence": "Open data (per-source attribution required; see Tilezen Joerd attribution)",
-      "credit": "Terrain tiles by Mapzen / AWS Open Data (USGS 3DEP/SRTM/GMTED2010, EU-DEM Copernicus, Environment Agency, Kartverket, NOAA ETOPO1)",
+      "credit": "United States 3DEP (formerly NED) and global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey; ETOPO1: U.S. NOAA; via Terrain Tiles on AWS",
       "commercialRedistribution": "yes",
       "attributionRequired": "yes",
       "termsUrl": "https://github.com/tilezen/joerd/blob/master/docs/attribution.md",
@@ -368,6 +368,15 @@
       "attributionRequired": "requested",
       "termsUrl": "https://www.mass.gov/orgs/massgis-bureau-of-geographic-information",
       "vintage": "current"
+    },
+    {
+      "id": "us-usgs-nhd",
+      "licence": "Public domain",
+      "credit": "U.S. Geological Survey National Hydrography Dataset",
+      "commercialRedistribution": "yes",
+      "attributionRequired": "no",
+      "termsUrl": null,
+      "vintage": "current"
     }
   ],
   "release": {
@@ -385,8 +394,8 @@
   "files": [
     {
       "path": "ATTRIBUTION.txt",
-      "bytes": 1361,
-      "sha256": "bdd3cfdb6016ff8197d44d8345b89bb2dd1af5b4798799cb7ebd085539e18e4d"
+      "bytes": 2727,
+      "sha256": "71274468e4fb0fffd9f5d702a2fb92db60df52cd74b756808b3ad1044baa7041"
     },
     {
       "path": "buildings.json",
@@ -415,13 +424,13 @@
     },
     {
       "path": "trees.bin",
-      "bytes": 109024,
-      "sha256": "c38cc550b0cd2c89edde13692282634d39142808a495782cb58f89afce49ec22"
+      "bytes": 658292,
+      "sha256": "700bf5c822f8bc648c4d4fa307a658e85daf9c7b38eb5815325996cbd5f359fc"
     },
     {
       "path": "water.json",
-      "bytes": 35944,
-      "sha256": "43533b9e626380f0a8ce20ac1ecfc2e1153fae45f675f7721748df1da306da41"
+      "bytes": 26817,
+      "sha256": "3d3977be0f742f8855b11cf5a42bb1f10921ca90007e26cd6a0f5c2f6f62d5a2"
     }
   ]
 }
