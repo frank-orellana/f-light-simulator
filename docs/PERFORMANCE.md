@@ -360,8 +360,10 @@ drift falls on all of them. Filling: 1.7 m over the ground, looking across it.
 | KPad Low, filling | 2.4 ± 0.8 | | | 2.1 ± 0.4 | |
 
 So 2× on every preset; Ultra still raises it to 16×. Blackview Low (no slant filtering at all): 0.5 ± 2.9
-in chase, 2.0 ± 1.8 filling. The Quest 3's browser window stayed at its 90 Hz cap with all of them; VR is not
-measured. No gain from skipping the pattern far away (`textureGrad` in a branch) or simpler sums.
+in chase, 2.0 ± 1.8 filling. The Quest 3's browser window stayed at its 90 Hz cap with all of them. In VR
+(High, Ground view, 72 Hz, dev server, 8 turns of 3 s; the GPU's time from the headset's log, `VrApi`, `App=`):
+none 9.5 ms and 68.6 fps, old grain +0.3 ± 0.3, 2× +0.2 ± 0.1 and 67.9 fps, 8× +0.2 ± 0.4 and 67.3 fps, with
+the headset at a higher GPU clock in more of 8×'s turns. No gain from skipping the pattern far away (`textureGrad` in a branch) or simpler sums.
 Comparing two builds page by page was too coarse for this: on the Blackview two sets of runs
 disagreed by 7 ms in the same scene.
 

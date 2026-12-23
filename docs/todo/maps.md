@@ -94,8 +94,8 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
 ## Ground close up
 
 Grass, dirt and paving show close up (2026-12-23, `render/groundDetail.ts`): one picture, a pattern
-per colour channel, over the colour the ground has anyway. Suggested next, in this order:
-- [ ] Measure it on the Quest 3 in VR. The other devices: PERFORMANCE.md, "Ground detail".
+per colour channel, over the colour the ground has anyway. What it costs, by device: PERFORMANCE.md,
+"Ground detail". Suggested next, in this order:
 - [ ] Paint surfaces in the track builder (dirt, gravel, worn grass, mud) as polygons saved with the map,
       and let the wheels feel them: the ground is one kind of surface everywhere but on structures.
 - [ ] Real places: choose the pattern by the land cover geodata has, not by the photo's colour. The streamed
