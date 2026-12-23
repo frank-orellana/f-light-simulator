@@ -63,7 +63,33 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
 - [ ] Indoor maps (RACING.md, "Indoor maps"):
       - [ ] Floor, walls and ceiling.
       - [ ] Their own lights.
-      - [ ] The room as the flying area.
+      - [ ] The room as the flying area, and in a race the whole world (RACING.md, "The race
+            area"): an opening out of the room starts the countdown.
+      - [ ] Backdrops outside windows and open doors: low-quality trees, mountains far off, a
+            sky; drawn cheaply, not solid.
       - [ ] Whoop tracks first.
+- [ ] Race areas: a race draws only the world near its course, ending in haze (DECISIONS.md, Maps
+      and content, "Races have a limited world"; RACING.md, "The race area"):
+      - [ ] The race radius per track (25 to 500 m), in the track file: its parser and check, and
+            setting it in the track builder.
+      - [ ] Core: the race area from the race line and the radius, with tests of what is in and out.
+      - [ ] The fly area polygon (inside the haze or along it, drawn by hand or by an agent to the
+            track's shape and size): where it is kept, its parser and check, and drawing it in
+            the track builder.
+      - [ ] The countdown: leaving the polygon starts it, coming back stops it, and at zero the
+            track's crash rule restarts the pilot (race runner and `FlightSession`), tested. The
+            haze itself does nothing.
+      - [ ] Countdown lengths: a default per kind of aircraft (examples: drones 5 s, RC
+            helicopters 10 s, RC planes 15 s, helicopters 30 s, airplanes 45 s), with an override
+            per race map. Frank: the real numbers.
+      - [ ] Track checker: `outsideRaceArea` and the run-up warning (RACING.md, "Track checker").
+      - [ ] Track builder: draw the area's edge and list the new problems.
+      - [ ] Drawing: the haze at the area's edge, and nothing loaded or drawn past it (terrain,
+            imagery, buildings, trees, world tiles, hills).
+      - [ ] Graphics inside a race: view distance from the haze and more detail near the eye
+            (todo/screen.md, Graphics presets); a race scene in `pnpm bench`.
+      - [ ] Race packages that carry only the area (todo/geodata.md, Places bundled per build).
+      - [ ] Frank: a radius for each existing track (town strip loop, town karting, Marshfield
+            Tree-line pylons), after flying them with it.
 - [ ] Test field: more reference objects (buildings, hangar; the town airfield has a windsock) once textures and
       models are in; measure each with the `performance` reports.

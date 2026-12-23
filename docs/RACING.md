@@ -3,7 +3,7 @@
 > **For agents.** Requirements, design and plan for races, the track builder and the map editor. Code:
 > core `gates.ts`, `race/`; the builder in `apps/tools/race-track-builder`. Gates: "Gates"; the
 > track format: "Tracks"; runner and timing: "Core: the race runner"; the builder: "Track
-> builder"; status: "Plan". Open work: todo/aircraft.md (Race mode) and todo/maps.md.
+> builder"; what a race draws and where it ends: "The race area"; status: "Plan". Open work: todo/aircraft.md (Race mode) and todo/maps.md.
 
 Race mode is gates against the clock: fly a track of gates in order, as fast as possible.
 Tracks are data. A track builder in the game makes them, at first for developers. A map
@@ -44,6 +44,12 @@ Decided (2026-12-12):
     accounts).
 13. **The builder is its own subproject**, like geodata: it builds tracks and map objects
     and later publishes them (see "Track builder").
+
+Decided (2026-12-23):
+14. **A race draws only its race area**, so its scenery can be of high quality at the highest
+    frame rate: outdoors the world ends in haze 25 to 500 m from the race line (set per track),
+    and flying close to the haze starts a countdown, then a restart as after a crash; indoors the world is the room,
+    with a low-quality backdrop outside its windows (see "The race area").
 
 Added here, because they are cheap now and costly later:
 - **Fair timing.** Times are sim time, interpolated inside the physics step, so they do not
@@ -197,7 +203,8 @@ countdown), consecutive laps (the best three in a row).
   `voidLap` (the lap counts for nothing, the run goes on).
 - `crash`: `lastGate` (put back at the last gate passed, facing the next, clock running:
   default) or `restart` (the run starts again). A crash never voids a lap; only a restart
-  drops the lap in progress (the best lap stays).
+  drops the lap in progress (the best lap stays). Flying close to the race area's haze counts
+  as a crash ("The race area").
 - `suggested`: aircraft the menu offers first. It does not limit who may fly.
 - Every assist level may race; the level flown is saved with each time, and boards compare a
   time with others in the same level first (an option shows all levels).
@@ -267,7 +274,8 @@ Player-made tracks carry their own name as data (not translated).
 Wiring: like the training runner, it observes the `FlightSession`. The session's resets
 need two hooks the race sets: where a crash puts the aircraft back (the last gate passed, or
 the slot), and the start slot as `startAt`. The track must fit inside the flying area of the
-views it is flown in (`checkTrack` checks).
+views it is flown in (`checkTrack` checks), and, once race areas are built, inside its race
+area ("The race area").
 
 ### Timing
 
@@ -318,6 +326,9 @@ the same problems.
   the widest aircraft that may race, at least 2 m), `slotInGate`. Warnings: `outsideGroundView`,
   `detour` (the straight line hits something, a way round is clear), `lowClearance`,
   `slotOnDeck` (it starts on top), `noStartFinish`.
+- **To add, the race area** ("The race area"): `outsideRaceArea`, an error, where the flown
+  line, a gate or a slot leaves the race's fly area polygon (or the haze); a warning where the
+  polygon's edge cuts into a gate's straight run-up or exit (`LEAD`).
 - **Levels:** the room under a deck along the line (its underside down to what is under the
   line) counts like a gate's opening: `opening` and `fits` use it. `fitsTrack` and the race
   menu do not yet; wiring it in changes who is offered a track with a bridge.
@@ -519,6 +530,55 @@ made-up maps and real places alike.
   can be imported by the geodata tool into the same objects file, then fixed in the editor.
   OSM data is ODbL: keep it apart as geodata keeps buildings (todo/geodata.md, ODbL).
 
+## The race area
+
+Decided by Frank (2026-12-23; DECISIONS.md, Maps and content). A race keeps to a small piece of
+its map, so the scenery there can be of high quality while the frame rate stays at its highest.
+It holds on real places and made-up maps alike. None of it is built yet (todo/maps.md, Race
+areas). Free flight, training and missions keep the flying area as it is (core `map.ts`,
+`flyingArea`), also on maps that have races.
+
+- **Outdoor: haze round the race line.** The race area is everything within the track's race
+  radius of the race line: the line the track checker flies from the start slots through every
+  gate, with its detours ("Track checker"). The distance is measured flat, over the ground, so
+  the edge is a wall at any height, like the flying area's today (Frank, 2026-12-23). The radius is 25 to 500 m and set per race track, not per map (a field such as
+  `raceRadius` in the track file; Frank, 2026-12-23), so a whoop course and a plane circuit on
+  the same map each get their own. At the edge the world fades into haze, as at the flying area's haze wall today
+  (`render/boundary.ts`), and nothing beyond it is drawn: no terrain, imagery, buildings, trees,
+  world tiles or hills.
+- **Near the haze, a countdown.** Flying close to the haze counts as leaving the flying area, as
+  in free flight (core `session.ts`, `OUTSIDE_RESET`): a countdown starts, flying back in stops
+  it, and when it ends the pilot restarts as after a crash, by the track's `crash` rule (back at
+  the last gate with `lastGate`, or the run again with `restart`; "Rules a track sets"). Frank,
+  2026-12-23:
+  - **The fly area polygon.** Leaving it starts the countdown. It lies inside the haze or along
+    it, and is drawn by hand (or by an agent) to the track's shape and size, in the track
+    builder.
+  - **The countdown's length** has a default per kind of aircraft, which a race map may
+    override. For example 5 s for drones, 10 s for RC helicopters, 15 s for RC planes, 30 s for
+    helicopters and 45 s for airplanes; the real numbers are to be decided.
+  - **The haze does nothing.** It is not a wall and does not reset: the pilot flies back, or flies
+    on into nothing until the countdown ends and restarts them.
+- **Indoor: the room is the world.** An indoor race map draws only the indoor space ("Indoor
+  maps"). Where it has windows or open doors, a low-quality backdrop is drawn outside them:
+  flat or low-poly trees, mountains far off, a sky. It is not solid and nothing behind it is
+  drawn: flying out through an opening starts the same countdown.
+- **Hybrid tracks**, partly outdoors and partly indoors (in and out of a hangar, say), follow the
+  outdoor rules: the haze, the fly area polygon and its countdown (Frank, 2026-12-23).
+- **What it frees.** Inside the area the graphics presets can afford more near the eye (detail
+  textures, grass, denser trees, finer buildings, shadows for all of it), and the view distance
+  is the haze, not the scenery's edge. The presets keep their job: Low on the budget phone must
+  still hold its frame rate (DECISIONS.md, "Performance budget"), so `pnpm bench` gets a race
+  scene.
+- **What it needs from the data and the tools.**
+  - The track's race radius, with its check (25 to 500 m), and the fly area polygon where the
+    countdown starts.
+  - The track checker's new problems (above, "Track checker").
+  - A race package can carry only the area: the terrain, imagery, buildings and objects within
+    the radius, and the backdrop, not the whole place (todo/geodata.md, Places bundled per build;
+    CONTENT_RELEASES.md, "Build selection and delivery").
+  - The track builder draws the area's edge and lists the new problems.
+
 ## Indoor maps
 
 For whoops above all: a gym, a warehouse, a house.
@@ -528,6 +588,9 @@ For whoops above all: a gym, a warehouse, a house.
   no sun shadows, baked light later), and a ceiling height for the camera and the views.
 - The flying area is the room: walls stop the aircraft, so no outside-the-perimeter
   countdown; the ground view stands in the room.
+- In a race the room is the whole world ("The race area"): outside it, only a low-quality
+  backdrop seen through windows and open doors (fake trees, mountains far off). Flying out
+  through an opening starts the same countdown as near the outdoor haze.
 - Small spaces can afford more detail; measure on the budget phone and Quest 3 anyway.
 
 ## Maps and first tracks
@@ -599,6 +662,10 @@ Small vertical slices, one commit per concern:
    physics, objects files; town's race park.
 6. **Indoor maps:** environment, floor, walls and ceiling, lights; a first indoor track.
 7. **Multiplayer races** with the rooms (Accounts and online), leaderboards.
+8. **Race areas** ("The race area"): the map's radius, the area, the fly area polygon and its
+   countdown in core with tests, the checker's new problems, then the haze and drawing only the area, the
+   presets inside it and race packages. Indoor maps (step 6) take their window backdrops from
+   it.
 
 ## Open questions
 
@@ -606,5 +673,6 @@ Small vertical slices, one commit per concern:
 - Solid gates on Easy: off, or soft (bump, no crash)? Leaning to soft: nothing hard-crashes
   in easy. Off for now.
 - Player tracks are shared and rated; moderated or not? (With accounts.)
+- Race area: the countdown's default for each kind of aircraft (the numbers in "The race area" are examples).
 - Track files grow with props: one file per track plus one per map, or a package per place
   like the POI packages (TERRAIN.md)?

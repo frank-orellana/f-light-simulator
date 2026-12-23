@@ -154,6 +154,24 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
 
 ### Decided
 
+- **Races have a limited world: the race area** (2026-12-23, Frank). A race draws only the world
+  near its course, so it can use high-quality scenery and still keep the highest frame rate. This
+  holds on real places and made-up maps alike.
+  - *Outdoor races:* the world ends in haze at 25 to 500 m from the race line, the distance set
+    per race track, not per map. Nothing is drawn beyond the haze. Flying close to the haze counts as leaving the
+    flying area: a countdown starts, and when it ends the pilot restarts as after a crash. The
+    countdown starts at the race's fly area polygon, inside the haze or along it, drawn by hand
+    (or by an agent) to the track's shape and size. Its length has a default per kind of aircraft
+    (for example 5 s for drones, 10 s for RC helicopters, 15 s for RC planes, 30 s for helicopters,
+    45 s for airplanes; real numbers to be decided), which a race map may override. Reaching the
+    haze does nothing: the pilot flies back, or on into nothing until the countdown restarts them.
+  - *Indoor races:* the world is the indoor space alone. Where it has windows, a low-quality
+    backdrop is drawn outside them (fake trees, mountains far off).
+  - *Hybrid tracks,* partly outdoors and partly indoors, follow the outdoor rules.
+  The distance is measured flat, so the area's edge is a wall at any height. The restart follows
+  the track's crash rule (back at the previous gate, or from the beginning). It is about races: free flight, training and missions keep today's flying area. Design and open
+  points: [RACING.md](RACING.md), "The race area"; the work: todo/maps.md, "Race areas".
+
 - **Geodata is the release manager** (2026-12-23, Frank). Use Geodata → Releases as the
   shared catalogue for places, permanent scenery and races. Editors save drafts and link
   to the relevant review. Keep one set of release checks per content type, regardless of
