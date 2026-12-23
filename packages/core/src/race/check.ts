@@ -11,7 +11,7 @@ import type { Vec3 } from '../math.ts';
 import { bottomAt, fieldWorld, insideStructure, mapStructures, topAt, touch } from '../world.ts';
 import { raceMap } from './scenery.ts';
 import { COUNTDOWN, RaceRunner, type RaceEvent } from './runner.ts';
-import { FIT_CLEARANCE, lapsToFly, trackOpening, type CourseStep, type RaceTrack } from './track.ts';
+import { countedSteps, FIT_CLEARANCE, lapsToFly, trackOpening, type CourseStep, type RaceTrack } from './track.ts';
 
 /** How far before and after a gate's middle the checked line flies straight through it, m. */
 export const LEAD = 3;
@@ -236,6 +236,7 @@ export function checkTrack(track: RaceTrack, map: FieldMap, options: TrackCheckO
   // after, joined by the first clear leg of: straight, climbing over, stepping to a side.
   const steps = track.sequence;
   const gates = steps.map((s) => byId.get(s.gate)!);
+  const counted = countedSteps(track);
   const n = steps.length;
   const slot = track.slots[0];
   const surface = world.heightAt(slot.position[0], slot.position[2]);
@@ -249,6 +250,7 @@ export function checkTrack(track: RaceTrack, map: FieldMap, options: TrackCheckO
     for (let k = 1; k < pts.length; k++) {
       for (const [s, forgiving] of [[i, true], [j, false]] as const) {
         if (s === j && (gates[j] === gates[i] || (!circuit && i + 1 >= n))) continue;
+        if (!counted.includes(s)) continue; // a waypoint: crossing it early changes nothing
         const step = steps[s];
         const c = gateCrossing(pts[k - 1], pts[k], gates[s], { forgiving, reverse: step.reverse })
           ?? (step.twoWay ? gateCrossing(pts[k - 1], pts[k], gates[s], { forgiving, reverse: true }) : null);
@@ -328,11 +330,11 @@ export function checkTrack(track: RaceTrack, map: FieldMap, options: TrackCheckO
   }
   const passed = events.filter((e) => e.type === 'gate').map((e) => e.step!);
   const missed = events.find((e) => e.type === 'missed');
-  const expected = [...Array(n * laps + (circuit ? 1 : 0)).keys()].map((k) => k % n);
+  const expected = [...Array(counted.length * laps + (circuit ? 1 : 0)).keys()].map((k) => counted[k % counted.length]);
   const complete = lapsToFly(track) ? events.some((e) => e.type === 'finish') : events.some((e) => e.type === 'lap');
   if (missed || !complete || passed.join() !== expected.join()) {
-    const at = missed?.step ?? passed.findIndex((s, k) => s !== expected[k]);
-    const step = at < 0 ? passed.length % n : at % n;
+    const wrong = passed.findIndex((s, k) => s !== expected[k]);
+    const step = missed?.step ?? expected[wrong < 0 ? passed.length : wrong] ?? 0;
     error({ code: 'order', step, gate: steps[step].gate });
   }
 

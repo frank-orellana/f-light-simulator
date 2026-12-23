@@ -17,7 +17,7 @@ import {
 } from '@f-light/core/menu';
 import { isTutorialCompleted, trackCompletion, type Progress } from '@f-light/core/progress';
 import { DEFAULT_PASS_SCORE } from '@f-light/core/training';
-import { FIT_CLEARANCE, lapsToFly, trackOpening, type RaceTrack } from '@f-light/core/race/track';
+import { countedSteps, FIT_CLEARANCE, lapsToFly, trackOpening, type RaceTrack } from '@f-light/core/race/track';
 import { TRACKS, canRace, findTrack, raceAircraft, optionalCourses, downloadBytes, installCourse } from '../platform/courseContent';
 import type { Mission } from '@f-light/core/mission/mission';
 import { MISSIONS, canStartMission, findMission, missionAircraft } from '@f-light/core/mission/missions';
@@ -191,7 +191,7 @@ function trackMeta(track: RaceTrack) {
   return [
     t.race.layouts[track.layout],
     laps ? t.race.lapsCount(laps) : t.race.endless[track.format as 'bestLap' | 'practice'],
-    t.race.gatesCount(track.sequence.length),
+    t.race.gatesCount(countedSteps(track).length),
     Number.isFinite(opening) ? t.race.fits((opening / FIT_CLEARANCE).toFixed(1)) : '',
   ].filter(Boolean).join(' · ');
 }

@@ -11,6 +11,11 @@ export interface RaceGate extends Gate {
   id: string;
   /** A variant of the kind's look ('legs', 'hanging', 'flag'…), for the renderer. */
   look?: string;
+  /**
+   * Checkpoints only: it must be flown through, as any gate. Without it a checkpoint is a waypoint:
+   * the guide goes through it, and once flown through, a crash puts the aircraft back there.
+   */
+  required?: boolean;
 }
 
 /**
@@ -88,12 +93,22 @@ export interface RaceTrack {
  */
 export const FIT_CLEARANCE = 1.25;
 
+/**
+ * The course steps (sequence indexes) that must be flown: all but the checkpoints that are only
+ * waypoints. The first gate, and the last of a one-way course, always count: the run starts and ends there.
+ */
+export function countedSteps(track: Pick<RaceTrack, 'gates' | 'sequence' | 'layout'>): number[] {
+  const waypoint = new Set(track.gates.filter((g) => g.kind === 'checkpoint' && !g.required).map((g) => g.id));
+  const last = track.layout === 'oneWay' ? track.sequence.length - 1 : 0;
+  return track.sequence.map((_, i) => i).filter((i) => i === 0 || i === last || !waypoint.has(track.sequence[i].gate));
+}
+
 /** The smallest opening in the course, m; Infinity if no gate encloses the aircraft. */
 export function trackOpening(track: RaceTrack): number {
   const byId = new Map(track.gates.map((g) => [g.id, g]));
   let least = Infinity;
-  for (const step of track.sequence) {
-    const g = byId.get(step.gate);
+  for (const i of countedSteps(track)) {
+    const g = byId.get(track.sequence[i].gate);
     const opening = g && gateOpening(g);
     if (opening !== undefined) least = Math.min(least, opening);
   }
@@ -164,6 +179,7 @@ function readTrack(json: unknown, draft: boolean): RaceTrack {
     if (!isVec3(g.position)) fail(`${g.id}.position`);
     if (!isNumber(g.heading)) fail(`${g.id}.heading`);
     for (const k of ['pitch', 'roll', 'reach', 'extend'] as const) if (g[k] !== undefined && !isNumber(g[k])) fail(`${g.id}.${k}`);
+    if (g.required !== undefined && typeof g.required !== 'boolean') fail(`${g.id}.required`);
     if (!isNumber(g.width) || g.width < 0) fail(`${g.id}.width`);
     if (!isNumber(g.height) || g.height <= 0) fail(`${g.id}.height`);
     if (g.side !== undefined && !oneOf(g.side, SIDES)) fail(`${g.id}.side`);

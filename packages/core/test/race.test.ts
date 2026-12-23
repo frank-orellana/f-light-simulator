@@ -393,3 +393,47 @@ test('parseTrack keeps twoWay, and refuses it with reverse or as a non-boolean',
   assert.throws(() => parseTrack({ ...base, sequence: [{ gate: 'a', twoWay: true, reverse: true }] }), /two-way step has no reverse/);
   assert.throws(() => parseTrack({ ...base, sequence: [{ gate: 'a', twoWay: 'yes' }] }), /twoWay/);
 });
+
+/** North from sf: a checkpoint off to the east that turns back west, then g1 further north. */
+const withCheckpoint = (required?: boolean) => parseTrack({
+  version: 1, id: 'test-checkpoint', map: 'town', layout: 'circuit', format: 'laps', laps: 1, start: 'flying',
+  gates: [
+    { ...square('sf', [0, 0, 0]), kind: 'startFinish' },
+    { ...square('cp', [10, 0, 10], -Math.PI / 2), kind: 'checkpoint', ...(required ? { required } : {}) },
+    square('g1', [0, 0, 20], Math.PI),
+  ],
+  sequence: [{ gate: 'sf' }, { gate: 'cp' }, { gate: 'g1' }],
+  slots: [{ id: 's1', position: [0, 0, -5], heading: 0, agl: 1, speed: 10 }],
+});
+
+test('a checkpoint is a waypoint unless it must be flown: skipping it is no miss, flying it moves the crash restart', () => {
+  const lap: Vec3[] = [[0, 1, 5], [-5, 1, 25], [0, 1, 25], [0, 1, 15], [0, 1, 5], [-5, 1, 5], [-5, 1, -5], [0, 1, -5], [0, 1, 1]];
+  const start = (track = withCheckpoint()) => {
+    const runner = new RaceRunner(track);
+    runner.addPilot('me');
+    const events = record(runner);
+    runner.start(0);
+    return { runner, events, t: fly(runner, 'me', [[0, 1, -5], [0, 1, 5]], 0) };
+  };
+  const { runner, events, t } = start();
+  let s = runner.snapshot('me', t);
+  assert.deepEqual([s.gate, s.gates, s.nextGate, s.nextStep, s.afterGate], [2, 2, 'g1', 2, 'sf']);
+  // After a crash here: past the start/finish, facing the checkpoint.
+  near(runner.respawnPose('me', () => 0).heading, Math.atan2(10, 7));
+  fly(runner, 'me', lap, t);
+  assert.deepEqual(events.filter((e) => e.type !== 'lap').map((e) => e.gate ?? e.type), ['go', 'sf', 'g1', 'sf', 'finish']);
+
+  const through = start();
+  fly(through.runner, 'me', [[0, 1, 5], [15, 1, 5], [15, 1, 10], [5, 1, 10]], through.t);
+  const pose = through.runner.respawnPose('me', () => 0);
+  near(pose.at[0], 7); // 3 m past the checkpoint, on its way
+  near(pose.heading, -Math.PI / 2);
+  s = through.runner.snapshot('me', 60);
+  assert.equal(s.nextGate, 'g1');
+  assert.equal(through.events.filter((e) => e.type === 'gate').length, 1, 'nothing counted');
+
+  const must = start(withCheckpoint(true));
+  assert.equal(must.runner.snapshot('me', must.t).nextGate, 'cp');
+  fly(must.runner, 'me', lap, must.t);
+  assert.ok(!must.events.some((e) => e.type === 'finish'));
+});

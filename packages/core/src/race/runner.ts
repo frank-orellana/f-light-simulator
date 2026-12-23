@@ -6,7 +6,7 @@
 import type { SpawnOptions } from '../flightModel.ts';
 import { gateCrossing, gateMiddle, type GateCrossing } from '../gates.ts';
 import type { Vec3 } from '../math.ts';
-import { lapsToFly, type RaceGate, type RaceTrack, type StartSlot } from './track.ts';
+import { countedSteps, lapsToFly, type RaceGate, type RaceTrack, type StartSlot } from './track.ts';
 
 /** Seconds of countdown before a standing start. */
 export const COUNTDOWN = 3;
@@ -115,6 +115,8 @@ const newLap = (n: number): LapRecord => ({ time: 0, penalty: 0, void: false, sp
 export class RaceRunner {
   readonly track: RaceTrack;
   private readonly gates: RaceGate[];
+  /** The steps that must be flown; the others are waypoints (track.ts, countedSteps). */
+  private readonly counted: number[];
   private readonly pilots = new Map<string, Pilot>();
   private readonly listeners = new Set<(e: RaceEvent) => void>();
 
@@ -126,6 +128,7 @@ export class RaceRunner {
     this.random = random;
     const byId = new Map(track.gates.map((g) => [g.id, g]));
     this.gates = track.sequence.map((s) => byId.get(s.gate)!);
+    this.counted = countedSteps(track);
   }
 
   on(listener: (e: RaceEvent) => void): () => void {
@@ -201,12 +204,13 @@ export class RaceRunner {
     p.prevTime = time;
     if (p.phase !== 'racing' || !prev) return;
 
+    if (p.started) this.waypoint(p, prev, position);
     const at = (c: GateCrossing) => prevTime + c.t * (time - prevTime);
     const i = p.next;
     const here = this.cross(i, prev, position, true);
     if (here?.result === 'passed') return this.pass(p, i, at(here), here.reversed);
     // Flying the gate after this one while this one is still to do counts as missing it.
-    const j = p.started && (i + 1 < this.gates.length || this.track.layout === 'circuit') ? (i + 1) % this.gates.length : -1;
+    const j = p.started ? this.after(i) : -1;
     const skipped = j >= 0 && this.gates[j] !== this.gates[i] ? this.cross(j, prev, position, false) : null;
     if (here?.result === 'missed') this.miss(p, i, at(here));
     else if (skipped?.result === 'passed') {
@@ -217,6 +221,7 @@ export class RaceRunner {
 
   /**
    * Where to put a pilot's aircraft back after a crash (CrashRule lastGate) or a restart.
+   * Past a gate it faces the leg's first waypoint, if it has one, else on through the gate.
    * speed: given to an aircraft put back in the air (airplanes: AIRPLANE_RESPAWN_SPEED).
    */
   respawnPose(id: string, groundAt: (x: number, z: number) => number, speed?: number): { at: Vec3; heading: number; spawn?: SpawnOptions } {
@@ -226,9 +231,11 @@ export class RaceRunner {
       return { at: s.position, heading: s.heading, spawn: s.agl ? { agl: s.agl, speed: s.speed } : undefined };
     }
     const g = this.gates[p.lastPassed];
-    const heading = g.heading + (p.lastReversed ? Math.PI : 0);
+    const through = g.heading + (p.lastReversed ? Math.PI : 0);
     const m = gateMiddle(g);
-    const x = m[0] + Math.sin(heading) * RESPAWN_PAST, z = m[2] + Math.cos(heading) * RESPAWN_PAST;
+    const x = m[0] + Math.sin(through) * RESPAWN_PAST, z = m[2] + Math.cos(through) * RESPAWN_PAST;
+    const to = this.guideFrom(p.lastPassed);
+    const heading = to && Math.hypot(to[0] - x, to[2] - z) > 1 ? Math.atan2(to[0] - x, to[2] - z) : through;
     const agl = Math.max(0, m[1] - groundAt(x, z));
     return { at: [x, 0, z], heading, spawn: agl > 0.5 ? (speed ? { agl, speed } : { agl }) : undefined };
   }
@@ -260,11 +267,12 @@ export class RaceRunner {
 
   snapshot(id: string, time: number): RaceSnapshot {
     const p = this.pilot(id);
-    const n = this.gates.length;
+    const n = this.counted.length;
     const done = p.phase === 'finished';
     const clock = p.runStart === undefined || time < p.runStart ? 0 : (p.finishedAt ?? time) - p.runStart;
     const laps = lapsToFly(this.track);
-    const afterIndex = this.track.layout === 'circuit' ? (p.next + 1) % n : p.next + 1;
+    const afterIndex = this.after(p.next);
+    const afterStep = done ? -1 : afterIndex;
     const lapRunning = p.runStart !== undefined && time >= p.lapStart && !done;
     return {
       phase: p.phase,
@@ -273,12 +281,12 @@ export class RaceRunner {
       time: clock + p.penalties,
       lap: Math.min(p.completed + 1, laps || Infinity),
       laps,
-      gate: Math.min(p.next + 1, n),
+      gate: this.counted.indexOf(p.next) + 1,
       gates: n,
       nextGate: done ? null : this.track.sequence[p.next].gate,
-      afterGate: done || afterIndex >= n ? null : this.track.sequence[afterIndex].gate,
+      afterGate: afterStep < 0 ? null : this.track.sequence[afterStep].gate,
       nextStep: done ? -1 : p.next,
-      afterStep: done || afterIndex >= n ? -1 : afterIndex,
+      afterStep,
       missed: p.missedPending,
       lapTime: lapRunning ? time - p.lapStart + p.current.penalty : 0,
       lapClock: lapRunning ? time - p.lapStart : -1,
@@ -295,6 +303,31 @@ export class RaceRunner {
     const p = this.pilots.get(id);
     if (!p) throw new Error(`No pilot ${id} in the race`);
     return p;
+  }
+
+  /** The step to fly after step i: round to the first on a circuit, -1 after a one-way course's last. */
+  private after(i: number): number {
+    const k = this.counted.indexOf(i) + 1;
+    return k < this.counted.length ? this.counted[k] : this.track.layout === 'circuit' ? 0 : -1;
+  }
+
+  /** A waypoint checkpoint on the way to the next gate, flown through: a crash now puts the aircraft back there. */
+  private waypoint(p: Pilot, prev: Vec3, curr: Vec3) {
+    const n = this.gates.length;
+    for (let k = (p.next - 1 + n) % n; !this.counted.includes(k) && k !== p.lastPassed; k = (k - 1 + n) % n) {
+      const c = this.cross(k, prev, curr, false);
+      if (c?.result !== 'passed') continue;
+      p.lastPassed = k;
+      p.lastReversed = c.reversed;
+      return;
+    }
+  }
+
+  /** The first point the guide goes through after step i, where the course gives one: a waypoint, or a waypoint checkpoint. */
+  private guideFrom(i: number): Vec3 | undefined {
+    const k = this.track.layout === 'circuit' ? (i + 1) % this.gates.length : i + 1;
+    const step = this.track.sequence[k];
+    return step?.waypoints?.[0] ?? (step && !this.counted.includes(k) ? gateMiddle(this.gates[k]) : undefined);
   }
 
   private begin(p: Pilot, time: number) {
@@ -362,18 +395,18 @@ export class RaceRunner {
       }
       // On a circuit the first crossing of the start/finish opens lap 1; one-way, it is a split.
       if (!circuit) this.split(p, i, tc, missed);
-      p.next = 1;
+      p.next = Math.max(0, this.after(0));
       if (!circuit && n === 1) this.endLap(p, tc);
       return;
     }
     if (circuit && i === 0) {
       this.endLap(p, tc);
-      if (p.phase !== 'finished') p.next = 1;
+      if (p.phase !== 'finished') p.next = this.after(0);
       return;
     }
     this.split(p, i, tc, missed);
     if (!circuit && i === n - 1) return this.endLap(p, tc);
-    p.next = circuit ? (i + 1) % n : i + 1;
+    p.next = this.after(i);
   }
 
   private split(p: Pilot, i: number, tc: number, missed: boolean) {

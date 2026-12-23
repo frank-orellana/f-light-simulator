@@ -89,7 +89,7 @@ Each kind is a shape for the pass test and a look. Sizes are inner openings, in 
 | `ring` | inside a circle of `radius` | training's neon ring | r 0.75 |
 | `pole` | on one `side` of a vertical bar (`left` or `right` of the race direction), within `reach`, up to `extend` (3) times its height | a pole or flag | h 3, reach 30 |
 | `bar` | above (`side: 'above'`) or under (`'below'`, a limbo) a horizontal bar, within `reach`, and up to `extend` (2) times its length past each end | a horizontal pole on two posts | 3 long at 1 m, reach 20 |
-| `checkpoint` | inside a large rectangle, unseen or faint | none, or a faint plane | for long real-world tracks |
+| `checkpoint` | inside a large rectangle; only a waypoint unless `required` (below) | nothing; a faint frame when `required` | 20 × 10 |
 | `startFinish` | as `square`, but it is the timing line | chequered arch with the lap counter | 3 × 2 |
 
 Poles and bars are forgiving on purpose: a 3 m pole counts a pass on its side up to 9 m up,
@@ -386,9 +386,20 @@ every place in the catalog). Built so far (2026-12-13), first slice:
 - The builder always shows the full race line. Under Guide waypoints, pick the leg into a
   numbered gate to add points at the camera target, adjust their coordinates, and reorder
   them. The race line runs through these points in order. Only gates count in the race.
+- A checkpoint is a waypoint with a direction (core `track.ts`, `countedSteps`): the race line
+  goes through it the way it faces, and once flown through, a crash puts the aircraft back there.
+  Skipping it is no miss, and it is not drawn in a race. After a crash at a gate, the aircraft
+  faces the next waypoint or checkpoint of the leg, if it has one. Must be flown through
+  (`required`) makes it count as a gate; the first gate, and a one-way course's last, always count.
+- Tools down the side of the view: E select (the default: no arrows in the way), W move, R turn,
+  G grid. What a click would pick is outlined under the pointer.
+- A start slot shows as an arrow at the height the aircraft starts at, on the road or deck over
+  it, facing its way; drag it up for a start in the air.
+- Edits not saved are kept in the browser, one copy per course and per map (`src/unsaved.ts`),
+  and offered again when it is opened.
 - The course list: earlier, later, the other way, out of the course. Start slots. Every
   track setting, and the suggested aircraft. A new track on any map.
-- Undo and redo (core `History`), keys (W move, E turn, F look, Ctrl+D, Delete, Ctrl+Z,
+- Undo and redo (core `History`), keys (E select, W move, R turn, F look, Ctrl+D, Delete, Ctrl+Z,
   Ctrl+Y, Ctrl+S, Escape).
 - Checks (core `editor/checks.ts`), listed by gate, step or slot, click to go there;
   errors stop Test Fly and release. Save draft keeps incomplete layouts.

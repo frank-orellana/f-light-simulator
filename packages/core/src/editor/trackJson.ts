@@ -7,7 +7,7 @@ const metres = (v: number) => Math.round(v * 1000) / 1000 + 0;
 const radians = (v: number) => Math.round(v * 1e7) / 1e7 + 0;
 
 const GATE_KEYS: readonly (keyof RaceGate)[] = [
-  'id', 'kind', 'look', 'position', 'heading', 'pitch', 'roll', 'width', 'height', 'side', 'reach', 'extend',
+  'id', 'kind', 'look', 'position', 'heading', 'pitch', 'roll', 'width', 'height', 'side', 'reach', 'extend', 'required',
 ];
 const SLOT_KEYS: readonly (keyof StartSlot)[] = ['id', 'position', 'heading', 'agl', 'speed', 'pilot'];
 const ANGLES = new Set(['heading', 'pitch', 'roll']);
