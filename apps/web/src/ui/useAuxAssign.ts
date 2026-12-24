@@ -6,10 +6,10 @@
 // calibration.
 import { ref, shallowRef, watch, type Ref } from 'vue';
 import {
-  auxSteps, detectAux, detectBinding, followBinding, hatStepBinding, isCentred, isCentredAux, isHatRest, isHoldAux, mirrorHalf, updateRanges,
+  auxSteps, detectAux, followBinding, hatStepBinding, isCentred, isCentredAux, isHatRest, isHoldAux, mirrorHalf, updateRanges,
   type AuxName, type Binding, type Range,
 } from '@f-light/core/input';
-import { useAutoNext } from './useCalibration';
+import { useAutoNext, useBusyInput } from './useCalibration';
 
 /** Buttons can step it a position at a time: a switch, or a lever with notches (flaps). */
 export const steppable = (name: AuxName) => auxSteps(name) > 0;
@@ -37,8 +37,7 @@ export function useAuxAssign(
   const candidate = shallowRef<Binding | null>(null);
   /** The first way of a control that works both ways, on an input that gives one only. */
   const half = shallowRef<Binding | null>(null);
-  /** An input moved that another control uses: not taken, and the player is told why. */
-  const busy = shallowRef<Binding | null>(null);
+  const { busy, reset: resetBusy, look } = useBusyInput();
   let rest: number[] = [];
   let ranges: Range[] = [];
   let single = false;
@@ -57,21 +56,22 @@ export function useAuxAssign(
     const changed = !!b && (!c || b.channel !== c.channel || b.min !== c.min || b.max !== c.max);
     if (changed) candidate.value = b;
     if (candidate.value) { busy.value = null; tick(changed); return; }
-    const other = detectBinding(rest, now, ranges, []);
-    if (other && (other.channel !== busy.value?.channel || other.hat !== busy.value.hat)) busy.value = other;
+    look(now, ranges);
   });
 
   /** An axis seen one way only has the other way too. */
   const whole = (b: Binding) => (b.channel < axes() ? mirrorHalf(b) : b);
   const asksOtherWay = (b: Binding) => !single && !!assigning.value && isCentredAux(assigning.value) && !half.value && !isCentred(whole(b));
 
-  /** oneWay: only one way is asked, such as the other way of a control already on a button. */
-  function start(name: AuxName, oneWay = false) {
+  /** oneWay: only one way is asked, such as the other way of a control already on a button.
+   *  resting: where the inputs rest, when some may still be on their way back. */
+  function start(name: AuxName, oneWay = false, resting?: number[]) {
     single = oneWay;
     assigning.value = name;
     rest = [...raw.value];
     ranges = updateRanges([], rest); // from where it rests: a press may be the first change seen
-    candidate.value = half.value = busy.value = null;
+    candidate.value = half.value = null;
+    resetBusy(resting?.length ? resting : rest, rest);
   }
   /** Takes what was found. With only the first way found, that one alone. */
   function done() {

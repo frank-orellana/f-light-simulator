@@ -5,10 +5,10 @@
 // what was found (Use it) or tries again. See docs/CONTROLLERS.md, Setup flow.
 import { ref, shallowRef, watch, type Ref } from 'vue';
 import {
-  detectBinding, followBinding, mirrorHalf, updateRanges,
+  followBinding, mirrorHalf, updateRanges,
   type Binding, type ControlName, type Range,
 } from '@f-light/core/input';
-import { useAutoNext, useSmoothInputs } from './useCalibration';
+import { useAutoNext, useBusyInput, useSmoothInputs } from './useCalibration';
 
 export function useStickAssign(
   raw: Readonly<Ref<number[]>>,
@@ -23,8 +23,7 @@ export function useStickAssign(
   const half = shallowRef<Binding | null>(null);
   /** What was found, waiting for Use it or Try again. */
   const found = shallowRef<Binding | null>(null);
-  /** An input moved that another control uses: not taken, and the player is told why. */
-  const busy = shallowRef<Binding | null>(null);
+  const { busy, reset: resetBusy, look } = useBusyInput();
   let rest: number[] = [];
   let ranges: Range[] = [];
   const { see, needsOtherWay } = useSmoothInputs();
@@ -40,8 +39,7 @@ export function useStickAssign(
     const b = followBinding(c, rest, now, ranges, half.value ? [...channels, half.value.channel] : channels, hats);
     if (!b) {
       if (c) { take(); return; } // let go: take what moved
-      const other = detectBinding(rest, now, ranges, []);
-      if (other && (other.channel !== busy.value?.channel || other.hat !== busy.value.hat)) busy.value = other;
+      look(now, ranges);
       return;
     }
     busy.value = null;
@@ -65,7 +63,8 @@ export function useStickAssign(
     assigning.value = name;
     rest = [...raw.value];
     ranges = updateRanges([], rest); // from where it rests: a press may be the first change seen
-    candidate.value = half.value = found.value = busy.value = null;
+    candidate.value = half.value = found.value = null;
+    resetBusy(rest, rest);
   }
   /** The binding to use, and the assigning over. */
   function accept(): Binding | null {

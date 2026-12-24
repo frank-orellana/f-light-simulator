@@ -18,7 +18,7 @@ import { t } from '../i18n';
 import { askWave } from './askWave';
 import { raw } from './live';
 import { assignPrompt, auxValue } from './auxValue';
-import { inputLabel } from './inputLabel';
+import { inputLabel, inUseText } from './inputLabel';
 import AuxDemo from './AuxDemo.vue';
 import ControlDemo from './ControlDemo.vue';
 import Dropdown from './Dropdown.vue';
@@ -75,7 +75,7 @@ const calibration = useCalibration(raw, () => props.axes, (m) => {
   sticks.value = m;
   phase.value = 'aux';
   auxStep.value = auxSteps.value[0];
-  aux.start(auxStep.value);
+  startAux(auxStep.value);
 });
 const { step: calStep, current, candidate, half, oneWay, found, swept, countdown } = calibration;
 watch(raw, calibration.update);
@@ -95,12 +95,14 @@ const aux = useAuxAssign(raw, (name) => {
   auxFound.value = { ...auxFound.value, [name]: first ? withOtherButton(first, b, true) : b };
   if (phase.value === 'aux') nextAux(name as AuxStep);
 });
+/** The stick moved last may still be on its way back: the rest read before says where to. */
+const startAux = (name: AuxName) => aux.start(name, false, calibration.resting());
 const auxCandidate = aux.candidate;
 const auxHalf = aux.half;
 const auxAssigning = aux.assigning;
 function nextAux(from: AuxStep) {
   const i = auxSteps.value.indexOf(from);
-  if (i + 1 < auxSteps.value.length) { auxStep.value = auxSteps.value[i + 1]; aux.start(auxStep.value); }
+  if (i + 1 < auxSteps.value.length) { auxStep.value = auxSteps.value[i + 1]; startAux(auxStep.value); }
   else phase.value = 'more';
 }
 
@@ -216,6 +218,13 @@ const preview = computed<Binding | null>(() =>
 /** Power found on a gamepad stick that springs back: its middle can be changed. */
 const springs = computed(() => !!stickStep.value && !!preview.value && !oneWay.value && springy(stickStep.value, preview.value));
 
+/** The input just moved is another control's: which one, as it is not taken from it. */
+const inUse = computed(() => {
+  const name = stickStep.value ?? auxAssigning.value;
+  const moved = stickStep.value ? calibration.busy.value : aux.busy.value;
+  if (!name || !moved) return '';
+  return inUseText(name, moved, { ...(sticks.value ?? found.value), ...auxFound.value }, props.axes, t.guided.inUse);
+});
 const status = computed(() => {
   const s = step.value;
   if (s === 'rest') return t.guided.readingRest;
@@ -225,9 +234,9 @@ const status = computed(() => {
     const c = candidate.value;
     if (springs.value) return t.guided.springsBack(inputLabel(preview.value!, props.axes));
     if (c) return oneWay.value ? t.guided.oneWay(inputLabel(c, props.axes)) : `${t.guided.got(inputLabel(preview.value!, props.axes))}. ${t.guided.looksOk}`;
-    return half.value ? t.guided.otherWay(inputLabel(half.value, props.axes)) : t.guided.waiting;
+    return half.value ? t.guided.otherWay(inputLabel(half.value, props.axes)) : inUse.value ? '' : t.guided.waiting;
   }
-  if (phase.value === 'aux') return auxCandidate.value ? t.guided.got(inputLabel(auxCandidate.value, props.axes)) : t.guided.waiting;
+  if (phase.value === 'aux') return auxCandidate.value ? t.guided.got(inputLabel(auxCandidate.value, props.axes)) : inUse.value ? '' : t.guided.waiting;
   return '';
 });
 const got = computed(() => (!!stickStep.value && !!candidate.value) || (phase.value === 'aux' && !!auxCandidate.value));
@@ -287,7 +296,7 @@ const extras = computed(() => actions.value.map((n) => ({
 })));
 function stepBack(name: AuxName) {
   steppingBack.value = name;
-  aux.start(name);
+  startAux(name);
 }
 function toggleExtra(name: AuxName) {
   steppingBack.value = null;
@@ -297,7 +306,7 @@ function toggleExtra(name: AuxName) {
     auxFound.value = kept;
     return;
   }
-  aux.start(name);
+  startAux(name);
 }
 /** The picture of an action: live once added, and going the way asked while it is. */
 const liveSteps: SwitchSteps = {};
@@ -311,6 +320,7 @@ function auxNow(name: AuxName) {
 }
 function extraNote(x: { name: AuxName; busy: boolean; added: boolean }) {
   if (x.busy) {
+    if (inUse.value) return inUse.value;
     if (auxCandidate.value) return t.guided.got(inputLabel(auxCandidate.value, props.axes));
     if (auxHalf.value) return t.guided.otherWay(inputLabel(auxHalf.value, props.axes));
     if (steppingBack.value) return t.guided.more.pressBack;
@@ -401,7 +411,7 @@ function skip() {
 }
 function retry() {
   if (phase.value === 'calib') candidate.value = null;
-  else if (phase.value === 'aux') aux.start(auxStep.value);
+  else if (phase.value === 'aux') startAux(auxStep.value);
 }
 /** Asks a switch step again, forgetting what it found. */
 function askAux(name: AuxStep) {
@@ -409,7 +419,7 @@ function askAux(name: AuxStep) {
   auxStep.value = name;
   const { [name]: _, ...kept } = auxFound.value;
   auxFound.value = kept;
-  aux.start(name);
+  startAux(name);
 }
 function back() {
   if (phase.value === 'found') exit();
@@ -571,7 +581,8 @@ const copyOptions = computed(() => [
         </div>
 
         <div class="status" role="status">
-          <span :class="{ got }">{{ status }}</span>
+          <span v-if="status" :class="{ got }">{{ status }}</span>
+          <span v-if="inUse && phase !== 'more'" class="warn">{{ inUse }}</span>
           <div v-if="counting" class="count">
             <span v-if="step === 'rest' || autoFound" class="run" :style="{ animationDuration: `${step === 'rest' ? REST_SECONDS : AUTO_NEXT}s` }" />
             <span v-else :style="{ width: `${((AUTO_NEXT - countShare) / (AUTO_NEXT - 1)) * 100}%` }" />

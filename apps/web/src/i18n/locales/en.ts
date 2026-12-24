@@ -1291,6 +1291,7 @@ export const en = {
     tryAgain: 'Try again',
     looksOk: 'Move it both ways. Does the picture follow?',
     wrongWay: 'It goes the wrong way',
+    inUse: (input: string, control: string) => `${input} is already used for ${control}. Move another one.`,
     middleTitle: 'Let go of the stick and the power',
     middle: { stays: 'Holds (full-size airplanes)', off: 'Goes to zero', half: 'Goes to half' },
     middleNotes: {

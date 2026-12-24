@@ -1271,6 +1271,7 @@ export const es: Messages = {
     tryAgain: 'Otra vez',
     looksOk: 'Muévelo hacia los dos lados. ¿La imagen te sigue?',
     wrongWay: 'Va al revés',
+    inUse: (input: string, control: string) => `${input} ya se usa para ${control}. Mueve otro.`,
     middleTitle: 'Al soltar el stick, la potencia',
     middle: { stays: 'Se mantiene (aviones a escala real)', off: 'Vuelve a cero', half: 'Vuelve a la mitad' },
     middleNotes: {

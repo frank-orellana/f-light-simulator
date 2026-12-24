@@ -20,10 +20,11 @@ export function inputLabel(b: Binding, axes: number): string {
   return inputs.length > 1 ? t.inputNames.pair(one(inputs[0], axes), one(inputs[1], axes)) : one(inputs[0], axes);
 }
 
-/** Why an input moved for name is not taken: the control that already uses it. Empty: none does. */
-export function inUseText(name: InputName, moved: Binding, mapping: Mapping, axes: number): string {
+/** Why an input moved for name is not taken: the control that already uses it. Empty: none does.
+ *  say: the words, when the setup's do not fit. */
+export function inUseText(name: InputName, moved: Binding, mapping: Mapping, axes: number, say = t.setupScreen.inUse): string {
   const user = inputUser(name, moved, mapping);
   if (!user) return '';
   const isStick = (CONTROL_NAMES as readonly string[]).includes(user);
-  return t.setupScreen.inUse(inputLabel(moved, axes), isStick ? t.controls[user as ControlName] : t.auxControls[user as AuxName]);
+  return say(inputLabel(moved, axes), isStick ? t.controls[user as ControlName] : t.auxControls[user as AuxName]);
 }

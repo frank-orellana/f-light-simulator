@@ -214,9 +214,22 @@ export async function guided(page: Page, note: Note) {
   await past(range);
   await title.filter({ hasText: 'Give it full power' }).waitFor({ timeout: SLOW }); // the rest, read by itself
   await give('power', [0, -1, 0, 0], [], 'Holds (full-size airplanes)');
+  // The stick just used, moved again: not taken, and it says for what it is used.
+  const used = gc.locator('.status .warn');
+  await set([0, -1, 0, 0]);
+  await used.filter({ hasText: 'already used for Power' }).waitFor({ timeout: 5000 }).catch(() => note('guided calibration: the power stick moved for yaw says nothing'));
+  await set(REST);
   await give('yaw', [1, 0, 0, 0]);
   await give('pitch', [0, 0, 0, 1]);
-  await give('roll', [0, 0, 1, 0]);
+  // Held until it goes on by itself, then let go: a stick on its way back is no try.
+  const roll = await title.innerText();
+  await set([0, 0, 1, 0]);
+  await past(roll);
+  await set([0, 0, 0.5, 0]);
+  await page.waitForTimeout(200);
+  await set(REST);
+  await page.waitForTimeout(300);
+  if (await used.isVisible()) note('guided calibration: a stick let go counts as moved for the next step');
   await give('the flight mode', REST, [5]);
   // More actions: the flaps, down on one side of the d-pad and up on the other.
   const flaps = gc.locator('.card .line').filter({ hasText: 'Flaps' });

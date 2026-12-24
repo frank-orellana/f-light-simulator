@@ -7,8 +7,6 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       built (DONE.md); see docs/CONTROLLERS.md, Gaps for remaining work.
       - [ ] Xbox and other standard gamepads fly at once, with nothing to set up: a default setup
         from the browser's standard layout (docs/CONTROLLERS.md, "Type template").
-      - [ ] The guided calibration says nothing when an input already used is moved; the setup's list names
-        what uses it (`inUseText`). There a stick on its way back from the step before must not count.
       - [ ] In VR too: power that stays on a remote's stick (`vrStickThrottle` gives half when let go), with `KeptPower`
         (full-size airplanes only).
       - [ ] The controller setup tested with a pretend gamepad: its d-pad as buttons and as a hat

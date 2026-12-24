@@ -1,6 +1,6 @@
-import { computed, ref, shallowRef, type Ref } from 'vue';
+import { computed, ref, shallowRef, watch, type Ref } from 'vue';
 import {
-  CONTROL_NAMES, followBinding, invertBinding, isCentred, mirrorHalf, updateRanges,
+  CONTROL_NAMES, detectBinding, followBinding, invertBinding, isCentred, mirrorHalf, updateRanges,
   type Binding, type ControlName, type Mapping, type Range,
 } from '@f-light/core/input';
 
@@ -21,6 +21,24 @@ export function useSmoothInputs() {
   const needsOtherWay = (name: ControlName, b: Binding, axes: number) =>
     (name === 'throttle' ? !b.hat && b.channel >= axes && !smooth.value.has(b.channel) : !isCentred(b));
   return { see, needsOtherWay };
+}
+
+/** An input moved that another control uses: not taken, and the player is told why. One still away
+ *  from rest when asked (a stick on its way back from the step before) counts once it has been back. */
+export function useBusyInput() {
+  const busy = shallowRef<Binding | null>(null);
+  let rest: number[] = [];
+  const back = new Set<number>();
+  const settle = (now: number[]) => now.forEach((v, i) => { if (Math.abs(v - rest[i]) < 0.15) back.add(i); });
+  /** Asked now, with the inputs at now (a press may be the next thing seen). */
+  function reset(resting: number[], now: number[]) { rest = resting; back.clear(); settle(now); busy.value = null; }
+  /** Each frame while no free input is found. */
+  function look(now: number[], ranges: Range[]) {
+    settle(now);
+    const other = detectBinding(rest, now, ranges, now.map((_, i) => i).filter((i) => !back.has(i)));
+    if (other && (other.channel !== busy.value?.channel || other.hat !== busy.value.hat)) busy.value = other;
+  }
+  return { busy, reset, look };
 }
 
 /** Moves on by itself once a detected input has stayed the same for AUTO_NEXT seconds. */
@@ -55,6 +73,8 @@ export function useCalibration(
     !half.value && !!candidate.value && needsOtherWay(current.value, candidate.value, axes()));
   const { countdown, tick } = useAutoNext(() => next());
   const canAdvance = computed(() => step.value < 3 || !!candidate.value);
+  const { busy, reset: resetBusy, look } = useBusyInput();
+  watch(step, () => resetBusy(rest, raw.value), { flush: 'sync' });
   let ranges: Range[] = [];
   let rest: number[] = [];
   let movedFrom = 0; // where the input found last was, to notice it still moving
@@ -90,7 +110,8 @@ export function useCalibration(
       // Replace only on a real change, so the dialog does not re-render every frame.
       const changed = !!b && (!c || b.channel !== c.channel || b.sign !== c.sign || b.hat !== c.hat || b.min !== c.min || b.max !== c.max);
       if (changed) candidate.value = b;
-      if (!candidate.value) return;
+      if (!candidate.value) { look(raw.value, ranges); return; }
+      busy.value = null;
       // Still moving it, to see that the picture follows: no hurry.
       const at = raw.value[candidate.value.channel];
       const moving = Math.abs(at - movedFrom) > 0.05;
@@ -157,5 +178,8 @@ export function useCalibration(
     step.value = 2 + CONTROL_NAMES.length;
   }
 
-  return { step, current, candidate, half, oneWay, found, swept, canAdvance, countdown, start, cancel, next, change, flip, back, reopen, skip, update };
+  /** Where every input rests, as read in the rest step; empty before it. */
+  const resting = () => rest;
+
+  return { busy, resting, step, current, candidate, half, oneWay, found, swept, canAdvance, countdown, start, cancel, next, change, flip, back, reopen, skip, update };
 }
