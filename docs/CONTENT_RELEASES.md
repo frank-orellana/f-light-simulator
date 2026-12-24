@@ -238,8 +238,30 @@ Town's base ships everywhere. Its scenery and courses can be selected independen
 - Tested the catalogue with the real env-0 builds through F_LIGHT_PLACES, injecting the
   resulting rows into the env-2 page. Five older builds were flagged. No rebuild or release
   was performed. Configure the same places directory and checkout for day-to-day work.
-- Next handoffs: production packaging. Keep the
+- Next handoffs: the Cloudflare R2 store (Maps for players, below), production packaging. Keep the
   private preview payload out of the production catalogue and replace the URL for large maps.
+
+### Maps for players (2026-12-24)
+
+Geodata's Release step, **Practice release**: the release players will get from Cloudflare R2, into a
+folder of this computer (`data/practice-store`). Nothing goes online. Frank agreed to this first step
+on 2026-12-24; the test address is to be a subdomain of a domain he has.
+
+- `place/releaseStore.ts`: a store is `get`, `put` and `copy`. R2 becomes a second one in `STORES`.
+  `cacheControlOf` says how long each file may be cached.
+- `place/playerRelease.ts`: its header lists the store's files. Every file is read back and checked;
+  `index.json` is written last, only over the one that was read. A release that stops can be run again.
+- A version's folder never changes. A number already used goes up, so a release can have a higher
+  number than its build. **Undo** releases the earlier files under a new number, because the game only
+  takes higher ones. **Take down** removes the map from the list; its files stay.
+- Distant scenery is in `tiles/<set>/`, named by the index (`tiles`). A tile that changed makes a new
+  set. Undo leaves the scenery as it is. Only tiles already built are released.
+- Streamed buildings and taxiways (OpenStreetMap) are left out until their licence is reviewed
+  (`TILE_KINDS`). The game still asks for them: about 31 missing files at the start of a flight.
+- To fly it: `VITE_PLACES_BASE_URL=places-dev/practice` for the game's dev server.
+- To do with R2: the store with its key outside Git, access from the game's address, caching of .json
+  files, a choice of test or public store in the panel, downloads of races (`content/<digest>.json`),
+  and not asking for scenery the store does not have.
 
 ### Releasing a map from Geodata (2026-12-24)
 

@@ -390,6 +390,16 @@ export const en = {
     viewMap: 'Edit map scenery', viewMapTip: 'Open the permanent objects shared by training, free flight and all races in the builder.',
     openPlaceTip: 'Opens this place at its Release step.',
   },
+  players: {
+    title: 'Practice release', tip: 'The release players will get once the online stores exist, tried on this computer. Nothing goes online.',
+    none: 'Not released', now: (v: number) => `v${v} released`, restored: (v: number, of: number) => `v${v} released, with the files of v${of}`,
+    release: 'Release', releaseTip: (v: number) => `Check build v${v}, copy it to the practice store, then list it. A number already used goes up.`,
+    undo: 'Undo', undoTip: (v: number) => `Give players the files of v${v} again, under a new number.`, noUndo: 'No earlier version.',
+    withdraw: 'Take down', withdrawTip: 'Take the map out of the list. Players who have it keep it.',
+    confirmUndo: (n: string, v: number) => `Go back to v${v} of ${n}?`, confirmWithdraw: (n: string) => `Take ${n} down? Its files stay, so it can be released again.`,
+    working: 'Checking and copying…', done: (v: number) => `Released: v${v}.`, same: (v: number) => `Players already have this build (v${v}).`, down: 'Taken down.',
+    hint: 'Distant buildings and taxiways are left out until their licence is reviewed. To fly it, start the game with VITE_PLACES_BASE_URL=places-dev/practice.',
+  },
   release: {
     notBuilt: 'Build the place first.',
     oldBuild: 'Built by an older builder: the game may not read it. Rebuild before putting it in the app or online.',

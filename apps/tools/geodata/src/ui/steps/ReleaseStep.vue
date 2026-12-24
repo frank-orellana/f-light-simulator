@@ -6,6 +6,7 @@
 import { computed, ref, watch } from 'vue';
 import { t } from '../../i18n/index.ts';
 import { api } from '../api.ts';
+import PlayersPanel from '../parts/PlayersPanel.vue';
 import StepPanel from '../parts/StepPanel.vue';
 import { loadPlaces, store } from '../store.ts';
 import type { PlaceDetail } from '../types.ts';
@@ -105,6 +106,8 @@ async function apply(): Promise<void> {
           :data-tip="want ? t.release.onlineNeeded : pl.shippable ? t.release.onlineToggleTip : t.release.blockedTip" @click="wantOnline = !wantOnline"></button>
       </div>
       <div class="hint">{{ t.release.onlineLater }}</div>
+
+      <PlayersPanel :slug="detail.settings.slug" :name="detail.settings.name" :built="pl.version" :shippable="pl.shippable" />
 
       <h3 :data-tip="t.release.appTip">{{ t.release.bundle }}</h3>
       <div class="target" :class="{ chg: plan.length }">

@@ -26,6 +26,8 @@ import { editPlace } from './place/edits.ts';
 import { saveFlyingArea } from './place/flyingArea.ts';
 import { BUILDER_VERSION, ftToM, type BuildTarget } from './place/manifest.ts';
 import { writePlacesIndex } from './place/placesIndex.ts';
+import { playerState, releaseToPlayers, undoRelease, withdraw } from './place/playerRelease.ts';
+import { cacheControlOf, isStoreId, STORES } from './place/releaseStore.ts';
 import { getOrBakeWorldTile, type DynamicTileKind } from './place/onDemandTiles.ts';
 import { SyncError, syncPlaceToWeb, unbundlePlace } from './place/sync.ts';
 import { enrichAirportMapItems, getPoiDetail, listFeaturedPois, loadBuiltPlaces } from './poi.ts';
@@ -667,6 +669,20 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       unbundlePlace(slug);
       return send(res, 200, { slug });
     }
+    if (req.method === 'GET' && action === 'players') {
+      return send(res, 200, { practice: await playerState(STORES.practice, slug) });
+    }
+    if (req.method === 'POST' && action === 'players') {
+      const { store, change } = await readBody<{ store?: unknown; change?: unknown }>(req);
+      if (!isStoreId(store)) throw httpErr(400, 'no such store');
+      if (change === 'release') {
+        if (anyBuildRunning()) throw httpErr(409, 'Wait for the running build to finish.');
+        return send(res, 200, await releaseToPlayers(STORES[store], slug));
+      }
+      if (change === 'undo') return send(res, 200, await undoRelease(STORES[store], slug));
+      if (change === 'withdraw') return send(res, 200, await withdraw(STORES[store], slug));
+      throw httpErr(400, 'no such change');
+    }
     if (req.method === 'POST' && action === 'open-folder') {
       const built = await builtOf();
       if (!built) throw httpErr(404, 'not built');
@@ -877,6 +893,16 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       res.end(baked);
       return;
     }
+  }
+
+  // The practice store, as players would download from it: VITE_PLACES_BASE_URL=places-dev/practice.
+  if (req.method === 'GET' && p.startsWith('/places/practice/')) {
+    const key = decodeURIComponent(p.slice('/places/practice/'.length));
+    const file = await STORES.practice.get(key).catch(() => undefined);
+    if (!file) return send(res, 404, { error: 'not found' });
+    res.writeHead(200, { 'Content-Type': MIME[path.extname(key)] || 'application/octet-stream', 'Cache-Control': cacheControlOf(key) });
+    res.end(file.data);
+    return;
   }
 
   // The dev CDN serves only promoted, digest-addressed data, never the draft library.

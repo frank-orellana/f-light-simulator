@@ -392,6 +392,16 @@ export const es: typeof en = {
     viewMap: 'Editar escenario del mapa', viewMapTip: 'Abre los objetos permanentes de las lecciones, el vuelo libre y todas las carreras en el editor.',
     openPlaceTip: 'Abre este lugar en su paso Publicar.',
   },
+  players: {
+    title: 'Publicación de práctica', tip: 'La publicación que recibirán los jugadores cuando existan los almacenes en línea, probada en este equipo. Nada sale a internet.',
+    none: 'Sin publicar', now: (v: number) => `v${v} publicada`, restored: (v: number, of: number) => `v${v} publicada, con los archivos de la v${of}`,
+    release: 'Publicar', releaseTip: (v: number) => `Revisa la versión v${v}, la copia al almacén de práctica y la pone en la lista. Si el número ya se usó, sube.`,
+    undo: 'Deshacer', undoTip: (v: number) => `Vuelve a dar los archivos de la v${v}, con un número nuevo.`, noUndo: 'No hay versión anterior.',
+    withdraw: 'Retirar', withdrawTip: 'Quita el mapa de la lista. Quien ya lo tiene lo conserva.',
+    confirmUndo: (n: string, v: number) => `¿Volver a la v${v} de ${n}?`, confirmWithdraw: (n: string) => `¿Retirar ${n}? Sus archivos se quedan, así que se puede volver a publicar.`,
+    working: 'Revisando y copiando…', done: (v: number) => `Publicada: v${v}.`, same: (v: number) => `Los jugadores ya tienen esta versión (v${v}).`, down: 'Retirado.',
+    hint: 'Los edificios y calles de rodaje lejanos quedan fuera hasta revisar su licencia. Para volarlo, inicia el juego con VITE_PLACES_BASE_URL=places-dev/practice.',
+  },
   release: {
     notBuilt: 'Construye primero el lugar.',
     oldBuild: 'Construido con un constructor anterior: puede que el juego no lo lea. Reconstrúyelo antes de ponerlo en la app o en línea.',

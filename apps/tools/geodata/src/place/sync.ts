@@ -27,17 +27,17 @@ export class SyncError extends Error {
   }
 }
 
-const REPO = path.resolve(ROOT, '../../..');
+export const REPO = path.resolve(ROOT, '../../..');
 type Files = Map<string, Buffer>;
 
-function cleanSlug(slug: string): string {
+export function cleanSlug(slug: string): string {
   const clean = String(slug || '').trim().toLowerCase();
   if (!/^[a-z0-9-]+$/.test(clean)) throw new SyncError(400, 'invalid place slug');
   return clean;
 }
 
 /** place.json and every file it lists, checked against it. */
-function readBuilt(dir: string, slug: string): { manifest: PlaceManifest; files: Files } {
+export function readBuilt(dir: string, slug: string): { manifest: PlaceManifest; files: Files } {
   let raw: Buffer, manifest: PlaceManifest;
   try {
     raw = readFileSync(path.join(dir, 'place.json'));
@@ -71,14 +71,16 @@ function readBuilt(dir: string, slug: string): { manifest: PlaceManifest; files:
   return { manifest, files: files.set('place.json', raw) };
 }
 
-function readIndex(web: string): PlaceIndex {
+export const webPlaces = (repo: string) => path.join(repo, 'apps/web/public/places');
+
+export function readIndex(web: string): PlaceIndex {
   const file = path.join(web, 'index.json');
   if (!existsSync(file)) return { schema: INDEX_SCHEMA, generated: '', places: [] };
   return JSON.parse(readFileSync(file, 'utf8')) as PlaceIndex;
 }
 
 /** Refuses an index with which some build could not be made. */
-function checkBuilds(repo: string, index: PlaceIndex): void {
+export function checkBuilds(repo: string, index: PlaceIndex): void {
   try {
     const source = releasedContent(repo, index);
     for (const target of BUILD_TARGETS) deliveryPlan(index, source, target);
@@ -122,7 +124,7 @@ function commit(web: string, slug: string, files: Files | null, index: PlaceInde
 
 /** Releases the built place into the app, in place of the version there. */
 export function syncPlaceToWeb(slug: string, repo = REPO, placesDir = PLACES_DIR): SyncPlaceResult {
-  const clean = cleanSlug(slug), web = path.join(repo, 'apps/web/public/places');
+  const clean = cleanSlug(slug), web = webPlaces(repo);
   const { manifest, files } = readBuilt(path.join(placesDir, clean), clean);
   const old = readIndex(web);
   const entry = indexEntry(manifest, clean, files.get('place.json')!.length);
@@ -138,7 +140,7 @@ export function syncPlaceToWeb(slug: string, repo = REPO, placesDir = PLACES_DIR
 
 /** Takes the place out of the app; refused while a released race or scenery is on it. */
 export function unbundlePlace(slug: string, repo = REPO): void {
-  const clean = cleanSlug(slug), web = path.join(repo, 'apps/web/public/places');
+  const clean = cleanSlug(slug), web = webPlaces(repo);
   const old = readIndex(web);
   const users = releasedContent(repo, old).payloads.flatMap((p) => ('map' in p && p.map === clean ? [p.key] : []));
   if (users.length) throw new SyncError(409, `Released content is on this map: ${users.join(', ')}`);
