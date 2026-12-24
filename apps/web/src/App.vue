@@ -2701,13 +2701,14 @@ onErrorCaptured((_err, instance) => {
 
   <button v-if="vrReady && flying && !inVr" class="vr-test" @click="startVr">{{ t.vrTest }}</button>
 
-  <aside v-if="suggestCalibration" class="calibrate-prompt" :class="{ 'over-menu': startMenuUp }" role="alert">
+  <!-- Not over the settings, where it would cover the controller's own buttons. -->
+  <aside v-if="suggestCalibration && !settingsOpen" class="calibrate-prompt" :class="{ 'over-menu': startMenuUp }" role="alert">
     <span>{{ knownPrompt }}</span>
     <button @click="calibrating = true">{{ padKnown ? t.knownController.check : t.calibrate }}</button>
     <button v-if="padKnown?.flies" @click="keepKnown">{{ t.knownController.keep }}</button>
     <button @click="laterFor.add(pad!.key)">{{ t.later }}</button>
   </aside>
-  <aside v-else-if="padAdvice" class="calibrate-prompt" :class="{ 'over-menu': startMenuUp }" role="status">
+  <aside v-else-if="padAdvice && !settingsOpen" class="calibrate-prompt" :class="{ 'over-menu': startMenuUp }" role="status">
     <span>{{ padAdvice.text }}</span>
     <button @click="adviceSeen.add(pad!.key)">{{ t.knownController.gotIt }}</button>
   </aside>
@@ -2744,7 +2745,10 @@ canvas { width: 100%; height: 100%; display: block; touch-action: none; }
   width: max-content; max-width: calc(100% - 32px); box-sizing: border-box; padding: 10px 14px;
   border-radius: 8px; background: #000d; color: #fff; font: 14px/1.4 system-ui, sans-serif;
 }
-.calibrate-prompt button { min-height: 32px; padding: 0 14px; }
+.calibrate-prompt button {
+  min-height: 32px; padding: 0 14px; font: inherit; color: #eef3f7; background: #17222e;
+  border: 1px solid #6fd0ff; border-radius: 8px; cursor: pointer;
+}
 /* In flight with the on-screen sticks: at the top, clear of them and the flaps between them. */
 .calibrate-prompt.top { bottom: auto; top: calc(64px + env(safe-area-inset-top)); }
 /* A hint, not a question: smaller. */
