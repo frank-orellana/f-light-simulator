@@ -969,6 +969,1577 @@
         1,
         2
       ]
+    },
+    {
+      "id": "overpass-wall-left-0",
+      "kind": "trackWall",
+      "position": [
+        -59.873,
+        2.324,
+        101.369
+      ],
+      "heading": -1.0713,
+      "pitch": 0.12776060657677188,
+      "roll": -0.0018068226436271408,
+      "bend": 0.1267395168941445,
+      "scale": [
+        1,
+        1,
+        1.000122937604724
+      ]
+    },
+    {
+      "id": "overpass-wall-left-1",
+      "kind": "trackWall",
+      "position": [
+        -63.275,
+        2.85,
+        103.467
+      ],
+      "heading": -0.963,
+      "pitch": 0.13551959057235755,
+      "roll": -0.005391714702733694,
+      "bend": 0.13414575517654098,
+      "scale": [
+        1,
+        1,
+        0.999441603802488
+      ]
+    },
+    {
+      "id": "overpass-wall-left-2",
+      "kind": "trackWall",
+      "position": [
+        -66.41,
+        3.427,
+        105.947
+      ],
+      "heading": -0.8563,
+      "pitch": 0.1490761938747242,
+      "roll": -0.0013454275283002175,
+      "bend": 0.07023243490469587,
+      "scale": [
+        1,
+        1,
+        0.9999675185377387
+      ]
+    },
+    {
+      "id": "overpass-wall-left-3",
+      "kind": "trackWall",
+      "position": [
+        -69.363,
+        4.019,
+        108.644
+      ],
+      "heading": -0.8248,
+      "pitch": 0.14209719273821406,
+      "roll": 0.0006581528263640116,
+      "bend": -0.009600853905813719,
+      "scale": [
+        1,
+        1,
+        0.9999991729034695
+      ]
+    },
+    {
+      "id": "overpass-wall-left-4",
+      "kind": "trackWall",
+      "position": [
+        -72.328,
+        4.544,
+        111.329
+      ],
+      "heading": -0.8547,
+      "pitch": 0.11612362323375526,
+      "roll": -0.0012662027004545723,
+      "bend": -0.04861303049099064,
+      "scale": [
+        1,
+        1,
+        0.9998808701182177
+      ]
+    },
+    {
+      "id": "overpass-wall-left-5",
+      "kind": "trackWall",
+      "position": [
+        -75.422,
+        4.93,
+        113.862
+      ],
+      "heading": -0.9227,
+      "pitch": 0.07266420594028619,
+      "roll": -0.006971637351617732,
+      "bend": -0.07818344325227285,
+      "scale": [
+        1,
+        1,
+        1.000032079481139
+      ]
+    },
+    {
+      "id": "overpass-wall-left-6",
+      "kind": "trackWall",
+      "position": [
+        -78.679,
+        5.133,
+        116.184
+      ],
+      "heading": -0.9663,
+      "pitch": 0.03496569889284909,
+      "roll": -0.0010503688609312025,
+      "bend": -0.02473077514285503,
+      "scale": [
+        1,
+        1,
+        0.9999716795835643
+      ]
+    },
+    {
+      "id": "overpass-wall-left-7",
+      "kind": "trackWall",
+      "position": [
+        -81.994,
+        5.229,
+        118.422
+      ],
+      "heading": -0.9861,
+      "pitch": 0.01456061826612171,
+      "roll": -0.0006039460599569753,
+      "bend": -0.016785495771560178,
+      "scale": [
+        1,
+        1,
+        1.0000005948207373
+      ]
+    },
+    {
+      "id": "overpass-wall-left-8",
+      "kind": "trackWall",
+      "position": [
+        -85.344,
+        5.263,
+        120.608
+      ],
+      "heading": -0.9953,
+      "pitch": 0.0028651466363269463,
+      "roll": -0.000045449212255067775,
+      "bend": -0.0035789731436915366,
+      "scale": [
+        1,
+        1,
+        0.9999986911240771
+      ]
+    },
+    {
+      "id": "overpass-wall-left-9",
+      "kind": "trackWall",
+      "position": [
+        -88.702,
+        5.262,
+        122.781
+      ],
+      "heading": -0.9958,
+      "pitch": -0.0021019784368612802,
+      "roll": 0.000029013315034773345,
+      "bend": 0.0045770588842923,
+      "scale": [
+        1,
+        1,
+        1.0000001584080076
+      ]
+    },
+    {
+      "id": "overpass-wall-left-10",
+      "kind": "trackWall",
+      "position": [
+        -92.052,
+        5.253,
+        124.967
+      ],
+      "heading": -0.9888,
+      "pitch": -0.0018276630941718578,
+      "roll": -0.000028989800670753168,
+      "bend": 0.007477847937721164,
+      "scale": [
+        1,
+        1,
+        0.9999970909541812
+      ]
+    },
+    {
+      "id": "overpass-wall-left-11",
+      "kind": "trackWall",
+      "position": [
+        -95.386,
+        5.255,
+        127.177
+      ],
+      "heading": -0.9849,
+      "pitch": 0.002258364657705673,
+      "bend": -0.003716838772608242,
+      "scale": [
+        1,
+        1,
+        0.9999999494841583
+      ]
+    },
+    {
+      "id": "overpass-wall-left-12",
+      "kind": "trackWall",
+      "position": [
+        -98.722,
+        5.264,
+        129.384
+      ],
+      "heading": -0.9867,
+      "pitch": 0.0017210423353674037,
+      "roll": -9.483024148389331e-8,
+      "scale": [
+        1,
+        1,
+        0.999999966213751
+      ]
+    },
+    {
+      "id": "overpass-wall-left-13",
+      "kind": "trackWall",
+      "position": [
+        -102.058,
+        5.259,
+        131.591
+      ],
+      "heading": -0.986,
+      "pitch": -0.0046505280694031995,
+      "roll": 0.00000801233706609881,
+      "scale": [
+        1,
+        1,
+        0.999999797831761
+      ]
+    },
+    {
+      "id": "overpass-wall-left-14",
+      "kind": "trackWall",
+      "position": [
+        -105.391,
+        5.218,
+        133.802
+      ],
+      "heading": -0.9831,
+      "pitch": -0.017187263528964294,
+      "roll": 0.00019915570539200898,
+      "bend": 0.004813769752704298,
+      "scale": [
+        1,
+        1,
+        0.9999997366081628
+      ]
+    },
+    {
+      "id": "overpass-wall-left-15",
+      "kind": "trackWall",
+      "position": [
+        -108.714,
+        5.109,
+        136.03
+      ],
+      "heading": -0.9765,
+      "pitch": -0.03890297994600301,
+      "roll": 0.0006754724831532982,
+      "bend": 0.007511773296210735,
+      "scale": [
+        1,
+        1,
+        0.999998347927808
+      ]
+    },
+    {
+      "id": "overpass-wall-left-16",
+      "kind": "trackWall",
+      "position": [
+        -112.012,
+        4.895,
+        138.293
+      ],
+      "heading": -0.9558,
+      "pitch": -0.07172695680528918,
+      "roll": 0.003393959117586823,
+      "bend": 0.032965836536568274,
+      "scale": [
+        1,
+        1,
+        0.9999771998508141
+      ]
+    },
+    {
+      "id": "overpass-wall-left-17",
+      "kind": "trackWall",
+      "position": [
+        -115.225,
+        4.527,
+        140.674
+      ],
+      "heading": -0.9137,
+      "pitch": -0.10995140830984473,
+      "roll": 0.0016458285472199803,
+      "bend": 0.019914407812692728,
+      "scale": [
+        1,
+        1,
+        0.9999777614767108
+      ]
+    },
+    {
+      "id": "overpass-wall-left-18",
+      "kind": "trackWall",
+      "position": [
+        -118.375,
+        4.02,
+        143.139
+      ],
+      "heading": -0.9083,
+      "pitch": -0.14146359300330558,
+      "roll": -0.0023654193251461788,
+      "bend": -0.013741301141528684,
+      "scale": [
+        1,
+        1,
+        0.9999848922194952
+      ]
+    },
+    {
+      "id": "overpass-wall-left-19",
+      "kind": "trackWall",
+      "position": [
+        -121.568,
+        3.398,
+        145.547
+      ],
+      "heading": -0.9625,
+      "pitch": -0.16459882004342158,
+      "roll": -0.004996386098386373,
+      "bend": -0.09948185243794964,
+      "scale": [
+        1,
+        1,
+        1.0000698760317384
+      ]
+    },
+    {
+      "id": "overpass-wall-left-20",
+      "kind": "trackWall",
+      "position": [
+        -124.985,
+        2.73,
+        147.621
+      ],
+      "heading": -1.1085,
+      "pitch": -0.1631419343090487,
+      "roll": 0.0033578191548354593,
+      "bend": -0.18137363087830607,
+      "scale": [
+        1,
+        1,
+        1.0000459800771313
+      ]
+    },
+    {
+      "id": "overpass-wall-left-21",
+      "kind": "trackWall",
+      "position": [
+        -128.679,
+        2.072,
+        149.147
+      ],
+      "heading": -1.2317,
+      "pitch": -0.1672304528957394,
+      "roll": -0.005251346296175226,
+      "bend": -0.10956014853882731,
+      "scale": [
+        1,
+        1,
+        0.9993943000547241
+      ]
+    },
+    {
+      "id": "overpass-wall-right-0",
+      "kind": "trackWall",
+      "position": [
+        -49.401,
+        0.674,
+        104.38
+      ],
+      "heading": -2.2854,
+      "pitch": 0.21819437585289614,
+      "roll": -0.2020244525016647,
+      "bend": 1.0951517328194955,
+      "scale": [
+        1,
+        1,
+        0.985416455997892
+      ]
+    },
+    {
+      "id": "overpass-wall-right-1",
+      "kind": "trackWall",
+      "position": [
+        -53.121,
+        1.602,
+        103.927
+      ],
+      "heading": -1.2897,
+      "pitch": 0.17846060642771458,
+      "roll": 0.0573945560580183,
+      "bend": 0.364520966459163,
+      "scale": [
+        1,
+        1,
+        0.9993606348122872
+      ]
+    },
+    {
+      "id": "overpass-wall-right-2",
+      "kind": "trackWall",
+      "position": [
+        -56.774,
+        2.216,
+        105.536
+      ],
+      "heading": -1.0871,
+      "pitch": 0.14720441015968616,
+      "roll": 0.0027246395090683062,
+      "bend": 0.10408258412133636,
+      "scale": [
+        1,
+        1,
+        0.999717473525765
+      ]
+    },
+    {
+      "id": "overpass-wall-right-3",
+      "kind": "trackWall",
+      "position": [
+        -60.212,
+        2.829,
+        107.573
+      ],
+      "heading": -0.9693,
+      "pitch": 0.1597893705960768,
+      "roll": -0.00776154293070918,
+      "bend": 0.16581764646483607,
+      "scale": [
+        1,
+        1,
+        0.9995612799976528
+      ]
+    },
+    {
+      "id": "overpass-wall-right-4",
+      "kind": "trackWall",
+      "position": [
+        -63.335,
+        3.485,
+        110.067
+      ],
+      "heading": -0.8503,
+      "pitch": 0.16166571587170028,
+      "roll": 0.003787942500972245,
+      "bend": 0.06278434068613972,
+      "scale": [
+        1,
+        1,
+        0.9999098666284236
+      ]
+    },
+    {
+      "id": "overpass-wall-right-5",
+      "kind": "trackWall",
+      "position": [
+        -66.283,
+        4.093,
+        112.77
+      ],
+      "heading": -0.8257,
+      "pitch": 0.13830377279496217,
+      "roll": -0.00045767424345174806,
+      "bend": -0.012198236078630525,
+      "scale": [
+        1,
+        1,
+        1.0000012593999246
+      ]
+    },
+    {
+      "id": "overpass-wall-right-6",
+      "kind": "trackWall",
+      "position": [
+        -69.257,
+        4.584,
+        115.444
+      ],
+      "heading": -0.8608,
+      "pitch": 0.10523014570650126,
+      "roll": -0.004454298065668296,
+      "bend": -0.048361159081800685,
+      "scale": [
+        1,
+        1,
+        0.9998609077762417
+      ]
+    },
+    {
+      "id": "overpass-wall-right-7",
+      "kind": "trackWall",
+      "position": [
+        -72.36,
+        4.933,
+        117.967
+      ],
+      "heading": -0.923,
+      "pitch": 0.06695513423024364,
+      "roll": -0.008673365837100162,
+      "bend": -0.0794013626278207,
+      "scale": [
+        1,
+        1,
+        1.0000396313855389
+      ]
+    },
+    {
+      "id": "overpass-wall-right-8",
+      "kind": "trackWall",
+      "position": [
+        -75.615,
+        5.128,
+        120.291
+      ],
+      "heading": -0.9648,
+      "pitch": 0.03494154029385112,
+      "roll": -0.0015049760544048887,
+      "bend": -0.024038289103014577,
+      "scale": [
+        1,
+        1,
+        0.9999701303380852
+      ]
+    },
+    {
+      "id": "overpass-wall-right-9",
+      "kind": "trackWall",
+      "position": [
+        -78.928,
+        5.225,
+        122.533
+      ],
+      "heading": -0.9855,
+      "pitch": 0.015345648878132948,
+      "roll": -0.000812964905795435,
+      "bend": -0.01853535475603368,
+      "scale": [
+        1,
+        1,
+        1.0000030218412885
+      ]
+    },
+    {
+      "id": "overpass-wall-right-10",
+      "kind": "trackWall",
+      "position": [
+        -82.276,
+        5.261,
+        124.722
+      ],
+      "heading": -0.9947,
+      "pitch": 0.003597022968974233,
+      "roll": -0.00009119704941507987,
+      "bend": -0.004893921566806575,
+      "scale": [
+        1,
+        1,
+        0.9999984444254739
+      ]
+    },
+    {
+      "id": "overpass-wall-right-11",
+      "kind": "trackWall",
+      "position": [
+        -85.634,
+        5.263,
+        126.895
+      ],
+      "heading": -0.996,
+      "pitch": -0.0019462198510746583,
+      "roll": 0.000017653818529963012,
+      "bend": 0.0037701065854150832,
+      "scale": [
+        1,
+        1,
+        0.999999908645959
+      ]
+    },
+    {
+      "id": "overpass-wall-right-12",
+      "kind": "trackWall",
+      "position": [
+        -88.986,
+        5.254,
+        129.078
+      ],
+      "heading": -0.9896,
+      "pitch": -0.0020749929488956265,
+      "bend": 0.008654803880642487,
+      "scale": [
+        1,
+        1,
+        0.9999977106648593
+      ]
+    },
+    {
+      "id": "overpass-wall-right-13",
+      "kind": "trackWall",
+      "position": [
+        -92.321,
+        5.254,
+        131.286
+      ],
+      "heading": -0.9848,
+      "pitch": 0.002122461427305791,
+      "roll": 0.0000015412843575228794,
+      "scale": [
+        1,
+        1,
+        0.9999994205251155
+      ]
+    },
+    {
+      "id": "overpass-wall-right-14",
+      "kind": "trackWall",
+      "position": [
+        -95.656,
+        5.263,
+        133.495
+      ],
+      "heading": -0.9867,
+      "pitch": 0.0018751553718716538,
+      "roll": -0.0000015346543869227473,
+      "scale": [
+        1,
+        1,
+        0.9999999621066715
+      ]
+    },
+    {
+      "id": "overpass-wall-right-15",
+      "kind": "trackWall",
+      "position": [
+        -98.992,
+        5.261,
+        135.702
+      ],
+      "heading": -0.9862,
+      "pitch": -0.0039805355946501845,
+      "roll": 6.177766166638598e-8,
+      "scale": [
+        1,
+        1,
+        0.9999998153948013
+      ]
+    },
+    {
+      "id": "overpass-wall-right-16",
+      "kind": "trackWall",
+      "position": [
+        -102.326,
+        5.222,
+        137.912
+      ],
+      "heading": -0.9833,
+      "pitch": -0.01628430821844027,
+      "roll": 0.00020033634736591515,
+      "bend": 0.005704440761070534,
+      "scale": [
+        1,
+        1,
+        1.0000000583474413
+      ]
+    },
+    {
+      "id": "overpass-wall-right-17",
+      "kind": "trackWall",
+      "position": [
+        -105.649,
+        5.118,
+        140.139
+      ],
+      "heading": -0.9771,
+      "pitch": -0.03770474759505547,
+      "roll": 0.0003256194924483429,
+      "bend": 0.007187848595906533,
+      "scale": [
+        1,
+        1,
+        0.9999978908906565
+      ]
+    },
+    {
+      "id": "overpass-wall-right-18",
+      "kind": "trackWall",
+      "position": [
+        -108.95,
+        4.903,
+        142.398
+      ],
+      "heading": -0.9568,
+      "pitch": -0.07391281653966297,
+      "roll": 0.0026756646879117795,
+      "bend": 0.036776726281172775,
+      "scale": [
+        1,
+        1,
+        0.999984783318025
+      ]
+    },
+    {
+      "id": "overpass-wall-right-19",
+      "kind": "trackWall",
+      "position": [
+        -112.163,
+        4.519,
+        144.778
+      ],
+      "heading": -0.9134,
+      "pitch": -0.11429925866031715,
+      "roll": 0.000016037880243782008,
+      "bend": 0.02165632028039419,
+      "scale": [
+        1,
+        1,
+        0.999977864335802
+      ]
+    },
+    {
+      "id": "overpass-wall-right-20",
+      "kind": "trackWall",
+      "position": [
+        -115.313,
+        4.008,
+        147.244
+      ],
+      "heading": -0.9088,
+      "pitch": -0.13850953241109337,
+      "roll": -0.0005635040311121605,
+      "bend": -0.0138750239839979,
+      "scale": [
+        1,
+        1,
+        0.9999820683367432
+      ]
+    },
+    {
+      "id": "overpass-wall-right-21",
+      "kind": "trackWall",
+      "position": [
+        -118.507,
+        3.427,
+        149.651
+      ],
+      "heading": -0.9602,
+      "pitch": -0.14678202368465337,
+      "roll": 0.0014415918409120883,
+      "bend": -0.0903841880672108,
+      "scale": [
+        1,
+        1,
+        1.0000035196864634
+      ]
+    },
+    {
+      "id": "overpass-wall-right-22",
+      "kind": "trackWall",
+      "position": [
+        -121.896,
+        2.853,
+        151.768
+      ],
+      "heading": -1.0766,
+      "pitch": -0.13740063086799434,
+      "roll": 0.0026434371994673773,
+      "bend": -0.1376371685298885,
+      "scale": [
+        1,
+        1,
+        0.9993213264505991
+      ]
+    },
+    {
+      "id": "overpass-wall-right-23",
+      "kind": "trackWall",
+      "position": [
+        -125.521,
+        2.297,
+        153.452
+      ],
+      "heading": -1.195,
+      "pitch": -0.14074804994601572,
+      "roll": -0.0016396617891129136,
+      "bend": -0.13594495093835549,
+      "scale": [
+        1,
+        1,
+        0.99996875444383
+      ]
+    },
+    {
+      "id": "overpass-wall-right-24",
+      "kind": "trackWall",
+      "position": [
+        -129.312,
+        1.719,
+        154.721
+      ],
+      "heading": -1.3008,
+      "pitch": -0.14437608897751822,
+      "roll": 0.0006476562770808299,
+      "bend": -0.13661074259215153,
+      "scale": [
+        1,
+        1,
+        0.9997762430174578
+      ]
+    },
+    {
+      "id": "overpass-pillar-75-l",
+      "kind": "pillar",
+      "position": [
+        -65.559,
+        0,
+        106.339
+      ],
+      "heading": -0.8387,
+      "scale": [
+        1,
+        0.643,
+        1
+      ]
+    },
+    {
+      "id": "overpass-pillar-75-r",
+      "kind": "pillar",
+      "position": [
+        -63.287,
+        0,
+        108.867
+      ],
+      "heading": -0.8387,
+      "scale": [
+        1,
+        0.643,
+        1
+      ]
+    },
+    {
+      "id": "overpass-pillar-78-5-l",
+      "kind": "pillar",
+      "position": [
+        -71.977,
+        0,
+        112.163
+      ],
+      "heading": -0.8562,
+      "scale": [
+        1,
+        0.909,
+        1
+      ]
+    },
+    {
+      "id": "overpass-pillar-78-5-r",
+      "kind": "pillar",
+      "position": [
+        -69.749,
+        0,
+        114.732
+      ],
+      "heading": -0.8562,
+      "scale": [
+        1,
+        0.909,
+        1
+      ]
+    },
+    {
+      "id": "overpass-pillar-81-l",
+      "kind": "pillar",
+      "position": [
+        -76.978,
+        0,
+        116.054
+      ],
+      "heading": -0.9657,
+      "scale": [
+        1,
+        1.018,
+        1
+      ]
+    },
+    {
+      "id": "overpass-pillar-81-r",
+      "kind": "pillar",
+      "position": [
+        -75.044,
+        0,
+        118.85
+      ],
+      "heading": -0.9657,
+      "scale": [
+        1,
+        1.018,
+        1
+      ]
+    },
+    {
+      "id": "overpass-pillar-95-5-l",
+      "kind": "pillar",
+      "position": [
+        -109.928,
+        0,
+        137.893
+      ],
+      "heading": -0.9723,
+      "scale": [
+        1,
+        1.004,
+        1
+      ]
+    },
+    {
+      "id": "overpass-pillar-95-5-r",
+      "kind": "pillar",
+      "position": [
+        -108.013,
+        0,
+        140.703
+      ],
+      "heading": -0.9723,
+      "scale": [
+        1,
+        1.004,
+        1
+      ]
+    },
+    {
+      "id": "overpass-pillar-98-5-l",
+      "kind": "pillar",
+      "position": [
+        -116.379,
+        0,
+        142.665
+      ],
+      "heading": -0.903,
+      "scale": [
+        1,
+        0.843,
+        1
+      ]
+    },
+    {
+      "id": "overpass-pillar-98-5-r",
+      "kind": "pillar",
+      "position": [
+        -114.274,
+        0,
+        145.335
+      ],
+      "heading": -0.903,
+      "scale": [
+        1,
+        0.843,
+        1
+      ]
+    },
+    {
+      "id": "overpass-pillar-101-l",
+      "kind": "pillar",
+      "position": [
+        -121.123,
+        0,
+        146.29
+      ],
+      "heading": -0.99,
+      "scale": [
+        1,
+        0.649,
+        1
+      ]
+    },
+    {
+      "id": "overpass-pillar-101-r",
+      "kind": "pillar",
+      "position": [
+        -119.257,
+        0,
+        149.132
+      ],
+      "heading": -0.99,
+      "scale": [
+        1,
+        0.649,
+        1
+      ]
+    },
+    {
+      "id": "start-gantry",
+      "kind": "startGantry",
+      "position": [
+        -126.776,
+        0,
+        104.624
+      ],
+      "heading": -2.031
+    },
+    {
+      "id": "pit-wall-0",
+      "kind": "pitWall",
+      "position": [
+        -119.816,
+        0,
+        104.103
+      ],
+      "heading": -2.1593
+    },
+    {
+      "id": "pit-wall-1",
+      "kind": "pitWall",
+      "position": [
+        -114.031,
+        0,
+        108.298
+      ],
+      "heading": -2.2315
+    },
+    {
+      "id": "pit-garage-0",
+      "kind": "pitGarage",
+      "position": [
+        -117.2,
+        0,
+        82.4
+      ],
+      "heading": 0
+    },
+    {
+      "id": "pit-garage-1",
+      "kind": "pitGarage",
+      "position": [
+        -112.1,
+        0,
+        82.4
+      ],
+      "heading": 0
+    },
+    {
+      "id": "pit-garage-2",
+      "kind": "pitGarage",
+      "position": [
+        -107,
+        0,
+        82.4
+      ],
+      "heading": 0
+    },
+    {
+      "id": "pit-kart-0",
+      "kind": "kart",
+      "position": [
+        -118.2,
+        0.02,
+        87.3
+      ],
+      "heading": 0.55
+    },
+    {
+      "id": "pit-kart-1",
+      "kind": "kart",
+      "position": [
+        -114.6,
+        0.02,
+        87.3
+      ],
+      "heading": 0.55
+    },
+    {
+      "id": "pit-kart-2",
+      "kind": "kart",
+      "position": [
+        -111,
+        0.02,
+        87.3
+      ],
+      "heading": 0.55
+    },
+    {
+      "id": "pit-kart-3",
+      "kind": "kart",
+      "position": [
+        -107.4,
+        0.02,
+        87.3
+      ],
+      "heading": 0.55
+    },
+    {
+      "id": "pit-mechanic-0",
+      "kind": "mechanic",
+      "position": [
+        -116.6,
+        0,
+        87
+      ],
+      "heading": -1.2
+    },
+    {
+      "id": "pit-mechanic-1",
+      "kind": "mechanic",
+      "position": [
+        -109.4,
+        0,
+        87.4
+      ],
+      "heading": 1.2
+    },
+    {
+      "id": "pit-queue-0",
+      "kind": "kartRacing",
+      "position": [
+        -94.043,
+        0.08,
+        107.642
+      ],
+      "heading": -0.3052
+    },
+    {
+      "id": "pit-queue-1",
+      "kind": "kartRacing",
+      "position": [
+        -93.533,
+        0.08,
+        110.814
+      ],
+      "heading": -0.4048
+    },
+    {
+      "id": "pit-queue-2",
+      "kind": "kartRacing",
+      "position": [
+        -96.329,
+        0.08,
+        113.151
+      ],
+      "heading": -0.5475
+    },
+    {
+      "id": "pit-queue-3",
+      "kind": "kartRacing",
+      "position": [
+        -96.811,
+        0.08,
+        116.619
+      ],
+      "heading": -0.6167
+    },
+    {
+      "id": "pit-transporter",
+      "kind": "raceTransporter",
+      "position": [
+        -112,
+        0,
+        72.5
+      ],
+      "heading": 1.5708
+    },
+    {
+      "id": "pit-flag-0",
+      "kind": "flagpole",
+      "position": [
+        -122.5,
+        0,
+        84
+      ],
+      "heading": 1.5708
+    },
+    {
+      "id": "pit-flag-1",
+      "kind": "flagpole",
+      "position": [
+        -120.9,
+        0,
+        84
+      ],
+      "heading": 1.5708
+    },
+    {
+      "id": "pit-flag-2",
+      "kind": "flagpole",
+      "position": [
+        -103.3,
+        0,
+        84
+      ],
+      "heading": 1.5708
+    },
+    {
+      "id": "stand-start",
+      "kind": "grandstand",
+      "position": [
+        -143,
+        0,
+        91.5
+      ],
+      "heading": 0
+    },
+    {
+      "id": "stand-north",
+      "kind": "grandstand",
+      "position": [
+        -70.092,
+        0,
+        157.296
+      ],
+      "heading": 2.5562
+    },
+    {
+      "id": "fence-start-0",
+      "kind": "catchFence",
+      "position": [
+        -133.743,
+        0.08,
+        96.466
+      ],
+      "heading": -1.6939,
+      "bend": 0.3127026628074196,
+      "scale": [
+        1,
+        1,
+        0.9980988635587642
+      ]
+    },
+    {
+      "id": "fence-start-1",
+      "kind": "catchFence",
+      "position": [
+        -137.713,
+        0.08,
+        96.433
+      ],
+      "heading": -1.3968,
+      "bend": 0.5823441938908084,
+      "scale": [
+        1,
+        1,
+        0.9926515144486464
+      ]
+    },
+    {
+      "id": "fence-start-2",
+      "kind": "catchFence",
+      "position": [
+        -141.363,
+        0.08,
+        97.955
+      ],
+      "heading": -1.0558,
+      "bend": 0.1792384066728166,
+      "scale": [
+        1,
+        1,
+        0.9942809860671907
+      ]
+    },
+    {
+      "id": "fence-north-0",
+      "kind": "catchFence",
+      "position": [
+        -73.079,
+        0.08,
+        147.614
+      ],
+      "heading": 0.9152,
+      "bend": -0.024818807652167024,
+      "scale": [
+        1,
+        1,
+        1.000005823301338
+      ]
+    },
+    {
+      "id": "fence-north-1",
+      "kind": "catchFence",
+      "position": [
+        -69.919,
+        0.08,
+        150.067
+      ],
+      "heading": 0.9181,
+      "bend": 0.023581168926202375,
+      "scale": [
+        1,
+        1,
+        0.9999681472555949
+      ]
+    },
+    {
+      "id": "fence-north-2",
+      "kind": "catchFence",
+      "position": [
+        -66.703,
+        0.08,
+        152.444
+      ],
+      "heading": 0.965,
+      "bend": 0.08151164554739548,
+      "scale": [
+        1,
+        1,
+        1.0000026698587008
+      ]
+    },
+    {
+      "id": "fence-north-3",
+      "kind": "catchFence",
+      "position": [
+        -63.304,
+        0.08,
+        154.548
+      ],
+      "heading": 1.0765,
+      "bend": 0.11550953221141776,
+      "scale": [
+        1,
+        1,
+        0.999534818480456
+      ]
+    },
+    {
+      "id": "crowd-north-0",
+      "kind": "spectatorCheering",
+      "position": [
+        -71.498,
+        0,
+        150.638
+      ],
+      "heading": 2.4845
+    },
+    {
+      "id": "crowd-north-1",
+      "kind": "spectator",
+      "position": [
+        -69.452,
+        0,
+        152.697
+      ],
+      "heading": 2.5089
+    },
+    {
+      "id": "crowd-north-2",
+      "kind": "spectatorCheering",
+      "position": [
+        -66.855,
+        0,
+        154.043
+      ],
+      "heading": 2.5562
+    },
+    {
+      "id": "crowd-north-3",
+      "kind": "spectator",
+      "position": [
+        -64.552,
+        0,
+        155.931
+      ],
+      "heading": 2.6301
+    },
+    {
+      "id": "crowd-start-0",
+      "kind": "spectator",
+      "position": [
+        -146.6,
+        0,
+        96.4
+      ],
+      "heading": -0.1
+    },
+    {
+      "id": "crowd-start-1",
+      "kind": "spectatorCheering",
+      "position": [
+        -144.7,
+        0,
+        96.8
+      ],
+      "heading": 0
+    },
+    {
+      "id": "crowd-start-2",
+      "kind": "spectator",
+      "position": [
+        -142.8,
+        0,
+        96.4
+      ],
+      "heading": 0.1
+    },
+    {
+      "id": "crowd-start-3",
+      "kind": "spectatorCheering",
+      "position": [
+        -140.9,
+        0,
+        96.8
+      ],
+      "heading": 0.2
+    },
+    {
+      "id": "marshal-post-0",
+      "kind": "marshalPost",
+      "position": [
+        -40.712,
+        0,
+        157.688
+      ],
+      "heading": -2.5061
+    },
+    {
+      "id": "marshal-0",
+      "kind": "raceMarshal",
+      "position": [
+        -37.952,
+        0,
+        153.133
+      ],
+      "heading": -2.5061
+    },
+    {
+      "id": "marshal-post-1",
+      "kind": "marshalPost",
+      "position": [
+        -66.79,
+        0,
+        120.644
+      ],
+      "heading": 1.0738
+    },
+    {
+      "id": "marshal-1",
+      "kind": "raceMarshal",
+      "position": [
+        -60.855,
+        0,
+        115.814
+      ],
+      "heading": 1.0738
+    },
+    {
+      "id": "marshal-post-2",
+      "kind": "marshalPost",
+      "position": [
+        -143.452,
+        0,
+        158.527
+      ],
+      "heading": 2.5955
+    },
+    {
+      "id": "marshal-2",
+      "kind": "raceMarshal",
+      "position": [
+        -147.06,
+        0,
+        154.092
+      ],
+      "heading": 2.5955
+    },
+    {
+      "id": "marshal-post-3",
+      "kind": "marshalPost",
+      "position": [
+        -116.736,
+        0,
+        139.464
+      ],
+      "heading": -2.1812
+    },
+    {
+      "id": "marshal-3",
+      "kind": "raceMarshal",
+      "position": [
+        -115.394,
+        0,
+        133.046
+      ],
+      "heading": -2.1812
+    },
+    {
+      "id": "corner-board-0",
+      "kind": "cornerBoard",
+      "position": [
+        -36.496,
+        0,
+        148.93
+      ],
+      "heading": -1.9757
+    },
+    {
+      "id": "corner-board-1",
+      "kind": "cornerBoard",
+      "position": [
+        -149.648,
+        0,
+        148.549
+      ],
+      "heading": 1.8925
+    },
+    {
+      "id": "corner-board-2",
+      "kind": "cornerBoard",
+      "position": [
+        -40.138,
+        0,
+        107.392
+      ],
+      "heading": -1.4463
+    },
+    {
+      "id": "corner-board-3",
+      "kind": "cornerBoard",
+      "position": [
+        -147.9,
+        0,
+        110
+      ],
+      "heading": 1.5708
+    },
+    {
+      "id": "billboard-east",
+      "kind": "billboard",
+      "position": [
+        -28,
+        0,
+        133
+      ],
+      "heading": -1.7708
+    },
+    {
+      "id": "billboard-west",
+      "kind": "billboard",
+      "position": [
+        -158,
+        0,
+        128
+      ],
+      "heading": 1.5708
     }
   ],
   "roads": [
