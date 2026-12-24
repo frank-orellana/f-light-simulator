@@ -223,7 +223,7 @@ export function hotasSvg<T extends PadInput>(
   };
 
   /** A line's text size: smaller for one long word, which cannot be wrapped. */
-  const fitted = (text: string) => Math.round(FONT * Math.min(1, (fits + 1) / text.length));
+  const fitted = (text: string) => Math.round(FONT * Math.min(1, (text.includes(' ') ? fits + 1 : fits - 1) / text.length));
 
   /** One view's labels, and how far they reach up and down; each side from the top, clear of
    *  the one above. */
