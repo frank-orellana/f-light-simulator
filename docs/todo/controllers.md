@@ -26,9 +26,11 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
             - [ ] RadioMaster Pocket over USB. Its pitch is reversed in the game's built-in setups
               (confirmed by Frank on the radio, 2026-12-24): channel 2 goes up with the stick forward.
               In the controller database it is inverted for USB in Chromium and Electron, and Bluetooth
-              in Chromium on Windows; still to invert: USB in Firefox, Bluetooth in Electron and on
-              Android (Chromium, Firefox). Then `pnpm controllers:export`, and pitch back in `known`
-              in `apps/tools/virtual-controller/src/play.ts`.
+              in Chromium on Windows. To test, each in its own browser, as they read it differently: USB in
+              Firefox, Bluetooth in Electron and on Android (Chromium, Firefox). Steps:
+              [to-test/controllers.md](to-test/controllers.md).
+            - [ ] `pnpm virtual-controller capture record` on the Pico: only run with a pretend
+              controller in the page so far, as the Pico was unplugged.
             - [ ] RadioMaster Pocket over Bluetooth.
             - [ ] HOTAS One over USB.
             - [ ] Switch Pro over Bluetooth.
@@ -129,5 +131,5 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
 
 - [ ] RadioMaster Pocket over Bluetooth on Windows (2026-12-22, audit), with the radio in hand: the
       layout for browsers has pitch turned over by hand in the local database, the desktop app's and
-      the built-in ones do not. Which is right? And neither has SB, so no flight mode switch: move it
+      the built-in ones do not. Which is right for the desktop app: to-test/controllers.md, part 4. And neither has SB, so no flight mode switch: move it
       on the controller page.

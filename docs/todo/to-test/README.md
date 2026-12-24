@@ -10,6 +10,7 @@ fix; when one fails, write it as a to-do in its area file and say so in the file
 - [platforms.md](platforms.md): PR #87, web and phones.
 - [render-tidy.md](render-tidy.md): PR #88, smoother frames and the tourer's switches.
 - [flight.md](flight.md): PR #89, wind, easy-level rates and speed hold, helicopter spool-up.
+- [controllers.md](controllers.md): the RadioMaster Pocket's pitch in four browsers, for Frank with the radio.
 - [scenery.md](scenery.md): PR #90, High and Ultra looks, FPV goggles.
 
 Files for pull requests not merged yet are missing here until they are.
