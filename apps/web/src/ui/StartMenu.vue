@@ -924,10 +924,10 @@ defineExpose({ navigate, confirm, goBack });
             </span>
           </button>
         </template>
-        <p class="credits"><template v-for="c in credits" :key="c">{{ c }}<br></template><MapDataCredit v-if="PLACES_BASE_URL" full /></p>
+        <p class="credits"><template v-for="c in credits" :key="c">{{ c }}<br></template><MapDataCredit :full="!!PLACES_BASE_URL" /></p>
       </div>
     </div>
-    <p v-if="screen === 'mode' && PLACES_BASE_URL" class="credits first wide"><MapDataCredit /></p>
+    <p v-if="screen === 'mode'" class="credits first wide"><MapDataCredit /></p>
   </div>
 </template>
 

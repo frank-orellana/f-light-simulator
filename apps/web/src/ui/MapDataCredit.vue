@@ -1,7 +1,8 @@
 <script setup lang="ts">
-// The credit for the streamed scenery's data, with the way to each licence. OpenStreetMap's has to
-// show without being asked for, so it is on the start menu's first screen; full: every source, for
-// the list of maps (todo/geodata.md). The same names go beside the files (geodata osmLicence.ts).
+// The credit for the scenery's data (the places' own streets and trees, and what is streamed), with
+// the way to each licence. OpenStreetMap's has to show without being asked for, so it is on the start
+// menu's first screen; full: every source, for the list of maps (todo/geodata.md). The same names go
+// beside the files (geodata osmLicence.ts).
 import { t } from '../i18n';
 
 defineProps<{ full?: boolean }>();
