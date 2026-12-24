@@ -53,7 +53,6 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       - [ ] The Xbox drawing of the controller app (`gamepadSvg.ts`) in the game: in the guided
             calibration or elsewhere in the setup, clear of the virtual sticks being set up
             (Frank, 2026-12-22).
-      - [ ] The controller setup made smaller, to see more options at once (Frank, 2026-12-22).
       - [ ] Upload an image for each controller.
       - [ ] Show known issues to players. The setup already lists the open ones for the
         controller, browser and system (`openIssues`), but only those marked shipped reach the

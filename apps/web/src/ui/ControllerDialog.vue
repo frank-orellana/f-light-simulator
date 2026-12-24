@@ -307,7 +307,7 @@ onBeforeUnmount(() => removeEventListener('keydown', onKey));
           </div>
         </Live>
           <div v-if="!guided && usesStickMode(type) && (bound.roll || bound.pitch || bound.yaw)" class="centre">
-            <button @click="centreHere">{{ t.setupScreen.centre }}</button><span class="muted">{{ t.setupScreen.centreNote }}</span>
+            <button :title="t.setupScreen.centreNote" @click="centreHere">{{ t.setupScreen.centre }}</button><span class="muted">{{ t.setupScreen.centreNote }}</span>
           </div>
         </section>
 
@@ -322,7 +322,7 @@ onBeforeUnmount(() => removeEventListener('keydown', onKey));
             <template v-if="tab === 'controls'">
               <!-- One note in every browser: only its second line says how this setup compares. -->
               <div v-if="usual && !empty" class="note" role="note">
-                <span><b>{{ t.knownController.usual(usual.name) }}</b><br>
+                <span><b>{{ t.knownController.usual(usual.name) }}</b>{{ ' ' }}
                   <span class="muted">{{ usualText }}</span></span>
                 <button v-if="usualDiffers" @click="loadUsual">{{ t.knownController.load }}</button>
               </div>
@@ -405,24 +405,24 @@ onBeforeUnmount(() => removeEventListener('keydown', onKey));
 /* Full screen, as docs/design/source/Controller.dc.html: live view left (above on portrait),
    Controls, Setup and Raw tabs right, Save and Cancel always visible. */
 .cs {
-  position: fixed; inset: 0; z-index: 10; container-type: size; overflow: hidden;
+  position: fixed; inset: 0; z-index: 10; container: setup / size; overflow: hidden;
   background: #0d141c; color: #eef3f7; font: 14px/1.4 system-ui, sans-serif;
 }
 .app {
-  height: 100%; display: flex; flex-direction: column; max-width: 1500px; margin: 0 auto;
+  height: 100%; display: flex; flex-direction: column; max-width: 1800px; margin: 0 auto;
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   box-sizing: border-box;
 }
 .cs :deep(button), .cs :deep(select), .cs :deep(input[type=text]) {
   font: inherit; color: #eef3f7; background: #17222e; border: 1px solid #2c3d4e; border-radius: 8px;
-  min-height: 40px; padding: 0 12px; box-sizing: border-box; min-width: 0; cursor: pointer;
+  min-height: 32px; padding: 0 10px; box-sizing: border-box; min-width: 0; cursor: pointer;
 }
 .cs :deep(input[type=text]) { cursor: text; }
 .cs :deep(button:disabled) { opacity: .4; cursor: default; }
 .cs :deep(button:focus-visible), .cs :deep(select:focus-visible), .cs :deep(input:focus-visible) { outline: 3px solid #ff8a3d; outline-offset: 2px; }
-h1 { margin: 0; font-size: 22px; line-height: 1.1; }
+h1 { margin: 0; font-size: 18px; line-height: 1.1; }
 .muted { color: #a9bac9; font-size: 12px; }
-.hd, .ft { display: flex; align-items: center; gap: 10px; padding: 8px 14px; }
+.hd, .ft { display: flex; align-items: center; gap: 10px; padding: 5px 12px; }
 .hd { border-bottom: 1px solid #223140; }
 .ft { border-top: 1px solid #223140; }
 .back { font-size: 20px; }
@@ -440,30 +440,36 @@ h1 { margin: 0; font-size: 22px; line-height: 1.1; }
 .primary { background: #ff8a3d !important; border-color: #ff8a3d !important; color: #1a0d02 !important; font-weight: 600; padding: 0 24px !important; }
 .status { flex: 1; }
 .narrow { display: none; }
-.body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); }
+.body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, .7fr) minmax(0, 1.3fr); }
 .left { container-type: size; min-height: 0; display: flex; flex-direction: column; gap: 8px; padding: 12px; }
 .sticks { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; --pad: min(40cqw, 52cqh, 240px); }
 .centre { display: flex; align-items: center; justify-content: center; gap: 10px; }
 .aux { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; max-height: 30cqh; overflow: auto; }
 .aux div { display: flex; align-items: center; gap: 6px; padding: 3px 8px; border-radius: 8px; background: #17222e; border: 1px solid #2c3d4e; font-size: 12px; text-align: center; line-height: 1.25; }
 .right { min-height: 0; display: flex; flex-direction: column; background: #111b25; }
-.tabs { display: flex; gap: 6px; padding: 10px 12px; }
+.tabs { display: flex; gap: 6px; padding: 6px 12px; }
 .tabs button { flex: 1; font-weight: 600; }
 .tabs .on { background: #eef3f7; color: #0d141c; }
 .scroll { flex: 1; min-height: 0; overflow: auto; padding: 0 12px 12px; }
-/* The controls list: two columns on wide screens, so it fits without scrolling. */
+/* The controls list: in columns where there is width, to see most of it at once. */
 .list { display: grid; grid-template-columns: minmax(0, 1fr); column-gap: 20px; align-content: start; }
-@container (min-width: 1100px) { .list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.note { margin: 0 0 8px; padding: 10px 12px; border-radius: 10px; border: 1px solid #2c3d4e; background: #17222e; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+@container (min-width: 800px) { .list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@container (min-width: 1500px) { .list { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.note { margin: 0 0 4px; padding: 6px 10px; border-radius: 10px; border: 1px solid #2c3d4e; background: #17222e; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .note > span { flex: 1 1 200px; }
 .field { display: grid; gap: 4px; margin-top: 10px; }
 .scroll p { margin: 4px 0 0; }
 .warn { color: #ff8a3d; }
 .warn-note .issue { display: block; margin-top: 2px; }
 .row-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-@container (orientation: portrait) {
+/* setup: this whole screen, for what is inside .left too, which is a container itself. */
+@container setup (orientation: portrait) {
   .body { display: flex; flex-direction: column; }
-  .left { flex: none; height: 34%; padding: 8px; }
+  /* The sticks alone, with their button beside them: the list below says what the rest reads. */
+  .left { flex: none; height: clamp(120px, 20%, 260px); padding: 4px 8px; flex-direction: row; align-items: center; }
+  .left .sticks { --pad: min(26cqw, 100cqh - 46px, 200px); }
+  .left .aux, .left .centre .muted { display: none; }
+  .left .centre { flex: 0 1 120px; }
   .right { flex: 1; }
 }
 @container (max-width: 500px) or ((orientation: landscape) and (max-height: 500px)) {
@@ -476,6 +482,7 @@ h1 { margin: 0; font-size: 22px; line-height: 1.1; }
   .scroll { padding: 0 8px 8px; }
   .sub { display: none; }
 }
+@container setup (max-height: 420px) { .left .centre .muted { display: none; } }
 @container (max-width: 420px) or (max-height: 420px) {
   .wide { display: none; }
   .narrow { display: inline; }
@@ -491,5 +498,4 @@ h1 { margin: 0; font-size: 22px; line-height: 1.1; }
   .note { padding: 5px 8px; margin-bottom: 4px; gap: 4px; }
   .tabs button { min-height: 28px; }
 }
-@container (orientation: portrait) and (max-width: 420px) { .left { height: 27%; } }
 </style>

@@ -204,7 +204,7 @@ function invert(name: AuxName) {
         :asking="assigning !== name ? undefined : half || extra?.kind === 'otherWay' ? -1 : 1" :found="!!candidate" :other-found="!!half || extra?.kind === 'otherWay'" /></Live><div>
         <b>{{ t.auxControls[name] }}</b>
         <span v-if="mapping[name]" class="value"><Live>{{ shown(name) }}</Live></span>
-        <div class="muted">{{ mapping[name] ? inputLabel(mapping[name]!, axes) : t.notAssigned }}</div>
+        <div v-if="mapping[name]" class="muted">{{ inputLabel(mapping[name]!, axes) }}</div>
       </div></div>
       <div class="acts">
         <button class="q" :aria-label="t.setupScreen.help(t.auxControls[name])" @click="help = name">?</button>
@@ -246,5 +246,5 @@ function invert(name: AuxName) {
 
 <style scoped src="./setupRows.css"></style>
 <style scoped>
-@container (max-width: 340px) { .inline-demo { display: none; } }
+@container (max-width: 340px) or (max-height: 420px) { .inline-demo { display: none; } }
 </style>
