@@ -35,6 +35,8 @@ import CopyDialog from './CopyDialog.vue';
 import LayoutFor from './LayoutFor.vue';
 import DrawingEditor from './DrawingEditor.vue';
 import { gamepadSvg } from '@f-light/core/controllers/gamepadSvg';
+import { hotasParts, isHotasOne } from '@f-light/core/controllers/hotasParts';
+import { hotasSvg } from '@f-light/core/controllers/hotasSvg';
 import { remoteHandOf, remoteSvg } from './remoteSvg';
 import Modal from './Modal.vue';
 import IssueDialog from './IssueDialog.vue';
@@ -294,6 +296,8 @@ const remoteHand = computed(() => (model.value ? remoteHandOf(model.value.id, in
 /** An Xbox-style pad is drawn as one (gamepadSvg.ts). */
 const parts = computed(() => gamepadParts(props.db, props.modelId));
 const xboxParts = computed(() => (isXboxStyle(props.db, props.modelId) ? parts.value : null));
+/** The T.Flight HOTAS One is drawn as one (hotasSvg.ts). */
+const hotas = computed(() => (isHotasOne(props.db, props.modelId) ? hotasParts(props.db, props.modelId) : null));
 const actionsText = (i: KnownInput) => i.actions.map((a) => actionText(i, a, parts.value.get(i.id))).join(', ');
 const svg = computed(() => {
   if (!model.value) return '';
@@ -305,6 +309,10 @@ const svg = computed(() => {
   if (xboxParts.value) {
     return gamepadSvg(inputs.value, xboxParts.value, actionsText,
       { highlight, selected: selected.value, live: liveValues.value });
+  }
+  if (hotas.value) {
+    return hotasSvg(inputs.value, hotas.value, actionsText,
+      { highlight, selected: selected.value, live: liveValues.value, titles: ux.hotasViews });
   }
   return controllerSvg(model.value.type, inputs.value, { highlight, selected: selected.value, live: liveValues.value, style: false });
 });
@@ -732,7 +740,7 @@ const padsFor = (l: KnownLayout) => props.pads.filter((p) => isForHere(scoreLayo
         <div class="panel">
           <div class="panel-head">
             <h3>{{ ux.drawingTitle }}</h3>
-            <button v-if="!remoteHand && !xboxParts" type="button" class="sm" :disabled="!inputs.length" :title="tr.tips.editDrawing" @click="editingDrawing = true">✎ {{ ux.editDrawing }}</button>
+            <button v-if="!remoteHand && !xboxParts && !hotas" type="button" class="sm" :disabled="!inputs.length" :title="tr.tips.editDrawing" @click="editingDrawing = true">✎ {{ ux.editDrawing }}</button>
           </div>
           <div class="panel-body">
             <div class="drawing" :title="tr.tips.drawing" @click="pickOnDrawing" v-html="svg" />

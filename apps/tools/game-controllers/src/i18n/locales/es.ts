@@ -273,6 +273,7 @@ export const es: typeof en = {
       disagrees: (layout: string, inputs: string) => `No coincide con la distribución de ${layout}: ${inputs}. Una de las dos probablemente está mal.`,
       disagreesTip: 'Es el mismo control con la misma conexión, así que los navegadores de un sistema suelen leerlo igual. Pulsa Grabar en cada uno para saber cuál es la correcta.',
       drawingTitle: 'Dibujo',
+      hotasViews: { throttleThumb: 'Acelerador, lado del pulgar', stickRear: 'Palanca, desde atrás', throttleFront: 'Acelerador, de frente', stickSide: 'Palanca, lado izquierdo' },
       editDrawing: 'Editar dibujo',
       drawingEditor: 'Editar el dibujo',
       drawingEditorHelp: 'Arrastra cada entrada a donde está en el mando. Las flechas mueven la elegida, con Mayús de 10 en 10. Suéltala bajo la línea para quitarla del dibujo.',

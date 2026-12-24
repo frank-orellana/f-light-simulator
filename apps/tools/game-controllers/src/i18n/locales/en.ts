@@ -271,6 +271,7 @@ export const en = {
       disagrees: (layout: string, inputs: string) => `Not the same as the layout for ${layout}: ${inputs}. One of them is probably wrong.`,
       disagreesTip: 'It is the same controller on the same connection, so browsers on one system usually read it alike. Press Record in each of them to find out which is right.',
       drawingTitle: 'Drawing',
+      hotasViews: { throttleThumb: 'Throttle, thumb side', stickRear: 'Stick, from behind', throttleFront: 'Throttle, front', stickSide: 'Stick, left side' },
       editDrawing: 'Edit drawing',
       drawingEditor: 'Edit the drawing',
       drawingEditorHelp: 'Drag each input to where it is on the controller. Arrow keys nudge the one picked, Shift moves it by 10. Drop one under the line to take it off the drawing.',
