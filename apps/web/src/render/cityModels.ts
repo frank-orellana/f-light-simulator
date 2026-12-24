@@ -47,10 +47,13 @@ export function cityMeshes(
     const at = Math.min(PARTS - 1, Math.floor(b.v * PARTS)) * PARTS + Math.min(PARTS - 1, Math.floor(b.u * PARTS));
     parts[at].buildings.push({ b, x, z, ground: b.sea ? sea : heightAt(x, z) });
   }
-  const sky: { meshes?: readonly Mesh[]; key: object } = { key: {} };
-  function buildSky() {
-    if (gone || sky.meshes) return;
-    const x = (rect.x0 + rect.x1) / 2, z = (rect.z0 + rect.z1) / 2, data = meshData(parts.flatMap((p) => p.buildings).filter(({ b }) => isLandmark(b)), x, z, KINDS.far.faces, foundation);
+  /** long: how long its buildings are at least, unless tall. */
+  const sky: { meshes?: readonly Mesh[]; long?: number; key: object } = { key: {} };
+  function buildSky(long: number) {
+    if (gone || sky.long === long) return;
+    for (const m of sky.meshes ?? []) m.dispose(false, false);
+    sky.long = long;
+    const x = (rect.x0 + rect.x1) / 2, z = (rect.z0 + rect.z1) / 2, data = meshData(parts.flatMap((p) => p.buildings).filter(({ b }) => isLandmark(b, long)), x, z, KINDS.far.faces, foundation);
     sky.meshes = data ? [wallMesh(`worldCitySky@${name}`, scene, material, x, z, data)] : [];
     sky.meshes.forEach(changed);
     wanted();
@@ -65,11 +68,11 @@ export function cityMeshes(
     wanted();
   }
   return {
-    /** The buildings themselves within `itself` (m) of the eye and what stands for them beyond; the small parts only within `detail`; past `reach` the skyline. */
-    show(x: number, z: number, { reach, itself, detail }: { reach: number; itself: number; detail: number }) {
+    /** The buildings themselves within `itself` (m) of the eye and what stands for them beyond; the small parts only within `detail`; past `reach` the skyline, of what is tall or `long` (m). */
+    show(x: number, z: number, { reach, itself, detail, long }: { reach: number; itself: number; detail: number; long: number }) {
       wanted = () => {
         const away = Math.hypot(Math.max(0, rect.x0 - x, x - rect.x1), Math.max(0, rect.z0 - z, z - rect.z1)), far = away > reach;
-        if (far && !sky.meshes) builds.add(sky.key, buildSky);
+        if (far && sky.long !== long) builds.add(sky.key, () => buildSky(long));
         for (const m of sky.meshes ?? []) m.setEnabled(far);
         if (far) {
           if (sky.meshes) for (const part of parts) for (const kind of ['near', 'small', 'far'] as const) on(part, kind, false);
@@ -104,13 +107,13 @@ export function cityMeshes(
   };
 }
 
-/** Whether a building shows from kilometres away: tall, or as long as a terminal. */
-function isLandmark(b: CityBuilding) {
+/** Whether a building shows from kilometres away: tall, or this long (m), as a terminal is. */
+function isLandmark(b: CityBuilding, long: number) {
   if (b.tall > 60) return true;
   if (b.sea) return false;
   let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
   for (let i = 0; i < b.points.length; i += 3) { x0 = Math.min(x0, b.points[i]); x1 = Math.max(x1, b.points[i]); z0 = Math.min(z0, b.points[i + 2]); z1 = Math.max(z1, b.points[i + 2]); }
-  return Math.max(x1 - x0, z1 - z0) > 110 && b.tall > 8;
+  return Math.max(x1 - x0, z1 - z0) > long && b.tall > 8;
 }
 
 function meshData(list: readonly Placed[], x0: number, z0: number, range: Range, foundation: number) {

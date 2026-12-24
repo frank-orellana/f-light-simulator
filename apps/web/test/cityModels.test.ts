@@ -23,7 +23,7 @@ const building: CityBuilding = {
 const scene = new Scene(new NullEngine()), rect = { x0: 1000, z0: 2000, x1: 2800, z1: 3800 };
 const builds = createBuildQueue(), built: Mesh[] = [];
 const make = () => cityMeshes({ cover: emptyCover(), buildings: [building] }, rect, 't', scene, new StandardMaterial('m', scene), 1.5, () => 7, -6, builds, (m) => built.push(m));
-const city = make(), reach = { reach: 5000, itself: 1000, detail: 300 };
+const city = make(), reach = { reach: 5000, itself: 1000, detail: 300, long: 110 };
 /** A run stops after its share of a frame: as many as there can be jobs. */
 const runAll = () => { for (let i = 0; i < 9; i++) builds.run(); };
 /** What shows from x once all that is asked for is built. */
@@ -79,6 +79,10 @@ test('beyond its reach only what is large, all of a tile in one', () => {
   other.show(4000, 2200, reach);
   runAll();
   assert.deepEqual(built.slice(from).filter((m) => m.isEnabled()).map((m) => m.name), ['worldCityFar@sky/0']);
+  // Another graphics preset asks for others: built again, those of before gone.
+  other.show(9000, 2200, { ...reach, long: 5 });
+  runAll();
+  assert.deepEqual(built.slice(from).filter((m) => !m.isDisposed() && m.isEnabled()).map((m) => [m.name, m.getTotalIndices()]), [['worldCitySky@sky', 12]]);
   other.dispose();
 });
 
