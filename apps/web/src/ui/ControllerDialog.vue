@@ -118,7 +118,7 @@ const issues = computed(() => openIssues(knownDb.value, knownModel.value?.id ?? 
 const advice = computed(() => browserAdvice(knownModel.value?.id ?? null, props.deviceKey));
 /** An Xbox-style controller's parts by raw channel, to draw it; null for any other. */
 const xboxParts = computed(() => {
-  const known = selectedKnown.value?.match;
+  const known = selectedKnown.value?.template ? undefined : selectedKnown.value?.match;
   const xbox = known ? isXboxStyle(knownDb.value, known.model.id) : props.info.vendorId === '045e' || /xbox|xinput/i.test(props.deviceId);
   if (type.value !== 'gamepad' || !xbox) return null;
   const standard = navigator.getGamepads()[props.index]?.mapping === 'standard';
@@ -153,7 +153,7 @@ const usual = computed(() => {
   if (!k?.profile.mapping) return null;
   // A radio or gamepad follows the pilot's mode; a flight stick keeps its axes (knownSetup).
   const m = inMode(copyMapping(k.profile.mapping), k.profile.mode ?? DEFAULT_STICK_MODE, mode.value, k.profile.type);
-  return { name: knownModelName(k.match), type: k.profile.type, mapping: m };
+  return { name: k.template ? t.controllerKinds.gamepad : knownModelName(k.match), type: k.profile.type, mapping: m };
 });
 /** The mapping as text whatever order its controls were set in. The sticks' own centre is left out:
  *  it is this unit's (centreHere), not another setup. */

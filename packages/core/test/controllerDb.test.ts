@@ -101,6 +101,27 @@ test('the game ships the Xbox-style setup: an "xinput" pad in Firefox flies at o
   assert.ok(!chrome || chrome.match.quality !== 'exact', 'another browser is not an exact match');
 });
 
+test('any gamepad in the standard layout flies at once, under its own name; what is not one gets no setup', async () => {
+  const { knownSetup } = await import('../src/controllers/defaults.ts');
+  const edge = systemFromUserAgent(EDGE_WIN);
+  const seen = (key: string, id: string, more: Partial<PadSeen> = {}) =>
+    knownSetup(SHIPPED_DB, { key, id, standard: true, axes: 4, buttons: 17, ...more }, edge, 2);
+  const xinput = knownSetup(SHIPPED_DB, { key: 'xinput', id: 'xinput', standard: true, axes: 4, buttons: 17 }, systemFromUserAgent(FIREFOX_WIN), 2)!;
+  const dual = seen('054c:0ce6', 'DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)', { buttons: 18 })!;
+  assert.equal(dual.template, true);
+  assert.equal(dual.flies, true);
+  assert.deepEqual(dual.profile, xinput.profile, 'the Xbox-style controls');
+  assert.equal(dual.match.model.id, '', 'no other model\'s issues or name');
+  assert.ok(dual.names.has(0) && !dual.names.has(4), 'the sticks have a name, but none is told its button is A');
+  const xbox = seen('045e:0b13', 'Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)')!;
+  assert.equal(xbox.names.size, 20, 'an Xbox controller has the Xbox names');
+  assert.ok(!xinput.template, 'a model the database knows keeps its own');
+  assert.equal(seen('054c:0ce6', 'DualSense', { standard: false }), null, 'another order of inputs');
+  assert.equal(seen('054c:0ce6', 'DualSense', { buttons: 10 }), null, 'too few buttons');
+  assert.equal(seen('057e:2006', 'Joy-Con (L) (STANDARD GAMEPAD Vendor: 057e Product: 2006)'), null, 'one stick');
+  assert.equal(seen('046d:c262', 'G920 Driving Force Racing Wheel (STANDARD GAMEPAD Vendor: 046d Product: c262)'), null, 'a wheel');
+});
+
 test('validation refuses owner statuses from the seed, tested without who, and broken references', () => {
   const db = clone(SEED_DB);
   db.inputs[0].status = 'tested';

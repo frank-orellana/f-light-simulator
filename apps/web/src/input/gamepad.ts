@@ -71,7 +71,7 @@ export function useGamepad(
   const mappingOf = (p: ConnectedPad) => mappingInMode(configOf(p), profile.value.stickMode);
   const nameOf = (p: ConnectedPad) => {
     const known = knownOf(p);
-    return configOf(p)?.name ?? (known ? knownModelName(known.match) : defaultControllerName(p.info, p.key, p.index, configOf(p)?.type));
+    return configOf(p)?.name ?? (known && !known.template ? knownModelName(known.match) : defaultControllerName(p.info, p.key, p.index, configOf(p)?.type));
   };
 
   /** The selected controller's saved config for its model, if any. */

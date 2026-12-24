@@ -201,9 +201,10 @@ from, best first:
 3. **Community defaults** (planned): from `controller_saved` telemetry, once enough installs
    agree for the same key, browser and OS. The server serves them; built-in profiles are the
    seed and the fallback offline.
-4. **Type template** (planned): for a standard-mapping gamepad, the W3C layout gives a full
-   guess (sticks by stick mode, triggers, d-pad, buttons for reset and view). For other types,
-   a template only fills what the counts make likely, and the rest goes to calibration.
+4. **Type template:** a gamepad the browser lays out as its standard one flies at once with the shipped
+   Xbox-style layout's controls (`standardMatch` in `controllers/defaults.ts`), under its own name; the prompt
+   asks to check them. Not a lone Joy-Con, nor a wheel or stick. For other types (planned), a template
+   only fills what the counts make likely, and the rest goes to calibration.
 5. **Nothing:** guided calibration from scratch.
 
 A guess is data, not code: a `Mapping` plus the type, keyed like a saved setup. That keeps the

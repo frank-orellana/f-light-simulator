@@ -5,8 +5,6 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
 - [ ] Controllers (setup, guided calibration for every type, dead zone, switches, built-in
       setups, rigs and suggestions): the known-controller database and maker-name labels are
       built (DONE.md); see docs/CONTROLLERS.md, Gaps for remaining work.
-      - [ ] Xbox and other standard gamepads fly at once, with nothing to set up: a default setup
-        from the browser's standard layout (docs/CONTROLLERS.md, "Type template").
       - [ ] In VR too: power that stays on a remote's stick (`vrStickThrottle` gives half when let go), with `KeptPower`
         (full-size airplanes only).
       - [ ] The controller setup tested with a pretend gamepad: its d-pad as buttons and as a hat
@@ -91,7 +89,7 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       - [ ] Remaining gaps from CONTROLLERS.md, Gaps (check each against the code first):
             - [ ] Lever stops on a button.
             - [ ] Built-in profiles (`PRODUCTS` only names models).
-            - [ ] Type templates.
+            - [ ] Type templates for flight sticks, yokes and wheels (gamepads have one).
             - [ ] Community defaults.
             - [ ] Look up a guessed setup by browser and OS (`ControllerProfile.madeOn` is
               already recorded).

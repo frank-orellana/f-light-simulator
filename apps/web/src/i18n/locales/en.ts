@@ -1419,6 +1419,7 @@ export const en = {
   knownController: {
     exact: (name: string) => `${name} is set up with its usual controls. Check them before you fly?`,
     close: (name: string) => `${name} is set up with controls made for another browser or system. Check them before you fly?`,
+    standard: (name: string) => `${name} is set up with the usual controls of a gamepad. Check them before you fly?`,
     guess: (name: string) => `This looks like a ${name}, but it reads differently here. Set it up, starting from its usual controls?`,
     check: 'Check the controls',
     keep: 'Looks right',

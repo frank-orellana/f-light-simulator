@@ -212,6 +212,7 @@ const suggestCalibration = computed(() =>
 const knownPrompt = computed(() => {
   const k = padKnown.value;
   if (!k) return t.newController(padName.value);
+  if (k.template) return t.knownController.standard(padName.value);
   const name = knownModelName(k.match);
   return k.flies ? (k.match.reasons.some((r) => r.startsWith('-')) ? t.knownController.close : t.knownController.exact)(name)
     : t.knownController.guess(name);

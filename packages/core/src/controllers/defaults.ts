@@ -1,9 +1,11 @@
 // What the game does with the database when a controller connects (docs/CONTROLLER_DB.md,
 // "At runtime"): the best shipped layout for it becomes a setup to fly with at once and check,
 // or, when it is only a guess, a setup to start the calibration from.
+import { describeController } from '../controllerInfo.ts';
 import { CONTROL_NAMES, type Mapping, type StickMode } from '../input.ts';
 import { usesStickMode, withDeadZones, type ControllerProfile } from '../profile.ts';
-import { ACTION_MODE, type ControllerDb, type KnownIssue } from './db.ts';
+import { ACTION_MODE, modelOfLayout, type ControllerDb, type KnownIssue } from './db.ts';
+import { gamepadParts, isXboxStyle, type GamepadPart } from './gamepadParts.ts';
 import { bestLayout, channelNames, issuesFor, mappingFromLayout, type LayoutMatchResult, type PadSeen } from './match.ts';
 import type { SystemInfo } from './system.ts';
 
@@ -16,19 +18,48 @@ export interface KnownSetup {
   flies: boolean;
   /** The maker's name for each raw channel. */
   names: Map<number, string>;
+  /** Not this model's own: the usual controls of any gamepad the browser lays out as its standard one. */
+  template?: boolean;
+}
+
+/** A lone Joy-Con: laid out as a standard gamepad, but with one stick. */
+const ONE_STICK = ['057e:2006', '057e:2007'];
+/** The parts with one name on every maker's gamepad, not a letter or a shape of its own. */
+const SAME_NAME: readonly (GamepadPart | undefined)[] = ['left-x', 'left-y', 'right-x', 'right-y', 'up', 'down', 'left', 'right'];
+
+/** For a gamepad the database does not know, in the browser's standard layout (the same inputs in the
+ *  same places, whoever made it): the shipped Xbox-style layout in that order. Null for any other. */
+function standardMatch(db: ControllerDb, pad: PadSeen): LayoutMatchResult | null {
+  if (!pad.standard || pad.axes !== 4 || pad.buttons < 16 || ONE_STICK.includes(pad.key)) return null;
+  const { type } = describeController({ id: pad.id, index: 0, mapping: 'standard', axes: pad.axes, buttons: pad.buttons });
+  if (type !== 'gamepad') return null; // a wheel or a stick made to look like one
+  for (const layout of db.layouts) {
+    if (layout.status !== 'shipped' || !layout.match.standard || layout.match.axes !== 4) continue;
+    const model = modelOfLayout(db, layout);
+    if (!model || !isXboxStyle(db, model.id)) continue;
+    // Not that model: its issues and its name are not this one's.
+    return { layout, model: { ...model, id: '', name: '' }, quality: 'close', score: 0, reasons: ['standard'] };
+  }
+  return null;
 }
 
 /** The known setup for a controller here, from shipped layouts only; null if none fits. */
 export function knownSetup(db: ControllerDb, pad: PadSeen, sys: SystemInfo, mode: StickMode): KnownSetup | null {
-  const match = bestLayout(db, pad, sys, true);
+  const own = bestLayout(db, pad, sys, true);
+  const template = !own || own.quality === 'guess' ? standardMatch(db, pad) : null;
+  const match = template ?? own;
   if (!match) return null;
   // Two sticks follow the pilot's mode; a flight stick, yoke or wheel keeps its axes.
   const twoSticks = usesStickMode(match.model.type);
   const mapping = withDeadZones(mappingFromLayout(db, match.layout, twoSticks ? mode : ACTION_MODE), match.model.type);
   const names = channelNames(db, match.layout);
+  if (template && !/^045e:|xbox|xinput/i.test(`${pad.key} ${pad.id}`)) {
+    const parts = gamepadParts(db, modelOfLayout(db, template.layout)!.id);
+    for (const c of template.layout.channels) if (!SAME_NAME.includes(parts.get(c.input))) names.delete(c.channel);
+  }
   if (!Object.keys(mapping).length) return null;
   return {
-    match, names, flies: match.quality !== 'guess',
+    match, names, ...(template && { template: true }), flies: match.quality !== 'guess',
     profile: { type: match.model.type, mapping, mode },
   };
 }
