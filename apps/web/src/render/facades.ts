@@ -79,8 +79,14 @@ export function facadeOf(b: { kind: 'house' | 'building' | 'hangar'; tall: numbe
 export const wallColour = (facade: Facade, chance: number): Colour => COLOURS[facade][Math.floor(chance * COLOURS[facade].length)];
 
 const looks = FACADES.map((f) => LOOKS[f]);
-const table = (name: string, row: (l: Look) => readonly number[]) =>
-  `const vec4 ${name}[${looks.length}] = vec4[](${looks.map((l) => `vec4(${row(l).map((v) => v.toFixed(4)).join(', ')})`).join(', ')});`;
+/**
+ * A kind's row of numbers, by comparing. Not from a `const` table: Windows browsers fill that again for
+ * every pixel, which took an HP Pavilion (AMD) from 58 to 25 frames a second over Boston.
+ */
+const lookup = (name: string, row: (l: Look) => readonly number[]) => {
+  const rows = looks.map((l) => `return vec4(${row(l).map((v) => v.toFixed(4)).join(', ')});`);
+  return `vec4 ${name}(int kind) {\n${rows.map((r, i) => (i < rows.length - 1 ? `  if (kind == ${i}) ${r}` : `  ${r}`)).join('\n')}\n}`;
+};
 
 class Walls extends MaterialPluginBase {
   constructor(material: Material) {
@@ -103,9 +109,9 @@ class Walls extends MaterialPluginBase {
     return {
       CUSTOM_FRAGMENT_DEFINITIONS: `
 varying highp vec4 vWallAt;
-${table('wallSizes', (l) => [l.floor, l.bay, l.margin, l.mirror])}
-${table('wallWindows', (l) => l.window)}
-${table('wallFinish', (l) => [l.frame, l.light, l.course, l.joint])}
+${lookup('wallSize', (l) => [l.floor, l.bay, l.margin, l.mirror])}
+${lookup('wallWindow', (l) => l.window)}
+${lookup('wallFinish', (l) => [l.frame, l.light, l.course, l.joint])}
 /** How much of a pixel w wide at x lies between a and b of each whole 1; as pixels near that 1, the average. */
 float band(float x, float a, float b, float w) {
   w = max(w, 1e-4);
@@ -123,8 +129,9 @@ float wallMirror = 0.0;
   vec2 at = vWallAt.xy * ${WALL_UNIT.toFixed(3)};
   vec2 pixel = 1.3 * fwidth(at) + 1e-5;
   if (kind > 0 && vColor.a > 0.5) {
-    vec4 size = wallSizes[kind], win = wallWindows[kind], finish = wallFinish[kind];
-    float room = vWallAt.z * ${WALL_UNIT.toFixed(3)} - 2.0 * size.z;
+    vec4 size = wallSize(kind), win = wallWindow(kind), finish = wallFinish(kind);
+    // Whole again: a hair off between corners, neighbouring pixels counted different windows on one wall.
+    float room = floor(vWallAt.z + 0.5) * ${WALL_UNIT.toFixed(3)} - 2.0 * size.z;
     vec2 count = vec2(max(1.0, floor(room / size.y + 0.3)), max(1.0, floor(tall / size.x + 0.3)));
     vec2 each = vec2(max(room, 0.5) / count.x, tall / count.y);
     vec2 p = vec2(at.x - size.z, at.y) / each, w = pixel / each;
