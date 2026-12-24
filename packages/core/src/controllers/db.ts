@@ -125,6 +125,10 @@ export interface LayoutMatch {
   platform?: Platform;
 }
 
+/** One move of a control, as a person is asked for it. Switches: up is away from the pilot. */
+export const MOVES = ['right', 'left', 'forward', 'back', 'up', 'middle', 'down', 'clockwise', 'anticlockwise', 'press', 'pull'] as const;
+export type Move = typeof MOVES[number];
+
 /** Which raw channel an input reads on (readRaw order: axes first, then buttons). */
 export interface ChannelFact extends Omit<Fact, 'editedBy' | 'updatedAt'> {
   input: string; // KnownInput id
@@ -134,6 +138,8 @@ export interface ChannelFact extends Omit<Fact, 'editedBy' | 'updatedAt'> {
    *  as a higher value. */
   sign?: 1 | -1;
   rest?: number; // as seen, e.g. -1 for a throttle stick or a trigger on an axis
+  /** What each move read when it was recorded (record.ts): how its sign is known. */
+  reads?: Partial<Record<Move, number>>;
 }
 
 /** How one connection reads in one browser, OS and platform. */
@@ -293,9 +299,12 @@ function validMatch(m: unknown): boolean {
     && optOneOf(PLATFORMS)(m.platform);
 }
 
+const validReads: Check = (v) => v === undefined
+  || (isObj(v) && Object.entries(v).every(([move, read]) => oneOf(MOVES)(move) && read !== undefined && optNum(read)));
+
 function validChannel(c: unknown, opts: ValidateOptions): boolean {
   return isObj(c) && isId(c.input) && Number.isInteger(c.channel) && (c.channel as number) >= 0 && (c.channel as number) < 320
-    && optOneOf(['x', 'y'])(c.hat) && optOneOf([1, -1])(c.sign) && optNum(c.rest) && validMeta(c, opts) === null;
+    && optOneOf(['x', 'y'])(c.hat) && optOneOf([1, -1])(c.sign) && optNum(c.rest) && validReads(c.reads) && validMeta(c, opts) === null;
 }
 
 export function validateLayout(v: unknown, opts: ValidateOptions = {}): Result<KnownLayout> {
@@ -308,7 +317,7 @@ export function validateLayout(v: unknown, opts: ValidateOptions = {}): Result<K
   if (meta) return fail(`layout.${meta}`);
   const out = pick<KnownLayout>(v, ['id', 'connectionId', 'match', 'notes', ...META]);
   out.match = pick(v.match as Record<string, unknown>, ['key', 'ids', 'standard', 'axes', 'buttons', 'browser', 'minVersion', 'maxVersion', 'os', 'platform']);
-  out.channels = (v.channels as Record<string, unknown>[]).map((c) => pick(c, ['input', 'channel', 'hat', 'sign', 'rest', 'status', 'sources', 'tested']));
+  out.channels = (v.channels as Record<string, unknown>[]).map((c) => pick(c, ['input', 'channel', 'hat', 'sign', 'rest', 'reads', 'status', 'sources', 'tested']));
   return { ok: true, value: out };
 }
 
