@@ -46,12 +46,13 @@ const orientation = screen.orientation as (ScreenOrientation & { lock?: (to: 'la
 const inAndroidApp = import.meta.env.MODE === 'android';
 export const canRotateScreen = computed(() => (inAndroidApp || (fullscreen.value && !!orientation?.lock)) && matchMedia('(pointer: coarse)').matches);
 type ScreenTurn = { turn(options: { to: 'landscape' | 'portrait' }): Promise<void> };
-let screenTurn: Promise<ScreenTurn> | undefined;
+// In an object: a promise of the plugin itself would never settle, as it answers any name, "then" too.
+let screenTurn: Promise<{ plugin: ScreenTurn }> | undefined;
 export function rotateScreen() {
   const to = matchMedia('(orientation: portrait)').matches ? 'landscape' : 'portrait';
   if (inAndroidApp) {
-    screenTurn ??= import('@capacitor/core').then(({ registerPlugin }) => registerPlugin<ScreenTurn>('ScreenTurn'));
-    screenTurn.then((plugin) => plugin.turn({ to })).catch(reportAsyncError);
+    screenTurn ??= import('@capacitor/core').then(({ registerPlugin }) => ({ plugin: registerPlugin<ScreenTurn>('ScreenTurn') }));
+    screenTurn.then(({ plugin }) => plugin.turn({ to })).catch(reportAsyncError);
     return;
   }
   orientation?.lock?.(to).catch(() => { /* refused: stays as it is */ });
