@@ -168,8 +168,8 @@ function buildStructures(scene: Scene, structures: readonly Structure[], paint: 
   inFront(parts.roof.material);
   inFront(parts.hangarRoof.material);
   inFront(parts.window.material);
-  inFront(parts.marking.material); // 5 mm above the runway
-  inFront(parts.taxiLine.material); // 5 mm above taxiways
+  inFront(parts.marking.material); // 3 mm above the runway
+  inFront(parts.taxiLine.material); // 3 mm above taxiways
   const placed: Record<string, Matrix[]> = Object.fromEntries(Object.keys(parts).map((p) => [p, []]));
   const tiles = new Map<string, Houses>();
   const overlays: Mesh[] = [];
@@ -199,7 +199,7 @@ function buildStructures(scene: Scene, structures: readonly Structure[], paint: 
     else if (s.kind === 'runway') {
       body('asphalt');
       // Centre-line dashes: half of every runway width, or of every 4 m on narrow strips.
-      const every = Math.max(4, s.width), dash = every / 2, y = s.top + 0.005;
+      const every = Math.max(4, s.width), dash = every / 2, y = s.top - 0.002; // its top 3 mm up: a parked whoop's rings are 1 cm
       for (let z = -s.length / 2 + every; z < s.length / 2 - every / 2; z += every) {
         add('marking', 0, y, z, Math.max(0.15, s.width / 60), 0.01, dash);
       }
@@ -207,7 +207,7 @@ function buildStructures(scene: Scene, structures: readonly Structure[], paint: 
       body('asphalt');
       // Continuous yellow centerline so taxiways read distinctly from runways.
       if (s.length > 1) {
-        add('taxiLine', 0, s.top + 0.005, 0, Math.max(0.14, s.width / 45), 0.01, s.length - 0.4);
+        add('taxiLine', 0, s.top - 0.002, 0, Math.max(0.14, s.width / 45), 0.01, s.length - 0.4);
       }
     } else if (s.kind === 'apron') body('concrete');
     else if (s.kind === 'hangar') {
