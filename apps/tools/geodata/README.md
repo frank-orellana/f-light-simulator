@@ -41,6 +41,7 @@ pnpm build-place plymouth          # a place by slug or airport code, from place
 pnpm build-place KPYM              # a new airport gets a settings file, all on Default
 pnpm build-place KGHG --offline    # only what is cached in data/cache/build
 pnpm world-terrain KGHG            # shared world terrain tiles around it
+pnpm scan-buildings logan          # an airport's buildings from a public laser scan: scans/logan.json -> logan.solids.json (in Git)
 
 # Optional: upsert/refresh the default source rows into data/index.sqlite
 pnpm seed

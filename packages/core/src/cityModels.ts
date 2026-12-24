@@ -2,13 +2,14 @@
 // (places/tiles/city/14/x/y.bin), a layer apart from the OpenStreetMap buildings, which the game
 // leaves out where a tile's `cover` says that the city's model stands.
 //
-// Format FLCM v1 (little-endian):
+// Format FLCM v2 (little-endian):
 //   0..3   ASCII "FLCM"
-//   4..5   uint16 version (1)
+//   4..5   uint16 version (2)
 //   6..7   uint16 building count
 //   8..    COVER x COVER bits, rows from the south, each from the west: where buildings stand
 //   then for each building:
-//     uint16 u, v (0..65535 -> 0..1 of the tile), uint16 height (0.1 m), uint8 facade, uint8 0,
+//     uint16 u, v (0..65535 -> 0..1 of the tile), uint16 height (0.1 m), uint8 facade,
+//     uint8 1: its corners are above the sea, not the ground (a bridge),
 //     uint8 wall r, g, b, uint8 roof r, g, b, uint16 corners, uint16 faces,
 //     uint16 how many of them are large, uint16 how many are its own: the rest are what stands for it far away
 //     corners: int16 x, y, z (UNIT) from (u, v) on the ground
@@ -18,7 +19,7 @@ import type { DetailZone, TileKey } from './worldTiles.ts';
 import { tileBounds } from './worldTiles.ts';
 
 /** The kinds of wall the game can draw (its facades.ts has each one's look). In files by place in this list. */
-export const FACADES = ['plain', 'boards', 'brick', 'office', 'glass', 'hall'] as const;
+export const FACADES = ['plain', 'boards', 'brick', 'office', 'glass', 'hall', 'decks', 'strips'] as const;
 export type Facade = (typeof FACADES)[number];
 
 export type CityId = 'boston';
@@ -45,7 +46,7 @@ export function cityOf(tile: TileKey): CityId | undefined {
 
 const MAGIC = 0x4d434c46; // "FLCM" in little-endian
 /** The format's number: also in the tiles' addresses. */
-export const CITY_MODELS_VERSION = 1;
+export const CITY_MODELS_VERSION = 2;
 /** Cells of the cover along each side of a tile: about 4 m each. */
 export const COVER = 448;
 const COVER_BYTES = COVER * COVER / 8, HEADER_BYTES = 8 + COVER_BYTES, BUILDING_BYTES = 22;
@@ -68,6 +69,8 @@ export interface CityBuilding {
   /** 0..255. */
   wall: readonly [number, number, number];
   roof: readonly [number, number, number];
+  /** Its corners' heights are above the sea, not the ground: a bridge. */
+  sea?: boolean;
   /** x, y, z of each corner, m: from (u, v), y up from the ground. */
   points: ArrayLike<number>;
   /** Its own, the large ones first (the rest only shows from near); then the simpler shape that stands for it far away. */
@@ -116,7 +119,7 @@ export function encodeCityTile({ cover, buildings }: CityTile): Uint8Array {
     u16(b.v * 65535);
     u16(b.tall * 10);
     u8(FACADES.indexOf(b.facade));
-    u8(0); // so that all the rest lies on even bytes
+    u8(b.sea ? 1 : 0); // a whole byte, so that all the rest lies on even ones
     for (const c of [...b.wall, ...b.roof]) u8(clamp(c, 0, 255));
     u16(b.points.length / 3);
     u16(b.faces.length);
@@ -156,8 +159,7 @@ export function decodeCityTile(buffer: ArrayBuffer | Uint8Array): CityTile {
   at += COVER_BYTES;
   const buildings: CityBuilding[] = [];
   for (let n = 0; n < count; n++) {
-    const u = u16() / 65535, v = u16() / 65535, tall = u16() / 10, facade = FACADES[u8()] ?? 'plain';
-    at++;
+    const u = u16() / 65535, v = u16() / 65535, tall = u16() / 10, facade = FACADES[u8()] ?? 'plain', sea = u8() === 1;
     const wall = [u8(), u8(), u8()] as const, roof = [u8(), u8(), u8()] as const;
     const corners = u16(), faceCount = u16(), large = u16(), own = u16();
     const points = new Float32Array(corners * 3);
@@ -168,7 +170,7 @@ export function decodeCityTile(buffer: ArrayBuffer | Uint8Array): CityTile {
       faces.push({ corners: words.subarray(at >> 1, (at >> 1) + size), start, length });
       at += 2 * size;
     }
-    buildings.push({ u, v, tall, facade, wall, roof, points, faces, large, own });
+    buildings.push({ u, v, tall, facade, sea, wall, roof, points, faces, large, own });
   }
   return { cover, buildings };
 }

@@ -34,6 +34,10 @@ const LOOKS: Record<Facade, Look> = {
   glass: { floor: 3.9, bay: 1.5, margin: 0, window: [0.04, 0.96, 0.14, 0.985], frame: 0, light: 0, course: 0, joint: 0, mirror: 0.6 },
   // Warehouses, shops and hangars: a row of windows high up, on ribbed sheet.
   hall: { floor: 6, bay: 5, margin: 1, window: [0.1, 0.9, 0.7, 0.86], frame: 0, light: 0, course: 0, joint: 0, mirror: 0.12 },
+  // A car park: dark open floors between parapets, a column now and then.
+  decks: { floor: 3.2, bay: 9, margin: 0.4, window: [0.03, 0.97, 0.42, 0.93], frame: 0, light: 0, course: 0, joint: 0, mirror: 0 },
+  // Rows of windows side by side, a solid strip between floors.
+  strips: { floor: 3.9, bay: 1.6, margin: 0.2, window: [0.03, 0.97, 0.34, 0.86], frame: 0, light: 0, course: 0, joint: 0, mirror: 0.35 },
 };
 
 /** Units of the corners' numbers: where on the wall, and how tall it is, m. */
@@ -53,6 +57,8 @@ const COLOURS: Record<Facade, readonly Colour[]> = {
   office: [[0.8, 0.77, 0.7], [0.72, 0.72, 0.71], [0.66, 0.63, 0.58], [0.84, 0.82, 0.78]],
   glass: [[0.55, 0.6, 0.65], [0.68, 0.71, 0.73], [0.42, 0.47, 0.52], [0.6, 0.66, 0.66]],
   hall: [[0.86, 0.84, 0.78], [0.76, 0.78, 0.8], [0.82, 0.8, 0.76], [0.7, 0.74, 0.78]],
+  decks: [[0.74, 0.72, 0.68]],
+  strips: [[0.7, 0.7, 0.68]],
 };
 
 /**
