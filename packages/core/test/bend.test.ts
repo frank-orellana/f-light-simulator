@@ -4,7 +4,7 @@ import { alongRoad, besideRoad } from '../src/editor/alongRoad.ts';
 import type { Vec3 } from '../src/math.ts';
 import { bendMesh, bendPoint } from '../src/model/bend.ts';
 import { modelMeshes } from '../src/model/mesh.ts';
-import '../src/model/models.ts';
+import { MODELS } from '../src/model/models.ts';
 import { boxSpanAt, findModel, findProp, objectBoxesOf, parseMapObjects, roadHeights, scaleOf, type MapObject, type PropKind, type RoadPiece } from '../src/props.ts';
 import { applyAxes, axesOf } from '../src/turn.ts';
 
@@ -47,7 +47,27 @@ test('bendMesh: a kerb\'s stripes turn with the arc without being cut, and still
     for (const part of stripes) {
       const bent = bendMesh(part, 2, 0.35);
       assert.equal(bent.indices.length, part.indices.length);
-      nearV(bent.positions.slice(0, 3) as Vec3, bendPoint(part.positions.slice(0, 3) as Vec3, 2, 0.35));
+      nearV(bent.positions.slice(0, 3) as Vec3, bendPoint(part.positions.slice(0, 3) as Vec3, 2, 0.35), 0.01);
+    }
+  }
+});
+
+test('bendMesh: a thin stripe on a wall stays on its face, however little it bends', () => {
+  const wall = MODELS.find((m) => m.id === 'trackWall')!;
+  for (const bend of [0.02, 0.05, -0.1, 0.4, -1]) {
+    // Each side's outermost point of the wall and of its stripes, along it.
+    const facing = (part: string) => modelMeshes(wall, 'high').filter((m) => m.part === part).flatMap((m) => {
+      const { positions, indices } = bendMesh(m, 4, bend);
+      return Array.from({ length: indices.length / 3 }, (_, i) => [0, 1, 2].map((k) => indices[i * 3 + k] * 3).map((j): Vec3 => [positions[j], positions[j + 1], positions[j + 2]]));
+    });
+    const reach = (triangles: Vec3[][], z: number, side: number) => Math.max(...triangles.flatMap((t) => t.flatMap((a, k) => {
+      const b = t[(k + 1) % 3], share = (z - a[2]) / (b[2] - a[2]);
+      return share >= 0 && share <= 1 ? [side * (a[0] + (b[0] - a[0]) * share)] : [];
+    })));
+    const base = facing('wall'), band = facing('band');
+    for (let z = -1.63; z < 1.6; z += 0.1) for (const side of [-1, 1]) {
+      // Two places, as one may be the hairline between two stripes.
+      assert.ok([z, z + 0.02].some((at) => reach(band, at, side) > reach(base, at, side) + 0.001), `bend ${bend}, z ${z}`);
     }
   }
 });

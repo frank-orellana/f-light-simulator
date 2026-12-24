@@ -69,7 +69,17 @@ export function bendMesh(mesh: BendMesh, length: number, bend: number): BendMesh
   type Vertex = number[];
   const add = (v: Vertex) => {
     const a = (v[2] * bend) / length, c = Math.cos(a), s = Math.sin(a);
-    out.positions.push(...bendPoint([v[0], v[1], v[2]], length, bend));
+    // Between two cuts on the straight line between them, as a cut piece is: a thin stripe on a wall,
+    // not cut itself, then stays on it and does not sink in.
+    // Bent so little that it is one slice, nothing is cut: the line goes from end to end.
+    const slice = Math.floor(v[2] / step + 1e-6), whole = step > length - 1e-6;
+    const from = whole ? -length / 2 : Math.max(slice * step, -length / 2), to = whole ? length / 2 : Math.min((slice + 1) * step, length / 2);
+    const t = (v[2] - from) / (to - from), p = bendPoint([v[0], v[1], t > 0 && t < 1 ? from : v[2]], length, bend);
+    if (t > 0 && t < 1) {
+      const q = bendPoint([v[0], v[1], to], length, bend);
+      for (let k = 0; k < 3; k++) p[k] += (q[k] - p[k]) * t;
+    }
+    out.positions.push(...p);
     out.normals.push(v[3] * c + v[5] * s, v[4], -v[3] * s + v[5] * c);
     return out.positions.length / 3 - 1;
   };
