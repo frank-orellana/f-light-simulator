@@ -748,13 +748,15 @@ export function startRenderer(
       if (vr) {
         // The player's size there: the eyes and head movement scale with it.
         const scale = main.seat(vrSeat, view, vrRecentre, dt);
-        if (vrSession && vrSession.worldScalingFactor !== scale) vrSession.worldScalingFactor = scale;
+        const resized = !!vrSession && vrSession.worldScalingFactor !== scale;
+        if (resized) vrSession!.worldScalingFactor = scale;
         // Sharp to its edges while a board of words is read, the flight held.
         const foveation = vrPanelsFrame.guide || vrPanelsFrame.menu ? 0 : VR_FOVEATION;
         if (vrSession && foveation !== vrFoveation) vrSession.fixedFoveation = vrFoveation = foveation;
         // Recentred before anything reads the head (the floor, the boards placed as they open).
+        // Resized in the same frame, once more: the headset's next pose moves the head by the change of size.
         if (vrRecentre) recentreHead(vr);
-        vrRecentre = false;
+        vrRecentre &&= resized;
         // The head lowered never takes the eyes under the ground (a whoop sat on the grass):
         // the seat rises instead.
         vrSeat.computeWorldMatrix(true);
