@@ -312,7 +312,7 @@ const svg = computed(() => {
   }
   if (hotas.value) {
     return hotasSvg(inputs.value, hotas.value, actionsText,
-      { highlight, selected: selected.value, live: liveValues.value, titles: ux.hotasViews });
+      { highlight, selected: selected.value, live: liveValues.value, titles: ux.hotasViews, columns: 1 });
   }
   return controllerSvg(model.value.type, inputs.value, { highlight, selected: selected.value, live: liveValues.value, style: false });
 });

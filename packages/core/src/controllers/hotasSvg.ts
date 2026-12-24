@@ -54,20 +54,26 @@ const CALLOUTS: Record<HotasView, Callout[]> = {
     { name: '', parts: [['pitch', '↕']], side: 1, at: [42, -124], y: -124 },
   ],
 };
-/** The views, two to a row: the throttle on the left, the stick on the right. */
-const GRID: [HotasView, HotasView][] = [['throttleThumb', 'stickRear'], ['throttleFront', 'stickSide']];
-/** Where labels start from a view's middle, a view's width, the gap between views, the text's
- *  size and line, how many characters fit a line, and what a view's shapes reach up and down to. */
-const LABEL_X = 158, WIDTH = 600, GAP = 16, FONT = 17, LINE = 20, FITS = 15, TOP = -130, BOTTOM = 132;
+/** The views in the order they are drawn: by row, the throttle on the left and the stick on the
+ *  right; or one under the other, the throttle's first. */
+const VIEWS: Record<1 | 2, HotasView[]> = {
+  1: ['throttleThumb', 'throttleFront', 'stickRear', 'stickSide'], 2: ['throttleThumb', 'stickRear', 'throttleFront', 'stickSide'],
+};
+/** The text's size and line, and how many characters fit a line: two views to a row are drawn
+ *  small, so their text is larger in them. */
+const TEXT = { 1: { font: 20, line: 24, fits: 13 }, 2: { font: 30, line: 33, fits: 11 } } as const;
+/** Where labels start from a view's middle, a view's width with labels and without, the gap
+ *  between views, and what a view's shapes reach up and down to. */
+const LABEL_X = 158, WIDTH = 680, BARE_WIDTH = 304, GAP = 16, TOP = -130, BOTTOM = 132;
 const LETTERS = { x: '#60a5fa', a: '#4ade80', b: '#f87171', y: '#facc15' } as const;
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-/** Words in lines of at most FITS characters. */
-function wrap(text: string): string[] {
+/** Words in lines of at most `fits` characters. */
+function wrap(text: string, fits: number): string[] {
   const out: string[] = [];
   for (const word of text.split(' ')) {
     const last = out.at(-1);
-    if (last !== undefined && `${last} ${word}`.length <= FITS) out[out.length - 1] = `${last} ${word}`;
+    if (last !== undefined && `${last} ${word}`.length <= fits) out[out.length - 1] = `${last} ${word}`;
     else out.push(word);
   }
   return out;
@@ -77,16 +83,19 @@ function wrap(text: string): string[] {
  * parts: each input's part (hotasParts). actionsOf: what an input does, in words, '' for nothing.
  * highlight: inputs lit; selected: the one picked; live: where each control is, as drawing.ts
  * reads it (a stick -1..1, the throttle 0..1, the hat its x and y, y down). Inputs that are no
- * part of it are listed under the drawing. labels: false draws the views alone. lit: the colour
- * of what is lit. titles: each view's name. panel: false leaves out the views' backgrounds.
+ * part of it are listed under the drawing. columns: views to a row, 2 unless it is drawn narrow.
+ * bare: these views alone, side by side, with no labels. lit: the colour of what is lit.
+ * titles: each view's name. panel: false leaves out the views' backgrounds.
  */
 export function hotasSvg<T extends PadInput>(
   inputs: readonly T[], parts: ReadonlyMap<string, HotasPart>, actionsOf: (i: T) => string,
   opts: {
     highlight?: ReadonlySet<string>; selected?: string; live?: ReadonlyMap<string, LiveValue>;
-    labels?: boolean; lit?: string; titles?: Partial<Record<HotasView, string>>; panel?: boolean;
+    columns?: 1 | 2; bare?: readonly HotasView[]; lit?: string; titles?: Partial<Record<HotasView, string>>; panel?: boolean;
   } = {},
 ): string {
+  const columns = opts.columns ?? 2;
+  const { font: FONT, line: LINE, fits } = TEXT[columns];
   const byPart = new Map<HotasPart, T[]>();
   for (const i of inputs) {
     const p = parts.get(i.id);
@@ -213,6 +222,9 @@ export function hotasSvg<T extends PadInput>(
     ].join(''),
   };
 
+  /** A line's text size: smaller for one long word, which cannot be wrapped. */
+  const fitted = (text: string) => Math.round(FONT * Math.min(1, (fits + 1) / text.length));
+
   /** One view's labels, and how far they reach up and down; each side from the top, clear of
    *  the one above. */
   function callouts(list: Callout[]) {
@@ -224,7 +236,8 @@ export function hotasSvg<T extends PadInput>(
         if (!has.length) continue;
         const rows = has.flatMap(([p, sign]) => {
           const does = [...new Set(of(p).map(actionsOf).filter(Boolean))].join(', ');
-          return wrap([sign, does || '–'].filter(Boolean).join(' ')).map((text) => ({ text, p, none: !does }));
+          if (!does && c.name) return []; // said beside its name
+          return wrap([sign, does || '–'].filter(Boolean).join(' '), fits).map((text) => ({ text, p, none: !does }));
         });
         const named = c.name ? 1 : 0;
         const height = (rows.length + named) * LINE;
@@ -236,9 +249,9 @@ export function hotasSvg<T extends PadInput>(
         const on = has.some(([p]) => lit(p) || picked(p));
         svg += `<g${click(of(has[0][0])[0].id)}><polyline points="${c.at.join(',')} ${bend},${y} ${side * (LABEL_X - 5)},${y}" fill="none" stroke="${C.line}" stroke-width="1.25" stroke-dasharray="3 3"/>`
           + `<circle cx="${c.at[0]}" cy="${c.at[1]}" r="3" fill="${C.lit}"/>`
-          + (named ? `<text x="${x}" y="${y}" text-anchor="${anchor}" dominant-baseline="central" font-size="${FONT}" font-weight="700" fill="${on ? C.lit : C.mark}">${esc(c.name)}</text>` : '')
+          + (named ? `<text x="${x}" y="${y}" text-anchor="${anchor}" dominant-baseline="central" font-size="${FONT}" font-weight="700" fill="${on ? C.lit : C.mark}">${esc(c.name)}${rows.length ? '' : `<tspan font-weight="400" fill="${C.dim}"> –</tspan>`}</text>` : '')
           + '</g>'
-          + rows.map((r, i) => `<text${click(of(r.p)[0].id)} x="${x}" y="${y + (i + named) * LINE}" text-anchor="${anchor}" dominant-baseline="central" font-size="${FONT}" fill="${lit(r.p) || picked(r.p) ? C.lit : r.none ? C.dim : C.text}">${esc(r.text)}</text>`).join('');
+          + rows.map((r, i) => `<text${click(of(r.p)[0].id)} x="${x}" y="${y + (i + named) * LINE}" text-anchor="${anchor}" dominant-baseline="central" font-size="${fitted(r.text)}" fill="${lit(r.p) || picked(r.p) ? C.lit : r.none ? C.dim : C.text}">${esc(r.text)}</text>`).join('');
       }
     }
     return { svg, from, to };
@@ -249,35 +262,38 @@ export function hotasSvg<T extends PadInput>(
     + `${gradient('hotas-part', ['#475569', '#1e293b'])}${gradient('hotas-trigger', ['#64748b', '#334155'])}`
     + '<filter id="hotas-glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>';
 
-  const labels = opts.labels !== false;
+  const labels = !opts.bare;
+  const shown = opts.bare ?? VIEWS[columns], perRow = opts.bare?.length ?? columns, viewWidth = labels ? WIDTH : BARE_WIDTH;
   const titled = !!opts.titles && Object.values(opts.titles).some(Boolean);
+  const titleHeight = titled ? FONT + 14 : 0;
   let body = '', y = 0;
-  for (const row of GRID) {
+  for (let first = 0; first < shown.length; first += perRow) {
+    const row = shown.slice(first, first + perRow);
     const cells = row.map((v) => {
       const c = labels ? callouts(CALLOUTS[v]) : { svg: '', from: Infinity, to: -Infinity };
-      const top = Math.min(TOP, c.from) - 16 - (titled ? 30 : 0), bottom = Math.max(BOTTOM, c.to) + 16;
+      const top = Math.min(TOP, c.from) - 16 - titleHeight, bottom = Math.max(BOTTOM, c.to) + 16;
       return { v, c, top, bottom };
     });
     const height = Math.max(...cells.map((c) => c.bottom - c.top));
     cells.forEach(({ v, c, top }, col) => {
-      const x = WIDTH / 2 + col * (WIDTH + GAP);
+      const x = viewWidth / 2 + col * (viewWidth + GAP);
       const title = opts.titles?.[v];
       body += `<g transform="translate(${x} ${y - top})">`
-        + `<rect x="${-WIDTH / 2}" y="${top}" width="${WIDTH}" height="${height}" rx="16" fill="${opts.panel === false ? 'none' : C.panel}" stroke="${C.panelEdge}" stroke-width="1.5"/>`
-        + (title ? `<text x="${-WIDTH / 2 + 20}" y="${top + 26}" font-size="16" font-weight="700" fill="${C.title}">${esc(title)}</text>` : '')
+        + (labels ? `<rect x="${-WIDTH / 2}" y="${top}" width="${WIDTH}" height="${height}" rx="16" fill="${opts.panel === false ? 'none' : C.panel}" stroke="${C.panelEdge}" stroke-width="1.5"/>` : '')
+        + (title ? `<text x="${-viewWidth / 2 + 20}" y="${top + FONT + 10}" font-size="${FONT}" font-weight="700" fill="${C.title}">${esc(title)}</text>` : '')
         + views[v] + c.svg + '</g>';
     });
     y += height + GAP;
   }
+  const width = perRow * (viewWidth + GAP) - GAP;
   let end = y - GAP;
   // What a HOTAS One does not have, or the drawing does not know.
   const rest = labels ? inputs.filter((i) => !parts.has(i.id)) : [];
   const others = rest.map((i) => {
     end += LINE;
-    return `<text${click(i.id)} x="${WIDTH + GAP / 2}" y="${end - LINE / 2 + 6}" text-anchor="middle" dominant-baseline="central" font-size="${FONT}" fill="${opts.highlight?.has(i.id) || i.id === opts.selected ? C.lit : C.text}">${esc([i.label, actionsOf(i)].filter(Boolean).join(': '))}</text>`;
+    return `<text${click(i.id)} x="${width / 2}" y="${end - LINE / 2 + 6}" text-anchor="middle" dominant-baseline="central" font-size="${FONT}" fill="${opts.highlight?.has(i.id) || i.id === opts.selected ? C.lit : C.text}">${esc([i.label, actionsOf(i)].filter(Boolean).join(': '))}</text>`;
   }).join('');
   if (rest.length) end += 12;
-  const width = 2 * WIDTH + GAP;
   const size = labels ? 'width:100%;height:auto;' : 'display:block;width:100%;height:100%;';
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${end}" role="img" style="${size}font-family:system-ui,sans-serif">`
     + defs + body + others + '</svg>';

@@ -6,7 +6,7 @@ import { computed } from 'vue';
 import { controlsByChannel, hatDirection, type ControlName, type Controls, type Mapping } from '@f-light/core/input';
 import type { LiveValue } from '@f-light/core/controllers/drawing';
 import type { HotasChannel, HotasPart } from '@f-light/core/controllers/hotasParts';
-import { hotasSvg } from '@f-light/core/controllers/hotasSvg';
+import { hotasSvg, type HotasView } from '@f-light/core/controllers/hotasSvg';
 import { t } from '../i18n';
 import { inputDoes } from './auxValue';
 import { raw } from './live';
@@ -24,6 +24,9 @@ const props = defineProps<{
 
 /** The control each part flies when the calibration asks for it. */
 const CONTROL: Partial<Record<HotasPart, ControlName>> = { roll: 'roll', pitch: 'pitch', twist: 'yaw', throttle: 'throttle' };
+/** The view that shows a control best: the calibration has room for it, not for all four. */
+const VIEW: Record<ControlName, HotasView> = { throttle: 'throttleThumb', yaw: 'stickRear', roll: 'stickRear', pitch: 'stickSide' };
+const askedViews = computed<HotasView[]>(() => (props.asked?.hot ? [VIEW[props.asked.hot]] : ['throttleThumb', 'stickRear', 'stickSide']));
 
 const inputs = computed(() => [...props.parts.keys()].map((c) => ({ id: String(c), label: '' })));
 const partOf = computed(() => new Map([...props.parts].map(([c, { part }]) => [String(c), part])));
@@ -60,16 +63,16 @@ const now = computed(() => {
   return { live, lit };
 });
 const svg = computed(() => hotasSvg(inputs.value, partOf.value, does, {
-  live: now.value.live, highlight: now.value.lit, panel: false, titles: t.setupScreen.hotasViews,
-  ...(props.asked ? { labels: false, lit: props.asked.all ? '#6fd0ff' : '#ff8a3d' } : { lit: '#3ecf8e' }),
+  live: now.value.live, highlight: now.value.lit, panel: false,
+  ...(props.asked ? { bare: askedViews.value, lit: props.asked.all ? '#6fd0ff' : '#ff8a3d' } : { titles: t.setupScreen.hotasViews, lit: '#3ecf8e' }),
 }));
 </script>
 
-<template><div class="hotas-drawing" aria-hidden="true" :class="{ face: asked }" v-html="svg" /></template>
+<template><div class="hotas-drawing" aria-hidden="true" :class="{ face: asked }" :style="asked && { aspectRatio: `${askedViews.length} / 1` }" v-html="svg" /></template>
 
 <style scoped>
 .hotas-drawing { width: 100%; }
 .hotas-drawing :deep(svg) { display: block; max-height: 100%; }
 .hotas-drawing :deep(*) { cursor: default !important; }
-.face { width: auto; height: var(--art, 30cqh); aspect-ratio: 1216 / 664; flex: none; }
+.face { width: auto; height: var(--art, 30cqh); max-width: 100%; flex: none; }
 </style>

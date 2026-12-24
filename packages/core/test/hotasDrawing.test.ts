@@ -39,16 +39,19 @@ test('the HOTAS One drawing: each input clickable, its actions written, what mov
     highlight: new Set([`${HOTAS}/b6`]), live: new Map([[`${HOTAS}/hat`, { x: 0, y: -1 }]]),
     titles: { stickRear: 'Stick from behind' },
   });
-  assert.match(svg, /^<svg [^>]*viewBox="0 0 1216 \d+/);
+  assert.match(svg, /^<svg [^>]*viewBox="0 0 1376 \d+/);
   for (const i of inputs) assert.ok(svg.includes(`data-input="${i.id}"`), i.id);
   assert.ok(svg.includes('>parkingBrake<'), 'A (6) says what it does');
   assert.ok(svg.includes('Stick from behind'));
   assert.ok((svg.match(/hotas-glow\)/g) ?? []).length >= 2, 'the A button and the hat pushed up glow');
   const glows = (highlight: string, live: number | { x: number; y: number }) => (hotasSvg(inputs, parts, () => '', {
-    labels: false, highlight: new Set([`${HOTAS}/${highlight}`]), live: new Map([[`${HOTAS}/${highlight}`, live]]),
+    bare: ['throttleFront', 'stickRear', 'stickSide'], highlight: new Set([`${HOTAS}/${highlight}`]), live: new Map([[`${HOTAS}/${highlight}`, live]]),
   }).match(/hotas-glow\)/g) ?? []).length;
   assert.equal(glows('rocker', 1), 1, 'the rocker lights the side it is pushed to');
   assert.equal(glows('hat', { x: 1, y: 0 }), 3, 'the hat: one arm from behind, its cap (two shapes) from the side');
-  const face = hotasSvg(inputs, parts, () => '', { labels: false });
+  const face = hotasSvg(inputs, parts, () => '', { bare: ['throttleThumb'] });
   assert.ok(!face.includes('polyline'), 'no labels on the views alone');
+  assert.ok(!face.includes(`data-input="${HOTAS}/stick-x"`), 'and only the view asked for');
+  const narrow = hotasSvg(inputs, parts, () => '', { columns: 1 });
+  assert.match(narrow, /viewBox="0 0 680 /, 'one view under the other');
 });
