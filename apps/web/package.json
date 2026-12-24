@@ -16,10 +16,10 @@
   "dependencies": {
     "@babylonjs/core": "^9.40.0",
     "@babylonjs/loaders": "^9.40.0",
-    "@capacitor/android": "8.7.1",
-    "@capacitor/app": "8.1.2",
-    "@capacitor/browser": "8.0.6",
-    "@capacitor/core": "8.7.1",
+    "@capacitor/android": "9.2.1",
+    "@capacitor/app": "9.0.3",
+    "@capacitor/browser": "9.0.3",
+    "@capacitor/core": "9.2.1",
     "@f-light/core": "workspace:*",
     "@fontsource/barlow": "^5.3.1",
     "@fontsource/barlow-condensed": "^5.3.1",
@@ -27,7 +27,7 @@
     "vue": "^3.5.48"
   },
   "devDependencies": {
-    "@capacitor/cli": "8.7.1",
+    "@capacitor/cli": "9.2.1",
     "@vitejs/plugin-vue": "^6.1.2",
     "iwer": "^2.10.0",
     "nosleep.js": "^0.12.0",

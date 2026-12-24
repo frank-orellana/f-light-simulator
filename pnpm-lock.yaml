@@ -218,17 +218,17 @@ importers:
         specifier: ^9.40.0
         version: 9.40.0(@babylonjs/core@9.40.0)(babylonjs-gltf2interface@9.40.0)
       '@capacitor/android':
-        specifier: 8.7.1
-        version: 8.7.1(@capacitor/core@8.7.1)
+        specifier: 9.2.1
+        version: 9.2.1(@capacitor/core@9.2.1)
       '@capacitor/app':
-        specifier: 8.1.2
-        version: 8.1.2(@capacitor/core@8.7.1)
+        specifier: 9.0.3
+        version: 9.0.3(@capacitor/core@9.2.1)
       '@capacitor/browser':
-        specifier: 8.0.6
-        version: 8.0.6(@capacitor/core@8.7.1)
+        specifier: 9.0.3
+        version: 9.0.3(@capacitor/core@9.2.1)
       '@capacitor/core':
-        specifier: 8.7.1
-        version: 8.7.1
+        specifier: 9.2.1
+        version: 9.2.1
       '@f-light/core':
         specifier: workspace:*
         version: link:../../packages/core
@@ -246,8 +246,8 @@ importers:
         version: 3.5.48(typescript@6.0.3)
     devDependencies:
       '@capacitor/cli':
-        specifier: 8.7.1
-        version: 8.7.1
+        specifier: 9.2.1
+        version: 9.2.1
       '@vitejs/plugin-vue':
         specifier: ^6.1.2
         version: 6.1.2(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0))(vue@3.5.48(typescript@6.0.3))
@@ -397,28 +397,28 @@ packages:
   '@cacheable/utils@2.5.2':
     resolution: {integrity: sha512-tg+/fHidqcD3cDa1n3CzrGjCVL9UzxP4UORvMgNtR1qSa3k95v8qkD3JfigHJwkoyec3ewI4pDlSIvWbs709pQ==}
 
-  '@capacitor/android@8.7.1':
-    resolution: {integrity: sha512-SAEjhi2IbjTKpGKi/D2NPJViJnqtPsdo23kTotOHH4kLbxlrt5tyDyaItmsvodhLbbWScrx6dvIRHsIl7rpvwA==}
+  '@capacitor/android@9.2.1':
+    resolution: {integrity: sha512-6U/jg0N04i8FUIYlUOOp6020K4jQm5d57Vv+cq45bdNlMtQ9EbtXBJ2Jt3N+FKMnujU85z1zvo5OReLCApoXmQ==}
     peerDependencies:
-      '@capacitor/core': ^8.7.0
+      '@capacitor/core': ^9.2.0
 
-  '@capacitor/app@8.1.2':
-    resolution: {integrity: sha512-uKBlsrXH0IdvUn69e/KKYbZ32A06pcrUdG8LWuZ/6y33YMXZXLEEdNSwl+jKS/SrsTWqnePs8EqSWaiQM3mUGA==}
+  '@capacitor/app@9.0.3':
+    resolution: {integrity: sha512-Ln9rf8k3gjJFNeSy7jReeytLGnZFM6OGvnl5Vh2UMV6o9pg/8ypHz6/yO5Mo6gfFpAZNhpgT5V+d0YthzJLW8w==}
     peerDependencies:
-      '@capacitor/core': '>=8.0.0'
+      '@capacitor/core': '>=9.0.0'
 
-  '@capacitor/browser@8.0.6':
-    resolution: {integrity: sha512-oNFPNRlu9Bw5hXvb0j+bUlOw8eE3NURoIhxGM87UmdMA+eMoPUL19OEKna0qRlELbrQ4hkZO06JIuwT5Aj6Txw==}
+  '@capacitor/browser@9.0.3':
+    resolution: {integrity: sha512-qc58WrfYhTaAVZB9e8EO+QkzNoIJo2XexbOnTTkr8q/cI+qGwS5sYwfwB/SdnjBqmRCUn9uthKkxFWTEeKghUg==}
     peerDependencies:
-      '@capacitor/core': '>=8.0.0'
+      '@capacitor/core': '>=9.0.0'
 
-  '@capacitor/cli@8.7.1':
-    resolution: {integrity: sha512-IhwtNxlLSV4b0fvIxjyslDzTBVuhJ6ocZ65x1ROURNW7l7emQeZlEkcrr/6d+xG4iwej4ddget7m9PJOdFIISA==}
-    engines: {node: '>=22.0.0'}
+  '@capacitor/cli@9.2.1':
+    resolution: {integrity: sha512-A/8/TcO5Syp3YIwsAat1/dpyokXT15We46xcNvgSaiEQzAFdkwh/kMIRAIsn2NfKUyDYlXcG+jjyOpKBJQI5hw==}
+    engines: {node: '>=24.0.0'}
     hasBin: true
 
-  '@capacitor/core@8.7.1':
-    resolution: {integrity: sha512-ysrJo4CG4ympkKotvSWLR1y/mDdJArUcIApVQcULGHWAc06fWwXK66kSFght9q/6Nmcdfr8yTzVn/tu2U9iMZQ==}
+  '@capacitor/core@9.2.1':
+    resolution: {integrity: sha512-yckk7ImcP0zO3Ic9bK1SMx32YN8l86Hkfd69a5jBYtwPjfjjsEWrk37vukJLw/15jrUyKkbSvEZ5IHxbXPO8+w==}
 
   '@cloudflare/kv-asset-handler@0.5.1':
     resolution: {integrity: sha512-48OysfSW3MkQY1XjkhkpPkgrEkOvgfoyHzA2eyX5wpzFpijC02uWigv3hkNdJdT3C7ybW/U17yYHXeR68pLeww==}
@@ -1493,6 +1493,11 @@ packages:
   agent-base@7.1.4:
     resolution: {integrity: sha512-MnA+YT8fwfJPgBx3m60MNqakm30XOkyIoH1y6huTQvC0PwZG7ki8NacLBcrPbNoo8vEZy7Jpuk7+jMO+CUovTQ==}
     engines: {node: '>= 14'}
+
+  agent-cli-detector@0.1.8:
+    resolution: {integrity: sha512-o9iM2eTePg7zrZQNoC80Dgljvz53u6MT0EPeBshRKipEl2K3825mthxQCGsYkHob7pFZ/VCwKXMJJ5qa8Z44EA==}
+    engines: {node: '>=18.18'}
+    hasBin: true
 
   ajv@6.15.0:
     resolution: {integrity: sha512-fgFx7Hfoq60ytK2c7DhnF8jIvzYgOMxfugjLOSMHjLIPgenqa7S7oaagATUq99mV6IYvN2tRmC0wnTYX6iPbMw==}
@@ -3306,23 +3311,24 @@ snapshots:
       hashery: 3.0.6
       keyv: 5.6.0
 
-  '@capacitor/android@8.7.1(@capacitor/core@8.7.1)':
+  '@capacitor/android@9.2.1(@capacitor/core@9.2.1)':
     dependencies:
-      '@capacitor/core': 8.7.1
+      '@capacitor/core': 9.2.1
 
-  '@capacitor/app@8.1.2(@capacitor/core@8.7.1)':
+  '@capacitor/app@9.0.3(@capacitor/core@9.2.1)':
     dependencies:
-      '@capacitor/core': 8.7.1
+      '@capacitor/core': 9.2.1
 
-  '@capacitor/browser@8.0.6(@capacitor/core@8.7.1)':
+  '@capacitor/browser@9.0.3(@capacitor/core@9.2.1)':
     dependencies:
-      '@capacitor/core': 8.7.1
+      '@capacitor/core': 9.2.1
 
-  '@capacitor/cli@8.7.1':
+  '@capacitor/cli@9.2.1':
     dependencies:
       '@ionic/cli-framework-output': 2.2.8
       '@ionic/utils-subprocess': 3.0.1
       '@ionic/utils-terminal': 2.3.5
+      agent-cli-detector: 0.1.8
       commander: 12.1.0
       debug: 4.4.3
       env-paths: 2.2.1
@@ -3341,7 +3347,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@capacitor/core@8.7.1':
+  '@capacitor/core@9.2.1':
     dependencies:
       tslib: 2.9.1
 
@@ -4313,6 +4319,8 @@ snapshots:
   acorn@8.19.2: {}
 
   agent-base@7.1.4: {}
+
+  agent-cli-detector@0.1.8: {}
 
   ajv@6.15.0:
     dependencies:

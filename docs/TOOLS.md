@@ -80,8 +80,8 @@ keyboard flies, and Esc opens the pause menu. A computer with a headset of its o
 The APK requires Android 11 (API 30) or newer. Use the kPad for minimum-version tests.
 Use the BV4900Pro only with the browser and `pnpm bench --serve`.
 
-Run `pnpm android` with JDK 21, Android SDK platform 36, build-tools 35.0.0
-and platform-tools. Set `JAVA_HOME` and `ANDROID_HOME` and put adb on PATH.
+Run `pnpm android` with JDK 21, Android SDK platform 37 (`sdkmanager
+"platforms;android-37.0"`), build-tools 36.0.0 and platform-tools. Set `JAVA_HOME` and `ANDROID_HOME` and put adb on PATH.
 On Windows the wrapper also looks for JDK 21 under `.cache/android/` and the SDK
 under `%LOCALAPPDATA%\Android\Sdk`. The checked-in Gradle wrapper downloads Gradle.
 Capacitor sync generates the local Gradle project paths after pnpm installs packages.
@@ -107,6 +107,9 @@ WebGL and moves both sticks simultaneously, then checks horizontal recentering.
 It checks Web Audio suspension after Home during flight, resumption on return and
 native Back opening the menu. This measures audio context state, not speaker output.
 Timings include adb and test setup.
+
+Release builds are shrunk by R8, which debug builds are not: after changing native code or
+plugins, try a release build too (`gradlew assembleRelease`, signed with the debug key).
 
 ### Android device results, 2026-12-17
 

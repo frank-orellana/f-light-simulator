@@ -111,7 +111,7 @@
     },
     "android": {
       "summary": "Rebuilds apps/web/dist in Android offline mode, keeps only the places bundled in Android, verifies brand assets, syncs Capacitor, and builds a debug APK.",
-      "details": "Requires JDK 21, Android SDK platform 36, build-tools 35.0.0, and platform-tools. Outputs apps/web/android/app/build/outputs/apk/debug/app-debug.apk.",
+      "details": "Requires JDK 21, Android SDK platform 37, build-tools 36.0.0, and platform-tools. Outputs apps/web/android/app/build/outputs/apk/debug/app-debug.apk.",
       "category": "app",
       "runnable": true
     },

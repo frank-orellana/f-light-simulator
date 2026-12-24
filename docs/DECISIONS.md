@@ -299,6 +299,10 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
 - **Node 24 or newer** (2026-12-23), for development and CI only: the server runs on Cloudflare
   Workers and the apps don't use the computer's Node. It is the version inside our Electron, and
   Capacitor 9 needs it. CI runs the minimum, so it catches what only works on newer versions.
+- **Capacitor 9** (2026-12-24): the page is drawn under Android's system bars on every version, and
+  keeps clear of them with `env(safe-area-inset-*)`, so anything at a screen edge uses it. It targets
+  Android 17 (API 37); the minimum stays Android 11, below which the WebView gives a bottom inset
+  of 0 (seen on Android 10).
 - **TypeScript 6.0, not 7 yet** (2026-12-23): `vue-tsc`, which type-checks the game and the tools'
   Vue screens, and typescript-eslint use TypeScript's JavaScript API, which TypeScript 7 (the native
   compiler) doesn't have. `vue-tsc` 3.4.4 can't start on 7.1.2, and typescript-eslint 8.77 accepts
