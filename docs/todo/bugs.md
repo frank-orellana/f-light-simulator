@@ -151,3 +151,16 @@ Left for later:
         went at the same time: a `ModelError` of another copy of the module. Not seen again; cause unknown.
       - [ ] The geodata tool's pages are opened by no test (`pnpm playthrough tool` opens the track
         builder and the model editor): it needs a server on a database of its own.
+
+- [ ] Boston, under a raised street near the terminals (Frank, 2026-12-24): some open parts under
+      it are solid while others are flown through, and a crash there did not restart where it
+      happened. Fixed in core (cloud PR): a bridge cut into parts (bostonModels.ts, SPAN) is judged
+      as one, and a crash restarts on what is under it, not on the deck over it. Still to check
+      with the real tile (Env1): whether the street there is a city "Bridge" and is fixed by that;
+      whether its deck has no underside where it looks see-through (solid as a roof all the way
+      down: the bake should close it); and whether those parts are small ones, which Low never
+      draws (render/worldBuildings.ts, detail 0) but the physics keeps solid.
+- [ ] Flight recordings for bug reports, dev and preview builds only (core flightRecording.ts):
+      keep a FlightRecorder sampling every frame, and a way to save the last minutes as a file
+      with what was flown (build, map, aircraft, view, settings); a dev page to fly one again as
+      a ghost (recordingGhost). Env2 (UI), 2026-12-24.
