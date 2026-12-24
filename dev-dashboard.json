@@ -619,15 +619,14 @@
       ]
     },
     "models": {
-      "summary": "Rebuilds the 3D models: the model files (docs/MODELS.md) and the aircraft.",
-      "details": "Ids after it build only those. --files builds only the model files; the aircraft need Blender installed and on PATH (or BLENDER set).",
+      "summary": "Rebuilds the 3D models from their model files (docs/MODELS.md).",
+      "details": "Ids after it build only those. Without --files it also takes the aircraft's menu pictures, which needs Blender installed and on PATH (or BLENDER set).",
       "category": "assets",
       "runnable": true,
       "supportsArgs": true,
       "params": [
-        { "name": "[ids ...]", "description": "Aircraft or model files to build.", "default": "all", "example": "cadet" },
-        { "name": "--files", "description": "Only the model files (no Blender)." },
-        { "name": "--previews <dir>", "description": "Also renders a preview picture of each aircraft into this folder (Blender).", "example": "--previews out/pics" }
+        { "name": "[ids ...]", "description": "Models to build.", "default": "all", "example": "cadet" },
+        { "name": "--files", "description": "Only the models, no menu pictures (no Blender)." }
       ],
       "examples": ["", "--files", "cadet"]
     },

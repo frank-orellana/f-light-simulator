@@ -96,11 +96,7 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
         texture, no extra display camera).
 
 ## Aircraft models
-- [ ] 3D models: `pnpm models` builds each airplane in Blender from its flight spec
-      (apps/tools/asset-pipeline/models), to apps/web/public/models. Cadet done (high and low detail).
-      The Cadet is a model file now, built with no Blender (MODELS.md, "Aircraft"), with one file and no
-      low one yet; new aircraft can start as model files. Next:
+- [ ] 3D models: every aircraft is a model file (MODELS.md, "Aircraft"), with one built file and no low one. Next:
       - [ ] Model detail in the graphics presets (low file on low).
       - [ ] The low file far away (distance LOD).
       - [ ] Meshopt compression once the files grow.
-      - [ ] Hand detail and paint in Blender on top of the generated base.

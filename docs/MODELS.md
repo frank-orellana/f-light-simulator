@@ -271,8 +271,8 @@ replaced.
 
 **In the game** it is the Cadet 140, the only one since 2026-12-22, when Frank had flown both. Core
 `aircraft.ts` measures its spec when it is first asked for (`cadetSpec`).
-`pnpm models` writes `models/aircraft/cadet.glb` with the nodes and hinges of `airplane.py`'s models
-(`aileron_L`, `prop`, `wing_R_inner`, …; `glb.ts`), so the game moves both alike. For that:
+`pnpm models` writes `models/aircraft/cadet.glb` with a node for each part that
+moves, on its hinge (`aileron_L`, `prop`, `wing_R_inner`, …; `glb.ts`). For that:
 
 - the propeller part holds the blades only, in one material: at speed it gives way to a disc;
 - the cowl is a fuselage part of its own, seen from the cockpit; the material named `glass` is drawn
@@ -291,9 +291,7 @@ replaced.
 - What the FPV camera or the pilot sits in is `seen` `outside`. In the Tourer the cowl stops ahead of
   the instrument panel, and the last of it (`cowlBack`) is seen from outside only.
 
-**Next:** the Blender scripts and their files (`airplane.py`, `quad.py`, `racer.py`,
-`public/models/*.glb`) go once Frank has seen the new ones fly; no build carries them. Not measured
-yet: V-tails, tailwheels, two wings, drones and helicopters.
+**Not measured yet:** V-tails, tailwheels, two wings, drones and helicopters.
 
 ## Models inside models
 

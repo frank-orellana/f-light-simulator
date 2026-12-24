@@ -1,6 +1,6 @@
 // Writes a model file's triangles (core model/mesh.ts) as glTF, one binary file: a mesh with a
 // primitive per material, its pictures inside. An aircraft's has more nodes: its moving parts and
-// wing pieces, named and turned as airplane.py's, so the game moves them alike. The same model always gives the same bytes, so
+// wing pieces, named and turned as the game moves them (movingParts.ts). The same model always gives the same bytes, so
 // a test can tell a stale file.
 import { extname } from 'node:path';
 import { cross, dot, sub, type Vec3 } from '../../../../packages/core/src/math.ts';

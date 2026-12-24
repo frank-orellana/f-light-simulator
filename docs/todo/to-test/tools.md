@@ -8,7 +8,7 @@ Only items 2 (a Quest 3) and 4 (a second device on the LAN) need a device; skip 
 ## 1. The developer dashboard and TOOLS.md (docs/todo/bugs.md, config drift)
 1. `pnpm console`, open the dashboard (http://127.0.0.1:5190), Scripts.
 2. Open `bench`: its options list `--device <name>` and `--details`. `prof`: `--schedule <frame>`
-   and `--half`. `db:pull`: `--local`. `models`: `[ids ...]`, `--files`, `--previews <dir>`.
+   and `--half`. `db:pull`: `--local`. `models`: `[ids ...]`, `--files`.
    `controllers:sdl-names`: `[commit]`, `--file <path>`, `--commit <sha>`. `desktop:smoke`:
    `[executable]`. `bootstrap`: the summary names packages, the local database, world terrain,
    Chromium and the tests.

@@ -1,4 +1,4 @@
-// The model's moving parts (apps/tools/asset-pipeline/models/airplane.py names them, pivots on the hinges): the
+// The model's moving parts (apps/tools/asset-pipeline/models/glb.ts names them, pivots on the hinges): the
 // control surfaces turn about their hinge, the prop spins, and when it spins faster than a
 // screen can show, the blades give way to a faint disc; spoiler panels rise from the wing.
 // A few rotations a frame.

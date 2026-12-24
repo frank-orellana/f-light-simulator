@@ -65,7 +65,7 @@ export { VIEWS, nextView, type View } from './cameras';
 const NO_MESHES: readonly Mesh[] = [];
 /** The radio screen draws the tiles of trees with a part this near its camera, m. */
 const RADIO_TILES = 600;
-/** A quad model's camera parts (apps/tools/asset-pipeline/models/quad.py). */
+/** A quad model's camera parts (packages/core/src/data/models). */
 const FPV_CAMERA = ['outside_camera', 'outside_lens', 'outside_glass'];
 
 // glTF and the other formats, each fetched only when a file of its kind loads.
