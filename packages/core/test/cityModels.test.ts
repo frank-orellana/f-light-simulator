@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { cityOf, COVER, covered, decodeCityTile, emptyCover, encodeCityTile, isCityTile, setCover, type CityBuilding } from '../src/cityModels.ts';
+import { cityOf, cityZones, COVER, covered, decodeCityTile, emptyCover, encodeCityTile, isCityTile, setCover, type CityBuilding } from '../src/cityModels.ts';
 import { tileOf } from '../src/worldTiles.ts';
 
 const building: CityBuilding = {
@@ -39,4 +39,12 @@ test('city tiles are asked for only where there is a city model', () => {
   assert.equal(cityOf(tileOf(42.3575, -71.056, 14)), 'boston');
   assert.equal(cityOf(tileOf(42.19, -71.17, 14)), undefined); // Norwood
   assert.equal(cityOf(tileOf(40.7, -74, 14)), undefined);
+});
+
+test('the sharp ground of a city lies where the city is, on maps near enough', () => {
+  const logan = { lat: 42.36294444, lon: -71.00638888, elevation: 6 };
+  const [zone, ...more] = cityZones(logan, 20_000);
+  assert.equal(more.length, 0);
+  assert.ok(Math.abs(zone.x + 4570) < 40 && Math.abs(zone.z + 772) < 20, `${zone.x}, ${zone.z}`);
+  assert.deepEqual(cityZones(logan, 4000), []);
 });

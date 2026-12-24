@@ -27,8 +27,12 @@ export interface WorldBaseTexture {
   texture: Texture;
   reach: number;
   active: () => boolean;
-  windows: { texture: Texture; x: number; z: number; half: number; ready: boolean }[];
+  windows: GroundWindow[];
+  /** Two more over a city, on a map with photos of its own, the wider first: between the base and those. */
+  sharp: GroundWindow[];
 }
+/** A square of finer photos that goes with the camera. */
+export interface GroundWindow { texture: Texture; x: number; z: number; half: number; ready: boolean }
 
 /** Photos drawn at most; a map with fewer repeats its last. */
 const LAYERS = 3;
@@ -41,6 +45,10 @@ uniform sampler2D photo2;
 uniform sampler2D groundDetail;
 #ifdef WORLD_BASE
 uniform sampler2D worldBase;
+#endif
+#ifdef SHARP_WINDOW
+uniform sampler2D sharpPhoto0;
+uniform sampler2D sharpPhoto1;
 #endif
 #ifdef WATER_MASK
 uniform sampler2D waterTex;
@@ -60,6 +68,15 @@ vec3 photoLayer(vec3 under, sampler2D image, vec4 s, vec2 at, float shown) {
 #endif
   return mix(under, pixel.rgb, shown);
 }
+
+#ifdef SHARP_WINDOW
+vec3 windowLayer(vec3 under, sampler2D image, vec4 s, vec2 at) {
+  float shown = coverage(s, at);
+  if (shown <= 0.0) return under;
+  vec4 pixel = texture2D(image, (at - s.xy + s.z) / (2.0 * s.z));
+  return mix(under, pixel.rgb, pixel.a * shown);
+}
+#endif
 
 // Value noise, 0..1.
 float groundHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -81,6 +98,10 @@ vec3 groundBase(vec3 world) {
       base = mix(base, wb.rgb, wb.a);
     }
   }
+#endif
+#ifdef SHARP_WINDOW
+  base = windowLayer(base, sharpPhoto0, sharpSquare0, world.xz);
+  base = windowLayer(base, sharpPhoto1, sharpSquare1, world.xz);
 #endif
   return base;
 }
@@ -179,7 +200,7 @@ class PhotoGround extends MaterialPluginBase {
     material: StandardMaterial, textures: Texture[], squares: Vector4[], grass: Color3, sea: Vector4, sun: Vector3, detail: Texture,
     worldBase?: WorldBaseTexture, waterTex?: RawTexture, waterReach = 0,
   ) {
-    super(material, 'PhotoGround', 200, { PHOTO_GROUND: false, WORLD_BASE: false, TILE_WINDOWS: false, WATER_MASK: false });
+    super(material, 'PhotoGround', 200, { PHOTO_GROUND: false, WORLD_BASE: false, SHARP_WINDOW: false, TILE_WINDOWS: false, WATER_MASK: false });
     this.textures = textures;
     this.squares = squares;
     this.grass = grass;
@@ -198,11 +219,13 @@ class PhotoGround extends MaterialPluginBase {
     defines.SPECULARTERM = false; // the lights would have every pixel work out a shine that is black
     defines.TILE_WINDOWS = !!this.worldBase?.windows.length;
     defines.WORLD_BASE = !!this.worldBase;
+    defines.SHARP_WINDOW = !!this.worldBase?.sharp.length;
     defines.WATER_MASK = !!this.waterTex;
   }
   override getSamplers(samplers: string[]) {
     samplers.push('photo0', 'photo1', 'photo2', 'groundDetail');
     if (this.worldBase) samplers.push('worldBase');
+    if (this.worldBase?.sharp.length) samplers.push('sharpPhoto0', 'sharpPhoto1');
     if (this.waterTex) samplers.push('waterTex');
   }
   override getUniforms() {
@@ -211,6 +234,8 @@ class PhotoGround extends MaterialPluginBase {
         { name: 'square0', size: 4, type: 'vec4' },
         { name: 'square1', size: 4, type: 'vec4' },
         { name: 'square2', size: 4, type: 'vec4' },
+        { name: 'sharpSquare0', size: 4, type: 'vec4' },
+        { name: 'sharpSquare1', size: 4, type: 'vec4' },
         { name: 'grass', size: 3, type: 'vec3' },
         { name: 'sea', size: 4, type: 'vec4' },
         { name: 'origin', size: 3, type: 'vec3' },
@@ -224,6 +249,8 @@ class PhotoGround extends MaterialPluginBase {
 uniform vec4 square0;
 uniform vec4 square1;
 uniform vec4 square2;
+uniform vec4 sharpSquare0;
+uniform vec4 sharpSquare1;
 uniform vec3 grass;
 uniform vec4 sea;
 uniform vec3 origin;
@@ -244,6 +271,11 @@ uniform float detailOn;
       }
       ubo.updateVector4(`square${i}`, this.squares[i]);
       ubo.setTexture(`photo${i}`, this.textures[i]);
+    }
+    for (let i = 0; i < 2; i++) {
+      const sharp = this.worldBase?.sharp[i], half = sharp?.ready && this.worldBase!.active() ? sharp.half : 0;
+      ubo.updateFloat4(`sharpSquare${i}`, sharp?.x ?? 0, sharp?.z ?? 0, half, Math.max(1, half / 5));
+      if (sharp) ubo.setTexture(`sharpPhoto${i}`, sharp.texture);
     }
     ubo.updateColor3('grass', this.grass);
     ubo.updateVector4('sea', this.sea);

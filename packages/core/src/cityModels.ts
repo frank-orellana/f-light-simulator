@@ -13,7 +13,8 @@
 //     uint16 how many of them are large, uint16 how many are its own: the rest are what stands for it far away
 //     corners: int16 x, y, z (UNIT) from (u, v) on the ground
 //     faces: uint16 triangles, uint16 start, uint16 length (0.03 m), then uint16 corner x 3 a triangle
-import type { TileKey } from './worldTiles.ts';
+import { geoToLocal, type GeoPoint } from './map.ts';
+import type { DetailZone, TileKey } from './worldTiles.ts';
 import { tileBounds } from './worldTiles.ts';
 
 /** The kinds of wall the game can draw (its facades.ts has each one's look). In files by place in this list. */
@@ -22,9 +23,20 @@ export type Facade = (typeof FACADES)[number];
 
 export type CityId = 'boston';
 /** Where there are cities' models: tiles are asked for only there. */
-export const CITIES: readonly { id: CityId; south: number; north: number; west: number; east: number }[] = [
-  { id: 'boston', south: 42.228, north: 42.4, west: -71.192, east: -70.985 },
+export const CITIES: readonly {
+  id: CityId; south: number; north: number; west: number; east: number;
+  /** Its middle, where the ground's photo is sharp too (z16, 0.9 m a pixel); radius in m. */
+  centre: { lat: number; lon: number; radius: number };
+}[] = [
+  { id: 'boston', south: 42.228, north: 42.4, west: -71.192, east: -70.985, centre: { lat: 42.356, lon: -71.062, radius: 2500 } },
 ];
+/** The middles of the cities within reach (m) of a map's origin, in its frame. */
+export function cityZones(origin: GeoPoint, reach: number): DetailZone[] {
+  return CITIES.flatMap(({ id, centre }) => {
+    const [x, z] = geoToLocal(origin, centre.lat, centre.lon);
+    return Math.hypot(x, z) < reach ? [{ name: id, x, z, radius: centre.radius, maxZoom: 16 }] : [];
+  });
+}
 /** The city whose model a tile holds, if any. */
 export function cityOf(tile: TileKey): CityId | undefined {
   const t = tileBounds(tile);

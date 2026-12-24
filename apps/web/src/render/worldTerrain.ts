@@ -17,8 +17,9 @@ import { applyPoiFlatten, type FieldMap } from '@f-light/core/map';
 import { FLAT, rtinFor } from '@f-light/core/rtin';
 import { decodeTerrain, terrainHeight, terrainReach, type TerrainChunk } from '@f-light/core/terrain';
 import {
-  ancestorTile, COARSE_ZOOMS, MAX_TERRAIN_ZOOM, TILE_K, sampleSubChunk, tileName, tileRect, tilesAround, WORLD_TILES, type TileChoice, type TileKey,
+  ancestorTile, COARSE_ZOOMS, MAX_TERRAIN_ZOOM, TILE_K, sampleSubChunk, tileName, tileRect, tilesAround, WORLD_TILES, type DetailZone, type TileChoice, type TileKey,
 } from '@f-light/core/worldTiles';
+import { cityZones } from '@f-light/core/cityModels';
 import type { SceneryDetail } from '@f-light/core/settings';
 import { GRASS, SEA, SEA_LEVEL, type WorldBaseTexture } from './groundMaterial';
 import { PLACES_BASE_URL, remoteTileUrl } from '../platform/places';
@@ -37,6 +38,16 @@ const KEEP = 160;
 const KEEP_IMAGERY = 200;
 /** Resolution of the composite worldBase texture draped under the map's own terrain. */
 const BASE_PX = 2048;
+/**
+ * Over a city on the map's own terrain, past its own photos, two sharper windows go with the camera:
+ * half their side (m), the finest photos worth painting on them, and their pixels (Low and Medium, more).
+ * The base is 7 m a pixel at KBOS.
+ */
+const SHARP = [{ half: 1600, zoom: 15, px: [1024, 2048] }, { half: 400, zoom: 16, px: [1024, 1024] }];
+/** Seconds between painting one again as photos come in: each time all of it goes to the graphics card. */
+const SHARP_EVERY = 0.4;
+/** Maps this near a city have its sharp ground, m. */
+const CITY_REACH = 30_000;
 /** On Ultra the ground (its shape and its photo) is as fine this many times farther away. */
 const ULTRA_SPLIT = 1.6;
 /**
@@ -221,6 +232,11 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
   // ground samplers as camera-centred windows instead of shrinking them to BASE_PX.
   const windows: { texture: DynamicTexture; x: number; z: number; half: number; ready: boolean }[] = [];
   const windowPx = 1024;
+  /** Those over a city, on a map with photos of its own, the wider first; stale: a photo it shows came in. */
+  const sharp: ((typeof windows)[number] & { zoom: number; stale: boolean; painted: number })[] = [];
+  let sharpZones: DetailZone[] = [];
+  /** Whether a tile's photo is worth painting on the base: finer ones only show in the windows. */
+  const inBase = (zoom: number) => zoom <= (sharp.length ? WORLD_TILES.maxZoom : windows.length ? MAX_TERRAIN_ZOOM : Infinity);
   let eyeX = 0, eyeZ = 0;
   let baseDirty = false, baseChanged = false, photosChanged = false;
   let baseFlushTimer: ReturnType<typeof setTimeout> | undefined;
@@ -327,18 +343,54 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
     entry.mesh.useVertexColors = false;
   }
 
+  /** The camera is far enough from a window's middle to centre it again. */
+  const leaves = (w: { x: number; z: number; half: number }) => Math.max(Math.abs(eyeX - w.x), Math.abs(eyeZ - w.z)) > w.half * 0.4;
+
+  /** The photos painted on the ground, the coarser first. */
+  const paintable = () => [...imagery.values()].filter((e) => e.status === 'ok' && e.overlapsBase && e.img).sort((a, b) => a.tile.z - b.tile.z);
+
+  /** Centres a window near the camera and paints it. */
+  function paintWindow(layer: (typeof windows)[number], items: readonly ImageryEntry[]) {
+    const px = layer.texture.getSize().width, step = layer.half / 2;
+    layer.x = Math.round(eyeX / step) * step;
+    layer.z = Math.round(eyeZ / step) * step;
+    const target = layer.texture.getContext();
+    target.clearRect(0, 0, px, px);
+    const scale = px / (2 * layer.half);
+    for (const item of items) {
+      const r = tileRect(map!.origin!, item.tile);
+      const x = (r.x0 - layer.x + layer.half) * scale, y = (layer.z + layer.half - r.z1) * scale;
+      const w = (r.x1 - r.x0) * scale, h = (r.z1 - r.z0) * scale;
+      if (x < px && y < px && x + w > 0 && y + h > 0) target.drawImage(item.img!, x - 0.5, y - 0.5, w + 1, h + 1);
+    }
+    layer.texture.update();
+    layer.ready = items.length > 0;
+  }
+
+  /** One window over the city a call, as painting takes some milliseconds. */
+  function paintSharp() {
+    if (!sharp.length) return;
+    if (!sharpZones.some((c) => Math.hypot(eyeX - c.x, eyeZ - c.z) < c.radius + SHARP[0].half)) {
+      for (const w of sharp) w.ready = false;
+      return;
+    }
+    const next = sharp.find((w) => !w.ready || leaves(w) || (w.stale && clock - w.painted > SHARP_EVERY));
+    if (!next) return;
+    paintWindow(next, paintable().filter((e) => e.tile.z <= next.zoom));
+    next.stale = false;
+    next.painted = clock;
+  }
+
   function flushBaseTexture() {
     baseFlushTimer = undefined;
     if (!baseDirty || !baseTex || !map?.origin || skip <= 0) return;
     baseDirty = false;
     const ctx = baseTex.getContext();
-    const items = [...imagery.values()]
-      .filter((e) => e.status === 'ok' && e.overlapsBase && e.img)
-      .sort((a, b) => a.tile.z - b.tile.z);
+    const items = paintable();
     if (baseChanged) ctx.clearRect(0, 0, BASE_PX, BASE_PX);
     for (const item of items) {
       if (!baseChanged) break;
-      if (windows.length && item.tile.z > MAX_TERRAIN_ZOOM) continue;
+      if (!inBase(item.tile.z)) continue;
       const r = tileRect(map.origin, item.tile);
       const dx = ((r.x0 + skip) / (2 * skip)) * BASE_PX;
       const dw = ((r.x1 - r.x0) / (2 * skip)) * BASE_PX;
@@ -347,22 +399,8 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
       ctx.drawImage(item.img!, dx - 0.5, dy - 0.5, dw + 1, dh + 1);
     }
     for (const layer of windows) {
-      if (!photosChanged && layer.ready && Math.max(Math.abs(eyeX - layer.x), Math.abs(eyeZ - layer.z)) <= layer.half * 0.4) continue;
-      const step = layer.half / 2;
-      layer.x = Math.round(eyeX / step) * step;
-      layer.z = Math.round(eyeZ / step) * step;
-      const target = layer.texture.getContext();
-      target.clearRect(0, 0, windowPx, windowPx);
-      const scale = windowPx / (2 * layer.half);
-      for (const item of items) {
-        const r = tileRect(map.origin, item.tile);
-        const x = (r.x0 - layer.x + layer.half) * scale, y = (layer.z + layer.half - r.z1) * scale;
-        const w = (r.x1 - r.x0) * scale, h = (r.z1 - r.z0) * scale;
-        if (x < windowPx && y < windowPx && x + w > 0 && y + h > 0)
-          target.drawImage(item.img!, x - 0.5, y - 0.5, w + 1, h + 1);
-      }
-      layer.texture.update();
-      layer.ready = items.length > 0;
+      if (!photosChanged && layer.ready && !leaves(layer)) continue;
+      paintWindow(layer, items);
     }
     basePainted = items.length > 0;
     if (baseChanged) baseTex.update();
@@ -416,7 +454,10 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
           for (const terrainEntry of loaded.values()) {
             if (terrainEntry.mesh && terrainEntry.hasGeometry) applyImagery(terrainEntry);
           }
-          if (entry.overlapsBase) scheduleBaseFlush(!windows.length || tile.z <= MAX_TERRAIN_ZOOM);
+          if (entry.overlapsBase && (!sharp.length || inBase(tile.z))) scheduleBaseFlush(inBase(tile.z));
+          for (const w of sharp) {
+            if (tile.z <= w.zoom && r.x1 > w.x - w.half && r.x0 < w.x + w.half && r.z1 > w.z - w.half && r.z0 < w.z + w.half) w.stale = true;
+          }
         } catch {
           URL.revokeObjectURL(objectUrl);
           if (imagery.get(name) === entry) entry.status = 'missing';
@@ -561,6 +602,8 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
     photosChanged = baseChanged = baseDirty = false;
     basePainted = false;
     for (const w of windows.splice(0)) w.texture.dispose();
+    for (const w of sharp.splice(0)) w.texture.dispose();
+    sharpZones = [];
     baseTex?.dispose();
     baseTex = undefined;
     baseHandle = undefined;
@@ -604,7 +647,17 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
             windows.push({ texture, x: 0, z: 0, half, ready: false });
           }
         }
-        baseHandle = { texture: baseTex, reach, windows, active: () => enabled && basePainted };
+        // Only where the map's own ground is: beyond it each tile has its photo on its own mesh.
+        if (map.imagery?.length) sharpZones = cityZones(map.origin, CITY_REACH).filter((c) => Math.max(Math.abs(c.x), Math.abs(c.z)) < skip);
+        if (sharpZones.length) {
+          for (const { half, zoom, px } of SHARP) {
+            const texture = new DynamicTexture('cityGround', px[scenery === 'low' || scenery === 'medium' ? 0 : 1], scene, true);
+            texture.wrapU = texture.wrapV = Texture.CLAMP_ADDRESSMODE;
+            texture.anisotropicFilteringLevel = 8;
+            sharp.push({ texture, x: 0, z: 0, half, ready: false, zoom, stale: false, painted: 0 });
+          }
+        }
+        baseHandle = { texture: baseTex, reach, windows, sharp, active: () => enabled && basePainted };
       }
       wait = 0;
     },
@@ -625,9 +678,10 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
       wait = EVERY;
       eyeX = x;
       eyeZ = z;
-      if (windows.some(w => w.ready && Math.max(Math.abs(x - w.x), Math.abs(z - w.z)) > w.half * 0.4)) scheduleBaseFlush(false, false);
+      if (windows.some((w) => w.ready && leaves(w))) scheduleBaseFlush(false, false);
+      paintSharp();
       const wanted = tilesAround(map.origin!, x, z, Math.max(0, height), choice, {
-        zones: map.detailZones, polygons: map.detailPolygons, tiles: map.detailTiles,
+        zones: sharpZones.length ? [...map.detailZones ?? [], ...sharpZones] : map.detailZones, polygons: map.detailPolygons, tiles: map.detailTiles,
       });
       // Each wanted tile, or the nearest loaded parent standing in for it.
       const shown = new Map<string, Mesh>();

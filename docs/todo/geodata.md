@@ -163,8 +163,7 @@ is not built yet is greyed out with "Later" in the UI:
 - Boston is done: the city's own model, streamed as its own layer (`tiles/city`, `src/place/bostonModels.ts`, core
       `cityModels.ts`). Another city with an open model needs its bounds in `CITIES` and a baker like Boston's.
 - [ ] Boston, still to do: its bridges (the Zakim; four in the model downtown, they need heights above the sea), walls and
-      docks (left out: 40% of the triangles), and a sharper photo on the ground: downtown lies past the KBOS map's own
-      photo (3.5 km) and shows 7 m a pixel.
+      docks (left out: 40% of the triangles).
 - [ ] Releases for players carry terrain, imagery and trees only (`TILE_KINDS`, `playerRelease.ts`): add `city`, which is
       public domain (some 15 MB for all of downtown and its surroundings).
 - [ ] Boston: compare walls with photos (Frank offered his own) and correct the best-known buildings by hand
