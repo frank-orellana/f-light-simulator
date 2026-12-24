@@ -56,7 +56,7 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
                 real remote; the remotes' guide not opened before this lesson. Done: the card by the aircraft in
                 the chase, the banner as the card's head, no readouts. The banner's
                 own board, the glow, the fade, the haptics and the guide are in; untried on the headset.
-          - [ ] 6. VR: the 3D remote picture.
+          - [P] 6. VR: the 3D remote picture (`render/xrRemotePicture.ts`); untried on the headset.
           - [P] 7. VR comfort chase (`cameras.ts` seat): follows without turning, cuts behind after 60°. Frank tries it.
           - [x] 8. Content: `rc-plane-controller` as the screenplay, en and es (played through in a test).
           - [P] 9. The other four tracks (built 2026-12-23): played through in tests and pictures, untried by Frank.

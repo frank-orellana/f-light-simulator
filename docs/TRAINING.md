@@ -572,10 +572,10 @@ screen the banner and card are HTML, the tags 3D).
 **Controller picture** (what to press):
 - The remotes (VR): a picture of the one remote to use, large, the control glowing and moving:
   the trigger squeezing, the stick tilting left-right or down-up. In "show" it loops the
-  movement; in "try" it follows the player's own hand. Best as a small 3D copy of the real
-  remote model (Babylon loads it for the hand already: clone its mesh, light its
-  `xr-standard-trigger` or `xr-standard-thumbstick` component, turn the stick node); the 2D
-  drawing in `xrRemotesDrawing.ts` is the fallback. The real remote in the hand also glows on
+  movement; in "try" it follows the player's own hand. Built (`render/xrRemotePicture.ts`): a copy
+  of the very model Babylon loaded for the hand, its stick or trigger lit and moved between the
+  model's own end positions; back to the loop 1.5 s after the hand stops. The 2D drawing in
+  `xrRemotesDrawing.ts` is the fallback: no model loaded, or a step on the Menu button. The real remote in the hand also glows on
   the same component (`render/xrGlow.ts`; the models have no Menu button to light) and buzzes once.
 - The 2D drawing (since 2026-12-21, after Frank's reference drawing of the Touch Plus remotes):
   both remotes from above (stick, X/Y or A/B, Menu, thumb rest) under the card's words, the

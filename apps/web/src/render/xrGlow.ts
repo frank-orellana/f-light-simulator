@@ -1,5 +1,5 @@
 // The real remotes in VR: the stick or trigger a lesson asks for glows on the model in the hand,
-// in the blue of the card's drawing of it (xrRemotesDrawing.ts). The parts are found by the names
+// and on the copy of it on the card (xrRemotePicture.ts), in the blue of the card's drawings. The parts are found by the names
 // every model of the WebXR input profiles gives them; a model without the part (the Menu
 // button, a generic remote) just does not glow.
 import type { Material } from '@babylonjs/core/Materials/material';
@@ -7,12 +7,20 @@ import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import type { Scene } from '@babylonjs/core/scene';
-import type { WebXRInputSource } from '@babylonjs/core/XR/webXRInputSource';
 import type { VrRemoteCue } from './xrPanels';
 
 const PART: Partial<Record<VrRemoteCue['input'], string>> = {
   x: 'xr_standard_thumbstick_pressed_value', y: 'xr_standard_thumbstick_pressed_value', trigger: 'xr_standard_trigger_pressed_value',
 };
+export interface RemoteModel { hand: string; root: AbstractMesh }
+
+/** What model draws of the part input moves; a copy's names have the original's at their end. */
+export function remotePart(model: AbstractMesh, input: VrRemoteCue['input']): AbstractMesh[] {
+  const name = PART[input];
+  const part = name && model.getDescendants(false, (node) => node.name.endsWith(name))[0];
+  return part ? part.getChildMeshes(false) : [];
+}
+
 const BLUE = Color3.FromHexString('#38BDF8');
 /** Glows brighter and dimmer once in this long, ms. */
 const PULSE = 1100;
@@ -26,15 +34,11 @@ export function createRemoteGlow(scene: Scene) {
   const asked = new Set<AbstractMesh>();
 
   return {
-    /** Each frame: the parts of remotes that cues ask for glow, the others do not. */
-    update(remotes: readonly WebXRInputSource[], cues: readonly VrRemoteCue[]) {
+    /** Each frame: the parts of models that cues ask for glow, the others do not. */
+    update(models: readonly RemoteModel[], cues: readonly VrRemoteCue[]) {
       asked.clear();
       for (const { hand, input } of cues) {
-        const name = PART[input];
-        const model = name && remotes.find((r) => r.inputSource.handedness === hand)?.motionController?.rootMesh; // none till it is loaded
-        if (!model) continue;
-        const part = model.getDescendants(false, (node) => node.name === name)[0];
-        part?.getChildMeshes(false).forEach((mesh) => asked.add(mesh));
+        for (const model of models) if (model.hand === hand) for (const mesh of remotePart(model.root, input)) asked.add(mesh);
       }
       for (const [mesh, own] of lit) {
         if (asked.has(mesh)) continue;

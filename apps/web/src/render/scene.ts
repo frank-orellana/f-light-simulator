@@ -771,8 +771,6 @@ export function startRenderer(
           remote.getWorldPointerRayToRef(ray);
           ray.direction.normalize();
         });
-        const lessonRemotes = vrPanelsFrame.card?.remotes;
-        vrGlow?.update(remotes, lessonRemotes && !lessonRemotes.sticks ? lessonRemotes.cues : []);
         // In the comfort chase the lesson's card sits by the aircraft: its direction from the head.
         let focus: { yaw: number; pitch: number } | undefined;
         if (view === 'chase') {
@@ -782,7 +780,12 @@ export function startRenderer(
           focus = { yaw: Math.atan2(vrFocus.x, vrFocus.z), pitch: Math.atan2(vrFocus.y, Math.hypot(vrFocus.x, vrFocus.z)) };
         }
         vrPointed = vrPanels?.update(vrPanelsFrame, scale, vr.position, vr.rotationQuaternion.toEulerAnglesToRef(vrHead).y, vrRays.slice(0, remotes.length),
-          remotes.map(gripped), focus) ?? null;
+          remotes.map(gripped), focus, remotes) ?? null;
+        // After the boards: the card's copies of the remotes are made from unlit ones.
+        const lessonRemotes = vrPanelsFrame.card?.remotes;
+        const models = remotes.flatMap(({ inputSource, motionController }) => (
+          motionController?.rootMesh ? [{ hand: inputSource.handedness, root: motionController.rootMesh }] : [])); // none till it is loaded
+        vrGlow?.update([...models, ...vrPanels?.remoteModels() ?? []], lessonRemotes && !lessonRemotes.sticks ? lessonRemotes.cues : []);
         // Near enough for the remotes in the hands, which shrink with the player (0.3 m ahead at full size).
         vr.minZ = Math.min(main.camera.minZ, VR_NEAR * scale);
         vr.maxZ = main.camera.maxZ;

@@ -21,8 +21,10 @@ import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Scene } from '@babylonjs/core/scene';
+import type { WebXRInputSource } from '@babylonjs/core/XR/webXRInputSource';
 import { drawDroneOsd, type DroneOsdFrame } from '../ui/osd/droneOsd';
 import { drawRemotes, drawRemotesSheet, drawSticks, type RemoteHand, type RemotePart, type RemoteView } from './xrRemotesDrawing';
+import { createRemotePicture, type PictureBox } from './xrRemotePicture';
 import type { FlightRow } from '../ui/osd/flightRows';
 import { drawRadio, type VrRadio } from './xrRadio';
 import { loadVrBoards, saveVrBoards, type VrBoardName } from '../platform/vrBoards';
@@ -159,6 +161,8 @@ const CARD_BY_SIDE = -0.4, CARD_BY_UP = 0.38, CARD_BY_DISTANCE = 0.8;
  */
 const BANNER_DISTANCE = 1.5, BANNER_UP = 0.4, BANNER_LEVEL_UP = 0.45, BANNER_WORDS = 0.07, BANNER_FADE = 0.25;
 const BANNER_WIDTH = 0.86, BANNER_HEIGHT = 0.34, BANNER_PX = 1280;
+/** The card, m wide at full size. */
+const CARD_WIDTH = 0.4;
 /** The card beside the big message: this size of itself, and further left. */
 const CARD_SMALL = 0.8, CARD_SMALL_SIDE = -0.57;
 /** The card keeps at least this much under its words for the remotes, px. */
@@ -253,7 +257,7 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
   let droneDrawnAt = -Infinity;
   const cardAt = new TransformNode('vr-card', scene);
   cardAt.parent = root;
-  const card = board(scene, 'vr-card', 0.4, 0.3, 1024, cardAt);
+  const card = board(scene, 'vr-card', CARD_WIDTH, 0.3, 1024, cardAt);
   const bannerAt = new TransformNode('vr-banner', scene);
   bannerAt.parent = root;
   const banner = board(scene, 'vr-banner', BANNER_WIDTH, BANNER_HEIGHT, BANNER_PX, bannerAt);
@@ -282,6 +286,9 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
   fadeSphere.material = fadeMaterial;
   fadeSphere.setEnabled(false);
   card.mesh.setEnabled(false);
+  /** The remote to use, in 3D on the card, once its model is there; until then the flat drawing. */
+  const picture = createRemotePicture(scene, card.mesh, PANEL_GROUP);
+  const pictureBox: PictureBox = { x: 0, y: 0, w: 0.1, h: 0.1 };
   let shownCard = '', cardDrawnAt = -Infinity;
   /** Where the card faces from the head (rad), and whether the player has put it somewhere. */
   let cardYaw: number | null = null, cardPinned = false, steppedAt = performance.now();
@@ -401,7 +408,19 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
     menu.texture.update();
   }
 
-  function drawCard(l: VrCard, on = card) {
+  /** Room on the card for the 3D remotes, and under it which they are. */
+  function drawPictureName(remotes: NonNullable<VrCard['remotes']>, x: number, y: number, width: number, height: number) {
+    const { ctx, w, h } = card, m = CARD_WIDTH / w, name = 46;
+    Object.assign(pictureBox, { x: (x + width / 2 - w / 2) * m, y: (h / 2 - y - (height - name) / 2) * m, w: width * m, h: (height - name) * m });
+    const hands = (['left', 'right'] as const).filter((hand) => remotes.cues.some((c) => c.hand === hand));
+    ctx.fillStyle = DIM;
+    ctx.font = '600 34px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    hands.forEach((hand, i) => ctx.fillText(remotes[hand], x + width * (hands.length > 1 ? 0.35 + 0.3 * i : 0.5), y + height - 10));
+    ctx.textAlign = 'left';
+  }
+
+  function drawCard(l: VrCard, on = card, solid = false) {
     const { ctx, w, h } = on;
     backdrop(ctx, w, h);
     if (l.sheet) {
@@ -437,8 +456,8 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
     }
     if (l.remotes) {
       const from = y + 16, to = h - pad - barRoom;
-      const draw = l.remotes.sticks ? drawSticks : drawRemotes;
-      draw(ctx, pad, from, width, to - from, l.remotes.cues, (performance.now() % REMOTES_GLIDE) / REMOTES_GLIDE, l.remotes);
+      if (solid) drawPictureName(l.remotes, pad, from, width, to - from);
+      else (l.remotes.sticks ? drawSticks : drawRemotes)(ctx, pad, from, width, to - from, l.remotes.cues, (performance.now() % REMOTES_GLIDE) / REMOTES_GLIDE, l.remotes);
     }
     if (l.progress !== undefined) {
       const top = h - pad - 24;
@@ -673,12 +692,15 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
     update(
       frame: VrPanelsFrame, scale: number, head: Vector3, facing: number, rays: readonly Ray[] = [],
       grips: readonly boolean[] = [],
-      focus?: VrFocus,
+      focus?: VrFocus, remotes: readonly WebXRInputSource[] = [],
     ): number | null {
       if (root.scaling.x !== scale) root.scaling.setAll(scale);
       const now = performance.now();
       const dt = Math.min(0.1, (now - steppedAt) / 1000);
       steppedAt = now;
+      const asked = frame.card?.remotes;
+      const cues = asked && !asked.sticks ? asked.cues : [];
+      const solid = cues.length > 0 && picture.ready(remotes, cues);
       const readoutsKey = JSON.stringify([frame.rows, frame.alert, frame.cue]);
       // An alert's first frame shows at once; numbers moving wait their turn.
       const due = now - drawnAt >= READOUTS_EVERY || frame.alert !== lastAlert;
@@ -745,14 +767,15 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
       // With a menu up (a lesson's end) the card holds still, as the menu does, so they never cross.
       if (coached && !open) follow(head, facing, scale, dt, small, by);
       if (coached && frame.card && now - cardDrawnAt >= CARD_EVERY) {
-        const cardKey = JSON.stringify(frame.card);
-        // The remotes' arrows glide: redrawn as often as the card may be.
-        if (cardKey !== shownCard || frame.card.remotes?.cues.length) {
+        const cardKey = JSON.stringify([frame.card, solid]);
+        // The flat remotes' arrows glide: redrawn as often as the card may be.
+        if (cardKey !== shownCard || (!solid && frame.card.remotes?.cues.length)) {
           shownCard = cardKey;
           cardDrawnAt = now;
-          drawCard(frame.card);
+          drawCard(frame.card, card, solid);
         }
       }
+      if (coached) picture.update(remotes, solid ? cues : [], pictureBox);
       let pointed: number | null = null;
       if (frame.menu) {
         const menuKey = JSON.stringify(frame.menu);
@@ -767,6 +790,8 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
       lasers.forEach((mesh, i) => { if (i >= rays.length || (!frame.menu && !aiming.has(i))) mesh.setEnabled(false); });
       return pointed;
     },
+    /** The remotes drawn in 3D on the card, for xrGlow.ts to light. */
+    remoteModels: () => picture.models(),
     /** The ray (a remote) carrying a board, or null. */
     carrying: () => drag?.ray ?? null,
     /** Whether the player has moved any board. */
@@ -784,6 +809,7 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
       radio.dispose();
       menu.dispose();
       drone.dispose();
+      picture.dispose(); // before the card it is on
       card.dispose();
       banner.dispose();
       guide.dispose();
