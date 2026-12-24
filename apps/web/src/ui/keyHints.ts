@@ -6,6 +6,9 @@ import { t } from '../i18n';
 /** The player's keys while they should be shown on screen; null on touch devices. */
 export const keyHints = shallowRef<KeyBindings | null>(null);
 
+/** What lowers the flaps, by name: the controller's button or lever while it flies, else the key; '' for the buttons on the screen. */
+export const flapsInput = shallowRef('');
+
 const ARROWS: Record<string, string> = { ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→' };
 
 // Chromium can tell what the keyboard layout prints on each key ("KeyW" is Z on AZERTY).

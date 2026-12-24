@@ -8,7 +8,7 @@ import type { TrainingSnapshot } from '@f-light/core/training';
 import { t } from '../i18n';
 import type { HowWay } from '../i18n/locales/en';
 import type { VrRemoteCue } from '../render/xrPanels';
-import { keyHints, keyLabel } from './keyHints';
+import { flapsInput, keyHints, keyLabel } from './keyHints';
 
 export type TrainingInputKind = ControllerType | 'keyboard' | 'touch';
 
@@ -64,10 +64,12 @@ function checklistCopy(s: TrainingSnapshot) {
 }
 
 /** Compact, controller-aware action cue (respects stick mode, keys, or controller type). */
-function inputCue(s: TrainingSnapshot, inputKind: TrainingInputKind, stickMode: StickMode, speedReached: boolean) {
+function inputCue(s: TrainingSnapshot, inputKind: TrainingInputKind, stickMode: StickMode, speedReached: boolean, remotes: boolean) {
   if (speedReached) return t.training.speedGood;
-  const h = s.controlHint;
+  // The remotes have nothing for the flaps: the step's other control.
+  const h = remotes && s.controlHint?.control === 'flaps' ? s.alsoHints[0] : s.controlHint;
   if (!h || s.phase !== 'running') return '';
+  if (h.control === 'flaps') return t.training.cues.flaps(flapsInput.value || (h.direction > 0 ? '▼' : '▲'));
   const c = h.control === 'collective' ? 'throttle' : h.control;
   if (c !== 'roll' && c !== 'pitch' && c !== 'yaw' && c !== 'throttle') return '';
 
@@ -183,7 +185,7 @@ export function trainingCopy(s: TrainingSnapshot, inputKind: TrainingInputKind, 
     timer: `${Math.floor(secs / 60)}:${(secs % 60).toFixed(1).padStart(4, '0')}`,
     prompt: words?.prompt ?? s.promptKey,
     hint: s.hintKey && words?.hint ? words.hint : '',
-    cue: inputCue(s, inputKind, stickMode, speedReached),
+    cue: inputCue(s, inputKind, stickMode, speedReached, !!remotes),
     cueOk: speedReached,
     warning: s.warningKey ? t.training.warnings[s.warningKey as keyof typeof t.training.warnings] ?? '' : '',
     fail: s.failKey ? t.training.fails[s.failKey as keyof typeof t.training.fails] ?? '' : '',

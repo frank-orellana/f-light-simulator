@@ -982,6 +982,7 @@ export const es: Messages = {
       moveStick: (stick: string, dir: string) => `${stick} ${dir}`,
       dragStick: (stick: string, dir: string) => `Arrastra ${stick.toLowerCase()} ${dir}`,
       pressKeys: (keys: string) => `Teclas: ${keys}`,
+      flaps: (input: string) => `Flaps: ${input}`,
       flightstick: {
         yaw: (dir: string) => `Gira el joystick ${dir}`,
         pitch: (dir: string) => `Mueve el joystick ${dir}`,
@@ -1150,7 +1151,7 @@ export const es: Messages = {
       },
       'realPlaneLanding.setFlaps': {
         prompt: 'Despliega flaps o baja de 35 m/s para final.',
-        hint: 'Usa el mando de flaps (tecla F) y reduce ligeramente el acelerador.',
+        hint: 'Baja los flaps un punto y reduce ligeramente el acelerador.',
       },
       'realPlaneLanding.glideslope': {
         prompt: 'Sigue la senda por las tres puertas de aproximación.',

@@ -100,7 +100,7 @@ import WelcomeScreen from './ui/WelcomeScreen.vue';
 import AircraftSetupScreen from './ui/AircraftSetup.vue';
 import { controls, radioScreen, raw, status } from './ui/live';
 import { inputLabel } from './ui/inputLabel';
-import { keyHints, keyLabel } from './ui/keyHints';
+import { flapsInput, keyHints, keyLabel } from './ui/keyHints';
 import ViewButton from './ui/ViewButton.vue';
 import InGameMenu from './ui/InGameMenu.vue';
 import { createSound } from './audio/sound';
@@ -194,6 +194,10 @@ const keyPressed = (e: KeyboardEvent) => {
 };
 if (!onComputer.value) addEventListener('keydown', keyPressed);
 watchEffect(() => { keyHints.value = onComputer.value ? profile.value.keys : null; });
+watchEffect(() => {
+  const lever = radioActive.value ? mapping.value?.flaps : undefined, key = profile.value.keys.flapsDown;
+  flapsInput.value = lever && pad.value ? inputLabel(lever, pad.value.axes) : onComputer.value && key ? keyLabel(key) : '';
+});
 // A controller with no calibration yet: new, or the first time the game is opened with it.
 const suggestCalibration = computed(() =>
   loaded.value && !welcomeUp.value && !!pad.value && (!mapping.value || !!padKnown.value) && !calibrating.value

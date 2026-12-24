@@ -314,7 +314,8 @@ export const REAL_PLANE_LESSONS: readonly LessonDefinition[] = [
       {
         id: 'set-flaps',
         promptKey: 'realPlaneLanding.setFlaps',
-        controlHint: { control: 'throttle', direction: -1 },
+        controlHint: { control: 'flaps', direction: 1 },
+        alsoHints: [{ control: 'throttle', direction: -1 }],
         scoreWeight: 20,
         scoreLabelKey: 'controls',
         hintAfter: 12,

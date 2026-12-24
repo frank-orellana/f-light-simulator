@@ -1000,6 +1000,7 @@ export const en = {
       moveStick: (stick: string, dir: string) => `${stick} ${dir}`,
       dragStick: (stick: string, dir: string) => `Drag ${stick.toLowerCase()} ${dir}`,
       pressKeys: (keys: string) => `Keys: ${keys}`,
+      flaps: (input: string) => `Flaps: ${input}`,
       flightstick: {
         yaw: (dir: string) => `Twist stick ${dir}`,
         pitch: (dir: string) => `Move stick ${dir}`,
@@ -1168,7 +1169,7 @@ export const en = {
       },
       'realPlaneLanding.setFlaps': {
         prompt: 'Deploy flaps or slow below 35 m/s for final approach.',
-        hint: 'Use your flaps control (F key) and ease back throttle.',
+        hint: 'Lower the flaps a notch and ease back the throttle.',
       },
       'realPlaneLanding.glideslope': {
         prompt: 'Follow the glideslope through all three approach gates.',
