@@ -238,15 +238,15 @@ Town's base ships everywhere. Its scenery and courses can be selected independen
 - Tested the catalogue with the real env-0 builds through F_LIGHT_PLACES, injecting the
   resulting rows into the env-2 page. Five older builds were flagged. No rebuild or release
   was performed. Configure the same places directory and checkout for day-to-day work.
-- Next handoffs: connecting the Cloudflare R2 store (Maps for players, below), production packaging. Keep the
+- Next handoffs: the public store for maps (Maps for players, below), production packaging. Keep the
   private preview payload out of the production catalogue and replace the URL for large maps.
 
 ### Maps for players (2026-12-24)
 
 Geodata's Release step, **Release to players**, into the store picked there: **Practice**, a folder of
-this computer (`data/practice-store`), or **Test**, on Cloudflare R2. Test is not connected yet: Frank
-is to make the bucket (below), at a subdomain of a domain they own. Until then it was tried only
-against a stand-in for R2 on this computer.
+this computer (`data/practice-store`), or **Test**, on Cloudflare R2 at `maps-test.frank-orellana.com`.
+Test is connected since 2026-12-24, with Marshfield v13 on it, flown from there. The public store waits
+for the LLC's account and domain: the address is built into each version of the game.
 
 - `place/stores.ts` lists the stores; a store is `get`, `put` and `copy` (`releaseStore.ts`).
   `cacheControlOf` says how long each file may be cached.
@@ -266,10 +266,11 @@ against a stand-in for R2 on this computer.
 - Streamed buildings and taxiways (OpenStreetMap) are left out until their licence is reviewed
   (`TILE_KINDS`). The game still asks for them: about 31 missing files at the start of a flight.
 - To fly it: `VITE_PLACES_BASE_URL` for the game's dev server, `places-dev/practice` or the test address.
+- The game takes the online map only when its version is higher than its own copy's.
 - To do: a public store beside Test, downloads of races (`content/<digest>.json`), and not asking for
   scenery the store does not have.
 
-Connecting the test store, in Cloudflare:
+Connecting a store, as done for Test in Cloudflare:
 
 1. R2, a bucket `f-light-maps-test`; in its settings, Custom Domains, `maps-test.frank-orellana.com`.
 2. In its settings, CORS policy, so the game may read it from any address (the files are public):
