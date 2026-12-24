@@ -88,13 +88,8 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       (RACING.md, "Multiplayer").
 - [ ] Mission mode (via `Simulation.on` events):
       - [ ] Engine failure landing (Frank, 2026-12-23, after flying it):
-            - [ ] Let the airplane glide and roll on the runway for a few seconds after it touches
-                  down, before the mission ends.
             - [ ] Open question: warn about the flaps, or give more instructions on the way down?
             - [ ] Open question: several difficulty levels for the same mission?
-      - [ ] Hiker rescue (Frank, 2026-12-23): "Low rotor RPM" shows all the time. Probably a bug in
-            the warning for every helicopter; if his controls cause it (an input held), the warning
-            should say which input, so he can let go of it.
       - [ ] Engine failure landing for helicopters: a helicopter needs its model's own engine out for an autorotation.
 - [ ] Radio screen follow-ups:
       - [ ] Tune the analog snow's range (250 to 900 m, an estimate).

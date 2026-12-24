@@ -11,7 +11,7 @@ export const es: Messages = {
   noController: 'No se detecta el radio. Mueve un stick o acciona un interruptor.',
   returnToField: (seconds: number) => `Vuelve a la zona de vuelo en ${seconds}…`,
   stall: 'PÉRDIDA',
-  rotorWarnings: { lowRpm: 'RPM DE ROTOR BAJAS', lowG: 'G BAJA', vortexRing: 'ANILLO DE VÓRTICES', highRpm: 'RPM DE ROTOR ALTAS' },
+  rotorWarnings: { lowRpm: 'RPM DE ROTOR BAJAS', lowRpmHold: 'RPM DE ROTOR BAJAS: CORTE DE MOTOR ACTIVADO', lowG: 'G BAJA', vortexRing: 'ANILLO DE VÓRTICES', highRpm: 'RPM DE ROTOR ALTAS' },
   crashed: (seconds: number, water: boolean) => `${water ? '¡HAS CAÍDO AL AGUA!' : '¡ACCIDENTE!'} De vuelta en la pista en ${seconds}…`,
   crashedRace: {
     lastGate: (seconds: number, water: boolean) => `${water ? '¡HAS CAÍDO AL AGUA!' : '¡ACCIDENTE!'} De vuelta en la última puerta en ${seconds}…`,

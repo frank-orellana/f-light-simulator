@@ -17,6 +17,9 @@ export const FULL_TURN = 0.9 * 2 * Math.PI;
 /** A loop must point the nose this near straight up on the way round (sine of 53°), so a steep turn is no loop. */
 export const NOSE_UP = 0.8;
 
+/** Rolling out after a landing: seconds back in the air that are still a bounce, and m/s that are stopped. */
+const BOUNCE = 2, STOPPED = 0.5;
+
 export type MissionPhase = 'flying' | 'complete' | 'failed';
 /** crash, the time limit, or a delivery's load broken by a hard landing or a crash. */
 export type MissionFailure = 'crash' | 'timeUp' | 'cargoDamaged';
@@ -72,6 +75,8 @@ export class MissionRunner {
   private prev: { time: number; position: Vec3 } | null = null;
   /** When the aircraft last came into the next objective's zone (a held zone); null when outside. */
   private entered: number | null = null;
+  /** Rolling out (a landing's roll): when it touched down, and when it was last on the ground. */
+  private rollout: { since: number; down: number } | null = null;
   /** The next objective's pursuit: the target's distance along its path, and seconds near it. */
   private chase: { last: number; distance: number; seconds: number } | null = null;
   /** The next objective's figure: each step's turn about the aircraft's own axis (rad), and whether the nose was up. */
@@ -116,7 +121,10 @@ export class MissionRunner {
     if (e.type === 'takeoff' && t.kind === 'takeoff') this.done(e.time);
     else if (e.type === 'landing' && t.kind === 'landing') {
       const speed = Math.hypot(...state.velocity);
-      if ((!t.zone || inZone(t.zone, state.position)) && (t.maxSpeed === undefined || speed <= t.maxSpeed)) this.done(e.time);
+      if ((!t.zone || inZone(t.zone, state.position)) && (t.maxSpeed === undefined || speed <= t.maxSpeed)) {
+        if (t.roll === undefined) this.done(e.time);
+        else this.rollout ??= { since: e.time, down: e.time };
+      }
     }
   }
 
@@ -139,7 +147,15 @@ export class MissionRunner {
     }
     if (!this.advanceClock(time) || !next || state.crashed) return;
     const t = next.trigger;
-    if (t.kind === 'zone') {
+    if (t.kind === 'landing' && this.rollout) {
+      const out = this.rollout;
+      if (!state.onGround) {
+        if (time - out.down > BOUNCE) this.rollout = null; // flying again: land once more
+        return;
+      }
+      out.down = time;
+      if (time - out.since >= (t.roll ?? 0) || Math.hypot(...state.velocity) < STOPPED) this.done(time);
+    } else if (t.kind === 'zone') {
       const slow = t.maxSpeed === undefined || Math.hypot(...state.velocity) <= t.maxSpeed;
       if (!slow || !inZone(t.zone, state.position)) this.entered = null;
       else {
@@ -201,7 +217,7 @@ export class MissionRunner {
     const limit = this.mission.timeLimit;
     const at = this.mission.engineFailure?.at;
     if (at !== undefined && at <= (limit ?? Infinity) && time >= this.startTime + at) this.cutEngine(this.startTime + at);
-    if (limit === undefined || time <= this.startTime + limit) return true;
+    if (limit === undefined || time <= this.startTime + limit || this.rollout) return true; // down in time: it rolls out
     this.fail(this.startTime + limit, 'timeUp');
     return false;
   }
@@ -212,6 +228,7 @@ export class MissionRunner {
     if (objective.cargo) this.loaded = objective.cargo === 'load';
     this.index++;
     this.entered = null;
+    this.rollout = null;
     this.chase = null;
     this.turns = [];
     if (this.index >= this.mission.objectives.length) {

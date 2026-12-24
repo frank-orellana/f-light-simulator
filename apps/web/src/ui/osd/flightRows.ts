@@ -44,7 +44,7 @@ export function flightRows(osd: OsdSettings, status: Status, controls: Controls)
   if (f.rpm && status.power) add(t.osd.fields.rpm, status.rpm.toFixed(0), t.osd.rpmUnit);
   if (f.timer) add(t.osd.fields.timer, osdClock(status.flyTime));
   if (status.rotorRpm) {
-    add(t.osd.rotor, (status.rotorRpm * 100).toFixed(0), '%', status.rotorWarning === 'lowRpm' || status.rotorWarning === 'highRpm');
+    add(t.osd.rotor, (status.rotorRpm * 100).toFixed(0), '%', status.rotorWarning === 'lowRpm' || status.rotorWarning === 'lowRpmHold' || status.rotorWarning === 'highRpm');
   }
   if (status.flapMax) rows.push({ label: t.osd.flaps, parts: [{ text: `${(status.flap * 180 / Math.PI).toFixed(0)}°` }], flaps: true });
   return rows;

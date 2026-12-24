@@ -16,7 +16,8 @@ export interface MissionZone { center: Vec3; radius: number; below?: number; abo
 /**
  * What finishes an objective.
  * - takeoff: leaving the ground (anywhere).
- * - landing: touching down, in a zone if given, no faster than maxSpeed m/s if given.
+ * - landing: touching down, in a zone if given, no faster than maxSpeed m/s if given; with roll,
+ *   once it has then rolled that many seconds, or stopped (a crash meanwhile still counts).
  * - zone: being in the zone, for hold seconds on end if given (a hover over a spot), no
  *   faster than maxSpeed m/s if given (a rescue: low and still over the person).
  * - gate: flying through a gate (gates.ts), along its heading.
@@ -28,7 +29,7 @@ export interface MissionZone { center: Vec3; radius: number; below?: number; abo
  */
 export type MissionTrigger =
   | { kind: 'takeoff' }
-  | { kind: 'landing'; zone?: MissionZone; maxSpeed?: number }
+  | { kind: 'landing'; zone?: MissionZone; maxSpeed?: number; roll?: number }
   | { kind: 'zone'; zone: MissionZone; hold?: number; maxSpeed?: number }
   | { kind: 'gate'; gate: Gate }
   | { kind: 'pursuit'; path: Vec3[]; speed: number; radius: number; seconds: number; loop?: boolean }
@@ -113,7 +114,7 @@ function checkTrigger(t: unknown, where: string, fail: (p: string) => void) {
     case 'takeoff': return;
     case 'landing':
       if (t.zone !== undefined) checkZone(t.zone, `${where}.zone`, fail);
-      if (t.maxSpeed !== undefined && !positive(t.maxSpeed)) fail(`${where}.maxSpeed`);
+      for (const k of ['maxSpeed', 'roll'] as const) if (t[k] !== undefined && !positive(t[k])) fail(`${where}.${k}`);
       return;
     case 'zone':
       checkZone(t.zone, `${where}.zone`, fail);

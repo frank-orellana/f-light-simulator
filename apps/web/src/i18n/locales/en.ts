@@ -9,7 +9,7 @@ export const en = {
   noController: 'No radio detected. Move a stick or press a switch.',
   returnToField: (seconds: number) => `Return to the flying zone in ${seconds}…`,
   stall: 'STALL',
-  rotorWarnings: { lowRpm: 'LOW ROTOR RPM', lowG: 'LOW G', vortexRing: 'VORTEX RING', highRpm: 'HIGH ROTOR RPM' },
+  rotorWarnings: { lowRpm: 'LOW ROTOR RPM', lowRpmHold: 'LOW ROTOR RPM: THROTTLE HOLD IS ON', lowG: 'LOW G', vortexRing: 'VORTEX RING', highRpm: 'HIGH ROTOR RPM' },
   crashed: (seconds: number, water: boolean) => `${water ? 'CRASHED INTO THE WATER' : 'CRASHED'}. Back on the runway in ${seconds}…`,
   crashedRace: {
     lastGate: (seconds: number, water: boolean) => `${water ? 'CRASHED INTO THE WATER' : 'CRASHED'}. Back at the last gate in ${seconds}…`,

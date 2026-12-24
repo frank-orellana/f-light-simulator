@@ -3,7 +3,7 @@ import type { AssistLevel } from '@f-light/core/assist';
 import type { Controls } from '@f-light/core/input';
 import type { Quat } from '@f-light/core/math';
 
-export type RotorWarning = 'lowRpm' | 'lowG' | 'vortexRing' | 'highRpm';
+export type RotorWarning = 'lowRpm' | 'lowRpmHold' | 'lowG' | 'vortexRing' | 'highRpm';
 
 // Values that change every frame. Read them only in small display components or inside <Live>
 // (Live.vue): a template that reads them re-renders every frame, which makes open <select> menus

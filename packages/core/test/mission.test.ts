@@ -422,3 +422,33 @@ test('built-in missions parse and list flyable airplanes for engine-failure land
   assert.ok(canStartMission('town-engine-out', 'tourer'));
   assert.ok(!canStartMission('town-engine-out', 'whoop'));
 });
+
+test('a landing with a roll ends after the roll, when stopped, or not at all if it flies on or crashes', () => {
+  const rolling = () => new MissionRunner(mission({ kind: 'landing', roll: 5 }));
+  const land = { type: 'landing', id: 'p', time: 10 } as const;
+  const down = state([0, 0, 0], true, [0, 0, 20]), up = state([0, 1, 0], false, [0, 0, 20]);
+  const whole = rolling();
+  whole.handle(land, down);
+  whole.update(11, down);
+  whole.update(12, up); // a bounce
+  whole.update(13, down);
+  assert.equal(whole.phase, 'flying');
+  whole.update(15, down);
+  assert.equal(whole.phase, 'complete');
+
+  const stopped = rolling();
+  stopped.handle(land, down);
+  stopped.update(12, state([0, 0, 0], true));
+  assert.equal(stopped.phase, 'complete');
+
+  const away = rolling();
+  away.handle(land, down);
+  away.update(13, up);
+  away.update(16, down); // the event that says it landed again is still to come
+  assert.equal(away.phase, 'flying');
+
+  const crashed = rolling();
+  crashed.handle(land, down);
+  crashed.handle({ type: 'crash', id: 'p', time: 12 }, state([0, 0, 0], true, [0, 0, 5], true));
+  assert.equal(crashed.reason, 'crash');
+});

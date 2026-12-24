@@ -2217,7 +2217,7 @@ function frame(elapsed: number) {
   const r = s.rotor;
   status.rotorRpm = r?.rpm ?? 0;
   status.rotorWarning = !r || s.crashed ? undefined
-    : r.lowRpm ? 'lowRpm' : r.lowG ? 'lowG' : r.vortexRing ? 'vortexRing' : r.highRpm ? 'highRpm' : undefined;
+    : r.lowRpm ? ((controls.aux?.throttleHold ?? 0) >= 0.5 ? 'lowRpmHold' : 'lowRpm') : r.lowG ? 'lowG' : r.vortexRing ? 'vortexRing' : r.highRpm ? 'highRpm' : undefined;
   status.orientation = [...s.orientation] as Quat; // a copy: the model turns its own in place, unseen by Vue
   // Over the average frame time: an average of each frame's rate reads high when they are uneven.
   if (elapsed > 0 && elapsed < 1) { // longer: the tab was hidden
