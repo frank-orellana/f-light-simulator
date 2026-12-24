@@ -42,11 +42,15 @@ export function hotasParts(db: ControllerDb, modelId: string): Map<string, Hotas
   return out;
 }
 
+/** The part on a raw channel, and whether that channel counts the other way round (on Windows the
+ *  throttle reads -1 pushed forward), as in ChannelFact.sign. */
+export interface HotasChannel { part: HotasPart; sign: 1 | -1 }
+
 /** The part on each raw channel of a connected HOTAS One, as its layout in the database says. */
-export function hotasPartsByChannel(known: { db: ControllerDb; modelId: string; layout: KnownLayout }): Map<number, HotasPart> {
+export function hotasPartsByChannel(known: { db: ControllerDb; modelId: string; layout: KnownLayout }): Map<number, HotasChannel> {
   const parts = hotasParts(known.db, known.modelId);
   return new Map(known.layout.channels.flatMap((c) => {
     const part = parts.get(c.input);
-    return part ? [[c.channel, part] as const] : [];
+    return part ? [[c.channel, { part, sign: c.sign ?? 1 }] as const] : [];
   }));
 }

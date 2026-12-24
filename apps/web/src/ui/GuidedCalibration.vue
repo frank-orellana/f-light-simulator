@@ -14,7 +14,7 @@ import {
   type AuxName, type Binding, type ControlName, type Controls, type Mapping, type PowerMiddle, type StickMode, type SwitchSteps,
 } from '@f-light/core/input';
 import type { GamepadPart } from '@f-light/core/controllers/gamepadParts';
-import type { HotasPart } from '@f-light/core/controllers/hotasParts';
+import type { HotasChannel } from '@f-light/core/controllers/hotasParts';
 import { asFlown, CONTROLLER_TYPES, powerSpringsBack, readControllerFile, type ControllerProfile, type ControllerType } from '@f-light/core/profile';
 import { t } from '../i18n';
 import { askWave } from './askWave';
@@ -47,7 +47,7 @@ const props = defineProps<{
   /** An Xbox-style controller's parts by raw channel: it is drawn as one. */
   xboxParts: ReadonlyMap<number, GamepadPart> | null;
   /** A T.Flight HOTAS One's parts by raw channel (ControllerDialog), to draw it. */
-  hotasParts?: ReadonlyMap<number, HotasPart> | null;
+  hotasParts?: ReadonlyMap<number, HotasChannel> | null;
 }>();
 /** done: the whole setup, the sticks found and the switches (a skipped one is left out). pick: set up that
  *  connected controller instead. */

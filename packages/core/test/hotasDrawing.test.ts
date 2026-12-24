@@ -27,7 +27,9 @@ test('every input of the HOTAS One is a part of its drawing, by its label or its
 test('a connected HOTAS One: the part on each raw channel, as its layout says', () => {
   const layout = SHIPPED_DB.layouts.find((l) => l.id === `${HOTAS}/usb/chromium-windows-web`)!;
   const parts = hotasPartsByChannel({ db: SHIPPED_DB, modelId: HOTAS, layout });
-  assert.deepEqual([0, 1, 2, 5, 7, 9, 10, 20].map((c) => parts.get(c)), ['roll', 'pitch', 'throttle', 'twist', 'rocker', 'hat', 'trigger', 'view']);
+  assert.deepEqual([0, 1, 2, 5, 7, 9, 10, 20].map((c) => parts.get(c)?.part), ['roll', 'pitch', 'throttle', 'twist', 'rocker', 'hat', 'trigger', 'view']);
+  assert.equal(parts.get(2)?.sign, -1, 'the throttle reads -1 pushed forward');
+  assert.equal(parts.get(1)?.sign, 1);
 });
 
 test('the HOTAS One drawing: each input clickable, its actions written, what moves lit', () => {

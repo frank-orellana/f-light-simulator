@@ -5,7 +5,7 @@
 import { computed } from 'vue';
 import { controlsByChannel, hatDirection, type ControlName, type Controls, type Mapping } from '@f-light/core/input';
 import type { LiveValue } from '@f-light/core/controllers/drawing';
-import type { HotasPart } from '@f-light/core/controllers/hotasParts';
+import type { HotasChannel, HotasPart } from '@f-light/core/controllers/hotasParts';
 import { hotasSvg } from '@f-light/core/controllers/hotasSvg';
 import { t } from '../i18n';
 import { inputDoes } from './auxValue';
@@ -16,7 +16,7 @@ defineOptions({ live: true }); // follows every frame, as it should (dev/renderG
 
 const props = defineProps<{
   /** Which part each raw channel is (core hotasPartsByChannel). */
-  parts: ReadonlyMap<number, HotasPart>;
+  parts: ReadonlyMap<number, HotasChannel>;
   mapping: Mapping;
   /** Its views alone, the stick and throttle going as these controls do. */
   asked?: { controls: Controls; hot: ControlName | null; all: boolean };
@@ -26,7 +26,7 @@ const props = defineProps<{
 const CONTROL: Partial<Record<HotasPart, ControlName>> = { roll: 'roll', pitch: 'pitch', twist: 'yaw', throttle: 'throttle' };
 
 const inputs = computed(() => [...props.parts.keys()].map((c) => ({ id: String(c), label: '' })));
-const partOf = computed(() => new Map([...props.parts].map(([c, p]) => [String(c), p])));
+const partOf = computed(() => new Map([...props.parts].map(([c, { part }]) => [String(c), part])));
 const byChannel = computed(() => controlsByChannel(props.mapping));
 const isStick = (n: string): n is ControlName => n in t.guided.sticks;
 const does = (i: { id: string }) => (byChannel.value.get(Number(i.id)) ?? [])
@@ -38,12 +38,12 @@ const moved = useMovedInputs(() => props.mapping).channels;
 const now = computed(() => {
   const live = new Map<string, LiveValue>(), lit = new Set<string>();
   const { asked } = props;
-  for (const [c, part] of props.parts) {
+  for (const [c, { part, sign }] of props.parts) {
     const id = String(c);
     if (!asked) {
-      const v = raw.value[c] ?? 0;
+      const read = raw.value[c] ?? 0, v = read * sign;
       if (part === 'hat') {
-        const d = hatDirection(v);
+        const d = hatDirection(read);
         live.set(id, { x: d.x, y: -d.y });
       } else if (part === 'throttle') live.set(id, (v + 1) / 2);
       else if (part === 'roll' || part === 'pitch' || part === 'rocker') live.set(id, v);
