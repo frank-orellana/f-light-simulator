@@ -105,6 +105,8 @@ export interface CameraRig {
  *  turned VR_CHASE_TURN from the seat's heading or jumped VR_CHASE_JUMP m (a scene's start). Behind an
  *  aircraft smaller than a metre the player is as small in proportion: a whoop would be a speck. */
 const VR_CHASE_BACK = 1.3, VR_CHASE_MIN = 1.3, VR_CHASE_UP = 0.35, VR_CHASE_EASE = 0.15, VR_CHASE_TURN = Math.PI / 3, VR_CHASE_JUMP = 10;
+/** The near plane where nothing comes close, m: under the chase camera, never lower than 0.3 m, the ground still shows. */
+const FARTHEST_NEAR = 0.25;
 /** The most a buffet turns the view on board, rad (about 0.6°). */
 const SHAKE = 0.01;
 
@@ -200,7 +202,7 @@ export function createCameraRig(
       chaseAt.addInPlace(trail.scaleToRef(most / (most + trail.length()), trailed));
     }
     chaseAt.y = Math.max(chaseAt.y, Math.min(0.3, look.chase.height * scale)); // above the ground
-    camera.minZ = Math.min(camera.minZ, distance / 5); // a whoop is a few centimetres away
+    camera.minZ = Math.min(FARTHEST_NEAR, distance / 5); // a whoop is a few centimetres away
     chasing = true;
     lookAt(chaseAt, plane.position.add(side.scale(look.length * scale * up)));
   }
@@ -215,9 +217,11 @@ export function createCameraRig(
     camera.layerMask = DEFAULT_LAYERS | (view === 'cockpit' ? COCKPIT_LAYER : EXTERIOR_LAYER);
     camera.fovMode = view === 'onboard' ? Camera.FOVMODE_HORIZONTAL_FIXED : Camera.FOVMODE_VERTICAL_FIXED;
     const aircraft = look();
-    // A drone's FPV camera sits a few centimetres behind its front ducts, which show in the
-    // picture as on the real one: the near plane comes in to 1 cm for it.
-    camera.minZ = view === 'cockpit' && aircraft?.cockpit.fpv ? 0.01 : 0.05;
+    // As far out as the view allows: the nearer it is, the less far off the depth buffer can tell two
+    // surfaces apart, and they flicker. A drone's FPV camera sits a few centimetres behind its front
+    // ducts, which show in the picture as on the real one; an RC cockpit is as small.
+    const cockpit = view === 'cockpit' ? aircraft?.cockpit : undefined;
+    camera.minZ = cockpit?.fpv ? 0.01 : cockpit?.cabin ? 0.15 : view === 'cockpit' || view === 'onboard' ? 0.05 : FARTHEST_NEAR;
     if (view === 'ground' || !aircraft) {
       // Standing beside the runway (an RC pilot or a spectator), eyes following the aircraft.
       lookAt(PILOT, plane.position.clone());
