@@ -213,7 +213,7 @@ export async function guided(page: Page, note: Note) {
   await next.click();
   await past(range);
   await title.filter({ hasText: 'Give it full power' }).waitFor({ timeout: SLOW }); // the rest, read by itself
-  await give('power', [0, -1, 0, 0], [], 'Kept (full-size airplanes)');
+  await give('power', [0, -1, 0, 0], [], 'Holds (full-size airplanes)');
   await give('yaw', [1, 0, 0, 0]);
   await give('pitch', [0, 0, 0, 1]);
   await give('roll', [0, 0, 1, 0]);

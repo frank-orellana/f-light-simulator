@@ -1271,10 +1271,10 @@ export const es: Messages = {
     tryAgain: 'Otra vez',
     looksOk: 'Muévelo hacia los dos lados. ¿La imagen te sigue?',
     wrongWay: 'Va al revés',
-    middleTitle: 'Con el stick suelto, la potencia está',
-    middle: { stays: 'La misma (aviones a escala real)', off: 'Apagada', half: 'A la mitad' },
+    middleTitle: 'Al soltar el stick, la potencia',
+    middle: { stays: 'Se mantiene (aviones a escala real)', off: 'Vuelve a cero', half: 'Vuelve a la mitad' },
     middleNotes: {
-      stays: 'Solo aviones a escala real: empuja arriba para más potencia, abajo para menos; al soltar, se queda. Sin potencia, abajo frena las ruedas. Los aviones RC, drones y helicópteros vuelan con «A la mitad».',
+      stays: 'Solo aviones a escala real: empuja arriba para más potencia, abajo para menos; al soltar, se mantiene. Sin potencia, abajo frena las ruedas. En aviones RC, drones y helicópteros vuelve a la mitad.',
       off: 'Mantén el stick arriba para dar potencia. Aviones: abajo frena las ruedas.',
       half: 'Abajo del todo es sin potencia, arriba del todo es máxima.',
     },

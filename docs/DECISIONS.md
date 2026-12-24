@@ -282,8 +282,8 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
 - **Controller-first menus.** Every screen works with a gamepad alone (consoles, TVs, Steam
   Deck); touch and mouse are extras.
 - **Power on a stick that springs back starts at half with the stick let go** (Frank, 2026-12-24, after
-  flying it): it feels close to a radio, and drones and RC planes change power all the time. "Kept"
-  (power stays where it was left; full-size airplanes only, the others then fly with half) and "Off" stay
+  flying it): it feels close to a radio, and drones and RC planes change power all the time. "Holds"
+  (power stays where it was left; full-size airplanes only, the others then go to half) and "Goes to zero" stay
   options the player picks (CONTROLLERS.md, Conditioning).
 
 ## Tooling

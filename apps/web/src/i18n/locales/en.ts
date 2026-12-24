@@ -1291,10 +1291,10 @@ export const en = {
     tryAgain: 'Try again',
     looksOk: 'Move it both ways. Does the picture follow?',
     wrongWay: 'It goes the wrong way',
-    middleTitle: 'With the stick let go, the power is',
-    middle: { stays: 'Kept (full-size airplanes)', off: 'Off', half: 'Half' },
+    middleTitle: 'Let go of the stick and the power',
+    middle: { stays: 'Holds (full-size airplanes)', off: 'Goes to zero', half: 'Goes to half' },
     middleNotes: {
-      stays: 'Full-size airplanes only: push up for more power, pull down for less, let go and it stays. At no power, down brakes the wheels. RC airplanes, drones and helicopters fly with Half.',
+      stays: 'Full-size airplanes only: push up for more power, pull down for less, let go and it holds. At no power, down brakes the wheels. In RC airplanes, drones and helicopters it goes to half.',
       off: 'Hold the stick up for power. Airplanes: down brakes the wheels.',
       half: 'All the way down is no power, all the way up is full.',
     },
