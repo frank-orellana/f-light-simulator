@@ -52,7 +52,7 @@ function readJson<T>(path: string): T | undefined {
 }
 
 /** What a page can tell of the device it is on. */
-export interface Hardware { userAgent: string; cores: number; screen: [number, number]; pixelRatio: number }
+export interface Hardware { userAgent: string; cores: number; screen: readonly number[]; pixelRatio: number }
 export interface Device { name: string; system: string; graphics: string; cores: number; screen: [number, number] }
 const devicesFile = () => join(perfDir(), 'devices.json');
 const firstOf = (names: readonly string[], text: string) => names.find((name) => new RegExp(name, 'i').test(text)) ?? '?';
