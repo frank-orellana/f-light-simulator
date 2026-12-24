@@ -53,12 +53,12 @@ mission ends or after **Mission list**.
 2. Objective 2/2, "Follow the orange aircraft…": a small orange airplane (about 5 m across,
    with a pulsing white light on top) starts just north of the strip at 30 m and flies a lap
    round the field (east over the houses, south past the hangars, back west of the strip),
-   between 30 m and 45 m up, at 13 m/s, round and round. It faces the way it flies and noses
-   up or down as it climbs or descends. A faint orange bubble (70 m across) is round it.
+   between 30 m and 45 m up, at 13 m/s, round and round. It flies smooth curves, banks into its
+   turns and noses up or down as it climbs or descends. A faint orange bubble (70 m across) is round it.
 3. Fly into the bubble: it turns green, and the bar under the objective ("n / 25 s") counts.
    Out of it: orange again, and the count waits (it does not go back to 0). 25 s in all:
    "Mission complete". Time limit 4 min.
-4. Failure: the target jumps, stands still before it is done, flies into the ground or trees,
+4. Failure: the target jumps, turns in a corner, stands still before it is done, flies into the ground or trees,
    or the bubble's colour does not change with you inside.
 5. Also fly it with the Racer 5 (FPV): the same, easier.
 
@@ -66,13 +66,15 @@ mission ends or after **Mission list**.
 
 1. Pick the **Kestrel 160** (first; the Cadet and the Racer 5 fly it too). It starts on the RC
    strip. Take off.
-2. Objective 2/5: under the words, "Figure 1/2: Loop" and two dots, the first orange. Fly a
+2. Objective 2/5: under the words, "Figure 1/2: Loop" and two dots, the first orange, beside a small
+   moving picture of a loop. In Easy or Trainer it says the mode keeps the aircraft from turning
+   over: **Switch to Sport** changes it and the line goes. Fly a
    whole loop (pull up and over, within 20 s): objective 3/5, "Figure 2/2: Roll", the first
    dot green, the second orange. A steep turn must not count as a loop.
 3. Fly a whole roll: objective 4/5. The figure line goes; an orange gate frame (30 m wide,
    12 m high, on the ground across the RC strip, with an orange beam over it) shows.
-4. Fly through it low, heading north along the strip. Flying through it southwards must not
-   count. Then objective 5/5: a green ring 100 m across on the strip; land in it: "Mission
+4. Fly through it low along the strip, from either end. Then objective 5/5: a green ring 100 m
+   across on the strip; touch down in it, or before it and roll in, from either end: "Mission
    complete". Time limit 6 min.
 
 ## 5. The piston trainer in mission mode

@@ -16,11 +16,11 @@ export interface MissionZone { center: Vec3; radius: number; below?: number; abo
 /**
  * What finishes an objective.
  * - takeoff: leaving the ground (anywhere).
- * - landing: touching down, in a zone if given, no faster than maxSpeed m/s if given; with roll,
- *   once it has then rolled that many seconds, or stopped (a crash meanwhile still counts).
+ * - landing: touching down, no faster than maxSpeed m/s if given, in a zone if given or rolling
+ *   into it afterwards, from any side; with roll, once it has then rolled that many seconds, or stopped (a crash meanwhile still counts).
  * - zone: being in the zone, for hold seconds on end if given (a hover over a spot), no
  *   faster than maxSpeed m/s if given (a rescue: low and still over the person).
- * - gate: flying through a gate (gates.ts), along its heading.
+ * - gate: flying through a gate (gates.ts), along its heading, or from either side with eitherWay.
  * - pursuit: staying within radius m of a target that flies the smooth curve path pulls it along
  *   (flightPath.ts) at speed m/s from path[0] once this objective is next, for seconds in all
  *   (not on end). The target stops at the path's end, or goes round again with loop.
@@ -31,7 +31,7 @@ export type MissionTrigger =
   | { kind: 'takeoff' }
   | { kind: 'landing'; zone?: MissionZone; maxSpeed?: number; roll?: number }
   | { kind: 'zone'; zone: MissionZone; hold?: number; maxSpeed?: number }
-  | { kind: 'gate'; gate: Gate }
+  | { kind: 'gate'; gate: Gate; eitherWay?: boolean }
   | { kind: 'pursuit'; path: Vec3[]; speed: number; radius: number; seconds: number; loop?: boolean }
   | { kind: 'manoeuvre'; manoeuvre: Manoeuvre; within?: number };
 
@@ -138,6 +138,7 @@ function checkTrigger(t: unknown, where: string, fail: (p: string) => void) {
       if (!isNumber(g.heading)) fail(`${where}.gate.heading`);
       if (!(isNumber(g.width) && g.width >= 0)) fail(`${where}.gate.width`);
       if (!positive(g.height)) fail(`${where}.gate.height`);
+      if (t.eitherWay !== undefined && typeof t.eitherWay !== 'boolean') fail(`${where}.eitherWay`);
       return;
     }
     default: fail(`${where}.kind`);

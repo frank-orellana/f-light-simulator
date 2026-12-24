@@ -297,7 +297,7 @@ test('a roll: a whole turn about the roll axis; one way and back is none', () =>
   roll.on((e) => events.push(e));
   figure(roll, 2, -2 * Math.PI, 3);
   assert.equal(roll.phase, 'complete');
-  assert.ok(events[0].time <= 3 && events[0].time >= 0.9 * 3 - 0.1, `done at ${events[0].time}`);
+  assert.ok(events[0].time <= 3 && events[0].time >= 0.8 * 3 - 0.1, `done at ${events[0].time}`);
   // On the ground nothing counts: a roll there is a crash, not a figure.
   const ground = new MissionRunner(mission({ kind: 'manoeuvre', manoeuvre: 'roll' }));
   for (let t = 0; t <= 3; t += 0.05) {
@@ -306,6 +306,55 @@ test('a roll: a whole turn about the roll axis; one way and back is none', () =>
     ground.update(t, s);
   }
   assert.equal(ground.phase, 'flying');
+});
+
+test('a roll counts after rolling the other way first, and with the nose wandering; three quarters of one does not', () => {
+  const roll = () => new MissionRunner(mission({ kind: 'manoeuvre', manoeuvre: 'roll' }));
+  // Half a roll left and a bank right, all in the same window, then a whole roll right.
+  const after = roll();
+  figure(after, 2, -Math.PI, 2);
+  figure(after, 2, 2 * Math.PI, 3, 2.1);
+  assert.equal(after.phase, 'complete');
+  const wandering = roll();
+  figure(wandering, 2, 0.85 * 2 * Math.PI, 3); // the rest of the turn went into pitch and yaw
+  assert.equal(wandering.phase, 'complete');
+  const short = roll();
+  figure(short, 2, 0.75 * 2 * Math.PI, 3);
+  assert.equal(short.phase, 'flying');
+});
+
+test('a gate flown either way counts from both sides only where the mission says so', () => {
+  const gate = { kind: 'checkpoint', position: [0, 0, 20], heading: 0, width: 30, height: 12 };
+  const fly = (extra: Record<string, unknown>, from: number, to: number) => {
+    const runner = new MissionRunner(mission({ kind: 'gate', gate, ...extra }));
+    runner.update(1, state([0, 5, from]));
+    runner.update(2, state([0, 5, to]));
+    return runner.phase;
+  };
+  assert.equal(fly({ eitherWay: true }, 10, 30), 'complete');
+  assert.equal(fly({ eitherWay: true }, 30, 10), 'complete');
+  assert.equal(fly({}, 30, 10), 'flying');
+  assert.throws(() => mission({ kind: 'gate', gate, eitherWay: 'yes' }), /it\.trigger\.eitherWay/);
+});
+
+test('a landing short of the zone counts once it rolls in, from any side; not if it flies in, or came down too fast', () => {
+  const land = (speed: number) => {
+    const runner = new MissionRunner(mission({ kind: 'landing', zone: { center: [0, 0, 0], radius: 50 }, maxSpeed: 20 }));
+    runner.handle({ type: 'landing', id: 'p', time: 1 }, state([0, 0, 70], true, [0, 0, -speed]));
+    runner.update(1.1, state([0, 0, 68], true, [0, 0, -10]));
+    assert.equal(runner.phase, 'flying', 'not in the zone yet');
+    return runner;
+  };
+  const rolled = land(12);
+  rolled.update(4, state([0, 0, 45], true, [0, 0, -6]));
+  assert.equal(rolled.phase, 'complete');
+  const fast = land(25);
+  fast.update(4, state([0, 0, 45], true, [0, 0, -6]));
+  assert.equal(fast.phase, 'flying');
+  const off = land(12);
+  off.handle({ type: 'takeoff', id: 'p', time: 2 }, state([0, 0.2, 60]));
+  off.update(4, state([0, 0, 45], true, [0, 0, -6]));
+  assert.equal(off.phase, 'flying');
 });
 
 const cargoRun = (extra: Record<string, unknown> = {}) => parseMission({

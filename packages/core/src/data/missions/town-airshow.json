@@ -15,7 +15,8 @@
       "id": "pass",
       "trigger": {
         "kind": "gate",
-        "gate": { "kind": "checkpoint", "position": [0, 0, 20], "heading": 0, "width": 30, "height": 12 }
+        "gate": { "kind": "checkpoint", "position": [0, 0, 20], "heading": 0, "width": 30, "height": 12 },
+        "eitherWay": true
       }
     },
     {

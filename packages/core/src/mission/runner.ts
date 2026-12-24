@@ -13,8 +13,12 @@ import type { SimEvent, Simulation } from '../simulation.ts';
 import { FlightPath, type PathPose } from './flightPath.ts';
 import { inZone, MANOEUVRE_WINDOW, type Mission, type MissionObjective, type MissionTrigger } from './mission.ts';
 
-/** How much of a whole turn a loop or roll must reach: a little short, for where it starts and stops. */
-export const FULL_TURN = 0.9 * 2 * Math.PI;
+/**
+ * How much of a whole turn a loop or roll must reach: a little short, for where it starts and
+ * stops. A roll less: flown with the nose wandering round, as most are, less of the turn is about
+ * the aircraft's own axis (a cone 35° wide each side: 82 %).
+ */
+export const FULL_TURN = { loop: 0.9 * 2 * Math.PI, roll: 0.8 * 2 * Math.PI };
 /** A loop must point the nose this near straight up on the way round (sine of 53°), so a steep turn is no loop. */
 export const NOSE_UP = 0.8;
 
@@ -76,6 +80,8 @@ export class MissionRunner {
   private prev: { time: number; position: Vec3 } | null = null;
   /** When the aircraft last came into the next objective's zone (a held zone); null when outside. */
   private entered: number | null = null;
+  /** Down gently enough for the next objective's landing, wherever that was, and not off again since. */
+  private down = false;
   /** Rolling out (a landing's roll): when it touched down, and when it was last on the ground. */
   private rollout: { since: number; down: number } | null = null;
   /** The next objective's pursuit: the target's distance along its path, and seconds near it. */
@@ -117,15 +123,13 @@ export class MissionRunner {
       this.fail(e.time, 'cargoDamaged');
       return;
     }
+    if (e.type === 'takeoff') this.down = false;
     if (!next) return;
     const t = next.trigger;
     if (e.type === 'takeoff' && t.kind === 'takeoff') this.done(e.time);
     else if (e.type === 'landing' && t.kind === 'landing') {
-      const speed = Math.hypot(...state.velocity);
-      if ((!t.zone || inZone(t.zone, state.position)) && (t.maxSpeed === undefined || speed <= t.maxSpeed)) {
-        if (t.roll === undefined) this.done(e.time);
-        else this.rollout ??= { since: e.time, down: e.time };
-      }
+      this.down = t.maxSpeed === undefined || Math.hypot(...state.velocity) <= t.maxSpeed;
+      this.landed(t, e.time, state);
     }
   }
 
@@ -138,7 +142,7 @@ export class MissionRunner {
     const next = this.next();
     // A gate can finish the mission before a failure due later in this frame.
     if (next?.trigger.kind === 'gate' && prev && !state.crashed) {
-      const crossing = gateCrossing(prev.position, state.position, next.trigger.gate);
+      const crossing = gateCrossing(prev.position, state.position, next.trigger.gate, { directional: !next.trigger.eitherWay });
       if (crossing?.result === 'passed') {
         const when = prev.time + crossing.t * (time - prev.time);
         if (this.advanceClock(when)) this.done(when);
@@ -156,6 +160,8 @@ export class MissionRunner {
       }
       out.down = time;
       if (time - out.since >= (t.roll ?? 0) || Math.hypot(...state.velocity) < STOPPED) this.done(time);
+    } else if (t.kind === 'landing') {
+      if (state.onGround) this.landed(t, time, state); // rolling into the zone
     } else if (t.kind === 'zone') {
       const slow = t.maxSpeed === undefined || Math.hypot(...state.velocity) <= t.maxSpeed;
       if (!slow || !inZone(t.zone, state.position)) this.entered = null;
@@ -174,15 +180,20 @@ export class MissionRunner {
       if (chase.seconds >= t.seconds) this.done(time);
     } else if (t.kind === 'manoeuvre') {
       // Turned about the aircraft's own pitch axis (a loop) or roll axis (a roll) since the
-      // last update, from its body rates; a turn one way and back cancels out.
+      // last update, from its body rates. A turn one way and back cancels out, but only the latest
+      // stretch that turns the most counts: rolling the other way before a roll takes nothing off it.
       if (state.onGround || !prev) { this.turns = []; return; }
       const dt = Math.max(0, time - prev.time);
       const rate = state.rates[t.manoeuvre === 'loop' ? 0 : 2];
       this.turns.push({ time, angle: rate * dt, noseUp: rotate(state.orientation, [0, 0, 1])[1] >= NOSE_UP });
       const since = time - (t.within ?? MANOEUVRE_WINDOW);
       while (this.turns.length && this.turns[0].time <= since) this.turns.shift();
-      const turned = Math.abs(this.turns.reduce((sum, s) => sum + s.angle, 0));
-      if (turned >= FULL_TURN && (t.manoeuvre === 'roll' || this.turns.some((s) => s.noseUp))) this.done(time);
+      let turned = 0, noseUp = t.manoeuvre === 'roll';
+      for (let i = this.turns.length - 1; i >= 0; i--) {
+        turned += this.turns[i].angle;
+        noseUp ||= this.turns[i].noseUp;
+        if (noseUp && Math.abs(turned) >= FULL_TURN[t.manoeuvre]) { this.done(time); return; }
+      }
     }
   }
 
@@ -206,6 +217,13 @@ export class MissionRunner {
       loaded: this.loaded,
       engineOut: this.engineOut,
     };
+  }
+
+  /** On the ground: the landing is done, or its roll starts, once it is in the zone. */
+  private landed(t: Extract<MissionTrigger, { kind: 'landing' }>, time: number, state: AircraftState) {
+    if (!this.down || (t.zone && !inZone(t.zone, state.position))) return;
+    if (t.roll === undefined) this.done(time);
+    else this.rollout ??= { since: time, down: time };
   }
 
   /** The next objective's pursuit, its target starting out when first asked for. */
@@ -239,6 +257,7 @@ export class MissionRunner {
     if (objective.cargo) this.loaded = objective.cargo === 'load';
     this.index++;
     this.entered = null;
+    this.down = false;
     this.rollout = null;
     this.chase = null;
     this.turns = [];
