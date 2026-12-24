@@ -10,10 +10,11 @@ import {
   type SurfaceKind, type VgsiSpec, type WaterGrid,
 } from './map.ts';
 import type { Vec3 } from './math.ts';
+import type { Street, STREET_FILE_FORMAT } from './streetFile.ts';
 import type { TREE_FILE_FORMAT } from './treeFile.ts';
 import { WorldGround, type DetailPolygon, type DetailTile, type DetailZone } from './worldTiles.ts';
 
-export const PLACE_SCHEMA = 5;
+export const PLACE_SCHEMA = 6;
 export const INDEX_SCHEMA = 2;
 
 /**
@@ -80,6 +81,7 @@ export interface PlaceManifest {
     trees?: PlaceFeatureFile & { format: typeof TREE_FILE_FORMAT };
     buildings?: PlaceFeatureFile;
     water?: PlaceFeatureFile;
+    streets?: PlaceFeatureFile & { format: typeof STREET_FILE_FORMAT };
   };
   landmarks: {
     id: string; name: string; kind: string | null; lat: number; lon: number; x: number; z: number;
@@ -148,8 +150,8 @@ export interface PlaceIndex {
   places: PlaceIndexEntry[];
 }
 
-/** The files a place's FieldMap needs read before it is made: buildings and water are solid. */
-export interface PlaceData { buildings?: readonly BuildingRow[]; water?: WaterGrid }
+/** The files a place's FieldMap needs read before it is made: buildings and water are solid, streets are drawn. */
+export interface PlaceData { buildings?: readonly BuildingRow[]; water?: WaterGrid; streets?: readonly Street[] }
 
 const DEG = Math.PI / 180;
 
@@ -377,6 +379,7 @@ export function fieldMapFromManifest(place: PlaceManifest, basePath: string, dat
     trees: [],
     ...(place.features?.trees ? { treeFile: at(place.features.trees.file) } : {}),
     ...(data.water ? { water: data.water } : {}),
+    ...(data.streets ? { streets: data.streets } : {}),
     structures: [...rwyStructs, ...fromRows(data.buildings ?? [])],
     ...(imagery ? { imagery, imageryCredit: credits(place, place.imagery!.rings.map((r) => r.sourceId)) } : {}),
     pois: place.flatten,
@@ -422,6 +425,7 @@ export function placeDetailAreas(place: Pick<PlaceManifest, 'id' | 'tier' | 'det
 export const placeDataFiles = (place: PlaceManifest) => ({
   buildings: place.features?.buildings?.file,
   water: place.features?.water?.file,
+  streets: place.features?.streets?.file,
 });
 
 export interface BasicAirportRunwayEnd {

@@ -5,6 +5,7 @@ import { describeError, reportAsyncError, reportMissing } from './errors';
 import { placeFetch, storedPlaces, usePlace } from './placeFiles';
 import { reportError } from './telemetry';
 import type { BuildingRow } from '@f-light/core/buildings';
+import { decodeStreets } from '@f-light/core/streetFile';
 import type { FieldMap, WaterGrid } from '@f-light/core/map';
 import { findMap, MAPS } from '@f-light/core/maps';
 import {
@@ -154,10 +155,11 @@ export async function loadPlaceCatalog(): Promise<ResolvedPlaceEntry[]> {
 }
 
 /** Fetches a JSON file; undefined when there is none. */
-async function fetchPlaceJson<T>(url: string): Promise<T | undefined> {
+async function fetchPlace<T>(url: string, read: (res: Response) => Promise<T>): Promise<T | undefined> {
   const res = await placeFetch(url);
-  return res.ok ? (await res.json()) as T : undefined;
+  return res.ok ? read(res) : undefined;
 }
+const fetchPlaceJson = <T>(url: string) => fetchPlace(url, (res) => res.json() as Promise<T>);
 
 /** The place's photos, as local addresses: the graphics engine loads its own images, past the kept files. */
 async function localPhotos(map: FieldMap): Promise<FieldMap> {
@@ -183,7 +185,7 @@ export function clearPlaceCache(slug?: string): void {
 }
 
 /**
- * Loads a place's place.json, its buildings and water JSON files, and builds a FieldMap.
+ * Loads a place's place.json, its buildings, water and streets, and builds a FieldMap.
  * If a built-in fallback map exists for the same id, preserves fields not yet represented
  * in place.json (anchors, hand-traced taxiways/aprons).
  */
@@ -200,13 +202,12 @@ export function loadPlaceMap(entry: ResolvedPlaceEntry, fallback?: FieldMap): Pr
         throw new Error(`${manifest.id}: unsupported place schema ${manifest.schema}`);
       }
       const files = placeDataFiles(manifest);
-      const buildingsUrl = files.buildings ? resolveUrlPath(entry.basePath, files.buildings) : undefined;
-      const waterUrl = files.water ? resolveUrlPath(entry.basePath, files.water) : undefined;
       /** Without one of its files the place is flown all the same, and loaded anew the next time. */
-      const data = async <T>(url: string | undefined): Promise<T | undefined> => {
+      const data = async <T>(file: string | undefined, decode = (res: Response) => res.json() as Promise<T>): Promise<T | undefined> => {
+        const url = file && resolveUrlPath(entry.basePath, file);
         if (!url) return undefined;
         try {
-          const read = await fetchPlaceJson<T>(url);
+          const read = await fetchPlace(url, decode);
           if (read !== undefined) return read;
           throw new Error(`Failed loading ${url}`);
         } catch (err) {
@@ -215,8 +216,11 @@ export function loadPlaceMap(entry: ResolvedPlaceEntry, fallback?: FieldMap): Pr
           return undefined;
         }
       };
-      const [buildings, water] = await Promise.all([data<BuildingRow[]>(buildingsUrl), data<WaterGrid>(waterUrl)]);
-      const plain = fieldMapFromManifest(manifest, entry.basePath, { buildings, water });
+      const [buildings, water, streets] = await Promise.all([
+        data<BuildingRow[]>(files.buildings), data<WaterGrid>(files.water),
+        data(files.streets, async (res) => decodeStreets(await res.arrayBuffer())),
+      ]);
+      const plain = fieldMapFromManifest(manifest, entry.basePath, { buildings, water, streets });
       const built = stored ? await localPhotos(plain) : plain;
       if (!fallback || fallback.id !== built.id) return built;
       // Preserve hand-crafted fields not yet in place.json (taxiways, aprons, anchors).

@@ -2,8 +2,9 @@
 // - building footprints (polygons) become boxes, a few for one that is not a rectangle
 //   (footprints.ts), with heights and roofs guessed from size and place (the data has no heights):
 //   buildings.json, the simulator's BuildingRow[];
-// - forest in a land-cover raster becomes trees on a jittered grid, kept off the buildings: trees.bin,
-//   the simulator's tree file (core treeFile.ts);
+// - forest in a land-cover raster becomes trees on a jittered grid, kept off the buildings and the
+//   streets: trees.bin, the simulator's tree file (core treeFile.ts);
+// - OpenStreetMap's streets over the same square become lines: streets.bin (core streetFile.ts);
 // - water in it becomes a grid of 5 m cells: water.json, the simulator's WaterGrid.
 // Answers are cached in the build cache, so building again downloads nothing.
 // Moved here from the simulator's old tools/maps (see git history).
@@ -15,9 +16,10 @@ import sharp from 'sharp';
 import { EsaWorldCoverSampler } from './esaWorldCover.ts';
 import { fetchNhdWater, USGS_NHD_SOURCE_ID, type NhdPageFetcher } from './usgsNhd.ts';
 import {
-  buildingCover, encodeTreeFile, geoToLocal, localToGeo, random, TREE_SPECIES, type BuildingKind, type BuildingRow, type GeoPoint, type TreeRecord,
+  buildingCover, encodeStreets, encodeTreeFile, geoToLocal, localToGeo, random, roadCover, TREE_SPECIES, type BuildingKind, type BuildingRow, type GeoPoint, type TreeRecord,
 } from './simCore.ts';
 import { cached } from './tiles.ts';
+import { squareClearings, streetsIn } from './treeClearings.ts';
 
 /**
  * Trees of one land-cover class: where they grow (0 upland, 1 swamp, 2 scrub), the share of
@@ -57,7 +59,9 @@ export interface FeatureRecipe {
  */
 export interface FeatureContext { fixes?: SceneryFix[]; slug: string; origin: GeoPoint; outDir: string; pilot?: [number, number] }
 
-export const FEATURE_FILES = { buildings: 'buildings.json', trees: 'trees.bin', water: 'water.json' };
+export const FEATURE_FILES = { buildings: 'buildings.json', trees: 'trees.bin', water: 'water.json', streets: 'streets.bin' };
+/** The sources row of the streets, and of what keeps trees off them. */
+export const STREETS_SOURCE_ID = 'world-openfreemap-roads';
 
 // --- Buildings -------------------------------------------------------------------------
 
@@ -198,6 +202,7 @@ export interface TreeGround {
   treeless: FeatureRecipe['treeless'];
   classAt: (x: number, z: number) => number;
   onBuilding: (x: number, z: number) => boolean;
+  onRoad?: (x: number, z: number) => boolean;
 }
 
 /** The inner square's half side, m: planted from one random sequence, row by row. */
@@ -210,13 +215,13 @@ const INNER_REACH = 1000;
  * out among them, so those already there must stay. Beyond it, each cell has its own randomness.
  */
 export function plantTreeRecords(ground: TreeGround, reach: number, [cx, cz]: Point = [0, 0]): TreeRecord[] {
-  const { forest, treeless, classAt, onBuilding } = ground;
+  const { forest, treeless, classAt, onBuilding, onRoad } = ground;
   const SPACING = 9;
   const out: TreeRecord[] = [];
   const plant = (x: number, z: number, rand: () => number, seedRand: () => number) => {
     const tx = x + rand() * SPACING, tz = z + rand() * SPACING, here = rand(), conifer = rand(), size = rand();
     const stand = forest[classAt(tx, tz)];
-    if (!stand || here >= stand.density || treeless(tx, tz) || onBuilding(tx, tz)) return;
+    if (!stand || here >= stand.density || treeless(tx, tz) || onBuilding(tx, tz) || onRoad?.(tx, tz)) return;
     const [low, high] = stand.height;
     const tall = low + (high - low) * Math.sqrt(size); // more tall trees than short ones
     const species = (conifer < stand.conifers ? 1 : 0) + 2 * stand.place;
@@ -255,18 +260,24 @@ export function treeGround(s: FeatureRecipe, source: TreeGround['classAt'], onBu
   };
 }
 
+/** The trees, and the streets they keep off. */
 async function trees(ctx: FeatureContext, s: FeatureRecipe, esa?: EsaWorldCoverSampler, built: readonly BuildingRow[] = []) {
   const centre: Point = ctx.pilot ?? [0, 0];
   // A metre a pixel, up to LAND_COVER_PX: 1.25 m at 2.5 km, still finer than the 9 m between trees.
   const classAt = await classSampler(ctx, s, s.treeReach, Math.min(2 * s.treeReach, LAND_COVER_PX), esa, centre);
   // Land cover is coarse (10 m pixels), so it can put a tree inside a building: keep them 1.5 m off the walls.
   const onBuilding = buildingCover(built, 1.5);
-  const out = plantTreeRecords(treeGround(s, classAt, onBuilding, ctx.fixes), s.treeReach, centre);
+  const square = { x: centre[0], z: centre[1], half: s.treeReach }, tiles = await squareClearings(ctx.origin, square);
+  const ground = { ...treeGround(s, classAt, onBuilding, ctx.fixes), onRoad: roadCover(ctx.origin, tiles) };
+  const out = plantTreeRecords(ground, s.treeReach, centre);
   mkdirSync(ctx.outDir, { recursive: true });
   // Offsets in the file are counted from the square's centre, so they fit however far off the pilot stands.
   const file = encodeTreeFile({ origin: { x: centre[0], z: centre[1] }, tileSize: TREE_TILE, species: [...TREE_SPECIES], trees: out });
   writeFileSync(join(ctx.outDir, FEATURE_FILES.trees), file);
   console.log(`${ctx.slug}: ${out.length} trees, ${(file.byteLength / 1024).toFixed(0)} KB`);
+  const streets = streetsIn(ctx.origin, tiles, square), lines = encodeStreets({ x: centre[0], z: centre[1] }, streets);
+  writeFileSync(join(ctx.outDir, FEATURE_FILES.streets), lines);
+  console.log(`${ctx.slug}: ${streets.length} streets, ${(lines.byteLength / 1024).toFixed(0)} KB`);
 }
 
 // --- Water -----------------------------------------------------------------------------
@@ -364,7 +375,7 @@ export async function buildWater(
   return { waterSourceId };
 }
 
-/** Writes buildings.json (when footprints configured), trees.bin and water.json into ctx.outDir. */
+/** Writes buildings.json (when footprints configured), trees.bin, streets.bin and water.json into ctx.outDir. */
 export async function buildFeatures(ctx: FeatureContext, s: FeatureRecipe) {
   const built = s.footprints ? await buildings(ctx, s) : [];
   const esa = s.landCoverKind === 'esa-worldcover' ? new EsaWorldCoverSampler() : undefined;

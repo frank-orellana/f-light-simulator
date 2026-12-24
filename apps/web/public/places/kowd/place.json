@@ -1,12 +1,12 @@
 {
-  "schema": 5,
+  "schema": 6,
   "id": "airport:KOWD",
   "slug": "kowd",
   "name": "Norwood Memorial Airport",
   "kind": "airport",
-  "version": 19,
-  "built": "2026-12-24T08:00:55.890Z",
-  "builder": "geodata build-place 11",
+  "version": 20,
+  "built": "2026-12-24T19:17:25.799Z",
+  "builder": "geodata build-place 12",
   "origin": {
     "lat": 42.19052027,
     "lon": -71.17293083,
@@ -373,6 +373,11 @@
     "water": {
       "file": "water.json",
       "sourceId": "us-usgs-nhd"
+    },
+    "streets": {
+      "file": "streets.bin",
+      "format": "FLST",
+      "sourceId": "world-openfreemap-roads"
     }
   },
   "landmarks": [],
@@ -440,6 +445,15 @@
       "attributionRequired": "no",
       "termsUrl": null,
       "vintage": "current"
+    },
+    {
+      "id": "world-openfreemap-roads",
+      "licence": "ODbL 1.0 (OpenStreetMap / OpenFreeMap)",
+      "credit": "© OpenStreetMap contributors (ODbL), OpenMapTiles, OpenFreeMap",
+      "commercialRedistribution": "yes",
+      "attributionRequired": "yes",
+      "termsUrl": "https://openfreemap.org/",
+      "vintage": null
     }
   ],
   "release": {
@@ -457,8 +471,8 @@
   "files": [
     {
       "path": "ATTRIBUTION.txt",
-      "bytes": 2715,
-      "sha256": "ab7d7da46bb961e8f67e315fa6ed22215a68dbfb292a9eaf5f063a41f37c4103"
+      "bytes": 3538,
+      "sha256": "2af9947ba28f750ce505efa5d405b504d2a6668864e45439ca55a398d6d10584"
     },
     {
       "path": "buildings.json",
@@ -481,14 +495,19 @@
       "sha256": "7522c979a88cf127c82f086bd1a35e726b95df527da5b4fe0d3cd817b916f885"
     },
     {
+      "path": "streets.bin",
+      "bytes": 64420,
+      "sha256": "b41f056fd808d7513e5d12571f5d8a54250ea1d733157947907ce9f4bc0606e4"
+    },
+    {
       "path": "terrain.bin",
       "bytes": 1972868,
       "sha256": "536da154fa157c3130462745a97dd9f128a2eca5755962ce63f3f097c9a6a56b"
     },
     {
       "path": "trees.bin",
-      "bytes": 794792,
-      "sha256": "b1929c0ed0b724873d6ee16eee3065a53ffdf486db45a9d65ca7e2bcb5d40fdb"
+      "bytes": 770972,
+      "sha256": "2c6b2f1598b6de74c76bb57284d38cdb3188d51e24abdfcd2d57e07e06b6402b"
     },
     {
       "path": "water.json",

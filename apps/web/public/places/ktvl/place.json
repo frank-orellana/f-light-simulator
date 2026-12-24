@@ -1,12 +1,12 @@
 {
-  "schema": 5,
+  "schema": 6,
   "id": "airport:KTVL",
   "slug": "ktvl",
   "name": "Lake Tahoe Airport",
   "kind": "airport",
-  "version": 8,
-  "built": "2026-12-23T08:59:23.839Z",
-  "builder": "geodata build-place 10",
+  "version": 9,
+  "built": "2026-12-24T19:18:02.262Z",
+  "builder": "geodata build-place 12",
   "origin": {
     "lat": 38.89388888,
     "lon": -119.99533333,
@@ -232,6 +232,11 @@
     "water": {
       "file": "water.json",
       "sourceId": "us-usgs-nhd"
+    },
+    "streets": {
+      "file": "streets.bin",
+      "format": "FLST",
+      "sourceId": "world-openfreemap-roads"
     }
   },
   "landmarks": [],
@@ -290,6 +295,15 @@
       "attributionRequired": "no",
       "termsUrl": null,
       "vintage": "current"
+    },
+    {
+      "id": "world-openfreemap-roads",
+      "licence": "ODbL 1.0 (OpenStreetMap / OpenFreeMap)",
+      "credit": "© OpenStreetMap contributors (ODbL), OpenMapTiles, OpenFreeMap",
+      "commercialRedistribution": "yes",
+      "attributionRequired": "yes",
+      "termsUrl": "https://openfreemap.org/",
+      "vintage": null
     }
   ],
   "release": {
@@ -307,8 +321,8 @@
   "files": [
     {
       "path": "ATTRIBUTION.txt",
-      "bytes": 2490,
-      "sha256": "9004d69f62093ce0ea380240671919595a7fd7c8def31069df0eff130e0899fb"
+      "bytes": 3313,
+      "sha256": "522018699b24ce27b69b554abfcdd063ec732e062901bc96207e7842dc042abd"
     },
     {
       "path": "far.jpg",
@@ -326,14 +340,19 @@
       "sha256": "5f61e8c561e90a73968f1dcdd7672deea61f225aca18aa0404de32a589793080"
     },
     {
+      "path": "streets.bin",
+      "bytes": 22782,
+      "sha256": "0c7e5db7f4f887be11757e49a4c470a15ff920a1ba1c1dd44ba2dd0041ed52fd"
+    },
+    {
       "path": "terrain.bin",
       "bytes": 2653508,
       "sha256": "047ddc9d9602a4fda34772c00b6d292bae5e1f7ea1f3d72bf666ca5985e96c92"
     },
     {
       "path": "trees.bin",
-      "bytes": 1761912,
-      "sha256": "19dfb486534ce4f357f86fa7ae555537f819627e5751718427b174a7601548f5"
+      "bytes": 1656028,
+      "sha256": "a55b5d9ff99059f272d8b19c4cab5fe27ca882fd9e3852053c16673666fbf6f5"
     },
     {
       "path": "water.json",

@@ -1,12 +1,12 @@
 {
-  "schema": 5,
+  "schema": 6,
   "id": "airport:MSLP",
   "slug": "mslp",
   "name": "El Salvador International Airport Saint Óscar Arnulfo Romero y Galdámez",
   "kind": "airport",
-  "version": 11,
-  "built": "2026-12-23T08:59:51.987Z",
-  "builder": "geodata build-place 10",
+  "version": 12,
+  "built": "2026-12-24T19:18:47.714Z",
+  "builder": "geodata build-place 12",
   "origin": {
     "lat": 13.44447,
     "lon": -89.055784,
@@ -236,6 +236,11 @@
     "water": {
       "file": "water.json",
       "sourceId": "world-esa-worldcover"
+    },
+    "streets": {
+      "file": "streets.bin",
+      "format": "FLST",
+      "sourceId": "world-openfreemap-roads"
     }
   },
   "landmarks": [],
@@ -285,6 +290,15 @@
       "attributionRequired": "yes",
       "termsUrl": "https://registry.opendata.aws/esa-worldcover-vito/",
       "vintage": "2021"
+    },
+    {
+      "id": "world-openfreemap-roads",
+      "licence": "ODbL 1.0 (OpenStreetMap / OpenFreeMap)",
+      "credit": "© OpenStreetMap contributors (ODbL), OpenMapTiles, OpenFreeMap",
+      "commercialRedistribution": "yes",
+      "attributionRequired": "yes",
+      "termsUrl": "https://openfreemap.org/",
+      "vintage": null
     }
   ],
   "release": {
@@ -302,8 +316,8 @@
   "files": [
     {
       "path": "ATTRIBUTION.txt",
-      "bytes": 2261,
-      "sha256": "51726dd0c76cfec187684b514d3e6c638f0e33be29ce630009b4fe83fcf41adb"
+      "bytes": 3084,
+      "sha256": "0fe2b177cd02ee075a0efbb707585f092fbab32ef8e50f6a9c4e48043c64d68f"
     },
     {
       "path": "far.jpg",
@@ -316,14 +330,19 @@
       "sha256": "e981df7a2c581b9cd90a07fff582eb053fb36fe247c11e592d849279ae93211e"
     },
     {
+      "path": "streets.bin",
+      "bytes": 7236,
+      "sha256": "3d1233f7ee14e71099bad71c8c9a3614b2aa213d403205baccf8dddec80a7b9d"
+    },
+    {
       "path": "terrain.bin",
       "bytes": 3346500,
       "sha256": "730802e67fdde76e733c6e7bb956b090094c4bf8c5d24ef9e57ab45737ee4c01"
     },
     {
       "path": "trees.bin",
-      "bytes": 715932,
-      "sha256": "f758a862884cf2a23c7bd1b1031fd8d4bd17f461b0f2d9f2bb500321d1ac1738"
+      "bytes": 685756,
+      "sha256": "3bc63ac0ca622acbe86351a4058f86c2d3feb0576c4a0fbda2e2f30191b6b5ae"
     },
     {
       "path": "water.json",

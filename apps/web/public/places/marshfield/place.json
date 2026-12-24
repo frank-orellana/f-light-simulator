@@ -1,12 +1,12 @@
 {
-  "schema": 5,
+  "schema": 6,
   "id": "airport:KGHG",
   "slug": "marshfield",
   "name": "Marshfield Municipal (George Harlow Field)",
   "kind": "airport",
-  "version": 13,
-  "built": "2026-12-24T08:01:09.185Z",
-  "builder": "geodata build-place 11",
+  "version": 14,
+  "built": "2026-12-24T19:18:27.893Z",
+  "builder": "geodata build-place 12",
   "origin": {
     "lat": 42.097499,
     "lon": -70.67302,
@@ -310,6 +310,11 @@
     "water": {
       "file": "water.json",
       "sourceId": "us-usgs-nhd"
+    },
+    "streets": {
+      "file": "streets.bin",
+      "format": "FLST",
+      "sourceId": "world-openfreemap-roads"
     }
   },
   "landmarks": [],
@@ -377,6 +382,15 @@
       "attributionRequired": "no",
       "termsUrl": null,
       "vintage": "current"
+    },
+    {
+      "id": "world-openfreemap-roads",
+      "licence": "ODbL 1.0 (OpenStreetMap / OpenFreeMap)",
+      "credit": "© OpenStreetMap contributors (ODbL), OpenMapTiles, OpenFreeMap",
+      "commercialRedistribution": "yes",
+      "attributionRequired": "yes",
+      "termsUrl": "https://openfreemap.org/",
+      "vintage": null
     }
   ],
   "release": {
@@ -394,8 +408,8 @@
   "files": [
     {
       "path": "ATTRIBUTION.txt",
-      "bytes": 2727,
-      "sha256": "71274468e4fb0fffd9f5d702a2fb92db60df52cd74b756808b3ad1044baa7041"
+      "bytes": 3550,
+      "sha256": "2a4832d5535d7c8e20526c2d70eb2679a7bce1bf2e6a52ee69c788bb62b6b87d"
     },
     {
       "path": "buildings.json",
@@ -418,14 +432,19 @@
       "sha256": "1d498d99565490661f6b92d282726e04b5e01b50c69d5900d234ccb94e4cb09a"
     },
     {
+      "path": "streets.bin",
+      "bytes": 25844,
+      "sha256": "fbb4e86892598f2cfe96574dec9e2b986181f7d4e1e84e95b36db5c636f187be"
+    },
+    {
       "path": "terrain.bin",
       "bytes": 1733700,
       "sha256": "085aee5459a6c792ab30656650c2e601b0eb1efbc28677da8f82c6c592be5929"
     },
     {
       "path": "trees.bin",
-      "bytes": 659500,
-      "sha256": "7b4b298dc4c2053d116aee3212ab8d915c7891f886d3cc938cc6624f50d5ff03"
+      "bytes": 643332,
+      "sha256": "27516ef9000cdf44bf054779b085fe7f6a04268e325d40c3cc56f36d82b7192f"
     },
     {
       "path": "water.json",

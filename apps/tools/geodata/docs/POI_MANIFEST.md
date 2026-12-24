@@ -14,6 +14,7 @@ places/                      data/places, or F_LIGHT_PLACES; or --out=dir
     trees.bin                FLTE trees (the simulator's core treeFile.ts): species, 125 m tiles
     buildings.json           BuildingRow[]: a row a box, a few for a building that is not a rectangle
     water.json               WaterGrid
+    streets.bin              FLST streets (core streetFile.ts), from OpenStreetMap: ODbL, as trees.bin is now
     ATTRIBUTION.txt          credits that must ship with the files
   tiles/terrain/z/x/y.bin    shared world terrain tiles (--world, or pnpm world-terrain)
   tiles/imagery/z/x/y.jpg    shared world imagery tiles (--world, or pnpm world-imagery)
@@ -42,7 +43,7 @@ The airport comes from `data/index.sqlite` (FAA NASR) by ICAO; the rest from its
 
 | Field | Meaning |
 |---|---|
-| `schema` | `5` |
+| `schema` | `6` |
 | `id` | `airport:KPYM`, `landmark:wikidata:Q…` or `area:<slug>` |
 | `slug`, `name`, `kind` | folder name; display name; `airport` \| `landmark` \| `area` |
 | `tier` | optional `hero` \| `high` \| `medium` \| `low` (absent: `high`), from `--tier` and kept by rebuilds: the game holds every detail area's zoom to the tier's cap (core `TIER_MAX_ZOOM`: 19, 18, 14, 13) |
@@ -57,7 +58,7 @@ The airport comes from `data/index.sqlite` (FAA NASR) by ICAO; the rest from its
 | `flyingArea` | optional `{x, z, half_m}`: the square an aircraft may fly in from the ground view. Set in the UI or with `--flying-area=x,z,half`, and kept by rebuilds. Absent: 1 km each way around the pilot. The start and the pilot must be inside. |
 | `imagery` | `{rings: [{name, file, half_m, pixels, centre?: [x, z], sourceId}], tileJob}`: north-up JPEG squares, widest first; `tileJob` is the geodata tile job used, or null when the builder fetched the tiles itself. |
 | `terrain` | `{file, format: 'FLTR', sourceId}` |
-| `features` | `{trees?, buildings?, water?}`, each `{file, sourceId}`; `trees` also has `format: 'FLTE'` (core `treeFile.ts`: species and a seed per tree, sorted by 125 m tiles with an index) |
+| `features` | `{trees?, buildings?, water?, streets?}`, each `{file, sourceId}`; `streets` also has `format: 'FLST'` (core `streetFile.ts`: a class, a width and a line in dm per street, no tunnels); `trees` also has `format: 'FLTE'` (core `treeFile.ts`: species and a seed per tree, sorted by 125 m tiles with an index) |
 | `landmarks[]` | `{id, name, kind, lat, lon, x, z, size_m, sourceId}` from the `landmarks` table within `bounds`; rows of one kind under nearly the same name within 500 m are one (Wikidata's kept: `src/landmarks/merge.ts`) |
 | `worldReach_m` | how far around the origin world terrain tiles should be baked |
 | `detailZones[]` | optional `{name?, x, z, radius_m, maxZoom}`: circles where world tiles stream past z13 |

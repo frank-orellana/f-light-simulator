@@ -8,7 +8,7 @@
 
 import type { SpotKind } from './simCore.ts';
 
-export const PLACE_SCHEMA = 5;
+export const PLACE_SCHEMA = 6;
 export const INDEX_SCHEMA = 2;
 
 /** The builds a place can be bundled in: core place.ts BUILD_TARGETS. */
@@ -31,8 +31,9 @@ export type BuildTarget = typeof BUILD_TARGETS[number];
  *   9: bundleIn, the builds whose package includes the place (from its settings); place schema 5
  *  10: the place's own trees 2.5 km each way round the pilot, not 1 km (recipes.ts TREE_REACH)
  *  11: buildings as a few boxes that do not overlap, not the rectangle around each (footprints.ts)
+ *  12: no trees on OpenStreetMap's streets, and the streets themselves (streets.bin); place schema 6
  */
-export const BUILDER_VERSION = 11;
+export const BUILDER_VERSION = 12;
 export const BUILDER_ID = `geodata build-place ${BUILDER_VERSION}`;
 
 /** Extracts the trailing integer version from a manifest's `builder` string (0 if unknown). */
@@ -99,6 +100,8 @@ export interface PlaceManifest {
     buildings?: FeatureFile;
     /** The simulator's WaterGrid as JSON. */
     water?: FeatureFile;
+    /** The simulator's street file (core streetFile.ts), from OpenStreetMap (ODbL, apart from the rest). */
+    streets?: FeatureFile & { format: 'FLST' };
   };
   landmarks: PlaceLandmark[];
   /** How far around the origin world terrain tiles should be baked for this place, m. */

@@ -4,6 +4,16 @@ export const LICENCE_KEY = 'tiles/LICENCE.txt';
 /** The kinds of tile made with OpenStreetMap data. */
 export const OSM_KINDS = ['buildings', 'aeroways', 'trees'];
 
+/** The lines a place's ATTRIBUTION.txt adds: which of its files are made with OpenStreetMap, and what may be done with them. */
+export const placeOsmLicence = (files: readonly string[]) => `
+  These files are databases derived from OpenStreetMap: ${files.join(', ')}
+  (trees from land cover, without those that would stand on OpenStreetMap's roads). They are made
+  available under the Open Database License 1.0: https://opendatacommons.org/licenses/odbl/1-0/
+  You may copy, change and reuse them under the same licence, with this credit:
+  © OpenStreetMap contributors (https://www.openstreetmap.org/copyright). © OpenMapTiles
+  (https://openmaptiles.org/). Source tiles: OpenFreeMap (https://openfreemap.org/).
+  The place's other files are not made from them and keep their own licences.`;
+
 export const LICENCE_TEXT = `Distant scenery of f-light simulator: licence of the files in this folder
 ========================================================================
 

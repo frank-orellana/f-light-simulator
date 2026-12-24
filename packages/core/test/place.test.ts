@@ -78,9 +78,11 @@ test('its runway runs end to end, as wide as the FAA says', () => {
 });
 
 test('buildings and water come from the files the manifest names', () => {
-  assert.deepEqual(placeDataFiles(place), { buildings: 'buildings.json', water: 'water.json' });
+  assert.deepEqual(placeDataFiles(place), { buildings: 'buildings.json', water: 'water.json', streets: 'streets.bin' });
   const water = { cell: 5, reach: 10, rows: [[0, 1]] };
-  const map = fieldMapFromManifest(place, '', { buildings: [[1, 2, 8, 10, 0, 3, 5, 'house']], water });
+  const streets = [{ kind: 'minor' as const, width_m: 7.5, points: [[0, 0], [10, 0]] as [number, number][] }];
+  const map = fieldMapFromManifest(place, '', { buildings: [[1, 2, 8, 10, 0, 3, 5, 'house']], water, streets });
+  assert.equal(map.streets, streets);
   assert.equal(map.structures.length, 2);
   assert.equal(map.structures[1].kind, 'house');
   assert.equal(map.water, water);
@@ -89,7 +91,7 @@ test('buildings and water come from the files the manifest names', () => {
 
 test('another schema is refused', () => {
   assert.throws(() => fieldMapFromManifest({ ...place, schema: 1 }, ''));
-  assert.throws(() => fieldMapFromManifest({ ...place, schema: 2 }, ''), /schema 2, expected 5/);
+  assert.throws(() => fieldMapFromManifest({ ...place, schema: 2 }, ''), /schema 2, expected 6/);
 });
 
 const zone = { name: 'hub', x: 0, z: 0, radius_m: 2500, maxZoom: 15 };
@@ -129,11 +131,11 @@ test('a place\'s tier caps the zoom its detail areas stream to; no tier is high'
   assert.equal(fieldMapFromManifest({ ...place, tier: 'low', detailZones: [zone] }, '').detailZones![0].maxZoom, 13);
 });
 
-test('every place the game ships is schema 5 and reads', () => {
+test('every place the game ships is schema 6 and reads', () => {
   for (const slug of ['kbos', 'kowd', 'ktvl', 'marshfield', 'mslp']) {
     const url = new URL(`../../../apps/web/public/places/${slug}/place.json`, import.meta.url);
     const shipped = JSON.parse(readFileSync(url, 'utf8')) as PlaceManifest;
-    assert.equal(shipped.schema, 5, slug);
+    assert.equal(shipped.schema, 6, slug);
     assert.doesNotThrow(() => placeDetailAreas(shipped), slug);
   }
 });

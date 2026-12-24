@@ -1,12 +1,12 @@
 {
-  "schema": 5,
+  "schema": 6,
   "id": "airport:KBOS",
   "slug": "kbos",
   "name": "Boston Logan International Airport",
   "kind": "airport",
-  "version": 11,
-  "built": "2026-12-24T08:01:04.452Z",
-  "builder": "geodata build-place 11",
+  "version": 12,
+  "built": "2026-12-24T19:16:38.576Z",
+  "builder": "geodata build-place 12",
   "origin": {
     "lat": 42.36294444,
     "lon": -71.00638888,
@@ -582,6 +582,11 @@
     "water": {
       "file": "water.json",
       "sourceId": "us-usgs-nhd"
+    },
+    "streets": {
+      "file": "streets.bin",
+      "format": "FLST",
+      "sourceId": "world-openfreemap-roads"
     }
   },
   "landmarks": [],
@@ -649,6 +654,15 @@
       "attributionRequired": "no",
       "termsUrl": null,
       "vintage": "current"
+    },
+    {
+      "id": "world-openfreemap-roads",
+      "licence": "ODbL 1.0 (OpenStreetMap / OpenFreeMap)",
+      "credit": "© OpenStreetMap contributors (ODbL), OpenMapTiles, OpenFreeMap",
+      "commercialRedistribution": "yes",
+      "attributionRequired": "yes",
+      "termsUrl": "https://openfreemap.org/",
+      "vintage": null
     }
   ],
   "release": {
@@ -666,8 +680,8 @@
   "files": [
     {
       "path": "ATTRIBUTION.txt",
-      "bytes": 2727,
-      "sha256": "71274468e4fb0fffd9f5d702a2fb92db60df52cd74b756808b3ad1044baa7041"
+      "bytes": 3550,
+      "sha256": "2a4832d5535d7c8e20526c2d70eb2679a7bce1bf2e6a52ee69c788bb62b6b87d"
     },
     {
       "path": "buildings.json",
@@ -690,14 +704,19 @@
       "sha256": "65421797a4df177f92a1ea871bbc5789cc33c4d83f56c0eb369c7c6cbd692e01"
     },
     {
+      "path": "streets.bin",
+      "bytes": 57980,
+      "sha256": "494233e45aa82da35c834c5a71a9e6bfdc8e86869e9b528af3e3d3a6e7070ef9"
+    },
+    {
       "path": "terrain.bin",
       "bytes": 3480644,
       "sha256": "823d814c5b0895f3180f756735e46f16cf446f266501a014649892dffc22a4e3"
     },
     {
       "path": "trees.bin",
-      "bytes": 93636,
-      "sha256": "9bd961c37c930b731ea76b3a0947ed7027bd067849dfd875b0e3b17c1a0f3525"
+      "bytes": 85644,
+      "sha256": "6f0da38104e4433eff399cc685fbae65aa71a504dacd033815119368f7cd5006"
     },
     {
       "path": "water.json",

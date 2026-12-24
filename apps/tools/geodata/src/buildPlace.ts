@@ -19,8 +19,9 @@ import { mergeLandmarks } from './landmarks/merge.ts';
 import { findAirportByCode, getNearbyNavaids, getOurAirportFrequencies, getOurAirportRunways } from './ourairports.ts';
 import { PLACES_DIR } from './paths.ts';
 import { elevation, TERRAIN_SOURCE } from './place/elevation.ts';
+import { placeOsmLicence } from './place/osmLicence.ts';
 import { terrainTilesAttribution, terrainTilesCredit } from './place/terrainCredit.ts';
-import { buildFeatures, FEATURE_FILES, type FeatureRecipe } from './place/features.ts';
+import { buildFeatures, FEATURE_FILES, STREETS_SOURCE_ID, type FeatureRecipe } from './place/features.ts';
 import { buildImage } from './place/ground.ts';
 import {
   BUILDER_ID, ftToM, PLACE_SCHEMA, type PlaceDetailZone, type PlaceFile, type PlaceTier,
@@ -33,7 +34,7 @@ import { checkFlyingArea, flattenFor, longestOf, resolveSpots, runwayAxes } from
 import {
   DEFAULT_WORLD_KM, findSettings, saveSettings, settingsFromManifest, slugFor, type AreaBox, type PlaceSettings,
 } from './place/settings.ts';
-import { tileName, geoToLocal, localToGeo, PLACE_TIERS, placeDetailAreas, TREE_FILE_FORMAT, type GeoPoint } from './place/simCore.ts';
+import { tileName, geoToLocal, localToGeo, PLACE_TIERS, placeDetailAreas, STREET_FILE_FORMAT, TREE_FILE_FORMAT, type GeoPoint } from './place/simCore.ts';
 import { writePlacesIndex } from './place/placesIndex.ts';
 import { buildTerrain, TERRAIN_HALF } from './place/terrain.ts';
 import { network, TILE } from './place/tiles.ts';
@@ -505,6 +506,7 @@ const featureFiles = features && {
     ? { buildings: { file: FEATURE_FILES.buildings, sourceId: features.footprintsSourceId } }
     : {}),
   ...(has(FEATURE_FILES.water) ? { water: { file: FEATURE_FILES.water, sourceId: builtWaterSourceId ?? features.landCoverSourceId } } : {}),
+  ...(has(FEATURE_FILES.streets) ? { streets: { file: FEATURE_FILES.streets, format: STREET_FILE_FORMAT, sourceId: STREETS_SOURCE_ID } } : {}),
 };
 
 const half = TERRAIN_HALF;
@@ -552,7 +554,8 @@ writeFileSync(join(outDir, 'ATTRIBUTION.txt'), sources.map((s) => {
   const row = sourceRow(s.id);
   return `${s.credit ?? row?.name ?? s.id}\n  Source: ${s.id}${s.vintage ? ` (${s.vintage})` : ''}\n  Licence: ${s.licence}`
     + `\n  Commercial redistribution: ${s.commercialRedistribution ?? 'unknown'}${s.termsUrl ? `\n  Terms: ${s.termsUrl}` : ''}`
-    + (s.id === TERRAIN_SOURCE ? terrainTilesAttribution() : '');
+    + (s.id === TERRAIN_SOURCE ? terrainTilesAttribution() : '')
+    + (s.id === STREETS_SOURCE_ID ? placeOsmLicence([FEATURE_FILES.streets, FEATURE_FILES.trees]) : '');
 }).join('\n\n') + '\n');
 
 function listFiles(dir: string): PlaceFile[] {

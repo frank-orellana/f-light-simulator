@@ -1,5 +1,5 @@
 {
-  "schema": 5,
+  "schema": 6,
   "id": "airport:KGHG",
   "slug": "marshfield",
   "name": "Marshfield Municipal (George Harlow Field)",
@@ -181,6 +181,11 @@
     "water": {
       "file": "water.json",
       "sourceId": "us-ma-ccap-2016"
+    },
+    "streets": {
+      "file": "streets.bin",
+      "format": "FLST",
+      "sourceId": "world-openfreemap-roads"
     }
   },
   "landmarks": [],
