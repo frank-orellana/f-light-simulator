@@ -504,11 +504,16 @@ export const placedByShader = (mesh: AbstractMesh) => !!mesh.material && placing
 
 /** A tree's look on a standard material (see Look). */
 class TreeLook extends MaterialPluginBase {
-  constructor(material: Material, private readonly trees: Pick<Trees, 'info' | 'impostor' | 'impostorNormal'>, private readonly look: Look) {
+  private readonly trees: Pick<Trees, 'info' | 'impostor' | 'impostorNormal'>;
+  private readonly look: Look;
+
+  constructor(material: Material, trees: Pick<Trees, 'info' | 'impostor' | 'impostorNormal'>, look: Look) {
     super(material, 'TreeLook', 220, {
       TREE_LOOK: false, TREE_LEAVES: false, TREE_COVER: false, TREE_IMPOSTOR: false, TREE_FACING: false, TREE_THROUGH: false, TREE_PLANES: false,
       TREE_MERGED: false, TREE_SIDES: 0, TREE_COLS: 0, TREE_HALF: 0, TREE_SWAY: false, TREE_BLEND: false,
     });
+    this.trees = trees;
+    this.look = look;
     this._enable(true);
     if (look.facing || look.merged || look.leaves === 'impostor') placing.add(material);
   }

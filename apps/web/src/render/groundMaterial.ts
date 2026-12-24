@@ -163,22 +163,32 @@ vec3 groundColour(vec3 world, vec3 eye) {
 
 /** Puts the photos in place of the material's diffuse colour. */
 class PhotoGround extends MaterialPluginBase {
+  private readonly textures: Texture[];
+  /** Each photo's square: centre x, centre z, half side, fade (metres inside its edge where it is fully shown). */
+  private readonly squares: Vector4[];
+  private readonly grass: Color3;
+  /** The sea's colour, and the sea's height in the map's frame (ground there is sea). */
+  private readonly sea: Vector4;
+  private readonly sun: Vector3;
+  private readonly detail: Texture;
+  private readonly worldBase?: WorldBaseTexture;
+  private readonly waterTex?: RawTexture;
+  private readonly waterReach: number;
+
   constructor(
-    material: StandardMaterial,
-    private readonly textures: Texture[],
-    // Each photo's square: centre x, centre z, half side, fade (metres inside its edge where
-    // it is fully shown).
-    private readonly squares: Vector4[],
-    private readonly grass: Color3,
-    // The sea's colour, and the sea's height in the map's frame (ground there is sea).
-    private readonly sea: Vector4,
-    private readonly sun: Vector3,
-    private readonly detail: Texture,
-    private readonly worldBase?: WorldBaseTexture,
-    private readonly waterTex?: RawTexture,
-    private readonly waterReach = 0,
+    material: StandardMaterial, textures: Texture[], squares: Vector4[], grass: Color3, sea: Vector4, sun: Vector3, detail: Texture,
+    worldBase?: WorldBaseTexture, waterTex?: RawTexture, waterReach = 0,
   ) {
     super(material, 'PhotoGround', 200, { PHOTO_GROUND: false, WORLD_BASE: false, TILE_WINDOWS: false, WATER_MASK: false });
+    this.textures = textures;
+    this.squares = squares;
+    this.grass = grass;
+    this.sea = sea;
+    this.sun = sun;
+    this.detail = detail;
+    this.worldBase = worldBase;
+    this.waterTex = waterTex;
+    this.waterReach = waterReach;
     this._enable(true);
   }
 

@@ -14,8 +14,11 @@ import type { Material } from '@babylonjs/core/Materials/material';
 import type { UniformBuffer } from '@babylonjs/core/Materials/uniformBuffer';
 
 class DistanceFade extends MaterialPluginBase {
-  constructor(material: Material, private readonly range: [number, number, number, number]) {
+  private readonly range: [number, number, number, number];
+
+  constructor(material: Material, range: [number, number, number, number]) {
     super(material, 'DistanceFade', 210, { DISTANCE_FADE: false });
+    this.range = range;
     this._enable(true);
   }
 

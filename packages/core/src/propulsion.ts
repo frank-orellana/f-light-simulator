@@ -155,7 +155,7 @@ export class ElectricPower extends PropDrive {
     this.reset();
   }
 
-  reset() {
+  override reset() {
     super.reset();
     this.state.volts = this.restVolts();
   }

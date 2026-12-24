@@ -150,7 +150,7 @@ test('paused: countdowns stand still', () => {
 test('restart in place: after a crash, where it happened and facing the same way; a manual reset goes to the start', () => {
   let heading = 0;
   class Turned extends Parked {
-    reset(at: Vec3, h = 0) { super.reset(at); heading = h; }
+    override reset(at: Vec3, h = 0) { super.reset(at); heading = h; }
   }
   const model = new Turned();
   const session = new FlightSession(map, model);

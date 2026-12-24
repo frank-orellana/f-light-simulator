@@ -1,0 +1,20 @@
+{
+  // What every project's tsconfig starts from; each adds its lib, its types and its files. All of it
+  // is checked by TypeScript 7 too (docs/DECISIONS.md).
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "types": [],
+    "strict": true,
+    "noImplicitOverride": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    // Each file on its own, as Vite, esbuild and Node read them: types are only erased (so no enums
+    // or constructor(private x)), and what is imported as a type says so.
+    "isolatedModules": true,
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true,
+    "skipLibCheck": true
+  }
+}

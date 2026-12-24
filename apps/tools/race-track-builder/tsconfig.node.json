@@ -1,13 +1,7 @@
 {
+  "extends": "../../../tsconfig.base.json",
   "compilerOptions": {
-    "target": "ES2022",
-    "module": "ESNext",
-    "moduleResolution": "bundler",
-    "types": ["node"],
-    "strict": true,
-    "noEmit": true,
-    "allowImportingTsExtensions": true,
-    "skipLibCheck": true
+    "types": ["node"]
   },
   "include": ["vite.config.ts", "trackFiles.ts", "modelFiles.ts", "modelsApi.ts", "test/**/*.ts"]
 }

@@ -52,8 +52,17 @@ vec3 detailedPhoto(vec3 colour, vec2 at, float amount) {
 type Kind = 'grass' | 'paving';
 
 class GroundDetail extends MaterialPluginBase {
-  constructor(material: StandardMaterial, private readonly texture: Texture, private readonly kind: Kind, private readonly strength: number, private readonly lean: boolean) {
+  private readonly texture: Texture;
+  private readonly kind: Kind;
+  private readonly strength: number;
+  private readonly lean: boolean;
+
+  constructor(material: StandardMaterial, texture: Texture, kind: Kind, strength: number, lean: boolean) {
     super(material, 'GroundDetail', 205, { GROUND_DETAIL: false, GROUND_GRASS: false, DETAIL_LEAN: false });
+    this.texture = texture;
+    this.kind = kind;
+    this.strength = strength;
+    this.lean = lean;
     this._enable(true);
   }
 

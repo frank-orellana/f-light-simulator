@@ -1,15 +1,7 @@
 {
+  "extends": "../../../tsconfig.base.json",
   "compilerOptions": {
-    "target": "ES2022",
-    "module": "ESNext",
-    "moduleResolution": "bundler",
-    "lib": ["ES2023", "DOM", "DOM.Iterable"],
-    "types": [],
-    "strict": true,
-    "noEmit": true,
-    "allowImportingTsExtensions": true,
-    "isolatedModules": true,
-    "skipLibCheck": true
+    "lib": ["ES2023", "DOM", "DOM.Iterable"]
   },
   "include": ["src/ui/**/*.ts", "src/ui/**/*.vue", "src/i18n/**/*.ts", "../../web/src/shims.d.ts"]
 }
