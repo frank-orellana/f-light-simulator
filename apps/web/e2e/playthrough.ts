@@ -163,7 +163,9 @@ async function play(run: Run) {
     const broken = await page.evaluate(() => /\bNaN\b|\bundefined\b|\[object|Infinity/.exec(document.body.innerText)?.[0]);
     if (broken) note(run, `shows "${broken}": ${await words(page)}`);
     await page.keyboard.press('Escape');
-    await page.locator('button').filter({ hasText: /Resume|Back to/, visible: true }).first().waitFor({ timeout: 3000 })
+    // A lesson skipped to its end is over: nothing to resume, only the menu's next flight.
+    const back = page.locator('button').filter({ hasText: /Resume|Back to/, visible: true });
+    await (run.kind === 'lesson' ? back.or(page.locator('button.fly').filter({ visible: true })) : back).first().waitFor({ timeout: 3000 })
       .catch(async () => note(run, `paused with no way back: ${await words(page)}`));
   } catch (err) {
     note(run, `stuck: ${String(err).split('\n')[0]}: ${await words(page).catch(() => 'the page is gone')}`);
