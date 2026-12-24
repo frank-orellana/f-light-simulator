@@ -97,7 +97,7 @@ is not built yet is greyed out with "Later" in the UI:
 - [ ] Landmarks (`pnpm landmarks`, DONE.md):
       - [ ] Run it on the local index (tried on a copy of it, 2026-12-16: both sources work).
 - [ ] Production hosting (release, undo and versioned folders work on a practice store since 2026-12-24;
-      docs/CONTENT_RELEASES.md, Maps for players. Next: the R2 store): Cloudflare R2 bucket behind CDN for built places
+      docs/CONTENT_RELEASES.md, Maps for players; the R2 store is written, and waits for Frank's bucket and key): Cloudflare R2 bucket behind CDN for built places
       and remote `places/index.json`, wired via `PLACES_BASE_URL` (which points to local geodata
       in dev so we can work end-to-end before prod exists).
       - [ ] Release › Online in prod: upload the build's files and its entry to the R2 index;

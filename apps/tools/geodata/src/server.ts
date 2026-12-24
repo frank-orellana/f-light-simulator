@@ -27,7 +27,9 @@ import { saveFlyingArea } from './place/flyingArea.ts';
 import { BUILDER_VERSION, ftToM, type BuildTarget } from './place/manifest.ts';
 import { writePlacesIndex } from './place/placesIndex.ts';
 import { playerState, releaseToPlayers, undoRelease, withdraw } from './place/playerRelease.ts';
-import { cacheControlOf, isStoreId, STORES } from './place/releaseStore.ts';
+import { cacheControlOf } from './place/releaseStore.ts';
+import { R2_FILE } from './place/r2Store.ts';
+import { addressOf, isStoreId, STORES } from './place/stores.ts';
 import { getOrBakeWorldTile, keptWorldTile, type DynamicTileKind } from './place/onDemandTiles.ts';
 import { SyncError, syncPlaceToWeb, unbundlePlace } from './place/sync.ts';
 import { enrichAirportMapItems, getPoiDetail, listFeaturedPois, loadBuiltPlaces } from './poi.ts';
@@ -670,11 +672,18 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       return send(res, 200, { slug });
     }
     if (req.method === 'GET' && action === 'players') {
-      return send(res, 200, { practice: await playerState(STORES.practice, slug) });
+      const store = q.get('store');
+      if (!isStoreId(store)) throw httpErr(400, 'no such store');
+      const address = addressOf(store);
+      return send(res, 200, address ? { address, state: await playerState(STORES[store], slug) } : { settings: R2_FILE });
     }
     if (req.method === 'POST' && action === 'players') {
       const { store, change } = await readBody<{ store?: unknown; change?: unknown }>(req);
       if (!isStoreId(store)) throw httpErr(400, 'no such store');
+      // The server answers the whole local network.
+      if (store !== 'practice' && !['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress ?? '')) {
+        throw httpErr(403, 'Online stores can be changed only on the computer that runs Geodata.');
+      }
       if (change === 'release') {
         if (anyBuildRunning()) throw httpErr(409, 'Wait for the running build to finish.');
         return send(res, 200, await releaseToPlayers(STORES[store], slug));

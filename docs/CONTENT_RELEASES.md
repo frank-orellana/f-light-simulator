@@ -238,17 +238,24 @@ Town's base ships everywhere. Its scenery and courses can be selected independen
 - Tested the catalogue with the real env-0 builds through F_LIGHT_PLACES, injecting the
   resulting rows into the env-2 page. Five older builds were flagged. No rebuild or release
   was performed. Configure the same places directory and checkout for day-to-day work.
-- Next handoffs: the Cloudflare R2 store (Maps for players, below), production packaging. Keep the
+- Next handoffs: connecting the Cloudflare R2 store (Maps for players, below), production packaging. Keep the
   private preview payload out of the production catalogue and replace the URL for large maps.
 
 ### Maps for players (2026-12-24)
 
-Geodata's Release step, **Practice release**: the release players will get from Cloudflare R2, into a
-folder of this computer (`data/practice-store`). Nothing goes online. Frank agreed to this first step
-on 2026-12-24; the test address is to be a subdomain of a domain he has.
+Geodata's Release step, **Release to players**, into the store picked there: **Practice**, a folder of
+this computer (`data/practice-store`), or **Test**, on Cloudflare R2. Test is not connected yet: Frank
+is to make the bucket (below), at a subdomain of a domain they own. Until then it was tried only
+against a stand-in for R2 on this computer.
 
-- `place/releaseStore.ts`: a store is `get`, `put` and `copy`. R2 becomes a second one in `STORES`.
+- `place/stores.ts` lists the stores; a store is `get`, `put` and `copy` (`releaseStore.ts`).
   `cacheControlOf` says how long each file may be cached.
+- `place/r2Store.ts`: R2 over its S3 API, signed by `aws4fetch`. A busy store (429, 5xx) or a lost
+  connection is tried again. The index is replaced with `If-Match`, so two releases cannot overwrite
+  each other. A missing bucket is an error, not an empty store.
+- The key is in `~/.f-light/r2.json` (`F_LIGHT_R2` names another file), outside Git and shared by every
+  copy of the repo. Never print it or ask for it in a chat. It is read on every use.
+- Online stores can be changed only from the computer Geodata runs on: it answers the whole local network.
 - `place/playerRelease.ts`: its header lists the store's files. Every file is read back and checked;
   `index.json` is written last, only over the one that was read. A release that stops can be run again.
 - A version's folder never changes. A number already used goes up, so a release can have a higher
@@ -258,10 +265,21 @@ on 2026-12-24; the test address is to be a subdomain of a domain he has.
   set. Undo leaves the scenery as it is. Only tiles already built are released.
 - Streamed buildings and taxiways (OpenStreetMap) are left out until their licence is reviewed
   (`TILE_KINDS`). The game still asks for them: about 31 missing files at the start of a flight.
-- To fly it: `VITE_PLACES_BASE_URL=places-dev/practice` for the game's dev server.
-- To do with R2: the store with its key outside Git, access from the game's address, caching of .json
-  files, a choice of test or public store in the panel, downloads of races (`content/<digest>.json`),
-  and not asking for scenery the store does not have.
+- To fly it: `VITE_PLACES_BASE_URL` for the game's dev server, `places-dev/practice` or the test address.
+- To do: a public store beside Test, downloads of races (`content/<digest>.json`), and not asking for
+  scenery the store does not have.
+
+Connecting the test store, in Cloudflare:
+
+1. R2, a bucket `f-light-maps-test`; in its settings, Custom Domains, `maps-test.frank-orellana.com`.
+2. In its settings, CORS policy, so the game may read it from any address (the files are public):
+   `[{ "AllowedOrigins": ["*"], "AllowedMethods": ["GET", "HEAD"], "MaxAgeSeconds": 86400 }]`
+3. R2, Manage API tokens: a token with **Object Read & Write** for that bucket only. Copy its Access Key
+   ID, Secret Access Key and S3 endpoint into `~/.f-light/r2.json`.
+4. For the domain, a Cache Rule: hostname `maps-test.frank-orellana.com`, Eligible for cache, and both
+   Edge TTL and Browser TTL from the origin's headers. Without it Cloudflare does not keep .json files.
+5. `pnpm --filter geodata check-store` writes, reads, replaces and copies a small file, then downloads
+   it from the address as the game would. It says which step fails.
 
 ### Releasing a map from Geodata (2026-12-24)
 

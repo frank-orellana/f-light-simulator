@@ -1,7 +1,7 @@
 // The geodata server's API (src/server.ts), as the UI uses it.
 import type { ContentRow } from '../contentCatalogue.ts';
 import type { PlayerState } from '../place/playerRelease.ts';
-import type { StoreId } from '../place/releaseStore.ts';
+import type { StoreId } from '../place/stores.ts';
 import type {
   BuildJob, BatchJob, PlaceDetail, PlaceRow, PlaceSettings, ProbeResult, Source, SourceRow, StorageReport, TileJob,
 } from './types.ts';
@@ -29,7 +29,8 @@ export const api = {
   cancelBuild: (id: string) => call<BuildJob>(`/api/build-place/${encodeURIComponent(id)}/cancel`, json('POST', {})),
   bundle: (slug: string) => call<{ version: number; bytes: number }>(at(slug, '/bundle'), json('POST', {})),
   unbundle: (slug: string) => call<{ slug: string }>(at(slug, '/bundle'), json('DELETE')),
-  players: (slug: string) => call<Record<StoreId, PlayerState>>(at(slug, '/players')),
+  /** settings: the file to fill in before this store can be used. */
+  players: (slug: string, store: StoreId) => call<{ address: string; state: PlayerState; settings?: undefined } | { settings: string }>(at(slug, `/players?store=${store}`)),
   changePlayers: (slug: string, store: StoreId, change: 'release' | 'undo' | 'withdraw') =>
     call<{ version: number | null; unchanged?: boolean }>(at(slug, '/players'), json('POST', { store, change })),
   deleteBuild: (slug: string) => call<{ archivedTo: string | null }>(at(slug, '/archive'), json('POST', {})),

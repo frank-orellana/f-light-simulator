@@ -23,6 +23,7 @@
     "world-imagery": "node src/worldImagery.ts",
     "world-trees": "node src/worldTrees.ts",
     "world-global": "node src/worldGlobal.ts",
+    "check-store": "node src/checkStore.ts",
     "build:ui": "vite build"
   },
   "devDependencies": {
@@ -37,6 +38,7 @@
     "web-dev-dashboard": "^0.3.0"
   },
   "dependencies": {
+    "aws4fetch": "^1.0.20",
     "leaflet": "^1.9.4",
     "simple-i18n-ts": "^0.2.2",
     "vue": "^3.5.48"

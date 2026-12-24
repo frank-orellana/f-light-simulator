@@ -1,9 +1,8 @@
-// Where released maps are kept for players: files by key, as Cloudflare R2 keeps them. Only the
-// practice store exists so far, a folder of this computer (docs/CONTENT_RELEASES.md, Maps for players).
+// Where released maps are kept for players: files by key, as Cloudflare R2 keeps them
+// (docs/CONTENT_RELEASES.md, Maps for players). Here: a store in a folder; r2Store.ts: one on R2.
 import { createHash, randomUUID } from 'node:crypto';
 import { promises as fsp } from 'node:fs';
 import path from 'node:path';
-import { DATA } from '../paths.ts';
 
 export interface StoredFile {
   data: Buffer;
@@ -17,6 +16,10 @@ export interface ReleaseStore {
   copy(from: string, to: string): Promise<void>;
 }
 export class StoreConflict extends Error {}
+/** The store could not be reached or refused; code: the server's answer. */
+export class StoreError extends Error {
+  readonly code = 502;
+}
 
 const tagOf = (data: Buffer) => createHash('sha256').update(data).digest('hex');
 
@@ -59,7 +62,3 @@ export function folderStore(root: string): ReleaseStore {
 /** How long a browser and Cloudflare may keep a file: a version's files never change, the list of maps does. */
 export const cacheControlOf = (key: string) =>
   key === 'index.json' || key.startsWith('releases/') ? 'public, max-age=60' : 'public, max-age=31536000, immutable';
-
-export const STORES = { practice: folderStore(path.join(DATA, 'practice-store')) } satisfies Record<string, ReleaseStore>;
-export type StoreId = keyof typeof STORES;
-export const isStoreId = (id: unknown): id is StoreId => typeof id === 'string' && Object.hasOwn(STORES, id);
