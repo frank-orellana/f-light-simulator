@@ -256,6 +256,13 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
   but duplicates GPU resources. Gate extra windows on the two-monitor prototype.
 - **Performance budget.** A 2019 budget phone stays playable. Follow ARCHITECTURE.md
   "Performance"; anything that trades looks for speed joins the graphics presets.
+- **Speed before looks are cut** (Frank, 2026-12-24). Get speed from architecture and code first, and
+  check whether a bug is what costs it. Making the game look worse is the last resort. The scenery is
+  not complicated yet, so mid-range devices should run it well, and the HP Pavilion, which ran
+  decently on High, should keep doing so. Its practice field on High, full screen in Firefox: a middle
+  scene of 56 fps on 2026-12-15 and 58 on 2026-12-23, the woods 24 and 26. Boston on High is at 26
+  (2026-12-24). Taking out what should not be there, such as trees standing in streets, is a
+  correction, not a cut.
 - **Vegetation by distance, one forest for all.** Presets only move the detail rings and thin
   the far forest; every tree is solid, and near trees are drawn on every device (TREES.md).
 

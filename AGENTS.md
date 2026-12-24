@@ -44,6 +44,8 @@ which leaves the screen half painted.
 - Never hard-code a gamepad layout.
 - Until launch, keep one version of each file format: change it everywhere and rebuild the files,
   with no old version or fallback beside it (docs/DECISIONS.md, Maps and content).
+- Performance is key. When something is slow, look for bugs and for better architecture or code
+  first; make the game look worse only as a last resort (docs/DECISIONS.md, Rendering and performance).
 - After changing what is drawn (`apps/web/src/render`, maps, models, Babylon): `pnpm bench`, and
   look at its pictures (docs/PERFORMANCE.md).
 
