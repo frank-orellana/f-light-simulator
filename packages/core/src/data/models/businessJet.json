@@ -29,8 +29,8 @@
     ] },
     { "id": "winglet", "shape": "plate", "at": [7.08, 1.37, -2.2], "heading": -1.5708, "outline": [[-0.75, 0], [0.25, 0], [-0.45, 0.95], [-0.85, 0.95]], "thickness": 0.05, "material": "navy", "mirror": "x" },
     { "id": "engine", "shape": "group", "at": [1.3, 2.15, -3.7], "mirror": "x", "solid": true, "parts": [
-      { "id": "cowl", "shape": "lathe", "at": [0, 0, 0], "pitch": 1.5708, "profile": [[0, -1], [0.24, -1], [0.4, -0.4], [0.43, 0.4], [0.38, 0.75], [0.3, 0.75], [0.28, 0.35], [0, 0.35]], "material": "white", "detail": "high" },
-      { "id": "lip", "shape": "lathe", "at": [0, 0, 0.74], "pitch": 1.5708, "profile": [[0.29, 0], [0.39, 0], [0.37, 0.06], [0.31, 0.06]], "material": "steel", "detail": "high" },
+      { "id": "cowl", "shape": "lathe", "at": [0, 0, 0], "pitch": -1.5708, "profile": [[0, -1], [0.24, -1], [0.4, -0.4], [0.43, 0.4], [0.38, 0.75], [0.3, 0.75], [0.28, 0.35], [0, 0.35]], "material": "white", "detail": "high" },
+      { "id": "lip", "shape": "lathe", "at": [0, 0, 0.74], "pitch": -1.5708, "profile": [[0.29, 0], [0.39, 0], [0.37, 0.06], [0.31, 0.06]], "material": "steel", "detail": "high" },
       { "id": "plain", "shape": "loft", "sections": [{ "z": 0.75, "y": 0, "width": 0.66, "height": 0.66, "round": 0 }, { "z": -0.4, "y": 0, "width": 0.72, "height": 0.72, "round": 0 }, { "z": -1, "y": 0, "width": 0.4, "height": 0.4, "round": 0 }], "material": "white", "detail": "low" },
       { "id": "fanHub", "shape": "sphere", "at": [0, 0, 0.36], "radius": 0.1, "material": "dark", "detail": "high" },
       { "id": "pylon", "shape": "box", "at": [-0.5, 0, -0.1], "size": [0.5, 0.12, 0.9], "material": "white", "detail": "high" }
