@@ -135,7 +135,7 @@ test('mesh: colours: repeats in turn, sides of a box, and textures in metres', (
 
 test('mesh: low detail leaves out small parts and uses fewer triangles, solid boxes stay', () => {
   for (const m of MODELS) {
-    const count = (detail: Detail) => trianglesOf(modelMeshes(m, detail)).length;
+    const count = (detail: Detail) => trianglesOf(modelMeshes(m, detail).filter((part) => part.seen !== 'never')).length;
     assert.ok(count('low') <= count('high'), m.id);
     // Many of a thing for maps are drawn at once; of an aircraft, a few.
     assert.ok(count('low') <= (m.placing ? 500 : 1000), `${m.id}: ${count('low')} triangles in low detail`);

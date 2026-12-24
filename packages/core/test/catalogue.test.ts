@@ -64,7 +64,7 @@ test('minigolf lanes join: the same width and felt height at each open end', () 
 
 test('trianglesOf: counts as modelMeshes draws, by part, copies and groups included', () => {
   for (const m of MODELS) for (const detail of ['high', 'low'] as const) {
-    assert.equal(trianglesOf(m, detail).get(''), modelMeshes(m, detail).reduce((n, x) => n + x.indices.length / 3, 0), `${m.id} ${detail}`);
+    assert.equal(trianglesOf(m, detail).get(''), modelMeshes(m, detail).filter((x) => x.seen !== 'never').reduce((n, x) => n + x.indices.length / 3, 0), `${m.id} ${detail}`);
   }
   const kerb = trianglesOf(MODELS.find((m) => m.id === 'kerb')!, 'high');
   assert.deepEqual([...kerb], [['section/block', 48], ['section', 48], ['', 48]]);
