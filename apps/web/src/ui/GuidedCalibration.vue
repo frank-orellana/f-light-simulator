@@ -15,6 +15,7 @@ import {
 } from '@f-light/core/input';
 import type { GamepadPart } from '@f-light/core/controllers/gamepadParts';
 import { asFlown, CONTROLLER_TYPES, powerSpringsBack, readControllerFile, type ControllerProfile, type ControllerType } from '@f-light/core/profile';
+import { VIEWS } from '../render/scene';
 import { t } from '../i18n';
 import { askWave } from './askWave';
 import { raw } from './live';
@@ -346,6 +347,7 @@ function states(name: AuxName, v: number | undefined): State[] {
   const spec = AUX_CONTROLS[name];
   if (name === 'flightMode') return [0, 1, 2].map((i) => ({ name: t.assists[assistFromSwitch(i, 'trainer')].name, on: v === i }));
   if (name === 'arm') return [{ name: t.guided.armOff, on: v !== 1 }, { name: t.guided.armOn, on: v === 1 }];
+  if (name === 'view') return VIEWS.map((view, i) => ({ name: t.views[view], on: v === i })); // each press moves on
   if ('press' in spec) return [{ name: t.guided.pressed, on: v === 1 }];
   return [{ name: auxValue(name, v), on: !!v }];
 }

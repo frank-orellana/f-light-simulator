@@ -1,5 +1,6 @@
 import { AUX_CONTROLS, type AuxName, type ControlName, type InputName, type Mapping } from '@f-light/core/input';
 import { assistFromSwitch } from '@f-light/core/assist';
+import { VIEWS } from '../render/scene';
 import { t } from '../i18n';
 
 /** How to move an input to assign it to a switch or lever: one that works both ways from its
@@ -28,6 +29,7 @@ export function auxValue(name: AuxName, v: number | undefined): string {
   if (v === undefined) return t.notAssigned;
   const spec = AUX_CONTROLS[name];
   if (name === 'flightMode') return t.assists[assistFromSwitch(v, 'trainer')].name;
+  if (name === 'view') return t.views[VIEWS[v] ?? VIEWS[0]]; // each press moves on
   if (name in t.auxWays) {
     const both = name as keyof typeof t.auxWays;
     const percent = Math.round(Math.abs(v) * 100);

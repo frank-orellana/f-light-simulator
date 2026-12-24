@@ -2011,7 +2011,7 @@ const onUiClick = (e: MouseEvent) => {
 addEventListener('click', onUiClick, { capture: true });
 const speedCheck = import.meta.env.DEV ? createSpeedCheck() : undefined;
 const hitches = import.meta.env.DEV && !benchOn && !navigator.webdriver ? createHitches() : undefined;
-let lastResetSwitch: number | undefined, lastViewSwitch: number | undefined, lastFastSwitch: number | undefined;
+let lastResetSwitch: number | undefined, lastFastSwitch: number | undefined;
 let lastMenuSwitch: number | undefined, lastResetViewSwitch: number | undefined, lastOutsideSwitch: number | undefined;
 /** The outside view the cockpit or outside toggle goes back to: the last one flown, chase at first. */
 let lastOutside: View = 'chase';
@@ -2181,9 +2181,7 @@ function frame(elapsed: number) {
   const resetSwitch = running ? input.aux?.reset : undefined;
   if (resetSwitch === 1 && lastResetSwitch === 0) playerReset();
   lastResetSwitch = resetSwitch;
-  const viewSwitch = running ? input.aux?.view : undefined;
-  if (viewSwitch === 1 && lastViewSwitch === 0) view.value = nextView(view.value, flownViews.value);
-  lastViewSwitch = viewSwitch;
+  if (running && input.aux?.view === 1) view.value = nextView(view.value, flownViews.value); // 1 only as it steps (flownControls)
   const fastSwitch = running ? input.aux?.fastForward : undefined;
   if (fastSwitch === 1 && lastFastSwitch === 0) nextSpeed();
   lastFastSwitch = fastSwitch;
