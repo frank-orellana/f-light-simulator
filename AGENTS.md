@@ -31,6 +31,8 @@ driving one (pages, taps, VR, profiling), `pnpm devices unlock SERIAL` when done
 held by someone else (`pnpm devices status`). The lock turns a phone to landscape and unlocking puts
 it back; to give its page a size, use `phoneView` (`apps/web/e2e/game.ts`), never a fixed wide size,
 which leaves the screen half painted.
+After each run, close the tabs and pages you opened on a device, also when the run failed: one left
+open skews the next run. On the Blackview and the kPad you may also close old tabs you find.
 
 ## Rules
 - Use pnpm only.
