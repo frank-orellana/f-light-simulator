@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch, type Component } from 'vue';
+import { computed, ref, watch, type Component } from 'vue';
 import {
   OSD_SCALE, PLACED_OSD_ITEMS, osdItemFor, osdLayoutOf, osdOpacity, osdScale,
   type Orientation, type OsdItem, type OsdPlacement, type OsdSettings, type PlacedOsdItem,
@@ -9,7 +9,6 @@ import { t } from '../../i18n';
 import Dropdown from '../Dropdown.vue';
 import { status } from '../live';
 import Live from '../Live.vue';
-import type { AssistLevel } from '@f-light/core/assist';
 import { COMPACT_FLAPS, RACE_LIFT, placementAt, placementOf, placementStyle, useCanRotate, useCompact, useOrientation } from './layout';
 import OsdRace from './OsdRace.vue';
 import type { RaceSnapshot } from '@f-light/core/race/runner';
@@ -46,6 +45,8 @@ const props = defineProps<{
   stickMode?: StickMode;
   /** Buttons for the flaps: the player flies with the screen's sticks. */
   flapsLever?: boolean;
+  /** What flips a drone over (turtle mode), by its name: a key, a controller's button. */
+  turtleInputs?: string[];
 }>();
 const emit = defineEmits<{
   move: [orientation: Orientation, item: PlacedOsdItem, placement: OsdPlacement];
@@ -58,6 +59,8 @@ const emit = defineEmits<{
   discard: [];
   keep: [];
   flaps: [step: 1 | -1];
+  /** Flip the drone back over. */
+  turtle: [];
 }>();
 
 const ELEMENTS: Record<PlacedOsdItem, Component> = {
@@ -92,20 +95,6 @@ const compact = useCompact();
 const flapsStyle = computed(() => (compact.value ? { ...itemStyle('flightData'), ...placementStyle(COMPACT_FLAPS[orientation.value]) } : itemStyle('flightData')));
 
 /** Anything that can be dragged: an element, or the editor's own toolbar. */
-/**
- * The flight mode switch's call-out: a moment on screen each time the switch picks a level,
- * as a radio announces it, so a switch never changes the aircraft's behaviour unseen.
- */
-const called = ref<AssistLevel>();
-let calledTimer: ReturnType<typeof setTimeout> | undefined;
-watch(() => [status.assist, status.assistBySwitch] as const, ([level, bySwitch]) => {
-  if (!bySwitch || !level) return;
-  called.value = level;
-  clearTimeout(calledTimer);
-  calledTimer = setTimeout(() => { called.value = undefined; }, 2500);
-});
-onBeforeUnmount(() => clearTimeout(calledTimer));
-
 type Target = PlacedOsdItem | 'toolbar';
 
 /** The element last pressed in the editor: the toolbar sets its size. */
@@ -184,12 +173,14 @@ function drop() {
     <div v-if="status.crashed && !editing && !hideCrash" class="crash" role="alert">
       {{ raceCrash ? t.crashedRace[raceCrash](status.resetIn, status.inWater) : t.crashed(status.resetIn, status.inWater) }}
     </div>
-    <!-- The drone OSD shows turtle mode as Betaflight does (CRASH FLIP). -->
-    <div v-else-if="status.turtle && !editing && !shown('droneOsd')" class="crash turtle" role="status">{{ t.turtleMode }}</div>
+    <div v-else-if="status.turtle === 'flipping' && !editing" class="crash turtle" role="status">{{ t.turtleMode }}</div>
+    <div v-else-if="status.turtle === 'waiting' && !editing" class="crash upside-down" role="alert">
+      {{ t.upsideDown(turtleInputs ?? []) }}
+      <button type="button" @click="emit('turtle')">{{ t.flipOver }}</button>
+    </div>
     <div v-else-if="status.returnIn && !editing" class="crash outside" role="alert">{{ t.returnToField(status.returnIn) }}</div>
     <div v-if="status.stall && !editing" class="stall" role="alert">{{ t.stall }}</div>
     <div v-else-if="status.rotorWarning && !editing" class="stall" role="alert">{{ t.rotorWarnings[status.rotorWarning] }}</div>
-    <div v-if="called && !editing" class="called" role="status">{{ t.osd.switchCall(t.assists[called].name) }}</div>
 
     <div
       v-if="editing" class="toolbar" :style="placementStyle(placement('toolbar'))"
@@ -261,10 +252,10 @@ function drop() {
 }
 .crash.outside { color: #ffb347; }
 .crash.turtle { color: #7fe08a; }
-.called {
-  position: absolute; left: 50%; top: 18%; transform: translate(-50%, -50%);
-  padding: 6px 14px; border-radius: 8px; background: #000a; color: #6cf;
-  font-weight: 700; font-size: 16px;
+.crash.upside-down { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 14px; width: max-content; max-width: 90%; box-sizing: border-box; color: #ffd23f; }
+.upside-down button {
+  pointer-events: auto; touch-action: manipulation; cursor: pointer; min-height: 40px; padding: 0 16px;
+  font: inherit; color: #fff; background: #2a8cff; border: 0; border-radius: 8px;
 }
 /* Above the crash message's place, blinking like a warning light. */
 .stall {

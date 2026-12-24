@@ -16,6 +16,18 @@ export const en = {
     restart: (seconds: number, water: boolean) => `${water ? 'CRASHED INTO THE WATER' : 'CRASHED'}. The run starts again in ${seconds}…`,
   },
   turtleMode: 'TURTLE MODE. Flipping back over…',
+  // Lying upside down where it does not flip on its own. inputs: the key and the button that do it.
+  upsideDown: (inputs: string[]) => `UPSIDE DOWN${inputs.length ? `. Press ${inputs.join(' or ')} to flip back over` : ''}`,
+  flipOver: 'Flip over',
+  // What a press just did, for a moment on screen: on, off.
+  controlCalls: {
+    arm: ['Motors armed', 'Motors disarmed'], turtle: ['Turtle mode on', 'Turtle mode off'],
+    parkingBrake: ['Parking brake on', 'Parking brake off'], spoilers: ['Spoilers up', 'Spoilers down'],
+    engineStop: ['Engine off', 'Engine on'], throttleHold: ['Throttle hold on', 'Throttle hold off'],
+    governor: ['Governor on', 'Governor off'], gear: ['Landing gear: fixed on this aircraft', 'Landing gear: fixed on this aircraft'],
+    rescue: ['Rescue: back to level', ''], brake: ['Wheel brakes', ''],
+    flaps: (degrees: number) => (degrees ? `Flaps ${degrees}°` : 'Flaps up'),
+  },
   reset: 'Reset',
   view: 'View',
   fastForward: 'Fast forward: 1×, 2× or 4× speed',
@@ -419,7 +431,7 @@ export const en = {
       throttleHold: 'Helicopters: drops the engine to idle, to practise autorotations.',
       governor: 'Helicopters: keeps the rotor at a steady speed. Not set, the assist level decides.',
       brake: 'Airplanes: brakes the wheels on the ground. A button brakes fully while held; a lever, trigger or pedal brakes as far as it is pulled.',
-      turtle: 'Drones: on, the sticks flip a drone lying upside down back over. Not set, Easy and Trainer flip it on their own.',
+      turtle: 'Drones: flips a drone lying upside down back over; push a stick to pick the way. Easy and Trainer flip it on their own.',
       menu: 'Opens the menu over the paused flight, and goes back to flying, as Esc does. A button.',
       parkingBrake: 'Airplanes: on, the wheels stay braked whatever the brake control says. A switch, or a button that turns it on and off.',
       spoilers: 'Airplanes: up, they spoil some of the wing\'s lift and add drag, to descend steeply or slow down. A switch, or a button that turns them on and off.',
@@ -539,6 +551,8 @@ export const en = {
     // Toasts: the quick buttons show icons only.
     viewToast: (view: string) => `View: ${view}`,
     speedToast: (speed: string) => `Time speed ${speed}`,
+    restarted: { flight: 'Back to the start', lesson: 'Lesson restarted', race: 'Race restarted', mission: 'Mission restarted' },
+    viewCentred: 'View centred',
     soundUnlock: 'Click, tap or press any key to turn on sound',
   },
   soon: 'Coming soon',

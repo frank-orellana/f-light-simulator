@@ -12,7 +12,7 @@ import { windIn, type WindSetting } from '@f-light/core/wind';
 import { inUnits, osdClock } from '@f-light/core/instruments';
 import { AUX_CONTROLS, CONTROL_NAMES, controlsByChannel, defaultMenuChannel, NEUTRAL, STANDARD_START, sticksFor, toStick, type AuxName, type ControlName, type Controls, type InputName, type StickMode } from '@f-light/core/input';
 import { isAhead, lookAhead, stepLook, type LookMode } from '@f-light/core/look';
-import type { Quat, Vec3 } from '@f-light/core/math';
+import { rotate, type Quat, type Vec3 } from '@f-light/core/math';
 import type { KeyBindings, KeyRates, KeySwitch } from '@f-light/core/keys';
 import { layoutOf } from '@f-light/core/telemetry';
 import {
@@ -32,7 +32,7 @@ import { findMission } from '@f-light/core/mission/missions';
 import { MissionRunner, withEngineOut, type MissionSnapshot } from '@f-light/core/mission/runner';
 import { ghostPose, LapRecorder, type Ghost } from '@f-light/core/race/recording';
 import { gateMiddle, gateSolids } from '@f-light/core/gates';
-import { stallWarning } from '@f-light/core/flightModel';
+import { stallWarning, type AircraftState } from '@f-light/core/flightModel';
 import { ASSIST_LEVELS, DEFAULT_ASSIST, isAssistLevel, type AssistLevel } from '@f-light/core/assist';
 import { defaultProfile, type ControllerProfile, type Profile, type RaceGuide, type TouchMode } from '@f-light/core/profile';
 import type { AchievementSpec } from '@f-light/core/achievements';
@@ -53,6 +53,7 @@ import { fetchSession, linkTelemetryInstall, type AccountUser } from './platform
 import { loadGhost, saveGhost } from './platform/ghostStore';
 import { localGameAccount } from './platform/gameAccount';
 import { useGamepad } from './input/gamepad';
+import { createControlCalls, type ControlCall } from './input/controlCalls';
 import { buzz, type Buzz } from './input/haptics';
 import { createKeyboard, FLAP_NOTCHES } from './input/keyboard';
 import { createMouse } from './input/mouse';
@@ -98,6 +99,7 @@ import StartMenu, { type FlightChoice } from './ui/StartMenu.vue';
 import WelcomeScreen from './ui/WelcomeScreen.vue';
 import AircraftSetupScreen from './ui/AircraftSetup.vue';
 import { controls, radioScreen, raw, status } from './ui/live';
+import { inputLabel } from './ui/inputLabel';
 import { keyHints, keyLabel } from './ui/keyHints';
 import ViewButton from './ui/ViewButton.vue';
 import InGameMenu from './ui/InGameMenu.vue';
@@ -441,10 +443,12 @@ function vrAlert(): string | undefined {
   if (status.crashed && !trainingSnapshot.value) {
     return raceCrash.value ? t.crashedRace[raceCrash.value](status.resetIn, status.inWater) : t.crashed(status.resetIn, status.inWater);
   }
-  if (status.turtle) return t.turtleMode;
+  if (status.turtle === 'flipping') return t.turtleMode;
+  if (status.turtle === 'waiting') return t.upsideDown(turtleInputs.value);
   if (status.returnIn) return t.returnToField(status.returnIn);
   if (status.stall) return t.stall;
   if (status.rotorWarning) return t.rotorWarnings[status.rotorWarning];
+  if (hint.value) return hint.value;
   return pad.value && !mapping.value && performance.now() < vrPadTipUntil ? t.vrMenu.padNotSetUp(padName.value) : undefined;
 }
 /** A drone's OSD in its FPV view, as its goggles show it, when the OSD has it on. */
@@ -639,7 +643,7 @@ function chooseVr(item: VrItem) {
   else if (item === 'stickHelp') changeLessonStickHelp(!profile.value.lessonStickHelp);
   if (item === 'retryStep') retryTrainingStep();
   else if (item === 'skipStep') skipTrainingStep();
-  else if (item === 'reset') reset();
+  else if (item === 'reset') playerReset();
   else if (item === 'view') view.value = nextView(view.value, flownViews.value);
   else if (item === 'resetView') recentreView();
   else if (item === 'boards') renderer?.putVrBoardsBack();
@@ -1304,6 +1308,15 @@ const reset = () => {
     prepareGroundStart();
   }
 };
+/** The player asked for it: say what happened. */
+function playerReset() {
+  reset();
+  showHint(t.inGame.restarted[raceRunner ? 'race' : missionRunner ? 'mission' : trainingRunner ? 'lesson' : 'flight']);
+}
+function playerRecentre() {
+  recentreView();
+  showHint(t.inGame.viewCentred);
+}
 /** Reload bypassing the cache: Firefox honours the non-standard flag, others ignore it. */
 const reloadPage = () => (location as Location & { reload(force?: boolean): void }).reload(true);
 
@@ -1426,6 +1439,32 @@ function stepFlaps(step: 1 | -1) {
   keyboard.setFlaps(notch);
   padSource.setSwitch('flaps', notch);
 }
+/** Short messages of what each press did (showHint); quiet when the game moves a switch itself. */
+const controlCalls = createControlCalls();
+function callText(call: ControlCall) {
+  if (call.control === 'flaps') return t.controlCalls.flaps(call.degrees);
+  if (call.control === 'trim') return t.osd.trim(call.percent);
+  return t.controlCalls[call.control][call.on ? 0 : 1];
+}
+/** What flips a drone back over, by name: the key, where there is a keyboard in reach, and the controller's button. */
+const turtleInputs = computed(() => {
+  const key = onComputer.value && !inVr.value && profile.value.keys.turtle, button = mapping.value?.turtle;
+  return [...(key ? [keyLabel(key)] : []), ...(button && pad.value ? [inputLabel(button, pad.value.axes)] : [])];
+});
+const flipOver = () => setSwitch('turtle', 1);
+/** Flipped back over: the switch goes off by itself, so the next press flips again. */
+let turtled = false;
+function followTurtle(turtle: AircraftState['turtle'], upright: boolean) {
+  if (turtle === 'flipping') turtled = true;
+  else if (turtle === 'waiting') {
+    if (inVr.value && !turtleInputs.value.length) flipOver(); // the remotes have no button for it
+  } else if (turtled && upright) {
+    turtled = false;
+    if (controls.aux?.turtle !== 1) return;
+    setSwitch('turtle', 0);
+    controlCalls.rest();
+  }
+}
 /** New free flights and manual restarts only. Resume and airborne swaps keep their state. */
 function prepareGroundStart() {
   startNumber.value++;
@@ -1436,6 +1475,7 @@ function prepareGroundStart() {
     setSwitch('engineStop', 1);
     setSwitch('parkingBrake', 1);
   } else if (realistic && session.aircraft instanceof Helicopter) session.aircraft.startCold(); // spools up
+  controlCalls.rest();
 }
 const flownDrone = computed(() => !!flown.value && findAircraft(flown.value)?.category === 'drone');
 /** Whether the flown aircraft has flaps: without, the flaps keys and channel do nothing and show nothing. */
@@ -1933,12 +1973,12 @@ function onKey(code: string) {
     return;
   }
   if (code === keys.flightMode && !trainingSnapshot.value && !inRace.value) cycleAssist();
-  if (code === keys.reset) reset();
+  if (code === keys.reset) playerReset();
   if (code === keys.view) view.value = nextView(view.value, flownViews.value);
   if (code === keys.flapsDown) stepFlaps(1);
   if (code === keys.flapsUp) stepFlaps(-1);
   if (code === keys.fastForward) nextSpeed();
-  if (code === keys.resetView) recentreView();
+  if (code === keys.resetView) playerRecentre();
   if (code === keys.outsideView) toggleOutside();
   if (code === keys.checklist && flownChecklist.value) checklistOpen.value = !checklistOpen.value;
 }
@@ -2120,7 +2160,7 @@ function frame(elapsed: number) {
   // Reset and view buttons or switches: once per move to on, never while a menu is open
   // (assigning them).
   const resetSwitch = running ? input.aux?.reset : undefined;
-  if (resetSwitch === 1 && lastResetSwitch === 0) reset();
+  if (resetSwitch === 1 && lastResetSwitch === 0) playerReset();
   lastResetSwitch = resetSwitch;
   const viewSwitch = running ? input.aux?.view : undefined;
   if (viewSwitch === 1 && lastViewSwitch === 0) view.value = nextView(view.value, flownViews.value);
@@ -2139,7 +2179,7 @@ function frame(elapsed: number) {
   if (outsideSwitch === 1 && lastOutsideSwitch === 0) toggleOutside();
   lastOutsideSwitch = outsideSwitch;
   const resetViewSwitch = running ? input.aux?.resetView : undefined;
-  if (resetViewSwitch === 1 && lastResetViewSwitch === 0) recentreView();
+  if (resetViewSwitch === 1 && lastResetViewSwitch === 0) playerRecentre();
   lastResetViewSwitch = resetViewSwitch;
   const side = running ? input.aux?.lookSide ?? 0 : 0, up = running ? input.aux?.lookUp ?? 0 : 0;
   if (running && (side || up || !isAhead(viewLook))) {
@@ -2157,6 +2197,11 @@ function frame(elapsed: number) {
   // A lesson's step can hold the world still while it shows a control (the controls still read).
   session.update(stepDt, flightControls, running && !trainingSnapshot.value?.freeze);
   if (running) watchFlight(elapsed);
+  if (!running) controlCalls.rest();
+  else {
+    const call = controlCalls.next(controls, { category: findAircraft(flown.value!)?.category ?? 'airplane', flapMax: flownFlapMax.value, trim: session.aircraft.state.trim ?? 0 });
+    if (call) showHint(callText(call));
+  }
   if (missionRunner && running) {
     missionRunner.update(session.sim.time, session.aircraft.state);
     missionSnapshot.value = missionRunner.snapshot(session.sim.time);
@@ -2218,7 +2263,8 @@ function frame(elapsed: number) {
   if (s.crashed && !status.crashed && running) feel('crash');
   status.crashed = s.crashed;
   status.inWater = s.crashed && !!s.inWater;
-  status.turtle = !!s.turtle;
+  status.turtle = s.turtle;
+  if (running) followTurtle(s.turtle, rotate(s.orientation, [0, 1, 0])[1] > 0.7);
   status.trim = s.trim ?? 0;
   status.stall = stallWarning(s, status.stall);
   // The fly timer: sim seconds with the throttle up; a clock that went back is a new flight.
@@ -2441,6 +2487,10 @@ function showHint(text: string, ms = 1200) {
 }
 // In flight, a short toast names the view or time speed just picked (the quick buttons show icons only).
 watch(view, (v) => { if (flying.value) showHint(t.inGame.viewToast(t.views[flownFpv.value && v === 'cockpit' ? 'fpv' : v])); });
+// The flight mode switch, as a radio announces it, so it never changes how the aircraft flies unseen.
+watch(() => [status.assist, status.assistBySwitch] as const, ([level, bySwitch]) => {
+  if (flying.value && bySwitch && level) showHint(t.osd.switchCall(t.assists[level].name), 2500);
+});
 watch(speed, (x) => { if (flying.value) showHint(t.inGame.speedToast(`${x}×`)); });
 function zoomBy(degrees: number) {
   const current = view.value;
@@ -2634,7 +2684,7 @@ onErrorCaptured((_err, instance) => {
     v-if="flying && !previewSlug" v-model:view="view" v-model:speed="speed"
     :speeds="SPEEDS" :fpv="flownFpv" :views="flownViews" :training="inLesson" :race="inRace" :mission="inMission"
     :beckon="showingPause" :assist="inRace ? undefined : flownLevel" :assist-by-switch="status.assistBySwitch"
-    @menu="flying = false" @reset="reset" @cycle-assist="cycleAssist"
+    @menu="flying = false" @reset="playerReset" @cycle-assist="cycleAssist"
   />
 
   <DebugPanel v-if="debug && flying && !previewSlug" :state="() => session.aircraft.state" :controls="controls" />
@@ -2644,8 +2694,8 @@ onErrorCaptured((_err, instance) => {
     :hide-crash="inLesson || inMission" :race-crash="raceCrash" :lesson="inLesson"
     :leaving="leavingLayout" :race="inRace && !raceDone ? raceNow : undefined" :race-pb="racePb?.bestLap"
     :stick-mode="profile.stickMode"
-    :flaps-lever="touchable && flownFlaps && !lessonMinimal"
-    @flaps="stepFlaps"
+    :flaps-lever="touchable && flownFlaps && !lessonMinimal" :turtle-inputs="turtleInputs"
+    @flaps="stepFlaps" @turtle="flipOver"
     @move="moveOsdItem" @scale="scaleOsdItem" @reset="resetOsdLayout" @done="finishLayout"
     @category="layoutPick = $event"
     @exit="exitLayout" @discard="discardLayout" @keep="leavingLayout = false"
@@ -2654,7 +2704,7 @@ onErrorCaptured((_err, instance) => {
     <template #actions><ViewButton v-model="view" :fpv="flownFpv" :views="flownViews" /></template>
   </Osd>
 
-  <output v-if="hint" class="hint">{{ hint }}</output>
+  <output v-if="hint" class="hint" :class="{ lesson: inLesson }">{{ hint }}</output>
   <output v-else-if="starting && !flying" class="hint" role="status">{{ t.inGame.starting }}</output>
 
   <div v-if="flying && !checklistOpen && realisticPlane" class="start-controls">
@@ -2791,6 +2841,9 @@ kbd {
   padding: 8px 14px; border-radius: 8px; background: #000a; color: #fff;
   font: 600 15px/1.4 system-ui, sans-serif; font-variant-numeric: tabular-nums;
 }
+/* Clear of the lesson's card at the top. */
+.hint.lesson { top: 34%; }
+@media (orientation: landscape) and (max-height: 500px) { .hint.lesson { top: 52%; } }
 .graphics-error {
   position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column;
   align-items: center; justify-content: center; gap: 12px; padding: 24px;

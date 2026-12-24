@@ -1,6 +1,7 @@
 import { reactive, shallowRef } from 'vue';
 import type { AssistLevel } from '@f-light/core/assist';
 import type { Controls } from '@f-light/core/input';
+import type { AircraftState } from '@f-light/core/flightModel';
 import type { Quat } from '@f-light/core/math';
 
 export type RotorWarning = 'lowRpm' | 'lowRpmHold' | 'lowG' | 'vortexRing' | 'highRpm';
@@ -14,7 +15,7 @@ export const controls = reactive<Controls>({ roll: 0, pitch: 0, yaw: 0, throttle
 export const radioScreen = shallowRef<HTMLElement | null>(null);
 export const status = reactive({
   height: 0, speed: 0, crashed: false, inWater: false,
-  turtle: false, // a quad's turtle mode is flipping it back over on its own
+  turtle: undefined as AircraftState['turtle'], // a quad lying upside down: flipping back over, or waiting for the player to
   trim: 0, // an airplane's elevator trim, -1..1 (nose up positive)
   flap: 0, flapMax: 0, // an airplane's flaps now and fully down, rad; flapMax 0: it has none
   stall: false, // the stall warning (core stallWarning)

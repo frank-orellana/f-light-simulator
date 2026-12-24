@@ -25,7 +25,7 @@ export function createDroneFrames() {
       mode: status.assist && BETAFLIGHT_MODES[status.assist],
       name,
       time: osdClock(status.flyTime),
-      warning: status.turtle ? t.osd.drone.crashFlip : battery && status.charge < 0.2 ? t.osd.drone.lowBattery : undefined,
+      warning: status.turtle === 'flipping' ? t.osd.drone.crashFlip : battery && status.charge < 0.2 ? t.osd.drone.lowBattery : undefined,
       blink: Math.floor(performance.now() / 400) % 2 === 0,
     };
   };
