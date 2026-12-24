@@ -184,7 +184,7 @@ export function hotasSvg<T extends PadInput>(
       guide('twist', 'M -56 52 A 60 18 0 0 0 56 52', ['-61,48 -50,58 -52,46', '61,48 50,58 52,46']),
       turned(value('roll') * 10, 0, 66, [
         part('b1', '<rect x="46" y="-68" width="16" height="22" rx="6" stroke-dasharray="3 2"/>') + word('b1', 54, -57, 'B1', C.mark, 9),
-        part('roll', path('M -32 66 C -34 32, -38 -6, -54 -44 C -62 -74, -44 -102, 0 -102 C 44 -102, 62 -74, 54 -44 C 38 -6, 34 32, 32 66 Z'), C.shell, { frame: true }),
+        part('roll', path('M -32 66 C -34 32, -38 -6, -54 -44 C -62 -74, -44 -102, 0 -102 C 44 -102, 62 -74, 54 -44 C 38 -6, 34 32, 32 66 Z'), C.shell, { frame: true, on: lit('roll') || lit('twist') }), // twisting turns all of it
         detail(path('M -42 -16 C -58 -6, -58 18, -36 26 L -34 -14 Z')),
         hatArms(-34, -74),
         part('f2', rect(-11, -92, 22, 34, 7)) + word('f2', 0, -75, 'F2'),
