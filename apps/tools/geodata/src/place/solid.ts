@@ -14,8 +14,10 @@ export interface Solid { points: Point[]; triangles: [number, number, number][] 
 const WELD = 0.02;
 /** Walls go on down into the ground by this, m, as it slopes. */
 const FOOT = 1.2;
-/** Parts whose box is smaller than this, m³, are detail. */
+/** Parts whose box is smaller than this, m³, are detail, which shows from near only (never on Low)... */
 const SMALL = 150;
+/** ...unless they have this much level surface, m²: they are solid, so they must show. A bridge's piers do; a roof's boxes are too many to draw for the few that fly among them. */
+const SURFACE = { bridge: 2, building: 25 };
 /** How far from the building's own the shape for far away may be, m. */
 const FAR_ERROR = 2;
 const sub = (a: Point, b: Point): Point => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -90,9 +92,14 @@ function gather(points: Point[], list: number[][], raised: boolean): { faces: Ci
     if (!box) boxes.set(part, [...p, ...p]);
     else for (let k = 0; k < 3; k++) { box[k] = Math.min(box[k], p[k]); box[k + 3] = Math.max(box[k + 3], p[k]); }
   });
+  const surface = new Map<number, number>();
+  for (const { c, n } of triangles) {
+    const [a, b, d] = c.map((i) => points[i]), part = parts.of(c[0]);
+    if (Math.abs(n[1]) > 0.35) surface.set(part, (surface.get(part) ?? 0) + Math.abs((b[0] - a[0]) * (d[2] - a[2]) - (b[2] - a[2]) * (d[0] - a[0])) / 2);
+  }
   const isLarge = (corner: number) => {
-    const b = boxes.get(parts.of(corner))!;
-    return (b[3] - b[0]) * (b[4] - b[1]) * (b[5] - b[2]) >= SMALL;
+    const part = parts.of(corner), b = boxes.get(part)!;
+    return (surface.get(part) ?? 0) >= (raised ? SURFACE.bridge : SURFACE.building) || (b[3] - b[0]) * (b[4] - b[1]) * (b[5] - b[2]) >= SMALL;
   };
 
   const groups = new Map<number, number[]>();

@@ -91,3 +91,10 @@ test('Wavefront: corners counted from 1, faces of more than three cut up', () =>
     points: [[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 5]], triangles: [[0, 1, 2], [0, 2, 3]],
   });
 });
+
+test('a small part of a bridge shows from afar if one can fly into it: a pier; a rail does not', () => {
+  const pier = prism([[0, 0], [0, 2], [2, 2], [2, 0]], 9), rail = prism([[0, 0], [0, 0.1], [2, 0.1], [2, 0]], 9, 8);
+  assert.equal(facesOf(pier, { raised: true }).large, 6);
+  assert.equal(facesOf(pier).large, 0); // on a roof
+  assert.equal(facesOf(rail, { raised: true }).large, 0);
+});
