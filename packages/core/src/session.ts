@@ -6,7 +6,7 @@ import type { Controls } from './input.ts';
 import { addScaled, length, rotate, turnBy, type Quat, type Vec3 } from './math.ts';
 import { flyingArea, flyingAreaCentre, insideField, waterAt, worldSea, type FieldMap, type MapAnchor, type Structure, type Tree } from './map.ts';
 import { Simulation } from './simulation.ts';
-import { fieldWorld } from './world.ts';
+import { fieldWorld, touch } from './world.ts';
 import { DEFAULT_WIND, windFor, windyWorld, type WindSetting } from './wind.ts';
 import { assistFromSwitch, DEFAULT_ASSIST, type AssistLevel } from './assist.ts';
 
@@ -19,6 +19,15 @@ export const CRASH_RESET = 5;
 export const OUTSIDE_RESET = 60;
 /** Seconds out of the pilot's sight (the ground view's flying area) before it is put back. */
 export const OUT_OF_SIGHT_RESET = 30;
+/** A roof this far above the crashed aircraft is still what it was on, m: deeper, it flew under it. */
+const ROOM = 1;
+/** How far above where it is put back to look for what it would be inside, m. */
+const PROBE = 0.5;
+
+/** Why the aircraft was put back: asked (a reset, another map), a crash, too long outside; or why a crash did not restart where it happened. */
+export type PutBackWhy = 'asked' | 'crash' | 'outside' | 'water' | 'outsideArea';
+/** The last time the aircraft was put back: where (start, where it crashed, a race's respawn), why, and where it then stood. */
+export interface PutBack { to: 'start' | 'inPlace' | 'respawn'; why: PutBackWhy; at: Vec3 }
 
 export interface SessionStatus {
   /** Horizontal metres from the start. */
@@ -71,6 +80,8 @@ export class FlightSession {
    * puts it past the last gate passed. Called when the crash countdown ends.
    */
   respawn: (() => { at: Vec3; heading: number; spawn?: SpawnOptions }) | undefined;
+  /** The last time the aircraft was put back by reset or a crash's countdown: for flight recordings. */
+  putBack: PutBack | undefined;
   /** Seconds after a crash before the aircraft is put back (races are quicker). */
   crashDelay = CRASH_RESET;
   /**
@@ -179,9 +190,10 @@ export class FlightSession {
     this.reset();
   }
 
-  /** Back on the runway, countdowns cleared. */
-  reset() {
+  /** Back on the runway, countdowns cleared. why: for flight recordings (putBack). */
+  reset(why: PutBackWhy = 'asked') {
     this.resetTo(this.start(), this.startAt?.heading ?? this.map.startHeading);
+    this.noteBack('start', why);
   }
 
   /** Places the aircraft at a specific ground point (plus optional airborne SpawnOptions), clearing countdowns. */
@@ -220,7 +232,7 @@ export class FlightSession {
     if (!outside || s.crashed) this.outsideLeft = undefined;
     else if (running) {
       this.outsideLeft = (this.outsideLeft ?? (this.standing ? OUT_OF_SIGHT_RESET : OUTSIDE_RESET)) - elapsed;
-      if (this.outsideLeft <= 0) return this.reset();
+      if (this.outsideLeft <= 0) return this.reset('outside');
     }
     this.refresh();
   }
@@ -229,19 +241,34 @@ export class FlightSession {
   private restart() {
     if (this.respawn) {
       const { at, heading, spawn } = this.respawn();
-      return this.resetTo(at, heading, spawn);
+      this.resetTo(at, heading, spawn);
+      return this.noteBack('respawn', 'crash');
     }
-    const { position: [x, , z], inWater } = this.aircraft.state;
-    const h = this.sim.world.heightAt(x, z);
-    const wet = !!inWater
-      || (this.map.water !== undefined && waterAt(this.map.water, x, z))
-      || (!this.map.world?.surfaceAt(x, z) && worldSea(this.map, x, z, h));
-    if (!this.restartInPlace || wet || !this.inside(x, z)) return this.reset();
+    const { position: [x, y, z], inWater } = this.aircraft.state;
+    if (!this.restartInPlace || inWater || !this.inside(x, z)) return this.reset(!this.restartInPlace ? 'crash' : inWater ? 'water' : 'outsideArea');
+    // On what is under it (the street under a bridge, not the deck over it), unless that is water
+    // or inside something; else on the top there, as before.
+    const world = this.sim.world, under = world.heightAt(x, z, y + ROOM), top = world.heightAt(x, z);
+    const h = under < top && !this.wet(x, z, under) && world.touchAt([x, under + PROBE, z], touch()).depth <= 0 ? under
+      : this.wet(x, z, top) ? undefined : top;
+    if (h === undefined) return this.reset('water');
     this.crashLeft = undefined;
     this.outsideLeft = undefined;
     this.aircraft.reset([x, h, z], this.heading());
     this.onReset();
     this.refresh();
+    this.noteBack('inPlace', 'crash');
+  }
+
+  private noteBack(to: PutBack['to'], why: PutBackWhy) {
+    this.putBack = { to, why, at: [...this.aircraft.state.position] };
+  }
+
+  /** Whether standing at height h at x, z is in water: only on the ground, not on what stands over it. */
+  private wet(x: number, z: number, h: number) {
+    if (h > this.sim.world.heightAt(x, z, -Infinity) + PROBE) return false;
+    return (this.map.water !== undefined && waterAt(this.map.water, x, z))
+      || (!this.map.world?.surfaceAt(x, z) && worldSea(this.map, x, z, h));
   }
 
   /** Where the nose points, flattened: 0 is +z, positive towards +x. */
