@@ -37,6 +37,7 @@ import { disposeTrees, inSlices, loadTreeFile, loadTrees, plantTrees, type Plant
 import type { TreeBox } from './worldTrees';
 import { createMapObjects } from './mapObjects';
 import { buildRunwayOverlay } from './runwayOverlay';
+import { createStreets } from './streets';
 
 
 /** Fetched here for the physics too (App.vue). */
@@ -314,7 +315,7 @@ export interface Field {
   readonly trees: readonly Mesh[];
   /** Another number whenever the casters change but by the place, no two fields' the same. */
   readonly version: number;
-  /** Whether mesh is a tile of trees or houses with no part within reach (level metres) of (x, z). */
+  /** Whether mesh is a tile of trees, houses or streets with no part within reach (level metres) of (x, z). */
   tileBeyond(mesh: AbstractMesh, x: number, z: number, reach: number): boolean;
   /**
    * Each frame, with the main camera and the aircraft here: shows every tree near either,
@@ -330,6 +331,8 @@ export interface Field {
   showBuildings(shown: boolean): void;
   /** Shows or hides procedural runway overlays (dev preview). */
   showRunways(shown: boolean): void;
+  /** Shows or hides the streets (dev preview). */
+  showStreets(shown: boolean): void;
   /** Shows or hides the flat procedural ground plane (hidden when world terrain tiles cover a basic airport). */
   showFallbackGround(shown: boolean): void;
   /** Draws these objects and roads in place of the ones on the map, leaving the rest as it is. */
@@ -422,7 +425,8 @@ export function buildField(
     return g;
   })();
   let fallbackGround: Mesh | undefined;
-  if (map.terrain) meshes.push(...terrainMeshes(scene, map.terrain, groundPaint));
+  const terrain = map.terrain ? terrainMeshes(scene, map.terrain, groundPaint) : [];
+  if (map.terrain) meshes.push(...terrain);
   else {
     // Ground: flat inside the field, hills beyond (heightAt), lit by recomputed normals.
     const ground = groundMesh(scene, map);
@@ -461,11 +465,12 @@ export function buildField(
   // sees one square): only the meshes on layers of their own.
   const special = { data: [] as AbstractMesh[], length: 0 };
   let stale = true;
+  const streets = createStreets(scene, map, terrain, scenery, () => { stale = true; });
   const added = scene.onNewMeshAddedObservable.add(() => { stale = true; });
   const removedMesh = scene.onMeshRemovedObservable.add(() => { stale = true; });
   scene.getActiveMeshCandidates = () => {
     if (stale) {
-      candidates.data = scene.meshes.filter((m) => !shadowOnly.has(m) && (!(m instanceof Mesh && reaches.has(m)) || m.isEnabled(false)));
+      candidates.data = scene.meshes.filter((m) => !shadowOnly.has(m) && (!(m instanceof Mesh && (reaches.has(m) || streets?.meshes.has(m))) || m.isEnabled(false)));
       candidates.length = candidates.data.length;
       special.data = scene.meshes.filter((m) => !(m.layerMask & DEFAULT_LAYERS));
       special.length = special.data.length;
@@ -604,9 +609,11 @@ export function buildField(
     },
     trees,
     get version() { return version; },
-    tileBeyond: (mesh, x, z, reach) => (isTree.has(mesh) || isHouse.has(mesh)) && levelDistance(mesh, x, z) > reach,
+    tileBeyond: (mesh, x, z, reach) => (isTree.has(mesh) || isHouse.has(mesh) || !!streets?.meshes.has(mesh as Mesh)) && levelDistance(mesh, x, z) > reach,
     update(eye, aircraft) {
       const moved = Vector3.DistanceSquared(eye, lastEye) >= MOVED ** 2 || Vector3.DistanceSquared(aircraft, lastAircraft) >= MOVED ** 2;
+      if (moved) streets?.look(eye, MOVED);
+      streets?.build();
       if (!updateCloseUp(moved, eye, aircraft) && !moved) return;
       if (moved) {
         lastEye.copyFrom(eye);
@@ -644,6 +651,10 @@ export function buildField(
       for (const mesh of builtStructures.runways) mesh.setEnabled(shown);
       stale = true;
     },
+    showStreets(shown) {
+      streets?.show(shown);
+      lastEye.x = Infinity; // at the next update
+    },
     showFallbackGround(shown) {
       if (!fallbackGround) return;
       fallbackGround.setEnabled(shown);
@@ -664,6 +675,7 @@ export function buildField(
       for (const m of close?.materials ?? []) materials.add(m);
       for (const mesh of [...meshes, ...authored.meshes]) mesh.dispose();
       close?.dispose();
+      streets?.dispose();
       toCast?.dispose();
       for (const m of materials) m?.dispose(true, true);
     },

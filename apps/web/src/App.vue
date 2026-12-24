@@ -1543,7 +1543,7 @@ const PoiPreviewHud = defineAsyncComponent(() => (import.meta.env.DEV ? import('
 const previewFreeCamera = ref(!new URLSearchParams(location.search).has('fly'));
 const previewTelemetry = ref(false);
 const previewLayers = reactive<DebugLayers>({
-  trees: true, buildings: true, runways: true, worldTerrain: true, markers: true, wireframe: false, fog: true,
+  trees: true, streets: true, buildings: true, runways: true, worldTerrain: true, markers: true, wireframe: false, fog: true,
 });
 const previewGraphics = ref<GraphicsSettings>(defaultProfile().graphics);
 const previewPreset = computed(() => presetOf(previewGraphics.value));
@@ -1669,7 +1669,7 @@ function exitPreview() {
   previewSlug.value = '';
   previewFreeCamera.value = false;
   renderer?.setFreeCamera(false);
-  renderer?.setDebugLayers({ trees: true, buildings: true, runways: true, worldTerrain: true, markers: false, wireframe: false, fog: true });
+  renderer?.setDebugLayers({ trees: true, streets: true, buildings: true, runways: true, worldTerrain: true, markers: false, wireframe: false, fog: true });
   setTelemetryEnabled(profile.value.telemetry);
   const url = new URL(location.href);
   url.searchParams.delete('preview');

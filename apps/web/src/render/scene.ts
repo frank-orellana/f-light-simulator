@@ -88,6 +88,7 @@ export interface ShaderFailure { shader: string; errors: string; gpu: string }
 
 export interface DebugLayers {
   trees: boolean;
+  streets: boolean;
   buildings: boolean;
   runways: boolean;
   worldTerrain: boolean;
@@ -544,10 +545,11 @@ export function startRenderer(
   let freeCamActive = false;
   let look: Look = lookAhead();
   const debugLayers: DebugLayers = {
-    trees: true, buildings: true, runways: true, worldTerrain: true, markers: false, wireframe: false, fog: true,
+    trees: true, streets: true, buildings: true, runways: true, worldTerrain: true, markers: false, wireframe: false, fog: true,
   };
   function applyDebugLayers() {
     field?.showTrees(debugLayers.trees);
+    field?.showStreets(debugLayers.streets);
     worldTrees.setEnabled(debugLayers.trees && debugLayers.worldTerrain);
     field?.showBuildings(debugLayers.buildings);
     worldBuildings.setEnabled(debugLayers.buildings && debugLayers.worldTerrain);

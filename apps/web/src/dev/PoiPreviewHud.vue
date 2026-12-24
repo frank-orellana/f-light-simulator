@@ -82,6 +82,7 @@ const PRESETS: readonly GraphicsPreset[] = ['low', 'medium', 'high', 'ultra'];
 
 const LAYER_ITEMS: readonly { key: keyof DebugLayers; label: string }[] = [
   { key: 'trees', label: 'Trees' },
+  { key: 'streets', label: 'Streets' },
   { key: 'buildings', label: 'Buildings' },
   { key: 'runways', label: 'Runway overlay' },
   { key: 'worldTerrain', label: 'World terrain' },
