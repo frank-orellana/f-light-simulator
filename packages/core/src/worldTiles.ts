@@ -8,6 +8,7 @@
 // Which tiles to draw around a camera is a quadtree: a tile splits into its four children
 // while the camera is close to it compared with its size, so the ground is fine nearby and
 // coarse far away (tilesAround).
+import type { CitySolids } from './citySolids.ts';
 import { geoToLocal, localToGeo, type GeoPoint } from './map.ts';
 import type { TerrainChunk } from './terrain.ts';
 import type { AerowaySurface } from './worldAeroways.ts';
@@ -263,6 +264,8 @@ export class WorldGround {
   private last?: GroundTile;
   private _surfaceRevision = 0;
   readonly origin: GeoPoint;
+  /** The buildings of a city's own model that are loaded, to fly into. */
+  city?: CitySolids;
   constructor(origin: GeoPoint) {
     this.origin = origin;
   }

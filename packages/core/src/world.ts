@@ -2,6 +2,7 @@
 // session, so every model (ours, a future JSBSim) flies over the same hills in the same wind.
 // Solid things are the terrain and the map's structures: boxes such as a runway's pavement, a
 // hangar or a building, which can be landed on and flown into.
+import { isBuildingKind } from './buildings.ts';
 import { heightAt, MAX_WATER_DEPTH, waterAt, waterDepthAt, worldSea, type FieldMap, type Structure, type SurfaceKind, type Tree } from './map.ts';
 import { magnitude, setVec, vec3, type Vec3 } from './math.ts';
 import { boxStructure, objectBoxes, type MapObjects } from './props.ts';
@@ -304,6 +305,9 @@ export function fieldWorld(map: FieldMap, trees: readonly Tree[] = map.trees, so
   const nearSolid = structureGrid(solids, 16);
   const inTree = treeGrid(trees, height);
   const exit = vec3();
+  // A city's own model, once its tiles are loaded: solid as drawn, and the map's boxes there are not.
+  const cityAt = () => (map.world?.city?.empty ? undefined : map.world?.city);
+  const sea = -(map.origin?.elevation ?? 0);
   /** Whether p is inside a structure or solid other than `not`. */
   const solidAt = (p: Vec3, not: Structure) => {
     for (const s of near(p[0], p[2])) if (s !== not && insideStructure(s, p, inside)) return true;
@@ -313,18 +317,25 @@ export function fieldWorld(map: FieldMap, trees: readonly Tree[] = map.trees, so
   return {
     heightAt: (x, z) => {
       let h = height(x, z);
+      const city = cityAt();
       for (const s of near(x, z)) {
         const top = topAt(s, x, z);
-        if (top > h) h = top;
+        if (top > h && !(city && isBuildingKind(s.kind) && city.replaces(s))) h = top;
       }
-      return h;
+      return city ? Math.max(h, city.topAt(x, z, height, sea)) : h;
     },
     touchAt: (p, out, from) => {
       // Inside a structure: the way out of the shallowest one. Structures stand on the
       // terrain, so they come first.
       let best: Structure | undefined, least = Infinity;
+      const city = cityAt();
+      if (city?.wayOut(p, out, height, sea, from)) {
+        out.surface = 'concrete';
+        out.waterDepth = 0;
+        return out;
+      }
       for (const s of near(p[0], p[2])) {
-        if (insideStructure(s, p, inside, from) && inside.depth < least) { least = inside.depth; best = s; }
+        if (insideStructure(s, p, inside, from) && inside.depth < least && !(city && isBuildingKind(s.kind) && city.replaces(s))) { least = inside.depth; best = s; }
       }
       if (solids.length) {
         for (const s of nearSolid(p[0], p[2])) {

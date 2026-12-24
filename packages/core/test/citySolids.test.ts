@@ -1,0 +1,68 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { emptyCover, setCover, type CityBuilding, type CityTile } from '../src/cityModels.ts';
+import { CitySolids } from '../src/citySolids.ts';
+import type { FieldMap, Structure } from '../src/map.ts';
+import type { Vec3 } from '../src/math.ts';
+import { TOWN_AIRFIELD } from '../src/town.ts';
+import { fieldWorld, touch } from '../src/world.ts';
+import { WorldGround } from '../src/worldTiles.ts';
+
+const rect = { x0: 0, z0: 0, x1: 1000, z1: 1000 };
+/** A block round (u, v); its floor is left out where it stands on the ground, as in the files. */
+function block(u: number, v: number, [w, y0, y1, d]: [number, number, number, number], sea = false): CityBuilding {
+  const x = w / 2, z = d / 2;
+  const points = [-x, y0, -z, x, y0, -z, x, y0, z, -x, y0, z, -x, y1, -z, x, y1, -z, x, y1, z, -x, y1, z];
+  const face = (...c: number[]) => ({ corners: [c[0], c[2], c[1], c[3], c[5], c[4]], start: 0, length: 0 });
+  const faces = [face(4, 7, 6, 4, 6, 5), face(0, 4, 5, 0, 5, 1), face(1, 5, 6, 1, 6, 2), face(2, 6, 7, 2, 7, 3), face(3, 7, 4, 3, 4, 0)];
+  if (sea) faces.push(face(0, 1, 2, 0, 2, 3));
+  return { u, v, tall: y1, facade: 'plain', wall: [1, 1, 1], roof: [1, 1, 1], sea, points, faces, large: faces.length, own: faces.length };
+}
+function world(tile: Partial<CityTile>, structures: Structure[] = []) {
+  const origin = { lat: 42.36, lon: -71, elevation: 5 }, ground = new WorldGround(origin), city = ground.city = new CitySolids();
+  city.add('t', { cover: emptyCover(), buildings: [], ...tile }, rect);
+  const map: FieldMap = { ...TOWN_AIRFIELD, origin, structures, trees: [], bumps: undefined, hills: { from: 1e6, ramp: 1, height: 0 }, water: undefined, terrain: undefined, objects: undefined, world: ground };
+  return { city, is: fieldWorld(map) };
+}
+const at = (is: ReturnType<typeof world>['is'], p: Vec3, from?: Vec3) => {
+  const { depth, normal, surface } = is.touchAt(p, touch(), from);
+  return { depth: Math.round(depth * 100) / 100, normal: normal.map((n) => Math.round(n) + 0), surface };
+};
+
+test('a city\'s building is left by the face it was come in by, and stood on', () => {
+  const { is } = world({ buildings: [block(0.5, 0.5, [20, -1.2, 30, 40])] });
+  assert.deepEqual(at(is, [490.5, 10, 500], [489.9, 10, 500]), { depth: 0.5, normal: [-1, 0, 0], surface: 'concrete' });
+  assert.deepEqual(at(is, [500, 10, 519.7], [500, 10, 520.2]), { depth: 0.3, normal: [0, 0, 1], surface: 'concrete' });
+  assert.deepEqual(at(is, [500, 29.6, 500], [500, 30.1, 500]), { depth: 0.4, normal: [0, 1, 0], surface: 'concrete' });
+  assert.deepEqual(at(is, [490.02, 29.95, 500], [489.9, 29.95, 500]).normal, [0, 1, 0]); // a kerb is ridden up
+  assert.deepEqual(at(is, [509, 10, 500]), { depth: 1, normal: [1, 0, 0], surface: 'concrete' }); // the nearest
+  assert.equal(is.heightAt(500, 500), 30);
+  const { is: edge } = world({ buildings: [block(0.50595, 0.5, [20, -1.2, 30, 40])] }); // its wall is 5 cm before a cell's edge
+  assert.deepEqual(at(edge, [496.05, 10, 500], [495.8, 10, 500]), { depth: 0.1, normal: [-1, 0, 0], surface: 'concrete' });
+  assert.equal(is.heightAt(489, 500), 0);
+  assert.equal(at(is, [500, 31, 500]).surface, 'grass');
+});
+
+test('a bridge stands over the sea: flown under, not through', () => {
+  const { is } = world({ buildings: [block(0.5, 0.5, [400, 20, 22, 10], true)] }); // the sea is at -5
+  assert.ok(at(is, [400, 10, 500]).depth < 0);
+  assert.deepEqual(at(is, [400, 15.2, 500], [400, 14.9, 500]), { depth: 0.2, normal: [0, -1, 0], surface: 'concrete' });
+  assert.equal(is.heightAt(400, 500), 17);
+});
+
+test('two buildings wall to wall: no way out leads into the other', () => {
+  const { is } = world({ buildings: [block(0.5, 0.5, [20, -1.2, 30, 20]), block(0.52, 0.5, [20, -1.2, 30, 20])] });
+  assert.deepEqual(at(is, [509, 10, 493]).normal, [0, 0, -1]);
+});
+
+test('where the city\'s model stands the map\'s own box is not solid; it is again without the tile', () => {
+  const box: Structure = { kind: 'building', x: 300, z: 300, width: 40, length: 40, top: 12, surface: 'concrete' }, other = { ...box, x: 700 };
+  const cover = emptyCover();
+  for (let u = 0.27; u < 0.33; u += 0.001) for (let v = 0.27; v < 0.33; v += 0.001) setCover(cover, u, v);
+  const { is, city } = world({ cover, buildings: [block(0.3, 0.3, [30, -1.2, 8, 30])] }, [box, other]);
+  assert.deepEqual([is.heightAt(300, 300), is.heightAt(318, 300), is.heightAt(700, 300)], [8, 0, 12]);
+  assert.ok(at(is, [318, 5, 300]).depth < 0);
+  city.remove('t');
+  assert.ok(city.empty);
+  assert.deepEqual([is.heightAt(300, 300), at(is, [318, 5, 300]).surface], [12, 'concrete']);
+});

@@ -173,8 +173,6 @@ is not built yet is greyed out with "Later" in the UI:
 - Logan is measured: `scans/logan.json` says what is where, `pnpm scan-buildings logan` makes the buildings of it from the
       USGS laser scan (`src/scanBuildings.ts`, `place/scannedRoofs.ts`). Another airport under a scan needs only its own file
       there and its buildings put in tiles, as `bostonModels.ts` does; Chicago could be tried the same way.
-- [ ] Logan: flying into its buildings still meets the old boxes with guessed heights (`places/kbos/buildings.json`), and
-      nothing at the tower or the bridges. Make the boxes from the scan's roofs when the place is built.
 - [ ] Logan: parked airliners at the gates (the scan has where they stood), and Terminal E's roof in its real red.
 - [ ] Boston: garden walls and docks (left out: 40% of the triangles).
 - [ ] Releases for players carry terrain, imagery and trees only (`TILE_KINDS`, `playerRelease.ts`): add `city`, which is

@@ -8,7 +8,8 @@
 //
 // Where a city's own model is open (core cityModels.ts, tiles/city), its buildings (cityModels.ts)
 // stand in place of the map's, a place's own buildings included: field.ts leaves those to this layer.
-import { cityOf, CITY_MODELS_VERSION, covered, decodeCityTile, isCityTile, type CityTile } from '@f-light/core/cityModels';
+import { CitySolids, standsAt } from '@f-light/core/citySolids';
+import { cityOf, CITY_MODELS_VERSION, decodeCityTile, isCityTile, type CityTile } from '@f-light/core/cityModels';
 import { cityMeshes, type CityMeshes } from './cityModels';
 import { facadeOf, wallColour, wallLot } from './facades';
 import { Houses, houseMaterial } from './houses';
@@ -157,16 +158,7 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
     let into = cells[0].small;
     let n = 0, area = 0, tall = 0; // the building's number, which its colours go by, the ground all its parts cover and the highest's height
     /** Whether the city's own model has this one: a good part of its ground is built on there. */
-    const inCity = (b: WorldBuilding) => {
-      if (!entry.city) return false;
-      const sin = Math.sin(b.heading), cos = Math.cos(b.heading);
-      let on = 0;
-      for (const p of [-0.33, 0, 0.33]) for (const q of [-0.33, 0, 0.33]) {
-        const x = p * b.width, z = q * b.length;
-        if (covered(entry.city.cover, b.u + (x * cos + z * sin) / width, b.v + (z * cos - x * sin) / depth)) on++;
-      }
-      return on >= 3;
-    };
+    const inCity = (b: WorldBuilding) => !!entry.city && standsAt(entry.city.cover, b.u, b.v, b.width, b.length, b.heading, width, depth);
     const own = ownIn(entry.tile), all = [...own, ...entry.buildings];
     for (let i = 0; i < all.length; i++) {
       const b = all[i], isOwn = i < own.length;
@@ -305,7 +297,10 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
         try {
           entry.buildings = buf ? decodeWorldBuildings(buf) : [];
           // One of another version (a places server not started again since) leaves the map's own.
-          if (cityBuf && isCityTile(new Uint8Array(cityBuf))) entry.city = decodeCityTile(cityBuf);
+          if (cityBuf && isCityTile(new Uint8Array(cityBuf))) {
+            entry.city = decodeCityTile(cityBuf);
+            if (forMap.world) (forMap.world.city ??= new CitySolids()).add(name, entry.city, tileRect(forMap.origin!, tile));
+          }
           entry.status = 'ready';
           if (nearBy.has(name)) queueBuild(entry);
         } catch {
@@ -322,6 +317,7 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
     if (entry) {
       clearMeshes(entry);
       clearCity(entry);
+      map?.world?.city?.remove(name);
     }
     loaded.delete(name);
   }

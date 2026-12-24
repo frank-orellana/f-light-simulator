@@ -1,0 +1,234 @@
+// A city's own buildings (cityModels.ts) as solid things: what is flown into is what is drawn.
+// Their models have no floors where they stand on the ground, so a point is inside a building
+// when the first of its faces above the point is a roof; under a bridge or an overhang it is an
+// underside.
+import { covered, type CityBuilding, type CityTile } from './cityModels.ts';
+import type { Structure } from './map.ts';
+import type { Vec3 } from './math.ts';
+
+/** Side of the cells that faces are looked up in, m. */
+const CELL = 16;
+/** A cell has the faces this far round it too, m: more than an aircraft moves in a step, so the wall it came through is there. */
+const ROUND = 2;
+/** Faces nearer to upright than this are walls. */
+const LEVEL = 0.05;
+/** A point no deeper than this under a roof is on it: world.ts, KERB. */
+const KERB = 0.08;
+/** How far past a way out to look for another building there, m. */
+const PAST = 0.01;
+/** Numbers a face takes: its corners in the map's frame (heights from the building's foot), then its way out. */
+const SIZE = 12;
+
+interface Rect { x0: number; z0: number; x1: number; z1: number }
+interface Placed { b: CityBuilding; x: number; z: number; tile: string }
+/** A building's faces over one cell. */
+interface Near { at: Placed; faces: Float64Array }
+interface Cell { all: Placed[]; near?: Near[] }
+/** The way out of a building: how far, and which way. */
+export interface WayOut { depth: number; normal: Vec3 }
+
+const key = (ix: number, iz: number) => (ix + 32768) * 65536 + (iz + 32768);
+const cellOf = (v: number) => Math.floor(v / CELL);
+
+export class CitySolids {
+  private readonly tiles = new Map<string, Rect & { cover: Uint8Array; cells: number[] }>();
+  private readonly cells = new Map<number, Cell>();
+  private readonly stood = new Map<Structure, boolean>();
+
+  get empty() { return this.tiles.size === 0; }
+
+  add(name: string, { cover, buildings }: CityTile, r: Rect) {
+    this.remove(name);
+    const own = new Set<number>();
+    for (const b of buildings) {
+      const at: Placed = { b, x: r.x0 + b.u * (r.x1 - r.x0), z: r.z0 + b.v * (r.z1 - r.z0), tile: name };
+      let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+      for (let i = 0; i < b.points.length; i += 3) {
+        x0 = Math.min(x0, b.points[i]);
+        x1 = Math.max(x1, b.points[i]);
+        z0 = Math.min(z0, b.points[i + 2]);
+        z1 = Math.max(z1, b.points[i + 2]);
+      }
+      for (let iz = cellOf(at.z + z0); iz <= cellOf(at.z + z1); iz++) {
+        for (let ix = cellOf(at.x + x0); ix <= cellOf(at.x + x1); ix++) {
+          const k = key(ix, iz), cell = this.cells.get(k);
+          if (!cell) this.cells.set(k, { all: [at] });
+          else {
+            cell.all.push(at);
+            cell.near = undefined;
+          }
+          own.add(k);
+        }
+      }
+    }
+    this.tiles.set(name, { ...r, cover, cells: [...own] });
+    this.stood.clear();
+  }
+
+  remove(name: string) {
+    const tile = this.tiles.get(name);
+    if (!tile) return;
+    for (const k of tile.cells) {
+      const all = this.cells.get(k)!.all.filter((at) => at.tile !== name);
+      if (all.length) this.cells.set(k, { all });
+      else this.cells.delete(k);
+    }
+    this.tiles.delete(name);
+    this.stood.clear();
+  }
+
+  /** Whether the city's own model stands where one of the map's boxes is. */
+  replaces(s: Structure): boolean {
+    let is = this.stood.get(s);
+    if (is === undefined) {
+      const tile = [...this.tiles.values()].find((r) => s.x >= r.x0 && s.x < r.x1 && s.z >= r.z0 && s.z < r.z1);
+      is = !!tile && standsAt(tile.cover, (s.x - tile.x0) / (tile.x1 - tile.x0), (s.z - tile.z0) / (tile.z1 - tile.z0),
+        s.width, s.length, s.heading ?? 0, tile.x1 - tile.x0, tile.z1 - tile.z0);
+      this.stood.set(s, is);
+    }
+    return is;
+  }
+
+  /** The highest roof at x, z; -Infinity: none. ground: the land's height; sea: the sea's, in the map's frame. */
+  topAt(x: number, z: number, ground: Ground, sea: number): number {
+    let top = -Infinity;
+    for (const { at, faces } of this.near(x, z)) {
+      const foot = footOf(at, ground, sea);
+      for (let f = 0; f < faces.length; f += SIZE) if (faces[f + 10] > LEVEL) {
+        const y = heightOn(faces, f, x, z) + foot;
+        if (y > top) top = y;
+      }
+    }
+    return top;
+  }
+
+  /**
+   * The way out of the building that p is in; undefined: it is in none. from: where it last was
+   * outside: it leaves by the face it came in by.
+   */
+  wayOut(p: Vec3, out: WayOut, ground: Ground, sea: number, from?: Vec3): boolean {
+    let found = false;
+    out.depth = Infinity;
+    for (const near of this.near(p[0], p[2])) {
+      const foot = footOf(near.at, ground, sea);
+      if (p[1] < foot + near.at.b.tall + KERB && inside(near.faces, p[0], p[1] - foot, p[2])) {
+        found = true;
+        this.leave(near.faces, foot, p, out, ground, sea, from);
+      }
+    }
+    return found;
+  }
+
+  private near(x: number, z: number): readonly Near[] {
+    const ix = cellOf(x), iz = cellOf(z), cell = this.cells.get(key(ix, iz));
+    if (!cell) return NONE;
+    return cell.near ??= cell.all.map((at) => ({ at, faces: facesIn(at, ix * CELL, iz * CELL) })).filter(({ faces }) => faces.length > 0);
+  }
+
+  /** The least way out of one building, into out if it is less than what is there. */
+  private leave(faces: Float64Array, foot: number, p: Vec3, out: WayOut, ground: Ground, sea: number, from?: Vec3) {
+    const y = p[1] - foot;
+    let best = -1, depth = Infinity, last = -1;
+    for (let f = 0; f < faces.length; f += SIZE) {
+      const nx = faces[f + 9], ny = faces[f + 10], nz = faces[f + 11];
+      const deep = nx * (faces[f] - p[0]) + ny * (faces[f + 1] - y) + nz * (faces[f + 2] - p[2]);
+      if (deep < 0) continue;
+      // Just under a roof is on it, whatever it came past.
+      if (ny > 0.35 && deep <= KERB && within(faces, f, p[0] + nx * deep, y + ny * deep, p[2] + nz * deep)) { best = f; depth = deep; break; }
+      if (from) {
+        const was = nx * (faces[f] - from[0]) + ny * (faces[f + 1] - (from[1] - foot)) + nz * (faces[f + 2] - from[2]);
+        if (was <= 0) {
+          const t = was / (was - deep) || 0; // the share of its way at which it came through
+          if (t > last && within(faces, f, from[0] + (p[0] - from[0]) * t, from[1] - foot + (p[1] - from[1]) * t, from[2] + (p[2] - from[2]) * t)) {
+            last = t;
+            best = f;
+            depth = deep;
+          }
+        }
+      }
+      if (last < 0 && deep < depth && within(faces, f, p[0] + nx * deep, y + ny * deep, p[2] + nz * deep) && !this.solidAt(p, faces, f, deep, ground, sea)) { best = f; depth = deep; }
+    }
+    if (best < 0) {
+      // In a corner that leans in, square to no face: straight up.
+      let top = -Infinity;
+      for (let f = 0; f < faces.length; f += SIZE) if (faces[f + 10] > LEVEL) top = Math.max(top, heightOn(faces, f, p[0], p[2]));
+      if (top - y < out.depth) { out.depth = top - y; out.normal[0] = 0; out.normal[1] = 1; out.normal[2] = 0; }
+    } else if (depth < out.depth) {
+      out.depth = depth;
+      for (let i = 0; i < 3; i++) out.normal[i] = faces[best + 9 + i];
+    }
+  }
+
+  /** Whether the way out of p by a face ends in a building: no way out. */
+  private solidAt(p: Vec3, faces: Float64Array, f: number, deep: number, ground: Ground, sea: number): boolean {
+    const d = deep + PAST, x = p[0] + faces[f + 9] * d, y = p[1] + faces[f + 10] * d, z = p[2] + faces[f + 11] * d;
+    return this.near(x, z).some((near) => {
+      const foot = footOf(near.at, ground, sea);
+      return y < foot + near.at.b.tall && inside(near.faces, x, y - foot, z);
+    });
+  }
+}
+
+type Ground = (x: number, z: number) => number;
+const NONE: readonly Near[] = [];
+const footOf = ({ b, x, z }: Placed, ground: Ground, sea: number) => (b.sea ? sea : ground(x, z));
+
+/** Whether the city's model has a building of this place and size: a good part of its ground is built on there. */
+export function standsAt(cover: Uint8Array, u: number, v: number, width: number, length: number, heading: number, east: number, north: number): boolean {
+  const sin = Math.sin(heading), cos = Math.cos(heading);
+  let on = 0;
+  for (const p of [-0.33, 0, 0.33]) for (const q of [-0.33, 0, 0.33]) {
+    const x = p * width, z = q * length;
+    if (covered(cover, u + (x * cos + z * sin) / east, v + (z * cos - x * sin) / north)) on++;
+  }
+  return on >= 3;
+}
+
+/** A building's own faces over and round the cell from x0, z0. */
+function facesIn({ b, x, z }: Placed, x0: number, z0: number): Float64Array {
+  const out: number[] = [], p = b.points;
+  for (let i = 0; i < b.own; i++) {
+    const c = b.faces[i].corners;
+    for (let j = 0; j < c.length; j += 3) {
+      const a = 3 * c[j], d = 3 * c[j + 1], e = 3 * c[j + 2];
+      const ax = x + p[a], bx = x + p[d], cx = x + p[e], az = z + p[a + 2], bz = z + p[d + 2], cz = z + p[e + 2];
+      if (Math.max(ax, bx, cx) < x0 - ROUND || Math.min(ax, bx, cx) > x0 + CELL + ROUND || Math.max(az, bz, cz) < z0 - ROUND || Math.min(az, bz, cz) > z0 + CELL + ROUND) continue;
+      const ay = p[a + 1], by = p[d + 1], cy = p[e + 1];
+      const ux = bx - ax, uy = by - ay, uz = bz - az, vx = cx - ax, vy = cy - ay, vz = cz - az;
+      const nx = uz * vy - uy * vz, ny = ux * vz - uz * vx, nz = uy * vx - ux * vy, size = Math.hypot(nx, ny, nz);
+      if (size < 1e-9) continue;
+      out.push(ax, ay, az, bx, by, bz, cx, cy, cz, nx / size, ny / size, nz / size);
+    }
+  }
+  return Float64Array.from(out);
+}
+
+/** The height of a face at x, z; NaN beside it. */
+function heightOn(t: Float64Array, f: number, x: number, z: number): number {
+  const ax = t[f] - x, az = t[f + 2] - z, bx = t[f + 3] - x, bz = t[f + 5] - z, cx = t[f + 6] - x, cz = t[f + 8] - z;
+  const a = bx * cz - bz * cx, b = cx * az - cz * ax, c = ax * bz - az * bx, all = a + b + c;
+  if (all === 0 || Math.min(a, b, c) * Math.sign(all) < 0 || Math.max(a, b, c) * Math.sign(all) < 0) return NaN;
+  return (a * t[f + 1] + b * t[f + 4] + c * t[f + 7]) / all;
+}
+
+/** Whether the first face above the point is a roof. */
+function inside(t: Float64Array, x: number, y: number, z: number): boolean {
+  let least = Infinity, roof = false;
+  for (let f = 0; f < t.length; f += SIZE) {
+    const up = t[f + 10];
+    if (Math.abs(up) <= LEVEL) continue;
+    const above = heightOn(t, f, x, z) - y;
+    if (above > 0 && above < least) { least = above; roof = up > 0; }
+  }
+  return roof;
+}
+
+/** Whether a point on a face's plane is on the face: looked at along the axis it faces most. */
+function within(t: Float64Array, f: number, x: number, y: number, z: number): boolean {
+  const nx = Math.abs(t[f + 9]), ny = Math.abs(t[f + 10]), nz = Math.abs(t[f + 11]);
+  const i = nx > ny && nx > nz ? 1 : 0, j = ny > nx && ny > nz ? 2 : nz >= nx && nz >= ny ? 1 : 2;
+  const at = [x, y, z], u = at[i], v = at[j];
+  const ax = t[f + i] - u, az = t[f + j] - v, bx = t[f + 3 + i] - u, bz = t[f + 3 + j] - v, cx = t[f + 6 + i] - u, cz = t[f + 6 + j] - v;
+  const a = bx * cz - bz * cx, b = cx * az - cz * ax, c = ax * bz - az * bx, e = 1e-6;
+  return (a >= -e && b >= -e && c >= -e) || (a <= e && b <= e && c <= e);
+}
