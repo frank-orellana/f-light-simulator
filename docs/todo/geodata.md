@@ -75,10 +75,11 @@ is not built yet is greyed out with "Later" in the UI:
       only AWS Terrarium (~10–30 m), preserving crisp ridge lines and real runway slope.
       - [ ] `terrain.bin` from them for the chosen POIs.
       - [ ] High-zoom terrain tiles from them.
-- [ ] **Automatic tree exclusion from streets:** coarse 10 m ESA WorldCover pixels
-      can place trees inside buildings or on roads.
-      - [ ] Roads for built places' trees too, from a source that may ship in place bundles (OSM
-        is ODbL; see On-demand world tiles in prod).
+- [ ] Trees on buildings, where a place has no footprints of its own (Lake Tahoe 4,562, El Salvador 834):
+      keep them off OpenStreetMap's too, as streets are since 2026-12-24 (core `roadCover`; the table is
+      in others/done/2026-12.md).
+- [ ] Streets past the trees' square (2.5 km round the pilot): downtown Boston is 4 km from Logan, so
+      `map.streets` has none there. A world tile layer beside the buildings would.
 - [ ] **Airport details Phase 3:**
       - [ ] 3D taxiway designation signs (`A`, `N1`) & hold-short bars from `FLWA` `ref` labels.
       - [ ] Ramp/gate spawn selection from `FLWA` `gates[]`.
@@ -127,7 +128,8 @@ is not built yet is greyed out with "Later" in the UI:
   OpenFreeMap MVT tiles (ODbL 1.0) in their own `tiles/{buildings,aeroways}/14/` world layer with
   in-app `© OpenStreetMap contributors (ODbL 1.0)` attribution, kept strictly separate from
   public-domain / CC BY 4.0 `place.json` manifests (FAA NASR, OurAirports, MassGIS, NAIP, EOX,
-  ESA WorldCover, Terrarium). We explicitly skipped X-Plane Scenery Gateway `apt.dat` (GPLv2 +
+  ESA WorldCover, Terrarium). Two files inside a built place are under ODbL as well since 2026-12-24 (Frank):
+  `streets.bin`, and `trees.bin`, whose trees keep off those streets; its ATTRIBUTION.txt says so. We explicitly skipped X-Plane Scenery Gateway `apt.dat` (GPLv2 +
   restrictive Gateway API terms for competing simulators).
 - **Licence and attribution gate.** Non-recommended / non-commercial sources are filtered out by
   default in the geodata UI, but kept in `sources` (viewable via toggle) in case we license them
