@@ -111,7 +111,7 @@ test('the cockpit: a group at the pilot\'s eye, all of it for the pilot only, cl
   near(eye[1], 0.047, 0.001, 'eye above the balance');
   const cockpit = modelMeshes(cadet, 'high').filter((m) => m.part.startsWith('cockpit/'));
   assert.ok(cockpit.length && cockpit.every((m) => m.seen === 'pilot'));
-  assert.deepEqual(modelMeshes(cadet, 'high').filter((m) => m.material === 'glass').map((m) => m.seen), ['outside', 'outside']);
+  assert.deepEqual(modelMeshes(cadet, 'high').filter((m) => m.material === 'glass').map((m) => m.seen), ['outside', 'outside', 'outside']);
   // Moved up, the eye goes with it, and nothing it flies by changes.
   const raised = updatePart(cadet, 'cockpit', { at: [0, 0.3, 0.02] });
   near(pilotEye(raised)![1] - eye[1], 0.05, 1e-6, 'raised');
