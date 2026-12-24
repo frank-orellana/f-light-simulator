@@ -7,11 +7,12 @@ import { shallowRef } from 'vue';
 import { mappingFromLayout } from '@f-light/core/controllers/match';
 import { SEED_DB } from '@f-light/core/controllers/seed';
 import { CONTROL_NAMES, flownControls, InputArbiter, resetSteps, type Binding, type ControlName, type Controls, type InputName, type Mapping, type SourceReading, type StickMode, type SwitchSteps } from '@f-light/core/input';
+import { KeptPower, type PowerNow } from '@f-light/core/power';
 import { mappingInMode, type Profile } from '@f-light/core/profile';
 import { knownFor } from './knownControllers';
 import { buzz, type Buzz, type HapticPad } from './haptics';
 import type { InputSource } from './sources';
-import { readXrRemotes, throttleOnTrigger, type XrRemote } from './xrRead';
+import { powerAt, readXrRemotes, type XrRemote } from './xrRead';
 
 export { xrKey, type XrRemote } from './xrRead';
 
@@ -23,10 +24,12 @@ export const xrRemotes = shallowRef<XrRemote[]>([]);
  * ends. A remote flies with the player's saved setup for its key, else a shipped layout, else
  * (the VR test, dev only) the looked-up layout from the seed.
  */
-export function createXrRemotes(profile: () => Profile, testDefaults: () => boolean) {
+export function createXrRemotes(profile: () => Profile, testDefaults: () => boolean, powerNow: () => PowerNow) {
   let session: XRSession | null = null;
   const arbiter = new InputArbiter();
   const steps = new Map<string, SwitchSteps>();
+  /** Each remote's power on a stick that springs back. */
+  const powers = new Map<string, KeptPower>();
   const seedMappings = new Map<string, Mapping | null>();
 
   function seedMapping(key: string, mode: StickMode): Mapping | null {
@@ -45,7 +48,7 @@ export function createXrRemotes(profile: () => Profile, testDefaults: () => bool
     const seen = { key: r.key, id: r.profiles.join(' '), standard: false, axes: r.axes, buttons: r.buttons };
     const known = knownFor(seen, p.stickMode);
     const shipped = known?.flies ? known.profile.mapping ?? null : testDefaults() ? seedMapping(r.key, p.stickMode) : null;
-    return shipped && !p.vrStickThrottle ? throttleOnTrigger(shipped) : shipped;
+    return shipped && powerAt(shipped, p.vrPower);
   }
 
   const source: InputSource & {
@@ -57,13 +60,13 @@ export function createXrRemotes(profile: () => Profile, testDefaults: () => bool
     bindings(control: InputName): { hand: XrRemote['hand']; binding: Binding }[];
   } = {
     attach(s) { session = s; },
-    detach() { session = null; xrRemotes.value = []; arbiter.reset(); steps.clear(); },
+    detach() { session = null; xrRemotes.value = []; arbiter.reset(); steps.clear(); powers.clear(); },
     buzz(kind, hand) {
       for (const s of session?.inputSources ?? []) {
         if (!hand || s.handedness === hand) buzz(s.gamepad as HapticPad | undefined, kind);
       }
     },
-    read(): Controls | null {
+    read(dt: number): Controls | null {
       if (!session) return null;
       const remotes = readXrRemotes(session);
       xrRemotes.value = remotes;
@@ -71,16 +74,19 @@ export function createXrRemotes(profile: () => Profile, testDefaults: () => bool
       for (const r of remotes) {
         const m = mappingFor(r);
         if (!m) continue;
-        if (!steps.has(r.key)) steps.set(r.key, {});
+        if (!steps.has(r.key)) { steps.set(r.key, {}); powers.set(r.key, new KeptPower()); }
         // A hand binds only its own stick's controls: the other hand's are left to it.
         const bound = new Set<ControlName>(CONTROL_NAMES.filter((n) => m[n]));
-        readings.push({ id: r.key, controls: flownControls(r.values, m, steps.get(r.key)!), bound });
+        const controls = flownControls(r.values, m, steps.get(r.key)!);
+        powers.get(r.key)!.fly(controls, r.values, m.throttle, dt, powerNow());
+        readings.push({ id: r.key, controls, bound });
       }
       return readings.length ? arbiter.read(readings) : null;
     },
     reset() {
       arbiter.reset();
       for (const s of steps.values()) resetSteps(s);
+      for (const key of powers.keys()) powers.set(key, new KeptPower());
     },
     bindings(control) {
       return xrRemotes.value.flatMap((r) => {

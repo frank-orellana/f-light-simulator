@@ -224,7 +224,7 @@ export function mergeProfile(
     vrGuideSeen: local.vrGuideSeen || remote.vrGuideSeen,
     skipControlsIntro: pick(local.skipControlsIntro, remote.skipControlsIntro, base?.skipControlsIntro, localNewer),
     lessonStickHelp: pick(local.lessonStickHelp, remote.lessonStickHelp, base?.lessonStickHelp, localNewer),
-    vrStickThrottle: pick(local.vrStickThrottle, remote.vrStickThrottle, base?.vrStickThrottle, localNewer),
+    vrPower: pick(local.vrPower, remote.vrPower, base?.vrPower, localNewer),
     vibration: pick(local.vibration, remote.vibration, base?.vibration, localNewer),
     mouseFlight: pick(local.mouseFlight, remote.mouseFlight, base?.mouseFlight, localNewer),
     lookMode: pick(local.lookMode, remote.lookMode, base?.lookMode, localNewer),

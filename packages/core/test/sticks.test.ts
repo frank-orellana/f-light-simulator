@@ -639,3 +639,29 @@ test('what the middle means for power counts only on a gamepad stick that spring
   const trigger = flown('gamepad', { channel: 7, rest: 0, min: 0, max: 1, sign: 1, stays: true });
   assert.deepEqual([0, 0.4, 1].map((v) => readThrottle([0, 0, 0, 0, 0, 0, 0, v], trigger)), [0, 0.4, 1]);
 });
+
+test('power kept by the game is only for what needs it: held is for full-size airplanes, half elsewhere', () => {
+  const base: Binding = { channel: 3, rest: 0, min: -1, max: 1, sign: -1 };
+  const up = [0, 0, 0, -1], rest = [0, 0, 0, 0], down = [0, 0, 0, 1];
+  const now = { airplane: 'fullSize' as const, running: true, rate: 1, sprung: false };
+  const flown = (p: KeptPower, raw: number[], b: Binding, at: typeof now | (Omit<typeof now, 'airplane'> & { airplane: 'rc' | null })) => {
+    const c = { ...NEUTRAL, throttle: readThrottle(raw, b) };
+    p.fly(c, raw, b, 0.5, at);
+    return c;
+  };
+  const kept = withMiddle(base, 'stays'), p = new KeptPower();
+  const left = flown(p, up, kept, now).throttle;
+  assert.ok(left > 0.3 && left < 0.5, String(left));
+  assert.equal(flown(p, rest, kept, now).throttle, left, 'let go, it stays');
+  assert.equal(flown(p, up, kept, { ...now, running: false }).throttle, left, 'paused, it moves nothing');
+  flown(p, down, kept, now);
+  assert.ok(flown(p, down, kept, now).aux!.brake! > 0.9, 'down with no power left brakes');
+  for (const airplane of ['rc', null] as const) assert.equal(flown(new KeptPower(), rest, kept, { ...now, airplane }).throttle, 0.5);
+  assert.equal(flown(new KeptPower(), rest, base, now).throttle, 0.5, 'half stays half');
+});
+
+test('where the VR remotes have their power is kept, and is the trigger by default', () => {
+  assert.equal(migrateProfile({ version: 2 }).vrPower, 'trigger');
+  assert.equal(migrateProfile({ version: 2, vrPower: 'stays' }).vrPower, 'stays');
+  assert.equal(migrateProfile({ version: 2, vrPower: 'nose' }).vrPower, 'trigger');
+});

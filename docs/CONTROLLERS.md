@@ -111,6 +111,7 @@ Between the raw value and the function:
   (`Binding.springs`, set by `asFlown`; a worn Xbox One pad rests at 0.64), and Centre the sticks sets it again. It is asked, and counts, only on a gamepad's
   stick (`powerSpringsBack`): a trigger, a lever or a radio's stick is the power as it stands. With the last two, down at no power brakes an airplane's wheels. Never flaps: cutting the power on
   approach would lower them unasked.
+  The VR remotes' sticks have the same choices, or the trigger, their default (Settings, General: `Profile.vrPower`).
 - **Power on two buttons, or a hat's up and down** (`isTwoWay`): held, it moves; let go, it stays, at the speed
   and with the spring for drones set for the power keys (`KeptPower.step`). A button pressed for power therefore asks
   for a second one; an input seen part way (a trigger) does not.

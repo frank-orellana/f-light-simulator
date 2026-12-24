@@ -34,7 +34,8 @@ import { ghostPose, LapRecorder, type Ghost } from '@f-light/core/race/recording
 import { gateMiddle, gateSolids } from '@f-light/core/gates';
 import { stallWarning, type AircraftState } from '@f-light/core/flightModel';
 import { ASSIST_LEVELS, DEFAULT_ASSIST, isAssistLevel, type AssistLevel } from '@f-light/core/assist';
-import { defaultProfile, type ControllerProfile, type Profile, type RaceGuide, type TouchMode } from '@f-light/core/profile';
+import { defaultProfile, type ControllerProfile, type Profile, type RaceGuide, type TouchMode, type VrPower } from '@f-light/core/profile';
+import type { PowerNow } from '@f-light/core/power';
 import type { AchievementSpec } from '@f-light/core/achievements';
 import { syncAchievements } from '@f-light/core/gameAccount';
 import { findLesson, nextLessonInTrack } from '@f-light/core/lessons';
@@ -181,10 +182,15 @@ let flightRuns = false;
 const {
   pad, pads, select: selectPad, active: padActive, config: padConfig, mapping, name: padName, source: padSource,
   known: padKnown, flown: flownPad, selectedPad,
-} = useGamepad(profile, () => {
+} = useGamepad(profile, powerNow);
+/** What power on a controller that does not hold it depends on (KeptPower). */
+function powerNow(): PowerNow {
   const a = flown.value ? findAircraft(flown.value) : undefined;
-  return a?.category === 'airplane' ? a.scale : null;
-}, () => flightRuns, () => powerSprings());
+  return {
+    airplane: a?.category === 'airplane' ? a.scale : null, running: flightRuns,
+    rate: profile.value.keyRates.throttle, sprung: powerSprings(),
+  };
+}
 // That controller went away: its setup closes. One connecting while the setup waits for it opens it.
 watch(() => pad.value?.id, (id, was) => { if (was && id !== was) calibrating.value = false; });
 const radioActive = computed(() => padActive.value);
@@ -285,7 +291,7 @@ watch(() => profile.value.stickMode, () => touch.source.reset?.()); // throttle 
 // Chase, for motion sickness), flying with the Quest's hand remotes or any controller
 // (input/xrRemotes.ts, render/xr.ts).
 const xrTest = new URLSearchParams(location.search).get('xr') === '1' && (import.meta.env.DEV || debug);
-const xrSource = createXrRemotes(() => profile.value, () => xrTest);
+const xrSource = createXrRemotes(() => profile.value, () => xrTest, powerNow);
 const vrReady = ref(false);
 const inVr = ref(false);
 let vr: Awaited<ReturnType<typeof enterVr>> | null = null;
@@ -1828,8 +1834,8 @@ function changeSoundVolume(volume: number) {
   profile.value.soundVolume = volume;
   save();
 }
-function changeVrStickThrottle(on: boolean) {
-  profile.value.vrStickThrottle = on;
+function changeVrPower(at: VrPower) {
+  profile.value.vrPower = at;
   save();
 }
 function changeVibration(on: boolean) {
@@ -2768,7 +2774,7 @@ onErrorCaptured((_err, instance) => {
     :devices="pads" :device-index="pad?.index" @select-controller="selectPad"
     @account-change="setSignedInAccount" @sync-account="syncingProfileStore.syncNow(profile)"
     @use-controller="useController" @delete-controller="deleteController" @import-controller="importController"
-    @close="settingsOpen = false" @language="changeLanguage" @telemetry="changeTelemetry" @restart-in-place="changeRestartInPlace" @vr-stick-throttle="changeVrStickThrottle" @race-guide="changeRaceGuide" @race-ghost="changeRaceGhost" @show-welcome="changeShowWelcome" @look-mode="changeLookMode" @real-battery="changeRealBattery" @wind="changeWind" @skip-controls-intro="changeSkipControlsIntro" @lesson-stick-help="changeLessonStickHelp" @vibration="changeVibration" @mouse-flight="changeMouseFlight" @sound-volume="changeSoundVolume"
+    @close="settingsOpen = false" @language="changeLanguage" @telemetry="changeTelemetry" @restart-in-place="changeRestartInPlace" @vr-power="changeVrPower" @race-guide="changeRaceGuide" @race-ghost="changeRaceGhost" @show-welcome="changeShowWelcome" @look-mode="changeLookMode" @real-battery="changeRealBattery" @wind="changeWind" @skip-controls-intro="changeSkipControlsIntro" @lesson-stick-help="changeLessonStickHelp" @vibration="changeVibration" @mouse-flight="changeMouseFlight" @sound-volume="changeSoundVolume"
     @touch="changeTouch" @calibrate="calibrating = true" @graphics="changeGraphics" @osd="changeOsd" @edit-layout="editLayout"
     @keys="changeKeys" @key-rates="changeKeyRates" @stick-mode="changeStickMode"
   />

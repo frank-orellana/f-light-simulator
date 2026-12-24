@@ -2,7 +2,7 @@ import type { FlightMode } from './aircraft.ts';
 import type { AssistLevel } from './assist.ts';
 import { controllerKey } from './controllerInfo.ts';
 import {
-  AUX_NAMES, CONTROL_NAMES, DEFAULT_STICK_MODE, isCentred, isStickMode, isTwoWay, powerMiddle, remapMode, withMiddle, type Binding, type ControlName, type Mapping, type StickMode,
+  AUX_NAMES, CONTROL_NAMES, DEFAULT_STICK_MODE, isCentred, isStickMode, isTwoWay, powerMiddle, remapMode, withMiddle, type Binding, type ControlName, type Mapping, type PowerMiddle, type StickMode,
 } from './input.ts';
 import { defaultKeyRates, defaultKeys, normalizeKeyRates, normalizeKeys, type KeyBindings, type KeyRates } from './keys.ts';
 import { emptyProgress, normalizeProgress, type Progress } from './progress.ts';
@@ -13,6 +13,10 @@ import { DEFAULT_WIND, WIND_SETTINGS, type WindSetting } from './wind.ts';
 import {
   defaultGraphics, defaultOsd, normalizeGraphics, normalizeOsd, type GraphicsSettings, type OsdSettings,
 } from './settings.ts';
+
+/** The VR remotes' power: on the trigger, or on the stick, which springs back, and then what it does once let go. */
+export const VR_POWERS = ['trigger', 'half', 'off', 'stays'] as const satisfies readonly ('trigger' | PowerMiddle)[];
+export type VrPower = 'trigger' | PowerMiddle;
 
 /** The on-screen sticks: shown while flying, and touchable unless a controller is in use. */
 export type TouchMode = 'on' | 'off';
@@ -116,7 +120,7 @@ export interface Profile {
   skipControlsIntro: boolean; // lessons leave out meeting the controls (LessonStep.intro)
   lessonStickHelp: boolean; // lessons show which way to move the sticks while steering (the rings): on until turned off
   realBattery: boolean; // the pack runs down as it flies (createFlightModel); off: unlimited flight time
-  vrStickThrottle: boolean; // VR remotes: power on the stick instead of the trigger (xrRead.ts); off by default
+  vrPower: VrPower; // VR remotes: power on the trigger, or on the stick (xrRead.ts)
   vibration: boolean; // gamepads and VR remotes that can, vibrate at gates, crashes and lesson steps (haptics.ts); on by default
   mouseFlight: boolean; // the pointer's place on the screen rolls and pitches (mouse.ts); off by default
   lookMode: LookMode; // how the look controls move the view (look.ts): it goes back, stays, or quick views
@@ -153,7 +157,7 @@ export const defaultProfile = (): Profile => ({
   skipControlsIntro: false,
   lessonStickHelp: true,
   vrGuideSeen: false,
-  vrStickThrottle: false,
+  vrPower: 'trigger',
   vibration: true,
   mouseFlight: false,
   lookMode: 'back',
@@ -376,7 +380,7 @@ export function migrateProfile(saved: unknown): Profile {
       skipControlsIntro: s.skipControlsIntro === true,
       lessonStickHelp: s.lessonStickHelp !== false,
       vrGuideSeen: s.vrGuideSeen === true,
-      vrStickThrottle: s.vrStickThrottle === true,
+      vrPower: VR_POWERS.includes(s.vrPower as VrPower) ? s.vrPower as VrPower : 'trigger',
       vibration: s.vibration !== false,
       mouseFlight: s.mouseFlight === true,
       lookMode: LOOK_MODES.includes(s.lookMode as LookMode) ? s.lookMode as LookMode : s.lookStays === true ? 'stay' : 'back',

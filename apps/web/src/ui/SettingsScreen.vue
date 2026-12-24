@@ -5,7 +5,7 @@ import {
   type KeyAction, type KeyBindings, type KeyRates,
 } from '@f-light/core/keys';
 import { STICK_MODES, type StickMode } from '@f-light/core/input';
-import { calibrationModel, RACE_GUIDES, type RaceGuide } from '@f-light/core/profile';
+import { calibrationModel, RACE_GUIDES, VR_POWERS, type RaceGuide, type VrPower } from '@f-light/core/profile';
 import { LOOK_MODES, type LookMode } from '@f-light/core/look';
 import { WIND_SETTINGS, type WindSetting } from '@f-light/core/wind';
 import {
@@ -62,7 +62,7 @@ const emit = defineEmits<{
   skipControlsIntro: [on: boolean];
   lessonStickHelp: [on: boolean];
   vibration: [on: boolean];
-  vrStickThrottle: [on: boolean];
+  vrPower: [at: VrPower];
   mouseFlight: [on: boolean];
   raceGuide: [guide: RaceGuide];
   raceGhost: [on: boolean];
@@ -240,8 +240,10 @@ async function importFile(e: Event) {
               <button class="sw" role="switch" :aria-checked="profile.vibration" :aria-label="t.vibration" @click="emit('vibration', !profile.vibration)"><i /></button>
             </div>
             <div class="row">
-              <div class="rl"><b>{{ t.vrStickThrottle }}</b><span class="hp">{{ t.vrStickThrottleNote }}</span></div>
-              <button class="sw" role="switch" :aria-checked="profile.vrStickThrottle" :aria-label="t.vrStickThrottle" @click="emit('vrStickThrottle', !profile.vrStickThrottle)"><i /></button>
+              <div class="rl"><b>{{ t.vrPower }}</b><span class="hp">{{ t.vrPowerNote }}</span></div>
+              <div class="seg ctl wide" role="group" :aria-label="t.vrPower">
+                <button v-for="p in VR_POWERS" :key="p" :aria-pressed="p === profile.vrPower" @click="emit('vrPower', p)">{{ t.vrPowers[p] }}</button>
+              </div>
             </div>
             <div class="row">
               <div class="rl"><b>{{ t.mouseFlight }}</b><span class="hp">{{ t.mouseFlightNote }}</span></div>
