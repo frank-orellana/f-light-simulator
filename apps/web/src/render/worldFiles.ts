@@ -2,7 +2,7 @@
 // fetching their tile files, whether the ground is in under a tile, and the paving they keep off.
 import type { FieldMap, Structure } from '@f-light/core/map';
 import { tileRect, type TileKey } from '@f-light/core/worldTiles';
-import { PLACES_BASE_URL, resolveUrlPath } from '../platform/places';
+import { PLACES_BASE_URL, remoteTileUrl } from '../platform/places';
 
 const TILE_CACHE = 'f-light-world-tiles-v1';
 /** Tiles kept at most, about 200 MB; past it the oldest go, KEEP staying. Counted once every CHECK new ones. */
@@ -39,7 +39,7 @@ export async function fetchTileFile(layer: string, name: string): Promise<ArrayB
   const local = await fetch(path).catch(() => undefined);
   if (local?.ok) return local.arrayBuffer();
   if (PLACES_BASE_URL) {
-    const remote = await fetchRemoteCached(resolveUrlPath(PLACES_BASE_URL, path)).catch(() => undefined);
+    const remote = await fetchRemoteCached(remoteTileUrl(`${layer}/${name}.bin`)).catch(() => undefined);
     if (remote?.ok) return remote.arrayBuffer();
   }
   return undefined;

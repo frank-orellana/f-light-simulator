@@ -21,7 +21,7 @@ import {
 } from '@f-light/core/worldTiles';
 import type { SceneryDetail } from '@f-light/core/settings';
 import { GRASS, SEA, SEA_LEVEL, type WorldBaseTexture } from './groundMaterial';
-import { PLACES_BASE_URL, resolveUrlPath } from '../platform/places';
+import { PLACES_BASE_URL, remoteTileUrl } from '../platform/places';
 import { photoChain } from './photoChain';
 import { placeFetch } from '../platform/placeFiles';
 import { fetchRemoteCached } from './worldFiles';
@@ -240,7 +240,7 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
     const local = await fetch(`tiles/terrain/${name}.bin`);
     if (local.ok) return local.arrayBuffer();
     if (PLACES_BASE_URL) {
-      const remote = await fetchRemoteCached(resolveUrlPath(PLACES_BASE_URL, `tiles/terrain/${name}.bin`));
+      const remote = await fetchRemoteCached(remoteTileUrl(`terrain/${name}.bin`));
       if (remote?.ok) return remote.arrayBuffer();
     }
     throw new Error(String(local.status));
@@ -253,7 +253,7 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
     const local = await fetch(`tiles/imagery/${name}.jpg`).catch(() => undefined);
     if (isImg(local)) return local!.blob();
     if (PLACES_BASE_URL) {
-      const remote = await fetchRemoteCached(resolveUrlPath(PLACES_BASE_URL, `tiles/imagery/${name}.jpg`)).catch(() => undefined);
+      const remote = await fetchRemoteCached(remoteTileUrl(`imagery/${name}.jpg`)).catch(() => undefined);
       if (isImg(remote)) return remote!.blob();
     }
     return undefined;

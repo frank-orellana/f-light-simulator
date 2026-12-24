@@ -143,6 +143,8 @@ export interface PlaceIndexEntry {
 export interface PlaceIndex {
   schema: number;
   generated: string;
+  /** The folder of the distant scenery beside it; absent: tiles. Released to players, it changes when a tile does. */
+  tiles?: string;
   places: PlaceIndexEntry[];
 }
 

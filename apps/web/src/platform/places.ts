@@ -89,16 +89,28 @@ import { dirnameUrl, resolveUrlPath } from './urlPath';
 
 export { dirnameUrl, resolveUrlPath };
 
+const TILES_KEY = 'f-light:places:tiles';
+/** The places server's folder of distant scenery, from its index; kept, so the tiles here are found offline. */
+let tilesFolder = 'tiles';
+try { tilesFolder = localStorage.getItem(TILES_KEY) ?? tilesFolder; } catch { /* not allowed */ }
+function setTilesFolder(folder = 'tiles') {
+  tilesFolder = folder;
+  try { localStorage.setItem(TILES_KEY, folder); } catch { /* full or not allowed */ }
+}
+/** A tile of the places server: path is kind/z/x/y with its extension. */
+export const remoteTileUrl = (path: string) => resolveUrlPath(PLACES_BASE_URL, `${tilesFolder}/${path}`);
+
 /** Fetches a PlaceIndex JSON and resolves each entry's manifestUrl and basePath. */
 export async function fetchPlaceIndex(
   indexUrl: string,
   origin: 'bundled' | 'remote',
 ): Promise<ResolvedPlaceEntry[]> {
   try {
-    const res = await fetch(indexUrl);
+    const res = await fetch(indexUrl, { cache: 'no-cache' }); // asked each time: a release shows at once
     if (!res.ok) throw new Error(`${res.status} ${indexUrl}`);
     const index = (await res.json()) as PlaceIndex;
     if (index.schema !== INDEX_SCHEMA || !Array.isArray(index.places)) throw new Error(`Not a place index: ${indexUrl}`);
+    if (origin === 'remote') setTilesFolder(index.tiles);
     const indexDir = dirnameUrl(indexUrl);
     return index.places.map((entry) => {
       const manifestUrl = resolveUrlPath(indexDir, entry.path);
