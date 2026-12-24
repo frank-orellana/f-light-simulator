@@ -13,7 +13,7 @@ import { bakeSingleOpenFreeMapAerowayTile } from './openFreeMapAeroways.ts';
 import { bakeSingleOpenFreeMapBuildingTile } from './openFreeMapBuildings.ts';
 import { ESA_WORLDCOVER_FOREST } from './recipes.ts';
 import {
-  MAX_TERRAIN_ZOOM, MAX_DETAIL_ZOOM, tileBounds, tileName, WORLD_AEROWAY_ZOOM, WORLD_BUILDING_ZOOM, WORLD_TILES,
+  isWorldBuildings, MAX_TERRAIN_ZOOM, MAX_DETAIL_ZOOM, tileBounds, tileName, WORLD_AEROWAY_ZOOM, WORLD_BUILDING_ZOOM, WORLD_TILES,
   WORLD_TREE_ZOOM, type TileKey,
 } from './simCore.ts';
 import { bakeCoarseTerrainTile } from './worldGlobal.ts';
@@ -121,6 +121,13 @@ function writeAtomic(file: string, data: Uint8Array | Buffer): void {
   }
 }
 
+/** The tile in the cache; none for buildings in a format of before, which are baked again (from OpenFreeMap's own cached tile). */
+function readKept(kind: DynamicTileKind, file: string): Buffer | undefined {
+  if (!existsSync(file)) return undefined;
+  const bytes = readFileSync(file);
+  return kind === 'buildings' && !isWorldBuildings(bytes) ? undefined : bytes;
+}
+
 /**
  * Returns the requested world tile from disk cache if present, or bakes it on demand,
  * writes it atomically to `placesDir/tiles/<kind>/<z>/<x>/<y>.<ext>`, and returns its bytes.
@@ -135,14 +142,16 @@ export async function getOrBakeWorldTile(
   const ext = kind === 'imagery' ? 'jpg' : 'bin';
   const name = tileName(tile);
   const file = join(placesDir, 'tiles', kind, `${name}.${ext}`);
-  if (existsSync(file)) return readFileSync(file);
+  const kept = readKept(kind, file);
+  if (kept) return kept;
 
   const key = `${kind}/${name}`;
   const pending = inFlight.get(key);
   if (pending) return pending;
 
   const task = limiters[kind].run(async () => {
-    if (existsSync(file)) return readFileSync(file);
+    const kept = readKept(kind, file);
+    if (kept) return kept;
     try {
       let out: Buffer | Uint8Array | undefined;
       let detail = '';

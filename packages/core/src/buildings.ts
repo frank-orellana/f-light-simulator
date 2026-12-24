@@ -9,14 +9,16 @@ export const isBuildingKind = (kind: unknown): kind is BuildingKind => BUILDING_
 
 /**
  * One building: centre x, z (m east and north of the map's origin), width and length (m;
- * the ridge runs along the length), heading (rad), eave height, ridge height (0: flat), kind.
+ * the ridge runs along the length), heading (rad), eave height, ridge height (0: flat), kind;
+ * then 1 for another part of the building before it (an L's second wing).
  */
-export type BuildingRow = [number, number, number, number, number, number, number, BuildingKind];
+export type BuildingRow = [number, number, number, number, number, number, number, BuildingKind, 1?];
 
 export const fromRows = (rows: readonly BuildingRow[]): Structure[] =>
-  rows.map(([x, z, width, length, heading, top, ridge, kind]) => ({
+  rows.map(([x, z, width, length, heading, top, ridge, kind, joined]) => ({
     kind, x, z, width, length, heading, top, surface: 'concrete',
     ...(ridge > top ? { ridge } : {}),
+    ...(joined ? { joined: true } : {}),
   }));
 
 /**
@@ -47,13 +49,19 @@ export function buildingAt(structures: readonly Structure[], x: number, z: numbe
 /** The last result for each list: the same one back for the same buildings, so that a new flight builds nothing again. */
 const taken = new WeakMap<readonly Structure[], { key: string; structures: Structure[] }>();
 
-/** The structures with these buildings marked as taken away (Structure.removed). */
+/** The structures with these buildings marked as taken away (Structure.removed), every part of each. */
 export function takeAway(structures: Structure[], removed: readonly RemovedBuilding[] = []): Structure[] {
   if (!removed.length) return structures;
   const key = removed.map(({ position: [x, , z] }) => `${x},${z}`).join(' ');
   let known = taken.get(structures);
   if (known?.key !== key) {
-    const gone = new Set(removed.map(({ position: [x, , z] }) => buildingAt(structures, x, z)));
+    const gone = new Set<number>();
+    for (const { position: [x, , z] } of removed) {
+      let i = buildingAt(structures, x, z);
+      if (i === undefined) continue;
+      while (structures[i].joined) i--;
+      do gone.add(i++); while (structures[i]?.joined);
+    }
     known = { key, structures: structures.map((s, i) => (gone.has(i) ? { ...s, removed: true } : s)) };
     taken.set(structures, known);
   }

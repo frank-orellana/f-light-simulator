@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -40,4 +40,17 @@ test('no tile there (404 at the current build): kept as empty, null', async (t) 
   t.after(() => { globalThis.fetch = realFetch; });
   assert.equal(await fetchCachedOpenFreeMapPbf({ z: 14, x: 4140, y: 7574 }), null);
   assert.equal(existsSync(tileFile(4140)), true);
+});
+
+test('a buildings tile kept in a format of before is baked again, one of today is served as it is', async () => {
+  const { getOrBakeWorldTile } = await import('../src/place/onDemandTiles.ts');
+  const places = mkdtempSync(join(tmpdir(), 'geodata-tiles-')), tile = { z: 14, x: 4140, y: 7574 }; // empty, as kept above
+  const file = join(places, 'tiles', 'buildings', '14', '4140', '7574.bin');
+  mkdirSync(join(file, '..'), { recursive: true });
+  const today = Buffer.from([0x46, 0x4c, 0x57, 0x42, 2, 0, 0, 0]), before = Buffer.from(today);
+  before[4] = 1;
+  writeFileSync(file, before);
+  const db = undefined as unknown as Parameters<typeof getOrBakeWorldTile>[0]; // only photos ask it
+  assert.deepEqual(await getOrBakeWorldTile(db, 'buildings', tile, places), today);
+  assert.deepEqual(readFileSync(file), today);
 });

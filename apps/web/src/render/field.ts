@@ -176,7 +176,9 @@ function buildStructures(scene: Scene, structures: readonly Structure[], paint: 
   const overlays: Mesh[] = [];
   const BELOW = 0.02; // flat paving sits flush on the ground
   const FOUNDATION = 1.5; // buildings extend below ground so sloped hills never expose gaps
-  for (const [n, s] of structures.entries()) {
+  let n = 0; // the building's number, which its colours go by: all its parts have the first one's
+  for (const [i, s] of structures.entries()) {
+    if (!s.joined) n = i;
     if (s.removed) continue;
     const turn = Quaternion.RotationAxis(Vector3.Up(), s.heading ?? 0);
     // A part in the structure's own axes: centre (x, y, z) from its footprint's centre.

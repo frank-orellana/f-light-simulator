@@ -47,6 +47,16 @@ test('the point finds its building in a rebuilt place, turned or shifted, and no
   assert.ok(!takeAway([row(100, 0)], [{ id: 'b', kind: 'house', position: [0, 0, 0] }]).some((s) => s.removed));
 });
 
+test('a building of several parts goes whole, whichever part is picked', () => {
+  const box = (bx: number, joined?: true): Structure =>
+    ({ kind: 'house', x: bx, z: 0, width: 4, length: 4, top: 3, surface: 'concrete', ...(joined ? { joined } : {}) });
+  const list = [box(0), box(10), box(14, true), box(18, true), box(30)];
+  for (const at of [10, 14, 18]) {
+    const gone = takeAway([...list], [{ id: 'b', kind: 'house', position: [at, 0, 0] }]).map((s) => !!s.removed);
+    assert.deepEqual(gone, [false, true, true, true, false]);
+  }
+});
+
 test('refuse a removal that is broken', () => {
   const file = (removed: unknown) => () => parseMapObjects({ version: 1, map: 'town', removed });
   assert.throws(file([{ id: 'b1', kind: 'runway', position: [0, 0, 0] }]), /b1.kind runway/);

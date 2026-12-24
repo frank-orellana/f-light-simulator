@@ -2,8 +2,8 @@
 // (https://tiles.openfreemap.org/planet -> z14 PBF tiles, ODbL 1.0 / OpenStreetMap).
 //
 // Extracts building footprint polygons and real `render_height` values from the MVT `building`
-// layer, fits each outer ring to its smallest enclosing rectangle in metres, and encodes the
-// tile into our compact FLWB v1 binary format (packages/core/src/worldBuildings.ts).
+// layer, turns each outer ring into boxes in metres (footprints.ts), and encodes the tile into
+// our compact FLWB binary format (packages/core/src/worldBuildings.ts).
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
@@ -11,6 +11,7 @@ import { BUILD_CACHE } from '../paths.ts';
 import {
   encodeWorldBuildings, random, tileBounds, type BuildingKind, type TileKey, type WorldBuilding,
 } from './simCore.ts';
+import { boxes, joinRoofs, rectangle, rise, separate, type Footprint, type Part, type Point } from './footprints.ts';
 import { network, sleep } from './tiles.ts';
 
 const TILEJSON_URL = 'https://tiles.openfreemap.org/planet';
@@ -259,11 +260,9 @@ function decodeMvtBuildings(pbf: Buffer): RawMvtBuilding[] {
   return [];
 }
 
-// --- Minimum enclosing rectangle & height heuristics -------------------------------------
+// --- Height heuristics -------------------------------------
 
-type Pt = [number, number];
-
-function ringArea(pts: readonly Pt[]): number {
+function ringArea(pts: readonly Point[]): number {
   let a = 0;
   for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
     a += pts[j][0] * pts[i][1] - pts[i][0] * pts[j][1];
@@ -271,73 +270,30 @@ function ringArea(pts: readonly Pt[]): number {
   return a / 2;
 }
 
-function hull(points: readonly Pt[]): Pt[] {
-  const p = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-  const cross = (o: Pt, a: Pt, b: Pt) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
-  const half = (list: Pt[]) => {
-    const out: Pt[] = [];
-    for (const q of list) {
-      while (out.length >= 2 && cross(out[out.length - 2], out[out.length - 1], q) <= 0) out.pop();
-      out.push(q);
-    }
-    out.pop();
-    return out;
-  };
-  return [...half(p), ...half([...p].reverse())];
-}
-
-function enclosingRect(points: readonly Pt[]) {
-  const h = hull(points);
-  let best = { area: Infinity, x: 0, z: 0, width: 0, length: 0, heading: 0 };
-  for (let i = 0; i < h.length; i++) {
-    const [ax, az] = h[i], [bx, bz] = h[(i + 1) % h.length];
-    const angle = Math.atan2(bx - ax, bz - az);
-    const sin = Math.sin(angle), cos = Math.cos(angle);
-    let minA = Infinity, maxA = -Infinity, minC = Infinity, maxC = -Infinity;
-    for (const [x, z] of h) {
-      const along = x * sin + z * cos, across = x * cos - z * sin;
-      minA = Math.min(minA, along); maxA = Math.max(maxA, along);
-      minC = Math.min(minC, across); maxC = Math.max(maxC, across);
-    }
-    const area = (maxA - minA) * (maxC - minC);
-    if (area < best.area) {
-      const a = (minA + maxA) / 2, c = (minC + maxC) / 2;
-      best = { area, x: a * sin + c * cos, z: a * cos - c * sin, length: maxA - minA, width: maxC - minC, heading: angle };
-    }
-  }
-  if (best.width > best.length) {
-    best = { ...best, width: best.length, length: best.width, heading: best.heading + Math.PI / 2 };
-  }
-  best.heading = ((best.heading % Math.PI) + Math.PI) % Math.PI;
-  return best;
-}
-
 function classifyBuilding(
   area: number,
-  width: number,
   renderHeight: number | undefined,
   rand: () => number,
-): { kind: BuildingKind; eave: number; ridge: number } {
+): Pick<Part, 'eave' | 'roof'> & { kind: BuildingKind } {
   const h = renderHeight && renderHeight >= 2.2 ? renderHeight : undefined;
   if (area < 340 && (!h || h <= 8.5)) {
     const eave = h ?? (area < 60 ? 2.6 : rand() < 0.5 ? 3.2 : 5.6);
     const slope = area < 60 ? 0.55 : 0.45 + rand() * 0.2;
-    const ridge = eave + Math.min(3.5, (width / 2) * slope);
-    return { kind: 'house', eave, ridge };
+    return { kind: 'house', eave, roof: { slope, highest: 3.5 } };
   }
   if (h) {
-    return { kind: 'building', eave: h, ridge: 0 };
+    return { kind: 'building', eave: h };
   }
   if (area < 1500) {
     const eave = 6 + rand() * 3;
     return rand() < 0.5
-      ? { kind: 'building', eave, ridge: 0 }
-      : { kind: 'building', eave, ridge: eave + Math.min(3.2, (width / 2) * 0.25) };
+      ? { kind: 'building', eave }
+      : { kind: 'building', eave, roof: { slope: 0.25, highest: 3.2 } };
   }
-  return { kind: 'building', eave: 8 + rand() * 6, ridge: 0 };
+  return { kind: 'building', eave: 8 + rand() * 6 };
 }
 
-/** Bakes a single z14 OpenFreeMap MVT tile into an FLWB v1 binary buffer. */
+/** Bakes a single z14 OpenFreeMap MVT tile into an FLWB binary buffer. */
 export async function bakeSingleOpenFreeMapBuildingTile(tile: TileKey): Promise<Uint8Array> {
   const pbf = await fetchCachedOpenFreeMapPbf(tile);
   if (!pbf) return encodeWorldBuildings([]);
@@ -349,7 +305,7 @@ export async function bakeSingleOpenFreeMapBuildingTile(tile: TileKey): Promise<
   const widthM = Math.max(1, (east - west) * 111320 * Math.cos(midLat));
   const heightM = Math.max(1, (north - south) * 111320);
 
-  const out: WorldBuilding[] = [];
+  const found: (Footprint & { kind: BuildingKind })[] = [];
   for (const feat of raw) {
     if (feat.minHeight && feat.minHeight > 4) continue; // skip elevated skybridges/upper-only parts
     const ext = feat.extent || 4096;
@@ -357,24 +313,28 @@ export async function bakeSingleOpenFreeMapBuildingTile(tile: TileKey): Promise<
       if (ring.length < 3) continue;
       // In MVT screen space (y down), outer polygon rings are clockwise (positive signed area).
       if (ringArea(ring) <= 0) continue;
-      const pts: Pt[] = ring.map(([mx, my]) => [(mx / ext) * widthM, (1 - my / ext) * heightM]);
-      const r = enclosingRect(pts);
+      const pts = ring.map(([mx, my]): Point => [(mx / ext) * widthM, (1 - my / ext) * heightM]);
+      const r = rectangle(pts);
       if (r.width < 2.2 || r.length < 2.2) continue;
-      const u = r.x / widthM;
-      const v = r.z / heightM;
       // Only emit buildings whose centre falls in [0, 1) so border-straddling footprints aren't duplicated.
-      if (u < 0 || u >= 1 || v < 0 || v >= 1) continue;
-      const b = classifyBuilding(r.area, r.width, feat.height, random((feat.id ^ out.length) >>> 0));
+      if (r.x < 0 || r.x >= widthM || r.z < 0 || r.z >= heightM) continue;
+      const { kind, ...height } = classifyBuilding(r.width * r.length, feat.height, random((feat.id ^ found.length) >>> 0));
+      found.push({ kind, measured: !!feat.height, parts: boxes(pts).map((box) => ({ ...box, ...height })) });
+    }
+  }
+  separate(found);
+  const out: WorldBuilding[] = [];
+  for (const b of found) {
+    joinRoofs(b);
+    let first = true;
+    for (const p of b.parts) {
+      const u = p.x / widthM, v = p.z / heightM;
+      if (u < 0 || u > 1 || v < 0 || v > 1) continue; // a part's place is kept inside its tile
       out.push({
-        u,
-        v,
-        width: r.width,
-        length: r.length,
-        heading: r.heading,
-        eave: b.eave,
-        ridge: b.ridge,
-        kind: b.kind,
+        u, v, width: p.width, length: p.length, heading: p.heading, eave: p.eave,
+        ridge: p.roof ? p.eave + rise(p) : 0, kind: b.kind, ...(first ? {} : { joined: true }),
       });
+      first = false;
     }
   }
   return encodeWorldBuildings(out);

@@ -73,7 +73,7 @@ the aircraft approaches, and some POIs ship with the app.
    `/places/tiles/{terrain,imagery,trees,buildings,aeroways}/` endpoint (`place/onDemandTiles.ts`)
    also bakes `z9–z13` terrain (AWS Terrarium), `z9–z13` imagery (MassGIS in MA, US NAIP across the
    US, EOX Sentinel-2 cloudless globally), `z14` trees (ESA WorldCover 10 m, `FLWT` v1), `z14`
-   buildings (OpenFreeMap MVT with real `render_height`, `FLWB` v1), and `z14` airport aeroways
+   buildings (OpenFreeMap MVT with real `render_height`, `FLWB` v2), and `z14` airport aeroways
    (OpenFreeMap MVT taxiway centrelines + `ref`, apron polygons, helipads, and gates, `FLWA` v1)
    dynamically on demand and writes them atomically to disk, so any searched airport upgrades from
    `z3`/`z6` to sharp imagery, elevation, trees, 3D buildings, and paved taxiways/aprons

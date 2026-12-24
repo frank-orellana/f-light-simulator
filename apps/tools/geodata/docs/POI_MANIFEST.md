@@ -12,7 +12,7 @@ places/                      data/places, or F_LIGHT_PLACES; or --out=dir
     far.jpg near.jpg …       imagery rings
     terrain.bin              FLTR terrain (the simulator's core terrain.ts)
     trees.bin                FLTE trees (the simulator's core treeFile.ts): species, 125 m tiles
-    buildings.json           BuildingRow[]
+    buildings.json           BuildingRow[]: a row a box, a few for a building that is not a rectangle
     water.json               WaterGrid
     ATTRIBUTION.txt          credits that must ship with the files
   tiles/terrain/z/x/y.bin    shared world terrain tiles (--world, or pnpm world-terrain)

@@ -30,8 +30,9 @@ export type BuildTarget = typeof BUILD_TARGETS[number];
  *      drones) in place of the one spawn; place schema 4
  *   9: bundleIn, the builds whose package includes the place (from its settings); place schema 5
  *  10: the place's own trees 2.5 km each way round the pilot, not 1 km (recipes.ts TREE_REACH)
+ *  11: buildings as a few boxes that do not overlap, not the rectangle around each (footprints.ts)
  */
-export const BUILDER_VERSION = 10;
+export const BUILDER_VERSION = 11;
 export const BUILDER_ID = `geodata build-place ${BUILDER_VERSION}`;
 
 /** Extracts the trailing integer version from a manifest's `builder` string (0 if unknown). */

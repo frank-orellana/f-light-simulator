@@ -1,6 +1,6 @@
 // Buildings, trees and water for a place, from public data:
-// - building footprints (polygons) become boxes on their footprint's smallest enclosing
-//   rectangle, with heights and roofs guessed from size and place (the data has no heights):
+// - building footprints (polygons) become boxes, a few for one that is not a rectangle
+//   (footprints.ts), with heights and roofs guessed from size and place (the data has no heights):
 //   buildings.json, the simulator's BuildingRow[];
 // - forest in a land-cover raster becomes trees on a jittered grid, kept off the buildings: trees.bin,
 //   the simulator's tree file (core treeFile.ts);
@@ -9,12 +9,13 @@
 // Moved here from the simulator's old tools/maps (see git history).
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { boxes, joinRoofs, rectangle, rise, separate, type Footprint, type Point } from './footprints.ts';
 import { fixSampler, type SceneryFix } from './sceneryFixes.ts';
 import sharp from 'sharp';
 import { EsaWorldCoverSampler } from './esaWorldCover.ts';
 import { fetchNhdWater, USGS_NHD_SOURCE_ID, type NhdPageFetcher } from './usgsNhd.ts';
 import {
-  buildingCover, encodeTreeFile, geoToLocal, localToGeo, random, TREE_SPECIES, type BuildingRow, type GeoPoint, type TreeRecord,
+  buildingCover, encodeTreeFile, geoToLocal, localToGeo, random, TREE_SPECIES, type BuildingKind, type BuildingRow, type GeoPoint, type TreeRecord,
 } from './simCore.ts';
 import { cached } from './tiles.ts';
 
@@ -60,55 +61,9 @@ export const FEATURE_FILES = { buildings: 'buildings.json', trees: 'trees.bin', 
 
 // --- Buildings -------------------------------------------------------------------------
 
-type Point = [number, number];
-
-/** Convex hull (monotone chain), counter-clockwise. */
-function hull(points: Point[]): Point[] {
-  const p = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-  const cross = (o: Point, a: Point, b: Point) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
-  const half = (list: Point[]) => {
-    const out: Point[] = [];
-    for (const q of list) {
-      while (out.length >= 2 && cross(out[out.length - 2], out[out.length - 1], q) <= 0) out.pop();
-      out.push(q);
-    }
-    out.pop();
-    return out;
-  };
-  return [...half(p), ...half([...p].reverse())];
-}
-
-/** The smallest rectangle around the points: one of its sides lies on a hull edge. */
-function rectangle(points: Point[]) {
-  const h = hull(points);
-  let best = { area: Infinity, x: 0, z: 0, width: 0, length: 0, heading: 0 };
-  for (let i = 0; i < h.length; i++) {
-    const [ax, az] = h[i], [bx, bz] = h[(i + 1) % h.length];
-    const angle = Math.atan2(bx - ax, bz - az); // edge direction as a heading (from +z towards +x)
-    const sin = Math.sin(angle), cos = Math.cos(angle);
-    let minA = Infinity, maxA = -Infinity, minC = Infinity, maxC = -Infinity;
-    for (const [x, z] of h) {
-      const along = x * sin + z * cos, across = x * cos - z * sin;
-      minA = Math.min(minA, along); maxA = Math.max(maxA, along);
-      minC = Math.min(minC, across); maxC = Math.max(maxC, across);
-    }
-    const area = (maxA - minA) * (maxC - minC);
-    if (area < best.area) {
-      const a = (minA + maxA) / 2, c = (minC + maxC) / 2;
-      best = { area, x: a * sin + c * cos, z: a * cos - c * sin, length: maxA - minA, width: maxC - minC, heading: angle };
-    }
-  }
-  // Length along the longer side, which is where a pitched roof's ridge runs.
-  if (best.width > best.length) {
-    best = { ...best, width: best.length, length: best.width, heading: best.heading + Math.PI / 2 };
-  }
-  best.heading = ((best.heading % Math.PI) + Math.PI) % Math.PI; // a box looks the same turned half round
-  return best;
-}
-
 /** Height and roof from what a building probably is, varied by a seed per building. */
-function shape(area: number, width: number, airport: boolean, rand: () => number) {
-  const pitched = (eave: number, slope: number) => ({ eave, ridge: eave + width / 2 * slope });
+function shape(area: number, airport: boolean, rand: () => number) {
+  const pitched = (eave: number, slope: number) => ({ eave, roof: { slope, highest: Infinity } });
   if (airport) {
     if (area > 300) return { kind: 'hangar' as const, ...pitched(5.5 + rand() * 2, 0.22) };
     return { kind: 'building' as const, ...pitched(3.5 + rand(), 0.5) };
@@ -117,17 +72,19 @@ function shape(area: number, width: number, airport: boolean, rand: () => number
   if (area < 350) return { kind: 'house' as const, ...pitched(rand() < 0.5 ? 3.2 : 5.8, 0.55 + rand() * 0.25) };
   if (area < 1500) {
     return rand() < 0.5
-      ? { kind: 'building' as const, eave: 6 + rand() * 3, ridge: 0 }
+      ? { kind: 'building' as const, eave: 6 + rand() * 3 }
       : { kind: 'building' as const, ...pitched(5 + rand() * 2, 0.3) };
   }
-  return { kind: 'building' as const, eave: 8 + rand() * 6, ridge: 0 }; // apartments, shops: flat
+  return { kind: 'building' as const, eave: 8 + rand() * 6 }; // apartments, shops: flat
 }
+
+const round = (v: number, places = 1) => Number(v.toFixed(places));
 
 async function buildings(ctx: FeatureContext, s: FeatureRecipe) {
   const { origin } = ctx;
-  const hidden = fixSampler(ctx.fixes ?? [], 'noBuildings', 'hideOne');
+  const hidden = fixSampler(ctx.fixes ?? [], 'noBuildings', 'hideOne'), hiddenOne = fixSampler(ctx.fixes ?? [], 'hideOne');
   const seen = new Set<number>();
-  const rows: BuildingRow[] = [];
+  const found: (Footprint & { kind: BuildingKind })[] = [];
   const CELL = 500;
   for (let cz = -s.buildingReach; cz < s.buildingReach; cz += CELL) {
     for (let cx = -s.buildingReach; cx < s.buildingReach; cx += CELL) {
@@ -148,20 +105,29 @@ async function buildings(ctx: FeatureContext, s: FeatureRecipe) {
           const r = rectangle(points);
           if (r.width < 2 || r.length < 2) continue;
           if (Math.max(Math.abs(r.x), Math.abs(r.z)) > s.buildingReach) continue;
-          const b = shape(r.area, r.width, s.airport(r.x, r.z), random(id));
-          const round = (v: number, places = 1) => Number(v.toFixed(places));
           if (hidden(round(r.x), round(r.z))) continue;
-          rows.push([round(r.x), round(r.z), round(r.width), round(r.length), round(r.heading, 3),
-            round(b.eave), round(b.ridge), b.kind]);
+          const { kind, ...height } = shape(r.width * r.length, s.airport(r.x, r.z), random(id));
+          found.push({ kind, measured: false, parts: boxes(points).map((box) => ({ ...box, ...height })) });
         }
         if (!json.properties?.exceededTransferLimit && (json.features?.length ?? 0) < 2000) break;
       }
     }
   }
+  separate(found);
+  const rows = found.flatMap((b) => {
+    joinRoofs(b);
+    const own = b.parts.map((p, i): BuildingRow => {
+      const row = [round(p.x), round(p.z), round(p.width), round(p.length), round(p.heading, 3),
+        round(p.eave), p.roof ? round(p.eave + rise(p)) : 0, b.kind] as const;
+      return i ? [...row, 1] : [...row];
+    });
+    return own.some(([x, z]) => hiddenOne(x, z)) ? [] : own; // one part picked is the whole building
+  });
   mkdirSync(ctx.outDir, { recursive: true });
   writeFileSync(join(ctx.outDir, FEATURE_FILES.buildings), `[\n${rows.map((r) => JSON.stringify(r)).join(',\n')}\n]\n`);
-  const counts = rows.reduce<Record<string, number>>((c, r) => ({ ...c, [r[7]]: (c[r[7]] ?? 0) + 1 }), {});
-  console.log(`${ctx.slug}: ${rows.length} buildings`, counts);
+  const counts: Record<string, number> = {};
+  for (const r of rows) if (!r[8]) counts[r[7]] = (counts[r[7]] ?? 0) + 1;
+  console.log(`${ctx.slug}: ${rows.filter((r) => !r[8]).length} buildings in ${rows.length} boxes`, counts);
   return rows;
 }
 

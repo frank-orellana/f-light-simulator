@@ -1,8 +1,8 @@
 // Shared Web Mercator z14 world building tiles (places/tiles/buildings/14/x/y.bin).
 //
-// Format FLWB v1 (little-endian):
+// Format FLWB v2 (little-endian):
 //   0..3   ASCII "FLWB"
-//   4..5   uint16 version (1)
+//   4..5   uint16 version (2)
 //   6..7   uint16 building count (N)
 //   8..    N records of 14 bytes (7 x uint16):
 //            u16      uint16  normalized easting inside the tile  [0..65535] -> [0..1]
@@ -12,7 +12,8 @@
 //            h16      uint16  heading in [0..pi) scaled to [0..65535]
 //            eave16   uint16  eave height in decimetres (m * 10)
 //            packed16 uint16  bits 0..1 = kind (0 house, 1 building, 2 hangar),
-//                             bits 2..15 = ridge height in decimetres (0 = flat roof)
+//                             bit 2 = another part of the building before it,
+//                             bits 3..15 = ridge height in decimetres (0 = flat roof)
 import type { BuildingKind } from './buildings.ts';
 import { worldTreeTilesAround } from './worldTrees.ts';
 
@@ -20,7 +21,7 @@ import { worldTreeTilesAround } from './worldTrees.ts';
 export const WORLD_BUILDING_ZOOM = 14;
 
 const MAGIC = 0x42574c46; // "FLWB" in little-endian
-const VERSION = 1;
+const VERSION = 2;
 const HEADER_BYTES = 8;
 const RECORD_BYTES = 14;
 
@@ -42,11 +43,13 @@ export interface WorldBuilding {
   /** Roof ridge height above ground, m (0 = flat roof). */
   ridge: number;
   kind: BuildingKind;
+  /** Another part of the building before it (an L's second wing): drawn in its colours. */
+  joined?: boolean;
 }
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
-/** Encodes a list of tile-local buildings into a compact FLWB v1 binary buffer. */
+/** Encodes a list of tile-local buildings into a compact FLWB v2 binary buffer. */
 export function encodeWorldBuildings(buildings: readonly WorldBuilding[]): Uint8Array {
   const count = Math.min(buildings.length, 65535);
   const out = new Uint8Array(HEADER_BYTES + count * RECORD_BYTES);
@@ -59,20 +62,27 @@ export function encodeWorldBuildings(buildings: readonly WorldBuilding[]): Uint8
     const b = buildings[i];
     const h = ((b.heading % Math.PI) + Math.PI) % Math.PI;
     const kindCode = Math.max(0, KINDS.indexOf(b.kind)) & 3;
-    const ridgeDm = clamp(Math.round(b.ridge * 10), 0, 16383);
+    const ridgeDm = clamp(Math.round(b.ridge * 10), 0, 8191);
     view.setUint16(off, Math.round(clamp(b.u, 0, 1) * 65535), true);
     view.setUint16(off + 2, Math.round(clamp(b.v, 0, 1) * 65535), true);
     view.setUint16(off + 4, clamp(Math.round(b.width * 10), 1, 65535), true);
     view.setUint16(off + 6, clamp(Math.round(b.length * 10), 1, 65535), true);
     view.setUint16(off + 8, Math.round((h / Math.PI) * 65535), true);
     view.setUint16(off + 10, clamp(Math.round(b.eave * 10), 1, 65535), true);
-    view.setUint16(off + 12, kindCode | (ridgeDm << 2), true);
+    view.setUint16(off + 12, kindCode | (b.joined ? 4 : 0) | (ridgeDm << 3), true);
     off += RECORD_BYTES;
   }
   return out;
 }
 
-/** Decodes an FLWB v1 binary buffer into tile-local buildings. */
+/** Whether a file is in the format of today: geodata bakes the tiles in its cache that are not again. */
+export const isWorldBuildings = (bytes: Uint8Array): boolean => {
+  if (bytes.byteLength < HEADER_BYTES) return false;
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  return view.getUint32(0, true) === MAGIC && view.getUint16(4, true) === VERSION;
+};
+
+/** Decodes an FLWB v2 binary buffer into tile-local buildings. */
 export function decodeWorldBuildings(buffer: ArrayBuffer | Uint8Array): WorldBuilding[] {
   const bytes = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
   if (bytes.byteLength < HEADER_BYTES) throw new Error('FLWB: buffer too short');
@@ -93,8 +103,9 @@ export function decodeWorldBuildings(buffer: ArrayBuffer | Uint8Array): WorldBui
       length: view.getUint16(off + 6, true) / 10,
       heading: (view.getUint16(off + 8, true) / 65535) * Math.PI,
       eave: view.getUint16(off + 10, true) / 10,
-      ridge: (packed >>> 2) / 10,
+      ridge: (packed >>> 3) / 10,
       kind: KINDS[packed & 3] ?? 'building',
+      ...(packed & 4 ? { joined: true } : {}),
     };
     off += RECORD_BYTES;
   }

@@ -140,6 +140,8 @@ export interface Structure {
   surface: SurfaceKind;
   /** Hangars: the side with the door, along local x (-1 or 1). */
   door?: number;
+  /** Another part of the building before it in the list: its colours, and taken away with it. */
+  joined?: boolean;
   /** Runways: designations and displaced thresholds for procedural markings. */
   runway?: RunwayOverlayMeta;
   /**

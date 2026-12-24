@@ -15,7 +15,7 @@ export {
   encodeWorldTrees, treesClearOf, WORLD_TREE_ZOOM, worldTreeTilesAround, type TreeClearings, type WorldTree,
 } from '../../../../../packages/core/src/worldTrees.ts';
 export {
-  encodeWorldBuildings, WORLD_BUILDING_ZOOM, worldBuildingTilesAround, type WorldBuilding,
+  encodeWorldBuildings, isWorldBuildings, WORLD_BUILDING_ZOOM, worldBuildingTilesAround, type WorldBuilding,
 } from '../../../../../packages/core/src/worldBuildings.ts';
 export {
   decodeWorldAeroways, defaultTaxiwayWidth, encodeWorldAeroways, WORLD_AEROWAY_ZOOM, worldAerowayTilesAround,

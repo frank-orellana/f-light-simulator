@@ -1,5 +1,5 @@
 // Global buildings streamed on the shared Web Mercator z14 grid (core worldBuildings.ts, baked
-// on demand by geodata -> tiles/buildings/14/x/y.bin in FLWB v1 format).
+// on demand by geodata -> tiles/buildings/14/x/y.bin in FLWB v2 format).
 //
 // Each z14 tile (~1.8 km square) is drawn with at most 4 thin-instanced meshes (open-topped walls,
 // flat roofs, pitched roof slopes, gable ends) positioned at the tile's centre (float32-safe under
@@ -104,9 +104,15 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
 
     const houses = new Houses(cx, cz);
     let any = false;
+    let n = 0, area = 0; // the building's number, which its colours go by, and the ground all its parts cover
     for (let i = 0; i < entry.buildings.length; i++) {
       const b = entry.buildings[i];
-      if (minArea > 0 && b.width * b.length < minArea) continue;
+      if (!b.joined) {
+        n = i;
+        area = b.width * b.length;
+        for (let j = i + 1; entry.buildings[j]?.joined; j++) area += entry.buildings[j].width * entry.buildings[j].length;
+      }
+      if (area < minArea) continue;
       const x = r.x0 + b.u * width;
       const z = r.z0 + b.v * depth;
       // Skip buildings already provided by the POI's own buildings.json or overlapping paving.
@@ -115,9 +121,9 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
 
       const ground = heightAt(map, x, z);
       const wallCol = b.kind === 'house'
-        ? WALLS[Math.floor(pick(seedBase + i) * WALLS.length)]
-        : COMMERCIAL[Math.floor(pick(seedBase + i) * COMMERCIAL.length)];
-      const roofCol = ROOFS[Math.floor(pick(seedBase + i + 0.5) * ROOFS.length)];
+        ? WALLS[Math.floor(pick(seedBase + n) * WALLS.length)]
+        : COMMERCIAL[Math.floor(pick(seedBase + n) * COMMERCIAL.length)];
+      const roofCol = ROOFS[Math.floor(pick(seedBase + n + 0.5) * ROOFS.length)];
 
       const pitched = b.ridge > b.eave + 0.2;
       houses.add({
