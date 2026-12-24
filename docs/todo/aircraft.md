@@ -61,8 +61,7 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
           - [x] 8. Content: `rc-plane-controller` as the screenplay, en and es (played through in a test).
           - [P] 9. The other four tracks (built 2026-12-23): played through in tests and pictures, untried by Frank.
       - [P] Phase 6: in-world WebXR board (`render/xrPanels.ts`): the step, the cue, the result
-        and its choices, Restart step and Skip; untried on a headset. Still to do: the
-        achievement banner.
+        and its choices, Restart step and Skip, the achievement over the result; untried on a headset.
       - [ ] Live playtest tuning on the 4 newer tracks.
       - [ ] *(optional)* Leaderboards.
 - [P] Race mode: gates against the clock, one-way or circuits with laps (see [RACING.md](../RACING.md)).

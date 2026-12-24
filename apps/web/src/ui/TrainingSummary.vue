@@ -4,6 +4,7 @@ import type { AchievementSpec } from '@f-light/core/achievements';
 import type { TutorialProgress } from '@f-light/core/progress';
 import type { TrainingSnapshot } from '@f-light/core/training';
 import { t } from '../i18n';
+import { achievementLabel } from './achievementLabel';
 
 const props = defineProps<{
   snapshot: TrainingSnapshot;
@@ -41,16 +42,6 @@ const formatTime = (sec: number) => {
 
 const scoreLabel = (key: string) =>
   t.training.scoreLabels[key as keyof typeof t.training.scoreLabels] ?? key;
-
-const achievementLabel = (a: AchievementSpec) => {
-  if (a.kind === 'track' && a.trackId) {
-    return t.training.trackUnlocked(t.tutorialTracks[a.trackId]);
-  }
-  if (a.tutorialId) {
-    return t.tutorials[a.tutorialId as keyof typeof t.tutorials]?.name ?? a.id;
-  }
-  return a.id;
-};
 </script>
 
 <template>

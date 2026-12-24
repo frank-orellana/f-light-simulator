@@ -82,6 +82,7 @@ import { clearPlaceCache, loadPlaceCatalog, resolveMap, type ResolvedPlaceEntry 
 import type { PreviewStats } from './dev/PoiPreviewHud.vue';
 import { i18n, setLanguage, signedDegrees, t } from './i18n';
 import ControllerDialog from './ui/ControllerDialog.vue';
+import { achievementLabel } from './ui/achievementLabel';
 import { browserAdvice } from './ui/browserAdvice';
 import { correctedSticks } from '@f-light/core/controllers/defaults';
 import { mappingInMode } from '@f-light/core/profile';
@@ -455,6 +456,13 @@ function vrDroneOsd() {
   return vrDroneFrames(t.aircraft[id as keyof typeof t.aircraft]?.name);
 }
 /** A lesson's card on its board: its step as TrainingHud.vue shows it, or its result. */
+/** What the lesson just finished unlocked, shown for a moment over its result. */
+const VR_NEWS_MS = 7000;
+let unlockedAt = 0;
+function vrNews(): VrLine | undefined {
+  if (!trainingUnlocked.value.length || performance.now() - unlockedAt > VR_NEWS_MS) return undefined;
+  return { text: `${t.training.achievementUnlocked}: ${trainingUnlocked.value.map(achievementLabel).join(' · ')}`, tone: 'ok' };
+}
 function vrLesson(): VrCard | undefined {
   const s = trainingSnapshot.value;
   if (!s) return undefined;
@@ -710,6 +718,7 @@ function stepVrPanels(input: Controls) {
     // Paused, the menu is what is read: the lesson's card, following the head, would cross it.
     card: paused ? undefined : card,
     fade: trainingSnapshot.value?.fade,
+    news: paused ? undefined : vrNews(),
     radio: open ? undefined : vrRadio(),
     menu: open ? {
       title: paused ? t.vrMenu.title : card!.head.text,
@@ -944,6 +953,7 @@ function startTraining(choice: FlightChoice): boolean {
         });
         profile.value.progress = res.progress;
         trainingUnlocked.value = res.unlocked;
+        unlockedAt = performance.now();
         save();
         syncAchievements(profile.value.progress, localGameAccount).then(({ progress, pushed, pulled }) => {
           if (pushed.length || pulled.length) {

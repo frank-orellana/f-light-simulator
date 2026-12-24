@@ -777,7 +777,7 @@ Ship in small, reviewable vertical slices (one commit per concern):
      `TrainingSnapshot` (through `ui/trainingCopy.ts`, the flat card's words), on the
      headset's seat left of the readouts, low and turned to the eyes: beside the pilot in
      Ground, in the cockpit in Cockpit and FPV. The result card's choices are the VR menu
-     (stick and trigger). Still to do: the achievement banner, try it on a headset.
+     (stick and trigger); an achievement on the big message's board over the result. Still to do: try it on a headset.
    - Suppress flat HTML training overlays when an XR session is active; bind controller
      actions for Retry and Next lesson; disable auto-zoom and Chase view in XR.
    - Profile frame rate on Quest 3 (target 72–90 fps stereo) and confirm zero `DynamicTexture`

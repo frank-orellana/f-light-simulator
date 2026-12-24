@@ -101,6 +101,8 @@ export interface VrPanelsFrame {
   guide?: VrCard;
   /** Shown while the flight is paused. */
   menu?: VrMenu;
+  /** Good news (an achievement): the big message's board, above the menu, while it is given. */
+  news?: VrLine;
   /** The RC pilot's transmitter (the Ground view, the radio switched on in the OSD). */
   radio?: VrRadio;
   /** 0..1: how dark the view is (a lesson's scene change, TrainingSnapshot.fade), boards and all. */
@@ -759,7 +761,7 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
         drone.texture.update();
       }
       const by = hold(focus, dt);
-      stepBanner(open ? undefined : frame.card?.banner, head, facing, scale, dt, by);
+      stepBanner(frame.news ?? (open ? undefined : frame.card?.banner), head, facing, scale, dt, frame.news ? undefined : by);
       const small = !!frame.card?.banner;
       const coached = !!frame.card && (!small || !!frame.card.remotes);
       if (coached) cardAt.scaling.setAll(small ? CARD_SMALL : 1);
