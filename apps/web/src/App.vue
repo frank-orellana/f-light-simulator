@@ -54,7 +54,7 @@ import { loadGhost, saveGhost } from './platform/ghostStore';
 import { localGameAccount } from './platform/gameAccount';
 import { useGamepad } from './input/gamepad';
 import { buzz, type Buzz } from './input/haptics';
-import { createKeyboard } from './input/keyboard';
+import { createKeyboard, FLAP_NOTCHES } from './input/keyboard';
 import { createMouse } from './input/mouse';
 import Checklist from './ui/Checklist.vue';
 import { createInputs } from './input/sources';
@@ -1419,6 +1419,13 @@ function setSwitch(name: KeySwitch, value: number) {
   keyboard.setSwitch(name, value);
   padSource.setSwitch(name, value);
 }
+/** The flaps a notch up or down from where they are, whatever put them there: one lever for the keys, the
+ *  screen's buttons and a controller's. */
+function stepFlaps(step: 1 | -1) {
+  const notch = Math.max(0, Math.min(FLAP_NOTCHES, Math.round((controls.aux?.flaps ?? 0) * FLAP_NOTCHES) + step));
+  keyboard.setFlaps(notch);
+  padSource.setSwitch('flaps', notch);
+}
 /** New free flights and manual restarts only. Resume and airborne swaps keep their state. */
 function prepareGroundStart() {
   startNumber.value++;
@@ -1928,6 +1935,8 @@ function onKey(code: string) {
   if (code === keys.flightMode && !trainingSnapshot.value && !inRace.value) cycleAssist();
   if (code === keys.reset) reset();
   if (code === keys.view) view.value = nextView(view.value, flownViews.value);
+  if (code === keys.flapsDown) stepFlaps(1);
+  if (code === keys.flapsUp) stepFlaps(-1);
   if (code === keys.fastForward) nextSpeed();
   if (code === keys.resetView) recentreView();
   if (code === keys.outsideView) toggleOutside();
@@ -1936,10 +1945,10 @@ function onKey(code: string) {
 
 const sound = createSound();
 // Menus: a soft tick when a button is pressed (touch, mouse, or a controller's A), but not the
-// flaps buttons by the on-screen sticks, which are flying.
+// flaps buttons, which are flying.
 const onUiClick = (e: MouseEvent) => {
   const target = e.target instanceof Element ? e.target : null;
-  if (target?.closest('button') && !target.closest('.sticks')) sound.play('tick', profile.value.soundVolume);
+  if (target?.closest('button') && !target.closest('.flaps-lever')) sound.play('tick', profile.value.soundVolume);
 };
 addEventListener('click', onUiClick, { capture: true });
 const speedCheck = import.meta.env.DEV ? createSpeedCheck() : undefined;
@@ -2635,6 +2644,8 @@ onErrorCaptured((_err, instance) => {
     :hide-crash="inLesson || inMission" :race-crash="raceCrash" :lesson="inLesson"
     :leaving="leavingLayout" :race="inRace && !raceDone ? raceNow : undefined" :race-pb="racePb?.bestLap"
     :stick-mode="profile.stickMode"
+    :flaps-lever="touchable && flownFlaps && !lessonMinimal"
+    @flaps="stepFlaps"
     @move="moveOsdItem" @scale="scaleOsdItem" @reset="resetOsdLayout" @done="finishLayout"
     @category="layoutPick = $event"
     @exit="exitLayout" @discard="discardLayout" @keep="leavingLayout = false"
@@ -2730,9 +2741,7 @@ onErrorCaptured((_err, instance) => {
     v-if="showSticks" :mode="profile.stickMode" :touchable="touchable"
     :hints="trainingStickHints" :speed-state="trainingSnapshot?.speedState ?? null"
     :steer-cue="steerCue" :keyed="trainingInputKind === 'keyboard'"
-    :flaps="flownFlaps && !lessonMinimal ? touch.flaps.notch : undefined"
     @move="(side, x, y) => (touch.sticks[side] = { x, y })"
-    @flaps="touch.stepFlaps"
   /></Live>
 </template>
 
@@ -2749,7 +2758,7 @@ canvas { width: 100%; height: 100%; display: block; touch-action: none; }
   min-height: 32px; padding: 0 14px; font: inherit; color: #eef3f7; background: #17222e;
   border: 1px solid #6fd0ff; border-radius: 8px; cursor: pointer;
 }
-/* In flight with the on-screen sticks: at the top, clear of them and the flaps between them. */
+/* In flight with the on-screen sticks: at the top, clear of them. */
 .calibrate-prompt.top { bottom: auto; top: calc(64px + env(safe-area-inset-top)); }
 /* A hint, not a question: smaller. */
 .calibrate-prompt.small { padding: 6px 10px; font-size: 13px; gap: 6px 10px; }

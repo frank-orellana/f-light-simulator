@@ -1,4 +1,4 @@
-import { onScopeDispose, ref, watch, type Ref } from 'vue';
+import { computed, onScopeDispose, ref, watch, type Ref } from 'vue';
 import type { AircraftCategory } from '@f-light/core/aircraft';
 import { osdLayoutOf, type Orientation, type OsdPlacement, type OsdSettings, type PlacedOsdItem } from '@f-light/core/settings';
 
@@ -58,12 +58,21 @@ export const placementStyle = ({ x, y }: OsdPlacement, scale = 1) => ({
 
 /** The window's shape, not the device's: a narrow desktop window counts as portrait. */
 export function useOrientation() {
-  const query = matchMedia('(orientation: portrait)');
-  const orientation = ref<Orientation>(query.matches ? 'portrait' : 'landscape');
-  const update = () => { orientation.value = query.matches ? 'portrait' : 'landscape'; };
+  const portrait = useMedia('(orientation: portrait)');
+  return computed<Orientation>(() => (portrait.value ? 'portrait' : 'landscape'));
+}
+
+/** A phone's screen, where the sticks, a lesson's card and the flight data fill the left side. */
+export const useCompact = () => useMedia('((orientation: portrait) and (max-width: 500px)) or ((orientation: landscape) and (max-height: 500px))');
+/** Where the flaps' buttons go there: on the free right edge, above the right stick. */
+export const COMPACT_FLAPS: Record<Orientation, OsdPlacement> = { landscape: { x: 1, y: 0.12 }, portrait: { x: 1, y: 0.56 } };
+
+function useMedia(media: string) {
+  const query = matchMedia(media), matches = ref(query.matches);
+  const update = () => { matches.value = query.matches; };
   query.addEventListener('change', update);
   onScopeDispose(() => query.removeEventListener('change', update));
-  return orientation;
+  return matches;
 }
 
 const ROTATED_KEY = 'f-light.rotated';

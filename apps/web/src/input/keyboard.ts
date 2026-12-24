@@ -21,7 +21,7 @@ export function createKeyboard(
   const keys = new Set<string>();
   const ramp = new DigitalSticks();
   let throttle = 0;
-  let flaps = 0; // in notches: a key press moves the lever one
+  let flaps = 0; // in notches: the game moves the lever one for a key press or a button on the screen
   // Switches flipped by a key (arm, turtle…): unset until their key is first pressed.
   let switches: Partial<Record<KeySwitch, number>> = {};
   const handle = (e: KeyboardEvent) => {
@@ -30,8 +30,6 @@ export function createKeyboard(
     if (e.code.startsWith('Arrow')) e.preventDefault();
     if (!e.repeat) {
       const k = bindings();
-      if (e.code === k.flapsDown) flaps = Math.min(FLAP_NOTCHES, flaps + 1);
-      if (e.code === k.flapsUp) flaps = Math.max(0, flaps - 1);
       for (const name of KEY_SWITCHES) if (e.code === k[name]) setSwitch(name, 1 - (switches[name] ?? 0));
       onPress(e.code);
     }
@@ -63,6 +61,7 @@ export function createKeyboard(
   }
   const source = {
     setSwitch,
+    setFlaps(notch: number) { flaps = notch; },
     read(dt: number): Controls {
       const k = bindings();
       const r = rates();
@@ -81,6 +80,6 @@ export function createKeyboard(
       window.removeEventListener('keyup', handle);
       window.removeEventListener('blur', clear);
     },
-  } satisfies InputSource & { setSwitch: typeof setSwitch };
+  } satisfies InputSource & { setSwitch: typeof setSwitch; setFlaps(notch: number): void };
   return source;
 }

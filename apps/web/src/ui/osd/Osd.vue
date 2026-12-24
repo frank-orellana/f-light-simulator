@@ -10,11 +10,12 @@ import Dropdown from '../Dropdown.vue';
 import { status } from '../live';
 import Live from '../Live.vue';
 import type { AssistLevel } from '@f-light/core/assist';
-import { RACE_LIFT, placementAt, placementOf, placementStyle, useCanRotate, useOrientation } from './layout';
+import { COMPACT_FLAPS, RACE_LIFT, placementAt, placementOf, placementStyle, useCanRotate, useCompact, useOrientation } from './layout';
 import OsdRace from './OsdRace.vue';
 import type { RaceSnapshot } from '@f-light/core/race/runner';
 import type { StickMode } from '@f-light/core/input';
 import OsdAttitude from './OsdAttitude.vue';
+import FlapsLever from './FlapsLever.vue';
 import OsdControls from './OsdControls.vue';
 import OsdDrone from './OsdDrone.vue';
 import OsdFlightData from './OsdFlightData.vue';
@@ -43,6 +44,8 @@ const props = defineProps<{
   race?: () => RaceSnapshot | null; racePb?: number;
   /** The pilot's transmitter mode, for the radio screen's gimbals. */
   stickMode?: StickMode;
+  /** Buttons for the flaps: the player flies with the screen's sticks. */
+  flapsLever?: boolean;
 }>();
 const emit = defineEmits<{
   move: [orientation: Orientation, item: PlacedOsdItem, placement: OsdPlacement];
@@ -54,6 +57,7 @@ const emit = defineEmits<{
   exit: [];
   discard: [];
   keep: [];
+  flaps: [step: 1 | -1];
 }>();
 
 const ELEMENTS: Record<PlacedOsdItem, Component> = {
@@ -71,6 +75,7 @@ const SAMPLE_RACE: RaceSnapshot = {
 const extra = (item: PlacedOsdItem) => (item === 'race' ? { snapshot: props.race?.() ?? SAMPLE_RACE, pb: props.racePb }
   : item === 'controls' ? { yoke: !!spec.value?.flight?.look.cockpit.cabin }
   : item === 'droneOsd' ? { scale: scaleOf(item), name: t.aircraft[props.aircraft as keyof typeof t.aircraft]?.name }
+  : item === 'flightData' ? { lever: props.flapsLever && !props.editing && !compact.value, noFlaps: props.flapsLever && !props.editing, onFlaps: (step: 1 | -1) => emit('flaps', step) }
   : item === 'radioScreen' ? { telemetry: category.value === 'airplane', units: props.osd.units, stickMode: props.stickMode } : {});
 /** Elements that belong to some views only; shown in every view while editing, to place them. */
 // In the ground view the pilot stands at the start: no arrow needed.
@@ -83,6 +88,8 @@ const shown = (item: OsdItem) => on(item) && osdItemFor(item, category.value) &&
 
 const orientation = useOrientation();
 const canRotate = useCanRotate(orientation);
+const compact = useCompact();
+const flapsStyle = computed(() => (compact.value ? { ...itemStyle('flightData'), ...placementStyle(COMPACT_FLAPS[orientation.value]) } : itemStyle('flightData')));
 
 /** Anything that can be dragged: an element, or the editor's own toolbar. */
 /**
@@ -170,6 +177,10 @@ function drop() {
         <Live><component :is="ELEMENTS[item]" :osd="osd" v-bind="extra(item)" /></Live>
       </div>
     </template>
+    <!-- No room in the flight data (a phone), or it is hidden (a lesson, the player's choice): the flaps' buttons on their own. -->
+    <div v-if="flapsLever && !editing && (compact || !shown('flightData'))" class="item flightData" :style="flapsStyle">
+      <FlapsLever @step="emit('flaps', $event)" />
+    </div>
     <div v-if="status.crashed && !editing && !hideCrash" class="crash" role="alert">
       {{ raceCrash ? t.crashedRace[raceCrash](status.resetIn, status.inWater) : t.crashed(status.resetIn, status.inWater) }}
     </div>
