@@ -28,6 +28,10 @@ const DEG = Math.PI / 180;
 const AHEAD: Look = lookAhead();
 /** The chase view's width at the airplane, in wingspans: the wings and a fifth more. */
 const CHASE_WIDTH = 1.2;
+/** The same behind a drone or a helicopter: room round it to see where it goes. */
+const CHASE_WIDTH_ROTOR = 3;
+/** Behind those the camera trails with speed, at most this much of its distance. */
+const CHASE_TRAIL = 0.4;
 /** Radians per second the chase camera circles a crashed aircraft (a turn in about 12 s). */
 const CRASH_ORBIT = 0.5;
 /** A full-size cockpit's inner width, m: the size a person sits in. */
@@ -136,20 +140,23 @@ export function createCameraRig(
   /**
    * How far behind an airplane the chase camera sits: the wings and a fifth more across the
    * screen at the view's own field of view (the player's change widens it), in landscape or
-   * portrait, never closer than 1.3 lengths, so the tail does not fill the view. Drones and
-   * helicopters keep their own distance.
+   * portrait, never closer than 1.3 lengths, so the tail does not fill the view. A drone or
+   * a helicopter, of any size, takes a third of the width, more in portrait.
    */
   function chaseDistance(look: AirplaneLook) {
-    if (look.quad || look.heli) return look.chase.distance;
-    const halfWidth = Math.tan(fieldOfView(look, 'chase', 0) / 2) * camera.getEngine().getAspectRatio(camera);
-    return Math.max((CHASE_WIDTH * look.span) / (2 * halfWidth), 1.3 * look.length);
+    const rotor = look.quad || look.heli, aspect = camera.getEngine().getAspectRatio(camera);
+    const halfWidth = Math.tan(fieldOfView(look, 'chase', 0) / 2) * (rotor ? Math.max(1, aspect) : aspect);
+    const spans = rotor ? CHASE_WIDTH_ROTOR : CHASE_WIDTH;
+    return Math.max((spans * look.span) / (2 * halfWidth), 1.3 * look.length);
   }
 
   // Chase camera: smoothed, follows the heading only, so pitch and roll show on the model.
-  // Behind an airplane its offset is what glides, so it swings round in turns but does not
-  // fall behind with speed; behind drones and helicopters the spot glides, and it trails.
+  // Its offset is what glides, so it swings round in turns but does not fall behind with
+  // speed; behind drones and helicopters it trails a little, so moving off and stopping show.
   const chaseOffset = new Vector3();
   const chaseAt = new Vector3();
+  /** Where a spot gliding after the aircraft would be, from it; and the aircraft a frame ago. */
+  const trail = new Vector3(), trailed = new Vector3(), planeWas = new Vector3();
   const heading = new Vector3(0, 0, 1);
   let chasing = false;
   function chase(dt: number, look: AirplaneLook, crashed: boolean, turn: Look) {
@@ -172,19 +179,28 @@ export function createCameraRig(
     const up = Math.cos(turn.pitch);
     const goal = side.scale(-distance * up);
     goal.y = look.chase.height * scale + distance * Math.sin(turn.pitch);
-    const airplane = !look.quad && !look.heli;
-    if (chasing && !airplane) chaseAt.subtractToRef(plane.position, chaseOffset);
     // Snap after a reset or a view change, glide otherwise.
-    if (!chasing || chaseOffset.subtract(goal).length() > 30) chaseOffset.copyFrom(goal);
-    else {
-      Vector3.LerpToRef(chaseOffset, goal, 1 - Math.exp(-5 * dt), chaseOffset);
+    trail.addInPlace(planeWas).subtractInPlace(plane.position);
+    planeWas.copyFrom(plane.position);
+    if (!chasing || trail.length() > 30) {
+      chaseOffset.copyFrom(goal);
+      trail.setAll(0);
+    } else {
+      const ease = 1 - Math.exp(-5 * dt);
+      Vector3.LerpToRef(chaseOffset, goal, ease, chaseOffset);
+      trail.scaleInPlace(1 - ease);
       // Round the aircraft, not across: a turn does not bring it nearer.
       const across = Math.hypot(chaseOffset.x, chaseOffset.z);
       const round = distance * up;
-      if (airplane && across > 0.01) { chaseOffset.x *= round / across; chaseOffset.z *= round / across; }
+      if (across > 0.01) { chaseOffset.x *= round / across; chaseOffset.z *= round / across; }
     }
     plane.position.addToRef(chaseOffset, chaseAt);
-    chaseAt.y = Math.max(chaseAt.y, 0.3); // above the ground
+    if (look.quad || look.heli) {
+      const most = CHASE_TRAIL * distance;
+      chaseAt.addInPlace(trail.scaleToRef(most / (most + trail.length()), trailed));
+    }
+    chaseAt.y = Math.max(chaseAt.y, Math.min(0.3, look.chase.height * scale)); // above the ground
+    camera.minZ = Math.min(camera.minZ, distance / 5); // a whoop is a few centimetres away
     chasing = true;
     lookAt(chaseAt, plane.position.add(side.scale(look.length * scale * up)));
   }
