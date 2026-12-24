@@ -18,7 +18,7 @@ import Dropdown from './Dropdown.vue';
 import Live from './Live.vue';
 import { inputLabel } from './inputLabel';
 import { raw } from './live';
-import { steppable, useAuxAssign } from './useAuxAssign';
+import { plain, steppable, useAuxAssign, withOtherButton } from './useAuxAssign';
 import { useMovedInputs } from './movedInputs';
 import ControlHelp from './ControlHelp.vue';
 import type { ControllerType } from '@f-light/core/profile';
@@ -84,13 +84,6 @@ function clear(name: AuxName) {
   emit('bind', name, undefined);
 }
 
-/** A switch's binding without the ways it is used, to set one of them. */
-function plain(b: Binding): Binding {
-  const { step: _s, opposite: _o, each: _e, none: _n, positions: _p, ...rest } = b;
-  return rest;
-}
-const button = (b: Binding): Binding => ({ channel: b.channel, rest: b.rest, min: b.min, max: b.max, sign: b.sign, ...(b.hat ? { hat: b.hat } : {}) });
-
 function found(name: AuxName, b: Binding) {
   const x = extra.value;
   const now = props.mapping[name];
@@ -98,7 +91,7 @@ function found(name: AuxName, b: Binding) {
   if (x.kind !== 'each') {
     // The button that steps down, or a centred lever's other way (no stepping).
     extra.value = null;
-    emit('bind', name, { ...plain(now), ...(x.kind === 'down' ? { step: true } : {}), opposite: button(b) });
+    emit('bind', name, withOtherButton(now, b, x.kind === 'down'));
     return;
   }
   x.got.push(b.channel);

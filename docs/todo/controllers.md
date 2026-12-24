@@ -8,8 +8,6 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       - [ ] Xbox and other standard gamepads fly at once, with nothing to set up: a default setup
         from the browser's standard layout (docs/CONTROLLERS.md, "Type template").
       - [ ] Power nudged by a stick that springs back: up adds, down takes away, let go it stays.
-      - [ ] Flaps and other switches on two sides of a d-pad in the guided calibration's extra
-        actions (the controls list does it, under Edit).
       - [ ] The controller setup tested with a pretend gamepad: its d-pad as buttons and as a hat
         (the sticks and the guided calibration are played by `pnpm playthrough screen`).
       - [ ] Virtual controllers for tests (Frank, 2026-12-23): devices the system itself sees, so

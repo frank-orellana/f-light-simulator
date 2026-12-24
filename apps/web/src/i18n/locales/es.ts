@@ -1310,6 +1310,8 @@ export const es: Messages = {
       title: '¿Algo más?',
       text: 'Opcional. Añade las acciones que quieras en tu control. También puedes hacerlo después.',
       pressNow: 'Pulsa o mueve el control ahora…',
+      addBack: 'Añadir retroceso',
+      pressBack: 'Pulsa el botón que retrocede…',
       added: 'Añadido',
       notSet: 'Sin asignar',
       add: 'Añadir',

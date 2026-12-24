@@ -168,10 +168,20 @@ export async function guided(page: Page, note: Note) {
   await give('pitch', [0, 0, 0, 1]);
   await give('roll', [0, 0, 1, 0]);
   await give('the flight mode', REST, [5]);
-  await next.click(); // more actions: none
+  // More actions: the flaps, down on one side of the d-pad and up on the other.
+  const flaps = gc.locator('.card .line').filter({ hasText: 'Flaps' });
+  for (const [does, button] of [['Add', 13], ['Add step back', 12]] as const) {
+    await flaps.getByRole('button', { name: does, exact: true }).click();
+    await set(REST, [button]);
+    await flaps.locator('.warn').filter({ hasText: 'Got it' }).waitFor({ timeout: SLOW }).catch(() => note(`guided calibration: ${does} finds no button`));
+    await set(REST);
+    await flaps.getByRole('button', { name: 'Remove' }).waitFor({ timeout: SLOW });
+  }
+  await next.click();
   await next.click(); // save and fly
   await page.locator('.cs').waitFor({ state: 'detached' });
   if (!/"flightMode":\{/.test(await stored(page))) note('guided calibration: saved without the flight mode');
+  if (!/"flaps":\{[^}]*"channel":17[^}]*"opposite":\{[^}]*"channel":16/.test(await stored(page))) note('guided calibration: the flaps are not on the two sides of the d-pad');
   await page.reload();
   await press(page, 'Settings');
   await page.locator('.settings[role=dialog] [role=tab]').filter({ hasText: 'Controls' }).first().click();

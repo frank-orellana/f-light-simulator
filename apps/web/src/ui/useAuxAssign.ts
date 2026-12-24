@@ -14,6 +14,18 @@ import { useAutoNext } from './useCalibration';
 /** Buttons can step it a position at a time: a switch, or a lever with notches (flaps). */
 export const steppable = (name: AuxName) => auxSteps(name) > 0;
 
+/** A switch's binding without the ways it is used, to set one of them. */
+export function plain(b: Binding): Binding {
+  const { step: _s, opposite: _o, each: _e, none: _n, positions: _p, ...rest } = b;
+  return rest;
+}
+/** A control on one button with a second one for its other way: stepping it back, or pushing a
+ *  centred lever the other way (no stepping). */
+export const withOtherButton = (first: Binding, b: Binding, step: boolean): Binding => ({
+  ...plain(first), ...(step ? { step: true } : {}),
+  opposite: { channel: b.channel, rest: b.rest, min: b.min, max: b.max, sign: b.sign, ...(b.hat ? { hat: b.hat } : {}) },
+});
+
 export function useAuxAssign(
   raw: Readonly<Ref<number[]>>,
   /** Inputs taken by other controls, for the control being assigned (core inputsTaken). */

@@ -1329,6 +1329,8 @@ export const en = {
       title: 'Anything else?',
       text: 'Optional. Add the actions you want on your controller. You can do this later too.',
       pressNow: 'Press or move it now…',
+      addBack: 'Add step back',
+      pressBack: 'Press the button that steps back…',
       added: 'Added',
       notSet: 'Not set',
       add: 'Add',

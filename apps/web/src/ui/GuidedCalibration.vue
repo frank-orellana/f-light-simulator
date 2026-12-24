@@ -8,7 +8,7 @@ import type { AircraftCategory } from '@f-light/core/aircraft';
 import { assistFromSwitch } from '@f-light/core/assist';
 import { AUX_GROUPS, inputsTaken } from '@f-light/core/auxGroups';
 import {
-  AUX_CONTROLS, AUX_NAMES, auxOf, CONTROL_NAMES, copyMapping, DEFAULT_STICK_MODE, invertBinding, isCentred, isCentredAux,
+  AUX_CONTROLS, AUX_NAMES, auxOf, auxSteps as positionsOf, CONTROL_NAMES, copyMapping, DEFAULT_STICK_MODE, invertBinding, isCentred, isCentredAux,
   readCentred, readControls, readThrottle, remapMode, STICK_MODES,
   type AuxName, type Binding, type ControlName, type Controls, type Mapping, type StickMode, type SwitchSteps,
 } from '@f-light/core/input';
@@ -26,7 +26,7 @@ import Live from './Live.vue';
 import ControllerArt from './ControllerArt.vue';
 import PadDrawing from './PadDrawing.vue';
 import SetupSticks from './SetupSticks.vue';
-import { useAuxAssign } from './useAuxAssign';
+import { useAuxAssign, withOtherButton } from './useAuxAssign';
 import { AUTO_NEXT, useCalibration } from './useCalibration';
 
 const props = defineProps<{
@@ -83,8 +83,17 @@ watch(raw, calibration.update);
 /** A stick's middle: no power, or half as it is found (it can be changed in the setup later). */
 const setMiddle = (off: boolean) => { if (candidate.value) calibration.change({ ...candidate.value, fromRest: off }); };
 
-const aux = useAuxAssign(raw, (name) => inputsTaken(name, { ...sticks.value, ...auxFound.value }), () => props.axes, (name, b) => {
-  auxFound.value = { ...auxFound.value, [name]: b };
+/** The action being given a second button, which steps it back (flaps up beside flaps down). */
+const steppingBack = ref<AuxName | null>(null);
+const aux = useAuxAssign(raw, (name) => {
+  const taken = inputsTaken(name, { ...sticks.value, ...auxFound.value });
+  const own = steppingBack.value === name ? auxFound.value[name] : undefined;
+  if (own && !own.hat) taken.channels.push(own.channel);
+  return taken;
+}, () => props.axes, (name, b) => {
+  const first = steppingBack.value === name ? auxFound.value[name] : undefined;
+  steppingBack.value = null;
+  auxFound.value = { ...auxFound.value, [name]: first ? withOtherButton(first, b, true) : b };
   if (phase.value === 'aux') nextAux(name as AuxStep);
 });
 const auxCandidate = aux.candidate;
@@ -274,8 +283,15 @@ const actions = computed<AuxName[]>(() => {
 });
 const extras = computed(() => actions.value.map((n) => ({
   name: n, busy: auxAssigning.value === n, added: !!auxFound.value[n],
+  // On one button that goes round its positions: another can step it back.
+  canStepBack: positionsOf(n) > 2 && !!auxFound.value[n]?.step && !auxFound.value[n]?.opposite,
 })));
+function stepBack(name: AuxName) {
+  steppingBack.value = name;
+  aux.start(name);
+}
 function toggleExtra(name: AuxName) {
+  steppingBack.value = null;
   if (auxAssigning.value === name) { aux.cancel(); return; }
   if (auxFound.value[name]) {
     const { [name]: _, ...kept } = auxFound.value;
@@ -298,6 +314,7 @@ function extraNote(x: { name: AuxName; busy: boolean; added: boolean }) {
   if (x.busy) {
     if (auxCandidate.value) return t.guided.got(inputLabel(auxCandidate.value, props.axes));
     if (auxHalf.value) return t.guided.otherWay(inputLabel(auxHalf.value, props.axes));
+    if (steppingBack.value) return t.guided.more.pressBack;
     return isCentredAux(x.name) ? assignPrompt(x.name) : t.guided.more.pressNow;
   }
   return x.added ? t.guided.more.added : t.guided.more.notSet;
@@ -527,6 +544,7 @@ const copyOptions = computed(() => [
                 <span class="grow"><b>{{ t.auxControls[x.name] }}</b><br>
                   <span :class="x.busy ? 'warn' : x.added ? 'got' : 'muted'">{{ extraNote(x) }}</span>
                 </span>
+                <button v-if="x.canStepBack && !x.busy" @click="stepBack(x.name)">{{ t.guided.more.addBack }}</button>
                 <button @click="toggleExtra(x.name)">
                   {{ x.busy ? t.cancel : x.added ? t.guided.more.remove : t.guided.more.add }}
                 </button>
