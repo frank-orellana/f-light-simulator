@@ -72,3 +72,12 @@ test("joinRoofs: a wing's ridge runs on until it meets the main roof", () => {
   assert.ok(Math.abs(wing.x + wing.length / 2 - far) < 1e-6, 'its other end stays');
   assert.ok(shared(main, wing) > 0);
 });
+
+test('boxes: each half of a bent building runs its own way', () => {
+  const bent: Point[] = [[0, 0], [60, 0], [100, 40], [91.5, 48.5], [55, 12], [0, 12]];
+  const list = boxes(bent);
+  assert.equal(list.length, 2);
+  const turn = Math.abs(Math.sin(list[0].heading - list[1].heading));
+  assert.ok(Math.abs(turn - Math.SQRT1_2) < 0.02, `${turn}`);
+  assert.ok(ground(list) < 1.2 * 1290);
+});

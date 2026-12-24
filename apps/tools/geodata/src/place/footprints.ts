@@ -1,6 +1,6 @@
 // Building outlines as boxes, for the places' own buildings (features.ts) and the streamed world's
-// (openFreeMapBuildings.ts). An outline that is not a rectangle becomes a few boxes that do not
-// overlap: the smallest rectangle around an L covers its yard and the neighbours in it. Then
+// (openFreeMapBuildings.ts). An outline that is not a rectangle becomes a few boxes, each
+// over its own part: the smallest rectangle around an L covers its yard and the neighbours in it. Then
 // buildings that lie on one another, as public data has them, are told apart (separate).
 
 export type Point = [number, number];
@@ -21,10 +21,9 @@ export const rise = ({ width, roof }: Part) => (roof ? Math.min(roof.highest, wi
 const FULL = 0.78;
 /** The least side of a box, m. */
 const LEAST_SIDE = 1.5;
-/** The most boxes for a building, and the least share of its outline worth one: more for a large one (m²), such as a terminal. */
-const LARGE = 1500, detail = (outline: number) => (outline < LARGE ? { most: 4, share: 0.1 } : { most: 12, share: 0.02 });
-/** The most lines a side in the grid an outline is cut by. */
-const LINES = 24;
+/** The most boxes for a building, and the least empty ground, as a share of its outline, worth a cut: more for a large one (m²), such as a terminal. */
+const LARGE = 1500, detail = (outline: number) => (outline < LARGE ? { most: 4, share: 0.14 } : { most: 12, share: 0.02 });
+const size = (b: Box) => b.width * b.length;
 
 const area = (points: readonly Point[]) => Math.abs(points.reduce((sum, [x, z], i) => {
   const [a, b] = points[(i + 1) % points.length];
@@ -78,85 +77,95 @@ export function rectangle(points: readonly Point[]): Box {
   return best;
 }
 
-/** The way most of the outline's length runs (or square to it): an L's walls, not its hull's slanting side. */
-function mainHeading(points: readonly Point[]): number {
-  const edges = points.map(([x, z], i) => {
-    const [a, b] = points[(i + 1) % points.length];
-    return { heading: Math.atan2(a - x, b - z), length: Math.hypot(a - x, b - z) };
-  }).filter((e) => e.length > 0);
-  let best = 0, most = -1;
-  for (const { heading } of edges) {
-    // Within about 3 degrees of it, or of square to it.
-    const along = edges.reduce((sum, e) => sum + (Math.abs(Math.sin(2 * (e.heading - heading))) < 0.1 ? e.length : 0), 0);
-    if (along > most + 1e-6) { most = along; best = heading; }
+/** The outline without the corners that lie within this many metres of the line past them. */
+function simple(points: readonly Point[], near: number): Point[] {
+  const out = [...points];
+  for (;;) {
+    let least = near, at = -1;
+    for (let i = 0; i < out.length && out.length > 4; i++) {
+      const [ax, az] = out[(i || out.length) - 1], [x, z] = out[i], [bx, bz] = out[(i + 1) % out.length];
+      const long = Math.hypot(bx - ax, bz - az);
+      const off = long ? Math.abs((bx - ax) * (z - az) - (bz - az) * (x - ax)) / long : Math.hypot(x - ax, z - az);
+      if (off < least) { least = off; at = i; }
+    }
+    if (at < 0) return out;
+    out.splice(at, 1);
   }
+}
+
+/** The part of an outline on the left of the line through (x, z) along (dx, dz). */
+function side(points: readonly Point[], [x, z]: Point, [dx, dz]: Point): Point[] {
+  const out: Point[] = [], left = (p: Point) => dx * (p[1] - z) - dz * (p[0] - x);
+  points.forEach((p, i) => {
+    const q = points[(i + 1) % points.length], s = left(p), t = left(q);
+    // One on the line goes with the wall it ends: the other half's walls along the line are not this one's.
+    if (s > 1e-9 || (s >= -1e-9 && (t > 1e-9 || left(points[(i || points.length) - 1]) > 1e-9))) out.push(p);
+    if ((s > 1e-9 && t < -1e-9) || (s < -1e-9 && t > 1e-9)) out.push([p[0] + s / (s - t) * (q[0] - p[0]), p[1] + s / (s - t) * (q[1] - p[1])]);
+  });
+  return out;
+}
+
+interface Piece { points: Point[]; box: Box }
+const piece = (points: Point[]): Piece => ({ points, box: rectangle(points) });
+
+interface Cut { gain: number; halves: [Piece, Piece] }
+/**
+ * The cut in two that saves the most empty ground in the rectangles around: from an inner corner, on
+ * along a wall or between the two. ahead: counting the next cut of each half too, as a U's first saves nothing.
+ */
+function cut({ points, box }: Piece, ahead = false): Cut | undefined {
+  const turn = Math.sign(points.reduce((sum, [x, z], i) => {
+    const [a, b] = points[(i + 1) % points.length];
+    return sum + x * b - a * z;
+  }, 0));
+  let best: Cut | undefined;
+  points.forEach((p, i) => {
+    const before = points[(i || points.length) - 1], after = points[(i + 1) % points.length];
+    const way = (from: Point, to: Point): Point => {
+      const long = Math.hypot(to[0] - from[0], to[1] - from[1]) || 1;
+      return [(to[0] - from[0]) / long, (to[1] - from[1]) / long];
+    };
+    const a = way(before, p), b = way(p, after);
+    if ((a[0] * b[1] - a[1] * b[0]) * turn > -0.05) return; // an outer corner, or none to speak of
+    for (const along of [a, b, way(b, a)]) {
+      const one = side(points, p, along), other = side(points, p, [-along[0], -along[1]]);
+      if (one.length < 3 || other.length < 3 || Math.min(area(one), area(other)) < 1) continue;
+      const halves: [Piece, Piece] = [piece(one), piece(other)];
+      let gain = size(box) - size(halves[0].box) - size(halves[1].box);
+      if (ahead) for (const half of halves) gain += 0.9 * (cut(half)?.gain ?? 0); // a cut that saves it now comes first
+      gain += 1e-3 * Math.abs(size(halves[0].box) - size(halves[1].box)); // of two alike, the one that keeps the long part whole
+      if (gain > (best?.gain ?? 0)) best = { gain, halves };
+    }
+  });
   return best;
 }
 
-/** The outline's corners along one axis, those close together as one: at most LINES of them. */
-function lines(values: number[]): number[] {
-  const sorted = [...values].sort((a, b) => a - b), last = sorted[sorted.length - 1];
-  for (let near = 0.8; ; near *= 1.5) {
-    const out = [sorted[0]];
-    for (const v of sorted) if (v - out[out.length - 1] > near) out.push(v);
-    if (out.length > LINES) continue;
-    if (out.length > 1) out[out.length - 1] = last; else out.push(last);
-    return out;
-  }
-}
-
-function within(points: readonly Point[], x: number, z: number): boolean {
-  let inside = false;
-  for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
-    const [a, b] = points[i], [c, d] = points[j];
-    if ((b > z) !== (d > z) && x < a + (c - a) * (z - b) / (d - b)) inside = !inside;
-  }
-  return inside;
-}
-
 /**
- * The outline as boxes that do not overlap, the largest first: one for a plain building, two or
- * three for an L or a U. The outline's own corners cut it into a grid, and the largest box of
- * cells inside is taken until little is left.
+ * The outline as boxes, the largest first: one for a plain building, two or three for an L or a U,
+ * which do not overlap; those of a bent one each run its own part's way. It is cut in two from its
+ * inner corners, where that saves the most empty ground, until little is left to save.
  */
 export function boxes(points: readonly Point[]): Box[] {
-  const around = rectangle(points), whole = area(points);
-  if (whole >= FULL * around.width * around.length) return [around];
-  const heading = mainHeading(points), sin = Math.sin(heading), cos = Math.cos(heading);
-  const turned = points.map(([x, z]): Point => [x * sin + z * cos, x * cos - z * sin]);
-  const as = lines(turned.map((p) => p[0])), cs = lines(turned.map((p) => p[1]));
-  const rows = as.length - 1, columns = cs.length - 1;
-  const free = new Uint8Array(rows * columns);
-  const THIRDS = [1 / 6, 1 / 2, 5 / 6];
-  for (let i = 0; i < rows; i++) for (let j = 0; j < columns; j++) {
-    let inside = 0;
-    for (const s of THIRDS) for (const t of THIRDS) {
-      if (within(turned, as[i] + s * (as[i + 1] - as[i]), cs[j] + t * (cs[j + 1] - cs[j]))) inside++;
-    }
-    if (inside >= 5) free[i * columns + j] = 1;
-  }
-  const out: Box[] = [];
+  const whole = area(points), first = piece([...points]);
+  if (whole >= FULL * size(first.box)) return [first.box];
   const { most, share } = detail(whole);
-  let taken = 0;
-  while (out.length < most) {
-    let best = 0, at = [0, 0, 0, 0];
-    for (let i = 0; i < rows; i++) for (let j = 0; j < columns; j++) {
-      // From this cell on, row by row, as many columns as every row so far has free.
-      for (let i1 = i, reach = columns; i1 < rows && reach > j; i1++) {
-        let to = j;
-        while (to < reach && free[i1 * columns + to]) to++;
-        reach = to;
-        const a = as[i1 + 1] - as[i], c = cs[reach] - cs[j];
-        if (reach > j && a * c > best && Math.min(a, c) >= LEAST_SIDE) { best = a * c; at = [i, i1, j, reach]; }
-      }
-    }
-    if (best < Math.max(4, share * whole)) break;
-    const [i0, i1, j0, j1] = at;
-    for (let i = i0; i <= i1; i++) free.fill(0, i * columns + j0, i * columns + j1);
-    out.push(boxOf(heading, as[i0], as[i1 + 1], cs[j0], cs[j1]));
-    taken += best;
+  const pieces = [piece(simple(points, whole < LARGE ? 0.4 : 0.8))];
+  const least = share * whole;
+  const next = (p: Piece) => {
+    const now = cut(p);
+    return now && now.gain > least ? now : cut(p, true);
+  };
+  const cuts = [next(pieces[0])];
+  while (pieces.length < most) {
+    let at = -1;
+    cuts.forEach((c, i) => { if (c && c.gain > (cuts[at]?.gain ?? least)) at = i; });
+    if (at < 0) break;
+    const { halves } = cuts[at]!;
+    pieces.splice(at, 1, ...halves);
+    cuts.splice(at, 1, ...halves.map(next));
   }
-  return taken >= 0.7 * whole ? out : [around];
+  const out = pieces.map((p) => p.box).filter((b) => b.width >= LEAST_SIDE).sort((a, b) => size(b) - size(a));
+  return out.length ? out : [first.box];
 }
 
 // --- Buildings on one another ------------------------------------------------------------
@@ -185,8 +194,6 @@ export function shared(a: Box, b: Box): number {
   }
   return out.length > 2 ? area(out) : 0;
 }
-
-const size = (b: Box) => b.width * b.length;
 
 /** Cuts from the box the end or side the other covers; false where that would lose much more than is covered. */
 function trim(box: Box, other: Box): boolean {
