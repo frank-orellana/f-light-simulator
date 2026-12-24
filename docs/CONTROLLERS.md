@@ -386,8 +386,9 @@ the game says "press any button on your controller"):
 1. Recognise it: name, type, connection. Wrong type: one tap to change.
 2. Have a guess (above): show it live, ask for the quick sweep, offer Fly. Done.
 3. No guess: guided calibration for its type. Sweep, rest, then each stick function; then
-   offer the usual aux functions for the type (flight mode, arm for drones; flaps, gear for
-   airplanes; reset, view), each skippable.
+   "Anything else?" lists the usual functions for the type (flight mode, arm for drones; flaps,
+   gear for airplanes; reset, view), with those the setup already has. Every countdown stops with
+   its ✕ or a click anywhere. Opened from the setup, it goes back there.
 4. Save. The setup is saved per model key; another unit of the same model is ready at once.
    `controller_saved` telemetry feeds the community defaults.
 
