@@ -86,6 +86,15 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
 - [ ] Race starts: no collisions between pilots; manage the visibility of other pilots instead
       (RACING.md, "Multiplayer").
 - [ ] Mission mode (via `Simulation.on` events):
+      - [ ] Frank's notes, 2026-12-24 (his words):
+            - [ ] Chase the intruder: "Intruder makes sharp turns. that would be ok for an orb but not for a plane"
+            - [ ] Air show: "Roll sometimes not recognized"
+            - [ ] Air show: "Loop not allowed in trainer mode which might be the one selected, instruct the
+              user to change its mode or force acro/sport"
+            - [ ] Air show: "low pass should be from any side"
+            - [ ] Air show: "what does land on the airstrip means? I landed inside the green circle but
+              didn't recognized it the first time, the second time it did, maybe direction? it is unclear."
+            - [ ] Air show: "Ideally we would see visually what the mission wants us to do"
       - [ ] Engine failure landing (Frank, 2026-12-23, after flying it):
             - [ ] Open question: warn about the flaps, or give more instructions on the way down?
             - [ ] Open question: several difficulty levels for the same mission?

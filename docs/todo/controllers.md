@@ -5,6 +5,10 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
 - [ ] Controllers (setup, guided calibration for every type, dead zone, switches, built-in
       setups, rigs and suggestions): the known-controller database and maker-name labels are
       built (DONE.md); see docs/CONTROLLERS.md, Gaps for remaining work.
+      - [ ] Controller setup, Frank's notes 2026-12-24 (his words):
+            - [ ] "change view assigned to a button just says "pressed" instead of looping through the modes"
+            - [ ] "weirder when assigned to a three way switch, instead of looping through views, I have
+              to press all the way and back to change views"
       - [ ] Virtual controllers for tests (Frank, 2026-12-23): devices the system itself sees, so
         the browser's own ids, axis order and mapping are tested. `pnpm playthrough` replaces
         `navigator.getGamepads` and skips them.
