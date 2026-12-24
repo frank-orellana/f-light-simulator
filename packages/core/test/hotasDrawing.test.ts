@@ -1,0 +1,47 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { hotasParts, hotasPartsByChannel, isHotasOne } from '../src/controllers/hotasParts.ts';
+import { hotasSvg } from '../src/controllers/hotasSvg.ts';
+import { inputsOf } from '../src/controllers/match.ts';
+import { SEED_DB } from '../src/controllers/seed.ts';
+import { SHIPPED_DB } from '../src/controllers/shipped.ts';
+
+const HOTAS = 'thrustmaster-tflight-hotas-one';
+
+test('every input of the HOTAS One is a part of its drawing, by its label or its id', () => {
+  for (const db of [SEED_DB, SHIPPED_DB]) {
+    const parts = hotasParts(db, HOTAS);
+    assert.equal(parts.size, inputsOf(db, HOTAS).length, 'none left over');
+    assert.equal(parts.get(`${HOTAS}/b1`), 'trigger');
+    assert.equal(parts.get(`${HOTAS}/b5`), 'x');
+    assert.equal(parts.get(`${HOTAS}/b10`), 'b4', 'Button B4 (10) and Button 10 alike');
+    assert.equal(parts.get(`${HOTAS}/twist`), 'twist');
+    assert.equal(parts.get(`${HOTAS}/stick-y`), 'pitch');
+    assert.equal(parts.get(`${HOTAS}/view-button`), 'view');
+  }
+  assert.deepEqual([...hotasParts(SHIPPED_DB, HOTAS).values()].filter((p, i, all) => all.indexOf(p) !== i), [], 'no two inputs on one part');
+  assert.equal(hotasParts(SEED_DB, 'xinput').size, 0, 'only the HOTAS One');
+  assert.ok(isHotasOne(SEED_DB, HOTAS) && !isHotasOne(SEED_DB, 'xinput'));
+});
+
+test('a connected HOTAS One: the part on each raw channel, as its layout says', () => {
+  const layout = SHIPPED_DB.layouts.find((l) => l.id === `${HOTAS}/usb/chromium-windows-web`)!;
+  const parts = hotasPartsByChannel({ db: SHIPPED_DB, modelId: HOTAS, layout });
+  assert.deepEqual([0, 1, 2, 5, 7, 9, 10, 20].map((c) => parts.get(c)), ['roll', 'pitch', 'throttle', 'twist', 'rocker', 'hat', 'trigger', 'view']);
+});
+
+test('the HOTAS One drawing: each input clickable, its actions written, what moves lit', () => {
+  const inputs = inputsOf(SHIPPED_DB, HOTAS);
+  const parts = hotasParts(SHIPPED_DB, HOTAS);
+  const svg = hotasSvg(inputs, parts, (i) => i.actions.map((a) => a.name).join(', '), {
+    highlight: new Set([`${HOTAS}/b6`]), live: new Map([[`${HOTAS}/hat`, { x: 0, y: -1 }]]),
+    titles: { stickRear: 'Stick from behind' },
+  });
+  assert.match(svg, /^<svg [^>]*viewBox="0 0 1216 \d+/);
+  for (const i of inputs) assert.ok(svg.includes(`data-input="${i.id}"`), i.id);
+  assert.ok(svg.includes('>parkingBrake<'), 'A (6) says what it does');
+  assert.ok(svg.includes('Stick from behind'));
+  assert.ok((svg.match(/hotas-glow\)/g) ?? []).length >= 2, 'the A button and the hat pushed up glow');
+  const face = hotasSvg(inputs, parts, () => '', { labels: false });
+  assert.ok(!face.includes('polyline'), 'no labels on the views alone');
+});
