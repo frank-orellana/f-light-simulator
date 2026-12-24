@@ -77,8 +77,8 @@ const renderReload = (): Plugin => {
 const devPerf = (): Plugin => {
   const take: Connect.NextHandleFunction = (req, res, next) => {
     const [path, query] = (req.url ?? '').split('?');
-    if (path === '/b') { // short to type on a phone or a headset
-      res.writeHead(302, { location: `/?bench=all${query ? `&${query}` : ''}` }).end();
+    if (path === '/b' || path === '/boston') { // short to type on a phone or a headset
+      res.writeHead(302, { location: `/?bench=all${path === '/boston' ? '&map=kbos' : ''}${query ? `&${query}` : ''}` }).end();
       return;
     }
     if (req.method !== 'POST' || path !== '/dev-perf') return next();

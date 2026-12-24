@@ -18,6 +18,7 @@
 //   pnpm bench --servers          the benchmark servers running now, and the commit each serves
 // Options: --preset low,medium,high (all; with --against: high), --aircraft tourer,
 // --throttle 4 (the CPU slowed this many times, nearer to a phone), --runs 3 (--against: of each),
+// --map kbos (downtown Boston, its scenery from the geodata server on this computer),
 // --only flight,ground (scenes), --season summer (a lower sun, longer shadows: winter),
 // --size 360x594, --software (drawn by the processor: work then shows what the pixels cost,
 // as on a phone with a slow GPU; not checked against the baseline).
@@ -46,7 +47,7 @@ const { values: args } = parseArgs({
     save: { type: 'boolean' }, menu: { type: 'boolean' }, serve: { type: 'boolean' }, results: { type: 'boolean' },
     history: { type: 'boolean' }, servers: { type: 'boolean' }, commit: { type: 'string' }, note: { type: 'string' }, against: { type: 'string' },
     preset: { type: 'string' }, aircraft: { type: 'string', default: 'tourer' }, only: { type: 'string' }, season: { type: 'string', default: 'summer' },
-    size: { type: 'string', default: '1600x900' }, software: { type: 'boolean' }, device: { type: 'string' }, details: { type: 'boolean' },
+    size: { type: 'string', default: '1600x900' }, software: { type: 'boolean' }, device: { type: 'string' }, map: { type: 'string' }, details: { type: 'boolean' },
     throttle: { type: 'string', default: '4' }, runs: { type: 'string', default: '3' },
   },
 });
@@ -105,7 +106,7 @@ async function serve(outDir: string, port: number, host = '127.0.0.1') {
 /** One run of the scenes; shots: also takes a picture at the end of each, into this folder. */
 async function measure(browser: Browser, url: string, preset: string, shots?: string): Promise<BenchReport> {
   const [width, height] = args.size!.split('x').map(Number);
-  const { page, names: all, call } = await openGame(browser, url, { preset, aircraft: args.aircraft!, season: args.season!, size: { width, height } });
+  const { page, names: all, call } = await openGame(browser, url, { preset, aircraft: args.aircraft!, season: args.season!, size: { width, height }, ...(args.map && { map: args.map, world: true }) });
   const cdp = await page.context().newCDPSession(page);
   try {
     const names = args.only ? args.only.split(',') : all;
@@ -277,7 +278,7 @@ try {
   servers.push(server);
   if (args.serve) {
     console.log('\nOpen this in the device\'s browser (same Wi-Fi) and tap Start:\n');
-    const urls = (server.resolvedUrls?.network ?? []).map((lan) => `${lan}b`);
+    const urls = (server.resolvedUrls?.network ?? []).map((lan) => `${lan}${args.map === 'kbos' ? 'boston' : 'b'}`);
     for (const lan of urls) console.log(`    ${lan}`);
     announce(urls, version);
     showServers();
@@ -296,7 +297,8 @@ try {
     writeFileSync(join(perf, 'last.json'), `${JSON.stringify(reports, null, 1)}\n`);
     keep(reports);
     console.log('');
-    if (args.save) saveBaseline(reports);
+    if (args.map) console.log('Not checked against the baseline, which is of the usual map.');
+    else if (args.save) saveBaseline(reports);
     else if (!args.software && args.size === '1600x900') failed = checkBaseline(reports);
   }
 } catch (err) {

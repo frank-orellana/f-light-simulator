@@ -27,7 +27,7 @@ type Scene = { view: View } | Still | Flight | Look;
 const HOUSES: [number, number] = [950, 700];
 const WOODS: [number, number] = [700, -250];
 const HOUSES_IN_WOODS: [number, number] = [-75, 925];
-const SCENES: Record<string, Scene> = {
+const MARSHFIELD: Record<string, Scene> = {
   chase: { view: 'chase' },
   ground: { view: 'ground' }, // with the radio's screen: two cameras
   cockpit: { view: 'cockpit' },
@@ -38,7 +38,16 @@ const SCENES: Record<string, Scene> = {
   overview: { at: [0, 600], away: 500, up: 350, sun: 'ahead' },
   flight: { from: [-75, -200], to: [-75, 1200], up: 40, frames: 700 },
 };
+/** With ?map=kbos: downtown Boston, the most buildings there are, streamed from the places server on this computer. */
+const BOSTON: Record<string, Scene> = {
+  bostonHarbour: { eye: [-2950, 110, -150], look: [-4300, 50, -500] },
+  bostonDowntown: { eye: [-3600, 200, -150], look: [-4050, 0, -250] },
+  bostonStreet: { eye: [-3700, 40, -700], look: [-3860, 5, -420] },
+  bostonBackBay: { eye: [-4900, 170, -900], look: [-5150, 0, -1150] },
+  bostonFlight: { from: [-3000, -300], to: [-5600, -1200], up: 220, frames: 900 },
+};
 const params = new URLSearchParams(location.search);
+const SCENES = params.get('map') === 'kbos' ? BOSTON : MARSHFIELD;
 const FRAMES = 240;
 const MAX_SECONDS = 15; // a scene on a slow device ends here
 /** A frame this long is the device asleep or away, not the game: the scene is done again. */

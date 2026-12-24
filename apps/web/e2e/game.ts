@@ -46,6 +46,8 @@ export interface GameOptions {
   preset: string; aircraft: string; season: string; map?: string; size?: { width: number; height: number };
   tree_set?: string;
 }
+/** world: with the world's tiles from this computer's places server, for a map that is little without them. */
+type OpenOptions = GameOptions & { world?: boolean };
 
 /** Not every copy has the world's tiles, and the internet varies: none for any run. Nor the API. */
 export const withoutWorld = (page: Page, url: string) =>
@@ -55,14 +57,14 @@ export const withoutWorld = (page: Page, url: string) =>
  * A page with the flight loaded and globalThis.__bench ready. broken rejects on a page error:
  * one can stop the game's frames, and whoever waits for them.
  */
-export async function openGame(browser: Browser, url: string, { size = { width: 1600, height: 900 }, ...options }: GameOptions, tab?: Page) {
+export async function openGame(browser: Browser, url: string, { size = { width: 1600, height: 900 }, world, ...options }: OpenOptions, tab?: Page) {
   const page: Page = tab ?? await browser.newPage({ locale: 'en-US', viewport: size });
   page.setDefaultTimeout(LOAD_MS);
   const broken = new Promise<never>((_, reject) => {
     page.on('pageerror', (err) => reject(new Error(`Page error: ${err.stack ?? err.message}`)));
   });
   broken.catch(() => {});
-  await withoutWorld(page, url);
+  if (!world) await withoutWorld(page, url);
   const query = new URLSearchParams({ bench: 'manual', ...options });
   await page.goto(`${url}?${query}`);
   await Promise.race([page.waitForFunction('globalThis.__bench'), broken]);

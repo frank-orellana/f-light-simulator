@@ -234,6 +234,11 @@
           "example": "--against main~3"
         },
         {
+          "name": "--map <id>",
+          "description": "Another map's scenes: kbos is downtown Boston, with scenery from the geodata server. Not checked against the baseline.",
+          "example": "--map kbos"
+        },
+        {
           "name": "--menu",
           "description": "Measures how long the start menu aircraft preview and flight launch take."
         },

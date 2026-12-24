@@ -20,9 +20,11 @@ import {
  * Read whole (import.meta.env.VITE_…), so vite.config.ts's define can replace it.
  */
 const base = import.meta.env.VITE_PLACES_BASE_URL;
+/** A benchmark of a map with streamed scenery (dev/bench.ts): the bench build has none otherwise, to be the same everywhere. */
+const benchMap = import.meta.env.MODE === 'bench' && new URLSearchParams(location.search).has('map');
 export const PLACES_BASE_URL: string =
   (typeof base === 'string' ? base.trim() : undefined)
-  ?? (import.meta.env.DEV ? 'places-dev' : '');
+  ?? (import.meta.env.DEV || benchMap ? 'places-dev' : '');
 
 const BASIC_AIRPORTS_KEY = 'f-light:basic-airports:v1';
 const basicAirports = new Map<string, BasicAirportSpec>();
