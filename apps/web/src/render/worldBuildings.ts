@@ -16,7 +16,7 @@ import type { SceneryDetail } from '@f-light/core/settings';
 import { terrainReach, type TerrainChunk } from '@f-light/core/terrain';
 import { tileName, tileRect, type TileKey } from '@f-light/core/worldTiles';
 import {
-  decodeWorldBuildings, WORLD_BUILDING_ZOOM, worldBuildingTilesAround, type WorldBuilding,
+  decodeWorldBuildings, WORLD_BUILDING_ZOOM, WORLD_BUILDINGS_VERSION, worldBuildingTilesAround, type WorldBuilding,
 } from '@f-light/core/worldBuildings';
 import { sameGround, type BuildQueue } from './buildQueue';
 import { receiveShade } from './sceneryShade';
@@ -159,7 +159,7 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
     const name = tileName(tile), forMap = map!;
     const entry: TileEntry = { tile, status: 'loading', meshes: [], used: clock };
     loaded.set(name, entry);
-    void fetchTileFile('buildings', name)
+    void fetchTileFile('buildings', name, WORLD_BUILDINGS_VERSION)
       .then((buf) => {
         if (map !== forMap || loaded.get(name) !== entry) return;
         if (!buf) {

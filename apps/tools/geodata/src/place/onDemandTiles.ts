@@ -122,7 +122,7 @@ function writeAtomic(file: string, data: Uint8Array | Buffer): void {
 }
 
 /** The tile in the cache; none for buildings in a format of before, which are baked again (from OpenFreeMap's own cached tile). */
-function readKept(kind: DynamicTileKind, file: string): Buffer | undefined {
+export function keptWorldTile(kind: DynamicTileKind, file: string): Buffer | undefined {
   if (!existsSync(file)) return undefined;
   const bytes = readFileSync(file);
   return kind === 'buildings' && !isWorldBuildings(bytes) ? undefined : bytes;
@@ -142,7 +142,7 @@ export async function getOrBakeWorldTile(
   const ext = kind === 'imagery' ? 'jpg' : 'bin';
   const name = tileName(tile);
   const file = join(placesDir, 'tiles', kind, `${name}.${ext}`);
-  const kept = readKept(kind, file);
+  const kept = keptWorldTile(kind, file);
   if (kept) return kept;
 
   const key = `${kind}/${name}`;
@@ -150,7 +150,7 @@ export async function getOrBakeWorldTile(
   if (pending) return pending;
 
   const task = limiters[kind].run(async () => {
-    const kept = readKept(kind, file);
+    const kept = keptWorldTile(kind, file);
     if (kept) return kept;
     try {
       let out: Buffer | Uint8Array | undefined;

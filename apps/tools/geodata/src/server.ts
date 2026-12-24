@@ -28,7 +28,7 @@ import { BUILDER_VERSION, ftToM, type BuildTarget } from './place/manifest.ts';
 import { writePlacesIndex } from './place/placesIndex.ts';
 import { playerState, releaseToPlayers, undoRelease, withdraw } from './place/playerRelease.ts';
 import { cacheControlOf, isStoreId, STORES } from './place/releaseStore.ts';
-import { getOrBakeWorldTile, type DynamicTileKind } from './place/onDemandTiles.ts';
+import { getOrBakeWorldTile, keptWorldTile, type DynamicTileKind } from './place/onDemandTiles.ts';
 import { SyncError, syncPlaceToWeb, unbundlePlace } from './place/sync.ts';
 import { enrichAirportMapItems, getPoiDetail, listFeaturedPois, loadBuiltPlaces } from './poi.ts';
 import { checkSourceEdit, testPoint } from './sourceEdit.ts';
@@ -880,19 +880,12 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     const f = path.resolve(PLACES_DIR, 'tiles', kind, String(z), String(x), `${y}.${ext}`);
     if (!f.startsWith(PLACES_DIR + path.sep)) return send(res, 403, { error: 'forbidden' });
     const mime = MIME[`.${ext}`] || 'application/octet-stream';
-    try {
-      const buf = await fsp.readFile(f);
-      res.writeHead(200, { 'Content-Type': mime, 'Cache-Control': 'public, max-age=86400' });
-      res.end(buf);
-      return;
-    } catch {
-      if (process.env.GEODATA_ON_DEMAND_TILES === '0') return send(res, 404, { error: 'not found' });
-      const baked = await getOrBakeWorldTile(db, kind, { z, x, y }, PLACES_DIR);
-      if (!baked) return send(res, 404, { error: 'not found' });
-      res.writeHead(200, { 'Content-Type': mime, 'Cache-Control': 'public, max-age=86400' });
-      res.end(baked);
-      return;
-    }
+    const tile = keptWorldTile(kind, f)
+      ?? (process.env.GEODATA_ON_DEMAND_TILES === '0' ? null : await getOrBakeWorldTile(db, kind, { z, x, y }, PLACES_DIR));
+    if (!tile) return send(res, 404, { error: 'not found' });
+    res.writeHead(200, { 'Content-Type': mime, 'Cache-Control': 'public, max-age=86400' });
+    res.end(tile);
+    return;
   }
 
   // The practice store, as players would download from it: VITE_PLACES_BASE_URL=places-dev/practice.

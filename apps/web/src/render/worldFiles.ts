@@ -33,13 +33,16 @@ export async function fetchRemoteCached(url: string): Promise<Response | undefin
   return fetch(url);
 }
 
-/** A layer's tile (tiles/<layer>/<name>.bin): the game's own copy, else the places server's; undefined: neither has it. */
-export async function fetchTileFile(layer: string, name: string): Promise<ArrayBuffer | undefined> {
-  const path = `tiles/${layer}/${name}.bin`;
-  const local = await fetch(path).catch(() => undefined);
+/**
+ * A layer's tile (tiles/<layer>/<name>.bin): the game's own copy, else the places server's; undefined:
+ * neither has it. version: its format's, asked for by address, as the browser keeps those of before.
+ */
+export async function fetchTileFile(layer: string, name: string, version?: number): Promise<ArrayBuffer | undefined> {
+  const file = `${layer}/${name}.bin${version ? `?v=${version}` : ''}`;
+  const local = await fetch(`tiles/${file}`).catch(() => undefined);
   if (local?.ok) return local.arrayBuffer();
   if (PLACES_BASE_URL) {
-    const remote = await fetchRemoteCached(remoteTileUrl(`${layer}/${name}.bin`)).catch(() => undefined);
+    const remote = await fetchRemoteCached(remoteTileUrl(file)).catch(() => undefined);
     if (remote?.ok) return remote.arrayBuffer();
   }
   return undefined;

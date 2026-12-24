@@ -21,7 +21,8 @@ import { worldTreeTilesAround } from './worldTrees.ts';
 export const WORLD_BUILDING_ZOOM = 14;
 
 const MAGIC = 0x42574c46; // "FLWB" in little-endian
-const VERSION = 2;
+/** The format's number: also in the tiles' addresses, so that no cache answers with one of before. */
+export const WORLD_BUILDINGS_VERSION = 2;
 const HEADER_BYTES = 8;
 const RECORD_BYTES = 14;
 
@@ -55,7 +56,7 @@ export function encodeWorldBuildings(buildings: readonly WorldBuilding[]): Uint8
   const out = new Uint8Array(HEADER_BYTES + count * RECORD_BYTES);
   const view = new DataView(out.buffer);
   view.setUint32(0, MAGIC, true);
-  view.setUint16(4, VERSION, true);
+  view.setUint16(4, WORLD_BUILDINGS_VERSION, true);
   view.setUint16(6, count, true);
   let off = HEADER_BYTES;
   for (let i = 0; i < count; i++) {
@@ -79,7 +80,7 @@ export function encodeWorldBuildings(buildings: readonly WorldBuilding[]): Uint8
 export const isWorldBuildings = (bytes: Uint8Array): boolean => {
   if (bytes.byteLength < HEADER_BYTES) return false;
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  return view.getUint32(0, true) === MAGIC && view.getUint16(4, true) === VERSION;
+  return view.getUint32(0, true) === MAGIC && view.getUint16(4, true) === WORLD_BUILDINGS_VERSION;
 };
 
 /** Decodes an FLWB v2 binary buffer into tile-local buildings. */
@@ -89,7 +90,7 @@ export function decodeWorldBuildings(buffer: ArrayBuffer | Uint8Array): WorldBui
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   if (view.getUint32(0, true) !== MAGIC) throw new Error('FLWB: bad magic');
   const version = view.getUint16(4, true);
-  if (version !== VERSION) throw new Error(`FLWB: unsupported version ${version}`);
+  if (version !== WORLD_BUILDINGS_VERSION) throw new Error(`FLWB: unsupported version ${version}`);
   const count = view.getUint16(6, true);
   if (bytes.byteLength < HEADER_BYTES + count * RECORD_BYTES) throw new Error('FLWB: truncated payload');
   const out: WorldBuilding[] = new Array(count);
