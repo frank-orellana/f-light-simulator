@@ -189,3 +189,37 @@ export function withModelsOf(first: ControllerDb, second: ControllerDb): Control
     issues: [...first.issues, ...second.issues.filter((i) => !issueIds.has(i.id) && i.modelIds.some((m) => ids.has(m)))],
   };
 }
+
+/** The game's built-in controllers with one of them as it is shipped now (shipped: shippedDb of the
+ *  manager's data): replaced, added, or taken out when none of its layouts is shipped any more. The
+ *  others stay as they are, but for one whose layouts were merged into this. Its shipped issues come along. */
+export function withShippedModel(game: ControllerDb, shipped: ControllerDb, modelId: string): ControllerDb {
+  const now = { ...seedOfModel(shipped, modelId), issues: shipped.issues.filter((i) => i.modelIds.includes(modelId)) };
+  const was = seedOfModel(game, modelId);
+  const without = <T extends { id: string }>(list: readonly T[], gone: readonly T[]) => list.filter((x) => !gone.some((g) => g.id === x.id));
+  return withModelsOf(now, {
+    models: without(game.models, was.models), inputs: without(game.inputs, was.inputs), connections: without(game.connections, was.connections),
+    layouts: without(game.layouts, was.layouts),
+    issues: game.issues.flatMap((i) => {
+      if (!i.modelIds.includes(modelId)) return [i];
+      const modelIds = i.modelIds.filter((id) => id !== modelId);
+      return modelIds.length || i.keys?.length ? [{ ...i, modelIds }] : [];
+    }),
+  });
+}
+
+/** What the game does with a record: without who wrote it, when, and how sure they were. */
+const PAPERWORK = ['updatedAt', 'editedBy', 'sources', 'tested', 'status', 'image', 'notes'];
+const asUsed = (v: unknown): unknown => (Array.isArray(v) ? v.map(asUsed)
+  : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).filter(([k, x]) => x !== undefined && !PAPERWORK.includes(k))
+    .sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, x]) => [k, asUsed(x)])) : v);
+/** Whether the game's built-in data has this controller's shipped layouts as they are here now. */
+export function gameIsCurrent(game: ControllerDb, db: ControllerDb, modelId: string): boolean {
+  const text = (d: ControllerDb) => {
+    const { models, inputs, connections, layouts } = seedOfModel(d, modelId);
+    const byId = <T extends { id: string }>(list: readonly T[]) => [...list].sort((a, b) => (a.id < b.id ? -1 : 1));
+    return JSON.stringify(asUsed([byId(models), byId(inputs), byId(connections),
+      byId(layouts).map((l) => ({ ...l, channels: [...l.channels].sort((a, b) => a.channel - b.channel || (a.hat ?? '').localeCompare(b.hat ?? '')) }))]));
+  };
+  return text(game) === text(shippedDb(db));
+}

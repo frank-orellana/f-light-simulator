@@ -71,11 +71,48 @@ test('no known setup of a standard gamepad flies upside down or backwards', () =
   assert.ok(checked >= 8, `only ${checked} sticks checked`);
 });
 
-test('the game ships the Xbox-style setup: an "xinput" pad in Firefox flies at once and stays the player\'s to change', async () => {
+/** The looked-up Xbox-style layout, shipped: what the game really ships changes with the owner's own. */
+const XBOX_DB = (() => {
+  const db = clone(SEED_DB);
+  db.layouts = db.layouts.filter((l) => l.connectionId.startsWith('xinput-gamepad/')).map((l) => ({ ...l, status: 'shipped' as const }));
+  return db;
+})();
+
+test('whatever is shipped, an Xbox controller flies at once in Firefox and Chrome', async () => {
+  const { knownSetup } = await import('../src/controllers/defaults.ts');
+  for (const [key, agent] of [['xinput', FIREFOX_WIN], ['Xbox One Game Controller (STANDARD GAMEPAD)', EDGE_WIN], ['045e:0b13', EDGE_WIN]] as const) {
+    const k = knownSetup(SHIPPED_DB, { key, id: key, standard: true, axes: 4, buttons: 17 }, systemFromUserAgent(agent), 2)!;
+    const m = k.profile.mapping!;
+    assert.ok(k.flies, key);
+    assert.deepEqual([m.yaw?.channel, m.throttle?.channel, m.roll?.channel, m.pitch?.channel], [0, 1, 2, 3], key);
+  }
+});
+
+test('one controller shipped into the game: replaced, seen as current, taken out, the others left alone', async () => {
+  const { gameIsCurrent, shippedDb, withShippedModel } = await import('../src/controllers/edit.ts');
+  const db = clone(SEED_DB), pro = 'nintendo-switch-pro', radio = 'radiomaster-pocket';
+  const others = (d: typeof db) => d.layouts.filter((l) => l.connectionId.startsWith(`${radio}/`)).length;
+  const game = shippedDb({ ...db, layouts: db.layouts.map((l) => (l.connectionId.startsWith(`${radio}/`) ? { ...l, status: 'shipped' as const } : l)) });
+  const mine = { ...db, layouts: db.layouts.map((l) => (l.id === `${pro}/bluetooth/chromium` ? { ...l, status: 'shipped' as const } : l)) };
+  assert.ok(!gameIsCurrent(game, mine, pro), 'not in it yet');
+  const added = withShippedModel(game, shippedDb(mine), pro);
+  assert.ok(gameIsCurrent(added, mine, pro));
+  assert.equal(others(added), others(game));
+  assert.ok(validateDb(added).ok);
+  const button = mine.inputs.find((i) => i.modelId === pro && i.kind === 'button')!;
+  const changed = { ...mine, inputs: mine.inputs.map((i) => (i === button ? { ...i, actions: [{ name: 'gear' as const, status: 'guessed' as const, sources: [] }] } : i)) };
+  assert.ok(!gameIsCurrent(added, changed, pro), 'an action changed is a change to ship');
+  assert.ok(gameIsCurrent(added, { ...mine, inputs: mine.inputs.map((i) => ({ ...i, updatedAt: 9, status: 'tested' as const })) }, pro), 'how sure someone was is none');
+  assert.ok(gameIsCurrent(withShippedModel(added, shippedDb(changed), pro), changed, pro));
+  const out = withShippedModel(added, shippedDb(db), pro);
+  assert.ok(!out.models.some((m) => m.id === pro) && !out.inputs.some((i) => i.modelId === pro) && others(out) === others(game));
+});
+
+test('the Xbox-style setup: an "xinput" pad in Firefox flies at once and stays the player\'s to change', async () => {
   const { knownSetup } = await import('../src/controllers/defaults.ts');
   const ff = systemFromUserAgent(FIREFOX_WIN);
   const pad = { key: 'xinput', id: 'xinput', standard: true, axes: 4, buttons: 17 };
-  const k = knownSetup(SHIPPED_DB, pad, ff, 2)!;
+  const k = knownSetup(XBOX_DB, pad, ff, 2)!;
   assert.ok(k, 'built into the game, with no server');
   assert.equal(k.match.model.id, 'xinput-gamepad');
   assert.equal(k.match.layout.status, 'shipped');
@@ -91,13 +128,13 @@ test('the game ships the Xbox-style setup: an "xinput" pad in Firefox flies at o
   assert.deepEqual(k.match.layout.channels, seed.channels);
   // Remapping: the setup is the player's own copy; changing it leaves the shipped one as it was.
   m.throttle!.channel = 7;
-  assert.equal(knownSetup(SHIPPED_DB, pad, ff, 2)!.profile.mapping!.throttle!.channel, 1);
+  assert.equal(knownSetup(XBOX_DB, pad, ff, 2)!.profile.mapping!.throttle!.channel, 1);
   // Mode 1 pilots get their own mode, as with any gamepad.
-  assert.equal(knownSetup(SHIPPED_DB, pad, ff, 1)!.profile.mode, 1);
+  assert.equal(knownSetup(XBOX_DB, pad, ff, 1)!.profile.mode, 1);
   // Only for Firefox's "xinput": a named Xbox pad, or Chrome, does not get it.
-  const named = knownSetup(SHIPPED_DB, { ...pad, key: '045e:02ea', id: '045e-02ea-Xbox Wireless Controller' }, ff, 2);
+  const named = knownSetup(XBOX_DB, { ...pad, key: '045e:02ea', id: '045e-02ea-Xbox Wireless Controller' }, ff, 2);
   assert.notEqual(named?.match.model.id, 'xinput-gamepad');
-  const chrome = knownSetup(SHIPPED_DB, pad, systemFromUserAgent(EDGE_WIN), 2);
+  const chrome = knownSetup(XBOX_DB, pad, systemFromUserAgent(EDGE_WIN), 2);
   assert.ok(!chrome || chrome.match.quality !== 'exact', 'another browser is not an exact match');
 });
 
@@ -105,8 +142,8 @@ test('any gamepad in the standard layout flies at once, under its own name; what
   const { knownSetup } = await import('../src/controllers/defaults.ts');
   const edge = systemFromUserAgent(EDGE_WIN);
   const seen = (key: string, id: string, more: Partial<PadSeen> = {}) =>
-    knownSetup(SHIPPED_DB, { key, id, standard: true, axes: 4, buttons: 17, ...more }, edge, 2);
-  const xinput = knownSetup(SHIPPED_DB, { key: 'xinput', id: 'xinput', standard: true, axes: 4, buttons: 17 }, systemFromUserAgent(FIREFOX_WIN), 2)!;
+    knownSetup(XBOX_DB, { key, id, standard: true, axes: 4, buttons: 17, ...more }, edge, 2);
+  const xinput = knownSetup(XBOX_DB, { key: 'xinput', id: 'xinput', standard: true, axes: 4, buttons: 17 }, systemFromUserAgent(FIREFOX_WIN), 2)!;
   const dual = seen('054c:0ce6', 'DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)', { buttons: 18 })!;
   assert.equal(dual.template, true);
   assert.equal(dual.flies, true);
@@ -565,5 +602,8 @@ test('a local server\'s shipped models go over the built-in ones, which keep the
   assert.deepEqual(db.models.filter((m) => m.id === pocket.id).map((m) => m.name), ['Mine']);
   assert.equal(inputsOf(db, pocket.id).length, 0, 'its own version only');
   const pad = { key: 'xinput', id: 'xinput', standard: true, axes: 4, buttons: 17 };
-  assert.equal(bestLayout(db, pad, systemFromUserAgent(FIREFOX_WIN), true)?.model.id, 'xinput-gamepad');
+  // Whichever controller the game has for that name today: shipping another must not fail this.
+  const builtIn = bestLayout(SHIPPED_DB, pad, systemFromUserAgent(FIREFOX_WIN), true)?.model.id;
+  assert.ok(builtIn);
+  assert.equal(bestLayout(db, pad, systemFromUserAgent(FIREFOX_WIN), true)?.model.id, builtIn);
 });

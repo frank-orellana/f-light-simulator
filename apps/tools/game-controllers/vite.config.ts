@@ -2,6 +2,7 @@ import { fileURLToPath, URL } from 'node:url';
 import { defineConfig, type Plugin, type ViteDevServer } from 'vite';
 import vue from '@vitejs/plugin-vue';
 import { allowDevice } from 'web-dev-dashboard/guard';
+import { gameFile } from './gameFile.ts';
 
 const repoRoot = fileURLToPath(new URL('../../..', import.meta.url));
 const web = fileURLToPath(new URL('../../web', import.meta.url));
@@ -13,10 +14,16 @@ const pairedOnly = (): Plugin => {
   return { name: 'paired-only', configureServer: guard, configurePreviewServer: guard };
 };
 
+const API = `http://127.0.0.1:${process.env.API_PORT ?? 8787}`;
+const gameFiles = (): Plugin => ({
+  name: 'game-file',
+  configureServer: (server) => { server.middlewares.use('/game-file', (req, res) => { void gameFile(req, res, API); }); },
+});
+
 // The controller manager (docs/CONTROLLER_DB.md): its own dev app, sharing the game's
 // WebXR board by path (@web), with its own translations.
 export default defineConfig({
-  plugins: [pairedOnly(), vue()],
+  plugins: [pairedOnly(), gameFiles(), vue()],
   // The controller manager's own icons (its favicon set).
   publicDir: fileURLToPath(new URL('./public', import.meta.url)),
   resolve: { alias: { '@web': `${web}/src` } },
@@ -28,7 +35,7 @@ export default defineConfig({
     // The controller database: /api/* -> the local Worker, as the game uses it in dev
     // (apps/server/scripts/dev.ts; API_PORT names another).
     proxy: {
-      '/api': { target: `http://127.0.0.1:${process.env.API_PORT ?? 8787}`, rewrite: (path) => path.replace(/^\/api/, '') },
+      '/api': { target: API, rewrite: (path) => path.replace(/^\/api/, '') },
     },
   },
 });

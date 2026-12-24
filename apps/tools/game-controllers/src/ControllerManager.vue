@@ -39,6 +39,8 @@ const ux = tr.ux;
 const sys = systemFromUserAgent(navigator.userAgent, false, navigator.maxTouchPoints);
 const db = ref<ControllerDb | null>(null);
 const seen = ref<Seen[] | null>(null);
+/** The controllers built into the game, to say what is not in it yet. */
+const game = ref<ControllerDb | null>(null);
 const problem = ref('');
 const busy = ref(false);
 /** A short message in the corner that goes away by itself; a failure stays until closed. */
@@ -91,6 +93,7 @@ const why = (e: unknown) => (e instanceof ApiError
 
 async function load() {
   try { db.value = await api.all(); problem.value = ''; } catch (e) { problem.value = why(e); }
+  api.game().then((v) => { game.value = v; }, () => { game.value = null; }); // a build has no such file
   // Setups saved in the game, for the controller page's suggestions; quietly, as they are extra.
   api.seen().then((v) => { seen.value = v; }, () => {});
 }
@@ -105,6 +108,12 @@ async function run(task: () => Promise<unknown>, done?: string) {
 
 const save = (kind: RecordKind, record: AnyRecord) => run(() => api.put(kind, record), tr.saved);
 const saveMany = (list: [RecordKind, AnyRecord][]) => run(async () => { for (const [k, r] of list) await api.put(k, r); }, tr.saved);
+/** Records saved, and their controller put into the game's own files as it is now. */
+const toGame = (modelId: string, list: [RecordKind, AnyRecord][], gone: string[]) => run(async () => {
+  for (const [k, r] of list) await api.put(k, r);
+  for (const id of gone) await api.remove('layout', id);
+  await api.toGame(modelId);
+}, tr.inGameFiles);
 const remove = (kind: RecordKind, id: string) => run(() => api.remove(kind, id), tr.removed);
 /** Every input of a controller, one by one: each takes its channels out of the layouts. */
 const removeInputs = (ids: string[]) => run(async () => { for (const id of ids) await api.remove('input', id); }, tr.removed);
@@ -410,7 +419,7 @@ const captureLayout = computed(() => (page.value.page === 'capture' ? db.value?.
 
       <ModelPage
         v-else-if="db && page.page === 'model'"
-        :db="db" :model-id="page.id" :pads="pads" :sys="sys" :busy="busy" :seen="seen" :record="page.record"
+        :db="db" :model-id="page.id" :pads="pads" :sys="sys" :busy="busy" :seen="seen" :game="game" :record="page.record"
         @save="save" @save-many="saveMany" @load-seed="loadSeedOf" @remove="(k: RecordKind, id: string) => { remove(k, id); if (k === 'model') back(); }"
         @remove-inputs="removeInputs"
         @capture="(layoutId: string, pad: number) => go({ page: 'capture', layoutId, pad })"
@@ -418,6 +427,7 @@ const captureLayout = computed(() => (page.value.page === 'capture' ? db.value?.
         @live="(pad: number | null) => (nav.shown = pad)"
         @layout-here="newLayoutHere"
         @join-layouts="joinLayouts"
+        @to-game="toGame"
         @merge="(into: string, inputs: Record<string, string | null>, mappingsFrom?: string) => merge((page as { id: string }).id, into, inputs, mappingsFrom)"
         @image="(blob: Blob | null, id: string) => run(() => (blob ? api.putImage(id, blob) : api.removeImage(id)), tr.saved)"
         @export-portable="(id: string) => exportController(id)"

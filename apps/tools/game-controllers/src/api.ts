@@ -23,7 +23,9 @@ export class ApiError extends Error {
 
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
   if (!BASE) throw new ApiError(0, 'no_server');
-  const res = await fetch(BASE + path, init);
+  return answer<T>(await fetch(BASE + path, init));
+}
+async function answer<T>(res: Response): Promise<T> {
   if (!res.ok) {
     const body = await res.json().catch(() => ({})) as { error?: string; detail?: string };
     throw new ApiError(res.status, body.error ?? String(res.status), body.detail);
@@ -41,6 +43,10 @@ export const api = {
   }),
   all: () => call<ControllerDb>(''),
   seen: () => call<Seen[]>('/seen'),
+  /** The controllers built into the game (gameFile.ts, this tool's dev server). */
+  game: async () => answer<ControllerDb>(await fetch('/game-file')),
+  /** Writes one controller into them, as it is shipped here now. */
+  toGame: async (modelId: string) => answer<ControllerDb>(await fetch('/game-file', sendJson('POST', { modelId }))),
   /** modelId: only that controller's looked-up records. */
   seed: (modelId?: string) => call<{ written: number; kept: number }>(modelId ? `/seed?model=${encodeURIComponent(modelId)}` : '/seed', { method: 'POST' }),
   put: <T extends AnyRecord>(kind: RecordKind, record: T) => call<T>(`/records/${kind}`, sendJson('PUT', record)),

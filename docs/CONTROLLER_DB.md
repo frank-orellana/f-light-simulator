@@ -310,9 +310,12 @@ Vite dev server on the LAN is plain http. Three ways, simplest first:
 ## Shipping
 
 When every channel and action of a layout is right, the owner ships it on the dev screen.
-`pnpm controllers:export` then writes the shipped models, inputs, connections, layouts and
-issues into `packages/core/src/data/controllers/shipped.json`, which the game imports
-(`packages/core/src/controllers/shipped.ts`). The game works offline with only that file.
+Ship writes that controller, and no other, into `packages/core/src/data/controllers/shipped.json`
+(the manager's dev server, `gameFile.ts`), which the game imports
+(`packages/core/src/controllers/shipped.ts`). The game works offline with only that file. After a
+later change the button is "Ship these changes", until the file has them (`gameIsCurrent`). A
+controller already in the file under the same name is replaced. Commit the file; players get it with
+the next release. `pnpm controllers:export` writes every shipped controller at once.
 
 ## At runtime
 
