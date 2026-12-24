@@ -625,6 +625,14 @@ export const en = {
     whoop: { name: 'Whoop 75', description: 'Tiny 1S brushless whoop in ducts, flown through its camera. Bounces off things.' },
     racer: { name: 'Racer 5', description: 'Five-inch 4S racing quad: eleven times its weight in thrust. Flown through its camera.' },
   },
+  // In flight: what each control does (ControlsCard.vue).
+  controlsCard: {
+    open: 'What each control does',
+    controller: 'Controller',
+    stick: { left: (way: string) => `Left stick ${way}`, right: (way: string) => `Right stick ${way}` },
+    tryIt: 'Move or press something to see it light up.',
+    change: 'Change controls',
+  },
   padStatus: {
     none: 'No controller connected',
     ready: (name: string) => `${name}: connected and set up`,

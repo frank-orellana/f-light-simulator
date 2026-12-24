@@ -607,6 +607,13 @@ export const es: Messages = {
     whoop: { name: 'Whoop 75', description: 'Whoop diminuto 1S sin escobillas, con hélices carenadas, volado por su cámara. Rebota contra todo.' },
     racer: { name: 'Racer 5', description: 'Cuadricóptero de carreras de cinco pulgadas y 4S: empuja once veces su peso. Se vuela por su cámara.' },
   },
+  controlsCard: {
+    open: 'Qué hace cada control',
+    controller: 'Control',
+    stick: { left: (way) => `Stick izquierdo ${way}`, right: (way) => `Stick derecho ${way}` },
+    tryIt: 'Mueve o pulsa algo y verás que se ilumina.',
+    change: 'Cambiar controles',
+  },
   padStatus: {
     none: 'Ningún control conectado',
     ready: (name: string) => `${name}: conectado y configurado`,

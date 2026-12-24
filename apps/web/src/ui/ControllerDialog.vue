@@ -20,8 +20,8 @@ import RawChannels from './RawChannels.vue';
 import AuxControls from './AuxControls.vue';
 import GuidedCalibration from './GuidedCalibration.vue';
 import PadDrawing from './PadDrawing.vue';
+import { xboxPartsOf } from './xboxParts';
 import SetupSticks from './SetupSticks.vue';
-import { isXboxStyle, partsByChannel } from '@f-light/core/controllers/gamepadParts';
 import { openIssues } from '@f-light/core/controllers/defaults';
 import { knownDb, selectedKnown, system } from '../input/knownControllers';
 import { browserAdvice } from './browserAdvice';
@@ -133,14 +133,7 @@ const issues = computed(() => openIssues(knownDb.value, knownModel.value?.id ?? 
 /** Another browser or the app avoids some of them: say where. */
 const advice = computed(() => browserAdvice(knownModel.value?.id ?? null, props.deviceKey));
 /** An Xbox-style controller's parts by raw channel, to draw it; null for any other. */
-const xboxParts = computed(() => {
-  const known = selectedKnown.value?.template ? undefined : selectedKnown.value?.match;
-  const xbox = known ? isXboxStyle(knownDb.value, known.model.id) : props.info.vendorId === '045e' || /xbox|xinput/i.test(props.deviceId);
-  if (type.value !== 'gamepad' || !xbox) return null;
-  const standard = navigator.getGamepads()[props.index]?.mapping === 'standard';
-  const parts = partsByChannel({ standard, axes: props.axes }, known && { db: knownDb.value, modelId: known.model.id, layout: known.layout });
-  return parts.size ? parts : null;
-});
+const xboxParts = computed(() => xboxPartsOf({ id: props.deviceId, index: props.index, axes: props.axes, info: props.info }, type.value));
 /** Nothing bound: a banner offers the guided calibration. */
 const empty = computed(() => !CONTROL_NAMES.some((n) => mapping.value[n]) && !AUX_NAMES.some((n) => mapping.value[n]));
 const unset = computed(() => CONTROL_NAMES.filter((n) => !mapping.value[n] && !none.value.includes(n)).length);
