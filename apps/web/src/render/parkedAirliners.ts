@@ -9,15 +9,13 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import '@babylonjs/core/Meshes/thinInstanceMesh';
 import type { Scene } from '@babylonjs/core/scene';
-import { airlinerModel } from '@f-light/core/model/airliners';
+import { airlinerModel, type ParkedAirliner } from '@f-light/core/model/airliners';
 import { withoutCovered } from '@f-light/core/model/covered';
 import { modelMeshes, type Detail } from '@f-light/core/model/mesh';
 import type { SceneryDetail } from '@f-light/core/settings';
 import type { StandSize } from '@f-light/core/worldAeroways';
 import { noShine } from './noShine';
 import { receiveShade } from './sceneryShade';
-
-export interface Parked { x: number; y: number; z: number; heading: number; size: StandSize }
 
 /** How far each is drawn in full (0: never), as a low model, and at all, m. */
 const REACH: Record<SceneryDetail, { full: number; low: number; far: number }> = {
@@ -34,7 +32,7 @@ const LENGTH: Record<StandSize, number> = { regional: 31 / 39.5, narrow: 1, wide
 const DIM = 0.8;
 
 export function createParkedAirliners(scene: Scene) {
-  const tiles = new Map<string, readonly Parked[]>(), made = new Map<string, Mesh>();
+  const tiles = new Map<string, readonly ParkedAirliner[]>(), made = new Map<string, Mesh>();
   let material: StandardMaterial | undefined;
   let scenery: SceneryDetail = 'medium', enabled = true, stale = false, version = 0, casting = '';
   let atX = Infinity, atZ = Infinity;
@@ -54,7 +52,7 @@ export function createParkedAirliners(scene: Scene) {
     // A square-edged body will do far off.
     const plain = () => ({ ...model, parts: model.parts.filter((p) => FAR_PARTS.includes(p.id))
       .map((p) => (p.shape === 'loft' ? { ...p, sections: p.sections.map((s) => ({ ...s, round: 0 })) } : p)) });
-    for (const part of far ? modelMeshes(plain(), 'low') : withoutCovered(modelMeshes(model, detail), model.materials)) {
+    for (const part of far ? modelMeshes(plain(), 'low') : withoutCovered(modelMeshes(model, detail).filter((p) => p.seen !== 'never'), model.materials)) {
       const from = positions.length / 3, { r, g, b } = Color3.FromHexString(model.materials[part.material].colour).scale(DIM);
       for (const v of part.positions) positions.push(v);
       for (const v of part.normals) normals.push(v);
@@ -105,7 +103,7 @@ export function createParkedAirliners(scene: Scene) {
     setScenery(next: SceneryDetail) { scenery = next; stale = true; },
     setEnabled(on: boolean) { if (enabled !== on) { enabled = on; stale = true; } },
     /** Those of a tile; none: it is gone. */
-    set(tile: string, parked: readonly Parked[]) {
+    set(tile: string, parked: readonly ParkedAirliner[]) {
       if (parked.length) tiles.set(tile, parked);
       else if (!tiles.delete(tile)) return;
       stale = true;

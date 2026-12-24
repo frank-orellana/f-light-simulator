@@ -303,6 +303,13 @@ export function fieldWorld(map: FieldMap, trees: readonly Tree[] = map.trees, so
   const inside = touch();
   const near = structureGrid(mapStructures(map));
   const nearSolid = structureGrid(solids, 16);
+  // What the streamed world has standing on its tiles: laid out again when tiles come and go.
+  let laid: readonly Structure[] = [], nearParked = structureGrid(laid);
+  const parkedNear = (x: number, z: number) => {
+    const now = map.world?.solids ?? laid;
+    if (now !== laid) nearParked = structureGrid(laid = now);
+    return nearParked(x, z);
+  };
   const inTree = treeGrid(trees, height);
   const exit = vec3();
   // A city's own model, once its tiles are loaded: solid as drawn, and the map's boxes there are not.
@@ -312,6 +319,7 @@ export function fieldWorld(map: FieldMap, trees: readonly Tree[] = map.trees, so
   const solidAt = (p: Vec3, not: Structure) => {
     for (const s of near(p[0], p[2])) if (s !== not && insideStructure(s, p, inside)) return true;
     if (solids.length) for (const s of nearSolid(p[0], p[2])) if (s !== not && insideStructure(s, p, inside)) return true;
+    for (const s of parkedNear(p[0], p[2])) if (s !== not && insideStructure(s, p, inside)) return true;
     return false;
   };
   return {
@@ -341,6 +349,9 @@ export function fieldWorld(map: FieldMap, trees: readonly Tree[] = map.trees, so
         for (const s of nearSolid(p[0], p[2])) {
           if (insideStructure(s, p, inside, from) && inside.depth < least) { least = inside.depth; best = s; }
         }
+      }
+      for (const s of parkedNear(p[0], p[2])) {
+        if (insideStructure(s, p, inside, from) && inside.depth < least) { least = inside.depth; best = s; }
       }
       if (best) {
         // A way out into another solid (boxes side by side, a gate's post under its beam) is

@@ -170,7 +170,7 @@ is not built yet is greyed out with "Later" in the UI:
       USGS laser scan (`src/scanBuildings.ts`, `place/scannedRoofs.ts`). Another airport under a scan needs only its own file
       there and its buildings put in tiles, as `bostonModels.ts` does; Chicago could be tried the same way.
 - [ ] Logan: Terminal E's roof in its real red.
-- [ ] Parked airliners (core `worldAeroways.ts`, `WorldGate.stand`; geodata `stands.ts`): solid, to fly into; a few touch a
+- [ ] Parked airliners (core `worldAeroways.ts`, `WorldGate.stand`; geodata `stands.ts`): a few touch a
       passenger bridge of Logan's scan, which OpenStreetMap does not have; more liveries.
 - [ ] Boston: garden walls and docks (left out: 40% of the triangles).
 - [ ] Releases for players carry terrain, imagery and trees only (`TILE_KINDS`, `playerRelease.ts`): add `city`, which is

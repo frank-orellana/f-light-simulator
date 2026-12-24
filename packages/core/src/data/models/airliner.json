@@ -21,7 +21,7 @@
     { "id": "window", "shape": "box", "at": [1.97, 3.95, 13.035], "size": [0.06, 0.36, 0.24], "material": "glass", "repeat": { "count": 34, "step": [0, 0, -0.72] }, "mirror": "x", "detail": "high" },
     { "id": "plainWindows", "shape": "box", "at": [1.94, 3.95, 0.79], "size": [0.12, 0.26, 24.49], "material": "glass", "mirror": "x", "detail": "low" },
     { "id": "door", "shape": "box", "at": [1.93, 3.63, 14.813], "size": [0.06, 1.85, 0.85], "material": "silver", "repeat": { "count": 2, "step": [0, 0, -26.86] }, "mirror": "x", "detail": "high" },
-    { "id": "wing", "shape": "wing", "at": [1.2, 2.35, 1.777], "roll": -0.1, "span": 16.7, "chord": 7.505, "tipChord": 1.659, "sweep": 8.413, "airfoil": "semiSymmetric", "thicknessRatio": 0.12, "material": "silver", "mirror": "x", "solid": true, "detail": "high" },
+    { "id": "wing", "shape": "wing", "at": [1.2, 2.35, 1.777], "roll": -0.1, "span": 16.7, "chord": 7.505, "tipChord": 1.659, "sweep": 8.413, "airfoil": "semiSymmetric", "thicknessRatio": 0.12, "material": "silver", "mirror": "x", "detail": "high" },
     { "id": "wingPlain", "shape": "group", "at": [1.2, 2.35, 1.777], "roll": -0.1, "mirror": "x", "detail": "low", "parts": [
       { "id": "plate", "shape": "plate", "pitch": -1.5708, "outline": [[0, 1.876], [16.7, -7.998], [16.7, -9.657], [0, -5.629]], "thickness": 0.44, "material": "silver" }
     ] },
@@ -34,11 +34,11 @@
       { "id": "plain", "shape": "loft", "sections": [{ "z": 1.802, "y": 0, "width": 1.823, "height": 1.823, "round": 0.6 }, { "z": -0.212, "y": 0, "width": 2.12, "height": 2.12, "round": 0.6 }, { "z": -2.014, "y": 0, "width": 1.06, "height": 1.06, "round": 0.6 }], "material": "white", "detail": "low" },
       { "id": "plainIntake", "shape": "box", "at": [0, 0, 1.802], "size": [1.187, 1.187, 0.06], "material": "dark", "detail": "low" }
     ] },
-    { "id": "fin", "shape": "wing", "at": [0, 5.23, -13.627], "roll": -1.5708, "span": 7.17, "chord": 6.123, "tipChord": 2.37, "sweep": 4.266, "airfoil": "symmetric", "thicknessRatio": 0.09, "material": "navy", "solid": true, "detail": "high" },
+    { "id": "fin", "shape": "wing", "at": [0, 5.23, -13.627], "roll": -1.5708, "span": 7.17, "chord": 6.123, "tipChord": 2.37, "sweep": 4.266, "airfoil": "symmetric", "thicknessRatio": 0.09, "material": "navy", "detail": "high" },
     { "id": "finPlain", "shape": "group", "at": [0, 5.23, -13.627], "roll": -1.5708, "detail": "low", "parts": [
       { "id": "plate", "shape": "plate", "pitch": -1.5708, "outline": [[0, 1.531], [7.17, -3.673], [7.17, -6.043], [0, -4.592]], "thickness": 0.36, "material": "navy" }
     ] },
-    { "id": "tailplane", "shape": "wing", "at": [0.4, 4.59, -15.484], "roll": -0.1, "span": 6.802, "chord": 3.95, "tipChord": 1.383, "sweep": 3.2, "airfoil": "symmetric", "thicknessRatio": 0.09, "material": "silver", "mirror": "x", "solid": true, "detail": "high" },
+    { "id": "tailplane", "shape": "wing", "at": [0.4, 4.59, -15.484], "roll": -0.1, "span": 6.802, "chord": 3.95, "tipChord": 1.383, "sweep": 3.2, "airfoil": "symmetric", "thicknessRatio": 0.09, "material": "silver", "mirror": "x", "detail": "high" },
     { "id": "tailplanePlain", "shape": "group", "at": [0.4, 4.59, -15.484], "roll": -0.1, "mirror": "x", "detail": "low", "parts": [
       { "id": "plate", "shape": "plate", "pitch": -1.5708, "outline": [[0, 0.988], [6.802, -2.854], [6.802, -4.236], [0, -2.963]], "thickness": 0.24, "material": "silver" }
     ] },
@@ -46,6 +46,17 @@
     { "id": "wheelPlain", "shape": "box", "at": [2.91, 0.52, -0.987], "size": [1.2, 1.04, 0.95], "material": "rubber", "mirror": "x", "detail": "low" },
     { "id": "gearLeg", "shape": "box", "at": [2.91, 1.455, -0.987], "size": [0.26, 1.79, 0.26], "material": "steel", "mirror": "x", "detail": "high" },
     { "id": "noseWheel", "shape": "cylinder", "at": [0.2, 0.36, 15.01], "roll": 1.5708, "radius": 0.36, "height": 0.22, "material": "rubber", "mirror": "x", "detail": "high" },
-    { "id": "noseLeg", "shape": "box", "at": [0, 1.055, 15.01], "size": [0.2, 1.59, 0.2], "material": "steel" }
+    { "id": "noseLeg", "shape": "box", "at": [0, 1.055, 15.01], "size": [0.2, 1.59, 0.2], "material": "steel" },
+    { "id": "wingHit", "shape": "group", "at": [1.2, 2.35, 1.777], "roll": -0.1, "mirror": "x", "seen": "never", "parts": [
+      { "id": "box1", "shape": "box", "at": [2.783, 0, -3.035], "heading": 0.394, "size": [6.03, 0.36, 6.029], "material": "silver", "solid": true },
+      { "id": "box2", "shape": "box", "at": [8.35, 0, -5.352], "heading": 0.394, "size": [6.03, 0.36, 4.23], "material": "silver", "solid": true },
+      { "id": "box3", "shape": "box", "at": [13.917, 0, -7.669], "heading": 0.394, "size": [6.03, 0.36, 2.431], "material": "silver", "solid": true }
+    ] },
+    { "id": "finHit", "shape": "group", "at": [0, 5.23, -13.627], "roll": -1.5708, "seen": "never", "parts": [
+      { "id": "box1", "shape": "box", "at": [3.585, 0, -3.195], "heading": 0.435, "size": [7.905, 0.32, 3.852], "material": "silver", "solid": true }
+    ] },
+    { "id": "tailplaneHit", "shape": "group", "at": [0.4, 4.59, -15.484], "roll": -0.1, "mirror": "x", "seen": "never", "parts": [
+      { "id": "box1", "shape": "box", "at": [3.401, 0, -2.266], "heading": 0.36, "size": [7.267, 0.2, 2.496], "material": "silver", "solid": true }
+    ] }
   ]
 }

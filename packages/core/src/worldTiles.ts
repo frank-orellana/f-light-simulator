@@ -9,7 +9,7 @@
 // while the camera is close to it compared with its size, so the ground is fine nearby and
 // coarse far away (tilesAround).
 import type { CitySolids } from './citySolids.ts';
-import { geoToLocal, localToGeo, type GeoPoint } from './map.ts';
+import { geoToLocal, localToGeo, type GeoPoint, type Structure } from './map.ts';
 import type { TerrainChunk } from './terrain.ts';
 import type { AerowaySurface } from './worldAeroways.ts';
 
@@ -264,6 +264,8 @@ export class WorldGround {
   private last?: GroundTile;
   private _surfaceRevision = 0;
   readonly origin: GeoPoint;
+  private readonly boxes = new Map<string, readonly Structure[]>();
+  private _solids: readonly Structure[] = [];
   /** The buildings of a city's own model that are loaded, to fly into. */
   city?: CitySolids;
   constructor(origin: GeoPoint) {
@@ -279,6 +281,16 @@ export class WorldGround {
     for (const t of this.tiles.values()) if (t.x0 < r.x1 && t.x1 > r.x0 && t.z0 < r.z1 && t.z1 > r.z0) out.push(t.chunk);
     return out;
   }
+
+  /** What stands on a tile and can be flown into (parked airliners); none: it is gone. */
+  setSolids(tile: string, solids: readonly Structure[]) {
+    if (solids.length) this.boxes.set(tile, solids);
+    else if (!this.boxes.delete(tile)) return;
+    this._solids = [...this.boxes.values()].flat();
+  }
+
+  /** All of them: another list whenever one changes. */
+  get solids() { return this._solids; }
 
   /** Monotonic counter incremented whenever streamed aeroway surface tiles change. */
   get surfaceRevision(): number {

@@ -19,7 +19,7 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { Scene } from '@babylonjs/core/scene';
 import { heightAt, type FieldMap } from '@f-light/core/map';
-import { isTaken } from '@f-light/core/model/airliners';
+import { airlinerSolids, isTaken } from '@f-light/core/model/airliners';
 import type { SceneryDetail } from '@f-light/core/settings';
 import { terrainReach, type TerrainChunk } from '@f-light/core/terrain';
 import { tileName, tileRect, type TileKey } from '@f-light/core/worldTiles';
@@ -451,10 +451,12 @@ export function createWorldAeroways(scene: Scene, builds: BuildQueue) {
     const mLine = buildMesh(`worldAeroLine@${name}`, lineBuf, scene, lineMat, cx, cz, enabled);
     if (mLine) meshes.push(mLine);
     entry.meshes = meshes;
-    parked.set(name, entry.data.gates.filter(isTaken).map(({ stand }) => {
+    const airliners = entry.data.gates.filter(isTaken).map(({ stand }) => {
       const x = r.x0 + stand!.u * width, z = r.z0 + stand!.v * depth;
       return { x, y: groundAt(x, z) + APRON_LIFT, z, heading: stand!.heading, size: stand!.size };
-    }));
+    });
+    parked.set(name, airliners);
+    activeMap.world?.setSolids(name, airliners.flatMap(airlinerSolids));
   }
 
   /** Whether it was never built, or the ground under it has changed since. */
@@ -502,6 +504,7 @@ export function createWorldAeroways(scene: Scene, builds: BuildQueue) {
     if (entry) clearMeshes(entry);
     parked.set(name, []);
     map?.world?.clearSurface(name);
+    map?.world?.setSolids(name, []);
     loaded.delete(name);
   }
 
