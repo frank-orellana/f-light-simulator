@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
-import ts from 'typescript';
+import { transformSync } from 'esbuild';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine.js';
 import type { Camera } from '@babylonjs/core/Cameras/camera.js';
 import { Quaternion } from '@babylonjs/core/Maths/math.vector.js';
@@ -23,13 +23,13 @@ type Rig = {
 /** cameras.ts run as Vite would: its imports have no file endings, which Node needs. */
 async function rig(scene: Scene, plane: TransformNode, aircraft = 'cadet'): Promise<Rig> {
   const source = readFileSync(new URL('../src/render/cameras.ts', import.meta.url), 'utf8');
-  const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+  const js = transformSync(source, { loader: 'ts', format: 'cjs', target: 'es2022' }).code;
   const modules = new Map<string, unknown>();
   for (const [, id] of js.matchAll(/require\("([^"]+)"\)/g)) modules.set(id, await import(id.startsWith('@babylonjs') ? `${id}.js` : id));
-  const exports: { createCameraRig?: (...args: unknown[]) => Rig } = {};
-  runInNewContext(js, { exports, require: (id: string) => modules.get(id) });
+  const module: { exports: { createCameraRig?: (...args: unknown[]) => Rig } } = { exports: {} };
+  runInNewContext(js, { module, require: (id: string) => modules.get(id) });
   const look = findAircraft(aircraft)!.flight!.look;
-  return exports.createCameraRig!(scene, plane, () => look);
+  return module.exports.createCameraRig!(scene, plane, () => look);
 }
 
 for (const fps of [72, 36]) {

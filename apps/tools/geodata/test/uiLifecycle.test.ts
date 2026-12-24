@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
-import ts from 'typescript';
+import { transformSync } from 'esbuild';
 
 // Execute the real script setup with lifecycle hooks and browser resources supplied by the test.
 function mountScript(file: string, api: object = {}) {
@@ -10,14 +10,14 @@ function mountScript(file: string, api: object = {}) {
   const timers = new Set<number>();
   let nextTimer = 0, closed = 0;
   const source = readFileSync(new URL('../src/ui/' + file, import.meta.url), 'utf8').split('<script setup lang="ts">')[1].split('</script>')[0];
-  const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+  const js = transformSync(source, { loader: 'ts', format: 'cjs', target: 'es2022' }).code;
   const vue = {
     ref: (value: unknown) => ({ value }), computed: (fn: () => unknown) => ({ get value() { return fn(); } }),
     onMounted: (fn: () => void) => mounted.push(fn), onBeforeUnmount: (fn: () => void) => unmount.push(fn),
   };
   const timer = () => { const id = ++nextTimer; timers.add(id); return id; };
   runInNewContext(js, {
-    exports: {}, console,
+    module: { exports: {} }, console,
     require: (id: string) => {
       if (id === 'vue') return vue;
       if (id.includes('i18n')) return { i18n: { realCurrentLang: 'en' }, t: {} };
