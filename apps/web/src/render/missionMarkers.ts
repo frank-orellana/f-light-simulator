@@ -1,7 +1,7 @@
 // A mission's next objective in 3D (docs/todo/aircraft.md, Mission mode): its zone as a ring on
 // the ground with a see-through column over it (a spot's, not a wide field's) and a beam to find it from afar (a hiker in a
 // rescue's, a parcel where one is picked up), a gate as its frame, and a pursuit's target as a
-// small orange aircraft where the runner says it is, in a bubble of the pursuit's radius that
+// small orange aircraft where the runner says it is, banked into its turns, in a bubble of the pursuit's radius that
 // turns green while the pilot is inside it. Built once per objective, moved per frame; unlit
 // and out of the fog, as guidance should be. The figures of an air show have no place: the
 // mission's HUD shows them.
@@ -67,7 +67,7 @@ export function createMissionMarkers(scene: Scene): MissionMarkers {
   let pulse: Mesh[] = []; // beacons that breathe
   /** Beams, hidden once the pilot is this near (m, across the ground), not to fly in one. */
   let beams: { mesh: Mesh; x: number; z: number; near: number }[] = [];
-  let target: { node: TransformNode; radius: number; last: Vector3 | null } | null = null;
+  let target: { node: TransformNode; radius: number } | null = null;
 
   function part<T extends Mesh>(mesh: T, mat: StandardMaterial, parent: TransformNode): T {
     mesh.material = mat;
@@ -154,7 +154,7 @@ export function createMissionMarkers(scene: Scene): MissionMarkers {
     light.position.y = 0.45;
     pulse.push(light);
     part(MeshBuilder.CreateSphere('missionTargetBubble', { diameter: 2 * radius, segments: 24, sideOrientation: Mesh.DOUBLESIDE }, scene), bubbleMat, node);
-    target = { node, radius, last: null };
+    target = { node, radius };
   }
 
   function clear() {
@@ -191,13 +191,10 @@ export function createMissionMarkers(scene: Scene): MissionMarkers {
       for (const b of beams) b.mesh.isVisible = Math.hypot(at[0] - b.x, at[2] - b.z) > b.near;
       const where = snapshot.target;
       if (target && where) {
-        const p = new Vector3(...where);
-        // Facing the way it moves, nose up or down with its climb.
-        const d = target.last ? p.subtract(target.last) : Vector3.Zero();
-        if (d.lengthSquared() > 1e-6) target.node.rotation.set(-Math.atan2(d.y, Math.hypot(d.x, d.z)), Math.atan2(d.x, d.z), 0);
-        target.node.position.copyFrom(p);
-        target.last = p;
-        const inside = Math.hypot(at[0] - where[0], at[1] - where[1], at[2] - where[2]) <= target.radius;
+        const [x, y, z] = where.position;
+        target.node.position.set(x, y, z);
+        target.node.rotation.set(-where.climb, where.heading, -where.bank);
+        const inside = Math.hypot(at[0] - x, at[1] - y, at[2] - z) <= target.radius;
         bubbleMat.emissiveColor.copyFrom(inside ? nearColour : farColour);
       }
     },

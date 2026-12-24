@@ -34,11 +34,11 @@ const lever = computed(() => {
   const y = centred ? 18 - props.value * 13 : 31 - props.value * 26;
   return { y, from: centred ? 18 : 31 };
 });
-/** A press has one light, a switch one per position. */
+/** A press has one light, a switch one per position, and the view one per view. */
 const lights = computed(() => {
   const s = spec.value;
   if (s.kind !== 'switch') return [];
-  if ('press' in s) return [{ x: 24, on: props.value === 1 }];
+  if ('press' in s && props.name !== 'view') return [{ x: 24, on: props.value === 1 }];
   const n = s.positions, gap = 14;
   return Array.from({ length: n }, (_, i) => ({ x: 24 + (i - (n - 1) / 2) * gap, on: Math.round(props.value) === i }));
 });

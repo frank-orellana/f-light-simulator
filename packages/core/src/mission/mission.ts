@@ -16,14 +16,14 @@ export interface MissionZone { center: Vec3; radius: number; below?: number; abo
 /**
  * What finishes an objective.
  * - takeoff: leaving the ground (anywhere).
- * - landing: touching down, in a zone if given, no faster than maxSpeed m/s if given; with roll,
- *   once it has then rolled that many seconds, or stopped (a crash meanwhile still counts).
+ * - landing: touching down, no faster than maxSpeed m/s if given, in a zone if given or rolling
+ *   into it afterwards, from any side; with roll, once it has then rolled that many seconds, or stopped (a crash meanwhile still counts).
  * - zone: being in the zone, for hold seconds on end if given (a hover over a spot), no
  *   faster than maxSpeed m/s if given (a rescue: low and still over the person).
- * - gate: flying through a gate (gates.ts), along its heading.
- * - pursuit: staying within radius m of a target that moves along path at speed m/s from
- *   path[0] once this objective is next, for seconds in all (not on end). The target stops at
- *   the path's end, or goes round again with loop.
+ * - gate: flying through a gate (gates.ts), along its heading, or from either side with eitherWay.
+ * - pursuit: staying within radius m of a target that flies the smooth curve path pulls it along
+ *   (flightPath.ts) at speed m/s from path[0] once this objective is next, for seconds in all
+ *   (not on end). The target stops at the path's end, or goes round again with loop.
  * - manoeuvre: an air show figure, a whole loop or roll within `within` seconds (default
  *   MANOEUVRE_WINDOW): see MissionRunner for how each is told.
  */
@@ -31,7 +31,7 @@ export type MissionTrigger =
   | { kind: 'takeoff' }
   | { kind: 'landing'; zone?: MissionZone; maxSpeed?: number; roll?: number }
   | { kind: 'zone'; zone: MissionZone; hold?: number; maxSpeed?: number }
-  | { kind: 'gate'; gate: Gate }
+  | { kind: 'gate'; gate: Gate; eitherWay?: boolean }
   | { kind: 'pursuit'; path: Vec3[]; speed: number; radius: number; seconds: number; loop?: boolean }
   | { kind: 'manoeuvre'; manoeuvre: Manoeuvre; within?: number };
 
@@ -138,6 +138,7 @@ function checkTrigger(t: unknown, where: string, fail: (p: string) => void) {
       if (!isNumber(g.heading)) fail(`${where}.gate.heading`);
       if (!(isNumber(g.width) && g.width >= 0)) fail(`${where}.gate.width`);
       if (!positive(g.height)) fail(`${where}.gate.height`);
+      if (t.eitherWay !== undefined && typeof t.eitherWay !== 'boolean') fail(`${where}.eitherWay`);
       return;
     }
     default: fail(`${where}.kind`);
@@ -217,36 +218,4 @@ export function inZone(zone: MissionZone, p: Vec3): boolean {
   if (dx * dx + dz * dz > zone.radius * zone.radius) return false;
   const dy = p[1] - zone.center[1];
   return dy >= -(zone.below ?? Infinity) && dy <= (zone.above ?? Infinity);
-}
-
-/** A path's length, m, back to its start with loop. */
-export function pathLength(path: readonly Vec3[], loop = false): number {
-  let total = 0;
-  const n = path.length;
-  for (let i = 0; i < (loop ? n : n - 1); i++) {
-    const a = path[i], b = path[(i + 1) % n];
-    total += Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
-  }
-  return total;
-}
-
-/**
- * The point distance m along a path of straight legs: held at the end, or wrapped round
- * with loop.
- */
-export function pathPoint(path: readonly Vec3[], distance: number, loop = false): Vec3 {
-  const n = path.length;
-  const total = pathLength(path, loop);
-  if (n < 2 || total <= 0) return [...path[0]];
-  let d = loop ? ((distance % total) + total) % total : Math.max(0, Math.min(total, distance));
-  for (let i = 0; i < (loop ? n : n - 1); i++) {
-    const a = path[i], b = path[(i + 1) % n];
-    const leg = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
-    if (d <= leg && leg > 0) {
-      const f = d / leg;
-      return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f];
-    }
-    d -= leg;
-  }
-  return [...path[loop ? 0 : n - 1]];
 }

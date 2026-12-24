@@ -173,6 +173,30 @@ test('a switch on a button that steps moves on each press; without stepping it h
   assert.deepEqual([0, 1, 0, 1, 0, 1, 0, 1].map(withEasy), [-1, 0, 0, 1, 1, 2, 2, -1]);
 });
 
+test('the view goes round: a step for each press of a button, or each move of a switch either way', () => {
+  const button: Binding = { channel: 0, rest: 0, min: 0, max: 1, sign: 1 };
+  const lever: Binding = { channel: 0, rest: -1, min: -1, max: 1, sign: 1 };
+  /** The place shown in the setup and the steps the game takes, for the input's readings in turn. */
+  const go = (view: Binding, readings: number[]) => {
+    const shown: SwitchSteps = {}, flown: SwitchSteps = {};
+    return {
+      shown: readings.map((v) => readControls([v], { view }, shown).aux!.view),
+      steps: readings.map((v) => flownControls([v], { view }, flown).aux!.view),
+    };
+  };
+  assert.deepEqual(go(button, [0, 1, 1, 0, 1, 0, 1]), { shown: [0, 1, 1, 1, 2, 2, 0], steps: [0, 1, 0, 0, 1, 0, 1] });
+  assert.deepEqual(go(button, [1, 0, 1]).steps, [0, 0, 1], 'held when first read: not a press');
+  // Three positions: down, middle, up and back again, a view each.
+  assert.deepEqual(go(lever, [-1, 0, 0, 1, 0, -1]), { shown: [0, 1, 1, 2, 0, 1], steps: [0, 1, 0, 1, 1, 1] });
+  assert.deepEqual(go(lever, [1, -1, 1]).steps, [0, 1, 1], 'a two-position switch, wherever it starts');
+  assert.deepEqual(go({ channel: 0, rest: 9 / 7, min: -1, max: 9 / 7, sign: 1 }, [9 / 7, -1, 9 / 7, 1 / 7]).steps, [0, 1, 0, 1], 'a hat');
+  // A reset is no step, also with the switch away from where it started.
+  const steps: SwitchSteps = {};
+  for (const v of [-1, 0]) flownControls([v], { view: lever }, steps);
+  resetSteps(steps);
+  assert.equal(flownControls([0], { view: lever }, steps).aux!.view, 0);
+});
+
 test('a switch on a button says nothing in flight until it is pressed, and again after a reset', () => {
   const b = (channel: number): Binding => ({ channel, rest: 0, min: 0, max: 1, sign: 1, step: true });
   const m: Mapping = { arm: b(0), turtle: b(1), flaps: b(2), flightMode: b(3), governor: { ...b(4), step: undefined }, parkingBrake: b(5) };

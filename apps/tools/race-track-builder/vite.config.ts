@@ -1,6 +1,7 @@
 import { fileURLToPath, URL } from 'node:url';
 import { defineConfig, type Plugin, type ViteDevServer } from 'vite';
 import vue from '@vitejs/plugin-vue';
+import { ownTiles } from '../../web/ownTiles.ts';
 import { placesDevPath } from '../../web/placesProxy.ts';
 import { allowDevice } from 'web-dev-dashboard/guard';
 import { modelsApi } from './modelsApi.ts';
@@ -79,7 +80,7 @@ export default defineConfig({
   // The game's maps, tiles, models and trees, as the game serves them.
   publicDir: `${web}/public`,
   resolve: { alias: { '@web': `${web}/src` } },
-  define: { __APP_VERSION__: JSON.stringify('race-track-builder') },
+  define: { __APP_VERSION__: JSON.stringify('race-track-builder'), __OWN_TILES__: JSON.stringify(ownTiles()) },
   // As the game: Babylon served as it is (its shaders load by dynamic import).
   optimizeDeps: { exclude: ['@babylonjs/core', '@babylonjs/loaders'] },
   server: {
