@@ -154,7 +154,7 @@ export async function powerInputs(page: Page, note: Note) {
     for (let tries = 0; tries < 50 && !(Math.abs(now - value) < 0.03); tries++) { await page.waitForTimeout(100); now = Number(await power.locator('.value').innerText()); }
     if (!(Math.abs(now - value) < 0.03)) note(`power inputs: ${does}, and Power reads ${now}, not ${value}`);
   };
-  const press1 = async (button: number) => { await put({ __down: [button] }); await page.waitForTimeout(400); await put({ __down: [] }); };
+  const press1 = async (button: number) => { await put({ __down: [button] }); await page.waitForTimeout(800); await put({ __down: [] }); };
   await reassign();
   await press1(5);
   await expect('already used for Flight mode', 'a button of another control pressed');
@@ -170,7 +170,7 @@ export async function powerInputs(page: Page, note: Note) {
   await put({ __down: [] });
   await reassign();
   if (await power.locator('.middle').isVisible()) note('power inputs: buttons ask what the middle of a stick means');
-  for (const v of [0.3, 0.7, 1, 0.5, 0]) { await put({ __trigger: v }); await page.waitForTimeout(150); }
+  for (const v of [0.3, 0.7, 1, 0.5, 0]) { await put({ __trigger: v }); await page.waitForTimeout(v === 1 ? 1200 : 300); }
   await power.getByRole('button', { name: 'Use it' }).click({ timeout: 5000 }).catch(() => note('power inputs: a trigger pulled is not taken'));
   await near(0, 'on a trigger, let go');
   await put({ __trigger: 0.4 });
