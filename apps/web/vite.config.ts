@@ -1,23 +1,17 @@
 import { deliveryPlan, readSource, writeContent } from '../tools/delivery.ts';
 import { join, resolve } from 'node:path';
-import { createReadStream, existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createReadStream, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath, URL } from 'node:url';
 import { defineConfig, loadEnv, type Connect, type Plugin } from 'vite';
 import vue from '@vitejs/plugin-vue';
 import { currentVersion } from './version.ts';
+import { ownTiles } from './ownTiles.ts';
 import { deviceFrom, deviceName, saveHitches, saveResult } from './e2e/perfStore.ts';
 import { placesDevPath } from './placesProxy.ts';
 import { contentSecurityPolicy, headersFile, hostedHeaders, readHeadersFile } from './securityHeaders.ts';
 
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
-
-/** The layers and zooms of the world's tiles this copy has of its own (public/tiles, not in git): 'terrain/13'. */
-function ownTiles(): string[] {
-  const dir = join(repoRoot, 'apps/web/public/tiles');
-  const folders = (path: string) => (existsSync(path) ? readdirSync(path, { withFileTypes: true }).filter((one) => one.isDirectory()).map((one) => one.name) : []);
-  return folders(dir).flatMap((layer) => folders(join(dir, layer)).map((zoom) => `${layer}/${zoom}`));
-}
 
 /** Dev only: the tree set to compare the game's with (src/dev/treeSet.ts), from the shared data folder. */
 const treeSet = (): Plugin => ({
