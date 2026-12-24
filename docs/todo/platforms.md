@@ -51,7 +51,8 @@ platforms it affects. Sound and full screen on the keyboard are in [Screen and s
 - [ ] VR in the phone apps: Android's WebView and iOS have no WebXR. Check the VR button stays
       hidden there (`canEnterVr`). *Apps, iOS.*
 - [ ] Offline in the browser: no web app manifest or service worker, so the site needs a
-      connection; only the desktop app plays its bundled places offline. Decide with the Quest PWA
+      connection; only the desktop app plays its bundled places offline. Maps can be kept on the
+      device since 2026-12-24 (Settings, Downloads), so what is missing is the page itself. Decide with the Quest PWA
       (below) whether phones and computers get an installable site. *Web.*
       - [ ] Frank, 2026-12-18: the sim needs to work offline.
 - [P] Browser tests: run the smoke test in Firefox and WebKit too (welcome to free flight on pull

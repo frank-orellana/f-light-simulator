@@ -2680,7 +2680,7 @@ onErrorCaptured((_err, instance) => {
   />
   <SettingsScreen
     v-if="settingsOpen" v-model:tab="settingsTab" :profile="profile" :device-id="pad?.id ?? ''" :device-name="padName"
-    :device-key="pad?.calibration ?? ''" :show-keyboard="onComputer" :account-user="accountUser"
+    :device-key="pad?.calibration ?? ''" :show-keyboard="onComputer" :account-user="accountUser" :in-use="canReturn ? profile.flight : undefined"
     :devices="pads" :device-index="pad?.index" @select-controller="selectPad"
     @account-change="setSignedInAccount" @sync-account="syncingProfileStore.syncNow(profile)"
     @use-controller="useController" @delete-controller="deleteController" @import-controller="importController"

@@ -20,6 +20,7 @@ import {
 import { languages, signedDegrees, t } from '../i18n';
 import type { AccountUser } from '../platform/account';
 import AccountPanel from './AccountPanel.vue';
+import DownloadsCard from './DownloadsCard.vue';
 import { keyLabel } from './keyHints';
 import { savedControllerLabel } from './controllerName';
 import { downloadController } from './controllerFile';
@@ -45,6 +46,8 @@ const props = defineProps<{
   deviceIndex?: number;
   showKeyboard: boolean; // a computer, where keys are shown and can be changed
   accountUser: AccountUser | null;
+  /** The flight under way, whose map and race cannot be removed. */
+  inUse?: { map?: string; track?: string };
 }>();
 const emit = defineEmits<{
   close: [];
@@ -207,6 +210,7 @@ async function importFile(e: Event) {
               <button class="sw" role="switch" :aria-checked="profile.telemetry" :aria-label="t.shareUsage" @click="emit('telemetry', !profile.telemetry)"><i /></button>
             </div>
           </section>
+          <DownloadsCard class="card" :in-use="inUse" />
           <section class="card">
             <h2>{{ t.settingsSections.flying }}</h2>
             <div class="row">

@@ -19,6 +19,7 @@ import { isTutorialCompleted, trackCompletion, type Progress } from '@f-light/co
 import { DEFAULT_PASS_SCORE } from '@f-light/core/training';
 import { countedSteps, FIT_CLEARANCE, lapsToFly, trackOpening, type RaceTrack } from '@f-light/core/race/track';
 import { TRACKS, canRace, findTrack, raceAircraft, optionalCourses, downloadBytes, installCourse } from '../platform/courseContent';
+import { isKept } from '../platform/placeFiles';
 import type { Mission } from '@f-light/core/mission/mission';
 import { MISSIONS, canStartMission, findMission, missionAircraft } from '@f-light/core/mission/missions';
 import {
@@ -157,6 +158,8 @@ async function downloadCourse(file: typeof optionalCourses[number]) {
   }
 }
 const raceTrack = ref<RaceTrack | undefined>(findTrack(props.initial.track ?? '') ?? TRACKS[0]);
+// A downloaded race can be removed in the settings, over this menu.
+watch(TRACKS, () => { if (raceTrack.value && !TRACKS.includes(raceTrack.value)) raceTrack.value = TRACKS[0]; });
 const racers = computed(() => raceTrack.value ? raceAircraft(raceTrack.value) : []);
 const raceAircraftId = ref<string | undefined>(
   racers.value.some((a) => a.id === props.initial.aircraft) ? props.initial.aircraft : racers.value[0]?.id,
@@ -241,6 +244,7 @@ const placeBadge = (id: string) => {
   if (!entry.shippable) return t.mapOriginDraft;
   if (entry.origin === 'remote') {
     const mb = (entry.bytes / 1e6).toFixed(1);
+    if (isKept(entry.slug)) return t.downloads.kept;
     return `${t.mapOriginOnline} · ${mb} MB`;
   }
   return t.mapOriginBundled;

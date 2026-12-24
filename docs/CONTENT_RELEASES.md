@@ -238,9 +238,27 @@ Town's base ships everywhere. Its scenery and courses can be selected independen
 - Tested the catalogue with the real env-0 builds through F_LIGHT_PLACES, injecting the
   resulting rows into the env-2 page. Five older builds were flagged. No rebuild or release
   was performed. Configure the same places directory and checkout for day-to-day work.
-- Next handoffs: offline cache controls,
+- Next handoffs:
   shared catalogue transaction with Geodata place builds, and production packaging. Keep the
   private preview payload out of the production catalogue and replace the URL for large maps.
+
+### Downloads and offline maps (2026-12-24)
+
+Settings, General, **Downloads** lists the online maps flown on this device, the downloaded races
+and the distant scenery. A map has **Keep offline** and **Remove**, a race Remove, the scenery
+Clear. The map and race of a flight under way cannot be removed.
+
+- `platform/placeFiles.ts`: one Cache per place version, `f-light-place:<slug>@<version>`. Flying
+  a map keeps the files it asked for. Keep offline downloads every file of its manifest, checks
+  each SHA-256, and only then drops the older version. A kept map's new version downloads by
+  itself while the old one stays usable.
+- Budget: 300 MB for maps not kept, least recently used out first (core `selectCacheEvictions`).
+  Kept maps do not count. The browser is asked not to clear them (`storage.persist`); it may refuse.
+- Whatever reads a place's own files must use `placeFetch`, not `fetch`, or it fails offline.
+- World tiles (`render/worldFiles.ts`): past 6,000 files the oldest go, down to 4,000.
+- Races and map scenery that a new release no longer lists are removed at start.
+- Not covered: distant scenery never flown over, and opening the website itself without a
+  connection (no service worker, todo/platforms.md).
 
 ### The map's own buildings (2026-12-23)
 
@@ -336,13 +354,13 @@ A required dependency still travels with its parent. This applies to places too.
   size covers course and required scenery JSON. Geodata serves current promoted data at
   /places/content/<digest>.json. Dev preview proxies it through places-dev. Downloaded and
   cached payloads require digest verification, hence a secure browser context. Cache Storage
-  is best effort, namespaced flight-content-v1. The place loader owns the separate terrain
-  download and cache. In ordinary flight optional scenery can be absent when offline.
+  is best effort, namespaced flight-content-v1. Places have
+  their own cache (Downloads and offline maps, below). In ordinary flight optional scenery can be absent when offline.
 - No remote CDN has been deployed. Keep required content selected for offline builds.
   Android and offline desktop currently have an empty remote base. To test optional files
   locally use a preview build with a running, matching Geodata checkout. Geodata serves
   only current digests. Production needs immutable storage for old digests, authenticated
-  publication, catalogue updates, cache management and rollback before distributing updates.
+  publication, catalogue updates and rollback before distributing updates.
 - Regression coverage in apps/web/test/delivery.test.ts exercises a reduced temporary build,
   missing optional files, corruption, cache reuse after reload, shared dependencies and stale
   target changes. Use an isolated targets file or test fixture for these checks. A Chromium
