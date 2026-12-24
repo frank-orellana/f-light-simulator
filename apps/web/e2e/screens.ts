@@ -207,7 +207,7 @@ export async function guided(page: Page, note: Note) {
   const range = await title.innerText();
   await next.click();
   await past(range);
-  await past(await title.innerText()); // the rest, read by itself
+  await title.filter({ hasText: 'Give it full power' }).waitFor({ timeout: SLOW }); // the rest, read by itself
   await give('power', [0, -1, 0, 0], [], 'Kept (full-size airplanes)');
   await give('yaw', [1, 0, 0, 0]);
   await give('pitch', [0, 0, 0, 1]);
