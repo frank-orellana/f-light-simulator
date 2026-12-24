@@ -1,0 +1,24 @@
+<script setup lang="ts">
+// The credit for the streamed scenery's data, with the way to each licence. OpenStreetMap's has to
+// show without being asked for, so it is on the start menu's first screen; full: every source, for
+// the list of maps (todo/geodata.md). The same names go beside the files (geodata osmLicence.ts).
+import { t } from '../i18n';
+
+defineProps<{ full?: boolean }>();
+</script>
+
+<template>
+  <span>{{ t.mapDataCredit }}
+    <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors (ODbL)</a> ·
+    <a href="https://openmaptiles.org/" target="_blank" rel="noopener">© OpenMapTiles</a>
+    <template v-if="full"><br>{{ t.distantCredit }}
+      <a href="https://s2maps.eu" target="_blank" rel="noopener">Sentinel-2 cloudless, EOX IT Services GmbH (contains modified Copernicus Sentinel data 2016)</a> ·
+      <a href="https://esa-worldcover.org" target="_blank" rel="noopener">© ESA WorldCover project 2021 (contains modified Copernicus Sentinel data 2021)</a> ·
+      <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> ·
+      <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">Terrain Tiles, Mapzen</a>
+    </template></span>
+</template>
+
+<style scoped>
+a { color: inherit; }
+</style>

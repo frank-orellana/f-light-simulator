@@ -28,7 +28,9 @@ import {
   type TutorialSpec, type TutorialTrackId,
 } from '@f-light/core/tutorials';
 import { t } from '../i18n';
+import { PLACES_BASE_URL } from '../platform/places';
 import AircraftPreview from './AircraftPreview.vue';
+import MapDataCredit from './MapDataCredit.vue';
 import { disposeTurntable, putOn, turntable } from './turntable';
 import { canFullscreen, canRotateScreen, fullscreen, rotateScreen, toggleFullscreen } from './fullscreen';
 import { MAP_ART, SKY } from './mapArt';
@@ -284,9 +286,6 @@ const credits = computed(() => {
   const list = shownMaps.value.flatMap((m) => [
     m.imageryCredit && t.imageryCredit(m.imageryCredit), m.terrainCredit && t.terrainCredit(m.terrainCredit),
   ]).filter((c): c is string => !!c);
-  if (list.length || (props.places?.length ?? 0) > 0 || otherAirports.value.length > 0) {
-    list.push(t.mapDataCredit('© OpenStreetMap contributors (ODbL 1.0)'));
-  }
   return [...new Set(list)];
 });
 const summary = computed(() => (soon.value
@@ -925,9 +924,10 @@ defineExpose({ navigate, confirm, goBack });
             </span>
           </button>
         </template>
-        <p class="credits"><template v-for="c in credits" :key="c">{{ c }}<br></template></p>
+        <p class="credits"><template v-for="c in credits" :key="c">{{ c }}<br></template><MapDataCredit v-if="PLACES_BASE_URL" full /></p>
       </div>
     </div>
+    <p v-if="screen === 'mode' && PLACES_BASE_URL" class="credits first wide"><MapDataCredit /></p>
   </div>
 </template>
 
@@ -1114,6 +1114,7 @@ h3.label { font-size: 17px; }
 .maps .caption { display: block; padding: 10px 12px; }
 .maps b { display: block; font-size: 22px; }
 .credits { grid-column: 1 / -1; font-size: 12px; line-height: 1.5; color: #a9bac9; }
+.credits.first { margin: 0; padding: 0 16px 10px; text-align: center; }
 
 .short { display: none; }
 
