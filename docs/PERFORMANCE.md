@@ -427,6 +427,25 @@ same view without buildings and taxiways. In turns, twice each, on USB phones at
 - A phone keeps the world's tiles between runs (Cache `f-light-world-tiles-v1`): a comparison "without"
   must delete them first. A page screenshot also resets the size `phoneView` set.
 
+### Boston's own 3D model (24 December 2026)
+
+Frames a second full screen in the harbour, downtown and on the flight, with Logan, the bridges and the
+skyline (`/boston`). S21 Ultra: 9cccaa7d, Low b64fc893; the others c8ed36ca, their High 9cccaa7d.
+
+| | Low | Medium | High |
+|---|---|---|---|
+| S21 Ultra | 59 / 60 / 59 | 60 / 60 / 60 | 59 / 58 / 59 |
+| kPad | 59 / 52 / 54 | 41 / 35 / 36 | 14 / 12 / 13 |
+| Blackview BV4900 Pro | 27 / 40 / 31 | 24 / 23 / 20 | 10 / 7 / 7 |
+
+- The skyline was a third of the triangles on Low: only what is tall or 250 m long stands there now. The
+  kPad is back at what it did before Logan, the bridges and the skyline.
+- The S21's Medium and High and the High of the others are from before the bench waited for tiles on their
+  way (b79f36c1): some buildings may have been missing.
+- The Blackview's harbour comes first and was still being built (p95 72 ms): not a steady figure.
+- On the Blackview fewer pixels save little (downtown on Low 44 -> 35 ms): triangles and draws cost, not
+  the wall shader.
+
 ### Measured so far
 
 **2026-12-23 (099f4932): Quest 3, browser window 1280×670 (cap 90), not VR, with Marshfield's trees out to 2.5 km.**
