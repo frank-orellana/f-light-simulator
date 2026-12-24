@@ -458,21 +458,29 @@ before with the wall shader off.
 ### Boston's own 3D model (24 December 2026)
 
 Frames a second full screen in the harbour, downtown and on the flight, with Logan, the bridges and the
-skyline (`/boston`). S21 Ultra: 9cccaa7d, Low b64fc893; the others c8ed36ca, their High 9cccaa7d.
+skyline (`/boston`). S21 Ultra: 9cccaa7d, Low b64fc893; kPad and Blackview: c8ed36ca, High 9cccaa7d; S25
+Ultra and the Pavilion in Firefox: 5dd22866; the Pavilion in Edge and the Satellite: 35f7734e.
 
-| | Low | Medium | High |
-|---|---|---|---|
-| S21 Ultra | 59 / 60 / 59 | 60 / 60 / 60 | 59 / 58 / 59 |
-| kPad | 59 / 52 / 54 | 41 / 35 / 36 | 14 / 12 / 13 |
-| Blackview BV4900 Pro | 27 / 40 / 31 | 24 / 23 / 20 | 10 / 7 / 7 |
+| | Low | Medium | High | Ultra |
+|---|---|---|---|---|
+| S21 Ultra | 59 / 60 / 59 | 60 / 60 / 60 | 59 / 58 / 59 | not run |
+| kPad | 59 / 52 / 54 | 41 / 35 / 36 | 14 / 12 / 13 | not run |
+| Blackview BV4900 Pro | 27 / 40 / 31 | 24 / 23 / 20 | 10 / 7 / 7 | not run |
+| S25 Ultra, Edge | 60 / 60 / 60 | 60 / 60 / 60 | 60 / 58 / 60 | 58 / 59 / 59 |
+| S25 Ultra, Firefox | 59 / 60 / 59 | 51 / 53 / 59 | 47 / 60 / 58 | 60 / 59 / 58 |
+| HP Pavilion, Edge (1920×1080; Ultra 2880×1620) | 60 / 39 / 41 | 41 / 28 / 29 | 39 / 26 / 24 | 20 / 13 / 13 |
+| HP Pavilion, Firefox | 46 / 33 / 33 | 42 / 26 / 24 | 37 / 24 / 23 | 13 / 11 / 12 |
+| Satellite, Firefox on Linux (1366×768; Ultra 2049×1152) | 59 / 60 / 58 | 46 / 45 / 55 | 39 / 44 / 40 | 17 / 19 / 20 |
 
 - The skyline was a third of the triangles on Low: only what is tall or 250 m long stands there now. The
   kPad is back at what it did before Logan, the bridges and the skyline.
-- The S21's Medium and High and the High of the others are from before the bench waited for tiles on their
+- The S21's Medium and High and the High of the kPad and the Blackview are from before the bench waited for tiles on their
   way (b79f36c1): some buildings may have been missing.
 - The Blackview's harbour comes first and was still being built (p95 72 ms): not a steady figure.
 - On the Blackview fewer pixels save little (downtown on Low 44 -> 35 ms): triangles and draws cost, not
   the wall shader.
+- The HP Pavilion is held back by its pixels: downtown on Low its GPU takes 23 ms, and a frame's work falls
+  from 26 to 5 ms with fewer pixels. Edge is a little faster than Firefox, not enough to change the preset.
 
 ### Measured so far
 
