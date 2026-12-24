@@ -18,10 +18,8 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
             - [ ] Try Linux `uhid` on GitHub's machines, for a check on every push.
       - [ ] Verify on real hardware, each on its own:
             - [ ] Xbox One controller: the guided calibration again after the fixes of 2026-12-15.
-            - [ ] RadioMaster Pocket over USB. Its pitch is reversed in the game's built-in setups
-              (confirmed by Frank on the radio, 2026-12-24): channel 2 goes up with the stick forward.
-              In the controller database it is inverted for USB in Chromium and Electron, and Bluetooth
-              in Chromium on Windows. To test, each in its own browser, as they read it differently: USB in
+            - [ ] RadioMaster Pocket: its pitch is right in the game's file for USB in Chromium and Electron, and
+              Bluetooth in Chromium on Windows (shipped 2026-12-24). To test, each in its own browser, as they read it differently: USB in
               Firefox, Bluetooth in Electron and on Android (Chromium, Firefox). Steps:
               [to-test/controllers.md](to-test/controllers.md).
             - [ ] `pnpm virtual-controller capture record` on the Pico: only run with a pretend

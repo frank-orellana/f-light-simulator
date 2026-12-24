@@ -1,28 +1,6 @@
 {
  "models": [
   {
-   "id": "xbox-one-game-controller-ptj3id",
-   "name": "Xbox One Game Controller",
-   "type": "gamepad",
-   "notes": "Not one product: Firefox on Windows calls every controller that uses XInput \"xinput\" and gives no maker or model, so this entry is for all of them. XInput gives them the same sticks, triggers and buttons. Extra buttons (back paddles) cannot be told apart.",
-   "status": "guessed",
-   "sources": [
-    {
-     "kind": "app",
-     "at": "2026-12-15",
-     "note": "telemetry: 1 installs, key Xbox One Game Controller (STANDARD GAMEPAD)"
-    },
-    {
-     "kind": "web",
-     "url": "https://searchfox.org/firefox-main/source/dom/gamepad/windows/WindowsGamepad.cpp",
-     "at": "2026-12-15",
-     "title": "Firefox: Windows gamepad source"
-    }
-   ],
-   "editedBy": "owner",
-   "updatedAt": 1797981971316
-  },
-  {
    "id": "radiomaster-pocket",
    "name": "RadioMaster Pocket",
    "maker": "RadioMaster",
@@ -45,6 +23,28 @@
    ],
    "editedBy": "seed",
    "updatedAt": 1797206400000
+  },
+  {
+   "id": "xbox-one-game-controller-ptj3id",
+   "name": "Xbox One Game Controller",
+   "type": "gamepad",
+   "notes": "Not one product: Firefox on Windows calls every controller that uses XInput \"xinput\" and gives no maker or model, so this entry is for all of them. XInput gives them the same sticks, triggers and buttons. Extra buttons (back paddles) cannot be told apart.",
+   "status": "guessed",
+   "sources": [
+    {
+     "kind": "app",
+     "at": "2026-12-15",
+     "note": "telemetry: 1 installs, key Xbox One Game Controller (STANDARD GAMEPAD)"
+    },
+    {
+     "kind": "web",
+     "url": "https://searchfox.org/firefox-main/source/dom/gamepad/windows/WindowsGamepad.cpp",
+     "at": "2026-12-15",
+     "title": "Firefox: Windows gamepad source"
+    }
+   ],
+   "editedBy": "owner",
+   "updatedAt": 1797981971316
   },
   {
    "id": "thrustmaster-tflight-hotas-one",
@@ -72,6 +72,428 @@
   }
  ],
  "inputs": [
+  {
+   "id": "radiomaster-pocket/left-x",
+   "modelId": "radiomaster-pocket",
+   "label": "Left stick (left/right)",
+   "kind": "stick",
+   "stick": "left",
+   "axis": "x",
+   "selfCentring": true,
+   "at": {
+    "x": 62,
+    "y": 82
+   },
+   "order": 1,
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://xcopter.com/download/Pocket_User_Manual.pdf",
+     "at": "2026-12-14",
+     "title": "RadioMaster Pocket user manual"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "actions": [
+    {
+     "name": "yaw",
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "doc",
+       "at": "2026-12-14",
+       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "radiomaster-pocket/left-y",
+   "modelId": "radiomaster-pocket",
+   "label": "Left stick (up/down)",
+   "kind": "stick",
+   "stick": "left",
+   "axis": "y",
+   "selfCentring": false,
+   "at": {
+    "x": 62,
+    "y": 82
+   },
+   "order": 2,
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://xcopter.com/download/Pocket_User_Manual.pdf",
+     "at": "2026-12-14",
+     "title": "RadioMaster Pocket user manual"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "actions": [
+    {
+     "name": "throttle",
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "doc",
+       "at": "2026-12-14",
+       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+      }
+     ]
+    },
+    {
+     "name": "collective",
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "doc",
+       "at": "2026-12-14",
+       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "radiomaster-pocket/right-x",
+   "modelId": "radiomaster-pocket",
+   "label": "Right stick (left/right)",
+   "kind": "stick",
+   "stick": "right",
+   "axis": "x",
+   "selfCentring": true,
+   "at": {
+    "x": 138,
+    "y": 82
+   },
+   "order": 3,
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://xcopter.com/download/Pocket_User_Manual.pdf",
+     "at": "2026-12-14",
+     "title": "RadioMaster Pocket user manual"
+    }
+   ],
+   "editedBy": "seed",
+   "updatedAt": 1797206400000,
+   "actions": [
+    {
+     "name": "roll",
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "doc",
+       "at": "2026-12-14",
+       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "radiomaster-pocket/right-y",
+   "modelId": "radiomaster-pocket",
+   "label": "Right stick (up/down)",
+   "short": "Right st",
+   "kind": "stick",
+   "stick": "right",
+   "axis": "y",
+   "selfCentring": true,
+   "at": {
+    "x": 138,
+    "y": 82
+   },
+   "order": 4,
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://xcopter.com/download/Pocket_User_Manual.pdf",
+     "at": "2026-12-14",
+     "title": "RadioMaster Pocket user manual"
+    }
+   ],
+   "editedBy": "owner",
+   "updatedAt": 1798143754977,
+   "actions": [
+    {
+     "name": "pitch",
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "doc",
+       "at": "2026-12-14",
+       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "radiomaster-pocket/s1",
+   "modelId": "radiomaster-pocket",
+   "label": "S1",
+   "kind": "knob",
+   "where": "top right, behind SD (reported)",
+   "at": {
+    "x": 166,
+    "y": 46
+   },
+   "order": 10,
+   "status": "guessed",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://xcopter.com/download/Pocket_User_Manual.pdf",
+     "at": "2026-12-14",
+     "title": "RadioMaster Pocket user manual"
+    }
+   ],
+   "editedBy": "owner",
+   "updatedAt": 1797236746522,
+   "actions": []
+  },
+  {
+   "id": "radiomaster-pocket/sa",
+   "modelId": "radiomaster-pocket",
+   "label": "SA",
+   "short": "SA",
+   "kind": "switch",
+   "positions": 2,
+   "momentary": true,
+   "where": "top left, outer",
+   "at": {
+    "x": 34,
+    "y": 30
+   },
+   "order": 5,
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://oscarliang.com/radiomaster-pocket",
+     "at": "2026-12-14",
+     "title": "Oscar Liang: RadioMaster Pocket review"
+    }
+   ],
+   "editedBy": "owner",
+   "updatedAt": 1797298176939,
+   "actions": [
+    {
+     "name": "arm",
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://oscarliang.com/radiomaster-pocket",
+       "at": "2026-12-14",
+       "title": "Oscar Liang: RadioMaster Pocket review"
+      },
+      {
+       "kind": "doc",
+       "at": "2026-12-14",
+       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+      }
+     ]
+    },
+    {
+     "name": "gear",
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "doc",
+       "at": "2026-12-14",
+       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "radiomaster-pocket/sb",
+   "modelId": "radiomaster-pocket",
+   "label": "SB",
+   "short": "SB",
+   "kind": "switch",
+   "positions": 3,
+   "momentary": false,
+   "where": "top, left of centre",
+   "at": {
+    "x": 54,
+    "y": 26
+   },
+   "order": 6,
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://oscarliang.com/radiomaster-pocket",
+     "at": "2026-12-14",
+     "title": "Oscar Liang: RadioMaster Pocket review"
+    }
+   ],
+   "editedBy": "owner",
+   "updatedAt": 1797298200734,
+   "actions": [
+    {
+     "name": "flightMode",
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://oscarliang.com/radiomaster-pocket",
+       "at": "2026-12-14",
+       "title": "Oscar Liang: RadioMaster Pocket review"
+      },
+      {
+       "kind": "doc",
+       "at": "2026-12-14",
+       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "radiomaster-pocket/sc",
+   "modelId": "radiomaster-pocket",
+   "label": "SC",
+   "short": "SC",
+   "kind": "switch",
+   "positions": 3,
+   "momentary": false,
+   "where": "top, right of centre",
+   "at": {
+    "x": 146,
+    "y": 26
+   },
+   "order": 7,
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://oscarliang.com/radiomaster-pocket",
+     "at": "2026-12-14",
+     "title": "Oscar Liang: RadioMaster Pocket review"
+    }
+   ],
+   "editedBy": "owner",
+   "updatedAt": 1797304424474,
+   "actions": [
+    {
+     "name": "flaps",
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "doc",
+       "at": "2026-12-14",
+       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "radiomaster-pocket/sd",
+   "modelId": "radiomaster-pocket",
+   "label": "SD",
+   "short": "SD",
+   "kind": "switch",
+   "positions": 2,
+   "momentary": true,
+   "where": "top right, outer",
+   "at": {
+    "x": 166,
+    "y": 30
+   },
+   "order": 8,
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://oscarliang.com/radiomaster-pocket",
+     "at": "2026-12-14",
+     "title": "Oscar Liang: RadioMaster Pocket review"
+    }
+   ],
+   "editedBy": "owner",
+   "updatedAt": 1797304496538,
+   "actions": [
+    {
+     "name": "turtle",
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://oscarliang.com/radiomaster-pocket",
+       "at": "2026-12-14",
+       "title": "Oscar Liang: RadioMaster Pocket review"
+      },
+      {
+       "kind": "doc",
+       "at": "2026-12-14",
+       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+      }
+     ]
+    },
+    {
+     "name": "throttleHold",
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "doc",
+       "at": "2026-12-14",
+       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "radiomaster-pocket/se",
+   "modelId": "radiomaster-pocket",
+   "label": "SE",
+   "short": "SE",
+   "kind": "button",
+   "momentary": true,
+   "where": "top left, a push button",
+   "at": {
+    "x": 34,
+    "y": 46
+   },
+   "order": 9,
+   "status": "looked_up",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://oscarliang.com/radiomaster-pocket",
+     "at": "2026-12-14",
+     "title": "Oscar Liang: RadioMaster Pocket review"
+    }
+   ],
+   "editedBy": "owner",
+   "updatedAt": 1797304506793,
+   "actions": [
+    {
+     "name": "reset",
+     "status": "looked_up",
+     "sources": [
+      {
+       "kind": "doc",
+       "at": "2026-12-14",
+       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+      }
+     ]
+    }
+   ]
+  },
   {
    "id": "xbox-one-game-controller-ptj3id/axis-1",
    "modelId": "xbox-one-game-controller-ptj3id",
@@ -799,428 +1221,6 @@
        "kind": "owner",
        "at": "2026-12-22",
        "note": "suggested defaults, agreed"
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "id": "radiomaster-pocket/left-x",
-   "modelId": "radiomaster-pocket",
-   "label": "Left stick (left/right)",
-   "kind": "stick",
-   "stick": "left",
-   "axis": "x",
-   "selfCentring": true,
-   "at": {
-    "x": 62,
-    "y": 82
-   },
-   "order": 1,
-   "status": "looked_up",
-   "sources": [
-    {
-     "kind": "web",
-     "url": "https://xcopter.com/download/Pocket_User_Manual.pdf",
-     "at": "2026-12-14",
-     "title": "RadioMaster Pocket user manual"
-    }
-   ],
-   "editedBy": "seed",
-   "updatedAt": 1797206400000,
-   "actions": [
-    {
-     "name": "yaw",
-     "status": "looked_up",
-     "sources": [
-      {
-       "kind": "doc",
-       "at": "2026-12-14",
-       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "id": "radiomaster-pocket/left-y",
-   "modelId": "radiomaster-pocket",
-   "label": "Left stick (up/down)",
-   "kind": "stick",
-   "stick": "left",
-   "axis": "y",
-   "selfCentring": false,
-   "at": {
-    "x": 62,
-    "y": 82
-   },
-   "order": 2,
-   "status": "looked_up",
-   "sources": [
-    {
-     "kind": "web",
-     "url": "https://xcopter.com/download/Pocket_User_Manual.pdf",
-     "at": "2026-12-14",
-     "title": "RadioMaster Pocket user manual"
-    }
-   ],
-   "editedBy": "seed",
-   "updatedAt": 1797206400000,
-   "actions": [
-    {
-     "name": "throttle",
-     "status": "looked_up",
-     "sources": [
-      {
-       "kind": "doc",
-       "at": "2026-12-14",
-       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
-      }
-     ]
-    },
-    {
-     "name": "collective",
-     "status": "looked_up",
-     "sources": [
-      {
-       "kind": "doc",
-       "at": "2026-12-14",
-       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "id": "radiomaster-pocket/right-x",
-   "modelId": "radiomaster-pocket",
-   "label": "Right stick (left/right)",
-   "kind": "stick",
-   "stick": "right",
-   "axis": "x",
-   "selfCentring": true,
-   "at": {
-    "x": 138,
-    "y": 82
-   },
-   "order": 3,
-   "status": "looked_up",
-   "sources": [
-    {
-     "kind": "web",
-     "url": "https://xcopter.com/download/Pocket_User_Manual.pdf",
-     "at": "2026-12-14",
-     "title": "RadioMaster Pocket user manual"
-    }
-   ],
-   "editedBy": "seed",
-   "updatedAt": 1797206400000,
-   "actions": [
-    {
-     "name": "roll",
-     "status": "looked_up",
-     "sources": [
-      {
-       "kind": "doc",
-       "at": "2026-12-14",
-       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "id": "radiomaster-pocket/right-y",
-   "modelId": "radiomaster-pocket",
-   "label": "Right stick (up/down)",
-   "short": "Right st",
-   "kind": "stick",
-   "stick": "right",
-   "axis": "y",
-   "selfCentring": true,
-   "at": {
-    "x": 138,
-    "y": 82
-   },
-   "order": 4,
-   "status": "looked_up",
-   "sources": [
-    {
-     "kind": "web",
-     "url": "https://xcopter.com/download/Pocket_User_Manual.pdf",
-     "at": "2026-12-14",
-     "title": "RadioMaster Pocket user manual"
-    }
-   ],
-   "editedBy": "owner",
-   "updatedAt": 1797298111532,
-   "actions": [
-    {
-     "name": "pitch",
-     "status": "looked_up",
-     "sources": [
-      {
-       "kind": "doc",
-       "at": "2026-12-14",
-       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "id": "radiomaster-pocket/s1",
-   "modelId": "radiomaster-pocket",
-   "label": "S1",
-   "kind": "knob",
-   "where": "top right, behind SD (reported)",
-   "at": {
-    "x": 166,
-    "y": 46
-   },
-   "order": 10,
-   "status": "guessed",
-   "sources": [
-    {
-     "kind": "web",
-     "url": "https://xcopter.com/download/Pocket_User_Manual.pdf",
-     "at": "2026-12-14",
-     "title": "RadioMaster Pocket user manual"
-    }
-   ],
-   "editedBy": "owner",
-   "updatedAt": 1797236746522,
-   "actions": []
-  },
-  {
-   "id": "radiomaster-pocket/sa",
-   "modelId": "radiomaster-pocket",
-   "label": "SA",
-   "short": "SA",
-   "kind": "switch",
-   "positions": 2,
-   "momentary": true,
-   "where": "top left, outer",
-   "at": {
-    "x": 34,
-    "y": 30
-   },
-   "order": 5,
-   "status": "looked_up",
-   "sources": [
-    {
-     "kind": "web",
-     "url": "https://oscarliang.com/radiomaster-pocket",
-     "at": "2026-12-14",
-     "title": "Oscar Liang: RadioMaster Pocket review"
-    }
-   ],
-   "editedBy": "owner",
-   "updatedAt": 1797298176939,
-   "actions": [
-    {
-     "name": "arm",
-     "status": "looked_up",
-     "sources": [
-      {
-       "kind": "web",
-       "url": "https://oscarliang.com/radiomaster-pocket",
-       "at": "2026-12-14",
-       "title": "Oscar Liang: RadioMaster Pocket review"
-      },
-      {
-       "kind": "doc",
-       "at": "2026-12-14",
-       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
-      }
-     ]
-    },
-    {
-     "name": "gear",
-     "status": "looked_up",
-     "sources": [
-      {
-       "kind": "doc",
-       "at": "2026-12-14",
-       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "id": "radiomaster-pocket/sb",
-   "modelId": "radiomaster-pocket",
-   "label": "SB",
-   "short": "SB",
-   "kind": "switch",
-   "positions": 3,
-   "momentary": false,
-   "where": "top, left of centre",
-   "at": {
-    "x": 54,
-    "y": 26
-   },
-   "order": 6,
-   "status": "looked_up",
-   "sources": [
-    {
-     "kind": "web",
-     "url": "https://oscarliang.com/radiomaster-pocket",
-     "at": "2026-12-14",
-     "title": "Oscar Liang: RadioMaster Pocket review"
-    }
-   ],
-   "editedBy": "owner",
-   "updatedAt": 1797298200734,
-   "actions": [
-    {
-     "name": "flightMode",
-     "status": "looked_up",
-     "sources": [
-      {
-       "kind": "web",
-       "url": "https://oscarliang.com/radiomaster-pocket",
-       "at": "2026-12-14",
-       "title": "Oscar Liang: RadioMaster Pocket review"
-      },
-      {
-       "kind": "doc",
-       "at": "2026-12-14",
-       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "id": "radiomaster-pocket/sc",
-   "modelId": "radiomaster-pocket",
-   "label": "SC",
-   "short": "SC",
-   "kind": "switch",
-   "positions": 3,
-   "momentary": false,
-   "where": "top, right of centre",
-   "at": {
-    "x": 146,
-    "y": 26
-   },
-   "order": 7,
-   "status": "looked_up",
-   "sources": [
-    {
-     "kind": "web",
-     "url": "https://oscarliang.com/radiomaster-pocket",
-     "at": "2026-12-14",
-     "title": "Oscar Liang: RadioMaster Pocket review"
-    }
-   ],
-   "editedBy": "owner",
-   "updatedAt": 1797304424474,
-   "actions": [
-    {
-     "name": "flaps",
-     "status": "looked_up",
-     "sources": [
-      {
-       "kind": "doc",
-       "at": "2026-12-14",
-       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "id": "radiomaster-pocket/sd",
-   "modelId": "radiomaster-pocket",
-   "label": "SD",
-   "short": "SD",
-   "kind": "switch",
-   "positions": 2,
-   "momentary": true,
-   "where": "top right, outer",
-   "at": {
-    "x": 166,
-    "y": 30
-   },
-   "order": 8,
-   "status": "looked_up",
-   "sources": [
-    {
-     "kind": "web",
-     "url": "https://oscarliang.com/radiomaster-pocket",
-     "at": "2026-12-14",
-     "title": "Oscar Liang: RadioMaster Pocket review"
-    }
-   ],
-   "editedBy": "owner",
-   "updatedAt": 1797304496538,
-   "actions": [
-    {
-     "name": "turtle",
-     "status": "looked_up",
-     "sources": [
-      {
-       "kind": "web",
-       "url": "https://oscarliang.com/radiomaster-pocket",
-       "at": "2026-12-14",
-       "title": "Oscar Liang: RadioMaster Pocket review"
-      },
-      {
-       "kind": "doc",
-       "at": "2026-12-14",
-       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
-      }
-     ]
-    },
-    {
-     "name": "throttleHold",
-     "status": "looked_up",
-     "sources": [
-      {
-       "kind": "doc",
-       "at": "2026-12-14",
-       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "id": "radiomaster-pocket/se",
-   "modelId": "radiomaster-pocket",
-   "label": "SE",
-   "short": "SE",
-   "kind": "button",
-   "momentary": true,
-   "where": "top left, a push button",
-   "at": {
-    "x": 34,
-    "y": 46
-   },
-   "order": 9,
-   "status": "looked_up",
-   "sources": [
-    {
-     "kind": "web",
-     "url": "https://oscarliang.com/radiomaster-pocket",
-     "at": "2026-12-14",
-     "title": "Oscar Liang: RadioMaster Pocket review"
-    }
-   ],
-   "editedBy": "owner",
-   "updatedAt": 1797304506793,
-   "actions": [
-    {
-     "name": "reset",
-     "status": "looked_up",
-     "sources": [
-      {
-       "kind": "doc",
-       "at": "2026-12-14",
-       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
       }
      ]
     }
@@ -2065,26 +2065,11 @@
  ],
  "connections": [
   {
-   "id": "xbox-one-game-controller-ptj3id/usb",
-   "modelId": "xbox-one-game-controller-ptj3id",
-   "kind": "usb",
-   "status": "guessed",
-   "sources": [
-    {
-     "kind": "app",
-     "at": "2026-12-15",
-     "note": "telemetry: 1 installs, key Xbox One Game Controller (STANDARD GAMEPAD)"
-    }
-   ],
-   "editedBy": "owner",
-   "updatedAt": 1797378472541
-  },
-  {
    "id": "radiomaster-pocket/bluetooth",
    "modelId": "radiomaster-pocket",
    "kind": "bluetooth",
    "via": "ExpressLRS module, BLE Joystick (from the ELRS Lua script)",
-   "notes": "EdgeTX cannot be a Bluetooth joystick itself; the ELRS module can (8 axes, no buttons, about 3 m range, off when the Lua script is left). Over Bluetooth the owner saw nothing for SB: 8 channels only (docs/TODO.md).",
+   "notes": "EdgeTX cannot be a Bluetooth joystick itself; the ELRS module can (8 axes from CH1-CH8 and 8 buttons from CH9-CH16, about 3 m range, off when the Lua script is left). Over Bluetooth the owner saw nothing for SB: 8 channels only (docs/TODO.md).",
    "status": "looked_up",
    "sources": [
     {
@@ -2103,10 +2088,16 @@
      "kind": "doc",
      "at": "2026-12-14",
      "note": "docs/TODO.md, the owner's test notes"
+    },
+    {
+     "kind": "web",
+     "url": "https://github.com/ExpressLRS/ExpressLRS/blob/master/src/lib/BLE/devBLE.cpp",
+     "at": "2026-12-16",
+     "title": "ExpressLRS: BLE joystick (devBLE.cpp)"
     }
    ],
    "editedBy": "seed",
-   "updatedAt": 1797206400000
+   "updatedAt": 1797379200000
   },
   {
    "id": "radiomaster-pocket/usb",
@@ -2135,6 +2126,21 @@
    ],
    "editedBy": "seed",
    "updatedAt": 1797206400000
+  },
+  {
+   "id": "xbox-one-game-controller-ptj3id/usb",
+   "modelId": "xbox-one-game-controller-ptj3id",
+   "kind": "usb",
+   "status": "guessed",
+   "sources": [
+    {
+     "kind": "app",
+     "at": "2026-12-15",
+     "note": "telemetry: 1 installs, key Xbox One Game Controller (STANDARD GAMEPAD)"
+    }
+   ],
+   "editedBy": "owner",
+   "updatedAt": 1797378472541
   },
   {
    "id": "thrustmaster-tflight-hotas-one/usb",
@@ -2167,6 +2173,1496 @@
   }
  ],
  "layouts": [
+  {
+   "id": "radiomaster-pocket/bluetooth/chromium-android-web",
+   "connectionId": "radiomaster-pocket/bluetooth",
+   "match": {
+    "key": "e502:bbab",
+    "ids": [
+     "ExpressLRS Joystick (Vendor: e502 Product: bbab)"
+    ],
+    "standard": false,
+    "axes": 7,
+    "buttons": 17,
+    "browser": "chromium",
+    "os": "android",
+    "platform": "web"
+   },
+   "status": "shipped",
+   "sources": [
+    {
+     "kind": "app",
+     "at": "2026-12-15",
+     "note": "connected: ExpressLRS Joystick (Vendor: e502 Product: bbab)"
+    }
+   ],
+   "tested": {
+    "by": "owner",
+    "browser": "edge 158",
+    "os": "android",
+    "platform": "web",
+    "at": "2026-12-15"
+   },
+   "editedBy": "owner",
+   "updatedAt": 1797306902246,
+   "channels": [
+    {
+     "input": "radiomaster-pocket/left-x",
+     "channel": 3,
+     "rest": 0.015,
+     "status": "tested",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-15",
+       "note": "moved it: Axis 4"
+      }
+     ],
+     "tested": {
+      "by": "owner",
+      "browser": "edge 158",
+      "os": "android",
+      "platform": "web",
+      "at": "2026-12-15"
+     }
+    },
+    {
+     "input": "radiomaster-pocket/left-y",
+     "channel": 2,
+     "rest": -0.981,
+     "status": "tested",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-15",
+       "note": "moved it: Axis 3"
+      }
+     ],
+     "tested": {
+      "by": "owner",
+      "browser": "edge 158",
+      "os": "android",
+      "platform": "web",
+      "at": "2026-12-15"
+     }
+    },
+    {
+     "input": "radiomaster-pocket/right-x",
+     "channel": 0,
+     "rest": 0.005,
+     "status": "tested",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-15",
+       "note": "moved it: Axis 1"
+      }
+     ],
+     "tested": {
+      "by": "owner",
+      "browser": "edge 158",
+      "os": "android",
+      "platform": "web",
+      "at": "2026-12-15"
+     }
+    },
+    {
+     "input": "radiomaster-pocket/right-y",
+     "channel": 1,
+     "rest": 0,
+     "status": "tested",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-15",
+       "note": "moved it: Axis 2"
+      }
+     ],
+     "tested": {
+      "by": "owner",
+      "browser": "edge 158",
+      "os": "android",
+      "platform": "web",
+      "at": "2026-12-15"
+     }
+    },
+    {
+     "input": "radiomaster-pocket/sa",
+     "channel": 4,
+     "rest": 1,
+     "status": "tested",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-15",
+       "note": "moved it: Axis 5"
+      }
+     ],
+     "tested": {
+      "by": "owner",
+      "browser": "edge 158",
+      "os": "android",
+      "platform": "web",
+      "at": "2026-12-15"
+     }
+    },
+    {
+     "input": "radiomaster-pocket/sb",
+     "channel": 6,
+     "rest": 0.001,
+     "status": "tested",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-15",
+       "note": "moved it: Axis 7"
+      }
+     ],
+     "tested": {
+      "by": "owner",
+      "browser": "edge 158",
+      "os": "android",
+      "platform": "web",
+      "at": "2026-12-15"
+     }
+    },
+    {
+     "input": "radiomaster-pocket/sd",
+     "channel": 5,
+     "rest": -0.999,
+     "status": "tested",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-15",
+       "note": "moved it: Axis 6"
+      }
+     ],
+     "tested": {
+      "by": "owner",
+      "browser": "edge 158",
+      "os": "android",
+      "platform": "web",
+      "at": "2026-12-15"
+     }
+    },
+    {
+     "input": "radiomaster-pocket/se",
+     "channel": 7,
+     "rest": 0,
+     "status": "tested",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-15",
+       "note": "moved it: Button 1"
+      }
+     ],
+     "tested": {
+      "by": "owner",
+      "browser": "edge 158",
+      "os": "android",
+      "platform": "web",
+      "at": "2026-12-15"
+     }
+    },
+    {
+     "input": "radiomaster-pocket/s1",
+     "channel": 8,
+     "rest": 0,
+     "status": "tested",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-15",
+       "note": "moved it: Button 2"
+      }
+     ],
+     "tested": {
+      "by": "owner",
+      "browser": "edge 158",
+      "os": "android",
+      "platform": "web",
+      "at": "2026-12-15"
+     }
+    }
+   ]
+  },
+  {
+   "id": "radiomaster-pocket/bluetooth/chromium-windows-electron",
+   "connectionId": "radiomaster-pocket/bluetooth",
+   "match": {
+    "key": "e502:bbab",
+    "ids": [
+     "Unknown Gamepad (Vendor: e502 Product: bbab)"
+    ],
+    "standard": false,
+    "axes": 10,
+    "buttons": 16,
+    "browser": "chromium",
+    "os": "windows",
+    "platform": "electron"
+   },
+   "status": "shipped",
+   "sources": [
+    {
+     "kind": "app",
+     "at": "2026-12-15",
+     "note": "connected: Unknown Gamepad (Vendor: e502 Product: bbab)"
+    },
+    {
+     "kind": "owner",
+     "at": "2026-12-15",
+     "note": "copied mappings from radiomaster-pocket/bluetooth/chromium-windows-web"
+    }
+   ],
+   "tested": {
+    "by": "owner",
+    "browser": "electron 43",
+    "os": "windows",
+    "platform": "electron",
+    "at": "2026-12-15"
+   },
+   "editedBy": "owner",
+   "updatedAt": 1798067357794,
+   "channels": [
+    {
+     "input": "radiomaster-pocket/left-x",
+     "channel": 4,
+     "rest": 0.001,
+     "status": "tested",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-15",
+       "note": "moved it: Axis 5"
+      }
+     ],
+     "tested": {
+      "by": "owner",
+      "browser": "electron 43",
+      "os": "windows",
+      "platform": "electron",
+      "at": "2026-12-15"
+     }
+    },
+    {
+     "input": "radiomaster-pocket/left-y",
+     "channel": 3,
+     "rest": -0.219,
+     "status": "tested",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-15",
+       "note": "moved it: Axis 4"
+      }
+     ],
+     "tested": {
+      "by": "owner",
+      "browser": "electron 43",
+      "os": "windows",
+      "platform": "electron",
+      "at": "2026-12-15"
+     }
+    },
+    {
+     "input": "radiomaster-pocket/right-x",
+     "channel": 0,
+     "rest": 0.001,
+     "status": "tested",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-15",
+       "note": "moved it: Axis 1"
+      }
+     ],
+     "tested": {
+      "by": "owner",
+      "browser": "electron 43",
+      "os": "windows",
+      "platform": "electron",
+      "at": "2026-12-15"
+     }
+    },
+    {
+     "input": "radiomaster-pocket/right-y",
+     "channel": 1,
+     "rest": 0.004,
+     "status": "tested",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-15",
+       "note": "moved it: Axis 2"
+      }
+     ],
+     "tested": {
+      "by": "owner",
+      "browser": "electron 43",
+      "os": "windows",
+      "platform": "electron",
+      "at": "2026-12-15"
+     }
+    },
+    {
+     "input": "radiomaster-pocket/sa",
+     "channel": 2,
+     "rest": -0.999,
+     "status": "tested",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-15",
+       "note": "moved it: Axis 3"
+      }
+     ],
+     "tested": {
+      "by": "owner",
+      "browser": "electron 43",
+      "os": "windows",
+      "platform": "electron",
+      "at": "2026-12-15"
+     }
+    },
+    {
+     "input": "radiomaster-pocket/sc",
+     "channel": 6,
+     "rest": -0.999,
+     "status": "tested",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-15",
+       "note": "moved it: Axis 7"
+      }
+     ],
+     "tested": {
+      "by": "owner",
+      "browser": "electron 43",
+      "os": "windows",
+      "platform": "electron",
+      "at": "2026-12-15"
+     }
+    },
+    {
+     "input": "radiomaster-pocket/sd",
+     "channel": 5,
+     "rest": 1,
+     "status": "tested",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-15",
+       "note": "moved it: Axis 6"
+      }
+     ],
+     "tested": {
+      "by": "owner",
+      "browser": "electron 43",
+      "os": "windows",
+      "platform": "electron",
+      "at": "2026-12-15"
+     }
+    },
+    {
+     "input": "radiomaster-pocket/se",
+     "channel": 10,
+     "rest": 0,
+     "status": "tested",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-15",
+       "note": "moved it: Button 1"
+      }
+     ],
+     "tested": {
+      "by": "owner",
+      "browser": "electron 43",
+      "os": "windows",
+      "platform": "electron",
+      "at": "2026-12-15"
+     }
+    },
+    {
+     "input": "radiomaster-pocket/s1",
+     "channel": 11,
+     "rest": 0,
+     "status": "tested",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-15",
+       "note": "moved it: Button 2"
+      }
+     ],
+     "tested": {
+      "by": "owner",
+      "browser": "electron 43",
+      "os": "windows",
+      "platform": "electron",
+      "at": "2026-12-15"
+     }
+    }
+   ]
+  },
+  {
+   "id": "radiomaster-pocket/bluetooth/chromium-windows-web",
+   "connectionId": "radiomaster-pocket/bluetooth",
+   "match": {
+    "key": "e502:bbab",
+    "ids": [
+     "Unknown Gamepad (Vendor: e502 Product: bbab)"
+    ],
+    "standard": false,
+    "axes": 10,
+    "buttons": 16,
+    "browser": "chromium",
+    "os": "windows",
+    "platform": "web"
+   },
+   "status": "shipped",
+   "sources": [
+    {
+     "kind": "app",
+     "at": "2026-12-15",
+     "note": "connected: Unknown Gamepad (Vendor: e502 Product: bbab)"
+    },
+    {
+     "kind": "owner",
+     "at": "2026-12-15",
+     "note": "copied mappings from radiomaster-pocket/usb/gecko-windows-web"
+    }
+   ],
+   "tested": {
+    "by": "owner",
+    "browser": "edge 159",
+    "os": "windows",
+    "platform": "web",
+    "at": "2026-12-15"
+   },
+   "editedBy": "owner",
+   "updatedAt": 1797313789310,
+   "channels": [
+    {
+     "input": "radiomaster-pocket/left-x",
+     "channel": 4,
+     "rest": 0.001,
+     "status": "tested",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-15",
+       "note": "moved it: Axis 5"
+      }
+     ],
+     "tested": {
+      "by": "owner",
+      "browser": "edge 159",
+      "os": "windows",
+      "platform": "web",
+      "at": "2026-12-15"
+     }
+    },
+    {
+     "input": "radiomaster-pocket/left-y",
+     "channel": 3,
+     "rest": -0.999,
+     "status": "tested",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-15",
+       "note": "moved it: Axis 4"
+      }
+     ],
+     "tested": {
+      "by": "owner",
+      "browser": "edge 159",
+      "os": "windows",
+      "platform": "web",
+      "at": "2026-12-15"
+     }
+    },
+    {
+     "input": "radiomaster-pocket/right-x",
+     "channel": 0,
+     "rest": 0.001,
+     "status": "tested",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-15",
+       "note": "moved it: Axis 1"
+      }
+     ],
+     "tested": {
+      "by": "owner",
+      "browser": "edge 159",
+      "os": "windows",
+      "platform": "web",
+      "at": "2026-12-15"
+     }
+    },
+    {
+     "input": "radiomaster-pocket/sa",
+     "channel": 2,
+     "rest": 1,
+     "status": "tested",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-15",
+       "note": "moved it: Axis 3"
+      }
+     ],
+     "tested": {
+      "by": "owner",
+      "browser": "edge 159",
+      "os": "windows",
+      "platform": "web",
+      "at": "2026-12-15"
+     }
+    },
+    {
+     "input": "radiomaster-pocket/sc",
+     "channel": 6,
+     "rest": 0.001,
+     "status": "tested",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-15",
+       "note": "moved it: Axis 7"
+      }
+     ],
+     "tested": {
+      "by": "owner",
+      "browser": "edge 159",
+      "os": "windows",
+      "platform": "web",
+      "at": "2026-12-15"
+     }
+    },
+    {
+     "input": "radiomaster-pocket/sd",
+     "channel": 5,
+     "rest": 1,
+     "status": "tested",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-15",
+       "note": "moved it: Axis 6"
+      }
+     ],
+     "tested": {
+      "by": "owner",
+      "browser": "edge 159",
+      "os": "windows",
+      "platform": "web",
+      "at": "2026-12-15"
+     }
+    },
+    {
+     "input": "radiomaster-pocket/se",
+     "channel": 10,
+     "rest": 0,
+     "status": "tested",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-15",
+       "note": "moved it: Button 1"
+      }
+     ],
+     "tested": {
+      "by": "owner",
+      "browser": "edge 159",
+      "os": "windows",
+      "platform": "web",
+      "at": "2026-12-15"
+     }
+    },
+    {
+     "input": "radiomaster-pocket/s1",
+     "channel": 11,
+     "rest": 0,
+     "status": "tested",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-15",
+       "note": "moved it: Button 2"
+      }
+     ],
+     "tested": {
+      "by": "owner",
+      "browser": "edge 159",
+      "os": "windows",
+      "platform": "web",
+      "at": "2026-12-15"
+     }
+    },
+    {
+     "input": "radiomaster-pocket/right-y",
+     "channel": 1,
+     "sign": -1,
+     "rest": 0.01,
+     "status": "tested",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-15",
+       "note": "picked by hand: Axis 2"
+      },
+      {
+       "kind": "owner",
+       "at": "2026-12-15",
+       "note": "moved it: Axis 2"
+      }
+     ],
+     "tested": {
+      "by": "Frank",
+      "browser": "edge 159",
+      "os": "windows",
+      "platform": "web",
+      "at": "2026-12-15"
+     }
+    }
+   ]
+  },
+  {
+   "id": "radiomaster-pocket/usb/chromium-windows-electron",
+   "connectionId": "radiomaster-pocket/usb",
+   "match": {
+    "key": "1209:4f54",
+    "ids": [
+     "Radiomaster Pocket Joystick (Vendor: 1209 Product: 4f54)"
+    ],
+    "standard": false,
+    "axes": 8,
+    "buttons": 24,
+    "browser": "chromium",
+    "os": "windows",
+    "platform": "electron"
+   },
+   "status": "shipped",
+   "sources": [
+    {
+     "kind": "app",
+     "at": "2026-12-23",
+     "note": "connected: Radiomaster Pocket Joystick (Vendor: 1209 Product: 4f54)"
+    },
+    {
+     "kind": "owner",
+     "at": "2026-12-23",
+     "note": "copied mappings from radiomaster-pocket/usb/classic-chromium-windows"
+    }
+   ],
+   "tested": {
+    "by": "owner",
+    "browser": "electron 43",
+    "os": "windows",
+    "platform": "electron",
+    "at": "2026-12-23"
+   },
+   "editedBy": "owner",
+   "updatedAt": 1798143766498,
+   "channels": [
+    {
+     "input": "radiomaster-pocket/sb",
+     "channel": 6,
+     "rest": 1,
+     "status": "tested",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-14",
+       "note": "moved it: Axis 7"
+      },
+      {
+       "kind": "owner",
+       "at": "2026-12-23",
+       "note": "copied mappings from radiomaster-pocket/usb/classic-chromium-windows"
+      },
+      {
+       "kind": "owner",
+       "at": "2026-12-23",
+       "note": "moved it: Axis 7"
+      }
+     ],
+     "tested": {
+      "by": "owner",
+      "browser": "electron 43",
+      "os": "windows",
+      "platform": "electron",
+      "at": "2026-12-23"
+     }
+    },
+    {
+     "input": "radiomaster-pocket/sd",
+     "channel": 5,
+     "rest": -1,
+     "status": "tested",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-14",
+       "note": "moved it: Axis 6"
+      },
+      {
+       "kind": "owner",
+       "at": "2026-12-23",
+       "note": "copied mappings from radiomaster-pocket/usb/classic-chromium-windows"
+      },
+      {
+       "kind": "owner",
+       "at": "2026-12-23",
+       "note": "moved it: Axis 6"
+      }
+     ],
+     "tested": {
+      "by": "owner",
+      "browser": "electron 43",
+      "os": "windows",
+      "platform": "electron",
+      "at": "2026-12-23"
+     }
+    },
+    {
+     "input": "radiomaster-pocket/se",
+     "channel": 8,
+     "rest": 0,
+     "status": "tested",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-14",
+       "note": "moved it: Button 1"
+      },
+      {
+       "kind": "owner",
+       "at": "2026-12-23",
+       "note": "copied mappings from radiomaster-pocket/usb/classic-chromium-windows"
+      },
+      {
+       "kind": "owner",
+       "at": "2026-12-23",
+       "note": "moved it: Button 1"
+      }
+     ],
+     "tested": {
+      "by": "owner",
+      "browser": "electron 43",
+      "os": "windows",
+      "platform": "electron",
+      "at": "2026-12-23"
+     }
+    },
+    {
+     "input": "radiomaster-pocket/sc",
+     "channel": 7,
+     "rest": -1,
+     "status": "tested",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-14",
+       "note": "moved it: Axis 8"
+      },
+      {
+       "kind": "owner",
+       "at": "2026-12-23",
+       "note": "copied mappings from radiomaster-pocket/usb/classic-chromium-windows"
+      },
+      {
+       "kind": "owner",
+       "at": "2026-12-23",
+       "note": "moved it: Axis 8"
+      }
+     ],
+     "tested": {
+      "by": "owner",
+      "browser": "electron 43",
+      "os": "windows",
+      "platform": "electron",
+      "at": "2026-12-23"
+     }
+    },
+    {
+     "input": "radiomaster-pocket/sa",
+     "channel": 4,
+     "rest": 1,
+     "status": "tested",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-14",
+       "note": "moved it: Axis 5"
+      },
+      {
+       "kind": "owner",
+       "at": "2026-12-23",
+       "note": "copied mappings from radiomaster-pocket/usb/classic-chromium-windows"
+      },
+      {
+       "kind": "owner",
+       "at": "2026-12-23",
+       "note": "moved it: Axis 5"
+      }
+     ],
+     "tested": {
+      "by": "owner",
+      "browser": "electron 43",
+      "os": "windows",
+      "platform": "electron",
+      "at": "2026-12-23"
+     }
+    },
+    {
+     "input": "radiomaster-pocket/left-x",
+     "channel": 3,
+     "rest": 0,
+     "status": "tested",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-15",
+       "note": "moved it: Axis 4"
+      },
+      {
+       "kind": "owner",
+       "at": "2026-12-23",
+       "note": "copied mappings from radiomaster-pocket/usb/classic-chromium-windows"
+      },
+      {
+       "kind": "owner",
+       "at": "2026-12-23",
+       "note": "moved it: Axis 4"
+      }
+     ],
+     "tested": {
+      "by": "owner",
+      "browser": "electron 43",
+      "os": "windows",
+      "platform": "electron",
+      "at": "2026-12-23"
+     }
+    },
+    {
+     "input": "radiomaster-pocket/right-x",
+     "channel": 0,
+     "rest": 0,
+     "status": "tested",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-15",
+       "note": "moved it: Axis 1"
+      },
+      {
+       "kind": "owner",
+       "at": "2026-12-23",
+       "note": "copied mappings from radiomaster-pocket/usb/classic-chromium-windows"
+      },
+      {
+       "kind": "owner",
+       "at": "2026-12-23",
+       "note": "moved it: Axis 1"
+      }
+     ],
+     "tested": {
+      "by": "owner",
+      "browser": "electron 43",
+      "os": "windows",
+      "platform": "electron",
+      "at": "2026-12-23"
+     }
+    },
+    {
+     "input": "radiomaster-pocket/s1",
+     "channel": 9,
+     "rest": 0,
+     "status": "tested",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-15",
+       "note": "moved it: Button 2"
+      },
+      {
+       "kind": "owner",
+       "at": "2026-12-23",
+       "note": "copied mappings from radiomaster-pocket/usb/classic-chromium-windows"
+      },
+      {
+       "kind": "owner",
+       "at": "2026-12-23",
+       "note": "moved it: Button 2"
+      }
+     ],
+     "tested": {
+      "by": "owner",
+      "browser": "electron 43",
+      "os": "windows",
+      "platform": "electron",
+      "at": "2026-12-23"
+     }
+    },
+    {
+     "input": "radiomaster-pocket/left-y",
+     "channel": 2,
+     "rest": -0.375,
+     "status": "tested",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-23",
+       "note": "picked by hand: Axis 3"
+      },
+      {
+       "kind": "owner",
+       "at": "2026-12-23",
+       "note": "moved it: Axis 3"
+      }
+     ],
+     "tested": {
+      "by": "owner",
+      "browser": "electron 43",
+      "os": "windows",
+      "platform": "electron",
+      "at": "2026-12-23"
+     }
+    },
+    {
+     "input": "radiomaster-pocket/right-y",
+     "channel": 1,
+     "sign": -1,
+     "rest": 0.004,
+     "status": "tested",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-24",
+       "note": "picked by hand: Axis 2"
+      },
+      {
+       "kind": "owner",
+       "at": "2026-12-24",
+       "note": "moved it: Axis 2"
+      }
+     ],
+     "tested": {
+      "by": "owner",
+      "browser": "electron 43",
+      "os": "windows",
+      "platform": "electron",
+      "at": "2026-12-24"
+     }
+    }
+   ]
+  },
+  {
+   "id": "radiomaster-pocket/usb/classic-chromium-windows",
+   "connectionId": "radiomaster-pocket/usb",
+   "match": {
+    "key": "1209:4f54",
+    "standard": false,
+    "axes": 8,
+    "buttons": 24,
+    "browser": "chromium",
+    "os": "windows",
+    "platform": "web"
+   },
+   "notes": "EdgeTX Classic joystick mode, a new model with AETR channel order (CH1 aileron, CH2 elevator, CH3 throttle, CH4 rudder). Chromium on Windows puts an axis at its HID usage minus 0x30, so CH1-CH8 land on axes 0-7. Switches (CH5+) depend on the model's mixer: capture them.",
+   "status": "shipped",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://manual.edgetx.org/color-radios/model-settings/model-setup/usb-joystick",
+     "at": "2026-12-14",
+     "title": "EdgeTX manual: USB joystick"
+    },
+    {
+     "kind": "web",
+     "url": "https://manual.edgetx.org/edgetx-how-to/joystick-mapping-information-for-game-developers",
+     "at": "2026-12-14",
+     "title": "EdgeTX: joystick mapping for game developers"
+    },
+    {
+     "kind": "web",
+     "url": "https://chromium.googlesource.com/chromium/src/+/69.0.3497.67/device/gamepad/raw_input_gamepad_device_win.cc",
+     "at": "2026-12-14",
+     "title": "Chromium: raw input gamepads on Windows"
+    },
+    {
+     "kind": "web",
+     "url": "https://oscarliang.com/setup-radiomaster-pocket",
+     "at": "2026-12-14",
+     "title": "Oscar Liang: setting up the RadioMaster Pocket"
+    }
+   ],
+   "tested": {
+    "by": "Frank",
+    "browser": "edge 159",
+    "os": "windows",
+    "platform": "web",
+    "at": "2026-12-15"
+   },
+   "editedBy": "owner",
+   "updatedAt": 1798066513771,
+   "channels": [
+    {
+     "input": "radiomaster-pocket/sb",
+     "channel": 6,
+     "rest": 1,
+     "status": "tested",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-14",
+       "note": "moved it: Axis 7"
+      }
+     ],
+     "tested": {
+      "by": "owner",
+      "browser": "electron 43",
+      "os": "windows",
+      "platform": "electron",
+      "at": "2026-12-14"
+     }
+    },
+    {
+     "input": "radiomaster-pocket/sd",
+     "channel": 5,
+     "rest": -1,
+     "status": "tested",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-14",
+       "note": "moved it: Axis 6"
+      }
+     ],
+     "tested": {
+      "by": "owner",
+      "browser": "electron 43",
+      "os": "windows",
+      "platform": "electron",
+      "at": "2026-12-14"
+     }
+    },
+    {
+     "input": "radiomaster-pocket/se",
+     "channel": 8,
+     "rest": 0,
+     "status": "tested",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-14",
+       "note": "moved it: Button 1"
+      }
+     ],
+     "tested": {
+      "by": "owner",
+      "browser": "electron 43",
+      "os": "windows",
+      "platform": "electron",
+      "at": "2026-12-14"
+     }
+    },
+    {
+     "input": "radiomaster-pocket/sc",
+     "channel": 7,
+     "rest": -1,
+     "status": "tested",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-14",
+       "note": "moved it: Axis 8"
+      }
+     ],
+     "tested": {
+      "by": "owner",
+      "browser": "electron 43",
+      "os": "windows",
+      "platform": "electron",
+      "at": "2026-12-14"
+     }
+    },
+    {
+     "input": "radiomaster-pocket/sa",
+     "channel": 4,
+     "rest": 1,
+     "status": "tested",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-14",
+       "note": "moved it: Axis 5"
+      }
+     ],
+     "tested": {
+      "by": "owner",
+      "browser": "electron 43",
+      "os": "windows",
+      "platform": "electron",
+      "at": "2026-12-14"
+     }
+    },
+    {
+     "input": "radiomaster-pocket/left-x",
+     "channel": 3,
+     "rest": 0,
+     "status": "tested",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-15",
+       "note": "moved it: Axis 4"
+      }
+     ],
+     "tested": {
+      "by": "Frank",
+      "browser": "edge 159",
+      "os": "windows",
+      "platform": "web",
+      "at": "2026-12-15"
+     }
+    },
+    {
+     "input": "radiomaster-pocket/right-x",
+     "channel": 0,
+     "rest": 0,
+     "status": "tested",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-15",
+       "note": "moved it: Axis 1"
+      }
+     ],
+     "tested": {
+      "by": "Frank",
+      "browser": "edge 159",
+      "os": "windows",
+      "platform": "web",
+      "at": "2026-12-15"
+     }
+    },
+    {
+     "input": "radiomaster-pocket/s1",
+     "channel": 9,
+     "rest": 0,
+     "status": "tested",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-15",
+       "note": "moved it: Button 2"
+      }
+     ],
+     "tested": {
+      "by": "Frank",
+      "browser": "edge 159",
+      "os": "windows",
+      "platform": "web",
+      "at": "2026-12-15"
+     }
+    },
+    {
+     "input": "radiomaster-pocket/left-y",
+     "channel": 2,
+     "rest": 0.13,
+     "status": "tested",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-23",
+       "note": "moved it: Axis 3"
+      }
+     ],
+     "tested": {
+      "by": "owner",
+      "browser": "electron 43",
+      "os": "windows",
+      "platform": "electron",
+      "at": "2026-12-23"
+     }
+    },
+    {
+     "input": "radiomaster-pocket/right-y",
+     "channel": 1,
+     "sign": -1,
+     "rest": 0.008,
+     "status": "tested",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-23",
+       "note": "picked by hand: Axis 2"
+      },
+      {
+       "kind": "owner",
+       "at": "2026-12-23",
+       "note": "moved it: Axis 2"
+      }
+     ],
+     "tested": {
+      "by": "owner",
+      "browser": "electron 43",
+      "os": "windows",
+      "platform": "electron",
+      "at": "2026-12-23"
+     }
+    }
+   ]
+  },
+  {
+   "id": "radiomaster-pocket/usb/gecko-windows-web",
+   "connectionId": "radiomaster-pocket/usb",
+   "match": {
+    "key": "1209:4f54",
+    "ids": [
+     "1209-4f54-Radiomaster Pocket Joystick"
+    ],
+    "standard": false,
+    "axes": 8,
+    "buttons": 24,
+    "browser": "gecko",
+    "os": "windows",
+    "platform": "web"
+   },
+   "status": "shipped",
+   "sources": [
+    {
+     "kind": "app",
+     "at": "2026-12-14",
+     "note": "connected: 1209-4f54-Radiomaster Pocket Joystick"
+    },
+    {
+     "kind": "owner",
+     "at": "2026-12-15",
+     "note": "copied mappings from radiomaster-pocket/usb/classic-chromium-windows"
+    }
+   ],
+   "tested": {
+    "by": "owner",
+    "browser": "firefox 162",
+    "os": "windows",
+    "platform": "web",
+    "at": "2026-12-15"
+   },
+   "editedBy": "owner",
+   "updatedAt": 1797298425741,
+   "channels": [
+    {
+     "input": "radiomaster-pocket/right-x",
+     "channel": 0,
+     "rest": 0,
+     "status": "tested",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-15",
+       "note": "picked from the live channel: Axis 1"
+      }
+     ],
+     "tested": {
+      "by": "owner",
+      "browser": "firefox 162",
+      "os": "windows",
+      "platform": "web",
+      "at": "2026-12-15"
+     }
+    },
+    {
+     "input": "radiomaster-pocket/left-x",
+     "channel": 3,
+     "rest": 0,
+     "status": "tested",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-15",
+       "note": "moved it: Axis 4"
+      }
+     ],
+     "tested": {
+      "by": "owner",
+      "browser": "firefox 162",
+      "os": "windows",
+      "platform": "web",
+      "at": "2026-12-15"
+     }
+    },
+    {
+     "input": "radiomaster-pocket/left-y",
+     "channel": 2,
+     "rest": -1,
+     "status": "tested",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-15",
+       "note": "moved it: Axis 3"
+      }
+     ],
+     "tested": {
+      "by": "owner",
+      "browser": "firefox 162",
+      "os": "windows",
+      "platform": "web",
+      "at": "2026-12-15"
+     }
+    },
+    {
+     "input": "radiomaster-pocket/right-y",
+     "channel": 1,
+     "rest": 0.004,
+     "status": "tested",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-15",
+       "note": "moved it: Axis 2"
+      }
+     ],
+     "tested": {
+      "by": "owner",
+      "browser": "firefox 162",
+      "os": "windows",
+      "platform": "web",
+      "at": "2026-12-15"
+     }
+    },
+    {
+     "input": "radiomaster-pocket/sa",
+     "channel": 4,
+     "rest": 1,
+     "status": "tested",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-15",
+       "note": "moved it: Axis 5"
+      }
+     ],
+     "tested": {
+      "by": "owner",
+      "browser": "firefox 162",
+      "os": "windows",
+      "platform": "web",
+      "at": "2026-12-15"
+     }
+    },
+    {
+     "input": "radiomaster-pocket/sb",
+     "channel": 6,
+     "rest": 1,
+     "status": "tested",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-15",
+       "note": "moved it: Axis 7"
+      }
+     ],
+     "tested": {
+      "by": "owner",
+      "browser": "firefox 162",
+      "os": "windows",
+      "platform": "web",
+      "at": "2026-12-15"
+     }
+    },
+    {
+     "input": "radiomaster-pocket/sd",
+     "channel": 5,
+     "rest": -1,
+     "status": "tested",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-15",
+       "note": "moved it: Axis 6"
+      }
+     ],
+     "tested": {
+      "by": "owner",
+      "browser": "firefox 162",
+      "os": "windows",
+      "platform": "web",
+      "at": "2026-12-15"
+     }
+    },
+    {
+     "input": "radiomaster-pocket/sc",
+     "channel": 7,
+     "rest": 1,
+     "status": "tested",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-15",
+       "note": "moved it: Axis 8"
+      }
+     ],
+     "tested": {
+      "by": "owner",
+      "browser": "firefox 162",
+      "os": "windows",
+      "platform": "web",
+      "at": "2026-12-15"
+     }
+    },
+    {
+     "input": "radiomaster-pocket/se",
+     "channel": 8,
+     "rest": 0,
+     "status": "tested",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-15",
+       "note": "moved it: Button 1"
+      }
+     ],
+     "tested": {
+      "by": "owner",
+      "browser": "firefox 162",
+      "os": "windows",
+      "platform": "web",
+      "at": "2026-12-15"
+     }
+    },
+    {
+     "input": "radiomaster-pocket/s1",
+     "channel": 9,
+     "rest": 1,
+     "status": "tested",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-15",
+       "note": "moved it: Button 2"
+      }
+     ],
+     "tested": {
+      "by": "owner",
+      "browser": "firefox 162",
+      "os": "windows",
+      "platform": "web",
+      "at": "2026-12-15"
+     }
+    }
+   ]
+  },
   {
    "id": "xbox-one-game-controller-ptj3id/usb/telemetry",
    "connectionId": "xbox-one-game-controller-ptj3id/usb",
@@ -2643,1153 +4139,6 @@
       "os": "windows",
       "platform": "web",
       "at": "2026-12-23"
-     }
-    }
-   ]
-  },
-  {
-   "id": "radiomaster-pocket/bluetooth/chromium-android-web",
-   "connectionId": "radiomaster-pocket/bluetooth",
-   "match": {
-    "key": "e502:bbab",
-    "ids": [
-     "ExpressLRS Joystick (Vendor: e502 Product: bbab)"
-    ],
-    "standard": false,
-    "axes": 7,
-    "buttons": 17,
-    "browser": "chromium",
-    "os": "android",
-    "platform": "web"
-   },
-   "status": "shipped",
-   "sources": [
-    {
-     "kind": "app",
-     "at": "2026-12-15",
-     "note": "connected: ExpressLRS Joystick (Vendor: e502 Product: bbab)"
-    }
-   ],
-   "tested": {
-    "by": "owner",
-    "browser": "edge 158",
-    "os": "android",
-    "platform": "web",
-    "at": "2026-12-15"
-   },
-   "editedBy": "owner",
-   "updatedAt": 1797306902246,
-   "channels": [
-    {
-     "input": "radiomaster-pocket/left-x",
-     "channel": 3,
-     "rest": 0.015,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-15",
-       "note": "moved it: Axis 4"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "edge 158",
-      "os": "android",
-      "platform": "web",
-      "at": "2026-12-15"
-     }
-    },
-    {
-     "input": "radiomaster-pocket/left-y",
-     "channel": 2,
-     "rest": -0.981,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-15",
-       "note": "moved it: Axis 3"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "edge 158",
-      "os": "android",
-      "platform": "web",
-      "at": "2026-12-15"
-     }
-    },
-    {
-     "input": "radiomaster-pocket/right-x",
-     "channel": 0,
-     "rest": 0.005,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-15",
-       "note": "moved it: Axis 1"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "edge 158",
-      "os": "android",
-      "platform": "web",
-      "at": "2026-12-15"
-     }
-    },
-    {
-     "input": "radiomaster-pocket/right-y",
-     "channel": 1,
-     "rest": 0,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-15",
-       "note": "moved it: Axis 2"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "edge 158",
-      "os": "android",
-      "platform": "web",
-      "at": "2026-12-15"
-     }
-    },
-    {
-     "input": "radiomaster-pocket/sa",
-     "channel": 4,
-     "rest": 1,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-15",
-       "note": "moved it: Axis 5"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "edge 158",
-      "os": "android",
-      "platform": "web",
-      "at": "2026-12-15"
-     }
-    },
-    {
-     "input": "radiomaster-pocket/sb",
-     "channel": 6,
-     "rest": 0.001,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-15",
-       "note": "moved it: Axis 7"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "edge 158",
-      "os": "android",
-      "platform": "web",
-      "at": "2026-12-15"
-     }
-    },
-    {
-     "input": "radiomaster-pocket/sd",
-     "channel": 5,
-     "rest": -0.999,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-15",
-       "note": "moved it: Axis 6"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "edge 158",
-      "os": "android",
-      "platform": "web",
-      "at": "2026-12-15"
-     }
-    },
-    {
-     "input": "radiomaster-pocket/se",
-     "channel": 7,
-     "rest": 0,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-15",
-       "note": "moved it: Button 1"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "edge 158",
-      "os": "android",
-      "platform": "web",
-      "at": "2026-12-15"
-     }
-    },
-    {
-     "input": "radiomaster-pocket/s1",
-     "channel": 8,
-     "rest": 0,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-15",
-       "note": "moved it: Button 2"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "edge 158",
-      "os": "android",
-      "platform": "web",
-      "at": "2026-12-15"
-     }
-    }
-   ]
-  },
-  {
-   "id": "radiomaster-pocket/bluetooth/chromium-windows-electron",
-   "connectionId": "radiomaster-pocket/bluetooth",
-   "match": {
-    "key": "e502:bbab",
-    "ids": [
-     "Unknown Gamepad (Vendor: e502 Product: bbab)"
-    ],
-    "standard": false,
-    "axes": 10,
-    "buttons": 16,
-    "browser": "chromium",
-    "os": "windows",
-    "platform": "electron"
-   },
-   "status": "shipped",
-   "sources": [
-    {
-     "kind": "app",
-     "at": "2026-12-15",
-     "note": "connected: Unknown Gamepad (Vendor: e502 Product: bbab)"
-    },
-    {
-     "kind": "owner",
-     "at": "2026-12-15",
-     "note": "copied mappings from radiomaster-pocket/bluetooth/chromium-windows-web"
-    }
-   ],
-   "tested": {
-    "by": "owner",
-    "browser": "electron 43",
-    "os": "windows",
-    "platform": "electron",
-    "at": "2026-12-15"
-   },
-   "editedBy": "owner",
-   "updatedAt": 1797305380035,
-   "channels": [
-    {
-     "input": "radiomaster-pocket/left-x",
-     "channel": 4,
-     "rest": 0.001,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-15",
-       "note": "moved it: Axis 5"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "electron 43",
-      "os": "windows",
-      "platform": "electron",
-      "at": "2026-12-15"
-     }
-    },
-    {
-     "input": "radiomaster-pocket/left-y",
-     "channel": 3,
-     "rest": -0.219,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-15",
-       "note": "moved it: Axis 4"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "electron 43",
-      "os": "windows",
-      "platform": "electron",
-      "at": "2026-12-15"
-     }
-    },
-    {
-     "input": "radiomaster-pocket/right-x",
-     "channel": 0,
-     "rest": 0.001,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-15",
-       "note": "moved it: Axis 1"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "electron 43",
-      "os": "windows",
-      "platform": "electron",
-      "at": "2026-12-15"
-     }
-    },
-    {
-     "input": "radiomaster-pocket/right-y",
-     "channel": 1,
-     "rest": 0.004,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-15",
-       "note": "moved it: Axis 2"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "electron 43",
-      "os": "windows",
-      "platform": "electron",
-      "at": "2026-12-15"
-     }
-    },
-    {
-     "input": "radiomaster-pocket/sa",
-     "channel": 2,
-     "rest": -0.999,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-15",
-       "note": "moved it: Axis 3"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "electron 43",
-      "os": "windows",
-      "platform": "electron",
-      "at": "2026-12-15"
-     }
-    },
-    {
-     "input": "radiomaster-pocket/sc",
-     "channel": 6,
-     "rest": -0.999,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-15",
-       "note": "moved it: Axis 7"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "electron 43",
-      "os": "windows",
-      "platform": "electron",
-      "at": "2026-12-15"
-     }
-    },
-    {
-     "input": "radiomaster-pocket/sd",
-     "channel": 5,
-     "rest": 1,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-15",
-       "note": "moved it: Axis 6"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "electron 43",
-      "os": "windows",
-      "platform": "electron",
-      "at": "2026-12-15"
-     }
-    },
-    {
-     "input": "radiomaster-pocket/se",
-     "channel": 10,
-     "rest": 0,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-15",
-       "note": "moved it: Button 1"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "electron 43",
-      "os": "windows",
-      "platform": "electron",
-      "at": "2026-12-15"
-     }
-    },
-    {
-     "input": "radiomaster-pocket/s1",
-     "channel": 11,
-     "rest": 0,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-15",
-       "note": "moved it: Button 2"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "electron 43",
-      "os": "windows",
-      "platform": "electron",
-      "at": "2026-12-15"
-     }
-    }
-   ]
-  },
-  {
-   "id": "radiomaster-pocket/bluetooth/chromium-windows-web",
-   "connectionId": "radiomaster-pocket/bluetooth",
-   "match": {
-    "key": "e502:bbab",
-    "ids": [
-     "Unknown Gamepad (Vendor: e502 Product: bbab)"
-    ],
-    "standard": false,
-    "axes": 10,
-    "buttons": 16,
-    "browser": "chromium",
-    "os": "windows",
-    "platform": "web"
-   },
-   "status": "shipped",
-   "sources": [
-    {
-     "kind": "app",
-     "at": "2026-12-15",
-     "note": "connected: Unknown Gamepad (Vendor: e502 Product: bbab)"
-    },
-    {
-     "kind": "owner",
-     "at": "2026-12-15",
-     "note": "copied mappings from radiomaster-pocket/usb/gecko-windows-web"
-    }
-   ],
-   "tested": {
-    "by": "owner",
-    "browser": "edge 159",
-    "os": "windows",
-    "platform": "web",
-    "at": "2026-12-15"
-   },
-   "editedBy": "owner",
-   "updatedAt": 1797305384299,
-   "channels": [
-    {
-     "input": "radiomaster-pocket/left-x",
-     "channel": 4,
-     "rest": 0.001,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-15",
-       "note": "moved it: Axis 5"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "edge 159",
-      "os": "windows",
-      "platform": "web",
-      "at": "2026-12-15"
-     }
-    },
-    {
-     "input": "radiomaster-pocket/left-y",
-     "channel": 3,
-     "rest": -0.999,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-15",
-       "note": "moved it: Axis 4"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "edge 159",
-      "os": "windows",
-      "platform": "web",
-      "at": "2026-12-15"
-     }
-    },
-    {
-     "input": "radiomaster-pocket/right-x",
-     "channel": 0,
-     "rest": 0.001,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-15",
-       "note": "moved it: Axis 1"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "edge 159",
-      "os": "windows",
-      "platform": "web",
-      "at": "2026-12-15"
-     }
-    },
-    {
-     "input": "radiomaster-pocket/right-y",
-     "channel": 1,
-     "rest": 0.007,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-15",
-       "note": "moved it: Axis 2"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "edge 159",
-      "os": "windows",
-      "platform": "web",
-      "at": "2026-12-15"
-     }
-    },
-    {
-     "input": "radiomaster-pocket/sa",
-     "channel": 2,
-     "rest": 1,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-15",
-       "note": "moved it: Axis 3"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "edge 159",
-      "os": "windows",
-      "platform": "web",
-      "at": "2026-12-15"
-     }
-    },
-    {
-     "input": "radiomaster-pocket/sc",
-     "channel": 6,
-     "rest": 0.001,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-15",
-       "note": "moved it: Axis 7"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "edge 159",
-      "os": "windows",
-      "platform": "web",
-      "at": "2026-12-15"
-     }
-    },
-    {
-     "input": "radiomaster-pocket/sd",
-     "channel": 5,
-     "rest": 1,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-15",
-       "note": "moved it: Axis 6"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "edge 159",
-      "os": "windows",
-      "platform": "web",
-      "at": "2026-12-15"
-     }
-    },
-    {
-     "input": "radiomaster-pocket/se",
-     "channel": 10,
-     "rest": 0,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-15",
-       "note": "moved it: Button 1"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "edge 159",
-      "os": "windows",
-      "platform": "web",
-      "at": "2026-12-15"
-     }
-    },
-    {
-     "input": "radiomaster-pocket/s1",
-     "channel": 11,
-     "rest": 0,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-15",
-       "note": "moved it: Button 2"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "edge 159",
-      "os": "windows",
-      "platform": "web",
-      "at": "2026-12-15"
-     }
-    }
-   ]
-  },
-  {
-   "id": "radiomaster-pocket/usb/classic-chromium-windows",
-   "connectionId": "radiomaster-pocket/usb",
-   "match": {
-    "key": "1209:4f54",
-    "standard": false,
-    "axes": 8,
-    "buttons": 24,
-    "browser": "chromium",
-    "os": "windows",
-    "platform": "web"
-   },
-   "notes": "EdgeTX Classic joystick mode, a new model with AETR channel order (CH1 aileron, CH2 elevator, CH3 throttle, CH4 rudder). Chromium on Windows puts an axis at its HID usage minus 0x30, so CH1-CH8 land on axes 0-7. Switches (CH5+) depend on the model's mixer: capture them.",
-   "status": "shipped",
-   "sources": [
-    {
-     "kind": "web",
-     "url": "https://manual.edgetx.org/color-radios/model-settings/model-setup/usb-joystick",
-     "at": "2026-12-14",
-     "title": "EdgeTX manual: USB joystick"
-    },
-    {
-     "kind": "web",
-     "url": "https://manual.edgetx.org/edgetx-how-to/joystick-mapping-information-for-game-developers",
-     "at": "2026-12-14",
-     "title": "EdgeTX: joystick mapping for game developers"
-    },
-    {
-     "kind": "web",
-     "url": "https://chromium.googlesource.com/chromium/src/+/69.0.3497.67/device/gamepad/raw_input_gamepad_device_win.cc",
-     "at": "2026-12-14",
-     "title": "Chromium: raw input gamepads on Windows"
-    },
-    {
-     "kind": "web",
-     "url": "https://oscarliang.com/setup-radiomaster-pocket",
-     "at": "2026-12-14",
-     "title": "Oscar Liang: setting up the RadioMaster Pocket"
-    }
-   ],
-   "tested": {
-    "by": "Frank",
-    "browser": "edge 159",
-    "os": "windows",
-    "platform": "web",
-    "at": "2026-12-15"
-   },
-   "editedBy": "owner",
-   "updatedAt": 1797299423017,
-   "channels": [
-    {
-     "input": "radiomaster-pocket/sb",
-     "channel": 6,
-     "rest": 1,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-14",
-       "note": "moved it: Axis 7"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "electron 43",
-      "os": "windows",
-      "platform": "electron",
-      "at": "2026-12-14"
-     }
-    },
-    {
-     "input": "radiomaster-pocket/sd",
-     "channel": 5,
-     "rest": -1,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-14",
-       "note": "moved it: Axis 6"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "electron 43",
-      "os": "windows",
-      "platform": "electron",
-      "at": "2026-12-14"
-     }
-    },
-    {
-     "input": "radiomaster-pocket/se",
-     "channel": 8,
-     "rest": 0,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-14",
-       "note": "moved it: Button 1"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "electron 43",
-      "os": "windows",
-      "platform": "electron",
-      "at": "2026-12-14"
-     }
-    },
-    {
-     "input": "radiomaster-pocket/sc",
-     "channel": 7,
-     "rest": -1,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-14",
-       "note": "moved it: Axis 8"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "electron 43",
-      "os": "windows",
-      "platform": "electron",
-      "at": "2026-12-14"
-     }
-    },
-    {
-     "input": "radiomaster-pocket/sa",
-     "channel": 4,
-     "rest": 1,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-14",
-       "note": "moved it: Axis 5"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "electron 43",
-      "os": "windows",
-      "platform": "electron",
-      "at": "2026-12-14"
-     }
-    },
-    {
-     "input": "radiomaster-pocket/left-x",
-     "channel": 3,
-     "rest": 0,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-15",
-       "note": "moved it: Axis 4"
-      }
-     ],
-     "tested": {
-      "by": "Frank",
-      "browser": "edge 159",
-      "os": "windows",
-      "platform": "web",
-      "at": "2026-12-15"
-     }
-    },
-    {
-     "input": "radiomaster-pocket/left-y",
-     "channel": 2,
-     "rest": -1,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-15",
-       "note": "moved it: Axis 3"
-      }
-     ],
-     "tested": {
-      "by": "Frank",
-      "browser": "edge 159",
-      "os": "windows",
-      "platform": "web",
-      "at": "2026-12-15"
-     }
-    },
-    {
-     "input": "radiomaster-pocket/right-x",
-     "channel": 0,
-     "rest": 0,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-15",
-       "note": "moved it: Axis 1"
-      }
-     ],
-     "tested": {
-      "by": "Frank",
-      "browser": "edge 159",
-      "os": "windows",
-      "platform": "web",
-      "at": "2026-12-15"
-     }
-    },
-    {
-     "input": "radiomaster-pocket/right-y",
-     "channel": 1,
-     "rest": 0.006,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-15",
-       "note": "moved it: Axis 2"
-      }
-     ],
-     "tested": {
-      "by": "Frank",
-      "browser": "edge 159",
-      "os": "windows",
-      "platform": "web",
-      "at": "2026-12-15"
-     }
-    },
-    {
-     "input": "radiomaster-pocket/s1",
-     "channel": 9,
-     "rest": 0,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-15",
-       "note": "moved it: Button 2"
-      }
-     ],
-     "tested": {
-      "by": "Frank",
-      "browser": "edge 159",
-      "os": "windows",
-      "platform": "web",
-      "at": "2026-12-15"
-     }
-    }
-   ]
-  },
-  {
-   "id": "radiomaster-pocket/usb/gecko-windows-web",
-   "connectionId": "radiomaster-pocket/usb",
-   "match": {
-    "key": "1209:4f54",
-    "ids": [
-     "1209-4f54-Radiomaster Pocket Joystick"
-    ],
-    "standard": false,
-    "axes": 8,
-    "buttons": 24,
-    "browser": "gecko",
-    "os": "windows",
-    "platform": "web"
-   },
-   "status": "shipped",
-   "sources": [
-    {
-     "kind": "app",
-     "at": "2026-12-14",
-     "note": "connected: 1209-4f54-Radiomaster Pocket Joystick"
-    },
-    {
-     "kind": "owner",
-     "at": "2026-12-15",
-     "note": "copied mappings from radiomaster-pocket/usb/classic-chromium-windows"
-    }
-   ],
-   "tested": {
-    "by": "owner",
-    "browser": "firefox 162",
-    "os": "windows",
-    "platform": "web",
-    "at": "2026-12-15"
-   },
-   "editedBy": "owner",
-   "updatedAt": 1797298425741,
-   "channels": [
-    {
-     "input": "radiomaster-pocket/right-x",
-     "channel": 0,
-     "rest": 0,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-15",
-       "note": "picked from the live channel: Axis 1"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "firefox 162",
-      "os": "windows",
-      "platform": "web",
-      "at": "2026-12-15"
-     }
-    },
-    {
-     "input": "radiomaster-pocket/left-x",
-     "channel": 3,
-     "rest": 0,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-15",
-       "note": "moved it: Axis 4"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "firefox 162",
-      "os": "windows",
-      "platform": "web",
-      "at": "2026-12-15"
-     }
-    },
-    {
-     "input": "radiomaster-pocket/left-y",
-     "channel": 2,
-     "rest": -1,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-15",
-       "note": "moved it: Axis 3"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "firefox 162",
-      "os": "windows",
-      "platform": "web",
-      "at": "2026-12-15"
-     }
-    },
-    {
-     "input": "radiomaster-pocket/right-y",
-     "channel": 1,
-     "rest": 0.004,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-15",
-       "note": "moved it: Axis 2"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "firefox 162",
-      "os": "windows",
-      "platform": "web",
-      "at": "2026-12-15"
-     }
-    },
-    {
-     "input": "radiomaster-pocket/sa",
-     "channel": 4,
-     "rest": 1,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-15",
-       "note": "moved it: Axis 5"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "firefox 162",
-      "os": "windows",
-      "platform": "web",
-      "at": "2026-12-15"
-     }
-    },
-    {
-     "input": "radiomaster-pocket/sb",
-     "channel": 6,
-     "rest": 1,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-15",
-       "note": "moved it: Axis 7"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "firefox 162",
-      "os": "windows",
-      "platform": "web",
-      "at": "2026-12-15"
-     }
-    },
-    {
-     "input": "radiomaster-pocket/sd",
-     "channel": 5,
-     "rest": -1,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-15",
-       "note": "moved it: Axis 6"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "firefox 162",
-      "os": "windows",
-      "platform": "web",
-      "at": "2026-12-15"
-     }
-    },
-    {
-     "input": "radiomaster-pocket/sc",
-     "channel": 7,
-     "rest": 1,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-15",
-       "note": "moved it: Axis 8"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "firefox 162",
-      "os": "windows",
-      "platform": "web",
-      "at": "2026-12-15"
-     }
-    },
-    {
-     "input": "radiomaster-pocket/se",
-     "channel": 8,
-     "rest": 0,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-15",
-       "note": "moved it: Button 1"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "firefox 162",
-      "os": "windows",
-      "platform": "web",
-      "at": "2026-12-15"
-     }
-    },
-    {
-     "input": "radiomaster-pocket/s1",
-     "channel": 9,
-     "rest": 1,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-15",
-       "note": "moved it: Button 2"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "firefox 162",
-      "os": "windows",
-      "platform": "web",
-      "at": "2026-12-15"
      }
     }
    ]

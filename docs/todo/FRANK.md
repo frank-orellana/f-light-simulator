@@ -10,11 +10,7 @@ here with what to do, what to look for, and a link to the details. Keep the deta
 ## First: about ten minutes at the PC
 - [ ] **The Pocket's pitch in Firefox, over USB.** Its layout there does not turn pitch, and Chrome's does. Open the
       controllers app in Firefox, press **Record**, do the four sticks, **Save as tested**.
-      Do this before the next line, so one Ship covers both. [Steps](to-test/controllers.md), part 1.
-- [ ] **Ship the RadioMaster Pocket again.** Players still get its pitch reversed in Chrome and Edge, over USB and
-      Bluetooth: you fixed it in your database, but the game's file has the old one. Controllers app
-      (http://localhost:5181), RadioMaster Pocket, **Ship these changes**. It also gives players its layout for
-      the desktop app over USB, which the game's file does not have at all. Then tell an agent to commit it.
+      Then **Ship these changes** again: what you shipped on 2026-12-24 has Firefox's as it was. [Steps](to-test/controllers.md), part 1.
 - [ ] **Your Xbox layout is now everyone's.** Since you shipped it, every gamepad in the standard layout starts with
       your buttons (flight mode on A, flaps on the bumpers, Y the parking brake). Say if you want it for your pad only.
 
