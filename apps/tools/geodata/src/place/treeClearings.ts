@@ -1,17 +1,24 @@
 // Where trees do not grow, from OpenStreetMap through OpenFreeMap's z14 vector tiles (the same
 // cached tiles the world buildings come from): building footprints and road corridors. Land
-// cover is 10 m pixels, so on its own it puts trees on houses and in streets. Used for the
-// streamed world trees (worldTrees.ts) only: they sit in the world layer beside the ODbL
-// buildings, while a built place's trees (features.ts) keep to its own footprints.
+// cover is 10 m pixels, so on its own it puts trees on houses and in streets.
 import { fetchCachedOpenFreeMapPbf, PbReader, decodeMvtGeometryRings } from './openFreeMapBuildings.ts';
 import {
-  tileBounds, treesClearOf, type TileKey, type TreeClearings, type WorldTree,
+  clipLine, STREET_KINDS, tileBounds, tileOf, tileRect, treesClearOf, WORLD_TREE_ZOOM,
+  localToGeo, type GeoPoint, type Street, type StreetKind, type TileKey, type TreeClearings, type WorldTree,
 } from './simCore.ts';
 
 /** Half the cleared width of a road, m, by its OpenMapTiles class; others (tracks, paths) keep their trees. */
 const ROAD_HALF_M: Record<string, number> = {
   motorway: 14, trunk: 11, primary: 9, secondary: 8, tertiary: 7, minor: 5.5, service: 4, raceway: 7, busway: 5, rail: 4,
 };
+
+/** How wide each class is drawn, m: its paving, where the data says nothing. One line of a motorway is one direction. */
+const STREET_WIDTH_M: Record<StreetKind, number> = {
+  motorway: 14, trunk: 12, primary: 12, secondary: 10, tertiary: 9, minor: 7.5, service: 4.5, raceway: 11, busway: 7,
+};
+
+export interface TileRoad { line: [number, number][]; half: number; kind: string; bridge: boolean }
+export interface TileClearings extends TreeClearings { roads: TileRoad[] }
 
 interface Feature { type: number; tags: Map<string, string | number | boolean | undefined>; geom: number[] }
 
@@ -71,19 +78,25 @@ function decodeValue(buf: Buffer): string | number | boolean | undefined {
   return undefined;
 }
 
-const cache = new Map<string, Promise<TreeClearings | undefined>>();
+const cache = new Map<string, Promise<TileClearings>>();
 
-/** A z14 tile's buildings and roads, in its vector-tile units; undefined without the tile. */
-export function tileClearings(tile: TileKey): Promise<TreeClearings | undefined> {
+/**
+ * A z14 tile's buildings and roads, in its vector-tile units; none where the map has no tile (open sea).
+ * Rejects when the tile could not be had, so that no trees are kept as clear of streets nobody saw.
+ */
+export function tileClearings(tile: TileKey): Promise<TileClearings> {
   const key = `${tile.z}/${tile.x}/${tile.y}`;
   let found = cache.get(key);
-  if (!found) cache.set(key, found = load(tile));
+  if (!found) {
+    cache.set(key, found = load(tile));
+    found.catch(() => cache.delete(key)); // asked again next time
+  }
   return found;
 }
 
-async function load(tile: TileKey): Promise<TreeClearings | undefined> {
-  const pbf = await fetchCachedOpenFreeMapPbf(tile).catch(() => null);
-  if (!pbf) return undefined;
+async function load(tile: TileKey): Promise<TileClearings> {
+  const pbf = await fetchCachedOpenFreeMapPbf(tile);
+  if (!pbf) return { extent: 4096, buildings: [], roads: [] };
   const layers = decodeLayers(pbf, ['building', 'transportation']);
   const extent = layers.get('building')?.extent ?? layers.get('transportation')?.extent ?? 4096;
   const { west, east, south, north } = tileBounds(tile);
@@ -91,15 +104,41 @@ async function load(tile: TileKey): Promise<TreeClearings | undefined> {
   const buildings = (layers.get('building')?.features ?? [])
     .filter((f) => f.type === 3).map((f) => decodeMvtGeometryRings(f.geom));
   const roads = (layers.get('transportation')?.features ?? []).flatMap((f) => {
-    const half = ROAD_HALF_M[String(f.tags.get('class'))];
-    if (f.type !== 2 || !half || f.tags.get('brunnel') === 'tunnel') return [];
-    return decodeMvtGeometryRings(f.geom).map((line) => ({ line, half: half / metresPerUnit }));
+    const kind = String(f.tags.get('class')), half = ROAD_HALF_M[kind], over = f.tags.get('brunnel');
+    if (f.type !== 2 || !half || over === 'tunnel') return [];
+    return decodeMvtGeometryRings(f.geom).map((line) => ({ line, half: half / metresPerUnit, kind, bridge: over === 'bridge' }));
   });
   return { extent, buildings, roads };
 }
 
-/** A world tile's trees without those on buildings and roads; all of them without the tile. */
+/** A world tile's trees without those on buildings and roads. */
 export async function clearTileTrees(tile: TileKey, trees: WorldTree[]): Promise<WorldTree[]> {
-  const clearings = await tileClearings(tile);
-  return clearings ? treesClearOf(trees, clearings) : trees;
+  return trees.length ? treesClearOf(trees, await tileClearings(tile)) : trees;
 }
+
+export interface Square { x: number; z: number; half: number }
+
+/** What the tiles under a square of a place hold (x, z in the frame of origin, m). */
+export async function squareClearings(origin: GeoPoint, { x, z, half }: Square) {
+  // North-west and south-east corners: tiles count from the north-west.
+  const corner = (dx: number, dz: number) => tileOf(...localToGeo(origin, x + dx, z + dz), WORLD_TREE_ZOOM);
+  const from = corner(-half, half), to = corner(half, -half);
+  const tiles: TileKey[] = [];
+  for (let ty = from.y; ty <= to.y; ty++) for (let tx = from.x; tx <= to.x; tx++) tiles.push({ z: WORLD_TREE_ZOOM, x: tx, y: ty });
+  return Promise.all(tiles.map(async (tile) => ({ tile, clearings: await tileClearings(tile) })));
+}
+
+/** The streets of those tiles inside the square. Each stretch once: tiles overlap a little, so a line is cut at its tile's edge. */
+export function streetsIn(origin: GeoPoint, tiles: Awaited<ReturnType<typeof squareClearings>>, { x, z, half }: Square): Street[] {
+  return tiles.flatMap(({ tile, clearings }) => {
+    const r = tileRect(origin, tile), w = (r.x1 - r.x0) / clearings.extent, h = (r.z1 - r.z0) / clearings.extent;
+    const inside = { x0: Math.max(r.x0, x - half), z0: Math.max(r.z0, z - half), x1: Math.min(r.x1, x + half), z1: Math.min(r.z1, z + half) };
+    return clearings.roads.flatMap(({ line, kind, bridge }) => {
+      if (!isStreet(kind)) return []; // a railway
+      return clipLine(line.map(([px, py]) => [r.x0 + px * w, r.z1 - py * h] as const), inside)
+        .map((points): Street => ({ kind, width_m: STREET_WIDTH_M[kind], points, ...(bridge ? { bridge: true as const } : {}) }));
+    });
+  });
+}
+
+const isStreet = (kind: string): kind is StreetKind => (STREET_KINDS as readonly string[]).includes(kind);

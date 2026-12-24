@@ -1,0 +1,39 @@
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { after, test } from 'node:test';
+
+// The cache folder is read when the modules load.
+const cache = mkdtempSync(join(tmpdir(), 'clearings-'));
+process.env.F_LIGHT_BUILD_CACHE = cache;
+after(() => rmSync(cache, { recursive: true, force: true }));
+const { clearTileTrees, streetsIn } = await import('../src/place/treeClearings.ts');
+const { network } = await import('../src/place/tiles.ts');
+const { tileOf, tileRect } = await import('../src/place/simCore.ts');
+
+const origin = { lat: 42.36294444, lon: -71.00638888, elevation: 0 };
+const tile = tileOf(origin.lat, origin.lon, 14);
+
+test('trees whose streets could not be read are an error, not trees on the streets', async () => {
+  network.offline = true;
+  await assert.rejects(clearTileTrees(tile, [{ u: 0.5, v: 0.5, height: 10, kind: 0 }]), /not cached/);
+  assert.deepEqual(await clearTileTrees(tile, []), [], 'no trees need no streets');
+});
+
+test('streetsIn: a street over two tiles is whole and there once, a railway is none', () => {
+  const next = { ...tile, x: tile.x + 1 };
+  const road = (line: [number, number][], kind = 'minor') => ({ line, half: 10, kind, bridge: false });
+  const tiles = [
+    { tile, clearings: { extent: 4096, buildings: [], roads: [road([[2048, 2048], [4160, 2048]]), road([[0, 0], [4096, 4096]], 'rail')] } },
+    { tile: next, clearings: { extent: 4096, buildings: [], roads: [road([[-64, 2048], [2048, 2048]])] } },
+  ];
+  const r = tileRect(origin, tile), z = (r.z0 + r.z1) / 2, side = r.x1 - r.x0;
+  const streets = streetsIn(origin, tiles, { x: r.x1, z, half: 3000 });
+  assert.deepEqual(streets.map((s) => s.kind), ['minor', 'minor']);
+  assert.ok(Math.abs(streets[0].points[1][0] - streets[1].points[0][0]) < 1e-6, 'they meet at the edge');
+  const length = streets.reduce((n, s) => n + s.points[1][0] - s.points[0][0], 0);
+  assert.ok(Math.abs(length - side) < 0.01, `${length} m`);
+  const near = streetsIn(origin, tiles, { x: r.x1, z, half: 100 });
+  assert.ok(near.every((s) => s.points.every(([x]) => Math.abs(x - r.x1) <= 100.001)), 'cut at the square');
+});

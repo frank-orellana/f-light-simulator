@@ -12,7 +12,7 @@ export {
   type DetailPolygon, type DetailTile, type DetailZone, type TileKey,
 } from '../../../../../packages/core/src/worldTiles.ts';
 export {
-  encodeWorldTrees, treesClearOf, WORLD_TREE_ZOOM, worldTreeTilesAround, type TreeClearings, type WorldTree,
+  decodeWorldTrees, encodeWorldTrees, roadCover, treeBlocker, treesClearOf, WORLD_TREE_ZOOM, worldTreeTilesAround, type TreeClearings, type WorldTree,
 } from '../../../../../packages/core/src/worldTrees.ts';
 export {
   encodeWorldBuildings, isWorldBuildings, WORLD_BUILDING_ZOOM, worldBuildingTilesAround, type WorldBuilding,
@@ -25,8 +25,11 @@ export {
   type AerowaySurface, type WorldAeroways, type WorldApron, type WorldGate, type WorldHelipad, type WorldTaxiway,
 } from '../../../../../packages/core/src/worldAeroways.ts';
 export {
-  encodeTreeFile, TREE_FILE_FORMAT, TREE_SPECIES, type TreeRecord,
+  decodeTrees, encodeTreeFile, TREE_FILE_FORMAT, TREE_SPECIES, type TreeRecord,
 } from '../../../../../packages/core/src/treeFile.ts';
+export {
+  clipLine, encodeStreets, STREET_FILE_FORMAT, STREET_KINDS, type Street, type StreetKind,
+} from '../../../../../packages/core/src/streetFile.ts';
 export { buildingCover, type BuildingKind, type BuildingRow } from '../../../../../packages/core/src/buildings.ts';
 export { PLACE_TIERS, placeDetailAreas, TIER_MAX_ZOOM } from '../../../../../packages/core/src/place.ts';
 export { RC_SPOT_KINDS, SPOT_KINDS, type SpotKind } from '../../../../../packages/core/src/aircraft.ts';
