@@ -10,7 +10,7 @@ import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { HeliShape } from '@f-light/core/aircraft';
 import type { AircraftState } from '@f-light/core/flightModel';
-import { EXTERIOR_LAYER } from './cameras';
+import { COCKPIT_LAYER, EXTERIOR_LAYER } from './cameras';
 import { PROP_DISC } from './movingParts';
 
 export interface HeliModel {
@@ -28,9 +28,15 @@ const BLUR = 0.3;
 export function buildHeli(scene: Scene, parent: TransformNode, { cabin, rotor, tail }: HeliShape): HeliModel {
   const node = new TransformNode('heliHeads', scene);
   node.parent = parent;
+  const blurOf = (alpha: number) => {
+    const material = Object.assign(new StandardMaterial('rotorBlur', scene), { diffuseColor: new Color3(0.22, 0.22, 0.24), specularColor: Color3.Black(), alpha });
+    material.freeze();
+    return material;
+  };
   // A rotor's blur: darker and denser than a small prop's, seen from far behind.
-  const blur = Object.assign(new StandardMaterial('rotorBlur', scene), { diffuseColor: new Color3(0.22, 0.22, 0.24), specularColor: Color3.Black(), alpha: 0.4 });
-  blur.freeze();
+  const blur = blurOf(0.4);
+  // From right under it, a faint one: it covers the top of the pilot's or the FPV camera's picture.
+  const blurInside = blurOf(0.16);
   const discOn = (head: TransformNode, radius: number, tessellation: number) => {
     const disc = MeshBuilder.CreateDisc(PROP_DISC, { radius, tessellation, sideOrientation: Mesh.DOUBLESIDE }, scene);
     disc.material = blur;
@@ -47,8 +53,10 @@ export function buildHeli(scene: Scene, parent: TransformNode, { cabin, rotor, t
   spinner.parent = head;
   const disc = discOn(head, rotor.radius, 48);
   disc.rotation.x = Math.PI / 2; // facing up
-  // Just over the FPV camera it would cover the top of its picture: a real one barely sees the blur.
   disc.layerMask = EXTERIOR_LAYER;
+  const discInside = disc.clone(PROP_DISC, head);
+  discInside.material = blurInside;
+  discInside.layerMask = COCKPIT_LAYER;
 
   // Tail rotor beside the fin, turning about the body's x.
   const tailHead = new TransformNode('tailRotor', scene);
@@ -70,11 +78,11 @@ export function buildHeli(scene: Scene, parent: TransformNode, { cabin, rotor, t
       tailHead.rotation.x = parts.tailRotor ?? 0;
       const blurred = (r?.rpm ?? 0) > BLUR;
       for (const b of turning) b.setEnabled(!blurred);
-      disc.isVisible = tailDisc.isVisible = blurred;
+      disc.isVisible = discInside.isVisible = tailDisc.isVisible = blurred;
     },
     wear(nodes) {
       const on = [['prop_0', spinner], ['tail_rotor', tailHead]] as const;
-      for (const mesh of node.getChildMeshes()) if (mesh !== disc && mesh !== tailDisc) mesh.dispose();
+      for (const mesh of node.getChildMeshes()) if (mesh.name !== PROP_DISC) mesh.dispose();
       // Hung on the heads as they are at rest, then turned with them from the next update.
       for (const at of [head, spinner, tailHead]) at.rotation.setAll(0);
       turning = on.flatMap(([name, at]) => {
@@ -86,6 +94,7 @@ export function buildHeli(scene: Scene, parent: TransformNode, { cabin, rotor, t
     dispose() {
       node.dispose();
       blur.dispose();
+      blurInside.dispose();
     },
   };
 }
