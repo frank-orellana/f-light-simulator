@@ -789,6 +789,7 @@ export function startRenderer(
         // Near enough for the remotes in the hands, which shrink with the player (0.3 m ahead at full size).
         vr.minZ = Math.min(main.camera.minZ, VR_NEAR * scale);
         vr.maxZ = main.camera.maxZ;
+        vr.layerMask = main.camera.layerMask; // both eyes in one pass (multiview.ts)
         for (const eye of vr.rigCameras) eye.layerMask = main.camera.layerMask;
       }
       const eye = main.camera.globalPosition;

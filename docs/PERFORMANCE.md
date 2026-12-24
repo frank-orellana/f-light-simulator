@@ -348,7 +348,29 @@ Small: 2-5 % of the script's time, no frame rate beyond the noise. So only Low l
 and only in flight: lessons, menus, the guide and a held grip still show them. Not counted: moving
 their buttons and sticks each frame, which the loaded copies did not do.
 
+### VR: both eyes in one pass (23 December 2026)
+
+Multiview (`render/multiview.ts`): each mesh is sent once for both eyes. Quest 3 at 72 Hz, not worn,
+RC trainer parked on the bench's map, dev server; 7 s each, one run, twice → once:
+
+| Preset | View | fps | Script ms, median | p95 |
+| --- | --- | ---: | ---: | ---: |
+| Medium | ground | 68.5 → 70.3 | 8.0 → 6.5 | 11.4 → 9.1 |
+| Medium | cockpit | 71.8 → 72.0 | 7.1 → 5.8 | 10.1 → 7.3 |
+| High | ground | 67.3 → 70.4 | 8.8 → 7.2 | 11.7 → 10.0 |
+| High | cockpit | 67.9 → 72.0 | 7.8 → 6.3 | 11.9 → 7.9 |
+
+In flight in "How to fly", Medium: 72 with the airplane and the drone (4.8-5.0 ms). In the cockpit
+1.5% of pixels differ from before, as many in each eye: edges.
+Babylon does not support it with a floating origin (the right eye saw another place): the fix is in
+that file; look at both eyes after updating Babylon (`adb exec-out screencap -p`). A shader of our
+own needs `viewProjectionR` for the right eye (`boundary.ts`). Used only where the browser offers
+`OCULUS_multiview` (smooth edges); elsewhere each eye is drawn as before.
+
 ### VR frame rate (23 December 2026)
+
+Before the above:
+
 
 Quest 3 at 72 Hz, not worn (its head still), RC trainer parked on the bench's map, from the dev
 server (68025006); 8 s in each view, in one run:

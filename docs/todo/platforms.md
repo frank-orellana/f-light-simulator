@@ -154,13 +154,11 @@ before building further.
         at 72 Hz, CPU-bound (GPU about 40% busy). Babylon's drawing is 61% of CPU time: about
         390 draw calls for 188 meshes, every one sent once per eye (40%), and the 4300-mesh
         visibility pass run once per eye (13%); the game's own code is about 3%. Shadows off gave
-        +4 fps, trees off +4, fog and buildings nothing. Multiview (one pass for both eyes, through
-        Babylon's WebXR layers feature, preferMultiviewOnInit, needs engine.multiview) falls to
-        2 fps with the page idle; the layers projection layer without multiview runs as before,
-        so no gain; quad layers for sharper panels were skipped with it. Next: why multiview
-        stalls, or one visibility pass for both eyes.
-        Again 2026-12-23: Medium nearly holds it, 67–70 fps (PERFORMANCE.md, "VR frame rate").
-        Still the drawing: that one visibility pass would save at most about 0.6 of 8.5 ms.
+        +4 fps, trees off +4, fog and buildings nothing. Since 2026-12-23 both eyes are drawn in
+        one pass (`render/multiview.ts`; PERFORMANCE.md, "VR: both eyes in one pass"): lessons at
+        72, Medium and High 70–72. Its 2 fps of 2026-12-18 did not come back; the cause was not found.
+        Still to do: Frank wearing it; woods and races.
+        Quad layers for sharper panels can be tried now (the layers feature is on).
       - [P] In-world UI (the DOM is not visible in immersive VR): `render/xrPanels.ts`. The
         flight readouts and an alert on a board below the view, on the seat; the Menu control
         pauses with a menu (Resume, Reset, the next view, Reset view, Leave VR), picked with a

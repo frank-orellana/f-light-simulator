@@ -19,13 +19,20 @@ precision highp float;
 attribute vec3 position;
 uniform mat4 world;
 uniform mat4 viewProjection;
+#ifdef MULTIVIEW
+uniform mat4 viewProjectionR;
+#endif
 varying vec3 vWorld;
 varying vec2 vSide;
 void main() {
   vSide = position.xz;
   vec4 p = world * vec4(position, 1.0);
   vWorld = p.xyz;
+#ifdef MULTIVIEW
+  gl_Position = gl_ViewID_OVR == 0u ? viewProjection * p : viewProjectionR * p; // both eyes at once
+#else
   gl_Position = viewProjection * p;
+#endif
 }`;
 
 const fragment = /* glsl */ `
@@ -85,7 +92,7 @@ export function createBoundary(scene: Scene, haze: Vector3): Boundary {
 
   const material = new ShaderMaterial('boundary', scene, { vertexSource: vertex, fragmentSource: fragment }, {
     attributes: ['position'],
-    uniforms: ['world', 'viewProjection', 'eye', 'aircraft', 'haze', 'height', 'near', 'fogRange'],
+    uniforms: ['world', 'viewProjection', 'viewProjectionR', 'eye', 'aircraft', 'haze', 'height', 'near', 'fogRange'],
     needAlphaBlending: true,
   });
   material.backFaceCulling = false; // seen from inside and out

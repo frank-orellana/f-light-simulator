@@ -10,6 +10,7 @@ import type { WebXRSessionManager } from '@babylonjs/core/XR/webXRSessionManager
 import type { WebXRInput } from '@babylonjs/core/XR/webXRInput';
 import type { Scene } from '@babylonjs/core/scene';
 import type { XrRemote } from '../input/xrRead';
+import { drawEyesTogether } from './multiview';
 import { createXrBoard } from './xrBoard';
 
 /** Refresh rate asked of the headset, Hz. */
@@ -50,6 +51,7 @@ export async function enterVr(
     disableDefaultUI: true, disableTeleportation: true, disablePointerSelection: true,
     disableNearInteraction: true, disableHandTracking: true,
   });
+  drawEyesTogether(scene.getEngine(), xr.baseExperience.featuresManager, VR_PIXELS);
   const from = scene.activeCamera;
   try {
     await xr.baseExperience.enterXRAsync('immersive-vr', space);

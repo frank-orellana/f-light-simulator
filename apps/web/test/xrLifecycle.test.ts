@@ -16,6 +16,7 @@ test('failed VR entry releases the experience and preserves the rejection', asyn
     require: (id: string) => {
       if (id.includes('webXRDefaultExperience')) return { WebXRDefaultExperience: { CreateAsync: async () => xr } };
       if (id.includes('webXRManagedOutputCanvas')) return { WebXRManagedOutputCanvasOptions: { GetDefaults: () => ({ canvasOptions: {} }) } };
+      if (id === './multiview') return { drawEyesTogether() {} };
       if (id === './xrBoard') return { createXrBoard() { assert.fail('No board before entry succeeds'); } };
       throw new Error('Unexpected import ' + id);
     },
