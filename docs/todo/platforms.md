@@ -159,6 +159,8 @@ before building further.
         2 fps with the page idle; the layers projection layer without multiview runs as before,
         so no gain; quad layers for sharper panels were skipped with it. Next: why multiview
         stalls, or one visibility pass for both eyes.
+        Again 2026-12-23: Medium nearly holds it, 67–70 fps (PERFORMANCE.md, "VR frame rate").
+        Still the drawing: that one visibility pass would save at most about 0.6 of 8.5 ms.
       - [P] In-world UI (the DOM is not visible in immersive VR): `render/xrPanels.ts`. The
         flight readouts and an alert on a board below the view, on the seat; the Menu control
         pauses with a menu (Resume, Reset, the next view, Reset view, Leave VR), picked with a

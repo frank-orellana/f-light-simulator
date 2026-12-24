@@ -348,6 +348,22 @@ Small: 2-5 % of the script's time, no frame rate beyond the noise. So only Low l
 and only in flight: lessons, menus, the guide and a held grip still show them. Not counted: moving
 their buttons and sticks each frame, which the loaded copies did not do.
 
+### VR frame rate (23 December 2026)
+
+Quest 3 at 72 Hz, not worn (its head still), RC trainer parked on the bench's map, from the dev
+server (68025006); 8 s in each view, in one run:
+
+| Preset | fps | Script ms, median / p95 | Meshes in view |
+| --- | ---: | ---: | ---: |
+| Low | 71.5-72 | 6.7-7.5 / 8.7-9.7 | 59-81 |
+| Medium | 67.3-69.8 | 7.4-8.3 / 10.9-11.7 | 82-106 |
+| High | 67.7-69.2 | 7.8-8.9 / 11.5-11.6 | 88-127 |
+
+High is no slower than Medium, so the CPU limits it, not the pixels. In a 10 s profile of Medium the
+slowest twentieth of the frames (12.7 ms against 8.5) had no cause of their own: every part of the
+drawing took about 45% longer. Drawing is 5.9 ms of the 8.8 mean, choosing what is in view 1.3 (both
+eyes together).
+
 ### Ground detail (23 December 2026)
 
 What the close-up pattern on photo ground (`groundDetail.ts`) costs: ms a frame more than none, the
