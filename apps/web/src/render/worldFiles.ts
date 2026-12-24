@@ -3,6 +3,7 @@
 import type { FieldMap, Structure } from '@f-light/core/map';
 import { tileRect, type TileKey } from '@f-light/core/worldTiles';
 import { PLACES_BASE_URL, remoteTileUrl } from '../platform/places';
+import { isTile } from './isTile';
 
 const TILE_CACHE = 'f-light-world-tiles-v1';
 /** Tiles kept at most, about 200 MB; past it the oldest go, KEEP staying. Counted once every CHECK new ones. */
@@ -40,10 +41,10 @@ export async function fetchRemoteCached(url: string): Promise<Response | undefin
 export async function fetchTileFile(layer: string, name: string, version?: number): Promise<ArrayBuffer | undefined> {
   const file = `${layer}/${name}.bin${version ? `?v=${version}` : ''}`;
   const local = await fetch(`tiles/${file}`).catch(() => undefined);
-  if (local?.ok) return local.arrayBuffer();
+  if (local && isTile(local)) return local.arrayBuffer();
   if (PLACES_BASE_URL) {
     const remote = await fetchRemoteCached(remoteTileUrl(file)).catch(() => undefined);
-    if (remote?.ok) return remote.arrayBuffer();
+    if (remote && isTile(remote)) return remote.arrayBuffer();
   }
   return undefined;
 }

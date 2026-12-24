@@ -25,6 +25,7 @@ import { GRASS, SEA, SEA_LEVEL, type WorldBaseTexture } from './groundMaterial';
 import { PLACES_BASE_URL, remoteTileUrl } from '../platform/places';
 import { photoChain } from './photoChain';
 import { placeFetch } from '../platform/placeFiles';
+import { isTile } from './isTile';
 import { fetchRemoteCached } from './worldFiles';
 import type { BuildQueue } from './buildQueue';
 
@@ -252,12 +253,12 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
 
   async function fetchTerrainTile(name: string): Promise<ArrayBuffer> {
     const packed = map?.bundledTiles && await bundled(`tiles/terrain/${name}.bin`);
-    if (packed && !packed.headers.get('content-type')?.includes('text/html')) return packed.arrayBuffer();
+    if (packed && isTile(packed)) return packed.arrayBuffer();
     const local = await fetch(`tiles/terrain/${name}.bin`);
-    if (local.ok) return local.arrayBuffer();
+    if (isTile(local)) return local.arrayBuffer();
     if (PLACES_BASE_URL) {
       const remote = await fetchRemoteCached(remoteTileUrl(`terrain/${name}.bin`));
-      if (remote?.ok) return remote.arrayBuffer();
+      if (remote && isTile(remote)) return remote.arrayBuffer();
     }
     throw new Error(String(local.status));
   }
