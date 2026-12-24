@@ -50,6 +50,25 @@ limits printed rows. JSON retains the full ranking. Use self for individual cost
 inclusive for whole call chains. Nested inclusive times overlap. Sampling changes frame
 pacing, so compare shares within a profile and use the first pass for actual timings.
 
+## A baseline before a big change
+
+`pnpm bench` guards Marshfield only. Elsewhere, such as Boston, a slowdown shows only if somebody
+measured before. So before a big change to the code or the scenery there (Frank, 2026-12-24):
+
+1. Run its scenes on this PC (`pnpm bench --map kbos`), and with `--serve` on a weak device, with
+   `--note "before ..."`.
+2. Keep a copy of the scenery's tiles (`apps/tools/geodata/data/places/tiles`): they are not in Git,
+   and a new format makes them again over the old ones.
+3. Afterwards run the same scenes, presets, browser and screen, and write both down here.
+
+Forgotten: build the old commit in a worktree, with a data folder of its own that has only the tiles
+from before (by date). Its own geodata server makes the missing ones (`PORT=8799`, and
+`GEODATA_PORT=8799` for the bench). That is how Boston's, below, was taken.
+
+On a phone, check that the page drew the whole screen: rows with `!` in `--history` did not. Playwright's
+`connectOverCDP` pins a page to its size before full screen; open it with an Android link
+(`am start -a android.intent.action.VIEW -d URL`), use plain DevTools, and start it with a real key press.
+
 ## `pnpm bench`: the regression test
 
 Run it after changing what is drawn (`apps/web/src/render`), the maps' scenery, the models or
@@ -508,6 +527,32 @@ over `bostonFlight`, the builds in turns:
   of them open this phone fell to 12 fps, and adb stopped answering.
 - Over Boston on Low the pictures take about 390 MB: Logan's two 4096 px photos 171, 86 ground photos 114
   (45 of them on ground that shows). Half-size airport photos save 128 MB, and changed no frame rate here.
+
+### Boston before 24 December 2026: the baseline
+
+4924ad61 (23 December, 23:12) with that day's scenery: plain walls, the first building shapes, blurry
+streets, and none of the city's own model. Only the bench's Boston scenes and its wait for tiles were
+added. Frames a second full screen in the harbour, downtown and on the flight, to compare with the
+next section; all five scenes: `pnpm bench --history --commit 4924ad61`.
+
+| | Low | Medium | High |
+|---|---|---|---|
+| S21 Ultra | 60 / 60 / 60 | 60 / 60 / 60 | 59 / 59 / 60 |
+| kPad | 57 / 51 / 53 | 45 / 46 / 46 | 20 / 18 / 20 |
+| Blackview BV4900 Pro | 26 / 53 / 54 | 36 / 37 / 37 | 8 / 10 / 13 |
+| HP Pavilion, Edge (1920×1080) | 58 / 60 / 60 | 60 / 60 / 60 | 60 / 60 / 60 |
+| HP Pavilion, Firefox | 60 / 60 / 60 | 60 / 60 / 60 | 57 / 60 / 60 |
+| Satellite, Firefox on Linux (1366×768) | 59 / 60 / 59 | 59 / 60 / 59 | 58 / 55 / 52 |
+
+- The HP Pavilion lost the most: 60 to 33-39 downtown on Low, and to 24-28 on Medium and High. 60 is its
+  screen's limit. The buildings' share of a frame downtown on Low went from 0.6-0.7 to 20-21 ms, and is
+  nearly gone with fewer pixels: what their walls cost a pixel, not how many there are.
+- The day's work cost the kPad and the Blackview a fifth to a half of their frames on Medium and High, and
+  the Blackview a quarter to two fifths on Low; the kPad's Low and the S21 kept theirs.
+- On Medium the flight went from about 225 to 290-300 thousand triangles, and from 46-48 to 85-99 draws.
+- The Blackview had just been restarted and its apps closed; the next section's runs were before that. 29 of
+  Boston's building tiles were made again by that commit's own code, some perhaps from map data of the 24th.
+- The next section's runs are from before 5d011e32 (houses in cells) and ed436164 (ground photos).
 
 ### Boston's own 3D model (24 December 2026)
 

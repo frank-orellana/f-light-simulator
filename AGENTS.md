@@ -32,7 +32,7 @@ held by someone else (`pnpm devices status`). The lock turns a phone to landscap
 it back; to give its page a size, use `phoneView` (`apps/web/e2e/game.ts`), never a fixed wide size,
 which leaves the screen half painted.
 After each run, close the tabs and pages you opened on a device, also when the run failed: one left
-open skews the next run. On the Blackview and the kPad you may also close old tabs you find.
+open skews the next run. On the Blackview, the kPad and the S21 you may also close old tabs you find.
 
 ## Rules
 - Use pnpm only.
@@ -48,6 +48,8 @@ open skews the next run. On the Blackview and the kPad you may also close old ta
   with no old version or fallback beside it (docs/DECISIONS.md, Maps and content).
 - Performance is key. When something is slow, look for bugs and for better architecture or code
   first; make the game look worse only as a last resort (docs/DECISIONS.md, Rendering and performance).
+- Before a big change to what is drawn or to the scenery, take a baseline, above all where nobody
+  measures regularly, such as Boston (docs/PERFORMANCE.md, "A baseline before a big change").
 - After changing what is drawn (`apps/web/src/render`, maps, models, Babylon): `pnpm bench`, and
   look at its pictures (docs/PERFORMANCE.md).
 
