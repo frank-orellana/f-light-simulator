@@ -8,12 +8,12 @@ import type { AircraftCategory } from '@f-light/core/aircraft';
 import { assistFromSwitch } from '@f-light/core/assist';
 import { AUX_GROUPS, inputsTaken } from '@f-light/core/auxGroups';
 import {
-  AUX_CONTROLS, AUX_NAMES, auxOf, auxSteps as positionsOf, CONTROL_NAMES, copyMapping, DEFAULT_STICK_MODE, invertBinding, isCentred, isCentredAux,
-  POWER_MIDDLES, powerMiddle, readCentred, readControls, readThrottle, remapMode, STICK_MODES, withMiddle,
+  AUX_CONTROLS, AUX_NAMES, auxOf, auxSteps as positionsOf, CONTROL_NAMES, copyMapping, DEFAULT_STICK_MODE, invertBinding, isCentredAux,
+  POWER_MIDDLES, powerMiddle, readCentred, readControls, readPower, remapMode, STICK_MODES, withMiddle,
   type AuxName, type Binding, type ControlName, type Controls, type Mapping, type PowerMiddle, type StickMode, type SwitchSteps,
 } from '@f-light/core/input';
 import type { GamepadPart } from '@f-light/core/controllers/gamepadParts';
-import { CONTROLLER_TYPES, readControllerFile, type ControllerProfile, type ControllerType } from '@f-light/core/profile';
+import { CONTROLLER_TYPES, powerSpringsBack, readControllerFile, type ControllerProfile, type ControllerType } from '@f-light/core/profile';
 import { t } from '../i18n';
 import { askWave } from './askWave';
 import { raw } from './live';
@@ -70,8 +70,7 @@ const auxFound = shallowRef<Partial<Record<AuxName, Binding>>>({});
 const auxStep = ref<AuxStep>('flightMode');
 
 /** A gamepad stick that springs back, picked for power: its middle is half power, none, or leaves it as it is. */
-const springy = (name: ControlName, b: Binding) =>
-  type.value === 'gamepad' && name === 'throttle' && !b.hat && b.channel < props.axes && isCentred(b);
+const springy = (name: ControlName, b: Binding) => name === 'throttle' && powerSpringsBack(b, type.value);
 const calibration = useCalibration(raw, () => props.axes, (m) => {
   sticks.value = m;
   phase.value = 'aux';
@@ -259,7 +258,7 @@ const shown = computed<Controls>(() => {
   const bound = sticks.value ?? found.value;
   for (const name of CONTROL_NAMES) {
     const b = bound[name] ?? (name === stickStep.value ? preview.value : null);
-    if (b) c[name] = name === 'throttle' ? readThrottle(r, b) : readCentred(r, b);
+    if (b) c[name] = name === 'throttle' ? readPower(r, b) : readCentred(r, b);
     else if (name !== stickStep.value) continue;
     else if (name === 'throttle') c[name] = powerRest.value + askWave() * (1 - powerRest.value);
     else c[name] = askWave() * askedWay.value;

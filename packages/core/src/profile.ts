@@ -2,7 +2,7 @@ import type { FlightMode } from './aircraft.ts';
 import type { AssistLevel } from './assist.ts';
 import { controllerKey } from './controllerInfo.ts';
 import {
-  AUX_NAMES, CONTROL_NAMES, DEFAULT_STICK_MODE, isStickMode, remapMode, type Binding, type ControlName, type Mapping, type StickMode,
+  AUX_NAMES, CONTROL_NAMES, DEFAULT_STICK_MODE, isCentred, isStickMode, isTwoWay, powerMiddle, remapMode, withMiddle, type Binding, type ControlName, type Mapping, type StickMode,
 } from './input.ts';
 import { defaultKeyRates, defaultKeys, normalizeKeyRates, normalizeKeys, type KeyBindings, type KeyRates } from './keys.ts';
 import { emptyProgress, normalizeProgress, type Progress } from './progress.ts';
@@ -203,8 +203,20 @@ function pilotMode(saved: Partial<Profile> & { touchStickMode?: unknown }): Stic
  * (usesStickMode): a flight stick, yoke or wheel is flown as saved.
  */
 export function mappingInMode(c: ControllerProfile | undefined, mode: StickMode): Mapping | undefined {
-  if (!c?.mapping || !usesStickMode(c.type)) return c?.mapping;
-  return remapMode(c.mapping, c.mode ?? DEFAULT_STICK_MODE, mode);
+  if (!c?.mapping) return undefined;
+  return middleWhereItSprings(usesStickMode(c.type) ? remapMode(c.mapping, c.mode ?? DEFAULT_STICK_MODE, mode) : c.mapping, c.type);
+}
+
+/** Power on a stick that springs back to its middle: what that middle means can be picked. Not on a
+ *  radio's stick or a lever, which stay where they are put, a trigger or buttons. */
+export const powerSpringsBack = (b: Binding | undefined, type: ControllerType): boolean =>
+  type === 'gamepad' && !!b && !isTwoWay(b) && isCentred(b);
+
+/** A middle picked for a stick that springs back means nothing on another input (the type was changed). */
+function middleWhereItSprings(m: Mapping, type: ControllerType): Mapping {
+  const b = m.throttle;
+  if (!b || powerMiddle(b) === 'half' || powerSpringsBack(b, type)) return m;
+  return { ...m, throttle: withMiddle(b, 'half') };
 }
 
 /** Dead zone a new calibration starts with, by type: gamepad sticks rarely rest exactly at

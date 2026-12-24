@@ -53,10 +53,9 @@ export function remapMode(m: Mapping, from: StickMode, to: StickMode): Mapping {
       const now = newSticks[side][axis];
       const bound = m[was];
       if (!bound) { delete out[now]; continue; } // not bound: the new place stays empty too
-      const b = { ...bound };
-      if ((was === 'throttle') !== (now === 'throttle')) b.sign = b.sign === 1 ? -1 : 1;
+      const b = (was === 'throttle') !== (now === 'throttle') ? invertBinding(bound) : { ...bound };
+      if (isTwoWay(b)) { out[now] = b; continue; } // two buttons or a d-pad work any control both ways
       if (now === 'throttle') {
-        delete b.opposite;
         if (fromRest) b.fromRest = true;
         else if (stays) b.stays = true;
         else b.rest = b.sign === 1 ? b.min : b.max;
@@ -399,8 +398,8 @@ export interface Binding {
   /** Power on a stick that springs back to its middle: no power there, full pushed all the
    *  way, instead of half power at rest. */
   fromRest?: boolean;
-  /** Power on such a stick that stays where it was left (airplanes): pushed up it adds, pulled
-   *  down it takes away (StickPower). Elsewhere, and where nothing keeps it, half at rest. */
+  /** Power on such a stick that stays where it was left (full-size airplanes): pushed up it adds,
+   *  pulled down it takes away (KeptPower). Elsewhere, and where nothing keeps it, half at rest. */
   stays?: boolean;
 }
 
@@ -676,32 +675,9 @@ export function withMiddle({ fromRest: _, stays: __, ...b }: Binding, middle: Po
   return middle === 'stays' ? { ...b, stays: true } : middle === 'off' ? { ...b, fromRest: true } : b;
 }
 
-/** How fast a stick pushed all the way moves power that stays (Binding.stays): its whole travel in
- *  1 / STICK_POWER_RATE seconds. A smaller push is much slower, to set it finely. */
-export const STICK_POWER_RATE = 0.8;
-/** Below the middle a stick for power that springs back brakes the wheels: from this far down, so
- *  the rudder on the same stick does not. */
-const STICK_BRAKE_FROM = 0.3;
-
-/**
- * An airplane's power on a stick that springs back, kept per controller: with Binding.stays it moves
- * while the stick is off its middle and stays when let go. Down, with no power left, the stick
- * brakes the wheels, as nothing else is asked of it there; so it does with Binding.fromRest.
- */
-export class StickPower {
-  private at = 0;
-  brake = 0;
-  /** The power, 0..1; brake is then how hard the stick brakes. moves: the flight runs, not paused. */
-  read(raw: number[], b: Binding, dt: number, moves: boolean): number {
-    const way = readCentred(raw, b.stays && !b.dead ? { ...b, dead: STICK_POWER_DEAD } : b);
-    if (!b.stays) this.at = Math.max(0, way);
-    else if (moves) this.at = clamp(this.at + way * Math.abs(way) * STICK_POWER_RATE * dt, 0, 1);
-    this.brake = this.at > 0 ? 0 : clamp((-way - STICK_BRAKE_FROM) / (1 - STICK_BRAKE_FROM), 0, 1);
-    return this.at;
-  }
-}
-/** Without a dead zone, a stick resting a hair off its middle would creep the power up or down. */
-const STICK_POWER_DEAD = 0.08;
+/** On two one-way inputs (buttons, triggers) or a d-pad. For power: one way adds, the other takes
+ *  away, and it stays when let go (KeptPower), as with the power keys. */
+export const isTwoWay = (b: Binding) => !!b.opposite || !!b.hat;
 
 /** Self-centring controls: -1..1 around the captured rest position, or a split pair's
  *  difference, through the binding's dead zone. */
@@ -732,6 +708,11 @@ export function readThrottle(raw: number[], b: Binding): number {
   const t = clamp(((raw[b.channel] ?? b.rest) - b.min) / span, 0, 1);
   return b.sign === 1 ? t : 1 - t;
 }
+
+/** Power as the setup shows it. On two buttons or a d-pad, which move it: half, and all or none while
+ *  held. In flight KeptPower keeps it. */
+export const readPower = (raw: number[], b: Binding): number =>
+  (isTwoWay(b) ? (readCentred(raw, b) + 1) / 2 : readThrottle(raw, b));
 
 /** A switch's position: its travel split evenly into positions (0 at the low end), or into
  *  its own positions standing for the switch's (Binding.positions). */
@@ -814,7 +795,7 @@ export function readControls(raw: number[], m: Mapping, steps?: SwitchSteps): Co
     roll: m.roll ? readCentred(raw, m.roll) : 0, // not bound: neutral, for keys or touch to cover
     pitch: m.pitch ? readCentred(raw, m.pitch) : 0,
     yaw: m.yaw ? readCentred(raw, m.yaw) : 0,
-    throttle: m.throttle ? readThrottle(raw, m.throttle) : 0,
+    throttle: m.throttle ? readPower(raw, m.throttle) : 0,
   };
   const aux: Partial<Record<AuxName, number>> = {};
   for (const name of AUX_NAMES) {

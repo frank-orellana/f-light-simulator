@@ -134,6 +134,50 @@ export async function setup(page: Page, note: Note) {
   await sticksRight(page, note, 'saved and reloaded');
 }
 
+/** Power put on two buttons, then on a trigger: a button asks for the other way too, a trigger does not. */
+export async function powerInputs(page: Page, note: Note) {
+  await press(page, 'Settings');
+  await page.locator('.settings[role=dialog] [role=tab]').filter({ hasText: 'Controls' }).first().click();
+  await press(page, 'Controller config');
+  await page.locator('.cs').waitFor();
+  const power = row(page, 'Power'), said = power.locator('[role=status]');
+  const put = (state: { __down?: number[]; __trigger?: number }) => page.evaluate((s) => { Object.assign(globalThis, s); }, state);
+  const expect = async (words: string, does: string) => {
+    await said.filter({ hasText: words }).waitFor({ timeout: 5000 }).catch(async () => note(`power inputs: ${does}, and it says "${await said.innerText().catch(() => 'nothing')}"`));
+  };
+  const reassign = async () => {
+    await power.getByRole('button', { name: 'Edit' }).click();
+    await power.getByRole('button', { name: 'Reassign' }).click();
+  };
+  const near = async (value: number, does: string) => {
+    let now = NaN;
+    for (let tries = 0; tries < 50 && !(Math.abs(now - value) < 0.03); tries++) { await page.waitForTimeout(100); now = Number(await power.locator('.value').innerText()); }
+    if (!(Math.abs(now - value) < 0.03)) note(`power inputs: ${does}, and Power reads ${now}, not ${value}`);
+  };
+  const press1 = async (button: number) => { await put({ __down: [button] }); await page.waitForTimeout(400); await put({ __down: [] }); };
+  await reassign();
+  await press1(5);
+  await expect('already used for Flight mode', 'a button of another control pressed');
+  await press1(10);
+  await expect('Now the other way', 'one button pressed');
+  await press1(11);
+  await power.getByRole('button', { name: 'Use it' }).click();
+  await near(0.5, 'on two buttons, let go');
+  await put({ __down: [10] });
+  await near(1, 'the first button held');
+  await put({ __down: [11] });
+  await near(0, 'the second button held');
+  await put({ __down: [] });
+  await reassign();
+  if (await power.locator('.middle').isVisible()) note('power inputs: buttons ask what the middle of a stick means');
+  for (const v of [0.3, 0.7, 1, 0.5, 0]) { await put({ __trigger: v }); await page.waitForTimeout(150); }
+  await power.getByRole('button', { name: 'Use it' }).click({ timeout: 5000 }).catch(() => note('power inputs: a trigger pulled is not taken'));
+  await near(0, 'on a trigger, let go');
+  await put({ __trigger: 0.4 });
+  await near(0.4, 'the trigger part way');
+  await put({ __trigger: 0 });
+}
+
 /** The guided calibration, start to save, on a pad with the browsers' standard layout: each control
  *  found where it was moved, and read the right way after. */
 export async function guided(page: Page, note: Note) {
@@ -164,7 +208,7 @@ export async function guided(page: Page, note: Note) {
   await next.click();
   await past(range);
   await past(await title.innerText()); // the rest, read by itself
-  await give('power', [0, -1, 0, 0], [], 'Kept');
+  await give('power', [0, -1, 0, 0], [], 'Kept (full-size airplanes)');
   await give('yaw', [1, 0, 0, 0]);
   await give('pitch', [0, 0, 0, 1]);
   await give('roll', [0, 0, 1, 0]);

@@ -1,10 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  auxOf, auxSteps, bindingInputs, controlsByChannel, copyMapping, followBinding, detectAux, detectBinding, inputRef, DIGITAL_RAMP, DIGITAL_START, DigitalSticks, flownControls, fromStick, InputArbiter, invertBinding, isCentred, mirrorHalf, NEUTRAL, readCentred, readControls, readThrottle, hatStepBinding, isNudgePair, LeverNudge, NUDGE_RATE, powerMiddle, remapMode, STICK_POWER_RATE, StickPower, withMiddle, resetSteps, setStep, sticksFor, STICK_MODES,
+  auxOf, auxSteps, bindingInputs, controlsByChannel, copyMapping, followBinding, detectAux, detectBinding, inputRef, DIGITAL_RAMP, DIGITAL_START, DigitalSticks, flownControls, fromStick, InputArbiter, invertBinding, isCentred, mirrorHalf, NEUTRAL, readCentred, readControls, readThrottle, hatStepBinding, isNudgePair, LeverNudge, NUDGE_RATE, powerMiddle, remapMode, withMiddle, resetSteps, setStep, sticksFor, STICK_MODES,
   toStick, type Binding, type ControlName, type Controls, type Mapping, type SwitchSteps,
 } from '../src/input.ts';
 import { controllerFromText, mappingInMode, migrateProfile, withDeadZones } from '../src/profile.ts';
+import { KeptPower, STICK_POWER_RATE } from '../src/power.ts';
 
 test('every mode puts each control on exactly one stick', () => {
   for (const mode of STICK_MODES) {
@@ -556,7 +557,7 @@ test('power on a stick that springs back, staying where it was left: up adds, do
   const b: Binding = withMiddle({ channel: 1, rest: 0.02, min: -1, max: 1, sign: -1, fromRest: true }, 'stays');
   assert.equal(b.fromRest, undefined);
   assert.equal(powerMiddle(b), 'stays');
-  const stick = (y: number) => [0, y], p = new StickPower(), dt = 1 / 60;
+  const stick = (y: number) => [0, y], p = new KeptPower(), dt = 1 / 60;
   const hold = (y: number, seconds: number, moves = true) => { for (let i = 0; i < Math.round(seconds / dt); i++) p.read(stick(y), b, dt, moves); return p.read(stick(y), b, 0, moves); };
   assert.ok(Math.abs(hold(-1, 0.5) - 0.5 * STICK_POWER_RATE) < 0.02);
   const left = hold(0.05, 5); // let go, resting a little off its middle
@@ -570,7 +571,7 @@ test('power on a stick that springs back, staying where it was left: up adds, do
   hold(0.25, 0.1);
   assert.equal(p.brake, 0, 'a little down, as while steering: no brake');
   // Off in the middle: up is the power while held, down brakes.
-  const off = new StickPower(), offB = withMiddle(b, 'off');
+  const off = new KeptPower(), offB = withMiddle(b, 'off');
   assert.ok(off.read(stick(-1), offB, dt, true) > 0.99 && off.brake === 0);
   assert.equal(off.read(stick(0.02), offB, dt, true), 0);
   assert.equal(off.read(stick(1), offB, dt, true), 0);
@@ -580,4 +581,38 @@ test('power on a stick that springs back, staying where it was left: up adds, do
   const other = remapMode(copyMapping(m), 2, 1);
   assert.equal(other.throttle!.stays, true);
   assert.equal(other.pitch!.stays, undefined);
+});
+
+test('power on two buttons or a d-pad moves while held and stays when let go', () => {
+  const button = (channel: number): Binding => ({ channel, rest: 0, min: 0, max: 1, sign: 1 });
+  const pair: Binding = { ...button(4), opposite: button(5) };
+  const hat: Binding = { channel: 4, rest: 9 / 7, min: -1, max: 1, sign: 1, hat: 'y' };
+  const ways: [Binding, number[], number[], number[]][] = [
+    [pair, [0, 0, 0, 0, 1, 0], [0, 0, 0, 0, 0, 1], [0, 0, 0, 0, 0, 0]],
+    [hat, [0, 0, 0, 0, -1], [0, 0, 0, 0, 1 / 7], [0, 0, 0, 0, 9 / 7]],
+  ];
+  for (const [b, up, down, rest] of ways) {
+    const p = new KeptPower();
+    const hold = (raw: number[], seconds: number, spring = false) => { for (let i = 0; i < Math.round(seconds * 60); i++) p.step(raw, b, 1 / 60, 1, spring); return p.step(raw, b, 0, 1, spring); };
+    assert.ok(Math.abs(hold(up, 0.7) - 0.7) < 0.02);
+    assert.ok(Math.abs(hold(rest, 3) - 0.7) < 0.02, 'let go, it stays');
+    assert.ok(Math.abs(hold(down, 0.3) - 0.4) < 0.02);
+    assert.equal(hold(rest, 2, true), 0.5, 'a drone with the power springing back');
+    // The setup shows both ways, and none of them is lost in another stick mode.
+    assert.deepEqual([up, rest, down].map((r) => readControls(r, { throttle: b }).throttle), [1, 0.5, 0]);
+    const m: Mapping = { ...mode2, throttle: b };
+    const other = remapMode(m, 2, 1);
+    assert.equal(readControls(up, other).pitch, -1, 'up on the stick is nose down');
+    assert.deepEqual(remapMode(other, 1, 2), m);
+  }
+});
+
+test('what the middle means for power counts only on a gamepad stick that springs back', () => {
+  const stick: Binding = { channel: 1, rest: 0, min: -1, max: 1, sign: -1, stays: true };
+  const flown = (type: 'gamepad' | 'radio' | 'flightstick', throttle: Binding) => mappingInMode({ type, mapping: { ...mode2, throttle }, mode: 2 }, 2)!.throttle!;
+  assert.equal(flown('gamepad', stick).stays, true);
+  assert.equal(flown('radio', stick).stays, undefined);
+  assert.equal(flown('flightstick', { ...stick, stays: undefined, fromRest: true }).fromRest, undefined);
+  const trigger = flown('gamepad', { channel: 7, rest: 0, min: 0, max: 1, sign: 1, stays: true });
+  assert.deepEqual([0, 0.4, 1].map((v) => readThrottle([0, 0, 0, 0, 0, 0, 0, v], trigger)), [0, 0.4, 1]);
 });

@@ -403,6 +403,7 @@ export const es: Messages = {
     gotIt: 'Entendido',
     help: (name: string) => `Ayuda sobre ${name}`,
     moveNow: (way: string) => `${way} y suelta.`,
+    inUse: (input: string, control: string) => `${input} ya se usa para ${control}. Mueve otro, o quita ese primero.`,
     found: (input: string) => `Encontrado: ${input}.`,
     optional: 'Opcional. Usa cualquier interruptor o botón libre.',
     does: {
@@ -1271,9 +1272,9 @@ export const es: Messages = {
     looksOk: 'Muévelo hacia los dos lados. ¿La imagen te sigue?',
     wrongWay: 'Va al revés',
     middleTitle: 'Con el stick suelto, la potencia está',
-    middle: { stays: 'La misma', off: 'Apagada', half: 'A la mitad' },
+    middle: { stays: 'La misma (aviones a escala real)', off: 'Apagada', half: 'A la mitad' },
     middleNotes: {
-      stays: 'Aviones: empuja arriba para más potencia, abajo para menos; al soltar, se queda. Sin potencia, abajo frena las ruedas. Drones y helicópteros: la mitad, donde se sostienen en el aire.',
+      stays: 'Solo aviones a escala real: empuja arriba para más potencia, abajo para menos; al soltar, se queda. Sin potencia, abajo frena las ruedas. Los aviones RC, drones y helicópteros vuelan con «A la mitad».',
       off: 'Mantén el stick arriba para dar potencia. Aviones: abajo frena las ruedas.',
       half: 'Abajo del todo es sin potencia, arriba del todo es máxima.',
     },

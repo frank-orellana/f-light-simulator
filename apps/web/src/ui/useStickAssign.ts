@@ -5,10 +5,10 @@
 // what was found (Use it) or tries again. See docs/CONTROLLERS.md, Setup flow.
 import { ref, shallowRef, watch, type Ref } from 'vue';
 import {
-  followBinding, isCentred, mirrorHalf, updateRanges,
+  detectBinding, followBinding, mirrorHalf, updateRanges,
   type Binding, type ControlName, type Range,
 } from '@f-light/core/input';
-import { useAutoNext } from './useCalibration';
+import { useAutoNext, useSmoothInputs } from './useCalibration';
 
 export function useStickAssign(
   raw: Readonly<Ref<number[]>>,
@@ -23,18 +23,28 @@ export function useStickAssign(
   const half = shallowRef<Binding | null>(null);
   /** What was found, waiting for Use it or Try again. */
   const found = shallowRef<Binding | null>(null);
+  /** An input moved that another control uses: not taken, and the player is told why. */
+  const busy = shallowRef<Binding | null>(null);
   let rest: number[] = [];
   let ranges: Range[] = [];
+  const { see, needsOtherWay } = useSmoothInputs();
   const { tick } = useAutoNext(() => take());
 
   watch(raw, (now) => {
     const name = assigning.value;
     if (!name || found.value) return;
+    see(now);
     ranges = updateRanges(ranges, now);
     const { channels, hats } = used(name);
     const c = candidate.value;
     const b = followBinding(c, rest, now, ranges, half.value ? [...channels, half.value.channel] : channels, hats);
-    if (!b) { if (c) take(); return; } // let go: take what moved
+    if (!b) {
+      if (c) { take(); return; } // let go: take what moved
+      const other = detectBinding(rest, now, ranges, []);
+      if (other && (other.channel !== busy.value?.channel || other.hat !== busy.value.hat)) busy.value = other;
+      return;
+    }
+    busy.value = null;
     const changed = !c || b.channel !== c.channel || b.sign !== c.sign || b.hat !== c.hat || b.min !== c.min || b.max !== c.max;
     if (changed) candidate.value = b;
     tick(changed); // or held still: power stays where it is left
@@ -47,7 +57,7 @@ export function useStickAssign(
     if (!b || !assigning.value) return;
     if (b.channel < axes()) b = mirrorHalf(b);
     if (half.value) found.value = { ...half.value, opposite: b };
-    else if (assigning.value !== 'throttle' && !isCentred(b)) half.value = b;
+    else if (needsOtherWay(assigning.value, b, axes())) half.value = b;
     else found.value = b;
   }
 
@@ -55,7 +65,7 @@ export function useStickAssign(
     assigning.value = name;
     rest = [...raw.value];
     ranges = updateRanges([], rest); // from where it rests: a press may be the first change seen
-    candidate.value = half.value = found.value = null;
+    candidate.value = half.value = found.value = busy.value = null;
   }
   /** The binding to use, and the assigning over. */
   function accept(): Binding | null {
@@ -65,8 +75,8 @@ export function useStickAssign(
   }
   function cancel() {
     assigning.value = null;
-    candidate.value = half.value = found.value = null;
+    candidate.value = half.value = found.value = busy.value = null;
   }
 
-  return { assigning, candidate, half, found, start, accept, cancel };
+  return { assigning, candidate, half, found, busy, start, accept, cancel };
 }

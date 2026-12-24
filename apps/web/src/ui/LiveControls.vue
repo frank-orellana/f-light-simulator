@@ -3,10 +3,10 @@
 // set, and behind Edit: dead zone, Reassign, Invert and Clear. ? explains the control.
 import { computed, ref } from 'vue';
 import {
-  AUX_NAMES, CONTROL_NAMES, isCentred, POWER_MIDDLES, powerMiddle, readControls, withMiddle,
-  type Binding, type ControlName, type Mapping, type PowerMiddle,
+  AUX_NAMES, CONTROL_NAMES, POWER_MIDDLES, powerMiddle, readControls, withMiddle,
+  type AuxName, type Binding, type ControlName, type Mapping, type PowerMiddle,
 } from '@f-light/core/input';
-import type { ControllerType } from '@f-light/core/profile';
+import { powerSpringsBack, type ControllerType } from '@f-light/core/profile';
 import { t } from '../i18n';
 import { inputLabel } from './inputLabel';
 import { askWave } from './askWave';
@@ -36,10 +36,7 @@ const moved = useMovedInputs(() => props.mapping).controls;
 const deadPercent = (name: ControlName) => Math.round((props.mapping[name]?.dead ?? 0) * 100);
 const setDead = (name: ControlName, e: Event) => emit('dead', name, Number((e.target as HTMLInputElement).value) / 100);
 /** Power on a gamepad's stick, which springs back to its middle. */
-const springy = (name: ControlName) => {
-  const b = props.mapping[name];
-  return name === 'throttle' && props.type === 'gamepad' && !!b && !b.hat && isCentred(b);
-};
+const springy = (name: ControlName) => name === 'throttle' && powerSpringsBack(props.mapping.throttle, props.type);
 const setMiddle = (middle: PowerMiddle) => emit('bind', 'throttle', withMiddle(props.mapping.throttle!, middle));
 /** The value bar: from the centre for a centred control, from the left for power. */
 function bar(name: ControlName) {
@@ -60,7 +57,7 @@ function used(name: ControlName) {
     hats: others.filter((b) => b.hat).map((b) => b.channel + b.hat!),
   };
 }
-const { assigning, half, found, start, accept, cancel } = useStickAssign(raw, () => props.axes, used);
+const { assigning, half, found, busy, start, accept, cancel } = useStickAssign(raw, () => props.axes, used);
 function assign(name: ControlName) {
   help.value = null;
   open.value = null;
@@ -76,6 +73,16 @@ const prompt = computed(() => {
   if (found.value) return t.setupScreen.found(inputLabel(found.value, props.axes));
   if (half.value) return t.guided.otherWay(inputLabel(half.value, props.axes));
   return t.setupScreen.moveNow(t.guided.steps[name].title);
+});
+/** The input just moved is another control's: which one, as it is not taken from it. */
+const inUse = computed(() => {
+  const b = busy.value;
+  const user = b && [...CONTROL_NAMES, ...AUX_NAMES].find((n) => {
+    const m = n === assigning.value ? undefined : props.mapping[n];
+    return m && (m.hat ? m.channel === b.channel && m.hat === b.hat : [m.channel, m.opposite?.channel, ...(m.each ?? [])].includes(b.channel));
+  });
+  if (!b || !user) return '';
+  return t.setupScreen.inUse(inputLabel(b, props.axes), (CONTROL_NAMES as readonly string[]).includes(user) ? t.controls[user as ControlName] : t.auxControls[user as AuxName]);
 });
 /** The picture of the one being assigned: what was found, live, or going the way asked. */
 const asked = computed(() => {
@@ -116,6 +123,7 @@ function clear(name: ControlName) {
     </div>
     <div v-if="assigning === name" class="found" role="status">
       <span>{{ prompt }}</span>
+      <span v-if="inUse" class="warn">{{ inUse }}</span>
       <template v-if="found">
         <button class="light" @click="use">{{ t.setupScreen.useIt }}</button>
         <button @click="start(name)">{{ t.guided.tryAgain }}</button>

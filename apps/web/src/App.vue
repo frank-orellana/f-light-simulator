@@ -181,7 +181,10 @@ let flightRuns = false;
 const {
   pad, pads, select: selectPad, active: padActive, config: padConfig, mapping, name: padName, source: padSource,
   known: padKnown, flown: flownPad, selectedPad,
-} = useGamepad(profile, () => !!flown.value && findAircraft(flown.value)?.category === 'airplane', () => flightRuns);
+} = useGamepad(profile, () => {
+  const a = flown.value ? findAircraft(flown.value) : undefined;
+  return a?.category === 'airplane' ? a.scale : null;
+}, () => flightRuns, () => powerSprings());
 // That controller went away: its setup closes. One connecting while the setup waits for it opens it.
 watch(() => pad.value?.id, (id, was) => { if (was && id !== was) calibrating.value = false; });
 const radioActive = computed(() => padActive.value);
@@ -273,7 +276,7 @@ const trainingStickHints = steady(() => {
 // Every input source in use is combined; see input/sources.ts. The keyboard always works.
 const keyboard = createKeyboard(
   () => profile.value.keys, () => profile.value.keyRates, onKey,
-  () => !!profile.value.keyRates.springThrottle && flownDrone.value,
+  powerSprings,
 );
 const touch = createTouchSticks(() => touchable.value, () => profile.value.stickMode);
 watch(() => profile.value.stickMode, () => touch.source.reset?.()); // throttle stick back to idle
@@ -1483,6 +1486,8 @@ function prepareGroundStart() {
   } else if (realistic && session.aircraft instanceof Helicopter) session.aircraft.startCold(); // spools up
   controlCalls.rest();
 }
+/** The power keys, and power on a controller's buttons, spring back to the middle now (a drone, with the setting on). */
+function powerSprings() { return !!profile.value.keyRates.springThrottle && flownDrone.value; }
 const flownDrone = computed(() => !!flown.value && findAircraft(flown.value)?.category === 'drone');
 /** Whether the flown aircraft has flaps: without, the flaps keys and channel do nothing and show nothing. */
 const flownFlaps = computed(() => { const f = flown.value ? findAircraft(flown.value)?.flight : undefined; return !!f && hasFlaps(f); });

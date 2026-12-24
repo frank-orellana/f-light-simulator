@@ -7,7 +7,10 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       built (DONE.md); see docs/CONTROLLERS.md, Gaps for remaining work.
       - [ ] Xbox and other standard gamepads fly at once, with nothing to set up: a default setup
         from the browser's standard layout (docs/CONTROLLERS.md, "Type template").
-      - [ ] In VR too: power that stays on a remote's stick (`vrStickThrottle` gives half when let go), with `StickPower`.
+      - [ ] Assigning a switch or lever to an input already used says nothing (`useAuxAssign.ts`); the flying
+        controls name what uses it (`LiveControls.vue`, `inUse`). The guided calibration too.
+      - [ ] In VR too: power that stays on a remote's stick (`vrStickThrottle` gives half when let go), with `KeptPower`
+        (full-size airplanes only).
       - [ ] The controller setup tested with a pretend gamepad: its d-pad as buttons and as a hat
         (the sticks and the guided calibration are played by `pnpm playthrough screen`).
       - [ ] Virtual controllers for tests (Frank, 2026-12-23): devices the system itself sees, so
@@ -88,7 +91,6 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
             - [ ] Record what they send.
             - [ ] Check it against the xr-standard mapping.
       - [ ] Remaining gaps from CONTROLLERS.md, Gaps (check each against the code first):
-            - [ ] Nudge the throttle stick from two buttons, as the collective already is.
             - [ ] Lever stops on a button.
             - [ ] Built-in profiles (`PRODUCTS` only names models).
             - [ ] Type templates.

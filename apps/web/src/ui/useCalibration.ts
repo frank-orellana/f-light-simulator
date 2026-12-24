@@ -10,6 +10,19 @@ export const AUTO_NEXT = 3;
  *  or more (-1..1), and then nothing travelled further for AUTO_NEXT seconds. */
 const SWEPT_INPUTS = 3;
 
+/** The inputs seen part way: a trigger or a lever, not a button, which is on or off. */
+export function useSmoothInputs() {
+  const smooth = shallowRef<ReadonlySet<number>>(new Set());
+  const see = (raw: number[]) => raw.forEach((v, i) => {
+    if (v > 0.05 && v < 0.95 && !smooth.value.has(i)) smooth.value = new Set([...smooth.value, i]);
+  });
+  /** This input moves the control one way only, so the other way is asked for next: a button or a
+   *  pedal. Power needs one way only, unless it is on a button, which holds no power by itself. */
+  const needsOtherWay = (name: ControlName, b: Binding, axes: number) =>
+    (name === 'throttle' ? !b.hat && b.channel >= axes && !smooth.value.has(b.channel) : !isCentred(b));
+  return { see, needsOtherWay };
+}
+
 /** Moves on by itself once a detected input has stayed the same for AUTO_NEXT seconds. */
 export function useAutoNext(onDue: () => void) {
   /** Whole seconds left, shown while an input is detected. */
@@ -36,9 +49,10 @@ export function useCalibration(
    *  kept while the player shows the input for the other way. */
   const half = shallowRef<Binding | null>(null);
   const current = computed(() => CONTROL_NAMES[step.value - 3]);
+  const { see, needsOtherWay } = useSmoothInputs();
   /** The input found rests at one end: it gives one way only, so the other way is asked next. */
   const oneWay = computed(() =>
-    !half.value && !!candidate.value && current.value !== 'throttle' && !isCentred(candidate.value));
+    !half.value && !!candidate.value && needsOtherWay(current.value, candidate.value, axes()));
   const { countdown, tick } = useAutoNext(() => next());
   const canAdvance = computed(() => step.value < 3 || !!candidate.value);
   let ranges: Range[] = [];
@@ -55,6 +69,7 @@ export function useCalibration(
 
   function update() {
     if (!step.value) return;
+    see(raw.value);
     ranges = updateRanges(ranges, raw.value);
     if (step.value === 1) {
       const total = ranges.reduce((sum, r) => sum + Math.min(2, r.max - r.min), 0);

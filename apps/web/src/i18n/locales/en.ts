@@ -412,6 +412,7 @@ export const en = {
     gotIt: 'Got it',
     help: (name: string) => `Help with ${name}`,
     moveNow: (way: string) => `${way}, then let go.`,
+    inUse: (input: string, control: string) => `${input} is already used for ${control}. Move another one, or clear that one first.`,
     found: (input: string) => `Found ${input}.`,
     optional: 'Optional. Use any spare switch or button.',
     // What each control does, in its ? help.
@@ -1291,9 +1292,9 @@ export const en = {
     looksOk: 'Move it both ways. Does the picture follow?',
     wrongWay: 'It goes the wrong way',
     middleTitle: 'With the stick let go, the power is',
-    middle: { stays: 'Kept', off: 'Off', half: 'Half' },
+    middle: { stays: 'Kept (full-size airplanes)', off: 'Off', half: 'Half' },
     middleNotes: {
-      stays: 'Airplanes: push up for more power, pull down for less, let go and it stays. At no power, down brakes the wheels. Drones and helicopters: half, where they hover.',
+      stays: 'Full-size airplanes only: push up for more power, pull down for less, let go and it stays. At no power, down brakes the wheels. RC airplanes, drones and helicopters fly with Half.',
       off: 'Hold the stick up for power. Airplanes: down brakes the wheels.',
       half: 'All the way down is no power, all the way up is full.',
     },

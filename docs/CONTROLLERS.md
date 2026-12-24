@@ -105,10 +105,14 @@ Between the raw value and the function:
   moving back and forth after does not change it); Invert flips it (a split pair swaps its two
   inputs).
 - **Power on a stick that springs back:** the player picks what its middle means (`powerMiddle`): half power;
-  none (`Binding.fromRest`), and all the way full; or as it was left (`Binding.stays`), for airplanes: up adds,
-  down takes away (`StickPower`, slower for a small push), and half for drones and helicopters, whose hover it
-  is. With the last two, down at no power brakes an airplane's wheels. Never flaps: cutting the power on
+  none (`Binding.fromRest`), and all the way full; or as it was left (`Binding.stays`), for full-size airplanes
+  only: up adds, down takes away (`KeptPower` in `power.ts`, slower for a small push). RC airplanes, drones and
+  helicopters, whose power changes all the time, then fly with half. It is asked, and counts, only on a gamepad's
+  stick (`powerSpringsBack`): a trigger, a lever or a radio's stick is the power as it stands. With the last two, down at no power brakes an airplane's wheels. Never flaps: cutting the power on
   approach would lower them unasked.
+- **Power on two buttons, or a hat's up and down** (`isTwoWay`): held, it moves; let go, it stays, at the speed
+  and with the spring for drones set for the power keys (`KeptPower.step`). A button pressed for power therefore asks
+  for a second one; an input seen part way (a trigger) does not.
 - **Dead zone:** `Binding.dead`, per centred function, read by `readCentred`. Radios need none;
   gamepad sticks and worn potentiometers need some: a slider per stick in the setup, and
   gamepads start at 8 % (`DEAD_ZONE_GUESS` in `profile.ts`).
@@ -133,7 +137,7 @@ sense.
 | Function kind | Centred axis | One-end axis | Two one-end axes (pedals, triggers) | Switch on an axis | One button | Two buttons | Hat axis |
 |---|---|---|---|---|---|---|---|
 | centred (roll, pitch, yaw) | ✓ | – one way only | ✓ as a pair | – | – one way only | ✓ as a pair, like the arrow keys (ramp ○) | ✓ ramps |
-| throttle | ✓ (stick without spring) | ✓ | – | – | ✓ full while held | ○ nudge up and down | ✓ full while held; ○ nudge |
+| throttle | ✓ (stick without spring) | ✓ | – | – | – holds no power by itself | ✓ nudge up and down | ✓ nudge up and down |
 | lever (flaps, collective) | ✓ | ✓ | – | ✓ (2 or 3 stops) | ✓ full while held; ✓ flaps: each press steps to the next notch | ✓ flaps: down and up a notch | ○ up and down a stop |
 | switch (gear, arm, flight mode…) | ✓ split into positions | ✓ | – | ✓ | ✓ held (on while pressed) or stepping | ✓ one steps up, one down; ✓ one per position | ○ one direction per position |
 | press (reset, view, fast forward, menu) | ✓ on crossing the middle | ✓ | – | ✓ | ✓ | – each is a press of its own | ○ one direction |
@@ -421,7 +425,7 @@ In the code:
    guided calibration offers "I have no … control". Assign in the list adds one control by
    moving it (`mirrorHalf` gives a stick axis its other half). "My controller has no …" is
    saved (`ControllerProfile.none`) and not counted as not set.
-2. No nudge (lever or throttle from two buttons), no lever stops on a button, no up/down
+2. No lever stops on a button, no up/down
    stepping on a hat, no radio switch sent as buttons with none for the middle.
 3. Split pairs of buttons do not ramp like keys and hats.
 4. Dead zone: a slider per stick in the setup; gamepads start at 8 % after a guided

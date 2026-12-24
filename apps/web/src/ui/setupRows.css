@@ -15,6 +15,7 @@
 .bar span { position: absolute; top: 0; bottom: 0; background: #3ecf8e; }
 .found { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: flex-end; padding: 8px; border-radius: 8px; border: 1px solid #6fd0ff; }
 .found > span { flex: 1 1 160px; }
+.found > .warn { flex-basis: 100%; color: #ff8a3d; }
 .extra { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; justify-content: flex-end; }
 .extra label { display: flex; gap: 6px; align-items: center; }
 .dead { flex: 1 1 200px; }
