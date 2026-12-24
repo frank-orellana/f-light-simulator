@@ -191,9 +191,11 @@ export async function bakeBostonTile(tile: TileKey, photo?: WorldImagerySource):
     const xs = points.map((p) => p[0]), zs = points.map((p) => p[2]);
     const area = (Math.max(...xs) - Math.min(...xs)) * (Math.max(...zs) - Math.min(...zs));
     if (!bridge) {
-      const twin = stood.some((o) => Math.abs(o.tall - tall) < 1 && Math.abs(o.area / area - 1) < 0.1 && Math.hypot(...geoToLocal(centre, o.lat, o.lon)) < 3);
+      // Its own middle: the parts of one building (Logan's tower) may be counted from one place.
+      const { lat, lon } = localPlace(centre, (Math.max(...xs) + Math.min(...xs)) / 2, (Math.max(...zs) + Math.min(...zs)) / 2);
+      const twin = stood.some((o) => Math.abs(o.tall - tall) < 1 && Math.abs(o.area / area - 1) < 0.1 && Math.hypot(...geoToLocal({ lat, lon, elevation: 0 }, o.lat, o.lon)) < 3);
       if (twin) return;
-      stood.push({ lat: centre.lat, lon: centre.lon, tall, area });
+      stood.push({ lat, lon, tall, area });
     }
     const [u, v] = inTile(centre.lat, centre.lon), { roof, ...walls } = look(tall, area);
     buildings.push({ u, v, tall: Math.max(0, tall), sea: bridge, ...walls, roof: roof ?? (colourAt && roofColour(spots, colourAt)) ?? (bridge ? ROAD : ROOFS[(lot >>> 8) % ROOFS.length]), points: points.flat(), faces, large, own });
