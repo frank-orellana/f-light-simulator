@@ -89,14 +89,17 @@ export class CitySolids {
     return is;
   }
 
-  /** The highest roof at x, z; -Infinity: none. ground: the land's height; sea: the sea's, in the map's frame. */
-  topAt(x: number, z: number, ground: Ground, sea: number): number {
+  /**
+   * The highest roof at x, z, of those no higher than `below`; -Infinity: none. ground: the land's
+   * height; sea: the sea's, in the map's frame.
+   */
+  topAt(x: number, z: number, ground: Ground, sea: number, below = Infinity): number {
     let top = -Infinity;
     for (const { at, faces } of this.near(x, z)) {
       const foot = footOf(at, ground, sea);
       for (let f = 0; f < faces.length; f += SIZE) if (faces[f + 10] > LEVEL) {
         const y = heightOn(faces, f, x, z) + foot;
-        if (y > top) top = y;
+        if (y > top && y <= below) top = y;
       }
     }
     return top;
@@ -122,7 +125,7 @@ export class CitySolids {
   private near(x: number, z: number): readonly Near[] {
     const ix = cellOf(x), iz = cellOf(z), cell = this.cells.get(key(ix, iz));
     if (!cell) return NONE;
-    return cell.near ??= cell.all.map((at) => ({ at, faces: facesIn(at, ix * CELL, iz * CELL) })).filter(({ faces }) => faces.length > 0);
+    return cell.near ??= joinBridges(cell.all.map((at) => ({ at, faces: facesIn(at, ix * CELL, iz * CELL) })).filter(({ faces }) => faces.length > 0));
   }
 
   /** The least way out of one building, into out if it is less than what is there. */
@@ -167,6 +170,26 @@ export class CitySolids {
       return y < foot + near.at.b.tall && inside(near.faces, x, y - foot, z);
     });
   }
+}
+
+/**
+ * A bridge's parts over a cell as one: the files cut a bridge into parts by where each triangle
+ * lies (bostonModels.ts, SPAN), so a deck's top can be in one part and its underside in the next.
+ * Judged alone, the part with only the top would be solid all the way down to the sea under it.
+ * Every bridge stands on the sea, so their faces share one foot.
+ */
+function joinBridges(near: Near[]): Near[] {
+  const bridges = near.filter(({ at }) => at.b.sea);
+  if (bridges.length < 2) return near;
+  const faces = new Float64Array(bridges.reduce((n, { faces }) => n + faces.length, 0));
+  let n = 0, tall = -Infinity;
+  for (const bridge of bridges) {
+    faces.set(bridge.faces, n);
+    n += bridge.faces.length;
+    tall = Math.max(tall, bridge.at.b.tall);
+  }
+  const first = bridges[0].at;
+  return [...near.filter(({ at }) => !at.b.sea), { at: { ...first, b: { ...first.b, tall } }, faces }];
 }
 
 type Ground = (x: number, z: number) => number;
