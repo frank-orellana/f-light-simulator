@@ -7,9 +7,13 @@ import {
   localToGeo, type GeoPoint, type Street, type StreetKind, type TileKey, type TreeClearings, type WorldTree,
 } from './simCore.ts';
 
-/** Half the cleared width of a road, m, by its OpenMapTiles class; others (tracks, paths) keep their trees. */
+/**
+ * Half the cleared width of a road, m, by its OpenMapTiles class: its paving and its pavements, so that
+ * no trunk stands on either. In downtown Boston the building fronts stand 8 m from the middle of a minor
+ * street and 15 m from a primary one's (medians). Others (tracks, paths) keep their trees.
+ */
 const ROAD_HALF_M: Record<string, number> = {
-  motorway: 14, trunk: 11, primary: 9, secondary: 8, tertiary: 7, minor: 5.5, service: 4, raceway: 7, busway: 5, rail: 4,
+  motorway: 16, trunk: 14, primary: 13, secondary: 11, tertiary: 10, minor: 8, service: 5, raceway: 9, busway: 7, rail: 5,
 };
 
 /** How wide each class is drawn, m: its paving, where the data says nothing. One line of a motorway is one direction. */

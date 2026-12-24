@@ -12,8 +12,9 @@ import { dirname, join } from 'node:path';
 import sharp from 'sharp';
 import { EsaWorldCoverSampler } from './esaWorldCover.ts';
 import type { Stand } from './features.ts';
+import { ESA_WORLDCOVER_FOREST } from './recipes.ts';
 import {
-  encodeWorldTrees, random, tileBounds, tileName, tileRect, WORLD_TREE_ZOOM, worldTreeTilesAround,
+  cityOf, decodeWorldTrees, encodeWorldTrees, random, tileBounds, tileName, tileRect, WORLD_TREE_ZOOM, worldTreeTilesAround,
   type GeoPoint, type TileKey, type WorldTree,
 } from './simCore.ts';
 import { cached } from './tiles.ts';
@@ -172,6 +173,21 @@ export async function bakeWorldTrees(
   }
 
   let written = 0, totalTrees = 0, bytes = 0, done = 0;
+  // A city under a model of its own has the trees the game's server gives it on demand, whichever place
+  // asks: the state's finer map holds a third as many in its parks (Boston Common 178, not 481).
+  if (source.kind !== 'esa-worldcover') {
+    const sampler = new EsaWorldCoverSampler();
+    for (const tile of pending.filter((t) => cityOf(t))) {
+      const data = await bakeSingleEsaTreeTile(tile, sampler, ESA_WORLDCOVER_FOREST, spacing);
+      const file = join(outDir, `${tileName(tile)}.bin`);
+      mkdirSync(dirname(file), { recursive: true });
+      writeFileSync(file, data);
+      written++;
+      done++;
+      totalTrees += decodeWorldTrees(data).length;
+      bytes += data.length;
+    }
+  }
   if (source.kind === 'esa-worldcover') {
     let south = Infinity, west = Infinity, north = -Infinity, east = -Infinity;
     for (const tile of pending) {
@@ -201,6 +217,7 @@ export async function bakeWorldTrees(
     // Group z14 tiles by z13 super-tile so each ~3.6 km land-cover raster is fetched once.
     const groups = new Map<string, { parent: TileKey; children: TileKey[] }>();
     for (const tile of pending) {
+      if (cityOf(tile)) continue;
       const parent: TileKey = { z: tile.z - 1, x: tile.x >> 1, y: tile.y >> 1 };
       const key = tileName(parent);
       let g = groups.get(key);
