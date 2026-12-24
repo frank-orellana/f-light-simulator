@@ -5,7 +5,7 @@ import { fileURLToPath, URL } from 'node:url';
 import { defineConfig, loadEnv, type Connect, type Plugin } from 'vite';
 import vue from '@vitejs/plugin-vue';
 import { currentVersion } from './version.ts';
-import { saveHitches, saveResult } from './e2e/perfStore.ts';
+import { deviceFrom, deviceName, saveHitches, saveResult } from './e2e/perfStore.ts';
 import { placesDevPath } from './placesProxy.ts';
 import { contentSecurityPolicy, headersFile, hostedHeaders, readHeadersFile } from './securityHeaders.ts';
 
@@ -81,13 +81,14 @@ const devPerf = (): Plugin => {
       res.writeHead(302, { location: `/?bench=all${path === '/boston' ? '&map=kbos' : ''}${query ? `&${query}` : ''}` }).end();
       return;
     }
-    if (req.method !== 'POST' || path !== '/dev-perf') return next();
+    if (req.method !== 'POST' || (path !== '/dev-perf' && path !== '/dev-perf/device')) return next();
     let body = '';
     req.setEncoding('utf8');
     req.on('data', (part: string) => { if (body.length < 5_000_000) body += part; });
     req.on('end', () => {
       try {
         const data = JSON.parse(body);
+        if (path === '/dev-perf/device') return void res.end(deviceName(deviceFrom(data, data.gpu)));
         if (data.kind === 'bench') saveResult(data);
         else if (data.kind === 'hitches') saveHitches(data);
         else throw new Error('kind');

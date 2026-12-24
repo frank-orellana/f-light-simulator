@@ -196,7 +196,9 @@ retry in a fresh tab and check thermal state and console errors before comparing
 
   It runs every preset in full screen, turned to landscape, then in the browser's window, whose
   bars change the size drawn. It keeps the screen on, and a scene is done again if the screen
-  went off anyway. Each preset is saved as soon as it is done; if the browser closed the page,
+  went off anyway. The name is filled in: the computer knows a device by its hardware, in any browser
+  (`devices.json` in the results' folder; edit it to rename one). Each copy of the repo serves on its own
+  port, 4320 and its number, so the address stays. Each preset is saved as soon as it is done; if the browser closed the page,
   open it again and tap Continue. The player's own settings are not touched.
   `/boston` instead of `/b` does downtown Boston, the most buildings there are; it needs the geodata
   server running on the computer (`pnpm bench --map kbos` does the same on the computer itself, unchecked).

@@ -37,7 +37,7 @@ import { measureMenu, type MenuTimes } from './benchMenu.ts';
 import { showHistory, showResults, showServers } from './benchResults.ts';
 import { launch, openGame, perf, root } from './game.ts';
 import { openPlaces } from '../placesProxy.ts';
-import { announce, removeOldBuilds, saveResult } from './perfStore.ts';
+import { announce, removeOldBuilds, saveResult, thisCopy } from './perfStore.ts';
 import { line, median } from './table.ts';
 
 help(import.meta.url);
@@ -275,7 +275,8 @@ try {
   const refBuild = args.against ? buildRef(args.against) : undefined;
   const version = currentVersion(); // as the build stamps it
   const here = build(root, args.serve ? 'serve' : 'here');
-  const { url, server } = await serve(here, 4318, args.serve ? '0.0.0.0' : undefined);
+  // Each copy of the repo has its own port to serve on (cadet-env-1: 4321), so the address stays as it was.
+  const { url, server } = await serve(here, args.serve ? 4320 + Number(/\d+$/.exec(thisCopy().copy)?.[0] ?? 9) : 4318, args.serve ? '0.0.0.0' : undefined);
   servers.push(server);
   if (args.serve) {
     console.log('\nOpen this in the device\'s browser (same Wi-Fi) and tap Start:\n');

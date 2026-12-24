@@ -1,6 +1,7 @@
 // Where measurements are kept: one folder for this user, shared by every copy of the repo on this
 // computer (docs/PERFORMANCE.md, "Where results are kept"). FLIGHT_PERF_DIR overrides it.
 //   results/       a file for each preset a device, or pnpm bench here, measured
+//   devices.json   each device's name, by its hardware: the same in every browser; edit it to rename one
 //   hitches.jsonl  long frames while playing on a dev server
 //   serving/       the benchmark servers running now, a file each, by process id
 //   profiles/      what pnpm prof --capture saved, a folder each
@@ -26,7 +27,7 @@ export const hitchesFile = () => join(perfDir(), 'hitches.jsonl');
 
 /** The copy of the repo that took a result: its folder's name, the branch it was on, and what was tried (--note). */
 export interface From { copy: string; branch?: string; note?: string }
-interface Kept { name?: string; browser?: string; screen?: string; preset?: string; session?: string; from?: From }
+interface Kept { name?: string; device?: Hardware; gpu?: string; browser?: string; screen?: string; preset?: string; session?: string; from?: From }
 export interface Serving { pid: number; urls: string[]; version: string; from: From; since: string }
 
 const git = (...args: string[]) => execFileSync('git', args, { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
@@ -50,10 +51,40 @@ function readJson<T>(path: string): T | undefined {
   try { return JSON.parse(readFileSync(path, 'utf8')) as T; } catch { return undefined; }
 }
 
+/** What a page can tell of the device it is on. */
+export interface Hardware { userAgent: string; cores: number; screen: [number, number]; pixelRatio: number }
+export interface Device { name: string; system: string; graphics: string; cores: number; screen: [number, number] }
+const devicesFile = () => join(perfDir(), 'devices.json');
+const firstOf = (names: readonly string[], text: string) => names.find((name) => new RegExp(name, 'i').test(text)) ?? '?';
+
+/** The device as any of its browsers describes it: they differ in the graphics chip's model and in the size of a pixel. */
+export function deviceFrom({ userAgent, cores, screen, pixelRatio }: Hardware, gpu = ''): Omit<Device, 'name'> {
+  const maker = firstOf(['Adreno', 'Mali', 'PowerVR', 'NVIDIA', 'AMD', 'Radeon', 'Intel', 'Apple'], gpu);
+  const [long, short] = screen.map((side) => Math.round(side * pixelRatio)).sort((a, b) => b - a);
+  return { system: firstOf(['Android', 'iPhone', 'iPad', 'Windows', 'Mac', 'Linux'], userAgent), graphics: maker === 'Radeon' ? 'AMD' : maker, cores, screen: [long, short] };
+}
+/** A page's pixels, times how many of the screen's each is, come out a few off. */
+const near = (a: number, b: number) => Math.abs(a - b) <= 0.01 * a;
+const sameDevice = (a: Omit<Device, 'name'>, b: Omit<Device, 'name'>) => a.system === b.system && a.graphics === b.graphics && a.cores === b.cores
+  && near(a.screen[0], b.screen[0]) && near(a.screen[1], b.screen[1]);
+
+/** The name a device goes by; one never seen gets one from what it is. */
+export function deviceName(is: Omit<Device, 'name'>): string {
+  return readJson<Device[]>(devicesFile())?.find((d) => sameDevice(d, is))?.name ?? `${is.system} ${is.graphics} ${is.screen.join('x')}`;
+}
+/** Keeps the name of a device seen for the first time; one that is known keeps its own. */
+export function rememberDevice(name: string, is: Omit<Device, 'name'>) {
+  const all = readJson<Device[]>(devicesFile()) ?? [];
+  if (all.some((d) => sameDevice(d, is))) return;
+  mkdirSync(perfDir(), { recursive: true });
+  writeFileSync(devicesFile(), `${JSON.stringify([...all, { name, ...is }], null, 1)}\n`);
+}
+
 /** Keeps what a device measured, with the copy that took it, and deletes that device's oldest. */
 export function saveResult(data: Kept, now = new Date()) {
   const dir = resultsDir();
   mkdirSync(dir, { recursive: true });
+  if (data.name && data.device) rememberDevice(data.name, deviceFrom(data.device, data.gpu));
   const stamp = now.toISOString().slice(0, 23);
   const name = `${stamp} ${data.name || 'unnamed'} ${data.browser ?? 'failed'} ${data.screen} ${data.preset}`.replace(/[^\w-]+/g, '-');
   const file = join(dir, `${name}.json`);

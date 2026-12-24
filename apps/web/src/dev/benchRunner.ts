@@ -93,6 +93,16 @@ function element<K extends keyof HTMLElementTagNameMap>(tag: K, css: string, tex
   return el;
 }
 
+/** What the computer calls this device, whatever the browser (e2e/perfStore.ts). */
+async function deviceName() {
+  const gl = document.createElement('canvas').getContext('webgl2'), info = gl?.getExtension('WEBGL_debug_renderer_info');
+  const gpu = gl ? String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER)) : '';
+  gl?.getExtension('WEBGL_lose_context')?.loseContext();
+  const about = { userAgent: navigator.userAgent, cores: navigator.hardwareConcurrency, screen: [screen.width, screen.height], pixelRatio: devicePixelRatio, gpu };
+  const answer = await fetch('/dev-perf/device', { method: 'POST', body: JSON.stringify(about) });
+  return answer.ok ? answer.text() : '';
+}
+
 /** Whether the scenery's server answers. */
 const sceneryAnswers = () => fetch('places-dev/index.json', { cache: 'no-store' }).then((res) => res.ok, () => false);
 
@@ -114,6 +124,8 @@ export function startRunner() {
   name.value = last?.name ?? '';
   name.placeholder = t.bench.deviceExample;
   label.append(name);
+  const typed = name.value;
+  deviceName().then((known) => { if (known && name.value === typed) name.value = known; }).catch(reportAsyncError);
   const button = (text: string, resume: boolean) => {
     const el = element('button', 'font:inherit;padding:14px;border:0;border-radius:8px;background:#2f7de1;color:#fff', text);
     el.addEventListener('click', () => { go(resume).catch(reportAsyncError); });

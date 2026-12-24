@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, utimesSync, wr
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, beforeEach, test } from 'node:test';
-import { captures, describeVersion, KEEP, KEEP_PROFILES, newCapture, readResults, removeOldBuilds, saveResult, servers } from '../e2e/perfStore.ts';
+import { captures, describeVersion, KEEP, KEEP_PROFILES, newCapture, readResults, removeOldBuilds, saveResult, servers, deviceFrom, deviceName, rememberDevice } from '../e2e/perfStore.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'perf-store-'));
 process.env.FLIGHT_PERF_DIR = dir;
@@ -59,4 +59,15 @@ test('a version says its commit, and whether there were changes', () => {
   assert.equal(describeVersion('0.2.0').sha, '?');
   const { sha, dirty } = describeVersion('0.2.0+0000000.dirty.a1b2c3');
   assert.deepEqual([sha, dirty], ['0000000', true]);
+});
+
+test('a device keeps one name in every browser, whatever they say of its chip and its pixels', () => {
+  const edge = { userAgent: 'Mozilla/5.0 (Linux; Android 10; K)', cores: 8, screen: [384, 832] as [number, number], pixelRatio: 2.8125 };
+  const firefox = { ...edge, userAgent: 'Mozilla/5.0 (Android 16; Mobile)', screen: [1014, 468] as [number, number], pixelRatio: 2.3076923 };
+  const is = deviceFrom(edge, 'ANGLE (Qualcomm, Adreno (TM) 830, OpenGL ES 3.2)');
+  assert.equal(deviceName(is), 'Android Adreno 2340x1080');
+  rememberDevice('My phone', is);
+  rememberDevice('Another try', is);
+  assert.equal(deviceName(deviceFrom(firefox, 'Adreno (TM) 650, or similar')), 'My phone');
+  assert.equal(deviceName(deviceFrom({ ...edge, pixelRatio: 3.75 }, 'Adreno (TM) 660')), 'Android Adreno 3120x1440');
 });
