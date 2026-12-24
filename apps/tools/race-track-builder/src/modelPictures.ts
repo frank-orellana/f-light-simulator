@@ -10,6 +10,7 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { Scene } from '@babylonjs/core/scene';
+import { withoutCovered } from '@f-light/core/model/covered';
 import { modelMeshes } from '@f-light/core/model/mesh';
 import type { Model } from '@f-light/core/model/model';
 import { modelBounds } from '@f-light/core/model/solids';
@@ -37,7 +38,7 @@ function studio() {
     new DirectionalLight('sun', new Vector3(-0.35, -1, -0.65), scene).intensity = 2.2;
     const { materials, paint } = createPaint(scene);
     paint(model);
-    for (const part of modelMeshes(model, 'high')) {
+    for (const part of withoutCovered(modelMeshes(model, 'high'), model.materials)) {
       if (part.seen === 'never' || part.seen === 'pilot') continue;
       const mesh = new Mesh(part.part, scene);
       Object.assign(new VertexData(), { positions: part.positions, normals: part.normals, uvs: part.uvs, indices: part.indices }).applyToMesh(mesh);

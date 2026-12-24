@@ -18,6 +18,7 @@ import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { Scene } from '@babylonjs/core/scene';
 import type { Vec3 } from '@f-light/core/math';
+import { withoutCovered } from '@f-light/core/model/covered';
 import { modelMeshes, type Detail, type PartMesh, type Pieces } from '@f-light/core/model/mesh';
 import type { Model } from '@f-light/core/model/model';
 import { partAt, partPaths } from '@f-light/core/model/edits';
@@ -25,6 +26,8 @@ import { firstFrames } from '@f-light/core/model/place';
 import { modelBounds, solidBoxes } from '@f-light/core/model/solids';
 import type { Axes } from '@f-light/core/turn';
 import { createPaint } from './modelPaint';
+
+const SETTLED_MS = 400;
 
 export type HandleMode = 'move' | 'turn' | 'resize';
 /** A field of view from the seat about as wide as the game's, rad; and outside. */
@@ -132,14 +135,20 @@ export function createModelView(canvas: HTMLCanvasElement, events: ModelViewEven
     }
   }
 
-  function draw() {
+  /** still: as the game draws it, without what parts cover of one another (they flicker). That takes a moment in
+   * a large model, so it waits until the edits pause. */
+  let settling: ReturnType<typeof setTimeout> | undefined;
+  function draw(still = false) {
+    clearTimeout(settling);
+    if (!still) settling = setTimeout(() => draw(true), SETTLED_MS);
     for (const m of [...drawn, ...boxes]) m.dispose();
     drawn = [];
     boxes = [];
     pilotOnly.clear();
     if (!model) return;
     paint(model);
-    for (const part of modelMeshes(model, options.detail, pieces)) {
+    const meshes = modelMeshes(model, options.detail, pieces);
+    for (const part of still ? withoutCovered(meshes, model.materials) : meshes) {
       if (options.seat && (part.seen === 'outside' || part.seen === 'never')) continue;
       const mesh = meshOf(part, materials);
       mesh.metadata = part.part;
@@ -297,6 +306,7 @@ export function createModelView(canvas: HTMLCanvasElement, events: ModelViewEven
     },
     frame,
     dispose() {
+      clearTimeout(settling);
       resizing.disconnect();
       gizmos.dispose();
       scene.dispose();

@@ -17,11 +17,11 @@
    "buffers": 2634
   },
   "cockpit": {
-   "draws": 96,
-   "maxDraws": 96,
-   "triangles": 99.3,
+   "draws": 98,
+   "maxDraws": 98,
+   "triangles": 100.7,
    "shadowDraws": 0,
-   "textures": 129.8,
+   "textures": 129.9,
    "buffers": 2634
   },
   "houses": {
@@ -91,12 +91,12 @@
    "buffers": 2832
   },
   "cockpit": {
-   "draws": 133,
-   "maxDraws": 133,
-   "triangles": 140.3,
+   "draws": 135,
+   "maxDraws": 135,
+   "triangles": 142.2,
    "shadowDraws": 0,
-   "textures": 147.7,
-   "buffers": 2832
+   "textures": 147.8,
+   "buffers": 2800
   },
   "houses": {
    "draws": 88,
@@ -165,11 +165,11 @@
    "buffers": 4946
   },
   "cockpit": {
-   "draws": 138,
-   "maxDraws": 138,
-   "triangles": 168.2,
+   "draws": 140,
+   "maxDraws": 140,
+   "triangles": 170.1,
    "shadowDraws": 0,
-   "textures": 280.3,
+   "textures": 280.4,
    "buffers": 4946
   },
   "houses": {

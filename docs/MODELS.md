@@ -230,8 +230,8 @@ they are.
   The .glb joins a cockpit's plain colours in one draw, so use as many as you like; one that glows, shines as metal
   or lets light through costs a draw of its own.
 - **One surface where two would be** (`covered.ts`): what a stripe, badge or sign covers of the part under it is cut away
-  when the game or the .glb is built, else the two flicker from afar. Lay parts on one another as you like. The editor shows
-  them uncut. It leaves what is under glass, turns, or only some views show: keep those apart. A test finds what flickers
+  when the game or the .glb is built, else the two flicker from afar. Lay parts on one another as you like. The editor does
+  it once your edits pause. It leaves what is under glass, turns, or only some views show: keep those apart. A test finds what flickers
   (`flickers`). Cameras help too: a near plane as far out as the view allows (`cameras.ts`).
 - **`mass`** on a part, kg for all its copies. Put what is inside (battery, radio) in as parts too:
   they set the balance. Each is taken as solid and the same all through.
