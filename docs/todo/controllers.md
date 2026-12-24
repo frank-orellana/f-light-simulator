@@ -23,13 +23,12 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
             - [ ] Try Linux `uhid` on GitHub's machines, for a check on every push.
       - [ ] Verify on real hardware, each on its own:
             - [ ] Xbox One controller: the guided calibration again after the fixes of 2026-12-15.
-            - [ ] RadioMaster Pocket over USB. First its pitch, which looks reversed in the built-in
-              setups, USB and Bluetooth (2026-12-24): they have channel 2 going up as nose up, but the
-              setups Frank calibrated and saved (the local telemetry from 2026-12-07) all have it the
-              other way, `sign: -1`. The tests of 2026-12-15 recorded the axis, not the way it goes.
-              To fix: invert the right stick up and down in its layouts in the controller manager,
-              ship and export them, and put pitch back in `known` in
-              `apps/tools/virtual-controller/src/play.ts`.
+            - [ ] RadioMaster Pocket over USB. Its pitch is reversed in the game's built-in setups
+              (confirmed by Frank on the radio, 2026-12-24): channel 2 goes up with the stick forward.
+              In the controller database it is inverted for USB in Chromium and Electron, and Bluetooth
+              in Chromium on Windows; still to invert: USB in Firefox, Bluetooth in Electron and on
+              Android (Chromium, Firefox). Then `pnpm controllers:export`, and pitch back in `known`
+              in `apps/tools/virtual-controller/src/play.ts`.
             - [ ] RadioMaster Pocket over Bluetooth.
             - [ ] HOTAS One over USB.
             - [ ] Switch Pro over Bluetooth.
