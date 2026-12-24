@@ -399,6 +399,7 @@ export const en = {
   // The full-screen controller setup (docs/design/source/Controller.dc.html).
   setupScreen: {
     dpad: 'D-pad',
+    hotasViews: { throttleThumb: 'Throttle, thumb side', stickRear: 'Stick, from behind', throttleFront: 'Throttle, front', stickSide: 'Stick, left side' },
     centre: 'Centre the sticks',
     centreNote: 'If one rests off the middle: let go of both, then press.',
     centreOff: 'A stick is off the middle. If you have let go of it, press this.',

@@ -14,6 +14,7 @@ import {
   type AuxName, type Binding, type ControlName, type Controls, type Mapping, type PowerMiddle, type StickMode, type SwitchSteps,
 } from '@f-light/core/input';
 import type { GamepadPart } from '@f-light/core/controllers/gamepadParts';
+import type { HotasPart } from '@f-light/core/controllers/hotasParts';
 import { asFlown, CONTROLLER_TYPES, powerSpringsBack, readControllerFile, type ControllerProfile, type ControllerType } from '@f-light/core/profile';
 import { t } from '../i18n';
 import { askWave } from './askWave';
@@ -26,6 +27,7 @@ import Dropdown from './Dropdown.vue';
 import Live from './Live.vue';
 import ControllerArt from './ControllerArt.vue';
 import PadDrawing from './PadDrawing.vue';
+import HotasDrawing from './HotasDrawing.vue';
 import SetupSticks from './SetupSticks.vue';
 import { useAuxAssign, withOtherButton } from './useAuxAssign';
 import { AUTO_NEXT, useCalibration } from './useCalibration';
@@ -44,6 +46,8 @@ const props = defineProps<{
   devices: { index: number; name: string; ready: boolean }[]; deviceIndex: number;
   /** An Xbox-style controller's parts by raw channel: it is drawn as one. */
   xboxParts: ReadonlyMap<number, GamepadPart> | null;
+  /** A T.Flight HOTAS One's parts by raw channel (ControllerDialog), to draw it. */
+  hotasParts?: ReadonlyMap<number, HotasPart> | null;
 }>();
 /** done: the whole setup, the sticks found and the switches (a skipped one is left out). pick: set up that
  *  connected controller instead. */
@@ -512,6 +516,7 @@ const copyOptions = computed(() => [
             <Live v-if="phase === 'calib'">
               <div class="viz">
                 <PadDrawing v-if="xboxParts && type === 'gamepad'" :parts="xboxParts" :mapping="{}" :asked="{ mode, controls: shown, hot: stickStep, all: step === 'range' }" />
+                <HotasDrawing v-else-if="hotasParts" :parts="hotasParts" :mapping="{}" :asked="{ controls: shown, hot: stickStep, all: step === 'range' }" />
                 <ControllerArt v-else :type="type" :mode="mode" :controls="shown" :hot="stickStep" :all="step === 'range'" />
                 <ControlDemo v-if="stickStep" class="plane" :name="stickStep" :value="shown[stickStep]" />
               </div>

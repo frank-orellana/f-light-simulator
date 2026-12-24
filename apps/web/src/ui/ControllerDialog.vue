@@ -20,8 +20,10 @@ import RawChannels from './RawChannels.vue';
 import AuxControls from './AuxControls.vue';
 import GuidedCalibration from './GuidedCalibration.vue';
 import PadDrawing from './PadDrawing.vue';
+import HotasDrawing from './HotasDrawing.vue';
 import SetupSticks from './SetupSticks.vue';
 import { isXboxStyle, partsByChannel } from '@f-light/core/controllers/gamepadParts';
+import { hotasPartsByChannel, isHotasOne } from '@f-light/core/controllers/hotasParts';
 import { openIssues } from '@f-light/core/controllers/defaults';
 import { knownDb, selectedKnown, system } from '../input/knownControllers';
 import { browserAdvice } from './browserAdvice';
@@ -139,6 +141,14 @@ const xboxParts = computed(() => {
   if (type.value !== 'gamepad' || !xbox) return null;
   const standard = navigator.getGamepads()[props.index]?.mapping === 'standard';
   const parts = partsByChannel({ standard, axes: props.axes }, known && { db: knownDb.value, modelId: known.model.id, layout: known.layout });
+  return parts.size ? parts : null;
+});
+/** A T.Flight HOTAS One's parts by raw channel, as its layout in the database says, to draw it;
+ *  null for any other controller. */
+const hotasParts = computed(() => {
+  const known = selectedKnown.value?.template ? undefined : selectedKnown.value?.match;
+  if (!known || !isHotasOne(knownDb.value, known.model.id)) return null;
+  const parts = hotasPartsByChannel({ db: knownDb.value, modelId: known.model.id, layout: known.layout });
   return parts.size ? parts : null;
 });
 /** Nothing bound: a banner offers the guided calibration. */
@@ -343,7 +353,8 @@ onBeforeUnmount(() => removeEventListener('keydown', onKey));
         <section class="left" :aria-label="t.setupScreen.live"><Live v-if="!guided">
           <div class="sticks"><SetupSticks :mode="mode" :controls="live" :set="bound" /></div>
           <PadDrawing v-if="xboxParts" class="drawn" :parts="xboxParts" :mapping="mapping" />
-          <div v-if="chips.length" class="aux" :class="{ 'if-small': xboxParts }">
+          <HotasDrawing v-else-if="hotasParts" class="drawn" :parts="hotasParts" :mapping="mapping" />
+          <div v-if="chips.length" class="aux" :class="{ 'if-small': xboxParts || hotasParts }">
             <div v-for="c in chips" :key="c.name"><AuxDemo class="chip-demo" :name="c.name" :value="c.now" /><span><span class="muted">{{ c.label }}</span><br><b>{{ c.value }}</b></span></div>
           </div>
         </Live>
@@ -429,7 +440,7 @@ onBeforeUnmount(() => removeEventListener('keydown', onKey));
     </div>
     <GuidedCalibration
       v-if="guided" :type="type" :mode="mode" :name="name.trim() || placeholder" :axes="axes" :mapping="mapping" :from-setup="fromSetup"
-      :category="category" :others="others" :devices="devices" :device-index="index" :xbox-parts="xboxParts"
+      :category="category" :others="others" :devices="devices" :device-index="index" :xbox-parts="xboxParts" :hotas-parts="hotasParts"
       @done="guidedDone" @exit="guided = false" @pick="pick"
     />
     <div v-if="leaving" class="veil">
@@ -488,7 +499,7 @@ h1 { margin: 0; font-size: 18px; line-height: 1.1; }
 .centre { display: flex; align-items: center; justify-content: center; gap: 10px; }
 .centre .warn { font-size: 12px; }
 .aux { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; max-height: 30cqh; overflow: auto; }
-/* The Xbox drawing where there is room to read it, instead of the list of switches. */
+/* The Xbox or HOTAS drawing where there is room to read it, instead of the list of switches. */
 .drawn { display: none; flex: none; }
 @container (min-width: 420px) and (min-height: 500px) {
   .drawn { display: block; }
