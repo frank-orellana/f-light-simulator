@@ -9,11 +9,10 @@
 // signing account exists (todo/platforms.md, Packaging).
 import { execFileSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { basename, dirname, join } from 'node:path';
-import { pathToFileURL } from 'node:url';
 import electronModule from 'electron';
 import { build, Platform, type Configuration } from 'electron-builder';
+import { build as bundle } from 'esbuild';
 import policy from './policy.cjs';
 
 if (process.platform !== 'win32') throw new Error('Build the Windows installer on Windows.');
@@ -34,12 +33,7 @@ const folder = mkdtempSync(join(output, 'release-'));
 const stage = join(folder, 'app');
 mkdirSync(stage);
 for (const file of ['main.cjs', 'policy.cjs', 'preload.cjs']) cpSync(join(desktop, file), join(stage, file));
-// update.cjs with electron-updater in one file, so the app still needs no node_modules. esbuild is
-// Vite's, found from the web game; its one function used here, typed by hand.
-const vite = createRequire(join(web, 'package.json')).resolve('vite');
-const { build: bundle } = await import(pathToFileURL(createRequire(vite).resolve('esbuild')).href) as {
-  build: (options: Record<string, unknown>) => Promise<unknown>;
-};
+// update.cjs with electron-updater in one file, so the app still needs no node_modules.
 await bundle({
   entryPoints: [join(desktop, 'update.cjs')], outfile: join(stage, 'update.cjs'),
   bundle: true, platform: 'node', format: 'cjs', target: 'node22', external: ['electron'], logLevel: 'warning',

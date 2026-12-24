@@ -41,6 +41,9 @@ importers:
       electron-updater:
         specifier: 6.8.11
         version: 6.8.11
+      esbuild:
+        specifier: 0.28.2
+        version: 0.28.2
       playwright:
         specifier: 1.66.0
         version: 1.66.0
