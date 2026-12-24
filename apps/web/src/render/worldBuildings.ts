@@ -53,7 +53,7 @@ const PRESET: Record<SceneryDetail, { reach: number; skyline: number; long: numb
  */
 const CELLS: Record<SceneryDetail, { each: number; near: number; large: number }> = {
   low: { each: 3, near: 350, large: 300 },
-  medium: { each: 3, near: 700, large: 200 },
+  medium: { each: 3, near: Infinity, large: 0 }, // every house, as Frank asked: thinned on Low only
   high: { each: 1, near: Infinity, large: 0 },
   ultra: { each: 1, near: Infinity, large: 0 },
 };
