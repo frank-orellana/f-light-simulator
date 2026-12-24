@@ -2,14 +2,15 @@
 // Bundled places live under public/places/index.json; remote/dev places are merged in later.
 import { mapScenery } from './courseContent';
 import { describeError, reportAsyncError, reportMissing } from './errors';
+import { placeFetch, storedPlaces, usePlace } from './placeFiles';
 import { reportError } from './telemetry';
 import type { BuildingRow } from '@f-light/core/buildings';
 import type { FieldMap, WaterGrid } from '@f-light/core/map';
 import { findMap, MAPS } from '@f-light/core/maps';
 import {
-  fieldMapFromAirport, fieldMapFromManifest, INDEX_SCHEMA, mergePlaceCatalog, PLACE_CACHE_BUDGET_BYTES,
-  PLACE_SCHEMA, placeDataFiles, selectCacheEvictions,
-  type BasicAirportSpec, type CachedPlaceMeta, type PlaceIndex, type PlaceIndexEntry, type PlaceManifest,
+  fieldMapFromAirport, fieldMapFromManifest, INDEX_SCHEMA, mergePlaceCatalog,
+  PLACE_SCHEMA, placeDataFiles,
+  type BasicAirportSpec, type PlaceIndex, type PlaceIndexEntry, type PlaceManifest,
 } from '@f-light/core/place';
 
 /**
@@ -23,8 +24,6 @@ export const PLACES_BASE_URL: string =
   (typeof base === 'string' ? base.trim() : undefined)
   ?? (import.meta.env.DEV ? 'places-dev' : '');
 
-const CACHE_NAME = 'f-light-places-v1';
-const CACHE_META_KEY = 'f-light:places-cache:v1';
 const BASIC_AIRPORTS_KEY = 'f-light:basic-airports:v1';
 const basicAirports = new Map<string, BasicAirportSpec>();
 
@@ -135,70 +134,25 @@ export async function loadPlaceCatalog(): Promise<ResolvedPlaceEntry[]> {
     ? fetchPlaceIndex(resolveUrlPath(PLACES_BASE_URL, drafts ? 'index.json?drafts' : 'index.json'), 'remote')
     : Promise.resolve<ResolvedPlaceEntry[]>([]);
   const [bundled, remote] = await Promise.all([bundledP, remoteP]);
-  return mergePlaceCatalog(bundled, remote, { allowUnshippable: import.meta.env.DEV });
+  // Those kept for offline are there without a connection too. Online, the server's newer version wins.
+  const kept = PLACES_BASE_URL && !import.meta.env.DEV ? storedPlaces.value.filter((p) => p.kept).map((p) => p.entry) : [];
+  return mergePlaceCatalog(bundled, [...kept, ...remote], { allowUnshippable: import.meta.env.DEV });
 }
 
-interface StoredCacheEntry extends CachedPlaceMeta {
-  urls: string[];
+/** Fetches a JSON file; undefined when there is none. */
+async function fetchPlaceJson<T>(url: string): Promise<T | undefined> {
+  const res = await placeFetch(url);
+  return res.ok ? (await res.json()) as T : undefined;
 }
 
-function readCacheMeta(): StoredCacheEntry[] {
-  try {
-    const raw = localStorage.getItem(CACHE_META_KEY);
-    return raw ? (JSON.parse(raw) as StoredCacheEntry[]) : [];
-  } catch {
-    return [];
-  }
-}
-
-function writeCacheMeta(entries: StoredCacheEntry[]): void {
-  try {
-    localStorage.setItem(CACHE_META_KEY, JSON.stringify(entries));
-  } catch {
-    /* ignore storage quota errors */
-  }
-}
-
-/** Records a remote place access and evicts oldest unpinned places beyond 300 MB. */
-async function touchRemoteCache(entry: ResolvedPlaceEntry, urls: string[]): Promise<void> {
-  if (entry.origin !== 'remote' || typeof caches === 'undefined') return;
-  const meta = readCacheMeta();
-  const now = Date.now();
-  const next = meta.filter((m) => m.slug !== entry.slug);
-  next.push({ slug: entry.slug, bytes: entry.bytes, lastUsed: now, urls });
-  const evict = new Set(selectCacheEvictions(next, PLACE_CACHE_BUDGET_BYTES));
-  if (evict.size) {
-    try {
-      const cache = await caches.open(CACHE_NAME);
-      for (const item of next) {
-        if (!evict.has(item.slug)) continue;
-        await Promise.all(item.urls.map((u) => cache.delete(u).catch(() => false)));
-      }
-    } catch {
-      /* ignore cache API errors */
-    }
-  }
-  writeCacheMeta(next.filter((m) => !evict.has(m.slug)));
-}
-
-/** Fetches a JSON resource, using Cache API for remote places in production. */
-async function fetchPlaceJson<T>(url: string, useCache: boolean): Promise<T | undefined> {
-  if (useCache && typeof caches !== 'undefined') {
-    try {
-      const cache = await caches.open(CACHE_NAME);
-      const hit = await cache.match(url);
-      if (hit?.ok) return (await hit.json()) as T;
-      const res = await fetch(url);
-      if (!res.ok) return undefined;
-      void cache.put(url, res.clone()).catch(() => {});
-      return (await res.json()) as T;
-    } catch {
-      /* fall through to plain fetch */
-    }
-  }
-  const res = await fetch(url);
-  if (!res.ok) return undefined;
-  return (await res.json()) as T;
+/** The place's photos, as local addresses: the graphics engine loads its own images, past the kept files. */
+async function localPhotos(map: FieldMap): Promise<FieldMap> {
+  if (!map.imagery) return map;
+  const imagery = await Promise.all(map.imagery.map(async (image) => {
+    const response = await placeFetch(image.file).catch(() => undefined);
+    return response?.ok ? { ...image, file: URL.createObjectURL(await response.blob()) } : image;
+  }));
+  return { ...map, imagery };
 }
 
 const loadedCache = new Map<string, Promise<FieldMap>>();
@@ -224,8 +178,9 @@ export function loadPlaceMap(entry: ResolvedPlaceEntry, fallback?: FieldMap): Pr
   let pending = loadedCache.get(key);
   if (!pending) {
     pending = (async () => {
-      const useCache = entry.origin === 'remote' && !import.meta.env.DEV;
-      const manifest = await fetchPlaceJson<PlaceManifest>(entry.manifestUrl, useCache);
+      const stored = entry.origin === 'remote' && !import.meta.env.DEV;
+      if (stored) await usePlace(entry).catch(reportAsyncError);
+      const manifest = await fetchPlaceJson<PlaceManifest>(entry.manifestUrl);
       if (!manifest) throw new Error(`Failed loading ${entry.manifestUrl}`);
       if (manifest.schema !== PLACE_SCHEMA) {
         throw new Error(`${manifest.id}: unsupported place schema ${manifest.schema}`);
@@ -237,7 +192,7 @@ export function loadPlaceMap(entry: ResolvedPlaceEntry, fallback?: FieldMap): Pr
       const data = async <T>(url: string | undefined): Promise<T | undefined> => {
         if (!url) return undefined;
         try {
-          const read = await fetchPlaceJson<T>(url, useCache);
+          const read = await fetchPlaceJson<T>(url);
           if (read !== undefined) return read;
           throw new Error(`Failed loading ${url}`);
         } catch (err) {
@@ -247,11 +202,8 @@ export function loadPlaceMap(entry: ResolvedPlaceEntry, fallback?: FieldMap): Pr
         }
       };
       const [buildings, water] = await Promise.all([data<BuildingRow[]>(buildingsUrl), data<WaterGrid>(waterUrl)]);
-      if (useCache) {
-        const urls = [entry.manifestUrl, buildingsUrl, waterUrl].filter((u): u is string => !!u);
-        touchRemoteCache(entry, urls).catch(reportAsyncError);
-      }
-      const built = fieldMapFromManifest(manifest, entry.basePath, { buildings, water });
+      const plain = fieldMapFromManifest(manifest, entry.basePath, { buildings, water });
+      const built = stored ? await localPhotos(plain) : plain;
       if (!fallback || fallback.id !== built.id) return built;
       // Preserve hand-crafted fields not yet in place.json (taxiways, aprons, anchors).
       const extraPaving = fallback.structures.filter((s) => s.kind === 'taxiway' || s.kind === 'apron');

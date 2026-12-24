@@ -18,6 +18,7 @@ import {
 import { isBuildingKind, withBuildings, type BuildingRow } from '@f-light/core/buildings';
 import { decodeTerrain } from '@f-light/core/terrain';
 import { reportMissing } from '../platform/errors';
+import { placeFetch } from '../platform/placeFiles';
 import type { Season, SceneryDetail } from '@f-light/core/settings';
 import { fadeWithDistance } from './distanceFade';
 import { detailGround } from './groundDetail';
@@ -286,7 +287,7 @@ export function loadTerrain(map: FieldMap): Promise<FieldMap> {
   let loaded = onTerrain.get(map.id);
   if (!loaded) {
     loaded = Promise.all([
-      fetch(map.terrainFile).then((r) => r.arrayBuffer()),
+      placeFetch(map.terrainFile).then((r) => r.arrayBuffer()),
       map.buildingsFile ? loadBuildings(map.buildingsFile) : [],
     ]).then(([terrain, buildings]) => withTerrain(withBuildings(map, buildings), decodeTerrain(terrain)));
     loaded.catch(() => onTerrain.delete(map.id)); // try again next time

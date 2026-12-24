@@ -88,7 +88,8 @@ test('reduced build omits optional content, rejects a corrupt response and reuse
   const cache = {
     match: async (key: string) => contents.get(key)?.clone(),
     put: async (key: string, response: Response) => { contents.set(key, response); },
-    delete: async (key: string) => contents.delete(key),
+    delete: async (key: string | Request) => contents.delete(typeof key === 'string' ? key : key.url.slice('http://game/'.length)),
+    keys: async () => [...contents.keys()].map((key) => new Request('http://game/' + key)),
   };
   Object.defineProperty(globalThis, 'caches', { configurable: true, value: { open: async () => cache } });
   t.after(() => { Reflect.deleteProperty(globalThis, 'caches'); });
@@ -120,4 +121,16 @@ test('reduced build omits optional content, rejects a corrupt response and reuse
   assert.equal(fresh.findTrack('town-karting')?.map, 'town');
   assert.equal((await fresh.mapScenery('town'))?.map, 'town');
   assert.equal(requests, 3);
+  // Removed, it is offered again; the map's scenery stays while the map is kept.
+  const [mine] = fresh.downloadedCourses();
+  assert.equal(mine.key, 'race:town-karting');
+  await fresh.removeCourse(mine, new Set(['town']));
+  assert.equal(fresh.findTrack('town-karting'), undefined);
+  assert.ok(fresh.optionalCourses.includes(mine));
+  assert.deepEqual([...contents.keys()], [payloadPath(delivery.files.find(f => f.key === 'scenery:town')!)]);
+  // A file this build no longer names is dropped at the next start.
+  contents.set('content/' + '0'.repeat(64) + '.json', new Response('{}'));
+  await (await import('../src/platform/courseContent.ts' + '?later') as typeof runtime).loadCourses('remote');
+  await new Promise((done) => setTimeout(done, 20));
+  assert.equal(contents.size, 1);
 });

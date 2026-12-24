@@ -14,6 +14,9 @@ export { raceAircraft } from '@f-light/core/race/catalog';
 type AnyFile = Delivery['files'][number];
 type File = CoursePayload & { bundled: boolean };
 export const optionalCourses = shallowReactive<File[]>([]);
+/** Every race of the catalogue, in this build or not. */
+let courseFiles: File[] = [];
+const CACHE = 'flight-content-v1';
 const layers = new Map<string, File>();
 const models = new Map<string, AnyFile>();
 const ready = new Map<string, MapObjects>();
@@ -36,7 +39,7 @@ async function decode(response: Response, file: AnyFile) {
 async function read(file: AnyFile, cachedOnly = false): Promise<unknown> {
   const path = payloadPath(file);
   if (file.bundled) return decode(await fetch(path), file);
-  const cache = await globalThis.caches?.open('flight-content-v1').catch(() => undefined);
+  const cache = await globalThis.caches?.open(CACHE).catch(() => undefined);
   const cached = await cache?.match(path);
   if (cached) {
     try { return await decode(cached, file); }
@@ -115,11 +118,41 @@ export async function loadCourses(base: string) {
     if (!('map' in file)) models.set(file.key.slice('asset:'.length), file);
     else if (file.key === 'scenery:' + file.map) layers.set(file.map, file);
   }
-  const courses = index.files.filter((f): f is File => f.key.startsWith('race:'));
+  const courses = courseFiles = index.files.filter((f): f is File => f.key.startsWith('race:'));
   const result = await Promise.allSettled(courses.map(file => installCourse(file, true)));
   result.forEach((row, i) => {
     if (row.status === 'fulfilled' && row.value) TRACKS.push(row.value);
     else if (remote && !courses[i].bundled) optionalCourses.push(courses[i]);
     else if (row.status === 'rejected') console.warn(row.reason);
   });
+  dropUnlisted(new Set(index.files.map(payloadPath))).catch(() => undefined); // only room is lost
+}
+
+/** Files of releases this build no longer names: no race can use them. */
+async function dropUnlisted(listed: ReadonlySet<string>) {
+  const cache = await globalThis.caches?.open(CACHE);
+  for (const request of await cache?.keys() ?? []) {
+    if (!listed.has(new URL(request.url).pathname.replace(/^.*\/(?=content\/)/, ''))) await cache.delete(request);
+  }
+}
+
+/** The races downloaded here, beyond those of the build. */
+export const downloadedCourses = () => courseFiles.filter((f) => !f.bundled && TRACKS.some((t) => 'race:' + t.id === f.key));
+
+/**
+ * Removes a downloaded race, with the models no other downloaded race uses and, unless another race or
+ * a kept place (keepMaps) needs it, its map's scenery. It can be downloaded again.
+ */
+export async function removeCourse(file: File, keepMaps: ReadonlySet<string>) {
+  const at = TRACKS.findIndex((t) => 'race:' + t.id === file.key);
+  if (at < 0) return;
+  TRACKS.splice(at, 1);
+  optionalCourses.push(file);
+  const rest = downloadedCourses();
+  const layerOf = (map: string) => { const layer = layers.get(map); return layer ? [layer] : []; };
+  const kept = [...rest, ...new Set([...keepMaps, ...rest.map((f) => f.map)])].flatMap((f) => (typeof f === 'string' ? layerOf(f) : [f]));
+  const needed = new Set(kept.flatMap((f) => [f, ...modelsOf(f).map((id) => models.get(id))]));
+  const going = [file, ...layerOf(file.map)].flatMap((f) => [f, ...modelsOf(f).map((id) => models.get(id))]);
+  const cache = await globalThis.caches?.open(CACHE);
+  for (const f of going) if (f && !f.bundled && !needed.has(f)) await cache?.delete(payloadPath(f));
 }

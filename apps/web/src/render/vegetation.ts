@@ -39,6 +39,7 @@ import type { Scene } from '@babylonjs/core/scene';
 import type { FloatArray } from '@babylonjs/core/types';
 import { heightAt, treeShown, type FieldMap, type FileTree, type Tree } from '@f-light/core/map';
 import { decodeTrees } from '@f-light/core/treeFile';
+import { placeFetch } from '../platform/placeFiles';
 import { TREE_KINDS, treeLook, treeRandom, treeShape, type TreeKind, type TreeSpecies } from '@f-light/core/trees';
 import type { Season, SceneryDetail } from '@f-light/core/settings';
 import { fadeWithDistance } from './distanceFade';
@@ -1005,7 +1006,7 @@ const treeFiles = new Map<string, Promise<FileTree[]>>();
 export function loadTreeFile(file: string): Promise<FileTree[]> {
   let trees = treeFiles.get(file);
   if (!trees) {
-    trees = fetch(file).then((r) => r.arrayBuffer()).then(decodeTrees);
+    trees = placeFetch(file).then((r) => r.arrayBuffer()).then(decodeTrees);
     trees.catch(() => treeFiles.delete(file)); // try again next time
     treeFiles.set(file, trees);
   }

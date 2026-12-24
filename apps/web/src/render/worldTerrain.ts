@@ -23,6 +23,7 @@ import type { SceneryDetail } from '@f-light/core/settings';
 import { GRASS, SEA, SEA_LEVEL, type WorldBaseTexture } from './groundMaterial';
 import { PLACES_BASE_URL, resolveUrlPath } from '../platform/places';
 import { photoChain } from './photoChain';
+import { placeFetch } from '../platform/placeFiles';
 import { fetchRemoteCached } from './worldFiles';
 import type { BuildQueue } from './buildQueue';
 
@@ -229,7 +230,7 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
   async function bundled(path: string) {
     const url = map?.bundledTiles?.get(path);
     if (!url) return;
-    const response = await fetch(url).catch(() => undefined);
+    const response = await placeFetch(url).catch(() => undefined);
     return response?.ok ? response : undefined;
   }
 

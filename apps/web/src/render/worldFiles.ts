@@ -5,6 +5,15 @@ import { tileRect, type TileKey } from '@f-light/core/worldTiles';
 import { PLACES_BASE_URL, resolveUrlPath } from '../platform/places';
 
 const TILE_CACHE = 'f-light-world-tiles-v1';
+/** Tiles kept at most, about 200 MB; past it the oldest go, KEEP staying. Counted once every CHECK new ones. */
+const MOST = 6000, KEEP = 4000, CHECK = 200;
+let added = 0;
+async function trimTiles(cache: Cache) {
+  const keys = await cache.keys();
+  if (keys.length > MOST) for (const key of keys.slice(0, keys.length - KEEP)) await cache.delete(key);
+}
+/** Drops the world's tiles kept from past flights. */
+export const clearTiles = () => caches.delete(TILE_CACHE);
 
 /** A file from the places server, kept in the browser's cache once fetched (not in development). */
 export async function fetchRemoteCached(url: string): Promise<Response | undefined> {
@@ -15,7 +24,7 @@ export async function fetchRemoteCached(url: string): Promise<Response | undefin
       const hit = await cache.match(url);
       if (hit?.ok) return hit;
       const res = await fetch(url);
-      if (res.ok) void cache.put(url, res.clone()).catch(() => {});
+      if (res.ok) void cache.put(url, res.clone()).then(() => (++added % CHECK ? undefined : trimTiles(cache))).catch(() => {});
       return res;
     } catch {
       /* fall through to plain fetch */
