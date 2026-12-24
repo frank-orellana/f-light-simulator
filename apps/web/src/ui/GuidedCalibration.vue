@@ -15,7 +15,7 @@ import {
 } from '@f-light/core/input';
 import type { GamepadPart } from '@f-light/core/controllers/gamepadParts';
 import { asFlown, CONTROLLER_TYPES, powerSpringsBack, readControllerFile, type ControllerProfile, type ControllerType } from '@f-light/core/profile';
-import { VIEWS } from '../render/scene';
+import { VIEWS } from '../render/views';
 import { t } from '../i18n';
 import { askWave } from './askWave';
 import { raw } from './live';

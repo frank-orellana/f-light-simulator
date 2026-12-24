@@ -137,7 +137,7 @@ export const en = {
     controlsNote: 'Airplanes only: the throttle lever, the rudder pedals, and the yoke or stick as you move them.',
     radioScreenNote: 'Ground view only: the screen of the radio in your hands, with an airplane’s telemetry along its bottom as EdgeTX shows it.',
     raceNote: 'In races only: the clock, lap, gate and lap times.',
-    homeArrowNote: 'Points to the start from the edge of the screen when it is out of sight. Not in the ground view.',
+    homeArrowNote: 'In free flight a pillar of light stands at the start, and an arrow at the edge of the screen points to it when it is out of sight. Not in the ground view.',
     bySwitch: (mode: string) => `${mode} (switch)`,
     switchCall: (mode: string) => `Flight mode switch: ${mode}`,
     fields: {
