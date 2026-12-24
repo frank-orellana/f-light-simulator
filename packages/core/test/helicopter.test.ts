@@ -274,3 +274,15 @@ test('a cold start waits for the throttle hold; in the air there is none', () =>
   up.startCold();
   assert.equal(up.state.rotor!.rpm, SPORT_450.governed);
 });
+
+test('with assists the full-size rotor never sinks to its warning, however high the collective', () => {
+  for (const assist of ['easy', 'trainer', 'sport'] as const) for (const throttle of [0.65, 0.8, 1]) {
+    const h = new Helicopter(PISTON_TRAINER);
+    h.assist = assist;
+    h.reset([0, 0, 0]);
+    let least = Infinity;
+    run(h, { throttle }, 40, () => { least = Math.min(least, h.state.rotor!.rpm); });
+    assert.ok(least > PISTON_TRAINER.warn.low + 0.03, `${assist}, collective ${throttle}: ${least}`);
+    assert.ok(h.state.position[1] > 30, `and it climbs: ${h.state.position[1]} m`);
+  }
+});

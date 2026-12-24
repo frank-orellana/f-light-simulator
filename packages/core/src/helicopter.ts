@@ -722,11 +722,12 @@ export class Helicopter implements FlightModel {
       }
     }
     // Rotor protection, a power limiter: the collective's top comes down while the rotors ask
-    // for more torque than the engine has (3 % kept for the governor), or the rotor droops past
-    // 3 %, and goes back up when they stop (ESTIMATE: the gains).
-    const load = this.loads.torque + this.tailLoads.torque * spec.tail.gear;
+    // for more torque than the engine has, or the rotor droops past 3 %, and goes back up when
+    // they stop (ESTIMATE: the gains).
+    // The gearbox's own friction counts: left out, the rotor sank slowly below its horn's speed.
+    const load = this.loads.torque + this.tailLoads.torque * spec.tail.gear + FRICTION * spec.rotor.inertia * this.omega;
     const max = this.maxDrive();
-    const excess = max > 1e-6 ? load / max - 0.97 : (load > 0 ? 1 : 0);
+    const excess = max > 1e-6 ? load / max - 1 : (load > 0 ? 1 : 0);
     const droop = Math.max(0, spec.governed - this.omega / this.omega100 - 0.03);
     const cut = Math.max(-5, Math.min(30, 150 * excess + 60 * droop)) * DEG;
     if (mode.protect) this.pitchCut = Math.max(0, Math.min(high - low, this.pitchCut + cut * dt));
