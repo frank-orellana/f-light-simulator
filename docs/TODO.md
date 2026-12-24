@@ -4,7 +4,7 @@
 
 **To test:** [docs/todo/to-test/](todo/to-test/README.md): test steps for work not yet tried in a browser or on a device, one file per pull request.
 
-**Frank:** [P5 accounts and deployment checklist](todo/accounts.md#p5-setup-for-frank) · [LLC and launch decisions](todo/accounts.md#account-owner-and-llc)
+**Frank:** [everything that waits for you](todo/FRANK.md), in one list: tests, decisions, accounts.
 
 Features still to build, one file per area: open only the file for your task. Design notes for several of
 them are in ARCHITECTURE.md ("Seams for later features"). Ideas marked *(maybe)* may never be
@@ -44,4 +44,4 @@ Not finished once done: write the date of the last time.
   Start (10 to 20 minutes), then `pnpm bench --results`; write them in PERFORMANCE.md, Measured so
   far. Last: 2026-12-15 (not the Quest 3).
 - **Read the telemetry:** `pnpm stats`, weekly, for new errors and slow devices; `--remote` once
-  players are on production. Last: 2026-12-15 (local).
+  players are on production. Last: 2026-12-24 (local).
