@@ -1,224 +1,224 @@
 {
  "low": {
   "chase": {
-   "draws": 70,
-   "maxDraws": 70,
-   "triangles": 85.9,
+   "draws": 68,
+   "maxDraws": 68,
+   "triangles": 81.9,
    "shadowDraws": 0,
    "textures": 129.9,
-   "buffers": 2644
+   "buffers": 2715
   },
   "ground": {
-   "draws": 59,
-   "maxDraws": 121,
-   "triangles": 97.3,
+   "draws": 57,
+   "maxDraws": 117,
+   "triangles": 93.3,
    "shadowDraws": 0,
    "textures": 129.9,
-   "buffers": 2644
+   "buffers": 2715
   },
   "cockpit": {
-   "draws": 98,
-   "maxDraws": 98,
-   "triangles": 105.2,
+   "draws": 96,
+   "maxDraws": 96,
+   "triangles": 101.2,
    "shadowDraws": 0,
    "textures": 129.9,
-   "buffers": 2644
+   "buffers": 2715
   },
   "houses": {
-   "draws": 44,
-   "maxDraws": 44,
-   "triangles": 121.6,
+   "draws": 42,
+   "maxDraws": 42,
+   "triangles": 117.5,
    "shadowDraws": 0,
    "textures": 129.9,
-   "buffers": 2644
+   "buffers": 2715
   },
   "housesInWoods": {
-   "draws": 56,
-   "maxDraws": 56,
-   "triangles": 146.4,
+   "draws": 54,
+   "maxDraws": 54,
+   "triangles": 142.3,
    "shadowDraws": 0,
    "textures": 129.9,
-   "buffers": 2644
+   "buffers": 2715
   },
   "sunBehind": {
-   "draws": 41,
-   "maxDraws": 41,
-   "triangles": 95.3,
+   "draws": 39,
+   "maxDraws": 39,
+   "triangles": 91.3,
    "shadowDraws": 0,
    "textures": 129.9,
-   "buffers": 2644
+   "buffers": 2715
   },
   "woods": {
-   "draws": 87,
-   "maxDraws": 87,
-   "triangles": 143.4,
+   "draws": 85,
+   "maxDraws": 85,
+   "triangles": 139.4,
    "shadowDraws": 0,
    "textures": 129.9,
-   "buffers": 2644
+   "buffers": 2715
   },
   "overview": {
-   "draws": 102,
-   "maxDraws": 102,
-   "triangles": 157.6,
+   "draws": 100,
+   "maxDraws": 100,
+   "triangles": 153.6,
    "shadowDraws": 0,
    "textures": 129.9,
-   "buffers": 2644
+   "buffers": 2715
   },
   "flight": {
-   "draws": 46,
-   "maxDraws": 73,
-   "triangles": 97.4,
+   "draws": 44,
+   "maxDraws": 71,
+   "triangles": 93.4,
    "shadowDraws": 0,
    "textures": 129.9,
-   "buffers": 2644
+   "buffers": 2715
   }
  },
  "medium": {
   "chase": {
-   "draws": 105,
-   "maxDraws": 105,
-   "triangles": 126.5,
+   "draws": 103,
+   "maxDraws": 103,
+   "triangles": 122.4,
    "shadowDraws": 0,
    "textures": 147.8,
-   "buffers": 2814
+   "buffers": 2885
   },
   "ground": {
-   "draws": 161,
-   "maxDraws": 161,
-   "triangles": 220.4,
+   "draws": 157,
+   "maxDraws": 157,
+   "triangles": 212.3,
    "shadowDraws": 0,
    "textures": 147.8,
-   "buffers": 2846
+   "buffers": 2917
   },
   "cockpit": {
-   "draws": 135,
-   "maxDraws": 135,
-   "triangles": 149.4,
+   "draws": 133,
+   "maxDraws": 133,
+   "triangles": 145.3,
    "shadowDraws": 0,
    "textures": 147.8,
-   "buffers": 2846
+   "buffers": 2917
   },
   "houses": {
-   "draws": 86,
-   "maxDraws": 86,
-   "triangles": 161.4,
+   "draws": 84,
+   "maxDraws": 84,
+   "triangles": 157.3,
    "shadowDraws": 0,
    "textures": 147.8,
-   "buffers": 2882
+   "buffers": 2953
   },
   "housesInWoods": {
-   "draws": 134,
-   "maxDraws": 134,
-   "triangles": 281.9,
+   "draws": 132,
+   "maxDraws": 132,
+   "triangles": 277.9,
    "shadowDraws": 0,
    "textures": 147.8,
-   "buffers": 3066
+   "buffers": 3137
   },
   "sunBehind": {
-   "draws": 102,
-   "maxDraws": 102,
-   "triangles": 205.3,
+   "draws": 100,
+   "maxDraws": 100,
+   "triangles": 201.3,
    "shadowDraws": 0,
    "textures": 147.8,
-   "buffers": 3082
+   "buffers": 3153
   },
   "woods": {
-   "draws": 159,
-   "maxDraws": 159,
-   "triangles": 390.8,
+   "draws": 157,
+   "maxDraws": 157,
+   "triangles": 386.7,
    "shadowDraws": 0,
    "textures": 147.8,
-   "buffers": 2998
+   "buffers": 3069
   },
   "overview": {
-   "draws": 137,
-   "maxDraws": 137,
-   "triangles": 190.5,
+   "draws": 135,
+   "maxDraws": 135,
+   "triangles": 186.4,
    "shadowDraws": 0,
    "textures": 147.8,
-   "buffers": 3258
+   "buffers": 3329
   },
   "flight": {
-   "draws": 108,
-   "maxDraws": 124,
-   "triangles": 224.9,
+   "draws": 106,
+   "maxDraws": 122,
+   "triangles": 220.9,
    "shadowDraws": 0,
    "textures": 147.8,
-   "buffers": 3214
+   "buffers": 3285
   }
  },
  "high": {
   "chase": {
-   "draws": 107,
-   "maxDraws": 107,
-   "triangles": 153.8,
+   "draws": 105,
+   "maxDraws": 105,
+   "triangles": 149.8,
    "shadowDraws": 0,
    "textures": 280.4,
-   "buffers": 4962
+   "buffers": 5033
   },
   "ground": {
-   "draws": 166,
-   "maxDraws": 166,
-   "triangles": 264.5,
-   "shadowDraws": 0,
-   "textures": 280.4,
-   "buffers": 4962
-  },
-  "cockpit": {
-   "draws": 140,
-   "maxDraws": 140,
-   "triangles": 179.6,
-   "shadowDraws": 0,
-   "textures": 280.4,
-   "buffers": 4962
-  },
-  "houses": {
-   "draws": 113,
-   "maxDraws": 113,
-   "triangles": 216.3,
-   "shadowDraws": 0,
-   "textures": 280.4,
-   "buffers": 4818
-  },
-  "housesInWoods": {
    "draws": 162,
    "maxDraws": 162,
-   "triangles": 343.7,
+   "triangles": 256.4,
    "shadowDraws": 0,
    "textures": 280.4,
-   "buffers": 5196
+   "buffers": 5033
+  },
+  "cockpit": {
+   "draws": 138,
+   "maxDraws": 138,
+   "triangles": 175.5,
+   "shadowDraws": 0,
+   "textures": 280.4,
+   "buffers": 5033
+  },
+  "houses": {
+   "draws": 111,
+   "maxDraws": 111,
+   "triangles": 212.3,
+   "shadowDraws": 0,
+   "textures": 280.4,
+   "buffers": 4889
+  },
+  "housesInWoods": {
+   "draws": 160,
+   "maxDraws": 160,
+   "triangles": 339.6,
+   "shadowDraws": 0,
+   "textures": 280.4,
+   "buffers": 5267
   },
   "sunBehind": {
-   "draws": 131,
-   "maxDraws": 131,
-   "triangles": 257.3,
+   "draws": 129,
+   "maxDraws": 129,
+   "triangles": 253.2,
    "shadowDraws": 0,
    "textures": 280.4,
-   "buffers": 5268
+   "buffers": 5339
   },
   "woods": {
-   "draws": 226,
-   "maxDraws": 226,
-   "triangles": 505.4,
+   "draws": 224,
+   "maxDraws": 224,
+   "triangles": 501.4,
    "shadowDraws": 0,
    "textures": 280.4,
-   "buffers": 5262
+   "buffers": 5333
   },
   "overview": {
-   "draws": 154,
-   "maxDraws": 154,
-   "triangles": 243.4,
+   "draws": 152,
+   "maxDraws": 152,
+   "triangles": 239.4,
    "shadowDraws": 0,
    "textures": 280.4,
-   "buffers": 5712
+   "buffers": 5783
   },
   "flight": {
-   "draws": 133,
-   "maxDraws": 620,
-   "triangles": 278.2,
+   "draws": 131,
+   "maxDraws": 616,
+   "triangles": 274.2,
    "shadowDraws": 35,
    "textures": 280.4,
-   "buffers": 5412
+   "buffers": 5477
   }
  }
 }
