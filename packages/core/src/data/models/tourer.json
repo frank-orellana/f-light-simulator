@@ -39,7 +39,7 @@
     { "id": "tailPlain", "shape": "loft", "sections": [{ "z": -1.01, "y": 1.4175, "width": 1.1, "height": 1.655, "round": 0 }, { "z": -1.75, "y": 1.35, "width": 0.98, "height": 1.32, "round": 0 }, { "z": -3.2, "y": 1.39, "width": 0.58, "height": 0.84, "round": 0 }, { "z": -5.45, "y": 1.445, "width": 0.2, "height": 0.35, "round": 0 }], "material": "white", "detail": "low" },
     { "id": "stripe", "shape": "loft", "sections": [{ "z": 2.2, "y": 1.24, "width": 1.05, "height": 0.14, "round": 0.1 }, { "z": 1.45, "y": 1.247, "width": 1.09, "height": 0.154, "round": 0.1 }, { "z": 1.05, "y": 1.25, "width": 1.112, "height": 0.16, "round": 0.1 }, { "z": -1.01, "y": 1.28, "width": 1.112, "height": 0.14, "round": 0.1 }, { "z": -1.75, "y": 1.33, "width": 0.992, "height": 0.12, "round": 0.1 }, { "z": -3.2, "y": 1.405, "width": 0.594, "height": 0.11, "round": 0.1 }, { "z": -5.2, "y": 1.46, "width": 0.25, "height": 0.06, "round": 0.1 }], "material": "trim", "detail": "high" },
     { "id": "stripePlain", "shape": "loft", "sections": [{ "z": 2.2, "y": 1.24, "width": 1.05, "height": 0.14, "round": 0 }, { "z": 1.45, "y": 1.247, "width": 1.09, "height": 0.154, "round": 0 }, { "z": 1.05, "y": 1.25, "width": 1.112, "height": 0.16, "round": 0 }, { "z": -1.01, "y": 1.28, "width": 1.112, "height": 0.14, "round": 0 }, { "z": -1.75, "y": 1.33, "width": 0.992, "height": 0.12, "round": 0 }, { "z": -3.2, "y": 1.405, "width": 0.594, "height": 0.11, "round": 0 }, { "z": -5.2, "y": 1.46, "width": 0.25, "height": 0.06, "round": 0 }], "material": "trim", "detail": "low" },
-    { "id": "windscreen", "shape": "loft", "sections": [{ "z": 1.04, "y": 1.846, "width": 1.02, "height": 0.312, "round": 0.5 }, { "z": 0.5, "y": 1.966, "width": 1.112, "height": 0.552, "round": 0.3 }], "material": "glass", "seen": "outside", "detail": "high" },
+    { "id": "windscreen", "shape": "loft", "sections": [{ "z": 1.04, "y": 1.846, "width": 1.02, "height": 0.312, "round": 0.5 }, { "z": 0.5, "y": 1.966, "width": 1.085, "height": 0.552, "round": 0.3 }], "material": "glass", "seen": "outside", "detail": "high" },
     { "id": "windscreenPlain", "shape": "loft", "sections": [{ "z": 1.04, "y": 1.846, "width": 1.02, "height": 0.312, "round": 0 }, { "z": 0.5, "y": 1.966, "width": 1.112, "height": 0.552, "round": 0 }], "material": "glass", "seen": "outside", "detail": "low" },
     { "id": "doorWindow", "shape": "plate", "at": [0.551, 1.29, 0], "heading": -1.5708, "outline": [[0.42, 0.22], [0.42, 0.78], [-0.32, 0.78], [-0.32, 0.22]], "thickness": 0.012, "material": "glass", "mirror": "x", "seen": "outside", "detail": "high" },
     { "id": "rearWindow", "shape": "plate", "at": [0.551, 1.29, 0], "heading": -1.5708, "outline": [[-0.4, 0.22], [-0.4, 0.78], [-0.82, 0.78], [-0.98, 0.3], [-0.98, 0.22]], "thickness": 0.012, "material": "glass", "mirror": "x", "seen": "outside", "detail": "high" },
@@ -162,6 +162,13 @@
       ] },
       { "id": "bench", "shape": "box", "at": [0, -0.537, -0.365], "size": [1.02, 0.12, 0.24], "bevel": 0.035, "material": "leather" },
       { "id": "benchBack", "shape": "box", "at": [0.255, -0.317, -0.445], "size": [0.5, 0.42, 0.08], "bevel": 0.03, "material": "leather", "mirror": "x" }
-    ] }
+    ] },
+    { "id": "doorHandle", "shape": "box", "at": [0.562, 1.35, -0.24], "size": [0.02, 0.028, 0.13], "bevel": 0.008, "material": "steel", "mirror": "x", "seen": "outside", "detail": "high" },
+    { "id": "hinge", "shape": "box", "at": [0.553, 1, 0.462], "size": [0.018, 0.07, 0.03], "material": "white", "repeat": { "count": 2, "step": [0, 0.34, 0] }, "mirror": "x", "seen": "outside", "detail": "high" },
+    { "id": "fuelCap", "shape": "cylinder", "at": [1.5, 2.706, 0.2], "pitch": 0.02, "roll": -0.2, "radius": 0.055, "height": 0.022, "sides": 16, "material": "steel", "mirror": "x", "detail": "high" },
+    { "id": "pitot", "shape": "tube", "radius": 0.011, "path": [[-3.1, 2.881, 0.17], [-3.1, 2.761, 0.22], [-3.1, 2.761, 0.48]], "material": "steel", "detail": "high" },
+    { "id": "landingLight", "shape": "cylinder", "at": [-0.24, 1.13, 2.87], "pitch": -1.5708, "radius": 0.075, "height": 0.09, "sides": 18, "material": "steel", "detail": "high" },
+    { "id": "landingLens", "shape": "cylinder", "at": [-0.24, 1.13, 2.918], "pitch": -1.5708, "radius": 0.062, "height": 0.012, "sides": 18, "material": "pale", "detail": "high" },
+    { "id": "finAntenna", "shape": "tube", "radius": 0.007, "path": [[0, 2.8, -4.96], [0.2, 2.9, -5.16], [0.42, 2.92, -5.42]], "material": "steel", "mirror": "x", "detail": "high" }
   ]
 }

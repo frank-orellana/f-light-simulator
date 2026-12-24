@@ -333,6 +333,8 @@ place them, and save. Other formats (OBJ, FBX, `.gltf` with files beside it) go 
 - **Not reshaped inside**: "make the tube thicker" needs our own parts. A mesh in one piece must be
   cut first, in Blender for now. Pieces can be replaced by our own shapes one at a time.
 - **Low detail** is the same shape unless parts say otherwise (`detail`): give it plain stand-ins.
+- **No rounder Ultra level**: tried on the Tourer (2026-12-24), twice the sides on every round shape could not be
+  told apart in chase or from the cockpit, and its file grew 76%. Add real parts in `high` instead.
 - **Refused, saying why:** over 50,000 triangles, a picture over 1 MB, compressed files (Draco,
   meshopt), CC BY without a title, author and page. Bones and animation are left out.
 - **Files:** the outside file as it came in `apps/tools/asset-pipeline/models/imported/<id>.glb`
