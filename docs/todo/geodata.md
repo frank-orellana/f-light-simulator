@@ -94,8 +94,9 @@ is not built yet is greyed out with "Later" in the UI:
         - [ ] Frank: a lawyer looks at it with the LLC's terms of use. Those and store protection (Steam)
           must not restrict these tiles (ODbL 4.7).
         - [ ] Flying over Boston, the Blackview (Low) stops for 0.5 to 0.95 s about three times, at the same
-          places, its script idle. Not the buildings, their windows or the city's sharp ground. Next: Chrome's
-          own trace of its graphics thread (PERFORMANCE.md, OpenStreetMap buildings).
+          places, its script idle. Not the buildings, their windows or the city's sharp ground; most likely
+          the ground's photo tiles arriving. Next: send them compressed (KTX2) or with their mipmaps
+          ready, one at a time, and measure again (PERFORMANCE.md, OpenStreetMap buildings).
       - [ ] Release Boston's own 3D model (`tiles/city`, 28 MB for 30 tiles) to players too.
       - [ ] Host the airport search index.
       - [ ] Sync status could then also compare against the remote prod R2 `index.json`.

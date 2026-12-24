@@ -447,6 +447,9 @@ before with the wall shader off.
 - The Blackview's flight stops for 0.5 to 0.95 s about three times, at the same places in every build,
   while the page's script is idle: that holds its frame rate down, not triangles or windows. Painting the
   city's sharp ground (`paintSharp`) is not the cause: without it, or at half its size, they stayed.
+  Chrome's trace has its graphics thread waiting 230 to 450 ms in the game's own drawing commands. In one
+  logged run 4 of 5 stops over 170 ms came within 3 frames of a 512 px ground photo and its mipmaps being
+  sent (22 such frames in 624): the likely cause, not yet proven by a build without it.
 
 ### Boston's own 3D model (24 December 2026)
 
