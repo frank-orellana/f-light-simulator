@@ -239,7 +239,7 @@ export function createModelView(canvas: HTMLCanvasElement, events: ModelViewEven
 
   scene.onPointerObservable.add((info) => {
     if (info.type !== PointerEventTypes.POINTERTAP || info.event.button !== 0 || gizmos.isHovered || dragging) return;
-    const hit = scene.pick(scene.pointerX, scene.pointerY, (m) => typeof m.metadata === 'string');
+    const hit = scene.pick(scene.pointerX, scene.pointerY, (m) => m.isPickable && typeof m.metadata === 'string');
     events.pick(hit?.pickedMesh ? hit.pickedMesh.metadata as string : null);
   });
   let zoom = 0;
