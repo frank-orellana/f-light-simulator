@@ -1,8 +1,8 @@
 # Controller database
 
 > **For agents.** The known-controller database. Types and checks: core `controllers/db.ts`; the
-> tool: `apps/tools/controller`. Record shapes: "Records"; adding or checking a controller: "The
-> manager (`apps/tools/controller`)" and "Seed"; into the game: "Shipping" (`pnpm
+> tool: `apps/tools/game-controllers`. Record shapes: "Records"; adding or checking a controller: "The
+> manager (`apps/tools/game-controllers`)" and "Seed"; into the game: "Shipping" (`pnpm
 > controllers:export`); "At runtime". Open work: todo/controllers.md.
 
 What the game knows about real controllers: their inputs by the maker's names, how each
@@ -109,9 +109,9 @@ Why only names (looked at on 2026-12-16):
   CC BY 3.0; gamepad-node (ISC) is a Node library on native SDL that adds EmulationStation
   configs, not something a web page can use.
 
-## The manager (`apps/tools/controller`)
+## The manager (`apps/tools/game-controllers`)
 
-A dev app of its own, like the track builder: `pnpm --filter controller dev` while the local
+A dev app of its own, like the track builder: `pnpm --filter game-controllers dev` while the local
 server runs (`pnpm dev`, or `pnpm --filter @f-light/server dev`), then open
 `http://localhost:5181`. It is on the LAN too (`--host`), for a phone or the Quest. It reads and
 writes the database through `/api`, which Vite passes to the local server, and shares the
@@ -272,7 +272,7 @@ so each press restarted a lesson step. The manager's database keeps the old acti
 its **Looked-up data** is loaded.
 
 **The remotes' drawing.** A hand remote's page draws it as the lessons do, from above and from
-its inner side, each part labelled with its input's actions (`apps/tools/controller/src/remoteSvg.ts`,
+its inner side, each part labelled with its input's actions (`apps/tools/game-controllers/src/remoteSvg.ts`,
 shapes from `apps/web/src/render/xrRemotesDrawing.ts`). In the VR check a sheet of both remotes
 shows what each part does in the game's VR, from this database's layouts (Mode 2, power on the
 left trigger as in the game) and the game's own uses (the triggers choose in menus, a grip held
@@ -280,7 +280,7 @@ moves a board), lit while pressed (`remotesSheet.ts`). A controller's **Looked-u
 loads the seed for that controller only, with the same rule as the whole load.
 
 **The VR check** (the manager): open the manager in the Quest browser and press **Check in VR**
-under **Quest remotes in VR**. It enters immersive VR over a plain floor (`apps/tools/controller/src/
+under **Quest remotes in VR**. It enters immersive VR over a plain floor (`apps/tools/game-controllers/src/
 vrCheck.ts`). A board under the view (`apps/web/src/render/xrBoard.ts`) lists each remote's
 raw channels with the name the database expects there, lit while moved; above it, the
 "what each part does" sheet lights each part while it is pressed. Move every stick,

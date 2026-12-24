@@ -178,7 +178,7 @@ async function game(browser: Browser) {
 async function controllers(browser: Browser) {
   // Beside the game's server in one process, scoped styles of shared components can be missing in
   // its pictures (Vite's Vue plugin shares its cache); what renders is the same.
-  const server = await devServer(join(root, '../tools/controller'));
+  const server = await devServer(join(root, '../tools/game-controllers'));
   try {
     const page = await open(browser, server.url);
     await page.route('**/v1/controllers', (route) => route.fulfill({ json: SEED_DB }));

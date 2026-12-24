@@ -1,5 +1,5 @@
 {
-  "name": "controller",
+  "name": "game-controllers",
   "private": true,
   "type": "module",
   "description": "Controller manager for f-light simulator: browses, edits, captures and ships the controller database on the server (docs/CONTROLLER_DB.md). A dev tool, like the track builder.",

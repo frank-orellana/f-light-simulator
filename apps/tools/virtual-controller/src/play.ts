@@ -217,7 +217,7 @@ const servers = new Map<App, Awaited<ReturnType<typeof devServer>>>();
 const failed: string[] = [];
 try {
   for (const app of new Set(runs.map((r) => r.app))) {
-    if (app !== 'blank') servers.set(app, await devServer(fileURLToPath(new URL(app === 'game' ? '../../../web' : '../../controller', import.meta.url))));
+    if (app !== 'blank') servers.set(app, await devServer(fileURLToPath(new URL(app === 'game' ? '../../../web' : '../../game-controllers', import.meta.url))));
   }
   for (const browserName of Object.keys(BROWSERS) as BrowserName[]) {
     if (args.browser && args.browser !== browserName) continue;

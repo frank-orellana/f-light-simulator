@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The controller manager (docs/CONTROLLER_DB.md), its own dev app (pnpm --filter controller
+// The controller manager (docs/CONTROLLER_DB.md), its own dev app (pnpm --filter game-controllers
 // dev). Lists the known controllers and the connected ones, and opens a model's page, the
 // capture flow, the controllers players connected, the known issues and the VR check.
 import { computed, onBeforeUnmount, onMounted, provide, reactive, ref, watch } from 'vue';

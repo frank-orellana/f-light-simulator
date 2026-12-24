@@ -36,7 +36,7 @@ if something is missing and will be wanted again, add an option here rather than
 | Compare with what any copy measured before, by commit | `pnpm bench --history --device s21` (PERFORMANCE.md, "Where results are kept") |
 | See which benchmark servers run, and what commit they serve | `pnpm bench --servers` |
 | See what players and testers get: frame rates, aircraft loading, errors, controllers | `pnpm stats`; `--remote` for production |
-| Open owner reports | `pnpm --filter controller dev` → Telemetry. Leave the token blank for local dev writes. For a remote API use HTTPS and the server's admin token. The token stays in the tab's form until you leave the report page. |
+| Open owner reports | `pnpm --filter game-controllers dev` → Telemetry. Leave the token blank for local dev writes. For a remote API use HTTPS and the server's admin token. The token stays in the tab's form until you leave the report page. |
 | Copy the production database here | `pnpm db:pull` (`--local`: the local `wrangler dev` one) |
 | Test controllers with one the computer really sees, unplugged too | `pnpm virtual-controller`, with the Pico plugged in (Virtual controller, below) |
 | Ship the controller database | `pnpm controllers:export` (CONTROLLER_DB.md) |
@@ -46,7 +46,7 @@ if something is missing and will be wanted again, add an option here rather than
 | Rebuild the props' models from their model files | `pnpm models --files` (no Blender; the model editor does it when it saves) |
 | Build a real place, terrain or world tiles | `pnpm --filter geodata build-place <ICAO>` and others (TERRAIN.md) |
 | See and change the models placed on maps | `pnpm --filter race-track-builder dev`, then "Models" (MODELS.md, The editor) |
-| Edit race tracks, or controllers | `pnpm --filter race-track-builder dev`, `pnpm --filter controller dev` |
+| Edit race tracks, or controllers | `pnpm --filter race-track-builder dev`, `pnpm --filter game-controllers dev` |
 | Open the developer dashboard (manage dev, preview, tools, health, scripts and other local repos) | `pnpm console` (web-dev-dashboard reads `dev-dashboard.json`) |
 
 ## Browser preview

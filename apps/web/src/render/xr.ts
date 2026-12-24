@@ -1,6 +1,6 @@
 // The VR test (TODO.md, Platforms: "Quest 3 immersive VR"; docs/CONTROLLER_DB.md, "Quest 3
 // remotes"): immersive VR from the current camera. The game's VR test (dev only, ?xr=1) flies
-// with the remotes; the controller manager's VR check (apps/tools/controller) shows a board of the
+// with the remotes; the controller manager's VR check (apps/tools/game-controllers) shows a board of the
 // remotes' raw channels, to check them against the xr-standard mapping, and records them.
 // Needs a secure page: https, or localhost through `adb reverse`.
 import { WebXRDefaultExperience } from '@babylonjs/core/XR/webXRDefaultExperience';

@@ -1,7 +1,7 @@
 // The Quest's hand remotes drawn as the player knows them (after Frank's reference drawing,
 // 2026-12-21): each seen from above (stick, face buttons, Menu, thumb rest) and from its inner
 // side (trigger, grip). The lesson card in VR (xrPanels.ts) lights what a step asks for, with
-// an arrow moving the way to push; the controller manager (apps/tools/controller) draws the
+// an arrow moving the way to push; the controller manager (apps/tools/game-controllers) draws the
 // same shapes with what each input does. One set of shapes for both (docs/TRAINING.md,
 // "Your controller").
 import type { VrRemoteCue } from './xrPanels';

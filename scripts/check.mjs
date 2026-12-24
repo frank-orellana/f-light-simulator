@@ -15,7 +15,7 @@ const root = fileURLToPath(new URL('..', import.meta.url));
 const full = process.argv.includes('--full');
 
 // The other projects' build only checks types; the web app's also builds. Each has unit tests.
-const PROJECTS = ['@f-light/core', '@f-light/server', 'asset-pipeline', 'race-track-builder', 'controller', 'geodata'];
+const PROJECTS = ['@f-light/core', '@f-light/server', 'asset-pipeline', 'race-track-builder', 'game-controllers', 'geodata'];
 const STEPS = [
   ['lint', 'pnpm lint'],
   ['types: web', 'pnpm --filter @f-light/web exec vue-tsc --noEmit'],

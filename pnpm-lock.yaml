@@ -82,7 +82,7 @@ importers:
         specifier: ^6.0.3
         version: 6.0.3
 
-  apps/tools/controller:
+  apps/tools/game-controllers:
     dependencies:
       '@babylonjs/core':
         specifier: ^9.40.0
