@@ -486,7 +486,7 @@ const copyOptions = computed(() => [
         <div class="say">
           <h1>{{ title }}</h1>
           <p>{{ text }}</p>
-          <p v-if="usual" class="usual">{{ usual }}</p>
+          <p v-if="usual" class="usual" :class="{ over: got }">{{ usual }}</p>
           <div v-if="alts.length" class="alts" role="group" :aria-label="t.guided.otherWays">
             <button
               v-for="(a, i) in alts" :key="a" :class="{ on: alt === a }" :aria-pressed="alt === a"
@@ -692,7 +692,7 @@ p { margin: 0; color: #c2d0dc; max-width: 560px; }
   .stage { grid-column: 2; grid-row: 1 / 3; }
   h1 { font-size: 24px; }
   .art { --pad: min(30cqw, 30cqh, 120px); --art: 24cqh; }
-  .note { display: none; }
+  .note, .usual.over { display: none; } /* once found, what was found needs the room */
 }
 @container (orientation: portrait) and (max-width: 420px) {
   .gc { font-size: 14px; }
