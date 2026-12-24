@@ -22,6 +22,7 @@ import {
 import { cityZones } from '@f-light/core/cityModels';
 import type { SceneryDetail } from '@f-light/core/settings';
 import { GRASS, SEA, SEA_LEVEL, type WorldBaseTexture } from './groundMaterial';
+import { photoTexture, samePhoto } from './photoTexture';
 import { PLACES_BASE_URL, remoteTileUrl } from '../platform/places';
 import { photoChain } from './photoChain';
 import { placeFetch } from '../platform/placeFiles';
@@ -194,22 +195,6 @@ function loadImageElement(url: string): Promise<HTMLImageElement> {
   });
 }
 
-/** A photo as a texture, once loaded; rejected, and freed, if it cannot be. */
-function loadTexture(scene: Scene, url: string): Promise<Texture> {
-  return new Promise((resolve, reject) => {
-    let tex: Texture | undefined;
-    // Later, not inside the constructor, where tex is not yet set.
-    const done = (ok: boolean) => queueMicrotask(() => {
-      if (ok) return resolve(tex!);
-      tex?.dispose();
-      reject(new Error('image decode failed'));
-    });
-    tex = new Texture(url, scene, false, true, Texture.TRILINEAR_SAMPLINGMODE, () => done(true), () => done(false));
-    tex.wrapU = tex.wrapV = Texture.CLAMP_ADDRESSMODE;
-    tex.anisotropicFilteringLevel = 8;
-  });
-}
-
 export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOrigin?: (covered: boolean) => void) {
   const material = new StandardMaterial('worldGround', scene);
   material.diffuseColor = Color3.White(); // the vertices' colours
@@ -327,7 +312,7 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
     if (dz === 0) {
       mat.diffuseTexture = found.texture;
     } else {
-      const cloned = found.texture.clone();
+      const cloned = samePhoto(found.texture);
       const scale = 1 / (1 << dz);
       const dx = entry.tile.x - (found.tile.x << dz);
       const dy = entry.tile.y - (found.tile.y << dz);
@@ -441,7 +426,7 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
           // ground's canvas (overlapsBase), and as a texture for one drawn on its own mesh.
           // A tile wholly inside the local grid is only painted: no GPU copy.
           const img = overlapsBase ? await loadImageElement(objectUrl) : undefined;
-          const tex = insideLocal(r) ? undefined : await loadTexture(scene, objectUrl);
+          const tex = insideLocal(r) ? undefined : await photoTexture(scene, blob);
           if (map !== forMap || imagery.get(name) !== entry) {
             tex?.dispose();
             URL.revokeObjectURL(objectUrl);

@@ -448,12 +448,30 @@ before with the wall shader off.
 - The kPad's longest frame in flight went from 300-350 to 63-65 ms.
 - The windows cost the kPad about 4 fps in the flight; on the Blackview they cost nothing in fps.
 - 4 x 4 cells drew no fewer triangles than 3 x 3 worth having, for 10 to 16 more draws.
-- The Blackview's flight stops for 0.5 to 0.95 s about three times, at the same places in every build,
-  while the page's script is idle: that holds its frame rate down, not triangles or windows. Painting the
-  city's sharp ground (`paintSharp`) is not the cause: without it, or at half its size, they stayed.
-  Chrome's trace has its graphics thread waiting 230 to 450 ms in the game's own drawing commands. In one
-  logged run 4 of 5 stops over 170 ms came within 3 frames of a 512 px ground photo and its mipmaps being
-  sent (22 such frames in 624): the likely cause, not yet proven by a build without it.
+- The Blackview's flight stopped for 0.5 to 0.95 s about three times in every build: the ground's photos,
+  below.
+
+### Ground photos (24 December 2026)
+
+Flying over Boston on Low, the Blackview's picture stopped for up to a second as photos of the ground came
+in, its script idle and Chrome's graphics thread waiting. Time lost in frames over 100 ms (what is over),
+over `bostonFlight`, the builds in turns:
+
+| | Lost, ms | Longest, ms | fps |
+|---|---|---|---|
+| Before | 1900-2540 | 530-1080 | 23-28 |
+| No new photos | 70-90 | 155-170 | 40-43 |
+| Room for the photo and its smaller copies asked for at once (`texStorage2D`) | 225-240 | 210-255 | 33-34 |
+
+- `render/photoTexture.ts` does it. Babylon's textures get the photo's room first and more as the copies
+  (mipmaps) are made, and that is what stopped this phone (MediaTek MT6765).
+- Not the cause, each tried alone: painting the ground's canvases, what the photo shows, decoding it,
+  houses, the ground's shape, or how much memory is free. Copies made by the browser and sent one by one,
+  each asking for its own room, were worse (6000 ms and more).
+- A script stopped half-way leaves its tab flying on the phone. Close it before measuring again: with five
+  of them open this phone fell to 12 fps, and adb stopped answering.
+- Over Boston on Low the pictures take about 390 MB: Logan's two 4096 px photos 171, 86 ground photos 114
+  (45 of them on ground that shows). Half-size airport photos save 128 MB, and changed no frame rate here.
 
 ### Boston's own 3D model (24 December 2026)
 
