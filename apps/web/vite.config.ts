@@ -34,23 +34,23 @@ const devVersion = (): Plugin => ({
 });
 
 /**
- * Dev only: a missing file (tiles/terrain/... not baked in this copy) is a 404, not index.html.
- * Each index.html runs git (devVersion) and holds up the whole server meanwhile: dozens of
- * missing tiles held up the shaders and models behind them for 10 to 30 s.
+ * A missing file (tiles/terrain/... not baked in this copy) is a 404, not index.html: the game asks
+ * the places server for a tile only then. In dev each index.html also runs git (devVersion) and
+ * holds up the whole server meanwhile: dozens of missing tiles held up the shaders and models
+ * behind them for 10 to 30 s.
  */
-const missingFiles = (): Plugin => ({
-  name: 'missing-files',
-  apply: 'serve',
-  configureServer: (server) => () => {
-    // After Vite's own middlewares: the HTML fallback has turned a missing file into index.html.
+const missingFiles = (): Plugin => {
+  // After Vite's own middlewares: the HTML fallback has turned a missing file into index.html.
+  const refuse = (server: { middlewares: Connect.Server }) => () => {
     server.middlewares.use((req, res, next) => {
       const path = (req.originalUrl ?? '').split('?')[0];
       if (req.url !== '/index.html' || !/\.\w+$/.test(path) || path.endsWith('.html')) return next();
       res.statusCode = 404;
       res.end();
     });
-  },
-});
+  };
+  return { name: 'missing-files', apply: 'serve', configureServer: refuse, configurePreviewServer: refuse };
+};
 
 /**
  * Dev only: a change to the render code reloads the page instead of hot-swapping modules. A
