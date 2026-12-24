@@ -7,7 +7,7 @@ import { isSharedKey } from '@f-light/core/controllerInfo';
 import type { ConnectionKind, ControllerDb } from '@f-light/core/controllers/db';
 import type { AnyRecord, RecordKind } from '@f-light/core/controllers/edit';
 import { bestLayout } from '@f-light/core/controllers/match';
-import { describeSystem, systemFromUserAgent } from '@f-light/core/controllers/system';
+import { systemFromUserAgent } from '@f-light/core/controllers/system';
 import type { ControllerType } from '@f-light/core/profile';
 import { t } from './i18n';
 import { api, ApiError, type Seen } from './api';
@@ -22,9 +22,10 @@ import IssuesPage from './IssuesPage.vue';
 import NewControllerDialog from './NewControllerDialog.vue';
 import { connectionLike, freeId, mergeModels } from '@f-light/core/controllers/merge';
 import SeenPage from './SeenPage.vue';
+import StatusPill from './StatusPill.vue';
 import ReportsPage from './ReportsPage.vue';
 import XrSeenCard from './XrSeenCard.vue';
-import { TYPE_ICON } from './ui';
+import { systemText, TYPE_ICON } from './ui';
 import {
   blobFromDataUrl, dataUrlFromBlob, downloadPortableFile, entriesToImport, makePortableFile,
   parsePortableFile, withoutImportedImage, type PortableControllerFile,
@@ -306,10 +307,10 @@ const captureLayout = computed(() => (page.value.page === 'capture' ? db.value?.
           <button type="button" :class="{ on: tab === 'seen' }" :title="tr.tips.seen" @click="openTab('seen')">{{ tr.seenTitle }}</button>
           <button type="button" :class="{ on: tab === 'issues' }" :title="tr.tips.issues" @click="openTab('issues')">{{ ux.tabIssues }}<span v-if="db" class="count">{{ db.issues.length }}</span></button>
           <button type="button" :class="{ on: tab === 'vr' }" :title="tr.tips.vrTab" @click="openTab('vr')">{{ ux.tabVr }}</button>
-          <button type="button" :class="{ on: tab === 'reports' }" @click="openTab('reports')">{{ tr.reports }}</button>
+          <button type="button" :class="{ on: tab === 'reports' }" :title="tr.tips.reports" @click="openTab('reports')">{{ tr.reports }}</button>
         </nav>
         <div class="sys">
-          <span :title="tr.tips.system">{{ tr.here(describeSystem(sys)) }}</span>
+          <span :title="tr.tips.system">{{ tr.here(systemText(sys)) }}</span>
           <button type="button" class="icon" :disabled="busy" :title="tr.tips.reload" :aria-label="tr.reload" @click="load">↻</button>
         </div>
       </div>
@@ -319,10 +320,10 @@ const captureLayout = computed(() => (page.value.page === 'capture' ? db.value?.
       <nav v-if="page.page === 'model' || page.page === 'capture'" class="crumbs" :aria-label="ux.where">
         <button type="button" :title="tr.tips.back" @click="back">← {{ tr.back }}</button>
         <span class="sep">·</span>
-        <button type="button" @click="openTab('list')">{{ ux.tabControllers }}</button>
+        <button type="button" :title="tr.tips.home" @click="openTab('list')">{{ ux.tabControllers }}</button>
         <template v-if="crumbModel">
           <span class="sep">/</span>
-          <button v-if="page.page === 'capture'" type="button" @click="back">{{ crumbModel.name }}</button>
+          <button v-if="page.page === 'capture'" type="button" :title="tr.tips.back" @click="back">{{ crumbModel.name }}</button>
           <span v-else>{{ crumbModel.name }}</span>
         </template>
         <template v-if="page.page === 'capture'"><span class="sep">/</span><span>{{ tr.capture }}</span></template>
@@ -347,7 +348,7 @@ const captureLayout = computed(() => (page.value.page === 'capture' ? db.value?.
 
         <section class="section">
           <div class="spread">
-            <h2>{{ tr.connected }} <span v-if="pads.length" class="pill live">{{ pads.length }}</span></h2>
+            <h2>{{ tr.connected }} <span v-if="pads.length" class="pill live" :title="ux.connectedCountTip">{{ pads.length }}</span></h2>
           </div>
           <div v-if="!pads.length" class="empty">
             <span class="big">🔌</span>
@@ -367,7 +368,7 @@ const captureLayout = computed(() => (page.value.page === 'capture' ? db.value?.
               <template v-if="matchOf(p)">
                 <div class="row">
                   <span :class="['pill', matchOf(p)!.quality]" :title="tr.tips.quality">{{ tr.quality[matchOf(p)!.quality] }}</span>
-                  <span :class="['pill', matchOf(p)!.layout.status]" :title="tr.tips.status">{{ tr.status[matchOf(p)!.layout.status] }}</span>
+                  <StatusPill :status="matchOf(p)!.layout.status" :sources="matchOf(p)!.layout.sources" />
                 </div>
                 <p v-if="matchOf(p)!.quality !== 'exact'" class="small muted">{{ ux.closeHelp }}</p>
                 <div class="row foot">
@@ -376,7 +377,7 @@ const captureLayout = computed(() => (page.value.page === 'capture' ? db.value?.
                 </div>
               </template>
               <template v-else>
-                <div class="row"><span class="pill unknown">{{ ux.notInDb }}</span></div>
+                <div class="row"><span class="pill unknown" :title="ux.notInDbTip">{{ ux.notInDb }}</span></div>
                 <div class="row foot">
                   <button type="button" class="primary" :title="tr.tips.addThis" @click="adding = { from: 'pad', pad: p }">{{ ux.addController }}</button>
                 </div>
@@ -405,8 +406,8 @@ const captureLayout = computed(() => (page.value.page === 'capture' ? db.value?.
                 </div>
               </div>
               <div class="row">
-                <span :class="['pill', m.status]">{{ tr.status[m.status] }}</span>
-                <span v-if="liveModels.has(m.id)" class="pill live">{{ ux.connectedPill }}</span>
+                <StatusPill :status="m.status" :sources="m.sources" />
+                <span v-if="liveModels.has(m.id)" class="pill live" :title="ux.modelConnectedTip">{{ ux.connectedPill }}</span>
               </div>
               <div class="small muted foot">{{ tr.layoutCount(countOf(m.id).connections, countOf(m.id).layouts, countOf(m.id).shipped) }}</div>
             </button>
@@ -441,7 +442,7 @@ const captureLayout = computed(() => (page.value.page === 'capture' ? db.value?.
           @pause="(on: boolean) => (on ? nav.paused.add(capturePad!.index) : nav.paused.delete(capturePad!.index))"
           @save-many="saveMany" @done="back"
         />
-        <div v-else class="empty"><span class="big">🔌</span><span>{{ tr.padGone }}</span><button type="button" @click="back">← {{ tr.back }}</button></div>
+        <div v-else class="empty"><span class="big">🔌</span><span>{{ tr.padGone }}</span><button type="button" :title="tr.tips.back" @click="back">← {{ tr.back }}</button></div>
       </template>
 
       <SeenPage
@@ -471,7 +472,7 @@ const captureLayout = computed(() => (page.value.page === 'capture' ? db.value?.
 
     <div v-if="notice" :class="['toast', notice.bad ? 'bad' : 'ok']" role="status">
       <span>{{ notice.text }}</span>
-      <button type="button" class="icon" :aria-label="tr.closeDialog" @click="notice = null">✕</button>
+      <button type="button" class="icon" :aria-label="tr.closeDialog" :title="tr.closeDialog" @click="notice = null">✕</button>
     </div>
   </main>
 </template>

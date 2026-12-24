@@ -8,6 +8,8 @@ import { issuesFor } from '@f-light/core/controllers/match';
 import type { SystemInfo } from '@f-light/core/controllers/system';
 import { t } from './i18n';
 import IssueDialog from './IssueDialog.vue';
+import StatusPill from './StatusPill.vue';
+import { systemText } from './ui';
 
 const props = defineProps<{ db: ControllerDb; sys: SystemInfo; busy: boolean }>();
 const emit = defineEmits<{ save: [kind: RecordKind, record: AnyRecord]; remove: [kind: RecordKind, id: string] }>();
@@ -27,7 +29,7 @@ const list = computed(() => props.db.issues
 const modelName = (id: string) => props.db.models.find((m) => m.id === id)?.name ?? id;
 const scope = (i: KnownIssue) => [
   i.modelIds.length ? i.modelIds.map(modelName).join(', ') : tr.anyController,
-  i.browser, i.minVersion || i.maxVersion ? `${i.minVersion ?? ''}–${i.maxVersion ?? ''}` : '', i.os, i.platform,
+  i.browser || i.os || i.platform ? systemText(i) : '', i.minVersion || i.maxVersion ? `${i.minVersion ?? ''}–${i.maxVersion ?? ''}` : '',
   i.connection && tr.connectionKinds[i.connection],
 ].filter(Boolean).join(' · ');
 
@@ -37,6 +39,7 @@ function saved(issue: KnownIssue) {
   editing.value = null;
 }
 const toggle = (i: KnownIssue) => emit('save', 'issue', { ...i, state: i.state === 'open' ? 'fixed' : 'open' });
+const remove = (i: KnownIssue) => { if (window.confirm(ux.removeIssue(i.title))) emit('remove', 'issue', i.id); };
 /** Shipped issues go into the game with the shipped layouts (docs/CONTROLLER_DB.md, "Shipping"). */
 const ship = (i: KnownIssue, on: boolean) => emit('save', 'issue', {
   ...i, status: on ? 'shipped' : i.tested ? 'tested' : i.sources.some((s) => s.url) ? 'looked_up' : 'guessed',
@@ -64,9 +67,9 @@ const ship = (i: KnownIssue, on: boolean) => emit('save', 'issue', {
         <div class="spread">
           <span class="title" :class="{ fixed: i.state === 'fixed' }">{{ i.title }}</span>
           <span class="row">
-            <span :class="['pill', i.state === 'open' ? 'close' : 'exact']">{{ tr.issueStates[i.state] }}</span>
-            <span :class="['pill', i.status]">{{ tr.status[i.status] }}</span>
-            <span v-if="hereAny.has(i.id)" class="pill here">{{ tr.appliesHere }}</span>
+            <span :class="['pill', i.state === 'open' ? 'close' : 'exact']" :title="ux.issueStateTips[i.state]">{{ tr.issueStates[i.state] }}</span>
+            <StatusPill :status="i.status" :sources="i.sources" />
+            <span v-if="hereAny.has(i.id)" class="pill here" :title="ux.appliesHereTip">{{ tr.appliesHere }}</span>
           </span>
         </div>
         <div class="muted small">{{ scope(i) }}</div>
@@ -77,11 +80,11 @@ const ship = (i: KnownIssue, on: boolean) => emit('save', 'issue', {
           </span>
         </div>
         <div class="foot row">
-          <button type="button" class="sm" @click="editing = i">{{ tr.edit }}</button>
+          <button type="button" class="sm" :title="tr.tips.editIssue" @click="editing = i">{{ tr.edit }}</button>
           <button type="button" class="sm ghost" :title="tr.tips.markFixed" @click="toggle(i)">{{ i.state === 'open' ? tr.markFixed : tr.markOpen }}</button>
           <button type="button" class="sm ghost" :title="tr.tips.shipIssue" @click="ship(i, i.status !== 'shipped')">{{ i.status === 'shipped' ? tr.unship : tr.ship }}</button>
           <span class="grow" />
-          <button type="button" class="sm ghost danger" @click="emit('remove', 'issue', i.id)">{{ tr.remove }}</button>
+          <button type="button" class="sm ghost danger" :title="tr.tips.removeIssue" @click="remove(i)">{{ tr.remove }}</button>
         </div>
       </article>
     </div>

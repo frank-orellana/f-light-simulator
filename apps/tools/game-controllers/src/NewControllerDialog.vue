@@ -32,7 +32,7 @@ function done() {
 <template>
   <Modal ref="modal" :title="title" :subtitle="subtitle" @close="emit('close')">
     <form class="stack" @submit.prevent="done">
-      <label v-if="models?.length" class="field">{{ ux.isKnown }}
+      <label v-if="models?.length" class="field" :title="ux.isKnownTip">{{ ux.isKnown }}
         <select v-model="form.modelId">
           <option value="">{{ ux.isNew }}</option>
           <option v-for="m in models" :key="m.id" :value="m.id">{{ m.name }}</option>
@@ -43,7 +43,7 @@ function done() {
         <label class="field">{{ tr.name }}
           <input v-model="form.name" maxlength="200" :placeholder="ux.namePlaceholder" autofocus>
         </label>
-        <div class="field">{{ tr.type }}
+        <div class="field" :title="tr.tips.type">{{ tr.type }}
           <div class="seg" role="radiogroup" :aria-label="tr.type">
             <button v-for="ty in CONTROLLER_TYPES" :key="ty" type="button" role="radio" :aria-checked="form.type === ty"
               :class="{ on: form.type === ty }" @click="form.type = ty">{{ TYPE_ICON[ty] }} {{ t.controllerTypes[ty] }}</button>
@@ -51,7 +51,7 @@ function done() {
         </div>
       </template>
       <template v-if="askConnection">
-        <div class="field">{{ tr.connection }}
+        <div class="field" :title="tr.tips.connection">{{ tr.connection }}
           <div class="seg" role="radiogroup" :aria-label="tr.connection">
             <button v-for="k in CONNECTION_KINDS" :key="k" type="button" role="radio" :aria-checked="form.kind === k"
               :class="{ on: form.kind === k }" @click="form.kind = k">{{ tr.connectionKinds[k] }}</button>
@@ -64,8 +64,8 @@ function done() {
       <button type="submit" hidden />
     </form>
     <template #footer>
-      <button type="button" class="ghost" @click="modal?.close()">{{ tr.cancel }}</button>
-      <button type="button" class="primary" :disabled="busy || !ok()" @click="done">{{ submit }}</button>
+      <button type="button" class="ghost" :title="tr.tips.cancel" @click="modal?.close()">{{ tr.cancel }}</button>
+      <button type="button" class="primary" :disabled="busy || !ok()" :title="tr.tips.addSubmit" @click="done">{{ submit }}</button>
     </template>
   </Modal>
 </template>

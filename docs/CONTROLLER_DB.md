@@ -121,7 +121,8 @@ game's strings (`apps/web/src/i18n`) and VR board by path (`@web`). Players neve
   telemetry list is reached from Controllers), the system this page runs in, and Reload. Pages
   deeper than a tab show a breadcrumb. Forms open in dialogs over the page; saves and errors
   show as a short message in the corner. Statuses are coloured pills everywhere (guessed,
-  looked up, tested, shipped; exact, close, guess).
+  looked up, tested, shipped; exact, close, guess; `StatusPill.vue`). Every button, list and pill
+  has a tooltip that says what it means; `test/tooltips.test.ts` fails for one without.
 - **Controllers tab:** first the controllers connected now, as cards with one activity bar per
   channel and the best match. Its buttons are Record and Open, or Add this controller for one not in
   the database, which then goes straight to Record. Below, the library as searchable cards and a
@@ -150,7 +151,11 @@ game's strings (`apps/web/src/i18n`) and VR board by path (`@web`). Players neve
     the game's two sticks, in Mode 2, with the switches and levers as chips: what a player gets
     once the layout is shipped.
   - *Connections and layouts:* each connection with its layouts as cards (match, status, Map
-    this one, Capture with, Ship, edit match, remove, channels).
+    this one, Capture with, Ship, edit match, remove, channels). Only the layout that fits the
+    browser this page runs in is **Connected** (`isForHere`); the others say **Not for this
+    browser**, or **Fits here too**. Browsers number a controller's channels their own way, so
+    moving it marks only the connected layout's channels as tested. Layouts of one connection and
+    system that disagree on which way an input goes are pointed out.
   - *Issues* that name this controller.
 - **Record:** the way to set up or check a controller. It starts from a known pose (sticks let go,
   power and levers down, switches up, knobs in the middle), asks for each input one move at a time

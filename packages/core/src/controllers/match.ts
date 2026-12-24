@@ -77,6 +77,11 @@ export function scoreLayout(layout: KnownLayout, pad: PadSeen, sys: SystemInfo):
   return { layout, quality, score, reasons };
 }
 
+/** Whether nothing speaks against a layout here: not its browser, version, system nor counts. One for
+ *  another browser still scores by its name, but what is read here says nothing about it. */
+export const isForHere = (fit: Pick<LayoutMatchResult, 'reasons'> | null): boolean =>
+  !!fit && !fit.reasons.some((r) => r.startsWith('-'));
+
 /** Every layout that may fit, best first. Only shipped ones when shippedOnly (the game). */
 export function matchLayouts(db: ControllerDb, pad: PadSeen, sys: SystemInfo, shippedOnly = false): LayoutMatchResult[] {
   const out: LayoutMatchResult[] = [];

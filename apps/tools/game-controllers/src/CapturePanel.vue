@@ -12,6 +12,7 @@ import type { SystemInfo } from '@f-light/core/controllers/system';
 import { AUX_NAMES, CONTROL_NAMES } from '@f-light/core/input';
 import { t } from './i18n';
 import type { LivePad } from './livePads';
+import StatusPill from './StatusPill.vue';
 import Live from '@web/ui/Live.vue';
 import { usePadValues } from './padValues';
 import { ownerSource, testedHere } from './records';
@@ -201,7 +202,7 @@ const kindHint = computed(() => found.value && tr.looksLike(tr.kinds[found.value
         <section v-if="phase === 'found' && found" class="panel">
           <div class="panel-head">
             <h3>{{ ux.heardChannel(channelName(found.channel)) }}</h3>
-            <span class="pill plain">{{ kindHint }}</span>
+            <span class="pill plain" :title="tr.tips.kind">{{ kindHint }}</span>
           </div>
           <div class="panel-body">
             <p v-if="mapped(found.channel).length" class="callout warn small">{{ tr.wasMapped(mapped(found.channel).map((x) => inputLabel(x.input)).join(', ')) }}</p>
@@ -246,7 +247,7 @@ const kindHint = computed(() => found.value && tr.looksLike(tr.kinds[found.value
           <div class="panel-body">
             <ul class="channel-list">
               <li v-for="c in [...layout.channels].sort((a, b) => a.channel - b.channel)" :key="`${c.channel}-${c.input}-${c.hat}`">
-                <code>{{ channelName(c.channel) }}</code> → {{ inputLabel(c.input) }} <span :class="['pill', c.status]">{{ tr.status[c.status] }}</span>
+                <code>{{ channelName(c.channel) }}</code> → {{ inputLabel(c.input) }} <StatusPill :status="c.status" :sources="c.sources" />
               </li>
             </ul>
           </div>

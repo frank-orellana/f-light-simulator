@@ -89,7 +89,7 @@ test('whatever is shipped, an Xbox controller flies at once in Firefox and Chrom
 });
 
 test('one controller shipped into the game: replaced, seen as current, taken out, the others left alone', async () => {
-  const { gameIsCurrent, shippedDb, withShippedModel } = await import('../src/controllers/edit.ts');
+  const { gameIsCurrent, layoutIsCurrent, shippedDb, withShippedModel } = await import('../src/controllers/edit.ts');
   const db = clone(SEED_DB), pro = 'nintendo-switch-pro', radio = 'radiomaster-pocket';
   const others = (d: typeof db) => d.layouts.filter((l) => l.connectionId.startsWith(`${radio}/`)).length;
   const game = shippedDb({ ...db, layouts: db.layouts.map((l) => (l.connectionId.startsWith(`${radio}/`) ? { ...l, status: 'shipped' as const } : l)) });
@@ -102,6 +102,18 @@ test('one controller shipped into the game: replaced, seen as current, taken out
   const button = mine.inputs.find((i) => i.modelId === pro && i.kind === 'button')!;
   const changed = { ...mine, inputs: mine.inputs.map((i) => (i === button ? { ...i, actions: [{ name: 'gear' as const, status: 'guessed' as const, sources: [] }] } : i)) };
   assert.ok(!gameIsCurrent(added, changed, pro), 'an action changed is a change to ship');
+  const bluetooth = mine.layouts.find((l) => l.id === `${pro}/bluetooth/chromium`)!;
+  assert.ok(layoutIsCurrent(added, bluetooth), 'an action is no change of the layout');
+  assert.ok(!layoutIsCurrent(added, { ...bluetooth, channels: bluetooth.channels.slice(1) }));
+  assert.ok(!layoutIsCurrent(game, bluetooth), 'not in it at all');
+  // Problems shown to players go with their controller; those about none in particular with any.
+  const issue = (id: string, modelIds: string[]) => ({ ...mine.issues[0], id, modelIds, status: 'shipped' as const });
+  const told = { ...mine, issues: [issue('its', [pro]), issue('any', []), issue('other', [radio])] };
+  assert.ok(!gameIsCurrent(added, told, pro));
+  const withIssues = withShippedModel(added, shippedDb(told), pro);
+  assert.deepEqual(withIssues.issues.map((i) => i.id).sort(), ['any', 'its']);
+  assert.ok(gameIsCurrent(withIssues, told, pro));
+  assert.deepEqual(withShippedModel(withIssues, shippedDb(mine), pro).issues, [], 'and out again');
   assert.ok(gameIsCurrent(added, { ...mine, inputs: mine.inputs.map((i) => ({ ...i, updatedAt: 9, status: 'tested' as const })) }, pro), 'how sure someone was is none');
   assert.ok(gameIsCurrent(withShippedModel(added, shippedDb(changed), pro), changed, pro));
   const out = withShippedModel(added, shippedDb(db), pro);
@@ -591,6 +603,22 @@ test('a known HOTAS: its axes stay put in any stick mode, input order decides, a
   const looks = mappingFromLayout(db, layout, 2);
   assert.equal(looks.lookSide?.hat, 'x');
   assert.equal(looks.lookUp?.hat, 'y');
+});
+
+test('a layout for another browser still scores by its name, but is not for here', async () => {
+  const { isForHere, scoreLayout } = await import('../src/controllers/match.ts');
+  const pad = { key: '1209:4f54', id: 'Radiomaster Pocket Joystick', standard: false, axes: 8, buttons: 24 };
+  const windows = { ...systemFromUserAgent(EDGE_WIN) };
+  const app = { ...windows, platform: 'electron' as const };
+  const layout = SEED_DB.layouts.find((l) => l.connectionId === 'radiomaster-pocket/usb')!;
+  const as = (match: object) => ({ ...layout, match: { key: pad.key, axes: 8, buttons: 24, ...match } });
+  const fits = (match: object, sys: typeof windows = app) => { const r = scoreLayout(as(match), pad, sys); assert.ok(r); return isForHere(r); };
+  assert.ok(fits({ browser: 'chromium', os: 'windows', platform: 'electron' }));
+  assert.ok(!fits({ browser: 'chromium', os: 'windows', platform: 'web' }));
+  assert.ok(!fits({ browser: 'gecko', os: 'windows', platform: 'web' }));
+  assert.ok(fits({}), 'any browser is this one too');
+  assert.ok(fits({ browser: 'chromium', os: 'windows', platform: 'web' }, windows));
+  assert.equal(isForHere(null), false);
 });
 
 test('a local server\'s shipped models go over the built-in ones, which keep the models it lacks', async () => {

@@ -75,7 +75,7 @@ function save() {
   <section class="record">
     <div class="spread">
       <div><h2>{{ rx.title }}</h2><p class="small muted">{{ where }}</p></div>
-      <button type="button" class="ghost" @click="emit('close')">{{ tr.cancel }}</button>
+      <button type="button" class="ghost" :title="tr.tips.cancel" @click="emit('close')">{{ tr.cancel }}</button>
     </div>
     <div class="record-in">
       <div class="record-drawing"><slot name="drawing" /></div>
@@ -86,7 +86,7 @@ function save() {
           <li v-for="line in rx.readyList" :key="line">{{ line }}</li>
         </ul>
         <p class="small muted">{{ rx.nothingSaved }}</p>
-        <div><button type="button" class="primary big" :disabled="!live.length" @click="start">{{ rx.start }}</button></div>
+        <div><button type="button" class="primary big" :disabled="!live.length" :title="rx.tip" @click="start">{{ rx.start }}</button></div>
       </div>
 
       <div v-else-if="step === 'moves' && input" class="record-step" role="status">
@@ -104,8 +104,8 @@ function save() {
         </p></Live>
         <div class="row">
           <button type="button" :title="rx.skipTip" @click="skip">{{ rx.skip }}</button>
-          <button v-if="at.move" type="button" @click="go(at.input)">{{ rx.again }}</button>
-          <button v-if="doneCount" type="button" @click="finish">{{ rx.finish }}</button>
+          <button v-if="at.move" type="button" :title="rx.againTip" @click="go(at.input)">{{ rx.again }}</button>
+          <button v-if="doneCount" type="button" :title="rx.finishTip" @click="finish">{{ rx.finish }}</button>
         </div>
       </div>
 
@@ -118,7 +118,7 @@ function save() {
         <p v-if="skipped.length" class="small muted">{{ rx.skipped(skipped.map((i) => i.label).join(', ')) }}</p>
         <label class="field" :title="tr.tips.testedBy">{{ tr.testedBy }} <input v-model="by" maxlength="200" :placeholder="tr.testedByExample"></label>
         <div class="row">
-          <button type="button" class="primary big" :disabled="busy || !doneCount" @click="save">{{ rx.save }}</button>
+          <button type="button" class="primary big" :disabled="busy || !doneCount" :title="rx.saveTip" @click="save">{{ rx.save }}</button>
           <button type="button" :title="rx.captureTip" @click="emit('capture')">{{ rx.capture }}</button>
         </div>
       </div>

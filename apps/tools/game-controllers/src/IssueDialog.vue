@@ -55,23 +55,23 @@ function save() {
     <div class="fields">
       <label class="field full">{{ tr.issueTitle }} <input v-model="form.title" maxlength="200"></label>
       <label class="field full">{{ tr.details }} <textarea v-model="form.details" rows="3" maxlength="4000" /></label>
-      <label class="field full">{{ tr.models }}
+      <label class="field full" :title="ux.issueTips.models">{{ tr.models }}
         <select v-model="form.modelIds" multiple size="5"><option v-for="m in db.models" :key="m.id" :value="m.id">{{ m.name }}</option></select>
         <span class="small muted">{{ tr.modelsHelp }}</span>
       </label>
-      <label class="field">{{ tr.browser }} <input v-model="form.browser" maxlength="200" placeholder="chromium, gecko, webkit"></label>
-      <label class="field">{{ tr.os }} <input v-model="form.os" maxlength="200" placeholder="windows, android, macos"></label>
+      <label class="field" :title="ux.issueTips.browser">{{ tr.browser }} <input v-model="form.browser" maxlength="200" placeholder="chromium, gecko, webkit"></label>
+      <label class="field" :title="ux.issueTips.browser">{{ tr.os }} <input v-model="form.os" maxlength="200" placeholder="windows, android, macos"></label>
       <label class="field">{{ tr.fromVersion }} <input v-model="form.minVersion" size="5" inputmode="numeric"></label>
       <label class="field">{{ tr.toVersion }} <input v-model="form.maxVersion" size="5" inputmode="numeric"></label>
-      <label class="field">{{ tr.platform }} <select v-model="form.platform"><option value="" /><option v-for="p in PLATFORMS" :key="p" :value="p">{{ p }}</option></select></label>
-      <label class="field">{{ tr.connection }} <select v-model="form.connection"><option value="" /><option v-for="c in CONNECTION_KINDS" :key="c" :value="c">{{ tr.connectionKinds[c] }}</option></select></label>
-      <label class="field">{{ tr.state }} <select v-model="form.state"><option value="open">{{ tr.issueStates.open }}</option><option value="fixed">{{ tr.issueStates.fixed }}</option></select></label>
+      <label class="field" :title="ux.issueTips.platform">{{ tr.platform }} <select v-model="form.platform"><option value="" /><option v-for="p in PLATFORMS" :key="p" :value="p">{{ p }}</option></select></label>
+      <label class="field" :title="ux.issueTips.connection">{{ tr.connection }} <select v-model="form.connection"><option value="" /><option v-for="c in CONNECTION_KINDS" :key="c" :value="c">{{ tr.connectionKinds[c] }}</option></select></label>
+      <label class="field" :title="ux.issueTips.state">{{ tr.state }} <select v-model="form.state"><option value="open">{{ tr.issueStates.open }}</option><option value="fixed">{{ tr.issueStates.fixed }}</option></select></label>
       <label class="field" :title="tr.tips.status">{{ tr.statusLabel }} <select v-model="form.status"><option v-for="st in FACT_STATUSES" :key="st" :value="st" :disabled="!HAND.includes(st)">{{ tr.status[st] }}</option></select><span class="small muted">{{ ux.statusHand }}</span></label>
       <label class="field full">{{ tr.link }} <input v-model="form.url" maxlength="500" placeholder="https://"></label>
     </div>
     <template #footer>
-      <button type="button" class="ghost" @click="emit('close')">{{ tr.cancel }}</button>
-      <button type="button" class="primary" :disabled="busy || !form.title.trim()" @click="save">{{ tr.save }}</button>
+      <button type="button" class="ghost" :title="tr.tips.cancel" @click="emit('close')">{{ tr.cancel }}</button>
+      <button type="button" class="primary" :disabled="busy || !form.title.trim()" :title="tr.tips.saveIssue" @click="save">{{ tr.save }}</button>
     </template>
   </Modal>
 </template>

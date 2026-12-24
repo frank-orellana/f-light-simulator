@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { AUX_GROUP_NAMES } from '@f-light/core/auxGroups';
 import { CONTROL_NAMES } from '@f-light/core/input';
-import { ACTION_GROUPS, actionGroup, actionGroupName, actionName, meter, TYPE_ICON } from '../src/ui.ts';
+import { ACTION_GROUPS, actionGroup, actionGroupName, actionName, meter, systemText, TYPE_ICON } from '../src/ui.ts';
 
 test('meter: axes grow from the middle, buttons from the left, clamped to -1..1', () => {
   assert.deepEqual(meter(0, false), { left: '50%', width: '2%' }); // still a sliver at rest
@@ -12,6 +12,15 @@ test('meter: axes grow from the middle, buttons from the left, clamped to -1..1'
   assert.deepEqual(meter(0.5, true), { left: '0%', width: '50%' });
   assert.deepEqual(meter(-1, true), { left: '0%', width: '0%' });
   assert.deepEqual(meter(7, true), { left: '0%', width: '100%' });
+});
+
+test('a browser and system in words, not as engines name them', () => {
+  assert.equal(systemText({ browser: 'gecko', os: 'windows', platform: 'web' }), 'Firefox on Windows');
+  assert.equal(systemText({ browser: 'electron', os: 'windows', platform: 'electron', version: 43 }), 'Desktop app (Electron) 43 on Windows');
+  assert.equal(systemText({ platform: 'webxr' }), 'VR (WebXR)');
+  assert.equal(systemText({ browser: 'chromium' }), 'Chrome or Edge');
+  assert.equal(systemText({ browser: 'dolphin', os: 'beos' }), 'dolphin on beos');
+  assert.equal(systemText({}), 'any browser');
 });
 
 test('action groups: the sticks, then each aircraft\'s switches, every action named', () => {

@@ -61,11 +61,26 @@ export function pickedAction(value: string): PickedAction {
   return { name: name as InputName, ...(way && { way: way === '1' ? 1 as const : -1 as const }) };
 }
 
+/** Where a record comes from, a line each. */
+export const sourceText = (f: { sources: { kind: string; title?: string; url?: string; note?: string; at: string }[] }) =>
+  f.sources.map((s) => `${s.title ?? s.note ?? s.url ?? s.kind} (${s.at})`).join('\n');
+
+/** A browser and system in words: "Firefox on Windows", "Chrome or Edge on Android", or any. */
+export function systemText(m: { browser?: string; os?: string; platform?: string; version?: number }): string {
+  const w = t.controllerDb.systems;
+  const named = (list: Record<string, string>, k: string | undefined) => (k ? list[k] ?? k : '');
+  const where = (w.platforms as Record<string, string>)[m.platform ?? ''] ?? named(w.browsers, m.browser);
+  const os = named(w.oses, m.os);
+  const name = where && m.version ? `${where} ${m.version}` : where;
+  return name && os ? w.on(name, os) : name || os || t.controllerDb.anySystem;
+}
+/** The browser and system a layout is for. */
+export const layoutSystem = (l: KnownLayout) => systemText(l.match);
+
 /** A layout in words: its connection, browser and system, counts and status. */
 export function layoutLabel(l: KnownLayout, c: { kind: keyof typeof t.controllerDb.connectionKinds; via?: string }) {
   const tr = t.controllerDb, m = l.match;
-  const system = [m.browser, m.os, m.platform && m.platform !== 'web' ? m.platform : ''].filter(Boolean).join(' / ') || tr.anySystem;
   const counts = m.axes === undefined && m.buttons === undefined ? tr.anyCounts : tr.countsShort(m.axes ?? 0, m.buttons ?? 0);
   const conn = tr.connectionKinds[c.kind] + (c.via ? ` (${c.via})` : '');
-  return tr.layoutOption(conn, system, counts, tr.status[l.status]);
+  return tr.layoutOption(conn, layoutSystem(l), counts, tr.status[l.status]);
 }

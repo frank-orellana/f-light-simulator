@@ -6,7 +6,6 @@
 import { computed, ref, watch } from 'vue';
 import { isSharedKey } from '@f-light/core/controllerInfo';
 import type { ControllerDb } from '@f-light/core/controllers/db';
-import { isSharedModel } from '@f-light/core/controllers/merge';
 import { isInputName } from '@f-light/core/input';
 import { CONTROLLER_TYPES, type ControllerType } from '@f-light/core/profile';
 import type { Seen } from './api';
@@ -36,13 +35,13 @@ const groups = computed(() => {
   }
   return [...by].map(([id, rows]) => {
     const shared = isSharedKey(rows[0].key);
-    const model = props.db.models.find((m) => m.id === rows[0].modelId && (!shared || isSharedModel(props.db, m.id))) ?? null;
+    const model = props.db.models.find((m) => m.id === rows[0].modelId) ?? null;
     const names = uniq(rows.flatMap(namesOf));
     const ids = uniq(rows.flatMap((r) => [r.key, ...r.ids]));
     const browsers = uniq(rows.flatMap((r) => r.saved.map((s) => s.browser)));
     const type = (model?.type ?? rows.flatMap((r) => r.saved)[0]?.controllerType ?? rows.find((r) => r.detectedType)?.detectedType ?? null) as ControllerType | null;
     return {
-      id, rows, shared, model, names, ids, browsers, type, title: model?.name ?? (shared ? sp.xboxStyle : names[0]) ?? rows[0].ids[0] ?? rows[0].key,
+      id, rows, shared, model, names, ids, browsers, type, title: (shared ? sp.xboxStyle : model?.name ?? names[0]) ?? rows[0].ids[0] ?? rows[0].key,
       // One player can be behind several ids: the most any has, not their sum.
       installs: Math.max(...rows.map((r) => r.installs)), setups: rows.reduce((n, r) => n + r.saved.length, 0),
       lastAt: Math.max(...rows.map(lastOf)),
@@ -97,9 +96,9 @@ function mapped(s: Seen['saved'][number]) {
   <template v-else-if="rows">
     <div class="row seen-tools">
       <input v-model="query" type="search" class="search grow" :placeholder="sp.search" :aria-label="sp.search">
-      <select v-model="where" :aria-label="sp.show"><option v-for="(text, k) in sp.where" :key="k" :value="k">{{ text }}</option></select>
-      <select v-model="type" :aria-label="tr.type"><option value="">{{ sp.everyType }}</option><option v-for="k in CONTROLLER_TYPES" :key="k" :value="k">{{ t.controllerTypes[k] }}</option></select>
-      <label class="row small muted">{{ sp.sortBy }} <select v-model="sort"><option v-for="(text, k) in sp.sorts" :key="k" :value="k">{{ text }}</option></select></label>
+      <select v-model="where" :aria-label="sp.show" :title="sp.whereTip"><option v-for="(text, k) in sp.where" :key="k" :value="k">{{ text }}</option></select>
+      <select v-model="type" :aria-label="tr.type" :title="sp.typeTip"><option value="">{{ sp.everyType }}</option><option v-for="k in CONTROLLER_TYPES" :key="k" :value="k">{{ t.controllerTypes[k] }}</option></select>
+      <label class="row small muted" :title="sp.sortTip">{{ sp.sortBy }} <select v-model="sort"><option v-for="(text, k) in sp.sorts" :key="k" :value="k">{{ text }}</option></select></label>
     </div>
     <p v-if="!shown.length" class="muted">{{ sp.noneMatch }}</p>
     <div v-else class="grid">
@@ -112,8 +111,8 @@ function mapped(s: Seen['saved'][number]) {
           </div>
         </div>
         <div class="row">
-          <span class="pill plain">{{ tr.installs(g.installs) }}</span><span class="pill plain">{{ tr.setups(g.setups) }}</span>
-          <span v-if="g.model" class="pill tested">{{ ux.inDb }}</span><span v-else class="pill guessed">{{ ux.notInDb }}</span>
+          <span class="pill plain" :title="sp.installsTip">{{ tr.installs(g.installs) }}</span><span class="pill plain" :title="sp.setupsTip">{{ tr.setups(g.setups) }}</span>
+          <span v-if="g.model" class="pill tested" :title="ux.inDbTip">{{ ux.inDb }}</span><span v-else class="pill guessed" :title="ux.notInDbTip">{{ ux.notInDb }}</span>
           <span v-if="g.shared" class="pill plain" :title="sp.xinput">{{ sp.shared }}</span>
         </div>
         <dl class="facts small">
@@ -124,7 +123,7 @@ function mapped(s: Seen['saved'][number]) {
         <div class="row foot">
           <button v-if="g.model" type="button" :title="tr.tips.open" @click="emit('open', g.model.id)">{{ tr.open }}</button>
           <button v-else type="button" class="primary" :title="tr.tips.addThis" @click="emit('add', g.rows[0])">{{ ux.addController }}</button>
-          <button type="button" @click="openId = g.id">{{ sp.details }}</button>
+          <button type="button" :title="sp.detailsHelp" @click="openId = g.id">{{ sp.details }}</button>
         </div>
       </div>
     </div>
@@ -150,9 +149,9 @@ function mapped(s: Seen['saved'][number]) {
       </details>
     </section>
     <template #footer>
-      <button type="button" class="ghost" @click="modal?.close()">{{ tr.closeDialog }}</button>
-      <button v-if="details.model" type="button" class="primary" @click="emit('open', details.model.id)">{{ tr.open }}</button>
-      <button v-else type="button" class="primary" @click="emit('add', details.rows[0]); openId = null">{{ ux.addController }}</button>
+      <button type="button" class="ghost" :title="tr.closeDialog" @click="modal?.close()">{{ tr.closeDialog }}</button>
+      <button v-if="details.model" type="button" class="primary" :title="tr.tips.open" @click="emit('open', details.model.id)">{{ tr.open }}</button>
+      <button v-else type="button" class="primary" :title="tr.tips.addThis" @click="emit('add', details.rows[0]); openId = null">{{ ux.addController }}</button>
     </template>
   </Modal>
 </template>

@@ -14,6 +14,7 @@ import { t } from './i18n';
 import type { LivePad } from './livePads';
 import { ownerSource, testedHere, withAction } from './records';
 import Modal from './Modal.vue';
+import StatusPill from './StatusPill.vue';
 import ActionChip from './ActionChip.vue';
 import AddAction from './AddAction.vue';
 import Live from '@web/ui/Live.vue';
@@ -24,6 +25,8 @@ import type { GamepadPart } from '@f-light/core/controllers/gamepadParts';
 const props = defineProps<{
   input: KnownInput; inputs: KnownInput[]; modelName: string;
   layout: KnownLayout | null; layoutText: string; pad?: LivePad; strayPad?: LivePad;
+  /** The layout is for this very browser: moving the input tests it. Else pad only shows what it reads. */
+  here: boolean;
   sys: SystemInfo; busy: boolean;
   /** Which part of a gamepad it is (gamepadParts). */
   part?: GamepadPart;
@@ -85,7 +88,7 @@ const listening = ref(false);
 const heard = ref<string | null>(null);
 let watcher: ChannelWatch | null = null;
 function listen() {
-  if (!props.pad || !props.layout) return;
+  if (!props.pad || !props.here || !props.layout) return;
   stopConfirming();
   watcher = new ChannelWatch(props.pad.axes);
   heard.value = null;
@@ -101,7 +104,7 @@ function stopListening() {
 const confirming = ref<ChannelFact | null>(null);
 let confirmWatch: ChannelWatch | null = null;
 function confirmOnController(c: ChannelFact) {
-  if (!props.pad) return;
+  if (!props.pad || !props.here) return;
   stopListening();
   confirmWatch = new ChannelWatch(props.pad.axes);
   confirming.value = c;
@@ -153,7 +156,7 @@ function saveMapping() {
     status: 'guessed', sources: [ownerSource(`picked by hand: ${channelName(map.channel)}`)],
   });
 }
-const unmap = (c: ChannelFact) => props.layout && emit('save', 'layout', { ...props.layout, channels: props.layout.channels.filter((x) => x !== c) });
+const unmap = (c: ChannelFact) => props.layout && (HAND.includes(c.status) || window.confirm(ux.dropTested(props.input.label))) && emit('save', 'layout', { ...props.layout, channels: props.layout.channels.filter((x) => x !== c) });
 
 // --- Its default actions, shared by every layout: saved at once, as in the inputs table.
 const addAction = (action: PickedAction) => emit('save', 'input', withAction(props.input, action));
@@ -166,7 +169,7 @@ const letGoOf = (i: KnownInput): '' | 'back' | 'stays' => {
 };
 const form = reactive({ label: '', short: '', kind: 'button' as KnownInput['kind'], positions: 2, where: '', x: '', y: '', status: 'guessed' as FactStatus, stick: '', axis: '', letGo: '' as '' | 'back' | 'stays' });
 const formSnapshot = (i: KnownInput) => ({
-  label: i.label, short: i.short?.trim() || drawnLabel({ ...i, short: undefined }).slice(0, 8), kind: i.kind,
+  label: i.label, short: i.short?.trim() ?? '', kind: i.kind,
   positions: i.positions ?? 2, where: i.where ?? '', x: i.at ? String(i.at.x) : '', y: i.at ? String(i.at.y) : '',
   status: i.status, stick: i.stick ?? '', axis: i.axis ?? '', letGo: letGoOf(i),
 });
@@ -212,13 +215,13 @@ function saveInput(closeAfter = false) {
             <code>{{ channelName(c.channel) }}</code><span v-if="c.hat" class="small muted">({{ tr.hat }} {{ c.hat }})</span><span v-if="c.sign === -1" class="small muted">({{ tr.inverted }})</span>
             <Live><span v-if="liveValue(c.channel) !== undefined" class="live-value" :title="ux.liveValue(channelName(c.channel))">
               <span class="meter"><i :style="meter(liveValue(c.channel)!, c.channel >= axes)" /></span><span class="v">{{ liveValue(c.channel)!.toFixed(2) }}</span></span></Live>
-            <span :class="['pill', c.status]" :title="tr.tips.status">{{ tr.status[c.status] }}</span>
+            <StatusPill :status="c.status" :sources="c.sources" />
             <span class="grow" />
             <template v-if="confirming === c">
               <span class="listen small" role="status"><span class="dot" />{{ ux.confirmMove(input.label, channelName(c.channel)) }}</span>
-              <button type="button" class="sm" @click="stopConfirming">{{ tr.cancel }}</button>
+              <button type="button" class="sm" :title="tr.tips.stopListening" @click="stopConfirming">{{ tr.cancel }}</button>
             </template>
-            <button v-else-if="pad && HAND.includes(c.status)" type="button" class="sm primary" :title="tr.tips.confirmMapping" @click="confirmOnController(c)">{{ ux.confirmMapping }}</button>
+            <button v-else-if="pad && here && HAND.includes(c.status)" type="button" class="sm primary" :title="tr.tips.confirmMapping" @click="confirmOnController(c)">{{ ux.confirmMapping }}</button>
             <button type="button" class="sm ghost danger" :title="tr.tips.unmap" @click="unmap(c)">{{ tr.unmap }}</button>
           </li>
           <li v-if="!mine.length" class="muted">{{ tr.notMappedHere(input.label) }}</li>
@@ -230,10 +233,10 @@ function saveInput(closeAfter = false) {
         </p>
         <div class="way">
           <h4>① {{ tr.byMoving }}</h4>
-          <template v-if="pad">
+          <template v-if="pad && here">
             <div v-if="listening" class="listen" role="status">
               <span class="dot" /><span class="grow">{{ tr.listening(input.label) }}</span>
-              <button type="button" class="sm" @click="stopListening">{{ tr.cancel }}</button>
+              <button type="button" class="sm" :title="tr.tips.stopListening" @click="stopListening">{{ tr.cancel }}</button>
             </div>
             <div v-else class="row">
               <button type="button" class="primary" :title="tr.tips.listen" @click="listen">◉ {{ tr.listen }}</button>
@@ -241,7 +244,7 @@ function saveInput(closeAfter = false) {
               <span v-else class="small muted">{{ ux.listenHelp }}</span>
             </div>
           </template>
-          <p v-else class="small muted">{{ tr.connectToListen }}</p>
+          <p v-else class="small muted">{{ pad ? ux.savesGuessedElsewhere : tr.connectToListen }}</p>
         </div>
 
         <div class="way">
@@ -264,7 +267,7 @@ function saveInput(closeAfter = false) {
         </div>
         <p v-if="replaces.length" class="callout warn small">{{ tr.replaces(channelName(map.channel), replaces.join(', ')) }}</p>
         <div class="spread">
-          <button v-if="fromChannel" type="button" class="sm ghost" @click="stopListening(); emit('otherInput')">{{ ux.otherInput(fromChannel) }}</button>
+          <button v-if="fromChannel" type="button" class="sm ghost" :title="tr.tips.otherInput" @click="stopListening(); emit('otherInput')">{{ ux.otherInput(fromChannel) }}</button>
           <span v-if="same" class="small muted" role="status">{{ ux.alreadyMapped(channelName(map.channel)) }}</span>
           <span v-else-if="map.channel >= 0" class="small muted" role="status">{{ ux.savesGuessedHand }}</span>
           <span v-else />
@@ -314,7 +317,7 @@ function saveInput(closeAfter = false) {
         <span />
         <div class="row">
           <button type="button" :disabled="busy" :title="tr.tips.saveControl" @click="saveInput()">{{ tr.saveControl }}</button>
-          <button type="button" class="primary" :disabled="busy" @click="saveInput(true)">{{ tr.saveAndExit }}</button>
+          <button type="button" class="primary" :disabled="busy" :title="tr.tips.saveAndExit" @click="saveInput(true)">{{ tr.saveAndExit }}</button>
         </div>
       </div>
     </section>

@@ -94,14 +94,14 @@ function save() {
         <span class="small muted">{{ tr.kinds[i.kind] }}</span>
         <input :value="draft.get(i.id)?.short ?? i.short ?? ''" maxlength="8" :placeholder="drawnLabel({ ...i, short: undefined })"
           :aria-label="ux.shortName" :title="tr.tips.shortName" style="width: 80px" @input="change(i.id, { short: ($event.target as HTMLInputElement).value })">
-        <span v-if="!i.at" class="pill plain">{{ ux.notOnDrawing }}</span>
+        <span v-if="!i.at" class="pill plain" :title="ux.notOnDrawingTip">{{ ux.notOnDrawing }}</span>
         <button v-else type="button" class="sm ghost" :title="tr.tips.offDrawing" @click.stop="change(i.id, { at: null })">{{ ux.offDrawing }}</button>
       </li>
     </ul>
     <template #footer>
       <span class="small muted grow">{{ ux.changedCount(changed.length) }}</span>
-      <button type="button" @click="modal?.close()">{{ tr.cancel }}</button>
-      <button type="button" class="primary" :disabled="!changed.length || busy" @click="save">{{ ux.saveDrawing }}</button>
+      <button type="button" :title="tr.tips.cancel" @click="modal?.close()">{{ tr.cancel }}</button>
+      <button type="button" class="primary" :disabled="!changed.length || busy" :title="tr.tips.saveDrawing" @click="save">{{ ux.saveDrawing }}</button>
     </template>
   </Modal>
 </template>

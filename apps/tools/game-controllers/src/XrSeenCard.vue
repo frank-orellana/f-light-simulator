@@ -93,7 +93,7 @@ async function checkInVr() {
       <article v-for="r in rows" :key="r.s.key" class="card">
         <div class="spread">
           <span class="title">{{ r.match ? r.match.model.name : tr.unknown }}</span>
-          <span :class="['pill', r.match ? 'exact' : 'unknown']">{{ r.match ? tr.ux.inDb : tr.ux.notInDb }}</span>
+          <span :class="['pill', r.match ? 'exact' : 'unknown']" :title="r.match ? tr.ux.inDbTip : tr.ux.notInDbTip">{{ r.match ? tr.ux.inDb : tr.ux.notInDb }}</span>
         </div>
         <div class="muted small"><code>{{ r.s.key }}</code> · {{ r.s.at }}</div>
         <ul class="channel-list">

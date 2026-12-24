@@ -22,6 +22,6 @@ const otherText = computed(() => (other.value ? tr.ux.otherWay(actionText(props.
   <span :class="['chip', action.status]">
     {{ text }}<span v-if="actionGroup(action.name) !== 'sticks'" class="tag">{{ actionGroupName(actionGroup(action.name)) }}</span>
     <button v-if="other" type="button" :disabled="disabled" :aria-label="otherText" :title="otherText" @click="emit('change', other)">⇄</button>
-    <button type="button" :disabled="disabled" :aria-label="tr.removeAction(text)" @click="emit('drop')">✕</button>
+    <button type="button" :disabled="disabled" :aria-label="tr.removeAction(text)" :title="tr.removeAction(text)" @click="emit('drop')">✕</button>
   </span>
 </template>

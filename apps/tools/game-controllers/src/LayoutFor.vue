@@ -8,18 +8,22 @@ import { isSharedKey } from '@f-light/core/controllerInfo';
 import { t } from './i18n';
 import type { Seen } from './api';
 import type { LivePad } from './livePads';
+import { layoutSystem } from './ui';
 
-const props = defineProps<{ layout: KnownLayout; modelId: string; seen: Seen[] | null; pads: LivePad[]; busy: boolean }>();
+const props = defineProps<{ layout: KnownLayout; modelId: string; seen: Seen[] | null; pads: LivePad[]; busy: boolean;
+  /** The connected controller is read with this layout. */
+  here: boolean;
+}>();
 const emit = defineEmits<{ save: [layout: KnownLayout] }>();
 const g = t.controllerDb.ux.appliesTo;
 
-const system = computed(() => [props.layout.match.browser, props.layout.match.os, props.layout.match.platform].filter(Boolean).join(' / '));
+const system = computed(() => { const m = props.layout.match; return m.browser || m.os || m.platform ? layoutSystem(props.layout) : ''; });
 /** "Firefox 162 Windows" without its version. */
 const browser = (s: string) => s.replace(/ \d+/, '');
 const names = computed(() => layoutNames(props.layout.match).map((name) => {
   const rows = (props.seen ?? []).filter((r) => r.key === name || r.ids.includes(name));
   const where = [...new Set(rows.flatMap((r) => r.saved).flatMap((s) => (s.browser ? [browser(s.browser)] : [])))];
-  return { name, shared: isSharedKey(name), where, here: props.pads.some((p) => p.key === name || p.id === name) };
+  return { name, shared: isSharedKey(name), where, here: props.here && props.pads.some((p) => p.key === name || p.id === name) };
 }));
 /** Controllers connected or seen that no controller has yet, or that another layout of this one has. */
 const more = computed(() => {
@@ -49,9 +53,9 @@ function drop(name: string) {
     <ul class="channel-list">
       <li v-for="n in names" :key="n.name">
         <code class="name">{{ n.name }}</code>
-        <span v-if="n.here" class="pill live">{{ t.controllerDb.ux.connectedPill }}</span>
-        <span v-if="n.shared" class="small muted">{{ g.shared }}</span>
-        <span v-if="n.where.length" class="small muted">{{ g.seenIn(n.where.join(', ')) }}</span>
+        <span v-if="n.here" class="pill live" :title="g.hereTip">{{ t.controllerDb.ux.connectedPill }}</span>
+        <span v-if="n.shared" class="small muted help" :title="t.controllerDb.ux.seenPage.xinput">{{ g.shared }}</span>
+        <span v-if="n.where.length" class="small muted help" :title="g.seenInTip">{{ g.seenIn(n.where.join(', ')) }}</span>
         <button v-if="names.length > 1" type="button" class="icon" :disabled="busy" :title="g.drop" :aria-label="g.drop" @click="drop(n.name)">✕</button>
       </li>
     </ul>

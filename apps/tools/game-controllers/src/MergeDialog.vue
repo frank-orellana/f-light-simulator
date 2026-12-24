@@ -61,14 +61,14 @@ function done() {
 <template>
   <Modal ref="modal" :title="g.title(model.name)" :subtitle="g.help" wide @close="emit('close')">
     <div class="stack">
-      <label class="field">{{ g.into }}
+      <label class="field" :title="g.intoTip">{{ g.into }}
         <select v-model="into">
           <option value="" disabled>{{ g.pick }}</option>
           <option v-for="m in others" :key="m.id" :value="m.id">{{ likely.includes(m.id) ? g.likely(m.name) : m.name }}</option>
         </select>
       </label>
       <p v-if="into && shared" class="callout info small">{{ g.shared }}</p>
-      <label v-if="sources.length" class="field">{{ g.mappings }}
+      <label v-if="sources.length" class="field" :title="g.mappingsHelp">{{ g.mappings }}
         <select v-model="mappingsFrom">
           <option value="">{{ g.keepMappings }}</option>
           <option v-for="s in sources" :key="s.id" :value="s.id">{{ s.text }}</option>
@@ -79,7 +79,7 @@ function done() {
       <template v-if="into && inputs.length">
         <p class="small muted">{{ g.inputsHelp }}</p>
         <div class="fields">
-          <label v-for="i in inputs" :key="i.id" class="field">{{ i.label }}
+          <label v-for="i in inputs" :key="i.id" class="field" :title="g.inputsHelp">{{ i.label }}
             <select v-model="map[i.id]">
               <option value="">{{ g.addNew }}</option>
               <option v-for="x in theirs" :key="x.id" :value="x.id" :disabled="takenBy(x.id, i.id)">{{ x.label }}</option>
@@ -89,8 +89,8 @@ function done() {
       </template>
     </div>
     <template #footer>
-      <button type="button" class="ghost" @click="modal?.close()">{{ tr.cancel }}</button>
-      <button type="button" class="primary" :disabled="busy || !into" @click="done">{{ g.submit }}</button>
+      <button type="button" class="ghost" :title="tr.tips.cancel" @click="modal?.close()">{{ tr.cancel }}</button>
+      <button type="button" class="primary" :disabled="busy || !into" :title="g.help" @click="done">{{ g.submit }}</button>
     </template>
   </Modal>
 </template>

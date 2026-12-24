@@ -51,11 +51,11 @@ function copyMappings() {
       <h4>{{ ux.copyInputsTitle }}</h4>
       <p class="small muted">{{ tr.tips.copyInputs }}</p>
       <div class="row">
-        <select v-model="from" class="grow" :aria-label="tr.copyFrom">
+        <select v-model="from" class="grow" :aria-label="tr.copyFrom" :title="tr.tips.copyInputs">
           <option value="">{{ tr.copyFrom }}</option>
           <option v-for="m in db.models.filter((x) => x.id !== modelId)" :key="m.id" :value="m.id">{{ m.name }}</option>
         </select>
-        <button type="button" class="primary" :disabled="busy || !list.length" @click="copyInputs">{{ ux.copyInputsButton(list.length) }}</button>
+        <button type="button" class="primary" :disabled="busy || !list.length" :title="tr.tips.copyInputs" @click="copyInputs">{{ ux.copyInputsButton(list.length) }}</button>
       </div>
       <p v-if="from && !list.length" class="small muted" role="status">{{ ux.copyNone }}</p>
     </div>
@@ -64,7 +64,7 @@ function copyMappings() {
       <template v-if="target && others.length">
         <p class="small muted">{{ ux.copyMappingsInto(target.text) }}</p>
         <div class="row">
-          <select v-model="fromLayout" class="grow" :aria-label="ux.copyMappings">
+          <select v-model="fromLayout" class="grow" :aria-label="ux.copyMappings" :title="tr.tips.copyMappings">
             <option value="">{{ ux.chooseLayout }}</option>
             <option v-for="o in others" :key="o.layout.id" :value="o.layout.id">{{ o.text }}</option>
           </select>
@@ -74,7 +74,7 @@ function copyMappings() {
       <p v-else class="small muted">{{ ux.copyMappingsNone }}</p>
     </div>
     <template #footer>
-      <button type="button" class="ghost" @click="modal?.close()">{{ tr.cancel }}</button>
+      <button type="button" class="ghost" :title="tr.tips.cancel" @click="modal?.close()">{{ tr.cancel }}</button>
     </template>
   </Modal>
 </template>

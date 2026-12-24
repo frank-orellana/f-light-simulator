@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { api } from './api';
 import { t } from './i18n';
 
@@ -23,17 +23,21 @@ async function load() {
   catch { failed.value = true; }
   finally { busy.value = false; }
 }
+// Shown at once where no token is needed: a local dev server.
+const local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+onMounted(async () => { if (local) await load(); });
+watch(kind, async () => { rows.value = undefined; failed.value = false; if (local || token.value.trim()) await load(); });
 </script>
 
 <template>
   <section>
     <h1>{{ tr.reports }}</h1>
     <form @submit.prevent="load">
-      <label>{{ tr.reportToken }}<input v-model="token" type="password" autocomplete="off" :disabled="busy"></label>
-      <select v-model="kind" :aria-label="tr.reports" :disabled="busy" @change="rows = undefined; failed = false">
+      <label :title="tr.tips.reportToken">{{ tr.reportToken }}<input v-model="token" type="password" autocomplete="off" :disabled="busy"></label>
+      <select v-model="kind" :aria-label="tr.reports" :title="tr.tips.reportKind" :disabled="busy">
         <option v-for="(report, id) in reports" :key="id" :value="id">{{ report.title }}</option>
       </select>
-      <button class="primary" :disabled="busy">{{ busy ? tr.ux.loading : tr.reportOpen }}</button>
+      <button class="primary" :disabled="busy" :title="tr.tips.reportOpen">{{ busy ? tr.ux.loading : tr.reportOpen }}</button>
     </form>
     <p v-if="failed" role="alert" class="callout bad">{{ tr.reportFailed }}</p>
     <p v-else-if="rows && !rows.length" role="status">{{ tr.reportEmpty }}</p>
