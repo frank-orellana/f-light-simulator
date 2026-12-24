@@ -10,6 +10,7 @@ import { systemFromSummary, type SystemInfo } from '@f-light/core/controllers/sy
 import type { InputName } from '@f-light/core/input';
 import { AUX_NAMES } from '@f-light/core/input';
 import type { ControllerType } from '@f-light/core/profile';
+import { t } from './i18n';
 import type { LivePad } from './livePads';
 import type { Seen } from './api';
 
@@ -89,6 +90,33 @@ export function telemetryLayout(db: ControllerDb, modelId: string, connectionId:
     layout.channels = mapChannel(layout.channels, telemetryFact(input.id, b, src)).channels;
   }
   return layout;
+}
+
+/** A new controller's sticks, to record it from nothing (RecordPanel.vue): what its type usually has,
+ *  with their usual actions (Mode 2). None for a yoke or a wheel: those are captured. */
+export function starterInputs(model: ControllerModel): KnownInput[] {
+  const names = t.controllerDb.ux.record.starters;
+  const src = ownerSource('recorded: the usual sticks');
+  const make = (label: string, actions: InputName[], more: Partial<KnownInput>, order: number): KnownInput => ({
+    id: `${model.id}/${slug(label)}`, modelId: model.id, label, kind: 'stick', selfCentring: true, order,
+    actions: actions.map((name) => ({ name, status: 'guessed', sources: [src] })), status: 'guessed', sources: [src], ...stamp, ...more,
+  });
+  const power: InputName[] = ['throttle', 'collective'];
+  if (model.type === 'radio' || model.type === 'gamepad') {
+    return [
+      make(names.leftX, ['yaw'], { stick: 'left', axis: 'x' }, 1),
+      make(names.leftY, power, { stick: 'left', axis: 'y', selfCentring: model.type === 'gamepad' }, 2),
+      make(names.rightX, ['roll'], { stick: 'right', axis: 'x' }, 3),
+      make(names.rightY, ['pitch'], { stick: 'right', axis: 'y' }, 4),
+    ];
+  }
+  if (model.type !== 'flightstick') return [];
+  return [
+    make(names.stickX, ['roll'], { stick: 'right', axis: 'x' }, 1),
+    make(names.stickY, ['pitch'], { stick: 'right', axis: 'y' }, 2),
+    make(names.twist, ['yaw'], {}, 3),
+    make(names.throttle, power, { kind: 'slider', selfCentring: undefined }, 4),
+  ];
 }
 
 const GENERIC = new Set(['controller', 'gamepad', 'joystick', 'wireless', 'virtual']);

@@ -12,7 +12,7 @@ import { controllerSvg, type LiveValue } from '@f-light/core/controllers/drawing
 import { inputsOf, isNamed, issuesFor, layoutNames, mappingFromLayout, scoreLayout } from '@f-light/core/controllers/match';
 import { systemFromSummary, type SystemInfo } from '@f-light/core/controllers/system';
 import {
-  AUX_CONTROLS, AUX_NAMES, CONTROL_NAMES, hatDirection, isInputName, readControls, type AuxName, type InputName, type Mapping, type StickMode, type SwitchSteps,
+  AUX_CONTROLS, AUX_NAMES, CONTROL_NAMES, hatDirection, isInputName, readControls, type AuxName, type InputName, type SwitchSteps,
 } from '@f-light/core/input';
 import { ACTION_MODE } from '@f-light/core/controllers/db';
 import AuxDemo from '@web/ui/AuxDemo.vue';
@@ -25,7 +25,7 @@ import { channelsFromProfile, profileFromLayout, type SetupChannel } from '@f-li
 import { readControllerFile } from '@f-light/core/profile';
 import { downloadController } from '@web/ui/controllerFile';
 import type { LivePad } from './livePads';
-import { appSource, layoutIdHere, newConnection, ownerSource, testedHere, withAction } from './records';
+import { appSource, layoutIdHere, newConnection, ownerSource, starterInputs, testedHere, withAction } from './records';
 import InputDialog from './InputDialog.vue';
 import ActionChip from './ActionChip.vue';
 import AddAction from './AddAction.vue';
@@ -38,7 +38,8 @@ import { gamepadSvg } from '@f-light/core/controllers/gamepadSvg';
 import { remoteHandOf, remoteSvg } from './remoteSvg';
 import Modal from './Modal.vue';
 import IssueDialog from './IssueDialog.vue';
-import GuidedSticks from './GuidedSticks.vue';
+import MoreMenu from './MoreMenu.vue';
+import RecordPanel from './RecordPanel.vue';
 import MergeDialog from './MergeDialog.vue';
 import NewControllerDialog from './NewControllerDialog.vue';
 import { TYPE_ICON, actionGroup, actionName, actionText, layoutLabel, meter, type PickedAction } from './ui';
@@ -47,6 +48,8 @@ const props = defineProps<{
   db: ControllerDb; modelId: string; pads: LivePad[]; sys: SystemInfo; busy: boolean;
   /** Setups saved in the game (telemetry), to suggest mappings from. */
   seen: Seen[] | null;
+  /** Opened to record the connected controller. */
+  record?: boolean;
 }>();
 const emit = defineEmits<{
   save: [kind: RecordKind, record: AnyRecord];
@@ -277,41 +280,6 @@ const svg = computed(() => {
   return controllerSvg(model.value.type, inputs.value, { highlight, selected: selected.value, live: liveValues.value, style: false });
 });
 
-// --- Confirming by moving: while on, each guessed channel of the layout read live is saved as
-// tested once it moves well away from rest, so a copied or suggested layout is confirmed by
-// moving each control once (the input dialog's Confirm does one input at a time).
-const confirmingAll = ref(false);
-const confirmed = new Map<number, string>(); // channel -> its name, waiting to be saved
-const confirmedDone = new Set<string>(); // layout and channel already saved, until the db catches up
-let confirmTimer = 0;
-watch(() => shown.value?.id, () => { confirmingAll.value = false; confirmedDone.clear(); });
-watch(() => values.value, (all) => {
-  const l = live.value;
-  const v = l && all.get(l.pad.index);
-  if (!confirmingAll.value || !l || !v) return;
-  for (const c of guessedIn(l.layout)) {
-    const x = v[c.channel];
-    if (x === undefined || confirmed.has(c.channel) || confirmedDone.has(`${l.layout.id}:${c.channel}`)) continue;
-    const rest = c.rest ?? (c.channel >= l.pad.axes ? 0 : firstSeen.get(l.pad.index)?.[c.channel] ?? 0);
-    if (Math.abs(x - rest) > 0.5) confirmed.set(c.channel, channelName(c.channel));
-  }
-  if (confirmed.size && !confirmTimer) confirmTimer = window.setTimeout(saveConfirmed, 400);
-});
-function saveConfirmed() {
-  confirmTimer = 0;
-  const l = live.value?.layout;
-  if (!l || !confirmed.size) return;
-  const by = localStorage.getItem('controllerDb.testedBy')?.trim();
-  const tested = { ...testedHere(props.sys), ...(by && { by: by.slice(0, 200) }) };
-  const channels = l.channels.map((c) => (confirmed.has(c.channel) && c.status !== 'tested' && c.status !== 'shipped'
-    ? { ...c, status: 'tested' as const, tested, sources: [...c.sources, ownerSource(`moved it: ${confirmed.get(c.channel)}`)].slice(-20) } : c));
-  for (const ch of confirmed.keys()) confirmedDone.add(`${l.id}:${ch}`);
-  confirmed.clear();
-  const all = !guessedIn({ ...l, channels }).length;
-  emit('save', 'layout', { ...l, channels, ...(all && l.status !== 'shipped' && { status: 'tested' as const, tested }) });
-  if (all) confirmingAll.value = false;
-}
-
 // --- As the game reads it: the layout's default actions flown by the game's own code
 // (mappingFromLayout, readControls), in Mode 2 as the actions are written, on the game's sticks.
 const gameMapping = computed(() => (shown.value ? mappingFromLayout(props.db, shown.value, ACTION_MODE) : {}));
@@ -463,15 +431,34 @@ async function importFile(e: Event) {
   fileNote.value = ux.imported(list.length, name) + (split.length ? ' ' + ux.importSplit(split.map(actionName).join(', ')) : '');
 }
 
-// --- The game's guided calibration, for the sticks: what it finds goes in as tested.
-const guiding = ref(false);
 const merging = ref(false);
-function guidedDone(mapping: Mapping, mode: StickMode) {
-  const { list } = channelsFromProfile({ type: model.value?.type ?? 'radio', mapping, mode });
-  const by = localStorage.getItem('controllerDb.testedBy')?.trim();
-  mapActions(list, (h) => ownerSource(`guided setup: ${h.action} on ${channelName(h.channel)}`), { ...testedHere(props.sys), ...(by && { by: by.slice(0, 200) }) });
-  fileNote.value = ux.guidedDone(list.length);
+
+// --- Recording: every input asked for, one move at a time (RecordPanel.vue), into the layout for
+// this browser and system. With none yet, one is made first: another browser's stays as it is.
+const recording = ref(false);
+const connectedPad = computed(() => live.value?.pad ?? strayPad.value ?? null);
+const layoutFor = (p: LivePad) => allLayouts.value.map(({ l }) => ({ l, fit: scoreLayout(l, p, props.sys) }))
+  .filter((x) => x.fit?.quality === 'exact').sort((a, b) => b.fit!.score - a.fit!.score)[0]?.l;
+/** What it asks for: the controller's inputs, or the usual sticks while it has none. */
+const toRecord = computed(() => (inputs.value.length || !model.value ? inputs.value : starterInputs(model.value)));
+const recordingNow = computed(() => (recording.value && live.value && layoutFor(live.value.pad)?.id === shown.value?.id ? live.value : null));
+function startRecording() {
+  const p = connectedPad.value;
+  if (!p) return;
+  const here = layoutFor(p);
+  if (!here) layoutHere(p); // shown once it is saved, below
+  if (toRecord.value.length) recording.value = true;
+  else if (here) emit('capture', here.id, p.index);
 }
+/** Saves a recording, with the usual sticks it was made of when the controller had no inputs. */
+function saveRecording(l: KnownLayout) {
+  const made = inputs.value.length ? [] : toRecord.value.filter((i) => l.channels.some((c) => c.input === i.id));
+  emit('saveMany', [...made.map((i): [RecordKind, AnyRecord] => ['input', i]), ['layout', l]]);
+  recording.value = false;
+}
+watch(() => (recording.value && connectedPad.value ? layoutFor(connectedPad.value)?.id : undefined), (id) => { if (id) picked.value = id; });
+let opened = false; // once: not again when it is unplugged and back
+watch(() => props.record && !!connectedPad.value, (go) => { if (go && !opened) { opened = true; startRecording(); } }, { immediate: true });
 
 // --- A live channel clicked: which input is on it, in the layout shown.
 const chan = ref<number | null>(null);
@@ -635,10 +622,30 @@ const sourceText = (f: { sources: { kind: string; title?: string; url?: string; 
           <span class="help" :title="sourceText(model)">{{ tr.sources(model.sources.length) }}</span>
         </div>
       </div>
-      <button type="button" :title="tr.tips.loadSeedOne" :disabled="busy" @click="emit('loadSeed', model.id)">⤓ {{ tr.loadSeedOne }}</button>
-      <button type="button" :title="tr.tips.editDetails" @click="editingDetails = true">✎ {{ ux.editDetails }}</button>
-      <button v-if="db.models.length > 1" type="button" :title="ux.merge.tip" @click="merging = true">⇄ {{ ux.merge.open }}</button>
+      <button v-if="connectedPad && !recordingNow" type="button" class="primary" :disabled="busy" :title="ux.record.tip" @click="startRecording">● {{ ux.record.open }}</button>
+      <MoreMenu>
+        <button type="button" :title="tr.tips.editDetails" @click="editingDetails = true">{{ ux.editDetails }}</button>
+        <button v-if="live" type="button" :title="ux.record.captureTip" @click="emit('capture', live.layout.id, live.pad.index)">{{ ux.record.capture }}</button>
+        <button type="button" :title="tr.tips.loadSeedOne" :disabled="busy" @click="emit('loadSeed', model.id)">{{ tr.loadSeedOne }}</button>
+        <button v-if="db.models.length > 1" type="button" :title="ux.merge.tip" @click="merging = true">{{ ux.merge.open }}</button>
+        <template v-if="shown">
+          <hr>
+          <button type="button" :title="tr.tips.exportFile" @click="exportFile">{{ ux.exportFile }}</button>
+          <button type="button" :disabled="busy" :title="tr.tips.importFile" @click="fileInput?.click()">{{ ux.importFile }}</button>
+          <button type="button" :disabled="busy" :title="tr.tips.portableExport" @click="emit('exportPortable', model.id)">{{ ux.exportController }}</button>
+          <button type="button" :disabled="busy" :title="tr.tips.portableImportController" @click="portableInput?.click()">{{ ux.importController }}</button>
+        </template>
+      </MoreMenu>
+      <input ref="fileInput" type="file" accept=".json,application/json" hidden @change="importFile">
+      <input ref="portableInput" type="file" accept=".json,application/json" hidden @change="importPortableFile">
     </div>
+
+    <RecordPanel v-if="recordingNow" :key="recordingNow.layout.id" :inputs="toRecord" :layout="recordingNow.layout" :where="shownText" :pad="recordingNow.pad" :sys="sys" :busy="busy"
+      @pause="(on, pad) => emit('pause', on, pad)" @asks="(id) => (selected = id)" @save="saveRecording" @close="recording = false"
+      @capture="emit('capture', recordingNow.layout.id, recordingNow.pad.index)">
+      <template #drawing><Live><div class="drawing" v-html="svg" /></Live></template>
+    </RecordPanel>
+    <template v-else>
 
     <div class="layout-bar">
       <span class="label" :title="tr.tips.showLayout">{{ ux.mappingFor }}</span>
@@ -651,21 +658,8 @@ const sourceText = (f: { sources: { kind: string; title?: string; url?: string; 
         <span class="small muted" :title="tr.tips.progress">{{ ux.mappedOf(mappedCount, inputs.length) }}</span>
         <span class="progress" aria-hidden="true"><i :style="{ width: `${Math.round(100 * mappedCount / inputs.length)}%` }" /></span>
       </template>
-      <button v-if="strayPad && !live" type="button" class="primary" :disabled="busy" :title="tr.tips.layoutHere" @click="layoutHere(strayPad)">{{ tr.layoutHere }}</button>
-      <button v-if="live" type="button" :title="tr.tips.captureAll" @click="emit('capture', live.layout.id, live.pad.index)">{{ ux.captureAll }}</button>
-      <button v-if="live && (confirmingAll || guessedIn(live.layout).length)" type="button" :class="{ primary: !confirmingAll }" :title="ux.confirmAllTip"
-        @click="confirmingAll = !confirmingAll">{{ confirmingAll ? ux.confirmingAll(guessedIn(live.layout).length) : ux.confirmAll(guessedIn(live.layout).length) }}</button>
-      <span v-else-if="!live && guessedIn(shown).length" class="small muted" :title="ux.confirmElsewhereTip">{{ ux.confirmElsewhere(guessedIn(shown).length) }}</span>
-      <button v-if="live" type="button" class="primary" :disabled="busy" :title="ux.guidedSticksTip" @click="guiding = true">{{ ux.guidedSticks }}</button>
+      <span v-if="guessedIn(shown).length" class="small muted" :title="ux.toConfirmTip">{{ ux.toConfirm(guessedIn(shown).length) }}</span>
       <button v-if="shown && shown.status !== 'shipped'" type="button" :disabled="busy" :title="tr.tips.ship" @click="ship(shown, true)">🚀 {{ ux.notInGame }}</button>
-      <template v-if="shown">
-        <button type="button" :disabled="busy" :title="tr.tips.importFile" @click="fileInput?.click()">⤓ {{ ux.importFile }}</button>
-        <button type="button" :title="tr.tips.exportFile" @click="exportFile">⤒ {{ ux.exportFile }}</button>
-        <input ref="fileInput" type="file" accept=".json,application/json" hidden @change="importFile">
-        <button type="button" :disabled="busy" :title="tr.tips.portableExport" @click="emit('exportPortable', model.id)">⤒ {{ ux.exportController }}</button>
-        <button type="button" :disabled="busy" :title="tr.tips.portableImportController" @click="portableInput?.click()">⤓ {{ ux.importController }}</button>
-        <input ref="portableInput" type="file" accept=".json,application/json" hidden @change="importPortableFile">
-      </template>
     </div>
     <p v-if="fileNote" class="callout info small" role="status" style="margin-bottom: 14px">{{ fileNote }}
       <button type="button" class="sm ghost" :aria-label="tr.cancel" @click="fileNote = ''">✕</button></p>
@@ -739,7 +733,7 @@ const sourceText = (f: { sources: { kind: string; title?: string; url?: string; 
             <button v-if="inputs.length" type="button" class="sm danger" :disabled="busy" :title="ux.deleteAllTip" @click="removeAllInputs">🗑 {{ ux.deleteAll }}</button>
           </span>
         </div>
-        <div v-if="model.type === 'radio'" class="panel-body" style="padding-bottom: 0"><p class="callout info small">{{ tr.radioChannels }}</p></div>
+        <div v-if="model.type === 'radio' && mappedCount < inputs.length" class="panel-body" style="padding-bottom: 0"><p class="callout info small">{{ tr.radioChannels }}</p></div>
         <div v-if="!inputs.length" class="panel-body"><div class="empty"><span>{{ ux.noInputs }}</span></div></div>
         <div v-else class="inputs-table">
           <table>
@@ -893,12 +887,11 @@ const sourceText = (f: { sources: { kind: string; title?: string; url?: string; 
       <div><button type="button" :title="tr.tips.addIssue" @click="editingIssue = 'new'">＋ {{ tr.addIssue }}</button></div>
       <p class="small faint">{{ ux.issuesElsewhere }}</p>
     </div>
+    </template>
     <MergeDialog v-if="merging" :db="db" :model-id="modelId" :busy="busy" @done="(into, map, mappingsFrom) => emit('merge', into, map, mappingsFrom)" @close="merging = false" />
     <CopyDialog v-if="copying" :db="db" :model-id="modelId" :busy="busy" :target="shown && { layout: shown, text: shownText }"
       :others="otherLayouts.map(({ l, c }) => ({ layout: l, text: layoutLabel(l, c) }))"
       @inputs="(list) => emit('saveMany', list.map((i) => ['input', i]))" @mappings="(l) => emit('save', 'layout', l)" @close="copying = false" />
-    <GuidedSticks v-if="guiding && live && model" :pad="live.pad.index" :axes="live.pad.axes" :type="model.type" :channel-name="channelName"
-      @done="guidedDone" @close="guiding = false" />
     <IssueDialog v-if="editingIssue" :db="db" :busy="busy" :issue="editingIssue === 'new' ? null : editingIssue" :model-id="modelId" :sys="sys"
       @save="(i) => { emit('save', 'issue', i); editingIssue = null; }" @close="editingIssue = null" />
 

@@ -14,6 +14,7 @@ import { api, ApiError, type Seen } from './api';
 import { useLivePads, type LivePad } from './livePads';
 import { appSource, layoutIdHere, matchHere, newConnection, newLayout, newModel, ownerSource, fromTelemetry, hasMapping, similarModels, telemetryLayout } from './records';
 import ModelPage from './ModelPage.vue';
+import MoreMenu from './MoreMenu.vue';
 import Live from '@web/ui/Live.vue';
 import { PAD_VALUES } from './padValues';
 import CapturePanel from './CapturePanel.vue';
@@ -29,7 +30,7 @@ import {
   parsePortableFile, withoutImportedImage, type PortableControllerFile,
 } from './portable';
 
-type Page = { page: 'list' } | { page: 'model'; id: string } | { page: 'capture'; layoutId: string; pad: number }
+type Page = { page: 'list' } | { page: 'model'; id: string; record?: boolean } | { page: 'capture'; layoutId: string; pad: number }
   | { page: 'seen' } | { page: 'issues' } | { page: 'vr' } | { page: 'reports' };
 type Tab = 'list' | 'seen' | 'issues' | 'vr' | 'reports';
 
@@ -229,7 +230,7 @@ async function addDone(v: { name: string; type: ControllerType; kind: Connection
     const conn = newConnection(model.id, v.kind, v.via, ownerSource());
     const layout = newLayout(conn.id, matchHere(p, sys), layoutIdHere(conn.id, sys), src);
     await saveMany([['model', model], ['connection', conn], ['layout', layout]]);
-    go({ page: 'model', id: model.id });
+    go({ page: 'model', id: model.id, record: true });
   } else if (a.from === 'hand') {
     const model = newModel(v.name, v.type, undefined, ownerSource());
     await save('model', model);
@@ -241,12 +242,10 @@ async function addDone(v: { name: string; type: ControllerType; kind: Connection
     go({ page: 'model', id: model.id });
   }
 }
-/** A known model connected another way, or in another browser: a new layout for it here,
- *  then its page (or, from an input's dialog, stay to map into it). */
-async function newLayoutHere(p: LivePad, connectionId: string, stay = false) {
-  const layout = newLayout(connectionId, matchHere(p, sys), layoutIdHere(connectionId, sys), appSource(`connected: ${p.id.slice(0, 120)}`));
-  if (!db.value?.layouts.some((l) => l.id === layout.id)) await save('layout', layout);
-  if (!stay) go({ page: 'model', id: db.value?.connections.find((c) => c.id === connectionId)?.modelId ?? '' });
+/** A known model connected another way, or in another browser: a new layout for it here. */
+async function newLayoutHere(p: LivePad, connectionId: string) {
+  const id = freeId(layoutIdHere(connectionId, sys), new Set(db.value?.layouts.map((l) => l.id)));
+  await save('layout', newLayout(connectionId, matchHere(p, sys), id, appSource(`connected: ${p.id.slice(0, 120)}`)));
 }
 
 // The library: search, and which models a connected controller belongs to.
@@ -329,12 +328,12 @@ const captureLayout = computed(() => (page.value.page === 'capture' ? db.value?.
             <h1>{{ ux.tabControllers }}</h1>
             <p class="lede">{{ ux.homeLede }}</p>
           </div>
-          <div class="row">
-            <button type="button" :disabled="busy" :title="tr.tips.portableExportDatabase" @click="exportDatabase">⤒ {{ ux.exportDatabase }}</button>
-            <button type="button" :disabled="busy" :title="tr.tips.portableImport" @click="portableInput?.click()">⤓ {{ ux.importDatabase }}</button>
-            <input ref="portableInput" type="file" accept=".json,application/json" hidden @change="importDatabaseFile">
-            <button type="button" :disabled="busy" :title="tr.tips.loadSeed" @click="loadSeed">⤓ {{ tr.loadSeed }}</button>
-          </div>
+          <MoreMenu>
+            <button type="button" :disabled="busy" :title="tr.tips.portableExportDatabase" @click="exportDatabase">{{ ux.exportDatabase }}</button>
+            <button type="button" :disabled="busy" :title="tr.tips.portableImport" @click="portableInput?.click()">{{ ux.importDatabase }}</button>
+            <button type="button" :disabled="busy" :title="tr.tips.loadSeed + ' ' + tr.seedHelp" @click="loadSeed">{{ tr.loadSeed }}</button>
+          </MoreMenu>
+          <input ref="portableInput" type="file" accept=".json,application/json" hidden @change="importDatabaseFile">
         </div>
 
         <section class="section">
@@ -363,14 +362,8 @@ const captureLayout = computed(() => (page.value.page === 'capture' ? db.value?.
                 </div>
                 <p v-if="matchOf(p)!.quality !== 'exact'" class="small muted">{{ ux.closeHelp }}</p>
                 <div class="row foot">
-                  <template v-if="matchOf(p)!.quality === 'exact'">
-                    <button type="button" class="primary" :title="tr.tips.open" @click="go({ page: 'model', id: matchOf(p)!.model.id })">{{ ux.openMap }}</button>
-                    <button type="button" :title="tr.tips.capture" @click="go({ page: 'capture', layoutId: matchOf(p)!.layout.id, pad: p.index })">{{ tr.capture }}</button>
-                  </template>
-                  <template v-else>
-                    <button type="button" class="primary" :disabled="busy" :title="tr.tips.layoutHere" @click="newLayoutHere(p, matchOf(p)!.layout.connectionId)">{{ tr.layoutHere }}</button>
-                    <button type="button" :title="tr.tips.open" @click="go({ page: 'model', id: matchOf(p)!.model.id })">{{ tr.open }}</button>
-                  </template>
+                  <button type="button" :class="{ primary: matchOf(p)!.quality !== 'exact' }" :disabled="busy" :title="ux.record.tip" @click="go({ page: 'model', id: matchOf(p)!.model.id, record: true })">● {{ ux.record.open }}</button>
+                  <button type="button" :class="{ primary: matchOf(p)!.quality === 'exact' }" :title="tr.tips.open" @click="go({ page: 'model', id: matchOf(p)!.model.id })">{{ tr.open }}</button>
                 </div>
               </template>
               <template v-else>
@@ -412,19 +405,18 @@ const captureLayout = computed(() => (page.value.page === 'capture' ? db.value?.
               <span class="big">＋</span><span>{{ tr.newByHand }}</span>
             </button>
           </div>
-          <p class="small faint" style="margin-top: 10px">{{ tr.seedHelp }}</p>
         </section>
       </template>
 
       <ModelPage
         v-else-if="db && page.page === 'model'"
-        :db="db" :model-id="page.id" :pads="pads" :sys="sys" :busy="busy" :seen="seen"
+        :db="db" :model-id="page.id" :pads="pads" :sys="sys" :busy="busy" :seen="seen" :record="page.record"
         @save="save" @save-many="saveMany" @load-seed="loadSeedOf" @remove="(k: RecordKind, id: string) => { remove(k, id); if (k === 'model') back(); }"
         @remove-inputs="removeInputs"
         @capture="(layoutId: string, pad: number) => go({ page: 'capture', layoutId, pad })"
         @pause="(on: boolean, pad: number) => (on ? nav.paused.add(pad) : nav.paused.delete(pad))"
         @live="(pad: number | null) => (nav.shown = pad)"
-        @layout-here="(p: LivePad, connectionId: string) => newLayoutHere(p, connectionId, true)"
+        @layout-here="newLayoutHere"
         @join-layouts="joinLayouts"
         @merge="(into: string, inputs: Record<string, string | null>, mappingsFrom?: string) => merge((page as { id: string }).id, into, inputs, mappingsFrom)"
         @image="(blob: Blob | null, id: string) => run(() => (blob ? api.putImage(id, blob) : api.removeImage(id)), tr.saved)"

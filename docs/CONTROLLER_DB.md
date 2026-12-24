@@ -123,10 +123,9 @@ game's strings (`apps/web/src/i18n`) and VR board by path (`@web`). Players neve
   show as a short message in the corner. Statuses are coloured pills everywhere (guessed,
   looked up, tested, shipped; exact, close, guess).
 - **Controllers tab:** first the controllers connected now, as cards with one activity bar per
-  channel and the best match. The card's main button is the next step: Open and map for an
-  exact match, New layout for this browser for a close match or guess, Add this controller for
-  one not in the database. Below, the library as searchable cards, a card to add one by hand,
-  and the looked-up data and players' controllers buttons.
+  channel and the best match. Its buttons are Record and Open, or Add this controller for one not in
+  the database, which then goes straight to Record. Below, the library as searchable cards and a
+  card to add one by hand; loading looked-up data and files are in More.
 - **New controller:** one dialog with name, type and connection as segmented choices: from a
   connected one (then straight to its page), from telemetry (one guessed input per channel
   players set up), or by hand.
@@ -135,7 +134,9 @@ game's strings (`apps/web/src/i18n`) and VR board by path (`@web`). Players neve
   dialog). Under it a bar that stays on top while scrolling:
   **Mapping for** picks the layout shown (the one the connected controller matches best by
   default), with how many inputs it maps, Live when the controller is connected, New layout for
-  this browser when the match is not exact, and Capture all inputs. Three views below:
+  this browser when the match is not exact, and how many inputs are still to confirm. Beside the
+  name, **Record**, and a More menu for the rest (details, an input not listed, looked-up data,
+  merging, files). Three views below:
   - *Inputs:* the drawing and the live channels on the left, the inputs table on the right.
     When the model has multiple layouts, **Copy all mappings** copies the channel assignments
     from another layout of the same controller into the one shown. It confirms before replacing
@@ -151,10 +152,16 @@ game's strings (`apps/web/src/i18n`) and VR board by path (`@web`). Players neve
   - *Connections and layouts:* each connection with its layouts as cards (match, status, Map
     this one, Capture with, Ship, edit match, remove, channels).
   - *Issues* that name this controller.
-- **Capture inputs or New layout for this browser:** Capture inputs captures into the layout
-  that matched the connected controller, even one made for another browser. New layout for
-  this browser makes an empty layout for this browser, system and connection first, so the
-  other one stays as it is: use it when the match is close or a guess.
+- **Record:** the way to set up or check a controller. It starts from a known pose (sticks let go,
+  power and levers down, switches up, knobs in the middle), asks for each input one move at a time
+  ("Push it forward, away from you"), and takes a move once it is held still (0.4 s). So it finds the
+  channel and also which way it goes, which seeing that something moved cannot tell. Skip leaves
+  an input as it was; the list below jumps to any. The review says what changes (moved, the other
+  way round, new) and nothing is saved before it; saved facts are tested here, with what each move
+  read (`ChannelFact.reads`). It records into the layout for this browser and system, making it
+  first when there is none, so another browser's stays as it is. A controller with no inputs yet
+  starts from the usual sticks of its type (`starterInputs`). Code: `record.ts` in core (`Recorder`,
+  `applyRecording`), `RecordPanel.vue`.
 - **Inputs and kinds:** the inputs table has a Channel column: where each input arrives in the
   layout shown (SA on axis 6), which is what the database is for. The kind describes the
   physical control (the Channel column shows the mapping's own status in the layout shown, the
@@ -176,6 +183,12 @@ game's strings (`apps/web/src/i18n`) and VR board by path (`@web`). Players neve
     (`mapChannel` in `edit.ts`): another input on that channel is unmapped, and the input
     keeps one channel per way. With no layout for this browser, the dialog offers New layout
     for this browser first. The dialog shows what each of its channels reads now.
+  - *The control itself:* name, short name on the drawing, kind, positions, when let go,
+    stick side and axis, place.
+    These are the input record, on the model, so every layout of that controller shares them.
+    Save keeps editing; Save and exit saves the details and closes. Closing with unsaved details
+    asks before discarding them. Channel and action changes save immediately.
+  The dialog sits over the page (Esc, B or × requests closing), so the page does not move.
 - **Device ids:** the same product calls itself different things per browser, system and
   connection. Each layout keeps the key and ids it matches (`match.key`, `match.ids`), so they
   are exported and merged with it; there is no separate list per controller. Adding a connected
@@ -222,25 +235,10 @@ game's strings (`apps/web/src/i18n`) and VR board by path (`@web`). Players neve
   the two buttons into one control.
 - **Drawing:** VR remotes and Xbox-style pads have a drawing of their own, from Frank's
   references (`remoteSvg.ts` in the app; core `gamepadSvg.ts`, also in the game's controller setup), with each part's actions beside it.
-- **Guided stick setup:** with the layout read live, the layout bar's Guided stick setup runs
-  the game's guided calibration for the sticks only (`useCalibration`): move everything, let
-  go, then power, yaw, pitch and roll. Each goes to the input with that action (a new input
-  when none has it), as tested here, in the stick mode picked (radios and gamepads). The
-  other inputs are mapped as before.
-- **Confirm by moving:** with the layout read live, the layout bar's Confirm by moving saves
-  each guessed channel as tested once it moves well away from rest (0.5), so a copied or
-  suggested layout is confirmed by moving every control once, watching the drawing. Facts are
-  only tested in the browser and system their layout is for: shown elsewhere, the bar says
-  so instead.
-  - *The control itself:* name, short name on the drawing, kind, positions, when let go,
-    stick side and axis, place.
-    These are the input record, on the model, so every layout of that controller shares them.
-    Save keeps editing; Save and exit saves the details and closes. Closing with unsaved details
-    asks before discarding them. Channel and action changes save immediately.
-  The dialog sits over the page (Esc, B or × requests closing), so the page does not move.
 - **Back:** each screen is a browser history entry, so the Back button, the browser's back
   button, Esc and B on a gamepad all go back. Every button has a tooltip.
-- **Capture:** move one input through all its positions and let go. The page shows every raw
+- **Add an input not listed (capture):** in More, and at the end of a recording. Move one
+  input through all its positions and let go. The page shows every raw
   channel, finds the one that moved and guesses its kind (`packages/core/src/controllers/
   capture.ts`). You pick the input (one already there, or a new one with the maker's name), its
   default action and whether it is inverted. Saving marks the input, the action, the channel

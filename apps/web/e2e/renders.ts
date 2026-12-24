@@ -186,7 +186,11 @@ async function controllers(browser: Browser) {
     await guardOn(page);
     await page.waitForSelector('.pad-card');
     await watch(page, 'controllers: list');
-    await press(page, 'Open and map');
+    await press(page, 'Record', '.pad-card button');
+    await press(page, 'Start', '.record button');
+    await watch(page, 'controllers: recording');
+    await page.goto(server.url);
+    await press(page, 'Open', '.pad-card button');
     await watch(page, 'controllers: a controller');
     await press(page, /./, '.inputs-table tbody tr');
     await watch(page, 'controllers: an input');
@@ -194,7 +198,9 @@ async function controllers(browser: Browser) {
     await press(page, 'Xbox-style controller', 'button.card');
     await watch(page, 'controllers: an Xbox-style pad');
     await page.goto(server.url);
-    await press(page, 'Capture inputs');
+    await press(page, 'Open', '.pad-card button');
+    await press(page, 'More', '.more summary');
+    await press(page, 'Add an input not listed', '.more button');
     await watch(page, 'controllers: capture');
     await page.close();
   } finally {
