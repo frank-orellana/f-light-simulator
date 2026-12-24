@@ -12,6 +12,8 @@ to keep a change from making the game slower without anyone noticing.
 Use the same scene, preset, aircraft and season. Start Chrome on an unlocked phone with
 USB debugging authorized. Use the serial from `adb devices`. Keep Chrome in front until
 the tool closes its tab. No LAN server or URL entry is needed.
+After each run close the tabs you opened on the device, and any old ones you find (Frank, 2026-12-24): a
+tab left open skews every later run.
 
 ```sh
 pnpm prof flight --preset low --capture
