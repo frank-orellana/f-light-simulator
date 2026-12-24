@@ -5,10 +5,11 @@ import { test } from 'node:test';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine.js';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial.js';
 import { Scene } from '@babylonjs/core/scene.js';
+import { FACADES } from '@f-light/core/cityModels';
 
 registerHooks({ resolve: (id, context, next) => next(/^@babylonjs\/.*(?<!\.js)$/.test(id) ? `${id}.js` : id === './facades' ? './facades.ts' : id, context) });
 const { Houses, houseMaterial } = await import('../src/render/houses.ts');
-const { FACADES, facadeOf, wallLot } = await import('../src/render/facades.ts');
+const { facadeOf, wallLot } = await import('../src/render/facades.ts');
 
 test('a tile of houses is one mesh, its faces out, its roofs marked', () => {
   const scene = new Scene(new NullEngine()), tile = new Houses(250, 250);

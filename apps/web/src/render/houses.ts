@@ -7,6 +7,7 @@ import { MaterialPluginBase } from '@babylonjs/core/Materials/materialPluginBase
 import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Scene } from '@babylonjs/core/scene';
+import type { IndicesArray } from '@babylonjs/core/types';
 import { drawWalls, wallCorner, type Facade } from './facades';
 
 /** Corners of flat faces, one after another, each wound clockwise from outside; quads or triangles. */
@@ -129,18 +130,28 @@ export class Houses {
   }
 
   mesh(name: string, scene: Scene, material: Material) {
-    const mesh = new Mesh(name, scene), engine = scene.getEngine();
-    mesh.setVerticesData(VertexBuffer.PositionKind, new Float32Array(this.positions));
-    // A byte each, a third of the memory.
-    const bytes = (kind: string, data: Int8Array | Uint8Array, size: number, type: number) => mesh.setVerticesBuffer(
-      new VertexBuffer(engine, data, kind, { stride: 4, size, type, normalized: true, useBytes: true }),
-    );
-    bytes(VertexBuffer.NormalKind, new Int8Array(this.normals), 3, Constants.BYTE);
-    bytes(VertexBuffer.ColorKind, new Uint8Array(this.colours), 4, Constants.UNSIGNED_BYTE);
-    mesh.setVerticesBuffer(new VertexBuffer(engine, new Int16Array(this.walls), 'wallAt', { stride: 8, size: 4, type: Constants.SHORT, useBytes: true }));
-    mesh.setIndices(this.indices);
-    mesh.position.set(this.x, 0, this.z);
-    mesh.material = material;
-    return mesh;
+    return wallMesh(name, scene, material, this.x, this.z, {
+      positions: new Float32Array(this.positions), normals: new Int8Array(this.normals), colours: new Uint8Array(this.colours),
+      walls: new Int16Array(this.walls), indices: this.indices,
+    });
   }
+}
+
+/** What a mesh of walls and roofs is made of: 3 numbers a corner, then 4 of each of the rest (colours' alpha 0: a roof). */
+export interface WallData { positions: Float32Array; normals: Int8Array; colours: Uint8Array; walls: Int16Array; indices: IndicesArray }
+
+export function wallMesh(name: string, scene: Scene, material: Material, x: number, z: number, data: WallData) {
+  const mesh = new Mesh(name, scene), engine = scene.getEngine();
+  mesh.setVerticesData(VertexBuffer.PositionKind, data.positions);
+  // A byte each, a third of the memory.
+  const bytes = (kind: string, list: Int8Array | Uint8Array, size: number, type: number) => mesh.setVerticesBuffer(
+    new VertexBuffer(engine, list, kind, { stride: 4, size, type, normalized: true, useBytes: true }),
+  );
+  bytes(VertexBuffer.NormalKind, data.normals, 3, Constants.BYTE);
+  bytes(VertexBuffer.ColorKind, data.colours, 4, Constants.UNSIGNED_BYTE);
+  mesh.setVerticesBuffer(new VertexBuffer(engine, data.walls, 'wallAt', { stride: 8, size: 4, type: Constants.SHORT, useBytes: true }));
+  mesh.setIndices(data.indices);
+  mesh.position.set(x, 0, z);
+  mesh.material = material;
+  return mesh;
 }

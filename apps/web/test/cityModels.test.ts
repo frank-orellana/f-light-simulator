@@ -1,0 +1,78 @@
+// A city's model as meshes: its faces out, windows counted along each wall, each kind of face in its own mesh.
+import assert from 'node:assert/strict';
+import { registerHooks } from 'node:module';
+import { test } from 'node:test';
+import { NullEngine } from '@babylonjs/core/Engines/nullEngine.js';
+import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial.js';
+import type { Mesh } from '@babylonjs/core/Meshes/mesh.js';
+import { Scene } from '@babylonjs/core/scene.js';
+import { createBuildQueue } from '../src/render/buildQueue.ts';
+import { emptyCover, type CityBuilding } from '@f-light/core/cityModels';
+
+registerHooks({ resolve: (id, context, next) => next(/^@babylonjs\/.*(?<!\.js)$/.test(id) ? `${id}.js` : /^\.\/(facades|houses)$/.test(id) ? `${id}.ts` : id, context) });
+const { cityMeshes } = await import('../src/render/cityModels.ts');
+const { WALL_UNIT } = await import('../src/render/facades.ts');
+
+/** A wall that faces south and the roof behind it; its detail and its stand-in are the wall again. */
+const wall = { corners: [0, 1, 2, 0, 2, 3], start: 30, length: 50 };
+const building: CityBuilding = {
+  u: 0.1, v: 0.1, tall: 12, facade: 'brick', wall: [200, 100, 50], roof: [80, 81, 82],
+  points: [-5, -1, -4, 5, -1, -4, 5, 12, -4, -5, 12, -4, 5, 12, 4, -5, 12, 4],
+  faces: [wall, { corners: [3, 2, 4, 3, 4, 5], start: 0, length: 0 }, wall, wall], large: 2, own: 3,
+};
+const scene = new Scene(new NullEngine()), rect = { x0: 1000, z0: 2000, x1: 2800, z1: 3800 };
+const builds = createBuildQueue(), built: Mesh[] = [];
+const make = (stands: boolean) => cityMeshes({ cover: emptyCover(), buildings: [building] }, rect, 't', scene, new StandardMaterial('m', scene), 1.5, () => stands, () => 7, builds, (m) => built.push(m));
+const city = make(true), reach = { itself: 1000, detail: 300 };
+/** A run stops after its share of a frame: as many as there can be jobs. */
+const runAll = () => { for (let i = 0; i < 9; i++) builds.run(); };
+/** What shows from x once all that is asked for is built. */
+const seen = (x: number) => { city.show(x, 2200, reach); runAll(); return built.filter((m) => m.isEnabled()).map((m) => m.name); };
+
+test('a part of a tile stands where its buildings are, on the ground there', () => {
+  assert.deepEqual(seen(4000), ['worldCityFar@t/0']);
+  assert.deepEqual(seen(2000), ['worldCity@t/0']); // the tile's south-west part
+  const mesh = built.find((m) => m.name === 'worldCity@t/0')!, at = mesh.getVerticesData('position')!, xs = [], ys = [], zs = [];
+  for (let i = 0; i < at.length; i += 3) { xs.push(at[i] + mesh.position.x); ys.push(at[i + 1]); zs.push(at[i + 2] + mesh.position.z); }
+  assert.deepEqual([Math.min(...xs), Math.max(...xs)].map(Math.round), [1175, 1185]);
+  assert.deepEqual([Math.min(...ys), Math.max(...ys)], [5.5, 19]); // the foundation, under the ground at 7
+  assert.deepEqual([Math.min(...zs), Math.max(...zs)].map(Math.round), [2176, 2184]);
+  assert.equal(mesh.getTotalIndices(), 12);
+  assert.equal(at.length / 3, 8); // corners shared inside a face
+});
+
+test('the wall looks south and its windows go on from where its face starts; the roof is marked and up', () => {
+  const mesh = built.find((m) => m.name === 'worldCity@t/0')!, normals = mesh.getVerticesData('normal')!, colours = mesh.getVerticesData('color')!, walls = mesh.getVerticesData('wallAt')!;
+  assert.ok(normals[2] < -0.99 && normals[4 * 3 + 1] > 0.99);
+  assert.ok(colours[3] === 1 && colours[4 * 4 + 3] === 0);
+  const along = [0, 1, 2, 3].map((i) => walls[4 * i] * WALL_UNIT);
+  assert.ok(Math.abs(Math.min(...along) - 30) < 0.02 && Math.abs(Math.max(...along) - 40) < 0.02);
+});
+
+test('the small parts only close by; what was built is kept; nothing once hidden', () => {
+  assert.deepEqual(seen(1200), ['worldCity@t/0', 'worldCityDetail@t/0']);
+  city.show(4000, 2200, reach);
+  assert.deepEqual(built.filter((m) => m.isEnabled()).map((m) => m.name), ['worldCityFar@t/0']);
+  assert.equal(built.length, 3);
+  assert.deepEqual(city.casters().map((m) => m.name), ['worldCity@t/0']);
+  city.hide();
+  assert.ok(built.every((m) => !m.isEnabled()));
+});
+
+test('what it has stays until the right one is built', () => {
+  const other = make(true), from = built.length;
+  other.show(4000, 2200, reach);
+  runAll();
+  other.show(1200, 2200, reach);
+  assert.ok(built[from].isEnabled());
+  runAll();
+  assert.deepEqual(built.slice(from).map((m) => m.isEnabled()), [false, true, true]);
+  other.dispose();
+});
+
+test('no building where the map has its own', () => {
+  const from = built.length;
+  make(false).show(1200, 2200, reach);
+  runAll();
+  assert.equal(built.length, from);
+});

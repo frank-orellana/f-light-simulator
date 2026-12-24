@@ -1,0 +1,140 @@
+// A city's own 3D model of its buildings (core cityModels.ts) as meshes: each streamed tile's in
+// PARTS x PARTS of them, so that what is out of sight is not drawn, with the small parts
+// (chimneys, plant on roofs, parapets) apart, drawn only near by. Far away a simpler shape
+// stands for each. Each part is built when first in reach, on its own: a whole tile held a frame for 150 ms.
+import type { Material } from '@babylonjs/core/Materials/material';
+import type { Mesh } from '@babylonjs/core/Meshes/mesh';
+import type { Scene } from '@babylonjs/core/scene';
+import type { CityBuilding, CityTile } from '@f-light/core/cityModels';
+import type { BuildQueue } from './buildQueue';
+import { wallCorner } from './facades';
+import { wallMesh } from './houses';
+
+const PARTS = 4;
+/** A face turned up more than this is roof. */
+const ROOF = 0.35;
+
+interface Placed { b: CityBuilding; x: number; ground: number; z: number }
+/** Which of a building's faces: from, to. */
+type Range = (b: CityBuilding) => readonly [number, number];
+const KINDS = {
+  near: { name: 'worldCity', faces: (b) => [0, b.large] },
+  small: { name: 'worldCityDetail', faces: (b) => [b.large, b.own] },
+  far: { name: 'worldCityFar', faces: (b) => [b.own, b.faces.length] },
+} satisfies Record<string, { name: string; faces: Range }>;
+type Kind = keyof typeof KINDS;
+interface Part {
+  x: number; z: number; buildings: Placed[];
+  /** Built when first wanted; empty: it has none. */
+  meshes: Partial<Record<Kind, readonly Mesh[]>>;
+  /** What each waits in the build queue by. */
+  keys: Record<Kind, object>;
+}
+
+export type CityMeshes = ReturnType<typeof cityMeshes>;
+/** stands: false where the map has buildings of its own; changed: called with each new mesh, before it shows. */
+export function cityMeshes(
+  city: CityTile, rect: { x0: number; z0: number; x1: number; z1: number }, name: string, scene: Scene, material: Material, foundation: number,
+  stands: (x: number, z: number) => boolean, heightAt: (x: number, z: number) => number, builds: BuildQueue, changed: (mesh: Mesh) => void,
+) {
+  const width = rect.x1 - rect.x0, depth = rect.z1 - rect.z0, half = Math.max(width, depth) / PARTS / 2;
+  const parts = Array.from({ length: PARTS * PARTS }, (_, i): Part => ({
+    x: rect.x0 + (i % PARTS + 0.5) * width / PARTS, z: rect.z0 + (Math.floor(i / PARTS) + 0.5) * depth / PARTS,
+    buildings: [], meshes: {}, keys: { near: {}, small: {}, far: {} },
+  }));
+  for (const b of city.buildings) {
+    const x = rect.x0 + b.u * width, z = rect.z0 + b.v * depth;
+    if (!stands(x, z)) continue;
+    const at = Math.min(PARTS - 1, Math.floor(b.v * PARTS)) * PARTS + Math.min(PARTS - 1, Math.floor(b.u * PARTS));
+    parts[at].buildings.push({ b, x, z, ground: heightAt(x, z) });
+  }
+  let gone = false, wanted: () => void = () => {};
+  const on = (part: Part, kind: Kind, shown: boolean) => { for (const m of part.meshes[kind] ?? []) m.setEnabled(shown); };
+  function build(part: Part, kind: Kind) {
+    if (gone || part.meshes[kind]) return;
+    const data = meshData(part.buildings, part.x, part.z, KINDS[kind].faces, foundation);
+    part.meshes[kind] = data ? [wallMesh(`${KINDS[kind].name}@${name}/${parts.indexOf(part)}`, scene, material, part.x, part.z, data)] : [];
+    part.meshes[kind].forEach(changed);
+    wanted();
+  }
+  return {
+    /** The buildings themselves within `itself` (m) of the eye and what stands for them beyond; the small parts only within `detail`. */
+    show(x: number, z: number, { itself, detail }: { itself: number; detail: number }) {
+      wanted = () => {
+        for (const part of parts) {
+          if (!part.buildings.length) continue;
+          const away = Math.hypot(Math.max(0, Math.abs(x - part.x) - half), Math.max(0, Math.abs(z - part.z) - half));
+          const kind: Kind = away < itself ? 'near' : 'far', other = kind === 'near' ? 'far' : 'near';
+          const need: Kind[] = away < detail ? [kind, 'small'] : [kind];
+          for (const k of need) if (!part.meshes[k]) builds.add(part.keys[k], () => build(part, k));
+          on(part, kind, true);
+          on(part, other, !part.meshes[kind]); // until the right one is built
+          on(part, 'small', away < detail);
+        }
+      };
+      wanted();
+    },
+    hide() {
+      wanted = () => { for (const part of parts) for (const kind of ['near', 'small', 'far'] as const) on(part, kind, false); };
+      wanted();
+    },
+    /** Whether the ground is where it was built on. */
+    standsOn: (ground: (x: number, z: number) => number) => parts.every((p) => p.buildings.every((b) => b.ground === ground(b.x, b.z))),
+    /** What casts shadows: each part once. */
+    casters: (): readonly Mesh[] => parts.flatMap((p) => p.meshes.near ?? p.meshes.far ?? []),
+    dispose() {
+      gone = true;
+      for (const part of parts) for (const list of Object.values(part.meshes)) for (const m of list) m.dispose(false, false); // the material is shared
+    },
+  };
+}
+
+function meshData(list: readonly Placed[], x0: number, z0: number, range: Range, foundation: number) {
+  let corners = 0;
+  for (const { b } of list) for (let [f, end] = range(b); f < end; f++) corners += b.faces[f].corners.length;
+  if (!corners) return undefined;
+  // As if no two triangles shared a corner; cut to size below.
+  const positions = new Float32Array(corners * 3), normals = new Int8Array(corners * 4), colours = new Uint8Array(corners * 4), walls = new Int16Array(corners * 4);
+  const indices = new Uint32Array(corners);
+  let n = 0, k = 0;
+  for (const { b, x, z, ground } of list) {
+    const p = b.points, used = new Int32Array(p.length / 3).fill(-1);
+    for (let [f, end] = range(b); f < end; f++) {
+      const { corners: c, start, length } = b.faces[f], first = n;
+      let nx = 0, ny = 0, nz = 0;
+      for (let i = 0; i < c.length; i += 3) {
+        const a = 3 * c[i], d = 3 * c[i + 1], e = 3 * c[i + 2];
+        const ux = p[d] - p[a], uy = p[d + 1] - p[a + 1], uz = p[d + 2] - p[a + 2], vx = p[e] - p[a], vy = p[e + 1] - p[a + 1], vz = p[e + 2] - p[a + 2];
+        nx += uz * vy - uy * vz;
+        ny += ux * vz - uz * vx;
+        nz += uy * vx - ux * vy;
+      }
+      const size = Math.hypot(nx, ny, nz) || 1;
+      nx /= size;
+      ny /= size;
+      nz /= size;
+      const roof = ny > ROOF, wall = Math.abs(ny) <= ROOF, flat = Math.hypot(nx, nz) || 1, tx = nz / flat, tz = -nx / flat;
+      let from = Infinity;
+      for (let i = 0; i < c.length; i++) from = Math.min(from, tx * p[3 * c[i]] + tz * p[3 * c[i] + 2]);
+      for (let i = 0; i < c.length; i++) {
+        const q = c[i];
+        // A corner the face has already is not used twice.
+        if (used[q] >= first) { indices[k++] = used[q]; continue; }
+        const px = p[3 * q], py = p[3 * q + 1], pz = p[3 * q + 2];
+        used[q] = n;
+        indices[k++] = n;
+        positions[3 * n] = x + px - x0;
+        positions[3 * n + 1] = ground + (py < 0 ? -foundation : py);
+        positions[3 * n + 2] = z + pz - z0;
+        normals[4 * n] = Math.round(nx * 127);
+        normals[4 * n + 1] = Math.round(ny * 127);
+        normals[4 * n + 2] = Math.round(nz * 127);
+        colours.set(roof ? b.roof : b.wall, 4 * n);
+        colours[4 * n + 3] = roof ? 0 : 255;
+        walls.set(wallCorner(start + tx * px + tz * pz - from, py, length, b.tall, wall ? b.facade : 'plain'), 4 * n);
+        n++;
+      }
+    }
+  }
+  return { positions: positions.slice(0, 3 * n), normals: normals.slice(0, 4 * n), colours: colours.slice(0, 4 * n), walls: walls.slice(0, 4 * n), indices };
+}

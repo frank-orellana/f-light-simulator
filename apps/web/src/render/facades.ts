@@ -4,10 +4,9 @@
 // average (`band`), so it neither flickers nor changes the wall's shade.
 import type { Material } from '@babylonjs/core/Materials/material';
 import { MaterialPluginBase } from '@babylonjs/core/Materials/materialPluginBase';
+import { FACADES, type Facade } from '@f-light/core/cityModels'; // the shader's tables are in its order
 
-/** The kinds of wall. The shader's tables are in this order. */
-export const FACADES = ['plain', 'boards', 'brick', 'office', 'glass', 'hall'] as const;
-export type Facade = (typeof FACADES)[number];
+export type { Facade };
 
 interface Look {
   /** A floor's height and how far apart windows are, m: about, for a wall holds whole ones. */

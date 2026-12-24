@@ -8,12 +8,13 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
+import { bakeBostonTile } from './bostonModels.ts';
 import { EsaWorldCoverSampler } from './esaWorldCover.ts';
 import { bakeSingleOpenFreeMapAerowayTile } from './openFreeMapAeroways.ts';
 import { bakeSingleOpenFreeMapBuildingTile } from './openFreeMapBuildings.ts';
 import { ESA_WORLDCOVER_FOREST } from './recipes.ts';
 import {
-  isWorldBuildings, MAX_TERRAIN_ZOOM, MAX_DETAIL_ZOOM, tileBounds, tileName, WORLD_AEROWAY_ZOOM, WORLD_BUILDING_ZOOM, WORLD_TILES,
+  cityOf, isCityTile, isWorldBuildings, MAX_TERRAIN_ZOOM, MAX_DETAIL_ZOOM, tileBounds, tileName, WORLD_AEROWAY_ZOOM, WORLD_BUILDING_ZOOM, WORLD_TILES,
   WORLD_TREE_ZOOM, type TileKey,
 } from './simCore.ts';
 import { bakeCoarseTerrainTile } from './worldGlobal.ts';
@@ -21,7 +22,7 @@ import { bakeSingleImageryTile, resolveSourcesById, type WorldImagerySource } fr
 import { bakeSingleTerrainTile } from './worldTerrain.ts';
 import { bakeSingleEsaTreeTile } from './worldTrees.ts';
 
-export type DynamicTileKind = 'terrain' | 'imagery' | 'trees' | 'buildings' | 'aeroways';
+export type DynamicTileKind = 'terrain' | 'imagery' | 'trees' | 'buildings' | 'aeroways' | 'city';
 
 const MA_BBOX = { south: 41.2, north: 42.9, west: -73.55, east: -69.9 };
 const US_BBOXES = [
@@ -66,6 +67,7 @@ const limiters: Record<DynamicTileKind, Semaphore> = {
   trees: new Semaphore(2),
   buildings: new Semaphore(3),
   aeroways: new Semaphore(3),
+  city: new Semaphore(1),
 };
 const sourceCache = new Map<string, WorldImagerySource[]>();
 const esaSampler = new EsaWorldCoverSampler();
@@ -105,6 +107,7 @@ export function isValidDynamicTile(kind: DynamicTileKind, tile: TileKey): boolea
   if (x < 0 || x >= max || y < 0 || y >= max) return false;
   if (kind === 'trees') return z === WORLD_TREE_ZOOM;
   if (kind === 'buildings') return z === WORLD_BUILDING_ZOOM;
+  if (kind === 'city') return z === WORLD_BUILDING_ZOOM && cityOf(tile) !== undefined;
   if (kind === 'aeroways') return z === WORLD_AEROWAY_ZOOM;
   return (z >= WORLD_TILES.minZoom && z <= MAX_DETAIL_ZOOM) || z === 6 || z === 3;
 }
@@ -125,7 +128,8 @@ function writeAtomic(file: string, data: Uint8Array | Buffer): void {
 export function keptWorldTile(kind: DynamicTileKind, file: string): Buffer | undefined {
   if (!existsSync(file)) return undefined;
   const bytes = readFileSync(file);
-  return kind === 'buildings' && !isWorldBuildings(bytes) ? undefined : bytes;
+  const old = (kind === 'buildings' && !isWorldBuildings(bytes)) || (kind === 'city' && !isCityTile(bytes));
+  return old ? undefined : bytes;
 }
 
 /**
@@ -174,6 +178,9 @@ export async function getOrBakeWorldTile(
       } else if (kind === 'buildings') {
         out = await bakeSingleOpenFreeMapBuildingTile(tile);
         detail = 'world-openfreemap-buildings';
+      } else if (kind === 'city') {
+        out = await bakeBostonTile(tile, resolveSourcesById(db, ['us-ma-massgis-ortho-2025'])[0]);
+        detail = 'us-ma-boston-3d-models';
       } else {
         out = await bakeSingleOpenFreeMapAerowayTile(tile);
         detail = 'world-openfreemap-aeroways';

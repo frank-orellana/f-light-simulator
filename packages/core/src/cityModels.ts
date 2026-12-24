@@ -1,0 +1,162 @@
+// Cities whose own 3D model of their buildings is open: tiles on the shared Web Mercator z14 grid
+// (places/tiles/city/14/x/y.bin), a layer apart from the OpenStreetMap buildings, which the game
+// leaves out where a tile's `cover` says that the city's model stands.
+//
+// Format FLCM v1 (little-endian):
+//   0..3   ASCII "FLCM"
+//   4..5   uint16 version (1)
+//   6..7   uint16 building count
+//   8..    COVER x COVER bits, rows from the south, each from the west: where buildings stand
+//   then for each building:
+//     uint16 u, v (0..65535 -> 0..1 of the tile), uint16 height (0.1 m), uint8 facade, uint8 0,
+//     uint8 wall r, g, b, uint8 roof r, g, b, uint16 corners, uint16 faces,
+//     uint16 how many of them are large, uint16 how many are its own: the rest are what stands for it far away
+//     corners: int16 x, y, z (UNIT) from (u, v) on the ground
+//     faces: uint16 triangles, uint16 start, uint16 length (0.03 m), then uint16 corner x 3 a triangle
+import type { TileKey } from './worldTiles.ts';
+import { tileBounds } from './worldTiles.ts';
+
+/** The kinds of wall the game can draw (its facades.ts has each one's look). In files by place in this list. */
+export const FACADES = ['plain', 'boards', 'brick', 'office', 'glass', 'hall'] as const;
+export type Facade = (typeof FACADES)[number];
+
+export type CityId = 'boston';
+/** Where there are cities' models: tiles are asked for only there. */
+export const CITIES: readonly { id: CityId; south: number; north: number; west: number; east: number }[] = [
+  { id: 'boston', south: 42.228, north: 42.4, west: -71.192, east: -70.985 },
+];
+/** The city whose model a tile holds, if any. */
+export function cityOf(tile: TileKey): CityId | undefined {
+  const t = tileBounds(tile);
+  return CITIES.find((c) => c.west < t.east && c.east > t.west && c.south < t.north && c.north > t.south)?.id;
+}
+
+const MAGIC = 0x4d434c46; // "FLCM" in little-endian
+/** The format's number: also in the tiles' addresses. */
+export const CITY_MODELS_VERSION = 1;
+/** Cells of the cover along each side of a tile: about 4 m each. */
+export const COVER = 448;
+const COVER_BYTES = COVER * COVER / 8, HEADER_BYTES = 8 + COVER_BYTES, BUILDING_BYTES = 22;
+const UNIT = 0.02, ALONG = 0.03;
+
+/** A flat face: its triangles, and for a wall where on it windows are counted from. */
+export interface CityFace {
+  /** Corners, three a triangle, wound as the game's (clockwise from outside, z forward). */
+  corners: ArrayLike<number>;
+  /** How far along its wall it starts, and how long that is, m: a round wall is many faces. */
+  start: number;
+  length: number;
+}
+export interface CityBuilding {
+  u: number;
+  v: number;
+  /** The roof's top above the ground, m. */
+  tall: number;
+  facade: Facade;
+  /** 0..255. */
+  wall: readonly [number, number, number];
+  roof: readonly [number, number, number];
+  /** x, y, z of each corner, m: from (u, v), y up from the ground. */
+  points: ArrayLike<number>;
+  /** Its own, the large ones first (the rest only shows from near); then the simpler shape that stands for it far away. */
+  faces: CityFace[];
+  large: number;
+  own: number;
+}
+export interface CityTile { cover: Uint8Array; buildings: CityBuilding[] }
+
+export const emptyCover = () => new Uint8Array(COVER_BYTES);
+const cell = (u: number, v: number) => {
+  const x = Math.floor(u * COVER), y = Math.floor(v * COVER);
+  return x < 0 || y < 0 || x >= COVER || y >= COVER ? -1 : y * COVER + x;
+};
+/** Marks (u, v), 0..1 of the tile, as built on. */
+export function setCover(cover: Uint8Array, u: number, v: number) {
+  const n = cell(u, v);
+  if (n >= 0) cover[n >> 3] |= 1 << (n & 7);
+}
+export function covered(cover: Uint8Array, u: number, v: number): boolean {
+  const n = cell(u, v);
+  return n >= 0 && (cover[n >> 3] & (1 << (n & 7))) !== 0;
+}
+
+const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, Math.round(v)));
+
+export function encodeCityTile({ cover, buildings }: CityTile): Uint8Array {
+  let size = HEADER_BYTES;
+  for (const b of buildings) {
+    if (b.points.length / 3 > 65535 || b.faces.length > 65535) throw new Error('FLCM: a building is too large');
+    size += BUILDING_BYTES + b.points.length * 2;
+    for (const f of b.faces) size += 6 + f.corners.length * 2;
+  }
+  const out = new Uint8Array(size), view = new DataView(out.buffer);
+  let at = 0;
+  const u8 = (v: number) => { view.setUint8(at, v); at += 1; };
+  const u16 = (v: number) => { view.setUint16(at, clamp(v, 0, 65535), true); at += 2; };
+  view.setUint32(0, MAGIC, true);
+  at = 4;
+  u16(CITY_MODELS_VERSION);
+  u16(buildings.length);
+  out.set(cover, at);
+  at += COVER_BYTES;
+  for (const b of buildings) {
+    u16(b.u * 65535);
+    u16(b.v * 65535);
+    u16(b.tall * 10);
+    u8(FACADES.indexOf(b.facade));
+    u8(0); // so that all the rest lies on even bytes
+    for (const c of [...b.wall, ...b.roof]) u8(clamp(c, 0, 255));
+    u16(b.points.length / 3);
+    u16(b.faces.length);
+    u16(b.large);
+    u16(b.own);
+    for (let i = 0; i < b.points.length; i++, at += 2) view.setInt16(at, clamp(b.points[i] / UNIT, -32767, 32767), true);
+    for (const f of b.faces) {
+      u16(f.corners.length / 3);
+      u16(f.start / ALONG);
+      u16(f.length / ALONG);
+      for (let i = 0; i < f.corners.length; i++) u16(f.corners[i]);
+    }
+  }
+  return out;
+}
+
+/** Whether a file is in the format of today. */
+export const isCityTile = (bytes: Uint8Array): boolean => {
+  if (bytes.byteLength < HEADER_BYTES) return false;
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  return view.getUint32(0, true) === MAGIC && view.getUint16(4, true) === CITY_MODELS_VERSION;
+};
+
+/** The faces' corners stay in the buffer: a tile has a hundred thousand of them. */
+export function decodeCityTile(buffer: ArrayBuffer | Uint8Array): CityTile {
+  const given = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
+  const bytes = given.byteOffset % 2 ? given.slice() : given;
+  if (!isCityTile(bytes)) throw new Error('FLCM: not a city tile of this version');
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let at = 6;
+  // As little-endian as the file: every device the game runs on is.
+  const words = new Uint16Array(bytes.buffer, bytes.byteOffset, bytes.byteLength >> 1), signed = new Int16Array(bytes.buffer, bytes.byteOffset, bytes.byteLength >> 1);
+  const u8 = () => view.getUint8(at++);
+  const u16 = () => { at += 2; return words[(at >> 1) - 1]; };
+  const count = u16();
+  const cover = bytes.slice(at, at + COVER_BYTES);
+  at += COVER_BYTES;
+  const buildings: CityBuilding[] = [];
+  for (let n = 0; n < count; n++) {
+    const u = u16() / 65535, v = u16() / 65535, tall = u16() / 10, facade = FACADES[u8()] ?? 'plain';
+    at++;
+    const wall = [u8(), u8(), u8()] as const, roof = [u8(), u8(), u8()] as const;
+    const corners = u16(), faceCount = u16(), large = u16(), own = u16();
+    const points = new Float32Array(corners * 3);
+    for (let i = 0; i < points.length; i++, at += 2) points[i] = signed[at >> 1] * UNIT;
+    const faces: CityFace[] = [];
+    for (let f = 0; f < faceCount; f++) {
+      const size = u16() * 3, start = u16() * ALONG, length = u16() * ALONG;
+      faces.push({ corners: words.subarray(at >> 1, (at >> 1) + size), start, length });
+      at += 2 * size;
+    }
+    buildings.push({ u, v, tall, facade, wall, roof, points, faces, large, own });
+  }
+  return { cover, buildings };
+}

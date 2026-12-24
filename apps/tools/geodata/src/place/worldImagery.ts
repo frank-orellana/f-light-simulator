@@ -110,7 +110,7 @@ async function fetchCachedTileBytes(src: WorldImagerySource, z: number, x: numbe
 }
 
 /** Fetches a 256 x 256 RGB buffer from one source at (z, x, y), cropping/upscaling if z > src.maxZoom. */
-async function fetchSourceRgb(src: WorldImagerySource, z: number, x: number, y: number): Promise<Buffer | undefined> {
+export async function imageryPixels(src: WorldImagerySource, z: number, x: number, y: number): Promise<Buffer | undefined> {
   if (z <= src.maxZoom) {
     const bytes = await fetchCachedTileBytes(src, z, x, y);
     if (!bytes) return undefined;
@@ -207,7 +207,7 @@ async function compositeSubTile(
   let missingCount = TILE * TILE;
 
   for (const src of sources) {
-    const rgb = await fetchSourceRgb(src, z, x, y);
+    const rgb = await imageryPixels(src, z, x, y);
     if (!rgb) continue;
     const { mask, count } = findNoDataMask(rgb);
     if (count === TILE * TILE) continue; // entirely black/no-data
