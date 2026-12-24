@@ -42,10 +42,10 @@ is not built yet is greyed out with "Later" in the UI:
             `pnpm places:bundle` counts them (MiB), gzip as a download sees them:
             | Place | MB | gzip MB | trees.bin KB |
             | --- | --- | --- | --- |
-            | KBOS | 8.4 | 5.6 | 91 |
+            | KBOS | 8.4 | 5.6 | 92 |
             | KTVL | 7.8 | 6.3 | 1,721 |
-            | KOWD | 5.0 | 3.9 | 770 |
-            | Marshfield | 4.4 | 3.2 | 643 |
+            | KOWD | 5.1 | 3.9 | 777 |
+            | Marshfield | 4.5 | 3.2 | 644 |
             | MSLP | 4.0 | 2.2 | 699 |
             Every build bundles all five today: web, Android and Windows each carry 29.7 MB (21.1 MB
             gzipped) of their 50, 150 and 500 MB budgets. No place passes 10 MB.
@@ -54,6 +54,8 @@ is not built yet is greyed out with "Later" in the UI:
             bundles may set its `budget_mb` up to 40, for sharper imagery; keep the build totals.
       - [ ] A race package with only its race area: the ground, imagery, buildings and objects
             within the track's race radius of its course (RACING.md, "The race area").
+- [ ] `build-place --offline` leaves the radio frequencies and navaids out of `place.json` without a
+      word, even with their CSV files in the cache (seen 2026-12-24): read the cached files offline.
 - [P] Airport imagery fetcher: fit additional aerial imagery around airports into the ground
       pipeline (`pnpm build-place`, cached in `data/cache/build`):
       - [P] Fit the extra imagery into the ground pipeline.

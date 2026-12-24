@@ -4,9 +4,9 @@
   "slug": "kowd",
   "name": "Norwood Memorial Airport",
   "kind": "airport",
-  "version": 17,
-  "built": "2026-12-23T08:59:06.180Z",
-  "builder": "geodata build-place 10",
+  "version": 18,
+  "built": "2026-12-24T06:33:24.892Z",
+  "builder": "geodata build-place 11",
   "origin": {
     "lat": 42.19052027,
     "lon": -71.17293083,
@@ -462,8 +462,8 @@
     },
     {
       "path": "buildings.json",
-      "bytes": 289234,
-      "sha256": "24b9ae907843bf08fd4a296ade73f91c773255a36246af1550d1787db85d889c"
+      "bytes": 381393,
+      "sha256": "665a42e751f1b3e3fa5b2c4cdfb1422e63569815bc0ae98f3521db751d11929f"
     },
     {
       "path": "far.jpg",
@@ -487,8 +487,8 @@
     },
     {
       "path": "trees.bin",
-      "bytes": 788460,
-      "sha256": "7d8238d78fe7b76646988876ba33404ab015d08586e811c262c2942e2f79ad50"
+      "bytes": 795864,
+      "sha256": "4163e467d4891abc86845dcbd7406f590bd326c6f81ce546acbe1abc1fe48126"
     },
     {
       "path": "water.json",
