@@ -36,6 +36,7 @@ import { help } from '../../../scripts/help.ts';
 import { measureMenu, type MenuTimes } from './benchMenu.ts';
 import { showHistory, showResults, showServers } from './benchResults.ts';
 import { launch, openGame, perf, root } from './game.ts';
+import { openPlaces } from '../placesProxy.ts';
 import { announce, removeOldBuilds, saveResult } from './perfStore.ts';
 import { line, median } from './table.ts';
 
@@ -99,7 +100,7 @@ function removeTree(tree: string) {
 
 /** On this port, or the next free one: another may be serving to a device. */
 async function serve(outDir: string, port: number, host = '127.0.0.1') {
-  const server = await preview({ root, logLevel: 'warn', build: { outDir }, preview: { port, host } });
+  const server = await preview({ root, logLevel: 'warn', build: { outDir }, preview: { port, host, proxy: openPlaces() } });
   return { url: server.resolvedUrls!.local[0], server };
 }
 

@@ -93,6 +93,9 @@ function element<K extends keyof HTMLElementTagNameMap>(tag: K, css: string, tex
   return el;
 }
 
+/** Whether the scenery's server answers. */
+const sceneryAnswers = () => fetch('places-dev/index.json', { cache: 'no-store' }).then((res) => res.ok, () => false);
+
 export function startRunner() {
   setLanguage(null);
   const params = new URLSearchParams(location.search), last = load();
@@ -122,6 +125,12 @@ export function startRunner() {
   const status = element('div', 'position:fixed;inset:auto 0 0 0;z-index:3;padding:6px 10px;background:#000c;font-size:14px;pointer-events:none');
   status.hidden = true;
   document.body.append(card, status);
+  // A map with streamed scenery is measured without it if its server is off: fast, and wrong.
+  if (params.get('map')) sceneryAnswers().then((yes) => {
+    if (yes) return;
+    for (const el of card.querySelectorAll('button')) el.remove();
+    card.append(element('p', 'margin:0;padding:12px;border-radius:8px;background:#7a2620', t.bench.noScenery));
+  }).catch(reportAsyncError);
 
   /** One preset in a new frame; undefined if it failed. */
   function runOne(run: Run, index: number) {

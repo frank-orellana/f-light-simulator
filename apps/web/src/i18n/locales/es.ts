@@ -104,6 +104,7 @@ export const es: Messages = {
     done: 'Listo. Puedes cerrar esta página.',
     sent: 'Guardado en la computadora (pnpm bench --results).',
     notSent: 'Algunos resultados no se guardaron: la computadora no los aceptó.',
+    noScenery: 'El servidor del escenario no responde en la computadora, así que faltaría la ciudad. Inícialo y vuelve a abrir esta página.',
   },
   osd: {
     elements: 'Elementos',

@@ -200,6 +200,8 @@ retry in a fresh tab and check thermal state and console errors before comparing
   open it again and tap Continue. The player's own settings are not touched.
   `/boston` instead of `/b` does downtown Boston, the most buildings there are; it needs the geodata
   server running on the computer (`pnpm bench --map kbos` does the same on the computer itself, unchecked).
+  Any browser on the network gets the scenery from the bench server, not paired in the dashboard; if the
+  geodata server is off, the page says so, as bare ground does 60 fps on anything.
   `/b?presets=low&runs=window&scenes=woods,ground` does less, and `?bench=1` works with `pnpm dev`.
 
   | Column | What it says |

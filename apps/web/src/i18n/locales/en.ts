@@ -109,6 +109,7 @@ export const en = {
     done: 'Done. You can close this page.',
     sent: 'Saved on the computer (pnpm bench --results).',
     notSent: 'Some results are not saved: the computer did not take them.',
+    noScenery: 'The scenery\'s server does not answer on the computer, so the city would be missing. Start it, then open this page again.',
   },
   osd: {
     elements: 'Elements',
