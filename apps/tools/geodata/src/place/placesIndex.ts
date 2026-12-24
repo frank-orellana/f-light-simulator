@@ -4,6 +4,15 @@ import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from '
 import { join } from 'node:path';
 import { INDEX_SCHEMA, type PlaceIndex, type PlaceManifest } from './manifest.ts';
 
+/** A place's line in an index; `size` is that of its place.json. */
+export const indexEntry = (m: PlaceManifest, folder: string, size: number): PlaceIndex['places'][number] => ({
+  id: m.id, slug: m.slug, name: m.name, kind: m.kind, lat: m.origin.lat, lon: m.origin.lon, version: m.version,
+  path: `${folder}/place.json`,
+  bytes: m.files.reduce((n, f) => n + f.bytes, size),
+  shippable: m.release.shippable,
+  bundleIn: m.bundleIn,
+});
+
 /** Rewrites placesDir/index.json from the place.json files in its folders; returns the count. */
 export function writePlacesIndex(placesDir: string): number {
   const index: PlaceIndex = { schema: INDEX_SCHEMA, generated: new Date().toISOString(), places: [] };
@@ -11,13 +20,7 @@ export function writePlacesIndex(placesDir: string): number {
     const path = join(placesDir, d.name, 'place.json');
     if (!d.isDirectory() || !existsSync(path)) continue;
     const m = JSON.parse(readFileSync(path, 'utf8')) as PlaceManifest;
-    index.places.push({
-      id: m.id, slug: m.slug, name: m.name, kind: m.kind, lat: m.origin.lat, lon: m.origin.lon, version: m.version,
-      path: `${d.name}/place.json`,
-      bytes: m.files.reduce((n, f) => n + f.bytes, statSync(path).size),
-      shippable: m.release.shippable,
-      bundleIn: m.bundleIn,
-    });
+    index.places.push(indexEntry(m, d.name, statSync(path).size));
   }
   index.places.sort((a, b) => (a.id < b.id ? -1 : 1));
   writeFileSync(join(placesDir, 'index.json'), JSON.stringify(index, null, 2) + '\n');

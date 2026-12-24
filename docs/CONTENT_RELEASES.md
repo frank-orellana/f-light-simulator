@@ -238,9 +238,20 @@ Town's base ships everywhere. Its scenery and courses can be selected independen
 - Tested the catalogue with the real env-0 builds through F_LIGHT_PLACES, injecting the
   resulting rows into the env-2 page. Five older builds were flagged. No rebuild or release
   was performed. Configure the same places directory and checkout for day-to-day work.
-- Next handoffs:
-  shared catalogue transaction with Geodata place builds, and production packaging. Keep the
+- Next handoffs: production packaging. Keep the
   private preview payload out of the production catalogue and replace the URL for large maps.
+
+### Releasing a map from Geodata (2026-12-24)
+
+Putting a built place in the app, or taking it out (`geodata/src/place/sync.ts`), passes the same
+build plan as a release from the builder, before anything is written:
+
+- Every file must match its SHA-256 in `place.json`, and the licence must allow it.
+- Every build target is planned with the new index and the released races and scenery. A plan that
+  fails (a missing map, a size over budget) refuses the change.
+- A map with released races or scenery cannot be taken out; the message names them.
+- The index is written last. When a write fails, the old files and index are put back.
+- Not covered: a builder release and a Geodata release in the same instant (two programs, no lock).
 
 ### Downloads and offline maps (2026-12-24)
 

@@ -18,7 +18,7 @@ import {
 } from './ourairports.ts';
 import { CACHE, DATA, INDEX_DB, PLACES_DIR, ROOT, TILES_DIR, UA } from './paths.ts';
 import {
-  buildArgs, deleteUnusedCache, ensureSettings, contentRows, isListed, listPlaceRows, openFolder, placeDetail, serverUp, settingsOf, storageReport, unbundlePlace,
+  buildArgs, deleteUnusedCache, ensureSettings, contentRows, isListed, listPlaceRows, openFolder, placeDetail, serverUp, settingsOf, storageReport,
 } from './placesApi.ts';
 import { deleteSettings, readSettings, saveSettings, slugFor, type PlaceSettings, type SettingsPatch } from './place/settings.ts';
 import { airportAeroways } from './place/airportAeroways.ts';
@@ -27,7 +27,7 @@ import { saveFlyingArea } from './place/flyingArea.ts';
 import { BUILDER_VERSION, ftToM, type BuildTarget } from './place/manifest.ts';
 import { writePlacesIndex } from './place/placesIndex.ts';
 import { getOrBakeWorldTile, type DynamicTileKind } from './place/onDemandTiles.ts';
-import { SyncError, syncPlaceToWeb } from './place/sync.ts';
+import { SyncError, syncPlaceToWeb, unbundlePlace } from './place/sync.ts';
 import { enrichAirportMapItems, getPoiDetail, listFeaturedPois, loadBuiltPlaces } from './poi.ts';
 import { checkSourceEdit, testPoint } from './sourceEdit.ts';
 import { boxesIntersect, loadTileSourcesFromDb, publicSource, toTileSources } from './sources.ts';
@@ -368,7 +368,7 @@ async function startBatchBuild(input: {
       // Released again only where it already was: a draft is never bundled by a batch.
       if (autoSync && wasBundled) {
         try {
-          const r = await syncPlaceToWeb(p.slug);
+          const r = syncPlaceToWeb(p.slug);
           item.synced = true;
           pushLog(`✓ Synced ${r.slug} v${r.version} (${(r.bytes / 1e6).toFixed(2)} MB, ${r.files} files)`);
         } catch (e) {
@@ -659,11 +659,12 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     }
     if (req.method === 'POST' && action === 'bundle') {
       // Bundled needs Online, so the same version is everywhere (design/README.md, Published vs bundled).
+      const released = syncPlaceToWeb(slug);
       if (ensureSettings(slug, await builtOf())) saveSettings(slug, { online: true });
-      return send(res, 200, await syncPlaceToWeb(slug));
+      return send(res, 200, released);
     }
     if (req.method === 'DELETE' && action === 'bundle') {
-      await unbundlePlace(slug);
+      unbundlePlace(slug);
       return send(res, 200, { slug });
     }
     if (req.method === 'POST' && action === 'open-folder') {

@@ -64,7 +64,7 @@ for (const [idx, place] of targets.entries()) {
   }
   if (doSync && place.syncState !== 'unshipped') {
     try {
-      const r = await syncPlaceToWeb(place.slug);
+      const r = syncPlaceToWeb(place.slug);
       console.log(`Synced ${r.slug} v${r.version} (${(r.bytes / 1e6).toFixed(2)} MB, ${r.files} files) → apps/web/public/places/`);
       synced++;
     } catch (e) {

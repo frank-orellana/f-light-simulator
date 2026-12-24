@@ -1,9 +1,15 @@
-// Licence-gated sync of a built place from data/places/<slug>/ into apps/web/public/places/<slug>/
-// and its bundled places/index.json. Shared by server.ts and rebuildPlaces.ts.
-import { promises as fsp } from 'node:fs';
+// Puts a built place (data/places/<slug>/) in the app's released places (apps/web/public/places/
+// and its index.json), or takes one out. Everything is checked before the first write: the licence,
+// each file's SHA-256, and every build's plan with the released races and scenery. A write that
+// fails puts the old files back. Shared by server.ts and rebuildPlaces.ts.
+import { createHash } from 'node:crypto';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { PLACES_DIR, WEB_PLACES_DIR } from '../paths.ts';
-import { INDEX_SCHEMA, PLACE_SCHEMA, type PlaceIndex, type PlaceManifest } from './manifest.ts';
+import { deliveryPlan, releasedContent } from '../../../delivery.ts';
+import { PLACES_DIR, ROOT } from '../paths.ts';
+import { BUILD_TARGETS, INDEX_SCHEMA, PLACE_SCHEMA, type PlaceIndex, type PlaceManifest } from './manifest.ts';
+import { indexEntry } from './placesIndex.ts';
 
 export interface SyncPlaceResult {
   slug: string;
@@ -21,68 +27,122 @@ export class SyncError extends Error {
   }
 }
 
-/** Copies place.json + all manifest-listed files into apps/web/public/places/<slug>/ and updates index.json. */
-export async function syncPlaceToWeb(slug: string): Promise<SyncPlaceResult> {
+const REPO = path.resolve(ROOT, '../../..');
+type Files = Map<string, Buffer>;
+
+function cleanSlug(slug: string): string {
   const clean = String(slug || '').trim().toLowerCase();
   if (!/^[a-z0-9-]+$/.test(clean)) throw new SyncError(400, 'invalid place slug');
-  const srcDir = path.resolve(PLACES_DIR, clean);
-  if (!srcDir.startsWith(PLACES_DIR + path.sep)) throw new SyncError(403, 'forbidden');
-  const manifestPath = path.join(srcDir, 'place.json');
-  let manifest: PlaceManifest;
+  return clean;
+}
+
+/** place.json and every file it lists, checked against it. */
+function readBuilt(dir: string, slug: string): { manifest: PlaceManifest; files: Files } {
+  let raw: Buffer, manifest: PlaceManifest;
   try {
-    manifest = JSON.parse(await fsp.readFile(manifestPath, 'utf8')) as PlaceManifest;
+    raw = readFileSync(path.join(dir, 'place.json'));
+    manifest = JSON.parse(raw.toString('utf8')) as PlaceManifest;
   } catch {
-    throw new SyncError(404, `built place not found: ${clean}`);
+    throw new SyncError(404, `built place not found: ${slug}`);
   }
+  if (manifest.slug !== slug) throw new SyncError(409, `${slug}/place.json is of ${manifest.slug}`);
   if (manifest.schema !== PLACE_SCHEMA) {
-    throw new SyncError(409, `${clean} is built in place schema ${manifest.schema}; the game reads ${PLACE_SCHEMA}: rebuild it first`);
+    throw new SyncError(409, `${slug} is built in place schema ${manifest.schema}; the game reads ${PLACE_SCHEMA}: rebuild it first`);
   }
   if (!manifest.release?.shippable) {
     const reasons = manifest.release?.reasons?.join('; ') || 'not marked shippable';
-    throw new SyncError(403, `Licence gate blocked bundling ${clean}: ${reasons}`);
+    throw new SyncError(403, `Licence gate blocked bundling ${slug}: ${reasons}`);
   }
-  const destDir = path.resolve(WEB_PLACES_DIR, clean);
-  if (!destDir.startsWith(WEB_PLACES_DIR + path.sep)) throw new SyncError(403, 'forbidden');
-  await fsp.rm(destDir, { recursive: true, force: true });
-  await fsp.mkdir(destDir, { recursive: true });
-  await fsp.copyFile(manifestPath, path.join(destDir, 'place.json'));
+  const files: Files = new Map();
   for (const file of manifest.files) {
-    const from = path.resolve(srcDir, file.path);
-    const to = path.resolve(destDir, file.path);
-    if (!from.startsWith(srcDir + path.sep) || !to.startsWith(destDir + path.sep)) continue;
-    await fsp.mkdir(path.dirname(to), { recursive: true });
-    await fsp.copyFile(from, to);
+    const from = path.resolve(dir, file.path);
+    if (!from.startsWith(path.resolve(dir) + path.sep)) throw new SyncError(403, `forbidden path: ${file.path}`);
+    let data: Buffer;
+    try {
+      data = readFileSync(from);
+    } catch {
+      throw new SyncError(409, `${slug} lacks ${file.path}: rebuild it first`);
+    }
+    if (createHash('sha256').update(data).digest('hex') !== file.sha256) {
+      throw new SyncError(409, `${slug}: ${file.path} is not the file that was built: rebuild it first`);
+    }
+    files.set(file.path, data);
   }
+  return { manifest, files: files.set('place.json', raw) };
+}
 
-  await fsp.mkdir(WEB_PLACES_DIR, { recursive: true });
-  const indexPath = path.join(WEB_PLACES_DIR, 'index.json');
-  let index: PlaceIndex = { schema: INDEX_SCHEMA, generated: new Date().toISOString(), places: [] };
+function readIndex(web: string): PlaceIndex {
+  const file = path.join(web, 'index.json');
+  if (!existsSync(file)) return { schema: INDEX_SCHEMA, generated: '', places: [] };
+  return JSON.parse(readFileSync(file, 'utf8')) as PlaceIndex;
+}
+
+/** Refuses an index with which some build could not be made. */
+function checkBuilds(repo: string, index: PlaceIndex): void {
   try {
-    index = JSON.parse(await fsp.readFile(indexPath, 'utf8')) as PlaceIndex;
-  } catch {
-    /* first index */
+    const source = releasedContent(repo, index);
+    for (const target of BUILD_TARGETS) deliveryPlan(index, source, target);
+  } catch (e) {
+    throw new SyncError(409, `The game could not be built with this change: ${e instanceof Error ? e.message : String(e)}`);
   }
-  const stat = await fsp.stat(manifestPath);
-  const totalBytes = manifest.files.reduce((n, f) => n + f.bytes, stat.size);
-  const entry = {
-    id: manifest.id,
-    slug: manifest.slug,
-    name: manifest.name,
-    kind: manifest.kind,
-    lat: manifest.origin.lat,
-    lon: manifest.origin.lon,
-    version: manifest.version,
-    path: `${manifest.slug}/place.json`,
-    bytes: totalBytes,
-    shippable: manifest.release.shippable,
-    bundleIn: manifest.bundleIn,
-  };
-  const rest = (index.places || []).filter((p) => p.slug !== manifest.slug);
-  const nextIndex: PlaceIndex = {
+}
+
+/** Writes the place's files (null: none) and the index, or leaves both as they were. */
+function commit(web: string, slug: string, files: Files | null, index: PlaceIndex): void {
+  const dest = path.join(web, slug), indexFile = path.join(web, 'index.json');
+  const backup = mkdtempSync(path.join(tmpdir(), 'f-light-place-'));
+  const had = { place: existsSync(dest), index: existsSync(indexFile) };
+  if (had.place) cpSync(dest, path.join(backup, 'place'), { recursive: true });
+  if (had.index) cpSync(indexFile, path.join(backup, 'index.json'));
+  try {
+    rmSync(dest, { recursive: true, force: true });
+    for (const [name, data] of files ?? []) {
+      const to = path.join(dest, name);
+      mkdirSync(path.dirname(to), { recursive: true });
+      writeFileSync(to, data);
+    }
+    mkdirSync(web, { recursive: true });
+    // Last, and whole: the index is what makes the place released.
+    writeFileSync(indexFile + '.tmp', JSON.stringify(index, null, 2) + '\n');
+    renameSync(indexFile + '.tmp', indexFile);
+  } catch (e) {
+    try {
+      rmSync(dest, { recursive: true, force: true });
+      if (had.place) cpSync(path.join(backup, 'place'), dest, { recursive: true });
+      if (had.index) cpSync(path.join(backup, 'index.json'), indexFile);
+      rmSync(indexFile + '.tmp', { recursive: true, force: true });
+    } catch {
+      throw new SyncError(500, `${slug} was not released, and its old files could not be put back. They are in ${backup}`);
+    }
+    rmSync(backup, { recursive: true, force: true });
+    throw e;
+  }
+  rmSync(backup, { recursive: true, force: true });
+}
+
+/** Releases the built place into the app, in place of the version there. */
+export function syncPlaceToWeb(slug: string, repo = REPO, placesDir = PLACES_DIR): SyncPlaceResult {
+  const clean = cleanSlug(slug), web = path.join(repo, 'apps/web/public/places');
+  const { manifest, files } = readBuilt(path.join(placesDir, clean), clean);
+  const old = readIndex(web);
+  const entry = indexEntry(manifest, clean, files.get('place.json')!.length);
+  const index: PlaceIndex = {
     schema: INDEX_SCHEMA,
     generated: new Date().toISOString(),
-    places: [...rest, entry].sort((a, b) => a.slug.localeCompare(b.slug)),
+    places: [...old.places.filter((p) => p.slug !== clean), entry].sort((a, b) => a.slug.localeCompare(b.slug)),
   };
-  await fsp.writeFile(indexPath, JSON.stringify(nextIndex, null, 2) + '\n');
-  return { slug: manifest.slug, version: manifest.version, dest: destDir, bytes: totalBytes, files: manifest.files.length + 1 };
+  checkBuilds(repo, index);
+  commit(web, clean, files, index);
+  return { slug: clean, version: manifest.version, dest: path.join(web, clean), bytes: entry.bytes, files: files.size };
+}
+
+/** Takes the place out of the app; refused while a released race or scenery is on it. */
+export function unbundlePlace(slug: string, repo = REPO): void {
+  const clean = cleanSlug(slug), web = path.join(repo, 'apps/web/public/places');
+  const old = readIndex(web);
+  const users = releasedContent(repo, old).payloads.flatMap((p) => ('map' in p && p.map === clean ? [p.key] : []));
+  if (users.length) throw new SyncError(409, `Released content is on this map: ${users.join(', ')}`);
+  const index = { ...old, generated: new Date().toISOString(), places: old.places.filter((p) => p.slug !== clean) };
+  checkBuilds(repo, index);
+  commit(web, clean, null, index);
 }

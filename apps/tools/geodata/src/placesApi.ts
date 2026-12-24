@@ -408,18 +408,3 @@ export async function deleteUnusedCache(source: string): Promise<void> {
   await fsp.rm(dir, { recursive: true, force: true });
   storageMemo = null;
 }
-
-/** Removes a place from the app's bundled places (apps/web/public/places) and its index.json. */
-export async function unbundlePlace(slug: string): Promise<void> {
-  if (!/^[a-z0-9-]+$/.test(slug)) throw new Error('invalid place slug');
-  await fsp.rm(join(WEB_PLACES_DIR, slug), { recursive: true, force: true });
-  const indexPath = join(WEB_PLACES_DIR, 'index.json');
-  try {
-    const index = JSON.parse(await fsp.readFile(indexPath, 'utf8')) as { places?: { slug: string }[]; generated?: string };
-    index.places = (index.places ?? []).filter((p) => p.slug !== slug);
-    index.generated = new Date().toISOString();
-    await fsp.writeFile(indexPath, JSON.stringify(index, null, 2) + '\n');
-  } catch {
-    /* no bundled index */
-  }
-}
