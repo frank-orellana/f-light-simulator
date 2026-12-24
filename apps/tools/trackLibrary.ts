@@ -28,7 +28,7 @@ export function inspect(store: TrackStore, id: string) {
   const path = file(store.drafts, id);
   const live = existsSync(released) ? readFileSync(released, 'utf8') : '';
   const raw = existsSync(path) ? readFileSync(path, 'utf8') : '';
-  const draft = raw ? JSON.parse(raw) as { base: string | null; track: unknown } : null;
+  const draft = raw ? JSON.parse(raw) as { base: string | null; from: unknown; track: unknown } : null;
   const base = live ? revision(live) : null;
   const token = live || raw ? revision(JSON.stringify([base, revision(raw)])) : 'new';
   return { path, released, live, draft, token, base };
@@ -48,6 +48,8 @@ export function library(store: TrackStore) {
       track, token, draft: !!draft, released: !!live, stale: !!draft && draft.base !== base,
       /** With a draft over it: the course as the game has it, to look at beside the draft. */
       live: draft && live ? parseTrack(JSON.parse(live)) : null,
+      /** The released race the draft began from, to compare with; null: there was none. */
+      from: draft?.from ? parseTrackDraft(draft.from) : null,
     };
   });
 }

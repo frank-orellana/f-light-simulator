@@ -23,7 +23,10 @@ export function mapEntry(root: string, id: string) {
   const draft = raw ? JSON.parse(raw) : null;
   const layer = draft ? parseMapObjects(draft.layer) : live;
   if (layer.map !== id || live.map !== id) throw new Error('map');
-  return { layer, live, base, token: digest(JSON.stringify([base, digest(raw)])),
+  return { layer, live, base,
+    /** The released layer the draft began from, to compare with, and its digest; null: no draft. */
+    from: draft?.from ? parseMapObjects(draft.from) : null, began: (draft?.base ?? null) as string | null,
+    token: digest(JSON.stringify([base, digest(raw)])),
     paired: typeof draft?.paired === 'string' ? draft.paired as string : null, draft: !!draft, stale: !!draft && draft.base !== base };
 }
 

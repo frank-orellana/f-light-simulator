@@ -9,6 +9,8 @@ export interface Unsaved {
   base: string;
   /** Both layers together, as they are edited (scopes.ts, combine). */
   track: RaceTrack;
+  /** The saved version they were made to, both layers too, to compare with one saved since; null: never saved. */
+  from: RaceTrack | null;
 }
 
 const PREFIX = 'f-light.builder.unsaved.';

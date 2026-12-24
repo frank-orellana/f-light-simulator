@@ -23,7 +23,7 @@ const props = defineProps<{
   moved: Moved[];
 }>();
 const emit = defineEmits<{
-  tick: [part: Part, on: boolean]; release: []; close: []; open: [id: string];
+  tick: [part: Part, on: boolean]; release: []; close: []; compare: []; open: [id: string];
   show: [id: string, problem: TrackProblem]; issue: [issue: TrackIssue];
 }>();
 const tb = computed(() => t.builder);
@@ -65,9 +65,10 @@ const issueText = (i: TrackIssue) => (i.code === 'invalid' ? tb.value.issues.inv
         <input type="checkbox" :checked="ticks.race" :disabled="!!race.stop" @change="emit('tick', 'race', checked($event))">
         <b>{{ tb.track }} · {{ race.id }}</b>
       </label>
-      <p>{{ changesText(race.changes) }}</p>
+      <p v-if="race.stop !== 'stale'">{{ changesText(race.changes) }}</p>
       <template v-if="race.stop">
-        <p class="dirty">{{ labels.stops[race.stop] }}</p>
+        <p class="dirty">{{ labels.stops[race.stop] }}
+          <button v-if="race.stop === 'stale'" :title="tb.compare.openTip" @click="emit('compare')">{{ tb.compare.open }}</button></p>
         <ul v-if="race.stop === 'issues'" class="issues">
           <li v-for="(i, n) in race.issues" :key="n" class="error">
             <span>{{ issueWhere(i) }}{{ issueText(i) }}</span>
@@ -86,9 +87,10 @@ const issueText = (i: TrackIssue) => (i.code === 'invalid' ? tb.value.issues.inv
         <input type="checkbox" :checked="ticks.scenery" :disabled="!!scenery.stop" @change="emit('tick', 'scenery', checked($event))">
         <b>{{ tb.mapScenery }} · {{ scenery.map }}</b>
       </label>
-      <p>{{ changesText(scenery.changes) }}</p>
+      <p v-if="scenery.stop !== 'stale'">{{ changesText(scenery.changes) }}</p>
       <p v-if="scenery.stop" class="dirty">
         {{ scenery.stop === 'elsewhere' ? tb.props.paired(scenery.tiedTo ?? '') : labels.stops[scenery.stop] }}
+        <button v-if="scenery.stop === 'stale'" :title="tb.compare.openTip" @click="emit('compare')">{{ tb.compare.open }}</button>
         <button v-if="scenery.stop === 'elsewhere'" :title="tb.tips.track" @click="emit('open', scenery.tiedTo ?? '')">{{ labels.openRace(scenery.tiedTo ?? '') }}</button>
       </p>
       <template v-if="ticks.scenery">

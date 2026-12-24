@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { parseTrack } from '@f-light/core/race/track';
 import { parseMapObjects } from '@f-light/core/props';
 import { mapEntry, mapFiles } from '../../mapLibrary.ts';
-import { inspect, trackStore } from '../../trackLibrary.ts';
+import { inspect, library, trackStore } from '../../trackLibrary.ts';
 import { changeProject } from '../trackFiles.ts';
 import { addRoad, editRoad, findPoint, insertPoint, moveRoad, pointId, removeRoad, slide } from '../src/roads.ts';
 import { History } from '@f-light/core/editor/history';
@@ -233,4 +233,24 @@ test('a failed packaging check restores the previous course and working copy', (
     throw new Error('over budget');
   }), /over budget/);
   assert.equal(inspect(store, course.id).token, saved.token);
+});
+
+test('a draft whose released files changed is saved as it was, and released only once compared', () => {
+  const { root, store, files, request, token } = setup();
+  const change = { ...request, includeCourse: true, course: { ...course, laps: 4 } };
+  const saved = changeProject(root, course.id, token, change, false);
+  assert.deepEqual([saved.map.from, library(store)[0].from], [town, course]);
+  // Someone releases both meanwhile.
+  const theirs = { ...town, objects: town.objects.slice(0, -1) };
+  writeFileSync(files.released, JSON.stringify(theirs));
+  writeFileSync(join(store.released, course.id + '.json'), JSON.stringify({ ...course, laps: 9 }));
+  const now = { ...change, mapToken: mapEntry(root, town.map).token };
+  const again = changeProject(root, course.id, inspect(store, course.id).token, now, false);
+  assert.deepEqual([again.map.stale, again.map.from, library(store)[0].stale], [true, town, true], 'saving alone settles nothing');
+  const release = { ...now, mapToken: again.map.token, reviewed: [course.id + ':' + again.token] };
+  assert.throws(() => changeProject(root, course.id, again.token, release, true), /conflict/);
+  const compared = changeProject(root, course.id, again.token, { ...release, rebase: ['race', 'scenery'] }, false);
+  assert.deepEqual([compared.map.stale, compared.map.from, library(store)[0].stale, library(store)[0].from?.laps], [false, theirs, false, 9]);
+  changeProject(root, course.id, compared.token, { ...release, mapToken: compared.map.token, reviewed: [course.id + ':' + compared.token] }, true);
+  assert.equal(JSON.parse(inspect(store, course.id).live).laps, 4);
 });

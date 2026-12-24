@@ -38,7 +38,26 @@ words for them: **Race**, **Map scenery**; where an object belongs, Map scenery 
   tied one; that other race can still be released on its own.
 - The Open list also has each map's scenery alone, with no race.
 
-In code: `src/moves.ts` (ties, shared with the server), `src/release.ts` (what changes, which
+### Changed elsewhere
+
+Other agents and other windows change the same files. Nothing is overwritten without a look:
+
+- A draft keeps the released version it began from (`from`, beside its digest `base`). When the released
+  one changes, the part says Changed elsewhere; it can still be saved, not released.
+- **Compare…** shows both versions by thing (gates, start slots, settings, objects, roads). What one
+  side changed is taken from it, what both changed asks for a choice, and Show looks at it on the map.
+  Two new things that got the same id both stay. **Save merged draft** saves a draft that goes on
+  from the released version compared with (`rebase` in ProjectChange). The game does not change.
+- The same dialog opens when a save is refused because another window saved first, and for unsaved
+  work restored after someone saved: there it compares with the saved version.
+- The gate order is compared as a whole. A gate added by one side and an order chosen from the other
+  leaves that gate out of the order; Checks names it.
+- **Export** gives the race, or with a map's scenery open alone, that scenery as shown. **Import**
+  takes either file. A scenery file replaces the draft scenery of its map, in one step to undo.
+
+In code: `src/merge.ts`, `src/CompareVersions.vue`; tests in `test/merge.test.ts`.
+
+In code for the rest: `src/moves.ts` (ties, shared with the server), `src/release.ts` (what changes, which
 scenery a race is checked on), `src/ReleaseReview.vue`, and `parts` in `App.vue`. Tests:
 `test/scopes.test.ts` and `test/release.test.ts`.
 
@@ -52,7 +71,7 @@ normal workflow. Preserve undo and warn before losing unsaved edits.
 
 1. Open the latest working copy. Show each part's own state (above). Save draft (Ctrl+S) even during layout work. Never register a draft in game
    data, the public directory, the download index or the service worker. Compare revisions
-   before writes. On conflict allow export and reload, never silently overwrite.
+   before writes. On conflict compare the versions (above), never silently overwrite.
 2. Test Fly uses the current editor state, including unsaved changes. Keep the dev-only test
    path and exclusion from records, ghosts and telemetry. Later add Show drafts to the dev
    game and a preview selector for Race, Free flight and Released. Test from another checkout
@@ -143,14 +162,13 @@ Use separate changes for each item. Check current implementation notes below bef
 ## Implementation log, 2026-12-22
 
 Builder GET /builder-api/tracks lists working entries. PUT /builder-api/tracks/<id> requires
-X-Track-Revision (new for creation) and saves {base, track} in content/drafts/tracks.
+X-Track-Revision (new for creation) and saves {base, from, track} in content/drafts/tracks.
 POST on that path promotes the saved, strictly parsed track after a revision check. The local
 button confirms the course and map. Layout errors still block Test Fly. The game reads only
 packages/core/src/data/tracks and race/tracks.ts. Commit those changes and the draft removal
 together to share the release. Git history is the only local rollback for committed releases.
 Keep different editor sessions on one builder server per checkout. Compare tokens are not
-a distributed lock. On stale base, export the draft, reconcile against the released JSON,
-move the stale draft aside, reload, import the reconciled file and save. A merge UI is pending.
+a distributed lock. On a stale base use Compare… (Changed elsewhere, above).
 The server checks structure and revision tokens. The builder checks geometry before confirmation. The shared licence, full geometry,
 asset and distribution review is still required before introducing remote publication.
 
@@ -198,9 +216,9 @@ Town's base ships everywhere. Its scenery and courses can be selected independen
   This edits the map without creating a course. In a race the left Belongs to selector
   controls placement and listing. The right selector changes the selected objects together.
   A free flight preview hides race objects. Released preview restores the live map objects.
-  Test Fly includes the working map in the dev URL. Export JSON is course-only.
+  Test Fly includes the working map in the dev URL. Export: see Changed elsewhere.
 - The editor joins both sets of props in one history (src/scopes.ts). Only editor IDs are
-  prefixed. On a name collision the moved object or road gets a suffix. A map draft stores {base, layer, paired} in content/drafts/maps
+  prefixed. On a name collision the moved object or road gets a suffix. A map draft stores {base, from, layer, paired} in content/drafts/maps
   by slug. The live files are packages/core/src/data/maps/<slug>/objects.json. Vite reads
   only promoted files. Existing Town roads and objects stay in their original file.
 - The builder reads GET /builder-api/tracks/map/<slug>. PUT and POST now take ProjectChange
@@ -221,8 +239,7 @@ Town's base ships everywhere. Its scenery and courses can be selected independen
 - Tested the catalogue with the real env-0 builds through F_LIGHT_PLACES, injecting the
   resulting rows into the env-2 page. Five older builds were flagged. No rebuild or release
   was performed. Configure the same places directory and checkout for day-to-day work.
-- Next handoffs: object replacement and anchor migration, map export and
-  conflict comparison, offline cache controls,
+- Next handoffs: object replacement and anchor migration, offline cache controls,
   shared catalogue transaction with Geodata place builds, and production packaging. Keep the
   private preview payload out of the production catalogue and replace the URL for large maps.
 

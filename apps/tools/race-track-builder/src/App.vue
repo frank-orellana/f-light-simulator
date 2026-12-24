@@ -19,7 +19,7 @@ import { testFromSlot, testFromStep, testTrackHash } from '@f-light/core/editor/
 import { trackToJson } from '@f-light/core/editor/trackJson';
 import type { GateKind, GateSide } from '@f-light/core/gates';
 import { insideField, type FieldMap } from '@f-light/core/map';
-import { findModel, findProp, scaleOf, type MapObject, type RoadPiece, type RoadPoint } from '@f-light/core/props';
+import { findModel, findProp, parseMapObjects, scaleOf, type MapObject, type RoadPiece, type RoadPoint } from '@f-light/core/props';
 import { MAPS } from '@f-light/core/maps';
 import { canBend } from '@f-light/core/model/bend';
 import { MODELS } from '@f-light/core/model/models';
@@ -30,6 +30,8 @@ import { setLanguage, t } from './i18n';
 import { modelName } from './i18n/modelNames';
 import { countOf } from './modelCounts';
 import RoadEditor from './RoadEditor.vue';
+import CompareVersions, { type Compared } from './CompareVersions.vue';
+import { compareRace, compareScenery, mergeRace, mergeScenery, sameRace, type Choices, type Difference, type Side } from './merge';
 import ReleaseReview, { type Part } from './ReleaseReview.vue';
 import { editRoad, findPoint, moveRoad, pointId, slide } from './roads';
 import ModelCatalogue from './ModelCatalogue.vue';
@@ -53,7 +55,7 @@ let viewport: Viewport | undefined;
 const view = shallowRef<Viewport>();
 let map: FieldMap | undefined;
 
-interface Entry { track: RaceTrack; token: string; draft: boolean; released: boolean; stale: boolean; live: RaceTrack | null }
+interface Entry { track: RaceTrack; token: string; draft: boolean; released: boolean; stale: boolean; live: RaceTrack | null; from: RaceTrack | null }
 /** The race as the game has it, if it does. */
 const releasedOf = (entry?: Entry) => entry?.live ?? (entry?.released && !entry.draft ? entry.track : null);
 type State = 'unsaved' | 'conflict' | 'released' | 'changes' | 'draft';
@@ -188,30 +190,38 @@ const redo = () => show(edits.redo());
 
 // ---- Loading ----
 
-async function loadTracks() {
+async function fetchTracks(): Promise<Entry[]> {
   const res = await fetch('/builder-api/tracks');
   if (!res.ok) throw new Error(res.statusText);
-  entries.value = await res.json();
+  return res.json();
+}
+async function loadTracks() {
+  entries.value = await fetchTracks();
 }
 
 let catalog: Awaited<ReturnType<typeof loadPlaceCatalog>> = [];
 /** Maps a new track can go on: the hand-made ones and every place in the catalog. */
 const mapIds = ref<string[]>(MAPS.map((m) => m.id));
-interface MapEntry { paired: string | null; layer: MapObjects; live: MapObjects; token: string; draft: boolean; stale: boolean }
+interface MapEntry { paired: string | null; layer: MapObjects; live: MapObjects; from: MapObjects | null; token: string; draft: boolean; stale: boolean }
 const empty = { map: 'town', version: OBJECTS_VERSION, objects: [], roads: [] };
-const working = shallowRef<MapEntry>({ paired: null, layer: empty, live: empty, token: '', draft: false, stale: false });
+const working = shallowRef<MapEntry>({ paired: null, layer: empty, live: empty, from: null, token: '', draft: false, stale: false });
 const mapOnly = ref(false);
 const placeOnMap = ref(false);
-async function useMap(id: string) {
+async function fetchMap(id: string): Promise<MapEntry> {
   const response = await fetch('/builder-api/tracks/map/' + encodeURIComponent(id));
   if (!response.ok) throw new Error(tb.value.loadFailed);
-  const entry: MapEntry = await response.json();
+  return response.json();
+}
+async function useMap(id: string) {
+  const entry = await fetchMap(id);
   const resolved = await resolveMap(id, catalog);
   if (resolved.id !== id) throw new Error(tb.value.loadFailed);
   const terrain = await loadTerrain(resolved);
   working.value = entry;
   version.value = 'draft';
   held.value = null;
+  clashes.value = {};
+  choices.value = { race: {}, scenery: {} };
   placeOnMap.value = localStorage.getItem('builder.scope.' + id) === 'map';
   // The combined editing snapshot owns both layers, including their roads.
   map = { ...terrain, objects: undefined };
@@ -242,8 +252,8 @@ const dirtyScenery = computed(() => loaded.value && !sameScenery(parts.value.sce
 const dirty = computed(() => dirtyRace.value || dirtyScenery.value);
 const raceDraft = computed(() => !mapOnly.value && (dirtyRace.value || !!current.value?.draft));
 const sceneryDraft = computed(() => dirtyScenery.value || working.value.draft);
-const raceState = computed(() => stateOf(current.value, dirtyRace.value));
-const sceneryState = computed(() => stateOf({ ...working.value, released: true }, dirtyScenery.value));
+const raceState = computed(() => (against.value.race ? 'conflict' : stateOf(current.value, dirtyRace.value)));
+const sceneryState = computed(() => against.value.scenery ? 'conflict' : stateOf({ ...working.value, released: true }, dirtyScenery.value));
 /** What moved between the two since the last release, and the race the scenery is tied to by it (moves.ts). */
 const sides = computed(() => ({
   released: { map: working.value.live, race: releasedOf(current.value)?.scenery },
@@ -274,6 +284,91 @@ function setVersion(next: Version) {
   show(edits.value);
 }
 
+// ---- Changed elsewhere (CompareVersions.vue) ----
+
+/** Another version of a part. was: the one both began from; null: not known. released: it is the released one. */
+interface Against<T> { was: T | null; theirs: T; released: boolean }
+/** Saved by someone else under changes not saved here: compared before saving over it. */
+const clashes = shallowRef<{ race?: Against<RaceTrack>; scenery?: Against<MapObjects> }>({});
+/** What each part has to be compared with first: a clash, then the released one that changed under the draft. */
+const against = computed(() => {
+  const row = current.value, map = working.value;
+  return {
+    race: (dirtyRace.value && clashes.value.race) || (row?.stale && row.live ? { was: row.from, theirs: row.live, released: true } : undefined),
+    scenery: (dirtyScenery.value && clashes.value.scenery) || (map.stale ? { was: map.from, theirs: map.live, released: true } : undefined),
+  };
+});
+const comparing = ref(false);
+const choices = ref<Record<Part, Choices>>({ race: {}, scenery: {} });
+const compared = computed<Compared[]>(() => {
+  if (!comparing.value) return [];
+  const { race, scenery } = against.value;
+  return [
+    ...(race ? [{ part: 'race' as const, name: track.value.id, released: race.released, differences: compareRace(race.was, parts.value.course, race.theirs) }] : []),
+    ...(scenery ? [{ part: 'scenery' as const, name: mapName(track.value.map), released: scenery.released, differences: compareScenery(scenery.was, parts.value.scenery, scenery.theirs) }] : []),
+  ];
+});
+function choose(part: Part, keys: string[], side: Side) {
+  choices.value = { ...choices.value, [part]: { ...choices.value[part], ...Object.fromEntries(keys.map((k) => [k, side])) } };
+}
+function compare() {
+  if (busy.value) return;
+  setVersion('draft');
+  comparing.value = true;
+}
+/** Finds what was saved under the unsaved changes here since these versions. */
+function findClashes(race: RaceTrack | null, scenery: MapObjects) {
+  const saved = current.value?.track;
+  clashes.value = {
+    race: dirtyRace.value && saved && !(race && sameRace(race, saved)) ? { was: race, theirs: saved, released: false } : undefined,
+    scenery: dirtyScenery.value && !sameScenery(scenery, working.value.layer) ? { was: scenery, theirs: working.value.layer, released: false } : undefined,
+  };
+  choices.value = { race: {}, scenery: {} };
+}
+/** Reads the saved versions again after a refused save. Changes made here stay; what is unchanged here is taken from there. */
+async function refresh() {
+  const id = track.value.id, mapId = track.value.map;
+  const [rows, entry] = await Promise.all([fetchTracks(), fetchMap(mapId)]);
+  if (track.value.id !== id || track.value.map !== mapId) return;
+  setVersion('draft');
+  const was = { race: current.value?.track ?? null, scenery: working.value.layer };
+  const mine = parts.value, race = dirtyRace.value, scenery = dirtyScenery.value;
+  entries.value = rows;
+  working.value = entry;
+  edits.reset(combine(race || mapOnly.value ? mine.course : current.value?.track ?? mine.course, scenery ? mine.scenery : entry.layer));
+  pick(null);
+  show(edits.value);
+  findClashes(was.race, was.scenery);
+}
+/** Saves the versions put together, as drafts that go on from what they were compared with. */
+async function applyMerge() {
+  const { race, scenery } = against.value;
+  const now = parts.value;
+  const course = race ? mergeRace(now.course, race.theirs, compareRace(race.was, now.course, race.theirs), choices.value.race) : now.course;
+  const layerNow = scenery ? mergeScenery(scenery.theirs, compareScenery(scenery.was, now.scenery, scenery.theirs), choices.value.scenery) : now.scenery;
+  comparing.value = false;
+  pick(null);
+  edits.reset(combine(course, layerNow)); // no undo past it: that would drop the other version again
+  show(edits.value);
+  clashes.value = {};
+  choices.value = { race: {}, scenery: {} };
+  const tied = working.value.paired === track.value.id && !mapOnly.value;
+  const rebase: Part[] = [...(race?.released ? ['race' as const] : []), ...(scenery?.released ? ['scenery' as const] : [])];
+  const changed = { race: dirtyRace.value || !!race?.released, scenery: dirtyScenery.value || !!scenery?.released };
+  if (!changed.race && !changed.scenery) return;
+  await send(false, changed.race || tied, changed.scenery || tied, rebase);
+}
+/** Leaves the comparison to look at a thing; the choices so far stay. */
+function showDifference(part: Part, d: Difference) {
+  comparing.value = false;
+  const item = (d.mine ?? d.theirs ?? d.was) as { position?: Vec3; points?: RoadPoint[] };
+  const inTrack = part === 'scenery' ? 'map/' + d.id : d.id;
+  const sel: Selection | null = d.what === 'gate' || d.what === 'slot' || d.what === 'object' ? { type: d.what, id: inTrack } : null;
+  pick(sel && itemIn(track.value, sel) ? sel : null);
+  const at = item.position ?? item.points?.[0]?.position;
+  if (at) viewport?.focus([at[0], Math.max(at[1], viewport.groundAt(at[0], at[2])), at[2]], 25);
+}
+
 // ---- Edits not saved yet (unsaved.ts) ----
 
 const baseOf = () => `${current.value?.token ?? 'new'} ${working.value.token}`;
@@ -287,7 +382,8 @@ function keepNow() {
   keepTimer = undefined;
   if (offer.value) return true;
   const key = unsavedKey(track.value, mapOnly.value);
-  if (dirty.value) return keepUnsaved(key, { at: Date.now(), base: baseOf(), track: combine(parts.value.course, parts.value.scenery) });
+  if (dirty.value) return keepUnsaved(key, { at: Date.now(), base: baseOf(), track: combine(parts.value.course, parts.value.scenery),
+    from: mapOnly.value || current.value ? combine(current.value?.track ?? parts.value.course, working.value.layer) : null });
   dropUnsaved(key);
   return true;
 }
@@ -303,8 +399,12 @@ function offerUnsaved(next: RaceTrack) {
 function answerOffer(restore: boolean) {
   const kept = offer.value;
   offer.value = null;
-  if (restore && kept) edit(kept.track);
-  else keepNow();
+  if (!restore || !kept) return void keepNow();
+  const changed = kept.base !== baseOf();
+  edit(kept.track);
+  if (!changed || !kept.from) return;
+  const was = separate(kept.from, working.value.layer);
+  findClashes(was.course, was.scenery);
 }
 
 /** A track is on its way: an edit now would be of the last one, and lost. */
@@ -407,6 +507,10 @@ function createTrack() {
 /** Saves the race and the scenery, whichever changed. */
 async function save() {
   if (busy.value || !dirty.value) return false;
+  if ((against.value.race && !against.value.race.released) || (against.value.scenery && !against.value.scenery.released)) {
+    compare();
+    return false;
+  }
   try {
     pairedAfter(working.value.paired, track.value.id, sides.value.released, sides.value.saved, sides.value.now);
   } catch {
@@ -418,7 +522,7 @@ async function save() {
   return send(false, dirtyRace.value || (tied && !mapOnly.value), dirtyScenery.value || tied);
 }
 /** Saves these parts, or releases them as saved, and takes in what the server has after. */
-async function send(release: boolean, race: boolean, scenery: boolean) {
+async function send(release: boolean, race: boolean, scenery: boolean, rebase: Part[] = []) {
   if (busy.value) return false;
   const entry = current.value;
   const { id, map: mapId } = edited.value;
@@ -429,18 +533,23 @@ async function send(release: boolean, race: boolean, scenery: boolean) {
     const res = await fetch('/builder-api/tracks/' + encodeURIComponent(id), {
       method: release ? 'POST' : 'PUT',
       headers: { 'Content-Type': 'application/json', 'X-Track-Revision': entry?.token ?? 'new' },
-      body: JSON.stringify({ map: mapId, mapToken: working.value.token, includeMap: scenery, includeCourse: race,
+      body: JSON.stringify({ map: mapId, mapToken: working.value.token, includeMap: scenery, includeCourse: race, rebase,
         reviewed: release && scenery ? entries.value.filter(row => releasedOf(row)?.map === mapId)
           .map(row => row.track.id + ':' + row.token).sort() : undefined,
         course: !release && race ? JSON.parse(trackToJson(now.course)) : undefined,
         scenery: !release && scenery ? now.scenery : undefined }),
     });
     if (res.status === 422) throw new Error(tb.value.deliveryFailed);
-    if (res.status === 409) throw new Error(tb.value.conflict);
+    if (res.status === 409) {
+      await refresh();
+      if (against.value.race || against.value.scenery) comparing.value = true;
+      throw new Error(tb.value.conflict);
+    }
     if (!res.ok) throw new Error(tb.value.invalidDraft);
     const { token, map: after } = await res.json() as { token: string; map: MapEntry };
     if (race) {
-      const updated = { track: now.course, token, draft: !release, released: release || !!entry?.released, stale: !!entry?.stale, live: release ? null : releasedOf(entry) };
+      const updated = { track: now.course, token, draft: !release, released: release || !!entry?.released, stale: !!entry?.stale && !rebase.includes('race'), live: release ? null : releasedOf(entry),
+        from: release ? null : entry?.draft && !rebase.includes('race') ? entry.from : releasedOf(entry) };
       entries.value = entry ? entries.value.map((row) => row === entry ? updated : row) : [...entries.value, updated];
     }
     if (track.value.map === mapId) {
@@ -472,8 +581,8 @@ const reviewing = ref(false);
 const ticks = ref<Record<Part, boolean>>({ race: false, scenery: false });
 /** Why a part cannot go now. Tied, neither goes without the other. */
 const stops = computed(() => {
-  const race = current.value?.stale ? 'stale' : saveable.value ? null : 'issues';
-  const scenery = working.value.stale ? 'stale' : tiedTo.value && !tiedHere.value ? 'elsewhere' : null;
+  const race = against.value.race ? 'stale' : saveable.value ? null : 'issues';
+  const scenery = against.value.scenery ? 'stale' : tiedTo.value && !tiedHere.value ? 'elsewhere' : null;
   return { race: race ?? (tiedHere.value && scenery ? 'tied' : null), scenery: scenery ?? (tiedHere.value && race ? 'tied' : null) } as const;
 });
 function tick(part: Part, on: boolean) {
@@ -541,11 +650,13 @@ function reviewLink() {
   reviewRelease(part);
 }
 
+/** The race, or with none open the map's scenery as shown. */
 function exportJson() {
-  const blob = new Blob([trackToJson(parts.value.course)], { type: 'application/json' });
+  const { course, scenery } = separate(edited.value, layer.value);
+  const [name, json] = mapOnly.value ? [track.value.map + '-scenery', JSON.stringify(scenery, null, 2) + '\n'] : [track.value.id, trackToJson(course)];
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = `${track.value.id}.json`;
+  a.href = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
+  a.download = `${name}.json`;
   a.click();
   URL.revokeObjectURL(a.href);
 }
@@ -554,13 +665,22 @@ async function importJson(e: Event) {
   const file = (e.target as HTMLInputElement).files?.[0];
   if (!file) return;
   try {
-    const next = parseTrackDraft(JSON.parse(await file.text()));
-    await open(next);
+    const json = JSON.parse(await file.text());
+    if (json.gates) await open(parseTrackDraft(json));
+    else await importScenery(parseMapObjects(json));
   } catch (err) {
     message.value = tb.value.importFailed(err instanceof Error ? err.message : String(err));
   } finally {
     (e.target as HTMLInputElement).value = '';
   }
+}
+/** A map's scenery from a file, in place of the draft's: one step to undo. */
+async function importScenery(next: MapObjects) {
+  if (!mapIds.value.includes(next.map)) throw new Error(next.map);
+  if (track.value.map !== next.map && !await openMap(next.map)) return;
+  setVersion('draft');
+  edit(combine(parts.value.course, next));
+  message.value = tb.value.sceneryImported(mapName(next.map));
 }
 
 // ---- Test flying ----
@@ -991,7 +1111,7 @@ function dragged(next: RaceTrack, done: boolean) {
 
 function onKey(e: KeyboardEvent) {
   const target = e.target as HTMLElement;
-  if (reviewing.value || offer.value) return;
+  if (reviewing.value || comparing.value || offer.value) return;
   const ctrl = e.ctrlKey || e.metaKey;
   if (ctrl && e.key.toLowerCase() === 's') { // from a field too: what is typed there counts first
     e.preventDefault();
@@ -1089,7 +1209,10 @@ onBeforeUnmount(() => {
       v-if="reviewing" v-bind="reviewed" :ticks="ticks" :unsaved="{ race: dirtyRace, scenery: dirtyScenery }"
       @tick="tick" @release="release().catch(console.error)" @close="reviewing = false"
       @show="(id, p) => showProblem(id, p).catch(console.error)" @issue="(i) => { reviewing = false; pickIssue(i); }"
-      @open="(id) => openTied(id).catch(console.error)" />
+      @open="(id) => openTied(id).catch(console.error)" @compare="reviewing = false; compare()" />
+    <CompareVersions
+      v-if="comparing && compared.length" :parts="compared" :choices="choices" @choose="choose" @show="showDifference"
+      @apply="applyMerge().catch(console.error)" @close="comparing = false" />
     <dialog v-if="offer" ref="offerDialog" class="review" aria-labelledby="offer-heading" @cancel.prevent>
       <h2 id="offer-heading">{{ tb.kept.title }}</h2>
       <p>{{ tb.kept.text(mapOnly ? mapName(track.map) : track.id, new Date(offer.at).toLocaleString()) }}</p>
@@ -1124,7 +1247,7 @@ onBeforeUnmount(() => {
       </span>
       <span class="spacer" />
       <button v-if="!mapOnly" :title="tb.tips.testFly" @click="testFly()">▶ {{ tb.testFly }}</button>
-      <button v-if="!mapOnly" :title="tb.tips.exportJson" @click="exportJson">{{ tb.exportJson }}</button>
+      <button :title="mapOnly ? tb.tips.exportScenery : tb.tips.exportJson" @click="exportJson">{{ tb.exportJson }}</button>
       <button :title="tb.tips.importJson" @click="importInput?.click()">{{ tb.importJson }}</button>
       <input ref="importInput" type="file" accept=".json,application/json" hidden @change="importJson">
       <div class="parts">
@@ -1140,9 +1263,10 @@ onBeforeUnmount(() => {
             <option value="released">{{ tb.version.released }}</option>
           </select>
           <b v-else :title="tb.version.none">{{ tb.version.released }}</b>
-          <span v-if="dirtyScenery || working.stale" class="state" :class="sceneryState" :title="tb.sceneryTips[sceneryState]">{{ tb.states[sceneryState] }}</span>
+          <span v-if="dirtyScenery || against.scenery" class="state" :class="sceneryState" :title="tb.sceneryTips[sceneryState]">{{ tb.states[sceneryState] }}</span>
           <span v-if="version === 'released'" class="hint" :title="tb.version.tip">{{ tb.version.kept }}</span>
         </span>
+        <button v-if="against.race || against.scenery" :disabled="busy" :title="tb.compare.openTip" @click="compare">{{ tb.compare.open }}</button>
         <span class="spacer" />
         <button :class="{ primary: dirty }" :disabled="busy || !dirty" :title="dirty ? tb.tips.save : tb.tips.nothingToSave" @click="save">{{ tb.save }}</button>
         <button :class="{ primary: !dirty && (raceDraft || sceneryDraft) }" :disabled="busy" :title="tb.tips.release" @click="reviewRelease()">{{ tb.release }}</button>

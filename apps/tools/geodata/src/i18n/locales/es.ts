@@ -359,7 +359,7 @@ export const es: typeof en = {
     },
     raceTips: {
       draft: 'Guardada solo en el editor de circuitos: el juego aún no tiene esta carrera.', changes: 'El juego tiene una versión anterior. El borrador guardado aún no está en el juego.',
-      released: 'El juego tiene la versión guardada de esta carrera.', conflict: 'La carrera publicada cambió después de empezar este borrador. Compáralas en el editor de circuitos antes de publicar.',
+      released: 'El juego tiene la versión guardada de esta carrera.', conflict: 'La carrera publicada cambió después de empezar este borrador. Ábrela y pulsa Comparar… para juntar las dos.',
     },
     sceneryTips: {
       draft: 'Guardado solo en el editor de circuitos: el juego aún no tiene este escenario.', changes: 'El juego tiene una versión anterior. El borrador guardado aún no está en el juego.',
@@ -378,7 +378,7 @@ export const es: typeof en = {
     blockerTips: {
       licence: 'Una de sus fuentes no se puede redistribuir. Abre Publicar para ver cuál.', oldBuild: 'Anterior a la copia del juego o creado con una herramienta antigua. Reconstrúyelo primero.',
       incomplete: 'A la carrera le faltan puertas, un puesto de salida o un ajuste válido. El editor de circuitos los lista en Revisión.',
-      conflict: 'La versión publicada cambió después de empezar este borrador. Ábrela, exporta tu trabajo y compara.',
+      conflict: 'La versión publicada cambió después de empezar este borrador. Ábrela y pulsa Comparar… para juntar las dos.',
       placeUnreleased: 'El juego no lleva el lugar de esta carrera. Publica primero el lugar.',
       placeLicence: 'El lugar de esta carrera tiene una fuente que no se puede redistribuir.',
     },

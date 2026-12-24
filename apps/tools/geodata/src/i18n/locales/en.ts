@@ -357,7 +357,7 @@ export const en = {
     },
     raceTips: {
       draft: 'Saved in the track builder only: the game does not have this race yet.', changes: 'The game has an older version. The saved draft is not in the game yet.',
-      released: 'The game has the saved version of this race.', conflict: 'The released race changed after this draft began. Compare them in the track builder before releasing.',
+      released: 'The game has the saved version of this race.', conflict: 'The released race changed after this draft began. Open it and press Compare… to put the two together.',
     },
     sceneryTips: {
       draft: 'Saved in the track builder only: the game does not have this scenery yet.', changes: 'The game has an older version. The saved draft is not in the game yet.',
@@ -376,7 +376,7 @@ export const en = {
     blockerTips: {
       licence: 'One of its sources may not be redistributed. Open Release to see which.', oldBuild: 'Older than the game copy or built with an older builder. Rebuild first.',
       incomplete: 'The race is missing gates, a start slot or a valid setting. The track builder lists them in Checks.',
-      conflict: 'The released version changed after this draft began. Open it, export your work and compare.',
+      conflict: 'The released version changed after this draft began. Open it and press Compare… to put the two together.',
       placeUnreleased: 'The game does not ship the place this race is on. Release the place first.',
       placeLicence: 'The place this race is on has a source that may not be redistributed.',
     },

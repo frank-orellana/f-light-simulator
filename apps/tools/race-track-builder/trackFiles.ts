@@ -50,15 +50,16 @@ function atomic(path: string, body: string) {
 }
 
 // Synchronous compare and replace on the builder server. Never trust a browser-supplied release body.
-export function changeTrack(store: TrackStore, id: string, token: string, body: string | null) {
+// rebase: the draft was compared with the released file as it is now, and goes on from it.
+export function changeTrack(store: TrackStore, id: string, token: string, body: string | null, rebase = false) {
   const state = inspect(store, id);
   if (token !== state.token) throw new Error('conflict');
   if (body !== null) {
     const track = parseTrackDraft(JSON.parse(body));
     if (track.id !== id) throw new Error('id');
     mkdirSync(store.drafts, { recursive: true });
-    const base = state.draft ? state.draft.base : state.base;
-    atomic(state.path, JSON.stringify({ base, track }, null, 2) + '\n');
+    const { base, from } = state.draft && !rebase ? state.draft : { base: state.base, from: state.live ? JSON.parse(state.live) : null };
+    atomic(state.path, JSON.stringify({ base, from, track }, null, 2) + '\n');
   } else {
     if (!state.draft || state.draft.base !== state.base) throw new Error('conflict');
     const track = parseTrack(state.draft.track);
@@ -88,6 +89,8 @@ export interface ProjectChange {
   includeMap: boolean;
   includeCourse: boolean;
   reviewed?: string[];
+  /** Saving: the parts compared with their released files as they are now, whose drafts go on from those. */
+  rebase?: ('race' | 'scenery')[];
 }
 
 export function changeProject(root: string, id: string, token: string, request: ProjectChange, release: boolean, verifyRelease?: () => void) {
@@ -98,7 +101,7 @@ export function changeProject(root: string, id: string, token: string, request: 
   if (map.token !== request.mapToken || (request.includeCourse && token !== before.token)) throw new Error('conflict');
   if (release && request.includeMap && map.paired && (id !== map.paired || !request.includeCourse)) throw new Error('paired');
   if (release && request.includeCourse && map.paired === id && !request.includeMap) throw new Error('paired');
-  if (request.includeMap && (map.stale || (release && !map.draft))) throw new Error('conflict');
+  if (release && request.includeMap && (map.stale || !map.draft)) throw new Error('conflict');
   if (release && request.includeMap) {
     const expected = readLibrary(store).filter(row => (row.live ?? (row.released ? row.track : null))?.map === request.map)
       .map(row => row.track.id + ':' + row.token).sort();
@@ -125,11 +128,12 @@ export function changeProject(root: string, id: string, token: string, request: 
     if (request.includeMap) {
       const dest = release ? files.released : files.path;
       mkdirSync(dirname(dest), { recursive: true });
-      atomic(dest, JSON.stringify(release ? layer : { base: map.base, layer, paired }, null, 2) + '\n');
+      const start = map.draft && !request.rebase?.includes('scenery') ? { base: map.began, from: map.from } : { base: map.base, from: map.live };
+      atomic(dest, JSON.stringify(release ? layer : { ...start, layer, paired }, null, 2) + '\n');
       if (release) rmSync(files.path);
     }
     if (request.includeCourse) {
-      next = changeTrack(store, id, token, release ? null : JSON.stringify(request.course)).token;
+      next = changeTrack(store, id, token, release ? null : JSON.stringify(request.course), request.rebase?.includes('race')).token;
     }
     if (release) verifyRelease?.();
   } catch (e) {
