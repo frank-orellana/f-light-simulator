@@ -142,6 +142,19 @@ function bentTogether(shape: Shape, objects: readonly MapObject[], length: numbe
   return all;
 }
 
+/** Shapes of a colour each as one, each vertex with its colour: a model takes one draw, not one a colour. */
+function joined(shapes: readonly { shape: Shape; colour: Color3 }[]): VertexData {
+  const positions: number[] = [], normals: number[] = [], indices: number[] = [], colors: number[] = [];
+  for (const { shape, colour } of shapes) {
+    const offset = positions.length / 3;
+    for (const v of shape.positions) positions.push(v);
+    for (const v of shape.normals) normals.push(v);
+    for (const i of shape.indices) indices.push(i + offset);
+    for (let i = 0; i < shape.positions.length; i += 3) colors.push(colour.r, colour.g, colour.b, 1);
+  }
+  return Object.assign(new VertexData(), { positions, normals, indices, colors });
+}
+
 /** The objects and roads drawn on a map. */
 export interface DrawnObjects {
   readonly meshes: readonly Mesh[];
@@ -154,7 +167,7 @@ export interface DrawnObjects {
   readonly materials: Iterable<StandardMaterial>;
 }
 
-/** Static road meshes and, per model material, a thin instance batch, and a mesh of the bent ones. */
+/** Static road meshes and, per model, a thin instance batch, and a mesh of the bent ones. */
 export function createMapObjects(scene: Scene, scenery: SceneryDetail, makePaint: Paint): DrawnObjects {
   const detail = scenery === 'low' || scenery === 'medium' ? 'low' : 'high';
   const paints = new Map<string, StandardMaterial>();
@@ -186,24 +199,32 @@ export function createMapObjects(scene: Scene, scenery: SceneryDetail, makePaint
       for (const p of part.positions) batch.positions.push(p);
       for (const n of part.normals) batch.normals.push(n);
     }
+    const shapes = [...batches].map(([material, shape]) => ({ material, shape, colour: Color3.FromHexString(model.materials[material].colour) }));
+    const name = 'prop:' + model.id;
+    if (length) {
+      const pieces = shapes.map(({ material, shape, colour }) => {
+        const key = `${name}:${material}`, known = bentBefore.get(key) ?? new Map<string, Shape>();
+        bentBefore.set(key, known);
+        return { shape: bentTogether(shape, bent, length, known), colour };
+      });
+      out.push(newMesh(scene, name + ':bent', joined(pieces), paint('prop', 1, 1, 1)));
+    }
+    if (!transforms.length) return out;
+    const files = findProp(model.id)?.model;
+    if (!files) {
+      const mesh = newMesh(scene, name, joined(shapes), paint('prop', 1, 1, 1));
+      instances(mesh, transforms);
+      return [...out, mesh];
+    }
+    // With pieces from outside, which may have pictures: a mesh and a paint for each material.
     const inMaterial = new Map<string, Mesh>();
-    for (const [material, batch] of batches) {
-      const name = 'prop:' + model.id + ':' + material;
-      const color = Color3.FromHexString(model.materials[material].colour);
-      const look = paint(name, color.r, color.g, color.b);
-      if (length) {
-        const known = bentBefore.get(name) ?? new Map<string, Shape>();
-        bentBefore.set(name, known);
-        out.push(newMesh(scene, name + ':bent', Object.assign(new VertexData(), bentTogether(batch, bent, length, known)), look));
-      }
-      if (!transforms.length) continue;
-      const mesh = newMesh(scene, name, Object.assign(new VertexData(), batch), look);
+    for (const { material, shape, colour } of shapes) {
+      const mesh = newMesh(scene, `${name}:${material}`, Object.assign(new VertexData(), shape), paint(`${name}:${material}`, colour.r, colour.g, colour.b));
       instances(mesh, transforms);
       out.push(mesh);
       inMaterial.set(material, mesh);
     }
-    const files = findProp(model.id)?.model;
-    if (files) loadPieces(scene, detail === 'low' ? files.low : files.file, inMaterial, transforms).catch(reportAsyncError);
+    loadPieces(scene, detail === 'low' ? files.low : files.file, inMaterial, transforms).catch(reportAsyncError);
     return out;
   }
 
