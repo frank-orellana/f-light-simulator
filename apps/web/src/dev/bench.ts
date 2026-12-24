@@ -13,6 +13,7 @@ import type { InternalTexture } from '@babylonjs/core/Materials/Textures/interna
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { browserSummary } from '../platform/telemetry';
 import { countBuffers, type Renderer, type View } from '../render/scene';
+import { tilesOnTheWay } from '../render/worldFiles';
 import { benchAircraft, benchPreset } from './benchProfile';
 
 /** Looking at a spot on the map from away metres off and up above it; sun: where the sun is. */
@@ -215,7 +216,7 @@ export function createBench(getRenderer: () => Renderer, setView: (view: View) =
     while (performance.now() < end) {
       await sleep(100);
       const now = state();
-      if (now !== last || !scene.isReady()) since = performance.now();
+      if (now !== last || !scene.isReady() || tilesOnTheWay()) since = performance.now();
       else if (performance.now() - since > quiet) return true;
       last = now;
     }

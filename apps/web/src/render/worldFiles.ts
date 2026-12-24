@@ -34,12 +34,24 @@ export async function fetchRemoteCached(url: string): Promise<Response | undefin
   return fetch(url);
 }
 
+let waiting = 0;
+/** The world's tile files on their way: what is drawn isn't all there yet (dev/bench.ts). */
+export const tilesOnTheWay = () => waiting;
+
 /**
  * A layer's tile (tiles/<layer>/<name>.bin): the game's own copy, else the places server's; undefined:
  * neither has it. version: its format's, asked for by address, as the browser keeps those of before.
  */
 export async function fetchTileFile(layer: string, name: string, version?: number): Promise<ArrayBuffer | undefined> {
-  const file = `${layer}/${name}.bin${version ? `?v=${version}` : ''}`;
+  waiting++;
+  try {
+    return await tileFile(`${layer}/${name}.bin${version ? `?v=${version}` : ''}`);
+  } finally {
+    waiting--;
+  }
+}
+
+async function tileFile(file: string): Promise<ArrayBuffer | undefined> {
   const local = await fetch(`tiles/${file}`).catch(() => undefined);
   if (local && isTile(local)) return local.arrayBuffer();
   if (PLACES_BASE_URL) {
