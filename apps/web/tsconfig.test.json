@@ -5,7 +5,7 @@
   // has no @types/node of its own: they come with vite and playwright, which refer to them.
   "extends": "./tsconfig.json",
   "compilerOptions": {
-    // Node 22's (Promise.withResolvers), and the DOM's lists in for...of in page.evaluate.
+    // Node's (Promise.withResolvers), and the DOM's lists in for...of in page.evaluate.
     "lib": ["ES2024", "DOM", "DOM.Iterable"],
     "types": []
   },

@@ -4,7 +4,7 @@
   "type": "module",
   "description": "Real-world data for f-light simulator: SQLite index of airports, runways, sources and assets, the place builder, and the local geodata UI (places, sources, storage).",
   "engines": {
-    "node": ">=22.18"
+    "node": ">=24"
   },
   "scripts": {
     "build": "vue-tsc --noEmit -p tsconfig.ui.json && tsc --noEmit",
@@ -27,7 +27,7 @@
   },
   "devDependencies": {
     "@types/leaflet": "^1.9.23",
-    "@types/node": "^22.20.8",
+    "@types/node": "^24.19.5",
     "@vitejs/plugin-vue": "^6.1.2",
     "fflate": "^0.8.4",
     "sharp": "^0.35.6",

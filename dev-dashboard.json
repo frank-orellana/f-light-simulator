@@ -42,7 +42,7 @@
   "scripts": {
     "bootstrap": {
       "summary": "Machine setup: packages, the local database, the world terrain around the maps, Playwright's Chromium, then the tests.",
-      "details": "Run on a fresh machine or after a clean clone; safe to run again (each step skips what is done). Needs Node 22.18 or newer. Takes no options.",
+      "details": "Run on a fresh machine or after a clean clone; safe to run again (each step skips what is done). Needs Node 24 or newer. Takes no options.",
       "category": "release",
       "runnable": false,
       "reason": "One-time machine setup — run from your terminal."

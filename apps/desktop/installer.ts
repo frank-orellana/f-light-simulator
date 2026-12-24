@@ -36,7 +36,7 @@ for (const file of ['main.cjs', 'policy.cjs', 'preload.cjs']) cpSync(join(deskto
 // update.cjs with electron-updater in one file, so the app still needs no node_modules.
 await bundle({
   entryPoints: [join(desktop, 'update.cjs')], outfile: join(stage, 'update.cjs'),
-  bundle: true, platform: 'node', format: 'cjs', target: 'node22', external: ['electron'], logLevel: 'warning',
+  bundle: true, platform: 'node', format: 'cjs', target: 'node24', external: ['electron'], logLevel: 'warning',
 });
 cpSync(join(web, 'dist'), join(stage, 'dist'), { recursive: true });
 writeFileSync(join(stage, 'package.json'), JSON.stringify({

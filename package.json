@@ -48,6 +48,6 @@
     "web-dev-dashboard": "^0.3.0"
   },
   "engines": {
-    "node": ">=22.18"
+    "node": ">=24"
   }
 }

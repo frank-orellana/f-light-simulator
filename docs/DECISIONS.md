@@ -292,6 +292,9 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
   pnpm check and CI. Handle background failures explicitly. Formatting and component naming
   are outside this lint configuration. Lifecycle races still need guards and tests.
 
+- **Node 24 or newer** (2026-12-23), for development and CI only: the server runs on Cloudflare
+  Workers and the apps don't use the computer's Node. It is the version inside our Electron, and
+  Capacitor 9 needs it. CI runs the minimum, so it catches what only works on newer versions.
 - **TypeScript 6.0, not 7 yet** (2026-12-23): `vue-tsc`, which type-checks the game and the tools'
   Vue screens, and typescript-eslint use TypeScript's JavaScript API, which TypeScript 7 (the native
   compiler) doesn't have. `vue-tsc` 3.4.4 can't start on 7.1.2, and typescript-eslint 8.77 accepts

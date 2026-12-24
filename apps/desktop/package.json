@@ -11,7 +11,7 @@
     "test": "node --test policy.test.ts"
   },
   "devDependencies": {
-    "@types/node": "^22.20.8",
+    "@types/node": "^24.19.5",
     "electron": "45.8.2",
     "electron-builder": "26.18.0",
     "electron-updater": "6.8.11",

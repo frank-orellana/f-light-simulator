@@ -22,7 +22,7 @@ check), live in `apps/tools/`.
 
 All the commands, by what you want to do: [docs/TOOLS.md](docs/TOOLS.md).
 
-Needs Node 22.18 or newer and pnpm. `pnpm bootstrap` bakes the world terrain with
+Needs Node 24 or newer and pnpm. `pnpm bootstrap` bakes the world terrain with
 `apps/tools/geodata`. Each tool keeps its own translations under its `src/i18n/locales`;
 the game's translations remain under `apps/web/src/i18n`.
 
