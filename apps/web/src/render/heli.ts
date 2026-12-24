@@ -3,6 +3,7 @@
 // model's rotors hang on these heads. Body axes, metres, from the flight data (HeliShape).
 import type { Scene } from '@babylonjs/core/scene';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
@@ -24,6 +25,31 @@ export interface HeliModel {
 /** Above this rotor speed (a share of 100 %) the blades blur into a disc. */
 const BLUR = 0.3;
 
+/** Turning blades from below: fainter towards the tips, streaked round, the tips' path a thin line. */
+function streaksOf(scene: Scene) {
+  const size = 512, c = size / 2;
+  const texture = new DynamicTexture('rotorStreaks', size, scene, true);
+  texture.hasAlpha = true;
+  const g = texture.getContext() as unknown as CanvasRenderingContext2D;
+  const ring = (radius: number, width: number, alpha: number) => {
+    g.strokeStyle = `rgba(0,0,0,${alpha})`;
+    g.lineWidth = width;
+    g.beginPath();
+    g.arc(c, c, radius, 0, 2 * Math.PI);
+    g.stroke();
+  };
+  const fade = g.createRadialGradient(c, c, 0, c, c, c);
+  for (const [at, alpha] of [[0, 0.5], [0.12, 0.26], [0.5, 0.16], [0.95, 0.12], [1, 0.1]]) fade.addColorStop(at, `rgba(0,0,0,${alpha})`);
+  g.fillStyle = fade;
+  g.beginPath();
+  g.arc(c, c, c - 1, 0, 2 * Math.PI);
+  g.fill();
+  for (let i = 0; i < 26; i++) ring(c * (0.14 + 0.032 * i), 1 + (i * 5) % 4, 0.03 + 0.05 * ((i * 7) % 5) / 4);
+  ring(c - 3, 3, 0.3);
+  texture.update();
+  return texture;
+}
+
 /** A helicopter's turning heads and blur discs, for its model's rotors to hang on (wear). */
 export function buildHeli(scene: Scene, parent: TransformNode, { cabin, rotor, tail }: HeliShape): HeliModel {
   const node = new TransformNode('heliHeads', scene);
@@ -36,7 +62,11 @@ export function buildHeli(scene: Scene, parent: TransformNode, { cabin, rotor, t
   // A rotor's blur: darker and denser than a small prop's, seen from far behind.
   const blur = blurOf(0.4);
   // From right under it, a faint one: it covers the top of the pilot's or the FPV camera's picture.
-  const blurInside = blurOf(0.16);
+  const streaks = streaksOf(scene);
+  const blurInside = Object.assign(new StandardMaterial('rotorBlurInside', scene), {
+    diffuseColor: Color3.Black(), specularColor: Color3.Black(), opacityTexture: streaks, disableLighting: true, emissiveColor: new Color3(0.1, 0.1, 0.12),
+  });
+  blurInside.freeze();
   const discOn = (head: TransformNode, radius: number, tessellation: number) => {
     const disc = MeshBuilder.CreateDisc(PROP_DISC, { radius, tessellation, sideOrientation: Mesh.DOUBLESIDE }, scene);
     disc.material = blur;
@@ -95,6 +125,7 @@ export function buildHeli(scene: Scene, parent: TransformNode, { cabin, rotor, t
       node.dispose();
       blur.dispose();
       blurInside.dispose();
+      streaks.dispose();
     },
   };
 }
