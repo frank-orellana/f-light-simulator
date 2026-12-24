@@ -1,5 +1,5 @@
 // Global airport taxiways, aprons, and helipads streamed on the shared Web Mercator z14 grid
-// (core worldAeroways.ts, baked on demand by geodata -> tiles/aeroways/14/x/y.bin in FLWA v1
+// (core worldAeroways.ts, baked on demand by geodata -> tiles/aeroways/14/x/y.bin in FLWA
 // from OpenFreeMap / OpenStreetMap, ODbL 1.0).
 //
 // Each z14 tile (~1.8 km square) is drawn in at most 3 merged meshes positioned at the tile's
@@ -19,14 +19,17 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { Scene } from '@babylonjs/core/scene';
 import { heightAt, type FieldMap } from '@f-light/core/map';
+import { isTaken } from '@f-light/core/model/airliners';
+import type { SceneryDetail } from '@f-light/core/settings';
 import { terrainReach, type TerrainChunk } from '@f-light/core/terrain';
 import { tileName, tileRect, type TileKey } from '@f-light/core/worldTiles';
 import {
   createAerowaySurfaceChecker, decodeWorldAeroways, defaultTaxiwayWidth,
-  WORLD_AEROWAY_ZOOM, worldAerowayTilesAround, type WorldAeroways,
+  WORLD_AEROWAY_VERSION, WORLD_AEROWAY_ZOOM, worldAerowayTilesAround, type WorldAeroways,
 } from '@f-light/core/worldAeroways';
 import { noShine } from './noShine';
 import { sameGround, type BuildQueue } from './buildQueue';
+import { createParkedAirliners } from './parkedAirliners';
 import { receiveShade } from './sceneryShade';
 import { fetchTileFile, groundUnder } from './worldFiles';
 
@@ -371,6 +374,7 @@ export function createWorldAeroways(scene: Scene, builds: BuildQueue) {
   noShine(lineMat);
   lineMat.freeze();
 
+  const parked = createParkedAirliners(scene);
   const loaded = new Map<string, TileEntry>();
   let map: FieldMap | undefined;
   let terrainSkip = 0;
@@ -447,6 +451,10 @@ export function createWorldAeroways(scene: Scene, builds: BuildQueue) {
     const mLine = buildMesh(`worldAeroLine@${name}`, lineBuf, scene, lineMat, cx, cz, enabled);
     if (mLine) meshes.push(mLine);
     entry.meshes = meshes;
+    parked.set(name, entry.data.gates.filter(isTaken).map(({ stand }) => {
+      const x = r.x0 + stand!.u * width, z = r.z0 + stand!.v * depth;
+      return { x, y: groundAt(x, z) + APRON_LIFT, z, heading: stand!.heading, size: stand!.size };
+    }));
   }
 
   /** Whether it was never built, or the ground under it has changed since. */
@@ -461,7 +469,7 @@ export function createWorldAeroways(scene: Scene, builds: BuildQueue) {
     const name = tileName(tile), forMap = map!;
     const entry: TileEntry = { tile, status: 'loading', meshes: [], used: clock };
     loaded.set(name, entry);
-    void fetchTileFile('aeroways', name)
+    void fetchTileFile('aeroways', name, WORLD_AEROWAY_VERSION)
       .then((buf) => {
         if (map !== forMap || loaded.get(name) !== entry) return;
         if (!buf) {
@@ -492,12 +500,17 @@ export function createWorldAeroways(scene: Scene, builds: BuildQueue) {
   function drop(name: string) {
     const entry = loaded.get(name);
     if (entry) clearMeshes(entry);
+    parked.set(name, []);
     map?.world?.clearSurface(name);
     loaded.delete(name);
   }
 
   return {
-    setMap(next: FieldMap | undefined) {
+    /** The parked airliners that cast shadows, and a number that goes up when they change. */
+    casters: parked.casters,
+    get version() { return parked.version; },
+    setMap(next: FieldMap | undefined, scenery: SceneryDetail) {
+      parked.setScenery(scenery);
       if (next === map) return;
       for (const name of [...loaded.keys()]) drop(name);
       map = next?.origin ? next : undefined;
@@ -514,12 +527,14 @@ export function createWorldAeroways(scene: Scene, builds: BuildQueue) {
     setEnabled(on: boolean) {
       if (enabled === on) return;
       enabled = on;
+      parked.setEnabled(on);
       for (const entry of loaded.values()) {
         for (const m of entry.meshes) m.setEnabled(on);
       }
     },
     update(dt: number, x: number, z: number) {
       if (!map) return;
+      parked.update(x, z);
       clock += dt;
       if ((wait -= dt) > 0) return;
       wait = EVERY;
@@ -549,6 +564,7 @@ export function createWorldAeroways(scene: Scene, builds: BuildQueue) {
     },
     dispose() {
       for (const name of [...loaded.keys()]) drop(name);
+      parked.dispose();
       apronMat.dispose(true, false);
       apronTex.dispose();
       taxiMat.dispose();

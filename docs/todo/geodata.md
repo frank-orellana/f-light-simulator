@@ -169,7 +169,9 @@ is not built yet is greyed out with "Later" in the UI:
 - Logan is measured: `scans/logan.json` says what is where, `pnpm scan-buildings logan` makes the buildings of it from the
       USGS laser scan (`src/scanBuildings.ts`, `place/scannedRoofs.ts`). Another airport under a scan needs only its own file
       there and its buildings put in tiles, as `bostonModels.ts` does; Chicago could be tried the same way.
-- [ ] Logan: parked airliners at the gates (the scan has where they stood), and Terminal E's roof in its real red.
+- [ ] Logan: Terminal E's roof in its real red.
+- [ ] Parked airliners (core `worldAeroways.ts`, `WorldGate.stand`; geodata `stands.ts`): solid, to fly into; a few touch a
+      passenger bridge of Logan's scan, which OpenStreetMap does not have; more liveries.
 - [ ] Boston: garden walls and docks (left out: 40% of the triangles).
 - [ ] Releases for players carry terrain, imagery and trees only (`TILE_KINDS`, `playerRelease.ts`): add `city`, which is
       public domain (some 15 MB for all of downtown and its surroundings).

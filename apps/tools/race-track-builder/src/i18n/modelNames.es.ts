@@ -1,7 +1,8 @@
 // The built-in models' names in Spanish; test/modelNames.test.ts checks that none is missing.
 export const es: Readonly<Record<string, string>> = {
   // Aircraft
-  aerobat: 'Avión acrobático', biplane: 'Biplano', businessJet: 'Jet ejecutivo', cadet: 'Cadet', kestrel: 'Kestrel',
+  aerobat: 'Avión acrobático', biplane: 'Biplano', airliner: 'Avión de pasajeros', airlinerRegional: 'Avión de pasajeros regional', airlinerWide: 'Avión de pasajeros de fuselaje ancho',
+  businessJet: 'Jet ejecutivo', cadet: 'Cadet', kestrel: 'Kestrel',
   heliPiston: 'Helicóptero de pistón', heliTrainer: 'Helicóptero RC', lowWingTourer: 'Avioneta de ala baja', motorGlider: 'Motovelero',
   racer: 'Dron de carreras', tourer: 'Avioneta de ala alta', whoop: 'Whoop',
   // Vehicles

@@ -331,7 +331,7 @@ export function startRenderer(
     sharpen();
     worldTrees.setMap(map, scenery, season);
     worldBuildings.setMap(map, scenery);
-    worldAeroways.setMap(map);
+    worldAeroways.setMap(map, scenery);
     previewMarkers?.setMap(map);
     field = buildField(scene, map, paint, scenery, season, world.baseTexture, (box) => worldTrees.setSkip(box));
     airfieldAids = createAirfieldAids(scene, map);
@@ -648,22 +648,23 @@ export function startRenderer(
    * race's gates, which stand still as they do, and the streamed world's trees and buildings.
    * Its version changes with any of them (a world tile built or dropped).
    */
-  let shadeField = NaN, shadeRace = NaN, shadeTrees = NaN, shadeBuildings = NaN, shadeVersion = 0;
+  let shadeField = NaN, shadeRace = NaN, shadeTrees = NaN, shadeBuildings = NaN, shadeAirliners = NaN, shadeVersion = 0;
   const NO_CASTERS: Casters = { trees: [], buildings: [] };
   const withGates = {
     casters(x: number, z: number): Casters {
       const own = field?.casters(x, z) ?? NO_CASTERS;
-      const farTrees = worldTrees.casters(), farBuildings = worldBuildings.casters();
+      const farTrees = worldTrees.casters(), farBuildings = [...worldBuildings.casters(), ...worldAeroways.casters()];
       if (!race.casters.length && !farTrees.length && !farBuildings.length) return own;
       return { trees: farTrees.length ? [...own.trees, ...farTrees] : own.trees, buildings: [...own.buildings, ...race.casters, ...farBuildings] };
     },
     get version() {
       const f = field?.version ?? -1;
-      if (f !== shadeField || race.version !== shadeRace || worldTrees.version !== shadeTrees || worldBuildings.version !== shadeBuildings) {
+      if (f !== shadeField || race.version !== shadeRace || worldTrees.version !== shadeTrees || worldBuildings.version !== shadeBuildings || worldAeroways.version !== shadeAirliners) {
         shadeField = f;
         shadeRace = race.version;
         shadeTrees = worldTrees.version;
         shadeBuildings = worldBuildings.version;
+        shadeAirliners = worldAeroways.version;
         shadeVersion++;
       }
       return shadeVersion;

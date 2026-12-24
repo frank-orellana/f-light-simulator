@@ -45,6 +45,7 @@ const BOSTON: Record<string, Scene> = {
   bostonDowntown: { eye: [-3600, 200, -150], look: [-4050, 0, -250] },
   bostonStreet: { eye: [-3700, 40, -700], look: [-3860, 5, -420] },
   bostonBackBay: { eye: [-4900, 170, -900], look: [-5150, 0, -1150] },
+  bostonTerminals: { eye: [-560, 30, 640], look: [-760, 5, 480] },
   bostonFlight: { from: [-3000, -300], to: [-5600, -1200], up: 220, frames: 900 },
 };
 const params = new URLSearchParams(location.search);
@@ -60,6 +61,7 @@ const LAYERS: Record<string, RegExp> = {
   trees: /^(tree|worldTree)/,
   buildings: /^(tinted|roof|window|building|hangar|worldBuilding)/,
   ground: /^(ground|grass|worldGround|worldImg)/,
+  airliners: /^parkedAirliners/,
 };
 
 /** What to measure besides the frame rate. */
