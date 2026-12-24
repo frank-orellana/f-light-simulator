@@ -584,6 +584,25 @@ next section; all five scenes: `pnpm bench --history --commit 4924ad61`.
   Boston's building tiles were made again by that commit's own code, some perhaps from map data of the 24th.
 - The next section's runs are from before 5d011e32 (houses in cells) and ed436164 (ground photos).
 
+### What windows cost over Boston (24 December 2026, evening)
+
+Medium, full screen, downtown / on the flight, frames a second; e6666291 and after, so with that day's
+fixes and before the airliners. Each version was run at least twice in turns, but "none" once.
+
+| Windows | kPad | Blackview BV4900 Pro |
+|---|---|---|
+| As they were | 30-31 / 30-32 | 21-26 / 21-22 |
+| Worked out at the walls' corners | 31 / 31 | **14 / 13** |
+| The same, with mediump numbers | 32 / 33 | **14 / 15** |
+| Lighter in each pixel (in the game since) | 33-34 / 33 | 23-25 / 22-24 |
+| None (only a test) | 39 / 38 | 29 / 25 |
+
+- The picture is the same: pixels differ by 0.03 of 255 on average. The windows still cost the kPad some 5 fps.
+- Less work in each pixel by more at each corner halved the Blackview's rate: its corners are what it waits for.
+- On the Satellite (Firefox) the two versions can't be told apart. The HP Pavilion has not run the lighter one.
+- **`#if 1` is false in a Babylon shader:** its processor takes the 1 for the name of a define. A test switch
+  written so left the windows out of every version compared. Look at a picture of each version before measuring.
+
 ### Boston's own 3D model (24 December 2026)
 
 Frames a second full screen in the harbour, downtown and on the flight, with Logan, the bridges and the

@@ -1,7 +1,7 @@
 // Windows, brick and boards on the walls of buildings, worked out in the shader from where on its
 // wall each pixel is: no pictures to load and nothing more to draw. Each wall holds whole
 // windows and whole floors, whatever its size. Far away a pattern finer than the pixels is its
-// average (`band`), so it neither flickers nor changes the wall's shade.
+// average (`bands`), so it neither flickers nor changes the wall's shade.
 import type { Material } from '@babylonjs/core/Materials/material';
 import { MaterialPluginBase } from '@babylonjs/core/Materials/materialPluginBase';
 import { FACADES, type Facade } from '@f-light/core/cityModels'; // the shader's tables are in its order
@@ -78,16 +78,18 @@ export function facadeOf(b: { kind: 'house' | 'building' | 'hangar'; tall: numbe
 }
 export const wallColour = (facade: Facade, chance: number): Colour => COLOURS[facade][Math.floor(chance * COLOURS[facade].length)];
 
-const looks = FACADES.map((f) => LOOKS[f]);
 /**
- * A kind's row of numbers, by comparing. Not from a `const` table: Windows browsers fill that again for
+ * A kind's numbers, by comparing. Not from a `const` table: Windows browsers fill that again for
  * every pixel, which took an HP Pavilion (AMD) from 58 to 25 frames a second over Boston.
  */
-const lookup = (name: string, row: (l: Look) => readonly number[]) => {
-  const rows = looks.map((l) => `return vec4(${row(l).map((v) => v.toFixed(4)).join(', ')});`);
-  return `vec4 ${name}(int kind) {\n${rows.map((r, i) => (i < rows.length - 1 ? `  if (kind == ${i}) ${r}` : `  ${r}`)).join('\n')}\n}`;
-};
+const row = (values: readonly number[]) => `vec4(${values.map((v) => v.toFixed(4)).join(', ')})`;
+const LOOK_BY_KIND = FACADES.slice(1).map((f, i, all) => {
+  const l = LOOKS[f], set = `{ size = ${row([l.floor, l.bay, l.margin, l.mirror])}; win = ${row(l.window)}; finish = ${row([l.frame, l.light, l.course, l.joint])}; }`;
+  return i < all.length - 1 ? `if (kind == ${i + 1}) ${set}` : set;
+}).join('\n  else ');
 
+// Numbers are mediump where that shows nothing: phones do those faster. More work at the corners
+// instead of in each pixel is no gain: a phone with a slow GPU (BV4900 Pro) went from 21 to 14 frames a second.
 class Walls extends MaterialPluginBase {
   constructor(material: Material) {
     super(material, 'Walls', 215, { WALLS: false });
@@ -109,56 +111,78 @@ class Walls extends MaterialPluginBase {
     return {
       CUSTOM_FRAGMENT_DEFINITIONS: `
 varying highp vec4 vWallAt;
-${lookup('wallSize', (l) => [l.floor, l.bay, l.margin, l.mirror])}
-${lookup('wallWindow', (l) => l.window)}
-${lookup('wallFinish', (l) => [l.frame, l.light, l.course, l.joint])}
-/** How much of a pixel w wide at x lies between a and b of each whole 1; as pixels near that 1, the average. */
-float band(float x, float a, float b, float w) {
-  w = max(w, 1e-4);
-  vec2 e = vec2(x - 0.5 * w, x + 0.5 * w);
-  vec2 sum = floor(e) * (b - a) + clamp(fract(e) - a, 0.0, b - a);
-  return mix((sum.y - sum.x) / w, b - a, smoothstep(0.35, 0.8, w));
+void wallLook(int kind, out mediump vec4 size, out mediump vec4 win, out mediump vec4 finish) {
+  ${LOOK_BY_KIND}
 }
-float wallChance(vec2 p) { p = fract(p * vec2(0.1031, 0.1130)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.y); }`,
+/** How much of a pixel w wide lies between a and b of each whole 1 (e: where the pixel begins and ends); as pixels near that 1, the average. */
+mediump vec2 bands(highp vec4 e, mediump vec4 r, mediump vec2 w, mediump vec2 far) {
+  mediump vec2 d = r.yw - r.xz;
+  mediump vec4 g = clamp(fract(e) - r.xzxz, vec4(0.0), d.xyxy);
+  mediump vec2 n = floor(e.zw) - floor(e.xy);
+  return mix((n * d + g.zw - g.xy) / w, d, far);
+}
+float wallChance(highp vec2 p) { p = fract(p * vec2(0.1031, 0.1130)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.y); }`,
       CUSTOM_FRAGMENT_UPDATE_DIFFUSE: `
-float wallGlass = 0.0;
-float wallMirror = 0.0;
+mediump float wallMirror = 0.0;
 {
-  float code = floor(vWallAt.w + 0.5), tall = floor(code / 8.0) * ${TALL_UNIT.toFixed(2)};
-  int kind = int(mod(code, 8.0) + 0.5);
-  vec2 at = vWallAt.xy * ${WALL_UNIT.toFixed(3)};
-  vec2 pixel = 1.3 * fwidth(at) + 1e-5;
+  highp float code = floor(vWallAt.w + 0.5), floors = floor(code * 0.125);
+  int kind = int(code - 8.0 * floors + 0.5);
+  highp vec2 at = vWallAt.xy * ${WALL_UNIT.toFixed(3)};
+  highp vec2 pixel = 1.3 * fwidth(at) + 1e-5;
   if (kind > 0 && vColor.a > 0.5) {
-    vec4 size = wallSize(kind), win = wallWindow(kind), finish = wallFinish(kind);
+    mediump vec4 size, win, finish;
+    wallLook(kind, size, win, finish);
+    highp float tall = floors * ${TALL_UNIT.toFixed(2)};
     // Whole again: a hair off between corners, neighbouring pixels counted different windows on one wall.
-    float room = floor(vWallAt.z + 0.5) * ${WALL_UNIT.toFixed(3)} - 2.0 * size.z;
-    vec2 count = vec2(max(1.0, floor(room / size.y + 0.3)), max(1.0, floor(tall / size.x + 0.3)));
-    vec2 each = vec2(max(room, 0.5) / count.x, tall / count.y);
-    vec2 p = vec2(at.x - size.z, at.y) / each, w = pixel / each;
+    highp float length = floor(vWallAt.z + 0.5);
+    highp float room = length * ${WALL_UNIT.toFixed(3)} - 2.0 * size.z;
+    mediump vec2 count = max(vec2(1.0), floor(vec2(room / size.y, tall / size.x) + 0.3));
+    highp vec2 many = count / vec2(max(room, 0.5), tall);
+    highp vec2 p = vec2(at.x - size.z, at.y) * many;
+    mediump vec2 w = max(pixel * many, 1e-4), far = smoothstep(0.35, 0.8, w);
     // Only whole windows: none in the margins, in the foundation or where a wall is too short.
-    vec2 within = clamp(p / w + 0.5, 0.0, 1.0) * clamp((count - p) / w + 0.5, 0.0, 1.0);
-    float whole = within.x * within.y * step(1.2, room);
-    wallGlass = band(p.x, win.x, win.y, w.x) * band(p.y, win.z, win.w, w.y) * whole;
+    mediump vec2 within = clamp(p / w + 0.5, 0.0, 1.0) * clamp((count - p) / w + 0.5, 0.0, 1.0);
+    mediump float whole = within.x * within.y * step(1.2, room);
+    highp vec4 e = vec4(p - 0.5 * w, p + 0.5 * w);
+    mediump vec2 g = bands(e, win, w, far);
+    mediump float glass = g.x * g.y * whole;
+    mediump vec3 wall = baseColor.rgb;
     if (finish.x > 0.0) {
-      vec2 f = finish.x / each;
-      float framed = band(p.x, win.x - f.x, win.y + f.x, w.x) * band(p.y, win.z - f.y, win.w + f.y, w.y) * whole;
-      baseColor.rgb = mix(baseColor.rgb, vec3(0.9, 0.89, 0.86), clamp(framed - wallGlass, 0.0, 1.0) * finish.y);
+      mediump vec2 f = finish.x * many;
+      f = bands(e, win + f.xxyy * vec4(-1.0, 1.0, -1.0, 1.0), w, far);
+      wall = mix(wall, vec3(0.9, 0.89, 0.86), clamp(f.x * f.y * whole - glass, 0.0, 1.0) * finish.y);
     }
-    if (finish.z > 0.0) baseColor.rgb *= 1.0 - finish.w * band(at.y / finish.z, 0.0, 0.18, pixel.y / finish.z);
-    // Near enough to tell one window from the next, each is a little different: blinds, a darker room.
-    float near = clamp(1.6 - 6.0 * max(w.x, w.y), 0.0, 1.0);
-    float own = mix(0.5, wallChance(floor(p) + floor(vWallAt.z + 0.5) * 0.37), near);
-    vec3 pane = vec3(0.075, 0.09, 0.105) * (0.55 + 0.9 * own);
-    if (kind < 4) pane = mix(pane, vec3(0.5, 0.49, 0.45), 0.55 * near * step(0.72, own) * clamp((fract(p.y) - 1.3 + own * 0.7) / w.y + 0.5, 0.0, 1.0));
-    wallMirror = wallGlass * (size.w + (1.0 - size.w) * pow(1.0 - clamp(abs(dot(viewDirectionW, normalW)), 0.0, 1.0), 5.0)) * (0.8 + 0.4 * own);
-    baseColor.rgb = mix(baseColor.rgb, pane, wallGlass);
+    if (finish.z > 0.0) {
+      highp float c = pixel.y / finish.z;
+      mediump float joint = 0.18;
+      if (c < 0.8) {
+        highp vec2 k = at.y / finish.z + vec2(-0.5, 0.5) * c;
+        mediump vec2 h = clamp(fract(k), 0.0, 0.18);
+        joint = mix(((floor(k.y) - floor(k.x)) * 0.18 + h.y - h.x) / max(c, 1e-4), 0.18, smoothstep(0.35, 0.8, c));
+      }
+      wall *= 1.0 - finish.w * joint;
+    }
+    if (glass > 0.0) {
+      // Near enough to tell one window from the next, each is a little different: blinds, a darker room.
+      mediump float near = clamp(1.6 - 6.0 * max(w.x, w.y), 0.0, 1.0), own = 0.5;
+      mediump vec3 pane = vec3(0.075, 0.09, 0.105);
+      if (near > 0.0) {
+        own = mix(0.5, wallChance(floor(p) + length * 0.37), near);
+        pane *= 0.55 + 0.9 * own;
+        if (kind < 4) pane = mix(pane, vec3(0.5, 0.49, 0.45), 0.55 * near * step(0.72, own) * clamp((fract(p.y) - 1.3 + own * 0.7) / w.y + 0.5, 0.0, 1.0));
+      }
+      mediump float edge = 1.0 - clamp(abs(dot(viewDirectionW, normalW)), 0.0, 1.0), edge2 = edge * edge;
+      wallMirror = glass * (size.w + (1.0 - size.w) * edge2 * edge2 * edge) * (0.8 + 0.4 * own);
+      wall = mix(wall, pane, glass);
+    }
+    baseColor.rgb = wall;
   }
 }`,
       // The sky and the ground opposite, in the glass: not lit by the sun as the wall is.
       CUSTOM_FRAGMENT_BEFORE_FOG: `
-{
-  float up = reflect(-viewDirectionW, normalW).y;
-  vec3 seen = up > 0.0 ? mix(vec3(0.66, 0.75, 0.84), vec3(0.36, 0.55, 0.8), sqrt(up)) : mix(vec3(0.66, 0.75, 0.84), vec3(0.4, 0.43, 0.43), min(1.0, -up * 5.0));
+if (wallMirror > 0.0) {
+  mediump float up = reflect(-viewDirectionW, normalW).y;
+  mediump vec3 seen = up > 0.0 ? mix(vec3(0.66, 0.75, 0.84), vec3(0.36, 0.55, 0.8), sqrt(up)) : mix(vec3(0.66, 0.75, 0.84), vec3(0.4, 0.43, 0.43), min(1.0, -up * 5.0));
   color.rgb = mix(color.rgb, seen, clamp(wallMirror, 0.0, 1.0));
 }`,
     };
