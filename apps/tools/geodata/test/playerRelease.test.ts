@@ -29,7 +29,7 @@ function setup(t: TestContext) {
       files: [{ path: 'a.bin', bytes: text.length, sha256: createHash('sha256').update(text).digest('hex') }], ...change,
     }));
   };
-  const tile = (name: string, text: string, kind = 'trees') => {
+  const tile = (name: string, text: string, kind = 'imagery') => {
     const file = join(built, 'tiles', kind, `${name}.bin`);
     mkdirSync(join(file, '..'), { recursive: true });
     writeFileSync(file, text);
@@ -139,13 +139,13 @@ test('Distant scenery: only what is near, not OpenStreetMap; a changed tile make
   s.tile(near, 'a');
   s.tile(near, 'ground', 'terrain');
   s.tile(far, 'x');
-  s.tile(near, 'house', 'buildings');
+  for (const kind of ['buildings', 'aeroways', 'trees']) s.tile(near, 'osm', kind);
   assert.equal((await s.release()).tiles, 2);
   assert.equal(s.tiles(), 'tiles/1');
-  assert.deepEqual([s.read(`tiles/1/trees/${near}.bin`), s.read(`tiles/1/trees/${far}.bin`), s.read(`tiles/1/buildings/${near}.bin`)], ['a', undefined, undefined]);
+  assert.deepEqual([s.read(`tiles/1/imagery/${near}.bin`), s.read(`tiles/1/imagery/${far}.bin`), ...['buildings', 'aeroways', 'trees'].map((k) => s.read(`tiles/1/${k}/${near}.bin`))], ['a', undefined, undefined, undefined, undefined]);
   s.tile(near, 'b');
   assert.equal((await s.release()).version, 1);
   assert.equal(s.tiles(), 'tiles/2');
-  assert.deepEqual([s.read(`tiles/1/trees/${near}.bin`), s.read(`tiles/2/trees/${near}.bin`), s.read(`tiles/2/terrain/${near}.bin`)], ['a', 'b', 'ground']);
+  assert.deepEqual([s.read(`tiles/1/imagery/${near}.bin`), s.read(`tiles/2/imagery/${near}.bin`), s.read(`tiles/2/terrain/${near}.bin`)], ['a', 'b', 'ground']);
   assert.deepEqual(s.played(), [1, 'one']);
 });

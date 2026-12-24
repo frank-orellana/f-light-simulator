@@ -88,8 +88,16 @@ is not built yet is greyed out with "Later" in the UI:
       to verify seamless terrain + imagery tile handoff, shared cache hits, and tile eviction.
 - [ ] On-demand world tiles in prod (follow-up of the coarse world fallback, in DONE.md):
       - [ ] Replicate the write-through tile cache behind R2/CDN.
-      - [ ] Review ODbL compliance, or add a public-domain/CC-BY building source for prod
-        bundling.
+      - [ ] OpenStreetMap layers for players (buildings, taxiways, trees cleared by them): commercial use
+        is allowed. Read 2026-12-24 (ODbL 4.2-4.8, OSMF's attribution guideline, openfreemap.org); not
+        legal advice. Frank decides whether to use them, and has a lawyer look at it with the LLC. Then:
+        - [ ] Credit: the start menu has it as plain text. Add © OpenMapTiles, and a link to
+          openstreetmap.org/copyright (the address in words where a link cannot open).
+        - [ ] A notice beside the tiles in the store: from OpenStreetMap, under the ODbL, with its link.
+        - [ ] Offer our converted tiles as they are, free, under the ODbL (share-alike, 4.4 and 4.6).
+        - [ ] Terms of use and store protection (Steam) must not restrict those tiles (4.7).
+        - [ ] Keep them in their own files, apart from the other data (as now). Or use a public-domain
+          or CC BY building source instead.
       - [ ] Host the airport search index.
       - [ ] Sync status could then also compare against the remote prod R2 `index.json`.
 - [ ] Landmarks (`pnpm landmarks`, DONE.md):

@@ -30,8 +30,9 @@ export interface PlayerState {
 }
 export interface PlayerRelease { slug: string; version: number; files: number; tiles: number; bytes: number; unchanged: boolean }
 
-/** Not the streamed buildings and taxiways (OpenStreetMap): their licence is still to be reviewed. */
-const TILE_KINDS = ['terrain', 'imagery', 'trees'];
+/** Not what is made with OpenStreetMap, until its licence's terms are met (todo/geodata.md): buildings,
+ *  taxiways, and trees, which are cleared from its roads and houses (treeClearings.ts). */
+const TILE_KINDS = ['terrain', 'imagery'];
 const AT_ONCE = 8;
 
 const sha = (data: Buffer | string) => createHash('sha256').update(data).digest('hex');

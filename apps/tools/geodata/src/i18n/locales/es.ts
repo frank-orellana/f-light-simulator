@@ -402,7 +402,7 @@ export const es: typeof en = {
     withdraw: 'Retirar', withdrawTip: 'Quita el mapa de la lista. Quien ya lo tiene lo conserva.',
     confirmUndo: (n: string, v: number) => `¿Volver a la v${v} de ${n}?`, confirmWithdraw: (n: string) => `¿Retirar ${n}? Sus archivos se quedan, así que se puede volver a publicar.`,
     working: 'Revisando y copiando…', done: (v: number) => `Publicada: v${v}.`, same: (v: number) => `Los jugadores ya tienen esta versión (v${v}).`, down: 'Retirado.',
-    leftOut: 'Los edificios y calles de rodaje lejanos quedan fuera hasta revisar su licencia.',
+    leftOut: 'Los edificios, calles de rodaje y árboles lejanos quedan fuera por ahora: usan OpenStreetMap, cuya licencia tiene condiciones aún por cumplir.',
     fly: (address: string) => `Para volarlo, inicia el juego con VITE_PLACES_BASE_URL=${address}.`,
   },
   release: {
