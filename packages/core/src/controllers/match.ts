@@ -99,7 +99,7 @@ export const bestLayout = (db: ControllerDb, pad: PadSeen, sys: SystemInfo, ship
   matchLayouts(db, pad, sys, shippedOnly)[0] ?? null;
 
 /** The model's inputs, in their order. */
-export const inputsOf = (db: ControllerDb, modelId: string): KnownInput[] =>
+export const inputsOf = (db: Pick<ControllerDb, 'inputs'>, modelId: string): KnownInput[] =>
   db.inputs.filter((i) => i.modelId === modelId).sort((a, b) => a.order - b.order || a.label.localeCompare(b.label));
 
 /** The maker's name for each raw channel of a layout (for the Raw tab: "SA" rather than "Axis 5"). */

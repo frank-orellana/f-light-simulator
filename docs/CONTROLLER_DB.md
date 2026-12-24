@@ -4,6 +4,9 @@
 > tool: `apps/tools/game-controllers`. Record shapes: "Records"; adding or checking a controller: "The
 > manager (`apps/tools/game-controllers`)" and "Seed"; into the game: "Shipping" (`pnpm
 > controllers:export`); "At runtime". Open work: todo/controllers.md.
+>
+> **Being redesigned** (Frank, 2026-12-24): layouts and per-browser mappings apart, actions the
+> controller's own. Design and the new types: [CONTROLLER_LAYOUTS.md](CONTROLLER_LAYOUTS.md).
 
 What the game knows about real controllers: their inputs by the maker's names, how each
 browser reads them, the default action for each input, and the known issues. It is built on

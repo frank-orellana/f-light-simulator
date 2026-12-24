@@ -2,6 +2,13 @@
 
 Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Decisions to keep to: [DECISIONS.md](../DECISIONS.md), section Controls. Finished items go to [DONE.md](../others/DONE.md).
 
+- [ ] Layouts and browser mappings apart in the controller app (Frank, 2026-12-24), design in
+      [CONTROLLER_LAYOUTS.md](../CONTROLLER_LAYOUTS.md):
+      - [x] The new types and rules (`layouts.ts`) and the move of the data (`migrate.ts`), tested.
+      - [ ] The switch: seed.json, shipped.json and the server's records moved, every caller on the
+            new types, the old ones and `migrate.ts` deleted (controllers lane).
+      - [ ] The app: one table per layout, a column per mapping, the layout edited apart from the
+            mappings, "Connections and layouts" gone (controllers lane).
 - [ ] Controllers (setup, guided calibration for every type, dead zone, switches, built-in
       setups, rigs and suggestions): the known-controller database and maker-name labels are
       built (DONE.md); see docs/CONTROLLERS.md, Gaps for remaining work.
