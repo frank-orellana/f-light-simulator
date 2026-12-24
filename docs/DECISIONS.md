@@ -292,13 +292,12 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
   pnpm check and CI. Handle background failures explicitly. Formatting and component naming
   are outside this lint configuration. Lifecycle races still need guards and tests.
 
-- **TypeScript stays on 5.9 for now** (2026-12-19): `vue-tsc`, which type-checks the game and
-  the tools' Vue screens, doesn't run on TypeScript 7. TypeScript 7 (native compiler) shipped
-  without the JavaScript API that Vue's language tools (Volar) build on, and the TypeScript
-  team's 7.0 notes tell Vue projects to stay on 6.0. Checked on 2026-12-19: `vue-tsc` 3.4.3
-  (latest) with TypeScript 7.1.2 fails at start with `ERR_PACKAGE_PATH_NOT_EXPORTED` for
-  `typescript/lib/tsc`. Upgrade when a `vue-tsc` release says it supports TypeScript 7 and
-  `pnpm check --full` passes with it. Until then, TypeScript 6 is the newest that Vue supports.
+- **TypeScript 6.0, not 7 yet** (2026-12-23): `vue-tsc`, which type-checks the game and the tools'
+  Vue screens, and typescript-eslint use TypeScript's JavaScript API, which TypeScript 7 (the native
+  compiler) doesn't have. `vue-tsc` 3.4.4 can't start on 7.1.2, and typescript-eslint 8.77 accepts
+  only versions below 6.1. Vue's replacement, `@vue/content-mapper`, is an alpha: in a trial of
+  4.0.0-alpha.18 it checked the web game in 2.3 s instead of 14 and caught a planted error. Move to
+  7 when that is released, lint can read `.vue` files with it, and `pnpm check --full` passes.
 - **Playwright held at 1.66.0** (2026-12-19): 1.66.1 brings a newer WebKit build (2405 to 2413),
   and in it the smoke test fails with a fatal `shader_compile` before the first frame. Chromium
   and Firefox pass. Keep the exact pin in `apps/web` and `apps/desktop` until that's understood:

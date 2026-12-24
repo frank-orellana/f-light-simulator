@@ -31,7 +31,7 @@
     "@vitejs/plugin-vue": "^6.1.2",
     "fflate": "^0.8.4",
     "sharp": "^0.35.6",
-    "typescript": "^5.9.3",
+    "typescript": "^6.0.3",
     "vite": "^8.4.5",
     "vue-tsc": "^3.4.4",
     "web-dev-dashboard": "^0.3.0"
