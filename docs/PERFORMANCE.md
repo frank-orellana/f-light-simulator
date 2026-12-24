@@ -421,11 +421,32 @@ same view without buildings and taxiways. In turns, twice each, on USB phones at
 | Blackview, Low, downtown | 122 k -> 224 k | 34 -> 44 | 32-36 -> 22 | 36 -> 53 |
 | Blackview, Low, flight | 108 k -> 183 k | 31 -> 43 | 26-37 -> 20-21 | 35 -> 39 |
 
+- The Blackview's downtown was measured while its city was still being built, so its 22 fps is no steady
+  figure: once whole it holds 57-59 fps (below).
 - The longest frame of the kPad's flight went from 76 to 180-240 ms: a tile's buildings being made.
 - Around Marshfield's runway they cost nothing: the map's own buildings stand there, and the draws and
   triangles were the same. Downloads: 527 KB more for the Boston scenes.
 - A phone keeps the world's tiles between runs (Cache `f-light-world-tiles-v1`): a comparison "without"
   must delete them first. A page screenshot also resets the size `phoneView` set.
+
+**Lighter on Low and Medium.** A tile's buildings are now 3 x 3 cells, each culled, built and thinned by
+distance on its own (`CELLS` in `render/worldBuildings.ts`): far cells keep the large buildings, the
+farthest only towers. Same scenes, the builds in turns, two or three runs each; "no windows" is the build
+before with the wall shader off.
+
+| fps (triangles) | Before | Before, no windows | Cells |
+|---|---|---|---|
+| kPad, Medium, downtown | 52-57 (229 k) | 59-60 (229 k) | 60 (156 k) |
+| kPad, Medium, flight | 48-50 (234 k) | 53-54 (234 k) | 56-57 (156 k) |
+| Blackview, Low, downtown, once built | 58 (182 k) | 59 (182 k) | 58-59 (105 k) |
+| Blackview, Low, flight | 38 (188 k) | 38 (188 k) | 38-39 (102 k) |
+
+- The kPad's longest frame in flight went from 300-350 to 63-65 ms.
+- The windows cost the kPad about 4 fps in the flight; on the Blackview they cost nothing in fps.
+- 4 x 4 cells drew no fewer triangles than 3 x 3 worth having, for 10 to 16 more draws.
+- The Blackview's flight stops for 0.5 to 0.95 s about three times, at the same places in every build,
+  while the page's script is idle: that holds its frame rate down, not triangles or windows. Painting the
+  city's sharp ground (`paintSharp`) is not the cause: without it, or at half its size, they stayed.
 
 ### Boston's own 3D model (24 December 2026)
 

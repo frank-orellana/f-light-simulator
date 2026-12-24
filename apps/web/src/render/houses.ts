@@ -98,6 +98,9 @@ export class Houses {
     this.z = z;
   }
 
+  /** Corners' numbers so far: where what is added next begins in the mesh's indices. */
+  get count() { return this.indices.length; }
+
   add(h: House) {
     const tall = h.top - h.foot, rise = h.ridge === undefined ? 0 : h.ridge - h.top;
     this.part(SIDES, h, h.foot + tall / 2, h.width, tall, h.length, h.wall, false);

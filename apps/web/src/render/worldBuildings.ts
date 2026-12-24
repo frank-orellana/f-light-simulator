@@ -1,9 +1,8 @@
 // Global buildings streamed on the shared Web Mercator z14 grid (core worldBuildings.ts, baked
 // on demand by geodata -> tiles/buildings/14/x/y.bin in FLWB v2 format).
 //
-// Each z14 tile (~1.8 km square) is drawn with at most 4 thin-instanced meshes (open-topped walls,
-// flat roofs, pitched roof slopes, gable ends) positioned at the tile's centre (float32-safe under
-// floating origin). Walls omit their hidden top face so roofs never z-fight at long view distances.
+// Each z14 tile (~1.8 km square) is one mesh (houses.ts), or one a cell on Low and Medium (CELLS),
+// positioned at the tile's centre (float32-safe under floating origin). Walls omit their hidden top face so roofs never z-fight at long view distances.
 // Buildings inside a built POI's own buildings.json reach or overlapping runways/aprons are skipped
 // so there is zero overlap.
 //
@@ -43,8 +42,30 @@ const PRESET: Record<SceneryDetail, { reach: number; skyline: number; long: numb
   low: { reach: 1000, skyline: 4500, long: 250, minArea: 60, itself: 400, detail: 0 },
   medium: { reach: 1600, skyline: 7000, long: 200, minArea: 30, itself: 800, detail: 200 },
   high: { reach: 2600, skyline: 7000, long: 110, minArea: 0, itself: 1300, detail: 450 },
-  ultra: { reach: 4500, skyline: 9000, long: 110, minArea: 0, itself: 3500, detail: 1200 },
+  ultra: { reach: 3500, skyline: 9000, long: 110, minArea: 0, itself: 3500, detail: 1200 },
 };
+
+/**
+ * A tile's buildings in this many cells each way, built and drawn on their own: on a phone, a dense
+ * city's whole tiles (1.8 km) were twice the picture's triangles. near: all of a cell's buildings are
+ * drawn within it (m); past it those of at least `large` m² of ground, and past the reach the towers.
+ */
+const CELLS: Record<SceneryDetail, { each: number; near: number; large: number }> = {
+  low: { each: 3, near: 350, large: 300 },
+  medium: { each: 3, near: 700, large: 200 },
+  high: { each: 1, near: Infinity, large: 0 },
+  ultra: { each: 1, near: Infinity, large: 0 },
+};
+/** As tall as this (m), a building is a tower. */
+const TOWER = 35;
+
+interface Cell {
+  mesh: Mesh;
+  /** Its middle, and how far its buildings reach from there (m). */
+  x: number; z: number; around: number;
+  /** Of the mesh's indices, the towers', and those with the large ones: they come first. */
+  towers: number; large: number;
+}
 
 const pick = (n: number) => { const v = Math.sin(n * 12.9898) * 43758.5453; return v - Math.floor(v); };
 const ROOFS = [
@@ -54,13 +75,16 @@ const ROOFS = [
 // terminals and commercial blocks in OSM) share identical shading and never z-fight at distance.
 const FLAT_ROOF_COL = [0.35, 0.36, 0.38];
 
+/** A part to be built: where it stands, and its building's number, ground covered and height (buildTileMeshes). */
+interface Planned { b: WorldBuilding; x: number; z: number; n: number; area: number; tall: number }
+
 interface TileEntry {
   tile: TileKey;
   status: 'loading' | 'ready' | 'missing';
   buildings?: WorldBuilding[];
   city?: CityTile;
   cityMeshes?: CityMeshes;
-  meshes: Mesh[];
+  cells: (Cell | undefined)[];
   builtScenery?: SceneryDetail;
   builtGround?: TerrainChunk[];
   used: number;
@@ -87,9 +111,9 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
   let version = 0;
 
   function clearMeshes(entry: TileEntry) {
-    if (entry.meshes.length) version++;
-    for (const m of entry.meshes) m.dispose(false, false); // keep shared material
-    entry.meshes = [];
+    if (entry.cells.length) version++;
+    for (const c of entry.cells) c?.mesh.dispose(false, false); // keep shared material
+    entry.cells = [];
     entry.builtScenery = undefined;
     entry.builtGround = undefined;
   }
@@ -104,7 +128,14 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
   /** The tiles within reach, by name; the others there are only for the skyline. */
   let nearBy = new Set<string>();
   function show(entry: TileEntry, on: boolean) {
-    for (const m of entry.meshes) m.setEnabled(on && nearBy.has(tileName(entry.tile)));
+    const { reach } = PRESET[scenery], { each, near } = CELLS[scenery];
+    for (const c of entry.cells) {
+      if (!c) continue;
+      const away = Math.max(0, Math.hypot(c.x - eyeX, c.z - eyeZ) - c.around), all = c.mesh.getTotalIndices();
+      const drawn = each === 1 || away < near ? all : away < reach ? c.large : c.towers;
+      if (drawn) c.mesh.subMeshes[0].indexCount = drawn;
+      c.mesh.setEnabled(on && drawn > 0 && nearBy.has(tileName(entry.tile)));
+    }
     if (on) entry.cityMeshes?.show(eyeX, eyeZ, PRESET[scenery]);
     else entry.cityMeshes?.hide();
   }
@@ -120,8 +151,10 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
     const width = r.x1 - r.x0, depth = r.z1 - r.z0;
     const seedBase = entry.tile.x * 53 + entry.tile.y * 131;
 
-    const houses = new Houses(cx, cz);
-    let any = false;
+    const { each, large } = CELLS[scenery];
+    /** What is to be built, by cell; a building's parts in its first one's. */
+    const cells = Array.from({ length: each * each }, () => ({ towers: [] as Planned[], large: [] as Planned[], small: [] as Planned[] }));
+    let into = cells[0].small;
     let n = 0, area = 0, tall = 0; // the building's number, which its colours go by, the ground all its parts cover and the highest's height
     /** Whether the city's own model has this one: a good part of its ground is built on there. */
     const inCity = (b: WorldBuilding) => {
@@ -145,6 +178,9 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
           area += all[j].width * all[j].length;
           tall = Math.max(tall, all[j].eave);
         }
+        const at = (share: number) => Math.max(0, Math.min(each - 1, Math.floor(share * each)));
+        const cell = cells[at(b.v) * each + at(b.u)];
+        into = tall >= TOWER ? cell.towers : area >= large ? cell.large : cell.small;
       }
       if (area < minArea && !isOwn) continue;
       const x = r.x0 + b.u * width;
@@ -153,8 +189,11 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
       if (!isOwn && buildingSkip > 0 && Math.abs(x) < buildingSkip && Math.abs(z) < buildingSkip) continue;
       if (!isOwn && paving.length && onPaving(paving, x, z, CLEAR)) continue;
 
-      if (inCity(b)) continue;
+      into.push({ b, x, z, n, area, tall });
+    }
 
+    const build = ({ b, x, z, n, area, tall }: Planned, houses: Houses) => {
+      if (!map || inCity(b)) return;
       const ground = heightAt(map, x, z);
       const roofCol = ROOFS[Math.floor(pick(seedBase + n + 0.5) * ROOFS.length)];
 
@@ -166,23 +205,51 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
         ridge: pitched ? ground + b.ridge : undefined, eave: 0.35, facade, wall: wallColour(facade, pick(lot)),
         roof: pitched ? roofCol : FLAT_ROOF_COL,
       });
-      any = true;
-    }
+    };
 
     entry.builtScenery = scenery;
     entry.builtGround = map.world?.chunksIn(r) ?? [];
 
     const name = tileName(entry.tile);
-    if (any) entry.meshes.push(houses.mesh(`worldBldg@${name}`, scene, material));
-    entry.meshes.forEach(ready);
+    const mine = entry.cells = cells.map((): Cell | undefined => undefined);
+    const buildCell = (i: number) => {
+      const plan = cells[i], houses = new Houses(cx, cz);
+      for (const p of plan.towers) build(p, houses);
+      const towers = houses.count;
+      for (const p of plan.large) build(p, houses);
+      const upToLarge = houses.count;
+      for (const p of plan.small) build(p, houses);
+      if (!houses.count) return;
+      const mesh = houses.mesh(`worldBldg@${name}/${i}`, scene, material);
+      still(mesh);
+      const { centerWorld: { x, z }, extendSizeWorld: half } = mesh.getBoundingInfo().boundingBox;
+      mine[i] = { mesh, x, z, around: Math.hypot(half.x, half.z), towers, large: upToLarge };
+    };
+    // One a job: a dense tile in one held a phone's frame for a quarter of a second.
+    let left = cells.length;
+    cells.forEach((plan, i) => {
+      const job = () => {
+        if (entry.cells !== mine) return; // built anew or dropped meanwhile
+        buildCell(i);
+        if (!--left) version++;
+        show(entry, enabled);
+      };
+      if (each === 1) job();
+      else if (plan.towers.length + plan.large.length + plan.small.length) builds.add(plan, job);
+      else left--;
+    });
     buildCity(entry, ready);
     show(entry, enabled);
   }
 
-  function ready(mesh: Mesh) {
+  function still(mesh: Mesh) {
     mesh.isPickable = false;
     mesh.receiveShadows = true;
     mesh.freezeWorldMatrix();
+  }
+
+  function ready(mesh: Mesh) {
+    still(mesh);
     version++;
   }
 
@@ -225,7 +292,7 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
 
   function load(tile: TileKey) {
     const name = tileName(tile), forMap = map!;
-    const entry: TileEntry = { tile, status: 'loading', meshes: [], used: clock };
+    const entry: TileEntry = { tile, status: 'loading', cells: [], used: clock };
     loaded.set(name, entry);
     const city = cityOf(tile) ? fetchTileFile('city', name, CITY_MODELS_VERSION).catch(() => undefined) : undefined;
     void Promise.all([fetchTileFile('buildings', name, WORLD_BUILDINGS_VERSION), city])
@@ -288,7 +355,7 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
     casters(): Mesh[] {
       if (!enabled) return [];
       const all: Mesh[] = [];
-      for (const entry of loaded.values()) all.push(...entry.meshes, ...entry.cityMeshes?.casters() ?? []);
+      for (const entry of loaded.values()) all.push(...entry.cells.flatMap((c) => c?.mesh ?? []), ...entry.cityMeshes?.casters() ?? []);
       return all;
     },
     /** Another number whenever casters() changes. */
