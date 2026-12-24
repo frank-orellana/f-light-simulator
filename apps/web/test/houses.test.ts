@@ -6,12 +6,13 @@ import { NullEngine } from '@babylonjs/core/Engines/nullEngine.js';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial.js';
 import { Scene } from '@babylonjs/core/scene.js';
 
-registerHooks({ resolve: (id, context, next) => next(/^@babylonjs\/.*(?<!\.js)$/.test(id) ? `${id}.js` : id, context) });
+registerHooks({ resolve: (id, context, next) => next(/^@babylonjs\/.*(?<!\.js)$/.test(id) ? `${id}.js` : id === './facades' ? './facades.ts' : id, context) });
 const { Houses, houseMaterial } = await import('../src/render/houses.ts');
+const { FACADES, facadeOf, wallLot } = await import('../src/render/facades.ts');
 
 test('a tile of houses is one mesh, its faces out, its roofs marked', () => {
   const scene = new Scene(new NullEngine()), tile = new Houses(250, 250);
-  const shared = { width: 8, length: 12, foot: 3, top: 9, eave: 0.4, wall: [1, 0.5, 0], roof: [0.2, 0.2, 0.2] };
+  const shared = { width: 8, length: 12, foot: 3, ground: 4, top: 9, eave: 0.4, facade: 'boards' as const, wall: [1, 0.5, 0], roof: [0.2, 0.2, 0.2] };
   tile.add({ ...shared, x: 300, z: 200, heading: 0.7, ridge: 12 });
   const p = tile.mesh('one', scene, houseMaterial(new StandardMaterial('houses', scene)));
   const at = p.getVerticesData('position')!, normals = p.getVerticesData('normal')!, colours = p.getVerticesData('color')!, indices = p.getIndices()!;
@@ -35,4 +36,27 @@ test('a tile of houses is one mesh, its faces out, its roofs marked', () => {
   const roofs = Array.from({ length: at.length / 3 }, (_, i) => i).filter((i) => colours[4 * i + 3] === 0);
   assert.equal(roofs.length, 8);
   assert.ok(roofs.every((i) => Math.abs(colours[4 * i] - 0.2) < 0.003));
+});
+
+test('each wall knows where its corners are, from the ground up, and roofs have no windows', () => {
+  const scene = new Scene(new NullEngine()), tile = new Houses(0, 0);
+  tile.add({ x: 0, z: 0, heading: 1, width: 9, length: 21, foot: 2, ground: 3, top: 33, eave: 0, facade: 'office', wall: [1, 1, 1], roof: [0, 0, 0] });
+  const wall = tile.mesh('one', scene, houseMaterial(new StandardMaterial('houses', scene))).getVerticesData('wallAt')!;
+  const corners = Array.from({ length: wall.length / 4 }, (_, i) => Array.from(wall.slice(4 * i, 4 * i + 4)));
+  const walls = corners.slice(0, 16), kinds = corners.map((c) => c[3] % 8);
+  assert.deepEqual([...new Set(walls.map((c) => c[2]))].sort((a, b) => a - b), [300, 700]); // 9 and 21 m, in 3 cm
+  for (const [along, up, length, tall] of walls) {
+    assert.ok(along === 0 || along === length);
+    assert.ok(up === -33 || up === 1000, `${up}`); // a metre of it is in the ground
+    assert.equal(Math.floor(tall / 8), 150); // 30 m, in 20 cm
+  }
+  assert.deepEqual([...new Set(kinds.slice(0, 16))], [FACADES.indexOf('office')]);
+  assert.deepEqual([...new Set(kinds.slice(16))], [0]);
+});
+
+test('a tower that is on the map twice has the same walls both times', () => {
+  const lots = [wallLot(12, 61.2), wallLot(4031, 61.2)];
+  assert.equal(lots[0], lots[1]);
+  for (const chance of [0.1, 0.5, 0.9]) assert.equal(facadeOf({ kind: 'building', tall: 61.2, area: 400, flat: true }, chance), facadeOf({ kind: 'building', tall: 61.2, area: 4000, flat: true }, chance));
+  assert.notEqual(wallLot(12, 6), wallLot(13, 6));
 });

@@ -6,6 +6,7 @@
 // floating origin). Walls omit their hidden top face so roofs never z-fight at long view distances.
 // Buildings inside a built POI's own buildings.json reach or overlapping runways/aprons are skipped
 // so there is zero overlap.
+import { facadeOf, wallColour, wallLot } from './facades';
 import { Houses, houseMaterial } from './houses';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
@@ -39,13 +40,6 @@ const PRESET: Record<SceneryDetail, { reach: number; minArea: number }> = {
 };
 
 const pick = (n: number) => { const v = Math.sin(n * 12.9898) * 43758.5453; return v - Math.floor(v); };
-const WALLS = [
-  [0.92, 0.92, 0.9], [0.75, 0.76, 0.75], [0.85, 0.8, 0.68],
-  [0.68, 0.76, 0.82], [0.9, 0.84, 0.6], [0.78, 0.72, 0.66],
-];
-const COMMERCIAL = [
-  [0.86, 0.84, 0.78], [0.76, 0.78, 0.8], [0.82, 0.8, 0.76], [0.7, 0.74, 0.78],
-];
 const ROOFS = [
   [0.25, 0.25, 0.27], [0.36, 0.3, 0.26], [0.18, 0.18, 0.2], [0.42, 0.42, 0.42],
 ];
@@ -104,13 +98,17 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
 
     const houses = new Houses(cx, cz);
     let any = false;
-    let n = 0, area = 0; // the building's number, which its colours go by, and the ground all its parts cover
+    let n = 0, area = 0, tall = 0; // the building's number, which its colours go by, the ground all its parts cover and the highest's height
     for (let i = 0; i < entry.buildings.length; i++) {
       const b = entry.buildings[i];
       if (!b.joined) {
         n = i;
         area = b.width * b.length;
-        for (let j = i + 1; entry.buildings[j]?.joined; j++) area += entry.buildings[j].width * entry.buildings[j].length;
+        tall = b.eave;
+        for (let j = i + 1; entry.buildings[j]?.joined; j++) {
+          area += entry.buildings[j].width * entry.buildings[j].length;
+          tall = Math.max(tall, entry.buildings[j].eave);
+        }
       }
       if (area < minArea) continue;
       const x = r.x0 + b.u * width;
@@ -120,15 +118,15 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
       if (paving.length && onPaving(paving, x, z, CLEAR)) continue;
 
       const ground = heightAt(map, x, z);
-      const wallCol = b.kind === 'house'
-        ? WALLS[Math.floor(pick(seedBase + n) * WALLS.length)]
-        : COMMERCIAL[Math.floor(pick(seedBase + n) * COMMERCIAL.length)];
       const roofCol = ROOFS[Math.floor(pick(seedBase + n + 0.5) * ROOFS.length)];
 
       const pitched = b.ridge > b.eave + 0.2;
+      const lot = wallLot(seedBase + n, tall);
+      const facade = facadeOf({ kind: b.kind, tall, area, flat: !pitched }, pick(lot + 0.25));
       houses.add({
-        x, z, heading: b.heading, width: b.width, length: b.length, foot: ground - FOUNDATION, top: ground + b.eave,
-        ridge: pitched ? ground + b.ridge : undefined, eave: 0.35, wall: wallCol, roof: pitched ? roofCol : FLAT_ROOF_COL,
+        x, z, heading: b.heading, width: b.width, length: b.length, foot: ground - FOUNDATION, ground, top: ground + b.eave,
+        ridge: pitched ? ground + b.ridge : undefined, eave: 0.35, facade, wall: wallColour(facade, pick(lot)),
+        roof: pitched ? roofCol : FLAT_ROOF_COL,
       });
       any = true;
     }

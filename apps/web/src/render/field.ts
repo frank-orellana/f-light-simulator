@@ -27,7 +27,8 @@ import { DEFAULT_LATITUDE, noonSun } from '@f-light/core/sun';
 import { receiveShade, type Casters } from './sceneryShade';
 import { terrainMeshes } from './terrain';
 import { DEFAULT_LAYERS } from './cameras';
-import { Houses, houseMaterial } from './houses';
+import { facadeOf, wallColour, wallLot } from './facades';
+import { Houses, houseMaterial, type House } from './houses';
 import { instances, levelDistance, TILE, type CloseUp } from './tiles';
 import { disposeTrees, inSlices, loadTreeFile, loadTrees, plantTrees, type Planted } from './vegetation';
 import type { TreeBox } from './worldTrees';
@@ -136,8 +137,6 @@ function prism(name: string, scene: Scene, part: 'slopes' | 'ends') {
 
 /** Repeatable 0..1 from a number, for colours that stay put. */
 const pick = (n: number) => { const v = Math.sin(n * 12.9898) * 43758.5453; return v - Math.floor(v); };
-// House walls and roofs, as New England has them: white, grey, beige, pale blue, yellow, red.
-const WALLS = [[0.92, 0.92, 0.9], [0.75, 0.76, 0.75], [0.85, 0.8, 0.68], [0.68, 0.76, 0.82], [0.9, 0.84, 0.6], [0.6, 0.3, 0.25]];
 const ROOFS = [[0.25, 0.25, 0.27], [0.36, 0.3, 0.26], [0.18, 0.18, 0.2], [0.42, 0.42, 0.42]];
 const FLAT_ROOF = [0.38, 0.37, 0.36];
 
@@ -161,24 +160,29 @@ function buildStructures(scene: Scene, structures: readonly Structure[], paint: 
     hangarEnds: { material: paint('hangarEnds', 0.68, 0.72, 0.76), shape: 'ends' },
     hangarRoof: { material: paint('hangarRoof', 0.5, 0.52, 0.55), shape: 'slopes' },
     door: { material: paint('hangarDoor', 0.32, 0.36, 0.42), shape: 'box' },
-    wall: { material: paint('buildingWall', 0.9, 0.86, 0.76), shape: 'wallBox' },
-    window: { material: paint('window', 0.15, 0.2, 0.28), shape: 'wallBox' },
     roof: { material: paint('roof', 0.4, 0.38, 0.36), shape: 'flatRoof' },
   };
-  // Roofs win over wall/gable edges at long distances; window bands sit 2 cm out from walls.
+  // Roofs win over wall/gable edges at long distances.
   inFront(parts.roof.material);
   inFront(parts.hangarRoof.material);
-  inFront(parts.window.material);
   inFront(parts.marking.material); // 3 mm above the runway
   inFront(parts.taxiLine.material); // 3 mm above taxiways
   const placed: Record<string, Matrix[]> = Object.fromEntries(Object.keys(parts).map((p) => [p, []]));
   const tiles = new Map<string, Houses>();
+  let large: Houses | undefined; // terminals, towers and offices: seen from any distance
   const overlays: Mesh[] = [];
   const BELOW = 0.02; // flat paving sits flush on the ground
   const FOUNDATION = 1.5; // buildings extend below ground so sloped hills never expose gaps
-  let n = 0; // the building's number, which its colours go by: all its parts have the first one's
+  let n = 0, area = 0, tall = 0; // the building's number, which its colours go by, the ground all its parts cover and the highest's height
   for (const [i, s] of structures.entries()) {
-    if (!s.joined) n = i;
+    if (!s.joined) {
+      n = i;
+      area = tall = 0;
+      for (let j = i; j === i || structures[j]?.joined; j++) {
+        area += structures[j].width * structures[j].length;
+        tall = Math.max(tall, structures[j].top - (structures[j].ground ?? 0));
+      }
+    }
     if (s.removed) continue;
     const turn = Quaternion.RotationAxis(Vector3.Up(), s.heading ?? 0);
     // A part in the structure's own axes: centre (x, y, z) from its footprint's centre.
@@ -222,25 +226,23 @@ function buildStructures(scene: Scene, structures: readonly Structure[], paint: 
         const doorHeight = (s.top - ground) * 0.75;
         add('door', s.door * (s.width / 2 + 0.03), ground + doorHeight / 2, 0, 0.06, doorHeight, s.length * 0.8);
       }
-    } else if (s.kind === 'house' || s.ridge !== undefined) {
-      const wall = WALLS[Math.floor(pick(n) * WALLS.length)], roof = ROOFS[Math.floor(pick(n + 0.5) * ROOFS.length)];
+    } else {
+      const flat = s.ridge === undefined, lot = wallLot(n, tall), facade = facadeOf({ kind: s.kind, tall, area, flat }, pick(lot + 0.25));
+      const house: House = {
+        x: s.x, z: s.z, heading: s.heading ?? 0, width: s.width, length: s.length, foot: s.top - h, ground, top: s.top,
+        ridge: s.ridge, eave: 0.4, facade, wall: wallColour(facade, pick(lot)), roof: flat ? FLAT_ROOF : ROOFS[Math.floor(pick(n + 0.5) * ROOFS.length)],
+      };
+      if (s.kind !== 'house' && flat) {
+        (large ??= new Houses(0, 0)).add(house);
+        continue;
+      }
       const i = Math.floor(s.x / TILE), j = Math.floor(s.z / TILE), key = `${i},${j}`;
       let tile = tiles.get(key);
       if (!tile) tiles.set(key, tile = new Houses((i + 0.5) * TILE, (j + 0.5) * TILE));
-      tile.add({
-        x: s.x, z: s.z, heading: s.heading ?? 0, width: s.width, length: s.length, foot: s.top - h, top: s.top,
-        ridge: s.ridge, eave: 0.4, wall, roof: s.ridge !== undefined ? roof : FLAT_ROOF,
-      });
-    } else {
-      body('wall');
-      add('roof', 0, s.top, 0, s.width, 1, s.length);
-      // A band of windows on every side of each floor (3 m floors).
-      for (let floor = 0; floor + 3 <= s.top - ground; floor += 3) {
-        add('window', 0, ground + floor + 1.6, 0, s.width + 0.04, 1.2, s.length + 0.04);
-      }
+      tile.add(house);
     }
   }
-  const BUILDING_PARTS = new Set(['hangar', 'hangarEnds', 'hangarRoof', 'door', 'wall', 'window', 'roof']);
+  const BUILDING_PARTS = new Set(['hangar', 'hangarEnds', 'hangarRoof', 'door', 'roof']);
   const meshes: Mesh[] = [...overlays];
   const buildings: Mesh[] = [];
   const houses: Mesh[] = []; // the tiles among them
@@ -263,9 +265,10 @@ function buildStructures(scene: Scene, structures: readonly Structure[], paint: 
     if (reach !== Infinity) mesh.addLODLevel(reach + TILE * 0.71, null);
     houses.push(mesh);
   }
-  meshes.push(...houses);
+  if (large) buildings.push(large.mesh('buildings', scene, tinted));
+  meshes.push(...houses, ...(large ? buildings.slice(-1) : []));
   buildings.push(...houses);
-  if (!houses.length) tinted.dispose();
+  if (!houses.length && !large) tinted.dispose();
   // Materials not on this map.
   for (const material of new Set(Object.values(parts).map((p) => p.material))) {
     if (!used.has(material) && material !== photo) material.dispose();

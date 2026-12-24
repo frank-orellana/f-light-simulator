@@ -7,6 +7,7 @@ import { MaterialPluginBase } from '@babylonjs/core/Materials/materialPluginBase
 import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Scene } from '@babylonjs/core/scene';
+import { drawWalls, wallCorner, type Facade } from './facades';
 
 /** Corners of flat faces, one after another, each wound clockwise from outside; quads or triangles. */
 type Shape = readonly (readonly (readonly [number, number, number])[])[];
@@ -38,12 +39,15 @@ export interface House {
   length: number;
   /** Heights, m: the walls' foot and top, and the ridge along the length (none: a flat roof). */
   foot: number;
+  /** The ground, which windows are counted from: the walls start below it. */
+  ground: number;
   top: number;
   ridge?: number;
   /** How far a pitched roof reaches past the walls, m. */
   eave: number;
   wall: readonly number[];
   roof: readonly number[];
+  facade: Facade;
 }
 
 /** Roofs this many steps of the depth buffer ahead of the walls whose tops lie in their planes. */
@@ -75,6 +79,7 @@ class RoofsAhead extends MaterialPluginBase {
 /** Prepares the material the houses' meshes are drawn with (white: they are coloured by vertex). */
 export function houseMaterial(material: StandardMaterial) {
   new RoofsAhead(material);
+  drawWalls(material);
   return material;
 }
 
@@ -83,6 +88,7 @@ export class Houses {
   private readonly positions: number[] = [];
   private readonly normals: number[] = [];
   private readonly colours: number[] = [];
+  private readonly walls: number[] = [];
   private readonly indices: number[] = [];
   private readonly x: number;
   private readonly z: number;
@@ -105,9 +111,12 @@ export class Houses {
     const cos = Math.cos(h.heading), sin = Math.sin(h.heading), { positions: p } = this;
     for (const face of shape) {
       const first = p.length / 3;
+      const [a, b] = face, across = Math.abs(a[2] - b[2]) < 0.5, long = across ? w : l; // the way the wall goes: its first two corners are its foot
+      const facade = shape === SIDES ? h.facade : 'plain';
       for (const [u, v, k] of face) {
         const x = u * w, z = k * l;
         p.push(h.x - this.x + x * cos + z * sin, y + v * tall, h.z - this.z - x * sin + z * cos);
+        this.walls.push(...wallCorner(((across ? u : k) + 0.5) * long, y + v * tall - h.ground, long, h.top - h.ground, facade));
         this.colours.push(...colour.slice(0, 3).map((n) => Math.round(n * 255)), roof ? 0 : 255);
       }
       // The faces' corners go round so that this product points in: turned about.
@@ -128,6 +137,7 @@ export class Houses {
     );
     bytes(VertexBuffer.NormalKind, new Int8Array(this.normals), 3, Constants.BYTE);
     bytes(VertexBuffer.ColorKind, new Uint8Array(this.colours), 4, Constants.UNSIGNED_BYTE);
+    mesh.setVerticesBuffer(new VertexBuffer(engine, new Int16Array(this.walls), 'wallAt', { stride: 8, size: 4, type: Constants.SHORT, useBytes: true }));
     mesh.setIndices(this.indices);
     mesh.position.set(this.x, 0, this.z);
     mesh.material = material;

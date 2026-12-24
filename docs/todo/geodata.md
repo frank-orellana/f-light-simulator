@@ -160,12 +160,12 @@ is not built yet is greyed out with "Later" in the UI:
       blank-tile detection, and region bounds behave cleanly.
 
 ## More realistic buildings for the top places (Frank asked, 2026-12-24; researched, nothing decided)
-- [ ] 1. Windows on every building: a wall shader that draws floors and windows from each building's size and
-      kind, lit at night. No pictures to download, and it works everywhere.
 - [ ] 2. Real shapes for downtown Boston: the city's own 3D model, public domain (PDDL), 103 tiles of OBJ,
       `https://maps.bostonplans.org/3d/Bos3d_BldgModels_20260624_OBJ/{tile}_BldgModels_OBJ.zip` (or `20251204`; downtown
       is `BOS_I_4`). Measured: 799 current models, 123,000 triangles, no pictures, 7 MB zipped. Feet, Massachusetts
       state plane; keep `Status` `Current` only. The airport is nearly empty in it (tiles `BOS_K_3`, `BOS_K_4`).
+      Its walls from the city's property records, also PDDL (data.boston.gov, `property-assessment`: `EXT_FNISHED`,
+      `YR_BUILT`, floors), by `Parcel_ID` = `PID`: 295 of 310 downtown buildings match, some 235 with a wall material.
 - [ ] 3. The terminals and towers of the main airports as our own model files, from public plans and our own photos.
 - [ ] New York: the city's 3-D Building Model (CityGML, 2014, some 100 landmarks with real roofs). Its terms for a
       commercial game are not clear: ask Gis-support@oti.nyc.gov first.
