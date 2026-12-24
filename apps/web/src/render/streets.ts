@@ -1,6 +1,8 @@
-// The map's streets (FieldMap.streets): asphalt painted on the ground, nothing to touch. Near the
-// camera the aerial photos are too coarse for a street; farther off they show it better, so it
-// fades out into them. Each tile is a mesh of its own, made the first time it is near.
+// Streets: asphalt painted on the ground, nothing to touch. Near the camera the aerial photos are too
+// coarse for a street; farther off they show it better, so it fades out into them. The map's own
+// (FieldMap.streets) are there from the start; those round it come in tiles (core worldStreets.ts,
+// tiles/streets/14/x/y.bin) as far as the map's own terrain goes. Each square is a mesh of its own,
+// made as it comes near.
 import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
 import { Material } from '@babylonjs/core/Materials/material';
 import { MaterialPluginBase } from '@babylonjs/core/Materials/materialPluginBase';
@@ -11,14 +13,19 @@ import type { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { Scene } from '@babylonjs/core/scene';
+import { Constants } from '@babylonjs/core/Engines/constants';
 import type { FieldMap } from '@f-light/core/map';
 import type { SceneryDetail } from '@f-light/core/settings';
-import type { StreetKind } from '@f-light/core/streetFile';
+import { STREET_FILE_VERSION, type Street, type StreetKind } from '@f-light/core/streetFile';
+import { decodeStreetTile, streetBox, WORLD_STREET_ZOOM } from '@f-light/core/worldStreets';
+import { tileName, type TileKey } from '@f-light/core/worldTiles';
+import { worldTreeTilesAround } from '@f-light/core/worldTrees';
+import { reportAsyncError } from '../platform/errors';
 import { detailGround } from './groundDetail';
 import { noShine } from './noShine';
 import { receiveShade } from './sceneryShade';
-import { groundUnder, layRibbons, streetTiles, type Stretch } from './streetRibbons';
-import { onPaving, pavingOf } from './worldFiles';
+import { groundUnder, layRibbons, OUT, streetTiles, type Stretch } from './streetRibbons';
+import { fetchTileFile, onPaving, pavingOf } from './worldFiles';
 
 /** Side of a tile, m: at 125 the draws alone cost the kPad 1 ms a frame more. */
 const SIDE = 250;
@@ -30,16 +37,20 @@ const DETAIL: Record<SceneryDetail, { reach: number; main: boolean }> = {
   ultra: { reach: 700, main: false },
 };
 const FADE = 0.5;
+/** Tiles are fetched this much before they are near; squares this far past the reach lose their mesh, m. */
+const AHEAD = 800, FORGET = 1500;
 /** The photo below shows through by the rest: its worn lanes and stains, and the light it was taken in. */
 const COVER = 0.8;
 const MAIN: ReadonlySet<StreetKind> = new Set<StreetKind>(['motorway', 'trunk', 'primary', 'secondary', 'tertiary']);
 /** Above the ground, m. */
 const LIFT = 0.02;
-/** ms a frame making tiles: no further one starts after it. */
-const BUDGET = 1;
+/** ms a frame: no further square is made after it, nor so many more lines of a tile cut up. */
+const BUDGET = 1, LINES = 20;
+/** The bit of the stencil that says a street is painted here. */
+const STENCIL = 1;
 const NO_CLEARANCE = { ends: 0, sides: 0, other: 0 };
 
-/** Soft at the street's edges, and gone at reach. */
+/** Gone at reach. */
 class StreetFade extends MaterialPluginBase {
   private readonly reach: number;
   constructor(material: Material, reach: number) {
@@ -49,48 +60,35 @@ class StreetFade extends MaterialPluginBase {
   }
   override getClassName() { return 'StreetFade'; }
   override prepareDefines(defines: Record<string, unknown>) { defines.STREET_FADE = true; }
-  override getAttributes(attributes: string[]) { attributes.push('streetAt'); }
   override getUniforms() {
     return { ubo: [{ name: 'streetReach', size: 1, type: 'float' }], fragment: '#ifdef STREET_FADE\nuniform float streetReach;\n#endif' };
   }
   override bindForSubMesh(ubo: UniformBuffer) { ubo.updateFloat('streetReach', this.reach); }
-  override getCustomCode(shaderType: string): Record<string, string> {
-    if (shaderType === 'vertex') {
-      return {
-        CUSTOM_VERTEX_DEFINITIONS: 'attribute vec2 streetAt;\nvarying vec2 vStreetAt;',
-        CUSTOM_VERTEX_MAIN_END: 'vStreetAt = streetAt;',
-      };
-    }
-    return {
-      CUSTOM_FRAGMENT_DEFINITIONS: 'varying vec2 vStreetAt;',
-      // Not UPDATE_ALPHA: only materials with a picture get there.
-      // Positions and the eye are both relative to the floating origin: their distance is true.
-      CUSTOM_FRAGMENT_BEFORE_FOG: `
-{
-  float inside = vStreetAt.y - abs(vStreetAt.x);
-  color.a *= ${COVER.toFixed(2)} * clamp(inside / max(0.5, 1.5 * fwidth(vStreetAt.x)), 0.0, 1.0)
-    * (1.0 - smoothstep(${(1 - FADE).toFixed(2)} * streetReach, streetReach, distance(vPositionW, vEyePosition.xyz)));
-}`,
+  override getCustomCode(shaderType: string): Record<string, string> | null {
+    // Not UPDATE_ALPHA: only materials with a picture get there.
+    // Positions and the eye are both relative to the floating origin: their distance is true.
+    return shaderType === 'vertex' ? null : {
+      CUSTOM_FRAGMENT_BEFORE_FOG:
+        `color.a *= ${COVER.toFixed(2)} * (1.0 - smoothstep(${(1 - FADE).toFixed(2)} * streetReach, streetReach, distance(vPositionW, vEyePosition.xyz)));`,
     };
   }
 }
 
-interface Tile { key: string; x: number; z: number; stretches: Stretch[]; mesh?: Mesh }
+/** A square of SIDE: i, j count them, x, z is its middle. mesh: null, nothing to draw. */
+interface Square { i: number; j: number; x: number; z: number; stretches: Stretch[]; mesh?: Mesh | null }
 
-/** The streets of a map on these meshes of its ground; undefined: it has none. changed: a tile came, showed or hid. */
+/** The streets on these meshes of a map's ground; undefined: it has none. changed: a mesh came, went, showed or hid. */
 export function createStreets(scene: Scene, map: FieldMap, terrain: readonly Mesh[], scenery: SceneryDetail, changed: () => void) {
-  const { reach, main } = DETAIL[scenery];
-  const streets = map.streets?.filter((s) => !main || MAIN.has(s.kind));
-  if (!streets?.length || !terrain.length) return undefined;
-  const paving = pavingOf(map);
-  const lines = streetTiles(streets, SIDE, (x, z) => onPaving(paving, x, z, NO_CLEARANCE));
-  const ground = groundUnder(terrain.map((mesh) => ({
-    x: mesh.position.x, z: mesh.position.z, indices: mesh.getIndices()!,
-    positions: mesh.getVerticesData(VertexBuffer.PositionKind)!, normals: mesh.getVerticesData(VertexBuffer.NormalKind)!,
-  })), lines, SIDE);
-  const tiles: Tile[] = [...lines].map(([key, stretches]) => {
-    const [i, j] = key.split(',').map(Number);
-    return { key, x: (i + 0.5) * SIDE, z: (j + 0.5) * SIDE, stretches };
+  const { reach, main } = DETAIL[scenery], { origin } = map;
+  if (!terrain.length || !(map.streets?.length || origin)) return undefined;
+  const paving = pavingOf(map), have = streetBox(map.streets ?? []);
+  const parts = terrain.map((mesh) => {
+    mesh.computeWorldMatrix(true); // for its box
+    const { minimumWorld: low, maximumWorld: high } = mesh.getBoundingInfo().boundingBox;
+    return {
+      x: mesh.position.x, z: mesh.position.z, x0: low.x, z0: low.z, x1: high.x, z1: high.z, indices: mesh.getIndices()!,
+      positions: mesh.getVerticesData(VertexBuffer.PositionKind)!, normals: mesh.getVerticesData(VertexBuffer.NormalKind)!,
+    };
   });
 
   const material = new StandardMaterial('streets', scene);
@@ -100,58 +98,117 @@ export function createStreets(scene: Scene, map: FieldMap, terrain: readonly Mes
   // Ahead of the ground (2.5, 36), behind aprons (2, 30) and all that lies on those.
   material.zOffset = 2.2;
   material.zOffsetUnits = 33;
+  // Where streets cross, one of them only: two would be darker.
+  material.stencil.enabled = true;
+  material.stencil.func = Constants.NOTEQUAL;
+  material.stencil.funcRef = material.stencil.funcMask = material.stencil.mask = STENCIL;
+  material.stencil.opStencilDepthPass = Constants.REPLACE;
   noShine(material);
   new StreetFade(material, reach);
   receiveShade(material, false);
   detailGround(material, scenery, 'paving');
 
-  const meshes = new Set<Mesh>(), wanted: Tile[] = [];
-  let shown = true;
+  const squares = new Map<string, Square>(), meshes = new Set<Mesh>(), wanted: Square[] = [];
+  /** The world's tiles asked for, and the streets that have come and wait to be cut up. */
+  const asked = new Set<string>(), arrived: Street[] = [];
+  let shown = true, gone = false, eyeX = 0, eyeZ = 0;
 
-  function make(tile: Tile) {
-    const { positions, normals, indices, at } = layRibbons(tile.stretches, tile.x, tile.z, ground(tile.key), LIFT);
-    const mesh = new Mesh(`streets@${tile.x},${tile.z}`, scene);
+  function add(streets: readonly Street[]) {
+    const drawn = main ? streets.filter((s) => MAIN.has(s.kind)) : streets;
+    for (const [key, stretches] of streetTiles(drawn, SIDE, (x, z) => onPaving(paving, x, z, NO_CLEARANCE))) {
+      const square = squares.get(key);
+      if (square) {
+        square.stretches.push(...stretches);
+        forget(square);
+      } else {
+        const [i, j] = key.split(',').map(Number);
+        squares.set(key, { i, j, x: (i + 0.5) * SIDE, z: (j + 0.5) * SIDE, stretches });
+      }
+    }
+  }
+  if (map.streets) add(map.streets);
+
+  function load(tile: TileKey) {
+    const name = tileName(tile);
+    if (asked.has(name)) return;
+    asked.add(name);
+    fetchTileFile('streets', name, STREET_FILE_VERSION).then((file) => {
+      if (file && !gone) for (const street of decodeStreetTile(file, tile, origin!, have)) arrived.push(street);
+    }).catch(reportAsyncError);
+  }
+
+  function forget(square: Square) {
+    if (square.mesh) {
+      meshes.delete(square.mesh);
+      square.mesh.dispose();
+    }
+    square.mesh = undefined;
+  }
+
+  function make(square: Square) {
+    const { positions, normals, indices } = layRibbons(square.stretches, square.x, square.z, groundUnder(parts, square.i, square.j, SIDE), LIFT);
+    square.mesh = null;
+    if (!indices.length) return;
+    const mesh = square.mesh = new Mesh(`streets@${square.x},${square.z}`, scene);
     Object.assign(new VertexData(), { positions, normals, indices }).applyToMesh(mesh);
-    mesh.setVerticesBuffer(new VertexBuffer(scene.getEngine(), new Float32Array(at), 'streetAt', false, false, 2));
-    mesh.position.set(tile.x, 0, tile.z);
+    mesh.position.set(square.x, 0, square.z);
     mesh.material = material;
     mesh.receiveShadows = true;
     mesh.isPickable = false;
     mesh.alphaIndex = 0; // before anything else seen through
     mesh.freezeWorldMatrix();
-    tile.mesh = mesh;
     meshes.add(mesh);
   }
 
-  const near = (tile: Tile, { x, z }: Vector3, far: number) => {
-    // Its streets reach out of the tile by half a stretch and half their width.
-    const dx = Math.max(0, Math.abs(x - tile.x) - SIDE / 2 - 40), dz = Math.max(0, Math.abs(z - tile.z) - SIDE / 2 - 40);
-    return dx * dx + dz * dz <= far * far;
-  };
+  /** From the eye to the streets of a square, m. */
+  const away = ({ x, z }: Square) =>
+    Math.hypot(Math.max(0, Math.abs(eyeX - x) - SIDE / 2 - OUT), Math.max(0, Math.abs(eyeZ - z) - SIDE / 2 - OUT));
+
+  /** Which squares show, and which are still to be made; spare: how far the eye may go before the next time, m. */
+  function look(spare: number) {
+    wanted.length = 0;
+    let any = false;
+    for (const square of squares.values()) {
+      const far = away(square), on = shown && far <= reach + spare;
+      if (on && square.mesh === undefined) wanted.push(square);
+      if (square.mesh && square.mesh.isEnabled(false) !== on) { square.mesh.setEnabled(on); any = true; }
+      if (square.mesh && far > reach + FORGET) { forget(square); any = true; }
+    }
+    if (any) changed();
+  }
+  let lastSpare = 0;
 
   return {
-    /** Its tiles made so far: disabled past their reach. */
+    /** Its squares made so far: disabled past their reach. */
     meshes: meshes as ReadonlySet<Mesh>,
     /** Once the camera has moved; spare: how far it may yet go before the next time, m. */
-    look(eye: Vector3, spare: number) {
-      wanted.length = 0;
-      let any = false;
-      for (const tile of tiles) {
-        const on = shown && near(tile, eye, reach + spare);
-        if (on && !tile.mesh) wanted.push(tile);
-        if (tile.mesh && tile.mesh.isEnabled(false) !== on) { tile.mesh.setEnabled(on); any = true; }
+    look({ x, z }: Vector3, spare: number) {
+      eyeX = x;
+      eyeZ = z;
+      lastSpare = spare;
+      if (shown && origin) {
+        const ahead = reach + AHEAD;
+        if (parts.some((p) => p.x0 < x + ahead && p.x1 > x - ahead && p.z0 < z + ahead && p.z1 > z - ahead)) {
+          worldTreeTilesAround(origin, x, z, ahead, WORLD_STREET_ZOOM).forEach(load);
+        }
       }
-      if (any) changed();
+      look(spare);
     },
-    /** Each frame: makes some of the tiles that have come near. */
+    /** Each frame: cuts up some of the lines that have come, or else makes some of the squares that are near. */
     build() {
-      if (!wanted.length) return;
       const until = performance.now() + BUDGET;
+      if (arrived.length) {
+        do add(arrived.splice(-LINES)); while (arrived.length && performance.now() < until);
+        if (!arrived.length) look(lastSpare);
+        return;
+      }
+      if (!wanted.length) return;
       while (wanted.length && performance.now() < until) make(wanted.pop()!);
       changed();
     },
     show(on: boolean) { shown = on; },
     dispose() {
+      gone = true;
       for (const mesh of meshes) mesh.dispose();
       meshes.clear();
       material.dispose();

@@ -15,10 +15,10 @@ function ground(height: (x: number, z: number) => number, cell: number): GroundP
     normals.push(0, 1, 0);
     if (i < n && j < n) { const k = j * (n + 1) + i; indices.push(k, k + 1, k + n + 1, k + 1, k + n + 2, k + n + 1); }
   }
-  return { x: 0, z: 0, positions, normals, indices };
+  return { x: 0, z: 0, positions, normals, indices, x0: -200, z0: -200, x1: 200, z1: 200 };
 }
 const lay = (tiles: Map<string, Stretch[]>, part: GroundPart, lift = 0) =>
-  [...tiles].map(([key, list]) => layRibbons(list, 0, 0, groundUnder([part], tiles, 125)(key), lift));
+  [...tiles].map(([key, list]) => layRibbons(list, 0, 0, groundUnder([part], ...key.split(',').map(Number) as [number, number], 125), lift));
 /** The area of its triangles from above, m2: negative for one that faces down. */
 function areas({ positions: p, indices }: { positions: number[]; indices: number[] }) {
   return Array.from({ length: indices.length / 3 }, (_, t) => {
@@ -27,17 +27,14 @@ function areas({ positions: p, indices }: { positions: number[]; indices: number
   });
 }
 
-test('a straight street on flat ground faces up, whole, at its height and with its edges known', () => {
+test('a straight street on flat ground faces up, whole and at its height', () => {
   const tiles = streetTiles([street([[10, 10], [10, 50]])], 125, nowhere);
   assert.deepEqual([...tiles.keys()], ['0,0']);
   const [ribbons] = lay(tiles, ground(() => 3, 400), 0.02);
-  const { positions, normals, at } = ribbons, all = areas(ribbons);
+  const { positions, normals } = ribbons, all = areas(ribbons);
   assert.ok(all.every((area) => area > 0)); // counter-clockwise from above: Babylon draws no other side
   assert.ok(Math.abs(all.reduce((a, b) => a + b) - 8 * 40) < 1e-6);
-  for (let i = 0; i < at.length / 2; i++) {
-    assert.ok(Math.abs(positions[3 * i + 1] - 3.02) < 1e-9 && normals[3 * i + 1] > 0.999);
-    assert.ok(Math.abs(at[2 * i] - (positions[3 * i] - 10)) < 1e-9 && at[2 * i + 1] === 4);
-  }
+  for (let i = 0; i < positions.length; i += 3) assert.ok(Math.abs(positions[i + 1] - 3.02) < 1e-9 && normals[i + 1] > 0.999);
 });
 
 test('a street lies on the ground as drawn: on the triangles, not on what they stand for', () => {
@@ -68,7 +65,7 @@ test('stretches meet at bends and tile edges; bridges and paving are left out', 
 test('a line that turns straight back or repeats a point is drawn without gaps in its numbers', () => {
   const tiles = streetTiles([street([[0, 0], [0, 0], [0, 30], [0, 0]])], 125, nowhere);
   for (const ribbons of lay(tiles, ground(() => 0, 50))) {
-    for (const n of [...ribbons.positions, ...ribbons.at]) assert.ok(Number.isFinite(n));
+    for (const n of ribbons.positions) assert.ok(Number.isFinite(n));
     assert.ok(areas(ribbons).every((area) => area >= 0));
   }
 });

@@ -75,9 +75,9 @@ is not built yet is greyed out with "Later" in the UI:
       only AWS Terrarium (~10–30 m), preserving crisp ridge lines and real runway slope.
       - [ ] `terrain.bin` from them for the chosen POIs.
       - [ ] High-zoom terrain tiles from them.
-- [ ] Draw the streets past the trees' square (2.5 km round the pilot; downtown Boston is 4 km from Logan):
-      the files are there since 2026-12-24 (`tiles/streets/14/x/y.bin`), `render/` does not read them yet.
-      `decodeStreetTile(file, tile, map.origin, streetBox(map.streets ?? []))` in core `worldStreets.ts`.
+- [ ] Streets past a map's own terrain (7 km each way), and on maps without one: `render/streets.ts` draws the
+      world's street tiles on the map's own ground only. The streamed ground's meshes change as it sharpens, so
+      streets on it must be laid again each time.
 - [ ] **Airport details Phase 3:**
       - [ ] 3D taxiway designation signs (`A`, `N1`) & hold-short bars from `FLWA` `ref` labels.
       - [ ] Ramp/gate spawn selection from `FLWA` `gates[]`.

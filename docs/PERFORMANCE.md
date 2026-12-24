@@ -501,10 +501,23 @@ walls have a black specular colour, but every pixel still worked it out; `render
   downtown.
 - Tiles of 125 m cost the kPad 1 ms more, all of it draws (the same with an eighth of the pixels each way).
 - Ribbons are cut along the drawn ground's triangles. Laid on core `heightAt` they were off by more than
-  their lift, and the ground showed through; finding those triangles takes 10 to 20 ms on this PC at loading.
+  their lift, and the ground showed through. The one or two ground blocks under a square are searched as it is made.
 - Low draws the larger roads only, to 250 m; Medium, High and Ultra all, to 350, 500 and 700 m.
 - `CUSTOM_FRAGMENT_UPDATE_ALPHA` is only reached by a StandardMaterial with a diffuse texture; without one,
   change `color.a` in `CUSTOM_FRAGMENT_BEFORE_FOG`.
+
+**Downtown too** (the tiles of `tiles/streets/14`, on the map's own terrain, 7 km each way). Before and after,
+frames that wait for the GPU, two runs each on the kPad:
+
+| | Triangles | Draws | ms a frame |
+|---|---|---|---|
+| kPad, Medium, downtown | 341 k -> 344 k | 106 -> 116 | 48.5, 50.6 -> 49.9, 50.5 |
+| kPad, Medium, street | 299 k -> 300 k | 87 -> 93 | 36.8, 36.0 -> 37.6, 37.2 |
+| Blackview, Low, downtown | 290 k -> 291 k | 94 -> 100 | 75.8, 75.8 -> 80.3 (one run) |
+| Blackview, Low, street | 246 k -> 247 k | 80 -> 85 | 64.2, 61.1 -> 63.8 (one run) |
+
+- Where streets cross, the stencil lets one of them paint each pixel: two were darker.
+- Cutting up downtown's tile takes 5 to 7 ms on this PC, so it is spread over frames, 1 ms in each.
 
 ### Ground photos (24 December 2026)
 
