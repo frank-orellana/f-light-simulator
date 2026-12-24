@@ -193,6 +193,45 @@ export async function powerInputs(page: Page, note: Note) {
   await flaps.getByText('already used for Flight mode').waitFor({ timeout: 5000 }).catch(() => note('power inputs: flaps on the flight mode\'s button say nothing'));
 }
 
+/** The d-pad looks around, as four buttons (a gamepad's) and as a hat (a flight stick's one axis with a
+ *  value for each way); and it is not taken for another control while in use. */
+export async function dPad(page: Page, note: Note) {
+  const set = (state: { __axes?: number[]; __down?: number[]; __pad?: object }) => page.evaluate((s) => { Object.assign(globalThis, s); }, state);
+  const open = async () => {
+    if (!await page.locator('.settings[role=dialog]').isVisible()) await press(page, 'Settings');
+    await page.locator('.settings[role=dialog] [role=tab]').filter({ hasText: 'Controls' }).first().click();
+    await press(page, 'Controller config');
+    await page.locator('.cs').waitFor();
+  };
+  const shows = async (control: string, words: string, does: string) => {
+    const value = row(page, control).locator('.value');
+    await value.filter({ hasText: words }).waitFor({ timeout: 5000 }).catch(async () => note(`d-pad, ${does}: ${control} reads "${await value.innerText().catch(() => 'nothing')}", not "${words}"`));
+  };
+  const LOOKS = [['up', 'Look up and down', 'Up'], ['right', 'Look left and right', 'Right'], ['down', 'Look up and down', 'Down'], ['left', 'Look left and right', 'Left']] as const;
+  const looks = async (as: string, put: (way: number | null) => Promise<void>) => {
+    for (const [i, [way, control, words]] of LOOKS.entries()) {
+      await put(i);
+      await shows(control, words, `${as}, ${way}`);
+      await put(null);
+      await shows(control, 'Ahead', `${as}, let go of ${way}`);
+    }
+  };
+  await open();
+  await looks('as buttons', (way) => set({ __down: way === null ? [] : [[12, 15, 13, 14][way]] }));
+  // A HOTAS One in Chrome on Windows: its hat is the tenth axis, up at -1, each quarter turn 4/7 on, 9/7 let go.
+  const hat = (value: number) => { const axes = Array<number>(10).fill(0); axes[9] = value; return axes; };
+  const turn = (way: number | null) => set({ __axes: hat(way === null ? 9 / 7 : -1 + way * 4 / 7) });
+  await set({ __down: [], __axes: hat(9 / 7), __pad: { id: 'T.Flight Hotas One (Vendor: 044f Product: b68d)', mapping: '', buttons: 15 } });
+  await page.locator('.cs').waitFor({ state: 'detached', timeout: 5000 }).catch(() => note('d-pad: another controller, and the setup of the one unplugged stays open'));
+  await open();
+  await looks('as a hat', turn);
+  const rescue = row(page, 'Rescue');
+  await rescue.getByRole('button', { name: 'Assign' }).click();
+  await turn(0);
+  await rescue.getByText('already used for Look up and down').waitFor({ timeout: 5000 }).catch(() => note('d-pad: a hat in use, given to the rescue, says nothing'));
+  await turn(null);
+}
+
 /** The guided calibration, start to save, on a pad with the browsers' standard layout: each control
  *  found where it was moved, and read the right way after. */
 export async function guided(page: Page, note: Note) {

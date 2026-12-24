@@ -18,7 +18,7 @@ import { raceAircraft, TRACKS } from '@f-light/core/race/tracks';
 import { defaultTutorialAircraft, defaultTutorialMap, isTutorialPlayable, TUTORIALS } from '@f-light/core/tutorials';
 import { help } from '../../../scripts/help.ts';
 import { devServer, launch, root, withoutWorld } from './game.ts';
-import { FAILS_AS, failedFlight, modelEditor, settings, guided, powerInputs, setup, trackBuilder } from './screens.ts';
+import { dPad, FAILS_AS, failedFlight, modelEditor, settings, guided, powerInputs, setup, trackBuilder } from './screens.ts';
 
 help(import.meta.url);
 const { positionals, values: args } = parseArgs({
@@ -37,7 +37,7 @@ const LONGEST = process.env.CI ? 600_000 : 150_000;
 /** More steps than any lesson has: skipping that never ends is a fault. */
 const MOST_STEPS = 40;
 interface Run { name: string; kind: 'free' | 'mission' | 'race' | 'lesson' | 'screen' | 'tool'; menu: RegExp; flight: Profile['flight'] }
-const SCREENS = { 'screen settings': settings, 'screen controller setup': setup, 'screen guided calibration': guided, 'screen power inputs': powerInputs, 'screen failed flight': failedFlight };
+const SCREENS = { 'screen settings': settings, 'screen controller setup': setup, 'screen guided calibration': guided, 'screen power inputs': powerInputs, 'screen d-pad': dPad, 'screen failed flight': failedFlight };
 /** The track builder's pages: where, and what is done there. */
 const TOOLS = { 'tool track builder': { at: '', play: trackBuilder }, 'tool model editor': { at: '?model', play: modelEditor } };
 const parked: Profile['flight'] = { aircraft: 'cadet', mode: 'freeflight', map: 'marshfield' };
@@ -52,18 +52,19 @@ const runs: Run[] = [
   && (!positionals.length || positionals.some((words) => r.name.includes(words))));
 if (!runs.length) throw new Error(`Nothing is called ${positionals.join(', ')}`);
 
-interface Pretend { __axes: number[]; __down: number[]; __trigger: number }
-/** In the page, before its scripts: one controller, moved by __axes, __down and __trigger (the right one, part way too). */
+interface Pretend { __axes: number[]; __down: number[]; __trigger: number; __pad: { id: string; mapping: GamepadMappingType; buttons: number } }
+/** In the page, before its scripts: one controller (__pad), moved by __axes, __down and __trigger (the right one, part way too). */
 function pretend() {
   Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false }); // automation: the game would ignore controllers
   const page = globalThis as unknown as Pretend;
   page.__axes = [0, 0, 0, 0];
   page.__down = [];
   page.__trigger = 0;
+  page.__pad = { id: 'xinput', mapping: 'standard', buttons: 17 };
   navigator.sendBeacon = () => true; // its telemetry is no player's: not sent (a request sent this way passes page.route)
   navigator.getGamepads = () => [{
-    id: 'xinput', index: 0, mapping: 'standard', connected: true, timestamp: performance.now(), axes: [...page.__axes],
-    buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: page.__down.includes(i), touched: false, value: page.__down.includes(i) ? 1 : i === 7 ? page.__trigger : 0 })),
+    id: page.__pad.id, index: 0, mapping: page.__pad.mapping, connected: true, timestamp: performance.now(), axes: [...page.__axes],
+    buttons: Array.from({ length: page.__pad.buttons }, (_, i) => ({ pressed: page.__down.includes(i), touched: false, value: page.__down.includes(i) ? 1 : i === 7 ? page.__trigger : 0 })),
   }] as unknown as Gamepad[];
 }
 const hold = (page: Page, axes: number[], down: number[] = []) => page.evaluate(([a, d]) => {

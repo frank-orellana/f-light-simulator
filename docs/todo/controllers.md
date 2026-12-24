@@ -5,8 +5,6 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
 - [ ] Controllers (setup, guided calibration for every type, dead zone, switches, built-in
       setups, rigs and suggestions): the known-controller database and maker-name labels are
       built (DONE.md); see docs/CONTROLLERS.md, Gaps for remaining work.
-      - [ ] The controller setup tested with a pretend gamepad: its d-pad as buttons and as a hat
-        (the sticks and the guided calibration are played by `pnpm playthrough screen`).
       - [ ] Virtual controllers for tests (Frank, 2026-12-23): devices the system itself sees, so
         the browser's own ids, axis order and mapping are tested. `pnpm playthrough` replaces
         `navigator.getGamepads` and skips them.
@@ -40,20 +38,11 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
             tab left open on older code can save its own over it. Since PR 60 (2026-12-19) a
             save merges what another tab stored first (`mergeForSave`, core `profileMerge.ts`).
             Close this if it does not happen again.
-      - [ ] The generic Xbox-style controller (`xinput-gamepad`, Firefox on Windows) shipped
-            straight into shipped.json on 2026-12-18, not from the dev screen.
-            - [ ] Confirm its layout in Firefox with a real pad.
-            - [ ] Ship it on the dev screen too, or the next `pnpm controllers:export` drops it.
       - [P] Vibration (Frank, 2026-12-22): `input/haptics.ts`, on any controller whose browser offers
             it (`pulse` or `playEffect`); gates, laps, countdowns, crashes, lesson steps, boards moved
             in VR; a switch in Settings. Tried with recorded calls only. Feel it and tune the strengths on:
             - [ ] Quest 3 remotes.
             - [ ] Switch Pro and Joy-Cons over Bluetooth, in Chrome.
-      - [ ] Xbox One controller (Frank, 2026-12-22):
-            - [ ] Y is the parking brake in Frank's local database only (2026-12-24): players get it
-              with the export below.
-            - [ ] Export its shipped layout for players (`pnpm controllers:export`; it has Firefox's
-              `xinput` name since 2026-12-22), and update the core tests that name `xinput-gamepad`.
       - [ ] Upload an image for each controller.
       - [ ] Show known issues to players. The setup already lists the open ones for the
         controller, browser and system (`openIssues`), but only those marked shipped reach the
