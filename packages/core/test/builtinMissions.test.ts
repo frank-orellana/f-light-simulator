@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { heightAt, insideField, type FieldMap } from '../src/map.ts';
 import { MAPS } from '../src/maps.ts';
 import type { Vec3 } from '../src/math.ts';
+import { FlightPath } from '../src/mission/flightPath.ts';
 import type { Mission, MissionZone } from '../src/mission/mission.ts';
 import { MISSIONS, canStartMission, findMission, missionAircraft } from '../src/mission/missions.ts';
 
@@ -12,6 +13,8 @@ import { MISSIONS, canStartMission, findMission, missionAircraft } from '../src/
 const SPOT = 60;
 /** A pursuit's target flies at least this high over the ground: over the trees (12 m) and roofs. */
 const TARGET_CLEARANCE = 20;
+/** ... and never banks past this (rad), so its turns look like an airplane's. */
+const TARGET_BANK = 35 * Math.PI / 180;
 
 const mapOf = (mission: Mission): FieldMap => {
   const map = MAPS.find((m) => m.id === mission.map);
@@ -71,9 +74,14 @@ test('every built-in mission stays inside its flying area and above the ground',
         assertInside(map, where, t.gate.position, t.gate.width / 2);
         assert.ok(t.gate.position[1] >= heightAt(map, t.gate.position[0], t.gate.position[2]) - 0.5, `${where} stands on the ground or above`);
       }
-      if (t.kind === 'pursuit') for (const p of t.path) {
-        assertInside(map, `${where} path`, p, t.radius);
-        assert.ok(p[1] - heightAt(map, p[0], p[2]) >= TARGET_CLEARANCE, `${where} path at ${p.join(', ')} flies over the trees`);
+      if (t.kind === 'pursuit') {
+        const path = new FlightPath(t.path, t.speed, t.loop);
+        for (let d = 0; d < path.length; d += 5) {
+          const { position: p, bank } = path.pose(d);
+          assertInside(map, `${where} path`, p, t.radius);
+          assert.ok(p[1] - heightAt(map, p[0], p[2]) >= TARGET_CLEARANCE, `${where} path at ${p.join(', ')} flies over the trees`);
+          assert.ok(Math.abs(bank) <= TARGET_BANK, `${where} path at ${p.join(', ')} turns no tighter than an airplane would`);
+        }
       }
     }
   }

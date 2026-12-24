@@ -10,7 +10,8 @@ import { gateCrossing } from '../gates.ts';
 import type { Controls } from '../input.ts';
 import { rotate, type Vec3 } from '../math.ts';
 import type { SimEvent, Simulation } from '../simulation.ts';
-import { inZone, MANOEUVRE_WINDOW, pathPoint, type Mission, type MissionObjective } from './mission.ts';
+import { FlightPath, type PathPose } from './flightPath.ts';
+import { inZone, MANOEUVRE_WINDOW, type Mission, type MissionObjective, type MissionTrigger } from './mission.ts';
 
 /** How much of a whole turn a loop or roll must reach: a little short, for where it starts and stops. */
 export const FULL_TURN = 0.9 * 2 * Math.PI;
@@ -49,8 +50,8 @@ export interface MissionSnapshot {
   timeLeft: number | null;
   /** A zone held, or a pursuit's target kept near: seconds so far and needed; null otherwise. */
   held: { seconds: number; needed: number } | null;
-  /** Where a pursuit's target is now; null otherwise. */
-  target: Vec3 | null;
+  /** Where a pursuit's target is now and how it lies; null otherwise. */
+  target: PathPose | null;
   reason: MissionFailure | null;
   /** A delivery's load is aboard. */
   loaded: boolean;
@@ -78,7 +79,7 @@ export class MissionRunner {
   /** Rolling out (a landing's roll): when it touched down, and when it was last on the ground. */
   private rollout: { since: number; down: number } | null = null;
   /** The next objective's pursuit: the target's distance along its path, and seconds near it. */
-  private chase: { last: number; distance: number; seconds: number } | null = null;
+  private chase: { path: FlightPath; last: number; distance: number; seconds: number } | null = null;
   /** The next objective's figure: each step's turn about the aircraft's own axis (rad), and whether the nose was up. */
   private turns: { time: number; angle: number; noseUp: boolean }[] = [];
   private lastTime: number;
@@ -163,11 +164,11 @@ export class MissionRunner {
         if (time - this.entered >= (t.hold ?? 0)) this.done(time);
       }
     } else if (t.kind === 'pursuit') {
-      const chase = this.chase ??= { last: time, distance: 0, seconds: 0 };
+      const chase = this.pursued(t, time);
       const dt = Math.max(0, time - chase.last);
       chase.last = time;
       chase.distance += t.speed * dt;
-      const target = pathPoint(t.path, chase.distance, t.loop);
+      const target = chase.path.pose(chase.distance).position;
       const p = state.position;
       if (dt > 0 && Math.hypot(p[0] - target[0], p[1] - target[1], p[2] - target[2]) <= t.radius) chase.seconds += dt;
       if (chase.seconds >= t.seconds) this.done(time);
@@ -200,11 +201,21 @@ export class MissionRunner {
       timeLeft: this.mission.timeLimit === undefined ? null : Math.max(0, this.mission.timeLimit - elapsed),
       held: hold ? { seconds: this.entered === null ? 0 : Math.min(hold, time - this.entered), needed: hold }
         : t?.kind === 'pursuit' ? { seconds: this.chase?.seconds ?? 0, needed: t.seconds } : null,
-      target: t?.kind === 'pursuit' ? pathPoint(t.path, this.chase?.distance ?? 0, t.loop) : null,
+      target: t?.kind === 'pursuit' ? this.targetPose(t, time) : null,
       reason: this.reason,
       loaded: this.loaded,
       engineOut: this.engineOut,
     };
+  }
+
+  /** The next objective's pursuit, its target starting out when first asked for. */
+  private pursued(t: Extract<MissionTrigger, { kind: 'pursuit' }>, time: number) {
+    return this.chase ??= { path: new FlightPath(t.path, t.speed, t.loop), last: time, distance: 0, seconds: 0 };
+  }
+
+  private targetPose(t: Extract<MissionTrigger, { kind: 'pursuit' }>, time: number) {
+    const { path, distance } = this.pursued(t, time);
+    return path.pose(distance);
   }
 
   private next(): MissionObjective | null {

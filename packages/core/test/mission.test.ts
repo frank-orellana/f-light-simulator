@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { AircraftState, FlightModel } from '../src/flightModel.ts';
 import type { Vec3 } from '../src/math.ts';
-import { MissionError, inZone, parseMission, pathLength, pathPoint, type Mission } from '../src/mission/mission.ts';
+import { FlightPath } from '../src/mission/flightPath.ts';
+import { MissionError, inZone, parseMission, type Mission } from '../src/mission/mission.ts';
 import { MISSIONS, canStartMission, findMission, missionAircraft } from '../src/mission/missions.ts';
 import { MissionRunner, withEngineOut, type MissionEvent } from '../src/mission/runner.ts';
 import { Simulation, STEP } from '../src/simulation.ts';
@@ -161,15 +162,36 @@ test('parseMission checks the rescue, pursuit and air show triggers', () => {
   assert.equal(mission({ kind: 'manoeuvre', manoeuvre: 'roll' }).objectives[0].trigger.kind, 'manoeuvre');
 });
 
-test('pathPoint walks straight legs, held at the end or round again with loop', () => {
-  const square: Vec3[] = [[0, 0, 0], [10, 0, 0], [10, 0, 10], [0, 0, 10]];
-  assert.equal(pathLength(square), 30);
-  assert.equal(pathLength(square, true), 40);
-  assert.deepEqual(pathPoint(square, 15), [10, 0, 5]);
-  assert.deepEqual(pathPoint(square, 99), [0, 0, 10], 'held at the end');
-  assert.deepEqual(pathPoint(square, -5), [0, 0, 0], 'held at the start');
-  assert.deepEqual(pathPoint(square, 35, true), [0, 0, 5], 'the closing leg');
-  assert.deepEqual(pathPoint(square, 45, true), [5, 0, 0], 'round again');
+const DEG = Math.PI / 180;
+/** Near enough: a curve's length is added up from its samples. */
+const near = (p: Vec3 | undefined, to: Vec3, why?: string) => assert.ok(!!p && Math.hypot(p[0] - to[0], p[1] - to[1], p[2] - to[2]) < 1e-6, `${why ?? ''} ${p?.join(', ')}`);
+
+test('a flight path runs straight between two points at an even pace, held at the end or round again', () => {
+  const line = new FlightPath([[0, 10, 0], [0, 10, 100]], 10);
+  near(line.pose(0).position, [0, 10, 0]);
+  near(line.pose(20).position, [0, 10, 20]);
+  near(line.pose(500).position, [0, 10, 100], 'held at the end');
+  near(line.pose(-5).position, [0, 10, 0], 'held at the start');
+  assert.equal(line.pose(20).bank, 0);
+  const round = new FlightPath([[0, 0, 0], [100, 0, 0], [100, 0, 100], [0, 0, 100]], 10, true);
+  near(round.pose(round.length + 15).position, round.pose(15).position, 'round again');
+});
+
+test('a flight path turns as an airplane does: no kinks, banked into the turn at the rate that bank gives', () => {
+  const speed = 13, dt = 0.05;
+  // Round to the right (north, then east), over right-angled corners.
+  const path = new FlightPath([[0, 30, 0], [0, 30, 120], [120, 40, 120], [120, 40, 0]], speed, true);
+  for (let d = 0; d < path.length; d += speed * dt) {
+    const a = path.pose(d), b = path.pose(d + speed * dt);
+    const wrap = d + speed * dt >= path.length ? 2 * Math.PI : 0;
+    const turn = (b.heading + wrap - a.heading) / dt;
+    assert.ok(a.bank > 0 && a.bank < 40 * DEG, `banks right, not steeply: ${a.bank / DEG}° at ${d}`);
+    assert.ok(Math.abs(b.bank - a.bank) / dt < 30 * DEG, `rolls gently at ${d}`);
+    assert.ok(Math.abs(turn - 9.81 * Math.tan(a.bank) / speed) < 0.02, `turn rate ${turn} at ${d}`);
+    // It goes where it points.
+    const move = Math.atan2(b.position[0] - a.position[0], b.position[2] - a.position[2]);
+    assert.ok(Math.abs(Math.sin(move - a.heading)) < 0.02, `heading at ${d}`);
+  }
 });
 
 test('a rescue hover counts only while slow enough in the zone', () => {
@@ -191,14 +213,16 @@ test('a rescue hover counts only while slow enough in the zone', () => {
 
 test('a pursuit counts the seconds near a target moving along its path, not on end', () => {
   const runner = new MissionRunner(mission({ kind: 'pursuit', path: [[0, 10, 0], [0, 10, 100]], speed: 10, radius: 3, seconds: 4 }));
-  assert.deepEqual(runner.snapshot(0).target, [0, 10, 0]);
+  near(runner.snapshot(0).target?.position, [0, 10, 0]);
   runner.update(0, state([0, 10, -2]));
   // Flies with the target for 2 s, falls 10 m behind for 2 s, then catches up again.
   runner.update(1, state([0, 10, 9]));
   runner.update(2, state([0, 10, 19]));
-  assert.deepEqual(runner.snapshot(2), {
+  const { target, ...snap } = runner.snapshot(2);
+  near(target?.position, [0, 10, 20]);
+  assert.deepEqual(snap, {
     phase: 'flying', index: 0, count: 1, next: runner.mission.objectives[0], time: 2, timeLeft: null,
-    held: { seconds: 2, needed: 4 }, target: [0, 10, 20], reason: null, loaded: false, engineOut: false,
+    held: { seconds: 2, needed: 4 }, reason: null, loaded: false, engineOut: false,
   });
   runner.update(3, state([0, 10, 20]));
   runner.update(4, state([0, 10, 30]));
@@ -214,11 +238,12 @@ test('a pursuit target waits at the end of its path, or goes round with loop', (
   const held = new MissionRunner(mission({ kind: 'pursuit', path: [[0, 0, 0], [0, 0, 10]], speed: 5, radius: 1, seconds: 9 }));
   held.update(0, state([0, 0, 0]));
   held.update(10, state([0, 0, 0]));
-  assert.deepEqual(held.snapshot(10).target, [0, 0, 10]);
-  const round = new MissionRunner(mission({ kind: 'pursuit', path: [[0, 0, 0], [0, 0, 10]], speed: 5, radius: 1, seconds: 9, loop: true }));
+  near(held.snapshot(10).target?.position, [0, 0, 10]);
+  const square = { kind: 'pursuit', path: [[0, 0, 0], [0, 0, 60], [60, 0, 60], [60, 0, 0]], speed: 5, radius: 1, seconds: 9, loop: true };
+  const round = new MissionRunner(mission(square)), start = round.snapshot(0).target?.position;
   round.update(0, state([0, 0, 0]));
-  round.update(5, state([0, 0, 0]));
-  assert.deepEqual(round.snapshot(5).target, [0, 0, 5], '25 m round a 20 m loop');
+  round.update(new FlightPath(square.path as Vec3[], 5, true).length / 5, state([0, 0, 0]));
+  near(round.snapshot().target?.position, start!, 'once round');
 });
 
 /** A turn of angle rad about one body axis (0 pitch, 2 roll) over seconds, in steps, from level. */
