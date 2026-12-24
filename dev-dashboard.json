@@ -343,13 +343,13 @@
       "examples": ["", "lesson", "race", "free cadet", "screen --browser firefox"]
     },
     "virtual-controller": {
-      "summary": "Plays the controller setup, the guided calibration, an unplugged cable and the controller manager with a real USB controller: a Raspberry Pi Pico 2 W posing as a RadioMaster Pocket.",
+      "summary": "Plays the controller setup, the guided calibration, an unplugged cable, and capturing and recording in the controller manager, with a real USB controller: a Raspberry Pi Pico 2 W posing as a RadioMaster Pocket.",
       "details": "Needs that Pico plugged into this Windows computer (docs/TOOLS.md, Virtual controller). Takes about two minutes, in hidden browsers. Requires Playwright Chromium and Firefox.",
       "category": "perf",
       "runnable": true,
       "supportsArgs": true,
       "params": [
-        { "name": "[name ...]", "description": "Only these: inputs, known, guided, unplug, manager.", "default": "all", "example": "guided unplug" },
+        { "name": "[name ...]", "description": "Only these: inputs, known, guided, unplug, capture, record.", "default": "all", "example": "guided unplug" },
         { "name": "--browser <name>", "description": "chromium or firefox.", "default": "both" }
       ],
       "examples": ["", "guided unplug", "--browser firefox"]

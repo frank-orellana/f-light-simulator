@@ -3,10 +3,12 @@
 // pnpm playthrough's pretend controller, made inside the page, cannot show: each browser's own ids
 // and axis order, and a cable pulled out. The browsers are hidden, and other controllers left out.
 //   pnpm virtual-controller                        everything, in Chromium and Firefox
-//   pnpm virtual-controller guided unplug          only these: inputs, known, guided, unplug, manager
+//   pnpm virtual-controller guided unplug          only these: inputs, known, guided, unplug,
+//                                                  capture, record
 //   pnpm virtual-controller --browser firefox
 import { parseArgs } from 'node:util';
 import { fileURLToPath } from 'node:url';
+import type { KnownLayout } from '@f-light/core/controllers/db';
 import { SHIPPED_DB } from '@f-light/core/controllers/shipped';
 import { chromium, firefox, type Page } from 'playwright';
 import { devServer, withoutWorld } from '../../../web/e2e/game.ts';
@@ -22,7 +24,7 @@ if (args.browser && !(args.browser in BROWSERS)) throw new Error(`--browser is o
 
 const AXES = 8, BUTTONS = 24;
 /** The radio's channels, from 0 (EdgeTX's usual order), with forward and right as 1. */
-const ROLL = 0, PITCH = 1, POWER = 2, YAW = 3, SWITCH = 6;
+const ROLL = 0, PITCH = 1, POWER = 2, YAW = 3, SA = 4, SWITCH = 6;
 const SLOW = 15_000;
 
 const pico = await connectPico();
@@ -182,16 +184,58 @@ async function unplug(page: Page) {
 }
 
 /** The controller manager names it, and hears a channel while capturing. */
-async function manager(page: Page) {
+async function capture(page: Page) {
   await page.getByText('RadioMaster Pocket').first().waitFor({ timeout: 30_000 });
   await wake(page);
-  await press(page, /^\W*Capture inputs/);
+  await press(page, 'Open', '.pad-card button');
+  await press(page, 'More', '.more summary');
+  await press(page, 'Add an input not listed', '.more button');
   // Moved only once it was read at rest: what it reads first is where it rests.
   await page.locator('.capture .chan').filter({ hasText: /Axis 4\s*0\.00/ }).waitFor({ timeout: SLOW });
   await page.waitForTimeout(300);
   await pico.pose({ axes: { [YAW]: 1 } });
   await page.locator('.capture h3').filter({ hasText: /Axis 4\b/ }).waitFor({ timeout: SLOW });
   await pico.pose({});
+}
+
+/** Recorded move by move over a layout whose pitch is the wrong way round: only that changes, and it is saved. */
+async function record(page: Page) {
+  const db = structuredClone(SHIPPED_DB);
+  for (const l of db.layouts) for (const c of l.channels) if (c.input === 'radiomaster-pocket/right-y') delete c.sign;
+  await page.route('**/v1/controllers', (route) => route.fulfill({ json: db }));
+  const saved: KnownLayout[] = [];
+  await page.route('**/records/layout*', async (route) => {
+    const layout = route.request().postDataJSON() as KnownLayout;
+    saved.push(layout);
+    await route.fulfill({ json: layout });
+  });
+  await page.reload();
+  await page.getByText('RadioMaster Pocket').first().waitFor({ timeout: 30_000 });
+  await wake(page);
+  const up = { [SA]: -1 };
+  await pico.pose({ axes: up });
+  await press(page, 'Record', '.pad-card button');
+  await page.waitForTimeout(300);
+  await press(page, 'Start', '.record button');
+  const asked = page.locator('.record-step');
+  for (const [input, axis, ...ways] of [
+    ['Left stick (left/right)', YAW, 1, -1], ['Left stick (up/down)', POWER, 1, -1],
+    ['Right stick (left/right)', ROLL, 1, -1], ['Right stick (up/down)', PITCH, 1, -1], ['SA', SA, 1, -1],
+  ] as const) {
+    await asked.locator('h3').getByText(input, { exact: true }).waitFor({ timeout: SLOW });
+    for (const [i, to] of ways.entries()) {
+      await asked.locator(`li:nth-child(${i + 1}).on`).waitFor({ timeout: SLOW }).catch(() => { throw new Error(`${input}: move ${i} was not taken`); });
+      await pico.pose({ axes: { ...up, [axis]: to } });
+    }
+  }
+  await asked.locator('h3').getByText('SB', { exact: true }).waitFor({ timeout: SLOW });
+  await press(page, 'Finish here', '.record button');
+  const changes = await page.locator('.record-changes li').allInnerTexts();
+  check(changes.length === 1 && /Right stick \(up\/down\)\s*Axis 2, the other way round/.test(changes[0]), `it says this changes: ${changes.join('; ') || 'nothing'}`);
+  await press(page, 'Save as tested', '.record button');
+  await page.locator('.record').waitFor({ state: 'detached', timeout: SLOW });
+  const pitch = saved[0]?.channels.find((c) => c.input === 'radiomaster-pocket/right-y');
+  check(saved.length === 1 && pitch?.channel === PITCH && pitch.sign === -1 && pitch.status === 'tested', `saved ${saved.length} layouts, pitch as ${JSON.stringify(pitch)}`);
 }
 
 type App = 'game' | 'manager' | 'blank';
@@ -201,7 +245,8 @@ const RUNS: { name: string; app: App; only?: BrowserName; run: (page: Page) => P
   { name: 'known', app: 'game', run: known },
   { name: 'guided', app: 'game', run: guided },
   { name: 'unplug', app: 'game', only: 'chromium', run: unplug },
-  { name: 'manager', app: 'manager', run: manager },
+  { name: 'capture', app: 'manager', run: capture },
+  { name: 'record', app: 'manager', run: record },
 ];
 const unknown = positionals.filter((p) => !RUNS.some((r) => r.name === p));
 if (unknown.length) throw new Error(`Nothing is called ${unknown.join(', ')}: ${RUNS.map((r) => r.name).join(', ')}`);
