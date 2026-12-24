@@ -95,7 +95,7 @@ const usbIds = computed(() => {
 });
 
 /** A guided calibration's result, which started from this setup: saved at once. A dead zone set by hand stays. */
-function guidedDone(m: Mapping, newType: ControllerType, newMode: StickMode) {
+async function guidedDone(m: Mapping, newType: ControllerType, newMode: StickMode) {
   const was = mapping.value;
   const sticks = Object.fromEntries(CONTROL_NAMES.flatMap((n) => {
     const b = m[n], dead = was[n]?.dead;
@@ -108,7 +108,8 @@ function guidedDone(m: Mapping, newType: ControllerType, newMode: StickMode) {
   calibratedMode.value = newMode; // calibrated as the pilot flies now
   guided.value = false;
   save(fromSetup.value);
-  void nextTick(() => { dirty.value = false; }); // after the watches on what was just set
+  await nextTick(); // after the watches on what was just set
+  dirty.value = false;
 }
 
 // The live view: what the aircraft receives from this controller's draft mapping. Its own
