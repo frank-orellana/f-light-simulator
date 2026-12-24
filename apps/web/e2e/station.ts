@@ -10,6 +10,8 @@ import type { Answer, Beat, StationJob } from '../src/dev/stationMessages.ts';
 export const STATION_PORT = 4310;
 /** A page not heard of for this long is gone, and its job is given again; so is a job nobody asks about. */
 const GONE_MS = 60_000;
+/** A run gives its job to a station started again within this. */
+const AGAIN_MS = 15_000;
 
 /** port: of the build's own server, on this computer. */
 export type Job = StationJob & { port: number };
@@ -19,7 +21,7 @@ export type WaitingPage = Pick<Beat, 'name' | 'browser' | 'ready'> & { busy: boo
 type Kept = Job & JobState & { asked: number };
 
 export function createStation(version: string, now = Date.now) {
-  const pages = new Map<string, Beat & { seen: number }>(), jobs = new Map<string, Kept>();
+  const pages = new Map<string, Beat & { seen: number }>(), jobs = new Map<string, Kept>(), since = now();
 
   function tidy() {
     for (const [id, page] of pages) if (now() - page.seen > GONE_MS) pages.delete(id);
@@ -35,6 +37,9 @@ export function createStation(version: string, now = Date.now) {
     tidy();
     if (said.job) {
       const job = jobs.get(said.job);
+      // The station was started again meanwhile: the job goes on, once its run has given it again.
+      if (!job && now() - since < AGAIN_MS) return { version };
+      if (job?.state === 'waiting') Object.assign(job, { state: 'running', page: said.page });
       if (job?.state !== 'running' || job.page !== said.page) return { version, stop: true };
       job.text = said.text;
       if (said.done) Object.assign(job, { state: 'done', failed: said.failed });

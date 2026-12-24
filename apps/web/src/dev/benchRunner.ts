@@ -106,6 +106,13 @@ export async function deviceName() {
 /** Whether the scenery's server answers. */
 const sceneryAnswers = () => fetch('places-dev/index.json', { cache: 'no-store' }).then((res) => res.ok, () => false);
 
+/** Full screen, and a phone turned to landscape: it needs the press that asked for it. */
+export async function wholeScreen() {
+  await document.documentElement.requestFullscreen();
+  const { orientation } = screen as { orientation?: { lock?: (to: string) => Promise<void> } };
+  await orientation?.lock?.('landscape').catch(() => { /* a computer or a headset: as it is */ });
+}
+
 /** The line at the bottom that says what is measured. */
 export function statusLine() {
   const status = element('div', 'position:fixed;inset:auto 0 0 0;z-index:3;padding:6px 10px;background:#000c;font-size:14px;pointer-events:none');
@@ -205,9 +212,7 @@ export function startRunner() {
     const left = runs.filter((run) => !session.done.includes(idOf(run)));
     const awake = keepAwake(); // like the full screen, it needs the tap that brought us here
     if (left[0]?.screen === 'full') {
-      await document.documentElement.requestFullscreen().catch(() => { /* refused: the report says so */ });
-      const { orientation } = screen as { orientation?: { lock?: (to: string) => Promise<void> } };
-      await orientation?.lock?.('landscape').catch(() => { /* a computer or a headset: as it is */ });
+      await wholeScreen().catch(() => { /* refused: the report says so */ });
     }
     card.hidden = true;
     card.style.display = 'none';

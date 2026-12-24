@@ -50,6 +50,16 @@ test('a page that went away leaves its job to the next, and a job nobody waits f
   assert.deepEqual(station.beat(page({ page: 'again', job: 'one' })), { version: 'v', stop: true });
 });
 
+test('a station started again lets the job under way go on', () => {
+  const { clock, station } = withClock();
+  assert.deepEqual(station.beat(page({ job: 'one' })), { version: 'v' });
+  station.add(job());
+  assert.deepEqual(station.beat(page({ job: 'one', text: 'half way' })), { version: 'v' });
+  assert.equal(station.look('one')?.state, 'running');
+  clock.now = 20_000;
+  assert.equal(station.beat(page({ page: 'q', job: 'unknown' })).stop, true);
+});
+
 test('a job\'s build comes through the station, and web pages can\'t give jobs', async () => {
   const build = await listen(createServer((req, res) => res.end(`${req.method} ${req.url} ${req.headers.origin ?? '-'}`)));
   const { handle } = createStation('v');

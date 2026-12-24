@@ -5,7 +5,7 @@
 import { setLanguage, t } from '../i18n';
 import { reportAsyncError } from '../platform/errors';
 import { browserSummary } from '../platform/telemetry';
-import { deviceName, element, keepAwake, refreshMs, runFrame, statusLine } from './benchRunner';
+import { deviceName, element, keepAwake, refreshMs, runFrame, statusLine, wholeScreen } from './benchRunner';
 import { sendPerf } from './sendPerf';
 import type { Answer, Beat, StationJob } from './stationMessages';
 
@@ -27,6 +27,8 @@ export function startStation() {
   document.body.append(card, status);
 
   const inFull = () => !!document.fullscreenElement;
+  /** The browser's and the phone's bars gone too: with them it draws less, and looks faster than it is. */
+  const whole = () => inFull() && innerWidth * innerHeight >= 0.9 * screen.width * screen.height;
   function show() {
     const full = inFull();
     card.style.display = running ? 'none' : 'flex';
@@ -38,7 +40,7 @@ export function startStation() {
     which.textContent = `${name} ${__APP_VERSION__}`;
   }
   button.addEventListener('click', () => {
-    document.documentElement.requestFullscreen().catch(reportAsyncError);
+    wholeScreen().catch(reportAsyncError);
     awake ??= keepAwake(); // it needs the press too
   });
   document.addEventListener('fullscreenchange', () => {
@@ -50,7 +52,7 @@ export function startStation() {
   });
 
   async function beat(more: Partial<Beat> = {}): Promise<Answer | undefined> {
-    const said: Beat = { page, name, browser: browserSummary(), ready: inFull() && !document.hidden, ...more };
+    const said: Beat = { page, name, browser: browserSummary(), ready: whole() && !document.hidden, ...more };
     const answer = await fetch('/station/beat', { method: 'POST', body: JSON.stringify(said) })
       .then((res) => res.ok ? res.json() as Promise<Answer> : undefined, () => undefined);
     answers = !!answer;
