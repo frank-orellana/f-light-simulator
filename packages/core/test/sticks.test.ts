@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  auxOf, auxSteps, bindingInputs, controlsByChannel, copyMapping, followBinding, detectAux, detectBinding, inputRef, DIGITAL_RAMP, DIGITAL_START, DigitalSticks, flownControls, fromStick, InputArbiter, invertBinding, isCentred, mirrorHalf, NEUTRAL, readCentred, readControls, readThrottle, hatStepBinding, isNudgePair, LeverNudge, NUDGE_RATE, remapMode, resetSteps, setStep, sticksFor, STICK_MODES,
+  auxOf, auxSteps, bindingInputs, controlsByChannel, copyMapping, followBinding, detectAux, detectBinding, inputRef, DIGITAL_RAMP, DIGITAL_START, DigitalSticks, flownControls, fromStick, InputArbiter, invertBinding, isCentred, mirrorHalf, NEUTRAL, readCentred, readControls, readThrottle, hatStepBinding, isNudgePair, LeverNudge, NUDGE_RATE, powerMiddle, remapMode, STICK_POWER_RATE, StickPower, withMiddle, resetSteps, setStep, sticksFor, STICK_MODES,
   toStick, type Binding, type ControlName, type Controls, type Mapping, type SwitchSteps,
 } from '../src/input.ts';
 import { controllerFromText, mappingInMode, migrateProfile, withDeadZones } from '../src/profile.ts';
@@ -550,4 +550,34 @@ test('power on a stick that springs back can be off in its middle', () => {
   assert.equal(readControls([0, 0, 0, -1], one).throttle, 1);
   assert.equal(readControls([0, 0.02, 0, 0], one).pitch, 0);
   assert.deepEqual(remapMode(one, 1, 2), pad);
+});
+
+test('power on a stick that springs back, staying where it was left: up adds, down takes away, then brakes', () => {
+  const b: Binding = withMiddle({ channel: 1, rest: 0.02, min: -1, max: 1, sign: -1, fromRest: true }, 'stays');
+  assert.equal(b.fromRest, undefined);
+  assert.equal(powerMiddle(b), 'stays');
+  const stick = (y: number) => [0, y], p = new StickPower(), dt = 1 / 60;
+  const hold = (y: number, seconds: number, moves = true) => { for (let i = 0; i < Math.round(seconds / dt); i++) p.read(stick(y), b, dt, moves); return p.read(stick(y), b, 0, moves); };
+  assert.ok(Math.abs(hold(-1, 0.5) - 0.5 * STICK_POWER_RATE) < 0.02);
+  const left = hold(0.05, 5); // let go, resting a little off its middle
+  assert.ok(Math.abs(left - 0.5 * STICK_POWER_RATE) < 0.02);
+  assert.equal(hold(-1, 1, false), left, 'paused, it moves nothing');
+  assert.ok(hold(-0.5, 0.5) - left < 0.15, 'pushed half way, much slower');
+  hold(1, 0.3);
+  assert.equal(p.brake, 0, 'taking power away does not brake');
+  assert.equal(hold(1, 2), 0);
+  assert.ok(p.brake > 0.99);
+  hold(0.25, 0.1);
+  assert.equal(p.brake, 0, 'a little down, as while steering: no brake');
+  // Off in the middle: up is the power while held, down brakes.
+  const off = new StickPower(), offB = withMiddle(b, 'off');
+  assert.ok(off.read(stick(-1), offB, dt, true) > 0.99 && off.brake === 0);
+  assert.equal(off.read(stick(0.02), offB, dt, true), 0);
+  assert.equal(off.read(stick(1), offB, dt, true), 0);
+  assert.ok(off.brake > 0.99);
+  // Another stick mode keeps it.
+  const m = { roll: { channel: 2, rest: 0, min: -1, max: 1, sign: 1 }, pitch: { channel: 3, rest: 0, min: -1, max: 1, sign: 1 }, yaw: { channel: 0, rest: 0, min: -1, max: 1, sign: 1 }, throttle: b } as const;
+  const other = remapMode(copyMapping(m), 2, 1);
+  assert.equal(other.throttle!.stays, true);
+  assert.equal(other.pitch!.stays, undefined);
 });

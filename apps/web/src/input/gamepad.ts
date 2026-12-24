@@ -6,7 +6,7 @@ import { computed, ref, shallowRef, watchEffect, type Ref } from 'vue';
 import { controllerKey, describeController, type ControllerInfo } from '@f-light/core/controllerInfo';
 import {
   AUX_NAMES, CONTROL_NAMES, DigitalSticks, flownControls, InputArbiter, isNudgePair, LeverNudge, NEUTRAL, rampsLikeKeys,
-  readRaw, readThrottle, resetSteps, setStep,
+  readRaw, readThrottle, resetSteps, setStep, StickPower,
   type AuxName, type ControlName, type Controls, type SourceReading, type SwitchSteps,
 } from '@f-light/core/input';
 import { calibrationKey, mappingInMode, type Profile } from '@f-light/core/profile';
@@ -42,7 +42,11 @@ function findPad(list: readonly ConnectedPad[], index: number): ConnectedPad | u
 }
 
 /** The connected controllers, the selected one with its saved config, and the input source. */
-export function useGamepad(profile: Ref<Profile>) {
+export function useGamepad(
+  profile: Ref<Profile>,
+  /** An airplane is flown (power on a stick that springs back works its way: StickPower), and it runs, not paused. */
+  airplane: () => boolean, running: () => boolean,
+) {
   const pads = shallowRef<ConnectedPad[]>([]);
   /** The selected controller's Gamepad.index; missing or gone: the first connected. */
   const selected = ref<number>();
@@ -121,6 +125,8 @@ export function useGamepad(profile: Ref<Profile>) {
   const ramps = new Map<number, DigitalSticks>();
   /** Each controller's levers on two buttons (the collective), nudged up and down, by Gamepad.index. */
   const nudges = new Map<number, LeverNudge>();
+  /** Each controller's power on a stick that springs back, by Gamepad.index. */
+  const powers = new Map<number, StickPower>();
   const boundSets = new Map<number, Set<ControlName>>();
   const readingSlots = new Map<number, { id: string; controls: Controls; bound: Set<ControlName> }>();
   const source: InputSource & { setSwitch(name: AuxName, value: number): void } = {
@@ -137,7 +143,7 @@ export function useGamepad(profile: Ref<Profile>) {
       detect(gamepads);
       for (const index of steps.keys()) {
         if (!hasPadIndex(gamepads, index)) {
-          steps.delete(index); ramps.delete(index); nudges.delete(index);
+          steps.delete(index); ramps.delete(index); nudges.delete(index); powers.delete(index);
           boundSets.delete(index); readingSlots.delete(index);
         }
       }
@@ -155,6 +161,7 @@ export function useGamepad(profile: Ref<Profile>) {
           steps.set(g.index, {});
           ramps.set(g.index, new DigitalSticks());
           nudges.set(g.index, new LeverNudge());
+          powers.set(g.index, new StickPower());
           boundSets.set(g.index, bound);
           readingSlots.set(g.index, { id: `pad-${g.index}`, controls: NEUTRAL, bound });
         }
@@ -171,6 +178,11 @@ export function useGamepad(profile: Ref<Profile>) {
           if (!b?.opposite || !isNudgePair(name, b, g.axes.length)) continue;
           const v = nudges.get(g.index)!.read(name, readThrottle(values, b) > 0.5, readThrottle(values, b.opposite) > 0.5, dt);
           c.aux = { ...c.aux, [name]: v };
+        }
+        if ((m.throttle?.stays || m.throttle?.fromRest) && !m.throttle.hat && airplane()) {
+          const power = powers.get(g.index)!;
+          c.throttle = power.read(values, m.throttle, dt, running());
+          if (power.brake) c.aux = { ...c.aux, brake: Math.max(power.brake, c.aux?.brake ?? 0) };
         }
         const bound = boundSets.get(g.index)!;
         bound.clear();
@@ -190,6 +202,7 @@ export function useGamepad(profile: Ref<Profile>) {
     reset() {
       for (const s of steps.values()) resetSteps(s);
       for (const index of nudges.keys()) nudges.set(index, new LeverNudge());
+      for (const index of powers.keys()) powers.set(index, new StickPower());
     },
     /** The game moves a switch itself: the buttons that step it go on from there. */
     setSwitch(name, value) {

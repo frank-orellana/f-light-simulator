@@ -176,10 +176,12 @@ const welcomeUp = ref(false);
 /** The start menu covers the whole screen: the 3D view is not drawn under it. */
 const startMenuUp = computed(() => loaded.value && !flying.value && !editingLayout.value);
 
+/** The flight ran last frame: not paused, no menu over it. */
+let flightRuns = false;
 const {
   pad, pads, select: selectPad, active: padActive, config: padConfig, mapping, name: padName, source: padSource,
   known: padKnown, flown: flownPad, selectedPad,
-} = useGamepad(profile);
+} = useGamepad(profile, () => !!flown.value && findAircraft(flown.value)?.category === 'airplane', () => flightRuns);
 // That controller went away: its setup closes. One connecting while the setup waits for it opens it.
 watch(() => pad.value?.id, (id, was) => { if (was && id !== was) calibrating.value = false; });
 const radioActive = computed(() => padActive.value);
@@ -2161,6 +2163,7 @@ function frame(elapsed: number) {
     && !raceDone.value && !raceLoading.value && !missionDone.value;
   padMenu(running, input);
   running &&= flying.value;
+  flightRuns = running;
   // Reset and view buttons or switches: once per move to on, never while a menu is open
   // (assigning them).
   const resetSwitch = running ? input.aux?.reset : undefined;
@@ -2203,7 +2206,7 @@ function frame(elapsed: number) {
   if (running) watchFlight(elapsed);
   if (!running) controlCalls.rest();
   else {
-    const call = controlCalls.next(controls, { category: findAircraft(flown.value!)?.category ?? 'airplane', flapMax: flownFlapMax.value, trim: session.aircraft.state.trim ?? 0 });
+    const call = controlCalls.next(controls, { category: findAircraft(flown.value!)?.category ?? 'airplane', flapMax: flownFlapMax.value, trim: session.aircraft.state.trim ?? 0, onGround: session.aircraft.state.onGround });
     if (call) showHint(callText(call));
   }
   if (missionRunner && running) {

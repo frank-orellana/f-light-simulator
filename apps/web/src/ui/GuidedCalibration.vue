@@ -9,8 +9,8 @@ import { assistFromSwitch } from '@f-light/core/assist';
 import { AUX_GROUPS, inputsTaken } from '@f-light/core/auxGroups';
 import {
   AUX_CONTROLS, AUX_NAMES, auxOf, auxSteps as positionsOf, CONTROL_NAMES, copyMapping, DEFAULT_STICK_MODE, invertBinding, isCentred, isCentredAux,
-  readCentred, readControls, readThrottle, remapMode, STICK_MODES,
-  type AuxName, type Binding, type ControlName, type Controls, type Mapping, type StickMode, type SwitchSteps,
+  POWER_MIDDLES, powerMiddle, readCentred, readControls, readThrottle, remapMode, STICK_MODES, withMiddle,
+  type AuxName, type Binding, type ControlName, type Controls, type Mapping, type PowerMiddle, type StickMode, type SwitchSteps,
 } from '@f-light/core/input';
 import type { GamepadPart } from '@f-light/core/controllers/gamepadParts';
 import { CONTROLLER_TYPES, readControllerFile, type ControllerProfile, type ControllerType } from '@f-light/core/profile';
@@ -69,7 +69,7 @@ const sticks = shallowRef<Mapping | null>(null);
 const auxFound = shallowRef<Partial<Record<AuxName, Binding>>>({});
 const auxStep = ref<AuxStep>('flightMode');
 
-/** A gamepad stick that springs back, picked for power: its middle is half power, or none. */
+/** A gamepad stick that springs back, picked for power: its middle is half power, none, or leaves it as it is. */
 const springy = (name: ControlName, b: Binding) =>
   type.value === 'gamepad' && name === 'throttle' && !b.hat && b.channel < props.axes && isCentred(b);
 const calibration = useCalibration(raw, () => props.axes, (m) => {
@@ -81,7 +81,7 @@ const calibration = useCalibration(raw, () => props.axes, (m) => {
 const { step: calStep, current, candidate, half, oneWay, found, swept, countdown } = calibration;
 watch(raw, calibration.update);
 /** A stick's middle: no power, or half as it is found (it can be changed in the setup later). */
-const setMiddle = (off: boolean) => { if (candidate.value) calibration.change({ ...candidate.value, fromRest: off }); };
+const setMiddle = (to: PowerMiddle) => { if (candidate.value) calibration.change(withMiddle(candidate.value, to)); };
 
 /** The action being given a second button, which steps it back (flaps up beside flaps down). */
 const steppingBack = ref<AuxName | null>(null);
@@ -579,8 +579,8 @@ const copyOptions = computed(() => [
           </div>
           <div v-if="springs" class="alts" role="group" :aria-label="t.guided.middleTitle">
             <span>{{ t.guided.middleTitle }}</span>
-            <button :class="{ on: candidate?.fromRest }" :aria-pressed="!!candidate?.fromRest" @click="setMiddle(true)">{{ t.guided.middle.off }}</button>
-            <button :class="{ on: !candidate?.fromRest }" :aria-pressed="!candidate?.fromRest" @click="setMiddle(false)">{{ t.guided.middle.half }}</button>
+            <button v-for="m in POWER_MIDDLES" :key="m" :class="{ on: candidate && powerMiddle(candidate) === m }" :aria-pressed="!!candidate && powerMiddle(candidate) === m" @click="setMiddle(m)">{{ t.guided.middle[m] }}</button>
+            <span v-if="candidate" class="note">{{ t.guided.middleNotes[powerMiddle(candidate)] }}</span>
           </div>
           <div v-if="got || skippable" class="links">
             <button v-if="got && stickStep && !oneWay" class="lnk" @click="calibration.flip">{{ t.guided.wrongWay }}</button>

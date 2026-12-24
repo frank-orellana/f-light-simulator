@@ -1291,7 +1291,12 @@ export const en = {
     looksOk: 'Move it both ways. Does the picture follow?',
     wrongWay: 'It goes the wrong way',
     middleTitle: 'With the stick let go, the power is',
-    middle: { off: 'Off', half: 'Half' },
+    middle: { stays: 'Kept', off: 'Off', half: 'Half' },
+    middleNotes: {
+      stays: 'Airplanes: push up for more power, pull down for less, let go and it stays. At no power, down brakes the wheels. Drones and helicopters: half, where they hover.',
+      off: 'Hold the stick up for power. Airplanes: down brakes the wheels.',
+      half: 'All the way down is no power, all the way up is full.',
+    },
     found: { title: 'Is this your controller?', text: (name: string) => `${name}. Change anything that is wrong.` },
     type: 'Type',
     stickMode: 'Stick mode',

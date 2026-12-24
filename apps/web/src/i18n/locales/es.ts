@@ -1271,7 +1271,12 @@ export const es: Messages = {
     looksOk: 'Muévelo hacia los dos lados. ¿La imagen te sigue?',
     wrongWay: 'Va al revés',
     middleTitle: 'Con el stick suelto, la potencia está',
-    middle: { off: 'Apagada', half: 'A la mitad' },
+    middle: { stays: 'La misma', off: 'Apagada', half: 'A la mitad' },
+    middleNotes: {
+      stays: 'Aviones: empuja arriba para más potencia, abajo para menos; al soltar, se queda. Sin potencia, abajo frena las ruedas. Drones y helicópteros: la mitad, donde se sostienen en el aire.',
+      off: 'Mantén el stick arriba para dar potencia. Aviones: abajo frena las ruedas.',
+      half: 'Abajo del todo es sin potencia, arriba del todo es máxima.',
+    },
     found: { title: '¿Es este tu control?', text: (name: string) => `${name}. Cambia lo que no esté bien.` },
     type: 'Tipo',
     stickMode: 'Modo de sticks',

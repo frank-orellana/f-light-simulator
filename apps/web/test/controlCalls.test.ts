@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { NEUTRAL, type Controls } from '@f-light/core/input';
 import { createControlCalls, type Flown } from '../src/input/controlCalls.ts';
 
-const PLANE: Flown = { category: 'airplane', flapMax: Math.PI / 6, trim: 0 };
-const DRONE: Flown = { category: 'drone', flapMax: 0, trim: 0 };
+const PLANE: Flown = { category: 'airplane', flapMax: Math.PI / 6, trim: 0, onGround: true };
+const DRONE: Flown = { category: 'drone', flapMax: 0, trim: 0, onGround: true };
 const aux = (a: Controls['aux']): Controls => ({ ...NEUTRAL, aux: a });
 
 test('a switch says what it did, on and off; one already on when the flight starts says nothing', () => {
@@ -38,6 +38,7 @@ test('held controls are called once, as they are pressed; the trim in steps as i
   assert.deepEqual(calls.next(aux({ brake: 1 }), PLANE), { control: 'brake', on: true });
   assert.equal(calls.next(aux({ brake: 1 }), PLANE), undefined);
   assert.equal(calls.next(NEUTRAL, PLANE), undefined);
+  assert.equal(calls.next(aux({ brake: 1 }), { ...PLANE, onGround: false }), undefined, 'in the air it brakes nothing');
   assert.equal(calls.next(aux({ trim: 1 }), { ...PLANE, trim: 0.01 }), undefined);
   assert.deepEqual(calls.next(aux({ trim: 1 }), { ...PLANE, trim: 0.05 }), { control: 'trim', percent: 5 });
 });

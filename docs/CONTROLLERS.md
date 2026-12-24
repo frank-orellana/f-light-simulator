@@ -104,8 +104,11 @@ Between the raw value and the function:
 - **Direction:** `sign`, set by the direction first moved when asked for it (`followBinding`:
   moving back and forth after does not change it); Invert flips it (a split pair swaps its two
   inputs).
-- **Power on a stick that springs back:** `Binding.fromRest` makes its middle no power, and all
-  the way full; without it the middle is half power.
+- **Power on a stick that springs back:** the player picks what its middle means (`powerMiddle`): half power;
+  none (`Binding.fromRest`), and all the way full; or as it was left (`Binding.stays`), for airplanes: up adds,
+  down takes away (`StickPower`, slower for a small push), and half for drones and helicopters, whose hover it
+  is. With the last two, down at no power brakes an airplane's wheels. Never flaps: cutting the power on
+  approach would lower them unasked.
 - **Dead zone:** `Binding.dead`, per centred function, read by `readCentred`. Radios need none;
   gamepad sticks and worn potentiometers need some: a slider per stick in the setup, and
   gamepads start at 8 % (`DEAD_ZONE_GUESS` in `profile.ts`).
@@ -398,7 +401,7 @@ is found, the picture follows it both ways and "It goes the wrong way" turns it 
 steps draw the controller type with the part to move (placeholder drawings) and offer other
 ways (twist, two buttons, the hat, pedals, paddles). Gamepad power asks for the right trigger;
 the middle of a stick that springs back is half power, for every aircraft, unless the player picks
-no power there (or later, in the setup). While a control is asked for, its stick goes the way
+no power there, or that it stays (or later, in the setup). While a control is asked for, its stick goes the way
 asked and starts again, never back, with arrowheads running that way behind it (`askWave.ts`). Look around and trim take two
 buttons, such as two sides of a d-pad: one way is asked, then the other. A skipped stick control is saved
 as one the controller does not have (`ControllerProfile.none`). Exit asks to save or discard once

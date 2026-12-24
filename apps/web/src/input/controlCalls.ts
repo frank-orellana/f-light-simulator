@@ -16,8 +16,8 @@ export type ControlCall =
   | { control: 'flaps'; degrees: number }
   | { control: 'trim'; percent: number };
 
-/** The aircraft flown: its flaps' travel, rad (0: none), and its trim, -1..1. */
-export interface Flown { category: AircraftCategory; flapMax: number; trim: number }
+/** The aircraft flown: its flaps' travel, rad (0: none), its trim, -1..1, and whether its wheels can brake now. */
+export interface Flown { category: AircraftCategory; flapMax: number; trim: number; onGround: boolean }
 
 const GROUP: Record<AircraftCategory, string> = { airplane: 'airplanes', helicopter: 'helicopter', drone: 'drones' };
 /** How far a flaps lever moves before it is called again: no message for a knob's noise. */
@@ -45,7 +45,7 @@ export function createControlCalls() {
         if (now !== undefined && has(control) && (now >= 0.5) !== ((before[control] ?? 0) >= 0.5)) return { control, on: now >= 0.5 };
       }
       for (const control of HELD) {
-        if ((aux[control] ?? 0) >= 0.5 && (before[control] ?? 0) < 0.5 && has(control)) return { control, on: true };
+        if ((aux[control] ?? 0) >= 0.5 && (before[control] ?? 0) < 0.5 && has(control) && (control !== 'brake' || flown.onGround)) return { control, on: true };
       }
       if (Math.abs(lever - flaps) > FLAPS_MOVE || (lever === 0 && flaps > 0)) {
         flaps = lever;

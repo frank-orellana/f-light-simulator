@@ -142,11 +142,12 @@ export async function guided(page: Page, note: Note) {
   const REST = [0, 0, 0, 0];
   const past = async (was: string) => { while (await title.innerText() === was) await page.waitForTimeout(50); };
   /** Moves one thing, and goes on once it is found. */
-  const give = async (what: string, axes: number[], down: number[] = []) => {
+  const give = async (what: string, axes: number[], down: number[] = [], pick?: string) => {
     const was = await title.innerText();
     await set(axes, down);
     const found = await gc.locator('.status .got').waitFor({ timeout: SLOW }).then(() => true, () => false);
     if (!found) { note(`guided calibration: ${what} is not found`); return; }
+    if (pick) await gc.locator('.status .alts').getByRole('button', { name: pick, exact: true }).click();
     await set(REST);
     if (await title.innerText() === was) await next.click({ timeout: 2000 }).catch(() => { /* it went on by itself */ });
     await past(was);
@@ -163,7 +164,7 @@ export async function guided(page: Page, note: Note) {
   await next.click();
   await past(range);
   await past(await title.innerText()); // the rest, read by itself
-  await give('power', [0, -1, 0, 0]);
+  await give('power', [0, -1, 0, 0], [], 'Kept');
   await give('yaw', [1, 0, 0, 0]);
   await give('pitch', [0, 0, 0, 1]);
   await give('roll', [0, 0, 1, 0]);
@@ -180,6 +181,7 @@ export async function guided(page: Page, note: Note) {
   await next.click();
   await next.click(); // save and fly
   await page.locator('.cs').waitFor({ state: 'detached' });
+  if (!/"throttle":\{[^}]*"stays":true/.test(await stored(page))) note('guided calibration: the power is not kept with the stick let go');
   if (!/"flightMode":\{/.test(await stored(page))) note('guided calibration: saved without the flight mode');
   if (!/"flaps":\{[^}]*"channel":17[^}]*"opposite":\{[^}]*"channel":16/.test(await stored(page))) note('guided calibration: the flaps are not on the two sides of the d-pad');
   await page.reload();

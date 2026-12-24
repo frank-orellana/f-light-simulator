@@ -3,7 +3,8 @@
 // set, and behind Edit: dead zone, Reassign, Invert and Clear. ? explains the control.
 import { computed, ref } from 'vue';
 import {
-  AUX_NAMES, CONTROL_NAMES, isCentred, readControls, type Binding, type ControlName, type Mapping,
+  AUX_NAMES, CONTROL_NAMES, isCentred, POWER_MIDDLES, powerMiddle, readControls, withMiddle,
+  type Binding, type ControlName, type Mapping, type PowerMiddle,
 } from '@f-light/core/input';
 import type { ControllerType } from '@f-light/core/profile';
 import { t } from '../i18n';
@@ -34,11 +35,12 @@ const moved = useMovedInputs(() => props.mapping).controls;
 /** A stick that rests a little off centre (worn or loose) reads as centre within its dead zone. */
 const deadPercent = (name: ControlName) => Math.round((props.mapping[name]?.dead ?? 0) * 100);
 const setDead = (name: ControlName, e: Event) => emit('dead', name, Number((e.target as HTMLInputElement).value) / 100);
-const MIDDLES = ['off', 'half'] as const;
-function setMiddle(middle: (typeof MIDDLES)[number]) {
-  const { fromRest: _, ...b } = props.mapping.throttle!;
-  emit('bind', 'throttle', middle === 'off' ? { ...b, fromRest: true } : b);
-}
+/** Power on a gamepad's stick, which springs back to its middle. */
+const springy = (name: ControlName) => {
+  const b = props.mapping[name];
+  return name === 'throttle' && props.type === 'gamepad' && !!b && !b.hat && isCentred(b);
+};
+const setMiddle = (middle: PowerMiddle) => emit('bind', 'throttle', withMiddle(props.mapping.throttle!, middle));
 /** The value bar: from the centre for a centred control, from the left for power. */
 function bar(name: ControlName) {
   const v = values.value[name];
@@ -125,13 +127,14 @@ function clear(name: ControlName) {
         {{ t.deadZone(deadPercent(name)) }}
         <input type="range" min="0" max="20" step="1" :value="deadPercent(name)" @input="setDead(name, $event)">
       </label>
-      <!-- A gamepad's stick, let go in its middle: no power there, or half. -->
-      <label v-if="name === 'throttle' && type === 'gamepad' && !mapping[name]!.hat && isCentred(mapping[name]!)">{{ t.guided.middleTitle }}
+      <!-- A gamepad's stick, let go in its middle: no power there, half, or as it was. -->
+      <label v-if="springy(name)" class="middle">{{ t.guided.middleTitle }}
         <Dropdown
-          :value="mapping[name]!.fromRest ? 'off' : 'half'" :options="MIDDLES.map((m) => ({ value: m, text: t.guided.middle[m] }))"
+          :value="powerMiddle(mapping[name]!)" :options="POWER_MIDDLES.map((m) => ({ value: m, text: t.guided.middle[m] }))"
           @change="setMiddle"
         />
       </label>
+      <span v-if="springy(name)" class="muted middle-note">{{ t.guided.middleNotes[powerMiddle(mapping[name]!)] }}</span>
       <button @click="assign(name)">{{ t.setupScreen.reassign }}</button>
       <button @click="emit('invert', name)">{{ t.invert }}</button>
       <button @click="clear(name)">{{ t.clear }}</button>
@@ -140,7 +143,9 @@ function clear(name: ControlName) {
   <ControlHelp v-if="help" :name="help" :type="type" @assign="assign(help!)" @close="help = null" />
 </template>
 
-<style scoped src="./setupRows.css"></style>
+<style scoped src="./setupRows.css">
+.middle { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; flex: 1 1 100%; }
+.middle-note { flex: 1 1 100%; }</style>
 <style scoped>
 @container (max-width: 420px) or (max-height: 420px) { .inline-demo { display: none; } }
 </style>

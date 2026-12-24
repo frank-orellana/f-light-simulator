@@ -46,7 +46,7 @@ export function toStick(axes: StickAxes, c: Controls): { x: number; y: number } 
 export function remapMode(m: Mapping, from: StickMode, to: StickMode): Mapping {
   const out: Mapping = { ...m };
   const [oldSticks, newSticks] = [sticksFor(from), sticksFor(to)];
-  const fromRest = m.throttle?.fromRest; // the stick power moves to springs back as well
+  const { fromRest, stays } = m.throttle ?? {}; // the stick power moves to springs back as well
   for (const side of [0, 1] as const) {
     for (const axis of ['x', 'y'] as const) {
       const was = oldSticks[side][axis];
@@ -58,10 +58,12 @@ export function remapMode(m: Mapping, from: StickMode, to: StickMode): Mapping {
       if (now === 'throttle') {
         delete b.opposite;
         if (fromRest) b.fromRest = true;
+        else if (stays) b.stays = true;
         else b.rest = b.sign === 1 ? b.min : b.max;
       } else if (was === 'throttle') {
-        if (!b.fromRest) b.rest = (b.min + b.max) / 2;
+        if (!b.fromRest && !b.stays) b.rest = (b.min + b.max) / 2;
         delete b.fromRest;
+        delete b.stays;
       }
       out[now] = b;
     }
@@ -397,6 +399,9 @@ export interface Binding {
   /** Power on a stick that springs back to its middle: no power there, full pushed all the
    *  way, instead of half power at rest. */
   fromRest?: boolean;
+  /** Power on such a stick that stays where it was left (airplanes): pushed up it adds, pulled
+   *  down it takes away (StickPower). Elsewhere, and where nothing keeps it, half at rest. */
+  stays?: boolean;
 }
 
 /**
@@ -577,6 +582,7 @@ const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v
 function copyBinding(b: Binding): Binding {
   const out: Binding = { channel: b.channel, rest: b.rest, min: b.min, max: b.max, sign: b.sign };
   if (b.fromRest) out.fromRest = true;
+  if (b.stays) out.stays = true;
   if (b.opposite) out.opposite = copyBinding(b.opposite);
   if (b.hat) out.hat = b.hat;
   if (b.step) out.step = true;
@@ -661,6 +667,41 @@ export class LeverNudge {
     return v;
   }
 }
+
+/** What the middle of a stick that springs back means for power: none, half, or as it was left. */
+export const POWER_MIDDLES = ['stays', 'off', 'half'] as const;
+export type PowerMiddle = typeof POWER_MIDDLES[number];
+export const powerMiddle = (b: Binding): PowerMiddle => (b.stays ? 'stays' : b.fromRest ? 'off' : 'half');
+export function withMiddle({ fromRest: _, stays: __, ...b }: Binding, middle: PowerMiddle): Binding {
+  return middle === 'stays' ? { ...b, stays: true } : middle === 'off' ? { ...b, fromRest: true } : b;
+}
+
+/** How fast a stick pushed all the way moves power that stays (Binding.stays): its whole travel in
+ *  1 / STICK_POWER_RATE seconds. A smaller push is much slower, to set it finely. */
+export const STICK_POWER_RATE = 0.8;
+/** Below the middle a stick for power that springs back brakes the wheels: from this far down, so
+ *  the rudder on the same stick does not. */
+const STICK_BRAKE_FROM = 0.3;
+
+/**
+ * An airplane's power on a stick that springs back, kept per controller: with Binding.stays it moves
+ * while the stick is off its middle and stays when let go. Down, with no power left, the stick
+ * brakes the wheels, as nothing else is asked of it there; so it does with Binding.fromRest.
+ */
+export class StickPower {
+  private at = 0;
+  brake = 0;
+  /** The power, 0..1; brake is then how hard the stick brakes. moves: the flight runs, not paused. */
+  read(raw: number[], b: Binding, dt: number, moves: boolean): number {
+    const way = readCentred(raw, b.stays && !b.dead ? { ...b, dead: STICK_POWER_DEAD } : b);
+    if (!b.stays) this.at = Math.max(0, way);
+    else if (moves) this.at = clamp(this.at + way * Math.abs(way) * STICK_POWER_RATE * dt, 0, 1);
+    this.brake = this.at > 0 ? 0 : clamp((-way - STICK_BRAKE_FROM) / (1 - STICK_BRAKE_FROM), 0, 1);
+    return this.at;
+  }
+}
+/** Without a dead zone, a stick resting a hair off its middle would creep the power up or down. */
+const STICK_POWER_DEAD = 0.08;
 
 /** Self-centring controls: -1..1 around the captured rest position, or a split pair's
  *  difference, through the binding's dead zone. */
