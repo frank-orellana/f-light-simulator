@@ -1,5 +1,6 @@
 // What a gate or object stands on in the track builder: the ground, and every deck, road and
 // roof. Which heights there are at a spot, and how a thing follows its surface as it is moved.
+import { takeAway } from '../buildings.ts';
 import { heightAt, type FieldMap } from '../map.ts';
 import { cross, normalize, type Vec3 } from '../math.ts';
 import { levelsAt, objectBoxes, type MapObjects, type ObjectBox } from '../props.ts';
@@ -44,11 +45,12 @@ export function surfacesOf(map: FieldMap, scenery: MapObjects | undefined, excep
   const near = (ax: number, az: number, bx: number, bz: number) => sized.filter(({ box, r }) =>
     box.x + r > Math.min(ax, bx) && box.x - r < Math.max(ax, bx) && box.z + r > Math.min(az, bz) && box.z - r < Math.max(az, bz))
     .map(({ box }) => box);
+  const own = takeAway(map.structures, scenery?.removed).filter((s) => !s.removed);
   const levelsOf = (boxes: readonly ObjectBox[], x: number, z: number) => {
     const ground = heightAt(map, x, z);
     const here = [...boxes];
     // A pitched roof has no one top: a flat box as high as it is here.
-    for (const s of map.structures) {
+    for (const s of own) {
       const top = topAt(s, x, z);
       if (Number.isFinite(top)) here.push({ prop: s.kind, of: s.kind, x, z, width: 1, length: 1, top, bottom: s.bottom ?? -1, surface: s.surface });
     }

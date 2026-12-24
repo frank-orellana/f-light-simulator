@@ -5,6 +5,7 @@
 // can rise onto a deck and cross itself at another level; a deck is solid on its top and its
 // underside and open below. The renderer reads the ribbon and model parts. The world registers the boxes
 // from objectBoxes when a map uses an objects file.
+import { isBuildingKind, type BuildingKind } from './buildings.ts';
 import type { Structure, SurfaceKind } from './map.ts';
 import type { Vec3 } from './math.ts';
 import { bendBoxes, canBend } from './model/bend.ts';
@@ -203,6 +204,19 @@ export interface MapObjects {
   map: string;
   objects: MapObject[];
   roads: RoadPiece[];
+  /** The map's own buildings taken away, left out when there are none (buildings.ts, takeAway). */
+  removed?: RemovedBuilding[];
+}
+
+/**
+ * A building of the map's own that is not there any more: the one standing over this point, which
+ * was the middle of its footprint. A place built again has its buildings in another order, and
+ * a little moved: the point still finds it.
+ */
+export interface RemovedBuilding {
+  id: string;
+  kind: BuildingKind;
+  position: Vec3;
 }
 
 /** The steepest a road may climb or bank, rad. */
@@ -312,8 +326,20 @@ export function parseMapObjects(json: unknown, catalogue: readonly PropKind[] = 
     roads.push(piece);
   });
 
+  const removed: RemovedBuilding[] = [];
+  const removedList: unknown = json.removed ?? [];
+  if (!Array.isArray(removedList)) fail('removed');
+  else removedList.forEach((b: unknown, i: number) => {
+    const where = `removed[${i}]`;
+    if (!isObject(b)) return fail(where);
+    if (!newId(b.id, where)) return;
+    if (!isBuildingKind(b.kind)) return fail(`${b.id}.kind ${String(b.kind)}`);
+    if (!isVec3(b.position)) return fail(`${b.id}.position`);
+    removed.push({ id: b.id, kind: b.kind, position: b.position });
+  });
+
   if (problems.length) throw new ObjectsError(problems);
-  return { version: OBJECTS_VERSION, map: json.map as string, objects, roads };
+  return { version: OBJECTS_VERSION, map: json.map as string, objects, roads, ...(removed.length ? { removed } : {}) };
 }
 
 /**

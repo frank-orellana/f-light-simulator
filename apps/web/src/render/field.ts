@@ -15,7 +15,7 @@ import type { Scene } from '@babylonjs/core/scene';
 import {
   heightAt, withTerrain, type FieldMap, type Structure,
 } from '@f-light/core/map';
-import { withBuildings, type BuildingRow } from '@f-light/core/buildings';
+import { isBuildingKind, withBuildings, type BuildingRow } from '@f-light/core/buildings';
 import { decodeTerrain } from '@f-light/core/terrain';
 import { reportMissing } from '../platform/errors';
 import type { Season, SceneryDetail } from '@f-light/core/settings';
@@ -176,6 +176,7 @@ function buildStructures(scene: Scene, structures: readonly Structure[], paint: 
   const BELOW = 0.02; // flat paving sits flush on the ground
   const FOUNDATION = 1.5; // buildings extend below ground so sloped hills never expose gaps
   for (const [n, s] of structures.entries()) {
+    if (s.removed) continue;
     const turn = Quaternion.RotationAxis(Vector3.Up(), s.heading ?? 0);
     // A part in the structure's own axes: centre (x, y, z) from its footprint's centre.
     const add = (part: string, x: number, y: number, z: number, w: number, h: number, l: number) => {
@@ -324,6 +325,8 @@ export interface Field {
   showFallbackGround(shown: boolean): void;
   /** Draws these objects and roads in place of the ones on the map, leaving the rest as it is. */
   setObjects(objects: FieldMap['objects']): void;
+  /** Draws the buildings again: the scenery took others of them away (core buildings.ts, takeAway). */
+  setBuildings(structures: FieldMap['structures']): void;
   /** Recolours the trees. */
   setSeason(season: Season): void;
   /** Removes the scenery, materials included. */
@@ -407,7 +410,7 @@ export function buildField(
     meshes.push(ground);
   }
 
-  const builtStructures = buildStructures(scene, map.structures, paint, reach, photo);
+  let builtStructures = buildStructures(scene, map.structures, paint, reach, photo);
   const authored = createMapObjects(scene, scenery, paint);
   /** What casts shadows: the map's own buildings, and the objects placed on it. */
   const buildings = () => [...builtStructures.buildings, ...authored.meshes];
@@ -521,6 +524,26 @@ export function buildField(
     stale = true;
   }
   setObjects(map.objects);
+  function setBuildings(structures: FieldMap['structures']) {
+    const old = new Set<AbstractMesh>(builtStructures.buildings);
+    for (const mesh of builtStructures.buildings) { reaches.delete(mesh); boxes.delete(mesh); isHouse.delete(mesh); }
+    meshes.splice(0, meshes.length, ...meshes.filter((m) => !old.has(m)));
+    for (const material of new Set(builtStructures.buildings.map((m) => m.material))) material?.dispose(true, true);
+    for (const mesh of old) mesh.dispose();
+    // The paving stays as it is.
+    const { buildings: made, houses } = buildStructures(scene, structures.map((s) => (isBuildingKind(s.kind) ? s : { ...s, removed: true })), paint, reach, photo);
+    builtStructures = { ...builtStructures, buildings: made, houses };
+    for (const mesh of houses) {
+      isHouse.add(mesh);
+      if (reach !== Infinity) reaches.set(mesh, reach + TILE * 0.71);
+    }
+    for (const mesh of made) mesh.setEnabled(buildingsShown);
+    meshes.push(...made);
+    finish(made, new Set(made.map((m) => m.material)));
+    version = ++versions;
+    stale = true;
+    lastEye.x = Infinity; // the tiles in reach, at the next update
+  }
   // Trees, the map's and those from a file (FieldMap.treeFile): planted when the file and
   // the models have loaded (none if they fail: the photo still shows the woods).
   let removed = false;
@@ -606,6 +629,7 @@ export function buildField(
       stale = true;
     },
     setObjects,
+    setBuildings,
     setSeason(next) {
       season = next;
       for (const forest of forests) forest.show(season);

@@ -142,6 +142,11 @@ export interface Structure {
   door?: number;
   /** Runways: designations and displaced thresholds for procedural markings. */
   runway?: RunwayOverlayMeta;
+  /**
+   * A building the scenery took away (buildings.ts, takeAway): neither drawn nor solid. It stays
+   * in the list, so that the others keep their colours and the world's own do not come in its place.
+   */
+  removed?: boolean;
 }
 
 /** A place on Earth: degrees, and metres above sea level. */

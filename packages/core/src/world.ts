@@ -280,13 +280,14 @@ const authoredStructures = new WeakMap<MapObjects, readonly Structure[]>();
 
 /** Base scenery and authored objects, using the same collision boxes across flights on a map. */
 export function mapStructures(map: FieldMap): readonly Structure[] {
-  if (!map.objects) return map.structures;
+  const own = map.structures.some((s) => s.removed) ? map.structures.filter((s) => !s.removed) : map.structures;
+  if (!map.objects) return own;
   let structures = authoredStructures.get(map.objects);
   if (!structures) {
     structures = objectBoxes(map.objects).map(boxStructure);
     authoredStructures.set(map.objects, structures);
   }
-  return [...map.structures, ...structures];
+  return [...own, ...structures];
 }
 
 /**

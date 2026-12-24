@@ -4,7 +4,7 @@
 import { gateAxes, type GateKind } from '../gates.ts';
 import type { Vec3 } from '../math.ts';
 import type { Surfaces } from './levels.ts';
-import { OBJECTS_VERSION, type MapObject } from '../props.ts';
+import { OBJECTS_VERSION, type MapObject, type MapObjects } from '../props.ts';
 import type { CourseStep, RaceGate, RaceTrack, StartSlot } from '../race/track.ts';
 
 /** A new gate of each kind: sizes from RACING.md's table ("Kinds"). */
@@ -169,13 +169,16 @@ export function removeSlot(track: RaceTrack, id: string): RaceTrack {
   return { ...track, slots: track.slots.filter((s) => s.id !== id) };
 }
 
-/** The race-only objects (RaceTrack.scenery): with none, and no roads, the track keeps no scenery at all. */
-function setObjects(track: RaceTrack, objects: MapObject[]): RaceTrack {
-  const roads = track.scenery?.roads ?? [];
-  if (objects.length || roads.length) return { ...track, scenery: { version: OBJECTS_VERSION, map: track.map, objects, roads } };
+/** Changes lists of the race's own scenery (RaceTrack.scenery): with nothing in any, the track keeps none at all. */
+export function setScenery(track: RaceTrack, change: Partial<Pick<MapObjects, 'objects' | 'roads' | 'removed'>>): RaceTrack {
+  const { objects = [], roads = [], removed = [] } = { ...track.scenery, ...change };
+  if (objects.length || roads.length || removed.length) {
+    return { ...track, scenery: { version: OBJECTS_VERSION, map: track.map, objects, roads, ...(removed.length ? { removed } : {}) } };
+  }
   const { scenery: _, ...rest } = track;
   return rest;
 }
+const setObjects = (track: RaceTrack, objects: MapObject[]) => setScenery(track, { objects });
 
 /** Adds an object only this race has, of a catalogue kind (props.ts), standing at position. */
 export function addObject(track: RaceTrack, kind: string, position: Vec3, heading: number): { track: RaceTrack; id: string } {

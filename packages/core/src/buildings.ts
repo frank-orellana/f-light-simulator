@@ -1,8 +1,11 @@
 // Buildings made from public footprint data (geodata's build-place writes them as rows,
 // in the map's buildings.json): turned into the map's solid structures.
 import type { FieldMap, Structure } from './map.ts';
+import type { RemovedBuilding } from './props.ts';
 
-export type BuildingKind = 'house' | 'hangar' | 'building';
+export const BUILDING_KINDS = ['house', 'hangar', 'building'] as const;
+export type BuildingKind = (typeof BUILDING_KINDS)[number];
+export const isBuildingKind = (kind: unknown): kind is BuildingKind => BUILDING_KINDS.some((k) => k === kind);
 
 /**
  * One building: centre x, z (m east and north of the map's origin), width and length (m;
@@ -25,6 +28,36 @@ export function withBuildings(map: FieldMap, rows: readonly BuildingRow[]): Fiel
   const paved = map.structures.filter((s) => s.kind === 'runway' || s.kind === 'taxiway' || s.kind === 'apron');
   const added = fromRows(rows).map((b) => (b.kind === 'hangar' && paved.length ? { ...b, door: doorSide(b, paved) } : b));
   return { ...map, structures: [...map.structures, ...added] };
+}
+
+/** The building whose footprint is over a point, taken away or not (its place in the list); the nearest middle of several. */
+export function buildingAt(structures: readonly Structure[], x: number, z: number): number | undefined {
+  let found: number | undefined, best = Infinity;
+  structures.forEach((s, i) => {
+    const dx = x - s.x, dz = z - s.z, away = Math.hypot(dx, dz);
+    if (away >= best || !isBuildingKind(s.kind)) return;
+    const sin = Math.sin(s.heading ?? 0), cos = Math.cos(s.heading ?? 0);
+    if (Math.abs(dx * sin + dz * cos) > s.length / 2 || Math.abs(dx * cos - dz * sin) > s.width / 2) return;
+    found = i;
+    best = away;
+  });
+  return found;
+}
+
+/** The last result for each list: the same one back for the same buildings, so that a new flight builds nothing again. */
+const taken = new WeakMap<readonly Structure[], { key: string; structures: Structure[] }>();
+
+/** The structures with these buildings marked as taken away (Structure.removed). */
+export function takeAway(structures: Structure[], removed: readonly RemovedBuilding[] = []): Structure[] {
+  if (!removed.length) return structures;
+  const key = removed.map(({ position: [x, , z] }) => `${x},${z}`).join(' ');
+  let known = taken.get(structures);
+  if (known?.key !== key) {
+    const gone = new Set(removed.map(({ position: [x, , z] }) => buildingAt(structures, x, z)));
+    known = { key, structures: structures.map((s, i) => (gone.has(i) ? { ...s, removed: true } : s)) };
+    taken.set(structures, known);
+  }
+  return known.structures;
 }
 
 /** Which long side of a hangar (local x, -1 or 1) faces the nearest of these paved areas. */

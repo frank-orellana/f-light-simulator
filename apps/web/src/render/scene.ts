@@ -339,10 +339,14 @@ export function startRenderer(
     sun.place(map, season);
     placePilot(map);
   }
-  /** Whether two maps are the same place but for the objects and roads on it: another race's, or one moved in the track builder. */
+  /** Whether two maps are the same place but for the objects and roads on it, and the buildings they took away: another race's, or one moved in the track builder. */
   function sameButObjects(a: FieldMap, b: FieldMap) {
     const keys = new Set([...Object.keys(a), ...Object.keys(b)]) as Set<keyof FieldMap>;
-    return [...keys].every((k) => k === 'objects' || a[k] === b[k]);
+    return [...keys].every((k) => k === 'objects' || k === 'structures' || a[k] === b[k]) && (a.structures === b.structures
+      || (a.structures.length === b.structures.length && a.structures.every((s, i) => {
+        const o = b.structures[i];
+        return s === o || ((s.removed || o.removed) && s.kind === o.kind && s.x === o.x && s.z === o.z);
+      })));
   }
   function placePilot(map: FieldMap) {
     if (debugPilot) PILOT.set(debugPilot[0], heightAt(map, debugPilot[0], debugPilot[1]) + 1.7, debugPilot[1]);
@@ -861,7 +865,8 @@ export function startRenderer(
       if (!rebuild && map === fieldMap) return placePilot(map); // built already, behind the menu or for the last flight
       if (!rebuild && field && fieldMap && sameButObjects(map, fieldMap)) {
         warm = false;
-        field.setObjects(map.objects);
+        if (map.structures !== fieldMap.structures) field.setBuildings(map.structures);
+        if (map.objects !== fieldMap.objects) field.setObjects(map.objects);
         fieldMap = map;
         return placePilot(map);
       }
