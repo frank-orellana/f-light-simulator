@@ -131,7 +131,7 @@ export const es: Messages = {
     controlsNote: 'Solo aviones: la palanca de gases, los pedales y el volante o la palanca de mando según los mueves.',
     radioScreenNote: 'Solo en la vista desde tierra: la pantalla de la radio en tus manos, con la telemetría de un avión abajo, como la muestra EdgeTX.',
     raceNote: 'Solo en carreras: el tiempo, la vuelta, la puerta y los tiempos por vuelta.',
-    homeArrowNote: 'Señala el inicio desde el borde de la pantalla cuando no se ve. No en la vista desde tierra.',
+    homeArrowNote: 'En vuelo libre, una columna de luz marca el inicio, y una flecha en el borde de la pantalla lo señala cuando no se ve. No en la vista desde tierra.',
     bySwitch: (mode: string) => `${mode} (interruptor)`,
     switchCall: (mode: string) => `Interruptor de modo de vuelo: ${mode}`,
     fields: {

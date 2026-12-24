@@ -79,6 +79,7 @@ import { ControlWatch } from '@f-light/core/controlWatch';
 import { nextView, startRenderer, VIEWS, type DebugLayers, type Renderer, type ScreenPoint, type ShaderFailure, type View } from './render/scene';
 import { treeShape } from '@f-light/core/trees';
 import { loadTerrain, loadTreeFile } from './render/field';
+import { createStartPillar, type StartPillar } from './render/lightPillar';
 import { createMissionMarkers, type MissionMarkers } from './render/missionMarkers';
 import { clearPlaceCache, loadPlaceCatalog, resolveMap, type ResolvedPlaceEntry } from './platform/places';
 import type { PreviewStats } from './dev/PoiPreviewHud.vue';
@@ -1266,6 +1267,21 @@ function drawMission() {
   if (scene) (missionMarkers ??= createMissionMarkers(scene)).update(missionSnapshot.value, session.aircraft.state.position);
 }
 
+/** A pillar of light at the start in free flight, where the arrow at the screen's edge points
+ *  while it is out of sight (ui/osd/OsdHomeArrow.vue); not in the way of one who is there. */
+let startPillar: StartPillar | null = null;
+const START_NEAR = 30; // m
+function drawStart(start: Vec3) {
+  const scene = renderer?.scene;
+  if (startPillar && startPillar.scene !== scene) {
+    startPillar.dispose();
+    startPillar = null;
+  }
+  const shown = flying.value && !previewSlug.value && !raceRunner && !missionRunner && !trainingRunner
+    && profile.value.osd.show.homeArrow && view.value !== 'ground' && home.distance >= START_NEAR;
+  if (scene && (shown || startPillar)) (startPillar ??= createStartPillar(scene)).update(shown ? start : null, findAircraft(flown.value!)?.scale === 'fullSize');
+}
+
 function stopMission() {
   detachMission?.();
   detachMission = null;
@@ -2253,14 +2269,16 @@ function frame(elapsed: number) {
     const gate = activeNextGate ? raceRunner?.track.gates.find((g) => g.id === activeNextGate) : undefined;
     raceArrowTarget = gate ? gateMiddle(gate) : null;
   }
+  const startSpot = session.start();
   if (renderer && (raceArrowTarget || profile.value.osd.show.homeArrow)) {
-    renderer.screenPoint(raceArrowTarget ?? session.start(), home);
+    renderer.screenPoint(raceArrowTarget ?? startSpot, home);
     status.homeX = home.x;
     status.homeY = home.y;
     status.homeAhead = home.ahead;
     status.homeBearing = home.bearing;
     status.homeDistance = home.distance;
   }
+  drawStart(startSpot);
   if (running) {
     frameStats.add(elapsed, radioScreen.value !== null);
     if (renderer) {
