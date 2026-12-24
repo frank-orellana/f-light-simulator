@@ -38,6 +38,7 @@ if something is missing and will be wanted again, add an option here rather than
 | See what players and testers get: frame rates, aircraft loading, errors, controllers | `pnpm stats`; `--remote` for production |
 | Open owner reports | `pnpm --filter controller dev` → Telemetry. Leave the token blank for local dev writes. For a remote API use HTTPS and the server's admin token. The token stays in the tab's form until you leave the report page. |
 | Copy the production database here | `pnpm db:pull` (`--local`: the local `wrangler dev` one) |
+| Test controllers with one the computer really sees, unplugged too | `pnpm virtual-controller`, with the Pico plugged in (Virtual controller, below) |
 | Ship the controller database | `pnpm controllers:export` (CONTROLLER_DB.md) |
 | Rebuild the aircraft with their menu pictures, or the tree models | `pnpm models`, `pnpm trees` (need Blender) |
 | Name controllers from SDL's database | `pnpm controllers:sdl-names` (CONTROLLER_DB.md, Names from SDL) |
@@ -209,6 +210,21 @@ folder (shared by the repo's copies), else `apps/web/.perf/storyboards`; about 6
 deletes all but the newest five, `--clear` all. After changing a lesson or VR, run it with a note so Frank
 can look. New ones: an entry in `apps/web/e2e/storyboards.ts`. It skips steps, so lessons end at 0%.
 Not shown: both eyes, blur, comfort, frame rate; those need the headset.
+
+## Virtual controller
+`pnpm virtual-controller` tests with a controller the computer really sees: a Raspberry Pi Pico 2 W on
+USB that poses as a RadioMaster Pocket (EdgeTX's ids, name, 8 axes and 24 buttons), moved by the test
+(`apps/tools/virtual-controller`). `pnpm playthrough` makes its controller inside the page, which is
+quicker and runs anywhere, so most tests belong there. This is for what that skips: each browser's
+own ids and axis order, the shipped layouts matched to them, and a cable pulled out.
+It plays `inputs` (every axis and button), `known` (the built-in setup), `guided` (the guided
+calibration, saved and reloaded), `unplug` (in flight, Chromium only) and `manager` (a capture in the
+controller manager), in Chromium and Firefox, hidden. Windows only so far, and one test at a time.
+It says nothing about a real radio: which channel a stick is on, and which way, is what we made it send.
+While plugged in, the game sees it as a radio at rest.
+A new Pico: hold BOOTSEL while plugging it in, copy CircuitPython 11 for the Pico 2 W
+(circuitpython.org) onto its drive (or `picotool load -x FILE.uf2`), run
+`pnpm --filter virtual-controller firmware F:` with its new drive's letter, and replug it.
 
 ## Render guard
 A Vue template that reads a value changing every frame renders its whole component every frame: it

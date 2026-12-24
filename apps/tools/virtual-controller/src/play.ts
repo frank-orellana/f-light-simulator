@@ -1,0 +1,255 @@
+// Plays the game's controller screens, and the controller manager, with a controller the computer
+// really sees: a Pico 2 W posing as a RadioMaster Pocket (docs/TOOLS.md, Virtual controller). For what
+// pnpm playthrough's pretend controller, made inside the page, cannot show: each browser's own ids
+// and axis order, and a cable pulled out. The browsers are hidden, and other controllers left out.
+//   pnpm virtual-controller                        everything, in Chromium and Firefox
+//   pnpm virtual-controller guided unplug          only these: inputs, known, guided, unplug, manager
+//   pnpm virtual-controller --browser firefox
+import { parseArgs } from 'node:util';
+import { fileURLToPath } from 'node:url';
+import { SHIPPED_DB } from '@f-light/core/controllers/shipped';
+import { chromium, firefox, type Page } from 'playwright';
+import { devServer, withoutWorld } from '../../../web/e2e/game.ts';
+import { flyFromWelcome } from '../../../web/e2e/freeFlight.ts';
+import { help } from '../../../../scripts/help.ts';
+import { connectPico, KEY, type Pose } from './pico.ts';
+
+help(import.meta.url);
+const { values: args, positionals } = parseArgs({ allowPositionals: true, options: { browser: { type: 'string' } } });
+const BROWSERS = { chromium, firefox };
+type BrowserName = keyof typeof BROWSERS;
+if (args.browser && !(args.browser in BROWSERS)) throw new Error(`--browser is one of ${Object.keys(BROWSERS).join(', ')}`);
+
+const AXES = 8, BUTTONS = 24;
+/** The radio's channels, from 0 (EdgeTX's usual order), with forward and right as 1. */
+const ROLL = 0, PITCH = 1, POWER = 2, YAW = 3, SWITCH = 6;
+const SLOW = 15_000;
+
+const pico = await connectPico();
+const check = (right: boolean, wrong: string) => { if (!right) throw new Error(wrong); };
+const press = (page: Page, words: string | RegExp, within = 'button') =>
+  page.locator(within).filter({ hasText: words, visible: true }).first().click({ timeout: SLOW });
+const stored = (page: Page) => page.evaluate(() => localStorage.getItem('f-light.profile') ?? '');
+
+interface Seen { id: string; mapping: string; axes: number[]; down: number[]; buttons: number }
+const seen = (page: Page) => page.evaluate(() => navigator.getGamepads().flatMap((g): Seen[] => (g ? [{
+  id: g.id, mapping: g.mapping, axes: [...g.axes], down: g.buttons.flatMap((b, i) => (b.pressed ? [i] : [])), buttons: g.buttons.length,
+}] : [])));
+
+/** A browser lists a controller only once a page has asked for it and then one of its buttons went down. */
+async function wake(page: Page) {
+  const until = Date.now() + SLOW;
+  while (!(await seen(page)).length) {
+    if (Date.now() > until) throw new Error('the browser never lists the controller');
+    await pico.pose({ down: [0] });
+    await page.waitForTimeout(80);
+    await pico.pose({});
+    await page.waitForTimeout(80);
+  }
+}
+
+/** The page reads what is wanted, within a second. */
+async function reads(page: Page, pose: Pose, wanted: (pad: Seen) => boolean, what: string) {
+  await pico.pose(pose);
+  const until = Date.now() + 1000;
+  let pad: Seen | undefined;
+  do {
+    [pad] = await seen(page);
+    if (pad && wanted(pad)) return;
+    await page.waitForTimeout(15);
+  } while (Date.now() < until);
+  throw new Error(`${what}: the browser reads axes ${pad?.axes.map((v) => v.toFixed(2)).join(' ')}, buttons ${pad?.down.join(' ') || 'none'}`);
+}
+
+/** Every channel arrives as its own axis or button, and moves no other. */
+async function inputs(page: Page) {
+  await wake(page);
+  const [pad] = await seen(page);
+  check(new RegExp(KEY.replace(':', '.*')).test(pad.id) && pad.id.includes('Radiomaster Pocket Joystick'), `its id is "${pad.id}"`);
+  check(pad.mapping === '' && pad.axes.length === AXES && pad.buttons === BUTTONS, `it has ${pad.axes.length} axes and ${pad.buttons} buttons, mapping "${pad.mapping}"`);
+  const near = (a: number, b: number) => Math.abs(a - b) < 0.01;
+  for (let axis = 0; axis < AXES; axis++) {
+    for (const to of [-1, 0, 1]) {
+      await reads(page, { axes: { [axis]: to } }, (p) => !p.down.length && p.axes.every((v, i) => near(v, i === axis ? to : i === POWER ? -1 : 0)), `channel ${axis + 1} at ${to}`);
+    }
+  }
+  for (let b = 0; b < BUTTONS; b++) await reads(page, { down: [b] }, (p) => p.down.join() === String(b), `button ${b + 1}`);
+}
+
+const STICKS: { does: string; axes: Record<number, number>; control: string; way: 1 | -1 }[] = [
+  { does: 'left stick forward is more power', axes: { [POWER]: 1 }, control: 'Power', way: 1 },
+  { does: 'left stick right is yaw right', axes: { [YAW]: 1 }, control: 'Yaw', way: 1 },
+  { does: 'right stick right is roll right', axes: { [ROLL]: 1 }, control: 'Roll', way: 1 },
+  { does: 'right stick forward is nose down', axes: { [PITCH]: 1 }, control: 'Pitch', way: -1 },
+];
+/** In the open setup, each stick drives its control the right way. */
+async function sticksRight(page: Page, when: string, sticks = STICKS) {
+  for (const { does, axes, control, way } of sticks) {
+    await pico.pose({ axes });
+    const value = page.locator('.cs .row').filter({ hasText: control }).first().locator('.value');
+    const until = Date.now() + 5000;
+    let now = NaN;
+    while (!((now = Number(await value.innerText({ timeout: SLOW }))) * way > 0.8) && Date.now() < until) await page.waitForTimeout(50);
+    check(now * way > 0.8, `${when}: ${does}, but ${control} reads ${now}`);
+  }
+  await pico.pose({});
+}
+
+async function openSetup(page: Page) {
+  await press(page, 'Settings');
+  await page.locator('.settings[role=dialog] [role=tab]').filter({ hasText: 'Controls' }).first().click();
+  await press(page, 'Controller config');
+  await page.locator('.cs').waitFor({ timeout: SLOW });
+}
+async function toMenu(page: Page) {
+  await page.getByRole('button', { name: /^Continue/ }).waitFor({ timeout: 60_000 });
+  await wake(page);
+  await page.getByRole('button', { name: /^Continue/ }).click();
+}
+
+/** A radio the game knows is set up at once, its sticks the right way. */
+async function known(page: Page) {
+  await page.getByRole('button', { name: /^Continue/ }).waitFor({ timeout: 60_000 });
+  await wake(page);
+  await page.getByText('RadioMaster Pocket connected and set up').waitFor({ timeout: SLOW });
+  await page.getByRole('button', { name: /^Continue/ }).click();
+  await openSetup(page);
+  // Not pitch: the built-in setup's may be reversed, for Frank's own radio to tell (docs/todo/controllers.md).
+  await sticksRight(page, 'its built-in setup', STICKS.filter((s) => s.control !== 'Pitch'));
+}
+
+/** The guided calibration from nothing to a saved setup, still right after a reload. */
+async function guided(page: Page) {
+  await toMenu(page);
+  await openSetup(page);
+  await press(page, /guided calibration/i, '.cs button');
+  const gc = page.locator('.gc'), title = gc.locator('h1'), next = gc.locator('.ft .primary');
+  const past = async (was: string) => {
+    const until = Date.now() + SLOW;
+    while (await title.innerText() === was) {
+      if (Date.now() > until) throw new Error(`stuck at "${was}": ${(await gc.innerText()).replace(/\s+/g, ' ').slice(0, 300)}`);
+      await page.waitForTimeout(50);
+    }
+  };
+  await next.click();
+  const range = await title.innerText();
+  for (const to of [-1, 1]) {
+    await pico.pose({ axes: { [ROLL]: to, [PITCH]: to, [POWER]: to, [YAW]: to } });
+    await page.waitForTimeout(300);
+  }
+  await pico.pose({});
+  await page.waitForTimeout(300);
+  if (await title.innerText() === range) await next.click();
+  await past(range);
+  await past(await title.innerText()); // at rest, read by itself
+  for (const [what, axis, to] of [['power', POWER, 1], ['yaw', YAW, 1], ['pitch', PITCH, -1], ['roll', ROLL, 1]] as const) {
+    const was = await title.innerText();
+    await pico.pose({ axes: { [axis]: to } });
+    await gc.locator('.status .got').waitFor({ timeout: SLOW }).catch(() => { throw new Error(`${what} is not found, at "${was}"`); });
+    await pico.pose({});
+    if (await title.innerText() === was) await next.click({ timeout: 2000 }).catch(() => { /* it went on by itself */ });
+    await past(was);
+  }
+  // The flight mode on a 3-position switch, an axis on a radio; then no more actions, and saved.
+  const mode = await title.innerText();
+  for (const to of [-1, 0, 1]) { await pico.pose({ axes: { [SWITCH]: to } }); await page.waitForTimeout(400); }
+  await gc.locator('.status .got').waitFor({ timeout: SLOW }).catch(() => { throw new Error('the flight mode switch is not found'); });
+  if (await title.innerText() === mode) await next.click({ timeout: 2000 }).catch(() => { /* it went on by itself */ });
+  await past(mode);
+  await next.click();
+  await next.click();
+  await page.locator('.cs').waitFor({ state: 'detached', timeout: SLOW });
+  check(new RegExp(`"flightMode":\\{[^}]*"channel":${SWITCH}\\b`).test(await stored(page)), 'saved without the flight mode on its switch');
+  await page.reload();
+  await toMenu(page);
+  await openSetup(page);
+  await sticksRight(page, 'calibrated and reloaded');
+}
+
+/** Its cable pulled out in flight with full power, then back in: it flies again, with nothing asked. */
+async function unplug(page: Page) {
+  await page.getByRole('button', { name: /^Continue/ }).waitFor({ timeout: 60_000 });
+  await wake(page);
+  await flyFromWelcome(page);
+  await pico.pose({ axes: { [POWER]: 1 } });
+  await page.waitForTimeout(500);
+  await pico.unplug(4);
+  const until = Date.now() + SLOW;
+  while ((await seen(page)).length) { check(Date.now() < until, 'the browser still lists it after it was unplugged'); await page.waitForTimeout(50); }
+  await pico.back();
+  await wake(page);
+  check((await seen(page)).length === 1, `the browser lists ${(await seen(page)).length} controllers after it came back`);
+}
+
+/** The controller manager names it, and hears a channel while capturing. */
+async function manager(page: Page) {
+  await page.getByText('RadioMaster Pocket').first().waitFor({ timeout: 30_000 });
+  await wake(page);
+  await press(page, /^\W*Capture inputs/);
+  await page.locator('.capture').waitFor({ timeout: SLOW });
+  await pico.pose({ axes: { [YAW]: 1 } });
+  await page.locator('.capture h3').filter({ hasText: /Axis 4\b/ }).waitFor({ timeout: SLOW });
+  await pico.pose({});
+}
+
+type App = 'game' | 'manager' | 'blank';
+/** only: Firefox draws flights too slowly. */
+const RUNS: { name: string; app: App; only?: BrowserName; run: (page: Page) => Promise<void> }[] = [
+  { name: 'inputs', app: 'blank', run: inputs },
+  { name: 'known', app: 'game', run: known },
+  { name: 'guided', app: 'game', run: guided },
+  { name: 'unplug', app: 'game', only: 'chromium', run: unplug },
+  { name: 'manager', app: 'manager', run: manager },
+];
+const unknown = positionals.filter((p) => !RUNS.some((r) => r.name === p));
+if (unknown.length) throw new Error(`Nothing is called ${unknown.join(', ')}: ${RUNS.map((r) => r.name).join(', ')}`);
+const runs = RUNS.filter((r) => !positionals.length || positionals.includes(r.name));
+
+/** In the page, before its scripts: a person's browser, with no controller but the Pico. */
+function onlyPico(key: string) {
+  Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false }); // automation: the game would ignore controllers
+  navigator.sendBeacon = () => true; // its telemetry is no player's
+  const real = navigator.getGamepads.bind(navigator);
+  navigator.getGamepads = () => real().filter((g) => g && new RegExp(key.replace(':', '.*')).test(g.id));
+}
+
+const servers = new Map<App, Awaited<ReturnType<typeof devServer>>>();
+const failed: string[] = [];
+try {
+  for (const app of new Set(runs.map((r) => r.app))) {
+    if (app !== 'blank') servers.set(app, await devServer(fileURLToPath(new URL(app === 'game' ? '../../../web' : '../../controller', import.meta.url))));
+  }
+  for (const browserName of Object.keys(BROWSERS) as BrowserName[]) {
+    if (args.browser && args.browser !== browserName) continue;
+    const browser = await BROWSERS[browserName].launch(browserName === 'chromium' ? { args: ['--enable-gpu', '--ignore-gpu-blocklist'] } : {});
+    try {
+      for (const { name, app, only, run } of runs) {
+        if (only && only !== browserName) continue;
+        const started = Date.now();
+        const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, locale: 'en-US' });
+        const errors: string[] = [];
+        page.on('pageerror', (err) => errors.push(err.message));
+        await page.addInitScript(onlyPico, KEY);
+        let wrong = '';
+        try {
+          await pico.pose({});
+          const url = servers.get(app)?.url ?? 'http://localhost:5999/';
+          if (app === 'blank') await page.route('**/*', (route) => route.fulfill({ contentType: 'text/html', body: '<title>Pico</title>' }));
+          else await withoutWorld(page, url);
+          if (app === 'manager') await page.route('**/v1/controllers', (route) => route.fulfill({ json: SHIPPED_DB }));
+          await page.goto(url);
+          await run(page);
+        } catch (err) { wrong = (err as Error).message.split('\n')[0]; }
+        if (errors.length) wrong = [wrong, `page error: ${errors[0]}`].filter(Boolean).join('; ');
+        const title = `${browserName}: ${name}`;
+        console.log(`${wrong ? 'FAIL' : 'ok  '} ${title.padEnd(20)} ${((Date.now() - started) / 1000).toFixed(0).padStart(3)} s${wrong ? `\n       ${wrong}` : ''}`);
+        if (wrong) { failed.push(title); await page.screenshot({ path: fileURLToPath(new URL(`../.perf/${browserName}-${name}.png`, import.meta.url)) }).catch(() => { /* no picture */ }); }
+        await page.close();
+      }
+    } finally { await browser.close(); }
+  }
+} finally {
+  for (const server of servers.values()) await server.close();
+  await pico.close();
+}
+if (failed.length) { console.error(`\nFailed: ${failed.join(', ')}. Pictures: apps/tools/virtual-controller/.perf`); process.exitCode = 1; }

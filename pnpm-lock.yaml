@@ -190,6 +190,22 @@ importers:
         specifier: ^0.3.0
         version: 0.3.0
 
+  apps/tools/virtual-controller:
+    dependencies:
+      '@f-light/core':
+        specifier: workspace:*
+        version: link:../../../packages/core
+    devDependencies:
+      '@types/node':
+        specifier: ^24.19.5
+        version: 24.19.5
+      playwright:
+        specifier: 1.66.0
+        version: 1.66.0
+      typescript:
+        specifier: ^6.0.3
+        version: 6.0.3
+
   apps/web:
     dependencies:
       '@babylonjs/core':

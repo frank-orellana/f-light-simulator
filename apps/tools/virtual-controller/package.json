@@ -1,0 +1,19 @@
+{
+  "name": "virtual-controller",
+  "private": true,
+  "type": "module",
+  "description": "A Raspberry Pi Pico 2 W that a computer sees as a real USB game controller, and the tests played with it (docs/TOOLS.md, Virtual controller).",
+  "scripts": {
+    "build": "tsc --noEmit",
+    "play": "node src/play.ts",
+    "firmware": "node src/firmware.ts"
+  },
+  "dependencies": {
+    "@f-light/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "playwright": "1.66.0",
+    "typescript": "^6.0.3"
+  }
+}

@@ -16,12 +16,20 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
             - [ ] ViGEmBus on Frank's Windows PC (a driver: Frank approves the install): a virtual
               Xbox 360 pad, tried first on the `xinput` layout in Firefox. Keep `navigator.webdriver`
               hidden, or the game ignores controllers, and press a button first.
-            - [ ] A Raspberry Pi Pico 2 W as a USB controller with a recorded controller's ids and
-              report descriptor, moved over Wi-Fi: Windows, Android and Quest (Frank buys the board).
+            - [ ] The Pico 2 W (`pnpm virtual-controller`, TOOLS.md) moved over Wi-Fi, to plug it into
+              the phones and the Quest.
+            - [ ] The Pico as other controllers: the HOTAS One and the Emax E8, from their own report
+              descriptors.
             - [ ] Try Linux `uhid` on GitHub's machines, for a check on every push.
       - [ ] Verify on real hardware, each on its own:
             - [ ] Xbox One controller: the guided calibration again after the fixes of 2026-12-15.
-            - [ ] RadioMaster Pocket over USB.
+            - [ ] RadioMaster Pocket over USB. First its pitch, which looks reversed in the built-in
+              setups, USB and Bluetooth (2026-12-24): they have channel 2 going up as nose up, but the
+              setups Frank calibrated and saved (the local telemetry from 2026-12-07) all have it the
+              other way, `sign: -1`. The tests of 2026-12-15 recorded the axis, not the way it goes.
+              To fix: invert the right stick up and down in its layouts in the controller manager,
+              ship and export them, and put pitch back in `known` in
+              `apps/tools/virtual-controller/src/play.ts`.
             - [ ] RadioMaster Pocket over Bluetooth.
             - [ ] HOTAS One over USB.
             - [ ] Switch Pro over Bluetooth.

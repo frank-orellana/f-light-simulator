@@ -33,6 +33,7 @@
     "stats": "node apps/server/scripts/stats.ts",
     "db:pull": "pnpm --filter @f-light/server db:pull",
     "controllers:export": "pnpm --filter @f-light/server controllers:export",
+    "virtual-controller": "node apps/tools/virtual-controller/src/play.ts",
     "controllers:sdl-names": "node scripts/import-sdl-names.ts",
     "models": "pnpm --filter asset-pipeline models",
     "trees": "pnpm --filter asset-pipeline trees",
