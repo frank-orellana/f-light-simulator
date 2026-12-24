@@ -353,6 +353,7 @@ export const es: Messages = {
   later: 'Más tarde',
   guidedCalibration: 'Calibración guiada',
   setupScreen: {
+    dpad: 'Cruceta',
     centre: 'Centrar los sticks',
     centreNote: 'Si alguno no reposa en el medio: suelta los dos y pulsa.',
     title: 'Configurar control',

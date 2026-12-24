@@ -360,6 +360,7 @@ export const en = {
   guidedCalibration: 'Guided calibration',
   // The full-screen controller setup (docs/design/source/Controller.dc.html).
   setupScreen: {
+    dpad: 'D-pad',
     centre: 'Centre the sticks',
     centreNote: 'If one rests off the middle: let go of both, then press.',
     title: 'Controller setup',

@@ -19,7 +19,9 @@ import LiveControls from './LiveControls.vue';
 import RawChannels from './RawChannels.vue';
 import AuxControls from './AuxControls.vue';
 import GuidedCalibration from './GuidedCalibration.vue';
+import PadDrawing from './PadDrawing.vue';
 import SetupSticks from './SetupSticks.vue';
+import { isXboxStyle, partsByChannel } from '@f-light/core/controllers/gamepadParts';
 import { openIssues } from '@f-light/core/controllers/defaults';
 import { knownDb, selectedKnown, system } from '../input/knownControllers';
 import { browserAdvice } from './browserAdvice';
@@ -114,6 +116,15 @@ const knownModel = computed(() => selectedKnown.value?.match.model ?? null);
 const issues = computed(() => openIssues(knownDb.value, knownModel.value?.id ?? null, system, props.deviceKey));
 /** Another browser or the app avoids some of them: say where. */
 const advice = computed(() => browserAdvice(knownModel.value?.id ?? null, props.deviceKey));
+/** An Xbox-style controller's parts by raw channel, to draw it; null for any other. */
+const xboxParts = computed(() => {
+  const known = selectedKnown.value?.match;
+  const xbox = known ? isXboxStyle(knownDb.value, known.model.id) : props.info.vendorId === '045e' || /xbox|xinput/i.test(props.deviceId);
+  if (type.value !== 'gamepad' || !xbox) return null;
+  const standard = navigator.getGamepads()[props.index]?.mapping === 'standard';
+  const parts = partsByChannel({ standard, axes: props.axes }, known && { db: knownDb.value, modelId: known.model.id, layout: known.layout });
+  return parts.size ? parts : null;
+});
 /** Nothing bound: a banner offers the guided calibration. */
 const empty = computed(() => !CONTROL_NAMES.some((n) => mapping.value[n]) && !AUX_NAMES.some((n) => mapping.value[n]));
 const unset = computed(() => CONTROL_NAMES.filter((n) => !mapping.value[n] && !none.value.includes(n)).length);
@@ -302,7 +313,8 @@ onBeforeUnmount(() => removeEventListener('keydown', onKey));
       <div class="body">
         <section class="left" :aria-label="t.setupScreen.live"><Live v-if="!guided">
           <div class="sticks"><SetupSticks :mode="mode" :controls="live" :set="bound" /></div>
-          <div v-if="chips.length" class="aux">
+          <PadDrawing v-if="xboxParts" class="drawn" :parts="xboxParts" :mapping="mapping" />
+          <div v-if="chips.length" class="aux" :class="{ 'if-small': xboxParts }">
             <div v-for="c in chips" :key="c.name"><AuxDemo class="chip-demo" :name="c.name" :value="c.now" /><span><span class="muted">{{ c.label }}</span><br><b>{{ c.value }}</b></span></div>
           </div>
         </Live>
@@ -387,7 +399,7 @@ onBeforeUnmount(() => removeEventListener('keydown', onKey));
     </div>
     <GuidedCalibration
       v-if="guided" :type="type" :mode="mode" :name="name.trim() || placeholder" :axes="axes"
-      :category="category" :others="others" :devices="devices" :device-index="index"
+      :category="category" :others="others" :devices="devices" :device-index="index" :xbox-parts="xboxParts"
       @done="guidedDone" @exit="guided = false" @pick="pick"
     />
     <div v-if="leaving" class="veil">
@@ -440,11 +452,19 @@ h1 { margin: 0; font-size: 18px; line-height: 1.1; }
 .primary { background: #ff8a3d !important; border-color: #ff8a3d !important; color: #1a0d02 !important; font-weight: 600; padding: 0 24px !important; }
 .status { flex: 1; }
 .narrow { display: none; }
-.body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, .7fr) minmax(0, 1.3fr); }
+.body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, .75fr) minmax(0, 1.25fr); }
 .left { container-type: size; min-height: 0; display: flex; flex-direction: column; gap: 8px; padding: 12px; }
 .sticks { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; --pad: min(40cqw, 52cqh, 240px); }
 .centre { display: flex; align-items: center; justify-content: center; gap: 10px; }
 .aux { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; max-height: 30cqh; overflow: auto; }
+/* The Xbox drawing where there is room to read it, instead of the list of switches. */
+.drawn { display: none; flex: none; }
+@container (min-width: 420px) and (min-height: 500px) {
+  .drawn { display: block; }
+  /* SetupSticks' root is a .sticks too, and takes its own size from the rule above. */
+  .sticks:has(+ .drawn) .sticks { --pad: min(30cqw, 21cqh); }
+  .aux.if-small { display: none; }
+}
 .aux div { display: flex; align-items: center; gap: 6px; padding: 3px 8px; border-radius: 8px; background: #17222e; border: 1px solid #2c3d4e; font-size: 12px; text-align: center; line-height: 1.25; }
 .right { min-height: 0; display: flex; flex-direction: column; background: #111b25; }
 .tabs { display: flex; gap: 6px; padding: 6px 12px; }

@@ -12,6 +12,7 @@ import {
   readCentred, readControls, readThrottle, remapMode, STICK_MODES,
   type AuxName, type Binding, type ControlName, type Controls, type Mapping, type StickMode, type SwitchSteps,
 } from '@f-light/core/input';
+import type { GamepadPart } from '@f-light/core/controllers/gamepadParts';
 import { CONTROLLER_TYPES, readControllerFile, type ControllerProfile, type ControllerType } from '@f-light/core/profile';
 import { t } from '../i18n';
 import { askWave } from './askWave';
@@ -23,6 +24,7 @@ import ControlDemo from './ControlDemo.vue';
 import Dropdown from './Dropdown.vue';
 import Live from './Live.vue';
 import ControllerArt from './ControllerArt.vue';
+import PadDrawing from './PadDrawing.vue';
 import SetupSticks from './SetupSticks.vue';
 import { useAuxAssign } from './useAuxAssign';
 import { AUTO_NEXT, useCalibration } from './useCalibration';
@@ -35,6 +37,8 @@ const props = defineProps<{
   others: { key: string; label: string; profile: ControllerProfile }[];
   /** Every connected controller and this one's index: with more than one, another can be picked. */
   devices: { index: number; name: string; ready: boolean }[]; deviceIndex: number;
+  /** An Xbox-style controller's parts by raw channel: it is drawn as one. */
+  xboxParts: ReadonlyMap<number, GamepadPart> | null;
 }>();
 /** done: the sticks and the switches found (a skipped one is left out). pick: set up that
  *  connected controller instead. */
@@ -507,11 +511,15 @@ const copyOptions = computed(() => [
 
             <Live v-if="phase === 'calib'">
               <div class="viz">
-                <ControllerArt :type="type" :mode="mode" :controls="shown" :hot="stickStep" :all="step === 'range'" />
+                <PadDrawing v-if="xboxParts && type === 'gamepad'" :parts="xboxParts" :mapping="{}" :asked="{ mode, controls: shown, hot: stickStep, all: step === 'range' }" />
+                <ControllerArt v-else :type="type" :mode="mode" :controls="shown" :hot="stickStep" :all="step === 'range'" />
                 <ControlDemo v-if="stickStep" class="plane" :name="stickStep" :value="shown[stickStep]" />
               </div>
               <SetupSticks :mode="mode" :controls="shown" :set="setControls" :hot="stickStep" :way="askedWay" />
             </Live>
+
+            <!-- The switches: what each button does so far, lit as it is pressed. -->
+            <Live v-if="phase === 'aux' && xboxParts"><PadDrawing class="whole" :parts="xboxParts" :mapping="{ ...sticks, ...auxFound }" /></Live>
 
             <div v-if="step === 'more'" class="card">
               <div v-for="x in extras" :key="x.name" class="line">
@@ -626,6 +634,7 @@ p { margin: 0; color: #c2d0dc; max-width: 560px; }
 .art { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3cqh; --pad: min(36cqw, 36cqh, 190px); }
 .viz { display: flex; align-items: center; justify-content: center; gap: 4cqw; }
 .plane { width: min(20cqw, 22cqh, 110px); height: auto; }
+.whole { height: 100%; }
 .small { --pad: min(24cqw, 30cqh, 140px); }
 .card { display: flex; flex-direction: column; gap: 8px; width: min(100%, 420px); max-height: 100%; overflow: auto; text-align: left; }
 .art.done .card { flex: 0 1 auto; min-height: 0; }

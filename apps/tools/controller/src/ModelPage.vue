@@ -34,7 +34,7 @@ import { usePadValues } from './padValues';
 import CopyDialog from './CopyDialog.vue';
 import LayoutFor from './LayoutFor.vue';
 import DrawingEditor from './DrawingEditor.vue';
-import { gamepadSvg } from './gamepadSvg';
+import { gamepadSvg } from '@f-light/core/controllers/gamepadSvg';
 import { remoteHandOf, remoteSvg } from './remoteSvg';
 import Modal from './Modal.vue';
 import IssueDialog from './IssueDialog.vue';

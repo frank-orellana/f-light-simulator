@@ -5,7 +5,7 @@ import { mapChannel, putRecord, removeRecord, seedImport, withModelsOf } from '.
 import { ACTION_MODE } from '../src/controllers/db.ts';
 import { bestLayout, mappingFromLayout } from '../src/controllers/match.ts';
 import { centredHere, readControls, type InputName } from '../src/input.ts';
-import { gamepadParts } from '../src/controllers/gamepadParts.ts';
+import { gamepadParts, partsByChannel } from '../src/controllers/gamepadParts.ts';
 import { canJoinLayouts, inputsToCopy, isSharedModel, joinLayouts, layoutDifferences, likelyDuplicates, matchInputs, mergeModels } from '../src/controllers/merge.ts';
 import { SEED_DB } from '../src/controllers/seed.ts';
 
@@ -15,6 +15,16 @@ const src = [{ kind: 'owner' as const, at: '2026-12-15' }];
 const owner = { status: 'guessed' as const, sources: src, editedBy: 'owner' as const, updatedAt: 1 };
 const input = (id: string, label: string, more: Partial<KnownInput> = {}): KnownInput =>
   ({ id: `${FROM}/${id}`, modelId: FROM, label, kind: 'button', actions: [], order: 1, ...owner, ...more });
+
+test('the parts of a connected gamepad: by the standard layout, else by its own in the database', () => {
+  assert.deepEqual([0, 3, 4, 7, 20].map((c) => partsByChannel({ standard: true, axes: 4 }).get(c)), ['left-x', 'right-y', 'a', 'y', 'guide']);
+  assert.equal(partsByChannel({ standard: false, axes: 4 }).size, 0, 'nothing known, nothing guessed');
+  const layout = SEED_DB.layouts.find((l) => l.connectionId.startsWith('xinput-gamepad/'))!;
+  const moved = { ...layout, channels: layout.channels.map((c) => ({ ...c, channel: c.channel + 2 })) };
+  const parts = partsByChannel({ standard: false, axes: 6 }, { db: SEED_DB, modelId: 'xinput-gamepad', layout: moved });
+  assert.equal(parts.get(2), 'left-x');
+  assert.equal(parts.get(0), undefined);
+});
 
 /** The seed with a second entry for its HOTAS, set up by hand. */
 function withDuplicate(): ControllerDb {

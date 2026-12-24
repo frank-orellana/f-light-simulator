@@ -1,16 +1,19 @@
-// An Xbox-style gamepad on a controller's page, after Frank's reference drawing (2026-12-22):
+// An Xbox-style gamepad as an SVG string, for the controller app and the game's controller setup,
+// after Frank's reference drawing (2026-12-22):
 // its face, then its bumpers and triggers from the top. Each part is labelled with its input's
 // actions, clickable like controllerSvg's drawing (data-input), lit while hovered, picked or
 // moved; the sticks lean with the controller's. Which input is which part: core gamepadParts.ts.
-import type { KnownInput } from '@f-light/core/controllers/db';
-import type { LiveValue } from '@f-light/core/controllers/drawing';
-import type { GamepadPart } from '@f-light/core/controllers/gamepadParts';
+import type { KnownInput } from './db.ts';
+import type { LiveValue } from './drawing.ts';
+import type { GamepadPart } from './gamepadParts.ts';
 
 const C = {
   panel: '#1e293b', shell: 'url(#pad-shell)', shellEdge: '#64748b', detail: '#0f172a', detailEdge: '#475569',
   part: 'url(#pad-part)', trigger: 'url(#pad-trigger)', partEdge: '#94a3b8', mark: '#e2e8f0', cap: '#1e293b',
   lit: '#38bdf8', litEdge: '#bae6fd', text: '#cbd5e1', dim: '#94a3b8', line: '#64748b',
 };
+/** What the drawing needs of an input. */
+type PadInput = Pick<KnownInput, 'id' | 'label'>;
 const FACE = 'M -52 -66 C -22 -72, 22 -72, 52 -66 C 85 -60, 108 -36, 118 4 C 128 44, 132 78, 112 92 C 94 104, 72 86, 56 62 C 44 46, 30 42, 0 42 C -30 42, -44 46, -56 62 C -72 86, -94 104, -112 92 C -132 78, -128 44, -118 4 C -108 -36, -85 -60, -52 -66 Z';
 const TOP = 'M -116 4 C -118 -20, -98 -34, -60 -34 L 60 -34 C 98 -34, 118 -20, 116 4 C 114 34, 96 52, 68 52 C 42 52, 28 38, 0 38 C -28 38, -42 52, -68 52 C -96 52, -114 34, -116 4 Z';
 const TRIGGER = 'M -94 -26 C -94 -52, -78 -72, -56 -72 C -46 -72, -40 -58, -42 -26 Z';
@@ -57,29 +60,35 @@ function wrap(text: string): string[] {
 /**
  * parts: each input's part (gamepadParts). actionsOf: what an input does, in words, '' for
  * nothing. highlight: inputs lit; selected: the one picked; live: where each stick is (-1..1).
- * Inputs that are no part of an Xbox-style pad are listed under the drawing.
+ * Inputs that are no part of an Xbox-style pad are listed under the drawing. labels: false draws
+ * its face alone. lit: the colour of what is lit. dpad: the d-pad's name. panel: false leaves out
+ * the background.
  */
-export function gamepadSvg(
-  inputs: readonly KnownInput[], parts: ReadonlyMap<string, GamepadPart>, actionsOf: (i: KnownInput) => string,
-  opts: { highlight?: ReadonlySet<string>; selected?: string; live?: ReadonlyMap<string, LiveValue> } = {},
+export function gamepadSvg<T extends PadInput>(
+  inputs: readonly T[], parts: ReadonlyMap<string, GamepadPart>, actionsOf: (i: T) => string,
+  opts: {
+    highlight?: ReadonlySet<string>; selected?: string; live?: ReadonlyMap<string, LiveValue>;
+    labels?: boolean; lit?: string; dpad?: string; panel?: boolean;
+  } = {},
 ): string {
-  const byPart = new Map<GamepadPart, KnownInput[]>();
+  const byPart = new Map<GamepadPart, T[]>();
   for (const i of inputs) {
     const p = parts.get(i.id);
     if (p) byPart.set(p, [...(byPart.get(p) ?? []), i]);
   }
+  const litColour = opts.lit ?? C.lit;
   const of = (p: GamepadPart) => byPart.get(p) ?? [];
   const lit = (p: GamepadPart) => of(p).some((i) => opts.highlight?.has(i.id));
   const picked = (p: GamepadPart) => of(p).some((i) => i.id === opts.selected);
   const click = (id: string | undefined) => (id ? ` data-input="${esc(id)}" style="cursor:pointer"` : '');
-  const tip = (list: readonly KnownInput[]) => (list.length ? `<title>${esc(list.map((i) => i.label).join(', '))}</title>` : '');
+  const tip = (list: readonly T[]) => (list.length ? `<title>${esc(list.map((i) => i.label).join(', '))}</title>` : '');
   /** A part's shape with its fill, clickable; faded when the controller has no input for it. */
   const part = (p: GamepadPart, shape: string, fill: string = C.part, also: GamepadPart[] = []) => {
     const all = [p, ...also];
     const list = all.flatMap(of);
     const on = all.some(lit), sel = all.some(picked);
     return `<g${click(list[0]?.id)}${list.length ? '' : ' opacity=".4"'}>${tip(list)}`
-      + shape.replace('/>', ` fill="${on || sel ? C.lit : fill}" stroke="${sel ? '#fff' : on ? C.litEdge : C.partEdge}" stroke-width="${sel ? 2.5 : 1.5}"${on ? ' filter="url(#pad-glow)"' : ''}/>`) + '</g>';
+      + shape.replace('/>', ` fill="${on || sel ? litColour : fill}" stroke="${sel ? '#fff' : on ? opts.lit ?? C.litEdge : C.partEdge}" stroke-width="${sel ? 2.5 : 1.5}"${on ? ' filter="url(#pad-glow)"' : ''}/>`) + '</g>';
   };
   const circle = (x: number, y: number, r: number) => `<circle cx="${x}" cy="${y}" r="${r}"/>`;
   const value = (p: GamepadPart) => {
@@ -137,12 +146,16 @@ export function gamepadSvg(
         const bend = c.via ?? c.at[0] + side * 24;
         svg += `<g${click(of(has[0][0])[0].id)}><polyline points="${c.at.join(',')} ${bend},${y} ${side * (LABEL_X - 5)},${y}" fill="none" stroke="${C.line}" stroke-width="1.25" stroke-dasharray="3 3"/>`
           + `<circle cx="${c.at[0]}" cy="${c.at[1]}" r="3" fill="${C.lit}"/>`
-          + `<text x="${x}" y="${y}" text-anchor="${side > 0 ? 'start' : 'end'}" dominant-baseline="central" font-size="${FONT}" font-weight="700" fill="${has.some(([p]) => lit(p) || picked(p)) ? C.lit : C.mark}">${esc(c.name)}</text></g>`
+          + `<text x="${x}" y="${y}" text-anchor="${side > 0 ? 'start' : 'end'}" dominant-baseline="central" font-size="${FONT}" font-weight="700" fill="${has.some(([p]) => lit(p) || picked(p)) ? C.lit : C.mark}">${esc(c.name === 'D-pad' ? opts.dpad ?? c.name : c.name)}</text></g>`
           + rows.map((r, i) => `<text${click(of(r.p)[0].id)} x="${x}" y="${y + (i + 1) * LINE}" text-anchor="${side > 0 ? 'start' : 'end'}" dominant-baseline="central" font-size="${FONT}" fill="${lit(r.p) || picked(r.p) ? C.lit : r.none ? C.dim : C.text}">${esc(r.text)}</text>`).join('');
       }
     }
     return { svg, from, to };
   }
+  const gradient = (id: string, stops: string[]) => `<linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1">${stops.map((s, i) => `<stop offset="${i / (stops.length - 1)}" stop-color="${s}"/>`).join('')}</linearGradient>`;
+  const defs = `<defs>${gradient('pad-shell', ['#334155', '#1e293b', '#0f172a'])}${gradient('pad-part', ['#475569', '#1e293b'])}${gradient('pad-trigger', ['#64748b', '#334155'])}`
+    + '<filter id="pad-glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>';
+  if (opts.labels === false) return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-130 -76 260 178" role="img" style="display:block;width:100%;height:100%">${defs}${front}</svg>`;
   const f = callouts(FRONT_CALLOUTS), t = callouts(TOP_CALLOUTS);
   const start = Math.min(f.from, -72) - 14;
   const second = Math.max(f.to, 104) + 22 - Math.min(t.from, -74);
@@ -153,9 +166,7 @@ export function gamepadSvg(
     end += LINE;
     return `<text${click(i.id)} x="0" y="${end - LINE}" text-anchor="middle" dominant-baseline="central" font-size="${FONT}" fill="${opts.highlight?.has(i.id) || i.id === opts.selected ? C.lit : C.text}">${esc([i.label, actionsOf(i)].filter(Boolean).join(': '))}</text>`;
   }).join('');
-  const gradient = (id: string, stops: string[]) => `<linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1">${stops.map((s, i) => `<stop offset="${i / (stops.length - 1)}" stop-color="${s}"/>`).join('')}</linearGradient>`;
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-HALF_WIDTH} ${start} ${2 * HALF_WIDTH} ${end - start}" role="img" style="width:100%;height:auto;background:${C.panel};border-radius:12px;font-family:system-ui,sans-serif">`
-    + `<defs>${gradient('pad-shell', ['#334155', '#1e293b', '#0f172a'])}${gradient('pad-part', ['#475569', '#1e293b'])}${gradient('pad-trigger', ['#64748b', '#334155'])}`
-    + '<filter id="pad-glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>'
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-HALF_WIDTH} ${start} ${2 * HALF_WIDTH} ${end - start}" role="img" style="width:100%;height:auto;${opts.panel === false ? '' : `background:${C.panel};border-radius:12px;`}font-family:system-ui,sans-serif">`
+    + defs
     + `<g>${front}${f.svg}</g><g transform="translate(0 ${second})">${top}${t.svg}</g>${others}</svg>`;
 }

@@ -10,8 +10,8 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       - [ ] Power nudged by a stick that springs back: up adds, down takes away, let go it stays.
       - [ ] Flaps and other switches on two sides of a d-pad in the guided calibration's extra
         actions (the controls list does it, under Edit).
-      - [ ] The controller setup tested with a pretend gamepad, as `pnpm shot` runs the game: the
-        guided calibration and the controls list, with the d-pad as buttons and as a hat.
+      - [ ] The controller setup tested with a pretend gamepad: its d-pad as buttons and as a hat
+        (the sticks and the guided calibration are played by `pnpm playthrough screen`).
       - [ ] Virtual controllers for tests (Frank, 2026-12-23): devices the system itself sees, so
         the browser's own ids, axis order and mapping are tested. `pnpm playthrough` replaces
         `navigator.getGamepads` and skips them.
@@ -46,13 +46,10 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
             - [ ] Quest 3 remotes.
             - [ ] Switch Pro and Joy-Cons over Bluetooth, in Chrome.
       - [ ] Xbox One controller (Frank, 2026-12-22):
-            - [ ] A default action for the Y button, left empty: "Cockpit or outside" repeats what
-              View does. Suggested: the parking brake.
+            - [ ] Y is the parking brake in Frank's local database only (2026-12-24): players get it
+              with the export below.
             - [ ] Export its shipped layout for players (`pnpm controllers:export`; it has Firefox's
               `xinput` name since 2026-12-22), and update the core tests that name `xinput-gamepad`.
-      - [ ] The Xbox drawing of the controller app (`gamepadSvg.ts`) in the game: in the guided
-            calibration or elsewhere in the setup, clear of the virtual sticks being set up
-            (Frank, 2026-12-22).
       - [ ] Upload an image for each controller.
       - [ ] Show known issues to players. The setup already lists the open ones for the
         controller, browser and system (`openIssues`), but only those marked shipped reach the

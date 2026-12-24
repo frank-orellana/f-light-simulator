@@ -1,7 +1,7 @@
 // Which physical part of a gamepad each of its inputs is (the A button, the left trigger...),
 // whatever it was named: "Button 6", "RB" and "Right bumper" are one part. For telling that two
 // inputs are the same one (merge.ts) and for drawing it (the controller manager).
-import type { ControllerDb, InputAction, KnownInput } from './db.ts';
+import type { ControllerDb, InputAction, KnownInput, KnownLayout } from './db.ts';
 import { inputsOf } from './match.ts';
 
 const STICK_PARTS = ['left-x', 'left-y', 'right-x', 'right-y'] as const;
@@ -55,6 +55,19 @@ export function gamepadParts(db: ControllerDb, modelId: string): Map<string, Gam
     if (part) out.set(i.id, part);
   }
   return out;
+}
+
+/** The part on each raw channel of a connected gamepad (its axes, then its buttons): the browser's
+ *  standard order, else what its layout in the database says. */
+export function partsByChannel(
+  pad: { standard: boolean; axes: number }, known?: { db: ControllerDb; modelId: string; layout: KnownLayout } | null,
+): Map<number, GamepadPart> {
+  if (pad.standard && pad.axes === STICK_PARTS.length) return new Map([...STICK_PARTS, ...BUTTON_PARTS].map((p, i) => [i, p]));
+  const parts = known ? gamepadParts(known.db, known.modelId) : null;
+  return new Map((known?.layout.channels ?? []).flatMap((c) => {
+    const part = parts?.get(c.input);
+    return part ? [[c.channel, part] as const] : [];
+  }));
 }
 
 const LEFT: readonly (GamepadPart | undefined)[] = ['left', 'lb', 'lt'];

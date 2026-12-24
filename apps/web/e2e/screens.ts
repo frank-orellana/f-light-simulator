@@ -134,6 +134,51 @@ export async function setup(page: Page, note: Note) {
   await sticksRight(page, note, 'saved and reloaded');
 }
 
+/** The guided calibration, start to save, on a pad with the browsers' standard layout: each control
+ *  found where it was moved, and read the right way after. */
+export async function guided(page: Page, note: Note) {
+  const gc = page.locator('.gc'), next = gc.locator('.ft .primary'), title = gc.locator('h1');
+  const set = (axes: number[], down: number[] = []) => page.evaluate(([a, d]) => { Object.assign(globalThis, { __axes: a, __down: d }); }, [axes, down] as const);
+  const REST = [0, 0, 0, 0];
+  const past = async (was: string) => { while (await title.innerText() === was) await page.waitForTimeout(50); };
+  /** Moves one thing, and goes on once it is found. */
+  const give = async (what: string, axes: number[], down: number[] = []) => {
+    const was = await title.innerText();
+    await set(axes, down);
+    const found = await gc.locator('.status .got').waitFor({ timeout: SLOW }).then(() => true, () => false);
+    if (!found) { note(`guided calibration: ${what} is not found`); return; }
+    await set(REST);
+    if (await title.innerText() === was) await next.click({ timeout: 2000 }).catch(() => { /* it went on by itself */ });
+    await past(was);
+  };
+  await press(page, 'Settings');
+  await page.locator('.settings[role=dialog] [role=tab]').filter({ hasText: 'Controls' }).first().click();
+  await press(page, 'Controller config');
+  await press(page, 'Guided calibration', '.cs button');
+  if (!await gc.locator('.card').isVisible()) note('guided calibration: it does not start by asking for the controller');
+  await next.click();
+  if (!await gc.locator('.pad-drawing svg').isVisible()) note('guided calibration: the Xbox controller is not drawn');
+  for (const axes of [[-1, -1, -1, -1], [1, 1, 1, 1], REST]) { await set(axes); await page.waitForTimeout(250); }
+  const range = await title.innerText();
+  await next.click();
+  await past(range);
+  await past(await title.innerText()); // the rest, read by itself
+  await give('power', [0, -1, 0, 0]);
+  await give('yaw', [1, 0, 0, 0]);
+  await give('pitch', [0, 0, 0, 1]);
+  await give('roll', [0, 0, 1, 0]);
+  await give('the flight mode', REST, [5]);
+  await next.click(); // more actions: none
+  await next.click(); // save and fly
+  await page.locator('.cs').waitFor({ state: 'detached' });
+  if (!/"flightMode":\{/.test(await stored(page))) note('guided calibration: saved without the flight mode');
+  await page.reload();
+  await press(page, 'Settings');
+  await page.locator('.settings[role=dialog] [role=tab]').filter({ hasText: 'Controls' }).first().click();
+  await press(page, 'Controller config');
+  await sticksRight(page, note, 'calibrated');
+}
+
 /** The report a flight that cannot start leaves in the console (App.vue, fly). */
 export const FAILS_AS = 'flight_start';
 export async function failedFlight(page: Page, note: Note) {

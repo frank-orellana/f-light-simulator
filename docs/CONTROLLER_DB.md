@@ -221,7 +221,7 @@ game's strings (`apps/web/src/i18n`) and VR board by path (`@web`). Players neve
   Left out, the button's place says it (`actionWay`: d-pad left is left). `mappingFromLayout` joins
   the two buttons into one control.
 - **Drawing:** VR remotes and Xbox-style pads have a drawing of their own, from Frank's
-  references (`remoteSvg.ts`, `gamepadSvg.ts` in the app), with each part's actions beside it.
+  references (`remoteSvg.ts` in the app; core `gamepadSvg.ts`, also in the game's controller setup), with each part's actions beside it.
 - **Guided stick setup:** with the layout read live, the layout bar's Guided stick setup runs
   the game's guided calibration for the sticks only (`useCalibration`): move everything, let
   go, then power, yaw, pitch and roll. Each goes to the input with that action (a new input
