@@ -25,6 +25,7 @@ import {
   createAerowaySurfaceChecker, decodeWorldAeroways, defaultTaxiwayWidth,
   WORLD_AEROWAY_ZOOM, worldAerowayTilesAround, type WorldAeroways,
 } from '@f-light/core/worldAeroways';
+import { noShine } from './noShine';
 import { sameGround, type BuildQueue } from './buildQueue';
 import { receiveShade } from './sceneryShade';
 import { fetchTileFile, groundUnder } from './worldFiles';
@@ -349,6 +350,7 @@ export function createWorldAeroways(scene: Scene, builds: BuildQueue) {
   apronMat.zOffset = 2;
   apronMat.zOffsetUnits = 30;
   receiveShade(apronMat, false);
+  noShine(apronMat);
   apronMat.freeze();
 
   const taxiMat = new StandardMaterial('worldAerowayTaxiway', scene);
@@ -357,6 +359,7 @@ export function createWorldAeroways(scene: Scene, builds: BuildQueue) {
   taxiMat.zOffset = 1.5;
   taxiMat.zOffsetUnits = 24;
   receiveShade(taxiMat, false);
+  noShine(taxiMat);
   taxiMat.freeze();
 
   const lineMat = new StandardMaterial('worldAerowayLine', scene);
@@ -365,6 +368,7 @@ export function createWorldAeroways(scene: Scene, builds: BuildQueue) {
   lineMat.zOffset = 1;
   lineMat.zOffsetUnits = 18;
   receiveShade(lineMat, false);
+  noShine(lineMat);
   lineMat.freeze();
 
   const loaded = new Map<string, TileEntry>();

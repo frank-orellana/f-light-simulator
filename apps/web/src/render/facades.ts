@@ -88,7 +88,10 @@ class Walls extends MaterialPluginBase {
     this._enable(true);
   }
   override getClassName() { return 'Walls'; }
-  override prepareDefines(defines: Record<string, unknown>) { defines.WALLS = true; }
+  override prepareDefines(defines: Record<string, unknown>) {
+    defines.WALLS = true;
+    defines.SPECULARTERM = false; // the lights would have every pixel work out a shine that is black
+  }
   override getAttributes(attributes: string[]) { attributes.push('wallAt'); }
   override getCustomCode(shaderType: string): Record<string, string> {
     if (shaderType === 'vertex') {

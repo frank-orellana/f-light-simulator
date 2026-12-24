@@ -22,6 +22,7 @@ import {
 import { cityZones } from '@f-light/core/cityModels';
 import type { SceneryDetail } from '@f-light/core/settings';
 import { GRASS, SEA, SEA_LEVEL, type WorldBaseTexture } from './groundMaterial';
+import { noShine } from './noShine';
 import { photoTexture, samePhoto } from './photoTexture';
 import { PLACES_BASE_URL, remoteTileUrl } from '../platform/places';
 import { photoChain } from './photoChain';
@@ -199,6 +200,7 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
   const material = new StandardMaterial('worldGround', scene);
   material.diffuseColor = Color3.White(); // the vertices' colours
   material.specularColor = Color3.Black();
+  noShine(material);
   material.zOffset = 3; // farthest ground tier: behind local terrain (+36), aprons (+30), taxiways, runways, and buildings (0)
   material.zOffsetUnits = 42;
   material.freeze(); // never changed after (a tile with a photo has a material of its own)
@@ -306,6 +308,7 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
     const mat = new StandardMaterial(`worldImg ${tileName(entry.tile)}`, scene);
     mat.diffuseColor = Color3.White();
     mat.specularColor = Color3.Black();
+    noShine(mat);
     mat.zOffset = 3;
     mat.zOffsetUnits = 42;
     const dz = entry.tile.z - found.tile.z;

@@ -10,6 +10,7 @@ import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTextur
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import type { Scene } from '@babylonjs/core/scene';
 import type { RunwayEndMeta, RunwayMarkingKind, Structure } from '@f-light/core/map';
+import { noShine } from './noShine';
 
 const TEX_W = 512;
 const TEX_H = 2048;
@@ -290,6 +291,7 @@ export function buildRunwayOverlay(scene: Scene, s: Structure, index: number): M
   // and world terrain (+42). Stagger by index so intersecting runways never fight.
   mat.zOffset = 0.5;
   mat.zOffsetUnits = Math.max(2, 12 - index * 2);
+  noShine(mat);
   mat.freeze();
 
   const mesh = MeshBuilder.CreateGround(name, { width: s.width, height: s.length, subdivisions: 1 }, scene);
