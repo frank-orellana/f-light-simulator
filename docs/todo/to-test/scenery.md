@@ -1,5 +1,7 @@
 # To test: prettier on High and Ultra (scenery batch)
 
+Frank, 2026-12-23: Ultra on his PC looks good. The steps below were not checked one by one.
+
 Branch `cloud/batch-scenery`. Nothing to run first but `pnpm dev`; open the address it prints
 in Chrome on a computer with a good graphics card. "Settings" below is the in-game menu's
 Settings, tab Graphics. Unless a step says otherwise, fly Marshfield, MA, in the chase view, on a

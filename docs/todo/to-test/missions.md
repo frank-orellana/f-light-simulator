@@ -2,6 +2,10 @@
 
 Branch: `cloud/batch-missions`. Untested in a browser.
 
+Frank, 2026-12-23: flew the rescue (section 1) and the engine-failure landing (section 6). His
+notes are to-dos in todo/aircraft.md, Mission mode (the rescue always shows "Low rotor
+RPM"). Still to fly: the delivery, the pursuit and the air show (sections 2 to 4).
+
 Before you start: `pnpm check` (types, lint, tests), then `pnpm playthrough mission` (each of the
 five missions starts and pauses without an error). For the steps below: `pnpm dev`, open the game,
 **Mission** on the first screen, pick the mission in **Choose a mission**, the aircraft named in

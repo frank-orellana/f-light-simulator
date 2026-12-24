@@ -4,7 +4,8 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
 
 - [ ] Ultra graphics, what is left (the preset is in since 2026-12-17):
       - [ ] Try it on a computer with a strong graphics card: frame rate, memory, and whether it
-        looks different enough from High.
+        looks different enough from High. Frank, 2026-12-23: on his PC it looks good; frame rate
+        and memory not measured yet.
       - [ ] The ground up close, the weakest part of every picture: the photo is blurred at a few
         metres. Detail textures by land cover (grass, soil, asphalt) mixed in near the eye.
       - [ ] Sharper ground photos where the source has them (USGS NAIP: 0.6 m a pixel).
