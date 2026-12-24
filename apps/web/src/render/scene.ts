@@ -387,7 +387,7 @@ export function startRenderer(
     if (file) low = buildLowModel(scene, plane, file, !heli);
     if (heli && low) heli.wear(low.rotors);
     if (look.cockpit.cabin) {
-      cabin = buildCabin(scene, plane, look.cockpit.width, COCKPIT_LAYER, !!heli);
+      cabin = buildCabin(scene, plane, look.cockpit.width, COCKPIT_LAYER, !!heli, look.cockpit.panelX);
       cabin.node.position.set(...look.cockpit.eye);
     } else if (!look.quad && !heli && !low?.cockpit) {
       cockpit = buildCockpit(look.cockpit.width);

@@ -3,8 +3,8 @@
 Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Decisions to keep to: [DECISIONS.md](../DECISIONS.md), sections Flight, and Maps and content. Finished items go to [DONE.md](../others/DONE.md).
 
 - [ ] More airplanes, including aerobatic ones.
-- [ ] Full cockpits for the full-size aircraft, starting with the tourer. Now boxes: frame,
-      window frames, seats, door panels, carpet and headliner (`render/cabin.ts`).
+- [P] Full cockpits for the full-size aircraft: in their model files since 2026-12-23, rounded, with seats,
+      doors, radios and headliner; untried by Frank.
 - [ ] Tourer follow-ups:
       - [ ] Tune the spiral and phugoid (big pitch swings hands off).
 - [ ] Helicopter follow-ups (`heliTrainer`, the 450; `heliPiston`, the piston trainer):

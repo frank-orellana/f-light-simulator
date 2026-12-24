@@ -121,6 +121,22 @@ test('the cockpit: a group at the pilot\'s eye, all of it for the pilot only, cl
   assert.deepEqual(problemsOf(() => parseModel(updatePart(cadet, 'wing', { seen: 'outside' }))), ['wing.seen: wings, tails and propellers are seen by everyone']);
 });
 
+test("every aircraft with a seat has its cockpit in its model file, at the game's eye", () => {
+  for (const id of ['cadet', 'kestrel', 'tourer', 'heliPiston']) {
+    const model = MODELS.find((m) => m.id === id)!, { eye } = findAircraft(id)!.flight!.look.cockpit;
+    pilotEye(model)!.forEach((v, i) => near(v, eye[i], 1e-3, `${id} eye`));
+    assert.ok(modelMeshes(model, 'high').some((m) => m.seen === 'pilot'), id);
+  }
+});
+
+test('the stretch of a wing inside the cabin: the same wing, but its pilot does not see it', () => {
+  const inside = modelMeshes(cadet, 'high').filter((m) => m.part === 'wing' && m.seen === 'outside').flatMap((m) => m.positions.filter((_, i) => i % 3 === 0));
+  assert.ok(inside.length && inside.every((x) => Math.abs(x) < 0.067));
+  const whole = updatePart(cadet, 'wing', { inside: undefined });
+  assert.deepEqual(measureAirplane(cadet).wing, measureAirplane(whole).wing);
+  assert.deepEqual(problemsOf(() => parseModel(updatePart(cadet, 'wing', { inside: 2 }))), ['wing.inside: longer than the wing']);
+});
+
 test('parseModel: mistakes in a wing, a loft and the aircraft block', () => {
   const problems = (change: (json: { parts: Record<string, unknown>[]; aircraft: Record<string, unknown> }) => void) => {
     const json = structuredClone(cadet) as unknown as { parts: Record<string, unknown>[]; aircraft: Record<string, unknown> };
@@ -181,6 +197,10 @@ test('the drones, the Tourer and the helicopters: only their look is in the file
     // The camera the player sees through is just ahead of the one drawn.
     const { at } = reach('outside_camera', 2), eye = look.cockpit.eye;
     assert.ok(Math.hypot(at[1] - eye[1], at[2] - eye[2]) < 0.02, `${id} camera`);
+  }
+  { // The small helicopter's, on top of its nose.
+    const { look, reach } = lookOf('heliTrainer'), { at } = reach('outside_camera', 2), eye = look.cockpit.eye;
+    assert.ok(Math.hypot(at[1] - eye[1], at[2] - eye[2]) < 0.02, 'heliTrainer camera');
   }
   for (const id of ['heliTrainer', 'heliPiston']) {
     const { spec, reach } = lookOf(id), { rotor, tail } = spec as HeliSpec;

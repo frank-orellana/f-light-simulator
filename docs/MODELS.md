@@ -223,7 +223,12 @@ they are.
   eye, so moving it moves the view. Surfaces are drawn from outside only, so from the seat the
   fuselage is not there: what the pilot must not see through (floor, sides, wall behind) needs
   parts in the cockpit. The editor's "From the seat" shows what the pilot sees. A model without a
-  cockpit gets the game's plain one. Live instruments (`cabin.ts`) are not in the file yet.
+  cockpit gets the game's plain one. In the Tourer and the piston helicopter the gauges, compass, yoke or
+  stick, knobs and pedals are the game's (`cabin.ts`), in fixed places round the eye: keep the panel's face
+  and the glare shield where they are. Cameras cut what is nearer than 5 cm: in a small cockpit put nothing
+  that near ahead of the eye. A wing's `inside` is how much of it runs through the cabin: the pilot does not see that.
+  The .glb joins a cockpit's plain colours in one draw, so use as many as you like; one that glows, shines as metal
+  or lets light through costs a draw of its own.
 - **`mass`** on a part, kg for all its copies. Put what is inside (battery, radio) in as parts too:
   they set the balance. Each is taken as solid and the same all through.
 - **`controls`** on a wing: `aileron`, `flap`, `elevator`, `rudder`, from and to along the span, the

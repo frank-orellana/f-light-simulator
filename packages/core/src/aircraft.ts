@@ -55,11 +55,12 @@ export interface AirplaneLook {
   trim: Rgb;
   /**
    * Pilot's eye in the body frame (x right, y up, z forward) and the cockpit's inner width.
-   * cabin: a full-size cabin with a thin frame and live instruments, instead of the RC box.
+   * cabin: full size, with live instruments and controls in the cockpit of its model file;
+   * panelX: how far aside of the eye the instruments stand, m.
    * fpv: no cockpit, a drone's FPV camera tilted up by tilt (rad), with a vertical field of
    * view fov (rad).
    */
-  cockpit: { eye: Vec3; width: number; cabin?: boolean; fpv?: { tilt: number; fov: number } };
+  cockpit: { eye: Vec3; width: number; cabin?: boolean; panelX?: number; fpv?: { tilt: number; fov: number } };
   /**
    * Onboard camera on top of the fuselage: eye in the body frame, pitchDown in rad, and a
    * horizontal field of view (rad), so the same width of wing shows on any screen shape.
@@ -328,7 +329,7 @@ export const AIRCRAFT: AircraftSpec[] = [
         span: 0.71, length: 0.64, chord: 0.07, wingY: 0,
         fuselage: [0.95, 0.72, 0.1], wing: [0.08, 0.08, 0.09], trim: [0.16, 0.16, 0.18],
         // An FPV camera on the canopy's nose, under the rotor, tilted up a little for forward flight.
-        cockpit: { eye: [0, 0.03, 0.15], width: 0.06, fpv: { tilt: 10 * Math.PI / 180, fov: 1.6 } },
+        cockpit: { eye: [0, 0.072, 0.1], width: 0.06, fpv: { tilt: 10 * Math.PI / 180, fov: 1.6 } },
         onboard: { eye: [0, 0.35, -1.1], pitchDown: 0.25, fov: 1.6 },
         chase: { distance: 2.2, height: 0.7 },
         // An RC model: its pilot's view, its FPV camera, then behind and above it.
@@ -348,7 +349,7 @@ export const AIRCRAFT: AircraftSpec[] = [
         span: 7.67, length: 6.24, chord: 1.1, wingY: 0,
         fuselage: [0.72, 0.78, 0.84], wing: [0.18, 0.18, 0.2], trim: [0.12, 0.3, 0.52],
         // In the right seat, looking out over the low panel through the bubble.
-        cockpit: { eye: [0.25, 0.55, 0.85], width: 1.05, cabin: true },
+        cockpit: { eye: [0.25, 0.55, 0.85], width: 1.05, cabin: true, panelX: -0.14 },
         onboard: { eye: [0, 2.6, -3.5], pitchDown: 0.2, fov: 1.6 },
         chase: { distance: 14, height: 4 },
         views: ['cockpit', 'chase'], // the seat, then outside

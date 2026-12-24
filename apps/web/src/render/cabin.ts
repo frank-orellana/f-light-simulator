@@ -1,12 +1,15 @@
-// A full-size cabin around the pilot's eye: a thin frame and an instrument panel with live
-// gauges. Each gauge face is drawn once into a texture; only needles and cards move.
+// What lives in a full-size cabin, around the pilot's eye: the gauges, the compass, the controls and
+// the pedals. The cabin itself (panel, windows' frames, seats) is the cockpit of the aircraft's model
+// file (docs/MODELS.md), made round these places. Each gauge face is drawn once into a texture; only
+// needles and cards move.
 import type { Scene } from '@babylonjs/core/scene';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
-import { Matrix } from '@babylonjs/core/Maths/math.vector';
+import { Curve3 } from '@babylonjs/core/Maths/math.path';
+import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { AircraftState } from '@f-light/core/flightModel';
@@ -175,10 +178,10 @@ const ATTITUDE_PER_DEGREE = 0.011;
 /**
  * w: the cabin's inner width, m. Everything is placed relative to the pilot's eye (the
  * node's origin): x right, y up, z forward. layer: the cockpit cameras' layer mask.
+ * heli: a helicopter's cabin: a cyclic stick and a collective lever in place of the yoke, and
+ * a dual tachometer (engine and rotor) in place of the engine's.
  */
-/** heli: a helicopter's cabin: a cyclic stick and a collective lever in place of the yoke, and
- *  a dual tachometer (engine and rotor) in place of the engine's. */
-export function buildCabin(scene: Scene, parent: TransformNode, w: number, layer: number, heli = false): Cabin {
+export function buildCabin(scene: Scene, parent: TransformNode, w: number, layer: number, heli = false, panelX = 0): Cabin {
   const node = new TransformNode('cabin', scene);
   node.parent = parent;
   /** Every material made here: frozen once built, all but the two whose texture slides. */
@@ -206,73 +209,24 @@ export function buildCabin(scene: Scene, parent: TransformNode, w: number, layer
     return mesh;
   };
 
-  // The frame: thin posts and a roof under the high wing; the gaps are the windows.
   const frame = paint('cabinFrame', 0.78, 0.78, 0.76);
   const trim = paint('cabinTrim', 0.2, 0.2, 0.21);
-  const t = 0.035 * w; // posts
-  const side = w / 2 + t / 2;
-  const sill = -0.17 * w; // top of the glare shield and the door sills, below the eye
-  const roof = 0.35 * w;
-  const front = 0.62 * w; // the panel's face, ahead of the eye
-  const back = -0.45 * w;
-  const depth = front - back, midZ = (front + back) / 2;
-  const panelHeight = 0.42 * w;
-  box('panel', [w, panelHeight, t], [0, sill - panelHeight / 2, front + t / 2], trim);
-  box('glare', [w, t, 0.18 * w], [0, sill + t / 2, front + 0.06 * w], trim);
-  // The windscreen slopes up and away to the wing's leading edge, in one piece.
-  const windscreenTop = front + 0.25 * w;
-  for (const x of [-side, side]) {
-    box('door', [t, 0.5 * w, depth], [x, sill - 0.25 * w, midZ], trim);
-    const post = box('pillarA', [t, roof - sill, t], [x, (roof + sill) / 2, (front + windscreenTop) / 2], frame);
-    post.rotation.x = -Math.atan2(windscreenTop - front, roof - sill);
-    box('pillarB', [t, roof - sill, t], [x, (roof + sill) / 2, back + 0.15 * w], frame);
-  }
-  // Closed below the windows: a floor, the firewall under the panel and a wall behind
-  // the seats, up to the windows. Looking down or back does not see through the aircraft.
-  const floor = sill - 0.5 * w; // the doors' bottom
-  box('floor', [w + 2 * t, t, depth + 2 * t], [0, floor - t / 2, midZ], trim);
-  box('firewall', [w + 2 * t, sill - panelHeight - floor, t], [0, (sill - panelHeight + floor) / 2, front + t / 2], trim);
-  box('rearWall', [w + 2 * t, sill - floor, t], [0, (sill + floor) / 2, back - t / 2], trim);
-  box('roof', [w + 2 * t, t, windscreenTop - back], [0, roof + t / 2, (windscreenTop + back) / 2], frame);
-  box('bow', [w, t, t], [0, roof, windscreenTop], frame);
-  // Window frames: a rail along each side's sill, the rear side windows behind the doors'
-  // pillars, and the rear window over the back wall in two panes.
-  for (const x of [-side, side]) {
-    box('windowSill', [1.4 * t, 0.6 * t, depth], [x, sill, midZ], frame);
-    box('rearPillar', [t, roof - sill, t], [x, (roof + sill) / 2, back + t / 2], frame);
-  }
-  box('rearSill', [w, 0.6 * t, 1.4 * t], [0, sill, back], frame);
-  box('rearMullion', [0.6 * t, roof - sill, 0.6 * t], [0, (roof + sill) / 2, back], frame);
-  // Trim: a lighter panel inside each door with an armrest and a handle, carpet on the floor
-  // and a headliner under the roof.
-  const panel = paint('cabinDoorPanel', 0.42, 0.4, 0.37);
-  const inner = w / 2; // the doors' inner face
-  for (const x of [-1, 1]) {
-    box('doorPanel', [0.01 * w, 0.36 * w, 0.6 * depth], [x * (inner - 0.005 * w), sill - 0.22 * w, midZ - 0.05 * w], panel);
-    box('armrest', [0.05 * w, 0.035 * w, 0.3 * w], [x * (inner - 0.035 * w), sill - 0.17 * w, -0.05 * w], trim);
-    box('doorHandle', [0.02 * w, 0.02 * w, 0.08 * w], [x * (inner - 0.02 * w), sill - 0.08 * w, 0.18 * w], frame);
-  }
-  box('carpet', [w, 0.006 * w, depth], [0, floor + 0.003 * w, midZ], paint('cabinCarpet', 0.12, 0.13, 0.15));
-  box('headliner', [w, 0.008 * w, windscreenTop - back - t], [0, roof - 0.004 * w, (windscreenTop + back) / 2],
-    paint('cabinHeadliner', 0.68, 0.66, 0.62));
-
-  // The seats: the pilot's under the eye, its back low enough to look back over, and a bench
-  // for two against the rear wall.
-  const seat = paint('cabinSeat', 0.3, 0.26, 0.22);
-  const cushion = 0.07 * w;
-  box('seat', [0.42 * w, cushion, 0.34 * w], [0, floor + 0.2 * w, -0.02 * w], seat);
-  const seatBack = box('seatBack', [0.42 * w, 0.3 * w, 0.06 * w], [0, floor + 0.37 * w, -0.2 * w], seat);
-  seatBack.rotation.x = -0.15; // reclined a little
-  box('rearSeat', [w, cushion, 0.18 * w], [0, floor + 0.2 * w, back + 0.11 * w], seat);
-  box('rearSeatBack', [w, 0.4 * w, 0.06 * w], [0, floor + 0.43 * w, back + 0.03 * w], seat);
+  // Where the model's cabin has its glare shield's top, its panel's face and its floor.
+  const sill = -0.17 * w, front = 0.62 * w;
+  const floor = heli ? -0.93 : sill - 0.5 * w;
+  /** The gauges and the compass: panelX aside of the eye, where a helicopter's console stands. */
+  const board = new TransformNode('board', scene);
+  board.parent = node;
+  board.position.x = panelX;
 
   // The gauges in front of the pilot, narrow enough for a phone held upright: the basic six,
   // and to their right the tachometer over the fuel gauge.
   const r = 0.045 * w; // a little larger than life, to read on a phone
   const gap = 2.3 * r;
   const top = sill - 0.02 * w - r;
-  const z = front - 0.001; // a hair in front of the panel
+  const z = front - 0.004; // a hair in front of the panel
   const textures: DynamicTexture[] = [];
+  const rim = paint('cabinRim', 0.5, 0.51, 0.53);
   const dial = (name: string, x: number, y: number) => {
     const texture = new DynamicTexture(`${name}Face`, TEXTURE, scene, true);
     textures.push(texture);
@@ -287,14 +241,16 @@ export function buildCabin(scene: Scene, parent: TransformNode, w: number, layer
     const face = MeshBuilder.CreateDisc(name, { radius: r, tessellation: 40 }, scene);
     face.material = material;
     const at = new TransformNode(`${name}At`, scene);
-    at.parent = node;
+    at.parent = board;
     at.position.set(x, y, z);
     face.parent = at;
-    // The bezel: a dark ring round the face.
-    const bezel = MeshBuilder.CreateTorus(`${name}Bezel`, { diameter: 2 * r, thickness: 0.12 * r, tessellation: 32 }, scene);
-    bezel.rotation.x = Math.PI / 2;
-    bezel.material = trim;
-    bezel.parent = at;
+    // The bezel: a dark ring round the face, and a bright one round that.
+    for (const [ring, diameter, thickness, material] of [['Bezel', 2, 0.14, trim], ['Rim', 2.2, 0.07, rim]] as const) {
+      const path = Array.from({ length: 37 }, (_, i) => new Vector3(Math.cos((i * Math.PI) / 18), Math.sin((i * Math.PI) / 18), 0).scaleInPlace((diameter * r) / 2));
+      const bezel = MeshBuilder.CreateTube(`${name}${ring}`, { path, radius: (thickness * r) / 2, tessellation: 8 }, scene);
+      bezel.material = material;
+      bezel.parent = at;
+    }
     return { at, face, texture };
   };
   const white = glow('needle', new Color3(0.95, 0.95, 0.95));
@@ -371,8 +327,8 @@ export function buildCabin(scene: Scene, parent: TransformNode, w: number, layer
   compassFace.emissiveTexture = compassTexture;
   const compassW = 0.14 * w, compassH = 0.035 * w;
   const compass = new TransformNode('compass', scene);
-  compass.parent = node;
-  compass.position.set(0, sill + t + compassH / 2 + 0.01 * w, front - 0.02 * w);
+  compass.parent = board;
+  compass.position.set(0, sill + 0.02 * w + compassH / 2, front - 0.02 * w);
   box('compassCase', [compassW + 0.015 * w, compassH + 0.015 * w, 0.03 * w], [0, 0, 0.016 * w], trim, compass);
   const glass = MeshBuilder.CreatePlane('compassWindow', { width: compassW, height: compassH }, scene);
   glass.material = compassFace;
@@ -389,9 +345,19 @@ export function buildCabin(scene: Scene, parent: TransformNode, w: number, layer
   box('dot', [0.08 * r, 0.08 * r, 0.002], [0, 0, -0.005], orange, attitude.at);
   box('lubber', [0.05 * r, 0.25 * r, 0.002], [0, 0.8 * r, -0.005], orange, heading.at);
 
+  /** A round bar through points, its ends closed. */
+  const bar = (name: string, points: readonly (readonly [number, number, number])[], radius: number, material: StandardMaterial, parentNode: TransformNode) => {
+    const path = points.length < 3 ? points.map((p) => new Vector3(...p)) : Curve3.CreateCatmullRomSpline(points.map((p) => new Vector3(...p)), 5).getPoints();
+    const mesh = MeshBuilder.CreateTube(name, { path, radius, tessellation: 12, cap: Mesh.CAP_ALL }, scene);
+    mesh.material = material;
+    mesh.parent = parentNode;
+    return mesh;
+  };
+
   // The yoke, just below the view with its horns either side of the gauges (as from a seat):
   // its column slides out of the panel as it is pulled, and the wheel turns with the ailerons.
-  const black = paint('yoke', 0.06, 0.06, 0.07);
+  const black = paint('yoke', 0.1, 0.1, 0.115);
+  const grip = paint('grip', 0.19, 0.17, 0.16);
   const hubY = -0.27 * w, hubZ = 0.38 * w;
   const knobY = sill - 0.3 * w;
   const flapTop = knobY + 0.05 * w;
@@ -403,13 +369,19 @@ export function buildCabin(scene: Scene, parent: TransformNode, w: number, layer
     yoke.position.set(0, hubY, hubZ);
     // The column slopes down into the panel under the gauges, not across them.
     const reach = front - hubZ, drop = 0.15 * w;
-    const column = box('column', [0.025 * w, 0.025 * w, Math.hypot(reach, drop)], [0, -drop / 2, reach / 2], black, yoke);
-    column.rotation.x = Math.atan2(drop, reach);
+    bar('column', [[0, 0, 0], [0, -drop, reach]], 0.014 * w, frame, yoke);
     const wheel = new TransformNode('wheel', scene);
     wheel.parent = yoke;
-    const half = 0.17 * w, horn = 0.09 * w, bar = 0.022 * w;
-    box('bar', [2 * half, bar, bar], [0, 0, 0], black, wheel);
-    for (const x of [-half, half]) box('grip', [bar * 1.2, horn, bar * 1.2], [x, horn / 2, 0], black, wheel);
+    // Two horns out of a hub, curving up into the hands' grips.
+    const half = 0.17 * w;
+    const hub = MeshBuilder.CreateCylinder('hub', { diameterTop: 0.055 * w, diameterBottom: 0.07 * w, height: 0.03 * w, tessellation: 24 }, scene);
+    hub.rotation.x = -Math.PI / 2;
+    hub.material = black;
+    hub.parent = wheel;
+    for (const x of [-1, 1]) {
+      bar('horn', [[0, 0, 0], [x * 0.5 * half, -0.012 * w, 0], [x * 0.9 * half, 0.004 * w, 0], [x * half, 0.035 * w, -0.004 * w]], 0.011 * w, black, wheel);
+      bar('grip', [[x * 0.985 * half, 0.022 * w, -0.003 * w], [x * half, 0.06 * w, -0.008 * w], [x * 0.96 * half, 0.1 * w, -0.014 * w]], 0.0155 * w, grip, wheel);
+    }
     // An airplane's lower panel: the throttle (black) and mixture (red) knobs right of the
     // column, pulled out as they close; the flaps lever further right, down a notch at a time;
     // the master and magneto switches on the left.
@@ -451,16 +423,16 @@ export function buildCabin(scene: Scene, parent: TransformNode, w: number, layer
   if (heli) {
     cyclic = new TransformNode('cyclic', scene);
     cyclic.parent = node;
-    cyclic.position.set(0, floor + 0.03 * w, 0.2 * w);
+    cyclic.position.set(0, floor + 0.03 * w, 0.24 * w);
     const length = 0.36 * w;
-    box('cyclicStick', [0.025 * w, length, 0.025 * w], [0, length / 2, 0], black, cyclic);
-    box('cyclicGrip', [0.04 * w, 0.09 * w, 0.04 * w], [0, length + 0.03 * w, 0], black, cyclic);
+    bar('cyclicStick', [[0, 0, 0], [0, 0.35 * length, 0.03 * w], [0, 0.8 * length, 0.02 * w], [0, length, 0]], 0.012 * w, frame, cyclic);
+    bar('cyclicGrip', [[0, 0.95 * length, 0.004 * w], [0, length + 0.04 * w, -0.004 * w], [0, length + 0.09 * w, 0.004 * w]], 0.018 * w, grip, cyclic);
     collective = new TransformNode('collective', scene);
     collective.parent = node;
     collective.position.set(-0.3 * w, floor + 0.2 * w, -0.1 * w);
     const reachOut = 0.35 * w;
-    box('collectiveLever', [0.025 * w, 0.025 * w, reachOut], [0, 0, reachOut / 2], black, collective);
-    box('throttleGrip', [0.045 * w, 0.045 * w, 0.09 * w], [0, 0, reachOut], black, collective);
+    bar('collectiveLever', [[0, 0, 0], [0, 0, reachOut]], 0.012 * w, frame, collective);
+    bar('throttleGrip', [[0, 0, reachOut - 0.05 * w], [0, 0, reachOut + 0.07 * w]], 0.021 * w, grip, collective);
   }
 
   // The rudder pedals on the floor under the panel, one for each foot: pushing one moves it
