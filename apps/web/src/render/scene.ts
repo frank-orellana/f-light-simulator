@@ -29,7 +29,8 @@ import type { AircraftState } from '@f-light/core/flightModel';
 import { buffetOf } from '@f-light/core/sound';
 import type { PartCallout, TrainingMarker } from '@f-light/core/training';
 import type { FovView, GraphicsSettings, RenderScale, SceneryDetail, Season } from '@f-light/core/settings';
-import { COCKPIT_LAYER, EXTERIOR_LAYER, PILOT, createCameraRig, fieldOfView, type View } from './cameras';
+import { COCKPIT_LAYER, EXTERIOR_LAYER, PILOT, createCameraRig, fieldOfView } from './cameras';
+import type { View } from './views';
 import { createBoundary } from './boundary';
 import { buildField, inFront, type Field } from './field';
 import { createSun } from './sun';
@@ -60,7 +61,7 @@ import { lookAhead, type Look } from '@f-light/core/look';
 import { loadModel as loadAircraftModel, type LoadedModel } from './modelLoad';
 import { debug, debugPilot } from '../platform/debug';
 
-export { VIEWS, nextView, type View } from './cameras';
+export { VIEWS, nextView, type View } from './views';
 
 const NO_MESHES: readonly Mesh[] = [];
 /** The radio screen draws the tiles of trees with a part this near its camera, m. */
