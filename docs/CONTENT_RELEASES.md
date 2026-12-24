@@ -102,9 +102,8 @@ normal workflow. Preserve undo and warn before losing unsaved edits.
 - A race references a place, required map scenery and optional private scenery. Gates, start
   slots and rules stay course data. Race props load only for the active
   course. Compose objects once for rendering, collision, checker and start placement. Never
-  mutate a cached base. On exit, switch or retry restore the right set. Replacements need a
-  stable target ID and must remove both original mesh and collider. Defer generated replacements
-  until Geodata provides stable identifiers. Detail presets may simplify meshes independently
+  mutate a cached base. On exit, switch or retry restore the right set. Replacing
+  one of the map's buildings removes its mesh and its collider (see The map's own buildings). Detail presets may simplify meshes independently
   of delivery, preserving competitive collision.
 - Keep authored JSON in Git outside runtime imports until released. Saving locally does not
   sync machines. Commit/pull draft files to share today. Later provide a shared revision store
@@ -189,7 +188,7 @@ move to a new target, remove or undo. Save draft and Test Fly include these obje
 RaceTrack.scenery uses the MapObjects schema for that same map, embedded in the course for
 now. Roads round-trip but have no point editor yet. raceMap composes from the base on flight
 entry. The game, viewport and core checker use this function. Existing Town scenery stays
-permanent. Generated object replacement is pending.
+permanent.
 Race-only objects are picked in the view like gates (selection type object): gizmos, groups,
 duplicate, and a panel for place, tilt and scale. The edits are core addObject, updateObject,
 duplicateObject, moveItems and removeItems. A dragged object moves with the
@@ -239,9 +238,28 @@ Town's base ships everywhere. Its scenery and courses can be selected independen
 - Tested the catalogue with the real env-0 builds through F_LIGHT_PLACES, injecting the
   resulting rows into the env-2 page. Five older builds were flagged. No rebuild or release
   was performed. Configure the same places directory and checkout for day-to-day work.
-- Next handoffs: object replacement and anchor migration, offline cache controls,
+- Next handoffs: offline cache controls,
   shared catalogue transaction with Geodata place builds, and production packaging. Keep the
   private preview payload out of the production catalogue and replace the URL for large maps.
+
+### The map's own buildings (2026-12-23)
+
+Click a house, hangar or building of the map in the view: **Replace with a model…** or **Delete**
+(also the Delete key), always on the map or only in this race. **Removed buildings**, under Objects,
+lists them, with Put back. One undo step each.
+
+- Kept in the objects file as `removed: [{ id, kind, position }]` (core `props.ts`), in a map's
+  scenery or a race's. `position` is the middle of the footprint. No Geodata id is needed: the
+  building whose footprint is over that point is the one, so it holds when a place is built again with
+  its buildings in another order or a little moved.
+- When a rebuilt place has no building there, the list says so ("not there now") and the release
+  review counts them. A new building over the same point is taken away as well. The model that
+  took the place keeps its height: after new terrain, use Onto the ground.
+- `raceMap` marks them (`takeAway` in core `buildings.ts`, `Structure.removed`), so the drawing,
+  collision, checker and heights to stand on agree. They stay in the list of structures: the others keep
+  their colours, and the streamed buildings do not come in their place. `field.ts` (`setBuildings`)
+  draws only the buildings again.
+- Not yet: the streamed buildings beyond the map's own, and trees.
 
 ### Making and editing roads (2026-12-23)
 

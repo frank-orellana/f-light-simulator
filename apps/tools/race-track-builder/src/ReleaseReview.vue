@@ -17,8 +17,8 @@ const props = defineProps<{
   unsaved: Record<Part, boolean>;
   /** null: nothing of it to release. stop: why it cannot go now. check: null when it is not ticked. */
   race: { id: string; stop: 'stale' | 'issues' | 'tied' | null; issues: TrackIssue[]; changes: Changes; check: RaceCheck | null } | null;
-  /** tiedTo: the race it goes with. checks: the released races on it. */
-  scenery: { map: string; stop: 'stale' | 'elsewhere' | 'tied' | null; tiedTo: string | null; changes: Changes; checks: ReviewRow[] } | null;
+  /** tiedTo: the race it goes with. checks: the released races on it. lost: removed buildings that are not in the place any more. */
+  scenery: { map: string; stop: 'stale' | 'elsewhere' | 'tied' | null; tiedTo: string | null; changes: Changes; checks: ReviewRow[]; lost: number } | null;
   /** What moved between the two, which ties them. */
   moved: Moved[];
 }>();
@@ -38,7 +38,7 @@ const applyTip = computed(() => (chosen.value === 'none' ? labels.value.pickOne 
 
 function changesText(c: Changes): string {
   if (c.fresh) return labels.value.fresh;
-  const lines = (['gates', 'objects', 'roads'] as const).flatMap((what) => (c[what] ? [labels.value.changes[what](c[what])] : []));
+  const lines = (['gates', 'objects', 'roads', 'removed'] as const).flatMap((what) => (c[what] ? [labels.value.changes[what](c[what])] : []));
   if (c.rules) lines.push(labels.value.rules);
   return lines.join(' ') || labels.value.same;
 }
@@ -88,6 +88,7 @@ const issueText = (i: TrackIssue) => (i.code === 'invalid' ? tb.value.issues.inv
         <b>{{ tb.mapScenery }} · {{ scenery.map }}</b>
       </label>
       <p v-if="scenery.stop !== 'stale'">{{ changesText(scenery.changes) }}</p>
+      <p v-if="scenery.lost" class="hint">{{ labels.lost(scenery.lost) }}</p>
       <p v-if="scenery.stop" class="dirty">
         {{ scenery.stop === 'elsewhere' ? tb.props.paired(scenery.tiedTo ?? '') : labels.stops[scenery.stop] }}
         <button v-if="scenery.stop === 'stale'" :title="tb.compare.openTip" @click="emit('compare')">{{ tb.compare.open }}</button>

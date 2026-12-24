@@ -1,7 +1,8 @@
 // Share one undo stack and one set of gizmos. Prefix only the in-memory IDs of map
 // objects. Escape course IDs in the same namespace. Never persist these display IDs.
 import type { RaceTrack } from '@f-light/core/race/track';
-import { OBJECTS_VERSION, type MapObjects } from '@f-light/core/props';
+import { setScenery } from '@f-light/core/editor/edits';
+import type { MapObjects } from '@f-light/core/props';
 
 export const onMap = (id: string) => id.startsWith('map/');
 const raceId = (id: string) => /^(map|race)\//.test(id) ? 'race/' + id : id;
@@ -17,8 +18,12 @@ export function combine(track: RaceTrack, layer: MapObjects): RaceTrack {
     ...(track.scenery?.roads ?? []).map(r => ({ ...r, id: raceId(r.id) })),
     ...layer.roads.map(r => ({ ...r, id: 'map/' + r.id })),
   ];
-  if (!objects.length && !roads.length) return track;
-  return { ...track, scenery: { map: track.map, version: OBJECTS_VERSION, objects, roads } };
+  const removed = [
+    ...(track.scenery?.removed ?? []).map(b => ({ ...b, id: raceId(b.id) })),
+    ...(layer.removed ?? []).map(b => ({ ...b, id: 'map/' + b.id })),
+  ];
+  if (!objects.length && !roads.length && !removed.length) return track;
+  return setScenery(track, { objects, roads, removed });
 }
 
 export function separate(track: RaceTrack, layer: MapObjects) {
@@ -27,12 +32,12 @@ export function separate(track: RaceTrack, layer: MapObjects) {
     .map(o => ({ ...o, id: localId(o.id) }));
   const roads = (permanent: boolean) => (track.scenery?.roads ?? []).filter(r => onMap(r.id) === permanent)
     .map(r => ({ ...r, id: localId(r.id) }));
-  const course = { ...track };
-  if (track.scenery) {
-    course.scenery = { ...track.scenery, objects: objects(false), roads: roads(false) };
-    if (!course.scenery.objects.length && !course.scenery.roads.length) delete course.scenery;
-  }
-  return { course, scenery: { ...layer, objects: objects(true), roads: roads(true) } };
+  const removed = (permanent: boolean) => (track.scenery?.removed ?? []).filter(b => onMap(b.id) === permanent)
+    .map(b => ({ ...b, id: localId(b.id) }));
+  const course = setScenery(track, { objects: objects(false), roads: roads(false), removed: removed(false) });
+  const scenery: MapObjects = { ...layer, objects: objects(true), roads: roads(true), removed: removed(true) };
+  if (!scenery.removed!.length) delete scenery.removed;
+  return { course, scenery };
 }
 
 /**
@@ -42,7 +47,7 @@ export function separate(track: RaceTrack, layer: MapObjects) {
  */
 export function changeScope(track: RaceTrack, ids: string[], permanent: boolean, layer: MapObjects) {
   const scenery = track.scenery!;
-  const taken = new Set([...scenery.objects, ...scenery.roads].map(o => o.id));
+  const taken = new Set([...scenery.objects, ...scenery.roads, ...(scenery.removed ?? [])].map(o => o.id));
   const inLayer = new Map([...layer.objects, ...layer.roads].map(o => ['map/' + o.id, JSON.stringify({ ...o, id: '' })]));
   const renamed = new Map<string, string>();
   const change = <T extends { id: string }>(o: T): T => {

@@ -7,7 +7,7 @@ import type { RaceTrack } from '@f-light/core/race/track';
 
 export interface Count { added: number; changed: number; removed: number }
 export interface Changes {
-  objects?: Count; roads?: Count; gates?: Count;
+  objects?: Count; roads?: Count; removed?: Count; gates?: Count;
   /** Start slots, gate order or settings. */
   rules?: boolean;
   /** The game has no such race yet. */
@@ -37,7 +37,7 @@ export function sceneryJson(layer: MapObjects): string {
 }
 export function sceneryChanges(was?: MapObjects, now?: MapObjects): Changes {
   const [a, b] = [was, now].map((layer) => (layer ? JSON.parse(sceneryJson(layer)) as MapObjects : undefined));
-  return { objects: count(a?.objects, b?.objects), roads: count(a?.roads, b?.roads) };
+  return { objects: count(a?.objects, b?.objects), roads: count(a?.roads, b?.roads), removed: count(a?.removed, b?.removed) };
 }
 
 export function raceChanges(was: RaceTrack | null, now: RaceTrack): Changes {

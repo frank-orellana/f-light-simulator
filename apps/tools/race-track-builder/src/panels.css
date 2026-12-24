@@ -64,6 +64,7 @@ section { margin-bottom: 14px; }
 label.opener { flex-direction: row; align-items: center; gap: 6px; margin: 0; }
 .opener select { width: 210px; }
 h2 { margin: 4px 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; color: #7fb6e6; }
+h3 { margin: 8px 0 4px; font-size: 12px; color: #8fa1b3; }
 label { display: flex; flex-direction: column; gap: 2px; margin-bottom: 6px; color: #a9bac9; font-size: 12px; }
 label.check { flex-direction: row; align-items: center; gap: 6px; }
 input, select, button {

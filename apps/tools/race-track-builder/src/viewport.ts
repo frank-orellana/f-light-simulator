@@ -16,6 +16,7 @@ import type { AircraftState } from '@f-light/core/flightModel';
 import { heightAt, type FieldMap } from '@f-light/core/map';
 import type { Vec3 } from '@f-light/core/math';
 import { findProp, objectBoxesOf, roadEdges, type MapObject } from '@f-light/core/props';
+import { buildingOnRay, roofOf } from './buildings';
 import { onMap } from './scopes';
 import { findPoint, pointId } from './roads';
 import { fieldWorld, type World } from '@f-light/core/world';
@@ -24,8 +25,11 @@ import type { RaceTrack, StartSlot } from '@f-light/core/race/track';
 import { defaultGraphics } from '@f-light/core/settings';
 import { startRenderer, type Renderer } from '@web/render/scene';
 
-/** point: a road's (roads.ts, pointId), picked alone; its road's other points then show too. */
-export type Selection = { type: 'gate' | 'slot' | 'object' | 'point'; id: string };
+/**
+ * point: a road's (roads.ts, pointId), picked alone; its road's other points then show too.
+ * building: one of the map's own, by its place in the map's list; also alone, and it does not move.
+ */
+export type Selection = { type: 'gate' | 'slot' | 'object' | 'point' | 'building'; id: string };
 /** select: clicks pick, and no arrows or ring are in the way. */
 export type GizmoMode = 'select' | 'move' | 'turn';
 
@@ -78,6 +82,8 @@ export function createViewport(canvas: HTMLCanvasElement, events: ViewportEvents
   let layers: Layers = { base: true, mapObjects: true, raceObjects: true, gates: true, line: true };
   /** What the drawn map was made from: it is built again only when one of these changes. */
   let drawn: { map: FieldMap; scenery: RaceTrack['scenery']; mapObjects: boolean; raceObjects: boolean } | undefined;
+  /** The map as it is drawn: without the buildings taken away. */
+  let shownMap: FieldMap | undefined;
   let track: RaceTrack | undefined;
   let selection: Selection | null = null;
   let others: readonly Selection[] = [];
@@ -142,7 +148,27 @@ export function createViewport(canvas: HTMLCanvasElement, events: ViewportEvents
   const editedRoad = () => (selection?.type === 'point' && track ? findPoint(track, selection.id)?.road : undefined);
   const isPicked = (meta: Selection) => others.length > 0
     && [selection, ...others].some((s) => s && s.type === meta.type && s.id === meta.id);
+  // The map's buildings are thousands: no pick boxes, only an outline for the picked one and the one under the pointer.
+  const buildingBoxes = [outline, hint].map((material) => {
+    const box = MeshBuilder.CreateBox('builderBuilding', { size: 1 }, scene);
+    box.parent = root;
+    box.material = material;
+    box.isPickable = false;
+    box.isVisible = false;
+    return box;
+  });
+  function outlineBuilding(box: Mesh, which: Selection | null) {
+    const s = which?.type === 'building' && layers.base ? shownMap?.structures[Number(which.id)] : undefined;
+    box.isVisible = !!s && !s.removed;
+    if (!s) return;
+    const bottom = s.ground ?? 0, height = roofOf(s) - bottom;
+    box.position.set(s.x, bottom + height / 2, s.z);
+    box.rotation.y = s.heading ?? 0;
+    box.scaling.set(s.width + 0.3, height + 0.3, s.length + 0.3);
+  }
   function showPicked() {
+    outlineBuilding(buildingBoxes[0], selection);
+    outlineBuilding(buildingBoxes[1], hovered?.id === selection?.id || dragging ? null : hovered);
     for (const box of picks) {
       const meta = box.metadata as Selection;
       const under = hovered?.type === meta.type && hovered.id === meta.id;
@@ -295,7 +321,7 @@ export function createViewport(canvas: HTMLCanvasElement, events: ViewportEvents
 
   /** The selection's pose, where the anchor goes. */
   function selected(): { position: Vec3; heading: number } | undefined {
-    if (!track || !selection) return undefined;
+    if (!track || !selection || selection.type === 'building') return undefined;
     if (selection.type === 'gate') {
       const g = track.gates.find((x) => x.id === selection!.id);
       return g && { position: g.position, heading: g.heading };
@@ -378,7 +404,10 @@ export function createViewport(canvas: HTMLCanvasElement, events: ViewportEvents
   function pickAt(x: number, y: number): Selection | null {
     const hit = scene.pick(x, y, (m) => m.name.startsWith('pick:'));
     const meta = hit?.pickedMesh?.metadata as Selection | undefined;
-    return meta ? { type: meta.type, id: meta.id } : null;
+    if (meta) return { type: meta.type, id: meta.id };
+    const ray = layers.base && shownMap ? scene.createPickingRay(x, y, null, scene.activeCamera) : undefined;
+    const building = ray && buildingOnRay(shownMap!.structures, ray.origin.asArray() as Vec3, ray.direction.asArray() as Vec3);
+    return building === undefined ? null : { type: 'building', id: String(building) };
   }
   renderer.setPointerClaim((e) => {
     if (e.button !== 0) return false;
@@ -393,7 +422,7 @@ export function createViewport(canvas: HTMLCanvasElement, events: ViewportEvents
     }
     if (gizmos.isHovered) return true;
     down = { x: e.clientX, y: e.clientY, hit };
-    return !!hit;
+    return !!hit && hit.type !== 'building'; // the camera can still be dragged over one
   });
   const onUp = (e: PointerEvent) => {
     if (!down || e.button !== 0) return;
@@ -443,9 +472,10 @@ export function createViewport(canvas: HTMLCanvasElement, events: ViewportEvents
     const visible = scenery && track ? { ...track, scenery: {
       ...scenery, roads: scenery.roads.filter(r => onMap(r.id) ? layers.mapObjects : layers.raceObjects),
       objects: scenery.objects.filter(o => onMap(o.id) ? layers.mapObjects : layers.raceObjects),
+      removed: scenery.removed?.filter(b => onMap(b.id) ? layers.mapObjects : layers.raceObjects),
     } } : undefined;
-    const shown = raceMap(base, visible);
-    renderer.setMap(shown);
+    shownMap = raceMap(base, visible);
+    renderer.setMap(shownMap);
     if (!dragging) world = fieldWorld(raceMap(map, track?.map === map.id ? track : undefined), []); // a drag's end draws once more
   }
 

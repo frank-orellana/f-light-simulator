@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // Your version beside one released or saved elsewhere since (merge.ts): what each side changed, and
 // a choice where both did. Docs: docs/CONTENT_RELEASES.md, "Changed elsewhere".
+import type { BuildingKind } from '@f-light/core/buildings';
 import type { MapObject, RoadPiece } from '@f-light/core/props';
 import type { CourseStep, RaceGate, StartSlot } from '@f-light/core/race/track';
 import { computed, onMounted, ref } from 'vue';
@@ -27,6 +28,7 @@ function nameOf(d: Difference): string {
   if (d.what === 'gate') return tb.value.gate(d.id);
   if (d.what === 'slot') return tb.value.slot(d.id);
   if (d.what === 'field') return d.id === 'sequence' ? tb.value.course : tb.value.settingFields[d.id as 'laps'];
+  if (d.what === 'building') return `${tb.value.building.kinds[itemOf(d).kind as BuildingKind]} · ${d.id}`;
   return `${modelName(itemOf(d).kind ?? '')} · ${d.id}`;
 }
 /** A setting's value in words. */
@@ -51,6 +53,7 @@ function changesOf(a: Item, b: Item): string {
 /** What a side did with it: against the version both began from, or, not knowing it, the other side. */
 function sideText(d: Difference, side: Side): string {
   if (d.what === 'field') return valueOf(d.id, d[side]);
+  if (d.what === 'building') return d[side] ? labels.value.takenAway : labels.value.standing;
   const now = d[side] as Item | undefined, other = d[side === 'mine' ? 'theirs' : 'mine'] as Item | undefined;
   const from = (d.was ?? (now && other && side === 'mine' ? other : undefined)) as Item | undefined;
   if (!now) return d.was ? labels.value.removed : labels.value.missing;

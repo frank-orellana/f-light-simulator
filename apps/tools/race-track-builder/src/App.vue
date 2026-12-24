@@ -34,6 +34,8 @@ import CompareVersions, { type Compared } from './CompareVersions.vue';
 import { compareRace, compareScenery, mergeRace, mergeScenery, sameRace, type Choices, type Difference, type Side } from './merge';
 import ReleaseReview, { type Part } from './ReleaseReview.vue';
 import { editRoad, findPoint, moveRoad, pointId, slide } from './roads';
+import { removeBuilding, restoreBuilding, roofOf, standing, withNoBuilding } from './buildings';
+import { buildingAt, isBuildingKind } from '@f-light/core/buildings';
 import ModelCatalogue from './ModelCatalogue.vue';
 import { loadTerrain } from '@web/render/field';
 import { loadPlaceCatalog, resolveMap } from '@web/platform/places';
@@ -75,7 +77,7 @@ type Preview = 'race' | 'free' | 'released';
 const preview = ref<Preview>('race');
 const hiddenLayers = computed(() => LAYERS.filter((k) => !layers.value[k]).length);
 const inFree = (layer: Layer) => layer === 'base' || layer === 'mapObjects';
-const layerOf = (sel: Selection): Layer => (sel.type === 'object' || sel.type === 'point' ? (permanent(sel.id) ? 'mapObjects' : 'raceObjects') : 'gates');
+const layerOf = (sel: Selection): Layer => (sel.type === 'building' ? 'base' : sel.type === 'object' || sel.type === 'point' ? (permanent(sel.id) ? 'mapObjects' : 'raceObjects') : 'gates');
 /** The released course, when it is on the map shown. */
 const releasedHere = computed(() => {
   const live = releasedOf(current.value);
@@ -119,6 +121,7 @@ const slot = computed<StartSlot | undefined>(() =>
   selection.value?.type === 'slot' ? track.value.slots.find((s) => s.id === selection.value!.id) : undefined);
 const object = computed<MapObject | undefined>(() =>
   selection.value?.type === 'object' ? track.value.scenery?.objects.find((o) => o.id === selection.value!.id) : undefined);
+const building = computed(() => (selection.value?.type === 'building' && map ? standing(map.structures, track.value, selection.value.id) : undefined));
 const roadPoint = computed(() => (selection.value?.type === 'point' ? findPoint(track.value, selection.value.id) : undefined));
 const sideOptions = computed<GateSide[]>(() => (gate.value?.kind === 'pole' ? ['left', 'right'] : ['above', 'below']));
 const raceable = AIRCRAFT.filter((a) => isFlyable(a));
@@ -138,10 +141,12 @@ function edit(next: RaceTrack) {
   }
   show(edits.apply(next));
 }
-/** What moves and goes as a group: not a road's point, picked alone. */
-const movable = (list: Selection[]) => list.filter((s): s is ItemRef => s.type !== 'point');
+/** Picked alone: a road's point, a building of the map. */
+const alone = (s: Selection | null) => s?.type === 'point' || s?.type === 'building';
+/** What moves and goes as a group. */
+const movable = (list: Selection[]) => list.filter((s): s is ItemRef => !alone(s));
 /** The gate, slot or object picked, in this track. */
-const itemIn = (t: RaceTrack, s: Selection) => s.type === 'point' ? undefined :
+const itemIn = (t: RaceTrack, s: Selection) => alone(s) ? undefined :
   (s.type === 'gate' ? t.gates : s.type === 'slot' ? t.slots : t.scenery?.objects ?? []).find((x) => x.id === s.id);
 function show(next: RaceTrack) {
   setPreview('race'); // editing goes back to the course being edited
@@ -150,7 +155,7 @@ function show(next: RaceTrack) {
   canUndo.value = edits.canUndo;
   canRedo.value = edits.canRedo;
   // The selection may be gone (undo of an add, a delete).
-  const exists = (s: Selection) => !!(s.type === 'point' ? findPoint(next, s.id) : itemIn(next, s));
+  const exists = (s: Selection) => !!(s.type === 'point' ? findPoint(next, s.id) : s.type === 'building' ? map && standing(map.structures, next, s.id) : itemIn(next, s));
   const sel = selection.value;
   const kept = others.value.filter(exists);
   if (sel && !exists(sel)) pick(kept.pop() ?? null, false, kept);
@@ -161,8 +166,7 @@ function show(next: RaceTrack) {
  * leaves it out if it was picked; the last one picked gets the gizmos and the panel.
  */
 function pick(next: Selection | null, add = false, keep: Selection[] = []) {
-  // A road point is picked alone.
-  if (next?.type === 'point' || selection.value?.type === 'point') add = false;
+  if (alone(next) || alone(selection.value)) add = false;
   let rest = keep;
   if (add && next) {
     const all = [...others.value, ...(selection.value ? [selection.value] : [])];
@@ -612,6 +616,7 @@ const reviewed = computed(() => ({
   scenery: sceneryDraft.value ? {
     map: mapName(track.value.map), stop: stops.value.scenery, tiedTo: tiedTo.value,
     changes: sceneryChanges(working.value.live, parts.value.scenery), checks: othersChecked.value,
+    lost: map ? withNoBuilding(map.structures, parts.value.scenery.removed).length : 0,
   } : null,
   moved: tiedHere.value ? moved.value : [],
 }));
@@ -759,7 +764,7 @@ function addStartSlot() {
 }
 function duplicate() {
   const sel = selection.value;
-  if (!sel || sel.type === 'point') return;
+  if (!sel || alone(sel)) return;
   if (sel.type === 'object') {
     const o = object.value!;
     const scale = typeof o.scale === 'object' ? o.scale[0] : o.scale ?? 1;
@@ -791,6 +796,7 @@ function remove() {
     reshape(road, road.points.filter((_, i) => i !== index));
     return;
   }
+  if (building.value) return edit(removeBuilding(track.value, building.value, placeOnMap.value));
   const group = others.value;
   pick(null);
   if (group.length || sel.type === 'object') edit(removeItems(track.value, movable([sel, ...group])));
@@ -808,6 +814,7 @@ function reshape(road: RoadPiece, points: RoadPoint[]) {
 /** The height an aircraft starts at on this slot. */
 const startHeight = (s: StartSlot) => (viewport?.surfaceAt(s.position[0], s.position[2]) ?? 0) + (s.agl ?? 0);
 function focusSelection() {
+  if (building.value) return lookAt([building.value.x, roofOf(building.value), building.value.z]);
   const pose = gate.value ?? object.value ?? slot.value ?? roadPoint.value?.point;
   if (!pose || !viewport) return;
   const [x, , z] = pose.position;
@@ -939,10 +946,11 @@ const visibleObjects = computed(() => track.value.scenery?.objects.filter(o => p
 const sceneryCount = (detail: 'high' | 'low') => (visibleObjects.value ?? []).reduce((n, o) => { const m = findModel(o.kind); return m ? n + countOf(m, detail) : n; }, 0).toLocaleString();
 const placeable = MODELS.filter(model => model.placing);
 const objectKind = ref(placeable[0]?.id);
-/** The catalogue is open: for the next object, or to swap the picked one's model. */
-const browsing = ref<'place' | 'swap' | null>(null);
+/** The catalogue is open: for the next object, to swap the picked one's model, or for one in place of a building. */
+const browsing = ref<'place' | 'swap' | 'replace' | null>(null);
 function onBrowsed(id: string) {
   if (browsing.value === 'place') objectKind.value = id;
+  else if (browsing.value === 'replace') replaceBuilding(id);
   else if (id !== object.value?.kind) setObject({ kind: id, scale: undefined, bend: undefined });
   browsing.value = null;
 }
@@ -950,6 +958,31 @@ function placeObject() {
   if (!viewport || !objectKind.value || !working.value.token) return;
   const res = addObject(track.value, objectKind.value, viewport.target(), viewport.facing());
   finishObject(res, placeOnMap.value);
+}
+// ---- The map's own buildings (buildings.ts) ----
+
+const lookAt = (at: Vec3) => viewport?.focus(at, 40);
+/** Puts a model where the picked building stands, in one step to undo. */
+function replaceBuilding(kind: string) {
+  const b = building.value;
+  if (!b || !viewport) return;
+  const cleared = removeBuilding(track.value, b, placeOnMap.value);
+  finishObject(addObject(cleared, kind, [b.x, viewport.groundAt(b.x, b.z), b.z], b.heading ?? 0), placeOnMap.value);
+}
+const removedBuildings = computed(() => {
+  const removed = track.value.scenery?.removed ?? [];
+  const lost = new Set(map ? withNoBuilding(map.structures, removed).map((b) => b.id) : []);
+  return removed.filter((b) => permanent(b.id) === placeOnMap.value).map((b) => ({ ...b, lost: lost.has(b.id) }));
+});
+/** Puts it back, and picks it. */
+function bringBack(id: string) {
+  const b = track.value.scenery?.removed?.find((x) => x.id === id);
+  if (!b || !map) return;
+  edit(restoreBuilding(track.value, id));
+  const index = buildingAt(map.structures, b.position[0], b.position[2]);
+  if (index === undefined || !standing(map.structures, track.value, String(index))) return;
+  pick({ type: 'building', id: String(index) });
+  focusSelection();
 }
 function setObject(patch: Partial<Omit<MapObject, 'id'>>) {
   if (object.value) edit(updateObject(track.value, object.value.id, patch));
@@ -1327,6 +1360,15 @@ onBeforeUnmount(() => {
             <button class="link" :title="tb.props.pick" @click="pick({ type: 'object', id: obj.id }, $event.shiftKey); if (!$event.shiftKey) focusSelection()">{{ localId(obj.id) }} · {{ modelName(obj.kind) }}</button>
           </li>
         </ul>
+        <template v-if="removedBuildings.length">
+          <h3 :title="tb.building.removedTip">{{ tb.building.removed }}</h3>
+          <ul class="steps">
+            <li v-for="b in removedBuildings" :key="b.id">
+              <button class="link" :title="b.lost ? tb.building.lostTip : tb.building.look" @click="lookAt(b.position)">{{ tb.building.kinds[b.kind] }} · {{ localId(b.id) }}<i v-if="b.lost"> · {{ tb.building.lost }}</i></button>
+              <button :title="tb.building.restoreTip" @click="bringBack(b.id)">{{ tb.building.restore }}</button>
+            </li>
+          </ul>
+        </template>
       </section>
       <section v-if="!mapOnly">
         <h2>{{ tb.settings }}</h2>
@@ -1558,6 +1600,22 @@ onBeforeUnmount(() => {
           <button class="danger" :title="tb.props.removeTip" @click="remove">{{ tb.remove }}</button>
         </div>
       </section>
+      <section v-else-if="building && isBuildingKind(building.kind)">
+        <h2>{{ tb.building.kinds[building.kind] }}</h2>
+        <p class="hint">{{ tb.building.hint }}</p>
+        <p class="hint">{{ tb.building.size(round(building.width, 1), round(building.length, 1), round(roofOf(building) - (building.ground ?? 0), 1)) }}</p>
+        <label :title="tb.building.scope">{{ tb.building.where }}
+          <select :value="placeOnMap ? 'map' : 'race'" :disabled="mapOnly" :title="tb.building.scope" @change="rememberScope(selectValue($event) === 'map')">
+            <option value="race" :title="tb.props.raceTip">{{ tb.props.race }}</option>
+            <option value="map" :title="tb.props.mapTip">{{ tb.props.map }}</option>
+          </select>
+        </label>
+        <div class="buttons">
+          <button :title="tb.building.replaceTip" @click="browsing = 'replace'">{{ tb.building.replace }}</button>
+          <button :title="tb.tips.focus" @click="focusSelection">{{ tb.focus }} (F)</button>
+          <button class="danger" :title="tb.building.removeTip" @click="remove">{{ tb.remove }}</button>
+        </div>
+      </section>
       <p v-else-if="roadPoint" class="hint">{{ tb.roads.picked(localId(roadPoint.road.id), roadPoint.index + 1) }}</p>
       <p v-else class="hint">{{ tb.nothingPicked }}</p>
 
@@ -1573,7 +1631,7 @@ onBeforeUnmount(() => {
         </ul>
       </section>
     </aside>
-    <ModelCatalogue v-if="browsing" :models="placeable" :current="browsing === 'swap' ? object?.kind : objectKind" :title="browsing === 'swap' ? t.catalogue.swapTitle : t.catalogue.placeTitle" @pick="onBrowsed" @close="browsing = null" />
+    <ModelCatalogue v-if="browsing" :models="placeable" :current="browsing === 'swap' ? object?.kind : browsing === 'place' ? objectKind : undefined" :title="browsing === 'swap' ? t.catalogue.swapTitle : browsing === 'replace' ? t.catalogue.replaceTitle : t.catalogue.placeTitle" @pick="onBrowsed" @close="browsing = null" />
   </div>
 </template>
 

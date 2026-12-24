@@ -17,7 +17,10 @@ export const en = {
       fresh: 'New: the game does not have this race yet.', rules: 'Start slots, gate order or settings changed.', same: 'Same as the released version.',
       changes: {
         gates: (n: Count) => counted(n, 'gate', 'gates'), objects: (n: Count) => counted(n, 'object', 'objects'), roads: (n: Count) => counted(n, 'road', 'roads'),
+        // What is counted is the removal: one added takes a building away.
+        removed: (n: Count) => [n.added + n.changed && `${n.added + n.changed} of the map's buildings removed`, n.removed && `${n.removed} put back`].filter(Boolean).join(', ') + '.',
       },
+      lost: (n: number) => `${n === 1 ? '1 removed building is' : `${n} removed buildings are`} not in the place any more, so there is nothing to remove. See Removed buildings.`,
       toRace: (names: string) => `Go together, moved from the map to this race: ${names}.`,
       toMap: (names: string) => `Go together, moved from this race to the map: ${names}.`,
       stops: {
@@ -102,6 +105,17 @@ export const en = {
       move: 'Move here', moveTip: 'Move it to the ground where the camera looks, facing along the view',
       duplicateTip: 'A copy beside it (Ctrl+D)', removeTip: 'Take it out (Delete). Undo brings it back.',
     },
+    building: {
+      kinds: { house: 'House', hangar: 'Hangar', building: 'Building' },
+      hint: 'It came with the map. It cannot be moved, but a model can take its place.',
+      size: (w: number, l: number, h: number) => `${w} × ${l} m, ${h} m high`,
+      where: 'Change it in', scope: 'Where Replace and Remove count: always on this map, or only in this race',
+      replace: 'Replace with a model…', replaceTip: 'Takes it away and puts a model in the same place, facing the same way. One step to undo.',
+      removeTip: 'Take it away (Delete): not seen and not solid. Undo or Put back returns it.',
+      removed: 'Removed buildings', removedTip: 'Buildings of the map that were taken away or replaced, on the layer chosen above',
+      look: 'Look at where it stood', restore: 'Put back', restoreTip: 'The building returns. A model in its place stays until you remove it.',
+      lost: 'not there now', lostTip: 'The place was built again and has no building here, so this removes nothing. Put back takes it off the list.',
+    },
     along: {
       bend: 'Bend (°)', bendTip: 'Curves it to go round a corner: how much it turns from its back to its front, to the right (or left, below 0). Its length stays, and its solid parts bend with it.',
       radius: (m: number) => `Radius ${m} m`,
@@ -159,6 +173,7 @@ export const en = {
       added: 'added', removed: 'removed', missing: 'not there', there: 'there', same: 'as before', on: 'On', off: 'Off', none: 'None',
       steps: (n: number) => `${n} ${n === 1 ? 'gate' : 'gates'} in order`,
       changed: { moved: (m: string) => `moved ${m} m`, turned: 'turned', size: 'other size', kind: 'other model', path: 'other path', other: 'changed' },
+      takenAway: 'removed from the map', standing: 'stays on the map',
       showTip: 'Leave the comparison to look at it. Your choices so far are kept.',
       apply: 'Save merged draft', after: 'Saves a draft with both together. The game stays as it is, and Undo cannot go back past this.',
       waiting: 'Choose a version for everything different in both.', laterTip: 'Close and compare later. It cannot be released until then.',
@@ -237,7 +252,7 @@ export const en = {
     gate: (id: string) => `Gate ${id}`,
     object: (id: string) => `Object ${id}`,
     slot: (id: string) => `Start slot ${id}`,
-    nothingPicked: 'Click a gate, a start slot or an object to change it, or add one. Shift+click picks several.',
+    nothingPicked: 'Click a gate, a start slot, an object or a building to change it, or add one. Shift+click picks several.',
     pickedMore: (n: number) => (n === 1 ? 'And 1 more picked: it moves and turns with this one.' : `And ${n} more picked: they move and turn with this one.`),
     removePicked: (n: number) => `Delete all ${n}`,
     fields: {
@@ -293,7 +308,7 @@ export const en = {
       track: 'Open another race, or a map\'s scenery alone. Unsaved changes to this one stay in this browser and are offered when you open it again',
       undo: 'Undo the last change (Ctrl+Z)',
       redo: 'Redo what was undone (Ctrl+Y)',
-      select: 'Click a gate, start slot or object to pick it, with nothing in the way (E)',
+      select: 'Click a gate, start slot, object or building to pick it, with nothing in the way (E)',
       required: 'Off: only a waypoint, unseen in a race. The race line goes through it, and once flown through, a crash puts the aircraft back there, facing the way it does. On: it counts as a gate.',
       onlyWaypoint: 'It need not be flown: it guides the race line and the restart after a crash',
       move: 'Drag the arrows on the picked item to move it (W). Hold Ctrl and drag the arrows or the item left and right to turn it, in 15° steps (with Shift, freely)',
@@ -365,11 +380,11 @@ export const en = {
       issue: 'Click to pick it and look at it',
       unsaved: 'Save a draft to keep these changes in the editor.',
     },
-    help: 'Drag to look around, right-drag or Shift-drag to move, wheel to zoom. Click a gate, start slot or object to pick it, Shift+click to pick several. Keys: Ctrl+A every gate, E select, W move, R turn, F look at it, Ctrl+D duplicate, Delete, Ctrl+Z undo, Ctrl+Y redo, Ctrl+S save.',
+    help: 'Drag to look around, right-drag or Shift-drag to move, wheel to zoom. Click a gate, start slot, object or building to pick it, Shift+click to pick several. Keys: Ctrl+A every gate, E select, W move, R turn, F look at it, Ctrl+D duplicate, Delete, Ctrl+Z undo, Ctrl+Y redo, Ctrl+S save.',
   },
   catalogue: {
     open: 'Models', openTip: 'Search every model by name or category, with pictures',
-    addTitle: 'Add a copy of a model', placeTitle: 'Model to place', swapTitle: 'Swap it for',
+    addTitle: 'Add a copy of a model', placeTitle: 'Model to place', swapTitle: 'Swap it for', replaceTitle: 'Replace the building with',
     search: 'Search: chair, bridge, kart…', searchTip: 'Words of the name, in any order. Enter picks the first; the down arrow goes to the pictures',
     found: (n: number) => (n === 1 ? '1 model' : `${n} models`), none: 'No model has all those words. Try fewer, or another category.',
     all: 'All', allTip: 'Every category', category: 'Category', categoryTip: 'Only these; again for all', closeTip: 'Close (Esc)',

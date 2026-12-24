@@ -7,7 +7,7 @@ import type { RaceTrack } from '@f-light/core/race/track';
 import { sceneryJson } from './release.ts';
 
 export type Side = 'mine' | 'theirs';
-export type What = 'gate' | 'slot' | 'object' | 'road' | 'field';
+export type What = 'gate' | 'slot' | 'object' | 'road' | 'building' | 'field';
 export const FIELDS = [
   'sequence', 'layout', 'format', 'laps', 'start', 'missedGate', 'penaltySeconds', 'crash', 'solidGates', 'guide', 'suggested',
 ] as const;
@@ -63,10 +63,11 @@ export function compareScenery(was: MapObjects | null | undefined, mine: MapObje
   const [a, b, c] = [was, mine, theirs].map((layer) => (layer ? plainScenery(layer) : undefined));
   // null: not known. A race with no scenery had none.
   const known = was !== null;
-  const taken = new Set([b, c].flatMap((l) => [...(l?.objects ?? []), ...(l?.roads ?? [])]).map((o) => o.id));
+  const taken = new Set([b, c].flatMap((l) => [...(l?.objects ?? []), ...(l?.roads ?? []), ...(l?.removed ?? [])]).map((o) => o.id));
   return [
     ...items('object', known ? a?.objects ?? [] : undefined, b?.objects, c?.objects, taken),
     ...items('road', known ? a?.roads ?? [] : undefined, b?.roads, c?.roads, taken),
+    ...items('building', known ? a?.removed ?? [] : undefined, b?.removed, c?.removed, taken),
   ];
 }
 export function compareRace(was: RaceTrack | null, mine: RaceTrack, theirs: RaceTrack): Difference[] {
@@ -91,7 +92,12 @@ function join<T extends Item>(what: What, theirs: readonly T[] = [], differences
   return [...kept, ...[...picked.values()].filter((o) => o !== undefined)];
 }
 export function mergeScenery(theirs: MapObjects, differences: readonly Difference[], choices: Choices): MapObjects {
-  return { ...theirs, objects: join('object', theirs.objects, differences, choices), roads: join('road', theirs.roads, differences, choices) };
+  const { removed: _, ...rest } = theirs;
+  const removed = join('building', theirs.removed, differences, choices);
+  return {
+    ...rest, objects: join('object', theirs.objects, differences, choices), roads: join('road', theirs.roads, differences, choices),
+    ...(removed.length ? { removed } : {}),
+  };
 }
 export function mergeRace(mine: RaceTrack, theirs: RaceTrack, differences: readonly Difference[], choices: Choices): RaceTrack {
   const race = plainRace(theirs);
@@ -100,7 +106,7 @@ export function mergeRace(mine: RaceTrack, theirs: RaceTrack, differences: reado
   const ids = new Set(gates.map((g) => g.id));
   const merged = { ...race, ...Object.fromEntries(fields), id: mine.id, gates, slots: join('slot', race.slots, differences, choices) } as RaceTrack;
   const scenery = mergeScenery(race.scenery ?? { map: race.map, version: mine.scenery?.version ?? 1, objects: [], roads: [] }, differences, choices);
-  if (scenery.objects.length || scenery.roads.length) merged.scenery = scenery;
+  if (scenery.objects.length || scenery.roads.length || scenery.removed) merged.scenery = scenery;
   else delete merged.scenery;
   // The order can come from one side and a gate's removal from the other.
   return { ...merged, sequence: merged.sequence.filter((s) => ids.has(s.gate)) };

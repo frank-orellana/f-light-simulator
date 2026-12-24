@@ -1,3 +1,4 @@
+import { setScenery } from '@f-light/core/editor/edits';
 import { findProp, parseMapObjects, OBJECTS_VERSION, type RoadPiece, type RoadPoint } from '@f-light/core/props';
 import type { Vec3 } from '@f-light/core/math';
 import type { RaceTrack } from '@f-light/core/race/track';
@@ -63,12 +64,7 @@ export function slide(from: Vec3, x: number, z: number, groundAt: GroundAt): Vec
 function checked(track: RaceTrack, road: RoadPiece): RoadPiece {
   return parseMapObjects({ version: OBJECTS_VERSION, map: track.map, objects: [], roads: [road] }).roads[0];
 }
-function setRoads(track: RaceTrack, roads: RoadPiece[]): RaceTrack {
-  const objects = track.scenery?.objects ?? [];
-  if (objects.length || roads.length) return { ...track, scenery: { version: OBJECTS_VERSION, map: track.map, objects, roads } };
-  const { scenery: _, ...rest } = track;
-  return rest;
-}
+const setRoads = (track: RaceTrack, roads: RoadPiece[]) => setScenery(track, { roads });
 
 /** Changes a road, of the map or of the race; throws when its shape would be broken. */
 export function editRoad(track: RaceTrack, road: RoadPiece, change: Partial<Pick<RoadPiece, 'points' | 'closed'>>) {
