@@ -8,9 +8,6 @@ turns your note into a to-do, takes the line out, and records it in the done fil
 here with what to do, what to look for, and a link to the details. Keep the details in the area file.
 
 ## First: about ten minutes at the PC
-- [ ] **The Pocket's pitch in Firefox, over USB.** Its layout there does not turn pitch, and Chrome's does. Open the
-      controllers app in Firefox, press **Record**, do the four sticks, **Save as tested**.
-      Then **Ship these changes** again: what you shipped on 2026-12-24 has Firefox's as it was. [Steps](to-test/controllers.md), part 1.
 - [ ] **Your Xbox layout is now everyone's.** Since you shipped it, every gamepad in the standard layout starts with
       your buttons (flight mode on A, flaps on the bumpers, Y the parking brake). Say if you want it for your pad only.
 
