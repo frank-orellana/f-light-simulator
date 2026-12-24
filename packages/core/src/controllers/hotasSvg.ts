@@ -105,14 +105,15 @@ export function hotasSvg<T extends PadInput>(
   };
   const hat = liveOf('hat');
   const hatAt = typeof hat === 'object' ? hat : { x: 0, y: 0 };
+  const hatPushed = !!(hatAt.x || hatAt.y);
   /**
-   * A part's shape, clickable; faded when the controller has no input for it. on: lit whatever
-   * else is (a hat's way, a rocker's side). frame: a big part (the lever, the stick) keeps its
+   * A part's shape, clickable; faded when the controller has no input for it. on: one way of
+   * a part (a hat's arm, a rocker's side), lit by itself, not with the rest of the part. frame: a big part (the lever, the stick) keeps its
    * fill when lit, and only its edge glows.
    */
   const part = (p: HotasPart, shape: string, fill: string = C.part, how: { on?: boolean; frame?: boolean } = {}) => {
     const list = of(p);
-    const on = lit(p) || !!how.on, sel = picked(p);
+    const on = how.on ?? lit(p), sel = picked(p);
     const filled = (on || sel) && !how.frame ? litColour : fill;
     const edge = sel ? '#fff' : on ? opts.lit ?? C.litEdge : how.frame ? C.shellEdge : C.partEdge;
     return `<g${click(list[0]?.id)}${list.length ? '' : ' opacity=".4"'}>${tip(list)}`
@@ -127,8 +128,8 @@ export function hotasSvg<T extends PadInput>(
   const base = (d: string) => plain(path(d), C.base, C.baseEdge, 2);
   const shell = (d: string) => plain(path(d), C.shell, C.shellEdge, 2);
   /** Words on a part; dark when the part is lit. */
-  const word = (p: HotasPart, x: number, y: number, text: string, colour: string = C.mark, size = 10.5) =>
-    `<text x="${x}" y="${y}" text-anchor="middle" dominant-baseline="central" font-size="${size}" font-weight="800" fill="${lit(p) || picked(p) ? C.detail : colour}" pointer-events="none">${esc(text)}</text>`;
+  const word = (p: HotasPart, x: number, y: number, text: string, colour: string = C.mark, size = 10.5, on = lit(p)) =>
+    `<text x="${x}" y="${y}" text-anchor="middle" dominant-baseline="central" font-size="${size}" font-weight="800" fill="${on || picked(p) ? C.detail : colour}" pointer-events="none">${esc(text)}</text>`;
   /** The arc of an axis with its two arrowheads: bright while that axis is lit. */
   const guide = (p: HotasPart, d: string, heads: string[]) => {
     const colour = lit(p) || picked(p) ? litColour : C.guide;
@@ -147,9 +148,10 @@ export function hotasSvg<T extends PadInput>(
       + arm(hatAt.y > 0, `M ${cx - 5} ${cy + 5} L ${cx} ${cy + 15} L ${cx + 5} ${cy + 5} Z`)
       + arm(hatAt.x < 0, `M ${cx - 5} ${cy - 5} L ${cx - 15} ${cy} L ${cx - 5} ${cy + 5} Z`)
       + arm(hatAt.x > 0, `M ${cx + 5} ${cy - 5} L ${cx + 15} ${cy} L ${cx + 5} ${cy + 5} Z`)
-      + part('hat', circle(cx, cy, 6));
+      + part('hat', circle(cx, cy, 6), C.part, { on: lit('hat') && !hatPushed });
   };
-  const rocker = value('rocker');
+  /** Pushed to a side, only that side is lit; in the middle (its row pointed at), both. */
+  const rocker = value('rocker'), rocked = Math.abs(rocker) > 0.25;
 
   const views: Record<HotasView, string> = {
     throttleThumb: [
@@ -189,8 +191,8 @@ export function hotasSvg<T extends PadInput>(
       shell('M -94 -54 C -94 -78, -68 -90, 0 -90 C 68 -90, 94 -78, 94 -54 L 84 18 C 80 38, 62 46, 0 46 C -62 46, -80 38, -84 18 Z'),
       detail(rect(-28, -56, 112, 32, 10)),
       // Seen from the front, the rocker's right side is on the left.
-      part('rocker', path('M -24 -52 H 26 V -28 H -24 Z'), C.part, { on: rocker > 0.25 }) + word('rocker', 1, -40, 'R ›'),
-      part('rocker', path('M 30 -52 H 80 V -28 H 30 Z'), C.part, { on: rocker < -0.25 }) + word('rocker', 55, -40, '‹ L'),
+      part('rocker', path('M -24 -52 H 26 V -28 H -24 Z'), C.part, { on: rocked ? rocker > 0 : lit('rocker') }) + word('rocker', 1, -40, 'R ›', C.mark, 10.5, rocked ? rocker > 0 : lit('rocker')),
+      part('rocker', path('M 30 -52 H 80 V -28 H 30 Z'), C.part, { on: rocked ? rocker < 0 : lit('rocker') }) + word('rocker', 55, -40, '‹ L', C.mark, 10.5, rocked ? rocker < 0 : lit('rocker')),
       part('b3', rect(-74, -56, 36, 22, 7)) + word('b3', -56, -45, 'B3'),
       part('b4', rect(-74, -26, 36, 22, 7)) + word('b4', -56, -15, 'B4'),
     ].join(''),
@@ -204,8 +206,8 @@ export function hotasSvg<T extends PadInput>(
         part('b1', rect(-52, -76, 18, 16, 5)) + word('b1', -43, -68, 'B1', C.mark, 9),
         part('pitch', path('M 26 52 C 26 16, 24 -18, 36 -56 C 42 -78, 28 -96, -4 -96 C -34 -96, -48 -78, -44 -54 C -38 -24, -34 12, -32 52 Z'), C.shell, { frame: true }),
         detail(path('M 26 24 L 52 38 C 56 44, 50 52, 38 52 L 26 52 Z')),
-        part('hat', rect(-8, -108, 16, 12, 3), C.part, { on: !!(hatAt.x || hatAt.y) }),
-        part('hat', '<ellipse cx="0" cy="-108" rx="17" ry="4.5"/>', C.part, { on: !!(hatAt.x || hatAt.y) }),
+        part('hat', rect(-8, -108, 16, 12, 3), C.part, { on: hatPushed || lit('hat') }),
+        part('hat', '<ellipse cx="0" cy="-108" rx="17" ry="4.5"/>', C.part, { on: hatPushed || lit('hat') }),
         button('b2', 20, -68, 10, 'B2'),
       ].join('')),
     ].join(''),
