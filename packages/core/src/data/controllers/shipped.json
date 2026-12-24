@@ -257,7 +257,7 @@
     }
    ],
    "editedBy": "owner",
-   "updatedAt": 1798144861129,
+   "updatedAt": 1798148697815,
    "actions": []
   },
   {
@@ -385,16 +385,15 @@
     }
    ],
    "editedBy": "owner",
-   "updatedAt": 1797304424474,
+   "updatedAt": 1798148685365,
    "actions": [
     {
-     "name": "flaps",
-     "status": "looked_up",
+     "name": "view",
+     "status": "guessed",
      "sources": [
       {
-       "kind": "doc",
-       "at": "2026-12-14",
-       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+       "kind": "owner",
+       "at": "2026-12-24"
       }
      ]
     }
@@ -424,33 +423,25 @@
     }
    ],
    "editedBy": "owner",
-   "updatedAt": 1797304496538,
+   "updatedAt": 1798148652328,
    "actions": [
     {
      "name": "turtle",
-     "status": "looked_up",
+     "status": "guessed",
      "sources": [
       {
-       "kind": "web",
-       "url": "https://oscarliang.com/radiomaster-pocket",
-       "at": "2026-12-14",
-       "title": "Oscar Liang: RadioMaster Pocket review"
-      },
-      {
-       "kind": "doc",
-       "at": "2026-12-14",
-       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+       "kind": "owner",
+       "at": "2026-12-24"
       }
      ]
     },
     {
-     "name": "throttleHold",
-     "status": "looked_up",
+     "name": "flaps",
+     "status": "guessed",
      "sources": [
       {
-       "kind": "doc",
-       "at": "2026-12-14",
-       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+       "kind": "owner",
+       "at": "2026-12-24"
       }
      ]
     }
@@ -2835,223 +2826,130 @@
    ]
   },
   {
-   "id": "radiomaster-pocket/usb/chromium-windows-electron",
-   "connectionId": "radiomaster-pocket/usb",
+   "id": "radiomaster-pocket/bluetooth/elrs-ble",
+   "connectionId": "radiomaster-pocket/bluetooth",
    "match": {
-    "key": "1209:4f54",
-    "ids": [
-     "Radiomaster Pocket Joystick (Vendor: 1209 Product: 4f54)"
-    ],
-    "standard": false,
+    "key": "e502:bbab",
     "axes": 8,
-    "buttons": 24,
-    "browser": "chromium",
-    "os": "windows",
-    "platform": "electron"
+    "buttons": 8
+   },
+   "notes": "ExpressLRS's BLE joystick (\"ELRS Joystick\"): CH1-CH8 as 8 axes in the HID order X=CH1, Y=CH2, Z=CH5, Rx=CH6, Ry=CH3, Rz=CH4, sliders CH7 and CH8; CH9-CH16 as buttons 1-8, pressed at 2000 or more. It sets no USB ids, so the library default e502:bbab applies. The sticks assume an AETR model (Chromium puts an axis at its HID usage minus 0x30); what CH5-CH8 carry depends on the model's mixer. To confirm on a real device.",
+   "status": "shipped",
+   "sources": [
+    {
+     "kind": "web",
+     "url": "https://oscarliang.com/expresslrs-bluetooth-joystick/",
+     "at": "2026-12-14",
+     "title": "Oscar Liang: ExpressLRS Bluetooth joystick"
+    },
+    {
+     "kind": "web",
+     "url": "https://github.com/ExpressLRS/ExpressLRS/blob/master/src/lib/BLE/devBLE.cpp",
+     "at": "2026-12-16",
+     "title": "ExpressLRS: BLE joystick (devBLE.cpp)"
+    },
+    {
+     "kind": "web",
+     "url": "https://github.com/lemmingDev/ESP32-BLE-Gamepad/blob/master/BleGamepadConfiguration.cpp",
+     "at": "2026-12-16",
+     "title": "ESP32-BLE-Gamepad: default configuration (vid e502, pid bbab)"
+    }
+   ],
+   "editedBy": "owner",
+   "updatedAt": 1798149278595,
+   "channels": [
+    {
+     "input": "radiomaster-pocket/right-x",
+     "channel": 0,
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://github.com/ExpressLRS/ExpressLRS/blob/master/src/lib/BLE/devBLE.cpp",
+       "at": "2026-12-16",
+       "title": "ExpressLRS: BLE joystick (devBLE.cpp)"
+      }
+     ]
+    },
+    {
+     "input": "radiomaster-pocket/right-y",
+     "channel": 1,
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://github.com/ExpressLRS/ExpressLRS/blob/master/src/lib/BLE/devBLE.cpp",
+       "at": "2026-12-16",
+       "title": "ExpressLRS: BLE joystick (devBLE.cpp)"
+      }
+     ]
+    },
+    {
+     "input": "radiomaster-pocket/left-y",
+     "channel": 4,
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://github.com/ExpressLRS/ExpressLRS/blob/master/src/lib/BLE/devBLE.cpp",
+       "at": "2026-12-16",
+       "title": "ExpressLRS: BLE joystick (devBLE.cpp)"
+      }
+     ]
+    },
+    {
+     "input": "radiomaster-pocket/left-x",
+     "channel": 5,
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "web",
+       "url": "https://github.com/ExpressLRS/ExpressLRS/blob/master/src/lib/BLE/devBLE.cpp",
+       "at": "2026-12-16",
+       "title": "ExpressLRS: BLE joystick (devBLE.cpp)"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "radiomaster-pocket/bluetooth/gecko-android-web",
+   "connectionId": "radiomaster-pocket/bluetooth",
+   "match": {
+    "key": "ExpressLRS Joystick",
+    "ids": [
+     "ExpressLRS Joystick"
+    ],
+    "standard": true,
+    "axes": 4,
+    "buttons": 17,
+    "browser": "gecko",
+    "os": "android",
+    "platform": "web"
    },
    "status": "shipped",
    "sources": [
     {
      "kind": "app",
-     "at": "2026-12-23",
-     "note": "connected: Radiomaster Pocket Joystick (Vendor: 1209 Product: 4f54)"
+     "at": "2026-12-15",
+     "note": "connected: ExpressLRS Joystick"
     },
     {
      "kind": "owner",
-     "at": "2026-12-23",
-     "note": "copied mappings from radiomaster-pocket/usb/classic-chromium-windows"
+     "at": "2026-12-15",
+     "note": "copied mappings from radiomaster-pocket-expresslrs-joystick-w7n102/bluetooth/gecko-linux-web"
     }
    ],
    "tested": {
     "by": "owner",
-    "browser": "electron 43",
-    "os": "windows",
-    "platform": "electron",
-    "at": "2026-12-23"
+    "browser": "firefox 162",
+    "os": "android",
+    "platform": "web",
+    "at": "2026-12-15"
    },
    "editedBy": "owner",
-   "updatedAt": 1798143766498,
+   "updatedAt": 1798149283018,
    "channels": [
-    {
-     "input": "radiomaster-pocket/sb",
-     "channel": 6,
-     "rest": 1,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-14",
-       "note": "moved it: Axis 7"
-      },
-      {
-       "kind": "owner",
-       "at": "2026-12-23",
-       "note": "copied mappings from radiomaster-pocket/usb/classic-chromium-windows"
-      },
-      {
-       "kind": "owner",
-       "at": "2026-12-23",
-       "note": "moved it: Axis 7"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "electron 43",
-      "os": "windows",
-      "platform": "electron",
-      "at": "2026-12-23"
-     }
-    },
-    {
-     "input": "radiomaster-pocket/sd",
-     "channel": 5,
-     "rest": -1,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-14",
-       "note": "moved it: Axis 6"
-      },
-      {
-       "kind": "owner",
-       "at": "2026-12-23",
-       "note": "copied mappings from radiomaster-pocket/usb/classic-chromium-windows"
-      },
-      {
-       "kind": "owner",
-       "at": "2026-12-23",
-       "note": "moved it: Axis 6"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "electron 43",
-      "os": "windows",
-      "platform": "electron",
-      "at": "2026-12-23"
-     }
-    },
-    {
-     "input": "radiomaster-pocket/se",
-     "channel": 8,
-     "rest": 0,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-14",
-       "note": "moved it: Button 1"
-      },
-      {
-       "kind": "owner",
-       "at": "2026-12-23",
-       "note": "copied mappings from radiomaster-pocket/usb/classic-chromium-windows"
-      },
-      {
-       "kind": "owner",
-       "at": "2026-12-23",
-       "note": "moved it: Button 1"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "electron 43",
-      "os": "windows",
-      "platform": "electron",
-      "at": "2026-12-23"
-     }
-    },
-    {
-     "input": "radiomaster-pocket/sc",
-     "channel": 7,
-     "rest": -1,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-14",
-       "note": "moved it: Axis 8"
-      },
-      {
-       "kind": "owner",
-       "at": "2026-12-23",
-       "note": "copied mappings from radiomaster-pocket/usb/classic-chromium-windows"
-      },
-      {
-       "kind": "owner",
-       "at": "2026-12-23",
-       "note": "moved it: Axis 8"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "electron 43",
-      "os": "windows",
-      "platform": "electron",
-      "at": "2026-12-23"
-     }
-    },
-    {
-     "input": "radiomaster-pocket/sa",
-     "channel": 4,
-     "rest": 1,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-14",
-       "note": "moved it: Axis 5"
-      },
-      {
-       "kind": "owner",
-       "at": "2026-12-23",
-       "note": "copied mappings from radiomaster-pocket/usb/classic-chromium-windows"
-      },
-      {
-       "kind": "owner",
-       "at": "2026-12-23",
-       "note": "moved it: Axis 5"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "electron 43",
-      "os": "windows",
-      "platform": "electron",
-      "at": "2026-12-23"
-     }
-    },
-    {
-     "input": "radiomaster-pocket/left-x",
-     "channel": 3,
-     "rest": 0,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-15",
-       "note": "moved it: Axis 4"
-      },
-      {
-       "kind": "owner",
-       "at": "2026-12-23",
-       "note": "copied mappings from radiomaster-pocket/usb/classic-chromium-windows"
-      },
-      {
-       "kind": "owner",
-       "at": "2026-12-23",
-       "note": "moved it: Axis 4"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "electron 43",
-      "os": "windows",
-      "platform": "electron",
-      "at": "2026-12-23"
-     }
-    },
     {
      "input": "radiomaster-pocket/right-x",
      "channel": 0,
@@ -3062,29 +2960,99 @@
        "kind": "owner",
        "at": "2026-12-15",
        "note": "moved it: Axis 1"
-      },
-      {
-       "kind": "owner",
-       "at": "2026-12-23",
-       "note": "copied mappings from radiomaster-pocket/usb/classic-chromium-windows"
-      },
-      {
-       "kind": "owner",
-       "at": "2026-12-23",
-       "note": "moved it: Axis 1"
       }
      ],
      "tested": {
       "by": "owner",
-      "browser": "electron 43",
-      "os": "windows",
-      "platform": "electron",
-      "at": "2026-12-23"
+      "browser": "firefox 162",
+      "os": "android",
+      "platform": "web",
+      "at": "2026-12-15"
+     }
+    },
+    {
+     "input": "radiomaster-pocket/right-y",
+     "channel": 1,
+     "rest": 0,
+     "status": "tested",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-15",
+       "note": "moved it: Axis 2"
+      }
+     ],
+     "tested": {
+      "by": "owner",
+      "browser": "firefox 162",
+      "os": "android",
+      "platform": "web",
+      "at": "2026-12-15"
+     }
+    },
+    {
+     "input": "radiomaster-pocket/sa",
+     "channel": 2,
+     "rest": -0.999,
+     "status": "tested",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-15",
+       "note": "moved it: Axis 3"
+      }
+     ],
+     "tested": {
+      "by": "owner",
+      "browser": "firefox 162",
+      "os": "android",
+      "platform": "web",
+      "at": "2026-12-15"
+     }
+    },
+    {
+     "input": "radiomaster-pocket/sd",
+     "channel": 3,
+     "rest": -0.999,
+     "status": "tested",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-15",
+       "note": "moved it: Axis 4"
+      }
+     ],
+     "tested": {
+      "by": "owner",
+      "browser": "firefox 162",
+      "os": "android",
+      "platform": "web",
+      "at": "2026-12-15"
+     }
+    },
+    {
+     "input": "radiomaster-pocket/se",
+     "channel": 4,
+     "rest": 0,
+     "status": "tested",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-15",
+       "note": "moved it: Button 1"
+      }
+     ],
+     "tested": {
+      "by": "owner",
+      "browser": "firefox 162",
+      "os": "android",
+      "platform": "web",
+      "at": "2026-12-15"
      }
     },
     {
      "input": "radiomaster-pocket/s1",
-     "channel": 9,
+     "channel": 5,
      "rest": 0,
      "status": "tested",
      "sources": [
@@ -3092,75 +3060,14 @@
        "kind": "owner",
        "at": "2026-12-15",
        "note": "moved it: Button 2"
-      },
-      {
-       "kind": "owner",
-       "at": "2026-12-23",
-       "note": "copied mappings from radiomaster-pocket/usb/classic-chromium-windows"
-      },
-      {
-       "kind": "owner",
-       "at": "2026-12-23",
-       "note": "moved it: Button 2"
       }
      ],
      "tested": {
       "by": "owner",
-      "browser": "electron 43",
-      "os": "windows",
-      "platform": "electron",
-      "at": "2026-12-23"
-     }
-    },
-    {
-     "input": "radiomaster-pocket/left-y",
-     "channel": 2,
-     "rest": -0.375,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-23",
-       "note": "picked by hand: Axis 3"
-      },
-      {
-       "kind": "owner",
-       "at": "2026-12-23",
-       "note": "moved it: Axis 3"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "electron 43",
-      "os": "windows",
-      "platform": "electron",
-      "at": "2026-12-23"
-     }
-    },
-    {
-     "input": "radiomaster-pocket/right-y",
-     "channel": 1,
-     "sign": -1,
-     "rest": 0.004,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-24",
-       "note": "picked by hand: Axis 2"
-      },
-      {
-       "kind": "owner",
-       "at": "2026-12-24",
-       "note": "moved it: Axis 2"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "electron 43",
-      "os": "windows",
-      "platform": "electron",
-      "at": "2026-12-24"
+      "browser": "firefox 162",
+      "os": "android",
+      "platform": "web",
+      "at": "2026-12-15"
      }
     }
    ]
@@ -3213,7 +3120,7 @@
     "at": "2026-12-15"
    },
    "editedBy": "owner",
-   "updatedAt": 1798144972291,
+   "updatedAt": 1798148702015,
    "channels": [
     {
      "input": "radiomaster-pocket/left-x",
@@ -3531,28 +3438,13 @@
     {
      "input": "radiomaster-pocket/s1",
      "channel": 9,
-     "sign": -1,
-     "rest": 1,
-     "reads": {
-      "clockwise": 0,
-      "anticlockwise": 1
-     },
+     "rest": 0,
      "status": "tested",
      "sources": [
       {
        "kind": "owner",
-       "at": "2026-12-15",
+       "at": "2026-12-24",
        "note": "moved it: Button 2"
-      },
-      {
-       "kind": "owner",
-       "at": "2026-12-24",
-       "note": "recorded move by move"
-      },
-      {
-       "kind": "owner",
-       "at": "2026-12-24",
-       "note": "recorded move by move"
       }
      ],
      "tested": {
@@ -3571,14 +3463,13 @@
    "match": {
     "key": "1209:4f54",
     "ids": [
-     "1209-4f54-Radiomaster Pocket Joystick"
+     "1209-4f54-Radiomaster Pocket Joystick",
+     "Radiomaster Pocket Joystick (Vendor: 1209 Product: 4f54)"
     ],
     "standard": false,
     "axes": 8,
     "buttons": 24,
-    "browser": "gecko",
-    "os": "windows",
-    "platform": "web"
+    "os": "windows"
    },
    "status": "shipped",
    "sources": [
@@ -3591,223 +3482,333 @@
      "kind": "owner",
      "at": "2026-12-15",
      "note": "copied mappings from radiomaster-pocket/usb/classic-chromium-windows"
+    },
+    {
+     "kind": "owner",
+     "at": "2026-12-24",
+     "note": "copied mappings from radiomaster-pocket/usb/classic-chromium-windows"
+    },
+    {
+     "kind": "owner",
+     "at": "2026-12-24",
+     "note": "joined with radiomaster-pocket/usb/chromium-windows-electron"
     }
    ],
-   "tested": {
-    "by": "owner",
-    "browser": "firefox 162",
-    "os": "windows",
-    "platform": "web",
-    "at": "2026-12-15"
-   },
    "editedBy": "owner",
-   "updatedAt": 1798144303893,
+   "updatedAt": 1798149264212,
    "channels": [
-    {
-     "input": "radiomaster-pocket/right-x",
-     "channel": 0,
-     "rest": 0,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-15",
-       "note": "picked from the live channel: Axis 1"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "firefox 162",
-      "os": "windows",
-      "platform": "web",
-      "at": "2026-12-15"
-     }
-    },
     {
      "input": "radiomaster-pocket/left-x",
      "channel": 3,
      "rest": 0,
-     "status": "tested",
+     "reads": {
+      "right": 0.996,
+      "left": -1
+     },
+     "status": "guessed",
      "sources": [
       {
        "kind": "owner",
        "at": "2026-12-15",
        "note": "moved it: Axis 4"
+      },
+      {
+       "kind": "owner",
+       "at": "2026-12-24",
+       "note": "recorded move by move"
+      },
+      {
+       "kind": "owner",
+       "at": "2026-12-24",
+       "note": "recorded move by move"
+      },
+      {
+       "kind": "owner",
+       "at": "2026-12-24",
+       "note": "copied mappings from radiomaster-pocket/usb/classic-chromium-windows"
       }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "firefox 162",
-      "os": "windows",
-      "platform": "web",
-      "at": "2026-12-15"
-     }
+     ]
     },
     {
      "input": "radiomaster-pocket/left-y",
      "channel": 2,
      "rest": -1,
-     "status": "tested",
+     "reads": {
+      "forward": 0.993,
+      "back": -1
+     },
+     "status": "guessed",
      "sources": [
       {
        "kind": "owner",
-       "at": "2026-12-15",
+       "at": "2026-12-23",
        "note": "moved it: Axis 3"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "firefox 162",
-      "os": "windows",
-      "platform": "web",
-      "at": "2026-12-15"
-     }
-    },
-    {
-     "input": "radiomaster-pocket/sa",
-     "channel": 4,
-     "rest": 1,
-     "status": "tested",
-     "sources": [
+      },
       {
        "kind": "owner",
-       "at": "2026-12-15",
-       "note": "moved it: Axis 5"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "firefox 162",
-      "os": "windows",
-      "platform": "web",
-      "at": "2026-12-15"
-     }
-    },
-    {
-     "input": "radiomaster-pocket/sb",
-     "channel": 6,
-     "rest": 1,
-     "status": "tested",
-     "sources": [
+       "at": "2026-12-24",
+       "note": "recorded move by move"
+      },
       {
        "kind": "owner",
-       "at": "2026-12-15",
-       "note": "moved it: Axis 7"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "firefox 162",
-      "os": "windows",
-      "platform": "web",
-      "at": "2026-12-15"
-     }
-    },
-    {
-     "input": "radiomaster-pocket/sd",
-     "channel": 5,
-     "rest": -1,
-     "status": "tested",
-     "sources": [
+       "at": "2026-12-24",
+       "note": "recorded move by move"
+      },
       {
        "kind": "owner",
-       "at": "2026-12-15",
-       "note": "moved it: Axis 6"
+       "at": "2026-12-24",
+       "note": "copied mappings from radiomaster-pocket/usb/classic-chromium-windows"
       }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "firefox 162",
-      "os": "windows",
-      "platform": "web",
-      "at": "2026-12-15"
-     }
+     ]
     },
     {
-     "input": "radiomaster-pocket/sc",
-     "channel": 7,
-     "rest": 1,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-15",
-       "note": "moved it: Axis 8"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "firefox 162",
-      "os": "windows",
-      "platform": "web",
-      "at": "2026-12-15"
-     }
-    },
-    {
-     "input": "radiomaster-pocket/se",
-     "channel": 8,
+     "input": "radiomaster-pocket/right-x",
+     "channel": 0,
      "rest": 0,
-     "status": "tested",
+     "reads": {
+      "right": 1,
+      "left": -1
+     },
+     "status": "guessed",
      "sources": [
       {
        "kind": "owner",
        "at": "2026-12-15",
-       "note": "moved it: Button 1"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "firefox 162",
-      "os": "windows",
-      "platform": "web",
-      "at": "2026-12-15"
-     }
-    },
-    {
-     "input": "radiomaster-pocket/s1",
-     "channel": 9,
-     "rest": 1,
-     "status": "tested",
-     "sources": [
+       "note": "moved it: Axis 1"
+      },
       {
        "kind": "owner",
-       "at": "2026-12-15",
-       "note": "moved it: Button 2"
+       "at": "2026-12-24",
+       "note": "recorded move by move"
+      },
+      {
+       "kind": "owner",
+       "at": "2026-12-24",
+       "note": "recorded move by move"
+      },
+      {
+       "kind": "owner",
+       "at": "2026-12-24",
+       "note": "copied mappings from radiomaster-pocket/usb/classic-chromium-windows"
       }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "firefox 162",
-      "os": "windows",
-      "platform": "web",
-      "at": "2026-12-15"
-     }
+     ]
     },
     {
      "input": "radiomaster-pocket/right-y",
      "channel": 1,
      "sign": -1,
-     "rest": 0.005,
-     "status": "tested",
+     "rest": 0.006,
+     "reads": {
+      "forward": 1,
+      "back": -0.983
+     },
+     "status": "guessed",
      "sources": [
       {
        "kind": "owner",
-       "at": "2026-12-24",
+       "at": "2026-12-23",
        "note": "picked by hand: Axis 2"
       },
       {
        "kind": "owner",
-       "at": "2026-12-24",
+       "at": "2026-12-23",
        "note": "moved it: Axis 2"
+      },
+      {
+       "kind": "owner",
+       "at": "2026-12-24",
+       "note": "recorded move by move"
+      },
+      {
+       "kind": "owner",
+       "at": "2026-12-24",
+       "note": "recorded move by move"
+      },
+      {
+       "kind": "owner",
+       "at": "2026-12-24",
+       "note": "copied mappings from radiomaster-pocket/usb/classic-chromium-windows"
       }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "firefox 162",
-      "os": "windows",
-      "platform": "web",
-      "at": "2026-12-24"
-     }
+     ]
+    },
+    {
+     "input": "radiomaster-pocket/sa",
+     "channel": 4,
+     "rest": 1,
+     "reads": {
+      "down": -1,
+      "up": 1
+     },
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-14",
+       "note": "moved it: Axis 5"
+      },
+      {
+       "kind": "owner",
+       "at": "2026-12-24",
+       "note": "recorded move by move"
+      },
+      {
+       "kind": "owner",
+       "at": "2026-12-24",
+       "note": "recorded move by move"
+      },
+      {
+       "kind": "owner",
+       "at": "2026-12-24",
+       "note": "copied mappings from radiomaster-pocket/usb/classic-chromium-windows"
+      }
+     ]
+    },
+    {
+     "input": "radiomaster-pocket/sb",
+     "channel": 6,
+     "rest": -1,
+     "reads": {
+      "middle": 0,
+      "down": 1,
+      "up": -1
+     },
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-14",
+       "note": "moved it: Axis 7"
+      },
+      {
+       "kind": "owner",
+       "at": "2026-12-24",
+       "note": "recorded move by move"
+      },
+      {
+       "kind": "owner",
+       "at": "2026-12-24",
+       "note": "recorded move by move"
+      },
+      {
+       "kind": "owner",
+       "at": "2026-12-24",
+       "note": "copied mappings from radiomaster-pocket/usb/classic-chromium-windows"
+      }
+     ]
+    },
+    {
+     "input": "radiomaster-pocket/sc",
+     "channel": 7,
+     "rest": -1,
+     "reads": {
+      "middle": 0,
+      "down": 1,
+      "up": -1
+     },
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-14",
+       "note": "moved it: Axis 8"
+      },
+      {
+       "kind": "owner",
+       "at": "2026-12-24",
+       "note": "recorded move by move"
+      },
+      {
+       "kind": "owner",
+       "at": "2026-12-24",
+       "note": "recorded move by move"
+      },
+      {
+       "kind": "owner",
+       "at": "2026-12-24",
+       "note": "copied mappings from radiomaster-pocket/usb/classic-chromium-windows"
+      }
+     ]
+    },
+    {
+     "input": "radiomaster-pocket/sd",
+     "channel": 5,
+     "rest": -1,
+     "reads": {
+      "down": 1,
+      "up": -1
+     },
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-14",
+       "note": "moved it: Axis 6"
+      },
+      {
+       "kind": "owner",
+       "at": "2026-12-24",
+       "note": "recorded move by move"
+      },
+      {
+       "kind": "owner",
+       "at": "2026-12-24",
+       "note": "recorded move by move"
+      },
+      {
+       "kind": "owner",
+       "at": "2026-12-24",
+       "note": "copied mappings from radiomaster-pocket/usb/classic-chromium-windows"
+      }
+     ]
+    },
+    {
+     "input": "radiomaster-pocket/se",
+     "channel": 8,
+     "rest": 0,
+     "reads": {
+      "press": 1
+     },
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-14",
+       "note": "moved it: Button 1"
+      },
+      {
+       "kind": "owner",
+       "at": "2026-12-24",
+       "note": "recorded move by move"
+      },
+      {
+       "kind": "owner",
+       "at": "2026-12-24",
+       "note": "recorded move by move"
+      },
+      {
+       "kind": "owner",
+       "at": "2026-12-24",
+       "note": "copied mappings from radiomaster-pocket/usb/classic-chromium-windows"
+      }
+     ]
+    },
+    {
+     "input": "radiomaster-pocket/s1",
+     "channel": 9,
+     "rest": 0,
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-24",
+       "note": "moved it: Button 2"
+      },
+      {
+       "kind": "owner",
+       "at": "2026-12-24",
+       "note": "copied mappings from radiomaster-pocket/usb/classic-chromium-windows"
+      }
+     ]
     }
    ]
   },
@@ -3831,111 +3832,72 @@
      "kind": "owner",
      "at": "2026-12-24",
      "note": "copied mappings from radiomaster-pocket/usb/classic-chromium-windows"
+    },
+    {
+     "kind": "owner",
+     "at": "2026-12-24",
+     "note": "copied mappings from radiomaster-pocket/usb/classic-chromium-windows"
     }
    ],
    "editedBy": "owner",
-   "updatedAt": 1798144997883,
+   "updatedAt": 1798149270142,
    "channels": [
-    {
-     "input": "radiomaster-pocket/sb",
-     "channel": 6,
-     "rest": 1,
-     "status": "guessed",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-14",
-       "note": "moved it: Axis 7"
-      },
-      {
-       "kind": "owner",
-       "at": "2026-12-24",
-       "note": "copied mappings from radiomaster-pocket/usb/classic-chromium-windows"
-      }
-     ]
-    },
-    {
-     "input": "radiomaster-pocket/sd",
-     "channel": 5,
-     "rest": -1,
-     "status": "guessed",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-14",
-       "note": "moved it: Axis 6"
-      },
-      {
-       "kind": "owner",
-       "at": "2026-12-24",
-       "note": "copied mappings from radiomaster-pocket/usb/classic-chromium-windows"
-      }
-     ]
-    },
-    {
-     "input": "radiomaster-pocket/se",
-     "channel": 8,
-     "rest": 0,
-     "status": "guessed",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-14",
-       "note": "moved it: Button 1"
-      },
-      {
-       "kind": "owner",
-       "at": "2026-12-24",
-       "note": "copied mappings from radiomaster-pocket/usb/classic-chromium-windows"
-      }
-     ]
-    },
-    {
-     "input": "radiomaster-pocket/sc",
-     "channel": 7,
-     "rest": -1,
-     "status": "guessed",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-14",
-       "note": "moved it: Axis 8"
-      },
-      {
-       "kind": "owner",
-       "at": "2026-12-24",
-       "note": "copied mappings from radiomaster-pocket/usb/classic-chromium-windows"
-      }
-     ]
-    },
-    {
-     "input": "radiomaster-pocket/sa",
-     "channel": 4,
-     "rest": 1,
-     "status": "guessed",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-14",
-       "note": "moved it: Axis 5"
-      },
-      {
-       "kind": "owner",
-       "at": "2026-12-24",
-       "note": "copied mappings from radiomaster-pocket/usb/classic-chromium-windows"
-      }
-     ]
-    },
     {
      "input": "radiomaster-pocket/left-x",
      "channel": 3,
      "rest": 0,
+     "reads": {
+      "right": 0.996,
+      "left": -1
+     },
      "status": "guessed",
      "sources": [
       {
        "kind": "owner",
        "at": "2026-12-15",
        "note": "moved it: Axis 4"
+      },
+      {
+       "kind": "owner",
+       "at": "2026-12-24",
+       "note": "recorded move by move"
+      },
+      {
+       "kind": "owner",
+       "at": "2026-12-24",
+       "note": "recorded move by move"
+      },
+      {
+       "kind": "owner",
+       "at": "2026-12-24",
+       "note": "copied mappings from radiomaster-pocket/usb/classic-chromium-windows"
+      }
+     ]
+    },
+    {
+     "input": "radiomaster-pocket/left-y",
+     "channel": 2,
+     "rest": -1,
+     "reads": {
+      "forward": 0.993,
+      "back": -1
+     },
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-23",
+       "note": "moved it: Axis 3"
+      },
+      {
+       "kind": "owner",
+       "at": "2026-12-24",
+       "note": "recorded move by move"
+      },
+      {
+       "kind": "owner",
+       "at": "2026-12-24",
+       "note": "recorded move by move"
       },
       {
        "kind": "owner",
@@ -3948,12 +3910,225 @@
      "input": "radiomaster-pocket/right-x",
      "channel": 0,
      "rest": 0,
+     "reads": {
+      "right": 1,
+      "left": -1
+     },
      "status": "guessed",
      "sources": [
       {
        "kind": "owner",
        "at": "2026-12-15",
        "note": "moved it: Axis 1"
+      },
+      {
+       "kind": "owner",
+       "at": "2026-12-24",
+       "note": "recorded move by move"
+      },
+      {
+       "kind": "owner",
+       "at": "2026-12-24",
+       "note": "recorded move by move"
+      },
+      {
+       "kind": "owner",
+       "at": "2026-12-24",
+       "note": "copied mappings from radiomaster-pocket/usb/classic-chromium-windows"
+      }
+     ]
+    },
+    {
+     "input": "radiomaster-pocket/right-y",
+     "channel": 1,
+     "sign": -1,
+     "rest": 0.006,
+     "reads": {
+      "forward": 1,
+      "back": -0.983
+     },
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-23",
+       "note": "picked by hand: Axis 2"
+      },
+      {
+       "kind": "owner",
+       "at": "2026-12-23",
+       "note": "moved it: Axis 2"
+      },
+      {
+       "kind": "owner",
+       "at": "2026-12-24",
+       "note": "recorded move by move"
+      },
+      {
+       "kind": "owner",
+       "at": "2026-12-24",
+       "note": "recorded move by move"
+      },
+      {
+       "kind": "owner",
+       "at": "2026-12-24",
+       "note": "copied mappings from radiomaster-pocket/usb/classic-chromium-windows"
+      }
+     ]
+    },
+    {
+     "input": "radiomaster-pocket/sa",
+     "channel": 4,
+     "rest": 1,
+     "reads": {
+      "down": -1,
+      "up": 1
+     },
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-14",
+       "note": "moved it: Axis 5"
+      },
+      {
+       "kind": "owner",
+       "at": "2026-12-24",
+       "note": "recorded move by move"
+      },
+      {
+       "kind": "owner",
+       "at": "2026-12-24",
+       "note": "recorded move by move"
+      },
+      {
+       "kind": "owner",
+       "at": "2026-12-24",
+       "note": "copied mappings from radiomaster-pocket/usb/classic-chromium-windows"
+      }
+     ]
+    },
+    {
+     "input": "radiomaster-pocket/sb",
+     "channel": 6,
+     "rest": -1,
+     "reads": {
+      "middle": 0,
+      "down": 1,
+      "up": -1
+     },
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-14",
+       "note": "moved it: Axis 7"
+      },
+      {
+       "kind": "owner",
+       "at": "2026-12-24",
+       "note": "recorded move by move"
+      },
+      {
+       "kind": "owner",
+       "at": "2026-12-24",
+       "note": "recorded move by move"
+      },
+      {
+       "kind": "owner",
+       "at": "2026-12-24",
+       "note": "copied mappings from radiomaster-pocket/usb/classic-chromium-windows"
+      }
+     ]
+    },
+    {
+     "input": "radiomaster-pocket/sc",
+     "channel": 7,
+     "rest": -1,
+     "reads": {
+      "middle": 0,
+      "down": 1,
+      "up": -1
+     },
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-14",
+       "note": "moved it: Axis 8"
+      },
+      {
+       "kind": "owner",
+       "at": "2026-12-24",
+       "note": "recorded move by move"
+      },
+      {
+       "kind": "owner",
+       "at": "2026-12-24",
+       "note": "recorded move by move"
+      },
+      {
+       "kind": "owner",
+       "at": "2026-12-24",
+       "note": "copied mappings from radiomaster-pocket/usb/classic-chromium-windows"
+      }
+     ]
+    },
+    {
+     "input": "radiomaster-pocket/sd",
+     "channel": 5,
+     "rest": -1,
+     "reads": {
+      "down": 1,
+      "up": -1
+     },
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-14",
+       "note": "moved it: Axis 6"
+      },
+      {
+       "kind": "owner",
+       "at": "2026-12-24",
+       "note": "recorded move by move"
+      },
+      {
+       "kind": "owner",
+       "at": "2026-12-24",
+       "note": "recorded move by move"
+      },
+      {
+       "kind": "owner",
+       "at": "2026-12-24",
+       "note": "copied mappings from radiomaster-pocket/usb/classic-chromium-windows"
+      }
+     ]
+    },
+    {
+     "input": "radiomaster-pocket/se",
+     "channel": 8,
+     "rest": 0,
+     "reads": {
+      "press": 1
+     },
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-14",
+       "note": "moved it: Button 1"
+      },
+      {
+       "kind": "owner",
+       "at": "2026-12-24",
+       "note": "recorded move by move"
+      },
+      {
+       "kind": "owner",
+       "at": "2026-12-24",
+       "note": "recorded move by move"
       },
       {
        "kind": "owner",
@@ -3970,50 +4145,8 @@
      "sources": [
       {
        "kind": "owner",
-       "at": "2026-12-15",
+       "at": "2026-12-24",
        "note": "moved it: Button 2"
-      },
-      {
-       "kind": "owner",
-       "at": "2026-12-24",
-       "note": "copied mappings from radiomaster-pocket/usb/classic-chromium-windows"
-      }
-     ]
-    },
-    {
-     "input": "radiomaster-pocket/left-y",
-     "channel": 2,
-     "rest": 0.13,
-     "status": "guessed",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-23",
-       "note": "moved it: Axis 3"
-      },
-      {
-       "kind": "owner",
-       "at": "2026-12-24",
-       "note": "copied mappings from radiomaster-pocket/usb/classic-chromium-windows"
-      }
-     ]
-    },
-    {
-     "input": "radiomaster-pocket/right-y",
-     "channel": 1,
-     "sign": -1,
-     "rest": 0.008,
-     "status": "guessed",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-23",
-       "note": "picked by hand: Axis 2"
-      },
-      {
-       "kind": "owner",
-       "at": "2026-12-23",
-       "note": "moved it: Axis 2"
       },
       {
        "kind": "owner",
