@@ -466,7 +466,7 @@ export const en = {
       width: 'Width (m)', height: 'Height (m)', length: 'Length (m)', radius: 'Radius (m)', topRadius: 'Top radius (m)', bevel: 'Rounded edges (m)', sides: 'Sides', auto: 'by its size', thickness: 'Thickness (m)',
       path: 'Path: right, up, front (m)', outline: 'Outline: right, up (m)', profile: 'Profile: radius, up (m)',
       material: 'Material', faces: 'Other materials on some sides', sameFace: 'As the rest', count: 'Copies', step: 'Each copy moved by', mirror: 'Mirrored', detail: 'Shown in', solid: 'Solid: aircraft hit it', solidShape: 'Aircraft hit it as',
-      span: 'Span, one side (m)', chord: 'Chord (m)', tipChord: 'Tip chord (m)', sweep: 'Sweep (m)', thicknessRatio: 'Thickness ÷ chord', airfoil: 'Airfoil',
+      span: 'Span, one side (m)', chord: 'Chord (m)', tipChord: 'Tip chord (m)', sweep: 'Sweep (m)', inside: 'Inside the body (m)', thicknessRatio: 'Thickness ÷ chord', airfoil: 'Airfoil',
       sections: 'Sections: front, width, height, up (m), round (0 to 1)', role: 'On an aircraft it is', mass: 'Mass, all copies (kg)', seen: 'Seen in the game by', moves: 'Turns with',
     },
     faces: { left: 'Left', right: 'Right', bottom: 'Bottom', top: 'Top', back: 'Back', front: 'Front' },
@@ -559,6 +559,7 @@ export const en = {
       tipChord: 'Front to back at the tip. Empty: the same as the root',
       sweep: 'How far back the tip is from the root',
       thicknessRatio: 'How thick it is, as a share of its chord',
+      inside: 'How much of it, from its root, is inside the body: the pilot does not see that',
       airfoil: 'The shape of its cross-section: it changes how it flies',
       control: {
         from: 'Where it starts, from the root (0) to the tip (100)',

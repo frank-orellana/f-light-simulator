@@ -133,6 +133,8 @@ export interface WingPart extends PartBase, Painted {
   airfoil: AirfoilName;
   /** Thickest part as a share of the chord. Default 0.12. */
   thicknessRatio?: number;
+  /** How much of it, from its root, is inside the body, m: a pilot sitting there does not see it, in high detail. Default 0. */
+  inside?: number;
   controls?: WingControl[];
 }
 /** A cross-section of a loft, square across z. */
@@ -284,7 +286,7 @@ const SHAPES: Record<ModelPart['shape'], Fields> = {
   lathe: { ...PAINTED, profile: need(listOf((p) => isVec2(p) && p[0] >= 0, 3)), sides: may(isSides) },
   wing: {
     ...PAINTED, span: need(isPositive), chord: need(isPositive), tipChord: may(isPositive), sweep: may(isNumber),
-    airfoil: need((v) => isText(v) && Object.hasOwn(AIRFOILS, v)), thicknessRatio: may((v) => isPositive(v) && v <= 0.5), controls: may(listOf(isObject, 1)),
+    airfoil: need((v) => isText(v) && Object.hasOwn(AIRFOILS, v)), thicknessRatio: may((v) => isPositive(v) && v <= 0.5), inside: may(isPositive), controls: may(listOf(isObject, 1)),
   },
   loft: { ...PAINTED, sections: need(listOf(isObject, 2)) },
   mesh: { ...PAINTED, piece: need(isText), size: need((v) => isVec3(v) && v.every(isPositive)) },
@@ -380,6 +382,7 @@ function shapeProblems(part: ShapePart, materials: Record<string, unknown>): str
     if (problem) problems.push(`path: ${problem}`);
   }
   if (part.shape === 'wing') {
+    if ((part.inside ?? 0) >= part.span) problems.push('inside: longer than the wing');
     const controls = [...(part.controls ?? [])].sort((a, b) => a.from - b.from);
     if (controls.some((c, i) => c.to - c.from < 1e-3 || (i > 0 && c.from < controls[i - 1].to - 1e-9))) problems.push('controls: end before they start, or overlap');
   }

@@ -63,8 +63,8 @@ function setFace(face: BoxFace, name: string) {
   emit('patch', { faces: Object.keys(faces).length ? faces : undefined });
 }
 /** A wing's lengths, and what an empty optional one means. */
-const WING = [['span', 0.05], ['chord', 0.01], ['tipChord', 0.01], ['sweep', 0.01], ['thicknessRatio', 0.01]] as const;
-const wingDefault = (w: WingPart, key: typeof WING[number][0]) => ({ span: '', chord: '', tipChord: String(round(w.chord)), sweep: '0', thicknessRatio: '0.12' })[key];
+const WING = [['span', 0.05], ['chord', 0.01], ['tipChord', 0.01], ['sweep', 0.01], ['thicknessRatio', 0.01], ['inside', 0.01]] as const;
+const wingDefault = (w: WingPart, key: typeof WING[number][0]) => ({ span: '', chord: '', tipChord: String(round(w.chord)), sweep: '0', inside: '0', thicknessRatio: '0.12' })[key];
 function setControl(controls: readonly WingControl[], i: number, change: Partial<WingControl>) {
   emit('patch', { controls: controls.map((c, k) => (k === i ? { ...c, ...change } : c)) });
 }

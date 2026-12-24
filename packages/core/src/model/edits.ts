@@ -177,7 +177,7 @@ function resized(part: ModelPart, f: Vec3): ModelPart {
     case 'lathe': return { ...part, profile: part.profile.map((p): Vec2 => [metres(p[0] * across), metres(p[1] * f[1])]) };
     case 'wing': return {
       ...part, span: size(part.span * f[0]), chord: size(part.chord * f[2]),
-      ...(part.tipChord ? { tipChord: size(part.tipChord * f[2]) } : {}), ...(part.sweep ? { sweep: metres(part.sweep * f[2]) } : {}),
+      ...(part.tipChord ? { tipChord: size(part.tipChord * f[2]) } : {}), ...(part.sweep ? { sweep: metres(part.sweep * f[2]) } : {}), ...(part.inside ? { inside: size(part.inside * f[0]) } : {}),
       // Thicker only when it is pulled up.
       ...(f[1] === f[2] ? {} : { thicknessRatio: Math.min(0.5, size((part.thicknessRatio ?? THICKNESS_RATIO) * f[1] / f[2])) }),
     };

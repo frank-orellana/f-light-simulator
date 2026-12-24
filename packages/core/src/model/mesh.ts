@@ -56,6 +56,8 @@ interface Triangle {
   /** The wing's control it is part of, else whether it is past the first aileron. */
   control?: WingControl;
   outer?: boolean;
+  /** The stretch of a wing inside the body. */
+  inside?: boolean;
 }
 
 /** How many sides a round shape gets: more when it is bigger, half in low detail. */
@@ -287,16 +289,16 @@ function skin(rings: readonly Vec3[][], smooth: (stretch: number, side: number) 
 
 /** A wing, cut along its span where a control starts or ends, and there into what is fixed and what moves. */
 function wingTriangles(part: WingPart, detail: Detail): Triangle[] {
-  const { span, chord, tipChord = chord, sweep = 0, airfoil, thicknessRatio = THICKNESS_RATIO, controls = [] } = part;
+  const { span, chord, tipChord = chord, sweep = 0, airfoil, thicknessRatio = THICKNESS_RATIO, inside = 0, controls = [] } = part;
   const points = detail === 'high' ? 20 : 8;
   const ring = (outline: readonly Vec2[], u: number) => {
     const c = chord + (tipChord - chord) * u;
     return outline.map(([x, y]): Vec3 => [u * span, y * c, (0.25 - x) * c - sweep * u]);
   };
-  const cuts = [...new Set([0, 1, ...controls.flatMap((c) => [c.from, c.to])])].sort((a, b) => a - b);
+  const cuts = [...new Set([0, ...(detail === 'high' ? [inside / span] : []), 1, ...controls.flatMap((c) => [c.from, c.to])])].sort((a, b) => a - b);
   return cuts.slice(1).flatMap((to, i) => {
     const from = cuts[i], control = controls.find((c) => c.from <= from && c.to >= to);
-    const more = { outer: controls.some((c) => c.kind === 'aileron' && c.from <= from) };
+    const more = { outer: controls.some((c) => c.kind === 'aileron' && c.from <= from), inside: to * span <= inside + 1e-9 };
     const piece = (a: number, b: number, moves?: WingControl) => {
       const outline = airfoilOutline(airfoil, thicknessRatio, points, a, b), back = outline.length / 2 - 1;
       // The upper and lower side round the leading edge are one surface; a cut or the trailing edge is flat.
@@ -453,7 +455,7 @@ export function modelMeshes(model: Pick<Model, 'materials' | 'parts'>, detail: D
   };
   const out = new Map<string, Filling>();
   const fillingFor = (part: string, material: string, more: Pick<PartMesh, 'moving' | 'piece' | 'seen'>) => {
-    const key = `${part}|${material}|${more.moving?.name ?? more.piece ?? ''}`;
+    const key = `${part}|${material}|${more.moving?.name ?? more.piece ?? more.seen ?? ''}`;
     const filling = out.get(key) ?? new Filling(part, material, more);
     out.set(key, filling);
     return filling;
@@ -479,8 +481,8 @@ export function modelMeshes(model: Pick<Model, 'materials' | 'parts'>, detail: D
         const side = frame.axes[0][0] < 0 ? 'L' : 'R';
         triangles.forEach((t, i) => {
           const material = t.material ?? (t.face === undefined ? undefined : faces?.[BOX_FACES[t.face]]) ?? paints[copy % paints.length];
-          const move = moving.get(t.control), wingPiece = part.role === 'wing' && !t.control ? `${side}_${t.outer ? 'outer' : 'inner'}` : undefined;
-          const filling = fillingFor(id, material, { ...(move ? { moving: move } : {}), ...(wingPiece ? { piece: wingPiece } : {}), ...(seen ? { seen } : {}) }), size = piece ? 1 : model.materials[material].texture?.size ?? 1;
+          const move = moving.get(t.control), wingPiece = part.role === 'wing' && !t.control && !t.inside ? `${side}_${t.outer ? 'outer' : 'inner'}` : undefined;
+          const filling = fillingFor(id, material, { ...(move ? { moving: move } : {}), ...(wingPiece ? { piece: wingPiece } : {}), ...(t.inside ? { seen: 'outside' as const } : seen ? { seen } : {}) }), size = piece ? 1 : model.materials[material].texture?.size ?? 1;
           // A mirrored copy turns the triangles inside out: wound the other way round.
           for (const k of frame.mirrored ? [0, 2, 1] : [0, 1, 2]) {
             const { p, uv } = t.corners[k];

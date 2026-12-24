@@ -468,7 +468,7 @@ export const es: typeof en = {
       width: 'Ancho (m)', height: 'Alto (m)', length: 'Largo (m)', radius: 'Radio (m)', topRadius: 'Radio de arriba (m)', bevel: 'Bordes redondeados (m)', sides: 'Lados', auto: 'según su tamaño', thickness: 'Grosor (m)',
       path: 'Recorrido: derecha, arriba, frente (m)', outline: 'Contorno: derecha, arriba (m)', profile: 'Perfil: radio, arriba (m)',
       material: 'Material', faces: 'Otros materiales en algunas caras', sameFace: 'Como el resto', count: 'Copias', step: 'Cada copia se mueve', mirror: 'Reflejada', detail: 'Se ve con', solid: 'Sólida: las aeronaves chocan', solidShape: 'Se choca como',
-      span: 'Envergadura, un lado (m)', chord: 'Cuerda (m)', tipChord: 'Cuerda en la punta (m)', sweep: 'Flecha (m)', thicknessRatio: 'Grosor ÷ cuerda', airfoil: 'Perfil del ala',
+      span: 'Envergadura, un lado (m)', chord: 'Cuerda (m)', tipChord: 'Cuerda en la punta (m)', sweep: 'Flecha (m)', inside: 'Dentro del cuerpo (m)', thicknessRatio: 'Grosor ÷ cuerda', airfoil: 'Perfil del ala',
       sections: 'Secciones: frente, ancho, alto, arriba (m), redondeo (0 a 1)', role: 'En una aeronave es', mass: 'Masa, todas las copias (kg)', seen: 'En el juego la ven', moves: 'Gira con',
     },
     faces: { left: 'Izquierda', right: 'Derecha', bottom: 'Abajo', top: 'Arriba', back: 'Atrás', front: 'Frente' },
@@ -561,6 +561,7 @@ export const es: typeof en = {
       tipChord: 'De delante a atrás en la punta. Vacío: igual que en la raíz',
       sweep: 'Cuánto más atrás está la punta que la raíz',
       thicknessRatio: 'Su grosor, como parte de su cuerda',
+      inside: 'Cuánto, desde la raíz, queda dentro del cuerpo: el piloto no lo ve',
       airfoil: 'La forma de su sección: cambia cómo vuela',
       control: {
         from: 'Dónde empieza, de la raíz (0) a la punta (100)',

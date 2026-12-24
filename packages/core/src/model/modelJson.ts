@@ -8,7 +8,7 @@ export const MODEL_ID = /^[a-z][A-Za-z0-9]{0,62}$/;
 /** A part's fields in the file's order; `parts` goes last, a line each. */
 const PART_KEYS = [
   'id', 'shape', 'from', 'piece', 'at', 'heading', 'pitch', 'roll', 'size', 'bevel', 'radius', 'topRadius', 'height', 'path', 'outline', 'profile', 'sides', 'thickness',
-  'span', 'chord', 'tipChord', 'sweep', 'airfoil', 'thicknessRatio', 'controls', 'sections',
+  'span', 'chord', 'tipChord', 'sweep', 'airfoil', 'thicknessRatio', 'inside', 'controls', 'sections',
   'material', 'faces', 'repeat', 'mirror', 'solid', 'role', 'moves', 'mass', 'seen', 'detail',
 ];
 const MATERIAL_KEYS: readonly (keyof ModelMaterial)[] = ['colour', 'rough', 'metal', 'glow', 'opacity', 'bothSides', 'texture'];
