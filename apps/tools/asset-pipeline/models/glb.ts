@@ -68,6 +68,9 @@ function axesOf({ name, axis }: Moving): [Vec3, Vec3, Vec3] {
   return /^(prop|tail_rotor)/.test(name) ? [across, main, cross(across, main)] : [main, across, cross(main, across)];
 }
 
+/** Whether a colour can go into the corners of a joined mesh: nothing but a colour, and how rough it is. */
+const plain = ({ texture, opacity = 1, glow = 0, metal = 0, bothSides }: ModelMaterial) => !texture && opacity === 1 && !glow && !metal && !bothSides;
+
 /** A turn, given as its axes, as glTF's quaternion. */
 function quaternion([x, y, z]: [Vec3, Vec3, Vec3]): number[] {
   const t = x[0] + y[1] + z[2];
@@ -83,7 +86,12 @@ function quaternion([x, y, z]: [Vec3, Vec3, Vec3]): number[] {
 export function modelGlb(model: Model, detail: Detail, readTexture: ReadTexture, pieces?: Pieces): Uint8Array {
   const meshes = modelMeshes(model, detail, pieces).filter((m) => m.seen !== 'never' && (model.aircraft || m.seen !== 'pilot'));
   const origin: Vec3 = (model.aircraft && (model.aircraft.balance ?? massProperties(model)?.centre)) ?? [0, 0, 0];
-  const names = Object.keys(model.materials).filter((name) => meshes.some((m) => m.material === name));
+  // A cockpit has a dozen colours on small parts, and a draw each would cost the headset more than its triangles:
+  // its plain ones go into the corners of one mesh, under one material.
+  const cockpit = `cockpit_${model.id}`, joins = (m: PartMesh) => !!model.aircraft && m.seen === 'pilot' && !m.moving && !m.piece && plain(model.materials[m.material]);
+  const joined = meshes.filter(joins);
+  const names = Object.keys(model.materials).filter((name) => meshes.some((m) => m.material === name && !joins(m)));
+  if (joined.length) names.push(cockpit);
   const chunks: Uint8Array[] = [];
   const bufferViews: object[] = [], accessors: object[] = [];
   let length = 0;
@@ -104,13 +112,14 @@ export function modelGlb(model: Model, detail: Detail, readTexture: ReadTexture,
   };
 
   // Pictures, each once.
-  const files = [...new Set(names.flatMap((n) => model.materials[n].texture?.file ?? []))];
+  const files = [...new Set(names.flatMap((n) => model.materials[n]?.texture?.file ?? []))];
   const images = files.map((file) => ({ name: file, mimeType: MIME[extname(file).toLowerCase()], bufferView: addView(readTexture(file)) }));
 
   const nodes = nodesOf(model, meshes);
   const primitivesOf = ({ meshes: own, moving }: Node) => names.flatMap((name, material) => {
-    if (!own.some((x) => x.material === name)) return [];
-    const m = merged(own.filter((x) => x.material === name));
+    const inIt = own.filter((x) => (joins(x) ? cockpit : x.material) === name);
+    if (!inIt.length) return [];
+    const m = merged(inIt);
     // glTF's x runs the other way (right-handed), as the Blender models' does; so the triangles
     // are wound the other way round too.
     const flipX = (list: readonly number[]) => Float32Array.from(list, (v, i) => (i % 3 === 0 ? -v : v) + 0);
@@ -127,7 +136,11 @@ export function modelGlb(model: Model, detail: Detail, readTexture: ReadTexture,
       attributes: {
         POSITION: addAccessor(positions, 'VEC3', VERTICES, { min: extent(Math.min), max: extent(Math.max) }),
         NORMAL: addAccessor(inNode(flipX(m.normals), [0, 0, 0]), 'VEC3', VERTICES),
-        ...(model.materials[name].texture ? { TEXCOORD_0: addAccessor(Float32Array.from(m.uvs), 'VEC2', VERTICES) } : {}),
+        ...(model.materials[name]?.texture ? { TEXCOORD_0: addAccessor(Float32Array.from(m.uvs), 'VEC2', VERTICES) } : {}),
+        ...(name === cockpit ? { COLOR_0: addAccessor(Float32Array.from(inIt.flatMap((x) => {
+          const colour = linearColour(model.materials[x.material].colour);
+          return Array.from(x.positions, (_, i) => colour[i % 3]);
+        })), 'VEC3', VERTICES) } : {}),
       },
       indices: addAccessor(positions.length / 3 > 65535 ? Uint32Array.from(indices) : Uint16Array.from(indices), 'SCALAR', INDICES),
       material,
@@ -137,6 +150,11 @@ export function modelGlb(model: Model, detail: Detail, readTexture: ReadTexture,
   const gltfMeshes = nodes.map((n) => ({ name: n.name, primitives: primitivesOf(n) }));
 
   const materialJson = (name: string) => {
+    if (name === cockpit) {
+      const corners = joined.reduce((sum, m) => sum + m.positions.length, 0);
+      const rough = joined.reduce((sum, m) => sum + (model.materials[m.material].rough ?? 0.6) * m.positions.length, 0) / corners;
+      return { name, pbrMetallicRoughness: { baseColorFactor: [1, 1, 1, 1], metallicFactor: 0, roughnessFactor: Number(rough.toFixed(2)) } };
+    }
     const { colour, rough = 0.6, metal = 0, glow = 0, opacity = 1, bothSides, texture }: ModelMaterial = model.materials[name];
     const rgb = linearColour(colour);
     return {

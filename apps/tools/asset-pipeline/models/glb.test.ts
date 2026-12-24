@@ -102,6 +102,17 @@ test('glb: an aircraft stands on its centre of gravity, its moving parts apart a
   near(nodes.find((n) => n.name === 'prop')!.translation, [0, -0.0332, 0.5], 'the propeller, from the centre of gravity');
 });
 
+test("glb: a cockpit's plain colours are one draw, each in its corners; what shines keeps its own", () => {
+  const tourer = MODELS.find((m) => m.id === 'tourer')!, { json, numbers } = read(modelGlb(tourer, 'high', noTextures));
+  const cockpit = (json.meshes as (typeof json.meshes[0] & { name: string })[]).find((m) => m.name === 'cockpit_tourer')!;
+  const names = cockpit.primitives.map((p) => json.materials[p.material].name);
+  assert.ok(names.includes('cockpit_tourer') && names.includes('lit') && !names.includes('leather') && names.length <= 6, names.join());
+  const { COLOR_0, POSITION } = cockpit.primitives[names.indexOf('cockpit_tourer')].attributes, colours = [...numbers(COLOR_0)];
+  assert.equal(colours.length, numbers(POSITION).length);
+  const leather = linearColour(tourer.materials.leather.colour);
+  assert.ok(colours.some((_, i) => i % 3 === 0 && leather.every((v, k) => Math.abs(v - colours[i + k]) < 1e-5)), 'the seats are leather');
+});
+
 test('the game\'s files are up to date with the model files (else: pnpm models --files)', () => {
   const wanted = MODELS.flatMap((m) => glbFiles(m));
   for (const { name, bytes } of wanted) {
