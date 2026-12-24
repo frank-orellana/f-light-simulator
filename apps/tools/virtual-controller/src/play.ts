@@ -147,20 +147,24 @@ async function guided(page: Page) {
   for (const [what, axis, to] of [['power', POWER, 1], ['yaw', YAW, 1], ['pitch', PITCH, -1], ['roll', ROLL, 1]] as const) {
     const was = await title.innerText();
     await pico.pose({ axes: { [axis]: to } });
-    await gc.locator('.status .got').waitFor({ timeout: SLOW }).catch(() => { throw new Error(`${what} is not found, at "${was}"`); });
+    await gc.locator('.status .got').waitFor({ timeout: SLOW }).catch(async () => { throw new Error(`${what} is not found, at "${was}"; the browser reads ${(await seen(page))[0]?.axes.map((v) => v.toFixed(2)).join(' ')}`); });
     await pico.pose({});
     if (await title.innerText() === was) await next.click({ timeout: 2000 }).catch(() => { /* it went on by itself */ });
     await past(was);
   }
-  // The flight mode on a 3-position switch, an axis on a radio; then no more actions, and saved.
-  const mode = await title.innerText();
+  // "Anything else?" keeps the built-in setup's switches; the flight mode is asked again, on a 3-position
+  // switch, an axis on a radio. Then saved, back in the setup.
+  const more = await title.innerText(), mode = gc.locator('.card .line').filter({ hasText: 'Flight mode' });
+  await mode.locator('.got').waitFor({ timeout: SLOW }).catch(() => { throw new Error('the flight mode it had is not kept'); });
+  await mode.getByRole('button', { name: 'Remove', exact: true }).click({ timeout: SLOW });
+  await mode.getByRole('button', { name: 'Add', exact: true }).click({ timeout: SLOW });
   for (const to of [-1, 0, 1]) { await pico.pose({ axes: { [SWITCH]: to } }); await page.waitForTimeout(400); }
-  await gc.locator('.status .got').waitFor({ timeout: SLOW }).catch(() => { throw new Error('the flight mode switch is not found'); });
-  if (await title.innerText() === mode) await next.click({ timeout: 2000 }).catch(() => { /* it went on by itself */ });
-  await past(mode);
+  await mode.locator('.got').waitFor({ timeout: SLOW }).catch(() => { throw new Error('the flight mode switch is not found'); });
   await next.click();
+  await past(more);
   await next.click();
-  await page.locator('.cs').waitFor({ state: 'detached', timeout: SLOW });
+  await gc.waitFor({ state: 'detached', timeout: SLOW });
+  check(await page.locator('.cs').isVisible(), 'the guided calibration did not go back to the setup it was opened from');
   check(new RegExp(`"flightMode":\\{[^}]*"channel":${SWITCH}\\b`).test(await stored(page)), 'saved without the flight mode on its switch');
   await page.reload();
   await toMenu(page);

@@ -227,6 +227,8 @@ added in the controller manager) and `record` (its Record, over a layout with pi
 round), in Chromium and Firefox, hidden. Windows only so far, and one test at a time.
 It says nothing about a real radio: which channel a stick is on, and which way, is what we made it send.
 While plugged in, the game sees it as a radio at rest.
+If Firefox alone stops listing it ("the browser never lists the controller"), replug it, or run `unplug`,
+which reconnects it: seen once, 2026-12-24, cause not known.
 A new Pico: hold BOOTSEL while plugging it in, copy CircuitPython 11 for the Pico 2 W
 (circuitpython.org) onto its drive (or `picotool load -x FILE.uf2`), run
 `pnpm --filter virtual-controller firmware F:` with its new drive's letter, and replug it.
