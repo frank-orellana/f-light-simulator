@@ -6,6 +6,7 @@ import { controlsByChannel, sticksFor, toStick, type ControlName, type Controls,
 import type { GamepadPart } from '@f-light/core/controllers/gamepadParts';
 import { gamepadSvg } from '@f-light/core/controllers/gamepadSvg';
 import { t } from '../i18n';
+import { inputDoes } from './auxValue';
 import { raw } from './live';
 import { useMovedInputs } from './movedInputs';
 
@@ -24,7 +25,7 @@ const partOf = computed(() => new Map([...props.parts].map(([c, p]) => [String(c
 const byChannel = computed(() => controlsByChannel(props.mapping));
 const isStick = (n: string): n is ControlName => n in t.guided.sticks;
 const does = (i: { id: string }) => (byChannel.value.get(Number(i.id)) ?? [])
-  .map((n) => (isStick(n) ? t.guided.sticks[n] : t.auxControls[n])).join(', ');
+  .map((n) => (isStick(n) ? t.guided.sticks[n] : inputDoes(props.mapping, n, Number(i.id)))).join(', ');
 
 const moved = useMovedInputs(() => props.mapping).channels;
 /** Where each stick is drawn, and what is lit: the player's own, or as asked. */

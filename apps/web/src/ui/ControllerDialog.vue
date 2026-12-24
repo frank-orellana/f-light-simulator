@@ -3,7 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { AircraftCategory } from '@f-light/core/aircraft';
 import type { ControllerInfo } from '@f-light/core/controllerInfo';
 import {
-  AUX_NAMES, auxOf, centredHere, CONTROL_NAMES, copyMapping, DEFAULT_STICK_MODE, invertBinding, readControls, remapMode, STICK_MODES,
+  AUX_NAMES, auxOf, centredHere, CONTROL_NAMES, copyMapping, DEFAULT_STICK_MODE, invertBinding, isCentred, readControls, remapMode, STICK_MODES,
   type AuxName, type Binding, type ControlName, type Mapping, type StickMode, type SwitchSteps,
 } from '@f-light/core/input';
 import { asFlown, CONTROLLER_TYPES, powerSpringsBack, readControllerFile, usesStickMode, withDeadZones, type ControllerProfile, type ControllerType } from '@f-light/core/profile';
@@ -92,6 +92,12 @@ const usbIds = computed(() => {
   const { vendor, vendorId, productId, relay } = props.info;
   const maker = relay ? t.relayedBy(relay.firmware, relay.board) : vendor;
   return [maker, vendorId && productId && `${vendorId}:${productId}`].filter(Boolean).join(' · ');
+});
+
+/** Its name and how the browser calls it, said once when they are the same. */
+const idLine = computed(() => {
+  const shown = name.value.trim() || placeholder.value;
+  return [props.deviceId.startsWith(shown) ? '' : shown, props.deviceId, usbIds.value].filter(Boolean).join(' · ');
 });
 
 /** A guided calibration's result, which started from this setup: saved at once. A dead zone set by hand stays. */
@@ -205,6 +211,19 @@ function centreHere() {
   mapping.value = centredHere(raw.value, mapping.value, powerSpringsBack(mapping.value.throttle, type.value));
   dirty.value = true;
 }
+/** A stick that springs back rests well off its centre: "Centre the sticks" is then pointed out. Told once
+ *  every stick has been still a moment, so not while it is moved; at an end it is being held. */
+const offCentre = ref(false);
+const STILL_MS = 1500;
+let stillAt: number[] = [], stillSince = 0;
+watch(raw, (now) => {
+  const sticks = (['roll', 'pitch', 'yaw', ...(powerSpringsBack(mapping.value.throttle, type.value) ? ['throttle'] as const : [])] as const)
+    .flatMap((n) => { const b = mapping.value[n]; return b && !b.hat && !b.opposite && isCentred(b) ? [b] : []; });
+  const at = sticks.map((b) => now[b.channel] ?? 0), t0 = performance.now();
+  if (at.length !== stillAt.length || at.some((v, i) => Math.abs(v - stillAt[i]) > 0.03)) { stillAt = at; stillSince = t0; }
+  if (t0 - stillSince < STILL_MS) return;
+  offCentre.value = sticks.some((b, i) => Math.abs(at[i] - b.rest) > 0.12 && isCentred({ ...b, rest: at[i] }));
+});
 function setDead(name: ControlName, dead: number) {
   const b = mapping.value[name];
   if (!b) return;
@@ -313,9 +332,9 @@ onBeforeUnmount(() => removeEventListener('keydown', onKey));
         <div class="title">
           <h1>{{ t.setupScreen.title }}</h1>
           <Dropdown v-if="devices.length > 1" class="pick" :value="index" :options="deviceOptions" :aria-label="t.controllerPick" @change="pick" />
-          <div class="muted sub">{{ name.trim() || placeholder }} · {{ deviceId }}<template v-if="usbIds"> · {{ usbIds }}</template></div>
+          <div class="muted sub">{{ idLine }}</div>
         </div>
-        <button class="accent" @click="openGuided">
+        <button class="accent" :title="t.setupScreen.tips.guided" @click="openGuided">
           <span class="wide">{{ t.guidedCalibration }}</span><span class="narrow">{{ t.setupScreen.calibrate }}</span>
         </button>
       </header>
@@ -329,7 +348,8 @@ onBeforeUnmount(() => removeEventListener('keydown', onKey));
           </div>
         </Live>
           <div v-if="!guided && usesStickMode(type) && (bound.roll || bound.pitch || bound.yaw || bound.throttle)" class="centre">
-            <button :title="t.setupScreen.centreNote" @click="centreHere">{{ t.setupScreen.centre }}</button><span class="muted">{{ t.setupScreen.centreNote }}</span>
+            <button :title="t.setupScreen.centreNote" :class="{ accent: offCentre }" @click="centreHere">{{ t.setupScreen.centre }}</button>
+            <span :class="offCentre ? 'warn' : 'muted'" role="status">{{ offCentre ? t.setupScreen.centreOff : t.setupScreen.centreNote }}</span>
           </div>
         </section>
 
@@ -388,11 +408,11 @@ onBeforeUnmount(() => removeEventListener('keydown', onKey));
               <p v-if="fileError" class="warn">{{ fileError }}</p>
               <div class="row-buttons">
                 <button v-if="others.length" :disabled="!copyKey" @click="copyFrom">{{ t.copySetup }}</button>
-                <button @click="exportFile">{{ t.exportController }}</button>
-                <button @click="fileInput?.click()">{{ t.setupScreen.import }}</button>
+                <button :title="t.setupScreen.tips.export" @click="exportFile">{{ t.exportController }}</button>
+                <button :title="t.setupScreen.tips.import" @click="fileInput?.click()">{{ t.setupScreen.import }}</button>
                 <input ref="fileInput" type="file" accept=".json,application/json" hidden @change="importFile">
-                <button v-if="usual" :disabled="!usualDiffers" @click="loadUsual">{{ t.knownController.load }}</button>
-                <button @click="startAgain">{{ t.setupScreen.startAgain }}</button>
+                <button v-if="usual" :disabled="!usualDiffers" :title="t.setupScreen.tips.usual" @click="loadUsual">{{ t.knownController.load }}</button>
+                <button :title="t.setupScreen.tips.startAgain" @click="startAgain">{{ t.setupScreen.startAgain }}</button>
               </div>
             </template>
 
@@ -466,13 +486,14 @@ h1 { margin: 0; font-size: 18px; line-height: 1.1; }
 .left { container-type: size; min-height: 0; display: flex; flex-direction: column; gap: 8px; padding: 12px; }
 .sticks { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; --pad: min(40cqw, 52cqh, 240px); }
 .centre { display: flex; align-items: center; justify-content: center; gap: 10px; }
+.centre .warn { font-size: 12px; }
 .aux { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; max-height: 30cqh; overflow: auto; }
 /* The Xbox drawing where there is room to read it, instead of the list of switches. */
 .drawn { display: none; flex: none; }
 @container (min-width: 420px) and (min-height: 500px) {
   .drawn { display: block; }
   /* SetupSticks' root is a .sticks too, and takes its own size from the rule above. */
-  .sticks:has(+ .drawn) .sticks { --pad: min(30cqw, 21cqh); }
+  .sticks:has(+ .drawn) .sticks { --pad: min(30cqw, 17cqh); }
   .aux.if-small { display: none; }
 }
 .aux div { display: flex; align-items: center; gap: 6px; padding: 3px 8px; border-radius: 8px; background: #17222e; border: 1px solid #2c3d4e; font-size: 12px; text-align: center; line-height: 1.25; }
@@ -482,7 +503,7 @@ h1 { margin: 0; font-size: 18px; line-height: 1.1; }
 .tabs .on { background: #eef3f7; color: #0d141c; }
 .scroll { flex: 1; min-height: 0; overflow: auto; padding: 0 12px 12px; }
 /* The controls list: in columns where there is width, to see most of it at once. */
-.list { display: grid; grid-template-columns: minmax(0, 1fr); column-gap: 20px; align-content: start; }
+.list { display: grid; grid-template-columns: minmax(0, 1fr); column-gap: 20px; align-content: start; align-items: start; }
 @container (min-width: 800px) { .list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @container (min-width: 1500px) { .list { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .note { margin: 0 0 4px; padding: 6px 10px; border-radius: 10px; border: 1px solid #2c3d4e; background: #17222e; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
@@ -498,7 +519,7 @@ h1 { margin: 0; font-size: 18px; line-height: 1.1; }
   /* The sticks alone, with their button beside them: the list below says what the rest reads. */
   .left { flex: none; height: clamp(120px, 20%, 260px); padding: 4px 8px; flex-direction: row; align-items: center; }
   .left .sticks { --pad: min(26cqw, 100cqh - 46px, 200px); }
-  .left .aux, .left .centre .muted { display: none; }
+  .left .aux, .left .centre span { display: none; }
   .left .centre { flex: 0 1 120px; }
   .right { flex: 1; }
 }
@@ -512,7 +533,7 @@ h1 { margin: 0; font-size: 18px; line-height: 1.1; }
   .scroll { padding: 0 8px 8px; }
   .sub { display: none; }
 }
-@container setup (max-height: 420px) { .left .centre .muted { display: none; } }
+@container setup (max-height: 420px) { .left .centre span { display: none; } }
 @container (max-width: 420px) or (max-height: 420px) {
   .wide { display: none; }
   .narrow { display: inline; }
