@@ -5,6 +5,7 @@ import { putOn, turntable, type Turntable } from './turntable';
 import { t } from '../i18n';
 import { reportError } from '../platform/telemetry';
 import { describeError } from '../platform/errors';
+import { afterSeen } from '../platform/seen';
 
 /** The aircraft on a turntable, turning slowly by itself: drag to turn it. The slot: buttons over it. */
 const props = defineProps<{ aircraft: AircraftSpec; name: string }>();
@@ -14,17 +15,18 @@ const emit = defineEmits<{ loading: [on: boolean, aircraft?: AircraftSpec] }>();
 const holder = ref<HTMLElement>();
 const loading = ref(true);
 const failed = ref(false);
-/** Still loading after STUCK_MS: something hangs (a stale cache, a browser bug); a reload is offered. */
+/** Still loading after STUCK_MS on screen (hidden, a page draws nothing, so nothing gets in): something hangs (a stale cache, a browser bug); a reload is offered. */
 const STUCK_MS = 30_000;
 const stuck = ref(false);
-let stuckTimer: ReturnType<typeof setTimeout> | undefined;
+let stopTimer: (() => void) | undefined;
 watch(loading, (on) => {
-  clearTimeout(stuckTimer);
+  stopTimer?.();
+  stopTimer = undefined;
   stuck.value = false;
-  if (on) stuckTimer = setTimeout(() => {
+  if (on) stopTimer = afterSeen(STUCK_MS, () => {
     stuck.value = true;
-    reportError({ level: 'error', code: 'load_stuck', message: `aircraft preview ${props.aircraft.id}`, source: 'preview' });
-  }, STUCK_MS);
+    reportError({ level: 'error', code: 'load_stuck', message: `aircraft preview ${props.aircraft.id}: waits for ${table?.preview.waitsFor() ?? 'its page'}`, source: 'preview' });
+  });
 }, { immediate: true });
 const reload = () => location.reload();
 let table: Turntable | undefined;
@@ -53,7 +55,7 @@ onMounted(() => {
   observer.observe(holder.value!);
 });
 onBeforeUnmount(() => {
-  clearTimeout(stuckTimer);
+  stopTimer?.();
   if (loading.value) emit('loading', false);
   observer?.disconnect();
   // Another screen's turntable may have taken it over already: then it is not ours to stop.

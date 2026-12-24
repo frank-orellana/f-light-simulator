@@ -34,6 +34,8 @@ export interface Preview {
   /** Holds the turntable still while the user is dragging it. */
   hold(held: boolean): void;
   resize(): void;
+  /** What a model still loading waits for, for the report of one that hangs. */
+  waitsFor(): string;
   dispose(): Promise<void>;
 }
 
@@ -234,6 +236,7 @@ export function createPreview(canvas: HTMLCanvasElement, onLoading: (loading: bo
       engine.resize();
       fit();
     },
+    waitsFor: () => (pending ? 'its files' : 'its first picture'),
     setShown(on) {
       seen = on;
       dirty = true;

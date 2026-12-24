@@ -1,0 +1,30 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { afterSeen } from '../src/platform/seen.ts';
+
+test('only the time on screen counts: a page opened hidden never says it hangs', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const page = Object.assign(new EventTarget(), { hidden: true });
+  Object.assign(globalThis, { document: page });
+  const show = (on: boolean) => { page.hidden = !on; page.dispatchEvent(new Event('visibilitychange')); };
+  let calls = 0;
+  afterSeen(1000, () => { calls++; });
+  t.mock.timers.tick(5000);
+  assert.equal(calls, 0, 'hidden');
+  show(true);
+  t.mock.timers.tick(900);
+  show(false);
+  t.mock.timers.tick(5000);
+  show(true);
+  t.mock.timers.tick(900);
+  assert.equal(calls, 0, 'seen twice, never long enough');
+  t.mock.timers.tick(200);
+  assert.equal(calls, 1);
+  show(false); show(true);
+  t.mock.timers.tick(5000);
+  assert.equal(calls, 1, 'once');
+  const stop = afterSeen(1000, () => { calls++; });
+  stop();
+  t.mock.timers.tick(5000);
+  assert.equal(calls, 1, 'stopped');
+});
