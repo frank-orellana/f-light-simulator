@@ -59,7 +59,9 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
           - [ ] 6. VR: the 3D remote picture.
           - [P] 7. VR comfort chase (`cameras.ts` seat): follows without turning, cuts behind after 60°. Frank tries it.
           - [x] 8. Content: `rc-plane-controller` as the screenplay, en and es (played through in a test).
-          - [ ] 9. The other four tracks, after Frank has played it.
+          - [P] 9. The other four tracks (built 2026-12-23): played through in tests and pictures, untried by Frank.
+          - [ ] 10. On a flat screen the RC helicopter and the drones look small in the chase view (`AirplaneLook.chase`):
+                nearer, at least in this lesson? Frank decides.
       - [P] Phase 6: in-world WebXR board (`render/xrPanels.ts`): the step, the cue, the result
         and its choices, Restart step and Skip; untried on a headset. Still to do: the
         achievement banner.

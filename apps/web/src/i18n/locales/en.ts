@@ -856,6 +856,22 @@ export const en = {
       rcPower: (how: string) => `Full power: ${how}`,
       rcLift: (how: string) => `Then nose up: ${how}`,
       rcRings: (how: string) => `Turn right through the rings: ${how}`,
+      cockpitStart: 'Now from the cockpit',
+      cockpitLift: (how: string) => `Once it is fast, nose up: ${how}`,
+      gogglesStart: 'Now through its own camera',
+      liftShow: (how: string) => `Up: ${how}`,
+      liftApply: (how: string) => `Lift off: ${how}`,
+      spinNotice: 'It turns on the spot.',
+      tiltShow: (how: string) => `Forward and back: ${how}`,
+      tiltForward: (how: string) => `${capital(how)}: it leans and flies forward`,
+      tiltBack: (how: string) => `Now ${how}: it comes back`,
+      tiltNotice: 'It goes where it leans. Let go and it levels.',
+      slideShow: (how: string) => `Sideways: ${how}`,
+      slideRight: 'Slide right',
+      slideLeft: 'Now slide left',
+      slideNotice: 'The nose still points ahead.',
+      pilotLift: (how: string) => `Lift off: ${how}`,
+      setDown: (how: string) => `Now land, gently: ${how}`,
     },
     tags: {
       tagPower: 'Power',
@@ -869,6 +885,7 @@ export const en = {
       rings: 'Rings',
       stopBox: 'Final stop box',
       takeoff: 'Takeoff',
+      landing: 'Landing',
       levelOut: 'Level flight',
       pursuit: 'Orb pursuit',
       hover: 'Hover',
@@ -988,26 +1005,13 @@ export const en = {
       'rcPlaneController.rcStart': { prompt: 'RC pilot', hint: '' },
       'rcPlaneController.liftOff': { prompt: 'Lift off', hint: '' },
       'rcPlaneController.rcRings': { prompt: 'Turning right', hint: '' },
-      'rotorController.lift': {
-        prompt: 'Raise the power gently: lift off a little.',
-        hint: 'Move the highlighted control the way the arrow shows, slowly, until it leaves the ground.',
-      },
-      'rotorController.meetYaw': {
-        prompt: 'Turn left or right: watch the nose swing round.',
-        hint: 'Move the highlighted control left or right and hold briefly.',
-      },
-      'rotorController.meetPitch': {
-        prompt: 'Tilt forward or back: it moves that way.',
-        hint: 'Move the highlighted control up or down a little, then back to the middle.',
-      },
-      'rotorController.meetRoll': {
-        prompt: 'Tilt left or right: it slides that way.',
-        hint: 'Move the highlighted control left or right a little, then back to the middle.',
-      },
-      'rotorController.setDown': {
-        prompt: 'Lower the power gently: set it down.',
-        hint: 'Ease the highlighted control down until it sits on the ground.',
-      },
+      'rcPlaneController.cockpit': { prompt: 'Cockpit', hint: '' },
+      'rotorController.lift': { prompt: 'Up', hint: '' },
+      'rotorController.yaw': { prompt: 'Turning', hint: '' },
+      'rotorController.pitch': { prompt: 'Forward and back', hint: '' },
+      'rotorController.roll': { prompt: 'Sideways', hint: '' },
+      'rotorController.setDown': { prompt: 'Landing', hint: '' },
+      'rotorController.goggles': { prompt: 'Its camera', hint: '' },
       'rcPlaneControls.taxiGatesRc': {
         prompt: 'Now from the ground, as an RC pilot: taxi again onto the strip.',
         hint: 'Seen from the ground, left and right turn round when the airplane comes towards you.',
@@ -1103,18 +1107,6 @@ export const en = {
       'fpvLanding.touchdown': {
         prompt: 'Set down softly on the pad and cut throttle to zero.',
         hint: 'Slow over the glowing circle, ease down, and pull throttle all the way down.',
-      },
-      'realPlaneCockpit.checkRoll': {
-        prompt: 'Turn the yoke left or right — watch it bank the ailerons.',
-        hint: 'Move the highlighted roll control left or right and watch the yoke wheel turn.',
-      },
-      'realPlaneCockpit.checkPitch': {
-        prompt: 'Pull and push the yoke — watch it move the elevator.',
-        hint: 'Move the highlighted pitch control back or forward and watch the yoke column slide.',
-      },
-      'realPlaneCockpit.checkRudder': {
-        prompt: 'Press the rudder pedals left or right — they steer on the ground.',
-        hint: 'Move the highlighted yaw control left or right and hold briefly.',
       },
       'realPlaneCockpit.taxiRunway': {
         prompt: 'Add gentle power and follow the taxiway toward the runway.',

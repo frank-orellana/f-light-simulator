@@ -5,7 +5,12 @@ import { rotorController } from './controller.ts';
 const DRONE_PAD: ZoneSpec = { center: [0, 0, 0], shape: 'circle', size: [7, 0, 7] };
 
 export const FPV_DRONE_LESSONS: readonly LessonDefinition[] = [
-  rotorController('fpv-drone-controller', 'fpvDrone', { anchor: 'rcPad' }, 'throttle'),
+  rotorController({
+    id: 'fpv-drone-controller', track: 'fpvDrone', lift: 'throttle',
+    spawn: { anchor: 'rcPad' },
+    hover: { anchor: 'rcStrip', offset: [0, 5, 20] }, size: 1,
+    pilot: { view: 'cockpit', banner: 'gogglesStart', promptKey: 'rotorController.goggles' },
+  }),
   {
     id: 'fpv-drone-hover',
     track: 'fpvDrone',

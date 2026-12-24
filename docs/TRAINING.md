@@ -521,6 +521,18 @@ Notes:
   keeps its gates and stop box, first in the chase view, then "Now as an RC pilot" in the
   ground view (RC airplanes only).
 
+### The other tracks (built 2026-12-23, untried by Frank)
+
+The same scenes and words (`lessons/controller.ts`: `openingSteps`, `controlScene`); what differs:
+- **Real airplane** (`realPlane.ts`): scenes 1 to 14 in the Tourer, 300 m up at 50 m/s over the main
+  runway, wider rings further apart. The end is from the cockpit: full power, lift off.
+- **Helicopters and drone** (`rotorController`): lift off; then in a hover the autopilot holds the
+  height (`hover`: the easy level with the power centred) while each control is met: turn the nose,
+  forward and back, sideways. Three rings. The end is as its pilot sees it (RC: standing near it;
+  full size: the cockpit; drone: its camera): lift off and land, the easy level helping (`easy`), so
+  the power let down comes down slowly.
+`controllerLesson.test.ts` flies every one through on every aircraft its track offers.
+
 ### What each layer looks like
 
 Four layers, the same in VR and on a flat screen (in VR all are 3D in the scene; on a flat

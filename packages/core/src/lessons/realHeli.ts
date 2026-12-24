@@ -7,7 +7,12 @@ import { checklistSteps } from './checklist.ts';
 const APRON_PAD: ZoneSpec = { center: [0, 0, 0], shape: 'circle', size: [12, 0, 12] };
 
 export const REAL_HELI_LESSONS: readonly LessonDefinition[] = [
-  rotorController('real-heli-controller', 'realHeli', { anchor: 'apron' }, 'collective'),
+  rotorController({
+    id: 'real-heli-controller', track: 'realHeli', lift: 'collective',
+    spawn: { anchor: 'apron' },
+    hover: { anchor: 'mainRunway', offset: [0, 20, 100] }, size: 4,
+    pilot: { view: 'cockpit', banner: 'cockpitStart', promptKey: 'rcPlaneController.cockpit' },
+  }),
   {
     id: 'real-heli-hover',
     track: 'realHeli',

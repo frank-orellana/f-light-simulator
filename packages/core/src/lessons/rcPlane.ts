@@ -1,8 +1,7 @@
 // RC airplane training track (Cadet 140 / Kestrel 160) on the RC strip anchor.
-import {
-  MEET_THROW, type AutopilotHold, type LessonDefinition, type LessonStep, type PartCallout, type StepFail, type ZoneSpec,
-} from '../training.ts';
+import type { LessonDefinition, StepFail, ZoneSpec } from '../training.ts';
 import type { Vec3 } from '../math.ts';
+import { controlScene, openingSteps } from './controller.ts';
 
 // Stop box sits on the RC strip (world [0, 0, 36]), expressed relative to `rcTaxi` ([-17, 0, -30]).
 const TAXI_STOP_BOX: ZoneSpec = { center: [17, 0, 66], shape: 'rect', size: [12, 0, 30] };
@@ -26,38 +25,6 @@ const AIR_FAILS: readonly StepFail[] = [
   { kind: 'maxDistance', radius: 600 },
 ];
 
-/**
- * One control met in the air: shown with the world paused (the stick moved either way passes),
- * then moved each way in turn; the autopilot flies the rest. The scene starts faded in at AIR.
- */
-function airScene(
-  control: 'yaw' | 'pitch' | 'roll', autopilot: readonly AutopilotHold[], callout: PartCallout, tag: string,
-  moves: readonly { id: string; banner: string; direction: 1 | -1; after?: string; weight: number; hold?: number }[],
-): LessonStep[] {
-  const others = (['throttle', 'roll', 'pitch', 'yaw'] as const).filter((c) => c !== control);
-  const shared = {
-    view: 'chase' as const, intro: true, callout, tag: { part: callout, textKey: tag },
-    autopilot, lockControls: others, fail: AIR_FAILS,
-  };
-  return [
-    {
-      ...shared, id: `${control}-show`, promptKey: `rcPlaneController.${control}`, banner: `${control}Show`,
-      checkpoint: AIR, teleportOnEnter: true, fade: true, sceneStart: true, freeze: true,
-      controlHint: { control, direction: 0 }, scoreWeight: 0,
-      goal: { kind: 'control', control, absMin: MEET_THROW, holdSeconds: 0.1 },
-    },
-    ...moves.map((m): LessonStep => ({
-      ...shared, id: m.id, promptKey: `rcPlaneController.${control}`, banner: m.banner,
-      controlHint: { control, direction: m.direction },
-      after: { textKey: m.after ?? 'good', seconds: m.after ? 3 : 1.5 },
-      scoreWeight: m.weight, scoreLabelKey: 'controls',
-      goal: m.direction > 0
-        ? { kind: 'control', control, min: MEET_THROW, holdSeconds: m.hold ?? 0.5 }
-        : { kind: 'control', control, max: -MEET_THROW, holdSeconds: m.hold ?? 0.5 },
-    })),
-  ];
-}
-
 export const RC_PLANE_LESSONS: readonly LessonDefinition[] = [
   {
     // Your controller (docs/TRAINING.md, "Your controller": the screenplay): one control at a
@@ -70,17 +37,7 @@ export const RC_PLANE_LESSONS: readonly LessonDefinition[] = [
     spawn: { anchor: 'rcStrip' },
     steps: [
       // On the strip: hello, pausing, power.
-      {
-        id: 'start', promptKey: 'rcPlaneController.start', banner: 'start',
-        view: 'chase', pilot: BESIDE, sceneStart: true, freeze: true, intro: true,
-        scoreWeight: 0, goal: { kind: 'wait', seconds: 2.5 },
-      },
-      {
-        id: 'pause', promptKey: 'rcPlaneController.pause', banner: 'pause',
-        view: 'chase', pilot: BESIDE, freeze: true, intro: true,
-        // Shown, never required: it moves on by itself, or at once when the player pauses.
-        scoreWeight: 0, goal: { kind: 'any', goals: [{ kind: 'wait', seconds: 4 }, { kind: 'pause' }] },
-      },
+      ...openingSteps(BESIDE),
       {
         id: 'power-show', promptKey: 'rcPlaneController.power', banner: 'powerShow',
         view: 'chase', pilot: BESIDE, freeze: true, intro: true,
@@ -98,18 +55,27 @@ export const RC_PLANE_LESSONS: readonly LessonDefinition[] = [
         goal: { kind: 'speed', speedKind: 'ground', min: 5, holdSeconds: 0.3 },
       },
       // In the air, the autopilot flying what is not taught: the rudder.
-      ...airScene('yaw', ['speed', 'height', 'wings'], 'rudder', 'tagRudder', [
-        { id: 'yaw-right', banner: 'yawRight', direction: 1, after: 'yawNotice', weight: 8 },
-        { id: 'yaw-left', banner: 'yawLeft', direction: -1, weight: 7 },
-      ]),
-      ...airScene('pitch', ['speed', 'wings'], 'elevator', 'tagElevator', [
-        { id: 'pitch-up', banner: 'pitchUp', direction: 1, after: 'pitchNotice', weight: 8 },
-        { id: 'pitch-down', banner: 'pitchDown', direction: -1, weight: 7 },
-      ]),
-      ...airScene('roll', ['speed', 'height'], 'ailerons', 'tagAilerons', [
-        { id: 'bank-right', banner: 'bankRight', direction: 1, after: 'rollNotice', weight: 8, hold: 1 },
-        { id: 'bank-left', banner: 'bankLeft', direction: -1, weight: 7, hold: 1 },
-      ]),
+      ...controlScene({
+        control: 'yaw', at: AIR, fail: AIR_FAILS, autopilot: ['speed', 'height', 'wings'], tag: { part: 'rudder', textKey: 'tagRudder' },
+        promptKey: 'rcPlaneController.yaw', banner: 'yawShow', moves: [
+          { id: 'yaw-right', banner: 'yawRight', direction: 1, after: 'yawNotice', weight: 8 },
+          { id: 'yaw-left', banner: 'yawLeft', direction: -1, weight: 7 },
+        ],
+      }),
+      ...controlScene({
+        control: 'pitch', at: AIR, fail: AIR_FAILS, autopilot: ['speed', 'wings'], tag: { part: 'elevator', textKey: 'tagElevator' },
+        promptKey: 'rcPlaneController.pitch', banner: 'pitchShow', moves: [
+          { id: 'pitch-up', banner: 'pitchUp', direction: 1, after: 'pitchNotice', weight: 8 },
+          { id: 'pitch-down', banner: 'pitchDown', direction: -1, weight: 7 },
+        ],
+      }),
+      ...controlScene({
+        control: 'roll', at: AIR, fail: AIR_FAILS, autopilot: ['speed', 'height'], tag: { part: 'ailerons', textKey: 'tagAilerons' },
+        promptKey: 'rcPlaneController.roll', banner: 'rollShow', moves: [
+          { id: 'bank-right', banner: 'bankRight', direction: 1, after: 'rollNotice', weight: 8, hold: 1 },
+          { id: 'bank-left', banner: 'bankLeft', direction: -1, weight: 7, hold: 1 },
+        ],
+      }),
       // A turn: bank and a little rudder.
       {
         id: 'turn', promptKey: 'rcPlaneController.turn', banner: 'turn',

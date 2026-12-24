@@ -840,6 +840,22 @@ export const es: Messages = {
       rcPower: (how: string) => `Toda la potencia: ${how}`,
       rcLift: (how: string) => `Luego morro arriba: ${how}`,
       rcRings: (how: string) => `Gira a la derecha por los aros: ${how}`,
+      cockpitStart: 'Ahora desde la cabina',
+      cockpitLift: (how: string) => `Cuando vaya rápido, morro arriba: ${how}`,
+      gogglesStart: 'Ahora por su propia cámara',
+      liftShow: (how: string) => `Subir: ${how}`,
+      liftApply: (how: string) => `Despega: ${how}`,
+      spinNotice: 'Gira sin moverse del sitio.',
+      tiltShow: (how: string) => `Adelante y atrás: ${how}`,
+      tiltForward: (how: string) => `${capital(how)}: se inclina y avanza`,
+      tiltBack: (how: string) => `Ahora ${how}: vuelve atrás`,
+      tiltNotice: 'Va hacia donde se inclina. Suelta y se nivela.',
+      slideShow: (how: string) => `De lado: ${how}`,
+      slideRight: 'Muévete a la derecha',
+      slideLeft: 'Ahora a la izquierda',
+      slideNotice: 'El morro sigue mirando al frente.',
+      pilotLift: (how: string) => `Despega: ${how}`,
+      setDown: (how: string) => `Ahora aterriza, suave: ${how}`,
     },
     tags: {
       tagPower: 'Potencia',
@@ -853,6 +869,7 @@ export const es: Messages = {
       rings: 'Aros',
       stopBox: 'Recuadro final',
       takeoff: 'Despegue',
+      landing: 'Aterrizaje',
       levelOut: 'Vuelo nivelado',
       pursuit: 'Persecución',
       hover: 'Estacionario',
@@ -972,26 +989,13 @@ export const es: Messages = {
       'rcPlaneController.rcStart': { prompt: 'Piloto RC', hint: '' },
       'rcPlaneController.liftOff': { prompt: 'Despegue', hint: '' },
       'rcPlaneController.rcRings': { prompt: 'Giro a la derecha', hint: '' },
-      'rotorController.lift': {
-        prompt: 'Sube la potencia suavemente: despega un poco.',
-        hint: 'Mueve el mando resaltado hacia donde indica la flecha, despacio, hasta que deje el suelo.',
-      },
-      'rotorController.meetYaw': {
-        prompt: 'Gira a izquierda o derecha: mira cómo gira el morro.',
-        hint: 'Mueve el mando resaltado a izquierda o derecha y mantenlo un momento.',
-      },
-      'rotorController.meetPitch': {
-        prompt: 'Inclina adelante o atrás: se mueve hacia ese lado.',
-        hint: 'Mueve el mando resaltado un poco arriba o abajo y vuelve al centro.',
-      },
-      'rotorController.meetRoll': {
-        prompt: 'Inclina a izquierda o derecha: se desliza hacia ese lado.',
-        hint: 'Mueve el mando resaltado un poco a izquierda o derecha y vuelve al centro.',
-      },
-      'rotorController.setDown': {
-        prompt: 'Baja la potencia suavemente: aterriza.',
-        hint: 'Baja el mando resaltado poco a poco hasta que se pose en el suelo.',
-      },
+      'rcPlaneController.cockpit': { prompt: 'Cabina', hint: '' },
+      'rotorController.lift': { prompt: 'Subir', hint: '' },
+      'rotorController.yaw': { prompt: 'Girar', hint: '' },
+      'rotorController.pitch': { prompt: 'Adelante y atrás', hint: '' },
+      'rotorController.roll': { prompt: 'De lado', hint: '' },
+      'rotorController.setDown': { prompt: 'Aterrizar', hint: '' },
+      'rotorController.goggles': { prompt: 'Su cámara', hint: '' },
       'rcPlaneControls.taxiGatesRc': {
         prompt: 'Ahora desde el suelo, como piloto RC: rueda otra vez hasta la pista.',
         hint: 'Visto desde el suelo, izquierda y derecha se invierten cuando el avión viene hacia ti.',
@@ -1087,18 +1091,6 @@ export const es: Messages = {
       'fpvLanding.touchdown': {
         prompt: 'Pósate suave en la zona y corta el gas a cero.',
         hint: 'Frena sobre el círculo luminoso, baja despacio y lleva el gas al mínimo.',
-      },
-      'realPlaneCockpit.checkRoll': {
-        prompt: 'Gira los cuernos a los lados — observa cómo mueven los alerones.',
-        hint: 'Mueve el mando de alabeo resaltado a izquierda o derecha y observa girar los cuernos.',
-      },
-      'realPlaneCockpit.checkPitch': {
-        prompt: 'Tira y empuja los cuernos — observa cómo mueven el elevador.',
-        hint: 'Mueve el mando de cabeceo resaltado atrás o adelante y observa la columna.',
-      },
-      'realPlaneCockpit.checkRudder': {
-        prompt: 'Pisa los pedales de timón a los lados — dirigen el avión en tierra.',
-        hint: 'Mueve el mando de guiñada resaltado a izquierda o derecha y mantenlo un instante.',
       },
       'realPlaneCockpit.taxiRunway': {
         prompt: 'Da un poco de gas y sigue la calle de rodaje hacia la pista.',

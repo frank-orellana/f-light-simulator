@@ -7,7 +7,13 @@ const TAIL_IN = Math.atan2(12, 20);
 const RC_HELI_PAD: ZoneSpec = { center: [0, 0, 0], shape: 'circle', size: [5, 0, 5] };
 
 export const RC_HELI_LESSONS: readonly LessonDefinition[] = [
-  rotorController('rc-heli-controller', 'rcHeli', { anchor: 'rcPad', headingOffset: TAIL_IN }, 'collective'),
+  rotorController({
+    id: 'rc-heli-controller', track: 'rcHeli', lift: 'collective',
+    spawn: { anchor: 'rcPad', headingOffset: TAIL_IN },
+    hover: { anchor: 'rcStrip', offset: [0, 5, 20] }, size: 1,
+    // Nearer than the pad's own pilot: a small helicopter, for the first time.
+    pilot: { view: 'ground', banner: 'rcStart', promptKey: 'rcPlaneController.rcStart', at: [-1.6, 1.7, -2.4] },
+  }),
   {
     id: 'rc-heli-hover',
     track: 'rcHeli',

@@ -2719,7 +2719,7 @@ onErrorCaptured((_err, instance) => {
     v-if="showSticks" :mode="profile.stickMode" :touchable="touchable"
     :hints="trainingStickHints" :speed-state="trainingSnapshot?.speedState ?? null"
     :steer-cue="steerCue" :keyed="trainingInputKind === 'keyboard'"
-    :flaps="flownFlaps ? touch.flaps.notch : undefined"
+    :flaps="flownFlaps && !lessonMinimal ? touch.flaps.notch : undefined"
     @move="(side, x, y) => (touch.sticks[side] = { x, y })"
     @flaps="touch.stepFlaps"
   /></Live>

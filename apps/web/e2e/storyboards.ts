@@ -20,6 +20,9 @@ const LOAD_MS = 90_000;
 const HELD: Record<string, string[]> = {
   'power-apply': ['KeyW'], 'yaw-right': ['KeyD'], 'yaw-left': ['KeyA'], 'pitch-up': ['ArrowDown'], 'pitch-down': ['ArrowUp'],
   'bank-right': ['ArrowRight'], 'bank-left': ['ArrowLeft'], turn: ['ArrowRight'], 'rc-power': ['KeyW'], 'rc-lift': ['KeyW', 'ArrowDown'], 'rc-rings': ['ArrowRight'],
+  'cockpit-power': ['KeyW'], 'cockpit-lift': ['KeyW', 'ArrowDown'],
+  'lift-apply': ['KeyW'], 'tilt-forward': ['ArrowUp'], 'tilt-back': ['ArrowDown'], 'slide-right': ['ArrowRight'], 'slide-left': ['ArrowLeft'],
+  'pilot-lift': ['KeyW'], 'set-down': ['KeyS'],
 };
 
 /** Presses the button with these words, if it is there. */
@@ -57,11 +60,13 @@ async function enterVr(stage: Stage, guide: boolean) {
 const stepNow = (page: Page) => page.evaluate(() => document.querySelector<HTMLElement>('.training-hud')?.dataset.step ?? '');
 
 /** A lesson from its first step to its result: a picture of each step, then Skip. */
-async function playLesson(stage: Stage, lesson: string, vr: boolean) {
+async function playLesson(stage: Stage, lesson: string, vr: boolean, track?: string) {
   const { page, keep } = stage;
   await openMenu(stage, vr);
   await press(page, 'Training');
   await page.waitForTimeout(600);
+  if (track && !(await press(page, track))) throw new Error(`No track called ${track}`);
+  await page.waitForTimeout(400);
   if (!(await press(page, lesson))) throw new Error(`No lesson called ${lesson}`);
   const chip = { kestrel: 'Kestrel' }[stage.aircraft];
   if (chip && !(await press(page, chip))) throw new Error(`No aircraft called ${chip} in ${lesson}`);
@@ -115,5 +120,10 @@ async function vrMenus(stage: Stage) {
 export const STORYBOARDS: Record<string, Storyboard> = {
   'how-to-fly': { title: 'How to fly, on a screen', play: (stage) => playLesson(stage, 'How to fly', false) },
   'how-to-fly-vr': { title: 'How to fly, in VR', play: (stage) => playLesson(stage, 'How to fly', true) },
+  ...Object.fromEntries([['real-plane', 'Real planes'], ['rc-heli', 'RC helicopters'], ['real-heli', 'Real helicopters'], ['drone', 'FPV drones']]
+    .flatMap(([name, track]) => [false, true].map((vr): [string, Storyboard] => [
+      `how-to-fly-${name}${vr ? '-vr' : ''}`,
+      { title: `How to fly, ${track.toLowerCase()}, ${vr ? 'in VR' : 'on a screen'}`, play: (stage) => playLesson(stage, 'How to fly', vr, track) },
+    ]))),
   'vr-menus': { title: 'VR: guide, boards and pause', play: vrMenus },
 };

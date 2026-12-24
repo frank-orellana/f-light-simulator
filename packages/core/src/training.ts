@@ -127,6 +127,8 @@ export type StepGoal =
       kind: 'altitude';
       minAgl?: number;
       maxAgl?: number;
+      /** Standing on it (a parked aircraft's middle is above 0: up to a metre, a full-size helicopter's). */
+      onGround?: boolean;
       holdSeconds?: number;
     }
   | {
@@ -346,8 +348,9 @@ export interface LessonStep {
 
 /** A label pointing at a part of the aircraft, textKey its i18n key. */
 export interface StepTag { part: PartCallout | 'propeller'; textKey: string }
-/** speed: airspeed as it was; height: as it was; wings: level. */
-export type AutopilotHold = 'speed' | 'height' | 'wings';
+/** speed: airspeed as it was; height: as it was; wings: level; hover: a helicopter's or drone's height;
+ *  easy: nothing, but the easy level flies whatever the player chose. */
+export type AutopilotHold = 'speed' | 'height' | 'wings' | 'hover' | 'easy';
 
 export interface LessonDefinition {
   id: string;
@@ -787,7 +790,7 @@ function evaluateGoal(goal: StepGoal, rt: GoalRuntime, ctx: EvalContext, idPrefi
     }
 
     case 'altitude': {
-      const okMin = goal.minAgl === undefined || agl >= goal.minAgl;
+      const okMin = (goal.minAgl === undefined || agl >= goal.minAgl) && (goal.onGround === undefined || state.onGround === goal.onGround);
       const okMax = goal.maxAgl === undefined || agl <= goal.maxAgl;
       params.agl = Math.round(agl);
       return holdCheck(okMin && okMax, goal.holdSeconds);
