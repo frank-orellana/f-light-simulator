@@ -49,7 +49,7 @@
       { "id": "nut", "shape": "cylinder", "at": [0, 0.0625, 0], "radius": 0.0045, "height": 0.005, "sides": 6, "material": "ink", "detail": "high" }
     ] },
     { "id": "rotor", "shape": "group", "at": [0.07425, 0.0565, 0.07425], "mirror": "xz", "role": "rotor", "parts": [
-      { "id": "hub", "shape": "cylinder", "at": [0, 0, 0], "radius": 0.0068, "height": 0.007, "sides": 16, "material": "propRed", "detail": "high" },
+      { "id": "hub", "shape": "cylinder", "at": [0, 0, 0], "radius": 0.0068, "height": 0.009, "sides": 16, "material": "propRed", "detail": "high" },
       { "id": "blade1", "shape": "group", "heading": 0.3, "roll": -0.24, "parts": [
         { "id": "foil", "shape": "plate", "at": [0, 0, 0], "pitch": -1.5708, "outline": [[0.00551, 0.00383], [0.00864, 0.01272], [0.00839, 0.0222], [0.0066, 0.03162], [0.00417, 0.04098], [-0.00042, 0.05028], [-0.00656, 0.05645], [-0.0118, 0.0626], [-0.01631, 0.0626], [-0.0162, 0.05645], [-0.01756, 0.05028], [-0.01605, 0.04098], [-0.01362, 0.03162], [-0.01183, 0.0222], [-0.00976, 0.01272], [-0.00561, 0.00383]], "thickness": 0.0014, "material": "propRed", "detail": "high" },
         { "id": "foilPlain", "shape": "plate", "at": [0, 0, 0], "pitch": -1.5708, "outline": [[-0.00923, 0.00648], [0.00923, 0.00648], [-0.00648, 0.06151], [-0.01295, 0.06022]], "thickness": 0.0014, "material": "propRed", "detail": "low" }

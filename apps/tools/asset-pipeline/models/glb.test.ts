@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { withoutCovered } from '../../../../packages/core/src/model/covered.ts';
 import { modelMeshes } from '../../../../packages/core/src/model/mesh.ts';
 import { newModel } from '../../../../packages/core/src/model/edits.ts';
 import { MODELS } from '../../../../packages/core/src/model/models.ts';
@@ -38,7 +39,7 @@ const noTextures = () => { throw new Error('no pictures here'); };
 test('glb: the triangles are the mesh builder\'s, facing out in glTF\'s right-handed axes', () => {
   for (const model of MODELS) for (const detail of ['high', 'low'] as const) {
     const { json, numbers } = read(modelGlb(model, detail, noTextures));
-    const wanted = modelMeshes(model, detail).filter((m) => m.seen !== 'never').reduce((sum, m) => sum + m.indices.length, 0);
+    const wanted = withoutCovered(modelMeshes(model, detail).filter((m) => m.seen !== 'never'), model.materials).reduce((sum, m) => sum + m.indices.length, 0);
     const primitives = json.meshes.flatMap((m) => m.primitives);
     assert.equal(primitives.reduce((sum, p) => sum + json.accessors[p.indices].count, 0), wanted);
     for (const p of primitives) {

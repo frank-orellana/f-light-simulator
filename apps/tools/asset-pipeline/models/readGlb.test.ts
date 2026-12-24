@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { withoutCovered } from '../../../../packages/core/src/model/covered.ts';
 import { modelMeshes, type PartMesh } from '../../../../packages/core/src/model/mesh.ts';
 import { ModelError, parseModel, type Model, type ModelPart } from '../../../../packages/core/src/model/model.ts';
 import { MODELS } from '../../../../packages/core/src/model/models.ts';
@@ -32,7 +33,7 @@ test('importGlb: the Cadet\'s own file comes back the same: parts by name, size,
   near([min[0], min[1], max[0]], [-max[0], 0, max[0]], 1e-3, 'on the ground, in the middle');
   const left = partsIn(model).find((p) => p.id === 'aileron_L')!;
   assert.ok(left.at![0] < 0 && partsIn(model).find((p) => p.id === 'prop')!.at![2] > 0.5, 'left is left, and the nose ahead');
-  const seen = modelMeshes(cadet, 'high').filter((m) => m.seen !== 'never');
+  const seen = withoutCovered(modelMeshes(cadet, 'high').filter((m) => m.seen !== 'never'), cadet.materials);
   assert.ok(Math.abs(area(modelMeshes(model, 'high', glbPieces(glb, 'plane.glb'))) / area(seen) - 1) < 1e-3, 'the same surface');
 
 });

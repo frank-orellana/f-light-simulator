@@ -9,6 +9,7 @@ import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { Scene } from '@babylonjs/core/scene';
 import { cross, normalize, sub, type Vec3 } from '@f-light/core/math';
 import { bendMesh } from '@f-light/core/model/bend';
+import { withoutCovered } from '@f-light/core/model/covered';
 import { modelMeshes } from '@f-light/core/model/mesh';
 import type { Model } from '@f-light/core/model/model';
 import { findModel, findProp, roadSurface, scaleOf, type MapObject, type MapObjects, type RoadPiece } from '@f-light/core/props';
@@ -187,8 +188,8 @@ export function createMapObjects(scene: Scene, scenery: SceneryDetail, makePaint
     const transforms = placed.filter((o) => !o.bend).map(transform);
     const length = bent.length ? findProp(model.id)?.footprint?.length : undefined;
     const batches = new Map<string, Shape>();
-    for (const part of modelMeshes(model, detail)) {
-      if (part.seen === 'never' || part.seen === 'pilot') continue;
+    const seen = modelMeshes(model, detail).filter((part) => part.seen !== 'never' && part.seen !== 'pilot');
+    for (const part of withoutCovered(seen, model.materials)) {
       let batch = batches.get(part.material);
       if (!batch) {
         batch = { positions: [], normals: [], indices: [] };

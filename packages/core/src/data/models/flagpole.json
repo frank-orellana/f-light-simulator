@@ -14,7 +14,8 @@
     { "id": "foot", "shape": "cylinder", "at": [0, 0.15, 0], "radius": 0.35, "height": 0.3, "material": "stone", "solid": true },
     { "id": "pole", "shape": "cylinder", "at": [0, 4.2, 0], "radius": 0.06, "topRadius": 0.035, "height": 8, "material": "white", "solid": true },
     { "id": "ball", "shape": "sphere", "at": [0, 8.25, 0], "radius": 0.09, "material": "gold" },
-    { "id": "flag", "shape": "loft", "sections": [{ "z": 0.04, "y": 7.45, "width": 0.02, "height": 1.1, "round": 0.2 }, { "z": 0.6, "y": 7.4, "width": 0.02, "height": 1.1, "round": 0.2 }, { "z": 1.2, "y": 7.5, "width": 0.02, "height": 1.1, "round": 0.2 }, { "z": 1.8, "y": 7.4, "width": 0.02, "height": 1.1, "round": 0.2 }], "material": "blue" },
-    { "id": "stripe", "shape": "loft", "sections": [{ "z": 0.04, "y": 7.45, "width": 0.03, "height": 0.3, "round": 0.2 }, { "z": 0.6, "y": 7.4, "width": 0.03, "height": 0.3, "round": 0.2 }, { "z": 1.2, "y": 7.5, "width": 0.03, "height": 0.3, "round": 0.2 }, { "z": 1.8, "y": 7.4, "width": 0.03, "height": 0.3, "round": 0.2 }], "material": "white" }
+    { "id": "flagTop", "shape": "loft", "sections": [{ "z": 0.04, "y": 7.825, "width": 0.02, "height": 0.36, "round": 0 }, { "z": 0.6, "y": 7.775, "width": 0.02, "height": 0.36, "round": 0 }, { "z": 1.2, "y": 7.875, "width": 0.02, "height": 0.36, "round": 0 }, { "z": 1.8, "y": 7.775, "width": 0.02, "height": 0.36, "round": 0 }], "material": "blue" },
+    { "id": "flagStripe", "shape": "loft", "sections": [{ "z": 0.04, "y": 7.45, "width": 0.02, "height": 0.39, "round": 0 }, { "z": 0.6, "y": 7.4, "width": 0.02, "height": 0.39, "round": 0 }, { "z": 1.2, "y": 7.5, "width": 0.02, "height": 0.39, "round": 0 }, { "z": 1.8, "y": 7.4, "width": 0.02, "height": 0.39, "round": 0 }], "material": "white" },
+    { "id": "flagFoot", "shape": "loft", "sections": [{ "z": 0.04, "y": 7.075, "width": 0.02, "height": 0.36, "round": 0 }, { "z": 0.6, "y": 7.025, "width": 0.02, "height": 0.36, "round": 0 }, { "z": 1.2, "y": 7.125, "width": 0.02, "height": 0.36, "round": 0 }, { "z": 1.8, "y": 7.025, "width": 0.02, "height": 0.36, "round": 0 }], "material": "blue" }
   ]
 }

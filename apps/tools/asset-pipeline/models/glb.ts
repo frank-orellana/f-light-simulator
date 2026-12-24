@@ -5,6 +5,7 @@
 import { extname } from 'node:path';
 import { cross, dot, sub, type Vec3 } from '../../../../packages/core/src/math.ts';
 import { massProperties } from '../../../../packages/core/src/model/aircraft.ts';
+import { withoutCovered } from '../../../../packages/core/src/model/covered.ts';
 import { modelMeshes, type Detail, type Moving, type PartMesh, type Pieces } from '../../../../packages/core/src/model/mesh.ts';
 import type { Model, ModelMaterial } from '../../../../packages/core/src/model/model.ts';
 
@@ -84,7 +85,8 @@ function quaternion([x, y, z]: [Vec3, Vec3, Vec3]): number[] {
 
 /** The model as a .glb file. An aircraft's origin is its centre of gravity; what nobody sees is left out. */
 export function modelGlb(model: Model, detail: Detail, readTexture: ReadTexture, pieces?: Pieces): Uint8Array {
-  const meshes = modelMeshes(model, detail, pieces).filter((m) => m.seen !== 'never' && (model.aircraft || m.seen !== 'pilot'));
+  const seen = modelMeshes(model, detail, pieces).filter((m) => m.seen !== 'never' && (model.aircraft || m.seen !== 'pilot'));
+  const meshes = withoutCovered(seen, model.materials);
   const origin: Vec3 = (model.aircraft && (model.aircraft.balance ?? massProperties(model)?.centre)) ?? [0, 0, 0];
   // A cockpit has a dozen colours on small parts, and a draw each would cost the headset more than its triangles:
   // its plain ones go into the corners of one mesh, under one material.

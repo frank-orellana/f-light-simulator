@@ -11,6 +11,7 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Scene } from '@babylonjs/core/scene';
 import type { AircraftState } from '@f-light/core/flightModel';
 import { balanceOf } from '@f-light/core/model/aircraft';
+import { withoutCovered } from '@f-light/core/model/covered';
 import { modelMeshes, type Moving } from '@f-light/core/model/mesh';
 import type { Model } from '@f-light/core/model/model';
 import { COCKPIT_LAYER, EXTERIOR_LAYER } from './cameras';
@@ -55,7 +56,7 @@ export function buildLowModel(scene: Scene, parent: TransformNode, model: Model,
 
   interface Batch { material: string; layer?: number; shaft?: Moving; positions: number[]; normals: number[]; indices: number[] }
   const batches = new Map<string, Batch>();
-  const parts = modelMeshes(model, 'low').filter((p) => p.seen !== 'never');
+  const parts = withoutCovered(modelMeshes(model, 'low').filter((p) => p.seen !== 'never'), model.materials);
   // The pilot sits in it: with none in low detail, the full one.
   if (!parts.some((p) => p.seen === 'pilot')) parts.push(...modelMeshes(model, 'high').filter((p) => p.seen === 'pilot'));
   const cockpit = parts.some((p) => p.seen === 'pilot');
