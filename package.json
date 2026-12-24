@@ -37,6 +37,7 @@
     "controllers:sdl-names": "node scripts/import-sdl-names.ts",
     "models": "pnpm --filter asset-pipeline models",
     "trees": "pnpm --filter asset-pipeline trees",
+    "measure-trees": "pnpm --filter geodata measure-trees",
     "ground": "pnpm --filter asset-pipeline ground",
     "lint": "eslint \"apps/**/src/**/*.{ts,vue}\" \"packages/core/src/**/*.ts\" --max-warnings 0"
   },

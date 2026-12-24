@@ -45,6 +45,7 @@ if something is missing and will be wanted again, add an option here rather than
 | Redraw the ground's close-up detail (grass, dirt, paving) | `pnpm ground` |
 | Rebuild the props' models from their model files | `pnpm models --files` (no Blender; the model editor does it when it saves) |
 | Build a real place, terrain or world tiles | `pnpm --filter geodata build-place <ICAO>` and others (TERRAIN.md) |
+| Count the trees on streets and buildings, and what the places weigh | `pnpm --filter geodata measure-trees` (or `pnpm measure-trees`), `[slug ...] [--reach=km]` |
 | Try the online store for maps (key, bucket, address) | `pnpm --filter geodata check-store` (CONTENT_RELEASES.md, Maps for players) |
 | See and change the models placed on maps | `pnpm --filter race-track-builder dev`, then "Models" (MODELS.md, The editor) |
 | Edit race tracks, or controllers | `pnpm --filter race-track-builder dev`, `pnpm --filter game-controllers dev` |

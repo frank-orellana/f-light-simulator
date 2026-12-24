@@ -1,6 +1,7 @@
 // Batch rebuild & optional sync for built places in data/places/:
 //   pnpm --filter geodata rebuild-places --outdated --world --sync
 //   pnpm --filter geodata rebuild-places --world --clean
+//   pnpm --filter geodata rebuild-places --world --force-world-trees   the world tree tiles anew too
 //   pnpm --filter geodata rebuild-places --sync-only
 // Every built place, airports by code and the others (fields, nature) by slug. --sync copies again
 // only what the app already bundles (apps/web/public/places): putting a place there is the Release
@@ -16,6 +17,7 @@ import { loadBuiltPlaces } from './poi.ts';
 const args = process.argv.slice(2);
 const onlyOutdated = args.includes('--outdated');
 const withWorld = args.includes('--world');
+const forceWorldTrees = args.includes('--force-world-trees');
 const noFeatures = args.includes('--no-features');
 const noCache = args.includes('--no-cache');
 const clean = args.includes('--clean');
@@ -26,6 +28,7 @@ function runBuild(slug: string): Promise<number> {
   return new Promise((resolve) => {
     const cliArgs = [path.join(ROOT, 'src', 'buildPlace.ts'), slug];
     if (withWorld) cliArgs.push('--world');
+    if (forceWorldTrees) cliArgs.push('--force-world-trees');
     if (noFeatures) cliArgs.push('--no-features');
     if (noCache) cliArgs.push('--no-cache');
     if (clean) cliArgs.push('--clean');

@@ -18,6 +18,7 @@
     "scan-buildings": "node src/scanBuildings.ts",
     "build-place": "node src/buildPlace.ts",
     "rebuild-places": "node src/rebuildPlaces.ts",
+    "measure-trees": "node src/measureTrees.ts",
     "landmarks": "node src/landmarks.ts",
     "imagery-coverage": "node src/coverage.ts",
     "world-terrain": "node src/worldTerrain.ts",

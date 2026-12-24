@@ -153,6 +153,17 @@
       "category": "release",
       "runnable": true
     },
+    "measure-trees": {
+      "summary": "Counts the trees that stand on streets and buildings, for each built place and the world's tree tiles around it, with file sizes.",
+      "details": "Reads what is built and cached in apps/tools/geodata/data; downloads nothing. Streets and buildings are OpenStreetMap's, from the cached OpenFreeMap tiles; trees where no tile is cached are listed as unknown.",
+      "category": "data",
+      "runnable": true,
+      "supportsArgs": true,
+      "params": [
+        { "name": "slug ...", "description": "Only these places.", "example": "kbos marshfield" },
+        { "name": "--reach=<km>", "description": "How far around a place its world tree tiles are counted.", "default": "5", "example": "--reach=10" }
+      ]
+    },
     "places:bundle": {
       "summary": "Lists places, scenery and courses with their combined budget. With --dist, verifies the content files and trims the places folder.",
       "details": "Reads the places index and content/targets.json. Required dependencies are included automatically. Budgets: BUNDLE_BUDGET_BYTES in packages/core/src/placeBundles.ts. Fails on a place that is not shippable, an unknown target or a build over budget. The android and desktop builds run it.",
