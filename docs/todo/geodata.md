@@ -54,8 +54,6 @@ is not built yet is greyed out with "Later" in the UI:
             bundles may set its `budget_mb` up to 40, for sharper imagery; keep the build totals.
       - [ ] A race package with only its race area: the ground, imagery, buildings and objects
             within the track's race radius of its course (RACING.md, "The race area").
-- [ ] `build-place --offline` leaves the radio frequencies and navaids out of `place.json` without a
-      word, even with their CSV files in the cache (seen 2026-12-24): read the cached files offline.
 - [P] Airport imagery fetcher: fit additional aerial imagery around airports into the ground
       pipeline (`pnpm build-place`, cached in `data/cache/build`):
       - [P] Fit the extra imagery into the ground pipeline.

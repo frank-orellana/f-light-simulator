@@ -337,11 +337,12 @@ let FREQS_BY_IDENT: Map<string, OurAirportFrequency[]> | null = null;
 let NAVAIDS: OurAirportNavaid[] | null = null;
 
 /** Downloads (once) and caches OurAirports airport-frequencies.csv (Public Domain). */
-export async function loadOurAirportFrequencies(): Promise<Map<string, OurAirportFrequency[]>> {
+export async function loadOurAirportFrequencies(offline = false): Promise<Map<string, OurAirportFrequency[]>> {
   if (FREQS_BY_IDENT) return FREQS_BY_IDENT;
   await fsp.mkdir(CACHE, { recursive: true });
   const file = join(CACHE, 'airport-frequencies.csv');
   if (!existsSync(file)) {
+    if (offline) throw new Error('offline, and not cached: airport-frequencies.csv');
     const r = await fetch('https://davidmegginson.github.io/ourairports-data/airport-frequencies.csv', {
       headers: { 'User-Agent': UA },
     });
@@ -363,21 +364,23 @@ export async function loadOurAirportFrequencies(): Promise<Map<string, OurAirpor
   return map;
 }
 
-export async function getOurAirportFrequencies(ident: string): Promise<OurAirportFrequency[]> {
+export async function getOurAirportFrequencies(ident: string, offline = false): Promise<OurAirportFrequency[]> {
   try {
-    const map = await loadOurAirportFrequencies();
+    const map = await loadOurAirportFrequencies(offline);
     return map.get(ident.trim().toUpperCase()) ?? [];
-  } catch {
+  } catch (e) {
+    console.warn(`no frequencies: ${e instanceof Error ? e.message : String(e)}`);
     return [];
   }
 }
 
 /** Downloads (once) and caches OurAirports navaids.csv (Public Domain). */
-export async function loadOurAirportNavaids(): Promise<OurAirportNavaid[]> {
+export async function loadOurAirportNavaids(offline = false): Promise<OurAirportNavaid[]> {
   if (NAVAIDS) return NAVAIDS;
   await fsp.mkdir(CACHE, { recursive: true });
   const file = join(CACHE, 'navaids.csv');
   if (!existsSync(file)) {
+    if (offline) throw new Error('offline, and not cached: navaids.csv');
     const r = await fetch('https://davidmegginson.github.io/ourairports-data/navaids.csv', {
       headers: { 'User-Agent': UA },
     });
@@ -408,9 +411,9 @@ export async function loadOurAirportNavaids(): Promise<OurAirportNavaid[]> {
 }
 
 /** Returns nearby radio navaids (VOR, VORTAC, NDB, DME) within radiusKm of (lat, lon). */
-export async function getNearbyNavaids(lat: number, lon: number, radiusKm = 55, limit = 12): Promise<OurAirportNavaid[]> {
+export async function getNearbyNavaids(lat: number, lon: number, radiusKm = 55, limit = 12, offline = false): Promise<OurAirportNavaid[]> {
   try {
-    const all = await loadOurAirportNavaids();
+    const all = await loadOurAirportNavaids(offline);
     const dLat = radiusKm / 111.32;
     const cosLat = Math.max(0.1, Math.cos((lat * Math.PI) / 180));
     const dLon = radiusKm / (111.32 * cosLat);
@@ -421,7 +424,8 @@ export async function getNearbyNavaids(lat: number, lon: number, radiusKm = 55, 
       if (dist <= radiusKm) hits.push({ dist, n });
     }
     return hits.sort((a, b) => a.dist - b.dist).slice(0, limit).map((h) => h.n);
-  } catch {
+  } catch (e) {
+    console.warn(`no navaids: ${e instanceof Error ? e.message : String(e)}`);
     return [];
   }
 }

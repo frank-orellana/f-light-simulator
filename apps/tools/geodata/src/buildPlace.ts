@@ -214,8 +214,9 @@ const runways: PlaceRunway[] = !airport ? [] : faaAirport
     })),
   }));
 
-const frequencies = !network.offline && ourAirport ? await getOurAirportFrequencies(ourAirport.ident) : [];
-const navaids = !network.offline && airport ? await getNearbyNavaids(airport.lat, airport.lon) : [];
+// Offline too: from the lists in the cache, and a place built without them says so.
+const frequencies = ourAirport ? await getOurAirportFrequencies(ourAirport.ident, network.offline) : [];
+const navaids = airport ? await getNearbyNavaids(airport.lat, airport.lon, 55, 12, network.offline) : [];
 
 /** Ground height at a point, m: Terrarium at its finest zoom. */
 async function groundAt(lat: number, lon: number): Promise<number> {
