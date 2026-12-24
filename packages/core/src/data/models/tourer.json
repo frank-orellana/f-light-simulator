@@ -163,12 +163,12 @@
       { "id": "bench", "shape": "box", "at": [0, -0.537, -0.365], "size": [1.02, 0.12, 0.24], "bevel": 0.035, "material": "leather" },
       { "id": "benchBack", "shape": "box", "at": [0.255, -0.317, -0.445], "size": [0.5, 0.42, 0.08], "bevel": 0.03, "material": "leather", "mirror": "x" }
     ] },
-    { "id": "doorHandle", "shape": "box", "at": [0.562, 1.35, -0.24], "size": [0.02, 0.028, 0.13], "bevel": 0.008, "material": "steel", "mirror": "x", "seen": "outside", "detail": "high" },
+    { "id": "doorHandle", "shape": "box", "at": [0.562, 1.35, -0.24], "size": [0.02, 0.028, 0.13], "bevel": 0.008, "material": "steel", "mirror": "x", "detail": "high" },
     { "id": "hinge", "shape": "box", "at": [0.553, 1, 0.462], "size": [0.018, 0.07, 0.03], "material": "white", "repeat": { "count": 2, "step": [0, 0.34, 0] }, "mirror": "x", "seen": "outside", "detail": "high" },
     { "id": "fuelCap", "shape": "cylinder", "at": [1.5, 2.706, 0.2], "pitch": 0.02, "roll": -0.2, "radius": 0.055, "height": 0.022, "sides": 16, "material": "steel", "mirror": "x", "detail": "high" },
     { "id": "pitot", "shape": "tube", "radius": 0.011, "path": [[-3.1, 2.881, 0.17], [-3.1, 2.761, 0.22], [-3.1, 2.761, 0.48]], "material": "steel", "detail": "high" },
     { "id": "landingLight", "shape": "cylinder", "at": [-0.24, 1.13, 2.87], "pitch": -1.5708, "radius": 0.075, "height": 0.09, "sides": 18, "material": "steel", "detail": "high" },
-    { "id": "landingLens", "shape": "cylinder", "at": [-0.24, 1.13, 2.918], "pitch": -1.5708, "radius": 0.062, "height": 0.012, "sides": 18, "material": "pale", "detail": "high" },
+    { "id": "landingLens", "shape": "cylinder", "at": [-0.24, 1.13, 2.918], "pitch": -1.5708, "radius": 0.062, "height": 0.012, "sides": 18, "material": "white", "detail": "high" },
     { "id": "finAntenna", "shape": "tube", "radius": 0.007, "path": [[0, 2.8, -4.96], [0.2, 2.9, -5.16], [0.42, 2.92, -5.42]], "material": "steel", "mirror": "x", "detail": "high" }
   ]
 }
