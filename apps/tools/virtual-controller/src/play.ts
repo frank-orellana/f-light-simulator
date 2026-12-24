@@ -186,7 +186,9 @@ async function manager(page: Page) {
   await page.getByText('RadioMaster Pocket').first().waitFor({ timeout: 30_000 });
   await wake(page);
   await press(page, /^\W*Capture inputs/);
-  await page.locator('.capture').waitFor({ timeout: SLOW });
+  // Moved only once it was read at rest: what it reads first is where it rests.
+  await page.locator('.capture .chan').filter({ hasText: /Axis 4\s*0\.00/ }).waitFor({ timeout: SLOW });
+  await page.waitForTimeout(300);
   await pico.pose({ axes: { [YAW]: 1 } });
   await page.locator('.capture h3').filter({ hasText: /Axis 4\b/ }).waitFor({ timeout: SLOW });
   await pico.pose({});
