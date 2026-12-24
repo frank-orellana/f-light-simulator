@@ -1,9 +1,11 @@
 // Extracts global airport taxiways, aprons, helipads, and gates from the OpenFreeMap z14
 // MVT `aeroway` layer (reusing the same cached .pbf tiles as openFreeMapBuildings.ts, ODbL 1.0)
-// and encodes them into our compact FLWA v1 binary format (packages/core/src/worldAeroways.ts).
+// and encodes them into our compact FLWA binary format (packages/core/src/worldAeroways.ts).
 import {
   decodeMvtGeometryRings, decodeMvtValue, fetchCachedOpenFreeMapPbf, PbReader,
 } from './openFreeMapBuildings.ts';
+import { gateStands } from './stands.ts';
+import { tileClearings } from './treeClearings.ts';
 import {
   encodeWorldAeroways, tileBounds, type TileKey, type WorldAeroways, type WorldApron,
   type WorldGate, type WorldHelipad, type WorldTaxiway,
@@ -205,7 +207,7 @@ function dedupePoints(pts: readonly Pt[], eps: number, closed: boolean): Pt[] {
   return out;
 }
 
-/** Bakes a single z14 OpenFreeMap MVT tile's aeroway layer into an FLWA v1 binary buffer. */
+/** Bakes a single z14 OpenFreeMap MVT tile's aeroway layer into an FLWA binary buffer. */
 export async function bakeSingleOpenFreeMapAerowayTile(tile: TileKey): Promise<Uint8Array> {
   const empty: WorldAeroways = { taxiways: [], aprons: [], helipads: [], gates: [] };
   const pbf = await fetchCachedOpenFreeMapPbf(tile);
@@ -287,5 +289,15 @@ export async function bakeSingleOpenFreeMapAerowayTile(tile: TileKey): Promise<U
     }
   }
 
+  if (gates.length) {
+    const { extent, buildings, roads } = await tileClearings(tile);
+    const place = ([u, v]: Pt): Pt => [u * tileW, v * tileH], line = (pts: readonly (readonly [number, number])[]) => pts.map(([mx, my]) => place([mx / extent, 1 - my / extent]));
+    gateStands({
+      gates: gates.map((g) => place([g.u, g.v])), buildings: buildings.flat().map(line),
+      taxiways: taxiways.map((t) => t.points.map(place)), aprons: aprons.map((a) => a.ring.map(place)),
+      streets: roads.filter((r) => r.kind !== 'service' && r.kind !== 'rail' && !r.bridge).map((r) => line(r.line)),
+      within: { x0: 0, z0: 0, x1: tileW, z1: tileH },
+    }).forEach((s, i) => { if (s) gates[i].stand = { u: s.x / tileW, v: s.z / tileH, heading: s.heading, size: s.size }; });
+  }
   return encodeWorldAeroways({ taxiways, aprons, helipads, gates });
 }

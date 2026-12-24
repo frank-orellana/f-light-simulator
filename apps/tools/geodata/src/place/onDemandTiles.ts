@@ -14,7 +14,7 @@ import { bakeSingleOpenFreeMapAerowayTile } from './openFreeMapAeroways.ts';
 import { bakeSingleOpenFreeMapBuildingTile } from './openFreeMapBuildings.ts';
 import { ESA_WORLDCOVER_FOREST } from './recipes.ts';
 import {
-  cityOf, isCityTile, isOwnWorldTrees, isStreetFile, isWorldBuildings, isWorldTrees, MAX_TERRAIN_ZOOM, MAX_DETAIL_ZOOM, tileBounds, tileName, WORLD_AEROWAY_ZOOM, WORLD_BUILDING_ZOOM, WORLD_STREET_ZOOM, WORLD_TILES,
+  cityOf, isCityTile, isOwnWorldTrees, isStreetFile, isWorldAeroways, isWorldBuildings, isWorldTrees, MAX_TERRAIN_ZOOM, MAX_DETAIL_ZOOM, tileBounds, tileName, WORLD_AEROWAY_ZOOM, WORLD_BUILDING_ZOOM, WORLD_STREET_ZOOM, WORLD_TILES,
   WORLD_TREE_ZOOM, type TileKey,
 } from './simCore.ts';
 import { bakeCoarseTerrainTile } from './worldGlobal.ts';
@@ -128,14 +128,14 @@ function writeAtomic(file: string, data: Uint8Array | Buffer): void {
 }
 
 /**
- * The tile in the cache; none for one of before (buildings or streets in another format, trees placed by other rules),
+ * The tile in the cache; none for one of before (in another format, trees placed by other rules),
  * which is baked again (from OpenFreeMap's own cached tile). Trees from a place's own land cover are its builder's to make.
  */
 export function keptWorldTile(kind: DynamicTileKind, file: string): Buffer | undefined {
   if (!existsSync(file)) return undefined;
   const bytes = readFileSync(file);
   const old = (kind === 'buildings' && !isWorldBuildings(bytes)) || (kind === 'city' && !isCityTile(bytes))
-    || (kind === 'streets' && !isStreetFile(bytes))
+    || (kind === 'streets' && !isStreetFile(bytes)) || (kind === 'aeroways' && !isWorldAeroways(bytes))
     || (kind === 'trees' && !isWorldTrees(bytes) && !isOwnWorldTrees(bytes));
   return old ? undefined : bytes;
 }

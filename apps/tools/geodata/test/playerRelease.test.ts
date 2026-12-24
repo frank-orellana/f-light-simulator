@@ -139,12 +139,13 @@ test('Distant scenery: only what is near, in the format of today, beside its lic
   s.tile(near, 'a');
   s.tile(near, 'ground', 'terrain');
   s.tile(far, 'x');
-  s.tile(near, 'taxiway', 'aeroways');
+  const taxiways = `FLWA\x02${'\0'.repeat(9)}`;
+  s.tile(near, taxiways, 'aeroways');
   s.tile(near, 'of a format of before', 'buildings');
   assert.equal((await s.release()).tiles, 3);
   assert.equal(s.tiles(), 'tiles/1');
   assert.match(s.read('tiles/LICENCE.txt')!, /OpenStreetMap[^]*Open Database License/);
-  assert.deepEqual([s.read(`tiles/1/imagery/${near}.bin`), s.read(`tiles/1/imagery/${far}.bin`), s.read(`tiles/1/aeroways/${near}.bin`), s.read(`tiles/1/buildings/${near}.bin`)], ['a', undefined, 'taxiway', undefined]);
+  assert.deepEqual([s.read(`tiles/1/imagery/${near}.bin`), s.read(`tiles/1/imagery/${far}.bin`), s.read(`tiles/1/aeroways/${near}.bin`), s.read(`tiles/1/buildings/${near}.bin`)], ['a', undefined, taxiways, undefined]);
   s.tile(near, 'b');
   assert.equal((await s.release()).version, 1);
   assert.equal(s.tiles(), 'tiles/2');

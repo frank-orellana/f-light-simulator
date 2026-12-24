@@ -1,8 +1,8 @@
 // Shared Web Mercator z14 world aeroway tiles (places/tiles/aeroways/14/x/y.bin).
 //
-// Format FLWA v1 (little-endian):
+// Format FLWA v2 (little-endian):
 //   0..3    ASCII "FLWA"
-//   4..5    uint16 version (1)
+//   4..5    uint16 version (2)
 //   6..7    uint16 taxiway count
 //   8..9    uint16 apron count
 //   10..11  uint16 helipad count
@@ -15,7 +15,8 @@
 //     - aprons:    uint8 surface,
 //                  uint16 pointCount + pointCount * (int16 u, int16 v)
 //     - helipads:  int16 u, int16 v, uint16 radius_dm, uint8 refLen + ref UTF-8 bytes
-//     - gates:     int16 u, int16 v, uint8 refLen + ref UTF-8 bytes
+//     - gates:     int16 u, int16 v, uint8 refLen + ref UTF-8 bytes,
+//                  uint8 stand (0 none, else 1 + size), with one: int16 u, int16 v, uint16 heading (of 65536 a turn)
 //
 // Coordinates (u, v) are fixed-point int16 scaled by 16384 (0 -> 0.0, 16384 -> 1.0, range [-2, +2),
 // ~11 cm precision at z14), preserving MVT tile buffer overhangs across tile boundaries cleanly.
@@ -25,12 +26,17 @@ import { worldTreeTilesAround } from './worldTrees.ts';
 export const WORLD_AEROWAY_ZOOM = 14;
 
 const MAGIC = 0x41574c46; // "FLWA" in little-endian
-const VERSION = 1;
+export const WORLD_AEROWAY_VERSION = 2;
 const HEADER_BYTES = 14;
 const COORD_SCALE = 16384;
 
 export type AerowaySurface = 'asphalt' | 'concrete' | 'grass';
 const SURFACES: readonly AerowaySurface[] = ['asphalt', 'concrete', 'grass'];
+
+/** How large an airliner a stand takes: spans of 26, 36 and 60 m. */
+export type StandSize = 'regional' | 'narrow' | 'wide';
+const STAND_SIZES: readonly StandSize[] = ['regional', 'narrow', 'wide'];
+const TURN = 2 * Math.PI, HEADINGS = 65536;
 
 export interface WorldTaxiway {
   surface: AerowaySurface;
@@ -60,6 +66,8 @@ export interface WorldGate {
   u: number;
   v: number;
   ref: string;
+  /** Where an airliner stands at it: the middle of its length, where its nose points (rad, clockwise from north), and how large it may be. */
+  stand?: { u: number; v: number; heading: number; size: StandSize };
 }
 
 export interface WorldAeroways {
@@ -99,7 +107,7 @@ const surfaceCode = (s: AerowaySurface) => {
   return i >= 0 ? i : 0;
 };
 
-/** Encodes a tile's taxiways, aprons, helipads, and gates into FLWA v1 binary format. */
+/** Encodes a tile's taxiways, aprons, helipads, and gates into FLWA binary format. */
 export function encodeWorldAeroways(data: WorldAeroways): Uint8Array {
   const taxiways = data.taxiways.filter((t) => t.points.length >= 2).slice(0, 65535);
   const aprons = data.aprons.filter((a) => a.ring.length >= 3).slice(0, 65535);
@@ -121,13 +129,13 @@ export function encodeWorldAeroways(data: WorldAeroways): Uint8Array {
     total += 4 + 2 + 1 + hpRefs[i].byteLength;
   }
   for (let i = 0; i < gates.length; i++) {
-    total += 4 + 1 + gtRefs[i].byteLength;
+    total += 4 + 1 + gtRefs[i].byteLength + (gates[i].stand ? 7 : 1);
   }
 
   const out = new Uint8Array(total);
   const view = new DataView(out.buffer);
   view.setUint32(0, MAGIC, true);
-  view.setUint16(4, VERSION, true);
+  view.setUint16(4, WORLD_AEROWAY_VERSION, true);
   view.setUint16(6, taxiways.length, true);
   view.setUint16(8, aprons.length, true);
   view.setUint16(10, helipads.length, true);
@@ -186,18 +194,29 @@ export function encodeWorldAeroways(data: WorldAeroways): Uint8Array {
     off += 5;
     out.set(ref, off);
     off += ref.byteLength;
+    view.setUint8(off++, g.stand ? 1 + STAND_SIZES.indexOf(g.stand.size) : 0);
+    if (g.stand) {
+      view.setInt16(off, clampInt16(g.stand.u), true);
+      view.setInt16(off + 2, clampInt16(g.stand.v), true);
+      view.setUint16(off + 4, Math.round((g.stand.heading / TURN % 1 + 1) * HEADINGS) % HEADINGS, true);
+      off += 6;
+    }
   }
   return out;
 }
 
-/** Decodes an FLWA v1 binary buffer into tile-local aeroways. */
+/** Whether these bytes are an aeroway file of today's version. */
+export const isWorldAeroways = (bytes: Uint8Array) =>
+  bytes.length >= HEADER_BYTES && decodeAscii(bytes, 0, 4) === 'FLWA' && bytes[4] === WORLD_AEROWAY_VERSION && bytes[5] === 0;
+
+/** Decodes an FLWA binary buffer into tile-local aeroways. */
 export function decodeWorldAeroways(buffer: ArrayBuffer | Uint8Array): WorldAeroways {
   const bytes = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
   if (bytes.byteLength < HEADER_BYTES) throw new Error('FLWA: buffer too short');
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   if (view.getUint32(0, true) !== MAGIC) throw new Error('FLWA: bad magic');
   const version = view.getUint16(4, true);
-  if (version !== VERSION) throw new Error(`FLWA: unsupported version ${version}`);
+  if (version !== WORLD_AEROWAY_VERSION) throw new Error(`FLWA: unsupported version ${version}`);
 
   const taxiwayCount = view.getUint16(6, true);
   const apronCount = view.getUint16(8, true);
@@ -269,7 +288,14 @@ export function decodeWorldAeroways(buffer: ArrayBuffer | Uint8Array): WorldAero
     need(refLen);
     const ref = refLen ? decodeAscii(bytes, off, refLen) : '';
     off += refLen;
-    gates[i] = { u, v, ref };
+    need(1);
+    const size = STAND_SIZES[view.getUint8(off++) - 1];
+    if (size) need(6);
+    gates[i] = { u, v, ref, ...(size ? { stand: {
+      u: view.getInt16(off, true) / COORD_SCALE, v: view.getInt16(off + 2, true) / COORD_SCALE,
+      heading: view.getUint16(off + 4, true) / HEADINGS * TURN, size,
+    } } : {}) };
+    if (size) off += 6;
   }
 
   return { taxiways, aprons, helipads, gates };

@@ -21,7 +21,7 @@ export {
   cityOf, COVER, covered, emptyCover, encodeCityTile, isCityTile, setCover, type CityBuilding, type CityFace, type Facade,
 } from '../../../../../packages/core/src/cityModels.ts';
 export {
-  decodeWorldAeroways, defaultTaxiwayWidth, encodeWorldAeroways, WORLD_AEROWAY_ZOOM, worldAerowayTilesAround,
+  decodeWorldAeroways, defaultTaxiwayWidth, encodeWorldAeroways, isWorldAeroways, WORLD_AEROWAY_ZOOM, worldAerowayTilesAround,
   type AerowaySurface, type WorldAeroways, type WorldApron, type WorldGate, type WorldHelipad, type WorldTaxiway,
 } from '../../../../../packages/core/src/worldAeroways.ts';
 export {

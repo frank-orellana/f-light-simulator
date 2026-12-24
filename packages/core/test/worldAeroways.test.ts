@@ -30,7 +30,7 @@ test('FLWA world aeroways round-trip encodes and decodes taxiways, aprons, helip
       },
     ],
     helipads: [{ u: 0.75, v: 0.25, radius: 12.5, ref: 'H1' }],
-    gates: [{ u: 0.3, v: 0.35, ref: 'B12' }],
+    gates: [{ u: 0.3, v: 0.35, ref: 'B12', stand: { u: 0.31, v: 0.36, heading: -1, size: 'wide' } }, { u: 0.5, v: 0.5, ref: '' }],
   };
 
   const encoded = encodeWorldAeroways(input);
@@ -54,8 +54,12 @@ test('FLWA world aeroways round-trip encodes and decodes taxiways, aprons, helip
   assert.equal(decoded.helipads[0].ref, 'H1');
   assert.equal(decoded.helipads[0].radius, 12.5);
 
-  assert.equal(decoded.gates.length, 1);
+  assert.equal(decoded.gates.length, 2);
   assert.equal(decoded.gates[0].ref, 'B12');
+  const { stand } = decoded.gates[0];
+  assert.equal(stand?.size, 'wide');
+  assert.ok(Math.abs(stand!.u - 0.31) < 1e-4 && Math.abs(stand!.v - 0.36) < 1e-4 && Math.abs(stand!.heading - (2 * Math.PI - 1)) < 1e-3);
+  assert.equal(decoded.gates[1].stand, undefined);
 });
 
 test('FLWA handles empty tiles and rejects invalid headers or truncated payloads', () => {
