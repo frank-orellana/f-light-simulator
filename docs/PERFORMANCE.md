@@ -435,7 +435,7 @@ same view without buildings and taxiways. In turns, twice each, on USB phones at
 - A phone keeps the world's tiles between runs (Cache `f-light-world-tiles-v1`): a comparison "without"
   must delete them first. A page screenshot also resets the size `phoneView` set.
 
-**Lighter on Low and Medium.** A tile's buildings are now 3 x 3 cells, each culled, built and thinned by
+**Lighter on Low and Medium** (the thinning since taken back on Medium: below). A tile's buildings are now 3 x 3 cells, each culled, built and thinned by
 distance on its own (`CELLS` in `render/worldBuildings.ts`): far cells keep the large buildings, the
 farthest only towers. Same scenes, the builds in turns, two or three runs each; "no windows" is the build
 before with the wall shader off.
@@ -452,6 +452,40 @@ before with the wall shader off.
 - 4 x 4 cells drew no fewer triangles than 3 x 3 worth having, for 10 to 16 more draws.
 - The Blackview's flight stopped for 0.5 to 0.95 s about three times in every build: the ground's photos,
   below.
+
+**Medium draws every house again** (24 December, Frank: looks go last). Only Low thins far cells now;
+Medium keeps the cells for culling and for building them one by one. Over Boston, in turns, frames that
+wait for the GPU: kPad downtown 47.9 and 50.1 -> 48.6 and 50.9 ms, Back Bay 49.4 and 48.4 -> 49.3 and
+49.0; Blackview Back Bay 111 and 99 -> 111. At most 5 k triangles more, as Boston's own 3D model stands in for
+most houses there. A dense city without such a model was not measured again: there it was 156 k -> 234 k
+triangles, and 56-57 -> 48-50 fps in the kPad's flight.
+
+### Streets and invisible shine (24 December 2026)
+
+`render/streets.ts` lays `map.streets` on the ground as one mesh a 250 m tile. **Shine**: ground, paving and
+walls have a black specular colour, but every pixel still worked it out; `render/noShine.ts` leaves it out.
+
+`pnpm bench --against`, Medium, 2 runs each, this PC with its CPU 4x slower, both changes together:
+
+| | Triangles | Draws | `work`, ms | Picture |
+|---|---|---|---|---|
+| Marshfield, ground | 212 k -> 212 k | 157 -> 158 | 24.2 -> 14.9 | 5.4% different: streets |
+| Marshfield, chase | 122 k -> 122 k | 103 -> 104 | 18.7 -> 13.6 | 0.5% |
+| Marshfield, flight | 206 k -> 208 k | 105 -> 112 | 18.0 -> 17.3 | 9.0% |
+| Marshfield, houses | 157 k -> 159 k | 87 -> 93 | 11.1 -> 14.5 | 4.9% |
+| Boston, downtown (no streets there) | 322 k -> 322 k | 105 -> 105 | 13.2 -> 15.7 | the same |
+| Boston, flight | 291 k -> 289 k | 96 -> 97 | 25.1 -> 14.2 | 0.4% |
+
+- `work` jumps about by several ms between runs here; the triangles, draws and pictures are the sure part.
+- Looking down on the roads beside Logan, the most street a view can hold, frames that wait for the GPU:
+  kPad Medium 39.0 -> 41.1 ms; Blackview Low 65.4 -> 66.9 ms. The shine alone had saved the kPad 3 to 5 of 52 ms
+  downtown.
+- Tiles of 125 m cost the kPad 1 ms more, all of it draws (the same with an eighth of the pixels each way).
+- Ribbons are cut along the drawn ground's triangles. Laid on core `heightAt` they were off by more than
+  their lift, and the ground showed through; finding those triangles takes 10 to 20 ms on this PC at loading.
+- Low draws the larger roads only, to 250 m; Medium, High and Ultra all, to 350, 500 and 700 m.
+- `CUSTOM_FRAGMENT_UPDATE_ALPHA` is only reached by a StandardMaterial with a diffuse texture; without one,
+  change `color.a` in `CUSTOM_FRAGMENT_BEFORE_FOG`.
 
 ### Ground photos (24 December 2026)
 
