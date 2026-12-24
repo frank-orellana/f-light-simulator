@@ -54,7 +54,7 @@ export function useStickAssign(
   function start(name: ControlName) {
     assigning.value = name;
     rest = [...raw.value];
-    ranges = [];
+    ranges = updateRanges([], rest); // from where it rests: a press may be the first change seen
     candidate.value = half.value = found.value = null;
   }
   /** The binding to use, and the assigning over. */

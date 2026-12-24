@@ -54,7 +54,7 @@ export function useAuxAssign(
     single = oneWay;
     assigning.value = name;
     rest = [...raw.value];
-    ranges = [];
+    ranges = updateRanges([], rest); // from where it rests: a press may be the first change seen
     candidate.value = half.value = null;
   }
   /** Takes what was found. With only the first way found, that one alone. */
