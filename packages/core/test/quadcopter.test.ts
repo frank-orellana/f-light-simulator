@@ -165,7 +165,7 @@ test('turtle mode: easy and trainer flip a quad lying on its back, side or nose 
     ] as const) {
       const q = tipped(spec, [...axis], angle, assist);
       run(q, {}, 0.5);
-      assert.ok(q.state.turtle, 'lying tipped: the turtle mode message shows');
+      assert.equal(q.state.turtle, 'flipping', 'lying tipped: the turtle mode message shows');
       run(q, {}, 2.5);
       assert.ok(!q.state.turtle);
       const what = `${spec === WHOOP ? 'whoop' : 'racer'} ${assist} turned ${angle.toFixed(1)}`;
@@ -180,24 +180,28 @@ test('turtle mode: easy and trainer flip a quad lying on its back, side or nose 
   assert.ok(q.state.position[1] > 1 && upright(q) > 0.9);
 });
 
-test('turtle mode: sport and acro leave it on its back, unless the turtle switch is on; then the sticks flip it', () => {
+test('turtle mode: sport and acro leave it on its back and say so, until the turtle switch flips it, or the way a stick is pushed', () => {
   for (const assist of ['sport', 'acro'] as const) {
     const q = tipped(WHOOP, [0, 0, 1], Math.PI, assist);
-    run(q, { throttle: 0.5 }, 3);
+    run(q, {}, 3);
     assert.ok(upright(q) < -0.8, `${assist}: still on its back`);
+    assert.equal(q.state.turtle, 'waiting', 'the screen says how to flip it');
+    run(q, { aux: { turtle: 1 } }, 0.1);
+    assert.equal(q.state.turtle, 'flipping');
+    run(q, { aux: { turtle: 1 } }, 2.5);
+    assert.ok(upright(q) > 0.95 && q.state.onGround && !q.state.turtle, `${assist}: the switch alone flips it`);
   }
   for (const stick of [{ roll: 1 }, { roll: -1 }, { pitch: 1 }, { pitch: -1 }]) {
     const q = tipped(RACER, [0, 0, 1], Math.PI, 'acro');
-    run(q, { aux: { turtle: 1 } }, 1);
-    assert.ok(upright(q) < -0.8 && !q.state.turtle, 'switch on, sticks centred: it waits; no message, the pilot flips it');
-    run(q, { ...stick, aux: { turtle: 1 } }, 2);
-    run(q, { aux: { turtle: 0 } }, 1);
-    assert.ok(upright(q) > 0.95 && q.state.onGround && !q.state.crashed, `${JSON.stringify(stick)}: up ${upright(q)}`);
+    run(q, { ...stick, aux: { turtle: 1 } }, 3);
+    assert.ok(upright(q) > 0.95 && q.state.onGround && !q.state.crashed, `${JSON.stringify(stick)}, still held: up ${upright(q)}`);
+    run(q, { throttle: 0.6 }, 1);
+    assert.ok(q.state.position[1] > 1, 'the stick let go, it flies');
   }
-  // A switch bound but off: no flipping, even in trainer.
+  // The switch pressed on and off again earlier changes nothing for easy and trainer.
   const off = tipped(WHOOP, [0, 0, 1], Math.PI, 'trainer');
   run(off, { aux: { turtle: 0 } }, 3);
-  assert.ok(upright(off) < -0.8);
+  assert.ok(upright(off) > 0.95);
 });
 
 test('flown into a solid gate\'s post or beam, a racer never ends up stuck inside it', () => {

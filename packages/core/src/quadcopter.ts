@@ -86,10 +86,11 @@ const BRAKE = 0.06, CLIMB = 3;
 /**
  * Turtle mode (Quadcopter.turtle): tipped with its top no higher than this (the body's up,
  * world y); the reversed motors' output, times the hover's; how long it lies still (below
- * STILL m/s) before easy and trainer flip it, and how long they try before waiting again (s);
- * the rpm below which an ESC changes the motors' direction.
+ * STILL m/s) before it is flipped, and how long a try takes before waiting again (s); how far
+ * off centre a stick picks the way over; the rpm below which an ESC changes the motors' direction.
  */
-const TIPPED = 0.2, TURTLE = 1.7, TURTLE_WAIT = 0.5, STILL = 0.3, TURTLE_TRY = 2, REVERSE_RPM = 2000;
+const TIPPED = 0.2, TURTLE = 1.7, TURTLE_WAIT = 0.5, STILL = 0.3, TURTLE_TRY = 2, TURTLE_STICK = 0.3, REVERSE_RPM = 2000;
+/** The levels that flip it on their own, with no turtle switch. */
 const TURTLE_LEVELS: readonly AssistLevel[] = ['easy', 'trainer'];
 
 // Scratch, reused every step.
@@ -137,10 +138,14 @@ export class Quadcopter implements FlightModel {
    */
   private waited = 0;
   private flown = false;
-  /** Turtle mode: wanted, the motors spinning the other way; how long it has lain still, and tried. */
+  /** Turtle mode: wanted, the motors spinning the other way; how long it has lain still, and tried;
+   *  and flipped with a stick that is still held: it waits for the stick to be let go. */
   private flipping = false;
+  private settling = false;
   private reversed = false;
   private lyingFor = 0;
+  /** Tries that ran out: each one goes the other way over from the last. */
+  private failed = 0;
   private flippingFor = 0;
   /** Angular acceleration per unit of command, rad/s² (roll, pitch, yaw). */
   private readonly authority: Vec3;
@@ -205,6 +210,8 @@ export class Quadcopter implements FlightModel {
     this.flipping = false;
     this.reversed = false;
     this.lyingFor = 0;
+    this.failed = 0;
+    this.settling = false;
     this.flippingFor = 0;
     Object.assign(this.power, { rpm: 0, amps: 0, thrust: 0, charge: 1, volts: this.motors[0].state.volts });
     return { ...parkedState(at, heading, this.restHeight()), power: this.power };
@@ -435,29 +442,32 @@ export class Quadcopter implements FlightModel {
 
   /**
    * Turtle mode, Betaflight's flip over after crash: lying on its back or side, the motors
-   * spin the other way and the props on one side lift it over the other. With a turtle switch
-   * on, the sticks pick the way over (roll or pitch); with none, easy and trainer flip it the
-   * shortest way up on their own once it lies still. True while it sets the outputs itself.
+   * spin the other way and the props on one side lift it over the other. Easy and trainer do it
+   * on their own once it lies still, sport and acro with the turtle switch on. It goes the
+   * shortest way up, or with the switch on, the way a stick is pushed (roll or pitch). True
+   * while it sets the outputs itself.
    */
   private turtle(c: Controls, dt: number): boolean {
     const s = this.state, out = this.outputs;
     rotateInto(up, s.orientation, setVec(up, 0, 1, 0));
-    const sw = c.aux?.turtle;
-    const manual = sw !== undefined && sw >= 0.5;
-    const auto = sw === undefined && TURTLE_LEVELS.includes(this.assist);
-    const tipped = (manual || auto) && up[1] < TIPPED, touching = magnitude(this.touch.force[0], this.touch.force[1], this.touch.force[2]) > 0;
+    const on = (c.aux?.turtle ?? 0) >= 0.5;
+    const pushed = Math.max(Math.abs(c.roll), Math.abs(c.pitch)) > TURTLE_STICK, steered = on && pushed;
+    const tipped = up[1] < TIPPED, flips = tipped && (on || TURTLE_LEVELS.includes(this.assist));
+    const touching = magnitude(this.touch.force[0], this.touch.force[1], this.touch.force[2]) > 0;
+    this.lyingFor = tipped && !this.flipping && touching && magnitude(s.velocity[0], s.velocity[1], s.velocity[2]) < STILL
+      ? this.lyingFor + dt : 0;
     // It starts lying on something, and goes on until it is the right way up (it may hop).
-    if (!tipped) this.flipping = false;
-    else if (manual) this.flipping ||= touching;
-    else if (this.flipping) this.flipping = (this.flippingFor += dt) < TURTLE_TRY;
-    else {
-      this.lyingFor = touching && magnitude(s.velocity[0], s.velocity[1], s.velocity[2]) < STILL ? this.lyingFor + dt : 0;
-      this.flipping = this.lyingFor >= TURTLE_WAIT;
-    }
+    if (!flips) {
+      if (this.flipping && !tipped) this.settling = steered;
+      this.flipping = false;
+    } else if (this.flipping) {
+      this.flipping = steered || (this.flippingFor += dt) < TURTLE_TRY;
+      if (!this.flipping) this.failed++;
+    } else this.flipping = steered ? touching : this.lyingFor >= TURTLE_WAIT;
     if (!this.flipping) this.flippingFor = 0;
-    if (this.flipping || !tipped) this.lyingFor = 0;
-    const lying = tipped && touching;
-    s.turtle = auto && (lying || this.flipping);
+    if (!tipped) this.failed = 0;
+    const lying = flips && touching;
+    s.turtle = lying || this.flipping ? 'flipping' : this.lyingFor >= TURTLE_WAIT ? 'waiting' : undefined;
     if (this.flipping !== this.reversed) {
       // The ESCs stop the motors before turning them the other way.
       for (let i = 0; i < this.motors.length; i++) {
@@ -468,18 +478,21 @@ export class Quadcopter implements FlightModel {
       this.reversed = this.flipping;
     }
     if (!this.reversed) {
-      if (lying) out.fill(0); // waiting to flip: motors off
-      return lying;
+      this.settling &&= pushed && !tipped;
+      const waits = lying || this.settling; // to flip, or for the stick that flipped it, which would tip it again
+      if (waits) out.fill(0);
+      return waits;
     }
     // The turn wanted, body axes (x, z): the sticks', or the one that brings the top up
     // (up × world up); flat on its back, any way over will do: a roll.
     let wx: number, wz: number;
-    if (manual) {
+    if (steered) {
       wx = -c.pitch; wz = -c.roll;
     } else {
       unrotateInto(u, s.orientation, setVec(u, -up[2], 0, up[0]));
       const n = magnitude(u[0], u[2]);
       if (n < 0.05) { wx = 0; wz = 1; } else { wx = u[0] / n; wz = u[2] / n; }
+      if (this.failed % 2) { wx = -wx; wz = -wz; }
     }
     // A backwards prop pushes down the body's y: about x, the motors in front (z > 0) turn it
     // positive; about z, those on the left (x < 0).

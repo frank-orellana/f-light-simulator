@@ -88,7 +88,7 @@ export const AUX_CONTROLS = {
   fastForward: { kind: 'switch', positions: 2, press: true }, // the game: the next speed (1×, 2×, 4×) on each move to 1
   throttleHold: { kind: 'switch', positions: 2 }, // helicopter: 1 = engine to idle, motor off (autorotation)
   governor: { kind: 'switch', positions: 2 }, // helicopter: 0 = governor off; unbound, the assist level decides
-  turtle: { kind: 'switch', positions: 2 }, // drones: 1 = turtle mode, flipped over by the sticks; unbound, easy and trainer flip on their own
+  turtle: { kind: 'switch', positions: 2 }, // drones: 1 = turtle mode, flipped back over (a stick picks the way); easy and trainer flip on their own
   menu: { kind: 'switch', positions: 2, press: true }, // the game: the menu over the paused flight on each move to 1, and back to flying
   parkingBrake: { kind: 'switch', positions: 2 }, // airplanes: 1 = wheels held, whatever the brake control says
   spoilers: { kind: 'switch', positions: 2 }, // airplanes: 1 = spoilers up, less lift and more drag to descend or slow down

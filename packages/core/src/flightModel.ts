@@ -21,8 +21,8 @@ export interface AircraftState {
    * stall angle, 1 or more stalled; 0 with no airflow. For models that know it.
    */
   stall?: number;
-  /** A quad's flight controller is flipping it back over on its own (turtle mode). */
-  turtle?: boolean;
+  /** A quad lying upside down or on its side: flipping back over (turtle mode), or waiting for the turtle switch. */
+  turtle?: 'flipping' | 'waiting';
   /** An airplane's elevator trim, -1..1 of its travel (nose up positive), for the OSD. */
   trim?: number;
   /** Moving parts, for drawing them. For models that have them. */
