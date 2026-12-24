@@ -22,8 +22,8 @@ const building: CityBuilding = {
 };
 const scene = new Scene(new NullEngine()), rect = { x0: 1000, z0: 2000, x1: 2800, z1: 3800 };
 const builds = createBuildQueue(), built: Mesh[] = [];
-const make = (stands: boolean) => cityMeshes({ cover: emptyCover(), buildings: [building] }, rect, 't', scene, new StandardMaterial('m', scene), 1.5, () => stands, () => 7, builds, (m) => built.push(m));
-const city = make(true), reach = { itself: 1000, detail: 300 };
+const make = () => cityMeshes({ cover: emptyCover(), buildings: [building] }, rect, 't', scene, new StandardMaterial('m', scene), 1.5, () => 7, -6, builds, (m) => built.push(m));
+const city = make(), reach = { reach: 5000, itself: 1000, detail: 300 };
 /** A run stops after its share of a frame: as many as there can be jobs. */
 const runAll = () => { for (let i = 0; i < 9; i++) builds.run(); };
 /** What shows from x once all that is asked for is built. */
@@ -60,7 +60,7 @@ test('the small parts only close by; what was built is kept; nothing once hidden
 });
 
 test('what it has stays until the right one is built', () => {
-  const other = make(true), from = built.length;
+  const other = make(), from = built.length;
   other.show(4000, 2200, reach);
   runAll();
   other.show(1200, 2200, reach);
@@ -70,9 +70,23 @@ test('what it has stays until the right one is built', () => {
   other.dispose();
 });
 
-test('no building where the map has its own', () => {
-  const from = built.length;
-  make(false).show(1200, 2200, reach);
+test('beyond its reach only what is large, all of a tile in one', () => {
+  const tall = { ...building, tall: 61 }, from = built.length;
+  const other = cityMeshes({ cover: emptyCover(), buildings: [building, tall] }, rect, 'sky', scene, new StandardMaterial('m', scene), 1.5, () => 7, -6, builds, (m) => built.push(m));
+  other.show(9000, 2200, reach);
   runAll();
-  assert.equal(built.length, from);
+  assert.deepEqual(built.slice(from).map((m) => [m.name, m.getTotalIndices()]), [['worldCitySky@sky', 6]]);
+  other.show(4000, 2200, reach);
+  runAll();
+  assert.deepEqual(built.slice(from).filter((m) => m.isEnabled()).map((m) => m.name), ['worldCityFar@sky/0']);
+  other.dispose();
+});
+
+test('a bridge stands above the sea, whatever the ground; nothing of it is a foundation', () => {
+  const from = built.length, bridge = cityMeshes({ cover: emptyCover(), buildings: [{ ...building, sea: true }] }, rect, 'b', scene, new StandardMaterial('m', scene), 1.5, () => 7, -6, builds, (m) => built.push(m));
+  bridge.show(2000, 2200, reach);
+  runAll();
+  const ys = built[from].getVerticesData('position')!.filter((_, i) => i % 3 === 1);
+  assert.deepEqual([Math.min(...ys), Math.max(...ys)], [-7, 6]);
+  bridge.dispose();
 });

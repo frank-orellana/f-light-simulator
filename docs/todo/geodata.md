@@ -170,13 +170,18 @@ is not built yet is greyed out with "Later" in the UI:
 ## More realistic buildings for the top places (Frank asked, 2026-12-24)
 - Boston is done: the city's own model, streamed as its own layer (`tiles/city`, `src/place/bostonModels.ts`, core
       `cityModels.ts`). Another city with an open model needs its bounds in `CITIES` and a baker like Boston's.
-- [ ] Boston, still to do: its bridges (the Zakim; four in the model downtown, they need heights above the sea), walls and
-      docks (left out: 40% of the triangles).
+- Logan is measured: `scans/logan.json` says what is where, `pnpm scan-buildings logan` makes the buildings of it from the
+      USGS laser scan (`src/scanBuildings.ts`, `place/scannedRoofs.ts`). Another airport under a scan needs only its own file
+      there and its buildings put in tiles, as `bostonModels.ts` does; Chicago could be tried the same way.
+- [ ] Logan: flying into its buildings still meets the old boxes with guessed heights (`places/kbos/buildings.json`), and
+      nothing at the tower or the bridges. Make the boxes from the scan's roofs when the place is built.
+- [ ] Logan: parked airliners at the gates (the scan has where they stood), and Terminal E's roof in its real red.
+- [ ] Boston: garden walls and docks (left out: 40% of the triangles).
 - [ ] Releases for players carry terrain, imagery and trees only (`TILE_KINDS`, `playerRelease.ts`): add `city`, which is
       public domain (some 15 MB for all of downtown and its surroundings).
 - [ ] Boston: compare walls with photos (Frank offered his own) and correct the best-known buildings by hand
       (`KNOWN` in `bostonModels.ts`; so far the Custom House, which the records have as "Brick/Stone").
-- [ ] 3. The terminals and towers of the main airports as our own model files, from public plans and our own photos.
+- [ ] The terminals and towers of the other main airports, from a scan as Logan's.
 - [ ] New York: the city's 3-D Building Model (CityGML, 2014, some 100 landmarks with real roofs). Its terms for a
       commercial game are not clear: ask Gis-support@oti.nyc.gov first.
 - [ ] Chicago: no open 3D model found. Outlines, with roofs from the public lidar (Cook County 2022, 20 points a m²) by

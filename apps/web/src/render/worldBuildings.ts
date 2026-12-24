@@ -8,8 +8,8 @@
 // so there is zero overlap.
 //
 // Where a city's own model is open (core cityModels.ts, tiles/city), its buildings (cityModels.ts)
-// stand in place of the map's.
-import { cityOf, CITY_MODELS_VERSION, covered, decodeCityTile, type CityTile } from '@f-light/core/cityModels';
+// stand in place of the map's, a place's own buildings included: field.ts leaves those to this layer.
+import { cityOf, CITY_MODELS_VERSION, covered, decodeCityTile, isCityTile, type CityTile } from '@f-light/core/cityModels';
 import { cityMeshes, type CityMeshes } from './cityModels';
 import { facadeOf, wallColour, wallLot } from './facades';
 import { Houses, houseMaterial } from './houses';
@@ -17,6 +17,7 @@ import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Scene } from '@babylonjs/core/scene';
+import { isBuildingKind } from '@f-light/core/buildings';
 import { heightAt, type FieldMap, type Structure } from '@f-light/core/map';
 import type { SceneryDetail } from '@f-light/core/settings';
 import { terrainReach, type TerrainChunk } from '@f-light/core/terrain';
@@ -37,12 +38,12 @@ const CLEAR: Clearance = { ends: 50, sides: 20, other: 10 };
 /** Foundation depth below ground (m) so buildings on sloped terrain never float. */
 const FOUNDATION = 1.2;
 
-/** reach: how far buildings are drawn; itself, detail: a city's models as they are, not simpler, and their small parts (m); minArea: no smaller ones (m²). */
-const PRESET: Record<SceneryDetail, { reach: number; minArea: number; itself: number; detail: number }> = {
-  low: { reach: 1000, minArea: 60, itself: 400, detail: 0 },
-  medium: { reach: 1600, minArea: 30, itself: 800, detail: 200 },
-  high: { reach: 2600, minArea: 0, itself: 1300, detail: 450 },
-  ultra: { reach: 4500, minArea: 0, itself: 3500, detail: 1200 },
+/** reach: how far buildings are drawn; skyline: a city's largest; itself, detail: a city's models as they are, not simpler, and their small parts (m); minArea: no smaller ones (m²). */
+const PRESET: Record<SceneryDetail, { reach: number; skyline: number; minArea: number; itself: number; detail: number }> = {
+  low: { reach: 1000, skyline: 6000, minArea: 60, itself: 400, detail: 0 },
+  medium: { reach: 1600, skyline: 7000, minArea: 30, itself: 800, detail: 200 },
+  high: { reach: 2600, skyline: 7000, minArea: 0, itself: 1300, detail: 450 },
+  ultra: { reach: 4500, skyline: 9000, minArea: 0, itself: 3500, detail: 1200 },
 };
 
 const pick = (n: number) => { const v = Math.sin(n * 12.9898) * 43758.5453; return v - Math.floor(v); };
@@ -100,8 +101,10 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
   }
 
   let eyeX = 0, eyeZ = 0;
+  /** The tiles within reach, by name; the others there are only for the skyline. */
+  let nearBy = new Set<string>();
   function show(entry: TileEntry, on: boolean) {
-    for (const m of entry.meshes) m.setEnabled(on);
+    for (const m of entry.meshes) m.setEnabled(on && nearBy.has(tileName(entry.tile)));
     if (on) entry.cityMeshes?.show(eyeX, eyeZ, PRESET[scenery]);
     else entry.cityMeshes?.hide();
   }
@@ -131,23 +134,24 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
       }
       return on >= 3;
     };
-    for (let i = 0; i < entry.buildings.length; i++) {
-      const b = entry.buildings[i];
+    const own = ownIn(entry.tile), all = [...own, ...entry.buildings];
+    for (let i = 0; i < all.length; i++) {
+      const b = all[i], isOwn = i < own.length;
       if (!b.joined) {
         n = i;
         area = b.width * b.length;
         tall = b.eave;
-        for (let j = i + 1; entry.buildings[j]?.joined; j++) {
-          area += entry.buildings[j].width * entry.buildings[j].length;
-          tall = Math.max(tall, entry.buildings[j].eave);
+        for (let j = i + 1; all[j]?.joined; j++) {
+          area += all[j].width * all[j].length;
+          tall = Math.max(tall, all[j].eave);
         }
       }
-      if (area < minArea) continue;
+      if (area < minArea && !isOwn) continue;
       const x = r.x0 + b.u * width;
       const z = r.z0 + b.v * depth;
       // Skip buildings already provided by the POI's own buildings.json or overlapping paving.
-      if (buildingSkip > 0 && Math.abs(x) < buildingSkip && Math.abs(z) < buildingSkip) continue;
-      if (paving.length && onPaving(paving, x, z, CLEAR)) continue;
+      if (!isOwn && buildingSkip > 0 && Math.abs(x) < buildingSkip && Math.abs(z) < buildingSkip) continue;
+      if (!isOwn && paving.length && onPaving(paving, x, z, CLEAR)) continue;
 
       if (inCity(b)) continue;
 
@@ -169,22 +173,46 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
     entry.builtGround = map.world?.chunksIn(r) ?? [];
 
     const name = tileName(entry.tile);
-    const ready = (mesh: Mesh) => {
-      mesh.isPickable = false;
-      mesh.receiveShadows = true;
-      mesh.freezeWorldMatrix();
-      version++;
-    };
     if (any) entry.meshes.push(houses.mesh(`worldBldg@${name}`, scene, material));
     entry.meshes.forEach(ready);
+    buildCity(entry, ready);
+    show(entry, enabled);
+  }
+
+  function ready(mesh: Mesh) {
+    mesh.isPickable = false;
+    mesh.receiveShadows = true;
+    mesh.freezeWorldMatrix();
+    version++;
+  }
+
+  /** The place's own buildings on a tile, as the world's are. */
+  function ownIn(tile: TileKey): WorldBuilding[] {
+    if (!map?.origin || !cityOf(tile)) return [];
+    const r = tileRect(map.origin, tile), found: WorldBuilding[] = [];
+    let first = false;
+    for (const s of map.structures) {
+      if (!isBuildingKind(s.kind)) continue;
+      if (!s.joined) first = s.x >= r.x0 && s.x < r.x1 && s.z >= r.z0 && s.z < r.z1;
+      if (!first || s.removed) continue;
+      const ground = s.ground ?? 0;
+      found.push({
+        u: (s.x - r.x0) / (r.x1 - r.x0), v: (s.z - r.z0) / (r.z1 - r.z0), width: s.width, length: s.length, heading: s.heading ?? 0,
+        eave: s.top - ground, ridge: (s.ridge ?? s.top) - ground, kind: s.kind, joined: !!s.joined,
+      });
+    }
+    return found;
+  }
+
+  function buildCity(entry: TileEntry, ready: (mesh: Mesh) => void) {
+    if (!map?.origin) return;
+    const r = tileRect(map.origin, entry.tile), name = tileName(entry.tile);
     if (entry.city) {
       const forMap = map, ground = (x: number, z: number) => heightAt(forMap, x, z);
       // Kept where the ground is as it was: built anew, it would be gone for some frames.
       if (entry.cityMeshes && !entry.cityMeshes.standsOn(ground)) clearCity(entry);
-      const stands = (x: number, z: number) => !(buildingSkip > 0 && Math.abs(x) < buildingSkip && Math.abs(z) < buildingSkip);
-      entry.cityMeshes ??= cityMeshes(entry.city, r, name, scene, material, FOUNDATION, stands, ground, builds, ready);
+      entry.cityMeshes ??= cityMeshes(entry.city, r, name, scene, material, FOUNDATION, ground, -(map.origin.elevation ?? 0), builds, ready);
     }
-    show(entry, enabled);
   }
 
   /** Whether it was never built, or what it was built for has changed since. */
@@ -203,15 +231,16 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
     void Promise.all([fetchTileFile('buildings', name, WORLD_BUILDINGS_VERSION), city])
       .then(([buf, cityBuf]) => {
         if (map !== forMap || loaded.get(name) !== entry) return;
-        if (!buf && !cityBuf) {
+        if (!buf && !cityBuf && !ownIn(tile).length) {
           entry.status = 'missing';
           return;
         }
         try {
           entry.buildings = buf ? decodeWorldBuildings(buf) : [];
-          if (cityBuf) entry.city = decodeCityTile(cityBuf);
+          // One of another version (a places server not started again since) leaves the map's own.
+          if (cityBuf && isCityTile(new Uint8Array(cityBuf))) entry.city = decodeCityTile(cityBuf);
           entry.status = 'ready';
-          queueBuild(entry);
+          if (nearBy.has(name)) queueBuild(entry);
         } catch {
           entry.status = 'missing';
         }
@@ -279,7 +308,10 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
       eyeZ = z;
       const reach = PRESET[scenery].reach;
       const wanted = worldBuildingTilesAround(map.origin!, x, z, reach, WORLD_BUILDING_ZOOM);
-      const active = new Set<string>();
+      const active = new Set<string>(), forMap = map;
+      nearBy = new Set(wanted.map(tileName));
+      // A city's farther tiles, for its skyline.
+      for (const tile of worldBuildingTilesAround(map.origin!, x, z, PRESET[scenery].skyline, WORLD_BUILDING_ZOOM)) if (cityOf(tile) && !nearBy.has(tileName(tile))) wanted.push(tile);
       for (const tile of wanted) {
         const name = tileName(tile);
         active.add(name);
@@ -288,7 +320,8 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
           if (groundUnder(map, terrainSkip, tile)) load(tile);
         } else {
           entry.used = clock;
-          queueBuild(entry);
+          if (nearBy.has(name)) queueBuild(entry);
+          else if (entry.city && !entry.cityMeshes) builds.add(entry, () => { if (map === forMap && loaded.get(name) === entry && !entry.cityMeshes) { buildCity(entry, ready); show(entry, enabled); } });
           show(entry, enabled);
         }
       }

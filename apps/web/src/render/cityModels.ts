@@ -1,7 +1,7 @@
 // A city's own 3D model of its buildings (core cityModels.ts) as meshes: each streamed tile's in
 // PARTS x PARTS of them, so that what is out of sight is not drawn, with the small parts
 // (chimneys, plant on roofs, parapets) apart, drawn only near by. Far away a simpler shape
-// stands for each. Each part is built when first in reach, on its own: a whole tile held a frame for 150 ms.
+// stands for each, and beyond that only the large ones, a tile's in one mesh: the skyline. Each part is built when first in reach, on its own: a whole tile held a frame for 150 ms.
 import type { Material } from '@babylonjs/core/Materials/material';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Scene } from '@babylonjs/core/scene';
@@ -32,10 +32,10 @@ interface Part {
 }
 
 export type CityMeshes = ReturnType<typeof cityMeshes>;
-/** stands: false where the map has buildings of its own; changed: called with each new mesh, before it shows. */
+/** sea: its height in the map's frame; changed: called with each new mesh, before it shows. */
 export function cityMeshes(
   city: CityTile, rect: { x0: number; z0: number; x1: number; z1: number }, name: string, scene: Scene, material: Material, foundation: number,
-  stands: (x: number, z: number) => boolean, heightAt: (x: number, z: number) => number, builds: BuildQueue, changed: (mesh: Mesh) => void,
+  heightAt: (x: number, z: number) => number, sea: number, builds: BuildQueue, changed: (mesh: Mesh) => void,
 ) {
   const width = rect.x1 - rect.x0, depth = rect.z1 - rect.z0, half = Math.max(width, depth) / PARTS / 2;
   const parts = Array.from({ length: PARTS * PARTS }, (_, i): Part => ({
@@ -44,9 +44,16 @@ export function cityMeshes(
   }));
   for (const b of city.buildings) {
     const x = rect.x0 + b.u * width, z = rect.z0 + b.v * depth;
-    if (!stands(x, z)) continue;
     const at = Math.min(PARTS - 1, Math.floor(b.v * PARTS)) * PARTS + Math.min(PARTS - 1, Math.floor(b.u * PARTS));
-    parts[at].buildings.push({ b, x, z, ground: heightAt(x, z) });
+    parts[at].buildings.push({ b, x, z, ground: b.sea ? sea : heightAt(x, z) });
+  }
+  const sky: { meshes?: readonly Mesh[]; key: object } = { key: {} };
+  function buildSky() {
+    if (gone || sky.meshes) return;
+    const x = (rect.x0 + rect.x1) / 2, z = (rect.z0 + rect.z1) / 2, data = meshData(parts.flatMap((p) => p.buildings).filter(({ b }) => isLandmark(b)), x, z, KINDS.far.faces, foundation);
+    sky.meshes = data ? [wallMesh(`worldCitySky@${name}`, scene, material, x, z, data)] : [];
+    sky.meshes.forEach(changed);
+    wanted();
   }
   let gone = false, wanted: () => void = () => {};
   const on = (part: Part, kind: Kind, shown: boolean) => { for (const m of part.meshes[kind] ?? []) m.setEnabled(shown); };
@@ -58,9 +65,16 @@ export function cityMeshes(
     wanted();
   }
   return {
-    /** The buildings themselves within `itself` (m) of the eye and what stands for them beyond; the small parts only within `detail`. */
-    show(x: number, z: number, { itself, detail }: { itself: number; detail: number }) {
+    /** The buildings themselves within `itself` (m) of the eye and what stands for them beyond; the small parts only within `detail`; past `reach` the skyline. */
+    show(x: number, z: number, { reach, itself, detail }: { reach: number; itself: number; detail: number }) {
       wanted = () => {
+        const away = Math.hypot(Math.max(0, rect.x0 - x, x - rect.x1), Math.max(0, rect.z0 - z, z - rect.z1)), far = away > reach;
+        if (far && !sky.meshes) builds.add(sky.key, buildSky);
+        for (const m of sky.meshes ?? []) m.setEnabled(far);
+        if (far) {
+          if (sky.meshes) for (const part of parts) for (const kind of ['near', 'small', 'far'] as const) on(part, kind, false);
+          return;
+        }
         for (const part of parts) {
           if (!part.buildings.length) continue;
           const away = Math.hypot(Math.max(0, Math.abs(x - part.x) - half), Math.max(0, Math.abs(z - part.z) - half));
@@ -75,18 +89,28 @@ export function cityMeshes(
       wanted();
     },
     hide() {
-      wanted = () => { for (const part of parts) for (const kind of ['near', 'small', 'far'] as const) on(part, kind, false); };
+      wanted = () => { for (const m of sky.meshes ?? []) m.setEnabled(false); for (const part of parts) for (const kind of ['near', 'small', 'far'] as const) on(part, kind, false); };
       wanted();
     },
     /** Whether the ground is where it was built on. */
-    standsOn: (ground: (x: number, z: number) => number) => parts.every((p) => p.buildings.every((b) => b.ground === ground(b.x, b.z))),
+    standsOn: (ground: (x: number, z: number) => number) => parts.every((p) => p.buildings.every(({ b, ground: is, x, z }) => b.sea || is === ground(x, z))),
     /** What casts shadows: each part once. */
     casters: (): readonly Mesh[] => parts.flatMap((p) => p.meshes.near ?? p.meshes.far ?? []),
     dispose() {
       gone = true;
+      for (const m of sky.meshes ?? []) m.dispose(false, false);
       for (const part of parts) for (const list of Object.values(part.meshes)) for (const m of list) m.dispose(false, false); // the material is shared
     },
   };
+}
+
+/** Whether a building shows from kilometres away: tall, or as long as a terminal. */
+function isLandmark(b: CityBuilding) {
+  if (b.tall > 60) return true;
+  if (b.sea) return false;
+  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+  for (let i = 0; i < b.points.length; i += 3) { x0 = Math.min(x0, b.points[i]); x1 = Math.max(x1, b.points[i]); z0 = Math.min(z0, b.points[i + 2]); z1 = Math.max(z1, b.points[i + 2]); }
+  return Math.max(x1 - x0, z1 - z0) > 110 && b.tall > 8;
 }
 
 function meshData(list: readonly Placed[], x0: number, z0: number, range: Range, foundation: number) {
@@ -124,7 +148,7 @@ function meshData(list: readonly Placed[], x0: number, z0: number, range: Range,
         used[q] = n;
         indices[k++] = n;
         positions[3 * n] = x + px - x0;
-        positions[3 * n + 1] = ground + (py < 0 ? -foundation : py);
+        positions[3 * n + 1] = ground + (py < 0 && !b.sea ? -foundation : py);
         positions[3 * n + 2] = z + pz - z0;
         normals[4 * n] = Math.round(nx * 127);
         normals[4 * n + 1] = Math.round(ny * 127);

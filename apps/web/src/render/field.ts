@@ -12,13 +12,16 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { Scene } from '@babylonjs/core/scene';
+import { cityOf, cityZones } from '@f-light/core/cityModels';
 import {
-  heightAt, withTerrain, type FieldMap, type Structure,
+  heightAt, localToGeo, withTerrain, type FieldMap, type Structure,
 } from '@f-light/core/map';
 import { isBuildingKind, withBuildings, type BuildingRow } from '@f-light/core/buildings';
 import { decodeTerrain } from '@f-light/core/terrain';
 import { reportMissing } from '../platform/errors';
 import { placeFetch } from '../platform/placeFiles';
+import { WORLD_BUILDING_ZOOM } from '@f-light/core/worldBuildings';
+import { tileOf } from '@f-light/core/worldTiles';
 import type { Season, SceneryDetail } from '@f-light/core/settings';
 import { fadeWithDistance } from './distanceFade';
 import { detailGround } from './groundDetail';
@@ -339,6 +342,18 @@ export interface Field {
   dispose(): void;
 }
 
+/** Without the buildings on a city's tiles: worldBuildings.ts draws those, the city's own model of them where it is there. */
+function withoutCity(map: FieldMap, structures: readonly Structure[]): readonly Structure[] {
+  const { origin } = map;
+  if (!origin || !cityZones(origin, 20_000).length) return structures;
+  let left = false;
+  return structures.map((s) => {
+    if (!isBuildingKind(s.kind)) return s;
+    if (!s.joined) { const [lat, lon] = localToGeo(origin, s.x, s.z); left = !!cityOf(tileOf(lat, lon, WORLD_BUILDING_ZOOM)); }
+    return left ? { ...s, removed: true } : s;
+  });
+}
+
 /** The last field's version. */
 let versions = 0;
 
@@ -416,7 +431,7 @@ export function buildField(
     meshes.push(ground);
   }
 
-  let builtStructures = buildStructures(scene, map.structures, paint, reach, photo);
+  let builtStructures = buildStructures(scene, withoutCity(map, map.structures), paint, reach, photo);
   const authored = createMapObjects(scene, scenery, paint);
   /** What casts shadows: the map's own buildings, and the objects placed on it. */
   const buildings = () => [...builtStructures.buildings, ...authored.meshes];
@@ -537,7 +552,7 @@ export function buildField(
     for (const material of new Set(builtStructures.buildings.map((m) => m.material))) material?.dispose(true, true);
     for (const mesh of old) mesh.dispose();
     // The paving stays as it is.
-    const { buildings: made, houses } = buildStructures(scene, structures.map((s) => (isBuildingKind(s.kind) ? s : { ...s, removed: true })), paint, reach, photo);
+    const { buildings: made, houses } = buildStructures(scene, withoutCity(map, structures).map((s) => (isBuildingKind(s.kind) ? s : { ...s, removed: true })), paint, reach, photo);
     builtStructures = { ...builtStructures, buildings: made, houses };
     for (const mesh of houses) {
       isHouse.add(mesh);

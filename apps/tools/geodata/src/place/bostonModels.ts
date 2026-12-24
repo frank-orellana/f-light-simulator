@@ -9,8 +9,10 @@ import { MeshoptSimplifier } from 'meshoptimizer';
 import { parseCsv } from '../csv.ts';
 import { BUILD_CACHE, UA } from '../paths.ts';
 import {
-  COVER, emptyCover, encodeCityTile, geoToLocal, setCover, tileBounds, tileOf, type CityBuilding, type Facade, type GeoPoint, type TileKey,
+  COVER, covered, emptyCover, encodeCityTile, geoToLocal, setCover, tileBounds, tileOf, type CityBuilding, type Facade, type GeoPoint, type TileKey,
 } from './simCore.ts';
+import { loganTower } from './loganTower.ts';
+import type { ScannedBuilding, ScanPlan } from './scanned.ts';
 import { facesOf, type Solid } from './solid.ts';
 import { fromStatePlane, toStatePlane } from './statePlane.ts';
 import { cached, mercatorPixel, network, TILE } from './tiles.ts';
@@ -142,6 +144,23 @@ export function parseObj(text: string) {
 
 const numberOf = (s: string) => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
 
+/** Logan's, from a laser scan (scanBuildings.ts), and its tower: the city's model has little there. */
+let scanned: ScannedBuilding[] | undefined;
+const loganBuildings = () => scanned ??= [
+  ...JSON.parse(readFileSync(new URL('../../scans/logan.solids.json', import.meta.url), 'utf8')) as ScannedBuilding[], ...loganTower(),
+];
+
+const plan = JSON.parse(readFileSync(new URL('../../scans/logan.json', import.meta.url), 'utf8')) as ScanPlan;
+const within = (ring: [number, number][], [x, z]: readonly [number, number]) => {
+  let is = false;
+  ring.forEach(([a, b], i) => { const [c, d] = ring[(i + 1) % ring.length]; if ((b > z) !== (d > z) && x < a + (c - a) * (z - b) / (d - b)) is = !is; });
+  return is;
+};
+
+/** Parts that a bridge is cut into, m a side: a tile holds what is near its middle. */
+const SPAN = 300;
+const BRIDGE = [182, 178, 170] as const, ROAD = [112, 112, 114] as const;
+
 /** photo: the aerial picture that the roofs' colours are taken from. */
 export async function bakeBostonTile(tile: TileKey, photo?: WorldImagerySource): Promise<Uint8Array> {
   const buildings: CityBuilding[] = [], cover = emptyCover(), b = tileBounds(tile);
@@ -151,6 +170,48 @@ export async function bakeBostonTile(tile: TileKey, photo?: WorldImagerySource):
   const parcels = await walls;
   await MeshoptSimplifier.ready;
   const colourAt = photo ? await photoOf(photo, tile) : undefined;
+  type Look = (tall: number, area: number) => Pick<CityBuilding, 'facade' | 'wall'> & { roof?: CityBuilding['roof'] };
+  /** Where each building that is in stands: the city has some twice. */
+  const stood: { lat: number; lon: number; tall: number; area: number }[] = [];
+  /** Heights from the ground, or a bridge's from the sea. */
+  function add(solid: Solid, centre: GeoPoint, lot: number, look: Look, { bridge = false, error = 2 } = {}) {
+    const { points, faces, large, own } = facesOf(solid, { raised: bridge, error });
+    if (!faces.length) return;
+    const spots = solid.triangles.map((t) => t.map((i) => solid.points[i])).filter((t) => upward(t) > 0.35).map((t) => t.map(([x, , z]) => {
+      const at = localPlace(centre, x, z);
+      return inTile(at.lat, at.lon);
+    }));
+    if (!bridge) for (const t of spots) fill(cover, t);
+    // Of a bridge only its towers: the open map has them as buildings.
+    else for (const [x, y, z] of solid.points) if (y > 50) for (const p of [-6, 0, 6]) for (const q of [-6, 0, 6]) { const at = localPlace(centre, x + p, z + q); setCover(cover, ...inTile(at.lat, at.lon)); }
+    const home = tileOf(centre.lat, centre.lon, tile.z);
+    if (home.x !== tile.x || home.y !== tile.y) return; // the tile next to it has it
+    const tall = Math.max(...points.map((p) => p[1]));
+    if (tall < 2 && !bridge) return;
+    const xs = points.map((p) => p[0]), zs = points.map((p) => p[2]);
+    const area = (Math.max(...xs) - Math.min(...xs)) * (Math.max(...zs) - Math.min(...zs));
+    if (!bridge) {
+      const twin = stood.some((o) => Math.abs(o.tall - tall) < 1 && Math.abs(o.area / area - 1) < 0.1 && Math.hypot(...geoToLocal(centre, o.lat, o.lon)) < 3);
+      if (twin) return;
+      stood.push({ lat: centre.lat, lon: centre.lon, tall, area });
+    }
+    const [u, v] = inTile(centre.lat, centre.lon), { roof, ...walls } = look(tall, area);
+    buildings.push({ u, v, tall: Math.max(0, tall), sea: bridge, ...walls, roof: roof ?? (colourAt && roofColour(spots, colourAt)) ?? (bridge ? ROAD : ROOFS[(lot >>> 8) % ROOFS.length]), points: points.flat(), faces, large, own });
+  }
+
+  const near = loganBuildings().filter((s) => { const [u, v] = inTile(s.lat, s.lon); return u > -0.6 && v > -0.6 && u < 1.6 && v < 1.6; });
+  const addScanned = (s: ScannedBuilding) => add({
+    points: Array.from({ length: s.points.length / 3 }, (_, i) => [s.points[3 * i] / 100, s.points[3 * i + 1] / 100, s.points[3 * i + 2] / 100]),
+    triangles: Array.from({ length: s.triangles.length / 3 }, (_, i) => [s.triangles[3 * i], s.triangles[3 * i + 1], s.triangles[3 * i + 2]]),
+  }, { lat: s.lat, lon: s.lon, elevation: 0 }, numberOf(s.name), () => ({ facade: s.facade, wall: s.wall, roof: s.roof }), { error: 1 }); // roofs that lie near each other's heights: 2 m made tents of them
+  for (const s of near) if (!s.rest) addScanned(s);
+  const logan = cover.slice();
+  // Nothing else stands among the terminals: the scan has all that there is.
+  if (near.length) for (let y = 0; y < COVER; y++) for (let x = 0; x < COVER; x++) {
+    const u = (x + 0.5) / COVER, v = (y + 0.5) / COVER, at = geoToLocal({ ...plan.origin, elevation: 0 }, b.south + v * (b.north - b.south), b.west + u * (b.east - b.west));
+    if (plan.zones.some((z) => within(z.outline, at))) setCover(cover, u, v);
+  }
+
   for (const name of bostonTiles(tile)) {
     const file = `BOS_${name}_BldgModels_OBJ.zip`;
     const pack = unzipSync(await cached(join('boston', file), `${MODELS}/${file}`), { filter: (f) => f.name.endsWith('.zip') });
@@ -159,41 +220,58 @@ export async function bakeBostonTile(tile: TileKey, photo?: WorldImagerySource):
       const json = names.find((n) => n.endsWith('.json')), obj = names.find((n) => n.endsWith('.obj'));
       if (!json || !obj) continue;
       const read = JSON.parse(strFromU8(files[json])) as Meta | Meta[], meta = Array.isArray(read) ? read[0] : read;
-      if (meta.Status !== 'Current' || meta.StructType !== 'Building') continue;
-      const model = parseObj(strFromU8(files[obj]));
+      if (meta.Status !== 'Current' || (meta.StructType !== 'Building' && meta.StructType !== 'Bridge')) continue;
+      const model = parseObj(strFromU8(files[obj])), lot = numberOf(meta.Model_ID);
       if (!model.triangles.length) continue;
-      const mid = [0, 1].map((k) => { let lo = Infinity, hi = -Infinity; for (const p of model.points) { lo = Math.min(lo, p[k]); hi = Math.max(hi, p[k]); } return (lo + hi) / 2; });
-      const centre = toLatLon(mid[0], mid[1]);
-      const ground = meta.Gnd_El_Ft ?? meta.Z_MIn_Ft ?? 0;
-      // State Plane's north is up to half a degree off the true one: each corner by way of its place.
-      const solid: Solid = {
-        points: model.points.map(([x, y, z]) => {
-          const at = toLatLon(x, y), [east, north] = geoToLocal(centre, at.lat, at.lon);
-          return [east, (z - ground) * FOOT, north];
-        }),
-        triangles: model.triangles,
+      /** Some of its triangles, their heights above `ground` (feet). */
+      const placed = (triangles: typeof model.triangles, ground: number) => {
+        const [x0, x1, y0, y1] = triangles.flat().reduce(([a, b, c, d], i) => { const [x, y] = model.points[i]; return [Math.min(a, x), Math.max(b, x), Math.min(c, y), Math.max(d, y)]; }, [Infinity, -Infinity, Infinity, -Infinity]);
+        const centre = toLatLon((x0 + x1) / 2, (y0 + y1) / 2);
+        // State Plane's north is up to half a degree off the true one: each corner by way of its place.
+        const solid: Solid = {
+          points: model.points.map(([x, y, z]) => {
+            const at = toLatLon(x, y), [east, north] = geoToLocal(centre, at.lat, at.lon);
+            return [east, (z - ground) * FOOT, north];
+          }),
+          triangles,
+        };
+        return { centre, solid };
       };
-      const { points, faces, large, own } = facesOf(solid);
-      if (!faces.length) continue;
-      const roofs = solid.triangles.map((t) => t.map((i) => solid.points[i])).filter((t) => upward(t) > 0.35);
-      const spots = roofs.map((t) => t.map(([x, , z]) => {
-        const at = localPlace(centre, x, z);
-        return inTile(at.lat, at.lon);
-      }));
-      for (const t of spots) fill(cover, t);
-      const home = tileOf(centre.lat, centre.lon, tile.z);
-      if (home.x !== tile.x || home.y !== tile.y) continue; // the tile next to it has it
-      const tall = Math.max(...points.map((p) => p[1]));
-      if (tall < 2) continue;
-      const xs = points.map((p) => p[0]), zs = points.map((p) => p[2]);
-      const area = (Math.max(...xs) - Math.min(...xs)) * (Math.max(...zs) - Math.min(...zs));
-      const [u, v] = inTile(centre.lat, centre.lon), lot = numberOf(meta.Model_ID);
+      if (meta.StructType === 'Bridge') {
+        const parts = new Map<string, typeof model.triangles>();
+        for (const t of model.triangles) {
+          const key = [0, 1].map((k) => Math.floor((model.points[t[0]][k] + model.points[t[1]][k] + model.points[t[2]][k]) / 3 * FOOT / SPAN)).join(), part = parts.get(key);
+          if (part) part.push(t); else parts.set(key, [t]);
+        }
+        for (const part of parts.values()) {
+          const { centre, solid } = placed(part, 0);
+          add(trimmed(solid), centre, lot, () => ({ facade: 'plain', wall: BRIDGE }), { bridge: true, error: 0.7 });
+        }
+        continue;
+      }
+      // The ground's height is in metres, whatever its name says; the model's own are feet.
+      const { centre, solid } = placed(model.triangles, meta.Gnd_El_Ft != null ? meta.Gnd_El_Ft / FOOT : meta.Z_MIn_Ft ?? 0);
+      if (covered(logan, ...inTile(centre.lat, centre.lon))) continue;
       const recorded = parcels.get((meta.Parcel_ID ?? '').replace(/\s/g, '').padStart(10, '0')), known = KNOWN[meta.Name ?? ''];
-      const parcel = known ? { finish: known, year: recorded?.year ?? 0 } : recorded;
-      buildings.push({ u, v, tall, ...dress(parcel, tall, area, lot), roof: (colourAt && roofColour(spots, colourAt)) ?? ROOFS[(lot >>> 8) % ROOFS.length], points: points.flat(), faces, large, own });
+      add(solid, centre, lot, (tall, area) => dress(known ? { finish: known, year: recorded?.year ?? 0 } : recorded, tall, area, lot));
     }
   }
+  // Hangars and sheds that only the scan has.
+  const city = cover.slice();
+  for (const s of near) {
+    if (!s.rest) continue;
+    let on = 0, all = 0;
+    for (let i = 0; i < s.points.length; i += 3) { const at = localPlace({ ...s, elevation: 0 }, s.points[i] * 0.007, s.points[i + 2] * 0.007); all++; if (covered(city, ...inTile(at.lat, at.lon))) on++; }
+    if (on < 0.3 * all) addScanned(s);
+  }
   return encodeCityTile({ cover, buildings });
+}
+
+/** Only the corners that its triangles have. */
+function trimmed({ points, triangles }: Solid): Solid {
+  const ids = new Map<number, number>(), kept: Solid['points'] = [];
+  const id = (i: number) => { let n = ids.get(i); if (n === undefined) { ids.set(i, n = kept.length); kept.push(points[i]); } return n; };
+  return { triangles: triangles.map(([a, b, c]) => [id(a), id(b), id(c)]), points: kept };
 }
 
 const ROOFS: Colours = [[92, 94, 98], [120, 120, 118], [70, 70, 74], [140, 138, 132]];
