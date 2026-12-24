@@ -2,6 +2,7 @@
 // beyond as a backdrop), with trees and structures. Plain data and pure functions, so the renderer and the physics read the
 // same map, and maps can later come from files (see TODO "Maps as data"). The maps
 // themselves: town.ts, marshfield.ts; the list of them: maps.ts.
+import type { Street } from './streetFile.ts';
 import type { SpotKind } from './aircraft.ts';
 import type { MapObjects } from './props.ts';
 import type { Vec3 } from './math.ts';
@@ -223,6 +224,8 @@ export interface FieldMap {
   /** Who the photos are from, as they ask to be credited (a name: not translated). */
   imageryCredit?: string;
   water?: WaterGrid;
+  /** Streets to draw on the ground (streetFile.ts), from OpenStreetMap; tunnels are left out. */
+  streets?: readonly Street[];
   /**
    * Where the terrain is detailed (geodata's build-place makes terrainFile from them):
    * airports, and whatever else is worth flying to.

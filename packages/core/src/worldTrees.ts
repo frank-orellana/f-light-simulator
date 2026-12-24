@@ -16,7 +16,7 @@
 //     kind: Uint8 (shape + 2 * place, as map.ts FileTree.kind)
 //     flags: Uint8 (reserved = 0)
 import { localToGeo, type GeoPoint } from './map.ts';
-import { tileOf, tileRect, type TileKey } from './worldTiles.ts';
+import { tileName, tileOf, tileRect, type TileKey } from './worldTiles.ts';
 
 /** Web Mercator zoom level used for world tree tiles (~1.8 km a side at 42° lat). */
 export const WORLD_TREE_ZOOM = 14;
@@ -147,6 +147,25 @@ export interface TreeClearings {
 export function treesClearOf(trees: readonly WorldTree[], c: TreeClearings): WorldTree[] {
   const blocked = treeBlocker(c);
   return trees.filter((tree) => !blocked(tree.u * c.extent, (1 - tree.v) * c.extent));
+}
+
+/**
+ * Whether x, z (metres in the frame of a map with this origin) is on a road of these tiles, all of one
+ * zoom; never where there is no tile. A tile's roads reach a little past its edge, so one is enough.
+ */
+export function roadCover(origin: GeoPoint, tiles: readonly { tile: TileKey; clearings: TreeClearings }[]): (x: number, z: number) => boolean {
+  if (!tiles.length) return () => false;
+  const zoom = tiles[0].tile.z;
+  const found = new Map(tiles.map(({ tile, clearings }) => [tileName(tile), {
+    rect: tileRect(origin, tile), extent: clearings.extent, blocked: treeBlocker({ ...clearings, buildings: [] }),
+  }]));
+  return (x, z) => {
+    const [lat, lon] = localToGeo(origin, x, z);
+    const t = found.get(tileName(tileOf(lat, lon, zoom)));
+    if (!t) return false;
+    const { x0, z0, x1, z1 } = t.rect;
+    return t.blocked((x - x0) / (x1 - x0) * t.extent, (z1 - z) / (z1 - z0) * t.extent);
+  };
 }
 
 /** Whether a point, in the tile's vector-tile units, is on one of the buildings or roads. */

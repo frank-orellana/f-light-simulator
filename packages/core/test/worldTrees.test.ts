@@ -59,6 +59,22 @@ test('treesClearOf: trees on a building or a road are left out, a courtyard keep
   assert.equal(treesClearOf(trees, { extent: 4096, buildings: [], roads: [] }).length, trees.length);
 });
 
+test('roadCover: a point in a map\'s metres is on a road of the tile it falls in', async () => {
+  const { roadCover } = await import('../src/worldTrees.ts');
+  const { tileOf, tileRect } = await import('../src/worldTiles.ts');
+  const origin = { lat: 42.36294444, lon: -71.00638888, elevation: 5.8 };
+  const tile = tileOf(origin.lat, origin.lon, 14), rect = tileRect(origin, tile);
+  // A road from west to east a quarter of the way down from the tile's north edge, 20 units each side.
+  const clearings = { extent: 4096, buildings: [[[[0, 0], [4096, 0], [4096, 4096], [0, 4096]]]] as [number, number][][][], roads: [{ line: [[-64, 1024], [4160, 1024]] as [number, number][], half: 20 }] };
+  const onRoad = roadCover(origin, [{ tile, clearings }]);
+  const unit = (rect.x1 - rect.x0) / 4096, x = (rect.x0 + rect.x1) / 2, z = rect.z1 - (rect.z1 - rect.z0) / 4;
+  assert.ok(onRoad(x, z) && onRoad(rect.x0 + 1, z), 'to the edge');
+  assert.ok(onRoad(x, z + 18 * unit) && !onRoad(x, z + 23 * unit) && !onRoad(x, z - 23 * unit));
+  assert.ok(!onRoad(x, z - 500), 'the buildings do not count');
+  assert.ok(!onRoad(rect.x1 + 5, z), 'another tile');
+  assert.equal(roadCover(origin, [])(x, z), false);
+});
+
 test('FLWT bounds tree kind codes to valid 0..5 range on encode and decode', () => {
   for (const badKind of [6, 99]) {
     const encoded = encodeWorldTrees([{ u: 0.5, v: 0.5, height: 10, kind: 1 }]);
