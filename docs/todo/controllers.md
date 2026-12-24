@@ -44,7 +44,6 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
             it (`pulse` or `playEffect`); gates, laps, countdowns, crashes, lesson steps, boards moved
             in VR; a switch in Settings. Tried with recorded calls only. Feel it and tune the strengths on:
             - [ ] Quest 3 remotes.
-            - [ ] An Xbox controller.
             - [ ] Switch Pro and Joy-Cons over Bluetooth, in Chrome.
       - [ ] Xbox One controller (Frank, 2026-12-22):
             - [ ] A default action for the Y button, left empty: "Cockpit or outside" repeats what

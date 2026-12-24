@@ -58,6 +58,7 @@ Fails if: a build process outlives its server, two servers run at once, the fiel
 rebuilt, or a draft lands in apps/web/public/places.
 
 ## 6. Trees 2.5 km round the pilot (docs/todo/trees.md, stopgap)
+Frank, 2026-12-23: rebuilt every place, and they seem fine so far; steps 2 to 5 not checked one by one.
 1. Every place shows "old builder" (builder 10). Rebuild them: `pnpm --filter geodata rebuild-places
    --outdated --world --sync` (or Places, "Rebuild outdated").
 2. Check the sizes: each place's Overview, Size, stays under its budget (15 MB). The build log line
