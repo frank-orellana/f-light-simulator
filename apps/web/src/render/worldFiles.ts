@@ -34,6 +34,17 @@ export async function fetchRemoteCached(url: string): Promise<Response | undefin
   return fetch(url);
 }
 
+const OWN = new Set(__OWN_TILES__);
+/**
+ * The game's own copy of a tile (terrain/13/2466/3037.bin); undefined: not fetched. Asked only for the
+ * layers and zooms it has some of: asking for each tile, and then the places server, was some 600
+ * requests for nothing in one flight over Boston, each a wait on a phone.
+ */
+export async function fetchOwnTile(file: string): Promise<Response | undefined> {
+  const [layer, zoom] = file.split('/');
+  return OWN.has(`${layer}/${zoom}`) ? fetch(`tiles/${file}`).catch(() => undefined) : undefined;
+}
+
 let waiting = 0;
 /** The world's tile files on their way: what is drawn isn't all there yet (dev/bench.ts). */
 export const tilesOnTheWay = () => waiting;
@@ -52,7 +63,7 @@ export async function fetchTileFile(layer: string, name: string, version?: numbe
 }
 
 async function tileFile(file: string): Promise<ArrayBuffer | undefined> {
-  const local = await fetch(`tiles/${file}`).catch(() => undefined);
+  const local = await fetchOwnTile(file);
   if (local && isTile(local)) return local.arrayBuffer();
   if (PLACES_BASE_URL) {
     const remote = await fetchRemoteCached(remoteTileUrl(file)).catch(() => undefined);

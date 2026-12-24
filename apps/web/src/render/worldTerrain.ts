@@ -28,7 +28,7 @@ import { PLACES_BASE_URL, remoteTileUrl } from '../platform/places';
 import { photoChain } from './photoChain';
 import { placeFetch } from '../platform/placeFiles';
 import { isTile } from './isTile';
-import { fetchRemoteCached } from './worldFiles';
+import { fetchOwnTile, fetchRemoteCached } from './worldFiles';
 import type { BuildQueue } from './buildQueue';
 
 /** Seconds between choosing tiles: the camera moves little in between. */
@@ -241,20 +241,20 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
   async function fetchTerrainTile(name: string): Promise<ArrayBuffer> {
     const packed = map?.bundledTiles && await bundled(`tiles/terrain/${name}.bin`);
     if (packed && isTile(packed)) return packed.arrayBuffer();
-    const local = await fetch(`tiles/terrain/${name}.bin`);
-    if (isTile(local)) return local.arrayBuffer();
+    const local = await fetchOwnTile(`terrain/${name}.bin`);
+    if (local && isTile(local)) return local.arrayBuffer();
     if (PLACES_BASE_URL) {
       const remote = await fetchRemoteCached(remoteTileUrl(`terrain/${name}.bin`));
       if (remote && isTile(remote)) return remote.arrayBuffer();
     }
-    throw new Error(String(local.status));
+    throw new Error(String(local?.status ?? 404));
   }
 
   async function fetchImageryBlob(name: string): Promise<Blob | undefined> {
     const isImg = (r: Response | undefined) => r?.ok && (r.headers.get('content-type') || '').startsWith('image/');
     const packed = map?.bundledTiles && await bundled(`tiles/imagery/${name}.jpg`);
     if (isImg(packed)) return packed!.blob();
-    const local = await fetch(`tiles/imagery/${name}.jpg`).catch(() => undefined);
+    const local = await fetchOwnTile(`imagery/${name}.jpg`);
     if (isImg(local)) return local!.blob();
     if (PLACES_BASE_URL) {
       const remote = await fetchRemoteCached(remoteTileUrl(`imagery/${name}.jpg`)).catch(() => undefined);
