@@ -110,6 +110,14 @@ export const en = {
     sent: 'Saved on the computer (pnpm bench --results).',
     notSent: 'Some results are not saved: the computer did not take them.',
     noScenery: 'The scenery\'s server does not answer on the computer, so the city would be missing. Start it, then open this page again.',
+    // The page a laptop keeps open for tests that come by themselves (dev/benchStation.ts).
+    station: {
+      about: 'Leave this computer plugged in with this page open. When there is something to measure, it runs by itself and then waits for the next one. Press Esc to use the computer.',
+      start: 'Wait in full screen',
+      waiting: 'Waiting for something to measure. Press Esc to stop.',
+      noAnswer: 'The other computer does not answer. This page keeps trying.',
+      last: (time: string) => `Last one finished at ${time}.`,
+    },
   },
   osd: {
     elements: 'Elements',

@@ -108,6 +108,23 @@ they hide behind what casts them.** To check shadows, look at the pictures of `h
 
 Pictures and the last numbers are in `apps/web/.perf` (not in git).
 
+### The station: a laptop that measures by itself
+
+A laptop left with the station's page open needs nobody to start it, and no one controls the rest of it.
+
+- **Once:** `pnpm bench --station` (or the "Benchmark Station" service of the dashboard) on this computer: one
+  for every copy of the repo. On the laptop, open `http://<this computer>:4310/`, press the button and leave it
+  plugged in. The page waits in full screen and keeps the screen on; Esc stops it.
+- **Each time, from any copy:** `pnpm bench --on satellite`. It builds the copy, waits until the laptop is free,
+  and shows the results when it is done. The usual options choose what: `--preset high`, `--only flight`,
+  `--map kbos`, `--note "what is new"`. `--on satellite,pavilion` measures on both at once, and `--against main~3`
+  measures that commit first and then this one. `--layers` adds what each layer costs, and takes longer.
+- A name is the device's in `devices.json`, or part of it. The run says which pages are open, and waits for one
+  that is not. The page takes each new build by itself, and never loads again while it is in full screen.
+- Ctrl+C on a run stops it on the laptop too, within a minute. A page closed halfway gives its job back.
+
+Code: `apps/web/e2e/station.ts` (server), `apps/web/src/dev/benchStation.ts` (page).
+
 ### Where results are kept
 
 What devices measure, the usual `pnpm bench` here and the stutters noted while playing go to

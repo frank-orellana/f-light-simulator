@@ -37,6 +37,17 @@
       "healthUrl": "http://127.0.0.1:8787/v1/health",
       "port": 8787,
       "cmdHints": ["wrangler"]
+    },
+    {
+      "id": "bench-station",
+      "kind": "custom",
+      "name": "Benchmark Station",
+      "description": "An address a laptop keeps open in full screen, where it waits: pnpm bench --on NAME, in any copy of the repo, then measures there by itself. One is enough for every copy. Restart to update the page.",
+      "command": "pnpm bench --station",
+      "url": "http://localhost:4310",
+      "healthUrl": "http://127.0.0.1:4310/",
+      "port": 4310,
+      "cmdHints": ["bench", "--station"]
     }
   ],
   "scripts": {
@@ -261,6 +272,9 @@
           "name": "--serve",
           "description": "Serves the benchmark build on your LAN so you can measure on a phone or VR headset."
         },
+        { "name": "--station", "description": "Serves the page a laptop keeps open in full screen, waiting for --on (also the Benchmark Station service)." },
+        { "name": "--on <names>", "description": "Builds this copy and measures it on laptops waiting at the station, one or several (use with --preset, --only, --map, --against, --note).", "example": "--on satellite" },
+        { "name": "--layers", "description": "With --on: also what each layer of a scene costs (slower)." },
         {
           "name": "--results",
           "description": "Prints what each device measured last, in any copy of the repo, and its commit (use with --device <name>, --commit <sha> or --details)."

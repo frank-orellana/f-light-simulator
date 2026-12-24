@@ -33,6 +33,7 @@ if something is missing and will be wanted again, add an option here rather than
 | Find what makes it slow | `pnpm prof flight`: the functions, garbage, textures and meshes of one scene |
 | Know what the flight step allocates, per aircraft | `pnpm alloc` (`--aircraft whoop`, `--wind gusty`, `--field`, `--max 64` to fail above it): bytes and µs per step in Node; opt-in, too noisy for CI |
 | Measure on a phone, a headset or another computer | `pnpm bench --serve`, then `pnpm bench --results` |
+| Measure on a laptop without touching it | It keeps the station's page open (`pnpm bench --station`, port 4310); then `pnpm bench --on satellite` from any copy (PERFORMANCE.md, "The station") |
 | Compare with what any copy measured before, by commit | `pnpm bench --history --device s21` (PERFORMANCE.md, "Where results are kept") |
 | See which benchmark servers run, and what commit they serve | `pnpm bench --servers` |
 | See what players and testers get: frame rates, aircraft loading, errors, controllers | `pnpm stats`; `--remote` for production |

@@ -39,7 +39,7 @@ const save = (session: Session) => localStorage.setItem(KEY, JSON.stringify({ ..
  * have: there, a playing video does it. The video is nosleep.js's, with sound (silence), as
  * Chrome wants; not its player, which jumps about in it several times a second, and stops.
  */
-function keepAwake() {
+export function keepAwake() {
   type Lock = { released: boolean; release(): Promise<void> };
   const { wakeLock } = navigator as { wakeLock?: { request(type: 'screen'): Promise<Lock> } };
   let lock: Lock | undefined, video: HTMLVideoElement | undefined, stopped = false;
@@ -72,7 +72,7 @@ function keepAwake() {
 }
 
 /** The screen's own frame time, ms. */
-async function refreshMs() {
+export async function refreshMs() {
   const times: number[] = [];
   await new Promise<void>((done) => {
     const step = (now: number) => {
@@ -86,7 +86,7 @@ async function refreshMs() {
   return Number(steps[30].toFixed(2));
 }
 
-function element<K extends keyof HTMLElementTagNameMap>(tag: K, css: string, text = '') {
+export function element<K extends keyof HTMLElementTagNameMap>(tag: K, css: string, text = '') {
   const el = document.createElement(tag);
   el.style.cssText = css;
   el.textContent = text;
@@ -94,7 +94,7 @@ function element<K extends keyof HTMLElementTagNameMap>(tag: K, css: string, tex
 }
 
 /** What the computer calls this device, whatever the browser (e2e/perfStore.ts). */
-async function deviceName() {
+export async function deviceName() {
   const gl = document.createElement('canvas').getContext('webgl2'), info = gl?.getExtension('WEBGL_debug_renderer_info');
   const gpu = gl ? String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER)) : '';
   gl?.getExtension('WEBGL_lose_context')?.loseContext();
@@ -105,6 +105,53 @@ async function deviceName() {
 
 /** Whether the scenery's server answers. */
 const sceneryAnswers = () => fetch('places-dev/index.json', { cache: 'no-store' }).then((res) => res.ok, () => false);
+
+/** The line at the bottom that says what is measured. */
+export function statusLine() {
+  const status = element('div', 'position:fixed;inset:auto 0 0 0;z-index:3;padding:6px 10px;background:#000c;font-size:14px;pointer-events:none');
+  status.hidden = true;
+  return status;
+}
+
+/** One preset in a new frame, until it is done, failed or stopped. where: which one it is, for the status line. */
+export function runFrame(src: string, where: string, status: HTMLElement, full: boolean, stop?: AbortSignal) {
+  const frame = element('iframe', 'position:fixed;inset:0;z-index:1;width:100%;height:100%;border:0');
+  // Turned to landscape, a phone's page stayed as tall as it was in portrait: no larger than the screen.
+  if (full) {
+    frame.style.maxWidth = `${screen.width}px`;
+    frame.style.maxHeight = `${screen.height}px`;
+  }
+  frame.src = src;
+  status.textContent = t.bench.loading(where);
+  status.hidden = false;
+  return new Promise<{ report?: BenchReport; error?: string }>((resolve) => {
+    let quiet = 0;
+    const end = (result: { report?: BenchReport; error?: string }) => {
+      removeEventListener('message', hear);
+      stop?.removeEventListener('abort', stopped);
+      clearInterval(watch);
+      frame.remove();
+      resolve(result);
+    };
+    const stopped = () => end({ error: 'stopped' });
+    const hear = (event: MessageEvent<BenchMessage>) => {
+      if (event.source !== frame.contentWindow || event.origin !== location.origin || !event.data?.bench) return;
+      quiet = 0;
+      const message = event.data;
+      // Nothing is drawn over the game while it is measured.
+      if (message.bench === 'measuring') status.hidden = true;
+      else if (message.bench === 'scene') {
+        status.textContent = t.bench.running(`${where}, ${message.name}`, message.index + 1, message.of);
+        status.hidden = false;
+      } else if (message.bench === 'done') end({ report: message.report });
+      else end({ error: message.error });
+    };
+    const watch = setInterval(() => { if (!document.hidden && (quiet += 1000) > STUCK_MS) end({ error: 'stuck' }); }, 1000);
+    addEventListener('message', hear);
+    stop?.addEventListener('abort', stopped);
+    document.body.append(frame);
+  });
+}
 
 export function startRunner() {
   setLanguage(null);
@@ -134,8 +181,7 @@ export function startRunner() {
   // Which code it is: several builds may be served at once.
   const version = element('small', 'opacity:0.7', __APP_VERSION__);
   card.append(about, which, version, label, ...unfinished ? [button(t.bench.resume, true)] : [], button(t.bench.start, false));
-  const status = element('div', 'position:fixed;inset:auto 0 0 0;z-index:3;padding:6px 10px;background:#000c;font-size:14px;pointer-events:none');
-  status.hidden = true;
+  const status = statusLine();
   document.body.append(card, status);
   // A map with streamed scenery is measured without it if its server is off: fast, and wrong.
   if (params.get('map')) sceneryAnswers().then((yes) => {
@@ -144,45 +190,12 @@ export function startRunner() {
     card.append(element('p', 'margin:0;padding:12px;border-radius:8px;background:#7a2620', t.bench.noScenery));
   }).catch(reportAsyncError);
 
-  /** One preset in a new frame; undefined if it failed. */
   function runOne(run: Run, index: number) {
     const query = new URLSearchParams({ bench: 'run', preset: run.preset });
     if (run.screen === 'full') query.set('layers', '1');
     for (const key of ['scenes', 'aircraft', 'season', 'map']) if (params.get(key)) query.set(key, params.get(key)!);
-    const frame = element('iframe', 'position:fixed;inset:0;z-index:1;width:100%;height:100%;border:0');
-    // Turned to landscape, a phone's page stayed as tall as it was in portrait: no larger than the screen.
-    if (run.screen === 'full') {
-      frame.style.maxWidth = `${screen.width}px`;
-      frame.style.maxHeight = `${screen.height}px`;
-    }
-    frame.src = `${location.pathname}?${query}`;
     const where = `${index + 1}/${runs.length} ${t.graphics.presets[run.preset as keyof typeof t.graphics.presets]}`;
-    status.textContent = t.bench.loading(where);
-    status.hidden = false;
-    return new Promise<{ report?: BenchReport; error?: string }>((resolve) => {
-      let quiet = 0;
-      const end = (result: { report?: BenchReport; error?: string }) => {
-        removeEventListener('message', hear);
-        clearInterval(watch);
-        frame.remove();
-        resolve(result);
-      };
-      const hear = (event: MessageEvent<BenchMessage>) => {
-        if (event.source !== frame.contentWindow || event.origin !== location.origin || !event.data?.bench) return;
-        quiet = 0;
-        const message = event.data;
-        // Nothing is drawn over the game while it is measured.
-        if (message.bench === 'measuring') status.hidden = true;
-        else if (message.bench === 'scene') {
-          status.textContent = t.bench.running(`${where}, ${message.name}`, message.index + 1, message.of);
-          status.hidden = false;
-        } else if (message.bench === 'done') end({ report: message.report });
-        else end({ error: message.error });
-      };
-      const watch = setInterval(() => { if (!document.hidden && (quiet += 1000) > STUCK_MS) end({ error: 'stuck' }); }, 1000);
-      addEventListener('message', hear);
-      document.body.append(frame);
-    });
+    return runFrame(`${location.pathname}?${query}`, where, status, run.screen === 'full');
   }
 
   async function go(resume: boolean) {

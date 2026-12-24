@@ -9,6 +9,10 @@
 //   pnpm bench --menu             how long the aircraft take to show in the start menu, and the
 //                                 flight to start; with --against, before and after
 //   pnpm bench --serve            serves the build on the LAN, for a phone or a headset
+//   pnpm bench --station          an address for a laptop to keep open in full screen, where it waits
+//   pnpm bench --on satellite     measures there: no one has to touch it. Builds this copy, waits its turn,
+//                                 shows the results; satellite,pavilion: on both; with --against: that commit first,
+//                                 then this one; --layers: also what each layer of the scenes costs (slower)
 //   pnpm bench --results          shows what devices measured last, by any copy of the repo on this
 //                                 computer, and their stutters; --device s21: of one;
 //                                 --details: also loading, and the long frames
@@ -23,13 +27,14 @@
 // --size 360x594, --software (drawn by the processor: work then shows what the pixels cost,
 // as on a phone with a slow GPU; not checked against the baseline).
 import { execFileSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { hostname, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import type { Browser, Page } from 'playwright';
-import { preview } from 'vite';
+import { preview, type Plugin } from 'vite';
 import type { BenchReport, BenchResult } from '../src/dev/bench.ts';
 import { currentVersion } from '../version.ts';
 import { help } from '../../../scripts/help.ts';
@@ -38,6 +43,7 @@ import { showHistory, showResults, showServers } from './benchResults.ts';
 import { launch, openGame, perf, root } from './game.ts';
 import { openPlaces } from '../placesProxy.ts';
 import { announce, removeOldBuilds, saveResult, thisCopy } from './perfStore.ts';
+import { createStation, runOnStation, STATION_PORT, waitingPages } from './station.ts';
 import { line, median } from './table.ts';
 
 help(import.meta.url);
@@ -46,7 +52,7 @@ const { values: args } = parseArgs({
   args: process.argv.slice(2).filter((arg) => arg !== '--'), // pnpm passes its own -- on
   options: {
     save: { type: 'boolean' }, menu: { type: 'boolean' }, serve: { type: 'boolean' }, results: { type: 'boolean' },
-    history: { type: 'boolean' }, servers: { type: 'boolean' }, commit: { type: 'string' }, note: { type: 'string' }, against: { type: 'string' },
+    history: { type: 'boolean' }, servers: { type: 'boolean' }, station: { type: 'boolean' }, on: { type: 'string' }, layers: { type: 'boolean' }, commit: { type: 'string' }, note: { type: 'string' }, against: { type: 'string' },
     preset: { type: 'string' }, aircraft: { type: 'string', default: 'tourer' }, only: { type: 'string' }, season: { type: 'string', default: 'summer' },
     size: { type: 'string', default: '1600x900' }, software: { type: 'boolean' }, device: { type: 'string' }, map: { type: 'string' }, details: { type: 'boolean' },
     throttle: { type: 'string', default: '4' }, runs: { type: 'string', default: '3' },
@@ -102,6 +108,39 @@ function removeTree(tree: string) {
 async function serve(outDir: string, port: number, host = '127.0.0.1') {
   const server = await preview({ root, logLevel: 'warn', build: { outDir }, preview: { port, host, proxy: openPlaces() } });
   return { url: server.resolvedUrls!.local[0], server };
+}
+
+/** The address a laptop keeps open; the jobs' builds come through it (station.ts). Runs until it is stopped. */
+async function station() {
+  if (await waitingPages()) throw new Error(`A station runs already, on port ${STATION_PORT}: one is enough for every copy.`);
+  const version = currentVersion(), outDir = build(root, 'station'), { handle } = createStation(version);
+  const plugin: Plugin = { name: 'bench-station', enforce: 'pre', configurePreviewServer: (server) => { server.middlewares.use(handle); } };
+  const server = await preview({ root, logLevel: 'warn', plugins: [plugin], build: { outDir }, preview: { port: STATION_PORT, strictPort: true, host: '0.0.0.0' } });
+  console.log('\nOpen this on the laptop (same Wi-Fi), press the button and leave it:\n');
+  for (const lan of server.resolvedUrls?.network ?? []) console.log(`    ${lan}`);
+  console.log('\nThen, in any copy: pnpm bench --on NAME. Ctrl+C stops this.');
+  await new Promise(() => {});
+}
+
+/** Measures these builds, one after the other, on each of the devices waiting at the station. Whether all went well. */
+async function onDevices(devices: string[], targets: { url: string; note?: string }[], presets: string[]) {
+  const jobs: string[] = [];
+  const query = Object.fromEntries(Object.entries({
+    scenes: args.only, map: args.map, aircraft: args.aircraft, season: args.season, layers: args.layers ? '1' : undefined,
+  }).filter((pair): pair is [string, string] => !!pair[1]));
+  const failed = (await Promise.all(devices.map(async (device) => {
+    const wrong: string[] = [];
+    for (const { url, note } of targets) {
+      const id = randomUUID().slice(0, 8), from = thisCopy();
+      jobs.push(id);
+      from.note = [note, from.note].filter(Boolean).join(', ') || undefined;
+      wrong.push(...await runOnStation({ id, device, port: Number(new URL(url).port), presets, query, from }, (text) => console.log(`${device}, ${note ? `${note}, ` : ''}${text}`)));
+    }
+    return wrong.map((one) => `${device}, ${one}`);
+  }))).flat();
+  showHistory({ jobs });
+  for (const one of failed) console.error(`Failed: ${one}`);
+  return !failed.length;
 }
 
 /** One run of the scenes; shots: also takes a picture at the end of each, into this folder. */
@@ -272,6 +311,16 @@ let browser: Browser | undefined;
 let failed = false;
 try {
   removeOldBuilds(builds);
+  if (args.station) await station();
+  const devices = args.on?.split(',');
+  if (devices) {
+    const pages = await waitingPages();
+    if (!pages) throw new Error('No station runs on this computer: pnpm bench --station');
+    if (args.map && !await fetch(`http://127.0.0.1:${process.env.GEODATA_PORT ?? 8790}/places/index.json`).then((res) => res.ok, () => false)) {
+      throw new Error('The scenery\'s server does not answer, so the city would be missing: pnpm --filter geodata dev');
+    }
+    for (const { name, browser, ready, busy } of pages) console.log(`At the station: ${name}, ${browser}${busy ? ', measuring' : ready ? ', waiting' : ', not in full screen'}`);
+  }
   const refBuild = args.against ? buildRef(args.against) : undefined;
   const version = currentVersion(); // as the build stamps it
   const here = build(root, args.serve ? 'serve' : 'here');
@@ -287,14 +336,15 @@ try {
     console.log('\nIt says when it is done; then: pnpm bench --results. Ctrl+C stops this.');
     await new Promise(() => {});
   }
-  browser = await launch(args.software);
   const other = refBuild ? await serve(refBuild, 4319) : undefined;
   if (other) servers.push(other.server);
-  if (args.menu) await menu(browser, other ? { before: other.url, after: url } : { now: url }, presets);
-  else if (other) await compare(browser, other.url, url, presets);
+  if (!devices) browser = await launch(args.software);
+  if (devices) failed = !await onDevices(devices, other ? [{ url: other.url, note: `before (${args.against})` }, { url, note: 'after' }] : [{ url }], presets);
+  else if (args.menu) await menu(browser!, other ? { before: other.url, after: url } : { now: url }, presets);
+  else if (other) await compare(browser!, other.url, url, presets);
   else {
     const reports: Reports = {};
-    for (const preset of presets) showTimes(reports[preset] = await measure(browser, url, preset, join(perf, 'shots', 'last')));
+    for (const preset of presets) showTimes(reports[preset] = await measure(browser!, url, preset, join(perf, 'shots', 'last')));
     mkdirSync(perf, { recursive: true });
     writeFileSync(join(perf, 'last.json'), `${JSON.stringify(reports, null, 1)}\n`);
     keep(reports);

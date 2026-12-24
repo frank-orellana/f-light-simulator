@@ -105,6 +105,13 @@ export const es: Messages = {
     sent: 'Guardado en la computadora (pnpm bench --results).',
     notSent: 'Algunos resultados no se guardaron: la computadora no los aceptó.',
     noScenery: 'El servidor del escenario no responde en la computadora, así que faltaría la ciudad. Inícialo y vuelve a abrir esta página.',
+    station: {
+      about: 'Deja esta computadora enchufada y con esta página abierta. Cuando haya algo que medir, se ejecuta solo y después espera lo siguiente. Pulsa Esc para usar la computadora.',
+      start: 'Esperar en pantalla completa',
+      waiting: 'Esperando algo que medir. Pulsa Esc para detener.',
+      noAnswer: 'La otra computadora no responde. Esta página lo sigue intentando.',
+      last: (time) => `La última prueba terminó a las ${time}.`,
+    },
   },
   osd: {
     elements: 'Elementos',

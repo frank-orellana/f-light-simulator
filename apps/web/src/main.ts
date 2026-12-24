@@ -14,7 +14,9 @@ showUnreleased(import.meta.env.DEV); // dev builds show unreleased modes, aircra
 showFrameRateByDefault(import.meta.env.DEV); // dev builds start with the frame rate on; it can be turned off
 // The benchmark on a device (dev and bench builds only): a page that runs the game in frames.
 const bench = (import.meta.env.DEV || import.meta.env.MODE === 'bench') && new URLSearchParams(location.search).get('bench');
-if (bench && bench !== 'run' && bench !== 'manual') {
+if (bench === 'station') {
+  import('./dev/benchStation').then(({ startStation }) => startStation()).catch(reportAsyncError);
+} else if (bench && bench !== 'run' && bench !== 'manual') {
   import('./dev/benchRunner').then(({ startRunner }) => startRunner()).catch(reportAsyncError);
 } else {
   const app = createApp(App);

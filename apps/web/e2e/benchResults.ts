@@ -34,13 +34,13 @@ export function showServers() {
   return all.length;
 }
 
-export interface Which { device?: string; commit?: string; presets?: string[]; scenes?: string[] }
-/** A line for each run kept, oldest first, so a change can be compared with what others measured. */
-export function showHistory({ device, commit, presets, scenes }: Which) {
+export interface Which { device?: string; commit?: string; presets?: string[]; scenes?: string[]; jobs?: string[] }
+/** A line for each run kept (jobs: only those of these jobs of the station), oldest first, so a change can be compared with what others measured. */
+export function showHistory({ device, commit, presets, scenes, jobs }: Which) {
   const groups = new Map<string, string[]>();
   let bars = false;
   for (const one of readResults<Sent>()) {
-    if (!matches(one, device, commit) || (presets && !presets.includes(one.preset))) continue;
+    if (!matches(one, device, commit) || (presets && !presets.includes(one.preset)) || (jobs && !jobs.some((id) => one.session?.endsWith(` ${id}`)))) continue;
     const { sha, dirty, age } = describeVersion(one.version);
     const chosen = Object.entries(one.scenes ?? {}).filter(([name]) => !scenes || scenes.includes(name));
     if (!chosen.length && !one.error) continue;
