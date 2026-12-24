@@ -54,7 +54,7 @@ const label = computed(() => t.guided.artLabel(t.controllerKinds[props.type]));
 
 <template>
   <svg
-    class="art" viewBox="0 0 240 150" fill="none" stroke="#2c3d4e" stroke-width="2"
+    class="pic" viewBox="0 0 240 150" fill="none" stroke="#2c3d4e" stroke-width="2"
     stroke-linecap="round" stroke-linejoin="round" role="img" :aria-label="label"
   >
     <g v-if="type === 'radio'">
@@ -115,5 +115,6 @@ const label = computed(() => t.guided.artLabel(t.controllerKinds[props.type]));
 </template>
 
 <style scoped>
-.art { height: var(--art, 30cqh); width: auto; aspect-ratio: 240 / 150; flex: none; max-width: 100%; }
+/* Not .art: the guided calibration styles its own .art, which would reach this root too. */
+.pic { height: var(--art, 30cqh); width: auto; aspect-ratio: 240 / 150; flex: none; max-width: 100%; }
 </style>
