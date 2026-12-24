@@ -400,7 +400,6 @@ export const en = {
     withdraw: 'Take down', withdrawTip: 'Take the map out of the list. Players who have it keep it.',
     confirmUndo: (n: string, v: number) => `Go back to v${v} of ${n}?`, confirmWithdraw: (n: string) => `Take ${n} down? Its files stay, so it can be released again.`,
     working: 'Checking and copying…', done: (v: number) => `Released: v${v}.`, same: (v: number) => `Players already have this build (v${v}).`, down: 'Taken down.',
-    leftOut: 'Distant buildings, taxiways and trees are left out for now: they use OpenStreetMap, whose licence has terms still to be met.',
     fly: (address: string) => `To fly it, start the game with VITE_PLACES_BASE_URL=${address}.`,
   },
   release: {

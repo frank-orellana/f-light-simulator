@@ -59,6 +59,6 @@ export function folderStore(root: string): ReleaseStore {
   };
 }
 
-/** How long a browser and Cloudflare may keep a file: a version's files never change, the list of maps does. */
+/** How long a browser and Cloudflare may keep a file: a version's files never change, the list of maps and the licence do. */
 export const cacheControlOf = (key: string) =>
-  key === 'index.json' || key.startsWith('releases/') ? 'public, max-age=60' : 'public, max-age=31536000, immutable';
+  key === 'index.json' || key.startsWith('releases/') || key.endsWith('.txt') ? 'public, max-age=60' : 'public, max-age=31536000, immutable';

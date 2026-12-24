@@ -37,7 +37,9 @@ export function r2Settings(name: string, file = R2_FILE): R2Settings | undefined
   return s && FIELDS.every((f) => typeof s[f] === 'string' && s[f].trim()) ? Object.fromEntries(FIELDS.map((f) => [f, s[f]!.trim()])) as unknown as R2Settings : undefined;
 }
 
-const TYPES: Record<string, string> = { '.json': 'application/json', '.jpg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp' };
+const TYPES: Record<string, string> = {
+  '.txt': 'text/plain; charset=utf-8', '.json': 'application/json', '.jpg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp',
+};
 /** As the signature has it: everything but letters, digits and -_.~ in %XX. */
 const encodeKey = (key: string) => key.split('/').map((part) =>
   encodeURIComponent(part).replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)).join('/');

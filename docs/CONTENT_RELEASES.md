@@ -263,9 +263,11 @@ for the LLC's account and domain: the address is built into each version of the 
   takes higher ones. **Take down** removes the map from the list; its files stay.
 - Distant scenery is in `tiles/<set>/`, named by the index (`tiles`). A tile that changed makes a new
   set. Undo leaves the scenery as it is. Only tiles already built are released.
-- Streamed buildings, taxiways and trees (cleared from roads and houses) use OpenStreetMap, and are left
-  out until its licence's terms are met (`TILE_KINDS`; todo/geodata.md). The trees online with Marshfield
-  v13 were made before that clearing: 53 of 55 compared tiles still have trees on roads or houses. The game still asks for them: about 31 missing files at the start of a flight.
+- Streamed buildings, taxiways and trees (cleared from roads and houses) are made with OpenStreetMap
+  (Frank, 2026-12-24: use them). `tiles/LICENCE.txt` (`place/osmLicence.ts`) goes to the store before
+  any tile: the credit, the ODbL, and that anyone may reuse those tiles. A tile the map lacks here is not
+  released, and the game's request for it finds nothing. Boston's own 3D model (`tiles/city`) is not
+  released yet: online, the city has OpenStreetMap's buildings.
 - To fly it: `VITE_PLACES_BASE_URL` for the game's dev server, `places-dev/practice` or the test address.
 - The game takes the online map only when its version is higher than its own copy's.
 - To do: a public store beside Test, downloads of races (`content/<digest>.json`), and not asking for

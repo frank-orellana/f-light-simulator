@@ -409,6 +409,24 @@ the headset at a higher GPU clock in more of 8×'s turns. No gain from skipping 
 Comparing two builds page by page was too coarse for this: on the Blackview two sets of runs
 disagreed by 7 ms in the same scene.
 
+### OpenStreetMap buildings and taxiways (24 December 2026)
+
+Boston with only OpenStreetMap's buildings (its own 3D model left out), the heaviest case, against the
+same view without buildings and taxiways. In turns, twice each, on USB phones at 775 x 335 or so.
+
+| | Triangles | Draws | fps | `work`, ms |
+|---|---|---|---|---|
+| kPad, Medium, downtown | 122 k -> 235 k | 48 -> 58 | 60 -> 55 | 22 -> 30 |
+| kPad, Medium, flight | 125 k -> 239 k | 47 -> 54 | 58 -> 44-49 | 23 -> 30 |
+| Blackview, Low, downtown | 122 k -> 224 k | 34 -> 44 | 32-36 -> 22 | 36 -> 53 |
+| Blackview, Low, flight | 108 k -> 183 k | 31 -> 43 | 26-37 -> 20-21 | 35 -> 39 |
+
+- The longest frame of the kPad's flight went from 76 to 180-240 ms: a tile's buildings being made.
+- Around Marshfield's runway they cost nothing: the map's own buildings stand there, and the draws and
+  triangles were the same. Downloads: 527 KB more for the Boston scenes.
+- A phone keeps the world's tiles between runs (Cache `f-light-world-tiles-v1`): a comparison "without"
+  must delete them first. A page screenshot also resets the size `phoneView` set.
+
 ### Measured so far
 
 **2026-12-23 (099f4932): Quest 3, browser window 1280×670 (cap 90), not VR, with Marshfield's trees out to 2.5 km.**

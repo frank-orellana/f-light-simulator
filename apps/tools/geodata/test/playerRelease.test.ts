@@ -133,16 +133,18 @@ test('A map is taken down and released again; two at once both arrive', async (t
   assert.equal((await s.release()).version, 2);
 });
 
-test('Distant scenery: only what is near, not OpenStreetMap; a changed tile makes a new set', async (t) => {
+test('Distant scenery: only what is near, in the format of today, beside its licence; a changed tile makes a new set', async (t) => {
   const s = setup(t);
   s.build(1, 'one');
   s.tile(near, 'a');
   s.tile(near, 'ground', 'terrain');
   s.tile(far, 'x');
-  for (const kind of ['buildings', 'aeroways', 'trees']) s.tile(near, 'osm', kind);
-  assert.equal((await s.release()).tiles, 2);
+  s.tile(near, 'taxiway', 'aeroways');
+  s.tile(near, 'of a format of before', 'buildings');
+  assert.equal((await s.release()).tiles, 3);
   assert.equal(s.tiles(), 'tiles/1');
-  assert.deepEqual([s.read(`tiles/1/imagery/${near}.bin`), s.read(`tiles/1/imagery/${far}.bin`), ...['buildings', 'aeroways', 'trees'].map((k) => s.read(`tiles/1/${k}/${near}.bin`))], ['a', undefined, undefined, undefined, undefined]);
+  assert.match(s.read('tiles/LICENCE.txt')!, /OpenStreetMap[^]*Open Database License/);
+  assert.deepEqual([s.read(`tiles/1/imagery/${near}.bin`), s.read(`tiles/1/imagery/${far}.bin`), s.read(`tiles/1/aeroways/${near}.bin`), s.read(`tiles/1/buildings/${near}.bin`)], ['a', undefined, 'taxiway', undefined]);
   s.tile(near, 'b');
   assert.equal((await s.release()).version, 1);
   assert.equal(s.tiles(), 'tiles/2');

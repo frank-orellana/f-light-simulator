@@ -64,7 +64,7 @@ async function change(what: 'release' | 'undo' | 'withdraw'): Promise<void> {
       <button class="btn danger" :disabled="busy || state?.version == null" :data-tip="t.players.withdrawTip" @click="change('withdraw')">{{ t.players.withdraw }}</button>
     </div>
   </div>
-  <div class="hint">{{ settings ? t.players.fillIn(settings) : t.players.leftOut }} {{ address && t.players.fly(address) }}</div>
+  <div class="hint">{{ settings ? t.players.fillIn(settings) : address && t.players.fly(address) }}</div>
 </template>
 
 <style scoped>

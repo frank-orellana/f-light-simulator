@@ -1,6 +1,7 @@
 // Releases a built place to players: into a store (releaseStore.ts) the game downloads from.
 //   index.json                  the list of maps, and the folder of the distant scenery
 //   <slug>/v<version>/...       a version's files, never changed once it was in the list
+//   tiles/LICENCE.txt           that of the tiles made with OpenStreetMap, there before any of them
 //   tiles/<set>/<kind>/z/x/y    the distant scenery; a tile that changed makes a new set
 //   releases/<slug>.json        each version that was in the list, for undo
 //   releases/tiles-<set>.json   the SHA-256 of every tile of a set
@@ -13,6 +14,8 @@ import path from 'node:path';
 import { tileRect, WORLD_TILES } from '../../../../../packages/core/src/worldTiles.ts';
 import { PLACES_DIR } from '../paths.ts';
 import { INDEX_SCHEMA, type PlaceIndex, type PlaceManifest } from './manifest.ts';
+import { keptWorldTile, type DynamicTileKind } from './onDemandTiles.ts';
+import { LICENCE_KEY, LICENCE_TEXT, OSM_KINDS } from './osmLicence.ts';
 import { indexEntry } from './placesIndex.ts';
 import { StoreConflict, type ReleaseStore } from './releaseStore.ts';
 import { checkBuilds, cleanSlug, readBuilt, readIndex, REPO, SyncError, webPlaces } from './sync.ts';
@@ -30,9 +33,8 @@ export interface PlayerState {
 }
 export interface PlayerRelease { slug: string; version: number; files: number; tiles: number; bytes: number; unchanged: boolean }
 
-/** Not what is made with OpenStreetMap, until its licence's terms are met (todo/geodata.md): buildings,
- *  taxiways, and trees, which are cleared from its roads and houses (treeClearings.ts). */
-const TILE_KINDS = ['terrain', 'imagery'];
+/** Those made with OpenStreetMap go with its licence beside them (osmLicence.ts). */
+const TILE_KINDS = ['terrain', 'imagery', ...OSM_KINDS];
 const AT_ONCE = 8;
 
 const sha = (data: Buffer | string) => createHash('sha256').update(data).digest('hex');
@@ -142,11 +144,13 @@ async function putTiles(store: ReleaseStore, folder: string, names: readonly str
   const fresh = new Map<string, Buffer>();
   let changed = false;
   for (const name of names) {
-    const data = await fsp.readFile(path.join(placesDir, 'tiles', name));
-    if (have[name] === sha(data)) continue;
+    const data = keptWorldTile(name.split('/')[0] as DynamicTileKind, path.join(placesDir, 'tiles', name));
+    if (!data || have[name] === sha(data)) continue; // none: in a format of before, which the game does not read
     changed ||= name in have;
     fresh.set(name, data);
   }
+  const licence = Buffer.from(LICENCE_TEXT);
+  if (names.length && !(await store.get(LICENCE_KEY))?.data.equals(licence)) await putChecked(store, LICENCE_KEY, licence);
   if (!fresh.size) return { folder, added: 0 };
   let to = folder;
   if (changed) {

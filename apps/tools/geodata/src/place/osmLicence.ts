@@ -1,0 +1,38 @@
+// The notice that goes to the store beside the distant scenery: what in it is made from
+// OpenStreetMap, under which licence, and that anyone may reuse those files (ODbL 1.0, 4.2 to 4.6).
+export const LICENCE_KEY = 'tiles/LICENCE.txt';
+/** The kinds of tile made with OpenStreetMap data. */
+export const OSM_KINDS = ['buildings', 'aeroways', 'trees'];
+
+export const LICENCE_TEXT = `Distant scenery of f-light simulator: licence of the files in this folder
+========================================================================
+
+Contains information from OpenStreetMap (https://www.openstreetmap.org/copyright),
+which is made available here under the Open Database License (ODbL) 1.0:
+https://opendatacommons.org/licenses/odbl/1-0/
+
+© OpenStreetMap contributors. © OpenMapTiles (https://openmaptiles.org/), whose schema the source
+tiles use. Source tiles: OpenFreeMap (https://openfreemap.org/).
+
+This applies to these folders of every numbered set here:
+
+  buildings/  outlines and heights of buildings
+  aeroways/   taxiways, aprons, helipads and gates of airports
+  trees/      places of trees, from land cover (ESA WorldCover and others), without those that would
+              stand on OpenStreetMap's buildings and roads
+
+They are databases derived from OpenStreetMap. You may copy, change and reuse them, free of charge,
+under the same licence, with the credit above. Each file is a binary tile named <zoom>/<x>/<y>.bin in
+the usual web map grid (EPSG:3857). What was changed: features outside these kinds were left out, and
+shapes were simplified and rounded to be small to download.
+
+The other folders hold no OpenStreetMap data and are not under this licence. Adapted from:
+
+  imagery/  MassGIS (Commonwealth of Massachusetts), USDA NAIP, NASA Blue Marble, and Sentinel-2
+            cloudless (https://s2maps.eu) by EOX IT Services GmbH (contains modified Copernicus
+            Sentinel data 2016), CC BY 4.0
+  terrain/  Terrain Tiles by Mapzen, https://github.com/tilezen/joerd/blob/master/docs/attribution.md
+
+The land cover under trees/: © ESA WorldCover project 2021 (contains modified Copernicus Sentinel data
+2021), CC BY 4.0. https://creativecommons.org/licenses/by/4.0/
+`;
