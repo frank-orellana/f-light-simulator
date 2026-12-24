@@ -107,7 +107,8 @@ Between the raw value and the function:
 - **Power on a stick that springs back:** the player picks what its middle means (`powerMiddle`): half power;
   none (`Binding.fromRest`), and all the way full; or as it was left (`Binding.stays`), for full-size airplanes
   only: up adds, down takes away (`KeptPower` in `power.ts`, slower for a small push). RC airplanes, drones and
-  helicopters, whose power changes all the time, then fly with half. It is asked, and counts, only on a gamepad's
+  helicopters, whose power changes all the time, then fly with half. The middle is where the stick rests, however far off
+  (`Binding.springs`, set by `asFlown`; a worn Xbox One pad rests at 0.64), and Centre the sticks sets it again. It is asked, and counts, only on a gamepad's
   stick (`powerSpringsBack`): a trigger, a lever or a radio's stick is the power as it stands. With the last two, down at no power brakes an airplane's wheels. Never flaps: cutting the power on
   approach would lower them unasked.
 - **Power on two buttons, or a hat's up and down** (`isTwoWay`): held, it moves; let go, it stays, at the speed

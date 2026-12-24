@@ -1263,6 +1263,7 @@ export const es: Messages = {
   guided: {
     title: 'Calibración guiada',
     progress: (n: number, of: number) => `Paso ${n} de ${of}`,
+    stay: 'Quedarse en este paso',
     exit: 'Salir',
     next: 'Siguiente',
     looksRight: 'Está bien',
@@ -1292,8 +1293,6 @@ export const es: Messages = {
       yaw: { title: 'Gira el morro a la derecha', text: 'La guiñada (timón) apunta el morro a izquierda o derecha.' },
       pitch: { title: 'Tira hacia atrás para subir', text: 'El cabeceo (elevador) sube o baja el morro.' },
       roll: { title: 'Alabea a la derecha', text: 'El alabeo (alerón) inclina las alas para girar.' },
-      flightMode: { title: 'Elige el control del modo de vuelo', text: 'Acciona o pulsa lo que quieras usar para cambiar cuánto te ayuda el simulador.' },
-      arm: { title: 'Elige el control de armado', text: 'Acciona o pulsa lo que encenderá y apagará los motores, para que nunca arranquen sin querer.' },
     },
     done: { title: 'Pruébalo', text: 'Mueve los sticks y pulsa los botones. Comprueba que cada uno hace lo que esperas.' },
     usual: (choice: string) => `Lo habitual: ${choice}.`,
@@ -1329,6 +1328,10 @@ export const es: Messages = {
     more: {
       title: '¿Algo más?',
       text: 'Opcional. Añade las acciones que quieras en tu control. También puedes hacerlo después.',
+      about: {
+        flightMode: 'Cuánto te ayuda el simulador. Sin asignar',
+        arm: 'Enciende y apaga los motores. Sin asignar',
+      },
       pressNow: 'Pulsa o mueve el control ahora…',
       addBack: 'Añadir retroceso',
       pressBack: 'Pulsa el botón que retrocede…',
@@ -1347,7 +1350,6 @@ export const es: Messages = {
     startOver: 'Empezar de nuevo',
     useKeys: 'Usar teclado o pantalla táctil',
     skipNote: 'Sáltalo y usa el teclado o la pantalla táctil para esto. Puedes configurarlo cuando quieras en Ajustes.',
-    skipNoteOptional: 'Puedes configurarlo más tarde en Ajustes.',
     springsBack: (input: string) =>
       `Listo: ${input}. Este stick vuelve solo al centro. Puedes cambiar lo que significa ahora o más adelante.`,
     otherWays: 'Otras formas de hacerlo',

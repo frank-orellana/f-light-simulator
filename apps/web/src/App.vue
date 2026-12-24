@@ -1338,7 +1338,7 @@ async function setUpController(index: number) {
   calibrating.value = true;
 }
 
-function saveCalibration(controller: ControllerProfile) {
+function saveCalibration(controller: ControllerProfile, stay: boolean) {
   const p = pad.value!; // the dialog is only open while the controller is connected
   const key = p.calibration;
   // Sticks the player had to put right in a setup the game knew: that known setup is likely wrong.
@@ -1349,7 +1349,7 @@ function saveCalibration(controller: ControllerProfile) {
   }
   profile.value.controllers[key] = withProduct(controller);
   selectPad(p.index);
-  calibrating.value = false;
+  if (!stay) calibrating.value = false;
   track({
     type: 'controller_saved', key: p.key, controllerType: controller.type,
     name: controller.name, layout: controller.mapping && layoutOf(controller.mapping),

@@ -204,7 +204,7 @@ function pilotMode(saved: Partial<Profile> & { touchStickMode?: unknown }): Stic
  */
 export function mappingInMode(c: ControllerProfile | undefined, mode: StickMode): Mapping | undefined {
   if (!c?.mapping) return undefined;
-  return middleWhereItSprings(usesStickMode(c.type) ? remapMode(c.mapping, c.mode ?? DEFAULT_STICK_MODE, mode) : c.mapping, c.type);
+  return asFlown(usesStickMode(c.type) ? remapMode(c.mapping, c.mode ?? DEFAULT_STICK_MODE, mode) : c.mapping, c.type);
 }
 
 /** Power on a stick that springs back to its middle: what that middle means can be picked. Not on a
@@ -212,19 +212,21 @@ export function mappingInMode(c: ControllerProfile | undefined, mode: StickMode)
 export const powerSpringsBack = (b: Binding | undefined, type: ControllerType): boolean =>
   type === 'gamepad' && !!b && !isTwoWay(b) && isCentred(b);
 
-/** A middle picked for a stick that springs back means nothing on another input (the type was changed). */
-function middleWhereItSprings(m: Mapping, type: ControllerType): Mapping {
+/** A mapping as it is read, for this type of controller: power on a stick that springs back knows it
+ *  (Binding.springs), and a middle picked for one means nothing on another input (the type was changed). */
+export function asFlown(m: Mapping, type: ControllerType): Mapping {
   const b = m.throttle;
-  if (!b || powerMiddle(b) === 'half' || powerSpringsBack(b, type)) return m;
-  return { ...m, throttle: withMiddle(b, 'half') };
+  if (!b) return m;
+  if (powerSpringsBack(b, type)) return { ...m, throttle: { ...b, springs: true } };
+  return powerMiddle(b) === 'half' ? m : { ...m, throttle: withMiddle(b, 'half') };
 }
 
 /** Dead zone a new calibration starts with, by type: gamepad sticks rarely rest exactly at
  *  centre (docs/CONTROLLERS.md, Conditioning). Radios and the rest start with none. */
 export const DEAD_ZONE_GUESS: Partial<Record<ControllerType, number>> = { gamepad: 0.08 };
 
-/** A new calibration with its type's dead zone on roll, pitch and yaw, and on power that is
- *  off at rest or stays, unless already set (and not on hats, which are on or off). */
+/** A new calibration with its type's dead zone on roll, pitch and yaw, and on power on
+ *  a stick that springs back, unless already set (and not on hats, which are on or off). */
 export function withDeadZones(m: Mapping, type: ControllerType): Mapping {
   const dead = DEAD_ZONE_GUESS[type];
   if (!dead) return m;
@@ -233,7 +235,7 @@ export function withDeadZones(m: Mapping, type: ControllerType): Mapping {
     const b = out[name];
     if (b && !b.hat && b.dead === undefined) out[name] = { ...b, dead };
   }
-  if ((m.throttle?.fromRest || m.throttle?.stays) && m.throttle.dead === undefined) out.throttle = { ...m.throttle, dead };
+  if (m.throttle && powerSpringsBack(m.throttle, type) && m.throttle.dead === undefined) out.throttle = { ...m.throttle, dead };
   return out;
 }
 

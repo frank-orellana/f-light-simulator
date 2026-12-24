@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { AircraftCategory } from '@f-light/core/aircraft';
 import type { ControllerInfo } from '@f-light/core/controllerInfo';
 import {
   AUX_NAMES, auxOf, centredHere, CONTROL_NAMES, copyMapping, DEFAULT_STICK_MODE, invertBinding, readControls, remapMode, STICK_MODES,
   type AuxName, type Binding, type ControlName, type Mapping, type StickMode, type SwitchSteps,
 } from '@f-light/core/input';
-import { CONTROLLER_TYPES, readControllerFile, usesStickMode, withDeadZones, type ControllerProfile, type ControllerType } from '@f-light/core/profile';
+import { asFlown, CONTROLLER_TYPES, powerSpringsBack, readControllerFile, usesStickMode, withDeadZones, type ControllerProfile, type ControllerType } from '@f-light/core/profile';
 import { downloadController, madeOnHere } from './controllerFile';
 import { t } from '../i18n';
 import { raw } from './live';
@@ -43,7 +43,8 @@ const props = defineProps<{
 }>();
 /** pick: set up that connected controller instead (unsaved changes here are dropped). */
 const emit = defineEmits<{
-  save: [profile: ControllerProfile]; close: []; stickMode: [mode: StickMode]; pick: [index: number];
+  /** stay: the setup stays open. */
+  save: [profile: ControllerProfile, stay: boolean]; close: []; stickMode: [mode: StickMode]; pick: [index: number];
 }>();
 
 // Edits go to a draft; nothing is stored until Save.
@@ -69,6 +70,9 @@ function setNone(name: ControlName, has: boolean) {
 }
 /** A controller with no setup yet starts in the guided calibration; Exit leads to the setup. */
 const guided = ref(!saved);
+/** Opened from here: it comes back here, saved or not. */
+const fromSetup = ref(false);
+function openGuided() { fromSetup.value = guided.value = true; }
 const tab = ref<'controls' | 'setup' | 'raw'>('controls');
 const TABS = ['controls', 'setup', 'raw'] as const;
 watch([type, name], () => { dirty.value = true; });
@@ -90,23 +94,28 @@ const usbIds = computed(() => {
   return [maker, vendorId && productId && `${vendorId}:${productId}`].filter(Boolean).join(' · ');
 });
 
-/** A guided calibration's result: the sticks and the switches it found; switches it skipped
- *  keep their old assignment. Saved at once (Save and fly). */
+/** A guided calibration's result, which started from this setup: saved at once. A dead zone set by hand stays. */
 function guidedDone(m: Mapping, newType: ControllerType, newMode: StickMode) {
-  mapping.value = withDeadZones({ ...auxOf(mapping.value), ...m }, newType);
+  const was = mapping.value;
+  const sticks = Object.fromEntries(CONTROL_NAMES.flatMap((n) => {
+    const b = m[n], dead = was[n]?.dead;
+    return b ? [[n, dead === undefined || b.hat || b.opposite || newType !== type.value ? b : { ...b, dead }]] : [];
+  }));
+  mapping.value = withDeadZones({ ...auxOf(m), ...sticks }, newType);
   none.value = CONTROL_NAMES.filter((n) => !m[n]); // skipped: keys or touch cover them
   type.value = newType;
   if (newMode !== mode.value) { keepMapping = true; mode.value = newMode; }
   calibratedMode.value = newMode; // calibrated as the pilot flies now
   guided.value = false;
-  save();
+  save(fromSetup.value);
+  void nextTick(() => { dirty.value = false; }); // after the watches on what was just set
 }
 
 // The live view: what the aircraft receives from this controller's draft mapping. Its own
 // stepping state, so a button that steps a switch shows it stepping here too. live and chips
 // change every frame: only the <Live> part of the template reads them.
 const steps: SwitchSteps = {};
-const live = computed(() => readControls(raw.value, mapping.value, steps));
+const live = computed(() => readControls(raw.value, asFlown(mapping.value, type.value), steps));
 /** Bound stick controls: the others show greyed, "not set". */
 const bound = computed(() => Object.fromEntries(CONTROL_NAMES.map((n) => [n, !!mapping.value[n]])));
 const chips = computed(() => AUX_NAMES.filter((n) => mapping.value[n])
@@ -158,7 +167,7 @@ const usual = computed(() => {
 /** The mapping as text whatever order its controls were set in. The sticks' own centre is left out:
  *  it is this unit's (centreHere), not another setup. */
 const asText = (m: Mapping) => JSON.stringify(Object.entries(copyMapping(m)).map(([n, b]) =>
-  [n, Object.entries(b).filter(([k]) => k !== 'rest' || !['roll', 'pitch', 'yaw'].includes(n)).sort()]).sort());
+  [n, Object.entries(b).filter(([k]) => k !== 'rest' || !['roll', 'pitch', 'yaw', 'throttle'].includes(n)).sort()]).sort());
 const usualDiffers = computed(() => !!usual.value && asText(usual.value.mapping) !== asText(mapping.value));
 const usualText = computed(() => {
   const k = t.knownController;
@@ -192,7 +201,7 @@ function invert(name: ControlName) {
 }
 /** The sticks let go: where they rest now is their centre. */
 function centreHere() {
-  mapping.value = centredHere(raw.value, mapping.value);
+  mapping.value = centredHere(raw.value, mapping.value, powerSpringsBack(mapping.value.throttle, type.value));
   dirty.value = true;
 }
 function setDead(name: ControlName, dead: number) {
@@ -226,8 +235,8 @@ function draft(): ControllerProfile {
     madeOn: madeOnHere(props.index),
   };
 }
-function save() {
-  emit('save', draft());
+function save(stay = false) {
+  emit('save', draft(), stay);
   if (mode.value !== props.stickMode) emit('stickMode', mode.value);
 }
 
@@ -305,7 +314,7 @@ onBeforeUnmount(() => removeEventListener('keydown', onKey));
           <Dropdown v-if="devices.length > 1" class="pick" :value="index" :options="deviceOptions" :aria-label="t.controllerPick" @change="pick" />
           <div class="muted sub">{{ name.trim() || placeholder }} · {{ deviceId }}<template v-if="usbIds"> · {{ usbIds }}</template></div>
         </div>
-        <button class="accent" @click="guided = true">
+        <button class="accent" @click="openGuided">
           <span class="wide">{{ t.guidedCalibration }}</span><span class="narrow">{{ t.setupScreen.calibrate }}</span>
         </button>
       </header>
@@ -318,7 +327,7 @@ onBeforeUnmount(() => removeEventListener('keydown', onKey));
             <div v-for="c in chips" :key="c.name"><AuxDemo class="chip-demo" :name="c.name" :value="c.now" /><span><span class="muted">{{ c.label }}</span><br><b>{{ c.value }}</b></span></div>
           </div>
         </Live>
-          <div v-if="!guided && usesStickMode(type) && (bound.roll || bound.pitch || bound.yaw)" class="centre">
+          <div v-if="!guided && usesStickMode(type) && (bound.roll || bound.pitch || bound.yaw || bound.throttle)" class="centre">
             <button :title="t.setupScreen.centreNote" @click="centreHere">{{ t.setupScreen.centre }}</button><span class="muted">{{ t.setupScreen.centreNote }}</span>
           </div>
         </section>
@@ -346,7 +355,7 @@ onBeforeUnmount(() => removeEventListener('keydown', onKey));
               <div v-if="empty" class="note" role="status">
                 <span><b>{{ t.setupScreen.noSetup }}</b><br><span class="muted">{{ t.setupScreen.noSetupText }}</span></span>
                 <button v-if="usual" @click="loadUsual">{{ t.knownController.load }}</button>
-                <button class="accent" @click="guided = true">{{ t.setupScreen.startGuided }}</button>
+                <button class="accent" @click="openGuided">{{ t.setupScreen.startGuided }}</button>
               </div>
               <div class="list">
                 <LiveControls
@@ -394,11 +403,11 @@ onBeforeUnmount(() => removeEventListener('keydown', onKey));
       <footer class="ft">
         <span class="muted status" role="status">{{ status }}</span>
         <button @click="close">{{ t.cancel }}</button>
-        <button class="primary" :disabled="!dirty && !fromDatabase" @click="save">{{ t.save }}</button>
+        <button class="primary" :disabled="!dirty && !fromDatabase" @click="save()">{{ t.save }}</button>
       </footer>
     </div>
     <GuidedCalibration
-      v-if="guided" :type="type" :mode="mode" :name="name.trim() || placeholder" :axes="axes"
+      v-if="guided" :type="type" :mode="mode" :name="name.trim() || placeholder" :axes="axes" :mapping="mapping" :from-setup="fromSetup"
       :category="category" :others="others" :devices="devices" :device-index="index" :xbox-parts="xboxParts"
       @done="guidedDone" @exit="guided = false" @pick="pick"
     />

@@ -58,9 +58,9 @@ export function remapMode(m: Mapping, from: StickMode, to: StickMode): Mapping {
       if (now === 'throttle') {
         if (fromRest) b.fromRest = true;
         else if (stays) b.stays = true;
-        else b.rest = b.sign === 1 ? b.min : b.max;
+        else if (m.throttle && !isCentred(m.throttle)) b.rest = b.sign === 1 ? b.min : b.max; // stays put
       } else if (was === 'throttle') {
-        if (!b.fromRest && !b.stays) b.rest = (b.min + b.max) / 2;
+        if (!isCentred(b)) b.rest = (b.min + b.max) / 2;
         delete b.fromRest;
         delete b.stays;
       }
@@ -401,6 +401,9 @@ export interface Binding {
   /** Power on such a stick that stays where it was left (full-size airplanes): pushed up it adds,
    *  pulled down it takes away (KeptPower). Elsewhere, and where nothing keeps it, half at rest. */
   stays?: boolean;
+  /** Power on such a stick reads half where it rests, not in the middle of its travel, through its
+   *  dead zone. Told from the controller's type as it is read (profile.ts, asFlown), never saved. */
+  springs?: boolean;
 }
 
 /**
@@ -703,6 +706,7 @@ function pastDead(v: number, b: Binding): number {
 export function readThrottle(raw: number[], b: Binding): number {
   if (b.hat) return Math.max(0, readHat(raw, b)); // full while held that way
   if (b.fromRest) return pastDead(readOneWay(raw, b), b);
+  if (b.springs) return (readCentred(raw, b) + 1) / 2;
   const span = b.max - b.min;
   if (span <= 0) return 0;
   const t = clamp(((raw[b.channel] ?? b.rest) - b.min) / span, 0, 1);
@@ -822,18 +826,19 @@ export function readControls(raw: number[], m: Mapping, steps?: SwitchSteps): Co
   return Object.keys(aux).length ? { ...sticks, aux } : sticks;
 }
 
-/** A self-centring stick must rest well inside its travel, or one direction is lost. */
+/** A self-centring stick rests inside its travel, or one direction is lost. A worn one can rest far
+ *  off the middle (an Xbox One pad's at -0.64); a trigger or a pedal rests at its end. */
 export function isCentred(b: Binding): boolean {
   if (b.hat) return true;
-  const margin = (b.max - b.min) * 0.25;
+  const margin = (b.max - b.min) * 0.1;
   return b.rest - b.min > margin && b.max - b.rest > margin;
 }
 
-/** The mapping with roll, pitch and yaw centred where the sticks rest now (raw, let go), for a stick
- *  that does not rest in the middle. One held near an end keeps its centre. */
-export function centredHere(raw: number[], m: Mapping): Mapping {
+/** The mapping with its sticks centred where they rest now (raw, let go), for one that does not rest in
+ *  the middle; power too, on a stick that springs back (powerSprings). One held near an end keeps its centre. */
+export function centredHere(raw: number[], m: Mapping, powerSprings = false): Mapping {
   const out = { ...m };
-  for (const name of ['roll', 'pitch', 'yaw'] as const) {
+  for (const name of ['roll', 'pitch', 'yaw', ...(powerSprings ? ['throttle'] as const : [])] as const) {
     const b = m[name], rest = b && raw[b.channel];
     if (!b || b.hat || b.opposite || rest === undefined || !isCentred(b)) continue;
     const here = { ...b, rest };
@@ -848,7 +853,7 @@ export function centredHere(raw: number[], m: Mapping): Mapping {
  * it reads both ways. Anything resting near an end (a trigger, a pedal) is kept as it is.
  */
 export function mirrorHalf(b: Binding): Binding {
-  if (b.hat || b.opposite || Math.abs(b.rest) > 0.5) return b;
+  if (b.hat || b.opposite || Math.abs(b.rest) > 0.8) return b;
   const reach = Math.max(b.max - b.rest, b.rest - b.min);
   return { ...b, min: Math.max(-1, b.rest - reach), max: Math.min(1, b.rest + reach) };
 }

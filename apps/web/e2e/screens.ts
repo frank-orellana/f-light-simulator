@@ -230,7 +230,18 @@ export async function guided(page: Page, note: Note) {
   await set(REST);
   await page.waitForTimeout(300);
   if (await used.isVisible()) note('guided calibration: a stick let go counts as moved for the next step');
-  await give('the flight mode', REST, [5]);
+  // A page to read: it moves on by itself, until the ✕ or a click anywhere.
+  if (!await gc.locator('.auto').isVisible()) note('guided calibration: the actions do not count down');
+  await gc.locator('.stay').click();
+  if (await gc.locator('.auto').isVisible()) note('guided calibration: the ✕ does not stop the countdown');
+  const mode = gc.locator('.card .line').filter({ hasText: 'Flight mode' });
+  if (!await mode.getByText('RB').isVisible()) note('guided calibration: the flight mode the controller already had is not shown');
+  await mode.getByRole('button', { name: 'Remove' }).click();
+  await mode.getByRole('button', { name: 'Add', exact: true }).click();
+  await set(REST, [5]);
+  await mode.locator('.warn').filter({ hasText: 'Got it' }).waitFor({ timeout: SLOW }).catch(() => note('guided calibration: the flight mode finds no button'));
+  await set(REST);
+  await mode.getByRole('button', { name: 'Remove' }).waitFor({ timeout: SLOW });
   // More actions: the flaps, down on one side of the d-pad and up on the other.
   const flaps = gc.locator('.card .line').filter({ hasText: 'Flaps' });
   for (const [does, button] of [['Add', 13], ['Add step back', 12]] as const) {
@@ -241,8 +252,9 @@ export async function guided(page: Page, note: Note) {
     await flaps.getByRole('button', { name: 'Remove' }).waitFor({ timeout: SLOW });
   }
   await next.click();
-  await next.click(); // save and fly
-  await page.locator('.cs').waitFor({ state: 'detached' });
+  await next.click(); // save
+  await gc.waitFor({ state: 'detached' });
+  if (!await page.locator('.cs').isVisible()) note('guided calibration: opened from the setup, it does not go back there');
   if (!/"throttle":\{[^}]*"stays":true/.test(await stored(page))) note('guided calibration: the power is not kept with the stick let go');
   if (!/"flightMode":\{/.test(await stored(page))) note('guided calibration: saved without the flight mode');
   if (!/"flaps":\{[^}]*"channel":17[^}]*"opposite":\{[^}]*"channel":16/.test(await stored(page))) note('guided calibration: the flaps are not on the two sides of the d-pad');
@@ -251,6 +263,53 @@ export async function guided(page: Page, note: Note) {
   await page.locator('.settings[role=dialog] [role=tab]').filter({ hasText: 'Controls' }).first().click();
   await press(page, 'Controller config');
   await sticksRight(page, note, 'calibrated');
+  await again(page, note);
+}
+
+/** The guided calibration on a controller already set up, whose left stick is worn: it rests at 0.64 up and
+ *  down (an Xbox One pad's, measured). Its power is half there, and its buttons stay as they were. */
+async function again(page: Page, note: Note) {
+  const REST = [-0.05, 0.64, 0, 0];
+  const gc = page.locator('.gc'), next = gc.locator('.ft .primary'), title = gc.locator('h1');
+  const set = (axes: number[]) => page.evaluate((a) => { Object.assign(globalThis, { __axes: a }); }, axes);
+  const power = page.locator('.cs .row').filter({ hasText: 'Power (throttle)' });
+  const half = async (when: string) => {
+    await page.waitForTimeout(300);
+    const now = await power.locator('.value').innerText();
+    if (now !== '0.50') note(`worn stick: ${when} it rests at ${now} power, not half`);
+  };
+  await set(REST);
+  if (!await power.getByText('Let go of the stick').isVisible()) note('controller setup: what letting go of the power stick does is not on its page');
+  await page.locator('.cs').getByRole('button', { name: 'Centre the sticks' }).click();
+  const middle = power.locator('.middle select');
+  if (await middle.count()) await middle.selectOption({ label: 'Goes to half' });
+  await half('centred,');
+  await page.locator('.cs').getByRole('button', { name: 'Guided calibration' }).click();
+  await gc.locator('h1').click(); // reading: it stays
+  await next.click();
+  for (const axes of [[-1, -1, -1, -1], [1, 1, 1, 1], REST]) { await set(axes); await page.waitForTimeout(250); }
+  await next.click();
+  for (const axes of [[-0.05, -1, 0, 0], [1, 0.64, 0, 0], [-0.05, 0.64, 0, 1], [-0.05, 0.64, 1, 0]]) {
+    await gc.locator('.status .links').waitFor({ timeout: SLOW });
+    const was = await title.innerText();
+    await set(axes);
+    await gc.locator('.status .got').waitFor({ timeout: SLOW });
+    await set(REST);
+    await title.click();
+    await page.waitForTimeout(200);
+    if (await gc.locator('.auto').isVisible()) note('worn stick: a click does not stop the countdown');
+    await next.click();
+    while (await title.innerText() === was) await page.waitForTimeout(50);
+  }
+  for (const name of ['Flight mode', 'Flaps']) {
+    if (!await gc.locator('.card .line').filter({ hasText: name }).getByRole('button', { name: 'Remove' }).isVisible()) note(`guided calibration again: ${name} is gone`);
+  }
+  await next.click();
+  await next.click();
+  await gc.waitFor({ state: 'detached' });
+  await half('calibrated,');
+  const kept = await stored(page);
+  if (!/"flightMode":\{/.test(kept) || !/"flaps":\{[^}]*"channel":17/.test(kept)) note('guided calibration again: the buttons are not saved');
 }
 
 /** The report a flight that cannot start leaves in the console (App.vue, fly). */

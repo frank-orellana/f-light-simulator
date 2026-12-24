@@ -45,16 +45,19 @@ export function useBusyInput() {
 export function useAutoNext(onDue: () => void) {
   /** Whole seconds left, shown while an input is detected. */
   const countdown = ref(AUTO_NEXT);
+  /** The player asked to stay: it waits for Next. */
+  const stopped = ref(false);
   let since = 0; // when the detected input last changed, in ms
   /** Each frame while an input is detected; changed: it differs from the last frame's. */
   function tick(changed: boolean) {
+    if (stopped.value) return;
     const now = performance.now();
     if (changed) since = now;
     const left = Math.ceil(AUTO_NEXT - (now - since) / 1000);
     if (left <= 0) onDue();
     else if (left !== countdown.value) countdown.value = left;
   }
-  return { countdown, tick };
+  return { countdown, tick, stopped };
 }
 
 /** Steps: 0 off, 1 sweep, 2 rest, 3..6 one per control. */
@@ -71,7 +74,7 @@ export function useCalibration(
   /** The input found rests at one end: it gives one way only, so the other way is asked next. */
   const oneWay = computed(() =>
     !half.value && !!candidate.value && needsOtherWay(current.value, candidate.value, axes()));
-  const { countdown, tick } = useAutoNext(() => next());
+  const { countdown, tick, stopped } = useAutoNext(() => next());
   const canAdvance = computed(() => step.value < 3 || !!candidate.value);
   const { busy, reset: resetBusy, look } = useBusyInput();
   watch(step, () => resetBusy(rest, raw.value), { flush: 'sync' });
@@ -181,5 +184,5 @@ export function useCalibration(
   /** Where every input rests, as read in the rest step; empty before it. */
   const resting = () => rest;
 
-  return { busy, resting, step, current, candidate, half, oneWay, found, swept, canAdvance, countdown, start, cancel, next, change, flip, back, reopen, skip, update };
+  return { stopped, busy, resting, step, current, candidate, half, oneWay, found, swept, canAdvance, countdown, start, cancel, next, change, flip, back, reopen, skip, update };
 }

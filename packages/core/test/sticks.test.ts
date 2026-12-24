@@ -1,10 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  auxOf, auxSteps, bindingInputs, controlsByChannel, copyMapping, followBinding, detectAux, detectBinding, inputRef, DIGITAL_RAMP, DIGITAL_START, DigitalSticks, flownControls, fromStick, InputArbiter, invertBinding, isCentred, mirrorHalf, NEUTRAL, readCentred, readControls, readThrottle, hatStepBinding, isNudgePair, LeverNudge, NUDGE_RATE, powerMiddle, remapMode, withMiddle, resetSteps, setStep, sticksFor, STICK_MODES,
+  auxOf, auxSteps, bindingInputs, centredHere, controlsByChannel, copyMapping, followBinding, detectAux, detectBinding, inputRef, DIGITAL_RAMP, DIGITAL_START, DigitalSticks, flownControls, fromStick, InputArbiter, invertBinding, isCentred, mirrorHalf, NEUTRAL, readCentred, readControls, readThrottle, hatStepBinding, isNudgePair, LeverNudge, NUDGE_RATE, powerMiddle, remapMode, withMiddle, resetSteps, setStep, sticksFor, STICK_MODES,
   toStick, type Binding, type ControlName, type Controls, type Mapping, type SwitchSteps,
 } from '../src/input.ts';
-import { controllerFromText, mappingInMode, migrateProfile, withDeadZones } from '../src/profile.ts';
+import { asFlown, controllerFromText, mappingInMode, migrateProfile, powerSpringsBack, withDeadZones } from '../src/profile.ts';
 import { KeptPower, STICK_POWER_RATE } from '../src/power.ts';
 
 test('every mode puts each control on exactly one stick', () => {
@@ -244,8 +244,31 @@ test('a new gamepad calibration starts with a dead zone on its centred sticks; a
   const b: Binding = { channel: 0, rest: 0, min: -1, max: 1, sign: 1 };
   const m = { roll: b, pitch: b, yaw: { ...b, dead: 0.02 }, throttle: b };
   const pad = withDeadZones(m, 'gamepad');
-  assert.deepEqual([pad.roll!.dead, pad.pitch!.dead, pad.yaw!.dead, pad.throttle!.dead], [0.08, 0.08, 0.02, undefined]);
+  assert.deepEqual([pad.roll!.dead, pad.pitch!.dead, pad.yaw!.dead, pad.throttle!.dead], [0.08, 0.08, 0.02, 0.08]);
   assert.equal(withDeadZones(m, 'radio'), m);
+});
+
+test('a worn gamepad stick resting far off its middle still springs: half power there, and all its choices', () => {
+  // An Xbox One pad's left stick, up and down: it rests at -0.64 of XInput, 0.64 in the browser (up is negative).
+  const REST = 0.64;
+  const power: Binding = { channel: 1, rest: REST, min: -1, max: 1, sign: -1 };
+  assert.ok(powerSpringsBack(power, 'gamepad'), 'the choices for its middle show');
+  assert.ok(!powerSpringsBack({ ...power, rest: 1 }, 'gamepad'), 'a trigger read as an axis rests at its end');
+  const m = asFlown(withDeadZones({ throttle: power }, 'gamepad'), 'gamepad');
+  const at = (v: number) => readThrottle([0, v], m.throttle!);
+  assert.equal(at(REST), 0.5);
+  assert.equal(at(REST + 0.02), 0.5, 'its dead zone takes a loose spring');
+  assert.equal(at(-1), 1);
+  assert.equal(at(1), 0);
+  assert.ok(at(0) > 0.5 && at(0) < 1);
+  // Calibrated with its rest read wrong (in the middle): Centre the sticks puts it right.
+  const wrong = { throttle: { ...power, rest: 0 }, yaw: { ...power, channel: 0, sign: 1 as const, rest: 0 } };
+  const right = centredHere([0.05, REST], wrong, true);
+  assert.deepEqual([right.throttle!.rest, right.yaw!.rest], [REST, 0.05]);
+  assert.equal(centredHere([0.05, REST], wrong).throttle!.rest, 0, 'a radio\'s power has no centre');
+  // Assigned again by pushing it up only: the rest of its travel is known all the same.
+  assert.deepEqual(mirrorHalf({ ...power, max: REST }), power);
+  assert.equal(readThrottle([0, 0], asFlown({ throttle: power }, 'radio').throttle!), 0.5, 'a radio reads where the stick stands');
 });
 
 test('flight mode on two buttons steps up and down, stopping at the ends', () => {

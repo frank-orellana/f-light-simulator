@@ -6,7 +6,7 @@ import {
   AUX_NAMES, CONTROL_NAMES, POWER_MIDDLES, powerMiddle, readControls, withMiddle,
   type Binding, type ControlName, type Mapping, type PowerMiddle,
 } from '@f-light/core/input';
-import { powerSpringsBack, type ControllerType } from '@f-light/core/profile';
+import { asFlown, powerSpringsBack, type ControllerType } from '@f-light/core/profile';
 import { t } from '../i18n';
 import { inputLabel, inUseText } from './inputLabel';
 import { askWave } from './askWave';
@@ -29,7 +29,7 @@ const emit = defineEmits<{
 /** What an unbound control's row says: not on this controller, or not set yet. */
 const unboundText = (name: ControlName) => (props.none.includes(name) ? t.notOnController : t.setupScreen.notSet);
 
-const values = computed(() => readControls(raw.value, props.mapping));
+const values = computed(() => readControls(raw.value, asFlown(props.mapping, props.type)));
 /** Controls whose input is being moved: their row lights up for a moment. */
 const moved = useMovedInputs(() => props.mapping).controls;
 /** A stick that rests a little off centre (worn or loose) reads as centre within its dead zone. */
@@ -84,7 +84,7 @@ const asked = computed(() => {
   const name = assigning.value;
   const now = raw.value; // read every frame: also the clock for the wave
   if (!name) return 0;
-  return found.value ? readControls(now, { [name]: found.value })[name] : half.value ? -askWave() : askWave();
+  return found.value ? readControls(now, asFlown({ [name]: found.value }, props.type))[name] : half.value ? -askWave() : askWave();
 });
 function clear(name: ControlName) {
   open.value = null;
@@ -111,7 +111,17 @@ function clear(name: ControlName) {
       </button>
     </div>
     <div v-if="mapping[name]" class="bar"><Live><span :style="bar(name)" /></Live></div>
-    <div v-else-if="assigning !== name" class="extra">
+    <!-- A gamepad's stick, let go in its middle: no power there, half, or as it was. Not behind Edit: it is looked for. -->
+    <div v-if="springy(name) && assigning !== name" class="extra">
+      <label class="middle">{{ t.guided.middleTitle }}
+        <Dropdown
+          :value="powerMiddle(mapping[name]!)" :options="POWER_MIDDLES.map((m) => ({ value: m, text: t.guided.middle[m] }))"
+          @change="setMiddle"
+        />
+      </label>
+      <span class="muted middle-note">{{ t.guided.middleNotes[powerMiddle(mapping[name]!)] }}</span>
+    </div>
+    <div v-if="!mapping[name] && assigning !== name" class="extra">
       <button class="lnk" @click="emit('none', name, none.includes(name))">
         {{ none.includes(name) ? t.setupScreen.doesHave : t.setupScreen.hasNo(t.guided.sticks[name]) }}
       </button>
@@ -126,18 +136,10 @@ function clear(name: ControlName) {
       <button @click="cancel">{{ t.cancel }}</button>
     </div>
     <div v-if="open === name && mapping[name]" class="extra">
-      <label v-if="name !== 'throttle' && !mapping[name]!.hat" class="dead">
+      <label v-if="(name !== 'throttle' || springy(name)) && !mapping[name]!.hat" class="dead">
         {{ t.deadZone(deadPercent(name)) }}
         <input type="range" min="0" max="20" step="1" :value="deadPercent(name)" @input="setDead(name, $event)">
       </label>
-      <!-- A gamepad's stick, let go in its middle: no power there, half, or as it was. -->
-      <label v-if="springy(name)" class="middle">{{ t.guided.middleTitle }}
-        <Dropdown
-          :value="powerMiddle(mapping[name]!)" :options="POWER_MIDDLES.map((m) => ({ value: m, text: t.guided.middle[m] }))"
-          @change="setMiddle"
-        />
-      </label>
-      <span v-if="springy(name)" class="muted middle-note">{{ t.guided.middleNotes[powerMiddle(mapping[name]!)] }}</span>
       <button @click="assign(name)">{{ t.setupScreen.reassign }}</button>
       <button @click="emit('invert', name)">{{ t.invert }}</button>
       <button @click="clear(name)">{{ t.clear }}</button>

@@ -1,19 +1,20 @@
 <script setup lang="ts">
 // The guided calibration (docs/design/source/Guided.dc.html): one instruction per screen,
 // for every controller type. Is this your controller (type, stick mode, or copy or load a
-// setup), full range, rest, then each stick control, the flight mode (and arm, on drones),
-// more actions by aircraft, and a last check where switches react and sticks can be inverted.
+// setup), full range, rest, then each stick control, the actions on switches and buttons (the ones
+// it already has are kept), and a last check where switches react and sticks can be inverted.
+// Steps move on by themselves; a click or tap anywhere stops that until the next step.
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import type { AircraftCategory } from '@f-light/core/aircraft';
 import { assistFromSwitch } from '@f-light/core/assist';
-import { AUX_GROUPS, inputsTaken } from '@f-light/core/auxGroups';
+import { AUX_GROUPS, inputsTaken, inputUser } from '@f-light/core/auxGroups';
 import {
   AUX_CONTROLS, AUX_NAMES, auxOf, auxSteps as positionsOf, CONTROL_NAMES, copyMapping, DEFAULT_STICK_MODE, invertBinding, isCentredAux,
   POWER_MIDDLES, powerMiddle, readCentred, readControls, readPower, remapMode, STICK_MODES, withMiddle,
   type AuxName, type Binding, type ControlName, type Controls, type Mapping, type PowerMiddle, type StickMode, type SwitchSteps,
 } from '@f-light/core/input';
 import type { GamepadPart } from '@f-light/core/controllers/gamepadParts';
-import { CONTROLLER_TYPES, powerSpringsBack, readControllerFile, type ControllerProfile, type ControllerType } from '@f-light/core/profile';
+import { asFlown, CONTROLLER_TYPES, powerSpringsBack, readControllerFile, type ControllerProfile, type ControllerType } from '@f-light/core/profile';
 import { t } from '../i18n';
 import { askWave } from './askWave';
 import { raw } from './live';
@@ -31,6 +32,10 @@ import { AUTO_NEXT, useCalibration } from './useCalibration';
 
 const props = defineProps<{
   type: ControllerType; mode: StickMode; name: string; axes: number;
+  /** Its setup so far, in that mode: the switches and buttons are kept, and what a stick's middle means. */
+  mapping: Mapping;
+  /** Opened from the controller setup, which it goes back to. */
+  fromSetup: boolean;
   /** The flown aircraft's kind: arm is asked for drones only, more actions by kind. */
   category: AircraftCategory;
   /** The player's other calibrated controllers, to copy a setup from. */
@@ -40,7 +45,7 @@ const props = defineProps<{
   /** An Xbox-style controller's parts by raw channel: it is drawn as one. */
   xboxParts: ReadonlyMap<number, GamepadPart> | null;
 }>();
-/** done: the sticks and the switches found (a skipped one is left out). pick: set up that
+/** done: the whole setup, the sticks found and the switches (a skipped one is left out). pick: set up that
  *  connected controller instead. */
 const emit = defineEmits<{
   done: [mapping: Mapping, type: ControllerType, mode: StickMode]; exit: []; pick: [index: number];
@@ -48,34 +53,33 @@ const emit = defineEmits<{
 
 /** The actions the more step offers first, by aircraft kind; the rest behind See more. */
 const EXTRAS: Record<AircraftCategory, AuxName[]> = {
-  drone: ['view', 'reset', 'fastForward'],
-  airplane: ['flaps', 'gear', 'brake', 'view', 'reset', 'fastForward'],
-  helicopter: ['collective', 'throttleHold', 'governor', 'view', 'reset', 'fastForward'],
+  drone: ['flightMode', 'arm', 'view', 'reset', 'fastForward'],
+  airplane: ['flightMode', 'flaps', 'gear', 'brake', 'view', 'reset', 'fastForward'],
+  helicopter: ['flightMode', 'collective', 'throttleHold', 'governor', 'view', 'reset', 'fastForward'],
 };
-type AuxStep = 'flightMode' | 'arm';
-const auxSteps = computed<AuxStep[]>(() => (props.category === 'drone' ? ['flightMode', 'arm'] : ['flightMode']));
-type Step = 'found' | 'range' | 'rest' | ControlName | AuxStep | 'more' | 'done';
-const steps = computed<Step[]>(() => ['found', 'range', 'rest', ...CONTROL_NAMES, ...auxSteps.value, 'more', 'done']);
+type Step = 'found' | 'range' | 'rest' | ControlName | 'more' | 'done';
+const steps: Step[] = ['found', 'range', 'rest', ...CONTROL_NAMES, 'more', 'done'];
 /** Seconds the rest position is read before moving on by itself. */
 const REST_SECONDS = 2;
+/** Seconds the list of actions shows before moving on, with nothing touched: time to read it. */
+const MORE_SECONDS = 10;
 
 const type = ref(props.type);
 const mode = ref(props.mode);
 /** Only radios and gamepads have two sticks; other types fly in the pilot's mode as it is. */
 const asksMode = computed(() => type.value === 'radio' || type.value === 'gamepad');
 
-const phase = ref<'found' | 'calib' | 'aux' | 'more' | 'done'>('found');
+const phase = ref<'found' | 'calib' | 'more' | 'done'>('found');
 const sticks = shallowRef<Mapping | null>(null);
-const auxFound = shallowRef<Partial<Record<AuxName, Binding>>>({});
-const auxStep = ref<AuxStep>('flightMode');
+const auxFound = shallowRef<Partial<Record<AuxName, Binding>>>(auxOf(copyMapping(props.mapping)));
 
 /** A gamepad stick that springs back, picked for power: its middle is half power, none, or leaves it as it is. */
 const springy = (name: ControlName, b: Binding) => name === 'throttle' && powerSpringsBack(b, type.value);
 const calibration = useCalibration(raw, () => props.axes, (m) => {
   sticks.value = m;
-  phase.value = 'aux';
-  auxStep.value = auxSteps.value[0];
-  startAux(auxStep.value);
+  // An action kept from before on an input that now flies: the stick control has it.
+  auxFound.value = Object.fromEntries(Object.entries(auxFound.value).filter(([name, b]) => !inputUser(name as AuxName, b, m)));
+  phase.value = 'more';
 });
 const { step: calStep, current, candidate, half, oneWay, found, swept, countdown } = calibration;
 watch(raw, calibration.update);
@@ -93,51 +97,43 @@ const aux = useAuxAssign(raw, (name) => {
   const first = steppingBack.value === name ? auxFound.value[name] : undefined;
   steppingBack.value = null;
   auxFound.value = { ...auxFound.value, [name]: first ? withOtherButton(first, b, true) : b };
-  if (phase.value === 'aux') nextAux(name as AuxStep);
 });
 /** The stick moved last may still be on its way back: the rest read before says where to. */
 const startAux = (name: AuxName) => aux.start(name, false, calibration.resting());
 const auxCandidate = aux.candidate;
 const auxHalf = aux.half;
 const auxAssigning = aux.assigning;
-function nextAux(from: AuxStep) {
-  const i = auxSteps.value.indexOf(from);
-  if (i + 1 < auxSteps.value.length) { auxStep.value = auxSteps.value[i + 1]; startAux(auxStep.value); }
-  else phase.value = 'more';
-}
-
 const step = computed<Step>(() => {
-  if (phase.value === 'found' || phase.value === 'more' || phase.value === 'done') return phase.value;
-  if (phase.value === 'aux') return auxStep.value;
+  if (phase.value !== 'calib') return phase.value;
   return calStep.value === 1 ? 'range' : calStep.value === 2 ? 'rest' : current.value;
 });
-const index = computed(() => steps.value.indexOf(step.value));
+const index = computed(() => steps.indexOf(step.value));
 /** The stick control asked for now, if any. */
 const stickStep = computed(() => (phase.value === 'calib' && calStep.value >= 3 ? current.value : null));
 
-// The rest is read after a few seconds by itself (or at once with Next).
-let restTimer: ReturnType<typeof setTimeout> | undefined;
-watch(step, (now) => {
-  clearTimeout(restTimer);
-  clearTimeout(foundTimer);
-  if (now === 'rest') restTimer = setTimeout(() => calibration.next(), REST_SECONDS * 1000);
-});
-
-// The first step moves on by itself once the controller moves (the player is holding it),
-// unless they reach for the type, mode or loading first.
-let foundTimer: ReturnType<typeof setTimeout> | undefined;
+// Moving on by itself: the rest after a few seconds, the actions after more, and the first step once the
+// controller moves (the player is holding it). A click or tap stops it for this step: they are reading,
+// or choosing something here.
+const stopped = calibration.stopped;
+let timer: ReturnType<typeof setTimeout> | undefined;
+const moveOnIn = (seconds: number) => { timer = setTimeout(() => next(), seconds * 1000); };
 const foundBase = [...raw.value];
 const foundMoving = ref(false);
-const foundManual = ref(false);
+watch(step, (now) => {
+  clearTimeout(timer);
+  stopped.value = foundMoving.value = false;
+  if (now === 'rest') moveOnIn(REST_SECONDS);
+  if (now === 'more') moveOnIn(MORE_SECONDS);
+});
 watch(raw, (now) => {
-  if (phase.value !== 'found' || foundManual.value || foundMoving.value) return;
+  if (phase.value !== 'found' || stopped.value || foundMoving.value) return;
   if (!now.some((v, i) => Math.abs(v - (foundBase[i] ?? v)) > 0.3)) return;
   foundMoving.value = true;
-  foundTimer = setTimeout(() => { if (phase.value === 'found' && !foundManual.value) next(); }, AUTO_NEXT * 1000);
+  moveOnIn(AUTO_NEXT);
 });
-function holdFound() {
-  foundManual.value = true;
-  clearTimeout(foundTimer);
+function stay() {
+  stopped.value = true;
+  clearTimeout(timer);
 }
 
 // Copy another controller's setup, or load a file: then on to the last check.
@@ -146,7 +142,7 @@ const loaded = shallowRef<Mapping | null>(null);
 const loadError = ref('');
 const copyKey = ref('');
 function openLoad() {
-  holdFound();
+  stay();
   load.value = 'copy';
   loadError.value = '';
 }
@@ -163,7 +159,7 @@ function useCopy() {
 const fileInput = ref<HTMLInputElement>();
 /** Load a file: straight to the browser's file dialog. */
 function openFile() {
-  holdFound();
+  stay();
   loadError.value = '';
   fileInput.value?.click();
 }
@@ -217,6 +213,8 @@ const preview = computed<Binding | null>(() =>
   (half.value && candidate.value ? { ...half.value, opposite: candidate.value } : candidate.value));
 /** Power found on a gamepad stick that springs back: its middle can be changed. */
 const springs = computed(() => !!stickStep.value && !!preview.value && !oneWay.value && springy(stickStep.value, preview.value));
+// What they had picked for it before stays picked.
+watch(springs, (now) => { if (now && props.mapping.throttle) setMiddle(powerMiddle(props.mapping.throttle)); });
 
 /** The input just moved is another control's: which one, as it is not taken from it. */
 const inUse = computed(() => {
@@ -228,7 +226,7 @@ const inUse = computed(() => {
 const status = computed(() => {
   const s = step.value;
   if (s === 'rest') return t.guided.readingRest;
-  if (s === 'found') return foundMoving.value && !foundManual.value && !loaded.value ? t.guided.movingOn : '';
+  if (s === 'found') return foundMoving.value && !stopped.value && !loaded.value ? t.guided.movingOn : '';
   if (s === 'range') return swept.value ? t.guided.swept : '';
   if (stickStep.value) {
     const c = candidate.value;
@@ -236,17 +234,13 @@ const status = computed(() => {
     if (c) return oneWay.value ? t.guided.oneWay(inputLabel(c, props.axes)) : `${t.guided.got(inputLabel(preview.value!, props.axes))}. ${t.guided.looksOk}`;
     return half.value ? t.guided.otherWay(inputLabel(half.value, props.axes)) : inUse.value ? '' : t.guided.waiting;
   }
-  if (phase.value === 'aux') return auxCandidate.value ? t.guided.got(inputLabel(auxCandidate.value, props.axes)) : inUse.value ? '' : t.guided.waiting;
   return '';
 });
-const got = computed(() => (!!stickStep.value && !!candidate.value) || (phase.value === 'aux' && !!auxCandidate.value));
-const autoFound = computed(() => step.value === 'found' && foundMoving.value && !foundManual.value);
-const counting = computed(() =>
-  step.value === 'rest' || autoFound.value || (step.value === 'range' && swept.value) || got.value);
-/** The auto-advance countdown: whole seconds left; the rest is a CSS run. */
-const countShare = computed(() => (phase.value === 'aux' ? aux.countdown.value : countdown.value));
-/** A step that can be skipped: a stick control (keys or touch cover it) or a switch. */
-const skippable = computed(() => !!stickStep.value || phase.value === 'aux');
+const got = computed(() => !!stickStep.value && !!candidate.value);
+const autoFound = computed(() => step.value === 'found' && foundMoving.value);
+/** Seconds this step runs for before it moves on, where a clock alone says so. */
+const runs = computed(() => (step.value === 'rest' ? REST_SECONDS : step.value === 'more' ? MORE_SECONDS : autoFound.value ? AUTO_NEXT : 0));
+const counting = computed(() => !stopped.value && (runs.value > 0 || (step.value === 'range' && swept.value) || got.value));
 
 /** The way the asked control moves now: 1 the way asked first, -1 the other way of one on two
  *  inputs, 0 once found. */
@@ -264,9 +258,10 @@ const shown = computed<Controls>(() => {
     const w = now * 2;
     return { roll: Math.cos(w), pitch: -Math.sin(w + 2), yaw: Math.cos(w + 2), throttle: (Math.sin(w) + 1) / 2 };
   }
-  const bound = sticks.value ?? found.value;
+  const bound = asFlown(sticks.value ?? found.value, type.value);
+  const finding = stickStep.value && preview.value ? asFlown({ [stickStep.value]: preview.value }, type.value) : {};
   for (const name of CONTROL_NAMES) {
-    const b = bound[name] ?? (name === stickStep.value ? preview.value : null);
+    const b = bound[name] ?? finding[name];
     if (b) c[name] = name === 'throttle' ? readPower(r, b) : readCentred(r, b);
     else if (name !== stickStep.value) continue;
     else if (name === 'throttle') c[name] = powerRest.value + askWave() * (1 - powerRest.value);
@@ -287,9 +282,10 @@ const actions = computed<AuxName[]>(() => {
   const first = EXTRAS[props.category];
   if (!allActions.value) return first;
   const all: AuxName[] = [...AUX_GROUPS[ALL_GROUP[props.category]], ...AUX_GROUPS.all, ...AUX_GROUPS.simulator];
-  return [...first, ...all.filter((n) => !first.includes(n) && !(auxSteps.value as AuxName[]).includes(n))];
+  return [...first, ...all.filter((n) => !first.includes(n))];
 });
-const extras = computed(() => actions.value.map((n) => ({
+/** Kept from the setup so far, or added now. The ones added elsewhere show too, though not among the first. */
+const extras = computed(() => [...actions.value, ...AUX_NAMES.filter((n) => auxFound.value[n] && !actions.value.includes(n))].map((n) => ({
   name: n, busy: auxAssigning.value === n, added: !!auxFound.value[n],
   // On one button that goes round its positions: another can step it back.
   canStepBack: positionsOf(n) > 2 && !!auxFound.value[n]?.step && !auxFound.value[n]?.opposite,
@@ -324,15 +320,19 @@ function extraNote(x: { name: AuxName; busy: boolean; added: boolean }) {
     if (auxCandidate.value) return t.guided.got(inputLabel(auxCandidate.value, props.axes));
     if (auxHalf.value) return t.guided.otherWay(inputLabel(auxHalf.value, props.axes));
     if (steppingBack.value) return t.guided.more.pressBack;
-    return isCentredAux(x.name) ? assignPrompt(x.name) : t.guided.more.pressNow;
+    if (isCentredAux(x.name)) return assignPrompt(x.name);
+    const choice = (t.guided.usualBy[type.value] as Partial<Record<string, string>>)[x.name];
+    return choice ? `${t.guided.more.pressNow} ${t.guided.usual(choice)}` : t.guided.more.pressNow;
   }
-  return x.added ? t.guided.more.added : t.guided.more.notSet;
+  const b = auxFound.value[x.name];
+  if (b) return inputLabel(b, props.axes);
+  return x.name === 'flightMode' || x.name === 'arm' ? t.guided.more.about[x.name] : t.guided.more.notSet;
 }
 
 // The last check: each control and what it reads; Invert for the sticks, switches react live.
 const final = computed<Mapping | null>(() => (sticks.value ? { ...sticks.value, ...auxFound.value } : null));
 const checkSteps: SwitchSteps = {};
-const doneControls = computed(() => (final.value ? readControls(raw.value, final.value, checkSteps) : null));
+const doneControls = computed(() => (final.value ? readControls(raw.value, asFlown(final.value, type.value), checkSteps) : null));
 const inverted = ref<Partial<Record<ControlName, boolean>>>({});
 function invert(name: ControlName) {
   const b = sticks.value?.[name];
@@ -364,7 +364,7 @@ const doneRows = computed(() => {
     key: n as string, name: t.controls[n], input: m[n] ? inputLabel(m[n]!, props.axes) : t.guided.usingKeys,
     stick: m[n] ? n : null, aux: null as AuxName | null, inverted: !!inverted.value[n], states: [] as State[], lit: false,
   }));
-  for (const n of new Set<AuxName>([...auxSteps.value, ...AUX_NAMES.filter((a) => m[a])])) {
+  for (const n of new Set<AuxName>(['flightMode', ...(props.category === 'drone' ? ['arm'] as const : []), ...AUX_NAMES.filter((a) => m[a])])) {
     const st = m[n] ? states(n, live.aux?.[n]) : [];
     rows.push({
       key: n, name: t.auxControls[n], input: switchInput(n, m[n]), stick: null, aux: m[n] ? n : null, inverted: false,
@@ -376,11 +376,10 @@ const doneRows = computed(() => {
 
 const waiting = computed(() => {
   if (phase.value === 'calib') return calStep.value >= 3 && !candidate.value;
-  if (phase.value === 'aux') return !auxCandidate.value;
   return false;
 });
 const nextLabel = computed(() => {
-  if (step.value === 'done') return t.guided.saveAndFly;
+  if (step.value === 'done') return props.fromSetup ? t.save : t.guided.saveAndFly;
   if (step.value === 'found') return loaded.value ? t.guided.load.check : t.guided.looksRight;
   if (got.value && stickStep.value && !oneWay.value) return t.guided.looksRight;
   if (step.value === 'more' && !actions.value.some((n) => auxFound.value[n])) return t.guided.skip;
@@ -396,50 +395,26 @@ function next() {
       phase.value = 'done';
     } else { phase.value = 'calib'; calibration.start(); }
   } else if (phase.value === 'calib') calibration.next();
-  else if (phase.value === 'aux') aux.done();
   else if (phase.value === 'more') { if (auxHalf.value) aux.done(); aux.cancel(); phase.value = 'done'; }
   else if (final.value) emit('done', final.value, type.value, mode.value);
 }
-function skip() {
-  if (stickStep.value) { calibration.skip(); return; } // no such stick control
-  if (phase.value !== 'aux') return;
-  const name = auxStep.value;
-  aux.cancel();
-  const { [name]: _, ...kept } = auxFound.value;
-  auxFound.value = kept;
-  nextAux(name);
-}
-function retry() {
-  if (phase.value === 'calib') candidate.value = null;
-  else if (phase.value === 'aux') startAux(auxStep.value);
-}
-/** Asks a switch step again, forgetting what it found. */
-function askAux(name: AuxStep) {
-  phase.value = 'aux';
-  auxStep.value = name;
-  const { [name]: _, ...kept } = auxFound.value;
-  auxFound.value = kept;
-  startAux(name);
-}
+/** No such stick control. */
+const skip = () => { if (stickStep.value) calibration.skip(); };
+const retry = () => { candidate.value = null; };
 function back() {
   if (phase.value === 'found') exit();
   else if (phase.value === 'calib') {
     if (!calibration.back()) { calibration.cancel(); phase.value = 'found'; }
-  } else if (phase.value === 'aux') {
-    aux.cancel();
-    const i = auxSteps.value.indexOf(auxStep.value);
-    if (i > 0) askAux(auxSteps.value[i - 1]);
-    else { sticks.value = null; inverted.value = {}; phase.value = 'calib'; calibration.reopen(); }
-  } else if (phase.value === 'more') { aux.cancel(); askAux(auxSteps.value[auxSteps.value.length - 1]); }
-  else if (loaded.value) { sticks.value = null; auxFound.value = {}; inverted.value = {}; phase.value = 'found'; }
+  } else if (phase.value === 'more') { aux.cancel(); sticks.value = null; inverted.value = {}; phase.value = 'calib'; calibration.reopen(); }
+  else if (loaded.value) { sticks.value = null; auxFound.value = auxOf(copyMapping(props.mapping)); inverted.value = {}; phase.value = 'found'; }
   else phase.value = 'more';
 }
-/** Everything found so far forgotten, from the first step. */
+/** What was found here forgotten, from the first step: the switches as they were. */
 function startOver() {
   calibration.cancel();
   aux.cancel();
   sticks.value = loaded.value = null;
-  auxFound.value = {};
+  auxFound.value = auxOf(copyMapping(props.mapping));
   inverted.value = {};
   altPicked.value = {};
   phase.value = 'found';
@@ -469,8 +444,7 @@ const onKey = (e: KeyboardEvent) => {
 onMounted(() => addEventListener('keydown', onKey, true));
 onBeforeUnmount(() => {
   removeEventListener('keydown', onKey, true);
-  clearTimeout(restTimer);
-  clearTimeout(foundTimer);
+  clearTimeout(timer);
   calibration.cancel();
 });
 const deviceOptions = computed(() => props.devices.map((d) => ({ value: d.index, text: d.ready ? d.name : t.controllerNotSetUp(d.name) })));
@@ -482,7 +456,7 @@ const copyOptions = computed(() => [
 </script>
 
 <template>
-  <div class="gc" role="dialog" aria-modal="true" :aria-label="t.guided.title">
+  <div class="gc" role="dialog" aria-modal="true" :aria-label="t.guided.title" @pointerdown.capture="stay">
     <div class="app">
       <header class="hd">
         <div class="prog" role="img" :aria-label="t.guided.progress(index + 1, steps.length)">
@@ -509,15 +483,15 @@ const copyOptions = computed(() => [
             <div v-if="step === 'found'" class="card">
               <label v-if="devices.length > 1" class="line">{{ t.controller }}
                 <Dropdown
-                  :value="deviceIndex" :options="deviceOptions" :aria-label="t.controllerPick" @focus="holdFound" @pointerdown="holdFound"
+                  :value="deviceIndex" :options="deviceOptions" :aria-label="t.controllerPick" @focus="stay"
                   @change="emit('pick', $event)"
                 />
               </label>
               <label class="line">{{ t.guided.type }}
-                <Dropdown :value="type" :options="typeOptions" @focus="holdFound" @pointerdown="holdFound" @change="type = $event" />
+                <Dropdown :value="type" :options="typeOptions" @focus="stay" @change="type = $event" />
               </label>
               <label v-if="asksMode" class="line">{{ t.guided.stickMode }}
-                <Dropdown :value="mode" :options="modeOptions" @focus="holdFound" @pointerdown="holdFound" @change="mode = $event" />
+                <Dropdown :value="mode" :options="modeOptions" @focus="stay" @change="mode = $event" />
               </label>
               <div class="line load">
                 <span v-if="loaded" class="got">{{ t.guided.load.loaded }}</span>
@@ -543,9 +517,6 @@ const copyOptions = computed(() => [
               </div>
               <SetupSticks :mode="mode" :controls="shown" :set="setControls" :hot="stickStep" :way="askedWay" />
             </Live>
-
-            <!-- The switches: what each button does so far, lit as it is pressed. -->
-            <Live v-if="phase === 'aux' && xboxParts"><PadDrawing class="whole" :parts="xboxParts" :mapping="{ ...sticks, ...auxFound }" /></Live>
 
             <div v-if="step === 'more'" class="card">
               <div v-for="x in extras" :key="x.name" class="line">
@@ -583,21 +554,24 @@ const copyOptions = computed(() => [
         <div class="status" role="status">
           <span v-if="status" :class="{ got }">{{ status }}</span>
           <span v-if="inUse && phase !== 'more'" class="warn">{{ inUse }}</span>
-          <div v-if="counting" class="count">
-            <span v-if="step === 'rest' || autoFound" class="run" :style="{ animationDuration: `${step === 'rest' ? REST_SECONDS : AUTO_NEXT}s` }" />
-            <span v-else :style="{ width: `${((AUTO_NEXT - countShare) / (AUTO_NEXT - 1)) * 100}%` }" />
+          <div v-if="counting" class="auto">
+            <div class="count">
+              <span v-if="runs" class="run" :style="{ animationDuration: `${runs}s` }" />
+              <span v-else :style="{ width: `${((AUTO_NEXT - countdown) / (AUTO_NEXT - 1)) * 100}%` }" />
+            </div>
+            <button class="stay" :aria-label="t.guided.stay" :title="t.guided.stay" @click="stay">✕</button>
           </div>
           <div v-if="springs" class="alts" role="group" :aria-label="t.guided.middleTitle">
             <span>{{ t.guided.middleTitle }}</span>
             <button v-for="m in POWER_MIDDLES" :key="m" :class="{ on: candidate && powerMiddle(candidate) === m }" :aria-pressed="!!candidate && powerMiddle(candidate) === m" @click="setMiddle(m)">{{ t.guided.middle[m] }}</button>
             <span v-if="candidate" class="note">{{ t.guided.middleNotes[powerMiddle(candidate)] }}</span>
           </div>
-          <div v-if="got || skippable" class="links">
-            <button v-if="got && stickStep && !oneWay" class="lnk" @click="calibration.flip">{{ t.guided.wrongWay }}</button>
+          <div v-if="stickStep" class="links">
+            <button v-if="got && !oneWay" class="lnk" @click="calibration.flip">{{ t.guided.wrongWay }}</button>
             <button v-if="got" class="lnk" @click="retry">{{ t.guided.tryAgain }}</button>
-            <button v-if="skippable" class="lnk" @click="skip">{{ stickStep ? t.guided.useKeys : t.guided.skip }}</button>
+            <button class="lnk" @click="skip">{{ t.guided.useKeys }}</button>
           </div>
-          <span v-if="skippable" class="note">{{ stickStep ? t.guided.skipNote : t.guided.skipNoteOptional }}</span>
+          <span v-if="stickStep" class="note">{{ t.guided.skipNote }}</span>
         </div>
       </main>
 
@@ -679,6 +653,8 @@ p { margin: 0; color: #c2d0dc; max-width: 560px; }
 .status { min-height: 44px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; font-weight: 600; color: #a9bac9; }
 .links { display: flex; gap: 14px; justify-content: center; }
 .note { font-weight: 400; font-size: 12px; color: #8aa0b3; max-width: 520px; line-height: 1.3; }
+.auto { display: flex; align-items: center; gap: 6px; }
+.stay { min-height: 28px; width: 28px; padding: 0; border-radius: 50%; font-size: 13px; color: #a9bac9; }
 .count { width: 180px; height: 4px; border-radius: 2px; background: #243444; overflow: hidden; }
 .count span { display: block; height: 100%; background: #3ecf8e; transition: width 1s linear; }
 .count .run { width: 100%; animation: run 2s linear; }

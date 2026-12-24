@@ -1283,6 +1283,7 @@ export const en = {
   guided: {
     title: 'Guided calibration',
     progress: (n: number, of: number) => `Step ${n} of ${of}`,
+    stay: 'Stay on this step',
     exit: 'Exit',
     next: 'Next',
     looksRight: 'Looks right',
@@ -1312,8 +1313,6 @@ export const en = {
       yaw: { title: 'Turn the nose right', text: 'Yaw (rudder) points the nose left or right.' },
       pitch: { title: 'Pull back to climb', text: 'Pitch (elevator) tips the nose up or down.' },
       roll: { title: 'Roll to the right', text: 'Roll (aileron) leans the wings to turn.' },
-      flightMode: { title: 'Pick your flight mode control', text: 'Flip or press what you want to use to change how much the sim helps you.' },
-      arm: { title: 'Pick your arm control', text: 'Flip or press what will switch the motors on and off, so they never start by accident.' },
     },
     done: { title: 'Try it out', text: 'Move your sticks and press your buttons. Check that each one does what you expect.' },
     // The usual choice per controller type (docs/CONTROLLERS.md, Suggestions).
@@ -1350,6 +1349,10 @@ export const en = {
     more: {
       title: 'Anything else?',
       text: 'Optional. Add the actions you want on your controller. You can do this later too.',
+      about: {
+        flightMode: 'How much the sim helps you. Not set',
+        arm: 'Switches the motors on and off. Not set',
+      },
       pressNow: 'Press or move it now…',
       addBack: 'Add step back',
       pressBack: 'Press the button that steps back…',
@@ -1368,7 +1371,6 @@ export const en = {
     startOver: 'Start over',
     useKeys: 'Use keyboard or touch instead',
     skipNote: 'Skip it and use the keyboard or touch for this. You can set it up any time in Settings.',
-    skipNoteOptional: 'You can set this up later in Settings.',
     springsBack: (input: string) =>
       `Got it: ${input}. This stick springs back to the middle. You can change what that means now or later.`,
     otherWays: 'Other ways to do this',
