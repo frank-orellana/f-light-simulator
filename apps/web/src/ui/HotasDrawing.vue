@@ -53,7 +53,7 @@ const now = computed(() => {
     const control = CONTROL[part];
     if (!control) continue;
     if (part === 'roll') live.set(id, asked.controls.roll);
-    if (part === 'pitch') live.set(id, -asked.controls.pitch); // a browser counts back as more
+    if (part === 'pitch') live.set(id, asked.controls.pitch); // back is nose up, more of both
     if (part === 'throttle') live.set(id, asked.controls.throttle);
     if (asked.all || control === asked.hot) lit.add(id);
   }
