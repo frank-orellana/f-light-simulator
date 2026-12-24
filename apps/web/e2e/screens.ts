@@ -155,8 +155,18 @@ export async function powerInputs(page: Page, note: Note) {
     if (!(Math.abs(now - value) < 0.03)) note(`power inputs: ${does}, and Power reads ${now}, not ${value}`);
   };
   const press1 = async (button: number) => { await put({ __down: [button] }); await page.waitForTimeout(800); await put({ __down: [] }); };
+  // The buttons used below, off whatever the shipped controller has on them. The flight mode keeps its own.
+  for (const name of ['Reset', 'Reset view', 'Fast forward', 'Flaps']) {
+    const one = page.locator('.cs .row').filter({ has: page.getByText(name, { exact: true }) }).first();
+    const edit = one.getByRole('button', { name: 'Edit' });
+    if (!await edit.isVisible()) continue;
+    await edit.click();
+    await one.getByRole('button', { name: 'Clear' }).click();
+  }
+  const modeButton = Number(/Button (\d+)/.exec(await row(page, 'Flight mode').innerText())?.[1]) - 1;
+  if (!(modeButton >= 0)) { note('power inputs: the flight mode is on no button'); return; }
   await reassign();
-  await press1(5);
+  await press1(modeButton);
   await expect('already used for Flight mode', 'a button of another control pressed');
   await press1(10);
   await expect('Now the other way', 'one button pressed');
@@ -179,7 +189,7 @@ export async function powerInputs(page: Page, note: Note) {
   // A switch: the button of another control is not taken either, and says so.
   const flaps = row(page, 'Flaps');
   await flaps.getByRole('button', { name: 'Assign' }).click();
-  await press1(5);
+  await press1(modeButton);
   await flaps.getByText('already used for Flight mode').waitFor({ timeout: 5000 }).catch(() => note('power inputs: flaps on the flight mode\'s button say nothing'));
 }
 
@@ -235,16 +245,18 @@ export async function guided(page: Page, note: Note) {
   await gc.locator('.stay').click();
   if (await gc.locator('.auto').isVisible()) note('guided calibration: the ✕ does not stop the countdown');
   const mode = gc.locator('.card .line').filter({ hasText: 'Flight mode' });
-  if (!await mode.getByText('RB').isVisible()) note('guided calibration: the flight mode the controller already had is not shown');
+  if (!await mode.getByRole('button', { name: 'Remove' }).isVisible()) note('guided calibration: the flight mode the controller already had is not shown');
   await mode.getByRole('button', { name: 'Remove' }).click();
+  // The flaps too, whatever the shipped controller has them on: RB, A and the guide button are then free.
+  const flaps = gc.locator('.card .line').filter({ hasText: 'Flaps' });
+  if (await flaps.getByRole('button', { name: 'Remove' }).isVisible()) await flaps.getByRole('button', { name: 'Remove' }).click();
   await mode.getByRole('button', { name: 'Add', exact: true }).click();
   await set(REST, [5]);
   await mode.locator('.warn').filter({ hasText: 'Got it' }).waitFor({ timeout: SLOW }).catch(() => note('guided calibration: the flight mode finds no button'));
   await set(REST);
   await mode.getByRole('button', { name: 'Remove' }).waitFor({ timeout: SLOW });
-  // More actions: the flaps, down on one side of the d-pad and up on the other.
-  const flaps = gc.locator('.card .line').filter({ hasText: 'Flaps' });
-  for (const [does, button] of [['Add', 13], ['Add step back', 12]] as const) {
+  // More actions: the flaps, down on one button and up on another.
+  for (const [does, button] of [['Add', 0], ['Add step back', 16]] as const) {
     await flaps.getByRole('button', { name: does, exact: true }).click();
     await set(REST, [button]);
     await flaps.locator('.warn').filter({ hasText: 'Got it' }).waitFor({ timeout: SLOW }).catch(() => note(`guided calibration: ${does} finds no button`));
@@ -257,7 +269,7 @@ export async function guided(page: Page, note: Note) {
   if (!await page.locator('.cs').isVisible()) note('guided calibration: opened from the setup, it does not go back there');
   if (!/"throttle":\{[^}]*"stays":true/.test(await stored(page))) note('guided calibration: the power is not kept with the stick let go');
   if (!/"flightMode":\{/.test(await stored(page))) note('guided calibration: saved without the flight mode');
-  if (!/"flaps":\{[^}]*"channel":17[^}]*"opposite":\{[^}]*"channel":16/.test(await stored(page))) note('guided calibration: the flaps are not on the two sides of the d-pad');
+  if (!/"flaps":\{[^}]*"channel":4[^}]*"opposite":\{[^}]*"channel":20\b/.test(await stored(page))) note('guided calibration: the flaps are not on the two buttons');
   await page.reload();
   await press(page, 'Settings');
   await page.locator('.settings[role=dialog] [role=tab]').filter({ hasText: 'Controls' }).first().click();
@@ -309,7 +321,7 @@ async function again(page: Page, note: Note) {
   await gc.waitFor({ state: 'detached' });
   await half('calibrated,');
   const kept = await stored(page);
-  if (!/"flightMode":\{/.test(kept) || !/"flaps":\{[^}]*"channel":17/.test(kept)) note('guided calibration again: the buttons are not saved');
+  if (!/"flightMode":\{/.test(kept) || !/"flaps":\{[^}]*"channel":4\b/.test(kept)) note('guided calibration again: the buttons are not saved');
 }
 
 /** The report a flight that cannot start leaves in the console (App.vue, fly). */

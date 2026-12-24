@@ -1,6 +1,28 @@
 {
  "models": [
   {
+   "id": "xbox-one-game-controller-ptj3id",
+   "name": "Xbox One Game Controller",
+   "type": "gamepad",
+   "notes": "Not one product: Firefox on Windows calls every controller that uses XInput \"xinput\" and gives no maker or model, so this entry is for all of them. XInput gives them the same sticks, triggers and buttons. Extra buttons (back paddles) cannot be told apart.",
+   "status": "guessed",
+   "sources": [
+    {
+     "kind": "app",
+     "at": "2026-12-15",
+     "note": "telemetry: 1 installs, key Xbox One Game Controller (STANDARD GAMEPAD)"
+    },
+    {
+     "kind": "web",
+     "url": "https://searchfox.org/firefox-main/source/dom/gamepad/windows/WindowsGamepad.cpp",
+     "at": "2026-12-15",
+     "title": "Firefox: Windows gamepad source"
+    }
+   ],
+   "editedBy": "owner",
+   "updatedAt": 1797981971316
+  },
+  {
    "id": "radiomaster-pocket",
    "name": "RadioMaster Pocket",
    "maker": "RadioMaster",
@@ -47,26 +69,741 @@
    ],
    "editedBy": "owner",
    "updatedAt": 1797310071953
-  },
-  {
-   "id": "xinput-gamepad",
-   "name": "Xbox-style controller",
-   "type": "gamepad",
-   "notes": "Not one product: Firefox on Windows calls every controller that uses XInput \"xinput\" and gives no maker or model, so this entry is for all of them. XInput gives them the same sticks, triggers and buttons. Extra buttons (back paddles) cannot be told apart.",
-   "status": "looked_up",
-   "sources": [
-    {
-     "kind": "web",
-     "url": "https://searchfox.org/firefox-main/source/dom/gamepad/windows/WindowsGamepad.cpp",
-     "at": "2026-12-15",
-     "title": "Firefox: Windows gamepad source"
-    }
-   ],
-   "editedBy": "seed",
-   "updatedAt": 1797292800000
   }
  ],
  "inputs": [
+  {
+   "id": "xbox-one-game-controller-ptj3id/axis-1",
+   "modelId": "xbox-one-game-controller-ptj3id",
+   "label": "Axis 1",
+   "short": "A1",
+   "kind": "stick",
+   "where": "Left Joystick Left/Right",
+   "at": {
+    "x": 35,
+    "y": 60
+   },
+   "order": 0,
+   "status": "guessed",
+   "sources": [
+    {
+     "kind": "app",
+     "at": "2026-12-15",
+     "note": "telemetry: 1 installs, key Xbox One Game Controller (STANDARD GAMEPAD)"
+    }
+   ],
+   "editedBy": "owner",
+   "updatedAt": 1797989874078,
+   "actions": [
+    {
+     "name": "yaw",
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "app",
+       "at": "2026-12-15",
+       "note": "telemetry: 1 installs, key Xbox One Game Controller (STANDARD GAMEPAD)"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "xbox-one-game-controller-ptj3id/axis-2",
+   "modelId": "xbox-one-game-controller-ptj3id",
+   "label": "Axis 2",
+   "short": "A2",
+   "kind": "stick",
+   "where": "Left Joystick up and down",
+   "at": {
+    "x": 35,
+    "y": 60
+   },
+   "order": 1,
+   "status": "guessed",
+   "sources": [
+    {
+     "kind": "app",
+     "at": "2026-12-15",
+     "note": "telemetry: 1 installs, key Xbox One Game Controller (STANDARD GAMEPAD)"
+    }
+   ],
+   "editedBy": "owner",
+   "updatedAt": 1797379057907,
+   "actions": [
+    {
+     "name": "throttle",
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "app",
+       "at": "2026-12-15",
+       "note": "telemetry: 1 installs, key Xbox One Game Controller (STANDARD GAMEPAD)"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "xbox-one-game-controller-ptj3id/axis-3",
+   "modelId": "xbox-one-game-controller-ptj3id",
+   "label": "Axis 3",
+   "short": "A3",
+   "kind": "stick",
+   "where": "Right joystick Left/Right",
+   "at": {
+    "x": 125,
+    "y": 75
+   },
+   "order": 2,
+   "status": "guessed",
+   "sources": [
+    {
+     "kind": "app",
+     "at": "2026-12-15",
+     "note": "telemetry: 1 installs, key Xbox One Game Controller (STANDARD GAMEPAD)"
+    }
+   ],
+   "editedBy": "owner",
+   "updatedAt": 1797379117727,
+   "actions": [
+    {
+     "name": "roll",
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "app",
+       "at": "2026-12-15",
+       "note": "telemetry: 1 installs, key Xbox One Game Controller (STANDARD GAMEPAD)"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "xbox-one-game-controller-ptj3id/axis-4",
+   "modelId": "xbox-one-game-controller-ptj3id",
+   "label": "Axis 4",
+   "short": "A4",
+   "kind": "stick",
+   "where": "Right Joystick",
+   "at": {
+    "x": 125,
+    "y": 75
+   },
+   "order": 3,
+   "status": "guessed",
+   "sources": [
+    {
+     "kind": "app",
+     "at": "2026-12-15",
+     "note": "telemetry: 1 installs, key Xbox One Game Controller (STANDARD GAMEPAD)"
+    }
+   ],
+   "editedBy": "owner",
+   "updatedAt": 1797379145610,
+   "actions": [
+    {
+     "name": "pitch",
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "app",
+       "at": "2026-12-15",
+       "note": "telemetry: 1 installs, key Xbox One Game Controller (STANDARD GAMEPAD)"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "xbox-one-game-controller-ptj3id/button-10",
+   "modelId": "xbox-one-game-controller-ptj3id",
+   "label": "Menu",
+   "short": "Menu",
+   "kind": "button",
+   "at": {
+    "x": 111,
+    "y": 58
+   },
+   "order": 9,
+   "status": "guessed",
+   "sources": [
+    {
+     "kind": "app",
+     "at": "2026-12-15",
+     "note": "telemetry: 1 installs, key Xbox One Game Controller (STANDARD GAMEPAD)"
+    }
+   ],
+   "editedBy": "owner",
+   "updatedAt": 1797379648694,
+   "actions": [
+    {
+     "name": "menu",
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "app",
+       "at": "2026-12-15",
+       "note": "telemetry: 1 installs, key Xbox One Game Controller (STANDARD GAMEPAD)"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "xbox-one-game-controller-ptj3id/button-13",
+   "modelId": "xbox-one-game-controller-ptj3id",
+   "label": "D-PAD UP",
+   "short": "D-UP",
+   "kind": "button",
+   "at": {
+    "x": 60,
+    "y": 73
+   },
+   "order": 10,
+   "status": "guessed",
+   "sources": [
+    {
+     "kind": "app",
+     "at": "2026-12-15",
+     "note": "telemetry: 1 installs, key Xbox One Game Controller (STANDARD GAMEPAD)"
+    }
+   ],
+   "editedBy": "owner",
+   "updatedAt": 1797379648712,
+   "actions": [
+    {
+     "name": "lookUp",
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "app",
+       "at": "2026-12-15",
+       "note": "telemetry: 1 installs, key Xbox One Game Controller (STANDARD GAMEPAD)"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "xbox-one-game-controller-ptj3id/button-2",
+   "modelId": "xbox-one-game-controller-ptj3id",
+   "label": "Button B",
+   "short": "B",
+   "kind": "button",
+   "at": {
+    "x": 182,
+    "y": 63
+   },
+   "order": 4,
+   "status": "guessed",
+   "sources": [
+    {
+     "kind": "app",
+     "at": "2026-12-15",
+     "note": "telemetry: 1 installs, key Xbox One Game Controller (STANDARD GAMEPAD)"
+    }
+   ],
+   "editedBy": "owner",
+   "updatedAt": 1797992370295,
+   "actions": [
+    {
+     "name": "rescue",
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-22",
+       "note": "suggested defaults, agreed"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "xbox-one-game-controller-ptj3id/button-5",
+   "modelId": "xbox-one-game-controller-ptj3id",
+   "label": "Button Left Bumper",
+   "short": "LB",
+   "kind": "button",
+   "at": {
+    "x": 25,
+    "y": 29
+   },
+   "order": 18,
+   "status": "guessed",
+   "sources": [
+    {
+     "kind": "owner",
+     "at": "2026-12-16"
+    }
+   ],
+   "editedBy": "owner",
+   "updatedAt": 1797992370341,
+   "actions": [
+    {
+     "name": "flaps",
+     "way": -1,
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-22",
+       "note": "suggested defaults, agreed"
+      }
+     ]
+    },
+    {
+     "name": "turtle",
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-22",
+       "note": "suggested defaults, agreed"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "xbox-one-game-controller-ptj3id/button-6",
+   "modelId": "xbox-one-game-controller-ptj3id",
+   "label": "Button Right Bumper",
+   "short": "RB",
+   "kind": "button",
+   "at": {
+    "x": 172,
+    "y": 29
+   },
+   "order": 5,
+   "status": "guessed",
+   "sources": [
+    {
+     "kind": "app",
+     "at": "2026-12-15",
+     "note": "telemetry: 1 installs, key Xbox One Game Controller (STANDARD GAMEPAD)"
+    }
+   ],
+   "editedBy": "owner",
+   "updatedAt": 1797992370363,
+   "actions": [
+    {
+     "name": "flaps",
+     "way": 1,
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-22",
+       "note": "suggested defaults, agreed"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "xbox-one-game-controller-ptj3id/button-7",
+   "modelId": "xbox-one-game-controller-ptj3id",
+   "label": "Left Trigger",
+   "short": "LT",
+   "kind": "button",
+   "where": "Left, index finger",
+   "at": {
+    "x": 24,
+    "y": 8
+   },
+   "order": 6,
+   "status": "guessed",
+   "sources": [
+    {
+     "kind": "app",
+     "at": "2026-12-15",
+     "note": "telemetry: 1 installs, key Xbox One Game Controller (STANDARD GAMEPAD)"
+    }
+   ],
+   "editedBy": "owner",
+   "updatedAt": 1797992370382,
+   "actions": [
+    {
+     "name": "brake",
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-22",
+       "note": "suggested defaults, agreed"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "xbox-one-game-controller-ptj3id/button-8",
+   "modelId": "xbox-one-game-controller-ptj3id",
+   "label": "Right Trigger",
+   "short": "RT",
+   "kind": "trigger",
+   "where": "Right, index finger",
+   "at": {
+    "x": 170,
+    "y": 6
+   },
+   "order": 7,
+   "status": "guessed",
+   "sources": [
+    {
+     "kind": "app",
+     "at": "2026-12-15",
+     "note": "telemetry: 1 installs, key Xbox One Game Controller (STANDARD GAMEPAD)"
+    }
+   ],
+   "editedBy": "owner",
+   "updatedAt": 1797992370401,
+   "actions": [
+    {
+     "name": "fastForward",
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-22",
+       "note": "suggested defaults, agreed"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "xbox-one-game-controller-ptj3id/button-9",
+   "modelId": "xbox-one-game-controller-ptj3id",
+   "label": "View",
+   "short": "V",
+   "kind": "button",
+   "where": "Center buttons",
+   "at": {
+    "x": 85,
+    "y": 60
+   },
+   "order": 8,
+   "status": "guessed",
+   "sources": [
+    {
+     "kind": "app",
+     "at": "2026-12-15",
+     "note": "telemetry: 1 installs, key Xbox One Game Controller (STANDARD GAMEPAD)"
+    }
+   ],
+   "editedBy": "owner",
+   "updatedAt": 1797379648679,
+   "actions": [
+    {
+     "name": "view",
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "app",
+       "at": "2026-12-15",
+       "note": "telemetry: 1 installs, key Xbox One Game Controller (STANDARD GAMEPAD)"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "xbox-one-game-controller-ptj3id/button-a",
+   "modelId": "xbox-one-game-controller-ptj3id",
+   "label": "Button A",
+   "short": "A",
+   "kind": "button",
+   "at": {
+    "x": 171,
+    "y": 75
+   },
+   "order": 12,
+   "status": "guessed",
+   "sources": [
+    {
+     "kind": "owner",
+     "at": "2026-12-15"
+    }
+   ],
+   "editedBy": "owner",
+   "updatedAt": 1797992370265,
+   "actions": [
+    {
+     "name": "flightMode",
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-22",
+       "note": "suggested defaults, agreed"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "xbox-one-game-controller-ptj3id/button-x",
+   "modelId": "xbox-one-game-controller-ptj3id",
+   "label": "Button X",
+   "kind": "button",
+   "at": {
+    "x": 160,
+    "y": 63
+   },
+   "order": 13,
+   "status": "guessed",
+   "sources": [
+    {
+     "kind": "owner",
+     "at": "2026-12-16"
+    }
+   ],
+   "editedBy": "owner",
+   "updatedAt": 1797992370318,
+   "actions": [
+    {
+     "name": "gear",
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-22",
+       "note": "suggested defaults, agreed"
+      }
+     ]
+    },
+    {
+     "name": "arm",
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-22",
+       "note": "suggested defaults, agreed"
+      }
+     ]
+    },
+    {
+     "name": "throttleHold",
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-22",
+       "note": "suggested defaults, agreed"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "xbox-one-game-controller-ptj3id/button-y",
+   "modelId": "xbox-one-game-controller-ptj3id",
+   "label": "Button Y",
+   "kind": "button",
+   "at": {
+    "x": 171,
+    "y": 53
+   },
+   "order": 14,
+   "status": "guessed",
+   "sources": [
+    {
+     "kind": "owner",
+     "at": "2026-12-16"
+    }
+   ],
+   "editedBy": "owner",
+   "updatedAt": 1798088982222,
+   "actions": [
+    {
+     "name": "parkingBrake",
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-24",
+       "note": "suggested default"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "xbox-one-game-controller-ptj3id/d-pad-down",
+   "modelId": "xbox-one-game-controller-ptj3id",
+   "label": "D-PAD DOWN",
+   "kind": "button",
+   "at": {
+    "x": 59,
+    "y": 89
+   },
+   "order": 16,
+   "status": "guessed",
+   "sources": [
+    {
+     "kind": "owner",
+     "at": "2026-12-16"
+    }
+   ],
+   "editedBy": "owner",
+   "updatedAt": 1797982619102,
+   "actions": [
+    {
+     "name": "lookUp",
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-22"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "xbox-one-game-controller-ptj3id/d-pad-left",
+   "modelId": "xbox-one-game-controller-ptj3id",
+   "label": "D-PAD Left",
+   "kind": "button",
+   "at": {
+    "x": 52,
+    "y": 83
+   },
+   "order": 15,
+   "status": "guessed",
+   "sources": [
+    {
+     "kind": "owner",
+     "at": "2026-12-16"
+    }
+   ],
+   "editedBy": "owner",
+   "updatedAt": 1797982583464,
+   "actions": [
+    {
+     "name": "lookSide",
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-22"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "xbox-one-game-controller-ptj3id/d-pad-right",
+   "modelId": "xbox-one-game-controller-ptj3id",
+   "label": "D-PAD Right",
+   "kind": "button",
+   "at": {
+    "x": 67,
+    "y": 82
+   },
+   "order": 17,
+   "status": "guessed",
+   "sources": [
+    {
+     "kind": "owner",
+     "at": "2026-12-16"
+    }
+   ],
+   "editedBy": "owner",
+   "updatedAt": 1797982594414,
+   "actions": [
+    {
+     "name": "lookSide",
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-22"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "xbox-one-game-controller-ptj3id/guide-button",
+   "modelId": "xbox-one-game-controller-ptj3id",
+   "label": "Guide Button",
+   "kind": "button",
+   "order": 19,
+   "status": "guessed",
+   "sources": [
+    {
+     "kind": "owner",
+     "at": "2026-12-22"
+    }
+   ],
+   "editedBy": "owner",
+   "updatedAt": 1797982519181,
+   "actions": []
+  },
+  {
+   "id": "xbox-one-game-controller-ptj3id/left-joystick-press",
+   "modelId": "xbox-one-game-controller-ptj3id",
+   "label": "Left Joystick Press",
+   "kind": "button",
+   "order": 20,
+   "status": "guessed",
+   "sources": [
+    {
+     "kind": "owner",
+     "at": "2026-12-23"
+    }
+   ],
+   "editedBy": "owner",
+   "updatedAt": 1797992370420,
+   "actions": [
+    {
+     "name": "reset",
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-22",
+       "note": "suggested defaults, agreed"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "xbox-one-game-controller-ptj3id/right-joystick-press",
+   "modelId": "xbox-one-game-controller-ptj3id",
+   "label": "Right Joystick Press",
+   "kind": "button",
+   "order": 21,
+   "status": "guessed",
+   "sources": [
+    {
+     "kind": "owner",
+     "at": "2026-12-23"
+    }
+   ],
+   "editedBy": "owner",
+   "updatedAt": 1797992370439,
+   "actions": [
+    {
+     "name": "resetView",
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-22",
+       "note": "suggested defaults, agreed"
+      }
+     ]
+    }
+   ]
+  },
   {
    "id": "radiomaster-pocket/left-x",
    "modelId": "radiomaster-pocket",
@@ -1324,639 +2061,24 @@
      ]
     }
    ]
-  },
-  {
-   "id": "xinput-gamepad/left-x",
-   "modelId": "xinput-gamepad",
-   "label": "Left stick (left/right)",
-   "kind": "stick",
-   "order": 1,
-   "actions": [
-    {
-     "name": "yaw",
-     "status": "looked_up",
-     "sources": [
-      {
-       "kind": "doc",
-       "at": "2026-12-14",
-       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
-      }
-     ]
-    }
-   ],
-   "status": "looked_up",
-   "sources": [
-    {
-     "kind": "web",
-     "url": "https://www.w3.org/TR/gamepad/",
-     "at": "2026-12-15",
-     "title": "W3C Gamepad: standard mapping"
-    }
-   ],
-   "editedBy": "seed",
-   "updatedAt": 1797292800000,
-   "at": {
-    "x": 44,
-    "y": 56
-   },
-   "stick": "left",
-   "axis": "x",
-   "selfCentring": true
-  },
-  {
-   "id": "xinput-gamepad/left-y",
-   "modelId": "xinput-gamepad",
-   "label": "Left stick (up/down)",
-   "kind": "stick",
-   "order": 2,
-   "actions": [
-    {
-     "name": "throttle",
-     "status": "looked_up",
-     "sources": [
-      {
-       "kind": "doc",
-       "at": "2026-12-14",
-       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
-      }
-     ]
-    },
-    {
-     "name": "collective",
-     "status": "looked_up",
-     "sources": [
-      {
-       "kind": "doc",
-       "at": "2026-12-14",
-       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
-      }
-     ]
-    }
-   ],
-   "status": "looked_up",
-   "sources": [
-    {
-     "kind": "web",
-     "url": "https://www.w3.org/TR/gamepad/",
-     "at": "2026-12-15",
-     "title": "W3C Gamepad: standard mapping"
-    }
-   ],
-   "editedBy": "seed",
-   "updatedAt": 1797292800000,
-   "at": {
-    "x": 44,
-    "y": 56
-   },
-   "stick": "left",
-   "axis": "y",
-   "selfCentring": true
-  },
-  {
-   "id": "xinput-gamepad/right-x",
-   "modelId": "xinput-gamepad",
-   "label": "Right stick (left/right)",
-   "kind": "stick",
-   "order": 3,
-   "actions": [
-    {
-     "name": "roll",
-     "status": "looked_up",
-     "sources": [
-      {
-       "kind": "doc",
-       "at": "2026-12-14",
-       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
-      }
-     ]
-    }
-   ],
-   "status": "looked_up",
-   "sources": [
-    {
-     "kind": "web",
-     "url": "https://www.w3.org/TR/gamepad/",
-     "at": "2026-12-15",
-     "title": "W3C Gamepad: standard mapping"
-    }
-   ],
-   "editedBy": "seed",
-   "updatedAt": 1797292800000,
-   "at": {
-    "x": 126,
-    "y": 84
-   },
-   "stick": "right",
-   "axis": "x",
-   "selfCentring": true
-  },
-  {
-   "id": "xinput-gamepad/right-y",
-   "modelId": "xinput-gamepad",
-   "label": "Right stick (up/down)",
-   "kind": "stick",
-   "order": 4,
-   "actions": [
-    {
-     "name": "pitch",
-     "status": "looked_up",
-     "sources": [
-      {
-       "kind": "doc",
-       "at": "2026-12-14",
-       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
-      }
-     ]
-    }
-   ],
-   "status": "looked_up",
-   "sources": [
-    {
-     "kind": "web",
-     "url": "https://www.w3.org/TR/gamepad/",
-     "at": "2026-12-15",
-     "title": "W3C Gamepad: standard mapping"
-    }
-   ],
-   "editedBy": "seed",
-   "updatedAt": 1797292800000,
-   "at": {
-    "x": 126,
-    "y": 84
-   },
-   "stick": "right",
-   "axis": "y",
-   "selfCentring": true
-  },
-  {
-   "id": "xinput-gamepad/a",
-   "modelId": "xinput-gamepad",
-   "label": "A",
-   "kind": "button",
-   "order": 5,
-   "actions": [],
-   "status": "looked_up",
-   "sources": [
-    {
-     "kind": "web",
-     "url": "https://www.w3.org/TR/gamepad/",
-     "at": "2026-12-15",
-     "title": "W3C Gamepad: standard mapping"
-    }
-   ],
-   "editedBy": "seed",
-   "updatedAt": 1797292800000,
-   "at": {
-    "x": 158,
-    "y": 64
-   },
-   "momentary": true
-  },
-  {
-   "id": "xinput-gamepad/b",
-   "modelId": "xinput-gamepad",
-   "label": "B",
-   "kind": "button",
-   "order": 6,
-   "actions": [
-    {
-     "name": "view",
-     "status": "looked_up",
-     "sources": [
-      {
-       "kind": "doc",
-       "at": "2026-12-14",
-       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
-      }
-     ]
-    }
-   ],
-   "status": "looked_up",
-   "sources": [
-    {
-     "kind": "web",
-     "url": "https://www.w3.org/TR/gamepad/",
-     "at": "2026-12-15",
-     "title": "W3C Gamepad: standard mapping"
-    }
-   ],
-   "editedBy": "seed",
-   "updatedAt": 1797292800000,
-   "at": {
-    "x": 168,
-    "y": 54
-   },
-   "momentary": true
-  },
-  {
-   "id": "xinput-gamepad/x",
-   "modelId": "xinput-gamepad",
-   "label": "X",
-   "kind": "button",
-   "order": 7,
-   "actions": [
-    {
-     "name": "gear",
-     "status": "looked_up",
-     "sources": [
-      {
-       "kind": "doc",
-       "at": "2026-12-14",
-       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
-      }
-     ]
-    }
-   ],
-   "status": "looked_up",
-   "sources": [
-    {
-     "kind": "web",
-     "url": "https://www.w3.org/TR/gamepad/",
-     "at": "2026-12-15",
-     "title": "W3C Gamepad: standard mapping"
-    }
-   ],
-   "editedBy": "seed",
-   "updatedAt": 1797292800000,
-   "at": {
-    "x": 148,
-    "y": 54
-   },
-   "momentary": true
-  },
-  {
-   "id": "xinput-gamepad/y",
-   "modelId": "xinput-gamepad",
-   "label": "Y",
-   "kind": "button",
-   "order": 8,
-   "actions": [],
-   "status": "looked_up",
-   "sources": [
-    {
-     "kind": "web",
-     "url": "https://www.w3.org/TR/gamepad/",
-     "at": "2026-12-15",
-     "title": "W3C Gamepad: standard mapping"
-    }
-   ],
-   "editedBy": "seed",
-   "updatedAt": 1797292800000,
-   "at": {
-    "x": 158,
-    "y": 44
-   },
-   "momentary": true
-  },
-  {
-   "id": "xinput-gamepad/lb",
-   "modelId": "xinput-gamepad",
-   "label": "LB",
-   "kind": "button",
-   "order": 9,
-   "actions": [
-    {
-     "name": "throttleHold",
-     "status": "looked_up",
-     "sources": [
-      {
-       "kind": "doc",
-       "at": "2026-12-14",
-       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
-      }
-     ]
-    },
-    {
-     "name": "turtle",
-     "status": "looked_up",
-     "sources": [
-      {
-       "kind": "doc",
-       "at": "2026-12-14",
-       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
-      }
-     ]
-    }
-   ],
-   "status": "looked_up",
-   "sources": [
-    {
-     "kind": "web",
-     "url": "https://www.w3.org/TR/gamepad/",
-     "at": "2026-12-15",
-     "title": "W3C Gamepad: standard mapping"
-    }
-   ],
-   "editedBy": "seed",
-   "updatedAt": 1797292800000,
-   "at": {
-    "x": 40,
-    "y": 24
-   },
-   "momentary": true
-  },
-  {
-   "id": "xinput-gamepad/rb",
-   "modelId": "xinput-gamepad",
-   "label": "RB",
-   "kind": "button",
-   "order": 10,
-   "actions": [
-    {
-     "name": "flightMode",
-     "status": "looked_up",
-     "sources": [
-      {
-       "kind": "doc",
-       "at": "2026-12-14",
-       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
-      }
-     ]
-    }
-   ],
-   "status": "looked_up",
-   "sources": [
-    {
-     "kind": "web",
-     "url": "https://www.w3.org/TR/gamepad/",
-     "at": "2026-12-15",
-     "title": "W3C Gamepad: standard mapping"
-    }
-   ],
-   "editedBy": "seed",
-   "updatedAt": 1797292800000,
-   "at": {
-    "x": 160,
-    "y": 24
-   },
-   "momentary": true
-  },
-  {
-   "id": "xinput-gamepad/lt",
-   "modelId": "xinput-gamepad",
-   "label": "LT",
-   "kind": "trigger",
-   "order": 11,
-   "actions": [],
-   "status": "looked_up",
-   "sources": [
-    {
-     "kind": "web",
-     "url": "https://www.w3.org/TR/gamepad/",
-     "at": "2026-12-15",
-     "title": "W3C Gamepad: standard mapping"
-    }
-   ],
-   "editedBy": "seed",
-   "updatedAt": 1797292800000,
-   "at": {
-    "x": 40,
-    "y": 14
-   },
-   "momentary": true
-  },
-  {
-   "id": "xinput-gamepad/rt",
-   "modelId": "xinput-gamepad",
-   "label": "RT",
-   "kind": "trigger",
-   "order": 12,
-   "actions": [],
-   "status": "looked_up",
-   "sources": [
-    {
-     "kind": "web",
-     "url": "https://www.w3.org/TR/gamepad/",
-     "at": "2026-12-15",
-     "title": "W3C Gamepad: standard mapping"
-    }
-   ],
-   "editedBy": "seed",
-   "updatedAt": 1797292800000,
-   "at": {
-    "x": 160,
-    "y": 14
-   },
-   "momentary": true
-  },
-  {
-   "id": "xinput-gamepad/view",
-   "modelId": "xinput-gamepad",
-   "label": "View",
-   "kind": "button",
-   "order": 13,
-   "actions": [
-    {
-     "name": "reset",
-     "status": "looked_up",
-     "sources": [
-      {
-       "kind": "doc",
-       "at": "2026-12-14",
-       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
-      }
-     ]
-    }
-   ],
-   "status": "looked_up",
-   "sources": [
-    {
-     "kind": "web",
-     "url": "https://www.w3.org/TR/gamepad/",
-     "at": "2026-12-15",
-     "title": "W3C Gamepad: standard mapping"
-    }
-   ],
-   "editedBy": "seed",
-   "updatedAt": 1797292800000,
-   "at": {
-    "x": 82,
-    "y": 40
-   },
-   "momentary": true
-  },
-  {
-   "id": "xinput-gamepad/menu",
-   "modelId": "xinput-gamepad",
-   "label": "Menu",
-   "kind": "button",
-   "order": 14,
-   "actions": [
-    {
-     "name": "arm",
-     "status": "looked_up",
-     "sources": [
-      {
-       "kind": "doc",
-       "at": "2026-12-14",
-       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
-      }
-     ]
-    }
-   ],
-   "status": "looked_up",
-   "sources": [
-    {
-     "kind": "web",
-     "url": "https://www.w3.org/TR/gamepad/",
-     "at": "2026-12-15",
-     "title": "W3C Gamepad: standard mapping"
-    }
-   ],
-   "editedBy": "seed",
-   "updatedAt": 1797292800000,
-   "at": {
-    "x": 118,
-    "y": 40
-   },
-   "momentary": true
-  },
-  {
-   "id": "xinput-gamepad/ls",
-   "modelId": "xinput-gamepad",
-   "label": "Left stick (press)",
-   "kind": "button",
-   "order": 15,
-   "actions": [],
-   "status": "looked_up",
-   "sources": [
-    {
-     "kind": "web",
-     "url": "https://www.w3.org/TR/gamepad/",
-     "at": "2026-12-15",
-     "title": "W3C Gamepad: standard mapping"
-    }
-   ],
-   "editedBy": "seed",
-   "updatedAt": 1797292800000,
-   "at": {
-    "x": 44,
-    "y": 70
-   },
-   "momentary": true
-  },
-  {
-   "id": "xinput-gamepad/rs",
-   "modelId": "xinput-gamepad",
-   "label": "Right stick (press)",
-   "kind": "button",
-   "order": 16,
-   "actions": [],
-   "status": "looked_up",
-   "sources": [
-    {
-     "kind": "web",
-     "url": "https://www.w3.org/TR/gamepad/",
-     "at": "2026-12-15",
-     "title": "W3C Gamepad: standard mapping"
-    }
-   ],
-   "editedBy": "seed",
-   "updatedAt": 1797292800000,
-   "at": {
-    "x": 126,
-    "y": 84
-   },
-   "momentary": true
-  },
-  {
-   "id": "xinput-gamepad/up",
-   "modelId": "xinput-gamepad",
-   "label": "D-pad up",
-   "kind": "button",
-   "order": 17,
-   "actions": [],
-   "status": "looked_up",
-   "sources": [
-    {
-     "kind": "web",
-     "url": "https://www.w3.org/TR/gamepad/",
-     "at": "2026-12-15",
-     "title": "W3C Gamepad: standard mapping"
-    }
-   ],
-   "editedBy": "seed",
-   "updatedAt": 1797292800000,
-   "at": {
-    "x": 74,
-    "y": 76
-   },
-   "momentary": true
-  },
-  {
-   "id": "xinput-gamepad/down",
-   "modelId": "xinput-gamepad",
-   "label": "D-pad down",
-   "kind": "button",
-   "order": 18,
-   "actions": [],
-   "status": "looked_up",
-   "sources": [
-    {
-     "kind": "web",
-     "url": "https://www.w3.org/TR/gamepad/",
-     "at": "2026-12-15",
-     "title": "W3C Gamepad: standard mapping"
-    }
-   ],
-   "editedBy": "seed",
-   "updatedAt": 1797292800000,
-   "at": {
-    "x": 74,
-    "y": 92
-   },
-   "momentary": true
-  },
-  {
-   "id": "xinput-gamepad/left",
-   "modelId": "xinput-gamepad",
-   "label": "D-pad left",
-   "kind": "button",
-   "order": 19,
-   "actions": [],
-   "status": "looked_up",
-   "sources": [
-    {
-     "kind": "web",
-     "url": "https://www.w3.org/TR/gamepad/",
-     "at": "2026-12-15",
-     "title": "W3C Gamepad: standard mapping"
-    }
-   ],
-   "editedBy": "seed",
-   "updatedAt": 1797292800000,
-   "at": {
-    "x": 66,
-    "y": 84
-   },
-   "momentary": true
-  },
-  {
-   "id": "xinput-gamepad/right",
-   "modelId": "xinput-gamepad",
-   "label": "D-pad right",
-   "kind": "button",
-   "order": 20,
-   "actions": [],
-   "status": "looked_up",
-   "sources": [
-    {
-     "kind": "web",
-     "url": "https://www.w3.org/TR/gamepad/",
-     "at": "2026-12-15",
-     "title": "W3C Gamepad: standard mapping"
-    }
-   ],
-   "editedBy": "seed",
-   "updatedAt": 1797292800000,
-   "at": {
-    "x": 82,
-    "y": 84
-   },
-   "momentary": true
   }
  ],
  "connections": [
+  {
+   "id": "xbox-one-game-controller-ptj3id/usb",
+   "modelId": "xbox-one-game-controller-ptj3id",
+   "kind": "usb",
+   "status": "guessed",
+   "sources": [
+    {
+     "kind": "app",
+     "at": "2026-12-15",
+     "note": "telemetry: 1 installs, key Xbox One Game Controller (STANDARD GAMEPAD)"
+    }
+   ],
+   "editedBy": "owner",
+   "updatedAt": 1797378472541
+  },
   {
    "id": "radiomaster-pocket/bluetooth",
    "modelId": "radiomaster-pocket",
@@ -2042,26 +2164,489 @@
    ],
    "editedBy": "seed",
    "updatedAt": 1797206400000
-  },
-  {
-   "id": "xinput-gamepad/usb",
-   "modelId": "xinput-gamepad",
-   "kind": "usb",
-   "notes": "Also wireless: Firefox does not say how it is connected.",
-   "status": "looked_up",
-   "sources": [
-    {
-     "kind": "web",
-     "url": "https://searchfox.org/firefox-main/source/dom/gamepad/windows/WindowsGamepad.cpp",
-     "at": "2026-12-15",
-     "title": "Firefox: Windows gamepad source"
-    }
-   ],
-   "editedBy": "seed",
-   "updatedAt": 1797292800000
   }
  ],
  "layouts": [
+  {
+   "id": "xbox-one-game-controller-ptj3id/usb/telemetry",
+   "connectionId": "xbox-one-game-controller-ptj3id/usb",
+   "match": {
+    "key": "Xbox One Game Controller (STANDARD GAMEPAD)",
+    "ids": [
+     "Xbox One Game Controller (STANDARD GAMEPAD)",
+     "xinput"
+    ],
+    "standard": true,
+    "axes": 4,
+    "buttons": 17
+   },
+   "status": "shipped",
+   "sources": [
+    {
+     "kind": "app",
+     "at": "2026-12-15",
+     "note": "telemetry: 1 installs, key Xbox One Game Controller (STANDARD GAMEPAD)"
+    },
+    {
+     "kind": "owner",
+     "at": "2026-12-22",
+     "note": "joined with the Firefox layout: the same mappings"
+    }
+   ],
+   "tested": {
+    "by": "owner",
+    "browser": "edge 159",
+    "os": "windows",
+    "platform": "web",
+    "at": "2026-12-23"
+   },
+   "editedBy": "owner",
+   "updatedAt": 1798123237733,
+   "channels": [
+    {
+     "input": "xbox-one-game-controller-ptj3id/button-2",
+     "channel": 5,
+     "status": "tested",
+     "sources": [
+      {
+       "kind": "app",
+       "at": "2026-12-15",
+       "note": "telemetry: 1 installs, key Xbox One Game Controller (STANDARD GAMEPAD)"
+      },
+      {
+       "kind": "owner",
+       "at": "2026-12-16",
+       "note": "moved it: Button 2"
+      }
+     ],
+     "tested": {
+      "by": "owner",
+      "browser": "electron 43",
+      "os": "windows",
+      "platform": "electron",
+      "at": "2026-12-16"
+     }
+    },
+    {
+     "input": "xbox-one-game-controller-ptj3id/button-6",
+     "channel": 9,
+     "status": "tested",
+     "sources": [
+      {
+       "kind": "app",
+       "at": "2026-12-15",
+       "note": "telemetry: 1 installs, key Xbox One Game Controller (STANDARD GAMEPAD)"
+      },
+      {
+       "kind": "owner",
+       "at": "2026-12-16",
+       "note": "moved it: Button 6"
+      }
+     ],
+     "tested": {
+      "by": "owner",
+      "browser": "electron 43",
+      "os": "windows",
+      "platform": "electron",
+      "at": "2026-12-16"
+     }
+    },
+    {
+     "input": "xbox-one-game-controller-ptj3id/button-9",
+     "channel": 12,
+     "status": "tested",
+     "sources": [
+      {
+       "kind": "app",
+       "at": "2026-12-15",
+       "note": "telemetry: 1 installs, key Xbox One Game Controller (STANDARD GAMEPAD)"
+      },
+      {
+       "kind": "owner",
+       "at": "2026-12-16",
+       "note": "moved it: Button 9"
+      }
+     ],
+     "tested": {
+      "by": "owner",
+      "browser": "electron 43",
+      "os": "windows",
+      "platform": "electron",
+      "at": "2026-12-16"
+     }
+    },
+    {
+     "input": "xbox-one-game-controller-ptj3id/button-10",
+     "channel": 13,
+     "status": "tested",
+     "sources": [
+      {
+       "kind": "app",
+       "at": "2026-12-15",
+       "note": "telemetry: 1 installs, key Xbox One Game Controller (STANDARD GAMEPAD)"
+      },
+      {
+       "kind": "owner",
+       "at": "2026-12-16",
+       "note": "moved it: Button 10"
+      }
+     ],
+     "tested": {
+      "by": "owner",
+      "browser": "electron 43",
+      "os": "windows",
+      "platform": "electron",
+      "at": "2026-12-16"
+     }
+    },
+    {
+     "input": "xbox-one-game-controller-ptj3id/button-7",
+     "channel": 10,
+     "rest": 0,
+     "status": "tested",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-15",
+       "note": "moved it: Button 7"
+      }
+     ],
+     "tested": {
+      "by": "owner",
+      "browser": "electron 43",
+      "os": "windows",
+      "platform": "electron",
+      "at": "2026-12-15"
+     }
+    },
+    {
+     "input": "xbox-one-game-controller-ptj3id/button-8",
+     "channel": 11,
+     "rest": 0,
+     "status": "tested",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-15",
+       "note": "picked from the live channel: Button 8"
+      }
+     ],
+     "tested": {
+      "by": "owner",
+      "browser": "electron 43",
+      "os": "windows",
+      "platform": "electron",
+      "at": "2026-12-15"
+     }
+    },
+    {
+     "input": "xbox-one-game-controller-ptj3id/axis-3",
+     "channel": 2,
+     "rest": 0,
+     "status": "tested",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-15",
+       "note": "moved it: Axis 3"
+      }
+     ],
+     "tested": {
+      "by": "owner",
+      "browser": "electron 43",
+      "os": "windows",
+      "platform": "electron",
+      "at": "2026-12-15"
+     }
+    },
+    {
+     "input": "xbox-one-game-controller-ptj3id/axis-4",
+     "channel": 3,
+     "rest": 0,
+     "status": "tested",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-15",
+       "note": "moved it: Axis 4"
+      }
+     ],
+     "tested": {
+      "by": "owner",
+      "browser": "electron 43",
+      "os": "windows",
+      "platform": "electron",
+      "at": "2026-12-15"
+     }
+    },
+    {
+     "input": "xbox-one-game-controller-ptj3id/button-a",
+     "channel": 4,
+     "rest": 0,
+     "status": "tested",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-15",
+       "note": "picked from the live channel: Button 1"
+      }
+     ],
+     "tested": {
+      "by": "owner",
+      "browser": "electron 43",
+      "os": "windows",
+      "platform": "electron",
+      "at": "2026-12-15"
+     }
+    },
+    {
+     "input": "xbox-one-game-controller-ptj3id/button-y",
+     "channel": 7,
+     "rest": 0,
+     "status": "tested",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-16",
+       "note": "picked from the live channel: Button 4"
+      }
+     ],
+     "tested": {
+      "by": "owner",
+      "browser": "electron 43",
+      "os": "windows",
+      "platform": "electron",
+      "at": "2026-12-16"
+     }
+    },
+    {
+     "input": "xbox-one-game-controller-ptj3id/d-pad-left",
+     "channel": 18,
+     "rest": 0,
+     "status": "tested",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-16",
+       "note": "picked from the live channel: Button 15"
+      }
+     ],
+     "tested": {
+      "by": "owner",
+      "browser": "electron 43",
+      "os": "windows",
+      "platform": "electron",
+      "at": "2026-12-16"
+     }
+    },
+    {
+     "input": "xbox-one-game-controller-ptj3id/button-13",
+     "channel": 16,
+     "rest": 0,
+     "status": "tested",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-16",
+       "note": "moved it: Button 13"
+      }
+     ],
+     "tested": {
+      "by": "owner",
+      "browser": "electron 43",
+      "os": "windows",
+      "platform": "electron",
+      "at": "2026-12-16"
+     }
+    },
+    {
+     "input": "xbox-one-game-controller-ptj3id/d-pad-down",
+     "channel": 17,
+     "rest": 0,
+     "status": "tested",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-16",
+       "note": "picked from the live channel: Button 14"
+      }
+     ],
+     "tested": {
+      "by": "owner",
+      "browser": "electron 43",
+      "os": "windows",
+      "platform": "electron",
+      "at": "2026-12-16"
+     }
+    },
+    {
+     "input": "xbox-one-game-controller-ptj3id/d-pad-right",
+     "channel": 19,
+     "rest": 0,
+     "status": "tested",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-16",
+       "note": "picked from the live channel: Button 16"
+      }
+     ],
+     "tested": {
+      "by": "owner",
+      "browser": "electron 43",
+      "os": "windows",
+      "platform": "electron",
+      "at": "2026-12-16"
+     }
+    },
+    {
+     "input": "xbox-one-game-controller-ptj3id/button-5",
+     "channel": 8,
+     "rest": 0,
+     "status": "tested",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-16",
+       "note": "picked from the live channel: Button 5"
+      }
+     ],
+     "tested": {
+      "by": "owner",
+      "browser": "electron 43",
+      "os": "windows",
+      "platform": "electron",
+      "at": "2026-12-16"
+     }
+    },
+    {
+     "input": "xbox-one-game-controller-ptj3id/left-joystick-press",
+     "channel": 14,
+     "rest": 0,
+     "status": "tested",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-23",
+       "note": "moved it: Button 11"
+      }
+     ],
+     "tested": {
+      "by": "owner",
+      "browser": "edge 159",
+      "os": "windows",
+      "platform": "web",
+      "at": "2026-12-23"
+     }
+    },
+    {
+     "input": "xbox-one-game-controller-ptj3id/right-joystick-press",
+     "channel": 15,
+     "rest": 0,
+     "status": "tested",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-23",
+       "note": "moved it: Button 12"
+      }
+     ],
+     "tested": {
+      "by": "owner",
+      "browser": "edge 159",
+      "os": "windows",
+      "platform": "web",
+      "at": "2026-12-23"
+     }
+    },
+    {
+     "input": "xbox-one-game-controller-ptj3id/guide-button",
+     "channel": 20,
+     "rest": 0,
+     "status": "tested",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-23",
+       "note": "moved it: Button 17"
+      }
+     ],
+     "tested": {
+      "by": "owner",
+      "browser": "edge 159",
+      "os": "windows",
+      "platform": "web",
+      "at": "2026-12-23"
+     }
+    },
+    {
+     "input": "xbox-one-game-controller-ptj3id/button-x",
+     "channel": 6,
+     "rest": 0,
+     "status": "tested",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-23",
+       "note": "moved it: Button 3"
+      }
+     ],
+     "tested": {
+      "by": "owner",
+      "browser": "edge 159",
+      "os": "windows",
+      "platform": "web",
+      "at": "2026-12-23"
+     }
+    },
+    {
+     "input": "xbox-one-game-controller-ptj3id/axis-1",
+     "channel": 0,
+     "rest": 0.443,
+     "status": "tested",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-23",
+       "note": "moved it: Axis 1"
+      }
+     ],
+     "tested": {
+      "by": "owner",
+      "browser": "edge 159",
+      "os": "windows",
+      "platform": "web",
+      "at": "2026-12-23"
+     }
+    },
+    {
+     "input": "xbox-one-game-controller-ptj3id/axis-2",
+     "channel": 1,
+     "sign": -1,
+     "rest": 0.063,
+     "status": "tested",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-23",
+       "note": "picked by hand: Axis 2"
+      },
+      {
+       "kind": "owner",
+       "at": "2026-12-23",
+       "note": "moved it: Axis 2"
+      }
+     ],
+     "tested": {
+      "by": "owner",
+      "browser": "edge 159",
+      "os": "windows",
+      "platform": "web",
+      "at": "2026-12-23"
+     }
+    }
+   ]
+  },
   {
    "id": "radiomaster-pocket/bluetooth/chromium-android-web",
    "connectionId": "radiomaster-pocket/bluetooth",
@@ -4668,420 +5253,6 @@
      }
     }
    ]
-  },
-  {
-   "id": "xinput-gamepad/usb/gecko-windows",
-   "connectionId": "xinput-gamepad/usb",
-   "match": {
-    "key": "xinput",
-    "ids": [
-     "xinput"
-    ],
-    "standard": true,
-    "axes": 4,
-    "buttons": 17,
-    "browser": "gecko",
-    "os": "windows"
-   },
-   "channels": [
-    {
-     "input": "xinput-gamepad/left-x",
-     "channel": 0,
-     "status": "looked_up",
-     "sources": [
-      {
-       "kind": "web",
-       "url": "https://searchfox.org/firefox-main/source/dom/gamepad/windows/WindowsGamepad.cpp",
-       "at": "2026-12-15",
-       "title": "Firefox: Windows gamepad source"
-      },
-      {
-       "kind": "web",
-       "url": "https://www.w3.org/TR/gamepad/",
-       "at": "2026-12-15",
-       "title": "W3C Gamepad: standard mapping"
-      }
-     ]
-    },
-    {
-     "input": "xinput-gamepad/left-y",
-     "channel": 1,
-     "status": "looked_up",
-     "sources": [
-      {
-       "kind": "web",
-       "url": "https://searchfox.org/firefox-main/source/dom/gamepad/windows/WindowsGamepad.cpp",
-       "at": "2026-12-15",
-       "title": "Firefox: Windows gamepad source"
-      },
-      {
-       "kind": "web",
-       "url": "https://www.w3.org/TR/gamepad/",
-       "at": "2026-12-15",
-       "title": "W3C Gamepad: standard mapping"
-      }
-     ],
-     "sign": -1
-    },
-    {
-     "input": "xinput-gamepad/right-x",
-     "channel": 2,
-     "status": "looked_up",
-     "sources": [
-      {
-       "kind": "web",
-       "url": "https://searchfox.org/firefox-main/source/dom/gamepad/windows/WindowsGamepad.cpp",
-       "at": "2026-12-15",
-       "title": "Firefox: Windows gamepad source"
-      },
-      {
-       "kind": "web",
-       "url": "https://www.w3.org/TR/gamepad/",
-       "at": "2026-12-15",
-       "title": "W3C Gamepad: standard mapping"
-      }
-     ]
-    },
-    {
-     "input": "xinput-gamepad/right-y",
-     "channel": 3,
-     "status": "looked_up",
-     "sources": [
-      {
-       "kind": "web",
-       "url": "https://searchfox.org/firefox-main/source/dom/gamepad/windows/WindowsGamepad.cpp",
-       "at": "2026-12-15",
-       "title": "Firefox: Windows gamepad source"
-      },
-      {
-       "kind": "web",
-       "url": "https://www.w3.org/TR/gamepad/",
-       "at": "2026-12-15",
-       "title": "W3C Gamepad: standard mapping"
-      }
-     ]
-    },
-    {
-     "input": "xinput-gamepad/a",
-     "channel": 4,
-     "status": "looked_up",
-     "sources": [
-      {
-       "kind": "web",
-       "url": "https://searchfox.org/firefox-main/source/dom/gamepad/windows/WindowsGamepad.cpp",
-       "at": "2026-12-15",
-       "title": "Firefox: Windows gamepad source"
-      },
-      {
-       "kind": "web",
-       "url": "https://www.w3.org/TR/gamepad/",
-       "at": "2026-12-15",
-       "title": "W3C Gamepad: standard mapping"
-      }
-     ]
-    },
-    {
-     "input": "xinput-gamepad/b",
-     "channel": 5,
-     "status": "looked_up",
-     "sources": [
-      {
-       "kind": "web",
-       "url": "https://searchfox.org/firefox-main/source/dom/gamepad/windows/WindowsGamepad.cpp",
-       "at": "2026-12-15",
-       "title": "Firefox: Windows gamepad source"
-      },
-      {
-       "kind": "web",
-       "url": "https://www.w3.org/TR/gamepad/",
-       "at": "2026-12-15",
-       "title": "W3C Gamepad: standard mapping"
-      }
-     ]
-    },
-    {
-     "input": "xinput-gamepad/x",
-     "channel": 6,
-     "status": "looked_up",
-     "sources": [
-      {
-       "kind": "web",
-       "url": "https://searchfox.org/firefox-main/source/dom/gamepad/windows/WindowsGamepad.cpp",
-       "at": "2026-12-15",
-       "title": "Firefox: Windows gamepad source"
-      },
-      {
-       "kind": "web",
-       "url": "https://www.w3.org/TR/gamepad/",
-       "at": "2026-12-15",
-       "title": "W3C Gamepad: standard mapping"
-      }
-     ]
-    },
-    {
-     "input": "xinput-gamepad/y",
-     "channel": 7,
-     "status": "looked_up",
-     "sources": [
-      {
-       "kind": "web",
-       "url": "https://searchfox.org/firefox-main/source/dom/gamepad/windows/WindowsGamepad.cpp",
-       "at": "2026-12-15",
-       "title": "Firefox: Windows gamepad source"
-      },
-      {
-       "kind": "web",
-       "url": "https://www.w3.org/TR/gamepad/",
-       "at": "2026-12-15",
-       "title": "W3C Gamepad: standard mapping"
-      }
-     ]
-    },
-    {
-     "input": "xinput-gamepad/lb",
-     "channel": 8,
-     "status": "looked_up",
-     "sources": [
-      {
-       "kind": "web",
-       "url": "https://searchfox.org/firefox-main/source/dom/gamepad/windows/WindowsGamepad.cpp",
-       "at": "2026-12-15",
-       "title": "Firefox: Windows gamepad source"
-      },
-      {
-       "kind": "web",
-       "url": "https://www.w3.org/TR/gamepad/",
-       "at": "2026-12-15",
-       "title": "W3C Gamepad: standard mapping"
-      }
-     ]
-    },
-    {
-     "input": "xinput-gamepad/rb",
-     "channel": 9,
-     "status": "looked_up",
-     "sources": [
-      {
-       "kind": "web",
-       "url": "https://searchfox.org/firefox-main/source/dom/gamepad/windows/WindowsGamepad.cpp",
-       "at": "2026-12-15",
-       "title": "Firefox: Windows gamepad source"
-      },
-      {
-       "kind": "web",
-       "url": "https://www.w3.org/TR/gamepad/",
-       "at": "2026-12-15",
-       "title": "W3C Gamepad: standard mapping"
-      }
-     ]
-    },
-    {
-     "input": "xinput-gamepad/lt",
-     "channel": 10,
-     "status": "looked_up",
-     "sources": [
-      {
-       "kind": "web",
-       "url": "https://searchfox.org/firefox-main/source/dom/gamepad/windows/WindowsGamepad.cpp",
-       "at": "2026-12-15",
-       "title": "Firefox: Windows gamepad source"
-      },
-      {
-       "kind": "web",
-       "url": "https://www.w3.org/TR/gamepad/",
-       "at": "2026-12-15",
-       "title": "W3C Gamepad: standard mapping"
-      }
-     ]
-    },
-    {
-     "input": "xinput-gamepad/rt",
-     "channel": 11,
-     "status": "looked_up",
-     "sources": [
-      {
-       "kind": "web",
-       "url": "https://searchfox.org/firefox-main/source/dom/gamepad/windows/WindowsGamepad.cpp",
-       "at": "2026-12-15",
-       "title": "Firefox: Windows gamepad source"
-      },
-      {
-       "kind": "web",
-       "url": "https://www.w3.org/TR/gamepad/",
-       "at": "2026-12-15",
-       "title": "W3C Gamepad: standard mapping"
-      }
-     ]
-    },
-    {
-     "input": "xinput-gamepad/view",
-     "channel": 12,
-     "status": "looked_up",
-     "sources": [
-      {
-       "kind": "web",
-       "url": "https://searchfox.org/firefox-main/source/dom/gamepad/windows/WindowsGamepad.cpp",
-       "at": "2026-12-15",
-       "title": "Firefox: Windows gamepad source"
-      },
-      {
-       "kind": "web",
-       "url": "https://www.w3.org/TR/gamepad/",
-       "at": "2026-12-15",
-       "title": "W3C Gamepad: standard mapping"
-      }
-     ]
-    },
-    {
-     "input": "xinput-gamepad/menu",
-     "channel": 13,
-     "status": "looked_up",
-     "sources": [
-      {
-       "kind": "web",
-       "url": "https://searchfox.org/firefox-main/source/dom/gamepad/windows/WindowsGamepad.cpp",
-       "at": "2026-12-15",
-       "title": "Firefox: Windows gamepad source"
-      },
-      {
-       "kind": "web",
-       "url": "https://www.w3.org/TR/gamepad/",
-       "at": "2026-12-15",
-       "title": "W3C Gamepad: standard mapping"
-      }
-     ]
-    },
-    {
-     "input": "xinput-gamepad/ls",
-     "channel": 14,
-     "status": "looked_up",
-     "sources": [
-      {
-       "kind": "web",
-       "url": "https://searchfox.org/firefox-main/source/dom/gamepad/windows/WindowsGamepad.cpp",
-       "at": "2026-12-15",
-       "title": "Firefox: Windows gamepad source"
-      },
-      {
-       "kind": "web",
-       "url": "https://www.w3.org/TR/gamepad/",
-       "at": "2026-12-15",
-       "title": "W3C Gamepad: standard mapping"
-      }
-     ]
-    },
-    {
-     "input": "xinput-gamepad/rs",
-     "channel": 15,
-     "status": "looked_up",
-     "sources": [
-      {
-       "kind": "web",
-       "url": "https://searchfox.org/firefox-main/source/dom/gamepad/windows/WindowsGamepad.cpp",
-       "at": "2026-12-15",
-       "title": "Firefox: Windows gamepad source"
-      },
-      {
-       "kind": "web",
-       "url": "https://www.w3.org/TR/gamepad/",
-       "at": "2026-12-15",
-       "title": "W3C Gamepad: standard mapping"
-      }
-     ]
-    },
-    {
-     "input": "xinput-gamepad/up",
-     "channel": 16,
-     "status": "looked_up",
-     "sources": [
-      {
-       "kind": "web",
-       "url": "https://searchfox.org/firefox-main/source/dom/gamepad/windows/WindowsGamepad.cpp",
-       "at": "2026-12-15",
-       "title": "Firefox: Windows gamepad source"
-      },
-      {
-       "kind": "web",
-       "url": "https://www.w3.org/TR/gamepad/",
-       "at": "2026-12-15",
-       "title": "W3C Gamepad: standard mapping"
-      }
-     ]
-    },
-    {
-     "input": "xinput-gamepad/down",
-     "channel": 17,
-     "status": "looked_up",
-     "sources": [
-      {
-       "kind": "web",
-       "url": "https://searchfox.org/firefox-main/source/dom/gamepad/windows/WindowsGamepad.cpp",
-       "at": "2026-12-15",
-       "title": "Firefox: Windows gamepad source"
-      },
-      {
-       "kind": "web",
-       "url": "https://www.w3.org/TR/gamepad/",
-       "at": "2026-12-15",
-       "title": "W3C Gamepad: standard mapping"
-      }
-     ]
-    },
-    {
-     "input": "xinput-gamepad/left",
-     "channel": 18,
-     "status": "looked_up",
-     "sources": [
-      {
-       "kind": "web",
-       "url": "https://searchfox.org/firefox-main/source/dom/gamepad/windows/WindowsGamepad.cpp",
-       "at": "2026-12-15",
-       "title": "Firefox: Windows gamepad source"
-      },
-      {
-       "kind": "web",
-       "url": "https://www.w3.org/TR/gamepad/",
-       "at": "2026-12-15",
-       "title": "W3C Gamepad: standard mapping"
-      }
-     ]
-    },
-    {
-     "input": "xinput-gamepad/right",
-     "channel": 19,
-     "status": "looked_up",
-     "sources": [
-      {
-       "kind": "web",
-       "url": "https://searchfox.org/firefox-main/source/dom/gamepad/windows/WindowsGamepad.cpp",
-       "at": "2026-12-15",
-       "title": "Firefox: Windows gamepad source"
-      },
-      {
-       "kind": "web",
-       "url": "https://www.w3.org/TR/gamepad/",
-       "at": "2026-12-15",
-       "title": "W3C Gamepad: standard mapping"
-      }
-     ]
-    }
-   ],
-   "status": "shipped",
-   "sources": [
-    {
-     "kind": "web",
-     "url": "https://searchfox.org/firefox-main/source/dom/gamepad/windows/WindowsGamepad.cpp",
-     "at": "2026-12-15",
-     "title": "Firefox: Windows gamepad source"
-    },
-    {
-     "kind": "owner",
-     "at": "2026-12-18",
-     "note": "Ship as the default for every Firefox \"xinput\" pad: Xbox layout, player can remap"
-    }
-   ],
-   "editedBy": "owner",
-   "updatedAt": 1797575400000
   }
  ],
  "issues": []
