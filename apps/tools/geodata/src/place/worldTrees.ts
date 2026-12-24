@@ -7,14 +7,14 @@
 //
 // Trees that would stand on a building or in a road (OpenStreetMap through OpenFreeMap, the
 // cached z14 vector tiles) are left out: treeClearings.ts.
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import sharp from 'sharp';
 import { EsaWorldCoverSampler } from './esaWorldCover.ts';
 import type { Stand } from './features.ts';
 import { ESA_WORLDCOVER_FOREST } from './recipes.ts';
 import {
-  cityOf, decodeWorldTrees, encodeWorldTrees, random, tileBounds, tileName, tileRect, WORLD_TREE_ZOOM, worldTreeTilesAround,
+  cityOf, decodeWorldTrees, encodeWorldTrees, isOwnWorldTrees, isWorldTrees, random, tileBounds, tileName, tileRect, WORLD_TREE_ZOOM, worldTreeTilesAround,
   type GeoPoint, type TileKey, type WorldTree,
 } from './simCore.ts';
 import { cached } from './tiles.ts';
@@ -148,7 +148,7 @@ export interface BakeWorldTreesOptions {
 
 /**
  * Bakes z14 world tree tiles within radius m of origin into outDir/14/x/y.bin (FLWT v1),
- * skipping tiles already on disk unless force is true.
+ * skipping tiles on disk that are up to date unless force is true.
  */
 export async function bakeWorldTrees(
   name: string,
@@ -161,10 +161,13 @@ export async function bakeWorldTrees(
   const spacing = options?.spacing_m ?? DEFAULT_SPACING_M;
   const tiles = worldTreeTilesAround(origin, 0, 0, radius, WORLD_TREE_ZOOM);
   const pending: TileKey[] = [];
+  // From the land cover this place would use, and by today's rules.
+  const upToDate = (bytes: Uint8Array, tile: TileKey) =>
+    isWorldTrees(bytes) && isOwnWorldTrees(bytes) === (source.kind !== 'esa-worldcover' && !cityOf(tile));
   let skipped = 0;
   for (const tile of tiles) {
     const file = join(outDir, `${tileName(tile)}.bin`);
-    if (!options?.force && existsSync(file)) skipped++;
+    if (!options?.force && existsSync(file) && upToDate(readFileSync(file), tile)) skipped++;
     else pending.push(tile);
   }
   if (!pending.length) {
@@ -232,7 +235,7 @@ export async function bakeWorldTrees(
         done++;
         const rect = tileRect(origin, tile);
         const trees = sampleAt ? await clearTileTrees(tile, generateTileTrees(tile, rect.x1 - rect.x0, rect.z1 - rect.z0, sampleAt, source, spacing)) : [];
-        const data = encodeWorldTrees(trees);
+        const data = encodeWorldTrees(trees, true);
         const file = join(outDir, `${tileName(tile)}.bin`);
         mkdirSync(dirname(file), { recursive: true });
         writeFileSync(file, data);

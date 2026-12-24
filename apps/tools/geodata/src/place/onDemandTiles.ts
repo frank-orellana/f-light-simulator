@@ -14,7 +14,7 @@ import { bakeSingleOpenFreeMapAerowayTile } from './openFreeMapAeroways.ts';
 import { bakeSingleOpenFreeMapBuildingTile } from './openFreeMapBuildings.ts';
 import { ESA_WORLDCOVER_FOREST } from './recipes.ts';
 import {
-  cityOf, isCityTile, isWorldBuildings, MAX_TERRAIN_ZOOM, MAX_DETAIL_ZOOM, tileBounds, tileName, WORLD_AEROWAY_ZOOM, WORLD_BUILDING_ZOOM, WORLD_TILES,
+  cityOf, isCityTile, isOwnWorldTrees, isWorldBuildings, isWorldTrees, MAX_TERRAIN_ZOOM, MAX_DETAIL_ZOOM, tileBounds, tileName, WORLD_AEROWAY_ZOOM, WORLD_BUILDING_ZOOM, WORLD_TILES,
   WORLD_TREE_ZOOM, type TileKey,
 } from './simCore.ts';
 import { bakeCoarseTerrainTile } from './worldGlobal.ts';
@@ -124,11 +124,15 @@ function writeAtomic(file: string, data: Uint8Array | Buffer): void {
   }
 }
 
-/** The tile in the cache; none for buildings in a format of before, which are baked again (from OpenFreeMap's own cached tile). */
+/**
+ * The tile in the cache; none for one of before (buildings in another format, trees placed by other rules),
+ * which is baked again (from OpenFreeMap's own cached tile). Trees from a place's own land cover are its builder's to make.
+ */
 export function keptWorldTile(kind: DynamicTileKind, file: string): Buffer | undefined {
   if (!existsSync(file)) return undefined;
   const bytes = readFileSync(file);
-  const old = (kind === 'buildings' && !isWorldBuildings(bytes)) || (kind === 'city' && !isCityTile(bytes));
+  const old = (kind === 'buildings' && !isWorldBuildings(bytes)) || (kind === 'city' && !isCityTile(bytes))
+    || (kind === 'trees' && !isWorldTrees(bytes) && !isOwnWorldTrees(bytes));
   return old ? undefined : bytes;
 }
 
@@ -192,7 +196,7 @@ export async function getOrBakeWorldTile(
       return buf;
     } catch (err) {
       console.warn(`[on-demand] failed ${kind}/${name}.${ext}:`, err instanceof Error ? err.message : err);
-      return null;
+      return kind === 'trees' && existsSync(file) ? readFileSync(file) : null; // the old trees rather than none
     }
   }).finally(() => {
     inFlight.delete(key);

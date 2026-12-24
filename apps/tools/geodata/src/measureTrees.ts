@@ -33,7 +33,7 @@ function blockers(tile: TileKey) {
   let found = known.get(key);
   if (!found) {
     known.set(key, found = tileClearings(tile).then((c) => ({
-      extent: c.extent, road: treeBlocker({ ...c, buildings: [] }), building: treeBlocker({ ...c, roads: [] }),
+      extent: c.extent, road: treeBlocker({ ...c, buildings: [] }), building: treeBlocker({ ...c, roads: [], green: [] }),
     }), () => undefined));
   }
   return found;

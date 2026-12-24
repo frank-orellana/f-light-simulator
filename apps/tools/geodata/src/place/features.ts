@@ -16,7 +16,7 @@ import sharp from 'sharp';
 import { EsaWorldCoverSampler } from './esaWorldCover.ts';
 import { fetchNhdWater, USGS_NHD_SOURCE_ID, type NhdPageFetcher } from './usgsNhd.ts';
 import {
-  buildingCover, encodeStreets, encodeTreeFile, geoToLocal, localToGeo, random, roadCover, TREE_SPECIES, type BuildingKind, type BuildingRow, type GeoPoint, type TreeRecord,
+  buildingCover, clearingCover, encodeStreets, encodeTreeFile, geoToLocal, localToGeo, random, TREE_SPECIES, type BuildingKind, type BuildingRow, type GeoPoint, type TreeRecord,
 } from './simCore.ts';
 import { cached } from './tiles.ts';
 import { squareClearings, streetsIn } from './treeClearings.ts';
@@ -202,7 +202,8 @@ export interface TreeGround {
   treeless: FeatureRecipe['treeless'];
   classAt: (x: number, z: number) => number;
   onBuilding: (x: number, z: number) => boolean;
-  onRoad?: (x: number, z: number) => boolean;
+  /** What the map says besides: streets, and the buildings the place's own footprints lack. */
+  cleared?: (x: number, z: number) => boolean;
 }
 
 /** The inner square's half side, m: planted from one random sequence, row by row. */
@@ -215,13 +216,13 @@ const INNER_REACH = 1000;
  * out among them, so those already there must stay. Beyond it, each cell has its own randomness.
  */
 export function plantTreeRecords(ground: TreeGround, reach: number, [cx, cz]: Point = [0, 0]): TreeRecord[] {
-  const { forest, treeless, classAt, onBuilding, onRoad } = ground;
+  const { forest, treeless, classAt, onBuilding, cleared } = ground;
   const SPACING = 9;
   const out: TreeRecord[] = [];
   const plant = (x: number, z: number, rand: () => number, seedRand: () => number) => {
     const tx = x + rand() * SPACING, tz = z + rand() * SPACING, here = rand(), conifer = rand(), size = rand();
     const stand = forest[classAt(tx, tz)];
-    if (!stand || here >= stand.density || treeless(tx, tz) || onBuilding(tx, tz) || onRoad?.(tx, tz)) return;
+    if (!stand || here >= stand.density || treeless(tx, tz) || onBuilding(tx, tz) || cleared?.(tx, tz)) return;
     const [low, high] = stand.height;
     const tall = low + (high - low) * Math.sqrt(size); // more tall trees than short ones
     const species = (conifer < stand.conifers ? 1 : 0) + 2 * stand.place;
@@ -268,7 +269,7 @@ async function trees(ctx: FeatureContext, s: FeatureRecipe, esa?: EsaWorldCoverS
   // Land cover is coarse (10 m pixels), so it can put a tree inside a building: keep them 1.5 m off the walls.
   const onBuilding = buildingCover(built, 1.5);
   const square = { x: centre[0], z: centre[1], half: s.treeReach }, tiles = await squareClearings(ctx.origin, square);
-  const ground = { ...treeGround(s, classAt, onBuilding, ctx.fixes), onRoad: roadCover(ctx.origin, tiles) };
+  const ground = { ...treeGround(s, classAt, onBuilding, ctx.fixes), cleared: clearingCover(ctx.origin, tiles) };
   const out = plantTreeRecords(ground, s.treeReach, centre);
   mkdirSync(ctx.outDir, { recursive: true });
   // Offsets in the file are counted from the square's centre, so they fit however far off the pilot stands.

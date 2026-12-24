@@ -12,7 +12,7 @@ export {
   type DetailPolygon, type DetailTile, type DetailZone, type TileKey,
 } from '../../../../../packages/core/src/worldTiles.ts';
 export {
-  decodeWorldTrees, encodeWorldTrees, roadCover, treeBlocker, treesClearOf, WORLD_TREE_ZOOM, worldTreeTilesAround, type TreeClearings, type WorldTree,
+  clearingCover, decodeWorldTrees, encodeWorldTrees, isOwnWorldTrees, isWorldTrees, treeBlocker, treesClearOf, WORLD_TREE_ZOOM, worldTreeTilesAround, type TreeClearings, type WorldTree,
 } from '../../../../../packages/core/src/worldTrees.ts';
 export {
   encodeWorldBuildings, isWorldBuildings, WORLD_BUILDING_ZOOM, worldBuildingTilesAround, type WorldBuilding,

@@ -75,9 +75,6 @@ is not built yet is greyed out with "Later" in the UI:
       only AWS Terrarium (~10–30 m), preserving crisp ridge lines and real runway slope.
       - [ ] `terrain.bin` from them for the chosen POIs.
       - [ ] High-zoom terrain tiles from them.
-- [ ] Trees on buildings, where a place has no footprints of its own (Lake Tahoe 4,562, El Salvador 834):
-      keep them off OpenStreetMap's too, as streets are since 2026-12-24 (core `roadCover`; the table is
-      in others/done/2026-12.md).
 - [ ] Streets past the trees' square (2.5 km round the pilot): downtown Boston is 4 km from Logan, so
       `map.streets` has none there. A world tile layer beside the buildings would.
 - [ ] **Airport details Phase 3:**

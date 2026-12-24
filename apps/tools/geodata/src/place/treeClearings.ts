@@ -8,20 +8,25 @@ import {
 } from './simCore.ts';
 
 /**
- * Half the cleared width of a road, m, by its OpenMapTiles class: its paving and its pavements, so that
- * no trunk stands on either. In downtown Boston the building fronts stand 8 m from the middle of a minor
- * street and 15 m from a primary one's (medians). Others (tracks, paths) keep their trees.
+ * Half widths of a road, m, by its OpenMapTiles class: its paving with a kerb's room for a trunk, and all
+ * that is cleared where the ground beside it is not green: the pavement too. In downtown Boston the building
+ * fronts stand 8 m from the middle of a minor street and 15 m from a primary one's (medians). Other
+ * classes (tracks, paths) keep their trees.
  */
-const ROAD_HALF_M: Record<string, number> = {
-  motorway: 16, trunk: 14, primary: 13, secondary: 11, tertiary: 10, minor: 8, service: 5, raceway: 9, busway: 7, rail: 5,
+const ROAD_HALF_M: Record<string, { paved: number; half: number }> = {
+  motorway: { paved: 9, half: 16 }, trunk: { paved: 8, half: 14 }, primary: { paved: 7.5, half: 13 },
+  secondary: { paved: 6.5, half: 11 }, tertiary: { paved: 6, half: 10 }, minor: { paved: 5.5, half: 8 },
+  service: { paved: 4, half: 5 }, raceway: { paved: 7, half: 9 }, busway: { paved: 5, half: 7 }, rail: { paved: 4, half: 5 },
 };
+/** Land cover classes on which trees grow right up to a road. */
+const GREEN = ['grass', 'wood', 'wetland', 'farmland'];
 
 /** How wide each class is drawn, m: its paving, where the data says nothing. One line of a motorway is one direction. */
 const STREET_WIDTH_M: Record<StreetKind, number> = {
   motorway: 14, trunk: 12, primary: 12, secondary: 10, tertiary: 9, minor: 7.5, service: 4.5, raceway: 11, busway: 7,
 };
 
-export interface TileRoad { line: [number, number][]; half: number; kind: string; bridge: boolean }
+export interface TileRoad { line: [number, number][]; half: number; paved: number; kind: string; bridge: boolean }
 export interface TileClearings extends TreeClearings { roads: TileRoad[] }
 
 interface Feature { type: number; tags: Map<string, string | number | boolean | undefined>; geom: number[] }
@@ -85,7 +90,7 @@ function decodeValue(buf: Buffer): string | number | boolean | undefined {
 const cache = new Map<string, Promise<TileClearings>>();
 
 /**
- * A z14 tile's buildings and roads, in its vector-tile units; none where the map has no tile (open sea).
+ * A z14 tile's buildings, roads and green ground, in its vector-tile units; none where the map has no tile (open sea).
  * Rejects when the tile could not be had, so that no trees are kept as clear of streets nobody saw.
  */
 export function tileClearings(tile: TileKey): Promise<TileClearings> {
@@ -100,19 +105,21 @@ export function tileClearings(tile: TileKey): Promise<TileClearings> {
 
 async function load(tile: TileKey): Promise<TileClearings> {
   const pbf = await fetchCachedOpenFreeMapPbf(tile);
-  if (!pbf) return { extent: 4096, buildings: [], roads: [] };
-  const layers = decodeLayers(pbf, ['building', 'transportation']);
+  if (!pbf) return { extent: 4096, buildings: [], roads: [], green: [] };
+  const layers = decodeLayers(pbf, ['building', 'transportation', 'landcover']);
   const extent = layers.get('building')?.extent ?? layers.get('transportation')?.extent ?? 4096;
   const { west, east, south, north } = tileBounds(tile);
   const metresPerUnit = (east - west) * 111320 * Math.cos((south + north) / 2 * Math.PI / 180) / extent;
-  const buildings = (layers.get('building')?.features ?? [])
-    .filter((f) => f.type === 3).map((f) => decodeMvtGeometryRings(f.geom));
+  const areas = (name: string, wanted?: string[]) => (layers.get(name)?.features ?? [])
+    .filter((f) => f.type === 3 && (!wanted || wanted.includes(String(f.tags.get('class'))))).map((f) => decodeMvtGeometryRings(f.geom));
   const roads = (layers.get('transportation')?.features ?? []).flatMap((f) => {
-    const kind = String(f.tags.get('class')), half = ROAD_HALF_M[kind], over = f.tags.get('brunnel');
-    if (f.type !== 2 || !half || over === 'tunnel') return [];
-    return decodeMvtGeometryRings(f.geom).map((line) => ({ line, half: half / metresPerUnit, kind, bridge: over === 'bridge' }));
+    const kind = String(f.tags.get('class')), wide = ROAD_HALF_M[kind], over = f.tags.get('brunnel');
+    if (f.type !== 2 || !wide || over === 'tunnel') return [];
+    return decodeMvtGeometryRings(f.geom).map((line) => ({
+      line, half: wide.half / metresPerUnit, paved: wide.paved / metresPerUnit, kind, bridge: over === 'bridge',
+    }));
   });
-  return { extent, buildings, roads };
+  return { extent, buildings: areas('building'), roads, green: areas('landcover', GREEN) };
 }
 
 /** A world tile's trees without those on buildings and roads. */

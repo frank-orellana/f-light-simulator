@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
@@ -21,12 +21,25 @@ test('trees whose streets could not be read are an error, not trees on the stree
   assert.deepEqual(await clearTileTrees(tile, []), [], 'no trees need no streets');
 });
 
+test('the server makes its own old tree tiles again, and leaves a place\'s', async () => {
+  const { keptWorldTile } = await import('../src/place/onDemandTiles.ts');
+  const { encodeWorldTrees } = await import('../src/place/simCore.ts');
+  const file = join(cache, 'trees.bin');
+  const kept = (own: boolean, rules?: number) => {
+    const bytes = encodeWorldTrees([], own);
+    if (rules !== undefined) bytes[5] = rules;
+    writeFileSync(file, bytes);
+    return keptWorldTile('trees', file) !== undefined;
+  };
+  assert.deepEqual([kept(false), kept(true), kept(false, 0), kept(true, 0)], [true, true, false, true]);
+});
+
 test('streetsIn: a street over two tiles is whole and there once, a railway is none', () => {
   const next = { ...tile, x: tile.x + 1 };
-  const road = (line: [number, number][], kind = 'minor') => ({ line, half: 10, kind, bridge: false });
+  const road = (line: [number, number][], kind = 'minor') => ({ line, half: 10, paved: 8, kind, bridge: false });
   const tiles = [
-    { tile, clearings: { extent: 4096, buildings: [], roads: [road([[2048, 2048], [4160, 2048]]), road([[0, 0], [4096, 4096]], 'rail')] } },
-    { tile: next, clearings: { extent: 4096, buildings: [], roads: [road([[-64, 2048], [2048, 2048]])] } },
+    { tile, clearings: { extent: 4096, buildings: [], green: [], roads: [road([[2048, 2048], [4160, 2048]]), road([[0, 0], [4096, 4096]], 'rail')] } },
+    { tile: next, clearings: { extent: 4096, buildings: [], green: [], roads: [road([[-64, 2048], [2048, 2048]])] } },
   ];
   const r = tileRect(origin, tile), z = (r.z0 + r.z1) / 2, side = r.x1 - r.x0;
   const streets = streetsIn(origin, tiles, { x: r.x1, z, half: 3000 });

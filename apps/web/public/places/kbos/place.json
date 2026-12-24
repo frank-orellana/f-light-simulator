@@ -4,9 +4,9 @@
   "slug": "kbos",
   "name": "Boston Logan International Airport",
   "kind": "airport",
-  "version": 13,
-  "built": "2026-12-24T19:46:23.242Z",
-  "builder": "geodata build-place 12",
+  "version": 14,
+  "built": "2026-12-24T20:17:36.082Z",
+  "builder": "geodata build-place 13",
   "origin": {
     "lat": 42.36294444,
     "lon": -71.00638888,
@@ -715,8 +715,8 @@
     },
     {
       "path": "trees.bin",
-      "bytes": 79452,
-      "sha256": "b31f981a242301ef6d04e7e2b4d7c9b4afe3456447f72f37d1fdd3cec29a87b1"
+      "bytes": 78140,
+      "sha256": "5d381afed8357b8b3b0d687e41e13377a23163034c5d93722e5fde6abdb48a46"
     },
     {
       "path": "water.json",

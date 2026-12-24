@@ -32,8 +32,9 @@ export type BuildTarget = typeof BUILD_TARGETS[number];
  *  10: the place's own trees 2.5 km each way round the pilot, not 1 km (recipes.ts TREE_REACH)
  *  11: buildings as a few boxes that do not overlap, not the rectangle around each (footprints.ts)
  *  12: no trees on OpenStreetMap's streets, and the streets themselves (streets.bin); place schema 6
+ *  13: trees clear of the pavement beside a street too, except on green ground, and of the map's buildings
  */
-export const BUILDER_VERSION = 12;
+export const BUILDER_VERSION = 13;
 export const BUILDER_ID = `geodata build-place ${BUILDER_VERSION}`;
 
 /** Extracts the trailing integer version from a manifest's `builder` string (0 if unknown). */

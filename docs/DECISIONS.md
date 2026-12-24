@@ -263,6 +263,9 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
   scene of 56 fps on 2026-12-15 and 58 on 2026-12-23, the woods 24 and 26. Boston on High is at 26
   (2026-12-24). Taking out what should not be there, such as trees standing in streets, is a
   correction, not a cut.
+- **Where trees stand is one rule for every place** (Frank, 2026-12-24), in the geodata builder and so in
+  what is streamed: no hand-made exceptions for a street or a city. What the map says decides (geodata
+  `treeClearings.ts`, core `treeBlocker`). Changing the rule raises `WORLD_TREE_RULES`, and old tiles are made again.
 - **Vegetation by distance, one forest for all.** Presets only move the detail rings and thin
   the far forest; every tree is solid, and near trees are drawn on every device (TREES.md).
 
