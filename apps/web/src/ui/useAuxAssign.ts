@@ -6,7 +6,7 @@
 // calibration.
 import { ref, shallowRef, watch, type Ref } from 'vue';
 import {
-  auxSteps, detectAux, followBinding, hatStepBinding, isCentred, isCentredAux, isHatRest, isHoldAux, mirrorHalf, updateRanges,
+  auxSteps, detectAux, detectBinding, followBinding, hatStepBinding, isCentred, isCentredAux, isHatRest, isHoldAux, mirrorHalf, updateRanges,
   type AuxName, type Binding, type Range,
 } from '@f-light/core/input';
 import { useAutoNext } from './useCalibration';
@@ -37,6 +37,8 @@ export function useAuxAssign(
   const candidate = shallowRef<Binding | null>(null);
   /** The first way of a control that works both ways, on an input that gives one only. */
   const half = shallowRef<Binding | null>(null);
+  /** An input moved that another control uses: not taken, and the player is told why. */
+  const busy = shallowRef<Binding | null>(null);
   let rest: number[] = [];
   let ranges: Range[] = [];
   let single = false;
@@ -54,7 +56,9 @@ export function useAuxAssign(
     // Replace only on a real change, so the screen does not re-render every frame.
     const changed = !!b && (!c || b.channel !== c.channel || b.min !== c.min || b.max !== c.max);
     if (changed) candidate.value = b;
-    if (candidate.value) tick(changed);
+    if (candidate.value) { busy.value = null; tick(changed); return; }
+    const other = detectBinding(rest, now, ranges, []);
+    if (other && (other.channel !== busy.value?.channel || other.hat !== busy.value.hat)) busy.value = other;
   });
 
   /** An axis seen one way only has the other way too. */
@@ -67,7 +71,7 @@ export function useAuxAssign(
     assigning.value = name;
     rest = [...raw.value];
     ranges = updateRanges([], rest); // from where it rests: a press may be the first change seen
-    candidate.value = half.value = null;
+    candidate.value = half.value = busy.value = null;
   }
   /** Takes what was found. With only the first way found, that one alone. */
   function done() {
@@ -89,7 +93,7 @@ export function useAuxAssign(
     if (hatStep) { onFound(name, hatStep); return; }
     onFound(name, steppable(name) && !isHoldAux(name) && button ? { ...b, step: true } : b);
   }
-  function cancel() { assigning.value = candidate.value = half.value = null; }
+  function cancel() { assigning.value = candidate.value = half.value = busy.value = null; }
 
-  return { assigning, candidate, half, countdown, start, done, cancel };
+  return { assigning, candidate, half, busy, countdown, start, done, cancel };
 }

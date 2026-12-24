@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { AUX_GROUP_NAMES, AUX_GROUPS, auxGroup, canShareInput, inputsTaken } from '../src/auxGroups.ts';
+import { AUX_GROUP_NAMES, AUX_GROUPS, auxGroup, canShareInput, inputsTaken, inputUser } from '../src/auxGroups.ts';
 import { AUX_NAMES, readControls, type AuxName, type Binding, type Mapping } from '../src/input.ts';
 
 const sw = (channel: number): Binding => ({ channel, rest: 0, min: -1, max: 1, sign: 1 });
@@ -37,4 +37,14 @@ test('one switch drives a control of each aircraft', () => {
   const aux = readControls([0, 0, 0, 0, 1], mapping).aux!;
   assert.equal(aux.flaps, 1);
   assert.equal(aux.turtle, 1);
+});
+
+test('inputUser names the control that keeps an input, and not one that may share it', () => {
+  const b = (channel: number): Binding => ({ channel, rest: 0, min: 0, max: 1, sign: 1 });
+  const m: Mapping = { yaw: { ...b(4), opposite: b(5) }, turtle: b(6), flightMode: { ...b(7), each: [7, 8] } };
+  assert.equal(inputUser('flaps', b(5), m), 'yaw');
+  assert.equal(inputUser('flaps', b(8), m), 'flightMode');
+  assert.equal(inputUser('flaps', b(6), m), undefined, 'a drone\'s and an airplane\'s');
+  assert.equal(inputUser('throttle', b(6), m), 'turtle');
+  assert.equal(inputUser('yaw', b(4), m), undefined, 'its own');
 });

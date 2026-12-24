@@ -2,7 +2,7 @@
 // which controls may share one input. A switch can drive controls of different aircraft (flaps
 // on airplanes, turtle mode on drones), as only one aircraft flies at a time; never two
 // controls of the same aircraft, nor one of All or Simulator, which every aircraft uses.
-import { AUX_NAMES, CONTROL_NAMES, type AuxName, type Mapping } from './input.ts';
+import { AUX_NAMES, CONTROL_NAMES, type AuxName, type Binding, type InputName, type Mapping } from './input.ts';
 
 export const AUX_GROUPS = {
   all: ['flightMode', 'rescue', 'rates'],
@@ -25,6 +25,17 @@ export function auxGroup(name: AuxName): AuxGroup {
 export function canShareInput(a: AuxName, b: AuxName): boolean {
   const ga = auxGroup(a), gb = auxGroup(b);
   return ga !== gb && ONE_AIRCRAFT.includes(ga) && ONE_AIRCRAFT.includes(gb);
+}
+
+/** The control that keeps this input from name: one that uses it, and may not share it. */
+export function inputUser(name: InputName, input: Binding, mapping: Mapping): InputName | undefined {
+  const isStick = (n: InputName) => (CONTROL_NAMES as readonly InputName[]).includes(n);
+  return [...CONTROL_NAMES, ...AUX_NAMES].find((n) => {
+    const b = mapping[n];
+    if (!b || n === name || (!isStick(n) && !isStick(name) && canShareInput(name as AuxName, n as AuxName))) return false;
+    if (b.hat) return b.channel === input.channel && (!input.hat || b.hat === input.hat);
+    return b.channel === input.channel || b.opposite?.channel === input.channel || !!b.each?.includes(input.channel);
+  });
 }
 
 /** The inputs held by the sticks, and by the switches and levers name may not share one with:

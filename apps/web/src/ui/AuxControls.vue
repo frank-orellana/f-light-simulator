@@ -16,7 +16,7 @@ import { assignPrompt, auxValue } from './auxValue';
 import AuxDemo from './AuxDemo.vue';
 import Dropdown from './Dropdown.vue';
 import Live from './Live.vue';
-import { inputLabel } from './inputLabel';
+import { inputLabel, inUseText } from './inputLabel';
 import { raw } from './live';
 import { plain, steppable, useAuxAssign, withOtherButton } from './useAuxAssign';
 import { useMovedInputs } from './movedInputs';
@@ -52,7 +52,7 @@ function used(name: AuxName) {
   if (extra.value?.kind === 'each') channels.push(...extra.value.got);
   return { channels, hats };
 }
-const { assigning, candidate, half, countdown, start, done, cancel: stop } = useAuxAssign(raw, used, () => props.axes, found);
+const { assigning, candidate, half, busy, countdown, start, done, cancel: stop } = useAuxAssign(raw, used, () => props.axes, found);
 function cancel() { extra.value = null; stop(); }
 
 /** The picture of the one being assigned: what was found, live; until then, one that works both
@@ -208,6 +208,7 @@ function invert(name: AuxName) {
       </div>
       <div v-if="assigning === name" class="found" role="status">
         <span>{{ prompt }}<br><span class="muted">{{ candidate ? t.guided.got(inputLabel(candidate, axes)) : t.waiting }}<template v-if="candidate"> · {{ t.autoNext(countdown) }}</template></span></span>
+        <span v-if="busy && inUseText(name, busy, mapping, axes)" class="warn">{{ inUseText(name, busy, mapping, axes) }}</span>
         <button class="light" :disabled="!candidate && !half" @click="done">{{ t.assignDone }}</button>
         <button v-if="canSkip" :title="t.noButtonNote" @click="noButton(name)">{{ t.noButton }}</button>
         <button @click="cancel">{{ t.cancel }}</button>

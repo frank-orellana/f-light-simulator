@@ -1,4 +1,5 @@
-import { bindingInputs, type Binding, type InputRef } from '@f-light/core/input';
+import { inputUser } from '@f-light/core/auxGroups';
+import { bindingInputs, CONTROL_NAMES, type AuxName, type Binding, type ControlName, type InputName, type InputRef, type Mapping } from '@f-light/core/input';
 import { t } from '../i18n';
 import { selectedKnown } from '../input/knownControllers';
 
@@ -17,4 +18,12 @@ export function inputLabel(b: Binding, axes: number): string {
   const { inputs, hat } = bindingInputs(b, axes);
   if (hat) return t.inputNames.hat(plain(inputs[0]), hat);
   return inputs.length > 1 ? t.inputNames.pair(one(inputs[0], axes), one(inputs[1], axes)) : one(inputs[0], axes);
+}
+
+/** Why an input moved for name is not taken: the control that already uses it. Empty: none does. */
+export function inUseText(name: InputName, moved: Binding, mapping: Mapping, axes: number): string {
+  const user = inputUser(name, moved, mapping);
+  if (!user) return '';
+  const isStick = (CONTROL_NAMES as readonly string[]).includes(user);
+  return t.setupScreen.inUse(inputLabel(moved, axes), isStick ? t.controls[user as ControlName] : t.auxControls[user as AuxName]);
 }

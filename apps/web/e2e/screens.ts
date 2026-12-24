@@ -176,6 +176,11 @@ export async function powerInputs(page: Page, note: Note) {
   await put({ __trigger: 0.4 });
   await near(0.4, 'the trigger part way');
   await put({ __trigger: 0 });
+  // A switch: the button of another control is not taken either, and says so.
+  const flaps = row(page, 'Flaps');
+  await flaps.getByRole('button', { name: 'Assign' }).click();
+  await press1(5);
+  await flaps.getByText('already used for Flight mode').waitFor({ timeout: 5000 }).catch(() => note('power inputs: flaps on the flight mode\'s button say nothing'));
 }
 
 /** The guided calibration, start to save, on a pad with the browsers' standard layout: each control

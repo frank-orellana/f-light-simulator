@@ -4,11 +4,11 @@
 import { computed, ref } from 'vue';
 import {
   AUX_NAMES, CONTROL_NAMES, POWER_MIDDLES, powerMiddle, readControls, withMiddle,
-  type AuxName, type Binding, type ControlName, type Mapping, type PowerMiddle,
+  type Binding, type ControlName, type Mapping, type PowerMiddle,
 } from '@f-light/core/input';
 import { powerSpringsBack, type ControllerType } from '@f-light/core/profile';
 import { t } from '../i18n';
-import { inputLabel } from './inputLabel';
+import { inputLabel, inUseText } from './inputLabel';
 import { askWave } from './askWave';
 import { raw } from './live';
 import { useStickAssign } from './useStickAssign';
@@ -76,13 +76,8 @@ const prompt = computed(() => {
 });
 /** The input just moved is another control's: which one, as it is not taken from it. */
 const inUse = computed(() => {
-  const b = busy.value;
-  const user = b && [...CONTROL_NAMES, ...AUX_NAMES].find((n) => {
-    const m = n === assigning.value ? undefined : props.mapping[n];
-    return m && (m.hat ? m.channel === b.channel && m.hat === b.hat : [m.channel, m.opposite?.channel, ...(m.each ?? [])].includes(b.channel));
-  });
-  if (!b || !user) return '';
-  return t.setupScreen.inUse(inputLabel(b, props.axes), (CONTROL_NAMES as readonly string[]).includes(user) ? t.controls[user as ControlName] : t.auxControls[user as AuxName]);
+  const name = assigning.value;
+  return name && busy.value ? inUseText(name, busy.value, props.mapping, props.axes) : '';
 });
 /** The picture of the one being assigned: what was found, live, or going the way asked. */
 const asked = computed(() => {
