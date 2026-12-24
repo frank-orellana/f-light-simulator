@@ -50,3 +50,15 @@ test('streetsIn: a street over two tiles is whole and there once, a railway is n
   const near = streetsIn(origin, tiles, { x: r.x1, z, half: 100 });
   assert.ok(near.every((s) => s.points.every(([x]) => Math.abs(x - r.x1) <= 100.001)), 'cut at the square');
 });
+
+test('the server keeps street tiles of today\'s format only', async () => {
+  const { isValidDynamicTile, keptWorldTile } = await import('../src/place/onDemandTiles.ts');
+  const { encodeStreetTile } = await import('../src/place/simCore.ts');
+  const file = join(cache, 'streets.bin'), bytes = encodeStreetTile([]);
+  writeFileSync(file, bytes);
+  assert.ok(keptWorldTile('streets', file));
+  bytes[4]++;
+  writeFileSync(file, bytes);
+  assert.equal(keptWorldTile('streets', file), undefined);
+  assert.deepEqual([isValidDynamicTile('streets', tile), isValidDynamicTile('streets', { z: 13, x: 1, y: 1 })], [true, false]);
+});

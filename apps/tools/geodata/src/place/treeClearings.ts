@@ -4,7 +4,7 @@
 import { fetchCachedOpenFreeMapPbf, PbReader, decodeMvtGeometryRings } from './openFreeMapBuildings.ts';
 import {
   clipLine, STREET_KINDS, tileBounds, tileOf, tileRect, treesClearOf, WORLD_TREE_ZOOM,
-  localToGeo, type GeoPoint, type Street, type StreetKind, type TileKey, type TreeClearings, type WorldTree,
+  encodeStreetTile, localToGeo, streetTileOrigin, type GeoPoint, type Street, type StreetKind, type TileKey, type TreeClearings, type WorldTree,
 } from './simCore.ts';
 
 /**
@@ -88,6 +88,8 @@ function decodeValue(buf: Buffer): string | number | boolean | undefined {
 }
 
 const cache = new Map<string, Promise<TileClearings>>();
+/** Read tiles kept in memory: more than a place's own, few for a server that runs for days. */
+const KEEP = 64;
 
 /**
  * A z14 tile's buildings, roads and green ground, in its vector-tile units; none where the map has no tile (open sea).
@@ -97,6 +99,7 @@ export function tileClearings(tile: TileKey): Promise<TileClearings> {
   const key = `${tile.z}/${tile.x}/${tile.y}`;
   let found = cache.get(key);
   if (!found) {
+    if (cache.size >= KEEP) cache.delete(cache.keys().next().value!);
     cache.set(key, found = load(tile));
     found.catch(() => cache.delete(key)); // asked again next time
   }
@@ -150,6 +153,11 @@ export function streetsIn(origin: GeoPoint, tiles: Awaited<ReturnType<typeof squ
         .map((points): Street => ({ kind, width_m: STREET_WIDTH_M[kind], points, ...(bridge ? { bridge: true as const } : {}) }));
     });
   });
+}
+
+/** The streets of one tile of the shared world layer (core worldStreets.ts). */
+export async function bakeStreetTile(tile: TileKey): Promise<Uint8Array> {
+  return encodeStreetTile(streetsIn(streetTileOrigin(tile), [{ tile, clearings: await tileClearings(tile) }], { x: 0, z: 0, half: Infinity }));
 }
 
 const isStreet = (kind: string): kind is StreetKind => (STREET_KINDS as readonly string[]).includes(kind);

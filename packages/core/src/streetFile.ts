@@ -88,6 +88,10 @@ export function decodeStreets(buffer: ArrayBuffer | ArrayBufferView): Street[] {
   return streets;
 }
 
+/** Whether these bytes are a street file of today's version. */
+export const isStreetFile = (bytes: Uint8Array) =>
+  bytes.length >= HEADER_BYTES && MAGIC.every((b, i) => bytes[i] === b) && bytes[4] === STREET_FILE_VERSION && bytes[5] === 0;
+
 /** The parts of a line inside a rectangle, each cut exactly at its edge. */
 export function clipLine(
   line: readonly (readonly [number, number])[],

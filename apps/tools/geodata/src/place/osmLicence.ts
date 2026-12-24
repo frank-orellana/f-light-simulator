@@ -2,7 +2,7 @@
 // OpenStreetMap, under which licence, and that anyone may reuse those files (ODbL 1.0, 4.2 to 4.6).
 export const LICENCE_KEY = 'tiles/LICENCE.txt';
 /** The kinds of tile made with OpenStreetMap data. */
-export const OSM_KINDS = ['buildings', 'aeroways', 'trees'];
+export const OSM_KINDS = ['buildings', 'aeroways', 'streets', 'trees'];
 
 /** The lines a place's ATTRIBUTION.txt adds: which of its files are made with OpenStreetMap, and what may be done with them. */
 export const placeOsmLicence = (files: readonly string[]) => `
@@ -28,6 +28,7 @@ This applies to these folders of every numbered set here:
 
   buildings/  outlines and heights of buildings
   aeroways/   taxiways, aprons, helipads and gates of airports
+  streets/    lines and classes of streets
   trees/      places of trees, from land cover (ESA WorldCover and others), without those that would
               stand on OpenStreetMap's buildings and roads
 

@@ -70,14 +70,15 @@ the aircraft approaches, and some POIs ship with the app.
    `pnpm --filter geodata world-global <zooms> [--out=dir]` bakes global coarse levels (`z3`
    bundled is 64 tiles, ~1.2 MB total with NASA Blue Marble; `z6` for server/CDN is 4,096 tiles
    with EOX Sentinel-2 cloudless). On cache miss, geodata's
-   `/places/tiles/{terrain,imagery,trees,buildings,aeroways,city}/` endpoint (`place/onDemandTiles.ts`)
+   `/places/tiles/{terrain,imagery,trees,buildings,aeroways,streets,city}/` endpoint (`place/onDemandTiles.ts`)
    also bakes `z9–z13` terrain (AWS Terrarium), `z9–z13` imagery (MassGIS in MA, US NAIP across the
    US, EOX Sentinel-2 cloudless globally), `z14` trees (ESA WorldCover 10 m, `FLWT` v1), `z14`
    buildings (OpenFreeMap MVT with real `render_height`, `FLWB` v2), and `z14` airport aeroways
    (OpenFreeMap MVT taxiway centrelines + `ref`, apron polygons, helipads, and gates, `FLWA` v1)
    dynamically on demand and writes them atomically to disk, so any searched airport upgrades from
    `z3`/`z6` to sharp imagery, elevation, trees, 3D buildings, and paved taxiways/aprons
-   automatically without manual pre-baking. In Boston `z14` `city` tiles (`FLCM`, core `cityModels.ts`) hold the
+   automatically without manual pre-baking. `z14` `streets` tiles (`FLST`, core `worldStreets.ts`) hold
+   the streets past a place's own `streets.bin`. In Boston `z14` `city` tiles (`FLCM`, core `cityModels.ts`) hold the
    city's own 3D model (public domain), drawn in place of the OpenStreetMap buildings where it stands. Inside a map's `detailZones` (`place.json` /
    `FieldMap.detailZones`, configurable per POI in geodata), `tilesAround` splits terrain and
    imagery deeper up to **`z14`** (~3.5 m/px, 14 m DEM) or **`z15`** (~1.7 m/px, 7 m DEM) near

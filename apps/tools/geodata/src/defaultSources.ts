@@ -203,7 +203,7 @@ export const DEFAULT_SOURCES: SourceRecord[] = [
     "licence": "ODbL 1.0 (OpenStreetMap / OpenFreeMap)",
     "credit": "© OpenStreetMap contributors (ODbL), OpenMapTiles, OpenFreeMap",
     "endpoint": "https://tiles.openfreemap.org/planet",
-    "notes": "Global z14 MVT transportation layer. Derived from OpenStreetMap (ODbL 1.0). Goes into a built place as its own file (streets.bin) and keeps trees off streets (trees.bin); both stay under ODbL, said in the place's ATTRIBUTION.txt. Frank chose OpenStreetMap for players 2026-12-24.",
+    "notes": "Global z14 MVT transportation layer. Derived from OpenStreetMap (ODbL 1.0). Goes into a built place as its own file (streets.bin), into the world's street tiles (tiles/streets) and keeps trees off streets (trees.bin); both stay under ODbL, said in the place's ATTRIBUTION.txt. Frank chose OpenStreetMap for players 2026-12-24.",
     "provider": "OpenFreeMap / OpenStreetMap",
     "region": "WORLD",
     "commercial_redistribution": "yes",

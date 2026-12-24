@@ -28,8 +28,9 @@ export {
   decodeTrees, encodeTreeFile, TREE_FILE_FORMAT, TREE_SPECIES, type TreeRecord,
 } from '../../../../../packages/core/src/treeFile.ts';
 export {
-  clipLine, encodeStreets, STREET_FILE_FORMAT, STREET_KINDS, type Street, type StreetKind,
+  clipLine, encodeStreets, isStreetFile, STREET_FILE_FORMAT, STREET_KINDS, type Street, type StreetKind,
 } from '../../../../../packages/core/src/streetFile.ts';
+export { encodeStreetTile, streetTileOrigin, WORLD_STREET_ZOOM } from '../../../../../packages/core/src/worldStreets.ts';
 export { buildingCover, type BuildingKind, type BuildingRow } from '../../../../../packages/core/src/buildings.ts';
 export { PLACE_TIERS, placeDetailAreas, TIER_MAX_ZOOM } from '../../../../../packages/core/src/place.ts';
 export { RC_SPOT_KINDS, SPOT_KINDS, type SpotKind } from '../../../../../packages/core/src/aircraft.ts';
