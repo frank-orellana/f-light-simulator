@@ -703,10 +703,10 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
       const asked = frame.card?.remotes;
       const cues = asked && !asked.sticks ? asked.cues : [];
       const solid = cues.length > 0 && picture.ready(remotes, cues);
-      const readoutsKey = JSON.stringify([frame.rows, frame.alert, frame.cue]);
       // An alert's first frame shows at once; numbers moving wait their turn.
       const due = now - drawnAt >= READOUTS_EVERY || frame.alert !== lastAlert;
-      if (readoutsKey !== shownReadouts && due) {
+      const readoutsKey = due ? JSON.stringify([frame.rows, frame.alert, frame.cue]) : shownReadouts;
+      if (readoutsKey !== shownReadouts) {
         shownReadouts = readoutsKey;
         drawnAt = now;
         lastAlert = frame.alert;

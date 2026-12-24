@@ -433,10 +433,13 @@ export function createTrainingVisuals(
     highlightedKind = null;
   }
 
+  /** Seconds between looks for a part the aircraft does not have so far: its model may still load. */
+  const SEEK_EVERY = 0.5;
+  let soughtAt = 0;
   function syncPartGlow(callout: PartCallout | null) {
     let stale = callout !== highlightedKind;
     if (!stale && callout) {
-      if (highlighted.size === 0) stale = true;
+      if (highlighted.size === 0) stale = time - soughtAt >= SEEK_EVERY; // no such part, or not loaded yet
       else {
         for (const mesh of highlighted.keys()) {
           if (mesh.isDisposed()) { stale = true; break; }
@@ -444,6 +447,7 @@ export function createTrainingVisuals(
       }
     }
     if (stale) {
+      soughtAt = time;
       clearHighlight();
       if (callout) {
         const names = CALLOUT_PARTS[callout];

@@ -67,9 +67,7 @@ Known issues, to deal with later:
         race starts (the preview markers and HUD are dev-only since 2026-12-23).
       - [ ] Split live `raw.value` reads out of `<select>` templates in
         `ControllerDialog.vue`/`LiveControls.vue`/`AuxControls.vue`, gate `OsdDrone.vue` RAF on
-        pause/`fpsLimit`, skip `JSON.stringify` in `xrPanels.ts` when throttled/hidden, and avoid
-        per-frame `plane.getDescendants()` rescans in `training.ts` when a callout has no matching
-        mesh.
+        pause/`fpsLimit`. (`xrPanels.ts` and `training.ts`: done 2026-12-24.)
 - [ ] **Server validation, auth & database hygiene (`apps/server`):**
       - [ ] Expand server tests for handle/identity/password/OTP/cron. (The N+1 joins in
         `d1/authStore.ts`: see "The N+1 joins" in the 2026-12-20 audit below.)
