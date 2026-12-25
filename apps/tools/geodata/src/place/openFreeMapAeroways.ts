@@ -4,6 +4,7 @@
 import {
   decodeMvtGeometryRings, decodeMvtValue, fetchCachedOpenFreeMapPbf, PbReader,
 } from './openFreeMapBuildings.ts';
+import { scannedBridges } from './scanned.ts';
 import { gateStands } from './stands.ts';
 import { tileClearings } from './treeClearings.ts';
 import {
@@ -294,6 +295,8 @@ export async function bakeSingleOpenFreeMapAerowayTile(tile: TileKey): Promise<U
     const place = ([u, v]: Pt): Pt => [u * tileW, v * tileH], line = (pts: readonly (readonly [number, number])[]) => pts.map(([mx, my]) => place([mx / extent, 1 - my / extent]));
     gateStands({
       gates: gates.map((g) => place([g.u, g.v])), buildings: buildings.flat().map(line),
+      bridges: scannedBridges().filter((r) => r.some(([lon, lat]) => lon > west && lon < east && lat > south && lat < north))
+        .map((r) => r.map(([lon, lat]) => place([(lon - west) / (east - west), (lat - south) / (north - south)]))),
       taxiways: taxiways.map((t) => t.points.map(place)), aprons: aprons.map((a) => a.ring.map(place)),
       streets: roads.filter((r) => r.kind !== 'service' && r.kind !== 'rail' && !r.bridge).map((r) => line(r.line)),
       within: { x0: 0, z0: 0, x1: tileW, z1: tileH },

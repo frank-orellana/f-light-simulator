@@ -36,3 +36,11 @@ test('not on a street, a taxiway, or past the edge of the tile', () => {
   assert.equal(at({ taxiways: [[[-200, 30], [400, 30]]] }), undefined);
   assert.equal(at({ within: { x0: -300, z0: -300, x1: 95, z1: 300 } }), undefined);
 });
+
+test('not in a passenger bridge that a scan has', () => {
+  const at = (bridges: StandGround['bridges']) => gateStands({ ...ground, gates: [[100, 0]], bridges })[0];
+  const bare = at([])!, moved = at([[[98, 0], [102, 0], [102, 18], [98, 18]]]);
+  assert.ok(Math.abs(bare.x - 100) < 0.1);
+  assert.ok(moved && Math.abs(moved.x - 100) > 4, 'it stands beside it');
+  assert.equal(at([[[80, 12], [120, 12], [120, 16], [80, 16]]]), undefined, 'none where the bridge is in the way everywhere');
+});

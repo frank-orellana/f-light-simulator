@@ -11,6 +11,8 @@ export interface StandGround {
   gates: readonly XY[];
   /** Outlines, m, either way round. */
   buildings: readonly (readonly XY[])[];
+  /** What the map does not have but a scan does: the passenger bridges. No aircraft stands in one, and none is a wall to park at. */
+  bridges?: readonly (readonly XY[])[];
   taxiways: readonly (readonly XY[])[];
   aprons: readonly (readonly XY[])[];
   /** Streets of the public, not the airport's own service roads. */
@@ -27,8 +29,8 @@ const SIZES: Record<GateStand['size'], { length: number; span: number; chord: nu
   wide: { length: 63, span: 60, chord: 24, nose: 10 },
 };
 const BODY = 4;
-/** Room round an aircraft, m: to walls, to the next one, and from its middle line's boxes to a taxiway's middle. */
-const WALL = 2, APART = 3, TAXI = 9;
+/** Room round an aircraft, m: to walls, to the next one, from its middle line's boxes to a taxiway's middle, and to a passenger bridge. */
+const WALL = 2, APART = 3, TAXI = 9, BRIDGE = 0.5;
 /** What is farther from a gate than this has no say in its stand, m. */
 const AROUND = 130;
 /** A wide one needs the next gate this far off, m. */
@@ -78,7 +80,7 @@ const apart = (a: Stand, b: Stand) => {
 };
 
 /** Each gate's stand; undefined where there is no room for one. Metres, x east, z north. */
-export function gateStands({ gates, buildings, taxiways, aprons, streets, within }: StandGround): (Stand | undefined)[] {
+export function gateStands({ gates, buildings, bridges = [], taxiways, aprons, streets, within }: StandGround): (Stand | undefined)[] {
   const stands: (Stand | undefined)[] = gates.map(() => undefined);
   const spans = (lines: StandGround['buildings']) => {
     const boxed = lines.map((line) => ({
@@ -86,13 +88,14 @@ export function gateStands({ gates, buildings, taxiways, aprons, streets, within
     }));
     return gates.map(([x, z]) => boxed.filter((b) => b.x0 < x + AROUND && b.x1 > x - AROUND && b.z0 < z + AROUND && b.z1 > z - AROUND).map((b) => b.line));
   };
-  const near = { buildings: spans(buildings), taxiways: spans(taxiways), aprons: spans(aprons), streets: spans(streets) };
+  const near = { buildings: spans(buildings), bridges: spans(bridges), taxiways: spans(taxiways), aprons: spans(aprons), streets: spans(streets) };
   const free = (s: Stand, self: number) => {
     if (near.aprons[self].length && !near.aprons[self].some((ring) => inside(ring, s.x, s.z))) return false;
     if (boxes(s, 0).some((b) => cornersOf(b).some(([x, z]) => x < within.x0 || x > within.x1 || z < within.z0 || z > within.z1))) return false;
     const walls = boxes(s, WALL), clear = boxes(s, TAXI);
     return stands.every((o, i) => i === self || !o || Math.hypot(o.x - s.x, o.z - s.z) > AROUND || apart(s, o))
       && !walls.some((b) => near.buildings[self].some((ring) => meet(b, ring, true) || inside(ring, b.x, b.z)) || near.streets[self].some((line) => meet(b, line, false)))
+      && !(near.bridges[self].length && boxes(s, BRIDGE).some((b) => near.bridges[self].some((ring) => meet(b, ring, true))))
       && !near.taxiways[self].some((line) => meet(clear[0], line, false) && meet(clear[1], line, false));
   };
   /** The walls near a gate, nearest first: the point on each and the way out of the building. */

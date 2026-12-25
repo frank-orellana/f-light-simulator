@@ -12,7 +12,7 @@ import { fillHoles, roofSolid } from './place/scannedRoofs.ts';
 import { geoToLocal } from './place/simCore.ts';
 import type { Solid } from './place/solid.ts';
 import { cached } from './place/tiles.ts';
-import type { ScannedBuilding, ScanPlan } from './place/scanned.ts';
+import { PASSENGER_BRIDGE, type ScannedBuilding, type ScanPlan } from './place/scanned.ts';
 
 const name = process.argv[2];
 if (!name) throw new Error('usage: scan-buildings <name of a file in scans/>');
@@ -150,7 +150,7 @@ for (let first = 0; first < seen.length; first++) {
   if (!solid.triangles.length) continue;
   const w = Math.round(wide * CELL / 2), h = Math.round(high * CELL / 2), x = area.west + lowI * CELL + w, z = area.south + lowJ * CELL + h;
   buildings.push({
-    name: bridge ? 'Passenger bridge' : at.name, ...(mine === REST && { rest: true as const }), facade: bridge ? 'plain' : at.facade, wall: bridge ? [206, 208, 208] : at.wall, ...(!bridge && at.roof && { roof: at.roof }),
+    name: bridge ? PASSENGER_BRIDGE : at.name, ...(mine === REST && { rest: true as const }), facade: bridge ? 'plain' : at.facade, wall: bridge ? [206, 208, 208] : at.wall, ...(!bridge && at.roof && { roof: at.roof }),
     lat: +latAt(z).toFixed(7), lon: +lonAt(x).toFixed(7),
     points: solid.points.flatMap(([a, y, b]) => [a - w, y, b - h].map((v) => Math.round(v * 100))), triangles: solid.triangles.flat(),
   });
@@ -180,5 +180,5 @@ function compact(s: Solid): Solid {
   return { points, triangles: s.triangles.map((t) => t.map((i) => id[i]) as [number, number, number]).filter(([a, b, c]) => a !== b && b !== c && a !== c) };
 }
 writeFileSync(at(`${name}.solids.json`), `[\n${buildings.map((b) => JSON.stringify(b)).join(',\n')}\n]\n`);
-for (const b of buildings.filter((b) => b.name !== 'Passenger bridge')) console.log(`${b.name}: ${b.triangles.length / 3} triangles`);
+for (const b of buildings.filter((b) => b.name !== PASSENGER_BRIDGE)) console.log(`${b.name}: ${b.triangles.length / 3} triangles`);
 console.log(`${buildings.length} buildings, ${buildings.reduce((n, b) => n + b.triangles.length / 3, 0)} triangles`);
