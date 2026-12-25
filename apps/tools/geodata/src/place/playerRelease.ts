@@ -9,13 +9,11 @@
 // nothing to players and can be run again. The game only takes higher versions: undo releases the
 // earlier files under a new number.
 import { createHash } from 'node:crypto';
-import { promises as fsp } from 'node:fs';
 import path from 'node:path';
-import { tileRect, WORLD_TILES } from '../../../../../packages/core/src/worldTiles.ts';
 import { PLACES_DIR } from '../paths.ts';
 import { INDEX_SCHEMA, type PlaceIndex, type PlaceManifest } from './manifest.ts';
-import { keptWorldTile, type DynamicTileKind } from './onDemandTiles.ts';
-import { LICENCE_KEY, LICENCE_TEXT, OSM_KINDS } from './osmLicence.ts';
+import { flightTiles, type FlightTile } from './flightTiles.ts';
+import { LICENCE_KEY, LICENCE_TEXT } from './osmLicence.ts';
 import { indexEntry } from './placesIndex.ts';
 import { StoreConflict, type ReleaseStore } from './releaseStore.ts';
 import { checkBuilds, cleanSlug, readBuilt, readIndex, REPO, SyncError, webPlaces } from './sync.ts';
@@ -31,10 +29,12 @@ export interface PlayerState {
   /** The version undo would bring back; null: there is none before. */
   undoTo: number | null;
 }
-export interface PlayerRelease { slug: string; version: number; files: number; tiles: number; bytes: number; unchanged: boolean }
+export interface PlayerRelease { slug: string; version: number; files: number; tiles: number; bytes: number; unchanged: boolean;
+  /** Tiles a flight may ask for that are not there: no source has them (sharp photos abroad), or building one failed. */
+  missing: number }
+/** A tile's file in today's format, built when it is not there (onDemandTiles.ts); null: there is none. */
+export type TileSource = (tile: FlightTile) => Promise<Buffer | null>;
 
-/** Those made with OpenStreetMap go with its licence beside them (osmLicence.ts). */
-const TILE_KINDS = ['terrain', 'imagery', ...OSM_KINDS];
 const AT_ONCE = 8;
 
 const sha = (data: Buffer | string) => createHash('sha256').update(data).digest('hex');
@@ -120,38 +120,22 @@ async function putVersion(store: ReleaseStore, slug: string, m: PlaceManifest, l
   return entry;
 }
 
-/** The built tiles a flight on this map may draw. city: also a city's own 3D model, not released yet. */
-export async function tilesOf(m: PlaceManifest, placesDir: string, city = false): Promise<string[]> {
-  const origin = { lat: m.origin.lat, lon: m.origin.lon, elevation: m.origin.elevation_m };
-  const reach = m.worldReach_m + WORLD_TILES.reach;
-  const found: string[] = [];
-  for (const kind of city ? [...TILE_KINDS, 'city'] : TILE_KINDS) {
-    const files = await fsp.readdir(path.join(placesDir, 'tiles', kind), { recursive: true }).catch(() => []);
-    for (const file of files) {
-      const name = file.replaceAll('\\', '/'), at = /^(\d+)\/(\d+)\/(\d+)\.(bin|jpg)$/.exec(name);
-      if (!at) continue;
-      const r = tileRect(origin, { z: +at[1], x: +at[2], y: +at[3] });
-      if (r.x0 < reach && r.x1 > -reach && r.z0 < reach && r.z1 > -reach) found.push(`${kind}/${name}`);
-    }
-  }
-  return found;
-}
-
-/** Puts the map's tiles in the store; returns the folder the list must name and how many were new. */
-async function putTiles(store: ReleaseStore, folder: string, names: readonly string[], placesDir: string) {
+/** Puts the map's tiles in the store; returns the folder the list must name, how many were new and how many there are not. */
+async function putTiles(store: ReleaseStore, folder: string, tiles: readonly FlightTile[], source: TileSource) {
   const listOf = (f: string) => `releases/${f.replace('/', '-')}.json`;
   const have = (await readJson<Record<string, string>>(store, listOf(folder)))?.value ?? {};
   const fresh = new Map<string, Buffer>();
-  let changed = false;
-  for (const name of names) {
-    const data = keptWorldTile(name.split('/')[0] as DynamicTileKind, path.join(placesDir, 'tiles', name));
-    if (!data || have[name] === sha(data)) continue; // none: in a format of before, which the game does not read
+  let changed = false, missing = 0;
+  await each(tiles, async (tile) => {
+    const { name } = tile, data = await source(tile);
+    if (!data) missing++;
+    if (!data || have[name] === sha(data)) return;
     changed ||= name in have;
     fresh.set(name, data);
-  }
+  });
   const licence = Buffer.from(LICENCE_TEXT);
-  if (names.length && !(await store.get(LICENCE_KEY))?.data.equals(licence)) await putChecked(store, LICENCE_KEY, licence);
-  if (!fresh.size) return { folder, added: 0 };
+  if (tiles.length > missing && !(await store.get(LICENCE_KEY))?.data.equals(licence)) await putChecked(store, LICENCE_KEY, licence);
+  if (!fresh.size) return { folder, added: 0, missing };
   let to = folder;
   if (changed) {
     let set = Number(folder.split('/')[1]);
@@ -161,7 +145,7 @@ async function putTiles(store: ReleaseStore, folder: string, names: readonly str
   await each([...fresh], ([name, data]) => putChecked(store, `${to}/${name}`, data));
   for (const [name, data] of fresh) have[name] = sha(data);
   await store.put(listOf(to), encode(have));
-  return { folder: to, added: fresh.size };
+  return { folder: to, added: fresh.size, missing };
 }
 
 export async function playerState(store: ReleaseStore, slug: string): Promise<PlayerState> {
@@ -170,23 +154,23 @@ export async function playerState(store: ReleaseStore, slug: string): Promise<Pl
 }
 
 /** Gives players the built place, under its own number or a higher one. */
-export const releaseToPlayers = (store: ReleaseStore, slug: string, repo = REPO, placesDir = PLACES_DIR): Promise<PlayerRelease> => inTurn(async () => {
+export const releaseToPlayers = (store: ReleaseStore, slug: string, source: TileSource, repo = REPO, placesDir = PLACES_DIR): Promise<PlayerRelease> => inTurn(async () => {
   const clean = cleanSlug(slug);
   const { manifest, files } = readBuilt(path.join(placesDir, clean), clean);
   const app = readIndex(webPlaces(repo));
   checkBuilds(repo, { ...app, places: [...app.places.filter((p) => p.slug !== clean), indexEntry(manifest, clean, files.get('place.json')!.length)] });
   const opened = await open(store, clean);
   const { live, past, index } = opened;
-  const tiles = await putTiles(store, index.tiles, await tilesOf(manifest, placesDir), placesDir);
+  const tiles = await putTiles(store, index.tiles, flightTiles(manifest), source);
   const now = live && await readJson<PlaceManifest>(store, live.path);
   if (live && now && contentOf(now.value) === contentOf(manifest)) {
     if (tiles.folder !== index.tiles) await publishTiles(store, opened, tiles.folder);
-    return { slug: clean, version: live.version, files: files.size, tiles: tiles.added, bytes: live.bytes, unchanged: !tiles.added };
+    return { slug: clean, version: live.version, files: files.size, tiles: tiles.added, bytes: live.bytes, unchanged: !tiles.added, missing: tiles.missing };
   }
   const least = Math.max(manifest.version, ...past.map((r) => r.version + 1));
   const entry = await putVersion(store, clean, manifest, least, (name, to) => putChecked(store, to, files.get(name)!));
   await publish(store, clean, opened, entry, tiles.folder);
-  return { slug: clean, version: entry.version, files: files.size, tiles: tiles.added, bytes: entry.bytes, unchanged: false };
+  return { slug: clean, version: entry.version, files: files.size, tiles: tiles.added, bytes: entry.bytes, unchanged: false, missing: tiles.missing };
 });
 
 /** The map stays as it is; only its distant scenery changed. */

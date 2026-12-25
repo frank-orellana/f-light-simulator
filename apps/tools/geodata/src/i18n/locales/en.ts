@@ -399,7 +399,7 @@ export const en = {
     undo: 'Undo', undoTip: (v: number) => `Give players the files of v${v} again, under a new number.`, noUndo: 'No earlier version.',
     withdraw: 'Take down', withdrawTip: 'Take the map out of the list. Players who have it keep it.',
     confirmUndo: (n: string, v: number) => `Go back to v${v} of ${n}?`, confirmWithdraw: (n: string) => `Take ${n} down? Its files stay, so it can be released again.`,
-    working: 'Checking and copying…', done: (v: number) => `Released: v${v}.`, same: (v: number) => `Players already have this build (v${v}).`, down: 'Taken down.',
+    working: 'Building missing scenery, checking and copying… The first time takes minutes.', missing: (n: number) => `${n} scenery tiles are not in it: no source has them, or building them failed (Geodata's log says which).`, done: (v: number) => `Released: v${v}.`, same: (v: number) => `Players already have this build (v${v}).`, down: 'Taken down.',
     fly: (address: string) => `To fly it, start the game with VITE_PLACES_BASE_URL=${address}.`,
   },
   release: {

@@ -6,11 +6,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { tileName, tileOf } from '../../../../packages/core/src/worldTiles.ts';
 import { PLACE_SCHEMA } from '../src/place/manifest.ts';
+import { keptWorldTile } from '../src/place/onDemandTiles.ts';
 import { playerState, releaseToPlayers, undoRelease, withdraw } from '../src/place/playerRelease.ts';
 import { folderStore, type ReleaseStore } from '../src/place/releaseStore.ts';
 
 const REPO = join(import.meta.dirname, '../../../..');
-const near = tileName(tileOf(1, 2, 13)), far = tileName(tileOf(40, 2, 13));
+const near = tileName(tileOf(1, 2, 13)), far = tileName(tileOf(40, 2, 13)), nearLayer = tileName(tileOf(1, 2, 14));
 
 function setup(t: TestContext) {
   const root = mkdtempSync(join(tmpdir(), 'player-release-'));
@@ -30,7 +31,7 @@ function setup(t: TestContext) {
     }));
   };
   const tile = (name: string, text: string, kind = 'imagery') => {
-    const file = join(built, 'tiles', kind, `${name}.bin`);
+    const file = join(built, 'tiles', kind, `${name}.${kind === 'imagery' ? 'jpg' : 'bin'}`);
     mkdirSync(join(file, '..'), { recursive: true });
     writeFileSync(file, text);
   };
@@ -43,7 +44,7 @@ function setup(t: TestContext) {
     assert.equal(JSON.parse(read(entry.path)!).version, entry.version);
     return [entry.version, read(entry.path.replace('place.json', 'a.bin'))];
   };
-  const release = (slug = 'testfield', to: ReleaseStore = store) => releaseToPlayers(to, slug, root, built);
+  const release = (slug = 'testfield', to: ReleaseStore = store) => releaseToPlayers(to, slug, async ({ kind, name }) => keptWorldTile(kind, join(built, 'tiles', name)) ?? null, root, built);
   return { store, build, tile, read, played, release, tiles: () => JSON.parse(read('index.json')!).tiles as string };
 }
 
@@ -140,15 +141,17 @@ test('Distant scenery: only what is near, in the format of today, beside its lic
   s.tile(near, 'ground', 'terrain');
   s.tile(far, 'x');
   const taxiways = `FLWA\x02${'\0'.repeat(9)}`;
-  s.tile(near, taxiways, 'aeroways');
-  s.tile(near, 'of a format of before', 'buildings');
-  assert.equal((await s.release()).tiles, 3);
+  s.tile(nearLayer, taxiways, 'aeroways');
+  s.tile(nearLayer, 'of a format of before', 'buildings');
+  const first = await s.release();
+  assert.equal(first.tiles, 3);
+  assert.ok(first.missing > 100, 'those there are not are counted');
   assert.equal(s.tiles(), 'tiles/1');
   assert.match(s.read('tiles/LICENCE.txt')!, /OpenStreetMap[^]*Open Database License/);
-  assert.deepEqual([s.read(`tiles/1/imagery/${near}.bin`), s.read(`tiles/1/imagery/${far}.bin`), s.read(`tiles/1/aeroways/${near}.bin`), s.read(`tiles/1/buildings/${near}.bin`)], ['a', undefined, taxiways, undefined]);
+  assert.deepEqual([s.read(`tiles/1/imagery/${near}.jpg`), s.read(`tiles/1/imagery/${far}.jpg`), s.read(`tiles/1/aeroways/${nearLayer}.bin`), s.read(`tiles/1/buildings/${nearLayer}.bin`)], ['a', undefined, taxiways, undefined]);
   s.tile(near, 'b');
   assert.equal((await s.release()).version, 1);
   assert.equal(s.tiles(), 'tiles/2');
-  assert.deepEqual([s.read(`tiles/1/imagery/${near}.bin`), s.read(`tiles/2/imagery/${near}.bin`), s.read(`tiles/2/terrain/${near}.bin`)], ['a', 'b', 'ground']);
+  assert.deepEqual([s.read(`tiles/1/imagery/${near}.jpg`), s.read(`tiles/2/imagery/${near}.jpg`), s.read(`tiles/2/terrain/${near}.bin`)], ['a', 'b', 'ground']);
   assert.deepEqual(s.played(), [1, 'one']);
 });

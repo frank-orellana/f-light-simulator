@@ -401,7 +401,7 @@ export const es: typeof en = {
     undo: 'Deshacer', undoTip: (v: number) => `Vuelve a dar los archivos de la v${v}, con un número nuevo.`, noUndo: 'No hay versión anterior.',
     withdraw: 'Retirar', withdrawTip: 'Quita el mapa de la lista. Quien ya lo tiene lo conserva.',
     confirmUndo: (n: string, v: number) => `¿Volver a la v${v} de ${n}?`, confirmWithdraw: (n: string) => `¿Retirar ${n}? Sus archivos se quedan, así que se puede volver a publicar.`,
-    working: 'Revisando y copiando…', done: (v: number) => `Publicada: v${v}.`, same: (v: number) => `Los jugadores ya tienen esta versión (v${v}).`, down: 'Retirado.',
+    working: 'Creando el escenario que falta, revisando y copiando… La primera vez tarda minutos.', missing: (n: number) => `Faltan ${n} teselas del escenario: ninguna fuente las tiene, o falló su creación (el registro de Geodata dice cuáles).`, done: (v: number) => `Publicada: v${v}.`, same: (v: number) => `Los jugadores ya tienen esta versión (v${v}).`, down: 'Retirado.',
     fly: (address: string) => `Para volarlo, inicia el juego con VITE_PLACES_BASE_URL=${address}.`,
   },
   release: {

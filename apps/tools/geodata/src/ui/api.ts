@@ -32,7 +32,7 @@ export const api = {
   /** settings: the file to fill in before this store can be used. */
   players: (slug: string, store: StoreId) => call<{ address: string; state: PlayerState; settings?: undefined } | { settings: string }>(at(slug, `/players?store=${store}`)),
   changePlayers: (slug: string, store: StoreId, change: 'release' | 'undo' | 'withdraw') =>
-    call<{ version: number | null; unchanged?: boolean }>(at(slug, '/players'), json('POST', { store, change })),
+    call<{ version: number | null; unchanged?: boolean; missing?: number }>(at(slug, '/players'), json('POST', { store, change })),
   deleteBuild: (slug: string) => call<{ archivedTo: string | null }>(at(slug, '/archive'), json('POST', {})),
   deleteEverything: (slug: string) => call<{ archivedTo: string | null }>(at(slug), json('DELETE')),
   openFolder: (slug: string) => call<{ dir: string }>(at(slug, '/open-folder'), json('POST', {})),

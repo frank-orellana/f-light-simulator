@@ -42,6 +42,7 @@ async function change(what: 'release' | 'undo' | 'withdraw'): Promise<void> {
   try {
     const r = await api.changePlayers(props.slug, store.value, what);
     msg.value = r.version === null ? t.players.down : r.unchanged ? t.players.same(r.version) : t.players.done(r.version);
+    if (r.missing) msg.value += ` ${t.players.missing(r.missing)}`;
     await load();
   } catch (e) { failed(e); } finally { busy.value = false; }
 }

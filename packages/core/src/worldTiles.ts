@@ -192,6 +192,23 @@ export function sampleSubChunk(ancestor: TileKey, chunk: TerrainChunk, child: Ti
   return { size: outSize, heights };
 }
 
+/** The finest zoom a tile (r: its rectangle) may split down to: maxZoom, or more where it meets a detail area. */
+export function detailCap({ zones, polygons, tiles }: DetailAreas, tile: TileKey, r: { x0: number; z0: number; x1: number; z1: number }, maxZoom: number): number {
+  const deeper = (cap: number, zoom: number) => Math.max(cap, Math.min(MAX_DETAIL_ZOOM, Math.floor(zoom)));
+  let cap = maxZoom;
+  if (zones?.length) {
+    for (let i = 0; i < zones.length; i++) {
+      const zInfo = zones[i];
+      const zdx = Math.max(r.x0 - zInfo.x, 0, zInfo.x - r.x1);
+      const zdz = Math.max(r.z0 - zInfo.z, 0, zInfo.z - r.z1);
+      if (Math.hypot(zdx, zdz) <= zInfo.radius) cap = deeper(cap, zInfo.maxZoom);
+    }
+  }
+  if (polygons) for (const p of polygons) if (p.maxZoom > cap && polygonMeetsRect(p.points, r)) cap = deeper(cap, p.maxZoom);
+  if (tiles) for (const t of tiles) if (t.maxZoom > cap && tilesNest(tile, t)) cap = deeper(cap, Math.min(t.maxZoom, t.z));
+  return cap;
+}
+
 /**
  * The tiles to draw around a camera at x, z in the map's local frame, height metres above
  * the ground: they cover reach around it without gaps or overlaps, each as fine as its
@@ -208,24 +225,12 @@ export function tilesAround(
 ): TileKey[] {
   const { minZoom, maxZoom, reach, split } = choice;
   const areas: DetailAreas = Array.isArray(detail) ? { zones: detail } : (detail ?? {}) as DetailAreas;
-  const { zones: detailZones, polygons, tiles: painted } = areas;
-  const deeper = (cap: number, zoom: number) => Math.max(cap, Math.min(MAX_DETAIL_ZOOM, Math.floor(zoom)));
   const out: TileKey[] = [];
   const visit = (tile: TileKey) => {
     const r = tileRect(origin, tile);
     const dx = Math.max(r.x0 - x, 0, x - r.x1), dz = Math.max(r.z0 - z, 0, z - r.z1);
     if (Math.hypot(dx, dz) > reach) return; // out of reach
-    let cap = maxZoom;
-    if (detailZones?.length) {
-      for (let i = 0; i < detailZones.length; i++) {
-        const zInfo = detailZones[i];
-        const zdx = Math.max(r.x0 - zInfo.x, 0, zInfo.x - r.x1);
-        const zdz = Math.max(r.z0 - zInfo.z, 0, zInfo.z - r.z1);
-        if (Math.hypot(zdx, zdz) <= zInfo.radius) cap = deeper(cap, zInfo.maxZoom);
-      }
-    }
-    if (polygons) for (const p of polygons) if (p.maxZoom > cap && polygonMeetsRect(p.points, r)) cap = deeper(cap, p.maxZoom);
-    if (painted) for (const t of painted) if (t.maxZoom > cap && tilesNest(tile, t)) cap = deeper(cap, Math.min(t.maxZoom, t.z));
+    const cap = detailCap(areas, tile, r, maxZoom);
     const side = r.x1 - r.x0;
     if (tile.z < cap && Math.hypot(dx, dz, height) < split * side) {
       for (const [i, j] of [[0, 0], [1, 0], [0, 1], [1, 1]]) visit({ z: tile.z + 1, x: tile.x * 2 + i, y: tile.y * 2 + j });

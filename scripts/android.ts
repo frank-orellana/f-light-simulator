@@ -3,8 +3,8 @@
 //   pnpm android:test    the Test store's maps (docs/CONTENT_RELEASES.md) and Boston's scenery
 //                        packed ("f-light test", ID ....test); both can be installed at once
 // Says first what it builds; the phone says the same in the tag at the top and in Android's App info.
-// Boston's distant scenery comes from Geodata's built places (F_LIGHT_PLACES names another copy's); a
-// tile in a format of before is built again there.
+// Boston's distant scenery comes from Geodata's built places (F_LIGHT_PLACES names another copy's); what
+// is missing there, or in a format of before, is built first.
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -27,24 +27,24 @@ console.log(`Building ${app}, ${version}\n  maps: ${test ? `${TEST_STORE}, and B
 
 const tiles = new Map<string, Buffer>();
 if (test) {
-  const { tilesOf } = await import('../apps/tools/geodata/src/place/playerRelease.ts');
+  const { flightTiles } = await import('../apps/tools/geodata/src/place/flightTiles.ts');
   const { getOrBakeWorldTile } = await import('../apps/tools/geodata/src/place/onDemandTiles.ts');
   const { LICENCE_KEY, LICENCE_TEXT } = await import('../apps/tools/geodata/src/place/osmLicence.ts');
   const { PLACES_DIR } = await import('../apps/tools/geodata/src/paths.ts');
   const { openIndex } = await import('../apps/tools/geodata/src/db.ts');
   const db = openIndex();
-  const sizes = new Map<string, number>();
+  const sizes = new Map<string, number>(), missing: string[] = [];
   for (const slug of PACKED) {
     const manifest = JSON.parse(readFileSync(join(root, 'apps/web/public/places', slug, 'place.json'), 'utf8')) as PlaceManifest;
-    for (const name of await tilesOf(manifest, PLACES_DIR, true)) {
-      const [, kind, z, x, y] = /^(\w+)\/(\d+)\/(\d+)\/(\d+)/.exec(name)!;
-      const data = await getOrBakeWorldTile(db, kind as Parameters<typeof getOrBakeWorldTile>[1], { z: +z, x: +x, y: +y }, PLACES_DIR);
-      if (!data) throw new Error(`${name} could not be built again: see above.`);
+    // As a release to players, and the city's own 3D model with it.
+    await Promise.all(flightTiles(manifest, true).map(async ({ kind, tile, name }) => {
+      const data = await getOrBakeWorldTile(db, kind, tile, PLACES_DIR);
+      if (!data) return void missing.push(name);
       tiles.set(`tiles/${name}`, data);
       sizes.set(kind, (sizes.get(kind) ?? 0) + data.length);
-    }
+    }));
   }
-  if (!sizes.has('city')) throw new Error(`No built scenery of Boston in ${PLACES_DIR}: set F_LIGHT_PLACES to a copy's apps/tools/geodata/data/places that has it.`);
+  if (missing.length) console.warn(`${missing.length} tiles are not there, or could not be built: ${missing.slice(0, 5).join(', ')}...`);
   console.log(`Packed scenery (${PACKED.join(', ')}): ${tiles.size} tiles; ` + [...sizes].map(([kind, n]) => `${kind} ${(n / 1048576).toFixed(1)} MB`).join(', '));
   env.F_LIGHT_ANDROID_STORE = TEST_STORE;
   env.F_LIGHT_PACKED_TILES = [...new Set([...tiles.keys()].map((name) => name.split('/').slice(1, 3).join('/')))].join();

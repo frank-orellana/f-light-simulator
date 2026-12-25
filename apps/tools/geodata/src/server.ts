@@ -686,7 +686,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       }
       if (change === 'release') {
         if (anyBuildRunning()) throw httpErr(409, 'Wait for the running build to finish.');
-        return send(res, 200, await releaseToPlayers(STORES[store], slug));
+        return send(res, 200, await releaseToPlayers(STORES[store], slug, ({ kind, tile }) => getOrBakeWorldTile(db, kind, tile, PLACES_DIR)));
       }
       if (change === 'undo') return send(res, 200, await undoRelease(STORES[store], slug));
       if (change === 'withdraw') return send(res, 200, await withdraw(STORES[store], slug));
