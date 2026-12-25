@@ -79,7 +79,6 @@ is not built yet is greyed out with "Later" in the UI:
       world's street tiles on the map's own ground only. The streamed ground's meshes change as it sharpens, so
       streets on it must be laid again each time.
 - [ ] **Airport details Phase 3:**
-      - [ ] 3D taxiway designation signs (`A`, `N1`) & hold-short bars from `FLWA` `ref` labels.
       - [ ] Ramp/gate spawn selection from `FLWA` `gates[]`.
       - [ ] Cockpit radio/VOR integration using the published `airportMeta.frequencies` and
         `airportMeta.navaids`.
