@@ -915,7 +915,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   }
   if (req.method === 'GET' && p === '/places/index.json' && !q.has('drafts')) {
     // The dev stand-in for the online index: only published (or bundled) places, so the game downloads
-    // them as it will from the CDN. The game's 3D preview asks with ?drafts to see every build.
+    // them as it will from the CDN. The game's dev and preview builds ask with ?drafts to see every build.
     const built = await loadBuiltPlaces();
     const index = JSON.parse(await fsp.readFile(path.join(PLACES_DIR, 'index.json'), 'utf8').catch(() => '{"places":[]}')) as { places?: { slug: string }[] };
     index.places = (index.places ?? []).filter((e) => isListed(e.slug, built.find((b) => b.slug === e.slug)));

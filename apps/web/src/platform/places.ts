@@ -158,8 +158,8 @@ export function loadBundledPlaceIndex(): Promise<ResolvedPlaceEntry[]> {
  */
 export async function loadPlaceCatalog(): Promise<ResolvedPlaceEntry[]> {
   const bundledP = loadBundledPlaceIndex();
-  // The dev 3D preview (?preview=) also sees builds not published yet: geodata lists them with ?drafts.
-  const drafts = import.meta.env.DEV && new URLSearchParams(location.search).has('preview');
+  // Dev and preview builds also see places not published yet: geodata lists them with ?drafts.
+  const drafts = import.meta.env.DEV || import.meta.env.MODE === 'preview';
   const remoteP = PLACES_BASE_URL
     ? fetchPlaceIndex(resolveUrlPath(PLACES_BASE_URL, drafts ? 'index.json?drafts' : 'index.json'), 'remote')
     : Promise.resolve<ResolvedPlaceEntry[]>([]);
