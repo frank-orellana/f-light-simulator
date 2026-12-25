@@ -108,7 +108,8 @@ tight policy and no Node in the page; no secrets in the repository (secret scann
 protection are on). Tried: someone who signs up with another person's email and a password loses
 the password and the session once the owner signs in with a code (Better Auth does it). Left:
 
-- [ ] The game's dev server is open to the network (`vite --host`) and passes `/api` to the local
+- [ ] The game's dev server is open to the network (`vite --host`), with no device guard (the
+      controllers app and the track builder have one), and passes `/api` to the local
       server, which runs in dev mode (`DEV_WRITES`) for any local or private address. So anyone
       on the same Wi-Fi can read and change the controller database through port 5173, and what
       `pnpm controllers:export` then ships. Fix: in `apps/web/vite.config.ts`, let only this PC or
@@ -125,7 +126,6 @@ the password and the session once the owner signs in with a code (Better Auth do
 - [ ] Steam tickets (when the Steam build signs in): send an identity with each ticket
       (`AuthenticateUserTicket`'s `identity`, as Valve advises) and require it on the server, so a
       ticket made for another service cannot sign in here.
-- [ ] Frank, in GitHub's settings: Dependabot security updates are off (alerts are the 2026-12-20 check's item, above).
 - [ ] *(small)* The hosted game sends no `Strict-Transport-Security` or `Permissions-Policy`:
       HSTS can be set on the Cloudflare zone; the policy can turn off what the game never uses.
 
