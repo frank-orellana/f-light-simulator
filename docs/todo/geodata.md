@@ -173,7 +173,8 @@ is not built yet is greyed out with "Later" in the UI:
       public domain (some 15 MB for all of downtown and its surroundings).
 - [ ] Boston: compare walls with photos (Frank offered his own) and correct the best-known buildings by hand
       (`KNOWN` in `bostonModels.ts`; so far the Custom House, which the records have as "Brick/Stone").
-- [ ] The terminals and towers of the other main airports, from a scan as Logan's.
+- [ ] The other main airports with their cities, in the order of [AIRPORTS.md](../AIRPORTS.md) (20, by data, surroundings and
+      importance; asked by Frank 2026-12-25). First Washington National (KDCA), then Zurich.
 - [ ] New York: the city's 3-D Building Model (CityGML, 2014, some 100 landmarks with real roofs). Its terms for a
       commercial game are not clear: ask Gis-support@oti.nyc.gov first.
 - [ ] Chicago: no open 3D model found. Outlines, with roofs from the public lidar (Cook County 2022, 20 points a m²) by
