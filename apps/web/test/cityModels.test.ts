@@ -9,7 +9,7 @@ import { Scene } from '@babylonjs/core/scene.js';
 import { createBuildQueue } from '../src/render/buildQueue.ts';
 import { emptyCover, type CityBuilding } from '@f-light/core/cityModels';
 
-registerHooks({ resolve: (id, context, next) => next(/^@babylonjs\/.*(?<!\.js)$/.test(id) ? `${id}.js` : /^\.\/(facades|houses)$/.test(id) ? `${id}.ts` : id, context) });
+registerHooks({ resolve: (id, context, next) => next(/^@babylonjs\/.*(?<!\.js)$/.test(id) ? `${id}.js` : /^\.\/(awayWalls|facades|haze|houses)$/.test(id) ? `${id}.ts` : id, context) });
 const { cityMeshes } = await import('../src/render/cityModels.ts');
 const { WALL_UNIT } = await import('../src/render/facades.ts');
 
@@ -37,7 +37,7 @@ test('a part of a tile stands where its buildings are, on the ground there', () 
   assert.deepEqual([Math.min(...xs), Math.max(...xs)].map(Math.round), [1175, 1185]);
   assert.deepEqual([Math.min(...ys), Math.max(...ys)], [5.5, 19]); // the foundation, under the ground at 7
   assert.deepEqual([Math.min(...zs), Math.max(...zs)].map(Math.round), [2176, 2184]);
-  assert.equal(mesh.getTotalIndices(), 12);
+  assert.equal(mesh.subMeshes[0].indexCount, 12);
   assert.equal(at.length / 3, 8); // corners shared inside a face
 });
 
@@ -75,14 +75,14 @@ test('beyond its reach only what is large, all of a tile in one', () => {
   const other = cityMeshes({ cover: emptyCover(), buildings: [building, tall] }, rect, 'sky', scene, new StandardMaterial('m', scene), 1.5, () => 7, -6, builds, (m) => built.push(m));
   other.show(9000, 2200, reach);
   runAll();
-  assert.deepEqual(built.slice(from).map((m) => [m.name, m.getTotalIndices()]), [['worldCitySky@sky', 6]]);
+  assert.deepEqual(built.slice(from).map((m) => [m.name, m.subMeshes[0].indexCount]), [['worldCitySky@sky', 6]]);
   other.show(4000, 2200, reach);
   runAll();
   assert.deepEqual(built.slice(from).filter((m) => m.isEnabled()).map((m) => m.name), ['worldCityFar@sky/0']);
   // Another graphics preset asks for others: built again, those of before gone.
   other.show(9000, 2200, { ...reach, long: 5 });
   runAll();
-  assert.deepEqual(built.slice(from).filter((m) => !m.isDisposed() && m.isEnabled()).map((m) => [m.name, m.getTotalIndices()]), [['worldCitySky@sky', 12]]);
+  assert.deepEqual(built.slice(from).filter((m) => !m.isDisposed() && m.isEnabled()).map((m) => [m.name, m.subMeshes[0].indexCount]), [['worldCitySky@sky', 12]]);
   other.dispose();
 });
 

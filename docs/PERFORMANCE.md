@@ -622,8 +622,14 @@ GPU (kPad about 42 ms, Blackview about 98), Medium, downtown:
   went from 127 to 65 active meshes.
 - **Nearest first** (opaque meshes by distance) saved the kPad 1 to 3 ms and cost the Blackview 16: left out.
 - Sharing more corners between the far shapes' triangles would save only 8% of them, even with 8 degrees
-  and half a metre of tolerance. Leaving out walls that face away, by sorting each mesh's by direction, would save 17%
-  of the city's corners with the same picture: not built yet.
+  and half a metre of tolerance.
+- **Walls that face away** are left out before the GPU sees their corners (`render/awayWalls.ts`): a mesh's
+  upright walls lie in its indices by the way they face, so what can be seen is one run of them, still one draw.
+  About 17% of the city's corners less; 332 k -> 303 k triangles downtown on Medium, 501 k -> 446 k on High.
+- All of it together, Medium, downtown / flight, frames a second: Blackview 23.9 / 21.9 -> 26.8 / 24.7 (a frame's
+  `work` 98 / 91 -> 79 / 72 ms). kPad not measured yet with all of it; with the shadow and the haze alone 33.7 / 33.3 -> 35.4 / 32.8.
+- The HP Pavilion in Edge holds 59-60 on Medium and High, before and after: the walls of 24 December had mended it (24-29 then).
+- The Satellite freezes for up to 1.5 s now and then with the game's script idle, in the version before too: repeat its runs.
 - City tiles version 3 (raised roads with an underside) cost no frame rate on either.
 
 ### Boston's own 3D model (24 December 2026)
