@@ -36,6 +36,63 @@ export const isDrawnLate = (mesh: AbstractMesh) => late.has(mesh);
 
 /** What a camera sees of a host's meshes, the nearest first. */
 interface Seen { meshes: Mesh[]; away: number[]; length: number }
+const noted = (seen: Seen, mesh: Mesh, far: number) => {
+  const { meshes, away } = seen;
+  let i = seen.length++;
+  for (; i > 0 && away[i - 1] > far; i--) { meshes[i] = meshes[i - 1]; away[i] = away[i - 1]; }
+  meshes[i] = mesh;
+  away[i] = far;
+};
+
+/**
+ * A batch's meshes, with the box around each side by side: a camera is held against all of them each
+ * frame, over a city a thousand, and one by one, for each host anew, that was a sixth of a phone's script.
+ */
+class Members {
+  readonly hooks = new Map<Mesh, Hooks>();
+  private readonly list: Mesh[] = [];
+  private readonly places = new Map<Mesh, number>();
+  /** Of each: its middle, and how far it reaches from there along x, y and z. */
+  private boxes = new Float64Array(6 * 64);
+
+  set(mesh: Mesh, hooks: Hooks) {
+    this.hooks.set(mesh, hooks);
+    let i = this.places.get(mesh);
+    if (i === undefined) {
+      this.places.set(mesh, i = this.list.length);
+      this.list.push(mesh);
+      if (6 * this.list.length > this.boxes.length) { const more = new Float64Array(2 * this.boxes.length); more.set(this.boxes); this.boxes = more; }
+    }
+    const { centerWorld: c, extendSizeWorld: e } = mesh.getBoundingInfo().boundingBox;
+    this.boxes.set([c.x, c.y, c.z, e.x, e.y, e.z], 6 * i);
+  }
+
+  delete(mesh: Mesh) {
+    this.hooks.delete(mesh);
+    const i = this.places.get(mesh);
+    if (i === undefined) return;
+    this.places.delete(mesh);
+    const last = this.list.pop()!, { length } = this.list;
+    if (last === mesh) return;
+    this.list[i] = last; // in its place
+    this.places.set(last, i);
+    this.boxes.copyWithin(6 * i, 6 * length, 6 * length + 6);
+  }
+
+  /** Has `each` told of those shown that these planes have in them, and how far they are from the eye, squared. */
+  look(planes: readonly Plane[], eye: { x: number; y: number; z: number } | undefined, each: (mesh: Mesh, far: number) => void) {
+    const { list, boxes: b } = this;
+    next: for (let i = 0, o = 0; i < list.length; i++, o += 6) {
+      const x = b[o], y = b[o + 1], z = b[o + 2];
+      for (let p = 0; p < planes.length; p++) {
+        const { normal: n, d } = planes[p];
+        if (n.x * x + n.y * y + n.z * z + d < -(Math.abs(n.x) * b[o + 3] + Math.abs(n.y) * b[o + 4] + Math.abs(n.z) * b[o + 5])) continue next;
+      }
+      const mesh = list[i];
+      if (mesh.isEnabled(false) && mesh.isVisible) each(mesh, eye ? (x - eye.x) ** 2 + (y - eye.y) ** 2 + (z - eye.z) ** 2 : 0);
+    }
+  }
+}
 
 /** What to draw of the buffers some of them share; mesh: any of those. */
 interface Runs { mesh: Mesh; starts: Int32Array; counts: Int32Array; length: number }
@@ -46,11 +103,15 @@ class Host extends Mesh {
   private effect: Effect | null = null;
   private readonly runs = new Map<Geometry, Runs>();
   private multi: WEBGL_multi_draw | null | undefined;
-  private readonly all: ReadonlyMap<Mesh, Hooks>;
-  /** Which of them it draws now. */
+  private readonly all: Members;
+  /** The one that draws the rest of them, if any. */
+  other: Host | undefined;
+  /** Whether what it is to draw for the camera has been picked by the other, and not asked for yet. */
+  private picked: Camera | null | undefined;
+  /** Which of them it draws now, the other the rest. */
   takes: (mesh: Mesh, planes: readonly Plane[]) => boolean = () => true;
 
-  constructor(name: string, scene: Scene, like: Mesh, all: ReadonlyMap<Mesh, Hooks>, receiveShadows: boolean) {
+  constructor(name: string, scene: Scene, like: Mesh, all: Members, receiveShadows: boolean) {
     super(name, scene);
     this.all = all;
     like.geometry!.applyToMesh(this); // for its kinds of data only: what the shader is made for
@@ -66,22 +127,29 @@ class Host extends Mesh {
 
   /** Asked by whatever is about to draw for a camera: here it picks the meshes. */
   override isInFrustum(planes: Plane[]): boolean {
-    const camera = this.getScene().activeCamera, eye = camera?.globalPosition;
+    const camera = this.getScene().activeCamera, seen = this.seenBy(camera), { other } = this;
+    if (this.picked === camera) this.picked = undefined;
+    else {
+      seen.length = 0;
+      const rest = other?.seenBy(camera);
+      if (rest) rest.length = 0;
+      this.all.look(planes, camera?.globalPosition, (mesh, far) => {
+        if (this.takes(mesh, planes)) noted(seen, mesh, far);
+        else if (rest) noted(rest, mesh, far);
+      });
+      seen.meshes.length = seen.away.length = seen.length; // none kept that are gone
+      if (rest) {
+        rest.meshes.length = rest.away.length = rest.length;
+        other!.picked = camera;
+      }
+    }
+    return seen.length > 0;
+  }
+
+  private seenBy(camera: Camera | null): Seen {
     let seen = this.seen.get(camera);
     if (!seen) this.seen.set(camera, seen = { meshes: [], away: [], length: 0 });
-    const { meshes, away } = seen;
-    let n = 0;
-    for (const mesh of this.all.keys()) {
-      if (!mesh.isEnabled(false) || !mesh.isVisible || !mesh.isInFrustum(planes) || !this.takes(mesh, planes)) continue;
-      const { centerWorld: c } = mesh.getBoundingInfo().boundingSphere;
-      const far = eye ? (c.x - eye.x) ** 2 + (c.y - eye.y) ** 2 + (c.z - eye.z) ** 2 : 0;
-      let i = n++;
-      for (; i > 0 && away[i - 1] > far; i--) { meshes[i] = meshes[i - 1]; away[i] = away[i - 1]; }
-      meshes[i] = mesh;
-      away[i] = far;
-    }
-    meshes.length = away.length = seen.length = n; // none kept that are gone
-    return n > 0;
+    return seen;
   }
 
   /** @internal Babylon's: before the material is bound. Each mesh binds its own data as it is drawn. */
@@ -96,7 +164,7 @@ class Host extends Mesh {
     if (!effect || !seen) return this;
     let drawn = 0;
     for (let i = 0; i < seen.length; i++) {
-      const mesh = seen.meshes[i], [sub] = mesh.subMeshes, hooks = this.all.get(mesh), { geometry } = mesh;
+      const mesh = seen.meshes[i], [sub] = mesh.subMeshes, hooks = this.all.hooks.get(mesh), { geometry } = mesh;
       run.start = sub.indexStart;
       run.count = sub.indexCount;
       if (camera) hooks?.pick?.(camera, run);
@@ -154,7 +222,7 @@ const run = { start: 0, count: 0 };
 export type Batch = ReturnType<typeof createBatch>;
 /** shadow: whether the aircraft's may fall on them; last: they are better drawn after the rest. */
 export function createBatch(name: string, scene: Scene, { shadow = true, last = false } = {}) {
-  const all = new Map<Mesh, Hooks>();
+  const all = new Members();
   let plain: Host | undefined, shaded: Host | undefined;
   /** Whether the shader without the aircraft's shadow is made: till then all are drawn with it. */
   let made = false, asked = -1;
@@ -171,13 +239,15 @@ export function createBatch(name: string, scene: Scene, { shadow = true, last = 
     shaded = new Host(`${name} shaded`, scene, like, all, true);
     if (last) late.add(shaded);
     shaded.takes = (m, planes) => !ready() || shadowNear(scene, m, planes);
-    plain.takes = (m, planes) => made && !shadowNear(scene, m, planes);
+    plain.takes = (m, planes) => !shaded!.takes(m, planes);
+    shaded.other = plain;
+    plain.other = shaded;
   };
   return {
     /** A mesh that stands still, its matrix frozen: with the same material and kinds of data as the others. Leaves as it is disposed of. */
     add(mesh: Mesh, hooks: Hooks = {}) {
       if (!plain) start(mesh);
-      if (!all.has(mesh)) mesh.onDisposeObservable.addOnce(() => { all.delete(mesh); });
+      if (!all.hooks.has(mesh)) mesh.onDisposeObservable.addOnce(() => { all.delete(mesh); });
       all.set(mesh, hooks);
       batched.add(mesh);
     },
