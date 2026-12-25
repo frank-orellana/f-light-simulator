@@ -9,7 +9,7 @@
 // Where a city's own model is open (core cityModels.ts, tiles/city), its buildings (cityModels.ts)
 // stand in place of the map's, a place's own buildings included: field.ts leaves those to this layer.
 import { CitySolids, standsAt } from '@f-light/core/citySolids';
-import { cityOf, CITY_MODELS_VERSION, decodeCityTile, isCityTile, type CityTile } from '@f-light/core/cityModels';
+import { cityOf, CITY_MODELS_VERSION, decodingCityTile, isCityTile, type CityTile } from '@f-light/core/cityModels';
 import { cityMeshes, type CityMeshes } from './cityModels';
 import { facadeOf, wallColour, wallLot } from './facades';
 import { Houses, houseMaterial } from './houses';
@@ -60,6 +60,8 @@ const CELLS: Record<SceneryDetail, { each: number; near: number; large: number }
   high: { each: 5, near: Infinity, large: 0 },
   ultra: { each: 5, near: Infinity, large: 0 },
 };
+/** So many buildings are worked out at a time (buildQueue.ts Job). */
+const STEP = 16;
 /** As tall as this (m), a building is a tower. */
 const TOWER = 35;
 
@@ -218,14 +220,22 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
 
     const name = tileName(entry.tile);
     const mine = entry.cells = cells.map((): Cell | undefined => undefined);
-    const buildCell = (i: number) => {
+    const buildAll = function* (list: readonly Planned[], houses: Houses) {
+      for (let i = 0; i < list.length; i++) {
+        if (i % STEP === STEP - 1) yield;
+        if (entry.cells !== mine) return; // built anew or dropped meanwhile
+        build(list[i], houses);
+      }
+    };
+    const buildCell = function* (i: number) {
       const plan = cells[i], houses = new Houses(cx, cz);
-      for (const p of plan.towers) build(p, houses);
+      yield* buildAll(plan.towers, houses);
       const towers = houses.count;
-      for (const p of plan.large) build(p, houses);
+      yield* buildAll(plan.large, houses);
       const upToLarge = houses.count;
-      for (const p of plan.small) build(p, houses);
-      if (!houses.count) return;
+      yield* buildAll(plan.small, houses);
+      yield;
+      if (!houses.count || entry.cells !== mine) return;
       const mesh = houses.mesh(`worldBldg@${name}/${i}`, scene, material, pool);
       still(mesh);
       const { centerWorld: { x, z }, extendSizeWorld: half } = mesh.getBoundingInfo().boundingBox;
@@ -234,9 +244,9 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
     // One a job: a dense tile in one held a phone's frame for a quarter of a second.
     let left = cells.length;
     cells.forEach((plan, i) => {
-      const job = () => {
-        if (entry.cells !== mine) return; // built anew or dropped meanwhile
-        buildCell(i);
+      const job = function* () {
+        yield* buildCell(i);
+        if (entry.cells !== mine) return;
         if (!--left) version++;
         show(entry, enabled);
       };
@@ -302,8 +312,9 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
     loaded.set(name, entry);
     const city = cityOf(tile) ? fetchTileFile('city', name, CITY_MODELS_VERSION).catch(() => undefined) : undefined;
     void Promise.all([fetchTileFile('buildings', name, WORLD_BUILDINGS_VERSION), city])
-      .then(([buf, cityBuf]) => {
-        if (map !== forMap || loaded.get(name) !== entry) return;
+      .then(([buf, cityBuf]) => builds.add({}, function* () {
+        const isGone = () => map !== forMap || loaded.get(name) !== entry;
+        if (isGone()) return;
         if (!buf && !cityBuf && !ownIn(tile).length) {
           entry.status = 'missing';
           return;
@@ -312,15 +323,18 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
           entry.buildings = buf ? decodeWorldBuildings(buf) : [];
           // One of another version (a places server not started again since) leaves the map's own.
           if (cityBuf && isCityTile(new Uint8Array(cityBuf))) {
-            entry.city = decodeCityTile(cityBuf);
-            if (forMap.world) (forMap.world.city ??= new CitySolids()).add(name, entry.city, tileRect(forMap.origin!, tile));
+            const city = yield* decodingCityTile(cityBuf);
+            if (isGone()) return;
+            if (forMap.world) yield* (forMap.world.city ??= new CitySolids()).adding(name, city, tileRect(forMap.origin!, tile));
+            if (isGone()) return;
+            entry.city = city;
           }
           entry.status = 'ready';
           if (nearBy.has(name)) queueBuild(entry);
         } catch {
           entry.status = 'missing';
         }
-      })
+      }))
       .catch(() => {
         if (loaded.get(name) === entry) entry.status = 'missing';
       });

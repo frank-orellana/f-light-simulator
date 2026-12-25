@@ -150,6 +150,12 @@ export const isCityTile = (bytes: Uint8Array): boolean => {
 
 /** The faces' corners stay in the buffer: a tile has a hundred thousand of them. */
 export function decodeCityTile(buffer: ArrayBuffer | Uint8Array): CityTile {
+  const steps = decodingCityTile(buffer);
+  for (;;) { const { done, value } = steps.next(); if (done) return value; }
+}
+
+/** The same some buildings at a time: a dense tile in one holds a phone's frame. */
+export function* decodingCityTile(buffer: ArrayBuffer | Uint8Array): Generator<void, CityTile> {
   const given = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
   const bytes = given.byteOffset % 2 ? given.slice() : given;
   if (!isCityTile(bytes)) throw new Error('FLCM: not a city tile of this version');
@@ -164,6 +170,7 @@ export function decodeCityTile(buffer: ArrayBuffer | Uint8Array): CityTile {
   at += COVER_BYTES;
   const buildings: CityBuilding[] = [];
   for (let n = 0; n < count; n++) {
+    if (n % 32 === 31) yield;
     const u = u16() / 65535, v = u16() / 65535, tall = u16() / 10, facade = FACADES[u8()] ?? 'plain', sea = u8() === 1;
     const wall = [u8(), u8(), u8()] as const, roof = [u8(), u8(), u8()] as const;
     const corners = u16(), faceCount = u16(), large = u16(), own = u16();

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { TerrainChunk } from '@f-light/core/terrain';
-import { Footing } from '../src/render/buildQueue.ts';
+import { createBuildQueue, Footing } from '../src/render/buildQueue.ts';
 
 const chunk = (): TerrainChunk => ({ size: 2, heights: new Float32Array(4) });
 
@@ -14,4 +14,32 @@ test('what stands on a tile is built again only where the ground has moved, and 
   assert.equal(footing.isLeft(finer, () => 9, 0.1, 3600), true);
   assert.equal(footing.isLeft(finer, () => 5.05, 0.1, 3700), false);
   assert.equal(footing.isLeft(finer, () => 9, 0.1, 9000), false, 'found where it was: known from now on');
+});
+
+/** Work of a few ms: longer than a frame's share. */
+const work = () => { const end = performance.now() + 3; while (performance.now() < end); };
+
+test('a long job goes on over the frames, ground first, one at a time; asked for again only once it is done', () => {
+  const queue = createBuildQueue(), seen: string[] = [], tile = {}, other = {};
+  const long = (name: string) => function* () { for (let i = 1; i < 3; i++) { work(); seen.push(`${name}${i}`); yield; } seen.push(`${name} done`); };
+  queue.add(tile, long('tile'));
+  queue.run();
+  assert.deepEqual(seen, ['tile1']);
+  queue.add(tile, long('again'));
+  queue.add(other, () => { seen.push('other'); });
+  queue.addGround(other, () => { seen.push('ground'); });
+  for (let i = 0; i < 9; i++) queue.run();
+  assert.deepEqual(seen, ['tile1', 'tile2', 'tile done', 'ground', 'other']);
+  queue.add(tile, () => { seen.push('again'); });
+  queue.run();
+  assert.equal(seen.at(-1), 'again');
+});
+
+test('a job that fails is not tried for ever, nor does it hold up the others', () => {
+  const queue = createBuildQueue(), seen: string[] = [];
+  queue.add({}, function* () { yield; throw new Error('broken'); });
+  queue.add({}, () => { seen.push('next'); });
+  assert.throws(() => { for (let i = 0; i < 3; i++) queue.run(); }, /broken/);
+  queue.run();
+  assert.deepEqual(seen, ['next']);
 });

@@ -3,32 +3,49 @@
 // held a frame for 100 ms and more, seen as a stutter every few seconds of flying.
 import type { TerrainChunk } from '@f-light/core/terrain';
 
-/** ms a frame: no further job starts after it, so a frame may take this long and one job more. */
+/** ms a frame: no further job or step of one starts after it, so a frame may take this long and one step more. */
 const BUDGET = 2;
+
+/**
+ * What builds something. A long one is a generator: it yields every ms or so, and goes on in the same frame
+ * or the next. The game goes on meanwhile: after a yield, look whether what is being built is still wanted,
+ * and put it in the scene at the end, whole.
+ */
+export type Job = () => void | Generator<void, void>;
 
 let waiting = 0;
 /** How many jobs wait for a frame: with some, the scenery is not whole yet (dev/bench.ts). */
 export const buildsWaiting = () => waiting;
 
 export function createBuildQueue() {
-  const jobs = new Map<object, () => void>(), ground = new Map<object, () => void>();
+  const jobs = new Map<object, Job>(), ground = new Map<object, Job>();
+  /** The one begun and not done yet: no other starts before it ends. */
+  let begun: { key: object; steps: Generator<void, void> } | undefined;
+  const add = (list: Map<object, Job>, key: object, job: Job) => { if (!list.has(key) && begun?.key !== key) list.set(key, job); };
   return {
-    /** Runs the job in a coming frame; one per key (its tile) waits at a time. */
-    add(key: object, job: () => void) { if (!jobs.has(key)) jobs.set(key, job); },
+    /** Runs the job in a coming frame; one per key (its tile) waits, or is under way, at a time. */
+    add(key: object, job: Job) { add(jobs, key, job); },
     /** The same, before all of those: ground, which the rest stands on. */
-    addGround(key: object, job: () => void) { if (!ground.has(key)) ground.set(key, job); },
+    addGround(key: object, job: Job) { add(ground, key, job); },
     /** Each frame. */
     run() {
-      if (!jobs.size && !ground.size) return;
+      if (!jobs.size && !ground.size && !begun) return;
       const until = performance.now() + BUDGET;
-      for (const list of [ground, jobs]) {
-        for (const [key, job] of list) {
+      do {
+        if (begun) {
+          const { steps } = begun;
+          let done: boolean | undefined = true; // also when it throws: not tried for ever
+          try { ({ done } = steps.next()); } finally { if (done) begun = undefined; }
+        } else {
+          const list = ground.size ? ground : jobs, [next] = list;
+          if (!next) break;
+          const [key, job] = next;
           list.delete(key);
-          job();
-          waiting = jobs.size + ground.size;
-          if (performance.now() >= until) return;
+          const steps = job();
+          if (steps) begun = { key, steps };
         }
-      }
+      } while (performance.now() < until);
+      waiting = jobs.size + ground.size + (begun ? 1 : 0);
     },
   };
 }

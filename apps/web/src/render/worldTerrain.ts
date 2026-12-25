@@ -118,7 +118,7 @@ interface ImageryEntry {
 }
 
 /** A tile's ground as a mesh placed at its centre; triangles inside skip (the map's own terrain) left out. */
-function tileMesh(scene: Scene, material: StandardMaterial, map: FieldMap, tile: TileKey, chunk: TerrainChunk, skip: number) {
+function* tileMesh(scene: Scene, material: StandardMaterial, map: FieldMap, tile: TileKey, chunk: TerrainChunk, skip: number) {
   const r = tileRect(map.origin!, tile), base = map.origin!.elevation;
   const cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2;
   const { size, heights } = chunk, max = size - 1;
@@ -158,8 +158,11 @@ function tileMesh(scene: Scene, material: StandardMaterial, map: FieldMap, tile:
       }
     }
   }
-  const rtin = rtinFor(size), far = (r.x1 - r.x0) * FAR_ERROR;
-  const fine = rtin.mesh(rtin.errors(meshHeights, FLAT + 0.01), FLAT + 0.01);
+  yield;
+  const rtin = rtinFor(size), far = (r.x1 - r.x0) * FAR_ERROR, errors = rtin.errors(meshHeights, FLAT + 0.01);
+  yield;
+  const fine = rtin.mesh(errors, FLAT + 0.01);
+  yield;
   // Not beside the map's own terrain: larger triangles reach farther in under it, and showed through.
   const beside = r.x0 <= skip && r.x1 >= -skip && r.z0 <= skip && r.z1 >= -skip && skip > 0;
   const coarse = beside ? undefined : rtin.mesh(rtin.errors(meshHeights, far), far);
@@ -185,13 +188,14 @@ function tileMesh(scene: Scene, material: StandardMaterial, map: FieldMap, tile:
     colors.push(c.r, c.g, c.b, 1);
     return made[key] = positions.length / 3 - 1;
   };
-  const addTriangles = ({ vertices, triangles }: GridMesh) => {
+  const addTriangles = function* ({ vertices, triangles }: GridMesh) {
     const col = (i: number) => vertices[2 * i], row = (i: number) => vertices[2 * i + 1];
     const inside = (i: number) => Math.abs(r.x0 + col(i) * dx) < skip && Math.abs(r.z0 + row(i) * dz) < skip;
     const onBorder = (p: number, q: number) => (col(p) === col(q) && (col(p) === 0 || col(p) === max))
       || (row(p) === row(q) && (row(p) === 0 || row(p) === max));
     const at = (i: number, low = false) => corner(col(i), row(i), low);
     for (let t = 0; t < triangles.length; t += 3) {
+      if (t % 3000 === 0) yield;
       const a = triangles[t];
       let b = triangles[t + 1], c = triangles[t + 2];
       if (inside(a) && inside(b) && inside(c)) continue;
@@ -205,9 +209,10 @@ function tileMesh(scene: Scene, material: StandardMaterial, map: FieldMap, tile:
     }
   };
   // The far one first: its corners then lie together at the start.
-  if (coarse) addTriangles(coarse);
+  if (coarse) yield* addTriangles(coarse);
   const farCount = indices.length;
-  addTriangles(fine);
+  yield* addTriangles(fine);
+  yield;
   const mesh = new Mesh(`world ${tileName(tile)}`, scene);
   const data = new VertexData();
   data.positions = positions;
@@ -505,20 +510,31 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
 
   /** Synthesizes or upgrades a missing z9 terrain tile from its finest loaded coarse ancestor (z6 or z3). */
   function applyCoarseTerrain(entry: Loaded) {
-    if (!map || entry.status !== 'missing' || entry.tile.z !== WORLD_TILES.minZoom) return;
+    if (coarseFor(entry)) builds.addGround(entry, () => buildCoarse(entry));
+  }
+
+  /** The finest coarse tile there is for an entry without its own, if finer than what it shows. */
+  function coarseFor(entry: Loaded) {
+    if (!map || loaded.get(tileName(entry.tile)) !== entry || entry.status !== 'missing' || entry.tile.z !== WORLD_TILES.minZoom) return;
     let best: CoarseTerrainEntry | undefined;
     for (const cz of COARSE_ZOOMS) {
       const c = coarseTerrain.get(tileName(ancestorTile(entry.tile, cz)));
       if (c?.status === 'ok' && c.chunk) { best = c; break; }
     }
-    if (!best?.chunk || (entry.coarseZoom && entry.coarseZoom >= best.tile.z)) return;
+    return best?.chunk && !(entry.coarseZoom && entry.coarseZoom >= best.tile.z) ? { tile: best.tile, chunk: best.chunk } : undefined;
+  }
+
+  function* buildCoarse(entry: Loaded) {
+    const best = coarseFor(entry), forMap = map;
+    if (!best || !forMap) return;
+    const rawChunk = sampleSubChunk(best.tile, best.chunk, entry.tile, 6);
+    const built = yield* tileMesh(scene, material, forMap, entry.tile, rawChunk, skip);
+    if (map !== forMap || loaded.get(tileName(entry.tile)) !== entry) { built.mesh.dispose(); return; } // moved on meanwhile
     const wasVisible = entry.mesh?.isEnabled(false) ?? false;
     if (entry.mesh) {
       show(entry, false);
       entry.mesh.dispose();
     }
-    const rawChunk = sampleSubChunk(best.tile, best.chunk, entry.tile, 6);
-    const built = tileMesh(scene, material, map, entry.tile, rawChunk, skip);
     entry.chunk = built.chunk;
     entry.mesh = built.mesh;
     entry.pick = built.pick;
@@ -528,6 +544,7 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
     applyImagery(entry);
     if (wasVisible) show(entry, true);
     wait = 0;
+    applyCoarseTerrain(entry); // a finer one may have come meanwhile
   }
 
   function loadCoarseTerrain(anc: TileKey) {
@@ -562,9 +579,11 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
       : Promise.resolve().then(() => sampleSubChunk(ancestor, parentChunk!, tile, TILE_K - (tile.z - MAX_TERRAIN_ZOOM)));
     chunk
       .then((rawChunk) => {
-        builds.addGround(entry, () => {
-          if (map !== forMap || loaded.get(name) !== entry) return; // moved on meanwhile
-          const built = tileMesh(scene, material, forMap, tile, rawChunk, skip);
+        const isGone = () => map !== forMap || loaded.get(name) !== entry; // moved on meanwhile
+        builds.addGround(entry, function* () {
+          if (isGone()) return;
+          const built = yield* tileMesh(scene, material, forMap, tile, rawChunk, skip);
+          if (isGone()) { built.mesh.dispose(); return; }
           entry.chunk = built.chunk;
           entry.mesh = built.mesh;
           entry.pick = built.pick;

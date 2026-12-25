@@ -26,6 +26,8 @@ import { createWorldImpostorTemplate, createWorldTreeCasters, KINDS, loadTreeImp
 const EVERY = 0.5;
 /** Maximum cached z14 tree tiles before least-recently-used tiles are evicted. */
 const KEEP = 64;
+/** So many trees are worked out at a time (buildQueue.ts Job). */
+const STEP = 100;
 /** No trees this near paving: past a runway's ends, beside it, round the rest (m). */
 const CLEAR: Clearance = { ends: 60, sides: 25, other: 12 };
 
@@ -144,10 +146,10 @@ export function createWorldTrees(scene: Scene, builds: BuildQueue) {
     entry.builtSurfaceRev = undefined;
   }
 
-  function buildTileMesh(entry: TileEntry) {
+  function* buildTileMesh(entry: TileEntry) {
     if (!map?.origin || !template || !entry.trees) return;
     if (!groundUnder(map, terrainSkip, entry.tile)) return;
-    clearMesh(entry);
+    const like = template, forScenery = scenery, forSkip = treeSkip, surface = map.world?.surfaceRevision(tileName(entry.tile)) ?? 0;
 
     const { share } = PRESET[scenery];
     const r = tileRect(map.origin, entry.tile);
@@ -162,12 +164,16 @@ export function createWorldTrees(scene: Scene, builds: BuildQueue) {
     const forMap = map, footing = new Footing(map.world?.chunksIn(r) ?? [], (x, z) => heightAt(forMap, x, z));
 
     for (let i = 0; i < entry.trees.length; i++) {
+      if (i % STEP === STEP - 1) {
+        yield;
+        if (map !== forMap || template !== like || scenery !== forScenery || loaded.get(tileName(entry.tile)) !== entry) return; // built anew, or gone
+      }
       if (share < 1 && !treeShown(i, share)) continue;
       const t = entry.trees[i];
       const x = r.x0 + t.u * width;
       const z = r.z0 + t.v * depth;
       // Skip trees inside the POI's own dense trees.bin square or on runways/taxiways/aprons.
-      if (treeSkip && x > treeSkip.x0 && x < treeSkip.x1 && z > treeSkip.z0 && z < treeSkip.z1) continue;
+      if (forSkip && x > forSkip.x0 && x < forSkip.x1 && z > forSkip.z0 && z < forSkip.z1) continue;
       if (paving.length && onPaving(paving, x, z, CLEAR)) continue;
       if (map.world?.surfaceAt(x, z, 6)) continue;
 
@@ -198,10 +204,11 @@ export function createWorldTrees(scene: Scene, builds: BuildQueue) {
       autumn.push(aut[0], aut[1], aut[2], k);
     }
 
+    clearMesh(entry);
     entry.builtScenery = scenery;
-    entry.builtSkip = treeSkip;
+    entry.builtSkip = forSkip;
     entry.footing = footing;
-    entry.builtSurfaceRev = map.world?.surfaceRevision(tileName(entry.tile)) ?? 0;
+    entry.builtSurfaceRev = surface;
     if (!matrices.length) return;
 
     const mesh = template.quad.clone(`worldTrees@${tileName(entry.tile)}`);
@@ -248,7 +255,7 @@ export function createWorldTrees(scene: Scene, builds: BuildQueue) {
     || !entry.footing || !!map && entry.footing.isLeft(map.world?.chunksIn(tileRect(map.origin!, entry.tile)) ?? [], (x, z) => heightAt(map!, x, z), MOVED));
 
   function queueBuild(entry: TileEntry) {
-    if (outdated(entry)) builds.add(entry, () => { if (loaded.get(tileName(entry.tile)) === entry && outdated(entry)) buildTileMesh(entry); });
+    if (outdated(entry)) builds.add(entry, function* () { if (loaded.get(tileName(entry.tile)) === entry && outdated(entry)) yield* buildTileMesh(entry); });
   }
 
   function load(tile: TileKey) {

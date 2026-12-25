@@ -31,16 +31,27 @@ const key = (ix: number, iz: number) => (ix + 32768) * 65536 + (iz + 32768);
 const cellOf = (v: number) => Math.floor(v / CELL);
 
 export class CitySolids {
-  private readonly tiles = new Map<string, Rect & { cover: Uint8Array; cells: number[] }>();
+  private readonly tiles = new Map<string, Rect & { cover: Uint8Array; cells: ReadonlySet<number> }>();
   private readonly cells = new Map<number, Cell>();
   private readonly stood = new Map<Structure, boolean>();
 
   get empty() { return this.tiles.size === 0; }
 
-  add(name: string, { cover, buildings }: CityTile, r: Rect) {
+  add(name: string, city: CityTile, r: Rect) {
+    for (const _ of this.adding(name, city, r)); // to the end
+  }
+
+  /** The same some buildings at a time; stops when the tile is removed meanwhile. */
+  *adding(name: string, { cover, buildings }: CityTile, r: Rect): Generator<void, void> {
     this.remove(name);
-    const own = new Set<number>();
+    const own = new Set<number>(), tile = { ...r, cover, cells: own };
+    this.tiles.set(name, tile);
+    let n = 0;
     for (const b of buildings) {
+      if (++n % 32 === 0) {
+        yield;
+        if (this.tiles.get(name) !== tile) return;
+      }
       const at: Placed = { b, x: r.x0 + b.u * (r.x1 - r.x0), z: r.z0 + b.v * (r.z1 - r.z0), tile: name };
       let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
       for (let i = 0; i < b.points.length; i += 3) {
@@ -61,7 +72,6 @@ export class CitySolids {
         }
       }
     }
-    this.tiles.set(name, { ...r, cover, cells: [...own] });
     this.stood.clear();
   }
 
