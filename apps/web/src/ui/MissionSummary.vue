@@ -11,7 +11,7 @@ const props = defineProps<{
 const emit = defineEmits<{ again: []; menu: [] }>();
 
 const again = ref<HTMLButtonElement>();
-onMounted(() => again.value?.focus());
+onMounted(() => again.value?.focus({ preventScroll: true })); // it would open scrolled down to the button
 const title = computed(() => t.missions[props.missionId as keyof typeof t.missions]?.name ?? props.missionId);
 const won = computed(() => props.snapshot.phase === 'complete');
 const reasonText = computed(() => (props.snapshot.reason ? t.mission.reasons[props.snapshot.reason] : ''));
@@ -42,7 +42,7 @@ const reasonText = computed(() => (props.snapshot.reason ? t.mission.reasons[pro
 <style scoped>
 .backdrop {
   position: fixed; inset: 0; z-index: 8; display: flex; align-items: center; justify-content: center;
-  padding: 16px; background: #000b; font: 15px/1.4 system-ui, sans-serif; color: #eef3f7;
+  padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); background: #000b; font: 15px/1.4 system-ui, sans-serif; color: #eef3f7;
 }
 .card {
   display: flex; flex-direction: column; gap: 12px; width: min(380px, 100%); max-height: 100%; overflow: auto;

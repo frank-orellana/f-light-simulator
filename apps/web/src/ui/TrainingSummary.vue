@@ -20,7 +20,7 @@ const emit = defineEmits<{
 
 const nextBtn = ref<HTMLButtonElement>();
 const replayBtn = ref<HTMLButtonElement>();
-onMounted(() => (hasNext.value ? nextBtn.value : replayBtn.value)?.focus());
+onMounted(() => (hasNext.value ? nextBtn.value : replayBtn.value)?.focus({ preventScroll: true })); // it would open scrolled down to the button
 
 const lessonName = computed(() =>
   t.tutorials[props.snapshot.tutorialId as keyof typeof t.tutorials]?.name ?? props.snapshot.tutorialId);

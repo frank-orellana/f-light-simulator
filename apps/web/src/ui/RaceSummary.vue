@@ -22,7 +22,7 @@ const props = defineProps<{
 const emit = defineEmits<{ again: []; menu: [] }>();
 
 const again = ref<HTMLButtonElement>();
-onMounted(() => again.value?.focus());
+onMounted(() => again.value?.focus({ preventScroll: true })); // it would open scrolled down to the button
 const showLaps = computed(() => props.laps.length > 1);
 /** One tip for first-time racers per results card, a different one each race. */
 const tip = nextTip(t.race.tips.length);
@@ -30,7 +30,7 @@ const tip = nextTip(t.race.tips.length);
 
 <template>
   <div class="backdrop" role="dialog" aria-modal="true" aria-labelledby="race-done">
-    <div class="card">
+    <div class="card" :class="{ wide: showLaps }">
       <header class="head">
         <p class="track">{{ track }}</p>
         <h2 id="race-done">{{ t.race.finished }}</h2>
@@ -52,7 +52,7 @@ const tip = nextTip(t.race.tips.length);
           </template>
         </p>
       </div>
-      <template v-if="showLaps">
+      <section v-if="showLaps" class="lap-list">
         <h3>{{ t.race.lapsTitle }}</h3>
         <ol class="laps">
           <li v-for="(lap, i) in laps" :key="i" :class="{ best: lap === best, void: lap.void }">
@@ -62,7 +62,7 @@ const tip = nextTip(t.race.tips.length);
             <b>{{ raceTime(lap.time) }}</b>
           </li>
         </ol>
-      </template>
+      </section>
       <p v-if="tip >= 0" class="tip"><b>{{ t.race.tipTitle }}:</b> {{ t.race.tips[tip] }}</p>
       <div class="buttons">
         <button ref="again" class="primary" @click="emit('again')">{{ t.race.again }}</button>
@@ -75,7 +75,7 @@ const tip = nextTip(t.race.tips.length);
 <style scoped>
 .backdrop {
   position: fixed; inset: 0; z-index: 8; display: flex; align-items: center; justify-content: center;
-  padding: 16px; background: #000b; font: 15px/1.4 system-ui, sans-serif; color: #eef3f7;
+  padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); background: #000b; font: 15px/1.4 system-ui, sans-serif; color: #eef3f7;
 }
 .card {
   display: flex; flex-direction: column; gap: 10px; width: min(400px, 100%); max-height: 100%; overflow: auto;
@@ -106,6 +106,8 @@ p { margin: 0; }
 }
 .pb-row b { color: #eef3f7; }
 .sep { opacity: 0.5; }
+h3 { flex: none; }
+.lap-list { display: flex; flex-direction: column; gap: 10px; }
 .laps { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
 .laps li { display: flex; gap: 8px; align-items: center; padding: 6px 10px; border-radius: 8px; background: #17222e; }
 .laps li b { margin-left: auto; }
@@ -121,5 +123,17 @@ button {
   border: 1px solid #2c3d4e; background: #17222e; border-radius: 10px;
 }
 button.primary { background: #ff8a3d; color: #1a0d02; border-color: #ff8a3d; }
+/* A phone held sideways: the time beside the laps, so it all shows at once; many laps scroll by themselves. */
+@media (max-height: 520px) and (min-width: 560px) {
+  .card { gap: 8px; padding: 14px 16px; }
+  .card.wide { display: grid; grid-template: auto auto minmax(0, 1fr) auto / 1fr 1fr; gap: 8px 16px; width: min(640px, 100%); }
+  .wide .lap-list { grid-area: 1 / 2 / 4 / 3; min-height: 0; gap: 6px; }
+  .wide .laps { min-height: 0; overflow: auto; }
+  .wide .buttons { grid-column: 1 / 3; margin-top: 0; }
+  .wide .tip { align-self: start; }
+  .total { font-size: 34px; }
+  .hero { padding: 10px 12px; }
+}
+@media (max-height: 380px) and (min-width: 560px) { .wide .tip { display: none; } }
 button:focus-visible { outline: 3px solid #6fd0ff; outline-offset: 2px; }
 </style>
