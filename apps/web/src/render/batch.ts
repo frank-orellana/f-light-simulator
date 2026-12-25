@@ -21,6 +21,8 @@ import { choosesItself, redraw, shadowNear } from './aircraftShade';
 const batched = new WeakSet<AbstractMesh>();
 /** Whether a batch draws it, so that no camera needs to look through it. */
 export const isBatched = (mesh: AbstractMesh) => batched.has(mesh);
+/** A batch of another kind draws it (treeBatch.ts). */
+export const setBatched = (mesh: AbstractMesh) => { batched.add(mesh); };
 
 /** What there is to a mesh of a batch besides its place. */
 export interface Hooks {

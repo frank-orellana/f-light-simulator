@@ -37,7 +37,7 @@ export function instances(mesh: Mesh, transforms: readonly Matrix[] | Float32Arr
  * A geometry of its own on the same buffers in the GPU, freed with the last that uses them.
  * With copies (Geometry.copy), a big forest's tiles took 110,000 buffers and crashed phones.
  */
-function shared(source: Geometry, name: string) {
+export function shared(source: Geometry, name: string) {
   const scene = source.getScene(), engine = scene.getEngine(), geometry = new Geometry(name, scene);
   for (const kind of source.getVerticesDataKinds()) {
     const from = source.getVertexBuffer(kind)!, data = from.getBuffer()!;

@@ -14,6 +14,7 @@ import type { Scene } from '@babylonjs/core/scene';
 import type { AirplaneLook } from '@f-light/core/aircraft';
 import type { FovView, VideoQuality } from '@f-light/core/settings';
 import { createCameraRig, type CameraRig } from './cameras';
+import { skipTiles } from './treeBatch';
 
 /**
  * Per quality: sharpness, the video's width as a fraction of the screen's physical pixels
@@ -61,6 +62,7 @@ export function createRadioScreen(
   // The onboard view, drawn into a texture.
   const video = new RenderTargetTexture('radioVideo', videoSize(0, 'low'), scene);
   video.activeCamera = rig.camera;
+  skipTiles(rig.camera, skip); // the trees', drawn in batches
   // The meshes its camera's layer mask allows, in its sight, but those skipped. A list of our
   // own, not renderListPredicate or renderList: Babylon watches that one, and filling it again
   // each frame marks every mesh of the scene to have its materials' lights worked out again

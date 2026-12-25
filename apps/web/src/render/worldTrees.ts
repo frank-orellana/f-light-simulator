@@ -7,6 +7,7 @@
 // On High and Ultra each tile also has a mesh per kind that only casts the scenery's shadows
 // (vegetation.ts createWorldTreeCasters, sceneryShade.ts), never drawn by a camera.
 import { instances } from './tiles';
+import { createTreeBatches } from './treeBatch';
 import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
@@ -91,6 +92,7 @@ export function createWorldTrees(scene: Scene, builds: BuildQueue) {
   let disposed = false;
 
   let impostors: TreeImpostors | undefined;
+  const batches = createTreeBatches(scene);
   let template: { quad: Mesh; material: StandardMaterial } | undefined;
   let templateScenery: SceneryDetail | undefined;
   let casterTemplates: ReturnType<typeof createWorldTreeCasters> | undefined;
@@ -110,6 +112,7 @@ export function createWorldTrees(scene: Scene, builds: BuildQueue) {
   }).catch((e: unknown) => { if (!disposed && !scene.isDisposed) reportMissing('far trees', e); });
 
   function disposeTemplate() {
+    batches.dispose();
     template?.quad.dispose(false, false);
     template?.material.dispose(false, false); // keep impostors textures alive across scenery changes
     template = undefined;
@@ -214,6 +217,7 @@ export function createWorldTrees(scene: Scene, builds: BuildQueue) {
     mesh.thinInstanceSetBuffer('tint', active, 4, false);
     mesh.freezeWorldMatrix();
     mesh.setEnabled(enabled);
+    batches.add(mesh, 'worldTrees');
 
     entry.mesh = mesh;
     entry.summer = sumArr;

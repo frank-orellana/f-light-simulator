@@ -37,6 +37,7 @@ import { disposeTrees, inSlices, loadTreeFile, loadTrees, plantTrees, type Plant
 import type { TreeBox } from './worldTrees';
 import { createMapObjects } from './mapObjects';
 import { buildRunwayOverlay } from './runwayOverlay';
+import { createTreeBatches } from './treeBatch';
 import { createBatch, isBatched, isDrawnLate } from './batch';
 import { createStreets } from './streets';
 
@@ -471,6 +472,7 @@ export function buildField(
   const removedMesh = scene.onMeshRemovedObservable.add(() => { stale = true; });
   scene.getActiveMeshCandidates = () => {
     if (stale) {
+      treeBatches.look();
       candidates.data = scene.meshes.filter((m) => !shadowOnly.has(m) && !isBatched(m) && (!(m instanceof Mesh && (reaches.has(m) || streets?.meshes.has(m))) || m.isEnabled(false)));
       const late = candidates.data.filter(isDrawnLate);
       if (late.length) candidates.data = [...candidates.data.filter((m) => !isDrawnLate(m)), ...late];
@@ -484,6 +486,7 @@ export function buildField(
     const camera = scene.activeCamera;
     return camera && !(camera.layerMask & DEFAULT_LAYERS) ? special : candidates;
   };
+  const treeBatches = createTreeBatches(scene), shapeOf = (tile: Mesh) => tile.name.slice(0, tile.name.indexOf('@')); // as tiles.ts calls them
   const isTree = new Set<AbstractMesh>(), isHouse = new Set<AbstractMesh>(builtStructures.houses);
   meshes.push(...builtStructures.all);
   const forests: { show(season: Season): void }[] = [];
@@ -506,6 +509,7 @@ export function buildField(
       mesh.freezeWorldMatrix();
       trees.push(mesh);
       isTree.add(mesh);
+      treeBatches.add(mesh, shapeOf(mesh));
       reaches.set(mesh, close!.reach);
     }
   }
@@ -598,7 +602,7 @@ export function buildField(
     toCast = planted.casters;
     version = ++versions;
     trees.push(...planted.meshes);
-    for (const mesh of planted.meshes) isTree.add(mesh);
+    for (const mesh of planted.meshes) { isTree.add(mesh); treeBatches.add(mesh, shapeOf(mesh)); }
     for (const mesh of planted.near) nearOnes.add(mesh);
     close = planted.closeUp;
     for (const [mesh, far] of planted.reach) reaches.set(mesh, far);
@@ -681,6 +685,7 @@ export function buildField(
       const materials = new Set([...meshes.map((m) => m.material), ...authored.materials]);
       for (const m of close?.materials ?? []) materials.add(m);
       ground.dispose();
+      treeBatches.dispose();
       for (const mesh of [...meshes, ...authored.meshes]) mesh.dispose();
       close?.dispose();
       streets?.dispose();
