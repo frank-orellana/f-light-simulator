@@ -28,7 +28,7 @@ import {
 import { seenRun } from './awayWalls';
 import { createBatch } from './batch';
 import { createPool } from './pool';
-import { sameGround, type BuildQueue } from './buildQueue';
+import { Footing, type BuildQueue } from './buildQueue';
 import { receiveShade } from './sceneryShade';
 import { fetchTileFile, groundUnder, onPaving, pavingOf, type Clearance } from './worldFiles';
 
@@ -82,6 +82,9 @@ const FLAT_ROOF_COL = [0.35, 0.36, 0.38];
 /** A part to be built: where it stands, and its building's number, ground covered and height (buildTileMeshes). */
 interface Planned { b: WorldBuilding; x: number; z: number; n: number; area: number; tall: number }
 
+/** Built again where the ground has moved more than this, m. */
+const MOVED = 0.05;
+
 interface TileEntry {
   tile: TileKey;
   status: 'loading' | 'ready' | 'missing';
@@ -90,7 +93,7 @@ interface TileEntry {
   cityMeshes?: CityMeshes;
   cells: (Cell | undefined)[];
   builtScenery?: SceneryDetail;
-  builtGround?: TerrainChunk[];
+  footing?: Footing;
   used: number;
 }
 
@@ -120,7 +123,7 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
     for (const c of entry.cells) c?.mesh.dispose(false, false); // keep shared material
     entry.cells = [];
     entry.builtScenery = undefined;
-    entry.builtGround = undefined;
+    entry.footing = undefined;
   }
 
   function clearCity(entry: TileEntry) {
@@ -194,9 +197,10 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
       into.push({ b, x, z, n, area, tall });
     }
 
+    const forMap = map, footing = new Footing(map.world?.chunksIn(r) ?? [], (x, z) => heightAt(forMap, x, z));
     const build = ({ b, x, z, n, area, tall }: Planned, houses: Houses) => {
       if (!map || inCity(b)) return;
-      const ground = heightAt(map, x, z);
+      const ground = footing.heightAt(x, z);
       const roofCol = ROOFS[Math.floor(pick(seedBase + n + 0.5) * ROOFS.length)];
 
       const pitched = b.ridge > b.eave + 0.2;
@@ -210,7 +214,7 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
     };
 
     entry.builtScenery = scenery;
-    entry.builtGround = map.world?.chunksIn(r) ?? [];
+    entry.footing = footing;
 
     const name = tileName(entry.tile);
     const mine = entry.cells = cells.map((): Cell | undefined => undefined);
@@ -287,7 +291,7 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
 
   /** Whether it was never built, or what it was built for has changed since. */
   const outdated = (entry: TileEntry) => entry.status === 'ready' && (entry.builtScenery !== scenery
-    || !sameGround(entry.builtGround, map?.world?.chunksIn(tileRect(map.origin!, entry.tile)) ?? []));
+    || !entry.footing || !!map && entry.footing.isLeft(map.world?.chunksIn(tileRect(map.origin!, entry.tile)) ?? [], (x, z) => heightAt(map!, x, z), MOVED));
 
   function queueBuild(entry: TileEntry) {
     if (outdated(entry)) builds.add(entry, () => { if (loaded.get(tileName(entry.tile)) === entry && outdated(entry)) buildTileMeshes(entry); });

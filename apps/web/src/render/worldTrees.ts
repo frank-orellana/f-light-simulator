@@ -17,7 +17,7 @@ import { terrainReach, type TerrainChunk } from '@f-light/core/terrain';
 import { tileName, tileRect, type TileKey } from '@f-light/core/worldTiles';
 import { decodeWorldTrees, WORLD_TREE_ZOOM, worldTreeTilesAround, type WorldTree } from '@f-light/core/worldTrees';
 import { reportMissing } from '../platform/errors';
-import { sameGround, type BuildQueue } from './buildQueue';
+import { Footing, type BuildQueue } from './buildQueue';
 import { fetchTileFile, groundUnder, onPaving, pavingOf, type Clearance } from './worldFiles';
 import { createWorldImpostorTemplate, createWorldTreeCasters, KINDS, loadTreeImpostors, type Kind, type TreeImpostors } from './vegetation';
 
@@ -56,6 +56,9 @@ export interface TreeBox { x0: number; z0: number; x1: number; z1: number }
 const sameBox = (a: TreeBox | undefined, b: TreeBox | undefined) => a === b
   || (!!a && !!b && a.x0 === b.x0 && a.z0 === b.z0 && a.x1 === b.x1 && a.z1 === b.z1);
 
+/** Planted again where the ground has moved more than this, m. */
+const MOVED = 0.1;
+
 interface TileEntry {
   tile: TileKey;
   status: 'loading' | 'ready' | 'missing';
@@ -67,7 +70,7 @@ interface TileEntry {
   autumn?: Float32Array;
   builtScenery?: SceneryDetail;
   builtSkip?: TreeBox;
-  builtGround?: TerrainChunk[];
+  footing?: Footing;
   builtSurfaceRev?: number;
   used: number;
 }
@@ -134,7 +137,7 @@ export function createWorldTrees(scene: Scene, builds: BuildQueue) {
     entry.autumn = undefined;
     entry.builtScenery = undefined;
     entry.builtSkip = undefined;
-    entry.builtGround = undefined;
+    entry.footing = undefined;
     entry.builtSurfaceRev = undefined;
   }
 
@@ -153,6 +156,7 @@ export function createWorldTrees(scene: Scene, builds: BuildQueue) {
     const summer: number[] = [];
     const autumn: number[] = [];
     const seedBase = entry.tile.x * 31 + entry.tile.y * 97;
+    const forMap = map, footing = new Footing(map.world?.chunksIn(r) ?? [], (x, z) => heightAt(forMap, x, z));
 
     for (let i = 0; i < entry.trees.length; i++) {
       if (share < 1 && !treeShown(i, share)) continue;
@@ -164,7 +168,7 @@ export function createWorldTrees(scene: Scene, builds: BuildQueue) {
       if (paving.length && onPaving(paving, x, z, CLEAR)) continue;
       if (map.world?.surfaceAt(x, z, 6)) continue;
 
-      const ground = heightAt(map, x, z);
+      const ground = footing.heightAt(x, z);
       const rn = (k: number) => pick(seedBase + i + k * 0.137);
       const conifer = t.kind % 2 === 1;
       const where = Math.min(2, Math.floor(t.kind / 2));
@@ -193,8 +197,8 @@ export function createWorldTrees(scene: Scene, builds: BuildQueue) {
 
     entry.builtScenery = scenery;
     entry.builtSkip = treeSkip;
-    entry.builtGround = map.world?.chunksIn(r) ?? [];
-    entry.builtSurfaceRev = map.world?.surfaceRevision ?? 0;
+    entry.footing = footing;
+    entry.builtSurfaceRev = map.world?.surfaceRevision(tileName(entry.tile)) ?? 0;
     if (!matrices.length) return;
 
     const mesh = template.quad.clone(`worldTrees@${tileName(entry.tile)}`);
@@ -236,8 +240,8 @@ export function createWorldTrees(scene: Scene, builds: BuildQueue) {
   const outdated = (entry: TileEntry) => entry.status === 'ready' && (
     entry.builtScenery !== scenery
     || !sameBox(entry.builtSkip, treeSkip)
-    || entry.builtSurfaceRev !== (map?.world?.surfaceRevision ?? 0)
-    || !sameGround(entry.builtGround, map?.world?.chunksIn(tileRect(map.origin!, entry.tile)) ?? []));
+    || entry.builtSurfaceRev !== (map?.world?.surfaceRevision(tileName(entry.tile)) ?? 0)
+    || !entry.footing || !!map && entry.footing.isLeft(map.world?.chunksIn(tileRect(map.origin!, entry.tile)) ?? [], (x, z) => heightAt(map!, x, z), MOVED));
 
   function queueBuild(entry: TileEntry) {
     if (outdated(entry)) builds.add(entry, () => { if (loaded.get(tileName(entry.tile)) === entry && outdated(entry)) buildTileMesh(entry); });

@@ -97,8 +97,8 @@ export function cityMeshes(
       wanted = () => { for (const m of sky.meshes ?? []) m.setEnabled(false); for (const part of parts) for (const kind of ['near', 'small', 'far'] as const) on(part, kind, false); };
       wanted();
     },
-    /** Whether the ground is where it was built on. */
-    standsOn: (ground: (x: number, z: number) => number) => parts.every((p) => p.buildings.every(({ b, ground: is, x, z }) => b.sea || is === ground(x, z))),
+    /** Whether the ground is where it was built on, near enough: finer tiles are cut from coarser ones, with rounding. */
+    standsOn: (ground: (x: number, z: number) => number) => parts.every((p) => p.buildings.every(({ b, ground: is, x, z }) => b.sea || Math.abs(is - ground(x, z)) < 0.05)),
     /** What casts shadows: each part once. */
     casters: (): readonly Mesh[] => parts.flatMap((p) => p.meshes.near ?? p.meshes.far ?? []),
     dispose() {

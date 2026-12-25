@@ -557,7 +557,7 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
       : Promise.resolve().then(() => sampleSubChunk(ancestor, parentChunk!, tile, TILE_K - (tile.z - MAX_TERRAIN_ZOOM)));
     chunk
       .then((rawChunk) => {
-        builds.add(entry, () => {
+        builds.addGround(entry, () => {
           if (map !== forMap || loaded.get(name) !== entry) return; // moved on meanwhile
           const built = tileMesh(scene, material, forMap, tile, rawChunk, skip);
           entry.chunk = built.chunk;

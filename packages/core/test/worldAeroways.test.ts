@@ -124,7 +124,7 @@ test('fieldWorld reports asphalt/concrete rolling surface on streamed aeroway ti
     gates: [],
   }, rect, 20);
   map.world!.setSurface('14/4960/6059', checker);
-  assert.equal(map.world!.surfaceRevision, 1);
+  assert.equal(map.world!.surfaceRevision('14/4960/6059'), 1);
 
   const world = fieldWorld(map);
   const hit = touch();

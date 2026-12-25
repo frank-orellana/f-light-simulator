@@ -29,7 +29,7 @@ import {
   WORLD_AEROWAY_VERSION, WORLD_AEROWAY_ZOOM, worldAerowayTilesAround, type WorldAeroways,
 } from '@f-light/core/worldAeroways';
 import { noShine } from './noShine';
-import { sameGround, type BuildQueue } from './buildQueue';
+import { Footing, type BuildQueue } from './buildQueue';
 import { createParkedAirliners } from './parkedAirliners';
 import { receiveShade } from './sceneryShade';
 import { createTaxiwaySigns, signSolids } from './taxiwaySigns';
@@ -61,9 +61,12 @@ interface TileEntry {
   /** Its hold-short bars and signs, worked out once. */
   marks?: ReturnType<typeof taxiwaySigns>;
   meshes: Mesh[];
-  builtGround?: TerrainChunk[];
+  footing?: Footing;
   used: number;
 }
+
+/** Markings lie this near the ground, m: built again where it has moved more. */
+const MOVED = 0.01;
 
 interface MeshBuf {
   positions: number[];
@@ -404,7 +407,7 @@ export function createWorldAeroways(scene: Scene, builds: BuildQueue) {
   function clearMeshes(entry: TileEntry) {
     for (const m of entry.meshes) m.dispose(false, false); // keep shared materials
     entry.meshes = [];
-    entry.builtGround = undefined;
+    entry.footing = undefined;
   }
 
   function marksOf(data: WorldAeroways, tile: TileKey) {
@@ -424,7 +427,7 @@ export function createWorldAeroways(scene: Scene, builds: BuildQueue) {
     const r = tileRect(activeMap.origin!, entry.tile);
     const cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2;
     const width = r.x1 - r.x0, depth = r.z1 - r.z0;
-    const groundAt = (x: number, z: number) => heightAt(activeMap, x, z);
+    const ground = (x: number, z: number) => heightAt(activeMap, x, z), footing = new Footing(activeMap.world?.chunksIn(r) ?? [], ground), groundAt = footing.heightAt;
 
     const apronBuf = createBuf();
     const paveBuf = createBuf();
@@ -469,7 +472,7 @@ export function createWorldAeroways(scene: Scene, builds: BuildQueue) {
     const marks = entry.marks!;
     for (const bar of marks.bars) appendHoldBar(lineBuf, bar, cx, cz, groundAt);
 
-    entry.builtGround = activeMap.world?.chunksIn(r) ?? [];
+    entry.footing = footing;
 
     const name = tileName(entry.tile);
     const meshes: Mesh[] = [];
@@ -486,12 +489,12 @@ export function createWorldAeroways(scene: Scene, builds: BuildQueue) {
     });
     parked.set(name, airliners);
     activeMap.world?.setSolids(name, [...airliners.flatMap(airlinerSolids), ...signSolids(marks.signs, groundAt)]);
-    signs.set(name, marks.signs, cx, cz, width / 2, groundAt);
+    signs.set(name, marks.signs, cx, cz, width / 2, ground);
   }
 
-  /** Whether it was never built, or the ground under it has changed since. */
-  const outdated = (entry: TileEntry) => entry.status === 'ready'
-    && !sameGround(entry.builtGround, map?.world?.chunksIn(tileRect(map.origin!, entry.tile)) ?? []);
+  /** Whether it was never built, or the ground under it has moved since. */
+  const outdated = (entry: TileEntry) => entry.status === 'ready' && !!map
+    && (!entry.footing || entry.footing.isLeft(map.world?.chunksIn(tileRect(map.origin!, entry.tile)) ?? [], (x, z) => heightAt(map!, x, z), MOVED));
 
   function queueBuild(entry: TileEntry) {
     if (!outdated(entry)) return;

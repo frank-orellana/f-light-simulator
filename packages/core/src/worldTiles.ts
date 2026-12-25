@@ -267,7 +267,7 @@ export class WorldGround {
   private tiles = new Map<string, GroundTile>();
   private surfaces = new Map<string, WorldSurfaceChecker>();
   private last?: GroundTile;
-  private _surfaceRevision = 0;
+  private readonly surfaceRevisions = new Map<string, number>();
   readonly origin: GeoPoint;
   private readonly boxes = new Map<string, readonly Structure[]>();
   private _solids: readonly Structure[] = [];
@@ -297,9 +297,9 @@ export class WorldGround {
   /** All of them: another list whenever one changes. */
   get solids() { return this._solids; }
 
-  /** Monotonic counter incremented whenever streamed aeroway surface tiles change. */
-  get surfaceRevision(): number {
-    return this._surfaceRevision;
+  /** Another number whenever a tile's streamed aeroway surface changes. */
+  surfaceRevision(name: string): number {
+    return this.surfaceRevisions.get(name) ?? 0;
   }
 
   show(tile: TileKey, chunk: TerrainChunk) {
@@ -314,12 +314,12 @@ export class WorldGround {
   /** Registers a streamed aeroway surface hit-tester for a tile (taxiways, aprons, helipads). */
   setSurface(name: string, checker: WorldSurfaceChecker) {
     this.surfaces.set(name, checker);
-    this._surfaceRevision++;
+    this.surfaceRevisions.set(name, this.surfaceRevision(name) + 1);
   }
 
   /** Removes a previously registered aeroway surface hit-tester. */
   clearSurface(name: string) {
-    if (this.surfaces.delete(name)) this._surfaceRevision++;
+    if (this.surfaces.delete(name)) this.surfaceRevisions.set(name, this.surfaceRevision(name) + 1);
   }
 
   /** Streamed paved surface (taxiway/apron/helipad) at x, z, or undefined if none covers it. */
