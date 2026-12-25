@@ -108,6 +108,21 @@ tight policy and no Node in the page; no secrets in the repository (secret scann
 protection are on). Tried: someone who signs up with another person's email and a password loses
 the password and the session once the owner signs in with a code (Better Auth does it). Left:
 
+- [ ] Accounts agent (`apps/server`), and the tools' dev servers: in dev, a token for controller changes,
+      as on a deployed server, in place of trusting local and private addresses (Frank, 2026-12-25).
+      Today `DEV_WRITES` lets any device on the Wi-Fi change the controller database by its address;
+      the game's dev server filters those calls (`apps/web/devApi.ts`) as a stopgap.
+      - [ ] `apps/server/scripts/dev.ts`: make a random token on start, write it to a local file
+            that git ignores, and pass it to wrangler as `ADMIN_TOKEN`.
+      - [ ] `ownerOnly` (`routes/controllers.ts`): the token only, with no `devWrites` bypass.
+            Dev mode keeps its other parts (the dev sign-in secret, codes in the terminal).
+      - [ ] The controllers app and the track builder: their dev servers read the file and add
+            `Authorization: Bearer` to the calls they pass on, including `/game-file`. Their device
+            guard (`allowDevice`) still decides which devices may use them.
+      - [ ] Then take out `apps/web/devApi.ts` and its plugin: the game sends no token, so it
+            cannot change controllers.
+      - [ ] Tests: a change without the token is refused from a local or private address; with
+            it, accepted.
 - [ ] Auto-update runs whatever the feed folder holds. Until the installers are signed (and the
       updater checks the publisher, todo/platforms.md, Packaging), keep the R2 key that can write
       `desktop/windows/` on Frank's PC only, separate from the places' keys if the stores share a
