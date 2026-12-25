@@ -63,6 +63,15 @@ test('a bridge cut into parts, its deck\'s top in one and its underside in the n
   assert.equal(is.heightAt(400, 500, 10), 0); // what is under it
 });
 
+test('a deck that is one sheet with two sides is flown under, whichever side comes first', () => {
+  const whole = block(0.5, 0.5, [400, 22, 22, 10], true), top = whole.faces[0], under = whole.faces.at(-1)!;
+  for (const faces of [[top, under], [under, top]]) {
+    const { is } = world({ buildings: [{ ...whole, faces, large: 2, own: 2 }] }); // the sea is at -5
+    assert.ok(at(is, [400, 10, 500]).depth < 0);
+    assert.equal(is.heightAt(400, 500), 17);
+  }
+});
+
 test('a pier that ends in another part\'s deck stays solid; beside it, under the deck, is open', () => {
   const deck = block(0.5, 0.5, [400, 20, 22, 10], true), pier = block(0.5, 0.5, [4, 0, 21, 4], true); // its top is over the deck's underside
   const { is } = world({ buildings: [deck, pier] }); // the sea is at -5

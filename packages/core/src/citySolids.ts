@@ -246,16 +246,20 @@ function heightOn(t: Float64Array, f: number, x: number, z: number): number {
   return (a * t[f + 1] + b * t[f + 4] + c * t[f + 7]) / all;
 }
 
-/** Whether the first face above the point is a roof. */
+/** Two level faces nearer than this in height are one sheet, seen from both its sides, m. */
+const SHEET = 0.002;
+
+/** Whether the first face above the point is a roof. Of a sheet's two sides it is the underside, but for one that ends a pier. */
 function inside(t: Float64Array, x: number, y: number, z: number): boolean {
-  let least = Infinity, roof = false;
+  let least = Infinity, roof = false, under = Infinity;
   for (let f = 0; f < t.length; f += SIZE) {
     const up = t[f + 10];
     if (Math.abs(up) <= LEVEL) continue;
     const above = heightOn(t, f, x, z) - y;
     if (above > 0 && above < least) { least = above; roof = up > 0; }
+    if (above > 0 && above < under && up < 0) under = above;
   }
-  return roof;
+  return roof && (under > least + SHEET || walledIn(t, x, y, z));
 }
 
 /** Whether a point has walls round it: looking along x and z, three ways of four end at the back of one. */

@@ -11,6 +11,7 @@ import { geoToLocal, tileBounds, type Facade, type TileKey } from './simCore.ts'
 import { numberOf, type CityPart } from './cityTiles.ts';
 import { BRICK, CONCRETE, GLASS, HOUSES, METAL, PALE, WOOD, type Colours } from './cityWalls.ts';
 import { closeDecks } from './decks.ts';
+import { turnShells } from './shells.ts';
 import type { Solid } from './solid.ts';
 import { fromStatePlane, toStatePlane } from './statePlane.ts';
 import { cached, network } from './tiles.ts';
@@ -146,7 +147,7 @@ export async function* bostonParts(tile: TileKey): AsyncGenerator<CityPart> {
       if (!json || !obj) continue;
       const read = JSON.parse(strFromU8(files[json])) as Meta | Meta[], meta = Array.isArray(read) ? read[0] : read;
       if (meta.Status !== 'Current' || (meta.StructType !== 'Building' && meta.StructType !== 'Bridge')) continue;
-      const read3d = parseObj(strFromU8(files[obj])), model = meta.StructType === 'Bridge' ? closeDecks(read3d, 1 / FOOT) : read3d, lot = numberOf(meta.Model_ID);
+      const read3d = turnShells(parseObj(strFromU8(files[obj])), 1 / FOOT), model = meta.StructType === 'Bridge' ? closeDecks(read3d, 1 / FOOT) : read3d, lot = numberOf(meta.Model_ID);
       if (!model.triangles.length) continue;
       /** Some of its triangles, their heights above `ground` (feet). */
       const placed = (triangles: typeof model.triangles, ground: number) => {

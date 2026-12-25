@@ -20,6 +20,8 @@ const SMALL = 150;
 const SURFACE = { bridge: 2, building: 25 };
 /** How far from the building's own the shape for far away may be, m. */
 const FAR_ERROR = 2;
+/** Faces nearer to upright than this are walls. */
+const LEVEL = 0.05;
 const sub = (a: Point, b: Point): Point => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const dot = (a: Point, b: Point) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
@@ -67,7 +69,8 @@ function gather(points: Point[], list: number[][], raised: boolean): { faces: Ci
     if (size < 1e-3) continue;
     const normal: Point = [n[0] / size, n[1] / size, n[2] / size];
     if (!raised && normal[1] < -0.7 && Math.max(points[a][1], points[b][1], points[d][1]) < 2) continue; // its underside
-    const key = [...c].sort((p, q) => p - q).join();
+    // A bridge's sheet keeps both its sides: seen from below, and flown under.
+    const key = [...c].sort((p, q) => p - q).join() + (raised && normal[1] < -LEVEL ? 'v' : '');
     if (seen.has(key)) continue;
     seen.add(key);
     triangles.push({ c, n: normal, d: dot(normal, points[a]) });
