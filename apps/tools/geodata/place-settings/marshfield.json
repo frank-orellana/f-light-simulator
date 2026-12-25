@@ -10,7 +10,7 @@
   "rings": { "pilot": 300, "near": 1000, "far": 2500 },
   "spots": {
     "rcAirplane": { "runway": "06/24", "start": { "along": -185, "across": -8 }, "pilot": { "along": -200, "across": -35, "height": 1.7 } },
-    "drone": { "start": [-400, 20], "heading_deg": -104.278, "pilot": [-390.3, 22.5] }
+    "drone": { "start": [-409, 134], "heading_deg": 30, "pilot": [-412, 133.2] }
   },
   "featureAreas": {
     "airport": [{ "centre": [0, 0], "heading_deg": 46.09, "along": [-420, 120], "across": [-270, -60] }],
@@ -18,5 +18,5 @@
   },
   "bundleIn": ["web", "android", "ios", "desktop", "steam", "quest"],
   "created": "2026-12-18T00:00:00.000Z",
-  "updated": "2026-12-18T00:00:00.000Z"
+  "updated": "2026-12-25T00:00:00.000Z"
 }

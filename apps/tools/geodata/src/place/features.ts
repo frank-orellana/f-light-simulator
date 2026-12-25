@@ -224,12 +224,13 @@ export function plantTreeRecords(ground: TreeGround, reach: number, [cx, cz]: Po
   const out: TreeRecord[] = [];
   const plant = (x: number, z: number, rand: () => number, seedRand: () => number) => {
     const tx = x + rand() * SPACING, tz = z + rand() * SPACING, here = rand(), conifer = rand(), size = rand();
+    const look = seedRand(); // drawn for every cell, tree or not: one tree fewer must not change how all after it look
     const stand = forest[classAt(tx, tz)];
     if (!stand || here >= stand.density || treeless(tx, tz) || onBuilding(tx, tz) || cleared?.(tx, tz)) return;
     const [low, high] = stand.height;
     const tall = low + (high - low) * Math.sqrt(size); // more tall trees than short ones
     const species = (conifer < ((stand.typed && conifersAt?.(tx, tz)) ?? stand.conifers) ? 1 : 0) + 2 * stand.place;
-    out.push({ x: tx, z: tz, height: tall, species, seed: Math.floor(seedRand() * 256) });
+    out.push({ x: tx, z: tz, height: tall, species, seed: Math.floor(look * 256) });
   };
   const inner = Math.min(reach, INNER_REACH), cells = Math.ceil(2 * inner / SPACING);
   const rand = random(17);

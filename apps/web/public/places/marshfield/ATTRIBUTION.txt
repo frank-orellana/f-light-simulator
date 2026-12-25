@@ -1,8 +1,8 @@
-FAA NASR airport and runway data
-  Source: faa-nasr (26_Nov_2026)
-  Licence: Public Domain (US federal government work, 17 U.S.C. § 105)
+Credit OurAirports (courtesy, not required)
+  Source: ourairports
+  Licence: Public Domain
   Commercial redistribution: yes
-  Terms: https://www.faa.gov/air_traffic/flight_info/aeronav/aero_data/NASR_Subscription/2026-12-24
+  Terms: https://ourairports.com/data/
 
 MassGIS (Bureau of Geographic Information), Commonwealth of Massachusetts EOTSS
   Source: us-ma-massgis-ortho-2025 (2025)
