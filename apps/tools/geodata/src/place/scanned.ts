@@ -3,6 +3,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { loganTower } from './loganTower.ts';
 import { geoToLocal, type Facade } from './simCore.ts';
 
+type Walls = { facade: Facade; wall: [number, number, number] } | { facade?: undefined; wall?: undefined };
+
 export interface ScanPlan {
   name: string;
   /** The scan's folder of Entwine point tiles, with a / at its end. */
@@ -11,10 +13,12 @@ export interface ScanPlan {
   /** The place that metres here are counted from: x east, z north. */
   origin: { lat: number; lon: number };
   area: { west: number; south: number; east: number; north: number };
-  /** What is in no outline. */
-  rest: { name: string; facade: Facade; wall: [number, number, number] };
+  /** The finest of the scan's levels that is read, where they are finer than the 0.5 m that is looked for. */
+  depth?: number;
+  /** What is in no outline. Without walls: by size, as a city's. */
+  rest: { name: string } & Walls;
   /** The first outline round a roof says what it is. roof: its colour, where the photo has the sun's glare; deep: a footbridge, m from its roof to its underside; skip: made by hand instead. */
-  zones: (ScanPlan['rest'] & { outline: [number, number][]; roof?: [number, number, number]; deep?: number; skip?: boolean })[];
+  zones: ({ name: string } & Walls & { outline: [number, number][]; roof?: [number, number, number]; deep?: number; skip?: boolean })[];
   /** Roofs built since the scan. top: as the scan has heights (m from the sea), over what it has lower there. */
   added?: { name: string; top: number; outline: [number, number][] }[];
 }
@@ -22,8 +26,8 @@ export interface ScannedBuilding {
   name: string;
   /** In none of the plan's outlines: left out where the city's own model has a building. */
   rest?: true;
-  facade: Facade;
-  wall: [number, number, number];
+  facade?: Facade;
+  wall?: [number, number, number];
   /** Its roof's colour; else the aerial photo's. */
   roof?: [number, number, number];
   /** What its corners are counted from, on the ground. */

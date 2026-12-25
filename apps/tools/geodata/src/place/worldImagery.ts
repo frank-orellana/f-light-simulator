@@ -196,7 +196,7 @@ function findNoDataMask(rgb: Buffer): { mask: Uint8Array; count: number } {
 }
 
 /** Fetches a 256 x 256 RGB tile through the source cascade, filling missing/no-data areas from fallbacks. */
-async function compositeSubTile(
+export async function compositeSubTile(
   sources: readonly WorldImagerySource[],
   z: number,
   x: number,

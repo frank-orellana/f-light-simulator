@@ -6,11 +6,11 @@ import { MeshoptSimplifier } from 'meshoptimizer';
 import {
   COVER, covered, emptyCover, encodeCityTile, geoToLocal, setCover, tileBounds, tileOf, type CityBuilding, type GeoPoint, type TileKey,
 } from './simCore.ts';
-import type { Colours, Look } from './cityWalls.ts';
+import { bySize, type Colours, type Look } from './cityWalls.ts';
 import { scannedBuildings, scanPlans, type ScannedBuilding } from './scanned.ts';
 import { facesOf, type Solid } from './solid.ts';
 import { mercatorPixel, TILE } from './tiles.ts';
-import { imageryPixels, type WorldImagerySource } from './worldImagery.ts';
+import { compositeSubTile, type WorldImagerySource } from './worldImagery.ts';
 
 export const numberOf = (s: string) => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
 const within = (ring: [number, number][], [x, z]: readonly [number, number]) => {
@@ -27,26 +27,24 @@ export interface CityPart {
   centre: GeoPoint;
   /** The same each time: its colours are chosen by it. */
   lot: number;
-  look: (tall: number, area: number) => Look;
+  look: (tall: number, area: number, lot: number) => Look;
   /** Its heights are from the sea, and its underside shows. */
   bridge?: boolean;
   /** How far the shape for far away may be from its own, m. */
   error?: number;
-  /** Stands only where nothing else does: from a newer, plainer source. */
-  spare?: boolean;
 }
 /** What a city's reader gives: the buildings that a tile of the world meets, those over its edge too. */
 export type CityReader = (tile: TileKey) => AsyncIterable<CityPart>;
 
 /**
  * A city's own buildings and the airports' scanned ones (scans/) as one tile.
- * photo: the aerial picture that the roofs' colours are taken from.
+ * photos: the aerial pictures that the roofs' colours are taken from, each where those before it have nothing.
  */
-export async function bakeCityTile(tile: TileKey, city: CityReader, photo?: WorldImagerySource): Promise<Uint8Array> {
+export async function bakeCityTile(tile: TileKey, parts: CityReader, photos: readonly WorldImagerySource[] = []): Promise<Uint8Array> {
   const buildings: CityBuilding[] = [], cover = emptyCover(), b = tileBounds(tile);
   const inTile = (lat: number, lon: number) => [(lon - b.west) / (b.east - b.west), (lat - b.south) / (b.north - b.south)] as const;
   await MeshoptSimplifier.ready;
-  const colourAt = photo ? await photoOf(photo, tile) : undefined;
+  const colourAt = photos.length ? await photoOf(photos, tile) : undefined;
   /** Where each building that is in stands: the city has some twice. */
   const stood: { lat: number; lon: number; tall: number; area: number }[] = [];
   /** Heights from the ground, or a bridge's from the sea. */
@@ -75,7 +73,7 @@ export async function bakeCityTile(tile: TileKey, city: CityReader, photo?: Worl
       if (twin) return;
       stood.push({ lat, lon, tall, area });
     }
-    const [u, v] = inTile(centre.lat, centre.lon), { roof, ...walls } = look(tall, area);
+    const [u, v] = inTile(centre.lat, centre.lon), { roof, ...walls } = look(tall, area, lot);
     buildings.push({ u, v, tall: Math.max(0, tall), sea: bridge, ...walls, roof: roof ?? (colourAt && roofColour(spots, colourAt)) ?? (bridge ? ROAD : ROOFS[(lot >>> 8) % ROOFS.length]), points: points.flat(), faces, large, own });
   }
 
@@ -83,7 +81,7 @@ export async function bakeCityTile(tile: TileKey, city: CityReader, photo?: Worl
   const addScanned = (s: ScannedBuilding) => add({
     points: Array.from({ length: s.points.length / 3 }, (_, i) => [s.points[3 * i] / 100, s.points[3 * i + 1] / 100, s.points[3 * i + 2] / 100]),
     triangles: Array.from({ length: s.triangles.length / 3 }, (_, i) => [s.triangles[3 * i], s.triangles[3 * i + 1], s.triangles[3 * i + 2]]),
-  }, { lat: s.lat, lon: s.lon, elevation: 0 }, numberOf(s.name), () => ({ facade: s.facade, wall: s.wall, roof: s.roof }), { error: 1 }); // roofs that lie near each other's heights: 2 m made tents of them
+  }, { lat: s.lat, lon: s.lon, elevation: 0 }, numberOf(s.name + (s.facade ? '' : s.points.length + s.lat)), (tall, area, lot) => (s.facade && s.wall ? { facade: s.facade, wall: s.wall, roof: s.roof } : bySize(tall, area, lot)), { error: 1 }); // roofs that lie near each other's heights: 2 m made tents of them
   for (const s of near) if (!s.rest) addScanned(s);
   const scanned = cover.slice();
   // Nothing else stands among the terminals: the scan has all that there is.
@@ -92,22 +90,18 @@ export async function bakeCityTile(tile: TileKey, city: CityReader, photo?: Worl
     if (plan.zones.some((z) => within(z.outline, at))) setCover(cover, u, v);
   }
 
-  const spare: CityPart[] = [];
-  for await (const part of city(tile)) {
-    if (part.spare) { spare.push(part); continue; }
+  for await (const part of parts(tile)) {
     if (!part.bridge && covered(scanned, ...inTile(part.centre.lat, part.centre.lon))) continue;
     add(part.solid, part.centre, part.lot, part.look, part);
   }
   // Hangars and sheds that only the scan has.
-  let taken = cover.slice();
-  /** Whether other buildings stand at most of these places, looked for a little inside its edges. */
-  const free = (centre: GeoPoint, points: readonly (readonly [number, number])[]) => {
-    const on = points.filter(([x, z]) => { const at = localPlace(centre, x * 0.7, z * 0.7); return covered(taken, ...inTile(at.lat, at.lon)); });
-    return on.length < 0.3 * points.length;
-  };
-  for (const s of near) if (s.rest && free({ ...s, elevation: 0 }, Array.from({ length: s.points.length / 3 }, (_, i) => [s.points[3 * i] / 100, s.points[3 * i + 2] / 100] as const))) addScanned(s);
-  taken = cover.slice();
-  for (const p of spare) if (free(p.centre, p.solid.points.map(([x, , z]) => [x, z] as const))) add(p.solid, p.centre, p.lot, p.look, p);
+  const city = cover.slice();
+  for (const s of near) {
+    if (!s.rest) continue;
+    let on = 0, all = 0;
+    for (let i = 0; i < s.points.length; i += 3) { const at = localPlace({ ...s, elevation: 0 }, s.points[i] * 0.007, s.points[i + 2] * 0.007); all++; if (covered(city, ...inTile(at.lat, at.lon))) on++; }
+    if (on < 0.3 * all) addScanned(s);
+  }
   return encodeCityTile({ cover, buildings });
 }
 
@@ -119,10 +113,10 @@ type ColourAt = (u: number, v: number) => readonly number[] | undefined;
 const PHOTO_ZOOM = 17;
 /** Photo tiles asked for at once. */
 const LANES = 4;
-async function photoOf(source: WorldImagerySource, tile: TileKey): Promise<ColourAt> {
+async function photoOf(sources: readonly WorldImagerySource[], tile: TileKey): Promise<ColourAt> {
   const n = 2 ** (PHOTO_ZOOM - tile.z), parts: (Buffer | undefined)[] = [], b = tileBounds(tile);
   let next = 0;
-  const lane = async () => { while (next < n * n) { const i = next++; parts[i] = await imageryPixels(source, PHOTO_ZOOM, tile.x * n + i % n, tile.y * n + Math.floor(i / n)); } };
+  const lane = async () => { while (next < n * n) { const i = next++; parts[i] = await compositeSubTile(sources, PHOTO_ZOOM, tile.x * n + i % n, tile.y * n + Math.floor(i / n)); } };
   await Promise.all(Array.from({ length: LANES }, lane));
   return (u, v) => {
     const [px, py] = mercatorPixel(b.south + v * (b.north - b.south), b.west + u * (b.east - b.west), PHOTO_ZOOM);

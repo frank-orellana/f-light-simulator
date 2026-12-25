@@ -33,6 +33,7 @@ async function files(): Promise<string[]> {
   const read = async (from: string): Promise<void> => {
     for (const [key, count] of Object.entries(await get(`ept-hierarchy/${from}.json`) as Record<string, number>)) {
       const [d, x, y] = key.split('-').map(Number), s = side / 2 ** d, a = bounds[0] + x * s, b = bounds[1] + y * s;
+      if (d > (plan.depth ?? Infinity)) continue;
       if (a > box[2] || a + s < box[0] || b > box[3] || b + s < box[1]) continue;
       if (count > 0) found.push(key); else if (count < 0 && key !== from) await read(key);
     }
@@ -83,7 +84,7 @@ function triangulate(rings: [number, number][][]) {
 }
 
 // Read once; changing the outlines is quick then. Another area or scan has another file.
-const read = join(BUILD_CACHE, 'lidar', project, `${Object.values(area).join('_')}.grid`);
+const read = join(BUILD_CACHE, 'lidar', project, `${Object.values(area).join('_')}${plan.depth ? `-${plan.depth}` : ''}.grid`);
 if (existsSync(read)) {
   const bytes = readFileSync(read), n = W * H;
   roof.set(new Float32Array(bytes.buffer, bytes.byteOffset, n));
@@ -99,12 +100,16 @@ for (const { outline, top } of plan.added ?? []) for (let j = 0; j < H; j++) for
   if (!(roof[o] >= top) && inside(outline, area.west + (i + 0.5) * CELL, area.south + (j + 0.5) * CELL)) roof[o] = top;
 }
 // Whose each cell is: the plan's first outline round it.
+/** How far from a zone's box a passenger bridge may be, m. */
+const REACH = 80;
 const REST = plan.zones.length, BRIDGE = REST + 1, zone = new Uint8Array(W * H).fill(REST);
 for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
   const x = area.west + (i + 0.5) * CELL, z = area.south + (j + 0.5) * CELL, k = plan.zones.findIndex((s) => inside(s.outline, x, z));
   if (k >= 0) zone[j * W + i] = k;
 }
 // Passenger bridges: what is too narrow for a building, within reach of the terminals.
+const boxes = plan.zones.map(({ outline }) => [0, 1].flatMap((k) => [Math.min(...outline.map((p) => p[k])) - REACH, Math.max(...outline.map((p) => p[k])) + REACH]));
+const near = (o: number) => { const x = area.west + (o % W) * CELL, z = area.south + Math.floor(o / W) * CELL; return boxes.some(([w, e, s, n]) => x > w && x < e && z > s && z < n); };
 const has = (o: number) => roof[o] === roof[o];
 const grown = (from: Uint8Array, r: number, want: 0 | 1) => {
   // The cells with a `want` within r of them.
@@ -116,7 +121,7 @@ const grown = (from: Uint8Array, r: number, want: 0 | 1) => {
 };
 const solidRoof = fillHoles({ width: W, height: H, cell: CELL, roof }), filled = Uint8Array.from(solidRoof, (v) => (v === v ? 1 : 0));
 const core = grown(filled, 5, 0).map((v, o) => (filled[o] && !v ? 1 : 0)), wide = grown(core, 6, 1);
-for (let o = 0; o < zone.length; o++) if (has(o) && !wide[o] && !plan.zones[zone[o]]?.deep && !plan.zones[zone[o]]?.skip) zone[o] = BRIDGE;
+for (let o = 0; o < zone.length; o++) if (has(o) && !wide[o] && near(o) && !plan.zones[zone[o]]?.deep && !plan.zones[zone[o]]?.skip) zone[o] = BRIDGE;
 
 const buildings: ScannedBuilding[] = [], seen = new Uint8Array(W * H);
 for (let first = 0; first < seen.length; first++) {
@@ -150,7 +155,7 @@ for (let first = 0; first < seen.length; first++) {
   if (!solid.triangles.length) continue;
   const w = Math.round(wide * CELL / 2), h = Math.round(high * CELL / 2), x = area.west + lowI * CELL + w, z = area.south + lowJ * CELL + h;
   buildings.push({
-    name: bridge ? PASSENGER_BRIDGE : at.name, ...(mine === REST && { rest: true as const }), facade: bridge ? 'plain' : at.facade, wall: bridge ? [206, 208, 208] : at.wall, ...(!bridge && at.roof && { roof: at.roof }),
+    name: bridge ? PASSENGER_BRIDGE : at.name, ...(mine === REST && { rest: true as const }), ...(bridge ? { facade: 'plain' as const, wall: [206, 208, 208] as [number, number, number] } : at.facade && { facade: at.facade, wall: at.wall }), ...(!bridge && at.roof && { roof: at.roof }),
     lat: +latAt(z).toFixed(7), lon: +lonAt(x).toFixed(7),
     points: solid.points.flatMap(([a, y, b]) => [a - w, y, b - h].map((v) => Math.round(v * 100))), triangles: solid.triangles.flat(),
   });

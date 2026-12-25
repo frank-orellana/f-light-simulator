@@ -6,10 +6,10 @@ import { washingtonParts } from './washingtonModels.ts';
 
 export const CITY_SOURCES: Readonly<Record<CityId, {
   read: CityReader;
-  /** The data source (defaultSources.ts), and the aerial photo of the roofs' colours. */
+  /** The data source (defaultSources.ts), and the aerial photos of the roofs' colours, the best first. */
   source: string;
-  photo: string;
+  photos: readonly string[];
 }>> = {
-  boston: { read: bostonParts, source: 'us-ma-boston-3d-models', photo: 'us-ma-massgis-ortho-2025' },
-  washington: { read: washingtonParts, source: 'us-dc-3d-models-2013', photo: 'us-dc-ortho-2025' },
+  boston: { read: bostonParts, source: 'us-ma-boston-3d-models', photos: ['us-ma-massgis-ortho-2025'] },
+  washington: { read: washingtonParts, source: 'us-dc-3d-models-2013', photos: ['us-dc-ortho-2025', 'us-naip'] },
 };

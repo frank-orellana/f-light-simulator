@@ -1,8 +1,8 @@
 // Washington's 3D model of its buildings, roofs and all, as of 2013 (DC Office of Planning and
-// CyberCity 3D, CC BY 4.0), for cityTiles.ts. Nothing records their walls: those go by size.
+// CyberCity 3D, CC BY 4.0), for cityTiles.ts. Nothing records their walls: those go by size (cityWalls.ts).
 import { geoToLocal, tileBounds, type TileKey } from './simCore.ts';
 import { type CityPart } from './cityTiles.ts';
-import { BRICK, CONCRETE, GLASS, HOUSES, PALE, type Look } from './cityWalls.ts';
+import { bySize } from './cityWalls.ts';
 import { outward, parseMultipatch } from './multipatch.ts';
 import { cached } from './tiles.ts';
 
@@ -29,7 +29,7 @@ export async function* washingtonParts(tile: TileKey): AsyncGenerator<CityPart> 
       const [w, e, s, n, low] = read.points.reduce(([p, q, r, t, u], [x, z, y]) => [Math.min(p, x), Math.max(q, x), Math.min(r, y), Math.max(t, y), Math.min(u, z)], [Infinity, -Infinity, Infinity, -Infinity, Infinity]);
       const centre = { lat: (s + n) / 2, lon: (w + e) / 2, elevation: 0 };
       const points = read.points.map(([lon, up, lat]): [number, number, number] => { const [x, z] = geoToLocal(centre, lat, lon); return [x, up - low, z]; });
-      yield { solid: outward({ points, triangles: read.triangles }), centre, lot, look: (tall, area) => look(tall, area, lot) };
+      yield { solid: outward({ points, triangles: read.triangles }), centre, lot, look: MONUMENTS.has(lot) ? () => ({ facade: 'plain', wall: MARBLE }) : bySize };
     }
   }
 }
@@ -38,14 +38,3 @@ export async function* washingtonParts(tile: TileKey): AsyncGenerator<CityPart> 
 const MARBLE = [236, 232, 222] as const;
 /** By the model's numbers: the Washington Monument, Lincoln, Jefferson, the Capitol, the White House. */
 const MONUMENTS = new Set([79483, 79494, 85122, 78694, 78583, 73024, 73025]);
-
-/** Houses are brick; what is larger is stone or concrete, as most of the city's is; no towers: the law keeps them low. */
-export function look(tall: number, area: number, lot: number): Look {
-  if (MONUMENTS.has(lot)) return { facade: 'plain', wall: MARBLE };
-  const pick = (of: readonly (readonly [number, number, number])[]) => of[lot % of.length];
-  if (tall < 4) return { facade: 'plain', wall: pick(PALE) };
-  if (tall < 16 && area < 900) return { facade: 'brick', wall: pick(lot % 3 ? BRICK : HOUSES) };
-  if (tall < 14 && area > 2500) return { facade: 'hall', wall: pick(CONCRETE) };
-  if (tall > 24) return lot % 4 ? { facade: 'office', wall: pick(lot % 2 ? PALE : CONCRETE) } : { facade: 'glass', wall: pick(GLASS) };
-  return lot % 2 ? { facade: 'brick', wall: pick(BRICK) } : { facade: 'office', wall: pick(PALE) };
-}

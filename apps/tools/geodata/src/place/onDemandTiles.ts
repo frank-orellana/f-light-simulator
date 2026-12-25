@@ -197,8 +197,8 @@ export async function getOrBakeWorldTile(
       } else if (kind === 'city') {
         const city = cityOf(tile);
         if (!city) return null;
-        const { read, photo, source } = CITY_SOURCES[city];
-        out = await bakeCityTile(tile, read, resolveSourcesById(db, [photo])[0]);
+        const { read, photos, source } = CITY_SOURCES[city];
+        out = await bakeCityTile(tile, read, resolveSourcesById(db, photos));
         detail = source;
       } else {
         out = await bakeSingleOpenFreeMapAerowayTile(tile);
