@@ -170,7 +170,7 @@ Three blocks of points at each place, 2026-12-25. Density: all returns, a square
   built after 2013 comes from OpenStreetMap, as anywhere: the game draws it where the city's model has nothing.
 - **Licence:** scan and national photo public domain; the model and the city's photo CC BY 4.0, credited in the game.
 - **Sights:** the Mall, the Capitol, the monuments and museums; the river approach.
-- **Open:** bridges over the Potomac (not in the model); the Pentagon and Rosslyn from the same scan; walls' materials (by size
+- **Open:** bridges over the Potomac (not in the model); the river in two shades, where the water's outline stops short; the Pentagon and Rosslyn from the same scan; walls' materials (by size
   now); the ribs of Terminal 2's vaults come out jagged; the airport's photo is soft (1.9 m a pixel): the national service has
   0.3 m (USGSNAIPPlus), but took 20 to 60 s a request that day.
 - **Learnt for the others:** look at a model before counting on it: a "3D buildings" layer may be blocks. A district needs no
