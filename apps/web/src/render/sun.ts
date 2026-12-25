@@ -72,7 +72,7 @@ export function createSun(scene: Scene) {
      */
     update(
       next: ShadowDetail, sharp: boolean, aircraft: readonly AbstractMesh[], at: Vector3,
-      scenery: { casters(x: number, z: number): Casters; version: number } | undefined, eye: Vector3, ground: (x: number, z: number) => number,
+      scenery: { casters(): Casters; version: number } | undefined, eye: Vector3, ground: (x: number, z: number) => number,
     ) {
       if (next !== detail || sharp !== sharper) {
         detail = next;

@@ -47,8 +47,23 @@ const HEIGHT = 400;
 
 const SAMPLERS = TIERS.map((_, i) => `shadeMap${i}`);
 
-/** What casts shadows on the scenery. */
-export interface Casters { trees: readonly AbstractMesh[]; buildings: readonly AbstractMesh[] }
+/** What casts shadows on the scenery, and how far from the eye each is drawn at all, m. */
+export interface Casters { trees: readonly AbstractMesh[]; buildings: readonly AbstractMesh[]; treeReach?: number; reach?: number }
+/**
+ * Scenery that comes or goes has a map drawn again this long after the last time, ms: as it streams in,
+ * something does at every other frame.
+ */
+const AGAIN = 1000;
+/** All that casts, the buildings first, and the ball round each (x, y, z, radius): looked through for each map drawn. */
+interface Known { version: number; meshes: readonly AbstractMesh[]; buildings: number; balls: Float64Array; treeReach: number; reach: number }
+function know({ buildings, trees, treeReach = Infinity, reach = Infinity }: Casters, version: number): Known {
+  const meshes = [...buildings, ...trees], balls = new Float64Array(4 * meshes.length);
+  meshes.forEach((mesh, i) => {
+    const { centerWorld: c, radiusWorld } = mesh.getBoundingInfo().boundingSphere;
+    balls.set([c.x, c.y, c.z, radiusWorld], 4 * i);
+  });
+  return { version, meshes, buildings: buildings.length, balls, treeReach, reach };
+}
 
 /**
  * A soft shadow map without the 16 bytes a pixel of colour Babylon's has beside its depth,
@@ -299,24 +314,25 @@ function createTier(scene: Scene, sun: DirectionalLight, { reach, step, size: wa
   });
 
   const middle = new Vector3(Infinity, 0, 0), view = new Matrix(), seen = new Vector3();
-  let drawn = NaN;
+  let drawn = NaN, last = 0;
   return {
     shade,
     /** Draws the map again if it must; whether it does. */
-    update(casters: (x: number, z: number) => Casters, version: number, eye: Vector3, ground: (x: number, z: number) => number) {
+    update(casters: () => Known, version: number, eye: Vector3, ground: (x: number, z: number) => number, now: number) {
       const moved = Math.hypot(eye.x - middle.x, eye.z - middle.z) > step;
-      if (!moved && drawn === version && light.direction.equals(sun.direction)) return false;
+      if (!moved && (drawn === version || now - last < AGAIN) && light.direction.equals(sun.direction)) return false;
       // The middle to a whole pixel, so the shadows' edges stay where they were.
       const at = new Vector3(eye.x, ground(eye.x, eye.z), eye.z);
       Matrix.LookAtLHToRef(Vector3.Zero(), sun.direction, Vector3.Up(), view);
       Vector3.TransformCoordinatesToRef(at, view, seen);
-      const { x, y } = seen;
-      const all = casters(eye.x, eye.z);
-      generator.setCasters([...all.buildings, ...trees ? all.trees : []].filter((mesh) => {
-        const { centerWorld, radiusWorld } = mesh.getBoundingInfo().boundingSphere;
-        Vector3.TransformCoordinatesToRef(centerWorld, view, seen);
-        return Math.abs(seen.x - x) < reach + radiusWorld && Math.abs(seen.y - y) < reach + radiusWorld;
-      }));
+      const { x, y, z } = seen, { m } = view, { meshes, buildings, balls, ...shown } = casters(), deep = reach + HEIGHT, list: AbstractMesh[] = [];
+      for (let i = 0, o = 0, end = trees ? meshes.length : buildings; i < end; i++, o += 4) {
+        const bx = balls[o], by = balls[o + 1], bz = balls[o + 2], r = balls[o + 3];
+        if (Math.abs(bx * m[0] + by * m[4] + bz * m[8] - x) < reach + r && Math.abs(bx * m[1] + by * m[5] + bz * m[9] - y) < reach + r
+          && Math.abs(bx * m[2] + by * m[6] + bz * m[10] - z) < deep + r
+          && Math.hypot(bx - eye.x, bz - eye.z) - r <= (i < buildings ? shown.reach : shown.treeReach)) list.push(meshes[i]);
+      }
+      generator.setCasters(list);
       showAll();
       const ready = map.isReadyForRendering();
       hideAgain();
@@ -327,6 +343,7 @@ function createTier(scene: Scene, sun: DirectionalLight, { reach, step, size: wa
       light.direction.copyFrom(sun.direction);
       middle.copyFrom(at);
       drawn = version;
+      last = now;
       map.resetRefreshCounter();
       if (!scene.customRenderTargets.includes(map)) scene.customRenderTargets.unshift(map);
       return true;
@@ -352,14 +369,15 @@ export function createSceneryShade(scene: Scene, sun: DirectionalLight, sharp: b
   shades.set(scene, {
     tiers: tiers.map((tier) => tier.shade), origin: new Vector3(), matrices: tiers.map(() => new Matrix()), stamp: undefined,
   });
+  let known: Known | undefined;
   return {
     /**
      * Each frame: draws again a map that must be, one a frame, the nearest first.
-     * casters: what is to cast, seen from a place; version: another number (across fields
-     * too) whenever that changes other than by the place.
+     * casters: all that is to cast; version: another number (across fields too) whenever that changes.
      */
-    update(casters: (x: number, z: number) => Casters, version: number, eye: Vector3, ground: (x: number, z: number) => number) {
-      tiers.some((tier) => tier.update(casters, version, eye, ground));
+    update(casters: () => Casters, version: number, eye: Vector3, ground: (x: number, z: number) => number, now = performance.now()) {
+      const all = () => known?.version === version ? known : known = know(casters(), version);
+      tiers.some((tier) => tier.update(all, version, eye, ground, now));
     },
     dispose() {
       shades.delete(scene);

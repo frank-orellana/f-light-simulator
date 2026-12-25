@@ -311,11 +311,11 @@ export function loadTerrain(map: FieldMap): Promise<FieldMap> {
 }
 
 export interface Field {
-  /** What casts shadows seen from (x, z): the buildings and trees shown as far as they are drawn. */
-  casters(x: number, z: number): Casters;
+  /** What casts shadows: the buildings and trees shown, and how far they are drawn. */
+  casters(): Casters;
   /** The trees' meshes (a part and tile each); grows as trees load, and changes as the near ones come and go. */
   readonly trees: readonly Mesh[];
-  /** Another number whenever the casters change but by the place, no two fields' the same. */
+  /** Another number whenever the casters change, no two fields' the same. */
   readonly version: number;
   /** Whether mesh is a tile of trees, houses or streets with no part within reach (level metres) of (x, z). */
   tileBeyond(mesh: AbstractMesh, x: number, z: number, reach: number): boolean;
@@ -611,12 +611,9 @@ export function buildField(
     forests.push(planted);
   }).catch((e: unknown) => { if (!scene.isDisposed) reportMissing('trees', e); });
   return {
-    casters(x, z) {
+    casters() {
       askCasters();
-      return {
-        trees: treesShown ? treeCasters.filter((m) => levelDistance(m, x, z) <= treeReach) : [],
-        buildings: buildingsShown ? buildings().filter((m) => levelDistance(m, x, z) <= reach) : [],
-      };
+      return { trees: treesShown ? treeCasters : [], buildings: buildingsShown ? buildings() : [], treeReach, reach };
     },
     trees,
     get version() { return version; },

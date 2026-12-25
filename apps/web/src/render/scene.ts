@@ -653,11 +653,11 @@ export function startRenderer(
   let shadeField = NaN, shadeRace = NaN, shadeTrees = NaN, shadeBuildings = NaN, shadeAirliners = NaN, shadeVersion = 0;
   const NO_CASTERS: Casters = { trees: [], buildings: [] };
   const withGates = {
-    casters(x: number, z: number): Casters {
-      const own = field?.casters(x, z) ?? NO_CASTERS;
+    casters(): Casters {
+      const own = field?.casters() ?? NO_CASTERS;
       const farTrees = worldTrees.casters(), farBuildings = [...worldBuildings.casters(), ...worldAeroways.casters()];
       if (!race.casters.length && !farTrees.length && !farBuildings.length) return own;
-      return { trees: farTrees.length ? [...own.trees, ...farTrees] : own.trees, buildings: [...own.buildings, ...race.casters, ...farBuildings] };
+      return { ...own, trees: farTrees.length ? [...own.trees, ...farTrees] : own.trees, buildings: [...own.buildings, ...race.casters, ...farBuildings] };
     },
     get version() {
       const f = field?.version ?? -1;
