@@ -265,23 +265,24 @@ for the LLC's account and domain: the address is built into each version of the 
 - A version's folder never changes. A number already used goes up, so a release can have a higher
   number than its build. **Undo** releases the earlier files under a new number, because the game only
   takes higher ones. **Take down** removes the map from the list; its files stay.
-- Distant scenery is in `tiles/<set>/`, named by the index (`tiles`). A tile that changed makes a new
-  set. Undo leaves the scenery as it is.
+- Distant scenery is in numbered sets, `tiles/<set>/`. A release puts up only the tiles that are new or changed, as a set of
+  their own; the others keep their address, so players do not download them again. The index names the newest set (`tiles`),
+  and `tiles/<set>.json` says which set each tile is in (core `tileList.ts`; 7,000 tiles: 45 KB, 6 compressed). The game asks
+  only for tiles in that list; a server without one (Geodata in dev) is asked for everything. Undo leaves the scenery as it is.
 - A release takes every tile the game may ask for on a flight within the map's `worldReach_m`, at Ultra
   (`place/flightTiles.ts`, from the same rule the game loads by), and builds those not there or in a format of
   before. A map never released before can take many minutes; the next time only what changed is built.
 - Streamed buildings, taxiways and trees (cleared from roads and houses) are made with OpenStreetMap
   (Frank, 2026-12-24: use them). `tiles/LICENCE.txt` (`place/osmLicence.ts`) goes to the store before
   any tile: the credit, the ODbL, and that anyone may reuse those tiles. A tile with no source, or that could not
-  be built, is left out: the panel says how many, and the game's request for it finds nothing.
-- A city's own 3D model (`tiles/city`, so far Boston's) goes with the maps in reach of it. A new city needs, before its first
+  be built, is left out: the panel says how many.
+- A city's own 3D model (`tiles/city`; on the Test store, so far Boston's) goes with the maps in reach of it. A new city needs, before its first
   release: its source and licence in `osmLicence.ts` and in the list of maps' credits (`MapDataCredit.vue`).
 - To fly it: `VITE_PLACES_BASE_URL` for the game's dev server, `places-dev/practice` or the test address.
 - The game takes the online map only when its version is higher than its own copy's.
 - The game reads tree tiles made by older `WORLD_TREE_RULES`; only Geodata builds them again. A map
   online keeps its old trees until it is released again.
-- To do: a public store beside Test, downloads of races (`content/<digest>.json`), and not asking for
-  scenery the store does not have.
+- To do: a public store beside Test, and downloads of races (`content/<digest>.json`).
 
 Connecting a store, as done for Test in Cloudflare:
 
