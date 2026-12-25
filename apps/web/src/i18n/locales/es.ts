@@ -185,7 +185,7 @@ export const es: Messages = {
     shadowsNote: 'Qué proyecta sombra al sol. Las sombras del paisaje son las más lentas.',
     steadyTrees: 'Árboles lejanos estables',
     steadyTreesWhen: { off: 'No', vr: 'Solo en VR', always: 'Siempre' },
-    steadyTreesNote: 'Evita que los árboles lejanos parpadeen al girar la vista. En una pantalla necesita el antialiasing, y va un poco más lento donde hay muchos árboles.',
+    steadyTreesNote: 'Hace que los árboles lejanos parpadeen menos al girar la vista. En una pantalla necesita el antialiasing, y va un poco más lento donde hay muchos árboles.',
     season: 'Estación',
     seasons: { summer: 'Verano', autumn: 'Otoño' },
     goggles: 'Gafas FPV',

@@ -193,7 +193,7 @@ export const en = {
     shadowsNote: 'What casts a shadow in the sun. Scenery shadows are the slowest.',
     steadyTrees: 'Steady distant trees',
     steadyTreesWhen: { off: 'Off', vr: 'In VR only', always: 'Always' },
-    steadyTreesNote: 'Keeps far trees from flickering as the view turns. On a screen it needs anti-aliasing, and is a little slower among many trees.',
+    steadyTreesNote: 'Makes far trees flicker less as the view turns. On a screen it needs anti-aliasing, and is a little slower among many trees.',
     season: 'Season',
     seasons: { summer: 'Summer', autumn: 'Autumn' },
     goggles: 'FPV goggles',
