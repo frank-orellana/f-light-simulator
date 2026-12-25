@@ -1,9 +1,10 @@
 // The Quest remotes' sheet (@web/render/xrRemotesDrawing.ts): each part of both remotes with
-// what it does as the game's VR flies it, from the database's layouts (Mode 2, the throttle
+// what it does as the game's VR flies it, from the database's mappings (Mode 2, the throttle
 // moved to the trigger as in-game: @web/input/xrRead.ts), and what the game's VR gives the
 // triggers and grips itself. Drawn on the VR page and, lit while pressed, in the VR check.
 import type { ControllerDb } from '@f-light/core/controllers/db';
-import { mappingFromLayout } from '@f-light/core/controllers/match';
+import { mappingNamed, resolvedChannels } from '@f-light/core/controllers/layouts';
+import { controlsFromMapping } from '@f-light/core/controllers/match';
 import type { ControlName } from '@f-light/core/input';
 import { throttleOnTrigger } from '@web/input/xrRead';
 import { remotePartOf, type RemoteHand, type RemotePart, type RemoteView } from '@web/render/xrRemotesDrawing';
@@ -36,13 +37,13 @@ export function remotesSheet(db: ControllerDb): RemotesSheet {
       const list = words.get(part) ?? (words.set(part, []), words.get(part)!);
       if (!list.includes(text)) list.push(text);
     };
-    const layout = db.layouts.find((l) => l.match.key === QUEST_KEYS[hand]);
-    if (layout) {
-      for (const c of layout.channels) {
+    const known = mappingNamed(db, QUEST_KEYS[hand]);
+    if (known) {
+      for (const c of resolvedChannels(db, known)) {
         const part = remotePartOf(c.input);
         if (part) sheet.parts[hand].set(c.channel, part);
       }
-      const mapping = throttleOnTrigger(mappingFromLayout(db, layout, 2));
+      const mapping = throttleOnTrigger(controlsFromMapping(db, known, 2));
       for (const [name, binding] of Object.entries(mapping)) {
         if (!binding) continue;
         const text = t.controls[name as ControlName] ?? t.auxControls[name as keyof typeof t.auxControls] ?? name;

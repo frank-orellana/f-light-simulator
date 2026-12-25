@@ -5,6 +5,7 @@ import { fileURLToPath, URL } from 'node:url';
 import { defineConfig, loadEnv, type Connect, type Plugin } from 'vite';
 import vue from '@vitejs/plugin-vue';
 import { currentVersion } from './version.ts';
+import { ownTiles } from './ownTiles.ts';
 import { deviceFrom, deviceName, saveHitches, saveResult } from './e2e/perfStore.ts';
 import { placesDevPath } from './placesProxy.ts';
 import { contentSecurityPolicy, headersFile, hostedHeaders, readHeadersFile } from './securityHeaders.ts';
@@ -194,6 +195,7 @@ export default defineConfig(({ command, mode }) => ({
   base: './',
   plugins: [vue(), content(mode), devVersion(), treeSet(), missingFiles(), renderReload(), devPerf(), crashReports(), securityHeaders(mode, ...builtUrls(mode))],
   define: {
+    __OWN_TILES__: JSON.stringify(ownTiles()),
     __APP_VERSION__: command === 'serve' ? 'globalThis.__appVersion' : JSON.stringify(currentVersion()),
     // Keep preview traffic on the local Worker even with a release API in the environment, and
     // the places and world layers (taxiways, buildings) on the local geodata server, as in dev.

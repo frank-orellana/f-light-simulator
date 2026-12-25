@@ -1,7 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { validateLayout, type ChannelFact, type KnownInput, type Move } from '../src/controllers/db.ts';
-import { inputsOf } from '../src/controllers/match.ts';
+import { inputsOf, validateMapping, type ChannelFact, type KnownInput, type Move } from '../src/controllers/db.ts';
 import { applyRecording, HOLD_MS, movesOf, Recorder } from '../src/controllers/record.ts';
 import { SHIPPED_DB } from '../src/controllers/shipped.ts';
 
@@ -39,7 +38,7 @@ test('a pitch that reads up when pushed forward is turned round', () => {
   const h = new Hands(only('right-y', 'left-y'));
   h.put({ 1: 1 }); h.put({ 1: -1 }); h.put({ 1: 0 }, 100);
   h.put({ 2: 1 }); h.put({ 2: -1 });
-  const layout = SHIPPED_DB.layouts.find((l) => l.id === 'radiomaster-pocket/usb/classic-chromium-windows')!;
+  const layout = SHIPPED_DB.mappings.find((l) => l.id === 'radiomaster-pocket/usb/classic-chromium-windows')!;
   const had = layout.channels.map((c) => { const { sign: _, ...rest } = c; return rest; });
   const { results, channels } = recorded(h, had);
   assert.deepEqual(results.map((r) => [r.input.id.split('/')[1], r.change]), [['right-y', 'turned'], ['left-y', 'same']]);
@@ -47,9 +46,9 @@ test('a pitch that reads up when pushed forward is turned round', () => {
   assert.deepEqual([pitch.channel, pitch.sign, pitch.rest, pitch.reads], [1, -1, 0, { forward: 1, back: -1 }]);
   assert.equal(channels.find((c) => c.input.endsWith('left-y'))!.rest, -1);
   assert.equal(channels.length, had.length); // the inputs not recorded stay
-  const valid = validateLayout({ ...layout, channels });
+  const valid = validateMapping({ ...layout, channels });
   assert.ok(valid.ok && valid.value.channels.some((c) => c.reads?.forward === 1));
-  assert.ok(!validateLayout({ ...layout, channels: [{ ...pitch, reads: { sideways: 1 } }] }).ok);
+  assert.ok(!validateMapping({ ...layout, channels: [{ ...pitch, reads: { sideways: 1 } }] }).ok);
 });
 
 test('a stick let go on its way to the other side is not there yet, nor is a brushed one', () => {
@@ -99,4 +98,13 @@ test('two channels that move alike: the one it had', () => {
   const h = new Hands(only('se'), new Map([['radiomaster-pocket/se', 7]]));
   h.put({ 6: 1, 7: 1 });
   assert.equal(h.recorder.done.get('radiomaster-pocket/se')!.channel, 7);
+});
+
+test('over what a browser takes from the default: only what was recorded becomes its own', () => {
+  const h = new Hands(only('right-y', 'right-x'));
+  h.put({ 1: 1 }); h.put({ 1: -1 }); h.put({ 1: 0 }, 100);
+  const read = SHIPPED_DB.mappings.find((m) => m.id === 'radiomaster-pocket/usb/classic-chromium-windows')!.channels;
+  const { channels, results } = applyRecording([], h.recorder, TESTED, SOURCE, read);
+  assert.deepEqual(channels.map((c) => c.input.split('/')[1]), ['right-y']);
+  assert.deepEqual(results.map((r) => r.change), ['same'], 'against what it read, not as new');
 });

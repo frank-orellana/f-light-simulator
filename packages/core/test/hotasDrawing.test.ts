@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { hotasParts, hotasPartsByChannel, isHotasOne } from '../src/controllers/hotasParts.ts';
 import { hotasSvg } from '../src/controllers/hotasSvg.ts';
-import { inputsOf } from '../src/controllers/match.ts';
+import { inputsOf } from '../src/controllers/db.ts';
 import { SEED_DB } from '../src/controllers/seed.ts';
 import { SHIPPED_DB } from '../src/controllers/shipped.ts';
 
@@ -24,9 +24,9 @@ test('every input of the HOTAS One is a part of its drawing, by its label or its
   assert.ok(isHotasOne(SEED_DB, HOTAS) && !isHotasOne(SEED_DB, 'xinput'));
 });
 
-test('a connected HOTAS One: the part on each raw channel, as its layout says', () => {
-  const layout = SHIPPED_DB.layouts.find((l) => l.id === `${HOTAS}/usb/chromium-windows-web`)!;
-  const parts = hotasPartsByChannel({ db: SHIPPED_DB, modelId: HOTAS, layout });
+test('a connected HOTAS One: the part on each raw channel, as its browser mapping says', () => {
+  const mapping = SHIPPED_DB.mappings.find((m) => m.id === `${HOTAS}/usb/chromium-windows-web`)!;
+  const parts = hotasPartsByChannel({ db: SHIPPED_DB, modelId: HOTAS, mapping });
   assert.deepEqual([0, 1, 2, 5, 7, 9, 10, 20].map((c) => parts.get(c)?.part), ['roll', 'pitch', 'throttle', 'twist', 'rocker', 'hat', 'trigger', 'view']);
   assert.equal(parts.get(2)?.sign, -1, 'the throttle reads -1 pushed forward');
   assert.equal(parts.get(1)?.sign, 1);

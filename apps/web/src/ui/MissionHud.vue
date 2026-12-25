@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import type { AssistLevel } from '@f-light/core/assist';
 import type { Mission } from '@f-light/core/mission/mission';
 import type { MissionSnapshot } from '@f-light/core/mission/runner';
 import { t } from '../i18n';
+import FigureGuide from './FigureGuide.vue';
 import { raceTime } from './raceTime';
 
 defineOptions({ live: true }); // follows every frame, as it should (dev/renderGuard.ts)
@@ -11,7 +13,10 @@ const props = defineProps<{
   missionId: string;
   mission: Mission;
   snapshot: MissionSnapshot;
+  /** The flight mode flown, on an aircraft with one. */
+  assist?: AssistLevel;
 }>();
+defineEmits<{ sport: [] }>();
 
 const copy = computed(() => t.missions[props.missionId as keyof typeof t.missions]);
 const title = computed(() => copy.value?.name ?? props.missionId);
@@ -33,6 +38,14 @@ const figures = computed(() => {
     steps: all.map((i) => (i < index ? 'done' : i === index ? 'now' : 'todo')),
   };
 });
+/** In an air show, a small moving picture of what to fly now. */
+const guide = computed(() => {
+  const trigger = props.snapshot.next?.trigger;
+  if (!trigger || !props.mission.objectives.some((o) => o.trigger.kind === 'manoeuvre')) return null;
+  return trigger.kind === 'manoeuvre' ? trigger.manoeuvre : trigger.kind === 'gate' ? 'pass' : trigger.kind === 'landing' ? 'land' : null;
+});
+/** Easy and Trainer never let it turn over: a figure cannot be flown in them. */
+const tooTame = computed(() => !!figures.value && (props.assist === 'easy' || props.assist === 'trainer') ? props.assist : null);
 /** A hover held or a target kept near: how much of it so far, 0 to 1. */
 const heldShare = computed(() => (props.snapshot.held ? Math.min(1, props.snapshot.held.seconds / props.snapshot.held.needed) : 0));
 </script>
@@ -44,10 +57,19 @@ const heldShare = computed(() => (props.snapshot.held ? Math.min(1, props.snapsh
       <span class="step">{{ t.mission.objective(stepNumber, snapshot.count) }}</span>
       <span class="timer">{{ clock }}</span>
     </div>
-    <p v-if="objectiveText" class="obj">{{ objectiveText }}</p>
-    <div v-if="figures" class="figures">
-      <span>{{ figures.text }}</span>
-      <span v-for="(step, i) in figures.steps" :key="i" class="dot" :class="step" />
+    <div class="task">
+      <FigureGuide v-if="guide" :key="guide" :figure="guide" />
+      <div>
+        <p v-if="objectiveText" class="obj">{{ objectiveText }}</p>
+        <div v-if="figures" class="figures">
+          <span>{{ figures.text }}</span>
+          <span v-for="(step, i) in figures.steps" :key="i" class="dot" :class="step" />
+        </div>
+      </div>
+    </div>
+    <div v-if="tooTame" class="mode">
+      <span>{{ t.mission.modeHolds(t.assists[tooTame].name) }}</span>
+      <button @click="$emit('sport')">{{ t.mission.flySport(t.assists.sport.name) }}</button>
     </div>
     <div v-if="snapshot.held" class="held">
       <span class="bar"><span :style="{ width: `${heldShare * 100}%` }" /></span>
@@ -91,6 +113,12 @@ const heldShare = computed(() => (props.snapshot.held ? Math.min(1, props.snapsh
 .dot { width: 9px; height: 9px; border-radius: 50%; border: 2px solid #ffb178; box-sizing: border-box; }
 .dot.done { background: #3fd17a; border-color: #3fd17a; }
 .dot.now { background: #ff8a3d; border-color: #ff8a3d; }
+.task { display: flex; align-items: center; gap: 10px; }
+.mode { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 8px; font-size: 13px; font-weight: 600; color: #ffd27a; }
+.mode button {
+  flex: none; min-height: 40px; padding: 0 14px; border: 0; border-radius: 9px; background: #ff8a3d; color: #1b1108;
+  font: inherit; font-weight: 700; pointer-events: auto; cursor: pointer;
+}
 .held { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
 .bar { flex: 1; height: 6px; border-radius: 3px; background: #2e4256; overflow: hidden; }
 .bar span { display: block; height: 100%; background: #3fd17a; }

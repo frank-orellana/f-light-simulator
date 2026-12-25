@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { AUX_GROUP_NAMES, AUX_GROUPS, auxGroup, canShareInput, inputsTaken, inputUser } from '../src/auxGroups.ts';
+import { AUX_GROUP_NAMES, AUX_GROUPS, auxGroup, canShareInput, inputsTaken, inputUser, mappingOf } from '../src/auxGroups.ts';
 import { AUX_NAMES, readControls, type AuxName, type Binding, type Mapping } from '../src/input.ts';
 
 const sw = (channel: number): Binding => ({ channel, rest: 0, min: -1, max: 1, sign: 1 });
@@ -47,4 +47,10 @@ test('inputUser names the control that keeps an input, and not one that may shar
   assert.equal(inputUser('flaps', b(6), m), undefined, 'a drone\'s and an airplane\'s');
   assert.equal(inputUser('throttle', b(6), m), 'turtle');
   assert.equal(inputUser('yaw', b(4), m), undefined, 'its own');
+});
+
+test('mappingOf keeps the sticks, what every aircraft uses and one kind\'s own', () => {
+  const mapping: Mapping = { roll: sw(0), flightMode: sw(4), turtle: sw(5), flaps: sw(5), throttleHold: sw(6), reset: sw(7) };
+  assert.deepEqual(Object.keys(mappingOf('airplanes', mapping)), ['roll', 'flightMode', 'flaps', 'reset']);
+  assert.deepEqual(Object.keys(mappingOf('drones', mapping)), ['roll', 'flightMode', 'turtle', 'reset']);
 });

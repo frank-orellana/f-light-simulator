@@ -85,7 +85,7 @@ export const AUX_CONTROLS = {
   flightMode: { kind: 'switch', positions: 3 }, // what each position means is the aircraft's
   arm: { kind: 'switch', positions: 2 }, // drone motors: 0 = disarmed
   reset: { kind: 'switch', positions: 2, press: true }, // the game, not the aircraft: resets on each move to 1
-  view: { kind: 'switch', positions: 2, press: true }, // the game too: the next view on each move to 1
+  view: { kind: 'switch', positions: 3, press: true }, // the game too: the next view on each press, or each move of a switch (readCycle)
   fastForward: { kind: 'switch', positions: 2, press: true }, // the game: the next speed (1×, 2×, 4×) on each move to 1
   throttleHold: { kind: 'switch', positions: 2 }, // helicopter: 1 = engine to idle, motor off (autorotation)
   governor: { kind: 'switch', positions: 2 }, // helicopter: 0 = governor off; unbound, the assist level decides
@@ -727,8 +727,9 @@ export function readSwitch(raw: number[], b: Binding, positions: number): number
 }
 
 /** Switches on buttons that step (Binding.step) or have one per position (Binding.each):
- *  whether each button was down, and where the switch is. */
-export type SwitchSteps = Partial<Record<AuxName, { down: boolean; position: number; back?: boolean; held?: boolean[]; moved?: boolean }>>;
+ *  whether each button was down, and where the switch is. For one that goes round (readCycle):
+ *  where its input was (at), its place in the round, and whether this read moved it on. */
+export type SwitchSteps = Partial<Record<AuxName, { down: boolean; position: number; back?: boolean; held?: boolean[]; moved?: boolean; at?: number; stepped?: boolean }>>;
 
 const pressed = (raw: number[], channel: number) => (raw[channel] ?? 0) > 0.5;
 type StepState = NonNullable<SwitchSteps[AuxName]>;
@@ -765,6 +766,21 @@ function readStep(raw: number[], b: Binding, total: number, s: StepState): numbe
   return Math.min(s.position, total - 1);
 }
 
+/**
+ * A control that goes round (view): its place, one on for each press of a button, or for each
+ * change of position of a switch, whichever way it moves. Letting a button go is no step.
+ */
+function readCycle(raw: number[], b: Binding, total: number, steps: SwitchSteps, name: AuxName): number {
+  const hat = !b.hat && isHatRest(b.rest); // a whole hat: any way pressed
+  const button = hat || !!b.hat || (b.min === 0 && b.max === 1);
+  const at = hat ? Number(!isHatRest(raw[b.channel] ?? b.rest)) : button ? Number(readThrottle(raw, b) > 0.5) : readSwitch(raw, b, total);
+  const s = (steps[name] ??= { down: false, position: 0, at }); // where it is when first read is no step
+  s.stepped = at !== s.at && (!button || at === 1);
+  if (s.stepped) s.position = (s.position + 1) % total;
+  s.at = at;
+  return s.position;
+}
+
 /** A switch a button steps, whose place before the first press is only where it was built to start.
  *  The flight mode counts by its changes alone (FlightSession.assist), so it always reads. */
 const saysNothingYet = (name: AuxName, b: Binding | undefined, steps: SwitchSteps) =>
@@ -773,11 +789,13 @@ const saysNothingYet = (name: AuxName, b: Binding | undefined, steps: SwitchStep
 /**
  * Controls as flown: a switch on a button that steps it is left out until the button is first pressed, as
  * the keyboard's are. Off and not said differ: with nothing said a drone arms and turns itself over, and a
- * helicopter's governor is the assist level's.
+ * helicopter's governor is the assist level's. The view reads 1 on the read that steps it, else 0, as a
+ * press: with several controllers, each one's own place in the round would hide some steps.
  */
 export function flownControls(raw: number[], m: Mapping, steps: SwitchSteps): Controls {
   const c = readControls(raw, m, steps);
   if (c.aux) for (const name of AUX_NAMES) if (saysNothingYet(name, m[name], steps)) delete c.aux[name];
+  if (c.aux?.view !== undefined) c.aux.view = steps.view?.stepped ? 1 : 0;
   return c;
 }
 
@@ -814,7 +832,8 @@ export function readControls(raw: number[], m: Mapping, steps?: SwitchSteps): Co
     const extra = name === 'flightMode' && b.easy ? 1 : 0; // Easy, before the first position
     const total = (lever ? notches : spec.positions) + extra;
     const scale = (position: number) => (lever ? position / (notches - 1) : position - extra);
-    if (b.each && b.none !== undefined) aux[name] = scale(readEachHeld(raw, b.each, b.none, total));
+    if (name === 'view' && steps) aux[name] = readCycle(raw, b, total, steps, name);
+    else if (b.each && b.none !== undefined) aux[name] = scale(readEachHeld(raw, b.each, b.none, total));
     else if (b.each) {
       const s = steps ? (steps[name] ??= { down: false, position: 0 }) : undefined;
       aux[name] = scale(readEach(raw, b.each, total, s));

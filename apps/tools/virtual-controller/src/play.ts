@@ -8,7 +8,7 @@
 //   pnpm virtual-controller --browser firefox
 import { parseArgs } from 'node:util';
 import { fileURLToPath } from 'node:url';
-import type { KnownLayout } from '@f-light/core/controllers/db';
+import type { BrowserMapping } from '@f-light/core/controllers/db';
 import { SHIPPED_DB } from '@f-light/core/controllers/shipped';
 import { chromium, firefox, type Page } from 'playwright';
 import { devServer, withoutWorld } from '../../../web/e2e/game.ts';
@@ -202,16 +202,16 @@ async function capture(page: Page) {
   await pico.pose({});
 }
 
-/** Recorded move by move over a layout whose pitch is the wrong way round: only that changes, and it is saved. */
+/** Recorded move by move over a mapping whose pitch is the wrong way round: only that changes, and it is saved. */
 async function record(page: Page) {
   const db = structuredClone(SHIPPED_DB);
-  for (const l of db.layouts) for (const c of l.channels) if (c.input === 'radiomaster-pocket/right-y') delete c.sign;
+  for (const m of db.mappings) for (const c of m.channels) if (c.input === 'radiomaster-pocket/right-y') delete c.sign;
   await page.route('**/v1/controllers', (route) => route.fulfill({ json: db }));
-  const saved: KnownLayout[] = [];
-  await page.route('**/records/layout*', async (route) => {
-    const layout = route.request().postDataJSON() as KnownLayout;
-    saved.push(layout);
-    await route.fulfill({ json: layout });
+  const saved: BrowserMapping[] = [];
+  await page.route('**/records/mapping*', async (route) => {
+    const mapping = route.request().postDataJSON() as BrowserMapping;
+    saved.push(mapping);
+    await route.fulfill({ json: mapping });
   });
   await page.reload();
   await page.getByText('RadioMaster Pocket').first().waitFor({ timeout: 30_000 });
@@ -239,7 +239,7 @@ async function record(page: Page) {
   await press(page, 'Save as tested', '.record button');
   await page.locator('.record').waitFor({ state: 'detached', timeout: SLOW });
   const pitch = saved[0]?.channels.find((c) => c.input === 'radiomaster-pocket/right-y');
-  check(saved.length === 1 && pitch?.channel === PITCH && pitch.sign === -1 && pitch.status === 'tested', `saved ${saved.length} layouts, pitch as ${JSON.stringify(pitch)}`);
+  check(saved.length === 1 && pitch?.channel === PITCH && pitch.sign === -1 && pitch.status === 'tested', `saved ${saved.length} mappings, pitch as ${JSON.stringify(pitch)}`);
 }
 
 type App = 'game' | 'manager' | 'blank';

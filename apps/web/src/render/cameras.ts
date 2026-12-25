@@ -9,15 +9,10 @@ import type { Scene } from '@babylonjs/core/scene';
 import type { AirplaneLook } from '@f-light/core/aircraft';
 import { groundZoom, type FovView } from '@f-light/core/settings';
 import { lookAhead, type Look } from '@f-light/core/look';
+import type { View } from './views';
 
-/** ground: standing beside the runway; cockpit: pilot's seat or FPV camera; chase: follows behind. */
-export const VIEWS = ['ground', 'cockpit', 'chase'] as const;
-export type View = typeof VIEWS[number];
 /** Radio screen picture-in-picture also uses the RC model's onboard camera. */
 export type CameraView = View | 'onboard';
-/** The view after this one in an aircraft's list (all three by default); from one not in it, its first. */
-export const nextView = (view: View, views: readonly View[] = VIEWS) => views[(views.indexOf(view) + 1) % views.length];
-
 /** Layer of meshes only seen from the cockpit view. Babylon's default masks leave it out. */
 export const COCKPIT_LAYER = 0x10000000;
 /** Layer of meshes every view sees but the cockpit's, such as the windows' outside. */

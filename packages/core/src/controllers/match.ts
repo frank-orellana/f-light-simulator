@@ -1,12 +1,13 @@
-// Finding the known layout for a connected controller, and turning it into a mapping the game
-// flies with (docs/CONTROLLER_DB.md, "At runtime").
+// Finding the known layout and browser mapping for a connected controller, and turning them into
+// the controls the game flies with (docs/CONTROLLER_DB.md, "At runtime").
 import { AUX_CONTROLS, auxSteps, auxWay, isCentred, isHoldAux, isNudgeAux, remapMode, takesTwoButtons, type AuxName, type Binding, type InputName, type Mapping, type StickMode } from '../input.ts';
 import { canShareInput } from '../auxGroups.ts';
 import {
-  ACTION_MODE, isTrusted, modelOfLayout, type ChannelFact, type ControllerDb, type ControllerModel,
-  type KnownInput, type KnownIssue, type KnownLayout, type LayoutMatch,
+  ACTION_MODE, isTrusted, type BrowserMapping, type ChannelFact, type ControllerDb, type ControllerLayout, type ControllerModel,
+  type KnownInput, type KnownIssue,
 } from './db.ts';
 import { actionWay, gamepadParts } from './gamepadParts.ts';
+import { resolvedChannels } from './layouts.ts';
 import type { SystemInfo } from './system.ts';
 
 /** A connected controller as the browser reports it. */
@@ -25,7 +26,8 @@ export interface PadSeen {
 export type MatchQuality = 'exact' | 'close' | 'guess';
 
 export interface LayoutMatchResult {
-  layout: KnownLayout;
+  mapping: BrowserMapping;
+  layout: ControllerLayout;
   model: ControllerModel;
   quality: MatchQuality;
   score: number;
@@ -33,17 +35,15 @@ export interface LayoutMatchResult {
   reasons: string[];
 }
 
-/** Every name a layout goes by: its key, and the other keys and Gamepad ids it is for. */
-export const layoutNames = (m: LayoutMatch): string[] => [...new Set([m.key, ...(m.ids ?? [])])];
 /** Whether a layout is for a controller with this key or id, whatever the browser and counts. */
-export const isNamed = (m: LayoutMatch, pad: Pick<PadSeen, 'key' | 'id'>): boolean =>
-  layoutNames(m).some((n) => n === pad.key || n === pad.id);
+export const isNamed = (layout: Pick<ControllerLayout, 'names'>, pad: Pick<PadSeen, 'key' | 'id'>): boolean =>
+  layout.names.some((n) => n === pad.key || n === pad.id);
 
-/** How well one layout fits; null when it cannot be this controller. */
-export function scoreLayout(layout: KnownLayout, pad: PadSeen, sys: SystemInfo): Omit<LayoutMatchResult, 'model'> | null {
-  const m = layout.match;
+/** How well one mapping of a layout fits; null when it cannot be this controller. */
+export function scoreMapping(layout: ControllerLayout, mapping: BrowserMapping, pad: PadSeen, sys: SystemInfo): Omit<LayoutMatchResult, 'model'> | null {
+  const m = mapping.when;
   const reasons: string[] = [];
-  if (!isNamed(m, pad)) return null;
+  if (!isNamed(layout, pad)) return null;
   let score = 100;
   let systemOk = true;
   if (m.browser !== undefined) {
@@ -70,42 +70,41 @@ export function scoreLayout(layout: KnownLayout, pad: PadSeen, sys: SystemInfo):
   // Another browser or OS reads a model differently: fall back to the model alone only when
   // the counts agree (CONTROLLERS.md, Recognising a controller).
   if (!systemOk && countsOk === false) return null;
-  if (isTrusted(layout.status)) score += 3;
-  // One that names no browser is for this one too: "close" would ask for another layout beside it.
+  if (isTrusted(mapping.status)) score += 3;
+  // One that names no browser is for this one too: "close" would ask for another mapping beside it.
   const quality: MatchQuality = systemOk && (countsOk ?? (m.browser !== undefined && m.os !== undefined))
     ? 'exact' : countsOk ? 'close' : 'guess';
-  return { layout, quality, score, reasons };
+  return { mapping, layout, quality, score, reasons };
 }
 
-/** Whether nothing speaks against a layout here: not its browser, version, system nor counts. One for
+/** Whether nothing speaks against a mapping here: not its browser, version, system nor counts. One for
  *  another browser still scores by its name, but what is read here says nothing about it. */
 export const isForHere = (fit: Pick<LayoutMatchResult, 'reasons'> | null): boolean =>
   !!fit && !fit.reasons.some((r) => r.startsWith('-'));
 
-/** Every layout that may fit, best first. Only shipped ones when shippedOnly (the game). */
+/** Every mapping that may fit, with its layout, best first. Only shipped ones when shippedOnly (the game). */
 export function matchLayouts(db: ControllerDb, pad: PadSeen, sys: SystemInfo, shippedOnly = false): LayoutMatchResult[] {
   const out: LayoutMatchResult[] = [];
   for (const layout of db.layouts) {
-    if (shippedOnly && layout.status !== 'shipped') continue;
-    const r = scoreLayout(layout, pad, sys);
-    const model = r && modelOfLayout(db, layout);
-    if (r && model) out.push({ ...r, model });
+    const model = isNamed(layout, pad) && db.models.find((m) => m.id === layout.modelId);
+    if (!model) continue;
+    for (const mapping of db.mappings) {
+      if (mapping.layoutId !== layout.id || (shippedOnly && mapping.status !== 'shipped')) continue;
+      const r = scoreMapping(layout, mapping, pad, sys);
+      if (r) out.push({ ...r, model });
+    }
   }
   return out.sort((a, b) => b.score - a.score);
 }
 
-/** The best layout, or null. */
+/** The best mapping and its layout, or null. */
 export const bestLayout = (db: ControllerDb, pad: PadSeen, sys: SystemInfo, shippedOnly = false) =>
   matchLayouts(db, pad, sys, shippedOnly)[0] ?? null;
 
-/** The model's inputs, in their order. */
-export const inputsOf = (db: ControllerDb, modelId: string): KnownInput[] =>
-  db.inputs.filter((i) => i.modelId === modelId).sort((a, b) => a.order - b.order || a.label.localeCompare(b.label));
-
-/** The maker's name for each raw channel of a layout (for the Raw tab: "SA" rather than "Axis 5"). */
-export function channelNames(db: ControllerDb, layout: KnownLayout): Map<number, string> {
+/** The maker's name for each raw channel of a mapping (for the Raw tab: "SA" rather than "Axis 5"). */
+export function channelNames(db: ControllerDb, mapping: BrowserMapping): Map<number, string> {
   const out = new Map<number, string>();
-  for (const c of layout.channels) {
+  for (const c of resolvedChannels(db, mapping)) {
     const input = db.inputs.find((i) => i.id === c.input);
     if (!input) continue;
     const name = c.hat ? `${input.label} (${c.hat === 'x' ? '←→' : '↑↓'})` : input.label;
@@ -151,7 +150,7 @@ export function guessBinding(input: KnownInput, c: ChannelFact, action: InputNam
 }
 
 /**
- * A mapping from a layout's channels and their inputs' default actions, in the pilot's stick
+ * The game's controls from a browser mapping's channels and their inputs' default actions, in the pilot's stick
  * mode. Stick actions are written in Mode 2. Two inputs for one function: the first in the
  * model's input order wins (not the order the channels were mapped in), except two buttons for
  * a control buttons step (flight mode; flaps that say no way): the first steps it down the list of
@@ -160,20 +159,20 @@ export function guessBinding(input: KnownInput, c: ChannelFact, action: InputNam
  * input only as canShareInput allows. A hat mapped without its way (x or y) is left out: one
  * channel carries both ways and rests outside -1..1, so it reads as neither axis nor button.
  */
-export function mappingFromLayout(db: ControllerDb, layout: KnownLayout, mode: StickMode): Mapping {
+export function controlsFromMapping(db: ControllerDb, mapping: BrowserMapping, mode: StickMode): Mapping {
   const m: Mapping = {};
   // Taken per channel and hat way: a hat's x and y drive two controls (look around).
   const auxOnChannel = new Map<string, InputName[]>();
-  const facts = layout.channels
+  const facts = resolvedChannels(db, mapping)
     .map((c) => ({ c, input: db.inputs.find((i) => i.id === c.input) }))
     .filter((f): f is { c: ChannelFact; input: KnownInput } => !!f.input && !(f.input.kind === 'hat' && !f.c.hat))
     .sort((a, b) => a.input.order - b.input.order || a.c.channel - b.c.channel);
-  const model = db.connections.find((x) => x.id === layout.connectionId)?.modelId;
+  const model = db.layouts.find((x) => x.id === mapping.layoutId)?.modelId;
   const parts = model ? gamepadParts(db, model) : new Map<string, never>();
   /** Controls with one of their two buttons so far, and the way it moves them. */
   const half = new Map<InputName, 1 | -1>();
   for (const { c, input } of facts) {
-    const onButton = layout.match.axes !== undefined ? c.channel >= layout.match.axes : input.kind === 'button';
+    const onButton = mapping.when.axes !== undefined ? c.channel >= mapping.when.axes : input.kind === 'button';
     for (const action of input.actions) {
       const name = action.name;
       const had = m[name];

@@ -2,9 +2,9 @@
 // (places/tiles/city/14/x/y.bin), a layer apart from the OpenStreetMap buildings, which the game
 // leaves out where a tile's `cover` says that the city's model stands.
 //
-// Format FLCM v2 (little-endian):
+// Format FLCM v3 (little-endian):
 //   0..3   ASCII "FLCM"
-//   4..5   uint16 version (2)
+//   4..5   uint16 version (3)
 //   6..7   uint16 building count
 //   8..    COVER x COVER bits, rows from the south, each from the west: where buildings stand
 //   then for each building:
@@ -46,7 +46,7 @@ export function cityOf(tile: TileKey): CityId | undefined {
 
 const MAGIC = 0x4d434c46; // "FLCM" in little-endian
 /** The format's number: also in the tiles' addresses. */
-export const CITY_MODELS_VERSION = 2;
+export const CITY_MODELS_VERSION = 3;
 /** Cells of the cover along each side of a tile: about 4 m each. */
 export const COVER = 448;
 const COVER_BYTES = COVER * COVER / 8, HEADER_BYTES = 8 + COVER_BYTES, BUILDING_BYTES = 22;

@@ -1,8 +1,8 @@
 // Which physical part of a Thrustmaster T.Flight HOTAS One each of its inputs is (the X button on
 // the throttle, the twist of the stick...), whatever it was named: "Button 5 (X)" and "Button X (5)"
 // are one part. For drawing it (hotasSvg.ts) in the controller manager and the game's setup.
-import type { ControllerDb, KnownLayout } from './db.ts';
-import { inputsOf } from './match.ts';
+import { inputsOf, type BrowserMapping, type ControllerDb } from './db.ts';
+import { resolvedChannels } from './layouts.ts';
 
 /** Its buttons in the order of their numbers on Windows (the manual's B1..B5, F1, F2, X/A/B/Y). */
 const BUTTON_PARTS = ['trigger', 'f2', 'b1', 'b2', 'x', 'a', 'b', 'y', 'b3', 'b4', 'view', 'menu', 'prev', 'next', 'b5'] as const;
@@ -46,10 +46,11 @@ export function hotasParts(db: ControllerDb, modelId: string): Map<string, Hotas
  *  throttle reads -1 pushed forward), as in ChannelFact.sign. */
 export interface HotasChannel { part: HotasPart; sign: 1 | -1 }
 
-/** The part on each raw channel of a connected HOTAS One, as its layout in the database says. */
-export function hotasPartsByChannel(known: { db: ControllerDb; modelId: string; layout: KnownLayout }): Map<number, HotasChannel> {
+/** The part on each raw channel of a connected HOTAS One, as its browser mapping in the database
+ *  says (with what it takes from the mapping for any browser). */
+export function hotasPartsByChannel(known: { db: ControllerDb; modelId: string; mapping: BrowserMapping }): Map<number, HotasChannel> {
   const parts = hotasParts(known.db, known.modelId);
-  return new Map(known.layout.channels.flatMap((c) => {
+  return new Map(resolvedChannels(known.db, known.mapping).flatMap((c) => {
     const part = parts.get(c.input);
     return part ? [[c.channel, { part, sign: c.sign ?? 1 }] as const] : [];
   }));

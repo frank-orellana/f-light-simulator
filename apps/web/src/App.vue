@@ -79,6 +79,7 @@ import { ControlWatch } from '@f-light/core/controlWatch';
 import { nextView, startRenderer, VIEWS, type DebugLayers, type Renderer, type ScreenPoint, type ShaderFailure, type View } from './render/scene';
 import { treeShape } from '@f-light/core/trees';
 import { loadTerrain, loadTreeFile } from './render/field';
+import { createStartPillar, type StartPillar } from './render/lightPillar';
 import { createMissionMarkers, type MissionMarkers } from './render/missionMarkers';
 import { clearPlaceCache, loadPlaceCatalog, resolveMap, type ResolvedPlaceEntry } from './platform/places';
 import type { PreviewStats } from './dev/PoiPreviewHud.vue';
@@ -91,6 +92,8 @@ import { mappingInMode } from '@f-light/core/profile';
 import { knownFor } from './input/knownControllers';
 import ControllerConnect from './ui/ControllerConnect.vue';
 import ControllerStatus from './ui/ControllerStatus.vue';
+import ControlsCard from './ui/ControlsCard.vue';
+import { xboxPartsOf } from './ui/xboxParts';
 import Live from './ui/Live.vue';
 import Osd from './ui/osd/Osd.vue';
 import DebugPanel from './ui/DebugPanel.vue';
@@ -158,6 +161,7 @@ function recentreView() {
 watch(view, recentreView);
 const profile = ref<Profile>(defaultProfile());
 const settingsOpen = ref(false); // pauses the simulation while open
+const controlsOpen = ref(false); // what each control does, looked up in flight: it pauses too
 const settingsTab = ref<SettingsTab>('general');
 const editingLayout = ref(false); // dragging OSD elements around; also paused
 const calibrating = ref(false);
@@ -1266,6 +1270,21 @@ function drawMission() {
   if (scene) (missionMarkers ??= createMissionMarkers(scene)).update(missionSnapshot.value, session.aircraft.state.position);
 }
 
+/** A pillar of light at the start in free flight, where the arrow at the screen's edge points
+ *  while it is out of sight (ui/osd/OsdHomeArrow.vue); not in the way of one who is there. */
+let startPillar: StartPillar | null = null;
+const START_NEAR = 30; // m
+function drawStart(start: Vec3) {
+  const scene = renderer?.scene;
+  if (startPillar && startPillar.scene !== scene) {
+    startPillar.dispose();
+    startPillar = null;
+  }
+  const shown = flying.value && !previewSlug.value && !raceRunner && !missionRunner && !trainingRunner
+    && profile.value.osd.show.homeArrow && view.value !== 'ground' && home.distance >= START_NEAR;
+  if (scene && (shown || startPillar)) (startPillar ??= createStartPillar(scene)).update(shown ? start : null, findAircraft(flown.value!)?.scale === 'fullSize');
+}
+
 function stopMission() {
   detachMission?.();
   detachMission = null;
@@ -1351,7 +1370,7 @@ function saveCalibration(controller: ControllerProfile, stay: boolean) {
   const usual = knownFor(p, profile.value.stickMode), saved = mappingInMode(controller, profile.value.stickMode);
   const corrected = usual?.flies && saved ? correctedSticks(usual.profile.mapping!, saved) : [];
   if (corrected.length) {
-    reportError({ level: 'warning', code: 'known_setup_corrected', message: `${usual!.match.layout.id}: ${corrected.join(', ')}`, source: p.key });
+    reportError({ level: 'warning', code: 'known_setup_corrected', message: `${usual!.match.mapping.id}: ${corrected.join(', ')}`, source: p.key });
   }
   profile.value.controllers[key] = withProduct(controller);
   selectPad(p.index);
@@ -1972,6 +1991,10 @@ function onKey(code: string) {
     if (code === 'Escape') settingsOpen.value = false;
     return;
   }
+  if (controlsOpen.value) {
+    if (code === 'Escape') controlsOpen.value = false;
+    return;
+  }
   if (setupFor.value) {
     if (code === 'Escape') setupFor.value = null;
     return;
@@ -2011,7 +2034,7 @@ const onUiClick = (e: MouseEvent) => {
 addEventListener('click', onUiClick, { capture: true });
 const speedCheck = import.meta.env.DEV ? createSpeedCheck() : undefined;
 const hitches = import.meta.env.DEV && !benchOn && !navigator.webdriver ? createHitches() : undefined;
-let lastResetSwitch: number | undefined, lastViewSwitch: number | undefined, lastFastSwitch: number | undefined;
+let lastResetSwitch: number | undefined, lastFastSwitch: number | undefined;
 let lastMenuSwitch: number | undefined, lastResetViewSwitch: number | undefined, lastOutsideSwitch: number | undefined;
 /** The outside view the cockpit or outside toggle goes back to: the last one flown, chase at first. */
 let lastOutside: View = 'chase';
@@ -2114,6 +2137,21 @@ function startChannel() {
   const start = p.axes + STANDARD_START;
   return controlsByChannel(mapping.value).get(start)?.every((name) => name === 'arm') ? start : null;
 }
+watch(flying, () => { controlsOpen.value = false; });
+/** The controller for the card of what each part does: its Start with the menu it opens by default. */
+const cardPad = computed(() => {
+  const p = pad.value, m = mapping.value;
+  if (!p || !m) return undefined;
+  const start = defaultMenuChannel(m, p);
+  return {
+    name: padName.value, axes: p.axes, parts: xboxPartsOf(p, padConfig.value?.type ?? p.info.type),
+    mapping: start === null ? m : { ...m, menu: { channel: start, rest: 0, min: 0, max: 1, sign: 1 as const } },
+  };
+});
+const flownKind = computed(() => {
+  const category = flown.value ? findAircraft(flown.value)?.category : undefined;
+  return category === 'drone' ? 'drones' : category === 'helicopter' ? 'helicopter' : 'airplanes';
+});
 /** Whether a gamepad's Start pauses, by default or as the player set it. */
 function startPauses() {
   const p = pad.value;
@@ -2171,7 +2209,7 @@ function frame(elapsed: number) {
   if (controls.aux?.flaps !== undefined && !flownFlaps.value) controls.aux = { ...controls.aux, flaps: undefined };
   // Paused while a menu or completion overlay covers the screen.
   if (raceLoading.value && flying.value) settleRace(elapsed);
-  let running = flying.value && !vrGuideOpen.value && !settingsOpen.value && !calibrating.value && !editingLayout.value && !setupFor.value && !trainingComplete.value
+  let running = flying.value && !controlsOpen.value && !vrGuideOpen.value && !settingsOpen.value && !calibrating.value && !editingLayout.value && !setupFor.value && !trainingComplete.value
     && !raceDone.value && !raceLoading.value && !missionDone.value;
   padMenu(running, input);
   running &&= flying.value;
@@ -2181,9 +2219,7 @@ function frame(elapsed: number) {
   const resetSwitch = running ? input.aux?.reset : undefined;
   if (resetSwitch === 1 && lastResetSwitch === 0) playerReset();
   lastResetSwitch = resetSwitch;
-  const viewSwitch = running ? input.aux?.view : undefined;
-  if (viewSwitch === 1 && lastViewSwitch === 0) view.value = nextView(view.value, flownViews.value);
-  lastViewSwitch = viewSwitch;
+  if (running && input.aux?.view === 1) view.value = nextView(view.value, flownViews.value); // 1 only as it steps (flownControls)
   const fastSwitch = running ? input.aux?.fastForward : undefined;
   if (fastSwitch === 1 && lastFastSwitch === 0) nextSpeed();
   lastFastSwitch = fastSwitch;
@@ -2255,14 +2291,16 @@ function frame(elapsed: number) {
     const gate = activeNextGate ? raceRunner?.track.gates.find((g) => g.id === activeNextGate) : undefined;
     raceArrowTarget = gate ? gateMiddle(gate) : null;
   }
+  const startSpot = session.start();
   if (renderer && (raceArrowTarget || profile.value.osd.show.homeArrow)) {
-    renderer.screenPoint(raceArrowTarget ?? session.start(), home);
+    renderer.screenPoint(raceArrowTarget ?? startSpot, home);
     status.homeX = home.x;
     status.homeY = home.y;
     status.homeAhead = home.ahead;
     status.homeBearing = home.bearing;
     status.homeDistance = home.distance;
   }
+  drawStart(startSpot);
   if (running) {
     frameStats.add(elapsed, radioScreen.value !== null);
     if (renderer) {
@@ -2662,6 +2700,15 @@ onErrorCaptured((_err, instance) => {
     @open="settingsTab = 'controls'; settingsOpen = true"
   />
 
+  <button
+    v-if="flying && !previewSlug && !inVr && !settingsOpen && !editingLayout && (cardPad || onComputer)" class="controls-help"
+    :class="{ beside: !!pad && controllerActive }" :title="t.controlsCard.open" :aria-label="t.controlsCard.open" @click="controlsOpen = true"
+  >?</button>
+  <ControlsCard
+    v-if="controlsOpen && flying" :pad="cardPad" :keys="onComputer ? profile.keys : undefined" :kind="flownKind" :keys-first="!controllerActive"
+    @close="controlsOpen = false" @change="controlsOpen = false; settingsTab = 'controls'; settingsOpen = true"
+  />
+
   <WelcomeScreen
     v-if="welcomeUp" :controllers="pads" :touch="prefersTouch()" :first-visit="firstVisit"
     @done="closeWelcome" @calibrate="welcomeSetUp"
@@ -2758,7 +2805,7 @@ onErrorCaptured((_err, instance) => {
     :pb="racePb" :new-best="raceNewBest"
     @again="restartRace" @menu="flying = false"
   />
-  <Live><MissionHud v-if="flying && missionSnapshot && shownMission && !missionDone" :mission-id="missionId" :mission="shownMission" :snapshot="missionSnapshot" /></Live>
+  <Live><MissionHud v-if="flying && missionSnapshot && shownMission && !missionDone" :mission-id="missionId" :mission="shownMission" :snapshot="missionSnapshot" :assist="status.assist" @sport="pickLevel('sport')" /></Live>
   <Live><MissionSummary
     v-if="flying && missionSnapshot && missionDone" :mission-id="missionId" :snapshot="missionSnapshot"
     @again="restartMission" @menu="flying = false"
@@ -2836,6 +2883,16 @@ canvas { width: 100%; height: 100%; display: block; touch-action: none; }
 .calibrate-prompt.over-menu { bottom: calc(92px + env(safe-area-inset-bottom)); }
 @media ((orientation: portrait) and (max-width: 500px)) or ((orientation: landscape) and (max-height: 500px)) {
   .calibrate-prompt.over-menu { bottom: calc(64px + env(safe-area-inset-bottom)); }
+}
+/* Beside the controller icon (ControllerStatus) while a controller flies, else in its place. */
+.controls-help {
+  position: fixed; z-index: 4; width: 34px; min-height: 34px; height: 34px; padding: 0; border: 0; border-radius: 8px;
+  top: max(8px, env(safe-area-inset-top)); right: max(8px, env(safe-area-inset-right));
+  background: #0006; color: #eef3f7; font: 700 18px/1 system-ui, sans-serif; cursor: pointer;
+}
+.controls-help.beside { right: calc(max(8px, env(safe-area-inset-right)) + 40px); }
+@media (max-width: 500px) { /* the quick buttons reach that far */
+  .controls-help.beside { right: max(8px, env(safe-area-inset-right)); top: calc(max(8px, env(safe-area-inset-top)) + 40px); }
 }
 .vr-test { position: fixed; right: 16px; top: 50%; z-index: 9; min-height: 44px; padding: 0 18px; }
 kbd {

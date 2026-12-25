@@ -1,10 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { validateDb, validateInput, validateLayout, emptyDb, slug, type ControllerDb, type KnownLayout } from '../src/controllers/db.ts';
+import { inputsOf, validateDb, validateInput, validateLayout, validateMapping, emptyDb, slug, type ControllerDb, type BrowserMapping } from '../src/controllers/db.ts';
 import { SEED_DB } from '../src/controllers/seed.ts';
 import { SHIPPED_DB } from '../src/controllers/shipped.ts';
 import { systemFromSummary, systemFromUserAgent, describeSystem } from '../src/controllers/system.ts';
-import { bestLayout, matchLayouts, mappingFromLayout, channelNames, issuesFor, inputsOf, guessBinding, type PadSeen } from '../src/controllers/match.ts';
+import { bestLayout, matchLayouts, controlsFromMapping, channelNames, issuesFor, guessBinding, type PadSeen } from '../src/controllers/match.ts';
 import { controllerSvg } from '../src/controllers/drawing.ts';
 import { readSwitch } from '../src/input.ts';
 
@@ -19,7 +19,7 @@ const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
 test('the seed is a valid database, and only guessed or looked up', () => {
   const r = validateDb(SEED_DB, { seed: true });
   assert.ok(r.ok, r.ok ? '' : r.error);
-  const statuses = new Set([...SEED_DB.models, ...SEED_DB.inputs, ...SEED_DB.connections, ...SEED_DB.layouts, ...SEED_DB.issues].map((f) => f.status));
+  const statuses = new Set([...SEED_DB.models, ...SEED_DB.inputs, ...SEED_DB.layouts, ...SEED_DB.mappings, ...SEED_DB.issues].map((f) => f.status));
   assert.deepEqual([...statuses].filter((s) => s !== 'guessed' && s !== 'looked_up'), []);
   for (const i of SEED_DB.inputs) for (const a of i.actions) assert.ok(a.status === 'guessed' || a.status === 'looked_up', i.id);
 });
@@ -29,10 +29,10 @@ test('the seed covers the owner\'s controllers, each with a source on every fact
   for (const id of ['radiomaster-pocket', 'thrustmaster-tflight-hotas-one', 'nintendo-switch-pro', 'nintendo-joy-con-l',
     'nintendo-joy-con-r', 'nintendo-joy-con-pair', 'emax-e8', 'meta-quest-3-touch-plus-left', 'meta-quest-3-touch-plus-right']) {
     assert.ok(ids.includes(id), id);
-    assert.ok(SEED_DB.connections.some((c) => c.modelId === id), `${id} has a connection`);
+    assert.ok(SEED_DB.layouts.some((c) => c.modelId === id), `${id} has a layout`);
     assert.ok(inputsOf(SEED_DB, id).length >= 4, `${id} has inputs`);
   }
-  for (const f of [...SEED_DB.models, ...SEED_DB.inputs, ...SEED_DB.connections, ...SEED_DB.layouts, ...SEED_DB.issues]) {
+  for (const f of [...SEED_DB.models, ...SEED_DB.inputs, ...SEED_DB.layouts, ...SEED_DB.mappings, ...SEED_DB.issues]) {
     assert.ok(f.sources.length > 0, `${f.id} has a source`);
     assert.equal(f.editedBy, 'seed');
   }
@@ -50,8 +50,8 @@ test('any Xbox-style pad in Firefox on Windows gets the generic entry, with ever
   const best = bestLayout(SEED_DB, pad, systemFromUserAgent(FIREFOX_WIN))!;
   assert.equal(best.model.id, 'xinput-gamepad');
   assert.equal(best.quality, 'exact');
-  assert.deepEqual(best.layout.channels.map((c) => c.channel), Array.from({ length: 20 }, (_, i) => i));
-  const m = mappingFromLayout(SEED_DB, best.layout, 2);
+  assert.deepEqual(best.mapping.channels.map((c) => c.channel), Array.from({ length: 20 }, (_, i) => i));
+  const m = controlsFromMapping(SEED_DB, best.mapping, 2);
   assert.deepEqual([m.yaw?.channel, m.throttle?.channel, m.throttle?.sign, m.roll?.channel, m.pitch?.channel], [0, 1, -1, 2, 3]);
 });
 
@@ -59,8 +59,8 @@ test('any Xbox-style pad in Firefox on Windows gets the generic entry, with ever
 // here a wrong sign is a fault for certain. The other tests name the axis, not its way.
 test('no known setup of a standard gamepad flies upside down or backwards', () => {
   let checked = 0;
-  for (const db of [SEED_DB, SHIPPED_DB]) for (const layout of db.layouts.filter((l) => l.match.standard)) {
-    const m = mappingFromLayout(db, layout, 2);
+  for (const db of [SEED_DB, SHIPPED_DB]) for (const layout of db.mappings.filter((l) => l.when.standard)) {
+    const m = controlsFromMapping(db, layout, 2);
     const way = [['yaw', 0, 1], ['throttle', 1, -1], ['roll', 2, 1], ['pitch', 3, 1]] as const;
     for (const [name, channel, sign] of way) {
       if (m[name]?.channel !== channel) continue; // on another input
@@ -74,7 +74,7 @@ test('no known setup of a standard gamepad flies upside down or backwards', () =
 /** The looked-up Xbox-style layout, shipped: what the game really ships changes with the owner's own. */
 const XBOX_DB = (() => {
   const db = clone(SEED_DB);
-  db.layouts = db.layouts.filter((l) => l.connectionId.startsWith('xinput-gamepad/')).map((l) => ({ ...l, status: 'shipped' as const }));
+  db.mappings = db.mappings.filter((l) => l.layoutId.startsWith('xinput-gamepad/')).map((l) => ({ ...l, status: 'shipped' as const }));
   return db;
 })();
 
@@ -89,11 +89,11 @@ test('whatever is shipped, an Xbox controller flies at once in Firefox and Chrom
 });
 
 test('one controller shipped into the game: replaced, seen as current, taken out, the others left alone', async () => {
-  const { gameIsCurrent, layoutIsCurrent, shippedDb, withShippedModel } = await import('../src/controllers/edit.ts');
+  const { gameIsCurrent, mappingIsCurrent, shippedDb, withShippedModel } = await import('../src/controllers/edit.ts');
   const db = clone(SEED_DB), pro = 'nintendo-switch-pro', radio = 'radiomaster-pocket';
-  const others = (d: typeof db) => d.layouts.filter((l) => l.connectionId.startsWith(`${radio}/`)).length;
-  const game = shippedDb({ ...db, layouts: db.layouts.map((l) => (l.connectionId.startsWith(`${radio}/`) ? { ...l, status: 'shipped' as const } : l)) });
-  const mine = { ...db, layouts: db.layouts.map((l) => (l.id === `${pro}/bluetooth/chromium` ? { ...l, status: 'shipped' as const } : l)) };
+  const others = (d: typeof db) => d.mappings.filter((l) => l.layoutId.startsWith(`${radio}/`)).length;
+  const game = shippedDb({ ...db, mappings: db.mappings.map((l) => (l.layoutId.startsWith(`${radio}/`) ? { ...l, status: 'shipped' as const } : l)) });
+  const mine = { ...db, mappings: db.mappings.map((l) => (l.id === `${pro}/bluetooth/chromium` ? { ...l, status: 'shipped' as const } : l)) };
   assert.ok(!gameIsCurrent(game, mine, pro), 'not in it yet');
   const added = withShippedModel(game, shippedDb(mine), pro);
   assert.ok(gameIsCurrent(added, mine, pro));
@@ -102,10 +102,10 @@ test('one controller shipped into the game: replaced, seen as current, taken out
   const button = mine.inputs.find((i) => i.modelId === pro && i.kind === 'button')!;
   const changed = { ...mine, inputs: mine.inputs.map((i) => (i === button ? { ...i, actions: [{ name: 'gear' as const, status: 'guessed' as const, sources: [] }] } : i)) };
   assert.ok(!gameIsCurrent(added, changed, pro), 'an action changed is a change to ship');
-  const bluetooth = mine.layouts.find((l) => l.id === `${pro}/bluetooth/chromium`)!;
-  assert.ok(layoutIsCurrent(added, bluetooth), 'an action is no change of the layout');
-  assert.ok(!layoutIsCurrent(added, { ...bluetooth, channels: bluetooth.channels.slice(1) }));
-  assert.ok(!layoutIsCurrent(game, bluetooth), 'not in it at all');
+  const bluetooth = mine.mappings.find((l) => l.id === `${pro}/bluetooth/chromium`)!;
+  assert.ok(mappingIsCurrent(added, bluetooth), 'an action is no change of the layout');
+  assert.ok(!mappingIsCurrent(added, { ...bluetooth, channels: bluetooth.channels.slice(1) }));
+  assert.ok(!mappingIsCurrent(game, bluetooth), 'not in it at all');
   // Problems shown to players go with their controller; those about none in particular with any.
   const issue = (id: string, modelIds: string[]) => ({ ...mine.issues[0], id, modelIds, status: 'shipped' as const });
   const told = { ...mine, issues: [issue('its', [pro]), issue('any', []), issue('other', [radio])] };
@@ -127,7 +127,7 @@ test('the Xbox-style setup: an "xinput" pad in Firefox flies at once and stays t
   const k = knownSetup(XBOX_DB, pad, ff, 2)!;
   assert.ok(k, 'built into the game, with no server');
   assert.equal(k.match.model.id, 'xinput-gamepad');
-  assert.equal(k.match.layout.status, 'shipped');
+  assert.equal(k.match.mapping.status, 'shipped');
   assert.equal(k.match.quality, 'exact');
   assert.equal(k.flies, true, 'configured: no calibration first');
   assert.equal(k.profile.type, 'gamepad');
@@ -136,8 +136,8 @@ test('the Xbox-style setup: an "xinput" pad in Firefox flies at once and stays t
   assert.ok((m.roll?.dead ?? 0) > 0, 'a gamepad gets its dead zone');
   assert.equal(k.names.size, 20, 'every channel has its Xbox name');
   // The same as the seed's layout: only its status changed.
-  const seed = SEED_DB.layouts.find((l) => l.id === k.match.layout.id)!;
-  assert.deepEqual(k.match.layout.channels, seed.channels);
+  const seed = SEED_DB.mappings.find((l) => l.id === k.match.mapping.id)!;
+  assert.deepEqual(k.match.mapping.channels, seed.channels);
   // Remapping: the setup is the player's own copy; changing it leaves the shipped one as it was.
   m.throttle!.channel = 7;
   assert.equal(knownSetup(XBOX_DB, pad, ff, 2)!.profile.mapping!.throttle!.channel, 1);
@@ -180,10 +180,10 @@ test('validation refuses owner statuses from the seed, tested without who, and b
   assert.equal(validateDb(db, { seed: true }).ok, false, 'the seed never writes tested');
 
   const broken = clone(SEED_DB);
-  broken.layouts[0].channels[0].input = 'radiomaster-pocket/nope';
+  broken.mappings[0].channels[0].input = 'radiomaster-pocket/nope';
   const r = validateDb(broken);
   assert.equal(r.ok, false);
-  assert.match(r.ok ? '' : r.error, /layout\.channels\.input/);
+  assert.match(r.ok ? '' : r.error, /mapping\.channels\.input/);
 
   const dup = clone(SEED_DB);
   dup.models.push(clone(dup.models[0]));
@@ -207,7 +207,7 @@ test('validation keeps only known fields', () => {
 
 test('slug makes stable ids', () => {
   assert.equal(slug('RadioMaster Pocket (ELRS)'), 'radiomaster-pocket-elrs');
-  assert.deepEqual(emptyDb(), { models: [], inputs: [], connections: [], layouts: [], issues: [] });
+  assert.deepEqual(emptyDb(), { models: [], inputs: [], layouts: [], mappings: [], issues: [] });
 });
 
 test('system from user agent: browser, engine, OS and platform', () => {
@@ -242,7 +242,7 @@ test('matching: the model key first, then browser, OS and counts', () => {
   const edge = systemFromUserAgent(EDGE_WIN);
   const best = bestLayout(SEED_DB, pocketUsb, edge)!;
   assert.equal(best.model.id, 'radiomaster-pocket');
-  assert.equal(best.layout.id, 'radiomaster-pocket/usb/classic-chromium-windows');
+  assert.equal(best.mapping.id, 'radiomaster-pocket/usb/classic-chromium-windows');
   assert.equal(best.quality, 'exact');
 
   const ff = bestLayout(SEED_DB, pocketUsb, systemFromUserAgent(FIREFOX_WIN))!;
@@ -256,12 +256,12 @@ test('matching: the model key first, then browser, OS and counts', () => {
 
   assert.equal(bestLayout(SEED_DB, { ...pocketUsb, key: 'dead:beef' }, edge), null);
   assert.equal(bestLayout(SEED_DB, switchPro, edge)!.model.id, 'nintendo-switch-pro');
-  assert.deepEqual(matchLayouts(SEED_DB, pocketUsb, edge, true), [], 'the game only uses shipped layouts');
+  assert.deepEqual(matchLayouts(SEED_DB, pocketUsb, edge, true), [], 'the game only uses shipped mappings');
 });
 
 test('a layout becomes a mapping in the pilot\'s stick mode', () => {
-  const layout = SEED_DB.layouts.find((l) => l.id === 'nintendo-switch-pro/bluetooth/chromium')!;
-  const m2 = mappingFromLayout(SEED_DB, layout, 2);
+  const layout = SEED_DB.mappings.find((l) => l.id === 'nintendo-switch-pro/bluetooth/chromium')!;
+  const m2 = controlsFromMapping(SEED_DB, layout, 2);
   assert.equal(m2.throttle?.channel, 1);
   assert.equal(m2.throttle?.sign, -1);
   assert.equal(m2.roll?.channel, 2);
@@ -270,14 +270,14 @@ test('a layout becomes a mapping in the pilot\'s stick mode', () => {
   assert.equal(m2.arm?.channel, 4 + 9, 'plus arms');
   assert.equal(m2.reset?.channel, 4 + 8);
   assert.equal(m2.flightMode?.step, true, 'a button steps through the modes');
-  const m1 = mappingFromLayout(SEED_DB, layout, 1);
+  const m1 = controlsFromMapping(SEED_DB, layout, 1);
   assert.equal(m1.throttle?.channel, 3, 'Mode 1: throttle on the right stick');
   assert.equal(m1.pitch?.channel, 1);
 });
 
 test('throttleHold and turtle may share a switch; arm and gear do not take one input twice', () => {
-  const layout: KnownLayout = {
-    ...clone(SEED_DB.layouts.find((l) => l.id === 'radiomaster-pocket/usb/classic-chromium-windows')!),
+  const layout: BrowserMapping = {
+    ...clone(SEED_DB.mappings.find((l) => l.id === 'radiomaster-pocket/usb/classic-chromium-windows')!),
     channels: [
       { input: 'radiomaster-pocket/sa', channel: 4, status: 'guessed', sources: [] },
       { input: 'radiomaster-pocket/sd', channel: 5, status: 'guessed', sources: [] },
@@ -285,7 +285,7 @@ test('throttleHold and turtle may share a switch; arm and gear do not take one i
       { input: 'radiomaster-pocket/left-y', channel: 2, status: 'guessed', sources: [], rest: -1 },
     ],
   };
-  const m = mappingFromLayout(SEED_DB, layout, 2);
+  const m = controlsFromMapping(SEED_DB, layout, 2);
   assert.equal(m.arm?.channel, 4);
   assert.equal(m.gear?.channel, 4, 'gear (airplanes) shares SA with arm (drones)');
   assert.equal(m.turtle?.channel, 5);
@@ -305,7 +305,7 @@ test('guessed bindings: a 2-position switch for a 3-position function uses its e
 });
 
 test('channel names: the maker\'s names on the raw channels', () => {
-  const layout = SEED_DB.layouts.find((l) => l.id === 'nintendo-switch-pro/bluetooth/chromium')!;
+  const layout = SEED_DB.mappings.find((l) => l.id === 'nintendo-switch-pro/bluetooth/chromium')!;
   const names = channelNames(SEED_DB, layout);
   assert.equal(names.get(4), 'B');
   assert.equal(names.get(4 + 9), '+ (plus)');
@@ -346,10 +346,10 @@ test('the drawing: one mark per input, sticks share one, highlights and unplaced
   for (const a of boxes) for (const b of boxes) if (a !== b) assert.ok(!(a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1), 'labels never overlap');
 });
 
-test('a database with no layouts matches nothing', () => {
+test('a database with no mappings matches nothing', () => {
   const db: ControllerDb = emptyDb();
   assert.equal(bestLayout(db, pocketUsb, systemFromUserAgent(EDGE_WIN)), null);
-  assert.ok(validateLayout({ id: 'x/y/z', connectionId: 'x/y', match: { key: 'k' }, channels: [], status: 'guessed', sources: [], editedBy: 'owner', updatedAt: 1 }).ok);
+  assert.ok(validateMapping({ id: 'x/y/z', layoutId: 'x/y', when: {}, channels: [], status: 'guessed', sources: [], editedBy: 'owner', updatedAt: 1 }).ok);
 });
 
 test('editing: put checks references, remove takes what hangs on it', async () => {
@@ -363,12 +363,12 @@ test('editing: put checks references, remove takes what hangs on it', async () =
 
   const gone = removeRecord(SEED_DB, 'model', 'radiomaster-pocket');
   assert.equal(gone.db.inputs.some((i) => i.modelId === 'radiomaster-pocket'), false);
-  assert.equal(gone.db.layouts.some((l) => l.connectionId.startsWith('radiomaster-pocket/')), false);
+  assert.equal(gone.db.mappings.some((l) => l.layoutId.startsWith('radiomaster-pocket/')), false);
   assert.ok(gone.updated.some((e) => e.kind === 'issue'), 'issues lose the model');
   assert.ok(validateDb(gone.db).ok);
   const noInput = removeRecord(SEED_DB, 'input', 'nintendo-switch-pro/b');
   assert.ok(validateDb(noInput.db).ok, 'channels on the removed input go with it');
-  assert.equal(noInput.updated.length, 2, 'its Bluetooth and USB layouts');
+  assert.equal(noInput.updated.length, 2, 'its Bluetooth and USB mappings');
 });
 
 test('seed import never overwrites the owner', async () => {
@@ -385,23 +385,23 @@ test('seed import never overwrites the owner', async () => {
   assert.equal(again.db.inputs[0].status, 'tested');
 });
 
-test('one controller\'s seed: its model, inputs, connections and layouts only', async () => {
+test('one controller\'s seed: its model, inputs, layouts and mappings only', async () => {
   const { seedImport, seedOfModel } = await import('../src/controllers/edit.ts');
   const id = 'meta-quest-3-touch-plus-left';
   const one = seedOfModel(SEED_DB, id);
   assert.deepEqual(one.models.map((m) => m.id), [id]);
   assert.ok(one.inputs.length > 0 && one.inputs.every((i) => i.modelId === id));
-  assert.ok(one.layouts.length > 0 && one.connections.every((c) => c.modelId === id));
+  assert.ok(one.mappings.length > 0 && one.layouts.every((c) => c.modelId === id));
   const r = seedImport(emptyDb(), one);
   assert.ok(validateDb(r.db).ok);
   assert.equal(r.db.models.length, 1);
 });
 
-test('only shipped layouts, their models and shipped issues go into the game', async () => {
+test('only shipped mappings, their models and shipped issues go into the game', async () => {
   const { shippedDb } = await import('../src/controllers/edit.ts');
   assert.deepEqual(shippedDb(SEED_DB), emptyDb());
   const db = clone(SEED_DB);
-  const l = db.layouts.find((x) => x.id === 'nintendo-switch-pro/bluetooth/chromium')!;
+  const l = db.mappings.find((x) => x.id === 'nintendo-switch-pro/bluetooth/chromium')!;
   l.status = 'shipped';
   db.issues.find((i) => i.id === 'firefox-switch-pro-bluetooth')!.status = 'shipped';
   db.issues.find((i) => i.id === 'pocket-ble-eight-channels')!.status = 'shipped';
@@ -472,12 +472,12 @@ test('capture: which channel moved and what it looks like', async () => {
   assert.deepEqual(w.moved(), [], 'after a reset, where things are is the new rest');
 });
 
-test('a known setup at runtime: only shipped layouts, flying at once unless a guess', async () => {
+test('a known setup at runtime: only shipped mappings, flying at once unless a guess', async () => {
   const { knownSetup, openIssues } = await import('../src/controllers/defaults.ts');
   const edge = systemFromUserAgent(EDGE_WIN);
   assert.equal(knownSetup(SEED_DB, switchPro, edge, 2), null, 'nothing shipped yet');
   const db = clone(SEED_DB);
-  for (const l of db.layouts) if (l.id === 'nintendo-switch-pro/bluetooth/chromium') l.status = 'shipped';
+  for (const l of db.mappings) if (l.id === 'nintendo-switch-pro/bluetooth/chromium') l.status = 'shipped';
   const k = knownSetup(db, switchPro, edge, 2)!;
   assert.equal(k.match.model.id, 'nintendo-switch-pro');
   assert.equal(k.profile.type, 'gamepad');
@@ -507,16 +507,16 @@ test('mapping an input to a channel in a layout: one input per channel, one chan
 });
 
 test('a layout as a game controller file, and a file back as channels for a layout', async () => {
-  const { profileFromLayout, channelsFromProfile } = await import('../src/controllers/files.ts');
+  const { profileFromMapping, channelsFromProfile } = await import('../src/controllers/files.ts');
   const { controllerToFile, readControllerFile } = await import('../src/profile.ts');
-  const layout = SEED_DB.layouts.find((l) => l.id === 'nintendo-switch-pro/bluetooth/chromium')!;
+  const layout = SEED_DB.mappings.find((l) => l.id === 'nintendo-switch-pro/bluetooth/chromium')!;
   const model = SEED_DB.models.find((m) => m.id === 'nintendo-switch-pro')!;
   for (const mode of [1, 2] as const) {
-    const p = profileFromLayout(SEED_DB, layout, model, mode);
+    const p = profileFromMapping(SEED_DB, layout, model, mode);
     assert.equal(p.type, 'gamepad');
     assert.equal(p.mode, mode);
-    const read = readControllerFile(controllerToFile(layout.match.key, p), 'x.controller.json')!;
-    assert.equal(read.model, layout.match.key);
+    const read = readControllerFile(controllerToFile('057e:2009', p), 'x.controller.json')!;
+    assert.equal(read.model, '057e:2009');
     const { list, split } = channelsFromProfile(read.controller);
     assert.deepEqual(split, []);
     assert.equal(list.find((c) => c.action === 'throttle')?.channel, 1, `throttle back on its channel in mode ${mode}`);
@@ -569,15 +569,15 @@ test('a known HOTAS: its axes stay put in any stick mode, input order decides, a
   const { knownSetup } = await import('../src/controllers/defaults.ts');
   const db = clone(SEED_DB);
   const model = 'thrustmaster-tflight-hotas-one';
-  const layout = db.layouts.find((l) => l.connectionId.startsWith(`${model}/`))!;
-  const fact = (input: string, channel: number, extra: Partial<KnownLayout['channels'][number]> = {}) =>
+  const layout = db.mappings.find((l) => l.layoutId.startsWith(`${model}/`))!;
+  const fact = (input: string, channel: number, extra: Partial<BrowserMapping['channels'][number]> = {}) =>
     ({ input: `${model}/${input}`, channel, status: 'tested' as const, sources: [], ...extra });
   layout.status = 'shipped';
-  layout.match = { key: layout.match.key, axes: 10, buttons: 15 };
+  layout.when = { axes: 10, buttons: 15 };
   // Mapped in another order than the inputs: the hat first, the VIEW button last.
   layout.channels = [fact('hat', 9, { rest: 9 / 7 }), fact('stick-x', 0), fact('stick-y', 1), fact('throttle', 2, { sign: -1 }), fact('twist', 5), fact('view-button', 20)];
   for (const i of db.inputs) if (i.id === `${model}/hat` || i.id === `${model}/view-button`) i.actions = [{ name: 'view', status: 'guessed', sources: [] }];
-  const pad: PadSeen = { key: layout.match.key, id: 'T.Flight Hotas One', standard: false, axes: 10, buttons: 15 };
+  const pad: PadSeen = { key: '044f:b68d', id: 'T.Flight Hotas One', standard: false, axes: 10, buttons: 15 };
   const edge = systemFromUserAgent(EDGE_WIN);
   for (const mode of [1, 2, 3, 4] as const) {
     const m = knownSetup(db, pad, edge, mode)!.profile.mapping!;
@@ -585,34 +585,35 @@ test('a known HOTAS: its axes stay put in any stick mode, input order decides, a
     assert.equal(m.throttle?.channel, 2, `mode ${mode}: the lever is still the throttle`);
     assert.equal(m.yaw?.channel, 5);
   }
-  const m = mappingFromLayout(db, layout, 2);
+  const m = controlsFromMapping(db, layout, 2);
   assert.equal(m.view?.channel, 20, 'a hat with no way is left out, so VIEW gets it');
   layout.channels[0] = fact('hat', 9, { hat: 'y' });
-  assert.equal(mappingFromLayout(db, layout, 2).view?.channel, 9, 'with its way, the hat comes first in input order');
-  assert.deepEqual(mappingFromLayout(db, { ...layout, channels: [...layout.channels].reverse() }, 2), mappingFromLayout(db, layout, 2), 'the order channels were mapped in does not matter');
+  assert.equal(controlsFromMapping(db, layout, 2).view?.channel, 9, 'with its way, the hat comes first in input order');
+  assert.deepEqual(controlsFromMapping(db, { ...layout, channels: [...layout.channels].reverse() }, 2), controlsFromMapping(db, layout, 2), 'the order channels were mapped in does not matter');
   // Flaps on two buttons: the first in input order steps them down, the second back up.
   for (const i of db.inputs) if (i.id === `${model}/b5` || i.id === `${model}/b6`) i.actions = [{ name: 'flaps', status: 'guessed', sources: [] }];
   layout.channels.push(fact('b6', 15), fact('b5', 14));
-  const flaps = mappingFromLayout(db, layout, 2).flaps!;
+  const flaps = controlsFromMapping(db, layout, 2).flaps!;
   assert.equal(flaps.channel, 14);
   assert.equal(flaps.step, true);
   assert.equal(flaps.opposite?.channel, 15);
   // Look around on the hat: each control on its own way of the one channel.
   for (const i of db.inputs) if (i.id === `${model}/hat`) i.actions = (['lookSide', 'lookUp'] as const).map((name) => ({ name, status: 'guessed' as const, sources: [] }));
   layout.channels = layout.channels.filter((c) => !c.input.endsWith('/hat')).concat(fact('hat', 9, { hat: 'x', rest: 9 / 7 }), fact('hat', 9, { hat: 'y', rest: 9 / 7 }));
-  const looks = mappingFromLayout(db, layout, 2);
+  const looks = controlsFromMapping(db, layout, 2);
   assert.equal(looks.lookSide?.hat, 'x');
   assert.equal(looks.lookUp?.hat, 'y');
 });
 
 test('a layout for another browser still scores by its name, but is not for here', async () => {
-  const { isForHere, scoreLayout } = await import('../src/controllers/match.ts');
+  const { isForHere, scoreMapping } = await import('../src/controllers/match.ts');
   const pad = { key: '1209:4f54', id: 'Radiomaster Pocket Joystick', standard: false, axes: 8, buttons: 24 };
   const windows = { ...systemFromUserAgent(EDGE_WIN) };
   const app = { ...windows, platform: 'electron' as const };
-  const layout = SEED_DB.layouts.find((l) => l.connectionId === 'radiomaster-pocket/usb')!;
-  const as = (match: object) => ({ ...layout, match: { key: pad.key, axes: 8, buttons: 24, ...match } });
-  const fits = (match: object, sys: typeof windows = app) => { const r = scoreLayout(as(match), pad, sys); assert.ok(r); return isForHere(r); };
+  const layout = SEED_DB.mappings.find((l) => l.layoutId === 'radiomaster-pocket/usb')!;
+  const named = SEED_DB.layouts.find((l) => l.id === layout.layoutId)!;
+  const as = (when: object) => ({ ...layout, when: { axes: 8, buttons: 24, ...when } });
+  const fits = (when: object, sys: typeof windows = app) => { const r = scoreMapping(named, as(when), pad, sys); assert.ok(r); return isForHere(r); };
   assert.ok(fits({ browser: 'chromium', os: 'windows', platform: 'electron' }));
   assert.ok(!fits({ browser: 'chromium', os: 'windows', platform: 'web' }));
   assert.ok(!fits({ browser: 'gecko', os: 'windows', platform: 'web' }));
@@ -634,4 +635,38 @@ test('a local server\'s shipped models go over the built-in ones, which keep the
   const builtIn = bestLayout(SHIPPED_DB, pad, systemFromUserAgent(FIREFOX_WIN), true)?.model.id;
   assert.ok(builtIn);
   assert.equal(bestLayout(db, pad, systemFromUserAgent(FIREFOX_WIN), true)?.model.id, builtIn);
+});
+
+test('validation: a layout needs its names, a mapping what it is for, and an input called absent must exist', () => {
+  const layout = clone(SEED_DB.layouts[0]);
+  assert.ok(validateLayout(layout).ok);
+  assert.equal(validateLayout({ ...layout, names: undefined }).ok, false);
+  assert.equal(validateLayout({ ...layout, names: [''] }).ok, false);
+  const db = clone(SEED_DB);
+  assert.equal(validateMapping({ ...db.mappings[0], when: undefined }).ok, false);
+  db.mappings[0].absent = ['radiomaster-pocket/se'];
+  assert.ok(validateDb(db).ok);
+  db.mappings[0].absent = ['radiomaster-pocket/nope'];
+  assert.match((validateDb(db) as { error: string }).error, /mapping\.absent/);
+});
+
+test('an input removed is no longer called absent either', async () => {
+  const { removeRecord } = await import('../src/controllers/edit.ts');
+  const db = clone(SEED_DB);
+  const id = 'radiomaster-pocket/se', mapping = db.mappings.find((m) => m.layoutId === 'radiomaster-pocket/usb')!;
+  mapping.absent = [id];
+  const { db: next } = removeRecord(db, 'input', id);
+  assert.ok(validateDb(next).ok);
+  assert.equal(next.mappings.find((m) => m.id === mapping.id)!.absent, undefined);
+});
+
+test('the looked-up data adds no second mapping for browsers a layout has one for', async () => {
+  const { seedImport } = await import('../src/controllers/edit.ts');
+  const { layoutProblems } = await import('../src/controllers/layouts.ts');
+  const mine = clone(SEED_DB);
+  const guess = mine.mappings.find((m) => m.id === 'radiomaster-pocket/bluetooth/elrs-ble')!;
+  Object.assign(guess, { id: 'radiomaster-pocket/bluetooth/mine', when: { axes: 10, buttons: 16 }, editedBy: 'owner' });
+  const { db } = seedImport(mine, SEED_DB);
+  assert.deepEqual(db.mappings.filter((m) => m.layoutId === guess.layoutId).map((m) => m.id), [guess.id]);
+  assert.deepEqual(layoutProblems(db), []);
 });

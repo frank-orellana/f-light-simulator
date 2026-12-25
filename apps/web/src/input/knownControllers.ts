@@ -1,5 +1,5 @@
 // The controller database at runtime (docs/CONTROLLER_DB.md, "At runtime"): the shipped
-// layouts built into the game, and the known setup of the selected controller for the setup
+// mappings built into the game, and the known setup of the selected controller for the setup
 // screens (the maker's names on its inputs, its known issues).
 import { shallowRef } from 'vue';
 import { validateDb, type ControllerDb } from '@f-light/core/controllers/db';
@@ -16,19 +16,19 @@ export const system = systemFromUserAgent(navigator.userAgent, false, navigator.
 /** The shipped part of the database (packages/core/src/data/controllers/shipped.json). */
 export const knownDb = shallowRef<ControllerDb>(SHIPPED_DB);
 
-// Under pnpm dev, the local server's shipped models replace the same built-in ones, so a layout
+// Under pnpm dev, the local server's shipped models replace the same built-in ones, so a mapping
 // shipped on the controller manager is tried at once, before `pnpm controllers:export`. A model
 // this server never shipped (another copy did) keeps its built-in setup.
 const API = import.meta.env.VITE_API_URL;
 if (import.meta.env.DEV && API && !navigator.webdriver) {
-  // Never the browser's copy: a layout just changed in the controllers app shows on reload.
+  // Never the browser's copy: a mapping just changed in the controllers app shows on reload.
   fetch(`${API}/v1/controllers/shipped`, { cache: 'no-store' })
     .then((r) => (r.ok ? r.json() : null))
     .then((v) => {
       const r = v && validateDb(v);
-      if (r && r.ok && r.value.layouts.length) knownDb.value = withModelsOf(r.value, SHIPPED_DB);
+      if (r && r.ok && r.value.mappings.length) knownDb.value = withModelsOf(r.value, SHIPPED_DB);
     })
-    .catch(() => { /* no server: the built-in layouts stay */ });
+    .catch(() => { /* no server: the built-in ones stay */ });
 }
 
 const cache = new Map<string, KnownSetup | null>();

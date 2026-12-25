@@ -1,4 +1,5 @@
 import { dbFromRows, type ControllerImage, type ControllerStore } from '../stores/controllers.ts';
+import { moveLayouts } from './moveLayouts.ts';
 import type { D1Like } from './types.ts';
 
 const PUT = `INSERT INTO controller_records (kind, id, body, updated_at) VALUES (?, ?, ?, ?)
@@ -8,7 +9,7 @@ export function d1ControllerStore(db: D1Like): ControllerStore {
   return {
     async all() {
       const { results } = await db.prepare('SELECT kind, body FROM controller_records').all<{ kind: string; body: string }>();
-      return dbFromRows(results);
+      return dbFromRows(await moveLayouts(db, results));
     },
     async put(entries) {
       if (!entries.length) return;

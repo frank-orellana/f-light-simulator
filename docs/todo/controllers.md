@@ -2,9 +2,16 @@
 
 Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Decisions to keep to: [DECISIONS.md](../DECISIONS.md), section Controls. Finished items go to [DONE.md](../others/DONE.md).
 
+- [ ] Once the server of copy 0 has converted Frank's controller database (it does so by itself, on its first
+      read after that copy pulls): delete `apps/server/src/d1/moveLayouts.ts`, its test and its call in
+      `controllerStore.ts`. A copy from before: `~/.f-light/backups/` on Frank's PC.
 - [ ] Controllers (setup, guided calibration for every type, dead zone, switches, built-in
       setups, rigs and suggestions): the known-controller database and maker-name labels are
       built (DONE.md); see docs/CONTROLLERS.md, Gaps for remaining work.
+      - [ ] Controller setup, Frank's notes 2026-12-24 (his words):
+            - [ ] "change view assigned to a button just says "pressed" instead of looping through the modes"
+            - [ ] "weirder when assigned to a three way switch, instead of looping through views, I have
+              to press all the way and back to change views"
       - [ ] Virtual controllers for tests (Frank, 2026-12-23): devices the system itself sees, so
         the browser's own ids, axis order and mapping are tested. `pnpm playthrough` replaces
         `navigator.getGamepads` and skips them.
@@ -18,9 +25,9 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
             - [ ] Try Linux `uhid` on GitHub's machines, for a check on every push.
       - [ ] Verify on real hardware, each on its own:
             - [ ] Xbox One controller: the guided calibration again after the fixes of 2026-12-15.
-            - [ ] RadioMaster Pocket: its pitch is right in the game's file for USB in Chromium, Firefox and Electron, and
-              Bluetooth in Chromium on Windows (shipped 2026-12-24). To test, each in its own browser, as they read it differently:
-              Bluetooth in Electron and on Android (Chromium, Firefox). Steps:
+            - [ ] RadioMaster Pocket: its pitch is right over USB in Chromium, Firefox and the desktop app, and over
+              Bluetooth in Chromium on Windows. Over Bluetooth in Chrome on Android it is the other way round, so
+              one of the two is likely wrong. To test there, in Firefox on Android and in the desktop app. Steps:
               [to-test/controllers.md](to-test/controllers.md).
             - [ ] `pnpm virtual-controller capture record` on the Pico: only run with a pretend
               controller in the page so far, as the Pico was unplugged.

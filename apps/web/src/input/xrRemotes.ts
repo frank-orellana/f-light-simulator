@@ -1,10 +1,11 @@
 // The Quest's hand remotes (and any WebXR controller) as input sources (docs/CONTROLLER_DB.md,
 // "Quest 3 remotes"). In immersive VR the remotes are not in navigator.getGamepads(): each
 // XRInputSource carries its own Gamepad (xr-standard mapping). Each hand is its own
-// controller, keyed "xr:<profile>:<hand>" like a layout in the controller database, read the
+// controller, keyed "xr:<profile>:<hand>", a name of its layout in the controller database, read the
 // same way (axes, then buttons) and combined like the other controllers.
 import { shallowRef } from 'vue';
-import { mappingFromLayout } from '@f-light/core/controllers/match';
+import { mappingNamed } from '@f-light/core/controllers/layouts';
+import { controlsFromMapping } from '@f-light/core/controllers/match';
 import { SEED_DB } from '@f-light/core/controllers/seed';
 import { CONTROL_NAMES, flownControls, InputArbiter, resetSteps, type Binding, type ControlName, type Controls, type InputName, type Mapping, type SourceReading, type StickMode, type SwitchSteps } from '@f-light/core/input';
 import { KeptPower, type PowerNow } from '@f-light/core/power';
@@ -21,8 +22,8 @@ export const xrRemotes = shallowRef<XrRemote[]>([]);
 
 /**
  * The remotes as one input source. attach() with the immersive session; detach() when it
- * ends. A remote flies with the player's saved setup for its key, else a shipped layout, else
- * (the VR test, dev only) the looked-up layout from the seed.
+ * ends. A remote flies with the player's saved setup for its key, else a shipped mapping, else
+ * (the VR test, dev only) the looked-up mapping from the seed.
  */
 export function createXrRemotes(profile: () => Profile, testDefaults: () => boolean, powerNow: () => PowerNow) {
   let session: XRSession | null = null;
@@ -35,8 +36,8 @@ export function createXrRemotes(profile: () => Profile, testDefaults: () => bool
   function seedMapping(key: string, mode: StickMode): Mapping | null {
     const id = `${key}|${mode}`;
     if (!seedMappings.has(id)) {
-      const layout = SEED_DB.layouts.find((l) => l.match.key === key);
-      seedMappings.set(id, layout ? mappingFromLayout(SEED_DB, layout, mode) : null);
+      const known = mappingNamed(SEED_DB, key);
+      seedMappings.set(id, known ? controlsFromMapping(SEED_DB, known, mode) : null);
     }
     return seedMappings.get(id)!;
   }

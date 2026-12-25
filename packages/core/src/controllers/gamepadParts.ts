@@ -1,8 +1,8 @@
 // Which physical part of a gamepad each of its inputs is (the A button, the left trigger...),
 // whatever it was named: "Button 6", "RB" and "Right bumper" are one part. For telling that two
 // inputs are the same one (merge.ts) and for drawing it (the controller manager).
-import type { ControllerDb, InputAction, KnownInput, KnownLayout } from './db.ts';
-import { inputsOf } from './match.ts';
+import { inputsOf, type BrowserMapping, type ControllerDb, type InputAction, type KnownInput } from './db.ts';
+import { resolvedChannels } from './layouts.ts';
 
 const STICK_PARTS = ['left-x', 'left-y', 'right-x', 'right-y'] as const;
 /** In the order of the browsers' standard gamepad. Named as on an Xbox controller, by place: a is
@@ -41,10 +41,10 @@ function partNamed(name: string): GamepadPart | undefined {
 export function gamepadParts(db: ControllerDb, modelId: string): Map<string, GamepadPart> {
   const out = new Map<string, GamepadPart>();
   if (db.models.find((m) => m.id === modelId)?.type !== 'gamepad') return out;
-  const connections = new Set(db.connections.filter((c) => c.modelId === modelId).map((c) => c.id));
-  for (const l of db.layouts) {
-    if (!connections.has(l.connectionId) || !l.match.standard || l.match.axes !== STICK_PARTS.length) continue;
-    for (const c of l.channels) {
+  const layouts = new Set(db.layouts.filter((l) => l.modelId === modelId).map((l) => l.id));
+  for (const m of db.mappings) {
+    if (!layouts.has(m.layoutId) || !m.when.standard || m.when.axes !== STICK_PARTS.length) continue;
+    for (const c of m.channels) {
       const part = STICK_PARTS[c.channel] ?? BUTTON_PARTS[c.channel - STICK_PARTS.length];
       if (part && !out.has(c.input)) out.set(c.input, part);
     }
@@ -58,13 +58,13 @@ export function gamepadParts(db: ControllerDb, modelId: string): Map<string, Gam
 }
 
 /** The part on each raw channel of a connected gamepad (its axes, then its buttons): the browser's
- *  standard order, else what its layout in the database says. */
+ *  standard order, else what its mapping in the database says. */
 export function partsByChannel(
-  pad: { standard: boolean; axes: number }, known?: { db: ControllerDb; modelId: string; layout: KnownLayout } | null,
+  pad: { standard: boolean; axes: number }, known?: { db: ControllerDb; modelId: string; mapping: BrowserMapping } | null,
 ): Map<number, GamepadPart> {
   if (pad.standard && pad.axes === STICK_PARTS.length) return new Map([...STICK_PARTS, ...BUTTON_PARTS].map((p, i) => [i, p]));
   const parts = known ? gamepadParts(known.db, known.modelId) : null;
-  return new Map((known?.layout.channels ?? []).flatMap((c) => {
+  return new Map((known ? resolvedChannels(known.db, known.mapping) : []).flatMap((c) => {
     const part = parts?.get(c.input);
     return part ? [[c.channel, part] as const] : [];
   }));

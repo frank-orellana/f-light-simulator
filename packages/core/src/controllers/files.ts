@@ -1,23 +1,22 @@
-// Game controller files (profile.ts, "Controller files") and the database's layouts: a layout
-// written as a setup the game can load, and a setup read back as channels for a layout.
+// Game controller files (profile.ts, "Controller files") and the database's mappings: a mapping
+// written as a setup the game can load, and a setup read back as channels for a mapping.
 import { remapMode, type InputName } from '../input.ts';
 import { withDeadZones, type ControllerProfile } from '../profile.ts';
-import { ACTION_MODE, type ControllerDb, type ControllerModel, type KnownLayout } from './db.ts';
-import { mappingFromLayout } from './match.ts';
+import { ACTION_MODE, type BrowserMapping, type ControllerDb, type ControllerModel } from './db.ts';
+import { controlsFromMapping } from './match.ts';
 import type { StickMode } from '../input.ts';
 
-/** A layout as a setup in the pilot's mode: its inputs' default actions on its channels. */
-export function profileFromLayout(db: ControllerDb, layout: KnownLayout, model: ControllerModel, mode: StickMode): ControllerProfile {
-  const mapping = withDeadZones(mappingFromLayout(db, layout, mode), model.type);
-  return { type: model.type, name: model.name, mapping, mode };
+/** A browser mapping as a setup in the pilot's mode: its inputs' default actions on its channels. */
+export function profileFromMapping(db: ControllerDb, mapping: BrowserMapping, model: ControllerModel, mode: StickMode): ControllerProfile {
+  return { type: model.type, name: model.name, mapping: withDeadZones(controlsFromMapping(db, mapping, mode), model.type), mode };
 }
 
 /** One action of a setup on its raw channel, in the database's own stick mode. */
 export interface SetupChannel { action: InputName; channel: number; sign?: -1; hat?: 'x' | 'y'; rest: number }
 
 /**
- * A setup's actions on their channels, for a layout. A control split over two inputs (two
- * buttons for yaw) keeps its positive way only, as a layout maps one input per action; those
+ * A setup's actions on their channels, for a mapping. A control split over two inputs (two
+ * buttons for yaw) keeps its positive way only, as a mapping has one input per action; those
  * are counted in split.
  */
 export function channelsFromProfile(p: ControllerProfile): { list: SetupChannel[]; split: InputName[] } {
