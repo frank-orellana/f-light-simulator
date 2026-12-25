@@ -262,6 +262,7 @@ export async function controlsCard(page: Page, note: Note) {
   await open();
   await says('Pitch', 'a flight stick');
   if (await card.locator('.pad-drawing').isVisible()) note('controls card: a flight stick is drawn as a gamepad');
+  if (!await card.locator('.hotas-drawing').isVisible()) note('controls card: a T.Flight HOTAS One is not drawn');
 }
 
 /** The guided calibration, start to save, on a pad with the browsers' standard layout: each control
@@ -413,16 +414,21 @@ export async function flightRecording(page: Page, note: Note) {
   await page.locator('button.fly').first().click();
   await page.locator('button.fly').waitFor({ state: 'detached' });
   await page.evaluate(() => { Object.assign(globalThis, { __axes: [0, -1, 0, 0] }); });
-  await page.waitForTimeout(4000);
   const saved = async (save: () => Promise<void>) => {
     const [file] = await Promise.all([page.waitForEvent('download', { timeout: SLOW }), save()]);
     const path = await file.path(), recording = parseFlightRecording(JSON.parse(readFileSync(path, 'utf8')));
     if (!recording) note(`flight recording: ${file.suggestedFilename()} cannot be read back`);
     return { path, recording };
   };
-  const { path, recording } = await saved(() => page.keyboard.press('F8'));
-  const seconds = recording ? recording.samples.at(-RECORDING_STRIDE)! - recording.samples[0] : 0;
-  if (seconds < 2) note(`flight recording: ${seconds.toFixed(1)} s kept of 4 flown`);
+  // Its seconds are the flight's, and a slow computer flies fewer than went by (GitHub: 1.2 in 4).
+  let path = '', recording: ReturnType<typeof parseFlightRecording>, seconds = 0;
+  for (const until = Date.now() + SLOW; seconds < 2 && Date.now() < until;) {
+    await page.waitForTimeout(3000);
+    ({ path, recording } = await saved(() => page.keyboard.press('F8')));
+    if (!recording) return;
+    seconds = recording.samples.at(-RECORDING_STRIDE)! - recording.samples[0];
+  }
+  if (seconds < 2) note(`flight recording: only ${seconds.toFixed(1)} s kept`);
   for (const [name, is] of Object.entries({ map: 'marshfield', aircraft: 'cadet', restartInPlace: undefined, scenery: undefined, view: undefined, build: undefined })) {
     const has = recording?.meta[name];
     if (is ? has !== is : has === undefined) note(`flight recording: its ${name} is ${has}`);

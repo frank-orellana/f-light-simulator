@@ -20,7 +20,8 @@ import RawChannels from './RawChannels.vue';
 import AuxControls from './AuxControls.vue';
 import GuidedCalibration from './GuidedCalibration.vue';
 import PadDrawing from './PadDrawing.vue';
-import { xboxPartsOf } from './xboxParts';
+import HotasDrawing from './HotasDrawing.vue';
+import { hotasPartsOf, xboxPartsOf } from './xboxParts';
 import SetupSticks from './SetupSticks.vue';
 import { openIssues } from '@f-light/core/controllers/defaults';
 import { knownDb, selectedKnown, system } from '../input/knownControllers';
@@ -134,6 +135,7 @@ const issues = computed(() => openIssues(knownDb.value, knownModel.value?.id ?? 
 const advice = computed(() => browserAdvice(knownModel.value?.id ?? null, props.deviceKey));
 /** An Xbox-style controller's parts by raw channel, to draw it; null for any other. */
 const xboxParts = computed(() => xboxPartsOf({ id: props.deviceId, index: props.index, axes: props.axes, info: props.info }, type.value));
+const hotasParts = computed(hotasPartsOf);
 /** Nothing bound: a banner offers the guided calibration. */
 const empty = computed(() => !CONTROL_NAMES.some((n) => mapping.value[n]) && !AUX_NAMES.some((n) => mapping.value[n]));
 const unset = computed(() => CONTROL_NAMES.filter((n) => !mapping.value[n] && !none.value.includes(n)).length);
@@ -336,7 +338,8 @@ onBeforeUnmount(() => removeEventListener('keydown', onKey));
         <section class="left" :aria-label="t.setupScreen.live"><Live v-if="!guided">
           <div class="sticks"><SetupSticks :mode="mode" :controls="live" :set="bound" /></div>
           <PadDrawing v-if="xboxParts" class="drawn" :parts="xboxParts" :mapping="mapping" />
-          <div v-if="chips.length" class="aux" :class="{ 'if-small': xboxParts }">
+          <HotasDrawing v-else-if="hotasParts" class="drawn" :parts="hotasParts" :mapping="mapping" />
+          <div v-if="chips.length" class="aux" :class="{ 'if-small': xboxParts || hotasParts }">
             <div v-for="c in chips" :key="c.name"><AuxDemo class="chip-demo" :name="c.name" :value="c.now" /><span><span class="muted">{{ c.label }}</span><br><b>{{ c.value }}</b></span></div>
           </div>
         </Live>
@@ -422,7 +425,7 @@ onBeforeUnmount(() => removeEventListener('keydown', onKey));
     </div>
     <GuidedCalibration
       v-if="guided" :type="type" :mode="mode" :name="name.trim() || placeholder" :axes="axes" :mapping="mapping" :from-setup="fromSetup"
-      :category="category" :others="others" :devices="devices" :device-index="index" :xbox-parts="xboxParts"
+      :category="category" :others="others" :devices="devices" :device-index="index" :xbox-parts="xboxParts" :hotas-parts="hotasParts"
       @done="guidedDone" @exit="guided = false" @pick="pick"
     />
     <div v-if="leaving" class="veil">
@@ -481,7 +484,7 @@ h1 { margin: 0; font-size: 18px; line-height: 1.1; }
 .centre { display: flex; align-items: center; justify-content: center; gap: 10px; }
 .centre .warn { font-size: 12px; }
 .aux { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; max-height: 30cqh; overflow: auto; }
-/* The Xbox drawing where there is room to read it, instead of the list of switches. */
+/* The Xbox or HOTAS drawing where there is room to read it, instead of the list of switches. */
 .drawn { display: none; flex: none; }
 @container (min-width: 420px) and (min-height: 500px) {
   .drawn { display: block; }

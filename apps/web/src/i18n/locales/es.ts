@@ -389,6 +389,7 @@ export const es: Messages = {
   guidedCalibration: 'Calibración guiada',
   setupScreen: {
     dpad: 'Cruceta',
+    hotasViews: { throttleThumb: 'Acelerador, lado del pulgar', stickRear: 'Palanca, desde atrás', throttleFront: 'Acelerador, de frente', stickSide: 'Palanca, lado izquierdo' },
     centre: 'Centrar los sticks',
     centreNote: 'Si alguno no reposa en el medio: suelta los dos y pulsa.',
     centreOff: 'Un stick no está en el medio. Si ya lo has soltado, pulsa aquí.',

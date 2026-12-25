@@ -1,4 +1,5 @@
 import type { ControllerInfo } from '@f-light/core/controllerInfo';
+import { hotasPartsByChannel, isHotasOne, type HotasChannel } from '@f-light/core/controllers/hotasParts';
 import { isXboxStyle, partsByChannel, type GamepadPart } from '@f-light/core/controllers/gamepadParts';
 import type { ControllerType } from '@f-light/core/profile';
 import { knownDb, selectedKnown } from '../input/knownControllers';
@@ -10,5 +11,13 @@ export function xboxPartsOf(pad: { id: string; index: number; axes: number; info
   if (type !== 'gamepad' || !xbox) return null;
   const standard = navigator.getGamepads()[pad.index]?.mapping === 'standard';
   const parts = partsByChannel({ standard, axes: pad.axes }, known && { db: knownDb.value, modelId: known.model.id, mapping: known.mapping });
+  return parts.size ? parts : null;
+}
+
+/** The selected controller's parts by raw channel, to draw it (HotasDrawing), if it is a T.Flight HOTAS One; null for any other. */
+export function hotasPartsOf(): ReadonlyMap<number, HotasChannel> | null {
+  const known = selectedKnown.value?.template ? undefined : selectedKnown.value?.match;
+  if (!known || !isHotasOne(knownDb.value, known.model.id)) return null;
+  const parts = hotasPartsByChannel({ db: knownDb.value, modelId: known.model.id, mapping: known.mapping });
   return parts.size ? parts : null;
 }

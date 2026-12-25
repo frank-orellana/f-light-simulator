@@ -247,6 +247,7 @@ export const en = {
       gameViewNone: 'No input here has a stick action yet.',
       gameViewWhat: 'What is this?',
       drawingTitle: 'Drawing',
+      hotasViews: { throttleThumb: 'Throttle, thumb side', stickRear: 'Stick, from behind', throttleFront: 'Throttle, front', stickSide: 'Stick, left side' },
       editDrawing: 'Edit drawing',
       drawingEditor: 'Edit the drawing',
       drawingEditorHelp: 'Drag each input to where it is on the controller. Arrow keys nudge the one picked, Shift moves it by 10. Drop one under the line to take it off the drawing.',

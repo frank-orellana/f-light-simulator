@@ -6,6 +6,7 @@
 import type { KnownInput } from './db.ts';
 import type { LiveValue } from './drawing.ts';
 import type { GamepadPart } from './gamepadParts.ts';
+import { esc, wrap } from './svgText.ts';
 
 const C = {
   panel: '#1e293b', shell: 'url(#pad-shell)', shellEdge: '#64748b', detail: '#0f172a', detailEdge: '#475569',
@@ -44,18 +45,6 @@ const TOP_CALLOUTS: Callout[] = [
 /** Where labels start from the middle, the drawing's half width, the text's size and line, and
  *  how many characters fit a line. */
 const LABEL_X = 148, HALF_WIDTH = 300, FONT = 15, LINE = 18, FITS = 18;
-
-const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-/** Words in lines of at most FITS characters. */
-function wrap(text: string): string[] {
-  const out: string[] = [];
-  for (const word of text.split(' ')) {
-    const last = out.at(-1);
-    if (last !== undefined && `${last} ${word}`.length <= FITS) out[out.length - 1] = `${last} ${word}`;
-    else out.push(word);
-  }
-  return out;
-}
 
 /**
  * parts: each input's part (gamepadParts). actionsOf: what an input does, in words, '' for
@@ -134,7 +123,7 @@ export function gamepadSvg<T extends PadInput>(
         const lines = has.flatMap(([p, sign]) => {
           const does = [...new Set(of(p).map(actionsOf).filter(Boolean))].join(', ');
           if (!does && c.parts.length > 1) return [];
-          return wrap([sign, does || '–'].filter(Boolean).join(' ')).map((text) => ({ text, p, none: !does }));
+          return wrap([sign, does || '–'].filter(Boolean).join(' '), FITS).map((text) => ({ text, p, none: !does }));
         });
         const title = lines.length ? [] : [{ text: '–', p: has[0][0], none: true }];
         const rows = [...lines, ...title];

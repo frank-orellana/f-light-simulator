@@ -249,6 +249,7 @@ export const es: typeof en = {
       gameViewNone: 'Ninguna entrada de aquí tiene aún una acción de palanca.',
       gameViewWhat: '¿Qué es esto?',
       drawingTitle: 'Dibujo',
+      hotasViews: { throttleThumb: 'Acelerador, lado del pulgar', stickRear: 'Palanca, desde atrás', throttleFront: 'Acelerador, de frente', stickSide: 'Palanca, lado izquierdo' },
       editDrawing: 'Editar dibujo',
       drawingEditor: 'Editar el dibujo',
       drawingEditorHelp: 'Arrastra cada entrada a donde está en el mando. Las flechas mueven la elegida, con Mayús de 10 en 10. Suéltala bajo la línea para quitarla del dibujo.',
