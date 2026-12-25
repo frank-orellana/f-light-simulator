@@ -14,7 +14,7 @@ import type { FieldMap } from '@f-light/core/map';
 import { DEFAULT_LATITUDE, noonSun } from '@f-light/core/sun';
 import type { Season } from '@f-light/core/settings';
 import { tileName, tileOf, tileRect, type TileKey } from '@f-light/core/worldTiles';
-import { localToGeo } from '@f-light/core/map';
+import { localToGeo, random } from '@f-light/core/map';
 import { decodeWorldWater, WATER_SIDE, WORLD_WATER_VERSION, WORLD_WATER_ZOOM, type WaterTile } from '@f-light/core/worldWater';
 import { SEA } from './groundMaterial';
 import { fetchTileFile } from './worldFiles';
@@ -26,10 +26,36 @@ const OFF = 1 / 7, EVERY = 0.4;
 /** Tiles kept at most; the farthest go first. */
 const KEEP = 64;
 
+/** The ripples' pattern: how many waves a side before it comes again (246 m of the wider ones), and its pixels a side. */
+const RIPPLES = 32, RIPPLE_PX = 256;
+/**
+ * How much the water slopes along x and z (red, green; half: level), of a smooth noise. Worked out once: done
+ * for each pixel of water each frame, it was most of what a lake cost a phone.
+ */
+function ripples(scene: Scene): RawTexture {
+  const bumps = new Float32Array(RIPPLES * RIPPLES), data = new Uint8Array(RIPPLE_PX ** 2 * 4), next = random(7);
+  for (let i = 0; i < bumps.length; i++) bumps[i] = next();
+  const at = (x: number, y: number) => bumps[(y % RIPPLES) * RIPPLES + x % RIPPLES];
+  const noise = (x: number, y: number) => {
+    const i = Math.floor(x), j = Math.floor(y), a = x - i, b = y - j, u = a * a * (3 - 2 * a), v = b * b * (3 - 2 * b);
+    return (at(i, j) * (1 - u) + at(i + 1, j) * u) * (1 - v) + (at(i, j + 1) * (1 - u) + at(i + 1, j + 1) * u) * v;
+  };
+  for (let j = 0; j < RIPPLE_PX; j++) for (let i = 0; i < RIPPLE_PX; i++) {
+    const x = (i + 0.5) * RIPPLES / RIPPLE_PX, y = (j + 0.5) * RIPPLES / RIPPLE_PX, here = noise(x, y);
+    data.set([128 + (here - noise(x + 0.18, y)) * 255, 128 + (here - noise(x, y + 0.18)) * 255, 0, 255], (j * RIPPLE_PX + i) * 4);
+  }
+  const texture = RawTexture.CreateRGBATexture(data, RIPPLE_PX, RIPPLE_PX, scene, false, false, Texture.BILINEAR_SAMPLINGMODE);
+  texture.name = 'waterRipples';
+  texture.wrapU = texture.wrapV = Texture.WRAP_ADDRESSMODE; // a raw texture's own is to stop at its edge
+  return texture;
+}
+
 const definitions = /* glsl */ `
 #ifdef WATER_SHADE
+#define RIPPLES ${RIPPLES.toFixed(1)}
 uniform sampler2D waterNear;
 uniform sampler2D waterFar;
+uniform sampler2D waterRipples;
 // Each picture's middle, half its side (m) and whether it is there.
 uniform vec4 waterNearAt;
 uniform vec4 waterFarAt;
@@ -48,40 +74,33 @@ float waterMask(vec3 world) {
   return 1.0 - smoothstep(0.02, 0.05, abs(world.y - waterSea.w));
 }
 
-// Value noise, 0..1.
-float waterHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-float waterNoise(vec2 p) {
-  vec2 i = floor(p), f = fract(p);
-  vec2 u = f * f * (3.0 - 2.0 * f);
-  return mix(mix(waterHash(i), waterHash(i + vec2(1.0, 0.0)), u.x),
-    mix(waterHash(i + vec2(0.0, 1.0)), waterHash(i + 1.0), u.x), u.y);
-}
-
 vec3 shadeWater(vec3 base, vec3 world, vec3 eye, float wet) {
+  vec3 V = eye - world;
+  float away = length(V), detail = 1.0 - smoothstep(250.0, 1600.0, away);
+  V /= away;
   // Subtle animated two-octave ripples, faded out in the distance to avoid shimmer, and not worked out there.
-  float detail = 1.0 - smoothstep(250.0, 1600.0, distance(eye, world));
   vec3 N = vec3(0.0, 1.0, 0.0);
   if (detail > 0.0) {
     vec2 p1 = world.xz * 0.13 + vec2(waterTime * 0.28, waterTime * 0.17);
     vec2 p2 = world.xz * 0.37 + vec2(-waterTime * 0.42, waterTime * 0.31);
-    float n0 = waterNoise(p1) * 0.65 + waterNoise(p2) * 0.35;
-    float nx = waterNoise(p1 + vec2(0.18, 0.0)) * 0.65 + waterNoise(p2 + vec2(0.18, 0.0)) * 0.35;
-    float nz = waterNoise(p1 + vec2(0.0, 0.18)) * 0.65 + waterNoise(p2 + vec2(0.0, 0.18)) * 0.35;
-    float amp = 0.32 * detail;
-    N = normalize(vec3((n0 - nx) * amp, 1.0, (n0 - nz) * amp));
+    vec2 slope = (texture2D(waterRipples, p1 / RIPPLES).rg - 0.5) * 0.65 + (texture2D(waterRipples, p2 / RIPPLES).rg - 0.5) * 0.35;
+    slope *= 0.32 * detail;
+    N = normalize(vec3(slope.x, 1.0, slope.y));
   }
-  vec3 V = normalize(eye - world);
   float ndv = clamp(dot(N, V), 0.0, 1.0);
   // Fresnel sky reflection: grazing angles mirror the sky, looking straight down shows shoals/photo.
-  float fresnel = pow(1.0 - ndv, 4.0);
-  vec3 R = reflect(-V, N);
-  vec3 sky = mix(vec3(0.42, 0.66, 0.88), vec3(0.76, 0.87, 0.96), clamp(1.0 - max(R.y, 0.0) * 1.4, 0.0, 1.0));
+  float fresnel = (1.0 - ndv) * (1.0 - ndv);
+  fresnel *= fresnel;
+  float up = 2.0 * ndv * N.y - V.y; // of the sky's ray, off the water
+  vec3 sky = mix(vec3(0.42, 0.66, 0.88), vec3(0.76, 0.87, 0.96), clamp(1.0 - max(up, 0.0) * 1.4, 0.0, 1.0));
   vec3 deep = mix(base * vec3(0.72, 0.86, 0.96), waterSea.rgb * 0.85, 0.28);
   vec3 col = mix(deep, sky, mix(0.14, 0.76, fresnel));
   // Sun specular glint on the ripples.
   vec3 H = normalize(waterSun + V);
   float ndh = max(dot(N, H), 0.0);
-  float glint = (pow(ndh, 96.0) * 0.85 + pow(ndh, 18.0) * 0.12) * max(waterSun.y, 0.0);
+  ndh *= ndh; ndh *= ndh; ndh *= ndh; ndh *= ndh; // to the 16th
+  float sharp = ndh * ndh;
+  float glint = (sharp * sharp * sharp * 0.85 + ndh * 0.12) * max(waterSun.y, 0.0);
   col += vec3(1.0, 0.96, 0.88) * glint;
   return mix(base, col, wet);
 }
@@ -104,13 +123,14 @@ class WaterShade extends MaterialPluginBase {
   }
   override getClassName() { return 'WaterShade'; }
   override prepareDefines(defines: Record<string, unknown>) { defines.WATER_SHADE = true; }
-  override getSamplers(samplers: string[]) { samplers.push('waterNear', 'waterFar'); }
+  override getSamplers(samplers: string[]) { samplers.push('waterNear', 'waterFar', 'waterRipples'); }
   override getUniforms() { return { externalUniforms: ['waterNearAt', 'waterFarAt', 'waterSun', 'waterOrigin', 'waterSea', 'waterTime'] }; }
   override hardBindForSubMesh(_ubo: UniformBuffer, scene: Scene, _engine: AbstractEngine, subMesh: SubMesh) {
     const { effect } = subMesh, { near, far, sun, sea } = this.water;
     if (!effect) return;
     effect.setTexture('waterNear', near.texture);
     effect.setTexture('waterFar', far.texture);
+    effect.setTexture('waterRipples', this.water.ripples);
     effect.setFloat4('waterNearAt', near.x, near.z, near.half, near.there ? 1 : 0);
     effect.setFloat4('waterFarAt', far.x, far.z, far.half, far.there ? 1 : 0);
     effect.setFloat3('waterSun', sun[0], sun[1], sun[2]);
@@ -143,7 +163,7 @@ export function createWorldWater(scene: Scene) {
     texture.wrapU = texture.wrapV = Texture.CLAMP_ADDRESSMODE;
     return { texture, data, x: 0, z: 0, half, there: false, stale: false, painted: -Infinity };
   };
-  const near = picture('waterNear', NEAR), far = picture('waterFar', FAR);
+  const waves = ripples(scene), near = picture('waterNear', NEAR), far = picture('waterFar', FAR);
   /** The tiles asked for; none in it yet, or not to be had. */
   const tiles = new Map<string, { tile: TileKey; water?: WaterTile }>();
   let map: FieldMap | undefined, clock = 0, sun: readonly [number, number, number] = [0, 1, 0], sea = -1e9;
@@ -197,6 +217,7 @@ export function createWorldWater(scene: Scene) {
 
   return {
     near, far,
+    ripples: waves,
     get sun() { return sun; },
     get sea() { return sea; },
     /** For a material of the ground's; own: it asks waterMask() and shadeWater() itself. */
@@ -245,6 +266,7 @@ export function createWorldWater(scene: Scene) {
     dispose() {
       near.texture.dispose();
       far.texture.dispose();
+      waves.dispose();
       tiles.clear();
     },
   };
