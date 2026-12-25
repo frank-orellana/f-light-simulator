@@ -785,6 +785,29 @@ GPU (kPad about 42 ms, Blackview about 98), Medium, downtown:
   repeats to 0.3 ms. The game sets its resolution anew each frame (`scene.ts`), so a test that lowers it once measures nothing:
   that is why "fewer pixels save little" was written here before, wrongly.
 
+### The scenery's shadow maps, drawn by groups (25 December 2026)
+
+High and Ultra only. The three maps (`render/sceneryShade.ts`) are kept, and each is drawn anew in one frame as the camera
+moves on, the nearest every 60 m. Babylon did all its work for each mesh that casts, so that one frame was long. Now it does it for
+the first of each group alike (`SceneryShadow`), and the rest follow with all still bound. How much longer the frame that draws a map
+is than the others (median ms, PC, CPU 4x slower, the camera moved by script, High), and the meshes in it:
+
+| Map | Boston downtown | Practice field's woods |
+| --- | --- | --- |
+| 300 m | 13 meshes, 2 groups: 11.3 -> 9.6 | 62, 2 groups: 15.7 -> 13.8, 17.0 |
+| 1250 m | 249, 3 groups: 13.5 -> 6.9 | 400, 7 groups: 24.6 -> 11.2 |
+| 3000 m | 526, 1 group: 19.7 -> 6.6 | 79, 5 groups: 7.2 -> 5.0 |
+
+- Moving the camera costs some of that too, map or no map: it is in every number. On Ultra the widest map has 1,394 meshes in the woods: 7 groups.
+- The picture is the same: with the clock held at most 1 pixel differs from the same meshes drawn one by one, as between two draws of the old way.
+  On the Quest 3 in VR, High, at the runway: 72 fps before and after.
+- Boston's flight on High (these runs had the batches below too): Satellite, 3 pairs: 44.2-45.3 -> 46.4-46.9 fps, script 16 -> 13-14 ms, frames over 25 ms
+  163-178 -> 129-142 of some 690. HP Pavilion: no difference (58.7). S21: none either.
+- **The S21 heats up**: whichever version runs second is some 10 fps slower (58 -> 48), so one pair before -> after says nothing. Run a pair the other way round too.
+- **Tried and left out: streets and taxiways as batches.** With 5 to 10 tiles in sight they cost 1.3-1.5 ms on the PC (CPU 4x slower) and 0.6-0.8 batched, but on the
+  kPad script went from 6.0 to 5.5 ms at one scene and from 6.6 to 7.3 at another, and no phone's frame rate moved. A batch needs many tiles in sight.
+- What is left of the flight's long frames: single ones of 100-180 ms, at the same places before and after, while a tile is built (`render/buildQueue.ts`).
+
 ### Boston's own 3D model (24 December 2026)
 
 Frames a second full screen in the harbour, downtown and on the flight, with Logan, the bridges and the

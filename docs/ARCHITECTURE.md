@@ -69,7 +69,7 @@ a camera pass, and the radio screen is a second one, so scene cost counts twice.
   | --- | --- |
   | One or a few (a hangar, a landmark) | Few materials; parts that stand still merged, one mesh a material. |
   | Many copies of one thing (lamps, cones, parked cars) | Thin instances: all copies in one draw (`render/tiles.ts`). |
-  | Spread over a map (fences, power lines, bushes) | A mesh, or thin instances, per square of ground; many squares in sight at once: a batch, which binds their material once (`render/batch.ts`); and a distance past which none show. |
+  | Spread over a map (fences, power lines, bushes) | A mesh, or thin instances, per square of ground; dozens in sight at once: a batch, which binds their material once (`render/batch.ts`; for ten it gains nothing); and a distance past which none show. |
 
   Many kinds share one texture sheet and material: each material is a group of its own. What casts
   shadows is grouped by itself (`render/sceneryShade.ts`), as long as its material is shared. A batch
