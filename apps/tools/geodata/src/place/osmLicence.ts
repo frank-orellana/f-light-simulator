@@ -47,7 +47,10 @@ The other folders hold no OpenStreetMap data and are not under this licence. Ada
   city/     Boston: the city's 3D model of its buildings (Boston Planning Department) and its property
             records (https://data.boston.gov), Public Domain Dedication and License (PDDL) 1.0:
             https://opendatacommons.org/licenses/pddl/1-0/ ; Logan Airport's buildings from the laser
-            scan of the USGS 3D Elevation Program, 2021 (public domain); colours from MassGIS photos
+            scan of the USGS 3D Elevation Program, 2021 (public domain); colours from MassGIS photos.
+            Washington: the District of Columbia's 3D model of 2013, Office of Planning / CyberCity 3D, CC BY
+            4.0 (faces turned, shapes simplified, coloured from its 2025 photo and USDA NAIP); Reagan
+            National's buildings from the scan of the USGS 3D Elevation Program, 2022 (public domain)
 
 The land cover under trees/: © ESA WorldCover project 2021 (contains modified Copernicus Sentinel data
 2021), CC BY 4.0. https://creativecommons.org/licenses/by/4.0/
