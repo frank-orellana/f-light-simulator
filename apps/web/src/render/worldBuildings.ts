@@ -27,6 +27,7 @@ import {
 } from '@f-light/core/worldBuildings';
 import { seenRun } from './awayWalls';
 import { createBatch } from './batch';
+import { createPool } from './pool';
 import { sameGround, type BuildQueue } from './buildQueue';
 import { receiveShade } from './sceneryShade';
 import { fetchTileFile, groundUnder, onPaving, pavingOf, type Clearance } from './worldFiles';
@@ -42,10 +43,10 @@ const FOUNDATION = 1.2;
 
 /** reach: how far buildings are drawn; skyline: a city's largest, the tall and those this long; itself, detail: a city's models as they are, not simpler, and their small parts (m); minArea: no smaller ones (m²). */
 const PRESET: Record<SceneryDetail, { reach: number; skyline: number; long: number; minArea: number; itself: number; detail: number }> = {
-  low: { reach: 1000, skyline: 4500, long: 250, minArea: 60, itself: 400, detail: 0 },
-  medium: { reach: 1600, skyline: 7000, long: 200, minArea: 30, itself: 800, detail: 200 },
-  high: { reach: 2600, skyline: 7000, long: 110, minArea: 0, itself: 1300, detail: 450 },
-  ultra: { reach: 3500, skyline: 9000, long: 110, minArea: 0, itself: 3500, detail: 1200 },
+  low: { reach: 1000, skyline: 4500, long: 250, minArea: 60, itself: 500, detail: 0 },
+  medium: { reach: 1600, skyline: 7000, long: 200, minArea: 30, itself: 950, detail: 400 },
+  high: { reach: 2600, skyline: 7000, long: 110, minArea: 0, itself: 1400, detail: 600 },
+  ultra: { reach: 3500, skyline: 9000, long: 110, minArea: 0, itself: 3500, detail: 1350 },
 };
 
 /**
@@ -67,7 +68,7 @@ interface Cell {
   /** Its middle, and how far its buildings reach from there (m). */
   x: number; z: number; around: number;
   /** Of the mesh's indices, the towers', and those with the large ones: they come first. */
-  towers: number; large: number;
+  towers: number; large: number; all: number;
 }
 
 const pick = (n: number) => { const v = Math.sin(n * 12.9898) * 43758.5453; return v - Math.floor(v); };
@@ -100,7 +101,7 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
   material.specularColor = Color3.Black();
   receiveShade(material, true);
   material.freeze();
-  const batch = createBatch('worldBuildings', scene);
+  const batch = createBatch('worldBuildings', scene), pool = createPool(scene);
 
   const loaded = new Map<string, TileEntry>();
   let map: FieldMap | undefined;
@@ -135,7 +136,7 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
     const { reach } = PRESET[scenery], { each, near } = CELLS[scenery];
     for (const c of entry.cells) {
       if (!c) continue;
-      const away = Math.max(0, Math.hypot(c.x - eyeX, c.z - eyeZ) - c.around), all = c.mesh.getTotalIndices();
+      const away = Math.max(0, Math.hypot(c.x - eyeX, c.z - eyeZ) - c.around), { all } = c;
       const drawn = each === 1 || away < near ? all : away < reach ? c.large : c.towers;
       if (drawn) c.mesh.subMeshes[0].indexCount = drawn;
       c.mesh.setEnabled(on && drawn > 0 && nearBy.has(tileName(entry.tile)));
@@ -221,10 +222,10 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
       const upToLarge = houses.count;
       for (const p of plan.small) build(p, houses);
       if (!houses.count) return;
-      const mesh = houses.mesh(`worldBldg@${name}/${i}`, scene, material);
+      const mesh = houses.mesh(`worldBldg@${name}/${i}`, scene, material, pool);
       still(mesh);
       const { centerWorld: { x, z }, extendSizeWorld: half } = mesh.getBoundingInfo().boundingBox;
-      mine[i] = { mesh, x, z, around: Math.hypot(half.x, half.z), towers, large: upToLarge };
+      mine[i] = { mesh, x, z, around: Math.hypot(half.x, half.z), towers, large: upToLarge, all: houses.count };
     };
     // One a job: a dense tile in one held a phone's frame for a quarter of a second.
     let left = cells.length;
@@ -280,7 +281,7 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
       const forMap = map, ground = (x: number, z: number) => heightAt(forMap, x, z);
       // Kept where the ground is as it was: built anew, it would be gone for some frames.
       if (entry.cityMeshes && !entry.cityMeshes.standsOn(ground)) clearCity(entry);
-      entry.cityMeshes ??= cityMeshes(entry.city, r, name, scene, material, FOUNDATION, ground, -(map.origin.elevation ?? 0), builds, ready);
+      entry.cityMeshes ??= cityMeshes(entry.city, r, name, scene, material, FOUNDATION, ground, -(map.origin.elevation ?? 0), builds, ready, pool);
     }
   }
 

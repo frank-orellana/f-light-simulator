@@ -10,8 +10,9 @@ import { arrange, leaveOutAway, wayOf } from './awayWalls';
 import type { BuildQueue } from './buildQueue';
 import { wallCorner } from './facades';
 import { wallMesh } from './houses';
+import type { Pool } from './pool';
 
-const PARTS = 4;
+const PARTS = 8;
 /** A face turned up more than this is roof. */
 const ROOF = 0.35;
 
@@ -36,7 +37,7 @@ export type CityMeshes = ReturnType<typeof cityMeshes>;
 /** sea: its height in the map's frame; changed: called with each new mesh, before it shows. */
 export function cityMeshes(
   city: CityTile, rect: { x0: number; z0: number; x1: number; z1: number }, name: string, scene: Scene, material: Material, foundation: number,
-  heightAt: (x: number, z: number) => number, sea: number, builds: BuildQueue, changed: (mesh: Mesh) => void,
+  heightAt: (x: number, z: number) => number, sea: number, builds: BuildQueue, changed: (mesh: Mesh) => void, pool?: Pool,
 ) {
   const width = rect.x1 - rect.x0, depth = rect.z1 - rect.z0, half = Math.max(width, depth) / PARTS / 2;
   const parts = Array.from({ length: PARTS * PARTS }, (_, i): Part => ({
@@ -55,7 +56,7 @@ export function cityMeshes(
     for (const m of sky.meshes ?? []) m.dispose(false, false);
     sky.long = long;
     const x = (rect.x0 + rect.x1) / 2, z = (rect.z0 + rect.z1) / 2, data = meshData(parts.flatMap((p) => p.buildings).filter(({ b }) => isLandmark(b, long)), x, z, KINDS.far.faces, foundation);
-    sky.meshes = data ? [cityMesh(`worldCitySky@${name}`, scene, material, x, z, data)] : [];
+    sky.meshes = data ? [cityMesh(`worldCitySky@${name}`, scene, material, x, z, data, pool)] : [];
     sky.meshes.forEach(changed);
     wanted();
   }
@@ -64,7 +65,7 @@ export function cityMeshes(
   function build(part: Part, kind: Kind) {
     if (gone || part.meshes[kind]) return;
     const data = meshData(part.buildings, part.x, part.z, KINDS[kind].faces, foundation);
-    part.meshes[kind] = data ? [cityMesh(`${KINDS[kind].name}@${name}/${parts.indexOf(part)}`, scene, material, part.x, part.z, data)] : [];
+    part.meshes[kind] = data ? [cityMesh(`${KINDS[kind].name}@${name}/${parts.indexOf(part)}`, scene, material, part.x, part.z, data, pool)] : [];
     part.meshes[kind].forEach(changed);
     wanted();
   }
@@ -167,11 +168,28 @@ function meshData(list: readonly Placed[], x0: number, z0: number, range: Range,
       ends.push(k);
     }
   }
-  return { positions: positions.slice(0, 3 * n), normals: normals.slice(0, 4 * n), colours: colours.slice(0, 4 * n), walls: walls.slice(0, 4 * n), arranged: arrange(n > 65535 ? indices : new Uint16Array(indices), ways, ends) };
+  const arranged = arrange(n > 65535 ? indices : new Uint16Array(indices), ways, ends);
+  // Corners in the order they are first used, those of the walls that face one way together: phones'
+  // GPUs work them out some neighbours at a time, wanted or not.
+  const place = new Int32Array(n).fill(-1), of = new Uint32Array(n);
+  let next = 0;
+  for (let i = 0; i < arranged.indices.length; i++) {
+    const c = arranged.indices[i];
+    if (place[c] < 0) { of[next] = c; place[c] = next++; }
+    arranged.indices[i] = place[c];
+  }
+  const inOrder = <T extends Float32Array | Int8Array | Uint8Array | Int16Array>(data: T, size: number): T => {
+    const out = data.slice(0, size * n) as T;
+    for (let i = 0; i < n; i++) for (let j = 0; j < size; j++) out[size * i + j] = data[size * of[i] + j];
+    return out;
+  };
+  return { positions: inOrder(positions, 3), normals: inOrder(normals, 4), colours: inOrder(colours, 4), walls: inOrder(walls, 4), arranged };
 }
 
-function cityMesh(name: string, scene: Scene, material: Material, x: number, z: number, { arranged, ...data }: NonNullable<ReturnType<typeof meshData>>) {
-  const mesh = wallMesh(name, scene, material, x, z, { ...data, indices: arranged.indices }), { minimum: low, maximum: high } = mesh.getBoundingInfo();
-  leaveOutAway(mesh, arranged, { x0: x + low.x, z0: z + low.z, x1: x + high.x, z1: z + high.z });
+function cityMesh(name: string, scene: Scene, material: Material, x: number, z: number, { arranged, ...data }: NonNullable<ReturnType<typeof meshData>>, pool?: Pool) {
+  const mesh = wallMesh(name, scene, material, x, z, { ...data, indices: arranged.indices }, pool);
+  mesh.computeWorldMatrix(true);
+  const { minimumWorld: low, maximumWorld: high } = mesh.getBoundingInfo().boundingBox;
+  leaveOutAway(mesh, arranged, { x0: low.x, z0: low.z, x1: high.x, z1: high.z });
   return mesh;
 }

@@ -1,0 +1,133 @@
+// The city's walls in a few buffers of the graphics card, many meshes in each, all placed from one
+// origin. A phone's driver works for every change of buffers and of place between two draws (0.13 ms
+// a mesh on a BV4900 Pro, five times the draw itself); here batch.ts sends a block's meshes as one call.
+import { Constants } from '@babylonjs/core/Engines/constants';
+import type { ThinEngine } from '@babylonjs/core/Engines/thinEngine';
+import type { DataBuffer } from '@babylonjs/core/Buffers/dataBuffer';
+import { Buffer, VertexBuffer } from '@babylonjs/core/Buffers/buffer';
+import { BoundingInfo } from '@babylonjs/core/Culling/boundingInfo';
+import type { Material } from '@babylonjs/core/Materials/material';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { Geometry } from '@babylonjs/core/Meshes/geometry';
+import { Mesh } from '@babylonjs/core/Meshes/mesh';
+import { SubMesh } from '@babylonjs/core/Meshes/subMesh';
+import type { Scene } from '@babylonjs/core/scene';
+import type { WallData } from './houses';
+
+/** A block's corners: as many as 16-bit indices can tell apart; and its indices. */
+const CORNERS = 65536, INDICES = 4 * CORNERS;
+/** Bytes of a corner besides its place: its normal, colour and place on its wall. */
+const REST = 16;
+/** Meshes farther than this from a block's origin go in another, m: 32-bit numbers are a millimetre apart there. */
+const REACH = 12_000;
+
+/** Free room, in order, no two parts of it next to each other. */
+export class Room {
+  private readonly free: { at: number; size: number }[];
+  constructor(size: number) { this.free = [{ at: 0, size }]; }
+  /** Where there is room for this many; undefined: nowhere. */
+  take(size: number): number | undefined {
+    const i = this.free.findIndex((f) => f.size >= size);
+    if (i < 0) return undefined;
+    const f = this.free[i], { at } = f;
+    f.at += size;
+    f.size -= size;
+    if (!f.size) this.free.splice(i, 1);
+    return at;
+  }
+  give(at: number, size: number) {
+    if (!size) return;
+    let i = this.free.findIndex((f) => f.at > at);
+    if (i < 0) i = this.free.length;
+    this.free.splice(i, 0, { at, size });
+    const [before, now, after] = [this.free[i - 1], this.free[i], this.free[i + 1]];
+    if (after && now.at + now.size === after.at) { now.size += after.size; this.free.splice(i + 1, 1); }
+    if (before && before.at + before.size === now.at) { before.size += now.size; this.free.splice(i, 1); }
+  }
+}
+
+interface Block { x: number; z: number; geometry: Geometry; corners: Room; indices: Room; buffers: DataBuffer[]; index: DataBuffer; wide: boolean }
+
+const pooled = new WeakSet<Geometry>();
+/** Whether many meshes are in it, all with the same place. */
+export const isPooled = (geometry: Geometry) => pooled.has(geometry);
+
+export type Pool = ReturnType<typeof createPool>;
+export function createPool(scene: Scene) {
+  const engine = scene.getEngine() as ThinEngine, gl = engine._gl;
+  let blocks: Block[] = [];
+  function makeBlock(x: number, z: number, corners: number, indices: number): Block {
+    const wide = corners > CORNERS, geometry = new Geometry('walls', scene), buffers: DataBuffer[] = [];
+    const make = (bytes: number) => {
+      const buffer = new Buffer(engine, engine.createVertexBuffer(corners * bytes), false, bytes, false, false, true);
+      buffers.push(buffer.getBuffer()!);
+      return buffer;
+    };
+    // As houses.ts wallMesh has them, but where they are apart from the rest, which is needed only for what shows.
+    const places = make(12), rest = make(REST);
+    const add = (buffer: Buffer, kind: string, stride: number, offset: number, size: number, type: number, normalized: boolean, last = false) => {
+      geometry.setVerticesBuffer(new VertexBuffer(engine, buffer, kind, { stride, offset, size, type, normalized, useBytes: true, takeBufferOwnership: last }), corners);
+    };
+    add(places, VertexBuffer.PositionKind, 12, 0, 3, Constants.FLOAT, false, true);
+    add(rest, VertexBuffer.NormalKind, REST, 0, 3, Constants.BYTE, true);
+    add(rest, VertexBuffer.ColorKind, REST, 4, 4, Constants.UNSIGNED_BYTE, true);
+    add(rest, 'wallAt', REST, 8, 4, Constants.SHORT, false, true);
+    const index = engine.createIndexBuffer(wide ? new Uint32Array(indices) : new Uint16Array(indices));
+    geometry.setIndexBuffer(index, corners, indices, wide);
+    pooled.add(geometry);
+    const block = { x, z, geometry, corners: new Room(corners), indices: new Room(indices), buffers, index, wide };
+    blocks.push(block);
+    return block;
+  }
+  return {
+    /** A mesh of these walls round (x, z), in one of the blocks. */
+    mesh(name: string, material: Material, x: number, z: number, { positions, normals, colours, walls, indices }: WallData): Mesh {
+      const n = positions.length / 3, k = indices.length;
+      blocks = blocks.filter((b) => !b.geometry.isDisposed()); // the last mesh gone from it
+      let block: Block | undefined, at: number | undefined, from: number | undefined;
+      for (const b of blocks) {
+        if (Math.abs(b.x - x) > REACH || Math.abs(b.z - z) > REACH) continue;
+        at = b.corners.take(n);
+        if (at === undefined) continue;
+        from = b.indices.take(k);
+        if (from !== undefined) { block = b; break; }
+        b.corners.give(at, n);
+      }
+      if (!block) {
+        block = n > CORNERS || k > INDICES ? makeBlock(x, z, n, k) : makeBlock(x, z, CORNERS, INDICES);
+        at = block.corners.take(n);
+        from = block.indices.take(k);
+      }
+      const { corners, indices: room, buffers, index, wide, geometry } = block, first = at!, start = from!;
+      const low = new Vector3(Infinity, Infinity, Infinity), high = new Vector3(-Infinity, -Infinity, -Infinity), dx = x - block.x, dz = z - block.z;
+      const moved = new Float32Array(positions.length);
+      for (let i = 0; i < moved.length; i += 3) {
+        const px = moved[i] = positions[i] + dx, py = moved[i + 1] = positions[i + 1], pz = moved[i + 2] = positions[i + 2] + dz;
+        low.minimizeInPlaceFromFloats(px, py, pz);
+        high.maximizeInPlaceFromFloats(px, py, pz);
+      }
+      const rest = new Uint32Array(n * REST / 4), four = (data: ArrayBufferView) => new Uint32Array(data.buffer, data.byteOffset, data.byteLength / 4);
+      const normal = four(normals), colour = four(colours), wall = four(walls);
+      for (let i = 0; i < n; i++) { rest[4 * i] = normal[i]; rest[4 * i + 1] = colour[i]; rest[4 * i + 2] = wall[2 * i]; rest[4 * i + 3] = wall[2 * i + 1]; }
+      engine.updateDynamicVertexBuffer(buffers[0], moved, first * 12);
+      engine.updateDynamicVertexBuffer(buffers[1], rest, first * REST);
+      const own = wide ? new Uint32Array(k) : new Uint16Array(k);
+      for (let i = 0; i < k; i++) own[i] = indices[i] + first;
+      // Not where indices are bound to be drawn with: that is part of whatever was drawn last.
+      gl.bindBuffer(gl.COPY_WRITE_BUFFER, index.underlyingResource as WebGLBuffer);
+      gl.bufferSubData(gl.COPY_WRITE_BUFFER, start * own.BYTES_PER_ELEMENT, own);
+      gl.bindBuffer(gl.COPY_WRITE_BUFFER, null);
+
+      const mesh = new Mesh(name, scene);
+      geometry.applyToMesh(mesh);
+      mesh.position.set(block.x, 0, block.z);
+      mesh.material = material;
+      const world = mesh.computeWorldMatrix(true);
+      mesh.setBoundingInfo(new BoundingInfo(low, high, world));
+      mesh.releaseSubMeshes();
+      new SubMesh(0, first, n, start, k, mesh, undefined, false).setBoundingInfo(new BoundingInfo(low, high, world));
+      mesh.onDisposeObservable.addOnce(() => { corners.give(first, n); room.give(start, k); });
+      return mesh;
+    },
+  };
+}

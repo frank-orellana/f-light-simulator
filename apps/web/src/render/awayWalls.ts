@@ -75,5 +75,7 @@ export function leaveOutAway(mesh: Mesh, arranged: Arranged, around: Around) {
 /** Puts in `out` what to draw of a mesh for an eye at (x, z), where walls are left out of it. */
 export function seenRun(mesh: Mesh, x: number, z: number, out: { start: number; count: number }) {
   const w = walled.get(mesh);
-  if (w) runFor(w.arranged, w.around, x, z, out);
+  if (!w) return;
+  runFor(w.arranged, w.around, x, z, out);
+  out.start += mesh.subMeshes[0].indexStart;
 }

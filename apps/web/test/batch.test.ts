@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { registerHooks } from 'node:module';
-registerHooks({ resolve: (id, context, next) => next(/^@babylonjs\/.*(?<!\.js)$/.test(id) ? `${id}.js` : /^\.\/(aircraftShade|awayWalls)$/.test(id) ? `${id}.ts` : id, context) });
+registerHooks({ resolve: (id, context, next) => next(/^@babylonjs\/.*(?<!\.js)$/.test(id) ? `${id}.js` : /^\.\/(aircraftShade|awayWalls|pool)$/.test(id) ? `${id}.ts` : id, context) });
 const { NullEngine } = await import('@babylonjs/core/Engines/nullEngine');
 const { Scene } = await import('@babylonjs/core/scene');
 const { FreeCamera } = await import('@babylonjs/core/Cameras/freeCamera');

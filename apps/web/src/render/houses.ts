@@ -1,5 +1,6 @@
 // Houses by the thousand: the walls, gables and roofs of all those in a tile in one mesh, one draw
 // call (instances took one a part). For the map's own (field.ts) and the streamed world's (worldBuildings.ts).
+import type { Pool } from './pool';
 import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
 import { Constants } from '@babylonjs/core/Engines/constants';
 import type { Material } from '@babylonjs/core/Materials/material';
@@ -132,18 +133,19 @@ export class Houses {
     }
   }
 
-  mesh(name: string, scene: Scene, material: Material) {
+  mesh(name: string, scene: Scene, material: Material, pool?: Pool) {
     return wallMesh(name, scene, material, this.x, this.z, {
       positions: new Float32Array(this.positions), normals: new Int8Array(this.normals), colours: new Uint8Array(this.colours),
       walls: new Int16Array(this.walls), indices: this.indices,
-    });
+    }, pool);
   }
 }
 
 /** What a mesh of walls and roofs is made of: 3 numbers a corner, then 4 of each of the rest (colours' alpha 0: a roof). */
 export interface WallData { positions: Float32Array; normals: Int8Array; colours: Uint8Array; walls: Int16Array; indices: IndicesArray }
 
-export function wallMesh(name: string, scene: Scene, material: Material, x: number, z: number, data: WallData) {
+export function wallMesh(name: string, scene: Scene, material: Material, x: number, z: number, data: WallData, pool?: Pool) {
+  if (pool) return pool.mesh(name, material, x, z, data);
   const mesh = new Mesh(name, scene), engine = scene.getEngine();
   mesh.setVerticesData(VertexBuffer.PositionKind, data.positions);
   // A byte each, a third of the memory.
