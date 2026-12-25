@@ -4,7 +4,7 @@
 // and everything is frozen in place. Houses and trees, by the thousand, are in square tiles
 // instead: a camera skips the tiles out of its sight, and those beyond the scenery's reach.
 import type { Material } from '@babylonjs/core/Materials/material';
-import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
+import { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
@@ -475,6 +475,8 @@ export function buildField(
       const late = candidates.data.filter(isDrawnLate);
       if (late.length) candidates.data = [...candidates.data.filter((m) => !isDrawnLate(m)), ...late];
       candidates.length = candidates.data.length;
+      // Held against the camera by the box around them, not only the ball: a street or a taxiway fills little of that.
+      for (const mesh of candidates.data) if (mesh.isWorldMatrixFrozen) mesh.cullingStrategy = AbstractMesh.CULLINGSTRATEGY_STANDARD;
       special.data = scene.meshes.filter((m) => !(m.layerMask & DEFAULT_LAYERS));
       special.length = special.data.length;
       stale = false;
