@@ -30,6 +30,7 @@ export function swissWalls(kind: string | undefined, tall: number, area: number,
   if (kind === 'Treibhaus') return { facade: 'glass', wall: pick(GLASS) };
   if (kind?.startsWith('Sakral') || kind === 'Lagertank' || kind === 'Hochkamin' || tall < 4) return { facade: 'plain', wall: pick(PALE) };
   if (area > 2500 && tall < 16) return { facade: 'hall', wall: pick(METAL) };
-  if (tall > 24 || area > 2500) return lot % 2 ? { facade: 'glass', wall: pick(GLASS) } : { facade: 'office', wall: pick(PALE) };
+  // Glass is for what is called a tower or is as large as a new block: a tall old house is of plaster too.
+  if (kind === 'Hochhaus' || area > 2500) return lot % 2 ? { facade: 'glass', wall: pick(GLASS) } : { facade: 'office', wall: pick(PALE) };
   return { facade: 'office', wall: pick(PLASTER) };
 }
