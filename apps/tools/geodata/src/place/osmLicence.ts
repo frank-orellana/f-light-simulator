@@ -42,7 +42,8 @@ The other folders hold no OpenStreetMap data and are not under this licence. Ada
   imagery/  MassGIS (Commonwealth of Massachusetts), USDA NAIP, NASA Blue Marble, and Sentinel-2
             cloudless (https://s2maps.eu) by EOX IT Services GmbH (contains modified Copernicus
             Sentinel data 2016), CC BY 4.0; over Washington, the District of Columbia's Office of the
-            Chief Technology Officer, 2025, CC BY 4.0
+            Chief Technology Officer, 2025, CC BY 4.0; over Zurich, SWISSIMAGE, Source: Federal Office of
+            Topography swisstopo (https://www.swisstopo.admin.ch/en/conditions-geodata)
   terrain/  Terrain Tiles by Mapzen, https://github.com/tilezen/joerd/blob/master/docs/attribution.md
   city/     Boston: the city's 3D model of its buildings (Boston Planning Department) and its property
             records (https://data.boston.gov), Public Domain Dedication and License (PDDL) 1.0:
@@ -50,7 +51,10 @@ The other folders hold no OpenStreetMap data and are not under this licence. Ada
             scan of the USGS 3D Elevation Program, 2021 (public domain); colours from MassGIS photos.
             Washington: the District of Columbia's 3D model of 2013, Office of Planning / CyberCity 3D, CC BY
             4.0 (faces turned, shapes simplified, coloured from its 2025 photo and USDA NAIP); Reagan
-            National's buildings from the scan of the USGS 3D Elevation Program, 2022 (public domain)
+            National's buildings, the Pentagon, Rosslyn and the bridges from scans of the USGS 3D Elevation
+            Program, 2014 to 2022 (public domain), the bridges in DC by the outlines of the Office of the
+            Chief Technology Officer, CC BY 4.0. Zurich: swissBUILDINGS3D 3.0, Source: Federal Office of
+            Topography swisstopo (shapes simplified, coloured from its photo)
 
 The land cover under trees/: © ESA WorldCover project 2021 (contains modified Copernicus Sentinel data
 2021), CC BY 4.0. https://creativecommons.org/licenses/by/4.0/

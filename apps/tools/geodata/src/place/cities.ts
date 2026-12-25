@@ -2,6 +2,7 @@
 import { bostonParts } from './bostonModels.ts';
 import type { CityReader } from './cityTiles.ts';
 import type { CityId } from './simCore.ts';
+import { swissParts } from './swissModels.ts';
 import { washingtonParts } from './washingtonModels.ts';
 
 export const CITY_SOURCES: Readonly<Record<CityId, {
@@ -12,4 +13,5 @@ export const CITY_SOURCES: Readonly<Record<CityId, {
 }>> = {
   boston: { read: bostonParts, source: 'us-ma-boston-3d-models', photos: ['us-ma-massgis-ortho-2025'] },
   washington: { read: washingtonParts, source: 'us-dc-3d-models-2013', photos: ['us-dc-ortho-2025', 'us-naip'] },
+  zurich: { read: swissParts, source: 'ch-swissbuildings3d', photos: ['ch-swissimage'] },
 };

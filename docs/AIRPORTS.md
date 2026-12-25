@@ -113,19 +113,20 @@ this is about making it look like itself.
 What stands in the way, by piece of work:
 
 - **A city** is now a reader that gives its buildings one by one (`CityReader`, `place/cityTiles.ts`), a line in `CITY_SOURCES`
-  (`place/cities.ts`) and its bounds in core `CITIES`. Boston's is 180 lines, Washington's 50.
+  (`place/cities.ts`) and its bounds in core `CITIES`. Boston's is 180 lines, Washington's 50, Switzerland's 110.
 - **Bridges** come from a scan too (`place/scannedDecks.ts`, a plan with `bridges`): the decks that it marks (17) or, where it marks
   none, the highest points inside an open map's outlines of bridges (`unmarked`, `outlines`). Undersides and piers are made by
   rule; arches are named in the plan. A scan stops at its state's border: Virginia's has half of each Potomac bridge.
 - **`scanBuildings.ts` reads American scans (EPT)** and takes only points marked 6 (building) and 2 (ground) for buildings. Other countries give
   LAZ files by sheet: the points are read alike, the list of files is not.
 - **Coordinates:** Massachusetts State Plane is known (`statePlane.ts`); an ArcGIS server gives degrees when asked (`outSR=4326`), so
-  Washington needed nothing. Needed: Swiss LV95, Dutch
+  Washington needed nothing. Swiss LV95 is known (`swissCoordinates.ts`, to a few cm of swisstopo's own service). Needed: Dutch
   RD, UTM (Germany, New Zealand has its own), degrees (Japan).
-- **Formats:** OBJ and ArcGIS multipatch are read (`place/multipatch.ts`; faces that point any way are turned out). Needed: CityGML (Zurich, Germany), CityJSON (Netherlands), 3D Tiles or CityGML
+- **Formats:** OBJ and ArcGIS multipatch are read (`place/multipatch.ts`; faces that point any way are turned out), and CityGML LoD2
+  (`place/cityGml.ts`, for Zurich; Germany's is not tried). Needed: CityJSON (Netherlands), 3D Tiles or CityGML
   (Japan), glTF (Hong Kong).
 - **Walls:** only Boston's records say what walls are made of. Elsewhere `bySize()` (`place/cityWalls.ts`) guesses by height and area, in American
-  bricks: each region needs its own colours. Roof colours come from the photo, anywhere.
+  bricks: each region needs its own colours (`swissWalls()` has pale plaster). Roof colours come from the photo, anywhere.
 - **Photo textures** (Haneda, Hong Kong, Hamburg) have no room in a city tile, on purpose: shape and colour only, for speed.
   Use them to pick each wall's colour.
 - **Photos:** `defaultSources.ts` has the United States, Switzerland, the Netherlands, France, Spain, Austria, New Zealand, Berlin,
@@ -183,12 +184,15 @@ Three blocks of points at each place, 2026-12-25. Density: all returns, a square
   outlines at all for its buildings. A finer scan can be read to a coarser level (`depth`): 0.6 GB, not 3.
 
 ### 3. Zurich (LSZH)
+- **Begun** 2026-12-25: `pnpm build-place LSZH --world`, `place/swissModels.ts`. Not published yet. Any Swiss field needs only its
+  box in core `CITIES`, a line in `cities.ts` and the photo's box in `onDemandTiles.ts`.
 - **Data:** the national buildings, the airport's sheets in the 2025 edition, with roofs and overhangs. National scan, 2024. 10 cm
   photos, seen to be there at the airport.
 - **Licence:** open, commercial use with credit to swisstopo.
 - **Fit:** B, CityGML.
 - **Sights:** the city and its old town, the lake, wooded hills, the first Alps, all in the same model.
-- **Open:** nothing that stops it.
+- **Learnt:** no scan is needed: the model has the terminals, the midfield pier with its passenger bridges and the tower, each with
+  its kind (open roof, tank, church, under the ground). A sheet of the city unpacks to 1 GB: what is used is kept short.
 
 ### 4. San Francisco (KSFO)
 - **Data:** the best scans found, airport and downtown (2023). Photos of 2024, 60 cm. The city's outlines with heights (2010). No

@@ -22,7 +22,7 @@ import { tileBounds } from './worldTiles.ts';
 export const FACADES = ['plain', 'boards', 'brick', 'office', 'glass', 'hall', 'decks', 'strips'] as const;
 export type Facade = (typeof FACADES)[number];
 
-export type CityId = 'boston' | 'washington';
+export type CityId = 'boston' | 'washington' | 'zurich';
 /** Where there are cities' models: tiles are asked for only there. */
 export const CITIES: readonly {
   id: CityId; south: number; north: number; west: number; east: number;
@@ -31,6 +31,7 @@ export const CITIES: readonly {
 }[] = [
   { id: 'boston', south: 42.228, north: 42.4, west: -71.192, east: -70.985, centre: { lat: 42.356, lon: -71.062, radius: 2500 } },
   { id: 'washington', south: 38.79, north: 38.996, west: -77.12, east: -76.909, centre: { lat: 38.8893, lon: -77.03, radius: 2500 } },
+  { id: 'zurich', south: 47.33, north: 47.5, west: 8.45, east: 8.62, centre: { lat: 47.373, lon: 8.542, radius: 2500 } },
 ];
 /** The middles of the cities within reach (m) of a map's origin, in its frame. */
 export function cityZones(origin: GeoPoint, reach: number): DetailZone[] {

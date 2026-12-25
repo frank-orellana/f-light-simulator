@@ -22,3 +22,14 @@ export function bySize(tall: number, area: number, lot: number): Look {
   if (tall > 24) return lot % 4 ? { facade: 'office', wall: pick(lot % 2 ? PALE : CONCRETE) } : { facade: 'glass', wall: pick(GLASS) };
   return lot % 2 ? { facade: 'brick', wall: pick(BRICK) } : { facade: 'office', wall: pick(PALE) };
 }
+
+const PLASTER: Colours = [[232, 226, 212], [222, 212, 190], [238, 236, 230], [214, 204, 186], [226, 214, 176], [206, 196, 182], [220, 196, 170], [200, 204, 200]];
+/** Switzerland's: plaster in pale colours; barns of wood; large halls of metal; and glass where offices are tall. kind: as its model names it. */
+export function swissWalls(kind: string | undefined, tall: number, area: number, lot: number): Look {
+  const pick = (of: Colours) => of[lot % of.length];
+  if (kind === 'Treibhaus') return { facade: 'glass', wall: pick(GLASS) };
+  if (kind?.startsWith('Sakral') || kind === 'Lagertank' || kind === 'Hochkamin' || tall < 4) return { facade: 'plain', wall: pick(PALE) };
+  if (area > 2500 && tall < 16) return { facade: 'hall', wall: pick(METAL) };
+  if (tall > 24 || area > 2500) return lot % 2 ? { facade: 'glass', wall: pick(GLASS) } : { facade: 'office', wall: pick(PALE) };
+  return { facade: 'office', wall: pick(PLASTER) };
+}

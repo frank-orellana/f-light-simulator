@@ -1,0 +1,15 @@
+{
+  "created": "2026-12-25T09:27:58.627Z",
+  "slug": "lszh",
+  "kind": "airport",
+  "name": "Zürich Airport",
+  "code": "LSZH",
+  "lat": 47.458056,
+  "lon": 8.548056,
+  "imagerySourceId": "ch-swissimage",
+  "updated": "2026-12-25T09:27:58.627Z",
+  "detailZone": {
+    "radius_m": 3750,
+    "maxZoom": 15
+  }
+}

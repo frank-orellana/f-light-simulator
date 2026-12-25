@@ -169,7 +169,7 @@ is not built yet is greyed out with "Later" in the UI:
 - [ ] Boston: compare walls with photos (Frank offered his own) and correct the best-known buildings by hand
       (`KNOWN` in `bostonModels.ts`; so far the Custom House, which the records have as "Brick/Stone").
 - [ ] The other main airports with their cities, in the order of [AIRPORTS.md](../AIRPORTS.md) (25, by data, surroundings and
-      importance; asked by Frank 2026-12-25). Washington National (KDCA) is built, not published; next Zurich.
+      importance; asked by Frank 2026-12-25). Washington National (KDCA) is built, not published; Zurich (LSZH) is begun.
 - [ ] Washington: what its entry in AIRPORTS.md calls open (the river's two shades, a sharper airport photo, Terminal 2's vaults).
 - [ ] New York: the city's 3-D Building Model (CityGML, 2014, some 100 landmarks with real roofs). The city's law lets it be
       used with credit ([AIRPORTS.md](../AIRPORTS.md), 7); write to Gis-support@oti.nyc.gov before a release.
