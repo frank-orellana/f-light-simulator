@@ -24,11 +24,12 @@ import {
   ancestorTile, COARSE_ZOOMS, MAX_TERRAIN_ZOOM, TILE_K, sampleSubChunk, tileName, tileRect, tilesAround, WORLD_TILES, type DetailZone, type TileChoice, type TileKey,
 } from '@f-light/core/worldTiles';
 import { cityZones } from '@f-light/core/cityModels';
-import type { SceneryDetail } from '@f-light/core/settings';
+import type { SceneryDetail, Season } from '@f-light/core/settings';
 import { GRASS, SEA, SEA_LEVEL, type WorldBaseTexture } from './groundMaterial';
 import { noShine } from './noShine';
 import { photoTexture } from './photoTexture';
 import { photoChain } from './photoChain';
+import { createWorldWater } from './worldWater';
 import { placeFetch } from '../platform/placeFiles';
 import { isTile } from './isTile';
 import { fetchOwnTile, fetchRemoteTile } from './worldFiles';
@@ -253,6 +254,8 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
   material.diffuseColor = Color3.White(); // the vertices' colours
   material.specularColor = Color3.Black();
   noShine(material);
+  const water = createWorldWater(scene);
+  water.shade(material);
   material.zOffset = 3; // farthest ground tier: behind local terrain (+36), aprons (+30), taxiways, runways, and buildings (0)
   material.zOffsetUnits = 42;
   material.freeze();
@@ -263,6 +266,7 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
   photoMaterial.diffuseTexture = RawTexture.CreateRGBATexture(new Uint8Array(4).fill(255), 1, 1, scene); // stands for them
   noShine(photoMaterial);
   new PhotoAt(photoMaterial);
+  water.shade(photoMaterial);
   photoMaterial.zOffset = material.zOffset;
   photoMaterial.zOffsetUnits = material.zOffsetUnits;
   photoMaterial.freeze();
@@ -270,7 +274,7 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
   const loaded = new Map<string, Loaded>();
   const coarseTerrain = new Map<string, CoarseTerrainEntry>();
   const imagery = new Map<string, ImageryEntry>();
-  let map: FieldMap | undefined, skip = 0, wait = 0, choice: TileChoice = WORLD_TILES, clock = 0, enabled = true, coversOrigin = false;
+  let map: FieldMap | undefined, skip = 0, wait = 0, asked = 0, choice: TileChoice = WORLD_TILES, clock = 0, enabled = true, coversOrigin = false;
   const setCoversOrigin = (next: boolean) => {
     if (coversOrigin === next) return;
     coversOrigin = next;
@@ -627,6 +631,8 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
   }
 
   return {
+    /** Where the ground is water, for the map's own ground too. */
+    water,
     get baseTexture(): WorldBaseTexture | undefined {
       return baseHandle;
     },
@@ -634,7 +640,8 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
       return coversOrigin;
     },
     /** The map whose surroundings to draw; none without a place on Earth (an invented map). */
-    setMap(next: FieldMap | undefined, scenery: SceneryDetail) {
+    setMap(next: FieldMap | undefined, scenery: SceneryDetail, season: Season) {
+      water.setMap(next, season);
       choice = scenery === 'ultra' ? { ...WORLD_TILES, split: WORLD_TILES.split * ULTRA_SPLIT } : WORLD_TILES;
       if (next === map) return;
       for (const name of [...loaded.keys()]) drop(name);
@@ -694,6 +701,8 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
       clock += dt;
       if ((wait -= dt) > 0) return;
       wait = EVERY;
+      water.update(clock - asked, x, z);
+      asked = clock;
       eyeX = x;
       eyeZ = z;
       if (windows.some((w) => w.ready && leaves(w))) scheduleBaseFlush(false, false);
@@ -792,6 +801,7 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
       photos.dispose();
       material.dispose();
       photoMaterial.dispose(false, true);
+      water.dispose();
     },
   };
 }

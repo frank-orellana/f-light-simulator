@@ -7,15 +7,15 @@
 // scene's sun, sky and shadows light it like everything else.
 import { MaterialPluginBase } from '@babylonjs/core/Materials/materialPluginBase';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
-import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import type { UniformBuffer } from '@babylonjs/core/Materials/uniformBuffer';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
-import { Vector3, Vector4 } from '@babylonjs/core/Maths/math.vector';
+import { Vector4 } from '@babylonjs/core/Maths/math.vector';
 import type { Scene } from '@babylonjs/core/scene';
-import type { GroundImage, WaterGrid } from '@f-light/core/map';
+import type { GroundImage } from '@f-light/core/map';
 import { HAZE_FROM_EYE } from './haze';
 import { DETAIL_SHADER, detailTexture } from './groundDetail';
+import type { WorldWater } from './worldWater';
 
 /** The ground's colours beyond the photos, here and on the world's terrain. */
 export const GRASS = new Color3(0.25, 0.45, 0.2);
@@ -51,9 +51,6 @@ uniform sampler2D worldBase;
 uniform sampler2D sharpPhoto0;
 uniform sampler2D sharpPhoto1;
 #endif
-#ifdef WATER_MASK
-uniform sampler2D waterTex;
-#endif
 
 ${DETAIL_SHADER}
 float coverage(vec4 s, vec2 at) {
@@ -79,15 +76,6 @@ vec3 windowLayer(vec3 under, sampler2D image, vec4 s, vec2 at) {
 }
 #endif
 
-// Value noise, 0..1.
-float groundHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-float groundNoise(vec2 p) {
-  vec2 i = floor(p), f = fract(p);
-  vec2 u = f * f * (3.0 - 2.0 * f);
-  return mix(mix(groundHash(i), groundHash(i + vec2(1.0, 0.0)), u.x),
-    mix(groundHash(i + vec2(0.0, 1.0)), groundHash(i + 1.0), u.x), u.y);
-}
-
 vec3 groundBase(vec3 world) {
   // Sea: at sea level, not below it (skirts hanging below the ground stay grass).
   vec3 base = abs(world.y - sea.w) <= 0.05 ? sea.rgb : grass;
@@ -105,47 +93,6 @@ vec3 groundBase(vec3 world) {
   base = windowLayer(base, sharpPhoto1, sharpSquare1, world.xz);
 #endif
   return base;
-}
-
-float waterMask(vec3 world) {
-#ifdef WATER_MASK
-  if (waterReach > 0.0) {
-    vec2 uv = (world.xz + waterReach) / (2.0 * waterReach);
-    if (uv.x >= 0.0 && uv.x <= 1.0 && uv.y >= 0.0 && uv.y <= 1.0) {
-      return texture2D(waterTex, uv).r;
-    }
-  }
-#endif
-  // Outside the water mask: only ground right at sea level (matching groundBase's 0.05 m sea threshold).
-  return 1.0 - smoothstep(0.02, 0.05, abs(world.y - sea.w));
-}
-
-vec3 shadeWater(vec3 base, vec3 world, vec3 eye, float wet) {
-  float dist = distance(eye, world);
-  // Subtle animated two-octave ripples, faded out in the distance to avoid shimmer.
-  float detail = 1.0 - smoothstep(250.0, 1600.0, dist);
-  vec2 p1 = world.xz * 0.13 + vec2(waterTime * 0.28, waterTime * 0.17);
-  vec2 p2 = world.xz * 0.37 + vec2(-waterTime * 0.42, waterTime * 0.31);
-  float n0 = groundNoise(p1) * 0.65 + groundNoise(p2) * 0.35;
-  float nx = groundNoise(p1 + vec2(0.18, 0.0)) * 0.65 + groundNoise(p2 + vec2(0.18, 0.0)) * 0.35;
-  float nz = groundNoise(p1 + vec2(0.0, 0.18)) * 0.65 + groundNoise(p2 + vec2(0.0, 0.18)) * 0.35;
-  float amp = 0.32 * detail;
-  vec3 N = normalize(vec3((n0 - nx) * amp, 1.0, (n0 - nz) * amp));
-  vec3 V = normalize(eye - world);
-  float ndv = clamp(dot(N, V), 0.0, 1.0);
-  // Fresnel sky reflection: grazing angles mirror the sky, looking straight down shows shoals/photo.
-  float fresnel = pow(1.0 - ndv, 4.0);
-  vec3 R = reflect(-V, N);
-  vec3 sky = mix(vec3(0.42, 0.66, 0.88), vec3(0.76, 0.87, 0.96), clamp(1.0 - max(R.y, 0.0) * 1.4, 0.0, 1.0));
-  vec3 deep = mix(base * vec3(0.72, 0.86, 0.96), sea.rgb * 0.85, 0.28);
-  vec3 col = mix(deep, sky, mix(0.14, 0.76, fresnel));
-  // Sun specular glint on the ripples.
-  vec3 L = normalize(waterSun);
-  vec3 H = normalize(L + V);
-  float ndh = max(dot(N, H), 0.0);
-  float glint = (pow(ndh, 96.0) * 0.85 + pow(ndh, 18.0) * 0.12) * max(L.y, 0.0);
-  col += vec3(1.0, 0.96, 0.88) * glint;
-  return mix(base, col, wet);
 }
 
 vec3 groundColour(vec3 world, vec3 eye) {
@@ -191,26 +138,20 @@ class PhotoGround extends MaterialPluginBase {
   private readonly grass: Color3;
   /** The sea's colour, and the sea's height in the map's frame (ground there is sea). */
   private readonly sea: Vector4;
-  private readonly sun: Vector3;
   private readonly detail: Texture;
   private readonly worldBase?: WorldBaseTexture;
-  private readonly waterTex?: RawTexture;
-  private readonly waterReach: number;
 
   constructor(
-    material: StandardMaterial, textures: Texture[], squares: Vector4[], grass: Color3, sea: Vector4, sun: Vector3, detail: Texture,
-    worldBase?: WorldBaseTexture, waterTex?: RawTexture, waterReach = 0,
+    material: StandardMaterial, textures: Texture[], squares: Vector4[], grass: Color3, sea: Vector4, detail: Texture,
+    worldBase?: WorldBaseTexture,
   ) {
-    super(material, 'PhotoGround', 200, { PHOTO_GROUND: false, WORLD_BASE: false, SHARP_WINDOW: false, TILE_WINDOWS: false, WATER_MASK: false });
+    super(material, 'PhotoGround', 200, { PHOTO_GROUND: false, WORLD_BASE: false, SHARP_WINDOW: false, TILE_WINDOWS: false });
     this.textures = textures;
     this.squares = squares;
     this.grass = grass;
     this.sea = sea;
-    this.sun = sun;
     this.detail = detail;
     this.worldBase = worldBase;
-    this.waterTex = waterTex;
-    this.waterReach = waterReach;
     this._enable(true);
   }
 
@@ -221,13 +162,11 @@ class PhotoGround extends MaterialPluginBase {
     defines.TILE_WINDOWS = !!this.worldBase?.windows.length;
     defines.WORLD_BASE = !!this.worldBase;
     defines.SHARP_WINDOW = !!this.worldBase?.sharp.length;
-    defines.WATER_MASK = !!this.waterTex;
   }
   override getSamplers(samplers: string[]) {
     samplers.push('photo0', 'photo1', 'photo2', 'groundDetail');
     if (this.worldBase) samplers.push('worldBase');
     if (this.worldBase?.sharp.length) samplers.push('sharpPhoto0', 'sharpPhoto1');
-    if (this.waterTex) samplers.push('waterTex');
   }
   override getUniforms() {
     return {
@@ -241,9 +180,6 @@ class PhotoGround extends MaterialPluginBase {
         { name: 'sea', size: 4, type: 'vec4' },
         { name: 'origin', size: 3, type: 'vec3' },
         { name: 'worldReach', size: 1, type: 'float' },
-        { name: 'waterSun', size: 3, type: 'vec3' },
-        { name: 'waterReach', size: 1, type: 'float' },
-        { name: 'waterTime', size: 1, type: 'float' },
         { name: 'detailOn', size: 1, type: 'float' },
       ],
       fragment: `#ifdef PHOTO_GROUND
@@ -256,9 +192,6 @@ uniform vec3 grass;
 uniform vec4 sea;
 uniform vec3 origin;
 uniform float worldReach;
-uniform vec3 waterSun;
-uniform float waterReach;
-uniform float waterTime;
 uniform float detailOn;
 #endif`,
     };
@@ -281,12 +214,8 @@ uniform float detailOn;
     ubo.updateColor3('grass', this.grass);
     ubo.updateVector4('sea', this.sea);
     ubo.updateVector3('origin', scene.floatingOriginOffset);
-    ubo.updateVector3('waterSun', this.sun);
-    ubo.updateFloat('waterReach', this.waterReach);
-    ubo.updateFloat('waterTime', (performance.now() * 0.001) % 3600);
     ubo.updateFloat('detailOn', this.detail.isReady() ? 1 : 0);
     ubo.setTexture('groundDetail', this.detail);
-    if (this.waterTex) ubo.setTexture('waterTex', this.waterTex);
     if (this.worldBase) {
       ubo.setTexture('worldBase', this.worldBase.texture);
       ubo.updateFloat('worldReach', this.worldBase.active() ? this.worldBase.reach : 0);
@@ -309,42 +238,6 @@ uniform float detailOn;
   }
 }
 
-/** Builds a compact, softly feathered 1-byte luminance mask texture (<= 512×512, ~256 KB) from WaterGrid. */
-function waterMaskTexture(scene: Scene, grid: WaterGrid): RawTexture {
-  const srcN = grid.rows.length;
-  const size = Math.min(srcN, 512);
-  const scale = srcN / size;
-  const raw = new Uint8Array(size * size);
-  for (let y = 0; y < size; y++) {
-    const row = grid.rows[Math.min(srcN - 1, Math.floor((y + 0.5) * scale))];
-    const base = y * size;
-    for (let r = 0; r + 1 < row.length; r += 2) {
-      const x0 = Math.max(0, Math.floor(row[r] / scale));
-      const x1 = Math.min(size, Math.ceil(row[r + 1] / scale));
-      for (let x = x0; x < x1; x++) raw[base + x] = 255;
-    }
-  }
-  // One-pass separable 3-tap blur to soften 5–10 m grid edges along shorelines.
-  const tmp = new Uint8Array(size * size);
-  for (let y = 0; y < size; y++) {
-    const b = y * size;
-    for (let x = 0; x < size; x++) {
-      tmp[b + x] = (raw[b + Math.max(0, x - 1)] + raw[b + x] * 2 + raw[b + Math.min(size - 1, x + 1)]) >> 2;
-    }
-  }
-  const out = new Uint8Array(size * size);
-  for (let y = 0; y < size; y++) {
-    const y0 = Math.max(0, y - 1) * size, y1 = y * size, y2 = Math.min(size - 1, y + 1) * size;
-    for (let x = 0; x < size; x++) {
-      out[y1 + x] = (tmp[y0 + x] + tmp[y1 + x] * 2 + tmp[y2 + x]) >> 2;
-    }
-  }
-  const tex = RawTexture.CreateLuminanceTexture(out, size, size, scene, false, false, Texture.BILINEAR_SAMPLINGMODE);
-  tex.name = 'waterMask';
-  tex.wrapU = tex.wrapV = Texture.CLAMP_ADDRESSMODE;
-  return tex;
-}
-
 /**
  * The material for a map's images, widest first. grass: the colour beyond the photos;
  * seaLevel: the sea's height in the map's frame (ground within 5 cm of it is sea).
@@ -353,10 +246,9 @@ export function groundMaterial(
   scene: Scene,
   images: readonly GroundImage[],
   grass: Color3,
-  seaLevel = -Infinity,
+  seaLevel: number,
+  water: WorldWater,
   worldBase?: WorldBaseTexture,
-  water?: WaterGrid,
-  sunDir: readonly [number, number, number] = [0.25, 0.85, 0.45],
 ) {
   const material = new StandardMaterial('ground', scene);
   material.diffuseColor = Color3.White(); // the plugin gives the colour
@@ -385,22 +277,18 @@ export function groundMaterial(
       squares.push(new Vector4(0, 0, 0, 1));
     }
   }
-  const waterTex = water?.rows.length ? waterMaskTexture(scene, water) : undefined;
+  water.shade(material, true);
   new PhotoGround(
     material,
     textures,
     squares,
     grass,
     new Vector4(SEA.r, SEA.g, SEA.b, Math.max(-1e9, seaLevel)),
-    new Vector3(sunDir[0], sunDir[1], sunDir[2]).normalize(),
     detailTexture(scene),
     worldBase,
-    waterTex,
-    water?.reach ?? 0,
   );
   material.onDisposeObservable.add(() => {
     for (const t of loaded) t.dispose();
-    waterTex?.dispose();
   });
   return material;
 }

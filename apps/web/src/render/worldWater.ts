@@ -1,0 +1,251 @@
+// Where the ground is water, and how that looks: the map's own ground (groundMaterial.ts) and the world's
+// beyond it (worldTerrain.ts) both read it here, so no edge shows between them. Two pictures go with the
+// camera, a fine one near it and a coarse one out to the haze, painted from the world's tiles of water (core
+// worldWater.ts) and, over them, the map's own grid. Where neither says, ground at the sea's height is sea.
+import type { Material } from '@babylonjs/core/Materials/material';
+import { MaterialPluginBase } from '@babylonjs/core/Materials/materialPluginBase';
+import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture';
+import { Texture } from '@babylonjs/core/Materials/Textures/texture';
+import type { UniformBuffer } from '@babylonjs/core/Materials/uniformBuffer';
+import type { AbstractEngine } from '@babylonjs/core/Engines/abstractEngine';
+import type { SubMesh } from '@babylonjs/core/Meshes/subMesh';
+import type { Scene } from '@babylonjs/core/scene';
+import type { FieldMap } from '@f-light/core/map';
+import { DEFAULT_LATITUDE, noonSun } from '@f-light/core/sun';
+import type { Season } from '@f-light/core/settings';
+import { tileName, tileOf, tileRect, type TileKey } from '@f-light/core/worldTiles';
+import { localToGeo } from '@f-light/core/map';
+import { decodeWorldWater, WATER_SIDE, WORLD_WATER_VERSION, WORLD_WATER_ZOOM, type WaterTile } from '@f-light/core/worldWater';
+import { SEA } from './groundMaterial';
+import { fetchTileFile } from './worldFiles';
+
+/** Pixels a side of each picture; half its side, m (6 and 27 m a pixel): the far one goes past the haze (scene.ts). */
+const PX = 1024, NEAR = 3200, FAR = 14_000;
+/** Painted again when the camera is this share of its half off its middle, and as tiles come in at most this often, s. */
+const OFF = 1 / 7, EVERY = 0.4;
+/** Tiles kept at most; the farthest go first. */
+const KEEP = 64;
+
+const definitions = /* glsl */ `
+#ifdef WATER_SHADE
+uniform sampler2D waterNear;
+uniform sampler2D waterFar;
+// Each picture's middle, half its side (m) and whether it is there.
+uniform vec4 waterNearAt;
+uniform vec4 waterFarAt;
+uniform vec3 waterSun;
+uniform vec3 waterOrigin;
+// The sea's colour, and its height in the map's frame.
+uniform vec4 waterSea;
+uniform float waterTime;
+
+float waterMask(vec3 world) {
+  vec2 n = abs(world.xz - waterNearAt.xy), f = abs(world.xz - waterFarAt.xy);
+  if (waterNearAt.w * waterNearAt.z > max(n.x, n.y))
+    return smoothstep(0.25, 0.75, texture2D(waterNear, (world.xz - waterNearAt.xy) / (2.0 * waterNearAt.z) + 0.5).r);
+  if (waterFarAt.w * waterFarAt.z > max(f.x, f.y))
+    return smoothstep(0.25, 0.75, texture2D(waterFar, (world.xz - waterFarAt.xy) / (2.0 * waterFarAt.z) + 0.5).r);
+  return 1.0 - smoothstep(0.02, 0.05, abs(world.y - waterSea.w));
+}
+
+// Value noise, 0..1.
+float waterHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float waterNoise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(mix(waterHash(i), waterHash(i + vec2(1.0, 0.0)), u.x),
+    mix(waterHash(i + vec2(0.0, 1.0)), waterHash(i + 1.0), u.x), u.y);
+}
+
+vec3 shadeWater(vec3 base, vec3 world, vec3 eye, float wet) {
+  // Subtle animated two-octave ripples, faded out in the distance to avoid shimmer, and not worked out there.
+  float detail = 1.0 - smoothstep(250.0, 1600.0, distance(eye, world));
+  vec3 N = vec3(0.0, 1.0, 0.0);
+  if (detail > 0.0) {
+    vec2 p1 = world.xz * 0.13 + vec2(waterTime * 0.28, waterTime * 0.17);
+    vec2 p2 = world.xz * 0.37 + vec2(-waterTime * 0.42, waterTime * 0.31);
+    float n0 = waterNoise(p1) * 0.65 + waterNoise(p2) * 0.35;
+    float nx = waterNoise(p1 + vec2(0.18, 0.0)) * 0.65 + waterNoise(p2 + vec2(0.18, 0.0)) * 0.35;
+    float nz = waterNoise(p1 + vec2(0.0, 0.18)) * 0.65 + waterNoise(p2 + vec2(0.0, 0.18)) * 0.35;
+    float amp = 0.32 * detail;
+    N = normalize(vec3((n0 - nx) * amp, 1.0, (n0 - nz) * amp));
+  }
+  vec3 V = normalize(eye - world);
+  float ndv = clamp(dot(N, V), 0.0, 1.0);
+  // Fresnel sky reflection: grazing angles mirror the sky, looking straight down shows shoals/photo.
+  float fresnel = pow(1.0 - ndv, 4.0);
+  vec3 R = reflect(-V, N);
+  vec3 sky = mix(vec3(0.42, 0.66, 0.88), vec3(0.76, 0.87, 0.96), clamp(1.0 - max(R.y, 0.0) * 1.4, 0.0, 1.0));
+  vec3 deep = mix(base * vec3(0.72, 0.86, 0.96), waterSea.rgb * 0.85, 0.28);
+  vec3 col = mix(deep, sky, mix(0.14, 0.76, fresnel));
+  // Sun specular glint on the ripples.
+  vec3 H = normalize(waterSun + V);
+  float ndh = max(dot(N, H), 0.0);
+  float glint = (pow(ndh, 96.0) * 0.85 + pow(ndh, 18.0) * 0.12) * max(waterSun.y, 0.0);
+  col += vec3(1.0, 0.96, 0.88) * glint;
+  return mix(base, col, wet);
+}
+#endif
+`;
+
+/** One of the two pictures. */
+interface Picture { texture: RawTexture; data: Uint8Array; x: number; z: number; half: number; there: boolean; stale: boolean; painted: number }
+
+/** Gives a material waterMask() and shadeWater(); own: it shades its water itself, else what its texture or corners give is. */
+class WaterShade extends MaterialPluginBase {
+  private readonly water: WorldWater;
+  private readonly own: boolean;
+  constructor(material: Material, water: WorldWater, own: boolean) {
+    super(material, 'WaterShade', 190, { WATER_SHADE: false });
+    this.water = water;
+    this.own = own;
+    this.registerForExtraEvents = true; // hardBindForSubMesh: a frozen material's too
+    this._enable(true);
+  }
+  override getClassName() { return 'WaterShade'; }
+  override prepareDefines(defines: Record<string, unknown>) { defines.WATER_SHADE = true; }
+  override getSamplers(samplers: string[]) { samplers.push('waterNear', 'waterFar'); }
+  override getUniforms() { return { externalUniforms: ['waterNearAt', 'waterFarAt', 'waterSun', 'waterOrigin', 'waterSea', 'waterTime'] }; }
+  override hardBindForSubMesh(_ubo: UniformBuffer, scene: Scene, _engine: AbstractEngine, subMesh: SubMesh) {
+    const { effect } = subMesh, { near, far, sun, sea } = this.water;
+    if (!effect) return;
+    effect.setTexture('waterNear', near.texture);
+    effect.setTexture('waterFar', far.texture);
+    effect.setFloat4('waterNearAt', near.x, near.z, near.half, near.there ? 1 : 0);
+    effect.setFloat4('waterFarAt', far.x, far.z, far.half, far.there ? 1 : 0);
+    effect.setFloat3('waterSun', sun[0], sun[1], sun[2]);
+    effect.setVector3('waterOrigin', scene.floatingOriginOffset);
+    effect.setFloat4('waterSea', SEA.r, SEA.g, SEA.b, sea);
+    effect.setFloat('waterTime', (performance.now() * 0.001) % 3600);
+  }
+  override getCustomCode(shaderType: string): Record<string, string> | null {
+    return shaderType !== 'fragment' ? null : {
+      CUSTOM_FRAGMENT_DEFINITIONS: definitions,
+      ...(!this.own && {
+        CUSTOM_FRAGMENT_UPDATE_DIFFUSE: `
+#ifdef WATER_SHADE
+  {
+    vec3 at = vPositionW + waterOrigin;
+    float wet = waterMask(at);
+    if (wet > 0.01) baseColor.rgb = shadeWater(baseColor.rgb, at, vEyePosition.xyz + waterOrigin, wet);
+  }
+#endif`,
+      }),
+    };
+  }
+}
+
+export type WorldWater = ReturnType<typeof createWorldWater>;
+export function createWorldWater(scene: Scene) {
+  const picture = (name: string, half: number): Picture => {
+    const data = new Uint8Array(PX * PX), texture = RawTexture.CreateLuminanceTexture(data, PX, PX, scene, false, false, Texture.BILINEAR_SAMPLINGMODE);
+    texture.name = name;
+    texture.wrapU = texture.wrapV = Texture.CLAMP_ADDRESSMODE;
+    return { texture, data, x: 0, z: 0, half, there: false, stale: false, painted: -Infinity };
+  };
+  const near = picture('waterNear', NEAR), far = picture('waterFar', FAR);
+  /** The tiles asked for; none in it yet, or not to be had. */
+  const tiles = new Map<string, { tile: TileKey; water?: WaterTile }>();
+  let map: FieldMap | undefined, clock = 0, sun: readonly [number, number, number] = [0, 1, 0], sea = -1e9;
+
+  /** Fills a picture's rows from z0 to z1 with stretches: of(z) has row's, as places along x, m. */
+  function fill(p: Picture, x0: number, z0: number, z1: number, cell: number, rowOf: (z: number) => ArrayLike<number> | undefined, from: (z: number) => [number, number]) {
+    const m = 2 * p.half / PX, left = p.x - p.half, low = p.z - p.half;
+    const px = (x: number) => Math.min(PX, Math.max(0, Math.ceil((x - left) / m - 0.5)));
+    for (let y = Math.max(0, Math.ceil((z0 - low) / m - 0.5)), end = Math.min(PX, Math.ceil((z1 - low) / m - 0.5)); y < end; y++) {
+      const z = low + (y + 0.5) * m, runs = rowOf(z);
+      if (!runs) continue;
+      const [a, b] = from(z);
+      for (let k = a; k < b; k += 2) p.data.fill(255, y * PX + px(x0 + runs[k] * cell), y * PX + px(x0 + runs[k + 1] * cell));
+    }
+  }
+
+  function paint(p: Picture) {
+    p.data.fill(0);
+    if (map?.origin) for (const { tile, water } of tiles.values()) {
+      if (!water) continue;
+      const r = tileRect(map.origin, tile);
+      if (r.x1 < p.x - p.half || r.x0 > p.x + p.half || r.z1 < p.z - p.half || r.z0 > p.z + p.half) continue;
+      const row = (z: number) => Math.min(WATER_SIDE - 1, Math.max(0, Math.floor((z - r.z0) / (r.z1 - r.z0) * WATER_SIDE)));
+      fill(p, r.x0, r.z0, r.z1, (r.x1 - r.x0) / WATER_SIDE, () => water.runs, (z) => [water.rows[row(z)], water.rows[row(z) + 1]]);
+    }
+    const own = map?.water;
+    if (own?.rows.length) {
+      // The map's own says it all where it is: also what is dry.
+      const m = 2 * p.half / PX, px = (v: number) => Math.min(PX, Math.max(0, Math.round((v + p.half) / m)));
+      const a = px(-own.reach - p.x), b = px(own.reach - p.x);
+      for (let y = px(-own.reach - p.z); y < px(own.reach - p.z); y++) p.data.fill(0, y * PX + a, y * PX + b);
+      const row = (z: number) => own.rows[Math.floor((z + own.reach) / own.cell)];
+      fill(p, -own.reach, -own.reach, own.reach, own.cell, row, (z) => [0, row(z)!.length]);
+    }
+    p.texture.update(p.data);
+    p.there = true;
+    p.stale = false;
+    p.painted = clock;
+  }
+
+  function load(tile: TileKey) {
+    const name = tileName(tile), entry: { tile: TileKey; water?: WaterTile } = { tile };
+    tiles.set(name, entry);
+    fetchTileFile('water', name, WORLD_WATER_VERSION).then((file) => {
+      if (!file || tiles.get(name) !== entry) return;
+      entry.water = decodeWorldWater(file);
+      map!.world?.setWater(tile, entry.water);
+      near.stale = far.stale = true;
+    }).catch(() => {}); // the ground's height tells the sea, as without it
+  }
+
+  return {
+    near, far,
+    get sun() { return sun; },
+    get sea() { return sea; },
+    /** For a material of the ground's; own: it asks waterMask() and shadeWater() itself. */
+    shade(material: Material, own = false) { new WaterShade(material, this, own); },
+    setMap(next: FieldMap | undefined, season: Season) {
+      const [x, y, z] = noonSun(next?.origin?.lat ?? DEFAULT_LATITUDE, season), l = Math.hypot(x, y, z);
+      sun = [x / l, y / l, z / l];
+      if (next === map) return;
+      for (const { tile } of tiles.values()) map?.world?.setWater(tile, undefined);
+      tiles.clear();
+      map = next;
+      sea = map?.origin ? -map.origin.elevation : -1e9;
+      near.there = far.there = false;
+      // Till tiles come, and where there are none (an invented map): the map's own, whole.
+      if (map?.water?.rows.length) {
+        near.x = near.z = 0;
+        near.half = map.water.reach;
+        paint(near);
+      }
+    },
+    /** Every now and then: the camera at x, z in the map's frame; dt: seconds since the last time. */
+    update(dt: number, x: number, z: number) {
+      clock += dt;
+      if (!map?.origin) return;
+      const corner = (dx: number, dz: number) => tileOf(...localToGeo(map!.origin!, x + dx, z + dz), WORLD_WATER_ZOOM);
+      const reach = FAR * (1 + OFF), a = corner(-reach, reach), b = corner(reach, -reach), n = 2 ** WORLD_WATER_ZOOM;
+      for (let ty = a.y; ty <= b.y; ty++) for (let tx = a.x; tx <= b.x; tx++) {
+        const tile = { z: WORLD_WATER_ZOOM, x: (tx + n) % n, y: ty };
+        if (!tiles.has(tileName(tile))) load(tile);
+      }
+      if (tiles.size > KEEP) {
+        const away = ({ tile }: { tile: TileKey }) => { const r = tileRect(map!.origin!, tile); return Math.hypot((r.x0 + r.x1) / 2 - x, (r.z0 + r.z1) / 2 - z); };
+        const old = [...tiles].sort(([, p], [, q]) => away(q) - away(p)).slice(0, tiles.size - KEEP);
+        for (const [name, { tile }] of old) { tiles.delete(name); map.world?.setWater(tile, undefined); }
+      }
+      if (![...tiles.values()].some((t) => t.water)) return;
+      // One a call: each is some milliseconds, and a megabyte to the graphics card.
+      for (const [p, half] of [[near, NEAR], [far, FAR]] as const) {
+        const off = p.half !== half || !p.there || Math.max(Math.abs(x - p.x), Math.abs(z - p.z)) > half * OFF;
+        if (!off && !(p.stale && clock - p.painted > EVERY)) continue;
+        if (off) { p.half = half; p.x = x; p.z = z; }
+        paint(p);
+        return;
+      }
+    },
+    dispose() {
+      near.texture.dispose();
+      far.texture.dispose();
+      tiles.clear();
+    },
+  };
+}

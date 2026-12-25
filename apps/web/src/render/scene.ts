@@ -328,13 +328,13 @@ export function startRenderer(
     field?.dispose();
     airfieldAids?.dispose();
     ({ scenery, season } = getGraphics());
-    world.setMap(map, scenery);
+    world.setMap(map, scenery, season);
     sharpen();
     worldTrees.setMap(map, scenery, season);
     worldBuildings.setMap(map, scenery);
     worldAeroways.setMap(map, scenery);
     previewMarkers?.setMap(map);
-    field = buildField(scene, map, paint, scenery, season, world.baseTexture, (box) => worldTrees.setSkip(box));
+    field = buildField(scene, map, paint, scenery, season, world.water, world.baseTexture, (box) => worldTrees.setSkip(box));
     airfieldAids = createAirfieldAids(scene, map);
     if (world.coversOrigin) field.showFallbackGround(false);
     fieldMap = map;

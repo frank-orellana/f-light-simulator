@@ -26,7 +26,6 @@ import type { Season, SceneryDetail } from '@f-light/core/settings';
 import { fadeWithDistance } from './distanceFade';
 import { detailGround } from './groundDetail';
 import { GRASS, groundMaterial, type WorldBaseTexture } from './groundMaterial';
-import { DEFAULT_LATITUDE, noonSun } from '@f-light/core/sun';
 import { receiveShade, type Casters } from './sceneryShade';
 import { terrainMeshes } from './terrain';
 import { DEFAULT_LAYERS } from './cameras';
@@ -40,6 +39,7 @@ import { buildRunwayOverlay } from './runwayOverlay';
 import { createTreeBatches } from './treeBatch';
 import { createBatch, isBatched, isDrawnLate } from './batch';
 import { createStreets } from './streets';
+import type { WorldWater } from './worldWater';
 
 
 /** Fetched here for the physics too (App.vue). */
@@ -406,6 +406,7 @@ export function buildField(
   paint: Paint,
   scenery: SceneryDetail,
   season: Season,
+  water: WorldWater,
   worldBase?: WorldBaseTexture,
   onTreeBox?: (box: TreeBox | undefined) => void,
 ): Field {
@@ -414,8 +415,7 @@ export function buildField(
 
   const photo = map.imagery?.length || worldBase
     ? groundMaterial(
-      scene, map.imagery ?? [], GRASS, map.origin ? -map.origin.elevation : -Infinity, worldBase,
-      map.water, noonSun(map.origin?.lat ?? DEFAULT_LATITUDE, season),
+      scene, map.imagery ?? [], GRASS, map.origin ? -map.origin.elevation : -Infinity, water, worldBase,
     )
     : undefined;
   const groundPaint = photo ?? (() => {
