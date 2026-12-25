@@ -27,6 +27,7 @@ test('A release carries every tile the game draws, wherever on the map one flies
       for (const [kind, reach] of [['buildings', 3500], ['aeroways', 3500], ['trees', 5000], ['streets', 1500]] as const) {
         for (const tile of worldTreeTilesAround(origin, x, z, reach, 14)) drawn.add(`${kind}/${tileName(tile)}.bin`);
       }
+      for (const tile of worldTreeTilesAround(origin, x, z, 16_000, 12)) drawn.add(`water/${tileName(tile)}.bin`); // worldWater.ts: its far picture
       for (const tile of worldTreeTilesAround(origin, x, z, 9000, 14)) if (cityOf(tile)) for (const kind of ['city', 'buildings']) drawn.add(`${kind}/${tileName(tile)}.bin`);
     }
     assert.deepEqual([...drawn].filter((name) => !has.has(name)), [], slug);

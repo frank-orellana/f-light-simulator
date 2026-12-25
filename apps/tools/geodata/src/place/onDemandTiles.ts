@@ -15,16 +15,17 @@ import { bakeSingleOpenFreeMapAerowayTile } from './openFreeMapAeroways.ts';
 import { bakeSingleOpenFreeMapBuildingTile } from './openFreeMapBuildings.ts';
 import { ESA_WORLDCOVER_FOREST } from './recipes.ts';
 import {
-  cityOf, isCityTile, isOwnWorldTrees, isStreetFile, isWorldAeroways, isWorldBuildings, isWorldTrees, MAX_TERRAIN_ZOOM, MAX_DETAIL_ZOOM, tileBounds, tileName, WORLD_AEROWAY_ZOOM, WORLD_BUILDING_ZOOM, WORLD_STREET_ZOOM, WORLD_TILES,
+  cityOf, isCityTile, isOwnWorldTrees, isStreetFile, isWorldAeroways, isWorldBuildings, isWorldTrees, isWorldWater, MAX_TERRAIN_ZOOM, MAX_DETAIL_ZOOM, tileBounds, tileName, WORLD_AEROWAY_ZOOM, WORLD_BUILDING_ZOOM, WORLD_STREET_ZOOM, WORLD_TILES, WORLD_WATER_ZOOM,
   WORLD_TREE_ZOOM, type TileKey,
 } from './simCore.ts';
 import { bakeCoarseTerrainTile } from './worldGlobal.ts';
 import { bakeSingleImageryTile, resolveSourcesById, type WorldImagerySource } from './worldImagery.ts';
 import { bakeStreetTile } from './treeClearings.ts';
+import { bakeWaterTile } from './waterTiles.ts';
 import { bakeSingleTerrainTile } from './worldTerrain.ts';
 import { bakeSingleEsaTreeTile } from './worldTrees.ts';
 
-export type DynamicTileKind = 'terrain' | 'imagery' | 'trees' | 'buildings' | 'aeroways' | 'streets' | 'city';
+export type DynamicTileKind = 'terrain' | 'imagery' | 'trees' | 'buildings' | 'aeroways' | 'streets' | 'water' | 'city';
 
 const MA_BBOX = { south: 41.2, north: 42.9, west: -73.55, east: -69.9 };
 /** Where Washington's own photo is; the airport's west half is not. */
@@ -74,6 +75,7 @@ const limiters: Record<DynamicTileKind, Semaphore> = {
   buildings: new Semaphore(3),
   aeroways: new Semaphore(3),
   streets: new Semaphore(3),
+  water: new Semaphore(3),
   city: new Semaphore(1),
 };
 const sourceCache = new Map<string, WorldImagerySource[]>();
@@ -120,6 +122,7 @@ export function isValidDynamicTile(kind: DynamicTileKind, tile: TileKey): boolea
   if (kind === 'buildings') return z === WORLD_BUILDING_ZOOM;
   if (kind === 'city') return z === WORLD_BUILDING_ZOOM && cityOf(tile) !== undefined;
   if (kind === 'streets') return z === WORLD_STREET_ZOOM;
+  if (kind === 'water') return z === WORLD_WATER_ZOOM;
   if (kind === 'aeroways') return z === WORLD_AEROWAY_ZOOM;
   return (z >= WORLD_TILES.minZoom && z <= MAX_DETAIL_ZOOM) || z === 6 || z === 3;
 }
@@ -144,7 +147,7 @@ export function keptWorldTile(kind: DynamicTileKind, file: string): Buffer | und
   if (!existsSync(file)) return undefined;
   const bytes = readFileSync(file);
   const old = (kind === 'buildings' && !isWorldBuildings(bytes)) || (kind === 'city' && !isCityTile(bytes))
-    || (kind === 'streets' && !isStreetFile(bytes)) || (kind === 'aeroways' && !isWorldAeroways(bytes))
+    || (kind === 'water' && !isWorldWater(bytes)) || (kind === 'streets' && !isStreetFile(bytes)) || (kind === 'aeroways' && !isWorldAeroways(bytes))
     || (kind === 'trees' && !isWorldTrees(bytes) && !isOwnWorldTrees(bytes));
   return old ? undefined : bytes;
 }
@@ -198,6 +201,9 @@ export async function getOrBakeWorldTile(
       } else if (kind === 'streets') {
         out = await bakeStreetTile(tile);
         detail = 'world-openfreemap-roads';
+      } else if (kind === 'water') {
+        out = await bakeWaterTile(tile);
+        detail = 'world-openfreemap-water';
       } else if (kind === 'city') {
         const city = cityOf(tile);
         if (!city) return null;

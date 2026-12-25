@@ -4,7 +4,7 @@
 import type { AircraftState, FlightModel, SpawnOptions } from './flightModel.ts';
 import type { Controls } from './input.ts';
 import { addScaled, length, rotate, turnBy, type Quat, type Vec3 } from './math.ts';
-import { flyingArea, flyingAreaCentre, insideField, waterAt, worldSea, type FieldMap, type MapAnchor, type Structure, type Tree } from './map.ts';
+import { flyingArea, flyingAreaCentre, insideField, waterAt, waterDepth, type FieldMap, type MapAnchor, type Structure, type Tree } from './map.ts';
 import { Simulation } from './simulation.ts';
 import { fieldWorld, touch } from './world.ts';
 import { DEFAULT_WIND, windFor, windyWorld, type WindSetting } from './wind.ts';
@@ -268,7 +268,7 @@ export class FlightSession {
   private wet(x: number, z: number, h: number) {
     if (h > this.sim.world.heightAt(x, z, -Infinity) + PROBE) return false;
     return (this.map.water !== undefined && waterAt(this.map.water, x, z))
-      || (!this.map.world?.surfaceAt(x, z) && worldSea(this.map, x, z, h));
+      || (!this.map.world?.surfaceAt(x, z) && waterDepth(this.map, x, z, h) > 0);
   }
 
   /** Where the nose points, flattened: 0 is +z, positive towards +x. */

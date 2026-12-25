@@ -32,7 +32,7 @@ export interface TileClearings extends TreeClearings { roads: TileRoad[] }
 interface Feature { type: number; tags: Map<string, string | number | boolean | undefined>; geom: number[] }
 
 /** Each named layer's extent and features. */
-function decodeLayers(pbf: Buffer, names: readonly string[]) {
+export function decodeLayers(pbf: Buffer, names: readonly string[]) {
   const layers = new Map<string, { extent: number; features: Feature[] }>();
   const r = new PbReader(pbf);
   while (r.pos < r.end) {

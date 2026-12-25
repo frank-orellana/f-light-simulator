@@ -7,13 +7,14 @@ import {
   ancestorTile, detailCap, MAX_TERRAIN_ZOOM, tileName, tileOf, tileRect, WORLD_TILES, type DetailAreas, type TileKey,
 } from '../../../../../packages/core/src/worldTiles.ts';
 import { localToGeo } from '../../../../../packages/core/src/map.ts';
+import { WORLD_WATER_ZOOM } from '../../../../../packages/core/src/worldWater.ts';
 import type { PlaceManifest } from './manifest.ts';
 import type { DynamicTileKind } from './onDemandTiles.ts';
 
 /** How far (m) the game draws each layer at most: Ultra, or nearest above it (apps/web/src/render: PRESET, REACH, DETAIL and AHEAD). */
 const REACH = { buildings: 3500, aeroways: 3500, trees: 5000, streets: 1500 };
 /** The same, for a city's skyline; and the finest split of the ground (worldTerrain.ts, ULTRA_SPLIT). */
-const SKYLINE = 9000, SPLIT = WORLD_TILES.split * 1.6, CITY_REACH = 30_000;
+const SKYLINE = 9000, SPLIT = WORLD_TILES.split * 1.6, CITY_REACH = 30_000, WATER = 17_000;
 const LAYER_ZOOM = 14, COARSE_ZOOM = 6;
 
 export interface FlightTile { kind: DynamicTileKind; tile: TileKey; name: string }
@@ -54,6 +55,8 @@ export function flightTiles(m: Flown): FlightTile[] {
     for (const kind of ['terrain', 'imagery'] as const) add(kind, ancestorTile(tile, COARSE_ZOOM)); // where the game's flight goes past all of these
   }
 
+  // The camera's wider picture of the water, and as far as it goes before the next (worldWater.ts).
+  for (const tile of grid(WORLD_WATER_ZOOM, WATER)) add('water', tile);
   for (const tile of grid(LAYER_ZOOM, SKYLINE)) {
     const d = away(tileRect(origin, tile)), inCity = cityOf(tile) !== undefined && d <= SKYLINE;
     for (const kind of ['buildings', 'aeroways', 'trees', 'streets'] as const) if (d <= REACH[kind] || (kind === 'buildings' && inCity)) add(kind, tile);

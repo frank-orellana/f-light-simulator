@@ -3,7 +3,7 @@
 // Solid things are the terrain and the map's structures: boxes such as a runway's pavement, a
 // hangar or a building, which can be landed on and flown into.
 import { isBuildingKind } from './buildings.ts';
-import { heightAt, MAX_WATER_DEPTH, waterAt, waterDepthAt, worldSea, type FieldMap, type Structure, type SurfaceKind, type Tree } from './map.ts';
+import { heightAt, waterDepth, type FieldMap, type Structure, type SurfaceKind, type Tree } from './map.ts';
 import { magnitude, setVec, vec3, type Vec3 } from './math.ts';
 import { boxStructure, objectBoxes, type MapObjects } from './props.ts';
 import { treeGrid } from './trees.ts';
@@ -379,10 +379,8 @@ export function fieldWorld(map: FieldMap, trees: readonly Tree[] = map.trees, so
         return out;
       }
       const paved = map.world?.surfaceAt(x, z);
-      const inGridWater = !paved && !!map.water && waterAt(map.water, x, z);
-      const inSea = !paved && !inGridWater && worldSea(map, x, z, h);
-      out.surface = paved ?? (inGridWater || inSea ? 'water' : 'grass');
-      out.waterDepth = inGridWater ? waterDepthAt(map.water!, x, z) : inSea ? MAX_WATER_DEPTH : 0;
+      out.waterDepth = paved ? 0 : waterDepth(map, x, z, h);
+      out.surface = paved ?? (out.waterDepth > 0 ? 'water' : 'grass');
       if (h <= p[1]) {
         out.depth = h - p[1];
         setVec(out.normal, 0, 1, 0);

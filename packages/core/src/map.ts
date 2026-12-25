@@ -329,9 +329,16 @@ export function heightAt(map: FieldMap, x: number, z: number) {
 const onWorld = (map: FieldMap, x: number, z: number) =>
   map.world !== undefined && (map.terrain === undefined || squareDistance(x, z) >= terrainReach(map.terrain));
 
-/** Whether the ground at x, z, this high, is the sea beyond the map (its own water: waterAt). */
-export const worldSea = (map: FieldMap, x: number, z: number, height: number) =>
-  onWorld(map, x, z) && map.world!.isSea(height);
+/**
+ * How deep the water at x, z is, m (0: dry), where the ground is this high: by the map's own grid, beyond it by
+ * the world's tiles of water, and where none is loaded the world's ground at the sea's height is sea.
+ */
+export function waterDepth(map: FieldMap, x: number, z: number, height: number): number {
+  const { water, world } = map, own = water !== undefined && squareDistance(x, z) < water.reach;
+  if (own && waterAt(water, x, z)) return waterDepthAt(water, x, z);
+  const known = own ? undefined : world?.waterDepthAt(x, z);
+  return known ?? (onWorld(map, x, z) && world!.isSea(height) ? MAX_WATER_DEPTH : 0);
+}
 
 /**
  * The map on this terrain: its heights, and each structure standing on the ground under its
@@ -369,7 +376,7 @@ export function waterAt(grid: WaterGrid, x: number, z: number) {
 /** Synthetic seabed depth bounds (m) and beach slope (m depth per m offshore) from WaterGrid. */
 export const MIN_WATER_DEPTH = 0.15;
 export const MAX_WATER_DEPTH = 3;
-const BEACH_SLOPE = 0.08;
+export const BEACH_SLOPE = 0.08;
 const shoreDistances = new WeakMap<WaterGrid, Uint8Array>();
 
 /**

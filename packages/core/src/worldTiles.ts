@@ -9,9 +9,10 @@
 // while the camera is close to it compared with its size, so the ground is fine nearby and
 // coarse far away (tilesAround).
 import type { CitySolids } from './citySolids.ts';
-import { geoToLocal, localToGeo, type GeoPoint, type Structure } from './map.ts';
+import { BEACH_SLOPE, geoToLocal, localToGeo, MAX_WATER_DEPTH, type GeoPoint, type Structure } from './map.ts';
 import type { TerrainChunk } from './terrain.ts';
 import type { AerowaySurface } from './worldAeroways.ts';
+import { WATER_SIDE, wetCell, type WaterTile } from './worldWater.ts';
 
 export interface TileKey { z: number; x: number; y: number }
 
@@ -270,6 +271,7 @@ export function tilesAround(
 export const SEA_LEVEL = 0.05;
 
 interface GroundTile { x0: number; z0: number; x1: number; z1: number; chunk: TerrainChunk }
+interface WetTile { x0: number; z0: number; x1: number; z1: number; water: WaterTile }
 
 /** Fast spatial hit-tester returning a streamed paved/aeroway surface at (x, z), if any. */
 export type WorldSurfaceChecker = (x: number, z: number, margin?: number) => AerowaySurface | undefined;
@@ -282,6 +284,7 @@ export class WorldGround {
   private tiles = new Map<string, GroundTile>();
   private surfaces = new Map<string, WorldSurfaceChecker>();
   private last?: GroundTile;
+  private readonly wet = new Map<string, WetTile>();
   private readonly surfaceRevisions = new Map<string, number>();
   readonly origin: GeoPoint;
   private readonly boxes = new Map<string, readonly Structure[]>();
@@ -367,6 +370,26 @@ export class WorldGround {
     const south = heights[at] + (heights[at + 1] - heights[at]) * tx;
     const north = heights[at + size] + (heights[at + size + 1] - heights[at + size]) * tx;
     return south + (north - south) * tz - this.origin.elevation;
+  }
+
+  /** A tile's lakes, rivers and sea; none: they are gone. */
+  setWater(tile: TileKey, water: WaterTile | undefined) {
+    if (water) this.wet.set(tileName(tile), { ...tileRect(this.origin, tile), water });
+    else this.wet.delete(tileName(tile));
+  }
+
+  /** How deep the water at x, z is, m (0: dry), by how far the shore is; undefined where no tile of water is loaded. */
+  waterDepthAt(x: number, z: number): number | undefined {
+    for (const { x0, z0, x1, z1, water } of this.wet.values()) {
+      if (x < x0 || x >= x1 || z < z0 || z >= z1) continue;
+      const cell = (x1 - x0) / WATER_SIDE, i = Math.floor((x - x0) / cell), j = Math.floor((z - z0) / (z1 - z0) * WATER_SIDE);
+      if (!wetCell(water, i, j)) return 0;
+      const dry = (a: number, b: number) => a >= 0 && b >= 0 && a < WATER_SIDE && b < WATER_SIDE && !wetCell(water, a, b);
+      let k = 1;
+      while (k * cell * BEACH_SLOPE < MAX_WATER_DEPTH && !dry(i - k, j) && !dry(i + k, j) && !dry(i, j - k) && !dry(i, j + k)) k++;
+      return Math.min(MAX_WATER_DEPTH, k * cell * BEACH_SLOPE);
+    }
+    return undefined;
   }
 
   /** Whether ground this high (map frame) is the sea. */

@@ -24,6 +24,7 @@ export {
   decodeWorldAeroways, defaultTaxiwayWidth, encodeWorldAeroways, isWorldAeroways, WORLD_AEROWAY_ZOOM, worldAerowayTilesAround,
   type AerowaySurface, type WorldAeroways, type WorldApron, type WorldGate, type WorldHelipad, type WorldTaxiway,
 } from '../../../../../packages/core/src/worldAeroways.ts';
+export { encodeWorldWater, isWorldWater, WATER_SIDE, WORLD_WATER_ZOOM } from '../../../../../packages/core/src/worldWater.ts';
 export {
   decodeTrees, encodeTreeFile, TREE_FILE_FORMAT, TREE_SPECIES, type TreeRecord,
 } from '../../../../../packages/core/src/treeFile.ts';
