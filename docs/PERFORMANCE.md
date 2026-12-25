@@ -808,6 +808,21 @@ is than the others (median ms, PC, CPU 4x slower, the camera moved by script, Hi
   kPad script went from 6.0 to 5.5 ms at one scene and from 6.6 to 7.3 at another, and no phone's frame rate moved. A batch needs many tiles in sight.
 - What is left of the flight's long frames: single ones of 100-180 ms, at the same places before and after, while a tile is built (`render/buildQueue.ts`).
 
+### Water (25 December 2026)
+
+A view full of Zurich's lake from 150 m, ms a frame waiting for the GPU, before the world had water (the photo alone) and after:
+
+| | Before | Ripples worked out per pixel | From a picture | Without anisotropy, with mipmaps |
+|---|---|---|---|---|
+| kPad, Medium | 12.0 | 19.0 | 18.3 | 14.7 |
+| S21 Ultra, High | 15.7 | 17 to 18.8 | 17.3 | 17.5 |
+| Blackview, Medium | 24.4 | 27.2 | 25.6 | 27.0 (one round; it varies by 1.5) |
+
+- **A texture of one's own is read with Babylon's anisotropy of 4** unless told otherwise (`anisotropicFilteringLevel`): on water seen at
+  a slant that was 3.6 of the 6.3 ms on the kPad (Mali-G52). Mipmaps alone gained nothing. The Blackview has no anisotropy to turn off.
+- The glint is free there: without the glint a frame takes the same.
+- Found by changing the shader's text in the page itself (`gl.shaderSource`), one part at a time, with no build between.
+
 ### Boston's own 3D model (24 December 2026)
 
 Frames a second full screen in the harbour, downtown and on the flight, with Logan, the bridges and the
