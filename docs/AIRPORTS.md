@@ -1,81 +1,369 @@
 # The next major airports
 
-**For agents:** which major airports to build after Boston (KBOS), in order, and what each has to build from. Asked by Frank,
-2026-12-25. Read "The list" and the row of your airport; "How it was checked" says what is measured and what is only read.
-Before building one, settle what its row calls open, above all the licence. Work items: [todo/geodata.md](todo/geodata.md).
+**For agents:** which major airports to build after Boston (KBOS): 25, searched worldwide, in order. Asked by Frank, 2026-12-25.
+Read "The list", then your airport's entry; "Fit" says what our tools lack for it. Settle what the entry calls open, above all
+licences, before building. Work items: [todo/geodata.md](todo/geodata.md). Sights away from airports are searched for apart
+from this.
 
 ## What Boston has
 
-The measure for the others. The airport: a laser scan of 15 points a m² (2021), from which `pnpm scan-buildings logan` makes the
-terminals. The city: its own open model of the buildings, with real roofs. The ground: aerial photos in the public domain.
+The measure for the others.
+
+- **Airport:** a laser scan of 15 points a m² (2021) in which buildings are marked; `pnpm scan-buildings logan` makes the
+  terminals of it.
+- **City:** its own open model of every building and bridge, with real roofs, in the public domain; `bostonModels.ts` puts it in
+  the tiles.
+- **Ground:** aerial photos in the public domain.
 
 ## The list
 
 Points: data 0-5 (× 3), surroundings 0-5 (× 2), importance 0-5 (× 1), so 30 at most. Data 4 and up is similar to Boston's or
-better. Equal points: the one with less left open comes first.
+better. Surroundings and importance are a judgement. Fit is explained below; it is not in the points, but decides where to begin.
 
-| # | Airport | Points | Data | Around | Imp. | What there is | What is around | Open or missing |
-|---|---|---|---|---|---|---|---|---|
-| 1 | Washington National (KDCA) | 27.5 | 4.5 | 5 | 4 | Scan of 36 points a m² (2022). The city's own 3D buildings of 2024, CC BY 4.0. Public-domain photos | The Mall, the monuments, the Potomac; the river approach | The airport and Arlington lie outside the city's model: from the scan. Parts near the White House are thinned out |
-| 2 | Zurich (LSZH) | 27 | 5 | 4 | 4 | The national model of buildings with roofs has the airport's sheet (2019), and so has the national scan. 10 cm photos. Free for commercial use with credit | City, lake, the first Alps | The terminals' newest parts, after 2019 |
-| 3 | San Francisco (KSFO) | 27 | 4 | 5 | 5 | Scan of 27 points a m² at the airport and 152 downtown (2023): the best found. Public-domain photos | The bay, the bridges, the hills, downtown; Oakland across | No open model of the city: its buildings have to come from the scan. We have a map of it already |
-| 4 | Tokyo Haneda (RJTT) | 27 | 4 | 5 | 5 | The national model (2025) has buildings with roofs and photo textures round the terminals, 18 MB there. Commercial use allowed with credit | The bay, the port, central Tokyo | Aerial photos: the terms of the national ones are not cleared yet |
-| 5 | Hong Kong (VHHH) | 27 | 4 | 5 | 5 | The government's textured 3D map of the whole territory (2025), buildings, bridges and terrain; commercial use allowed with credit | Mountains, harbour, towers, the long sea bridge | Whether it has the terminals (needs a key), and photos of the ground |
-| 6 | Amsterdam Schiphol (EHAM) | 26 | 5 | 3 | 5 | The national model has the terminals' roofs, checked against scans up to 2023; CC BY 4.0 | Polders, canals, the old city | Flat. The largest terminal building has no usable heights in the model: from the scan. Photos are not among our sources yet |
-| 7 | Geneva (LSGG) | 26 | 5 | 4 | 3 | As Zurich; the airport's sheet is of 2020 | The lake, the Jura, Mont Blanc | France begins at the fence: its side comes from the French scan |
-| 8 | Frankfurt (EDDF) | 24.5 | 4.5 | 3 | 5 | The state's buildings with roofs and its 20 cm photos, free | The skyline, forest, the Main | The licence of the buildings (that of the photos is the freest there is) |
-| 9 | Las Vegas (KLAS) | 24.5 | 3.5 | 5 | 4 | Two scans, of 19 (2022) and 17 points a m² (2016). Public-domain photos | The Strip beside the runways, the desert, red mountains | No city model. The Strip's odd shapes want work by hand |
-| 10 | Seattle: Boeing Field and Sea-Tac (KBFI, KSEA) | 24.5 | 3.5 | 5 | 4 | Scan of 10 to 11 points a m² (2021), both airports and the city | Downtown, Puget Sound, lakes, Mount Rainier | No city model found |
-| 11 | Honolulu (PHNL) | 24.5 | 3.5 | 5 | 4 | Scan of 29 points a m² (2020) | Waikiki, Diamond Head, Pearl Harbor, reefs | No city model. Photos: whether the national ones cover Hawaii |
-| 12 | New York: LaGuardia and Kennedy (KLGA, KJFK) | 24 | 3 | 5 | 5 | The city's own model (2014) with some 100 landmarks. Scan of 4 to 8 points a m² | Manhattan, the bridges, the harbour | The model's terms for a commercial game: ask the city first. The scan is thin, and LaGuardia has been rebuilt since |
-| 13 | Nice (LFMN) | 23.5 | 3.5 | 5 | 3 | The national scan and 20 cm photos, both under an open licence | A runway in the sea, the Riviera, the Alps behind | The scan at the airport was not opened; no model with roofs |
-| 14 | Los Angeles (KLAX) | 23.5 | 3.5 | 4 | 5 | Scan of 15 points a m² (2023), airport and downtown | Beaches, hills, downtown | No city model, and a very large city to draw |
-| 15 | Vancouver (CYVR) | 23 | 3 | 5 | 4 | The city's scan (2022), open licence | Mountains, sea, islands, downtown | The airport lies in Richmond, outside the city's scan |
-| 16 | Queenstown (NZQN) | 22.5 | 3.5 | 5 | 2 | Surface heights at 1 m (2021) and the national photos, CC BY 4.0 | The best valley approach on the list: lake and sharp peaks | No model; few buildings, so little to miss |
-| 17 | Innsbruck (LOWI) | 22.5 | 3.5 | 5 | 2 | Surface heights at 50 cm and 20 cm photos, CC BY 4.0 | A runway in a narrow valley, the old town | No model of the city found |
-| 18 | Wellington (NZWN) | 22.5 | 3.5 | 5 | 2 | Surface heights at 1 m (2019-20) and the national photos, CC BY 4.0 | A runway between two bays, hills, wind | No model of the city looked for |
-| 19 | Barcelona (LEBL) | 22.5 | 3.5 | 4 | 4 | Scan of at least 8 points a m² and 10 cm photos, CC BY 4.0 | The city's grid, the port, beaches | No model with roofs found to download |
-| 20 | Chicago: Midway and O'Hare (KMDW, KORD) | 22.5 | 3.5 | 4 | 4 | Scan of 12 to 16 points a m² (2017), airports and the Loop | The lakefront and its towers | No city model; the towers want work by hand |
+| # | Airport | Points | Data | Around | Imp. | Fit | Licence |
+|---|---|---|---|---|---|---|---|
+| 1 | Tokyo Haneda (RJTT) | 28.5 | 4.5 | 5 | 5 | B | Clear |
+| 2 | Washington National (KDCA) | 27.5 | 4.5 | 5 | 4 | A | Clear |
+| 3 | Zurich (LSZH) | 27 | 5 | 4 | 4 | B | Clear |
+| 4 | San Francisco (KSFO) | 27 | 4 | 5 | 5 | C | Clear |
+| 5 | Amsterdam Schiphol (EHAM) | 26 | 5 | 3 | 5 | B | Clear |
+| 6 | Geneva (LSGG) | 26 | 5 | 4 | 3 | B | Clear |
+| 7 | New York, LaGuardia and Kennedy (KLGA, KJFK) | 25.5 | 3.5 | 5 | 5 | C | Clear by the city's law |
+| 8 | Hong Kong (VHHH) | 25.5 | 3.5 | 5 | 5 | B | Models clear, photos not |
+| 9 | Frankfurt (EDDF) | 24.5 | 4.5 | 3 | 5 | B | Clear |
+| 10 | Las Vegas (KLAS) | 24.5 | 3.5 | 5 | 4 | C | Clear |
+| 11 | Seattle, Boeing Field and Sea-Tac (KBFI, KSEA) | 24.5 | 3.5 | 5 | 4 | C | Clear |
+| 12 | Honolulu (PHNL) | 24.5 | 3.5 | 5 | 4 | C | Clear |
+| 13 | Vancouver (CYVR) | 24.5 | 3.5 | 5 | 4 | C | City clear, province to read |
+| 14 | Chicago, Midway and O'Hare (KMDW, KORD) | 24 | 4 | 4 | 4 | A- | Clear |
+| 15 | Sydney (YSSY) | 24 | 3 | 5 | 5 | C | Clear |
+| 16 | Los Angeles (KLAX) | 23.5 | 3.5 | 4 | 5 | C | Clear |
+| 17 | Nice (LFMN) | 23.5 | 3.5 | 5 | 3 | C | Clear |
+| 18 | Berlin (EDDB) | 23.5 | 4.5 | 3 | 4 | B | City clear, airport's state to read |
+| 19 | Munich (EDDM) | 23.5 | 4.5 | 3 | 4 | B | Photos clear, buildings to read |
+| 20 | Queenstown (NZQN) | 22.5 | 3.5 | 5 | 2 | D | Clear |
+| 21 | Innsbruck (LOWI) | 22.5 | 3.5 | 5 | 2 | D | Clear |
+| 22 | Wellington (NZWN) | 22.5 | 3.5 | 5 | 2 | D | Clear |
+| 23 | Barcelona (LEBL) | 22.5 | 3.5 | 4 | 4 | C | Clear |
+| 24 | Hamburg (EDDH) | 22.5 | 4.5 | 3 | 3 | B | Buildings clear, photos to read |
+| 25 | Copenhagen (EKCH) | 22.5 | 3.5 | 4 | 4 | C | Photos clear, scan to read |
 
 ## What to do first
 
-1. **Washington.** The only one that needs nothing new: a scan of the same kind as Logan's for the terminals and a city model of
-   the same kind as Boston's. It shows what in `bostonModels.ts` is Boston's own and what serves any city.
-2. **Zurich.** The first country-wide model. What reads it serves Geneva and any other Swiss field.
-3. **San Francisco,** once buildings with roofs can be made from a scan and outlines alone. That one tool then opens Las Vegas,
-   Seattle, Honolulu, Los Angeles and Chicago, so it is worth more than any single airport.
+1. **Washington.** The only one near the top whose scan marks its buildings as Logan's does, and it has a city model as well.
+   Building it shows what in `bostonModels.ts` is Boston's own and what serves any city.
+2. **Zurich.** The first country-wide model. What reads it serves Geneva too, and any other Swiss field.
+3. **Haneda.** The most points. Its reader serves the rest of Japan's model, some 210 towns.
+4. **Buildings out of an unmarked scan** (fit C), tried at San Francisco. That one tool opens 11 airports here, so it is worth
+   more than any single one. Chicago is a good step before it: its buildings are marked.
 
-Haneda, Hong Kong and Schiphol each need a reader of their own; their open points can be settled at any time before.
+## Fit with our tools
 
-## Left out for now
+What works at any airport on Earth today, with nothing new: runways, streets, taxiways with their signs, parked airliners,
+trees by region, terrain and plain buildings with heights (OpenStreetMap), all streamed. So every place here can be flown at now;
+this is about making it look like itself.
 
-- Hamburg (roofs, free with credit), Toronto Island (plain blocks, kept up to date), Auckland: good data, less to see or less known.
-- Philadelphia: a textured model of 2015, but no licence found for it.
-- Jackson Hole (23 points a m², the Tetons): not a major airport, but a fine small one, if a small map is wanted.
-- Denver (5 points a m²), San Diego (no points found at the airport), Miami (not in the index of scans).
-- London: scans are open, but no open aerial photos sharp enough are among our sources.
+| Fit | Meaning | What is missing |
+|---|---|---|
+| A | The scan marks its buildings; an American scan, as Logan's | A plan in `scans/` (which outline is what), and the city's model read. `scan-buildings` and `statePlane.ts` know Boston's place only in part: see below |
+| B | A model of the buildings with roofs, in a format we do not read | A reader that gives `Solid` (`place/solid.ts`): from there on `encodeCityTile` and the game are the same |
+| C | A scan that does not mark buildings, or not known to | A step that finds them: points above the ground inside a building's outline |
+| D | Heights of the surface as a grid, not points | The same step, from a grid: `scannedRoofs.ts` already begins from one. Coarser roofs (0.5 to 1 m) |
+
+What stands in the way, by piece of work:
+
+- **`bostonModels.ts` is one city's:** its address, tile names, State Plane shift, wall records and Logan's plan are in the code. To
+  split into what reads a source and what makes tiles of solids. First thing to do, whichever airport comes next.
+- **`scanBuildings.ts` reads American scans (EPT)** and takes only points marked 6 (building) and 2 (ground). Other countries give
+  LAZ files by sheet: the points are read alike, the list of files is not.
+- **Coordinates:** only Massachusetts State Plane is known (`statePlane.ts`). Needed: Web Mercator (Washington), Swiss LV95, Dutch
+  RD, UTM (Germany, New Zealand has its own), degrees (Japan).
+- **Formats:** OBJ is read. Needed: I3S (Washington), CityGML (Zurich, Germany), CityJSON (Netherlands), 3D Tiles or CityGML
+  (Japan), glTF (Hong Kong).
+- **Walls:** only Boston's records say what walls are made of. Elsewhere `dress()` guesses by height and area, in Boston's
+  bricks: each region needs its own colours. Roof colours come from the photo, anywhere.
+- **Photo textures** (Haneda, Hong Kong, Hamburg) have no room in a city tile, on purpose: shape and colour only, for speed.
+  Use them to pick each wall's colour.
+- **Photos:** `defaultSources.ts` has the United States, Switzerland, the Netherlands, France, Spain, Austria, New Zealand, Berlin,
+  Bavaria, Denmark (needs a key) and New South Wales (by hand). To add: Japan's PLATEAU photos, Hesse, Hamburg, Catalonia,
+  Vancouver. `jp-gsi-seamlessphoto` still says "check": its terms are read now, see Haneda.
+- **Licences in the tiles:** all of this can sit in the `city` layer, apart from OpenStreetMap's (ODbL). Outlines for fit C must
+  then not come from OpenStreetMap, or the layer falls under its licence. The American national outlines (USA Structures) have
+  some 300 at Washington's and San Francisco's airports; their terms are still to be read.
+- **Releases to players do not carry `city` tiles yet** (todo/geodata.md): the same for all.
+
+### Which American scans mark buildings
+
+Three blocks of points at each place, 2026-12-25. Density: all returns, a square of up to 800 m.
+
+| Place | Points a m² | Year | Buildings marked |
+|---|---|---|---|
+| Boston Logan | 15 | 2021 | Yes |
+| Washington National | 37 | 2022 | Yes |
+| Chicago: Midway, O'Hare, the Loop | 16, 12, - | 2017 | Yes |
+| San Francisco: airport, downtown | 27, 152 | 2023 | No |
+| Las Vegas | 19 and 17 | 2022 and 2016 | No |
+| Seattle: Boeing Field, Sea-Tac, downtown | 10, 11, - | 2021 | No |
+| Honolulu: airport, Waikiki | 29, - | 2020 | No |
+| New York: LaGuardia, Kennedy, Manhattan | 8, 4, - | 2017, by the city's records | No |
+| Los Angeles | 15 | 2023 | No |
+
+## Airport by airport
+
+"Sights" are those that the data named there covers, or that need only terrain and photos.
+
+### 1. Tokyo Haneda (RJTT)
+- **Data:** the national city model PLATEAU, 2025: buildings with roofs and photo textures round the terminals (26 tiles, 18 MB).
+  The rest of the city partly has plain blocks only. Its aerial photos (2023) are there at the terminals, about 0.5 m a pixel.
+- **Licence:** the site's own rules allow commercial use and state that the data may be used under CC BY 4.0. The other national
+  photos (GSI): Public Data Licence 1.0, with credit and a note of changes; parts owned by others are excepted.
+- **Fit:** B, 3D Tiles or CityGML.
+- **Sights:** the bay and its bridges, the port, runways on piles, central Tokyo with the same model.
+- **Open:** how much of the bay front has roofs.
+
+### 2. Washington National (KDCA)
+- **Data:** scan of 2022, buildings marked. The city's 3D buildings of 2024 (I3S scene, may be extracted). Photos of 2025, 30 cm.
+- **Licence:** scan and photos public domain; the buildings CC BY 4.0, in the item's own text.
+- **Fit:** A for the airport and Arlington, B for the city's model.
+- **Sights:** the Mall, the Capitol, the monuments and museums (city model); the Pentagon and Arlington (scan); the river approach.
+- **Open:** monuments that are not buildings (the obelisk, the bridges) may lack in the model. The scan the model comes from is
+  thinned out near the White House.
+
+### 3. Zurich (LSZH)
+- **Data:** the national buildings, the airport's sheets in the 2025 edition, with roofs and overhangs. National scan, 2024. 10 cm
+  photos, seen to be there at the airport.
+- **Licence:** open, commercial use with credit to swisstopo.
+- **Fit:** B, CityGML.
+- **Sights:** the city and its old town, the lake, wooded hills, the first Alps, all in the same model.
+- **Open:** nothing that stops it.
+
+### 4. San Francisco (KSFO)
+- **Data:** the best scans found, airport and downtown (2023). Photos of 2024, 60 cm. The city's outlines with heights (2010). No
+  open model with roofs. A map of it is built here already (`ksfo`, not published).
+- **Licence:** scan and photos public domain; outlines PDDL.
+- **Fit:** C. The city's outlines are free of OpenStreetMap, so downtown is a good place to try the step.
+- **Sights:** the bay, both great bridges, Alcatraz, the hills, downtown. Bridges need care: a scan has their decks, not what is under.
+- **Open:** outlines at the airport itself, outside the city.
+
+### 5. Amsterdam Schiphol (EHAM)
+- **Data:** the national model 3DBAG, roofs from scans, asked at the airport: 78 buildings, up to 2024. National photos of 5 to 8 cm
+  and scan.
+- **Licence:** CC BY 4.0, model and photos.
+- **Fit:** B, CityJSON.
+- **Sights:** the canal ring, the port, polders, bulb fields, the coast. Flat.
+- **Open:** the two largest terminal buildings come without usable roof heights: from the scan.
+
+### 6. Geneva (LSGG)
+- **Data:** as Zurich; the airport's own sheet is of 2020, later years come in national files.
+- **Licence:** as Zurich.
+- **Fit:** B, nothing more once Zurich is done.
+- **Sights:** the lake and its fountain, the city, the Jura, Mont Blanc on the horizon.
+- **Open:** France begins at the fence: its side needs the French scan or plain buildings.
+
+### 7. New York, LaGuardia and Kennedy (KLGA, KJFK)
+- **Data:** the city's 3D model of every building of 2014, some 100 landmarks in more detail. Scan of 2017. Photos of 2024, 60 cm.
+- **Licence:** the model's page names none, which had stopped us. The city's administrative code, § 23-502 d, says public data
+  sets are to be had without licence requirement or restrictions on use; the city may ask that source, version and changes are
+  named. So: usable with credit. The text was read in a copy, not in the official code. A line to the city's GIS office
+  (Gis-support@oti.nyc.gov) before a release is still wise.
+- **Fit:** B for the city (CityGML), C for the airports.
+- **Sights:** Manhattan, the bridges, the harbour and the Statue, in the city's model. New Jersey's side is not in it.
+- **Open:** LaGuardia's terminals were rebuilt after both: by hand from photos, as Logan's Terminal E. So many towers need the
+  speed work of downtown Boston first.
+
+### 8. Hong Kong (VHHH)
+- **Data:** the government's 3D map of the whole territory (complete since 2025), buildings, bridges and flyovers, textured or not,
+  as glTF; national terrain. Photos are served at the airport.
+- **Licence:** models: free, also commercial, with credit. Photos: the map service asks for the department's logo on the map, so
+  not for us as it stands.
+- **Fit:** B, glTF.
+- **Sights:** the harbour and its towers, steep green islands, the long sea bridge, the old Kai Tak approach.
+- **Open:** whether the model has the terminals (its download was not tried), and photos of the ground: Sentinel-2 until then.
+
+### 9. Frankfurt (EDDF)
+- **Data:** the state's buildings with roofs, 20 cm photos.
+- **Licence:** buildings dl-de/by 2.0 (credit), photos dl-de/zero 2.0 (none needed).
+- **Fit:** B, CityGML: one reader for all of Germany.
+- **Sights:** Germany's one real skyline, the Main, forest up to the fence, the Taunus hills.
+- **Open:** the models of large halls are often flat: compare with the terminals.
+
+### 10. Las Vegas (KLAS)
+- **Data:** two scans (2022, 2016). Photos of 2024, 60 cm.
+- **Licence:** public domain.
+- **Fit:** C.
+- **Sights:** the Strip beside the runways, the desert, red mountains; the dam and the lake by terrain and photos.
+- **Open:** towers, the great wheel and the sphere want work by hand. Trade dress of the hotels: shapes, no names or signs.
+
+### 11. Seattle, Boeing Field and Sea-Tac (KBFI, KSEA)
+- **Data:** one scan for both airports and downtown (2021). Photos of 2023, 60 cm.
+- **Licence:** public domain.
+- **Fit:** C.
+- **Sights:** downtown and its tower, Puget Sound, lakes with floatplanes, Mount Rainier.
+- **Open:** no city model found.
+
+### 12. Honolulu (PHNL)
+- **Data:** scan of 2020, airport and Waikiki. National photos of 2021 to 2023, from NOAA rather than our usual source.
+- **Licence:** public domain.
+- **Fit:** C.
+- **Sights:** Waikiki, Diamond Head, Pearl Harbor, reefs, green cliffs.
+- **Open:** whether `us-naip` serves Hawaii, or a second address is needed.
+
+### 13. Vancouver (CYVR)
+- **Data:** the province's scan at the airport, 2024, 8 points a m². The city's own scan and photos, 2022.
+- **Licence:** the city's: Open Government Licence. The province's: to be read.
+- **Fit:** C. The airport's points mark ground and water, not buildings.
+- **Sights:** mountains behind downtown, the sea, islands, a floatplane harbour.
+- **Open:** photos of the airport itself, which lies outside the city.
+
+### 14. Chicago, Midway and O'Hare (KMDW, KORD)
+- **Data:** scan of 2017, buildings marked, at both airports and downtown. Photos of 2025; 30 cm in 2023.
+- **Licence:** public domain.
+- **Fit:** A-: as Logan for the airports, and the same for the city, which has no model of its own.
+- **Sights:** the lakefront and its towers, the river, Midway's runways among houses.
+- **Open:** towers from a scan alone: walls are seen badly from above. The scan is nine years old.
+
+### 15. Sydney (YSSY)
+- **Data:** the state's point clouds and aerial photos.
+- **Licence:** CC BY (3.0 or 4.0, by record). The state's 3D buildings name no licence: not for us.
+- **Fit:** C.
+- **Sights:** the harbour, the bridge and the opera house (both by hand), beaches, Botany Bay round the runways.
+- **Open:** density and year of the scan. Both come by request on a web page, not by address.
+
+### 16. Los Angeles (KLAX)
+- **Data:** scan of 2023, airport and downtown. Photos of 2024, 60 cm.
+- **Licence:** public domain.
+- **Fit:** C.
+- **Sights:** beaches and piers, the hills, downtown, a dozen smaller airports.
+- **Open:** a very large city to draw: speed first.
+
+### 17. Nice (LFMN)
+- **Data:** the national scan and 20 cm photos.
+- **Licence:** Licence Ouverte 2.0, commercial use with credit.
+- **Fit:** C. The French classes include buildings; not looked at here.
+- **Sights:** runways in the sea, the Riviera, Monaco beyond, the Alps behind.
+- **Open:** the scan at the airport could not be opened from here.
+
+### 18. Berlin (EDDB)
+- **Data:** the city's buildings with roofs; 20 cm photos that include the airport.
+- **Licence:** both dl-de/zero 2.0. The airport's buildings are Brandenburg's: to be read. The city's textured mesh is closed.
+- **Fit:** B, as Frankfurt.
+- **Sights:** the old Tempelhof field in the city, the television tower, the river and lakes.
+- **Open:** Brandenburg's terms and whether its model has the new terminal.
+
+### 19. Munich (EDDM)
+- **Data:** the state's buildings with roofs, 20 cm photos.
+- **Licence:** photos CC BY 4.0; the buildings come from the same open pages, their own terms not read.
+- **Fit:** B, as Frankfurt.
+- **Sights:** the city 30 km off, lakes, the Alps on the horizon.
+- **Open:** little to see near the airport itself.
+
+### 20. Queenstown (NZQN)
+- **Data:** surface and ground heights at 1 m (2021), photos of 10 cm (2021 and 2026).
+- **Licence:** CC BY 4.0.
+- **Fit:** D. Few buildings, so terrain and photos do most of it.
+- **Sights:** the best valley approach here: a lake between sharp peaks.
+- **Open:** nothing that stops it. The easiest of all to make look good.
+
+### 21. Innsbruck (LOWI)
+- **Data:** surface and ground heights at 0.5 m, photos of 20 cm.
+- **Licence:** CC BY 4.0, "Datenquelle: Land Tirol - data.tirol.gv.at".
+- **Fit:** D.
+- **Sights:** a runway in a narrow valley, the old town, the ski jump.
+- **Open:** no model of the city found.
+
+### 22. Wellington (NZWN)
+- **Data:** surface and ground heights at 1 m (2019-20), photos of 7.5 cm (2021).
+- **Licence:** CC BY 4.0.
+- **Fit:** D.
+- **Sights:** a runway between two bays, houses on steep hills, the harbour.
+- **Open:** a model of the city was not looked for.
+
+### 23. Barcelona (LEBL)
+- **Data:** Catalonia's scan, 8 points a m² or more, and 10 cm photos of towns.
+- **Licence:** CC BY 4.0.
+- **Fit:** C.
+- **Sights:** the great street grid, the basilica (by hand), the port, beaches, the hills.
+- **Open:** whether the 10 cm photos have the airport, and the scan's classes.
+
+### 24. Hamburg (EDDH)
+- **Data:** the city's buildings with roofs, and a finer, textured set for part of them. The airport lies in the city.
+- **Licence:** dl-de/by 2.0.
+- **Fit:** B, as Frankfurt.
+- **Sights:** the port and its cranes, the concert hall on the river, canals and warehouses.
+- **Open:** the photos' terms, and where the finer set reaches.
+
+### 25. Copenhagen (EKCH)
+- **Data:** the national scan and spring photos.
+- **Licence:** photos: free for any use. Scan: said to be the same, not read.
+- **Fit:** C.
+- **Sights:** the bridge and tunnel to Sweden, the harbour, church spires, wind turbines in the sea.
+- **Open:** a key is needed for downloads; the Swedish side has no open recent photos.
+
+## Looked at and left out
+
+The world was searched, and the list still leans to the countries that give their data away. In South America, Africa, the Middle
+East and South-East Asia nothing found so far is both good enough and clearly free to ship:
+
+| Place | What there is | Why not now |
+|---|---|---|
+| São Paulo Congonhas | Scan of 10 points a m² (2017, 2020) | Published under a software licence (GPL 3.0), unclear for a map. Ask the city |
+| Rio de Janeiro | Scan of 8 points a m² (2019), outlines with heights | No download or terms found. The best surroundings of any missing here: worth asking |
+| Buenos Aires | Building heights by the city, CC BY 2.5 | No scan or roofs looked for |
+| Mexico City, Santiago, Bogotá | Mexico's terms allow reuse with credit | No open scan of the cities found |
+| Cape Town | Scans of 2021 and 2023, outlines | Scans and 3D models are on the city's price list |
+| Singapore | Only public housing as open blocks | The national model can be viewed, not downloaded |
+| Taipei | National 3D buildings | Partly sold; no clear terms for the buildings |
+| Seoul, Dubai, Istanbul | - | Nothing open found in one search |
+| Lisbon | National scan of 10 points a m² (2024), CC BY 4.0 | Next in line: no recent open photos found |
+| Fukuoka, Osaka Itami, Naha | The same model as Haneda, with roofs and textures | Next in line once Haneda's reader is there |
+| Melbourne | Outlines CC BY 4.0, a state-wide 3D model | Two different licences stated; not followed up |
+| Luxembourg | Textured model, photos, all CC0 or open | Good data, little known |
+| Vienna, Warsaw, Prague, Helsinki, Tallinn | Buildings with roofs, open | Good second row after Germany's reader. Vienna's airport lies outside its model; Warsaw's roofs unsure |
+| Toronto Island, Auckland | Blocks kept up to date; 1 m heights and 7.5 cm photos | Good, less to see |
+| Madrid, Málaga, Palma, Tenerife | National scan of 5 points a m² | Thinner than Barcelona's; terms of the points not read |
+| Philadelphia | Textured model of 2015 | No licence found; thin scan |
+| London | National scan and heights, open | No open aerial photos of the city |
+| Denver, San Diego, Miami | Photos | Thin scan; none found at the airport; not in the index |
+| Oslo, Tromsø, Stockholm | Open heights | Recent photos are not open |
+| Iceland | - | No open scan of the towns found |
+| Jackson Hole | 23 points a m² (2022), the Tetons | Not a major airport: a fine small map |
 
 ## How it was checked (2026-12-25)
 
-- **Measured:** the points a m² of the American scans, all returns, in a square of up to 800 m at the airport (index:
-  `hobuinc/usgs-lidar`). All of them mark which points are ground; whether buildings are marked, as in Logan's, was not looked at.
-- **Asked the service at the airport itself:** the Swiss, Dutch and Japanese models, and the Swiss scan. The files were listed or
-  counted, not drawn. New Zealand: the lists of heights and photos.
-- **Read only:** Washington's model (licence CC BY 4.0 in the national catalogue), Hong Kong's terms, Hesse, Catalonia, Tyrol,
-  France, Vancouver. Points for surroundings and importance are a judgement, not a measurement.
+- **Measured by us:** the American scans (density and classes), the years and sharpness of the American photos (NAIP), except Hawaii.
+- **Asked at the airport itself:** the models of Switzerland, the Netherlands and Japan; the scans of Switzerland and Vancouver;
+  photos of Switzerland, the Netherlands, Japan and Hong Kong (one picture each was served); New Zealand's lists.
+- **Licence read at its own source or in the national catalogue:** Washington, Japan, New York's code (a copy), Hong Kong, Hesse,
+  Berlin and Hamburg (buildings), New Zealand, São Paulo.
+- **From search results or our own list of sources only:** the rest.
+- **Not done:** no model was drawn, no terminal compared with a photo. None of this is legal advice; read the terms again before a
+  release, and keep a copy.
 
-Sources: [USGS scans](https://github.com/hobuinc/usgs-lidar),
-[Washington's buildings](https://catalog.data.gov/dataset/buildings-3d-scene-2024),
-[Swiss buildings](https://www.swisstopo.admin.ch/en/landscape-model-swissbuildings3d-3-0-beta),
-[Japan's PLATEAU](https://www.mlit.go.jp/plateau/site-policy/),
-[Ota ward, with Haneda](https://www.geospatial.jp/ckan/dataset/plateau-13111-ota-ku-2023),
-[Hong Kong's terms](https://portal.csdi.gov.hk/csdi-webpage/doc/TNC?lang=en),
-[Hong Kong's 3D map](https://www.info.gov.hk/gia/general/202503/27/P2025032700173.htm),
-[Dutch buildings](https://3d.bk.tudelft.nl/projects/3dbag/),
-[Hesse's buildings](https://hvbg.hessen.de/sites/hvbg.hessen.de/files/2026-05/produktblatt_3d-gebaeudemodell-bf.pdf),
-[New York's model](https://catalog.data.gov/dataset/3-d-building-model),
-[Vancouver's scan](https://opendata.vancouver.ca/explore/dataset/lidar-2022/),
-[New Zealand's heights](https://nz-elevation.s3-ap-southeast-2.amazonaws.com/catalog.json),
-[Tyrol](https://tirol.gv.at/data/nutzungsbedingungen),
-[Catalonia's scan](https://www.icgc.cat/en/Geoinformation-and-Maps/Data-and-products/Elevations/Territorial-elevations/Territorial-LiDAR),
-[list of open city models](https://github.com/OloOcki/awesome-citygml).
+Sources:
+[USGS scans](https://github.com/hobuinc/usgs-lidar) ·
+[PLATEAU rules](https://www.mlit.go.jp/plateau/site-policy/) ·
+[Ota ward, with Haneda](https://www.geospatial.jp/ckan/dataset/plateau-13111-ota-ku-2023) ·
+[GSI rules](https://www.gsi.go.jp/kikakuchousei/kikakuchousei40182.html) ·
+[Washington's buildings](https://www.arcgis.com/home/item.html?id=6e4d654b86f043f799e63c04a3f190ca) ·
+[Swiss buildings](https://www.swisstopo.admin.ch/en/landscape-model-swissbuildings3d-3-0-beta) ·
+[Dutch buildings](https://3d.bk.tudelft.nl/projects/3dbag/) ·
+[San Francisco's outlines](https://catalog.data.gov/dataset/building-footprints-04ba1) ·
+[New York's model](https://data.cityofnewyork.us/d/tnru-abg2) ·
+[New York's law, a copy](https://nyc-laws.readthedocs.io/en/latest/nycadmincode/t23/c05/) ·
+[New York's scan](https://catalog.data.gov/dataset/topobathymetric-lidar-data-2017) ·
+[Hong Kong's models](https://data.gov.hk/en-data/dataset/hk-landsd-openmap-3d-visualisation-map-individualised-models) ·
+[its terms](https://portal.csdi.gov.hk/csdi-webpage/doc/TNC?lang=en) ·
+[its photos](https://portal.csdi.gov.hk/csdi-webpage/apidoc/ImageryMapAPI) ·
+[German catalogue](https://www.govdata.de/) ·
+[Hawaii's photos](https://coast.noaa.gov/htdata/raster7/imagery/HI_NAIP_2021_9668) ·
+[British Columbia's scans](https://lidar.gov.bc.ca) ·
+[Vancouver's scan](https://opendata.vancouver.ca/explore/dataset/lidar-2022/) ·
+[New South Wales' points](https://data.nsw.gov.au/data/dataset/nsw-foundation-spatial-data-framework-elevation-and-depth-point-cloud) ·
+[New Zealand's heights](https://nz-elevation.s3-ap-southeast-2.amazonaws.com/catalog.json) and
+[photos](https://nz-imagery.s3-ap-southeast-2.amazonaws.com/catalog.json) ·
+[Tyrol](https://tirol.gv.at/data/nutzungsbedingungen) ·
+[Catalonia's scan](https://www.icgc.cat/en/Geoinformation-and-Maps/Data-and-products/Elevations/Territorial-elevations/Territorial-LiDAR) and
+[photos](https://www.icgc.cat/en/Geoinformation-and-Maps/Data-and-products/Image/Local-orthophoto) ·
+[São Paulo's scan](https://registry.opendata.aws/pmsp-lidar/) ·
+[Portugal's scan](https://www.dgterritorio.gov.pt/sites/default/files/ficheiros-artigos/Apresentacoes/2025/5-Webinar_LiDAR_15jul2025.pdf) ·
+[open city models](https://github.com/OloOcki/awesome-citygml)
