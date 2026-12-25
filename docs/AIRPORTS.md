@@ -2,8 +2,8 @@
 
 **For agents:** which major airports to build after Boston (KBOS): 25, searched worldwide, in order. Asked by Frank, 2026-12-25.
 Read "The list", then your airport's entry; "Fit" says what our tools lack for it. Settle what the entry calls open, above all
-licences, before building. Work items: [todo/geodata.md](todo/geodata.md). Sights away from airports are searched for apart
-from this.
+licences, before building. Work items: [todo/geodata.md](todo/geodata.md). Sights away from airports are in
+[SIGHTS.md](SIGHTS.md).
 
 ## What Boston has
 
