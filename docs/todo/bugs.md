@@ -96,6 +96,39 @@ Known issues, to deal with later:
       medium-todos-1, sdl-controller-names, seed-joycon-elrs, sim-todos-batch-3,
       test/smoke-firefox-webkit. Keep perf/mesh-evaluation (13 commits never merged) until decided.
 
+## Security audit, 2026-12-25 (Duet)
+
+Read: the server's routes, sign-in (email codes, passwords, Google, Steam), sessions, SQL, rate
+limits and secrets; the desktop shell and its updater; the game's and the tools' dev servers and
+their file writes; the hosted headers; the Android manifest; CI, Dependabot and `pnpm audit`.
+Checked and sound: SQL is bound or checked identifiers; Steam's OpenID needs every field signed
+and a one-time state; the tools' servers need this PC or a paired device and refuse other sites
+and DNS rebinding; file writes take only listed names; the desktop shell is sandboxed with a
+tight policy and no Node in the page; no secrets in the repository (secret scanning and push
+protection are on). Tried: someone who signs up with another person's email and a password loses
+the password and the session once the owner signs in with a code (Better Auth does it). Left:
+
+- [ ] The game's dev server is open to the network (`vite --host`) and passes `/api` to the local
+      server, which runs in dev mode (`DEV_WRITES`) for any local or private address. So anyone
+      on the same Wi-Fi can read and change the controller database through port 5173, and what
+      `pnpm controllers:export` then ships. Fix: in `apps/web/vite.config.ts`, let only this PC or
+      a paired device (`allowDevice`, as the tools do) reach `/api/v1/controllers/*` other than
+      `shipped` and `images`; phones keep playing as now.
+- [ ] Auto-update runs whatever the feed folder holds. Until the installers are signed (and the
+      updater checks the publisher, todo/platforms.md, Packaging), keep the R2 key that can write
+      `desktop/windows/` on Frank's PC only, separate from the places' keys if the stores share a
+      bucket.
+- [ ] `pnpm audit`: 27 advisories (21 high), all in electron-builder's build-time packages (`tar`
+      below 8, `minimatch`, `semver`); nothing in what the game, the server or the installed app
+      runs. Take electron-builder's update when Dependabot offers it, or a pnpm override of `tar`
+      (8.0.2 or later) if `pnpm desktop:installer` still passes.
+- [ ] Steam tickets (when the Steam build signs in): send an identity with each ticket
+      (`AuthenticateUserTicket`'s `identity`, as Valve advises) and require it on the server, so a
+      ticket made for another service cannot sign in here.
+- [ ] Frank, in GitHub's settings: Dependabot security updates are off (alerts were the item above).
+- [ ] *(small)* The hosted game sends no `Strict-Transport-Security` or `Permissions-Policy`:
+      HSTS can be set on the Cloudflare zone; the policy can turn off what the game never uses.
+
 ## Audit, 2026-12-20 (Duet): performance, security and good practices
 
 Fixed in PR 76 (server only): `PUT /v1/profile` refuses another site's Origin like the
