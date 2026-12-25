@@ -848,7 +848,9 @@ Boston's flight, 4 runs or more after cooling down, with each setting and withou
 
 - The Blackview does not slow down in these runs, with its battery at 34.7 °C. Battery saver switches itself off while the phone charges;
   over USB: `adb shell "dumpsys battery unplug; cmd power set-mode 1"`, and back: `"cmd power set-mode 0; dumpsys battery reset"`.
-- The S21 slows down in one step when its battery is at some 36 °C, after about 3 minutes of flying on High.
+- The S21 slows down in one step, with its battery at some 35-36 °C, after about 3 minutes of flying on High, and stays at 43-44. Nothing adb can set
+  changes that, 12 runs each: power saving, Android told that it is not warm (`cmd thermalservice override-status 0`), fixed performance mode (44 by
+  the third run). So only less work for the phone keeps it fast; and compare runs on it before the step only, or after it only.
 
 ### Water (25 December 2026)
 
