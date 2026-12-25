@@ -1,0 +1,21 @@
+{
+  "created": "2026-12-25T08:03:27.928Z",
+  "slug": "kdca",
+  "kind": "airport",
+  "name": "Ronald Reagan Washington National Airport",
+  "code": "KDCA",
+  "lat": 38.85144027,
+  "lon": -77.03772138,
+  "imagerySourceId": "us-naip",
+  "worldReach_km": 10,
+  "rings": {
+    "pilot": 500,
+    "near": 1700,
+    "far": 2500
+  },
+  "detailZone": {
+    "radius_m": 3750,
+    "maxZoom": 15
+  },
+  "updated": "2026-12-25T08:03:27.928Z"
+}

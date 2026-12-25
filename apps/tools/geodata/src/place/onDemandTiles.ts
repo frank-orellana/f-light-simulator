@@ -27,6 +27,8 @@ import { bakeSingleEsaTreeTile } from './worldTrees.ts';
 export type DynamicTileKind = 'terrain' | 'imagery' | 'trees' | 'buildings' | 'aeroways' | 'streets' | 'city';
 
 const MA_BBOX = { south: 41.2, north: 42.9, west: -73.55, east: -69.9 };
+/** Where Washington's own photo is; the airport's west half is not. */
+const DC_BBOX = { south: 38.79, north: 38.996, west: -77.12, east: -76.909 };
 const US_BBOXES = [
   { south: 24.3, north: 49.5, west: -125.0, east: -66.8 },   // CONUS
   { south: 51.0, north: 71.5, west: -179.2, east: -129.9 },  // Alaska
@@ -86,6 +88,8 @@ function imagerySourcesForTile(db: DatabaseSync, tile: TileKey): WorldImagerySou
     const b = tileBounds(tile);
     if (intersects(b, MA_BBOX)) {
       ids = ['us-ma-massgis-ortho-2025', 'us-naip', 'world-eox-s2cloudless'];
+    } else if (tile.z >= 12 && intersects(b, DC_BBOX)) {
+      ids = ['us-dc-ortho-2025', 'us-naip', 'world-eox-s2cloudless'];
     } else if (US_BBOXES.some((u) => intersects(b, u))) {
       ids = ['us-naip', 'world-eox-s2cloudless'];
     } else {
