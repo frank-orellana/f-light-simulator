@@ -1,21 +1,23 @@
 <script setup lang="ts">
 // What each part of the player's controller does, to look up in flight (the ? beside the controller
-// icon), which waits meanwhile: an Xbox-style one drawn as in its setup, any other as a list by the
+// icon), which waits meanwhile: an Xbox-style one or a T.Flight HOTAS One drawn as in its setup, any other as a list by the
 // maker's names, and the keys. Only what the aircraft flown uses. A part moved lights up.
 import { computed, onMounted, ref } from 'vue';
 import { mappingOf, type AuxGroup } from '@f-light/core/auxGroups';
 import type { GamepadPart } from '@f-light/core/controllers/gamepadParts';
+import type { HotasChannel } from '@f-light/core/controllers/hotasParts';
 import { AUX_NAMES, CONTROL_NAMES, type Binding, type InputName, type Mapping } from '@f-light/core/input';
 import { KEY_GROUPS, KEY_GROUP_NAMES, type KeyBindings } from '@f-light/core/keys';
 import { t } from '../i18n';
 import { inputLabel } from './inputLabel';
 import { keyLabel } from './keyHints';
 import { useMovedInputs } from './movedInputs';
+import HotasDrawing from './HotasDrawing.vue';
 import PadDrawing from './PadDrawing.vue';
 
 const props = defineProps<{
-  /** The controller, if one is set up: its name, controls and how many axes it has. parts: to draw it. */
-  pad?: { name: string; mapping: Mapping; axes: number; parts: ReadonlyMap<number, GamepadPart> | null };
+  /** The controller, if one is set up: its name, controls and how many axes it has. parts, hotas: to draw it, as an Xbox-style one or a HOTAS One. */
+  pad?: { name: string; mapping: Mapping; axes: number; parts: ReadonlyMap<number, GamepadPart> | null; hotas: ReadonlyMap<number, HotasChannel> | null };
   /** The keys, on a computer. */
   keys?: KeyBindings;
   /** The kind of aircraft flown. */
@@ -61,7 +63,8 @@ onMounted(() => close.value?.focus());
       <div class="scroll">
         <template v-if="tab === 'pad' && pad">
           <PadDrawing v-if="pad.parts" class="drawn" :parts="pad.parts" :mapping="mapping" />
-          <dl :class="{ 'if-small': pad.parts }">
+          <HotasDrawing v-else-if="pad.hotas" class="drawn" :parts="pad.hotas" :mapping="mapping" />
+          <dl :class="{ 'if-small': pad.parts || pad.hotas }">
             <div v-for="r in rows" :key="r.name" :class="{ hot: moved.has(r.name) }"><dt>{{ r.does }}</dt><dd>{{ r.input }}</dd></div>
           </dl>
         </template>

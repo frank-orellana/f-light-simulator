@@ -262,6 +262,7 @@ export async function controlsCard(page: Page, note: Note) {
   await open();
   await says('Pitch', 'a flight stick');
   if (await card.locator('.pad-drawing').isVisible()) note('controls card: a flight stick is drawn as a gamepad');
+  if (!await card.locator('.hotas-drawing').isVisible()) note('controls card: a T.Flight HOTAS One is not drawn');
 }
 
 /** The guided calibration, start to save, on a pad with the browsers' standard layout: each control
