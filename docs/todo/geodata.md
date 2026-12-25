@@ -91,7 +91,9 @@ is not built yet is greyed out with "Later" in the UI:
         for players). Read: ODbL 4.2-4.8, OSMF's attribution guideline, openfreemap.org; not legal advice.
         - [ ] Frank: a lawyer looks at it with the LLC's terms of use. Those and store protection (Steam)
           must not restrict these tiles (ODbL 4.7).
-      - [ ] Release Boston's own 3D model (`tiles/city`, 28 MB for 30 tiles) to players too.
+      - [ ] Release Boston's own 3D model (`tiles/city`, 94 MB for all in reach) to players too, and with it a credit per city:
+        first of all, before another city is built (AIRPORTS.md, Comments).
+      - [ ] Heights: take out the false pits of the finest terrain tiles (Iguazu, Rio; SIGHTS.md, Comments).
       - [ ] Release Marshfield v17 to the Test store: the drones' new start (2026-12-25). Until then the web and the
         apps take it from their own copy, which is newer.
       - [ ] Host the airport search index.
@@ -167,8 +169,6 @@ is not built yet is greyed out with "Later" in the UI:
       USGS laser scan (`src/scanBuildings.ts`, `place/scannedRoofs.ts`). The plan's `added` holds what was built after the scan. Another airport under a scan needs only its own file
       there and its buildings put in tiles, as `bostonModels.ts` does; Chicago could be tried the same way.
 - [ ] Boston: garden walls and docks (left out: 40% of the triangles).
-- [ ] Releases for players carry terrain, imagery and trees only (`TILE_KINDS`, `playerRelease.ts`): add `city`, which is
-      public domain (some 15 MB for all of downtown and its surroundings).
 - [ ] Boston: compare walls with photos (Frank offered his own) and correct the best-known buildings by hand
       (`KNOWN` in `bostonModels.ts`; so far the Custom House, which the records have as "Brick/Stone").
 - [ ] The other main airports with their cities, in the order of [AIRPORTS.md](../AIRPORTS.md) (25, by data, surroundings and

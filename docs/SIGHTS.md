@@ -2,7 +2,7 @@
 
 **For agents:** 100 places to build after Boston for their sights, not their airports, worldwide, in order. Asked by Frank,
 2026-12-25. Its pair for airports is [AIRPORTS.md](AIRPORTS.md); where the two meet, the same data and readers serve both
-(see "Shared with AIRPORTS.md"). Read "The list", then your place's row and its source codes. Settle what "Catch" or
+(see "Shared with AIRPORTS.md"). Read "The list" and "Comments from content releases", then your place's row and its source codes. Settle what "Catch" or
 "Open" names, above all licences, before building. Work items go in [todo/geodata.md](todo/geodata.md). The same list,
 with the same table, is kept as a Claude Doc for Frank; this file is the one agents work from.
 
@@ -129,6 +129,57 @@ which stay streamed and apart (ODbL). 36 depend on Sentinel-2 photos (10 m) for 
 | 99 | Dubai, Burj Khalifa and Palm Jumeirah | AE | Tallest tower, man-made islands | 2·5·3 | L | S | GLO30 | S2 | OSM / Overture | Weak open data; buildings ODbL |
 | 100 | Uluru-Kata Tjuta | AU-NT | Sandstone monolith in the desert | 2·4·4 | M | S | ELVIS (check) | S2 | none needed | Cultural restrictions on images (real) |
 
+## Comments from content releases
+
+By the agent that releases maps to players (copy 2), 2026-12-25, after releasing five maps with all their scenery and trying
+our own heights and photos at some of these places. The list is good for choosing where. I disagree on what is cheap and on "Ship".
+
+**Where I would begin**
+
+1. **Grand Canyon.** Right first, and the cheapest: heights and photos work today, no buildings or licences to settle.
+2. **Hoover Dam.** Small, so good for drones and RC: flown from the ground they stay within 1.5 km. One model by hand (the photo has the dam lying flat).
+3. **Mont Blanc and Chamonix, before the Matterhorn:** its photos stream today and our heights are nearly right (below).
+4. **Golden Gate**, together with San Francisco's airport and its scan step (AIRPORTS.md); the bridge by hand.
+5. **Yosemite**, once steep rock is drawn better (below). Then the Matterhorn, once the Swiss heights are read.
+
+Leave Manhattan, Paris, Tokyo and Hong Kong until cheap phones hold 30 frames a second over Boston; downtown it is 27 now.
+Mix sizes: most of the top 30 are 10 km or more, made for full-size aircraft. Drones, RC and races want the small ones, such as
+Mont-Saint-Michel, Neuschwanstein, Carcassonne and Kinderdijk.
+
+**"Terrain and photos only" is not free**
+
+- **Heights come from one source, not those in the table.** The builder reads only the world's Terrain Tiles
+  (`world-terrain-tiles-aws`). The codes 3DEP1, sALTI, LHD, NZ1 and the rest each need a reader. What we get today, highest point:
+
+  | Peak | Ours, m | Real, m | |
+  |---|---|---|---|
+  | Half Dome, Grand Teton | 2696, 4196 | 2694, 4199 | Right |
+  | Mitre Peak, Aoraki, Zugspitze | 1676, 3740, 2956 | 1683, 3724, 2962 | Good |
+  | Mont Blanc, Fuji | 4790, 3760 | 4806, 3776 | Good |
+  | Eiger | 3916 | 3967 | 51 m cut off |
+  | Matterhorn | 4354 | 4478 | 124 m cut off |
+  | Tre Cime | 2820 | 2999 | 179 m cut off: no towers left |
+
+- **Sheer walls smear.** A photo from above has almost nothing of a wall: El Capitan's 900 m are a strip a few pixels wide. It
+  hurts Yosemite, Zion, Verdon, Étretat, Moher and Milford Sound most. Rock drawn by slope would help them all: one piece of
+  work in the game, worth more than any single place here.
+- **Falls, arches and overhangs** are not in any height grid: Niagara, Arches and Étretat need models by hand.
+- **Pits:** the finest heights have false holes, some far below sea level, at Rio, Hong Kong, Cape Town, Iguazu and Halong. The builder
+  cuts them off at sea level, so on high ground, as at Iguazu, they could show as holes (one sample there, not seen in the game). Clean them in the builder first.
+- **Photos** stream only from sources with a tile address: see AIRPORTS.md, "Comments". Not yet: the Netherlands, New Zealand,
+  Germany, Denmark, Finland, Luxembourg, Quebec, New South Wales. Hallstatt's tiles have the year printed across them.
+- **A place without an airport** starts at its own point, facing north, on ground nobody levelled. Each needs a start chosen by hand.
+
+**"Ship" should go: every place ships the same way**
+
+- The 15 MB is for a place's own folder, which is 4 to 9 MB at the five built. All the scenery in reach is 17 to 48 MB, so no
+  whole place fits, and none has to: it streams from the store, as now.
+- All 58 "bundled" ones would be some 350 MB of folders; Android has 150 MB for places and the web 50. Pack a handful chosen for
+  their looks, and list the rest online. Whether its sources may be passed on is what each row must say.
+- **OpenStreetMap no longer waits for the ODbL read:** it was read on 2026-12-24 and its tiles go to players with the licence beside
+  them (CONTENT_RELEASES.md, Maps for players). Only keep it out of the `city` layer. A lawyer's look is still to come.
+- 100 places are some 3 GB in the store, by today's maps. Work, not space, is the limit: release a few, well.
+
 ## What changed after the second check
 
 The first draft left some licences and coverage open. Read again on 2026-12-25, with AIRPORTS.md:
@@ -180,7 +231,8 @@ buildings, B a building model in a format we do not read yet, C a scan without m
 
 So the readers AIRPORTS.md asks for first (Washington, the Swiss model, PLATEAU, the unmarked-scan step) also open
 9 of the top 30 here. The terrain-and-photo places (Grand Canyon, Yosemite, Zion, Monument Valley, Milford Sound, the
-French gorges) need no new reader at all: they are the cheapest strong places to build first.
+French gorges) need no new building reader: they are the cheapest strong places to build first, with the limits in
+"Comments from content releases".
 
 ## Sources
 

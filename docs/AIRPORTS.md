@@ -1,7 +1,7 @@
 # The next major airports
 
 **For agents:** which major airports to build after Boston (KBOS): 25, searched worldwide, in order. Asked by Frank, 2026-12-25.
-Read "The list", then your airport's entry; "Fit" says what our tools lack for it. Settle what the entry calls open, above all
+Read "The list" and "Comments from content releases", then your airport's entry; "Fit" says what our tools lack for it. Settle what the entry calls open, above all
 licences, before building. Work items: [todo/geodata.md](todo/geodata.md). Sights away from airports are in
 [SIGHTS.md](SIGHTS.md).
 
@@ -56,6 +56,48 @@ better. Surroundings and importance are a judgement. Fit is explained below; it 
 3. **Haneda.** The most points. Its reader serves the rest of Japan's model, some 210 towns.
 4. **Buildings out of an unmarked scan** (fit C), tried at San Francisco. That one tool opens 11 airports here, so it is worth
    more than any single one. Chicago is a good step before it: its buildings are marked.
+
+## Comments from content releases
+
+By the agent that releases maps to players (copy 2), 2026-12-25, after releasing five maps with all their scenery and trying
+our own sources at some of these places. The list and its data stand; I would change the order of the work.
+
+**The order I recommend**
+
+1. **Release `city` tiles to players first.** Until then a new city model is seen only on our own network and in the Android
+   test app. The release code already knows which tiles a flight needs (`flightTiles.ts`, `city`): what is left is to turn it
+   on, and each city's credit, as Boston's was public domain and most here are not.
+2. **Washington**, as above.
+3. **San Francisco with the step for unmarked scans, before Zurich and Haneda.** That step opens 11 airports here, all the
+   American data is in the public domain, and our photos and heights work there today. Chicago can prove the scan half on the way.
+4. **Zurich**, which brings Geneva and the Swiss sights.
+5. **Haneda later than its points say:** a new format, textures we do not use, and a denser city than Boston.
+6. **New York, Hong Kong and Los Angeles** when cheap phones hold 30 frames a second over Boston. The Blackview does 27 downtown
+   and 25 on the flight, on Medium (PERFORMANCE.md).
+
+**What a map weighs** (every tile in reach at Ultra, 2026-12-25)
+
+| Map | Its own folder | Streamed scenery |
+|---|---|---|
+| MSLP, Marshfield, Lake Tahoe, Norwood | 4 to 8 MB | 17, 21, 42 and 44 MB |
+| Boston | 9 MB | 48 MB, and 94 MB more for the city's model |
+
+So count on 50 to 150 MB for each city here. A flight downloads only what it passes.
+
+**Photos: having a source is not having its tiles.** The builder streams a photo only from a source with a tile address
+(`{z}/{x}/{y}`). Those are the United States, Massachusetts, Switzerland, France, Spain (its terms allow tools only, says our list), Japan, Austria, Flanders and Poland (did
+not answer today). The Netherlands, New Zealand, Berlin, Bavaria, Denmark and New South Wales have none yet, so Schiphol,
+Queenstown, Wellington, Berlin, Munich, Copenhagen and Sydney would get 10 m satellite photos. Add that to their fit.
+
+**Open points answered**
+
+- **Honolulu:** `us-naip` does serve Hawaii: sharp at Diamond Head.
+- **Haneda:** `jp-gsi-seamlessphoto` is sharp at the terminals (z17) and needs no new source, only its terms settled in our list.
+- **Innsbruck:** Austria's tiles (`at-basemap-orthofoto`) have the photo's year printed across them, seen at Hallstatt. Use Tyrol's own.
+- **Queenstown** is not yet "the easiest": it needs a tile address for New Zealand's photos first.
+
+**For every new airport:** `startSpace.test.ts` fails if a tree reaches over a start. Release to the Test store and fly it in the
+Android test app before calling it done (CONTENT_RELEASES.md, Maps for players).
 
 ## Fit with our tools
 
@@ -206,7 +248,7 @@ Three blocks of points at each place, 2026-12-25. Density: all returns, a square
 - **Licence:** public domain.
 - **Fit:** C.
 - **Sights:** Waikiki, Diamond Head, Pearl Harbor, reefs, green cliffs.
-- **Open:** whether `us-naip` serves Hawaii, or a second address is needed.
+- **Open:** nothing on photos: `us-naip` serves Hawaii (checked 2026-12-25).
 
 ### 13. Vancouver (CYVR)
 - **Data:** the province's scan at the airport, 2024, 8 points a m². The city's own scan and photos, 2022.
