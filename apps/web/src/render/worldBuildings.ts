@@ -159,6 +159,8 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
     let n = 0, area = 0, tall = 0; // the building's number, which its colours go by, the ground all its parts cover and the highest's height
     /** Whether the city's own model has this one: a good part of its ground is built on there. */
     const inCity = (b: WorldBuilding) => !!entry.city && standsAt(entry.city.cover, b.u, b.v, b.width, b.length, b.heading, width, depth);
+    /** Whether the building that starts at `i` goes whole: the model may lack a strip of it, which would stand there by itself. */
+    let gone = false;
     const own = ownIn(entry.tile), all = [...own, ...entry.buildings];
     for (let i = 0; i < all.length; i++) {
       const b = all[i], isOwn = i < own.length;
@@ -166,15 +168,19 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
         n = i;
         area = b.width * b.length;
         tall = b.eave;
+        let there = inCity(b) ? area : 0;
         for (let j = i + 1; all[j]?.joined; j++) {
-          area += all[j].width * all[j].length;
+          const part = all[j].width * all[j].length;
+          area += part;
           tall = Math.max(tall, all[j].eave);
+          if (inCity(all[j])) there += part;
         }
+        gone = there > 0.4 * area;
         const at = (share: number) => Math.max(0, Math.min(each - 1, Math.floor(share * each)));
         const cell = cells[at(b.v) * each + at(b.u)];
         into = tall >= TOWER ? cell.towers : area >= large ? cell.large : cell.small;
       }
-      if (area < minArea && !isOwn) continue;
+      if (gone || (area < minArea && !isOwn)) continue;
       const x = r.x0 + b.u * width;
       const z = r.z0 + b.v * depth;
       // Skip buildings already provided by the POI's own buildings.json or overlapping paving.
