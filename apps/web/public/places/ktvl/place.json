@@ -4,8 +4,8 @@
   "slug": "ktvl",
   "name": "Lake Tahoe Airport",
   "kind": "airport",
-  "version": 11,
-  "built": "2026-12-24T20:18:58.119Z",
+  "version": 12,
+  "built": "2026-12-25T06:03:51.570Z",
   "builder": "geodata build-place 13",
   "origin": {
     "lat": 38.89388888,
@@ -304,6 +304,15 @@
       "attributionRequired": "yes",
       "termsUrl": "https://openfreemap.org/",
       "vintage": null
+    },
+    {
+      "id": "world-copernicus-forest-type",
+      "licence": "CC BY 4.0",
+      "credit": "Copernicus Global Land Service: Land Cover 100 m, collection 3, 2019 (Buchhorn et al., doi 10.5281/zenodo.3939050)",
+      "commercialRedistribution": "yes",
+      "attributionRequired": "yes",
+      "termsUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "vintage": "2019"
     }
   ],
   "release": {
@@ -321,8 +330,8 @@
   "files": [
     {
       "path": "ATTRIBUTION.txt",
-      "bytes": 3313,
-      "sha256": "522018699b24ce27b69b554abfcdd063ec732e062901bc96207e7842dc042abd"
+      "bytes": 3583,
+      "sha256": "9d118ba4a8e95c54e36f72fb658cbff34a8aeb82c0d3383c014466c4bd71e7af"
     },
     {
       "path": "far.jpg",
@@ -352,7 +361,7 @@
     {
       "path": "trees.bin",
       "bytes": 1577512,
-      "sha256": "7750d4ec5b7c7fb6aa57fe865a655fc5cdb578adc3d302e141defb1986abaa68"
+      "sha256": "dd31fac82856c1a25c4b91ac62002b8b8fc98f7e9a5308b50e2984ba3012d69a"
     },
     {
       "path": "water.json",
