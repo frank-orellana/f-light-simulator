@@ -128,7 +128,7 @@
     },
     "android:test": {
       "summary": "Builds the Android test app: online maps from the Test store, with Boston's scenery packed. Installs beside the offline app.",
-      "details": "Named f-light test, ID com.flightsimulator.flight.test. Needs what android needs, and Boston built in this copy's Geodata (F_LIGHT_PLACES names another copy's places). Outputs apps/web/android/app/build/outputs/apk/debug/f-light-test.apk.",
+      "details": "Named f-light test, ID com.flightsimulator.flight.test. Needs what android needs, and Boston built in this copy's Geodata (F_LIGHT_PLACES names another copy's places). Outputs .cache/android/f-light-test.apk.",
       "category": "app",
       "runnable": true
     },

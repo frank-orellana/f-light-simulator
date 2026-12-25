@@ -65,7 +65,10 @@ if (process.platform === 'win32') {
 } else {
   execFileSync('./gradlew', task, { cwd, env, stdio: 'inherit' });
 }
-const outputs = join(cwd, 'app/build/outputs/apk/debug'), built = join(outputs, 'app-debug.apk');
-const apk = test ? join(outputs, 'f-light-test.apk') : built;
-if (test) copyFileSync(built, apk);
+const built = join(cwd, 'app/build/outputs/apk/debug/app-debug.apk');
+const apk = test ? join(cache, 'f-light-test.apk') : built; // Gradle clears its own folder on the next build
+if (test) {
+  mkdirSync(cache, { recursive: true });
+  copyFileSync(built, apk);
+}
 console.log(`${apk}: ${(statSync(apk).size / 1048576).toFixed(1)} MB`);
