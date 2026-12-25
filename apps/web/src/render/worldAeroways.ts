@@ -19,7 +19,7 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { Scene } from '@babylonjs/core/scene';
 import { heightAt, type FieldMap } from '@f-light/core/map';
-import { airlinerSolids, isTaken } from '@f-light/core/model/airliners';
+import { airlinerSolids, isTaken, paintOf } from '@f-light/core/model/airliners';
 import type { SceneryDetail } from '@f-light/core/settings';
 import { terrainReach, type TerrainChunk } from '@f-light/core/terrain';
 import { tileName, tileRect, type TileKey } from '@f-light/core/worldTiles';
@@ -453,7 +453,7 @@ export function createWorldAeroways(scene: Scene, builds: BuildQueue) {
     entry.meshes = meshes;
     const airliners = entry.data.gates.filter(isTaken).map(({ stand }) => {
       const x = r.x0 + stand!.u * width, z = r.z0 + stand!.v * depth;
-      return { x, y: groundAt(x, z) + APRON_LIFT, z, heading: stand!.heading, size: stand!.size };
+      return { x, y: groundAt(x, z) + APRON_LIFT, z, heading: stand!.heading, size: stand!.size, paint: paintOf(stand!) };
     });
     parked.set(name, airliners);
     activeMap.world?.setSolids(name, airliners.flatMap(airlinerSolids));

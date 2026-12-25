@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { FieldMap } from '../src/map.ts';
 import type { Vec3 } from '../src/math.ts';
-import { airlinerModel, airlinerSolids, isTaken } from '../src/model/airliners.ts';
+import { airlinerModel, airlinerSolids, isTaken, paintedMaterial, paintOf } from '../src/model/airliners.ts';
 import { solidBoxes } from '../src/model/solids.ts';
 import { TOWN_AIRFIELD } from '../src/town.ts';
 import { fieldWorld, touch } from '../src/world.ts';
@@ -35,4 +35,7 @@ test('about three of four stands are taken, always the same', () => {
   const taken = gates.filter(isTaken).length;
   assert.ok(taken > 260 && taken < 340, `${taken}`);
   assert.equal(isTaken({ u: 0, v: 0, ref: '' }), false);
+  const paints = gates.map((g) => paintOf(g.stand));
+  assert.ok(new Set(paints).size >= 6, 'in many colours');
+  for (const size of ['regional', 'narrow', 'wide'] as const) assert.ok(paintedMaterial(airlinerModel(size)), size);
 });
