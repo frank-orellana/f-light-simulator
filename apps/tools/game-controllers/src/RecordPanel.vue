@@ -1,26 +1,31 @@
 <script setup lang="ts">
 // Recording a controller (docs/CONTROLLER_DB.md, "Record"): it asks for each input, one move at a
 // time, reads what the browser gives for it (core record.ts), and says what that changes in the
-// layout before anything is saved. The controller does not move the page's focus meanwhile.
+// mapping before anything is saved: the one for this browser, or for any. The controller does not move the page's focus meanwhile.
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
-import type { KnownInput, KnownLayout } from '@f-light/core/controllers/db';
+import type { BrowserMapping, ControllerDb, KnownInput } from '@f-light/core/controllers/db';
+import { resolvedChannels } from '@f-light/core/controllers/layouts';
 import { applyRecording, movesOf, Recorder } from '@f-light/core/controllers/record';
 import type { SystemInfo } from '@f-light/core/controllers/system';
 import Live from '@web/ui/Live.vue';
 import { t } from './i18n';
 import type { LivePad } from './livePads';
 import { usePadValues } from './padValues';
-import { ownerSource, testedHere } from './records';
-import { meter } from './ui';
+import { ownerSource, testedByMe } from './records';
+import { channelName as nameOf, meter, whenText } from './ui';
 
-const props = defineProps<{ inputs: KnownInput[]; layout: KnownLayout; where: string; pad: LivePad; sys: SystemInfo; busy: boolean }>();
+const props = defineProps<{
+  db: ControllerDb; inputs: KnownInput[]; where: string; pad: LivePad; sys: SystemInfo; busy: boolean;
+  /** The mappings it can go into, the likeliest first; one not made yet is, once it is saved. */
+  into: BrowserMapping[];
+}>();
 const emit = defineEmits<{
   pause: [on: boolean, pad: number];
   /** The input asked for, to light it on the drawing. */
   asks: [id: string | undefined];
-  save: [layout: KnownLayout];
+  save: [mapping: BrowserMapping];
   /** An input the controller has and this list does not. */
-  capture: [];
+  capture: [mapping: BrowserMapping];
   close: [];
 }>();
 const tr = t.controllerDb;
@@ -28,7 +33,12 @@ const rx = tr.ux.record;
 const values = usePadValues();
 const live = computed(() => values.value.get(props.pad.index) ?? []);
 
-const recorder = new Recorder(props.inputs, new Map(props.layout.channels.map((c) => [c.input, c.channel])));
+const mappingId = ref(props.into[0].id);
+const mapping = computed(() => props.into.find((m) => m.id === mappingId.value) ?? props.into[0]);
+/** What it reads until now, with what comes from the mapping for any browser. */
+const had = computed(() => resolvedChannels(props.db, mapping.value));
+const newRecorder = () => new Recorder(props.inputs, new Map(had.value.map((c) => [c.input, c.channel])));
+let recorder = newRecorder();
 const step = ref<'ready' | 'moves' | 'review'>('ready');
 /** Where the recorder is: replaced only when it moves on, so the page rests between. */
 const at = shallowRef({ input: 0, move: 0 });
@@ -39,7 +49,7 @@ function show() {
   if (step.value === 'moves' && !recorder.input) step.value = 'review';
   emit('asks', step.value === 'moves' ? recorder.input?.id : undefined);
 }
-function start() { recorder.start(live.value); step.value = 'moves'; show(); }
+function start() { recorder = newRecorder(); recorder.start(live.value); step.value = 'moves'; show(); }
 function go(i: number) { recorder.go(i, live.value); step.value = 'moves'; show(); }
 function skip() { recorder.skip(live.value); show(); }
 function finish() { step.value = 'review'; show(); }
@@ -47,7 +57,9 @@ watch(live, (v) => { if (step.value === 'moves' && v.length && recorder.update(v
 onMounted(() => emit('pause', true, props.pad.index));
 onBeforeUnmount(() => { emit('pause', false, props.pad.index); emit('asks', undefined); });
 
-const channelName = (c: number) => (c >= props.pad.axes ? t.inputNames.button(c - props.pad.axes + 1) : t.inputNames.axis(c + 1));
+const channelName = (c: number) => nameOf(c, props.pad.axes);
+/** The channel being read, for what is live; at.value is read so that it follows the recorder. */
+const reading = () => (at.value ? recorder.channel : null);
 /** at.value is read so that these follow the recorder. */
 const isDone = (id: string) => !!at.value && recorder.done.has(id);
 const doneCount = computed(() => (at.value ? recorder.done.size : 0));
@@ -56,8 +68,8 @@ const doneCount = computed(() => (at.value ? recorder.done.size : 0));
 const by = ref(localStorage.getItem('controllerDb.testedBy') ?? '');
 watch(by, (v) => localStorage.setItem('controllerDb.testedBy', v.trim()));
 const outcome = computed(() => {
-  const tested = { ...testedHere(props.sys), ...(by.value.trim() && { by: by.value.trim().slice(0, 200) }) };
-  return at.value && { tested, ...applyRecording(props.layout.channels, recorder, tested, ownerSource('recorded move by move')) };
+  const tested = { ...testedByMe(props.sys), ...(by.value.trim() && { by: by.value.trim().slice(0, 200) }) };
+  return at.value && { tested, ...applyRecording(mapping.value.channels, recorder, tested, ownerSource('recorded move by move'), had.value) };
 });
 const changes = computed(() => outcome.value.results.filter((r) => r.change !== 'same'));
 const same = computed(() => outcome.value.results.filter((r) => r.change === 'same'));
@@ -66,8 +78,10 @@ const change = (r: typeof changes.value[number]) => (r.change === 'moved' ? rx.m
   : r.change === 'turned' ? rx.turned(channelName(r.now.channel)) : rx.new(channelName(r.now.channel)));
 function save() {
   const { channels, tested } = outcome.value;
+  const m = mapping.value;
+  const absent = m.absent?.filter((id) => !recorder.done.has(id)); // it was moved, so it is there
   const all = channels.every((c) => c.status === 'tested' || c.status === 'shipped');
-  emit('save', { ...props.layout, channels, ...(all && props.layout.status !== 'shipped' && { status: 'tested' as const, tested }) });
+  emit('save', { ...m, channels, absent: absent?.length ? absent : undefined, ...(all && m.status !== 'shipped' && { status: 'tested' as const, tested }) });
 }
 </script>
 
@@ -85,6 +99,11 @@ function save() {
         <ul>
           <li v-for="line in rx.readyList" :key="line">{{ line }}</li>
         </ul>
+        <label v-if="into.length > 1" class="field" :title="rx.intoTip">{{ rx.into }}
+          <select v-model="mappingId"><option v-for="m in into" :key="m.id" :value="m.id">{{ whenText(m.when) }}</option></select>
+          <span class="hint">{{ rx.intoTip }}</span>
+        </label>
+        <p v-else class="small">{{ rx.into }} <strong>{{ whenText(mapping.when) }}</strong></p>
         <p class="small muted">{{ rx.nothingSaved }}</p>
         <div><button type="button" class="primary big" :disabled="!live.length" :title="rx.tip" @click="start">{{ rx.start }}</button></div>
       </div>
@@ -97,9 +116,9 @@ function save() {
         </ol>
         <p class="small muted">{{ rx.hold }}</p>
         <Live><p class="record-live" aria-hidden="true">
-          <template v-if="recorder.channel !== null">
-            <code>{{ channelName(recorder.channel) }}</code> {{ (live[recorder.channel] ?? 0).toFixed(2) }}
-            <span class="meter"><i :style="meter(live[recorder.channel] ?? 0, recorder.channel >= pad.axes)" /></span>
+          <template v-if="reading() !== null">
+            <code>{{ channelName(reading()!) }}</code> {{ (live[reading()!] ?? 0).toFixed(2) }}
+            <span class="meter"><i :style="meter(live[reading()!] ?? 0, reading()! >= pad.axes)" /></span>
           </template>
         </p></Live>
         <div class="row">
@@ -119,7 +138,7 @@ function save() {
         <label class="field" :title="tr.tips.testedBy">{{ tr.testedBy }} <input v-model="by" maxlength="200" :placeholder="tr.testedByExample"></label>
         <div class="row">
           <button type="button" class="primary big" :disabled="busy || !doneCount" :title="rx.saveTip" @click="save">{{ rx.save }}</button>
-          <button type="button" :title="rx.captureTip" @click="emit('capture')">{{ rx.capture }}</button>
+          <button type="button" :title="rx.captureTip" @click="emit('capture', mapping)">{{ rx.capture }}</button>
         </div>
       </div>
     </div>

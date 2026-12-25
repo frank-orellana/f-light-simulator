@@ -192,8 +192,11 @@ async function controllers(browser: Browser) {
     await page.goto(server.url);
     await press(page, 'Open', '.pad-card button');
     await watch(page, 'controllers: a controller');
-    await press(page, /./, '.inputs-table tbody tr');
+    await press(page, /./, '.inputs-table button.name');
     await watch(page, 'controllers: an input');
+    await press(page, '✕', 'dialog[open] button');
+    await press(page, /./, '.inputs-table button.cell');
+    await watch(page, 'controllers: where an input arrives');
     await page.goto(server.url);
     await press(page, 'Xbox-style controller', 'button.card');
     await watch(page, 'controllers: an Xbox-style pad');

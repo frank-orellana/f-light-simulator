@@ -138,26 +138,53 @@
 /* Tables. */
 /* The inputs table fits its panel and scrolls up and down in it, so the drawing beside it stays in
    view; where it is narrow, each input is a card with its buttons in the corner. */
-.cdb .inputs-table { container-type: inline-size; overflow-y: auto; max-height: max(320px, calc(100vh - 330px)); }
+.cdb .inputs-table { container-type: inline-size; overflow: auto; max-height: max(320px, calc(100vh - 330px)); }
 .cdb .inputs-table thead th { position: sticky; top: 0; z-index: 1; background: var(--surface); box-shadow: 0 1px 0 var(--line); }
-.cdb .inputs-table td { overflow-wrap: anywhere; }
+.cdb .inputs-table th { vertical-align: top; }
+.cdb .inputs-table td { overflow-wrap: break-word; }
+.cdb .inputs-table td:first-child { min-width: 110px; }
+.cdb .inputs-table td:nth-child(2) { min-width: 92px; }
 .cdb .inputs-table .chip { overflow-wrap: normal; }
 .cdb .inputs-table .chip .tag { white-space: nowrap; }
 .cdb .inputs-table td.actions { overflow-wrap: normal; padding-left: 0; }
 .cdb .inputs-table select.add-chip { width: 44px; }
 @container (max-width: 660px) {
   .cdb .inputs-table table, .cdb .inputs-table tbody { display: block; }
-  .cdb .inputs-table thead { display: none; }
+  /* The mappings' heads stay, for their menus; the rest of the head goes. */
+  .cdb .inputs-table thead, .cdb .inputs-table thead tr { display: block; }
+  .cdb .inputs-table thead tr { padding: 0; }
+  .cdb .inputs-table thead th { display: none; position: static; }
+  .cdb .inputs-table thead th.map-col, .cdb .inputs-table thead th.map-add { display: block; }
   .cdb .inputs-table tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) auto; gap: 6px 10px; padding: 10px 12px; border-bottom: 1px solid var(--line); }
   .cdb .inputs-table td { padding: 0; border: 0; grid-column: 1 / -1; background: none !important; }
-  .cdb .inputs-table td:first-child { grid-column: 1 / 3; }
-  .cdb .inputs-table td:nth-child(2) { grid-column: 1; }
-  .cdb .inputs-table td:nth-child(3) { grid-column: 2 / -1; }
-  .cdb .inputs-table td:nth-child(4) { grid-column: 1 / 3; }
-  .cdb .inputs-table td:nth-child(5) { grid-column: 3; justify-self: end; }
-  .cdb .inputs-table td.actions { grid-area: 1 / 3; width: auto; }
+  .cdb .inputs-table td:first-child { grid-column: 1; }
+  .cdb .inputs-table td:nth-child(2) { grid-column: 2 / -1; }
+  /* Its columns' names are gone with the head: each cell says its own. */
+  .cdb .inputs-table td.map-col { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+  .cdb .inputs-table td.map-col::before { content: attr(data-for); color: var(--muted); font-size: 12px; }
+  .cdb .inputs-table td.map-add { display: none; }
 }
 .cdb tr.hover td { background: var(--surface-2); }
+/* A mapping's column, and the one this browser reads. */
+.cdb .inputs-table th.map-col { text-transform: none; letter-spacing: 0; white-space: normal; font-weight: 400; min-width: 140px; }
+.cdb .col-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.cdb .col-name { color: var(--text); font-size: 13px; font-weight: 600; }
+.cdb .col-sub { color: var(--faint); font-size: 11.5px; margin-top: 3px; }
+.cdb .col-top .more > summary { padding: 0 9px; }
+.cdb td.map-col.shown { background: #4cc3ff0d; }
+.cdb .inputs-table th.map-col.shown { box-shadow: inset 0 2px 0 var(--live), 0 1px 0 var(--line); }
+.cdb button.name { min-height: 0; padding: 0; border: 0; background: none; font-weight: 600; text-align: left; white-space: normal; }
+.cdb button.name:hover:not(:disabled) { background: none; text-decoration: underline; }
+.cdb button.cell { min-height: 28px; padding: 3px 8px; border-color: transparent; background: none; font-size: 13px; font-weight: 400; text-align: left; white-space: normal; }
+.cdb button.cell.own { background: var(--surface-3); }
+.cdb button.cell.default, .cdb button.cell.none, .cdb button.cell.absent { color: var(--faint); }
+.cdb button.cell.none, .cdb button.cell.absent { font-style: italic; }
+.cdb button.cell:hover:not(:disabled) { border-color: var(--accent); color: var(--text); }
+.cdb .cell .unsure { margin-left: 6px; font-size: 11px; color: var(--warn); }
+.cdb .map-col .suggest { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px; color: var(--muted); }
+.cdb .layout-bar .seg button { max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
+.cdb .dot-live { display: inline-block; width: 7px; height: 7px; margin-left: 7px; border-radius: 50%; background: var(--live); }
+.cdb .lay { margin-bottom: 14px; }
 .cdb .chan.hover { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
 .cdb table { border-collapse: collapse; width: 100%; }
 .cdb th { text-align: left; font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; padding: 9px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
@@ -237,8 +264,6 @@
 .cdb .status-control { display: inline-flex; align-items: center; gap: 5px; }
 .cdb .status-control select { min-height: 27px; padding: 2px 7px; font-size: 12px; }
 .cdb .layout-bar { position: sticky; top: 57px; z-index: 5; display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap; padding: 10px 14px; margin-bottom: 16px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); box-shadow: 0 8px 20px #0007; }
-.cdb .layout-bar select { min-width: 260px; max-width: 100%; flex: 1; }
-.cdb .layout-bar .label { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
 .cdb .applies { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
 .cdb .applies .channel-list { align-self: stretch; }
 .cdb .applies .name { color: var(--text); overflow-wrap: anywhere; }
@@ -252,7 +277,7 @@
 /* Phones: no fixed minimum widths, tighter padding. */
 @media (max-width: 560px) {
   .cdb .page { padding: 14px 10px 60px; }
-  .cdb .layout-bar select, .cdb .search { min-width: 0; width: 100%; flex: 1 1 100%; }
+  .cdb .search { min-width: 0; width: 100%; flex: 1 1 100%; }
   .cdb .bar { position: static; }
   .cdb .inputs-table { max-height: none; }
 }
@@ -261,12 +286,6 @@
 .cdb .game-view { container-type: inline-size; --pad: min(38cqw, 170px); color: var(--text); }
 .cdb .guide-view { container-type: inline-size; --pad: min(34cqw, 150px); display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .cdb .game-aux { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 10px; }
-.cdb .map-cell { display: flex; align-items: center; gap: 8px; }
-.cdb .map-on { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
-.cdb .map-cell code { background: var(--surface-3); padding: 2px 7px; border-radius: 5px; color: var(--text); }
-.cdb .map-cell .none { color: var(--faint); font-style: italic; font-size: 13px; }
-.cdb .layout-card { border: 1px solid var(--line); border-radius: var(--r-sm); padding: 12px; display: flex; flex-direction: column; gap: 10px; background: var(--bg); }
-.cdb .layout-card.shown { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
 .cdb details summary { cursor: pointer; color: var(--muted); font-size: 13px; }
 .cdb details[open] summary { margin-bottom: 8px; }
 .cdb .photo { max-width: 100%; max-height: 220px; border-radius: var(--r-sm); display: block; }
@@ -293,7 +312,6 @@
 .cdb .editor-list { max-height: 28vh; overflow: auto; margin-top: 10px; }
 .cdb .editor-list li { gap: 8px; cursor: pointer; }
 .cdb .editor-list li.sel { background: var(--surface-2); }
-.cdb .map-cell .suggest { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
 
 /* Seen by players: filters over the cards, and what is known of each. */
 .cdb .seen-tools { margin-bottom: 14px; gap: 8px; }
@@ -313,10 +331,12 @@
 .cdb .more > summary::-webkit-details-marker { display: none; }
 .cdb .more > summary:hover, .cdb .more[open] > summary { background: var(--surface-3); }
 .cdb .more-list {
-  position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; min-width: 240px; padding: 6px;
-  display: flex; flex-direction: column; background: var(--surface-2); border: 1px solid var(--line-2);
+  /* A popover (MoreMenu.vue puts it under its button). */
+  position: fixed; inset: auto; margin: 0; min-width: 240px; padding: 6px; color: var(--text); font-size: 14px;
+  text-transform: none; letter-spacing: 0; flex-direction: column; background: var(--surface-2); border: 1px solid var(--line-2);
   border-radius: var(--r); box-shadow: 0 12px 32px #0008;
 }
+.cdb .more-list:popover-open { display: flex; }
 .cdb .more-list > button { border: 0; background: none; text-align: left; justify-content: flex-start; padding: 9px 10px; }
 .cdb .more-list > button:hover { background: var(--surface-3); }
 .cdb .more-list > hr { width: 100%; margin: 6px 0; border: 0; border-top: 1px solid var(--line-2); }

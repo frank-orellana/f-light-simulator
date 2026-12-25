@@ -4,15 +4,18 @@
 // capture flow, the controllers players connected, the known issues and the VR check.
 import { computed, onBeforeUnmount, onMounted, provide, reactive, ref, watch } from 'vue';
 import { isSharedKey } from '@f-light/core/controllerInfo';
-import type { ConnectionKind, ControllerDb } from '@f-light/core/controllers/db';
+import type { BrowserMapping, ConnectionKind, ControllerDb } from '@f-light/core/controllers/db';
 import type { AnyRecord, RecordKind } from '@f-light/core/controllers/edit';
+import { anyBrowserMapping, modelOfMapping } from '@f-light/core/controllers/layouts';
 import { bestLayout } from '@f-light/core/controllers/match';
 import { systemFromUserAgent } from '@f-light/core/controllers/system';
 import type { ControllerType } from '@f-light/core/profile';
 import { t } from './i18n';
 import { api, ApiError, type Seen } from './api';
 import { useLivePads, type LivePad } from './livePads';
-import { appSource, layoutIdHere, matchHere, newConnection, newLayout, newModel, ownerSource, fromTelemetry, hasMapping, similarModels, telemetryLayout } from './records';
+import {
+  appSource, fromTelemetry, hasMapping, namesOf, newLayout, newMapping, newModel, ownerSource, similarModels, telemetryMapping, whenAny, whenHere, withNames,
+} from './records';
 import ModelPage from './ModelPage.vue';
 import MoreMenu from './MoreMenu.vue';
 import Live from '@web/ui/Live.vue';
@@ -20,7 +23,7 @@ import { PAD_VALUES } from './padValues';
 import CapturePanel from './CapturePanel.vue';
 import IssuesPage from './IssuesPage.vue';
 import NewControllerDialog from './NewControllerDialog.vue';
-import { connectionLike, freeId, mergeModels } from '@f-light/core/controllers/merge';
+import { layoutLike, mergeModels } from '@f-light/core/controllers/merge';
 import SeenPage from './SeenPage.vue';
 import StatusPill from './StatusPill.vue';
 import ReportsPage from './ReportsPage.vue';
@@ -31,7 +34,7 @@ import {
   parsePortableFile, withoutImportedImage, type PortableControllerFile,
 } from './portable';
 
-type Page = { page: 'list' } | { page: 'model'; id: string; record?: boolean } | { page: 'capture'; layoutId: string; pad: number }
+type Page = { page: 'list' } | { page: 'model'; id: string; record?: boolean } | { page: 'capture'; mappingId: string; pad: number }
   | { page: 'seen' } | { page: 'issues' } | { page: 'vr' } | { page: 'reports' };
 type Tab = 'list' | 'seen' | 'issues' | 'vr' | 'reports';
 
@@ -110,22 +113,21 @@ async function run(task: () => Promise<unknown>, done?: string) {
 const save = (kind: RecordKind, record: AnyRecord) => run(() => api.put(kind, record), tr.saved);
 const saveMany = (list: [RecordKind, AnyRecord][]) => run(async () => { for (const [k, r] of list) await api.put(k, r); }, tr.saved);
 /** Records saved, and their controller put into the game's own files as it is now. */
-const toGame = (modelId: string, list: [RecordKind, AnyRecord][], gone: string[]) => run(async () => {
+const toGame = (modelId: string, list: [RecordKind, AnyRecord][]) => run(async () => {
   for (const [k, r] of list) await api.put(k, r);
-  for (const id of gone) await api.remove('layout', id);
   await api.toGame(modelId);
 }, tr.inGameFiles);
 const remove = (kind: RecordKind, id: string) => run(() => api.remove(kind, id), tr.removed);
-/** Every input of a controller, one by one: each takes its channels out of the layouts. */
+/** Every input of a controller, one by one: each takes its channels out of the mappings. */
 const removeInputs = (ids: string[]) => run(async () => { for (const id of ids) await api.remove('input', id); }, tr.removed);
-/** Layouts made into one: the others go last, so nothing is lost if this stops half way. */
-const joinLayouts = (joined: AnyRecord, gone: string[]) => run(async () => { await api.put('layout', joined); for (const id of gone) await api.remove('layout', id); }, tr.saved);
+/** Mappings saved, and others gone for them: those go last, so nothing is lost if this stops half way. */
+const replaceMappings = (list: BrowserMapping[], gone: string[]) => run(async () => { for (const m of list) await api.put('mapping', m); for (const id of gone) await api.remove('mapping', id); }, tr.saved);
 /** Moves everything of one controller into another, then removes it. It goes last, so nothing
  *  is lost if a write fails on the way. */
 const merge = (from: string, into: string, inputs: Record<string, string | null>, mappingsFrom?: string) => run(async () => {
   const d = db.value!;
   const of = (id: string) => d.models.find((m) => m.id === id);
-  for (const e of mergeModels(d, from, into, inputs, mappingsFrom ? { layout: mappingsFrom, note: ownerSource(`copied mappings from ${mappingsFrom}`) } : undefined)) await api.put(e.kind, e.value);
+  for (const e of mergeModels(d, from, into, inputs, mappingsFrom ? { mapping: mappingsFrom, note: ownerSource(`copied mappings from ${mappingsFrom}`) } : undefined)) await api.put(e.kind, e.value);
   if (of(from)?.image && !of(into)?.image) await api.putImage(into, await api.getImage(from));
   await api.remove('model', from);
   page.value = { page: 'model', id: into };
@@ -203,12 +205,12 @@ async function importDatabaseFile(e: Event) {
 const modelsSorted = computed(() => [...(db.value?.models ?? [])].sort((a, b) => a.name.localeCompare(b.name)));
 const countOf = (id: string) => {
   const d = db.value!;
-  const conns = d.connections.filter((c) => c.modelId === id).map((c) => c.id);
-  const layouts = d.layouts.filter((l) => conns.includes(l.connectionId));
-  return { connections: conns.length, layouts: layouts.length, shipped: layouts.filter((l) => l.status === 'shipped').length };
+  const layouts = d.layouts.filter((l) => l.modelId === id).map((l) => l.id);
+  const mappings = d.mappings.filter((m) => layouts.includes(m.layoutId));
+  return { layouts: layouts.length, mappings: mappings.length, shipped: mappings.filter((m) => m.status === 'shipped').length };
 };
 
-/** The best known layout for a connected controller, in this browser. */
+/** The best known mapping for a connected controller, in this browser. */
 const matchOf = (p: LivePad) => (db.value ? bestLayout(db.value, p, sys) : null);
 
 // Adding a controller: from a connected one, by hand, or from the telemetry, in a dialog.
@@ -222,13 +224,24 @@ async function addDone(v: { name: string; type: ControllerType; kind: Connection
   const a = adding.value;
   if (!a) return;
   if (v.modelId && a.from !== 'hand') {
-    // One already known, under another id: a layout that matches it, on its connection of that kind.
+    // One already known, under another name: its layout of that kind goes by this one too, with a mapping
+    // to start from when none of its own reads it.
     const d = db.value!;
-    const known = connectionLike(d, v.modelId, v.kind, v.via);
-    const conn = known ?? newConnection(v.modelId, v.kind, v.via, ownerSource());
-    const layout = a.from === 'seen' ? telemetryLayout(d, v.modelId, conn.id, a.row)
-      : newLayout(conn.id, matchHere(a.pad, sys), freeId(layoutIdHere(conn.id, sys), new Set(d.layouts.map((l) => l.id))), appSource(`connected: ${a.pad.id.slice(0, 120)}`));
-    await saveMany([...(known ? [] : [['connection', conn] as [RecordKind, AnyRecord]]), ['layout', layout]]);
+    const names = namesOf(a.from === 'seen' ? a.row : a.pad);
+    const known = layoutLike(d, v.modelId, v.kind, v.via);
+    const layout = known ? withNames(known, names) ?? known : newLayout(v.modelId, v.kind, v.via, names, ownerSource());
+    const list: [RecordKind, AnyRecord][] = [['layout', layout]];
+    if (a.from === 'seen') {
+      const mapping = telemetryMapping(d, layout, a.row);
+      if (mapping) list.push(['mapping', mapping]);
+    } else {
+      const now = { ...d, layouts: [...d.layouts.filter((l) => l.id !== layout.id), layout] };
+      if (bestLayout(now, a.pad, sys)?.quality !== 'exact') {
+        const when = anyBrowserMapping(d, layout.id) ? whenHere(a.pad, sys) : whenAny(a.pad);
+        list.push(['mapping', newMapping(d, layout.id, when, appSource(`connected: ${a.pad.id.slice(0, 120)}`))]);
+      }
+    }
+    await saveMany(list);
     if (a.from === 'seen') await loadSeen();
     go({ page: 'model', id: v.modelId });
     return;
@@ -237,25 +250,24 @@ async function addDone(v: { name: string; type: ControllerType; kind: Connection
     const p = a.pad;
     const src = appSource(`connected: ${p.id.slice(0, 120)}`);
     const model = newModel(v.name || p.key, v.type, p.info.vendor ?? undefined, src);
-    const conn = newConnection(model.id, v.kind, v.via, ownerSource());
-    const layout = newLayout(conn.id, matchHere(p, sys), layoutIdHere(conn.id, sys), src);
-    await saveMany([['model', model], ['connection', conn], ['layout', layout]]);
+    const layout = newLayout(model.id, v.kind, v.via, namesOf(p), src);
+    await saveMany([['model', model], ['layout', layout], ['mapping', newMapping(db.value!, layout.id, whenAny(p), src)]]);
     go({ page: 'model', id: model.id, record: true });
   } else if (a.from === 'hand') {
     const model = newModel(v.name, v.type, undefined, ownerSource());
     await save('model', model);
     go({ page: 'model', id: model.id });
   } else {
-    const { model, connection, inputs, layout } = fromTelemetry(a.row, v.kind, v.via);
-    await saveMany([['model', model], ['connection', connection], ...inputs.map((i) => ['input', i] as [RecordKind, AnyRecord]), ['layout', layout]]);
+    const { model, layout, inputs, mapping } = fromTelemetry(a.row, v.kind, v.via);
+    await saveMany([['model', model], ['layout', layout], ...inputs.map((i) => ['input', i] as [RecordKind, AnyRecord]), ['mapping', mapping]]);
     await loadSeen();
     go({ page: 'model', id: model.id });
   }
 }
-/** A known model connected another way, or in another browser: a new layout for it here. */
-async function newLayoutHere(p: LivePad, connectionId: string) {
-  const id = freeId(layoutIdHere(connectionId, sys), new Set(db.value?.layouts.map((l) => l.id)));
-  await save('layout', newLayout(connectionId, matchHere(p, sys), id, appSource(`connected: ${p.id.slice(0, 120)}`)));
+/** Capturing into a mapping; one not made yet is made first. */
+async function capture(mapping: BrowserMapping, pad: number) {
+  if (!db.value?.mappings.some((m) => m.id === mapping.id)) await save('mapping', mapping);
+  if (db.value?.mappings.some((m) => m.id === mapping.id)) go({ page: 'capture', mappingId: mapping.id, pad });
 }
 
 // The library: search, and which models a connected controller belongs to.
@@ -286,15 +298,14 @@ const crumbModel = computed(() => {
   if (!db.value) return null;
   if (p.page === 'model') return db.value.models.find((m) => m.id === p.id) ?? null;
   if (p.page === 'capture') {
-    const l = db.value.layouts.find((x) => x.id === p.layoutId);
-    const c = l && db.value.connections.find((x) => x.id === l.connectionId);
-    return (c && db.value.models.find((m) => m.id === c.modelId)) ?? null;
+    const m = db.value.mappings.find((x) => x.id === p.mappingId);
+    return (m && modelOfMapping(db.value, m)) ?? null;
   }
   return null;
 });
 
 const capturePad = computed(() => (page.value.page === 'capture' ? pads.value.find((p) => p.index === (page.value as { pad: number }).pad) : undefined));
-const captureLayout = computed(() => (page.value.page === 'capture' ? db.value?.layouts.find((l) => l.id === (page.value as { layoutId: string }).layoutId) : undefined));
+const captureMapping = computed(() => (page.value.page === 'capture' ? db.value?.mappings.find((m) => m.id === (page.value as { mappingId: string }).mappingId) : undefined));
 </script>
 
 <template>
@@ -368,7 +379,7 @@ const captureLayout = computed(() => (page.value.page === 'capture' ? db.value?.
               <template v-if="matchOf(p)">
                 <div class="row">
                   <span :class="['pill', matchOf(p)!.quality]" :title="tr.tips.quality">{{ tr.quality[matchOf(p)!.quality] }}</span>
-                  <StatusPill :status="matchOf(p)!.layout.status" :sources="matchOf(p)!.layout.sources" />
+                  <StatusPill :status="matchOf(p)!.mapping.status" :sources="matchOf(p)!.mapping.sources" />
                 </div>
                 <p v-if="matchOf(p)!.quality !== 'exact'" class="small muted">{{ ux.closeHelp }}</p>
                 <div class="row foot">
@@ -409,7 +420,7 @@ const captureLayout = computed(() => (page.value.page === 'capture' ? db.value?.
                 <StatusPill :status="m.status" :sources="m.sources" />
                 <span v-if="liveModels.has(m.id)" class="pill live" :title="ux.modelConnectedTip">{{ ux.connectedPill }}</span>
               </div>
-              <div class="small muted foot">{{ tr.layoutCount(countOf(m.id).connections, countOf(m.id).layouts, countOf(m.id).shipped) }}</div>
+              <div class="small muted foot">{{ tr.layoutCount(countOf(m.id).layouts, countOf(m.id).mappings, countOf(m.id).shipped) }}</div>
             </button>
             <button type="button" class="card new" :title="tr.tips.addByHand" @click="adding = { from: 'hand' }">
               <span class="big">＋</span><span>{{ tr.newByHand }}</span>
@@ -423,11 +434,10 @@ const captureLayout = computed(() => (page.value.page === 'capture' ? db.value?.
         :db="db" :model-id="page.id" :pads="pads" :sys="sys" :busy="busy" :seen="seen" :game="game" :record="page.record"
         @save="save" @save-many="saveMany" @load-seed="loadSeedOf" @remove="(k: RecordKind, id: string) => { remove(k, id); if (k === 'model') back(); }"
         @remove-inputs="removeInputs"
-        @capture="(layoutId: string, pad: number) => go({ page: 'capture', layoutId, pad })"
+        @capture="capture"
         @pause="(on: boolean, pad: number) => (on ? nav.paused.add(pad) : nav.paused.delete(pad))"
         @live="(pad: number | null) => (nav.shown = pad)"
-        @layout-here="newLayoutHere"
-        @join-layouts="joinLayouts"
+        @replace-mappings="replaceMappings"
         @to-game="toGame"
         @merge="(into: string, inputs: Record<string, string | null>, mappingsFrom?: string) => merge((page as { id: string }).id, into, inputs, mappingsFrom)"
         @image="(blob: Blob | null, id: string) => run(() => (blob ? api.putImage(id, blob) : api.removeImage(id)), tr.saved)"
@@ -437,8 +447,8 @@ const captureLayout = computed(() => (page.value.page === 'capture' ? db.value?.
 
       <template v-else-if="db && page.page === 'capture'">
         <CapturePanel
-          v-if="capturePad && captureLayout"
-          :db="db" :layout="captureLayout" :pad="capturePad" :sys="sys" :busy="busy"
+          v-if="capturePad && captureMapping"
+          :db="db" :mapping="captureMapping" :pad="capturePad" :sys="sys" :busy="busy"
           @pause="(on: boolean) => (on ? nav.paused.add(capturePad!.index) : nav.paused.delete(capturePad!.index))"
           @save-many="saveMany" @done="back"
         />

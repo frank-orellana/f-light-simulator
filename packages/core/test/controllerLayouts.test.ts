@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { validateDb, type BrowserMapping, type ChannelFact, type ControllerDb } from '../src/controllers/db.ts';
+import { asAnyBrowser, mapInto, withoutRepeats } from '../src/controllers/edit.ts';
 import {
   anyBrowserMapping, canInherit, cellOf, coversWhen, isAnyBrowser, layoutProblems, layoutTable, mappingNamed, mappingsOf, resolvedChannels,
   sameAsAnyBrowser, sameBrowsers,
@@ -162,4 +163,40 @@ test('the Quest remotes are found by their name, for WebXR alone', () => {
   assert.equal(m.when.platform, 'webxr');
   assert.ok(isAnyBrowser(m.when));
   assert.equal(mappingNamed(SEED_DB, 'xr:nothing:left'), undefined);
+});
+
+const reads = (db: ControllerDb, m: BrowserMapping) => resolvedChannels(db, m).map((c) => `${c.input.slice(4)}${c.hat ?? ''}${c.channel}`).sort().join(' ');
+const withMapping = (db: ControllerDb, m: BrowserMapping) => ({ ...db, mappings: db.mappings.map((x) => (x.id === m.id ? m : x)) });
+
+test('mapInto: one input put on a channel here, no longer absent, with a hat\'s other way from the default', () => {
+  const db = small([]);
+  const absent = { ...ff(db), absent: ['pad/b', 'pad/c'] };
+  const next = mapInto(withMapping(db, absent), absent, ch('b', 7));
+  assert.deepEqual([next.channels.map((c) => [c.input, c.channel]), next.absent], [[['pad/b', 7]], ['pad/c']]);
+  assert.equal('absent' in JSON.parse(JSON.stringify(mapInto(db, { ...absent, absent: ['pad/b'] }, ch('b', 7)))), false);
+  const any = anyBrowserMapping(db, 'pad/usb')!;
+  const hat = withMapping(db, { ...any, channels: [ch('a', 9, { hat: 'x' }), ch('a', 9, { hat: 'y' })] });
+  assert.equal(reads(hat, mapInto(hat, ff(hat), ch('a', 4, { hat: 'x' }))), 'ax4 ay9');
+});
+
+test('withoutRepeats: drops what the default says already, and reads the same', () => {
+  const db = small([ch('a', 0), ch('b', 5)]);
+  const next = withoutRepeats(db, ff(db));
+  assert.deepEqual(next.channels.map((c) => c.input), ['pad/b']);
+  assert.equal(reads(withMapping(db, next), next), reads(db, ff(db)));
+});
+
+test('asAnyBrowser: a mapping becomes the default, and the others read as they did', () => {
+  const db = small([ch('a', 4), ch('b', 5)]);
+  db.mappings.push({ id: 'pad/usb/safari', layoutId: 'pad/usb', when: { browser: 'webkit' }, channels: [ch('b', 6)], ...meta });
+  const { put, remove } = asAnyBrowser(db, ff(db));
+  assert.deepEqual(remove, ['pad/usb/any']);
+  const now: ControllerDb = { ...db, mappings: [...db.mappings.filter((m) => !put.some((p) => p.id === m.id) && !remove.includes(m.id)), ...put] };
+  assert.equal(anyBrowserMapping(now, 'pad/usb')!.id, 'pad/usb/firefox');
+  assert.equal(reads(now, ff(now)), 'a4 b5 c2');
+  const safari = (d: ControllerDb) => d.mappings.find((m) => m.id === 'pad/usb/safari')!;
+  assert.equal(reads(now, safari(now)), reads(db, safari(db)));
+  assert.deepEqual(safari(now).channels.map((c) => c.input), ['pad/b', 'pad/a'], 'c is still the default');
+  assert.deepEqual(layoutProblems(now), []);
+  assert.deepEqual(asAnyBrowser(now, ff(now)), { put: [], remove: [] });
 });

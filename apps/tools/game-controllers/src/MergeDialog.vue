@@ -2,14 +2,14 @@
 // Two entries for one controller made into one (core controllers/merge.ts): pick the one to
 // keep, check which input is which, and everything of this one moves there.
 import { computed, reactive, ref, watch } from 'vue';
-import type { ControllerDb } from '@f-light/core/controllers/db';
-import { inputsOf } from '@f-light/core/controllers/match';
+import { inputsOf, type ControllerDb } from '@f-light/core/controllers/db';
+import { mappingsOf, resolvedChannels } from '@f-light/core/controllers/layouts';
 import { isXboxStyle } from '@f-light/core/controllers/gamepadParts';
 import { canBeOne, isSharedModel, likelyDuplicates, matchInputs, mergeModels } from '@f-light/core/controllers/merge';
 import { t } from './i18n';
 import Modal from './Modal.vue';
 import { ownerSource } from './records';
-import { layoutLabel } from './ui';
+import { mappingLabel } from './ui';
 
 const props = defineProps<{ db: ControllerDb; modelId: string; busy: boolean }>();
 const emit = defineEmits<{ done: [into: string, inputs: Record<string, string | null>, mappingsFrom?: string]; close: [] }>();
@@ -35,19 +35,19 @@ const takenBy = (id: string, self: string) => inputs.some((i) => i.id !== self &
 const shared = computed(() => isSharedModel(props.db, props.modelId) || (!!into.value && isSharedModel(props.db, into.value)));
 
 const chosen = () => Object.fromEntries(inputs.map((i) => [i.id, map[i.id] || null]));
-// Whether the layouts that lack a mapping get it from another: asked, with how many each would add.
+// Whether the mappings that lack a channel get it from another: asked, with how many each would add.
 const mappingsFrom = ref('');
 watch(into, () => { mappingsFrom.value = ''; });
 const sources = computed(() => {
   if (!into.value) return [];
-  const own = props.db.connections.filter((c) => c.modelId === props.modelId || c.modelId === into.value);
+  const own = props.db.layouts.filter((l) => l.modelId === props.modelId || l.modelId === into.value);
   const channels = (list: ReturnType<typeof mergeModels>) => new Map(list.flatMap((e) => ('channels' in e.value ? [[e.value.id, e.value.channels.length] as const] : [])));
   const plain = channels(mergeModels(props.db, props.modelId, into.value, chosen()));
-  const size = (id: string) => plain.get(id) ?? props.db.layouts.find((l) => l.id === id)?.channels.length ?? 0;
-  return own.flatMap((c) => props.db.layouts.filter((l) => l.connectionId === c.id).map((l) => {
-    const filled = channels(mergeModels(props.db, props.modelId, into.value, chosen(), { layout: l.id, note: ownerSource() }));
+  const size = (id: string) => plain.get(id) ?? props.db.mappings.find((m) => m.id === id)?.channels.length ?? 0;
+  return own.flatMap((l) => mappingsOf(props.db, l.id).filter((m) => resolvedChannels(props.db, m).length).map((m) => {
+    const filled = channels(mergeModels(props.db, props.modelId, into.value, chosen(), { mapping: m.id, note: ownerSource() }));
     const adds = [...filled].reduce((n, [id, count]) => n + count - size(id), 0);
-    return { id: l.id, adds, text: g.fromLayout(props.db.models.find((m) => m.id === c.modelId)?.name ?? c.modelId, layoutLabel(l, c), adds) };
+    return { id: m.id, adds, text: g.fromMapping(props.db.models.find((x) => x.id === l.modelId)?.name ?? l.modelId, mappingLabel(l, m), adds) };
   })).filter((s) => s.adds > 0);
 });
 

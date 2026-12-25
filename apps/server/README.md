@@ -35,7 +35,7 @@ The wire format and its validation live in `packages/core/src/telemetry.ts`, sha
 the web app.
 
 ## Controller database
-Known controllers, their inputs, layouts per browser and known issues
+Known controllers, their inputs, layouts, mappings per browser and known issues
 ([docs/CONTROLLER_DB.md](../../docs/CONTROLLER_DB.md)). One row per record in
 `controller_records`, checked by `packages/core/src/controllers/` before it is written.
 
@@ -46,7 +46,7 @@ Known controllers, their inputs, layouts per browser and known issues
 | `GET /v1/controllers` | dev or admin | the whole database |
 | `GET /v1/controllers/seen` | dev or admin | controllers players connected (from telemetry), by key, with install counts, saved setups and the model each matches |
 | `POST /v1/controllers/seed` | dev or admin | adds the looked-up seed; never replaces what the owner edited, tested or shipped |
-| `PUT /v1/controllers/records/:kind` | dev or admin | adds or replaces a model, input, connection, layout or issue (the id is in the body) |
+| `PUT /v1/controllers/records/:kind` | dev or admin | adds or replaces a model, input, layout, mapping or issue (the id is in the body) |
 | `DELETE /v1/controllers/records/:kind?id=` | dev or admin | removes it and what hangs on it |
 | `PUT`, `DELETE /v1/controllers/images/:model` | dev or admin | the image: webp, jpeg or png, at most 512 KB |
 

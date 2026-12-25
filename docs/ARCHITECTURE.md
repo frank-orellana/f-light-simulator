@@ -105,7 +105,7 @@ a camera pass, and the radio screen is a second one, so scene cost counts twice.
   are wired in.
 - **Controllers:** community default setups, built-in setups, rigs, suggestions and guided
   calibration for every type: see [CONTROLLERS.md](CONTROLLERS.md). Known controllers,
-  their inputs, layouts per browser and known issues: [CONTROLLER_DB.md](CONTROLLER_DB.md)
+  their inputs, layouts, mappings per browser and known issues: [CONTROLLER_DB.md](CONTROLLER_DB.md)
   (`packages/core/src/controllers/`, kept on the server, shipped as data).
 - **Aircraft catalogue:** `packages/core/src/aircraft.ts` lists aircraft by category with spec,
   flight params and box-model look; names live in the locales under `aircraft.<id>`. An entry

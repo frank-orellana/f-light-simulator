@@ -1,9 +1,9 @@
-# Controller layouts and browser mappings (design)
+# Controller layouts and browser mappings
 
-> **For agents.** The redesign of the controller database and its app that Frank asked for on
-> 2026-12-24. Core module: `packages/core/src/controllers/layouts.ts` (types and rules, tested in
-> `test/controllerLayouts.test.ts`); the one-time move of the data: `controllers/migrate.ts`. Until
-> the switch below is done, CONTROLLER_DB.md still describes what runs.
+> **For agents.** Why the controller database keeps layouts and browser mappings apart (Frank,
+> 2026-12-24), and the rules. In use since that day, in the data, the game and the app. Core module:
+> `packages/core/src/controllers/layouts.ts` (tested in `test/controllerLayouts.test.ts`); types in
+> `db.ts`; editing in `edit.ts`. The rest of the database: CONTROLLER_DB.md.
 
 ## What Frank asked for
 
@@ -12,8 +12,8 @@ what it does in the game) is the same whichever browser opens it. Its **mappings
 channel each input arrives on) differ per browser, and usually one mapping for any browser is
 enough, with a browser's own mapping only where that browser reads it differently. The **actions**
 belong to the controller, not to a mapping: changing them, or the layout itself, applies to every
-mapping, and the app has to say so. Today the input dialog edits the channel, the control and its
-actions at once, and the "Connections and layouts" view shows the same thing a second way.
+mapping, and the app has to say so. Until then the input dialog edited the channel, the control and
+its actions at once, and a "Connections and layouts" view showed the same thing a second way.
 
 His table, one per layout:
 
@@ -30,8 +30,8 @@ His table, one per layout:
 | Layout | connection | one way the controller reaches the game ("RadioMaster Pocket, USB"), with the names the device goes by in any browser. Another layout only for another way in (Bluetooth, Betaflight on a Tinyhawk) or a use that reads differently |
 | Mapping | layout | where each input arrives in some browsers, systems or platforms. The one for **any browser** is the default; the others list only their differences |
 
-In code: `ControllerLayout` replaces `Connection`, `BrowserMapping` replaces `KnownLayout`,
-`KnownInput` stays as it is (its `actions` were already the controller's own).
+In code: `ControllerLayout` replaced `Connection`, `BrowserMapping` replaced `KnownLayout`,
+`KnownInput` stayed as it was (its `actions` were already the controller's own).
 
 ## Records
 
@@ -64,7 +64,9 @@ interface LayoutDb { models; inputs; layouts; mappings; issues }
 
 ## Moving the data
 
-`migrateDb` turns today's database into the new one. Controllers, inputs with their actions, and
+seed.json and shipped.json were rewritten once. The server converts its stored records by itself, on
+the first read (`apps/server/src/d1/moveLayouts.ts`, to be deleted once the owner's has been).
+Controllers, inputs with their actions, and
 issues are unchanged; each connection becomes a layout with every name its layouts matched. The
 mappings are not copied as they are (Frank, 2026-12-24: most of that data is broken; what he tried
 in Chrome with the Xbox, the RadioMaster and the HOTAS is what to keep):
@@ -77,8 +79,8 @@ in Chrome with the Xbox, the RadioMaster and the HOTAS is what to keep):
 - Where nothing was tried (the seed), mappings stay for the browsers they name.
 
 So the Pocket over USB, the HOTAS and the Xbox pad each have one mapping, and the Pocket over
-Bluetooth, a layout of its own, has the default and two for Android. The tests try every name,
-count and system in shipped.json: what was known still is, and what fitted exactly flies the same,
+Bluetooth, a layout of its own, has the default and two for Android. Every name,
+count and system in shipped.json was tried before and after: what was known still is, and what fitted exactly flies the same,
 but for two: the desktop app's pitch over Bluetooth, which was the other way round from Chrome's
 and now follows it, and a guess for ExpressLRS radios with 8 axes, never tried.
 
@@ -90,19 +92,19 @@ To know when trying controllers:
 - The Pocket's pitch over Bluetooth in Chrome on Android is still the other way round from Chrome's
   on Windows, as the desktop app's was. The radio is the same, so one is likely wrong: try it again.
 
-One version of each file format (AGENTS.md): the switch rewrites seed.json, shipped.json and the
-server's records at once, moves every caller to the new types, and then deletes `Connection`,
-`KnownLayout` and `migrate.ts`. The server converts its stored records once, on the first start
-after the switch (records of kind `connection` and `layout` become `layout` and `mapping`); there
-is no reader for the old kinds after that. `layout` is a kind before and after, so it converts only
-while there are `connection` records, and all in one batch: a second run, or half of one, would turn
-new layouts into mappings. Keep a copy of the owner's database first.
+`layout` is a kind of record before and after, so the server converts only while there are `connection`
+records, and all in one batch: a second run, or half of one, would turn new layouts into mappings.
+Portable files from before are refused: there is one version of each format (AGENTS.md).
+
+Two rules follow from the new shape. The looked-up data adds no mapping for browsers a layout has one
+for already (`seedImport`). When two entries are merged, a layout joins the one of its kind, unless both
+map the same browsers and disagree: then it stays apart (`mergeModels`).
 
 ## At runtime
 
 `matchLayouts` reads layouts and mappings: a pad's key or id must be one of the layout's names,
 then each of its mappings scores as today (browser or engine, version, OS, platform, counts), and
-the best one is used with `resolvedChannels`. `mappingFromLayout` takes those channels and the
+the best one is used with `resolvedChannels`. `controlsFromMapping` takes those channels and the
 controller's inputs, as now. Only shipped mappings count in the game.
 
 ## The app
@@ -127,23 +129,13 @@ One page per controller, with one table per layout.
   you know what you are mapping. In a browser column it also offers "Use the default"
   and "Not in this browser".
 - **Live channels and the drawing** stay beside the table and light the column for this browser.
-- **Record** fills the column for this browser and system, making it when there is none; when the
-  any-browser column is empty it asks whether to record into that instead.
+- **Record** asks which mapping it is for: any browser, or this browser and system alone. Any browser
+  comes first while it is empty or was tested in this browser; else this browser's own, so what was
+  tested in another stays. The mapping is made only on saving.
 - **Gone:** the "Connections and layouts" view (each part has a place above), "New layout for this
   browser" (now "+ Add mapping", filled in for this browser), "Copy all mappings" and "Join with…"
   (the column menu's Copy from, and Drop what repeats the default).
 - **Ship** stays per controller: every layout and mapping of it goes into the game's file.
-
-## Who does what
-
-1. Cloud (this PR): the design, the types and rules in `layouts.ts`, and the move in
-   `migrate.ts`, with tests. Nothing runs them yet, so nothing changes in the game or the app.
-2. The controllers lane on Frank's PC: the switch (files rewritten, server records, `db.ts`,
-   `match.ts`, `edit.ts`, `merge.ts`, `record.ts`, `defaults.ts`, `files.ts`, `gamepadParts.ts`, the
-   game's callers (`xrRemotes.ts` and `xrBoard.ts` find the Quest's by `match.key`), the server's
-   routes and export script, and the tools' `portable.ts` and virtual controller), then the
-   app as above, tried on the real controllers. Performance comes from the code and its structure
-   first; nothing should look worse. Close any browser tabs you open after each run.
 
 ## Decided here, for Frank to overrule
 

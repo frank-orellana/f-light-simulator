@@ -2,9 +2,9 @@
 // the dev screen: put, remove (with what depends on it), import the seed, pick what shipped.
 import {
   slug, validateDb, type BrowserMapping, type ChannelFact, type ControllerDb, type ControllerLayout, type ControllerModel, type KnownInput,
-  type KnownIssue, type ValidateOptions,
+  type KnownIssue, type MappingFor, type ValidateOptions,
 } from './db.ts';
-import { coversWhen, sameBrowsers } from './layouts.ts';
+import { coversWhen, isAnyBrowser, resolvedChannels, sameAsAnyBrowser, sameBrowsers } from './layouts.ts';
 
 export const RECORD_KINDS = ['model', 'input', 'layout', 'mapping', 'issue'] as const;
 export type RecordKind = typeof RECORD_KINDS[number];
@@ -178,6 +178,44 @@ export function mapChannel(channels: readonly ChannelFact[], fact: ChannelFact):
   const replaced = [...new Set(channels.filter(loses).map((c) => c.input))];
   const kept = channels.filter((c) => !loses(c) && !(c.input === fact.input && (c.hat ?? '') === way));
   return { channels: [...kept, fact], replaced };
+}
+
+/** The mapping with one input on a channel, as its own fact; an input it called absent is there after
+ *  all. A hat's other way comes along from the default, which gives an input whole or not at all. */
+export function mapInto(db: Pick<ControllerDb, 'mappings'>, mapping: BrowserMapping, fact: ChannelFact): BrowserMapping {
+  const ofInput = (channels: readonly ChannelFact[]) => channels.filter((c) => c.input === fact.input);
+  const own = ofInput(mapping.channels);
+  const others = own.length || !fact.hat ? [] : ofInput(resolvedChannels(db, mapping)).filter((c) => c.hat && c.hat !== fact.hat);
+  const absent = mapping.absent?.filter((id) => id !== fact.input);
+  return { ...mapping, channels: mapChannel([...mapping.channels, ...others], fact).channels, absent: absent?.length ? absent : undefined };
+}
+
+/** The mapping without the facts that only say again what the mapping for any browser says. */
+export const withoutRepeats = (db: Pick<ControllerDb, 'mappings'>, mapping: BrowserMapping): BrowserMapping =>
+  ({ ...mapping, channels: mapping.channels.filter((c) => !sameAsAnyBrowser(db, mapping, c.input)) });
+
+/**
+ * What to write, in order, and then remove, for a mapping to become its layout's one for any browser.
+ * It keeps all it reads. The layout's other mappings read as they did: what they took from the default
+ * until now becomes their own where the new one says something else.
+ */
+export function asAnyBrowser(db: Pick<ControllerDb, 'mappings'>, mapping: BrowserMapping): { put: BrowserMapping[]; remove: string[] } {
+  if (isAnyBrowser(mapping.when)) return { put: [], remove: [] };
+  const { standard, axes, buttons, platform } = mapping.when;
+  // WebXR reads its remotes its own way; the other platforms show what a web page does.
+  const when: MappingFor = { ...(platform === 'webxr' && { platform }), ...(standard !== undefined && { standard }), ...(axes !== undefined && { axes }), ...(buttons !== undefined && { buttons }) };
+  const next: BrowserMapping = { ...mapping, when, channels: resolvedChannels(db, mapping), absent: undefined };
+  const was = db.mappings.filter((m) => m.layoutId === mapping.layoutId && m.id !== mapping.id);
+  const gone = was.filter((m) => sameBrowsers(m.when, when));
+  const now = { mappings: [...was.filter((m) => !gone.includes(m)), next] };
+  const put = was.filter((m) => !gone.includes(m)).flatMap((m): BrowserMapping[] => {
+    const own = new Set(m.channels.map((c) => c.input));
+    const reads = resolvedChannels(db, m);
+    const whole = { ...m, channels: reads };
+    const kept = reads.filter((c) => own.has(c.input) || !sameAsAnyBrowser(now, whole, c.input));
+    return kept.length > m.channels.length ? [{ ...m, channels: kept }] : [];
+  });
+  return { put: [...put, next], remove: gone.map((m) => m.id) };
 }
 
 /** first, with the models of second that it does not have (their inputs, layouts, mappings

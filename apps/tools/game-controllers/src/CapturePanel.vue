@@ -4,10 +4,10 @@
 // default action. Saving marks that input, its action and its channel as tested by the owner
 // in this browser. The controller being captured does not move the page's focus meanwhile.
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
-import { INPUT_KINDS, slug, type ChannelFact, type ControllerDb, type KnownInput, type KnownLayout } from '@f-light/core/controllers/db';
+import { INPUT_KINDS, inputsOf, slug, type BrowserMapping, type ChannelFact, type ControllerDb, type KnownInput } from '@f-light/core/controllers/db';
 import { ChannelWatch, type KindGuess } from '@f-light/core/controllers/capture';
 import type { AnyRecord, RecordKind } from '@f-light/core/controllers/edit';
-import { inputsOf } from '@f-light/core/controllers/match';
+import { modelOfMapping, resolvedChannels } from '@f-light/core/controllers/layouts';
 import type { SystemInfo } from '@f-light/core/controllers/system';
 import { AUX_NAMES, CONTROL_NAMES } from '@f-light/core/input';
 import { t } from './i18n';
@@ -15,11 +15,11 @@ import type { LivePad } from './livePads';
 import StatusPill from './StatusPill.vue';
 import Live from '@web/ui/Live.vue';
 import { usePadValues } from './padValues';
-import { ownerSource, testedHere } from './records';
-import { actionGroupName, actionName, actionOptions, actionText, actionValue, meter, pickedAction } from './ui';
+import { ownerSource, testedByMe, withFacts } from './records';
+import { actionGroupName, actionOptions, actionText, actionValue, channelName as nameOf, mappingLabel, meter, pickedAction } from './ui';
 import { gamepadParts } from '@f-light/core/controllers/gamepadParts';
 
-const props = defineProps<{ db: ControllerDb; layout: KnownLayout; pad: LivePad; sys: SystemInfo; busy: boolean }>();
+const props = defineProps<{ db: ControllerDb; mapping: BrowserMapping; pad: LivePad; sys: SystemInfo; busy: boolean }>();
 const values = usePadValues();
 const emit = defineEmits<{ pause: [on: boolean]; saveMany: [list: [RecordKind, AnyRecord][]]; done: [] }>();
 const tr = t.controllerDb;
@@ -30,11 +30,13 @@ const SETTLE_MS = 1200;
 const REST_MS = 3000;
 let restSince = 0;
 
-const connection = computed(() => props.db.connections.find((c) => c.id === props.layout.connectionId));
-const model = computed(() => props.db.models.find((m) => m.id === connection.value?.modelId));
+const layout = computed(() => props.db.layouts.find((l) => l.id === props.mapping.layoutId));
+const model = computed(() => modelOfMapping(props.db, props.mapping));
+/** What it reads now, with what comes from the mapping for any browser. */
+const reads = computed(() => resolvedChannels(props.db, props.mapping));
 const inputs = computed(() => (model.value ? inputsOf(props.db, model.value.id) : []));
-const channelName = (c: number) => (c >= props.pad.axes ? t.inputNames.button(c - props.pad.axes + 1) : t.inputNames.axis(c + 1));
-const mapped = (c: number) => props.layout.channels.filter((x) => x.channel === c);
+const channelName = (c: number) => nameOf(c, props.pad.axes);
+const mapped = (c: number) => reads.value.filter((x) => x.channel === c);
 const inputLabel = (id: string) => inputs.value.find((i) => i.id === id)?.label ?? id;
 
 // Who tested, as the owner names himself; kept in this browser.
@@ -117,7 +119,7 @@ function save() {
   const f = found.value;
   const m = model.value;
   if (!f || !m) return;
-  const tested = { ...testedHere(props.sys), ...(by.value.trim() && { by: by.value.trim().slice(0, 200) }) };
+  const tested = testedByMe(props.sys);
   const source = ownerSource(`captured: ${channelName(f.channel)}`);
   const existing = inputs.value.find((i) => i.id === form.input);
   const label = (form.label.trim() || existing?.label || channelName(f.channel)).slice(0, 200);
@@ -143,12 +145,7 @@ function save() {
     input: id, channel: f.channel, ...(hat && { hat }), ...(form.invert && { sign: -1 as const }), rest: Math.round(f.guess.rest * 1000) / 1000,
     status: 'tested', tested, sources: [source],
   };
-  const channels = props.layout.channels.filter((c) => c.channel !== f.channel && !(c.input === id && c.hat === hat));
-  const layout: KnownLayout = {
-    ...props.layout, channels: [...channels, channel],
-    ...(props.layout.status !== 'shipped' && { status: 'tested', tested }),
-  };
-  emit('saveMany', [['input', input], ['layout', layout]]);
+  emit('saveMany', [['input', input], ['mapping', withFacts(props.db, props.mapping, [channel])]]);
   captured.value = [`${channelName(f.channel)} → ${label}${chosen ? ` (${actionText(form, chosen)})` : ''}`, ...captured.value];
   found.value = null;
   phase.value = 'rest';
@@ -167,7 +164,7 @@ const kindHint = computed(() => found.value && tr.looksLike(tr.kinds[found.value
   <div class="capture">
     <header class="page-head">
       <div>
-        <h1>{{ tr.captureTitle(model?.name ?? '?', connection ? tr.connectionKinds[connection.kind] : '?') }}</h1>
+        <h1>{{ tr.captureTitle(model?.name ?? '?', layout ? mappingLabel(layout, mapping) : '?') }}</h1>
         <p class="lede">{{ tr.captureHelp }}</p>
       </div>
       <div class="row">
@@ -243,10 +240,10 @@ const kindHint = computed(() => found.value && tr.looksLike(tr.kinds[found.value
           <div class="panel-body"><ul class="channel-list"><li v-for="(c, i) in captured" :key="i">✓ {{ c }}</li></ul></div>
         </section>
         <details class="panel">
-          <summary class="panel-head"><h3>{{ tr.layoutChannels(layout.channels.length) }}</h3></summary>
+          <summary class="panel-head"><h3>{{ tr.mappingChannels(reads.length) }}</h3></summary>
           <div class="panel-body">
             <ul class="channel-list">
-              <li v-for="c in [...layout.channels].sort((a, b) => a.channel - b.channel)" :key="`${c.channel}-${c.input}-${c.hat}`">
+              <li v-for="c in [...reads].sort((a, b) => a.channel - b.channel)" :key="`${c.channel}-${c.input}-${c.hat}`">
                 <code>{{ channelName(c.channel) }}</code> → {{ inputLabel(c.input) }} <StatusPill :status="c.status" :sources="c.sources" />
               </li>
             </ul>
