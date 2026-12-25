@@ -254,6 +254,9 @@ for the LLC's account and domain: the address is built into each version of the 
 - `place/r2Store.ts`: R2 over its S3 API, signed by `aws4fetch`. A busy store (429, 5xx) or a lost
   connection is tried again. The index is replaced with `If-Match`, so two releases cannot overwrite
   each other. A missing bucket is an error, not an empty store.
+- `.bin` files are kept in Brotli (`Content-Encoding: br`): browsers unpack them, and Cloudflare does for whoever cannot.
+  `get` gives them unpacked, so checksums are of the file itself. Cloudflare may keep a file a year: to change how one is
+  sent, give it a new address (a new tile set or version); written over, players still get the old one.
 - The key is in `~/.f-light/r2.json` (`F_LIGHT_R2` names another file), outside Git and shared by every
   copy of the repo. Never print it or ask for it in a chat. It is read on every use.
 - Online stores can be changed only from the computer Geodata runs on: it answers the whole local network.
