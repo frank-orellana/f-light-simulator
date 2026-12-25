@@ -10,7 +10,7 @@ import { treeGrid } from './trees.ts';
 
 export interface Air { density: number; wind: Vec3 }
 
-/** A point inside something solid: how deep, the shortest way out, and what it is made of. */
+/** A point inside something solid: how deep, the shortest way out, and what it is made of (only depth and normal are told of a point outside). */
 export interface Touch {
   /** Metres inside, along the normal; 0 or less: not touching. */
   depth: number;
@@ -373,6 +373,11 @@ export function fieldWorld(map: FieldMap, trees: readonly Tree[] = map.trees, so
       if (inTree(p, out)) { out.waterDepth = 0; return out; }
       const x = p[0], z = p[2];
       const h = height(x, z);
+      if (h < p[1]) { // clear of it: what it is made of matters only to what touches it
+        out.depth = h - p[1];
+        setVec(out.normal, 0, 1, 0);
+        return out;
+      }
       const paved = map.world?.surfaceAt(x, z);
       const inGridWater = !paved && !!map.water && waterAt(map.water, x, z);
       const inSea = !paved && !inGridWater && worldSea(map, x, z, h);

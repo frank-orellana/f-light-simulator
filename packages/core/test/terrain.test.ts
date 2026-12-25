@@ -78,8 +78,8 @@ test("beyond a real place's terrain, the world's tiles shown are the ground; the
   assert.ok(Math.abs(heightAt(on, x, z) - (75 - 3)) < 1e-3, 'above the map origin');
   assert.ok(Math.abs(heightAt(on, 10, 10) - slope(10, 10)) < 1e-4, 'the terrain where it is');
   const world = fieldWorld(on), out = touch();
-  assert.equal(world.touchAt([x, 80, z], out).surface, 'grass');
-  assert.equal(world.touchAt([r.x0 + 1, 0, z], out).surface, 'water');
+  assert.equal(world.touchAt([x, 71.9, z], out).surface, 'grass');
+  assert.equal(world.touchAt([r.x0 + 1, -3.1, z], out).surface, 'water');
   on.world!.hide(tile);
   assert.equal(heightAt(on, x, z), terrainHeight(on.terrain!, x, z));
 });
