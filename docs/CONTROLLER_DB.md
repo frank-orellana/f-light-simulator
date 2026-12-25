@@ -222,8 +222,9 @@ game's strings (`apps/web/src/i18n`) and VR board by path (`@web`). Players neve
   so its action says which (`InputAction.way`; "Look left", "Look right"), with ⇄ to turn it round.
   Left out, the button's place says it (`actionWay`: d-pad left is left). `controlsFromMapping` joins
   the two buttons into one control.
-- **Drawing:** VR remotes and Xbox-style pads have a drawing of their own, from Frank's
-  references (`remoteSvg.ts` in the app; core `gamepadSvg.ts`, also in the game's controller setup), with each part's actions beside it.
+- **Drawing:** VR remotes, Xbox-style pads and the T.Flight HOTAS One have a drawing of their own,
+  from Frank's references (`remoteSvg.ts` in the app; core `gamepadSvg.ts` and `hotasSvg.ts`, also in
+  the game's controller setup and ? card), with each part's actions beside it.
 - **Back:** each screen is a browser history entry, so the Back button, the browser's back
   button, Esc and B on a gamepad all go back. Every button has a tooltip.
 - **Add an input not listed (capture):** in More, and at the end of a recording. Move one
