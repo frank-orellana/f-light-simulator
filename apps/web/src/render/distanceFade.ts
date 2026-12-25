@@ -12,18 +12,25 @@
 import { MaterialPluginBase } from '@babylonjs/core/Materials/materialPluginBase';
 import type { Material } from '@babylonjs/core/Materials/material';
 import type { UniformBuffer } from '@babylonjs/core/Materials/uniformBuffer';
+import type { Scene } from '@babylonjs/core/scene';
+import { defineSoft, softEdges } from './softEdges';
 
 class DistanceFade extends MaterialPluginBase {
   private readonly range: [number, number, number, number];
+  private readonly soft: boolean;
 
-  constructor(material: Material, range: [number, number, number, number]) {
-    super(material, 'DistanceFade', 210, { DISTANCE_FADE: false });
+  constructor(material: Material, range: [number, number, number, number], soft: boolean) {
+    super(material, 'DistanceFade', 210, { DISTANCE_FADE: false, FADE_SOFT: false });
     this.range = range;
+    this.soft = soft;
     this._enable(true);
   }
 
   override getClassName() { return 'DistanceFade'; }
-  override prepareDefines(defines: Record<string, unknown>) { defines.DISTANCE_FADE = true; }
+  override prepareDefines(defines: Record<string, unknown>, scene: Scene) {
+    defines.DISTANCE_FADE = true;
+    if (this.soft) defineSoft(defines, 'FADE_SOFT', softEdges(scene));
+  }
   override getUniforms() {
     return {
       ubo: [{ name: 'fadeRange', size: 4, type: 'vec4' }],
@@ -54,6 +61,10 @@ uniform vec4 fadeRange;
     }
     return {
       // Positions and the eye are both relative to the floating origin: their distance is true.
+      CUSTOM_FRAGMENT_DEFINITIONS: `
+#ifdef FADE_SOFT
+float fadeSoft = 1.0;
+#endif`,
       CUSTOM_FRAGMENT_MAIN_BEGIN: `
 #ifdef DISTANCE_FADE
   {
@@ -67,7 +78,12 @@ uniform vec4 fadeRange;
       vec2 b0 = mod(cell, 2.0), b1 = mod(floor(cell / 2.0), 2.0), b2 = floor(cell / 4.0);
       float bayer = (16.0 * (2.0 * mod(b0.x + b0.y, 2.0) + b0.y) + 4.0 * (2.0 * mod(b1.x + b1.y, 2.0) + b1.y)
         + 2.0 * mod(b2.x + b2.y, 2.0) + b2.y) / 64.0 + 1.0 / 128.0;
+#ifdef FADE_SOFT
+      fadeSoft = clamp(1.0 - gone + (bayer - 0.5) * 0.25, 0.0, 1.0); // a little of the dots, between the few steps of coverage
+      if (shown < bayer || fadeSoft <= 0.0) discard;
+#else
       if (shown < bayer || gone >= bayer) discard;
+#endif
     }
   }
 #endif`,
@@ -78,8 +94,9 @@ uniform vec4 fadeRange;
 /**
  * Fades the material out between from and to metres from the camera, and in between inFrom
  * and inTo (by default it is there from the start). For trees (vegetation.ts): instances of a
- * mesh 1 m tall standing at its origin.
+ * mesh 1 m tall standing at its origin. soft: where edges are (softEdges.ts), it fades out by
+ * coverage: only for the last level, and a shader that writes fadeSoft in its alpha.
  */
-export function fadeWithDistance(material: Material, from: number, to: number, inFrom = -2, inTo = -1) {
-  new DistanceFade(material, [inFrom, inTo, from, to]);
+export function fadeWithDistance(material: Material, from: number, to: number, inFrom = -2, inTo = -1, soft = false) {
+  new DistanceFade(material, [inFrom, inTo, from, to], soft);
 }

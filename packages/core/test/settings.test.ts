@@ -15,7 +15,7 @@ test('profiles saved before graphics and OSD settings get the defaults', () => {
 test('valid settings are kept', () => {
   const graphics = {
     renderScale: 0.5, antialias: false, fpsLimit: 30, fov: { ground: 0, cockpit: -5, chase: 10 },
-    radioVideo: 'high', scenery: 'low', shadows: 'all', season: 'autumn', goggles: 'stereo', autoPreset: false,
+    radioVideo: 'high', scenery: 'low', shadows: 'all', steadyTrees: 'always', season: 'autumn', goggles: 'stereo', autoPreset: false,
   };
   const osd = {
     units: 'knots',

@@ -37,6 +37,13 @@ export const SCENERY_DETAILS: SceneryDetail[] = ['low', 'medium', 'high', 'ultra
 export type ShadowDetail = 'off' | 'aircraft' | 'all';
 export const SHADOW_DETAILS: ShadowDetail[] = ['off', 'aircraft', 'all'];
 
+/**
+ * Where distant trees are kept from flickering as the view turns, at some cost in fps; see
+ * render/softEdges.ts. On a flat screen only with anti-aliasing on.
+ */
+export type SteadyTrees = 'off' | 'vr' | 'always';
+export const STEADY_TREES: SteadyTrees[] = ['off', 'vr', 'always'];
+
 /** The trees' colours. */
 export type Season = 'summer' | 'autumn';
 export const SEASONS: Season[] = ['summer', 'autumn'];
@@ -58,6 +65,7 @@ export interface GraphicsSettings {
   radioVideo: VideoQuality;
   scenery: SceneryDetail;
   shadows: ShadowDetail;
+  steadyTrees: SteadyTrees;
   season: Season;
   goggles: GogglesView;
   /**
@@ -70,8 +78,8 @@ export interface GraphicsSettings {
 /**
  * Graphics presets: the settings that trade looks for speed. The frame-rate limit (battery)
  * and the field of view (taste) are the player's and are left alone. More settings join
- * the presets as the graphics grow (texture quality). The season is taste too, and the
- * goggles the player's hardware.
+ * the presets as the graphics grow (texture quality). The season is taste too, the goggles
+ * the player's hardware, and steady trees are for whom the flicker bothers.
  * Ultra is for strong graphics cards, and only ever the player's choice: no device starts on it.
  */
 export const GRAPHICS_PRESETS = ['low', 'medium', 'high', 'ultra'] as const;
@@ -197,7 +205,7 @@ export interface OsdSettings {
 
 /** Medium until the web app guesses better for the device; see platform/device.ts. */
 export const defaultGraphics = (): GraphicsSettings => ({
-  ...PRESETS.medium, season: 'autumn', goggles: 'off', fpsLimit: 0, fov: { ground: 0, cockpit: 0, chase: 0 }, autoPreset: true,
+  ...PRESETS.medium, steadyTrees: 'vr', season: 'autumn', goggles: 'off', fpsLimit: 0, fov: { ground: 0, cockpit: 0, chase: 0 }, autoPreset: true,
 });
 
 let frameRateByDefault = false;
@@ -253,6 +261,7 @@ export function normalizeGraphics(saved: unknown): GraphicsSettings {
     radioVideo,
     scenery,
     shadows,
+    steadyTrees: oneOf(s.steadyTrees, STEADY_TREES, d.steadyTrees),
     season: oneOf(s.season, SEASONS, d.season),
     goggles: oneOf(s.goggles, GOGGLES_VIEWS, d.goggles),
     // Settings saved before presets existed were the player's own: leave them alone.

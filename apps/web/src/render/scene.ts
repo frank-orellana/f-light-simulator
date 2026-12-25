@@ -33,6 +33,7 @@ import { COCKPIT_LAYER, EXTERIOR_LAYER, PILOT, createCameraRig, fieldOfView } fr
 import type { View } from './views';
 import { createBoundary } from './boundary';
 import { buildField, inFront, type Field } from './field';
+import { setSteadyTrees } from './softEdges';
 import { createSun } from './sun';
 import { createBuildQueue } from './buildQueue';
 import { createWorldTerrain } from './worldTerrain';
@@ -707,6 +708,7 @@ export function startRenderer(
     const level = 1 / pixelRatio(graphics.renderScale, undefined, long);
     if (engine.getHardwareScalingLevel() !== level) engine.setHardwareScalingLevel(level);
 
+    setSteadyTrees(scene, graphics.steadyTrees);
     if (fieldMap && graphics.scenery !== scenery) setMap(fieldMap);
     if (graphics.scenery !== trainingQuality) {
       trainingQuality = graphics.scenery;

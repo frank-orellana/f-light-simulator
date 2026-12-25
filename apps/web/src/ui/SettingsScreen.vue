@@ -14,7 +14,7 @@ import {
 } from '@f-light/core/profile';
 import {
   groundZoom, FLIGHT_DATA_FIELDS, FOV_RANGE, FOV_VIEWS, FPS_LIMITS, GRAPHICS_PRESETS, OSD_ITEMS, PLACED_OSD_ITEMS, RENDER_SCALES, SCENERY_DETAILS,
-  GOGGLES_VIEWS, SEASONS, SHADOW_DETAILS, UNITS, VIDEO_QUALITIES, osdOpacity, presetOf, withPreset, type FlightDataField, type FovView,
+  GOGGLES_VIEWS, SEASONS, SHADOW_DETAILS, STEADY_TREES, UNITS, VIDEO_QUALITIES, osdOpacity, presetOf, withPreset, type FlightDataField, type FovView,
   type GraphicsSettings, type OsdItem, type OsdSettings, type PlacedOsdItem, type RenderScale,
 } from '@f-light/core/settings';
 import { languages, signedDegrees, t } from '../i18n';
@@ -430,6 +430,12 @@ async function importFile(e: Event) {
               <div class="rl"><b>{{ t.graphics.shadows }}</b><span class="hp">{{ t.graphics.shadowsNote }}</span></div>
               <div class="seg ctl wide" role="group" :aria-label="t.graphics.shadows">
                 <button v-for="v in SHADOW_DETAILS" :key="v" :aria-pressed="profile.graphics.shadows === v" @click="setGraphics({ shadows: v })">{{ t.graphics.shadowLevels[v] }}</button>
+              </div>
+            </div>
+            <div class="row">
+              <div class="rl"><b>{{ t.graphics.steadyTrees }}</b><span class="hp">{{ t.graphics.steadyTreesNote }}</span></div>
+              <div class="seg ctl wide" role="group" :aria-label="t.graphics.steadyTrees">
+                <button v-for="v in STEADY_TREES" :key="v" :aria-pressed="profile.graphics.steadyTrees === v" @click="setGraphics({ steadyTrees: v })">{{ t.graphics.steadyTreesWhen[v] }}</button>
               </div>
             </div>
             <div class="row">

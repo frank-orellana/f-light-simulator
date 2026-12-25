@@ -43,6 +43,7 @@ import { placeFetch } from '../platform/placeFiles';
 import { TREE_KINDS, treeLook, treeRandom, treeShape, type TreeKind, type TreeSpecies } from '@f-light/core/trees';
 import type { Season, SceneryDetail } from '@f-light/core/settings';
 import { fadeWithDistance } from './distanceFade';
+import { coverByAlpha, defineSoft, softEdges } from './softEdges';
 import { treeFolder } from '../dev/treeSet';
 import { closeUp, tiled, type CloseUp } from './tiles';
 
@@ -413,6 +414,11 @@ const mergedVertex = /* glsl */ `
 
 const fragmentDefinitions = /* glsl */ `
 #ifdef TREE_LOOK
+#ifdef TREE_SOFT
+#define TREE_CUT(a, cut) float edge = clamp((a - cut) / max(fwidth(a), 0.0001) + 0.5, 0.0, 1.0); if (edge <= 0.0) discard;
+#else
+#define TREE_CUT(a, cut) if (a < cut) discard;
+#endif
 varying vec4 vTint;
 #ifdef TREE_PLANES
 varying float vTreeShown;
@@ -451,14 +457,14 @@ const fragmentLeaves = /* glsl */ `
     vec4 seen0 = texture2D(impostorAlbedo, vImpostorUV), seen1 = texture2D(impostorAlbedo, vImpostorUV1), seen2 = texture2D(impostorAlbedo, vImpostorUV2);
     vec3 weights = vImpostorWeights * vec3(seen0.a, seen1.a, seen2.a);
     float cover = weights.x + weights.y + weights.z;
-    if (cover < 0.5) discard;
-    weights /= cover;
+    TREE_CUT(cover, 0.5)
+    weights /= max(cover, 0.01);
     vec4 seen = vec4(seen0.rgb * weights.x + seen1.rgb * weights.y + seen2.rgb * weights.z, cover);
     vec3 far = texture2D(impostorNormal, vImpostorUV).rgb * weights.x + texture2D(impostorNormal, vImpostorUV1).rgb * weights.y
       + texture2D(impostorNormal, vImpostorUV2).rgb * weights.z;
 #else
     vec4 seen = texture2D(impostorAlbedo, vImpostorUV);
-    if (seen.a < 0.5) discard;
+    TREE_CUT(seen.a, 0.5)
     vec3 far = texture2D(impostorNormal, vImpostorUV).rgb; // the normal in the view, and which parts are leaves
 #endif
     vec2 across = far.rg * 2.0 - 1.0;
@@ -466,7 +472,7 @@ const fragmentLeaves = /* glsl */ `
     vec3 leaf = seen.rgb * mix(vec3(1.0), vTint.rgb, step(0.5, far.b));
 #else
     vec4 seen = texture2D(diffuseSampler, vDiffuseUV);
-    if (seen.a < alphaCutOff) discard;
+    TREE_CUT(seen.a, alphaCutOff)
 #ifdef TREE_PLANES
     if (vTreeShown < 1.0 && vTreeShown < fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))) discard;
 #endif
@@ -488,7 +494,14 @@ const fragmentLeaves = /* glsl */ `
     into *= into;
     light += treeSunColour * (treeSun.w * (0.3 + 0.7 * into * into) * (0.35 + 0.65 * (1.0 - max(facing, 0.0))));
 #endif
+#ifdef TREE_SOFT
+#ifdef FADE_SOFT
+    edge *= fadeSoft;
+#endif
+    gl_FragColor = vec4(leaf * light, edge);
+#else
     gl_FragColor = vec4(leaf * light, 1.0);
+#endif
     return;
   }
 #endif
@@ -510,11 +523,12 @@ class TreeLook extends MaterialPluginBase {
   constructor(material: Material, trees: Pick<Trees, 'info' | 'impostor' | 'impostorNormal'>, look: Look) {
     super(material, 'TreeLook', 220, {
       TREE_LOOK: false, TREE_LEAVES: false, TREE_COVER: false, TREE_IMPOSTOR: false, TREE_FACING: false, TREE_THROUGH: false, TREE_PLANES: false,
-      TREE_MERGED: false, TREE_SIDES: 0, TREE_COLS: 0, TREE_HALF: 0, TREE_SWAY: false, TREE_BLEND: false,
+      TREE_MERGED: false, TREE_SIDES: 0, TREE_COLS: 0, TREE_HALF: 0, TREE_SWAY: false, TREE_BLEND: false, TREE_SOFT: false,
     });
     this.trees = trees;
     this.look = look;
     this._enable(true);
+    if (look.leaves !== 'none') coverByAlpha(material);
     if (look.facing || look.merged || look.leaves === 'impostor') placing.add(material);
   }
 
@@ -525,8 +539,9 @@ class TreeLook extends MaterialPluginBase {
   /** treeBillboards' length: per kind, its views and two more (merged). */
   private get billboardsSize() { return KINDS.length * (this.trees.info.sides + 2); }
   override getClassName() { return 'TreeLook'; }
-  override prepareDefines(defines: Record<string, unknown>) {
+  override prepareDefines(defines: Record<string, unknown>, scene: Scene) {
     defines.TREE_LOOK = true;
+    if (this.look.leaves !== 'none') defineSoft(defines, 'TREE_SOFT', softEdges(scene));
     defines.TREE_LEAVES = this.look.leaves !== 'none';
     defines.SPECULARTERM = false; // bark does not shine
     defines.TREE_COVER = this.look.leaves === 'cover';
@@ -781,7 +796,7 @@ export function createWorldImpostorTemplate(scene: Scene, impostors: TreeImposto
   material.specularColor = Color3.Black();
   material.backFaceCulling = false;
   new TreeLook(material, impostors, { leaves: 'impostor', blend });
-  fadeWithDistance(material, reach * (1 - BAND), reach);
+  fadeWithDistance(material, reach * (1 - BAND), reach, -2, -1, true);
   quad.material = material;
   quad.setEnabled(false);
   return { quad, material };
@@ -918,7 +933,7 @@ export function planter(scene: Scene, trees: Trees, scenery: SceneryDetail, reac
   const materials = (list: Mesh[][]) => [...new Set(list.flat().map((m) => m.material!))];
   if (end0) for (const m of materials(nearMeshes)) fadeWithDistance(m, end0 * (1 - BAND), end0);
   fadeWithDistance(meshes.merged.material!, end1 * (1 - BAND), end1, ...end0 ? [end0 * (1 - BAND), end0] : []);
-  fadeWithDistance(meshes.impostor.material!, reach * (1 - BAND), reach, end1 * (1 - BAND), end1);
+  fadeWithDistance(meshes.impostor.material!, reach * (1 - BAND), reach, end1 * (1 - BAND), end1, true);
   // Per level, per kind: the meshes of its trees.
   const close = end0 ? closeUp(meshes.trunks.map((t, k) => [t, meshes.clusters[k], ...core ? [meshes.cores[k]] : []]), end0, SIDES[0], 'tint') : undefined;
   const levels: { sources: Mesh[][]; end: number; side: number }[] = [

@@ -1,7 +1,7 @@
 // The profile a benchmark runs with (dev/bench.ts): the defaults with the preset and aircraft
 // in the URL, whatever this browser has saved, and nothing is saved over it.
 import { defaultProfile, type ProfileStore } from '@f-light/core/profile';
-import { GRAPHICS_PRESETS, SEASONS, withPreset, type GraphicsPreset, type Season } from '@f-light/core/settings';
+import { GRAPHICS_PRESETS, SEASONS, STEADY_TREES, withPreset, type GraphicsPreset, type Season, type SteadyTrees } from '@f-light/core/settings';
 
 const params = new URLSearchParams(location.search);
 if (params.has('bench')) performance.setResourceTimingBufferSize(3000); // the browser keeps 250 (bench.ts, loadingDetails)
@@ -11,10 +11,10 @@ export const benchAircraft = params.get('aircraft') ?? 'tourer';
 
 export const benchStore: ProfileStore = {
   async load() {
-    const profile = defaultProfile(), season = params.get('season') as Season;
+    const profile = defaultProfile(), season = params.get('season') as Season, steadyTrees = params.get('steady') as SteadyTrees;
     return {
       ...profile, updatedAt: 1, telemetry: false, showWelcome: false, soundVolume: 0,
-      graphics: { ...withPreset(profile.graphics, benchPreset, false), ...(SEASONS.includes(season) && { season }) },
+      graphics: { ...withPreset(profile.graphics, benchPreset, false), ...(SEASONS.includes(season) && { season }), ...(STEADY_TREES.includes(steadyTrees) && { steadyTrees }) },
       flight: { ...profile.flight, aircraft: benchAircraft, map: params.get('map') ?? 'marshfield' },
     };
   },
