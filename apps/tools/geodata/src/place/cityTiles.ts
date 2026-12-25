@@ -53,11 +53,13 @@ export async function bakeCityTile(tile: TileKey, city: CityReader, photo?: Worl
   function add(solid: Solid, centre: GeoPoint, lot: number, look: CityPart['look'], { bridge = false, error = 2 } = {}) {
     const { points, faces, large, own } = facesOf(solid, { raised: bridge, error });
     if (!faces.length) return;
-    const spots = solid.triangles.map((t) => t.map((i) => solid.points[i])).filter((t) => upward(t) > 0.35).map((t) => t.map(([x, , z]) => {
+    /** Its triangles that face up by more than this, on the tile. */
+    const from = (up: number) => solid.triangles.map((t) => t.map((i) => solid.points[i])).filter((t) => upward(t) > up).map((t) => t.map(([x, , z]) => {
       const at = localPlace(centre, x, z);
       return inTile(at.lat, at.lon);
     }));
-    if (!bridge) for (const t of spots) fill(cover, t);
+    const spots = from(0.35);
+    if (!bridge) for (const t of from(0.01)) fill(cover, t); // an obelisk's leaning sides too
     // Of a bridge only its towers: the open map has them as buildings.
     else for (const [x, y, z] of solid.points) if (y > 50) for (const p of [-6, 0, 6]) for (const q of [-6, 0, 6]) { const at = localPlace(centre, x + p, z + q); setCover(cover, ...inTile(at.lat, at.lon)); }
     const home = tileOf(centre.lat, centre.lon, tile.z);
@@ -115,9 +117,13 @@ type Spot = readonly [number, number];
 type ColourAt = (u: number, v: number) => readonly number[] | undefined;
 /** Fine enough for a row house's roof: 0.9 m a pixel. */
 const PHOTO_ZOOM = 17;
+/** Photo tiles asked for at once. */
+const LANES = 4;
 async function photoOf(source: WorldImagerySource, tile: TileKey): Promise<ColourAt> {
   const n = 2 ** (PHOTO_ZOOM - tile.z), parts: (Buffer | undefined)[] = [], b = tileBounds(tile);
-  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) parts.push(await imageryPixels(source, PHOTO_ZOOM, tile.x * n + x, tile.y * n + y));
+  let next = 0;
+  const lane = async () => { while (next < n * n) { const i = next++; parts[i] = await imageryPixels(source, PHOTO_ZOOM, tile.x * n + i % n, tile.y * n + Math.floor(i / n)); } };
+  await Promise.all(Array.from({ length: LANES }, lane));
   return (u, v) => {
     const [px, py] = mercatorPixel(b.south + v * (b.north - b.south), b.west + u * (b.east - b.west), PHOTO_ZOOM);
     const x = Math.floor(px) - tile.x * n * TILE, y = Math.floor(py) - tile.y * n * TILE;
