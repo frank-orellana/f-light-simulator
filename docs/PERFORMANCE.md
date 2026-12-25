@@ -806,7 +806,49 @@ is than the others (median ms, PC, CPU 4x slower, the camera moved by script, Hi
 - **The S21 heats up**: whichever version runs second is some 10 fps slower (58 -> 48), so one pair before -> after says nothing. Run a pair the other way round too.
 - **Tried and left out: streets and taxiways as batches.** With 5 to 10 tiles in sight they cost 1.3-1.5 ms on the PC (CPU 4x slower) and 0.6-0.8 batched, but on the
   kPad script went from 6.0 to 5.5 ms at one scene and from 6.6 to 7.3 at another, and no phone's frame rate moved. A batch needs many tiles in sight.
-- What is left of the flight's long frames: single ones of 100-180 ms, at the same places before and after, while a tile is built (`render/buildQueue.ts`).
+- What was left of the flight's long frames: single ones of 100-180 ms while a tile is built. See the next section.
+
+### Long frames while scenery streams in (25 December 2026)
+
+Two causes, for every streamed map:
+
+1. **A job in the build queue was as long as what it built.** On High and Ultra a tile's OpenStreetMap buildings were one job, 250-400 ms on a slow CPU.
+   Now they are built in 25 cells as on Medium, and any job may be a generator that goes on in the next frame (`render/buildQueue.ts`):
+   city models, buildings, trees, ground, decoding a city's tiles.
+2. **Each piece built had the shadow maps drawn anew**: 350 times in the flight, where the camera's movement needs some 70. Now once a second at most.
+
+PC, CPU 4x slower, frames over 30 ms and the longest (ms), before -> after:
+
+| Flight | Long frames | Longest |
+| --- | --- | --- |
+| Boston, High | 151 -> 63 of 970 | 400-423 -> 134-154 |
+| Boston, Medium | 58 -> 24 of 988 | 141 -> 138 |
+| Boston, Ultra | 367 -> 402 of 960 (slow throughout) | 556 -> 160 |
+
+HP Pavilion, High: 58 -> 59.7 fps, longest 120-148 -> 41-52 ms (once 107), frames over 25 ms 33 -> 16 of 890. Loading Boston on the PC: 8.1 -> 5.7 s.
+
+Satellite, High: 46 -> 50-52 fps, longest 125-280 -> about 80 ms. That leaves out runs with stalls of 1 to 1.5 s with the script idle, one or two in every
+other run or so: they come before the change too (three of six repeats), so look at a run's longest frames before believing its average.
+
+- **Look whether the scenery keeps up.** With 2 ms a frame, whatever waited, long frames fell to 40 and the Satellite gained 8 fps, because the
+  scenery came late: 287 jobs waited at the end of the flight, 30 before. The time now grows with what waits (up to 8 ms): 29-35 at the end.
+- **Loops belong in functions of their own, not right in the generator**: there the same loop takes 2x as long in Chrome and 3-5x in Firefox.
+- The still pictures are the same (at most 0.02% of the pixels).
+
+### Phones that slow down as they get warm (25 December 2026)
+
+Boston's flight, 4 runs or more after cooling down, with each setting and without, in turns:
+
+| | Without | With |
+| --- | --- | --- |
+| Blackview, Medium, battery saver | 29.4, 29.5 fps | 28.9, 28.8 |
+| Blackview, Low, battery saver | 35.2, 35.1 | 35.1 |
+| S21, High, 4 runs, enhanced processing | 57.8, 57.1 | 55.9, 57.5 |
+| S21, High, 12 runs, enhanced processing | 58, then 43 from the 6th run on | 58, then 43 from the 5th on |
+
+- The Blackview does not slow down in these runs, with its battery at 34.7 °C. Battery saver switches itself off while the phone charges;
+  over USB: `adb shell "dumpsys battery unplug; cmd power set-mode 1"`, and back: `"cmd power set-mode 0; dumpsys battery reset"`.
+- The S21 slows down in one step when its battery is at some 36 °C, after about 3 minutes of flying on High.
 
 ### Water (25 December 2026)
 

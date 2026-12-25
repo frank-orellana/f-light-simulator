@@ -74,6 +74,9 @@ a camera pass, and the radio screen is a second one, so scene cost counts twice.
   Many kinds share one texture sheet and material: each material is a group of its own. What casts
   shadows is grouped by itself (`render/sceneryShade.ts`), as long as its material is shared. A batch
   is for what stands still; see-through things in one are not sorted among other see-through things.
+- **Built a little each frame:** what is made for a tile that streams in (meshes, decoding a large file) is
+  a job in `render/buildQueue.ts`. One of more than a few ms is a generator that yields every ms or so,
+  with its loops in functions of their own, and puts what it made in the scene at the end, whole.
 - **Static is frozen:** freeze world matrices of scenery and materials that never change.
 - **No garbage per frame:** reuse vectors and viewports in the render loop.
 - **Before adding detail:** compressed textures (KTX2), level of detail, and a view distance
