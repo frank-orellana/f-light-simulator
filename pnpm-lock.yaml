@@ -24,8 +24,8 @@ importers:
         specifier: ^10.5.1
         version: 10.5.1(eslint@10.17.0(jiti@2.7.0))
       web-dev-dashboard:
-        specifier: ^0.3.0
-        version: 0.3.0
+        specifier: ^0.4.0
+        version: 0.4.0
 
   apps/desktop:
     devDependencies:
@@ -113,8 +113,8 @@ importers:
         specifier: ^3.4.4
         version: 3.4.4(typescript@6.0.3)
       web-dev-dashboard:
-        specifier: ^0.3.0
-        version: 0.3.0
+        specifier: ^0.4.0
+        version: 0.4.0
 
   apps/tools/geodata:
     dependencies:
@@ -168,8 +168,8 @@ importers:
         specifier: ^3.4.4
         version: 3.4.4(typescript@6.0.3)
       web-dev-dashboard:
-        specifier: ^0.3.0
-        version: 0.3.0
+        specifier: ^0.4.0
+        version: 0.4.0
 
   apps/tools/race-track-builder:
     dependencies:
@@ -202,8 +202,8 @@ importers:
         specifier: ^3.4.4
         version: 3.4.4(typescript@6.0.3)
       web-dev-dashboard:
-        specifier: ^0.3.0
-        version: 0.3.0
+        specifier: ^0.4.0
+        version: 0.4.0
 
   apps/tools/virtual-controller:
     dependencies:
@@ -3132,8 +3132,8 @@ packages:
       typescript:
         optional: true
 
-  web-dev-dashboard@0.3.0:
-    resolution: {integrity: sha512-1EA2PeLsUYyWKRPzEkOSw/K+hKiQQ/cry/+LUfUJyj/seqGySGl99XYwnmQY5W5hk2ZF6Un6BdOR3LikwlNGzA==}
+  web-dev-dashboard@0.4.0:
+    resolution: {integrity: sha512-Eqt9FqEnQ77iDQuZCXmJx9SD01IFUHAUwWY8VCyyTvoog5ADP9ygZW7ANKYTLceXzKB/hji4kbyY6D2gMJ+Cqg==}
     engines: {node: '>=22.18'}
     hasBin: true
 
@@ -6043,7 +6043,7 @@ snapshots:
     optionalDependencies:
       typescript: 6.0.3
 
-  web-dev-dashboard@0.3.0: {}
+  web-dev-dashboard@0.4.0: {}
 
   webcrypto-core@1.9.2:
     dependencies:
