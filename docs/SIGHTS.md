@@ -1,0 +1,309 @@
+# Sights to fly at
+
+**For agents:** 100 places to build after Boston for their sights, not their airports, worldwide, in order. Asked by Frank,
+2026-12-25. Its pair for airports is [AIRPORTS.md](AIRPORTS.md); where the two meet, the same data and readers serve both
+(see "Shared with AIRPORTS.md"). Read "The list", then your place's row and its source codes. Settle what "Catch" or
+"Open" names, above all licences, before building. Work items go in [todo/geodata.md](todo/geodata.md). The same list,
+with the same table, is kept as a Claude Doc for Frank; this file is the one agents work from.
+
+## The list
+
+Points: data, importance and surroundings, 1 to 5 each (D·I·S), 15 at most. Ranked by the total; data breaks ties, then
+importance. Data 5: open photos under 1 m, lidar heights and buildings (or none needed), all able to ship. Data 3: open
+heights, 10 m satellite photos. Data 1 to 2: little beyond the world's 30 m heights. Importance and surroundings are a
+judgement. Airports are left out unless the airfield is the sight: Courchevel, Gibraltar, Lukla, and Jackson Hole, which
+lies inside the park. Places already built (Boston, Marshfield, Plymouth, the kart track, the town strip) are left out.
+
+- **Area:** S about 4 km square, M about 10 km, L about 25 km or a long strip.
+- **Ship:** B bundle (every source can ship, fits the 15 MB web and phone cap); B+S bundle a small core, stream the rest;
+  W bundle on Windows and Steam only (over 15 MB); S stream only (too large, or a source that cannot ship yet).
+  Sizes are estimates from the cap and the 4,096-tile trial limit, not builds.
+- **Elevation, Photos, Buildings:** source codes, explained under "Sources". "none needed" means terrain and photos
+  carry the place. "hand model" means a dam, arch, tower or windmill that no data source draws well.
+- **Catch:** what to settle first. "Real" marks rules for real drones or aircraft there (park bans, prohibited areas):
+  they do not limit the game, but matter for missions and marketing.
+
+58 of the 100 can be bundled (35 whole, 14 as a core, 9 on Windows only); 42 stream. 39 use OpenStreetMap buildings,
+which stay streamed and apart (ODbL). 36 depend on Sentinel-2 photos (10 m) for their main ground.
+
+| # | Place | Country | Why fly it | D·I·S | Area | Ship | Elevation | Photos | Buildings | Catch |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | Grand Canyon, South Rim and Colorado River | US-AZ | Mile-deep canyon, river at the bottom, rim villages | 5·5·5 | L | W | 3DEP1 | NAIP | OSM | Real park bans drones; game only |
+| 2 | Matterhorn and Zermatt | CH | Iconic peak, glaciers, car-free village | 5·5·5 | M | B+S | sALTI | SWI | sB3D | Credit swisstopo on screen |
+| 3 | Yosemite Valley | US-CA | Granite walls, El Capitan, Half Dome, waterfalls | 5·5·5 | M | B | 3DEP1 | NAIP | OSM | Park drone ban (real world) |
+| 4 | Manhattan and New York Harbor | US-NY | Skyline, Statue of Liberty, bridges, rivers | 5·5·5 | M | S | 3DEP1 | NAIP | NYC3D | City model free with credit by city law; heavy city |
+| 5 | Golden Gate Bridge and San Francisco Bay | US-CA | Bridge, Alcatraz, hills, fog-belt coast | 5·5·5 | M | B+S | 3DEP1 | NAIP | SF outlines + scan | City outlines PDDL; roofs need the scan step |
+| 6 | Jungfrau region and Lauterbrunnen valley | CH | Eiger, Mönch, Jungfrau, 72 waterfalls valley | 5·5·5 | M | B+S | sALTI | SWI | sB3D | Credit swisstopo |
+| 7 | Mont Blanc and Chamonix valley | FR | Highest Alps peak, Aiguille du Midi, glaciers | 5·5·5 | L | W | LHD | BDO | BDT | LiDAR HD gaps in restricted zones |
+| 8 | Amsterdam historic centre | NL | Canal rings, low flat city, harbour | 5·5·4 | M | B | AHN | PDOK | 3DBAG | 3DBAG credit wording is fixed |
+| 9 | Paris centre, Eiffel Tower to Notre-Dame | FR | Seine, Eiffel Tower, dense skyline | 5·5·4 | M | S | LHD | BDO | BDT | Central Paris is restricted airspace (real) |
+| 10 | Mont-Saint-Michel and its bay | FR | Tidal island abbey, sand flats | 5·5·4 | S | B | LHD | BDO | BDT | None found |
+| 11 | Barcelona, Sagrada Família and Montjuïc | ES | Beach city between hills and sea | 5·5·4 | M | B+S | ICGC | ICGC 10 cm | Scan / OSM | Catalonia data CC BY 4.0; basilica by hand |
+| 12 | Lake Lucerne and Mount Pilatus | CH | Lake fjords, steepest cogwheel railway, old town | 5·4·5 | L | B+S | sALTI | SWI | sB3D | None found |
+| 13 | Zion Canyon | US-UT | Narrow red canyon, Angels Landing | 5·4·5 | M | B | 3DEP1 | NAIP | OSM | Park drone ban (real world) |
+| 14 | Milford Sound, Fiordland | NZ | Fiord walls, Mitre Peak, waterfalls | 5·4·5 | M | B | NZ1 | LINZ | none needed | Credit LINZ CC BY |
+| 15 | Queenstown and the Remarkables | NZ | Lake town between ski peaks | 5·4·5 | M | B | NZ1 | LINZ | OSM | None found |
+| 16 | Aoraki / Mount Cook | NZ | NZ's highest peak, Tasman Glacier | 5·4·5 | L | W | NZ1 | LINZ | none needed | None found |
+| 17 | Neuschwanstein Castle and Alpsee | DE-BY | Fairy-tale castle above lakes | 5·4·5 | S | B | DGM1-BY | DOP-BY | LoD2-BY | Credit Bayerische Vermessungsverwaltung |
+| 18 | Zugspitze and Garmisch-Partenkirchen | DE-BY / AT | Germany's highest peak, Eibsee | 5·4·5 | M | B | DGM1-BY + AT-ALS | DOP-BY + bmap | LoD2-BY | Austrian side under separate CC BY |
+| 19 | Hallstatt and the Dachstein | AT | Lake village under limestone walls | 5·4·5 | M | B | OOE-DGM | bmap | OSM | Upper Austria terrain CC BY 3.0 |
+| 20 | Innsbruck and the Nordkette | AT | Alpine city with peaks straight above | 5·4·5 | M | B | TIRIS 0.5 m | Tirol 20 cm | OSM | CC BY 4.0, credit Land Tirol |
+| 21 | Courchevel altiport and Trois Vallées | FR | Sloped mountain runway in a ski resort | 5·4·5 | M | B | LHD | BDO | BDT | Airport exception; runway from OurAirports |
+| 22 | Monument Valley | US-AZ / UT | Sandstone buttes on open desert | 4·5·5 | L | W | 3DEP1 | NAIP | none needed | Navajo Nation park rules (real world) |
+| 23 | Sydney Harbour, Opera House and Bridge | AU-NSW | Harbour, bridge, Opera House, beaches | 4·5·5 | M | B+S | NSW points | NSW | OSM | State 3D buildings name no licence; bridge and Opera House by hand |
+| 24 | Mount Fuji and Lake Kawaguchi | JP | Perfect volcano cone over lakes | 4·5·5 | L | S | GSI5 | GSI | PLATEAU / OSM | GSI photos PDL 1.0 with credit; Survey Act note open |
+| 25 | Hong Kong Victoria Harbour | HK | Peak above the harbour skyline | 4·5·5 | M | S | GLO30 (+ HK DTM) | S2 | HK3D | Models free with credit; photos need a logo, so S2 |
+| 26 | Washington DC National Mall | US-DC | Capitol, monuments, Potomac | 5·5·3 | M | B | 3DEP1 | NAIP | DC3D | City model CC BY 4.0; obelisk may be missing; P-56 (real) |
+| 27 | Tokyo, Shinjuku to Tokyo Tower | JP | Dense megacity skyline, bay | 5·5·3 | M | S | GSI5 | GSI + PLATEAU | PLATEAU | CC BY; same reader as Haneda |
+| 28 | Hoover Dam and Black Canyon | US-NV / AZ | Dam, bypass bridge, canyon river | 5·4·4 | S | B | 3DEP1 | NAIP | hand model | Dam needs a hand model |
+| 29 | Horseshoe Bend and Lake Powell | US-AZ | River loop, Glen Canyon Dam | 5·4·4 | M | B | 3DEP1 | NAIP | none needed | None found |
+| 30 | Verdon Gorge | FR | 700 m deep turquoise canyon | 5·3·5 | M | B | LHD | BDO | none needed | None found |
+| 31 | Bonifacio and the Corsican south coast | FR | Town on white cliffs over the sea | 5·3·5 | M | B | LHD | BDO | BDT | LiDAR HD Corsica coverage to check |
+| 32 | Montserrat mountain and monastery | ES | Serrated rock massif with a monastery | 5·3·5 | S | B | ICGC | ICGC | OSM | Catalonia data CC BY 4.0 |
+| 33 | Grand Teton and Jackson Hole | US-WY | Jagged range over a valley and lakes | 5·3·5 | L | W | 3DEP1 (23 pts/m²) | NAIP | none needed | Airport sits inside the park; terrain does the work |
+| 34 | Arches and Canyonlands, Moab | US-UT | Arches, mesas, Colorado River | 5·3·5 | L | W | 3DEP1 | NAIP | none needed | Arches need hand models |
+| 35 | Mount Rainier | US-WA | Glaciated volcano over forests | 5·3·5 | L | W | 3DEP1 | NAIP | none needed | None found |
+| 36 | Big Sur and Bixby Bridge | US-CA | Coast road on cliffs | 5·3·5 | L | W | 3DEP1 | NAIP | none needed | None found |
+| 37 | Niagara Falls | US-NY / CA-ON | Horseshoe Falls, gorge, two cities | 4·5·4 | S | B | 3DEP1 + HRDEM | NAIP + CA-OGL | OSM | Canadian side mixes two licences |
+| 38 | Nā Pali Coast, Kauaʻi | US-HI | Sea cliffs, valleys, waterfalls | 4·4·5 | M | B | NOAA 2013 coast + 3DEP 10 m | NAIP (NOAA) | none needed | No island-wide lidar on Kauaʻi yet |
+| 39 | Teide National Park, Tenerife | ES | Volcano above clouds, lava fields | 4·4·5 | L | W | CNIG | PNOA | none needed | PNOA download method |
+| 40 | Dolomites, Tre Cime di Lavaredo | IT | Three famous rock towers | 4·4·5 | M | S | BZ 0.5 m | S2 (BZ photos to check) | none needed | South Tyrol terrain CC0; its photos and the Veneto side not cleared |
+| 41 | Vancouver, Stanley Park and the North Shore | CA-BC | City between ocean and mountains | 4·4·5 | M | B+S | Vancouver scan | Vancouver 2022 | OSM | City data OGL; North Shore is the province's, to read |
+| 42 | Nice, the Riviera and Monaco | FR / MC | Coast road, Monaco harbour, Alps behind | 4·4·5 | M | B+S | LHD | BDO | BDT / OSM | Monaco itself not in French data |
+| 43 | Denali | US-AK | North America's highest peak | 4·4·5 | L | S | IfSAR 5 m (3DEP) | S2 / NAIP (check) | none needed | NAIP coverage of Alaska limited |
+| 44 | Berlin Mitte | DE-BE | Reichstag, Brandenburg Gate, TV tower | 5·4·3 | M | B | DGM1-BE | DOP-BE | LoD2-BE | Restricted airspace over government (real) |
+| 45 | Cologne Cathedral and the Rhine | DE-NW | Gothic cathedral, river bridges | 5·4·3 | S | B | DGM1-NW | DOP-NW | LoD2-NW | None found |
+| 46 | Copenhagen harbour | DK | Harbour, Nyhavn, Little Mermaid | 5·4·3 | M | B | DHM-DK | DK-ortho | DK-bldg | Needs free API key |
+| 47 | Rotterdam skyline and port | NL | Erasmus Bridge, Europe's largest port | 5·4·3 | M | B | AHN | PDOK | 3DBAG | None found |
+| 48 | Prague old town and castle | CZ | River city, castle, bridges | 5·4·3 | M | B+S | CZ-DMR | CZ-ortho | CZ roofs / OSM | ČÚZK open data CC BY 4.0 since 2023 |
+| 49 | Chicago Loop and lakefront | US-IL | Skyscrapers on Lake Michigan | 5·4·3 | M | B+S | 3DEP1 | NAIP | Scan (marked) | Scan marks buildings, as Logan; 2017 data |
+| 50 | Kennedy Space Center and Cape Canaveral | US-FL | Launch pads, vehicle assembly building | 5·4·3 | M | B | 3DEP1 | NAIP | hand models | Restricted airspace (real) |
+| 51 | Helsinki waterfront and Suomenlinna | FI | Sea fortress islands, cathedral | 5·3·4 | M | B | NLS2 | NLS | HEL3D | Helsinki 3D CC BY 4.0, boxes only; NLS key needed |
+| 52 | Luxembourg City old town and gorge | LU | Fortress city over a deep river gorge | 5·3·4 | S | B | LU-LiDAR | LU | OSM | None found |
+| 53 | Étretat cliffs | FR | Chalk arches on the Channel | 5·3·4 | S | B | LHD | BDO | BDT | None found |
+| 54 | Quebec City old town and Montmorency Falls | CA-QC | Walled city above the St Lawrence | 5·3·4 | M | B | QC-LiDAR | QC | OSM | None found |
+| 55 | Florida Keys and Seven Mile Bridge | US-FL | Island chain, long bridges, clear water | 5·3·4 | L | S | 3DEP1 | NAIP | OSM | Long corridor, split into tiles |
+| 56 | Mount Rushmore and the Black Hills | US-SD | Carved presidents, granite hills | 5·3·4 | M | B | 3DEP1 | NAIP | none needed | Carving needs lidar or a hand model |
+| 57 | Mount St. Helens | US-WA | Blown-out volcano crater | 5·3·4 | M | B | 3DEP1 | NAIP | none needed | None found |
+| 58 | Diamond Head and Waikiki | US-HI | Crater beside a beach city | 5·3·4 | M | B+S | 3DEP1 | NAIP (NOAA) | OSM / scan | Hawaii photos come from NOAA, not our NAIP source |
+| 59 | Wellington harbour and hills | NZ | Harbour city on steep hills, Cook Strait winds | 5·2·5 | M | B | NZ1 | LINZ 7.5 cm | OSM | Runway between two bays (in AIRPORTS.md) |
+| 60 | Seattle waterfront and Space Needle | US-WA | Skyline, Puget Sound, ferries | 4·4·4 | M | B+S | 3DEP1 | NAIP | OSM / scan | Scan does not mark buildings; no city model |
+| 61 | Tatra Mountains and Morskie Oko | PL / SK | Granite peaks and glacial lakes | 4·3·5 | M | B | NMT-PL | GUGiK | none needed | Slovak side not covered |
+| 62 | Venice and its lagoon | IT | Canal city on water, islands | 3·5·4 | M | S | GLO30 | S2 / OAM | OSM | Veneto maps IODL 2.0; its photos view-only |
+| 63 | London, Thames from Westminster to Tower Bridge | GB-ENG | Parliament, Tower Bridge, river bends | 3·5·4 | M | S | EA1 | EA (patchy) + S2 | OS / OSM | APGB photos not open; restricted airspace (real) |
+| 64 | Gibraltar Rock and airport | GI / ES | Runway crossing a road under the Rock | 3·4·5 | S | S | GLO30 | PNOA + S2 | OSM | Airport exception; no open Gibraltar photos |
+| 65 | Lake Como | IT | Long alpine lake, villas | 3·4·5 | L | S | GLO30 | S2 | OSM | Lombardy licenses per dataset, CC BY or NC-ND |
+| 66 | Cliffs of Moher | IE | 200 m sea cliffs | 3·4·5 | S | S | IE-LiDAR (check) | S2 | none needed | Irish lidar CC BY 4.0; tiles at the cliffs not confirmed |
+| 67 | Lofoten islands, Reine | NO | Peaks rising from the sea, fishing villages | 3·4·5 | L | S | KHN | S2 | OSM | Norway photos restricted (source table) |
+| 68 | Geirangerfjord | NO | Fjord, waterfalls, hairpin road | 3·4·5 | L | S | KHN | S2 | none needed | Norway photos restricted |
+| 69 | Banff, Lake Louise and Moraine Lake | CA-AB | Turquoise lakes under the Rockies | 3·4·5 | L | S | HRDEM | S2 | none needed | HRDEM coverage to check |
+| 70 | Santorini caldera | GR | Cliff villages on a flooded volcano | 2·5·5 | M | S | GLO30 | S2 | OSM | Weak open data |
+| 71 | Rio de Janeiro, Sugarloaf and Christ the Redeemer | BR | Granite peaks, beaches, city | 2·5·5 | L | S | GLO30 | S2 | OSM | City has a 2019 scan with no terms: worth asking |
+| 72 | Machu Picchu and the Urubamba valley | PE | Inca city on a ridge | 2·5·5 | M | S | GLO30 | S2 | OSM | Real-world drone ban; weak open data |
+| 73 | Cape Town and Table Mountain | ZA | Flat-topped mountain over a harbour | 2·5·5 | L | S | GLO30 | S2 | OSM | City scans and models are sold, not open |
+| 74 | Khumbu valley, Lukla to Everest view | NP | World's highest peaks; Lukla's steep airstrip | 2·5·5 | L | S | HMA8 / GLO30 | S2 | none needed | Airport exception; HMA DEM coverage to check |
+| 75 | Kinderdijk windmills | NL | 19 windmills along polder canals | 5·3·3 | S | B | AHN | PDOK | 3DBAG | Windmills need hand models |
+| 76 | Bruges historic centre | BE-VLG | Medieval canals and belfry | 5·3·3 | S | B | DHMV | BE-VLG | GRB3D | GRB 3D terms to check |
+| 77 | Carcassonne citadel | FR | Walled medieval city | 5·3·3 | S | B | LHD | BDO | BDT | Towers need hand models |
+| 78 | Las Vegas Strip | US-NV | Casino skyline in the desert | 4·4·3 | M | B+S | 3DEP1 | NAIP | OSM / scan | Hotel shapes only, no names or signs |
+| 79 | Edinburgh Castle and Arthur's Seat | GB-SCO | Castle rock, old town, volcano hill | 3·4·4 | M | S | SRSP | S2 | OS / OSM | Scottish lidar coverage partial |
+| 80 | Kyoto, Arashiyama to Kiyomizu-dera | JP | Temples, bamboo hills, river | 3·4·4 | M | S | GSI5 | GSI (check) | OSM | Survey Act review |
+| 81 | Lake District, Scafell Pike and Derwentwater | GB-ENG | England's highest fells and lakes | 3·3·5 | L | S | EA1 | S2 | none needed | Open photo coverage patchy |
+| 82 | Isle of Skye, Storr and Quiraing | GB-SCO | Basalt pinnacles and landslip cliffs | 3·3·5 | L | S | SRSP | S2 | none needed | Scottish lidar coverage partial |
+| 83 | Skógafoss and Eyjafjallajökull | IS | Waterfall under a glacier volcano | 3·3·5 | M | S | ArcticDEM | S2 | none needed | Icelandic photo terms to check |
+| 84 | Jökulsárlón glacier lagoon | IS | Icebergs drifting to the sea | 3·3·5 | M | S | ArcticDEM | S2 | none needed | Icelandic photo terms to check |
+| 85 | Amalfi Coast | IT | Villages stacked on sea cliffs | 2·4·5 | L | S | GLO30 | S2 | OSM | Weak open data |
+| 86 | Cinque Terre | IT | Five cliff villages, terraced hills | 2·4·5 | M | S | GLO30 | S2 | OSM | Liguria open data to check |
+| 87 | Mount Etna | IT | Active volcano over Sicily | 2·4·5 | L | S | GLO30 | S2 | none needed | Weak open photos |
+| 88 | Meteora monasteries | GR | Monasteries on rock pillars | 2·4·5 | S | S | GLO30 | S2 | OSM | Weak open data |
+| 89 | Halong Bay | VN | Limestone islands in emerald water | 2·4·5 | L | S | GLO30 | S2 | none needed | Weak open data |
+| 90 | Iguazu Falls | AR / BR | 275 falls along a horseshoe | 2·4·5 | M | S | GLO30 | S2 | none needed | Weak open data |
+| 91 | Torres del Paine | CL | Granite towers, glacial lakes | 2·4·5 | L | S | GLO30 | S2 | none needed | Weak open data |
+| 92 | Victoria Falls | ZM / ZW | Mile-wide falls and gorge | 2·4·5 | M | S | GLO30 | S2 | none needed | Weak open data |
+| 93 | Cappadocia, Göreme | TR | Rock chimneys, balloon flights | 2·4·5 | M | S | GLO30 | S2 | OSM | Weak open data |
+| 94 | Whitsundays and Whitehaven Beach | AU-QLD | Islands, swirl beach, reef | 2·4·5 | L | S | ELVIS | S2 (QLD check) | none needed | QLD imagery terms to check |
+| 95 | Toronto, CN Tower and the Islands | CA-ON | Tower, lakefront, island airport nearby | 3·4·3 | M | S | HRDEM | ON (check) | TOR3D / OSM | Ontario imagery licence marked check |
+| 96 | Seven Sisters and Beachy Head | GB-ENG | White chalk cliffs | 3·3·4 | M | B+S | EA1 | EA (patchy) + S2 | none needed | Open photo coverage patchy |
+| 97 | Rome historic centre | IT | Colosseum, Vatican, Tiber | 2·5·3 | M | S | GLO30 | S2 | OSM | Restricted airspace (real); weak open photos |
+| 98 | Pyramids of Giza | EG | Pyramids and Sphinx at the desert edge | 2·5·3 | S | S | GLO30 | S2 | hand models | Real-world drone permits; weak open data |
+| 99 | Dubai, Burj Khalifa and Palm Jumeirah | AE | Tallest tower, man-made islands | 2·5·3 | L | S | GLO30 | S2 | OSM / Overture | Weak open data; buildings ODbL |
+| 100 | Uluru-Kata Tjuta | AU-NT | Sandstone monolith in the desert | 2·4·4 | M | S | ELVIS (check) | S2 | none needed | Cultural restrictions on images (real) |
+
+## What changed after the second check
+
+The first draft left some licences and coverage open. Read again on 2026-12-25, with AIRPORTS.md:
+
+- **Up:** Manhattan (18 to 4: the city's model may be used with credit, by city law, AIRPORTS.md #7), San Francisco
+  (19 to 5: city outlines PDDL), Barcelona (31 to 11) and Montserrat (54 to 32: Catalonia's own scan and 10 cm photos,
+  CC BY 4.0, avoid Spain's tool-only national photos), Hallstatt (32 to 19: Upper Austria's terrain CC BY 3.0),
+  Innsbruck (33 to 20: Tyrol 0.5 m heights and 20 cm photos CC BY 4.0), Mount Fuji (37 to 24) and Tokyo (52 to 27: GSI
+  photos under Public Data Licence 1.0, PLATEAU CC BY), Hong Kong (38 to 25: the government's 3D models are free with
+  credit; its photos are not), Dolomites (59 to 40: South Tyrol's 0.5 m terrain is CC0), Prague (72 to 48: ČÚZK data is
+  CC BY 4.0 since 2023), Chicago (74 to 49: its scan marks buildings, as Logan's), Cliffs of Moher (85 to 66: Irish lidar
+  CC BY 4.0).
+- **Down:** Nā Pali (11 to 38): Kauaʻi has no island-wide lidar yet, only a 2013 coastal survey.
+- **In:** Grand Teton and Jackson Hole (33, a 23 points a m² scan, AIRPORTS.md "left out"), Nice, the Riviera and Monaco
+  (42), Wellington (59, AIRPORTS.md #22). **Out:** Bora Bora, the Faroe Islands, Wadi Rum.
+- **Settled, rank unchanged:** Washington's city model CC BY 4.0; Helsinki's buildings CC BY 4.0 (boxes only); AHN CC0;
+  BD TOPO Licence Ouverte 2.0 with heights; Veneto's maps IODL 2.0 but its photos view-only; Cape Town's scans and models
+  are sold; Sydney's state 3D buildings name no licence; Hawaii's photos come from NOAA.
+
+## Shared with AIRPORTS.md
+
+Places here that lie near one of its airports, or need the same reader. "Fit" is AIRPORTS.md's: A a scan that marks
+buildings, B a building model in a format we do not read yet, C a scan without marked buildings, D a height grid only.
+
+| Place here | Airport there | Fit | What one piece of work serves both |
+|---|---|---|---|
+| Manhattan and New York Harbor (4) | LaGuardia, Kennedy (7) | B | The city's CityGML model |
+| Golden Gate and San Francisco Bay (5) | San Francisco (4) | C | Buildings out of an unmarked scan, from the city's outlines |
+| Matterhorn, Jungfrau, Lucerne (2, 6, 12) | Zurich, Geneva (3, 6) | B | The Swiss buildings reader (CityGML, LV95) |
+| Mont Blanc and Chamonix (7) | Geneva (6) | B | Same; the French side needs the French scan |
+| Amsterdam, Rotterdam, Kinderdijk (8, 47, 75) | Schiphol (5) | B | The 3DBAG reader (CityJSON, RD) |
+| Barcelona, Montserrat (11, 32) | Barcelona (23) | C | Catalonia's scan and photos as sources |
+| Queenstown, Milford Sound, Aoraki, Wellington (15, 14, 16, 59) | Queenstown, Wellington (20, 22) | D | New Zealand's height grids and photos |
+| Neuschwanstein, Zugspitze (17, 18) | Munich (19) | B | Bavaria's LoD2 CityGML; one German reader |
+| Berlin, Cologne (44, 45) | Berlin, Frankfurt (18, 9) | B | The same German reader |
+| Innsbruck (20) | Innsbruck (21) | D | Tyrol's grids and photos |
+| Sydney Harbour (23) | Sydney (15) | C | New South Wales points, by request |
+| Mount Fuji, Tokyo (24, 27) | Haneda (1) | B | The PLATEAU reader (3D Tiles or CityGML) |
+| Hong Kong (25) | Hong Kong (8) | B | The glTF model reader |
+| Washington DC (26) | Washington National (2) | A, B | The I3S city model and the marked scan |
+| Hoover Dam, Las Vegas (28, 78) | Las Vegas (10) | C | The same scans |
+| Vancouver (41) | Vancouver (13) | C | The city's scan and photos |
+| Nice and the Riviera (42) | Nice (17) | C | French scan classes |
+| Copenhagen (46) | Copenhagen (25) | C | Danish key and scan |
+| Chicago (49) | Midway, O'Hare (14) | A- | The marked scan, as Logan's |
+| Diamond Head and Waikiki, Nā Pali (58, 38) | Honolulu (12) | C | Hawaii's photos from NOAA |
+| Seattle, Mount Rainier (60, 35) | Boeing Field, Sea-Tac (11) | C | The same scan |
+| Grand Teton (33) | (left out there, Jackson Hole) | D | 3DEP points only |
+
+So the readers AIRPORTS.md asks for first (Washington, the Swiss model, PLATEAU, the unmarked-scan step) also open
+9 of the top 30 here. The terrain-and-photo places (Grand Canyon, Yosemite, Zion, Monument Valley, Milford Sound, the
+French gorges) need no new reader at all: they are the cheapest strong places to build first.
+
+## Sources
+
+"Read" means the provider's own page was read for this list; "Repo" means `defaultSources.ts` already has it as verified;
+"AIRPORTS" means AIRPORTS.md read it; "Not read" is to check before a release.
+
+### Elevation
+
+| Code | Source | Licence and terms | Checked |
+|---|---|---|---|
+| 3DEP1 | USGS 3D Elevation Program, 1 m and points (Alaska mostly 5 m IfSAR) | Public domain | Repo |
+| GLO30 | Copernicus DEM GLO-30, world, 30 m | Free, may be passed on and changed; ship the Art. 6 notice and disclaimer, bind players to it, imply no endorsement. A surface model: trees and roofs are in it | Read |
+| sALTI | swissALTI3D, 0.5 m | swisstopo open data, credit; free sample tiles are test-only | Read |
+| LHD | IGN LiDAR HD terrain, 0.5 m, finishing 2026 | Licence Ouverte 2.0; no data in restricted zones | Read |
+| AHN | Netherlands, 0.5 m | CC0 | Read |
+| NZ1 | LINZ lidar 1 m | CC BY 4.0, "Sourced from LINZ. CC BY 4.0" | Read |
+| TIRIS 0.5 m | Tyrol | CC BY 4.0, "Datenquelle: Land Tirol - data.tirol.gv.at" | AIRPORTS |
+| OOE-DGM | Upper Austria terrain | CC BY 3.0, free since 2019 | Read |
+| BZ 0.5 m | South Tyrol terrain (2013) | CC0 | Read |
+| ICGC | Catalonia scan | CC BY 4.0 | AIRPORTS |
+| CZ-DMR | ČÚZK terrain | ČÚZK open data is CC BY 4.0; this product's listing not read | Read (portal) |
+| IE-LiDAR | Ireland open topographic lidar, 0.13 to 2 m | CC BY 4.0, "Contains Irish Public Sector Data (Geological Survey Ireland)"; patchy | Read |
+| NOAA 2013 coast | USACE topobathy lidar, Kauaʻi coast | No access limits; credit JALBTCX | Read |
+| DGM1-BY, -NW, -BE | German states, 1 m | As their photos | Not read |
+| AT-ALS | Other Austrian states | Mostly CC BY 4.0 | Not read |
+| NLS2, DHM-DK, KHN, CNIG, NMT-PL, LU-LiDAR, DHMV, QC-LiDAR, HRDEM, ELVIS, NSW points, EA1, SRSP, GSI5, Vancouver scan | National or city heights | Open with credit, as far as known | Not read |
+| HMA8, ArcticDEM | NASA High Mountain Asia 8 m; ArcticDEM 2 m | Open research data | Not read |
+
+### Photos
+
+| Code | Source | Licence and terms | Checked |
+|---|---|---|---|
+| NAIP | USDA NAIP, 0.6 m (Hawaii's via NOAA) | Public domain | Repo |
+| SWI | SWISSIMAGE, 10 cm | swisstopo open data, credit | Read, Repo |
+| BDO | IGN BD ORTHO, 20 cm | Licence Ouverte 2.0 | Repo |
+| PDOK | Beeldmateriaal Nederland | CC BY 4.0 | Repo |
+| DOP-BY, DOP-NW, DOP-BE | German states | CC BY 4.0; dl-de/zero-2.0 | Repo |
+| bmap, Tirol 20 cm | basemap.at; Tyrol | CC BY 4.0 | Repo, AIRPORTS |
+| LINZ | New Zealand | CC BY 4.0 | Repo |
+| DK-ortho, NLS | Denmark, Finland | Free with credit; free key needed | Repo |
+| ICGC 10 cm | Catalonia | CC BY 4.0 | AIRPORTS |
+| PNOA | Spain | CC BY 4.0 compatible; tool-only download in the repo | Repo |
+| NSW | New South Wales | CC BY | Repo |
+| QC, CA-OGL, Vancouver 2022 | Quebec, Canada, Vancouver | CC BY 4.0; OGL Canada; OGL Vancouver | Repo, AIRPORTS |
+| GUGiK, LU, BE-VLG | Poland, Luxembourg, Flanders | Open; CC0; Flemish open licence | Repo |
+| CZ-ortho | ČÚZK | CC BY 4.0 since 2023-07-01 | Read |
+| GSI, GSI + PLATEAU | Japan | Public Data Licence 1.0, credit and a note of changes; parts owned by others excepted. The repo's Survey Act note is still open | AIRPORTS |
+| EA | England, patchy | Open Government Licence | Repo |
+| S2 | EOX Sentinel-2 cloudless 2016, 10 m | CC BY 4.0, the 2016 layer only | Repo |
+| OAM | OpenAerialMap | CC BY 4.0 by default; uploaders may add NC or SA | Repo |
+
+### Buildings
+
+| Code | Source | Licence and terms | Checked |
+|---|---|---|---|
+| sB3D | swissBUILDINGS3D 3.0, roofs, ±30 to 50 cm | swisstopo open data, credit | Read |
+| 3DBAG | Netherlands, LoD1.2 to 2.2 | CC BY 4.0, "© 3DBAG by tudelft3d and 3DGI" and a link | Read |
+| BDT | IGN BD TOPO, outlines with heights | Licence Ouverte 2.0 | Read |
+| LoD2-BY, -NW, -BE | German states | As their photos; Bavaria's not read | AIRPORTS (part) |
+| PLATEAU | Japan's city model | Public Data Licence 1.0, CC BY 4.0 compatible | Read |
+| NYC3D | New York's model (2014) | No licence on its page; city law allows use with credit | AIRPORTS |
+| DC3D | Washington's city model (2024) | CC BY 4.0 | AIRPORTS |
+| SF outlines + scan | San Francisco | Outlines PDDL; scan public domain | AIRPORTS |
+| HK3D | Hong Kong's 3D map | Free, also commercial, with credit | AIRPORTS |
+| HEL3D | Helsinki, boxes (LoD1) | CC BY 4.0 | Read |
+| Scan (marked) | US scans that mark buildings | Public domain | AIRPORTS |
+| CZ roofs | Czech buildings with roofs | Open, terms not read | AIRPORTS |
+| TOR3D, GRB3D, DK-bldg, Catastro | Toronto, Flanders, Denmark, Spain | Not read; Toronto's page names no licence | Not read |
+| OSM | OpenStreetMap, via OpenFreeMap | ODbL 1.0: credit; share-alike on a shipped database | Read, Repo |
+| Overture | Overture buildings | ODbL (OSM, Microsoft, Google Open Buildings and others) | Read |
+
+## Licence catches
+
+- **Google Photorealistic 3D Tiles:** no storing or caching past each answer's max-age, no offline use, no bulk download,
+  no tracing; Google's credit line must show. Never in a bundle; not worth it for us.
+- **Cesium ion** (World Terrain, OSM Buildings, Bing, Google through ion): streamed only, an active account, no caching
+  past each asset's limit, the Cesium logo shown, a paid plan for commercial use; Bing may not be mixed with other photos
+  and is being retired. Skip.
+- **OpenStreetMap and Overture buildings:** keep them streamed and apart, as now, until the ODbL read.
+- **GLO-30:** its Art. 6 notice and disclaimer in ATTRIBUTION.txt and the credits.
+- **EOX Sentinel-2:** keep it pinned to 2016; later years are CC BY-NC-SA.
+- **Not open:** Norway's and current Sweden's photos, the UK's APGB photos, Hong Kong's photos (logo required), Veneto's
+  photos (view only), Cape Town's scans and models (sold). Singapore's model can be viewed, not downloaded.
+- **China:** mapping data is controlled by law for foreign products; the Great Wall and Guilin are left out.
+- **Landmarks with owners:** hotel towers and similar want shapes only, no names or signs (as AIRPORTS.md says for Las Vegas).
+
+## Open
+
+- Not read: German states' 1 m heights and Bavaria's LoD2 terms; other Austrian states; Toronto's and Flanders' 3D
+  buildings (the Flemish page would not open); Lombardy's photos (CC BY or CC BY-NC-ND by dataset), Liguria, Campania,
+  Sicily; South Tyrol's photos; Iceland's datasets (its licence allows commercial use with "Based on data from National
+  Land Survey of Iceland", but which sets it covers was not checked); Queensland; Rio de Janeiro's scan (no terms).
+- Coverage: Irish lidar at the Cliffs of Moher, LiDAR HD in Corsica and round Mont Blanc's restricted zones, Canada's photos
+  per place, Scottish lidar, the HMA DEM round Everest.
+- Sizes: one trial build of the top five would replace the estimates.
+
+## How it was checked (2026-12-25)
+
+From `apps/tools/geodata` (README, docs/POI_MANIFEST.md, `defaultSources.ts`), AIRPORTS.md, and the providers' pages
+listed below. No place was built and no data downloaded. None of this is legal advice; read the terms again before a
+release, and keep a copy.
+
+Sources:
+[Google tile policies](https://developers.google.com/maps/documentation/tile/policies) ·
+[Cesium ion usage](https://cesium.com/learn/ion/content-usage-and-attribution-guide/) ·
+[Copernicus GLO-30 licence](https://documentation.dataspace.copernicus.eu/APIs/SentinelHub/Data/DEM/resources/license/License-COPDEM-30.pdf) ·
+[swisstopo terms](https://www.swisstopo.admin.ch/en/conditions-geodata) ·
+[swissALTI3D](https://www.swisstopo.admin.ch/en/height-model-swissalti3d) ·
+[swissBUILDINGS3D](https://www.swisstopo.admin.ch/en/landscape-model-swissbuildings3d-3-0-beta) ·
+[3DBAG](https://docs.3dbag.nl/en/copyright/) ·
+[AHN](https://data.overheid.nl/dataset/47567-actueel-hoogtebestand-nederland--ahn--dtm) ·
+[PLATEAU](https://www.mlit.go.jp/plateau/site-policy/) ·
+[LiDAR HD](https://www.data.gouv.fr/fr/datasets/mnt-lidar-hd/) ·
+[BD TOPO](https://www.data.gouv.fr/datasets/61489083dc4223219e50cc35) ·
+[LINZ](https://www.linz.govt.nz/products-services/data/licensing-and-using-data/attributing-elevation-or-aerial-imagery-data) ·
+[Upper Austria](https://www.land-oberoesterreich.gv.at/214240.htm) ·
+[South Tyrol terrain](https://geonetwork1.civis.bz.it/geonetwork/srv/api/records/p_bz:Elevation:DigitalTerrainModel-0.5m) ·
+[Veneto terms](https://www.regione.veneto.it/web/ambiente-e-territorio/condizioni-di-utilizzo-geoportale) ·
+[Lombardy terms](https://www.geoportale.regione.lombardia.it/en/note-legali) ·
+[ČÚZK open data](https://www.cuzk.gov.cz/Uvod/Produkty-a-sluzby/Otevrena-data/Otevrena-data-zakladni-informace.aspx) ·
+[Iceland licence](https://lmi.is/is/moya/page/licence-for-national-land-survey-of-iceland-free-data) ·
+[Ireland lidar](https://data.gov.ie/en_GB/dataset/open-topographic-lidar-data) ·
+[Helsinki buildings](https://hri.fi/data/en/dataset/helsingin-3d-rakennukset) ·
+[Kauaʻi coastal lidar](https://www.fisheries.noaa.gov/inport/item/49746) ·
+[Overture attribution](https://docs.overturemaps.org/attribution/) ·
+[OSMF licence guidelines](https://osmfoundation.org/wiki/Licence/Community_Guidelines)
