@@ -8,7 +8,8 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
-import { bakeBostonTile } from './bostonModels.ts';
+import { CITY_SOURCES } from './cities.ts';
+import { bakeCityTile } from './cityTiles.ts';
 import { EsaWorldCoverSampler } from './esaWorldCover.ts';
 import { bakeSingleOpenFreeMapAerowayTile } from './openFreeMapAeroways.ts';
 import { bakeSingleOpenFreeMapBuildingTile } from './openFreeMapBuildings.ts';
@@ -190,8 +191,11 @@ export async function getOrBakeWorldTile(
         out = await bakeStreetTile(tile);
         detail = 'world-openfreemap-roads';
       } else if (kind === 'city') {
-        out = await bakeBostonTile(tile, resolveSourcesById(db, ['us-ma-massgis-ortho-2025'])[0]);
-        detail = 'us-ma-boston-3d-models';
+        const city = cityOf(tile);
+        if (!city) return null;
+        const { read, photo, source } = CITY_SOURCES[city];
+        out = await bakeCityTile(tile, read, resolveSourcesById(db, [photo])[0]);
+        detail = source;
       } else {
         out = await bakeSingleOpenFreeMapAerowayTile(tile);
         detail = 'world-openfreemap-aeroways';

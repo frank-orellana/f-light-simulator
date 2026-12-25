@@ -1,5 +1,5 @@
 // Buildings measured from a laser scan, for an airport that no open model has. Run by hand; what it
-// writes is in Git, and place/bostonModels.ts puts it in the tiles:
+// writes is in Git, and place/cityTiles.ts puts it in the tiles:
 //   pnpm scan-buildings logan     scans/logan.json (what is where) -> scans/logan.solids.json
 // The scans are the USGS's (3DEP, public domain), in Entwine point tiles; a few hundred MB, kept in the build cache.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';

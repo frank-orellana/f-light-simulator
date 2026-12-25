@@ -1,5 +1,6 @@
 // What scanBuildings.ts reads and writes (scans/): an airport's buildings from a laser scan.
 import { readdirSync, readFileSync } from 'node:fs';
+import { loganTower } from './loganTower.ts';
 import { geoToLocal, type Facade } from './simCore.ts';
 
 export interface ScanPlan {
@@ -34,24 +35,30 @@ export interface ScannedBuilding {
   triangles: number[];
 }
 
+const SCANS = new URL('../../scans/', import.meta.url);
+/** What was made by hand instead, by the plan's file. */
+const BY_HAND: Record<string, () => ScannedBuilding[]> = { logan: loganTower };
+const names = () => readdirSync(SCANS).filter((f) => f.endsWith('.solids.json')).map((f) => f.replace('.solids.json', ''));
+const read = <T>(file: string) => JSON.parse(readFileSync(new URL(file, SCANS), 'utf8')) as T;
+let plans: ScanPlan[] | undefined, buildings: ScannedBuilding[] | undefined;
+export const scanPlans = () => plans ??= names().map((n) => read<ScanPlan>(`${n}.json`));
+/** Every scan's buildings, and what of them was made by hand. */
+export const scannedBuildings = () => buildings ??= names().flatMap((n) => [...read<ScannedBuilding[]>(`${n}.solids.json`), ...BY_HAND[n]?.() ?? []]);
+
 export const PASSENGER_BRIDGE = 'Passenger bridge';
 let bridges: [number, number][][] | undefined;
 /** The roofs of every scan's passenger bridges, as triangles of lon, lat. */
 export function scannedBridges(): readonly (readonly [number, number][])[] {
   if (bridges) return bridges;
   bridges = [];
-  const scans = new URL('../../scans/', import.meta.url);
-  for (const file of readdirSync(scans)) {
-    if (!file.endsWith('.solids.json')) continue;
-    for (const { name, lat, lon, points: p, triangles: t } of JSON.parse(readFileSync(new URL(file, scans), 'utf8')) as ScannedBuilding[]) {
-      if (name !== PASSENGER_BRIDGE) continue;
-      const [east, north] = geoToLocal({ lat, lon, elevation: 0 }, lat + 0.001, lon + 0.001);
-      const at = (i: number): [number, number] => [lon + p[3 * i] / 1e5 / east, lat + p[3 * i + 2] / 1e5 / north];
-      for (let i = 0; i < t.length; i += 3) {
-        const [a, b, c] = [at(t[i]), at(t[i + 1]), at(t[i + 2])];
-        // Its walls are lines from above, and what is under its roof is the roof again.
-        if ((b[1] - a[1]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[1] - a[1]) > 1e-13) bridges.push([a, b, c]);
-      }
+  for (const { name, lat, lon, points: p, triangles: t } of scannedBuildings()) {
+    if (name !== PASSENGER_BRIDGE) continue;
+    const [east, north] = geoToLocal({ lat, lon, elevation: 0 }, lat + 0.001, lon + 0.001);
+    const at = (i: number): [number, number] => [lon + p[3 * i] / 1e5 / east, lat + p[3 * i + 2] / 1e5 / north];
+    for (let i = 0; i < t.length; i += 3) {
+      const [a, b, c] = [at(t[i]), at(t[i + 1]), at(t[i + 2])];
+      // Its walls are lines from above, and what is under its roof is the roof again.
+      if ((b[1] - a[1]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[1] - a[1]) > 1e-13) bridges.push([a, b, c]);
     }
   }
   return bridges;

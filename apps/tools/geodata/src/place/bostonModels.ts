@@ -1,23 +1,19 @@
-// Boston's own 3D model of its buildings (BPDA, Public Domain Dedication and License), as tiles of
-// core cityModels.ts, their walls from the city's property records (data.boston.gov, the same
+// Boston's own 3D model of its buildings (BPDA, Public Domain Dedication and License), for
+// cityTiles.ts, their walls from the city's property records (data.boston.gov, the same
 // licence): what each is finished with, never whose it is. Boston-only, public domain: a layer
 // apart from the OpenStreetMap buildings (ODbL).
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { strFromU8, unzipSync } from 'fflate';
-import { MeshoptSimplifier } from 'meshoptimizer';
 import { parseCsv } from '../csv.ts';
 import { BUILD_CACHE, UA } from '../paths.ts';
-import {
-  COVER, covered, emptyCover, encodeCityTile, geoToLocal, setCover, tileBounds, tileOf, type CityBuilding, type Facade, type GeoPoint, type TileKey,
-} from './simCore.ts';
+import { geoToLocal, tileBounds, type Facade, type TileKey } from './simCore.ts';
+import { numberOf, type CityPart } from './cityTiles.ts';
+import { BRICK, CONCRETE, GLASS, HOUSES, METAL, PALE, WOOD, type Colours } from './cityWalls.ts';
 import { closeDecks } from './decks.ts';
-import { loganTower } from './loganTower.ts';
-import type { ScannedBuilding, ScanPlan } from './scanned.ts';
-import { facesOf, type Solid } from './solid.ts';
+import type { Solid } from './solid.ts';
 import { fromStatePlane, toStatePlane } from './statePlane.ts';
-import { cached, mercatorPixel, network, TILE } from './tiles.ts';
-import { imageryPixels, type WorldImagerySource } from './worldImagery.ts';
+import { cached, network } from './tiles.ts';
 
 const MODELS = 'https://maps.bostonplans.org/3d/Bos3d_BldgModels_20260624_OBJ';
 const RECORDS = 'https://data.boston.gov/dataset/e02c44d2-3c64-459c-8fe2-e1ce5f38a035/resource/ee73430d-96c0-423e-ad21-c4cfb54c8961/download/fy2026-property-assessment-data_rev.csv';
@@ -87,16 +83,6 @@ export function wallsOf(records: Record<string, string>[]): Map<string, Walls> {
   }
   return all;
 }
-
-type Colours = readonly (readonly [number, number, number])[];
-const BRICK: Colours = [[152, 88, 70], [166, 104, 84], [138, 90, 76], [178, 122, 98], [160, 110, 92], [146, 100, 86], [190, 146, 120]];
-/** Brownstone and limestone stand among a street's bricks; the houses' records tell none of the three apart. */
-const HOUSES: Colours = [...BRICK, ...BRICK, [132, 104, 88], [150, 122, 104], [188, 174, 152]];
-const PALE: Colours = [[196, 188, 172], [180, 172, 158], [205, 200, 188]];
-const CONCRETE: Colours = [[178, 174, 166], [164, 160, 152], [190, 186, 178]];
-const GLASS: Colours = [[140, 153, 166], [120, 135, 148], [156, 164, 170]];
-const WOOD: Colours = [[232, 232, 226], [190, 193, 190], [216, 204, 174], [172, 190, 206], [224, 210, 160], [196, 180, 164], [150, 160, 150]];
-const METAL: Colours = [[186, 190, 194], [204, 200, 190], [170, 180, 188]];
 /** How the records' finishes look; the first that fits. */
 const FINISHES: readonly (readonly [RegExp, Facade, Colours])[] = [
   [/concr & glass/i, 'office', CONCRETE],
@@ -142,79 +128,15 @@ export function parseObj(text: string) {
   }
   return { points, triangles };
 }
-
-const numberOf = (s: string) => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
-
-/** Logan's, from a laser scan (scanBuildings.ts), and its tower: the city's model has little there. */
-let scanned: ScannedBuilding[] | undefined;
-const loganBuildings = () => scanned ??= [
-  ...JSON.parse(readFileSync(new URL('../../scans/logan.solids.json', import.meta.url), 'utf8')) as ScannedBuilding[], ...loganTower(),
-];
-
-const plan = JSON.parse(readFileSync(new URL('../../scans/logan.json', import.meta.url), 'utf8')) as ScanPlan;
-const within = (ring: [number, number][], [x, z]: readonly [number, number]) => {
-  let is = false;
-  ring.forEach(([a, b], i) => { const [c, d] = ring[(i + 1) % ring.length]; if ((b > z) !== (d > z) && x < a + (c - a) * (z - b) / (d - b)) is = !is; });
-  return is;
-};
-
 /** Parts that a bridge is cut into, m a side: a tile holds what is near its middle. */
 const SPAN = 300;
-const BRIDGE = [182, 178, 170] as const, ROAD = [112, 112, 114] as const;
+const BRIDGE = [182, 178, 170] as const;
 
-/** photo: the aerial picture that the roofs' colours are taken from. */
-export async function bakeBostonTile(tile: TileKey, photo?: WorldImagerySource): Promise<Uint8Array> {
-  const buildings: CityBuilding[] = [], cover = emptyCover(), b = tileBounds(tile);
-  const inTile = (lat: number, lon: number) => [(lon - b.west) / (b.east - b.west), (lat - b.south) / (b.north - b.south)] as const;
+/** The city's buildings and bridges that a tile meets (a CityReader). */
+export async function* bostonParts(tile: TileKey): AsyncGenerator<CityPart> {
   walls ??= parcelWalls();
   walls.catch(() => { walls = undefined; }); // asked for again next time
   const parcels = await walls;
-  await MeshoptSimplifier.ready;
-  const colourAt = photo ? await photoOf(photo, tile) : undefined;
-  type Look = (tall: number, area: number) => Pick<CityBuilding, 'facade' | 'wall'> & { roof?: CityBuilding['roof'] };
-  /** Where each building that is in stands: the city has some twice. */
-  const stood: { lat: number; lon: number; tall: number; area: number }[] = [];
-  /** Heights from the ground, or a bridge's from the sea. */
-  function add(solid: Solid, centre: GeoPoint, lot: number, look: Look, { bridge = false, error = 2 } = {}) {
-    const { points, faces, large, own } = facesOf(solid, { raised: bridge, error });
-    if (!faces.length) return;
-    const spots = solid.triangles.map((t) => t.map((i) => solid.points[i])).filter((t) => upward(t) > 0.35).map((t) => t.map(([x, , z]) => {
-      const at = localPlace(centre, x, z);
-      return inTile(at.lat, at.lon);
-    }));
-    if (!bridge) for (const t of spots) fill(cover, t);
-    // Of a bridge only its towers: the open map has them as buildings.
-    else for (const [x, y, z] of solid.points) if (y > 50) for (const p of [-6, 0, 6]) for (const q of [-6, 0, 6]) { const at = localPlace(centre, x + p, z + q); setCover(cover, ...inTile(at.lat, at.lon)); }
-    const home = tileOf(centre.lat, centre.lon, tile.z);
-    if (home.x !== tile.x || home.y !== tile.y) return; // the tile next to it has it
-    const tall = Math.max(...points.map((p) => p[1]));
-    if (tall < 2 && !bridge) return;
-    const xs = points.map((p) => p[0]), zs = points.map((p) => p[2]);
-    const area = (Math.max(...xs) - Math.min(...xs)) * (Math.max(...zs) - Math.min(...zs));
-    if (!bridge) {
-      // Its own middle: the parts of one building (Logan's tower) may be counted from one place.
-      const { lat, lon } = localPlace(centre, (Math.max(...xs) + Math.min(...xs)) / 2, (Math.max(...zs) + Math.min(...zs)) / 2);
-      const twin = stood.some((o) => Math.abs(o.tall - tall) < 1 && Math.abs(o.area / area - 1) < 0.1 && Math.hypot(...geoToLocal({ lat, lon, elevation: 0 }, o.lat, o.lon)) < 3);
-      if (twin) return;
-      stood.push({ lat, lon, tall, area });
-    }
-    const [u, v] = inTile(centre.lat, centre.lon), { roof, ...walls } = look(tall, area);
-    buildings.push({ u, v, tall: Math.max(0, tall), sea: bridge, ...walls, roof: roof ?? (colourAt && roofColour(spots, colourAt)) ?? (bridge ? ROAD : ROOFS[(lot >>> 8) % ROOFS.length]), points: points.flat(), faces, large, own });
-  }
-
-  const near = loganBuildings().filter((s) => { const [u, v] = inTile(s.lat, s.lon); return u > -0.6 && v > -0.6 && u < 1.6 && v < 1.6; });
-  const addScanned = (s: ScannedBuilding) => add({
-    points: Array.from({ length: s.points.length / 3 }, (_, i) => [s.points[3 * i] / 100, s.points[3 * i + 1] / 100, s.points[3 * i + 2] / 100]),
-    triangles: Array.from({ length: s.triangles.length / 3 }, (_, i) => [s.triangles[3 * i], s.triangles[3 * i + 1], s.triangles[3 * i + 2]]),
-  }, { lat: s.lat, lon: s.lon, elevation: 0 }, numberOf(s.name), () => ({ facade: s.facade, wall: s.wall, roof: s.roof }), { error: 1 }); // roofs that lie near each other's heights: 2 m made tents of them
-  for (const s of near) if (!s.rest) addScanned(s);
-  const logan = cover.slice();
-  // Nothing else stands among the terminals: the scan has all that there is.
-  if (near.length) for (let y = 0; y < COVER; y++) for (let x = 0; x < COVER; x++) {
-    const u = (x + 0.5) / COVER, v = (y + 0.5) / COVER, at = geoToLocal({ ...plan.origin, elevation: 0 }, b.south + v * (b.north - b.south), b.west + u * (b.east - b.west));
-    if (plan.zones.some((z) => within(z.outline, at))) setCover(cover, u, v);
-  }
-
   for (const name of bostonTiles(tile)) {
     const file = `BOS_${name}_BldgModels_OBJ.zip`;
     const pack = unzipSync(await cached(join('boston', file), `${MODELS}/${file}`), { filter: (f) => f.name.endsWith('.zip') });
@@ -248,26 +170,16 @@ export async function bakeBostonTile(tile: TileKey, photo?: WorldImagerySource):
         }
         for (const part of parts.values()) {
           const { centre, solid } = placed(part, 0);
-          add(trimmed(solid), centre, lot, () => ({ facade: 'plain', wall: BRIDGE }), { bridge: true, error: 0.7 });
+          yield { solid: trimmed(solid), centre, lot, look: () => ({ facade: 'plain', wall: BRIDGE }), bridge: true, error: 0.7 };
         }
         continue;
       }
       // The ground's height is in metres, whatever its name says; the model's own are feet.
       const { centre, solid } = placed(model.triangles, meta.Gnd_El_Ft != null ? meta.Gnd_El_Ft / FOOT : meta.Z_MIn_Ft ?? 0);
-      if (covered(logan, ...inTile(centre.lat, centre.lon))) continue;
       const recorded = parcels.get((meta.Parcel_ID ?? '').replace(/\s/g, '').padStart(10, '0')), known = KNOWN[meta.Name ?? ''];
-      add(solid, centre, lot, (tall, area) => dress(known ? { finish: known, year: recorded?.year ?? 0 } : recorded, tall, area, lot));
+      yield { solid, centre, lot, look: (tall, area) => dress(known ? { finish: known, year: recorded?.year ?? 0 } : recorded, tall, area, lot) };
     }
   }
-  // Hangars and sheds that only the scan has.
-  const city = cover.slice();
-  for (const s of near) {
-    if (!s.rest) continue;
-    let on = 0, all = 0;
-    for (let i = 0; i < s.points.length; i += 3) { const at = localPlace({ ...s, elevation: 0 }, s.points[i] * 0.007, s.points[i + 2] * 0.007); all++; if (covered(city, ...inTile(at.lat, at.lon))) on++; }
-    if (on < 0.3 * all) addScanned(s);
-  }
-  return encodeCityTile({ cover, buildings });
 }
 
 /** Only the corners that its triangles have. */
@@ -275,59 +187,4 @@ function trimmed({ points, triangles }: Solid): Solid {
   const ids = new Map<number, number>(), kept: Solid['points'] = [];
   const id = (i: number) => { let n = ids.get(i); if (n === undefined) { ids.set(i, n = kept.length); kept.push(points[i]); } return n; };
   return { triangles: triangles.map(([a, b, c]) => [id(a), id(b), id(c)]), points: kept };
-}
-
-const ROOFS: Colours = [[92, 94, 98], [120, 120, 118], [70, 70, 74], [140, 138, 132]];
-
-type Spot = readonly [number, number];
-type ColourAt = (u: number, v: number) => readonly number[] | undefined;
-/** Fine enough for a row house's roof: 0.9 m a pixel. */
-const PHOTO_ZOOM = 17;
-async function photoOf(source: WorldImagerySource, tile: TileKey): Promise<ColourAt> {
-  const n = 2 ** (PHOTO_ZOOM - tile.z), parts: (Buffer | undefined)[] = [], b = tileBounds(tile);
-  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) parts.push(await imageryPixels(source, PHOTO_ZOOM, tile.x * n + x, tile.y * n + y));
-  return (u, v) => {
-    const [px, py] = mercatorPixel(b.south + v * (b.north - b.south), b.west + u * (b.east - b.west), PHOTO_ZOOM);
-    const x = Math.floor(px) - tile.x * n * TILE, y = Math.floor(py) - tile.y * n * TILE;
-    if (x < 0 || y < 0 || x >= n * TILE || y >= n * TILE) return undefined;
-    const part = parts[Math.floor(y / TILE) * n + Math.floor(x / TILE)], at = (y % TILE * TILE + x % TILE) * 3;
-    return part && [part[at], part[at + 1], part[at + 2]];
-  };
-}
-
-/** The middle colour of a building's roofs as seen from the air. */
-function roofColour(roofs: readonly Spot[][], colourAt: ColourAt): [number, number, number] | undefined {
-  const seen: (readonly number[])[] = [], step = 1 / 1800;
-  for (const [a, b, c] of roofs) {
-    const n = Math.min(24, Math.max(2, Math.ceil(Math.max(Math.hypot(b[0] - a[0], b[1] - a[1]), Math.hypot(c[0] - a[0], c[1] - a[1])) / step / 2)));
-    for (let i = 0; i < n; i++) for (let j = 0; i + j < n; j++) {
-      const s = (i + 1 / 3) / n, t = (j + 1 / 3) / n;
-      const colour = colourAt(a[0] + s * (b[0] - a[0]) + t * (c[0] - a[0]), a[1] + s * (b[1] - a[1]) + t * (c[1] - a[1]));
-      if (colour) seen.push(colour);
-    }
-  }
-  if (seen.length < 4) return undefined;
-  return [0, 1, 2].map((k) => seen.map((c) => c[k]).sort((p, q) => p - q)[seen.length >> 1]) as [number, number, number];
-}
-
-const localPlace = (o: GeoPoint, x: number, z: number) => {
-  const [e, n] = geoToLocal(o, o.lat + 0.001, o.lon + 0.001);
-  return { lat: o.lat + z / n * 0.001, lon: o.lon + x / e * 0.001 };
-};
-
-/** How much a triangle faces up, -1..1 (the game's winding). */
-function upward([a, b, c]: (readonly [number, number, number])[]): number {
-  const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
-  const n = [u[2] * v[1] - u[1] * v[2], u[0] * v[2] - u[2] * v[0], u[1] * v[0] - u[0] * v[1]];
-  return n[1] / (Math.hypot(...n) || 1);
-}
-
-/** Marks the cells whose middle is in a triangle of tile coordinates. */
-function fill(cover: Uint8Array, [a, b, c]: (readonly [number, number])[]) {
-  const side = (p: readonly [number, number], q: readonly [number, number], u: number, v: number) => (q[0] - p[0]) * (v - p[1]) - (q[1] - p[1]) * (u - p[0]);
-  const from = (k: 0 | 1) => Math.max(0, Math.floor(Math.min(a[k], b[k], c[k]) * COVER)), to = (k: 0 | 1) => Math.min(COVER - 1, Math.ceil(Math.max(a[k], b[k], c[k]) * COVER));
-  for (let y = from(1); y <= to(1); y++) for (let x = from(0); x <= to(0); x++) {
-    const u = (x + 0.5) / COVER, v = (y + 0.5) / COVER, s = [side(a, b, u, v), side(b, c, u, v), side(c, a, u, v)];
-    if (s.every((n) => n >= 0) || s.every((n) => n <= 0)) setCover(cover, u, v);
-  }
 }
