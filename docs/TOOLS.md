@@ -86,8 +86,19 @@ keyboard flies, and Esc opens the pause menu. A computer with a headset of its o
 | f-light simulator | to do, with the public store | (none) | the public store | none |
 
 They install side by side and keep separate saved data. For a change to try at once, open the dev server in the phone's
-browser instead. The test app takes Boston from this copy's Geodata; where it is not built, set `F_LIGHT_PLACES` to
-another copy's `apps/tools/geodata/data/places`. Sizes on 2026-12-25: test 120.5 MB, 46.6 MB offline.
+browser instead (tag `...-dev`).
+
+Which build is it?
+
+- **While building:** the first and last lines name the app, its version and where its maps come from.
+- **In the game:** the tag at the top, with the commit under it (`fb7d42bf`; `fb7d42bf*` had changes not committed).
+  Previews show it too; the dev server does not, as it follows the files.
+- **On the phone:** the app's name under its icon, and Android's App info, such as `0.2.0-test+fb7d42bf`.
+
+The test app takes Boston from this copy's Geodata and builds again, there, any tile in a format of before. Where Boston
+was never built, copy the tiles from a copy that has them, or set `F_LIGHT_PLACES` to its `apps/tools/geodata/data/places`
+(tiles are then built again in that copy). Sizes on 2026-12-25: test 128.9 MB, of which Boston's 3D model is over half
+of what was added; offline 46.6 MB.
 The test app is saved as `.cache/android/f-light-test.apk`; `pnpm android:smoke SERIAL --test` tests it.
 
 The APK requires Android 11 (API 30) or newer. Use the kPad for minimum-version tests.
@@ -99,7 +110,7 @@ On Windows the wrapper also looks for JDK 21 under `.cache/android/` and the SDK
 under `%LOCALAPPDATA%\Android\Sdk`. The checked-in Gradle wrapper downloads Gradle.
 Capacitor sync generates the local Gradle project paths after pnpm installs packages.
 
-This rebuilds `apps/web/dist` in Android mode with no remote API or remote places,
+Both rebuild `apps/web/dist` in Android mode with no remote API (and, offline, no remote places),
 checks branding, syncs Capacitor and assembles a debug APK. Rebuild before deploying
 the web app. The debug ID is `com.flightsimulator.flight.debug`. The base ID is
 provisional until Play registration. The debug key belongs to the build machine.

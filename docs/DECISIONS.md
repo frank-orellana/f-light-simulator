@@ -73,6 +73,11 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
 
 ### Decided
 
+- **One Android app for each purpose** (Frank, 2026-12-25), each with its own name and ID, installed side by
+  side: offline, test (the Test store) and, later, the public one. Same code; only the address, name
+  and packed maps differ. None points at a developer's computer: the phone's browser does that. The
+  tag at the top names the build and its commit ([Android debug build](TOOLS.md#android-debug-build)).
+  Boston is packed in the test app to try it (82 MB more); other cities are to be downloaded.
 - **Android 11 minimum** (2026-12-17). Ship and test the Capacitor app on API 30
   and newer. Keep the Android 10 BV4900Pro as the low-end browser benchmark only.
 

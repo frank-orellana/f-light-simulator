@@ -92,6 +92,9 @@ is not built yet is greyed out with "Later" in the UI:
         - [ ] Frank: a lawyer looks at it with the LLC's terms of use. Those and store protection (Steam)
           must not restrict these tiles (ODbL 4.7).
       - [ ] Release Boston's own 3D model (`tiles/city`, 28 MB for 30 tiles) to players too.
+      - [ ] A release builds every tile a flight can reach, and says how many it left out. Today it takes those
+        already built, where someone flew: within 12 km, Norwood has 22 of 164 tiles of buildings online,
+        Lake Tahoe 43 of 154, MSLP 29 of 102; Boston in the Android test app 84 of 166, and streets 24.
       - [ ] Host the airport search index.
       - [ ] Sync status could then also compare against the remote prod R2 `index.json`.
 - [ ] Landmarks (`pnpm landmarks`, DONE.md):
