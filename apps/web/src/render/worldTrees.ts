@@ -163,19 +163,14 @@ export function createWorldTrees(scene: Scene, builds: BuildQueue) {
     const seedBase = entry.tile.x * 31 + entry.tile.y * 97;
     const forMap = map, footing = new Footing(map.world?.chunksIn(r) ?? [], (x, z) => heightAt(forMap, x, z));
 
-    for (let i = 0; i < entry.trees.length; i++) {
-      if (i % STEP === STEP - 1) {
-        yield;
-        if (map !== forMap || template !== like || scenery !== forScenery || loaded.get(tileName(entry.tile)) !== entry) return; // built anew, or gone
-      }
-      if (share < 1 && !treeShown(i, share)) continue;
-      const t = entry.trees[i];
+    const plant = (t: WorldTree, i: number) => {
+      if (share < 1 && !treeShown(i, share)) return;
       const x = r.x0 + t.u * width;
       const z = r.z0 + t.v * depth;
       // Skip trees inside the POI's own dense trees.bin square or on runways/taxiways/aprons.
-      if (forSkip && x > forSkip.x0 && x < forSkip.x1 && z > forSkip.z0 && z < forSkip.z1) continue;
-      if (paving.length && onPaving(paving, x, z, CLEAR)) continue;
-      if (map.world?.surfaceAt(x, z, 6)) continue;
+      if (forSkip && x > forSkip.x0 && x < forSkip.x1 && z > forSkip.z0 && z < forSkip.z1) return;
+      if (paving.length && onPaving(paving, x, z, CLEAR)) return;
+      if (forMap.world?.surfaceAt(x, z, 6)) return;
 
       const ground = footing.heightAt(x, z);
       const rn = (k: number) => pick(seedBase + i + k * 0.137);
@@ -202,6 +197,12 @@ export function createWorldTrees(scene: Scene, builds: BuildQueue) {
       byKind[k].push(matrix);
       summer.push(sum[0], sum[1], sum[2], k);
       autumn.push(aut[0], aut[1], aut[2], k);
+    };
+    for (let i = 0; i < entry.trees.length; i++) {
+      plant(entry.trees[i], i);
+      if (i % STEP < STEP - 1) continue;
+      yield;
+      if (map !== forMap || template !== like || scenery !== forScenery || loaded.get(tileName(entry.tile)) !== entry) return; // built anew, or gone
     }
 
     clearMesh(entry);

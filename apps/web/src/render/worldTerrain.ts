@@ -117,11 +117,9 @@ interface ImageryEntry {
   used: number;
 }
 
-/** A tile's ground as a mesh placed at its centre; triangles inside skip (the map's own terrain) left out. */
-function* tileMesh(scene: Scene, material: StandardMaterial, map: FieldMap, tile: TileKey, chunk: TerrainChunk, skip: number) {
-  const r = tileRect(map.origin!, tile), base = map.origin!.elevation;
-  const cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2;
-  const { size, heights } = chunk, max = size - 1;
+/** A tile's heights, level at airports and eased into the map's own terrain. */
+function heightsFor(map: FieldMap, tile: TileKey, { size, heights }: TerrainChunk, skip: number) {
+  const r = tileRect(map.origin!, tile), base = map.origin!.elevation, max = size - 1;
   const dx = (r.x1 - r.x0) / max, dz = (r.z1 - r.z0) / max;
   const flattenPois = tile.z <= MAX_TERRAIN_ZOOM && !map.terrain && map.pois?.length ? map.pois : undefined;
   let meshHeights = heights;
@@ -158,6 +156,16 @@ function* tileMesh(scene: Scene, material: StandardMaterial, map: FieldMap, tile
       }
     }
   }
+  return meshHeights;
+}
+
+/** A tile's ground as a mesh placed at its centre; triangles inside skip (the map's own terrain) left out. */
+function* tileMesh(scene: Scene, material: StandardMaterial, map: FieldMap, tile: TileKey, chunk: TerrainChunk, skip: number) {
+  const r = tileRect(map.origin!, tile), base = map.origin!.elevation;
+  const cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2;
+  const { size, heights } = chunk, max = size - 1;
+  const dx = (r.x1 - r.x0) / max, dz = (r.z1 - r.z0) / max;
+  const meshHeights = heightsFor(map, tile, chunk, skip);
   yield;
   const rtin = rtinFor(size), far = (r.x1 - r.x0) * FAR_ERROR, errors = rtin.errors(meshHeights, FLAT + 0.01);
   yield;
@@ -194,11 +202,10 @@ function* tileMesh(scene: Scene, material: StandardMaterial, map: FieldMap, tile
     const onBorder = (p: number, q: number) => (col(p) === col(q) && (col(p) === 0 || col(p) === max))
       || (row(p) === row(q) && (row(p) === 0 || row(p) === max));
     const at = (i: number, low = false) => corner(col(i), row(i), low);
-    for (let t = 0; t < triangles.length; t += 3) {
-      if (t % 3000 === 0) yield;
+    const add = (t: number) => {
       const a = triangles[t];
       let b = triangles[t + 1], c = triangles[t + 2];
-      if (inside(a) && inside(b) && inside(c)) continue;
+      if (inside(a) && inside(b) && inside(c)) return;
       // Clockwise seen from above in Babylon's left-handed axes (as in terrain.ts).
       if ((col(b) - col(a)) * (row(c) - row(a)) - (row(b) - row(a)) * (col(c) - col(a)) <= 0) [b, c] = [c, b];
       indices.push(at(a), at(b), at(c));
@@ -206,6 +213,10 @@ function* tileMesh(scene: Scene, material: StandardMaterial, map: FieldMap, tile
         // Seen from outside the tile only: from inside its own ground hides it.
         if (onBorder(p, q)) indices.push(at(p), at(p, true), at(q), at(q), at(p, true), at(q, true));
       }
+    };
+    for (let t = 0; t < triangles.length; t += 3) {
+      add(t);
+      if (t % 3000 === 0) yield;
     }
   };
   // The far one first: its corners then lie together at the start.

@@ -130,9 +130,8 @@ function* meshData(list: readonly Placed[], x0: number, z0: number, range: Range
   const positions = new Float32Array(corners * 3), normals = new Int8Array(corners * 4), colours = new Uint8Array(corners * 4), walls = new Int16Array(corners * 4);
   const indices = new Uint32Array(corners);
   const ways: number[] = [], ends: number[] = [];
-  let n = 0, k = 0, pause = STEP;
-  for (const { b, x, z, ground } of list) {
-    if (k > pause) { yield; pause = k + STEP; }
+  let n = 0, k = 0;
+  const add = ({ b, x, z, ground }: Placed) => {
     const p = b.points, used = new Int32Array(p.length / 3).fill(-1);
     for (let [f, end] = range(b); f < end; f++) {
       const { corners: c, start, length } = b.faces[f], first = n;
@@ -172,25 +171,34 @@ function* meshData(list: readonly Placed[], x0: number, z0: number, range: Range
       ways.push(wayOf(nx, ny, nz));
       ends.push(k);
     }
+  };
+  let pause = STEP;
+  for (const one of list) {
+    add(one);
+    if (k > pause) { yield; pause = k + STEP; }
   }
   yield;
   const arranged = arrange(n > 65535 ? indices : new Uint16Array(indices), ways, ends);
   yield;
-  // Corners in the order they are first used, those of the walls that face one way together: phones'
-  // GPUs work them out some neighbours at a time, wanted or not.
+  return { ...inOrderOfUse({ positions, normals, colours, walls }, n, arranged.indices), arranged };
+}
+
+/** Corners in the order they are first used, those of the walls that face one way together: phones'
+ * GPUs work them out some neighbours at a time, wanted or not. The indices are changed to it in place. */
+function inOrderOfUse({ positions, normals, colours, walls }: { positions: Float32Array; normals: Int8Array; colours: Uint8Array; walls: Int16Array }, n: number, indices: Uint16Array | Uint32Array) {
   const place = new Int32Array(n).fill(-1), of = new Uint32Array(n);
   let next = 0;
-  for (let i = 0; i < arranged.indices.length; i++) {
-    const c = arranged.indices[i];
+  for (let i = 0; i < indices.length; i++) {
+    const c = indices[i];
     if (place[c] < 0) { of[next] = c; place[c] = next++; }
-    arranged.indices[i] = place[c];
+    indices[i] = place[c];
   }
   const inOrder = <T extends Float32Array | Int8Array | Uint8Array | Int16Array>(data: T, size: number): T => {
     const out = data.slice(0, size * n) as T;
     for (let i = 0; i < n; i++) for (let j = 0; j < size; j++) out[size * i + j] = data[size * of[i] + j];
     return out;
   };
-  return { positions: inOrder(positions, 3), normals: inOrder(normals, 4), colours: inOrder(colours, 4), walls: inOrder(walls, 4), arranged };
+  return { positions: inOrder(positions, 3), normals: inOrder(normals, 4), colours: inOrder(colours, 4), walls: inOrder(walls, 4) };
 }
 
 function cityMesh(name: string, scene: Scene, material: Material, x: number, z: number, { arranged, ...data }: NonNullable<ReturnType<ReturnType<typeof meshData>['next']>['value']>, pool?: Pool) {

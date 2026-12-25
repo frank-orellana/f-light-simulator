@@ -46,12 +46,7 @@ export class CitySolids {
     this.remove(name);
     const own = new Set<number>(), tile = { ...r, cover, cells: own };
     this.tiles.set(name, tile);
-    let n = 0;
-    for (const b of buildings) {
-      if (++n % 32 === 0) {
-        yield;
-        if (this.tiles.get(name) !== tile) return;
-      }
+    const place = (b: CityBuilding) => {
       const at: Placed = { b, x: r.x0 + b.u * (r.x1 - r.x0), z: r.z0 + b.v * (r.z1 - r.z0), tile: name };
       let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
       for (let i = 0; i < b.points.length; i += 3) {
@@ -71,6 +66,12 @@ export class CitySolids {
           own.add(k);
         }
       }
+    };
+    for (let n = 0; n < buildings.length; n++) {
+      place(buildings[n]);
+      if (n % 32 < 31) continue;
+      yield;
+      if (this.tiles.get(name) !== tile) return;
     }
     this.stood.clear();
   }

@@ -12,7 +12,8 @@ const LEAST = 2, MOST = 8, A_JOB = 0.2;
 /**
  * What builds something. A long one is a generator: it yields every ms or so, and goes on in the same frame
  * or the next. The game goes on meanwhile: after a yield, look whether what is being built is still wanted,
- * and put it in the scene at the end, whole.
+ * and put it in the scene at the end, whole. Its loops belong in functions of their own: right in a generator
+ * the same code takes twice as long in Chrome, and three to five times in Firefox.
  */
 export type Job = () => void | Generator<void, void>;
 

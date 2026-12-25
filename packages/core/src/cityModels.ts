@@ -169,8 +169,7 @@ export function* decodingCityTile(buffer: ArrayBuffer | Uint8Array): Generator<v
   const cover = bytes.slice(at, at + COVER_BYTES);
   at += COVER_BYTES;
   const buildings: CityBuilding[] = [];
-  for (let n = 0; n < count; n++) {
-    if (n % 32 === 31) yield;
+  const read = () => {
     const u = u16() / 65535, v = u16() / 65535, tall = u16() / 10, facade = FACADES[u8()] ?? 'plain', sea = u8() === 1;
     const wall = [u8(), u8(), u8()] as const, roof = [u8(), u8(), u8()] as const;
     const corners = u16(), faceCount = u16(), large = u16(), own = u16();
@@ -183,6 +182,10 @@ export function* decodingCityTile(buffer: ArrayBuffer | Uint8Array): Generator<v
       at += 2 * size;
     }
     buildings.push({ u, v, tall, facade, sea, wall, roof, points, faces, large, own });
+  };
+  for (let n = 0; n < count; n++) {
+    read();
+    if (n % 32 === 31) yield;
   }
   return { cover, buildings };
 }
