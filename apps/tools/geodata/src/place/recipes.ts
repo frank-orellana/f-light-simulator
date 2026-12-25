@@ -230,7 +230,7 @@ export function imageryForSource(sourceId: string): NonNullable<PlaceRecipe['ima
 }
 
 export const ESA_WORLDCOVER_FOREST: Record<number, Stand> = {
-  10: { place: 0, conifers: 0.35, density: 0.9, height: [9, 20] },  // Tree cover
+  10: { place: 0, conifers: 0.35, density: 0.9, height: [9, 20], typed: true }, // Tree cover
   20: { place: 2, conifers: 0.2, density: 0.25, height: [2.5, 6] }, // Shrubland
   95: { place: 1, conifers: 0.05, density: 0.75, height: [5, 12] }, // Mangroves
 };
@@ -279,7 +279,7 @@ export function regionalDefaultsFor(
         airport: nearRunways(runways, 300, 0),
         treeless: nearRunways(runways, 110, 300),
       }),
-      vintage: { 'world-esa-worldcover': '2021', 'us-usgs-nhd': 'current' },
+      vintage: { 'world-esa-worldcover': '2021', 'world-copernicus-forest-type': '2019', 'us-usgs-nhd': 'current' },
     };
   }
   if (cc) {
@@ -291,7 +291,7 @@ export function regionalDefaultsFor(
         airport: nearRunways(runways, 300, 0),
         treeless: nearRunways(runways, 110, 300),
       }),
-      vintage: { 'world-eox-s2cloudless': '2016', 'world-esa-worldcover': '2021' },
+      vintage: { 'world-eox-s2cloudless': '2016', 'world-esa-worldcover': '2021', 'world-copernicus-forest-type': '2019' },
     };
   }
   return undefined;

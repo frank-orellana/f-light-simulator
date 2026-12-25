@@ -21,7 +21,8 @@ import { PLACES_DIR } from './paths.ts';
 import { elevation, TERRAIN_SOURCE } from './place/elevation.ts';
 import { placeOsmLicence } from './place/osmLicence.ts';
 import { terrainTilesAttribution, terrainTilesCredit } from './place/terrainCredit.ts';
-import { buildFeatures, FEATURE_FILES, STREETS_SOURCE_ID, type FeatureRecipe } from './place/features.ts';
+import { buildFeatures, FEATURE_FILES, STREETS_SOURCE_ID, typesForest, type FeatureRecipe } from './place/features.ts';
+import { FOREST_TYPE_SOURCE_ID } from './place/forestTypes.ts';
 import { buildImage } from './place/ground.ts';
 import {
   BUILDER_ID, ftToM, PLACE_SCHEMA, type PlaceDetailZone, type PlaceFile, type PlaceTier,
@@ -527,6 +528,7 @@ const used = [...new Set([
   ...photoCredits,
   ...(terrain || plan.terrain.length ? [TERRAIN_SOURCE] : []),
   ...Object.values(featureFiles ?? {}).map((f) => f.sourceId),
+  ...(features && featureFiles?.trees && typesForest(features) ? [FOREST_TYPE_SOURCE_ID] : []),
   ...landmarks.flatMap((l) => (l.sourceId ? [l.sourceId] : [])),
 ])];
 const reasons: string[] = [];

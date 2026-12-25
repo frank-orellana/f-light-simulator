@@ -24,7 +24,7 @@ import { tileName, tileOf, tileRect, type TileKey } from './worldTiles.ts';
 export const WORLD_TREE_ZOOM = 14;
 export const WORLD_TREE_VERSION = 1;
 /** Goes up when trees are placed by other rules (geodata worldTrees.ts, treeClearings.ts): tiles made before are made again. */
-export const WORLD_TREE_RULES = 1;
+export const WORLD_TREE_RULES = 2;
 const HEADER_BYTES = 8;
 const RECORD_BYTES = 8;
 const MAX_U16 = 65535;

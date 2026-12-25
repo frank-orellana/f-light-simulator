@@ -53,7 +53,7 @@ export function worldCoverTileId(lat0: number, lon0: number): { tileId: string; 
 }
 
 /** Fetches an HTTP byte range with retries and caches it on disk; returns null on 404 (open ocean). */
-async function cachedRange(key: string, url: string, start: number, end: number): Promise<Buffer | null> {
+export async function cachedRange(key: string, url: string, start: number, end: number): Promise<Buffer | null> {
   const file = join(BUILD_CACHE, key);
   if (!network.noCache && existsSync(file)) {
     const buf = readFileSync(file);
@@ -76,7 +76,7 @@ async function cachedRange(key: string, url: string, start: number, end: number)
     }
     await sleep(1500 * (attempt + 1));
   }
-  throw new Error(`ESA WorldCover range fetch failed (${start}-${end}): ${url}`);
+  throw new Error(`range fetch failed (${start}-${end}): ${url}`);
 }
 
 function parseClassicTiffHeader(buf: Buffer) {

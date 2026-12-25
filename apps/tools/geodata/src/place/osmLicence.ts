@@ -46,4 +46,6 @@ The other folders hold no OpenStreetMap data and are not under this licence. Ada
 
 The land cover under trees/: © ESA WorldCover project 2021 (contains modified Copernicus Sentinel data
 2021), CC BY 4.0. https://creativecommons.org/licenses/by/4.0/
+Which trees those are: Copernicus Global Land Service, Land Cover 100 m, collection 3, 2019 (Buchhorn
+et al., https://doi.org/10.5281/zenodo.3939050), CC BY 4.0.
 `;
