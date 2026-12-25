@@ -36,8 +36,23 @@ export function tileBounds({ z, x, y }: TileKey) {
   return { west: x / n * 360 - 180, east: (x + 1) / n * 360 - 180, north: rowLat(y, z), south: rowLat(y + 1, z) };
 }
 
+/** Those worked out for a place: the same few hundred are asked for again and again as it is flown over. */
+const rects = new WeakMap<GeoPoint, Map<string, TileRect>>();
+const RECTS = 4000;
+export type TileRect = Readonly<{ x0: number; z0: number; x1: number; z1: number }>;
+
 /** A tile in a map's local frame: metres east (x) and north (z) of its origin. */
-export function tileRect(origin: GeoPoint, tile: TileKey) {
+export function tileRect(origin: GeoPoint, tile: TileKey): TileRect {
+  let known = rects.get(origin);
+  if (!known) rects.set(origin, known = new Map());
+  const name = tileName(tile);
+  let rect = known.get(name);
+  if (rect) return rect;
+  if (known.size >= RECTS) known.clear();
+  known.set(name, rect = edgesOf(origin, tile));
+  return rect;
+}
+function edgesOf(origin: GeoPoint, tile: TileKey): TileRect {
   const { west, east, south, north } = tileBounds(tile);
   const [x0, z0] = geoToLocal(origin, south, west);
   const [x1, z1] = geoToLocal(origin, north, east);
