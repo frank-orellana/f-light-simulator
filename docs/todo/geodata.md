@@ -156,12 +156,6 @@ is not built yet is greyed out with "Later" in the UI:
       the same POI repository format with proper attribution metadata.
 
 ## Bugs and checks
-- [ ] Tree types by region: ESA WorldCover only says "tree cover", so every place without a local
-      source gets the same mix, 35% conifers (`ESA_WORLDCOVER_FOREST` in
-      `apps/tools/geodata/src/place/recipes.ts`). Lake Tahoe (KTVL) should be almost all pine and fir:
-      - [ ] Find a source of forest type that may ship (e.g. US LANDFIRE or NLCD, Copernicus elsewhere).
-      - [ ] Built places' trees from it.
-      - [ ] World tree tiles from it.
 - [ ] Test remaining European/international WMS/WMTS sources to confirm magic-byte sniffing,
       blank-tile detection, and region bounds behave cleanly.
 
