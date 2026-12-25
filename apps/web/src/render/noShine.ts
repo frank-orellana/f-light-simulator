@@ -2,6 +2,7 @@
 // a highlight, which its black specular colour then wipes out.
 import type { Material } from '@babylonjs/core/Materials/material';
 import { MaterialPluginBase } from '@babylonjs/core/Materials/materialPluginBase';
+import { HAZE_FROM_EYE } from './haze';
 
 class NoShine extends MaterialPluginBase {
   constructor(material: Material) {
@@ -13,6 +14,7 @@ class NoShine extends MaterialPluginBase {
     defines.NO_SHINE = true;
     defines.SPECULARTERM = false;
   }
+  override getCustomCode(shaderType: string): Record<string, string> | null { return shaderType === 'fragment' ? HAZE_FROM_EYE : null; }
 }
 
 export function noShine(material: Material) { new NoShine(material); }
