@@ -5,6 +5,8 @@ import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { promisify } from 'node:util';
+import { brotliCompress } from 'node:zlib';
 import { AwsClient } from 'aws4fetch';
 import { cacheControlOf, StoreConflict, StoreError, type ReleaseStore } from './releaseStore.ts';
 
@@ -37,6 +39,10 @@ export function r2Settings(name: string, file = R2_FILE): R2Settings | undefined
   return s && FIELDS.every((f) => typeof s[f] === 'string' && s[f].trim()) ? Object.fromEntries(FIELDS.map((f) => [f, s[f]!.trim()])) as unknown as R2Settings : undefined;
 }
 
+const pack = promisify(brotliCompress);
+/** Kept in Brotli, a third of the size for a city; browsers unpack it themselves. Photos are small already, and Cloudflare packs JSON on the way. */
+const packed = (key: string) => key.endsWith('.bin');
+
 const TYPES: Record<string, string> = {
   '.txt': 'text/plain; charset=utf-8', '.json': 'application/json', '.jpg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp',
 };
@@ -63,7 +69,8 @@ export function r2Store(settings: () => R2Settings | undefined, firstWait = 300)
         method, body: data && new Uint8Array(data),
         headers: { ...headers, 'x-amz-content-sha256': createHash('sha256').update(data ?? '').digest('hex') },
       });
-      // Not signed: Cloudflare may change it on the way. Compressed, a file's tag would be a weak one.
+      // Not signed: Cloudflare may change it on the way. Compressed on the way, a file's tag would be a weak one.
+      // What is kept compressed comes so all the same, and fetch unpacks it.
       request.headers.set('accept-encoding', 'identity');
       try {
         const res = await fetch(request, { signal: AbortSignal.timeout(120_000) });
@@ -95,8 +102,9 @@ export function r2Store(settings: () => R2Settings | undefined, firstWait = 300)
     put: async (key, data, replaces) => {
       const r = await send('PUT', key, {
         'content-type': TYPES[path.extname(key)] ?? 'application/octet-stream', 'cache-control': cacheControlOf(key),
+        ...(packed(key) ? { 'content-encoding': 'br' } : {}),
         ...(replaces === null ? { 'if-none-match': '*' } : replaces === undefined ? {} : { 'if-match': replaces }),
-      }, data);
+      }, packed(key) ? await pack(data) : data);
       if (r.status === 200) return;
       if (r.status !== 412) throw refused(key, r);
       // An earlier try may have arrived although its answer did not.

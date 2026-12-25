@@ -6,6 +6,7 @@ import { createServer, type IncomingMessage } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { brotliDecompressSync } from 'node:zlib';
 import { r2Settings, r2Store } from '../src/place/r2Store.ts';
 import { StoreConflict } from '../src/place/releaseStore.ts';
 
@@ -27,7 +28,7 @@ function signed(req: IncomingMessage, body: Buffer): boolean {
 /** A stand-in for R2 on this computer. before, after: answers given instead, before or after the
  *  request is done (0: the connection is cut). */
 async function standIn(t: TestContext) {
-  const files = new Map<string, { data: Buffer; type?: string; cache?: string }>();
+  const files = new Map<string, { data: Buffer; type?: string; cache?: string; encoding?: string }>();
   const s = { files, requests: 0, before: [] as number[], after: [] as number[] };
   const tagOf = (data: Buffer) => `"${createHash('md5').update(data).digest('hex')}"`;
   const answer = (req: IncomingMessage, body: Buffer): [number, string | Buffer, Record<string, string>?] => {
@@ -36,7 +37,7 @@ async function standIn(t: TestContext) {
     const [, bucket, ...rest] = decodeURIComponent(req.url!).split('/'), key = rest.join('/');
     if (bucket !== 'maps') return error(404, 'NoSuchBucket');
     const there = files.get(key);
-    if (req.method === 'GET') return there ? [200, there.data, { etag: tagOf(there.data) }] : error(404, 'NoSuchKey');
+    if (req.method === 'GET') return there ? [200, there.data, { etag: tagOf(there.data), ...(there.encoding ? { 'content-encoding': there.encoding } : {}) }] : error(404, 'NoSuchKey');
     const from = req.headers['x-amz-copy-source'] as string | undefined;
     if (from) {
       const source = files.get(decodeURIComponent(from).replace('/maps/', ''));
@@ -46,7 +47,7 @@ async function standIn(t: TestContext) {
     }
     const match = req.headers['if-match'];
     if ((req.headers['if-none-match'] === '*' && there) || (match && (!there || tagOf(there.data) !== match))) return error(412, 'PreconditionFailed');
-    files.set(key, { data: body, type: req.headers['content-type'], cache: req.headers['cache-control'] });
+    files.set(key, { data: body, type: req.headers['content-type'], cache: req.headers['cache-control'], encoding: req.headers['content-encoding'] });
     return [200, '', { etag: tagOf(body) }];
   };
   const server = createServer((req, res) => {
@@ -79,6 +80,23 @@ test('Files go to R2 signed, with their type and caching, and come back whole', 
   assert.deepEqual((await store.get('field/v2/b.jpg'))?.data, data);
   assert.equal(await store.get('none.json'), undefined);
   await assert.rejects(store.copy('none.json', 'b.json'), /refused none\.json/);
+});
+
+test('Scenery is kept compressed, and comes back as it was, also copied', async (t) => {
+  const { s, store } = await standIn(t);
+  const data = Buffer.from('wall '.repeat(1000));
+  await store.put('tiles/1/city/a.bin', data);
+  await store.copy('tiles/1/city/a.bin', 'tiles/2/city/a.bin');
+  const kept = s.files.get('tiles/2/city/a.bin')!;
+  assert.equal(kept.encoding, 'br');
+  assert.ok(kept.data.length < 100);
+  assert.deepEqual(brotliDecompressSync(kept.data), data);
+  assert.deepEqual((await store.get('tiles/2/city/a.bin'))?.data, data);
+  // An answer that was lost: the second try finds its own file, though it is kept in another form.
+  s.after = [0];
+  await store.put('tiles/2/city/b.bin', data, null);
+  await store.put('tiles/1/imagery/a.jpg', data);
+  assert.equal(s.files.get('tiles/1/imagery/a.jpg')!.encoding, undefined);
 });
 
 test('A file is replaced only while it is the one that was read', async (t) => {
