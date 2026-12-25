@@ -800,7 +800,7 @@ is than the others (median ms, PC, CPU 4x slower, the camera moved by script, Hi
 
 - Moving the camera costs some of that too, map or no map: it is in every number. On Ultra the widest map has 1,394 meshes in the woods: 7 groups.
 - The picture is the same: with the clock held at most 1 pixel differs from the same meshes drawn one by one, as between two draws of the old way.
-  On the Quest 3 in VR, High, at the runway: 72 fps before and after.
+  On the Quest 3 in VR, High, at the runway: 72 fps before and after, by itself.
 - Boston's flight on High (these runs had the batches below too): Satellite, 3 pairs: 44.2-45.3 -> 46.4-46.9 fps, script 16 -> 13-14 ms, frames over 25 ms
   163-178 -> 129-142 of some 690. HP Pavilion: no difference (58.7). S21: none either.
 - **The S21 heats up**: whichever version runs second is some 10 fps slower (58 -> 48), so one pair before -> after says nothing. Run a pair the other way round too.

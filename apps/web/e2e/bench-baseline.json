@@ -9,9 +9,9 @@
    "buffers": 2601
   },
   "ground": {
-   "draws": 53,
+   "draws": 52,
    "maxDraws": 104,
-   "triangles": 75.8,
+   "triangles": 75.4,
    "shadowDraws": 0,
    "textures": 133.2,
    "buffers": 2601
@@ -83,9 +83,9 @@
    "buffers": 2801
   },
   "ground": {
-   "draws": 141,
-   "maxDraws": 142,
-   "triangles": 187.6,
+   "draws": 140,
+   "maxDraws": 141,
+   "triangles": 187.3,
    "shadowDraws": 0,
    "textures": 151.1,
    "buffers": 2801
@@ -215,10 +215,10 @@
   "flight": {
    "draws": 132,
    "maxDraws": 621,
-   "triangles": 234,
+   "triangles": 228.8,
    "shadowDraws": 35,
    "textures": 283.8,
-   "buffers": 5525
+   "buffers": 5519
   }
  }
 }
