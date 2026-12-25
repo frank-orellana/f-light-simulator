@@ -47,6 +47,8 @@ export class FlightRecorder {
   sample(t: number, session: FlightSession, controls: Controls): void {
     if (t < this.last) this.clear(); // a clock going back is a new flight
     const s = session.aircraft.state;
+    // A place that is no number (a fault itself) would make the whole file unreadable.
+    if (![...s.position, ...s.orientation, ...s.velocity].every(Number.isFinite)) return;
     if (s.crashed && !this.crashed) this.events.push({ t, kind: 'crash', at: [...s.position], speed: Math.hypot(...s.velocity) });
     this.crashed = s.crashed;
     const back = session.putBack;

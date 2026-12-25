@@ -63,6 +63,14 @@ test('a crash with the setting off says it went back to the start because of the
   assert.deepEqual(backs, ['start crash', 'start water', 'start asked']);
 });
 
+test('a place that is no number is left out: the file can still be read', () => {
+  const model = new Parked(), session = new FlightSession(map, model), recorder = new FlightRecorder();
+  const t = fly(session, recorder, 0, 1);
+  model.state.position = [NaN, 1, 0];
+  recorder.sample(t + 1, session, NEUTRAL);
+  assert.ok(parseFlightRecording(JSON.parse(JSON.stringify(recorder.recording({})))));
+});
+
 test('a recording flies again as a ghost, from its own start', () => {
   const model = new Parked(), session = new FlightSession(map, model), recorder = new FlightRecorder();
   fly(session, recorder, 100, 2, (t) => { model.state.position = [10 * (t - 100), 4, 0]; });
