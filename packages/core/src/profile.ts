@@ -1,4 +1,4 @@
-import type { FlightMode } from './aircraft.ts';
+import { normalizeViews, type AircraftView, type FlightMode } from './aircraft.ts';
 import type { AssistLevel } from './assist.ts';
 import { controllerKey } from './controllerInfo.ts';
 import {
@@ -107,6 +107,7 @@ export interface Profile {
   // track: race/tracks.ts.
   flight: { aircraft: string; mode: FlightMode; map?: string; assist?: AssistLevel; tutorial?: string; track?: string; realistic?: boolean };
   setups: Record<string, AircraftSetup>; // per aircraft id: see setup.ts
+  views: Record<string, AircraftView>; // per aircraft id: the last view chosen, which its races start in
   progress: Progress; // completed lessons and unlocked achievements: see progress.ts
   telemetry: boolean; // anonymous usage data; the player can turn it off
   graphics: GraphicsSettings;
@@ -144,6 +145,7 @@ export const defaultProfile = (): Profile => ({
   version: 2, updatedAt: 0, language: null, touch: 'on', controllers: {},
   flight: { aircraft: 'cadet', mode: 'freeflight', map: 'marshfield' },
   setups: {},
+  views: {},
   progress: emptyProgress(),
   telemetry: true,
   graphics: defaultGraphics(),
@@ -367,6 +369,7 @@ export function migrateProfile(saved: unknown): Profile {
       controllers: byModel(s.controllers),
       flight: normalizeFlight(s.flight),
       setups: normalizeSetups(s.setups),
+      views: normalizeViews(s.views),
       progress: normalizeProgress(s.progress),
       telemetry: s.telemetry !== false,
       graphics: normalizeGraphics(s.graphics),

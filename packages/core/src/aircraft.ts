@@ -270,6 +270,18 @@ export function viewsOf(a: Pick<AircraftSpec, 'scale' | 'flight'>): readonly Air
 export const startViewOf = (a: Pick<AircraftSpec, 'scale' | 'flight'>): AircraftView =>
   a.scale === 'fullSize' ? 'cockpit' : a.flight?.look.startView ?? 'ground';
 
+/** The view a race starts in: the last one the pilot chose on that aircraft, else chase. */
+export function raceViewOf(a: Pick<AircraftSpec, 'scale' | 'flight'>, last?: AircraftView): AircraftView {
+  const views = viewsOf(a);
+  return [last, 'chase' as const].find((v) => v && views.includes(v)) ?? startViewOf(a);
+}
+
+/** The last view chosen on each aircraft, from a saved profile. */
+export function normalizeViews(saved: unknown): Record<string, AircraftView> {
+  if (typeof saved !== 'object' || saved === null || Array.isArray(saved)) return {};
+  return Object.fromEntries(Object.entries(saved).filter(([, v]) => AIRCRAFT_VIEWS.includes(v)));
+}
+
 export const AIRCRAFT: AircraftSpec[] = [
   {
     id: 'cadet', category: 'airplane', scale: 'rc', span: 1.4, mass: 1.5,

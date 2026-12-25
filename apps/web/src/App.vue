@@ -17,8 +17,9 @@ import type { KeyBindings, KeyRates, KeySwitch } from '@f-light/core/keys';
 import { layoutOf } from '@f-light/core/telemetry';
 import {
   AIRCRAFT, createFlightModel, findAircraft, hasFlaps, isFlyable, type AircraftCategory, type AircraftSpec, type AirplaneLook,
-  spotKindOf, startViewOf, viewsOf,
+  raceViewOf, spotKindOf, startViewOf, viewsOf,
 } from '@f-light/core/aircraft';
+import { pilotBeside } from '@f-light/core/map';
 import { findMap } from '@f-light/core/maps';
 import { isShown } from '@f-light/core/release';
 import { CRASH_RESET, FlightSession } from '@f-light/core/session';
@@ -1150,7 +1151,7 @@ function toGrid(runner: RaceRunner) {
   raceLevel.value = flownLevel.value;
   raceSolids();
   const slot = runner.slotOf(RACER);
-  const pilot = slot.pilot ?? session.map.pilot;
+  const pilot = slot.pilot ?? pilotBeside(slot.position, slot.heading);
   session.startAt = { position: slot.position, heading: slot.heading, pilot };
   const { at, heading, spawn } = runner.respawnPose(RACER, groundAt);
   session.resetTo(at, heading, spawn);
@@ -1479,6 +1480,13 @@ watch([view, inVr], () => {
 watch([view, flown], () => {
   if (!benchOn && view.value === 'ground' && flown.value && findAircraft(flown.value)?.scale === 'fullSize') view.value = 'cockpit';
 });
+/** A flight's own first view is being set, not one the pilot chose. */
+let startingView = false;
+watch(view, (next) => {
+  if (startingView || benchOn || !flying.value || !flown.value || trainingRunner || inVr.value) return;
+  profile.value.views[flown.value] = next;
+  save();
+}, { flush: 'sync' });
 const flownFpv = computed(() => !!flownLook.value?.cockpit.fpv);
 /** A full-size aircraft's checklist (core checklists.ts), shown while open. */
 const flownChecklist = computed(() => {
@@ -1830,7 +1838,10 @@ async function startFlight(choice: FlightChoice, latest: () => boolean) {
     stopMission();
   } else {
     const spec = findAircraft(choice.aircraft);
-    view.value = spec ? startViewOf(spec) : 'ground';
+    startingView = true;
+    // VR does not fly the chase: its races start as its flights do.
+    view.value = !spec ? 'ground' : choice.mode === 'race' && !inVr.value ? raceViewOf(spec, profile.value.views[spec.id]) : startViewOf(spec);
+    startingView = false;
     startRace(choice);
     startMission(choice);
   }

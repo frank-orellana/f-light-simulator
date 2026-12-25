@@ -209,6 +209,7 @@ export function mergeProfile(
     controllers: mergeControllers(local.controllers, remote.controllers, base?.controllers, localNewer),
     flight: clone(local.flight),
     setups: mergeSetups(local.setups, remote.setups, base?.setups, localNewer),
+    views: mergeObject(local.views, remote.views, base?.views, localNewer),
     progress: mergeProgress(local.progress, remote.progress),
     telemetry: local.telemetry && remote.telemetry,
     graphics: clone(local.graphics),
