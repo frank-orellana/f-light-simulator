@@ -35,9 +35,15 @@ const sensors = computed(() => {
 // the picture is lost. So the edge is where a pilot flying by the video must turn back anyway.
 const CLEAR = 0.25, MOST = 0.95;
 const snow = computed(() => MOST * Math.max(0, Math.min(1, (status.reach - CLEAR) / (1 - CLEAR))));
-/** The screen grows as the aircraft goes away and is harder to see itself. In steps: each resizes the video. */
-const GROWN = 1.5;
-const size = computed(() => 1 + (GROWN - 1) * Math.round(20 * Math.max(0, Math.min(1, (status.distance - 60) / 240))) / 20);
+/**
+ * The screen grows as the aircraft goes away and is harder to see itself: slowly at first and at
+ * the end, and in small steps that the CSS glides between, also when the aircraft jumps back.
+ */
+const GROWN = 1.5, FROM = 60, OVER = 340;
+const size = computed(() => {
+  const far = Math.max(0, Math.min(1, (status.distance - FROM) / OVER));
+  return 1 + (GROWN - 1) * Math.round(40 * far * far * (3 - 2 * far)) / 40;
+});
 
 // A small screen mounted on top of the radio in the pilot's hands. The radio's body hangs
 // below it, mostly off the bottom of the window and behind the on-screen sticks.
@@ -51,7 +57,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="radio" :style="{ '--grown': size }">
+  <div class="radio" :style="{ transform: `scale(${size})` }">
     <div class="bezel">
       <div ref="screen" class="screen" role="img" :aria-label="t.osd.items.radioScreen" />
       <div v-if="snow > 0" class="snow" :style="{ opacity: snow }" aria-hidden="true" />
@@ -70,14 +76,15 @@ onBeforeUnmount(() => {
    the screen; the rest continues down, off the window. In portrait the body is hidden
    behind the sticks, so the screen sits right above them. */
 .radio {
-  --w: calc(min(200px, 22vw, 34vh) * var(--grown));
+  --w: min(200px, 22vw, 34vh);
   --peek: calc(var(--w) * 0.3);
   --body: #2c3037;
   display: flex; flex-direction: column; align-items: center;
   padding-bottom: var(--peek); position: relative;
+  transform-origin: bottom; transition: transform 1s ease-out;
 }
 @media (orientation: portrait) {
-  .radio { --w: calc(min(160px, 38vw, 20vh) * var(--grown)); --peek: 0px; }
+  .radio { --w: min(160px, 38vw, 20vh); --peek: 0px; }
 }
 /* The bezel is a border, not a background: the screen must stay see-through. */
 .bezel { border: 4px solid #111316; border-radius: 6px; box-shadow: 0 2px 6px #0008; position: relative; }
