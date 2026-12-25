@@ -120,12 +120,12 @@ async function putVersion(store: ReleaseStore, slug: string, m: PlaceManifest, l
   return entry;
 }
 
-/** The built tiles a flight on this map may draw. */
-async function tilesOf(m: PlaceManifest, placesDir: string): Promise<string[]> {
+/** The built tiles a flight on this map may draw. city: also a city's own 3D model, not released yet. */
+export async function tilesOf(m: PlaceManifest, placesDir: string, city = false): Promise<string[]> {
   const origin = { lat: m.origin.lat, lon: m.origin.lon, elevation: m.origin.elevation_m };
   const reach = m.worldReach_m + WORLD_TILES.reach;
   const found: string[] = [];
-  for (const kind of TILE_KINDS) {
+  for (const kind of city ? [...TILE_KINDS, 'city'] : TILE_KINDS) {
     const files = await fsp.readdir(path.join(placesDir, 'tiles', kind), { recursive: true }).catch(() => []);
     for (const file of files) {
       const name = file.replaceAll('\\', '/'), at = /^(\d+)\/(\d+)\/(\d+)\.(bin|jpg)$/.exec(name);

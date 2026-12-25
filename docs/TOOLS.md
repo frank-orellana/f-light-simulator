@@ -79,6 +79,17 @@ keyboard flies, and Esc opens the pause menu. A computer with a headset of its o
 
 ## Android debug build
 
+| App on the phone | Made by | ID ends in | Maps come from | Tag at the top |
+|---|---|---|---|---|
+| f-light offline | `pnpm android` | `.debug` | only what is packed | `android-app-offline` |
+| f-light test | `pnpm android:test` | `.test` | the Test store, `maps-test.frank-orellana.com`; Boston's scenery is packed | `android-app-test` |
+| f-light simulator | to do, with the public store | (none) | the public store | none |
+
+They install side by side and keep separate saved data. For a change to try at once, open the dev server in the phone's
+browser instead. The test app takes Boston from this copy's Geodata; where it is not built, set `F_LIGHT_PLACES` to
+another copy's `apps/tools/geodata/data/places`. Sizes on 2026-12-25: test 120.5 MB, 46.6 MB offline.
+`pnpm android:smoke SERIAL --test` tests the test app.
+
 The APK requires Android 11 (API 30) or newer. Use the kPad for minimum-version tests.
 Use the BV4900Pro only with the browser and `pnpm bench --serve`.
 

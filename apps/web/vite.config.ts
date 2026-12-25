@@ -142,13 +142,18 @@ const securityHeaders = (mode: string, api: string | undefined, places: string |
   },
   transformIndexHtml() {
     if (mode !== 'android') return;
-    return [{ tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy', content: contentSecurityPolicy([], { inlineScripts: true }) }, injectTo: 'head-prepend' }];
+    return [{ tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy', content: contentSecurityPolicy([androidStore], { inlineScripts: true }) }, injectTo: 'head-prepend' }];
   },
   generateBundle() {
     if (!hostedMode(mode)) return;
     this.emitFile({ type: 'asset', fileName: '_headers', source: headersFile(hostedHeaders(api, places)) });
   },
 });
+/** The Android test app (scripts/android.ts): the store its maps come from; the offline app has none. */
+const androidStore = process.env.F_LIGHT_ANDROID_STORE ?? '';
+/** The world's tiles that script packs into it after the build: 'city/14'. */
+const packedTiles = process.env.F_LIGHT_PACKED_TILES?.split(',') ?? [];
+
 /** A build for the hosted site: not the desktop app's, the Android app's or the benchmark's. */
 const hostedMode = (mode: string) => !['preview', 'offline', 'android', 'bench'].includes(mode);
 
@@ -195,7 +200,7 @@ export default defineConfig(({ command, mode }) => ({
   base: './',
   plugins: [vue(), content(mode), devVersion(), treeSet(), missingFiles(), renderReload(), devPerf(), crashReports(), securityHeaders(mode, ...builtUrls(mode))],
   define: {
-    __OWN_TILES__: JSON.stringify(ownTiles()),
+    __OWN_TILES__: JSON.stringify([...new Set([...ownTiles(), ...(mode === 'android' ? packedTiles : [])])]),
     __APP_VERSION__: command === 'serve' ? 'globalThis.__appVersion' : JSON.stringify(currentVersion()),
     // Keep preview traffic on the local Worker even with a release API in the environment, and
     // the places and world layers (taxiways, buildings) on the local geodata server, as in dev.
@@ -205,7 +210,7 @@ export default defineConfig(({ command, mode }) => ({
     }),
     ...((mode === 'offline' || mode === 'android') && {
       'import.meta.env.VITE_API_URL': '""',
-      'import.meta.env.VITE_PLACES_BASE_URL': '""',
+      'import.meta.env.VITE_PLACES_BASE_URL': JSON.stringify(mode === 'android' ? androidStore : ''),
     }),
   },
   // Babylon is plain ES modules and loads its shaders by dynamic import. Pre-bundled, the

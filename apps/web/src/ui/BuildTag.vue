@@ -3,6 +3,7 @@
 // web-dev, quest-browser-preview or electron-preview, so a tester knows what they are looking at.
 // Not on release builds. The commit is in its tooltip.
 import { systemFromUserAgent } from '@f-light/core/controllers/system';
+import { PLACES_BASE_URL } from '../platform/places';
 
 // The Capacitor apps' native bridge puts this on the page; a browser has none.
 const native = (globalThis as { Capacitor?: { getPlatform?: () => string } }).Capacitor?.getPlatform?.();
@@ -10,7 +11,7 @@ const where = native === 'android' || native === 'ios'
   ? `${native}-app`
   : systemFromUserAgent(navigator.userAgent, false, navigator.maxTouchPoints).platform;
 const mode = import.meta.env.MODE;
-const stage = import.meta.env.DEV ? 'dev' : mode === 'production' ? '' : mode;
+const stage = import.meta.env.DEV ? 'dev' : mode === 'production' ? '' : mode === 'android' ? (PLACES_BASE_URL ? 'test' : 'offline') : mode;
 const tag = stage && `${where}-${stage}`;
 const version = __APP_VERSION__;
 </script>

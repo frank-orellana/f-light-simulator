@@ -7,6 +7,9 @@ def junitVersion = rootProject.ext.junitVersion
 def androidxJunitVersion = rootProject.ext.androidxJunitVersion
 def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 
+// The test app (scripts/android.ts --test) installs beside the offline one.
+def testChannel = project.findProperty('flightChannel') == 'test'
+
 android {
     namespace = "com.flightsimulator.flight"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -15,6 +18,7 @@ android {
         minSdkVersion rootProject.ext.minSdkVersion
         versionCode 1
         versionName new groovy.json.JsonSlurper().parse(file("../../package.json")).version
+        manifestPlaceholders = [appLabel: '@string/app_name']
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -24,7 +28,9 @@ android {
     }
     buildTypes {
         debug {
-            applicationIdSuffix '.debug'
+            applicationIdSuffix testChannel ? '.test' : '.debug'
+            versionNameSuffix testChannel ? '-test' : '-offline'
+            manifestPlaceholders = [appLabel: testChannel ? 'f-light test' : 'f-light offline']
         }
         release {
             minifyEnabled true
