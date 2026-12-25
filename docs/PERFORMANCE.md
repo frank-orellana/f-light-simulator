@@ -393,6 +393,78 @@ Small: 2-5 % of the script's time, no frame rate beyond the noise. So only Low l
 and only in flight: lessons, menus, the guide and a held grip still show them. Not counted: moving
 their buttons and sticks each frame, which the loaded copies did not do.
 
+### Trees: batched, or by WebGL of our own (25 December 2026)
+
+Frank asked whether an engine of our own, or plain WebGL, would be faster than Babylon. Tried on the trees
+(on 29465766), all with the same shader and the same picture, changed in turns in one page:
+**batched**: Babylon binds the material once, then each tile (`render/treeBatch.ts`, kept); **own**: a program and
+vertex arrays of ours; **one call**: every tree's place in a texture, all tiles of a picture in one
+`multiDrawElementsInstancedWEBGL`; **none**: no trees, the most that any of them can save. Median script, ms a frame:
+
+| Device, preset, scene | Babylon | Batched | Own | One call | None |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| PC, CPU 4x slower, High woods | 23.5 | 14.4 | 13.7 | 12.9 | 11.4 |
+| PC, CPU 4x slower, High houses in woods | 22.5 | 13.3 | 12.2 | 11.5 | 9.5 |
+| PC, CPU 4x slower, Medium woods | 17.5 | 13.0 | 11.4 | 11.2 | 10.5 |
+| Quest 3, a flat page, High woods | 7.9 | 5.7 | 5.4 | 5.5 | 4.2 |
+| S21 Ultra, High woods | 11.0 | 7.7 | 8.0 | 6.3 | 7.1 |
+| S21 Ultra, Medium flight | 8.2 | 6.9 | 6.5 | 6.6 | 5.6 |
+| kPad, Low woods | 6.6 | 5.7 | 5.6 | 5.8 | 5.2 |
+| kPad, Medium chase | 8.2 | 6.7 | 6.6 | 6.8 | 6.6 |
+
+Batching has most of the gain. WebGL of our own adds 0.1-0.4 ms on the devices, within what the turns differ,
+and has to keep Babylon's idea of the GPU's state right by hand (one slip turned the ground dark), and both eyes, and every
+change to a tree's look twice. The frame rate moves only where the script is the limit: the kPad's woods stay at 44 fps
+(60 without trees), the leaves' pixels. Speed in VR is not measured: see below.
+
+**The version kept, against main without it** (`e908de82`, with the ground, city and house batches): two builds in turns
+(before, after, after, before), 5 or 6 turns each, medians; "faster" is in how many turns the script was lower:
+
+| Device, preset | Scene | Script, ms | Faster | fps |
+| --- | --- | ---: | ---: | ---: |
+| S21 Ultra, High | woods | 15.7 to 11.8 | 6/6 | 32.5 to 35.0 |
+| | houses in woods | 10.4 to 8.7 | 6/6 | 60 |
+| | flight | 10.1 to 8.2 | 6/6 | 56.6 to 57.2 |
+| Quest 3, a flat page, High | woods | 8.1 to 6.3 | 6/6 | 68.6 to 71.9 |
+| | houses in woods | 6.7 to 4.9 | 6/6 | 90 |
+| | flight | 6.9 to 5.1 | 6/6 | 88.7 to 89.0 |
+| Blackview, Medium | woods | 56.1 to 51.9 | 5/5 | 10.3 |
+| | houses in woods | 27.5 to 24.9 | 5/5 | 24.6 to 24.4 |
+| | flight | 27.5 to 24.6 | 5/5 | 23.5 to 23.3 |
+| Blackview, Low | woods | 17.0 to 16.9 | 4/5 | 38.8 to 39.8 |
+| | houses in woods | 13.1 to 13.3 | 1/5 | 59.2 to 60.0 |
+| | flight | 13.0 to 12.8 | 5/5 | 59.1 to 59.2 |
+| Pavilion, Medium | woods | 11.1 to 9.0 | 5/5 | 36.0 to 37.3 |
+| | houses in woods | 8.9 to 6.2 | 5/5 | 60 |
+| Satellite, Medium | woods | 18.0 to 15.0 | 4/5 | 13.0 to 13.8 |
+| | houses in woods | 14.0 to 10.0 | 5/5 | 31.6 to 31.9 |
+| PC, CPU 4x slower, High | woods | 20.6 to 14.8 | 5/5 | 42.2 to 54.8 |
+| | houses in woods | 19.0 to 12.3 | 5/5 | 47.3 to 58.7 |
+| | flight | 19.0 to 14.2 | 5/5 | 45.3 to 54.8 |
+
+On Low there are few tiles, so little to gain. Where the frame rate stays, the GPU is the limit. The S21 was hot (38 °C) and its woods'
+fps varied more between turns than between builds. On the commit before (`c46783d4`): S21 Medium 0.7-1.2 ms less (6/6), Quest Medium
+0.6-1.0 (8/8), kPad Low 0.4-0.6 (6/6, on a page of 1826x789; it then dropped off its cable and has no turns on the final code).
+
+**The pictures**: the clock held still and the aircraft, cameras and sun put in the same place, so two builds can be compared pixel by
+pixel, beside the old build against itself. 230 views of the final code (every preset, winter, Boston; 24 spots at random in each summer preset):
+113 are the same to the last bit. In the rest of those without the aircraft near, at most 213 pixels of 3.2 million differ (Ultra), 164 of
+1.4 million in the others; Boston's differ as much between two loads of the old build (1691 against 2389). All of it is ties between
+overlapping trees at the same depth, won by whichever is drawn later: the old build drawing in the opposite order changes the same pixels
+(Low: 46 and 46 of flight4, 157 and 157 of spot15). Triangles are the same but for the radio's picture, drawn every second frame on Medium.
+
+**VR**: with the emulated headset (which shows one eye), four ways the head turned, the pictures differ less than, or about as much as, two loads of the old build. The benchmark's scenes
+(`show`, `run`) put the flat camera back even in a VR session, so what is measured after choosing one is not VR; a figure given here first was
+that, and is withdrawn. Not seen on the Quest itself, where both eyes are drawn in one pass: its browser asks the wearer to allow the address.
+
+**Other trees**: a batch is a material and a shape, whatever they look like. The Blender set (`?tree_set=blender`) gives the same pictures too
+(on `c46783d4`, 33 views, at most 87 pixels) and gains less, as it has no near models and so fewer batches to save: PC, CPU 4x slower, High woods
+13.0 to 11.9 ms, houses in woods 10.7 to 10.1 (3/3). To keep it with new trees: one mesh and one material a tile, cut out rather than see-through (blended leaves need sorting between tiles), what differs between trees in the instances (`matrix`,
+`tint`). Each further material or shape is another batch, so few of them; the tiles' draws stay as many.
+
+Looping over a Map's pairs for every tile made 20 KB of garbage a frame: an array of objects makes none.
+The trial, and the scripts that measured and compared all this (`apps/web/e2e/_*.ts`), are on the local branch `scenery-webgl`, not for the game.
+
 ### VR: both eyes in one pass (23 December 2026)
 
 Multiview (`render/multiview.ts`): each mesh is sent once for both eyes. Quest 3 at 72 Hz, not worn,

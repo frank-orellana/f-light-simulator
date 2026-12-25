@@ -24,7 +24,7 @@ history.
 | Load | `render/vegetation.ts` `loadTreeFile`, core `treeFile.ts` `decodeTrees` | Fetched once on the main thread, decoded into one JS object per tree. Fetched twice in effect: for the renderer and for the physics (`App.vue` `solidTrees`), sharing the promise. |
 | Thin out | core `treeShown(index, share)` | Far from both the camera and the aircraft only: low 30 %, medium 55 %, high 100 % of trees, by index. Near (300 m low, 500 m medium) every tree is drawn. |
 | Place | `render/vegetation.ts` `plantTrees` | Per tree one of five models (by species), a `Matrix.Compose` on `heightAt` with random turn, lean and width; leaf colour by species and place, summer and autumn kept per instance. |
-| Draw | `render/vegetation.ts` `planter` | Near clusters, crossed billboards, impostors (below). Thin instances in tiles of 125, 250 and 500 m. |
+| Draw | `render/vegetation.ts` `planter` | Near clusters, crossed billboards, impostors (below). Thin instances in tiles of 125, 250 and 500 m, the tiles of a material and shape drawn as one batch (`treeBatch.ts`; what new trees need to stay in it: PERFORMANCE.md, Trees: batched). |
 | Near trees | `tiles.ts` `closeUp` | Made only round the camera and the aircraft, dropped behind. Every tile's meshes share the model's GPU buffers (`shared`). For the whole forest, with copies, they crashed phones (2026-12-23). |
 | Cull | `field.ts` `update` | Tiles past their level's reach from both the camera and the aircraft are disabled; levels hand over with a dither fade. |
 | Season | `Field.setSeason` | Swaps the instance colour buffer (summer, autumn). |
