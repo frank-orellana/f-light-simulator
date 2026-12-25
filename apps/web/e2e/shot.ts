@@ -38,7 +38,7 @@ const browser = await launch();
 try {
   const [width, height] = args.size.split('x').map(Number);
   const { page, names, call } = await openGame(browser, server.url, {
-    aircraft: args.aircraft, preset: args.preset, season: args.season, map: args.map, size: { width, height },
+    aircraft: args.aircraft, preset: args.preset, season: args.season, map: args.map, size: { width, height }, world: !!args.map,
   });
   const scenes: [string, unknown][] = args.eye ? [['eye', { eye: numbers(args.eye, 3), look: numbers(args.look, 3) }]]
     : args.at ? [['at', { at: numbers(args.at, 2), away: Number(args.away), up: Number(args.up), sun: args.sun }]]

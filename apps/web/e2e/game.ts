@@ -65,6 +65,8 @@ export async function openGame(browser: Browser, url: string, { size = { width: 
   });
   broken.catch(() => {});
   if (!world) await withoutWorld(page, url);
+  // Maps that are built but not published yet too.
+  else await page.route('**/places-dev/index.json', (route) => route.continue({ url: `${route.request().url()}?drafts` }));
   const query = new URLSearchParams({ bench: 'manual', ...options });
   await page.goto(`${url}?${query}`);
   await Promise.race([page.waitForFunction('globalThis.__bench'), broken]);
