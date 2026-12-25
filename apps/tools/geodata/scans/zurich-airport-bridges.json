@@ -1,0 +1,16 @@
+{
+ "name": "The bridges round Zurich Airport",
+ "scan": "https://data.geo.admin.ch/api/stac/v0.9/collections/ch.swisstopo.swisssurface3d/items",
+ "credit": "swissSURFACE3D, 2024. Source: Federal Office of Topography swisstopo",
+ "origin": { "lat": 47.458056, "lon": 8.548056 },
+ "area": { "west": -300, "south": -2500, "east": 2500, "north": 900 },
+ "depth": 2,
+ "rest": {
+  "name": "Bridge",
+  "facade": "plain",
+  "wall": [186, 182, 172],
+  "roof": [146, 144, 140]
+ },
+ "zones": [],
+ "bridges": {}
+}

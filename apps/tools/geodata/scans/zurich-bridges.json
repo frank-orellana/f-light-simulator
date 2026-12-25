@@ -1,0 +1,16 @@
+{
+ "name": "Zurich's bridges",
+ "scan": "https://data.geo.admin.ch/api/stac/v0.9/collections/ch.swisstopo.swisssurface3d/items",
+ "credit": "swissSURFACE3D, 2024. Source: Federal Office of Topography swisstopo",
+ "origin": { "lat": 47.3717, "lon": 8.5425 },
+ "area": { "west": -2300, "south": -2300, "east": 1600, "north": 2600 },
+ "depth": 2,
+ "rest": {
+  "name": "Bridge",
+  "facade": "plain",
+  "wall": [186, 182, 172],
+  "roof": [146, 144, 140]
+ },
+ "zones": [],
+ "bridges": {}
+}

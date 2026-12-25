@@ -1,9 +1,10 @@
-// Reads a laser scan (USGS 3DEP, public domain, in Entwine point tiles) into a grid of heights, for scanBuildings.ts.
+// Reads a laser scan (scanPieces.ts) into a grid of heights, for scanBuildings.ts.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createLazPerf } from 'laz-perf';
 import { BUILD_CACHE } from '../paths.ts';
 import type { ScanPlan } from './scanned.ts';
+import { scanPieces } from './scanPieces.ts';
 import { geoToLocal } from './simCore.ts';
 import { cached } from './tiles.ts';
 
@@ -41,8 +42,7 @@ export function mark(outlines: readonly Ring[], W: number, H: number): Uint8Arra
  */
 export async function readScan(plan: ScanPlan): Promise<ScanGrid> {
   const { origin, area, bridges } = plan, cell = bridges ? 1 : 0.5, W = (area.east - area.west) / cell, H = (area.north - area.south) / cell, n = W * H;
-  const project = plan.scan.replace(/\/$/, '').split('/').pop()!;
-  const R = 6378137, DEG = 180 / Math.PI, mx = (lon: number) => R * lon / DEG, my = (lat: number) => R * Math.log(Math.tan(Math.PI / 4 + lat / DEG / 2));
+  const project = plan.scan.replace(/\/(items)?$/, '').split('/').pop()!;
   const from = { ...origin, elevation: 0 }, reach = geoToLocal(from, origin.lat + 0.01, origin.lon + 0.01);
   const lonAt = (x: number) => origin.lon + x / reach[0] * 0.01, latAt = (z: number) => origin.lat + z / reach[1] * 0.01;
   const grid: ScanGrid = { width: W, height: H, cell, top: new Float32Array(n).fill(NaN), sum: new Float32Array(n), hits: new Uint16Array(n), latAt, lonAt };
@@ -65,49 +65,26 @@ export async function readScan(plan: ScanPlan): Promise<ScanGrid> {
     return grid;
   }
 
-  const box = [mx(lonAt(area.west - 20)), my(latAt(area.south - 20)), mx(lonAt(area.east + 20)), my(latAt(area.north + 20))], keys: string[] = [];
-  const get = async (path: string) => JSON.parse((await cached(`lidar/${project}/${path}`, `${plan.scan}${path}`)).toString());
-  const { bounds } = await get('ept.json') as { bounds: number[] }, side = bounds[3] - bounds[0];
-  const list = async (under: string): Promise<void> => {
-    for (const [key, count] of Object.entries(await get(`ept-hierarchy/${under}.json`) as Record<string, number>)) {
-      const [d, x, y] = key.split('-').map(Number), s = side / 2 ** d, a = bounds[0] + x * s, b = bounds[1] + y * s;
-      if (d > (plan.depth ?? Infinity)) continue;
-      if (a > box[2] || a + s < box[0] || b > box[3] || b + s < box[1]) continue;
-      if (unmarked && !boxes.some((r) => a < r[2] && a + s > r[0] && b < r[3] && b + s > r[1])) continue;
-      if (count > 0) keys.push(key); else if (count < 0 && key !== under) await list(key);
-    }
-  };
+  const around = (west: number, south: number, east: number, north: number) => ({ west: lonAt(west - 20), south: latAt(south - 20), east: lonAt(east + 20), north: latAt(north + 20) });
   const boxes = unmarked ? rings.map((r) => {
     const x = r.map((p) => p[0] * cell + area.west), z = r.map((p) => p[1] * cell + area.south);
-    return [mx(lonAt(Math.min(...x) - 20)), my(latAt(Math.min(...z) - 20)), mx(lonAt(Math.max(...x) + 20)), my(latAt(Math.max(...z) + 20))];
-  }) : [];
-  await list('0-0-0-0');
-
-  const laz = await createLazPerf(), wanted = bridges ? BRIDGE_DECK : BUILDING;
+    return around(Math.min(...x), Math.min(...z), Math.max(...x), Math.max(...z));
+  }) : [around(area.west, area.south, area.east, area.north)];
+  const laz = await createLazPerf(), pieces = await scanPieces(plan.scan, project, boxes, plan.depth), wanted = bridges ? BRIDGE_DECK : BUILDING;
   let next = 0;
   const work = async () => {
-    while (next < keys.length) {
-      const key = keys[next++], buf = await cached(`lidar/${project}/${key}.laz`, `${plan.scan}ept-data/${key}.laz`);
-      const at = laz._malloc(buf.length), zip = new laz.LASZip();
-      laz.HEAPU8.set(buf, at);
-      zip.open(at, buf.length);
-      const to = laz._malloc(zip.getPointLength()), size = zip.getPointLength(), wide = zip.getPointFormat() >= 6;
-      const scale = [131, 139, 147].map((o) => buf.readDoubleLE(o)), shift = [155, 163, 171].map((o) => buf.readDoubleLE(o));
-      for (let k = zip.getCount(); k > 0; k--) {
-        zip.getPoint(to);
-        const d = new DataView(laz.HEAPU8.buffer, to, size), kind = wide ? d.getUint8(16) : d.getUint8(15) & 31;
-        const low = kind === GROUND || (bridges && kind === WATER);
+    while (next < pieces.length) {
+      const points = await pieces[next++](laz);
+      for (let k = points.count; k > 0; k--) {
+        const { x: mapX, y: mapY, height: y, kind } = points.next(), low = kind === GROUND || (bridges && kind === WATER);
         if (unmarked ? NOISE.includes(kind) : kind !== wanted && !low) continue;
-        const lon = (d.getInt32(0, true) * scale[0] + shift[0]) / R * DEG, lat = (2 * Math.atan(Math.exp((d.getInt32(4, true) * scale[1] + shift[1]) / R)) - Math.PI / 2) * DEG;
-        const [x, z] = geoToLocal(from, lat, lon), i = Math.floor((x - area.west) / cell), j = Math.floor((z - area.south) / cell);
+        const [x, z] = geoToLocal(from, ...points.at(mapX, mapY)), i = Math.floor((x - area.west) / cell), j = Math.floor((z - area.south) / cell);
         if (i < 0 || j < 0 || i >= W || j >= H) continue;
-        const o = j * W + i, y = d.getInt32(8, true) * scale[2] + shift[2];
+        const o = j * W + i;
         if (low) { sum[o] += y; hits[o]++; }
         if ((unmarked ? inside![o] : !low) && !(top[o] >= y)) top[o] = y;
       }
-      zip.delete();
-      laz._free(at);
-      laz._free(to);
+      points.free();
     }
   };
   await Promise.all(Array.from({ length: 8 }, work));

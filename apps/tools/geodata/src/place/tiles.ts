@@ -65,13 +65,13 @@ export async function tile(cacheKey: string, url: string, z: number, x: number, 
 }
 
 /** A GET with retries, cached on disk under key (relative to the build cache). */
-export async function cached(key: string, url: string): Promise<Buffer> {
+export async function cached(key: string, url: string, part?: [from: number, bytes: number]): Promise<Buffer> {
   const file = join(BUILD_CACHE, key);
   if (!network.noCache && existsSync(file)) return readFileSync(file);
   if (network.offline) throw new Error(`offline, and not cached: ${key}`);
   for (let attempt = 0; ; attempt++) {
-    const response = await fetch(url, { headers: { 'User-Agent': UA } });
-    if (response.ok) {
+    const response = await fetch(url, { headers: { 'User-Agent': UA, ...(part && { Range: `bytes=${part[0]}-${part[0] + part[1] - 1}` }) } });
+    if (part ? response.status === 206 : response.ok) {
       const body = Buffer.from(await response.arrayBuffer());
       if (!body.subarray(0, 200).toString().includes('"error"')) {
         mkdirSync(dirname(file), { recursive: true });

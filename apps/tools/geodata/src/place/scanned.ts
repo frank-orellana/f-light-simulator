@@ -7,7 +7,7 @@ type Walls = { facade: Facade; wall: [number, number, number] } | { facade?: und
 
 export interface ScanPlan {
   name: string;
-  /** The scan's folder of Entwine point tiles, with a / at its end. */
+  /** The scan's folder of Entwine point tiles, with a / at its end, or the list of Switzerland's sheets (scanPieces.ts). */
   scan: string;
   credit: string;
   /** The place that metres here are counted from: x east, z north. */
