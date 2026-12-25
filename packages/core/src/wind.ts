@@ -76,7 +76,7 @@ export function windyWorld(base: World, wind: Wind): World {
   const ax = -Math.sin(wind.from), az = -Math.cos(wind.from);
   const gust = wind.gust ?? 0, lift = wind.slope ?? 1;
   return {
-    heightAt: (x, z) => base.heightAt(x, z),
+    heightAt: (x, z, below) => base.heightAt(x, z, below),
     touchAt: (point, out, from) => base.touchAt(point, out, from),
     air(position: Vec3, time: number): Air {
       const under = base.air(position, time);
