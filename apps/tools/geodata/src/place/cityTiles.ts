@@ -32,6 +32,8 @@ export interface CityPart {
   bridge?: boolean;
   /** How far the shape for far away may be from its own, m. */
   error?: number;
+  /** How far the one near by may be, m: for a model with more in it than shows. */
+  fine?: number;
 }
 /** What a city's reader gives: the buildings that a tile of the world meets, those over its edge too. */
 export type CityReader = (tile: TileKey) => AsyncIterable<CityPart>;
@@ -48,8 +50,8 @@ export async function bakeCityTile(tile: TileKey, parts: CityReader, photos: rea
   /** Where each building that is in stands: the city has some twice. */
   const stood: { lat: number; lon: number; tall: number; area: number }[] = [];
   /** Heights from the ground, or a bridge's from the sea. */
-  function add(solid: Solid, centre: GeoPoint, lot: number, look: CityPart['look'], { bridge = false, error = 2 } = {}) {
-    const { points, faces, large, own } = facesOf(solid, { raised: bridge, error });
+  function add(solid: Solid, centre: GeoPoint, lot: number, look: CityPart['look'], { bridge = false, error = 2, fine }: Pick<CityPart, 'bridge' | 'error' | 'fine'> = {}) {
+    const { points, faces, large, own } = facesOf(solid, { raised: bridge, error, fine });
     if (!faces.length) return;
     /** Its triangles that face up by more than this, on the tile. */
     const from = (up: number) => solid.triangles.map((t) => t.map((i) => solid.points[i])).filter((t) => upward(t) > up).map((t) => t.map(([x, , z]) => {

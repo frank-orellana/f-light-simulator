@@ -34,8 +34,8 @@ class Sets {
   join(a: number, b: number) { this.up[this.of(a)] = this.of(b); }
 }
 
-/** raised: a bridge, whose corners' heights are what they are and whose underside shows; error: how far the shape for far away may be from its own, m. */
-export function facesOf(solid: Solid, { raised = false, error = FAR_ERROR } = {}): { points: Point[]; faces: CityFace[]; large: number; own: number } {
+/** raised: a bridge, whose corners' heights are what they are and whose underside shows; error: how far the shape for far away may be from its own, m; fine: as much for the one near by, for a model with more in it than shows. */
+export function facesOf(solid: Solid, { raised = false, error = FAR_ERROR, fine = 0 } = {}): { points: Point[]; faces: CityFace[]; large: number; own: number } {
   // Corners welded; what is below the ground pulled up to just under it, which flattens what is all there.
   const points: Point[] = [], ids = new Map<string, number>();
   const id = solid.points.map(([x, y, z]) => {
@@ -45,9 +45,14 @@ export function facesOf(solid: Solid, { raised = false, error = FAR_ERROR } = {}
     if (n === undefined) { ids.set(key, n = points.length); points.push(p); }
     return n;
   });
-  const { faces, large } = gather(points, solid.triangles.map((t) => t.map((i) => id[i])), raised);
+  const all = solid.triangles.map((t) => t.map((i) => id[i]));
+  const { faces, large } = gather(points, fine ? fewer(points, all.flat(), fine) : all, raised);
   const simple = gather(points, simpler(points, faces.slice(0, large).flatMap((f) => Array.from(f.corners)), raised, error), raised);
-  return { points, faces: [...faces, ...simple.faces], large, own: faces.length };
+  // Only the corners that are still used.
+  const used = new Map<number, number>(), kept: Point[] = [], out = [...faces, ...simple.faces].map((f) => ({
+    ...f, corners: Array.from(f.corners, (i) => { let n = used.get(i); if (n === undefined) { used.set(i, n = kept.length); kept.push(points[i]); } return n; }),
+  }));
+  return { points: kept, faces: out, large, own: faces.length };
 }
 
 type Triangle = { c: number[]; n: Point; d: number };
@@ -166,8 +171,12 @@ function simpler(points: Point[], corners: number[], raised: boolean, error: num
     }
     return [[0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7], [4, 5, 6, 7]].flatMap(([a, b, c, d]) => [[a, b, c], [a, c, d]]).map((t) => t.map((i) => i + first));
   }
+  return fewer(points, corners, error);
+}
+/** Fewer triangles for these, whose surface is nowhere further off than error, m. */
+function fewer(points: Point[], corners: number[], error: number): number[][] {
   const [few] = MeshoptSimplifier.simplify(new Uint32Array(corners), new Float32Array(points.flat()), 3, 0, error, ['ErrorAbsolute']);
-  return threes(few);
+  return Array.from({ length: few.length / 3 }, (_, i) => [few[3 * i], few[3 * i + 1], few[3 * i + 2]]);
 }
 
 const lows = new WeakMap<Solid, number>();

@@ -192,7 +192,11 @@ Three blocks of points at each place, 2026-12-25. Density: all returns, a square
 - **Fit:** B, CityGML.
 - **Sights:** the city and its old town, the lake, wooded hills, the first Alps, all in the same model.
 - **Learnt:** no scan is needed: the model has the terminals, the midfield pier with its passenger bridges and the tower, each with
-  its kind (open roof, tank, church, under the ground). A sheet of the city unpacks to 1 GB: what is used is kept short.
+  its kind (open roof, tank, church, under the ground). A sheet of the city unpacks to over 1 GB: what is used is kept
+  short beside it. Every ledge is modelled: `fine` (0.5 m) halves the triangles and brought the old town from 40 to 60 fps on the
+  RTX 2060. The first visit is slow (minutes): nothing of Switzerland was made before.
+- **Open:** bridges over the Limmat (not in the model); walls by kind and size only; the terminals' glass and names of stands not
+  compared with photos; phones and laptops not tried.
 
 ### 4. San Francisco (KSFO)
 - **Data:** the best scans found, airport and downtown (2023). Photos of 2024, 60 cm. The city's outlines with heights (2010). No

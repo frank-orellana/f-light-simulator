@@ -14,9 +14,12 @@ const SHEETS = 'https://data.geo.admin.ch/api/stac/v0.9/collections/ch.swisstopo
 /** Its kinds that nobody sees from the air, or that do not stand there yet. */
 const LEFT_OUT = new Set(['Unterirdisches Gebaeude', 'Gebaeude unsichtbar', 'Im Bau']);
 /** Sheets kept in memory: a tile meets up to four, and so does the next. */
-const KEPT = 6;
-interface Placed { part: CityPart; west: number; east: number; south: number; north: number }
-const sheets = new Map<string, Promise<Placed[]>>();
+const KEPT = 4;
+/** Every ledge is in the model: without what is smaller than this, m, half the triangles are left. */
+const FINE = 0.5;
+/** A building as it is kept: cm on the Swiss map, 9 numbers a triangle. */
+interface Kept { id: string; kind?: string; ground: number; corners: Int32Array; west: number; east: number; south: number; north: number }
+const sheets = new Map<string, Promise<Kept[]>>();
 
 /** The addresses of the sheets that a tile meets, each in its latest edition that comes as CityGML. */
 async function sheetsOf(tile: TileKey): Promise<string[]> {
@@ -32,63 +35,71 @@ async function sheetsOf(tile: TileKey): Promise<string[]> {
 }
 
 /** What is used of a sheet, kept beside its zip: a city's takes half a minute to unpack, this a second. */
-async function short(url: string): Promise<GmlBuilding[]> {
-  const name = `swiss/buildings/${url.split('/').pop()}`, file = join(BUILD_CACHE, `${name}.json`);
-  if (existsSync(file)) return JSON.parse(readFileSync(file, 'utf8')) as GmlBuilding[];
-  const all = gmlBuildings(await cached(name, url)).map(({ id, values: { OBJEKTART, GELAENDEPUNKT, citygml_measured_height }, triangles }) => ({
-    id, values: JSON.parse(JSON.stringify({ OBJEKTART, GELAENDEPUNKT, citygml_measured_height })) as Record<string, string>, triangles: triangles.map((t) => t.map((v) => Math.round(v * 100) / 100)),
-  }));
-  writeFileSync(file, JSON.stringify(all));
-  return all;
+async function short(url: string): Promise<Kept[]> {
+  const name = `swiss/buildings/${url.split('/').pop()}`, file = join(BUILD_CACHE, `${name}.bin`);
+  if (!existsSync(file)) {
+    const all = gmlBuildings(await cached(name, url)).filter((b) => b.triangles.length && !LEFT_OUT.has(b.values.OBJEKTART)).map(keep);
+    // The list as JSON after its length, then every corner.
+    const list = Buffer.from(JSON.stringify(all.map(({ corners, ...b }) => ({ ...b, corners: corners.length }))).padEnd(4)), pad = Buffer.alloc((4 - list.length % 4) % 4, ' ');
+    const head = Buffer.alloc(4);
+    head.writeUInt32LE(list.length + pad.length);
+    writeFileSync(file, Buffer.concat([head, list, pad, ...all.map((b) => Buffer.from(b.corners.buffer))]));
+  }
+  const bytes = new Uint8Array(readFileSync(file)).buffer, long = new DataView(bytes).getUint32(0, true);
+  let at = 4 + long;
+  return (JSON.parse(new TextDecoder().decode(new Uint8Array(bytes, 4, long))) as (Omit<Kept, 'corners'> & { corners: number })[]).map((b) => {
+    const corners = new Int32Array(bytes, at, b.corners);
+    at += corners.byteLength;
+    return { ...b, corners };
+  });
 }
 
-function sheet(url: string): Promise<Placed[]> {
-  let read = sheets.get(url);
-  if (read) sheets.delete(url); // the last used last
-  else read = short(url).then((all) => all.flatMap(placed));
+function sheet(url: string): Promise<Kept[]> {
+  const read = sheets.get(url) ?? short(url);
+  sheets.delete(url); // the last used last
   sheets.set(url, read);
   for (const old of sheets.keys()) if (sheets.size > KEPT) sheets.delete(old);
   return read;
 }
 
-function placed({ id, values, triangles: from }: GmlBuilding): Placed[] {
-  const kind = values.OBJEKTART;
-  if (!from.length || LEFT_OUT.has(kind)) return [];
-  const [w, e, s, n, low, high] = from.reduce((b, t) => {
-    for (let i = 0; i < 9; i += 3) b = [Math.min(b[0], t[i]), Math.max(b[1], t[i]), Math.min(b[2], t[i + 1]), Math.max(b[3], t[i + 1]), Math.min(b[4], t[i + 2]), Math.max(b[5], t[i + 2])];
-    return b;
-  }, [Infinity, -Infinity, Infinity, -Infinity, Infinity, -Infinity]);
+const span = (v: ArrayLike<number>, k: number) => { let low = Infinity, high = -Infinity; for (let i = k; i < v.length; i += 3) { low = Math.min(low, v[i]); high = Math.max(high, v[i]); } return [low, high] as const; };
+
+function keep({ id, values, triangles }: GmlBuilding): Kept {
+  const corners = Int32Array.from(triangles.flat(), (v) => Math.round(v * 100)), [w, e] = span(corners, 0), [s, n] = span(corners, 1), [low, high] = span(corners, 2);
+  const from = fromLv95(w / 100, s / 100), to = fromLv95(e / 100, n / 100);
   // Where the ground is: said outright, or for an open roof by its height over it.
-  const ground = +values.GELAENDEPUNKT || (values.citygml_measured_height ? high - +values.citygml_measured_height : low);
+  const ground = +values.GELAENDEPUNKT || (values.citygml_measured_height ? high / 100 - +values.citygml_measured_height : low / 100);
+  return { id, kind: values.OBJEKTART, ground, corners, west: from.lon, south: from.lat, east: to.lon, north: to.lat };
+}
+
+function placed({ id, kind, ground, corners }: Kept): CityPart {
+  const [w, e] = span(corners, 0), [s, n] = span(corners, 1), x0 = (w + e) / 200, z0 = (s + n) / 200;
   // Map metres are not quite the earth's, nor is the map's north: a building's own middle is right, and that much of it is the same to a mm.
-  const centre = { ...fromLv95((w + e) / 2, (s + n) / 2), elevation: 0 }, toEast = geoToLocal(centre, ...at(fromLv95((w + e) / 2 + 100, (s + n) / 2))), toNorth = geoToLocal(centre, ...at(fromLv95((w + e) / 2, (s + n) / 2 + 100)));
-  const ids = new Map<string, number>(), points: [number, number, number][] = [], triangles: [number, number, number][] = [];
-  for (const t of from) {
-    const [a, b, c] = [0, 3, 6].map((i) => {
-      const key = `${t[i].toFixed(2)},${t[i + 1].toFixed(2)},${t[i + 2].toFixed(2)}`;
-      let k = ids.get(key);
-      if (k === undefined) {
-        const x = (t[i] - (w + e) / 2) / 100, z = (t[i + 1] - (s + n) / 2) / 100;
-        ids.set(key, k = points.length);
-        points.push([x * toEast[0] + z * toNorth[0], t[i + 2] - ground, x * toEast[1] + z * toNorth[1]]);
-      }
-      return k;
-    });
+  const centre = { ...fromLv95(x0, z0), elevation: 0 }, away = (x: number, z: number) => { const { lat, lon } = fromLv95(x0 + x, z0 + z); return geoToLocal(centre, lat, lon); };
+  const toEast = away(100, 0), toNorth = away(0, 100), ids = new Map<string, number>(), points: [number, number, number][] = [], triangles: [number, number, number][] = [];
+  const corner = (i: number) => {
+    const key = `${corners[i]},${corners[i + 1]},${corners[i + 2]}`;
+    let k = ids.get(key);
+    if (k === undefined) {
+      const x = (corners[i] / 100 - x0) / 100, z = (corners[i + 1] / 100 - z0) / 100;
+      ids.set(key, k = points.length);
+      points.push([x * toEast[0] + z * toNorth[0], corners[i + 2] / 100 - ground, x * toEast[1] + z * toNorth[1]]);
+    }
+    return k;
+  };
+  for (let i = 0; i < corners.length; i += 9) {
+    const [a, b, c] = [corner(i), corner(i + 3), corner(i + 6)];
     if (a !== b && b !== c && a !== c) triangles.push([a, b, c]);
   }
-  const from0 = fromLv95(w, s), to = fromLv95(e, n);
-  return [{ part: { solid: { points, triangles }, centre, lot: numberOf(id), look: (tall, area, lot) => swissWalls(kind, tall, area, lot) }, west: from0.lon, south: from0.lat, east: to.lon, north: to.lat }];
+  return { solid: { points, triangles }, centre, lot: numberOf(id), look: (tall, area, lot) => swissWalls(kind, tall, area, lot), fine: FINE };
 }
-const at = ({ lat, lon }: { lat: number; lon: number }) => [lat, lon] as const;
 
 /** The buildings that a tile meets (a CityReader). */
 export async function* swissParts(tile: TileKey): AsyncGenerator<CityPart> {
-  const b = tileBounds(tile);
-  // Sheets keep whole what stands over their edge: it may be in both.
-  const given = new Set<number>();
+  const b = tileBounds(tile), given = new Set<string>(); // what stands over a sheet's edge may be in both
   for (const url of await sheetsOf(tile)) for (const p of await sheet(url)) {
-    if (p.west > b.east || p.east < b.west || p.south > b.north || p.north < b.south || given.has(p.part.lot)) continue;
-    given.add(p.part.lot);
-    yield p.part;
+    if (p.west > b.east || p.east < b.west || p.south > b.north || p.north < b.south || given.has(p.id)) continue;
+    given.add(p.id);
+    yield placed(p);
   }
 }
