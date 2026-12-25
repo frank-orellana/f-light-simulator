@@ -409,7 +409,7 @@ export async function failedFlight(page: Page, note: Note) {
   await page.locator('button.fly').waitFor({ state: 'detached', timeout: SLOW }).catch(() => note('no flight starts after one that failed'));
 }
 
-/** A flight saved with F8 and from the menu, for a bug report, and opened again: it flies as a ghost, where and with what it was flown. */
+/** A flight saved with F8 and from the menu, for a bug report, and opened again: it plays with its bar, where and with what it was flown. */
 export async function flightRecording(page: Page, note: Note) {
   await page.locator('button.fly').first().click();
   await page.locator('button.fly').waitFor({ state: 'detached' });
@@ -440,7 +440,7 @@ export async function flightRecording(page: Page, note: Note) {
   if (later.recording?.samples.length !== paused.recording?.samples.length) note('flight recording: it goes on while paused');
 
   const open = async (file: string | { name: string; mimeType: string; buffer: Buffer }) => {
-    const [chooser] = await Promise.all([page.waitForEvent('filechooser', { timeout: SLOW }), page.getByRole('button', { name: /^Fly a saved recording/ }).click({ timeout: SLOW })]);
+    const [chooser] = await Promise.all([page.waitForEvent('filechooser', { timeout: SLOW }), page.getByRole('button', { name: /^Play a saved flight/ }).click({ timeout: SLOW })]);
     await chooser.setFiles(file);
   };
   await open({ name: 'other.json', mimeType: 'application/json', buffer: Buffer.from('{}') });
@@ -448,7 +448,8 @@ export async function flightRecording(page: Page, note: Note) {
   await page.evaluate(() => { Object.assign(globalThis, { __axes: [0, 0, 0, 0] }); });
   await open(path);
   await page.locator('.start').waitFor({ state: 'detached', timeout: SLOW }).catch(() => note('flight recording: opened, no flight starts'));
-  await page.waitForTimeout(1500); // a page error while the ghost flies would show
+  await page.locator('.replay').waitFor({ timeout: SLOW }).catch(() => note('flight recording: opened, its bar does not show'));
+  await page.waitForTimeout(1500); // a page error while it plays would show
 }
 
 /** Picks each option of the first dropdown on the page in turn, and leaves each open a moment. */
