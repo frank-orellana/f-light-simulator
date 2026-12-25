@@ -44,9 +44,10 @@ function ripples(scene: Scene): RawTexture {
     const x = (i + 0.5) * RIPPLES / RIPPLE_PX, y = (j + 0.5) * RIPPLES / RIPPLE_PX, here = noise(x, y);
     data.set([128 + (here - noise(x + 0.18, y)) * 255, 128 + (here - noise(x, y + 0.18)) * 255, 0, 255], (j * RIPPLE_PX + i) * 4);
   }
-  const texture = RawTexture.CreateRGBATexture(data, RIPPLE_PX, RIPPLE_PX, scene, false, false, Texture.BILINEAR_SAMPLINGMODE);
+  const texture = RawTexture.CreateRGBATexture(data, RIPPLE_PX, RIPPLE_PX, scene, true, false, Texture.BILINEAR_SAMPLINGMODE);
   texture.name = 'waterRipples';
   texture.wrapU = texture.wrapV = Texture.WRAP_ADDRESSMODE; // a raw texture's own is to stop at its edge
+  texture.anisotropicFilteringLevel = 1; // Babylon's 4 reads it up to four times a pixel, seen this flat
   return texture;
 }
 
@@ -161,6 +162,7 @@ export function createWorldWater(scene: Scene) {
     const data = new Uint8Array(PX * PX), texture = RawTexture.CreateLuminanceTexture(data, PX, PX, scene, false, false, Texture.BILINEAR_SAMPLINGMODE);
     texture.name = name;
     texture.wrapU = texture.wrapV = Texture.CLAMP_ADDRESSMODE;
+    texture.anisotropicFilteringLevel = 1;
     return { texture, data, x: 0, z: 0, half, there: false, stale: false, painted: -Infinity };
   };
   const waves = ripples(scene), near = picture('waterNear', NEAR), far = picture('waterFar', FAR);
