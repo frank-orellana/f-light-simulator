@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { tileSet } from '../../../../packages/core/src/tileList.ts';
 import { tileName, tileOf } from '../../../../packages/core/src/worldTiles.ts';
 import { PLACE_SCHEMA } from '../src/place/manifest.ts';
+import { markClean } from '../src/place/cleanPhoto.ts';
 import { keptWorldTile } from '../src/place/onDemandTiles.ts';
 import { playerState, releaseToPlayers, undoRelease, withdraw } from '../src/place/playerRelease.ts';
 import { folderStore, type ReleaseStore } from '../src/place/releaseStore.ts';
@@ -34,9 +35,13 @@ function setup(t: TestContext) {
   const tile = (name: string, text: string, kind = 'imagery') => {
     const file = join(built, 'tiles', kind, `${name}.${kind === 'imagery' ? 'jpg' : 'bin'}`);
     mkdirSync(join(file, '..'), { recursive: true });
-    writeFileSync(file, text);
+    writeFileSync(file, kind === 'imagery' ? markClean(Buffer.from(`--${text}`)) : text); // a photo of today
   };
-  const read = (key: string) => (existsSync(join(online, key)) ? readFileSync(join(online, key), 'utf8') : undefined);
+  const read = (key: string) => {
+    if (!existsSync(join(online, key))) return undefined;
+    const text = readFileSync(join(online, key), 'latin1');
+    return key.endsWith('.jpg') ? text.slice(markClean(Buffer.from('--')).length) : text;
+  };
   /** What a player gets: the version in the list, its file, and that both say the same number. */
   const played = (slug = 'testfield') => {
     const index = JSON.parse(read('index.json') ?? '{"places":[]}') as { places: { slug: string; version: number; path: string }[] };

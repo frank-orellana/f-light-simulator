@@ -6,6 +6,7 @@
 import { join } from 'node:path';
 import { openIndex } from './db.ts';
 import { PLACES_DIR } from './paths.ts';
+import { cleanerFor } from './place/onDemandTiles.ts';
 import { regionalDefaultsFor } from './place/recipes.ts';
 import { placeLocation } from './place/settings.ts';
 import { network } from './place/tiles.ts';
@@ -47,4 +48,4 @@ function locate(arg: string | undefined) {
 
 const { name, origin, reach, sourceId, isUs } = locate(where);
 const sources = resolveWorldImagerySources(db, sourceId, { isUs });
-await bakeWorldImagery(name, origin, km ? Number(km) * 1000 : reach ?? 10000, sources, out, { force });
+await bakeWorldImagery(name, origin, km ? Number(km) * 1000 : reach ?? 10000, sources, out, { force, clean: cleanerFor(db, PLACES_DIR) });

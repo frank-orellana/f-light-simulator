@@ -20,6 +20,7 @@ import { findAirportByCode, getNearbyNavaids, getOurAirportFrequencies, getOurAi
 import { PLACES_DIR } from './paths.ts';
 import { elevation, TERRAIN_SOURCE } from './place/elevation.ts';
 import { nearSwitzerland } from './place/swissGround.ts';
+import { cleanerFor } from './place/onDemandTiles.ts';
 import { placeOsmLicence } from './place/osmLicence.ts';
 import { terrainTilesAttribution, terrainTilesCredit } from './place/terrainCredit.ts';
 import { buildFeatures, FEATURE_FILES, STREETS_SOURCE_ID, typesForest, type FeatureRecipe } from './place/features.ts';
@@ -414,7 +415,7 @@ if (stepAsked('ground')) {
     rmSync(stage, { recursive: true, force: true });
     try {
       for (const t of plan.photos) {
-        const bytes = await bakeSingleImageryTile(t, cascade, { used: photoCredits, requireComplete: true, pixels: plan.photoPixels.get(tileName(t)) });
+        const bytes = await bakeSingleImageryTile(t, cascade, { used: photoCredits, requireComplete: true, pixels: plan.photoPixels.get(tileName(t)), clean: cleanerFor(db, placesDir) });
         if (!bytes) throw new Error(`Missing ${source.id} tile ${tileName(t)}`);
         write(join(stage, 'imagery', tileName(t) + '.jpg'), bytes);
       }
@@ -433,7 +434,7 @@ if (imageryPlan && doStep('ground')) {
   if (!isTileAddress(tiles)) throw new Error(`${imageryPlan.sourceId}: no {z}/{x}/{y} tile URL in the sources table`);
   for (const ring of imageryPlan.rings) {
     await buildImage(origin, { file: `${ring.name}.jpg`, half: ring.half, pixels: ring.pixels, centre: ringCentre(ring.centre) },
-      { cacheKey: imageryPlan.sourceId, tiles, maxZoom: imageryPlan.maxZoom }, outDir);
+      { cacheKey: imageryPlan.sourceId, tiles, maxZoom: imageryPlan.maxZoom }, outDir, cleanerFor(db, placesDir));
   }
 }
 if (doStep('terrain')) {
@@ -466,7 +467,7 @@ if (worldKm !== undefined) {
       radius,
       worldImagerySources,
       flag('world-imagery-out') || join(placesDir, 'tiles', 'imagery'),
-      { force: forceWorldImagery || network.noCache },
+      { force: forceWorldImagery || network.noCache, clean: cleanerFor(db, placesDir) },
     );
   }
   if (doWorldTrees && features) {

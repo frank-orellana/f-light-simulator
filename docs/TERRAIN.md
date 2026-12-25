@@ -95,7 +95,8 @@ the aircraft approaches, and some POIs ship with the app.
    stitched JPEG rings (which loses resolution, duplicates coverage across nearby airports, and
    cannot scale to fly-anywhere) or stitching tile-aligned JPEGs that would still need a renderer
    rewrite, stream ground textures directly onto `worldTerrain.ts` tiles as
-   `tiles/imagery/<z>/<x>/<y>.jpg` (UVs straight from the tile grid, with parent-tile fallback).
+   `tiles/imagery/<z>/<x>/<y>.jpg` (UVs straight from the tile grid, with parent-tile fallback). From z12 on they are cleaned as they are
+   baked (`place/cleanPhoto.ts`): no bridges, shadows or boats on the water, no copy of our own bridges under them.
    Open regional orthophotos (MassGIS, US NAIP, etc.) fill tiles where available, falling back to
    globally redistributable layers (ESA WorldCover / Sentinel-2 cloudless) everywhere else. Distant
    trees beyond the POI core follow the same `z/x/y` tile grid with per-tile local origins (safe

@@ -165,6 +165,8 @@ export const WORLD_TILES: TileChoice = { minZoom: 9, maxZoom: 13, reach: 12000, 
  * stays at z9+ (avoiding flat-Earth projection distortion across huge tiles).
  */
 export const COARSE_ZOOMS = [6, 3] as const;
+/** By which rules the world's photo tiles are made (geodata cleanPhoto.ts): also in their addresses, as browsers keep those of before. */
+export const WORLD_PHOTO_VERSION = 1;
 /** Samples a side of a world tile at most: 2^k + 1. */
 export const TILE_K = 7;
 

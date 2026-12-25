@@ -12,7 +12,8 @@ export const placeOsmLicence = (files: readonly string[]) => `
   You may copy, change and reuse them under the same licence, with this credit:
   © OpenStreetMap contributors (https://www.openstreetmap.org/copyright). © OpenMapTiles
   (https://openmaptiles.org/). Source tiles: OpenFreeMap (https://openfreemap.org/).
-  The place's other files are not made from them and keep their own licences.`;
+  Its aerial photos (.jpg) had bridges, boats and shadows painted out with the help of OpenStreetMap's
+  water and bridges. They and the place's other files keep their own licences.`;
 
 export const LICENCE_TEXT = `Distant scenery of f-light simulator: licence of the files in this folder
 ========================================================================
@@ -38,7 +39,9 @@ under the same licence, with the credit above. Each file is a binary tile named 
 the usual web map grid (EPSG:3857). What was changed: features outside these kinds were left out, and
 shapes were simplified and rounded to be small to download.
 
-The other folders hold no OpenStreetMap data and are not under this licence. Adapted from:
+The pictures in imagery/ are works produced with it: where OpenStreetMap has water, bridges and piers
+says where bridges, boats and shadows were painted out of the photos. The other folders hold no
+OpenStreetMap data. These are not under this licence. Adapted from:
 
   imagery/  MassGIS (Commonwealth of Massachusetts), USDA NAIP, NASA Blue Marble, and Sentinel-2
             cloudless (https://s2maps.eu) by EOX IT Services GmbH (contains modified Copernicus

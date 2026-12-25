@@ -8,7 +8,7 @@ export {
 export { flattenToMesh } from '../../../../../packages/core/src/rtin.ts';
 export { decodeTerrain, encodeTerrain, type TerrainChunk } from '../../../../../packages/core/src/terrain.ts';
 export {
-  MAX_TERRAIN_ZOOM, ancestorTile, tileOf, polygonMeetsRect, MAX_DETAIL_ZOOM, TILE_K, tileBounds, tileName, tileRect, tilesAround, WORLD_TILES,
+  MAX_TERRAIN_ZOOM, ancestorTile, tileOf, polygonMeetsRect, MAX_DETAIL_ZOOM, TILE_K, tileBounds, tileName, tileRect, tilesAround, WORLD_PHOTO_VERSION, WORLD_TILES,
   type DetailPolygon, type DetailTile, type DetailZone, type TileKey,
 } from '../../../../../packages/core/src/worldTiles.ts';
 export {
@@ -18,7 +18,7 @@ export {
   encodeWorldBuildings, isWorldBuildings, WORLD_BUILDING_ZOOM, worldBuildingTilesAround, type WorldBuilding,
 } from '../../../../../packages/core/src/worldBuildings.ts';
 export {
-  cityOf, COVER, covered, emptyCover, encodeCityTile, isCityTile, setCover, type CityBuilding, type CityFace, type CityId, type Facade,
+  cityOf, COVER, covered, decodeCityTile, emptyCover, encodeCityTile, isCityTile, setCover, type CityBuilding, type CityFace, type CityId, type CityTile, type Facade,
 } from '../../../../../packages/core/src/cityModels.ts';
 export {
   decodeWorldAeroways, defaultTaxiwayWidth, encodeWorldAeroways, isWorldAeroways, WORLD_AEROWAY_ZOOM, worldAerowayTilesAround,

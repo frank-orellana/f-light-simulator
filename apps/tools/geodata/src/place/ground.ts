@@ -7,6 +7,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import sharp from 'sharp';
 import { localToGeo, type GeoPoint } from './simCore.ts';
+import type { PhotoCleaner } from './cleanPhoto.ts';
 import { mercatorPixel, tile, TILE, zoomFor } from './tiles.ts';
 
 /** A Web Mercator (EPSG:3857) tile service, 256 px tiles; cacheKey names its cache folder. */
@@ -74,8 +75,8 @@ function fillNoData(rgb: Buffer, n: number) {
   console.log(`  filled ${filled} pixels without a photo with rgb(${fill.join(', ')})`);
 }
 
-/** One photo, resampled pixel by pixel from the tiles, written to outDir/image.file. */
-export async function buildImage(origin: GeoPoint, image: ImageJob, source: ImagerySource, outDir: string) {
+/** One photo, resampled pixel by pixel from the tiles, written to outDir/image.file; clean: takes the bridges and boats out (cleanPhoto.ts). */
+export async function buildImage(origin: GeoPoint, image: ImageJob, source: ImagerySource, outDir: string, clean?: PhotoCleaner) {
   const [cx, cz] = image.centre ?? [0, 0];
   const metres = 2 * image.half / image.pixels;
   const z = zoomFor(origin.lat, metres, source.maxZoom);
@@ -93,6 +94,7 @@ export async function buildImage(origin: GeoPoint, image: ImageJob, source: Imag
   for (let ty = y0; ty <= y1; ty++) {
     for (let tx = x0; tx <= x1; tx++) {
       const data = await tile(source.cacheKey, source.tiles, z, tx, ty);
+      await clean?.(data, z, tx, ty);
       for (let row = 0; row < TILE; row++) {
         data.copy(mosaic, (((ty - y0) * TILE + row) * width + (tx - x0) * TILE) * 3, row * TILE * 3, (row + 1) * TILE * 3);
       }

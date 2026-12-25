@@ -133,21 +133,25 @@ export function parseObj(text: string) {
 const SPAN = 300;
 const BRIDGE = [182, 178, 170] as const;
 
+/** Only the bridges that a tile meets: a fraction of the work. */
+export const bostonBridges = (tile: TileKey) => bostonParts(tile, true);
 /** The city's buildings and bridges that a tile meets (a CityReader). */
-export async function* bostonParts(tile: TileKey): AsyncGenerator<CityPart> {
-  walls ??= parcelWalls();
-  walls.catch(() => { walls = undefined; }); // asked for again next time
+export async function* bostonParts(tile: TileKey, bridges = false): AsyncGenerator<CityPart> {
+  if (!bridges) walls ??= parcelWalls();
+  walls?.catch(() => { walls = undefined; }); // asked for again next time
   const parcels = await walls;
   for (const name of bostonTiles(tile)) {
     const file = `BOS_${name}_BldgModels_OBJ.zip`;
     const pack = unzipSync(await cached(join('boston', file), `${MODELS}/${file}`), { filter: (f) => f.name.endsWith('.zip') });
     for (const one of Object.values(pack)) {
-      const files = unzipSync(one, { filter: (f) => /\.(json|obj)$/.test(f.name) }), names = Object.keys(files);
-      const json = names.find((n) => n.endsWith('.json')), obj = names.find((n) => n.endsWith('.obj'));
-      if (!json || !obj) continue;
-      const read = JSON.parse(strFromU8(files[json])) as Meta | Meta[], meta = Array.isArray(read) ? read[0] : read;
-      if (meta.Status !== 'Current' || (meta.StructType !== 'Building' && meta.StructType !== 'Bridge')) continue;
-      const read3d = turnShells(parseObj(strFromU8(files[obj])), 1 / FOOT), model = meta.StructType === 'Bridge' ? closeDecks(read3d, 1 / FOOT) : read3d, lot = numberOf(meta.Model_ID);
+      const file = (end: string) => Object.values(unzipSync(one, { filter: (f) => f.name.endsWith(end) }))[0];
+      const json = file('.json');
+      if (!json) continue;
+      const read = JSON.parse(strFromU8(json)) as Meta | Meta[], meta = Array.isArray(read) ? read[0] : read;
+      if (meta.Status !== 'Current' || (meta.StructType !== 'Bridge' && (bridges || meta.StructType !== 'Building'))) continue;
+      const obj = file('.obj');
+      if (!obj) continue;
+      const read3d = turnShells(parseObj(strFromU8(obj)), 1 / FOOT), model = meta.StructType === 'Bridge' ? closeDecks(read3d, 1 / FOOT) : read3d, lot = numberOf(meta.Model_ID);
       if (!model.triangles.length) continue;
       /** Some of its triangles, their heights above `ground` (feet). */
       const placed = (triangles: typeof model.triangles, ground: number) => {
@@ -177,7 +181,7 @@ export async function* bostonParts(tile: TileKey): AsyncGenerator<CityPart> {
       }
       // The ground's height is in metres, whatever its name says; the model's own are feet.
       const { centre, solid } = placed(model.triangles, meta.Gnd_El_Ft != null ? meta.Gnd_El_Ft / FOOT : meta.Z_MIn_Ft ?? 0);
-      const recorded = parcels.get((meta.Parcel_ID ?? '').replace(/\s/g, '').padStart(10, '0')), known = KNOWN[meta.Name ?? ''];
+      const recorded = parcels?.get((meta.Parcel_ID ?? '').replace(/\s/g, '').padStart(10, '0')), known = KNOWN[meta.Name ?? ''];
       yield { solid, centre, lot, look: (tall, area) => dress(known ? { finish: known, year: recorded?.year ?? 0 } : recorded, tall, area, lot) };
     }
   }

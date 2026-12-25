@@ -7,7 +7,7 @@ import {
   COVER, covered, emptyCover, encodeCityTile, geoToLocal, setCover, tileBounds, tileOf, type CityBuilding, type GeoPoint, type TileKey,
 } from './simCore.ts';
 import { bySize, type Colours, type Look } from './cityWalls.ts';
-import { scannedBuildings, scanPlans, type ScannedBuilding } from './scanned.ts';
+import { scannedBuildings, scanPlans, solidOf, type ScannedBuilding } from './scanned.ts';
 import { facesOf, type Solid } from './solid.ts';
 import { mercatorPixel, TILE } from './tiles.ts';
 import { compositeSubTile, type WorldImagerySource } from './worldImagery.ts';
@@ -80,10 +80,7 @@ export async function bakeCityTile(tile: TileKey, parts: CityReader, photos: rea
   }
 
   const near = scannedBuildings().filter((s) => { const [u, v] = inTile(s.lat, s.lon); return u > -0.6 && v > -0.6 && u < 1.6 && v < 1.6; });
-  const addScanned = (s: ScannedBuilding) => add({
-    points: Array.from({ length: s.points.length / 3 }, (_, i) => [s.points[3 * i] / 100, s.points[3 * i + 1] / 100, s.points[3 * i + 2] / 100]),
-    triangles: Array.from({ length: s.triangles.length / 3 }, (_, i) => [s.triangles[3 * i], s.triangles[3 * i + 1], s.triangles[3 * i + 2]]),
-  }, { lat: s.lat, lon: s.lon, elevation: 0 }, numberOf(s.name + (s.facade ? '' : s.points.length + s.lat)), (tall, area, lot) => (s.facade && s.wall ? { facade: s.facade, wall: s.wall, roof: s.roof } : bySize(tall, area, lot)), { bridge: s.bridge, error: 1 }); // roofs that lie near each other's heights: 2 m made tents of them
+  const addScanned = (s: ScannedBuilding) => add(solidOf(s), { lat: s.lat, lon: s.lon, elevation: 0 }, numberOf(s.name + (s.facade ? '' : s.points.length + s.lat)), (tall, area, lot) => (s.facade && s.wall ? { facade: s.facade, wall: s.wall, roof: s.roof } : bySize(tall, area, lot)), { bridge: s.bridge, error: 1 }); // roofs that lie near each other's heights: 2 m made tents of them
   for (const s of near) if (!s.rest) addScanned(s);
   const scanned = cover.slice();
   // Nothing else stands among the terminals: the scan has all that there is.

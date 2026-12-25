@@ -208,6 +208,12 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
   against that target's size budget. The web build bundles little, since the browser downloads
   everything anyway: there, "bundled" means cached by the offline service worker on first visit.
 
+- **The photo does not show what the game has itself** (2026-12-25). Every aerial photo, a place's own and the
+  streamed tiles alike, is cleaned as it is built (geodata `place/cleanPhoto.ts`), never while flying: water
+  takes the colour of the water round it, so bridges, shadows and boats go, and the ground under one of our own
+  bridges takes that of the ground round it. A bridge or pier with no model of ours keeps its photo: better flat
+  than gone. OpenStreetMap says where water and bridges are; it changes pictures only, and stays out of the terrain
+  and the city models. Changing the rules: raise `WORLD_PHOTO_VERSION` (core `worldTiles.ts`), and old tiles are made again.
 - **A place's sharp ground is world tiles, not stitched rings** (2026-12-18; replaces "Two-tier
   ground imagery" in todo/geodata.md). Each area of a place (a polygon, circle or painted tiles,
   with a zoom level) is either *Bundled*: the builder bakes the z/x/y photo tiles touching it, at

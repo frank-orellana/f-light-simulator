@@ -2,6 +2,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { loganTower } from './loganTower.ts';
 import { geoToLocal, type Facade } from './simCore.ts';
+import type { Solid } from './solid.ts';
 
 type Walls = { facade: Facade; wall: [number, number, number] } | { facade?: undefined; wall?: undefined };
 
@@ -63,6 +64,12 @@ let plans: ScanPlan[] | undefined, buildings: ScannedBuilding[] | undefined;
 export const scanPlans = () => plans ??= names().map((n) => read<ScanPlan>(`${n}.json`));
 /** Every scan's buildings, and what of them was made by hand. */
 export const scannedBuildings = () => buildings ??= names().flatMap((n) => [...read<ScannedBuilding[]>(`${n}.solids.json`), ...BY_HAND[n]?.() ?? []]);
+
+/** A scan's building in metres. */
+export const solidOf = (s: ScannedBuilding): Solid => ({
+  points: Array.from({ length: s.points.length / 3 }, (_, i) => [s.points[3 * i] / 100, s.points[3 * i + 1] / 100, s.points[3 * i + 2] / 100]),
+  triangles: Array.from({ length: s.triangles.length / 3 }, (_, i) => [s.triangles[3 * i], s.triangles[3 * i + 1], s.triangles[3 * i + 2]]),
+});
 
 export const PASSENGER_BRIDGE = 'Passenger bridge';
 let bridges: [number, number][][] | undefined;

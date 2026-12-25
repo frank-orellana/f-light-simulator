@@ -9,17 +9,19 @@ import { existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileS
 import { dirname, join } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { CITY_SOURCES } from './cities.ts';
+import { photoCleaner, type Bridge, type PhotoCleaner } from './cleanPhoto.ts';
 import { bakeCityTile } from './cityTiles.ts';
 import { EsaWorldCoverSampler } from './esaWorldCover.ts';
 import { bakeSingleOpenFreeMapAerowayTile } from './openFreeMapAeroways.ts';
 import { bakeSingleOpenFreeMapBuildingTile } from './openFreeMapBuildings.ts';
+import { scannedBuildings, solidOf } from './scanned.ts';
 import { ESA_WORLDCOVER_FOREST } from './recipes.ts';
 import {
   cityOf, isCityTile, isOwnWorldTrees, isStreetFile, isWorldAeroways, isWorldBuildings, isWorldTrees, isWorldWater, MAX_TERRAIN_ZOOM, MAX_DETAIL_ZOOM, tileBounds, tileName, WORLD_AEROWAY_ZOOM, WORLD_BUILDING_ZOOM, WORLD_STREET_ZOOM, WORLD_TILES, WORLD_WATER_ZOOM,
   WORLD_TREE_ZOOM, type TileKey,
 } from './simCore.ts';
 import { bakeCoarseTerrainTile } from './worldGlobal.ts';
-import { bakeSingleImageryTile, resolveSourcesById, type WorldImagerySource } from './worldImagery.ts';
+import { bakeSingleImageryTile, compositeSubTile, isPhotoToday, resolveSourcesById, type WorldImagerySource } from './worldImagery.ts';
 import { bakeStreetTile } from './treeClearings.ts';
 import { bakeWaterTile } from './waterTiles.ts';
 import { bakeSingleTerrainTile } from './worldTerrain.ts';
@@ -140,16 +142,33 @@ function writeAtomic(file: string, data: Uint8Array | Buffer): void {
 }
 
 /**
- * The tile in the cache; none for one of before (in another format, trees placed by other rules),
+ * The tile in the cache; none for one of before (in another format, trees placed or a photo cleaned by other rules),
  * which is baked again (from OpenFreeMap's own cached tile). Trees from a place's own land cover are its builder's to make.
  */
 export function keptWorldTile(kind: DynamicTileKind, file: string): Buffer | undefined {
   if (!existsSync(file)) return undefined;
   const bytes = readFileSync(file);
-  const old = (kind === 'buildings' && !isWorldBuildings(bytes)) || (kind === 'city' && !isCityTile(bytes))
+  const zoom = () => Number(/(\d+)[\\/]\d+[\\/]\d+\.jpg$/.exec(file)?.[1] ?? 0);
+  const old = (kind === 'imagery' && !isPhotoToday(bytes, zoom())) || (kind === 'buildings' && !isWorldBuildings(bytes)) || (kind === 'city' && !isCityTile(bytes))
     || (kind === 'water' && !isWorldWater(bytes)) || (kind === 'streets' && !isStreetFile(bytes)) || (kind === 'aeroways' && !isWorldAeroways(bytes))
     || (kind === 'trees' && !isWorldTrees(bytes) && !isOwnWorldTrees(bytes));
   return old ? undefined : bytes;
+}
+
+const cleaners = new Map<string, PhotoCleaner>();
+/** Takes the bridges, their shadows and the boats out of the aerial photo, with that folder's ground tiles (cleanPhoto.ts). */
+export function cleanerFor(db: DatabaseSync, placesDir: string): PhotoCleaner {
+  let one = cleaners.get(placesDir);
+  if (!one) cleaners.set(placesDir, one = photoCleaner({
+    async bridges(tile) {
+      const city = cityOf(tile), out: Bridge[] = [], b = tileBounds(tile), NEAR = 0.01;
+      if (!city) return out;
+      for await (const part of CITY_SOURCES[city].bridges?.(tile) ?? []) out.push(part);
+      return [...out, ...scannedBuildings().filter((s) => s.bridge && s.lat > b.south - NEAR && s.lat < b.north + NEAR && s.lon > b.west - NEAR && s.lon < b.east + NEAR).map((s) => ({ centre: s, solid: solidOf(s) }))];
+    },
+    terrain: (tile) => getOrBakeWorldTile(db, 'terrain', tile, placesDir),
+  }, (z, x, y) => compositeSubTile(imagerySourcesForTile(db, { z, x, y }), z, x, y)));
+  return one;
 }
 
 /**
@@ -190,6 +209,7 @@ export async function getOrBakeWorldTile(
         out = await bakeSingleImageryTile(tile, sources, {
           pixels: tile.z >= sources[0].maxZoom ? 256 : 512,
           quality: tile.z <= 6 ? 78 : 80,
+          clean: cleanerFor(db, placesDir),
         });
         detail = sources[0].id;
       } else if (kind === 'trees') {

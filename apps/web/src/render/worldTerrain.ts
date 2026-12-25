@@ -21,7 +21,7 @@ import { applyPoiFlatten, type FieldMap } from '@f-light/core/map';
 import { FLAT, rtinFor, type GridMesh } from '@f-light/core/rtin';
 import { decodeTerrain, terrainHeight, terrainReach, type TerrainChunk } from '@f-light/core/terrain';
 import {
-  ancestorTile, COARSE_ZOOMS, MAX_TERRAIN_ZOOM, TILE_K, sampleSubChunk, tileName, tileRect, tilesAround, WORLD_TILES, type DetailZone, type TileChoice, type TileKey,
+  ancestorTile, COARSE_ZOOMS, MAX_TERRAIN_ZOOM, TILE_K, sampleSubChunk, tileName, tileRect, tilesAround, WORLD_PHOTO_VERSION, WORLD_TILES, type DetailZone, type TileChoice, type TileKey,
 } from '@f-light/core/worldTiles';
 import { cityZones } from '@f-light/core/cityModels';
 import type { SceneryDetail, Season } from '@f-light/core/settings';
@@ -338,7 +338,7 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
     if (isImg(packed)) return packed!.blob();
     const local = await fetchOwnTile(`imagery/${name}.jpg`);
     if (isImg(local)) return local!.blob();
-    const remote = await fetchRemoteTile(`imagery/${name}.jpg`).catch(() => undefined);
+    const remote = await fetchRemoteTile(`imagery/${name}.jpg?v=${WORLD_PHOTO_VERSION}`).catch(() => undefined);
     return isImg(remote) ? remote!.blob() : undefined;
   }
 

@@ -13,7 +13,7 @@ import {
  * fronts stand 8 m from the middle of a minor street and 15 m from a primary one's (medians). Other
  * classes (tracks, paths) keep their trees.
  */
-const ROAD_HALF_M: Record<string, { paved: number; half: number }> = {
+export const ROAD_HALF_M: Record<string, { paved: number; half: number }> = {
   motorway: { paved: 9, half: 16 }, trunk: { paved: 8, half: 14 }, primary: { paved: 7.5, half: 13 },
   secondary: { paved: 6.5, half: 11 }, tertiary: { paved: 6, half: 10 }, minor: { paved: 5.5, half: 8 },
   service: { paved: 4, half: 5 }, raceway: { paved: 7, half: 9 }, busway: { paved: 5, half: 7 }, rail: { paved: 4, half: 5 },

@@ -33,8 +33,9 @@ export type BuildTarget = typeof BUILD_TARGETS[number];
  *  11: buildings as a few boxes that do not overlap, not the rectangle around each (footprints.ts)
  *  12: no trees on OpenStreetMap's streets, and the streets themselves (streets.bin); place schema 6
  *  13: trees clear of the pavement beside a street too, except on green ground, and of the map's buildings
+ *  14: photos without the bridges the game has itself, their shadows and boats on the water (cleanPhoto.ts); no trees in water
  */
-export const BUILDER_VERSION = 13;
+export const BUILDER_VERSION = 14;
 export const BUILDER_ID = `geodata build-place ${BUILDER_VERSION}`;
 
 /** Extracts the trailing integer version from a manifest's `builder` string (0 if unknown). */
