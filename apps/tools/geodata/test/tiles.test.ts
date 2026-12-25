@@ -121,3 +121,9 @@ test('getTile: an image, a missing tile and a page that is not an image (no netw
   assert.equal(asked[0], 'https://t.test/ok/3/1/2');
   assert.equal(asked.length, 4);
 });
+
+test('a server asked by the ground that a tile covers', () => {
+  const url = tileUrl(source({ url: 'https://x/export?bbox={bbox}&size=256,256' }), 14, 4686, 6268);
+  const asked = new URL(url).searchParams.get('bbox')!.split(',').map(Number);
+  tileBBox(14, 4686, 6268).forEach((v, i) => near(asked[i], v, 1e-3));
+});

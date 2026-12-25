@@ -32,13 +32,22 @@ export function zoomFor(lat: number, wanted: number, maxZoom: number) {
   return maxZoom;
 }
 
+/** Whether an address is of tiles: by number, or by the ground they cover. */
+export const isTileAddress = (url?: string | null): url is string => !!url && (url.includes('{bbox}') || ['{z}', '{x}', '{y}'].every((t) => url.includes(t)));
+/** One tile's address. {bbox}: a server that is asked for any piece of ground (ArcGIS exportImage), in Web Mercator metres. */
+export function tileAddress(url: string, z: number, x: number, y: number): string {
+  const side = 2 * Math.PI * EARTH / 2 ** z, west = x * side - Math.PI * EARTH, north = Math.PI * EARTH - y * side;
+  return url.replace('{z}', String(z)).replace('{y}', String(y)).replace('{x}', String(x))
+    .replace('{bbox}', [west, north - side, west + side, north].map((v) => v.toFixed(3)).join());
+}
+
 export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** One tile as raw RGB, from the cache or the source (politely: one at a time). */
 export async function tile(cacheKey: string, url: string, z: number, x: number, y: number) {
   const file = join(BUILD_CACHE, 'tiles', cacheKey, String(z), String(y), `${x}`);
   if (network.noCache || !existsSync(file)) {
-    const address = url.replace('{z}', String(z)).replace('{y}', String(y)).replace('{x}', String(x));
+    const address = tileAddress(url, z, x, y);
     if (network.offline) throw new Error(`offline, and not cached: ${cacheKey} ${z}/${x}/${y}`);
     let response: Response | undefined;
     for (let attempt = 0; attempt < 4; attempt++) {

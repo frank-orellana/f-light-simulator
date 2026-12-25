@@ -25,7 +25,7 @@ test('custom bounding boxes are checked', () => {
 test('a new source needs an id, a name, a type and a tile URL with {z}, {x} and {y}', () => {
   assert.equal(checkSourceEdit({}, true).errors.length, 3);
   const bad = checkSourceEdit({ id: 'a-b', name: 'A', sample_type: 'xyz', sample_url: 'https://e.com/tiles' }, true);
-  assert.deepEqual(bad.errors, ['Tile URL needs {z}, {x} and {y}.']);
+  assert.deepEqual(bad.errors, ['Tile URL needs {z}, {x} and {y}, or {bbox}.']);
   const wms = checkSourceEdit({ id: 'a-b', name: 'A', sample_type: 'wms', sample_url: 'https://e.com/wms' }, true);
   assert.deepEqual(wms.errors, []);
   assert.equal(checkSourceEdit({ id: 'Bad Id', name: 'A', sample_type: 'xyz', sample_url: 'https://e.com/{z}/{x}/{y}' }, true).errors.length, 1);

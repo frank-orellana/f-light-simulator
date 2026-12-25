@@ -1,4 +1,5 @@
 // Checks edits to the `sources` table made from the admin UI, before they reach SQLite.
+import { isTileAddress } from './place/tiles.ts';
 import type { SourceRecord } from './sources.ts';
 
 export const VERIFICATION_LEVELS = ['verified_official', 'verified_secondary', 'partial', 'unverified'] as const;
@@ -115,8 +116,8 @@ export function checkSourceEdit(body: Record<string, unknown>, creating = false)
     else fields.sample_url = v;
   }
   const type = fields.sample_type ?? str(body.sample_type);
-  if (fields.sample_url && type !== 'wms' && !['{z}', '{x}', '{y}'].every((t) => fields.sample_url!.includes(t))) {
-    errors.push('Tile URL needs {z}, {x} and {y}.');
+  if (fields.sample_url && type !== 'wms' && !isTileAddress(fields.sample_url)) {
+    errors.push('Tile URL needs {z}, {x} and {y}, or {bbox}.');
   }
   if (creating && (!fields.sample_type || !fields.sample_url)) errors.push('Type and tile URL are required.');
 

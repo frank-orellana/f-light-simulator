@@ -3,6 +3,7 @@
 import { deflateRawSync } from 'node:zlib';
 import { UA } from './paths.ts';
 import { boxesIntersect, pointInBBoxes } from './sources.ts';
+import { tileAddress } from './place/tiles.ts';
 import type { BBox, TileSource } from './sources.ts';
 
 export const TINY = 1200; // bytes: tiles smaller than this are probably blank
@@ -44,7 +45,7 @@ export const tileWgsBBox = (z: number, x: number, y: number): BBox => [
 
 export function tileUrl(s: TileSource, z: number, x: number, y: number): string {
   if (s.type === 'xyz') {
-    return s.url.replace('{z}', String(z)).replace('{x}', String(x)).replace('{y}', String(y));
+    return tileAddress(s.url, z, x, y);
   }
   const [a, b, c, d] = tileBBox(z, x, y);
   const sep = s.url.includes('?') ? '&' : '?';

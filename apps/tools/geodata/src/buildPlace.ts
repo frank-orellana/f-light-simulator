@@ -38,7 +38,7 @@ import {
 import { tileName, geoToLocal, localToGeo, PLACE_TIERS, placeDetailAreas, STREET_FILE_FORMAT, TREE_FILE_FORMAT, type GeoPoint } from './place/simCore.ts';
 import { writePlacesIndex } from './place/placesIndex.ts';
 import { buildTerrain, TERRAIN_HALF } from './place/terrain.ts';
-import { network, TILE } from './place/tiles.ts';
+import { isTileAddress, network, TILE } from './place/tiles.ts';
 import { planAreas } from './place/sharpAreas.ts';
 import { bakeSingleImageryTile, resolveSourcesById, bakeWorldImagery, resolveWorldImagerySources } from './place/worldImagery.ts';
 import { bakeSingleTerrainTile, bakeWorldTiles } from './place/worldTerrain.ts';
@@ -429,7 +429,7 @@ if (imageryPlan && doStep('ground')) {
   markStep('Imagery');
   const src = sourceRow(imageryPlan.sourceId);
   const tiles = src?.sample_url ?? src?.endpoint;
-  if (!tiles?.includes('{z}')) throw new Error(`${imageryPlan.sourceId}: no {z}/{x}/{y} tile URL in the sources table`);
+  if (!isTileAddress(tiles)) throw new Error(`${imageryPlan.sourceId}: no {z}/{x}/{y} tile URL in the sources table`);
   for (const ring of imageryPlan.rings) {
     await buildImage(origin, { file: `${ring.name}.jpg`, half: ring.half, pixels: ring.pixels, centre: ringCentre(ring.centre) },
       { cacheKey: imageryPlan.sourceId, tiles, maxZoom: imageryPlan.maxZoom }, outDir);

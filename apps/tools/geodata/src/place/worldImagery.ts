@@ -12,7 +12,7 @@ import sharp from 'sharp';
 import { BUILD_CACHE } from '../paths.ts';
 import { sniffImageType } from '../tiles.ts';
 import { tileName, type GeoPoint, type TileKey } from './simCore.ts';
-import { network, sleep, TILE } from './tiles.ts';
+import { isTileAddress, network, sleep, TILE, tileAddress } from './tiles.ts';
 import { tilesNear } from './worldTerrain.ts';
 
 /** Output tile size in pixels (2 x 2 sub-tiles at z+1 -> 512 px). */
@@ -42,9 +42,9 @@ export function resolveSourcesById(db: DatabaseSync, ids: readonly string[]): Wo
     seen.add(id);
     const row = stmt.get(id) as unknown as SourceDbRow | undefined;
     if (!row) continue;
-    const url = row.sample_url?.includes('{z}')
+    const url = isTileAddress(row.sample_url)
       ? row.sample_url
-      : row.endpoint?.includes('{z}')
+      : isTileAddress(row.endpoint)
         ? row.endpoint
         : undefined;
     if (!url) continue;
@@ -81,7 +81,7 @@ async function fetchCachedTileBytes(src: WorldImagerySource, z: number, x: numbe
     return cached.length > 0 ? cached : undefined;
   }
   if (network.offline) return undefined;
-  const address = src.url.replace('{z}', String(z)).replace('{y}', String(y)).replace('{x}', String(x));
+  const address = tileAddress(src.url, z, x, y);
   let response: Response | undefined;
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
