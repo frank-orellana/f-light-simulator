@@ -20,3 +20,12 @@ export function fromLv95(east: number, north: number): { lat: number; lon: numbe
   for (let i = 0; i < 4; i++) gps = Math.atan2(z + E2_GPS * A_GPS / Math.sqrt(1 - E2_GPS * Math.sin(gps) ** 2) * Math.sin(gps), out);
   return { lat: gps / RAD, lon: Math.atan2(y, x) / RAD };
 }
+
+/** The other way, by swisstopo's short formulas: good to about a metre. */
+export function toLv95(lat: number, lon: number): [east: number, north: number] {
+  const p = (lat * 3600 - 169028.66) / 10000, l = (lon * 3600 - 26782.5) / 10000;
+  return [
+    2600072.37 + 211455.93 * l - 10938.51 * l * p - 0.36 * l * p ** 2 - 44.54 * l ** 3,
+    1200147.07 + 308807.95 * p + 3745.25 * l ** 2 + 76.63 * p ** 2 - 194.56 * l ** 2 * p + 119.79 * p ** 3,
+  ];
+}

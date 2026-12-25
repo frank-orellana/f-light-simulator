@@ -62,13 +62,12 @@ function every(heights: Float32Array, size: number, step: number) {
 async function bake(tile: TileKey, tolerance: number) {
   const { west, east, south, north } = tileBounds(tile);
   const size = 2 ** TILE_K + 1, heights = new Float32Array(size * size);
-  for (let j = 0; j < size; j++) {
-    const lat = south + (north - south) * j / (size - 1);
-    for (let i = 0; i < size; i++) {
-      const [px, py] = mercatorPixel(lat, west + (east - west) * i / (size - 1), tile.z);
-      heights[j * size + i] = Math.max(0, await elevation(tile.z, px, py));
-    }
-  }
+  // All at once, so what has to be downloaded is asked for together.
+  await Promise.all(Array.from(heights, async (_, n) => {
+    const i = n % size, j = (n - i) / size;
+    const [px, py] = mercatorPixel(south + (north - south) * j / (size - 1), west + (east - west) * i / (size - 1), tile.z);
+    heights[n] = Math.max(0, await elevation(tile.z, px, py));
+  }));
   // The fewest samples that still hold the ground.
   let step = size - 1;
   while (step > 1 && coarseError(heights, size, step) > tolerance) step /= 2;

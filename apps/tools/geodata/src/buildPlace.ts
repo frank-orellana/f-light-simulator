@@ -19,6 +19,7 @@ import { mergeLandmarks } from './landmarks/merge.ts';
 import { findAirportByCode, getNearbyNavaids, getOurAirportFrequencies, getOurAirportRunways } from './ourairports.ts';
 import { PLACES_DIR } from './paths.ts';
 import { elevation, TERRAIN_SOURCE } from './place/elevation.ts';
+import { nearSwitzerland } from './place/swissGround.ts';
 import { placeOsmLicence } from './place/osmLicence.ts';
 import { terrainTilesAttribution, terrainTilesCredit } from './place/terrainCredit.ts';
 import { buildFeatures, FEATURE_FILES, STREETS_SOURCE_ID, typesForest, type FeatureRecipe } from './place/features.ts';
@@ -526,7 +527,7 @@ const used = [...new Set([
   ...(airport ? [airportSourceId] : []),
   ...(imagery && imageryPlan ? [imageryPlan.sourceId] : []),
   ...photoCredits,
-  ...(terrain || plan.terrain.length ? [TERRAIN_SOURCE] : []),
+  ...(terrain || plan.terrain.length ? [TERRAIN_SOURCE, ...(nearSwitzerland(origin.lat, origin.lon) ? ['ch-swissalti3d'] : [])] : []),
   ...Object.values(featureFiles ?? {}).map((f) => f.sourceId),
   ...(features && featureFiles?.trees && typesForest(features) ? [FOREST_TYPE_SOURCE_ID] : []),
   ...landmarks.flatMap((l) => (l.sourceId ? [l.sourceId] : [])),

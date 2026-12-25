@@ -8,7 +8,9 @@ How the ground's shape is made, loaded and drawn, and the plan for flying anywhe
   (Mapzen's terrarium PNGs: height = R·256 + G + B/256 − 32768 m). Free, no key, credit
   required (shown on the start screen; each region's statement in the place's ATTRIBUTION.txt,
   geodata `src/place/terrainCredit.ts`). In the US the data is USGS 3DEP (about 3–10 m);
-  elsewhere SRTM and others (about 30–90 m).
+  elsewhere SRTM and others (about 30–90 m). Where a country's own ground is better, `elevation()` takes
+  that from zoom 12 on, for maps and world tiles alike: Switzerland's 2 m grid (`src/place/swissGround.ts`,
+  4 m kept). Another country is one more such file.
 - **Importer.** `pnpm build-place <ICAO>` in the geodata app (`src/place/terrain.ts`) runs on our
   machines only. Tiles are cached in its `data/cache/build`. Players get our file and never contact AWS.
 - **Places that matter (POIs).** `FieldMap.pois` has a position and a radius for each. The
