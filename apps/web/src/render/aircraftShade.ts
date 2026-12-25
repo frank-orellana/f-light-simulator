@@ -31,7 +31,7 @@ export function shadowNear(scene: Scene, mesh: AbstractMesh): boolean {
 }
 
 /** Has a frozen material look again at how it draws this mesh, as Material.markDirty has it for all it is on. */
-function redraw(mesh: AbstractMesh) {
+export function redraw(mesh: AbstractMesh) {
   for (const sub of mesh.subMeshes) {
     for (const drawn of (sub as unknown as { _drawWrappers: ({ _wasPreviouslyReady: boolean } | undefined)[] })._drawWrappers) if (drawn) drawn._wasPreviouslyReady = false;
   }

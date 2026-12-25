@@ -16,7 +16,7 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { SubMesh } from '@babylonjs/core/Meshes/subMesh';
 import type { Scene } from '@babylonjs/core/scene';
 import { isPooled } from './pool';
-import { choosesItself, shadowNear } from './aircraftShade';
+import { choosesItself, redraw, shadowNear } from './aircraftShade';
 
 const batched = new WeakSet<AbstractMesh>();
 /** Whether a batch draws it, so that no camera needs to look through it. */
@@ -161,6 +161,7 @@ export function createBatch(name: string, scene: Scene, { shadow = true, last = 
   const ready = () => {
     if (made || asked === scene.getFrameId()) return made;
     asked = scene.getFrameId();
+    redraw(plain!); // a frozen material says it is ready without looking whether its shader is
     return made = plain!.isReady(true) && !plain!.subMeshes[0].materialDefines?.isDirty;
   };
   const start = (like: Mesh) => {
