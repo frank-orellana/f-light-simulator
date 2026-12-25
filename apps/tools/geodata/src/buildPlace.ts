@@ -17,7 +17,7 @@ import { ensureSourcesSeeded, openIndex } from './db.ts';
 import { DEFAULT_SOURCES } from './defaultSources.ts';
 import { mergeLandmarks } from './landmarks/merge.ts';
 import { findAirportByCode, getNearbyNavaids, getOurAirportFrequencies, getOurAirportRunways } from './ourairports.ts';
-import { PLACES_DIR } from './paths.ts';
+import { PLACES_DIR, WEB_PLACES_DIR } from './paths.ts';
 import { elevation, TERRAIN_SOURCE } from './place/elevation.ts';
 import { nearSwitzerland } from './place/swissGround.ts';
 import { cleanerFor } from './place/onDemandTiles.ts';
@@ -346,6 +346,10 @@ placeDetailAreas({ id: code, tier, detailZones, detailPolygons, detailTiles });
 
 const manifestPath = join(outDir, 'place.json');
 const previous = existsSync(manifestPath) ? JSON.parse(readFileSync(manifestPath, 'utf8')) as PlaceManifest : undefined;
+// In a copy without the FAA's data an airport would lose its beacon, windsock and approach lights, with no word of it.
+const bundledPath = join(WEB_PLACES_DIR, place.slug, 'place.json');
+const known = previous ?? (existsSync(bundledPath) ? JSON.parse(readFileSync(bundledPath, 'utf8')) as PlaceManifest : undefined);
+if (!faaAirport && known?.airport?.faaSiteNo) throw new Error(`${place.slug} was built with the FAA's airport data, which this copy has not: pnpm airports, then build again`);
 if (!stepAsked('ground') && (drawn.length || existsSync(join(outDir, 'tiles')))) throw new Error('Sharp areas require the ground build step');
 if (clean && existsSync(outDir)) {
   console.log(`Cleaning previous build: ${outDir}`);
