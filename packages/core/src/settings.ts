@@ -197,7 +197,7 @@ export interface OsdSettings {
 
 /** Medium until the web app guesses better for the device; see platform/device.ts. */
 export const defaultGraphics = (): GraphicsSettings => ({
-  ...PRESETS.medium, season: 'summer', goggles: 'off', fpsLimit: 0, fov: { ground: 0, cockpit: 0, chase: 0 }, autoPreset: true,
+  ...PRESETS.medium, season: 'autumn', goggles: 'off', fpsLimit: 0, fov: { ground: 0, cockpit: 0, chase: 0 }, autoPreset: true,
 });
 
 let frameRateByDefault = false;

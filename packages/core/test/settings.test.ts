@@ -92,7 +92,7 @@ test('settings saved before scenery and shadows existed keep their preset', () =
   const { scenery: _, shadows: __, season: ___, ...high } = { ...defaultGraphics(), ...PRESETS.high, autoPreset: false };
   const p = migrateProfile({ ...defaultProfile(), graphics: high });
   assert.equal(presetOf(p.graphics), 'high');
-  assert.equal(p.graphics.season, 'summer');
+  assert.equal(p.graphics.season, 'autumn');
   // Saved with scenery but before shadows: the preset still holds.
   const { shadows: ____, ...low } = { ...defaultGraphics(), ...PRESETS.low, autoPreset: false };
   assert.equal(presetOf(migrateProfile({ ...defaultProfile(), graphics: low }).graphics), 'low');
