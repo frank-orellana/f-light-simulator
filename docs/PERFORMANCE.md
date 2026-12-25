@@ -18,6 +18,7 @@ tab left open skews every later run.
 ```sh
 pnpm prof flight --preset low --capture
 pnpm prof flight --preset low --android SERIAL
+pnpm prof bostonDowntown --map kbos --preset medium
 pnpm prof chase --preset low --seconds 8 --capture --filter mesh.pure,bindForSubMesh,field.ts
 ```
 
@@ -617,7 +618,6 @@ GPU (kPad about 42 ms, Blackview about 98), Medium, downtown:
 | The ground | 10 | 18-22 | needed |
 
 - The picture is the same: at most 0.004% of the pixels differ, those of the "Distance" readout.
-- Two thirds of the kPad's frame is there with an eighth of the pixels each way: corners, not pixels.
 - An airport's approach lights were a draw for each box and each lens: now two for all. Logan's chase view
   went from 127 to 65 active meshes.
 - **Nearest first** (opaque meshes by distance) saved the kPad 1 to 3 ms and cost the Blackview 16: left out.
@@ -627,10 +627,36 @@ GPU (kPad about 42 ms, Blackview about 98), Medium, downtown:
   upright walls lie in its indices by the way they face, so what can be seen is one run of them, still one draw.
   About 17% of the city's corners less; 332 k -> 303 k triangles downtown on Medium, 501 k -> 446 k on High.
 - All of it together, Medium, downtown / flight, frames a second: Blackview 23.9 / 21.9 -> 26.8 / 24.7 (a frame's
-  `work` 98 / 91 -> 79 / 72 ms). kPad not measured yet with all of it; with the shadow and the haze alone 33.7 / 33.3 -> 35.4 / 32.8.
+  `work` 98 / 91 -> 79 / 72 ms). The kPad with the shadow and the haze alone: 33.7 / 33.3 -> 35.4 / 32.8.
 - The HP Pavilion in Edge holds 59-60 on Medium and High, before and after: the walls of 24 December had mended it (24-29 then).
 - The Satellite freezes for up to 1.5 s now and then with the game's script idle, in the version before too: repeat its runs.
 - City tiles version 3 (raised roads with an underside) cost no frame rate on either.
+
+**Later the same day**, downtown on Medium, the look unchanged. The two phones: ms a frame as shown; a dash: not measured.
+
+| What | kPad | Blackview |
+|---|---|---|
+| Before these | 25.8 | 31.2 |
+| Walls' windows from small repeating pictures (`render/facades.ts`), not worked out in each pixel | 23.7 | - |
+| Haze: only the linear kind in the shader, also on the map's own ground | 22.9 | - |
+| The aircraft's shadow only where the place it falls on is in sight | 21.9 (46 fps) | 25.9 |
+| Batches look through all their meshes in one loop, by the box around each | - | 24.2 (41 fps by the median frame, 38.9 mean) |
+
+- **Batches** (`render/batch.ts`, `render/pool.ts`): the city's meshes and the ground are drawn with their material
+  bound once, and pieces that share buffers in one call. Babylon spends more script on a mesh than the GPU on drawing it.
+- **By the box, not the ball**: Babylon holds a mesh against the camera by the ball around it unless told otherwise
+  (`cullingStrategy`). The box leaves out up to a third of the triangles on the usual map, with the same picture.
+- **Nothing is built twice** (`Footing` in `render/buildQueue.ts`): each finer tile of ground had all houses, trees and
+  taxiways on it built again, some 240 parts of the city for 51. On the Blackview all of Boston stands about 9 s sooner, and a
+  frame takes 36 ms instead of 43-55 meanwhile.
+- Laptops, downtown and flight, fps before (98f442cf) -> after (e908de82): Satellite High 48.7 -> 57.9, Medium 58.4 -> 60.1, its
+  work on Medium 21 -> 14 ms; HP Pavilion in Edge 60 on both, before and after.
+- **What is left** on the Blackview: script about 16 ms, and pixels: at half the resolution a frame takes 19.5 ms, not 26. The walls' plain
+  lighting is about 4 ms of that, their windows under 1, the ground about 2.
+- Maths moved from the pixels to the corners made the Blackview 5 ms slower: corners are not free there.
+- **How to measure**: the time between frames as shown, one thing left out at a time, each between two whole frames. The kPad
+  repeats to 0.3 ms. The game sets its resolution anew each frame (`scene.ts`), so a test that lowers it once measures nothing:
+  that is why "fewer pixels save little" was written here before, wrongly.
 
 ### Boston's own 3D model (24 December 2026)
 
@@ -654,8 +680,6 @@ Ultra and the Pavilion in Firefox: 5dd22866; the Pavilion in Edge and the Satell
 - The S21's Medium and High and the High of the kPad and the Blackview are from before the bench waited for tiles on their
   way (b79f36c1): some buildings may have been missing.
 - The Blackview's harbour comes first and was still being built (p95 72 ms): not a steady figure.
-- On the Blackview fewer pixels save little (downtown on Low 44 -> 35 ms): triangles and draws cost, not
-  the wall shader.
 - The HP Pavilion is held back by its pixels: downtown on Low its GPU takes 23 ms, and a frame's work falls
   from 26 to 5 ms with fewer pixels. Edge is a little faster than Firefox, not enough to change the preset.
 
