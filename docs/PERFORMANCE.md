@@ -603,6 +603,29 @@ fixes and before the airliners. Each version was run at least twice in turns, bu
 - **`#if 1` is false in a Babylon shader:** its processor takes the 1 for the name of a define. A test switch
   written so left the windows out of every version compared. Look at a picture of each version before measuring.
 
+### What Boston drew for nothing (25 December 2026)
+
+Found by leaving one thing out at a time inside one run, each between two whole frames that wait for the
+GPU (kPad about 42 ms, Blackview about 98), Medium, downtown:
+
+| Left out | kPad, ms | Blackview, ms | What was done |
+|---|---|---|---|
+| The aircraft's shadow, where it can't fall | 4-6 | 10-13 | `render/aircraftShade.ts`: only what is near it down the sunlight |
+| The haze's distance, handed from corner to pixel a second time | 2 | 9 | `render/haze.ts` |
+| Streets | 2-4 | 7-9 | 350 m is how far they show, but height was not counted: from 200 m up they were drawn quite transparent |
+| Far shapes of the city's model | 9-12 | 15-17 | needed; see below |
+| The ground | 10 | 18-22 | needed |
+
+- The picture is the same: at most 0.004% of the pixels differ, those of the "Distance" readout.
+- Two thirds of the kPad's frame is there with an eighth of the pixels each way: corners, not pixels.
+- An airport's approach lights were a draw for each box and each lens: now two for all. Logan's chase view
+  went from 127 to 65 active meshes.
+- **Nearest first** (opaque meshes by distance) saved the kPad 1 to 3 ms and cost the Blackview 16: left out.
+- Sharing more corners between the far shapes' triangles would save only 8% of them, even with 8 degrees
+  and half a metre of tolerance. Leaving out walls that face away, by sorting each mesh's by direction, would save 17%
+  of the city's corners with the same picture: not built yet.
+- City tiles version 3 (raised roads with an underside) cost no frame rate on either.
+
 ### Boston's own 3D model (24 December 2026)
 
 Frames a second full screen in the harbour, downtown and on the flight, with Logan, the bridges and the
