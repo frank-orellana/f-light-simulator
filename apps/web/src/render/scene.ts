@@ -729,6 +729,7 @@ export function startRenderer(
 
     const simStart = performance.now();
     const state = onFrame(dt);
+    if (stopped) return; // by the game, in onFrame: too slow, it changes to a preset with other antialiasing, in a new view
     const simEnd = performance.now();
     if (!drawing && warm) return;
     const { position, orientation } = state;
