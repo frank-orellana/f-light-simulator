@@ -3,6 +3,12 @@
 Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Decisions to keep to: [DECISIONS.md](../DECISIONS.md), section Rendering and performance. Finished items go to [DONE.md](../others/DONE.md).
 
 The plan is TREES.md; steps in its order.
+- [ ] Distant trees flicker as the head turns, uncomfortable in VR (Frank, 25 December 2026; it was there before the batches, which add none).
+      Two causes: leaves cut out pixel by pixel, and mostly the dots that the farthest trees fade out through (`distanceFade.ts`), fixed to the
+      screen and so different in each eye. Not the depth's precision. Tried on the local branch `leaf-edges`: both smoothed by the
+      antialiasing that is there (alpha to coverage), the trees' models and pictures untouched. High, pixels that jump between frames as the view turns
+      by less than one: runway 10,660 to 7,881, from above 12,189 to 7,408. Cost in fps: none on the Quest in VR and the Blackview (Low); kPad woods 44.0 to 41.0 (Low),
+      18.8 to 17.9 (Medium); S21 High woods 35.0 to 32.9 (one turn). So for VR first. Open: Frank's look in the headset; antialiasing off must keep the old way.
 - [ ] The Blender tree set (PERFORMANCE.md, "The Blender tree set"): better looking and up to twice as
       fast as the game's on phones.
       On hold: the user finds them better from afar but awful up close (17 December 2026). The game

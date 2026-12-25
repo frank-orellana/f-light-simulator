@@ -446,6 +446,32 @@ On Low there are few tiles, so little to gain. Where the frame rate stays, the G
 fps varied more between turns than between builds. On the commit before (`c46783d4`): S21 Medium 0.7-1.2 ms less (6/6), Quest Medium
 0.6-1.0 (8/8), kPad Low 0.4-0.6 (6/6, on a page of 1826x789; it then dropped off its cable and has no turns on the final code).
 
+**Beside the other batches of that day**: main before them (`3a1610dd`), main with them (`0759545e`: ground, city, houses) and that with the
+trees' batches (`1cedbabb`), in turns, 3 or 4 each. Median script, ms; in brackets in how many turns each step was faster than the one before:
+
+| Device, preset | Scene | Before | With the others (faster) | And the trees (faster) | fps |
+| --- | --- | ---: | ---: | ---: | ---: |
+| S21 Ultra, High | woods | 16.5 | 16.6 (2/4) | 11.9 (4/4) | 31.9, 32.7, 35.2 |
+| | houses in woods | 10.9 | 9.1 (4/4) | 7.8 (4/4) | 60 |
+| | flight | 10.4 | 9.9 (4/4) | 8.4 (4/4) | 55.8, 57.0, 57.4 |
+| Quest 3, **in VR**, High | the runway | 6.8 | 6.2 (4/4) | 5.6 (4/4) | 72 |
+| Pavilion, Medium | woods | 9.9 | 10.2 (0/4) | 8.4 (4/4) | 36.6, 36.9, 37.8 |
+| | houses in woods | 9.2 | 6.8 (4/4) | 4.8 (4/4) | 60 |
+| Satellite, Medium | woods | 18.5 | 19.0 (0/3) | 15.0 (3/3) | 13.8 |
+| | houses in woods | 15.0 | 12.0 (3/3) | 9.0 (3/3) | 30.3, 32.2, 32.8 |
+| kPad, Low | woods | 7.7 | 7.1 (4/4) | 6.5 (4/4) | 42.7, 43.5, 44.2 |
+| | houses in woods | 6.0 | 4.8 (4/4) | 4.5 (4/4) | 60 |
+| Blackview, Low | woods | 17.9 | 17.0 (4/4) | 16.8 (3/4) | 37.6, 38.8, 39.7 |
+| | houses in woods | 14.8 | 10.9 (4/4) | 10.4 (4/4) | 55.4, 61.0, 61.5 |
+| S21 Ultra, Medium | Boston, downtown | 8.4 | 7.0 (4/4) | 7.0 (2/4) | 60 |
+| kPad, Low | Boston, downtown | 10.8 | 5.7 (4/4) | 5.7 (3/4) | 55.0, 60.0, 60.0 |
+| Blackview, Low | Boston, downtown | 18.9 | 14.7 (3/4) | 14.5 (2/4) | 43.0, 54.6, 56.0 |
+
+Each helps by itself: the others among buildings, the trees' among trees. Boston has three tiles of trees in sight, so nothing to gain there;
+what they cost there is 1 µs a frame. The tiles are held against the camera by their box, as `c2bdef08` has it for what cameras look
+through: a batch's meshes are not among those, and have to be told. It leaves out a tenth of them, and at most 24 of 810,000 pixels differ (3 of 60 views
+on High, none on Low).
+
 **The pictures**: the clock held still and the aircraft, cameras and sun put in the same place, so two builds can be compared pixel by
 pixel, beside the old build against itself. 230 views of the final code (every preset, winter, Boston; 24 spots at random in each summer preset):
 113 are the same to the last bit. In the rest of those without the aircraft near, at most 213 pixels of 3.2 million differ (Ultra), 164 of
@@ -455,7 +481,8 @@ overlapping trees at the same depth, won by whichever is drawn later: the old bu
 
 **VR**: with the emulated headset (which shows one eye), four ways the head turned, the pictures differ less than, or about as much as, two loads of the old build. The benchmark's scenes
 (`show`, `run`) put the flat camera back even in a VR session, so what is measured after choosing one is not VR; a figure given here first was
-that, and is withdrawn. Not seen on the Quest itself, where both eyes are drawn in one pass: its browser asks the wearer to allow the address.
+that, and is withdrawn. On the Quest itself, both eyes in one pass (2016x2112 each): the table above, and Frank saw the trees right in both eyes. Its browser asks
+the wearer once to allow an address; other builds can then be served at the same one (`adb reverse`), with nobody wearing it.
 
 **Other trees**: a batch is a material and a shape, whatever they look like. The Blender set (`?tree_set=blender`) gives the same pictures too
 (on `c46783d4`, 33 views, at most 87 pixels) and gains less, as it has no near models and so fewer batches to save: PC, CPU 4x slower, High woods
