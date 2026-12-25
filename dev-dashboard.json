@@ -508,6 +508,11 @@
           "example": "flight"
         },
         {
+          "name": "--map <id>",
+          "description": "Another map with the world around it, such as kbos for the Boston scenes.",
+          "example": "--map kbos"
+        },
+        {
           "name": "--seconds <n>",
           "description": "Duration in seconds to sample CPU and allocations.",
           "default": "6"

@@ -7,6 +7,7 @@
 // --submissions saves per-material WebGL call counts and a separate fence pass instead of CPU sampling.
 // --schedule FRAME traces five seconds of Android scheduling on flight. --half uses an 800x450 diagnostic viewport.
 // --loading profiles the script from opening the page until nothing more is being built, instead of a scene.
+// --map ID: another map with the world around it, such as kbos for the Boston scenes.
 // Options: --preset, --aircraft, --season, --seconds 6, --top 25.
 import { parseArgs } from 'node:util';
 import { chromium, type CDPSession, type Page } from 'playwright';
@@ -30,7 +31,7 @@ const { values: args, positionals: [scene = 'chase'] } = parseArgs({
     list: { type: 'boolean' }, note: { type: 'string' }, half: { type: 'boolean' }, loading: { type: 'boolean' }, schedule: { type: 'string' },
     submissions: { type: 'boolean' }, capture: { type: 'boolean' }, android: { type: 'string' }, filter: { type: 'string' },
     preset: { type: 'string', default: 'high' }, aircraft: { type: 'string', default: 'tourer' },
-    season: { type: 'string', default: 'summer' }, seconds: { type: 'string', default: '6' }, top: { type: 'string', default: '25' },
+    season: { type: 'string', default: 'summer' }, map: { type: 'string' }, seconds: { type: 'string', default: '6' }, top: { type: 'string', default: '25' },
   },
 });
 if (args.list) {
@@ -49,12 +50,13 @@ if (args.schedule !== undefined) {
     throw new Error('Use prof flight --android SERIAL --schedule FRAME, leaving several seconds before the route ends.');
   }
 }
+const game = { preset: args.preset, aircraft: args.aircraft, season: args.season, ...(args.map ? { map: args.map, world: true } : {}) };
 const top = Number(args.top), ms = Number(args.seconds) * 1000;
 
 const filters = (args.filter ?? '').toLowerCase().split(',');
 const capture = args.capture || args.android || args.submissions;
 const folder = capture ? newCapture(args.android ? 'android' : 'desktop', currentVersion(),
-  `${scene}, ${args.preset}, ${args.aircraft}${args.android ? `, on ${args.android}` : ''}`) : '';
+  `${scene}, ${args.preset}, ${args.aircraft}${args.map ? `, ${args.map}` : ''}${args.android ? `, on ${args.android}` : ''}`) : '';
 function save(file: string, data: unknown) {
   if (!capture) return;
   writeFileSync(join(folder, file), JSON.stringify(data));
@@ -158,7 +160,7 @@ async function profile() {
   if (args.loading) {
     const page = tab ?? await browser.newPage({ locale: 'en-US', viewport: { width: 1600, height: 900 } });
     await cpu(await page.context().newCDPSession(page), async () => {
-      await openGame(browser!, server.url, { preset: args.preset, aircraft: args.aircraft, season: args.season }, page);
+      await openGame(browser!, server.url, game, page);
       const ready = Math.round(await page.evaluate<number>('performance.now()')), end = await built(page);
       save('loading.json', { options: { ...args, android: !!args.android }, ready, ...end });
       console.log(`# Loading, ${args.preset}: the game up after ${ready} ms, ${end.whole ? 'all built' : 'NOT all built'} after ${end.ms} ms, ${end.meshes} meshes`);
@@ -166,7 +168,7 @@ async function profile() {
     });
     return;
   }
-  const { page, names, call } = await openGame(browser, server.url, { preset: args.preset, aircraft: args.aircraft, season: args.season }, tab);
+  const { page, names, call } = await openGame(browser, server.url, game, tab);
   if (!names.includes(scene)) throw new Error(`No scene ${scene}; there are ${names.join(', ')}`);
   if (tab && await tab.evaluate(() => document.hidden)) throw new Error('Unlock the phone and keep Chrome in front.');
   if (args.schedule !== undefined) {
