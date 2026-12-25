@@ -14,14 +14,6 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       - [ ] Buildings: windows, doors and roof shapes near the eye.
       - [ ] Water that reflects the sky.
       - [ ] Aircraft models with finer textures.
-- [ ] Frank's notes, 2026-12-24 (his words):
-      - [ ] Misc: "aircraft starting point looks weird and moves non naturally, can we just make it a
-        pillar of light, similar to the ones in some missions?"
-      - [ ] In game: "I'm going to need some way to see the controller mapping in game, if it is one of
-        the controllers for which we have an svg diagram show it, otherwise something similar to the
-        controller setup page, but it's goal is to help the user remember their controllers in game.
-        Maybe a help icon next to the controller icon (if no controller is connected, keyboard
-        instructions should appear"
 - [ ] In-game menu follow-ups (the implemented menu and Settings are in DONE.md):
       - [ ] The remaining choices in the design README under "Built differently from the
         mocks".
