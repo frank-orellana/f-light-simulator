@@ -1,0 +1,10 @@
+{
+ "name": "Rosslyn",
+ "scan": "https://s3-us-west-2.amazonaws.com/usgs-lidar-public/VA_NorthernVA_1_B22/",
+ "credit": "USGS 3D Elevation Program, 2022 (public domain)",
+ "origin": { "lat": 38.85144027, "lon": -77.03772138 },
+ "area": { "west": -3490, "south": 4060, "east": -2450, "north": 5450 },
+ "depth": 10,
+ "rest": { "name": "Building", "least": 250 },
+ "zones": []
+}

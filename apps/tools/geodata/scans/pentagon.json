@@ -1,0 +1,19 @@
+{
+ "name": "The Pentagon and round it",
+ "scan": "https://s3-us-west-2.amazonaws.com/usgs-lidar-public/VA_NorthernVA_1_B22/",
+ "credit": "USGS 3D Elevation Program, 2022 (public domain)",
+ "origin": { "lat": 38.85144027, "lon": -77.03772138 },
+ "area": { "west": -2300, "south": 1700, "east": -600, "north": 2750 },
+ "depth": 10,
+ "rest": { "name": "Building", "least": 250 },
+ "zones": [
+  {
+   "name": "The Pentagon",
+   "facade": "office",
+   "wall": [196, 188, 170],
+   "outline": [
+    [-1285, 2171], [-1373, 2383], [-1585, 2471], [-1797, 2383], [-1885, 2171], [-1797, 1959], [-1585, 1871], [-1373, 1959]
+   ]
+  }
+ ]
+}

@@ -1,0 +1,26 @@
+{
+ "name": "Arlington's bridges",
+ "scan": "https://s3-us-west-2.amazonaws.com/usgs-lidar-public/USGS_LPC_VA_Fairfax_County_2018/",
+ "credit": "USGS 3D Elevation Program, 2018 (public domain)",
+ "origin": {
+  "lat": 38.85144027,
+  "lon": -77.03772138
+ },
+ "area": {
+  "west": -3500,
+  "south": -1400,
+  "east": 900,
+  "north": 6200
+ },
+ "depth": 9,
+ "rest": {
+  "name": "Bridge",
+  "facade": "plain",
+  "wall": [186, 182, 172],
+  "roof": [146, 144, 140]
+ },
+ "zones": [],
+ "bridges": {
+  "outlines": "https://maps2.dcgis.dc.gov/dcgis/rest/services/DCGIS_DATA/Transportation_WebMercator/MapServer/9/query?where=FEATURECODE%20IN%20(1500,1501,1523)&geometry=-77.075,38.8665,-76.985,38.909&geometryType=esriGeometryEnvelope&inSR=4326&outSR=4326&outFields=OBJECTID&f=geojson"
+ }
+}

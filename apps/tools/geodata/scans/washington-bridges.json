@@ -1,0 +1,48 @@
+{
+ "name": "Washington's bridges",
+ "scan": "https://s3-us-west-2.amazonaws.com/usgs-lidar-public/USGS_LPC_MD_VA_Sandy_NCR_2014_LAS_2015/",
+ "credit": "USGS 3D Elevation Program, 2014 (public domain); outlines: DC Office of the Chief Technology Officer (CC BY 4.0)",
+ "origin": {
+  "lat": 38.85144027,
+  "lon": -77.03772138
+ },
+ "area": {
+  "west": -3200,
+  "south": 1650,
+  "east": 4600,
+  "north": 6450
+ },
+ "rest": {
+  "name": "Bridge",
+  "facade": "plain",
+  "wall": [186, 182, 172],
+  "roof": [146, 144, 140]
+ },
+ "zones": [],
+ "bridges": {
+  "outlines": "https://maps2.dcgis.dc.gov/dcgis/rest/services/DCGIS_DATA/Transportation_WebMercator/MapServer/9/query?where=FEATURECODE%20IN%20(1500,1501,1523)&geometry=-77.075,38.8665,-76.985,38.909&geometryType=esriGeometryEnvelope&inSR=4326&outSR=4326&outFields=OBJECTID&f=geojson",
+  "unmarked": true,
+  "arches": [
+   {
+    "name": "Arlington Memorial Bridge",
+    "from": [-1801, 3866.5],
+    "to": [-1233, 4129.6],
+    "spans": 9,
+    "width": 27,
+    "pier": 7,
+    "spring": 1.5,
+    "crown": 2.2
+   },
+   {
+    "name": "Francis Scott Key Bridge",
+    "from": [-2878, 5414],
+    "to": [-2697.6, 5910.5],
+    "spans": 7,
+    "width": 25.5,
+    "pier": 7,
+    "spring": 5,
+    "crown": 2.6
+   }
+  ]
+ }
+}
