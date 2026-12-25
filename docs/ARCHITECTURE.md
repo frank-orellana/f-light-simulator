@@ -62,8 +62,18 @@ See apps/server/README.md for queries and deploying.
 
 The game must run on old phones (a 2019 budget phone is the reference). Every view drawn is
 a camera pass, and the radio screen is a second one, so scene cost counts twice.
-- **Fewer draw calls:** merge static meshes that share a material (the runway poles are one
-  mesh); use thin instances for repeated objects (trees, buildings).
+- **Fewer draw calls:** each mesh costs the script more than the GPU, however few its triangles. For
+  anything new that is drawn (Frank, 2026-12-25):
+
+  | New | How |
+  | --- | --- |
+  | One or a few (a hangar, a landmark) | Few materials; parts that stand still merged, one mesh a material. |
+  | Many copies of one thing (lamps, cones, parked cars) | Thin instances: all copies in one draw (`render/tiles.ts`). |
+  | Spread over a map (fences, power lines, bushes) | A mesh, or thin instances, per square of ground; many squares in sight at once: a batch, which binds their material once (`render/batch.ts`); and a distance past which none show. |
+
+  Many kinds share one texture sheet and material: each material is a group of its own. What casts
+  shadows is grouped by itself (`render/sceneryShade.ts`), as long as its material is shared. A batch
+  is for what stands still; see-through things in one are not sorted among other see-through things.
 - **Static is frozen:** freeze world matrices of scenery and materials that never change.
 - **No garbage per frame:** reuse vectors and viewports in the render loop.
 - **Before adding detail:** compressed textures (KTX2), level of detail, and a view distance

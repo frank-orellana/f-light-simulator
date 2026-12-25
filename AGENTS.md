@@ -50,6 +50,8 @@ open skews the next run. On the Blackview, the kPad and the S21 you may also clo
   with no old version or fallback beside it (docs/DECISIONS.md, Maps and content).
 - Performance is key. When something is slow, look for bugs and for better architecture or code
   first; make the game look worse only as a last resort (docs/DECISIONS.md, Rendering and performance).
+- New objects to draw: few materials, copies as thin instances, many tiles as a batch
+  (docs/ARCHITECTURE.md, Performance, has the table).
 - Before a big change to what is drawn or to the scenery, take a baseline, above all where nobody
   measures regularly, such as Boston (docs/PERFORMANCE.md, "A baseline before a big change").
 - After changing what is drawn (`apps/web/src/render`, maps, models, Babylon): `pnpm bench`, and
