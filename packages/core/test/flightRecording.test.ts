@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { AircraftState, FlightModel } from '../src/flightModel.ts';
 import {
-  FlightRecorder, parseFlightRecording, recordingGhost, RECORDING_RATE, RECORDING_STRIDE,
+  cutRecording, FlightRecorder, parseFlightRecording, recordedAt, recordingGhost, recordingSpan, RECORDING_RATE, RECORDING_STRIDE,
 } from '../src/flightRecording.ts';
 import { NEUTRAL } from '../src/input.ts';
 import type { Vec3 } from '../src/math.ts';
@@ -80,4 +80,19 @@ test('a recording flies again as a ghost, from its own start', () => {
   assert.ok(Math.abs(at[0] - 10) < 0.5 && at[1] === 4);
   recorder.sample(5, session, NEUTRAL); // a clock going back: a new flight
   assert.equal(recorder.recording({}).samples.length, RECORDING_STRIDE);
+});
+
+test('a piece cut out of a recording keeps its own samples, clock and events', () => {
+  const samples = Array.from({ length: 301 }, (_, i) => [100 + i / 30, i, 5, 0, 0, 0, 0, 1, 30, 0, 0, i / 300, 0, 0, 0.5]).flat();
+  const r = parseFlightRecording({
+    format: 'f-light-flight', version: 1, meta: { map: 'town' }, rate: 30, samples,
+    events: [{ t: 103, kind: 'crash', at: [0, 0, 0], speed: 1 }, { t: 108, kind: 'crash', at: [0, 0, 0], speed: 1 }],
+  })!;
+  assert.deepEqual(recordingSpan(r), [100, 110]);
+  const cut = cutRecording(r, 102, 105.01), [from, to] = recordingSpan(cut);
+  assert.ok(Math.abs(from - 102) < 0.04 && Math.abs(to - 105) < 0.04, `${from}..${to}`);
+  assert.deepEqual(cut.events.map((e) => e.t), [103]);
+  assert.ok(parseFlightRecording(JSON.parse(JSON.stringify(cut))));
+  assert.equal(cutRecording(r, 110, 110).samples.length, 2 * RECORDING_STRIDE);
+  assert.deepEqual(recordedAt(r, 105.001), { velocity: [30, 0, 0], sticks: { roll: 0.5, pitch: 0, yaw: 0, throttle: 0.5 } });
 });

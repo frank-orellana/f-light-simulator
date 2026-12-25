@@ -2,7 +2,7 @@
 import { reportAsyncError } from './platform/errors';
 
 import {
-  computed, defineAsyncComponent, nextTick, onBeforeUnmount, onErrorCaptured, onMounted, reactive, ref, watch, watchEffect,
+  computed, defineAsyncComponent, nextTick, onBeforeUnmount, onErrorCaptured, onMounted, reactive, ref, shallowRef, watch, watchEffect,
 } from 'vue';
 import { checklistFor } from '@f-light/core/checklists';
 import { selectRealism } from '@f-light/core/profile';
@@ -113,12 +113,14 @@ import { benchStore } from './dev/benchProfile';
 import { createHitches } from './dev/hitches';
 import { createSpeedCheck } from './dev/speedCheck';
 import { soundLevels } from '@f-light/core/sound';
+import FlightReplay from './ui/FlightReplay.vue';
 import OnScreenSticks from './ui/OnScreenSticks.vue';
 import TrainingHud from './ui/TrainingHud.vue';
 import { tagCopy, trainingCopy, type TrainingInputKind } from './ui/trainingCopy';
 import TrainingSummary from './ui/TrainingSummary.vue';
 import RaceHud from './ui/RaceHud.vue';
-import { createFlightRecordings } from './dev/flightRecordings';
+import { createFlightRecordings, downloadRecording } from './dev/flightRecordings';
+import { cutRecording, recordedAt, recordingGhost, recordingSpan, type FlightRecording } from '@f-light/core/flightRecording';
 import BuildTag from './ui/BuildTag.vue';
 import RaceSummary from './ui/RaceSummary.vue';
 import MissionHud from './ui/MissionHud.vue';
@@ -1347,6 +1349,11 @@ const reset = () => {
 };
 /** The player asked for it: say what happened. */
 function playerReset() {
+  if (replay.value) {
+    replayAt.value = replayFrom.value;
+    replaying.value = true;
+    return;
+  }
   reset();
   showHint(t.inGame.restarted[raceRunner ? 'race' : missionRunner ? 'mission' : trainingRunner ? 'lesson' : 'flight']);
 }
@@ -1356,8 +1363,10 @@ function playerRecentre() {
 }
 /** The last minutes flown, kept for bug reports: dev and preview builds only. */
 const recordings = (import.meta.env.DEV || import.meta.env.MODE === 'preview') && !benchOn ? createFlightRecordings() : undefined;
-/** A recording flown again beside the aircraft, over and over, from this moment of the flight's clock. */
-let flownAgain: { ghost: Ghost; from: number } | undefined;
+/** A saved flight being played: the aircraft goes where it went, seen from any view, and nothing is flown. */
+const replay = shallowRef<{ recording: FlightRecording; path: Ghost }>();
+/** The moment shown and the piece chosen, on the recording's clock (ui/FlightReplay.vue). */
+const replayAt = ref(0), replayFrom = ref(0), replayTo = ref(0), replaying = ref(false);
 function saveRecording() {
   const { graphics, wind, flight } = profile.value;
   const saved = recordings!.save({
@@ -1368,7 +1377,7 @@ function saveRecording() {
   });
   showHint(saved ? t.recording.saved : t.recording.none, 2500);
 }
-/** A free flight where the recording was made, with its aircraft, and the recording as a ghost. */
+/** Plays a saved flight where it was made, with its aircraft. */
 async function openRecording() {
   const recording = await recordings!.pick();
   const map = String(recording?.meta.map), aircraft = String(recording?.meta.aircraft);
@@ -1376,7 +1385,34 @@ async function openRecording() {
   if (!recording || !known || !findAircraft(aircraft)?.flight) return showHint(t.recording.unreadable, FAILED_MS);
   hint.value = '';
   await fly({ ...profile.value.flight, mode: 'freeflight', map, aircraft, track: undefined, tutorial: undefined });
-  if (flying.value) flownAgain = { ghost: recording.ghost, from: session.sim.time };
+  const path = recordingGhost(recording);
+  if (!flying.value || !path) return;
+  [replayFrom.value, replayTo.value] = recordingSpan(recording);
+  replayAt.value = replayFrom.value;
+  replay.value = { recording, path };
+  replaying.value = true;
+}
+/** Moves the aircraft to the moment shown, and on by dt seconds while playing. */
+function stepReplay(dt: number) {
+  const { recording, path } = replay.value!, s = session.aircraft.state;
+  if (replaying.value) {
+    replayAt.value = Math.min(replayTo.value, replayAt.value + dt);
+    if (replayAt.value >= replayTo.value) replaying.value = false;
+  }
+  ghostPose(path, replayAt.value - recordingSpan(recording)[0], s.position, s.orientation);
+  const { velocity, sticks } = recordedAt(recording, replayAt.value);
+  s.velocity = velocity;
+  s.onGround = s.crashed = false;
+  Object.assign(controls, sticks);
+}
+function saveReplay() {
+  const { recording } = replay.value!, [start, end] = recordingSpan(recording), from = replayFrom.value;
+  downloadRecording(cutRecording(recording, from, replayTo.value), from > start || replayTo.value < end ? from - start : undefined);
+  showHint(t.recording.saved, 2500);
+}
+function closeReplay() {
+  replay.value = undefined;
+  reset();
 }
 const recordingKey = (e: KeyboardEvent) => {
   if (e.code !== 'F8' || e.repeat) return;
@@ -1830,8 +1866,7 @@ async function startFlight(choice: FlightChoice, latest: () => boolean) {
   } else if (choice.mode === 'training' && !findLesson(choice.tutorial)) throw new Error(`No lesson ${choice.tutorial}`);
   useAircraft(choice.aircraft);
   prepareGroundStart();
-  if (flownAgain) renderer?.setGhost(null);
-  flownAgain = undefined;
+  replay.value = undefined;
   controlWatch = new ControlWatch();
   if (startTraining(choice)) {
     stopRace();
@@ -2253,7 +2288,7 @@ function frame(elapsed: number) {
   // Paused while a menu or completion overlay covers the screen.
   if (raceLoading.value && flying.value) settleRace(elapsed);
   let running = flying.value && !controlsOpen.value && !vrGuideOpen.value && !settingsOpen.value && !calibrating.value && !editingLayout.value && !setupFor.value && !trainingComplete.value
-    && !raceDone.value && !raceLoading.value && !missionDone.value;
+    && !raceDone.value && !raceLoading.value && !missionDone.value && !replay.value;
   padMenu(running, input);
   running &&= flying.value;
   flightRuns = running;
@@ -2294,6 +2329,7 @@ function frame(elapsed: number) {
     : controls;
   // A lesson's step can hold the world still while it shows a control (the controls still read).
   session.update(stepDt, flightControls, running && !trainingSnapshot.value?.freeze);
+  if (replay.value && flying.value) stepReplay(stepDt);
   if (running) recordings?.sample(session, flightControls, flown.value);
   if (running) watchFlight(elapsed);
   if (!running) controlCalls.rest();
@@ -2322,10 +2358,6 @@ function frame(elapsed: number) {
     renderer?.setGhost(ghostShown ? ghostAt : null);
     const guide = profile.value.raceGuide;
     renderer?.setRaceProgress({ next: snap.nextStep, after: snap.afterStep, missed: snap.missed, guide: guide === 'track' ? undefined : guide });
-  }
-  if (flownAgain) {
-    const { ghost, from } = flownAgain;
-    renderer?.setGhost(ghostPose(ghost, (session.sim.time - from) % ghost.lapTime, ghostAt.position, ghostAt.orientation) ? ghostAt : null);
   }
   if (trainingRunner && running) {
     const snap = trainingRunner.update(stepDt, session.aircraft.state, flightControls, session.aircraft.assist);
@@ -2821,6 +2853,11 @@ onErrorCaptured((_err, instance) => {
     <template #actions><ViewButton v-model="view" :fpv="flownFpv" :views="flownViews" /></template>
   </Osd>
 
+  <FlightReplay
+    v-if="replay && flying" v-model:at="replayAt" v-model:from="replayFrom" v-model:to="replayTo" v-model:playing="replaying"
+    :recording="replay.recording" @save="saveReplay" @close="closeReplay"
+  />
+
   <output v-if="hint" class="hint" :class="{ lesson: inLesson }">{{ hint }}</output>
   <output v-else-if="starting && !flying" class="hint" role="status">{{ t.inGame.starting }}</output>
 
@@ -2905,7 +2942,7 @@ onErrorCaptured((_err, instance) => {
   <ControllerConnect v-if="calibrating && !pad" @exit="calibrating = false" />
 
   <Live><OnScreenSticks
-    v-if="showSticks" :mode="profile.stickMode" :touchable="touchable"
+    v-if="showSticks && !replay" :mode="profile.stickMode" :touchable="touchable"
     :hints="trainingStickHints" :speed-state="trainingSnapshot?.speedState ?? null"
     :steer-cue="steerCue" :keyed="trainingInputKind === 'keyboard'"
     @move="(side, x, y) => (touch.sticks[side] = { x, y })"

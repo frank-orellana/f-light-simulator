@@ -1,8 +1,9 @@
 // A flight's last minutes, kept while flying so that a bug report can carry the flight that showed
 // it: where the aircraft was, which way it faced, how fast, what the sticks did, when it crashed and
 // where it was put back, and why there (FlightSession.putBack). Pure data: the app keeps the
-// recorder, saves the file and says what was flown (meta); a dev tool can fly it again as a ghost.
+// recorder, saves the file and says what was flown (meta); dev and preview builds play it again.
 import type { Controls } from './input.ts';
+import type { Vec3 } from './math.ts';
 import type { Ghost } from './race/recording.ts';
 import { GHOST_VERSION } from './race/recording.ts';
 import type { FlightSession, PutBack } from './session.ts';
@@ -99,10 +100,38 @@ export function parseFlightRecording(value: unknown): FlightRecording | undefine
   return r as FlightRecording;
 }
 
-/** The recording as a ghost (race/recording.ts), to fly it again beside the aircraft; its clock starts at 0. */
+/** Where the aircraft was, as a ghost (race/recording.ts: ghostPose finds it at any moment); its clock starts at 0. */
 export function recordingGhost(r: FlightRecording): Ghost | undefined {
   const s = r.samples, out: number[] = [];
   if (s.length < 2 * RECORDING_STRIDE) return undefined;
   for (let i = 0; i < s.length; i += RECORDING_STRIDE) out.push(s[i] - s[0], s[i + 1], s[i + 2], s[i + 3], s[i + 4], s[i + 5], s[i + 6], s[i + 7]);
   return { version: GHOST_VERSION, lapTime: s[s.length - RECORDING_STRIDE] - s[0], samples: out };
+}
+
+/** The number of the last sample at or before t (the first for an earlier t). */
+function sampleAt({ samples }: FlightRecording, t: number): number {
+  let lo = 0, hi = samples.length / RECORDING_STRIDE;
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    if (samples[mid * RECORDING_STRIDE] <= t) lo = mid; else hi = mid;
+  }
+  return lo;
+}
+
+/** The recording's first and last moments, on its own clock, s. */
+export const recordingSpan = ({ samples }: FlightRecording): readonly [from: number, to: number] =>
+  [samples[0], samples[samples.length - RECORDING_STRIDE]];
+
+/** Only what was flown from one moment to another, as a recording of its own; at least two samples. */
+export function cutRecording(r: FlightRecording, from: number, to: number): FlightRecording {
+  const count = r.samples.length / RECORDING_STRIDE;
+  const first = Math.max(0, Math.min(count - 2, sampleAt(r, from))), last = Math.max(first + 1, sampleAt(r, to));
+  const samples = r.samples.slice(first * RECORDING_STRIDE, (last + 1) * RECORDING_STRIDE), [start, end] = [samples[0], samples[samples.length - RECORDING_STRIDE]];
+  return { ...r, samples, events: r.events.filter((e) => e.t >= start && e.t <= end) };
+}
+
+/** How fast it flew and what the sticks did at a moment, as last sampled. */
+export function recordedAt(r: FlightRecording, t: number): { velocity: Vec3; sticks: Pick<Controls, 'roll' | 'pitch' | 'yaw' | 'throttle'> } {
+  const s = r.samples, i = sampleAt(r, t) * RECORDING_STRIDE;
+  return { velocity: [s[i + 8], s[i + 9], s[i + 10]], sticks: { roll: s[i + 11], pitch: s[i + 12], yaw: s[i + 13], throttle: s[i + 14] } };
 }
