@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { tileSet } from '../../../../packages/core/src/tileList.ts';
 import { tileName, tileOf } from '../../../../packages/core/src/worldTiles.ts';
 import { PLACE_SCHEMA } from '../src/place/manifest.ts';
 import { keptWorldTile } from '../src/place/onDemandTiles.ts';
@@ -134,7 +135,7 @@ test('A map is taken down and released again; two at once both arrive', async (t
   assert.equal((await s.release()).version, 2);
 });
 
-test('Distant scenery: only what is near, in the format of today, beside its licence; a changed tile makes a new set', async (t) => {
+test('Distant scenery: only what is near, in the format of today, beside its licence; only what is new or changed goes up again', async (t) => {
   const s = setup(t);
   s.build(1, 'one');
   s.tile(near, 'a');
@@ -152,6 +153,11 @@ test('Distant scenery: only what is near, in the format of today, beside its lic
   s.tile(near, 'b');
   assert.equal((await s.release()).version, 1);
   assert.equal(s.tiles(), 'tiles/2');
-  assert.deepEqual([s.read(`tiles/1/imagery/${near}.jpg`), s.read(`tiles/2/imagery/${near}.jpg`), s.read(`tiles/2/terrain/${near}.bin`)], ['a', 'b', 'ground']);
+  assert.deepEqual([s.read(`tiles/1/imagery/${near}.jpg`), s.read(`tiles/2/imagery/${near}.jpg`), s.read(`tiles/2/terrain/${near}.bin`)], ['a', 'b', undefined]);
+  // The game finds each where it is, and knows what there is not; the list of before stays for those who have it.
+  const setOf = (list: number, path: string) => tileSet(JSON.parse(s.read(`tiles/${list}.json`)!), path);
+  assert.deepEqual([setOf(2, `imagery/${near}.jpg`), setOf(2, `terrain/${near}.bin`), setOf(2, `buildings/${nearLayer}.bin`), setOf(1, `imagery/${near}.jpg`)], ['2', '1', undefined, '1']);
+  s.tile(nearLayer, taxiways, 'aeroways');
+  assert.deepEqual([(await s.release()).unchanged, s.tiles()], [true, 'tiles/2']);
   assert.deepEqual(s.played(), [1, 'one']);
 });

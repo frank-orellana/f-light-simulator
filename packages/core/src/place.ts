@@ -145,7 +145,7 @@ export interface PlaceIndexEntry {
 export interface PlaceIndex {
   schema: number;
   generated: string;
-  /** The folder of the distant scenery beside it; absent: tiles. Released to players, it changes when a tile does. */
+  /** The newest set of the distant scenery (tiles/9; which set each tile is in: tiles/9.json, tileList.ts); absent: the folder tiles, with no sets. */
   tiles?: string;
   places: PlaceIndexEntry[];
 }

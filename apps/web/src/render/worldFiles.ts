@@ -2,7 +2,7 @@
 // fetching their tile files, whether the ground is in under a tile, and the paving they keep off.
 import type { FieldMap, Structure } from '@f-light/core/map';
 import { tileRect, type TileKey } from '@f-light/core/worldTiles';
-import { PLACES_BASE_URL, remoteTileUrl } from '../platform/places';
+import { remoteTileUrl } from '../platform/places';
 import { isTile } from './isTile';
 
 const TILE_CACHE = 'f-light-world-tiles-v1';
@@ -16,8 +16,10 @@ async function trimTiles(cache: Cache) {
 /** Drops the world's tiles kept from past flights. */
 export const clearTiles = () => caches.delete(TILE_CACHE);
 
-/** A file from the places server, kept in the browser's cache once fetched (not in development). */
-export async function fetchRemoteCached(url: string): Promise<Response | undefined> {
+/** A tile from the places server (terrain/13/2466/3037.bin), kept in the browser's cache once fetched (not in development); undefined: it has none. */
+export async function fetchRemoteTile(file: string): Promise<Response | undefined> {
+  const url = await remoteTileUrl(file);
+  if (!url) return undefined;
   const useCache = !import.meta.env.DEV && typeof caches !== 'undefined';
   if (useCache) {
     try {
@@ -65,11 +67,8 @@ export async function fetchTileFile(layer: string, name: string, version?: numbe
 async function tileFile(file: string): Promise<ArrayBuffer | undefined> {
   const local = await fetchOwnTile(file);
   if (local && isTile(local)) return local.arrayBuffer();
-  if (PLACES_BASE_URL) {
-    const remote = await fetchRemoteCached(remoteTileUrl(file)).catch(() => undefined);
-    if (remote && isTile(remote)) return remote.arrayBuffer();
-  }
-  return undefined;
+  const remote = await fetchRemoteTile(file).catch(() => undefined);
+  return remote && isTile(remote) ? remote.arrayBuffer() : undefined;
 }
 
 /**

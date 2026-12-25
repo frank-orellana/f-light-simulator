@@ -24,11 +24,10 @@ import type { SceneryDetail } from '@f-light/core/settings';
 import { GRASS, SEA, SEA_LEVEL, type WorldBaseTexture } from './groundMaterial';
 import { noShine } from './noShine';
 import { photoTexture, samePhoto } from './photoTexture';
-import { PLACES_BASE_URL, remoteTileUrl } from '../platform/places';
 import { photoChain } from './photoChain';
 import { placeFetch } from '../platform/placeFiles';
 import { isTile } from './isTile';
-import { fetchOwnTile, fetchRemoteCached } from './worldFiles';
+import { fetchOwnTile, fetchRemoteTile } from './worldFiles';
 import type { BuildQueue } from './buildQueue';
 
 /** Seconds between choosing tiles: the camera moves little in between. */
@@ -243,10 +242,8 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
     if (packed && isTile(packed)) return packed.arrayBuffer();
     const local = await fetchOwnTile(`terrain/${name}.bin`);
     if (local && isTile(local)) return local.arrayBuffer();
-    if (PLACES_BASE_URL) {
-      const remote = await fetchRemoteCached(remoteTileUrl(`terrain/${name}.bin`));
-      if (remote && isTile(remote)) return remote.arrayBuffer();
-    }
+    const remote = await fetchRemoteTile(`terrain/${name}.bin`);
+    if (remote && isTile(remote)) return remote.arrayBuffer();
     throw new Error(String(local?.status ?? 404));
   }
 
@@ -256,11 +253,8 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
     if (isImg(packed)) return packed!.blob();
     const local = await fetchOwnTile(`imagery/${name}.jpg`);
     if (isImg(local)) return local!.blob();
-    if (PLACES_BASE_URL) {
-      const remote = await fetchRemoteCached(remoteTileUrl(`imagery/${name}.jpg`)).catch(() => undefined);
-      if (isImg(remote)) return remote!.blob();
-    }
-    return undefined;
+    const remote = await fetchRemoteTile(`imagery/${name}.jpg`).catch(() => undefined);
+    return isImg(remote) ? remote!.blob() : undefined;
   }
 
   function clearOwnMaterial(entry: Loaded) {
