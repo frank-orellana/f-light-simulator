@@ -144,6 +144,11 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
   flight time (`realBattery`), Relaxed should default to unlimited. Keep the individual
   override and preserve saved choices on migration. Both modes keep voltage sag and
   the elapsed timer. A fresh flight starts with a full pack.
+- **Where an RC pilot stands** (Frank, 2026-12-25): 2 to 4 m from the aircraft, on every map and race. The game
+  puts them there itself (core `pilotBeside`: just under 4 m, behind the left wing; nearer, the horizon is out of
+  sight). Lessons keep the spots their scenes are made for.
+- **A race starts in the last view the pilot chose on that aircraft, else chase** (Frank, 2026-12-25): core
+  `raceViewOf`, kept in the profile (`views`). Other flights start in the aircraft's own first view, and so do races in VR.
 - **Physics tests as data.** JSON cases (`packages/core/test/cases/`) that a port can rerun.
 - **Core language: TypeScript.** Revisit (Rust or C++ to WebAssembly) only for a real
   console port or physics too slow in JS. Keep core small, pure and covered by the cases.
@@ -278,6 +283,7 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
 
 ### Decided
 
+- **Fall is the default season** (Frank, 2026-12-25). A player who already has settings keeps theirs.
 - **OSD per aircraft category** (2026-12-13): airplanes, helicopters and drones each have their
   own elements and layout (core `OsdSettings.layouts`, `OSD_ITEM_CATEGORIES`). The drone OSD is
   drawn on a canvas so WebXR can reuse it. Open: are shown elements and flight data fields per
