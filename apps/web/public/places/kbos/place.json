@@ -4,9 +4,9 @@
   "slug": "kbos",
   "name": "Boston Logan International Airport",
   "kind": "airport",
-  "version": 14,
-  "built": "2026-12-24T20:17:36.082Z",
-  "builder": "geodata build-place 13",
+  "version": 20,
+  "built": "2026-12-25T22:21:33.921Z",
+  "builder": "geodata build-place 14",
   "origin": {
     "lat": 42.36294444,
     "lon": -71.00638888,
@@ -680,8 +680,8 @@
   "files": [
     {
       "path": "ATTRIBUTION.txt",
-      "bytes": 3550,
-      "sha256": "2a4832d5535d7c8e20526c2d70eb2679a7bce1bf2e6a52ee69c788bb62b6b87d"
+      "bytes": 3654,
+      "sha256": "c2a930bfe39c593b2194f1739e30ac3112d3e0d4bae985dc9f23cdab5227540a"
     },
     {
       "path": "buildings.json",
@@ -690,18 +690,18 @@
     },
     {
       "path": "far.jpg",
-      "bytes": 2564903,
-      "sha256": "f282f877020ffea6e6a2f951f065cb37d6e5b9a633b03eee3c1021d850727cbc"
+      "bytes": 2242750,
+      "sha256": "820bae42bdb8a68567b8c27b37c967791983517c1b7886039e37104ef48f72e3"
     },
     {
       "path": "near.jpg",
-      "bytes": 1875528,
-      "sha256": "77cd09017e90a4acc62e8b61a6083607549aaba47b8abeed85eca9965d7f1476"
+      "bytes": 1590455,
+      "sha256": "c17979ed94c0e5132e99b585621f94457b33e3d126443da421aca9afbaf94de0"
     },
     {
       "path": "pilot.jpg",
-      "bytes": 382396,
-      "sha256": "65421797a4df177f92a1ea871bbc5789cc33c4d83f56c0eb369c7c6cbd692e01"
+      "bytes": 317885,
+      "sha256": "dbde510022d57859c27343c6415ac967eed24dde396c8d36c19c9f8cbd4307dc"
     },
     {
       "path": "streets.bin",
@@ -715,8 +715,8 @@
     },
     {
       "path": "trees.bin",
-      "bytes": 78140,
-      "sha256": "5d381afed8357b8b3b0d687e41e13377a23163034c5d93722e5fde6abdb48a46"
+      "bytes": 78108,
+      "sha256": "6192620d9458260865030728fa407192c67eb66605045fdc08c6ecb708d91910"
     },
     {
       "path": "water.json",

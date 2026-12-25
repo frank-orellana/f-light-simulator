@@ -1,8 +1,8 @@
-Credit OurAirports (courtesy, not required)
-  Source: ourairports
-  Licence: Public Domain
+FAA NASR airport and runway data
+  Source: faa-nasr (26_Nov_2026)
+  Licence: Public Domain (US federal government work, 17 U.S.C. § 105)
   Commercial redistribution: yes
-  Terms: https://ourairports.com/data/
+  Terms: https://www.faa.gov/air_traffic/flight_info/aeronav/aero_data/NASR_Subscription/2026-12-24
 
 MassGIS (Bureau of Geographic Information), Commonwealth of Massachusetts EOTSS
   Source: us-ma-massgis-ortho-2025 (2025)
@@ -55,4 +55,5 @@ U.S. Geological Survey National Hydrography Dataset
   You may copy, change and reuse them under the same licence, with this credit:
   © OpenStreetMap contributors (https://www.openstreetmap.org/copyright). © OpenMapTiles
   (https://openmaptiles.org/). Source tiles: OpenFreeMap (https://openfreemap.org/).
-  The place's other files are not made from them and keep their own licences.
+  Its aerial photos (.jpg) had bridges, boats and shadows painted out with the help of OpenStreetMap's
+  water and bridges. They and the place's other files keep their own licences.

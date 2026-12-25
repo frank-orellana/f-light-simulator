@@ -4,9 +4,9 @@
   "slug": "ktvl",
   "name": "Lake Tahoe Airport",
   "kind": "airport",
-  "version": 12,
-  "built": "2026-12-25T06:03:51.570Z",
-  "builder": "geodata build-place 13",
+  "version": 13,
+  "built": "2026-12-25T22:13:21.728Z",
+  "builder": "geodata build-place 14",
   "origin": {
     "lat": 38.89388888,
     "lon": -119.99533333,
@@ -330,23 +330,23 @@
   "files": [
     {
       "path": "ATTRIBUTION.txt",
-      "bytes": 3583,
-      "sha256": "9d118ba4a8e95c54e36f72fb658cbff34a8aeb82c0d3383c014466c4bd71e7af"
+      "bytes": 3687,
+      "sha256": "d44d251d74759e507d14ddfd7f5b7817073b2de9932112d964de496cc27af947"
     },
     {
       "path": "far.jpg",
-      "bytes": 1126678,
-      "sha256": "031a7d9186d56dba262de3f8ff68392f3594c34554e65563ee40b75c86139351"
+      "bytes": 1125881,
+      "sha256": "59e9b4473ca39c9957e4dbe0bbf2179907cfb5cc95a18ab3b0d77fa48203e0cc"
     },
     {
       "path": "near.jpg",
-      "bytes": 2545332,
-      "sha256": "659af95d64e5732c5768e0ee59c3f68053f43a2463d986f855fcf4c9abcce0d0"
+      "bytes": 2545298,
+      "sha256": "e7f867012a45da9067cf3d821881c10c4ed4aa14e09f93b3df568af51f47de37"
     },
     {
       "path": "pilot.jpg",
-      "bytes": 127340,
-      "sha256": "5f61e8c561e90a73968f1dcdd7672deea61f225aca18aa0404de32a589793080"
+      "bytes": 127326,
+      "sha256": "e121139c528f81b8372b4c6f693bdc11861bbf3e82c2db9c9d23903812e4a10c"
     },
     {
       "path": "streets.bin",
@@ -360,8 +360,8 @@
     },
     {
       "path": "trees.bin",
-      "bytes": 1577512,
-      "sha256": "dd31fac82856c1a25c4b91ac62002b8b8fc98f7e9a5308b50e2984ba3012d69a"
+      "bytes": 1576720,
+      "sha256": "2640d140b7e048b3409d44cb2905ab80d598382d809edba52b8fe4ba167667ea"
     },
     {
       "path": "water.json",

@@ -4,9 +4,9 @@
   "slug": "kowd",
   "name": "Norwood Memorial Airport",
   "kind": "airport",
-  "version": 22,
-  "built": "2026-12-24T20:18:30.785Z",
-  "builder": "geodata build-place 13",
+  "version": 23,
+  "built": "2026-12-25T22:12:52.259Z",
+  "builder": "geodata build-place 14",
   "origin": {
     "lat": 42.19052027,
     "lon": -71.17293083,
@@ -471,8 +471,8 @@
   "files": [
     {
       "path": "ATTRIBUTION.txt",
-      "bytes": 3538,
-      "sha256": "2af9947ba28f750ce505efa5d405b504d2a6668864e45439ca55a398d6d10584"
+      "bytes": 3642,
+      "sha256": "33f593d5af1ba0fa99dac72706f7dff931de91583feaf67be693ff0b6de50d4c"
     },
     {
       "path": "buildings.json",
@@ -481,18 +481,18 @@
     },
     {
       "path": "far.jpg",
-      "bytes": 927063,
-      "sha256": "6c34ffa77de05cbc0b5c5d5c56b4903a102c8ee4220a0adfe6db4c829edce22f"
+      "bytes": 925170,
+      "sha256": "34cfdd7ab2ba44cf9619864e3b3dcdb9565d398a8d2a13cc19dd99f95701919c"
     },
     {
       "path": "near.jpg",
-      "bytes": 679562,
-      "sha256": "282b08f32f743ae5870324ca1e19e2eb604a87b43781217cdf357db2edb4ff27"
+      "bytes": 678449,
+      "sha256": "6d5c47ea6837d7901b2af7dd07ecfd983ee07cea04619278a3823d961f024446"
     },
     {
       "path": "pilot.jpg",
-      "bytes": 582852,
-      "sha256": "7522c979a88cf127c82f086bd1a35e726b95df527da5b4fe0d3cd817b916f885"
+      "bytes": 582393,
+      "sha256": "44ab1e73e89e933214709d28ff9089f02adca123fc11d8e7e426d4a46595a557"
     },
     {
       "path": "streets.bin",
@@ -506,8 +506,8 @@
     },
     {
       "path": "trees.bin",
-      "bytes": 751648,
-      "sha256": "ef9ecfd27e778903b855cacb77bc38699253b4bd9c477d43a2c8de556fe67e81"
+      "bytes": 746204,
+      "sha256": "99fff1832f4271f169846d22954747c8badad8c270e15ec97dd05619f0957fc6"
     },
     {
       "path": "water.json",

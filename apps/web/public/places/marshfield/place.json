@@ -5,8 +5,8 @@
   "name": "Marshfield Municipal (George Harlow Field)",
   "kind": "airport",
   "version": 17,
-  "built": "2026-12-25T07:28:10.629Z",
-  "builder": "geodata build-place 13",
+  "built": "2026-12-25T22:14:55.917Z",
+  "builder": "geodata build-place 14",
   "origin": {
     "lat": 42.097499,
     "lon": -70.67302,
@@ -21,12 +21,17 @@
   },
   "airport": {
     "icao": "KGHG",
-    "faaSiteNo": "",
-    "faaCycle": "ourairports",
+    "faaSiteNo": "09061.A",
+    "faaCycle": "26_Nov_2026",
     "patternAltitude_m": null,
     "src": {
       "patternAltitude_ft": null
     },
+    "magVar_deg": -16,
+    "towerType": "NON-ATCT",
+    "windsock": true,
+    "segmentedCircle": true,
+    "beacon": "WG",
     "frequencies": [
       {
         "type": "A/D",
@@ -147,7 +152,7 @@
         "id": "06/24",
         "length_m": 1188.72,
         "width_m": 30.48,
-        "surface": "ASP",
+        "surface": "ASPH",
         "edgeLights": "MED",
         "src": {
           "length_ft": 3900,
@@ -157,24 +162,32 @@
           {
             "id": "06",
             "trueHeading_deg": 46,
-            "lat": 42.093787,
-            "lon": -70.678196,
-            "elevation_m": 0.914,
+            "lat": 42.09378719,
+            "lon": -70.67819563,
+            "elevation_m": 1.585,
             "displacedThreshold_m": 91.44,
+            "marking": "NPI",
+            "vgsi": "P4R",
+            "glideAngle_deg": 3,
+            "reil": true,
             "src": {
-              "elevation_ft": 3,
+              "elevation_ft": 5.2,
               "displacedThreshold_ft": 300
             }
           },
           {
             "id": "24",
             "trueHeading_deg": 226,
-            "lat": 42.10121,
-            "lon": -70.667844,
-            "elevation_m": 2.743,
+            "lat": 42.10121047,
+            "lon": -70.66784408,
+            "elevation_m": 1.067,
             "displacedThreshold_m": 91.44,
+            "marking": "NPI",
+            "vgsi": "P4R",
+            "glideAngle_deg": 3,
+            "reil": true,
             "src": {
-              "elevation_ft": 9,
+              "elevation_ft": 3.5,
               "displacedThreshold_ft": 300
             }
           }
@@ -185,28 +198,28 @@
   "spots": {
     "rcAirplane": {
       "start": [
-        -138.818,
+        -138.801,
         0,
-        -122.605
+        -122.574
       ],
-      "startHeading_deg": 46.086,
+      "startHeading_deg": 46.083,
       "pilot": [
-        -168.351,
+        -168.334,
         1.7,
-        -113.559
+        -113.529
       ]
     },
     "rcHelicopter": {
       "start": [
-        -138.818,
+        -138.801,
         0,
-        -122.605
+        -122.574
       ],
-      "startHeading_deg": 46.086,
+      "startHeading_deg": 46.083,
       "pilot": [
-        -168.351,
+        -168.334,
         1.7,
-        -113.559
+        -113.529
       ]
     },
     "drone": {
@@ -224,27 +237,27 @@
     },
     "airplane": {
       "start": [
-        -406.292,
+        -406.264,
         0,
-        -391.237
+        -391.216
       ],
-      "startHeading_deg": 46.086
+      "startHeading_deg": 46.083
     },
     "helicopter": {
       "start": [
-        -406.292,
+        -406.264,
         0,
-        -391.237
+        -391.216
       ],
-      "startHeading_deg": 46.086
+      "startHeading_deg": 46.083
     }
   },
   "flatten": [
     {
       "name": "KGHG",
-      "x": 0,
-      "z": -0.056,
-      "radius": 694.385,
+      "x": 0.012,
+      "z": -0.019,
+      "radius": 694.382,
       "flatten": 0,
       "blend": 300
     }
@@ -309,21 +322,21 @@
   "detailZones": [
     {
       "name": "KGHG",
-      "x": 0,
-      "z": -0.056,
+      "x": 0.012,
+      "z": -0.019,
       "radius_m": 2500,
       "maxZoom": 14
     }
   ],
   "sources": [
     {
-      "id": "ourairports",
-      "licence": "Public Domain",
-      "credit": "Credit OurAirports (courtesy, not required)",
+      "id": "faa-nasr",
+      "licence": "Public Domain (US federal government work, 17 U.S.C. § 105)",
+      "credit": null,
       "commercialRedistribution": "yes",
-      "attributionRequired": "requested",
-      "termsUrl": "https://ourairports.com/data/",
-      "vintage": null
+      "attributionRequired": "no",
+      "termsUrl": "https://www.faa.gov/air_traffic/flight_info/aeronav/aero_data/NASR_Subscription/2026-12-24",
+      "vintage": "26_Nov_2026"
     },
     {
       "id": "us-ma-massgis-ortho-2025",
@@ -395,8 +408,8 @@
   "files": [
     {
       "path": "ATTRIBUTION.txt",
-      "bytes": 3442,
-      "sha256": "139954265a03ea00e0a2091df3c7b38d78a6a443bff7d6bbd2e86b8d47229310"
+      "bytes": 3654,
+      "sha256": "c2a930bfe39c593b2194f1739e30ac3112d3e0d4bae985dc9f23cdab5227540a"
     },
     {
       "path": "buildings.json",
@@ -405,13 +418,13 @@
     },
     {
       "path": "far.jpg",
-      "bytes": 712148,
-      "sha256": "81a21663c899fed67f09787065fe6714e88a6f4468d6d471d4a3cfa05b3041ba"
+      "bytes": 667829,
+      "sha256": "a18c462d13619cff3adc64588488f53e5b0927a6a3397beb23ee01c2e3ee5930"
     },
     {
       "path": "near.jpg",
-      "bytes": 671186,
-      "sha256": "565aab544399dd0dd030f5806667c31482d2eb1d6660aa81dfdb1b0bbbe1ac5f"
+      "bytes": 668894,
+      "sha256": "f229ce6c99942ff32a0e0fa9ad3885d1dbcf9ef751979bafcf8a7acdf0a89e0d"
     },
     {
       "path": "pilot.jpg",
@@ -420,8 +433,8 @@
     },
     {
       "path": "streets.bin",
-      "bytes": 25898,
-      "sha256": "8ba38a73c4cba9e4e7fbef197040729653a2447c8084b5c3b54ede5480c0bbd1"
+      "bytes": 25844,
+      "sha256": "fbb4e86892598f2cfe96574dec9e2b986181f7d4e1e84e95b36db5c636f187be"
     },
     {
       "path": "terrain.bin",
@@ -430,8 +443,8 @@
     },
     {
       "path": "trees.bin",
-      "bytes": 625920,
-      "sha256": "8fce75b0eb8a36fbe668cde43810be02c0b23a141e42daa71f2e2bffc150ba2b"
+      "bytes": 623920,
+      "sha256": "f18cd1e5ac68127a3fdfd8ce14fc9f3e7be23c3a8d64994b405ec513bddc8969"
     },
     {
       "path": "water.json",
