@@ -117,21 +117,21 @@ for (const [name, make] of [['memory', () => memoryStores()], ['D1', () => d1Sto
     assert.equal((await app.request('/v1/controllers/records/nope', { method: 'PUT', ...json({}) })).status, 404);
     assert.equal((await app.request('/v1/controllers/records/input', { method: 'PUT', body: '{nope' })).status, 400);
 
-    // The owner tests an input and ships a layout: owner statuses are fine from the owner.
+    // The owner tests an input and ships a mapping: owner statuses are fine from the owner.
     const input = SEED_DB.inputs.find((i) => i.id === 'nintendo-switch-pro/a')!;
     const tested = { ...input, status: 'tested', tested: { by: 'owner', browser: 'edge 143', os: 'windows', platform: 'web', at: '2026-12-14' } };
     assert.equal((await app.request('/v1/controllers/records/input', { method: 'PUT', ...json(tested) })).status, 200);
-    const layout = SEED_DB.layouts.find((l) => l.id === 'nintendo-switch-pro/bluetooth/chromium')!;
-    assert.equal((await app.request('/v1/controllers/records/layout', { method: 'PUT', ...json({ ...layout, status: 'shipped' }) })).status, 200);
+    const layout = SEED_DB.mappings.find((l) => l.id === 'nintendo-switch-pro/bluetooth/chromium')!;
+    assert.equal((await app.request('/v1/controllers/records/mapping', { method: 'PUT', ...json({ ...layout, status: 'shipped' }) })).status, 200);
     const shipped = await (await app.request('/v1/controllers/shipped')).json();
     assert.deepEqual(shipped.models.map((m: { id: string }) => m.id), ['nintendo-switch-pro']);
-    assert.equal(shipped.layouts.length, 1);
+    assert.deepEqual([shipped.layouts.length, shipped.mappings.length], [1, 1]);
 
     const del = await app.request(`/v1/controllers/records/model?id=${encodeURIComponent('radiomaster-pocket')}`, { method: 'DELETE' });
     assert.equal(del.status, 200);
     const db = await (await app.request('/v1/controllers')).json();
     assert.equal(db.inputs.some((i: { modelId: string }) => i.modelId === 'radiomaster-pocket'), false);
-    assert.equal(db.layouts.some((l: { connectionId: string }) => l.connectionId.startsWith('radiomaster-pocket/')), false);
+    assert.equal(db.mappings.some((l: { layoutId: string }) => l.layoutId.startsWith('radiomaster-pocket/')), false);
     assert.equal((await app.request('/v1/controllers/records/model?id=radiomaster-pocket', { method: 'DELETE' })).status, 404);
   });
 

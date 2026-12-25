@@ -11,6 +11,7 @@ import { BUILD_CACHE, UA } from '../paths.ts';
 import {
   COVER, covered, emptyCover, encodeCityTile, geoToLocal, setCover, tileBounds, tileOf, type CityBuilding, type Facade, type GeoPoint, type TileKey,
 } from './simCore.ts';
+import { closeDecks } from './decks.ts';
 import { loganTower } from './loganTower.ts';
 import type { ScannedBuilding, ScanPlan } from './scanned.ts';
 import { facesOf, type Solid } from './solid.ts';
@@ -223,7 +224,7 @@ export async function bakeBostonTile(tile: TileKey, photo?: WorldImagerySource):
       if (!json || !obj) continue;
       const read = JSON.parse(strFromU8(files[json])) as Meta | Meta[], meta = Array.isArray(read) ? read[0] : read;
       if (meta.Status !== 'Current' || (meta.StructType !== 'Building' && meta.StructType !== 'Bridge')) continue;
-      const model = parseObj(strFromU8(files[obj])), lot = numberOf(meta.Model_ID);
+      const read3d = parseObj(strFromU8(files[obj])), model = meta.StructType === 'Bridge' ? closeDecks(read3d, 1 / FOOT) : read3d, lot = numberOf(meta.Model_ID);
       if (!model.triangles.length) continue;
       /** Some of its triangles, their heights above `ground` (feet). */
       const placed = (triangles: typeof model.triangles, ground: number) => {

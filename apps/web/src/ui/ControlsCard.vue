@@ -1,0 +1,118 @@
+<script setup lang="ts">
+// What each part of the player's controller does, to look up in flight (the ? beside the controller
+// icon), which waits meanwhile: an Xbox-style one drawn as in its setup, any other as a list by the
+// maker's names, and the keys. Only what the aircraft flown uses. A part moved lights up.
+import { computed, onMounted, ref } from 'vue';
+import { mappingOf, type AuxGroup } from '@f-light/core/auxGroups';
+import type { GamepadPart } from '@f-light/core/controllers/gamepadParts';
+import { AUX_NAMES, CONTROL_NAMES, type Binding, type InputName, type Mapping } from '@f-light/core/input';
+import { KEY_GROUPS, KEY_GROUP_NAMES, type KeyBindings } from '@f-light/core/keys';
+import { t } from '../i18n';
+import { inputLabel } from './inputLabel';
+import { keyLabel } from './keyHints';
+import { useMovedInputs } from './movedInputs';
+import PadDrawing from './PadDrawing.vue';
+
+const props = defineProps<{
+  /** The controller, if one is set up: its name, controls and how many axes it has. parts: to draw it. */
+  pad?: { name: string; mapping: Mapping; axes: number; parts: ReadonlyMap<number, GamepadPart> | null };
+  /** The keys, on a computer. */
+  keys?: KeyBindings;
+  /** The kind of aircraft flown. */
+  kind: AuxGroup;
+  /** Flying by the keys now: they are shown first. */
+  keysFirst: boolean;
+}>();
+const emit = defineEmits<{ close: []; change: [] }>();
+
+const tab = ref<'pad' | 'keys'>(props.pad && !(props.keysFirst && props.keys) ? 'pad' : 'keys');
+const mapping = computed(() => mappingOf(props.kind, props.pad?.mapping ?? {}));
+const moved = useMovedInputs(() => mapping.value).controls;
+/** What moves a control: a gamepad's stick by name, as its axes have only numbers. */
+function inputOf(b: Binding) {
+  const stick = /^(left|right)-([xy])$/.exec(props.pad!.parts?.get(b.channel) ?? '');
+  return stick ? t.controlsCard.stick[stick[1] as 'left' | 'right'](stick[2] === 'x' ? '↔' : '↕') : inputLabel(b, props.pad!.axes, true);
+}
+const rows = computed(() => ([...CONTROL_NAMES, ...AUX_NAMES] as InputName[]).flatMap((name) => {
+  const b = mapping.value[name];
+  return b ? [{ name, does: name in t.controls ? t.controls[name as keyof typeof t.controls] : t.auxControls[name as keyof typeof t.auxControls], input: inputOf(b) }] : [];
+}));
+const groups = computed(() => KEY_GROUP_NAMES.filter((g) => g === 'sticks' || g === 'all' || g === 'simulator' || g === props.kind)
+  .map((g) => ({ name: g === 'sticks' ? t.keySticks : t.setupScreen.groups[g], keys: [
+    ...KEY_GROUPS[g].filter((a) => props.keys?.[a]).map((a) => ({ does: t.keyActions[a], key: keyLabel(props.keys![a]) })),
+    ...(g === 'simulator' ? [{ does: t.inGame.menu, key: keyLabel('Escape') }] : []),
+  ] })));
+
+const close = ref<HTMLButtonElement>();
+onMounted(() => close.value?.focus());
+</script>
+
+<template>
+  <div class="veil" @click.self="emit('close')">
+    <div class="card" role="dialog" aria-modal="true" aria-labelledby="controls-card-title">
+      <header>
+        <h2 id="controls-card-title">{{ tab === 'pad' && pad ? pad.name : t.keyboard }}</h2>
+        <div v-if="pad && keys" class="tabs" role="tablist">
+          <button role="tab" :aria-selected="tab === 'pad'" @click="tab = 'pad'">{{ t.controlsCard.controller }}</button>
+          <button role="tab" :aria-selected="tab === 'keys'" @click="tab = 'keys'">{{ t.keyboard }}</button>
+        </div>
+        <button ref="close" class="x" :aria-label="t.close" @click="emit('close')">×</button>
+      </header>
+      <div class="scroll">
+        <template v-if="tab === 'pad' && pad">
+          <PadDrawing v-if="pad.parts" class="drawn" :parts="pad.parts" :mapping="mapping" />
+          <dl :class="{ 'if-small': pad.parts }">
+            <div v-for="r in rows" :key="r.name" :class="{ hot: moved.has(r.name) }"><dt>{{ r.does }}</dt><dd>{{ r.input }}</dd></div>
+          </dl>
+        </template>
+        <template v-for="g in groups" v-else :key="g.name">
+          <h3>{{ g.name }}</h3>
+          <dl><div v-for="k in g.keys" :key="k.does"><dt>{{ k.does }}</dt><dd><kbd>{{ k.key }}</kbd></dd></div></dl>
+        </template>
+      </div>
+      <footer>
+        <span>{{ tab === 'pad' ? t.controlsCard.tryIt : '' }}</span>
+        <button @click="emit('change')">{{ t.controlsCard.change }}</button>
+      </footer>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.veil {
+  position: fixed; inset: 0; z-index: 30; display: flex; box-sizing: border-box; background: #05090d99;
+  padding: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+}
+.card {
+  container-type: inline-size; margin: auto; width: 100%; max-width: 760px; max-height: 100%; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px;
+  padding: 14px 16px; border: 1px solid #2c3d4e; border-radius: 14px; background: #111b25; color: #eef3f7; font: 15px/1.35 system-ui, sans-serif;
+}
+header, footer { display: flex; align-items: center; gap: 10px; }
+h2 { flex: 1; min-width: 0; margin: 0; font-size: 19px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+h3 { margin: 10px 0 4px; font-size: 14px; color: #a9bac9; }
+footer span { flex: 1; color: #a9bac9; font-size: 13px; }
+button { min-height: 40px; padding: 0 14px; border: 1px solid #2c3d4e; border-radius: 10px; background: #17222e; color: inherit; font: inherit; cursor: pointer; }
+button:focus-visible { outline: 3px solid #6fd0ff; outline-offset: 2px; }
+.tabs { display: flex; gap: 4px; }
+.tabs [aria-selected='true'] { border-color: #6fd0ff; background: #6fd0ff22; }
+.x { min-width: 40px; padding: 0; font-size: 22px; line-height: 1; }
+.scroll { min-height: 0; overflow: auto; }
+.drawn { max-width: 640px; margin: 0 auto; }
+.drawn :deep(svg) { width: 100%; max-height: max(380px, calc(100dvh - 170px)); }
+dl { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 20px; margin: 0; }
+dl div { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 30px; padding: 0 8px; border-radius: 8px; }
+dl .hot { background: #3ecf8e33; }
+dt { color: #c3d0db; }
+dd { margin: 0; text-align: right; font-weight: 600; }
+kbd { display: inline-block; min-width: 30px; margin: 0; padding: 2px 8px; box-sizing: border-box; border: 1px solid #5c6b7a; border-radius: 6px; font: 600 13px ui-monospace, monospace; text-align: center; }
+/* The drawing's words are too small to read there: the list instead. */
+.if-small { display: none; }
+@container (max-width: 480px) {
+  .drawn { display: none; }
+  .if-small { display: grid; }
+}
+@media (max-height: 460px) {
+  .card { gap: 6px; padding: 8px 12px; }
+}
+@container (max-width: 400px) { dl { grid-template-columns: 1fr; } }
+</style>

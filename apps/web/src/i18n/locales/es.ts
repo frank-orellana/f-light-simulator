@@ -131,7 +131,7 @@ export const es: Messages = {
     controlsNote: 'Solo aviones: la palanca de gases, los pedales y el volante o la palanca de mando según los mueves.',
     radioScreenNote: 'Solo en la vista desde tierra: la pantalla de la radio en tus manos, con la telemetría de un avión abajo, como la muestra EdgeTX.',
     raceNote: 'Solo en carreras: el tiempo, la vuelta, la puerta y los tiempos por vuelta.',
-    homeArrowNote: 'Señala el inicio desde el borde de la pantalla cuando no se ve. No en la vista desde tierra.',
+    homeArrowNote: 'En vuelo libre, una columna de luz marca el inicio, y una flecha en el borde de la pantalla lo señala cuando no se ve. No en la vista desde tierra.',
     bySwitch: (mode: string) => `${mode} (interruptor)`,
     switchCall: (mode: string) => `Interruptor de modo de vuelo: ${mode}`,
     fields: {
@@ -606,6 +606,13 @@ export const es: Messages = {
     heliPiston: { name: 'Piston Trainer', description: 'Helicóptero de entrenamiento a pistón, biplaza, a escala real. Poca potencia de sobra: vigila las rpm del rotor.' },
     whoop: { name: 'Whoop 75', description: 'Whoop diminuto 1S sin escobillas, con hélices carenadas, volado por su cámara. Rebota contra todo.' },
     racer: { name: 'Racer 5', description: 'Cuadricóptero de carreras de cinco pulgadas y 4S: empuja once veces su peso. Se vuela por su cámara.' },
+  },
+  controlsCard: {
+    open: 'Qué hace cada control',
+    controller: 'Control',
+    stick: { left: (way) => `Stick izquierdo ${way}`, right: (way) => `Stick derecho ${way}` },
+    tryIt: 'Mueve o pulsa algo y verás que se ilumina.',
+    change: 'Cambiar controles',
   },
   padStatus: {
     none: 'Ningún control conectado',

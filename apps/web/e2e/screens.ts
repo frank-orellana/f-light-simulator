@@ -232,6 +232,36 @@ export async function dPad(page: Page, note: Note) {
   await turn(null);
 }
 
+/** In flight, the ? beside the controller icon: an Xbox-style pad drawn, a flight stick as a list, and the
+ *  keys; the flight waits, and Esc closes the card and no more. */
+export async function controlsCard(page: Page, note: Note) {
+  const card = page.getByRole('dialog').filter({ has: page.locator('#controls-card-title') });
+  const says = (words: string, does: string) => card.getByText(words).filter({ visible: true }).first().waitFor({ timeout: SLOW })
+    .catch(() => note(`controls card, ${does}: no "${words}"`));
+  const open = () => page.getByRole('button', { name: 'What each control does' }).click({ timeout: SLOW });
+  await page.locator('button.fly').first().click();
+  await page.locator('button.fly').waitFor({ state: 'detached' });
+  // A stick moved: the controller flies, and its icon shows.
+  const move = async (axes: number[]) => {
+    await page.evaluate((a) => { Object.assign(globalThis, { __axes: a }); }, axes);
+    await page.locator('button.pad').waitFor({ timeout: SLOW });
+  };
+  await move([0, 0, 1, 0]);
+  await open();
+  if (!await card.locator('.pad-drawing').isVisible()) note('controls card: an Xbox-style controller is not drawn');
+  await press(page, 'Keyboard', '[role=dialog] [role=tab]');
+  await says('Flaps down', 'the keys');
+  await page.keyboard.press('Escape');
+  await card.waitFor({ state: 'detached', timeout: SLOW }).catch(() => note('controls card: Esc does not close it'));
+  if (await page.locator('button.fly').isVisible()) note('controls card: Esc opened the menu too');
+  await page.evaluate(() => { Object.assign(globalThis, { __axes: Array<number>(10).fill(0), __pad: { id: 'T.Flight Hotas One (Vendor: 044f Product: b68d)', mapping: '', buttons: 15 } }); });
+  await page.waitForTimeout(500);
+  await move([1, 0, 0, 0, 0, 0, 0, 0, 0, 9 / 7]);
+  await open();
+  await says('Pitch', 'a flight stick');
+  if (await card.locator('.pad-drawing').isVisible()) note('controls card: a flight stick is drawn as a gamepad');
+}
+
 /** The guided calibration, start to save, on a pad with the browsers' standard layout: each control
  *  found where it was moved, and read the right way after. */
 export async function guided(page: Page, note: Note) {

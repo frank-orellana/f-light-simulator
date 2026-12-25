@@ -222,10 +222,10 @@ Not shown: both eyes, blur, comfort, frame rate; those need the headset.
 USB that poses as a RadioMaster Pocket (EdgeTX's ids, name, 8 axes and 24 buttons), moved by the test
 (`apps/tools/virtual-controller`). `pnpm playthrough` makes its controller inside the page, which is
 quicker and runs anywhere, so most tests belong there. This is for what that skips: each browser's
-own ids and axis order, the shipped layouts matched to them, and a cable pulled out.
+own ids and axis order, the shipped mappings matched to them, and a cable pulled out.
 It plays `inputs` (every axis and button), `known` (the built-in setup), `guided` (the guided
 calibration, saved and reloaded), `unplug` (in flight, Chromium only), `capture` (an input
-added in the controller manager) and `record` (its Record, over a layout with pitch the wrong way
+added in the controller manager) and `record` (its Record, over a mapping with pitch the wrong way
 round), in Chromium and Firefox, hidden. Windows only so far, and one test at a time.
 It says nothing about a real radio: which channel a stick is on, and which way, is what we made it send.
 While plugged in, the game sees it as a radio at rest.

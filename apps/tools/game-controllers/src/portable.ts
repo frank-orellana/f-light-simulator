@@ -3,7 +3,7 @@ import { LIST_OF, RECORD_KINDS, type AnyRecord, type Entry } from '@f-light/core
 import { t } from './i18n';
 
 const FORMAT = 'f-light-controller-database';
-const VERSION = 1;
+const VERSION = 2;
 const tr = t.controllerDb;
 
 export interface PortableControllerFile {
@@ -24,12 +24,13 @@ export function makePortableFile(
   if (scope === 'controller') {
     const model = db.models.find((m) => m.id === modelId);
     if (!model) throw new Error(tr.portableNotFound);
-    const connectionIds = new Set(db.connections.filter((c) => c.modelId === model.id).map((c) => c.id));
+    const layouts = db.layouts.filter((l) => l.modelId === model.id);
+    const layoutIds = new Set(layouts.map((l) => l.id));
     data = {
       models: [model],
       inputs: db.inputs.filter((i) => i.modelId === model.id),
-      connections: db.connections.filter((c) => c.modelId === model.id),
-      layouts: db.layouts.filter((l) => connectionIds.has(l.connectionId)),
+      layouts,
+      mappings: db.mappings.filter((m) => layoutIds.has(m.layoutId)),
       issues: db.issues.filter((i) => i.modelIds.includes(model.id)),
     };
   }

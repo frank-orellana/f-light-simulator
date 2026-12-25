@@ -2054,7 +2054,7 @@
    ]
   }
  ],
- "connections": [
+ "layouts": [
   {
    "id": "radiomaster-pocket/bluetooth",
    "modelId": "radiomaster-pocket",
@@ -2088,7 +2088,13 @@
     }
    ],
    "editedBy": "seed",
-   "updatedAt": 1797379200000
+   "updatedAt": 1797379200000,
+   "names": [
+    "e502:bbab",
+    "ExpressLRS Joystick (Vendor: e502 Product: bbab)",
+    "Unknown Gamepad (Vendor: e502 Product: bbab)",
+    "ExpressLRS Joystick"
+   ]
   },
   {
    "id": "radiomaster-pocket/usb",
@@ -2116,7 +2122,13 @@
     }
    ],
    "editedBy": "seed",
-   "updatedAt": 1797206400000
+   "updatedAt": 1797206400000,
+   "names": [
+    "1209:4f54",
+    "1209-4f54-Radiomaster Pocket Joystick",
+    "Radiomaster Pocket Joystick (Vendor: 1209 Product: 4f54)",
+    "EdgeTX Radiomaster Pocket Joystick"
+   ]
   },
   {
    "id": "xbox-one-game-controller-ptj3id/usb",
@@ -2131,7 +2143,11 @@
     }
    ],
    "editedBy": "owner",
-   "updatedAt": 1797378472541
+   "updatedAt": 1797378472541,
+   "names": [
+    "Xbox One Game Controller (STANDARD GAMEPAD)",
+    "xinput"
+   ]
   },
   {
    "id": "thrustmaster-tflight-hotas-one/usb",
@@ -2160,460 +2176,17 @@
     }
    ],
    "editedBy": "seed",
-   "updatedAt": 1797206400000
+   "updatedAt": 1797206400000,
+   "names": [
+    "044f:b68d",
+    "T.Flight Hotas One (Vendor: 044f Product: b68d)",
+    "044f-b68d-T.Flight Hotas One"
+   ]
   }
  ],
- "layouts": [
-  {
-   "id": "radiomaster-pocket/bluetooth/chromium-android-web",
-   "connectionId": "radiomaster-pocket/bluetooth",
-   "match": {
-    "key": "e502:bbab",
-    "ids": [
-     "ExpressLRS Joystick (Vendor: e502 Product: bbab)"
-    ],
-    "standard": false,
-    "axes": 7,
-    "buttons": 17,
-    "browser": "chromium",
-    "os": "android",
-    "platform": "web"
-   },
-   "status": "shipped",
-   "sources": [
-    {
-     "kind": "app",
-     "at": "2026-12-15",
-     "note": "connected: ExpressLRS Joystick (Vendor: e502 Product: bbab)"
-    }
-   ],
-   "tested": {
-    "by": "owner",
-    "browser": "edge 158",
-    "os": "android",
-    "platform": "web",
-    "at": "2026-12-15"
-   },
-   "editedBy": "owner",
-   "updatedAt": 1797306902246,
-   "channels": [
-    {
-     "input": "radiomaster-pocket/left-x",
-     "channel": 3,
-     "rest": 0.015,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-15",
-       "note": "moved it: Axis 4"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "edge 158",
-      "os": "android",
-      "platform": "web",
-      "at": "2026-12-15"
-     }
-    },
-    {
-     "input": "radiomaster-pocket/left-y",
-     "channel": 2,
-     "rest": -0.981,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-15",
-       "note": "moved it: Axis 3"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "edge 158",
-      "os": "android",
-      "platform": "web",
-      "at": "2026-12-15"
-     }
-    },
-    {
-     "input": "radiomaster-pocket/right-x",
-     "channel": 0,
-     "rest": 0.005,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-15",
-       "note": "moved it: Axis 1"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "edge 158",
-      "os": "android",
-      "platform": "web",
-      "at": "2026-12-15"
-     }
-    },
-    {
-     "input": "radiomaster-pocket/right-y",
-     "channel": 1,
-     "rest": 0,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-15",
-       "note": "moved it: Axis 2"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "edge 158",
-      "os": "android",
-      "platform": "web",
-      "at": "2026-12-15"
-     }
-    },
-    {
-     "input": "radiomaster-pocket/sa",
-     "channel": 4,
-     "rest": 1,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-15",
-       "note": "moved it: Axis 5"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "edge 158",
-      "os": "android",
-      "platform": "web",
-      "at": "2026-12-15"
-     }
-    },
-    {
-     "input": "radiomaster-pocket/sb",
-     "channel": 6,
-     "rest": 0.001,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-15",
-       "note": "moved it: Axis 7"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "edge 158",
-      "os": "android",
-      "platform": "web",
-      "at": "2026-12-15"
-     }
-    },
-    {
-     "input": "radiomaster-pocket/sd",
-     "channel": 5,
-     "rest": -0.999,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-15",
-       "note": "moved it: Axis 6"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "edge 158",
-      "os": "android",
-      "platform": "web",
-      "at": "2026-12-15"
-     }
-    },
-    {
-     "input": "radiomaster-pocket/se",
-     "channel": 7,
-     "rest": 0,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-15",
-       "note": "moved it: Button 1"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "edge 158",
-      "os": "android",
-      "platform": "web",
-      "at": "2026-12-15"
-     }
-    },
-    {
-     "input": "radiomaster-pocket/s1",
-     "channel": 8,
-     "rest": 0,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-15",
-       "note": "moved it: Button 2"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "edge 158",
-      "os": "android",
-      "platform": "web",
-      "at": "2026-12-15"
-     }
-    }
-   ]
-  },
-  {
-   "id": "radiomaster-pocket/bluetooth/chromium-windows-electron",
-   "connectionId": "radiomaster-pocket/bluetooth",
-   "match": {
-    "key": "e502:bbab",
-    "ids": [
-     "Unknown Gamepad (Vendor: e502 Product: bbab)"
-    ],
-    "standard": false,
-    "axes": 10,
-    "buttons": 16,
-    "browser": "chromium",
-    "os": "windows",
-    "platform": "electron"
-   },
-   "status": "shipped",
-   "sources": [
-    {
-     "kind": "app",
-     "at": "2026-12-15",
-     "note": "connected: Unknown Gamepad (Vendor: e502 Product: bbab)"
-    },
-    {
-     "kind": "owner",
-     "at": "2026-12-15",
-     "note": "copied mappings from radiomaster-pocket/bluetooth/chromium-windows-web"
-    }
-   ],
-   "tested": {
-    "by": "owner",
-    "browser": "electron 43",
-    "os": "windows",
-    "platform": "electron",
-    "at": "2026-12-15"
-   },
-   "editedBy": "owner",
-   "updatedAt": 1798067357794,
-   "channels": [
-    {
-     "input": "radiomaster-pocket/left-x",
-     "channel": 4,
-     "rest": 0.001,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-15",
-       "note": "moved it: Axis 5"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "electron 43",
-      "os": "windows",
-      "platform": "electron",
-      "at": "2026-12-15"
-     }
-    },
-    {
-     "input": "radiomaster-pocket/left-y",
-     "channel": 3,
-     "rest": -0.219,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-15",
-       "note": "moved it: Axis 4"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "electron 43",
-      "os": "windows",
-      "platform": "electron",
-      "at": "2026-12-15"
-     }
-    },
-    {
-     "input": "radiomaster-pocket/right-x",
-     "channel": 0,
-     "rest": 0.001,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-15",
-       "note": "moved it: Axis 1"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "electron 43",
-      "os": "windows",
-      "platform": "electron",
-      "at": "2026-12-15"
-     }
-    },
-    {
-     "input": "radiomaster-pocket/right-y",
-     "channel": 1,
-     "rest": 0.004,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-15",
-       "note": "moved it: Axis 2"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "electron 43",
-      "os": "windows",
-      "platform": "electron",
-      "at": "2026-12-15"
-     }
-    },
-    {
-     "input": "radiomaster-pocket/sa",
-     "channel": 2,
-     "rest": -0.999,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-15",
-       "note": "moved it: Axis 3"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "electron 43",
-      "os": "windows",
-      "platform": "electron",
-      "at": "2026-12-15"
-     }
-    },
-    {
-     "input": "radiomaster-pocket/sc",
-     "channel": 6,
-     "rest": -0.999,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-15",
-       "note": "moved it: Axis 7"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "electron 43",
-      "os": "windows",
-      "platform": "electron",
-      "at": "2026-12-15"
-     }
-    },
-    {
-     "input": "radiomaster-pocket/sd",
-     "channel": 5,
-     "rest": 1,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-15",
-       "note": "moved it: Axis 6"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "electron 43",
-      "os": "windows",
-      "platform": "electron",
-      "at": "2026-12-15"
-     }
-    },
-    {
-     "input": "radiomaster-pocket/se",
-     "channel": 10,
-     "rest": 0,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-15",
-       "note": "moved it: Button 1"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "electron 43",
-      "os": "windows",
-      "platform": "electron",
-      "at": "2026-12-15"
-     }
-    },
-    {
-     "input": "radiomaster-pocket/s1",
-     "channel": 11,
-     "rest": 0,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-15",
-       "note": "moved it: Button 2"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "electron 43",
-      "os": "windows",
-      "platform": "electron",
-      "at": "2026-12-15"
-     }
-    }
-   ]
-  },
+ "mappings": [
   {
    "id": "radiomaster-pocket/bluetooth/chromium-windows-web",
-   "connectionId": "radiomaster-pocket/bluetooth",
-   "match": {
-    "key": "e502:bbab",
-    "ids": [
-     "Unknown Gamepad (Vendor: e502 Product: bbab)"
-    ],
-    "standard": false,
-    "axes": 10,
-    "buttons": 16,
-    "browser": "chromium",
-    "os": "windows",
-    "platform": "web"
-   },
    "status": "shipped",
    "sources": [
     {
@@ -2823,110 +2396,227 @@
       "at": "2026-12-15"
      }
     }
-   ]
+   ],
+   "layoutId": "radiomaster-pocket/bluetooth",
+   "when": {
+    "standard": false,
+    "axes": 10,
+    "buttons": 16
+   }
   },
   {
-   "id": "radiomaster-pocket/bluetooth/elrs-ble",
-   "connectionId": "radiomaster-pocket/bluetooth",
-   "match": {
-    "key": "e502:bbab",
-    "axes": 8,
-    "buttons": 8
-   },
-   "notes": "ExpressLRS's BLE joystick (\"ELRS Joystick\"): CH1-CH8 as 8 axes in the HID order X=CH1, Y=CH2, Z=CH5, Rx=CH6, Ry=CH3, Rz=CH4, sliders CH7 and CH8; CH9-CH16 as buttons 1-8, pressed at 2000 or more. It sets no USB ids, so the library default e502:bbab applies. The sticks assume an AETR model (Chromium puts an axis at its HID usage minus 0x30); what CH5-CH8 carry depends on the model's mixer. To confirm on a real device.",
+   "id": "radiomaster-pocket/bluetooth/chromium-android-web",
    "status": "shipped",
    "sources": [
     {
-     "kind": "web",
-     "url": "https://oscarliang.com/expresslrs-bluetooth-joystick/",
-     "at": "2026-12-14",
-     "title": "Oscar Liang: ExpressLRS Bluetooth joystick"
-    },
-    {
-     "kind": "web",
-     "url": "https://github.com/ExpressLRS/ExpressLRS/blob/master/src/lib/BLE/devBLE.cpp",
-     "at": "2026-12-16",
-     "title": "ExpressLRS: BLE joystick (devBLE.cpp)"
-    },
-    {
-     "kind": "web",
-     "url": "https://github.com/lemmingDev/ESP32-BLE-Gamepad/blob/master/BleGamepadConfiguration.cpp",
-     "at": "2026-12-16",
-     "title": "ESP32-BLE-Gamepad: default configuration (vid e502, pid bbab)"
+     "kind": "app",
+     "at": "2026-12-15",
+     "note": "connected: ExpressLRS Joystick (Vendor: e502 Product: bbab)"
     }
    ],
+   "tested": {
+    "by": "owner",
+    "browser": "edge 158",
+    "os": "android",
+    "platform": "web",
+    "at": "2026-12-15"
+   },
    "editedBy": "owner",
-   "updatedAt": 1798149278595,
+   "updatedAt": 1797306902246,
    "channels": [
+    {
+     "input": "radiomaster-pocket/left-x",
+     "channel": 3,
+     "rest": 0.015,
+     "status": "tested",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-15",
+       "note": "moved it: Axis 4"
+      }
+     ],
+     "tested": {
+      "by": "owner",
+      "browser": "edge 158",
+      "os": "android",
+      "platform": "web",
+      "at": "2026-12-15"
+     }
+    },
+    {
+     "input": "radiomaster-pocket/left-y",
+     "channel": 2,
+     "rest": -0.981,
+     "status": "tested",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-15",
+       "note": "moved it: Axis 3"
+      }
+     ],
+     "tested": {
+      "by": "owner",
+      "browser": "edge 158",
+      "os": "android",
+      "platform": "web",
+      "at": "2026-12-15"
+     }
+    },
     {
      "input": "radiomaster-pocket/right-x",
      "channel": 0,
-     "status": "guessed",
+     "rest": 0.005,
+     "status": "tested",
      "sources": [
       {
-       "kind": "web",
-       "url": "https://github.com/ExpressLRS/ExpressLRS/blob/master/src/lib/BLE/devBLE.cpp",
-       "at": "2026-12-16",
-       "title": "ExpressLRS: BLE joystick (devBLE.cpp)"
+       "kind": "owner",
+       "at": "2026-12-15",
+       "note": "moved it: Axis 1"
       }
-     ]
+     ],
+     "tested": {
+      "by": "owner",
+      "browser": "edge 158",
+      "os": "android",
+      "platform": "web",
+      "at": "2026-12-15"
+     }
     },
     {
      "input": "radiomaster-pocket/right-y",
      "channel": 1,
-     "status": "guessed",
+     "rest": 0,
+     "status": "tested",
      "sources": [
       {
-       "kind": "web",
-       "url": "https://github.com/ExpressLRS/ExpressLRS/blob/master/src/lib/BLE/devBLE.cpp",
-       "at": "2026-12-16",
-       "title": "ExpressLRS: BLE joystick (devBLE.cpp)"
+       "kind": "owner",
+       "at": "2026-12-15",
+       "note": "moved it: Axis 2"
       }
-     ]
+     ],
+     "tested": {
+      "by": "owner",
+      "browser": "edge 158",
+      "os": "android",
+      "platform": "web",
+      "at": "2026-12-15"
+     }
     },
     {
-     "input": "radiomaster-pocket/left-y",
+     "input": "radiomaster-pocket/sa",
      "channel": 4,
-     "status": "guessed",
+     "rest": 1,
+     "status": "tested",
      "sources": [
       {
-       "kind": "web",
-       "url": "https://github.com/ExpressLRS/ExpressLRS/blob/master/src/lib/BLE/devBLE.cpp",
-       "at": "2026-12-16",
-       "title": "ExpressLRS: BLE joystick (devBLE.cpp)"
+       "kind": "owner",
+       "at": "2026-12-15",
+       "note": "moved it: Axis 5"
       }
-     ]
+     ],
+     "tested": {
+      "by": "owner",
+      "browser": "edge 158",
+      "os": "android",
+      "platform": "web",
+      "at": "2026-12-15"
+     }
     },
     {
-     "input": "radiomaster-pocket/left-x",
-     "channel": 5,
-     "status": "guessed",
+     "input": "radiomaster-pocket/sb",
+     "channel": 6,
+     "rest": 0.001,
+     "status": "tested",
      "sources": [
       {
-       "kind": "web",
-       "url": "https://github.com/ExpressLRS/ExpressLRS/blob/master/src/lib/BLE/devBLE.cpp",
-       "at": "2026-12-16",
-       "title": "ExpressLRS: BLE joystick (devBLE.cpp)"
+       "kind": "owner",
+       "at": "2026-12-15",
+       "note": "moved it: Axis 7"
       }
-     ]
+     ],
+     "tested": {
+      "by": "owner",
+      "browser": "edge 158",
+      "os": "android",
+      "platform": "web",
+      "at": "2026-12-15"
+     }
+    },
+    {
+     "input": "radiomaster-pocket/sd",
+     "channel": 5,
+     "rest": -0.999,
+     "status": "tested",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-15",
+       "note": "moved it: Axis 6"
+      }
+     ],
+     "tested": {
+      "by": "owner",
+      "browser": "edge 158",
+      "os": "android",
+      "platform": "web",
+      "at": "2026-12-15"
+     }
+    },
+    {
+     "input": "radiomaster-pocket/se",
+     "channel": 7,
+     "rest": 0,
+     "status": "tested",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-15",
+       "note": "moved it: Button 1"
+      }
+     ],
+     "tested": {
+      "by": "owner",
+      "browser": "edge 158",
+      "os": "android",
+      "platform": "web",
+      "at": "2026-12-15"
+     }
+    },
+    {
+     "input": "radiomaster-pocket/s1",
+     "channel": 8,
+     "rest": 0,
+     "status": "tested",
+     "sources": [
+      {
+       "kind": "owner",
+       "at": "2026-12-15",
+       "note": "moved it: Button 2"
+      }
+     ],
+     "tested": {
+      "by": "owner",
+      "browser": "edge 158",
+      "os": "android",
+      "platform": "web",
+      "at": "2026-12-15"
+     }
     }
-   ]
+   ],
+   "layoutId": "radiomaster-pocket/bluetooth",
+   "when": {
+    "browser": "chromium",
+    "os": "android",
+    "platform": "web",
+    "standard": false,
+    "axes": 7,
+    "buttons": 17
+   }
   },
   {
    "id": "radiomaster-pocket/bluetooth/gecko-android-web",
-   "connectionId": "radiomaster-pocket/bluetooth",
-   "match": {
-    "key": "ExpressLRS Joystick",
-    "ids": [
-     "ExpressLRS Joystick"
-    ],
-    "standard": true,
-    "axes": 4,
-    "buttons": 17,
-    "browser": "gecko",
-    "os": "android",
-    "platform": "web"
-   },
    "status": "shipped",
    "sources": [
     {
@@ -3070,20 +2760,19 @@
       "at": "2026-12-15"
      }
     }
-   ]
+   ],
+   "layoutId": "radiomaster-pocket/bluetooth",
+   "when": {
+    "browser": "gecko",
+    "os": "android",
+    "platform": "web",
+    "standard": true,
+    "axes": 4,
+    "buttons": 17
+   }
   },
   {
    "id": "radiomaster-pocket/usb/classic-chromium-windows",
-   "connectionId": "radiomaster-pocket/usb",
-   "match": {
-    "key": "1209:4f54",
-    "standard": false,
-    "axes": 8,
-    "buttons": 24,
-    "browser": "chromium",
-    "os": "windows",
-    "platform": "web"
-   },
    "notes": "EdgeTX Classic joystick mode, a new model with AETR channel order (CH1 aileron, CH2 elevator, CH3 throttle, CH4 rudder). Chromium on Windows puts an axis at its HID usage minus 0x30, so CH1-CH8 land on axes 0-7. Switches (CH5+) depend on the model's mixer: capture them.",
    "status": "shipped",
    "sources": [
@@ -3455,721 +3144,16 @@
       "at": "2026-12-24"
      }
     }
-   ]
-  },
-  {
-   "id": "radiomaster-pocket/usb/gecko-windows-web",
-   "connectionId": "radiomaster-pocket/usb",
-   "match": {
-    "key": "1209:4f54",
-    "ids": [
-     "1209-4f54-Radiomaster Pocket Joystick",
-     "Radiomaster Pocket Joystick (Vendor: 1209 Product: 4f54)"
-    ],
+   ],
+   "layoutId": "radiomaster-pocket/usb",
+   "when": {
     "standard": false,
     "axes": 8,
-    "buttons": 24,
-    "os": "windows"
-   },
-   "status": "shipped",
-   "sources": [
-    {
-     "kind": "app",
-     "at": "2026-12-14",
-     "note": "connected: 1209-4f54-Radiomaster Pocket Joystick"
-    },
-    {
-     "kind": "owner",
-     "at": "2026-12-15",
-     "note": "copied mappings from radiomaster-pocket/usb/classic-chromium-windows"
-    },
-    {
-     "kind": "owner",
-     "at": "2026-12-24",
-     "note": "copied mappings from radiomaster-pocket/usb/classic-chromium-windows"
-    },
-    {
-     "kind": "owner",
-     "at": "2026-12-24",
-     "note": "joined with radiomaster-pocket/usb/chromium-windows-electron"
-    }
-   ],
-   "editedBy": "owner",
-   "updatedAt": 1798149264212,
-   "channels": [
-    {
-     "input": "radiomaster-pocket/left-x",
-     "channel": 3,
-     "rest": 0,
-     "reads": {
-      "right": 0.996,
-      "left": -1
-     },
-     "status": "guessed",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-15",
-       "note": "moved it: Axis 4"
-      },
-      {
-       "kind": "owner",
-       "at": "2026-12-24",
-       "note": "recorded move by move"
-      },
-      {
-       "kind": "owner",
-       "at": "2026-12-24",
-       "note": "recorded move by move"
-      },
-      {
-       "kind": "owner",
-       "at": "2026-12-24",
-       "note": "copied mappings from radiomaster-pocket/usb/classic-chromium-windows"
-      }
-     ]
-    },
-    {
-     "input": "radiomaster-pocket/left-y",
-     "channel": 2,
-     "rest": -1,
-     "reads": {
-      "forward": 0.993,
-      "back": -1
-     },
-     "status": "guessed",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-23",
-       "note": "moved it: Axis 3"
-      },
-      {
-       "kind": "owner",
-       "at": "2026-12-24",
-       "note": "recorded move by move"
-      },
-      {
-       "kind": "owner",
-       "at": "2026-12-24",
-       "note": "recorded move by move"
-      },
-      {
-       "kind": "owner",
-       "at": "2026-12-24",
-       "note": "copied mappings from radiomaster-pocket/usb/classic-chromium-windows"
-      }
-     ]
-    },
-    {
-     "input": "radiomaster-pocket/right-x",
-     "channel": 0,
-     "rest": 0,
-     "reads": {
-      "right": 1,
-      "left": -1
-     },
-     "status": "guessed",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-15",
-       "note": "moved it: Axis 1"
-      },
-      {
-       "kind": "owner",
-       "at": "2026-12-24",
-       "note": "recorded move by move"
-      },
-      {
-       "kind": "owner",
-       "at": "2026-12-24",
-       "note": "recorded move by move"
-      },
-      {
-       "kind": "owner",
-       "at": "2026-12-24",
-       "note": "copied mappings from radiomaster-pocket/usb/classic-chromium-windows"
-      }
-     ]
-    },
-    {
-     "input": "radiomaster-pocket/right-y",
-     "channel": 1,
-     "sign": -1,
-     "rest": 0.006,
-     "reads": {
-      "forward": 1,
-      "back": -0.983
-     },
-     "status": "guessed",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-23",
-       "note": "picked by hand: Axis 2"
-      },
-      {
-       "kind": "owner",
-       "at": "2026-12-23",
-       "note": "moved it: Axis 2"
-      },
-      {
-       "kind": "owner",
-       "at": "2026-12-24",
-       "note": "recorded move by move"
-      },
-      {
-       "kind": "owner",
-       "at": "2026-12-24",
-       "note": "recorded move by move"
-      },
-      {
-       "kind": "owner",
-       "at": "2026-12-24",
-       "note": "copied mappings from radiomaster-pocket/usb/classic-chromium-windows"
-      }
-     ]
-    },
-    {
-     "input": "radiomaster-pocket/sa",
-     "channel": 4,
-     "rest": 1,
-     "reads": {
-      "down": -1,
-      "up": 1
-     },
-     "status": "guessed",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-14",
-       "note": "moved it: Axis 5"
-      },
-      {
-       "kind": "owner",
-       "at": "2026-12-24",
-       "note": "recorded move by move"
-      },
-      {
-       "kind": "owner",
-       "at": "2026-12-24",
-       "note": "recorded move by move"
-      },
-      {
-       "kind": "owner",
-       "at": "2026-12-24",
-       "note": "copied mappings from radiomaster-pocket/usb/classic-chromium-windows"
-      }
-     ]
-    },
-    {
-     "input": "radiomaster-pocket/sb",
-     "channel": 6,
-     "rest": -1,
-     "reads": {
-      "middle": 0,
-      "down": 1,
-      "up": -1
-     },
-     "status": "guessed",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-14",
-       "note": "moved it: Axis 7"
-      },
-      {
-       "kind": "owner",
-       "at": "2026-12-24",
-       "note": "recorded move by move"
-      },
-      {
-       "kind": "owner",
-       "at": "2026-12-24",
-       "note": "recorded move by move"
-      },
-      {
-       "kind": "owner",
-       "at": "2026-12-24",
-       "note": "copied mappings from radiomaster-pocket/usb/classic-chromium-windows"
-      }
-     ]
-    },
-    {
-     "input": "radiomaster-pocket/sc",
-     "channel": 7,
-     "rest": -1,
-     "reads": {
-      "middle": 0,
-      "down": 1,
-      "up": -1
-     },
-     "status": "guessed",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-14",
-       "note": "moved it: Axis 8"
-      },
-      {
-       "kind": "owner",
-       "at": "2026-12-24",
-       "note": "recorded move by move"
-      },
-      {
-       "kind": "owner",
-       "at": "2026-12-24",
-       "note": "recorded move by move"
-      },
-      {
-       "kind": "owner",
-       "at": "2026-12-24",
-       "note": "copied mappings from radiomaster-pocket/usb/classic-chromium-windows"
-      }
-     ]
-    },
-    {
-     "input": "radiomaster-pocket/sd",
-     "channel": 5,
-     "rest": -1,
-     "reads": {
-      "down": 1,
-      "up": -1
-     },
-     "status": "guessed",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-14",
-       "note": "moved it: Axis 6"
-      },
-      {
-       "kind": "owner",
-       "at": "2026-12-24",
-       "note": "recorded move by move"
-      },
-      {
-       "kind": "owner",
-       "at": "2026-12-24",
-       "note": "recorded move by move"
-      },
-      {
-       "kind": "owner",
-       "at": "2026-12-24",
-       "note": "copied mappings from radiomaster-pocket/usb/classic-chromium-windows"
-      }
-     ]
-    },
-    {
-     "input": "radiomaster-pocket/se",
-     "channel": 8,
-     "rest": 0,
-     "reads": {
-      "press": 1
-     },
-     "status": "guessed",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-14",
-       "note": "moved it: Button 1"
-      },
-      {
-       "kind": "owner",
-       "at": "2026-12-24",
-       "note": "recorded move by move"
-      },
-      {
-       "kind": "owner",
-       "at": "2026-12-24",
-       "note": "recorded move by move"
-      },
-      {
-       "kind": "owner",
-       "at": "2026-12-24",
-       "note": "copied mappings from radiomaster-pocket/usb/classic-chromium-windows"
-      }
-     ]
-    },
-    {
-     "input": "radiomaster-pocket/s1",
-     "channel": 9,
-     "rest": 0,
-     "status": "guessed",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-24",
-       "note": "moved it: Button 2"
-      },
-      {
-       "kind": "owner",
-       "at": "2026-12-24",
-       "note": "copied mappings from radiomaster-pocket/usb/classic-chromium-windows"
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "id": "radiomaster-pocket/usb/telemetry",
-   "connectionId": "radiomaster-pocket/usb",
-   "match": {
-    "key": "EdgeTX Radiomaster Pocket Joystick",
-    "ids": [
-     "EdgeTX Radiomaster Pocket Joystick"
-    ]
-   },
-   "status": "shipped",
-   "sources": [
-    {
-     "kind": "app",
-     "at": "2026-12-15",
-     "note": "telemetry: 1 installs, key EdgeTX Radiomaster Pocket Joystick"
-    },
-    {
-     "kind": "owner",
-     "at": "2026-12-24",
-     "note": "copied mappings from radiomaster-pocket/usb/classic-chromium-windows"
-    },
-    {
-     "kind": "owner",
-     "at": "2026-12-24",
-     "note": "copied mappings from radiomaster-pocket/usb/classic-chromium-windows"
-    }
-   ],
-   "editedBy": "owner",
-   "updatedAt": 1798149270142,
-   "channels": [
-    {
-     "input": "radiomaster-pocket/left-x",
-     "channel": 3,
-     "rest": 0,
-     "reads": {
-      "right": 0.996,
-      "left": -1
-     },
-     "status": "guessed",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-15",
-       "note": "moved it: Axis 4"
-      },
-      {
-       "kind": "owner",
-       "at": "2026-12-24",
-       "note": "recorded move by move"
-      },
-      {
-       "kind": "owner",
-       "at": "2026-12-24",
-       "note": "recorded move by move"
-      },
-      {
-       "kind": "owner",
-       "at": "2026-12-24",
-       "note": "copied mappings from radiomaster-pocket/usb/classic-chromium-windows"
-      }
-     ]
-    },
-    {
-     "input": "radiomaster-pocket/left-y",
-     "channel": 2,
-     "rest": -1,
-     "reads": {
-      "forward": 0.993,
-      "back": -1
-     },
-     "status": "guessed",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-23",
-       "note": "moved it: Axis 3"
-      },
-      {
-       "kind": "owner",
-       "at": "2026-12-24",
-       "note": "recorded move by move"
-      },
-      {
-       "kind": "owner",
-       "at": "2026-12-24",
-       "note": "recorded move by move"
-      },
-      {
-       "kind": "owner",
-       "at": "2026-12-24",
-       "note": "copied mappings from radiomaster-pocket/usb/classic-chromium-windows"
-      }
-     ]
-    },
-    {
-     "input": "radiomaster-pocket/right-x",
-     "channel": 0,
-     "rest": 0,
-     "reads": {
-      "right": 1,
-      "left": -1
-     },
-     "status": "guessed",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-15",
-       "note": "moved it: Axis 1"
-      },
-      {
-       "kind": "owner",
-       "at": "2026-12-24",
-       "note": "recorded move by move"
-      },
-      {
-       "kind": "owner",
-       "at": "2026-12-24",
-       "note": "recorded move by move"
-      },
-      {
-       "kind": "owner",
-       "at": "2026-12-24",
-       "note": "copied mappings from radiomaster-pocket/usb/classic-chromium-windows"
-      }
-     ]
-    },
-    {
-     "input": "radiomaster-pocket/right-y",
-     "channel": 1,
-     "sign": -1,
-     "rest": 0.006,
-     "reads": {
-      "forward": 1,
-      "back": -0.983
-     },
-     "status": "guessed",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-23",
-       "note": "picked by hand: Axis 2"
-      },
-      {
-       "kind": "owner",
-       "at": "2026-12-23",
-       "note": "moved it: Axis 2"
-      },
-      {
-       "kind": "owner",
-       "at": "2026-12-24",
-       "note": "recorded move by move"
-      },
-      {
-       "kind": "owner",
-       "at": "2026-12-24",
-       "note": "recorded move by move"
-      },
-      {
-       "kind": "owner",
-       "at": "2026-12-24",
-       "note": "copied mappings from radiomaster-pocket/usb/classic-chromium-windows"
-      }
-     ]
-    },
-    {
-     "input": "radiomaster-pocket/sa",
-     "channel": 4,
-     "rest": 1,
-     "reads": {
-      "down": -1,
-      "up": 1
-     },
-     "status": "guessed",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-14",
-       "note": "moved it: Axis 5"
-      },
-      {
-       "kind": "owner",
-       "at": "2026-12-24",
-       "note": "recorded move by move"
-      },
-      {
-       "kind": "owner",
-       "at": "2026-12-24",
-       "note": "recorded move by move"
-      },
-      {
-       "kind": "owner",
-       "at": "2026-12-24",
-       "note": "copied mappings from radiomaster-pocket/usb/classic-chromium-windows"
-      }
-     ]
-    },
-    {
-     "input": "radiomaster-pocket/sb",
-     "channel": 6,
-     "rest": -1,
-     "reads": {
-      "middle": 0,
-      "down": 1,
-      "up": -1
-     },
-     "status": "guessed",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-14",
-       "note": "moved it: Axis 7"
-      },
-      {
-       "kind": "owner",
-       "at": "2026-12-24",
-       "note": "recorded move by move"
-      },
-      {
-       "kind": "owner",
-       "at": "2026-12-24",
-       "note": "recorded move by move"
-      },
-      {
-       "kind": "owner",
-       "at": "2026-12-24",
-       "note": "copied mappings from radiomaster-pocket/usb/classic-chromium-windows"
-      }
-     ]
-    },
-    {
-     "input": "radiomaster-pocket/sc",
-     "channel": 7,
-     "rest": -1,
-     "reads": {
-      "middle": 0,
-      "down": 1,
-      "up": -1
-     },
-     "status": "guessed",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-14",
-       "note": "moved it: Axis 8"
-      },
-      {
-       "kind": "owner",
-       "at": "2026-12-24",
-       "note": "recorded move by move"
-      },
-      {
-       "kind": "owner",
-       "at": "2026-12-24",
-       "note": "recorded move by move"
-      },
-      {
-       "kind": "owner",
-       "at": "2026-12-24",
-       "note": "copied mappings from radiomaster-pocket/usb/classic-chromium-windows"
-      }
-     ]
-    },
-    {
-     "input": "radiomaster-pocket/sd",
-     "channel": 5,
-     "rest": -1,
-     "reads": {
-      "down": 1,
-      "up": -1
-     },
-     "status": "guessed",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-14",
-       "note": "moved it: Axis 6"
-      },
-      {
-       "kind": "owner",
-       "at": "2026-12-24",
-       "note": "recorded move by move"
-      },
-      {
-       "kind": "owner",
-       "at": "2026-12-24",
-       "note": "recorded move by move"
-      },
-      {
-       "kind": "owner",
-       "at": "2026-12-24",
-       "note": "copied mappings from radiomaster-pocket/usb/classic-chromium-windows"
-      }
-     ]
-    },
-    {
-     "input": "radiomaster-pocket/se",
-     "channel": 8,
-     "rest": 0,
-     "reads": {
-      "press": 1
-     },
-     "status": "guessed",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-14",
-       "note": "moved it: Button 1"
-      },
-      {
-       "kind": "owner",
-       "at": "2026-12-24",
-       "note": "recorded move by move"
-      },
-      {
-       "kind": "owner",
-       "at": "2026-12-24",
-       "note": "recorded move by move"
-      },
-      {
-       "kind": "owner",
-       "at": "2026-12-24",
-       "note": "copied mappings from radiomaster-pocket/usb/classic-chromium-windows"
-      }
-     ]
-    },
-    {
-     "input": "radiomaster-pocket/s1",
-     "channel": 9,
-     "rest": 0,
-     "status": "guessed",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-24",
-       "note": "moved it: Button 2"
-      },
-      {
-       "kind": "owner",
-       "at": "2026-12-24",
-       "note": "copied mappings from radiomaster-pocket/usb/classic-chromium-windows"
-      }
-     ]
-    }
-   ]
+    "buttons": 24
+   }
   },
   {
    "id": "xbox-one-game-controller-ptj3id/usb/telemetry",
-   "connectionId": "xbox-one-game-controller-ptj3id/usb",
-   "match": {
-    "key": "Xbox One Game Controller (STANDARD GAMEPAD)",
-    "ids": [
-     "Xbox One Game Controller (STANDARD GAMEPAD)",
-     "xinput"
-    ],
-    "standard": true,
-    "axes": 4,
-    "buttons": 17
-   },
    "status": "shipped",
    "sources": [
     {
@@ -4635,511 +3619,16 @@
       "at": "2026-12-23"
      }
     }
-   ]
-  },
-  {
-   "id": "thrustmaster-tflight-hotas-one/usb/chromium-windows-electron",
-   "connectionId": "thrustmaster-tflight-hotas-one/usb",
-   "match": {
-    "key": "044f:b68d",
-    "ids": [
-     "T.Flight Hotas One (Vendor: 044f Product: b68d)"
-    ],
-    "standard": false,
-    "axes": 10,
-    "buttons": 15,
-    "browser": "chromium",
-    "os": "windows",
-    "platform": "electron"
-   },
-   "status": "shipped",
-   "sources": [
-    {
-     "kind": "app",
-     "at": "2026-12-14",
-     "note": "connected: T.Flight Hotas One (Vendor: 044f Product: b68d)"
-    }
    ],
-   "tested": {
-    "by": "owner",
-    "browser": "electron 43",
-    "os": "windows",
-    "platform": "electron",
-    "at": "2026-12-14"
-   },
-   "editedBy": "owner",
-   "updatedAt": 1797310071887,
-   "channels": [
-    {
-     "input": "thrustmaster-tflight-hotas-one/stick-y",
-     "channel": 1,
-     "rest": 0.001,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-14",
-       "note": "moved it: Axis 2"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "electron 43",
-      "os": "windows",
-      "platform": "electron",
-      "at": "2026-12-14"
-     }
-    },
-    {
-     "input": "thrustmaster-tflight-hotas-one/stick-x",
-     "channel": 0,
-     "rest": 0.001,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-14",
-       "note": "moved it: Axis 1"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "electron 43",
-      "os": "windows",
-      "platform": "electron",
-      "at": "2026-12-14"
-     }
-    },
-    {
-     "input": "thrustmaster-tflight-hotas-one/twist",
-     "channel": 5,
-     "rest": 0.004,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-14",
-       "note": "moved it: Axis 6"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "electron 43",
-      "os": "windows",
-      "platform": "electron",
-      "at": "2026-12-14"
-     }
-    },
-    {
-     "input": "thrustmaster-tflight-hotas-one/menu-button",
-     "channel": 21,
-     "rest": 0,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-14",
-       "note": "moved it: Button 12"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "electron 43",
-      "os": "windows",
-      "platform": "electron",
-      "at": "2026-12-14"
-     }
-    },
-    {
-     "input": "thrustmaster-tflight-hotas-one/view-button",
-     "channel": 20,
-     "rest": 0,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-14",
-       "note": "moved it: Button 11"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "electron 43",
-      "os": "windows",
-      "platform": "electron",
-      "at": "2026-12-14"
-     }
-    },
-    {
-     "input": "thrustmaster-tflight-hotas-one/b6",
-     "channel": 15,
-     "rest": 0,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-14",
-       "note": "moved it: Button 6"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "electron 43",
-      "os": "windows",
-      "platform": "electron",
-      "at": "2026-12-14"
-     }
-    },
-    {
-     "input": "thrustmaster-tflight-hotas-one/b5",
-     "channel": 14,
-     "rest": 0,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-14",
-       "note": "moved it: Button 5"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "electron 43",
-      "os": "windows",
-      "platform": "electron",
-      "at": "2026-12-14"
-     }
-    },
-    {
-     "input": "thrustmaster-tflight-hotas-one/b7",
-     "channel": 16,
-     "rest": 0,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-14",
-       "note": "moved it: Button 7"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "electron 43",
-      "os": "windows",
-      "platform": "electron",
-      "at": "2026-12-14"
-     }
-    },
-    {
-     "input": "thrustmaster-tflight-hotas-one/b8",
-     "channel": 17,
-     "rest": 0,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-14",
-       "note": "moved it: Button 8"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "electron 43",
-      "os": "windows",
-      "platform": "electron",
-      "at": "2026-12-14"
-     }
-    },
-    {
-     "input": "thrustmaster-tflight-hotas-one/b3",
-     "channel": 12,
-     "rest": 0,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-14",
-       "note": "moved it: Button 3"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "electron 43",
-      "os": "windows",
-      "platform": "electron",
-      "at": "2026-12-14"
-     }
-    },
-    {
-     "input": "thrustmaster-tflight-hotas-one/b2",
-     "channel": 11,
-     "rest": 0,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-14",
-       "note": "moved it: Button 2"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "electron 43",
-      "os": "windows",
-      "platform": "electron",
-      "at": "2026-12-14"
-     }
-    },
-    {
-     "input": "thrustmaster-tflight-hotas-one/hat",
-     "channel": 9,
-     "hat": "x",
-     "rest": 1.286,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-14",
-       "note": "moved it: Axis 10"
-      },
-      {
-       "kind": "owner",
-       "at": "2026-12-14",
-       "note": "a hat is one channel read two ways: x and y"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "electron 43",
-      "os": "windows",
-      "platform": "electron",
-      "at": "2026-12-14"
-     }
-    },
-    {
-     "input": "thrustmaster-tflight-hotas-one/hat",
-     "channel": 9,
-     "hat": "y",
-     "rest": 1.286,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-14",
-       "note": "moved it: Axis 10"
-      },
-      {
-       "kind": "owner",
-       "at": "2026-12-14",
-       "note": "a hat is one channel read two ways: x and y"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "electron 43",
-      "os": "windows",
-      "platform": "electron",
-      "at": "2026-12-14"
-     }
-    },
-    {
-     "input": "thrustmaster-tflight-hotas-one/b1",
-     "channel": 10,
-     "rest": 0,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-14",
-       "note": "moved it: Button 1"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "electron 43",
-      "os": "windows",
-      "platform": "electron",
-      "at": "2026-12-14"
-     }
-    },
-    {
-     "input": "thrustmaster-tflight-hotas-one/b4",
-     "channel": 13,
-     "rest": 0,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-14",
-       "note": "moved it: Button 4"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "electron 43",
-      "os": "windows",
-      "platform": "electron",
-      "at": "2026-12-14"
-     }
-    },
-    {
-     "input": "thrustmaster-tflight-hotas-one/button-13",
-     "channel": 22,
-     "rest": 0,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-14",
-       "note": "moved it: Button 13"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "electron 43",
-      "os": "windows",
-      "platform": "electron",
-      "at": "2026-12-14"
-     }
-    },
-    {
-     "input": "thrustmaster-tflight-hotas-one/button-next-14",
-     "channel": 23,
-     "rest": 0,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-14",
-       "note": "moved it: Button 14"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "electron 43",
-      "os": "windows",
-      "platform": "electron",
-      "at": "2026-12-14"
-     }
-    },
-    {
-     "input": "thrustmaster-tflight-hotas-one/button-b5-15",
-     "channel": 24,
-     "rest": 0,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-14",
-       "note": "picked from the live channel: Button 15"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "electron 43",
-      "os": "windows",
-      "platform": "electron",
-      "at": "2026-12-14"
-     }
-    },
-    {
-     "input": "thrustmaster-tflight-hotas-one/b10",
-     "channel": 19,
-     "rest": 0,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-14",
-       "note": "picked from the live channel: Button 10"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "electron 43",
-      "os": "windows",
-      "platform": "electron",
-      "at": "2026-12-14"
-     }
-    },
-    {
-     "input": "thrustmaster-tflight-hotas-one/b9",
-     "channel": 18,
-     "rest": 0,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-14",
-       "note": "picked from the live channel: Button 9"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "electron 43",
-      "os": "windows",
-      "platform": "electron",
-      "at": "2026-12-14"
-     }
-    },
-    {
-     "input": "thrustmaster-tflight-hotas-one/throttle",
-     "channel": 2,
-     "sign": -1,
-     "rest": -0.506,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-14",
-       "note": "picked from the live channel: Axis 3"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "electron 43",
-      "os": "windows",
-      "platform": "electron",
-      "at": "2026-12-14"
-     }
-    },
-    {
-     "input": "thrustmaster-tflight-hotas-one/rocker",
-     "channel": 7,
-     "rest": 0.004,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-14",
-       "note": "moved it: Axis 8"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "electron 43",
-      "os": "windows",
-      "platform": "electron",
-      "at": "2026-12-14"
-     }
-    }
-   ]
+   "layoutId": "xbox-one-game-controller-ptj3id/usb",
+   "when": {
+    "standard": true,
+    "axes": 4,
+    "buttons": 17
+   }
   },
   {
    "id": "thrustmaster-tflight-hotas-one/usb/chromium-windows-web",
-   "connectionId": "thrustmaster-tflight-hotas-one/usb",
-   "match": {
-    "key": "044f:b68d",
-    "ids": [
-     "T.Flight Hotas One (Vendor: 044f Product: b68d)"
-    ],
-    "standard": false,
-    "axes": 10,
-    "buttons": 15,
-    "browser": "chromium",
-    "os": "windows",
-    "platform": "web"
-   },
    "status": "shipped",
    "sources": [
     {
@@ -5597,505 +4086,13 @@
       "at": "2026-12-15"
      }
     }
-   ]
-  },
-  {
-   "id": "thrustmaster-tflight-hotas-one/usb/gecko-windows-web",
-   "connectionId": "thrustmaster-tflight-hotas-one/usb",
-   "match": {
-    "key": "044f:b68d",
-    "ids": [
-     "044f-b68d-T.Flight Hotas One"
-    ],
+   ],
+   "layoutId": "thrustmaster-tflight-hotas-one/usb",
+   "when": {
     "standard": false,
     "axes": 10,
-    "buttons": 15,
-    "browser": "gecko",
-    "os": "windows",
-    "platform": "web"
-   },
-   "status": "shipped",
-   "sources": [
-    {
-     "kind": "app",
-     "at": "2026-12-14",
-     "note": "connected: 044f-b68d-T.Flight Hotas One"
-    },
-    {
-     "kind": "owner",
-     "at": "2026-12-15",
-     "note": "copied mappings from t-flight-hotas-one-g0gux2/usb/chromium-windows-web"
-    }
-   ],
-   "tested": {
-    "by": "owner",
-    "browser": "firefox 162",
-    "os": "windows",
-    "platform": "web",
-    "at": "2026-12-15"
-   },
-   "editedBy": "owner",
-   "updatedAt": 1797310071918,
-   "channels": [
-    {
-     "input": "thrustmaster-tflight-hotas-one/stick-x",
-     "channel": 0,
-     "rest": 0.001,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-15",
-       "note": "moved it: Axis 1"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "firefox 162",
-      "os": "windows",
-      "platform": "web",
-      "at": "2026-12-15"
-     }
-    },
-    {
-     "input": "thrustmaster-tflight-hotas-one/stick-y",
-     "channel": 1,
-     "rest": 0.001,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-15",
-       "note": "moved it: Axis 2"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "firefox 162",
-      "os": "windows",
-      "platform": "web",
-      "at": "2026-12-15"
-     }
-    },
-    {
-     "input": "thrustmaster-tflight-hotas-one/twist",
-     "channel": 5,
-     "rest": 0.004,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-15",
-       "note": "moved it: Axis 6"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "firefox 162",
-      "os": "windows",
-      "platform": "web",
-      "at": "2026-12-15"
-     }
-    },
-    {
-     "input": "thrustmaster-tflight-hotas-one/throttle",
-     "channel": 2,
-     "sign": -1,
-     "rest": 0.004,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-15",
-       "note": "moved it: Axis 3"
-      },
-      {
-       "kind": "owner",
-       "at": "2026-12-14",
-       "note": "inverted like the Electron layout: forward reads -1 on Windows"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "firefox 162",
-      "os": "windows",
-      "platform": "web",
-      "at": "2026-12-15"
-     }
-    },
-    {
-     "input": "thrustmaster-tflight-hotas-one/rocker",
-     "channel": 7,
-     "rest": 0.004,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-15",
-       "note": "moved it: Axis 8"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "firefox 162",
-      "os": "windows",
-      "platform": "web",
-      "at": "2026-12-15"
-     }
-    },
-    {
-     "input": "thrustmaster-tflight-hotas-one/hat",
-     "channel": 9,
-     "hat": "x",
-     "rest": 1.286,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-15",
-       "note": "moved it: Axis 10"
-      },
-      {
-       "kind": "owner",
-       "at": "2026-12-14",
-       "note": "a hat is one channel read two ways: x and y"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "firefox 162",
-      "os": "windows",
-      "platform": "web",
-      "at": "2026-12-15"
-     }
-    },
-    {
-     "input": "thrustmaster-tflight-hotas-one/hat",
-     "channel": 9,
-     "hat": "y",
-     "rest": 1.286,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-15",
-       "note": "moved it: Axis 10"
-      },
-      {
-       "kind": "owner",
-       "at": "2026-12-14",
-       "note": "a hat is one channel read two ways: x and y"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "firefox 162",
-      "os": "windows",
-      "platform": "web",
-      "at": "2026-12-15"
-     }
-    },
-    {
-     "input": "thrustmaster-tflight-hotas-one/b1",
-     "channel": 10,
-     "rest": 0,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-15",
-       "note": "moved it: Button 1"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "firefox 162",
-      "os": "windows",
-      "platform": "web",
-      "at": "2026-12-15"
-     }
-    },
-    {
-     "input": "thrustmaster-tflight-hotas-one/b2",
-     "channel": 11,
-     "rest": 0,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-15",
-       "note": "moved it: Button 2"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "firefox 162",
-      "os": "windows",
-      "platform": "web",
-      "at": "2026-12-15"
-     }
-    },
-    {
-     "input": "thrustmaster-tflight-hotas-one/b3",
-     "channel": 12,
-     "rest": 0,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-15",
-       "note": "moved it: Button 3"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "firefox 162",
-      "os": "windows",
-      "platform": "web",
-      "at": "2026-12-15"
-     }
-    },
-    {
-     "input": "thrustmaster-tflight-hotas-one/b4",
-     "channel": 13,
-     "rest": 0,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-15",
-       "note": "moved it: Button 4"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "firefox 162",
-      "os": "windows",
-      "platform": "web",
-      "at": "2026-12-15"
-     }
-    },
-    {
-     "input": "thrustmaster-tflight-hotas-one/b5",
-     "channel": 14,
-     "rest": 0,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-15",
-       "note": "moved it: Button 5"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "firefox 162",
-      "os": "windows",
-      "platform": "web",
-      "at": "2026-12-15"
-     }
-    },
-    {
-     "input": "thrustmaster-tflight-hotas-one/b6",
-     "channel": 15,
-     "rest": 0,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-15",
-       "note": "moved it: Button 6"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "firefox 162",
-      "os": "windows",
-      "platform": "web",
-      "at": "2026-12-15"
-     }
-    },
-    {
-     "input": "thrustmaster-tflight-hotas-one/b7",
-     "channel": 16,
-     "rest": 0,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-15",
-       "note": "moved it: Button 7"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "firefox 162",
-      "os": "windows",
-      "platform": "web",
-      "at": "2026-12-15"
-     }
-    },
-    {
-     "input": "thrustmaster-tflight-hotas-one/b8",
-     "channel": 17,
-     "rest": 0,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-15",
-       "note": "moved it: Button 8"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "firefox 162",
-      "os": "windows",
-      "platform": "web",
-      "at": "2026-12-15"
-     }
-    },
-    {
-     "input": "thrustmaster-tflight-hotas-one/view-button",
-     "channel": 20,
-     "rest": 0,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-15",
-       "note": "moved it: Button 11"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "firefox 162",
-      "os": "windows",
-      "platform": "web",
-      "at": "2026-12-15"
-     }
-    },
-    {
-     "input": "thrustmaster-tflight-hotas-one/menu-button",
-     "channel": 21,
-     "rest": 0,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-15",
-       "note": "moved it: Button 12"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "firefox 162",
-      "os": "windows",
-      "platform": "web",
-      "at": "2026-12-15"
-     }
-    },
-    {
-     "input": "thrustmaster-tflight-hotas-one/button-13",
-     "channel": 22,
-     "rest": 0,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-15",
-       "note": "moved it: Button 13"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "firefox 162",
-      "os": "windows",
-      "platform": "web",
-      "at": "2026-12-15"
-     }
-    },
-    {
-     "input": "thrustmaster-tflight-hotas-one/button-next-14",
-     "channel": 23,
-     "rest": 0,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-15",
-       "note": "moved it: Button 14"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "firefox 162",
-      "os": "windows",
-      "platform": "web",
-      "at": "2026-12-15"
-     }
-    },
-    {
-     "input": "thrustmaster-tflight-hotas-one/button-b5-15",
-     "channel": 24,
-     "rest": 0,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-15",
-       "note": "moved it: Button 15"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "firefox 162",
-      "os": "windows",
-      "platform": "web",
-      "at": "2026-12-15"
-     }
-    },
-    {
-     "input": "thrustmaster-tflight-hotas-one/b10",
-     "channel": 19,
-     "rest": 0,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-15",
-       "note": "moved it: Button 10"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "firefox 162",
-      "os": "windows",
-      "platform": "web",
-      "at": "2026-12-15"
-     }
-    },
-    {
-     "input": "thrustmaster-tflight-hotas-one/b9",
-     "channel": 18,
-     "rest": 0,
-     "status": "tested",
-     "sources": [
-      {
-       "kind": "owner",
-       "at": "2026-12-15",
-       "note": "moved it: Button 9"
-      }
-     ],
-     "tested": {
-      "by": "owner",
-      "browser": "firefox 162",
-      "os": "windows",
-      "platform": "web",
-      "at": "2026-12-15"
-     }
-    }
-   ]
+    "buttons": 15
+   }
   }
  ],
  "issues": []

@@ -128,7 +128,7 @@ export class Recorder {
   }
 }
 
-/** What a recording says of an input's channel, over what the layout had (a hat has a fact for each way). */
+/** What a recording says of an input's channel, over what its mapping had (a hat has a fact for each way). */
 export function recordedFacts(input: KnownInput, r: Recorded, had: readonly ChannelFact[], tested: Tested, source: Source): ChannelFact[] {
   const up = positiveMove(input);
   const other = movesOf(input).find((m) => m !== up);
@@ -149,19 +149,20 @@ export function recordedFacts(input: KnownInput, r: Recorded, had: readonly Chan
   return input.kind === 'hat' ? [fact('x'), fact('y')] : [fact()];
 }
 
-/** same: as the layout had it; turned: the other way round; moved: on another channel; new: it had none. */
+/** same: as the mapping had it; turned: the other way round; moved: on another channel; new: it had none. */
 export type RecordChange = 'same' | 'turned' | 'moved' | 'new';
 export interface RecordResult { input: KnownInput; change: RecordChange; was: ChannelFact | null; now: ChannelFact }
 
-/** The layout's channels with what was recorded, and what that changes; the inputs skipped stay. */
-export function applyRecording(channels: readonly ChannelFact[], recorder: Pick<Recorder, 'inputs' | 'done'>, tested: Tested, source: Source) {
+/** The mapping's own channels with what was recorded, and what that changes; the inputs skipped stay.
+ *  had: what it read until now, with what it takes from the mapping for any browser. */
+export function applyRecording(channels: readonly ChannelFact[], recorder: Pick<Recorder, 'inputs' | 'done'>, tested: Tested, source: Source, had = channels) {
   let out: ChannelFact[] = [...channels];
   const results: RecordResult[] = [];
   for (const input of recorder.inputs) {
     const r = recorder.done.get(input.id);
     if (!r) continue;
-    const facts = recordedFacts(input, r, channels, tested, source);
-    const was = channels.find((c) => c.input === input.id) ?? null;
+    const facts = recordedFacts(input, r, had, tested, source);
+    const was = had.find((c) => c.input === input.id) ?? null;
     out = out.filter((c) => c.input !== input.id);
     for (const f of facts) out = mapChannel(out, f).channels;
     const now = facts[0];

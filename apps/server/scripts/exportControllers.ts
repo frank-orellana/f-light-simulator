@@ -1,5 +1,5 @@
-// pnpm controllers:export: writes the layouts the owner shipped on the controller manager,
-// with their models, inputs, connections and shipped issues, into the game's built-in data
+// pnpm controllers:export: writes the mappings the owner shipped on the controller manager,
+// with their models, inputs, layouts and shipped issues, into the game's built-in data
 // (packages/core/src/data/controllers/shipped.json), so the game knows them offline
 // (docs/CONTROLLER_DB.md, "Shipping"). Reads the running local server (pnpm dev), the one the
 // manager writes to; another with CONTROLLERS_FROM=<base URL>.
@@ -26,4 +26,4 @@ if (!checked.ok) {
 }
 const db = checked.value;
 writeFileSync(out, `${JSON.stringify(db, null, 1)}\n`);
-console.log(`Wrote ${db.layouts.length} layouts of ${db.models.length} controllers and ${db.issues.length} issues to packages/core/src/data/controllers/shipped.json.`);
+console.log(`Wrote ${db.mappings.length} mappings of ${db.models.length} controllers and ${db.issues.length} issues to packages/core/src/data/controllers/shipped.json.`);

@@ -137,7 +137,7 @@ export const en = {
     controlsNote: 'Airplanes only: the throttle lever, the rudder pedals, and the yoke or stick as you move them.',
     radioScreenNote: 'Ground view only: the screen of the radio in your hands, with an airplane’s telemetry along its bottom as EdgeTX shows it.',
     raceNote: 'In races only: the clock, lap, gate and lap times.',
-    homeArrowNote: 'Points to the start from the edge of the screen when it is out of sight. Not in the ground view.',
+    homeArrowNote: 'In free flight a pillar of light stands at the start, and an arrow at the edge of the screen points to it when it is out of sight. Not in the ground view.',
     bySwitch: (mode: string) => `${mode} (switch)`,
     switchCall: (mode: string) => `Flight mode switch: ${mode}`,
     fields: {
@@ -624,6 +624,14 @@ export const en = {
     heliPiston: { name: 'Piston Trainer', description: 'Full-size two-seat piston trainer helicopter. Little power to spare: watch the rotor rpm.' },
     whoop: { name: 'Whoop 75', description: 'Tiny 1S brushless whoop in ducts, flown through its camera. Bounces off things.' },
     racer: { name: 'Racer 5', description: 'Five-inch 4S racing quad: eleven times its weight in thrust. Flown through its camera.' },
+  },
+  // In flight: what each control does (ControlsCard.vue).
+  controlsCard: {
+    open: 'What each control does',
+    controller: 'Controller',
+    stick: { left: (way: string) => `Left stick ${way}`, right: (way: string) => `Right stick ${way}` },
+    tryIt: 'Move or press something to see it light up.',
+    change: 'Change controls',
   },
   padStatus: {
     none: 'No controller connected',

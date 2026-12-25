@@ -1,12 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { validateDb, type ControllerDb, type KnownInput, type KnownLayout } from '../src/controllers/db.ts';
+import { validateDb, type ControllerDb, type KnownInput, type BrowserMapping } from '../src/controllers/db.ts';
 import { mapChannel, putRecord, removeRecord, seedImport, withModelsOf } from '../src/controllers/edit.ts';
 import { ACTION_MODE } from '../src/controllers/db.ts';
-import { bestLayout, mappingFromLayout } from '../src/controllers/match.ts';
+import { bestLayout, controlsFromMapping } from '../src/controllers/match.ts';
 import { centredHere, readControls, type InputName } from '../src/input.ts';
 import { gamepadParts, partsByChannel } from '../src/controllers/gamepadParts.ts';
-import { canJoinLayouts, inputsToCopy, isSharedModel, joinLayouts, layoutDifferences, likelyDuplicates, matchInputs, mergeModels } from '../src/controllers/merge.ts';
+import { inputsToCopy, isSharedModel, likelyDuplicates, matchInputs, mergeModels } from '../src/controllers/merge.ts';
+import { layoutProblems } from '../src/controllers/layouts.ts';
 import { SEED_DB } from '../src/controllers/seed.ts';
 
 const INTO = 'thrustmaster-tflight-hotas-one';
@@ -19,9 +20,9 @@ const input = (id: string, label: string, more: Partial<KnownInput> = {}): Known
 test('the parts of a connected gamepad: by the standard layout, else by its own in the database', () => {
   assert.deepEqual([0, 3, 4, 7, 20].map((c) => partsByChannel({ standard: true, axes: 4 }).get(c)), ['left-x', 'right-y', 'a', 'y', 'guide']);
   assert.equal(partsByChannel({ standard: false, axes: 4 }).size, 0, 'nothing known, nothing guessed');
-  const layout = SEED_DB.layouts.find((l) => l.connectionId.startsWith('xinput-gamepad/'))!;
+  const layout = SEED_DB.mappings.find((l) => l.layoutId.startsWith('xinput-gamepad/'))!;
   const moved = { ...layout, channels: layout.channels.map((c) => ({ ...c, channel: c.channel + 2 })) };
-  const parts = partsByChannel({ standard: false, axes: 6 }, { db: SEED_DB, modelId: 'xinput-gamepad', layout: moved });
+  const parts = partsByChannel({ standard: false, axes: 6 }, { db: SEED_DB, modelId: 'xinput-gamepad', mapping: moved });
   assert.equal(parts.get(2), 'left-x');
   assert.equal(parts.get(0), undefined);
 });
@@ -32,12 +33,12 @@ function withDuplicate(): ControllerDb {
   db.models.push({ id: FROM, name: 'My Hotas', type: 'flightstick', ...owner });
   db.inputs.push(input('b2', 'Button F2 (2)', { short: 'F2' }), input('button-b3-9', 'Button B3 (9)'), input('button-13', 'Button Prev (13)'),
     input('stick-x', 'Stick', { kind: 'stick', short: 'Stick' }));
-  db.connections.push({ id: `${FROM}/usb`, modelId: FROM, kind: 'usb', ...owner });
-  const layout: KnownLayout = {
-    id: `${FROM}/usb/here`, connectionId: `${FROM}/usb`, match: { key: '044f:b68d', ids: ['044f-b68d-T.Flight Hotas One'], axes: 10, buttons: 15 }, ...owner,
+  db.layouts.push({ id: `${FROM}/usb`, modelId: FROM, kind: 'usb', names: ['044f:b68d', '044f-b68d-T.Flight Hotas One'], ...owner });
+  const layout: BrowserMapping = {
+    id: `${FROM}/usb/here`, layoutId: `${FROM}/usb`, when: { axes: 10, buttons: 15 }, ...owner,
     channels: [{ input: `${FROM}/button-b3-9`, channel: 18, status: 'guessed', sources: src }, { input: `${FROM}/button-13`, channel: 22, sign: -1, status: 'guessed', sources: src }],
   };
-  db.layouts.push(layout);
+  db.mappings.push(layout);
   db.issues.push({ id: 'x', title: 'x', modelIds: [FROM, INTO], state: 'open', ...owner });
   return db;
 }
@@ -49,7 +50,7 @@ test('merging: inputs are matched by id, label and button number', () => {
   assert.equal(m[`${FROM}/button-13`], null);
 });
 
-test('merging: layouts, ids, new inputs and issues move over, valid at every step, and nothing is left behind', () => {
+test('merging: mappings, names, new inputs and issues move over, valid at every step, and nothing is left behind', () => {
   let db = withDuplicate();
   assert.deepEqual(likelyDuplicates(db, FROM), [INTO]);
   for (const e of mergeModels(db, FROM, INTO, matchInputs(db, FROM, INTO))) {
@@ -61,11 +62,12 @@ test('merging: layouts, ids, new inputs and issues move over, valid at every ste
   assert.ok(validateDb(db).ok);
   assert.equal(JSON.stringify(db).includes(`"${FROM}`), false);
 
-  const layout = db.layouts.find((l) => l.id === `${INTO}/usb/here`)!;
-  assert.deepEqual(layout.match.ids, ['044f-b68d-T.Flight Hotas One']);
+  const layout = db.mappings.find((l) => l.id === `${INTO}/usb/pc`)!; // it had one for any browser, empty
+  assert.deepEqual(layout.when, { axes: 10, buttons: 15 });
+  assert.ok(db.layouts.find((l) => l.id === `${INTO}/usb`)!.names.includes('044f-b68d-T.Flight Hotas One'));
   assert.deepEqual(layout.channels.map((c) => [c.input, c.channel, c.sign]), [[`${INTO}/b9`, 18, undefined], [`${INTO}/button-13`, 22, -1]]);
   assert.deepEqual(db.issues.find((i) => i.id === 'x')!.modelIds, [INTO]);
-  assert.equal(db.connections.filter((c) => c.modelId === INTO).length, 1, 'the same kind of connection is shared');
+  assert.equal(db.layouts.filter((c) => c.modelId === INTO).length, 1, 'the layout of the same kind is shared');
 
   const b2 = db.inputs.find((i) => i.id === `${INTO}/b2`)!;
   assert.equal(b2.label, 'Button F2 (2)', 'what the owner wrote wins over a guess of the seed');
@@ -75,17 +77,36 @@ test('merging: layouts, ids, new inputs and issues move over, valid at every ste
   assert.equal(x.short, 'Stick', 'filled in from the other');
 });
 
-test('merging: two controls cannot become one input, and a layout replaces only an empty one for its system', () => {
+test('merging: two controls cannot become one input', () => {
   const db = withDuplicate();
   const both = { ...matchInputs(db, FROM, INTO), [`${FROM}/button-13`]: `${INTO}/b9` };
-  const l = mergeModels(db, FROM, INTO, both).find((e) => e.kind === 'layout')!.value as KnownLayout;
-  assert.equal(new Set(l.channels.map((c) => c.input)).size, 2);
+  const m = mergeModels(db, FROM, INTO, both).find((e) => e.kind === 'mapping')!.value as BrowserMapping;
+  assert.equal(new Set(m.channels.map((c) => c.input)).size, 2);
+});
 
-  const twin = { ...db.layouts.at(-1)!, id: `${INTO}/usb/here`, connectionId: `${INTO}/usb` };
-  const full: KnownLayout = { ...twin, channels: [{ input: `${INTO}/b1`, channel: 10, status: 'guessed', sources: src }] };
-  const idWith = (t: KnownLayout) => mergeModels({ ...db, layouts: [...db.layouts, t] }, FROM, INTO, both).find((e) => e.kind === 'layout')!.value.id;
-  assert.equal(idWith({ ...twin, channels: [] }), `${INTO}/usb/here`);
-  assert.equal(idWith(full), `${INTO}/usb/here-2`);
+test('merging: two mappings for the same browsers become one when they agree, else the layout stays apart', () => {
+  const merged = (channels: [string, number][], when = { axes: 10, buttons: 15 }) => {
+    let db = withDuplicate();
+    const theirs = db.mappings.find((m) => m.id === `${INTO}/usb/pc`)!;
+    theirs.when = when;
+    theirs.channels = channels.map(([id, channel]) => ({ input: `${INTO}/${id}`, channel, status: 'tested', tested: { by: 'me', browser: 'edge 160', os: 'windows', platform: 'web', at: '2026-12-24' }, sources: src }));
+    for (const e of mergeModels(db, FROM, INTO, matchInputs(db, FROM, INTO))) { const r = putRecord(db, e); assert.ok(r.ok); db = r.value; }
+    db = removeRecord(db, 'model', FROM).db;
+    assert.ok(validateDb(db).ok);
+    assert.deepEqual(layoutProblems(db), []);
+    return db.mappings.filter((m) => m.layoutId.startsWith(`${INTO}/`)).map((m) => [m.layoutId, m.channels.map((c) => c.channel)]);
+  };
+  assert.deepEqual(merged([['b1', 10], ['b9', 18]]), [[`${INTO}/usb`, [10, 18, 22]]], 'one, with what only the other had');
+  assert.deepEqual(merged([['b9', 17]]), [[`${INTO}/usb`, [17]], [`${INTO}/usb-2`, [18, 22]]], 'B9 elsewhere: both kept');
+  assert.deepEqual(merged([['b9', 18]], { axes: 8, buttons: 15 }), [[`${INTO}/usb`, [18]], [`${INTO}/usb-2`, [18, 22]]], 'other counts: channels mean other things');
+});
+
+test('merging: a browser mapping moves whole, as it may get another default', () => {
+  const db = withDuplicate();
+  const any = db.mappings.at(-1)!;
+  db.mappings.push({ ...any, id: `${FROM}/usb/firefox`, when: { ...any.when, browser: 'gecko' }, channels: [{ ...any.channels[0]!, channel: 17 }] });
+  const out = mergeModels(db, FROM, INTO, matchInputs(db, FROM, INTO)).filter((e) => e.kind === 'mapping').map((e) => e.value as BrowserMapping);
+  assert.deepEqual(out.map((m) => [m.when.browser, m.channels.map((c) => c.channel)]), [[undefined, [18, 22]], ['gecko', [17, 22]]]);
 });
 
 test('two inputs can each have one way of a hat; the same way has one input', () => {
@@ -97,7 +118,7 @@ test('two inputs can each have one way of a hat; the same way has one input', ()
 
 test('an id many controllers share never makes two entries duplicates', () => {
   const db = withDuplicate();
-  db.layouts.find((l) => l.id === `${FROM}/usb/here`)!.match = { key: 'xinput', ids: ['xinput'] };
+  db.layouts.find((l) => l.id === `${FROM}/usb`)!.names = ['xinput'];
   assert.deepEqual(likelyDuplicates(db, FROM), []);
   assert.deepEqual(likelyDuplicates(db, 'xinput-gamepad'), []);
   assert.equal(isSharedModel(db, 'xinput-gamepad'), true);
@@ -111,8 +132,8 @@ function withXbox(): ControllerDb {
   db.models.push({ id: XBOX, name: 'Xbox One Game Controller', type: 'gamepad', ...owner });
   const named: [string, string, number][] = [['axis-1', 'Axis 1', 0], ['axis-2', 'Axis 2', 1], ['button-a', 'Button A', 4], ['button-6', 'Button 6', 9], ['button-7', 'Left Trigger', 10], ['button-13', 'D-PAD UP', 16]];
   for (const [id, label] of named) db.inputs.push({ ...input(id, label), id: `${XBOX}/${id}`, modelId: XBOX, actions: [{ name: 'view', status: 'guessed', sources: src }] });
-  db.connections.push({ id: `${XBOX}/usb`, modelId: XBOX, kind: 'usb', ...owner });
-  db.layouts.push({ id: `${XBOX}/usb/here`, connectionId: `${XBOX}/usb`, match: { key: 'Xbox One Game Controller', standard: true, axes: 4, buttons: 17 }, ...owner,
+  db.layouts.push({ id: `${XBOX}/usb`, modelId: XBOX, kind: 'usb', names: ['Xbox One Game Controller'], ...owner });
+  db.mappings.push({ id: `${XBOX}/usb/here`, layoutId: `${XBOX}/usb`, when: { standard: true, axes: 4, buttons: 17 }, ...owner,
     channels: named.map(([id,, channel]) => ({ input: `${XBOX}/${id}`, channel, status: 'guessed' as const, sources: src })) });
   return db;
 }
@@ -153,7 +174,8 @@ test('the shared Xbox-style entry merges into a product, its doubled inputs as o
   assert.deepEqual([parts.length, new Set(parts).size], [20, 20]);
   const lb = db.inputs.find((i) => i.id === `${XBOX}/button-6`)!;
   assert.deepEqual([lb.label, lb.actions.map((a) => a.name)], ['Button 6', ['view']], 'what the owner chose stays over what was looked up');
-  const layout = db.layouts.find((l) => l.match.key === 'xinput')!;
+  const layout = db.mappings.find((l) => l.layoutId === `${XBOX}/usb` && l.when.browser === 'gecko')!;
+  assert.deepEqual(db.layouts.find((l) => l.id === layout.layoutId)!.names, ['Xbox One Game Controller', 'xinput']);
   assert.equal(layout.channels.length, 20);
   assert.equal(layout.channels.find((c) => c.channel === 9)!.input, `${XBOX}/button-6`);
   const again = seedImport(db, SEED_DB).db;
@@ -168,8 +190,8 @@ function padWith(actions: Record<string, [InputName, (1 | -1)?][]>) {
     if (i.modelId === XINPUT) i.actions = (actions[i.id.slice(XINPUT.length + 1)] ?? []).map(([name, way]) => ({ name, ...(way && { way }), status: 'guessed', sources: src }));
   }
   assert.ok(validateDb(db).ok);
-  const layout = db.layouts.find((l) => l.connectionId.startsWith(`${XINPUT}/`))!;
-  const mapping = mappingFromLayout(db, layout, ACTION_MODE);
+  const layout = db.mappings.find((l) => l.layoutId.startsWith(`${XINPUT}/`))!;
+  const mapping = controlsFromMapping(db, layout, ACTION_MODE);
   const held = (id: string) => {
     const raw = Array<number>(21).fill(0);
     raw[layout.channels.find((c) => c.input === `${XINPUT}/${id}`)!.channel] = 1;
@@ -207,60 +229,49 @@ test('flaps on two buttons go down on the one that says so, whichever comes firs
   assert.equal(readControls(raw, mapping, steps).aux!.flaps, 0);
 });
 
-test('merging can fill the other layouts from one of them, only where they have nothing', () => {
+test('merging can fill the other mappings from one of them, only where they have nothing', () => {
   let db = withXbox();
-  const source = db.layouts.find((l) => l.connectionId.startsWith(`${XINPUT}/`))!;
-  const kept = db.layouts.find((l) => l.connectionId.startsWith(`${XBOX}/`))!;
+  const source = db.mappings.find((l) => l.layoutId.startsWith(`${XINPUT}/`))!;
+  const kept = db.mappings.find((l) => l.layoutId.startsWith(`${XBOX}/`))!;
   const before = kept.channels;
-  for (const e of mergeModels(db, XINPUT, XBOX, matchInputs(db, XINPUT, XBOX), { layout: source.id, note: src[0] })) {
+  for (const e of mergeModels(db, XINPUT, XBOX, matchInputs(db, XINPUT, XBOX), { mapping: source.id, note: src[0] })) {
     const r = putRecord(db, e);
     assert.ok(r.ok, r.ok ? '' : r.error);
     db = r.value;
   }
-  const now = db.layouts.find((l) => l.id === kept.id)!;
+  const now = db.mappings.find((l) => l.id === kept.id)!;
   assert.deepEqual(now.channels.slice(0, before.length), before, 'its own mappings stay');
   assert.equal(now.channels.length, 20);
   assert.ok(now.channels.slice(before.length).every((c) => c.status === 'guessed' && c.input.startsWith(`${XBOX}/`)));
 });
 
-test('joining two layouts: one for the names and browsers of both, in the game too', () => {
+test('one controller under another name in Firefox: one layout with both names, in the game too', () => {
   const db: ControllerDb = JSON.parse(JSON.stringify(SEED_DB));
-  const shared = db.layouts.find((l) => l.match.key === 'xinput')!;
-  const chrome: KnownLayout = {
-    ...shared, id: 'mine/usb/any', connectionId: 'mine/usb', status: 'shipped',
-    match: { key: 'Xbox One Game Controller (STANDARD GAMEPAD)', standard: true, axes: 4, buttons: 17 },
-    channels: shared.channels.slice(1).map((c) => (c.channel === 1 ? { ...c, sign: undefined } : c)),
-  };
-  const firefox = { ...shared, connectionId: 'mine/usb' };
-  assert.ok(canJoinLayouts(chrome, firefox));
-  assert.ok(!canJoinLayouts(chrome, { ...firefox, match: { ...firefox.match, axes: 6 } }), 'other counts: other channels');
-  assert.deepEqual(layoutDifferences(chrome, firefox), [shared.channels.find((c) => c.channel === 1)!.input], 'the throttle turned round');
-  const joined = joinLayouts(chrome, firefox, src[0]);
-  assert.deepEqual(joined.match.ids, ['xinput']);
-  assert.equal(joined.match.browser, undefined);
-  assert.equal(joined.channels.length, shared.channels.length, 'its gap filled');
+  const shared = db.mappings.find((m) => m.layoutId === 'xinput-gamepad/usb')!;
+  const NAME = 'Xbox One Game Controller (STANDARD GAMEPAD)';
+  const mine = (id: string) => id.replace(XINPUT, 'mine');
   // Over the built-in entry for Firefox, which it now stands for.
-  const from = db.connections.find((c) => c.id === shared.connectionId)!.modelId;
   const local: ControllerDb = {
-    models: [{ ...db.models.find((m) => m.id === from)!, id: 'mine' }], inputs: db.inputs.filter((i) => i.modelId === from).map((i) => ({ ...i, id: i.id.replace(from, 'mine'), modelId: 'mine' })),
-    connections: [{ id: 'mine/usb', modelId: 'mine', kind: 'usb', ...owner }], issues: [],
-    layouts: [{ ...joined, channels: joined.channels.map((c) => ({ ...c, input: c.input.replace(from, 'mine') })) }],
+    models: [{ ...db.models.find((m) => m.id === XINPUT)!, id: 'mine' }], issues: [],
+    inputs: db.inputs.filter((i) => i.modelId === XINPUT).map((i) => ({ ...i, id: mine(i.id), modelId: 'mine' })),
+    layouts: [{ id: 'mine/usb', modelId: 'mine', kind: 'usb', names: [NAME, 'xinput'], ...owner }],
+    mappings: [{ ...shared, id: 'mine/usb/any', layoutId: 'mine/usb', status: 'shipped', when: { standard: true, axes: 4, buttons: 17 }, channels: shared.channels.map((c) => ({ ...c, input: mine(c.input) })) }],
   };
   const both = withModelsOf(local, db);
   assert.ok(validateDb(both).ok);
-  for (const [id, browser, engine] of [['xinput', 'firefox', 'gecko'], ['Xbox One Game Controller (STANDARD GAMEPAD)', 'chrome', 'chromium']]) {
+  for (const [id, browser, engine] of [['xinput', 'firefox', 'gecko'], [NAME, 'chrome', 'chromium']]) {
     const best = bestLayout(both, { key: id, id, standard: true, axes: 4, buttons: 17 }, { browser, engine, version: 160, os: 'windows', platform: 'web' }, true);
     assert.equal(best?.model.id, 'mine');
-    assert.equal(best?.quality, 'exact', 'any browser is this one too: no layout to add for it');
+    assert.equal(best?.quality, 'exact', 'any browser is this one too: no mapping to add for it');
   }
-  assert.equal(seedImport(local, db).db.models.some((m) => m.id === from), false, 'the looked-up data does not bring the other back');
+  assert.equal(seedImport(local, db).db.models.some((m) => m.id === XINPUT), false, 'the looked-up data does not bring the other back');
 });
 
 test('one worn stick\'s rest is not everyone\'s centre; each player centres their own', () => {
   const db: ControllerDb = JSON.parse(JSON.stringify(SEED_DB));
-  const l = db.layouts.find((x) => x.match.key === 'xinput')!;
+  const l = db.mappings.find((x) => x.layoutId === 'xinput-gamepad/usb')!;
   l.channels = l.channels.map((c) => (c.channel === 0 ? { ...c, rest: 0.443 } : c));
-  const m = mappingFromLayout(db, l, ACTION_MODE);
+  const m = controlsFromMapping(db, l, ACTION_MODE);
   const at = (x: number) => [x, 0, 0, 0, ...Array<number>(17).fill(0)];
   assert.equal(readControls(at(0), m).yaw, 0, 'a healthy stick flies straight');
   const mine = centredHere(at(0.443), m);
@@ -271,13 +282,13 @@ test('one worn stick\'s rest is not everyone\'s centre; each player centres thei
 
 test('rescue on a button works while held; the gear a press', () => {
   const db: ControllerDb = JSON.parse(JSON.stringify(SEED_DB));
-  const l = db.layouts.find((x) => x.match.key === 'xinput')!;
+  const l = db.mappings.find((x) => x.layoutId === 'xinput-gamepad/usb')!;
   const on = (channel: number, name: InputName) => {
     db.inputs.find((i) => i.id === l.channels.find((c) => c.channel === channel)!.input)!.actions = [{ name, status: 'guessed', sources: src }];
   };
   for (const i of db.inputs) i.actions = [];
   on(5, 'rescue'); on(6, 'gear');
-  const m = mappingFromLayout(db, l, ACTION_MODE);
+  const m = controlsFromMapping(db, l, ACTION_MODE);
   assert.equal(m.rescue?.step, undefined);
   assert.equal(m.gear?.step, true);
 });

@@ -21,6 +21,15 @@ export function auxGroup(name: AuxName): AuxGroup {
   return AUX_GROUP_NAMES.find((g) => (AUX_GROUPS[g] as readonly AuxName[]).includes(name))!;
 }
 
+/** Only what one kind of aircraft uses: its sticks, its own switches and those of every aircraft. */
+export function mappingOf(kind: AuxGroup, mapping: Mapping): Mapping {
+  return Object.fromEntries(Object.entries(mapping).filter(([name]) => {
+    if ((CONTROL_NAMES as readonly string[]).includes(name)) return true;
+    const group = auxGroup(name as AuxName);
+    return group === kind || !ONE_AIRCRAFT.includes(group);
+  })) as Mapping;
+}
+
 /** Whether two controls may be driven by the same input: only those of different aircraft. */
 export function canShareInput(a: AuxName, b: AuxName): boolean {
   const ga = auxGroup(a), gb = auxGroup(b);

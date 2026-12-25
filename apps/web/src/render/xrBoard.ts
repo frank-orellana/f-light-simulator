@@ -9,6 +9,7 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder';
 import type { Camera } from '@babylonjs/core/Cameras/camera';
 import type { Scene } from '@babylonjs/core/scene';
+import { mappingNamed } from '@f-light/core/controllers/layouts';
 import { channelNames } from '@f-light/core/controllers/match';
 import { SEED_DB } from '@f-light/core/controllers/seed';
 import type { XrRemote } from '../input/xrRead';
@@ -33,8 +34,8 @@ export function createXrBoard(scene: Scene, camera: Camera, remotes: () => XrRem
   const rests = new Map<string, number[]>();
   let last = 0;
   const names = (key: string) => {
-    const layout = SEED_DB.layouts.find((l) => l.match.key === key);
-    return layout ? channelNames(SEED_DB, layout) : new Map<number, string>();
+    const known = mappingNamed(SEED_DB, key);
+    return known ? channelNames(SEED_DB, known) : new Map<number, string>();
   };
 
   function draw(remotes: XrRemote[]) {

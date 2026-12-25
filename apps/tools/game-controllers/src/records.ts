@@ -1,9 +1,12 @@
 // Building records in the dev screen: who and where, sources from the app, new models from a
 // connected controller or from telemetry.
 import { describeController } from '@f-light/core/controllerInfo';
-import { slug, today, type ControllerDb, type ControllerModel, type Connection, type ConnectionKind, type KnownInput, type KnownLayout, type Source, type Tested, type ChannelFact, type InputAction } from '@f-light/core/controllers/db';
-import { mapChannel, newId } from '@f-light/core/controllers/edit';
-import { inputsOf } from '@f-light/core/controllers/match';
+import {
+  DB_LIMITS, inputsOf, slug, today, type BrowserMapping, type ChannelFact, type ConnectionKind, type ControllerDb, type ControllerLayout, type ControllerModel,
+  type InputAction, type KnownInput, type MappingFor, type Source, type Tested,
+} from '@f-light/core/controllers/db';
+import { mapInto, newId } from '@f-light/core/controllers/edit';
+import { anyBrowserMapping, sameBrowsers } from '@f-light/core/controllers/layouts';
 import { freeId } from '@f-light/core/controllers/merge';
 import { sdlName, SDL_SOURCE } from '@f-light/core/controllers/sdlNames';
 import { systemFromSummary, type SystemInfo } from '@f-light/core/controllers/system';
@@ -25,26 +28,57 @@ export const testedHere = (sys: SystemInfo): Tested => ({
   by: 'owner', browser: `${sys.browser}${sys.version ? ` ${sys.version}` : ''}`, os: sys.os, platform: sys.platform, at: today(),
 });
 
-/** What a layout made here must match: the model, this browser's engine, OS, platform and counts. */
-export const matchHere = (pad: Pick<LivePad, 'key' | 'id' | 'standard' | 'axes' | 'buttons'>, sys: SystemInfo): KnownLayout['match'] => ({
-  key: pad.key, ids: [pad.id.slice(0, 200)], standard: pad.standard, axes: pad.axes, buttons: pad.buttons,
-  browser: sys.engine === 'other' ? sys.browser : sys.engine, os: sys.os, platform: sys.platform,
-});
+/** Tested here, by who said so on the capture and recording screens. */
+export function testedByMe(sys: SystemInfo): Tested {
+  const by = localStorage.getItem('controllerDb.testedBy')?.trim().slice(0, DB_LIMITS.text);
+  return { ...testedHere(sys), ...(by && { by }) };
+}
 
-export const layoutIdHere = (connectionId: string, sys: SystemInfo) =>
-  `${connectionId}/${slug(`${sys.engine === 'other' ? sys.browser : sys.engine}-${sys.os}-${sys.platform}`)}`;
+type Counts = Pick<LivePad, 'standard' | 'axes' | 'buttons'>;
+/** A mapping for any browser that reads the controller with these counts. */
+export const whenAny = ({ standard, axes, buttons }: Counts): MappingFor => ({ standard, axes, buttons });
+/** A mapping for this browser's engine, OS and platform alone. */
+export const whenHere = (pad: Counts, sys: SystemInfo): MappingFor =>
+  ({ browser: sys.engine === 'other' ? sys.browser : sys.engine, os: sys.os, platform: sys.platform, ...whenAny(pad) });
+
+/** The names a connected or seen device goes by, for its layout. */
+export const namesOf = (pad: { key: string; id?: string; ids?: string[] }): string[] =>
+  [...new Set([pad.key, ...(pad.id ? [pad.id] : []), ...(pad.ids ?? [])].map((x) => x.slice(0, DB_LIMITS.text)))].slice(0, 20);
+/** A layout that goes by these names too, or null when it does already. */
+export function withNames(l: ControllerLayout, names: readonly string[]): ControllerLayout | null {
+  const all = [...new Set([...l.names, ...names])];
+  return all.length > l.names.length ? { ...l, names: all } : null;
+}
 
 export function newModel(name: string, type: ControllerType, maker: string | undefined, source: Source): ControllerModel {
   return { id: newId(name), name: name.slice(0, 200), ...(maker && { maker }), type, status: 'guessed', sources: [source], ...stamp };
 }
 
-export function newConnection(modelId: string, kind: ConnectionKind, via: string | undefined, source: Source): Connection {
+export function newLayout(modelId: string, kind: ConnectionKind, via: string | undefined, names: string[], source: Source): ControllerLayout {
   const id = `${modelId}/${slug(via ? `${kind}-${via}` : kind)}`;
-  return { id, modelId, kind, ...(via && { via: via.slice(0, 200) }), status: 'guessed', sources: [source], ...stamp };
+  return { id, modelId, kind, ...(via && { via: via.slice(0, 200) }), names, status: 'guessed', sources: [source], ...stamp };
 }
 
-export function newLayout(connectionId: string, match: KnownLayout['match'], id: string, source: Source): KnownLayout {
-  return { id, connectionId, match, channels: [], status: 'guessed', sources: [source], ...stamp };
+/** An empty mapping of a layout, its id said by what it is for ("pocket/usb/gecko-android-web"). */
+export function newMapping(db: Pick<ControllerDb, 'mappings'>, layoutId: string, when: MappingFor, source: Source): BrowserMapping {
+  const id = `${layoutId}/${slug([when.browser, when.os, when.platform].filter(Boolean).join('-') || 'any')}`;
+  return { id: freeId(id, new Set(db.mappings.map((m) => m.id))), layoutId, when, channels: [], status: 'guessed', sources: [source], ...stamp };
+}
+
+/** The mapping with these facts put in. Once one of them is tested, so is the mapping, unless it is
+ *  in the game already. */
+export function withFacts(db: Pick<ControllerDb, 'mappings'>, mapping: BrowserMapping, facts: readonly ChannelFact[]): BrowserMapping {
+  const next = facts.reduce((m, f) => mapInto(db, m, f), mapping);
+  const tested = facts.find((f) => f.status === 'tested')?.tested;
+  return tested && next.status !== 'shipped' ? { ...next, status: 'tested', tested } : next;
+}
+
+/** Another mapping's channels as a start for one, all guessed. Buttons are numbered after the axes, so
+ *  they move along when the two have another number of axes. */
+export function copiedChannels(channels: readonly ChannelFact[], from: MappingFor, to: MappingFor, note: Source): ChannelFact[] {
+  const shift = (c: number) => (from.axes !== undefined && to.axes !== undefined && c >= from.axes ? c - from.axes + to.axes : c);
+  return channels.filter((c) => from.axes === undefined || to.axes === undefined || c.channel >= from.axes || c.channel < to.axes)
+    .map((c) => ({ ...c, channel: shift(c.channel), status: 'guessed', tested: undefined, sources: [...c.sources, note].slice(-20) }));
 }
 
 const STICKS: InputName[] = ['roll', 'pitch', 'yaw'];
@@ -59,37 +93,41 @@ function bestSetup(row: Seen) {
 /** Whether there is a mapping to start from. */
 export const hasMapping = (row: Seen) => row.saved.some((s) => Object.keys(s.layout ?? {}).length > 0);
 
-/** What the setup started from was saved on: another browser or OS may number its channels differently. */
-const telemetryMatch = (row: Seen): KnownLayout['match'] => {
-  const setup = bestSetup(row);
-  return {
-    key: row.key, ...(row.ids.length && { ids: row.ids.slice(0, 20).map((x) => x.slice(0, 200)) }),
-    ...(setup?.standard !== undefined && { standard: setup.standard }),
-    ...(setup?.axes !== undefined && { axes: setup.axes }), ...(setup?.buttons !== undefined && { buttons: setup.buttons }),
-    ...systemFromSummary(setup?.browser),
-  };
+/** What the setup started from was saved with. */
+const telemetryCounts = (row: Seen): MappingFor => {
+  const { standard, axes, buttons } = bestSetup(row) ?? {};
+  return { ...(standard !== undefined && { standard }), ...(axes !== undefined && { axes }), ...(buttons !== undefined && { buttons }) };
+};
+const telemetrySource = (row: Seen) => {
+  const browser = bestSetup(row)?.browser;
+  return appSource(`telemetry: ${row.installs} installs, key ${row.key}${browser ? `, ${browser}` : ''}`);
 };
 type Saved = NonNullable<Seen['saved'][number]['layout']>[string];
 const telemetryFact = (input: string, b: Saved, src: Source): ChannelFact =>
   ({ input, channel: b.channel, ...(b.hat && { hat: b.hat }), ...(b.sign === -1 && { sign: -1 as const }), status: 'guessed', sources: [src] });
 
 /**
- * A layout from telemetry for a controller already known: each action players set up, on the
- * input that has it, all guessed. Actions no input has are left to the page's suggestions.
+ * A mapping from telemetry for a layout of a controller already known: each action players set up, on
+ * the input that has it, all guessed. For any browser when the layout has no such mapping yet, else for
+ * the browser it was saved in, which may number its channels differently. Null when the layout has one
+ * for that browser. Actions no input has are left to the page's suggestions.
  */
-export function telemetryLayout(db: ControllerDb, modelId: string, connectionId: string, row: Seen): KnownLayout {
-  const src = appSource(`telemetry: ${row.installs} installs, key ${row.key}`);
-  const layout = newLayout(connectionId, telemetryMatch(row), freeId(`${connectionId}/telemetry`, new Set(db.layouts.map((l) => l.id))), src);
-  const inputs = inputsOf(db, modelId);
+export function telemetryMapping(db: ControllerDb, layout: ControllerLayout, row: Seen): BrowserMapping | null {
+  const src = telemetrySource(row);
+  const any = anyBrowserMapping(db, layout.id);
+  const when: MappingFor = { ...(any && systemFromSummary(bestSetup(row)?.browser)), ...telemetryCounts(row) };
+  if (db.mappings.some((m) => m.layoutId === layout.id && sameBrowsers(m.when, when))) return null;
+  let mapping = newMapping(db, layout.id, when, src);
+  const inputs = inputsOf(db, layout.modelId);
   const taken = new Set<string>();
   for (const [action, b] of Object.entries(bestSetup(row)?.layout ?? {})) {
     const input = inputs.find((i) => i.actions.some((a) => a.name === action));
     const at = `${b.channel}${b.hat ?? ''}`;
-    if (!input || taken.has(at) || layout.channels.some((c) => c.input === input.id && c.hat === b.hat)) continue;
+    if (!input || taken.has(at) || mapping.channels.some((c) => c.input === input.id && c.hat === b.hat)) continue;
     taken.add(at);
-    layout.channels = mapChannel(layout.channels, telemetryFact(input.id, b, src)).channels;
+    mapping = mapInto(db, mapping, telemetryFact(input.id, b, src));
   }
-  return layout;
+  return mapping;
 }
 
 /** A new controller's sticks, to record it from nothing (RecordPanel.vue): what its type usually has,
@@ -130,7 +168,7 @@ export function similarModels(db: ControllerDb, ids: readonly string[]): Control
 
 /**
  * A first model from telemetry: one input per channel players set up, named by its channel,
- * with the action they gave it, all guessed. The owner renames and confirms them.
+ * with the action they gave it, all guessed, for any browser. The owner renames and confirms them.
  */
 export function fromTelemetry(row: Seen, kind: ConnectionKind, via: string | undefined) {
   const setup = bestSetup(row);
@@ -140,10 +178,10 @@ export function fromTelemetry(row: Seen, kind: ConnectionKind, via: string | und
   const info = row.ids[0] ? describeController({ id: row.ids[0], index: 0, mapping: '', axes: 0, buttons: 0 }) : undefined;
   const sdl = !said || (info?.name === null && !info.relay) ? sdlName(row.key) : undefined;
   const name = sdl ?? (said || row.key);
-  const src = appSource(`telemetry: ${row.installs} installs, key ${row.key}`);
+  const src = telemetrySource(row);
   const model = newModel(name, type, undefined, src);
   if (sdl) model.sources.push({ kind: 'web', url: SDL_SOURCE.url, title: 'SDL_GameControllerDB', at: SDL_SOURCE.at, note: `name for ${row.key}` });
-  const connection = newConnection(model.id, kind, via, src);
+  const layout = newLayout(model.id, kind, via, namesOf(row), src);
   const axes = setup?.axes ?? 0;
   const inputs: KnownInput[] = [];
   const channels: ChannelFact[] = [];
@@ -166,9 +204,8 @@ export function fromTelemetry(row: Seen, kind: ConnectionKind, via: string | und
     });
     channels.push(telemetryFact(id, b, src));
   });
-  const layout = newLayout(connection.id, telemetryMatch(row), `${connection.id}/telemetry`, src);
-  layout.channels = channels;
-  return { model, connection, inputs, layout };
+  const mapping = { ...newMapping({ mappings: [] }, layout.id, telemetryCounts(row), src), channels };
+  return { model, layout, inputs, mapping };
 }
 
 /** An input with an action added; one it has already for the same control (the other way) is replaced. */

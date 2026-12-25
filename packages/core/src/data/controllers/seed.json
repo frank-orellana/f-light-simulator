@@ -4229,7 +4229,10 @@
    ],
    "editedBy": "seed",
    "updatedAt": 1797292800000,
-   "at": { "x": 44, "y": 56 },
+   "at": {
+    "x": 44,
+    "y": 56
+   },
    "stick": "left",
    "axis": "x",
    "selfCentring": true
@@ -4275,7 +4278,10 @@
    ],
    "editedBy": "seed",
    "updatedAt": 1797292800000,
-   "at": { "x": 44, "y": 56 },
+   "at": {
+    "x": 44,
+    "y": 56
+   },
    "stick": "left",
    "axis": "y",
    "selfCentring": true
@@ -4310,7 +4316,10 @@
    ],
    "editedBy": "seed",
    "updatedAt": 1797292800000,
-   "at": { "x": 126, "y": 84 },
+   "at": {
+    "x": 126,
+    "y": 84
+   },
    "stick": "right",
    "axis": "x",
    "selfCentring": true
@@ -4345,7 +4354,10 @@
    ],
    "editedBy": "seed",
    "updatedAt": 1797292800000,
-   "at": { "x": 126, "y": 84 },
+   "at": {
+    "x": 126,
+    "y": 84
+   },
    "stick": "right",
    "axis": "y",
    "selfCentring": true
@@ -4368,7 +4380,10 @@
    ],
    "editedBy": "seed",
    "updatedAt": 1797292800000,
-   "at": { "x": 158, "y": 64 },
+   "at": {
+    "x": 158,
+    "y": 64
+   },
    "momentary": true
   },
   {
@@ -4401,7 +4416,10 @@
    ],
    "editedBy": "seed",
    "updatedAt": 1797292800000,
-   "at": { "x": 168, "y": 54 },
+   "at": {
+    "x": 168,
+    "y": 54
+   },
    "momentary": true
   },
   {
@@ -4434,7 +4452,10 @@
    ],
    "editedBy": "seed",
    "updatedAt": 1797292800000,
-   "at": { "x": 148, "y": 54 },
+   "at": {
+    "x": 148,
+    "y": 54
+   },
    "momentary": true
   },
   {
@@ -4455,7 +4476,10 @@
    ],
    "editedBy": "seed",
    "updatedAt": 1797292800000,
-   "at": { "x": 158, "y": 44 },
+   "at": {
+    "x": 158,
+    "y": 44
+   },
    "momentary": true
   },
   {
@@ -4499,7 +4523,10 @@
    ],
    "editedBy": "seed",
    "updatedAt": 1797292800000,
-   "at": { "x": 40, "y": 24 },
+   "at": {
+    "x": 40,
+    "y": 24
+   },
    "momentary": true
   },
   {
@@ -4532,7 +4559,10 @@
    ],
    "editedBy": "seed",
    "updatedAt": 1797292800000,
-   "at": { "x": 160, "y": 24 },
+   "at": {
+    "x": 160,
+    "y": 24
+   },
    "momentary": true
   },
   {
@@ -4553,7 +4583,10 @@
    ],
    "editedBy": "seed",
    "updatedAt": 1797292800000,
-   "at": { "x": 40, "y": 14 },
+   "at": {
+    "x": 40,
+    "y": 14
+   },
    "momentary": true
   },
   {
@@ -4574,7 +4607,10 @@
    ],
    "editedBy": "seed",
    "updatedAt": 1797292800000,
-   "at": { "x": 160, "y": 14 },
+   "at": {
+    "x": 160,
+    "y": 14
+   },
    "momentary": true
   },
   {
@@ -4607,7 +4643,10 @@
    ],
    "editedBy": "seed",
    "updatedAt": 1797292800000,
-   "at": { "x": 82, "y": 40 },
+   "at": {
+    "x": 82,
+    "y": 40
+   },
    "momentary": true
   },
   {
@@ -4640,7 +4679,10 @@
    ],
    "editedBy": "seed",
    "updatedAt": 1797292800000,
-   "at": { "x": 118, "y": 40 },
+   "at": {
+    "x": 118,
+    "y": 40
+   },
    "momentary": true
   },
   {
@@ -4661,7 +4703,10 @@
    ],
    "editedBy": "seed",
    "updatedAt": 1797292800000,
-   "at": { "x": 44, "y": 70 },
+   "at": {
+    "x": 44,
+    "y": 70
+   },
    "momentary": true
   },
   {
@@ -4682,7 +4727,10 @@
    ],
    "editedBy": "seed",
    "updatedAt": 1797292800000,
-   "at": { "x": 126, "y": 84 },
+   "at": {
+    "x": 126,
+    "y": 84
+   },
    "momentary": true
   },
   {
@@ -4703,7 +4751,10 @@
    ],
    "editedBy": "seed",
    "updatedAt": 1797292800000,
-   "at": { "x": 74, "y": 76 },
+   "at": {
+    "x": 74,
+    "y": 76
+   },
    "momentary": true
   },
   {
@@ -4724,7 +4775,10 @@
    ],
    "editedBy": "seed",
    "updatedAt": 1797292800000,
-   "at": { "x": 74, "y": 92 },
+   "at": {
+    "x": 74,
+    "y": 92
+   },
    "momentary": true
   },
   {
@@ -4745,7 +4799,10 @@
    ],
    "editedBy": "seed",
    "updatedAt": 1797292800000,
-   "at": { "x": 66, "y": 84 },
+   "at": {
+    "x": 66,
+    "y": 84
+   },
    "momentary": true
   },
   {
@@ -4766,11 +4823,14 @@
    ],
    "editedBy": "seed",
    "updatedAt": 1797292800000,
-   "at": { "x": 82, "y": 84 },
+   "at": {
+    "x": 82,
+    "y": 84
+   },
    "momentary": true
   }
  ],
- "connections": [
+ "layouts": [
   {
    "id": "radiomaster-pocket/usb",
    "modelId": "radiomaster-pocket",
@@ -4797,7 +4857,10 @@
     }
    ],
    "editedBy": "seed",
-   "updatedAt": 1797206400000
+   "updatedAt": 1797206400000,
+   "names": [
+    "1209:4f54"
+   ]
   },
   {
    "id": "radiomaster-pocket/bluetooth",
@@ -4832,7 +4895,10 @@
    ],
    "editedBy": "seed",
    "updatedAt": 1797379200000,
-   "via": "ExpressLRS module, BLE Joystick (from the ELRS Lua script)"
+   "via": "ExpressLRS module, BLE Joystick (from the ELRS Lua script)",
+   "names": [
+    "e502:bbab"
+   ]
   },
   {
    "id": "thrustmaster-tflight-hotas-one/usb",
@@ -4861,7 +4927,10 @@
     }
    ],
    "editedBy": "seed",
-   "updatedAt": 1797206400000
+   "updatedAt": 1797206400000,
+   "names": [
+    "044f:b68d"
+   ]
   },
   {
    "id": "nintendo-switch-pro/bluetooth",
@@ -4884,7 +4953,10 @@
     }
    ],
    "editedBy": "seed",
-   "updatedAt": 1797206400000
+   "updatedAt": 1797206400000,
+   "names": [
+    "057e:2009"
+   ]
   },
   {
    "id": "nintendo-switch-pro/usb",
@@ -4912,7 +4984,10 @@
     }
    ],
    "editedBy": "seed",
-   "updatedAt": 1797206400000
+   "updatedAt": 1797206400000,
+   "names": [
+    "057e:2009"
+   ]
   },
   {
    "id": "nintendo-joy-con-l/bluetooth",
@@ -4929,7 +5004,10 @@
     }
    ],
    "editedBy": "seed",
-   "updatedAt": 1797206400000
+   "updatedAt": 1797206400000,
+   "names": [
+    "057e:2006"
+   ]
   },
   {
    "id": "nintendo-joy-con-r/bluetooth",
@@ -4946,7 +5024,10 @@
     }
    ],
    "editedBy": "seed",
-   "updatedAt": 1797206400000
+   "updatedAt": 1797206400000,
+   "names": [
+    "057e:2007"
+   ]
   },
   {
    "id": "nintendo-joy-con-pair/bluetooth",
@@ -4964,7 +5045,10 @@
    ],
    "editedBy": "seed",
    "updatedAt": 1797206400000,
-   "via": "both Joy-Cons, joined by the browser"
+   "via": "both Joy-Cons, joined by the browser",
+   "names": [
+    "057e:200e"
+   ]
   },
   {
    "id": "emax-e8/usb",
@@ -4987,7 +5071,8 @@
     }
    ],
    "editedBy": "seed",
-   "updatedAt": 1797206400000
+   "updatedAt": 1797206400000,
+   "names": []
   },
   {
    "id": "emax-e8/betaflight",
@@ -5017,7 +5102,10 @@
    ],
    "editedBy": "seed",
    "updatedAt": 1797206400000,
-   "via": "Betaflight on a Tinyhawk 3 (USB HID joystick)"
+   "via": "Betaflight on a Tinyhawk 3 (USB HID joystick)",
+   "names": [
+    "betaflight"
+   ]
   },
   {
    "id": "meta-quest-3-touch-plus-left/webxr",
@@ -5041,7 +5129,10 @@
    ],
    "editedBy": "seed",
    "updatedAt": 1797206400000,
-   "via": "WebXR (immersive session)"
+   "via": "WebXR (immersive session)",
+   "names": [
+    "xr:meta-quest-touch-plus:left"
+   ]
   },
   {
    "id": "meta-quest-3-touch-plus-right/webxr",
@@ -5065,7 +5156,10 @@
    ],
    "editedBy": "seed",
    "updatedAt": 1797206400000,
-   "via": "WebXR (immersive session)"
+   "via": "WebXR (immersive session)",
+   "names": [
+    "xr:meta-quest-touch-plus:right"
+   ]
   },
   {
    "id": "xinput-gamepad/usb",
@@ -5082,22 +5176,15 @@
     }
    ],
    "editedBy": "seed",
-   "updatedAt": 1797292800000
+   "updatedAt": 1797292800000,
+   "names": [
+    "xinput"
+   ]
   }
  ],
- "layouts": [
+ "mappings": [
   {
    "id": "radiomaster-pocket/usb/classic-chromium-windows",
-   "connectionId": "radiomaster-pocket/usb",
-   "match": {
-    "key": "1209:4f54",
-    "standard": false,
-    "axes": 8,
-    "buttons": 24,
-    "browser": "chromium",
-    "os": "windows",
-    "platform": "web"
-   },
    "channels": [
     {
      "input": "radiomaster-pocket/right-x",
@@ -5212,16 +5299,19 @@
     }
    ],
    "editedBy": "seed",
-   "updatedAt": 1797379200000
+   "updatedAt": 1797379200000,
+   "layoutId": "radiomaster-pocket/usb",
+   "when": {
+    "browser": "chromium",
+    "os": "windows",
+    "platform": "web",
+    "standard": false,
+    "axes": 8,
+    "buttons": 24
+   }
   },
   {
    "id": "radiomaster-pocket/bluetooth/elrs-ble",
-   "connectionId": "radiomaster-pocket/bluetooth",
-   "match": {
-    "key": "e502:bbab",
-    "axes": 8,
-    "buttons": 8
-   },
    "channels": [
     {
      "input": "radiomaster-pocket/right-x",
@@ -5299,14 +5389,15 @@
     }
    ],
    "editedBy": "seed",
-   "updatedAt": 1797379200000
+   "updatedAt": 1797379200000,
+   "layoutId": "radiomaster-pocket/bluetooth",
+   "when": {
+    "axes": 8,
+    "buttons": 8
+   }
   },
   {
    "id": "thrustmaster-tflight-hotas-one/usb/pc",
-   "connectionId": "thrustmaster-tflight-hotas-one/usb",
-   "match": {
-    "key": "044f:b68d"
-   },
    "channels": [],
    "notes": "Product id b68d as the owner's unit reports it in Chromium and Firefox on Windows (2026-12-14); the earlier b68c was inferred from SDL. No channel order documented: capture every input.",
    "status": "guessed",
@@ -5324,17 +5415,12 @@
     }
    ],
    "editedBy": "seed",
-   "updatedAt": 1797206400000
+   "updatedAt": 1797206400000,
+   "layoutId": "thrustmaster-tflight-hotas-one/usb",
+   "when": {}
   },
   {
    "id": "nintendo-switch-pro/bluetooth/chromium",
-   "connectionId": "nintendo-switch-pro/bluetooth",
-   "match": {
-    "key": "057e:2009",
-    "standard": true,
-    "axes": 4,
-    "browser": "chromium"
-   },
    "channels": [
     {
      "input": "nintendo-switch-pro/left-x",
@@ -5779,17 +5865,16 @@
     }
    ],
    "editedBy": "seed",
-   "updatedAt": 1797379200000
+   "updatedAt": 1797379200000,
+   "layoutId": "nintendo-switch-pro/bluetooth",
+   "when": {
+    "browser": "chromium",
+    "standard": true,
+    "axes": 4
+   }
   },
   {
    "id": "nintendo-switch-pro/usb/chromium",
-   "connectionId": "nintendo-switch-pro/usb",
-   "match": {
-    "key": "057e:2009",
-    "standard": true,
-    "axes": 4,
-    "browser": "chromium"
-   },
    "channels": [
     {
      "input": "nintendo-switch-pro/left-x",
@@ -6090,17 +6175,16 @@
     }
    ],
    "editedBy": "seed",
-   "updatedAt": 1797206400000
+   "updatedAt": 1797206400000,
+   "layoutId": "nintendo-switch-pro/usb",
+   "when": {
+    "browser": "chromium",
+    "standard": true,
+    "axes": 4
+   }
   },
   {
    "id": "nintendo-joy-con-l/bluetooth/chromium",
-   "connectionId": "nintendo-joy-con-l/bluetooth",
-   "match": {
-    "key": "057e:2006",
-    "standard": true,
-    "axes": 4,
-    "browser": "chromium"
-   },
    "channels": [
     {
      "input": "nintendo-joy-con-l/l",
@@ -6325,17 +6409,16 @@
     }
    ],
    "editedBy": "seed",
-   "updatedAt": 1797379200000
+   "updatedAt": 1797379200000,
+   "layoutId": "nintendo-joy-con-l/bluetooth",
+   "when": {
+    "browser": "chromium",
+    "standard": true,
+    "axes": 4
+   }
   },
   {
    "id": "nintendo-joy-con-r/bluetooth/chromium",
-   "connectionId": "nintendo-joy-con-r/bluetooth",
-   "match": {
-    "key": "057e:2007",
-    "standard": true,
-    "axes": 4,
-    "browser": "chromium"
-   },
    "channels": [
     {
      "input": "nintendo-joy-con-r/r",
@@ -6548,17 +6631,16 @@
     }
    ],
    "editedBy": "seed",
-   "updatedAt": 1797379200000
+   "updatedAt": 1797379200000,
+   "layoutId": "nintendo-joy-con-r/bluetooth",
+   "when": {
+    "browser": "chromium",
+    "standard": true,
+    "axes": 4
+   }
   },
   {
    "id": "nintendo-joy-con-pair/bluetooth/chromium",
-   "connectionId": "nintendo-joy-con-pair/bluetooth",
-   "match": {
-    "key": "057e:200e",
-    "standard": true,
-    "axes": 4,
-    "browser": "chromium"
-   },
    "channels": [
     {
      "input": "nintendo-joy-con-pair/left-x",
@@ -7123,18 +7205,16 @@
     }
    ],
    "editedBy": "seed",
-   "updatedAt": 1797206400000
+   "updatedAt": 1797206400000,
+   "layoutId": "nintendo-joy-con-pair/bluetooth",
+   "when": {
+    "browser": "chromium",
+    "standard": true,
+    "axes": 4
+   }
   },
   {
    "id": "emax-e8/betaflight/chromium-windows",
-   "connectionId": "emax-e8/betaflight",
-   "match": {
-    "key": "betaflight",
-    "axes": 8,
-    "buttons": 8,
-    "browser": "chromium",
-    "os": "windows"
-   },
    "channels": [
     {
      "input": "emax-e8/right-x",
@@ -7307,18 +7387,17 @@
     }
    ],
    "editedBy": "seed",
-   "updatedAt": 1797206400000
+   "updatedAt": 1797206400000,
+   "layoutId": "emax-e8/betaflight",
+   "when": {
+    "browser": "chromium",
+    "os": "windows",
+    "axes": 8,
+    "buttons": 8
+   }
   },
   {
    "id": "meta-quest-3-touch-plus-left/webxr/quest",
-   "connectionId": "meta-quest-3-touch-plus-left/webxr",
-   "match": {
-    "key": "xr:meta-quest-touch-plus:left",
-    "standard": false,
-    "axes": 4,
-    "buttons": 13,
-    "platform": "webxr"
-   },
    "channels": [
     {
      "input": "meta-quest-3-touch-plus-left/thumbstick-x",
@@ -7489,18 +7568,17 @@
     }
    ],
    "editedBy": "seed",
-   "updatedAt": 1797206400000
+   "updatedAt": 1797206400000,
+   "layoutId": "meta-quest-3-touch-plus-left/webxr",
+   "when": {
+    "platform": "webxr",
+    "standard": false,
+    "axes": 4,
+    "buttons": 13
+   }
   },
   {
    "id": "meta-quest-3-touch-plus-right/webxr/quest",
-   "connectionId": "meta-quest-3-touch-plus-right/webxr",
-   "match": {
-    "key": "xr:meta-quest-touch-plus:right",
-    "standard": false,
-    "axes": 4,
-    "buttons": 12,
-    "platform": "webxr"
-   },
    "channels": [
     {
      "input": "meta-quest-3-touch-plus-right/thumbstick-x",
@@ -7658,22 +7736,17 @@
     }
    ],
    "editedBy": "seed",
-   "updatedAt": 1797206400000
+   "updatedAt": 1797206400000,
+   "layoutId": "meta-quest-3-touch-plus-right/webxr",
+   "when": {
+    "platform": "webxr",
+    "standard": false,
+    "axes": 4,
+    "buttons": 12
+   }
   },
   {
    "id": "xinput-gamepad/usb/gecko-windows",
-   "connectionId": "xinput-gamepad/usb",
-   "match": {
-    "key": "xinput",
-    "ids": [
-     "xinput"
-    ],
-    "standard": true,
-    "axes": 4,
-    "buttons": 17,
-    "browser": "gecko",
-    "os": "windows"
-   },
    "channels": [
     {
      "input": "xinput-gamepad/left-x",
@@ -8067,7 +8140,15 @@
     }
    ],
    "editedBy": "seed",
-   "updatedAt": 1797292800000
+   "updatedAt": 1797292800000,
+   "layoutId": "xinput-gamepad/usb",
+   "when": {
+    "browser": "gecko",
+    "os": "windows",
+    "standard": true,
+    "axes": 4,
+    "buttons": 17
+   }
   }
  ],
  "issues": [
