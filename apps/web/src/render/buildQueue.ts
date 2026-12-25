@@ -6,6 +6,10 @@ import type { TerrainChunk } from '@f-light/core/terrain';
 /** ms a frame: no further job starts after it, so a frame may take this long and one job more. */
 const BUDGET = 2;
 
+let waiting = 0;
+/** How many jobs wait for a frame: with some, the scenery is not whole yet (dev/bench.ts). */
+export const buildsWaiting = () => waiting;
+
 export function createBuildQueue() {
   const jobs = new Map<object, () => void>(), ground = new Map<object, () => void>();
   return {
@@ -13,8 +17,6 @@ export function createBuildQueue() {
     add(key: object, job: () => void) { if (!jobs.has(key)) jobs.set(key, job); },
     /** The same, before all of those: ground, which the rest stands on. */
     addGround(key: object, job: () => void) { if (!ground.has(key)) ground.set(key, job); },
-    /** How many wait. */
-    get waiting() { return jobs.size + ground.size; },
     /** Each frame. */
     run() {
       if (!jobs.size && !ground.size) return;
@@ -23,6 +25,7 @@ export function createBuildQueue() {
         for (const [key, job] of list) {
           list.delete(key);
           job();
+          waiting = jobs.size + ground.size;
           if (performance.now() >= until) return;
         }
       }
