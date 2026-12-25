@@ -125,7 +125,7 @@ the password and the session once the owner signs in with a code (Better Auth do
 - [ ] Steam tickets (when the Steam build signs in): send an identity with each ticket
       (`AuthenticateUserTicket`'s `identity`, as Valve advises) and require it on the server, so a
       ticket made for another service cannot sign in here.
-- [ ] Frank, in GitHub's settings: Dependabot security updates are off (alerts were the item above).
+- [ ] Frank, in GitHub's settings: Dependabot security updates are off (alerts are the 2026-12-20 check's item, above).
 - [ ] *(small)* The hosted game sends no `Strict-Transport-Security` or `Permissions-Policy`:
       HSTS can be set on the Cloudflare zone; the policy can turn off what the game never uses.
 
