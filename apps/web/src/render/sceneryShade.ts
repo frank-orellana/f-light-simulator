@@ -17,10 +17,14 @@ import type { StandardMaterial } from '@babylonjs/core/Materials/standardMateria
 import { RenderTargetTexture } from '@babylonjs/core/Materials/Textures/renderTargetTexture';
 import type { UniformBuffer } from '@babylonjs/core/Materials/uniformBuffer';
 import type { Engine } from '@babylonjs/core/Engines/engine';
+import type { ThinEngine } from '@babylonjs/core/Engines/thinEngine';
 import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
+import type { Geometry } from '@babylonjs/core/Meshes/geometry';
+import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { SubMesh } from '@babylonjs/core/Meshes/subMesh';
 import type { Scene } from '@babylonjs/core/scene';
+import { drawRuns, isPooled } from './pool';
 
 /**
  * Each map covers reach round its middle, m, and is size pixels wide. It is drawn anew once
@@ -64,6 +68,74 @@ export class DepthShadow extends ShadowGenerator {
     const map = this._shadowMap!, isDue = map._shouldRender.bind(map);
     let first = 60;
     map._shouldRender = () => (this.wanted || first-- > 0) && isDue();
+  }
+}
+
+/** What of a mesh its shader and the state it is drawn with depend on, besides its material. */
+const makes = new WeakMap<Mesh, string>();
+const makeOf = (mesh: Mesh) => {
+  let make = makes.get(mesh);
+  if (make === undefined) {
+    make = `${mesh.sideOrientation}/${mesh.getWorldMatrix().determinant() < 0}/${mesh.getVerticesDataKinds().sort().join()}`;
+    makes.set(mesh, make);
+  }
+  return make;
+};
+
+/**
+ * A map of many still meshes, drawn a group at a time: those alike but for their buffers and place. Babylon
+ * does all its work for the first of each group only; the rest follow with all of that still bound. A map drawn
+ * mesh by mesh, over a city some 500, made that one frame half as long again, or more.
+ */
+class SceneryShadow extends DepthShadow {
+  /** The rest of its group, by the first. */
+  private readonly groups = new Map<AbstractMesh, Mesh[]>();
+  private readonly runs = new Map<Geometry, { mesh: Mesh; starts: number[]; counts: number[] }>();
+
+  /** Has the map draw these. */
+  setCasters(casters: readonly AbstractMesh[]) {
+    const firsts = new Map<string, Mesh[]>(), list: AbstractMesh[] = [];
+    this.groups.clear();
+    for (const mesh of casters) {
+      if (!(mesh instanceof Mesh) || mesh.subMeshes?.length !== 1 || mesh.skeleton || mesh.morphTargetManager || !mesh.geometry) { list.push(mesh); continue; }
+      const key = `${mesh.material?.uniqueId}/${mesh.hasThinInstances}/${makeOf(mesh)}`, rest = firsts.get(key);
+      if (rest) { rest.push(mesh); continue; }
+      const own: Mesh[] = [];
+      firsts.set(key, own);
+      this.groups.set(mesh, own);
+      list.push(mesh);
+    }
+    this.getShadowMap()!.renderList = list;
+  }
+
+  protected override _renderSubMeshForShadowMap(subMesh: SubMesh, isTransparent?: boolean) {
+    super._renderSubMeshForShadowMap(subMesh, isTransparent);
+    const rest = this.groups.get(subMesh.getMesh()), { effect } = subMesh, engine = this._scene.getEngine() as ThinEngine;
+    // Not drawn, its shader not ready: Babylon has the map drawn again.
+    if (!rest?.length || !effect || subMesh._renderId !== this._scene.getRenderId()) return;
+    const copies = subMesh.getMesh().hasThinInstances;
+    for (const mesh of rest) {
+      const { geometry } = mesh; // none: disposed of since
+      if (!geometry || mesh.hasThinInstances !== copies) continue;
+      const { indexStart, indexCount } = mesh.subMeshes[0];
+      if (isPooled(geometry)) {
+        let runs = this.runs.get(geometry);
+        if (!runs) this.runs.set(geometry, runs = { mesh, starts: [], counts: [] });
+        runs.starts.push(indexStart);
+        runs.counts.push(indexCount);
+        continue;
+      }
+      effect.setMatrix('world', mesh.getWorldMatrix());
+      geometry._bind(effect);
+      engine.drawElementsType(Constants.MATERIAL_TriangleFillMode, indexStart, indexCount, copies ? mesh.thinInstanceCount : 0);
+    }
+    for (const [geometry, { mesh, starts, counts }] of this.runs) {
+      effect.setMatrix('world', mesh.getWorldMatrix());
+      geometry._bind(effect);
+      drawRuns(engine, geometry, Int32Array.from(starts), Int32Array.from(counts), starts.length);
+    }
+    this.runs.clear();
+    engine.unbindInstanceAttributes();
   }
 }
 
@@ -194,7 +266,7 @@ function createTier(scene: Scene, sun: DirectionalLight, { reach, step, size: wa
   light.shadowFrustumSize = 2 * reach;
   light.shadowMinZ = 0;
   light.shadowMaxZ = 2 * (reach + HEIGHT);
-  const generator = new DepthShadow(size, light);
+  const generator = new SceneryShadow(size, light);
   generator.bias = 0.0001; // the rest is OFF's
   const map = generator.getShadowMap()! as RenderTargetTexture;
   map.refreshRate = RenderTargetTexture.REFRESHRATE_RENDER_ONCE;
@@ -240,11 +312,11 @@ function createTier(scene: Scene, sun: DirectionalLight, { reach, step, size: wa
       Vector3.TransformCoordinatesToRef(at, view, seen);
       const { x, y } = seen;
       const all = casters(eye.x, eye.z);
-      map.renderList = [...all.buildings, ...trees ? all.trees : []].filter((mesh) => {
+      generator.setCasters([...all.buildings, ...trees ? all.trees : []].filter((mesh) => {
         const { centerWorld, radiusWorld } = mesh.getBoundingInfo().boundingSphere;
         Vector3.TransformCoordinatesToRef(centerWorld, view, seen);
         return Math.abs(seen.x - x) < reach + radiusWorld && Math.abs(seen.y - y) < reach + radiusWorld;
-      });
+      }));
       showAll();
       const ready = map.isReadyForRendering();
       hideAgain();

@@ -15,7 +15,7 @@ import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { SubMesh } from '@babylonjs/core/Meshes/subMesh';
 import type { Scene } from '@babylonjs/core/scene';
-import { isPooled } from './pool';
+import { drawRuns, isPooled } from './pool';
 import { choosesItself, redraw, shadowNear } from './aircraftShade';
 
 const batched = new WeakSet<AbstractMesh>();
@@ -104,7 +104,6 @@ class Host extends Mesh {
   private readonly seen = new Map<Camera | null, Seen>();
   private effect: Effect | null = null;
   private readonly runs = new Map<Geometry, Runs>();
-  private multi: WEBGL_multi_draw | null | undefined;
   private readonly all: Members;
   /** The one that draws the rest of them, if any. */
   other: Host | undefined;
@@ -195,28 +194,19 @@ class Host extends Mesh {
     }
     for (const [geometry, runs] of this.runs) {
       if (geometry.isDisposed()) this.runs.delete(geometry);
-      else if (runs.length) this.drawRuns(effect, geometry, runs);
+      else if (runs.length) this.drawShared(effect, geometry, runs);
     }
     subMesh.indexCount = drawn; // for the counts of triangles only
     return this;
   }
 
   /** Meshes that share their buffers and place (pool.ts), in one call where the browser has it. */
-  private drawRuns(effect: Effect, geometry: Geometry, runs: Runs) {
+  private drawShared(effect: Effect, geometry: Geometry, runs: Runs) {
     const engine = this.getScene().getEngine() as ThinEngine, { starts, counts, length } = runs;
     runs.length = 0;
     effect.setMatrix('world', runs.mesh.getWorldMatrix());
     geometry._bind(effect);
-    this.multi ??= engine._gl.getExtension('WEBGL_multi_draw');
-    if (!this.multi) {
-      for (let i = 0; i < length; i++) engine.drawElementsType(Material.TriangleFillMode, starts[i], counts[i]);
-      return;
-    }
-    const { is32Bits } = geometry.getIndexBuffer()!, gl = engine._gl;
-    for (let i = 0; i < length; i++) starts[i] *= is32Bits ? 4 : 2; // in bytes
-    engine.applyStates();
-    engine._reportDrawCall();
-    this.multi.multiDrawElementsWEBGL(gl.TRIANGLES, counts, 0, is32Bits ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, starts, 0, length);
+    drawRuns(engine, geometry, starts, counts, length);
   }
 }
 const run = { start: 0, count: 0 };
