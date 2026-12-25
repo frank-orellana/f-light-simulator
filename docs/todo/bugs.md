@@ -40,8 +40,6 @@ Known issues, to deal with later:
         The most important one for VR.
       - [ ] S21 Ultra, Firefox, High: slower since 2026-12-15 (chase 55, then 46 fps), not from
         heat. The trees drawn near to far? Try without `setRenderingOrder` (`scene.ts`).
-      - [ ] Draw calls: a tile of houses is three meshes (walls, gables, slopes). As one it would
-        be a third of the calls, in the view and in the shadow maps.
       - [ ] Texture memory: 150 MB on Low, 280 on High. The ground photos, the world's base
         picture and the trees' are over 100 of them; as KTX2 about a quarter or less.
       - [ ] Garbage: about 70-110 KB a frame on High standing still, 170 in flight (2026-12-25, the trees in batches; it was 90-120

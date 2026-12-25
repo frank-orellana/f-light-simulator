@@ -1229,7 +1229,8 @@ Tourer, summer, dev server, a flat page (not VR), 1600 × 900, all settled and u
 - Half the script or more is still Babylon's `Mesh.render` on every device (Quest High woods 6.5 of
   10.5 ms, S21 8.4 of 12.5, Blackview chase 12.6 of 24.9), about half of that binding materials; culling
   is 1.0-1.5 ms on the fast ones, 4-8 on the Blackview. Garbage collection hardly shows.
-- Each house is three meshes (`walls`, `gables`, `slopes`): 108 of the 287 draws in High woods.
+- Each tile of houses was three meshes (`walls`, `gables`, `slopes`), 108 of the 287 draws in High woods: one
+  since later that day (b70dc4c2), 300 to 228 draws.
 
 **Loading**, `pnpm prof --loading --preset low`: the dev server, with the profiler on and the game opened
 straight into flight, so slower than for a player. Use the shares, not the totals.
