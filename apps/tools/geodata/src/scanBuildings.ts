@@ -1,76 +1,21 @@
-// Buildings measured from a laser scan, for an airport that no open model has. Run by hand; what it
+// Buildings, or bridges, measured from a laser scan, for places that no open model has. Run by hand; what it
 // writes is in Git, and place/cityTiles.ts puts it in the tiles:
 //   pnpm scan-buildings logan     scans/logan.json (what is where) -> scans/logan.solids.json
 // The scans are the USGS's (3DEP, public domain), in Entwine point tiles; a few hundred MB, kept in the build cache.
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import earcut from 'earcut';
-import { createLazPerf } from 'laz-perf';
-import { BUILD_CACHE } from './paths.ts';
+import { readScan } from './place/lidar.ts';
 import { fillHoles, roofSolid } from './place/scannedRoofs.ts';
-import { geoToLocal } from './place/simCore.ts';
+import { clearDecks, deckParts } from './place/scannedDecks.ts';
 import type { Solid } from './place/solid.ts';
-import { cached } from './place/tiles.ts';
 import { PASSENGER_BRIDGE, type ScannedBuilding, type ScanPlan } from './place/scanned.ts';
 
 const name = process.argv[2];
 if (!name) throw new Error('usage: scan-buildings <name of a file in scans/>');
 const at = (file: string) => fileURLToPath(new URL(`../scans/${file}`, import.meta.url));
 const plan = JSON.parse(readFileSync(at(`${name}.json`), 'utf8')) as ScanPlan;
-const { origin, area } = plan, CELL = 0.5, W = (area.east - area.west) / CELL, H = (area.north - area.south) / CELL;
-const project = plan.scan.replace(/\/$/, '').split('/').pop()!;
-
-const R = 6378137, DEG = 180 / Math.PI, mx = (lon: number) => R * lon / DEG, my = (lat: number) => R * Math.log(Math.tan(Math.PI / 4 + lat / DEG / 2));
-const reach = [geoToLocal({ ...origin, elevation: 0 }, origin.lat + 0.01, origin.lon + 0.01)][0];
-const lonAt = (x: number) => origin.lon + x / reach[0] * 0.01, latAt = (z: number) => origin.lat + z / reach[1] * 0.01;
-const box = [mx(lonAt(area.west - 20)), my(latAt(area.south - 20)), mx(lonAt(area.east + 20)), my(latAt(area.north + 20))];
-
-/** The scan's files over the area. */
-async function files(): Promise<string[]> {
-  const get = async (path: string) => JSON.parse((await cached(`lidar/${project}/${path}`, `${plan.scan}${path}`)).toString());
-  const { bounds } = await get('ept.json') as { bounds: number[] }, side = bounds[3] - bounds[0], found: string[] = [];
-  const read = async (from: string): Promise<void> => {
-    for (const [key, count] of Object.entries(await get(`ept-hierarchy/${from}.json`) as Record<string, number>)) {
-      const [d, x, y] = key.split('-').map(Number), s = side / 2 ** d, a = bounds[0] + x * s, b = bounds[1] + y * s;
-      if (d > (plan.depth ?? Infinity)) continue;
-      if (a > box[2] || a + s < box[0] || b > box[3] || b + s < box[1]) continue;
-      if (count > 0) found.push(key); else if (count < 0 && key !== from) await read(key);
-    }
-  };
-  await read('0-0-0-0');
-  return found;
-}
-
-const roof = new Float32Array(W * H).fill(NaN), sum = new Float32Array(W * H), hits = new Uint16Array(W * H);
-async function readScan() {
-  const laz = await createLazPerf(), keys = await files();
-  let next = 0;
-  const work = async () => {
-    while (next < keys.length) {
-      const key = keys[next++], buf = await cached(`lidar/${project}/${key}.laz`, `${plan.scan}ept-data/${key}.laz`);
-      const from = laz._malloc(buf.length), zip = new laz.LASZip();
-      laz.HEAPU8.set(buf, from);
-      zip.open(from, buf.length);
-      const to = laz._malloc(zip.getPointLength()), size = zip.getPointLength(), wide = zip.getPointFormat() >= 6;
-      const scale = [131, 139, 147].map((o) => buf.readDoubleLE(o)), shift = [155, 163, 171].map((o) => buf.readDoubleLE(o));
-      for (let n = zip.getCount(); n > 0; n--) {
-        zip.getPoint(to);
-        const d = new DataView(laz.HEAPU8.buffer, to, size), kind = wide ? d.getUint8(16) : d.getUint8(15) & 31;
-        if (kind !== 6 && kind !== 2) continue; // buildings and ground
-        const lon = (d.getInt32(0, true) * scale[0] + shift[0]) / R * DEG, lat = (2 * Math.atan(Math.exp((d.getInt32(4, true) * scale[1] + shift[1]) / R)) - Math.PI / 2) * DEG;
-        const [x, z] = geoToLocal({ ...origin, elevation: 0 }, lat, lon), i = Math.floor((x - area.west) / CELL), j = Math.floor((z - area.south) / CELL);
-        if (i < 0 || j < 0 || i >= W || j >= H) continue;
-        const o = j * W + i, y = d.getInt32(8, true) * scale[2] + shift[2];
-        if (kind === 2) { sum[o] += y; hits[o]++; } else if (!(roof[o] >= y)) roof[o] = y;
-      }
-      zip.delete();
-      laz._free(from);
-      laz._free(to);
-    }
-  };
-  await Promise.all(Array.from({ length: 8 }, work));
-}
+const { area } = plan, scan = await readScan(plan), { width: W, height: H, cell: CELL, top: roof, sum, hits, latAt, lonAt } = scan;
 
 const inside = (ring: readonly (readonly [number, number])[], x: number, z: number) => {
   let is = false;
@@ -83,16 +28,15 @@ function triangulate(rings: [number, number][][]) {
   return Array.from({ length: t.length / 3 }, (_, i) => [all[t[3 * i]], all[t[3 * i + 1]], all[t[3 * i + 2]]] as [[number, number], [number, number], [number, number]]);
 }
 
-// Read once; changing the outlines is quick then. Another area or scan has another file.
-const read = join(BUILD_CACHE, 'lidar', project, `${Object.values(area).join('_')}${plan.depth ? `-${plan.depth}` : ''}.grid`);
-if (existsSync(read)) {
-  const bytes = readFileSync(read), n = W * H;
-  roof.set(new Float32Array(bytes.buffer, bytes.byteOffset, n));
-  sum.set(new Float32Array(bytes.buffer, bytes.byteOffset + 4 * n, n));
-  hits.set(new Uint16Array(bytes.buffer, bytes.byteOffset + 8 * n, n));
-} else {
-  await readScan();
-  writeFileSync(read, Buffer.concat([roof, sum, hits].map((a) => Buffer.from(a.buffer))));
+if (plan.bridges) {
+  const { unmarked, arches = [] } = plan.bridges;
+  if (!unmarked) for (let o = 0; o < roof.length; o++) if (scan.inside?.[o]) roof[o] = NaN; // another plan's
+  clearDecks(roof, W, H, unmarked ? scan.inside! : Uint8Array.from(roof, (v) => (v === v ? 1 : 0)));
+  const decks = deckParts(scan, arches, area, triangulate).map(({ x, z, solid }): ScannedBuilding => ({
+    name: plan.rest.name, bridge: true, facade: 'plain', wall: plan.rest.wall, ...(plan.rest.roof && { roof: plan.rest.roof }), lat: +latAt(area.south + z).toFixed(7), lon: +lonAt(area.west + x).toFixed(7), ...packed(compact(solid)),
+  }));
+  write(decks);
+  process.exit();
 }
 // What was built since.
 for (const { outline, top } of plan.added ?? []) for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
@@ -138,7 +82,7 @@ for (let first = 0; first < seen.length; first++) {
       if (i + a >= 0 && i + a < W && j + b >= 0 && j + b < H && !seen[q] && has(q) && zone[q] === mine) { seen[q] = 1; cells.push(q); }
     }
   }
-  if (at.skip || cells.length * CELL * CELL < (mine === BRIDGE ? 20 : 30)) continue;
+  if (at.skip || cells.length * CELL * CELL < (mine === BRIDGE ? 20 : mine === REST && plan.rest.least || 30)) continue;
   const pad = 4, lowI = west - pad, lowJ = south - pad, wide = east - west + 1 + 2 * pad, high = north - south + 1 + 2 * pad;
   const grounds: number[] = [];
   for (let j = Math.max(0, south - 20); j < Math.min(H, north + 20); j += 2) for (let i = Math.max(0, west - 20); i < Math.min(W, east + 20); i += 2) { const o = j * W + i; if (hits[o] && !has(o)) grounds.push(sum[o] / hits[o]); }
@@ -157,7 +101,7 @@ for (let first = 0; first < seen.length; first++) {
   buildings.push({
     name: bridge ? PASSENGER_BRIDGE : at.name, ...(mine === REST && { rest: true as const }), ...(bridge ? { facade: 'plain' as const, wall: [206, 208, 208] as [number, number, number] } : at.facade && { facade: at.facade, wall: at.wall }), ...(!bridge && at.roof && { roof: at.roof }),
     lat: +latAt(z).toFixed(7), lon: +lonAt(x).toFixed(7),
-    points: solid.points.flatMap(([a, y, b]) => [a - w, y, b - h].map((v) => Math.round(v * 100))), triangles: solid.triangles.flat(),
+    ...packed({ ...solid, points: solid.points.map(([a, y, b]) => [a - w, y, b - h]) }),
   });
 }
 /** A car park's roof without what stands on it: a rise less than a van's height and narrower than two rows of cars goes. */
@@ -184,6 +128,10 @@ function compact(s: Solid): Solid {
   });
   return { points, triangles: s.triangles.map((t) => t.map((i) => id[i]) as [number, number, number]).filter(([a, b, c]) => a !== b && b !== c && a !== c) };
 }
-writeFileSync(at(`${name}.solids.json`), `[\n${buildings.map((b) => JSON.stringify(b)).join(',\n')}\n]\n`);
-for (const b of buildings.filter((b) => b.name !== PASSENGER_BRIDGE)) console.log(`${b.name}: ${b.triangles.length / 3} triangles`);
-console.log(`${buildings.length} buildings, ${buildings.reduce((n, b) => n + b.triangles.length / 3, 0)} triangles`);
+function packed({ points, triangles }: Solid) { return { points: points.flat().map((v) => Math.round(v * 100)), triangles: triangles.flat() }; }
+function write(buildings: ScannedBuilding[]) {
+  writeFileSync(at(`${name}.solids.json`), `[\n${buildings.map((b) => JSON.stringify(b)).join(',\n')}\n]\n`);
+  for (const b of buildings.filter((b) => b.name !== PASSENGER_BRIDGE && !b.bridge)) console.log(`${b.name}: ${b.triangles.length / 3} triangles`);
+  console.log(`${buildings.length} buildings, ${buildings.reduce((n, b) => n + b.triangles.length / 3, 0)} triangles`);
+}
+write(buildings);

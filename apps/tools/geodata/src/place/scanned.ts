@@ -15,17 +15,32 @@ export interface ScanPlan {
   area: { west: number; south: number; east: number; north: number };
   /** The finest of the scan's levels that is read, where they are finer than the 0.5 m that is looked for. */
   depth?: number;
-  /** What is in no outline. Without walls: by size, as a city's. */
-  rest: { name: string } & Walls;
+  /**
+   * Instead of buildings, every bridge in the area (scannedDecks.ts): the decks that the scan marks or, if it is `unmarked`, what is highest
+   * inside `outlines`, a map (GeoJSON) of bridges. A marked scan leaves those out. arches: what carries a deck, from one end's middle to the other's.
+   */
+  bridges?: { outlines?: string; unmarked?: true; arches?: Arches[] };
+  /** What is in no outline. Without walls: by size, as a city's. least: the smallest that is taken, m²; houses are left to the open map. roof: as a zone's. */
+  rest: { name: string; least?: number; roof?: [number, number, number] } & Walls;
   /** The first outline round a roof says what it is. roof: its colour, where the photo has the sun's glare; deep: a footbridge, m from its roof to its underside; skip: made by hand instead. */
   zones: ({ name: string } & Walls & { outline: [number, number][]; roof?: [number, number, number]; deep?: number; skip?: boolean })[];
   /** Roofs built since the scan. top: as the scan has heights (m from the sea), over what it has lower there. */
   added?: { name: string; top: number; outline: [number, number][] }[];
 }
+export interface Arches {
+  name: string;
+  from: [number, number]; to: [number, number];
+  /** How many; width: across the bridge; pier: between two of them, all m. */
+  spans: number; width: number; pier: number;
+  /** The height that they spring from, m from the sea, and how far under the road they reach. */
+  spring: number; crown: number;
+}
 export interface ScannedBuilding {
   name: string;
   /** In none of the plan's outlines: left out where the city's own model has a building. */
   rest?: true;
+  /** A part of a bridge: its heights are from the sea. */
+  bridge?: true;
   facade?: Facade;
   wall?: [number, number, number];
   /** Its roof's colour; else the aerial photo's. */

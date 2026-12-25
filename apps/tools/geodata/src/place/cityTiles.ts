@@ -81,7 +81,7 @@ export async function bakeCityTile(tile: TileKey, parts: CityReader, photos: rea
   const addScanned = (s: ScannedBuilding) => add({
     points: Array.from({ length: s.points.length / 3 }, (_, i) => [s.points[3 * i] / 100, s.points[3 * i + 1] / 100, s.points[3 * i + 2] / 100]),
     triangles: Array.from({ length: s.triangles.length / 3 }, (_, i) => [s.triangles[3 * i], s.triangles[3 * i + 1], s.triangles[3 * i + 2]]),
-  }, { lat: s.lat, lon: s.lon, elevation: 0 }, numberOf(s.name + (s.facade ? '' : s.points.length + s.lat)), (tall, area, lot) => (s.facade && s.wall ? { facade: s.facade, wall: s.wall, roof: s.roof } : bySize(tall, area, lot)), { error: 1 }); // roofs that lie near each other's heights: 2 m made tents of them
+  }, { lat: s.lat, lon: s.lon, elevation: 0 }, numberOf(s.name + (s.facade ? '' : s.points.length + s.lat)), (tall, area, lot) => (s.facade && s.wall ? { facade: s.facade, wall: s.wall, roof: s.roof } : bySize(tall, area, lot)), { bridge: s.bridge, error: 1 }); // roofs that lie near each other's heights: 2 m made tents of them
   for (const s of near) if (!s.rest) addScanned(s);
   const scanned = cover.slice();
   // Nothing else stands among the terminals: the scan has all that there is.

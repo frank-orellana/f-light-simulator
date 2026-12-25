@@ -10,6 +10,10 @@ export interface RoofGrid {
   roof: Float32Array;
   /** How high its walls start: 0 at the ground, more under a footbridge. The same all over one piece of roof. */
   under?: Float32Array;
+  /** A bridge: its underside is this far under its top everywhere, m. */
+  thick?: number;
+  /** Which block of the map each cell is in: no piece goes over from one to another. */
+  block?: Uint16Array;
 }
 
 /** A cell belongs to a flat piece whose height there it is within, m. */
@@ -35,22 +39,28 @@ class Plane {
     this.sx += x; this.sy += y; this.sz += z;
     this.xx += x * x; this.xy += x * y; this.yy += y * y; this.xz += x * z; this.yz += y * z;
   }
-  fit() {
+  /** level: slopes under this are none. */
+  fit(level = LEVEL) {
     const { n } = this, mx = this.sx / n, my = this.sy / n, mz = this.sz / n;
     const xx = this.xx - n * mx * mx, xy = this.xy - n * mx * my, yy = this.yy - n * my * my, xz = this.xz - n * mx * mz, yz = this.yz - n * my * mz;
     const det = xx * yy - xy * xy;
     if (n >= 12 && det > 1e-3 * xx * yy) { this.a = (xz * yy - yz * xy) / det; this.b = (yz * xx - xz * xy) / det; } else this.a = this.b = 0;
-    if (Math.hypot(this.a, this.b) < LEVEL || Math.hypot(this.a, this.b) > 2) this.a = this.b = 0;
+    if (Math.hypot(this.a, this.b) < level || Math.hypot(this.a, this.b) > 2) this.a = this.b = 0;
     this.c = mz - this.a * mx - this.b * my;
   }
   at(x: number, y: number) { return this.a * x + this.b * y + this.c; }
   get level() { return !this.a && !this.b; }
 }
 
+/** A road over a bridge climbs less than a roof does: level pieces would make steps of it. */
+const levelIn = (g: RoofGrid) => g.thick ? 0 : LEVEL;
+/** Whether one piece may not hold both of two cells. */
+const partedIn = ({ under, block }: RoofGrid) => (o: number, q: number) => !!((under && under[o] !== under[q]) || (block && block[o] !== block[q]));
+
 /** Each cell's piece of roof (0: none) and each piece's plane, in cells. */
 export function flatPieces(g: RoofGrid): { of: Int32Array; planes: Plane[] } {
-  const { width: W, height: H } = g, z = smooth(g), of = new Int32Array(W * H), planes: Plane[] = [new Plane()];
-  const under = (o: number) => g.under?.[o] ?? 0;
+  const { width: W, height: H } = g, level = levelIn(g), z = smooth(g), of = new Int32Array(W * H), planes: Plane[] = [new Plane()];
+  const parted = partedIn(g);
   // The flattest places first: a piece grown from there has its plane right from the start.
   const rough = new Float32Array(W * H).fill(NaN), seeds: number[] = [];
   for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
@@ -66,7 +76,7 @@ export function flatPieces(g: RoofGrid): { of: Int32Array; planes: Plane[] } {
       const o = y * W + x;
       if (!of[o] && Math.abs(z[o] - z[seed]) < 0.8) plane.add(x, y, z[o]);
     }
-    plane.fit();
+    plane.fit(level);
     const start = new Plane();
     Object.assign(start, { a: plane.a, b: plane.b, c: plane.c });
     let p = start, next = 40;
@@ -76,14 +86,14 @@ export function flatPieces(g: RoofGrid): { of: Int32Array; planes: Plane[] } {
     for (let i = 0; i < queue.length; i++) {
       const o = queue[i], x = o % W, y = Math.floor(o / W);
       for (const [q, u, v] of [[o - 1, x - 1, y], [o + 1, x + 1, y], [o - W, x, y - 1], [o + W, x, y + 1]] as const) {
-        if (u < 0 || v < 0 || u >= W || v >= H || of[q] || !(Math.abs(z[q] - p.at(u, v)) < FIT) || under(q) !== under(o)) continue;
+        if (u < 0 || v < 0 || u >= W || v >= H || of[q] || !(Math.abs(z[q] - p.at(u, v)) < FIT) || parted(q, o)) continue;
         of[q] = id;
         mine.add(u, v, z[q]);
         queue.push(q);
       }
-      if (mine.n >= next) { mine.fit(); p = mine; next = mine.n * 1.6; }
+      if (mine.n >= next) { mine.fit(level); p = mine; next = mine.n * 1.6; }
     }
-    if (mine.n >= 12) mine.fit(); else mine.c = z[seed];
+    if (mine.n >= 12) mine.fit(level); else mine.c = z[seed];
     planes[id] = mine;
   };
   for (const seed of seeds) if (!of[seed]) grow(seed);
@@ -137,7 +147,7 @@ function smooth(g: RoofGrid): Float32Array {
 /** Small pieces and those at one height join their neighbours; the edges lose their steps. */
 function tidy(g: RoofGrid, z: Float32Array, of: Int32Array, planes: Plane[]) {
   const { width: W, height: H, cell } = g, least = LEAST / cell / cell;
-  const under = (o: number) => g.under?.[o] ?? 0;
+  const parted = partedIn(g);
   for (let pass = 0; pass < 6; pass++) {
     const size = new Uint32Array(planes.length), sum = new Float64Array(planes.length), beside = new Map<number, Map<number, [number, number]>>();
     for (let o = 0; o < of.length; o++) { if (of[o]) { size[of[o]]++; sum[of[o]] += z[o]; } }
@@ -149,7 +159,7 @@ function tidy(g: RoofGrid, z: Float32Array, of: Int32Array, planes: Plane[]) {
     };
     for (let y = 0; y < H - 1; y++) for (let x = 0; x < W - 1; x++) {
       const o = y * W + x;
-      for (const q of [o + 1, o + W]) if (of[o] !== of[q] && of[o] && of[q] && under(o) === under(q)) { const jump = Math.abs(z[o] - z[q]); meet(of[o], of[q], jump); meet(of[q], of[o], jump); }
+      for (const q of [o + 1, o + W]) if (of[o] !== of[q] && of[o] && of[q] && !parted(o, q)) { const jump = Math.abs(z[o] - z[q]); meet(of[o], of[q], jump); meet(of[q], of[o], jump); }
     }
     const to = Int32Array.from(planes, (_, i) => i), root = (i: number) => { while (to[i] !== i) i = to[i]; return i; };
     let joined = 0;
@@ -195,7 +205,7 @@ function tidy(g: RoofGrid, z: Float32Array, of: Int32Array, planes: Plane[]) {
   for (const [i, p] of all) {
     const inner = again.get(i);
     planes[i] = inner && inner.n >= 12 ? inner : p;
-    planes[i].fit();
+    planes[i].fit(levelIn(g));
   }
 }
 
@@ -232,7 +242,7 @@ export function edgesOf(of: Int32Array, W: number, H: number, cell: number): Edg
     if (w.length) corners.push([x, y, w]);
   }
   for (const two of [false, true]) for (const [x, y, w] of corners) if ((w.length === 2) === two) for (const d of w) if (!used.has(id(x, y) * 4 + d)) walk(x, y, d);
-  return raw.map((e) => ({ ...e, line: straight(e.line, EDGE / cell) }));
+  return raw.map((e) => ({ ...e, line: straight(e.line, Math.max(EDGE / cell, 1.1)) }));
 }
 
 /** A line with only the corners it needs, each where the straight parts beside it meet. */
@@ -289,7 +299,7 @@ function needed(line: XY[], from: number, to: number, far: number): number[] {
 
 /** The scan's buildings as one solid: x east, y up, z north, m from the grid's south-west corner. Triangles wound as solid.ts has them. */
 export function roofSolid(g: RoofGrid, triangulate: (rings: XY[][]) => [XY, XY, XY][]): Solid {
-  const { width: W, height: H, cell } = g, { of, planes } = flatPieces(g), edges = edgesOf(of, W, H, cell);
+  const { width: W, height: H, cell, thick } = g, { of, planes } = flatPieces(g), edges = edgesOf(of, W, H, cell);
   const foot = new Float64Array(planes.length);
   if (g.under) for (let o = 0; o < of.length; o++) if (of[o]) foot[of[o]] = Math.max(foot[of[o]], g.under[o]);
   const key = (p: XY) => `${Math.round(p[0] * 50)},${Math.round(p[1] * 50)}`;
@@ -307,7 +317,7 @@ export function roofSolid(g: RoofGrid, triangulate: (rings: XY[][]) => [XY, XY, 
     const p = spots.get(k)!, order = [...set].map((i) => ({ i, y: own(i, p) })).sort((a, b) => a.y - b.y);
     for (let from = 0; from < order.length;) {
       let to = from + 1;
-      while (to < order.length && order[to].y - order[to - 1].y < 0.6) to++;
+      while (to < order.length && order[to].y - order[to - 1].y < (thick ? 1.2 : 0.6)) to++;
       const group = order.slice(from, to), level = group.filter(({ i }) => planes[i].level);
       const y = level.length ? 0 : group.reduce((s, h) => s + h.y, 0) / group.length;
       for (const { i, y: is } of group) heights.set(`${i};${k}`, planes[i].level ? is : level.length ? level[0].y : y);
@@ -328,7 +338,8 @@ export function roofSolid(g: RoofGrid, triangulate: (rings: XY[][]) => [XY, XY, 
       const up = (t[1][0] - t[0][0]) * (t[2][1] - t[0][1]) - (t[1][1] - t[0][1]) * (t[2][0] - t[0][0]) > 0;
       const [a, b, c] = up ? t : [t[0], t[2], t[1]];
       add([a, heightOf(i, a)], [b, heightOf(i, b)], [c, heightOf(i, c)]);
-      if (base) add([a, base], [c, base], [b, base]);
+      if (thick) add([a, heightOf(i, a) - thick], [c, heightOf(i, c) - thick], [b, heightOf(i, b) - thick]);
+      else if (base) add([a, base], [c, base], [b, base]);
     }
   }
   for (const { left, right, line } of edges) for (let k = 1; k < line.length; k++) {
@@ -336,7 +347,7 @@ export function roofSolid(g: RoofGrid, triangulate: (rings: XY[][]) => [XY, XY, 
     // The wall of one side that stands above the other, over what the other does not hide.
     for (const [high, low, a, b] of [[left, right, p, q], [right, left, q, p]] as const) {
       if (!high) continue;
-      const base = foot[high] || -FOOT, floor = (s: XY) => (low && !foot[low] ? Math.max(base, heightOf(low, s)) : base);
+      const floor = (s: XY) => { const base = thick ? heightOf(high, s) - thick : foot[high] || -FOOT; return low && !foot[low] ? Math.max(base, heightOf(low, s)) : base; };
       const ya = heightOf(high, a), yb = heightOf(high, b), fa = floor(a), fb = floor(b), da = ya - fa, db = yb - fb;
       if (da <= 0.02 && db <= 0.02) continue;
       if (da > 0.02 && db > 0.02) { add([a, fa], [b, fb], [b, yb]); add([a, fa], [b, yb], [a, ya]); continue; }

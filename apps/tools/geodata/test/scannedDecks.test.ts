@@ -1,0 +1,64 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import earcut from 'earcut';
+import { mark, type ScanGrid } from '../src/place/lidar.ts';
+import { archParts, clearDecks, deckParts } from '../src/place/scannedDecks.ts';
+import type { Solid } from '../src/place/solid.ts';
+
+const triangulate = (rings: [number, number][][]) => {
+  const all = rings.flat(), holes = rings.slice(0, -1).map((_, i) => rings.slice(0, i + 1).flat().length), t = earcut(all.flat(), holes);
+  return Array.from({ length: t.length / 3 }, (_, i) => [all[t[3 * i]], all[t[3 * i + 1]], all[t[3 * i + 2]]] as [[number, number], [number, number], [number, number]]);
+};
+const W = 500, H = 60;
+/** A road 16 m wide from west to east that climbs from the ground to 12 m, over water at 0 m. */
+const bridge = (): ScanGrid => {
+  const on = (o: number) => { const j = Math.floor(o / W); return o % W >= 20 && o % W < 480 && j >= 20 && j < 36; }, n = W * H;
+  return {
+    width: W, height: H, cell: 1, latAt: (z) => z, lonAt: (x) => x, top: Float32Array.from({ length: n }, (_, o) => (on(o) ? Math.min(12, 1 + (o % W - 20) * 0.05) : NaN)),
+    sum: new Float32Array(n), hits: Uint16Array.from({ length: n }, (_, o) => (on(o) ? 0 : 1)),
+  };
+};
+/** The heights of its faces that look up (1) or down (-1) at a place. */
+const faces = ({ points, triangles }: Solid, x: number, z: number, way: 1 | -1) => triangles.flatMap((t) => {
+  const [a, b, c] = t.map((i) => points[i]), side = (p: number[], q: number[]) => (q[0] - p[0]) * (z - p[2]) - (q[2] - p[2]) * (x - p[0]);
+  const all = (b[0] - a[0]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[0] - a[0]);
+  if (all * way < 1e-6 || ![side(a, b), side(b, c), side(c, a)].every((s) => s * way >= 0)) return [];
+  return [(a[1] * side(b, c) + b[1] * side(c, a) + c[1] * side(a, b)) / all];
+});
+
+test('a long deck is cut into blocks, climbs with its road and has an underside and piers', () => {
+  const parts = deckParts(bridge(), [], { west: 0, south: 0 }, triangulate);
+  assert.equal(parts.length, 2);
+  const at = (x: number, way: 1 | -1) => parts.flatMap((p) => faces(p.solid, x - p.x, 27.3 - p.z, way));
+  for (const x of [60.4, 150.4, 290.4, 320.4, 450.4]) {
+    const road = Math.min(12, 1 + (x - 20) * 0.05), up = at(x, 1), down = at(x, -1);
+    assert.equal(up.length, 1, `one road at ${x}`);
+    assert.equal(down.length, 1, `one underside at ${x}`);
+    assert.ok(Math.abs(up[0] - road) < 0.4 && Math.abs(up[0] - down[0] - 1.6) < 1e-6, `${up} over ${down} at ${x}, not ${road}`);
+  }
+  const deep = parts.flatMap((p) => p.solid.points.filter((q) => q[1] < -2).map((q) => q[0] + p.x));
+  assert.ok(Math.min(...deep) > 100, 'none where the road is low');
+  assert.equal(deep.sort((a, b) => a - b).filter((x, i) => !i || x - deep[i - 1] > 30).length, 8); // every 40 m from there
+  assert.ok(parts.reduce((n, p) => n + p.solid.triangles.length, 0) < 200);
+});
+
+test('arches are open under their crown and closed at their piers', () => {
+  const [part, ...more] = archParts({ name: '', from: [0, 0], to: [100, 0], spans: 1, width: 20, pier: 10, spring: 2, crown: 2 }, () => 14);
+  assert.equal(more.length, 0);
+  const [crown] = faces(part.solid, 0.1, 0.1, -1);
+  assert.ok(Math.abs(crown - 12) < 0.3, `crown ${crown}`);
+  const [low] = faces(part.solid, 38, 0.1, -1);
+  assert.ok(low > 2 && low < 8, `near its pier ${low}`);
+  assert.equal(Math.min(...part.solid.points.map((p) => p[1])), -3);
+});
+
+test('decks inside outlines lose cars and the water beside them', () => {
+  const g = bridge(), inside = mark([[[20, 20], [480, 20], [480, 36], [20, 36]]], W, H);
+  assert.equal(inside.reduce((a, b) => a + b), 460 * 16);
+  for (let i = 300; i < 305; i++) g.top[25 * W + i] = 14; // a lorry
+  g.top[20 * W + 350] = 0; // the water, seen at the edge
+  g.top[30 * W + 400] = NaN;
+  clearDecks(g.top, W, H, inside);
+  for (const o of [25 * W + 302, 20 * W + 350, 30 * W + 400]) assert.ok(Math.abs(g.top[o] - 12) < 0.1, `${g.top[o]}`);
+  assert.ok(Number.isNaN(g.top[10 * W + 300]));
+});
