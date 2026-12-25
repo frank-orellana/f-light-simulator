@@ -91,11 +91,11 @@ is not built yet is greyed out with "Later" in the UI:
         for players). Read: ODbL 4.2-4.8, OSMF's attribution guideline, openfreemap.org; not legal advice.
         - [ ] Frank: a lawyer looks at it with the LLC's terms of use. Those and store protection (Steam)
           must not restrict these tiles (ODbL 4.7).
-      - [ ] Release Boston's own 3D model (`tiles/city`, 94 MB for all in reach) to players too, and with it a credit per city:
-        first of all, before another city is built (AIRPORTS.md, Comments).
+      - [ ] Send the store's tiles compressed. They go out as they are; a first visit to Boston (harbour, downtown, terminals, High)
+        downloads 58 MB of `tiles/city` alone. Forty of those files, 17.3 MB, are 8.5 MB with gzip and 5.5 MB with Brotli
+        (2026-12-25). Compress when uploading (`Content-Encoding`), or have Cloudflare do it; `r2Store.ts` compares tags, so mind
+        what they then say.
       - [ ] Heights: take out the false pits of the finest terrain tiles (Iguazu, Rio; SIGHTS.md, Comments).
-      - [ ] Release Marshfield v17 to the Test store: the drones' new start (2026-12-25). Until then the web and the
-        apps take it from their own copy, which is newer.
       - [ ] Host the airport search index.
       - [ ] Sync status could then also compare against the remote prod R2 `index.json`.
 - [ ] The Spots step still lets you place an RC pilot, but the game now stands them beside the aircraft: what is

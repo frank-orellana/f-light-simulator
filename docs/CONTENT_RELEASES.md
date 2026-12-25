@@ -245,8 +245,8 @@ Town's base ships everywhere. Its scenery and courses can be selected independen
 
 Geodata's Release step, **Release to players**, into the store picked there: **Practice**, a folder of
 this computer (`data/practice-store`), or **Test**, on Cloudflare R2 at `maps-test.frank-orellana.com`.
-Test is connected since 2026-12-24. On it (2026-12-25): Marshfield v16, Lake Tahoe v12, Norwood v22 and MSLP v15,
-with all the scenery in reach of them (5,959 tiles); the Android test app reads it. The public store waits
+Test is connected since 2026-12-24. On it (2026-12-25): Marshfield v17, Boston v14, Lake Tahoe v12, Norwood v22
+and MSLP v15, with all the scenery in reach of them (7,017 tiles); the Android test app reads it. The public store waits
 for the LLC's account and domain: the address is built into each version of the game.
 
 - `place/stores.ts` lists the stores; a store is `get`, `put` and `copy` (`releaseStore.ts`).
@@ -270,8 +270,9 @@ for the LLC's account and domain: the address is built into each version of the 
 - Streamed buildings, taxiways and trees (cleared from roads and houses) are made with OpenStreetMap
   (Frank, 2026-12-24: use them). `tiles/LICENCE.txt` (`place/osmLicence.ts`) goes to the store before
   any tile: the credit, the ODbL, and that anyone may reuse those tiles. A tile with no source, or that could not
-  be built, is left out: the panel says how many, and the game's request for it finds nothing. Boston's own 3D model (`tiles/city`) is not
-  released yet: online, the city has OpenStreetMap's buildings.
+  be built, is left out: the panel says how many, and the game's request for it finds nothing.
+- A city's own 3D model (`tiles/city`, so far Boston's) goes with the maps in reach of it. A new city needs, before its first
+  release: its source and licence in `osmLicence.ts` and in the list of maps' credits (`MapDataCredit.vue`).
 - To fly it: `VITE_PLACES_BASE_URL` for the game's dev server, `places-dev/practice` or the test address.
 - The game takes the online map only when its version is higher than its own copy's.
 - The game reads tree tiles made by older `WORLD_TREE_RULES`; only Geodata builds them again. A map

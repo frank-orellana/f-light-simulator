@@ -64,9 +64,8 @@ our own sources at some of these places. The list and its data stand; I would ch
 
 **The order I recommend**
 
-1. **Release `city` tiles to players first.** Until then a new city model is seen only on our own network and in the Android
-   test app. The release code already knows which tiles a flight needs (`flightTiles.ts`, `city`): what is left is to turn it
-   on, and each city's credit, as Boston's was public domain and most here are not.
+1. **Done 2026-12-25: releases to players carry `city` tiles**, Boston's first. Each new city adds its credit, in the store's
+   notice and in the game (CONTENT_RELEASES.md, Maps for players): Boston's was public domain and most here are not.
 2. **Washington**, as above.
 3. **San Francisco with the step for unmarked scans, before Zurich and Haneda.** That step opens 11 airports here, all the
    American data is in the public domain, and our photos and heights work there today. Chicago can prove the scan half on the way.
@@ -132,7 +131,7 @@ What stands in the way, by piece of work:
 - **Licences in the tiles:** all of this can sit in the `city` layer, apart from OpenStreetMap's (ODbL). Outlines for fit C must
   then not come from OpenStreetMap, or the layer falls under its licence. The American national outlines (USA Structures) have
   some 300 at Washington's and San Francisco's airports; their terms are still to be read.
-- **Releases to players do not carry `city` tiles yet** (todo/geodata.md): the same for all.
+- **Releases to players carry `city` tiles** since 2026-12-25; each city needs its credit first (CONTENT_RELEASES.md).
 
 ### Which American scans mark buildings
 
