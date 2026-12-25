@@ -24,7 +24,7 @@ import { tileName, tileOf, tileRect, type TileKey } from './worldTiles.ts';
 export const WORLD_TREE_ZOOM = 14;
 export const WORLD_TREE_VERSION = 1;
 /** Goes up when trees are placed by other rules (geodata worldTrees.ts, treeClearings.ts): tiles made before are made again. */
-export const WORLD_TREE_RULES = 2;
+export const WORLD_TREE_RULES = 3;
 const HEADER_BYTES = 8;
 const RECORD_BYTES = 8;
 const MAX_U16 = 65535;
@@ -155,11 +155,12 @@ export interface TreeClearings {
   buildings: readonly Rings[];
   roads: readonly { line: Line; half: number; paved: number }[];
   green: readonly Rings[];
+  water: readonly Rings[];
 }
 
 /**
- * The trees that stand clear of the buildings and roads: land cover is 10 m pixels, so it can
- * put a tree on a house or in a street.
+ * The trees that stand clear of the buildings, roads and water: land cover is 10 m pixels, so it can
+ * put a tree on a house, in a street or off a river's bank.
  */
 export function treesClearOf(trees: readonly WorldTree[], c: TreeClearings): WorldTree[] {
   const blocked = treeBlocker(c);
@@ -235,6 +236,7 @@ export function treeBlocker(c: TreeClearings): (x: number, y: number) => boolean
   const buildings = byCell(c.extent, c.buildings, (b) => b.flat(), () => 0);
   const roads = byCell(c.extent, c.roads, (r) => r.line, (r) => r.half);
   const green = byCell(c.extent, c.green, (g) => g.flat(), () => 0);
+  const water = byCell(c.extent, c.water, (w) => w.flat(), () => 0);
   return (x, y) => {
     let beside = false;
     for (const { line, half, paved } of roads(x, y)) {
@@ -242,6 +244,6 @@ export function treeBlocker(c: TreeClearings): (x: number, y: number) => boolean
       if (d2 <= paved * paved) return true;
       beside ||= d2 <= half * half;
     }
-    return (beside && !green(x, y).some((g) => inside(g, x, y))) || buildings(x, y).some((b) => inside(b, x, y));
+    return (beside && !green(x, y).some((g) => inside(g, x, y))) || buildings(x, y).some((b) => inside(b, x, y)) || water(x, y).some((w) => inside(w, x, y));
   };
 }

@@ -38,8 +38,8 @@ test('streetsIn: a street over two tiles is whole and there once, a railway is n
   const next = { ...tile, x: tile.x + 1 };
   const road = (line: [number, number][], kind = 'minor') => ({ line, half: 10, paved: 8, kind, bridge: false });
   const tiles = [
-    { tile, clearings: { extent: 4096, buildings: [], green: [], roads: [road([[2048, 2048], [4160, 2048]]), road([[0, 0], [4096, 4096]], 'rail')] } },
-    { tile: next, clearings: { extent: 4096, buildings: [], green: [], roads: [road([[-64, 2048], [2048, 2048]])] } },
+    { tile, clearings: { extent: 4096, buildings: [], green: [], water: [], roads: [road([[2048, 2048], [4160, 2048]]), road([[0, 0], [4096, 4096]], 'rail')] } },
+    { tile: next, clearings: { extent: 4096, buildings: [], green: [], water: [], roads: [road([[-64, 2048], [2048, 2048]])] } },
   ];
   const r = tileRect(origin, tile), z = (r.z0 + r.z1) / 2, side = r.x1 - r.x0;
   const streets = streetsIn(origin, tiles, { x: r.x1, z, half: 3000 });

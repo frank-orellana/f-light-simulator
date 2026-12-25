@@ -54,9 +54,11 @@ test('treesClearOf: trees on a building or a road are left out, a courtyard keep
   const building = [[[1000, 1000], [1400, 1000], [1400, 1400], [1000, 1400]], [[1150, 1150], [1250, 1150], [1250, 1250], [1150, 1250]]] as [number, number][][];
   const roads = [{ line: [[0, 3000], [4096, 3000]] as [number, number][], half: 20, paved: 10 }];
   const trees = [tree(1050, 1050), tree(1200, 1200), tree(2000, 2000), tree(500, 3010), tree(500, 3050)];
-  const kept = treesClearOf(trees, { extent: 4096, buildings: [building], roads, green: [] });
+  const kept = treesClearOf(trees, { extent: 4096, buildings: [building], roads, green: [], water: [] });
   assert.deepEqual(kept.map((t) => [Math.round(t.u * 4096), Math.round((1 - t.v) * 4096)]), [[1200, 1200], [2000, 2000], [500, 3050]]);
-  assert.equal(treesClearOf(trees, { extent: 4096, buildings: [], roads: [], green: [] }).length, trees.length);
+  assert.equal(treesClearOf(trees, { extent: 4096, buildings: [], roads: [], green: [], water: [] }).length, trees.length);
+  const pond = [[[1900, 1900], [2100, 1900], [2100, 2100], [1900, 2100]]] as [number, number][][];
+  assert.equal(treesClearOf(trees, { extent: 4096, buildings: [], roads: [], green: [], water: [pond] }).length, trees.length - 1, 'one stood in the pond');
 });
 
 test('treesClearOf: on green ground trees stand up to the paving, elsewhere past the pavement', async () => {
@@ -67,8 +69,8 @@ test('treesClearOf: on green ground trees stand up to the paving, elsewhere past
   const green = [[[[0, 1005], [4096, 1005], [4096, 1025], [0, 1025]]]] as [number, number][][][];
   const at = (list: { v: number }[]) => list.map((t) => Math.round((1 - t.v) * 4096));
   const trees = [985, 1000, 1008, 1015, 1022, 1045, 1055].map((y) => tree(2000, y));
-  assert.deepEqual(at(treesClearOf(trees, { extent: 4096, buildings: [], roads, green })), [1015, 1055]);
-  assert.deepEqual(at(treesClearOf(trees, { extent: 4096, buildings: [], roads, green: [] })), [1055]);
+  assert.deepEqual(at(treesClearOf(trees, { extent: 4096, buildings: [], roads, green, water: [] })), [1015, 1055]);
+  assert.deepEqual(at(treesClearOf(trees, { extent: 4096, buildings: [], roads, green: [], water: [] })), [1055]);
 });
 
 test('world tree tiles say by which rules and from whose land cover they were made', async () => {
@@ -85,7 +87,7 @@ test('clearingCover: a point in a map\'s metres is on what the tile it falls in 
   const origin = { lat: 42.36294444, lon: -71.00638888, elevation: 5.8 };
   const tile = tileOf(origin.lat, origin.lon, 14), rect = tileRect(origin, tile);
   // A road from west to east a quarter of the way down from the tile's north edge, 20 units each side.
-  const clearings = { extent: 4096, buildings: [[[[2000, 3000], [2100, 3000], [2100, 3100], [2000, 3100]]]] as [number, number][][][], green: [], roads: [{ line: [[-64, 1024], [4160, 1024]] as [number, number][], half: 20, paved: 10 }] };
+  const clearings = { extent: 4096, buildings: [[[[2000, 3000], [2100, 3000], [2100, 3100], [2000, 3100]]]] as [number, number][][][], green: [], water: [], roads: [{ line: [[-64, 1024], [4160, 1024]] as [number, number][], half: 20, paved: 10 }] };
   const onRoad = clearingCover(origin, [{ tile, clearings }]);
   const unit = (rect.x1 - rect.x0) / 4096, x = (rect.x0 + rect.x1) / 2, z = rect.z1 - (rect.z1 - rect.z0) / 4;
   assert.ok(onRoad(x, z) && onRoad(rect.x0 + 1, z), 'to the edge');

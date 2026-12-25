@@ -3,7 +3,7 @@
 // wet cells over Zurich and Boston differ from what sixteen z14 tiles give).
 import { decodeMvtGeometryRings, fetchCachedOpenFreeMapPbf } from './openFreeMapBuildings.ts';
 import { encodeWorldWater, WATER_SIDE, type TileKey } from './simCore.ts';
-import { decodeLayers } from './treeClearings.ts';
+import { decodeLayers, isWater } from './treeClearings.ts';
 
 /** Fills a tile's shape (rings with y down from the north, extent units a side; holes too) into wet, rows from the south. */
 export function fillWater(wet: Uint8Array, side: number, rings: readonly (readonly (readonly [number, number])[])[], extent: number) {
@@ -28,8 +28,7 @@ export async function bakeWaterTile(tile: TileKey): Promise<Uint8Array | undefin
   if (!pbf) return undefined;
   const wet = new Uint8Array(WATER_SIDE ** 2), layer = decodeLayers(pbf, ['water']).get('water');
   for (const f of layer?.features ?? []) {
-    // Not what runs under the ground, is dry part of the year, or is a pool in a garden.
-    if (f.type !== 3 || f.tags.get('brunnel') === 'tunnel' || f.tags.get('intermittent') === 1 || f.tags.get('class') === 'swimming_pool') continue;
+    if (!isWater(f)) continue;
     fillWater(wet, WATER_SIDE, decodeMvtGeometryRings(f.geom), layer!.extent);
   }
   return encodeWorldWater(wet);

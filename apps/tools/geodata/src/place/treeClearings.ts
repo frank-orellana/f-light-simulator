@@ -1,6 +1,6 @@
 // Where trees do not grow, from OpenStreetMap through OpenFreeMap's z14 vector tiles (the same
-// cached tiles the world buildings come from): building footprints and road corridors. Land
-// cover is 10 m pixels, so on its own it puts trees on houses and in streets.
+// cached tiles the world buildings come from): building footprints, road corridors and water. Land
+// cover is 10 m pixels, so on its own it puts trees on houses, in streets and in rivers.
 import { fetchCachedOpenFreeMapPbf, PbReader, decodeMvtGeometryRings } from './openFreeMapBuildings.ts';
 import {
   clipLine, STREET_KINDS, tileBounds, tileOf, tileRect, treesClearOf, WORLD_TREE_ZOOM,
@@ -25,6 +25,10 @@ const GREEN = ['grass', 'wood', 'wetland', 'farmland'];
 const STREET_WIDTH_M: Record<StreetKind, number> = {
   motorway: 14, trunk: 12, primary: 12, secondary: 10, tertiary: 9, minor: 7.5, service: 4.5, raceway: 11, busway: 7,
 };
+
+/** Whether a shape of the map's water is some: not what runs under the ground, is dry part of the year, or is a pool in a garden. */
+export const isWater = ({ type, tags }: { type: number; tags: ReadonlyMap<string, unknown> }) =>
+  type === 3 && tags.get('brunnel') !== 'tunnel' && tags.get('intermittent') !== 1 && tags.get('class') !== 'swimming_pool';
 
 export interface TileRoad { line: [number, number][]; half: number; paved: number; kind: string; bridge: boolean }
 export interface TileClearings extends TreeClearings { roads: TileRoad[] }
@@ -92,7 +96,7 @@ const cache = new Map<string, Promise<TileClearings>>();
 const KEEP = 64;
 
 /**
- * A z14 tile's buildings, roads and green ground, in its vector-tile units; none where the map has no tile (open sea).
+ * A z14 tile's buildings, roads, green ground and water, in its vector-tile units; none where the map has no tile (open sea).
  * Rejects when the tile could not be had, so that no trees are kept as clear of streets nobody saw.
  */
 export function tileClearings(tile: TileKey): Promise<TileClearings> {
@@ -108,8 +112,8 @@ export function tileClearings(tile: TileKey): Promise<TileClearings> {
 
 async function load(tile: TileKey): Promise<TileClearings> {
   const pbf = await fetchCachedOpenFreeMapPbf(tile);
-  if (!pbf) return { extent: 4096, buildings: [], roads: [], green: [] };
-  const layers = decodeLayers(pbf, ['building', 'transportation', 'landcover']);
+  if (!pbf) return { extent: 4096, buildings: [], roads: [], green: [], water: [] };
+  const layers = decodeLayers(pbf, ['building', 'transportation', 'landcover', 'water']);
   const extent = layers.get('building')?.extent ?? layers.get('transportation')?.extent ?? 4096;
   const { west, east, south, north } = tileBounds(tile);
   const metresPerUnit = (east - west) * 111320 * Math.cos((south + north) / 2 * Math.PI / 180) / extent;
@@ -122,10 +126,10 @@ async function load(tile: TileKey): Promise<TileClearings> {
       line, half: wide.half / metresPerUnit, paved: wide.paved / metresPerUnit, kind, bridge: over === 'bridge',
     }));
   });
-  return { extent, buildings: areas('building'), roads, green: areas('landcover', GREEN) };
+  return { extent, buildings: areas('building'), roads, green: areas('landcover', GREEN), water: (layers.get('water')?.features ?? []).filter(isWater).map((f) => decodeMvtGeometryRings(f.geom)) };
 }
 
-/** A world tile's trees without those on buildings and roads. */
+/** A world tile's trees without those on buildings, on roads and in water. */
 export async function clearTileTrees(tile: TileKey, trees: WorldTree[]): Promise<WorldTree[]> {
   return trees.length ? treesClearOf(trees, await tileClearings(tile)) : trees;
 }
