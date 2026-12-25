@@ -130,8 +130,9 @@ export async function imageryPixels(src: WorldImagerySource, z: number, x: numbe
   const left = Math.min(TILE - sub, (x - (ax << dz)) * sub);
   const top = Math.min(TILE - sub, (y - (ay << dz)) * sub);
   try {
-    const { data } = await sharp(bytes)
-      .resize(TILE, TILE)
+    // By itself first: sharp does one resize a run, the last one asked for.
+    const whole = await sharp(bytes).resize(TILE, TILE).png().toBuffer();
+    const { data } = await sharp(whole)
       .extract({ left, top, width: sub, height: sub })
       .resize(TILE, TILE)
       .removeAlpha()
