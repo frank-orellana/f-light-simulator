@@ -1,6 +1,7 @@
 // The aircraft's shadow falls on a few meshes at a time, those down the sunlight from it, but each
 // mesh that may show it works out where it is, at every corner and in every pixel. Over Boston on
 // Medium that was a tenth of a phone's frame. So the rest are drawn without, until it comes near.
+import type { Plane } from '@babylonjs/core/Maths/math.plane';
 import type { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import type { SubMesh } from '@babylonjs/core/Meshes/subMesh';
@@ -22,12 +23,22 @@ export const choosesItself = new WeakSet<AbstractMesh>();
 
 /** Where the aircraft's shadow falls in a scene, while only what is near it shows it. */
 const lines = new WeakMap<Scene, { at: Vector3; sunlight: Vector3 }>();
-/** Whether a mesh is to be drawn with the aircraft's shadow: for those a batch draws (batch.ts). */
-export function shadowNear(scene: Scene, mesh: AbstractMesh): boolean {
+/** Whether a mesh is to be drawn with the aircraft's shadow, for these planes of a camera: for those a batch draws (batch.ts). */
+export function shadowNear(scene: Scene, mesh: AbstractMesh, planes: readonly Plane[]): boolean {
   const line = lines.get(scene);
   if (!line) return true;
   const { centerWorld: c, radiusWorld } = mesh.getBoundingInfo().boundingSphere;
-  return fromShadow(line.at, line.sunlight, c.x, c.y, c.z, radiusWorld) < NEAR;
+  return fromShadow(line.at, line.sunlight, c.x, c.y, c.z, radiusWorld) < NEAR && isSpotSeen(line.at, line.sunlight, mesh, planes);
+}
+
+/** Whether these planes of a camera have in them any of where the shadow can fall on a mesh: down the sunlight, between its top and its foot. */
+export function isSpotSeen(at: Vector3, sunlight: Vector3, mesh: AbstractMesh, planes: readonly Plane[]): boolean {
+  if (sunlight.y > -0.05) return true; // the sun so low that it falls anywhere
+  const { minimumWorld: low, maximumWorld: high } = mesh.getBoundingInfo().boundingBox;
+  const from = Math.max(0, (high.y - at.y) / sunlight.y), to = Math.max(0, (low.y - at.y) / sunlight.y), middle = (from + to) / 2;
+  const x = at.x + sunlight.x * middle, y = at.y + sunlight.y * middle, z = at.z + sunlight.z * middle;
+  const reach = (to - from) / 2 * Math.hypot(sunlight.x, sunlight.y, sunlight.z) + NEAR;
+  return planes.every(({ normal: n, d }) => n.x * x + n.y * y + n.z * z + d > -reach);
 }
 
 /** Has a frozen material look again at how it draws this mesh, as Material.markDirty has it for all it is on. */
@@ -62,14 +73,15 @@ export function createAircraftShade(scene: Scene) {
   /** Materials with a shader still being made, this frame. */
   const waiting = new Set<object>();
   return {
-    /** Before the scene is drawn, for what is about to be: the aircraft at this place. */
-    update(at: Vector3, sunlight: Vector3) {
-      const { data, length } = scene.getActiveMeshes();
+    /** Before the scene is drawn, for what is about to be: the aircraft at this place. Whether any of it shows the shadow. */
+    update(at: Vector3, sunlight: Vector3): boolean {
+      const { data, length } = scene.getActiveMeshes(), planes = scene.frustumPlanes;
+      let shown = false;
       waiting.clear();
       lines.set(scene, { at, sunlight });
       for (let i = 0; i < length; i++) {
         const mesh = data[i], off = without.has(mesh);
-        if (choosesItself.has(mesh)) continue;
+        if (choosesItself.has(mesh)) { shown ||= mesh.receiveShadows; continue; } // drawn only with some that show it
         if (!off && !mesh.receiveShadows || !mesh.subMeshes?.length) continue;
         const { centerWorld: c, radiusWorld } = mesh.getBoundingInfo().boundingSphere;
         const away = fromShadow(at, sunlight, c.x, c.y, c.z, radiusWorld);
@@ -80,7 +92,9 @@ export function createAircraftShade(scene: Scene) {
           set(mesh, true);
           waiting.add(mesh.material!); // asked again the next frame
         }
+        shown ||= isSpotSeen(at, sunlight, mesh, planes);
       }
+      return shown;
     },
     /** Every mesh as it was. */
     restore() {

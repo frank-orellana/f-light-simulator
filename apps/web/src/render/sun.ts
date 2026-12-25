@@ -40,7 +40,7 @@ export function createSun(scene: Scene) {
   let listed: readonly AbstractMesh[] | undefined;
   // Only with no shadows of the scenery's, which show on all of it.
   const near = createAircraftShade(scene), plane = new Vector3();
-  scene.onAfterActiveMeshesEvaluationObservable.add(() => { if (generator && !shade) near.update(plane, sun.direction); });
+  scene.onAfterActiveMeshesEvaluationObservable.add(() => { if (generator) generator.wanted = !!shade || near.update(plane, sun.direction); });
 
   function makeGenerator(next: ShadowDetail) {
     generator?.dispose();

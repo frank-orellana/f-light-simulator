@@ -48,7 +48,7 @@ class Host extends Mesh {
   private multi: WEBGL_multi_draw | null | undefined;
   private readonly all: ReadonlyMap<Mesh, Hooks>;
   /** Which of them it draws now. */
-  takes: (mesh: Mesh) => boolean = () => true;
+  takes: (mesh: Mesh, planes: readonly Plane[]) => boolean = () => true;
 
   constructor(name: string, scene: Scene, like: Mesh, all: ReadonlyMap<Mesh, Hooks>, receiveShadows: boolean) {
     super(name, scene);
@@ -72,7 +72,7 @@ class Host extends Mesh {
     const { meshes, away } = seen;
     let n = 0;
     for (const mesh of this.all.keys()) {
-      if (!mesh.isEnabled(false) || !mesh.isVisible || !mesh.isInFrustum(planes) || !this.takes(mesh)) continue;
+      if (!mesh.isEnabled(false) || !mesh.isVisible || !mesh.isInFrustum(planes) || !this.takes(mesh, planes)) continue;
       const { centerWorld: c } = mesh.getBoundingInfo().boundingSphere;
       const far = eye ? (c.x - eye.x) ** 2 + (c.y - eye.y) ** 2 + (c.z - eye.z) ** 2 : 0;
       let i = n++;
@@ -170,8 +170,8 @@ export function createBatch(name: string, scene: Scene, { shadow = true, last = 
     if (!shadow) return;
     shaded = new Host(`${name} shaded`, scene, like, all, true);
     if (last) late.add(shaded);
-    shaded.takes = (m) => !ready() || shadowNear(scene, m);
-    plain.takes = (m) => made && !shadowNear(scene, m);
+    shaded.takes = (m, planes) => !ready() || shadowNear(scene, m, planes);
+    plain.takes = (m, planes) => made && !shadowNear(scene, m, planes);
   };
   return {
     /** A mesh that stands still, its matrix frozen: with the same material and kinds of data as the others. Leaves as it is disposed of. */

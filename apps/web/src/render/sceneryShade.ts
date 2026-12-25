@@ -51,6 +51,8 @@ export interface Casters { trees: readonly AbstractMesh[]; buildings: readonly A
  * never drawn nor read with this filtering: one byte, as there must be some.
  */
 export class DepthShadow extends ShadowGenerator {
+  /** Whether anything in sight shows it: else it is not drawn, but for the first times, when its shaders are made. */
+  wanted = true;
   constructor(size: number, light: DirectionalLight) {
     super(size, light, false, undefined, true);
     this.usePercentageCloserFiltering = true;
@@ -59,6 +61,9 @@ export class DepthShadow extends ShadowGenerator {
   protected override _createTargetRenderTexture() {
     this._textureType = Constants.TEXTURETYPE_UNSIGNED_BYTE;
     super._createTargetRenderTexture();
+    const map = this._shadowMap!, isDue = map._shouldRender.bind(map);
+    let first = 60;
+    map._shouldRender = () => (this.wanted || first-- > 0) && isDue();
   }
 }
 
