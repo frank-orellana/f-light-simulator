@@ -245,8 +245,8 @@ Town's base ships everywhere. Its scenery and courses can be selected independen
 
 Geodata's Release step, **Release to players**, into the store picked there: **Practice**, a folder of
 this computer (`data/practice-store`), or **Test**, on Cloudflare R2 at `maps-test.frank-orellana.com`.
-Test is connected since 2026-12-24. On it (2026-12-25): Marshfield v13, Lake Tahoe v11, Norwood v22 and MSLP v14,
-with 3,213 tiles of scenery; the Android test app reads it. The public store waits
+Test is connected since 2026-12-24. On it (2026-12-25): Marshfield v16, Lake Tahoe v12, Norwood v22 and MSLP v15,
+with all the scenery in reach of them (5,959 tiles); the Android test app reads it. The public store waits
 for the LLC's account and domain: the address is built into each version of the game.
 
 - `place/stores.ts` lists the stores; a store is `get`, `put` and `copy` (`releaseStore.ts`).
@@ -263,17 +263,19 @@ for the LLC's account and domain: the address is built into each version of the 
   number than its build. **Undo** releases the earlier files under a new number, because the game only
   takes higher ones. **Take down** removes the map from the list; its files stay.
 - Distant scenery is in `tiles/<set>/`, named by the index (`tiles`). A tile that changed makes a new
-  set. Undo leaves the scenery as it is. Only tiles already built are released.
+  set. Undo leaves the scenery as it is.
+- A release takes every tile the game may ask for on a flight within the map's `worldReach_m`, at Ultra
+  (`place/flightTiles.ts`, from the same rule the game loads by), and builds those not there or in a format of
+  before. A map never released before can take many minutes; the next time only what changed is built.
 - Streamed buildings, taxiways and trees (cleared from roads and houses) are made with OpenStreetMap
   (Frank, 2026-12-24: use them). `tiles/LICENCE.txt` (`place/osmLicence.ts`) goes to the store before
-  any tile: the credit, the ODbL, and that anyone may reuse those tiles. A tile the map lacks here is not
-  released, and the game's request for it finds nothing. Boston's own 3D model (`tiles/city`) is not
+  any tile: the credit, the ODbL, and that anyone may reuse those tiles. A tile with no source, or that could not
+  be built, is left out: the panel says how many, and the game's request for it finds nothing. Boston's own 3D model (`tiles/city`) is not
   released yet: online, the city has OpenStreetMap's buildings.
 - To fly it: `VITE_PLACES_BASE_URL` for the game's dev server, `places-dev/practice` or the test address.
 - The game takes the online map only when its version is higher than its own copy's.
-- A tile in a format of before is left out without a word: build the map's tiles again first. The three
-  maps of 2026-12-25 were released from a folder put together for it, as each copy had some old ones.
-- Only tiles someone flew near are built, so scenery thins out some km from the airport: see todo/geodata.md.
+- The game reads tree tiles made by older `WORLD_TREE_RULES`; only Geodata builds them again. A map
+  online keeps its old trees until it is released again.
 - To do: a public store beside Test, downloads of races (`content/<digest>.json`), and not asking for
   scenery the store does not have.
 

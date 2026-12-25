@@ -95,10 +95,10 @@ Which build is it?
   Previews show it too; the dev server does not, as it follows the files.
 - **On the phone:** the app's name under its icon, and Android's App info, such as `0.2.0-test+fb7d42bf`.
 
-The test app takes Boston from this copy's Geodata and builds again, there, any tile in a format of before. Where Boston
-was never built, copy the tiles from a copy that has them, or set `F_LIGHT_PLACES` to its `apps/tools/geodata/data/places`
-(tiles are then built again in that copy). Sizes on 2026-12-25: test 128.9 MB, of which Boston's 3D model is over half
-of what was added; offline 46.6 MB.
+The test app takes Boston from this copy's Geodata, and builds there every tile in reach that is missing or in a format of
+before: some 10 minutes the first time, seconds after that. To save it, set `F_LIGHT_PLACES` to the
+`apps/tools/geodata/data/places` of a copy that has them (what is missing is then built in that copy).
+Sizes on 2026-12-25: test 137.2 MB, of which Boston's scenery is 142 MB (its 3D model 94 MB); offline 46.6 MB.
 The test app is saved as `.cache/android/f-light-test.apk`; `pnpm android:smoke SERIAL --test` tests it.
 
 The APK requires Android 11 (API 30) or newer. Use the kPad for minimum-version tests.
