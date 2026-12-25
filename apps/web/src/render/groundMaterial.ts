@@ -14,6 +14,7 @@ import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Vector3, Vector4 } from '@babylonjs/core/Maths/math.vector';
 import type { Scene } from '@babylonjs/core/scene';
 import type { GroundImage, WaterGrid } from '@f-light/core/map';
+import { HAZE_FROM_EYE } from './haze';
 import { DETAIL_SHADER, detailTexture } from './groundDetail';
 
 /** The ground's colours beyond the photos, here and on the world's terrain. */
@@ -296,6 +297,7 @@ uniform float detailOn;
   override getCustomCode(shaderType: string) {
     if (shaderType !== 'fragment') return null;
     return {
+      ...HAZE_FROM_EYE,
       CUSTOM_FRAGMENT_DEFINITIONS: definitions,
       CUSTOM_FRAGMENT_UPDATE_DIFFUSE: `
 #ifdef PHOTO_GROUND
