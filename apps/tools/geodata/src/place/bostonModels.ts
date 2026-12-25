@@ -26,7 +26,7 @@ const FOOT = 1200 / 3937;
 const SHIFT = [731100, 2902900] as const, SIDE = 5000;
 /** The city's tiles that there are. */
 const TILES = new Set((
-  'A_9 A_10 B_4 B_5 B_6 B_8 B_9 B_10 B_11 C_4 C_5 C_6 C_8 C_9 C_10 C_11 D_3 D_4 D_5 D_6 D_7 D_8 D_9 D_10 D_11 D_12 D_13 '
+  'A_10 B_4 B_5 B_6 B_8 B_9 B_10 B_11 C_4 C_5 C_6 C_8 C_9 C_10 C_11 D_3 D_4 D_5 D_6 D_7 D_8 D_9 D_10 D_11 D_12 D_13 '
   + 'E_3 E_4 E_5 E_6 E_7 E_8 E_9 E_10 E_11 E_12 E_13 F_4 F_5 F_6 F_7 F_8 F_9 F_10 F_11 F_12 G_2 G_4 G_5 G_6 G_7 G_8 G_9 G_10 G_11 '
   + 'H_2 H_3 H_4 H_5 H_6 H_7 H_8 H_9 H_10 H_11 I_2 I_3 I_4 I_5 I_6 I_7 I_8 I_9 I_10 J_2 J_3 J_4 J_5 J_6 J_7 J_9 '
   + 'K_1 K_2 K_3 K_4 K_5 K_6 K_7 L_1 L_2 L_4 L_6 L_7 M_4 M_6 M_7 N_4 N_5 N_6 N_7 O_6 O_7').split(' '));
