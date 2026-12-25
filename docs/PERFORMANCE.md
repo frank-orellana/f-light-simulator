@@ -473,7 +473,7 @@ through: a batch's meshes are not among those, and have to be told. It leaves ou
 on High, none on Low).
 
 **The pictures**: the clock held still and the aircraft, cameras and sun put in the same place, so two builds can be compared pixel by
-pixel, beside the old build against itself. 230 views of the final code (every preset, winter, Boston; 24 spots at random in each summer preset):
+pixel, beside the old build against itself. 230 views of the final code (every preset, autumn, Boston; 24 spots at random in each summer preset):
 113 are the same to the last bit. In the rest of those without the aircraft near, at most 213 pixels of 3.2 million differ (Ultra), 164 of
 1.4 million in the others; Boston's differ as much between two loads of the old build (1691 against 2389). All of it is ties between
 overlapping trees at the same depth, won by whichever is drawn later: the old build drawing in the opposite order changes the same pixels
@@ -491,6 +491,34 @@ the wearer once to allow an address; other builds can then be served at the same
 
 Looping over a Map's pairs for every tile made 20 KB of garbage a frame: an array of objects makes none.
 The trial, and the scripts that measured and compared all this (`apps/web/e2e/_*.ts`), are on the local branch `scenery-webgl`, not for the game.
+
+### Distant trees that flicker (25 December 2026)
+
+As the view turns, by less than a pixel even, distant trees flicker; in a headset it made Frank dizzy. Older than the batches, which add none
+(17,931 pixels jump between frames before them, 17,906 after). Two causes, both a pixel shown or not with nothing between:
+
+- the dots the farthest trees fade out through (`distanceFade.ts`), most of it. They are fixed to the screen, so each eye has others;
+- leaves cut out at half their alpha. The depth's precision hardly matters (near plane at 0.15 or 0.5 m: 357 and 348).
+
+**What is done** (`render/softEdges.ts`): both go into the picture's antialiasing instead (alpha to coverage: a leaf's edge fills 1 to 4 of a pixel's
+4 samples). Models, pictures and draws stay. High, 1200x675, pixels off by more than 16 of 255 from an ideal picture (9 times the pixels)
+and jumping between frames: runway 10,660 to 7,881, from above 12,189 to 7,408.
+
+| Cost | Without | With |
+| --- | ---: | ---: |
+| Quest 3 in VR, High: script; GPU time of a frame | 5.6 ms; 7.6 ms | 5.6 ms; 7.6 ms |
+| Blackview, Low, woods | 39.4 fps | 38.9 fps |
+| kPad, Low, woods | 44.0 fps | 41.0 fps |
+| kPad, Medium, woods / flight | 18.8 / 39.8 fps | 17.9 / 37.4 fps |
+| S21 Ultra, High, woods (one turn, hot) | 35.0 fps | 32.9 fps |
+
+4 turns each, but for the S21. The Low rows were measured with Low's antialiasing off, where the version kept does nothing.
+So it is the player's choice, "Steady distant trees" (`steadyTrees`): in VR only unless changed. `?bench=manual&steady=always` (or `off`, `vr`) measures it.
+
+**If it is needed elsewhere**: `softEdges()` says in which pictures. Only an antialiased one: with a single sample a leaf is drawn whole and grows, so
+"Always" does nothing with anti-aliasing off (Low), nor on the radio's screen, a texture of its own. Other scenery cut out or faded by dots (houses through
+`fadeWithDistance`, fences) can have it too: `coverByAlpha(material)`, a shader that writes its edge as alpha, and `fadeWithDistance(..., soft)` for a last level only
+(between two levels the dots are each other's complement; soft, both would be half there).
 
 ### VR: both eyes in one pass (23 December 2026)
 
