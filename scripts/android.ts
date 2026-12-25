@@ -37,7 +37,7 @@ if (test) {
   for (const slug of PACKED) {
     const manifest = JSON.parse(readFileSync(join(root, 'apps/web/public/places', slug, 'place.json'), 'utf8')) as PlaceManifest;
     // As a release to players, and the city's own 3D model with it.
-    await Promise.all(flightTiles(manifest, true).map(async ({ kind, tile, name }) => {
+    await Promise.all(flightTiles(manifest).map(async ({ kind, tile, name }) => {
       const data = await getOrBakeWorldTile(db, kind, tile, PLACES_DIR);
       if (!data) return void missing.push(name);
       tiles.set(`tiles/${name}`, data);

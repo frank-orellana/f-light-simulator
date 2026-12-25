@@ -506,7 +506,7 @@ export const es: Messages = {
   mapRunwayCount: (n: number) => (n === 1 ? '1 pista' : `${n} pistas`),
   imageryCredit: (source: string) => `Imágenes aéreas: ${source}`,
   terrainCredit: (source: string) => `Elevación: ${source}`,
-  mapDataCredit: 'Datos de mapa y edificios:', distantCredit: 'Fotos, árboles y terreno lejanos, adaptados de:',
+  mapDataCredit: 'Datos de mapa y edificios:', distantCredit: 'Fotos, árboles y terreno lejanos, adaptados de:', cityCredit: 'Boston en 3D, adaptado de:',
   maps: {
     marshfield: { name: 'Marshfield, MA', description: 'Un aeropuerto municipal real junto a las marismas: una pista larga. Para empezar.' },
     town: { name: 'Aeródromo del pueblo', description: 'Dos pistas, hangares y una azotea donde aterrizar. Para practicar.' },

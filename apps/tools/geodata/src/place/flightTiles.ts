@@ -19,8 +19,7 @@ const LAYER_ZOOM = 14, COARSE_ZOOM = 6;
 export interface FlightTile { kind: DynamicTileKind; tile: TileKey; name: string }
 type Flown = Pick<PlaceManifest, 'id' | 'origin' | 'bounds' | 'worldReach_m' | 'tier' | 'detailZones' | 'detailPolygons' | 'detailTiles'>;
 
-/** city: also a city's own 3D model, which no release carries yet. */
-export function flightTiles(m: Flown, city = false): FlightTile[] {
+export function flightTiles(m: Flown): FlightTile[] {
   const origin = { lat: m.origin.lat, lon: m.origin.lon, elevation: m.origin.elevation_m }, half = m.worldReach_m;
   const away = (r: ReturnType<typeof tileRect>) => Math.hypot(Math.max(r.x0 - half, -half - r.x1, 0), Math.max(r.z0 - half, -half - r.z1, 0));
   const found = new Map<string, FlightTile>();
@@ -58,7 +57,7 @@ export function flightTiles(m: Flown, city = false): FlightTile[] {
   for (const tile of grid(LAYER_ZOOM, SKYLINE)) {
     const d = away(tileRect(origin, tile)), inCity = cityOf(tile) !== undefined && d <= SKYLINE;
     for (const kind of ['buildings', 'aeroways', 'trees', 'streets'] as const) if (d <= REACH[kind] || (kind === 'buildings' && inCity)) add(kind, tile);
-    if (city && inCity) add('city', tile);
+    if (inCity) add('city', tile);
   }
   return [...found.values()];
 }

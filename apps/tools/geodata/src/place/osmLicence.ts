@@ -43,6 +43,10 @@ The other folders hold no OpenStreetMap data and are not under this licence. Ada
             cloudless (https://s2maps.eu) by EOX IT Services GmbH (contains modified Copernicus
             Sentinel data 2016), CC BY 4.0
   terrain/  Terrain Tiles by Mapzen, https://github.com/tilezen/joerd/blob/master/docs/attribution.md
+  city/     Boston: the city's 3D model of its buildings (Boston Planning Department) and its property
+            records (https://data.boston.gov), Public Domain Dedication and License (PDDL) 1.0:
+            https://opendatacommons.org/licenses/pddl/1-0/ ; Logan Airport's buildings from the laser
+            scan of the USGS 3D Elevation Program, 2021 (public domain); colours from MassGIS photos
 
 The land cover under trees/: © ESA WorldCover project 2021 (contains modified Copernicus Sentinel data
 2021), CC BY 4.0. https://creativecommons.org/licenses/by/4.0/

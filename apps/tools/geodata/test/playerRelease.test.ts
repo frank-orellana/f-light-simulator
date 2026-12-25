@@ -147,7 +147,7 @@ test('Distant scenery: only what is near, in the format of today, beside its lic
   assert.equal(first.tiles, 3);
   assert.ok(first.missing > 100, 'those there are not are counted');
   assert.equal(s.tiles(), 'tiles/1');
-  assert.match(s.read('tiles/LICENCE.txt')!, /OpenStreetMap[^]*Open Database License/);
+  assert.match(s.read('tiles/LICENCE.txt')!, /OpenStreetMap[^]*Open Database License[^]*city\/ +Boston/);
   assert.deepEqual([s.read(`tiles/1/imagery/${near}.jpg`), s.read(`tiles/1/imagery/${far}.jpg`), s.read(`tiles/1/aeroways/${nearLayer}.bin`), s.read(`tiles/1/buildings/${nearLayer}.bin`)], ['a', undefined, taxiways, undefined]);
   s.tile(near, 'b');
   assert.equal((await s.release()).version, 1);

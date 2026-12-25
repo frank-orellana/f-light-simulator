@@ -18,6 +18,9 @@ defineProps<{ full?: boolean }>();
       <a href="https://doi.org/10.5281/zenodo.3939050" target="_blank" rel="noopener">Copernicus Global Land Cover 2019, Buchhorn et al.</a> ·
       <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> ·
       <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">Terrain Tiles, Mapzen</a>
+      <br>{{ t.cityCredit }}
+      <a href="https://www.bostonplans.org/3d-data-maps" target="_blank" rel="noopener">City of Boston (PDDL)</a> ·
+      <a href="https://www.usgs.gov/3d-elevation-program" target="_blank" rel="noopener">USGS 3D Elevation Program</a>
     </template></span>
 </template>
 
