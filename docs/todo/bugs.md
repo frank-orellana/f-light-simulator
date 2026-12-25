@@ -108,13 +108,6 @@ tight policy and no Node in the page; no secrets in the repository (secret scann
 protection are on). Tried: someone who signs up with another person's email and a password loses
 the password and the session once the owner signs in with a code (Better Auth does it). Left:
 
-- [ ] The game's dev server is open to the network (`vite --host`), with no device guard (the
-      controllers app and the track builder have one), and passes `/api` to the local
-      server, which runs in dev mode (`DEV_WRITES`) for any local or private address. So anyone
-      on the same Wi-Fi can read and change the controller database through port 5173, and what
-      `pnpm controllers:export` then ships. Fix: in `apps/web/vite.config.ts`, let only this PC or
-      a paired device (`allowDevice`, as the tools do) reach `/api/v1/controllers/*` other than
-      `shipped` and `images`; phones keep playing as now.
 - [ ] Auto-update runs whatever the feed folder holds. Until the installers are signed (and the
       updater checks the publisher, todo/platforms.md, Packaging), keep the R2 key that can write
       `desktop/windows/` on Frank's PC only, separate from the places' keys if the stores share a

@@ -9,6 +9,7 @@ import { ownTiles } from './ownTiles.ts';
 import { deviceFrom, deviceName, saveHitches, saveResult } from './e2e/perfStore.ts';
 import { placesDevPath } from './placesProxy.ts';
 import { contentSecurityPolicy, headersFile, hostedHeaders, readHeadersFile } from './securityHeaders.ts';
+import { gameApiAllows } from './devApi.ts';
 
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
@@ -108,6 +109,25 @@ const devPerf = (): Plugin => {
 };
 
 /**
+ * Before the proxy (below): other devices on the network reach these servers, and the local API
+ * takes controller database changes from any of them, so only what the game calls goes on
+ * (devApi.ts). The controllers app has its own server, behind the device guard.
+ */
+const gameApiOnly = (): Plugin => {
+  const only: Connect.NextHandleFunction = (req, res, next) => {
+    if (gameApiAllows(req.method, req.url)) return next();
+    res.statusCode = 403;
+    res.setHeader('Content-Type', 'application/json');
+    res.end('{"error":"not_from_the_game"}');
+  };
+  return {
+    name: 'game-api-only',
+    configureServer: (server) => { server.middlewares.use(only); },
+    configurePreviewServer: (server) => { server.middlewares.use(only); },
+  };
+};
+
+/**
  * Chrome and Edge send a crash report (out of memory, a hung page) to the endpoint the page's
  * Reporting-Endpoints header names: the API's /v1/reports. Only from a secure page (localhost
  * or https), and only to https or localhost. Dev and preview send the header themselves; a
@@ -198,7 +218,7 @@ function builtUrls(mode: string): [string | undefined, string | undefined] {
 
 export default defineConfig(({ command, mode }) => ({
   base: './',
-  plugins: [vue(), content(mode), devVersion(), treeSet(), missingFiles(), renderReload(), devPerf(), crashReports(), securityHeaders(mode, ...builtUrls(mode))],
+  plugins: [vue(), content(mode), devVersion(), treeSet(), missingFiles(), renderReload(), devPerf(), gameApiOnly(), crashReports(), securityHeaders(mode, ...builtUrls(mode))],
   define: {
     __OWN_TILES__: JSON.stringify([...new Set([...ownTiles(), ...(mode === 'android' ? packedTiles : [])])]),
     __APP_VERSION__: command === 'serve' ? 'globalThis.__appVersion' : JSON.stringify(currentVersion()),
