@@ -119,7 +119,10 @@ the aircraft approaches, and some POIs ship with the app.
    loaded parent stands in for a tile still loading, the map's own terrain is drawn where it
    has some, and everything fades into haze from 6 km. Plain land and sea colours.
    The physics stands on the tiles shown: the renderer hands them to `FieldMap.world`
-   (core `WorldGround`), whose sea counts as water. Where no tile is shown, the edge of the
+   (core `WorldGround`), whose sea counts as water, and whose lakes and rivers come from tiles of their own
+   (`tiles/water/12`, core `worldWater.ts`, OpenStreetMap, some 4 KB each). `render/worldWater.ts` paints them on two
+   pictures that go with the camera, read by the map's own ground and the world's alike; the map's own `water.json`
+   (2.5 km, with the editor's corrections) goes over them. Where no tile is shown, the edge of the
    map's terrain carries on. At Marshfield the two were measured apart by 0.4 m on average
    (2.7 m at worst): the tiles ease into the terrain's edge over 250 m (`EDGE_BLEND`), and the
    physics stands on the eased tiles. A tile turning into its children can still shift the

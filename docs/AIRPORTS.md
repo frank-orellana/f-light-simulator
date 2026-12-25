@@ -176,8 +176,7 @@ Three blocks of points at each place, 2026-12-25. Density: all returns, a square
 - **Sights:** the Mall, the Capitol, the monuments and museums; the river approach.
 - **Bridges, the Pentagon and Rosslyn** (2026-12-25): `scans/pentagon.json`, `rosslyn.json` (large buildings only: `least`), and
   `virginia-bridges.json`, `washington-bridges.json` for some 250 parts of bridges and viaducts, 40,000 triangles.
-- **Open:** the river in two shades, and the bridges' photo lying on it under them: the game's own water ends 2.5 km from an
-  airport's middle (`waterReach`), beyond it is only the photo; walls' materials (by size
+- **Open:** walls' materials (by size
   now); the ribs of Terminal 2's vaults come out jagged; the airport's photo is soft (1.9 m a pixel): the national service has
   0.3 m (USGSNAIPPlus), but took 20 to 60 s a request that day.
 - **Learnt for the others:** look at a model before counting on it: a "3D buildings" layer may be blocks. A district needs no
@@ -198,7 +197,7 @@ Three blocks of points at each place, 2026-12-25. Density: all returns, a square
 - **Bridges:** from the national scan (`scans/zurich-bridges.json`, `zurich-airport-bridges.json`): it marks them, and `depth` 2 asks for
   19 MB a km². **Ground:** the usual heights are 30 m ones from space here, and swelled up under the bridges; the country's own
   2 m grid is used instead, for all of Switzerland. The city is beyond the map's own ground, where its photo is 1.6 m a pixel.
-- **Open:** the river is the photo only (real water ends 2.5 km from the airport); walls by kind and size only; the terminals' glass and names of stands not
+- **Open:** walls by kind and size only; the terminals' glass and names of stands not
   compared with photos; phones and laptops not tried.
 
 ### 4. San Francisco (KSFO)
