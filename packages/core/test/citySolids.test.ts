@@ -63,6 +63,13 @@ test('a bridge cut into parts, its deck\'s top in one and its underside in the n
   assert.equal(is.heightAt(400, 500, 10), 0); // what is under it
 });
 
+test('a pier that ends in another part\'s deck stays solid; beside it, under the deck, is open', () => {
+  const deck = block(0.5, 0.5, [400, 20, 22, 10], true), pier = block(0.5, 0.5, [4, 0, 21, 4], true); // its top is over the deck's underside
+  const { is } = world({ buildings: [deck, pier] }); // the sea is at -5
+  assert.deepEqual(at(is, [500.5, 5, 498.4]), { depth: 0.4, normal: [0, 0, -1], surface: 'concrete' });
+  assert.ok(at(is, [500.5, 5, 496]).depth < 0);
+});
+
 test('two buildings wall to wall: no way out leads into the other', () => {
   const { is } = world({ buildings: [block(0.5, 0.5, [20, -1.2, 30, 20]), block(0.52, 0.5, [20, -1.2, 30, 20])] });
   assert.deepEqual(at(is, [509, 10, 493]).normal, [0, 0, -1]);

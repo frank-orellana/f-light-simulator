@@ -22,7 +22,7 @@ const SIZE = 12;
 interface Rect { x0: number; z0: number; x1: number; z1: number }
 interface Placed { b: CityBuilding; x: number; z: number; tile: string }
 /** A building's faces over one cell. */
-interface Near { at: Placed; faces: Float64Array }
+interface Near { at: Placed; faces: Float64Array; /** A bridge's: the faces of every bridge there. */ bridge?: Float64Array }
 interface Cell { all: Placed[]; near?: Near[] }
 /** The way out of a building: how far, and which way. */
 export interface WayOut { depth: number; normal: Vec3 }
@@ -114,9 +114,10 @@ export class CitySolids {
     out.depth = Infinity;
     for (const near of this.near(p[0], p[2])) {
       const foot = footOf(near.at, ground, sea);
-      if (p[1] < foot + near.at.b.tall + KERB && inside(near.faces, p[0], p[1] - foot, p[2])) {
+      const faces = p[1] < foot + near.at.b.tall + KERB ? solidBy(near, p[0], p[1] - foot, p[2]) : undefined;
+      if (faces) {
         found = true;
-        this.leave(near.faces, foot, p, out, ground, sea, from);
+        this.leave(faces, foot, p, out, ground, sea, from);
       }
     }
     return found;
@@ -167,33 +168,44 @@ export class CitySolids {
     const d = deep + PAST, x = p[0] + faces[f + 9] * d, y = p[1] + faces[f + 10] * d, z = p[2] + faces[f + 11] * d;
     return this.near(x, z).some((near) => {
       const foot = footOf(near.at, ground, sea);
-      return y < foot + near.at.b.tall && inside(near.faces, x, y - foot, z);
+      return y < foot + near.at.b.tall && !!solidBy(near, x, y - foot, z);
     });
   }
 }
 
 /**
- * A bridge's parts over a cell as one: the files cut a bridge into parts by where each triangle
- * lies (bostonModels.ts, SPAN), so a deck's top can be in one part and its underside in the next.
- * Judged alone, the part with only the top would be solid all the way down to the sea under it.
+ * Gives each bridge over a cell the faces of all of them: the files cut a bridge into parts by where
+ * each triangle lies (bostonModels.ts, SPAN), so a deck's top can be in one part and its underside in
+ * the next. Judged alone, the part with only the top would be solid all the way down to the sea.
  * Every bridge stands on the sea, so their faces share one foot.
  */
 function joinBridges(near: Near[]): Near[] {
   const bridges = near.filter(({ at }) => at.b.sea);
   if (bridges.length < 2) return near;
-  const faces = new Float64Array(bridges.reduce((n, { faces }) => n + faces.length, 0));
-  let n = 0, tall = -Infinity;
-  for (const bridge of bridges) {
-    faces.set(bridge.faces, n);
-    n += bridge.faces.length;
-    tall = Math.max(tall, bridge.at.b.tall);
+  const bridge = new Float64Array(bridges.reduce((n, { faces }) => n + faces.length, 0));
+  let n = 0;
+  for (const { faces } of bridges) {
+    bridge.set(faces, n);
+    n += faces.length;
   }
-  const first = bridges[0].at;
-  return [...near.filter(({ at }) => !at.b.sea), { at: { ...first, b: { ...first.b, tall } }, faces }];
+  return near.map((one) => (one.at.b.sea ? { ...one, bridge } : one));
+}
+
+/**
+ * The faces that make a point solid, if any: the building's own, or for a deck those of all the
+ * bridges there. Under another part's underside it is still solid with walls round it: in a pier
+ * that ends in the deck on it.
+ */
+function solidBy({ faces, bridge }: Near, x: number, y: number, z: number): Float64Array | undefined {
+  if (!inside(faces, x, y, z)) return undefined;
+  if (!bridge || inside(bridge, x, y, z)) return bridge ?? faces;
+  return walledIn(faces, x, y, z) ? faces : undefined;
 }
 
 type Ground = (x: number, z: number) => number;
 const NONE: readonly Near[] = [];
+/** The four level ways along the axes: which axis (0 x, 2 z) and which way. */
+const SIDES = [[0, 1], [0, -1], [2, 1], [2, -1]] as const;
 const footOf = ({ b, x, z }: Placed, ground: Ground, sea: number) => (b.sea ? sea : ground(x, z));
 
 /** Whether the city's model has a building of this place and size: a good part of its ground is built on there. */
@@ -244,6 +256,22 @@ function inside(t: Float64Array, x: number, y: number, z: number): boolean {
     if (above > 0 && above < least) { least = above; roof = up > 0; }
   }
   return roof;
+}
+
+/** Whether a point has walls round it: looking along x and z, three ways of four end at the back of one. */
+function walledIn(t: Float64Array, x: number, y: number, z: number): boolean {
+  let backs = 0;
+  for (const [axis, way] of SIDES) {
+    let least = Infinity, back = false;
+    for (let f = 0; f < t.length; f += SIZE) {
+      const out = t[f + 9 + axis] * way;
+      if (Math.abs(out) <= LEVEL) continue;
+      const far = (t[f + 9] * (t[f] - x) + t[f + 10] * (t[f + 1] - y) + t[f + 11] * (t[f + 2] - z)) / out;
+      if (far > 0 && far < least && within(t, f, axis ? x : x + far * way, y, axis ? z + far * way : z)) { least = far; back = out > 0; }
+    }
+    if (back) backs++;
+  }
+  return backs >= 3;
 }
 
 /** Whether a point on a face's plane is on the face: looked at along the axis it faces most. */
