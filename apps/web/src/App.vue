@@ -117,6 +117,7 @@ import TrainingHud from './ui/TrainingHud.vue';
 import { tagCopy, trainingCopy, type TrainingInputKind } from './ui/trainingCopy';
 import TrainingSummary from './ui/TrainingSummary.vue';
 import RaceHud from './ui/RaceHud.vue';
+import { createFlightRecordings } from './dev/flightRecordings';
 import BuildTag from './ui/BuildTag.vue';
 import RaceSummary from './ui/RaceSummary.vue';
 import MissionHud from './ui/MissionHud.vue';
@@ -1352,6 +1353,35 @@ function playerRecentre() {
   recentreView();
   showHint(t.inGame.viewCentred);
 }
+/** The last minutes flown, kept for bug reports: dev and preview builds only. */
+const recordings = (import.meta.env.DEV || import.meta.env.MODE === 'preview') && !benchOn ? createFlightRecordings() : undefined;
+/** A recording flown again beside the aircraft, over and over, from this moment of the flight's clock. */
+let flownAgain: { ghost: Ghost; from: number } | undefined;
+function saveRecording() {
+  const { graphics, wind, flight } = profile.value;
+  const saved = recordings!.save({
+    build: __APP_VERSION__, stage: import.meta.env.MODE, system: browserSummary(), saved: new Date().toISOString(),
+    map: session.map.id, aircraft: flown.value ?? '', mode: flight.mode, course: flight.track ?? flight.tutorial ?? '', view: view.value,
+    controller: pad.value?.key ?? '', assist: session.assist, wind, restartInPlace: session.restartInPlace,
+    graphics: presetOf(graphics), scenery: graphics.scenery, shadows: graphics.shadows,
+  });
+  showHint(saved ? t.recording.saved : t.recording.none, 2500);
+}
+/** A free flight where the recording was made, with its aircraft, and the recording as a ghost. */
+async function openRecording() {
+  const recording = await recordings!.pick();
+  const map = String(recording?.meta.map), aircraft = String(recording?.meta.aircraft);
+  const known = findMap(map).id === map || (await catalogReady)?.some((p) => p.slug === map);
+  if (!recording || !known || !findAircraft(aircraft)?.flight) return showHint(t.recording.unreadable, FAILED_MS);
+  hint.value = '';
+  await fly({ ...profile.value.flight, mode: 'freeflight', map, aircraft, track: undefined, tutorial: undefined });
+  if (flying.value) flownAgain = { ghost: recording.ghost, from: session.sim.time };
+}
+const recordingKey = (e: KeyboardEvent) => {
+  if (e.code !== 'F8' || e.repeat) return;
+  e.preventDefault();
+  saveRecording();
+};
 /** Reload bypassing the cache: Firefox honours the non-standard flag, others ignore it. */
 const reloadPage = () => (location as Location & { reload(force?: boolean): void }).reload(true);
 
@@ -1792,6 +1822,8 @@ async function startFlight(choice: FlightChoice, latest: () => boolean) {
   } else if (choice.mode === 'training' && !findLesson(choice.tutorial)) throw new Error(`No lesson ${choice.tutorial}`);
   useAircraft(choice.aircraft);
   prepareGroundStart();
+  if (flownAgain) renderer?.setGhost(null);
+  flownAgain = undefined;
   controlWatch = new ControlWatch();
   if (startTraining(choice)) {
     stopRace();
@@ -2251,6 +2283,7 @@ function frame(elapsed: number) {
     : controls;
   // A lesson's step can hold the world still while it shows a control (the controls still read).
   session.update(stepDt, flightControls, running && !trainingSnapshot.value?.freeze);
+  if (running) recordings?.sample(session, flightControls, flown.value);
   if (running) watchFlight(elapsed);
   if (!running) controlCalls.rest();
   else {
@@ -2278,6 +2311,10 @@ function frame(elapsed: number) {
     renderer?.setGhost(ghostShown ? ghostAt : null);
     const guide = profile.value.raceGuide;
     renderer?.setRaceProgress({ next: snap.nextStep, after: snap.afterStep, missed: snap.missed, guide: guide === 'track' ? undefined : guide });
+  }
+  if (flownAgain) {
+    const { ghost, from } = flownAgain;
+    renderer?.setGhost(ghostPose(ghost, (session.sim.time - from) % ghost.lapTime, ghostAt.position, ghostAt.orientation) ? ghostAt : null);
   }
   if (trainingRunner && running) {
     const snap = trainingRunner.update(stepDt, session.aircraft.state, flightControls, session.aircraft.assist);
@@ -2647,6 +2684,7 @@ onMounted(async () => {
       save();
     }
   }).catch(reportAsyncError);
+  if (recordings) addEventListener('keydown', recordingKey);
   if (import.meta.env.DEV) {
     addEventListener('hashchange', onHashChange);
     flyTestTrack().catch(reportAsyncError);
@@ -2659,6 +2697,7 @@ onBeforeUnmount(() => {
   keepScreenOn(false);
   removeEventListener('online', onOnline);
   removeEventListener('keydown', keyPressed);
+  removeEventListener('keydown', recordingKey);
   removeEventListener('click', onUiClick, { capture: true });
   document.removeEventListener('visibilitychange', onVisibility);
   clearTimeout(headsetTipTimer);
@@ -2719,6 +2758,7 @@ onErrorCaptured((_err, instance) => {
     :places="placeCatalog"
     :closable="canReturn" :after-run="hasFlown" :first-visit="firstVisit" :switch-bound="!!mapping?.flightMode"
     :switch-level="status.assistBySwitch ? status.assist : undefined" :pad-hints="!!pad?.standard" @fly="fly" @resume="resumeWith" @change="pickAssist" @configure="setupFor = $event" @settings="settingsOpen = true" @close="flying = true"
+    :recordings="!!recordings" @save-recording="saveRecording" @open-recording="openRecording().catch(reportAsyncError)"
     @loading="menuLoading"
   />
 

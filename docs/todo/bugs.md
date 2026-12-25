@@ -151,8 +151,3 @@ Left for later:
         went at the same time: a `ModelError` of another copy of the module. Not seen again; cause unknown.
       - [ ] The geodata tool's pages are opened by no test (`pnpm playthrough tool` opens the track
         builder and the model editor): it needs a server on a database of its own.
-
-- [ ] Flight recordings for bug reports, dev and preview builds only (core flightRecording.ts):
-      keep a FlightRecorder sampling every frame, and a way to save the last minutes as a file
-      with what was flown (build, map, aircraft, view, settings); a dev page to fly one again as
-      a ghost (recordingGhost). Env2 (UI), 2026-12-24.

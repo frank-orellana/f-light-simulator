@@ -4,6 +4,8 @@
 // cannot be loaded: the player is told, and the menu still works.
 import { TRACKS } from '@f-light/core/race/tracks';
 import { testTrackHash } from '@f-light/core/editor/testRun';
+import { parseFlightRecording, RECORDING_STRIDE } from '@f-light/core/flightRecording';
+import { readFileSync } from 'node:fs';
 import type { Page } from 'playwright';
 
 /** The longest wait for the page to answer: GitHub builds the scenery with no graphics card, which holds it. */
@@ -404,6 +406,43 @@ export async function failedFlight(page: Page, note: Note) {
   if (!await fly.isVisible()) await press(page, /Free flight/);
   await fly.click();
   await page.locator('button.fly').waitFor({ state: 'detached', timeout: SLOW }).catch(() => note('no flight starts after one that failed'));
+}
+
+/** A flight saved with F8 and from the menu, for a bug report, and opened again: it flies as a ghost, where and with what it was flown. */
+export async function flightRecording(page: Page, note: Note) {
+  await page.locator('button.fly').first().click();
+  await page.locator('button.fly').waitFor({ state: 'detached' });
+  await page.evaluate(() => { Object.assign(globalThis, { __axes: [0, -1, 0, 0] }); });
+  await page.waitForTimeout(4000);
+  const saved = async (save: () => Promise<void>) => {
+    const [file] = await Promise.all([page.waitForEvent('download', { timeout: SLOW }), save()]);
+    const path = await file.path(), recording = parseFlightRecording(JSON.parse(readFileSync(path, 'utf8')));
+    if (!recording) note(`flight recording: ${file.suggestedFilename()} cannot be read back`);
+    return { path, recording };
+  };
+  const { path, recording } = await saved(() => page.keyboard.press('F8'));
+  const seconds = recording ? recording.samples.at(-RECORDING_STRIDE)! - recording.samples[0] : 0;
+  if (seconds < 2) note(`flight recording: ${seconds.toFixed(1)} s kept of 4 flown`);
+  for (const [name, is] of Object.entries({ map: 'marshfield', aircraft: 'cadet', restartInPlace: undefined, scenery: undefined, view: undefined, build: undefined })) {
+    const has = recording?.meta[name];
+    if (is ? has !== is : has === undefined) note(`flight recording: its ${name} is ${has}`);
+  }
+  await page.keyboard.press('Escape');
+  const paused = await saved(() => page.getByRole('button', { name: /^Save flight/ }).click({ timeout: SLOW }));
+  await page.waitForTimeout(700);
+  const later = await saved(() => page.getByRole('button', { name: /^Save flight/ }).click({ timeout: SLOW }));
+  if (later.recording?.samples.length !== paused.recording?.samples.length) note('flight recording: it goes on while paused');
+
+  const open = async (file: string | { name: string; mimeType: string; buffer: Buffer }) => {
+    const [chooser] = await Promise.all([page.waitForEvent('filechooser', { timeout: SLOW }), page.getByRole('button', { name: /^Fly a saved recording/ }).click({ timeout: SLOW })]);
+    await chooser.setFiles(file);
+  };
+  await open({ name: 'other.json', mimeType: 'application/json', buffer: Buffer.from('{}') });
+  await page.locator('.hint').filter({ hasText: 'no flight recording' }).waitFor({ timeout: SLOW }).catch(() => note('flight recording: another file is not refused'));
+  await page.evaluate(() => { Object.assign(globalThis, { __axes: [0, 0, 0, 0] }); });
+  await open(path);
+  await page.locator('.start').waitFor({ state: 'detached', timeout: SLOW }).catch(() => note('flight recording: opened, no flight starts'));
+  await page.waitForTimeout(1500); // a page error while the ghost flies would show
 }
 
 /** Picks each option of the first dropdown on the page in turn, and leaves each open a moment. */

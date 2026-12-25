@@ -58,7 +58,7 @@ export interface FlightChoice {
  * now instead of the one chosen here.
  */
 const props = defineProps<{
-  initial: FlightChoice; progress?: Progress; places?: readonly ResolvedPlaceEntry[]; closable: boolean; afterRun: boolean; firstVisit?: boolean; switchBound?: boolean; switchLevel?: AssistLevel; padHints?: boolean;
+  initial: FlightChoice; progress?: Progress; places?: readonly ResolvedPlaceEntry[]; closable: boolean; afterRun: boolean; firstVisit?: boolean; switchBound?: boolean; switchLevel?: AssistLevel; padHints?: boolean; /** Flight recordings (dev and preview builds): buttons to save and to open one. */ recordings?: boolean;
 }>();
 /**
  * change: each pick, kept even if the menu is closed without flying (not over a paused run);
@@ -67,7 +67,7 @@ const props = defineProps<{
  * aircraft shown is on its way, or is in (or there is none to wait for).
  */
 const emit = defineEmits<{
-  fly: [choice: FlightChoice]; resume: [choice: FlightChoice]; change: [choice: FlightChoice]; configure: [aircraft: string]; settings: []; close: []; loading: [on: boolean, aircraft?: AircraftSpec];
+  fly: [choice: FlightChoice]; resume: [choice: FlightChoice]; change: [choice: FlightChoice]; configure: [aircraft: string]; settings: []; close: []; saveRecording: []; openRecording: []; loading: [on: boolean, aircraft?: AircraftSpec];
 }>();
 
 const mode = ref<FlightMode>(props.initial.mode);
@@ -530,6 +530,12 @@ defineExpose({ navigate, confirm, goBack });
         <span v-if="back || closable" class="hint-chip"><kbd>B</kbd> {{ back ? t.back : backLabel }}</span>
       </span>
       <span v-if="screen !== 'mode'" class="mode">{{ t.modes[mode].name }}</span>
+      <template v-if="recordings">
+        <button v-if="closable" class="text" :aria-label="t.recording.saveTip" :title="t.recording.saveTip" @click="emit('saveRecording')">
+          <span class="long">{{ t.recording.save }}</span><span class="short" aria-hidden="true">⏺︎</span>
+        </button>
+        <button class="icon" :aria-label="t.recording.open" :title="t.recording.open" @click="emit('openRecording')">⏵︎</button>
+      </template>
       <button class="text" :aria-label="t.settings" @click="emit('settings')">
         <span class="long">{{ t.settings }}</span><span class="short" aria-hidden="true">⚙︎</span>
       </button>
