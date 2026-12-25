@@ -508,7 +508,7 @@ const featureFiles = features && {
   ...(has(FEATURE_FILES.buildings) && features.footprintsSourceId
     ? { buildings: { file: FEATURE_FILES.buildings, sourceId: features.footprintsSourceId } }
     : {}),
-  ...(has(FEATURE_FILES.water) ? { water: { file: FEATURE_FILES.water, sourceId: builtWaterSourceId ?? features.landCoverSourceId } } : {}),
+  ...(has(FEATURE_FILES.water) ? { water: { file: FEATURE_FILES.water, sourceId: builtWaterSourceId ?? (doStep('features') ? undefined : previous?.features?.water?.sourceId) ?? features.landCoverSourceId } } : {}),
   ...(has(FEATURE_FILES.streets) ? { streets: { file: FEATURE_FILES.streets, format: STREET_FILE_FORMAT, sourceId: STREETS_SOURCE_ID } } : {}),
 };
 
