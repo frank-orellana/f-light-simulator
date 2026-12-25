@@ -3,8 +3,11 @@
 // held a frame for 100 ms and more, seen as a stutter every few seconds of flying.
 import type { TerrainChunk } from '@f-light/core/terrain';
 
-/** ms a frame: no further job or step of one starts after it, so a frame may take this long and one step more. */
-const BUDGET = 2;
+/**
+ * ms a frame: no further job or step of one starts after it, so a frame may take this long and one step more.
+ * More the more jobs wait, up to MOST: with the least alone a slow device never caught up, and flew over bare ground.
+ */
+const LEAST = 2, MOST = 8, A_JOB = 0.2;
 
 /**
  * What builds something. A long one is a generator: it yields every ms or so, and goes on in the same frame
@@ -30,7 +33,7 @@ export function createBuildQueue() {
     /** Each frame. */
     run() {
       if (!jobs.size && !ground.size && !begun) return;
-      const until = performance.now() + BUDGET;
+      const until = performance.now() + Math.min(MOST, LEAST + A_JOB * (jobs.size + ground.size));
       do {
         if (begun) {
           const { steps } = begun;
