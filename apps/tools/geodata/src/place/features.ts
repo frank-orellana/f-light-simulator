@@ -14,6 +14,7 @@ import { boxes, joinRoofs, rectangle, rise, separate, type Footprint, type Point
 import { fixSampler, type SceneryFix } from './sceneryFixes.ts';
 import sharp from 'sharp';
 import { EsaWorldCoverSampler } from './esaWorldCover.ts';
+import { ForestTypes } from './forestTypes.ts';
 import { fetchNhdWater, USGS_NHD_SOURCE_ID, type NhdPageFetcher } from './usgsNhd.ts';
 import {
   buildingCover, clearingCover, encodeStreets, encodeTreeFile, geoToLocal, localToGeo, random, TREE_SPECIES, type BuildingKind, type BuildingRow, type GeoPoint, type TreeRecord,
@@ -27,7 +28,7 @@ import { squareClearings, streetsIn } from './treeClearings.ts';
  * Stands are mixed, as real ones are: the class only says what most of the trees are.
  * Each tree is written as kind = shape + 2 x place, shape 0 broadleaf, 1 conifer.
  */
-export interface Stand { place: 0 | 1 | 2; conifers: number; density: number; height: [number, number] }
+export interface Stand { place: 0 | 1 | 2; conifers: number; density: number; height: [number, number]; /** The forest type map says better how many are conifers, where it knows (forestTypes.ts). */ typed?: true }
 
 export interface FeatureRecipe {
   /** Optional ArcGIS feature layer of footprint polygons, and its sources row. */
@@ -202,6 +203,8 @@ export interface TreeGround {
   treeless: FeatureRecipe['treeless'];
   classAt: (x: number, z: number) => number;
   onBuilding: (x: number, z: number) => boolean;
+  /** The share of conifers where a stand is `typed`; undefined: not known. */
+  conifersAt?: (x: number, z: number) => number | undefined;
   /** What the map says besides: streets, and the buildings the place's own footprints lack. */
   cleared?: (x: number, z: number) => boolean;
 }
@@ -216,7 +219,7 @@ const INNER_REACH = 1000;
  * out among them, so those already there must stay. Beyond it, each cell has its own randomness.
  */
 export function plantTreeRecords(ground: TreeGround, reach: number, [cx, cz]: Point = [0, 0]): TreeRecord[] {
-  const { forest, treeless, classAt, onBuilding, cleared } = ground;
+  const { forest, treeless, classAt, onBuilding, conifersAt, cleared } = ground;
   const SPACING = 9;
   const out: TreeRecord[] = [];
   const plant = (x: number, z: number, rand: () => number, seedRand: () => number) => {
@@ -225,7 +228,7 @@ export function plantTreeRecords(ground: TreeGround, reach: number, [cx, cz]: Po
     if (!stand || here >= stand.density || treeless(tx, tz) || onBuilding(tx, tz) || cleared?.(tx, tz)) return;
     const [low, high] = stand.height;
     const tall = low + (high - low) * Math.sqrt(size); // more tall trees than short ones
-    const species = (conifer < stand.conifers ? 1 : 0) + 2 * stand.place;
+    const species = (conifer < ((stand.typed && conifersAt?.(tx, tz)) ?? stand.conifers) ? 1 : 0) + 2 * stand.place;
     out.push({ x: tx, z: tz, height: tall, species, seed: Math.floor(seedRand() * 256) });
   };
   const inner = Math.min(reach, INNER_REACH), cells = Math.ceil(2 * inner / SPACING);
@@ -261,6 +264,9 @@ export function treeGround(s: FeatureRecipe, source: TreeGround['classAt'], onBu
   };
 }
 
+/** Whether the forest type map has a say in its trees. */
+export const typesForest = (s: Pick<FeatureRecipe, 'forest'>) => Object.values(s.forest).some((stand) => stand.typed);
+
 /** The trees, and the streets they keep off. */
 async function trees(ctx: FeatureContext, s: FeatureRecipe, esa?: EsaWorldCoverSampler, built: readonly BuildingRow[] = []) {
   const centre: Point = ctx.pilot ?? [0, 0];
@@ -269,7 +275,13 @@ async function trees(ctx: FeatureContext, s: FeatureRecipe, esa?: EsaWorldCoverS
   // Land cover is coarse (10 m pixels), so it can put a tree inside a building: keep them 1.5 m off the walls.
   const onBuilding = buildingCover(built, 1.5);
   const square = { x: centre[0], z: centre[1], half: s.treeReach }, tiles = await squareClearings(ctx.origin, square);
-  const ground = { ...treeGround(s, classAt, onBuilding, ctx.fixes), cleared: clearingCover(ctx.origin, tiles) };
+  let conifersAt: TreeGround['conifersAt'];
+  if (typesForest(s)) {
+    const types = new ForestTypes(), [south, west] = localToGeo(ctx.origin, centre[0] - s.treeReach, centre[1] - s.treeReach);
+    await types.preloadBBox(south, west, ...localToGeo(ctx.origin, centre[0] + s.treeReach, centre[1] + s.treeReach));
+    conifersAt = (x, z) => types.conifersAt(...localToGeo(ctx.origin, x, z));
+  }
+  const ground = { ...treeGround(s, classAt, onBuilding, ctx.fixes), conifersAt, cleared: clearingCover(ctx.origin, tiles) };
   const out = plantTreeRecords(ground, s.treeReach, centre);
   mkdirSync(ctx.outDir, { recursive: true });
   // Offsets in the file are counted from the square's centre, so they fit however far off the pilot stands.

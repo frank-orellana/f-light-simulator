@@ -4,6 +4,7 @@
 // average (`bands`), so it neither flickers nor changes the wall's shade.
 import type { Material } from '@babylonjs/core/Materials/material';
 import { MaterialPluginBase } from '@babylonjs/core/Materials/materialPluginBase';
+import { HAZE_FROM_EYE } from './haze';
 import { FACADES, type Facade } from '@f-light/core/cityModels'; // the shader's tables are in its order
 
 export type { Facade };
@@ -109,6 +110,7 @@ class Walls extends MaterialPluginBase {
       };
     }
     return {
+      ...HAZE_FROM_EYE,
       CUSTOM_FRAGMENT_DEFINITIONS: `
 varying highp vec4 vWallAt;
 void wallLook(int kind, out mediump vec4 size, out mediump vec4 win, out mediump vec4 finish) {

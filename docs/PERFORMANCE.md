@@ -603,6 +603,35 @@ fixes and before the airliners. Each version was run at least twice in turns, bu
 - **`#if 1` is false in a Babylon shader:** its processor takes the 1 for the name of a define. A test switch
   written so left the windows out of every version compared. Look at a picture of each version before measuring.
 
+### What Boston drew for nothing (25 December 2026)
+
+Found by leaving one thing out at a time inside one run, each between two whole frames that wait for the
+GPU (kPad about 42 ms, Blackview about 98), Medium, downtown:
+
+| Left out | kPad, ms | Blackview, ms | What was done |
+|---|---|---|---|
+| The aircraft's shadow, where it can't fall | 4-6 | 10-13 | `render/aircraftShade.ts`: only what is near it down the sunlight |
+| The haze's distance, handed from corner to pixel a second time | 2 | 9 | `render/haze.ts` |
+| Streets | 2-4 | 7-9 | 350 m is how far they show, but height was not counted: from 200 m up they were drawn quite transparent |
+| Far shapes of the city's model | 9-12 | 15-17 | needed; see below |
+| The ground | 10 | 18-22 | needed |
+
+- The picture is the same: at most 0.004% of the pixels differ, those of the "Distance" readout.
+- Two thirds of the kPad's frame is there with an eighth of the pixels each way: corners, not pixels.
+- An airport's approach lights were a draw for each box and each lens: now two for all. Logan's chase view
+  went from 127 to 65 active meshes.
+- **Nearest first** (opaque meshes by distance) saved the kPad 1 to 3 ms and cost the Blackview 16: left out.
+- Sharing more corners between the far shapes' triangles would save only 8% of them, even with 8 degrees
+  and half a metre of tolerance.
+- **Walls that face away** are left out before the GPU sees their corners (`render/awayWalls.ts`): a mesh's
+  upright walls lie in its indices by the way they face, so what can be seen is one run of them, still one draw.
+  About 17% of the city's corners less; 332 k -> 303 k triangles downtown on Medium, 501 k -> 446 k on High.
+- All of it together, Medium, downtown / flight, frames a second: Blackview 23.9 / 21.9 -> 26.8 / 24.7 (a frame's
+  `work` 98 / 91 -> 79 / 72 ms). kPad not measured yet with all of it; with the shadow and the haze alone 33.7 / 33.3 -> 35.4 / 32.8.
+- The HP Pavilion in Edge holds 59-60 on Medium and High, before and after: the walls of 24 December had mended it (24-29 then).
+- The Satellite freezes for up to 1.5 s now and then with the game's script idle, in the version before too: repeat its runs.
+- City tiles version 3 (raised roads with an underside) cost no frame rate on either.
+
 ### Boston's own 3D model (24 December 2026)
 
 Frames a second full screen in the harbour, downtown and on the flight, with Logan, the bridges and the

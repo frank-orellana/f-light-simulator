@@ -79,7 +79,6 @@ is not built yet is greyed out with "Later" in the UI:
       world's street tiles on the map's own ground only. The streamed ground's meshes change as it sharpens, so
       streets on it must be laid again each time.
 - [ ] **Airport details Phase 3:**
-      - [ ] 3D taxiway designation signs (`A`, `N1`) & hold-short bars from `FLWA` `ref` labels.
       - [ ] Ramp/gate spawn selection from `FLWA` `gates[]`.
       - [ ] Cockpit radio/VOR integration using the published `airportMeta.frequencies` and
         `airportMeta.navaids`.
@@ -93,6 +92,12 @@ is not built yet is greyed out with "Later" in the UI:
         - [ ] Frank: a lawyer looks at it with the LLC's terms of use. Those and store protection (Steam)
           must not restrict these tiles (ODbL 4.7).
       - [ ] Release Boston's own 3D model (`tiles/city`, 28 MB for 30 tiles) to players too.
+      - [ ] Release to the Test store again: Lake Tahoe (v12), MSLP (v15) and Marshfield (v16) are newer here, and the game refuses
+        the tree tiles there, made before WORLD_TREE_RULES 2 (f8ad1b8a). Until then an Android test app built from
+        now on has no streamed trees outside Boston. Build all tiles in reach (next item) first, to upload once.
+      - [ ] A release builds every tile a flight can reach, and says how many it left out. Today it takes those
+        already built, where someone flew: within 12 km, Norwood has 22 of 164 tiles of buildings online,
+        Lake Tahoe 43 of 154, MSLP 29 of 102; Boston in the Android test app 84 of 166, and streets 24.
       - [ ] Host the airport search index.
       - [ ] Sync status could then also compare against the remote prod R2 `index.json`.
 - [ ] Landmarks (`pnpm landmarks`, DONE.md):
@@ -154,12 +159,6 @@ is not built yet is greyed out with "Later" in the UI:
       the same POI repository format with proper attribution metadata.
 
 ## Bugs and checks
-- [ ] Tree types by region: ESA WorldCover only says "tree cover", so every place without a local
-      source gets the same mix, 35% conifers (`ESA_WORLDCOVER_FOREST` in
-      `apps/tools/geodata/src/place/recipes.ts`). Lake Tahoe (KTVL) should be almost all pine and fir:
-      - [ ] Find a source of forest type that may ship (e.g. US LANDFIRE or NLCD, Copernicus elsewhere).
-      - [ ] Built places' trees from it.
-      - [ ] World tree tiles from it.
 - [ ] Test remaining European/international WMS/WMTS sources to confirm magic-byte sniffing,
       blank-tile detection, and region bounds behave cleanly.
 

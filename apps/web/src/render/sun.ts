@@ -12,6 +12,7 @@ import type { Scene } from '@babylonjs/core/scene';
 import type { FieldMap } from '@f-light/core/map';
 import type { Season, ShadowDetail } from '@f-light/core/settings';
 import { DEFAULT_LATITUDE, noonSun } from '@f-light/core/sun';
+import { createAircraftShade } from './aircraftShade';
 import { createSceneryShade, DepthShadow, type Casters } from './sceneryShade';
 
 /**
@@ -37,6 +38,9 @@ export function createSun(scene: Scene) {
   let generator: DepthShadow | undefined;
   let shade: ReturnType<typeof createSceneryShade> | undefined;
   let listed: readonly AbstractMesh[] | undefined;
+  // Only with no shadows of the scenery's, which show on all of it.
+  const near = createAircraftShade(scene), plane = new Vector3();
+  scene.onAfterActiveMeshesEvaluationObservable.add(() => { if (generator && !shade) near.update(plane, sun.direction); });
 
   function makeGenerator(next: ShadowDetail) {
     generator?.dispose();
@@ -49,6 +53,7 @@ export function createSun(scene: Scene) {
       if (next === 'all' && !scene.getEngine().isWebGPU && scene.getEngine().version > 1) shade = createSceneryShade(scene, sun, sharper);
     }
     listed = undefined;
+    near.restore();
     // Frozen materials (most) would not notice the shadows come or go.
     for (const material of scene.materials) material.markDirty(true);
   }
@@ -79,6 +84,7 @@ export function createSun(scene: Scene) {
         generator.getShadowMap()!.renderList = [...aircraft];
         listed = aircraft;
       }
+      plane.copyFrom(at);
       const towards = sun.direction; // no new vector each frame
       sun.position.set(at.x - towards.x * BEFORE, at.y - towards.y * BEFORE, at.z - towards.z * BEFORE);
       if (scenery) shade?.update(scenery.casters, scenery.version, eye, ground);

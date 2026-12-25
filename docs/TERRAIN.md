@@ -72,7 +72,7 @@ the aircraft approaches, and some POIs ship with the app.
    with EOX Sentinel-2 cloudless). On cache miss, geodata's
    `/places/tiles/{terrain,imagery,trees,buildings,aeroways,streets,city}/` endpoint (`place/onDemandTiles.ts`)
    also bakes `z9–z13` terrain (AWS Terrarium), `z9–z13` imagery (MassGIS in MA, US NAIP across the
-   US, EOX Sentinel-2 cloudless globally), `z14` trees (ESA WorldCover 10 m, `FLWT` v1), `z14`
+   US, EOX Sentinel-2 cloudless globally), `z14` trees (ESA WorldCover 10 m, conifers by Copernicus forest type 100 m, `FLWT` v1), `z14`
    buildings (OpenFreeMap MVT with real `render_height`, `FLWB` v2), and `z14` airport aeroways
    (OpenFreeMap MVT taxiway centrelines + `ref`, apron polygons, helipads, and gates with where an airliner stands at each, `FLWA` v2)
    dynamically on demand and writes them atomically to disk, so any searched airport upgrades from

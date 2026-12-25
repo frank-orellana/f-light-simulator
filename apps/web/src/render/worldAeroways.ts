@@ -7,7 +7,7 @@
 // vertical buildings and aircraft (zOffset 0) so aprons never bleed through terminal walls:
 //   1. Apron concrete polygons  (zOffset +2.0, zOffsetUnits +30, +0.010 m)
 //   2. Taxiway asphalt ribbons  (zOffset +1.5, zOffsetUnits +24, +0.028 m)
-//   3. Yellow centrelines & H   (zOffset +1.0, zOffsetUnits +18, +0.038 m)
+//   3. Yellow centrelines, hold-short bars & H (zOffset +1.0, zOffsetUnits +18, +0.038 m)
 // Runways (+0.5 / +2..+12) sit above centrelines; local (+2.5/+36) and world (+3/+42) terrain sit below.
 // Loaded tiles also register surface hit-testers into FieldMap.world so wheels roll smoothly
 // on asphalt/concrete and streamed trees stay clear of taxiways and aprons.
@@ -21,6 +21,7 @@ import type { Scene } from '@babylonjs/core/scene';
 import { heightAt, type FieldMap } from '@f-light/core/map';
 import { airlinerSolids, isTaken, paintOf } from '@f-light/core/model/airliners';
 import type { SceneryDetail } from '@f-light/core/settings';
+import { taxiwaySigns, type HoldBar } from '@f-light/core/taxiwaySigns';
 import { terrainReach, type TerrainChunk } from '@f-light/core/terrain';
 import { tileName, tileRect, type TileKey } from '@f-light/core/worldTiles';
 import {
@@ -31,6 +32,7 @@ import { noShine } from './noShine';
 import { sameGround, type BuildQueue } from './buildQueue';
 import { createParkedAirliners } from './parkedAirliners';
 import { receiveShade } from './sceneryShade';
+import { createTaxiwaySigns, signSolids } from './taxiwaySigns';
 import { fetchTileFile, groundUnder } from './worldFiles';
 
 /** Seconds between checking wanted aeroway tiles around the camera. */
@@ -47,6 +49,8 @@ const TAXIWAY_LIFT = 0.028;
 const LINE_LIFT = 0.038;
 const LINE_WIDTH = 0.28;
 const APRON_TILE_M = 20;
+/** A hold-short bar: two whole lines, then two of dashes on the runway's side; each line, gap and dash, m. */
+const HOLD_LINE = 0.3, HOLD_DASH = 0.9;
 
 type Pt2 = [number, number];
 
@@ -54,6 +58,8 @@ interface TileEntry {
   tile: TileKey;
   status: 'loading' | 'ready' | 'missing';
   data?: WorldAeroways;
+  /** Its hold-short bars and signs, worked out once. */
+  marks?: ReturnType<typeof taxiwaySigns>;
   meshes: Mesh[];
   builtGround?: TerrainChunk[];
   used: number;
@@ -297,6 +303,17 @@ function appendRingOutline(
   }
 }
 
+/** The four lines across a taxiway before a runway. */
+function appendHoldBar(buf: MeshBuf, { x, z, heading, half }: HoldBar, cx: number, cz: number, groundAt: (x: number, z: number) => number): void {
+  const sin = Math.sin(heading), cos = Math.cos(heading);
+  const line = (row: number, from: number, to: number) => {
+    const on = row * 2 * HOLD_LINE, at = (a: number): Pt2 => [x + sin * on + cos * a, z + cos * on - sin * a];
+    appendRibbon(buf, [at(from), at(to)], HOLD_LINE / 2, 0, cx, cz, LINE_LIFT, groundAt);
+  };
+  for (const row of [0, 1]) { line(row, -half, 0); line(row, 0, half); }
+  for (const row of [2, 3]) for (let a = -half; a < half - 0.1; a += 2 * HOLD_DASH) line(row, a, Math.min(half, a + HOLD_DASH));
+}
+
 function buildMesh(name: string, buf: MeshBuf, scene: Scene, material: StandardMaterial, cx: number, cz: number, enabled: boolean): Mesh | undefined {
   if (!buf.indices.length) return undefined;
   const data = new VertexData();
@@ -375,6 +392,7 @@ export function createWorldAeroways(scene: Scene, builds: BuildQueue) {
   lineMat.freeze();
 
   const parked = createParkedAirliners(scene);
+  const signs = createTaxiwaySigns(scene);
   const loaded = new Map<string, TileEntry>();
   let map: FieldMap | undefined;
   let terrainSkip = 0;
@@ -387,6 +405,14 @@ export function createWorldAeroways(scene: Scene, builds: BuildQueue) {
     for (const m of entry.meshes) m.dispose(false, false); // keep shared materials
     entry.meshes = [];
     entry.builtGround = undefined;
+  }
+
+  function marksOf(data: WorldAeroways, tile: TileKey) {
+    const r = tileRect(map!.origin!, tile), at = ([u, v]: readonly [number, number]): Pt2 => [r.x0 + u * (r.x1 - r.x0), r.z0 + v * (r.z1 - r.z0)];
+    return taxiwaySigns({
+      taxiways: data.taxiways.map((t) => ({ ref: t.ref, half: (t.width > 0 ? t.width : defaultWidthM) / 2, points: t.points.map(at) })),
+      aprons: data.aprons.map((a) => a.ring.map(at)), runways: map!.structures, within: r,
+    });
   }
 
   function buildTileMeshes(entry: TileEntry) {
@@ -440,6 +466,9 @@ export function createWorldAeroways(scene: Scene, builds: BuildQueue) {
       appendRibbon(lineBuf, [[x - hHalf * 0.7, z], [x + hHalf * 0.7, z]], barW, 0, cx, cz, LINE_LIFT, groundAt);
     }
 
+    const marks = entry.marks!;
+    for (const bar of marks.bars) appendHoldBar(lineBuf, bar, cx, cz, groundAt);
+
     entry.builtGround = activeMap.world?.chunksIn(r) ?? [];
 
     const name = tileName(entry.tile);
@@ -456,7 +485,8 @@ export function createWorldAeroways(scene: Scene, builds: BuildQueue) {
       return { x, y: groundAt(x, z) + APRON_LIFT, z, heading: stand!.heading, size: stand!.size, paint: paintOf(stand!) };
     });
     parked.set(name, airliners);
-    activeMap.world?.setSolids(name, airliners.flatMap(airlinerSolids));
+    activeMap.world?.setSolids(name, [...airliners.flatMap(airlinerSolids), ...signSolids(marks.signs, groundAt)]);
+    signs.set(name, marks.signs, cx, cz, width / 2, groundAt);
   }
 
   /** Whether it was never built, or the ground under it has changed since. */
@@ -464,7 +494,12 @@ export function createWorldAeroways(scene: Scene, builds: BuildQueue) {
     && !sameGround(entry.builtGround, map?.world?.chunksIn(tileRect(map.origin!, entry.tile)) ?? []);
 
   function queueBuild(entry: TileEntry) {
-    if (outdated(entry)) builds.add(entry, () => { if (loaded.get(tileName(entry.tile)) === entry && outdated(entry)) buildTileMeshes(entry); });
+    if (!outdated(entry)) return;
+    const here = () => loaded.get(tileName(entry.tile)) === entry;
+    const build = () => builds.add(entry, () => { if (here() && outdated(entry)) buildTileMeshes(entry); });
+    // The signs in a frame of their own.
+    if (entry.marks) build();
+    else builds.add(entry, () => { if (here()) { entry.marks ??= marksOf(entry.data!, entry.tile); build(); } });
   }
 
   function load(tile: TileKey) {
@@ -503,6 +538,7 @@ export function createWorldAeroways(scene: Scene, builds: BuildQueue) {
     const entry = loaded.get(name);
     if (entry) clearMeshes(entry);
     parked.set(name, []);
+    signs.set(name, [], 0, 0, 0, () => 0);
     map?.world?.clearSurface(name);
     map?.world?.setSolids(name, []);
     loaded.delete(name);
@@ -514,6 +550,7 @@ export function createWorldAeroways(scene: Scene, builds: BuildQueue) {
     get version() { return parked.version; },
     setMap(next: FieldMap | undefined, scenery: SceneryDetail) {
       parked.setScenery(scenery);
+      signs.setScenery(scenery);
       if (next === map) return;
       for (const name of [...loaded.keys()]) drop(name);
       map = next?.origin ? next : undefined;
@@ -531,6 +568,7 @@ export function createWorldAeroways(scene: Scene, builds: BuildQueue) {
       if (enabled === on) return;
       enabled = on;
       parked.setEnabled(on);
+      signs.setEnabled(on);
       for (const entry of loaded.values()) {
         for (const m of entry.meshes) m.setEnabled(on);
       }
@@ -541,6 +579,7 @@ export function createWorldAeroways(scene: Scene, builds: BuildQueue) {
       clock += dt;
       if ((wait -= dt) > 0) return;
       wait = EVERY;
+      signs.update(x, z);
       const wanted = worldAerowayTilesAround(map.origin!, x, z, REACH, WORLD_AEROWAY_ZOOM);
       const active = new Set<string>();
       for (const tile of wanted) {
@@ -568,6 +607,7 @@ export function createWorldAeroways(scene: Scene, builds: BuildQueue) {
     dispose() {
       for (const name of [...loaded.keys()]) drop(name);
       parked.dispose();
+      signs.dispose();
       apronMat.dispose(true, false);
       apronTex.dispose();
       taxiMat.dispose();

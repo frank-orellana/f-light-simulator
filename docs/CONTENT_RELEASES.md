@@ -245,7 +245,8 @@ Town's base ships everywhere. Its scenery and courses can be selected independen
 
 Geodata's Release step, **Release to players**, into the store picked there: **Practice**, a folder of
 this computer (`data/practice-store`), or **Test**, on Cloudflare R2 at `maps-test.frank-orellana.com`.
-Test is connected since 2026-12-24, with Marshfield v13 on it, flown from there. The public store waits
+Test is connected since 2026-12-24. On it (2026-12-25): Marshfield v13, Lake Tahoe v11, Norwood v22 and MSLP v14,
+with 3,213 tiles of scenery; the Android test app reads it. The public store waits
 for the LLC's account and domain: the address is built into each version of the game.
 
 - `place/stores.ts` lists the stores; a store is `get`, `put` and `copy` (`releaseStore.ts`).
@@ -270,6 +271,9 @@ for the LLC's account and domain: the address is built into each version of the 
   released yet: online, the city has OpenStreetMap's buildings.
 - To fly it: `VITE_PLACES_BASE_URL` for the game's dev server, `places-dev/practice` or the test address.
 - The game takes the online map only when its version is higher than its own copy's.
+- A tile in a format of before is left out without a word: build the map's tiles again first. The three
+  maps of 2026-12-25 were released from a folder put together for it, as each copy had some old ones.
+- Only tiles someone flew near are built, so scenery thins out some km from the airport: see todo/geodata.md.
 - To do: a public store beside Test, downloads of races (`content/<digest>.json`), and not asking for
   scenery the store does not have.
 

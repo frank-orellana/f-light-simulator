@@ -74,8 +74,8 @@ class StreetFade extends MaterialPluginBase {
   }
 }
 
-/** A square of SIDE: i, j count them, x, z is its middle. mesh: null, nothing to draw. */
-interface Square { i: number; j: number; x: number; z: number; stretches: Stretch[]; mesh?: Mesh | null }
+/** A square of SIDE: i, j count them, x, z is its middle, top no lower than its ground. mesh: null, nothing to draw. */
+interface Square { i: number; j: number; x: number; z: number; top: number; stretches: Stretch[]; mesh?: Mesh | null }
 
 /** The streets on these meshes of a map's ground; undefined: it has none. changed: a mesh came, went, showed or hid. */
 export function createStreets(scene: Scene, map: FieldMap, terrain: readonly Mesh[], scenery: SceneryDetail, changed: () => void) {
@@ -86,7 +86,7 @@ export function createStreets(scene: Scene, map: FieldMap, terrain: readonly Mes
     mesh.computeWorldMatrix(true); // for its box
     const { minimumWorld: low, maximumWorld: high } = mesh.getBoundingInfo().boundingBox;
     return {
-      x: mesh.position.x, z: mesh.position.z, x0: low.x, z0: low.z, x1: high.x, z1: high.z, indices: mesh.getIndices()!,
+      x: mesh.position.x, z: mesh.position.z, x0: low.x, z0: low.z, x1: high.x, z1: high.z, top: high.y, indices: mesh.getIndices()!,
       positions: mesh.getVerticesData(VertexBuffer.PositionKind)!, normals: mesh.getVerticesData(VertexBuffer.NormalKind)!,
     };
   });
@@ -111,7 +111,7 @@ export function createStreets(scene: Scene, map: FieldMap, terrain: readonly Mes
   const squares = new Map<string, Square>(), meshes = new Set<Mesh>(), wanted: Square[] = [];
   /** The world's tiles asked for, and the streets that have come and wait to be cut up. */
   const asked = new Set<string>(), arrived: Street[] = [];
-  let shown = true, gone = false, eyeX = 0, eyeZ = 0;
+  let shown = true, gone = false, eyeX = 0, eyeY = 0, eyeZ = 0;
 
   function add(streets: readonly Street[]) {
     const drawn = main ? streets.filter((s) => MAIN.has(s.kind)) : streets;
@@ -122,7 +122,9 @@ export function createStreets(scene: Scene, map: FieldMap, terrain: readonly Mes
         forget(square);
       } else {
         const [i, j] = key.split(',').map(Number);
-        squares.set(key, { i, j, x: (i + 0.5) * SIDE, z: (j + 0.5) * SIDE, stretches });
+        const x = (i + 0.5) * SIDE, z = (j + 0.5) * SIDE, half = SIDE / 2 + OUT;
+        const top = Math.max(...parts.filter((p) => p.x0 < x + half && p.x1 > x - half && p.z0 < z + half && p.z1 > z - half).map((p) => p.top));
+        squares.set(key, { i, j, x, z, top, stretches });
       }
     }
   }
@@ -160,9 +162,9 @@ export function createStreets(scene: Scene, map: FieldMap, terrain: readonly Mes
     meshes.add(mesh);
   }
 
-  /** From the eye to the streets of a square, m. */
-  const away = ({ x, z }: Square) =>
-    Math.hypot(Math.max(0, Math.abs(eyeX - x) - SIDE / 2 - OUT), Math.max(0, Math.abs(eyeZ - z) - SIDE / 2 - OUT));
+  /** From the eye to the streets of a square, m: also down, as they fade, or a high flight draws many that are all gone. */
+  const away = ({ x, z, top }: Square) =>
+    Math.hypot(Math.max(0, Math.abs(eyeX - x) - SIDE / 2 - OUT), Math.max(0, eyeY - top), Math.max(0, Math.abs(eyeZ - z) - SIDE / 2 - OUT));
 
   /** Which squares show, and which are still to be made; spare: how far the eye may go before the next time, m. */
   function look(spare: number) {
@@ -182,8 +184,9 @@ export function createStreets(scene: Scene, map: FieldMap, terrain: readonly Mes
     /** Its squares made so far: disabled past their reach. */
     meshes: meshes as ReadonlySet<Mesh>,
     /** Once the camera has moved; spare: how far it may yet go before the next time, m. */
-    look({ x, z }: Vector3, spare: number) {
+    look({ x, y, z }: Vector3, spare: number) {
       eyeX = x;
+      eyeY = y;
       eyeZ = z;
       lastSpare = spare;
       if (shown && origin) {

@@ -2,10 +2,13 @@
 //   pnpm android         offline: only what is packed, no server ("f-light offline", ID ....debug)
 //   pnpm android:test    the Test store's maps (docs/CONTENT_RELEASES.md) and Boston's scenery
 //                        packed ("f-light test", ID ....test); both can be installed at once
-// Boston's distant scenery comes from Geodata's built places: F_LIGHT_PLACES names another copy's.
+// Says first what it builds; the phone says the same in the tag at the top and in Android's App info.
+// Boston's distant scenery comes from Geodata's built places (F_LIGHT_PLACES names another copy's); a
+// tile in a format of before is built again there.
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
+import { currentVersion } from '../apps/web/version.ts';
 import type { PlaceManifest } from '../apps/tools/geodata/src/place/manifest.ts';
 
 const root = resolve(import.meta.dirname, '..');
@@ -19,19 +22,24 @@ const TEST_STORE = 'https://maps-test.frank-orellana.com';
 const env: NodeJS.ProcessEnv = { ...process.env };
 const run = (command: string) => execFileSync(command, { cwd: root, env, stdio: 'inherit', shell: true });
 
+const app = test ? 'f-light test' : 'f-light offline', version = currentVersion();
+console.log(`Building ${app}, ${version}\n  maps: ${test ? `${TEST_STORE}, and Boston packed` : 'only what is packed'}`);
+
 const tiles = new Map<string, Buffer>();
 if (test) {
   const { tilesOf } = await import('../apps/tools/geodata/src/place/playerRelease.ts');
-  const { keptWorldTile } = await import('../apps/tools/geodata/src/place/onDemandTiles.ts');
+  const { getOrBakeWorldTile } = await import('../apps/tools/geodata/src/place/onDemandTiles.ts');
   const { LICENCE_KEY, LICENCE_TEXT } = await import('../apps/tools/geodata/src/place/osmLicence.ts');
   const { PLACES_DIR } = await import('../apps/tools/geodata/src/paths.ts');
+  const { openIndex } = await import('../apps/tools/geodata/src/db.ts');
+  const db = openIndex();
   const sizes = new Map<string, number>();
   for (const slug of PACKED) {
     const manifest = JSON.parse(readFileSync(join(root, 'apps/web/public/places', slug, 'place.json'), 'utf8')) as PlaceManifest;
     for (const name of await tilesOf(manifest, PLACES_DIR, true)) {
-      const kind = name.split('/')[0] as Parameters<typeof keptWorldTile>[0];
-      const data = keptWorldTile(kind, join(PLACES_DIR, 'tiles', name));
-      if (!data) continue; // in a format of before, which the game does not read
+      const [, kind, z, x, y] = /^(\w+)\/(\d+)\/(\d+)\/(\d+)/.exec(name)!;
+      const data = await getOrBakeWorldTile(db, kind as Parameters<typeof getOrBakeWorldTile>[1], { z: +z, x: +x, y: +y }, PLACES_DIR);
+      if (!data) throw new Error(`${name} could not be built again: see above.`);
       tiles.set(`tiles/${name}`, data);
       sizes.set(kind, (sizes.get(kind) ?? 0) + data.length);
     }
@@ -58,7 +66,7 @@ if (!env.JAVA_HOME && existsSync(cache)) {
   const jdk = readdirSync(cache).find(name => name.startsWith('jdk-21') && existsSync(join(cache, name, 'bin/java.exe')));
   if (jdk) env.JAVA_HOME = join(cache, jdk);
 }
-const task = ['assembleDebug', ...(test ? ['-PflightChannel=test'] : [])];
+const task = ['assembleDebug', `-PflightBuild=${version.split('+')[1] ?? version}`, ...(test ? ['-PflightChannel=test'] : [])];
 if (process.platform === 'win32') {
   if (env.LOCALAPPDATA && !env.ANDROID_SDK_ROOT) env.ANDROID_HOME ??= join(env.LOCALAPPDATA, 'Android/Sdk');
   execFileSync('cmd.exe', ['/d', '/c', '.\\gradlew.bat', ...task], { cwd, env, stdio: 'inherit' });
@@ -71,4 +79,4 @@ if (test) {
   mkdirSync(cache, { recursive: true });
   copyFileSync(built, apk);
 }
-console.log(`${apk}: ${(statSync(apk).size / 1048576).toFixed(1)} MB`);
+console.log(`${app}, ${version}\n${apk}: ${(statSync(apk).size / 1048576).toFixed(1)} MB`);

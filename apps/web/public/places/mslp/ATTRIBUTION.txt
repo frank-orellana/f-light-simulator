@@ -46,3 +46,9 @@ Global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey; E
   © OpenStreetMap contributors (https://www.openstreetmap.org/copyright). © OpenMapTiles
   (https://openmaptiles.org/). Source tiles: OpenFreeMap (https://openfreemap.org/).
   The place's other files are not made from them and keep their own licences.
+
+Copernicus Global Land Service: Land Cover 100 m, collection 3, 2019 (Buchhorn et al., doi 10.5281/zenodo.3939050)
+  Source: world-copernicus-forest-type (2019)
+  Licence: CC BY 4.0
+  Commercial redistribution: yes
+  Terms: https://creativecommons.org/licenses/by/4.0/

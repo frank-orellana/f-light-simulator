@@ -6,6 +6,7 @@ import type { Material } from '@babylonjs/core/Materials/material';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Scene } from '@babylonjs/core/scene';
 import type { CityBuilding, CityTile } from '@f-light/core/cityModels';
+import { arrange, leaveOutAway, wayOf } from './awayWalls';
 import type { BuildQueue } from './buildQueue';
 import { wallCorner } from './facades';
 import { wallMesh } from './houses';
@@ -54,7 +55,7 @@ export function cityMeshes(
     for (const m of sky.meshes ?? []) m.dispose(false, false);
     sky.long = long;
     const x = (rect.x0 + rect.x1) / 2, z = (rect.z0 + rect.z1) / 2, data = meshData(parts.flatMap((p) => p.buildings).filter(({ b }) => isLandmark(b, long)), x, z, KINDS.far.faces, foundation);
-    sky.meshes = data ? [wallMesh(`worldCitySky@${name}`, scene, material, x, z, data)] : [];
+    sky.meshes = data ? [cityMesh(`worldCitySky@${name}`, scene, material, x, z, data)] : [];
     sky.meshes.forEach(changed);
     wanted();
   }
@@ -63,7 +64,7 @@ export function cityMeshes(
   function build(part: Part, kind: Kind) {
     if (gone || part.meshes[kind]) return;
     const data = meshData(part.buildings, part.x, part.z, KINDS[kind].faces, foundation);
-    part.meshes[kind] = data ? [wallMesh(`${KINDS[kind].name}@${name}/${parts.indexOf(part)}`, scene, material, part.x, part.z, data)] : [];
+    part.meshes[kind] = data ? [cityMesh(`${KINDS[kind].name}@${name}/${parts.indexOf(part)}`, scene, material, part.x, part.z, data)] : [];
     part.meshes[kind].forEach(changed);
     wanted();
   }
@@ -123,6 +124,7 @@ function meshData(list: readonly Placed[], x0: number, z0: number, range: Range,
   // As if no two triangles shared a corner; cut to size below.
   const positions = new Float32Array(corners * 3), normals = new Int8Array(corners * 4), colours = new Uint8Array(corners * 4), walls = new Int16Array(corners * 4);
   const indices = new Uint32Array(corners);
+  const ways: number[] = [], ends: number[] = [];
   let n = 0, k = 0;
   for (const { b, x, z, ground } of list) {
     const p = b.points, used = new Int32Array(p.length / 3).fill(-1);
@@ -161,7 +163,15 @@ function meshData(list: readonly Placed[], x0: number, z0: number, range: Range,
         walls.set(wallCorner(start + tx * px + tz * pz - from, py, length, b.tall, wall ? b.facade : 'plain'), 4 * n);
         n++;
       }
+      ways.push(wayOf(nx, ny, nz));
+      ends.push(k);
     }
   }
-  return { positions: positions.slice(0, 3 * n), normals: normals.slice(0, 4 * n), colours: colours.slice(0, 4 * n), walls: walls.slice(0, 4 * n), indices };
+  return { positions: positions.slice(0, 3 * n), normals: normals.slice(0, 4 * n), colours: colours.slice(0, 4 * n), walls: walls.slice(0, 4 * n), arranged: arrange(n > 65535 ? indices : new Uint16Array(indices), ways, ends) };
+}
+
+function cityMesh(name: string, scene: Scene, material: Material, x: number, z: number, { arranged, ...data }: NonNullable<ReturnType<typeof meshData>>) {
+  const mesh = wallMesh(name, scene, material, x, z, { ...data, indices: arranged.indices }), { minimum: low, maximum: high } = mesh.getBoundingInfo();
+  leaveOutAway(mesh, arranged, { x0: x + low.x, z0: z + low.z, x1: x + high.x, z1: z + high.z });
+  return mesh;
 }

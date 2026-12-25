@@ -6,7 +6,9 @@
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
-import type { Mesh } from '@babylonjs/core/Meshes/mesh';
+import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
+import { Mesh } from '@babylonjs/core/Meshes/mesh';
+import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Scene } from '@babylonjs/core/scene';
@@ -19,10 +21,49 @@ const DIM_LIGHT = new Color3(0.16, 0.16, 0.18);
 const RAD_TO_DEG = 180 / Math.PI;
 const TRANSITION_HALF_DEG = 0.06;
 
-interface PapiBox {
-  thresholdDeg: number;
-  lens: Mesh;
-  mat: StandardMaterial;
+/** A lens, one of those in the airfield's one mesh of them: (x, y, z) its middle, turned by yaw. */
+interface Lens { x: number; y: number; z: number; yaw: number; thresholdDeg: number }
+const LENS = { width: 1.25, height: 0.5 };
+/** Lenses look this much larger from far, at the most, so that they stay legible. */
+const LARGEST = 5;
+
+/**
+ * An airfield's lenses in one mesh, as a large airport has dozens and each was a draw call: a
+ * square each, its colour in its corners.
+ */
+function lensMesh(scene: Scene, lenses: readonly Lens[], material: StandardMaterial) {
+  const positions = new Float32Array(lenses.length * 12), colours = new Float32Array(lenses.length * 16), sizes = lenses.map(() => 0);
+  const mesh = new Mesh('vgsiLenses', scene);
+  let changed = false;
+  /** Shows a lens this large, in this colour. */
+  function set(i: number, size: number, { r, g, b }: Color3) {
+    if (sizes[i] !== size) {
+      sizes[i] = size;
+      changed = true;
+      const { x, y, z, yaw } = lenses[i], w = size * LENS.width / 2, h = size * LENS.height / 2;
+      [[-w, -h], [w, -h], [w, h], [-w, h]].forEach(([across, up], k) => positions.set([x + across * Math.cos(yaw), y + up, z - across * Math.sin(yaw)], 12 * i + 3 * k));
+    }
+    const at = 16 * i;
+    if (colours[at] === Math.fround(r) && colours[at + 1] === Math.fround(g) && colours[at + 2] === Math.fround(b)) return;
+    changed = true;
+    for (let k = 0; k < 4; k++) colours.set([r, g, b, 1], at + 4 * k);
+  }
+  function send() {
+    if (!changed) return;
+    changed = false;
+    mesh.updateVerticesData(VertexBuffer.PositionKind, positions);
+    mesh.updateVerticesData(VertexBuffer.ColorKind, colours);
+  }
+  lenses.forEach((_, i) => set(i, LARGEST, DIM_LIGHT)); // so that its box holds them at their largest
+  const data = new VertexData();
+  data.positions = positions;
+  data.colors = colours;
+  data.indices = lenses.flatMap((_, i) => [0, 1, 2, 0, 2, 3].map((k) => 4 * i + k));
+  data.applyToMesh(mesh, true);
+  mesh.material = material;
+  mesh.isPickable = false;
+  mesh.freezeWorldMatrix();
+  return { mesh, set, send };
 }
 
 interface PapiUnit {
@@ -34,8 +75,8 @@ interface PapiUnit {
   approachZ: number;
   rightX: number;
   rightZ: number;
-  boxes: PapiBox[];
-  root: TransformNode;
+  /** Its lenses, by number in the airfield's. */
+  lenses: number[];
 }
 
 interface WindsockRig {
@@ -56,10 +97,11 @@ export interface AirfieldAids {
 export function createAirfieldAids(scene: Scene, map: FieldMap): AirfieldAids {
   const disposables: (Mesh | TransformNode)[] = [];
   const materials: StandardMaterial[] = [];
-  const papis: PapiUnit[] = [];
+  const papis: PapiUnit[] = [], housings: Mesh[] = [], lenses: Lens[] = [];
   let windsock: WindsockRig | undefined;
   let visible = true;
   let clock = 0;
+  const colour = new Color3();
 
   const housingMat = new StandardMaterial('papiHousing', scene);
   housingMat.diffuseColor = Color3.FromHexString('#1e2126');
@@ -105,10 +147,8 @@ export function createAirfieldAids(scene: Scene, map: FieldMap): AirfieldAids {
       const uz = s.z + alongFromCentre * cos + sideSign * midLat * rightZ;
       const uy = heightAt(map, ux, uz) + 0.55;
 
-      const root = new TransformNode(`vgsi_${s.runway.id}_${end.id}`, scene);
-      disposables.push(root);
       const faceYaw = Math.atan2(-fwdX, -fwdZ);
-      const boxes: PapiBox[] = [];
+      const first = lenses.length;
 
       for (let i = 0; i < angles.length; i++) {
         const lat = baseLat + i * boxSpacing;
@@ -119,30 +159,13 @@ export function createAirfieldAids(scene: Scene, map: FieldMap): AirfieldAids {
         const bz = s.z + (alongFromCentre + dir * alongExtra) * cos + sideSign * rowLat * rightZ;
         const by = heightAt(map, bx, bz);
 
-        const body = MeshBuilder.CreateBox(`vgsiBox_${end.id}_${i}`, { width: 1.5, height: 0.55, depth: 0.75 }, scene);
+        const body = MeshBuilder.CreateBox('vgsiBox', { width: 1.5, height: 0.55, depth: 0.75 }, scene);
         body.position.set(bx, by + 0.45, bz);
         body.rotation.y = faceYaw;
-        body.material = housingMat;
-        body.isPickable = false;
-        body.freezeWorldMatrix();
-        body.parent = root;
-        disposables.push(body);
+        housings.push(body);
 
-        const mat = new StandardMaterial(`vgsiLensMat_${s.runway.id}_${end.id}_${i}`, scene);
-        mat.disableLighting = true;
-        mat.emissiveColor = DIM_LIGHT.clone();
-        materials.push(mat);
-
-        // Front-facing emissive lens (faces -Z in local box space -> rotated by faceYaw toward approach).
-        const lens = MeshBuilder.CreatePlane(`vgsiLens_${end.id}_${i}`, { width: 1.25, height: 0.5 }, scene);
-        lens.position.set(bx - fwdX * 0.42, by + 0.55, bz - fwdZ * 0.42);
-        lens.rotation.y = faceYaw + Math.PI;
-        lens.material = mat;
-        lens.isPickable = false;
-        lens.parent = root;
-        disposables.push(lens);
-
-        boxes.push({ thresholdDeg: angles[i], lens, mat });
+        // The lens is on the box's front, towards the approach.
+        lenses.push({ x: bx - fwdX * 0.42, y: by + 0.55, z: bz - fwdZ * 0.42, yaw: faceYaw + Math.PI, thresholdDeg: angles[i] });
       }
 
       papis.push({
@@ -153,10 +176,25 @@ export function createAirfieldAids(scene: Scene, map: FieldMap): AirfieldAids {
         approachZ: -fwdZ,
         rightX,
         rightZ,
-        boxes,
-        root,
+        lenses: angles.map((_, i) => first + i),
       });
     }
+  }
+
+  let lights: ReturnType<typeof lensMesh> | undefined;
+  const housing = Mesh.MergeMeshes(housings, true, true);
+  if (housing) {
+    housing.name = 'vgsiBoxes';
+    housing.material = housingMat;
+    housing.isPickable = false;
+    housing.freezeWorldMatrix();
+    const lensMat = new StandardMaterial('vgsiLenses', scene);
+    lensMat.disableLighting = true;
+    lensMat.emissiveColor = Color3.White(); // each has its own, in its corners
+    lensMat.freeze();
+    materials.push(lensMat);
+    lights = lensMesh(scene, lenses, lensMat);
+    disposables.push(housing, lights.mesh);
   }
 
   // --- 2. 3D Animated Windsock (+ optional FAA Segmented Circle) ---
@@ -266,23 +304,20 @@ export function createAirfieldAids(scene: Scene, map: FieldMap): AirfieldAids {
         const inBeam = approachDist > 6 && approachDist < 5500 && lateralDist < approachDist * 0.52;
 
         if (!inBeam) {
-          for (let i = 0; i < p.boxes.length; i++) {
-            p.boxes[i].mat.emissiveColor.copyFrom(DIM_LIGHT);
-            p.boxes[i].lens.scaling.setAll(1);
-          }
+          for (const i of p.lenses) lights?.set(i, 1, DIM_LIGHT);
           continue;
         }
 
         const elevDeg = Math.atan2(dy, approachDist) * RAD_TO_DEG;
         // Gently enlarge lenses at long approach distances so 4 crisp dots remain legible at 2-3 km.
-        const distScale = Math.max(1, Math.min(5, approachDist / 320));
-        for (let i = 0; i < p.boxes.length; i++) {
-          const box = p.boxes[i];
-          const t = Math.max(0, Math.min(1, (elevDeg - (box.thresholdDeg - TRANSITION_HALF_DEG)) / (2 * TRANSITION_HALF_DEG)));
-          Color3.LerpToRef(RED_LIGHT, WHITE_LIGHT, t, box.mat.emissiveColor);
-          box.lens.scaling.set(distScale, distScale, 1);
+        const distScale = Math.max(1, Math.min(LARGEST, approachDist / 320));
+        for (const i of p.lenses) {
+          const t = Math.max(0, Math.min(1, (elevDeg - (lenses[i].thresholdDeg - TRANSITION_HALF_DEG)) / (2 * TRANSITION_HALF_DEG)));
+          Color3.LerpToRef(RED_LIGHT, WHITE_LIGHT, t, colour);
+          lights?.set(i, distScale, colour);
         }
       }
+      lights?.send();
 
       // Animate windsock from wind vector (or subtle calm droop + gentle breeze sway)
       if (windsock) {
@@ -303,7 +338,8 @@ export function createAirfieldAids(scene: Scene, map: FieldMap): AirfieldAids {
     setVisible(on: boolean) {
       if (visible === on) return;
       visible = on;
-      for (const p of papis) p.root.setEnabled(on);
+      housing?.setEnabled(on);
+      lights?.mesh.setEnabled(on);
       windsock?.root.setEnabled(on);
     },
     dispose() {

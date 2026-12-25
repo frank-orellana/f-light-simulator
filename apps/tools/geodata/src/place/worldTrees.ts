@@ -12,6 +12,7 @@ import { dirname, join } from 'node:path';
 import sharp from 'sharp';
 import { EsaWorldCoverSampler } from './esaWorldCover.ts';
 import type { Stand } from './features.ts';
+import { ForestTypes } from './forestTypes.ts';
 import { ESA_WORLDCOVER_FOREST } from './recipes.ts';
 import {
   cityOf, decodeWorldTrees, encodeWorldTrees, isOwnWorldTrees, isWorldTrees, random, tileBounds, tileName, tileRect, WORLD_TREE_ZOOM, worldTreeTilesAround,
@@ -85,6 +86,7 @@ function generateTileTrees(
   sampleAt: (lat: number, lon: number) => number,
   source: WorldTreeSource,
   spacing: number,
+  conifersAt?: (lat: number, lon: number) => number | undefined,
 ): WorldTree[] {
   const { west, east, south, north } = tileBounds(tile);
   const cols = Math.max(1, Math.round(widthM / spacing));
@@ -104,12 +106,16 @@ function generateTileTrees(
       if (!stand || here >= stand.density) continue;
       const [low, high] = stand.height;
       const height = low + (high - low) * Math.sqrt(size);
-      const kind = (conifer < stand.conifers ? 1 : 0) + 2 * stand.place;
+      const kind = (conifer < ((stand.typed && conifersAt?.(lat, lon)) ?? stand.conifers) ? 1 : 0) + 2 * stand.place;
       out.push({ u, v, height, kind });
     }
   }
   return out;
 }
+
+/** Shared by every tile: its blocks reach over many. */
+const forestTypes = new ForestTypes();
+const conifersAt = (lat: number, lon: number) => forestTypes.conifersAt(lat, lon);
 
 /** Approximate tile dimensions in metres (origin-independent). */
 function tileSizeMeters(tile: TileKey): [number, number] {
@@ -128,7 +134,7 @@ export async function bakeSingleEsaTreeTile(
   spacing = DEFAULT_SPACING_M,
 ): Promise<Uint8Array> {
   const { south, west, north, east } = tileBounds(tile);
-  await sampler.preloadBBox(south, west, north, east);
+  await Promise.all([sampler.preloadBBox(south, west, north, east), forestTypes.preloadBBox(south, west, north, east)]);
   const [widthM, heightM] = tileSizeMeters(tile);
   const trees = await clearTileTrees(tile, generateTileTrees(
     tile,
@@ -137,6 +143,7 @@ export async function bakeSingleEsaTreeTile(
     (lat, lon) => sampler.sample(lat, lon),
     { id: 'world-esa-worldcover', kind: 'esa-worldcover', forest },
     spacing,
+    conifersAt,
   ));
   return encodeWorldTrees(trees);
 }
@@ -202,11 +209,12 @@ export async function bakeWorldTrees(
     }
     const sampler = new EsaWorldCoverSampler();
     await sampler.preloadBBox(south, west, north, east);
+    await forestTypes.preloadBBox(south, west, north, east);
     const sampleAt = (lat: number, lon: number) => sampler.sample(lat, lon);
     for (const tile of pending) {
       done++;
       const rect = tileRect(origin, tile);
-      const trees = await clearTileTrees(tile, generateTileTrees(tile, rect.x1 - rect.x0, rect.z1 - rect.z0, sampleAt, source, spacing));
+      const trees = await clearTileTrees(tile, generateTileTrees(tile, rect.x1 - rect.x0, rect.z1 - rect.z0, sampleAt, source, spacing, conifersAt));
       const data = encodeWorldTrees(trees);
       const file = join(outDir, `${tileName(tile)}.bin`);
       mkdirSync(dirname(file), { recursive: true });
