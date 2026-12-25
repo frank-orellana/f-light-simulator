@@ -14,7 +14,7 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { Scene } from '@babylonjs/core/scene';
 import { applyPoiFlatten, type FieldMap } from '@f-light/core/map';
-import { FLAT, rtinFor } from '@f-light/core/rtin';
+import { FLAT, rtinFor, type GridMesh } from '@f-light/core/rtin';
 import { decodeTerrain, terrainHeight, terrainReach, type TerrainChunk } from '@f-light/core/terrain';
 import {
   ancestorTile, COARSE_ZOOMS, MAX_TERRAIN_ZOOM, TILE_K, sampleSubChunk, tileName, tileRect, tilesAround, WORLD_TILES, type DetailZone, type TileChoice, type TileKey,
@@ -57,6 +57,13 @@ const ULTRA_SPLIT = 1.6;
  * two are measured apart and met with a step (up to 2.7 m at Marshfield).
  */
 const EDGE_BLEND = 250;
+/**
+ * A tile far away is drawn with fewer triangles, off by up to this share of its side: from where a
+ * tile does not split any more (1.5 of its sides) that is less than a pixel of a phone.
+ */
+const FAR_ERROR = 1 / 900;
+/** Only where that is less than this many pixels of the screen, at the camera's zoom. */
+const FAR_PIXELS = 0.8;
 
 interface Loaded {
   tile: TileKey;
@@ -129,48 +136,56 @@ function tileMesh(scene: Scene, material: StandardMaterial, map: FieldMap, tile:
       }
     }
   }
-  const rtin = rtinFor(size);
-  const { vertices, triangles } = rtin.mesh(rtin.errors(meshHeights, FLAT + 0.01), FLAT + 0.01);
+  const rtin = rtinFor(size), far = (r.x1 - r.x0) * FAR_ERROR;
+  const fine = rtin.mesh(rtin.errors(meshHeights, FLAT + 0.01), FLAT + 0.01);
+  // Not beside the map's own terrain: larger triangles reach farther in under it, and showed through.
+  const beside = r.x0 <= skip && r.x1 >= -skip && r.z0 <= skip && r.z1 >= -skip && skip > 0;
+  const coarse = beside ? undefined : rtin.mesh(rtin.errors(meshHeights, far), far);
   const yAt = (col: number, row: number) => {
     const c = Math.min(max, Math.max(0, col)), rw = Math.min(max, Math.max(0, row));
     return meshHeights[rw * size + c] - base;
   };
   const positions: number[] = [], normals: number[] = [], uvs: number[] = [], colors: number[] = [], indices: number[] = [];
-  const add = (x: number, y: number, z: number, col: number, row: number, height: number) => {
-    positions.push(x - cx, y, z - cz);
+  // Skirts hang below the tile's edges, deeper on coarser tiles, whose neighbours disagree more.
+  const skirt = Math.max(6, dx / 4);
+  /** The corners made, by grid point; those of the skirts' lower edge after all of the ground's. */
+  const made = new Int32Array(2 * size * size).fill(-1);
+  const corner = (col: number, row: number, low: boolean) => {
+    const at = row * size + col, key = low ? size * size + at : at;
+    if (made[key] >= 0) return made[key];
+    positions.push(col * dx - (cx - r.x0), yAt(col, row) - (low ? skirt : 0), row * dz - (cz - r.z0));
     const sx = (yAt(col + 1, row) - yAt(col - 1, row)) / (2 * dx), sz = (yAt(col, row + 1) - yAt(col, row - 1)) / (2 * dz);
     const l = Math.hypot(sx, 1, sz);
     normals.push(-sx / l, 1 / l, -sz / l);
     // col 0..max = west..east (u 0..1); row 0..max = south..north (v 0..1 with invertY = true).
     uvs.push(col / max, row / max);
-    const c = height <= SEA_LEVEL ? SEA : GRASS;
+    const c = heights[at] <= SEA_LEVEL ? SEA : GRASS;
     colors.push(c.r, c.g, c.b, 1);
-    return positions.length / 3 - 1;
+    return made[key] = positions.length / 3 - 1;
   };
-  for (let v = 0; v < vertices.length; v += 2) {
-    const col = vertices[v], row = vertices[v + 1], height = heights[row * size + col];
-    add(r.x0 + col * dx, yAt(col, row), r.z0 + row * dz, col, row, height);
-  }
-  const col = (i: number) => vertices[2 * i], row = (i: number) => vertices[2 * i + 1];
-  const inside = (i: number) => Math.abs(r.x0 + col(i) * dx) < skip && Math.abs(r.z0 + row(i) * dz) < skip;
-  const onBorder = (p: number, q: number) => (col(p) === col(q) && (col(p) === 0 || col(p) === max))
-    || (row(p) === row(q) && (row(p) === 0 || row(p) === max));
-  // Skirts hang below the tile's edges, deeper on coarser tiles, whose neighbours disagree more.
-  const skirt = Math.max(6, dx / 4);
-  for (let t = 0; t < triangles.length; t += 3) {
-    const a = triangles[t], b = triangles[t + 1], c = triangles[t + 2];
-    if (inside(a) && inside(b) && inside(c)) continue;
-    // Clockwise seen from above in Babylon's left-handed axes (as in terrain.ts).
-    const turn = (col(b) - col(a)) * (row(c) - row(a)) - (row(b) - row(a)) * (col(c) - col(a));
-    if (turn > 0) indices.push(a, b, c);
-    else indices.push(a, c, b);
-    for (const [p, q] of [[a, b], [b, c], [c, a]]) {
-      if (!onBorder(p, q)) continue;
-      const lp = add(positions[3 * p] + cx, positions[3 * p + 1] - skirt, positions[3 * p + 2] + cz, col(p), row(p), heights[row(p) * size + col(p)]);
-      const lq = add(positions[3 * q] + cx, positions[3 * q + 1] - skirt, positions[3 * q + 2] + cz, col(q), row(q), heights[row(q) * size + col(q)]);
-      indices.push(p, lp, q, q, lp, lq, p, q, lp, q, lq, lp);
+  const addTriangles = ({ vertices, triangles }: GridMesh) => {
+    const col = (i: number) => vertices[2 * i], row = (i: number) => vertices[2 * i + 1];
+    const inside = (i: number) => Math.abs(r.x0 + col(i) * dx) < skip && Math.abs(r.z0 + row(i) * dz) < skip;
+    const onBorder = (p: number, q: number) => (col(p) === col(q) && (col(p) === 0 || col(p) === max))
+      || (row(p) === row(q) && (row(p) === 0 || row(p) === max));
+    const at = (i: number, low = false) => corner(col(i), row(i), low);
+    for (let t = 0; t < triangles.length; t += 3) {
+      const a = triangles[t];
+      let b = triangles[t + 1], c = triangles[t + 2];
+      if (inside(a) && inside(b) && inside(c)) continue;
+      // Clockwise seen from above in Babylon's left-handed axes (as in terrain.ts).
+      if ((col(b) - col(a)) * (row(c) - row(a)) - (row(b) - row(a)) * (col(c) - col(a)) <= 0) [b, c] = [c, b];
+      indices.push(at(a), at(b), at(c));
+      for (const [p, q] of [[a, b], [b, c], [c, a]]) {
+        // Seen from outside the tile only: from inside its own ground hides it.
+        if (onBorder(p, q)) indices.push(at(p), at(p, true), at(q), at(q), at(p, true), at(q, true));
+      }
     }
-  }
+  };
+  // The far one first: its corners then lie together at the start.
+  if (coarse) addTriangles(coarse);
+  const farCount = indices.length;
+  addTriangles(fine);
   const mesh = new Mesh(`world ${tileName(tile)}`, scene);
   const data = new VertexData();
   data.positions = positions;
@@ -183,7 +198,26 @@ function tileMesh(scene: Scene, material: StandardMaterial, map: FieldMap, tile:
   mesh.material = material;
   mesh.isPickable = false;
   mesh.freezeWorldMatrix();
+  if (farCount) drawFar(mesh, farCount, far);
   return { mesh, hasGeometry: indices.length > 0, chunk: meshHeights === heights ? chunk : { size, heights: meshHeights } };
+}
+
+/** Draws the far triangles, the mesh's first ones, where they are less than FAR_PIXELS off. */
+function drawFar(mesh: Mesh, farCount: number, error: number) {
+  const [sub] = mesh.subMeshes, scene = mesh.getScene(), engine = scene.getEngine(), all = sub.indexCount;
+  const { minimumWorld: low, maximumWorld: high } = mesh.getBoundingInfo().boundingBox;
+  sub.indexStart = farCount;
+  sub.indexCount = all - farCount;
+  mesh.onBeforeRenderObservable.add(() => {
+    const camera = scene.activeCamera;
+    if (!camera) return;
+    const { x, y, z } = camera.globalPosition;
+    const away = Math.hypot(Math.max(0, low.x - x, x - high.x), Math.max(0, low.y - y, y - high.y), Math.max(0, low.z - z, z - high.z));
+    const pixels = engine.getRenderHeight() / (2 * Math.tan(camera.fov / 2));
+    const far = error * pixels < away * FAR_PIXELS;
+    sub.indexStart = far ? 0 : farCount;
+    sub.indexCount = far ? farCount : all - farCount;
+  });
 }
 
 function loadImageElement(url: string): Promise<HTMLImageElement> {
