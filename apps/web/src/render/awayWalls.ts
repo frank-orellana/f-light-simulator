@@ -66,20 +66,14 @@ export function runFor({ from, total }: Arranged, { x0, z0, x1, z1 }: Around, x:
   }
 }
 
-const run = { start: 0, count: 0 };
-/** Draws of a mesh only the walls that can be seen from the camera drawing it. Shadows, drawn otherwise, have them all. */
+const walled = new WeakMap<Mesh, { arranged: Arranged; around: Around }>();
+/** Has only the walls of a mesh that can be seen drawn (batch.ts). Shadows, drawn otherwise, have them all. */
 export function leaveOutAway(mesh: Mesh, arranged: Arranged, around: Around) {
-  const [sub] = mesh.subMeshes, scene = mesh.getScene();
-  sub.indexCount = arranged.total;
-  mesh.onBeforeRenderObservable.add(() => {
-    const eye = scene.activeCamera?.globalPosition;
-    if (!eye) return;
-    runFor(arranged, around, eye.x, eye.z, run);
-    sub.indexStart = run.start;
-    sub.indexCount = run.count;
-  });
-  mesh.onAfterRenderObservable.add(() => {
-    sub.indexStart = 0;
-    sub.indexCount = arranged.total;
-  });
+  mesh.subMeshes[0].indexCount = arranged.total;
+  walled.set(mesh, { arranged, around });
+}
+/** Puts in `out` what to draw of a mesh for an eye at (x, z), where walls are left out of it. */
+export function seenRun(mesh: Mesh, x: number, z: number, out: { start: number; count: number }) {
+  const w = walled.get(mesh);
+  if (w) runFor(w.arranged, w.around, x, z, out);
 }

@@ -25,6 +25,7 @@ import { tileName, tileRect, type TileKey } from '@f-light/core/worldTiles';
 import {
   decodeWorldBuildings, WORLD_BUILDING_ZOOM, WORLD_BUILDINGS_VERSION, worldBuildingTilesAround, type WorldBuilding,
 } from '@f-light/core/worldBuildings';
+import { createBatch } from './batch';
 import { sameGround, type BuildQueue } from './buildQueue';
 import { receiveShade } from './sceneryShade';
 import { fetchTileFile, groundUnder, onPaving, pavingOf, type Clearance } from './worldFiles';
@@ -98,6 +99,7 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
   material.specularColor = Color3.Black();
   receiveShade(material, true);
   material.freeze();
+  const batch = createBatch('worldBuildings', scene);
 
   const loaded = new Map<string, TileEntry>();
   let map: FieldMap | undefined;
@@ -244,6 +246,7 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
     mesh.isPickable = false;
     mesh.receiveShadows = true;
     mesh.freezeWorldMatrix();
+    batch.add(mesh);
   }
 
   function ready(mesh: Mesh) {
@@ -406,6 +409,7 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
     },
     dispose() {
       for (const name of [...loaded.keys()]) drop(name);
+      batch.dispose();
       material.dispose();
     },
   };

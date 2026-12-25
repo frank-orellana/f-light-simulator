@@ -17,6 +17,19 @@ export function fromShadow(at: Vector3, sunlight: Vector3, x: number, y: number,
   return Math.hypot(dx - sunlight.x * along, dy - sunlight.y * along, dz - sunlight.z * along) - radius;
 }
 
+/** Meshes that see to this themselves (batch.ts): left as they are here. */
+export const choosesItself = new WeakSet<AbstractMesh>();
+
+/** Where the aircraft's shadow falls in a scene, while only what is near it shows it. */
+const lines = new WeakMap<Scene, { at: Vector3; sunlight: Vector3 }>();
+/** Whether a mesh is to be drawn with the aircraft's shadow: for those a batch draws (batch.ts). */
+export function shadowNear(scene: Scene, mesh: AbstractMesh): boolean {
+  const line = lines.get(scene);
+  if (!line) return true;
+  const { centerWorld: c, radiusWorld } = mesh.getBoundingInfo().boundingSphere;
+  return fromShadow(line.at, line.sunlight, c.x, c.y, c.z, radiusWorld) < NEAR;
+}
+
 /** Has a frozen material look again at how it draws this mesh, as Material.markDirty has it for all it is on. */
 function redraw(mesh: AbstractMesh) {
   for (const sub of mesh.subMeshes) {
@@ -53,8 +66,10 @@ export function createAircraftShade(scene: Scene) {
     update(at: Vector3, sunlight: Vector3) {
       const { data, length } = scene.getActiveMeshes();
       waiting.clear();
+      lines.set(scene, { at, sunlight });
       for (let i = 0; i < length; i++) {
         const mesh = data[i], off = without.has(mesh);
+        if (choosesItself.has(mesh)) continue;
         if (!off && !mesh.receiveShadows || !mesh.subMeshes?.length) continue;
         const { centerWorld: c, radiusWorld } = mesh.getBoundingInfo().boundingSphere;
         const away = fromShadow(at, sunlight, c.x, c.y, c.z, radiusWorld);
@@ -68,6 +83,9 @@ export function createAircraftShade(scene: Scene) {
       }
     },
     /** Every mesh as it was. */
-    restore() { for (const mesh of scene.meshes) if (without.has(mesh)) set(mesh, true); },
+    restore() {
+      lines.delete(scene);
+      for (const mesh of scene.meshes) if (without.has(mesh)) set(mesh, true);
+    },
   };
 }

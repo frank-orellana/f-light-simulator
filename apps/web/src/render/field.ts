@@ -37,6 +37,7 @@ import { disposeTrees, inSlices, loadTreeFile, loadTrees, plantTrees, type Plant
 import type { TreeBox } from './worldTrees';
 import { createMapObjects } from './mapObjects';
 import { buildRunwayOverlay } from './runwayOverlay';
+import { isBatched } from './batch';
 import { createStreets } from './streets';
 
 
@@ -470,7 +471,7 @@ export function buildField(
   const removedMesh = scene.onMeshRemovedObservable.add(() => { stale = true; });
   scene.getActiveMeshCandidates = () => {
     if (stale) {
-      candidates.data = scene.meshes.filter((m) => !shadowOnly.has(m) && (!(m instanceof Mesh && (reaches.has(m) || streets?.meshes.has(m))) || m.isEnabled(false)));
+      candidates.data = scene.meshes.filter((m) => !shadowOnly.has(m) && !isBatched(m) && (!(m instanceof Mesh && (reaches.has(m) || streets?.meshes.has(m))) || m.isEnabled(false)));
       candidates.length = candidates.data.length;
       special.data = scene.meshes.filter((m) => !(m.layerMask & DEFAULT_LAYERS));
       special.length = special.data.length;
