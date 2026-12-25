@@ -285,7 +285,8 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
   const windowPx = 1024;
   /** Those over a city, on a map with photos of its own, the wider first; stale: a photo it shows came in. */
   const sharp: ((typeof windows)[number] & { zoom: number; stale: boolean; painted: number })[] = [];
-  let sharpZones: DetailZone[] = [];
+  /** The cities near the map, and those on its own ground, which the windows are for. */
+  let cities: DetailZone[] = [], sharpZones: DetailZone[] = [];
   /** Whether a tile's photo is worth painting on the base: finer ones only show in the windows. */
   const inBase = (zoom: number) => zoom <= (sharp.length ? WORLD_TILES.maxZoom : windows.length ? MAX_TERRAIN_ZOOM : Infinity);
   let eyeX = 0, eyeZ = 0;
@@ -619,7 +620,7 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
     basePainted = false;
     for (const w of windows.splice(0)) w.texture.dispose();
     for (const w of sharp.splice(0)) w.texture.dispose();
-    sharpZones = [];
+    cities = sharpZones = [];
     baseTex?.dispose();
     baseTex = undefined;
     baseHandle = undefined;
@@ -663,8 +664,9 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
             windows.push({ texture, x: 0, z: 0, half, ready: false });
           }
         }
-        // Only where the map's own ground is: beyond it each tile has its photo on its own mesh.
-        if (map.imagery?.length) sharpZones = cityZones(map.origin, CITY_REACH).filter((c) => Math.max(Math.abs(c.x), Math.abs(c.z)) < skip);
+        // The windows are only for the map's own ground: beyond it each tile has its photo on its own mesh.
+        if (map.imagery?.length) cities = cityZones(map.origin, CITY_REACH, skip);
+        sharpZones = cities.filter((c) => c.maxZoom > MAX_TERRAIN_ZOOM);
         if (sharpZones.length) {
           for (const { half, zoom, px } of SHARP) {
             const texture = new DynamicTexture('cityGround', px[scenery === 'low' || scenery === 'medium' ? 0 : 1], scene, true);
@@ -697,7 +699,7 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
       if (windows.some((w) => w.ready && leaves(w))) scheduleBaseFlush(false, false);
       paintSharp();
       const wanted = tilesAround(map.origin!, x, z, Math.max(0, height), choice, {
-        zones: sharpZones.length ? [...map.detailZones ?? [], ...sharpZones] : map.detailZones, polygons: map.detailPolygons, tiles: map.detailTiles,
+        zones: cities.length ? [...map.detailZones ?? [], ...cities] : map.detailZones, polygons: map.detailPolygons, tiles: map.detailTiles,
       });
       // Each wanted tile, or the nearest loaded parent standing in for it.
       const shown = new Map<string, Mesh>();

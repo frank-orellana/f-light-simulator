@@ -47,4 +47,6 @@ test('the sharp ground of a city lies where the city is, on maps near enough', (
   assert.equal(more.length, 0);
   assert.ok(Math.abs(zone.x + 4570) < 40 && Math.abs(zone.z + 772) < 20, `${zone.x}, ${zone.z}`);
   assert.deepEqual(cityZones(logan, 4000), []);
+  // Beyond the map's own ground: as fine as the world's tiles have ground for.
+  assert.deepEqual([zone.maxZoom, cityZones(logan, 20_000, 4000)[0].maxZoom], [16, 15]);
 });

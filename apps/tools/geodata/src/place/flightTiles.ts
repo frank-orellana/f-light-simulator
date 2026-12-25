@@ -38,7 +38,7 @@ export function flightTiles(m: Flown): FlightTile[] {
   const { detailZones, detailPolygons, detailTiles } = placeDetailAreas(m);
   const own = m.bounds?.half_m ?? 0;
   const areas: DetailAreas = {
-    zones: [...detailZones ?? [], ...cityZones(origin, CITY_REACH).filter((c) => Math.max(Math.abs(c.x), Math.abs(c.z)) < own)],
+    zones: [...detailZones ?? [], ...cityZones(origin, CITY_REACH, own)],
     polygons: detailPolygons, tiles: detailTiles,
   };
   const ground = (tile: TileKey) => {
