@@ -93,6 +93,11 @@ if (existsSync(read)) {
   await readScan();
   writeFileSync(read, Buffer.concat([roof, sum, hits].map((a) => Buffer.from(a.buffer))));
 }
+// What was built since.
+for (const { outline, top } of plan.added ?? []) for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+  const o = j * W + i;
+  if (!(roof[o] >= top) && inside(outline, area.west + (i + 0.5) * CELL, area.south + (j + 0.5) * CELL)) roof[o] = top;
+}
 // Whose each cell is: the plan's first outline round it.
 const REST = plan.zones.length, BRIDGE = REST + 1, zone = new Uint8Array(W * H).fill(REST);
 for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
@@ -116,7 +121,7 @@ for (let o = 0; o < zone.length; o++) if (has(o) && !wide[o] && !plan.zones[zone
 const buildings: ScannedBuilding[] = [], seen = new Uint8Array(W * H);
 for (let first = 0; first < seen.length; first++) {
   if (seen[first] || !has(first)) continue;
-  const mine = zone[first], cells = [first], at: ScanPlan['rest'] & { deep?: number; skip?: boolean } = plan.zones[mine] ?? plan.rest;
+  const mine = zone[first], cells = [first], at: ScanPlan['rest'] & Partial<ScanPlan['zones'][number]> = plan.zones[mine] ?? plan.rest;
   seen[first] = 1;
   let west = W, east = 0, south = H, north = 0;
   for (let n = 0; n < cells.length; n++) {
@@ -145,7 +150,7 @@ for (let first = 0; first < seen.length; first++) {
   if (!solid.triangles.length) continue;
   const w = Math.round(wide * CELL / 2), h = Math.round(high * CELL / 2), x = area.west + lowI * CELL + w, z = area.south + lowJ * CELL + h;
   buildings.push({
-    name: bridge ? 'Passenger bridge' : at.name, ...(mine === REST && { rest: true as const }), facade: bridge ? 'plain' : at.facade, wall: bridge ? [206, 208, 208] : at.wall,
+    name: bridge ? 'Passenger bridge' : at.name, ...(mine === REST && { rest: true as const }), facade: bridge ? 'plain' : at.facade, wall: bridge ? [206, 208, 208] : at.wall, ...(!bridge && at.roof && { roof: at.roof }),
     lat: +latAt(z).toFixed(7), lon: +lonAt(x).toFixed(7),
     points: solid.points.flatMap(([a, y, b]) => [a - w, y, b - h].map((v) => Math.round(v * 100))), triangles: solid.triangles.flat(),
   });

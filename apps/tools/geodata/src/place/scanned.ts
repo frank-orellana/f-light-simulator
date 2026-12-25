@@ -11,8 +11,10 @@ export interface ScanPlan {
   area: { west: number; south: number; east: number; north: number };
   /** What is in no outline. */
   rest: { name: string; facade: Facade; wall: [number, number, number] };
-  /** The first outline round a roof says what it is. deep: a footbridge, m from its roof to its underside; skip: made by hand instead. */
-  zones: (ScanPlan['rest'] & { outline: [number, number][]; deep?: number; skip?: boolean })[];
+  /** The first outline round a roof says what it is. roof: its colour, where the photo has the sun's glare; deep: a footbridge, m from its roof to its underside; skip: made by hand instead. */
+  zones: (ScanPlan['rest'] & { outline: [number, number][]; roof?: [number, number, number]; deep?: number; skip?: boolean })[];
+  /** Roofs built since the scan. top: as the scan has heights (m from the sea), over what it has lower there. */
+  added?: { name: string; top: number; outline: [number, number][] }[];
 }
 export interface ScannedBuilding {
   name: string;
