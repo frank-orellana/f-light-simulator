@@ -11,7 +11,7 @@ import { emptyCover, type CityBuilding } from '@f-light/core/cityModels';
 
 registerHooks({ resolve: (id, context, next) => next(/^@babylonjs\/.*(?<!\.js)$/.test(id) ? `${id}.js` : /^\.\/(awayWalls|facades|haze|houses)$/.test(id) ? `${id}.ts` : id, context) });
 const { cityMeshes } = await import('../src/render/cityModels.ts');
-const { WALL_UNIT } = await import('../src/render/facades.ts');
+const { WALL_UNITS } = await import('../src/render/facades.ts');
 
 /** A wall that faces south and the roof behind it; its detail and its stand-in are the wall again. */
 const wall = { corners: [0, 1, 2, 0, 2, 3], start: 30, length: 50 };
@@ -45,8 +45,8 @@ test('the wall looks south and its windows go on from where its face starts; the
   const mesh = built.find((m) => m.name === 'worldCity@t/0')!, normals = mesh.getVerticesData('normal')!, colours = mesh.getVerticesData('color')!, walls = mesh.getVerticesData('wallAt')!;
   assert.ok(normals[2] < -0.99 && normals[4 * 3 + 1] > 0.99);
   assert.ok(colours[3] === 1 && colours[4 * 4 + 3] === 0);
-  const along = [0, 1, 2, 3].map((i) => walls[4 * i] * WALL_UNIT);
-  assert.ok(Math.abs(Math.min(...along) - 30) < 0.02 && Math.abs(Math.max(...along) - 40) < 0.02);
+  const along = [0, 1, 2, 3].map((i) => walls[4 * i] / WALL_UNITS); // 19 windows on 49 m, from half a metre on
+  assert.ok(Math.abs(Math.min(...along) - 29.5 * 19 / 49) < 0.01 && Math.abs(Math.max(...along) - 39.5 * 19 / 49) < 0.01);
 });
 
 test('the small parts only close by; what was built is kept; nothing once hidden', () => {

@@ -1,9 +1,15 @@
-// Windows, brick and boards on the walls of buildings, worked out in the shader from where on its
-// wall each pixel is: no pictures to load and nothing more to draw. Each wall holds whole
-// windows and whole floors, whatever its size. Far away a pattern finer than the pixels is its
-// average (`bands`), so it neither flickers nor changes the wall's shade.
+// Windows, brick and boards on the walls of buildings, from where on its wall each pixel is: no
+// files to load and nothing more to draw. Each wall holds whole windows and whole floors, whatever
+// its size. A kind's window with the wall round it is a small picture, made here, that repeats: the
+// graphics card averages it far away, so it neither flickers nor changes the wall's shade.
+// Worked out in each pixel instead, it was a fifth of a frame over Boston on a kPad; and what is the
+// same all over a wall (how many windows) is worked out as its mesh is built, for both the pixels
+// and the corners are what phones wait for.
+import { Constants } from '@babylonjs/core/Engines/constants';
 import type { Material } from '@babylonjs/core/Materials/material';
 import { MaterialPluginBase } from '@babylonjs/core/Materials/materialPluginBase';
+import { RawTexture2DArray } from '@babylonjs/core/Materials/Textures/rawTexture2DArray';
+import type { UniformBuffer } from '@babylonjs/core/Materials/uniformBuffer';
 import { HAZE_FROM_EYE } from './haze';
 import { FACADES, type Facade } from '@f-light/core/cityModels'; // the shader's tables are in its order
 
@@ -41,13 +47,21 @@ const LOOKS: Record<Facade, Look> = {
   strips: { floor: 3.9, bay: 1.6, margin: 0.2, window: [0.03, 0.97, 0.34, 0.86], frame: 0, light: 0, course: 0, joint: 0, mirror: 0.35 },
 };
 
-/** Units of the corners' numbers: where on the wall, and how tall it is, m. */
-export const WALL_UNIT = 0.03, TALL_UNIT = 0.2;
-/** Where a corner is on its wall: along it and up from the ground, the wall's length (WALL_UNIT); its height and kind. */
-export const wallCorner = (along: number, up: number, length: number, tall: number, facade: Facade): [number, number, number, number] => [
-  Math.min(32767, Math.round(along / WALL_UNIT)), Math.min(32767, Math.round(up / WALL_UNIT)), Math.min(32767, Math.round(length / WALL_UNIT)),
-  Math.min(4095, Math.round(tall / TALL_UNIT)) * 8 + FACADES.indexOf(facade),
-];
+/** A window and a floor in the corners' numbers: a few centimetres each. */
+export const WALL_UNITS = 64;
+const short = (n: number) => Math.min(32767, Math.max(-32768, Math.round(n)));
+/**
+ * Where a corner is on its wall, along it (m) and up from the ground, as the shader has it: in windows and
+ * floors (WALL_UNITS), then how many windows the wall has (fewer than none: too short), its floors and kind.
+ */
+export function wallCorner(along: number, up: number, length: number, tall: number, facade: Facade): [number, number, number, number] {
+  const { floor, bay, margin } = LOOKS[facade], room = length - 2 * margin;
+  const windows = Math.max(1, Math.floor(room / bay + 0.3)), floors = Math.min(4095, Math.max(1, Math.floor(tall / floor + 0.3)));
+  return [
+    short((along - margin) * windows / Math.max(room, 0.5) * WALL_UNITS), short(up * floors / Math.max(tall, 0.1) * WALL_UNITS),
+    facade === 'plain' || room < 1.2 ? -1000 : windows, floors * 8 + FACADES.indexOf(facade),
+  ];
+}
 
 export type Colour = readonly [number, number, number];
 /** Colours a wall of each kind has. */
@@ -79,21 +93,49 @@ export function facadeOf(b: { kind: 'house' | 'building' | 'hangar'; tall: numbe
 }
 export const wallColour = (facade: Facade, chance: number): Colour => COLOURS[facade][Math.floor(chance * COLOURS[facade].length)];
 
-/**
- * A kind's numbers, by comparing. Not from a `const` table: Windows browsers fill that again for
- * every pixel, which took an HP Pavilion (AMD) from 58 to 25 frames a second over Boston.
- */
-const row = (values: readonly number[]) => `vec4(${values.map((v) => v.toFixed(4)).join(', ')})`;
-const LOOK_BY_KIND = FACADES.slice(1).map((f, i, all) => {
-  const l = LOOKS[f], set = `{ size = ${row([l.floor, l.bay, l.margin, l.mirror])}; win = ${row(l.window)}; finish = ${row([l.frame, l.light, l.course, l.joint])}; }`;
-  return i < all.length - 1 ? `if (kind == ${i + 1}) ${set}` : set;
-}).join('\n  else ');
+/** Samples along a side of a kind's picture: 2 cm or so each. */
+const SIZE = 128;
+/** The share of a course its joint takes. */
+const JOINT = 0.18;
+/** How much of each sample from low to high covers, of SIZE across 1. */
+const cover = (low: number, high: number) => Array.from({ length: SIZE }, (_, i) => Math.max(0, Math.min(1, high * SIZE - i) - Math.max(0, low * SIZE - i)));
 
-// Numbers are mediump where that shows nothing: phones do those faster. More work at the corners
-// instead of in each pixel is no gain: a phone with a slow GPU (BV4900 Pro) went from 21 to 14 frames a second.
+/** A picture for each kind, one bay and one floor of it: glass; the frame, by how light it is; what the glass mirrors; the shade of its joints from afar. */
+export function wallPictures() {
+  const data = new Uint8Array(FACADES.length * SIZE * SIZE * 4);
+  let at = 0;
+  for (const kind of FACADES) {
+    const { floor, bay, window: [from, to, sill, top], frame, light, course, joint, mirror } = LOOKS[kind];
+    const across = cover(from, to), up = cover(sill, top);
+    const wide = cover(from - frame / bay, to + frame / bay), high = cover(sill - frame / floor, top + frame / floor);
+    for (let v = 0; v < SIZE; v++) {
+      for (let u = 0; u < SIZE; u++, at += 4) {
+        const glass = across[u] * up[v];
+        data[at] = Math.round(255 * glass);
+        data[at + 1] = Math.round(255 * light * Math.max(0, wide[u] * high[v] - glass));
+        data[at + 2] = Math.round(255 * mirror * glass);
+        data[at + 3] = Math.round(255 * (course ? 1 - JOINT * joint : 1));
+      }
+    }
+  }
+  return data;
+}
+
+/** The kinds with courses, near enough to see them: how many a floor has, and how much darker the joints are. */
+const COURSES = FACADES.flatMap((f, i) => {
+  const { floor, course, joint } = LOOKS[f];
+  return course ? [`if (kind == ${i}) courses = vec2(${Math.round(floor / course).toFixed(1)}, ${joint.toFixed(3)});`] : [];
+}).join('\n  ');
+
+// Numbers are mediump where that shows nothing: phones do those faster.
 class Walls extends MaterialPluginBase {
+  private readonly pictures: RawTexture2DArray;
   constructor(material: Material) {
     super(material, 'Walls', 215, { WALLS: false });
+    const p = this.pictures = new RawTexture2DArray(wallPictures(), SIZE, SIZE, FACADES.length, Constants.TEXTUREFORMAT_RGBA, material.getScene(), true, false, Constants.TEXTURE_TRILINEAR_SAMPLINGMODE);
+    p.name = 'walls';
+    p.wrapU = p.wrapV = Constants.TEXTURE_WRAP_ADDRESSMODE;
+    p.anisotropicFilteringLevel = 4;
     this._enable(true);
   }
   override getClassName() { return 'Walls'; }
@@ -102,6 +144,13 @@ class Walls extends MaterialPluginBase {
     defines.SPECULARTERM = false; // the lights would have every pixel work out a shine that is black
   }
   override getAttributes(attributes: string[]) { attributes.push('wallAt'); }
+  override getSamplers(samplers: string[]) { samplers.push('wallPictures'); }
+  override isReadyForSubMesh() { return this.pictures.isReady(); }
+  override bindForSubMesh(ubo: UniformBuffer) { ubo.setTexture('wallPictures', this.pictures); }
+  override dispose(forceDisposeTextures?: boolean) {
+    this.pictures.dispose();
+    super.dispose(forceDisposeTextures);
+  }
   override getCustomCode(shaderType: string): Record<string, string> {
     if (shaderType === 'vertex') {
       return {
@@ -113,69 +162,45 @@ class Walls extends MaterialPluginBase {
       ...HAZE_FROM_EYE,
       CUSTOM_FRAGMENT_DEFINITIONS: `
 varying highp vec4 vWallAt;
-void wallLook(int kind, out mediump vec4 size, out mediump vec4 win, out mediump vec4 finish) {
-  ${LOOK_BY_KIND}
-}
-/** How much of a pixel w wide lies between a and b of each whole 1 (e: where the pixel begins and ends); as pixels near that 1, the average. */
-mediump vec2 bands(highp vec4 e, mediump vec4 r, mediump vec2 w, mediump vec2 far) {
-  mediump vec2 d = r.yw - r.xz;
-  mediump vec4 g = clamp(fract(e) - r.xzxz, vec4(0.0), d.xyxy);
-  mediump vec2 n = floor(e.zw) - floor(e.xy);
-  return mix((n * d + g.zw - g.xy) / w, d, far);
-}
+uniform mediump sampler2DArray wallPictures;
 float wallChance(highp vec2 p) { p = fract(p * vec2(0.1031, 0.1130)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.y); }`,
       CUSTOM_FRAGMENT_UPDATE_DIFFUSE: `
 mediump float wallMirror = 0.0;
 {
-  highp float code = floor(vWallAt.w + 0.5), floors = floor(code * 0.125);
-  int kind = int(code - 8.0 * floors + 0.5);
-  highp vec2 at = vWallAt.xy * ${WALL_UNIT.toFixed(3)};
-  highp vec2 pixel = 1.3 * fwidth(at) + 1e-5;
-  if (kind > 0 && vColor.a > 0.5) {
-    mediump vec4 size, win, finish;
-    wallLook(kind, size, win, finish);
-    highp float tall = floors * ${TALL_UNIT.toFixed(2)};
-    // Whole again: a hair off between corners, neighbouring pixels counted different windows on one wall.
-    highp float length = floor(vWallAt.z + 0.5);
-    highp float room = length * ${WALL_UNIT.toFixed(3)} - 2.0 * size.z;
-    mediump vec2 count = max(vec2(1.0), floor(vec2(room / size.y, tall / size.x) + 0.3));
-    highp vec2 many = count / vec2(max(room, 0.5), tall);
-    highp vec2 p = vec2(at.x - size.z, at.y) * many;
-    mediump vec2 w = max(pixel * many, 1e-4), far = smoothstep(0.35, 0.8, w);
+  // Whole again: a hair off between corners, neighbouring pixels counted different windows on one wall.
+  highp int code = int(vWallAt.w + 0.5), kind = code & 7;
+  highp vec2 p = vWallAt.xy * ${1 / WALL_UNITS}, count = vec2(floor(vWallAt.z + 0.5), float(code >> 3));
+  mediump vec4 look = texture(wallPictures, vec3(p, float(kind)));
+  mediump vec2 w = 1.3 * fwidth(p) + 1e-4;
+  if (kind > 0) {
     // Only whole windows: none in the margins, in the foundation or where a wall is too short.
-    mediump vec2 within = clamp(p / w + 0.5, 0.0, 1.0) * clamp((count - p) / w + 0.5, 0.0, 1.0);
-    mediump float whole = within.x * within.y * step(1.2, room);
-    highp vec4 e = vec4(p - 0.5 * w, p + 0.5 * w);
-    mediump vec2 g = bands(e, win, w, far);
-    mediump float glass = g.x * g.y * whole;
-    mediump vec3 wall = baseColor.rgb;
-    if (finish.x > 0.0) {
-      mediump vec2 f = finish.x * many;
-      f = bands(e, win + f.xxyy * vec4(-1.0, 1.0, -1.0, 1.0), w, far);
-      wall = mix(wall, vec3(0.9, 0.89, 0.86), clamp(f.x * f.y * whole - glass, 0.0, 1.0) * finish.y);
-    }
-    if (finish.z > 0.0) {
-      highp float c = pixel.y / finish.z;
-      mediump float joint = 0.18;
-      if (c < 0.8) {
-        highp vec2 k = at.y / finish.z + vec2(-0.5, 0.5) * c;
-        mediump vec2 h = clamp(fract(k), 0.0, 0.18);
-        joint = mix(((floor(k.y) - floor(k.x)) * 0.18 + h.y - h.x) / max(c, 1e-4), 0.18, smoothstep(0.35, 0.8, c));
+    mediump vec2 within = clamp(min(p, count - p) / w + 0.5, 0.0, 1.0);
+    look.rgb *= within.x * within.y;
+    mediump vec3 wall = mix(baseColor.rgb, vec3(0.9, 0.89, 0.86), look.g);
+    if (w.y < 0.04) {
+      mediump vec2 courses = vec2(0.0);
+      ${COURSES}
+      mediump float c = w.y * courses.x;
+      if (courses.x > 0.0 && c < 0.8) {
+        highp vec2 k = p.y * courses.x + vec2(-0.5, 0.5) * c;
+        mediump vec2 h = clamp(fract(k), 0.0, ${JOINT});
+        look.a = 1.0 - courses.y * mix(((floor(k.y) - floor(k.x)) * ${JOINT} + h.y - h.x) / max(c, 1e-4), ${JOINT}, smoothstep(0.35, 0.8, c));
       }
-      wall *= 1.0 - finish.w * joint;
     }
-    if (glass > 0.0) {
+    wall *= look.a;
+    if (look.r > 0.0) {
       // Near enough to tell one window from the next, each is a little different: blinds, a darker room.
-      mediump float near = clamp(1.6 - 6.0 * max(w.x, w.y), 0.0, 1.0), own = 0.5;
+      mediump float near = 1.6 - 6.0 * max(w.x, w.y), own = 0.5;
       mediump vec3 pane = vec3(0.075, 0.09, 0.105);
       if (near > 0.0) {
-        own = mix(0.5, wallChance(floor(p) + length * 0.37), near);
+        near = min(near, 1.0);
+        own = mix(0.5, wallChance(floor(p) + count.x * 1.37), near);
         pane *= 0.55 + 0.9 * own;
         if (kind < 4) pane = mix(pane, vec3(0.5, 0.49, 0.45), 0.55 * near * step(0.72, own) * clamp((fract(p.y) - 1.3 + own * 0.7) / w.y + 0.5, 0.0, 1.0));
       }
       mediump float edge = 1.0 - clamp(abs(dot(viewDirectionW, normalW)), 0.0, 1.0), edge2 = edge * edge;
-      wallMirror = glass * (size.w + (1.0 - size.w) * edge2 * edge2 * edge) * (0.8 + 0.4 * own);
-      wall = mix(wall, pane, glass);
+      wallMirror = (look.b + (look.r - look.b) * edge2 * edge2 * edge) * (0.8 + 0.4 * own);
+      wall = mix(wall, pane, look.r);
     }
     baseColor.rgb = wall;
   }
