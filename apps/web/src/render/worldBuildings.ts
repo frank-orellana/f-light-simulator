@@ -1,7 +1,7 @@
 // Global buildings streamed on the shared Web Mercator z14 grid (core worldBuildings.ts, baked
 // on demand by geodata -> tiles/buildings/14/x/y.bin in FLWB v2 format).
 //
-// Each z14 tile (~1.8 km square) is one mesh (houses.ts), or one a cell on Low and Medium (CELLS),
+// Each z14 tile (~1.8 km square) is a mesh a cell (CELLS, houses.ts),
 // positioned at the tile's centre (float32-safe under floating origin). Walls omit their hidden top face so roofs never z-fight at long view distances.
 // Buildings inside a built POI's own buildings.json reach or overlapping runways/aprons are skipped
 // so there is zero overlap.
@@ -57,8 +57,8 @@ const PRESET: Record<SceneryDetail, { reach: number; skyline: number; long: numb
 const CELLS: Record<SceneryDetail, { each: number; near: number; large: number }> = {
   low: { each: 3, near: 350, large: 300 },
   medium: { each: 3, near: Infinity, large: 0 }, // every house, as Frank asked: thinned on Low only
-  high: { each: 1, near: Infinity, large: 0 },
-  ultra: { each: 1, near: Infinity, large: 0 },
+  high: { each: 5, near: Infinity, large: 0 },
+  ultra: { each: 5, near: Infinity, large: 0 },
 };
 /** As tall as this (m), a building is a tower. */
 const TOWER = 35;
@@ -136,11 +136,11 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
   /** The tiles within reach, by name; the others there are only for the skyline. */
   let nearBy = new Set<string>();
   function show(entry: TileEntry, on: boolean) {
-    const { reach } = PRESET[scenery], { each, near } = CELLS[scenery];
+    const { reach } = PRESET[scenery], { near } = CELLS[scenery];
     for (const c of entry.cells) {
       if (!c) continue;
       const away = Math.max(0, Math.hypot(c.x - eyeX, c.z - eyeZ) - c.around), { all } = c;
-      const drawn = each === 1 || away < near ? all : away < reach ? c.large : c.towers;
+      const drawn = away < near ? all : away < reach ? c.large : c.towers;
       if (drawn) c.mesh.subMeshes[0].indexCount = drawn;
       c.mesh.setEnabled(on && drawn > 0 && nearBy.has(tileName(entry.tile)));
     }
@@ -240,8 +240,7 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
         if (!--left) version++;
         show(entry, enabled);
       };
-      if (each === 1) job();
-      else if (plan.towers.length + plan.large.length + plan.small.length) builds.add(plan, job);
+      if (plan.towers.length + plan.large.length + plan.small.length) builds.add(plan, job);
       else left--;
     });
     buildCity(entry, ready);
