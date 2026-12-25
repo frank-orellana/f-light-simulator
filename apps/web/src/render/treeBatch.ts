@@ -11,7 +11,7 @@ import type { Camera } from '@babylonjs/core/Cameras/camera';
 import type { Effect } from '@babylonjs/core/Materials/effect';
 import type { Plane } from '@babylonjs/core/Maths/math.plane';
 import { Matrix, type Vector3 } from '@babylonjs/core/Maths/math.vector';
-import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
+import { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { SubMesh } from '@babylonjs/core/Meshes/subMesh';
 import type { Scene } from '@babylonjs/core/scene';
@@ -52,6 +52,8 @@ class TreeHost extends Mesh {
 
   put(mesh: Mesh) {
     const tile = { mesh, reach: (mesh.getLODLevels()[0]?.distanceOrScreenCoverage ?? Infinity) ** 2 };
+    // By the box around it too, not only the ball, as field.ts has it for what cameras do look through.
+    mesh.cullingStrategy = AbstractMesh.CULLINGSTRATEGY_STANDARD;
     this.all.push(tile);
     this.shown.push(tile);
     mesh.onDisposeObservable.addOnce(() => {
