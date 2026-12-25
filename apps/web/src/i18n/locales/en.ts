@@ -579,6 +579,15 @@ export const en = {
     viewCentred: 'View centred',
     soundUnlock: 'Click, tap or press any key to turn on sound',
   },
+  /** Dev and preview builds: the last minutes flown, for a bug report. */
+  recording: {
+    save: 'Save flight',
+    saveTip: 'Save flight: its last minutes as a file, for a bug report (F8 in flight)',
+    open: 'Fly a saved recording again, as a ghost',
+    saved: 'Flight recording saved',
+    none: 'Nothing flown yet',
+    unreadable: 'This file is no flight recording this build can fly',
+  },
   soon: 'Coming soon',
   span: 'Span',
   weight: 'Weight',

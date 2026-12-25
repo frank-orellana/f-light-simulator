@@ -23,8 +23,11 @@ export interface Touch {
 export const touch = (): Touch => ({ depth: 0, normal: [0, 1, 0], surface: 'grass', waterDepth: 0 });
 
 export interface World {
-  /** Height in metres of the highest solid top at x, z: terrain or a structure's roof. */
-  heightAt(x: number, z: number): number;
+  /**
+   * Height in metres of the highest solid top at x, z: terrain or a structure's roof. below: only
+   * the tops no higher than this, as under a bridge (the terrain always counts).
+   */
+  heightAt(x: number, z: number, below?: number): number;
   /**
    * Fills `out` for the point p (world axes) and returns it. from: where the point last was
    * outside everything, if known: a box it came into is left the way it came in, not by the
@@ -323,14 +326,14 @@ export function fieldWorld(map: FieldMap, trees: readonly Tree[] = map.trees, so
     return false;
   };
   return {
-    heightAt: (x, z) => {
+    heightAt: (x, z, below = Infinity) => {
       let h = height(x, z);
       const city = cityAt();
       for (const s of near(x, z)) {
         const top = topAt(s, x, z);
-        if (top > h && !(city && isBuildingKind(s.kind) && city.replaces(s))) h = top;
+        if (top > h && top <= below && !(city && isBuildingKind(s.kind) && city.replaces(s))) h = top;
       }
-      return city ? Math.max(h, city.topAt(x, z, height, sea)) : h;
+      return city ? Math.max(h, city.topAt(x, z, height, sea, below)) : h;
     },
     touchAt: (p, out, from) => {
       // Inside a structure: the way out of the shallowest one. Structures stand on the

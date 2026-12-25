@@ -191,6 +191,23 @@ test('restart in place resets to start on inWater or worldSea crashes, but stays
   assert.deepEqual([model.state.position[0], model.state.position[2]], [30, 50]);
 });
 
+test('restart in place under a bridge: on the street under it, not on the deck over it; on a roof, on the roof', () => {
+  const model = new Parked();
+  const deck = { kind: 'building' as const, x: 30, z: 50, width: 40, length: 40, top: 9, bottom: 7, surface: 'concrete' as const };
+  const roof = { kind: 'building' as const, x: 120, z: 50, width: 20, length: 20, top: 12, surface: 'concrete' as const };
+  const session = new FlightSession({ ...map, structures: [...map.structures, deck, roof] }, model);
+  session.restartInPlace = true;
+  const crashAt = (x: number, y: number, z: number) => {
+    Object.assign(model.state, { position: [x, y, z], crashed: true });
+    run(session, CRASH_RESET + 0.1);
+    return model.state.position.map((v) => Math.round(v * 100) / 100);
+  };
+  assert.deepEqual(crashAt(30, 3, 50), [30, 0, 50]); // flown under the deck
+  assert.deepEqual(crashAt(30, 9.2, 50), [30, 9, 50]); // crashed on the deck
+  assert.deepEqual(crashAt(120, 12.1, 50), [120, 12, 50]); // on a roof
+  assert.deepEqual(crashAt(129.9, 4, 50), [129.9, 12, 50]); // sunk into the roof's edge: inside it is no place to stand
+});
+
 test('the assist level: the menu choice holds until the flight mode switch is moved; the last touched wins', () => {
   const model: Parked & { assist?: AssistLevel } = new Parked();
   model.assist = 'acro';

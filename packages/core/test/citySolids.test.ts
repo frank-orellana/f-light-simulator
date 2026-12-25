@@ -50,6 +50,26 @@ test('a bridge stands over the sea: flown under, not through', () => {
   assert.equal(is.heightAt(400, 500), 17);
 });
 
+test('a bridge cut into parts, its deck\'s top in one and its underside in the next: still flown under', () => {
+  const whole = block(0.5, 0.5, [400, 20, 22, 10], true);
+  const under = whole.faces.length - 1; // the underside, last
+  const top: CityBuilding = { ...whole, faces: whole.faces.slice(0, under), large: under, own: under };
+  const bottom: CityBuilding = { ...whole, tall: 20, faces: whole.faces.slice(under), large: 1, own: 1 };
+  const { is } = world({ buildings: [top, bottom] }); // the sea is at -5
+  assert.ok(at(is, [400, 10, 500]).depth < 0);
+  assert.deepEqual(at(is, [400, 15.2, 500], [400, 14.9, 500]), { depth: 0.2, normal: [0, -1, 0], surface: 'concrete' });
+  assert.equal(at(is, [400, 16, 500]).surface, 'concrete'); // inside the deck
+  assert.equal(is.heightAt(400, 500), 17);
+  assert.equal(is.heightAt(400, 500, 10), 0); // what is under it
+});
+
+test('a pier that ends in another part\'s deck stays solid; beside it, under the deck, is open', () => {
+  const deck = block(0.5, 0.5, [400, 20, 22, 10], true), pier = block(0.5, 0.5, [4, 0, 21, 4], true); // its top is over the deck's underside
+  const { is } = world({ buildings: [deck, pier] }); // the sea is at -5
+  assert.deepEqual(at(is, [500.5, 5, 498.4]), { depth: 0.4, normal: [0, 0, -1], surface: 'concrete' });
+  assert.ok(at(is, [500.5, 5, 496]).depth < 0);
+});
+
 test('two buildings wall to wall: no way out leads into the other', () => {
   const { is } = world({ buildings: [block(0.5, 0.5, [20, -1.2, 30, 20]), block(0.52, 0.5, [20, -1.2, 30, 20])] });
   assert.deepEqual(at(is, [509, 10, 493]).normal, [0, 0, -1]);
