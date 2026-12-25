@@ -48,7 +48,7 @@ const props = defineProps<{
   /** An Xbox-style controller's parts by raw channel: it is drawn as one. */
   xboxParts: ReadonlyMap<number, GamepadPart> | null;
   /** A T.Flight HOTAS One's parts by raw channel (ControllerDialog), to draw it. */
-  hotasParts?: ReadonlyMap<number, HotasChannel> | null;
+  hotasParts: ReadonlyMap<number, HotasChannel> | null;
 }>();
 /** done: the whole setup, the sticks found and the switches (a skipped one is left out). pick: set up that
  *  connected controller instead. */
@@ -518,7 +518,7 @@ const copyOptions = computed(() => [
             <Live v-if="phase === 'calib'">
               <div class="viz">
                 <PadDrawing v-if="xboxParts && type === 'gamepad'" :parts="xboxParts" :mapping="{}" :asked="{ mode, controls: shown, hot: stickStep, all: step === 'range' }" />
-                <HotasDrawing v-else-if="hotasParts" :parts="hotasParts" :mapping="{}" :asked="{ controls: shown, hot: stickStep, all: step === 'range' }" />
+                <HotasDrawing v-else-if="hotasParts && type === 'flightstick'" :parts="hotasParts" :mapping="{}" :asked="{ controls: shown, hot: stickStep, all: step === 'range' }" />
                 <ControllerArt v-else :type="type" :mode="mode" :controls="shown" :hot="stickStep" :all="step === 'range'" />
                 <ControlDemo v-if="stickStep" class="plane" :name="stickStep" :value="shown[stickStep]" />
               </div>
