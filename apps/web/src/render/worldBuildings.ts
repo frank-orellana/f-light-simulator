@@ -25,6 +25,7 @@ import { tileName, tileRect, type TileKey } from '@f-light/core/worldTiles';
 import {
   decodeWorldBuildings, WORLD_BUILDING_ZOOM, WORLD_BUILDINGS_VERSION, worldBuildingTilesAround, type WorldBuilding,
 } from '@f-light/core/worldBuildings';
+import { seenRun } from './awayWalls';
 import { createBatch } from './batch';
 import { sameGround, type BuildQueue } from './buildQueue';
 import { receiveShade } from './sceneryShade';
@@ -246,7 +247,7 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
     mesh.isPickable = false;
     mesh.receiveShadows = true;
     mesh.freezeWorldMatrix();
-    batch.add(mesh);
+    batch.add(mesh, { pick: ({ globalPosition: eye }, out) => seenRun(mesh, eye.x, eye.z, out) });
   }
 
   function ready(mesh: Mesh) {

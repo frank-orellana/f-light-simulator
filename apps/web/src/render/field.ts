@@ -37,7 +37,7 @@ import { disposeTrees, inSlices, loadTreeFile, loadTrees, plantTrees, type Plant
 import type { TreeBox } from './worldTrees';
 import { createMapObjects } from './mapObjects';
 import { buildRunwayOverlay } from './runwayOverlay';
-import { isBatched } from './batch';
+import { createBatch, isBatched, isDrawnLate } from './batch';
 import { createStreets } from './streets';
 
 
@@ -472,6 +472,8 @@ export function buildField(
   scene.getActiveMeshCandidates = () => {
     if (stale) {
       candidates.data = scene.meshes.filter((m) => !shadowOnly.has(m) && !isBatched(m) && (!(m instanceof Mesh && (reaches.has(m) || streets?.meshes.has(m))) || m.isEnabled(false)));
+      const late = candidates.data.filter(isDrawnLate);
+      if (late.length) candidates.data = [...candidates.data.filter((m) => !isDrawnLate(m)), ...late];
       candidates.length = candidates.data.length;
       special.data = scene.meshes.filter((m) => !(m.layerMask & DEFAULT_LAYERS));
       special.length = special.data.length;
@@ -544,6 +546,8 @@ export function buildField(
     }
   }
   finish(meshes, new Set(builtStructures.buildings.map((m) => m.material)));
+  const ground = createBatch('terrain', scene, { last: true });
+  for (const mesh of terrain) ground.add(mesh);
   function setObjects(objects: FieldMap['objects']) {
     const { added: made } = authored.set(objects);
     finish(made, new Set(made.map((m) => m.material)));
@@ -674,6 +678,7 @@ export function buildField(
       scene.setDefaultCandidateProviders();
       const materials = new Set([...meshes.map((m) => m.material), ...authored.materials]);
       for (const m of close?.materials ?? []) materials.add(m);
+      ground.dispose();
       for (const mesh of [...meshes, ...authored.meshes]) mesh.dispose();
       close?.dispose();
       streets?.dispose();

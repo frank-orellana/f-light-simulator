@@ -36,9 +36,3 @@ export async function photoTexture(scene: Scene, photo: Blob): Promise<Texture> 
     image.close();
   }
 }
-
-/** The same photo, to be placed differently, without another copy; each is disposed of on its own. */
-export function samePhoto(of: Texture): Texture {
-  of._texture!.incrementReferences();
-  return textureOf(of.getScene()!, of._texture!);
-}

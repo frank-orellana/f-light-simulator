@@ -14,11 +14,22 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { SubMesh } from '@babylonjs/core/Meshes/subMesh';
 import type { Scene } from '@babylonjs/core/scene';
 import { choosesItself, shadowNear } from './aircraftShade';
-import { seenRun } from './awayWalls';
 
 const batched = new WeakSet<AbstractMesh>();
 /** Whether a batch draws it, so that no camera needs to look through it. */
 export const isBatched = (mesh: AbstractMesh) => batched.has(mesh);
+
+/** What there is to a mesh of a batch besides its place. */
+export interface Hooks {
+  /** Puts in `out` which of its indices to draw for this camera; else all its first part's. */
+  pick?(camera: Camera, out: { start: number; count: number }): void;
+  /** What of the shader's is its own, set just before it is drawn. */
+  bind?(effect: Effect): void;
+}
+
+const late = new WeakSet<AbstractMesh>();
+/** Whether it is better drawn after the rest: ground, most of which something hides. */
+export const isDrawnLate = (mesh: AbstractMesh) => late.has(mesh);
 
 /** What a camera sees of a host's meshes, the nearest first. */
 interface Seen { meshes: Mesh[]; away: number[]; length: number }
@@ -27,15 +38,16 @@ interface Seen { meshes: Mesh[]; away: number[]; length: number }
 class Host extends Mesh {
   private readonly seen = new Map<Camera | null, Seen>();
   private effect: Effect | null = null;
-  private readonly all: ReadonlySet<Mesh>;
+  private readonly all: ReadonlyMap<Mesh, Hooks>;
   /** Which of them it draws now. */
   takes: (mesh: Mesh) => boolean = () => true;
 
-  constructor(name: string, scene: Scene, like: Mesh, all: ReadonlySet<Mesh>, receiveShadows: boolean) {
+  constructor(name: string, scene: Scene, like: Mesh, all: ReadonlyMap<Mesh, Hooks>, receiveShadows: boolean) {
     super(name, scene);
     this.all = all;
     like.geometry!.applyToMesh(this); // for its kinds of data only: what the shader is made for
     this.material = like.material;
+    this.useVertexColors = like.useVertexColors;
     this.isPickable = false;
     this.receiveShadows = receiveShadows;
     this.freezeWorldMatrix();
@@ -51,7 +63,7 @@ class Host extends Mesh {
     if (!seen) this.seen.set(camera, seen = { meshes: [], away: [], length: 0 });
     const { meshes, away } = seen;
     let n = 0;
-    for (const mesh of this.all) {
+    for (const mesh of this.all.keys()) {
       if (!mesh.isEnabled(false) || !mesh.isVisible || !mesh.isInFrustum(planes) || !this.takes(mesh)) continue;
       const { centerWorld: c } = mesh.getBoundingInfo().boundingSphere;
       const far = eye ? (c.x - eye.x) ** 2 + (c.y - eye.y) ** 2 + (c.z - eye.z) ** 2 : 0;
@@ -74,13 +86,13 @@ class Host extends Mesh {
   override _draw(subMesh: SubMesh, fillMode: number) {
     const { effect } = this, scene = this.getScene(), engine = scene.getEngine(), camera = scene.activeCamera, seen = this.seen.get(camera);
     if (!effect || !seen) return this;
-    const eye = camera?.globalPosition;
     let drawn = 0;
     for (let i = 0; i < seen.length; i++) {
-      const mesh = seen.meshes[i], [sub] = mesh.subMeshes;
+      const mesh = seen.meshes[i], [sub] = mesh.subMeshes, hooks = this.all.get(mesh);
       run.start = sub.indexStart;
       run.count = sub.indexCount;
-      if (eye) seenRun(mesh, eye.x, eye.z, run);
+      if (camera) hooks?.pick?.(camera, run);
+      hooks?.bind?.(effect);
       effect.setMatrix('world', mesh.getWorldMatrix());
       if (fillMode === Material.TriangleFillMode) {
         mesh.geometry!._bind(effect);
@@ -98,8 +110,9 @@ class Host extends Mesh {
 const run = { start: 0, count: 0 };
 
 export type Batch = ReturnType<typeof createBatch>;
-export function createBatch(name: string, scene: Scene) {
-  const all = new Set<Mesh>();
+/** shadow: whether the aircraft's may fall on them; last: they are better drawn after the rest. */
+export function createBatch(name: string, scene: Scene, { shadow = true, last = false } = {}) {
+  const all = new Map<Mesh, Hooks>();
   let plain: Host | undefined, shaded: Host | undefined;
   /** Whether the shader without the aircraft's shadow is made: till then all are drawn with it. */
   let made = false, asked = -1;
@@ -108,19 +121,25 @@ export function createBatch(name: string, scene: Scene) {
     asked = scene.getFrameId();
     return made = plain!.isReady(true) && !plain!.subMeshes[0].materialDefines?.isDirty;
   };
+  const start = (like: Mesh) => {
+    plain = new Host(name, scene, like, all, false);
+    if (last) late.add(plain);
+    if (!shadow) return;
+    shaded = new Host(`${name} shaded`, scene, like, all, true);
+    if (last) late.add(shaded);
+    shaded.takes = (m) => !ready() || shadowNear(scene, m);
+    plain.takes = (m) => made && !shadowNear(scene, m);
+  };
   return {
     /** A mesh that stands still, its matrix frozen: with the same material and kinds of data as the others. Leaves as it is disposed of. */
-    add(mesh: Mesh) {
-      if (!shaded) {
-        shaded = new Host(`${name} shaded`, scene, mesh, all, true);
-        plain = new Host(name, scene, mesh, all, false);
-        shaded.takes = (m) => !ready() || shadowNear(scene, m);
-        plain.takes = (m) => made && !shadowNear(scene, m);
-      }
-      all.add(mesh);
+    add(mesh: Mesh, hooks: Hooks = {}) {
+      if (!plain) start(mesh);
+      if (!all.has(mesh)) mesh.onDisposeObservable.addOnce(() => { all.delete(mesh); });
+      all.set(mesh, hooks);
       batched.add(mesh);
-      mesh.onDisposeObservable.addOnce(() => { all.delete(mesh); });
     },
+    /** Out of this one, to be added to another. */
+    remove(mesh: Mesh) { all.delete(mesh); },
     dispose() {
       plain?.dispose(false, false);
       shaded?.dispose(false, false);

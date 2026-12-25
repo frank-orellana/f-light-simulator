@@ -7,6 +7,10 @@
 // worldBase texture blended beneath the map's close-in photos (groundMaterial.ts) so the ground
 // transitions seamlessly without a green void.
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import type { Camera } from '@babylonjs/core/Cameras/camera';
+import type { Material } from '@babylonjs/core/Materials/material';
+import { MaterialPluginBase } from '@babylonjs/core/Materials/materialPluginBase';
+import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture';
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
@@ -23,11 +27,12 @@ import { cityZones } from '@f-light/core/cityModels';
 import type { SceneryDetail } from '@f-light/core/settings';
 import { GRASS, SEA, SEA_LEVEL, type WorldBaseTexture } from './groundMaterial';
 import { noShine } from './noShine';
-import { photoTexture, samePhoto } from './photoTexture';
+import { photoTexture } from './photoTexture';
 import { photoChain } from './photoChain';
 import { placeFetch } from '../platform/placeFiles';
 import { isTile } from './isTile';
 import { fetchOwnTile, fetchRemoteTile } from './worldFiles';
+import { createBatch, type Hooks } from './batch';
 import type { BuildQueue } from './buildQueue';
 
 /** Seconds between choosing tiles: the camera moves little in between. */
@@ -65,6 +70,23 @@ const FAR_ERROR = 1 / 900;
 /** Only where that is less than this many pixels of the screen, at the camera's zoom. */
 const FAR_PIXELS = 0.8;
 
+/** Where in the photo a tile's own part of it is: its corner, and its share of the side. */
+class PhotoAt extends MaterialPluginBase {
+  constructor(material: Material) {
+    super(material, 'PhotoAt', 231, { PHOTO_AT: false });
+    this._enable(true);
+  }
+  override getClassName() { return 'PhotoAt'; }
+  override prepareDefines(defines: Record<string, unknown>) { defines.PHOTO_AT = true; }
+  override getUniforms() { return { externalUniforms: ['photoAt'] }; }
+  override getCustomCode(shaderType: string): Record<string, string> | null {
+    return shaderType !== 'vertex' ? null : {
+      CUSTOM_VERTEX_DEFINITIONS: 'uniform vec3 photoAt;',
+      CUSTOM_VERTEX_MAIN_END: 'vMainUV1 = uv * photoAt.z + photoAt.xy;',
+    };
+  }
+}
+
 interface Loaded {
   tile: TileKey;
   status: 'loading' | 'ok' | 'missing';
@@ -73,9 +95,8 @@ interface Loaded {
   mesh?: Mesh;
   chunk?: TerrainChunk;
   hasGeometry?: boolean;
+  pick?: Hooks['pick'];
   imageryKey?: string;
-  ownMaterial?: StandardMaterial;
-  clonedTex?: Texture;
   used: number;
 }
 
@@ -198,26 +219,24 @@ function tileMesh(scene: Scene, material: StandardMaterial, map: FieldMap, tile:
   mesh.material = material;
   mesh.isPickable = false;
   mesh.freezeWorldMatrix();
-  if (farCount) drawFar(mesh, farCount, far);
-  return { mesh, hasGeometry: indices.length > 0, chunk: meshHeights === heights ? chunk : { size, heights: meshHeights } };
+  const pick = farCount ? pickFar(mesh, farCount, far) : undefined;
+  return { mesh, pick, hasGeometry: indices.length > 0, chunk: meshHeights === heights ? chunk : { size, heights: meshHeights } };
 }
 
-/** Draws the far triangles, the mesh's first ones, where they are less than FAR_PIXELS off. */
-function drawFar(mesh: Mesh, farCount: number, error: number) {
-  const [sub] = mesh.subMeshes, scene = mesh.getScene(), engine = scene.getEngine(), all = sub.indexCount;
+/** Picks the far triangles, the mesh's first ones, where they are less than FAR_PIXELS off. */
+function pickFar(mesh: Mesh, farCount: number, error: number) {
+  const [sub] = mesh.subMeshes, engine = mesh.getScene().getEngine(), all = sub.indexCount;
   const { minimumWorld: low, maximumWorld: high } = mesh.getBoundingInfo().boundingBox;
   sub.indexStart = farCount;
   sub.indexCount = all - farCount;
-  mesh.onBeforeRenderObservable.add(() => {
-    const camera = scene.activeCamera;
-    if (!camera) return;
+  return (camera: Camera, out: { start: number; count: number }) => {
     const { x, y, z } = camera.globalPosition;
     const away = Math.hypot(Math.max(0, low.x - x, x - high.x), Math.max(0, low.y - y, y - high.y), Math.max(0, low.z - z, z - high.z));
     const pixels = engine.getRenderHeight() / (2 * Math.tan(camera.fov / 2));
-    const far = error * pixels < away * FAR_PIXELS;
-    sub.indexStart = far ? 0 : farCount;
-    sub.indexCount = far ? farCount : all - farCount;
-  });
+    if (error * pixels >= away * FAR_PIXELS) return;
+    out.start = 0;
+    out.count = farCount;
+  };
 }
 
 function loadImageElement(url: string): Promise<HTMLImageElement> {
@@ -236,7 +255,18 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
   noShine(material);
   material.zOffset = 3; // farthest ground tier: behind local terrain (+36), aprons (+30), taxiways, runways, and buildings (0)
   material.zOffsetUnits = 42;
-  material.freeze(); // never changed after (a tile with a photo has a material of its own)
+  material.freeze();
+  // Those with a photo: one material too, each tile's photo set as it is drawn (PhotoAt).
+  const photoMaterial = new StandardMaterial('worldImg', scene);
+  photoMaterial.diffuseColor = Color3.White();
+  photoMaterial.specularColor = Color3.Black();
+  photoMaterial.diffuseTexture = RawTexture.CreateRGBATexture(new Uint8Array(4).fill(255), 1, 1, scene); // stands for them
+  noShine(photoMaterial);
+  new PhotoAt(photoMaterial);
+  photoMaterial.zOffset = material.zOffset;
+  photoMaterial.zOffsetUnits = material.zOffsetUnits;
+  photoMaterial.freeze();
+  const plain = createBatch('worldGround', scene, { shadow: false, last: true }), photos = createBatch('worldImg', scene, { shadow: false, last: true });
   const loaded = new Map<string, Loaded>();
   const coarseTerrain = new Map<string, CoarseTerrainEntry>();
   const imagery = new Map<string, ImageryEntry>();
@@ -291,17 +321,23 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
     return isImg(remote) ? remote!.blob() : undefined;
   }
 
-  function clearOwnMaterial(entry: Loaded) {
-    if (entry.ownMaterial) {
-      entry.ownMaterial.diffuseTexture = null; // never dispose shared imagery texture
-      entry.ownMaterial.dispose();
-      entry.ownMaterial = undefined;
+  /** Draws a tile with a photo, or in its corners' colours. */
+  function paint(entry: Loaded, photo?: ImageryEntry) {
+    const mesh = entry.mesh!, { pick } = entry;
+    entry.imageryKey = photo ? tileName(photo.tile) : '';
+    mesh.material = photo ? photoMaterial : material;
+    mesh.useVertexColors = !photo;
+    if (!photo) {
+      photos.remove(mesh);
+      plain.add(mesh, { pick });
+      return;
     }
-    if (entry.clonedTex) {
-      entry.clonedTex.dispose();
-      entry.clonedTex = undefined;
-    }
-    entry.imageryKey = undefined;
+    // Its own part of a coarser tile's photo.
+    const dz = entry.tile.z - photo.tile.z, scale = 1 / (1 << dz);
+    const u = (entry.tile.x - (photo.tile.x << dz)) * scale, v = 1 - (entry.tile.y - (photo.tile.y << dz) + 1) * scale;
+    const texture = photo.texture!;
+    plain.remove(mesh);
+    photos.add(mesh, { pick, bind(effect) { effect.setTexture('diffuseSampler', texture); effect.setFloat3('photoAt', u, v, scale); } });
   }
 
   /** Binds the finest loaded imagery tile (exact or nearest ancestor with cropped UVs) onto a terrain tile mesh. */
@@ -324,40 +360,7 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
         }
       }
     }
-    const key = found ? tileName(found.tile) : '';
-    if (entry.imageryKey === key) return;
-    clearOwnMaterial(entry);
-    entry.imageryKey = key;
-    if (!found?.texture) {
-      entry.mesh.material = material;
-      entry.mesh.useVertexColors = true;
-      return;
-    }
-    const mat = new StandardMaterial(`worldImg ${tileName(entry.tile)}`, scene);
-    mat.diffuseColor = Color3.White();
-    mat.specularColor = Color3.Black();
-    noShine(mat);
-    mat.zOffset = 3;
-    mat.zOffsetUnits = 42;
-    const dz = entry.tile.z - found.tile.z;
-    if (dz === 0) {
-      mat.diffuseTexture = found.texture;
-    } else {
-      const cloned = samePhoto(found.texture);
-      const scale = 1 / (1 << dz);
-      const dx = entry.tile.x - (found.tile.x << dz);
-      const dy = entry.tile.y - (found.tile.y << dz);
-      cloned.uScale = scale;
-      cloned.uOffset = dx * scale;
-      cloned.vScale = scale;
-      cloned.vOffset = 1 - (dy + 1) * scale;
-      mat.diffuseTexture = cloned;
-      entry.clonedTex = cloned;
-    }
-    mat.freeze(); // never changed after: a finer photo gets a new one
-    entry.ownMaterial = mat;
-    entry.mesh.material = mat;
-    entry.mesh.useVertexColors = false;
+    if (entry.imageryKey !== (found ? tileName(found.tile) : '')) paint(entry, found);
   }
 
   /** The camera is far enough from a window's middle to centre it again. */
@@ -507,13 +510,13 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
     const wasVisible = entry.mesh?.isEnabled(false) ?? false;
     if (entry.mesh) {
       show(entry, false);
-      clearOwnMaterial(entry);
       entry.mesh.dispose();
     }
     const rawChunk = sampleSubChunk(best.tile, best.chunk, entry.tile, 6);
     const built = tileMesh(scene, material, map, entry.tile, rawChunk, skip);
     entry.chunk = built.chunk;
     entry.mesh = built.mesh;
+    entry.pick = built.pick;
     entry.hasGeometry = built.hasGeometry;
     entry.coarseZoom = best.tile.z;
     entry.mesh.setEnabled(false);
@@ -559,6 +562,7 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
           const built = tileMesh(scene, material, forMap, tile, rawChunk, skip);
           entry.chunk = built.chunk;
           entry.mesh = built.mesh;
+          entry.pick = built.pick;
           entry.hasGeometry = built.hasGeometry;
           entry.mesh.setEnabled(false);
           entry.status = 'ok';
@@ -587,7 +591,6 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
     const entry = loaded.get(name);
     if (entry) {
       show(entry, false);
-      clearOwnMaterial(entry);
       entry.mesh?.dispose();
     }
     loaded.delete(name);
@@ -599,11 +602,7 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
     // Detach any terrain mesh still referencing this texture before disposing it.
     for (const terrainEntry of loaded.values()) {
       if (terrainEntry.imageryKey === name) {
-        clearOwnMaterial(terrainEntry);
-        if (terrainEntry.mesh) {
-          terrainEntry.mesh.material = material;
-          terrainEntry.mesh.useVertexColors = true;
-        }
+        if (terrainEntry.mesh) paint(terrainEntry);
       }
     }
     entry.texture?.dispose();
@@ -787,7 +786,10 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
         if (c.status === 'missing') coarseTerrain.delete(name);
       }
       disposeBase();
+      plain.dispose();
+      photos.dispose();
       material.dispose();
+      photoMaterial.dispose(false, true);
     },
   };
 }
