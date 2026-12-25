@@ -164,15 +164,17 @@ is not built yet is greyed out with "Later" in the UI:
 
 ## More realistic buildings for the top places (Frank asked, 2026-12-24)
 - Boston is done: the city's own model, streamed as its own layer (`tiles/city`, `src/place/bostonModels.ts`, core
-      `cityModels.ts`). Another city with an open model needs its bounds in `CITIES` and a baker like Boston's.
+      `cityModels.ts`). Another city needs its bounds in `CITIES`, a reader
+      (`CityReader`) and a line in `place/cities.ts`; Washington is the second (2026-12-25).
 - Logan is measured: `scans/logan.json` says what is where, `pnpm scan-buildings logan` makes the buildings of it from the
       USGS laser scan (`src/scanBuildings.ts`, `place/scannedRoofs.ts`). The plan's `added` holds what was built after the scan. Another airport under a scan needs only its own file
-      there and its buildings put in tiles, as `bostonModels.ts` does; Chicago could be tried the same way.
+      there: `scans/national.json` is Reagan National's. Chicago could be tried the same way.
 - [ ] Boston: garden walls and docks (left out: 40% of the triangles).
 - [ ] Boston: compare walls with photos (Frank offered his own) and correct the best-known buildings by hand
       (`KNOWN` in `bostonModels.ts`; so far the Custom House, which the records have as "Brick/Stone").
 - [ ] The other main airports with their cities, in the order of [AIRPORTS.md](../AIRPORTS.md) (25, by data, surroundings and
-      importance; asked by Frank 2026-12-25). First Washington National (KDCA), then Zurich.
+      importance; asked by Frank 2026-12-25). Washington National (KDCA) is built, not published; next Zurich.
+- [ ] Washington: what its entry in AIRPORTS.md calls open (Potomac bridges, the Pentagon and Rosslyn, a sharper airport photo).
 - [ ] New York: the city's 3-D Building Model (CityGML, 2014, some 100 landmarks with real roofs). The city's law lets it be
       used with credit ([AIRPORTS.md](../AIRPORTS.md), 7); write to Gis-support@oti.nyc.gov before a release.
 - [ ] Chicago: no open 3D model found. Outlines, with roofs from the public lidar (Cook County 2022, 20 points a m²) by

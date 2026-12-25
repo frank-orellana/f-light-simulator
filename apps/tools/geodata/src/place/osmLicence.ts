@@ -41,7 +41,8 @@ The other folders hold no OpenStreetMap data and are not under this licence. Ada
 
   imagery/  MassGIS (Commonwealth of Massachusetts), USDA NAIP, NASA Blue Marble, and Sentinel-2
             cloudless (https://s2maps.eu) by EOX IT Services GmbH (contains modified Copernicus
-            Sentinel data 2016), CC BY 4.0
+            Sentinel data 2016), CC BY 4.0; over Washington, the District of Columbia's Office of the
+            Chief Technology Officer, 2025, CC BY 4.0
   terrain/  Terrain Tiles by Mapzen, https://github.com/tilezen/joerd/blob/master/docs/attribution.md
   city/     Boston: the city's 3D model of its buildings (Boston Planning Department) and its property
             records (https://data.boston.gov), Public Domain Dedication and License (PDDL) 1.0:

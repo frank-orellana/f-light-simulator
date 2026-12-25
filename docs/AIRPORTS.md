@@ -11,8 +11,8 @@ The measure for the others.
 
 - **Airport:** a laser scan of 15 points a m² (2021) in which buildings are marked; `pnpm scan-buildings logan` makes the
   terminals of it.
-- **City:** its own open model of every building and bridge, with real roofs, in the public domain; `bostonModels.ts` puts it in
-  the tiles.
+- **City:** its own open model of every building and bridge, with real roofs, in the public domain; `bostonModels.ts` reads
+  it, `cityTiles.ts` puts it in the tiles.
 - **Ground:** aerial photos in the public domain.
 
 ## The list
@@ -50,8 +50,7 @@ better. Surroundings and importance are a judgement. Fit is explained below; it 
 
 ## What to do first
 
-1. **Washington.** The only one near the top whose scan marks its buildings as Logan's does, and it has a city model as well.
-   Building it shows what in `bostonModels.ts` is Boston's own and what serves any city.
+1. **Washington.** Built 2026-12-25 (`kdca`, not published); what it taught is under its entry.
 2. **Zurich.** The first country-wide model. What reads it serves Geneva too, and any other Swiss field.
 3. **Haneda.** The most points. Its reader serves the rest of Japan's model, some 210 towns.
 4. **Buildings out of an unmarked scan** (fit C), tried at San Francisco. That one tool opens 11 airports here, so it is worth
@@ -106,22 +105,23 @@ this is about making it look like itself.
 
 | Fit | Meaning | What is missing |
 |---|---|---|
-| A | The scan marks its buildings; an American scan, as Logan's | A plan in `scans/` (which outline is what), and the city's model read. `scan-buildings` and `statePlane.ts` know Boston's place only in part: see below |
+| A | The scan marks its buildings; an American scan, as Logan's | A plan in `scans/`: an area and, for terminals and garages, a few outlines (seven at Washington; the rest go by size) |
 | B | A model of the buildings with roofs, in a format we do not read | A reader that gives `Solid` (`place/solid.ts`): from there on `encodeCityTile` and the game are the same |
 | C | A scan that does not mark buildings, or not known to | A step that finds them: points above the ground inside a building's outline |
 | D | Heights of the surface as a grid, not points | The same step, from a grid: `scannedRoofs.ts` already begins from one. Coarser roofs (0.5 to 1 m) |
 
 What stands in the way, by piece of work:
 
-- **`bostonModels.ts` is one city's:** its address, tile names, State Plane shift, wall records and Logan's plan are in the code. To
-  split into what reads a source and what makes tiles of solids. First thing to do, whichever airport comes next.
+- **A city** is now a reader that gives its buildings one by one (`CityReader`, `place/cityTiles.ts`), a line in `CITY_SOURCES`
+  (`place/cities.ts`) and its bounds in core `CITIES`. Boston's is 180 lines, Washington's 50.
 - **`scanBuildings.ts` reads American scans (EPT)** and takes only points marked 6 (building) and 2 (ground). Other countries give
   LAZ files by sheet: the points are read alike, the list of files is not.
-- **Coordinates:** only Massachusetts State Plane is known (`statePlane.ts`). Needed: Web Mercator (Washington), Swiss LV95, Dutch
+- **Coordinates:** Massachusetts State Plane is known (`statePlane.ts`); an ArcGIS server gives degrees when asked (`outSR=4326`), so
+  Washington needed nothing. Needed: Swiss LV95, Dutch
   RD, UTM (Germany, New Zealand has its own), degrees (Japan).
-- **Formats:** OBJ is read. Needed: I3S (Washington), CityGML (Zurich, Germany), CityJSON (Netherlands), 3D Tiles or CityGML
+- **Formats:** OBJ and ArcGIS multipatch are read (`place/multipatch.ts`; faces that point any way are turned out). Needed: CityGML (Zurich, Germany), CityJSON (Netherlands), 3D Tiles or CityGML
   (Japan), glTF (Hong Kong).
-- **Walls:** only Boston's records say what walls are made of. Elsewhere `dress()` guesses by height and area, in Boston's
+- **Walls:** only Boston's records say what walls are made of. Elsewhere `bySize()` (`place/cityWalls.ts`) guesses by height and area, in American
   bricks: each region needs its own colours. Roof colours come from the photo, anywhere.
 - **Photo textures** (Haneda, Hong Kong, Hamburg) have no room in a city tile, on purpose: shape and colour only, for speed.
   Use them to pick each wall's colour.
@@ -163,12 +163,18 @@ Three blocks of points at each place, 2026-12-25. Density: all returns, a square
 - **Open:** how much of the bay front has roofs.
 
 ### 2. Washington National (KDCA)
-- **Data:** scan of 2022, buildings marked. The city's 3D buildings of 2024 (I3S scene, may be extracted). Photos of 2025, 30 cm.
-- **Licence:** scan and photos public domain; the buildings CC BY 4.0, in the item's own text.
-- **Fit:** A for the airport and Arlington, B for the city's model.
-- **Sights:** the Mall, the Capitol, the monuments and museums (city model); the Pentagon and Arlington (scan); the river approach.
-- **Open:** monuments that are not buildings (the obelisk, the bridges) may lack in the model. The scan the model comes from is
-  thinned out near the White House.
+- **Built** 2026-12-25: `pnpm build-place KDCA`, `scans/national.json`, `place/washingtonModels.ts`. Not published yet.
+- **Data:** scan of 2022, buildings marked: the airport, Crystal City. The city's 3D model of **2013** (103,073 buildings, real
+  roofs, the monuments too), and its photo of 2025, 8 cm, which also has the airport's east half. Round it the national photo.
+- **Not used:** the city's 3D buildings of 2024 are only outlines pulled up to one height (the Capitol has no dome). What was
+  built after 2013 comes from OpenStreetMap, as anywhere: the game draws it where the city's model has nothing.
+- **Licence:** scan and national photo public domain; the model and the city's photo CC BY 4.0, credited in the game.
+- **Sights:** the Mall, the Capitol, the monuments and museums; the river approach.
+- **Open:** bridges over the Potomac (not in the model); the Pentagon and Rosslyn from the same scan; walls' materials (by size
+  now); the ribs of Terminal 2's vaults come out jagged; the airport's photo is soft (1.9 m a pixel): the national service has
+  0.3 m (USGSNAIPPlus), but took 20 to 60 s a request that day.
+- **Learnt for the others:** look at a model before counting on it: a "3D buildings" layer may be blocks. A district needs no
+  outlines at all for its buildings. A finer scan can be read to a coarser level (`depth`): 0.6 GB, not 3.
 
 ### 3. Zurich (LSZH)
 - **Data:** the national buildings, the airport's sheets in the 2025 edition, with roofs and overhangs. National scan, 2024. 10 cm
