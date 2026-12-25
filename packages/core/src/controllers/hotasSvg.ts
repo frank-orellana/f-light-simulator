@@ -7,6 +7,7 @@
 import type { KnownInput } from './db.ts';
 import type { LiveValue } from './drawing.ts';
 import type { HotasPart } from './hotasParts.ts';
+import { esc, wrap } from './svgText.ts';
 
 const C = {
   panel: '#1e293b', panelEdge: '#334155', shell: 'url(#hotas-shell)', shellEdge: '#64748b', base: 'url(#hotas-base)',
@@ -67,18 +68,6 @@ const TEXT = { 1: { font: 20, line: 24, fits: 13 }, 2: { font: 30, line: 33, fit
 const LABEL_X = 158, WIDTH = 680, BARE_WIDTH = 304, GAP = 16, TOP = -130, BOTTOM = 132;
 const LETTERS = { x: '#60a5fa', a: '#4ade80', b: '#f87171', y: '#facc15' } as const;
 
-const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-/** Words in lines of at most `fits` characters. */
-function wrap(text: string, fits: number): string[] {
-  const out: string[] = [];
-  for (const word of text.split(' ')) {
-    const last = out.at(-1);
-    if (last !== undefined && `${last} ${word}`.length <= fits) out[out.length - 1] = `${last} ${word}`;
-    else out.push(word);
-  }
-  return out;
-}
-
 /**
  * parts: each input's part (hotasParts). actionsOf: what an input does, in words, '' for nothing.
  * highlight: inputs lit; selected: the one picked; live: where each control is, as drawing.ts
@@ -117,8 +106,8 @@ export function hotasSvg<T extends PadInput>(
   const hatPushed = !!(hatAt.x || hatAt.y);
   /**
    * A part's shape, clickable; faded when the controller has no input for it. on: one way of
-   * a part (a hat's arm, a rocker's side), lit by itself, not with the rest of the part. frame: a big part (the lever, the stick) keeps its
-   * fill when lit, and only its edge glows.
+   * a part (a hat's arm, a rocker's side), lit by itself, not with the rest of the part. frame:
+   * a big part (the lever, the stick) keeps its fill when lit, and only its edge glows.
    */
   const part = (p: HotasPart, shape: string, fill: string = C.part, how: { on?: boolean; frame?: boolean } = {}) => {
     const list = of(p);
