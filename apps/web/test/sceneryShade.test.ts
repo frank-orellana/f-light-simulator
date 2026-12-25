@@ -10,7 +10,7 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector.js';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder.js';
 import { Scene } from '@babylonjs/core/scene.js';
 
-registerHooks({ resolve: (id, context, next) => next(/^@babylonjs\/.*(?<!\.js)$/.test(id) ? `${id}.js` : id, context) });
+registerHooks({ resolve: (id, context, next) => next(/^@babylonjs\/.*(?<!\.js)$/.test(id) ? `${id}.js` : /^\.\/\w+$/.test(id) ? `${id}.ts` : id, context) });
 const { createSceneryShade } = await import('../src/render/sceneryShade.ts');
 
 test('hidden casters are hidden again, also when asking for the map binds it', () => {
@@ -24,4 +24,20 @@ test('hidden casters are hidden again, also when asking for the map binds it', (
   for (let i = 0; i < 6; i++) shade.update(() => ({ trees: [tree], buildings: [] }), 1, Vector3.Zero(), () => 0);
   assert.ok(shown > 0, 'shown for the maps');
   assert.equal(tree.isEnabled(false), false, 'and hidden again');
+});
+
+test('Babylon is given one of each group of casters alike, not all', () => {
+  const scene = new Scene(new NullEngine()), wall = new StandardMaterial('wall', scene), roof = new StandardMaterial('roof', scene);
+  const box = (name: string, material: StandardMaterial) => {
+    const mesh = MeshBuilder.CreateBox(name, {}, scene);
+    mesh.material = material;
+    return mesh;
+  };
+  const buildings = [box('a', wall), box('b', wall), box('c', roof), box('d', wall)];
+  new FreeCamera('camera', new Vector3(0, 2, -5), scene);
+  const shade = createSceneryShade(scene, new DirectionalLight('sun', new Vector3(-1, -2, 1), scene), false);
+  shade.update(() => ({ trees: [], buildings }), 1, Vector3.Zero(), () => 0);
+  const lists = scene.lights.map((light) => light.getShadowGenerator()?.getShadowMap()?.renderList?.map((mesh) => mesh.name)).filter((list) => list?.length);
+  assert.ok(lists.length > 0, 'a map has casters');
+  for (const list of lists) assert.deepEqual(list, ['a', 'c']);
 });
