@@ -1,7 +1,8 @@
 // The controller database (docs/CONTROLLER_DB.md): known controller models, their physical
-// inputs as the maker labels them, how they read per connection, browser, OS and platform,
-// default actions and known browser issues. Plain data, shared by the server (stored in D1),
-// the dev screen that builds it and the game (shipped layouts as defaults). No DOM.
+// inputs as the maker labels them with their default actions, the ways each reaches the game
+// (layouts), where the inputs arrive in each browser (mappings; the rules between the two are in
+// layouts.ts) and known browser issues. Plain data, shared by the server (stored in D1), the dev
+// screen that builds it and the game (shipped mappings as defaults). No DOM.
 import { isInputName, type InputName, type StickMode } from '../input.ts';
 import { CONTROLLER_TYPES, type ControllerType } from '../profile.ts';
 
@@ -100,22 +101,20 @@ export interface KnownInput extends Fact {
   order: number;
 }
 
-/** One way a model reaches the browser. Each has its own layouts. */
-export interface Connection extends Fact {
+/** One way a controller reaches the game ("RadioMaster Pocket, USB"), the same in every browser. */
+export interface ControllerLayout extends Fact {
   id: string; // `${modelId}/${slug}`
   modelId: string;
   kind: ConnectionKind;
   via?: string; // "ExpressLRS backpack (BLE joystick)", "Betaflight on a Tinyhawk 3"
   notes?: string;
+  /** What the device goes by, in any browser: controllerKey(Gamepad.id), "xr:<profile>:<hand>" for
+   *  a WebXR remote, or whole Gamepad ids. The first is its usual key. */
+  names: string[];
 }
 
-/** What a layout applies to. key is required; anything left out matches anything. */
-export interface LayoutMatch {
-  key: string; // controllerKey(Gamepad.id), or "xr:<profile>:<hand>" for a WebXR remote
-  ids?: string[]; // Gamepad.id strings seen with it
-  standard?: boolean;
-  axes?: number;
-  buttons?: number;
+/** Which browsers, systems and counts a mapping is for. Left out: any. */
+export interface MappingFor {
   /** A browser family ("chrome", "edge", "firefox", "safari", "opera", "quest") or engine
    *  ("chromium", "gecko", "webkit"). */
   browser?: string;
@@ -123,6 +122,9 @@ export interface LayoutMatch {
   maxVersion?: number;
   os?: string; // "windows", "android", "macos", "linux", "ios", "chromeos", "horizon"
   platform?: Platform;
+  standard?: boolean;
+  axes?: number;
+  buttons?: number;
 }
 
 /** One move of a control, as a person is asked for it. Switches: up is away from the pilot. */
@@ -142,12 +144,17 @@ export interface ChannelFact extends Omit<Fact, 'editedBy' | 'updatedAt'> {
   reads?: Partial<Record<Move, number>>;
 }
 
-/** How one connection reads in one browser, OS and platform. */
-export interface KnownLayout extends Fact {
-  id: string;
-  connectionId: string;
-  match: LayoutMatch;
+/** Where a layout's inputs arrive in some browsers. The one for any browser is the default
+ *  (layouts.ts, anyBrowserMapping). */
+export interface BrowserMapping extends Fact {
+  id: string; // `${layoutId}/${slug}`
+  layoutId: string;
+  when: MappingFor;
+  /** Only the inputs this mapping places itself; the rest come from the layout's mapping for
+   *  any browser (layouts.ts, resolvedChannels). */
   channels: ChannelFact[];
+  /** Inputs these browsers do not report at all, though the mapping for any browser has them. */
+  absent?: string[];
   notes?: string;
 }
 
@@ -176,12 +183,12 @@ export interface KnownIssue extends Fact {
 export interface ControllerDb {
   models: ControllerModel[];
   inputs: KnownInput[];
-  connections: Connection[];
-  layouts: KnownLayout[];
+  layouts: ControllerLayout[];
+  mappings: BrowserMapping[];
   issues: KnownIssue[];
 }
 
-export const emptyDb = (): ControllerDb => ({ models: [], inputs: [], connections: [], layouts: [], issues: [] });
+export const emptyDb = (): ControllerDb => ({ models: [], inputs: [], layouts: [], mappings: [], issues: [] });
 
 /** A slug for ids: lower case, words joined by "-". */
 export const slug = (s: string) =>
@@ -204,9 +211,9 @@ const optOneOf = <T>(list: readonly T[]): Check => (v) => v === undefined || lis
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const isDate = (v: unknown) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
 const isUrl = (v: unknown) => typeof v === 'string' && v.length <= DB_LIMITS.url && /^https?:\/\/\S+$/.test(v);
-/** Absent, or a short list of non-empty strings. */
-const optList = (v: unknown, max: number, len: number) =>
-  v === undefined || (Array.isArray(v) && v.length <= max && v.every((x) => str(len)(x)));
+/** A short list of non-empty strings; optList: or absent. */
+const strList = (v: unknown, max: number, len: number) => Array.isArray(v) && v.length <= max && v.every((x) => str(len)(x));
+const optList = (v: unknown, max: number, len: number) => v === undefined || strList(v, max, len);
 const isId = (v: unknown) => typeof v === 'string' && /^[a-z0-9][a-z0-9/_:.-]{0,199}$/i.test(v);
 
 function validSource(s: unknown): boolean {
@@ -281,19 +288,18 @@ export function validateInput(v: unknown, opts: ValidateOptions = {}): Result<Kn
   return { ok: true, value: out };
 }
 
-export function validateConnection(v: unknown, opts: ValidateOptions = {}): Result<Connection> {
-  if (!isObj(v)) return fail('connection');
-  if (!isId(v.id) || !isId(v.modelId) || !(v.id as string).startsWith(`${v.modelId}/`)) return fail('connection.id');
-  if (!oneOf(CONNECTION_KINDS)(v.kind) || !optStr()(v.via) || !optStr(DB_LIMITS.long)(v.notes)) return fail('connection.kind');
+export function validateLayout(v: unknown, opts: ValidateOptions = {}): Result<ControllerLayout> {
+  if (!isObj(v)) return fail('layout');
+  if (!isId(v.id) || !isId(v.modelId) || !(v.id as string).startsWith(`${v.modelId}/`)) return fail('layout.id');
+  if (!oneOf(CONNECTION_KINDS)(v.kind) || !optStr()(v.via) || !optStr(DB_LIMITS.long)(v.notes)) return fail('layout.kind');
+  if (!strList(v.names, 50, DB_LIMITS.text)) return fail('layout.names');
   const meta = validMeta(v, opts);
-  if (meta) return fail(`connection.${meta}`);
-  return { ok: true, value: pick(v, ['id', 'modelId', 'kind', 'via', 'notes', ...META]) };
+  if (meta) return fail(`layout.${meta}`);
+  return { ok: true, value: pick(v, ['id', 'modelId', 'kind', 'via', 'notes', ...META, 'names']) };
 }
 
-function validMatch(m: unknown): boolean {
-  return isObj(m) && str()(m.key)
-    && (m.ids === undefined || (Array.isArray(m.ids) && m.ids.length <= 20 && m.ids.every(str())))
-    && (m.standard === undefined || typeof m.standard === 'boolean')
+function validWhen(m: unknown): boolean {
+  return isObj(m) && (m.standard === undefined || typeof m.standard === 'boolean')
     && optInt(0, 64)(m.axes) && optInt(0, 256)(m.buttons) && optStr(30)(m.browser)
     && optInt(0, 10000)(m.minVersion) && optInt(0, 10000)(m.maxVersion) && optStr(30)(m.os)
     && optOneOf(PLATFORMS)(m.platform);
@@ -307,16 +313,17 @@ function validChannel(c: unknown, opts: ValidateOptions): boolean {
     && optOneOf(['x', 'y'])(c.hat) && optOneOf([1, -1])(c.sign) && optNum(c.rest) && validReads(c.reads) && validMeta(c, opts) === null;
 }
 
-export function validateLayout(v: unknown, opts: ValidateOptions = {}): Result<KnownLayout> {
-  if (!isObj(v)) return fail('layout');
-  if (!isId(v.id) || !isId(v.connectionId)) return fail('layout.id');
-  if (!validMatch(v.match)) return fail('layout.match');
-  if (!Array.isArray(v.channels) || v.channels.length > DB_LIMITS.list || !v.channels.every((c) => validChannel(c, opts))) return fail('layout.channels');
-  if (!optStr(DB_LIMITS.long)(v.notes)) return fail('layout.notes');
+export function validateMapping(v: unknown, opts: ValidateOptions = {}): Result<BrowserMapping> {
+  if (!isObj(v)) return fail('mapping');
+  if (!isId(v.id) || !isId(v.layoutId)) return fail('mapping.id');
+  if (!validWhen(v.when)) return fail('mapping.when');
+  if (!Array.isArray(v.channels) || v.channels.length > DB_LIMITS.list || !v.channels.every((c) => validChannel(c, opts))) return fail('mapping.channels');
+  if (v.absent !== undefined && !(Array.isArray(v.absent) && v.absent.length <= DB_LIMITS.list && v.absent.every(isId))) return fail('mapping.absent');
+  if (!optStr(DB_LIMITS.long)(v.notes)) return fail('mapping.notes');
   const meta = validMeta(v, opts);
-  if (meta) return fail(`layout.${meta}`);
-  const out = pick<KnownLayout>(v, ['id', 'connectionId', 'match', 'notes', ...META]);
-  out.match = pick(v.match as Record<string, unknown>, ['key', 'ids', 'standard', 'axes', 'buttons', 'browser', 'minVersion', 'maxVersion', 'os', 'platform']);
+  if (meta) return fail(`mapping.${meta}`);
+  const out = pick<BrowserMapping>(v, ['id', 'layoutId', 'when', 'notes', ...META, 'absent']);
+  out.when = pick(v.when as Record<string, unknown>, ['browser', 'minVersion', 'maxVersion', 'os', 'platform', 'standard', 'axes', 'buttons']);
   out.channels = (v.channels as Record<string, unknown>[]).map((c) => pick(c, ['input', 'channel', 'hat', 'sign', 'rest', 'reads', 'status', 'sources', 'tested']));
   return { ok: true, value: out };
 }
@@ -341,8 +348,8 @@ export function validateDb(v: unknown, opts: ValidateOptions = {}): Result<Contr
   if (!isObj(v)) return fail('db');
   const out = emptyDb();
   const lists = [
-    ['models', validateModel], ['inputs', validateInput], ['connections', validateConnection],
-    ['layouts', validateLayout], ['issues', validateIssue],
+    ['models', validateModel], ['inputs', validateInput], ['layouts', validateLayout],
+    ['mappings', validateMapping], ['issues', validateIssue],
   ] as const;
   for (const [name, check] of lists) {
     const list = v[name];
@@ -355,28 +362,27 @@ export function validateDb(v: unknown, opts: ValidateOptions = {}): Result<Contr
   }
   const models = new Set(out.models.map((m) => m.id));
   const inputs = new Set(out.inputs.map((i) => i.id));
-  const connections = new Set(out.connections.map((c) => c.id));
+  const layouts = new Set(out.layouts.map((l) => l.id));
   for (const i of out.inputs) if (!models.has(i.modelId)) return fail(`input.modelId (${i.id})`);
-  for (const c of out.connections) if (!models.has(c.modelId)) return fail(`connection.modelId (${c.id})`);
-  for (const l of out.layouts) {
-    if (!connections.has(l.connectionId)) return fail(`layout.connectionId (${l.id})`);
-    for (const c of l.channels) if (!inputs.has(c.input)) return fail(`layout.channels.input (${l.id}: ${c.input})`);
+  for (const l of out.layouts) if (!models.has(l.modelId)) return fail(`layout.modelId (${l.id})`);
+  for (const m of out.mappings) {
+    if (!layouts.has(m.layoutId)) return fail(`mapping.layoutId (${m.id})`);
+    for (const c of m.channels) if (!inputs.has(c.input)) return fail(`mapping.channels.input (${m.id}: ${c.input})`);
+    for (const id of m.absent ?? []) if (!inputs.has(id)) return fail(`mapping.absent (${m.id}: ${id})`);
   }
   for (const i of out.issues) for (const m of i.modelIds) if (!models.has(m)) return fail(`issue.modelIds (${i.id})`);
-  for (const name of ['models', 'inputs', 'connections', 'layouts', 'issues'] as const) {
+  for (const name of ['models', 'inputs', 'layouts', 'mappings', 'issues'] as const) {
     const ids = out[name].map((r) => r.id);
     if (new Set(ids).size !== ids.length) return fail(`${name}.duplicate`);
   }
   return { ok: true, value: out };
 }
 
-/** The model a layout belongs to, through its connection. */
-export function modelOfLayout(db: ControllerDb, layout: KnownLayout): ControllerModel | undefined {
-  const c = db.connections.find((x) => x.id === layout.connectionId);
-  return c && db.models.find((m) => m.id === c.modelId);
-}
+/** The model's inputs, in their order. */
+export const inputsOf = (db: Pick<ControllerDb, 'inputs'>, modelId: string): KnownInput[] =>
+  db.inputs.filter((i) => i.modelId === modelId).sort((a, b) => a.order - b.order || a.label.localeCompare(b.label));
 
-/** Whether every fact in a layout is trusted enough to ship: tested or already shipped. */
+/** Whether every fact in a mapping is trusted enough to ship: tested or already shipped. */
 export const isTrusted = (s: FactStatus) => s === 'tested' || s === 'shipped';
 
 /** The stick mode stick actions are written in. */

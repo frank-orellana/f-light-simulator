@@ -9,6 +9,6 @@ export function xboxPartsOf(pad: { id: string; index: number; axes: number; info
   const xbox = known ? isXboxStyle(knownDb.value, known.model.id) : pad.info.vendorId === '045e' || /xbox|xinput/i.test(pad.id);
   if (type !== 'gamepad' || !xbox) return null;
   const standard = navigator.getGamepads()[pad.index]?.mapping === 'standard';
-  const parts = partsByChannel({ standard, axes: pad.axes }, known && { db: knownDb.value, modelId: known.model.id, layout: known.layout });
+  const parts = partsByChannel({ standard, axes: pad.axes }, known && { db: knownDb.value, modelId: known.model.id, mapping: known.mapping });
   return parts.size ? parts : null;
 }

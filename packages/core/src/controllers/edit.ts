@@ -1,20 +1,20 @@
 // Changing the controller database one record at a time, the same way on the server and in
 // the dev screen: put, remove (with what depends on it), import the seed, pick what shipped.
 import {
-  slug, validateDb, type ChannelFact, type ControllerDb, type ControllerModel, type Connection, type KnownInput, type KnownIssue,
-  type KnownLayout, type ValidateOptions,
+  slug, validateDb, type BrowserMapping, type ChannelFact, type ControllerDb, type ControllerLayout, type ControllerModel, type KnownInput,
+  type KnownIssue, type ValidateOptions,
 } from './db.ts';
-import { coversMatch } from './merge.ts';
+import { coversWhen, sameBrowsers } from './layouts.ts';
 
-export const RECORD_KINDS = ['model', 'input', 'connection', 'layout', 'issue'] as const;
+export const RECORD_KINDS = ['model', 'input', 'layout', 'mapping', 'issue'] as const;
 export type RecordKind = typeof RECORD_KINDS[number];
 
 /** The list in ControllerDb each kind lives in. */
-export const LIST_OF = { model: 'models', input: 'inputs', connection: 'connections', layout: 'layouts', issue: 'issues' } as const;
+export const LIST_OF = { model: 'models', input: 'inputs', layout: 'layouts', mapping: 'mappings', issue: 'issues' } as const;
 
 export type RecordOf<K extends RecordKind> = K extends 'model' ? ControllerModel : K extends 'input' ? KnownInput
-  : K extends 'connection' ? Connection : K extends 'layout' ? KnownLayout : KnownIssue;
-export type AnyRecord = ControllerModel | KnownInput | Connection | KnownLayout | KnownIssue;
+  : K extends 'layout' ? ControllerLayout : K extends 'mapping' ? BrowserMapping : KnownIssue;
+export type AnyRecord = ControllerModel | KnownInput | ControllerLayout | BrowserMapping | KnownIssue;
 
 /** One record and its kind, as the server stores it. */
 export interface Entry { kind: RecordKind; value: AnyRecord }
@@ -24,8 +24,8 @@ const listOf = (db: ControllerDb, kind: RecordKind) => db[LIST_OF[kind]] as AnyR
 /** The model a record belongs to (null for an issue), for the server's index. */
 export function modelIdOf(db: ControllerDb, e: Entry): string | null {
   if (e.kind === 'model') return e.value.id;
-  if (e.kind === 'input' || e.kind === 'connection') return (e.value as KnownInput).modelId;
-  if (e.kind === 'layout') return db.connections.find((c) => c.id === (e.value as KnownLayout).connectionId)?.modelId ?? null;
+  if (e.kind === 'input' || e.kind === 'layout') return (e.value as KnownInput | ControllerLayout).modelId;
+  if (e.kind === 'mapping') return db.layouts.find((l) => l.id === (e.value as BrowserMapping).layoutId)?.modelId ?? null;
   return null;
 }
 
@@ -35,8 +35,8 @@ export function putRecord(db: ControllerDb, e: Entry, opts: ValidateOptions = {}
   return validateDb(next, opts);
 }
 
-/** Removes a record and what hangs on it: a model's inputs, connections and layouts; a
- *  connection's layouts; an input's channels. Issues lose the model from their list. */
+/** Removes a record and what hangs on it: a model's inputs, layouts and mappings; a
+ *  layout's mappings; an input's channels. Issues lose the model from their list. */
 export function removeRecord(db: ControllerDb, kind: RecordKind, id: string): { db: ControllerDb; removed: Entry[]; updated: Entry[] } {
   const removed: Entry[] = [];
   const updated: Entry[] = [];
@@ -47,9 +47,9 @@ export function removeRecord(db: ControllerDb, kind: RecordKind, id: string): { 
     next = { ...next, [LIST_OF[k]]: list.filter(keep) };
   };
   if (kind === 'model') {
-    const conns = new Set(next.connections.filter((c) => c.modelId === id).map((c) => c.id));
-    drop('layout', (l) => !conns.has(l.connectionId));
-    drop('connection', (c) => c.modelId !== id);
+    const own = new Set(next.layouts.filter((l) => l.modelId === id).map((l) => l.id));
+    drop('mapping', (m) => !own.has(m.layoutId));
+    drop('layout', (l) => l.modelId !== id);
     drop('input', (i) => i.modelId !== id);
     next.issues = next.issues.map((i) => {
       if (!i.modelIds.includes(id)) return i;
@@ -57,13 +57,15 @@ export function removeRecord(db: ControllerDb, kind: RecordKind, id: string): { 
       updated.push({ kind: 'issue', value: changed });
       return changed;
     });
-  } else if (kind === 'connection') {
-    drop('layout', (l) => l.connectionId !== id);
+  } else if (kind === 'layout') {
+    drop('mapping', (m) => m.layoutId !== id);
   } else if (kind === 'input') {
-    next.layouts = next.layouts.map((l) => {
-      if (!l.channels.some((c) => c.input === id)) return l;
-      const changed = { ...l, channels: l.channels.filter((c) => c.input !== id) };
-      updated.push({ kind: 'layout', value: changed });
+    next.mappings = next.mappings.map((m) => {
+      if (!m.channels.some((c) => c.input === id) && !m.absent?.includes(id)) return m;
+      const { absent, ...rest } = m;
+      const left = absent?.filter((x) => x !== id) ?? [];
+      const changed = { ...rest, channels: m.channels.filter((c) => c.input !== id), ...(left.length && { absent: left }) };
+      updated.push({ kind: 'mapping', value: changed });
       return changed;
     });
   }
@@ -75,33 +77,43 @@ export function removeRecord(db: ControllerDb, kind: RecordKind, id: string): { 
  *  looked up. Anything the owner edited, tested or shipped stays as it is. */
 export const seedMayReplace = (r: AnyRecord) => r.editedBy === 'seed' && (r.status === 'guessed' || r.status === 'looked_up');
 
-/** The seed's records for one controller: the model, its inputs and connections, their layouts. */
+/** The seed's records for one controller: the model, its inputs and layouts, their mappings. */
 export function seedOfModel(seed: ControllerDb, modelId: string): ControllerDb {
-  const connections = seed.connections.filter((c) => c.modelId === modelId);
-  const connIds = new Set(connections.map((c) => c.id));
+  const layouts = seed.layouts.filter((l) => l.modelId === modelId);
+  const layoutIds = new Set(layouts.map((l) => l.id));
   return {
     models: seed.models.filter((m) => m.id === modelId),
     inputs: seed.inputs.filter((i) => i.modelId === modelId),
-    connections,
-    layouts: seed.layouts.filter((l) => connIds.has(l.connectionId)),
+    layouts,
+    mappings: seed.mappings.filter((m) => layoutIds.has(m.layoutId)),
     issues: [],
   };
 }
 
-/** The seed's models that were merged into another one here (merge.ts): gone, with every layout of
+/** Whether every mapping of a model in one database is there in the other, whatever controller it is
+ *  on: a mapping for the same browsers and counts, of a layout with its usual name. */
+function heldBy(db: ControllerDb, from: ControllerDb, modelId: string): boolean {
+  const { layouts, mappings } = seedOfModel(from, modelId);
+  return mappings.length > 0 && mappings.every((m) => {
+    const name = layouts.find((l) => l.id === m.layoutId)!.names[0];
+    return db.layouts.some((l) => name !== undefined && l.names.includes(name)
+      && db.mappings.some((x) => x.layoutId === l.id && coversWhen(x.when, m.when)));
+  });
+}
+
+/** The seed's models that were merged into another one here (merge.ts): gone, with every mapping of
  *  theirs on some other model. */
 function mergedAway(current: ControllerDb, seed: ControllerDb): Set<string> {
   const out = new Set<string>();
   for (const m of seed.models) {
     if (current.models.some((x) => x.id === m.id)) continue;
-    const layouts = seedOfModel(seed, m.id).layouts;
-    if (layouts.length && layouts.every((l) => current.layouts.some((x) => coversMatch(x.match, l.match)))) out.add(m.id);
+    if (heldBy(current, seed, m.id)) out.add(m.id);
   }
   return out;
 }
 
 /** What a seed import writes: records that are new, or that the seed wrote and nobody since. A
- *  model merged into another is not brought back. */
+ *  model merged into another is not brought back, nor a mapping for browsers the layout has one for. */
 export function seedImport(current: ControllerDb, seed: ControllerDb): { db: ControllerDb; written: Entry[]; kept: number } {
   const written: Entry[] = [];
   let kept = 0;
@@ -112,6 +124,7 @@ export function seedImport(current: ControllerDb, seed: ControllerDb): { db: Con
     for (const r of listOf(seed, kind)) {
       if (kind !== 'issue' && merged.has(modelIdOf(seed, { kind, value: r }) ?? '')) { kept++; continue; }
       const i = list.findIndex((x) => x.id === r.id);
+      if (i < 0 && kind === 'mapping' && (list as BrowserMapping[]).some((m) => m.layoutId === (r as BrowserMapping).layoutId && sameBrowsers(m.when, (r as BrowserMapping).when))) { kept++; continue; }
       if (i >= 0 && !seedMayReplace(list[i])) { kept++; continue; }
       const value = { ...r, editedBy: 'seed' as const };
       if (kind === 'issue' && (value as KnownIssue).modelIds.some((m) => merged.has(m))) {
@@ -127,15 +140,15 @@ export function seedImport(current: ControllerDb, seed: ControllerDb): { db: Con
 }
 
 /**
- * What the game gets: shipped layouts with their connections, models and inputs, and shipped
+ * What the game gets: shipped mappings with their layouts, models and inputs, and shipped
  * issues. Facts inside that were never confirmed keep their own status, so the game can still
  * tell a guessed channel from a tested one.
  */
 export function shippedDb(db: ControllerDb): ControllerDb {
-  const layouts = db.layouts.filter((l) => l.status === 'shipped');
-  const connIds = new Set(layouts.map((l) => l.connectionId));
-  const connections = db.connections.filter((c) => connIds.has(c.id));
-  const modelIds = new Set(connections.map((c) => c.modelId));
+  const mappings = db.mappings.filter((m) => m.status === 'shipped');
+  const layoutIds = new Set(mappings.map((m) => m.layoutId));
+  const layouts = db.layouts.filter((l) => layoutIds.has(l.id));
+  const modelIds = new Set(layouts.map((l) => l.modelId));
   const models = db.models.filter((m) => modelIds.has(m.id)).map(({ image, ...m }) => m);
   // An issue for every controller stays, and one for Gamepad id keys; one only for models
   // that did not ship goes.
@@ -144,7 +157,7 @@ export function shippedDb(db: ControllerDb): ControllerDb {
     const ids = i.modelIds.filter((m) => modelIds.has(m));
     return ids.length || i.keys?.length ? [{ ...i, modelIds: ids }] : [];
   });
-  return { models, inputs: db.inputs.filter((i) => modelIds.has(i.modelId)), connections, layouts, issues };
+  return { models, inputs: db.inputs.filter((i) => modelIds.has(i.modelId)), layouts, mappings, issues };
 }
 
 /** A new record's id: the name as a slug and a short random part, so two people adding the
@@ -155,9 +168,9 @@ export function newId(base: string, random: () => number = Math.random): string 
 }
 
 /**
- * Maps an input to a channel in one layout: the input's own model properties are untouched.
+ * Maps an input to a channel in one mapping: the input's own model properties are untouched.
  * One input per channel (a hat's two ways may share it); the input keeps one channel per way,
- * so mapping it again moves it. Returns the layout's new channels and who lost the channel.
+ * so mapping it again moves it. Returns the mapping's new channels and who lost the channel.
  */
 export function mapChannel(channels: readonly ChannelFact[], fact: ChannelFact): { channels: ChannelFact[]; replaced: string[] } {
   const way = fact.hat ?? '';
@@ -167,40 +180,36 @@ export function mapChannel(channels: readonly ChannelFact[], fact: ChannelFact):
   return { channels: [...kept, fact], replaced };
 }
 
-/** first, with the models of second that it does not have (their inputs, connections, layouts
+/** first, with the models of second that it does not have (their inputs, layouts, mappings
  *  and issues): a local server's shipped controllers over the ones built into the game. A model
- *  whose layouts first has on another one (merged into it there) is left out. */
+ *  whose mappings first has on another one (merged into it there) is left out. */
 export function withModelsOf(first: ControllerDb, second: ControllerDb): ControllerDb {
   const had = new Set(first.models.map((m) => m.id));
-  const mergedInto = (id: string) => {
-    const { layouts } = seedOfModel(second, id);
-    return layouts.length > 0 && layouts.every((l) => first.layouts.some((x) => coversMatch(x.match, l.match)));
-  };
-  const added = second.models.filter((m) => !had.has(m.id) && !mergedInto(m.id));
+  const added = second.models.filter((m) => !had.has(m.id) && !heldBy(first, second, m.id));
   const ids = new Set(added.map((m) => m.id));
-  const connections = second.connections.filter((c) => ids.has(c.modelId));
-  const connectionIds = new Set(connections.map((c) => c.id));
+  const layouts = second.layouts.filter((l) => ids.has(l.modelId));
+  const layoutIds = new Set(layouts.map((l) => l.id));
   const issueIds = new Set(first.issues.map((i) => i.id));
   return {
     models: [...first.models, ...added],
     inputs: [...first.inputs, ...second.inputs.filter((i) => ids.has(i.modelId))],
-    connections: [...first.connections, ...connections],
-    layouts: [...first.layouts, ...second.layouts.filter((l) => connectionIds.has(l.connectionId))],
+    layouts: [...first.layouts, ...layouts],
+    mappings: [...first.mappings, ...second.mappings.filter((m) => layoutIds.has(m.layoutId))],
     issues: [...first.issues, ...second.issues.filter((i) => !issueIds.has(i.id) && i.modelIds.some((m) => ids.has(m)))],
   };
 }
 
 /** The game's built-in controllers with one of them as it is shipped now (shipped: shippedDb of the
- *  manager's data): replaced, added, or taken out when none of its layouts is shipped any more. The
- *  others stay as they are, but for one whose layouts were merged into this. Its shipped issues come
+ *  manager's data): replaced, added, or taken out when none of its mappings is shipped any more. The
+ *  others stay as they are, but for one whose mappings were merged into this. Its shipped issues come
  *  along, and those about no controller in particular, which have no other way in. */
 export function withShippedModel(game: ControllerDb, shipped: ControllerDb, modelId: string): ControllerDb {
   const now = { ...seedOfModel(shipped, modelId), issues: shipped.issues.filter((i) => i.modelIds.includes(modelId) || !i.modelIds.length) };
   const was = seedOfModel(game, modelId);
   const without = <T extends { id: string }>(list: readonly T[], gone: readonly T[]) => list.filter((x) => !gone.some((g) => g.id === x.id));
   return withModelsOf(now, {
-    models: without(game.models, was.models), inputs: without(game.inputs, was.inputs), connections: without(game.connections, was.connections),
-    layouts: without(game.layouts, was.layouts),
+    models: without(game.models, was.models), inputs: without(game.inputs, was.inputs), layouts: without(game.layouts, was.layouts),
+    mappings: without(game.mappings, was.mappings),
     issues: game.issues.flatMap((i) => {
       if (!i.modelIds.length) return [];
       if (!i.modelIds.includes(modelId)) return [i];
@@ -216,17 +225,17 @@ const asUsed = (v: unknown): unknown => (Array.isArray(v) ? v.map(asUsed)
   : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).filter(([k, x]) => x !== undefined && !PAPERWORK.includes(k))
     .sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, x]) => [k, asUsed(x)])) : v);
 const byId = <T extends { id: string }>(list: readonly T[]) => [...list].sort((a, b) => (a.id < b.id ? -1 : 1));
-const inOrder = (l: KnownLayout) => ({ ...l, channels: [...l.channels].sort((a, b) => a.channel - b.channel || (a.hat ?? '').localeCompare(b.hat ?? '')) });
-/** Whether the game's built-in data has this one layout as it is here now. */
-export function layoutIsCurrent(game: ControllerDb, layout: KnownLayout): boolean {
-  const there = game.layouts.find((l) => l.id === layout.id);
-  return !!there && JSON.stringify(asUsed(inOrder(there))) === JSON.stringify(asUsed(inOrder(layout)));
+const inOrder = (m: BrowserMapping) => ({ ...m, channels: [...m.channels].sort((a, b) => a.channel - b.channel || (a.hat ?? '').localeCompare(b.hat ?? '')) });
+/** Whether the game's built-in data has this one mapping as it is here now. */
+export function mappingIsCurrent(game: ControllerDb, mapping: BrowserMapping): boolean {
+  const there = game.mappings.find((m) => m.id === mapping.id);
+  return !!there && JSON.stringify(asUsed(inOrder(there))) === JSON.stringify(asUsed(inOrder(mapping)));
 }
-/** Whether the game's built-in data has this controller's shipped layouts and issues as they are here now. */
+/** Whether the game's built-in data has this controller's shipped mappings and issues as they are here now. */
 export function gameIsCurrent(game: ControllerDb, db: ControllerDb, modelId: string): boolean {
   const text = (d: ControllerDb) => {
-    const { models, inputs, connections, layouts } = seedOfModel(d, modelId);
-    return JSON.stringify(asUsed([byId(models), byId(inputs), byId(connections), byId(layouts).map(inOrder),
+    const { models, inputs, layouts, mappings } = seedOfModel(d, modelId);
+    return JSON.stringify(asUsed([byId(models), byId(inputs), byId(layouts), byId(mappings).map(inOrder),
       byId(d.issues.filter((i) => i.modelIds.includes(modelId))).map((i) => ({ ...i, modelIds: [] }))]));
   };
   return text(game) === text(shippedDb(db));

@@ -3,9 +3,8 @@
 // writing, the seed, the telemetry view) only in local dev or with the admin token.
 import { Hono, type MiddlewareHandler } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
-import { validateDb, validateModel, validateInput, validateConnection, validateLayout, validateIssue } from '@f-light/core/controllers/db';
-import { layoutNames } from '@f-light/core/controllers/match';
-import { putRecord, removeRecord, RECORD_KINDS, seedImport, seedOfModel, shippedDb, type Entry, type RecordKind } from '@f-light/core/controllers/edit';
+import { validateDb, validateModel, validateInput, validateLayout, validateMapping, validateIssue } from '@f-light/core/controllers/db';
+import { LIST_OF, putRecord, removeRecord, RECORD_KINDS, seedImport, seedOfModel, shippedDb, type Entry, type RecordKind } from '@f-light/core/controllers/edit';
 import { SEED_DB } from '@f-light/core/controllers/seed';
 import type { AppDeps } from '../app.ts';
 import { viewReport } from '../stores/events.ts';
@@ -19,12 +18,12 @@ export interface ControllerAccess {
 
 const RECORD_BYTES = 256 * 1024;
 export const IMAGE_BYTES = 512 * 1024;
-/** Seconds a browser may keep the shipped layouts (GET /v1/controllers/shipped). */
+/** Seconds a browser may keep the shipped mappings (GET /v1/controllers/shipped). */
 export const SHIPPED_MAX_AGE = 300;
 const IMAGE_TYPES = ['image/webp', 'image/jpeg', 'image/png'];
 
 const VALIDATE = {
-  model: validateModel, input: validateInput, connection: validateConnection, layout: validateLayout, issue: validateIssue,
+  model: validateModel, input: validateInput, layout: validateLayout, mapping: validateMapping, issue: validateIssue,
 } as const;
 
 /** Compares without stopping at the first difference, so timing does not leak the token. */
@@ -109,15 +108,12 @@ export function controllerRoutes({ stores, now, controllerAccess }: AppDeps) {
   app.get('/seen', async (c) => {
     const [seen, db] = await Promise.all([stores.events.controllers(), store.all()]);
     const byKey = new Map<string, string>();
-    for (const l of db.layouts) {
-      const conn = db.connections.find((x) => x.id === l.connectionId);
-      if (conn) for (const name of layoutNames(l.match)) if (!byKey.has(name)) byKey.set(name, conn.modelId);
-    }
+    for (const l of db.layouts) for (const name of l.names) if (!byKey.has(name)) byKey.set(name, l.modelId);
     return c.json(seen.map((s) => ({ ...s, modelId: byKey.get(s.key) ?? null })));
   });
 
   // Adds the looked-up seed: new records, and seed records nobody has changed since.
-  // ?model=<id>: only that controller's (its model, inputs, connections and layouts).
+  // ?model=<id>: only that controller's (its model, inputs, layouts and mappings).
   app.post('/seed', async (c) => {
     const seed = validateDb(SEED_DB, { seed: true });
     if (!seed.ok) return c.json({ error: 'invalid_seed', detail: seed.error }, 500);
@@ -153,14 +149,13 @@ export function controllerRoutes({ stores, now, controllerAccess }: AppDeps) {
       return c.json(r.value);
     });
 
-  // Removes a record and what depends on it (a model's inputs, connections and layouts...).
+  // Removes a record and what depends on it (a model's inputs, layouts and mappings...).
   app.delete('/records/:kind', async (c) => {
     const kind = c.req.param('kind');
     const id = c.req.query('id');
     if (!isKind(kind) || !id) return apiError(c, 404, 'not_found');
     const current = await store.all();
-    const list = current[({ model: 'models', input: 'inputs', connection: 'connections', layout: 'layouts', issue: 'issues' } as const)[kind]];
-    if (!list.some((r) => r.id === id)) return apiError(c, 404, 'not_found');
+    if (!current[LIST_OF[kind]].some((r) => r.id === id)) return apiError(c, 404, 'not_found');
     const { removed, updated } = removeRecord(current, kind, id);
     const t = now();
     await store.apply({

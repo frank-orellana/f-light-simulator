@@ -1,14 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { controllerKey } from '../src/controllerInfo.ts';
-import { validateDb, type ChannelFact, type ControllerDb, type KnownLayout } from '../src/controllers/db.ts';
-import { layoutNames, mappingFromLayout, matchLayouts, type PadSeen } from '../src/controllers/match.ts';
-import type { SystemInfo } from '../src/controllers/system.ts';
+import { validateDb, type BrowserMapping, type ChannelFact, type ControllerDb } from '../src/controllers/db.ts';
 import {
-  anyBrowserMapping, canInherit, cellOf, isAnyBrowser, layoutProblems, layoutTable, mappingsOf, resolvedChannels,
-  sameAsAnyBrowser, type BrowserMapping, type LayoutDb,
+  anyBrowserMapping, canInherit, cellOf, coversWhen, isAnyBrowser, layoutProblems, layoutTable, mappingNamed, mappingsOf, resolvedChannels,
+  sameAsAnyBrowser, sameBrowsers,
 } from '../src/controllers/layouts.ts';
-import { asOldLayout, migrateDb } from '../src/controllers/migrate.ts';
+import { bestLayout, channelNames, controlsFromMapping } from '../src/controllers/match.ts';
 import { SEED_DB } from '../src/controllers/seed.ts';
 import { SHIPPED_DB } from '../src/controllers/shipped.ts';
 
@@ -18,7 +15,7 @@ const ch = (input: string, channel: number, more: Partial<ChannelFact> = {}): Ch
   ({ input: `pad/${input}`, channel, status: 'guessed', sources: meta.sources, ...more });
 
 /** A small controller: one layout, a mapping for any browser and one for Firefox. */
-function small(firefox: ChannelFact[], anyWhen = {}, ffWhen = {}): LayoutDb {
+function small(firefox: ChannelFact[], anyWhen = {}, ffWhen = {}): ControllerDb {
   const input = (id: string, order: number) => ({ id: `pad/${id}`, modelId: 'pad', label: id, kind: 'button' as const, actions: [], order, ...meta });
   return {
     models: [{ id: 'pad', name: 'Pad', type: 'gamepad', ...meta }],
@@ -31,7 +28,7 @@ function small(firefox: ChannelFact[], anyWhen = {}, ffWhen = {}): LayoutDb {
     issues: [],
   };
 }
-const ff = (db: LayoutDb) => db.mappings.find((m) => m.id === 'pad/usb/firefox')!;
+const ff = (db: ControllerDb) => db.mappings.find((m) => m.id === 'pad/usb/firefox')!;
 
 test('a browser mapping only says where it differs; the rest comes from the one for any browser', () => {
   const db = small([ch('b', 5)]);
@@ -115,7 +112,7 @@ test('the table lists the inputs in order and the mapping for any browser first'
 test('problems: a second mapping for any browser, a missing layout, another controller\'s input', () => {
   const db = small([ch('b', 5)]);
   assert.deepEqual(layoutProblems(db), []);
-  const bad: LayoutDb = {
+  const bad: ControllerDb = {
     ...db,
     mappings: [...db.mappings,
       { ...db.mappings[1]!, id: 'pad/usb/any-2' },
@@ -125,85 +122,44 @@ test('problems: a second mapping for any browser, a missing layout, another cont
   assert.deepEqual(layoutProblems(bad).sort(), ['layout pad/usb: pad/usb/any and pad/usb/any-2 are for the same browsers', 'layout pad/usb: pad/usb/firefox and pad/usb/other are for the same browsers', 'mapping pad/usb/other: no input hotas/a', 'mapping x: no layout gone']);
 });
 
-/** The moved database as the old matcher reads it. */
-const asMatched = (old: ControllerDb, db: LayoutDb): ControllerDb => ({
-  ...old, layouts: db.mappings.map((m) => asOldLayout(db.layouts.find((l) => l.id === m.layoutId)!, m, resolvedChannels(db, m))),
-});
-
-for (const [name, old] of FILES) {
-  test(`moving ${name}.json keeps every controller, input, action, issue and name, with no problems`, () => {
-    assert.ok(validateDb(old).ok);
-    const db = migrateDb(old);
+for (const [name, db] of FILES) {
+  test(`${name}.json: valid, with no problems between its layouts and mappings`, () => {
+    assert.ok(validateDb(db).ok);
     assert.deepEqual(layoutProblems(db), []);
-    assert.deepEqual([db.models, db.inputs, db.issues], [old.models, old.inputs, old.issues]);
-    for (const c of old.connections) {
-      const { names, ...rest } = db.layouts.find((l) => l.id === c.id)!;
-      assert.deepEqual(rest, c, 'a connection is a layout with every field');
-      const before = old.layouts.filter((l) => l.connectionId === c.id).flatMap((l) => layoutNames(l.match));
-      assert.deepEqual(new Set(names), new Set(before), 'every name its layouts matched');
-    }
   });
 }
 
-test('nothing in the seed was tried on a controller: its mappings stay for the browsers they name', () => {
-  const db = migrateDb(SEED_DB);
-  assert.deepEqual(db.mappings.map((m) => [m.id, m.channels]), SEED_DB.connections.flatMap((c) => SEED_DB.layouts.filter((l) => l.connectionId === c.id)).map((l) => [l.id, l.channels]));
+test('in the game a browser mapping flies its own channels and the default\'s', () => {
+  const db = small([ch('b', 5)], { axes: 0, buttons: 8 }, { axes: 0, buttons: 8 });
+  db.inputs[0]!.actions = [{ name: 'gear', status: 'guessed', sources: [] }];
+  db.inputs[1]!.actions = [{ name: 'view', status: 'guessed', sources: [] }];
+  const sys = { browser: 'firefox', engine: 'gecko', version: 146, os: 'windows', platform: 'web' as const };
+  const best = bestLayout(db, { key: '1234:abcd', id: 'Pad', standard: false, axes: 0, buttons: 8 }, sys)!;
+  assert.deepEqual([best.mapping.id, best.layout.id, best.quality], ['pad/usb/firefox', 'pad/usb', 'exact']);
+  const m = controlsFromMapping(db, best.mapping, 2);
+  assert.deepEqual([m.gear?.channel, m.view?.channel], [0, 5]);
+  assert.deepEqual([...channelNames(db, best.mapping)].sort(), [[0, 'a'], [2, 'c'], [5, 'b']]);
+  const chrome = bestLayout(db, { key: '1234:abcd', id: 'Pad', standard: false, axes: 0, buttons: 8 }, { ...sys, browser: 'chrome', engine: 'chromium' })!;
+  assert.deepEqual([chrome.mapping.id, chrome.quality], ['pad/usb/any', 'exact']);
 });
 
-test('the mapping tried in Chrome becomes the one for any browser, and what repeats it goes', () => {
-  const db = migrateDb(SHIPPED_DB);
-  const of = (id: string) => mappingsOf(db, id).map((m) => [m.id.slice(id.length + 1), m.when, m.channels.length]);
-  assert.deepEqual(of('radiomaster-pocket/usb'), [['classic-chromium-windows', { standard: false, axes: 8, buttons: 24 }, 10]]);
-  assert.deepEqual(of('thrustmaster-tflight-hotas-one/usb'), [['chromium-windows-web', { standard: false, axes: 10, buttons: 15 }, 22]]);
-  assert.deepEqual(of('xbox-one-game-controller-ptj3id/usb'), [['telemetry', { standard: true, axes: 4, buttons: 17 }, 21]]);
-  // Bluetooth is a layout of its own; Android numbers the channels its own way in both browsers.
-  assert.deepEqual(of('radiomaster-pocket/bluetooth').map(([id]) => id), ['chromium-windows-web', 'chromium-android-web', 'gecko-android-web']);
-});
-
-test('a browser that differs keeps only what differs; Chromium on the same system follows Chrome', () => {
-  const old = (id: string, browser: string, platform: 'web' | 'electron', b: number, tested = true): KnownLayout => ({
-    ...meta, id: `pad/usb/${id}`, connectionId: 'pad/usb', channels: [ch('a', 0), ch('b', b)],
-    match: { key: '1234:abcd', browser, os: 'windows', platform, axes: 2, buttons: 8 },
-    ...(tested && { status: 'tested' as const, tested: { by: 'owner', browser, os: 'windows', platform, at: '2026-12-24' } }),
-  });
-  const base = small([]);
-  const db = migrateDb({
-    models: base.models, inputs: base.inputs, issues: [], connections: [{ id: 'pad/usb', modelId: 'pad', kind: 'usb', ...meta }],
-    layouts: [old('desktop', 'chromium', 'electron', 7), old('firefox', 'gecko', 'web', 5), old('chrome', 'chromium', 'web', 1)],
-  });
-  assert.deepEqual(db.mappings.map((m) => [m.id, m.when, m.channels.map((c) => c.channel)]), [
-    ['pad/usb/chrome', { axes: 2, buttons: 8 }, [0, 1]],
-    ['pad/usb/firefox', { browser: 'gecko', os: 'windows', platform: 'web', axes: 2, buttons: 8 }, [5]],
-  ]);
-  assert.deepEqual(layoutProblems(db), []);
-});
-
-/** Not kept as they were: a guess never tried, and the desktop app's own pitch, which now follows Chrome's. */
-const LEFT = ['radiomaster-pocket/bluetooth/elrs-ble', 'radiomaster-pocket/bluetooth/chromium-windows-electron'];
-test('after moving, a controller known here still is, and one known exactly flies the same', () => {
-  const old = SHIPPED_DB, now = asMatched(old, migrateDb(old));
-  const ids = [...new Set(old.layouts.flatMap((l) => layoutNames(l.match)))];
-  const counts = old.layouts.map((l) => ({ standard: l.match.standard ?? false, axes: l.match.axes ?? 8, buttons: l.match.buttons ?? 16 }));
-  const browsers = [['chrome', 'chromium'], ['firefox', 'gecko'], ['safari', 'webkit']] as const;
-  /** Inputs and channels; where a throttle was left when it was recorded says nothing. */
-  const flown = (db: ControllerDb, l: KnownLayout) => Object.entries(mappingFromLayout(db, l, 2)).map(([k, b]) => [k, b.channel, b.sign, b.hat, b.step, b.opposite?.channel]);
-  for (const id of ids) for (const c of counts) for (const [browser, engine] of browsers) {
-    for (const os of ['windows', 'android', 'macos', 'linux']) for (const platform of ['web', 'electron', 'webxr'] as const) {
-      const pad: PadSeen = { key: controllerKey(id), id, ...c }, sys: SystemInfo = { browser, engine, version: 140, os, platform };
-      const before = matchLayouts(old, pad, sys)[0], after = matchLayouts(now, pad, sys)[0];
-      if (!before) continue;
-      const where = `${id}, ${c.axes} axes, ${browser} ${os} ${platform}`;
-      assert.equal(after?.model.id, before.model.id, where);
-      if (before.quality !== 'exact' || LEFT.includes(before.layout.id)) continue;
-      assert.equal(after!.quality, 'exact', where);
-      assert.deepEqual(flown(now, after!.layout), flown(old, before.layout), where);
-    }
-  }
-});
-
-test('asOldLayout gives the layout\'s first name as the key', () => {
+test('a mapping changed but not saved yet is still itself', () => {
   const db = small([ch('b', 5)]);
-  const l: KnownLayout = asOldLayout(db.layouts[0]!, ff(db), ff(db).channels);
-  assert.deepEqual(l.match, { key: '1234:abcd', browser: 'gecko' });
-  assert.equal(l.connectionId, 'pad/usb');
+  const any = { ...anyBrowserMapping(db, 'pad/usb')!, channels: [ch('a', 0)] };
+  assert.deepEqual(resolvedChannels(db, any).map((c) => c.input), ['pad/a'], 'the default takes nothing from what it was');
+});
+
+test('which browsers a mapping is for: the same as another\'s, or some of them', () => {
+  assert.ok(sameBrowsers({ axes: 4 }, { axes: 6 }), 'one default, whatever its counts');
+  assert.ok(!sameBrowsers({ axes: 4 }, { axes: 4, platform: 'webxr' }));
+  assert.ok(!sameBrowsers({ browser: 'gecko', axes: 4 }, { browser: 'gecko', axes: 6 }), 'a radio in another USB mode');
+  assert.ok(coversWhen({ axes: 4 }, { axes: 4, browser: 'gecko' }));
+  assert.ok(!coversWhen({ axes: 4, browser: 'gecko' }, { axes: 4 }));
+});
+
+test('the Quest remotes are found by their name, for WebXR alone', () => {
+  const m = mappingNamed(SEED_DB, 'xr:meta-quest-touch-plus:left')!;
+  assert.equal(m.when.platform, 'webxr');
+  assert.ok(isAnyBrowser(m.when));
+  assert.equal(mappingNamed(SEED_DB, 'xr:nothing:left'), undefined);
 });

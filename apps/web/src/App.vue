@@ -1370,7 +1370,7 @@ function saveCalibration(controller: ControllerProfile, stay: boolean) {
   const usual = knownFor(p, profile.value.stickMode), saved = mappingInMode(controller, profile.value.stickMode);
   const corrected = usual?.flies && saved ? correctedSticks(usual.profile.mapping!, saved) : [];
   if (corrected.length) {
-    reportError({ level: 'warning', code: 'known_setup_corrected', message: `${usual!.match.layout.id}: ${corrected.join(', ')}`, source: p.key });
+    reportError({ level: 'warning', code: 'known_setup_corrected', message: `${usual!.match.mapping.id}: ${corrected.join(', ')}`, source: p.key });
   }
   profile.value.controllers[key] = withProduct(controller);
   selectPad(p.index);

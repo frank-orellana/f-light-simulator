@@ -1,10 +1,10 @@
 // Joining two entries for the same controller (docs/CONTROLLER_DB.md, "Merging"): the one left
-// takes the other's connections, layouts (with the ids and keys they match), inputs and issues.
-import type { Connection, ControllerDb, ControllerModel, Fact, FactStatus, KnownInput, KnownLayout, LayoutMatch } from './db.ts';
+// takes the other's layouts (with the names they go by), mappings, inputs and issues.
+import { inputsOf, type BrowserMapping, type ChannelFact, type ControllerDb, type ControllerLayout, type ControllerModel, type Fact, type FactStatus, type KnownInput } from './db.ts';
 import { isSharedKey } from '../controllerInfo.ts';
 import type { Entry } from './edit.ts';
 import { gamepadParts } from './gamepadParts.ts';
-import { inputsOf, layoutNames } from './match.ts';
+import { mappingsOf, resolvedChannels, sameBrowsers } from './layouts.ts';
 
 /** An id not taken yet: the one given, or with -2, -3... */
 export function freeId(id: string, taken: ReadonlySet<string>): string {
@@ -48,10 +48,11 @@ export function matchInputs(db: ControllerDb, from: string, into: string): Recor
   return out;
 }
 
-/** Whether two inputs of one controller can become one: not when a layout has them on different
+/** Whether two inputs of one controller can become one: not when a mapping has them on different
  *  channels, as they are then two controls. */
-export const canBeOne = (db: ControllerDb, a: string, b: string): boolean => !db.layouts.some((l) => {
-  const [x, y] = [a, b].map((id) => l.channels.filter((c) => c.input === id));
+export const canBeOne = (db: ControllerDb, a: string, b: string): boolean => !db.mappings.some((m) => {
+  const all = resolvedChannels(db, m);
+  const [x, y] = [a, b].map((id) => all.filter((c) => c.input === id));
   return x.some((c) => y.some((d) => d.channel !== c.channel));
 });
 
@@ -103,48 +104,32 @@ function joinInput(kept: KnownInput, other: KnownInput): KnownInput | null {
   };
 }
 
-const MATCH_KEYS = ['key', 'standard', 'axes', 'buttons', 'browser', 'minVersion', 'maxVersion', 'os', 'platform'] as const;
-export const sameMatch = (a: LayoutMatch, b: LayoutMatch) => MATCH_KEYS.every((k) => a[k] === b[k]);
+/** The layout of a controller a new one would repeat: the same kind (and, for "other", the same way). */
+export const layoutLike = (db: ControllerDb, modelId: string, kind: ControllerLayout['kind'], via?: string) =>
+  db.layouts.find((l) => l.modelId === modelId && l.kind === kind && (kind !== 'other' || same(l.via, via) || (!l.via && !via)));
 
-/** Whether every controller b is for, a is for too: b's key, on b's system, with b's counts. */
-export const coversMatch = (a: LayoutMatch, b: LayoutMatch): boolean => layoutNames(a).includes(b.key)
-  && MATCH_KEYS.every((k) => k === 'key' || a[k] === undefined || a[k] === b[k]);
-
-/** Whether two layouts can be one: a channel's number means the same only with the same counts. */
-export const canJoinLayouts = (a: KnownLayout, b: KnownLayout): boolean => a.id !== b.id && a.connectionId === b.connectionId
-  && a.match.axes === b.match.axes && a.match.buttons === b.match.buttons && a.match.standard === b.match.standard;
-
-/** The inputs two layouts map differently: to another channel, or turned round. */
-export function layoutDifferences(a: KnownLayout, b: KnownLayout): string[] {
-  const of = (l: KnownLayout, input: string) => l.channels.filter((c) => c.input === input)
-    .map((c) => `${c.channel}:${c.hat ?? ''}:${c.sign ?? 1}`).sort().join();
-  return [...new Set(a.channels.map((c) => c.input))].filter((i) => of(b, i) && of(a, i) !== of(b, i));
-}
-
-/** One layout for what two were for (canJoinLayouts): keep, with the other's names, for any
- *  browser or system on which they differ. keep's mappings stay; its gaps are filled as guesses. */
-export function joinLayouts(keep: KnownLayout, other: KnownLayout, note: Fact['sources'][number]): KnownLayout {
-  const match = { ...keep.match };
-  for (const k of ['browser', 'os', 'platform'] as const) if (match[k] !== other.match[k]) delete match[k];
-  for (const k of ['minVersion', 'maxVersion'] as const) if (!match.browser || match[k] !== other.match[k]) delete match[k];
-  const names = [...new Set([...layoutNames(keep.match), ...layoutNames(other.match)])];
-  match.ids = names.filter((n) => n !== match.key || keep.match.ids?.includes(n));
-  return { ...keep, match, channels: [...keep.channels, ...missingChannels(other, keep, note)], sources: [...keep.sources, note].slice(-20) };
-}
-
-/** The connection of a controller a new one would repeat: the same kind (and, for "other", the same way). */
-export const connectionLike = (db: ControllerDb, modelId: string, kind: Connection['kind'], via?: string) =>
-  db.connections.find((c) => c.modelId === modelId && c.kind === kind && (kind !== 'other' || same(c.via, via) || (!c.via && !via)));
+const sameCounts = (a: BrowserMapping, b: BrowserMapping) => a.when.axes === b.when.axes && a.when.buttons === b.when.buttons && a.when.standard === b.when.standard;
+const readsOf = (channels: readonly ChannelFact[], input: string) => channels.filter((c) => c.input === input)
+  .map((c) => `${c.channel}:${c.hat ?? ''}:${c.sign ?? 1}`).sort().join();
+/** What b places that a has no place for: neither the input nor its channel is used there. */
+const notIn = (a: readonly ChannelFact[], b: readonly ChannelFact[]) =>
+  b.filter((c) => !a.some((x) => (x.channel === c.channel || x.input === c.input) && (x.hat ?? '') === (c.hat ?? '')));
+/** Whether two mappings for the same browsers can be one: the same counts, and nothing in both arrives
+ *  on another channel or turned round. */
+const agree = (a: BrowserMapping, b: BrowserMapping) => sameCounts(a, b)
+  && a.channels.every((c) => !readsOf(b.channels, c.input) || readsOf(b.channels, c.input) === readsOf(a.channels, c.input));
 
 /**
  * What to write so that into has everything from has: write these in order, then remove from.
  * Nothing is lost if that stops half way. inputs says which input is which (matchInputs), and two
- * may be the same one (canBeOne); any other is added. Layouts are all kept, and replace only an
- * empty one for the same system. mappingsFrom: a layout of either whose mappings the others get
- * where they have none (missingChannels). Images are the server's: the caller copies from's.
+ * may be the same one (canBeOne); any other is added. A layout joins the one of its kind there, with
+ * its names and mappings, unless both have a mapping for the same browsers that say different things:
+ * then it stays a layout of its own, so nothing is lost. mappingsFrom: a mapping of either whose
+ * channels the others get where they have none (missingChannels). Images are the server's: the caller
+ * copies from's.
  */
 export function mergeModels(
-  db: ControllerDb, from: string, into: string, inputs: Record<string, string | null>, mappingsFrom?: { layout: string; note: Fact['sources'][number] },
+  db: ControllerDb, from: string, into: string, inputs: Record<string, string | null>, mappingsFrom?: { mapping: string; note: Fact['sources'][number] },
 ): Entry[] {
   const a = db.models.find((m) => m.id === from);
   const b = db.models.find((m) => m.id === into);
@@ -181,37 +166,47 @@ export function mergeModels(
 
   for (const id of changed) out.push({ kind: 'input', value: kept.get(id)! });
 
-  const connIds = new Set(db.connections.map((c) => c.id));
+  const moved = (id: string) => inputNow.get(id) ?? id;
   const layoutIds = new Set(db.layouts.map((l) => l.id));
-  const layouts: Entry[] = [];
-  for (const c of db.connections.filter((x) => x.modelId === from)) {
-    let conn = connectionLike(db, into, c.kind, c.via);
-    if (!conn) {
-      conn = { ...c, id: freeId(`${into}/${tail(c.id)}`, connIds), modelId: into };
-      connIds.add(conn.id);
-      out.push({ kind: 'connection', value: conn });
-    }
-    const connectionId = conn.id;
-    for (const l of db.layouts.filter((x) => x.connectionId === c.id)) {
-      const empty = db.layouts.find((x) => x.connectionId === connectionId && !x.channels.length && sameMatch(x.match, l.match)
-        && !layouts.some((e) => e.value.id === x.id));
-      const id = empty?.id ?? freeId(`${connectionId}/${tail(l.id)}`, layoutIds);
-      layoutIds.add(id);
-      const value: KnownLayout = { ...l, id, connectionId, channels: l.channels.map((ch) => ({ ...ch, input: inputNow.get(ch.input) ?? ch.input })) };
-      layouts.push({ kind: 'layout', value });
+  const mappingIds = new Set(db.mappings.map((m) => m.id));
+  /** Every mapping into will have. */
+  let all = db.layouts.filter((l) => l.modelId === into).flatMap((l) => mappingsOf(db, l.id));
+  const put = (m: BrowserMapping) => { all = [...all.filter((x) => x.id !== m.id), m]; };
+  for (const l of db.layouts.filter((x) => x.modelId === from)) {
+    // Whole, not only what differs from the default they had: they may get another one.
+    const theirMappings = mappingsOf(db, l.id).map((m): BrowserMapping => ({
+      ...m, channels: resolvedChannels(db, m).map((c) => ({ ...c, input: moved(c.input) })), ...(m.absent && { absent: m.absent.map(moved) }),
+    }));
+    const like = layoutLike(db, into, l.kind, l.via);
+    const twin = (m: BrowserMapping) => all.find((x) => x.layoutId === like?.id && sameBrowsers(x.when, m.when));
+    const joins = like && theirMappings.every((m) => { const t = twin(m); return !t || !t.channels.length || agree(t, m); });
+    const layout: ControllerLayout = joins ? { ...like, names: [...new Set([...like.names, ...l.names])] }
+      : { ...l, id: freeId(`${into}/${tail(l.id)}`, layoutIds), modelId: into };
+    layoutIds.add(layout.id);
+    if (!joins || layout.names.length > like.names.length) out.push({ kind: 'layout', value: layout });
+    for (const m of theirMappings) {
+      const t = joins ? twin(m) : undefined;
+      if (t?.channels.length) {
+        const more = notIn(t.channels, m.channels);
+        if (more.length) put({ ...t, channels: [...t.channels, ...more], sources: joinSources(t.sources, m.sources).slice(-20) });
+        continue;
+      }
+      const id = t?.id ?? freeId(`${layout.id}/${tail(m.id)}`, mappingIds);
+      mappingIds.add(id);
+      put({ ...m, id, layoutId: layout.id });
     }
   }
-  const source = mappingsFrom && db.layouts.find((l) => l.id === mappingsFrom.layout);
+  const source = mappingsFrom && db.mappings.find((m) => m.id === mappingsFrom.mapping);
   if (source) {
-    const facts = { ...source, channels: source.channels.map((ch) => ({ ...ch, input: inputNow.get(ch.input) ?? ch.input })) };
-    for (const l of layoutsOf(db, into)) if (!layouts.some((e) => e.value.id === l.id)) layouts.push({ kind: 'layout', value: l });
-    for (const e of layouts) {
-      const l = e.value as KnownLayout;
-      const added = missingChannels(facts, l, mappingsFrom.note);
-      if (added.length) e.value = { ...l, channels: [...l.channels, ...added] };
+    const facts = { ...source, channels: resolvedChannels(db, source).map((c) => ({ ...c, input: moved(c.input) })) };
+    // A layout's default first: the others take from it.
+    for (const id of new Set(all.map((m) => m.layoutId))) for (const { id: mappingId } of mappingsOf({ mappings: all }, id)) {
+      const m = all.find((x) => x.id === mappingId)!;
+      const added = missingChannels(facts, m, mappingsFrom.note, resolvedChannels({ mappings: all }, m));
+      if (added.length) put({ ...m, channels: [...m.channels, ...added] });
     }
   }
-  out.push(...layouts.filter((e) => !db.layouts.includes(e.value as KnownLayout)));
+  for (const m of all) if (!db.mappings.includes(m)) out.push({ kind: 'mapping', value: m });
 
   for (const i of db.issues.filter((x) => x.modelIds.includes(from))) {
     out.push({ kind: 'issue', value: { ...i, modelIds: [...new Set(i.modelIds.map((m) => (m === from ? into : m)))] } });
@@ -219,30 +214,28 @@ export function mergeModels(
   return out;
 }
 
-/** What another layout maps that this one does not: neither the input nor its channel is used
- *  here yet. As guesses, since another browser may number them its own way; none when the two
- *  have other counts of axes or buttons, as a channel's number then means something else. */
-export function missingChannels(from: KnownLayout, to: KnownLayout, note: Fact['sources'][number]): KnownLayout['channels'] {
-  if (from.id === to.id || from.match.axes !== to.match.axes || from.match.buttons !== to.match.buttons) return [];
-  return from.channels.filter((c) => !to.channels.some((x) => (x.channel === c.channel || x.input === c.input) && (x.hat ?? '') === (c.hat ?? '')))
+/** What another mapping places that this one does not (reads: all it reads now, with what it takes from
+ *  the one for any browser): neither the input nor its channel is used here yet. As guesses, since
+ *  another browser may number them its own way; none when the two have other counts of axes or buttons,
+ *  as a channel's number then means something else. */
+export function missingChannels(from: BrowserMapping, to: BrowserMapping, note: Fact['sources'][number], reads: readonly ChannelFact[] = to.channels): ChannelFact[] {
+  if (from.id === to.id || from.when.axes !== to.when.axes || from.when.buttons !== to.when.buttons) return [];
+  return notIn(reads, from.channels.filter((c) => !to.absent?.includes(c.input)))
     .map((c) => ({ ...c, status: 'guessed', tested: undefined, sources: [...c.sources, note].slice(-20) }));
 }
 
-const layoutsOf = (db: ControllerDb, modelId: string) => {
-  const conns = new Set(db.connections.filter((c) => c.modelId === modelId).map((c) => c.id));
-  return db.layouts.filter((l) => conns.has(l.connectionId));
-};
+const layoutsOf = (db: ControllerDb, modelId: string) => db.layouts.filter((l) => l.modelId === modelId);
 
 /** An entry for every controller that shares a key (isSharedKey), not for one product. */
 export function isSharedModel(db: ControllerDb, modelId: string): boolean {
-  const layouts = layoutsOf(db, modelId);
-  return layouts.length > 0 && layouts.every((l) => isSharedKey(l.match.key));
+  const layouts = layoutsOf(db, modelId).filter((l) => l.names.length);
+  return layouts.length > 0 && layouts.every((l) => isSharedKey(l.names[0]!));
 }
 
-/** Other entries that are probably the same controller: a layout of theirs matches a key or an
- *  id that one of this one's does too. A key many models share says nothing. */
+/** Other entries that are probably the same controller: a layout of theirs has a name one of this
+ *  one's does too. A key many models share says nothing. */
 export function likelyDuplicates(db: ControllerDb, modelId: string): string[] {
-  const of = (id: string) => layoutsOf(db, id).flatMap((l) => layoutNames(l.match)).filter((k) => !isSharedKey(k));
+  const of = (id: string) => layoutsOf(db, id).flatMap((l) => l.names).filter((k) => !isSharedKey(k));
   const ours = new Set(of(modelId));
   return db.models.filter((m) => m.id !== modelId && of(m.id).some((k) => ours.has(k))).map((m) => m.id);
 }
