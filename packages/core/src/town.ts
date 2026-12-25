@@ -1,5 +1,5 @@
 // A made-up small-town airfield for training: two strips, hangars, and a roof to land on.
-import { HILLS, PERIMETER, scatterTrees, type FieldMap, type Structure } from './map.ts';
+import { HILLS, PERIMETER, pilotBeside, scatterTrees, type FieldMap, type Structure } from './map.ts';
 
 /**
  * A 700 m main runway for light aircraft (x 70), with an apron, three hangars, and a full-length
@@ -43,10 +43,10 @@ export const TOWN_AIRFIELD: FieldMap = {
   perimeter: PERIMETER,
   start: [0, 0, -40],
   startHeading: 0,
-  // The RC pilot stands between the strip and its taxiway, nearer the strip than the hover
-  // pad's pilot: close to the airplane at the start and to the takeoff lesson's first gate.
-  pilot: [-8, 1.7, -28],
+  pilot: pilotBeside([0, 0, -40], 0),
   anchors: {
+    // For lessons: the pilot between the strip and its taxiway, nearer the strip than the hover pad's,
+    // close to the airplane at the start and to the takeoff lesson's first gate.
     rcStrip: { position: [0, 0, -40], heading: 0, pilot: [-8, 1.7, -28] },
     // Up the taxiway from the airplane, towards the taxi lesson's first gates.
     rcTaxi: { position: [-17, 0, -30], heading: 0, pilot: [-11, 1.7, -22] },
@@ -56,7 +56,7 @@ export const TOWN_AIRFIELD: FieldMap = {
     apronTaxi: { position: [102, 0, -68], heading: Math.PI },
     roof: { position: [-42, 6, -20], heading: 0, pilot: [-12, 1.7, -30] },
   },
-  spots: { drone: { position: [180, 0, 100], heading: 0, pilot: [180, 1.7, 88] } },
+  spots: { drone: { position: [180, 0, 100], heading: 0, pilot: pilotBeside([180, 0, 100], 0) } },
   hills: HILLS,
   // Uneven grass west of the RC strip, south of the kart circuit: clear of what the lessons and races use.
   bumps: [

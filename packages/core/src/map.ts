@@ -476,6 +476,14 @@ export function localToGeo(origin: GeoPoint, x: number, z: number): [number, num
 export const distanceFromStart = (map: FieldMap, position: Vec3) =>
   Math.hypot(position[0] - map.start[0], position[2] - map.start[2]);
 
+/** How far left of and behind an RC aircraft its pilot stands at the start, m each: just under 4 m away. Nearer, they look so steeply down that the horizon is out of sight. */
+const BESIDE = 2.8;
+/** Where an RC pilot's eyes are for an aircraft starting here (Frank, 2026-12-25: 2 to 4 m from it, on every map). */
+export function pilotBeside([x, y, z]: Vec3, heading: number): Vec3 {
+  const sin = Math.sin(heading), cos = Math.cos(heading);
+  return [x - BESIDE * (sin + cos), y + 1.7, z - BESIDE * (cos - sin)];
+}
+
 /** A named anchor on the map, falling back to the map's default start spot. */
 export function mapAnchor(map: FieldMap, name?: string): MapAnchor {
   if (name && map.anchors?.[name]) return map.anchors[name];

@@ -5,7 +5,7 @@
 import { SPOT_KINDS, type SpotKind } from './aircraft.ts';
 import { fromRows, type BuildingRow } from './buildings.ts';
 import {
-  geoToLocal, HILLS, PERIMETER, type AirportFrequency, type AirportMeta, type AirportNavaid,
+  geoToLocal, HILLS, PERIMETER, pilotBeside, type AirportFrequency, type AirportMeta, type AirportNavaid,
   type FieldMap, type GroundImage, type Poi, type RunwayMarkingKind, type Structure,
   type SurfaceKind, type VgsiSpec, type WaterGrid,
 } from './map.ts';
@@ -354,7 +354,8 @@ export function fieldMapFromManifest(place: PlaceManifest, basePath: string, dat
   const airportMeta = buildAirportMeta(origin, rwyStructs, place.airport);
   const { detailZones, detailPolygons, detailTiles } = placeDetailAreas(place);
   const home = place.spots.rcAirplane;
-  const pilot: Vec3 = home.pilot ?? [home.start[0], 1.7, home.start[2]];
+  // The place's photos, trees and flying area are centred on its pilot; in the game they stand by the aircraft.
+  const centre: Vec3 = home.pilot ?? home.start;
   return {
     id: place.slug,
     ...(tiles.size ? { bundledTiles: tiles, imageryCredit: credits(place, place.sources.map(s => s.id)) } : {}),
@@ -362,7 +363,7 @@ export function fieldMapFromManifest(place: PlaceManifest, basePath: string, dat
     perimeter: {
       ...PERIMETER,
       ground: place.flyingArea?.half_m ?? PERIMETER.ground,
-      centre: place.flyingArea ? [place.flyingArea.x, place.flyingArea.z] : [pilot[0], pilot[2]],
+      centre: place.flyingArea ? [place.flyingArea.x, place.flyingArea.z] : [centre[0], centre[2]],
     },
     worldReach: place.worldReach_m,
     ...(detailZones ? { detailZones } : {}),
@@ -370,10 +371,10 @@ export function fieldMapFromManifest(place: PlaceManifest, basePath: string, dat
     ...(detailTiles ? { detailTiles } : {}),
     start: home.start,
     startHeading: home.startHeading_deg * DEG,
-    pilot,
+    pilot: pilotBeside(home.start, home.startHeading_deg * DEG),
     spots: Object.fromEntries(SPOT_KINDS.map((k) => {
       const s = place.spots[k];
-      return [k, { position: s.start, heading: s.startHeading_deg * DEG, ...(s.pilot ? { pilot: s.pilot } : {}) }];
+      return [k, { position: s.start, heading: s.startHeading_deg * DEG, ...(s.pilot ? { pilot: pilotBeside(s.start, s.startHeading_deg * DEG) } : {}) }];
     })),
     hills: HILLS,
     trees: [],
@@ -490,11 +491,6 @@ export function fieldMapFromAirport(airport: BasicAirportSpec): FieldMap {
   const sin = Math.sin(heading), cos = Math.cos(heading);
   const startAlong = -Math.max(0, longest.length / 2 - Math.min(120, longest.length * 0.2));
   const start: Vec3 = [longest.x + startAlong * sin, 0, longest.z + startAlong * cos];
-  const pilot: Vec3 = [
-    longest.x + (startAlong - 15) * sin - 30 * cos,
-    1.7,
-    longest.z + (startAlong - 15) * cos + 30 * sin,
-  ];
   const ends = structures.flatMap((s) => {
     const h = s.heading ?? 0;
     const sh = Math.sin(h) * (s.length / 2), ch = Math.cos(h) * (s.length / 2);
@@ -511,12 +507,12 @@ export function fieldMapFromAirport(airport: BasicAirportSpec): FieldMap {
   return {
     id: airport.slug,
     origin,
-    perimeter: { ...PERIMETER, centre: [pilot[0], pilot[2]] },
+    perimeter: { ...PERIMETER, centre: [start[0], start[2]] },
     worldReach: 10000,
     detailZones,
     start,
     startHeading: heading,
-    pilot,
+    pilot: pilotBeside(start, heading),
     hills: { from: 4000, ramp: 2000, height: 0 },
     trees: [],
     structures,

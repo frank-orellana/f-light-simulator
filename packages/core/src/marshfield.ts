@@ -7,7 +7,7 @@
 // taxiways, aprons and anchors on top of it. This map is the fallback when the place can't load,
 // and reads the same files.
 import {
-  geoToLocal, HILLS, PERIMETER, type FieldMap, type GeoPoint, type Structure,
+  geoToLocal, HILLS, PERIMETER, pilotBeside, type FieldMap, type GeoPoint, type Structure,
 } from './map.ts';
 import type { Vec3 } from './math.ts';
 import water from './data/marshfield-water.json' with { type: 'json' };
@@ -73,10 +73,9 @@ export const MARSHFIELD: FieldMap = {
   // On the runway's north-west half, 200 m before the middle, facing 24.
   start: at(-185, -8, 0),
   startHeading: RUNWAY_HEADING,
-  // On the grass between the runway and the parallel taxiway, near the apron.
-  pilot: at(-200, -35, 1.7),
-  // Drones: a clearing among the houses and trees west of the airport, facing the houses.
-  spots: { drone: { position: [-400, 0, 20], heading: -1.82, pilot: [-390.3, 1.7, 22.5] } },
+  pilot: pilotBeside(at(-185, -8, 0), RUNWAY_HEADING),
+  // Drones: a clearing among the houses and trees west of the airport, open sky for 16 m round.
+  spots: { drone: { position: [-409, 0, 134], heading: Math.PI / 6, pilot: pilotBeside([-409, 0, 134], Math.PI / 6) } },
   hills: HILLS,
   // Trees where the land cover says forest (geodata: pnpm build-place KGHG), drawn from a file.
   trees: [],
