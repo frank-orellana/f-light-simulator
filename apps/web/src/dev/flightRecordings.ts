@@ -1,4 +1,4 @@
-// The last minutes flown, for bug reports (core flightRecording.ts): dev and preview builds keep
+// The last minutes flown, for bug reports (core flightRecording.ts): dev, and previews built with the flight log, keep
 // them, F8 or the start menu's buttons save them as a file, and such a file is played again (App.vue, replay).
 import { FlightRecorder, parseFlightRecording, RECORDING_STRIDE, type FlightRecording } from '@f-light/core/flightRecording';
 import type { Controls } from '@f-light/core/input';

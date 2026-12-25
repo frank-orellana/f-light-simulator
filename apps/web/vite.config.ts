@@ -10,6 +10,7 @@ import { deviceFrom, deviceName, saveHitches, saveResult } from './e2e/perfStore
 import { placesDevPath } from './placesProxy.ts';
 import { contentSecurityPolicy, headersFile, hostedHeaders, readHeadersFile } from './securityHeaders.ts';
 import { gameApiAllows } from './devApi.ts';
+import { devFeatureDefines } from './devFeatures.ts';
 
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
@@ -227,6 +228,7 @@ export default defineConfig(({ command, mode }) => ({
     ...(mode === 'preview' && {
       'import.meta.env.VITE_API_URL': JSON.stringify('/api'),
       'import.meta.env.VITE_PLACES_BASE_URL': JSON.stringify('places-dev'),
+      ...devFeatureDefines(process.env.F_LIGHT_DEV_FEATURES),
     }),
     ...((mode === 'offline' || mode === 'android') && {
       'import.meta.env.VITE_API_URL': '""',

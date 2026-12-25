@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { FLIGHT_LOG } from './platform/devFeatures';
 import { reportAsyncError } from './platform/errors';
 
 import {
@@ -1361,8 +1362,8 @@ function playerRecentre() {
   recentreView();
   showHint(t.inGame.viewCentred);
 }
-/** The last minutes flown, kept for bug reports: dev and preview builds only. */
-const recordings = (import.meta.env.DEV || import.meta.env.MODE === 'preview') && !benchOn ? createFlightRecordings() : undefined;
+/** The last minutes flown, kept for bug reports: only where the build has the flight log (devFeatures.ts). */
+const recordings = FLIGHT_LOG && !benchOn ? createFlightRecordings() : undefined;
 /** A saved flight being played: the aircraft goes where it went, seen from any view, and nothing is flown. */
 const replay = shallowRef<{ recording: FlightRecording; path: Ghost }>();
 /** The moment shown and the piece chosen, on the recording's clock (ui/FlightReplay.vue). */

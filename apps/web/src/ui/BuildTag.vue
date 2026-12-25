@@ -1,9 +1,10 @@
 <script setup lang="ts">
 // A tiny tag at the top of the screen naming where the game runs and which build, such as
-// web-dev, quest-browser-preview or electron-preview, so a tester knows what they are looking at.
+// web-dev, quest-browser-preview or web-snapshot (a preview with developer features), so a tester knows what they are looking at.
 // Not on release builds. A built app or preview says its commit under it (* with changes not
 // committed): a phone shows no tooltip, and unlike the dev server it stays as it was built.
 import { systemFromUserAgent } from '@f-light/core/controllers/system';
+import { SNAPSHOT } from '../platform/devFeatures';
 import { PLACES_BASE_URL } from '../platform/places';
 
 // The Capacitor apps' native bridge puts this on the page; a browser has none.
@@ -12,7 +13,7 @@ const where = native === 'android' || native === 'ios'
   ? `${native}-app`
   : systemFromUserAgent(navigator.userAgent, false, navigator.maxTouchPoints).platform;
 const mode = import.meta.env.MODE;
-const stage = import.meta.env.DEV ? 'dev' : mode === 'production' ? '' : mode === 'android' ? (PLACES_BASE_URL ? 'test' : 'offline') : mode;
+const stage = import.meta.env.DEV ? 'dev' : mode === 'production' ? '' : mode === 'android' ? (PLACES_BASE_URL ? 'test' : 'offline') : SNAPSHOT ? 'snapshot' : mode;
 const tag = stage && `${where}-${stage}`;
 const version = __APP_VERSION__;
 const [, commit, dirty] = /\+(\w+)(\.dirty)?/.exec(version) ?? [];

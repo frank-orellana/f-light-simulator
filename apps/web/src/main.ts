@@ -1,5 +1,6 @@
 import { reportAsyncError } from './platform/errors';
 import { loadCourses } from './platform/courseContent';
+import { FRAME_RATE, SHOW_DRAFTS } from './platform/devFeatures';
 import { PLACES_BASE_URL } from './platform/places';
 import { createApp } from 'vue';
 import { showUnreleased } from '@f-light/core/release';
@@ -10,8 +11,8 @@ import { reportError } from './platform/telemetry';
 import { installRenderGuard } from './dev/renderGuard';
 import { installLinksOut } from './platform/linksOut';
 
-showUnreleased(import.meta.env.DEV); // dev builds show unreleased modes, aircraft and maps
-showFrameRateByDefault(import.meta.env.DEV); // dev builds start with the frame rate on; it can be turned off
+showUnreleased(SHOW_DRAFTS); // the dev server and a preview built with drafts show unreleased modes, aircraft and maps
+showFrameRateByDefault(FRAME_RATE); // on from the start there; it can be turned off
 // The benchmark on a device (dev and bench builds only): a page that runs the game in frames.
 const bench = (import.meta.env.DEV || import.meta.env.MODE === 'bench') && new URLSearchParams(location.search).get('bench');
 if (bench === 'station') {

@@ -1,5 +1,13 @@
-// Keep slow builds visible without printing the size of every Babylon chunk.
+// Builds the game as players get it, and serves it. With options, a snapshot for developers: --dev has every
+// developer feature, --drafts, --flight-log and --frame-rate one each (devFeatures.ts).
+// Keeps slow builds visible without printing the size of every Babylon chunk.
 import { build, preview } from 'vite';
+import { devFeaturesOf } from './devFeatures.ts';
+
+const asked = process.argv.slice(2);
+if (asked.length) process.env.F_LIGHT_DEV_FEATURES = devFeaturesOf(asked).join();
+const features = process.env.F_LIGHT_DEV_FEATURES;
+console.log(features ? `[preview] Developer snapshot, with: ${features.replaceAll(',', ', ')}` : '[preview] As players get it (--dev adds the developer features)');
 
 const outDir = '.perf/preview';
 const started = Date.now();

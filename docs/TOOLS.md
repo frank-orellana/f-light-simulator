@@ -8,7 +8,7 @@ if something is missing and will be wanted again, add an option here rather than
 |---|---|
 | Set up a new computer | `pnpm bootstrap` |
 | Play it while developing | `pnpm dev` |
-| Play the bundled game against the local API | `pnpm preview` (rebuilds on each start, no hot reload). Open the printed URL, normally http://localhost:4173. Use the Network URL on a trusted LAN. |
+| Play the bundled game against the local API | `pnpm preview` (rebuilds on each start, no hot reload; `--dev` for a developer snapshot, below). Open the printed URL, normally http://localhost:4173. Use the Network URL on a trusted LAN. |
 | Check that bundle and API together | In another terminal, `pnpm preview:smoke` (append the printed port if different). Needs Playwright Chromium as below. |
 | Open the local servers on a USB phone or headset | `pnpm devices` (again after replugging), then `localhost:5173` on the device; the VR test needs localhost, not the LAN IP |
 | Use a USB device another agent may be using | `pnpm devices status`, then `pnpm devices lock SERIAL --why "..."` before driving it, `pnpm devices unlock SERIAL` after. Locks: `C:\dev\flight-simulator\data\misc\device-locks.json`; they run out (30 min, `--for 2h`). A lock turns a phone to landscape (`--portrait`: not), unlocking puts its rotation back |
@@ -63,6 +63,12 @@ world layers (taxiways, buildings) from the local geodata server, as in dev (`GE
 in `apps/web/.perf/preview`, separate from the distributable `apps/web/dist`. Turn on
 the frame rate in settings. For repeatable measurements use `pnpm bench` or
 `pnpm bench --serve`. The smoke test uses software rendering.
+
+With no options it is the game as players get it. `pnpm preview --dev` builds a developer snapshot: the
+latest, with the developer features, and no reload as code changes. One by one: `--drafts` (places not
+published yet, unreleased modes, aircraft and maps), `--flight-log` (save, open and play flights),
+`--frame-rate` (shown from the start). The tag at the top of the screen then says `snapshot`. Other builds in
+preview mode (`desktop:build`) take the same names from `F_LIGHT_DEV_FEATURES=drafts,flight-log`.
 
 For a USB-connected Quest with debugging enabled, run `adb reverse tcp:4173 tcp:4173`
 and open `http://localhost:4173/?debug=1&xr=1` in the headset browser for the Ground

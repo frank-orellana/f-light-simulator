@@ -1,6 +1,7 @@
 // Loads built places (place.json manifests and their data files) into FieldMaps.
 // Bundled places live under public/places/index.json; remote/dev places are merged in later.
 import { mapScenery } from './courseContent';
+import { SHOW_DRAFTS } from './devFeatures';
 import { describeError, reportAsyncError, reportMissing } from './errors';
 import { placeFetch, storedPlaces, usePlace } from './placeFiles';
 import { reportError } from './telemetry';
@@ -154,19 +155,18 @@ export function loadBundledPlaceIndex(): Promise<ResolvedPlaceEntry[]> {
 /**
  * Loads and merges bundled places with remote/dev places (from PLACES_BASE_URL/index.json).
  * Remote entries override bundled ones when remote.version > bundled.version.
- * Unshippable remote drafts are only included in dev builds.
+ * Unshippable remote drafts only where this build shows drafts (devFeatures.ts).
  */
 export async function loadPlaceCatalog(): Promise<ResolvedPlaceEntry[]> {
   const bundledP = loadBundledPlaceIndex();
-  // Dev and preview builds also see places not published yet: geodata lists them with ?drafts.
-  const drafts = import.meta.env.DEV || import.meta.env.MODE === 'preview';
+  // Places not published yet too, where this build shows them: geodata lists them with ?drafts.
   const remoteP = PLACES_BASE_URL
-    ? fetchPlaceIndex(resolveUrlPath(PLACES_BASE_URL, drafts ? 'index.json?drafts' : 'index.json'), 'remote')
+    ? fetchPlaceIndex(resolveUrlPath(PLACES_BASE_URL, SHOW_DRAFTS ? 'index.json?drafts' : 'index.json'), 'remote')
     : Promise.resolve<ResolvedPlaceEntry[]>([]);
   const [bundled, remote] = await Promise.all([bundledP, remoteP]);
   // Those kept for offline are there without a connection too. Online, the server's newer version wins.
   const kept = PLACES_BASE_URL && !import.meta.env.DEV ? storedPlaces.value.filter((p) => p.kept).map((p) => p.entry) : [];
-  return mergePlaceCatalog(bundled, [...kept, ...remote], { allowUnshippable: import.meta.env.DEV });
+  return mergePlaceCatalog(bundled, [...kept, ...remote], { allowUnshippable: SHOW_DRAFTS });
 }
 
 /** Fetches a JSON file; undefined when there is none. */

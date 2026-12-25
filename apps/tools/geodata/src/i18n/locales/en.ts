@@ -99,7 +99,7 @@ export const en = {
     runwaysList: (ids: string) => `runways ${ids}`,
     open3d: 'Open in 3D', open3dTip: 'Opens the current build in the game\'s 3D preview (localhost:5173/?preview=…) with FPS, load times and scene stats.',
     fly: 'Fly in the game', flyTip: 'A free flight here in the game, as players open it (localhost:5173/?place=…), on the aircraft flown last. The dev server flies the build from data/places/.',
-    flyDraftTip: 'Not in the places index yet (Release: Online), so the game lists it only in its dev and preview builds: flies it in dev (?preview=…&fly).',
+    flyDraftTip: 'Not in the places index yet (Release: Online), so the game lists it only in dev and in previews built with drafts (pnpm preview --drafts): flies it in dev (?preview=…&fly).',
     races: (n: number, drafts: number) => `${n} ${n === 1 ? 'race' : 'races'}${drafts ? ` · ${drafts} unpublished` : ''}`,
     releasesTip: 'This place, its scenery and its races in the release catalogue.',
     gameDownTip: 'The game\'s dev server is not running: start it from the developer dashboard, or with pnpm dev.',

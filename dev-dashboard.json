@@ -19,7 +19,7 @@
       "id": "preview",
       "kind": "preview",
       "name": "Preview Build",
-      "description": "Automatically rebuilds the production-optimized preview bundle (apps/web/.perf/preview) on every start, with no hot reload, and serves it with the local API Worker. Restart after code changes to rebuild.",
+      "description": "Automatically rebuilds the production-optimized preview bundle (apps/web/.perf/preview) on every start, with no hot reload, and serves it with the local API Worker. Restart after code changes to rebuild. As players get it; pnpm preview --dev builds a developer snapshot (see the preview script's parameters).",
       "command": "pnpm preview",
       "url": "http://localhost:4173",
       "healthUrl": "http://127.0.0.1:4173",
@@ -74,10 +74,18 @@
     },
     "preview": {
       "summary": "Rebuilds the production-optimized preview bundle into apps/web/.perf/preview and serves it (:4173) with the local API (:8787).",
-      "details": "Rebuilds automatically on every start (no hot reload). Restart it in Apps & Health after making code changes.",
+      "details": "Rebuilds automatically on every start (no hot reload). Restart it in Apps & Health after making code changes. With no options it is the game as players get it. The options make a developer snapshot, tagged so at the top of the screen, to test the latest without the page reloading; each can be used with the others.",
       "category": "app",
       "runnable": false,
-      "reason": "Long-running server — start/stop/restart from Apps & Health."
+      "reason": "Long-running server — start/stop/restart from Apps & Health.",
+      "supportsArgs": true,
+      "params": [
+        { "name": "--dev", "description": "Every developer feature below." },
+        { "name": "--drafts", "description": "Places not published yet, and unreleased modes, aircraft and maps." },
+        { "name": "--flight-log", "description": "Save, open and play flight logs." },
+        { "name": "--frame-rate", "description": "Show the frame rate from the start." }
+      ],
+      "examples": ["", "--dev", "--drafts --flight-log"]
     },
     "preview:smoke": {
       "summary": "Runs an automated Playwright smoke test against an already-running preview server and local API.",
