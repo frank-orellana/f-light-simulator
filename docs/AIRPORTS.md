@@ -195,7 +195,10 @@ Three blocks of points at each place, 2026-12-25. Density: all returns, a square
   its kind (open roof, tank, church, under the ground). A sheet of the city unpacks to over 1 GB: what is used is kept
   short beside it. Every ledge is modelled: `fine` (0.5 m) halves the triangles and brought the old town from 40 to 60 fps on the
   RTX 2060. The first visit is slow (minutes): nothing of Switzerland was made before.
-- **Open:** bridges over the Limmat (not in the model); walls by kind and size only; the terminals' glass and names of stands not
+- **Bridges:** from the national scan (`scans/zurich-bridges.json`, `zurich-airport-bridges.json`): it marks them, and `depth` 2 asks for
+  19 MB a km². **Ground:** the usual heights are 30 m ones from space here, and swelled up under the bridges; the country's own
+  2 m grid is used instead, for all of Switzerland. The city is beyond the map's own ground, where its photo is 1.6 m a pixel.
+- **Open:** the river is the photo only (real water ends 2.5 km from the airport); walls by kind and size only; the terminals' glass and names of stands not
   compared with photos; phones and laptops not tried.
 
 ### 4. San Francisco (KSFO)
