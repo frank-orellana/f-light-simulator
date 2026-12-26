@@ -37,6 +37,7 @@ will be wanted again, add an option rather than a throwaway. `--help` after `pnp
 | Compare with what any copy measured before, by commit | `pnpm bench --history --device s21` (PERFORMANCE.md, "Where results are kept") |
 | See which benchmark servers run, and what commit they serve | `pnpm bench --servers` |
 | See what players and testers get: frame rates, aircraft loading, errors, controllers | `pnpm stats`; `--remote` for production |
+| See the bugs reported from inside the game, with picture, log and flight | `pnpm bug-reports` (`pnpm bug-reports K7FQ2`: one in full; `done K7FQ2 --note "..."`; `--from test`: another server). Its `flight.json` opens with "Play a saved flight" in the menu |
 | Open owner reports | `pnpm --filter game-controllers dev` → Telemetry. Token blank for local dev; a remote API needs HTTPS and the server's admin token, kept in the tab's form until you leave the page |
 | Copy the production database here | `pnpm db:pull` (`--local`: the local `wrangler dev` one) |
 | Put the world's airports where the API searches them | `pnpm places:load` (`--env staging`: a deployed one, `--folder DIR`: files; apps/server/README.md) |

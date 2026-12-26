@@ -52,6 +52,20 @@ writes it into `_headers`), with breadcrumbs from `crashCrumb()` (screen, flight
 Those need a secure page: localhost or https, not a phone on the LAN over http.
 See apps/server/README.md for queries and deploying.
 
+**Bug reports** (`POST /v1/bugs`): the tab at the screen's left edge, or F9, wherever the build has an API. The path is the
+same in dev, on the test server and for players: only the API's address and where it keeps files differ.
+- `ui/BugReport.vue` is a Vue app of its own beside the game's (main.ts), so it works when the game's has failed. It pauses
+  the game (`bugOpen`), shows a picture of the screen to draw on, and gives a number to name the report by (`1226-K7FQ2`).
+- `platform/bugReport.ts` gathers: the picture (`screenPicture.ts`: the 3D view's next frame, and the page over it), this page's
+  log (`bugLog.ts`: the console and the game's events), the state of the game and the settings (`bugSources`, from App.vue), the
+  device, the last minutes flown where the build has the flight log, and on a dev server the copy, the commit and the code not
+  committed (`/dev-state`, apps/web/devState.ts). E-mail and password fields, and anything marked `data-private`, are blanked.
+- A page that dies can send nothing, so every 5 s each page leaves its log, state and newest piece of flight on the device
+  (`bugStore.ts`, IndexedDB; under 2 ms on a PC). A report takes those of the page before along, and after a crash or a fatal
+  error the game asks for one beside the tab.
+- One that finds no server waits on the device and goes at the next start, or when the device is online again.
+- The format is core `bugReport.ts`; the server's side is in apps/server/README.md, "Bug reports".
+
 ## Performance
 
 The game must run on old phones (a 2019 budget phone is the reference). Every view drawn is

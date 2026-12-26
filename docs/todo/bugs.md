@@ -125,6 +125,13 @@ Left for later:
       option on would need `attachJoins` batched first (one `IN` query per joined model, with
       `ROW_NUMBER()` for the per-parent limit: written and reverted in PR 76) and the server
       tests run with it. Small gain: few Better Auth calls list rows with a join. Decide.
+- [ ] **Bug reports from inside the game** (ARCHITECTURE.md, Bug reports; in dev since 2026-12-26):
+      - [ ] The test server: deploy the API with it (Frank agrees first), put an `ADMIN_TOKEN` in `/etc/f-light-api.env` there and in
+        `~/.f-light/bug-servers.json` here. Then the Android test app's reports arrive (`pnpm bug-reports --from test`).
+      - [ ] In VR: an entry on the VR menu, with the headset's picture. The tab is not seen there.
+      - [ ] Safari: it may refuse the picture of the page; then the report has the 3D view alone. Untried.
+      - [ ] Before players: say it in the privacy text, delete an account's reports with the account and put them in its
+        export (they carry the telemetry install, `install_id`), and decide whether players' builds record flights.
 - [ ] **Security:**
       - [ ] Frank decides: should other sites embed the game in a frame (itch.io?)? If not, add
         `frame-ancestors 'none'` to the hosted game's policy (`apps/web/securityHeaders.ts`,

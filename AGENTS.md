@@ -24,6 +24,8 @@ Use these rather than one-off scripts (all: docs/TOOLS.md; options: `--help`). `
 tests. `pnpm ship`: pull, check, push. `pnpm shot`: a picture of the game. `pnpm storyboard`: pictures of
 a lesson or VR step by step, for Frank. `pnpm bench`, `pnpm prof`: performance (`pnpm bench --history`:
 every copy's and device's results, by commit). `pnpm stats`: telemetry.
+`pnpm bug-reports`: what Frank reported from inside the game, with pictures, logs and flights; he names one
+by its number (`pnpm bug-reports K7FQ2`), and once it is fixed: `pnpm bug-reports done K7FQ2 --note "..."`.
 - Adding or changing a root `package.json` script or its options: update `dev-dashboard.json` (the
   developer dashboard's descriptions and parameters).
 - Before starting a dev, preview, API or tool server, ping `http://127.0.0.1:5190/dashboard-api/health`
