@@ -350,6 +350,7 @@ export function createBench(getRenderer: () => Renderer, setView: (view: View) =
     loading ??= loadingDetails();
     const since = Math.round(performance.now() / 1000), work = options.work ? measureWork() : undefined;
     const layers = work && options.layers ? measureLayers() : undefined;
+    if (work) await settle(); // drawn that small, more of the ground is far enough for its coarser versions, and they are made
     onMeasure();
     await frames(5); // past the frame that waited for the work
     const intervals: number[] = [], cpu: number[] = [], sim: number[] = [], scenery: number[] = [];
