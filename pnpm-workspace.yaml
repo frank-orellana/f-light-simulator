@@ -13,3 +13,14 @@ allowBuilds:
 
 minimumReleaseAgeExclude:
   - simple-i18n-ts@0.2.1
+
+# Patched versions of what electron-builder 26.18.0 and electron-updater 6.8.11, their latest, still
+# ask for in older ones (security alerts, 2026-12-25). Drop each line once its parent asks for as much:
+# `pnpm why -r tar`, minimatch, semver. node-gyp 13 is the first made for tar 8.
+overrides:
+  app-builder-lib>tar: ^8.0.2
+  app-builder-lib>minimatch: ^11.0.8
+  app-builder-lib>semver: ^7.8.6
+  "@electron/universal>minimatch": ^11.0.8
+  "@electron/rebuild>node-gyp": ^13.2.0
+  electron-updater>semver: ^7.8.6
