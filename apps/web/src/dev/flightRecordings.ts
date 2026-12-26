@@ -3,23 +3,21 @@
 import { FlightRecorder, parseFlightRecording, RECORDING_STRIDE, type FlightRecording } from '@f-light/core/flightRecording';
 import type { Controls } from '@f-light/core/input';
 import type { FlightSession } from '@f-light/core/session';
+import { saveFile } from '../platform/androidApp';
 
 export interface FlightRecordings {
   /** Every frame that flies. What was kept is let go when the aircraft or the map changes. */
   sample(session: FlightSession, controls: Controls, aircraft: string | undefined): void;
-  /** Saves what is kept as a file through the browser's download; false: nothing flown yet. */
-  save(meta: FlightRecording['meta']): boolean;
+  /** Saves what is kept as a file, with the downloads; false: nothing flown yet. Rejects when it could not. */
+  save(meta: FlightRecording['meta']): Promise<boolean>;
   /** Asks for a file: the recording in it, or undefined when it holds none. Never comes back if none is picked. */
   pick(): Promise<FlightRecording | undefined>;
 }
 
-/** Gives a recording to the browser to download; at: seconds into the flight, for a piece of one. */
+/** Saves a recording with the downloads; at: seconds into the flight, for a piece of one. */
 export function downloadRecording(recording: FlightRecording, at?: number) {
-  const { meta } = recording, link = document.createElement('a');
-  link.href = URL.createObjectURL(new Blob([JSON.stringify(recording)], { type: 'application/json' }));
-  link.download = `flight-${meta.map}-${meta.aircraft}-${String(meta.saved).slice(0, 19).replace(/\D+/g, '-')}${at === undefined ? '' : `-from-${Math.round(at)}s`}.json`;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  const { meta } = recording;
+  return saveFile(`flight-${meta.map}-${meta.aircraft}-${String(meta.saved).slice(0, 19).replace(/\D+/g, '-')}${at === undefined ? '' : `-from-${Math.round(at)}s`}.json`, JSON.stringify(recording));
 }
 
 export function createFlightRecordings(): FlightRecordings {
@@ -32,10 +30,10 @@ export function createFlightRecordings(): FlightRecordings {
       flown = now;
       recorder.sample(session.sim.time, session, controls);
     },
-    save(meta) {
+    async save(meta) {
       const recording = recorder.recording(meta);
       if (!recording.samples.length) return false;
-      downloadRecording(recording);
+      await downloadRecording(recording);
       return true;
     },
     async pick() {

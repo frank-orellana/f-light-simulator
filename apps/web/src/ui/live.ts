@@ -36,6 +36,8 @@ export const status = reactive({
   fps: 0, // frames drawn per second, smoothed
   // Dev only (dev/speedCheck.ts): ground covered per real second, m/s, and simulated seconds per real one.
   devSpeed: 0, devSimRate: 0,
+  // Those builds in the Android app: the battery's temperature, °C, and how near it is to slowing down for heat, 1: it does.
+  heat: {} as { battery?: number; near?: number },
   // Dev only: what a frame costs (render/scene.ts, FrameCost), the script's times smoothed.
   devCost: { cpu: 0, sim: 0, scenery: 0, gpu: 0, draws: 0, triangles: 0 },
   resetIn: 0, // whole seconds until the automatic reset after a crash

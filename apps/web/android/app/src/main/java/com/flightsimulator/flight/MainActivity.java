@@ -1,8 +1,10 @@
 package com.flightsimulator.flight;
 
 import android.os.Bundle;
+import android.view.Display;
 import android.view.Gravity;
 import android.view.ViewGroup;
+import android.view.WindowManager;
 import android.webkit.WebView;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
@@ -14,9 +16,25 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(ScreenTurnPlugin.class); // the game's own plugins, before the bridge starts
+        registerPlugin(PhonePlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this); // under the system bars: the page keeps clear of them (env(safe-area-inset-*))
+        askForFastestScreen();
         if (bridge != null) coverUntilPageShows();
+    }
+
+    /** 120 Hz where the screen has it (Frank, 2026-12-26): left alone, a phone may keep a game's page at 60. */
+    private void askForFastestScreen() {
+        Display screen = getDisplay();
+        if (screen == null) return;
+        Display.Mode now = screen.getMode(), best = now;
+        for (Display.Mode mode : screen.getSupportedModes()) {
+            boolean same = mode.getPhysicalWidth() == now.getPhysicalWidth() && mode.getPhysicalHeight() == now.getPhysicalHeight();
+            if (same && mode.getRefreshRate() > best.getRefreshRate()) best = mode;
+        }
+        WindowManager.LayoutParams window = getWindow().getAttributes();
+        window.preferredDisplayModeId = best.getModeId();
+        getWindow().setAttributes(window);
     }
 
     /** The opening screen's picture stays over the page until it shows: its web view can take seconds to start. */

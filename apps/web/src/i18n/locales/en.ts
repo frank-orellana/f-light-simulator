@@ -149,7 +149,7 @@ export const en = {
     flaps: 'Flaps', // with the flight data of an airplane that has them
     // Dev builds only: speed measured from ground covered per real second, and sim time per real time.
     // And a frame's cost: script and GPU, draw calls and triangles.
-    dev: { speed: 'Real', simRate: 'Sim rate', cpu: 'CPU', sim: 'Sim', scenery: 'Scenery', gpu: 'GPU', draws: 'Draws', triangles: 'Triangles' },
+    dev: { speed: 'Real', simRate: 'Sim rate', cpu: 'CPU', sim: 'Sim', scenery: 'Scenery', gpu: 'GPU', draws: 'Draws', triangles: 'Triangles', battery: 'Battery', heat: 'Heat' },
     rotor: 'Rotor', // a helicopter's rotor speed
     background: 'Background',
     allElements: 'All elements',
@@ -587,13 +587,14 @@ export const en = {
     soundUnlock: 'Click, tap or press any key to turn on sound',
   },
   /** Dev and preview builds: the last minutes flown, for a bug report. */
+  fileNotSaved: 'The file could not be saved',
   recording: {
     save: 'Save flight',
     saveTip: 'Save flight: its last minutes as a file, for a bug report (F8 in flight)',
     open: 'Play a saved flight',
     replay: 'Saved flight', play: 'Play', pause: 'Pause', moment: 'Moment shown', from: 'Start of the piece', to: 'End of the piece',
     crash: 'Crash', savePiece: 'Save this piece', close: 'Close and fly',
-    saved: 'Flight recording saved',
+    saved: 'Flight recording saved to Downloads',
     none: 'Nothing flown yet',
     unreadable: 'This file is no flight recording this build can play',
   },

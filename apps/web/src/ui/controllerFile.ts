@@ -1,4 +1,6 @@
 import { CONTROLLER_FILE_END, controllerToFile, type ControllerProfile, type MadeOn } from '@f-light/core/profile';
+import { saveFile } from '../platform/androidApp';
+import { reportAsyncError } from '../platform/errors';
 import { browserSummary } from '../platform/telemetry';
 
 /** Where a setup is being made: coarse browser and OS, and the controller at index as the
@@ -11,13 +13,9 @@ export function madeOnHere(index: number): MadeOn {
   };
 }
 
-/** Saves a controller as a file named after it, through the browser's download.
+/** Saves a controller as a file named after it, with the downloads.
  *  key: the controller model it was made with. */
 export function downloadController(key: string, c: ControllerProfile, title: string) {
-  const blob = new Blob([controllerToFile(key, c)], { type: 'application/json' });
-  const link = document.createElement('a');
-  link.href = URL.createObjectURL(blob);
-  link.download = (title.replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'controller') + CONTROLLER_FILE_END;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  const name = (title.replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'controller') + CONTROLLER_FILE_END;
+  saveFile(name, controllerToFile(key, c)).catch(reportAsyncError);
 }

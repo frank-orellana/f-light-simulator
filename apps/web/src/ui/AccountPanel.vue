@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { saveFile } from '../platform/androidApp';
 import { reportAsyncError } from '../platform/errors';
 
 import { computed, onMounted, ref, watch } from 'vue';
@@ -298,14 +299,13 @@ async function onExport() {
   const res = await exportAccountData();
   busy.value = false;
   if (!res.ok) { error.value = formatError(res.code); return; }
-  const blob = new Blob([JSON.stringify(res.data, null, 2)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = 'f-light-account.json';
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-  message.value = t.account.exported;
+  try {
+    await saveFile('f-light-account.json', JSON.stringify(res.data, null, 2));
+    message.value = t.account.exported;
+  } catch (e) {
+    error.value = t.fileNotSaved;
+    reportAsyncError(e);
+  }
 }
 
 async function onDelete() {

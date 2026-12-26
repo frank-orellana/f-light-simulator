@@ -1,4 +1,5 @@
 import { reportAsyncError } from '../platform/errors';
+import { inAndroidApp } from '../platform/androidApp';
 import { computed, ref } from 'vue';
 
 /** Full screen, where the browser allows it (not on iPhones). */
@@ -43,7 +44,6 @@ export function toggleFullscreen() {
 // The Android app turns its own window (ScreenTurnPlugin.java), full screen or not, and stays
 // turned until the button is pressed again.
 const orientation = screen.orientation as (ScreenOrientation & { lock?: (to: 'landscape' | 'portrait') => Promise<void> }) | undefined;
-const inAndroidApp = import.meta.env.MODE === 'android';
 export const canRotateScreen = computed(() => (inAndroidApp || (fullscreen.value && !!orientation?.lock)) && matchMedia('(pointer: coarse)').matches);
 type ScreenTurn = { turn(options: { to: 'landscape' | 'portrait' }): Promise<void> };
 // In an object: a promise of the plugin itself would never settle, as it answers any name, "then" too.

@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { FLIGHT_LOG } from './platform/devFeatures';
+import { FLIGHT_LOG, FRAME_RATE } from './platform/devFeatures';
+import { inAndroidApp, readHeat } from './platform/androidApp';
 import { reportAsyncError } from './platform/errors';
 
 import {
@@ -1369,15 +1370,20 @@ const recordings = FLIGHT_LOG && !benchOn ? createFlightRecordings() : undefined
 const replay = shallowRef<{ recording: FlightRecording; path: Ghost }>();
 /** The moment shown and the piece chosen, on the recording's clock (ui/FlightReplay.vue). */
 const replayAt = ref(0), replayFrom = ref(0), replayTo = ref(0), replaying = ref(false);
-function saveRecording() {
+async function saveRecording() {
   const { graphics, wind, flight } = profile.value;
-  const saved = recordings!.save({
+  const saved = await recordings!.save({
     build: __APP_VERSION__, stage: import.meta.env.MODE, system: browserSummary(), saved: new Date().toISOString(),
     map: session.map.id, aircraft: flown.value ?? '', mode: flight.mode, course: flight.track ?? flight.tutorial ?? '', view: view.value,
     controller: pad.value?.key ?? '', assist: session.assist, wind, restartInPlace: session.restartInPlace,
     graphics: presetOf(graphics), scenery: graphics.scenery, shadows: graphics.shadows,
-  });
-  showHint(saved ? t.recording.saved : t.recording.none, 2500);
+  }).catch(notSaved);
+  if (saved !== undefined) showHint(saved ? t.recording.saved : t.recording.none, 2500);
+}
+/** The app could not write the file: said, as the flight is lost otherwise. */
+function notSaved(e: unknown): undefined {
+  showHint(t.fileNotSaved, FAILED_MS);
+  reportAsyncError(e);
 }
 /** Plays a saved flight where it was made, with its aircraft. */
 async function openRecording() {
@@ -1409,8 +1415,8 @@ function stepReplay(dt: number) {
 }
 function saveReplay() {
   const { recording } = replay.value!, [start, end] = recordingSpan(recording), from = replayFrom.value;
-  downloadRecording(cutRecording(recording, from, replayTo.value), from > start || replayTo.value < end ? from - start : undefined);
-  showHint(t.recording.saved, 2500);
+  downloadRecording(cutRecording(recording, from, replayTo.value), from > start || replayTo.value < end ? from - start : undefined)
+    .then(() => showHint(t.recording.saved, 2500), notSaved);
 }
 function closeReplay() {
   replay.value = undefined;
@@ -1419,7 +1425,7 @@ function closeReplay() {
 const recordingKey = (e: KeyboardEvent) => {
   if (e.code !== 'F8' || e.repeat) return;
   e.preventDefault();
-  saveRecording();
+  void saveRecording();
 };
 /** Reload bypassing the cache: Firefox honours the non-standard flag, others ignore it. */
 const reloadPage = () => (location as Location & { reload(force?: boolean): void }).reload(true);
@@ -2118,8 +2124,11 @@ const onUiClick = (e: MouseEvent) => {
   if (target?.closest('button') && !target.closest('.flaps-lever')) sound.play('tick', profile.value.soundVolume);
 };
 addEventListener('click', onUiClick, { capture: true });
-const speedCheck = import.meta.env.DEV ? createSpeedCheck() : undefined;
+const speedCheck = FRAME_RATE ? createSpeedCheck() : undefined;
 const hitches = import.meta.env.DEV && !benchOn && !navigator.webdriver ? createHitches() : undefined;
+if (FRAME_RATE && inAndroidApp) setInterval(() => {
+  if (!document.hidden && profile.value.osd.show.performance) readHeat().then((heat) => { status.heat = heat; }, reportAsyncError);
+}, 2000);
 let lastResetSwitch: number | undefined, lastFastSwitch: number | undefined;
 let lastMenuSwitch: number | undefined, lastResetViewSwitch: number | undefined, lastOutsideSwitch: number | undefined;
 /** The outside view the cockpit or outside toggle goes back to: the last one flown, chase at first. */
@@ -2481,6 +2490,8 @@ const VR_SLOW_SHARE = 0.9;
 const recentFps: number[] = [];
 /** Seconds not counted after the settings change: building the scenery again stutters. */
 const SETTLE_SECONDS = 5;
+/** Nor these after a flight starts: its scenery, shaders and aircraft still come in. */
+const START_SECONDS = 15;
 let settling = 0;
 /** The settings and frame rate before the preset was last lowered, till its effect is known. */
 let lowered: { from: GraphicsSettings; fps: number } | undefined;
@@ -2490,8 +2501,6 @@ const viewCosts = createViewCosts();
 
 /** The flight's report: ended with it, or only kept while it goes on. */
 function reportFrames(ended = true) {
-/** Nor these after a flight starts: its scenery, shaders and aircraft still come in. */
-const START_SECONDS = 15;
   if (previewSlug.value && !previewTelemetry.value) return;
   const totals = ended ? frameStats.take() : frameStats.totals(), views = ended ? viewCosts.take() : viewCosts.totals();
   keptAt = ended ? 0 : frameStats.seconds;
