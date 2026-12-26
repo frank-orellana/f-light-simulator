@@ -28,6 +28,12 @@ United States 3DEP (formerly NED) and global GMTED2010 and SRTM terrain data cou
     * United Kingdom terrain data © Environment Agency copyright and/or database right 2015. All rights reserved
     * United States 3DEP (formerly NED) and global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey
 
+U.S. Geological Survey, 3D Elevation Program
+  Source: us-3dep-dem-10m
+  Licence: Public domain (all 3DEP products)
+  Commercial redistribution: yes
+  Terms: https://www.usgs.gov/the-national-map-data-delivery/gis-data-download
+
 NOAA C-CAP high-resolution land cover 2016 (Massachusetts)
   Source: us-ma-ccap-2016 (2016)
   Licence: Public domain

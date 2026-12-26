@@ -4,9 +4,9 @@
   "slug": "marshfield",
   "name": "Marshfield Municipal (George Harlow Field)",
   "kind": "airport",
-  "version": 17,
-  "built": "2026-12-25T22:14:55.917Z",
-  "builder": "geodata build-place 14",
+  "version": 19,
+  "built": "2026-12-26T00:00:54.135Z",
+  "builder": "geodata build-place 15",
   "origin": {
     "lat": 42.097499,
     "lon": -70.67302,
@@ -357,6 +357,15 @@
       "vintage": null
     },
     {
+      "id": "us-3dep-dem-10m",
+      "licence": "Public domain (all 3DEP products)",
+      "credit": "U.S. Geological Survey, 3D Elevation Program",
+      "commercialRedistribution": "yes",
+      "attributionRequired": "no",
+      "termsUrl": "https://www.usgs.gov/the-national-map-data-delivery/gis-data-download",
+      "vintage": null
+    },
+    {
       "id": "us-ma-ccap-2016",
       "licence": "Public domain",
       "credit": null,
@@ -408,8 +417,8 @@
   "files": [
     {
       "path": "ATTRIBUTION.txt",
-      "bytes": 3654,
-      "sha256": "c2a930bfe39c593b2194f1739e30ac3112d3e0d4bae985dc9f23cdab5227540a"
+      "bytes": 3883,
+      "sha256": "f137d22086f71120aeda5ce25d11b6f58ebd6bf2e4197ffa88798dc656d592d6"
     },
     {
       "path": "buildings.json",
@@ -439,7 +448,7 @@
     {
       "path": "terrain.bin",
       "bytes": 1733700,
-      "sha256": "085aee5459a6c792ab30656650c2e601b0eb1efbc28677da8f82c6c592be5929"
+      "sha256": "57c799580f34948d87580347adfdbb5043cddc44ddca31965feb0fc458072b07"
     },
     {
       "path": "trees.bin",

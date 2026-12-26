@@ -28,6 +28,12 @@ United States 3DEP (formerly NED) and global GMTED2010 and SRTM terrain data cou
     * United Kingdom terrain data © Environment Agency copyright and/or database right 2015. All rights reserved
     * United States 3DEP (formerly NED) and global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey
 
+U.S. Geological Survey, 3D Elevation Program
+  Source: us-3dep-dem-10m
+  Licence: Public domain (all 3DEP products)
+  Commercial redistribution: yes
+  Terms: https://www.usgs.gov/the-national-map-data-delivery/gis-data-download
+
 (c) ESA WorldCover project [year] / Contains modified Copernicus Sentinel data ([year]) processed by ESA WorldCover consortium
   Source: world-esa-worldcover (2021)
   Licence: CC BY 4.0

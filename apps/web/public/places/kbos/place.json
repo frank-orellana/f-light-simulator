@@ -4,9 +4,9 @@
   "slug": "kbos",
   "name": "Boston Logan International Airport",
   "kind": "airport",
-  "version": 20,
-  "built": "2026-12-25T22:21:33.921Z",
-  "builder": "geodata build-place 14",
+  "version": 22,
+  "built": "2026-12-26T00:00:29.598Z",
+  "builder": "geodata build-place 15",
   "origin": {
     "lat": 42.36294444,
     "lon": -71.00638888,
@@ -629,6 +629,15 @@
       "vintage": null
     },
     {
+      "id": "us-3dep-dem-10m",
+      "licence": "Public domain (all 3DEP products)",
+      "credit": "U.S. Geological Survey, 3D Elevation Program",
+      "commercialRedistribution": "yes",
+      "attributionRequired": "no",
+      "termsUrl": "https://www.usgs.gov/the-national-map-data-delivery/gis-data-download",
+      "vintage": null
+    },
+    {
       "id": "us-ma-ccap-2016",
       "licence": "Public domain",
       "credit": null,
@@ -680,8 +689,8 @@
   "files": [
     {
       "path": "ATTRIBUTION.txt",
-      "bytes": 3654,
-      "sha256": "c2a930bfe39c593b2194f1739e30ac3112d3e0d4bae985dc9f23cdab5227540a"
+      "bytes": 3883,
+      "sha256": "f137d22086f71120aeda5ce25d11b6f58ebd6bf2e4197ffa88798dc656d592d6"
     },
     {
       "path": "buildings.json",
@@ -711,7 +720,7 @@
     {
       "path": "terrain.bin",
       "bytes": 3480644,
-      "sha256": "823d814c5b0895f3180f756735e46f16cf446f266501a014649892dffc22a4e3"
+      "sha256": "79112e757a521786a57c3d6f30a8ed2661d996d2e0b69b460d76a4877eada7e3"
     },
     {
       "path": "trees.bin",
