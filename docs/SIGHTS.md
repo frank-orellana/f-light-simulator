@@ -164,8 +164,9 @@ Mont-Saint-Michel, Neuschwanstein, Carcassonne and Kinderdijk.
   hurts Yosemite, Zion, Verdon, Étretat, Moher and Milford Sound most. Rock drawn by slope would help them all: one piece of
   work in the game, worth more than any single place here.
 - **Falls, arches and overhangs** are not in any height grid: Niagara, Arches and Étretat need models by hand.
-- **Pits:** the finest heights have false holes, some far below sea level, at Rio, Hong Kong, Cape Town, Iguazu and Halong. The builder
-  cuts them off at sea level, so on high ground, as at Iguazu, they could show as holes (one sample there, not seen in the game). Clean them in the builder first.
+- **Pits:** the finest heights (zooms 14 and 15) have false holes, down to 32 km deep: at Rio, Hong Kong, Cape Town, Iguazu, Halong, the
+  Cliffs of Moher, Auyán-tepui and in Boston's harbour. The builder fills them from zoom 13, which has none at the ten places measured
+  (2026-12-25, `elevation.ts` `fillHoles`); real cliffs stay as they are. A ground tile made before that keeps its hole until built again.
 - **Photos** stream only from sources with a tile address: see AIRPORTS.md, "Comments". Not yet: the Netherlands, New Zealand,
   Germany, Denmark, Finland, Luxembourg, Quebec, New South Wales. Hallstatt's tiles have the year printed across them.
 - **A place without an airport** starts at its own point, facing north, on ground nobody levelled. Each needs a start chosen by hand.

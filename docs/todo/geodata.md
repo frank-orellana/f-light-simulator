@@ -91,7 +91,6 @@ is not built yet is greyed out with "Later" in the UI:
         for players). Read: ODbL 4.2-4.8, OSMF's attribution guideline, openfreemap.org; not legal advice.
         - [ ] Frank: a lawyer looks at it with the LLC's terms of use. Those and store protection (Steam)
           must not restrict these tiles (ODbL 4.7).
-      - [ ] Heights: take out the false pits of the finest terrain tiles (Iguazu, Rio; SIGHTS.md, Comments).
       - [ ] Host the airport search index.
       - [ ] Sync status could then also compare against the remote prod R2 `index.json`.
 - [ ] The Spots step still lets you place an RC pilot, but the game now stands them beside the aircraft: what is
