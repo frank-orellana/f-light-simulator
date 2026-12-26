@@ -852,6 +852,24 @@ Boston's flight, 4 runs or more after cooling down, with each setting and withou
   changes that, 12 runs each: power saving, Android told that it is not warm (`cmd thermalservice override-status 0`), fixed performance mode (44 by
   the third run). So only less work for the phone keeps it fast; and compare runs on it before the step only, or after it only.
 
+### What the GPU worked out and nobody saw (25 December 2026)
+
+On High the S21 Ultra's GPU is what is held back once it is warm, so less work there is speed kept. Measured as
+its cycles a frame (`/sys/class/kgsl/kgsl-3d0/gpu_clock_stats`: the time busy at each clock), which repeat within
+1-2 %, where milliseconds move with the clock. The picture is the same in all three:
+
+| Change | S21, High | Others |
+| --- | --- | --- |
+| The scenery's shadow is not looked up where the sun does not fall (`sceneryShade.ts`) | Boston downtown 10.4 -> 9.6 million, 8 % | |
+| The ground is drawn after the trees (`batch.ts`). "Last" only meant last of the solid, and Babylon draws all that is solid before anything cut out: the woods' ground was worked out over the whole screen, then 96 % of it covered | woods 28.5 -> 23.9, 16 %; flight 9 %; Boston level | woods: Blackview (Low) 4 ms of 65; kPad (Medium) level |
+| A tile's trees are drawn from near to far (`treeOrder.ts`), put in order as the camera moves | woods 13 % more; flight level | woods: Blackview 4.5 ms of 58; kPad level |
+
+Frames a second in the woods, all three together: S21 on High 27 -> 37, Blackview on Low 32 -> 35; `flight` level on both,
+Boston at 60 before and after on the S21 and the HP laptop.
+
+Tried and left out: the walls' depth first, then their colours (14 % more work: the chip skips hidden walls by itself).
+Where the rest goes in downtown Boston: walls a third, the scenery's shadow 12-14 %, the ground 16 %, passes 13 %.
+
 ### Water (25 December 2026)
 
 A view full of Zurich's lake from 150 m, ms a frame waiting for the GPU, before the world had water (the photo alone) and after:
