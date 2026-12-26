@@ -177,6 +177,12 @@ async function play(run: Run) {
   }
 }
 
+// A server just started prepares each file when first asked: one page alone gets them all ready. Five at once, on a
+// busy computer, all waited longer than a page may take.
+if (runs.some((r) => r.kind !== 'tool')) {
+  const first = await browser.newPage();
+  await first.goto(server.url, { timeout: 120_000 }).finally(() => first.close());
+}
 const queue = [...runs];
 try {
   await Promise.all(Array.from({ length: PAGES }, async () => {
