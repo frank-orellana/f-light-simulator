@@ -69,3 +69,26 @@ export function isLocalHost(hostname: string): boolean {
   if (host === 'localhost' || !host.includes('.')) return true;
   return LOCAL_SUFFIXES.some((suffix) => host.endsWith(suffix));
 }
+
+/** Who may read and change what is the owner's (the controller database, bug reports): anyone on a local dev server, or whoever has the admin token. */
+export interface OwnerAccess {
+  devWrites?: boolean;
+  adminToken?: string;
+}
+
+/** Compares without stopping at the first difference, so timing does not leak the token. */
+function sameToken(a: string, b: string) {
+  let diff = a.length ^ b.length;
+  for (let i = 0; i < Math.max(a.length, b.length); i++) diff |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);
+  return diff === 0;
+}
+
+export function ownerOnly(access: OwnerAccess = {}): MiddlewareHandler {
+  return async (c, next) => {
+    const auth = c.req.header('authorization') ?? '';
+    const token = auth.startsWith('Bearer ') ? auth.slice(7) : '';
+    const ok = access.devWrites || (!!access.adminToken && !!token && sameToken(token, access.adminToken));
+    if (!ok) return apiError(c, 403, 'forbidden');
+    await next();
+  };
+}

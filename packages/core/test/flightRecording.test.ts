@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { AircraftState, FlightModel } from '../src/flightModel.ts';
 import {
-  cutRecording, FlightRecorder, parseFlightRecording, recordedAt, recordingGhost, recordingSpan, RECORDING_RATE, RECORDING_STRIDE,
+  cutRecording, FlightRecorder, joinPieces, parseFlightRecording, recordedAt, recordingGhost, recordingSpan, RECORDING_RATE, RECORDING_STRIDE, type FlightPiece,
 } from '../src/flightRecording.ts';
 import { NEUTRAL } from '../src/input.ts';
 import type { Vec3 } from '../src/math.ts';
@@ -95,4 +95,23 @@ test('a piece cut out of a recording keeps its own samples, clock and events', (
   assert.ok(parseFlightRecording(JSON.parse(JSON.stringify(cut))));
   assert.equal(cutRecording(r, 110, 110).samples.length, 2 * RECORDING_STRIDE);
   assert.deepEqual(recordedAt(r, 105.001), { velocity: [30, 0, 0], sticks: { roll: 0.5, pitch: 0, yaw: 0, throttle: 0.5 } });
+});
+
+test('pieces put away while flying join to the same recording, and only the last flight counts', () => {
+  const model = new Parked(), session = new FlightSession(map, model), recorder = new FlightRecorder(), pieces: FlightPiece[] = [];
+  const flyOn = (from: number, seconds: number) => {
+    fly(session, recorder, from, seconds);
+    pieces.push(recorder.piece(pieces.at(-1)));
+  };
+  flyOn(0, 2);
+  assert.ok(pieces[0].samples.length);
+  flyOn(0, 1); // the clock went back: another flight
+  Object.assign(model.state, { position: [30, 3, 50], crashed: true });
+  flyOn(1, 1);
+  flyOn(2, 1);
+  assert.equal(recorder.piece(pieces.at(-1)).samples.length, 0);
+  const joined = joinPieces(pieces, { map: 'town' })!;
+  assert.deepEqual(joined, recorder.recording({ map: 'town' }));
+  assert.deepEqual([joined.samples[0], joined.events[0].kind], [0, 'crash']);
+  assert.equal(joinPieces([], {}), undefined);
 });

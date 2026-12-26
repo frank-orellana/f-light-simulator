@@ -2,7 +2,7 @@
 import { createApp } from './app.ts';
 import type { AuthConfig } from './auth.ts';
 import { cleanUp } from './cleanUp.ts';
-import { d1Stores, r2Files, type D1Like, type R2Like } from './d1/index.ts';
+import { d1Stores, r2Files, r2PrivateFiles, type D1Like, type R2Like, type R2Store } from './d1/index.ts';
 import { emailSender, type MailConfig } from './email.ts';
 import { isLocalHost } from './http.ts';
 
@@ -14,10 +14,13 @@ interface Env extends MailConfig {
   DB: D1Like;
   /** The files of the place search (stores/places.ts); without it the search answers 503. */
   PLACES?: R2Like;
+  /** The bug reports' files, private; without it no report is taken (503). */
+  BUGS?: R2Store;
   ALLOWED_ORIGINS: string; // comma-separated
   RATE_LIMITER: RateLimiter;
   AUTH_RATE_LIMITER?: RateLimiter;
   SEARCH_RATE_LIMITER?: RateLimiter;
+  BUG_RATE_LIMITER?: RateLimiter;
   /**
    * "1" on a local dev server (scripts/dev.ts): anyone may edit the controller database, and
    * auth runs without AUTH_SECRET. Honoured only for requests to a local host (isLocalHost),
@@ -75,6 +78,8 @@ function devMode(env: Env, request: Request): boolean {
 }
 let warned = false;
 
+const storesOf = (env: Env) => d1Stores(env.DB, env.PLACES && r2Files(env.PLACES), env.BUGS && r2PrivateFiles(env.BUGS));
+
 type App = ReturnType<typeof createApp>;
 /** The app per env, one built for dev requests and one for the rest. */
 let cached: { env: Env; apps: { dev?: App; live?: App } } | undefined;
@@ -87,20 +92,21 @@ function appFor(env: Env, dev: boolean) {
 function buildApp(env: Env, dev: boolean): App {
   const allowedOrigins = env.ALLOWED_ORIGINS.split(',').map((s) => s.trim()).filter(Boolean);
   return createApp({
-    stores: d1Stores(env.DB, env.PLACES && r2Files(env.PLACES)),
+    stores: storesOf(env),
     allowedOrigins,
-    controllerAccess: { devWrites: dev, adminToken: env.ADMIN_TOKEN || undefined },
+    ownerAccess: { devWrites: dev, adminToken: env.ADMIN_TOKEN || undefined },
     auth: authConfigFor(env, allowedOrigins, dev),
     // Per-IP limit (see "ratelimits" in wrangler.jsonc). The IP is only the limiter's
     // in-memory key: it is never stored or logged.
     allowRequest: ipLimiter(env.RATE_LIMITER),
     allowAuthRequest: ipLimiter(env.AUTH_RATE_LIMITER ?? env.RATE_LIMITER),
     allowSearch: ipLimiter(env.SEARCH_RATE_LIMITER ?? env.RATE_LIMITER),
+    allowBugs: ipLimiter(env.BUG_RATE_LIMITER ?? env.RATE_LIMITER),
   });
 }
 
 export default {
   fetch: (request: Request, env: Env) => appFor(env, devMode(env, request)).fetch(request),
   // Daily cron (see wrangler.jsonc).
-  async scheduled(_event: unknown, env: Env) { await cleanUp(d1Stores(env.DB), Date.now()); },
+  async scheduled(_event: unknown, env: Env) { await cleanUp(storesOf(env), Date.now()); },
 };

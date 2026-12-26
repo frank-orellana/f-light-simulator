@@ -1,6 +1,6 @@
 // pnpm api-test:deploy: builds the API for Node and puts it on our test server (node/setup.sh sets that up too, the first time).
 //   pnpm api-test:deploy             the program; its database stays, with new migrations applied
-//   pnpm api-test:deploy --fresh     with an empty database
+//   pnpm api-test:deploy --fresh     with an empty database, and no bug reports' files
 //   pnpm api-test:deploy --places    the world's airports too, when they changed (needs Geodata)
 // The server is named in ~/.f-light/test-server.json: { "host": "user@address", "key": "path of the SSH key", "origins": "https://..." }.
 import { spawnSync } from 'node:child_process';

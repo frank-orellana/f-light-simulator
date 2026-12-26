@@ -651,6 +651,41 @@
       ],
       "examples": ["", "--days 7", "--remote --days 7"]
     },
+    "bug-reports": {
+      "summary": "Lists the open bug reports sent from inside the game and copies each, with its picture, log and flight, into a folder.",
+      "details": "Reads the local API (pnpm dev must run), or another server named in ~/.f-light/bug-servers.json. The folder is D:\\dev\\flight-simulator\\bug-reports where there is one.",
+      "category": "perf",
+      "runnable": true,
+      "supportsArgs": true,
+      "params": [
+        {
+          "name": "[number]",
+          "description": "One report in full; the letters alone will do.",
+          "example": "K7FQ2"
+        },
+        {
+          "name": "done | reopen | delete <number>",
+          "description": "Marks a report done or open again, or deletes it from the API.",
+          "example": "done K7FQ2"
+        },
+        {
+          "name": "--note <text>",
+          "description": "With done: what fixed it.",
+          "example": "--note \"fixed in 1a2b3c4\""
+        },
+        {
+          "name": "--all",
+          "description": "The done ones too."
+        },
+        {
+          "name": "--from <server>",
+          "description": "Another server than this computer's.",
+          "default": "local",
+          "example": "--from test"
+        }
+      ],
+      "examples": ["", "K7FQ2", "--all"]
+    },
     "places:load": {
       "summary": "Puts the world's airports from Geodata into the files the API searches for players.",
       "details": "Needs Geodata running. Without options: this copy's local bucket (pnpm dev does it too, before it starts the API). A deployed one needs an authenticated `wrangler login` session.",

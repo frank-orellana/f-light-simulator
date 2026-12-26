@@ -55,6 +55,22 @@ Known controllers, their inputs, layouts, mappings per browser and known issues
 a request with `Authorization: Bearer <ADMIN_TOKEN>` may write; set the token with
 `wrangler secret put ADMIN_TOKEN` (none is set, so nobody can).
 
+## Bug reports
+Sent from inside the game (docs/ARCHITECTURE.md, Bug reports). A row each in `bug_reports`; their files (picture, logs, flights) are
+private, by the report's number: a bucket on Cloudflare (`BUGS`, `r2PrivateFiles`), the folder `DATA_DIR/bugs` on the Node server.
+
+| Route | Who | What |
+| --- | --- | --- |
+| `POST /v1/bugs` | anyone | a multipart form: `report` (JSON, core `bugReport.ts`) and its files. 201; 200 if that number is kept already |
+| `GET /v1/bugs?status=open` | dev or admin | the newest 200 |
+| `GET /v1/bugs/:id`, `/:id/:file` | dev or admin | one report, one of its files |
+| `PATCH`, `DELETE /v1/bugs/:id` | dev or admin | `{ status: open or done, note }`; deletes it with its files |
+
+- `pnpm bug-reports` reads them. Another server than this computer's: `~/.f-light/bug-servers.json`, with its address and `ADMIN_TOKEN`.
+- Limits: 10 MB a report (held in memory), 5 a minute per IP (`BUG_RATE_LIMITER`), 500 a day from everyone. Deleted after 180 days.
+- The game's dev server passes on only the sending (`devApi.ts`), so a device on the network cannot read them.
+- A deployed Worker needs its bucket first: `wrangler r2 bucket create f-light-bugs-staging`.
+
 ## Place search
 `GET /v1/places?q=boston logan` answers with the 15 best places, enough to show them. `GET /v1/places/airport/kbos` has all of one
 (`BasicAirportSpec`), to fly there. Players never get the list (Frank, 2026-12-25). In order: that code (ICAO, IATA or local); every
@@ -75,9 +91,10 @@ will run is not decided). `pnpm --filter @f-light/server node:build` makes `dist
 Node 24 and nothing else. `node server.mjs` applies the migrations it lacks and listens on 127.0.0.1 only, so a tunnel or proxy
 goes in front (it must set `cf-connecting-ip`, by which requests are limited).
 
-- `PORT` (8787), `DATA_DIR` (`./data`: `f-light.sqlite`, `places/`), `ALLOWED_ORIGINS` (comma-separated), `ADMIN_TOKEN`.
+- `PORT` (8787), `DATA_DIR` (`./data`: `f-light.sqlite`, `places/`, `bugs/`), `ALLOWED_ORIGINS` (comma-separated), `ADMIN_TOKEN`.
 - `pnpm api-test:deploy` puts it on our test server, an Ubuntu machine, and sets that up the first time (`node/setup.sh`: Node, a
-  systemd service `f-light-api` that may write only its data). `--fresh` starts with an empty database, `--places` brings the airports.
+  systemd service `f-light-api` that may write only its data). `--fresh` starts with an empty database and no bug reports, `--places` brings the airports.
+  `ADMIN_TOKEN` is in `/etc/f-light-api.env` there, readable by root only, and stays from one deploy to the next.
   Which machine and SSH key: `~/.f-light/test-server.json` (`host`, `key`, `origins`), never in the repo.
 - Its address is `https://api-test.frank-orellana.com`, by a Cloudflare Tunnel (`f-light-api-test`): the service `cloudflared` there, with
   `/etc/cloudflared/config.yml`, so no port is open but SSH. A new machine: install `cloudflared`, `cloudflared tunnel login` (Frank

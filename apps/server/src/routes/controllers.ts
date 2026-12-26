@@ -1,20 +1,14 @@
 // /v1/controllers: the controller database (docs/CONTROLLER_DB.md).
 // Public: what shipped, and model images. Everything else (reading the whole database,
 // writing, the seed, the telemetry view) only in local dev or with the admin token.
-import { Hono, type MiddlewareHandler } from 'hono';
+import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { validateDb, validateModel, validateInput, validateLayout, validateMapping, validateIssue } from '@f-light/core/controllers/db';
 import { LIST_OF, putRecord, removeRecord, RECORD_KINDS, seedImport, seedOfModel, shippedDb, type Entry, type RecordKind } from '@f-light/core/controllers/edit';
 import { SEED_DB } from '@f-light/core/controllers/seed';
 import type { AppDeps } from '../app.ts';
 import { viewReport } from '../stores/events.ts';
-import { apiError, readJson } from '../http.ts';
-
-/** Who may change the database: anyone on a local dev server, or whoever has the admin token. */
-export interface ControllerAccess {
-  devWrites?: boolean;
-  adminToken?: string;
-}
+import { apiError, ownerOnly, readJson } from '../http.ts';
 
 const RECORD_BYTES = 256 * 1024;
 export const IMAGE_BYTES = 512 * 1024;
@@ -25,23 +19,6 @@ const IMAGE_TYPES = ['image/webp', 'image/jpeg', 'image/png'];
 const VALIDATE = {
   model: validateModel, input: validateInput, layout: validateLayout, mapping: validateMapping, issue: validateIssue,
 } as const;
-
-/** Compares without stopping at the first difference, so timing does not leak the token. */
-function sameToken(a: string, b: string) {
-  let diff = a.length ^ b.length;
-  for (let i = 0; i < Math.max(a.length, b.length); i++) diff |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);
-  return diff === 0;
-}
-
-function ownerOnly(access: ControllerAccess = {}): MiddlewareHandler {
-  return async (c, next) => {
-    const auth = c.req.header('authorization') ?? '';
-    const token = auth.startsWith('Bearer ') ? auth.slice(7) : '';
-    const ok = access.devWrites || (!!access.adminToken && !!token && sameToken(token, access.adminToken));
-    if (!ok) return apiError(c, 403, 'forbidden');
-    await next();
-  };
-}
 
 const isKind = (k: string): k is RecordKind => (RECORD_KINDS as readonly string[]).includes(k);
 
@@ -57,9 +34,9 @@ function fromBase64(b64: string) {
   return out;
 }
 
-export function controllerRoutes({ stores, now, controllerAccess }: AppDeps) {
+export function controllerRoutes({ stores, now, ownerAccess }: AppDeps) {
   const store = stores.controllers;
-  const owner = ownerOnly(controllerAccess);
+  const owner = ownerOnly(ownerAccess);
   const app = new Hono();
 
   // What the game may use; also what `pnpm controllers:export` writes into core.

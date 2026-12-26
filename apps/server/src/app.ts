@@ -2,10 +2,11 @@ import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { secureHeaders } from 'hono/secure-headers';
 import { createAuth, type AuthConfig, type AuthInstance } from './auth.ts';
-import { apiError, type AllowRequest } from './http.ts';
+import { apiError, type AllowRequest, type OwnerAccess } from './http.ts';
 import { accountRoutes } from './routes/account.ts';
 import { authRoutes } from './routes/auth.ts';
-import { controllerRoutes, type ControllerAccess } from './routes/controllers.ts';
+import { bugRoutes } from './routes/bugs.ts';
+import { controllerRoutes } from './routes/controllers.ts';
 import { eventRoutes } from './routes/events.ts';
 import { placeRoutes } from './routes/places.ts';
 import { profileRoutes } from './routes/profile.ts';
@@ -24,8 +25,10 @@ export interface AppDeps {
   allowAuthRequest?: AllowRequest;
   /** The place search's rate limit, asked as the player types; falls back to allowRequest. */
   allowSearch?: AllowRequest;
-  /** Who may change the controller database (local dev, or the admin token). */
-  controllerAccess?: ControllerAccess;
+  /** The bug reports' rate limit, as each may be large; falls back to allowRequest. */
+  allowBugs?: AllowRequest;
+  /** Who may change the controller database and read bug reports (local dev, or the admin token). */
+  ownerAccess?: OwnerAccess;
   /** Better Auth configuration. When omitted, /v1/auth/* returns 503 auth_not_configured. */
   auth?: AuthConfig;
 }
@@ -69,6 +72,7 @@ export function createApp({ now = Date.now, ...rest }: AppOptions) {
   app.get('/v1/health', (c) => c.json({ ok: true }));
   app.route('/v1/events', eventRoutes(deps));
   app.route('/v1/reports', reportRoutes(deps));
+  app.route('/v1/bugs', bugRoutes(deps));
   app.route('/v1/controllers', controllerRoutes(deps));
   app.route('/v1/places', placeRoutes(deps));
   app.route('/v1/auth', authRoutes(deps, auth));

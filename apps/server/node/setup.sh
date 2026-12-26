@@ -1,6 +1,6 @@
 #!/bin/bash
 # Run on the test server by scripts/nodeDeploy.ts, as often as you like: only what is missing is done. In ~/deploy lie
-# app/ (dist-node) and, when they are new, places/. "fresh" as first argument deletes the database.
+# app/ (dist-node) and, when they are new, places/. "fresh" as first argument deletes the database and the bug reports' files.
 set -euo pipefail
 NODE=v24.24.0
 BASE=/srv/f-light
@@ -32,6 +32,8 @@ Wants=network-online.target
 User=f-light
 WorkingDirectory=$BASE/app
 Environment=NODE_ENV=production PORT=8787 DATA_DIR=$BASE/data "ALLOWED_ORIGINS=${ALLOWED_ORIGINS:-}"
+# ADMIN_TOKEN=..., in a file only root may read: an Environment= line can be read by any user here.
+EnvironmentFile=-/etc/f-light-api.env
 ExecStart=/opt/node/bin/node --enable-source-maps server.mjs
 Restart=always
 RestartSec=2
@@ -51,6 +53,7 @@ sudo systemctl daemon-reload
 sudo systemctl stop f-light-api 2>/dev/null || true
 if [ "${1:-}" = fresh ]; then
   sudo find "$BASE/data" -maxdepth 1 -name 'f-light.sqlite*' -print -delete # by root: this user may not look in there
+  sudo rm -rf "$BASE/data/bugs"
 fi
 sudo rm -rf "$BASE/app"
 sudo mv ~/deploy/app "$BASE/app"

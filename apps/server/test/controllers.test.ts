@@ -16,7 +16,7 @@ for (const [name, make] of [['memory', () => memoryStores()], ['D1', () => d1Sto
   const setup = (access = { devWrites: true }) => {
     const stores = make();
     let now = 1_000;
-    const app = createApp({ stores, allowedOrigins: [ORIGIN], now: () => now, controllerAccess: access });
+    const app = createApp({ stores, allowedOrigins: [ORIGIN], now: () => now, ownerAccess: access });
     return { app, stores, tick: () => (now += 1000) };
   };
 

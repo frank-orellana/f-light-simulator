@@ -33,6 +33,9 @@ export interface FlightRecording {
   events: RecordingEvent[];
 }
 
+/** What was kept since a moment, to be put away while flying (a page that dies cannot). flight: another number for each flight, as clocks start again. */
+export interface FlightPiece { flight: number; samples: number[]; events: RecordingEvent[] }
+
 /** Keeps the last `keep` seconds of a session's flight. Give it every frame; it samples at RECORDING_RATE. */
 export class FlightRecorder {
   private samples: number[] = [];
@@ -40,6 +43,7 @@ export class FlightRecorder {
   private last = -Infinity;
   private crashed = false;
   private back: PutBack | undefined;
+  private flight = 0;
 
   readonly keep: number;
   constructor(keep = RECORDING_KEEP) { this.keep = keep; }
@@ -69,13 +73,14 @@ export class FlightRecorder {
   }
 
   /** What is kept, as a file's contents: numbers rounded to what tells the flight (mm, 1e-4). */
-  recording(meta: FlightRecording['meta']): FlightRecording {
-    const from = this.samples.length ? this.samples[0] : 0;
-    return {
-      format: FLIGHT_RECORDING_FORMAT, version: FLIGHT_RECORDING_VERSION, meta, rate: RECORDING_RATE,
-      samples: this.samples.map((v, i) => round(v, fine(i % RECORDING_STRIDE) ? 10000 : 1000)),
-      events: this.events.filter((e) => e.t >= from).map((e) => ({ ...e, at: e.at.map((v) => round(v, 1000)) })),
-    };
+  recording(meta: FlightRecording['meta']): FlightRecording { return joinPieces([this.piece()], meta)!; }
+
+  /** What came after `last`, the piece before; all that is kept without one, or when that was another flight's. */
+  piece(last?: FlightPiece): FlightPiece {
+    const s = this.samples, end = last?.flight === this.flight ? last.samples.at(-RECORDING_STRIDE) : undefined;
+    let from = 0;
+    if (end !== undefined) for (from = s.length; from > 0 && s[from - RECORDING_STRIDE] > end;) from -= RECORDING_STRIDE;
+    return { flight: this.flight, samples: s.slice(from), events: this.events.filter((e) => e.t > (end ?? -Infinity)) };
   }
 
   clear(): void {
@@ -83,7 +88,20 @@ export class FlightRecorder {
     this.events = [];
     this.last = -Infinity;
     this.crashed = false;
+    this.flight++;
   }
+}
+
+/** The last flight in these pieces, in order, as a recording; undefined: there is none. */
+export function joinPieces(pieces: readonly FlightPiece[], meta: FlightRecording['meta']): FlightRecording | undefined {
+  const last = pieces.at(-1);
+  if (!last) return undefined;
+  const of = pieces.filter((p) => p.flight === last.flight), samples = of.flatMap((p) => p.samples), from = samples[0] ?? 0;
+  return {
+    format: FLIGHT_RECORDING_FORMAT, version: FLIGHT_RECORDING_VERSION, meta, rate: RECORDING_RATE,
+    samples: samples.map((v, i) => round(v, fine(i % RECORDING_STRIDE) ? 10000 : 1000)),
+    events: of.flatMap((p) => p.events).filter((e) => e.t >= from).map((e) => ({ ...e, at: e.at.map((v) => round(v, 1000)) })),
+  };
 }
 
 const round = (v: number, by: number) => Math.round(v * by) / by;
