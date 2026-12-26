@@ -103,8 +103,13 @@ export async function deviceName() {
   return answer.ok ? answer.text() : '';
 }
 
-/** Whether the scenery's server answers. */
-const sceneryAnswers = () => fetch('places-dev/index.json', { cache: 'no-store' }).then((res) => res.ok, () => false);
+/** Why this map can't be measured: without its scenery, or on the usual map in its place, it is fast, and wrong. */
+async function missing(map: string): Promise<string | undefined> {
+  const index = await fetch('places-dev/index.json?drafts', { cache: 'no-store' })
+    .then((res) => (res.ok ? res.json() as Promise<{ places: { slug: string }[] }> : undefined)).catch(() => undefined);
+  if (!index) return t.bench.noScenery;
+  return index.places.some((place) => place.slug === map) ? undefined : t.bench.noMap(map);
+}
 
 /** Full screen, and a phone turned to landscape: it needs the press that asked for it. */
 export async function wholeScreen() {
@@ -190,11 +195,11 @@ export function startRunner() {
   card.append(about, which, version, label, ...unfinished ? [button(t.bench.resume, true)] : [], button(t.bench.start, false));
   const status = statusLine();
   document.body.append(card, status);
-  // A map with streamed scenery is measured without it if its server is off: fast, and wrong.
-  if (params.get('map')) sceneryAnswers().then((yes) => {
-    if (yes) return;
+  const map = params.get('map');
+  if (map) missing(map).then((why) => {
+    if (!why) return;
     for (const el of card.querySelectorAll('button')) el.remove();
-    card.append(element('p', 'margin:0;padding:12px;border-radius:8px;background:#7a2620', t.bench.noScenery));
+    card.append(element('p', 'margin:0;padding:12px;border-radius:8px;background:#7a2620', why));
   }).catch(reportAsyncError);
 
   function runOne(run: Run, index: number) {
