@@ -61,7 +61,9 @@ function pretend() {
   page.__down = [];
   page.__trigger = 0;
   page.__pad = { id: 'xinput', mapping: 'standard', buttons: 17 };
-  navigator.sendBeacon = () => true; // its telemetry is no player's: not sent (a request sent this way passes page.route)
+  navigator.sendBeacon = () => true; // its telemetry is no player's: not sent (a beacon passes page.route)
+  const send = globalThis.fetch.bind(globalThis);
+  globalThis.fetch = (what, how) => (String(what).endsWith('/v1/events') ? Promise.resolve(new Response()) : send(what, how));
   navigator.getGamepads = () => [{
     id: page.__pad.id, index: 0, mapping: page.__pad.mapping, connected: true, timestamp: performance.now(), axes: [...page.__axes],
     buttons: Array.from({ length: page.__pad.buttons }, (_, i) => ({ pressed: page.__down.includes(i), touched: false, value: page.__down.includes(i) ? 1 : i === 7 ? page.__trigger : 0 })),

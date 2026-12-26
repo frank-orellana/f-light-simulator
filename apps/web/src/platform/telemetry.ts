@@ -6,7 +6,7 @@ import { debug, debugLog, errorLog } from './debug';
 import { runtime } from './runtime';
 
 // Anonymous usage telemetry. A no-op without VITE_API_URL or when the player opts out.
-// Events are queued and sent every 30 s and when the page is hidden (errors at once), with sendBeacon
+// Events are queued and sent every 30 s and when the page is hidden (errors at once),
 // as text/plain, so the browser sends no CORS preflight.
 
 type NewEvent = TelemetryEvent extends infer E ? (E extends TelemetryEvent ? Omit<E, 'at'> : never) : never;
@@ -84,12 +84,21 @@ function checkFlights() {
   if (left.length) outbox.set(left.reduce((held, { events, ...of }) => holdEvents(held, events, of, now), parseOutbox(outbox.get())));
 }
 
-/** Sends one batch; false when it surely did not go (sendBeacon only says it was queued). */
+/**
+ * Sends one batch; false when it surely did not go. While the page stays, one that finds no server is held again; as it
+ * goes, only sendBeacon still sends, which does not say.
+ */
 function send(held: HeldBatch, id: string) {
   const batch: TelemetryBatch = { v: TELEMETRY_VERSION, installId: id, ...held };
   const url = `${API}/v1/events`;
   const body = new Blob([JSON.stringify(batch)], { type: 'text/plain' });
-  const accepted = navigator.onLine !== false && (navigator.sendBeacon?.(url, body) ?? false);
+  let accepted = navigator.onLine !== false;
+  if (accepted && document.hidden) accepted = navigator.sendBeacon?.(url, body) ?? false;
+  // no-cors: the answer is not read, only whether there was one.
+  else if (accepted) fetch(url, { method: 'POST', body, mode: 'no-cors', keepalive: true }).catch(() => {
+    debugLog('telemetry: no answer, held', { url });
+    if (enabled) outbox.set(holdEvents(parseOutbox(outbox.get()), held.events, held, Date.now()));
+  });
   debugLog(`telemetry: ${accepted ? 'sent' : 'held'} ${batch.events.length} event(s) → ${url}`, { accepted, batch });
   return accepted;
 }

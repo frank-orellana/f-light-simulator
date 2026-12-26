@@ -260,6 +260,8 @@ const runs = RUNS.filter((r) => !positionals.length || positionals.includes(r.na
 function onlyPico(key: string) {
   Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false }); // automation: the game would ignore controllers
   navigator.sendBeacon = () => true; // its telemetry is no player's
+  const send = globalThis.fetch.bind(globalThis);
+  globalThis.fetch = (what, how) => (String(what).endsWith('/v1/events') ? Promise.resolve(new Response()) : send(what, how));
   const real = navigator.getGamepads.bind(navigator);
   navigator.getGamepads = () => real().filter((g) => g && new RegExp(key.replace(':', '.*')).test(g.id));
 }
