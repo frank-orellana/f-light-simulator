@@ -11,7 +11,7 @@ import {
 import { osFromUserAgent } from './controllers/system.ts';
 
 export const TELEMETRY_VERSION = 1;
-export const LIMITS = { events: 50, name: 40, id: 200, text: 64, message: 500, bytes: 32 * 1024 };
+export const LIMITS = { events: 50, name: 40, id: 200, text: 64, version: 48, message: 500, bytes: 32 * 1024 };
 
 /** warning: worked around; error: a feature broke; fatal: the game cannot be played. */
 export const ERROR_LEVELS = ['warning', 'error', 'fatal'] as const;
@@ -254,7 +254,7 @@ export function validEvent(e: unknown): e is TelemetryEvent {
 export function validateBatch(input: unknown): Result {
   if (!isObj(input) || input.v !== TELEMETRY_VERSION) return { ok: false, error: 'version' };
   if (typeof input.installId !== 'string' || !UUID.test(input.installId)) return { ok: false, error: 'installId' };
-  if (!str(input.appVersion, 32)) return { ok: false, error: 'appVersion' };
+  if (!str(input.appVersion, LIMITS.version)) return { ok: false, error: 'appVersion' };
   const { events } = input;
   if (!Array.isArray(events) || events.length === 0 || events.length > LIMITS.events) {
     return { ok: false, error: 'events' };
@@ -372,7 +372,7 @@ export function crashReportsToBatch(input: unknown, now: number): TelemetryBatch
     if (!r || r.type !== 'crash' || typeof r.body !== 'object' || !r.body) continue;
     const b = r.body;
     const crumbs = typeof b.crash_report_api === 'object' && b.crash_report_api ? b.crash_report_api as Record<string, unknown> : {};
-    appVersion = clip(crumbs[CRASH_KEYS.version], 32) || appVersion;
+    appVersion = clip(crumbs[CRASH_KEYS.version], LIMITS.version) || appVersion;
     const reason = clip(b.reason, 20) || 'unknown';
     const lines = [
       `${reason}${b.page_visibility ? ` (${clip(b.page_visibility, 20)})` : ''}${b.is_top_level === false ? ' in a frame' : ''}`,

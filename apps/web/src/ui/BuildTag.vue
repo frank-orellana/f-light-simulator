@@ -1,9 +1,10 @@
 <script setup lang="ts">
 // A tiny tag at the top of the screen naming where the game runs and which build, such as
 // web-dev, quest-browser-preview or web-snapshot (a preview with developer features), so a tester knows what they are looking at.
-// Not on release builds. A built app or preview says its commit under it (* with changes not
-// committed): a phone shows no tooltip, and unlike the dev server it stays as it was built.
+// Not on release builds. Under it the build number (* with changes not committed), the higher
+// the newer, to compare the web with an app: a phone shows no tooltip. The dev server's is as of the page's load.
 import { systemFromUserAgent } from '@f-light/core/controllers/system';
+import { buildLabel } from '@f-light/core/version';
 import { SNAPSHOT } from '../platform/devFeatures';
 
 // The Capacitor apps' native bridge puts this on the page; a browser has none.
@@ -15,8 +16,7 @@ const mode = import.meta.env.MODE;
 const stage = import.meta.env.DEV ? 'dev' : mode === 'production' ? '' : mode === 'android' ? import.meta.env.ANDROID_BUILD : SNAPSHOT ? 'snapshot' : mode;
 const tag = stage && `${where}-${stage}`;
 const version = __APP_VERSION__;
-const [, commit, dirty] = /\+(\w+)(\.dirty)?/.exec(version) ?? [];
-const build = commit && !import.meta.env.DEV && mode !== 'bench' ? commit + (dirty ? '*' : '') : '';
+const build = mode === 'bench' ? '' : buildLabel(version);
 </script>
 
 <template>

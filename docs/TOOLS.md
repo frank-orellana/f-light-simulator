@@ -97,9 +97,13 @@ browser instead (tag `...-dev`).
 Which build is it?
 
 - **While building:** the first and last lines name the app, its version and where its maps come from.
-- **In the game:** the tag at the top, with the commit under it (`fb7d42bf`; `fb7d42bf*` had changes not committed).
-  Previews show it too; the dev server does not, as it follows the files.
-- **On the phone:** the app's name under its icon, and Android's App info, such as `0.2.0-test+fb7d42bf`.
+- **Build number:** how many commits `main` has up to that one, the same for the web and every app: the higher is the newer.
+  Commits not pushed yet can share a number with another copy's; the whole version (`0.2.0+2036.752fa451`: the tag's tooltip, reports,
+  the build's output) has the commit too. A copy without the full history has no number.
+- **In the game:** the tag at the top, with the build number under it (`2036`; `2036*` had changes not committed). Previews
+  show it too; the dev server's is as of the page's last load.
+- **On the phone:** the app's name under its icon, and Android's App info, such as `0.2.0-test+2036`; it is Android's version code too, so an older build does not install over
+  a newer one (`adb install -r -d` does).
 
 The dev app is a snapshot: it does not follow the code, but what it asks for comes from the servers as they are now. It needs
 the dev server and Geodata of the dashboard running, and the phone on the same Wi-Fi; no cable, no pairing. Without them it has the

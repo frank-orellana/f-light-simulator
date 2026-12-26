@@ -57,7 +57,7 @@ test('the newest captures of the profiler are kept, with what they are of', () =
 
 test('a version says its commit, and whether there were changes', () => {
   assert.equal(describeVersion('0.2.0').sha, '?');
-  const { sha, dirty } = describeVersion('0.2.0+0000000.dirty.a1b2c3');
+  const { sha, dirty } = describeVersion('0.2.0+2036.0000000.dirty.a1b2c3');
   assert.deepEqual([sha, dirty], ['0000000', true]);
 });
 

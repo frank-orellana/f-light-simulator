@@ -54,7 +54,7 @@ export function parseOutbox(value: unknown): HeldBatch[] {
   if (!Array.isArray(value)) return [];
   const batches: HeldBatch[] = [];
   for (const b of value) {
-    if (!b || typeof b.appVersion !== 'string' || !b.appVersion || b.appVersion.length > 32 || !Array.isArray(b.events)) continue;
+    if (!b || typeof b.appVersion !== 'string' || !b.appVersion || b.appVersion.length > LIMITS.version || !Array.isArray(b.events)) continue;
     // Never let stored fields override the current install ID or wire version.
     batches.push({
       appVersion: b.appVersion, events: b.events.filter(validEvent),

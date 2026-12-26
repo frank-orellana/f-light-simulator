@@ -16,7 +16,8 @@ android {
     defaultConfig {
         applicationId "com.flightsimulator.flight"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 1
+        // The build number: Android then refuses an older one over a newer (adb install -d allows it).
+        versionCode((project.findProperty('flightBuild') ?: '1') as Integer)
         versionName new groovy.json.JsonSlurper().parse(file("../../package.json")).version
         manifestPlaceholders = [appLabel: '@string/app_name']
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
@@ -29,8 +30,8 @@ android {
     buildTypes {
         debug {
             applicationIdSuffix channel ? '.' + channel : '.debug'
-            // App info on the phone says which build it is: 0.2.0-test+fb7d42bf
-            versionNameSuffix((channel ? '-' + channel : '') + '+' + (project.findProperty('flightBuild') ?: 'unknown'))
+            // App info on the phone says which build it is: 0.2.0-test+2036
+            versionNameSuffix((channel ? '-' + channel : '') + '+' + (project.findProperty('flightBuild') ?: 'unknown') + (project.hasProperty('flightDirty') ? '.dirty' : ''))
             manifestPlaceholders = [appLabel: channel ? 'f-light ' + channel : '@string/app_name', plainHttp: channel == 'dev']
         }
         release {

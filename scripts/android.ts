@@ -14,6 +14,7 @@ import { networkInterfaces } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { DEV_FEATURES } from '../apps/web/devFeatures.ts';
 import { currentVersion } from '../apps/web/version.ts';
+import { readVersion } from '../packages/core/src/version.ts';
 import type { PlaceManifest } from '../apps/tools/geodata/src/place/manifest.ts';
 
 const root = resolve(import.meta.dirname, '..');
@@ -46,7 +47,7 @@ Object.assign(env, {
 });
 const run = (command: string) => execFileSync(command, { cwd: root, env, stdio: 'inherit', shell: true });
 
-const app = `f-light ${channel || 'simulator'}`, version = currentVersion();
+const app = `f-light ${channel || 'simulator'}`, version = currentVersion(), { build, dirty } = readVersion(version);
 console.log(`Building ${app}, ${version}\n  maps: ${test ? `${TEST_STORE}, and Boston packed` : env.F_LIGHT_ANDROID_STORE || 'only what is packed'}`);
 
 const tiles = new Map<string, Buffer>();
@@ -89,7 +90,7 @@ if (!env.JAVA_HOME && existsSync(cache)) {
   const jdk = readdirSync(cache).find(name => name.startsWith('jdk-21') && existsSync(join(cache, name, 'bin/java.exe')));
   if (jdk) env.JAVA_HOME = join(cache, jdk);
 }
-const task = ['assembleDebug', `-PflightBuild=${version.split('+')[1] ?? version}`, ...(channel ? [`-PflightChannel=${channel}`] : [])];
+const task = ['assembleDebug', ...(build ? [`-PflightBuild=${build}`] : []), ...(dirty ? ['-PflightDirty'] : []), ...(channel ? [`-PflightChannel=${channel}`] : [])];
 if (process.platform === 'win32') {
   if (env.LOCALAPPDATA && !env.ANDROID_SDK_ROOT) env.ANDROID_HOME ??= join(env.LOCALAPPDATA, 'Android/Sdk');
   execFileSync('cmd.exe', ['/d', '/c', '.\\gradlew.bat', ...task], { cwd, env, stdio: 'inherit' });

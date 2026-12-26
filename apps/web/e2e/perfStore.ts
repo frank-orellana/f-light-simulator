@@ -12,6 +12,7 @@ import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSyn
 import { homedir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readVersion } from '../../../packages/core/src/version.ts';
 
 const repo = fileURLToPath(new URL('../../..', import.meta.url));
 /** Runs kept of each device, browser, screen and preset; and files altogether, as devices get new names. */
@@ -174,7 +175,7 @@ export function describeVersion(version = ''): Described {
   return known;
 }
 function lookUp(version: string): Described {
-  const [, sha, dirty] = /\+([0-9a-f]{7,40})(\.dirty\.\w+)?$/.exec(version) ?? [];
+  const { commit: sha, dirty } = readVersion(version);
   if (!sha) return { sha: '?', dirty: false, age: 'unknown commit', subject: '' };
   let age: string, subject = '';
   try {
@@ -184,5 +185,5 @@ function lookUp(version: string): Described {
   } catch {
     age = 'not known here: git fetch';
   }
-  return { sha, dirty: !!dirty, age, subject };
+  return { sha, dirty, age, subject };
 }
