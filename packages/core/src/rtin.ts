@@ -61,20 +61,23 @@ export class Rtin {
   errors(heights: ArrayLike<number>, enough = Infinity, weights?: ArrayLike<number>): Float32Array {
     const { size, sides } = this;
     const errors = new Float32Array(size * size);
+    let most = 1;
+    if (weights) for (let i = 0; i < weights.length; i++) if (weights[i] > most) most = weights[i];
     for (let i = sides.length / 4 - 1; i >= 0; i--) {
       const k = i * 4;
       const ax = sides[k], ay = sides[k + 1], bx = sides[k + 2], by = sides[k + 3];
       const mx = (ax + bx) >> 1, my = (ay + by) >> 1;
       const cx = mx + my - ay, cy = my + ax - mx;
       const middle = my * size + mx;
-      const off = Math.abs(heights[middle] - (heights[ay * size + ax] + heights[by * size + bx]) / 2) * (weights ? weights[middle] : 1);
+      const apart = Math.abs(heights[middle] - (heights[ay * size + ax] + heights[by * size + bx]) / 2), off = weights ? apart * weights[middle] : apart;
       let halves = 0;
       if (i < this.parents) { // its children's split points, worst of their own subtrees
         halves = Math.max(errors[((ay + cy) >> 1) * size + ((ax + cx) >> 1)], errors[((by + cy) >> 1) * size + ((bx + cx) >> 1)]);
       }
       const e = Math.max(errors[middle], halves, off);
-      // No sample is farther from it than from its halves and those, at their shared corner, from it.
-      errors[middle] = e > enough ? e : enough < Infinity && halves + off <= enough ? Math.max(e, halves + off)
+      // No sample is farther from it than from its halves and those, at their shared corner, from it: by as
+      // much as the one that counts most would, for any of them may be there.
+      errors[middle] = e > enough ? e : enough < Infinity && halves + apart * most <= enough ? Math.max(e, halves + apart * most)
         : Math.max(e, stray(heights, size, ax, ay, bx, by, cx, cy, enough, weights));
     }
     return errors;
