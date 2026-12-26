@@ -13,10 +13,7 @@
   "parts": [
     { "id": "wall", "shape": "box", "at": [0, 1, 0], "size": [2.4, 2, 3], "material": "timber", "solid": true },
     { "id": "gables", "shape": "group", "parts": [
-      { "id": "gable", "shape": "plate", "at": [0, 2, 1.45], "outline": [[-1.2, 0], [1.2, 0], [0, 0.7]], "thickness": 0.1, "material": "timber", "mirror": "z" },
-      { "id": "gableStep1", "shape": "box", "at": [0, 2.1061, 1.45], "size": [1.8545, 0.2121, 0.1], "material": "timber", "mirror": "z", "solid": true, "seen": "never", "detail": "high" },
-      { "id": "gableStep2", "shape": "box", "at": [0, 2.3182, 1.45], "size": [1.1273, 0.2121, 0.1], "material": "timber", "mirror": "z", "solid": true, "seen": "never", "detail": "high" },
-      { "id": "gableStep3", "shape": "box", "at": [0, 2.5303, 1.45], "size": [0.4, 0.2121, 0.1], "material": "timber", "mirror": "z", "solid": true, "seen": "never", "detail": "high" }
+      { "id": "gable", "shape": "plate", "at": [0, 2, 1.45], "outline": [[-1.2, 0], [1.2, 0], [0, 0.7]], "thickness": 0.1, "material": "timber", "mirror": "z", "solid": true }
     ] },
     { "id": "roof", "shape": "box", "at": [0.6864, 2.3346, 0], "roll": 0.5281, "size": [1.5892, 0.07, 3.3], "material": "slate", "mirror": "x", "solid": true },
     { "id": "door", "shape": "box", "at": [0, 0.95, 1.53], "size": [0.9, 1.8, 0.06], "material": "darkWood" },

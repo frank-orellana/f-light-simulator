@@ -15,10 +15,7 @@
     { "id": "front", "shape": "box", "at": [3.2, 2.2, 6.9], "size": [2.4, 4.4, 0.2], "material": "barnRed", "mirror": "xz", "solid": true },
     { "id": "lintel", "shape": "box", "at": [0, 4.2, 6.9], "size": [4, 0.5, 0.2], "material": "barnRed", "mirror": "z", "solid": true },
     { "id": "gables", "shape": "group", "parts": [
-      { "id": "gable", "shape": "plate", "at": [0, 4.4, 6.9], "outline": [[-4.5, 0], [4.5, 0], [0, 3.2]], "thickness": 0.2, "material": "barnRed", "mirror": "z" },
-      { "id": "gableStep1", "shape": "box", "at": [0, 4.8848, 6.9], "size": [6.9545, 0.9697, 0.2], "material": "barnRed", "mirror": "z", "solid": true, "seen": "never", "detail": "high" },
-      { "id": "gableStep2", "shape": "box", "at": [0, 5.8545, 6.9], "size": [4.2273, 0.9697, 0.2], "material": "barnRed", "mirror": "z", "solid": true, "seen": "never", "detail": "high" },
-      { "id": "gableStep3", "shape": "box", "at": [0, 6.8242, 6.9], "size": [1.5, 0.9697, 0.2], "material": "barnRed", "mirror": "z", "solid": true, "seen": "never", "detail": "high" }
+      { "id": "gable", "shape": "plate", "at": [0, 4.4, 6.9], "outline": [[-4.5, 0], [4.5, 0], [0, 3.2]], "thickness": 0.2, "material": "barnRed", "mirror": "z", "solid": true }
     ] },
     { "id": "roof", "shape": "box", "at": [2.4537, 5.9251, 0], "roll": 0.6181, "size": [6.0218, 0.14, 14.8], "material": "slate", "mirror": "x", "solid": true },
     { "id": "trim", "shape": "box", "at": [2.05, 2, 7.02], "size": [0.14, 4, 0.06], "material": "white", "mirror": "xz" },
