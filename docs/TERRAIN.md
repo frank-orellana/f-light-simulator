@@ -10,7 +10,8 @@ How the ground's shape is made, loaded and drawn, and the plan for flying anywhe
   geodata `src/place/terrainCredit.ts`). In the US the data is USGS 3DEP (about 3–10 m);
   elsewhere SRTM and others (about 30–90 m). Where a country's own ground is better, `elevation()` takes
   that from zoom 12 on, for maps and world tiles alike: Switzerland's 2 m grid (`src/place/swissGround.ts`,
-  4 m kept). Another country is one more such file.
+  4 m kept), and the United States' 10 m of today (`src/place/usgsGround.ts`: the USGS's files of a degree, read a piece
+  at a time). Another country is one more such file.
 - **Importer.** `pnpm build-place <ICAO>` in the geodata app (`src/place/terrain.ts`) runs on our
   machines only. Tiles are cached in its `data/cache/build`. Players get our file and never contact AWS.
 - **Places that matter (POIs).** `FieldMap.pois` has a position and a radius for each. The
@@ -31,6 +32,10 @@ How the ground's shape is made, loaded and drawn, and the plan for flying anywhe
   as the tolerance allows. Each triangle's error is the worst of all the samples under it,
   so the tolerance is a true bound. The simplified surface is then written back into the
   grid (`flattenToMesh`), so the physics flies over exactly what is drawn.
+- **Water.** Level samples (lakes, rivers, the sea) may stray 0.3 m at most, whatever the chunk's tolerance
+  (`src/place/levelWater.ts`); the streamed tiles the same, and those coarser than z12 take the water's height
+  from finer ones, as theirs has the banks averaged in. It costs up to a sixth more triangles in most tiles with
+  water, two thirds in Boston's coarsest.
 - **Format.** `core/terrain.ts` holds the chunk sizes and Int16 heights at a 1 cm step.
   Marshfield is 1.7 MB (0.7 MB gzipped) and 104k triangles.
 - **Loading.** The app fetches the file before flying (`loadTerrain`), and `withTerrain`
@@ -72,7 +77,7 @@ the aircraft approaches, and some POIs ship with the app.
    `pnpm --filter geodata world-global <zooms> [--out=dir]` bakes global coarse levels (`z3`
    bundled is 64 tiles, ~1.2 MB total with NASA Blue Marble; `z6` for server/CDN is 4,096 tiles
    with EOX Sentinel-2 cloudless). On cache miss, geodata's
-   `/places/tiles/{terrain,imagery,trees,buildings,aeroways,streets,city}/` endpoint (`place/onDemandTiles.ts`)
+   `/places/tiles/{terrain,imagery,trees,buildings,aeroways,streets,water,piers,city}/` endpoint (`place/onDemandTiles.ts`)
    also bakes `z9–z13` terrain (AWS Terrarium), `z9–z13` imagery (MassGIS in MA, US NAIP across the
    US, EOX Sentinel-2 cloudless globally), `z14` trees (ESA WorldCover 10 m, conifers by Copernicus forest type 100 m, `FLWT` v1), `z14`
    buildings (OpenFreeMap MVT with real `render_height`, `FLWB` v2), and `z14` airport aeroways

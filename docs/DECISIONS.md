@@ -214,6 +214,14 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
   bridges takes that of the ground round it. A bridge or pier with no model of ours keeps its photo: better flat
   than gone. OpenStreetMap says where water and bridges are; it changes pictures only, and stays out of the terrain
   and the city models. Changing the rules: raise `WORLD_PHOTO_VERSION` (core `worldTiles.ts`), and old tiles are made again.
+- **Water is level, by the ground's own heights** (2026-12-25). A mesh of the ground may stray metres from it where it is
+  coarse; water in it, no more than 0.3 m (geodata `place/levelWater.ts`, for maps and streamed tiles alike).
+  Elevation data has water dead level, so the heights themselves say where it is: not OpenStreetMap, which stays out
+  of the terrain. The United States' ground is the USGS's own of today (`place/usgsGround.ts`), as Switzerland's is
+  swisstopo's: the old world tiles had wharf houses for ground in Boston's harbour.
+- **Piers are boxes** (2026-12-25). OpenStreetMap's piers and docks come in tiles of their own (core `worldPiers.ts`, geodata
+  `place/pierTiles.ts`), for any place. The file says where a deck is; the game, how high, from the water that it draws there.
+  What is drawn is what is flown into and landed on. Their photo stays: it is all there is past the distance they are drawn at.
 - **A place's sharp ground is world tiles, not stitched rings** (2026-12-18; replaces "Two-tier
   ground imagery" in todo/geodata.md). Each area of a place (a polygon, circle or painted tiles,
   with a zoom level) is either *Bundled*: the builder bakes the z/x/y photo tiles touching it, at

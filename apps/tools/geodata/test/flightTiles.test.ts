@@ -24,7 +24,7 @@ test('A release carries every tile the game draws, wherever on the map one flies
         drawn.add(`imagery/${tileName(tile)}.jpg`);
         if (tile.z <= 15) drawn.add(`terrain/${tileName(tile)}.bin`);
       }
-      for (const [kind, reach] of [['buildings', 3500], ['aeroways', 3500], ['trees', 5000], ['streets', 1500]] as const) {
+      for (const [kind, reach] of [['buildings', 3500], ['aeroways', 3500], ['trees', 5000], ['streets', 1500], ['piers', 3500]] as const) {
         for (const tile of worldTreeTilesAround(origin, x, z, reach, 14)) drawn.add(`${kind}/${tileName(tile)}.bin`);
       }
       for (const tile of worldTreeTilesAround(origin, x, z, 16_000, 12)) drawn.add(`water/${tileName(tile)}.bin`); // worldWater.ts: its far picture

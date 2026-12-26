@@ -2,7 +2,7 @@
 // OpenStreetMap, under which licence, and that anyone may reuse those files (ODbL 1.0, 4.2 to 4.6).
 export const LICENCE_KEY = 'tiles/LICENCE.txt';
 /** The kinds of tile made with OpenStreetMap data. */
-export const OSM_KINDS = ['buildings', 'aeroways', 'streets', 'water', 'trees'];
+export const OSM_KINDS = ['buildings', 'aeroways', 'streets', 'water', 'piers', 'trees'];
 
 /** The lines a place's ATTRIBUTION.txt adds: which of its files are made with OpenStreetMap, and what may be done with them. */
 export const placeOsmLicence = (files: readonly string[]) => `
@@ -31,6 +31,7 @@ This applies to these folders of every numbered set here:
   aeroways/   taxiways, aprons, helipads and gates of airports
   streets/    lines and classes of streets
   water/      where lakes, rivers and the sea are
+  piers/      piers and docks, as boxes
   trees/      places of trees, from land cover (ESA WorldCover and others), without those that would
               stand on OpenStreetMap's buildings and roads
 
@@ -49,6 +50,7 @@ OpenStreetMap data. These are not under this licence. Adapted from:
             Chief Technology Officer, 2025, CC BY 4.0; over Zurich, SWISSIMAGE, Source: Federal Office of
             Topography swisstopo (https://www.swisstopo.admin.ch/en/conditions-geodata)
   terrain/  Terrain Tiles by Mapzen, https://github.com/tilezen/joerd/blob/master/docs/attribution.md ;
+            over the United States, USGS 3D Elevation Program (public domain);
             over Switzerland, swissALTI3D, Source: Federal Office of Topography swisstopo
   city/     Boston: the city's 3D model of its buildings (Boston Planning Department) and its property
             records (https://data.boston.gov), Public Domain Dedication and License (PDDL) 1.0:

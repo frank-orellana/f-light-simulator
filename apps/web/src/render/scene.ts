@@ -39,6 +39,7 @@ import { createBuildQueue } from './buildQueue';
 import { createWorldTerrain } from './worldTerrain';
 import { createWorldTrees } from './worldTrees';
 import { createWorldBuildings } from './worldBuildings';
+import { createWorldPiers } from './worldPiers';
 import { createWorldAeroways } from './worldAeroways';
 import { createAirfieldAids, type AirfieldAids } from './airfieldAids';
 import { createPreviewMarkers } from './previewMarkers';
@@ -282,6 +283,7 @@ export function startRenderer(
   const world = createWorldTerrain(scene, builds, (covered) => field?.showFallbackGround(!covered));
   const worldTrees = createWorldTrees(scene, builds);
   const worldBuildings = createWorldBuildings(scene, builds);
+  const worldPiers = createWorldPiers(scene, builds);
   const worldAeroways = createWorldAeroways(scene, builds);
   // The place preview's markers (developers only): left out of the game's own build.
   const previewMarkers = import.meta.env.DEV ? createPreviewMarkers(scene) : undefined;
@@ -333,6 +335,7 @@ export function startRenderer(
     sharpen();
     worldTrees.setMap(map, scenery, season);
     worldBuildings.setMap(map, scenery);
+    worldPiers.setMap(map, scenery);
     worldAeroways.setMap(map, scenery);
     previewMarkers?.setMap(map);
     field = buildField(scene, map, paint, scenery, season, world.water, world.baseTexture, (box) => worldTrees.setSkip(box));
@@ -555,6 +558,7 @@ export function startRenderer(
     worldTrees.setEnabled(debugLayers.trees && debugLayers.worldTerrain);
     field?.showBuildings(debugLayers.buildings);
     worldBuildings.setEnabled(debugLayers.buildings && debugLayers.worldTerrain);
+    worldPiers.setEnabled(debugLayers.buildings && debugLayers.worldTerrain);
     field?.showRunways(debugLayers.runways);
     airfieldAids?.setVisible(debugLayers.runways);
     worldAeroways.setEnabled(debugLayers.runways && debugLayers.worldTerrain);
@@ -747,6 +751,7 @@ export function startRenderer(
       world.update(dt, eye.x, eye.z, eye.y);
       worldTrees.update(dt, eye.x, eye.z);
       worldBuildings.update(dt, eye.x, eye.z);
+      worldPiers.update(dt, eye.x, eye.z);
       worldAeroways.update(dt, eye.x, eye.z);
       airfieldAids?.update(eye, dt);
       previewMarkers?.update(eye);
@@ -807,6 +812,7 @@ export function startRenderer(
       world.update(dt, eye.x, eye.z, eye.y);
       worldTrees.update(dt, eye.x, eye.z);
       worldBuildings.update(dt, eye.x, eye.z);
+      worldPiers.update(dt, eye.x, eye.z);
       worldAeroways.update(dt, eye.x, eye.z);
       airfieldAids?.update(eye, dt);
       previewMarkers?.update(eye);
@@ -999,6 +1005,7 @@ export function startRenderer(
       airfieldAids?.dispose();
       worldTrees.dispose();
       worldBuildings.dispose();
+      worldPiers.dispose();
       worldAeroways.dispose();
       world.dispose();
       goggles.dispose();
