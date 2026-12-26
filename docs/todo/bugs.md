@@ -12,6 +12,8 @@ Known issues, to deal with later:
 - [ ] Security check, 2026-12-20 (Duet): decide how `POST /v1/account/install` should handle
       shared devices. The same telemetry install ID can belong to several accounts. Check what a
       link exposes and whether linking needs proof of possession before changing that behaviour.
+- [ ] Android app on Android 11 (kPad, 2026-12-26): the picture beside "Free flight" is missing in the menu;
+      not looked into.
 - [ ] Dev server, dev only:
       - [ ] Right after Vite re-optimises the Babylon dependencies, the first load can fail a
         shader (served HTML). A reload fixes it. Restart `pnpm dev` after a new Babylon import.
