@@ -1,5 +1,5 @@
 // D1 implementations of the stores. This folder and src/index.ts are the only code that knows
-// Cloudflare; moving to Node means writing a Postgres or SQLite twin of this folder.
+// Cloudflare; on Node, node/sqliteD1.ts and node/folderFiles.ts stand in for it.
 import type { Stores } from '../stores/index.ts';
 import { filePlaceStore, type Files } from '../stores/places.ts';
 import { d1AuthStore } from './authStore.ts';

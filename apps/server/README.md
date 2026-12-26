@@ -18,8 +18,9 @@ whole batch: the rest are stored, and the skipped ones counted per type in `skip
 - `src/http.ts`: shared by routes: `apiError`, `rateLimit`, `readJson`.
 - `src/stores/`: storage interfaces, gathered in `Stores`, plus in-memory versions for tests.
 - `src/d1/`: the D1 versions of the stores. With `src/index.ts`, the only code that knows
-  Cloudflare; moving to Node means a Postgres or SQLite twin of this folder.
+  Cloudflare. On Node, `node/sqliteD1.ts` puts Node's SQLite behind the same stores.
 - `src/index.ts`: the Workers entry point (bindings, daily cleanup cron).
+- `node/`: the entry point for plain Node, with a SQLite file (below).
 - `migrations/`: plain SQL, applied with wrangler.
 
 ### Adding an endpoint
@@ -61,11 +62,22 @@ word in the name or city, larger airports first; codes that start so. `503 no_pl
 
 - Two files (`src/stores/places.ts`): an index with a line per place, held in memory and searched there, and the details, of which only the
   bytes of one place are read. `current.json` names those that count; the API looks for new ones every 5 minutes.
-- They are in a bucket of their own (`PLACES`; `src/d1/r2Files.ts`), as only the API may read them. Another home needs another `Files`.
+- They are in a bucket of their own (`PLACES`; `src/d1/r2Files.ts`), as only the API may read them. The Node server reads
+  them from a folder (`node/folderFiles.ts`); another home needs another `Files`.
 - Geodata makes the list (`src/airportList.ts` there). `pnpm places:load` puts it in when it changed; `pnpm dev` does so
   before it starts the API, with Geodata running. `--env staging` or `production` loads a deployed one: first
   `wrangler r2 bucket create f-light-places-staging`, and again whenever the airports change.
 - 60 requests a minute per IP (`SEARCH_RATE_LIMITER`); browsers keep an answer for a day.
+
+## On a server of our own
+The same API as a plain Node program with a SQLite file, to test with a real web server (Frank, 2026-12-26: for tests; where players' API
+will run is not decided). `pnpm --filter @f-light/server node:build` makes `dist-node/`: one file and the migrations, for a machine with
+Node 24 and nothing else. `node server.mjs` applies the migrations it lacks and listens on 127.0.0.1 only, so a tunnel or proxy
+goes in front (it must set `cf-connecting-ip`, by which requests are limited).
+
+- `PORT` (8787), `DATA_DIR` (`./data`: `f-light.sqlite`, `places/`), `ALLOWED_ORIGINS` (comma-separated), `ADMIN_TOKEN`.
+- To start over: stop it, delete `f-light.sqlite*`, start it. The places: `pnpm places:load --folder DIR`, and copy the folder there.
+- No sign-in yet (`/v1/auth` says it is not configured). About 145 MB of memory with the world's airports in it.
 
 ## Accounts and profile sync
 Powered by `better-auth/minimal` behind the portable `AuthStore` (`src/stores/auth.ts`,

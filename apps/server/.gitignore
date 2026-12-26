@@ -1,3 +1,4 @@
 .wrangler
 dist
 data
+dist-node

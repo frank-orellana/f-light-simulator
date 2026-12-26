@@ -1,6 +1,7 @@
 // Cloudflare Workers entry point: with src/d1/, the only code that knows the platform.
 import { createApp } from './app.ts';
 import type { AuthConfig } from './auth.ts';
+import { cleanUp } from './cleanUp.ts';
 import { d1Stores, r2Files, type D1Like, type R2Like } from './d1/index.ts';
 import { emailSender, type MailConfig } from './email.ts';
 import { isLocalHost } from './http.ts';
@@ -39,9 +40,6 @@ interface Env extends MailConfig {
 
 /** Local-dev-only fallback secret so `pnpm dev` runs auth without needing .dev.vars first. */
 const DEV_AUTH_SECRET = 'f-light-local-dev-auth-secret-do-not-use-in-prod';
-
-/** Raw events are kept this long; aggregate before then if needed. */
-const RETENTION_MS = 180 * 24 * 60 * 60 * 1000;
 
 function authConfigFor(env: Env, allowedOrigins: string[], dev: boolean): AuthConfig | undefined {
   const secret = env.AUTH_SECRET || (dev ? DEV_AUTH_SECRET : undefined);
@@ -103,14 +101,6 @@ function buildApp(env: Env, dev: boolean): App {
 
 export default {
   fetch: (request: Request, env: Env) => appFor(env, devMode(env, request)).fetch(request),
-  // Daily cron (see wrangler.jsonc): purge due deletions, prune expired auth rows, and drop old events.
-  async scheduled(_event: unknown, env: Env) {
-    const stores = d1Stores(env.DB);
-    const now = Date.now();
-    await Promise.all([
-      stores.auth.purgeDue(now),
-      stores.auth.pruneExpired(now),
-      stores.events.deleteOlderThan(now - RETENTION_MS),
-    ]);
-  },
+  // Daily cron (see wrangler.jsonc).
+  async scheduled(_event: unknown, env: Env) { await cleanUp(d1Stores(env.DB), Date.now()); },
 };

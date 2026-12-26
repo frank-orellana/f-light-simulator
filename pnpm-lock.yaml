@@ -64,6 +64,9 @@ importers:
       '@f-light/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@hono/node-server':
+        specifier: ^2.2.0
+        version: 2.2.0(hono@5.0.5)
       better-auth:
         specifier: ^1.7.32
         version: 1.7.32(vue@3.5.48(typescript@6.0.3))
@@ -74,6 +77,9 @@ importers:
       '@types/node':
         specifier: ^24.19.5
         version: 24.19.5
+      esbuild:
+        specifier: 0.28.2
+        version: 0.28.2
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
@@ -740,6 +746,12 @@ packages:
 
   '@fontsource/barlow@5.3.1':
     resolution: {integrity: sha512-DCT5hgbBgsoRyDKOyUfEppybRNfS8VNpyUSt6VhHmkqR1ZcFu4Iq+XJmXY+tnBnnRSDuACs0makE/TT04WMoaA==}
+
+  '@hono/node-server@2.2.0':
+    resolution: {integrity: sha512-eRiJ2DMgLE5RPSUmU/MApJpXf5TqK3RnGdqXldPExzX/90FdXN4o92r4TDSXowMSEJ6HSNJB6XfBiuiGsqdP4g==}
+    engines: {node: '>=22.12.0'}
+    peerDependencies:
+      hono: ^4 || ^5.0.0-0
 
   '@humanfs/core@0.19.2':
     resolution: {integrity: sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA==}
@@ -3588,6 +3600,10 @@ snapshots:
   '@fontsource/barlow-condensed@5.3.1': {}
 
   '@fontsource/barlow@5.3.1': {}
+
+  '@hono/node-server@2.2.0(hono@5.0.5)':
+    dependencies:
+      hono: 5.0.5
 
   '@humanfs/core@0.19.2':
     dependencies:
