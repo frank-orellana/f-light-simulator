@@ -2,7 +2,7 @@
 // where a deck is well above what is under it, and the arches that a plan names. For scanBuildings.ts.
 import { fillHoles, roofSolid } from './scannedRoofs.ts';
 import type { ScanGrid } from './lidar.ts';
-import type { Arches } from './scanned.ts';
+import type { Arches, Suspended, Tower } from './scanned.ts';
 import type { Solid } from './solid.ts';
 
 /** A deck's own depth, m. */
@@ -13,6 +13,8 @@ const LEAST = 80;
 const PIER = { apart: 40, thick: 1.8, part: 0.75, over: 4 };
 /** Piers go on under the ground or the water by this, m. */
 const DEEP = 3;
+/** How far under a deck what carries it ends, m: too little to see. */
+const UNDER = 0.05;
 /** The side of the blocks that a long bridge is cut into, m: a tile holds what is near its middle. */
 const BLOCK = 300;
 
@@ -20,7 +22,7 @@ type XY = [number, number];
 type P = [number, number, number];
 type Triangulate = (rings: XY[][]) => [XY, XY, XY][];
 /** A part of a bridge: its middle, m from the area's corner, and its shape round there, heights as the scan's. */
-export interface DeckPart { x: number; z: number; solid: Solid }
+export interface DeckPart { x: number; z: number; solid: Solid; wall?: [number, number, number] }
 
 /** Adds a flat face that looks along `out`. */
 function face(s: Solid, corners: P[], out: P) {
@@ -37,6 +39,107 @@ function block(s: Solid, x: number, z: number, turn: number, along: number, acro
     face(s, [at(k * along, -across, low), at(k * along, across, low), at(k * along, across, high), at(k * along, -across, high)], [k * c, 0, k * d]);
     face(s, [at(-along, k * across, low), at(along, k * across, low), at(along, k * across, high), at(-along, k * across, high)], [-k * d, 0, k * c]);
   }
+}
+
+/** A bar from a to b without ends: `round` are its corners round that line. */
+function bar(s: Solid, a: P, b: P, round: P[]) {
+  const by = (p: P, o: P): P => [p[0] + o[0], p[1] + o[1], p[2] + o[2]];
+  round.forEach((o, i) => { const q = round[(i + 1) % round.length]; face(s, [by(a, o), by(b, o), by(b, q), by(a, q)], [o[0] + q[0], o[1] + q[1], o[2] + q[2]]); });
+}
+
+/** Half a main cable's thickness, a hanger's (thicker than it is, to be seen at all), and half a cross beam's height, m. */
+const CABLE = 0.5, HANGER = 0.15, BEAM = 0.9;
+
+/** One of a suspension bridge's towers, round its middle on the sea. (dx, dz): along the bridge; under: just under its girder. */
+function towerSolid({ legs: whole, struts, crosses, base }: Tower, dx: number, dz: number, under: number): Solid {
+  const s: Solid = { points: [], triangles: [] }, turn = Math.atan2(dz, dx);
+  // A step where the girder passes: it hides the legs' own tops from what is under it (pier).
+  const legs = whole.flatMap((l, i): Tower['legs'] => {
+    const n = whole[i + 1];
+    if (!n || !(l[0] < under && n[0] > under)) return [l];
+    const u = (under - l[0]) / (n[0] - l[0]), step = l.map((v, k) => v + (n[k] - v) * u) as Tower['legs'][number];
+    return [l, step, step];
+  });
+  const at = (along: number, across: number, y: number): P => [along * dx - across * dz, y, along * dz + across * dx];
+  const level = (along: number, from: number, to: number, y: number, up: 1 | -1) => face(s, [at(-along, from, y), at(along, from, y), at(along, to, y), at(-along, to, y)], [0, up, 0]);
+  if (base) pier(s, 0, 0, turn, base[1], base[2], -DEEP, base[0]);
+  for (const side of [-1, 1]) legs.forEach(([y, outer, inner, along], i) => {
+    const next = legs[i + 1];
+    if (!next || next[0] === y) { level(along, side * inner, side * outer, y, 1); return; }
+    const [up, wide, near, deep] = next;
+    for (const k of [-1, 1]) face(s, [at(k * along, side * inner, y), at(k * along, side * outer, y), at(k * deep, side * wide, up), at(k * deep, side * near, up)], [k * dx, 0, k * dz]);
+    for (const [a, b, k] of [[outer, wide, side], [inner, near, -side]]) face(s, [at(-along, side * a, y), at(along, side * a, y), at(deep, side * b, up), at(-deep, side * b, up)], [-k * dz, 0, k * dx]);
+  });
+  /** The legs' inner side and depth at a height. */
+  const legAt = (y: number) => {
+    const i = Math.max(0, legs.findLastIndex((l) => l[0] <= y)), a = legs[i], b = legs[i + 1] ?? a, u = b[0] > a[0] ? (y - a[0]) / (b[0] - a[0]) : 0;
+    return { inner: a[2] + (b[2] - a[2]) * u, along: a[3] + (b[3] - a[3]) * u };
+  };
+  for (const [low, high] of struts) {
+    const { inner, along } = legAt((low + high) / 2), a = along * 0.7;
+    for (const k of [-1, 1]) face(s, [at(k * a, -inner, low), at(k * a, inner, low), at(k * a, inner, high), at(k * a, -inner, high)], [k * dx, 0, k * dz]);
+    level(a, -inner, inner, high, 1);
+    level(a, -inner, inner, low, -1);
+  }
+  for (const [low, high] of crosses) {
+    const a = legAt(low), b = legAt(high), deep = (a.along + b.along) * 0.3;
+    for (const k of [-1, 1]) bar(s, at(0, -k * a.inner, low), at(0, k * b.inner, high), [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([p, q]): P => [p * deep * dx, q * BEAM, p * deep * dz]));
+  }
+  return s;
+}
+
+/** A suspension bridge's towers, anchorages, cables, hangers and girder. road: the deck's height at a place, where it is known. */
+export function suspendedParts({ holds, apart, hangers, width, deep, towers, wall }: Suspended, road: (x: number, z: number) => number | undefined): DeckPart[] {
+  /** The girder's top under the road. */
+  const lid = THICK + 2 * UNDER;
+  const parts: DeckPart[] = [], first = holds[0].at, last = holds[holds.length - 1].at, whole = Math.hypot(last[0] - first[0], last[1] - first[1]), dx = (last[0] - first[0]) / whole, dz = (last[1] - first[1]) / whole;
+  /** The road's height there, or where it is next known towards the middle of the bridge. */
+  const roadAt = (x: number, z: number) => {
+    const back = (x - first[0]) * dx + (z - first[1]) * dz > whole / 2 ? -2 : 2, near: number[] = [];
+    for (let s = 0; near.length < 5 && Math.abs(s) < whole / 2; s += back) { const y = road(x + s * dx, z + s * dz); if (y !== undefined) near.push(y); }
+    return near.sort((a, b) => a - b)[near.length >> 1] ?? 0;
+  };
+  for (const { at: [x, z], tower, block: sides } of holds) {
+    if (tower !== undefined) parts.push({ x, z, wall, solid: towerSolid(towers[tower], dx, dz, roadAt(x, z) - deep - UNDER) });
+    if (sides) { const solid: Solid = { points: [], triangles: [] }; pier(solid, 0, 0, Math.atan2(dz, dx), sides[0], sides[1], -DEEP, roadAt(x, z) - deep); parts.push({ x, z, solid }); }
+  }
+  holds.slice(0, -1).forEach(({ at: from, top, dip = 0 }, n) => {
+    const next = holds[n + 1], long = Math.hypot(next.at[0] - from[0], next.at[1] - from[1]), steps = Math.max(1, Math.round(long / hangers)), blocks = Math.ceil(long / BLOCK);
+    const cable = (u: number) => top + (next.top - top) * u - 4 * dip * u * (1 - u), place = (u: number): XY => [from[0] + (next.at[0] - from[0]) * u, from[1] + (next.at[1] - from[1]) * u];
+    for (let k = 0; k < blocks; k++) {
+      const start = Math.round(k * steps / blocks), end = Math.round((k + 1) * steps / blocks), [x, z] = place((start + end) / 2 / steps), solid: Solid = { points: [], triangles: [] };
+      const at = (i: number, across: number, y: number): P => { const [a, b] = place(i / steps); return [a - x - across * dz, y, b - z + across * dx]; };
+      const under = Array.from({ length: end - start + 1 }, (_, i) => roadAt(...place((start + i) / steps)));
+      for (let i = start; i < end; i++) {
+        for (const side of [-1, 1]) {
+          const c = side * apart / 2, r = CABLE * Math.SQRT2, a = side * width / 2, y0 = under[i - start], y1 = under[i - start + 1];
+          bar(solid, at(i, c, cable(i / steps)), at(i + 1, c, cable((i + 1) / steps)), [[-dz * r, 0, dx * r], [0, r, 0], [dz * r, 0, -dx * r], [0, -r, 0]]);
+          if (i && cable(i / steps) - y0 > 2) bar(solid, at(i, c, y0 - THICK), at(i, c, cable(i / steps)), [0, 1, 2].map((q): P => [Math.cos(q * 2.0944) * HANGER, 0, Math.sin(q * 2.0944) * HANGER]));
+          face(solid, [at(i, a, y0 - deep), at(i + 1, a, y1 - deep), at(i + 1, a, y1 - lid), at(i, a, y0 - lid)], [-side * dz, 0, side * dx]);
+        }
+        face(solid, [at(i, -width / 2, under[i - start] - deep), at(i + 1, -width / 2, under[i - start + 1] - deep), at(i + 1, width / 2, under[i - start + 1] - deep), at(i, width / 2, under[i - start] - deep)], [0, -1, 0]);
+        // Its top, under the road and a little wider.
+        face(solid, [at(i, -width / 2, under[i - start] - lid), at(i + 1, -width / 2, under[i - start + 1] - lid), at(i + 1, width / 2, under[i - start + 1] - lid), at(i, width / 2, under[i - start] - lid)], [0, 1, 0]);
+      }
+      // The girder's ends, where the bridge begins and ends.
+      for (const [is, i, k] of [[n === 0 && start === 0, start, -1], [n === holds.length - 2 && end === steps, end, 1]] as const) if (is) {
+        const y = under[i - start];
+        face(solid, [at(i, -width / 2, y - deep), at(i, width / 2, y - deep), at(i, width / 2, y - lid), at(i, -width / 2, y - lid)], [k * dx, 0, k * dz]);
+      }
+      parts.push({ x, z, wall, solid });
+    }
+  });
+  return parts;
+}
+
+/**
+ * A block that carries something, with a top of its own just under it: the game takes a point for inside when the first
+ * face over it looks up (core citySolids.ts), and right over a pier is its deck's underside. top: the underside's height.
+ */
+function pier(s: Solid, x: number, z: number, turn: number, along: number, across: number, low: number, top: number) {
+  const [c, d] = [Math.cos(turn), Math.sin(turn)], high = top - UNDER;
+  block(s, x, z, turn, along, across, low, high);
+  face(s, [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]): P => [x + a * along * c - b * across * d, high, z + a * along * d + b * across * c]), [0, 1, 0]);
 }
 
 /** The arches of one bridge, from their piers' feet to the deck: a part for each span. road: the deck's height at a place, where it is known. */
@@ -60,16 +163,19 @@ export function archParts(a: Arches, road: (x: number, z: number) => number | un
       for (const side of [-1, 1]) face(solid, [at(t0, side, y0), at(t1, side, y1), at(t1, side, deck(t1)), at(t0, side, deck(t0))], [-side * dz, 0, side * dx]);
     }
     // Its pier at the start; the last one's at its end too.
-    for (const t of n === a.spans - 1 ? [-span / 2, span / 2] : [-span / 2]) block(solid, t * dx, t * dz, turn, a.pier / 2, half + 0.4, -DEEP, deck(t));
+    for (const t of n === a.spans - 1 ? [-span / 2, span / 2] : [-span / 2]) pier(solid, t * dx, t * dz, turn, a.pier / 2, half + 0.4, -DEEP, roadAt(s + t) - THICK);
     return { x: a.from[0] + dx * s, z: a.from[1] + dz * s, solid };
   });
 }
 
 /** Every bridge of a grid of decks. west, south: the area's corner, which the plan's arches are not counted from. */
-export function deckParts(grid: ScanGrid, arches: readonly Arches[], { west, south }: { west: number; south: number }, triangulate: Triangulate): DeckPart[] {
+export function deckParts(grid: ScanGrid, { arches = [], suspended = [] }: { arches?: readonly Arches[]; suspended?: readonly Suspended[] }, { west, south }: { west: number; south: number }, triangulate: Triangulate): DeckPart[] {
   const { width: W, height: H, cell, top, sum, hits } = grid, parts: DeckPart[] = [], seen = new Uint8Array(W * H), has = (o: number) => top[o] === top[o];
   const own = arches.map((a) => ({ ...a, from: [a.from[0] - west, a.from[1] - south] as XY, to: [a.to[0] - west, a.to[1] - south] as XY }));
-  const arched = (x: number, z: number) => own.some(({ from, to, width }) => {
+  const hung = suspended.map((b) => ({ ...b, holds: b.holds.map((h) => ({ ...h, at: [h.at[0] - west, h.at[1] - south] as XY })) }));
+  /** What stands on its own arches or towers needs no piers. */
+  const lines = [...own, ...hung.map(({ holds, width }) => ({ from: holds[0].at, to: holds[holds.length - 1].at, width }))];
+  const arched = (x: number, z: number) => lines.some(({ from, to, width }) => {
     const dx = to[0] - from[0], dz = to[1] - from[1], long = Math.hypot(dx, dz), s = ((x - from[0]) * dx + (z - from[1]) * dz) / long;
     return s > -20 && s < long + 20 && Math.abs((x - from[0]) * dz - (z - from[1]) * dx) / long < width;
   });
@@ -129,7 +235,7 @@ export function deckParts(grid: ScanGrid, arches: readonly Arches[], { west, sou
       }
       if (!ground.length) continue;
       const floor = ground.sort((a, b) => a - b)[ground.length >> 2], up = on(x, z) - THICK;
-      if (up - floor > PIER.over) block(of(x, z), x, z, turn, half * PIER.part, PIER.thick / 2, floor - DEEP, up + 0.5);
+      if (up - floor > PIER.over) pier(of(x, z), x, z, turn, half * PIER.part, PIER.thick / 2, floor - DEEP, up);
     }
     for (const s of blocks.values()) {
       const middle = (k: 0 | 2) => { const v = s.points.map((p) => p[k]); return (v.reduce((a, b) => Math.min(a, b)) + v.reduce((a, b) => Math.max(a, b))) / 2; }, x = middle(0), z = middle(2);
@@ -137,7 +243,7 @@ export function deckParts(grid: ScanGrid, arches: readonly Arches[], { west, sou
     }
   }
   const road = (x: number, z: number) => { const y = top[Math.floor(z / cell) * W + Math.floor(x / cell)]; return y === y ? y : undefined; };
-  return [...parts, ...own.flatMap((a) => archParts(a, road))];
+  return [...parts, ...own.flatMap((a) => archParts(a, road)), ...hung.flatMap((b) => suspendedParts(b, road))];
 }
 
 /**

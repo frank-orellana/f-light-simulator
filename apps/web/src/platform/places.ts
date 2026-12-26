@@ -30,6 +30,8 @@ const benchMap = import.meta.env.MODE === 'bench' && new URLSearchParams(locatio
 export const PLACES_BASE_URL: string =
   (typeof base === 'string' ? base.trim() : undefined)
   ?? (import.meta.env.DEV || benchMap ? 'places-dev' : '');
+/** Maps not published yet too: a benchmark names the map it measures. */
+const drafts = SHOW_DRAFTS || benchMap;
 
 const BASIC_AIRPORTS_KEY = 'f-light:basic-airports:v1';
 const basicAirports = new Map<string, BasicAirportSpec>();
@@ -170,18 +172,18 @@ export function loadBundledPlaceIndex(): Promise<ResolvedPlaceEntry[]> {
 /**
  * Loads and merges bundled places with remote/dev places (from PLACES_BASE_URL/index.json).
  * Remote entries override bundled ones when remote.version > bundled.version.
- * Unshippable remote drafts only where this build shows drafts (devFeatures.ts).
+ * Unshippable remote drafts only where this build shows drafts (devFeatures.ts), and in a benchmark of a map.
  */
 export async function loadPlaceCatalog(): Promise<ResolvedPlaceEntry[]> {
   const bundledP = loadBundledPlaceIndex();
   // Places not published yet too, where this build shows them: geodata lists them with ?drafts.
   const remoteP = PLACES_BASE_URL
-    ? fetchPlaceIndex(resolveUrlPath(PLACES_BASE_URL, SHOW_DRAFTS ? 'index.json?drafts' : 'index.json'), 'remote')
+    ? fetchPlaceIndex(resolveUrlPath(PLACES_BASE_URL, drafts ? 'index.json?drafts' : 'index.json'), 'remote')
     : Promise.resolve<ResolvedPlaceEntry[]>([]);
   const [bundled, remote] = await Promise.all([bundledP, remoteP]);
   // Those kept for offline are there without a connection too. Online, the server's newer version wins.
   const kept = PLACES_BASE_URL && !import.meta.env.DEV ? storedPlaces.value.filter((p) => p.kept).map((p) => p.entry) : [];
-  return mergePlaceCatalog(bundled, [...kept, ...remote], { allowUnshippable: SHOW_DRAFTS });
+  return mergePlaceCatalog(bundled, [...kept, ...remote], { allowUnshippable: drafts });
 }
 
 /** Fetches a JSON file; undefined when there is none. */

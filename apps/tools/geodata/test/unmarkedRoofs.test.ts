@@ -77,3 +77,13 @@ test('a small building gets its outline\'s walls and one height; an outline with
   assert.ok(has(top, 20.2, 20.2) && has(top, 29.8, 29.8) && !has(top, 19.2, 25) && !has(top, 65, 65));
   assert.deepEqual([...new Set(of)].sort(), [0, 1]);
 });
+
+test('an unmarked scan: a tower is found however rough its top is and whatever light it lets through; a crane beside it and trees are not', () => {
+  const { s, put, has } = scan();
+  put(20, 20, 50, 50, (x, z) => 150 + 40 * Math.sin(x * 9) * Math.cos(z * 7), true);
+  put(60, 34, 95, 35.5, () => 170);
+  put(60, 60, 90, 90, (x, z) => 40 + 5 * Math.sin(x * 9 + z), true);
+  const found = findRoofs(s);
+  assert.ok(has(found, 35, 35) && has(found, 21, 21) && has(found, 49, 49));
+  assert.ok(!has(found, 80, 34.7) && !has(found, 75, 75));
+});

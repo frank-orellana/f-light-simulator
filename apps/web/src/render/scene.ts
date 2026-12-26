@@ -247,7 +247,8 @@ export function startRenderer(
   // Large worlds: 64-bit matrices, and everything drawn relative to the camera (a floating
   // origin), so the scenery stays sharp however far from the map's origin. World positions
   // in shaders are then the camera's offset away (scene.floatingOriginOffset).
-  const engine = new FlightEngine(canvas, getGraphics().antialias, { useLargeWorldRendering: true });
+  // Opaque (no alpha): nothing of the page shows through, and the browser need not blend the canvas over it.
+  const engine = new FlightEngine(canvas, getGraphics().antialias, { useLargeWorldRendering: true, alpha: false });
   engine.onContextLostObservable.add(() => onLost?.(`${scene.meshes.length} meshes, ${countBuffers(scene)} buffers, ${engine.getLoadedTexturesCache().length} textures`));
   // Fires only once every fallback of an effect has failed.
   engine.onEffectErrorObservable.add(({ effect, errors }) => {

@@ -49,11 +49,13 @@ const BOSTON: Record<string, Scene> = {
   bostonTerminals: { eye: [-560, 30, 640], look: [-760, 5, 480] },
   bostonFlight: { from: [-3000, -300], to: [-5600, -1200], up: 220, frames: 900 },
 };
-/** With ?map=ksfo: San Francisco, out of its laser scan: the airport, and downtown 20 km from it. */
+/** With ?map=ksfo: San Francisco, out of its laser scan: the airport, and downtown and the two bridges 20 km from it. */
 const SAN_FRANCISCO: Record<string, Scene> = {
   sanFranciscoTerminals: { eye: [-700, 45, -900], look: [-1050, 10, -350] },
   sanFranciscoAirport: { eye: [-300, 260, -1200], look: [-1050, 0, -350] },
   sanFranciscoDowntown: { eye: [-1500, 350, 18300], look: [-2150, 60, 19600] },
+  goldenGate: { eye: [-9040, 95, 21950], look: [-9085, 120, 22950] },
+  bayBridge: { eye: [200, 180, 19500], look: [-460, 70, 19640] },
 };
 const params = new URLSearchParams(location.search);
 const SCENES = { kbos: BOSTON, ksfo: SAN_FRANCISCO }[params.get('map') ?? ''] ?? MARSHFIELD;

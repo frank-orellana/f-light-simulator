@@ -512,6 +512,23 @@ woods 86 % is the trees' pixels. Downtown Boston: walls a third, the scenery's s
 Tried and left out: the walls' depth first (14 % more, the chip skips hidden walls itself), half precision for walls,
 trees and ground (2 % at most).
 
+**Walls, shadows and passes, part by part** (26 December), S21 Ultra, High, downtown, of 9.9 million GPU cycles a frame (scatter 1 %):
+walls 34 %, of which windows, brick and glass only 8 % (the panes 5 %, the picture they are read from 2 %, the sky in the glass 2 %) and the
+rest their light and shadow; the scenery's shadow 14 % over walls and ground together; the aircraft's 2 %.
+
+Kept, the picture the same:
+- The canvas is opaque (`alpha: false`): the browser blended it over the page each frame. 0.07 million cycles a frame: 5 % on Low in
+  flight, under 1 % on High.
+- The scenery's shadow maps have 2 bytes of depth a pixel, not 4: some 50 MB less of the GPU's memory. No faster.
+
+Tried, nothing to gain:
+- One matrix for the three shadow maps instead of three: adding three more costs nothing either.
+- The canvas is cleared, left for the aircraft's shadow map and come back to, which on a phone's GPU can mean storing and loading it whole. A second
+  such trip a frame costs nothing on the kPad and at most 2 % (within the scatter) on the S21. Babylon's `lazyCanvasClear` does not
+  help: the browser clears the canvas itself at a frame's first draw, so Babylon does it first, whatever the setting.
+
+A page left open on the phone by a run that was stopped makes the next runs scatter by 10 % instead of 1 %: close them.
+
 ### Trees by their outline
 
 Two in three pixels of a tree's flat pictures were empty, and an empty pixel is worked out too. Far and middle trees

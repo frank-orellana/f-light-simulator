@@ -1,7 +1,8 @@
 // Builds the Android app's debug APK, on the checked-in Gradle wrapper. Three apps, which install side by side:
 //   pnpm android         as players get it: only their own servers ("f-light simulator", ID ....debug). There is no
 //                        public store yet: until then only what is packed
-//   pnpm android:test    what is on the Test store (docs/CONTENT_RELEASES.md), and Boston's scenery packed ("f-light test")
+//   pnpm android:test    what is on the Test store (docs/CONTENT_RELEASES.md), and Boston's scenery packed; our test
+//                        server's API (apps/server/README.md) ("f-light test")
 //   pnpm android:dev     a snapshot of the code on this computer's own servers, over Wi-Fi ("f-light dev"): every
 //                        airport in the world, places not published yet, the flight log. --server=http://... for
 //                        another address than this computer's own on the network
@@ -23,7 +24,7 @@ const cwd = join(root, 'apps/web/android');
 const channel = process.argv.includes('--dev') ? 'dev' : process.argv.includes('--test') ? 'test' : '', test = channel === 'test';
 /** The maps whose distant scenery the test app packs. */
 const PACKED = ['kbos'];
-const TEST_STORE = 'https://maps-test.frank-orellana.com';
+const TEST_STORE = 'https://maps-test.frank-orellana.com', TEST_API = 'https://api-test.frank-orellana.com';
 /** The players' store: none yet (docs/CONTENT_RELEASES.md, Maps for players). */
 const PUBLIC_STORE = '';
 /** The game's dev server on this computer, as the other devices on the network see it. */
@@ -41,7 +42,7 @@ const env: NodeJS.ProcessEnv = { ...process.env };
 Object.assign(env, {
   F_LIGHT_ANDROID_BUILD: channel,
   F_LIGHT_ANDROID_STORE: { dev: `${LOCAL}/places-dev`, test: TEST_STORE, '': PUBLIC_STORE }[channel],
-  F_LIGHT_ANDROID_API: channel === 'dev' ? `${LOCAL}/api` : '',
+  F_LIGHT_ANDROID_API: { dev: `${LOCAL}/api`, test: TEST_API, '': '' }[channel],
   // What the Test store has is all shown, released to players or not.
   F_LIGHT_DEV_FEATURES: { dev: Object.keys(DEV_FEATURES).join(), test: 'drafts', '': '' }[channel],
 });
