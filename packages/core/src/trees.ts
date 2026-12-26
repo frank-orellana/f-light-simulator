@@ -108,51 +108,68 @@ const SOLIDS = TREE_KINDS.map((kind) => {
 });
 
 const CELL = 16; // m
+/** Side of the squares the trees' feet are sorted into, m. */
+const PLOT = 64;
 /** Numbers per tree in a cell: x, z, ground, top, reach squared, its place in the list. */
 const NEAR = 6;
-/** Numbers per tree of its shape: kind, size (3), rotation (3 rows of 3). */
-const SHAPE = 13;
+/** How far a tree reaches from its foot at most, per metre of its height: treeShape's widest and most leaning. */
+const REACH = Math.max(...SOLIDS.map(({ across, round }, k) => across * 1.15 ** 2 + round / MODELS[TREE_KINDS[k]].height)) + 0.08 * Math.SQRT2;
 
 /**
- * Trees by the ground they stand on, in square cells. A point costs one lookup, none while
- * above every tree's top, and looks at a tree's parts only within its reach.
+ * Trees by the ground they stand on, in square cells. A point costs one lookup, and looks at a
+ * tree's parts only within its reach. A cell is made when a point is first in it: a map has tens
+ * of thousands of trees, a quarter of a second of a phone's work, and a flight comes near few.
  */
 export function treeGrid(trees: readonly Tree[], ground: (x: number, z: number) => number) {
-  const lists = new Map<number, number[]>(), shapes = new Float32Array(trees.length * SHAPE);
+  const plots = new Map<number, number[]>(), shapes = new Map<number, Float64Array>(), cells = new Map<number, Float64Array>();
   const key = (ix: number, iz: number) => (ix + 32768) * 65536 + (iz + 32768);
-  let highest = -Infinity;
-  for (const [i, t] of trees.entries()) {
-    const { kind, yaw, pitch, roll, size } = treeShape(i, t), k = TREE_KINDS.indexOf(kind);
+  let tallest = 0;
+  for (let i = 0; i < trees.length; i++) {
+    const { x, z, height } = trees[i], at = key(Math.floor(x / PLOT), Math.floor(z / PLOT)), plot = plots.get(at);
+    if (plot) plot.push(i); else plots.set(at, [i]);
+    if (height > tallest) tallest = height;
+  }
+  /** A tree as a cell lists it, then its shape: kind, size (3), rotation (3 rows of 3). */
+  function shapeOf(i: number) {
+    const made = shapes.get(i);
+    if (made) return made;
+    const t = trees[i], { kind, yaw, pitch, roll, size } = treeShape(i, t), k = TREE_KINDS.indexOf(kind);
     const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch), cr = Math.cos(roll), sr = Math.sin(roll);
-    const o = i * SHAPE;
-    shapes[o] = k; shapes[o + 1] = size[0]; shapes[o + 2] = size[1]; shapes[o + 3] = size[2];
-    shapes[o + 4] = cy * cr + sy * sp * sr; shapes[o + 5] = sy * sp * cr - cy * sr; shapes[o + 6] = sy * cp;
-    shapes[o + 7] = cp * sr; shapes[o + 8] = cp * cr; shapes[o + 9] = -sp;
-    shapes[o + 10] = cy * sp * sr - sy * cr; shapes[o + 11] = sy * sr + cy * sp * cr; shapes[o + 12] = cy * cp;
     const lean = Math.abs(pitch) + Math.abs(roll), { across, round } = SOLIDS[k];
-    const wide = across * Math.max(size[0], size[2]) + round * size[1], r = wide + lean * t.height;
-    const g = ground(t.x, t.z), top = g + t.height + lean * wide;
-    highest = Math.max(highest, top);
-    for (let iz = Math.floor((t.z - r) / CELL); iz <= Math.floor((t.z + r) / CELL); iz++) {
-      for (let ix = Math.floor((t.x - r) / CELL); ix <= Math.floor((t.x + r) / CELL); ix++) {
-        const at = key(ix, iz);
-        let list = lists.get(at);
-        if (!list) lists.set(at, list = []);
-        list.push(t.x, t.z, g, top, r * r, i);
+    const wide = across * Math.max(size[0], size[2]) + round * size[1], r = wide + lean * t.height, g = ground(t.x, t.z);
+    const shape = Float64Array.of(
+      t.x, t.z, g, g + t.height + lean * wide, r * r, i,
+      k, ...size, cy * cr + sy * sp * sr, sy * sp * cr - cy * sr, sy * cp, cp * sr, cp * cr, -sp, cy * sp * sr - sy * cr, sy * sr + cy * sp * cr, cy * cp,
+    );
+    shapes.set(i, shape);
+    return shape;
+  }
+  /** The trees whose reach comes into cell ix, iz, in the list's order. */
+  function cellAt(ix: number, iz: number) {
+    const x0 = ix * CELL, z0 = iz * CELL, far = tallest * REACH, near: number[] = [], list: number[] = [];
+    for (let pz = Math.floor((z0 - far) / PLOT); pz <= Math.floor((z0 + CELL + far) / PLOT); pz++) {
+      for (let px = Math.floor((x0 - far) / PLOT); px <= Math.floor((x0 + CELL + far) / PLOT); px++) {
+        for (const i of plots.get(key(px, pz)) ?? []) {
+          const { x, z, height } = trees[i], r = height * REACH;
+          if (x + r >= x0 && x - r <= x0 + CELL && z + r >= z0 && z - r <= z0 + CELL) near.push(i);
+        }
       }
     }
+    for (const i of near.sort((a, b) => a - b)) {
+      const shape = shapeOf(i), [x, z, , , r2] = shape, r = Math.sqrt(r2);
+      if (x + r >= x0 && x - r <= x0 + CELL && z + r >= z0 && z - r <= z0 + CELL) for (let n = 0; n < NEAR; n++) list.push(shape[n]);
+    }
+    return Float64Array.from(list);
   }
-  const cells = new Map<number, Float64Array>();
-  for (const [k, list] of lists) cells.set(k, Float64Array.from(list));
   /** Fills out when p is inside a tree's wood or leaves; false otherwise. */
   return (p: Vec3, out: Touch): boolean => {
-    if (p[1] >= highest) return false;
-    const cell = cells.get(key(Math.floor(p[0] / CELL), Math.floor(p[2] / CELL)));
-    if (!cell) return false;
+    const ix = Math.floor(p[0] / CELL), iz = Math.floor(p[2] / CELL), at = key(ix, iz);
+    let cell = cells.get(at);
+    if (!cell) cells.set(at, cell = cellAt(ix, iz));
     for (let i = 0; i < cell.length; i += NEAR) {
       const dx = p[0] - cell[i], dz = p[2] - cell[i + 1];
       if (dx * dx + dz * dz >= cell[i + 4] || p[1] >= cell[i + 3] || p[1] < cell[i + 2]) continue;
-      if (inParts(shapes, cell[i + 5] * SHAPE, dx, p[1] - cell[i + 2], dz, out)) return true;
+      if (inParts(shapes.get(cell[i + 5])!, NEAR, dx, p[1] - cell[i + 2], dz, out)) return true;
     }
     return false;
   };
@@ -163,7 +180,7 @@ export function treeGrid(trees: readonly Tree[], ground: (x: number, z: number) 
  * straight away from the part's middle. The parts' places are scaled with the model, their
  * roundness is not (a leaf cluster is drawn as high as wide).
  */
-function inParts(m: Float32Array, o: number, dx: number, dy: number, dz: number, out: Touch): boolean {
+function inParts(m: Float64Array, o: number, dx: number, dy: number, dz: number, out: Touch): boolean {
   // Into the tree's own axes: the rotation undone.
   const x = dx * m[o + 4] + dy * m[o + 7] + dz * m[o + 10];
   const y = dx * m[o + 5] + dy * m[o + 8] + dz * m[o + 11];
