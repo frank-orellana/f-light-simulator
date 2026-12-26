@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The opening screen, until the page shows: the middle colour of the launcher icon's background. -->
+    <color name="opening">#10192a</color>
+</resources>
