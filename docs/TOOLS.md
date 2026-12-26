@@ -143,8 +143,9 @@ No cable, no adb: `apps/tools/app-updates` (port 4320; App updates in the dashbo
 - **What it gives:** `pnpm android:dev` and `android:test`, in any copy of the repo, keep their build in `~/.f-light/apps` when nothing in it is uncommitted
   and no newer one is there.
 - **In the dev app:** Settings, General, App updates: what is on the phone, what is newer, Update. It updates the test app too, or installs it. Android asks
-  before each; the first time it also asks to allow the dev app to install apps. Settings and flights stay. Google Play Protect may
-  offer to scan the app: that sends it to Google; More details has a way without.
+  before each; the first time it also asks to allow the dev app to install apps. Settings and flights stay. The dev app closes when
+  it updates itself: open it again. Google Play Protect may offer to scan the app: that sends it to Google; More details, Install
+  without scanning does not.
 - **The first time, or from a browser:** `http://<this computer>:4320`.
 - **Build the newest `main`:** a button on that page (Build it… in the app opens it), for devices paired with the dashboard only. It builds in a checkout of
   its own, `.cache/android/main`, so nobody's edits are in it; the test app's Boston comes from the Geodata of the copy the tool runs from.
