@@ -1,7 +1,7 @@
 // Builds the newest main in a checkout of its own (.cache/android/main), so what an agent is editing in a copy of the
 // repo is neither built nor disturbed. One at a time; which of the two apps is all a caller can choose.
 import { execFile, spawn } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { cpSync, existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { findJdk, type Channel } from './kept.ts';
@@ -45,6 +45,8 @@ async function build(channel: Channel) {
     await git(['worktree', 'add', '--detach', source, 'origin/main']);
   }
   await git(['reset', '--hard', '--quiet', 'origin/main'], source); // nobody works in it
+  const ground = 'apps/web/public/tiles'; // round the maps, for flights with no connection: not in git
+  if (existsSync(join(repo, ground))) cpSync(join(repo, ground), join(source, ground), { recursive: true });
   await run('pnpm install --frozen-lockfile');
   await run(`node scripts/android.ts --${channel}`, {
     ...process.env,
