@@ -163,11 +163,9 @@ on screen, the rest is on the selection screens.
 - Frame rate is an on-screen display element (Settings > On-screen display).
 - Done returns to wherever Settings was opened from (the selection screens).
 
-
 ### Built differently from the mocks (2026-12-12), to decide
-- Views: the app has four views, Ground, Cockpit (FPV on drones), Onboard and Chase. Ground
-  keeps its name (the mock says Remote) and uses the transmitter icon; Onboard, not in the
-  mock, uses the FPV icon.
+- Views: the app has three views, Ground, Cockpit (FPV on drones) and Chase. Ground keeps its
+  name (the mock says Remote) and uses the transmitter icon.
 - Flight mode lists the app's four levels: Easy, Trainer, Sport, Acro (the mock shows three).
   The note about the controller's mode switch shows only when such a switch is set up.
 - Stick mode: the mock's descriptions of Modes 1, 3 and 4 are swapped around. The app keeps
@@ -177,9 +175,8 @@ on screen, the rest is on the selection screens.
 - Key response (how far and fast keys move the controls) is not in the mock; it stays as its
   own card under Keyboard in Settings > Controls.
 - Sound has a Volume card in Settings > General (not in the mock).
-- Superseded 2026-12-13: the Paused panel (its subtitles, the controller focus ring and A/B
-  hints) is removed; see "In flight and the selection screens". Controller focus and A/B hints
-  still apply to the selection screens.
+- The mocks' controller focus ring and A/B hints apply to the selection screens (the Paused
+  panel they were drawn on is gone: "In flight and the selection screens").
 
 ## Open items
 - See ../TODO.md

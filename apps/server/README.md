@@ -1,10 +1,10 @@
 # f-light server
 
-Cloudflare Worker + D1. It receives anonymous usage telemetry and client error reports
-(`POST /v1/events`, `GET /v1/health`, browser crash reports at `POST /v1/reports`), keeps the controller database (`/v1/controllers`),
-and handles optional player accounts and profile sync (`/v1/auth/*`, `/v1/profile`,
-`/v1/account/*`). The world's airports are searched here too (`GET /v1/places`). Error reports (`type: 'error'`) go to the `errors` table,
-everything else to `events`.
+Cloudflare Worker + D1: anonymous usage telemetry and client error reports (`POST /v1/events`,
+`GET /v1/health`, browser crash reports at `POST /v1/reports`), the controller database
+(`/v1/controllers`), optional player accounts and profile sync (`/v1/auth/*`, `/v1/profile`,
+`/v1/account/*`) and the world's airports (`GET /v1/places`). Error reports (`type: 'error'`) go to
+the `errors` table, everything else to `events`.
 
 Events of a type the server does not know yet (from a newer client) are skipped, not the
 whole batch: the rest are stored, and the skipped ones counted per type in `skipped_events`.
@@ -214,7 +214,7 @@ event is logged to the browser console with its outcome (queued, skipped, not se
 with each batch sent. Batches go out every 5 s instead of 30 s.
 
 ## Privacy
-No IP address or user agent is stored — telemetry never records them, and auth strips both
+No IP address or user agent is stored: telemetry never records them, and auth strips both
 `ipAddress` and `userAgent` to `NULL` before any session row reaches the database (the IP is
 only the rate limiter's in-memory key). Request bodies are not logged. Error reports carry
 only a coarse browser summary (e.g. "Firefox 146 Android") and the WebGL renderer name.
