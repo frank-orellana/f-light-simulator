@@ -4,6 +4,7 @@ import { cross, dot, normalize, sub, type Vec3 } from '../math.ts';
 import { airfoilOutline, THICKNESS_RATIO } from './airfoil.ts';
 import { BOX_FACES, type LoftPart, type LoftSection, type Model, type ModelPart, type PartRole, type PartSeen, type PlatePart, type ShapePart, type SpherePart, type TubePart, type Vec2, type WingControl, type WingPart } from './model.ts';
 import { copiesOf, MODEL_FRAME, placePoint, type Frame } from './place.ts';
+import { Rows } from '../rows.ts';
 
 export type Detail = 'high' | 'low';
 
@@ -387,8 +388,6 @@ function shapeTriangles(part: ShapePart, detail: Detail): Triangle[] {
   }
 }
 
-const keyOf = (v: readonly number[]) => v.map((n) => Math.round(n * 1e6)).join();
-
 /** Each triangle's three normals: its own, or shared with the rounded surface it is part of. */
 function normalsOf(triangles: readonly Triangle[]): Vec3[][] {
   const flat = triangles.map(({ corners: [a, b, c] }) => normalize(cross(sub(b.p, a.p), sub(c.p, a.p))));
@@ -397,31 +396,29 @@ function normalsOf(triangles: readonly Triangle[]): Vec3[][] {
     const p = corners[k].p, a = normalize(sub(corners[(k + 1) % 3].p, p)), b = normalize(sub(corners[(k + 2) % 3].p, p));
     return Math.acos(Math.max(-1, Math.min(1, dot(a, b))));
   };
-  const sums = new Map<string, Vec3>();
-  const key = (t: Triangle, c: Corner) => `${t.smooth}:${keyOf(c.p)}`;
+  const points = new Rows(4), sums: Vec3[] = [];
+  /** Each corner's point of its rounded surface, 3 a triangle. */
+  const at = new Int32Array(triangles.length * 3);
   triangles.forEach((t, i) => {
     if (t.smooth === undefined) return;
     t.corners.forEach((c, k) => {
-      const s = sums.get(key(t, c)) ?? [0, 0, 0], w = angleAt(t, k);
-      sums.set(key(t, c), [s[0] + flat[i][0] * w, s[1] + flat[i][1] * w, s[2] + flat[i][2] * w]);
+      const point = at[i * 3 + k] = points.number([t.smooth!], c.p), s = sums[point] ??= [0, 0, 0], w = angleAt(t, k);
+      for (let axis = 0; axis < 3; axis++) s[axis] += flat[i][axis] * w;
     });
   });
-  return triangles.map((t, i) => t.normals ?? t.corners.map((c) => normalize((t.smooth === undefined ? undefined : sums.get(key(t, c))) ?? flat[i])));
+  return triangles.map((t, i) => t.normals ?? t.corners.map((_, k) => normalize(t.smooth === undefined ? flat[i] : sums[at[i * 3 + k]])));
 }
 
 /** A mesh being filled: equal vertices are stored once. */
 class Filling {
   readonly mesh: PartMesh;
-  private readonly seen = new Map<string, number>();
+  private readonly seen = new Rows(8);
   constructor(part: string, material: string, more: Pick<PartMesh, 'moving' | 'piece' | 'seen'>) {
     this.mesh = { part, material, ...more, positions: [], normals: [], uvs: [], indices: [] };
   }
   add(p: Vec3, normal: Vec3, uv: Vec2) {
-    const key = `${keyOf(p)}|${keyOf(normal)}|${keyOf(uv)}`;
-    let i = this.seen.get(key);
-    if (i === undefined) {
-      i = this.seen.size;
-      this.seen.set(key, i);
+    const known = this.seen.count, i = this.seen.number(p, normal, uv);
+    if (i === known) {
       this.mesh.positions.push(...p);
       this.mesh.normals.push(...normal);
       this.mesh.uvs.push(...uv);
