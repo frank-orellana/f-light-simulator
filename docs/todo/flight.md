@@ -5,6 +5,8 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
 - [ ] *(maybe)* JSBSim adapter as a `FlightModel`, only for full-size aircraft, as a separate
       WebAssembly module loaded on demand (LGPL-2.1: library source offered, replaceable
       module, no ban on reverse engineering in our terms; not on consoles).
+- [ ] Coming down in water looks unnatural (Frank, 2026-12-26, report 1226-CFFAD, with its flight; not urgent): sink more slowly, or let the view follow
+      the aircraft under water.
 - [ ] Aircraft setup (core `setup.ts`, `ui/AircraftSetup.vue`, saved per aircraft in the
       profile, opened from the selection screens, before or during a flight). Built: the FPV
       camera angle, and rates (a quad's Betaflight rates per axis and its easy and trainer
