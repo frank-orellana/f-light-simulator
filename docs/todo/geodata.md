@@ -171,7 +171,7 @@ is not built yet is greyed out with "Later" in the UI:
 - [ ] The other main airports with their cities, in the order of [AIRPORTS.md](../AIRPORTS.md) (25, by data, surroundings and
       importance; asked by Frank 2026-12-25). Washington National (KDCA) and San Francisco (KSFO) are built, not published; Zurich (LSZH) is begun.
 - [ ] Washington: what its entry in AIRPORTS.md calls open (the river's two shades, a sharper airport photo, Terminal 2's vaults).
-- [ ] San Francisco: the Golden Gate and Bay Bridge and the elevated roads, and what else its entry in AIRPORTS.md calls open.
+- [ ] San Francisco: the Bay Bridge's eastern half (white single tower, long viaduct), the arch over Fort Point, the elevated roads, and what else its entry in AIRPORTS.md calls open.
       Downtown is done; what is left there: see-through crowns are solid, and walls are guessed by size (Salesforce Tower is of glass).
 - [ ] Next out of unmarked scans, a line each: Seattle, Honolulu, Las Vegas, Los Angeles (AIRPORTS.md, "Out of an unmarked scan").
 - [ ] New York: the city's 3-D Building Model (CityGML, 2014, some 100 landmarks with real roofs). The city's law lets it be

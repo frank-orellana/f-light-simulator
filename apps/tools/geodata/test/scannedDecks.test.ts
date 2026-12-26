@@ -27,7 +27,7 @@ const faces = ({ points, triangles }: Solid, x: number, z: number, way: 1 | -1) 
 });
 
 test('a long deck is cut into blocks, climbs with its road and has an underside and piers', () => {
-  const parts = deckParts(bridge(), [], { west: 0, south: 0 }, triangulate);
+  const parts = deckParts(bridge(), {}, { west: 0, south: 0 }, triangulate);
   assert.equal(parts.length, 2);
   const at = (x: number, way: 1 | -1) => parts.flatMap((p) => faces(p.solid, x - p.x, 27.3 - p.z, way));
   for (const x of [60.4, 150.4, 290.4, 320.4, 450.4]) {
@@ -38,6 +38,9 @@ test('a long deck is cut into blocks, climbs with its road and has an underside 
   }
   const deep = parts.flatMap((p) => p.solid.points.filter((q) => q[1] < -2).map((q) => q[0] + p.x));
   assert.ok(Math.min(...deep) > 100, 'none where the road is low');
+  // The game takes a point for inside when the first face over it looks up: a pier has its own top, right under the deck's underside.
+  const last = deep.filter((x) => x > Math.max(...deep) - 15), pier = last.reduce((a, b) => a + b) / last.length, under = at(pier, -1)[0], tops = at(pier, 1);
+  assert.ok(tops.some((y) => y < under && y > under - 0.3), `${tops} under ${under}`);
   assert.equal(deep.sort((a, b) => a - b).filter((x, i) => !i || x - deep[i - 1] > 30).length, 8); // every 40 m from there
   assert.ok(parts.reduce((n, p) => n + p.solid.triangles.length, 0) < 200);
 });
@@ -61,4 +64,19 @@ test('decks inside outlines lose cars and the water beside them', () => {
   clearDecks(g.top, W, H, inside);
   for (const o of [25 * W + 302, 20 * W + 350, 30 * W + 400]) assert.ok(Math.abs(g.top[o] - 12) < 0.1, `${g.top[o]}`);
   assert.ok(Number.isNaN(g.top[10 * W + 300]));
+});
+
+test('a suspension bridge: towers open between their legs, cables that hang as far as they say, hangers and a girder down to its depth, and no piers', () => {
+  const holds = [{ at: [30, 28] as [number, number], top: 13, dip: 2 }, { at: [130, 28] as [number, number], top: 60, dip: 44, tower: 0 }, { at: [370, 28] as [number, number], top: 60, dip: 2, tower: 0 }, { at: [470, 28] as [number, number], top: 13 }];
+  const towers = [{ legs: [[2, 10, 6, 3], [30, 10, 6, 3], [30, 9, 6, 2], [60, 9, 6, 2]] as [number, number, number, number][], struts: [[50, 55]] as [number, number][], crosses: [] }];
+  const parts = deckParts(bridge(), { suspended: [{ name: 't', wall: [200, 60, 40], holds, apart: 16, hangers: 10, width: 16, deep: 5, towers }] }, { west: 0, south: 0 }, triangulate);
+  const corners = parts.flatMap((p) => p.solid.points.map(([x, y, z]) => [x + p.x, y, z + p.z])), red = parts.filter((p) => p.wall), at = (x: number, z: number, way: 1 | -1) => red.flatMap((p) => faces(p.solid, x - p.x, z - p.z, way));
+  // The cable at the middle: 60 - 44 m, over a road at 12 m; its girder's underside.
+  const middle = corners.filter(([x, , z]) => Math.abs(x - 250) < 0.1 && Math.abs(z - 20) < 0.1).map((c) => c[1]);
+  assert.ok(Math.abs((Math.max(...middle)) - 16.7) < 0.1, `${middle}`);
+  assert.ok(at(251, 28, -1).some((y) => Math.abs(y - 7) < 0.1));
+  // A tower: its leg's top, the strut between, nothing beside.
+  assert.ok(at(130.4, 28 + 7.5, 1).some((y) => Math.abs(y - 60) < 1e-6) && at(130.4, 28.3, 1).some((y) => Math.abs(y - 55) < 1e-6) && !at(130.4, 28.3, 1).some((y) => y > 56));
+  // Piers would reach under the water.
+  assert.ok(!corners.some(([x, y]) => y < 0 && x > 140 && x < 360), 'no piers');
 });

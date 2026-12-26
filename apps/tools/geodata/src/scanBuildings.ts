@@ -16,11 +16,11 @@ const plan = JSON.parse(readFileSync(at(`${name}.json`), 'utf8')) as ScanPlan;
 const { area } = plan, scan = await readScan(plan), { width: W, height: H, top: roof, latAt, lonAt } = scan;
 
 if (plan.bridges) {
-  const { unmarked, arches = [] } = plan.bridges;
+  const { unmarked } = plan.bridges;
   if (!unmarked) for (let o = 0; o < roof.length; o++) if (scan.inside?.[o]) roof[o] = NaN; // another plan's
   clearDecks(roof, W, H, unmarked ? scan.inside! : Uint8Array.from(roof, (v) => (v === v ? 1 : 0)));
-  const decks = deckParts(scan, arches, area, triangulate).map(({ x, z, solid }): ScannedBuilding => ({
-    name: plan.rest.name, bridge: true, facade: 'plain', wall: plan.rest.wall, ...(plan.rest.roof && { roof: plan.rest.roof }), lat: +latAt(area.south + z).toFixed(7), lon: +lonAt(area.west + x).toFixed(7), ...packed(compact(solid)),
+  const decks = deckParts(scan, plan.bridges, area, triangulate).map(({ x, z, solid, wall = plan.rest.wall }): ScannedBuilding => ({
+    name: plan.rest.name, bridge: true, facade: 'plain', wall, ...(wall !== plan.rest.wall ? { roof: wall } : plan.rest.roof && { roof: plan.rest.roof }), lat: +latAt(area.south + z).toFixed(7), lon: +lonAt(area.west + x).toFixed(7), ...packed(compact(solid)),
   }));
   write(decks);
   process.exit();

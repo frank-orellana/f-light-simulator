@@ -1,0 +1,90 @@
+{
+ "name": "The San Francisco-Oakland Bay Bridge, western half",
+ "scan": "https://s3-us-west-2.amazonaws.com/usgs-lidar-public/CA_SanFrancisco_1_B23/",
+ "credit": "USGS 3D Elevation Program, 2023 (public domain)",
+ "origin": {
+  "lat": 37.7957,
+  "lon": -122.3806
+ },
+ "area": {
+  "west": -1000,
+  "south": -1100,
+  "east": 1300,
+  "north": 1500
+ },
+ "spacing": 1,
+ "rest": {
+  "name": "Bridge",
+  "facade": "plain",
+  "wall": [168, 172, 174],
+  "roof": [128, 126, 124]
+ },
+ "zones": [],
+ "bridges": {
+  "suspended": [
+   {
+    "name": "Bay Bridge",
+    "wall": [158, 164, 168],
+    "holds": [
+     {
+      "at": [-688.7, -819.8],
+      "top": 57.5,
+      "dip": 19.2
+     },
+     {
+      "at": [-459.1, -549.7],
+      "top": 142.2,
+      "dip": 71.8,
+      "tower": 0
+     },
+     {
+      "at": [-2.2, -12.5],
+      "top": 155.9,
+      "dip": 22.2,
+      "tower": 1
+     },
+     {
+      "at": [242.1, 274.8],
+      "top": 85,
+      "dip": 23.9,
+      "block": [28, 12.7]
+     },
+     {
+      "at": [488.3, 564.3],
+      "top": 156,
+      "dip": 71.6,
+      "tower": 1
+     },
+     {
+      "at": [945, 1101.3],
+      "top": 142,
+      "dip": 19.2,
+      "tower": 0
+     },
+     {
+      "at": [1174.6, 1371.3],
+      "top": 57.5
+     }
+    ],
+    "apart": 20.2,
+    "hangers": 9.1,
+    "width": 20.2,
+    "deep": 10.5,
+    "towers": [
+     {
+      "legs": [[12, 14.7, 10, 4], [137, 11.7, 9, 2.2], [144, 11.7, 9, 2.2]],
+      "struts": [[137, 143.5]],
+      "crosses": [[18, 37], [37, 56], [72, 94], [94, 115], [115, 136]],
+      "base": [12, 7.5, 18]
+     },
+     {
+      "legs": [[12, 15.7, 11, 4.5], [150, 11.8, 9.2, 2.3], [158, 11.8, 9.2, 2.3]],
+      "struts": [[150.5, 157]],
+      "crosses": [[20, 44], [44, 68], [86, 107.5], [107.5, 129], [129, 150]],
+      "base": [12, 9, 19]
+     }
+    ]
+   }
+  ]
+ }
+}

@@ -1,0 +1,66 @@
+{
+ "name": "The Golden Gate Bridge",
+ "scan": "https://s3-us-west-2.amazonaws.com/usgs-lidar-public/CA_SanFrancisco_1_B23/",
+ "credit": "USGS 3D Elevation Program, 2023 (public domain)",
+ "origin": {
+  "lat": 37.8198,
+  "lon": -122.4785
+ },
+ "area": {
+  "west": -420,
+  "south": -1450,
+  "east": 420,
+  "north": 1450
+ },
+ "spacing": 1,
+ "rest": {
+  "name": "Bridge",
+  "facade": "plain",
+  "wall": [186, 182, 172],
+  "roof": [128, 126, 124]
+ },
+ "zones": [],
+ "bridges": {
+  "suspended": [
+   {
+    "name": "Golden Gate Bridge",
+    "wall": [196, 82, 58],
+    "holds": [
+     {
+      "at": [86.4, -982.6],
+      "top": 70.6,
+      "dip": 10.4
+     },
+     {
+      "at": [54.7, -640.8],
+      "top": 229,
+      "dip": 142.8,
+      "tower": 0
+     },
+     {
+      "at": [-63.6, 633.4],
+      "top": 229.5,
+      "dip": 10.3,
+      "tower": 0
+     },
+     {
+      "at": [-95.3, 975],
+      "top": 69.8
+     }
+    ],
+    "apart": 27.4,
+    "hangers": 15.24,
+    "width": 27.4,
+    "deep": 7.6,
+    "towers": [
+     {
+      "legs": [[21, 17.5, 10.2, 7.1], [122, 17.5, 10.7, 7.1], [122, 17.2, 11.2, 6.1], [162, 17.2, 11.2, 6.1], [162, 16.7, 11.8, 4.9], [195, 16.7, 11.8, 4.9], [195, 15.5, 12.2, 4], [229, 15.5, 12.2, 4]],
+      "struts": [[66, 76], [110, 121], [150, 160.5], [183.5, 192.5], [214.5, 222.5]],
+      "crosses": [[22, 44], [44, 66]],
+      "base": [21, 10, 20]
+     }
+    ]
+   }
+  ]
+ }
+}

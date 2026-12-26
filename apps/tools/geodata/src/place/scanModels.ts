@@ -40,7 +40,7 @@ const VERSION = 3;
 
 export const scanned = (city: ScannedCity): CityReader => async function* (tile) {
   for (const s of await found(city, tile)) {
-    yield { solid: solidOf(s), centre: { lat: s.lat, lon: s.lon, elevation: 0 }, lot: numberOf(`${s.lat},${s.lon}`), look: city.look, error: 1, fine: FINE, foot: s.foot };
+    yield { solid: solidOf(s), centre: { lat: s.lat, lon: s.lon, elevation: 0 }, lot: numberOf(`${s.lat},${s.lon}`), look: city.look, error: 1, fine: FINE, foot: s.foot, loose: true };
   }
 };
 

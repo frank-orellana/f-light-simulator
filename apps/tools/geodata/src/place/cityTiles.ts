@@ -36,6 +36,8 @@ export interface CityPart {
   fine?: number;
   /** How far down its walls go, m, on a slope. */
   foot?: number;
+  /** Found in a scan by its shape alone: where one of our own bridges stands, it is that bridge's tower or pier. */
+  loose?: boolean;
 }
 /** What a city's reader gives: the buildings that a tile of the world meets, those over its edge too. */
 export type CityReader = (tile: TileKey) => AsyncIterable<CityPart>;
@@ -83,7 +85,12 @@ export async function bakeCityTile(tile: TileKey, parts: CityReader, photos: rea
 
   const near = scannedBuildings().filter((s) => { const [u, v] = inTile(s.lat, s.lon); return u > -0.6 && v > -0.6 && u < 1.6 && v < 1.6; });
   const addScanned = (s: ScannedBuilding) => add(solidOf(s), { lat: s.lat, lon: s.lon, elevation: 0 }, numberOf(s.name + (s.facade ? '' : s.points.length + s.lat)), (tall, area, lot) => (s.facade && s.wall ? { facade: s.facade, wall: s.wall, roof: s.roof } : bySize(tall, area, lot)), { bridge: s.bridge, foot: s.foot, error: 1 }); // roofs that lie near each other's heights: 2 m made tents of them
-  for (const s of near) if (!s.rest) addScanned(s);
+  /** Under and over our own bridges' decks, a tower's feet too. */
+  const decks = cover.slice().fill(0);
+  for (const s of near) {
+    if (!s.rest) addScanned(s);
+    if (s.bridge) for (const t of solidOf(s).triangles) fill(decks, t.map((i) => { const at = localPlace({ ...s, elevation: 0 }, s.points[3 * i] / 100, s.points[3 * i + 2] / 100); return inTile(at.lat, at.lon); }));
+  }
   const scanned = cover.slice();
   // Nothing else stands among the terminals: the scan has all that there is. What its plan leaves out (a parked airliner) is no building of the city's either.
   for (const plan of near.length ? scanPlans() : []) for (let y = 0; y < COVER; y++) for (let x = 0; x < COVER; x++) {
@@ -95,6 +102,10 @@ export async function bakeCityTile(tile: TileKey, parts: CityReader, photos: rea
 
   for await (const part of parts(tile)) {
     if (!part.bridge && covered(scanned, ...inTile(part.centre.lat, part.centre.lon))) continue;
+    if (part.loose) {
+      const on = part.solid.points.filter(([x, , z]) => { const at = localPlace(part.centre, x, z); return covered(decks, ...inTile(at.lat, at.lon)); }).length;
+      if (on > 0.25 * part.solid.points.length) continue;
+    }
     add(part.solid, part.centre, part.lot, part.look, part);
   }
   // Hangars and sheds that only the scan has.
