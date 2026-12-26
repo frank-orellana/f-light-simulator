@@ -14,6 +14,9 @@ import type { Geometry } from '@babylonjs/core/Meshes/geometry';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { SubMesh } from '@babylonjs/core/Meshes/subMesh';
+import { BoundingInfo } from '@babylonjs/core/Culling/boundingInfo';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { RenderingGroup } from '@babylonjs/core/Rendering/renderingGroup';
 import type { Scene } from '@babylonjs/core/scene';
 import { drawRuns, isPooled } from './pool';
 import { choosesItself, redraw, shadowNear } from './aircraftShade';
@@ -35,6 +38,23 @@ export interface Hooks {
 const late = new WeakSet<AbstractMesh>();
 /** Whether it is better drawn after the rest: ground, most of which something hides. */
 export const isDrawnLate = (mesh: AbstractMesh) => late.has(mesh);
+/** Farther than anything: what is cut out is drawn from near to far (scene.ts), so these come after it. */
+const farthest = new BoundingInfo(new Vector3(0, -1e9, 0), new Vector3(0, -1e9, 0));
+const drawnLate = (host: Mesh) => {
+  late.add(host);
+  for (const part of host.subMeshes) part.getBoundingInfo = () => farthest;
+};
+// Babylon draws all that is solid before anything cut out. Among the trees the ground was then worked out
+// over the whole screen, and the trees put over nearly all of it: it goes at the end of what is cut out.
+const { dispatch } = RenderingGroup.prototype;
+RenderingGroup.prototype.dispatch = function (subMesh, mesh = subMesh.getMesh(), material) {
+  const { _opaqueSubMeshes: solid, _alphaTestSubMeshes: cutOut } = this as unknown as Record<string, { length: number; push(part: SubMesh): void }>;
+  const { length } = solid;
+  dispatch.call(this, subMesh, mesh, material);
+  if (solid.length === length || !late.has(mesh)) return;
+  solid.length = length;
+  cutOut.push(subMesh);
+};
 
 /** What a camera sees of a host's meshes, the nearest first. */
 interface Seen { meshes: Mesh[]; away: number[]; length: number }
@@ -226,10 +246,10 @@ export function createBatch(name: string, scene: Scene, { shadow = true, last = 
   };
   const start = (like: Mesh) => {
     plain = new Host(name, scene, like, all, false);
-    if (last) late.add(plain);
+    if (last) drawnLate(plain);
     if (!shadow) return;
     shaded = new Host(`${name} shaded`, scene, like, all, true);
-    if (last) late.add(shaded);
+    if (last) drawnLate(shaded);
     shaded.takes = (m, planes) => !ready() || shadowNear(scene, m, planes);
     plain.takes = (m, planes) => !shaded!.takes(m, planes);
     shaded.other = plain;
