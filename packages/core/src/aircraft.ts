@@ -62,7 +62,7 @@ export interface AirplaneLook {
    */
   cockpit: { eye: Vec3; width: number; cabin?: boolean; panelX?: number; fpv?: { tilt: number; fov: number } };
   /**
-   * Onboard camera on top of the fuselage: eye in the body frame, pitchDown in rad, and a
+   * Onboard camera, an RC airplane's between its wings (at the lens of its model's `wingCamera`): eye in the body frame, pitchDown in rad, and a
    * horizontal field of view (rad), so the same width of wing shows on any screen shape.
    */
   onboard: { eye: Vec3; pitchDown: number; fov: number };
@@ -293,7 +293,7 @@ export const AIRCRAFT: AircraftSpec[] = [
         fuselage: [0.95, 0.95, 0.95], wing: [0.85, 0.1, 0.1], trim: [0.85, 0.1, 0.1],
         // High wing: the pilot sits in the cabin under the wing, eyes just above the cowl.
         cockpit: { get eye() { return cadet().eye; }, width: 0.12 },
-        onboard: { eye: [0, 0.327, -0.3], pitchDown: 0.2, fov: 1.87 },
+        onboard: { eye: [0, 0.126, -0.08], pitchDown: 0.12, fov: 2.1 },
         chase: { distance: 5, height: 1.6 },
       },
     },
@@ -308,8 +308,8 @@ export const AIRCRAFT: AircraftSpec[] = [
         fuselage: [0.15, 0.3, 0.7], wing: [0.95, 0.8, 0.15], trim: [0.15, 0.3, 0.7],
         // Low wing: the pilot sits above the fuselage, looking over the nose.
         cockpit: { eye: [0, 0.11, 0.1], width: 0.13 },
-        // Further back and tilted down more: the low wing is otherwise at the screen's edge.
-        onboard: { eye: [0, 0.5, -0.7], pitchDown: 0.35, fov: 1.6 },
+        // Tilted down more, to show the low wing.
+        onboard: { eye: [0, 0.192, -0.16], pitchDown: 0.28, fov: 2.1 },
         chase: { distance: 5, height: 1.75 },
       },
     },

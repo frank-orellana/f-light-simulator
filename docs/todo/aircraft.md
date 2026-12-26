@@ -3,8 +3,6 @@
 Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Decisions to keep to: [DECISIONS.md](../DECISIONS.md), sections Flight, and Maps and content. Finished items go to [DONE.md](../others/DONE.md).
 
 - [ ] More airplanes, including aerobatic ones.
-- [ ] The onboard camera of RC airplanes (Frank, 2026-12-26, report 1226-CFFAD; not urgent): between the wings, as people mount one, for the picture on
-      the radio's screen too (core `aircraft.ts`, `onboard.eye`: now behind and over the wing); and a small camera to be seen on the models there.
 - [P] Full cockpits for the full-size aircraft: in their model files (seats, doors, radios,
       headliner); untried by Frank.
 - [ ] Tourer follow-ups:

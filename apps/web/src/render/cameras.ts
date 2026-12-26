@@ -217,7 +217,7 @@ export function createCameraRig(
     // surfaces apart, and they flicker. A drone's FPV camera sits a few centimetres behind its front
     // ducts, which show in the picture as on the real one; an RC cockpit is as small.
     const cockpit = view === 'cockpit' ? aircraft?.cockpit : undefined;
-    camera.minZ = cockpit?.fpv ? 0.01 : cockpit?.cabin ? 0.15 : view === 'cockpit' || view === 'onboard' ? 0.05 : FARTHEST_NEAR;
+    camera.minZ = cockpit?.fpv ? 0.01 : cockpit?.cabin ? 0.15 : view === 'onboard' ? 0.02 : view === 'cockpit' ? 0.05 : FARTHEST_NEAR;
     if (view === 'ground' || !aircraft) {
       // Standing beside the runway (an RC pilot or a spectator), eyes following the aircraft.
       lookAt(PILOT, plane.position.clone());
@@ -225,7 +225,7 @@ export function createCameraRig(
       return;
     }
     if (view === 'cockpit') mounted(new Vector3(...aircraft.cockpit.eye), -(aircraft.cockpit.fpv?.tilt ?? 0), turn);
-    // Above the fuselage, behind the wing: shows the nose and both wings, not the tail.
+    // Between the wings, as people mount one: shows the nose and both wings, not the tail.
     else if (view === 'onboard') mounted(new Vector3(...aircraft.onboard.eye), aircraft.onboard.pitchDown, turn);
     else chase(dt, aircraft, crashed, turn);
     if (shake > 0 && view !== 'chase') {

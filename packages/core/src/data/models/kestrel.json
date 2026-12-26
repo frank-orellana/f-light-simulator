@@ -62,6 +62,11 @@
       { "id": "blade2", "shape": "plate", "at": [0, 0, 0], "heading": 0.25, "roll": 3.1416, "outline": [[-0.0168, 0.0183], [0.0168, 0.0183], [0.0152, 0.0961], [0.0076, 0.151], [0, 0.1525], [-0.0076, 0.151], [-0.0152, 0.0961]], "thickness": 0.0034, "material": "black", "mass": 0.012 }
     ] },
     { "id": "motor", "shape": "cylinder", "at": [0, 0.19, 0.52], "pitch": -1.5708, "radius": 0.02, "height": 0.06, "material": "steel", "mass": 0.16, "seen": "never" },
+    { "id": "wingCamera", "shape": "group", "at": [0, 0.38, -0.18], "parts": [
+      { "id": "body", "shape": "box", "at": [0, 0, 0], "size": [0.03, 0.024, 0.02], "material": "rubber" },
+      { "id": "lens", "shape": "cylinder", "at": [-0.005, 0.002, 0.012], "pitch": -1.5708, "radius": 0.008, "height": 0.008, "material": "rubber", "detail": "high" },
+      { "id": "mount", "shape": "box", "at": [0, -0.0535, 0], "size": [0.012, 0.085, 0.014], "material": "rubber" }
+    ] },
     { "id": "battery", "shape": "box", "at": [0, 0.16, 0.2], "size": [0.045, 0.035, 0.14], "material": "black", "mass": 0.24, "seen": "never" },
     { "id": "radio", "shape": "box", "at": [0, 0.19, -0.05], "size": [0.06, 0.05, 0.12], "material": "black", "mass": 0.12, "seen": "never" },
     { "id": "wheel", "shape": "cylinder", "at": [0.15, 0.04, -0.1248], "roll": 1.5708, "radius": 0.04, "height": 0.024, "material": "rubber", "mirror": "x", "role": "wheel", "mass": 0.06 },

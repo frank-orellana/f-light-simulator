@@ -240,7 +240,7 @@ The smoke test also takes `--browser firefox` or `--browser webkit` after a
 `playwright install firefox` or `webkit`, as GitHub does on pull requests and pushes to main.
 
 ## Pictures
-`pnpm shot` takes a view (`chase`, `cockpit`, `onboard`, `ground`), a scene of the benchmark
+`pnpm shot` takes a view (`chase`, `cockpit`, `ground`), a scene of the benchmark
 (`houses`, `woods`, `overview`…), a place on the map (`--at x,z --away 60 --up 35`) or a camera
 (`--eye x,y,z --look x,y,z`). `--aircraft`, `--preset`, `--season`, `--map` and `--size` change
 the rest; `--ui` keeps the buttons. With `--at`, the camera looks into the sun, so shadows fall
