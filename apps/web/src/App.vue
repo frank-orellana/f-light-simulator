@@ -1425,7 +1425,7 @@ function closeReplay() {
 const recordingKey = (e: KeyboardEvent) => {
   if (e.code !== 'F8' || e.repeat) return;
   e.preventDefault();
-  void saveRecording();
+  saveRecording().catch(reportAsyncError);
 };
 /** Reload bypassing the cache: Firefox honours the non-standard flag, others ignore it. */
 const reloadPage = () => (location as Location & { reload(force?: boolean): void }).reload(true);
