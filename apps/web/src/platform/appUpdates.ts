@@ -11,12 +11,15 @@ interface Updates {
   installed(): Promise<Partial<Record<Channel, number>>>;
   install(app: { channel: Channel; url: string }): Promise<void>;
   addListener(event: 'progress', heard: (now: { part: number }) => void): Promise<{ remove(): Promise<void> }>;
+  addListener(event: 'done', heard: () => void): Promise<{ remove(): Promise<void> }>;
 }
 // In an object, as androidApp.ts's.
 let updates: Promise<{ plugin: Updates }> | undefined;
 const app = () => updates ??= import('@capacitor/core').then(({ registerPlugin }) => ({ plugin: registerPlugin<Updates>('Updates') }));
 
 export const installedApps = async () => (await app()).plugin.installed();
+/** Android has installed one: after its question is gone, so later than the return to the game. */
+export const onInstalled = async (heard: () => void) => (await app()).plugin.addListener('done', heard);
 /** What the computer has; rejects when it does not answer. */
 export async function builtApps(): Promise<AppUpdates> {
   const res = await fetch(`${UPDATES_URL}/apps.json`, { signal: AbortSignal.timeout(15_000) });

@@ -49,7 +49,9 @@ public class UpdatesPlugin extends Plugin {
             if (code == PackageInstaller.STATUS_PENDING_USER_ACTION) {
                 Intent ask = said.getParcelableExtra(Intent.EXTRA_INTENT);
                 if (ask != null) getActivity().startActivity(ask);
-            } else if (code != PackageInstaller.STATUS_SUCCESS && code != PackageInstaller.STATUS_FAILURE_ABORTED) { // aborted: the player said no
+            } else if (code == PackageInstaller.STATUS_SUCCESS) {
+                notifyListeners("done", new JSObject());
+            } else if (code != PackageInstaller.STATUS_FAILURE_ABORTED) { // aborted: the player said no
                 Toast.makeText(context, said.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE), Toast.LENGTH_LONG).show();
             }
         }

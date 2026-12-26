@@ -3,7 +3,7 @@
 // computer, to install over Wi-Fi (platform/appUpdates.ts).
 import { onBeforeUnmount, onMounted, ref } from 'vue';
 import { t } from '../i18n';
-import { APP_CHANNELS, builtApps, installApp, installedApps, openUpdatesPage, type AppUpdates, type Channel } from '../platform/appUpdates';
+import { APP_CHANNELS, builtApps, installApp, installedApps, onInstalled, openUpdatesPage, type AppUpdates, type Channel } from '../platform/appUpdates';
 import { reportAsyncError } from '../platform/errors';
 
 const here = ref<Partial<Record<Channel, number>>>({});
@@ -23,8 +23,13 @@ async function check() {
 }
 // Back from Android's installer, or from the computer's page.
 const seen = () => { if (!document.hidden) check().catch(reportAsyncError); };
+const installed = onInstalled(seen);
+installed.catch(reportAsyncError);
 onMounted(() => { seen(); document.addEventListener('visibilitychange', seen); });
-onBeforeUnmount(() => document.removeEventListener('visibilitychange', seen));
+onBeforeUnmount(() => {
+  document.removeEventListener('visibilitychange', seen);
+  installed.then((l) => l.remove()).catch(reportAsyncError);
+});
 
 const getting = ref<{ channel: Channel; part: number }>();
 const failed = ref<Channel>();
