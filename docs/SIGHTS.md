@@ -208,7 +208,7 @@ buildings, B a building model in a format we do not read yet, C a scan without m
 | Place here | Airport there | Fit | What one piece of work serves both |
 |---|---|---|---|
 | Manhattan and New York Harbor (4) | LaGuardia, Kennedy (7) | B | The city's CityGML model |
-| Golden Gate and San Francisco Bay (5) | San Francisco (4) | C | Buildings are built (2026-12-26); the bridges are not |
+| Golden Gate and San Francisco Bay (5) | San Francisco (4) | C | Buildings, the Golden Gate and the Bay Bridge's western half are built (2026-12-26); its eastern half is not |
 | Matterhorn, Jungfrau, Lucerne (2, 6, 12) | Zurich, Geneva (3, 6) | B | The Swiss buildings reader (CityGML, LV95) |
 | Mont Blanc and Chamonix (7) | Geneva (6) | B | Same; the French side needs the French scan |
 | Amsterdam, Rotterdam, Kinderdijk (8, 47, 75) | Schiphol (5) | B | The 3DBAG reader (CityJSON, RD) |
