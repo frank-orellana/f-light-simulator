@@ -126,8 +126,6 @@ Left for later:
       `ROW_NUMBER()` for the per-parent limit: written and reverted in PR 76) and the server
       tests run with it. Small gain: few Better Auth calls list rows with a join. Decide.
 - [ ] **Bug reports from inside the game** (ARCHITECTURE.md, Bug reports; in dev since 2026-12-26):
-      - [ ] The test server: deploy the API with it (Frank agrees first), put an `ADMIN_TOKEN` in `/etc/f-light-api.env` there and in
-        `~/.f-light/bug-servers.json` here. Then the Android test app's reports arrive (`pnpm bug-reports --from test`).
       - [ ] In VR: an entry on the VR menu, with the headset's picture. The tab is not seen there.
       - [ ] Safari: it may refuse the picture of the page; then the report has the 3D view alone. Untried.
       - [ ] Before players: say it in the privacy text, delete an account's reports with the account and put them in its
