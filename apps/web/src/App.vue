@@ -132,6 +132,7 @@ import { onBackground } from './platform/background';
 import { keepSaves } from './platform/storage';
 import { keepScreenOn } from './platform/wakeLock';
 import { onFullscreenLeft } from './ui/fullscreen';
+import { coverTurntable } from './ui/turntable';
 
 /** The aircraft was put somewhere (any reset): a race must not count gates across the jump. */
 let movedByReset = false;
@@ -2569,6 +2570,7 @@ watch(startMenuUp, (up) => {
   if (!up) startScene().catch(reportAsyncError);
 });
 watch(drawing, (on) => renderer?.setDrawing(on));
+watch(() => settingsOpen.value || calibrating.value, coverTurntable); // the menu's aircraft, under them
 /**
  * The 3D view with the last map and aircraft, parked behind the start menu. It waits till the
  * player has the menu's aircraft in view and picks no other for a moment: built on the same

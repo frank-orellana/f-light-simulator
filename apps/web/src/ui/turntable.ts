@@ -16,7 +16,7 @@ export interface Turntable {
   onLoading?: (on: boolean) => void;
 }
 
-let current: Turntable | undefined;
+let current: Turntable | undefined, covered = false;
 
 /** The menu's turntable, made when there is none. Throws when there is no 3D here. */
 export function turntable(): Turntable {
@@ -30,7 +30,14 @@ export function turntable(): Turntable {
       table.onLoading?.(on);
     }),
   };
+  table.preview.setCovered(covered);
   return (current = table);
+}
+
+/** A full screen opened over the menu, or closed: nobody sees the turntable, and drawing it slows that screen. */
+export function coverTurntable(on: boolean) {
+  covered = on;
+  current?.preview.setCovered(on);
 }
 
 /** Puts this aircraft on it, unless it is the one there. */

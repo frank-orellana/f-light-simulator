@@ -33,6 +33,8 @@ export interface Preview {
   turn(yaw: number, pitch: number): void;
   /** Holds the turntable still while the user is dragging it. */
   hold(held: boolean): void;
+  /** Under a full screen (the settings): it stands still, a model on its way still gets in. */
+  setCovered(on: boolean): void;
   resize(): void;
   /** What a model still loading waits for, for the report of one that hangs. */
   waitsFor(): string;
@@ -79,13 +81,13 @@ export function createPreview(canvas: HTMLCanvasElement, onLoading: (loading: bo
     onLoading(on);
   };
   const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
-  let held = false;
+  let held = false, covered = false;
   let pauseUntil = 0;
   let lastTime = 0;
   engine.runRenderLoop(() => {
     if (!seen) return;
     const now = performance.now();
-    const spinning = !reducedMotion?.matches && !loading && !pending && !held && now >= pauseUntil;
+    const spinning = !reducedMotion?.matches && !loading && !pending && !held && !covered && now >= pauseUntil;
     if (spinning) {
       if (lastTime) {
         camera.alpha -= SPIN * Math.min((now - lastTime) / 1000, 0.1);
@@ -232,6 +234,7 @@ export function createPreview(canvas: HTMLCanvasElement, onLoading: (loading: bo
       held = on;
       if (!on) pauseUntil = performance.now() + PAUSE_MS;
     },
+    setCovered(on) { covered = on; },
     resize() {
       engine.resize();
       fit();
