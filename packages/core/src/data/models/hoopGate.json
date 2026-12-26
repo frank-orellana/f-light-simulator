@@ -9,17 +9,7 @@
     "dark": { "colour": "#4a4d52", "rough": 0.6 }
   },
   "parts": [
-    { "id": "ring", "shape": "lathe", "at": [0, 1.5, 0], "pitch": 1.5708, "profile": [[0.95, -0.04], [1.05, -0.04], [1.05, 0.04], [0.95, 0.04]], "material": "orange" },
-    { "id": "hit1", "shape": "box", "at": [1, 1.5, 0], "roll": -1.5708, "size": [0.66, 0.1, 0.1], "material": "orange", "solid": true, "seen": "never", "detail": "high" },
-    { "id": "hit2", "shape": "box", "at": [0.809, 2.0878, 0], "roll": -2.1991, "size": [0.66, 0.1, 0.1], "material": "orange", "solid": true, "seen": "never", "detail": "high" },
-    { "id": "hit3", "shape": "box", "at": [0.309, 2.4511, 0], "roll": -2.8274, "size": [0.66, 0.1, 0.1], "material": "orange", "solid": true, "seen": "never", "detail": "high" },
-    { "id": "hit4", "shape": "box", "at": [-0.309, 2.4511, 0], "roll": -3.4558, "size": [0.66, 0.1, 0.1], "material": "orange", "solid": true, "seen": "never", "detail": "high" },
-    { "id": "hit5", "shape": "box", "at": [-0.809, 2.0878, 0], "roll": -4.0841, "size": [0.66, 0.1, 0.1], "material": "orange", "solid": true, "seen": "never", "detail": "high" },
-    { "id": "hit6", "shape": "box", "at": [-1, 1.5, 0], "roll": -4.7124, "size": [0.66, 0.1, 0.1], "material": "orange", "solid": true, "seen": "never", "detail": "high" },
-    { "id": "hit7", "shape": "box", "at": [-0.809, 0.9122, 0], "roll": -5.3407, "size": [0.66, 0.1, 0.1], "material": "orange", "solid": true, "seen": "never", "detail": "high" },
-    { "id": "hit8", "shape": "box", "at": [-0.309, 0.5489, 0], "roll": -5.969, "size": [0.66, 0.1, 0.1], "material": "orange", "solid": true, "seen": "never", "detail": "high" },
-    { "id": "hit9", "shape": "box", "at": [0.309, 0.5489, 0], "roll": -6.5973, "size": [0.66, 0.1, 0.1], "material": "orange", "solid": true, "seen": "never", "detail": "high" },
-    { "id": "hit10", "shape": "box", "at": [0.809, 0.9122, 0], "roll": -7.2257, "size": [0.66, 0.1, 0.1], "material": "orange", "solid": true, "seen": "never", "detail": "high" },
+    { "id": "ring", "shape": "lathe", "at": [0, 1.5, 0], "pitch": 1.5708, "profile": [[0.95, -0.04], [1.05, -0.04], [1.05, 0.04], [0.95, 0.04]], "material": "orange", "solid": true },
     { "id": "post", "shape": "box", "at": [0, 0.24, 0], "size": [0.08, 0.44, 0.08], "material": "dark", "solid": true },
     { "id": "foot", "shape": "box", "at": [0, 0.02, 0], "size": [0.6, 0.04, 0.5], "material": "dark", "solid": true }
   ]

@@ -168,11 +168,11 @@ function resized(part: ModelPart, f: Vec3): ModelPart {
     case 'box': case 'mesh': return { ...part, size: [size(part.size[0] * f[0]), size(part.size[1] * f[1]), size(part.size[2] * f[2])] };
     case 'cylinder': return {
       ...part, radius: size(part.radius * across), height: size(part.height * f[1]),
-      ...(part.topRadius ? { topRadius: size(part.topRadius * across) } : {}),
+      ...(part.topRadius ? { topRadius: size(part.topRadius * across) } : {}), ...(part.hole ? { hole: size(part.hole * across) } : {}),
     };
     case 'sphere': return { ...part, radius: size(part.radius * oneOf(f)) };
     // A bar gets longer, not thicker, unless it is resized as a whole.
-    case 'tube': return { ...part, path: part.path.map((p) => point([p[0] * f[0], p[1] * f[1], p[2] * f[2]])), ...(whole ? { radius: size(part.radius * f[0]) } : {}) };
+    case 'tube': return { ...part, path: part.path.map((p) => point([p[0] * f[0], p[1] * f[1], p[2] * f[2]])), ...(whole ? { radius: size(part.radius * f[0]), ...(part.hole ? { hole: size(part.hole * f[0]) } : {}) } : {}) };
     case 'plate': return { ...part, outline: part.outline.map((p): Vec2 => [metres(p[0] * f[0]), metres(p[1] * f[1])]), thickness: size(part.thickness * f[2]) };
     case 'lathe': return { ...part, profile: part.profile.map((p): Vec2 => [metres(p[0] * across), metres(p[1] * f[1])]) };
     case 'wing': return {

@@ -478,7 +478,7 @@ export const en = {
     },
     fields: {
       id: 'Name', x: 'Right (m)', y: 'Up (m)', z: 'Front (m)', heading: 'Heading (°)', pitch: 'Pitch (°)', roll: 'Roll (°)',
-      width: 'Width (m)', height: 'Height (m)', length: 'Length (m)', radius: 'Radius (m)', topRadius: 'Top radius (m)', bevel: 'Rounded edges (m)', sides: 'Sides', auto: 'by its size', thickness: 'Thickness (m)',
+      width: 'Width (m)', height: 'Height (m)', length: 'Length (m)', radius: 'Radius (m)', topRadius: 'Top radius (m)', hole: 'Hole radius (m)', bevel: 'Rounded edges (m)', sides: 'Sides', auto: 'by its size', thickness: 'Thickness (m)',
       path: 'Path: right, up, front (m)', outline: 'Outline: right, up (m)', profile: 'Profile: radius, up (m)',
       material: 'Material', faces: 'Other materials on some sides', sameFace: 'As the rest', count: 'Copies', step: 'Each copy moved by', mirror: 'Mirrored', detail: 'Shown in', solid: 'Solid: aircraft hit it', solidShape: 'Aircraft hit it as',
       span: 'Span, one side (m)', chord: 'Chord (m)', tipChord: 'Tip chord (m)', sweep: 'Sweep (m)', inside: 'Inside the body (m)', thicknessRatio: 'Thickness ÷ chord', airfoil: 'Airfoil',
@@ -596,6 +596,7 @@ export const en = {
       sides: 'How round it is: 6 is a hexagon, 32 looks smooth. Half as many in low detail. Empty: more when it is bigger',
       bevel: 'How far its edges are rounded off, in high detail; 0 is sharp. Takes 44 triangles in place of 12',
       topRadius: 'Empty: the same as the radius. 0: a cone',
+      hole: 'Open all through, to this radius: a pipe, a tyre. 0: solid. From 5 cm on, aircraft can fly into it',
       mirror: 'Mirrored copies across the middle of its group, or of the model',
       detail: 'A plain part shown only in low detail can stand in for many small ones',
       solid: 'On a map, aircraft crash into it or land on it; without it they go through. The game hits plain boxes, not the exact shape. Solid boxes, at the top, shows them',

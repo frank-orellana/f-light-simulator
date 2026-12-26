@@ -178,10 +178,10 @@ function circleProfile(radius: number, detail: Detail): Vec2[] {
   });
 }
 
-const cylinderProfile = (radius: number, top: number, height: number): Vec2[] =>
-  [[0, -height / 2], [radius, -height / 2], ...(top > 0 ? [[top, height / 2] as Vec2] : []), [0, height / 2]];
+const cylinderProfile = (radius: number, top: number, height: number, hole?: number): Vec2[] =>
+  hole ? [[hole, -height / 2], [radius, -height / 2], [top, height / 2], [hole, height / 2]] : [[0, -height / 2], [radius, -height / 2], ...(top > 0 ? [[top, height / 2] as Vec2] : []), [0, height / 2]];
 
-function tubeTriangles({ path, radius }: TubePart, detail: Detail): Triangle[] {
+function tubeTriangles({ path, radius, hole }: TubePart, detail: Detail): Triangle[] {
   const n = path.length, sides = sidesFor(radius, detail);
   const ways = path.slice(1).map((p, i) => normalize(sub(p, path[i])));
   const less = (a: Vec3, b: Vec3, k: number): Vec3 => [a[0] - b[0] * k, a[1] - b[1] * k, a[2] - b[2] * k];
@@ -209,6 +209,19 @@ function tubeTriangles({ path, radius }: TubePart, detail: Detail): Triangle[] {
   const corner = (ring: number, k: number): Corner => ({ p: rings[ring][k % sides], uv: [((2 * Math.PI * k) / sides) * radius, -lengths[ring]] });
   for (let i = 0; i < n - 1; i++) {
     for (let k = 0; k < sides; k++) out.push(...quad(corner(i, k), corner(i, k + 1), corner(i + 1, k + 1), corner(i + 1, k), { smooth: 0 }));
+  }
+  if (hole) {
+    // A pipe: the same rings nearer the middle, seen from inside, and a rim at either end.
+    const share = hole / radius;
+    const inner = (ring: number, k: number): Corner => {
+      const { p, uv } = corner(ring, k), c = path[ring];
+      return { p: [c[0] + (p[0] - c[0]) * share, c[1] + (p[1] - c[1]) * share, c[2] + (p[2] - c[2]) * share], uv: [uv[0] * share, uv[1]] };
+    };
+    for (let k = 0; k < sides; k++) {
+      for (let i = 0; i < n - 1; i++) out.push(...quad(inner(i, k + 1), inner(i, k), inner(i + 1, k), inner(i + 1, k + 1), { smooth: 1 }));
+      out.push(...quad(corner(0, k + 1), corner(0, k), inner(0, k), inner(0, k + 1), {}), ...quad(corner(n - 1, k), corner(n - 1, k + 1), inner(n - 1, k + 1), inner(n - 1, k), {}));
+    }
+    return out;
   }
   const cap = (ring: number, k: number): Corner => {
     const t = (2 * Math.PI * k) / sides;
@@ -346,7 +359,7 @@ function shapeTriangles(part: ShapePart, detail: Detail): Triangle[] {
   switch (part.shape) {
     case 'box': return part.bevel && detail === 'high' ? bevelledBox(part.size, part.bevel) : boxTriangles(part.size);
     case 'mesh': return boxTriangles(part.size); // without its piece at hand
-    case 'cylinder': return latheTriangles(cylinderProfile(part.radius, part.topRadius ?? part.radius, part.height), detail, part.sides);
+    case 'cylinder': return latheTriangles(cylinderProfile(part.radius, part.topRadius ?? part.radius, part.height, part.hole), detail, part.sides);
     case 'sphere': return latheTriangles(circleProfile(part.radius, detail), detail, undefined, true);
     case 'lathe': return latheTriangles(part.profile, detail, part.sides);
     case 'tube': return tubeTriangles(part, detail);

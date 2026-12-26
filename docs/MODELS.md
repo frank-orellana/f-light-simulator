@@ -66,11 +66,13 @@ A small format of our own, like an SVG in 3D. The types and what each field mean
 - **Solid parts make what can be hit.** Each is a box in the physics, with the shape in it that is solid when
   that is not all of it (core `solidShape.ts`): a cylinder or a cone, a ball, a tube's stretches, and a wing with its
   taper and sweep are exactly as drawn; a lathe, a loft or a plate's outline (an arch) is as few stretches as follow it (a loft with `round` of 0.75
-  or more is an ellipse across, else square). An outside piece is the box around it. A round part costs no
+  or more is an ellipse across, else square). An outside piece is the box around it. **What is open is open:** a `hole` in a
+  cylinder or a tube (a tyre, a pipe, a bent playground tube) and the opening of a turned ring or bowl can be flown into
+  from a radius of 5 cm on; smaller ones are closed. A round part costs no
   more to check than a box, so make the real parts solid (a person's body and limbs, an aircraft's wing) and not a box
   round them all. A solid group gives one box around everything in it (a wire net), with no way through: for what looks
-  open (railings, a truss), make the parts inside solid instead. Or with `"solid": "round"` one upright round shape (a
-  stack of tyres). The editor's Solid button shows them.
+  open (railings, a truss), make the parts inside solid instead. Or with `"solid": "round"` one round shape, across
+  whichever axis it is round about (a stack of tyres stands, a wheel lies). The editor's Solid button shows them.
 - **Parts nobody sees** (`seen` `never`) can be solid: plain boxes that stand for a shape too fine or
   too hollow to hit as it is (a kart, a tunnel's walls). The editor shows them faint.
 - **Low detail** has fewer sides on round shapes, and is what Low and Medium scenery show even close

@@ -6,6 +6,7 @@
   "placing": { "surface": "concrete" },
   "materials": {
     "brick": { "colour": "#9c4a37", "rough": 0.9 },
+    "tile": { "colour": "#a2472f", "rough": 0.85 },
     "cream": { "colour": "#e9dfc4", "rough": 0.8 },
     "pane": { "colour": "#8fb4c4", "rough": 0.1 },
     "darkWood": { "colour": "#4a3020", "rough": 0.7 },
@@ -49,6 +50,7 @@
     ] },
     { "id": "cornice", "shape": "box", "at": [0, 9.05, 0], "size": [6.4, 0.35, 9.4], "material": "stone", "solid": true },
     { "id": "parapet", "shape": "box", "at": [0, 9.4, 4.45], "size": [6, 0.6, 0.25], "material": "brick", "solid": true },
-    { "id": "chimney", "shape": "box", "at": [2.4, 9.9, -2], "size": [0.8, 1.8, 0.8], "material": "brick", "solid": true }
+    { "id": "chimney", "shape": "box", "at": [2.4, 9.9, -2], "size": [0.8, 1.8, 0.8], "material": "brick", "solid": true },
+    { "id": "chimneyPot", "shape": "cylinder", "at": [2.4, 11.05, -2], "radius": 0.22, "hole": 0.17, "height": 0.5, "sides": 10, "material": "tile", "solid": true }
   ]
 }

@@ -132,13 +132,17 @@ const boxP = vec3(), boxFrom = vec3();
 const bounds = vec3(), origin = vec3(), up = vec3();
 
 /** The highest point of a turned box above x, z: where a vertical line leaves it; NaN if it misses. */
-function turnedTopAt(s: Structure, x: number, z: number, underside = false): number {
+function turnedTopAt(s: Structure, x: number, z: number, underside = false, below = Infinity): number {
   const t = turnedBox(s), { level } = t;
   const dx = x - t.c[0], dz = z - t.c[2];
   // The line (x, c.y + k, z) in the box's axes: origin + k * up.
   origin[0] = dx * t.ex[0] + dz * t.ex[2]; origin[1] = dx * t.ey[0] + dz * t.ey[2]; origin[2] = dx * t.ez[0] + dz * t.ez[2];
   up[0] = t.ex[1]; up[1] = t.ey[1]; up[2] = t.ez[1];
-  if (s.shape) return lineThrough(s.shape, t.half, origin, up) ? t.c[1] + (underside ? range.lo : range.hi) : NaN;
+  if (s.shape) {
+    if (!lineThrough(s.shape, t.half, origin, up)) return NaN;
+    // In a pipe, its floor.
+    return t.c[1] + (underside ? range.lo : t.c[1] + range.hi > below && range.openLo > range.lo ? range.openLo : range.hi);
+  }
   bounds[0] = level.width / 2; bounds[1] = level.top; bounds[2] = level.length / 2;
   let lo = -Infinity, hi = Infinity;
   for (let i = 0; i < 3; i++) {
@@ -153,9 +157,9 @@ function turnedTopAt(s: Structure, x: number, z: number, underside = false): num
   return hi > lo ? t.c[1] + (underside ? lo : hi) : NaN;
 }
 
-/** The height of the structure's top above x, z (its roof, sloping if pitched); NaN outside. */
-export function topAt(s: Structure, x: number, z: number): number {
-  if (isTurned(s)) return turnedTopAt(s, x, z);
+/** The height of the structure's top above x, z (its roof, sloping if pitched); NaN outside. below: where that is higher, the floor inside it, if it is a pipe. */
+export function topAt(s: Structure, x: number, z: number, below = Infinity): number {
+  if (isTurned(s)) return turnedTopAt(s, x, z, false, below);
   const heading = s.heading ?? 0;
   const dx = x - s.x, dz = z - s.z;
   const cos = Math.cos(heading), sin = Math.sin(heading);
@@ -217,7 +221,7 @@ export function insideStructure(s: Structure, p: Vec3, out: Touch, from?: Vec3, 
     if (from) intoBox(t, from, boxFrom);
     if (s.shape) {
       if (Math.abs(boxP[0]) > t.half[0] + SEAM || Math.abs(boxP[1]) > t.half[1] + SEAM || Math.abs(boxP[2]) > t.half[2] + SEAM) return false;
-      const face = shapeWayOut(s.shape, t.half, boxP, from && boxFrom, covered, KERB);
+      const face = shapeWayOut(s.shape, t.half, boxP, from && boxFrom, covered, t.ey[1] > 0.7 ? KERB : 0); // the end of one lying down is no top
       if (face < 0) return false;
       lastFace = face;
       out.depth = way.depth;
@@ -374,7 +378,7 @@ export function fieldWorld(map: FieldMap, trees: readonly Tree[] = map.trees, so
       for (let n = 0; n < list.length; n++) {
         const s = list[n], i = n * 6;
         if (x < space[i] || x > space[i + 1] || z < space[i + 2] || z > space[i + 3]) continue;
-        const top = topAt(s, x, z);
+        const top = topAt(s, x, z, below);
         if (top > h && top <= below && !(city && isBuildingKind(s.kind) && city.replaces(s))) h = top;
       }
       return city ? Math.max(h, city.topAt(x, z, height, sea, below)) : h;

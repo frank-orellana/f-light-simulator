@@ -18,9 +18,9 @@
   "parts": [
     { "id": "felt", "shape": "box", "at": [0, 0.03, 0], "size": [1, 0.06, 2.4], "material": "turf", "solid": true },
     { "id": "border", "shape": "box", "at": [0.55, 0.08, 0], "size": [0.1, 0.16, 2.4], "material": "brickEdge", "mirror": "x", "solid": true },
-    { "id": "wall", "shape": "box", "at": [0, 0.3, -0.2], "size": [1, 0.5, 0.08], "material": "cream" },
+    { "id": "wall", "shape": "box", "at": [0, 0.3, -0.2], "size": [1, 0.5, 0.08], "material": "cream", "solid": true },
     { "id": "pipe1", "shape": "group", "at": [-0.32, 0.21, 0.25], "parts": [
-      { "id": "pipe", "shape": "lathe", "at": [0, 0, 0], "pitch": 1.5708, "profile": [[0.115, -0.45], [0.145, -0.45], [0.145, 0.45], [0.115, 0.45]], "sides": 20, "material": "signRed" },
+      { "id": "pipe", "shape": "lathe", "at": [0, 0, 0], "pitch": 1.5708, "profile": [[0.115, -0.45], [0.145, -0.45], [0.145, 0.45], [0.115, 0.45]], "sides": 20, "material": "signRed", "solid": true },
       { "id": "mouth", "shape": "lathe", "at": [0, 0, -0.44], "pitch": 1.5708, "profile": [[0.114, -0.03], [0.165, -0.03], [0.165, 0.03], [0.114, 0.03]], "sides": 20, "material": "white", "detail": "high" },
       { "id": "dark", "shape": "cylinder", "at": [0, 0, 0.1], "pitch": 1.5708, "radius": 0.113, "height": 0.01, "sides": 20, "material": "cup", "detail": "high" },
       { "id": "darkPlain", "shape": "group", "at": [0, 0, 0.1], "pitch": 1.5708, "detail": "low", "parts": [
@@ -28,7 +28,7 @@
       ] }
     ] },
     { "id": "pipe2", "shape": "group", "at": [0, 0.21, 0.25], "parts": [
-      { "id": "pipe", "shape": "lathe", "at": [0, 0, 0], "pitch": 1.5708, "profile": [[0.115, -0.45], [0.145, -0.45], [0.145, 0.45], [0.115, 0.45]], "sides": 20, "material": "yellow" },
+      { "id": "pipe", "shape": "lathe", "at": [0, 0, 0], "pitch": 1.5708, "profile": [[0.115, -0.45], [0.145, -0.45], [0.145, 0.45], [0.115, 0.45]], "sides": 20, "material": "yellow", "solid": true },
       { "id": "mouth", "shape": "lathe", "at": [0, 0, -0.44], "pitch": 1.5708, "profile": [[0.114, -0.03], [0.165, -0.03], [0.165, 0.03], [0.114, 0.03]], "sides": 20, "material": "white" },
       { "id": "dark", "shape": "cylinder", "at": [0, 0, 0.1], "pitch": 1.5708, "radius": 0.113, "height": 0.01, "sides": 20, "material": "cup", "detail": "high" },
       { "id": "darkPlain", "shape": "group", "at": [0, 0, 0.1], "pitch": 1.5708, "detail": "low", "parts": [
@@ -36,13 +36,12 @@
       ] }
     ] },
     { "id": "pipe3", "shape": "group", "at": [0.32, 0.21, 0.25], "parts": [
-      { "id": "pipe", "shape": "lathe", "at": [0, 0, 0], "pitch": 1.5708, "profile": [[0.115, -0.45], [0.145, -0.45], [0.145, 0.45], [0.115, 0.45]], "sides": 20, "material": "blue" },
+      { "id": "pipe", "shape": "lathe", "at": [0, 0, 0], "pitch": 1.5708, "profile": [[0.115, -0.45], [0.145, -0.45], [0.145, 0.45], [0.115, 0.45]], "sides": 20, "material": "blue", "solid": true },
       { "id": "mouth", "shape": "lathe", "at": [0, 0, -0.44], "pitch": 1.5708, "profile": [[0.114, -0.03], [0.165, -0.03], [0.165, 0.03], [0.114, 0.03]], "sides": 20, "material": "white" },
       { "id": "dark", "shape": "cylinder", "at": [0, 0, 0.1], "pitch": 1.5708, "radius": 0.113, "height": 0.01, "sides": 20, "material": "cup", "detail": "high" },
       { "id": "darkPlain", "shape": "group", "at": [0, 0, 0.1], "pitch": 1.5708, "detail": "low", "parts": [
         { "id": "plain", "shape": "loft", "pitch": 1.5708, "sections": [{ "z": -0.005, "width": 0.2034, "height": 0.2034, "round": 0 }, { "z": 0.005, "width": 0.2034, "height": 0.2034, "round": 0 }], "material": "cup", "detail": "high" }
       ] }
-    ] },
-    { "id": "hit", "shape": "box", "at": [0, 0.3, 0.2], "size": [1, 0.5, 1], "material": "cream", "solid": true, "seen": "never", "detail": "high" }
+    ] }
   ]
 }

@@ -809,7 +809,7 @@ export function boxSpanAt(b: ObjectBox, x: number, z: number): [number, number] 
   const dx = x - b.x, dz = z - b.z;
   if (b.shape) {
     const along = (v: Vec3) => a.map((axis) => dot(v, axis)) as Vec3;
-    return lineThrough(b.shape, half, along([dx, 0, dz]), along([0, 1, 0])) ? [cy + range.lo, cy + range.hi] : undefined;
+    return lineThrough(b.shape, half, along([dx, 0, dz]), along([0, 1, 0])) ? [cy + range.lo, cy + range.hi] : undefined; // a pipe with what is in it
   }
   let lo = -Infinity, hi = Infinity;
   for (let i = 0; i < 3; i++) {

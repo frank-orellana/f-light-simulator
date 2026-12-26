@@ -75,7 +75,7 @@ function boxIn(frame: Frame, at: Vec3, size: Vec3, shape?: SolidShape, turn: Axe
 }
 
 /** Something along an axis: where, its middle and its half size there, as a shape's ends have them. */
-interface Station { t: number; at: Vec2; half: Vec2 }
+interface Station { t: number; at: Vec2; half: Vec2; hole?: Vec2 }
 
 /** The stretches that follow stations with steps between them no farther off than stray, m, as few as reach. */
 function stretches(stations: readonly Station[], stray: number): [Station, Station][] {
@@ -103,7 +103,7 @@ function stretch(frame: Frame, along: 0 | 1 | 2, [a, b]: readonly [Station, Stat
     at[axis] = (lo + hi) / 2;
     size[axis] = hi - lo;
   }
-  const end = (s: Station): ShapeEnd => ({ at: [tidy(s.at[0] - at[i]), tidy(s.at[1] - at[j])], half: [tidy(s.half[0]), tidy(s.half[1])] });
+  const end = (s: Station): ShapeEnd => ({ at: [tidy(s.at[0] - at[i]), tidy(s.at[1] - at[j])], half: [tidy(s.half[0]), tidy(s.half[1])], ...(s.hole ? { hole: [tidy(s.hole[0]), tidy(s.hole[1])] as const } : {}) });
   const same = !round && [0, 1].every((n) => Math.abs(a.at[n] - b.at[n]) + Math.abs(a.half[n] - b.half[n]) < 1e-9);
   return boxIn(frame, at, size, same ? undefined : { along, ...(round ? { round } : {}), ends: [end(a), end(b)] });
 }
@@ -115,17 +115,24 @@ const PLATE_STRAY = 0.01;
 /** A loft with corners rounder than this is an ellipse across, else a box. */
 const ROUND = 0.75;
 
-/** The outside of a lathe from its foot up: its radius on either side of each height it has a corner at. */
-function outsideOf(profile: readonly Vec2[]): Station[] {
-  const ys = [...new Set(profile.map((p) => p[1]))].sort((a, b) => a - b), sides = profile.map((p, i) => [p, profile[(i + 1) % profile.length]] as const);
-  return ys.slice(1).flatMap((high, i) => {
-    const low = ys[i];
-    // The farthest out of the sides that pass from one height to the next.
-    const at = (y: number) => Math.max(0, ...sides.filter(([p, q]) => Math.min(p[1], q[1]) <= low && Math.max(p[1], q[1]) >= high)
-      .map(([p, q]) => p[0] + (q[0] - p[0]) * (y - p[1]) / (q[1] - p[1])));
-    return [low, high].map((y): Station => ({ t: y, at: [0, 0], half: [at(y), at(y)] }));
-  });
+/** A hole of a smaller radius than this is closed: nothing flies into it, m. */
+const LEAST_HOLE = 0.05;
+
+/** A lathe as round stretches up its axis: hollow where its profile leaves it open (a ring, a bowl), with what stands in the opening apart. */
+function turnedRuns(profile: readonly Vec2[]): [Station, Station][] {
+  const stray = range(profile, 0)[1] * STRAY;
+  const all = runsOf(profile.map(([r, y]): Vec2 => [y, r]), 0).flatMap((run) => stretches(run, stray)).map((two) => two.map((s): Station => {
+    const out = s.at[0] + s.half[0], hole = Math.max(0, s.at[0] - s.half[0]);
+    return { t: s.t, at: [0, 0], half: [out, out], hole: [hole, hole] };
+  }) as [Station, Station]);
+  const open = (two: readonly Station[]) => Math.max(...two.map((s) => s.hole![0])) >= LEAST_HOLE;
+  const solid = all.map((two) => (open(two) ? two : two.map(({ hole: _, ...s }) => s) as [Station, Station]));
+  // What is within one that was closed is in it already.
+  return solid.filter((two, i) => !solid.some((o, j) => j !== i && !o[0].hole && o[0].t <= two[0].t + 1e-9 && o[1].t >= two[1].t - 1e-9
+    && two.every((s, k) => all[j][k].hole![0] > 0 && s.half[0] <= Math.max(...all[j].map((h) => h.hole![0])) + stray)));
 }
+
+const holeOf = (hole?: number): { hole?: Vec2 } => (hole && hole >= LEAST_HOLE ? { hole: [hole, hole] } : {});
 
 /** An outline as runs along x, each with one top and one underside at every x: an arch is its two legs and what is over them. */
 function runsOf(outline: readonly Vec2[], half: number): Station[][] {
@@ -163,7 +170,7 @@ export function solidBoxes(model: { parts: readonly ModelPart[] }): PropBox[] {
         if (part.shape === 'group') walk(part.parts, frame);
       } else if (part.shape === 'tube') {
         part.path.slice(1).forEach((b, i) => {
-          const a = part.path[i], d = sub(b, a), l = Math.hypot(...d), r = part.radius, end: ShapeEnd = { at: [0, 0], half: [r, r] };
+          const a = part.path[i], d = sub(b, a), l = Math.hypot(...d), r = part.radius, end: ShapeEnd = { at: [0, 0], half: [r, r], ...holeOf(part.hole) };
           const middle = a.map((v, k) => (v + b[k]) / 2) as Vec3;
           out.push(boxIn(frame, middle, [r * 2, r * 2, l], { along: 2, round: true, ends: [end, end] }, axesOf(Math.atan2(d[0], d[2]), Math.asin(Math.max(-1, Math.min(1, d[1] / l))))));
         });
@@ -173,10 +180,10 @@ export function solidBoxes(model: { parts: readonly ModelPart[] }): PropBox[] {
         const round = part.sections.every((s) => (s.round ?? 0.5) >= ROUND);
         for (const two of stretches(stations, across / 2 * STRAY)) out.push(stretch(frame, 2, two, round));
       } else if (part.shape === 'cylinder') {
-        const end = (r: number, t: number): Station => ({ t, at: [0, 0], half: [r, r] });
+        const end = (r: number, t: number): Station => ({ t, at: [0, 0], half: [r, r], ...holeOf(part.hole) });
         out.push(stretch(frame, 1, [end(part.radius, -part.height / 2), end(part.topRadius ?? part.radius, part.height / 2)], true));
       } else if (part.shape === 'lathe') {
-        for (const two of stretches(outsideOf(part.profile), range(part.profile, 0)[1] * STRAY)) out.push(stretch(frame, 1, two, true));
+        for (const two of turnedRuns(part.profile)) out.push(stretch(frame, 1, two, true));
       } else if (part.shape === 'wing') {
         const { span, chord, tipChord = chord, sweep = 0 } = part;
         const y = range(airfoilOutline(part.airfoil, part.thicknessRatio ?? THICKNESS_RATIO, 20), 1);
@@ -189,8 +196,13 @@ export function solidBoxes(model: { parts: readonly ModelPart[] }): PropBox[] {
         out.push(boxIn(frame, [0, 0, 0], [part.radius * 2, part.radius * 2, part.radius * 2], { ball: true }));
       } else {
         const { min, max } = part.shape === 'group' ? partsBounds(part.parts) : shapeBounds(part);
-        const middle = min.map((v, k) => (v + max[k]) / 2) as Vec3, size = sub(max, min), end: ShapeEnd = { at: [0, 0], half: [size[0] / 2, size[2] / 2] };
-        out.push(boxIn(frame, middle, size, part.solid === 'round' ? { along: 1, round: true, ends: [end, end] } : undefined));
+        const middle = min.map((v, k) => (v + max[k]) / 2) as Vec3, size = sub(max, min);
+        if (part.solid !== 'round') { out.push(boxIn(frame, middle, size)); continue; }
+        // Round about the axis it is most nearly as wide across both ways: a stack of tyres stands, a wheel lies.
+        const uneven = ([1, 2, 0] as const).map((k) => { const [a, b] = size.filter((_, i) => i !== k); return { k, by: Math.max(a, b) / Math.min(a, b) }; });
+        const along = uneven.reduce((best, o) => (o.by < best.by - 0.01 ? o : best)).k, [a, b] = size.filter((_, i) => i !== along);
+        const end: ShapeEnd = { at: [0, 0], half: [a / 2, b / 2] };
+        out.push(boxIn(frame, middle, size, { along, round: true, ends: [end, end] }));
       }
     }
   };

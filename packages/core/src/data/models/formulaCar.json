@@ -58,12 +58,12 @@
     { "id": "frontArmBack", "shape": "tube", "radius": 0.016, "path": [[0.24, 0.4, 1.2], [0.72, 0.36, 1.7]], "material": "black", "repeat": { "count": 2, "step": [0, -0.18, 0] }, "mirror": "x", "detail": "high" },
     { "id": "rearArm", "shape": "tube", "radius": 0.018, "path": [[0.15, 0.42, -1.6], [0.7, 0.38, -1.85]], "material": "black", "repeat": { "count": 2, "step": [0, -0.2, 0] }, "mirror": "x", "detail": "high" },
     { "id": "driveShaft", "shape": "tube", "radius": 0.025, "path": [[-0.7, 0.34, -1.85], [0.7, 0.34, -1.85]], "material": "steel", "detail": "high" },
-    { "id": "frontWheel", "shape": "group", "at": [0.83, 0.335, 1.75], "roll": 1.5708, "mirror": "x", "solid": true, "parts": [
+    { "id": "frontWheel", "shape": "group", "at": [0.83, 0.335, 1.75], "roll": 1.5708, "mirror": "x", "solid": "round", "parts": [
       { "id": "tyre", "shape": "lathe", "at": [0, 0, 0], "profile": [[0.201, -0.15], [0.3015, -0.15], [0.335, -0.108], [0.335, 0.108], [0.3015, 0.15], [0.201, 0.15]], "material": "rubber", "detail": "high" },
       { "id": "rim", "shape": "lathe", "at": [0, 0, 0], "profile": [[0, -0.09], [0.201, -0.09], [0.201, 0.126], [0.1675, 0.126], [0.134, 0.03], [0.0536, 0.03], [0.0402, 0.09], [0, 0.09]], "material": "black", "detail": "high" },
       { "id": "plain", "shape": "plate", "at": [0, 0, 0], "pitch": 1.5708, "outline": [[0.3188, 0.132], [0.132, 0.3188], [-0.132, 0.3188], [-0.3188, 0.132], [-0.3188, -0.132], [-0.132, -0.3188], [0.132, -0.3188], [0.3188, -0.132]], "thickness": 0.3, "material": "rubber", "detail": "low" }
     ] },
-    { "id": "rearWheel", "shape": "group", "at": [0.81, 0.335, -1.85], "roll": 1.5708, "mirror": "x", "solid": true, "parts": [
+    { "id": "rearWheel", "shape": "group", "at": [0.81, 0.335, -1.85], "roll": 1.5708, "mirror": "x", "solid": "round", "parts": [
       { "id": "tyre", "shape": "lathe", "at": [0, 0, 0], "profile": [[0.201, -0.19], [0.3015, -0.19], [0.335, -0.1368], [0.335, 0.1368], [0.3015, 0.19], [0.201, 0.19]], "material": "rubber", "detail": "high" },
       { "id": "rim", "shape": "lathe", "at": [0, 0, 0], "profile": [[0, -0.114], [0.201, -0.114], [0.201, 0.1596], [0.1675, 0.1596], [0.134, 0.038], [0.0536, 0.038], [0.0402, 0.114], [0, 0.114]], "material": "black", "detail": "high" },
       { "id": "plain", "shape": "plate", "at": [0, 0, 0], "pitch": 1.5708, "outline": [[0.3188, 0.132], [0.132, 0.3188], [-0.132, 0.3188], [-0.3188, 0.132], [-0.3188, -0.132], [-0.132, -0.3188], [0.132, -0.3188], [0.3188, -0.132]], "thickness": 0.38, "material": "rubber", "detail": "low" }

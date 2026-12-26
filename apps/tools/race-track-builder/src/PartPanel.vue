@@ -107,6 +107,7 @@ function setCount(e: Event) {
         <label :title="tm.tips.topRadius">{{ tm.fields.topRadius }}<input type="number" min="0" step="0.01" :value="part.topRadius" :placeholder="String(round(part.radius))" @change="emit('patch', { topRadius: numberOf($event) })"></label>
         <label :title="tm.tips.height">{{ tm.fields.height }}<input type="number" min="0" step="0.05" :value="round(part.height)" @change="emit('patch', { height: numberOf($event) ?? 0 })"></label>
       </template>
+      <label v-if="part.shape !== 'sphere'" :title="tm.tips.hole">{{ tm.fields.hole }}<input type="number" min="0" step="0.01" :value="part.hole ?? 0" @change="emit('patch', { hole: numberOf($event) || undefined })"></label>
     </div>
     <PointsField v-if="part.shape === 'tube'" :label="tm.fields.path" :tip="tm.tips.path" :points="part.path" :least="2" @change="emit('patch', { path: $event as Vec3[] })" />
     <template v-if="part.shape === 'plate'">

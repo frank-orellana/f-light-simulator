@@ -66,17 +66,23 @@ function solidMesh({ size, shape }: PropBox, scene: Scene): Mesh {
   if (shape.ball) return MeshBuilder.CreateSphere('solid', { diameterX: size[0], diameterY: size[1], diameterZ: size[2], segments: 12 }, scene);
   const { along, round, ends } = shape, sides = round ? 20 : 4;
   // A ring of corners at either end, joined by the sides and closed by a fan.
-  const rings = ends.map(({ at, half }, end) => Array.from({ length: sides }, (_, i) => {
+  const ringsOf = (hole: boolean) => ends.map(({ at, half: outer, hole: inner }, end) => Array.from({ length: sides }, (_, i) => {
+    const half = hole ? inner! : outer;
     const a = (2 * Math.PI * (i + (round ? 0 : 0.5))) / sides, reach = round ? 1 : Math.SQRT2;
     const across = [at[0] + half[0] * reach * Math.cos(a), at[1] + half[1] * reach * Math.sin(a)], p = [...across];
     p.splice(along, 0, (end - 0.5) * size[along]);
     return p;
   }));
+  const hollow = !!ends[0].hole, rings = [...ringsOf(false), ...(hollow ? ringsOf(true) : [])];
   const indices: number[] = [];
   for (let i = 0; i < sides; i++) {
     const j = (i + 1) % sides;
     indices.push(i, j, sides + i, j, sides + j, sides + i);
-    if (i > 1) indices.push(0, i, i - 1, sides, sides + i - 1, sides + i);
+    if (hollow) {
+      // The hole's sides, and a rim at either end.
+      const [a, b] = [2 * sides, 3 * sides];
+      for (const [p, q] of [[a, b], [0, a], [sides, b]]) indices.push(p + i, p + j, q + i, p + j, q + j, q + i);
+    } else if (i > 1) indices.push(0, i, i - 1, sides, sides + i - 1, sides + i);
   }
   const data = new VertexData(), mesh = new Mesh('solid', scene);
   data.positions = rings.flat(2);

@@ -23,6 +23,7 @@
       { "id": "roof", "shape": "box", "at": [1.5244, 3.8379, 0], "roll": 0.6837, "size": [3.9328, 0.16, 7.8], "material": "tile", "mirror": "x", "solid": true }
     ] },
     { "id": "chimney", "shape": "box", "at": [2.2, 4.8, -0.6], "size": [0.7, 2.2, 0.7], "material": "brick", "solid": true },
+    { "id": "chimneyPot", "shape": "cylinder", "at": [2.2, 6.15, -0.6], "radius": 0.22, "hole": 0.17, "height": 0.5, "sides": 10, "material": "tile", "solid": true },
     { "id": "pot", "shape": "box", "at": [2.2, 6, -0.6], "size": [0.35, 0.3, 0.35], "material": "tile" },
     { "id": "door", "shape": "box", "at": [0, 1.05, 2.72], "size": [1, 2.1, 0.1], "material": "blue" },
     { "id": "step", "shape": "box", "at": [0, 0.08, 3], "size": [1.4, 0.16, 0.6], "material": "stone" },

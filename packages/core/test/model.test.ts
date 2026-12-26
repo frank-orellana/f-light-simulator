@@ -105,6 +105,16 @@ test('triangulate: a hollow outline with points along its sides keeps its area',
   assert.ok(near(area, 7));
 });
 
+test('mesh: a pipe is open all through and closed all round, straight or bent', () => {
+  for (const part of [{ shape: 'cylinder', height: 2 }, { shape: 'tube', path: [[0, -1, 0], [0, 0, 0], [1, 0, 0]] }]) {
+    const all = trianglesOf(meshesOf([{ id: 'p', ...part, radius: 0.5, hole: 0.4, material: 'red' }]));
+    // The volume its faces close in: a ring's area by its length.
+    const volume = all.reduce((sum, { p: [a, b, c] }) => sum + dot(a, [b[1] * c[2] - b[2] * c[1], b[2] * c[0] - b[0] * c[2], b[0] * c[1] - b[1] * c[0]]) / 6, 0);
+    assert.ok(near(volume, Math.PI * (0.25 - 0.16) * 2, 0.03), `${part.shape}: ${volume}`);
+  }
+  assert.match(problemsOf(model([{ id: 'p', shape: 'cylinder', radius: 0.5, hole: 0.5, height: 1, material: 'red' }])).join(), /hole/);
+});
+
 test('mesh: round sides are shaded smooth, ends and corners sharp', () => {
   const normals = (parts: unknown[]) => trianglesOf(meshesOf(parts)).flatMap((t) => t.p.map((p, i) => ({ p, n: t.n[i] })));
   for (const { p, n } of normals([{ id: 'c', shape: 'cylinder', radius: 1, height: 2, material: 'red' }])) {
@@ -187,7 +197,7 @@ test('solids: boxes hold every point of the solid part drawn (nearly, if round),
     { id: 'a', shape: 'box', size: [1, 1, 1], material: 'red' }, { id: 'b', shape: 'box', size: [1, 1, 1], at: [2, 0, 0], material: 'red' }] }]));
   assert.deepEqual(solidBoxes(group), [{ at: [1, 1, 0], size: [3, 1, 1] }]);
   const round = parseModel(model([{ ...group.parts[0], solid: 'round' }]));
-  assert.deepEqual(solidBoxes(round), [{ at: [1, 1, 0], size: [3, 1, 1], shape: upright(1.5, 0.5) }]);
+  assert.deepEqual(solidBoxes(round), [{ at: [1, 1, 0], size: [3, 1, 1], shape: { ...upright(0.5, 0.5), along: 0 } }]);
   assert.match(problemsOf(model([{ id: 'b', shape: 'box', size: [1, 1, 1], material: 'red', solid: 'round' }])).join(), /solid/);
   assert.deepEqual(modelBounds(group), { min: [-0.5, 0.5, -0.5], max: [2.5, 1.5, 0.5] });
 });
