@@ -25,8 +25,6 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
               Bluetooth in Chromium on Windows. Over Bluetooth in Chrome on Android it is the other way round, so
               one of the two is likely wrong. To test there, in Firefox on Android and in the desktop app. Steps:
               [to-test/controllers.md](to-test/controllers.md).
-            - [ ] `pnpm virtual-controller capture record` on the Pico: only run with a pretend
-              controller in the page so far, as the Pico was unplugged.
             - [ ] RadioMaster Pocket over Bluetooth.
             - [ ] HOTAS One over USB.
             - [ ] Switch Pro over Bluetooth.
