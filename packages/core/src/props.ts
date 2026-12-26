@@ -11,6 +11,7 @@ import type { Vec3 } from './math.ts';
 import { bendBoxes, canBend } from './model/bend.ts';
 import { filesOf, MODEL_LICENCES, sourcesOf, type Model, type ModelLicence, type ModelSource } from './model/model.ts';
 import { modelBounds, solidBoxes } from './model/solids.ts';
+import { lineThrough, range, scaledShape, type SolidShape } from './solidShape.ts';
 import { anglesOf, applyAxes, axesOf, type Axes } from './turn.ts';
 
 export const OBJECTS_VERSION = 1;
@@ -21,7 +22,7 @@ export const needsCredit = (licence: ModelLicence) => licence === 'CC-BY-3.0' ||
 /**
  * One collision box of a kind, in the kind's own frame: origin at the middle of its base on the
  * surface it stands on, x across (to its right), y up, z along (its front, heading 0 = north).
- * The physics only knows boxes (world.ts), so a bridge is a deck and railings.
+ * The physics knows boxes, and the round or tapered shape one may have in it, so a bridge is a deck and railings.
  */
 export interface PropBox {
   /** The middle of the box. */
@@ -32,6 +33,8 @@ export interface PropBox {
   heading?: number;
   pitch?: number;
   roll?: number;
+  /** What of the box is solid, when not all of it (solidShape.ts). */
+  shape?: SolidShape;
   /** What its top is made of; default the kind's surface. */
   surface?: SurfaceKind;
 }
@@ -360,16 +363,17 @@ export interface ObjectBox {
   heading?: number;
   pitch?: number;
   roll?: number;
+  shape?: SolidShape;
   surface: SurfaceKind;
 }
 
-function box(prop: string, of: string, middle: Vec3, size: Vec3, a: Axes, surface: SurfaceKind): ObjectBox {
+function box(prop: string, of: string, middle: Vec3, size: Vec3, a: Axes, surface: SurfaceKind, shape?: SolidShape): ObjectBox {
   const { heading, pitch, roll } = anglesOf(a);
   return {
     prop, of, x: middle[0], z: middle[2], width: size[0], length: size[2],
     top: middle[1] + size[1] / 2, bottom: middle[1] - size[1] / 2,
     ...(heading ? { heading } : {}), ...(pitch ? { pitch } : {}), ...(roll ? { roll } : {}),
-    surface,
+    ...(shape ? { shape } : {}), surface,
   };
 }
 
@@ -378,13 +382,13 @@ export function objectBoxesOf(o: MapObject, kind: PropKind): ObjectBox[] {
   const s = scaleOf(o);
   const turn = axesOf(o.heading, o.pitch, o.roll);
   const sized = (kind.boxes ?? []).map((b): PropBox =>
-    ({ ...b, at: [b.at[0] * s[0], b.at[1] * s[1], b.at[2] * s[2]], size: [b.size[0] * s[0], b.size[1] * s[1], b.size[2] * s[2]] }));
+    ({ ...b, at: [b.at[0] * s[0], b.at[1] * s[1], b.at[2] * s[2]], size: [b.size[0] * s[0], b.size[1] * s[1], b.size[2] * s[2]], ...(b.shape ? { shape: scaledShape(b.shape, s) } : {}) }));
   return (o.bend && kind.footprint ? bendBoxes(sized, kind.footprint.length * s[2], o.bend) : sized).map((b) => {
     const off = applyAxes(turn, b.at);
     const own = axesOf(b.heading, b.pitch, b.roll);
     const axes: Axes = [applyAxes(turn, own[0]), applyAxes(turn, own[1]), applyAxes(turn, own[2])];
     return box(kind.id, o.id, [o.position[0] + off[0], o.position[1] + off[1], o.position[2] + off[2]],
-      b.size, axes, b.surface ?? kind.surface);
+      b.size, axes, b.surface ?? kind.surface, b.shape);
   });
 }
 
@@ -803,6 +807,10 @@ export function boxSpanAt(b: ObjectBox, x: number, z: number): [number, number] 
   const half: Vec3 = [b.width / 2, (b.top - b.bottom) / 2, b.length / 2];
   const cy = (b.top + b.bottom) / 2;
   const dx = x - b.x, dz = z - b.z;
+  if (b.shape) {
+    const along = (v: Vec3) => a.map((axis) => dot(v, axis)) as Vec3;
+    return lineThrough(b.shape, half, along([dx, 0, dz]), along([0, 1, 0])) ? [cy + range.lo, cy + range.hi] : undefined;
+  }
   let lo = -Infinity, hi = Infinity;
   for (let i = 0; i < 3; i++) {
     // The line (dx, k, dz) from the middle, along this axis: origin + k * up.

@@ -4,6 +4,7 @@
 // are cut into slices and each vertex goes round; its collision boxes, a box per slice.
 import type { Vec3 } from '../math.ts';
 import type { PropBox } from '../props.ts';
+import { shapePiece } from '../solidShape.ts';
 
 /** The most one object may bend, rad: half a circle. */
 export const MAX_BEND = Math.PI;
@@ -134,7 +135,10 @@ export function bendBoxes(boxes: readonly PropBox[], length: number, bend: numbe
     const long = n > 1 ? 2 * Math.tan(Math.abs(step / radius) / 2) * outer : step;
     return Array.from({ length: n }, (_, i): PropBox => {
       const z = b.at[2] - b.size[2] / 2 + (i + 0.5) * step;
-      return { ...b, at: bendPoint([b.at[0], b.at[1], z], length, bend), size: [b.size[0], b.size[1], long], heading: (z * bend) / length };
+      const { shape: own, ...box } = b;
+      // Cut across, a shape along it is cut with it; another is its box from there on.
+      const shape = n === 1 ? own : own && !own.ball && own.along === 2 ? shapePiece(own, i / n, (i + 1) / n) : undefined;
+      return { ...box, ...(shape ? { shape } : {}), at: bendPoint([b.at[0], b.at[1], z], length, bend), size: [b.size[0], b.size[1], long], heading: (z * bend) / length };
     });
   });
 }

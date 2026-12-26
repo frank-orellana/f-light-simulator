@@ -6,6 +6,7 @@ import { isBuildingKind } from './buildings.ts';
 import { heightAt, waterDepth, type FieldMap, type Structure, type SurfaceKind, type Tree } from './map.ts';
 import { magnitude, setVec, vec3, type Vec3 } from './math.ts';
 import { boxStructure, objectBoxes, type MapObjects } from './props.ts';
+import { lineThrough, range, shapeWayOut, way } from './solidShape.ts';
 import { treeGrid } from './trees.ts';
 
 export interface Air { density: number; wind: Vec3 }
@@ -82,11 +83,11 @@ let lastFace = 0;
 /**
  * A box tilted by pitch or roll: its middle, its own axes in world axes, and the same box level
  * and centred at the origin, which a point is checked against once moved into the box's axes
- * (RACING.md, "Turned boxes").
+ * (RACING.md, "Turned boxes"). One with a shape of its own (solidShape.ts) goes the same way, turned or not.
  */
-interface Turned { c: Vec3; ex: Vec3; ey: Vec3; ez: Vec3; level: Structure }
+interface Turned { c: Vec3; ex: Vec3; ey: Vec3; ez: Vec3; half: Vec3; level: Structure }
 const turnedBoxes = new WeakMap<Structure, Turned>();
-const isTurned = (s: Structure) => !!(s.pitch || s.roll);
+const isTurned = (s: Structure) => !!(s.pitch || s.roll || s.shape);
 
 /** v turned by roll about z, then pitch about x, then heading about y (in place). */
 function turnVec(v: Vec3, heading: number, pitch: number, roll: number): Vec3 {
@@ -111,6 +112,7 @@ function turnedBox(s: Structure): Turned {
       ex: turnVec([1, 0, 0], heading, pitch, roll),
       ey: turnVec([0, 1, 0], heading, pitch, roll),
       ez: turnVec([0, 0, 1], heading, pitch, roll),
+      half: [s.width / 2, half, s.length / 2],
       level: { ...rest, x: 0, z: 0, heading: 0, pitch: 0, roll: 0, top: half, bottom: -half },
     };
     turnedBoxes.set(s, t);
@@ -127,7 +129,7 @@ function intoBox(t: Turned, p: Vec3, out: Vec3): Vec3 {
     dx * t.ez[0] + dy * t.ez[1] + dz * t.ez[2]);
 }
 const boxP = vec3(), boxFrom = vec3();
-const bounds = [0, 0, 0], origin = [0, 0, 0], up = [0, 0, 0];
+const bounds = vec3(), origin = vec3(), up = vec3();
 
 /** The highest point of a turned box above x, z: where a vertical line leaves it; NaN if it misses. */
 function turnedTopAt(s: Structure, x: number, z: number, underside = false): number {
@@ -136,6 +138,7 @@ function turnedTopAt(s: Structure, x: number, z: number, underside = false): num
   // The line (x, c.y + k, z) in the box's axes: origin + k * up.
   origin[0] = dx * t.ex[0] + dz * t.ex[2]; origin[1] = dx * t.ey[0] + dz * t.ey[2]; origin[2] = dx * t.ez[0] + dz * t.ez[2];
   up[0] = t.ex[1]; up[1] = t.ey[1]; up[2] = t.ez[1];
+  if (s.shape) return lineThrough(s.shape, t.half, origin, up) ? t.c[1] + (underside ? range.lo : range.hi) : NaN;
   bounds[0] = level.width / 2; bounds[1] = level.top; bounds[2] = level.length / 2;
   let lo = -Infinity, hi = Infinity;
   for (let i = 0; i < 3; i++) {
@@ -210,7 +213,17 @@ export function insideStructure(s: Structure, p: Vec3, out: Touch, from?: Vec3, 
   if (isTurned(s)) {
     // Into the box's own axes, check it there as a level box, and turn the way out back.
     const t = turnedBox(s);
-    if (!insideStructure(t.level, intoBox(t, p, boxP), out, from && intoBox(t, from, boxFrom), covered)) return false;
+    intoBox(t, p, boxP);
+    if (from) intoBox(t, from, boxFrom);
+    if (s.shape) {
+      if (Math.abs(boxP[0]) >= t.half[0] || Math.abs(boxP[1]) >= t.half[1] || Math.abs(boxP[2]) >= t.half[2]) return false;
+      const face = shapeWayOut(s.shape, t.half, boxP, from && boxFrom, covered, KERB);
+      if (face < 0) return false;
+      lastFace = face;
+      out.depth = way.depth;
+      out.surface = s.surface;
+      setVec(out.normal, way.normal[0], way.normal[1], way.normal[2]);
+    } else if (!insideStructure(t.level, boxP, out, from && boxFrom, covered)) return false;
     const [nx, ny, nz] = out.normal;
     setVec(out.normal,
       nx * t.ex[0] + ny * t.ey[0] + nz * t.ez[0],
@@ -257,27 +270,54 @@ export function insideStructure(s: Structure, p: Vec3, out: Touch, from?: Vec3, 
   return true;
 }
 
+/** Structures over one cell, and the space each fills, 6 numbers: from and to along x, z and y. */
+interface Cell { list: Structure[]; space: number[] }
+const NO_CELL: Cell = { list: [], space: [] };
+
+/** The space round a structure: from and to along x, z and y. */
+function spaceOf(s: Structure): number[] {
+  let x: number, z: number, low = s.bottom ?? -1, high = Math.max(s.top, s.ridge ?? s.top);
+  if (isTurned(s)) {
+    const { ex, ey, ez, half, c } = turnedBox(s);
+    const reach = (k: number) => Math.abs(ex[k]) * half[0] + Math.abs(ey[k]) * half[1] + Math.abs(ez[k]) * half[2];
+    x = reach(0);
+    z = reach(2);
+    low = c[1] - reach(1);
+    high = c[1] + reach(1);
+  } else {
+    const cos = Math.abs(Math.cos(s.heading ?? 0)), sin = Math.abs(Math.sin(s.heading ?? 0));
+    x = (s.width * cos + s.length * sin) / 2;
+    z = (s.width * sin + s.length * cos) / 2;
+  }
+  return [s.x - x, s.x + x, s.z - z, s.z + z, low, high];
+}
+
+/** Whether a point is in the space round the nth structure of a cell: most are ruled out here, by a comparison or two. */
+const inSpace = ({ space }: Cell, n: number, p: Vec3) => {
+  const i = n * 6;
+  return p[0] >= space[i] && p[0] <= space[i + 1] && p[2] >= space[i + 2] && p[2] <= space[i + 3] && p[1] >= space[i + 4] && p[1] <= space[i + 5];
+};
+
 /**
  * Structures by the ground they stand on, in square cells: a point only looks at those in
  * its cell, so a town of thousands of buildings costs a few checks a contact.
  */
 function structureGrid(structures: readonly Structure[], cell = 32) {
-  const cells = new Map<number, Structure[]>();
+  const cells = new Map<number, Cell>();
   const key = (ix: number, iz: number) => (ix + 32768) * 65536 + (iz + 32768);
   for (const s of structures) {
-    // A tilted box can reach as far out as its corners, its height included.
-    const r = isTurned(s) ? magnitude(s.width, s.length, s.top - (s.bottom ?? -1)) / 2 : magnitude(s.width, s.length) / 2;
-    for (let iz = Math.floor((s.z - r) / cell); iz <= Math.floor((s.z + r) / cell); iz++) {
-      for (let ix = Math.floor((s.x - r) / cell); ix <= Math.floor((s.x + r) / cell); ix++) {
+    const space = spaceOf(s);
+    for (let iz = Math.floor(space[2] / cell); iz <= Math.floor(space[3] / cell); iz++) {
+      for (let ix = Math.floor(space[0] / cell); ix <= Math.floor(space[1] / cell); ix++) {
         const k = key(ix, iz);
-        const list = cells.get(k);
-        if (list) list.push(s);
-        else cells.set(k, [s]);
+        let at = cells.get(k);
+        if (!at) cells.set(k, at = { list: [], space: [] });
+        at.list.push(s);
+        at.space.push(...space);
       }
     }
   }
-  const none: Structure[] = [];
-  return (x: number, z: number) => cells.get(key(Math.floor(x / cell), Math.floor(z / cell))) ?? none;
+  return (x: number, z: number): Cell => cells.get(key(Math.floor(x / cell), Math.floor(z / cell))) ?? NO_CELL;
 }
 
 const authoredStructures = new WeakMap<MapObjects, readonly Structure[]>();
@@ -320,16 +360,20 @@ export function fieldWorld(map: FieldMap, trees: readonly Tree[] = map.trees, so
   const sea = -(map.origin?.elevation ?? 0);
   /** Whether p is inside a structure or solid other than `not`. */
   const solidAt = (p: Vec3, not: Structure) => {
-    for (const s of near(p[0], p[2])) if (s !== not && insideStructure(s, p, inside)) return true;
-    if (solids.length) for (const s of nearSolid(p[0], p[2])) if (s !== not && insideStructure(s, p, inside)) return true;
-    for (const s of parkedNear(p[0], p[2])) if (s !== not && insideStructure(s, p, inside)) return true;
-    return false;
+    const hit = (cell: Cell) => {
+      for (let n = 0; n < cell.list.length; n++) if (cell.list[n] !== not && inSpace(cell, n, p) && insideStructure(cell.list[n], p, inside)) return true;
+      return false;
+    };
+    return hit(near(p[0], p[2])) || (solids.length > 0 && hit(nearSolid(p[0], p[2]))) || hit(parkedNear(p[0], p[2]));
   };
   return {
     heightAt: (x, z, below = Infinity) => {
       let h = height(x, z);
       const city = cityAt();
-      for (const s of near(x, z)) {
+      const { list, space } = near(x, z);
+      for (let n = 0; n < list.length; n++) {
+        const s = list[n], i = n * 6;
+        if (x < space[i] || x > space[i + 1] || z < space[i + 2] || z > space[i + 3]) continue;
         const top = topAt(s, x, z);
         if (top > h && top <= below && !(city && isBuildingKind(s.kind) && city.replaces(s))) h = top;
       }
@@ -345,16 +389,13 @@ export function fieldWorld(map: FieldMap, trees: readonly Tree[] = map.trees, so
         out.waterDepth = 0;
         return out;
       }
-      for (const s of near(p[0], p[2])) {
-        if (insideStructure(s, p, inside, from) && inside.depth < least && !(city && isBuildingKind(s.kind) && city.replaces(s))) { least = inside.depth; best = s; }
-      }
-      if (solids.length) {
-        for (const s of nearSolid(p[0], p[2])) {
-          if (insideStructure(s, p, inside, from) && inside.depth < least) { least = inside.depth; best = s; }
+      for (let k = 0; k < 3; k++) {
+        const cell = k === 0 ? near(p[0], p[2]) : k === 1 ? (solids.length ? nearSolid(p[0], p[2]) : NO_CELL) : parkedNear(p[0], p[2]);
+        for (let n = 0; n < cell.list.length; n++) {
+          if (!inSpace(cell, n, p)) continue;
+          const s = cell.list[n];
+          if (insideStructure(s, p, inside, from) && inside.depth < least && !(k === 0 && city && isBuildingKind(s.kind) && city.replaces(s))) { least = inside.depth; best = s; }
         }
-      }
-      for (const s of parkedNear(p[0], p[2])) {
-        if (insideStructure(s, p, inside, from) && inside.depth < least) { least = inside.depth; best = s; }
       }
       if (best) {
         // A way out into another solid (boxes side by side, a gate's post under its beam) is

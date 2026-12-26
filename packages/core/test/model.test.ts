@@ -145,6 +145,14 @@ test('mesh: low detail leaves out small parts and uses fewer triangles, solid bo
   assert.ok(!modelMeshes(fence, 'low').some((m) => m.part === 'fence/wire'));
 });
 
+/** A model's box as the physics has it. */
+const asStructure = (b: PropBox) => boxStructure({
+  x: b.at[0], z: b.at[2], width: b.size[0], length: b.size[2], top: b.at[1] + b.size[1] / 2, bottom: b.at[1] - b.size[1] / 2,
+  heading: b.heading, pitch: b.pitch, roll: b.roll, shape: b.shape,
+} as ObjectBox);
+/** An upright round shape, x and z its half sizes. */
+const upright = (x: number, z: number) => ({ along: 1, round: true, ends: [{ at: [0, 0], half: [x, z] }, { at: [0, 0], half: [x, z] }] });
+
 test('solids: boxes hold every point of the solid part drawn (nearly, if round), wherever it is turned or mirrored', () => {
   const place = { at: [2, 1, -1], heading: 0.5, pitch: -0.4, roll: 0.3, mirror: 'x', repeat: { count: 2, step: [0, 3, 0.5] }, solid: true, material: 'red' };
   const shapes: Record<string, unknown>[] = [
@@ -155,20 +163,21 @@ test('solids: boxes hold every point of the solid part drawn (nearly, if round),
   for (const shape of shapes) {
     const m = parseModel(model([{ id: 'p', ...place, ...shape }]));
     const boxes = solidBoxes(m);
-    // An upright round shape is two crossed boxes, a little inside it in places.
-    const round = shape.shape === 'cylinder' || shape.shape === 'lathe', spare = round ? 0.04 : 1e-6;
-    assert.equal(boxes.length, round ? 8 : 4);
+    // A lathe is followed by a few stretches, a little inside it in places.
+    const spare = shape.shape === 'lathe' ? 0.04 : 1e-6;
+    if (shape.shape !== 'lathe') assert.equal(boxes.length, 4);
     for (const { p } of trianglesOf(modelMeshes(m, 'high'))) {
       for (const c of p) assert.ok(boxes.some((b) => holds(b, c, spare)), `${String(shape.shape)} at ${c.join()}`);
     }
   }
-  // A loft: one box per stretch, tilted with it, whichever way its sections go.
+  // A loft: one shape per stretch, that rises with it, whichever way its sections go: open air under the chute.
   const sections = [{ z: -1, y: 1, width: 0.5, height: 0.1 }, { z: 0, width: 0.6, height: 0.1 }, { z: 1, width: 0.6, height: 0.1 }];
   for (const list of [sections, [...sections].reverse()]) {
     const chute = parseModel(model([{ id: 'c', shape: 'loft', sections: list, material: 'red', solid: true, at: [0, 2, 0], heading: 0.4 }]));
     const boxes = solidBoxes(chute);
-    assert.deepEqual(boxes.map((b) => near(b.pitch ?? 0, 0) ? 'flat' : near(b.pitch!, -Math.PI / 4) ? 'down' : 'wrong').sort(), ['down', 'flat']);
-    assert.ok(boxes.every((b) => b.size[1] < 0.11), 'as thin as the chute');
+    assert.equal(boxes.length, 2);
+    const solid = (y: number, z: number) => boxes.some((b) => insideStructure(asStructure(b), [z * Math.sin(0.4), y, z * Math.cos(0.4)], touch()));
+    for (const [z, y] of [[-0.9, 2.9], [-0.5, 2.5], [0.5, 2]]) assert.deepEqual([-0.07, -0.03, 0, 0.03, 0.07].map((d) => solid(y + d, z)), [false, true, true, true, false], `as thin as the chute at ${z}`);
     for (const { p } of trianglesOf(modelMeshes(chute, 'high'))) for (const c of p) assert.ok(boxes.some((b) => holds(b, c, 1e-6)), c.join());
   }
   // A bent tube: one box per stretch. A solid group: one box round it all.
@@ -178,7 +187,7 @@ test('solids: boxes hold every point of the solid part drawn (nearly, if round),
     { id: 'a', shape: 'box', size: [1, 1, 1], material: 'red' }, { id: 'b', shape: 'box', size: [1, 1, 1], at: [2, 0, 0], material: 'red' }] }]));
   assert.deepEqual(solidBoxes(group), [{ at: [1, 1, 0], size: [3, 1, 1] }]);
   const round = parseModel(model([{ ...group.parts[0], solid: 'round' }]));
-  assert.deepEqual(solidBoxes(round), [{ at: [1, 1, 0], size: [2.7, 1, 0.62] }, { at: [1, 1, 0], size: [1.86, 1, 0.9] }]);
+  assert.deepEqual(solidBoxes(round), [{ at: [1, 1, 0], size: [3, 1, 1], shape: upright(1.5, 0.5) }]);
   assert.match(problemsOf(model([{ id: 'b', shape: 'box', size: [1, 1, 1], material: 'red', solid: 'round' }])).join(), /solid/);
   assert.deepEqual(modelBounds(group), { min: [-0.5, 0.5, -0.5], max: [2.5, 1.5, 0.5] });
 });
@@ -187,7 +196,7 @@ test('the catalogue: built-in models give the boxes and footprints the karting c
   const boxesOf = (id: string) => findProp(id)?.boxes;
   assert.deepEqual(boxesOf('kerb'), [{ at: [0, 0.04, 0], size: [0.4, 0.08, 2] }]);
   // Each stack on its own, round: a gap between two is a gap.
-  assert.deepEqual(boxesOf('tyreWall'), [-0.7, 0, 0.7].flatMap((z) => [[0.54, 0.372], [0.372, 0.54]].map(([x, l]) => ({ at: [0, 0.35, z], size: [x, 0.7, l] }))));
+  assert.deepEqual(boxesOf('tyreWall'), [-0.7, 0, 0.7].map((z) => ({ at: [0, 0.35, z], size: [0.6, 0.7, 0.6], shape: upright(0.3, 0.3) })));
   assert.deepEqual(boxesOf('pillar'), [{ at: [0, 2.3, 0], size: [0.6, 4.6, 0.6] }]);
   // The footbridge: its deck, and on each side 11 posts and two rails, open between them.
   assert.deepEqual(boxesOf('footbridge')?.[0], { at: [0, 4.8, 0], size: [3, 0.4, 16] });
@@ -205,7 +214,7 @@ test('the catalogue: built-in models give the boxes and footprints the karting c
 test('solids: what looks open can be flown through', () => {
   // A 0.3 m wide, 0.15 m high drone going through: whether any box is in the way.
   const free = (id: string, from: Vec3, to: Vec3) => (findProp(id)?.boxes ?? []).every((b) => {
-    const s = boxStructure({ x: b.at[0], z: b.at[2], width: b.size[0], length: b.size[2], top: b.at[1] + b.size[1] / 2, bottom: b.at[1] - b.size[1] / 2, heading: b.heading, pitch: b.pitch, roll: b.roll } as ObjectBox);
+    const s = asStructure(b);
     for (let i = 0; i <= 200; i++) {
       const p = from.map((v, k) => v + (to[k] - v) * i / 200) as Vec3;
       for (const dx of [-0.15, 0, 0.15]) for (const dy of [-0.075, 0, 0.075]) for (const dz of [-0.15, 0, 0.15]) {

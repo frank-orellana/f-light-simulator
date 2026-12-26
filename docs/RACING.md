@@ -477,7 +477,7 @@ Same editor, a second layer: **map objects** next to the track.
   farther out it stands on the ground. Straight ones are still thin
   instances; the bent ones of a kind are one mesh per material.
 - **Catalogue** (core `props.ts`): for each kind its model file, footprint, and **collision
-  boxes** in its own frame. The physics only knows boxes (`world.ts`), so a tunnel is a few
+  boxes** in its own frame. The physics knows boxes and the round or tapered shapes in them (`world.ts`, `solidShape.ts`), so a tunnel is a few
   boxes, a slide a few more. Models are glTF with a low-detail version, built from a model
   file: a list of named parts, edited in the builder ([MODELS.md](MODELS.md)).
 - **First kinds:** building and house (the generators exist), container, tunnel, ramp, wall,

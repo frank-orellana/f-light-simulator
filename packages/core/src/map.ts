@@ -6,6 +6,7 @@ import type { Street } from './streetFile.ts';
 import type { SpotKind } from './aircraft.ts';
 import type { MapObjects } from './props.ts';
 import type { Vec3 } from './math.ts';
+import type { SolidShape } from './solidShape.ts';
 import { terrainHeight, terrainReach, type Terrain } from './terrain.ts';
 import { WorldGround, type DetailPolygon, type DetailTile, type DetailZone } from './worldTiles.ts';
 
@@ -137,6 +138,8 @@ export interface Structure {
   pitch?: number;
   /** Tilted about its own length (local z), after pitch, rad: positive moves its top towards +x, as a gate's roll. */
   roll?: number;
+  /** What of the box is solid, when not all of it: a round post, a wing (solidShape.ts). Only the physics knows it. */
+  shape?: SolidShape;
   /** What its top is made of. */
   surface: SurfaceKind;
   /** Hangars: the side with the door, along local x (-1 or 1). */

@@ -1,9 +1,10 @@
-// A model's collision boxes and size, from its parts. The physics only knows boxes (world.ts):
-// a solid box gives itself, a flat shape or a ball the box around it, an upright round shape two
-// crossed boxes, a tube or a loft a box per stretch, and a solid group one box (or round shape)
-// around everything in it. Detail never changes them.
-import { dot, sub, type Vec3 } from '../math.ts';
+// A model's collision boxes and size, from its parts. Each solid part is one box, with the shape of what
+// is solid in it when that is not all of it (solidShape.ts): a round post, a ball, a wing. A tube has
+// one a stretch, a lathe or a loft as few as follow it, and a solid group one around everything in it.
+// Detail never changes them.
+import { sub, type Vec3 } from '../math.ts';
 import type { PropBox } from '../props.ts';
+import { mirroredShape, type ShapeEnd, type SolidShape } from '../solidShape.ts';
 import { anglesOf, applyAxes, axesOf, type Axes } from '../turn.ts';
 import { airfoilOutline, THICKNESS_RATIO } from './airfoil.ts';
 import type { ModelPart, ShapePart, Vec2 } from './model.ts';
@@ -61,7 +62,7 @@ export const modelBounds = (model: { parts: readonly ModelPart[] }): Bounds => p
 /** Without the last digits' noise. */
 const tidy = (v: number) => Math.round(v * 1e9) / 1e9 + 0;
 
-function boxIn(frame: Frame, at: Vec3, size: Vec3, turn: Axes = MODEL_FRAME.axes): PropBox {
+function boxIn(frame: Frame, at: Vec3, size: Vec3, shape?: SolidShape, turn: Axes = MODEL_FRAME.axes): PropBox {
   let axes = turn.map((a) => applyAxes(frame.axes, a)) as Axes;
   // A box is the same mirrored: with one axis turned round, its frame is no longer a reflection.
   if (frame.mirrored) axes = [axes[0].map((v) => -v) as Vec3, axes[1], axes[2]];
@@ -69,14 +70,60 @@ function boxIn(frame: Frame, at: Vec3, size: Vec3, turn: Axes = MODEL_FRAME.axes
   return {
     at: placePoint(frame, at).map(tidy) as Vec3, size: size.map(tidy) as Vec3,
     ...(heading ? { heading } : {}), ...(pitch ? { pitch } : {}), ...(roll ? { roll } : {}),
+    ...(shape ? { shape: frame.mirrored ? mirroredShape(shape) : shape } : {}),
   };
 }
 
-/**
- * Two boxes crossed for an upright round shape, as shares of its width: within an eighth of its
- * radius all round, where one box's corners stick out by two fifths.
- */
-const CROSSED = [[0.9, 0.62], [0.62, 0.9]] as const;
+/** Something along an axis: where, its middle and its half size there, as a shape's ends have them. */
+interface Station { t: number; at: Vec2; half: Vec2 }
+
+/** The stretches that follow stations with steps between them no farther off than stray, m, as few as reach. */
+function stretches(stations: readonly Station[], stray: number): [Station, Station][] {
+  const out: [Station, Station][] = [];
+  const fits = (a: Station, b: Station, between: readonly Station[]) => between.every((s) => {
+    const k = b.t > a.t ? (s.t - a.t) / (b.t - a.t) : 0;
+    return [0, 1].every((i) => Math.abs(a.at[i] + (b.at[i] - a.at[i]) * k - s.at[i]) + Math.abs(a.half[i] + (b.half[i] - a.half[i]) * k - s.half[i]) <= stray);
+  });
+  for (let i = 0; i < stations.length - 1;) {
+    let j = i + 1;
+    while (j + 1 < stations.length && fits(stations[i], stations[j + 1], stations.slice(i + 1, j + 1))) j++;
+    if (stations[j].t - stations[i].t > 1e-6) out.push([stations[i], stations[j]]); // else a step across
+    i = j;
+  }
+  return out;
+}
+
+/** Two stations as a box and the shape in it. */
+function stretch(frame: Frame, along: 0 | 1 | 2, [a, b]: readonly [Station, Station], round: boolean): PropBox {
+  const i = along === 0 ? 1 : 0, j = along === 2 ? 1 : 2, at: Vec3 = [0, 0, 0], size: Vec3 = [0, 0, 0];
+  at[along] = (a.t + b.t) / 2;
+  size[along] = b.t - a.t;
+  for (const [n, axis] of [[0, i], [1, j]] as const) {
+    const lo = Math.min(a.at[n] - a.half[n], b.at[n] - b.half[n]), hi = Math.max(a.at[n] + a.half[n], b.at[n] + b.half[n]);
+    at[axis] = (lo + hi) / 2;
+    size[axis] = hi - lo;
+  }
+  const end = (s: Station): ShapeEnd => ({ at: [tidy(s.at[0] - at[i]), tidy(s.at[1] - at[j])], half: [tidy(s.half[0]), tidy(s.half[1])] });
+  const same = !round && [0, 1].every((n) => Math.abs(a.at[n] - b.at[n]) + Math.abs(a.half[n] - b.half[n]) < 1e-9);
+  return boxIn(frame, at, size, same ? undefined : { along, ...(round ? { round } : {}), ends: [end(a), end(b)] });
+}
+
+/** How far a lathe or a loft may be from its few stretches: this share of its half width, m. */
+const STRAY = 0.06;
+/** A loft with corners rounder than this is an ellipse across, else a box. */
+const ROUND = 0.75;
+
+/** The outside of a lathe from its foot up: its radius on either side of each height it has a corner at. */
+function outsideOf(profile: readonly Vec2[]): Station[] {
+  const ys = [...new Set(profile.map((p) => p[1]))].sort((a, b) => a - b), sides = profile.map((p, i) => [p, profile[(i + 1) % profile.length]] as const);
+  return ys.slice(1).flatMap((high, i) => {
+    const low = ys[i];
+    // The farthest out of the sides that pass from one height to the next.
+    const at = (y: number) => Math.max(0, ...sides.filter(([p, q]) => Math.min(p[1], q[1]) <= low && Math.max(p[1], q[1]) >= high)
+      .map(([p, q]) => p[0] + (q[0] - p[0]) * (y - p[1]) / (q[1] - p[1])));
+    return [low, high].map((y): Station => ({ t: y, at: [0, 0], half: [at(y), at(y)] }));
+  });
+}
 
 /** The collision boxes of a model's solid parts, in the model's frame. */
 export function solidBoxes(model: { parts: readonly ModelPart[] }): PropBox[] {
@@ -87,24 +134,31 @@ export function solidBoxes(model: { parts: readonly ModelPart[] }): PropBox[] {
         if (part.shape === 'group') walk(part.parts, frame);
       } else if (part.shape === 'tube') {
         part.path.slice(1).forEach((b, i) => {
-          const a = part.path[i], d = sub(b, a), l = Math.hypot(...d);
+          const a = part.path[i], d = sub(b, a), l = Math.hypot(...d), r = part.radius, end: ShapeEnd = { at: [0, 0], half: [r, r] };
           const middle = a.map((v, k) => (v + b[k]) / 2) as Vec3;
-          out.push(boxIn(frame, middle, [part.radius * 2, part.radius * 2, l], axesOf(Math.atan2(d[0], d[2]), Math.asin(d[1] / l))));
+          out.push(boxIn(frame, middle, [r * 2, r * 2, l], { along: 2, round: true, ends: [end, end] }, axesOf(Math.atan2(d[0], d[2]), Math.asin(Math.max(-1, Math.min(1, d[1] / l))))));
         });
       } else if (part.shape === 'loft') {
-        part.sections.slice(1).forEach((s, i) => {
-          // Between two sections: the box around both, tilted with the line through their middles.
-          const [a, b] = s.z > part.sections[i].z ? [part.sections[i], s] : [s, part.sections[i]];
-          const turn = axesOf(0, Math.atan2((b.y ?? 0) - (a.y ?? 0), b.z - a.z));
-          const corners = [a, b].flatMap(({ z, width, height, y = 0 }) => [-0.5, 0.5].map((k): Vec3 => [width / 2, y + k * height, z]));
-          const { min, max } = boundsOf(corners.map((p) => turn.map((axis) => dot(p, axis)) as Vec3));
-          out.push(boxIn(frame, applyAxes(turn, [0, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2]), [max[0] * 2, max[1] - min[1], max[2] - min[2]], turn));
-        });
+        const across = Math.max(...part.sections.map((s) => Math.max(s.width, s.height)));
+        const stations = [...part.sections].sort((a, b) => a.z - b.z).map(({ z, width, height, y = 0 }): Station => ({ t: z, at: [0, y], half: [width / 2, height / 2] }));
+        const round = part.sections.every((s) => (s.round ?? 0.5) >= ROUND);
+        for (const two of stretches(stations, across / 2 * STRAY)) out.push(stretch(frame, 2, two, round));
+      } else if (part.shape === 'cylinder') {
+        const end = (r: number, t: number): Station => ({ t, at: [0, 0], half: [r, r] });
+        out.push(stretch(frame, 1, [end(part.radius, -part.height / 2), end(part.topRadius ?? part.radius, part.height / 2)], true));
+      } else if (part.shape === 'lathe') {
+        for (const two of stretches(outsideOf(part.profile), range(part.profile, 0)[1] * STRAY)) out.push(stretch(frame, 1, two, true));
+      } else if (part.shape === 'wing') {
+        const { span, chord, tipChord = chord, sweep = 0 } = part;
+        const y = range(airfoilOutline(part.airfoil, part.thicknessRatio ?? THICKNESS_RATIO, 20), 1);
+        const end = (t: number, c: number, back: number): Station => ({ t, at: [(y[0] + y[1]) / 2 * c, -0.25 * c - back], half: [(y[1] - y[0]) / 2 * c, c / 2] });
+        out.push(stretch(frame, 0, [end(0, chord, 0), end(span, tipChord, sweep)], false));
+      } else if (part.shape === 'sphere') {
+        out.push(boxIn(frame, [0, 0, 0], [part.radius * 2, part.radius * 2, part.radius * 2], { ball: true }));
       } else {
         const { min, max } = part.shape === 'group' ? partsBounds(part.parts) : shapeBounds(part);
-        const middle = min.map((v, k) => (v + max[k]) / 2) as Vec3, size = sub(max, min);
-        const round = part.shape === 'cylinder' || part.shape === 'lathe' || part.solid === 'round';
-        for (const [x, z] of round ? CROSSED : [[1, 1]]) out.push(boxIn(frame, middle, [size[0] * x, size[1], size[2] * z]));
+        const middle = min.map((v, k) => (v + max[k]) / 2) as Vec3, size = sub(max, min), end: ShapeEnd = { at: [0, 0], half: [size[0] / 2, size[2] / 2] };
+        out.push(boxIn(frame, middle, size, part.solid === 'round' ? { along: 1, round: true, ends: [end, end] } : undefined));
       }
     }
   };

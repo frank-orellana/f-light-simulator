@@ -63,11 +63,14 @@ A small format of our own, like an SVG in 3D. The types and what each field mean
   between them are shaded round: 44 triangles in place of 12.
 - **`mirror` and `repeat`** keep pairs and rows as one part: changing one rung changes them all.
 - **Ids are stable.** The editor, undo and agents name a part by its id, `railing/post` in a group.
-- **Solid parts make the collision boxes**, the only shape the physics knows: a box gives itself, a
-  flat shape or a ball the box around it, an upright round shape two crossed boxes (within an eighth
-  of its radius), a tube or a loft a box per stretch, tilted with it (a slide's chute). A solid group gives one box
-  around everything in it (a wire net), with no way through: for what looks open (railings, a truss), make the
-  parts inside solid instead, and draw them in low detail too. Or with `"solid": "round"` one upright round shape (a stack of tyres).
+- **Solid parts make what can be hit.** Each is a box in the physics, with the shape in it that is solid when
+  that is not all of it (core `solidShape.ts`): a cylinder or a cone, a ball, a tube's stretches, and a wing with its
+  taper and sweep are exactly as drawn; a lathe or a loft is as few stretches as follow it (a loft with `round` of 0.75
+  or more is an ellipse across, else square). A plate and an outside piece are the box around them. A round part costs no
+  more to check than a box, so make the real parts solid (a person's body and limbs, an aircraft's wing) and not a box
+  round them all. A solid group gives one box around everything in it (a wire net), with no way through: for what looks
+  open (railings, a truss), make the parts inside solid instead. Or with `"solid": "round"` one upright round shape (a
+  stack of tyres). The editor's Solid button shows them.
 - **Parts nobody sees** (`seen` `never`) can be solid: plain boxes that stand for a shape too fine or
   too hollow to hit as it is (a kart, a tunnel's walls). The editor shows them faint.
 - **Low detail** has fewer sides on round shapes, and is what Low and Medium scenery show even close

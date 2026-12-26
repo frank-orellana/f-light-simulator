@@ -24,6 +24,7 @@ import type { Model } from '@f-light/core/model/model';
 import { partAt, partPaths } from '@f-light/core/model/edits';
 import { firstFrames } from '@f-light/core/model/place';
 import { modelBounds, solidBoxes } from '@f-light/core/model/solids';
+import type { PropBox } from '@f-light/core/props';
 import type { Axes } from '@f-light/core/turn';
 import { createPaint } from './modelPaint';
 
@@ -58,6 +59,32 @@ export interface ModelView {
 /** With snap on: 5 cm, 5°, and a tenth of a part's size. */
 const SNAP = { move: 0.05, turn: Math.PI / 36, resize: 0.1 };
 const vec = (v: Vector3): Vec3 => [v.x, v.y, v.z];
+
+/** What is solid of a collision box, drawn round its middle. */
+function solidMesh({ size, shape }: PropBox, scene: Scene): Mesh {
+  if (!shape) return MeshBuilder.CreateBox('solid', { width: size[0], height: size[1], depth: size[2] }, scene);
+  if (shape.ball) return MeshBuilder.CreateSphere('solid', { diameterX: size[0], diameterY: size[1], diameterZ: size[2], segments: 12 }, scene);
+  const { along, round, ends } = shape, sides = round ? 20 : 4;
+  // A ring of corners at either end, joined by the sides and closed by a fan.
+  const rings = ends.map(({ at, half }, end) => Array.from({ length: sides }, (_, i) => {
+    const a = (2 * Math.PI * (i + (round ? 0 : 0.5))) / sides, reach = round ? 1 : Math.SQRT2;
+    const across = [at[0] + half[0] * reach * Math.cos(a), at[1] + half[1] * reach * Math.sin(a)], p = [...across];
+    p.splice(along, 0, (end - 0.5) * size[along]);
+    return p;
+  }));
+  const indices: number[] = [];
+  for (let i = 0; i < sides; i++) {
+    const j = (i + 1) % sides;
+    indices.push(i, j, sides + i, j, sides + j, sides + i);
+    if (i > 1) indices.push(0, i, i - 1, sides, sides + i - 1, sides + i);
+  }
+  const data = new VertexData(), mesh = new Mesh('solid', scene);
+  data.positions = rings.flat(2);
+  data.indices = indices;
+  data.applyToMesh(mesh);
+  mesh.convertToFlatShadedMesh();
+  return mesh;
+}
 
 export function createModelView(canvas: HTMLCanvasElement, events: ModelViewEvents): ModelView {
   const engine = new Engine(canvas, true, { stencil: true });
@@ -107,6 +134,7 @@ export function createModelView(canvas: HTMLCanvasElement, events: ModelViewEven
   const besidePaint = createPaint(scene); // its own: two models may name a material alike
   const solidLook = flat('solid', new Color3(1, 0.35, 0.1), 0.35);
   solidLook.zOffset = -1; // over the part's own faces, where they meet
+  solidLook.backFaceCulling = false; // a shape's sides turn either way
 
   function meshOf(part: PartMesh, look: typeof materials) {
     const mesh = new Mesh(`part:${part.part}`, scene), data = new VertexData();
@@ -162,7 +190,7 @@ export function createModelView(canvas: HTMLCanvasElement, events: ModelViewEven
     }
     if (options.solids) {
       for (const b of solidBoxes(model)) {
-        const box = MeshBuilder.CreateBox('solid', { width: b.size[0], height: b.size[1], depth: b.size[2] }, scene);
+        const box = solidMesh(b, scene);
         box.position.set(...b.at);
         box.rotation.set(-(b.pitch ?? 0), b.heading ?? 0, -(b.roll ?? 0));
         box.material = solidLook;
