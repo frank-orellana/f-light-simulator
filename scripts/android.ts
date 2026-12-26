@@ -19,7 +19,8 @@ import { readVersion } from '../packages/core/src/version.ts';
 import type { PlaceManifest } from '../apps/tools/geodata/src/place/manifest.ts';
 
 const root = resolve(import.meta.dirname, '..');
-const dist = join(root, 'apps/web/dist');
+/** Not dist: a preview may be served from there meanwhile. */
+const dist = join(root, 'apps/web/dist-android');
 const cwd = join(root, 'apps/web/android');
 const channel = process.argv.includes('--dev') ? 'dev' : process.argv.includes('--test') ? 'test' : '', test = channel === 'test';
 /** The maps whose distant scenery the test app packs. */
@@ -76,13 +77,13 @@ if (test) {
   tiles.set('tiles/LICENCE.txt', Buffer.from(LICENCE_TEXT));
 }
 
-run('pnpm --filter @f-light/web exec vite build --mode android --logLevel warn');
+run('pnpm --filter @f-light/web exec vite build --mode android --outDir dist-android --logLevel warn');
 for (const [name, data] of tiles) {
   const file = join(dist, name);
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, data);
 }
-run('node scripts/places-bundle.ts --target android --dist apps/web/dist');
+run('node scripts/places-bundle.ts --target android --dist apps/web/dist-android');
 run('node apps/tools/asset-pipeline/brand/check.ts');
 run('pnpm --filter @f-light/web exec cap sync android');
 

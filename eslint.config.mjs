@@ -3,7 +3,7 @@ import vue from 'eslint-plugin-vue';
 import vueParser from 'vue-eslint-parser';
 
 export default [
-  { ignores: ['**/node_modules/**', '**/dist/**', '**/.perf/**', '**/android/**', '**/public/**', '**/.wrangler/**'] },
+  { ignores: ['**/node_modules/**', '**/dist/**', '**/dist-android/**', '**/.perf/**', '**/android/**', '**/public/**', '**/.wrangler/**'] },
   ...vue.configs['flat/essential'],
   // Component names are conventions; this configuration enforces correctness.
   { rules: { 'vue/multi-word-component-names': 'off' } },

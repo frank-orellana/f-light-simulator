@@ -129,9 +129,9 @@ On Windows the wrapper also looks for JDK 21 under `.cache/android/` and the SDK
 under `%LOCALAPPDATA%\Android\Sdk`. The checked-in Gradle wrapper downloads Gradle.
 Capacitor sync generates the local Gradle project paths after pnpm installs packages.
 
-Each rebuilds `apps/web/dist` in Android mode with no remote API (but the dev and test apps', and no remote places in the players' own),
-checks branding, syncs Capacitor and assembles a debug APK. Rebuild before deploying
-the web app. The debug ID is `com.flightsimulator.flight.debug`; the base ID is
+Each builds `apps/web/dist-android` in Android mode with no remote API (but the dev and test apps', and no remote places in the players' own),
+checks branding, syncs Capacitor and assembles a debug APK. A preview being served stays as it is. From Android 17 the dev app
+asks to reach the home network: refused, it has only what is packed. The debug ID is `com.flightsimulator.flight.debug`; the base ID is
 provisional until Play registration; the debug key belongs to the build machine.
 
 With an unlocked device and USB debugging authorized:

@@ -1,5 +1,6 @@
 node_modules
 dist
+dist-android
 # Performance measurements (pnpm bench, devices on the dev server)
 .perf
 *.local

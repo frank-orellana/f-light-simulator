@@ -3,7 +3,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
 const config: CapacitorConfig = {
   appId: 'com.flightsimulator.flight',
   appName: 'f-light simulator',
-  webDir: 'dist',
+  webDir: 'dist-android', // of its own: dist is the preview's, which may be in use
   backgroundColor: '#10192a', // before the page draws: the opening screen's, not white
   // The dev app's page is http, as this computer's servers are: one of https may not ask them for anything.
   ...(process.env.F_LIGHT_ANDROID_BUILD === 'dev' && { server: { androidScheme: 'http' } }),

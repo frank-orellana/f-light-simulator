@@ -1,6 +1,6 @@
 // The places one build packs (DECISIONS.md, Maps and content, "Places bundled per build").
 //   node scripts/places-bundle.ts --target android                     checks apps/web/public/places
-//   node scripts/places-bundle.ts --target android --dist apps/web/dist   also trims a build's places/
+//   node scripts/places-bundle.ts --target android --dist apps/web/dist-android   also trims a build's places/
 // Lists the target's places and their size against its budget (core placeBundles.ts), and fails on
 // a problem. With --dist it removes from <dist>/places the folders of places the target leaves out
 // and writes the target's own index.json there, so the package carries only its places; the rest
