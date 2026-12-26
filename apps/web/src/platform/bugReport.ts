@@ -159,34 +159,50 @@ async function send({ report, files }: Unsent): Promise<'sent' | 'later' | 'refu
 }
 
 const UNSENT_MOST = 10;
-/** Sends the report, or keeps it here to be sent when the server answers. */
+/**
+ * Keeps the report here, sends it, and forgets it once the server has it: a page closed or gone while it is on its way
+ * loses nothing. The server takes one that comes twice for the same.
+ */
 export async function sendBugReport(description: string, picture: HTMLCanvasElement | undefined): Promise<{ id: string; how: 'sent' | 'kept' | 'failed' }> {
-  const made = await gather(description, picture), { id } = made, how = await send(made);
-  if (how === 'sent') bugSeen.value = false;
-  if (how !== 'later') return { id, how: how === 'sent' ? 'sent' : 'failed' };
-  try {
-    await put('outbox', made);
-    return { id, how: 'kept' };
-  } catch (err) {
+  const made = await gather(description, picture), { id } = made;
+  const kept = await put('outbox', made).then(() => true, (err: unknown) => {
     logLine('warn', `bug report ${id}: not kept`, err); // storage blocked or full
-    return { id, how: 'failed' };
+    return false;
+  });
+  const how = await send(made);
+  if (how === 'later') {
+    if (kept) tryAgain();
+    return { id, how: kept ? 'kept' : 'failed' };
   }
+  if (kept) await remove('outbox', id).catch(ignore);
+  if (how === 'sent') bugSeen.value = false;
+  return { id, how: how === 'sent' ? 'sent' : 'failed' };
 }
 
 const ignore = () => { /* no storage: nothing is kept */ };
 
+/** Between tries while a report waits: twice as long each time. With none waiting, nothing runs. */
+const RETRY_MS = 30_000, RETRY_MOST_MS = 10 * 60_000;
+let retry: ReturnType<typeof setTimeout> | undefined, wait = RETRY_MS;
+function tryAgain() {
+  clearTimeout(retry);
+  retry = setTimeout(() => { sendUnsent().catch(ignore); }, wait);
+  wait = Math.min(RETRY_MOST_MS, wait * 2);
+}
+
 let sending = false;
 async function sendUnsent() {
-  if (sending || navigator.onLine === false) return;
+  if (sending || navigator.onLine === false) return; // 'online' asks again
   sending = true;
   try {
     const waiting = (await all('outbox')).sort((a, b) => a.report.at - b.report.at);
     for (const old of waiting.splice(0, Math.max(0, waiting.length - UNSENT_MOST))) await remove('outbox', old.id);
     for (const unsent of waiting) {
-      if (await send(unsent) === 'later') break;
+      if (await send(unsent) === 'later') return tryAgain();
       await remove('outbox', unsent.id);
     }
-  } catch { /* no storage: nothing waits */ } finally { sending = false; }
+    wait = RETRY_MS;
+  } finally { sending = false; }
 }
 
 const KEEP_MS = 5000, DAY = 86_400_000;
@@ -240,7 +256,10 @@ export function startBugReports() {
   keepRecord();
   forgetOldPages().catch(ignore);
   sendUnsent().catch(ignore);
-  addEventListener('online', () => { sendUnsent().catch(ignore); });
+  addEventListener('online', () => {
+    wait = RETRY_MS;
+    sendUnsent().catch(ignore);
+  });
   // First on the window, so that typing a report never flies the aircraft or works a menu. A key let go still passes: it was pressed before.
   addEventListener('keydown', (e) => {
     if (e.code === 'F9' && !e.repeat) {

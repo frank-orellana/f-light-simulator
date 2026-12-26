@@ -537,7 +537,7 @@ export async function modelEditor(page: Page, note: Note) {
 
 /**
  * A bug reported in flight: the game waits, typing does not fly it, and the picture, the log and the flight go to the API. One
- * the server does not take waits on the device and goes at the next start.
+ * the server does not take waits on the device and goes once it is online, or at the next start.
  */
 export async function bugReport(page: Page, note: Note) {
   const sent: string[] = [];
@@ -559,10 +559,25 @@ export async function bugReport(page: Page, note: Note) {
   if (await page.locator('.dlg').count()) note('bug report: Esc does not close it');
   if (await page.locator('button.fly').count()) note('bug report: a key typed in it, or its Esc, reached the game');
   answer = 201;
-  const again = page.waitForResponse((r) => r.url().endsWith('/v1/bugs'), { timeout: SLOW }).catch(() => note('bug report: one kept is not sent at the next start'));
-  await page.reload();
+  const arrives = (when: string) => page.waitForResponse((r) => r.url().endsWith('/v1/bugs'), { timeout: SLOW }).catch(() => note(`bug report: one kept is not sent ${when}`));
+  const again = arrives('once online');
+  await page.context().setOffline(true);
+  await page.context().setOffline(false);
   await again;
-  for (const [what, body] of [['at once', sent[0]], ['at the next start', sent[1]]] as const) {
+  // One on its way as the page goes is not lost.
+  let held = true;
+  await page.route('**/v1/bugs', (route) => (held ? undefined : route.fallback()));
+  await page.keyboard.press('F9');
+  await page.locator('.dlg canvas').waitFor({ timeout: SLOW });
+  await page.keyboard.type('Gone meanwhile');
+  await page.keyboard.press('Control+Enter');
+  await page.waitForTimeout(2500);
+  held = false;
+  const next = arrives('at the next start');
+  await page.reload();
+  await next;
+  if (!sent[2]?.includes('Gone meanwhile')) note('bug report: one on its way as the page went is lost');
+  for (const [what, body] of [['at once', sent[0]], ['once online', sent[1]]] as const) {
     for (const part of ['rmv The wing', number, 'name="screenshot"', 'name="log"', 'name="flight"', '"map":"marshfield"']) if (!body?.includes(part)) note(`bug report, ${what}: no ${part}`);
   }
   await page.unroute('**/v1/bugs');
