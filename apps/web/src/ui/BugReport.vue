@@ -3,14 +3,14 @@
 // happened, a picture of the screen to draw on, send (platform/bugReport.ts). An app of its own (main.ts), so it still
 // works when the game's has failed.
 import { nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue';
-import { bugAlert, bugKeys, bugKind, bugOpen, bugPicture, bugSeen, openBugReport, sendBugReport } from '../platform/bugReport';
+import { bugAlert, bugKeys, bugKind, bugOpen, bugPicture, bugSeen, openBugReport, sendBugReport, type BugResult } from '../platform/bugReport';
 import { BUG_LIMITS } from '@f-light/core/bugReport';
 import { t } from '../i18n';
 
 const text = ref('');
 const withPicture = ref(true);
 const sending = ref(false);
-const result = ref<{ id: string; how: 'sent' | 'kept' | 'failed' }>();
+const result = ref<BugResult>();
 const copied = ref(false);
 const words = useTemplateRef('words'), sheet = useTemplateRef('sheet');
 
@@ -51,8 +51,11 @@ function undo() {
   redraw();
 }
 
+/** Which opening of the dialog this is. */
+let opened = 0;
 watch(bugOpen, async (open) => {
   if (!open) return;
+  opened++;
   result.value = undefined;
   copied.value = false;
   lines.value = [];
@@ -64,17 +67,17 @@ watch(bugOpen, async (open) => {
 const close = () => { bugOpen.value = false; };
 
 function submit() {
-  sendIt().catch(() => { result.value = { id: '', how: 'failed' }; });
-}
-async function sendIt() {
   if (sending.value || result.value) return;
   sending.value = true;
-  try {
-    result.value = await sendBugReport(text.value, withPicture.value && bugPicture.value ? sheet.value ?? undefined : undefined);
-    if (result.value.how !== 'failed') text.value = '';
-  } finally {
-    sending.value = false;
-  }
+  const said = text.value, mine = opened;
+  let waiting = true;
+  const tell = (now: BugResult) => {
+    if (waiting) sending.value = waiting = false;
+    if (now.how === 'failed') text.value ||= said;
+    else if (text.value === said) text.value = '';
+    if (mine === opened) result.value = now; // not over a report begun since
+  };
+  sendBugReport(said, withPicture.value && bugPicture.value ? sheet.value ?? undefined : undefined, tell).catch(() => { tell({ id: '', how: 'failed' }); });
 }
 async function copyId() {
   try {
@@ -88,7 +91,7 @@ bugKeys.value = (e) => {
   if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) submit();
 };
 onBeforeUnmount(() => { bugKeys.value = undefined; });
-const resultText = { sent: () => t.bug.sent, kept: () => t.bug.kept, failed: () => t.bug.failed };
+const resultText = { sending: () => t.bug.onItsWay, sent: () => t.bug.sent, kept: () => t.bug.kept, failed: () => t.bug.failed };
 </script>
 
 <template>

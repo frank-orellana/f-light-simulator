@@ -63,7 +63,7 @@ same in dev, on the test server and for players: only the API's address and wher
 - A page that dies can send nothing, so every 5 s each page leaves its log, state and newest piece of flight on the device
   (`bugStore.ts`, IndexedDB; 1.5 ms on the Blackview, whose frames right after are no longer than others, 2026-12-26). A report takes those of the page before along, and after a crash or a fatal
   error the game asks for one beside the tab.
-- Each is kept on the device until the server has it (the newest 10). One that finds no server goes at the next start, when the
+- Each is kept on the device until the server has it (the newest 10), and the dialog gives its number then, without waiting for the server. One that finds no server goes at the next start, when the
   device is online again, and is tried again while the game is open: after 30 s, then twice as long each time, to 10 minutes.
 - The format is core `bugReport.ts`; the server's side is in apps/server/README.md, "Bug reports".
 

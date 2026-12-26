@@ -578,7 +578,7 @@ export const es: Messages = {
     withPicture: 'Enviar la imagen', drawOn: 'Dibuja encima para señalar algo', undo: 'Deshacer línea',
     goesWithIt: 'Se envían también tus ajustes, qué dispositivo es, el registro del juego y, si se graba, tus últimos minutos de vuelo.',
     send: 'Enviar', sending: 'Enviando…', cancel: 'Cancelar', close: 'Cerrar', again: 'Volver',
-    sent: 'Enviado, gracias. Su número:', kept: 'El servidor no responde: el aviso queda guardado aquí y se enviará solo más tarde. Su número:',
+    onItsWay: 'Guardado. Se está enviando y ya puedes seguir. Su número:', sent: 'Enviado, gracias. Su número:', kept: 'El servidor no responde: el aviso queda guardado aquí y se enviará solo más tarde. Su número:',
     failed: 'No se pudo enviar el aviso.', copy: 'Copiar', copied: 'Copiado',
   },
   recording: {

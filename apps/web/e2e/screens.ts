@@ -552,26 +552,29 @@ export async function bugReport(page: Page, note: Note) {
   await page.keyboard.press('F9');
   await page.locator('.dlg canvas').waitFor({ timeout: SLOW }).catch(() => note('bug report: no picture of the screen'));
   await page.keyboard.type('rmv The wing');
+  const refused = page.waitForResponse((r) => r.url().endsWith('/v1/bugs'), { timeout: SLOW }).catch(() => note('bug report: not sent at once'));
   await page.keyboard.press('Control+Enter');
   await page.locator('.dlg .number').waitFor({ timeout: SLOW }).catch(() => note('bug report: not said to be kept'));
   const number = await page.locator('.dlg .number b').textContent({ timeout: SLOW }).catch(() => '') ?? '';
   await page.keyboard.press('Escape');
   if (await page.locator('.dlg').count()) note('bug report: Esc does not close it');
   if (await page.locator('button.fly').count()) note('bug report: a key typed in it, or its Esc, reached the game');
+  await refused;
   answer = 201;
   const arrives = (when: string) => page.waitForResponse((r) => r.url().endsWith('/v1/bugs'), { timeout: SLOW }).catch(() => note(`bug report: one kept is not sent ${when}`));
   const again = arrives('once online');
   await page.context().setOffline(true);
   await page.context().setOffline(false);
   await again;
-  // One on its way as the page goes is not lost.
+  // One the server does not answer keeps nobody waiting, and is not lost as the page goes.
   let held = true;
   await page.route('**/v1/bugs', (route) => (held ? undefined : route.fallback()));
   await page.keyboard.press('F9');
   await page.locator('.dlg canvas').waitFor({ timeout: SLOW });
   await page.keyboard.type('Gone meanwhile');
   await page.keyboard.press('Control+Enter');
-  await page.waitForTimeout(2500);
+  await page.locator('.dlg .number').waitFor({ timeout: SLOW }).catch(() => note('bug report: its number waits for the server'));
+  await page.waitForTimeout(500);
   held = false;
   const next = arrives('at the next start');
   await page.reload();

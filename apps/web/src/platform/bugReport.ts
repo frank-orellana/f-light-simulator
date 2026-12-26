@@ -158,25 +158,30 @@ async function send({ report, files }: Unsent): Promise<'sent' | 'later' | 'refu
   }
 }
 
+/** sending: kept here and on its way; kept: it goes later. */
+export interface BugResult { id: string; how: 'sending' | 'sent' | 'kept' | 'failed' }
+
 const UNSENT_MOST = 10;
 /**
  * Keeps the report here, sends it, and forgets it once the server has it: a page closed or gone while it is on its way
- * loses nothing. The server takes one that comes twice for the same.
+ * loses nothing. The server takes one that comes twice for the same. `tell` hears 'sending' as soon as it is kept, so that
+ * nobody waits for the network (a server that does not answer takes 20 s to give up on), and then how it went.
  */
-export async function sendBugReport(description: string, picture: HTMLCanvasElement | undefined): Promise<{ id: string; how: 'sent' | 'kept' | 'failed' }> {
+export async function sendBugReport(description: string, picture: HTMLCanvasElement | undefined, tell: (result: BugResult) => void) {
   const made = await gather(description, picture), { id } = made;
   const kept = await put('outbox', made).then(() => true, (err: unknown) => {
     logLine('warn', `bug report ${id}: not kept`, err); // storage blocked or full
     return false;
   });
+  if (kept) tell({ id, how: 'sending' });
   const how = await send(made);
   if (how === 'later') {
     if (kept) tryAgain();
-    return { id, how: kept ? 'kept' : 'failed' };
+    return tell({ id, how: kept ? 'kept' : 'failed' });
   }
   if (kept) await remove('outbox', id).catch(ignore);
   if (how === 'sent') bugSeen.value = false;
-  return { id, how: how === 'sent' ? 'sent' : 'failed' };
+  tell({ id, how: how === 'sent' ? 'sent' : 'failed' });
 }
 
 const ignore = () => { /* no storage: nothing is kept */ };
