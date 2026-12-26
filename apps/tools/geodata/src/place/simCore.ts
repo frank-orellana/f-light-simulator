@@ -3,7 +3,7 @@
 // format (FLTR), the mesh the physics flies over (rtin), and the world tile grid. Imported, not
 // copied, so a place baked here reads back in the game exactly as it was meant.
 export {
-  geoToLocal, localToGeo, PERIMETER, random, type GeoPoint, type Poi,
+  geoToLocal, localToGeo, PERIMETER, random, waterAt, type GeoPoint, type Poi, type WaterGrid,
 } from '../../../../../packages/core/src/map.ts';
 export { flattenToMesh } from '../../../../../packages/core/src/rtin.ts';
 export { decodeTerrain, encodeTerrain, type TerrainChunk } from '../../../../../packages/core/src/terrain.ts';

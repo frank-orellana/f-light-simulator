@@ -2,7 +2,7 @@
 // of the same grid: one download each. At this zoom a shore is a few metres off at most (0.7% of the
 // wet cells over Zurich and Boston differ from what sixteen z14 tiles give).
 import { decodeMvtGeometryRings, fetchCachedOpenFreeMapPbf } from './openFreeMapBuildings.ts';
-import { encodeWorldWater, WATER_SIDE, type TileKey } from './simCore.ts';
+import { encodeWorldWater, localToGeo, tileBounds, tileOf, tileRect, WATER_SIDE, WORLD_WATER_ZOOM, type GeoPoint, type TileKey, type WorldTree } from './simCore.ts';
 import { decodeLayers, isWater } from './treeClearings.ts';
 
 /** Fills a tile's shape (rings with y down from the north, extent units a side; holes too) into wet, rows from the south. */
@@ -24,6 +24,11 @@ export function fillWater(wet: Uint8Array, side: number, rings: readonly (readon
 
 /** A tile's water; none where the map has no tile. */
 export async function bakeWaterTile(tile: TileKey): Promise<Uint8Array | undefined> {
+  const wet = await wetCells(tile);
+  return wet && encodeWorldWater(wet);
+}
+
+async function wetCells(tile: TileKey): Promise<Uint8Array | undefined> {
   const pbf = await fetchCachedOpenFreeMapPbf(tile);
   if (!pbf) return undefined;
   const wet = new Uint8Array(WATER_SIDE ** 2), layer = decodeLayers(pbf, ['water']).get('water');
@@ -31,5 +36,54 @@ export async function bakeWaterTile(tile: TileKey): Promise<Uint8Array | undefin
     if (!isWater(f)) continue;
     fillWater(wet, WATER_SIDE, decodeMvtGeometryRings(f.geom), layer!.extent);
   }
-  return encodeWorldWater(wet);
+  return wet;
+}
+
+/** How far a tree's foot stays from the water that is drawn, m. */
+export const SHORE = 3;
+/** Whether water is at a place or within SHORE of it. */
+export const nearWater = (wet: (x: number, z: number) => boolean, x: number, z: number) =>
+  wet(x, z) || wet(x - SHORE, z) || wet(x + SHORE, z) || wet(x, z - SHORE) || wet(x, z + SHORE);
+
+/** The last few water tiles read: the trees' tiles come sixteen to one of these. */
+const read = new Map<string, Promise<Uint8Array | undefined>>();
+const KEEP = 4;
+
+function keptCells(tile: TileKey): Promise<Uint8Array | undefined> {
+  const key = `${tile.x}/${tile.y}`;
+  let cells = read.get(key);
+  if (!cells) {
+    if (read.size >= KEEP) read.delete(read.keys().next().value!);
+    read.set(key, cells = wetCells(tile));
+    cells.catch(() => read.delete(key)); // asked again next time
+  }
+  return cells;
+}
+
+/** The water that is drawn over a square of a place, from these tiles (x, z in the frame of origin, m). */
+export async function wetOver(origin: GeoPoint, { x, z, half }: { x: number; z: number; half: number }): Promise<(x: number, z: number) => boolean> {
+  const [a, b] = [tileOf(...localToGeo(origin, x - half, z + half), WORLD_WATER_ZOOM), tileOf(...localToGeo(origin, x + half, z - half), WORLD_WATER_ZOOM)];
+  const all: (ReturnType<typeof tileRect> & { wet: Uint8Array })[] = [];
+  for (let ty = a.y; ty <= b.y; ty++) for (let tx = a.x; tx <= b.x; tx++) {
+    const tile = { z: WORLD_WATER_ZOOM, x: tx, y: ty }, wet = await keptCells(tile);
+    if (wet) all.push({ ...tileRect(origin, tile), wet });
+  }
+  return (px, pz) => all.some(({ x0, z0, x1, z1, wet }) => px >= x0 && px < x1 && pz >= z0 && pz < z1
+    && wet[Math.floor((pz - z0) / (z1 - z0) * WATER_SIDE) * WATER_SIDE + Math.floor((px - x0) / (x1 - x0) * WATER_SIDE)] === 1);
+}
+
+/** A tile's trees without those in the water as it is drawn: its cells are coarser than the shapes they come from. */
+export async function treesOffWater(tile: TileKey, trees: WorldTree[]): Promise<WorldTree[]> {
+  if (!trees.length) return trees;
+  const n = 2 ** (tile.z - WORLD_WATER_ZOOM), parent = { z: WORLD_WATER_ZOOM, x: Math.floor(tile.x / n), y: Math.floor(tile.y / n) };
+  const wet = await keptCells(parent);
+  if (!wet) return trees;
+  const { south, north, west, east } = tileBounds(parent), cell = (east - west) * 111320 * Math.cos((south + north) / 2 * Math.PI / 180) / WATER_SIDE;
+  // In metres from the parent's south-west corner; tiles count from the north.
+  const side = cell * WATER_SIDE / n, x0 = (tile.x - parent.x * n) * side, z0 = (n - 1 - (tile.y - parent.y * n)) * side;
+  const at = (x: number, z: number) => {
+    const i = Math.floor(x / cell), j = Math.floor(z / cell);
+    return i >= 0 && j >= 0 && i < WATER_SIDE && j < WATER_SIDE && wet[j * WATER_SIDE + i] === 1;
+  };
+  return trees.filter((t) => !nearWater(at, x0 + t.u * side, z0 + t.v * side));
 }

@@ -4,8 +4,8 @@
   "slug": "marshfield",
   "name": "Marshfield Municipal (George Harlow Field)",
   "kind": "airport",
-  "version": 19,
-  "built": "2026-12-26T00:00:54.135Z",
+  "version": 21,
+  "built": "2026-12-26T19:52:39.357Z",
   "builder": "geodata build-place 15",
   "origin": {
     "lat": 42.097499,
@@ -452,8 +452,8 @@
     },
     {
       "path": "trees.bin",
-      "bytes": 623920,
-      "sha256": "f18cd1e5ac68127a3fdfd8ce14fc9f3e7be23c3a8d64994b405ec513bddc8969"
+      "bytes": 619280,
+      "sha256": "64f39b644e9279b25701002b2b6c004499e9169e6b84068a2461e4dc128f9e32"
     },
     {
       "path": "water.json",

@@ -18,9 +18,11 @@ import { ForestTypes } from './forestTypes.ts';
 import { fetchNhdWater, USGS_NHD_SOURCE_ID, type NhdPageFetcher } from './usgsNhd.ts';
 import {
   buildingCover, clearingCover, encodeStreets, encodeTreeFile, geoToLocal, localToGeo, random, TREE_SPECIES, type BuildingKind, type BuildingRow, type GeoPoint, type TreeRecord,
+  waterAt, type WaterGrid,
 } from './simCore.ts';
 import { cached } from './tiles.ts';
 import { squareClearings, streetsIn } from './treeClearings.ts';
+import { nearWater, wetOver } from './waterTiles.ts';
 
 /**
  * Trees of one land-cover class: where they grow (0 upland, 1 swamp, 2 scrub), the share of
@@ -270,8 +272,8 @@ export function treeGround(s: FeatureRecipe, source: TreeGround['classAt'], onBu
 /** Whether the forest type map has a say in its trees. */
 export const typesForest = (s: Pick<FeatureRecipe, 'forest'>) => Object.values(s.forest).some((stand) => stand.typed);
 
-/** The trees, and the streets they keep off. */
-async function trees(ctx: FeatureContext, s: FeatureRecipe, esa?: EsaWorldCoverSampler, built: readonly BuildingRow[] = []) {
+/** The trees, off the streets and off the water that is drawn: the map's own as far as it goes, which may come from other data, then the world's. */
+async function trees(ctx: FeatureContext, s: FeatureRecipe, water: WaterGrid, esa?: EsaWorldCoverSampler, built: readonly BuildingRow[] = []) {
   const centre: Point = ctx.pilot ?? [0, 0];
   // A metre a pixel, up to LAND_COVER_PX: 1.25 m at 2.5 km, still finer than the 9 m between trees.
   const classAt = await classSampler(ctx, s, s.treeReach, Math.min(2 * s.treeReach, LAND_COVER_PX), esa, centre);
@@ -284,7 +286,10 @@ async function trees(ctx: FeatureContext, s: FeatureRecipe, esa?: EsaWorldCoverS
     await types.preloadBBox(south, west, ...localToGeo(ctx.origin, centre[0] + s.treeReach, centre[1] + s.treeReach));
     conifersAt = (x, z) => types.conifersAt(...localToGeo(ctx.origin, x, z));
   }
-  const ground = { ...treeGround(s, classAt, onBuilding, ctx.fixes), conifersAt, cleared: clearingCover(ctx.origin, tiles) };
+  const inClearing = clearingCover(ctx.origin, tiles);
+  const beyond = await wetOver(ctx.origin, square);
+  const wet = (x: number, z: number) => (Math.max(Math.abs(x), Math.abs(z)) < water.reach ? waterAt(water, x, z) : beyond(x, z));
+  const ground: TreeGround = { ...treeGround(s, classAt, onBuilding, ctx.fixes), conifersAt, cleared: (x, z) => inClearing(x, z) || nearWater(wet, x, z) };
   const out = plantTreeRecords(ground, s.treeReach, centre);
   mkdirSync(ctx.outDir, { recursive: true });
   // Offsets in the file are counted from the square's centre, so they fit however far off the pilot stands.
@@ -326,7 +331,7 @@ export async function buildWater(
   s: FeatureRecipe,
   esa?: EsaWorldCoverSampler,
   fetchNhd?: NhdPageFetcher,
-): Promise<{ waterSourceId: string }> {
+): Promise<{ waterSourceId: string; water: WaterGrid }> {
   const CELL = 5, reach = s.waterReach, n = 2 * reach / CELL;
   const middle = (i: number) => -reach + (i + 0.5) * CELL;
   let wet: Uint8Array = new Uint8Array(n * n);
@@ -385,16 +390,18 @@ export async function buildWater(
     }
     rows.push(runs);
   }
+  const water: WaterGrid = { cell: CELL, reach, rows };
   mkdirSync(ctx.outDir, { recursive: true });
-  writeFileSync(join(ctx.outDir, FEATURE_FILES.water), JSON.stringify({ cell: CELL, reach, rows }) + '\n');
+  writeFileSync(join(ctx.outDir, FEATURE_FILES.water), JSON.stringify(water) + '\n');
   console.log(`${ctx.slug}: water (${waterSourceId}) ${(cells * CELL * CELL / 1e6).toFixed(2)} km², ${(JSON.stringify(rows).length / 1024).toFixed(0)} KB`);
-  return { waterSourceId };
+  return { waterSourceId, water };
 }
 
 /** Writes buildings.json (when footprints configured), trees.bin, streets.bin and water.json into ctx.outDir. */
 export async function buildFeatures(ctx: FeatureContext, s: FeatureRecipe) {
   const built = s.footprints ? await buildings(ctx, s) : [];
   const esa = s.landCoverKind === 'esa-worldcover' ? new EsaWorldCoverSampler() : undefined;
-  await trees(ctx, s, esa, built);
-  return buildWater(ctx, s, esa);
+  const { waterSourceId, water } = await buildWater(ctx, s, esa);
+  await trees(ctx, s, water, esa, built);
+  return { waterSourceId };
 }

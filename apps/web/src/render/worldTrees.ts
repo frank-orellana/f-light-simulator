@@ -13,7 +13,7 @@ import type { StandardMaterial } from '@babylonjs/core/Materials/standardMateria
 import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Scene } from '@babylonjs/core/scene';
-import { heightAt, treeShown, type FieldMap, type Structure } from '@f-light/core/map';
+import { heightAt, treeShown, waterAt, type FieldMap, type Structure } from '@f-light/core/map';
 import type { SceneryDetail, Season } from '@f-light/core/settings';
 import { terrainReach, type TerrainChunk } from '@f-light/core/terrain';
 import { tileName, tileRect, type TileKey } from '@f-light/core/worldTiles';
@@ -171,6 +171,8 @@ export function createWorldTrees(scene: Scene, builds: BuildQueue) {
       // Skip trees inside the POI's own dense trees.bin square or on runways/taxiways/aprons.
       if (forSkip && x > forSkip.x0 && x < forSkip.x1 && z > forSkip.z0 && z < forSkip.z1) return;
       if (paving.length && onPaving(paving, x, z, CLEAR)) return;
+      // The map's own water may come from other data than the tiles'.
+      if (forMap.water && waterAt(forMap.water, x, z)) return;
       if (forMap.world?.surfaceAt(x, z, 6)) return;
 
       const ground = footing.heightAt(x, z);
