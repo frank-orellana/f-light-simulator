@@ -506,6 +506,7 @@ export const es: Messages = {
   mapOriginBasic: 'Básico',
   mapOtherAirports: 'Otros aeropuertos (pistas procedurales)',
   mapSearching: 'Buscando aeropuertos…',
+  mapSearchFailed: 'Ahora mismo no se pueden buscar otros aeropuertos del mundo.',
   mapRunwayCount: (n: number) => (n === 1 ? '1 pista' : `${n} pistas`),
   imageryCredit: (source: string) => `Imágenes aéreas: ${source}`,
   terrainCredit: (source: string) => `Elevación: ${source}`,

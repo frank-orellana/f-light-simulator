@@ -13,7 +13,7 @@ import { ensureSourcesSeeded, getSource, lookupFaaAirport, openIndex, updateSour
 import { DEFAULT_SOURCES } from './defaultSources.ts';
 import { createJob, JOBS, jobSummary, listJobSummaries, loadJobs, rebuildIndex, runJob, writeConsumerDoc } from './jobs.ts';
 import type { CreateJobInput } from './jobs.ts';
-import { airportListText, hasFaa } from './airportList.ts';
+import { airportListText, airportListVersion } from './airportList.ts';
 import { airportsInBounds, searchAirports } from './ourairports.ts';
 import { CACHE, DATA, INDEX_DB, PLACES_DIR, ROOT, TILES_DIR, UA } from './paths.ts';
 import {
@@ -25,7 +25,7 @@ import { editPlace } from './place/edits.ts';
 import { saveFlyingArea } from './place/flyingArea.ts';
 import { BUILDER_VERSION, type BuildTarget } from './place/manifest.ts';
 import { writePlacesIndex } from './place/placesIndex.ts';
-import { playerState, releaseAirports, releaseToPlayers, undoRelease, withdraw } from './place/playerRelease.ts';
+import { playerState, releaseToPlayers, undoRelease, withdraw } from './place/playerRelease.ts';
 import { cacheControlOf } from './place/releaseStore.ts';
 import { R2_FILE } from './place/r2Store.ts';
 import { addressOf, isStoreId, STORES } from './place/stores.ts';
@@ -685,9 +685,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       }
       if (change === 'release') {
         if (anyBuildRunning()) throw httpErr(409, 'Wait for the running build to finish.');
-        const released = await releaseToPlayers(STORES[store], slug, ({ kind, tile }) => getOrBakeWorldTile(db, kind, tile, PLACES_DIR));
-        if (hasFaa(db)) await releaseAirports(STORES[store], await airportListText(db));
-        return send(res, 200, released);
+        return send(res, 200, await releaseToPlayers(STORES[store], slug, ({ kind, tile }) => getOrBakeWorldTile(db, kind, tile, PLACES_DIR)));
       }
       if (change === 'undo') return send(res, 200, await undoRelease(STORES[store], slug));
       if (change === 'withdraw') return send(res, 200, await withdraw(STORES[store], slug));
@@ -865,7 +863,9 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     index.places = (index.places ?? []).filter((e) => isListed(e.slug, built.find((b) => b.slug === e.slug)));
     return send(res, 200, index);
   }
-  if (req.method === 'GET' && p === '/places/airports.json') return send(res, 200, Buffer.from(await airportListText(db)), 'application/json');
+  // For the API's database (pnpm airports:load), not the game: /places/ is all the dev servers pass on.
+  if (req.method === 'GET' && p === '/airport-list/version') return send(res, 200, { version: await airportListVersion(db) });
+  if (req.method === 'GET' && p === '/airport-list') return send(res, 200, Buffer.from(await airportListText(db)), 'application/json');
   if (req.method === 'GET' && p.startsWith('/places/')) {
     const f = path.resolve(PLACES_DIR, decodeURIComponent(p.slice(8)));
     if (!f.startsWith(PLACES_DIR + path.sep)) return send(res, 403, { error: 'forbidden' });

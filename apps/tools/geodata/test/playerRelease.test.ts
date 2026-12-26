@@ -9,7 +9,7 @@ import { tileName, tileOf } from '../../../../packages/core/src/worldTiles.ts';
 import { PLACE_SCHEMA } from '../src/place/manifest.ts';
 import { markClean } from '../src/place/cleanPhoto.ts';
 import { keptWorldTile } from '../src/place/onDemandTiles.ts';
-import { playerState, releaseAirports, releaseToPlayers, undoRelease, withdraw } from '../src/place/playerRelease.ts';
+import { playerState, releaseToPlayers, undoRelease, withdraw } from '../src/place/playerRelease.ts';
 import { folderStore, type ReleaseStore } from '../src/place/releaseStore.ts';
 
 const REPO = join(import.meta.dirname, '../../../..');
@@ -165,21 +165,4 @@ test('Distant scenery: only what is near, in the format of today, beside its lic
   s.tile(nearLayer, taxiways, 'aeroways');
   assert.deepEqual([(await s.release()).unchanged, s.tiles()], [true, 'tiles/2']);
   assert.deepEqual(s.played(), [1, 'one']);
-});
-
-test('The world\'s airports go up beside the maps, once until they change, and stay through a release', async (t) => {
-  const { store, build, read, release } = setup(t);
-  assert.equal(await releaseAirports(store, '{"airports":[]}'), false); // no list of maps to be beside
-  build(1, 'one');
-  await release();
-  assert.equal(await releaseAirports(store, '{"airports":[1]}'), true);
-  assert.equal(await releaseAirports(store, '{"airports":[1]}'), false);
-  const named = () => (JSON.parse(read('index.json')!) as { airports: string }).airports;
-  assert.equal(read(named()), '{"airports":[1]}');
-  const first = named();
-  build(2, 'two');
-  await release();
-  assert.equal(named(), first);
-  assert.equal(await releaseAirports(store, '{"airports":[2]}'), true);
-  assert.notEqual(named(), first);
 });

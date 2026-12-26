@@ -100,11 +100,13 @@ const map = ref<string>(isShown('maps', initialMap) ? initialMap : (releasedMaps
 const mapQuery = ref('');
 const remoteAirports = ref<BasicAirportSpec[]>([]);
 const searchingAirports = ref(false);
+const searchFailed = ref(false);
 let searchTimer: ReturnType<typeof setTimeout> | undefined;
 let searchSeq = 0;
 watch(mapQuery, (q) => {
   clearTimeout(searchTimer);
   const clean = q.trim();
+  searchFailed.value = false;
   if (clean.length < 2 || mode.value === 'training') {
     remoteAirports.value = [];
     searchingAirports.value = false;
@@ -115,7 +117,8 @@ watch(mapQuery, (q) => {
   searchTimer = setTimeout(async () => {
     const hits = await searchWorldAirports(clean);
     if (seq !== searchSeq) return;
-    remoteAirports.value = hits;
+    remoteAirports.value = hits ?? [];
+    searchFailed.value = !hits;
     searchingAirports.value = false;
   }, 250);
 });
@@ -908,8 +911,9 @@ defineExpose({ navigate, confirm, goBack });
             <span class="desc">{{ place(m.id).description }}</span>
           </span>
         </button>
-        <p v-if="!shownMaps.length && !otherAirports.length && !searchingAirports" class="no-maps">{{ t.mapNoMatches }}</p>
+        <p v-if="!shownMaps.length && !otherAirports.length && !searchingAirports && !searchFailed" class="no-maps">{{ t.mapNoMatches }}</p>
         <p v-if="searchingAirports" class="no-maps">{{ t.mapSearching }}</p>
+        <p v-if="searchFailed" class="no-maps">{{ t.mapSearchFailed }}</p>
         <template v-if="otherAirports.length">
           <h3 class="other-hd">{{ t.mapOtherAirports }}</h3>
           <button

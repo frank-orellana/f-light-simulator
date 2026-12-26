@@ -4,7 +4,8 @@
 // starts wrangler dev. A server of this copy's own: pick another port with API_PORT (the web
 // app's proxy reads it too), e.g. `API_PORT=8788 pnpm dev` (PowerShell: `$env:API_PORT=8788;
 // pnpm dev`).
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 
 const port = Number(process.env.API_PORT ?? 8787);
 
@@ -21,6 +22,8 @@ if (await answering()) {
   console.log(`API: using the f-light server already on :${port} (another copy's pnpm dev); its database gets this copy's data.`);
   console.log(`     For a server of this copy's own, set API_PORT to another port, e.g. API_PORT=8788.`);
 } else {
+  // The airports players search; without Geodata it says so, and the rest works.
+  spawnSync(process.execPath, [fileURLToPath(new URL('loadAirports.ts', import.meta.url))], { stdio: 'inherit' });
   const run = spawn(`wrangler d1 migrations apply f-light --local && wrangler dev --port ${port} --var DEV_WRITES:1`, { shell: true, stdio: 'inherit' });
   run.on('exit', (code) => process.exit(code ?? 1));
 }

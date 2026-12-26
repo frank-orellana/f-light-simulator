@@ -14,7 +14,7 @@ import {
   PLACE_SCHEMA, placeDataFiles,
   type BasicAirportSpec, type PlaceIndex, type PlaceIndexEntry, type PlaceManifest,
 } from '@f-light/core/place';
-import { searchAirports, type AirportList } from '@f-light/core/airportList';
+import { AIRPORT_SEARCH, searchWords } from '@f-light/core/airportSearch';
 import { tileSet, type TileList } from '@f-light/core/tileList';
 
 /**
@@ -67,23 +67,17 @@ export function getBasicAirport(slug: string): BasicAirportSpec | undefined {
   return basicAirports.get(slug);
 }
 
-let airportList: { url: string; list: Promise<AirportList> } | undefined;
-/** Searches the world's airports, in the places server's list: loaded with the first search ([] when it is not reached). */
-export async function searchWorldAirports(query: string): Promise<BasicAirportSpec[]> {
-  if (!PLACES_BASE_URL || query.trim().length < 2) return [];
-  await tilesKnown;
-  const url = resolveUrlPath(PLACES_BASE_URL, airportsFile);
-  if (airportList?.url !== url) {
-    airportList = { url, list: fetch(url).then((res) => {
-      if (!res.ok) throw new Error(`${res.status} ${url}`);
-      return res.json() as Promise<AirportList>;
-    }) };
-  }
+const API: string | undefined = import.meta.env.VITE_API_URL;
+/** The world's airports that match best, as the API finds them; undefined: it is not reached, or this build has none. */
+export async function searchWorldAirports(query: string): Promise<BasicAirportSpec[] | undefined> {
+  const words = searchWords(query);
+  if (words.join('').length < AIRPORT_SEARCH.minLength) return [];
+  if (!API) return undefined;
   try {
-    return searchAirports(await airportList.list, query);
+    const res = await fetch(`${API}/v1/airports?q=${encodeURIComponent(words.join(' '))}`, { signal: AbortSignal.timeout(10_000) });
+    return res.ok ? (await res.json() as { airports: BasicAirportSpec[] }).airports : undefined;
   } catch {
-    airportList = undefined; // asked again with the next search
-    return [];
+    return undefined;
   }
 }
 
@@ -117,8 +111,6 @@ async function setTiles(folder = 'tiles') {
   try { localStorage.setItem(TILES_KEY, JSON.stringify(remoteTiles)); } catch { /* full or not allowed */ }
 }
 let tilesKnown: Promise<void> = Promise.resolve();
-/** The places server's list of the world's airports, as its index names it. */
-let airportsFile = 'airports.json';
 /** Where the places server has a tile (path: kind/z/x/y with its extension); undefined: it does not. */
 export async function remoteTileUrl(path: string): Promise<string | undefined> {
   if (!PLACES_BASE_URL) return undefined;
@@ -137,7 +129,6 @@ export async function fetchPlaceIndex(
     if (!res.ok) throw new Error(`${res.status} ${indexUrl}`);
     const index = (await res.json()) as PlaceIndex;
     if (index.schema !== INDEX_SCHEMA || !Array.isArray(index.places)) throw new Error(`Not a place index: ${indexUrl}`);
-    if (origin === 'remote' && index.airports) airportsFile = index.airports;
     if (origin === 'remote') tilesKnown = setTiles(index.tiles).catch(() => {}); // not reached: those known from before
     const indexDir = dirnameUrl(indexUrl);
     return index.places.map((entry) => {

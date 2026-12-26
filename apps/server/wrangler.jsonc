@@ -11,7 +11,9 @@
       // Placeholder for local dev. Replace with the id from `wrangler d1 create f-light`.
       "database_id": "00000000-0000-0000-0000-000000000000",
       "migrations_dir": "migrations"
-    }
+    },
+    // The world's airports, to search (src/d1/airportStore.ts): filled by pnpm airports:load.
+    { "binding": "AIRPORTS", "database_name": "f-light-airports", "database_id": "00000000-0000-0000-0000-000000000100" }
   ],
   "vars": {
     // Comma-separated. In dev the web app calls through the Vite proxy, so CORS is unused.
@@ -21,7 +23,8 @@
   // namespace_id is any number unique within the account.
   "ratelimits": [
     { "name": "RATE_LIMITER", "namespace_id": "1001", "simple": { "limit": 30, "period": 60 } },
-    { "name": "AUTH_RATE_LIMITER", "namespace_id": "1002", "simple": { "limit": 15, "period": 60 } }
+    { "name": "AUTH_RATE_LIMITER", "namespace_id": "1002", "simple": { "limit": 15, "period": 60 } },
+    { "name": "SEARCH_RATE_LIMITER", "namespace_id": "1003", "simple": { "limit": 60, "period": 60 } }
   ],
   // Remote targets. Replace the placeholder D1 IDs and origins per environment before deployment.
   // Keep provider tokens and AUTH_SECRET in Worker secrets. Never set DEV_WRITES remotely.
@@ -34,7 +37,8 @@
           "database_name": "f-light-staging",
           "database_id": "00000000-0000-0000-0000-000000000001",
           "migrations_dir": "migrations"
-        }
+        },
+        { "binding": "AIRPORTS", "database_name": "f-light-airports-staging", "database_id": "00000000-0000-0000-0000-000000000101" }
       ],
       "vars": {
         "ALLOWED_ORIGINS": "https://staging.example.invalid",
@@ -42,7 +46,8 @@
       },
       "ratelimits": [
         { "name": "RATE_LIMITER", "namespace_id": "2001", "simple": { "limit": 30, "period": 60 } },
-        { "name": "AUTH_RATE_LIMITER", "namespace_id": "2002", "simple": { "limit": 15, "period": 60 } }
+        { "name": "AUTH_RATE_LIMITER", "namespace_id": "2002", "simple": { "limit": 15, "period": 60 } },
+        { "name": "SEARCH_RATE_LIMITER", "namespace_id": "2003", "simple": { "limit": 60, "period": 60 } }
       ]
     },
     "production": {
@@ -53,7 +58,8 @@
           "database_name": "f-light-production",
           "database_id": "00000000-0000-0000-0000-000000000002",
           "migrations_dir": "migrations"
-        }
+        },
+        { "binding": "AIRPORTS", "database_name": "f-light-airports-production", "database_id": "00000000-0000-0000-0000-000000000102" }
       ],
       "vars": {
         "ALLOWED_ORIGINS": "https://play.example.invalid",
@@ -61,7 +67,8 @@
       },
       "ratelimits": [
         { "name": "RATE_LIMITER", "namespace_id": "3001", "simple": { "limit": 30, "period": 60 } },
-        { "name": "AUTH_RATE_LIMITER", "namespace_id": "3002", "simple": { "limit": 15, "period": 60 } }
+        { "name": "AUTH_RATE_LIMITER", "namespace_id": "3002", "simple": { "limit": 15, "period": 60 } },
+        { "name": "SEARCH_RATE_LIMITER", "namespace_id": "3003", "simple": { "limit": 60, "period": 60 } }
       ]
     }
   },

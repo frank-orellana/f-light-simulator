@@ -41,7 +41,7 @@ export function r2Settings(name: string, file = R2_FILE): R2Settings | undefined
 
 const pack = promisify(brotliCompress);
 /** Kept in Brotli, a third of the size for a city; browsers unpack it themselves. Photos are small already, and Cloudflare packs JSON on the way. */
-const packed = (key: string) => key.endsWith('.bin') || key.startsWith('airports/');
+const packed = (key: string) => key.endsWith('.bin');
 
 const TYPES: Record<string, string> = {
   '.txt': 'text/plain; charset=utf-8', '.json': 'application/json', '.jpg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp',

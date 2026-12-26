@@ -11,9 +11,12 @@ interface RateLimiter {
 
 interface Env extends MailConfig {
   DB: D1Like;
+  /** The world's airports (d1/airportStore.ts); without it their search answers 503. */
+  AIRPORTS?: D1Like;
   ALLOWED_ORIGINS: string; // comma-separated
   RATE_LIMITER: RateLimiter;
   AUTH_RATE_LIMITER?: RateLimiter;
+  SEARCH_RATE_LIMITER?: RateLimiter;
   /**
    * "1" on a local dev server (scripts/dev.ts): anyone may edit the controller database, and
    * auth runs without AUTH_SECRET. Honoured only for requests to a local host (isLocalHost),
@@ -86,7 +89,7 @@ function appFor(env: Env, dev: boolean) {
 function buildApp(env: Env, dev: boolean): App {
   const allowedOrigins = env.ALLOWED_ORIGINS.split(',').map((s) => s.trim()).filter(Boolean);
   return createApp({
-    stores: d1Stores(env.DB),
+    stores: d1Stores(env.DB, env.AIRPORTS),
     allowedOrigins,
     controllerAccess: { devWrites: dev, adminToken: env.ADMIN_TOKEN || undefined },
     auth: authConfigFor(env, allowedOrigins, dev),
@@ -94,6 +97,7 @@ function buildApp(env: Env, dev: boolean): App {
     // in-memory key: it is never stored or logged.
     allowRequest: ipLimiter(env.RATE_LIMITER),
     allowAuthRequest: ipLimiter(env.AUTH_RATE_LIMITER ?? env.RATE_LIMITER),
+    allowSearch: ipLimiter(env.SEARCH_RATE_LIMITER ?? env.RATE_LIMITER),
   });
 }
 

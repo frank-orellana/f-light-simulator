@@ -9,6 +9,7 @@
     "build": "tsc --noEmit && tsc --noEmit -p test",
     "test": "node --test test/*.test.ts",
     "deploy:check": "wrangler deploy --dry-run --outdir dist",
+    "airports:load": "node scripts/loadAirports.ts",
     "db:pull": "node scripts/dbPull.ts",
     "controllers:export": "node scripts/exportControllers.ts"
   },

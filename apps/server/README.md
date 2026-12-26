@@ -3,7 +3,7 @@
 Cloudflare Worker + D1. It receives anonymous usage telemetry and client error reports
 (`POST /v1/events`, `GET /v1/health`, browser crash reports at `POST /v1/reports`), keeps the controller database (`/v1/controllers`),
 and handles optional player accounts and profile sync (`/v1/auth/*`, `/v1/profile`,
-`/v1/account/*`). Error reports (`type: 'error'`) go to the `errors` table,
+`/v1/account/*`). The world's airports are searched here too (`GET /v1/airports`). Error reports (`type: 'error'`) go to the `errors` table,
 everything else to `events`.
 
 Events of a type the server does not know yet (from a newer client) are skipped, not the
@@ -53,6 +53,17 @@ Known controllers, their inputs, layouts, mappings per browser and known issues
 "Dev" is `pnpm dev`, which starts wrangler with `DEV_WRITES=1`. On a deployed server only
 a request with `Authorization: Bearer <ADMIN_TOKEN>` may write; set the token with
 `wrangler secret put ADMIN_TOKEN` (none is set, so nobody can).
+
+## Airport search
+`GET /v1/airports?q=boston logan` answers with the 15 best airports, ready to fly to. Players never get the list (Frank, 2026-12-25). In order:
+that code (ICAO, IATA or local); every word in the name or city, larger airports first; codes that start so. `503 no_airports`: none loaded.
+
+- The airports are in a D1 database of their own (`AIRPORTS`), as they are public, replaced whole, and use a search index
+  (FTS5) that `wrangler d1 export` cannot read. No migrations: the load makes the tables (`src/d1/airportStore.ts`).
+- Geodata makes the list (`src/airportList.ts` there). `pnpm airports:load` puts it in when it changed; `pnpm dev` does so
+  before it starts the API, with Geodata running. `--env staging` or `production` loads a deployed one: first
+  `wrangler d1 create f-light-airports-staging`, its ID in `wrangler.jsonc`, and again whenever the airports change.
+- 60 searches a minute per IP (`SEARCH_RATE_LIMITER`); browsers keep an answer for a day.
 
 ## Accounts and profile sync
 Powered by `better-auth/minimal` behind the portable `AuthStore` (`src/stores/auth.ts`,
