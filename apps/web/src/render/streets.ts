@@ -92,7 +92,7 @@ export function createStreets(scene: Scene, map: FieldMap, terrain: readonly Mes
   });
 
   const material = new StandardMaterial('streets', scene);
-  material.diffuseColor = new Color3(0.4, 0.4, 0.41);
+  material.diffuseColor = new Color3(0.2, 0.2, 0.205);
   material.specularColor = Color3.Black();
   material.transparencyMode = Material.MATERIAL_ALPHABLEND;
   // Ahead of the ground (2.5, 36), behind aprons (2, 30) and all that lies on those.
