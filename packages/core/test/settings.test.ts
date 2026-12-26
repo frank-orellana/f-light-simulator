@@ -83,6 +83,12 @@ test('graphics presets are read from the values, and only an automatic one is lo
   assert.equal(presetOf(withPreset(g, 'ultra', false)), 'ultra');
   assert.equal(normalizeGraphics(withPreset(g, 'ultra', false)).renderScale, 1.5);
   assert.equal(lowerPreset(withPreset(g, 'ultra', true)), 'high');
+  // Not on a phone, where it is Ultra all the same, also with 150 % chosen by hand.
+  const phone = withPreset(g, 'ultra', false, true);
+  assert.equal(phone.renderScale, 1);
+  assert.equal(presetOf(phone), 'ultra');
+  assert.equal(presetOf({ ...phone, renderScale: 1.5 }), 'ultra');
+  assert.equal(presetOf(withPreset(g, 'high', false, true)), 'high');
   // The player's own settings from before presets are never changed automatically.
   assert.equal(normalizeGraphics({ renderScale: 1 }).autoPreset, false);
   assert.equal(normalizeGraphics(undefined).autoPreset, true);

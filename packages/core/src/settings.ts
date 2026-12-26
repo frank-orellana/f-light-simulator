@@ -92,13 +92,20 @@ export const PRESETS: Record<GraphicsPreset, PresetValues> = {
   ultra: { renderScale: 1.5, antialias: true, radioVideo: 'high', scenery: 'ultra', shadows: 'all' },
 };
 
-/** The preset these settings match, or custom when the player changed any of its values. */
+/**
+ * A preset's values on a phone or tablet: no supersampling. Its pixels are too small for it to be seen (100 and 150 %
+ * looked the same on the S21 Ultra at three times the size), and it cost a third of Ultra's frames there.
+ */
+const onPhone = (p: GraphicsPreset): PresetValues => (PRESETS[p].renderScale === 1.5 ? { ...PRESETS[p], renderScale: 1 } : PRESETS[p]);
+
+/** The preset these settings match, on a computer or a phone, or custom when the player changed any of its values. */
 export function presetOf(g: GraphicsSettings): GraphicsPreset | 'custom' {
-  return GRAPHICS_PRESETS.find((p) => (Object.keys(PRESETS[p]) as (keyof PresetValues)[])
-    .every((k) => PRESETS[p][k] === g[k])) ?? 'custom';
+  return GRAPHICS_PRESETS.find((p) => [PRESETS[p], onPhone(p)].some((values) => (Object.keys(values) as (keyof PresetValues)[])
+    .every((k) => values[k] === g[k]))) ?? 'custom';
 }
-export const withPreset = (g: GraphicsSettings, preset: GraphicsPreset, autoPreset: boolean): GraphicsSettings =>
-  ({ ...g, ...PRESETS[preset], autoPreset });
+/** phone: the device is pointed at with a finger. */
+export const withPreset = (g: GraphicsSettings, preset: GraphicsPreset, autoPreset: boolean, phone = false): GraphicsSettings =>
+  ({ ...g, ...(phone ? onPhone(preset) : PRESETS[preset]), autoPreset });
 /** The next preset down, or null at the lowest or when the settings are custom. */
 export function lowerPreset(g: GraphicsSettings): GraphicsPreset | null {
   const i = GRAPHICS_PRESETS.indexOf(presetOf(g) as GraphicsPreset);

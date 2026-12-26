@@ -23,6 +23,7 @@ import AccountPanel from './AccountPanel.vue';
 import AppUpdatesCard from './AppUpdatesCard.vue';
 import DownloadsCard from './DownloadsCard.vue';
 import { UPDATES_URL } from '../platform/appUpdates';
+import { prefersTouch } from '../platform/device';
 import { keyLabel } from './keyHints';
 import { savedControllerLabel } from './controllerName';
 import { downloadController } from './controllerFile';
@@ -391,7 +392,7 @@ async function importFile(e: Event) {
             <div class="row">
               <div class="rl"><b>{{ t.graphics.quality }}</b><span class="hp">{{ profile.graphics.autoPreset ? t.graphics.qualityAuto : t.graphics.qualityNote }}</span></div>
               <div class="seg ctl wide" role="group" :aria-label="t.graphics.quality">
-                <button v-for="p in GRAPHICS_PRESETS" :key="p" :aria-pressed="presetOf(profile.graphics) === p" @click="emit('graphics', withPreset(profile.graphics, p, false))">{{ t.graphics.presets[p] }}</button>
+                <button v-for="p in GRAPHICS_PRESETS" :key="p" :aria-pressed="presetOf(profile.graphics) === p" @click="emit('graphics', withPreset(profile.graphics, p, false, prefersTouch()))">{{ t.graphics.presets[p] }}</button>
                 <button v-if="presetOf(profile.graphics) === 'custom'" aria-pressed="true" disabled>{{ t.graphics.presets.custom }}</button>
               </div>
             </div>
