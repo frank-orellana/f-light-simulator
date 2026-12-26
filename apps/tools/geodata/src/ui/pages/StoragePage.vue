@@ -43,7 +43,7 @@ async function drop(source: string): Promise<void> {
     msg.value = e instanceof Error ? e.message : String(e);
   }
 }
-const unused = computed(() => (report.value?.cache ?? []).filter((c) => !c.usedBy.length));
+const unused = computed(() => (report.value?.sharedCache ? [] : report.value?.cache ?? []).filter((c) => !c.usedBy.length));
 
 // ---------- new raw download: a square around a point, from z to z ----------
 const showNew = ref(false);
@@ -96,6 +96,7 @@ async function download(): Promise<void> {
     </div>
 
     <h3>{{ t.storage.cache }}</h3>
+    <div v-if="report?.sharedCache" class="hint">{{ t.storage.sharedHint(report.sharedCache) }}</div>
     <div v-if="unused.length" class="hint">{{ t.storage.unusedHint(unused.length, bytes(unused.reduce((n, c) => n + c.bytes, 0))) }}</div>
     <table v-if="report" class="pl">
       <tbody>
@@ -105,7 +106,7 @@ async function download(): Promise<void> {
         <td>{{ c.zooms.length ? `z${c.zooms[0]}–z${c.zooms[c.zooms.length - 1]}` : '—' }}</td>
         <td :class="{ muted: !c.usedBy.length }">{{ c.usedBy.join(', ') || t.storage.none }}</td>
         <td>{{ bytes(c.bytes) }}</td>
-        <td class="acts"><button v-if="!c.usedBy.length" class="btn sm danger" :data-tip="t.storage.deleteTip" @click="drop(c.source)">{{ t.common.delete }}</button></td>
+        <td class="acts"><button v-if="!report.sharedCache && !c.usedBy.length" class="btn sm danger" :data-tip="t.storage.deleteTip" @click="drop(c.source)">{{ t.common.delete }}</button></td>
       </tr>
       </tbody>
     </table>

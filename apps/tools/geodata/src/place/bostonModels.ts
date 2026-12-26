@@ -2,9 +2,10 @@
 // cityTiles.ts, their walls from the city's property records (data.boston.gov, the same
 // licence): what each is finished with, never whose it is. Boston-only, public domain: a layer
 // apart from the OpenStreetMap buildings (ODbL).
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { strFromU8, unzipSync } from 'fflate';
+import { keepFile } from '../keepFile.ts';
 import { parseCsv } from '../csv.ts';
 import { BUILD_CACHE, UA } from '../paths.ts';
 import { atTrueHeight, bridgeHeights } from './bridgeHeights.ts';
@@ -59,8 +60,7 @@ async function parcelWalls(): Promise<Map<string, Walls>> {
     const res = await fetch(RECORDS, { headers: { 'User-Agent': UA } });
     if (!res.ok) throw new Error(`Boston property records: HTTP ${res.status}`);
     const found = wallsOf(parseCsv(await res.text()));
-    mkdirSync(dirname(file), { recursive: true });
-    writeFileSync(file, JSON.stringify(Object.fromEntries(found)));
+    keepFile(file, JSON.stringify(Object.fromEntries(found)));
   }
   return new Map(Object.entries(JSON.parse(readFileSync(file, 'utf8')) as Record<string, Walls>));
 }

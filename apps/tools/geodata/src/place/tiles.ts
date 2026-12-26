@@ -2,9 +2,10 @@
 // (politely: one at a time) into the build cache, so building a place again downloads nothing.
 // Offline (--offline), a tile missing from the cache is an error, never a download.
 // Moved here from the simulator's old tools/maps (see git history).
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import sharp from 'sharp';
+import { keepFile, keptFile } from '../keepFile.ts';
 import { BUILD_CACHE } from '../paths.ts';
 
 export const TILE = 256;
@@ -56,8 +57,7 @@ export async function tile(cacheKey: string, url: string, z: number, x: number, 
       await sleep(2000 * (attempt + 1));
     }
     if (!response?.ok) throw new Error(`${response?.status} for ${address}`);
-    mkdirSync(dirname(file), { recursive: true });
-    writeFileSync(file, Buffer.from(await response.arrayBuffer()));
+    keepFile(file, Buffer.from(await response.arrayBuffer()));
     await sleep(50);
   }
   const { data } = await sharp(readFileSync(file)).removeAlpha().raw().toBuffer({ resolveWithObject: true });
@@ -67,7 +67,8 @@ export async function tile(cacheKey: string, url: string, z: number, x: number, 
 /** A GET with retries, cached on disk under key (relative to the build cache). keep false: only asked for, where it is much and used once. */
 export async function cached(key: string, url: string, part?: [from: number, bytes: number], keep = true): Promise<Buffer> {
   const file = join(BUILD_CACHE, key);
-  if (!network.noCache && existsSync(file)) return readFileSync(file);
+  const kept = network.noCache ? undefined : keptFile(file);
+  if (kept) return kept;
   if (network.offline) throw new Error(`offline, and not cached: ${key}`);
   for (let attempt = 0; ; attempt++) {
     // A line that drops is tried again as a refusal is: one of a scan's thousand pieces must not end it.
@@ -76,11 +77,7 @@ export async function cached(key: string, url: string, part?: [from: number, byt
     if (body) {
       if (!body.subarray(0, 200).toString().includes('"error"')) {
         if (!keep) return body;
-        mkdirSync(dirname(file), { recursive: true });
-        // Whole at once: another build may be reading it.
-        const mine = `${file}.${process.pid}.part`;
-        writeFileSync(mine, body);
-        renameSync(mine, file);
+        keepFile(file, body);
         await sleep(100);
         return body;
       }

@@ -5,9 +5,10 @@
 // intersecting a requested bounding box via HTTP Range requests, caching each piece under
 // data/cache/build/worldcover/. An entire airport + 10 km world-tree radius fetches ~100-300 KB
 // instead of downloading full 80 MB 3x3-degree GeoTIFFs.
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { inflateSync } from 'node:zlib';
+import { keepFile } from '../keepFile.ts';
 import { BUILD_CACHE } from '../paths.ts';
 import { network, sleep } from './tiles.ts';
 
@@ -63,14 +64,12 @@ export async function cachedRange(key: string, url: string, start: number, end: 
   for (let attempt = 0; attempt < 4; attempt++) {
     const res = await fetch(url, { headers: { 'User-Agent': UA, Range: `bytes=${start}-${end}` } });
     if (res.status === 404) {
-      mkdirSync(dirname(file), { recursive: true });
-      writeFileSync(file, Buffer.alloc(0));
+      keepFile(file, Buffer.alloc(0));
       return null;
     }
     if (res.status === 206 || res.ok) {
       const body = Buffer.from(await res.arrayBuffer());
-      mkdirSync(dirname(file), { recursive: true });
-      writeFileSync(file, body);
+      keepFile(file, body);
       await sleep(30);
       return body;
     }

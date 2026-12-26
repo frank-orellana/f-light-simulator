@@ -1,3 +1,5 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -10,8 +12,21 @@ export const INDEX_DB = join(DATA, 'index.sqlite');
 export const CACHE = join(DATA, 'cache');
 /** Downloaded tile jobs, manifests, index.json, and ATTRIBUTION files. */
 export const TILES_DIR = resolve(process.env.DOWNLOAD_DIR ?? join(DATA, 'tiles'));
-/** The place builder's cache: source tiles, footprints and land cover, fetched once. */
-export const BUILD_CACHE = resolve(process.env.F_LIGHT_BUILD_CACHE ?? join(CACHE, 'build'));
+/** This computer's own settings, for every copy of the repo: { "buildCache": "D:/some/folder" }. */
+export const COMPUTER_SETTINGS = join(homedir(), '.f-light-sim', 'settings.json');
+/** The build cache that this computer's copies share, if they do. Its drive may be away: then each has its own again. */
+function sharedCache(): string | undefined {
+  if (process.env.F_LIGHT_BUILD_CACHE || process.env.F_LIGHT_DATA || !existsSync(COMPUTER_SETTINGS)) return undefined;
+  const { buildCache } = JSON.parse(readFileSync(COMPUTER_SETTINGS, 'utf8')) as { buildCache?: string };
+  if (!buildCache) return undefined;
+  if (existsSync(buildCache)) return resolve(buildCache);
+  console.warn(`${buildCache} (${COMPUTER_SETTINGS}) is not there: this copy's own build cache is used.`);
+}
+const shared = sharedCache();
+/** Whether other copies of the repo use the build cache too: nothing of it is unused because this copy does not use it. */
+export const CACHE_SHARED = !!shared;
+/** The place builder's cache: source tiles, footprints and land cover, fetched once. Written with keepFile.ts only. */
+export const BUILD_CACHE = resolve(process.env.F_LIGHT_BUILD_CACHE ?? shared ?? join(CACHE, 'build'));
 /** Built places (build-place): places/<slug>/place.json and its files, places/index.json. */
 export const PLACES_DIR = resolve(process.env.F_LIGHT_PLACES ?? join(DATA, 'places'));
 /** Bundled flagship places shipped inside apps/web/public/places/. */

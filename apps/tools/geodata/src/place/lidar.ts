@@ -1,7 +1,8 @@
 // Reads a laser scan (scanPieces.ts) into a grid of heights, for scanBuildings.ts.
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createLazPerf } from 'laz-perf';
+import { keepFile } from '../keepFile.ts';
 import { BUILD_CACHE } from '../paths.ts';
 import type { ScanPlan } from './scanned.ts';
 import { scanPieces } from './scanPieces.ts';
@@ -95,6 +96,6 @@ export async function readScan(plan: ScanPlan, keep = true): Promise<ScanGrid> {
     }
   };
   await Promise.all(Array.from({ length: 16 }, work));
-  if (keep) writeFileSync(file, Buffer.concat([top, sum, hits, ...loose ? [loose.above, loose.through] : []].map((a) => Buffer.from(a.buffer))));
+  if (keep) keepFile(file, Buffer.concat([top, sum, hits, ...loose ? [loose.above, loose.through] : []].map((a) => Buffer.from(a.buffer))));
   return done();
 }

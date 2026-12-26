@@ -5,9 +5,10 @@
 //
 // Requests for the same tile are deduplicated, upstream work is bounded by a semaphore, and
 // baked files are written atomically so subsequent visits serve straight from disk.
-import { existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
+import { keepFile } from '../keepFile.ts';
 import { CITY_SOURCES } from './cities.ts';
 import { photoCleaner, type Bridge, type PhotoCleaner } from './cleanPhoto.ts';
 import { bakeCityTile } from './cityTiles.ts';
@@ -132,18 +133,6 @@ export function isValidDynamicTile(kind: DynamicTileKind, tile: TileKey): boolea
   return (z >= WORLD_TILES.minZoom && z <= MAX_DETAIL_ZOOM) || z === 6 || z === 3;
 }
 
-function writeAtomic(file: string, data: Uint8Array | Buffer): void {
-  mkdirSync(dirname(file), { recursive: true });
-  const tmp = `${file}.${process.pid}.${Math.random().toString(36).slice(2, 8)}.tmp`;
-  writeFileSync(tmp, data);
-  try {
-    renameSync(tmp, file);
-  } catch {
-    try { unlinkSync(tmp); } catch { /* ignore */ }
-    if (!existsSync(file)) writeFileSync(file, data);
-  }
-}
-
 /**
  * The tile in the cache; none for one of before (in another format, trees placed or a photo cleaned by other rules),
  * which is baked again (from OpenFreeMap's own cached tile). Trees from a place's own land cover are its builder's to make.
@@ -242,7 +231,7 @@ export async function getOrBakeWorldTile(
       }
       if (!out) return null;
       const buf = Buffer.isBuffer(out) ? out : Buffer.from(out.buffer, out.byteOffset, out.byteLength);
-      writeAtomic(file, buf);
+      keepFile(file, buf);
       console.log(`[on-demand] baked ${kind}/${name}.${ext} (${(buf.length / 1024).toFixed(1)} KB, ${detail})`);
       return buf;
     } catch (err) {

@@ -158,7 +158,8 @@ start.bat                       Windows one-click launcher (`node src/dev.ts --o
 data/                           (gitignored; or point F_LIGHT_DATA to another drive)
   index.sqlite                  Unified SQLite database (single runtime source of truth)
   cache/                        airports.csv (OurAirports), *_APT_CSV.zip (FAA NASR), .opened
-    build/                      place builder downloads: tiles/<source>/z/y/x, footprints/, landcover/
+    build/                      place builder downloads: tiles/<source>/z/y/x, footprints/, landcover/ (or a folder that
+                                the computer's copies of the repo share: "One build cache for every copy")
   places/                       built places (or F_LIGHT_PLACES): index.json, <slug>/place.json …, tiles/terrain/
   places-archive/               builds removed by "Delete build" 
   tiles/                        Downloaded tile jobs (or override with DOWNLOAD_DIR)
@@ -183,5 +184,24 @@ Open `data/index.sqlite` in DBeaver or `sqlite3` — two built-in views help man
 - `F_LIGHT_DATA`: base directory for `index.sqlite`, `cache/`, and `tiles/` (default: `./data`).
 - `PORT`: local web UI port (default: `8790`, automatically increments if in use).
 - `DOWNLOAD_DIR`: override directory for tile jobs (default: `<DATA>/tiles`).
-- `F_LIGHT_BUILD_CACHE`: place builder cache (default: `<DATA>/cache/build`).
+- `F_LIGHT_BUILD_CACHE`: place builder cache (default: the computer's shared one, below; else `<DATA>/cache/build`).
 - `F_LIGHT_PLACES`: built places (default: `<DATA>/places`).
+
+## One build cache for every copy
+
+Copies of the repo on one computer can share the place builder's cache, so that each source tile is
+downloaded once. Name its folder in `~/.f-light-sim/settings.json`:
+
+```json
+{ "buildCache": "D:/dev/flight-simulator/cache/geodata" }
+```
+
+- Without the setting, or while that folder is missing (an unplugged drive; it says so), a copy uses its
+  own `data/cache/build`. `F_LIGHT_BUILD_CACHE` and `F_LIGHT_DATA` come before the setting.
+- Only the build cache is shared. Built places, their tiles and the database stay each copy's own.
+- Several copies read and write it at once, so write to it with `keepFile` (`src/keepFile.ts`) only: a file
+  is there whole or not at all.
+- The copies may be on different commits, so a file's name must say all that its content depends on: the
+  place's centre, not only its name, and for what we make ourselves (such as `scanned/`) a version,
+  raised when the rule that makes it changes.
+- No copy deletes from it: another's places may need what this one's don't.

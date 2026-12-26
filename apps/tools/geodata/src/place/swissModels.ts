@@ -1,7 +1,8 @@
 // Switzerland's own model of its buildings, roofs and overhangs and all (swisstopo swissBUILDINGS3D 3.0,
 // free to use with credit), for cityTiles.ts. It comes in map sheets of about 4 x 3 km.
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { keepFile } from '../keepFile.ts';
 import { BUILD_CACHE } from '../paths.ts';
 import { gmlBuildings, type GmlBuilding } from './cityGml.ts';
 import { numberOf, type CityPart } from './cityTiles.ts';
@@ -43,7 +44,7 @@ async function short(url: string): Promise<Kept[]> {
     const list = Buffer.from(JSON.stringify(all.map(({ corners, ...b }) => ({ ...b, corners: corners.length }))).padEnd(4)), pad = Buffer.alloc((4 - list.length % 4) % 4, ' ');
     const head = Buffer.alloc(4);
     head.writeUInt32LE(list.length + pad.length);
-    writeFileSync(file, Buffer.concat([head, list, pad, ...all.map((b) => Buffer.from(b.corners.buffer))]));
+    keepFile(file, Buffer.concat([head, list, pad, ...all.map((b) => Buffer.from(b.corners.buffer))]));
   }
   const bytes = new Uint8Array(readFileSync(file)).buffer, long = new DataView(bytes).getUint32(0, true);
   let at = 4 + long;

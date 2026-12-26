@@ -9,6 +9,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import sharp from 'sharp';
+import { keepFile } from '../keepFile.ts';
 import { BUILD_CACHE } from '../paths.ts';
 import { sniffImageType } from '../tiles.ts';
 import { CLEAN_FROM, isClean, markClean, type PhotoCleaner } from './cleanPhoto.ts';
@@ -93,19 +94,18 @@ async function fetchCachedTileBytes(src: WorldImagerySource, z: number, x: numbe
     }
     await sleep(1000 * (attempt + 1));
   }
-  mkdirSync(dirname(file), { recursive: true });
   if (!response?.ok) {
     if (response && (response.status === 404 || response.status === 204)) {
-      writeFileSync(file, Buffer.alloc(0)); // cache negative result to avoid repeated 404s
+      keepFile(file, Buffer.alloc(0)); // cache negative result to avoid repeated 404s
     }
     return undefined;
   }
   const buf = Buffer.from(await response.arrayBuffer());
   if (!sniffImageType(buf)) {
-    writeFileSync(file, Buffer.alloc(0));
+    keepFile(file, Buffer.alloc(0));
     return undefined;
   }
-  writeFileSync(file, buf);
+  keepFile(file, buf);
   await sleep(40);
   return buf;
 }

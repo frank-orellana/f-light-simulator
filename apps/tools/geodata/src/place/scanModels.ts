@@ -2,9 +2,10 @@
 // roofs and the scan does not mark them, any tile's are measured when it is asked for. Only an address
 // and a box are needed for the next city; a map of outlines, where a free one is,
 // tells the houses of a row apart and gives them their straight walls.
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { gunzipSync, gzipSync } from 'node:zlib';
+import { keepFile } from '../keepFile.ts';
 import { BUILD_CACHE } from '../paths.ts';
 import { numberOf, type CityReader } from './cityTiles.ts';
 import type { Look } from './cityWalls.ts';
@@ -56,8 +57,7 @@ async function found(city: ScannedCity, tile: TileKey): Promise<ScannedBuilding[
   const all = buildingsOf(scan, plan, { owner: rings && owners(scan.top, rings, scan.width, scan.height, scan.cell), whole: true });
   // The tile next to it finds the others.
   const mine = all.filter((s) => { const t = tileOf(s.lat, s.lon, tile.z); return t.x === tile.x && t.y === tile.y; });
-  mkdirSync(dirname(file), { recursive: true });
-  writeFileSync(file, gzipSync(JSON.stringify(mine)));
+  keepFile(file, gzipSync(JSON.stringify(mine)));
   return mine;
 }
 

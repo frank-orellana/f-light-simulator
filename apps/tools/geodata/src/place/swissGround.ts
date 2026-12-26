@@ -1,9 +1,10 @@
 // Switzerland's own measure of its bare ground (swisstopo swissALTI3D, free to use with credit), for
 // elevation.ts: rivers lie between their banks, and no roof or bridge is taken for ground. It comes in
 // sheets of 1 km², of which a 4 m grid is kept: as fine as our ground ever is.
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { existsSync, readFileSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
 import sharp from 'sharp';
+import { keepFile } from '../keepFile.ts';
 import { BUILD_CACHE } from '../paths.ts';
 import { fromLv95, toLv95 } from './swissCoordinates.ts';
 import { cached, network } from './tiles.ts';
@@ -64,9 +65,8 @@ async function read(e: number, n: number): Promise<Uint16Array | undefined> {
       const whole = `swiss/ground/${e}-${n}.tif`, { data, info } = await sharp(await cached(whole, url)).raw({ depth: 'float' }).toBuffer({ resolveWithObject: true });
       if (info.width !== 2 * SIDE || info.height !== 2 * SIDE) throw new Error(`${url}: ${info.width} x ${info.height}, not ${2 * SIDE}`);
       const all = new Float32Array(new Uint8Array(data).buffer), heights = info.channels === 1 ? all : all.filter((_, i) => i % info.channels === 0);
-      mkdirSync(dirname(file), { recursive: true });
-      writeFileSync(file, shorter(heights));
-      rmSync(join(BUILD_CACHE, whole));
+      keepFile(file, shorter(heights));
+      rmSync(join(BUILD_CACHE, whole), { force: true });
     });
   }
   return new Uint16Array(new Uint8Array(readFileSync(file)).buffer);

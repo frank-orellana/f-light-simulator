@@ -83,6 +83,8 @@ function shape(area: number, airport: boolean, rand: () => number) {
   return { kind: 'building' as const, eave: 8 + rand() * 6 }; // apartments, shops: flat
 }
 
+/** A place's name in the build cache, for what is asked for by its centre: another copy of the repo may have the centre elsewhere. */
+const cacheName = ({ slug, origin }: FeatureContext) => `${slug}@${origin.lat.toFixed(5)},${origin.lon.toFixed(5)}`;
 const round = (v: number, places = 1) => Number(v.toFixed(places));
 
 async function buildings(ctx: FeatureContext, s: FeatureRecipe) {
@@ -99,7 +101,7 @@ async function buildings(ctx: FeatureContext, s: FeatureRecipe) {
         const url = `${s.footprints}/query?where=1%3D1&geometry=${west},${south},${east},${north}`
           + '&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects'
           + `&outFields=OBJECTID&returnGeometry=true&outSR=4326&resultOffset=${offset}&resultRecordCount=2000&f=geojson`;
-        const json = JSON.parse((await cached(`footprints/${ctx.slug}/${cx}_${cz}_${offset}.json`, url)).toString());
+        const json = JSON.parse((await cached(`footprints/${cacheName(ctx)}/${cx}_${cz}_${offset}.json`, url)).toString());
         for (const f of json.features ?? []) {
           const id = f.properties.OBJECTID as number;
           if (seen.has(id)) continue;
@@ -148,7 +150,7 @@ async function landCover(ctx: FeatureContext, s: FeatureRecipe, reach: number, s
   const [north, east] = localToGeo(origin, cx + reach, cz + reach);
   const url = `${s.landCover}/exportImage?bbox=${west},${south},${east},${north}&bboxSR=4326&imageSR=4326`
     + `&size=${size},${size}&format=tiff&pixelType=U8&interpolation=RSP_NearestNeighbor&compression=None`;
-  const key = `landcover/${ctx.slug}_${reach}_${size}${cx || cz ? `_${Math.round(cx)}_${Math.round(cz)}` : ''}`;
+  const key = `landcover/${cacheName(ctx)}_${reach}_${size}${cx || cz ? `_${Math.round(cx)}_${Math.round(cz)}` : ''}`;
   const tiff = await cached(`${key}.tif`, `${url}&f=image`);
   const { extent } = JSON.parse((await cached(`${key}.json`, `${url}&f=json`)).toString());
   // Tiles with no data at all (the open sea) come back broken: read them as 0.
@@ -333,7 +335,7 @@ export async function buildWater(
 
   if (s.waterSource === 'usgs-nhd') {
     try {
-      const nhd = await fetchNhdWater(ctx.slug, ctx.origin, reach, CELL, fetchNhd);
+      const nhd = await fetchNhdWater(cacheName(ctx), ctx.origin, reach, CELL, fetchNhd);
       wet = nhd.wet;
       waterSourceId = USGS_NHD_SOURCE_ID;
       usedNhd = true;

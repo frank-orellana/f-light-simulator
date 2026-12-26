@@ -4,9 +4,10 @@
 // Extracts building footprint polygons and real `render_height` values from the MVT `building`
 // layer, turns each outer ring into boxes in metres (footprints.ts), and encodes the tile into
 // our compact FLWB binary format (packages/core/src/worldBuildings.ts).
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
+import { keepFile } from '../keepFile.ts';
 import { BUILD_CACHE } from '../paths.ts';
 import {
   encodeWorldBuildings, random, tileBounds, type BuildingKind, type TileKey, type WorldBuilding,
@@ -42,8 +43,7 @@ async function getTileUrlTemplate(refresh = false): Promise<string> {
   const text = await res.text();
   const j = JSON.parse(text) as { tiles?: string[] };
   if (!j.tiles?.[0]) throw new Error('OpenFreeMap tilejson missing tiles[]');
-  mkdirSync(dirname(cacheFile), { recursive: true });
-  writeFileSync(cacheFile, text);
+  keepFile(cacheFile, text);
   templateFresh = true;
   return (cachedTemplate = j.tiles[0]);
 }
@@ -73,15 +73,13 @@ export async function fetchCachedOpenFreeMapPbf(tile: TileKey): Promise<Buffer |
       continue;
     }
     if (res.status === 404 || res.status === 204) {
-      mkdirSync(dirname(file), { recursive: true });
-      writeFileSync(file, Buffer.alloc(0));
+      keepFile(file, Buffer.alloc(0));
       return null;
     }
     if (res.ok) {
       const raw = Buffer.from(await res.arrayBuffer());
       const buf = raw.length >= 2 && raw[0] === 0x1f && raw[1] === 0x8b ? gunzipSync(raw) : raw;
-      mkdirSync(dirname(file), { recursive: true });
-      writeFileSync(file, buf);
+      keepFile(file, buf);
       await sleep(30);
       return buf;
     }

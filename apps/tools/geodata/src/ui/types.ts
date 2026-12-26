@@ -225,5 +225,6 @@ export interface StorageReport {
   total: number;
   parts: { key: 'photos' | 'terrain' | 'places' | 'raw' | 'other'; bytes: number }[];
   cache: { source: string; kind: 'terrain' | 'photos'; zooms: number[]; bytes: number; files: number; usedBy: string[] }[];
+  sharedCache?: string;
   scanned: string;
 }

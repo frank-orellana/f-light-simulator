@@ -2,9 +2,9 @@
 // a place's detail, its race tracks, the build command its settings make, and what is stored.
 import { spawn } from 'node:child_process';
 import { existsSync, promises as fsp, readFileSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { isAbsolute, join, relative } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
-import { BUILD_CACHE, DATA, PLACES_DIR, ROOT, TILES_DIR, WEB_PLACES_DIR } from './paths.ts';
+import { BUILD_CACHE, CACHE_SHARED, DATA, PLACES_DIR, ROOT, TILES_DIR, WEB_PLACES_DIR } from './paths.ts';
 import { loadBuiltPlaces, getPoiDetail, type BuiltPlaceInfo } from './poi.ts';
 import { PLACE_SCHEMA, type PlaceManifest } from './place/manifest.ts';
 import { TERRAIN_HALF } from './place/terrain.ts';
@@ -351,6 +351,8 @@ export interface StorageReport {
   total: number;
   parts: { key: 'photos' | 'terrain' | 'places' | 'raw' | 'other'; bytes: number }[];
   cache: { source: string; kind: 'terrain' | 'photos'; zooms: number[]; bytes: number; files: number; usedBy: string[] }[];
+  /** Where the build cache is when other copies of the repo use it too: none of it is this one's to delete. */
+  sharedCache?: string;
   scanned: string;
 }
 
@@ -379,9 +381,12 @@ export async function storageReport(refresh = false): Promise<StorageReport> {
   const places = await dirSize(PLACES_DIR);
   const raw = await dirSize(TILES_DIR);
   const all = await dirSize(DATA);
+  // A cache elsewhere is part of the sum too.
+  if (relative(DATA, BUILD_CACHE).startsWith('..') || isAbsolute(relative(DATA, BUILD_CACHE))) all.bytes += (await dirSize(BUILD_CACHE)).bytes;
   const known = sum('photos') + sum('terrain') + places.bytes + raw.bytes;
   const report: StorageReport = {
     data: DATA,
+    ...(CACHE_SHARED && { sharedCache: BUILD_CACHE }),
     total: all.bytes,
     parts: [
       { key: 'photos', bytes: sum('photos') },
@@ -399,6 +404,7 @@ export async function storageReport(refresh = false): Promise<StorageReport> {
 
 /** Deletes a source's cached tiles when no built place uses them. */
 export async function deleteUnusedCache(source: string): Promise<void> {
+  if (CACHE_SHARED) throw new Error(`${BUILD_CACHE} is shared with the other copies of the repo, whose places may use it.`);
   const report = await storageReport(true);
   const entry = report.cache.find((c) => c.source === source);
   if (!entry) throw new Error('No such cached source.');
