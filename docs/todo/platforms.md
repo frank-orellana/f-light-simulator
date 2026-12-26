@@ -109,8 +109,8 @@ before building further.
             an NSIS installer, built in CI; TOOLS.md, Windows installer). Other OSes when they
             become targets.
       - [ ] App icon: for now the game's favicon: `apps/web/public/icon-512.png` for the Windows
-            installer, and its goggles alone as the Android adaptive icon (`mipmap-anydpi-v26`; the
-            splash keeps `drawable/flight.xml`) (Frank, 2026-12-23: "see how it goes"). Revisit
+            installer, and its goggles alone as the Android adaptive icon (`mipmap-anydpi-v26`) and
+            opening screen (`values/styles.xml`) (Frank, 2026-12-23: "see how it goes"). Revisit
             before the closed beta: a final icon, and the desktop window's icon when run unpackaged.
       - [ ] Windows code signing (Microsoft's Artifact Signing, about $10 a month, or an OV
             certificate; waits for the LLC and its accounts). The Microsoft Store's MSIX package
