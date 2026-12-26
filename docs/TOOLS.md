@@ -90,7 +90,7 @@ keyboard flies, and Esc opens the pause menu. A computer with a headset of its o
 | App on the phone | Made by | ID ends in | Maps come from | Tag at the top |
 |---|---|---|---|---|
 | f-light dev | `pnpm android:dev` | `.dev` | this computer's Geodata, over Wi-Fi: every airport in the world with its scenery, places not published yet | `android-app-dev` |
-| f-light test | `pnpm android:test` | `.test` | the Test store, `maps-test.frank-orellana.com`; Boston's scenery is packed | `android-app-test` |
+| f-light test | `pnpm android:test` | `.test` | the Test store, `maps-test.frank-orellana.com`, and the test server's API, `api-test.frank-orellana.com`; Boston's scenery is packed | `android-app-test` |
 | f-light simulator | `pnpm android` | `.debug` until it is in a store | the players' store alone; there is none yet, so only what is packed | none |
 
 They install side by side and keep separate saved data. For a change to try at once, open the dev server in the phone's
