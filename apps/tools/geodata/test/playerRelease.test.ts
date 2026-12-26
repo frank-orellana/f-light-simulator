@@ -4,7 +4,8 @@ import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { tileSet } from '../../../../packages/core/src/tileList.ts';
+import { packSet } from '../../../../packages/core/src/packList.ts';
+import { packOf, readPack } from '../../../../packages/core/src/tilePacks.ts';
 import { tileName, tileOf } from '../../../../packages/core/src/worldTiles.ts';
 import { PLACE_SCHEMA } from '../src/place/manifest.ts';
 import { markClean } from '../src/place/cleanPhoto.ts';
@@ -37,10 +38,12 @@ function setup(t: TestContext) {
     mkdirSync(join(file, '..'), { recursive: true });
     writeFileSync(file, kind === 'imagery' ? markClean(Buffer.from(`--${text}`)) : text); // a photo of today
   };
-  const read = (key: string) => {
-    if (!existsSync(join(online, key))) return undefined;
-    const text = readFileSync(join(online, key), 'latin1');
-    return key.endsWith('.jpg') ? text.slice(markClean(Buffer.from('--')).length) : text;
+  const read = (key: string) => (existsSync(join(online, key)) ? readFileSync(join(online, key), 'latin1') : undefined);
+  /** A tile in a set's packs. */
+  const packed = (set: number, tile: string) => {
+    const file = join(online, `packs/${set}`, packOf(tile)), data = existsSync(file) ? readPack(new Uint8Array(readFileSync(file))).get(tile) : undefined;
+    const text = data && Buffer.from(data).toString('latin1');
+    return tile.endsWith('.jpg') ? text?.slice(markClean(Buffer.from('--')).length) : text;
   };
   /** What a player gets: the version in the list, its file, and that both say the same number. */
   const played = (slug = 'testfield') => {
@@ -50,8 +53,8 @@ function setup(t: TestContext) {
     assert.equal(JSON.parse(read(entry.path)!).version, entry.version);
     return [entry.version, read(entry.path.replace('place.json', 'a.bin'))];
   };
-  const release = (slug = 'testfield', to: ReleaseStore = store) => releaseToPlayers(to, slug, async ({ kind, name }) => keptWorldTile(kind, join(built, 'tiles', name)) ?? null, root, built);
-  return { store, build, tile, read, played, release, tiles: () => JSON.parse(read('index.json')!).tiles as string };
+  const release = (slug = 'testfield', to: ReleaseStore = store, sees = (_name: string) => true) => releaseToPlayers(to, slug, async ({ kind, name }) => (sees(name) ? keptWorldTile(kind, join(built, 'tiles', name)) : undefined) ?? null, root, built);
+  return { store, build, tile, read, packed, played, release, tiles: () => JSON.parse(read('index.json')!).tiles as string };
 }
 
 /** The store, stopping at the first file that `stop` picks. */
@@ -86,7 +89,7 @@ test('Undo goes back one version at a time, always under a higher number', async
 });
 
 test('A release that stops anywhere changes nothing for players, and runs again', async (t) => {
-  for (const at of ['tiles/', 'testfield/v2/a.bin', 'testfield/v2/place.json', 'index.json']) {
+  for (const at of ['packs/', 'testfield/v2/a.bin', 'testfield/v2/place.json', 'index.json']) {
     await t.test(at, async (t2) => {
       const s = setup(t2);
       s.build(1, 'one');
@@ -152,17 +155,34 @@ test('Distant scenery: only what is near, in the format of today, beside its lic
   const first = await s.release();
   assert.equal(first.tiles, 3);
   assert.ok(first.missing > 100, 'those there are not are counted');
-  assert.equal(s.tiles(), 'tiles/1');
-  assert.match(s.read('tiles/LICENCE.txt')!, /OpenStreetMap[^]*Open Database License[^]*city\/ +Boston/);
-  assert.deepEqual([s.read(`tiles/1/imagery/${near}.jpg`), s.read(`tiles/1/imagery/${far}.jpg`), s.read(`tiles/1/aeroways/${nearLayer}.bin`), s.read(`tiles/1/buildings/${nearLayer}.bin`)], ['a', undefined, taxiways, undefined]);
+  assert.equal(s.tiles(), 'packs/1');
+  assert.match(s.read('packs/LICENCE.txt')!, /OpenStreetMap[^]*Open Database License[^]*city\/ +Boston/);
+  assert.deepEqual([s.packed(1, `imagery/${near}.jpg`), s.packed(1, `imagery/${far}.jpg`), s.packed(1, `aeroways/${nearLayer}.bin`), s.packed(1, `buildings/${nearLayer}.bin`)], ['a', undefined, taxiways, undefined]);
   s.tile(near, 'b');
   assert.equal((await s.release()).version, 1);
-  assert.equal(s.tiles(), 'tiles/2');
-  assert.deepEqual([s.read(`tiles/1/imagery/${near}.jpg`), s.read(`tiles/2/imagery/${near}.jpg`), s.read(`tiles/2/terrain/${near}.bin`)], ['a', 'b', undefined]);
+  assert.equal(s.tiles(), 'packs/2');
+  assert.deepEqual([s.packed(1, `imagery/${near}.jpg`), s.packed(2, `imagery/${near}.jpg`), s.packed(2, `terrain/${near}.bin`)], ['a', 'b', undefined]);
   // The game finds each where it is, and knows what there is not; the list of before stays for those who have it.
-  const setOf = (list: number, path: string) => tileSet(JSON.parse(s.read(`tiles/${list}.json`)!), path);
-  assert.deepEqual([setOf(2, `imagery/${near}.jpg`), setOf(2, `terrain/${near}.bin`), setOf(2, `buildings/${nearLayer}.bin`), setOf(1, `imagery/${near}.jpg`)], ['2', '1', undefined, '1']);
+  const setOf = (list: number, path: string) => packSet(JSON.parse(s.read(`packs/${list}.json`)!), packOf(path));
+  assert.deepEqual([setOf(2, `imagery/${near}.jpg`), setOf(2, `terrain/${near}.bin`), setOf(2, `imagery/${far}.jpg`), setOf(1, `imagery/${near}.jpg`)], ['2', '1', undefined, '1']);
   s.tile(nearLayer, taxiways, 'aeroways');
-  assert.deepEqual([(await s.release()).unchanged, s.tiles()], [true, 'tiles/2']);
+  assert.deepEqual([(await s.release()).unchanged, s.tiles()], [true, 'packs/2']);
   assert.deepEqual(s.played(), [1, 'one']);
+});
+
+test('A pack on the edge of two maps keeps the tiles of both', async (t) => {
+  const s = setup(t), { z, x, y } = tileOf(1, 2, 14), [px, py] = [x - x % 2, y - y % 2];
+  const names = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([i, j]) => tileName({ z, x: px + i, y: py + j }));
+  const text = (n: number) => `FLWA\x02${'\0'.repeat(8)}${n}`;
+  for (const [i, name] of names.entries()) s.tile(name, text(i), 'aeroways');
+  s.build(1, 'one');
+  s.build(1, 'other', {}, 'otherfield');
+  // Each map sees only its own half of the pack.
+  const half = (slug: string, mine: string[]) => s.release(slug, s.store, (name) => mine.some((n) => name === `aeroways/${n}.bin`));
+  await half('testfield', names.slice(0, 2));
+  await half('otherfield', names.slice(2));
+  assert.deepEqual(names.map((n) => s.packed(2, `aeroways/${n}.bin`)), [0, 1, 2, 3].map(text));
+  s.tile(names[0], text(9), 'aeroways');
+  assert.equal((await half('testfield', names.slice(0, 2))).tiles, 1);
+  assert.deepEqual(names.map((n) => s.packed(3, `aeroways/${n}.bin`)), [9, 1, 2, 3].map(text));
 });

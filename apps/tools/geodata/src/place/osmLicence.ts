@@ -1,6 +1,6 @@
 // The notice that goes to the store beside the distant scenery: what in it is made from
 // OpenStreetMap, under which licence, and that anyone may reuse those files (ODbL 1.0, 4.2 to 4.6).
-export const LICENCE_KEY = 'tiles/LICENCE.txt';
+export const LICENCE_KEY = 'packs/LICENCE.txt';
 /** The kinds of tile made with OpenStreetMap data. */
 export const OSM_KINDS = ['buildings', 'aeroways', 'streets', 'water', 'piers', 'trees'];
 
@@ -25,7 +25,9 @@ https://opendatacommons.org/licenses/odbl/1-0/
 © OpenStreetMap contributors. © OpenMapTiles (https://openmaptiles.org/), whose schema the source
 tiles use. Source tiles: OpenFreeMap (https://openfreemap.org/).
 
-This applies to these folders of every numbered set here:
+The files are binary tiles named <kind>/<zoom>/<x>/<y>.bin in the usual web map grid (EPSG:3857), here in
+packs of neighbours (.pack: "FLWP", the length of an index, the index as JSON with each tile's name and length,
+then the tiles). This applies to these kinds of tile, all those in the packs of every features/ folder:
 
   buildings/  outlines and heights of buildings
   aeroways/   taxiways, aprons, helipads and gates of airports
@@ -36,13 +38,12 @@ This applies to these folders of every numbered set here:
               stand on OpenStreetMap's buildings and roads
 
 They are databases derived from OpenStreetMap. You may copy, change and reuse them, free of charge,
-under the same licence, with the credit above. Each file is a binary tile named <zoom>/<x>/<y>.bin in
-the usual web map grid (EPSG:3857). What was changed: features outside these kinds were left out, and
+under the same licence, with the credit above. What was changed: features outside these kinds were left out, and
 shapes were simplified and rounded to be small to download.
 
-The pictures in imagery/ are works produced with it: where OpenStreetMap has water, bridges and piers
-says where bridges, boats and shadows were painted out of the photos. The other folders hold no
-OpenStreetMap data. These are not under this licence. Adapted from:
+The pictures in imagery/ (packs of photo/) are works produced with it: where OpenStreetMap has water, bridges and piers
+says where bridges, boats and shadows were painted out of the photos. The other kinds, terrain/ (packs of
+ground/) and city/, hold no OpenStreetMap data. These are not under this licence. Adapted from:
 
   imagery/  MassGIS (Commonwealth of Massachusetts), USDA NAIP, NASA Blue Marble, and Sentinel-2
             cloudless (https://s2maps.eu) by EOX IT Services GmbH (contains modified Copernicus

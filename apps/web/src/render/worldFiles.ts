@@ -2,12 +2,13 @@
 // fetching their tile files, whether the ground is in under a tile, and the paving they keep off.
 import type { FieldMap, Structure } from '@f-light/core/map';
 import { tileRect, type TileKey } from '@f-light/core/worldTiles';
-import { remoteTileUrl } from '../platform/places';
+import { readPack, tileIn } from '@f-light/core/tilePacks';
+import { remoteTileAt } from '../platform/places';
 import { isTile } from './isTile';
 
 const TILE_CACHE = 'f-light-world-tiles-v1';
-/** Tiles kept at most, about 200 MB; past it the oldest go, KEEP staying. Counted once every CHECK new ones. */
-const MOST = 6000, KEEP = 4000, CHECK = 200;
+/** Packs of tiles kept at most, about 200 MB; past it the oldest go, KEEP staying. Counted once every CHECK new ones. */
+const MOST = 1500, KEEP = 1000, CHECK = 50;
 let added = 0;
 async function trimTiles(cache: Cache) {
   const keys = await cache.keys();
@@ -16,10 +17,8 @@ async function trimTiles(cache: Cache) {
 /** Drops the world's tiles kept from past flights. */
 export const clearTiles = () => caches.delete(TILE_CACHE);
 
-/** A tile from the places server (terrain/13/2466/3037.bin), kept in the browser's cache once fetched (not in development); undefined: it has none. */
-export async function fetchRemoteTile(file: string): Promise<Response | undefined> {
-  const url = await remoteTileUrl(file);
-  if (!url) return undefined;
+/** A file of the places server, kept in the browser's cache once fetched (not in development). */
+async function fetchKept(url: string): Promise<Response> {
   const useCache = !import.meta.env.DEV && typeof caches !== 'undefined';
   if (useCache) {
     try {
@@ -34,6 +33,28 @@ export async function fetchRemoteTile(file: string): Promise<Response | undefine
     }
   }
   return fetch(url);
+}
+
+type Pack = Map<string, Uint8Array<ArrayBuffer>>;
+/** The packs read last, the newest at the end: a pack's tiles are asked for one after the other. */
+const packs = new Map<string, Promise<Pack | undefined>>(), AT_HAND = 24;
+async function readFrom(url: string): Promise<Pack | undefined> {
+  const pack = packs.get(url) ?? fetchKept(url).then(async (res) => (isTile(res) ? readPack(new Uint8Array(await res.arrayBuffer())) : undefined));
+  packs.delete(url);
+  packs.set(url, pack);
+  if (packs.size > AT_HAND) packs.delete(packs.keys().next().value!);
+  const tiles = await pack.catch(() => undefined);
+  if (!tiles || tiles.size === 1) packs.delete(url); // asked for again; or alone in it, as a city's model of megabytes
+  return tiles;
+}
+
+/** A tile from the places server (terrain/13/2466/3037.bin); undefined: it has none. */
+export async function fetchRemoteTile(file: string): Promise<Response | undefined> {
+  const at = await remoteTileAt(file);
+  if (!at) return undefined;
+  if (!at.packed) return fetchKept(at.url);
+  const tiles = await readFrom(at.url), tile = tiles && tileIn(tiles, file);
+  return tile && new Response(tile, { headers: { 'content-type': file.includes('.jpg') ? 'image/jpeg' : 'application/octet-stream' } });
 }
 
 const OWN = new Set(__OWN_TILES__);

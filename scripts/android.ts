@@ -54,7 +54,7 @@ const tiles = new Map<string, Buffer>();
 if (test) {
   const { flightTiles } = await import('../apps/tools/geodata/src/place/flightTiles.ts');
   const { getOrBakeWorldTile } = await import('../apps/tools/geodata/src/place/onDemandTiles.ts');
-  const { LICENCE_KEY, LICENCE_TEXT } = await import('../apps/tools/geodata/src/place/osmLicence.ts');
+  const { LICENCE_TEXT } = await import('../apps/tools/geodata/src/place/osmLicence.ts');
   const { PLACES_DIR } = await import('../apps/tools/geodata/src/paths.ts');
   const { openIndex } = await import('../apps/tools/geodata/src/db.ts');
   const db = openIndex();
@@ -72,7 +72,7 @@ if (test) {
   if (missing.length) console.warn(`${missing.length} tiles are not there, or could not be built: ${missing.slice(0, 5).join(', ')}...`);
   console.log(`Packed scenery (${PACKED.join(', ')}): ${tiles.size} tiles; ` + [...sizes].map(([kind, n]) => `${kind} ${(n / 1048576).toFixed(1)} MB`).join(', '));
   env.F_LIGHT_PACKED_TILES = [...new Set([...tiles.keys()].map((name) => name.split('/').slice(1, 3).join('/')))].join();
-  tiles.set(LICENCE_KEY, Buffer.from(LICENCE_TEXT));
+  tiles.set('tiles/LICENCE.txt', Buffer.from(LICENCE_TEXT));
 }
 
 run('pnpm --filter @f-light/web exec vite build --mode android --logLevel warn');

@@ -145,7 +145,7 @@ export interface PlaceIndexEntry {
 export interface PlaceIndex {
   schema: number;
   generated: string;
-  /** The newest set of the distant scenery (tiles/9; which set each tile is in: tiles/9.json, tileList.ts); absent: the folder tiles, with no sets. */
+  /** The newest set of the distant scenery (packs/9; which set each pack is in: packs/9.json, packList.ts); absent: the folder tiles, each tile a file. */
   tiles?: string;
   places: PlaceIndexEntry[];
 }

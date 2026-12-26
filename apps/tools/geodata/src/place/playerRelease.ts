@@ -1,17 +1,19 @@
 // Releases a built place to players: into a store (releaseStore.ts) the game downloads from.
 //   index.json                  the list of maps, and the newest set of the distant scenery
 //   <slug>/v<version>/...       a version's files, never changed once it was in the list
-//   tiles/LICENCE.txt           that of the tiles made with OpenStreetMap, there before any of them
-//   tiles/<set>/<kind>/z/x/y    the distant scenery: a set holds what was new or changed in its release
-//   tiles/<set>.json            the set each tile is in, as of this one (core tileList.ts); never changed either
+//   packs/LICENCE.txt           that of the tiles made with OpenStreetMap, there before any of them
+//   packs/<set>/<group>/z/x/y   the distant scenery, neighbouring tiles together (core tilePacks.ts): a set
+//                               holds the packs with something new or changed in its release
+//   packs/<set>.json            the set each pack is in, as of this one (core packList.ts); never changed either
 //   releases/<slug>.json        each version that was in the list, for undo
-//   releases/tiles-<set>.json   the SHA-256 of every tile, as of a set
+//   releases/packs-<set>.json   the SHA-256 of every tile, as of a set
 // The list is written after every file it names was read back, so a release that stops halfway shows
 // nothing to players and can be run again. The game only takes higher versions: undo releases the
 // earlier files under a new number.
 import { createHash } from 'node:crypto';
 import path from 'node:path';
-import { packTileList, tileSet, type TileList } from '../../../../../packages/core/src/tileList.ts';
+import { makePackList, packSet, type PackList } from '../../../../../packages/core/src/packList.ts';
+import { packOf, readPack, writePack } from '../../../../../packages/core/src/tilePacks.ts';
 import { PLACES_DIR } from '../paths.ts';
 import { INDEX_SCHEMA, type PlaceIndex, type PlaceManifest } from './manifest.ts';
 import { flightTiles, type FlightTile } from './flightTiles.ts';
@@ -80,7 +82,7 @@ async function putChecked(store: ReleaseStore, key: string, data: Buffer): Promi
 
 async function open(store: ReleaseStore, slug: string) {
   const list = await readJson<PlayerIndex>(store, 'index.json');
-  const index: PlayerIndex = list?.value ?? { schema: INDEX_SCHEMA, generated: '', tiles: 'tiles/1', places: [] };
+  const index: PlayerIndex = list?.value ?? { schema: INDEX_SCHEMA, generated: '', tiles: 'packs/1', places: [] };
   const history = await readJson<PastRelease[]>(store, `releases/${slug}.json`);
   const past = history?.value ?? [];
   const live = index.places.find((p) => p.slug === slug);
@@ -122,30 +124,48 @@ async function putVersion(store: ReleaseStore, slug: string, m: PlaceManifest, l
   return entry;
 }
 
-/** Puts the map's new and changed tiles in the store, as a set of their own; returns the set the list must name, how many there were and how many there are not. */
-async function putTiles(store: ReleaseStore, folder: string, tiles: readonly FlightTile[], source: TileSource) {
-  const listOf = (f: string) => `releases/${f.replace('/', '-')}.json`;
-  const have = (await readJson<Record<string, string>>(store, listOf(folder)))?.value ?? {};
-  const fresh = new Map<string, Buffer>();
-  let missing = 0;
+/** Puts the packs with the map's new and changed tiles in the store, as a set of their own; returns the set the list must name, how many such tiles there were and how many there are not. */
+async function putPacks(store: ReleaseStore, listed: string, tiles: readonly FlightTile[], source: TileSource) {
+  const folder = listed.startsWith('packs/') ? listed : 'packs/1'; // before packs, each tile was a file: those go in anew
+  const sumsOf = (f: string) => `releases/${f.replace('/', '-')}.json`;
+  /** The SHA-256 of every tile, by pack. */
+  const have = (await readJson<Record<string, Record<string, string>>>(store, sumsOf(folder)))?.value ?? {};
+  const mine = new Map<string, Map<string, Buffer>>();
+  let missing = 0, added = 0;
   await each(tiles, async (tile) => {
-    const { name } = tile, data = await source(tile);
-    if (!data) missing++;
-    if (!data || have[name] === sha(data)) return;
-    fresh.set(name, data);
+    const data = await source(tile), pack = packOf(tile.name);
+    if (!data) return void missing++;
+    if (!mine.has(pack)) mine.set(pack, new Map());
+    mine.get(pack)!.set(tile.name, data);
   });
   const licence = Buffer.from(LICENCE_TEXT);
-  if (tiles.length > missing && !(await store.get(LICENCE_KEY))?.data.equals(licence)) await putChecked(store, LICENCE_KEY, licence);
-  if (!fresh.size) return { folder, added: 0, missing };
-  const old = (await readJson<TileList>(store, `${folder}.json`))?.value, now = folder.split('/')[1];
-  const sets = new Map(Object.keys(have).map((name) => [name, (old && tileSet(old, name)) ?? now]));
+  if (mine.size && !(await store.get(LICENCE_KEY))?.data.equals(licence)) await putChecked(store, LICENCE_KEY, licence);
+  for (const [pack, files] of mine) {
+    const changed = [...files].filter(([name, data]) => have[pack]?.[name] !== sha(data)).length;
+    if (!changed) mine.delete(pack);
+    added += changed;
+  }
+  if (!mine.size) return { folder, added, missing };
+  const old = (await readJson<PackList>(store, `${folder}.json`))?.value ?? {}, now = folder.split('/')[1];
+  const sets = new Map(Object.keys(have).map((pack) => [pack, packSet(old, pack) ?? now]));
   let set = Number(now), to = folder;
-  while (await store.get(listOf(to))) to = `tiles/${++set}`;
-  await each([...fresh], ([name, data]) => putChecked(store, `${to}/${name}`, data));
-  for (const [name, data] of fresh) { have[name] = sha(data); sets.set(name, `${set}`); }
-  await putChecked(store, `${to}.json`, Buffer.from(JSON.stringify(packTileList(sets))));
-  await store.put(listOf(to), encode(have));
-  return { folder: to, added: fresh.size, missing };
+  while (await store.get(sumsOf(to))) to = `packs/${++set}`;
+  await each([...mine], async ([pack, files]) => {
+    // Another map's tiles in it stay: this one's flights do not come near them.
+    const others = Object.keys(have[pack] ?? {}).filter((name) => !files.has(name));
+    if (others.length) {
+      const before = await store.get(`packs/${sets.get(pack)}/${pack}`);
+      if (!before) throw new SyncError(502, `packs/${sets.get(pack)}/${pack} is no longer in the store.`);
+      const kept = readPack(new Uint8Array(before.data));
+      for (const name of others) files.set(name, Buffer.from(kept.get(name)!));
+    }
+    await putChecked(store, `${to}/${pack}`, Buffer.from(writePack(files)));
+    have[pack] = Object.fromEntries([...files].map(([name, data]) => [name, sha(data)]));
+    sets.set(pack, `${set}`);
+  });
+  await putChecked(store, `${to}.json`, Buffer.from(JSON.stringify(makePackList(sets))));
+  await store.put(sumsOf(to), encode(have));
+  return { folder: to, added, missing };
 }
 
 export async function playerState(store: ReleaseStore, slug: string): Promise<PlayerState> {
@@ -161,7 +181,7 @@ export const releaseToPlayers = (store: ReleaseStore, slug: string, source: Tile
   checkBuilds(repo, { ...app, places: [...app.places.filter((p) => p.slug !== clean), indexEntry(manifest, clean, files.get('place.json')!.length)] });
   const opened = await open(store, clean);
   const { live, past, index } = opened;
-  const tiles = await putTiles(store, index.tiles, flightTiles(manifest), source);
+  const tiles = await putPacks(store, index.tiles, flightTiles(manifest), source);
   const now = live && await readJson<PlaceManifest>(store, live.path);
   if (live && now && contentOf(now.value) === contentOf(manifest)) {
     if (tiles.folder !== index.tiles) await publishTiles(store, opened, tiles.folder);

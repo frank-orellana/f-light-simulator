@@ -265,18 +265,25 @@ for the LLC's account and domain: the address is built into each version of the 
 - A version's folder never changes. A number already used goes up, so a release can have a higher
   number than its build. **Undo** releases the earlier files under a new number, because the game only
   takes higher ones. **Take down** removes the map from the list; its files stay.
-- Distant scenery is in numbered sets, `tiles/<set>/`. A release puts up only the tiles that are new or changed, as a set of
+- Distant scenery goes to players in packs of neighbouring tiles, two by two (core `tilePacks.ts`; Frank, 2026-12-25), as each file
+  asked for costs a request: `ground` (heights), `photo`, and `features` (buildings, trees, taxiways, streets, piers, water: what
+  OpenStreetMap's licence lets anyone reuse, apart from what may one day be for some players only). A city's model stays a tile a pack.
+  Boston and Marshfield: 1,760 tiles in 539 packs, 132 of them the city's; one view of Marshfield asks for 52 files, not 216, and a
+  quarter more bytes. Two maps may share a pack at their edges: a release keeps the other's tiles in it.
+- The packs are in numbered sets, `packs/<set>/`. A release puts up only the packs with something new or changed, as a set of
   their own; the others keep their address, so players do not download them again. The index names the newest set (`tiles`),
-  and `tiles/<set>.json` says which set each tile is in (core `tileList.ts`; 7,000 tiles: 45 KB, 6 compressed). The game asks
-  only for tiles in that list; a server without one (Geodata in dev) is asked for everything. Undo leaves the scenery as it is.
+  and `packs/<set>.json` says which set each pack is in (core `packList.ts`). The game asks only for packs in that list; Geodata, in dev,
+  has no list and is asked for each tile. Undo leaves the scenery as it is.
+- **The next release to Test starts the packs.** The Test store still has single tiles (`tiles/8`), which the game reads until then. After the
+  first release only maps released since have scenery, so release all of them, and update the test apps first: older ones cannot read packs.
 - A release takes every tile the game may ask for on a flight within the map's `worldReach_m`, at Ultra
   (`place/flightTiles.ts`, from the same rule the game loads by), and builds those not there or in a format of
   before. A map never released before can take many minutes; the next time only what changed is built.
 - Streamed buildings, taxiways and trees (cleared from roads and houses) are made with OpenStreetMap
-  (Frank, 2026-12-24: use them). `tiles/LICENCE.txt` (`place/osmLicence.ts`) goes to the store before
+  (Frank, 2026-12-24: use them). `packs/LICENCE.txt` (`place/osmLicence.ts`) goes to the store before
   any tile: the credit, the ODbL, and that anyone may reuse those tiles. A tile with no source, or that could not
   be built, is left out: the panel says how many.
-- A city's own 3D model (`tiles/city`; on the Test store, so far Boston's) goes with the maps in reach of it. A new city needs, before its first
+- A city's own 3D model (`city`; on the Test store, so far Boston's) goes with the maps in reach of it. A new city needs, before its first
   release: its source and licence in `osmLicence.ts` and in the list of maps' credits (`MapDataCredit.vue`).
 - To fly it: `VITE_PLACES_BASE_URL` for the game's dev server, `places-dev/practice` or the test address.
 - The game takes the online map only when its version is higher than its own copy's.
