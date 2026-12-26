@@ -10,6 +10,7 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { elevation } from './elevation.ts';
+import { levelSamples, waterLevel, waterWeights } from './levelWater.ts';
 import {
   encodeTerrain, flattenToMesh, TILE_K, tileBounds, tileName, tileRect, tilesAround, WORLD_TILES,
   type GeoPoint, type TileKey,
@@ -36,8 +37,8 @@ export function tilesNear(origin: GeoPoint, radius: number) {
   return [...found.values()].sort((a, b) => a.z - b.z || a.y - b.y || a.x - b.x);
 }
 
-/** Largest gap between a grid and the one made of every step-th sample, read between them. */
-function coarseError(heights: Float32Array, size: number, step: number) {
+/** Largest gap between a grid and the one made of every step-th sample, read between them; weights: how many times each one's counts. */
+function coarseError(heights: Float32Array, size: number, step: number, weights: Float32Array) {
   let worst = 0;
   for (let j = 0; j < size; j++) {
     const j0 = Math.min(size - 1 - step, Math.floor(j / step) * step), tz = (j - j0) / step;
@@ -46,7 +47,7 @@ function coarseError(heights: Float32Array, size: number, step: number) {
       const h = (r: number, c: number) => heights[r * size + c];
       const south = h(j0, i0) + (h(j0, i0 + step) - h(j0, i0)) * tx;
       const north = h(j0 + step, i0) + (h(j0 + step, i0 + step) - h(j0 + step, i0)) * tx;
-      worst = Math.max(worst, Math.abs(south + (north - south) * tz - h(j, i)));
+      worst = Math.max(worst, Math.abs(south + (north - south) * tz - h(j, i)) * weights[j * size + i]);
     }
   }
   return worst;
@@ -61,18 +62,22 @@ function every(heights: Float32Array, size: number, step: number) {
 
 async function bake(tile: TileKey, tolerance: number) {
   const { west, east, south, north } = tileBounds(tile);
-  const size = 2 ** TILE_K + 1, heights = new Float32Array(size * size);
+  const size = 2 ** TILE_K + 1, heights = new Float32Array(size * size), level = new Uint8Array(size * size);
   // All at once, so what has to be downloaded is asked for together.
   await Promise.all(Array.from(heights, async (_, n) => {
     const i = n % size, j = (n - i) / size;
-    const [px, py] = mercatorPixel(south + (north - south) * j / (size - 1), west + (east - west) * i / (size - 1), tile.z);
-    heights[n] = Math.max(0, await elevation(tile.z, px, py));
+    const lat = south + (north - south) * j / (size - 1), lon = west + (east - west) * i / (size - 1);
+    const water = await waterLevel(lat, lon, tile.z);
+    if (water !== undefined) level[n] = 1;
+    heights[n] = water ?? Math.max(0, await elevation(tile.z, ...mercatorPixel(lat, lon, tile.z)));
   }));
+  levelSamples(heights, size).forEach((is, n) => { level[n] |= is; });
+  const weights = waterWeights(level, tolerance);
   // The fewest samples that still hold the ground.
   let step = size - 1;
-  while (step > 1 && coarseError(heights, size, step) > tolerance) step /= 2;
+  while (step > 1 && coarseError(heights, size, step, weights) > tolerance) step /= 2;
   const chunk = every(heights, size, step);
-  const triangles = flattenToMesh(chunk.heights, chunk.size, tolerance).triangles.length / 3;
+  const triangles = flattenToMesh(chunk.heights, chunk.size, tolerance, every(weights, size, step).heights).triangles.length / 3;
   return { chunk, triangles };
 }
 

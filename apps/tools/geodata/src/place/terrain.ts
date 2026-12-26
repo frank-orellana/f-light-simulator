@@ -8,6 +8,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { elevation, MAX_ZOOM } from './elevation.ts';
+import { levelSamples, waterWeights } from './levelWater.ts';
 import { encodeTerrain, flattenToMesh, localToGeo, type GeoPoint, type Poi, type TerrainChunk } from './simCore.ts';
 import { mercatorPixel, zoomFor } from './tiles.ts';
 
@@ -71,7 +72,7 @@ export async function buildTerrain(origin: GeoPoint, pois: readonly Poi[], outDi
           heights[j * size + i] = level(pois, x, z, h);
         }
       }
-      triangles += flattenToMesh(heights, size, tolerance).triangles.length / 3;
+      triangles += flattenToMesh(heights, size, tolerance, waterWeights(levelSamples(heights, size), tolerance)).triangles.length / 3;
       samples += heights.length;
       chunks.push({ size, heights });
     }

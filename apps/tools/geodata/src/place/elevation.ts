@@ -1,10 +1,12 @@
 // Heights above sea level from Terrain Tiles on AWS (Mapzen's terrarium PNGs, free, no key),
 // fetched once into the build cache (tiles.ts), the finest zooms' false holes filled. Where a country has measured its own ground better than
 // those tiles know it, the finer zooms take that instead: Switzerland (swissGround.ts), which has 30 m from
-// space there, with the roofs and the bridges in it. The players' devices never get these tiles.
+// space there, with the roofs and the bridges in it, and the United States (usgsGround.ts), whose data there is old.
+// The players' devices never get these tiles.
 // Moved here from the simulator's old tools/maps (see git history).
 import { swissGround } from './swissGround.ts';
 import { tile, TILE } from './tiles.ts';
+import { usgsGround } from './usgsGround.ts';
 
 /** The sources row these heights come from. */
 export const TERRAIN_SOURCE = 'world-terrain-tiles-aws';
@@ -76,7 +78,8 @@ const terrarium = (z: number, x: number, y: number): Promise<Float32Array> => {
 export async function elevation(z: number, px: number, py: number) {
   const n = TILE * 2 ** z;
   if (z >= OWN_ZOOM) {
-    const own = await swissGround(Math.atan(Math.sinh(Math.PI * (1 - 2 * py / n))) * 180 / Math.PI, px / n * 360 - 180);
+    const lat = Math.atan(Math.sinh(Math.PI * (1 - 2 * py / n))) * 180 / Math.PI, lon = px / n * 360 - 180;
+    const own = await swissGround(lat, lon) ?? await usgsGround(lat, lon);
     if (own !== undefined) return own;
   }
   const x0 = Math.floor(px - 0.5), y0 = Math.min(n - 2, Math.max(0, Math.floor(py - 0.5)));

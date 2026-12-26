@@ -20,6 +20,7 @@ import { findAirportByCode, getNearbyNavaids, getOurAirportFrequencies, getOurAi
 import { PLACES_DIR, WEB_PLACES_DIR } from './paths.ts';
 import { elevation, TERRAIN_SOURCE } from './place/elevation.ts';
 import { nearSwitzerland } from './place/swissGround.ts';
+import { nearUnitedStates } from './place/usgsGround.ts';
 import { cleanerFor } from './place/onDemandTiles.ts';
 import { placeOsmLicence } from './place/osmLicence.ts';
 import { terrainTilesAttribution, terrainTilesCredit } from './place/terrainCredit.ts';
@@ -532,7 +533,7 @@ const used = [...new Set([
   ...(airport ? [airportSourceId] : []),
   ...(imagery && imageryPlan ? [imageryPlan.sourceId] : []),
   ...photoCredits,
-  ...(terrain || plan.terrain.length ? [TERRAIN_SOURCE, ...(nearSwitzerland(origin.lat, origin.lon) ? ['ch-swissalti3d'] : [])] : []),
+  ...(terrain || plan.terrain.length ? [TERRAIN_SOURCE, ...(nearSwitzerland(origin.lat, origin.lon) ? ['ch-swissalti3d'] : []), ...(nearUnitedStates(origin.lat, origin.lon) ? ['us-3dep-dem-10m'] : [])] : []),
   ...Object.values(featureFiles ?? {}).map((f) => f.sourceId),
   ...(features && featureFiles?.trees && typesForest(features) ? [FOREST_TYPE_SOURCE_ID] : []),
   ...landmarks.flatMap((l) => (l.sourceId ? [l.sourceId] : [])),

@@ -78,3 +78,19 @@ test('after flattening, the grid is the mesh: meshed again, no error left', () =
     }
   }
 });
+
+test('samples that count more stray less, and their mesh is still the ground', () => {
+  const size = 65, heights = hills(size), original = heights.slice();
+  // A lake across the middle.
+  const lake = (i: number) => Math.abs((i % size) - 30) < 9;
+  const weights = Float32Array.from(heights, (_, i) => (lake(i) ? 10 : 1));
+  for (let i = 0; i < heights.length; i++) if (lake(i)) heights[i] = original[i] = -4;
+  flattenToMesh(heights, size, 3, weights);
+  let land = 0;
+  for (let i = 0; i < heights.length; i++) {
+    const off = Math.abs(heights[i] - original[i]);
+    if (lake(i)) assert.ok(off <= 0.3 + 1e-4);
+    else land = Math.max(land, off);
+  }
+  assert.ok(land > 0.3 && land <= 3 + 1e-4);
+});

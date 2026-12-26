@@ -56,8 +56,9 @@ export class Rtin {
    * counts, not only the split point (as in Martini), so the tolerance is a true bound.
    * enough: the only tolerance they are for, several times faster: each is then only sure to
    * be on its right side of it. Most triangles are, without looking at their samples again.
+   * weights: how many times each sample's error counts, where some may stray less than others.
    */
-  errors(heights: ArrayLike<number>, enough = Infinity): Float32Array {
+  errors(heights: ArrayLike<number>, enough = Infinity, weights?: ArrayLike<number>): Float32Array {
     const { size, sides } = this;
     const errors = new Float32Array(size * size);
     for (let i = sides.length / 4 - 1; i >= 0; i--) {
@@ -66,7 +67,7 @@ export class Rtin {
       const mx = (ax + bx) >> 1, my = (ay + by) >> 1;
       const cx = mx + my - ay, cy = my + ax - mx;
       const middle = my * size + mx;
-      const off = Math.abs(heights[middle] - (heights[ay * size + ax] + heights[by * size + bx]) / 2);
+      const off = Math.abs(heights[middle] - (heights[ay * size + ax] + heights[by * size + bx]) / 2) * (weights ? weights[middle] : 1);
       let halves = 0;
       if (i < this.parents) { // its children's split points, worst of their own subtrees
         halves = Math.max(errors[((ay + cy) >> 1) * size + ((ax + cx) >> 1)], errors[((by + cy) >> 1) * size + ((bx + cx) >> 1)]);
@@ -74,7 +75,7 @@ export class Rtin {
       const e = Math.max(errors[middle], halves, off);
       // No sample is farther from it than from its halves and those, at their shared corner, from it.
       errors[middle] = e > enough ? e : enough < Infinity && halves + off <= enough ? Math.max(e, halves + off)
-        : Math.max(e, stray(heights, size, ax, ay, bx, by, cx, cy, enough));
+        : Math.max(e, stray(heights, size, ax, ay, bx, by, cx, cy, enough, weights));
     }
     return errors;
   }
@@ -140,7 +141,7 @@ const lean = (ax: number, ay: number, bx: number, by: number) => (bx - ax) / (by
  * sample. Asked for every triangle there could be, a million on a map: hence no overTriangle.
  * Past enough, any such sample's.
  */
-function stray(heights: ArrayLike<number>, size: number, ax: number, ay: number, bx: number, by: number, cx: number, cy: number, enough: number) {
+function stray(heights: ArrayLike<number>, size: number, ax: number, ay: number, bx: number, by: number, cx: number, cy: number, enough: number, weights?: ArrayLike<number>) {
   const ha = heights[ay * size + ax], hb = heights[by * size + bx], hc = heights[cy * size + cx];
   const det = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy);
   const east = ((by - cy) * (ha - hc) + (cy - ay) * (hb - hc)) / det; // the flat triangle's slopes
@@ -155,7 +156,8 @@ function stray(heights: ArrayLike<number>, size: number, ax: number, ay: number,
     if (between(y, cy, ay)) { const x = cx + (y - cy) * lean(cx, cy, ax, ay); from = Math.min(from, x); to = Math.max(to, x); }
     let h = hc + (from - cx) * east + (y - cy) * north;
     for (let x = from, at = y * size + from; x <= to; x++, at++, h += east) {
-      const d = Math.abs(heights[at] - h);
+      let d = Math.abs(heights[at] - h);
+      if (weights) d *= weights[at];
       if (d > worst) worst = d;
     }
   }
@@ -168,11 +170,11 @@ export const FLAT = 0.01;
 /**
  * Sets every sample to the height of the mesh over it, so the grid is the surface drawn and
  * the physics flies over what is seen: meshed again at FLAT, it gives that mesh (or one as
- * good with fewer triangles). Returns the mesh.
+ * good with fewer triangles). Returns the mesh. weights: as in errors().
  */
-export function flattenToMesh(heights: Float32Array, size: number, tolerance: number): GridMesh {
+export function flattenToMesh(heights: Float32Array, size: number, tolerance: number, weights?: ArrayLike<number>): GridMesh {
   const rtin = rtinFor(size);
-  const mesh = rtin.mesh(rtin.errors(heights), tolerance);
+  const mesh = rtin.mesh(rtin.errors(heights, Infinity, weights), tolerance);
   const { vertices: v, triangles: t } = mesh;
   const source = heights.slice();
   for (let k = 0; k < t.length; k += 3) {

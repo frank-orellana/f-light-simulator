@@ -2,7 +2,7 @@
 // (politely: one at a time) into the build cache, so building a place again downloads nothing.
 // Offline (--offline), a tile missing from the cache is an error, never a download.
 // Moved here from the simulator's old tools/maps (see git history).
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import sharp from 'sharp';
 import { BUILD_CACHE } from '../paths.ts';
@@ -75,7 +75,10 @@ export async function cached(key: string, url: string, part?: [from: number, byt
       const body = Buffer.from(await response.arrayBuffer());
       if (!body.subarray(0, 200).toString().includes('"error"')) {
         mkdirSync(dirname(file), { recursive: true });
-        writeFileSync(file, body);
+        // Whole at once: another build may be reading it.
+        const mine = `${file}.${process.pid}.part`;
+        writeFileSync(mine, body);
+        renameSync(mine, file);
         await sleep(100);
         return body;
       }
