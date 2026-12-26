@@ -569,6 +569,18 @@ export const es: Messages = {
     soundUnlock: 'Haz clic, toca o pulsa una tecla para activar el sonido',
   },
   fileNotSaved: 'No se pudo guardar el archivo',
+  bug: {
+    report: 'Avisar de un fallo', tip: 'Avisar de un fallo (F9)', dismiss: 'Ahora no',
+    alerts: { crash: 'El juego se detuvo la última vez.', fatal: 'Algo ha fallado.' },
+    what: { bug: '¿Qué está mal?', crash: '¿Qué hacías cuando se detuvo?', fatal: '¿Qué estabas haciendo?' },
+    hint: 'Qué pasó y qué esperabas',
+    taking: 'Tomando una imagen de la pantalla…', noPicture: 'No se pudo tomar una imagen de la pantalla.',
+    withPicture: 'Enviar la imagen', drawOn: 'Dibuja encima para señalar algo', undo: 'Deshacer línea',
+    goesWithIt: 'Se envían también tus ajustes, qué dispositivo es, el registro del juego y, si se graba, tus últimos minutos de vuelo.',
+    send: 'Enviar', sending: 'Enviando…', cancel: 'Cancelar', close: 'Cerrar', again: 'Volver',
+    sent: 'Enviado, gracias. Su número:', kept: 'El servidor no responde: el aviso queda guardado aquí y se enviará solo más tarde. Su número:',
+    failed: 'No se pudo enviar el aviso.', copy: 'Copiar', copied: 'Copiado',
+  },
   recording: {
     save: 'Guardar vuelo',
     saveTip: 'Guardar vuelo: sus últimos minutos en un archivo, para avisar de un fallo (F8 en vuelo)',

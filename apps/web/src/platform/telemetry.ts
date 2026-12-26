@@ -2,6 +2,7 @@ import {
   browserSummaryOf, LIMITS, TELEMETRY_VERSION, validEvent, type ErrorLevel, type TelemetryBatch, type TelemetryEvent,
 } from '@f-light/core/telemetry';
 import { batchesToSend, holdEvents, parseOutbox, sortReports, type HeldBatch, type KeptReports } from '@f-light/core/telemetryOutbox';
+import { logLine } from './bugLog';
 import { debug, debugLog, errorLog } from './debug';
 import { runtime } from './runtime';
 
@@ -159,6 +160,7 @@ export function setTelemetryEnabled(on: boolean) {
 const clip = (s: string | undefined, max: number) => s?.slice(0, max);
 
 export function track(event: NewEvent) {
+  if (event.type !== 'error') logLine('event', event); // errors are in the console
   if (decided && !enabled && !debug) return;
   const e = { ...event, at: Date.now() } as TelemetryEvent;
   if (e.type === 'controller_saved') e.name = clip(e.name, LIMITS.name);
@@ -199,6 +201,11 @@ export function track(event: NewEvent) {
 /** Coarse browser and OS, e.g. "Firefox 146 Android". The full user agent is never sent. */
 export const browserSummary = () => browserSummaryOf(navigator.userAgent, navigator.maxTouchPoints);
 
+type Reported = Parameters<typeof reportError>[0];
+let hear: ((error: Reported) => void) | undefined;
+/** Tells of each error reported, telemetry on or off (platform/bugReport.ts). */
+export const onReported = (listener: (error: Reported) => void) => { hear = listener; };
+
 const reported = new Set<string>();
 const MAX_REPORTS = 20; // per page load, in case many different errors pile up
 
@@ -213,6 +220,7 @@ export function reportError(error: {
   const once = `${error.level}|${error.code}|${error.source ?? ''}`;
   if (reported.has(once) || reported.size >= MAX_REPORTS) return;
   reported.add(once);
+  hear?.(error);
   track({ type: 'error', ...error, browser: browserSummary() });
 }
 

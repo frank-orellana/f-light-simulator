@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { bugOpen, bugSources } from './platform/bugReport';
 import { FLIGHT_LOG, FRAME_RATE } from './platform/devFeatures';
 import { inAndroidApp, readHeat } from './platform/androidApp';
 import { reportAsyncError } from './platform/errors';
@@ -1370,14 +1371,17 @@ const recordings = FLIGHT_LOG && !benchOn ? createFlightRecordings() : undefined
 const replay = shallowRef<{ recording: FlightRecording; path: Ghost }>();
 /** The moment shown and the piece chosen, on the recording's clock (ui/FlightReplay.vue). */
 const replayAt = ref(0), replayFrom = ref(0), replayTo = ref(0), replaying = ref(false);
-async function saveRecording() {
+function recordingMeta(): FlightRecording['meta'] {
   const { graphics, wind, flight } = profile.value;
-  const saved = await recordings!.save({
+  return {
     build: __APP_VERSION__, stage: import.meta.env.MODE, system: browserSummary(), saved: new Date().toISOString(),
     map: session.map.id, aircraft: flown.value ?? '', mode: flight.mode, course: flight.track ?? flight.tutorial ?? '', view: view.value,
     controller: pad.value?.key ?? '', assist: session.assist, wind, restartInPlace: session.restartInPlace,
     graphics: presetOf(graphics), scenery: graphics.scenery, shadows: graphics.shadows,
-  }).catch(notSaved);
+  };
+}
+async function saveRecording() {
+  const saved = await recordings!.save(recordingMeta()).catch(notSaved);
   if (saved !== undefined) showHint(saved ? t.recording.saved : t.recording.none, 2500);
 }
 /** The app could not write the file: said, as the flight is lost otherwise. */
@@ -1385,6 +1389,25 @@ function notSaved(e: unknown): undefined {
   showHint(t.fileNotSaved, FAILED_MS);
   reportAsyncError(e);
 }
+/** How the game is doing, for a bug report. */
+bugSources({
+  info() {
+    const { position, orientation, velocity, onGround, crashed } = session.aircraft.state, p = pad.value, { flight, graphics } = profile.value;
+    const round = (v: readonly number[]) => v.map((n) => Math.round(n * 1000) / 1000);
+    return {
+      screen: inVr.value ? 'vr' : settingsOpen.value ? `settings, ${settingsTab.value}` : calibrating.value ? 'controller setup' : editingLayout.value ? 'layout' : startMenuUp.value ? 'menu' : 'flight',
+      map: session.map.id, aircraft: flown.value, view: view.value, speed: speed.value, choice: flight,
+      position: round(position), orientation: round(orientation), velocity: round(velocity), onGround, crashed, flightTime: Math.round(session.sim.time),
+      status: { ...status }, controls: { ...controls }, lesson: trainingSnapshot.value && { id: trainingSnapshot.value.tutorialId, phase: trainingSnapshot.value.phase, step: trainingSnapshot.value.stepIndex },
+      race: raceSnapshot.value, mission: missionSnapshot.value,
+      controller: p && { id: p.id, key: p.key, axes: p.axes, raw: round(raw.value), mapping: mapping.value }, controllers: pads.value.map(({ id }) => id),
+      preset: presetOf(graphics), fps: recentFps.slice(-20).map(Math.round), drawn: renderer?.info(), graphicsFailed: graphicsFailed.value,
+      account: !!accountUser.value,
+    };
+  },
+  settings: () => ({ ...profile.value, progress: undefined, controllers: Object.keys(profile.value.controllers) }),
+  flight: recordings && { meta: recordingMeta, piece: recordings.piece },
+});
 /** Plays a saved flight where it was made, with its aircraft. */
 async function openRecording() {
   const recording = await recordings!.pick();
@@ -2305,7 +2328,7 @@ function frame(elapsed: number) {
   // Paused while a menu or completion overlay covers the screen.
   if (raceLoading.value && flying.value) settleRace(elapsed);
   let running = flying.value && !controlsOpen.value && !vrGuideOpen.value && !settingsOpen.value && !calibrating.value && !editingLayout.value && !setupFor.value && !trainingComplete.value
-    && !raceDone.value && !raceLoading.value && !missionDone.value && !replay.value;
+    && !raceDone.value && !raceLoading.value && !missionDone.value && !replay.value && !bugOpen.value;
   padMenu(running, input);
   running &&= flying.value;
   flightRuns = running;

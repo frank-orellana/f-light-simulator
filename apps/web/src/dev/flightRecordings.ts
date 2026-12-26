@@ -1,6 +1,6 @@
 // The last minutes flown, for bug reports (core flightRecording.ts): dev, and previews built with the flight log, keep
 // them, F8 or the start menu's buttons save them as a file, and such a file is played again (App.vue, replay).
-import { FlightRecorder, parseFlightRecording, RECORDING_STRIDE, type FlightRecording } from '@f-light/core/flightRecording';
+import { FlightRecorder, type FlightPiece, parseFlightRecording, RECORDING_STRIDE, type FlightRecording } from '@f-light/core/flightRecording';
 import type { Controls } from '@f-light/core/input';
 import type { FlightSession } from '@f-light/core/session';
 import { saveFile } from '../platform/androidApp';
@@ -10,6 +10,8 @@ export interface FlightRecordings {
   sample(session: FlightSession, controls: Controls, aircraft: string | undefined): void;
   /** Saves what is kept as a file, with the downloads; false: nothing flown yet. Rejects when it could not. */
   save(meta: FlightRecording['meta']): Promise<boolean>;
+  /** For a bug report (platform/bugReport.ts): what was flown since the last piece. */
+  piece(last?: FlightPiece): FlightPiece;
   /** Asks for a file: the recording in it, or undefined when it holds none. Never comes back if none is picked. */
   pick(): Promise<FlightRecording | undefined>;
 }
@@ -36,6 +38,7 @@ export function createFlightRecordings(): FlightRecordings {
       await downloadRecording(recording);
       return true;
     },
+    piece: (last) => recorder.piece(last),
     async pick() {
       const text = await new Promise<string | undefined>((resolve) => {
         const input = document.createElement('input');

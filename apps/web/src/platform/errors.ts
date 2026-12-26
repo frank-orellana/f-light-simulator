@@ -1,5 +1,6 @@
 import type { App } from 'vue';
 import { CRASH_KEYS } from '@f-light/core/telemetry';
+import { logLine } from './bugLog';
 import { reportError } from './telemetry';
 
 const MAX_JSON = 4096; // characters of a thrown non-Error object worth keeping
@@ -109,9 +110,10 @@ let crumbs: Promise<CrashReportContext | undefined> | undefined;
 /**
  * Leaves a breadcrumb (what the player was doing) that the browser sends with a crash report
  * if the page crashes: the screen, the aircraft, the map. Undefined removes it. A no-op in
- * browsers without the API.
+ * browsers without the API, but for the page's own log (bugLog.ts).
  */
 export function crashCrumb(key: string, value: string | undefined) {
+  logLine('game', key, value ?? 'none');
   crumbs ??= (async () => {
     const api = (window as { crashReport?: CrashReportContext }).crashReport;
     if (!api) return undefined;
@@ -126,33 +128,54 @@ export function crashCrumb(key: string, value: string | undefined) {
   }).catch(() => { /* Crash breadcrumbs are best effort. */ });
 }
 
+/** This page, among those of the game that are or were open here. */
+export const pageId = Math.random().toString(36).slice(2);
+let crashed: string | undefined;
+/** The page found to have died on screen, if one was. */
+export const crashedPage = () => crashed;
+
 const ALIVE_KEY = 'f-light.alive'; // page id -> last heartbeat, of pages open and on screen
 const BEAT_MS = 5_000;
 const STALE_MS = 30_000;
+const OWN_KEY = 'f-light.page'; // this tab's page, for the one it is reloaded into
+
+const read = (): Record<string, number> => {
+  try { return JSON.parse(localStorage.getItem(ALIVE_KEY) ?? '{}') as Record<string, number>; } catch { return {}; }
+};
+/** The pages of the game on screen now. */
+export const livePages = () => Object.keys(read());
 
 /**
  * A page that crashes (out of memory, a GPU driver fault) runs no more code, so it cannot say so.
  * Each page on screen writes a heartbeat instead and removes it when hidden or closed (a phone may
  * kill a hidden page; that is no crash). The next page to start finds a stale heartbeat: that page
- * died on screen, and is reported then. Other open pages keep theirs fresh, so they never count.
+ * died on screen, and is reported then. Other open pages keep theirs fresh, so they never count. A page
+ * opened again right after finds one not stale yet: it looks again once it would be, and a tab that
+ * is reloaded knows its own last page is gone.
  */
 function watchForCrashes() {
-  const id = Math.random().toString(36).slice(2);
-  const read = (): Record<string, number> => {
-    try { return JSON.parse(localStorage.getItem(ALIVE_KEY) ?? '{}') as Record<string, number>; } catch { return {}; }
-  };
+  const id = pageId;
   const write = (all: Record<string, number>) => {
     try { localStorage.setItem(ALIVE_KEY, JSON.stringify(all)); } catch { /* storage blocked */ }
   };
-  const now = Date.now();
-  const all = read();
-  const dead = Object.entries(all).filter(([, at]) => now - at > STALE_MS);
-  for (const [page] of dead) delete all[page];
-  write(all);
-  if (dead.length) {
-    const ago = Math.round((now - Math.max(...dead.map(([, at]) => at))) / 60_000);
-    reportError({ level: 'fatal', code: 'crash', message: `the last page stopped on screen without closing, about ${ago} min ago` });
-  }
+  let own: string | null = null;
+  try {
+    // A tab opened as a copy of another has its page's id too, but is not a reload.
+    if ((performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type === 'reload') own = sessionStorage.getItem(OWN_KEY);
+    sessionStorage.setItem(OWN_KEY, id);
+  } catch { /* storage blocked */ }
+  const look = () => {
+    const now = Date.now(), all = read();
+    const dead = Object.entries(all).filter(([page, at]) => page !== id && (now - at > STALE_MS || page === own)).sort((a, b) => b[1] - a[1]);
+    if (!dead.length) return;
+    for (const [page] of dead) delete all[page];
+    write(all);
+    [[crashed]] = dead;
+    reportError({ level: 'fatal', code: 'crash', message: `the last page stopped on screen without closing, about ${Math.round((now - dead[0][1]) / 60_000)} min ago` });
+  };
+  look();
+  own = null;
+  if (Object.keys(read()).length) setTimeout(look, STALE_MS + BEAT_MS);
   const beat = () => write({ ...read(), [id]: Date.now() });
   const gone = () => { const rest = read(); delete rest[id]; write(rest); };
   let timer: ReturnType<typeof setInterval> | undefined;

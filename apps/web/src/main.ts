@@ -1,3 +1,5 @@
+import { keepConsole } from './platform/bugLog';
+import { BUG_REPORTS, startBugReports } from './platform/bugReport';
 import { reportAsyncError } from './platform/errors';
 import { loadCourses } from './platform/courseContent';
 import { FRAME_RATE, SHOW_DRAFTS } from './platform/devFeatures';
@@ -6,11 +8,13 @@ import { createApp } from 'vue';
 import { showUnreleased } from '@f-light/core/release';
 import { showFrameRateByDefault } from '@f-light/core/settings';
 import App from './App.vue';
+import BugReport from './ui/BugReport.vue';
 import { installErrorReporting } from './platform/errors';
 import { reportError } from './platform/telemetry';
 import { installRenderGuard } from './dev/renderGuard';
 import { installLinksOut } from './platform/linksOut';
 
+if (BUG_REPORTS) keepConsole();
 showUnreleased(SHOW_DRAFTS); // the dev server and a preview built with drafts show unreleased modes, aircraft and maps
 showFrameRateByDefault(FRAME_RATE); // on from the start there; it can be turned off
 // The benchmark on a device (dev and bench builds only): a page that runs the game in frames.
@@ -20,6 +24,8 @@ if (bench === 'station') {
 } else if (bench && bench !== 'run' && bench !== 'manual') {
   import('./dev/benchRunner').then(({ startRunner }) => startRunner()).catch(reportAsyncError);
 } else {
+  startBugReports();
+  if (BUG_REPORTS) createApp(BugReport).mount(document.body.appendChild(document.createElement('div')));
   const app = createApp(App);
   // The phone app sends links to other sites to the phone's browser (platform/linksOut.ts).
   if (import.meta.env.MODE === 'android') installLinksOut(reportAsyncError);

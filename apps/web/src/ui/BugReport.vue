@@ -1,0 +1,210 @@
+<script setup lang="ts">
+// "Report a bug": a small tab at the screen's left edge (or F9), over everything and in every screen, and its dialog: what
+// happened, a picture of the screen to draw on, send (platform/bugReport.ts). An app of its own (main.ts), so it still
+// works when the game's has failed.
+import { nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue';
+import { bugAlert, bugKeys, bugKind, bugOpen, bugPicture, bugSeen, openBugReport, sendBugReport } from '../platform/bugReport';
+import { BUG_LIMITS } from '@f-light/core/bugReport';
+import { t } from '../i18n';
+
+const text = ref('');
+const withPicture = ref(true);
+const sending = ref(false);
+const result = ref<{ id: string; how: 'sent' | 'kept' | 'failed' }>();
+const copied = ref(false);
+const words = useTemplateRef('words'), sheet = useTemplateRef('sheet');
+
+// What the player draws on the picture: lines of points, in the picture's pixels.
+const lines = ref<[number, number][][]>([]);
+function redraw() {
+  const picture = bugPicture.value, on = sheet.value?.getContext('2d');
+  if (!picture || !on) return;
+  on.drawImage(picture, 0, 0);
+  Object.assign(on, { strokeStyle: '#ff3b30', lineWidth: Math.max(3, picture.width / 300), lineJoin: 'round', lineCap: 'round' });
+  for (const [first, ...rest] of lines.value) {
+    on.beginPath();
+    on.moveTo(...first);
+    for (const point of rest) on.lineTo(...point);
+    on.stroke();
+  }
+}
+watch([bugPicture, sheet], redraw, { flush: 'post' });
+const point = (e: PointerEvent): [number, number] => {
+  const { width, height } = sheet.value!, box = sheet.value!.getBoundingClientRect();
+  return [(e.clientX - box.left) * width / box.width, (e.clientY - box.top) * height / box.height];
+};
+let drawing = false;
+function startLine(e: PointerEvent) {
+  drawing = true;
+  sheet.value!.setPointerCapture(e.pointerId);
+  const at = point(e);
+  lines.value.push([at, at]);
+  redraw();
+}
+function goOn(e: PointerEvent) {
+  if (!drawing) return;
+  lines.value.at(-1)!.push(point(e));
+  redraw();
+}
+function undo() {
+  lines.value.pop();
+  redraw();
+}
+
+watch(bugOpen, async (open) => {
+  if (!open) return;
+  result.value = undefined;
+  copied.value = false;
+  lines.value = [];
+  withPicture.value = true;
+  await nextTick();
+  words.value?.focus();
+});
+/** What was typed stays for the next time, unless it was sent. */
+const close = () => { bugOpen.value = false; };
+
+function submit() {
+  sendIt().catch(() => { result.value = { id: '', how: 'failed' }; });
+}
+async function sendIt() {
+  if (sending.value || result.value) return;
+  sending.value = true;
+  try {
+    result.value = await sendBugReport(text.value, withPicture.value && bugPicture.value ? sheet.value ?? undefined : undefined);
+    if (result.value.how !== 'failed') text.value = '';
+  } finally {
+    sending.value = false;
+  }
+}
+async function copyId() {
+  try {
+    await navigator.clipboard.writeText(result.value!.id);
+    copied.value = true;
+  } catch { /* the number is on the screen */ }
+}
+
+bugKeys.value = (e) => {
+  if (e.key === 'Escape') close();
+  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) submit();
+};
+onBeforeUnmount(() => { bugKeys.value = undefined; });
+const resultText = { sent: () => t.bug.sent, kept: () => t.bug.kept, failed: () => t.bug.failed };
+</script>
+
+<template>
+  <div class="bug" data-bug-ui>
+    <button v-if="!bugOpen" class="tab" :class="{ seen: bugSeen }" :aria-label="t.bug.report" :title="t.bug.tip" @click="openBugReport()">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 9a4 4 0 0 1 8 0M7 10h10v5a5 5 0 0 1-10 0zM12 10v10M7 13H3M17 13h4M7.5 17L4 20M16.5 17L20 20M7 10L4 7M17 10L20 7" /></svg>
+    </button>
+    <aside v-if="bugAlert && !bugOpen" class="alert" role="alert">
+      <span>{{ t.bug.alerts[bugAlert] }}</span>
+      <button @click="openBugReport(bugAlert)">{{ t.bug.report }}</button>
+      <button class="quiet" :aria-label="t.bug.dismiss" @click="bugAlert = undefined">✕</button>
+    </aside>
+
+    <div v-if="bugOpen" class="veil">
+      <form class="dlg" role="dialog" aria-modal="true" aria-labelledby="bug-title" @submit.prevent="submit">
+        <h2 id="bug-title">{{ t.bug.report }}</h2>
+        <template v-if="result">
+          <p class="result" role="status">{{ resultText[result.how]() }}</p>
+          <p v-if="result.how !== 'failed'" class="number">
+            <b>{{ result.id }}</b>
+            <button type="button" @click="copyId">{{ copied ? t.bug.copied : t.bug.copy }}</button>
+          </p>
+          <div class="acts">
+            <button v-if="result.how === 'failed'" type="button" @click="result = undefined">{{ t.bug.again }}</button>
+            <button type="button" class="main" @click="close">{{ t.bug.close }}</button>
+          </div>
+        </template>
+        <template v-else>
+          <div class="parts">
+            <div class="say">
+              <label for="bug-text">{{ t.bug.what[bugKind] }}</label>
+              <textarea id="bug-text" ref="words" v-model="text" :maxlength="BUG_LIMITS.description" :placeholder="t.bug.hint" />
+            </div>
+            <div class="picture">
+              <p v-if="bugPicture === undefined">{{ t.bug.taking }}</p>
+              <p v-else-if="bugPicture === null">{{ t.bug.noPicture }}</p>
+              <template v-else>
+                <canvas
+                  ref="sheet" :class="{ out: !withPicture }" :width="bugPicture.width" :height="bugPicture.height" :aria-label="t.bug.drawOn"
+                  @pointerdown="startLine" @pointermove="goOn" @pointerup="drawing = false" @pointercancel="drawing = false"
+                />
+                <div class="under">
+                  <label><input v-model="withPicture" type="checkbox"> {{ t.bug.withPicture }}</label>
+                  <button v-if="lines.length" type="button" @click="undo">{{ t.bug.undo }}</button>
+                  <span v-else-if="withPicture">{{ t.bug.drawOn }}</span>
+                </div>
+              </template>
+            </div>
+          </div>
+          <p class="note">{{ t.bug.goesWithIt }}</p>
+          <div class="acts">
+            <button type="button" @click="close">{{ t.bug.cancel }}</button>
+            <button class="main" :disabled="sending || bugPicture === undefined">{{ sending ? t.bug.sending : t.bug.send }}</button>
+          </div>
+        </template>
+      </form>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.bug { color: #eef3f7; font: 15px/1.4 system-ui, sans-serif; }
+button {
+  min-height: 40px; padding: 0 16px; font: inherit; color: inherit; background: #17222e; border: 1px solid #2c3d4e; border-radius: 8px; cursor: pointer;
+}
+button:focus-visible, textarea:focus-visible { outline: 3px solid #6fd0ff; outline-offset: 2px; }
+/* Over the screens of the game, its failure notice (z-index 100) too. */
+.tab {
+  position: fixed; left: env(safe-area-inset-left); top: 50%; z-index: 110; transform: translateY(-50%); box-sizing: border-box;
+  width: 24px; min-height: 40px; padding: 0; border-left: 0; border-radius: 0 8px 8px 0; background: rgb(13 20 28 / 0.6); opacity: 0.55;
+}
+.tab:hover, .tab:focus-visible, .tab.seen { opacity: 1; }
+.tab::before { content: ''; position: absolute; inset: -4px -8px -4px 0; } /* a finger's width */
+.tab svg { display: block; width: 18px; height: 18px; margin: auto; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; }
+.tab.seen::after { content: ''; position: absolute; top: 3px; right: 3px; width: 7px; height: 7px; border-radius: 50%; background: #ff5a4f; }
+.alert {
+  position: fixed; left: calc(32px + env(safe-area-inset-left)); top: 50%; transform: translateY(-50%); z-index: 110; display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  max-width: min(420px, calc(100vw - 48px)); box-sizing: border-box; padding: 8px 8px 8px 14px; border-radius: 10px; background: #0d141cf2; border: 1px solid #2c3d4e;
+}
+.alert span { flex: 1 1 160px; }
+.quiet { border-color: transparent; background: none; padding: 0 12px; }
+.veil { position: fixed; inset: 0; z-index: 120; display: grid; place-items: center; padding: 12px; background: #000a; overflow: auto; }
+.dlg {
+  box-sizing: border-box; width: min(760px, 100%); max-height: 100%; overflow: auto; display: flex; flex-direction: column; gap: 12px;
+  padding: 18px; border-radius: 12px; background: #0f1822; border: 1px solid #2c3d4e;
+}
+h2, p { margin: 0; }
+h2 { font-size: 19px; }
+.parts { display: grid; grid-template-columns: 1fr 1.3fr; gap: 14px; }
+.say { display: flex; flex-direction: column; gap: 6px; }
+textarea {
+  flex: 1; min-height: 130px; box-sizing: border-box; width: 100%; padding: 10px; resize: vertical; font: inherit; color: inherit; background: #0a1017; border: 1px solid #2c3d4e; border-radius: 8px;
+}
+canvas { display: block; width: 100%; height: auto; max-height: 46vh; object-fit: contain; border-radius: 6px; cursor: crosshair; touch-action: none; }
+canvas.out { opacity: 0.2; }
+.under { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 40px; font-size: 13px; }
+.under span, .note { color: #a9b8c6; font-size: 13px; }
+.under label { display: flex; align-items: center; gap: 6px; }
+.under button { min-height: 32px; padding: 0 10px; }
+.acts { display: flex; justify-content: flex-end; gap: 10px; }
+.main { background: #1c6ea4; border-color: #3d9bd8; font-weight: 600; }
+.main:disabled { opacity: 0.6; cursor: default; }
+.number { display: flex; align-items: center; gap: 12px; }
+.number b { font: 700 24px/1.2 ui-monospace, monospace; user-select: all; }
+@media (orientation: portrait) and (max-width: 640px) {
+  .parts { grid-template-columns: 1fr; }
+  textarea { min-height: 84px; }
+  canvas { max-height: 38vh; }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  /* Between the quick buttons and the flight data, clear of the sticks. */
+  .tab { top: max(50px, calc(42px + env(safe-area-inset-top))); transform: none; min-height: 27px; height: 27px; }
+  .tab::before { inset: 0 -12px 0 0; }
+  .alert { top: 50px; transform: none; }
+  .dlg { padding: 10px 14px; gap: 8px; }
+  textarea { min-height: 70px; }
+  canvas { max-height: 42vh; }
+}
+</style>

@@ -588,6 +588,18 @@ export const en = {
   },
   /** Dev and preview builds: the last minutes flown, for a bug report. */
   fileNotSaved: 'The file could not be saved',
+  bug: {
+    report: 'Report a bug', tip: 'Report a bug (F9)', dismiss: 'Not now',
+    alerts: { crash: 'The game stopped last time.', fatal: 'Something went wrong.' },
+    what: { bug: 'What is wrong?', crash: 'What were you doing when it stopped?', fatal: 'What were you doing?' },
+    hint: 'What happened, and what you expected',
+    taking: 'Taking a picture of the screen…', noPicture: 'The screen could not be pictured.',
+    withPicture: 'Send the picture', drawOn: 'Draw on it to point at something', undo: 'Undo line',
+    goesWithIt: 'Your settings, what device this is, the game\'s log and, where it is recorded, your last minutes of flight go with it.',
+    send: 'Send', sending: 'Sending…', cancel: 'Cancel', close: 'Close', again: 'Back',
+    sent: 'Sent, thank you. Its number:', kept: 'No answer from the server: the report is kept here and goes by itself later. Its number:',
+    failed: 'The report could not be sent.', copy: 'Copy', copied: 'Copied',
+  },
   recording: {
     save: 'Save flight',
     saveTip: 'Save flight: its last minutes as a file, for a bug report (F8 in flight)',

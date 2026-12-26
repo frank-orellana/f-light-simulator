@@ -2,10 +2,12 @@
 // the game itself calls. Other devices on the network reach these servers (a phone playing), and
 // the local API runs in dev mode for any local or private address (apps/server, DEV_WRITES), so
 // it cannot tell them from this PC. The game only reads the shipped controllers and their
-// pictures; changing the controller database is the controllers app's, behind its device guard.
+// pictures, and only sends bug reports; changing the controller database is the controllers app's, behind its device guard,
+// and reading the reports is pnpm bug-reports', on this PC.
 // (docs/todo/bugs.md, Security audit 2026-12-25.)
 
-const CONTROLLERS = '/api/v1/controllers';
+const CONTROLLERS = '/api/v1/controllers', BUGS = '/api/v1/bugs';
+const under = (path: string, area: string) => path === area || path.startsWith(area + '/') || path.startsWith(area + '%');
 
 /** The ways a server may read a request's path: as sent, decoded, and with dot segments resolved. */
 function views(url: string | undefined): string[] {
@@ -23,7 +25,8 @@ function views(url: string | undefined): string[] {
  */
 export function gameApiAllows(method: string | undefined, url: string | undefined): boolean {
   const all = views(url);
-  if (!all.some((path) => path === CONTROLLERS || path.startsWith(CONTROLLERS + '/') || path.startsWith(CONTROLLERS + '%'))) return true;
+  if (all.some((path) => under(path, BUGS))) return method === 'POST' && all.every((path) => path === BUGS);
+  if (!all.some((path) => under(path, CONTROLLERS))) return true;
   if (method !== 'GET' && method !== 'HEAD') return false;
   if (new Set(all).size !== 1) return false;
   const rest = all[0].slice(CONTROLLERS.length);

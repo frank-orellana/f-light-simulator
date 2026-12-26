@@ -10,6 +10,7 @@ import { deviceFrom, deviceName, saveHitches, saveResult } from './e2e/perfStore
 import { openPlaces } from './placesProxy.ts';
 import { contentSecurityPolicy, headersFile, hostedHeaders, readHeadersFile } from './securityHeaders.ts';
 import { gameApiAllows } from './devApi.ts';
+import { devStatePlugin } from './devState.ts';
 import { devFeatureDefines } from './devFeatures.ts';
 
 
@@ -220,7 +221,7 @@ function builtUrls(mode: string): [string | undefined, string | undefined] {
 
 export default defineConfig(({ command, mode }) => ({
   base: './',
-  plugins: [vue(), content(mode), devVersion(), treeSet(), missingFiles(), renderReload(), devPerf(), gameApiOnly(), crashReports(), securityHeaders(mode, ...builtUrls(mode))],
+  plugins: [vue(), content(mode), devVersion(), treeSet(), missingFiles(), renderReload(), devPerf(), devStatePlugin(repoRoot), gameApiOnly(), crashReports(), securityHeaders(mode, ...builtUrls(mode))],
   define: {
     __OWN_TILES__: JSON.stringify([...new Set([...ownTiles(), ...(mode === 'android' ? packedTiles : [])])]),
     __APP_VERSION__: command === 'serve' ? 'globalThis.__appVersion' : JSON.stringify(currentVersion()),
@@ -247,6 +248,8 @@ export default defineConfig(({ command, mode }) => ({
     resolve: { alias: { 'simple-i18n-ts': `${i18nLib}/src/i18n.ts` } },
   }),
   server: {
+    // The console names the line that logged, not the one that keeps it for bug reports.
+    sourcemapIgnoreList: (path) => path.includes('node_modules') || path.endsWith('/platform/bugLog.ts'),
     // The repo root covers packages/core; listing fs.allow replaces Vite's default.
     ...(useLocalI18n && { fs: { allow: [repoRoot, i18nLib] } }),
     // Same-origin API in dev and preview (Vite's preview.proxy defaults to this; also from a phone
