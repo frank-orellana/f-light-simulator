@@ -434,7 +434,7 @@ export function buildField(
     return g;
   })();
   let fallbackGround: Mesh | undefined;
-  const terrain = map.terrain ? terrainMeshes(scene, map.terrain, groundPaint, builds, (mesh, hooks) => ground.add(mesh, hooks)) : [];
+  const blocks = map.terrain ? terrainMeshes(scene, map.terrain, groundPaint, builds) : [], terrain = blocks.map(({ mesh }) => mesh);
   if (map.terrain) meshes.push(...terrain);
   else {
     // Ground: flat inside the field, hills beyond (heightAt), lit by recomputed normals.
@@ -560,7 +560,7 @@ export function buildField(
   }
   finish(meshes, new Set(builtStructures.buildings.map((m) => m.material)));
   const ground = createBatch('terrain', scene, { last: true });
-  for (const mesh of terrain) ground.add(mesh);
+  for (const { mesh, pick } of blocks) ground.add(mesh, { pick });
   function setObjects(objects: FieldMap['objects']) {
     const { added: made } = authored.set(objects);
     finish(made, new Set(made.map((m) => m.material)));

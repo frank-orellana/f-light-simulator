@@ -17,41 +17,43 @@ const LEAST = 2, MOST = 8, A_JOB = 0.2;
  */
 export type Job = () => void | Generator<void, void>;
 
+interface Begun { key: object; steps: Generator<void, void> }
+
 let waiting = 0;
 /** How many jobs wait for a frame: with some, the scenery is not whole yet (dev/bench.ts). */
 export const buildsWaiting = () => waiting;
 
 export function createBuildQueue() {
   const jobs = new Map<object, Job>(), ground = new Map<object, Job>(), last = new Map<object, Job>();
-  /** The one begun and not done yet: no other starts before it ends. */
-  let begun: { key: object; steps: Generator<void, void> } | undefined;
-  const add = (list: Map<object, Job>, key: object, job: Job) => { if (!list.has(key) && begun?.key !== key) list.set(key, job); };
+  /** The one begun and not done yet: no other starts before it ends. Of the last ones too, but that waits for all others. */
+  let begun: Begun | undefined, begunLast: Begun | undefined;
+  const add = (list: Map<object, Job>, key: object, job: Job) => { if (!list.has(key) && begun?.key !== key && begunLast?.key !== key) list.set(key, job); };
   return {
     /** Runs the job in a coming frame; one per key (its tile) waits, or is under way, at a time. */
     add(key: object, job: Job) { add(jobs, key, job); },
     /** The same, before all of those: ground, which the rest stands on. */
     addGround(key: object, job: Job) { add(ground, key, job); },
-    /** After all of those: what only makes the scene lighter to draw. */
+    /** After all of those, and halted while there are any: what only makes the scene lighter to draw. */
     addLast(key: object, job: Job) { add(last, key, job); },
     /** Each frame. */
     run() {
-      if (!jobs.size && !ground.size && !last.size && !begun) return;
+      if (!jobs.size && !ground.size && !last.size && !begun && !begunLast) return;
       const until = performance.now() + Math.min(MOST, LEAST + A_JOB * (jobs.size + ground.size));
       do {
-        if (begun) {
-          const { steps } = begun;
+        const now: Begun | undefined = begun ?? (jobs.size || ground.size ? undefined : begunLast);
+        if (now) {
           let done: boolean | undefined = true; // also when it throws: not tried for ever
-          try { ({ done } = steps.next()); } finally { if (done) begun = undefined; }
+          try { ({ done } = now.steps.next()); } finally { if (done) { if (now === begun) begun = undefined; else begunLast = undefined; } }
         } else {
           const list = ground.size ? ground : jobs.size ? jobs : last, [next] = list;
           if (!next) break;
           const [key, job] = next;
           list.delete(key);
           const steps = job();
-          if (steps) begun = { key, steps };
+          if (steps) { if (list === last) begunLast = { key, steps }; else begun = { key, steps }; }
         }
       } while (performance.now() < until);
-      waiting = jobs.size + ground.size + last.size + (begun ? 1 : 0);
+      waiting = jobs.size + ground.size + last.size + (begun ? 1 : 0) + (begunLast ? 1 : 0);
     },
   };
 }

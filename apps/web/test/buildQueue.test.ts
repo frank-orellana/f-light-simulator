@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { TerrainChunk } from '@f-light/core/terrain';
-import { createBuildQueue, Footing } from '../src/render/buildQueue.ts';
+import { buildsWaiting, createBuildQueue, Footing } from '../src/render/buildQueue.ts';
 
 const chunk = (): TerrainChunk => ({ size: 2, heights: new Float32Array(4) });
 
@@ -42,4 +42,12 @@ test('a job that fails is not tried for ever, nor does it hold up the others', (
   assert.throws(() => { for (let i = 0; i < 3; i++) queue.run(); }, /broken/);
   queue.run();
   assert.deepEqual(seen, ['next']);
+});
+
+test('what comes last halts while anything else is to be built, and goes on where it was', () => {
+  const queue = createBuildQueue(), seen: string[] = [];
+  queue.addLast({}, function* () { for (let i = 0; i < 3; i++) { seen.push(`last ${i}`); if (!i) queue.addGround({}, function* () { seen.push('ground'); yield; seen.push('ground, done'); }); yield; } });
+  for (let i = 0; i < 100; i++) queue.run();
+  assert.deepEqual(seen, ['last 0', 'ground', 'ground, done', 'last 1', 'last 2']);
+  assert.equal(buildsWaiting(), 0);
 });

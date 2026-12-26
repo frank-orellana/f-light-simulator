@@ -657,8 +657,11 @@ only where a new one came, and not those that finer ones cover. The same picture
   by less than 0.8 pixels is drawn (`render/farGround.ts`). Ground 137 k -> 77 k; **51 -> 59-60 fps**, downtown 60. On a screen of more pixels the exact one is
   drawn farther out, so a PC gains less.
 - Nothing in them is off by more than half its height over the lowest ground, or flat shores would sink into the sea, which is painted by height.
-- The versions take three times as long to work out as the exact ground (0.7 s on the PC). So they are built after everything else, 0.3 ms a step
-  (`buildQueue.ts` `addLast`): loading is as before.
+- The versions take longer to work out than the exact ground. So a block or tile gets its own only once a camera is far enough away to use them, after
+  everything else and halted while anything else is to be built (`pickFar`, `buildQueue.ts` `addLast`). First the tiles got theirs with the exact ground, and
+  a version already begun held up new tiles: that doubled the time to build the ground. From Fly to all scenery there, Medium, without versions / then / now:
+  kPad 5.8 / 7.4 / 5.6 s at Marshfield, 11 / 16-26 / 11 at San Francisco; Blackview 32 / 37 / 29 and 48 / 60 / 48. The menu, the longest freezes and the
+  first 10 s are alike. While the versions are built (kPad 4 s at Marshfield, 9-14 at San Francisco) the kPad draws 53-56 fps there where it drew 58-60.
 - **Two traps when measuring on a device.** Waiting for the GPU after each frame (`readPixels`) adds up what otherwise overlaps: 37 ms a frame where the
   game ran at 51 fps. And a loop of one's own draws beside the game's, so everything twice: count the frames of the game's own loop, one thing left out at a time.
 

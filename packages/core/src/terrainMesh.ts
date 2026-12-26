@@ -16,8 +16,8 @@ export interface FarVersion { error: number; start: number; count: number }
 
 /** Chunks a side in one mesh. */
 const BLOCK = 4;
-/** How far off the coarser versions may be, m. */
-const FAR = [4, 2, 1];
+/** How far off the coarser versions may be, m, the coarsest first. */
+export const FAR_BY = [4, 2, 1];
 /** How far skirts hang below the edge, m: more than neighbouring chunks can disagree (a coarser version's, by its error more on both sides). */
 const SKIRT = 6;
 /**
@@ -190,7 +190,7 @@ export function* terrainSteps(terrain: Terrain): Generator<undefined, TerrainBlo
  */
 export function* farBlock(terrain: Terrain, i: number): Generator<void, TerrainBlock & { versions: FarVersion[] }> {
   const reach = terrainReach(terrain), exact = exactly(terrain), versions: FarVersion[] = [], { builder, chunks } = begin(terrain, i);
-  for (const error of FAR) {
+  for (const error of FAR_BY) {
     const start = builder.indices.length;
     for (const [ci, cj] of chunks) {
       builder.chunk(ci, cj, -reach + ci * terrain.chunk, -reach + cj * terrain.chunk, error, exact);

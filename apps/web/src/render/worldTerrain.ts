@@ -13,7 +13,6 @@ import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture';
 import type { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
-import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { Scene } from '@babylonjs/core/scene';
 import { applyPoiFlatten, type FieldMap } from '@f-light/core/map';
 import { FLAT, rtinFor, type GridMesh } from '@f-light/core/rtin';
@@ -35,7 +34,7 @@ import { placeFetch } from '../platform/placeFiles';
 import { isTile } from './isTile';
 import { fetchOwnTile, fetchRemoteTile } from './worldFiles';
 import { createBatch, type Hooks } from './batch';
-import { pickFar } from './farGround';
+import { fillGround, pickFar } from './farGround';
 import type { BuildQueue } from './buildQueue';
 
 /** Seconds between choosing tiles: the camera moves little in between. */
@@ -165,7 +164,7 @@ function heightsFor(map: FieldMap, tile: TileKey, { size, heights }: TerrainChun
 }
 
 /** A tile's ground as a mesh placed at its centre; triangles inside skip (the map's own terrain) left out. */
-function* tileMesh(scene: Scene, material: StandardMaterial, map: FieldMap, tile: TileKey, chunk: TerrainChunk, skip: number) {
+function* tileMesh(scene: Scene, material: StandardMaterial, map: FieldMap, tile: TileKey, chunk: TerrainChunk, skip: number, builds: BuildQueue) {
   const r = tileRect(map.origin!, tile), base = map.origin!.elevation;
   const cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2;
   const { size, heights } = chunk, max = size - 1;
@@ -176,19 +175,15 @@ function* tileMesh(scene: Scene, material: StandardMaterial, map: FieldMap, tile
   yield;
   const fine = rtin.mesh(errors, FLAT + 0.01);
   yield;
-  // As exact as ever beside the map's own terrain: larger triangles reach farther in under it, and showed through.
-  const edge = skip + EDGE_BLEND, beside = skip > 0 && r.x0 <= edge && r.x1 >= -edge && r.z0 <= edge && r.z1 >= -edge;
-  const exact = beside ? Float32Array.from(meshHeights, (_, i) => (
-    Math.abs(r.x0 + (i % size) * dx) <= edge && Math.abs(r.z0 + Math.floor(i / size) * dz) <= edge ? 1 / (FLAT + 0.01) : 0)) : undefined;
   const yAt = (col: number, row: number) => {
     const c = Math.min(max, Math.max(0, col)), rw = Math.min(max, Math.max(0, row));
     return meshHeights[rw * size + c] - base;
   };
-  const positions: number[] = [], normals: number[] = [], uvs: number[] = [], colors: number[] = [], indices: number[] = [];
+  let positions: number[] = [], normals: number[] = [], uvs: number[] = [], colors: number[] = [], indices: number[] = [];
   // Skirts hang below the tile's edges, deeper on coarser tiles, whose neighbours disagree more.
   const skirt = Math.max(6, dx / 4);
   /** The corners made, by grid point; those of the skirts' lower edge after all of the ground's. */
-  const made = new Int32Array(2 * size * size).fill(-1);
+  let made = new Int32Array(2 * size * size).fill(-1);
   const corner = (col: number, row: number, low: boolean) => {
     const at = row * size + col, key = low ? size * size + at : at;
     if (made[key] >= 0) return made[key];
@@ -225,48 +220,44 @@ function* tileMesh(scene: Scene, material: StandardMaterial, map: FieldMap, tile
       if (t % 3000 === 0) yield;
     }
   };
-  // The coarsest first: its corners then lie together at the start.
-  const versions: FarVersion[] = [];
-  for (const times of FAR_TIMES) {
-    const start = indices.length, error = far * times;
-    const errors = rtin.errors(meshHeights, error, exact?.map((w) => Math.max(1, w * error)));
-    yield;
-    yield* addTriangles(rtin.mesh(errors, error));
-    yield;
-    versions.push({ error, start, count: indices.length - start });
-  }
-  let farCount = indices.length;
+  const bores = map.world?.bores.filter((b) => b.x > r.x0 - NEAR_BORE && b.x < r.x1 + NEAR_BORE && b.z > r.z0 - NEAR_BORE && b.z < r.z1 + NEAR_BORE) ?? [];
+  /** The triangles added since `start`, with the tunnels' ways cut out of them. */
+  const cut = (start: number) => {
+    if (!bores.length) return;
+    const own = indices.splice(start);
+    for (const k of cutGround(bores, cx, cz, [{ data: positions, size: 3 }, { data: normals, size: 3 }, { data: uvs, size: 2 }, { data: colors, size: 4 }], own) ?? own) indices.push(k);
+  };
   yield* addTriangles(fine);
   yield;
-  const bores = map.world?.bores.filter((b) => b.x > r.x0 - NEAR_BORE && b.x < r.x1 + NEAR_BORE && b.z > r.z0 - NEAR_BORE && b.z < r.z1 + NEAR_BORE) ?? [];
-  if (bores.length) {
-    const kinds = [{ data: positions, size: 3 }, { data: normals, size: 3 }, { data: uvs, size: 2 }, { data: colors, size: 4 }];
-    const parts = [...versions, { start: farCount, count: indices.length - farCount }].map((v) => {
-      const own = indices.slice(v.start, v.start + v.count);
-      return cutGround(bores, cx, cz, kinds, own) ?? own;
-    });
-    indices.length = 0;
-    parts.forEach((own, i) => {
-      if (versions[i]) { versions[i].start = indices.length; versions[i].count = own.length; } else farCount = indices.length;
-      for (const k of own) indices.push(k);
-    });
-  }
+  cut(0);
   const mesh = new Mesh(`world ${tileName(tile)}`, scene);
-  const data = new VertexData();
-  data.positions = positions;
-  data.normals = normals;
-  data.uvs = uvs;
-  data.colors = colors;
-  data.indices = indices;
-  data.applyToMesh(mesh);
+  fillGround(mesh, { positions, normals, uvs, colors, indices });
   mesh.position.set(cx, 0, cz);
   mesh.material = material;
   mesh.isPickable = false;
   mesh.freezeWorldMatrix();
-  const [sub] = mesh.subMeshes, pick = pickFar(mesh, versions);
-  sub.indexStart = farCount;
-  sub.indexCount = indices.length - farCount;
-  return { mesh, pick, hasGeometry: indices.length > 0, chunk: meshHeights === heights ? chunk : { size, heights: meshHeights } };
+  const hasGeometry = indices.length > 0;
+  const pick = pickFar(mesh, far, builds, function* () {
+    // As exact as ever beside the map's own terrain: larger triangles reach farther in under it, and showed through.
+    const edge = skip + EDGE_BLEND, beside = skip > 0 && r.x0 <= edge && r.x1 >= -edge && r.z0 <= edge && r.z1 >= -edge;
+    const exact = beside ? Float32Array.from(meshHeights, (_, i) => (
+      Math.abs(r.x0 + (i % size) * dx) <= edge && Math.abs(r.z0 + Math.floor(i / size) * dz) <= edge ? 1 / (FLAT + 0.01) : 0)) : undefined;
+    positions = []; normals = []; uvs = []; colors = []; indices = [];
+    made = new Int32Array(2 * size * size).fill(-1);
+    const versions: FarVersion[] = [];
+    for (const times of FAR_TIMES) {
+      const start = indices.length, error = far * times;
+      const errors = rtin.errors(meshHeights, error, exact?.map((w) => Math.max(1, w * error)));
+      yield;
+      yield* addTriangles(rtin.mesh(errors, error));
+      yield;
+      cut(start);
+      versions.push({ error, start, count: indices.length - start });
+    }
+    return { positions, normals, uvs, colors, indices, versions };
+  });
+  positions = []; normals = []; uvs = []; colors = []; indices = []; made = new Int32Array(0); // the mesh has them now
+  return { mesh, pick, hasGeometry, chunk: meshHeights === heights ? chunk : { size, heights: meshHeights } };
 }
 
 /** A square of ground with the photos over it painted on it; next: where it goes once those are there; fresh: photos that came since. */
@@ -569,7 +560,7 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
     const best = coarseFor(entry), forMap = map;
     if (!best || !forMap) return;
     const rawChunk = sampleSubChunk(best.tile, best.chunk, entry.tile, 6);
-    const built = yield* tileMesh(scene, material, forMap, entry.tile, rawChunk, skip);
+    const built = yield* tileMesh(scene, material, forMap, entry.tile, rawChunk, skip, builds);
     if (map !== forMap || loaded.get(tileName(entry.tile)) !== entry) { built.mesh.dispose(); return; } // moved on meanwhile
     const wasVisible = entry.mesh?.isEnabled(false) ?? false;
     if (entry.mesh) {
@@ -623,7 +614,7 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
         const isGone = () => map !== forMap || loaded.get(name) !== entry; // moved on meanwhile
         builds.addGround(entry, function* () {
           if (isGone()) return;
-          const built = yield* tileMesh(scene, material, forMap, tile, rawChunk, skip);
+          const built = yield* tileMesh(scene, material, forMap, tile, rawChunk, skip, builds);
           if (isGone()) { built.mesh.dispose(); return; }
           entry.chunk = built.chunk;
           entry.mesh = built.mesh;
