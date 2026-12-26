@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Debug builds only: the dev app asks this computer's servers, which have no certificate. -->
+<!-- Debug builds only: the dev app asks this computer's servers, which have no certificate and, from Android 17, need a permission. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
     <application android:usesCleartextTraffic="${plainHttp}" />
 </manifest>

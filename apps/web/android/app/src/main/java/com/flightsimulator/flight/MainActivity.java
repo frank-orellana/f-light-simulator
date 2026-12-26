@@ -1,5 +1,8 @@
 package com.flightsimulator.flight;
 
+import android.Manifest;
+import android.content.pm.PackageManager;
+import android.os.Build;
 import android.os.Bundle;
 import android.view.Display;
 import android.view.Gravity;
@@ -9,6 +12,7 @@ import android.webkit.WebView;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import androidx.activity.EdgeToEdge;
+import androidx.activity.result.contract.ActivityResultContracts;
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.WebViewListener;
 
@@ -20,7 +24,21 @@ public class MainActivity extends BridgeActivity {
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this); // under the system bars: the page keeps clear of them (env(safe-area-inset-*))
         askForFastestScreen();
+        askForLocalNetwork();
         if (bridge != null) coverUntilPageShows();
+    }
+
+    /**
+     * The dev app's maps and API are on a computer of the home network, which Android 17 closes to apps that are not
+     * allowed it: what is asked of it then never answers. The other apps need nothing there, and do not ask.
+     */
+    private void askForLocalNetwork() {
+        String permission = Manifest.permission.ACCESS_LOCAL_NETWORK;
+        if (Build.VERSION.SDK_INT < 37 || !getPackageName().endsWith(".dev")
+            || checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED) return;
+        registerForActivityResult(new ActivityResultContracts.RequestPermission(), (allowed) -> {
+            if (allowed && bridge != null) bridge.reload(); // what the page asked for before got no answer
+        }).launch(permission);
     }
 
     /** 120 Hz where the screen has it (Frank, 2026-12-26): left alone, a phone may keep a game's page at 60. */
