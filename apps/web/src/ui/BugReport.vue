@@ -3,11 +3,35 @@
 // happened, a picture of the screen to draw on, send (platform/bugReport.ts). An app of its own (main.ts), so it still
 // works when the game's has failed.
 import { nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue';
-import { bugAlert, bugKeys, bugKind, bugOpen, bugPicture, bugSeen, openBugReport, sendBugReport, type BugResult } from '../platform/bugReport';
-import { BUG_LIMITS } from '@f-light/core/bugReport';
+import { bugAlert, bugKeys, bugKind, bugOpen, bugPicture, bugSeen, addable, openBugReport, sendBugReport, type Added, type BugResult } from '../platform/bugReport';
+import { BUG_ADDED, BUG_LIMITS } from '@f-light/core/bugReport';
 import { t } from '../i18n';
 
-const text = ref('');
+// What was typed stays until it is sent, over a reload too; the files added, while the page is open.
+const DRAFT = 'f-light:bug-draft';
+const readDraft = () => { try { return localStorage.getItem(DRAFT) ?? ''; } catch { return ''; } };
+const text = ref(readDraft());
+watch(text, (draft) => { try { localStorage.setItem(DRAFT, draft); } catch { /* not allowed: only here */ } });
+const added = ref<Added[]>([]), refused = ref('');
+async function add(files: Iterable<File>) {
+  refused.value = '';
+  for (const file of files) {
+    const it = await addable(file), size = added.value.reduce((sum, { blob }) => sum + blob.size, it?.blob.size ?? 0);
+    if (it && added.value.length < BUG_ADDED.length && size <= BUG_LIMITS.added) added.value.push(it);
+    else refused.value = file.name;
+  }
+}
+function pick(e: Event) {
+  const input = e.target as HTMLInputElement, files = [...input.files ?? []];
+  input.value = ''; // the same file again, after it was taken out
+  add(files).catch(() => { refused.value = files[0].name; });
+}
+function paste(e: ClipboardEvent) {
+  const files = [...e.clipboardData?.files ?? []];
+  if (!files.length) return;
+  e.preventDefault();
+  add(files).catch(() => { refused.value = files[0].name; });
+}
 const withPicture = ref(true);
 const sending = ref(false);
 const result = ref<BugResult>();
@@ -33,8 +57,11 @@ const point = (e: PointerEvent): [number, number] => {
   const { width, height } = sheet.value!, box = sheet.value!.getBoundingClientRect();
   return [(e.clientX - box.left) * width / box.width, (e.clientY - box.top) * height / box.height];
 };
+/** A finger draws only once asked to: else it scrolls. A mouse always draws. */
+const pen = ref(false);
 let drawing = false;
 function startLine(e: PointerEvent) {
+  if (e.pointerType !== 'mouse' && !pen.value) return;
   drawing = true;
   sheet.value!.setPointerCapture(e.pointerId);
   const at = point(e);
@@ -59,6 +86,8 @@ watch(bugOpen, async (open) => {
   result.value = undefined;
   copied.value = false;
   lines.value = [];
+  pen.value = false;
+  refused.value = '';
   withPicture.value = true;
   await nextTick();
   words.value?.focus();
@@ -69,15 +98,20 @@ const close = () => { bugOpen.value = false; };
 function submit() {
   if (sending.value || result.value) return;
   sending.value = true;
-  const said = text.value, mine = opened;
+  const said = text.value, files = added.value, mine = opened;
   let waiting = true;
   const tell = (now: BugResult) => {
     if (waiting) sending.value = waiting = false;
-    if (now.how === 'failed') text.value ||= said;
-    else if (text.value === said) text.value = '';
+    if (now.how === 'failed') {
+      text.value ||= said;
+      if (!added.value.length) added.value = files;
+    } else {
+      if (text.value === said) text.value = '';
+      if (added.value === files) added.value = [];
+    }
     if (mine === opened) result.value = now; // not over a report begun since
   };
-  sendBugReport(said, withPicture.value && bugPicture.value ? sheet.value ?? undefined : undefined, tell).catch(() => { tell({ id: '', how: 'failed' }); });
+  sendBugReport(said, withPicture.value && bugPicture.value ? sheet.value ?? undefined : undefined, files, tell).catch(() => { tell({ id: '', how: 'failed' }); });
 }
 async function copyId() {
   try {
@@ -106,7 +140,7 @@ const resultText = { sending: () => t.bug.onItsWay, sent: () => t.bug.sent, kept
     </aside>
 
     <div v-if="bugOpen" class="veil">
-      <form class="dlg" role="dialog" aria-modal="true" aria-labelledby="bug-title" @submit.prevent="submit">
+      <form class="dlg" role="dialog" aria-modal="true" aria-labelledby="bug-title" @submit.prevent="submit" @paste="paste">
         <h2 id="bug-title">{{ t.bug.report }}</h2>
         <template v-if="result">
           <p class="result" role="status">{{ resultText[result.how]() }}</p>
@@ -124,19 +158,29 @@ const resultText = { sending: () => t.bug.onItsWay, sent: () => t.bug.sent, kept
             <div class="say">
               <label for="bug-text">{{ t.bug.what[bugKind] }}</label>
               <textarea id="bug-text" ref="words" v-model="text" :maxlength="BUG_LIMITS.description" :placeholder="t.bug.hint" />
+              <ul v-if="added.length" class="added">
+                <li v-for="(file, i) in added" :key="i"><span>{{ file.name }}</span><button type="button" :aria-label="t.bug.takeOut(file.name)" @click="added.splice(i, 1)">✕</button></li>
+              </ul>
+              <label v-if="added.length < BUG_ADDED.length" class="add">
+                <input type="file" multiple accept="image/*,.json,.txt,.log,application/json,text/plain" @change="pick"> {{ t.bug.add }}
+              </label>
+              <p v-if="refused" class="refused" role="alert">{{ t.bug.refused(refused) }}</p>
             </div>
             <div class="picture">
               <p v-if="bugPicture === undefined">{{ t.bug.taking }}</p>
               <p v-else-if="bugPicture === null">{{ t.bug.noPicture }}</p>
               <template v-else>
                 <canvas
-                  ref="sheet" :class="{ out: !withPicture }" :width="bugPicture.width" :height="bugPicture.height" :aria-label="t.bug.drawOn"
+                  ref="sheet" :class="{ out: !withPicture, pen }" :width="bugPicture.width" :height="bugPicture.height" :aria-label="t.bug.drawOn"
                   @pointerdown="startLine" @pointermove="goOn" @pointerup="drawing = false" @pointercancel="drawing = false"
                 />
                 <div class="under">
                   <label><input v-model="withPicture" type="checkbox"> {{ t.bug.withPicture }}</label>
-                  <button v-if="lines.length" type="button" @click="undo">{{ t.bug.undo }}</button>
-                  <span v-else-if="withPicture">{{ t.bug.drawOn }}</span>
+                  <template v-if="withPicture">
+                    <button v-if="lines.length" type="button" @click="undo">{{ t.bug.undo }}</button>
+                    <span v-else class="mouse">{{ t.bug.drawOn }}</span>
+                    <button type="button" class="draw" :aria-pressed="pen" @click="pen = !pen">{{ pen ? t.bug.drawn : t.bug.draw }}</button>
+                  </template>
                 </div>
               </template>
             </div>
@@ -176,22 +220,35 @@ button:focus-visible, textarea:focus-visible { outline: 3px solid #6fd0ff; outli
 .veil { position: fixed; inset: 0; z-index: 120; display: grid; place-items: center; padding: 12px; background: #000a; overflow: auto; }
 .dlg {
   box-sizing: border-box; width: min(760px, 100%); max-height: 100%; overflow: auto; display: flex; flex-direction: column; gap: 12px;
-  padding: 18px; border-radius: 12px; background: #0f1822; border: 1px solid #2c3d4e;
+  --pad: 18px; padding: var(--pad); border-radius: 12px; background: #0f1822; border: 1px solid #2c3d4e;
 }
 h2, p { margin: 0; }
 h2 { font-size: 19px; }
 .parts { display: grid; grid-template-columns: 1fr 1.3fr; gap: 14px; }
+.parts > * { min-width: 0; } /* a long file name is cut, not the dialog made wider */
 .say { display: flex; flex-direction: column; gap: 6px; }
 textarea {
   flex: 1; min-height: 130px; box-sizing: border-box; width: 100%; padding: 10px; resize: vertical; font: inherit; color: inherit; background: #0a1017; border: 1px solid #2c3d4e; border-radius: 8px;
 }
-canvas { display: block; width: 100%; height: auto; max-height: 46vh; object-fit: contain; border-radius: 6px; cursor: crosshair; touch-action: none; }
+canvas { display: block; width: auto; height: auto; max-width: 100%; max-height: 46vh; margin: auto; border-radius: 6px; cursor: crosshair; touch-action: pan-y; } /* the game's own canvas takes every touch (App.vue) */
+canvas.pen { touch-action: none; outline: 2px solid #ff5a4f; }
+.draw { display: none; }
+@media (any-pointer: coarse) { .draw { display: block; } .mouse { display: none; } }
 canvas.out { opacity: 0.2; }
+.add { align-self: flex-start; display: flex; align-items: center; min-height: 40px; box-sizing: border-box; padding: 0 14px; border: 1px dashed #4a6076; border-radius: 8px; cursor: pointer; }
+.add input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.add:focus-within { outline: 3px solid #6fd0ff; outline-offset: 2px; }
+.added { margin: 0; padding: 0; list-style: none; }
+.added li { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.added span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.added button { border-color: transparent; background: none; }
+.refused { color: #ffb3a8; font-size: 13px; }
 .under { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 40px; font-size: 13px; }
 .under span, .note { color: #a9b8c6; font-size: 13px; }
 .under label { display: flex; align-items: center; gap: 6px; }
-.under button { min-height: 32px; padding: 0 10px; }
-.acts { display: flex; justify-content: flex-end; gap: 10px; }
+.under button { min-height: 36px; padding: 0 10px; white-space: nowrap; }
+/* Always in sight, however far the dialog scrolls. */
+.acts { position: sticky; bottom: calc(-1 * var(--pad)); margin: 0 calc(-1 * var(--pad)) calc(-1 * var(--pad)); padding: 10px var(--pad) var(--pad); background: inherit; display: flex; justify-content: flex-end; gap: 10px; }
 .main { background: #1c6ea4; border-color: #3d9bd8; font-weight: 600; }
 .main:disabled { opacity: 0.6; cursor: default; }
 .number { display: flex; align-items: center; gap: 12px; }
@@ -206,7 +263,7 @@ canvas.out { opacity: 0.2; }
   .tab { top: max(50px, calc(42px + env(safe-area-inset-top))); transform: none; min-height: 27px; height: 27px; }
   .tab::before { inset: 0 -12px 0 0; }
   .alert { top: 50px; transform: none; }
-  .dlg { padding: 10px 14px; gap: 8px; }
+  .dlg { --pad: 12px; gap: 8px; }
   textarea { min-height: 70px; }
   canvas { max-height: 42vh; }
 }

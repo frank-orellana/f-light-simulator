@@ -571,6 +571,15 @@ export async function bugReport(page: Page, note: Note) {
   await page.keyboard.press('F9');
   await page.locator('.dlg canvas').waitFor({ timeout: SLOW }).catch(() => note('bug report: no picture of the screen'));
   await page.keyboard.type('rmv The wing');
+  await page.locator('.dlg input[type=file]').setInputFiles([
+    { name: 'my flight.json', mimeType: '', buffer: Buffer.from('{"mine":1}') }, { name: 'program.exe', mimeType: 'application/x-msdownload', buffer: Buffer.from('no') },
+  ]);
+  await page.locator('.dlg .refused').filter({ hasText: 'program.exe' }).waitFor({ timeout: SLOW }).catch(() => note('bug report: a file it cannot take is not named'));
+  // Closed to look at something: what was written and added is still there.
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('F9');
+  await page.locator('.dlg canvas').waitFor({ timeout: SLOW });
+  if (await page.locator('#bug-text').inputValue() !== 'rmv The wing' || await page.locator('.dlg .added li').count() !== 1) note('bug report: closing it loses the draft');
   const refused = page.waitForResponse((r) => r.url().endsWith('/v1/bugs'), { timeout: SLOW }).catch(() => note('bug report: not sent at once'));
   await page.keyboard.press('Control+Enter');
   await page.locator('.dlg .number').waitFor({ timeout: SLOW }).catch(() => note('bug report: not said to be kept'));
@@ -600,7 +609,7 @@ export async function bugReport(page: Page, note: Note) {
   await next;
   if (!sent[2]?.includes('Gone meanwhile')) note('bug report: one on its way as the page went is lost');
   for (const [what, body] of [['at once', sent[0]], ['once online', sent[1]]] as const) {
-    for (const part of ['rmv The wing', number, 'name="screenshot"', 'name="log"', 'name="flight"', '"map":"marshfield"']) if (!body?.includes(part)) note(`bug report, ${what}: no ${part}`);
+    for (const part of ['rmv The wing', number, 'name="screenshot"', 'name="log"', 'name="flight"', '"map":"marshfield"', '{"mine":1}', '"added1":"my flight.json"']) if (!body?.includes(part)) note(`bug report, ${what}: no ${part}`);
   }
   await page.unroute('**/v1/bugs');
 }

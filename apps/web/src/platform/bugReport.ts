@@ -3,7 +3,7 @@
 // its own beside the game's (main.ts), so they are there when the game's fails. App.vue says how the game is doing (bugSources).
 import { ref, shallowRef } from 'vue';
 import {
-  BUG_FILE_NAMES, BUG_FILES, BUG_LIMITS, BUG_REPORT_VERSION, bugId, type BugFile, type BugKind, type BugReport,
+  BUG_ADDED, BUG_FILE_NAMES, BUG_FILES, BUG_LIMITS, BUG_REPORT_VERSION, bugFileType, bugId, type BugFile, type BugKind, type BugReport,
 } from '@f-light/core/bugReport';
 import { joinPieces, type FlightPiece, type FlightRecording } from '@f-light/core/flightRecording';
 import { logLine, pageLog } from './bugLog';
@@ -109,8 +109,31 @@ async function pictureFile(picture: HTMLCanvasElement): Promise<Blob | undefined
   return undefined;
 }
 
-async function gather(description: string, picture: HTMLCanvasElement | undefined): Promise<Unsent> {
+/** A file the player adds: its own name, and what is sent. */
+export interface Added { name: string; blob: Blob }
+/** The file as a report takes it, a large picture made smaller; undefined: of a kind it does not take, or too large. */
+export async function addable(file: File): Promise<Added | undefined> {
+  const { name } = file;
+  if (file.type.startsWith('image/')) {
+    if (file.size <= PICTURE_BYTES && bugFileType('added1', file.type)) return { name, blob: file };
+    const image = await createImageBitmap(file).catch(() => undefined);
+    if (!image) return undefined;
+    const canvas = document.createElement('canvas'), scale = Math.min(1, 2560 / Math.max(image.width, image.height));
+    canvas.width = image.width * scale;
+    canvas.height = image.height * scale;
+    canvas.getContext('2d')?.drawImage(image, 0, 0, canvas.width, canvas.height);
+    image.close();
+    const blob = await pictureFile(canvas);
+    return blob && { name, blob };
+  }
+  // A phone may not say what a file is: its name does.
+  const type = /\.json$/i.test(name) ? 'application/json' : /\.(txt|log|md|csv)$/i.test(name) || file.type.startsWith('text/') ? 'text/plain' : undefined;
+  return type && file.size <= BUG_FILES.added1.bytes ? { name, blob: new Blob([file], { type }) } : undefined;
+}
+
+async function gather(description: string, picture: HTMLCanvasElement | undefined, added: readonly Added[]): Promise<Unsent> {
   const files: Unsent['files'] = {};
+  added.slice(0, BUG_ADDED.length).forEach(({ blob }, i) => { files[BUG_ADDED[i]] = blob; });
   const [dev, before, screenshot] = await Promise.all([devState(), pageBefore().catch(() => undefined), picture && pictureFile(picture)]);
   files.screenshot = screenshot;
   files.log = asText(pageLog.text());
@@ -126,12 +149,13 @@ async function gather(description: string, picture: HTMLCanvasElement | undefine
     game: told(sources?.info), device: safely(device), failedFiles: safely(failedFiles),
     ...(dev && { repo: { ...dev, changes: undefined } }),
     ...(before && { pageBefore: { ...before.info, opened: new Date(before.opened).toISOString(), lastSeen: new Date(before.at).toISOString(), died: before.id === crashedPage() } }),
+    ...(added.length && { added: Object.fromEntries(added.map(({ name }, i) => [BUG_ADDED[i], name.slice(0, 200)])) }),
     settings: told(sources?.settings),
   };
   if (JSON.stringify(info).length > BUG_LIMITS.info) info.settings = 'left out: too large';
   // The log's characters may take more bytes than counted, and all together may be too many: the least needed goes first.
   for (const name of BUG_FILE_NAMES) if ((files[name]?.size ?? 0) > BUG_FILES[name].bytes) delete files[name];
-  for (const name of ['previousFlight', 'changes', 'previous'] as const) {
+  for (const name of ['previousFlight', 'changes', 'previous', 'flight'] as const) {
     if (Object.values(files).reduce((sum, blob) => sum + (blob?.size ?? 0), 0) > BUG_LIMITS.bytes - 200_000) delete files[name];
   }
   const id = bugId(new Date(), crypto.getRandomValues(new Uint8Array(5)));
@@ -167,8 +191,8 @@ const UNSENT_MOST = 10;
  * loses nothing. The server takes one that comes twice for the same. `tell` hears 'sending' as soon as it is kept, so that
  * nobody waits for the network (a server that does not answer takes 20 s to give up on), and then how it went.
  */
-export async function sendBugReport(description: string, picture: HTMLCanvasElement | undefined, tell: (result: BugResult) => void) {
-  const made = await gather(description, picture), { id } = made;
+export async function sendBugReport(description: string, picture: HTMLCanvasElement | undefined, added: readonly Added[], tell: (result: BugResult) => void) {
+  const made = await gather(description, picture, added), { id } = made;
   const kept = await put('outbox', made).then(() => true, (err: unknown) => {
     logLine('warn', `bug report ${id}: not kept`, err); // storage blocked or full
     return false;

@@ -12,8 +12,9 @@ export type BugStatus = typeof BUG_STATUSES[number];
 /**
  * What may come with a report, the types each may have, and its largest size. log: this page's last lines; previous: those of
  * the page before it; flight and previousFlight: the last minutes flown, as the game opens them (flightRecording.ts);
- * changes: on a dev server, the code not committed.
+ * changes: on a dev server, the code not committed; added1 to added4: what the player added, whose own names are in info.added.
  */
+const ADDED = { types: { 'image/webp': 'webp', 'image/jpeg': 'jpg', 'image/png': 'png', 'application/json': 'json', 'text/plain': 'txt' }, bytes: 3_000_000 } as const;
 export const BUG_FILES = {
   screenshot: { types: { 'image/webp': 'webp', 'image/jpeg': 'jpg', 'image/png': 'png' }, bytes: 6_000_000 },
   log: { types: { 'text/plain': 'txt' }, bytes: 500_000 },
@@ -21,11 +22,14 @@ export const BUG_FILES = {
   flight: { types: { 'application/json': 'json' }, bytes: 2_000_000 },
   previousFlight: { types: { 'application/json': 'json' }, bytes: 2_000_000 },
   changes: { types: { 'text/plain': 'txt' }, bytes: 1_000_000 },
+  added1: ADDED, added2: ADDED, added3: ADDED, added4: ADDED,
 } as const satisfies Record<string, { types: Record<string, string>; bytes: number }>;
 export type BugFile = keyof typeof BUG_FILES;
 export const BUG_FILE_NAMES = Object.keys(BUG_FILES) as BugFile[];
+/** For what the player adds, in order. */
+export const BUG_ADDED = ['added1', 'added2', 'added3', 'added4'] as const satisfies BugFile[];
 /** The whole request: under what all files at their largest would add up to, as the server holds it in memory. */
-export const BUG_LIMITS = { bytes: 10_000_000, description: 4000, text: 200, info: 100_000 };
+export const BUG_LIMITS = { bytes: 10_000_000, description: 4000, text: 200, info: 100_000, added: 6_000_000 };
 
 export interface BugReport {
   v: typeof BUG_REPORT_VERSION;

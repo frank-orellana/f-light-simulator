@@ -48,8 +48,8 @@ Object.assign(env, {
   F_LIGHT_ANDROID_STORE: { dev: `${LOCAL}/places-dev`, test: TEST_STORE, '': PUBLIC_STORE }[channel],
   F_LIGHT_ANDROID_API: { dev: `${LOCAL}/api`, test: TEST_API, '': '' }[channel],
   F_LIGHT_ANDROID_UPDATES: channel === 'dev' ? `http://${new URL(LOCAL).hostname}:${UPDATES_PORT}` : '',
-  // What the Test store has is all shown, released to players or not.
-  F_LIGHT_DEV_FEATURES: { dev: Object.keys(DEV_FEATURES).join(), test: 'drafts', '': '' }[channel],
+  // What the Test store has is all shown, released to players or not; and flights are recorded, for bug reports.
+  F_LIGHT_DEV_FEATURES: { dev: Object.keys(DEV_FEATURES).join(), test: 'drafts,flight-log', '': '' }[channel],
 });
 const run = (command: string) => execFileSync(command, { cwd: root, env, stdio: 'inherit', shell: true });
 

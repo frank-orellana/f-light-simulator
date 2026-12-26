@@ -23,6 +23,7 @@ test('a report keeps the known fields, and says which one is wrong', () => {
   ] as const) assert.deepEqual(validateBugReport({ ...report, ...change }), { ok: false, error });
   assert.equal(bugFileType('log', 'text/plain;charset=utf-8'), 'text/plain');
   assert.equal(bugFileType('screenshot', 'image/svg+xml'), undefined);
+  assert.deepEqual([bugFileType('added4', 'application/json'), bugFileType('added1', 'text/html')], ['application/json', undefined]);
 });
 
 test('the log keeps the last lines, and counts one that repeats', () => {

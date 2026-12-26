@@ -56,7 +56,8 @@ See apps/server/README.md for queries and deploying.
 **Bug reports** (`POST /v1/bugs`): the tab at the screen's left edge, or F9, wherever the build has an API. The path is the
 same in dev, on the test server and for players: only the API's address and where it keeps files differ.
 - `ui/BugReport.vue` is a Vue app of its own beside the game's (main.ts), so it works when the game's has failed. It pauses
-  the game (`bugOpen`), shows a picture of the screen to draw on, and gives a number to name the report by (`1226-K7FQ2`).
+  the game (`bugOpen`), shows a picture of the screen to draw on, and gives a number to name the report by (`1226-K7FQ2`). The player can add four files (pictures,
+  saved flights, text); the text stays as a draft until it is sent.
 - `platform/bugReport.ts` gathers: the picture (`screenPicture.ts`: the 3D view's next frame, and the page over it), this page's
   log (`bugLog.ts`: the console and the game's events), the state of the game and the settings (`bugSources`, from App.vue), the
   device, the last minutes flown where the build has the flight log, and on a dev server the copy, the commit and the code not
