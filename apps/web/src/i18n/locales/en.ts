@@ -201,7 +201,7 @@ export const en = {
     gogglesViews: { off: 'Off', duplicate: 'Same image twice', stereo: '3D, one per eye' },
     gogglesNote: 'For goggles or a phone headset showing this screen: the view drawn twice, side by side.',
     resolution: 'Render resolution',
-    resolutionNote: 'Percent of the screen\'s full resolution. Lower is faster and saves battery; Auto suits most devices. Above 100% smooths edges on strong graphics cards.',
+    resolutionNote: 'At 100% the game draws one pixel for each pixel of your screen: as sharp as the screen can show. Lower is faster and saves battery. 150% draws over twice as many pixels and blends them down to fit, so leaves, wires and edges look smoother; it needs a very strong device. Auto draws fewer on sharp screens, such as a phone\'s.',
     percent: (n: number) => `${n}%`,
     fpsLimit: 'Frame-rate limit',
     noLimit: 'No limit',

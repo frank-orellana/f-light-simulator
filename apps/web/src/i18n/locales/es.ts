@@ -193,7 +193,7 @@ export const es: Messages = {
     gogglesViews: { off: 'No', duplicate: 'La misma imagen dos veces', stereo: '3D, una por ojo' },
     gogglesNote: 'Para gafas o un visor con el teléfono que muestran esta pantalla: la vista dibujada dos veces, lado a lado.',
     resolution: 'Resolución de renderizado',
-    resolutionNote: 'Porcentaje de la resolución completa de la pantalla. Menos es más rápido y ahorra batería; Auto sirve para la mayoría de dispositivos. Más del 100 % suaviza los bordes con tarjetas gráficas potentes.',
+    resolutionNote: 'Al 100 % el juego dibuja un píxel por cada píxel de tu pantalla: la máxima nitidez que puede mostrar. Menos es más rápido y ahorra batería. El 150 % dibuja más del doble de píxeles y los mezcla para que quepan: hojas, cables y bordes se ven más suaves, pero necesita un dispositivo muy potente. Auto dibuja menos en pantallas muy nítidas, como las de los móviles.',
     percent: (n: number) => `${n} %`,
     fpsLimit: 'Límite de fotogramas',
     noLimit: 'Sin límite',
