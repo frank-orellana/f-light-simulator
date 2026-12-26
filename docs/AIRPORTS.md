@@ -53,8 +53,8 @@ better. Surroundings and importance are a judgement. Fit is explained below; it 
 1. **Washington.** Built 2026-12-25 (`kdca`, not published); what it taught is under its entry.
 2. **Zurich.** The first country-wide model. What reads it serves Geneva too, and any other Swiss field.
 3. **Haneda.** The most points. Its reader serves the rest of Japan's model, some 210 towns.
-4. **Buildings out of an unmarked scan** (fit C), tried at San Francisco. That one tool opens 11 airports here, so it is worth
-   more than any single one. Chicago is a good step before it: its buildings are marked.
+4. **Buildings out of an unmarked scan** (fit C). Built 2026-12-26 at San Francisco ("Out of an unmarked scan", below): the other
+   airports of fit C in the United States need an address and a box each.
 
 ## Comments from content releases
 
@@ -107,7 +107,7 @@ this is about making it look like itself.
 |---|---|---|
 | A | The scan marks its buildings; an American scan, as Logan's | A plan in `scans/`: an area and, for terminals and garages, a few outlines (seven at Washington; the rest go by size) |
 | B | A model of the buildings with roofs, in a format we do not read | A reader that gives `Solid` (`place/solid.ts`): from there on `encodeCityTile` and the game are the same |
-| C | A scan that does not mark buildings, or not known to | A step that finds them: points above the ground inside a building's outline |
+| C | A scan that does not mark buildings, or not known to | Nothing for an American scan: "Out of an unmarked scan", below. Elsewhere the list of its files |
 | D | Heights of the surface as a grid, not points | The same step, from a grid: `scannedRoofs.ts` already begins from one. Coarser roofs (0.5 to 1 m) |
 
 What stands in the way, by piece of work:
@@ -119,6 +119,16 @@ What stands in the way, by piece of work:
   rule; arches are named in the plan. A scan stops at its state's border: Virginia's has half of each Potomac bridge.
 - **`scanBuildings.ts` reads American scans (EPT)** and takes only points marked 6 (building) and 2 (ground) for buildings. Other countries give
   LAZ files by sheet: the points are read alike, the list of files is not.
+- **Out of an unmarked scan** (2026-12-26, `place/unmarkedRoofs.ts`): roofs are found from the points alone, without outlines. A roof stops
+  the light, where leaves let some through; it is smooth; it is wider than a mast; and most of it is a wide middle, where a parked
+  plane is mostly body and wings. Tried where the scan's own marks tell how right it is: of Boston's old town 93% is found and 97%
+  of what is found is right; of Logan 92% and 99%, with every parked airliner left out. Boston's scan is of a season without leaves:
+  under evergreen trees it is not measured. For an airport: `"unmarked": true` in its plan in `scans/`. For a whole city
+  (`place/scanModels.ts`): a line in `place/scanCities.ts`, a box in core `CITIES`, and what its walls are like; its tiles are then
+  measured when asked for, about a minute or two each, or beforehand with `pnpm --filter geodata city-tiles KSFO`. A free map of outlines is
+  worth having there: with it every house has its own straight walls, and one height out of the scan if it is smaller than 400 m². Without
+  one only what is larger than 400 m² is taken: of small houses among trees the scan makes lumps, and the open map has them.
+- **A scan may stop at its county's border:** San Francisco's has the city, another one the airport. A plan can name both.
 - **Coordinates:** Massachusetts State Plane is known (`statePlane.ts`); an ArcGIS server gives degrees when asked (`outSR=4326`), so
   Washington needed nothing. Swiss LV95 is known (`swissCoordinates.ts`, to a few cm of swisstopo's own service). Needed: Dutch
   RD, UTM (Germany, New Zealand has its own), degrees (Japan).
@@ -201,12 +211,13 @@ Three blocks of points at each place, 2026-12-25. Density: all returns, a square
   compared with photos; phones and laptops not tried.
 
 ### 4. San Francisco (KSFO)
-- **Data:** the best scans found, airport and downtown (2023). Photos of 2024, 60 cm. The city's outlines with heights (2010). No
-  open model with roofs. A map of it is built here already (`ksfo`, not published).
+- **Built** 2026-12-26: `pnpm build-place KSFO --world`, `scans/san-francisco-airport.json`, `place/scanCities.ts`. Not published yet.
+- **Data:** the best scans found, both of 2023: `CA_SanFrancisco_1_B23` for the city, `CA_CaliforniaGaps_3_B23` for the airport and what is
+  round it. Photos of 2024, 60 cm. The city's outlines (2010). No open model with roofs.
 - **Licence:** scan and photos public domain; outlines PDDL.
-- **Fit:** C. The city's outlines are free of OpenStreetMap, so downtown is a good place to try the step.
 - **Sights:** the bay, both great bridges, Alcatraz, the hills, downtown. Bridges need care: a scan has their decks, not what is under.
-- **Open:** outlines at the airport itself, outside the city.
+- **Open:** both great bridges and the elevated roads (the scan marks their decks); walls by size only; the airport's own towers and
+  names not compared with photos; phones and laptops not tried.
 
 ### 5. Amsterdam Schiphol (EHAM)
 - **Data:** the national model 3DBAG, roofs from scans, asked at the airport: 78 buildings, up to 2024. National photos of 5 to 8 cm

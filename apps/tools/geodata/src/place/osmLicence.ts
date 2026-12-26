@@ -63,7 +63,9 @@ ground/) and city/, hold no OpenStreetMap data. These are not under this licence
             Program, 2014 to 2022 (public domain), the bridges in DC by the outlines of the Office of the
             Chief Technology Officer, CC BY 4.0. Zurich: swissBUILDINGS3D 3.0 and, for the
             bridges, swissSURFACE3D, Source: Federal Office of Topography swisstopo (shapes simplified,
-            coloured from its photo)
+            coloured from its photo). San Francisco and its airport: measured from the laser scans of the USGS
+            3D Elevation Program, 2023 (public domain), the houses of a row told apart by the city's outlines
+            (DataSF), PDDL 1.0; colours from USDA NAIP.
 
 The land cover under trees/: © ESA WorldCover project 2021 (contains modified Copernicus Sentinel data
 2021), CC BY 4.0. https://creativecommons.org/licenses/by/4.0/

@@ -23,6 +23,17 @@ export function bySize(tall: number, area: number, lot: number): Look {
   return lot % 2 ? { facade: 'brick', wall: pick(BRICK) } : { facade: 'office', wall: pick(PALE) };
 }
 
+/** San Francisco's: painted wood and stucco in pale colours; downtown stone, concrete and glass, and some brick south of it. */
+export function sanFranciscoWalls(tall: number, area: number, lot: number): Look {
+  const pick = (of: Colours) => of[lot % of.length];
+  if (tall < 4) return { facade: 'plain', wall: pick(PALE) };
+  if (tall < 16 && area < 900) return lot % 3 ? { facade: 'office', wall: pick(PAINTED) } : { facade: 'boards', wall: pick(PAINTED) };
+  if (tall < 14 && area > 2500) return { facade: 'hall', wall: pick(CONCRETE) };
+  if (tall > 60) return lot % 5 < 2 ? { facade: 'office', wall: pick(lot % 2 ? PALE : CONCRETE) } : { facade: 'glass', wall: pick(GLASS) };
+  return lot % 6 ? { facade: 'office', wall: pick(lot % 2 ? PALE : PAINTED) } : { facade: 'brick', wall: pick(BRICK) };
+}
+
+const PAINTED: Colours = [[236, 232, 222], [228, 218, 196], [214, 220, 222], [222, 206, 186], [200, 208, 200], [232, 222, 206], [208, 196, 190], [240, 238, 234], [196, 206, 218], [226, 208, 176]];
 const PLASTER: Colours = [[232, 226, 212], [222, 212, 190], [238, 236, 230], [214, 204, 186], [226, 214, 176], [206, 196, 182], [220, 196, 170], [200, 204, 200]];
 /** Switzerland's: plaster in pale colours; barns of wood; large halls of metal; and glass where offices are tall. kind: as its model names it. */
 export function swissWalls(kind: string | undefined, tall: number, area: number, lot: number): Look {

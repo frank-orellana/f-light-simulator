@@ -1,0 +1,79 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { buildingsOf } from '../src/place/scannedBlocks.ts';
+import { owners } from '../src/place/scanModels.ts';
+import type { ScanPlan } from '../src/place/scanned.ts';
+import { findRoofs, groundUnder, type LooseScan } from '../src/place/unmarkedRoofs.ts';
+
+const W = 200, H = 200, CELL = 0.5;
+/** A made-up scan, 100 m each way, on a slope up to the north; put sets what is in a box, in m. */
+function scan(slope = 0) {
+  const n = W * H, s: LooseScan = { width: W, height: H, cell: CELL, top: new Float32Array(n).fill(NaN), above: new Uint8Array(n), through: new Uint8Array(n), sum: new Float32Array(n), hits: new Uint16Array(n) };
+  const ground = (o: number) => 10 + slope * Math.floor(o / W) * CELL;
+  for (let o = 0; o < n; o++) { s.sum[o] = 3 * ground(o); s.hits[o] = 3; }
+  const put = (west: number, south: number, east: number, north: number, height: (x: number, z: number) => number, leaves = false) => {
+    for (let j = south / CELL; j < north / CELL; j++) for (let i = west / CELL; i < east / CELL; i++) {
+      const o = j * W + i, random = (i * 7919 + j * 104729) % 97 / 97;
+      s.above[o] = 6; s.through[o] = leaves ? 4 : 0;
+      if (!leaves) { s.sum[o] = 0; s.hits[o] = 0; }
+      s.top[o] = height(i * CELL, j * CELL) + (leaves ? random * 5 : random * 0.05);
+    }
+  };
+  const has = (f: Float32Array, x: number, z: number) => { const v = f[Math.floor(z / CELL) * W + Math.floor(x / CELL)]; return v === v; };
+  return { s, put, has };
+}
+
+test('an unmarked scan: a roof is found, flat or pitched; a tree, a fence and a car are not', () => {
+  const { s, put, has } = scan();
+  put(10, 10, 30, 25, () => 18);
+  put(40, 10, 52, 22, (x) => 20 - Math.abs(x - 46) * 0.5);
+  put(60, 10, 75, 25, () => 16, true);
+  put(10, 40, 60, 40.5, () => 14);
+  put(70, 40, 75, 42, () => 11.6);
+  const found = findRoofs(s);
+  assert.ok(has(found, 20, 17) && has(found, 10.5, 10.5) && has(found, 46, 15) && has(found, 41, 11));
+  assert.ok(!has(found, 67, 17) && !has(found, 30, 40.2) && !has(found, 72, 41));
+});
+
+test('an unmarked scan: a parked plane is not a building, docked at one or not', () => {
+  const { s, put, has } = scan();
+  put(5, 60, 95, 85, () => 20);
+  // A bridge from the terminal, then body, wings and a tail.
+  put(30, 50, 33, 60, () => 15);
+  for (const x of [30, 70]) { put(x - 2, 6, x + 2, 50, () => 15.5); put(x - 17, 24, x + 17, 29, () => 13.5); put(x - 6, 6, x + 6, 9, () => 15.5); }
+  const found = findRoofs(s);
+  assert.ok(has(found, 50, 70) && has(found, 6, 61));
+  for (const x of [30, 70]) assert.ok(!has(found, x, 20) && !has(found, x + 10, 26) && !has(found, x, 32));
+});
+
+test('the ground goes on under a building', () => {
+  const { s, put } = scan(0.2);
+  put(30, 30, 60, 60, () => 40);
+  const at = groundUnder(s)(90 * W + 90); // 45 m north: 19 m
+  assert.ok(Math.abs(at - 19) < 0.8, `${at}`);
+});
+
+test('a row of houses on a hill is told apart by its outlines, each with walls down to its lowest ground', () => {
+  const { s, put } = scan(0.25);
+  put(20, 20, 40, 40, () => 30);
+  const top = findRoofs(s), rings = [[[40, 40], [60, 40], [60, 80], [40, 80]], [[60, 40], [79, 40], [79, 80], [60, 80]]] as [number, number][][];
+  const plan: ScanPlan = { name: 't', scan: '', credit: '', origin: { lat: 37, lon: -122 }, area: { west: 0, south: 0, east: 100, north: 100 }, unmarked: true, rest: { name: 'Building' }, zones: [] };
+  const grid = { ...s, top, latAt: (z: number) => 37 + z / 111000, lonAt: (x: number) => -122 + x / 88000 };
+  const owner = owners(top, rings, W, H), houses = buildingsOf(grid, plan, { owner, whole: true });
+  assert.equal(buildingsOf(grid, plan).length, 1);
+  assert.equal(houses.length, 2);
+  // The hill falls 2.5 m from a house's middle to its front.
+  for (const h of houses) assert.ok(h.foot && Math.abs(h.foot - 3.7) < 0.6, `${h.foot}`);
+});
+
+test('a small building gets its outline\'s walls and one height; an outline with nothing in it is passed over', () => {
+  const { s, put, has } = scan();
+  // Ragged, leaning, and over its outline by a metre.
+  put(19, 19, 31, 31, (x, z) => 18 + 0.1 * x + (Math.floor(z) % 3) * 0.2);
+  const top = findRoofs(s), ring = (w: number, so: number, e: number, n: number) => [[w, so], [e, so], [e, n], [w, n]].map(([x, z]) => [x / CELL, z / CELL] as const);
+  const of = owners(top, [ring(20, 20, 30, 30), ring(60, 60, 70, 70)], W, H);
+  const heights = new Set(Array.from(top).filter((v) => v === v));
+  assert.equal(heights.size, 1);
+  assert.ok(has(top, 20.2, 20.2) && has(top, 29.8, 29.8) && !has(top, 19.2, 25) && !has(top, 65, 65));
+  assert.deepEqual([...new Set(of)].sort(), [0, 1]);
+});

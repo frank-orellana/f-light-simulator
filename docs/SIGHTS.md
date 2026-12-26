@@ -32,7 +32,7 @@ which stay streamed and apart (ODbL). 36 depend on Sentinel-2 photos (10 m) for 
 | 2 | Matterhorn and Zermatt | CH | Iconic peak, glaciers, car-free village | 5·5·5 | M | B+S | sALTI | SWI | sB3D | Credit swisstopo on screen |
 | 3 | Yosemite Valley | US-CA | Granite walls, El Capitan, Half Dome, waterfalls | 5·5·5 | M | B | 3DEP1 | NAIP | OSM | Park drone ban (real world) |
 | 4 | Manhattan and New York Harbor | US-NY | Skyline, Statue of Liberty, bridges, rivers | 5·5·5 | M | S | 3DEP1 | NAIP | NYC3D | City model free with credit by city law; heavy city |
-| 5 | Golden Gate Bridge and San Francisco Bay | US-CA | Bridge, Alcatraz, hills, fog-belt coast | 5·5·5 | M | B+S | 3DEP1 | NAIP | SF outlines + scan | City outlines PDDL; roofs need the scan step |
+| 5 | Golden Gate Bridge and San Francisco Bay | US-CA | Bridge, Alcatraz, hills, fog-belt coast | 5·5·5 | M | B+S | 3DEP1 | NAIP | SF outlines + scan | City outlines PDDL; roofs from the scan (built, AIRPORTS.md) |
 | 6 | Jungfrau region and Lauterbrunnen valley | CH | Eiger, Mönch, Jungfrau, 72 waterfalls valley | 5·5·5 | M | B+S | sALTI | SWI | sB3D | Credit swisstopo |
 | 7 | Mont Blanc and Chamonix valley | FR | Highest Alps peak, Aiguille du Midi, glaciers | 5·5·5 | L | W | LHD | BDO | BDT | LiDAR HD gaps in restricted zones |
 | 8 | Amsterdam historic centre | NL | Canal rings, low flat city, harbour | 5·5·4 | M | B | AHN | PDOK | 3DBAG | 3DBAG credit wording is fixed |
@@ -208,7 +208,7 @@ buildings, B a building model in a format we do not read yet, C a scan without m
 | Place here | Airport there | Fit | What one piece of work serves both |
 |---|---|---|---|
 | Manhattan and New York Harbor (4) | LaGuardia, Kennedy (7) | B | The city's CityGML model |
-| Golden Gate and San Francisco Bay (5) | San Francisco (4) | C | Buildings out of an unmarked scan, from the city's outlines |
+| Golden Gate and San Francisco Bay (5) | San Francisco (4) | C | Buildings are built (2026-12-26); the bridges are not |
 | Matterhorn, Jungfrau, Lucerne (2, 6, 12) | Zurich, Geneva (3, 6) | B | The Swiss buildings reader (CityGML, LV95) |
 | Mont Blanc and Chamonix (7) | Geneva (6) | B | Same; the French side needs the French scan |
 | Amsterdam, Rotterdam, Kinderdijk (8, 47, 75) | Schiphol (5) | B | The 3DBAG reader (CityJSON, RD) |

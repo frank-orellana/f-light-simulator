@@ -18,6 +18,7 @@
     "scan-buildings": "node src/scanBuildings.ts",
     "scan-bridge-heights": "node src/scanBridgeHeights.ts",
     "build-place": "node src/buildPlace.ts",
+    "city-tiles": "node src/cityTiles.ts",
     "rebuild-places": "node src/rebuildPlaces.ts",
     "measure-trees": "node src/measureTrees.ts",
     "landmarks": "node src/landmarks.ts",
