@@ -30,7 +30,14 @@ import { fileURLToPath } from 'node:url';
 /** The game (dev, preview), the API, geodata, and the controller manager (its VR check needs localhost on the Quest). */
 const PORTS = [5173, 4173, 8787, 8790, 5181];
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const DIR = process.env.DEVICE_LOCKS || resolve(ROOT, '..', 'data', 'misc');
+/** The repo copy itself: a git worktree of one may lie elsewhere, and must see the same locks. */
+function copyRoot() {
+  try {
+    const git = execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    return basename(git) === '.git' ? dirname(git) : ROOT;
+  } catch { return ROOT; } // no git here
+}
+const DIR = process.env.DEVICE_LOCKS || resolve(copyRoot(), '..', 'data', 'misc');
 const FILE = join(DIR, 'device-locks.json');
 /** Rotation settings to put back, by serial. */
 const TURNED = join(DIR, 'device-rotation.json');
