@@ -546,9 +546,11 @@ defineExpose({ navigate, confirm, goBack });
       <span v-if="screen !== 'mode'" class="mode">{{ t.modes[mode].name }}</span>
       <template v-if="recordings">
         <button v-if="closable" class="text" :aria-label="t.recording.saveTip" :title="t.recording.saveTip" @click="emit('saveRecording')">
-          <span class="long">{{ t.recording.save }}</span><span class="short" aria-hidden="true">⏺︎</span>
+          <span class="long">{{ t.recording.save }}</span><svg class="short" viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><circle cx="8" cy="8" r="6" /></svg>
         </button>
-        <button class="icon" :aria-label="t.recording.open" :title="t.recording.open" @click="emit('openRecording')">⏵︎</button>
+        <button class="icon" :aria-label="t.recording.open" :title="t.recording.open" @click="emit('openRecording')">
+          <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M4 2l10 6l-10 6z" /></svg>
+        </button>
       </template>
       <button class="text" :aria-label="t.settings" @click="emit('settings')">
         <span class="long">{{ t.settings }}</span><span class="short" aria-hidden="true">⚙︎</span>
