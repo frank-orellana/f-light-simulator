@@ -2,9 +2,6 @@
 
 Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Decisions to keep to: [DECISIONS.md](../DECISIONS.md), section Maps and content. Finished items go to [DONE.md](../others/DONE.md).
 
-## Frank's list of 2026-12-17
-- All done (moved to done/2026-12.md).
-
 ## UI redesign (apps/tools/geodata/design/)
 The new UI is built (Places, the seven place steps, Sources, Storage). What the design shows but
 is not built yet is greyed out with "Later" in the UI:
@@ -33,10 +30,9 @@ is not built yet is greyed out with "Later" in the UI:
       cached tiles no other place uses.
 
 ## Next
-- [ ] Places bundled per build, what is left (the rest, the picker in Release too, in
-      done/2026-12.md): packaging for the iOS, Steam and Quest builds once they have scripts, and
-      the budgets in core `placeBundles.ts` checked against each store (todo/platforms.md, Shared
-      release checks).
+- [ ] Places bundled per build, what is left: packaging for the iOS, Steam and Quest builds once
+      they have scripts, and the budgets in core `placeBundles.ts` checked against each store
+      (todo/platforms.md, Shared release checks).
       - [ ] Settle the place size budgets. Measured on the PC (2026-12-23), the places in
             `apps/web/public/places` as rebuilt that day with trees at 2.5 km; MB as
             `pnpm places:bundle` counts them (MiB), gzip as a download sees them:
@@ -94,10 +90,10 @@ is not built yet is greyed out with "Later" in the UI:
       - [ ] Sync status could then also compare against the remote prod R2 `index.json`.
 - [ ] Landmarks (`pnpm landmarks`, DONE.md):
       - [ ] Run it on the local index (tried on a copy of it, 2026-12-16: both sources work).
-- [ ] Production hosting (release, undo and versioned folders work on a practice store since 2026-12-24;
-      docs/CONTENT_RELEASES.md, Maps for players; the test store on R2 is connected, the public one is next): Cloudflare R2 bucket behind CDN for built places
-      and remote `places/index.json`, wired via `PLACES_BASE_URL` (which points to local geodata
-      in dev so we can work end-to-end before prod exists).
+- [ ] Production hosting: release, undo and versioned folders work on a local practice store and on
+      the test store on R2 (CONTENT_RELEASES.md, Maps for players); the public one is next: an R2
+      bucket behind the CDN for built places and the remote `places/index.json`, via
+      `PLACES_BASE_URL` (local geodata in dev).
       - [ ] Release › Online in prod: upload the build's files and its entry to the R2 index;
         Unpublish removes the entry (players keep cached copies). Today Online sets `online` in the
         place's settings and only geodata's dev index (`/places/index.json`) follows it.
@@ -131,13 +127,10 @@ is not built yet is greyed out with "Later" in the UI:
   later or need them for reference. Every built place records `sources[]` and `release.shippable`;
   non-commercial or unverified sources may be used for local testing but are blocked from bundling
   and publishing.
-- **Download size & cache eviction.** Target `<= 15 MB` per built airport (WebP/KTX2 textures +
-  gzipped terrain). Client-side cache budget: **300 MB** with LRU eviction for downloaded online
-  places (bundled and user-pinned airports are exempt).
-- **Ground imagery: a place is world tiles** (changed 2026-12-18, DECISIONS.md, Maps and content):
-  sharp areas Bundled or Streamed on the Web Mercator `z/x/y` grid replace the stitched rings, once
-  a bench shows them within the rings' cost. Still rejected: expanding rings to 5–10 km (lower
-  resolution, bigger bundles, duplicates nearby airports).
+- **Download size & cache eviction.** Target `<= 15 MB` per built airport; the client's cache:
+  CONTENT_RELEASES.md (300 MB, least recently used out first).
+- **Ground imagery: a place is world tiles** (DECISIONS.md, Maps and content). Still rejected:
+  expanding rings to 5–10 km (lower resolution, bigger bundles, duplicates nearby airports).
 - **Multiple vintages and overlapping POIs.** An airport may have a coarser wide surround (e.g.
   NAIP) plus a sharper inner core (e.g. MassGIS 15 cm or custom drone orthophoto). Model POIs as
   layered/composable footprints rather than unrelated download folders.

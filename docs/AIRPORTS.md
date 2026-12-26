@@ -1,9 +1,9 @@
 # The next major airports
 
-**For agents:** which major airports to build after Boston (KBOS): 25, searched worldwide, in order. Asked by Frank, 2026-12-25.
-Read "The list" and "Comments from content releases", then your airport's entry; "Fit" says what our tools lack for it. Settle what the entry calls open, above all
-licences, before building. Work items: [todo/geodata.md](todo/geodata.md). Sights away from airports are in
-[SIGHTS.md](SIGHTS.md).
+**For agents:** which major airports to build after Boston (KBOS): 25, searched worldwide, in order (asked by Frank,
+2026-12-25). Read "The list" and "Order of work", then your airport's entry; "Fit" says what our tools lack for it. Settle
+what the entry calls open, above all licences, before building. Work items: [todo/geodata.md](todo/geodata.md). Sights away
+from airports: [SIGHTS.md](SIGHTS.md).
 
 ## What Boston has
 
@@ -48,30 +48,24 @@ better. Surroundings and importance are a judgement. Fit is explained below; it 
 | 24 | Hamburg (EDDH) | 22.5 | 4.5 | 3 | 3 | B | Buildings clear, photos to read |
 | 25 | Copenhagen (EKCH) | 22.5 | 3.5 | 4 | 4 | C | Photos clear, scan to read |
 
-## What to do first
+## Order of work
 
-1. **Washington.** Built 2026-12-25 (`kdca`, not published); what it taught is under its entry.
-2. **Zurich.** The first country-wide model. What reads it serves Geneva too, and any other Swiss field.
-3. **Haneda.** The most points. Its reader serves the rest of Japan's model, some 210 towns.
-4. **Buildings out of an unmarked scan** (fit C). Built 2026-12-26 at San Francisco ("Out of an unmarked scan", below): the other
-   airports of fit C in the United States need an address and a box each.
+The list's order, as changed by the agent that releases maps (copy 2, 2026-12-25), after releasing five maps and trying our
+sources at some of these places:
 
-## Comments from content releases
+1. **Washington:** built (`kdca`, not published); open items under its entry.
+2. **San Francisco, with the step for unmarked scans:** built 2026-12-26 ("Out of an unmarked scan", below). It opens the 11
+   airports of fit C here; American data is public domain and our photos and heights work there. The other American ones of
+   fit C need an address and a box each. Chicago can prove the marked-scan half (fit A-) on the way.
+3. **Zurich:** begun. The first country-wide model; its reader serves Geneva, any other Swiss field and the Swiss sights.
+4. **Haneda, later than its points say:** a new format, textures we do not use, and a denser city than Boston. Its reader
+   serves the rest of Japan's model, some 210 towns.
+5. **New York, Hong Kong and Los Angeles** when cheap phones hold 30 frames a second over Boston (the Blackview does not yet on
+   Medium: PERFORMANCE.md).
 
-By the agent that releases maps to players (copy 2), 2026-12-25, after releasing five maps with all their scenery and trying
-our own sources at some of these places. The list and its data stand; I would change the order of the work.
-
-**The order I recommend**
-
-1. **Done 2026-12-25: releases to players carry `city` tiles**, Boston's first. Each new city adds its credit, in the store's
-   notice and in the game (CONTENT_RELEASES.md, Maps for players): Boston's was public domain and most here are not.
-2. **Washington**, as above.
-3. **San Francisco with the step for unmarked scans, before Zurich and Haneda.** That step opens 11 airports here, all the
-   American data is in the public domain, and our photos and heights work there today. Chicago can prove the scan half on the way.
-4. **Zurich**, which brings Geneva and the Swiss sights.
-5. **Haneda later than its points say:** a new format, textures we do not use, and a denser city than Boston.
-6. **New York, Hong Kong and Los Angeles** when cheap phones hold 30 frames a second over Boston. The Blackview does 27 downtown
-   and 25 on the flight, on Medium (PERFORMANCE.md).
+Each new city in a release needs its credit first, in the store's notice and in the game (CONTENT_RELEASES.md, Maps for
+players): Boston's was public domain, most here are not. **For every new airport:** `startSpace.test.ts` fails if a tree
+reaches over a start. Release to the Test store and fly it in the Android test app before calling it done.
 
 **What a map weighs** (every tile in reach at Ultra, 2026-12-25)
 
@@ -81,21 +75,6 @@ our own sources at some of these places. The list and its data stand; I would ch
 | Boston | 9 MB | 48 MB, and 94 MB more for the city's model |
 
 So count on 50 to 150 MB for each city here. A flight downloads only what it passes.
-
-**Photos: having a source is not having its tiles.** The builder streams a photo only from a source with a tile address
-(`{z}/{x}/{y}`). Those are the United States, Massachusetts, Switzerland, France, Spain (its terms allow tools only, says our list), Japan, Austria, Flanders and Poland (did
-not answer today). The Netherlands, New Zealand, Berlin, Bavaria, Denmark and New South Wales have none yet, so Schiphol,
-Queenstown, Wellington, Berlin, Munich, Copenhagen and Sydney would get 10 m satellite photos. Add that to their fit.
-
-**Open points answered**
-
-- **Honolulu:** `us-naip` does serve Hawaii: sharp at Diamond Head.
-- **Haneda:** `jp-gsi-seamlessphoto` is sharp at the terminals (z17) and needs no new source, only its terms settled in our list.
-- **Innsbruck:** Austria's tiles (`at-basemap-orthofoto`) have the photo's year printed across them, seen at Hallstatt. Use Tyrol's own.
-- **Queenstown** is not yet "the easiest": it needs a tile address for New Zealand's photos first.
-
-**For every new airport:** `startSpace.test.ts` fails if a tree reaches over a start. Release to the Test store and fly it in the
-Android test app before calling it done (CONTENT_RELEASES.md, Maps for players).
 
 ## Fit with our tools
 
@@ -142,10 +121,15 @@ What stands in the way, by piece of work:
 - **Photos:** `defaultSources.ts` has the United States, Switzerland, the Netherlands, France, Spain, Austria, New Zealand, Berlin,
   Bavaria, Denmark (needs a key) and New South Wales (by hand). To add: Japan's PLATEAU photos, Hesse, Hamburg, Catalonia,
   Vancouver. `jp-gsi-seamlessphoto` still says "check": its terms are read now, see Haneda.
+  **Having a source is not having its tiles:** the builder streams a photo only from a source with a tile address
+  (`{z}/{x}/{y}`): the United States, Massachusetts, Switzerland, France, Spain (its terms allow tools only, says our list),
+  Japan, Austria, Flanders and Poland (did not answer on 2026-12-25). The Netherlands, New Zealand, Berlin, Bavaria, Denmark
+  and New South Wales have none yet, so Schiphol, Queenstown, Wellington, Berlin, Munich, Copenhagen and Sydney would get 10 m
+  satellite photos.
 - **Licences in the tiles:** all of this can sit in the `city` layer, apart from OpenStreetMap's (ODbL). Outlines for fit C must
   then not come from OpenStreetMap, or the layer falls under its licence. The American national outlines (USA Structures) have
   some 300 at Washington's and San Francisco's airports; their terms are still to be read.
-- **Releases to players carry `city` tiles** since 2026-12-25; each city needs its credit first (CONTENT_RELEASES.md).
+- **Releases to players carry `city` tiles**; each city needs its credit first (CONTENT_RELEASES.md).
 
 ### Which American scans mark buildings
 
@@ -173,6 +157,7 @@ Three blocks of points at each place, 2026-12-25. Density: all returns, a square
 - **Licence:** the site's own rules allow commercial use and state that the data may be used under CC BY 4.0. The other national
   photos (GSI): Public Data Licence 1.0, with credit and a note of changes; parts owned by others are excepted.
 - **Fit:** B, 3D Tiles or CityGML.
+- **Photos:** `jp-gsi-seamlessphoto` is sharp at the terminals (z17); no new source needed, only its terms settled in our list.
 - **Sights:** the bay and its bridges, the port, runways on piles, central Tokyo with the same model.
 - **Open:** how much of the bay front has roofs.
 
@@ -336,12 +321,13 @@ Three blocks of points at each place, 2026-12-25. Density: all returns, a square
 - **Licence:** CC BY 4.0.
 - **Fit:** D. Few buildings, so terrain and photos do most of it.
 - **Sights:** the best valley approach here: a lake between sharp peaks.
-- **Open:** nothing that stops it. The easiest of all to make look good.
+- **Open:** a tile address for New Zealand's photos first; then the easiest of all to make look good.
 
 ### 21. Innsbruck (LOWI)
 - **Data:** surface and ground heights at 0.5 m, photos of 20 cm.
 - **Licence:** CC BY 4.0, "Datenquelle: Land Tirol - data.tirol.gv.at".
 - **Fit:** D.
+- **Photos:** Tyrol's own: Austria's tiles (`at-basemap-orthofoto`) have the photo's year printed across them (seen at Hallstatt).
 - **Sights:** a runway in a narrow valley, the old town, the ski jump.
 - **Open:** no model of the city found.
 
@@ -404,14 +390,11 @@ East and South-East Asia nothing found so far is both good enough and clearly fr
 
 ## How it was checked (2026-12-25)
 
-- **Measured by us:** the American scans (density and classes), the years and sharpness of the American photos (NAIP), except Hawaii.
-- **Asked at the airport itself:** the models of Switzerland, the Netherlands and Japan; the scans of Switzerland and Vancouver;
-  photos of Switzerland, the Netherlands, Japan and Hong Kong (one picture each was served); New Zealand's lists.
-- **Licence read at its own source or in the national catalogue:** Washington, Japan, New York's code (a copy), Hong Kong, Hesse,
-  Berlin and Hamburg (buildings), New Zealand, São Paulo.
-- **From search results or our own list of sources only:** the rest.
-- **Not done:** no model was drawn, no terminal compared with a photo. None of this is legal advice; read the terms again before a
-  release, and keep a copy.
+Measured by us: the American scans and photos (not Hawaii's). Asked at the source: the Swiss, Dutch and Japanese models, the Swiss and
+Vancouver scans, the Swiss, Dutch, Japanese and Hong Kong photos, New Zealand's lists. Licences read at their source:
+Washington, Japan, New York's code (a copy), Hong Kong, Hesse, Berlin and Hamburg (buildings), New Zealand, São Paulo; the rest
+from search results or our list of sources only. No model was drawn, no terminal compared with a photo. None of this is legal
+advice: read the terms again before a release, and keep a copy.
 
 Sources:
 [USGS scans](https://github.com/hobuinc/usgs-lidar) ·

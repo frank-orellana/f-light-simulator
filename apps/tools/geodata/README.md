@@ -89,24 +89,23 @@ what differs from Default, which is the builder's fresh pick (never an earlier b
 reads them. Default photos bake nothing: the game streams world photos there. Any kind of place builds:
 an airport from its code, any other around its point (pilot on the point, start 20 m north).
 
-Tile coverage is opt-in during performance testing. The first area replaces the rings and the
-automatic streaming circle on rebuild. Removing the last restores those settings. Suggestions
-are snapshots of the current spots, runways, tier and kind. Adjust them after moving a start.
-The editor stores `sharpAreas` in place settings. By default the builder packs the selected
-photo levels and uses shared world imagery for other distances. Overlapping shapes share each
-z/x/y once. Finer tiles replace a coarser tile only if they cover it completely. High suggestions
-target the standard ring resolutions at z15, z16 and z18. Manual zooms use full tile resolution.
+Tile coverage (`sharpAreas` in place settings) is opt-in during performance testing. The first area
+replaces the rings and the automatic streaming circle on rebuild; removing the last restores them.
+Suggestions are snapshots of the current spots, runways, tier and kind: adjust them after moving a
+start. The builder packs the selected photo levels and uses shared world imagery for other distances.
+Overlapping shapes share each z/x/y once; finer tiles replace a coarser one only if they cover it
+completely. High suggestions target the ring resolutions at z15, z16 and z18; manual zooms use full
+tile resolution.
 
-**Include intermediate zoom levels** in Areas or Build saves `includeIntermediateZooms: true`
-for the place, including CLI and batch rebuilds. It adds all coarser photo levels through z9
-for every bundled area, so a z18 selection also has z17 through z9 when offline. This increases
-package size. It leaves streamed areas and elevation unchanged. Turn it off to reset to the
-default, then rebuild. The count and size estimate use the same unique tiles as the builder.
+**Include intermediate zoom levels** (Areas or Build) saves `includeIntermediateZooms: true` for the
+place, CLI and batch rebuilds included: every bundled area also gets all coarser photo levels through
+z9 (z18 brings z17 to z9) for offline views, at a larger package. Streamed areas and elevation are
+unchanged. The count and size estimate use the same unique tiles as the builder.
 
-The trial caps a build at 4,096 bundled photo tiles. Plans over the cap need a lower zoom, a smaller area or streaming.
-Where `terrain.bin` fully covers a tile it already provides the ground for that photo.
-The estimate and builder omit that duplicate terrain. See the [Marshfield comparison](docs/SHARP_AREAS.md).
-Tile-mode CLI builds must include the ground step. `--world` still builds shared surroundings.
+A trial build takes at most 4,096 bundled photo tiles: over that, a lower zoom, a smaller area or
+streaming. World terrain tiles wholly inside `terrain.bin` are left out by the estimate and the
+builder ([Marshfield comparison](docs/SHARP_AREAS.md)). Tile-mode CLI builds must include the ground
+step; `--world` still builds shared surroundings.
 
 Scenery edits live in `sceneryFixes` in those settings, in metres east and north of the origin.
 They apply in order within each layer. Water tests the centres of 5 m cells after automatic cleanup.
@@ -175,7 +174,7 @@ data/                           (gitignored; or point F_LIGHT_DATA to another dr
 
 ## SQLite views
 
-Open `data/index.sqlite` in DBeaver or `sqlite3` — two built-in views help manage the catalog:
+Open `data/index.sqlite` in DBeaver or `sqlite3`; two built-in views help manage the catalog:
 - `usable_imagery`: commercially redistributable, automatable primary/fallback imagery sources.
 - `needs_work`: sources still flagged `unknown` / `check` / `partial` / `unverified`.
 

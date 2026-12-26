@@ -5,13 +5,11 @@
 > manager (`apps/tools/game-controllers`)" and "Seed"; into the game: "Shipping" (`pnpm
 > controllers:export`); "At runtime". Open work: todo/controllers.md.
 > Layouts and browser mappings, and why they are apart: [CONTROLLER_LAYOUTS.md](CONTROLLER_LAYOUTS.md).
+> How the game reads controllers at all: [CONTROLLERS.md](CONTROLLERS.md).
 
 What the game knows about real controllers: their inputs by the maker's names, how each
 browser reads them, the default action for each input, and the known issues. It is built on
 the server in dev, checked by the owner on real hardware, and shipped into the game as data.
-
-The requirements, one checkbox each, are in [todo/controllers.md](todo/controllers.md).
-How the game reads controllers at all is in [CONTROLLERS.md](CONTROLLERS.md).
 
 ## Records
 
@@ -81,8 +79,8 @@ screen. It covers the owner's controllers: RadioMaster Pocket, Thrustmaster T.Fl
 One, Switch Pro Controller, Joy-Con L, R and the pair, Emax E8 (direct and through Betaflight
 on a Tinyhawk 3), the Quest 3 Touch Plus remotes, and one entry for
 every Xbox-style controller in Firefox on Windows, plus the known browser issues. Every
-fact links where it was looked up (on 2026-12-14). What could not be confirmed is marked
-`guessed` and says so in its notes.
+fact links where it was looked up. What could not be confirmed is marked `guessed` and says
+so in its notes.
 
 ## Names from SDL
 
@@ -95,21 +93,11 @@ update). Where ids are shared by unrelated cheap pads (like `0079:0006`) or SDL 
 `controllers/sdlNames.ts`): a model made from telemetry is named from it when the browser's
 name says nothing, with SDL as a `web` source. The game does not carry the table.
 
-Why only names (looked at on 2026-12-16):
-
-- SDL's button and axis maps (`a:b0`, `leftx:a0`, `dpup:h0.1`) are written per OS for SDL's own
-  drivers (XInput, DirectInput, evdev, IOKit), not for the browser's Gamepad API. Chrome and
-  Firefox number axes and hats their own way, and Chrome reads hats as one axis. They would be
-  guesses at best, and the pads SDL knows best are the ones browsers already report with the
-  standard layout.
-- It is a gamepad list. It has no EdgeTX, OpenTX, FrSky, RadioMaster or ExpressLRS radios and
-  only a few flight sticks (T16000M, TWCS throttle), so it does not help the controllers this
-  game is mostly for.
-- The browser-side projects are smaller or not for browsers: gamepad-api-mappings (MIT) was last
-  published in 2017 with a handful of entries; gamepad-helper (MIT, LizardByte; another package
-  of that name dates from 2023) names a few Xbox, PlayStation and Switch ids, with pictures under
-  CC BY 3.0; gamepad-node (ISC) is a Node library on native SDL that adds EmulationStation
-  configs, not something a web page can use.
+Why only names: SDL's button and axis maps are written per OS for SDL's own drivers, not for
+the browser's Gamepad API (Chrome and Firefox number axes and hats their own way), and the pads
+SDL knows best already come with the standard layout. It lists no RC radios and few flight
+sticks. The browser-side projects (gamepad-api-mappings, gamepad-helper, gamepad-node) are
+tiny, stale or not usable in a web page.
 
 ## The manager (`apps/tools/game-controllers`)
 
@@ -138,12 +126,7 @@ game's strings (`apps/web/src/i18n`) and VR board by path (`@web`). Players neve
   dot on the one connected now, the Issues tab and **New layout**. In a layout:
   - *Its names:* what the device calls itself, with the browsers each was seen in. Add one from the
     controllers connected or seen, or take one away.
-  - *The table* (`LayoutTable.vue`): Input, Kind and Default actions, then a column per mapping, any
-    browser first, and **Add mapping**. A column says what it is for, its status, its counts and
-    how many inputs it maps; the one read in this browser is highlighted, and Live while the
-    controller is connected. Its menu: What it is for, Record into it, Copy from another mapping,
-    Make it the one for any browser, Drop what repeats the default, Remove.
-    A cell shows its own channel, the default's in grey, "not in this browser" or "not mapped".
+  - *The table* (`LayoutTable.vue`): one column per mapping; see CONTROLLER_LAYOUTS.md, "The app".
   - *The drawing and the live channels* on the left. Each channel shows its value, a meter and the
     input mapped to it, and lights while it moves (amber when it is not mapped). With the
     controller connected the drawing moves with it (sticks lean, levers slide, hats point), and
@@ -158,9 +141,8 @@ game's strings (`apps/web/src/i18n`) and VR board by path (`@web`). Players neve
   channel and also which way it goes, which seeing that something moved cannot tell. Skip leaves
   an input as it was; the list below jumps to any. The review says what changes (moved, the other
   way round, new) and nothing is saved before it; saved facts are tested here, with what each move
-  read (`ChannelFact.reads`). **Record it for** chooses the mapping: any browser, or this browser
-  and system alone. Any browser comes first while it is empty or was tested in this browser; else this
-  browser's own, so what was tested elsewhere stays. A mapping is made only on saving. A controller with no inputs yet
+  read (`ChannelFact.reads`). **Record it for** chooses the mapping (CONTROLLER_LAYOUTS.md, "The
+  app"). A controller with no inputs yet
   starts from the usual sticks of its type (`starterInputs`). Code: `record.ts` in core (`Recorder`,
   `applyRecording`), `RecordPanel.vue`.
 - **Inputs and kinds:** a cell says where an input arrives (SA on axis 6), which is what the database is for;
@@ -193,11 +175,11 @@ game's strings (`apps/web/src/i18n`) and VR board by path (`@web`). Players neve
 - **Shared ids:** Firefox on Windows calls every XInput (Xbox-like) pad `xinput`, with no maker
   or model (`isSharedKey` in `controllerInfo.ts`). It names no product: in the seed
   it belongs to `xinput-gamepad`, "Xbox-style controller", whose one mapping fits them all, and it
-  has its own card in Seen by players. That entry can be merged into another (Frank, 2026-12-22:
-  into the Xbox One one, the dialog says what it means): every such pad then goes by that
-  entry's name and mapping, unless the player named it. Ship that controller again before the
-  next export, or these pads lose their built-in setup. Two of them on one computer share one saved setup.
-  Its mapping ships, so such a pad flies at once with the Xbox controls and the player can remap them.
+  has its own card in Seen by players. That entry can be merged into another (Frank: into the
+  Xbox One one; the dialog says what it means): every such pad then goes by that entry's name and
+  mapping, unless the player named it. Ship that controller again before the next export, or these
+  pads lose their built-in setup. Two of them on one computer share one saved setup. Its mapping
+  ships, so such a pad flies at once with the Xbox controls and the player can remap them.
 - **Any browser:** a mapping whose `when` has no browser, OS or version. It may name counts, or WebXR.
   One added from Seen by players is for the browser and system its setup was saved in; Make it the
   one for any browser turns it into the default (`asAnyBrowser`), and the others go on reading as they did.
@@ -226,7 +208,7 @@ game's strings (`apps/web/src/i18n`) and VR board by path (`@web`). Players neve
   from Frank's references (`remoteSvg.ts` in the app; core `gamepadSvg.ts` and `hotasSvg.ts`, also in
   the game's controller setup and ? card), with each part's actions beside it.
 - **Back:** each screen is a browser history entry, so the Back button, the browser's back
-  button, Esc and B on a gamepad all go back. Every button has a tooltip.
+  button, Esc and B on a gamepad all go back.
 - **Add an input not listed (capture):** in More, and at the end of a recording. Move one
   input through all its positions and let go. The page shows every raw
   channel, finds the one that moved and guesses its kind (`packages/core/src/controllers/
@@ -251,13 +233,12 @@ looked-up one from the seed. The Quest's flat browser does not list the remotes 
 so they can only be read inside VR. `input/xrRead.ts` reads them the same way for the game and
 the manager.
 
-The real remotes send more than the registry lists (seen 2026-12-18, Quest browser 158): 13
-buttons on the left and 12 on the right, not 8 and 7. Buttons 7 to 9 are analog finger sensors
-that rise as the hand closes round the remote, so nothing that must not fire by itself goes on
-them; the left Menu is button 12. The seed has these; the thumb rest is still a guess. The
-left Menu pauses (the menu action, as in Quest apps); until 2026-12-21 the seed gave it reset,
-so each press restarted a lesson step. The manager's database keeps the old action until
-its **Looked-up data** is loaded.
+The real remotes send more than the registry lists (Quest browser 158): 13 buttons on the left
+and 12 on the right, not 8 and 7. Buttons 7 to 9 are analog finger sensors that rise as the hand
+closes round the remote, so nothing that must not fire by itself goes on them; the left Menu is
+button 12. The seed has these; the thumb rest is still a guess. The left Menu pauses (the menu
+action, as in Quest apps). A manager database seeded before 2026-12-21 still gives it reset
+(each press restarted a lesson step) until its **Looked-up data** is loaded.
 
 **The remotes' drawing.** A hand remote's page draws it as the lessons do, from above and from
 its inner side, each part labelled with its input's actions (`apps/tools/game-controllers/src/remoteSvg.ts`,
@@ -385,22 +366,19 @@ back and maps its actions into the mapping shown as guessed (`channelsFromProfil
 split over two inputs in the file keeps its positive way only. The owner can also upload a photo as the model's image; nothing from vendor
 sites is fetched or committed.
 
-**Portable database files:** Export controller data writes one controller's model, inputs,
-layouts, mappings, sources, issues and photo to a versioned JSON file. Export
-database writes all of those records for every controller. Import accepts either portable file;
-records whose IDs already exist are skipped, and new records are checked by the same database
-validator before they are saved. Photos are embedded in the JSON file. These portable files
-preserve database details that game setup files do not, and are separate from the game's import
-and export format.
+**Portable database files:** Export controller data writes one controller's records (model,
+inputs, layouts, mappings, sources, issues, photo embedded) to a versioned JSON file; Export
+database writes every controller's. Import takes either: records whose ids exist are skipped,
+new ones pass the database validator first. They keep what game controller files do not, and
+are a separate format from those.
 
 ## Decisions
 
+Besides those stated above (a stick is two inputs, actions are game functions in Mode 2, defaults
+follow CONTROLLERS.md, `editedBy` decides what a seed import may overwrite):
+
 - Flat lists with stable ids, not one nested document per controller: the server stores and
   edits one record at a time, and a sync can merge record by record.
-- A stick is two inputs, one per axis.
-- Actions are game functions in Mode 2.
-- Defaults follow CONTROLLERS.md; looked-up vendor and MSFS defaults are sources.
-- `editedBy` decides what a seed import may overwrite.
 - A `doc` source kind for facts from this project's own docs.
 - One records table with JSON bodies rather than a table per record kind: the shape is
   checked by shared code in core, and new fields need no migration.
