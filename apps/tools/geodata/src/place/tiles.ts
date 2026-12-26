@@ -64,16 +64,18 @@ export async function tile(cacheKey: string, url: string, z: number, x: number, 
   return data;
 }
 
-/** A GET with retries, cached on disk under key (relative to the build cache). */
-export async function cached(key: string, url: string, part?: [from: number, bytes: number]): Promise<Buffer> {
+/** A GET with retries, cached on disk under key (relative to the build cache). keep false: only asked for, where it is much and used once. */
+export async function cached(key: string, url: string, part?: [from: number, bytes: number], keep = true): Promise<Buffer> {
   const file = join(BUILD_CACHE, key);
   if (!network.noCache && existsSync(file)) return readFileSync(file);
   if (network.offline) throw new Error(`offline, and not cached: ${key}`);
   for (let attempt = 0; ; attempt++) {
-    const response = await fetch(url, { headers: { 'User-Agent': UA, ...(part && { Range: `bytes=${part[0]}-${part[0] + part[1] - 1}` }) } });
-    if (part ? response.status === 206 : response.ok) {
-      const body = Buffer.from(await response.arrayBuffer());
+    // A line that drops is tried again as a refusal is: one of a scan's thousand pieces must not end it.
+    const body = await fetch(url, { headers: { 'User-Agent': UA, ...(part && { Range: `bytes=${part[0]}-${part[0] + part[1] - 1}` }) } })
+      .then(async (response) => ((part ? response.status === 206 : response.ok) ? Buffer.from(await response.arrayBuffer()) : undefined)).catch(() => undefined);
+    if (body) {
       if (!body.subarray(0, 200).toString().includes('"error"')) {
+        if (!keep) return body;
         mkdirSync(dirname(file), { recursive: true });
         // Whole at once: another build may be reading it.
         const mine = `${file}.${process.pid}.part`;

@@ -131,13 +131,20 @@ export function fillHoles({ width: W, height: H, cell, roof }: RoofGrid): Float3
 function smooth(g: RoofGrid): Float32Array {
   const { width: W, height: H } = g;
   let from = fillHoles(g);
+  const round = [-W - 1, -W, -W + 1, -1, 0, 1, W - 1, W, W + 1], near = new Float32Array(9);
   for (let pass = 0; pass < 3; pass++) {
     const to = new Float32Array(from);
     for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
-      const o = y * W + x, near: number[] = [];
-      for (const q of [o - W - 1, o - W, o - W + 1, o - 1, o, o + 1, o + W - 1, o + W, o + W + 1]) if (from[q] === from[q]) near.push(from[q]);
-      if (from[o] === from[o] ? near.length < 4 : near.length < 5) to[o] = NaN;
-      else to[o] = near.sort((a, b) => a - b)[near.length >> 1];
+      const o = y * W + x;
+      let n = 0;
+      for (let k = 0; k < 9; k++) {
+        const v = from[o + round[k]];
+        if (v !== v) continue;
+        let at = n++;
+        for (; at > 0 && near[at - 1] > v; at--) near[at] = near[at - 1];
+        near[at] = v;
+      }
+      to[o] = n < (from[o] === from[o] ? 4 : 5) ? NaN : near[n >> 1];
     }
     from = to;
   }
@@ -184,11 +191,17 @@ function tidy(g: RoofGrid, z: Float32Array, of: Int32Array, planes: Plane[]) {
     // Lone small ones go.
     for (let o = 0; o < of.length; o++) if (of[o] && size[of[o]] < least) of[o] = 0;
     for (let turn = 0; turn < 2; turn++) {
-      const was = Int32Array.from(of);
+      const was = Int32Array.from(of), round = [-W - 1, -W, -W + 1, -1, 1, W - 1, W, W + 1];
       for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
-        const o = y * W + x, near = [was[o - W - 1], was[o - W], was[o - W + 1], was[o - 1], was[o + 1], was[o + W - 1], was[o + W], was[o + W + 1]];
-        if (near.every((v) => v === was[o])) continue;
-        for (const v of near) if (v !== was[o] && near.filter((n) => n === v).length >= 5) { of[o] = v; break; }
+        // What most of the 8 round it are, it is too: 5 of 8 are found among the first 4.
+        const o = y * W + x;
+        for (let k = 0; k < 4; k++) {
+          const v = was[o + round[k]];
+          if (v === was[o]) continue;
+          let n = 1;
+          for (let j = k + 1; j < 8; j++) if (was[o + round[j]] === v) n++;
+          if (n >= 5) { of[o] = v; break; }
+        }
       }
     }
     if (!joined) break;
