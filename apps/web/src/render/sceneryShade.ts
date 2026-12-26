@@ -233,6 +233,16 @@ ${TIERS.map((_, i) => `uniform mat4 shadeMatrix${i};\nuniform vec2 shadeSize${i}
       CUSTOM_FRAGMENT_DEFINITIONS: `
 #ifdef SCENERY_SHADE
 ${TIERS.map((_, i) => `uniform highp sampler2DShadow shadeMap${i};`).join('\n')}
+// How much of the sun gets there: Babylon's computeShadowWithPCF3, four looks weighed over 3 x 3 pixels, without
+// what a map seen from the sun has no need of, and with half precision for all but the places.
+mediump float shadeAt(highp vec3 at, highp sampler2DShadow map, highp vec2 size) {
+  highp vec2 pixel = (0.5 * at.xy + 0.5) * size.x + 0.5, corner = floor(pixel) - 0.5;
+  highp float z = 0.5 * at.z + 0.5;
+  mediump vec2 in1 = pixel - floor(pixel), w0 = 3.0 - 2.0 * in1, w1 = 1.0 + 2.0 * in1;
+  highp vec2 a = (corner + ((2.0 - in1) / w0 - 1.0)) * size.y, b = (corner + (in1 / w1 + 1.0)) * size.y;
+  mediump vec4 lit = vec4(textureLod(map, vec3(a, z), 0.0), textureLod(map, vec3(b.x, a.y, z), 0.0), textureLod(map, vec3(a.x, b.y, z), 0.0), textureLod(map, vec3(b, z), 0.0));
+  return dot(lit, vec4(w0.x, w1.x, w0.x, w1.x) * vec4(w0.yy, w1.yy)) / 16.0;
+}
 #endif
 float sceneryShade(vec3 normalW) {
 #if defined(SCENERY_SHADE) && defined(SHADOWS)
@@ -248,7 +258,7 @@ ${trees ? '' : '#ifndef SCENERY_CASTS'}
     float edge = max(abs(at.x), abs(at.y));
     if (edge < 1.0) {
       float share = shadeLeft * (1.0 - smoothstep(${(1 - step / reach).toFixed(3)}, 1.0, edge));
-      sceneryShade += share * computeShadowWithPCF3(at, 0.5, shadeMap${i}, shadeSize${i}, 0.0, 0.0);
+      sceneryShade += share * shadeAt(at.xyz, shadeMap${i}, shadeSize${i});
       shadeLeft -= share;
     }
   }
