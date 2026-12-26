@@ -867,7 +867,18 @@ its cycles a frame (`/sys/class/kgsl/kgsl-3d0/gpu_clock_stats`: the time busy at
 Frames a second in the woods, all three together: S21 on High 27 -> 37, Blackview on Low 32 -> 35; `flight` level on both,
 Boston at 60 before and after on the S21 and the HP laptop.
 
-Tried and left out: the walls' depth first, then their colours (14 % more work: the chip skips hidden walls by itself).
+Then the scenery's shadow maps are looked up by a function of our own (`shadeAt`): the same four looks and weights as Babylon's, with half
+precision for all but the places. 3 % less over downtown (10.8 against 11.2 million, three runs of each in turns).
+
+Warm, 12 runs of Boston's flight one after the other: 58-59 fps through the 9th, then 52, 48, 46. Before: 43-44 from the 5th or 6th. It began
+cooler this time (24 °C), so part of the delay is that. The same frame also takes more cycles as the phone warms up (10 -> 11.4 million at 38 °C):
+its memory slows down too. So compare versions in turns, each from the same temperature.
+
+Tried and left out:
+- The walls' depth first, then their colours: 14 % more work, the chip skips hidden walls by itself.
+- Half precision for the walls' colours and light: nothing. A first try gave 7 %, from the shadow look-ups' places, which need the whole.
+- The same for trees and ground: 2 % at most.
+
 Where the rest goes in downtown Boston: walls a third, the scenery's shadow 12-14 %, the ground 16 %, passes 13 %.
 
 ### Water (25 December 2026)
