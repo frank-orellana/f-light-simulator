@@ -270,7 +270,7 @@ export class Quadcopter implements FlightModel {
     const dir = this.reversed ? -1 : 1; // turtle mode: props turning backwards push down the body's y
     // Ground effect: props blowing down at the ground close under them push harder.
     rotateInto(up, q, setVec(up, 0, 1, 0));
-    const ground = s.position[1] - world.heightAt(s.position[0], s.position[2]);
+    const ground = s.position[1] - world.heightAt(s.position[0], s.position[2], s.position[1]);
     const radius = this.spec.prop.diameter / 2, area = Math.PI * radius * radius;
     const across = magnitude(vb[0], vb[2]);
     for (let i = 0; i < 4; i++) {

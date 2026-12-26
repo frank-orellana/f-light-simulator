@@ -522,7 +522,7 @@ export class Helicopter implements FlightModel {
     const edgewise = Math.sqrt(Math.max(0, dot(local, local) - climb * climb));
     rotateInto(hub, q, rotor.hub);
     addScaled(hub, s.position, 1);
-    const ground = groundEffect(hub[1] - world.heightAt(hub[0], hub[2]), rotor.radius);
+    const ground = groundEffect(hub[1] - world.heightAt(hub[0], hub[2], hub[1]), rotor.radius);
     const loads = rotorLoads(rotor, this.omega, this.collective, climb, edgewise, this.induced, rho, this.loads);
     // The downwash follows the thrust with a lag: the air's own inertia (ESTIMATE: about the
     // time the wake takes to move a radius).
