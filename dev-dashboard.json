@@ -19,8 +19,14 @@
       "id": "preview",
       "kind": "preview",
       "name": "Preview Build",
-      "description": "Automatically rebuilds the production-optimized preview bundle (apps/web/.perf/preview) on every start, with no hot reload, and serves it with the local API Worker. Restart after code changes to rebuild. As players get it; pnpm preview --dev builds a developer snapshot (see the preview script's parameters).",
+      "description": "Automatically rebuilds the production-optimized preview bundle (apps/web/.perf/preview) on every start, with no hot reload, and serves it with the local API Worker. Restart after code changes to rebuild. As players get it, unless started with options, which make a developer snapshot.",
       "command": "pnpm preview",
+      "params": [
+        { "name": "--dev", "description": "Every developer feature below." },
+        { "name": "--drafts", "description": "Places not published yet, and unreleased modes, aircraft and maps." },
+        { "name": "--flight-log", "description": "Save, open and play flight logs." },
+        { "name": "--frame-rate", "description": "Show the frame rate from the start." }
+      ],
       "url": "http://localhost:4173",
       "healthUrl": "http://127.0.0.1:4173",
       "port": 4173,
