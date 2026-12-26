@@ -6,38 +6,30 @@ Known issues, to deal with later:
 - [ ] WebKit build 2413 (Playwright 1.66.1) fails the smoke test with a fatal `shader_compile`
       before the first frame; 2405 (1.66.0) passes. Does Safari show it too? Then raise the
       Playwright pin (DECISIONS.md, Tooling) (2026-12-19).
-- [ ] Quest 3 (2D browser, tested on main 2026-12-09): its own controllers are not gamepads
-      outside WebXR; a RadioMaster Pocket (ExpressELRS) works. High: 44-45 fps, RC view 27.
-      Medium: 72 fps (the display's cap), RC view 53. Probably mostly the radio screen's
-      video, fixed on 2026-12-15 (DONE.md). See TREES.md, Steps 1 and 2.
-      RC view measured again on 2026-12-15: Quest 3 High 64, Medium 90 (its cap). Budget phone
-      (PowerVR, 7 to 14 before) Low 24, Medium 17.
-- [ ] Security check, 2026-12-20 (Duet). Fixed in PR 72: Steam sign-in took an unsigned
-      claimed_id, and a tab in callbackURL redirected off-site. Left for later:
-      - [ ] Decide how `POST /v1/account/install` should handle shared devices. The same
-        telemetry install ID can belong to multiple accounts. Check what a link exposes
-        and whether linking needs proof of possession before changing that behavior.
-      - [ ] Enable Dependabot alerts in GitHub repository security settings.
+- [ ] Quest 3 (2D browser): its own controllers are not gamepads outside WebXR; a RadioMaster
+      Pocket works. RC view, 2026-12-15: High 64 fps, Medium 90 (its cap). Budget phone (PowerVR):
+      Low 24, Medium 17. TREES.md, Steps 1 and 2.
+- [ ] Security check, 2026-12-20 (Duet): decide how `POST /v1/account/install` should handle
+      shared devices. The same telemetry install ID can belong to several accounts. Check what a
+      link exposes and whether linking needs proof of possession before changing that behaviour.
 - [ ] Dev server, dev only:
       - [ ] Right after Vite re-optimises the Babylon dependencies, the first load can fail a
         shader (served HTML). A reload fixes it. Restart `pnpm dev` after a new Babylon import.
 - [ ] Performance, found with `pnpm bench` (PERFORMANCE.md):
-      - [ ] A cross-country flight in `pnpm bench` with the streamed world, from tiles kept on disk: it
-        leaves that world out, so it missed the stutter of December 2026 (PERFORMANCE.md). Count the
-        frames over 50 and 100 ms and the tiles asked for while standing still (should be 0).
+      - [ ] A cross-country flight in `pnpm bench` with the streamed world, from tiles kept on disk
+        (it leaves that world out, so it missed December's stutter). Count the frames over 50 and
+        100 ms and the tiles asked for while standing still (should be 0).
       - [ ] **Loading** (PERFORMANCE.md, Loading). The aircraft come first since 2026-12-15; the
         scenery still holds the script for seconds, and Fly waits for it on slow phones:
             - [ ] Look at `pnpm stats --remote` after a release: are the aircraft quicker on phones?
-            - [ ] Phones, 2026-12-17, dev server, first load (`?debug=1`): kPad, the aircraft
-              shows 5.8 s after opening (was about 15), S21 Ultra 5.8 s (preview model 0.4 s).
-              Frank's note of 2026-12-17 (15 s on the kPad, 8 s on the S21 Ultra on the selection
-              screen) is this item; changing the map no longer loads the model again (done file).
+            - [ ] Phones, first load (dev server, 2026-12-17): the aircraft shows 5.8 s after opening
+              on the kPad and the S21 Ultra (Frank's note: 15 s and 8 s before).
             - [ ] The map's ground and buildings in pieces too (`buildField`: one task of 2 s with
               the CPU 4× slower; the trees are done). Since 2026-12-23 1.9 s on the Blackview, was 4.3.
             - [ ] Smaller tree pictures: `billboards.png` is 2.7 MB; KTX2, below.
-      - [ ] The woods on Medium and High, slow on nearly every device (Quest 3 46 fps, but 90 and 76 on 2026-12-23, not in VR; HP Pavilion
-        30, S21 Ultra on High 10-15): on Medium, most of it is the near trees' leaf clusters.
-        The most important one for VR.
+      - [ ] The woods on Medium and High, slow on nearly every device (HP Pavilion 30 fps, S21 Ultra
+        on High 10-15; Quest 3 flat 90 and 76 on 2026-12-23): on Medium, mostly the near trees' leaf
+        clusters. The most important one for VR.
       - [ ] S21 Ultra, Firefox, High: slower since 2026-12-15 (chase 55, then 46 fps), not from
         heat. The trees drawn near to far? Try without `setRenderingOrder` (`scene.ts`).
       - [ ] Texture memory: 150 MB on Low, 280 on High. The ground photos, the world's base
@@ -47,7 +39,7 @@ Known issues, to deal with later:
       - [ ] A VR scene in the benchmark: two eyes, perhaps with an emulated headset (Meta's
         Immersive Web Emulator) in headless Chromium.
 - [ ] Check with a free camera from outside the flying area that window bands and roofs no
-      longer show through the boundary wall (fixed 2026-12-16, DONE.md).
+      longer show through the boundary wall (fixed 2026-12-16).
 - [ ] Boundary haze wall: check it up close on a phone and on a computer.
 - [ ] Stall warning: tune the 0.85 on / 0.80 off thresholds in flight (it now beeps, and the
       wing buffets from 0.9: heard, and shaking the views on board).
@@ -81,19 +73,6 @@ Known issues, to deal with later:
         into composables, and deduplicate the building and leaf helpers between `field.ts`
         (Codex's lane) and the `world*.ts` files (those share `worldFiles.ts` since 2026-12-23).
 
-## Repository (Frank, on GitHub)
-
-- [ ] Delete the 27 merged branches; GitHub refuses branch deletes from cloud tasks (2026-12-19,
-      list checked again 2026-12-21). Every one has a merged PR and no commits that main lacks:
-      chore/pin-pnpm, ci/actions-node24, ci/check-on-main, deps/updates-2026-12-19,
-      docs/branch-cleanup-todo, maps/marshfield-one-copy, race/two-way-gates, asset-pipeline-and-tool-tests,
-      core-wind-boxes-trees, docs/beta-decisions, docs/platform-differences, docs/todo-reorg,
-      easy-todos-5, easy-todos-6, feat/telemetry-offline, feat/telemetry-runtime,
-      firefox-controller-notice, fix/fps-overlay-can-be-turned-off, fix/openfreemap-empty-tiles,
-      fix/profile-other-tab, geodata-trees-v2-landmarks-coverage, joystick-mouse-and-todos-4,
-      medium-todos-1, sdl-controller-names, seed-joycon-elrs, sim-todos-batch-3,
-      test/smoke-firefox-webkit. Keep perf/mesh-evaluation (13 commits never merged) until decided.
-
 ## Security audit, 2026-12-25 (Duet)
 
 Read: the server's routes, sign-in (email codes, passwords, Google, Steam), sessions, SQL, rate
@@ -125,10 +104,6 @@ the password and the session once the owner signs in with a code (Better Auth do
       updater checks the publisher, todo/platforms.md, Packaging), keep the R2 key that can write
       `desktop/windows/` on Frank's PC only, separate from the places' keys if the stores share a
       bucket.
-- [ ] `pnpm audit`: 27 advisories (21 high), all in electron-builder's build-time packages (`tar`
-      below 8, `minimatch`, `semver`); nothing in what the game, the server or the installed app
-      runs. Take electron-builder's update when Dependabot offers it, or a pnpm override of `tar`
-      (8.0.2 or later) if `pnpm desktop:installer` still passes.
 - [ ] Steam tickets (when the Steam build signs in): send an identity with each ticket
       (`AuthenticateUserTicket`'s `identity`, as Valve advises) and require it on the server, so a
       ticket made for another service cannot sign in here.
@@ -158,24 +133,14 @@ Left for later:
         the same moment can pass the 300 per 10 minutes cap. Low risk behind the per-IP limit;
         an insert that counts in the same statement, or a D1 batch, would close it.
 - [ ] **Good practices:**
-      - [ ] `pnpm alloc` (2026-12-23, Node 22) finds 2.4 to 6.7 KB allocated per flight step on
-        every aircraft, not the 20 bytes of the 2026-12-20 audit: about 0.6 to 1.6 MB a second at
-        240 Hz. Found (cloud, 2026-12-23, V8's sampling heap profiler with collected objects kept):
-        `Math.hypot`, which V8 does not inline, boxed its answer and the numbers round it, about
-        0.7 KB a step on its own. Core's `magnitude()` (math.ts) now stands in for it in the step's
-        files (not `length`, whose last digit the model files depend on), and `turnBy` reads the
-        quaternion without destructuring: one aircraft at a time, 3 runs each, cadet 3.0 to 3.4 KB
-        down to 1.2 to 1.7, heliPiston 2.9 to 3.1 down to 1.0 to 1.2, whoop 2.1 to 2.8 down to 0.6
-        to 1.2, and the step 10 to 30 % faster. What is left is boxed numbers in the big `step` functions (airplane, helicopter)
-        and in helpers they call without inlining them (`dot`, `restHeight`); runs of the same
-        build differ by up to 3 times, because V8's inlining choices change from run to run.
-        Measured on the Blackview (2026-12-23, Chrome 159, `pnpm prof flight --preset low --aircraft
-        cadet --android`, before and after in turns): the step 45 to 39.5 KB a frame, about 12 % less
-        (not the 42 % of Node on the PC); the whole frame the same (142 to 146 KB) and so is the frame
-        rate (16.3 to 16.5 fps, two flights each). So this is not what holds that phone back:
-        drawing is. Of the step's garbage most is in the contacts: `touchAt` (world.ts),
-        `insideStructure` (world.ts) and `contactForces` (contacts.ts), 32 of 45 KB before.
-        For a desktop agent, on the PC and a phone:
+      - [ ] Garbage in the flight step (`pnpm alloc`). Node, 2026-12-23: 1.0 to 1.7 KB a step after
+        `magnitude()` replaced `Math.hypot` (which V8 boxes) and `turnBy` stopped destructuring; what
+        is left is boxed numbers in the big `step` functions (airplane, helicopter) and helpers they
+        do not inline (`dot`, `restHeight`); runs differ up to 3 times as V8's inlining changes. On the
+        Blackview (Chrome, `pnpm prof flight --preset low --aircraft cadet --android`) the step makes
+        about 40 KB a frame, most in the contacts (`touchAt`, `insideStructure` in world.ts,
+        `contactForces` in contacts.ts), but the frame rate did not change: drawing holds that phone
+        back. For a desktop agent, on the PC and a phone:
         1. In Chrome (desktop, then the Blackview by remote debugging), fly the cadet for a minute,
            DevTools Memory, "Allocation sampling", and rank what is allocated under the flight
            step; the browser's V8 may inline differently from Node.

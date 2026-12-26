@@ -52,7 +52,7 @@ platforms it affects. Sound and full screen on the keyboard are in [Screen and s
       hidden there (`canEnterVr`). *Apps, iOS.*
 - [ ] Offline in the browser: no web app manifest or service worker, so the site needs a
       connection; only the desktop app plays its bundled places offline. Maps can be kept on the
-      device since 2026-12-24 (Settings, Downloads), so what is missing is the page itself. Decide with the Quest PWA
+      device (Settings, Downloads); what is missing is the page itself. Decide with the Quest PWA
       (below) whether phones and computers get an installable site. *Web.*
       - [ ] Frank, 2026-12-18: the sim needs to work offline.
 - [P] Browser tests: run the smoke test in Firefox and WebKit too (welcome to free flight on pull
@@ -142,70 +142,35 @@ before building further.
       with Bubblewrap `--metaquest`, signing and Digital Asset Links. Sideload on Quest 3.
       Test immersive launch directly into WebXR, session failure, exit and re-entry.
       Automate launch paths with mocked XR and verify tracking and comfort on hardware.
-- [ ] Quest 3 immersive VR (WebXR). The basic dev test (`?xr=1`) enters VR and flies with
-      a gamepad or real radio without UI (DONE.md). Could ship as a web app in the Meta store.
-      Remaining:
+- [ ] Quest 3 immersive VR (WebXR): flies with a gamepad, a radio or the remotes. Could ship as a
+      web app in the Meta store. Remaining:
       - [ ] Supported immersive flight.
-      - [P] Measure frame rate (72–90 fps, drawn per eye): reports from VR carry `xr` and the
-        eyes' pixels, and `pnpm stats` lists them apart ("high VR"). First flight (2026-12-18): 55 fps on
-        High against 90 Hz. VR now asks for 72 Hz with fixed foveation, and an automatic preset
-        steps down under 65 fps in VR, never below Medium (Low is too poor there), and the flat
-        screen's comes back after. Check Medium holds 72; if not, make Medium cheaper in VR.
-        Measured 2026-12-18 on Quest 3 (browser 158, Babylon 9.40), Medium, ground view: 61–65 fps
-        at 72 Hz, CPU-bound (GPU about 40% busy). Babylon's drawing is 61% of CPU time: about
-        390 draw calls for 188 meshes, every one sent once per eye (40%), and the 4300-mesh
-        visibility pass run once per eye (13%); the game's own code is about 3%. Shadows off gave
-        +4 fps, trees off +4, fog and buildings nothing. Since 2026-12-23 both eyes are drawn in
-        one pass (`render/multiview.ts`; PERFORMANCE.md, "VR: both eyes in one pass"): lessons at
-        72, Medium and High 70–72. Its 2 fps of 2026-12-18 did not come back; the cause was not found.
-        Still to do: Frank wearing it; woods and races.
-        Quad layers for sharper panels can be tried now (the layers feature is on).
-      - [P] In-world UI (the DOM is not visible in immersive VR): `render/xrPanels.ts`. The
-        flight readouts and an alert on a board below the view, on the seat; the Menu control
-        pauses with a menu (Resume, Reset, the next view, Reset view, Leave VR), picked with a
-        stick and the trigger or the stick right. The paused flight keeps drawing in VR. A drone's
-        OSD in its FPV view, as its goggles show it (the readouts board then shows only an alert);
-        untried on a headset. A lesson's step on a board beside the readouts, its result and
-        choices as a menu (TRAINING.md, Phase 6); a race's clock, laps and results the same
-        way, its countdown and missed gate on the readouts. The remotes point at the menu (a
-        laser each; the item touched is picked, the trigger chooses). Untried on a headset.
-      - [ ] VR usability first (Frank, 2026-12-21):
-        - [P] First time in VR: a board teaching the remotes (fly, pause with Menu, pick and
-              choose in menus, change view, reset view, leave VR), closed with the trigger; again
-              from the pause menu ("Remote controls").
-        - [P] Throttle on the left trigger by default (the Quest sticks spring back to centre);
-              left stick up and down free; changeable later in the remotes' setup.
-        - [P] The readouts board out of the way (it sat between the pilot and the airplane):
-              lower and to the right; and movable: point at a board, hold the grip, move it;
-              where it was put is kept, on that headset, for the next times in VR ("Put boards
-              back" in the pause menu undoes it).
-        - [P] The lesson board follows the view (lazy follow): it stays low in the view, beside
-              the aircraft being watched, and catches up when the head turns past a margin.
-        - [P] The stick arrows move off the real remotes onto the lesson board, as a drawing
-              of the remotes (TRAINING.md, "Your controller").
-              All five built 2026-12-21, untried on a headset. Throttle on the stick is a setting
-              (Settings > General, Flying, 2026-12-22).
-        - [P] The radio in VR's Ground view (Frank, 2026-12-21: "if it's not too costly"). The
-              flat screen's radio draws the aircraft's onboard camera, a second render of the
-              scene (`render/radioScreen.ts`); in VR it is off (`scene.ts`, `radio.update(vr ?
-              null …)`), the Quest already short of 72 fps. Cheap first: the transmitter on a
-              board in the hands (or the real remotes' place), with its gimbals and the
-              telemetry line, no video. The video after single-pass stereo or a cheaper radio
-              pass, measured on the Quest (`pnpm stats`, "high VR").
-              Done cheap (`render/xrRadio.ts`): a board low in front, gimbals and telemetry, the
-              grip moves it; untried on the headset. Left: the video.
-        - [P] The comfort chase nearer, as large as on a PC (Frank, 2026-12-22): 1.3 spans behind,
-              it was 2.2 and at least 3 m. In flight it still trailed 2 m further back; fixed the same day
-              (`vrChase.test.ts`). Untried on the headset.
-        - [P] Blurry text (Frank, 2026-12-22): 1.2 times the pixels per side (`VR_PIXELS`, xr.ts),
-              no foveation while the guide or the menu is read, both boards denser with larger
-              words. To measure on the Quest: the frame rate with those pixels (`pnpm stats`,
-              "high VR"); lower it if it drops.
-        - [P] Flying VR with a gamepad or a radio (Frank, 2026-12-22): the lesson names and draws
-              its two sticks; Start pauses, A chooses, B goes back; no remotes' guide at the
-              start; a controller not set up says so. Tried with a pretend gamepad in the
-              emulator only. Left: a radio has no button to pause, unless set up with one; setting
-              a controller up without leaving VR.
+      - [P] Frame rate (72–90 fps): VR asks for 72 Hz with fixed foveation; an automatic preset
+        steps down under 65 fps in VR, never below Medium. Both eyes in one pass since 2026-12-23
+        (`render/multiview.ts`; PERFORMANCE.md, "VR: both eyes in one pass"): lessons at 72, Medium
+        and High 70–72. `pnpm stats` lists VR reports apart ("high VR"). Left: Frank wearing it;
+        woods and races. Quad layers for sharper panels can be tried (the layers feature is on).
+      - [P] In-world UI (`render/xrPanels.ts`; the DOM is not visible in immersive VR): readouts and
+        alerts on a board; the Menu control pauses with a menu picked by stick, trigger or a laser
+        from each remote; a drone's OSD in its FPV view; a lesson's step and result (TRAINING.md,
+        Phase 6); a race's clock, laps and results. Untried on a headset.
+      - [ ] VR usability (Frank, 2026-12-21 and 2026-12-22). All built, untried on a headset:
+        - [P] First time in VR: a board teaching the remotes, again from the pause menu ("Remote controls").
+        - [P] Throttle on the left trigger by default (the Quest sticks spring back); on the stick is a
+              setting (Settings > General, Flying).
+        - [P] The readouts board lower and to the right, and movable by the grip; kept per headset
+              ("Put boards back" undoes it).
+        - [P] The lesson board follows the view lazily, low beside the aircraft.
+        - [P] The stick arrows on the lesson board, as a drawing of the remotes (TRAINING.md, "Your controller").
+        - [P] The radio in VR's Ground view (Frank: "if it's not too costly"): a board with gimbals and
+              telemetry (`render/xrRadio.ts`), no video. Left: the video, after a cheaper radio pass
+              measured on the Quest (`pnpm stats`, "high VR").
+        - [P] The comfort chase nearer: 1.3 spans behind (`vrChase.test.ts`).
+        - [P] Sharper text: 1.2 times the pixels per side (`VR_PIXELS`, xr.ts), no foveation while a
+              guide or menu is read. Measure the frame rate with it on the Quest; lower it if it drops.
+        - [P] Flying VR with a gamepad or a radio: the lesson draws its two sticks; Start pauses, A
+              chooses, B goes back. Tried in the emulator only. Left: a radio has no button to pause
+              unless set up with one; setting a controller up without leaving VR.
       - [P] Headset cameras for Ground and Cockpit: the headset rides a seat per view (the
         pilot's spot, or the eye on the aircraft); Reset view recentres. Untried on a headset.
       - [P] No Chase view (motion sickness): left out of the views in VR; a crash from on board
