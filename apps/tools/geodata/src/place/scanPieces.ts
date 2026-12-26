@@ -8,8 +8,8 @@ import { cached } from './tiles.ts';
 export type LatLon = readonly [lat: number, lon: number];
 export interface Points {
   count: number;
-  /** The next point's place on the scan's map, its height, m, and its mark. */
-  next(): { x: number; y: number; height: number; kind: number };
+  /** The next point's place on the scan's map, its height, m, its mark, and whether its pulse of light met nothing after it. One object for all: read it before the next. */
+  next(): { x: number; y: number; height: number; kind: number; last: boolean };
   /** A place on the scan's map, in degrees. */
   at(x: number, y: number): LatLon;
   free(): void;
@@ -21,28 +21,43 @@ const R = 6378137, DEG = 180 / Math.PI;
 const mx = (lon: number) => R * lon / DEG, my = (lat: number) => R * Math.log(Math.tan(Math.PI / 4 + lat / DEG / 2));
 const fromMercator = (x: number, y: number): LatLon => [(2 * Math.atan(Math.exp(y / R)) - Math.PI / 2) * DEG, x / R * DEG];
 
+export interface Detail {
+  /** The finest level that is read; or the one whose points are this near to each other, m: the same for every scan. */
+  depth?: number; spacing?: number;
+  /** Their points stay on the disk. */
+  keep?: boolean;
+}
 /** The pieces that meet one of the boxes, down to a level. scan: a folder with / at its end, or a STAC collection's items. */
-export const scanPieces = (scan: string, project: string, boxes: readonly Bounds[], depth = Infinity): Promise<Piece[]> =>
-  (scan.endsWith('/') ? entwine : swissSheets)(scan, project, boxes, depth);
+export const scanPieces = (scan: string, project: string, boxes: readonly Bounds[], { depth = Infinity, spacing = 0, keep = true }: Detail = {}): Promise<Piece[]> =>
+  scan.endsWith('/') ? entwine(scan, project, boxes, depth, spacing, keep) : swissSheets(scan, project, boxes, depth);
 
 /** A decoder's points: its record is in the file's own units. */
 function points(laz: LazPerf, decoder: { getPoint(to: number): void; delete(): void }, from: number, header: Buffer, count: number, at: Points['at']): Points {
   const wide = (header[104] & 63) >= 6, size = header.readUInt16LE(105), to = laz._malloc(size);
   const scale = [131, 139, 147].map((o) => header.readDoubleLE(o)), shift = [155, 163, 171].map((o) => header.readDoubleLE(o));
+  let d = new DataView(laz.HEAPU8.buffer, to, size);
+  const point = { x: 0, y: 0, height: 0, kind: 0, last: true };
   return {
     count, at,
     next() {
       decoder.getPoint(to);
-      const d = new DataView(laz.HEAPU8.buffer, to, size), of = (k: 0 | 1 | 2) => d.getInt32(4 * k, true) * scale[k] + shift[k];
-      return { x: of(0), y: of(1), height: of(2), kind: wide ? d.getUint8(16) : d.getUint8(15) & 31 };
+      if (d.buffer !== laz.HEAPU8.buffer) d = new DataView(laz.HEAPU8.buffer, to, size); // its memory grew
+      const pulse = d.getUint8(14), nth = wide ? pulse & 15 : pulse & 7, all = wide ? pulse >> 4 : pulse >> 3 & 7;
+      point.x = d.getInt32(0, true) * scale[0] + shift[0];
+      point.y = d.getInt32(4, true) * scale[1] + shift[1];
+      point.height = d.getInt32(8, true) * scale[2] + shift[2];
+      point.kind = wide ? d.getUint8(16) : d.getUint8(15) & 31;
+      point.last = nth >= all;
+      return point;
     },
     free() { decoder.delete(); laz._free(from); laz._free(to); },
   };
 }
 
-async function entwine(scan: string, project: string, boxes: readonly Bounds[], depth: number): Promise<Piece[]> {
+async function entwine(scan: string, project: string, boxes: readonly Bounds[], deepest: number, spacing: number, keep: boolean): Promise<Piece[]> {
   const get = async (path: string) => JSON.parse((await cached(`lidar/${project}/${path}`, `${scan}${path}`)).toString());
-  const { bounds } = await get('ept.json') as { bounds: number[] }, side = bounds[3] - bounds[0], keys: string[] = [];
+  const { bounds, span } = await get('ept.json') as { bounds: number[]; span: number }, side = bounds[3] - bounds[0], keys: string[] = [];
+  const depth = spacing ? Math.min(deepest, Math.ceil(Math.log2(side / span / spacing))) : deepest;
   const around = boxes.map((b) => [mx(b.west), my(b.south), mx(b.east), my(b.north)]);
   const list = async (under: string): Promise<void> => {
     for (const [key, count] of Object.entries(await get(`ept-hierarchy/${under}.json`) as Record<string, number>)) {
@@ -53,7 +68,7 @@ async function entwine(scan: string, project: string, boxes: readonly Bounds[], 
   };
   await list('0-0-0-0');
   return keys.map((key) => async (laz) => {
-    const file = await cached(`lidar/${project}/${key}.laz`, `${scan}ept-data/${key}.laz`), from = laz._malloc(file.length), zip = new laz.LASZip();
+    const file = await cached(`lidar/${project}/${key}.laz`, `${scan}ept-data/${key}.laz`, undefined, keep), from = laz._malloc(file.length), zip = new laz.LASZip();
     laz.HEAPU8.set(file, from);
     zip.open(from, file.length);
     return points(laz, zip, from, file, zip.getCount(), fromMercator);

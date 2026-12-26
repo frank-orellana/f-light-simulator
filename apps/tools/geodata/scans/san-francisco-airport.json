@@ -1,0 +1,187 @@
+{
+ "name": "San Francisco International's terminals, garages and hangars",
+ "scan": "https://s3-us-west-2.amazonaws.com/usgs-lidar-public/CA_CaliforniaGaps_3_B23/",
+ "credit": "USGS 3D Elevation Program, 2023 (public domain)",
+ "origin": {
+  "lat": 37.6155,
+  "lon": -122.387
+ },
+ "area": {
+  "west": -900,
+  "south": -900,
+  "east": 900,
+  "north": 900
+ },
+ "unmarked": true,
+ "rest": {
+  "name": "Building",
+  "least": 600
+ },
+ "zones": [
+  {
+   "name": "Parked plane",
+   "skip": true,
+   "outline": [
+    [-153, -259], [-94, -259], [-94, -334], [-153, -334]
+   ]
+  },
+  {
+   "name": "Footbridge to the garage",
+   "facade": "glass",
+   "wall": [198, 204, 206],
+   "deep": 5,
+   "outline": [
+    [15, 278], [26, 280], [39, 249], [26, 244]
+   ]
+  },
+  {
+   "name": "Footbridge to the garage",
+   "facade": "glass",
+   "wall": [198, 204, 206],
+   "deep": 5,
+   "outline": [
+    [228, 148], [277, 161], [279, 150], [230, 136]
+   ]
+  },
+  {
+   "name": "Footbridge to the garage",
+   "facade": "glass",
+   "wall": [198, 204, 206],
+   "deep": 5,
+   "outline": [
+    [119, -51], [129, -49], [143, -89], [131, -92]
+   ]
+  },
+  {
+   "name": "Road and railway on stilts",
+   "skip": true,
+   "outline": [
+    [-219, 134], [-72, 186], [-66, 169], [-166, 134], [-219, 119]
+   ]
+  },
+  {
+   "name": "Road and railway on stilts",
+   "skip": true,
+   "outline": [
+    [-159, -92], [-31, -57], [-17, -75], [-28, -85], [-156, -110]
+   ]
+  },
+  {
+   "name": "Road and railway on stilts",
+   "skip": true,
+   "outline": [
+    [-850, -205], [-815, -205], [-815, -335], [-850, -335]
+   ]
+  },
+  {
+   "name": "Road and railway on stilts",
+   "skip": true,
+   "outline": [
+    [-730, -220], [-685, -220], [-645, -355], [-650, -385], [-730, -330]
+   ]
+  },
+  {
+   "name": "Railway on stilts",
+   "skip": true,
+   "outline": [
+    [-535, -30], [-512, -30], [-484, -150], [-520, -152]
+   ]
+  },
+  {
+   "name": "Central garage",
+   "facade": "decks",
+   "wall": [186, 184, 176],
+   "outline": [
+    [-9, 206], [0, 234], [78, 253], [184, 206], [225, 178], [238, 103], [216, 100], [159, -19], [156, -41], [78, -62], [75, -41], [-25, 13], [-87, 16], [-87, 88], [-62, 103], [-25, 181]
+   ]
+  },
+  {
+   "name": "International garage",
+   "facade": "decks",
+   "wall": [186, 184, 176],
+   "outline": [
+    [-570, 110], [-310, 110], [-310, 85], [-410, 50], [-410, 10], [-555, -30], [-570, 0]
+   ]
+  },
+  {
+   "name": "International garage",
+   "facade": "decks",
+   "wall": [186, 184, 176],
+   "outline": [
+    [-515, -155], [-370, -115], [-325, -145], [-325, -170], [-500, -220]
+   ]
+  },
+  {
+   "name": "International Terminal",
+   "facade": "glass",
+   "wall": [198, 204, 206],
+   "outline": [
+    [-312, 144], [-297, 169], [-150, 206], [-137, 150], [-153, 75], [-131, -6], [-87, -75], [-50, -81], [-50, -131], [-200, -172], [-219, -131], [-312, -125], [-281, -75], [-312, 44], [-356, 63]
+   ]
+  },
+  {
+   "name": "Kerb of the departures road",
+   "skip": true,
+   "outline": [
+    [5, -58], [118, -74], [118, -92], [60, -94], [8, -76]
+   ]
+  },
+  {
+   "name": "Kerb of the departures road",
+   "skip": true,
+   "outline": [
+    [-52, 208], [-52, 245], [0, 280], [14, 260], [-10, 232]
+   ]
+  },
+  {
+   "name": "Kerb of the departures road",
+   "skip": true,
+   "outline": [
+    [40, 278], [100, 280], [100, 262], [40, 250]
+   ]
+  },
+  {
+   "name": "Kerb of the departures road",
+   "skip": true,
+   "outline": [
+    [120, 268], [162, 252], [160, 232], [122, 244]
+   ]
+  },
+  {
+   "name": "Kerb of the departures road",
+   "skip": true,
+   "outline": [
+    [256, 210], [272, 210], [276, 165], [258, 165]
+   ]
+  },
+  {
+   "name": "Kerb of the departures road",
+   "skip": true,
+   "outline": [
+    [230, 136], [262, 142], [262, 118], [230, 118]
+   ]
+  },
+  {
+   "name": "Kerb of the departures road",
+   "skip": true,
+   "outline": [
+    [274, 135], [286, 135], [284, 100], [272, 100]
+   ]
+  },
+  {
+   "name": "Kerb of the departures road",
+   "skip": true,
+   "outline": [
+    [-94, 168], [-78, 168], [-78, 150], [-94, 150]
+   ]
+  },
+  {
+   "name": "Terminals",
+   "facade": "glass",
+   "wall": [212, 210, 202],
+   "outline": [
+    [-600, 400], [-340, 680], [60, 680], [330, 480], [580, 340], [580, 120], [460, -130], [300, -130], [280, -600], [0, -600], [-70, -180], [-240, -480], [-340, -480], [-340, -400], [-210, -150], [-210, -60], [-340, 200], [-600, 310]
+   ]
+  }
+ ]
+}

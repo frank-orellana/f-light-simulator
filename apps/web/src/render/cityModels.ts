@@ -158,7 +158,7 @@ function* meshData(list: readonly Placed[], x0: number, z0: number, range: Range
         used[q] = n;
         indices[k++] = n;
         positions[3 * n] = x + px - x0;
-        positions[3 * n + 1] = ground + (py < 0 && !b.sea ? -foundation : py);
+        positions[3 * n + 1] = ground + (py < 0 && !b.sea ? Math.min(py, -foundation) : py);
         positions[3 * n + 2] = z + pz - z0;
         normals[4 * n] = Math.round(nx * 127);
         normals[4 * n + 1] = Math.round(ny * 127);

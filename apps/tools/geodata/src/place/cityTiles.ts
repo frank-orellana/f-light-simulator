@@ -34,6 +34,8 @@ export interface CityPart {
   error?: number;
   /** How far the one near by may be, m: for a model with more in it than shows. */
   fine?: number;
+  /** How far down its walls go, m, on a slope. */
+  foot?: number;
 }
 /** What a city's reader gives: the buildings that a tile of the world meets, those over its edge too. */
 export type CityReader = (tile: TileKey) => AsyncIterable<CityPart>;
@@ -50,8 +52,8 @@ export async function bakeCityTile(tile: TileKey, parts: CityReader, photos: rea
   /** Where each building that is in stands: the city has some twice. */
   const stood: { lat: number; lon: number; tall: number; area: number }[] = [];
   /** Heights from the ground, or a bridge's from the sea. */
-  function add(solid: Solid, centre: GeoPoint, lot: number, look: CityPart['look'], { bridge = false, error = 2, fine }: Pick<CityPart, 'bridge' | 'error' | 'fine'> = {}) {
-    const { points, faces, large, own } = facesOf(solid, { raised: bridge, error, fine });
+  function add(solid: Solid, centre: GeoPoint, lot: number, look: CityPart['look'], { bridge = false, error = 2, fine, foot }: Pick<CityPart, 'bridge' | 'error' | 'fine' | 'foot'> = {}) {
+    const { points, faces, large, own } = facesOf(solid, { raised: bridge, error, fine, foot });
     if (!faces.length) return;
     /** Its triangles that face up by more than this, on the tile. */
     const from = (up: number) => solid.triangles.map((t) => t.map((i) => solid.points[i])).filter((t) => upward(t) > up).map((t) => t.map(([x, , z]) => {
@@ -80,7 +82,7 @@ export async function bakeCityTile(tile: TileKey, parts: CityReader, photos: rea
   }
 
   const near = scannedBuildings().filter((s) => { const [u, v] = inTile(s.lat, s.lon); return u > -0.6 && v > -0.6 && u < 1.6 && v < 1.6; });
-  const addScanned = (s: ScannedBuilding) => add(solidOf(s), { lat: s.lat, lon: s.lon, elevation: 0 }, numberOf(s.name + (s.facade ? '' : s.points.length + s.lat)), (tall, area, lot) => (s.facade && s.wall ? { facade: s.facade, wall: s.wall, roof: s.roof } : bySize(tall, area, lot)), { bridge: s.bridge, error: 1 }); // roofs that lie near each other's heights: 2 m made tents of them
+  const addScanned = (s: ScannedBuilding) => add(solidOf(s), { lat: s.lat, lon: s.lon, elevation: 0 }, numberOf(s.name + (s.facade ? '' : s.points.length + s.lat)), (tall, area, lot) => (s.facade && s.wall ? { facade: s.facade, wall: s.wall, roof: s.roof } : bySize(tall, area, lot)), { bridge: s.bridge, foot: s.foot, error: 1 }); // roofs that lie near each other's heights: 2 m made tents of them
   for (const s of near) if (!s.rest) addScanned(s);
   const scanned = cover.slice();
   // Nothing else stands among the terminals: the scan has all that there is.

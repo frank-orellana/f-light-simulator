@@ -7,6 +7,7 @@ import type { ScanPlan } from './scanned.ts';
 import { scanPieces } from './scanPieces.ts';
 import { geoToLocal } from './simCore.ts';
 import { cached } from './tiles.ts';
+import { findRoofs, RULES } from './unmarkedRoofs.ts';
 
 export interface ScanGrid {
   /** Cells east and north from the area's south-west corner; cell: their side, m. */
@@ -20,7 +21,7 @@ export interface ScanGrid {
   latAt: (z: number) => number; lonAt: (x: number) => number;
 }
 /** The scan's own marks. */
-const GROUND = 2, BUILDING = 6, NOISE = [7, 18], WATER = 9, BRIDGE_DECK = 17;
+const GROUND = 2, BUILDING = 6, NOISE = [7, 18], WATER = 9, BRIDGE_DECK = 17, NOT_BUILT = [...NOISE, WATER, BRIDGE_DECK, 20];
 type Ring = (readonly [number, number])[];
 
 /** Marks a grid's cells whose middle is in one of the outlines, in cells. */
@@ -36,18 +37,18 @@ export function mark(outlines: readonly Ring[], W: number, H: number): Uint8Arra
 }
 
 /**
- * The scan's buildings and ground over a plan's area; of a plan of bridges their decks, the ground and the water.
+ * The scan's buildings and ground over a plan's area, found by what they look like where the plan says that none are marked (unmarkedRoofs.ts); of a plan of bridges their decks, the ground and the water.
  * Decks are what the scan marks as such outside the outlines or, where the plan says that it marks none, the highest of anything inside them.
- * Read once: another area or scan has another file.
+ * Read once: another area or scan has another file. keep false: nothing of it stays on the disk.
  */
-export async function readScan(plan: ScanPlan): Promise<ScanGrid> {
+export async function readScan(plan: ScanPlan, keep = true): Promise<ScanGrid> {
   const { origin, area, bridges } = plan, cell = bridges ? 1 : 0.5, W = (area.east - area.west) / cell, H = (area.north - area.south) / cell, n = W * H;
-  const project = plan.scan.replace(/\/(items)?$/, '').split('/').pop()!;
+  const scans = [plan.scan].flat(), projectOf = (scan: string) => scan.replace(/\/(items)?$/, '').split('/').pop()!, project = projectOf(scans[0]);
   const from = { ...origin, elevation: 0 }, reach = geoToLocal(from, origin.lat + 0.01, origin.lon + 0.01);
   const lonAt = (x: number) => origin.lon + x / reach[0] * 0.01, latAt = (z: number) => origin.lat + z / reach[1] * 0.01;
   const grid: ScanGrid = { width: W, height: H, cell, top: new Float32Array(n).fill(NaN), sum: new Float32Array(n), hits: new Uint16Array(n), latAt, lonAt };
   const { top, sum, hits } = grid;
-  const file = join(BUILD_CACHE, 'lidar', project, `${Object.values(area).join('_')}${plan.depth ? `-${plan.depth}` : ''}${bridges ? '-bridges' : ''}.grid`);
+  const file = join(BUILD_CACHE, 'lidar', project, `${Object.values(area).join('_')}${plan.depth ? `-${plan.depth}` : ''}${bridges ? '-bridges' : plan.unmarked ? '-unmarked' : ''}.grid`);
   const rings: Ring[] = [];
   if (bridges?.outlines) {
     type Shape = { type: 'Polygon'; coordinates: Ring[] } | { type: 'MultiPolygon'; coordinates: Ring[][] };
@@ -57,12 +58,16 @@ export async function readScan(plan: ScanPlan): Promise<ScanGrid> {
     }
   }
   const inside = rings.length ? grid.inside = mark(rings, W, H) : undefined, unmarked = !!bridges?.unmarked;
+  const loose = plan.unmarked && !bridges ? { above: new Uint8Array(n), through: new Uint8Array(n) } : undefined;
+  const done = () => { if (loose) grid.top = findRoofs({ ...grid, ...loose }, plan.armless ? { ...RULES, arm: 0, bridge: 0 } : RULES); return grid; };
   if (existsSync(file)) {
     const bytes = readFileSync(file);
     top.set(new Float32Array(bytes.buffer, bytes.byteOffset, n));
     sum.set(new Float32Array(bytes.buffer, bytes.byteOffset + 4 * n, n));
     hits.set(new Uint16Array(bytes.buffer, bytes.byteOffset + 8 * n, n));
-    return grid;
+    loose?.above.set(bytes.subarray(10 * n, 11 * n));
+    loose?.through.set(bytes.subarray(11 * n));
+    return done();
   }
 
   const around = (west: number, south: number, east: number, north: number) => ({ west: lonAt(west - 20), south: latAt(south - 20), east: lonAt(east + 20), north: latAt(north + 20) });
@@ -70,24 +75,26 @@ export async function readScan(plan: ScanPlan): Promise<ScanGrid> {
     const x = r.map((p) => p[0] * cell + area.west), z = r.map((p) => p[1] * cell + area.south);
     return around(Math.min(...x), Math.min(...z), Math.max(...x), Math.max(...z));
   }) : [around(area.west, area.south, area.east, area.north)];
-  const laz = await createLazPerf(), pieces = await scanPieces(plan.scan, project, boxes, plan.depth), wanted = bridges ? BRIDGE_DECK : BUILDING;
+  const laz = await createLazPerf(), pieces = (await Promise.all(scans.map((s) => scanPieces(s, projectOf(s), boxes, { depth: plan.depth, spacing: plan.spacing, keep })))).flat(), wanted = bridges ? BRIDGE_DECK : BUILDING;
   let next = 0;
   const work = async () => {
     while (next < pieces.length) {
       const points = await pieces[next++](laz);
       for (let k = points.count; k > 0; k--) {
-        const { x: mapX, y: mapY, height: y, kind } = points.next(), low = kind === GROUND || (bridges && kind === WATER);
-        if (unmarked ? NOISE.includes(kind) : kind !== wanted && !low) continue;
+        const { x: mapX, y: mapY, height: y, kind, last } = points.next(), low = kind === GROUND || (bridges && kind === WATER);
+        if (unmarked ? NOISE.includes(kind) : loose ? NOT_BUILT.includes(kind) : kind !== wanted && !low) continue;
         const [x, z] = geoToLocal(from, ...points.at(mapX, mapY)), i = Math.floor((x - area.west) / cell), j = Math.floor((z - area.south) / cell);
         if (i < 0 || j < 0 || i >= W || j >= H) continue;
         const o = j * W + i;
         if (low) { sum[o] += y; hits[o]++; }
+        if (loose && !low && loose.above[o] < 255) { loose.above[o]++; if (!last) loose.through[o]++; }
+        if (loose && !last) continue; // a leaf, a wire or a roof's edge, with something below it
         if ((unmarked ? inside![o] : !low) && !(top[o] >= y)) top[o] = y;
       }
       points.free();
     }
   };
-  await Promise.all(Array.from({ length: 8 }, work));
-  writeFileSync(file, Buffer.concat([top, sum, hits].map((a) => Buffer.from(a.buffer))));
-  return grid;
+  await Promise.all(Array.from({ length: 16 }, work));
+  if (keep) writeFileSync(file, Buffer.concat([top, sum, hits, ...loose ? [loose.above, loose.through] : []].map((a) => Buffer.from(a.buffer))));
+  return done();
 }

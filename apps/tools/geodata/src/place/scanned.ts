@@ -8,14 +8,20 @@ type Walls = { facade: Facade; wall: [number, number, number] } | { facade?: und
 
 export interface ScanPlan {
   name: string;
-  /** The scan's folder of Entwine point tiles, with a / at its end, or the list of Switzerland's sheets (scanPieces.ts). */
-  scan: string;
+  /** The scan's folder of Entwine point tiles, with a / at its end (several where they meet: a scan stops at its county's border), or the list of Switzerland's sheets (scanPieces.ts). */
+  scan: string | readonly string[];
   credit: string;
   /** The place that metres here are counted from: x east, z north. */
   origin: { lat: number; lon: number };
   area: { west: number; south: number; east: number; north: number };
   /** The finest of the scan's levels that is read, where they are finer than the 0.5 m that is looked for. */
   depth?: number;
+  /** Instead: how near to each other its points are to be, m (on a map of the world, so a little less on the ground). */
+  spacing?: number;
+  /** The scan marks its ground but not its buildings: they are found by what they look like (unmarkedRoofs.ts). */
+  unmarked?: true;
+  /** Of an unmarked scan: what is narrow and leads nowhere is left out. Not at an airport, where it is passenger bridges. */
+  armless?: true;
   /**
    * Instead of buildings, every bridge in the area (scannedDecks.ts): the decks that the scan marks or, if it is `unmarked`, what is highest
    * inside `outlines`, a map (GeoJSON) of bridges. A marked scan leaves those out. arches: what carries a deck, from one end's middle to the other's.
@@ -46,6 +52,8 @@ export interface ScannedBuilding {
   wall?: [number, number, number];
   /** Its roof's colour; else the aerial photo's. */
   roof?: [number, number, number];
+  /** How far its walls go down under that, m, where the ground slopes. */
+  foot?: number;
   /** What its corners are counted from, on the ground. */
   lat: number;
   lon: number;

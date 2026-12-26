@@ -36,12 +36,12 @@ class Sets {
   join(a: number, b: number) { this.up[this.of(a)] = this.of(b); }
 }
 
-/** raised: a bridge, whose corners' heights are what they are and whose underside shows; error: how far the shape for far away may be from its own, m; fine: as much for the one near by, for a model with more in it than shows. */
-export function facesOf(solid: Solid, { raised = false, error = FAR_ERROR, fine = 0 } = {}): { points: Point[]; faces: CityFace[]; large: number; own: number } {
+/** raised: a bridge, whose corners' heights are what they are and whose underside shows; error: how far the shape for far away may be from its own, m; fine: as much for the one near by, for a model with more in it than shows; foot: how far down its walls go. */
+export function facesOf(solid: Solid, { raised = false, error = FAR_ERROR, fine = 0, foot = FOOT } = {}): { points: Point[]; faces: CityFace[]; large: number; own: number } {
   // Corners welded; what is below the ground pulled up to just under it, which flattens what is all there.
   const points: Point[] = [], ids = new Map<string, number>();
   const id = solid.points.map(([x, y, z]) => {
-    const p: Point = [x, raised ? y : Math.max(-FOOT, y < 1 && y <= lowest(solid) + 0.5 ? -FOOT : y), z];
+    const p: Point = [x, raised ? y : Math.max(-foot, y < 1 && y <= lowest(solid) + 0.5 ? -foot : y), z];
     const key = p.map((v) => Math.round(v / WELD)).join();
     let n = ids.get(key);
     if (n === undefined) { ids.set(key, n = points.length); points.push(p); }
@@ -49,7 +49,7 @@ export function facesOf(solid: Solid, { raised = false, error = FAR_ERROR, fine 
   });
   const all = solid.triangles.map((t) => t.map((i) => id[i]));
   const { faces, large } = gather(points, fine ? fewer(points, all.flat(), fine) : all, raised);
-  const simple = gather(points, simpler(points, faces.slice(0, large).flatMap((f) => Array.from(f.corners)), raised, error), raised);
+  const simple = gather(points, simpler(points, faces.slice(0, large).flatMap((f) => Array.from(f.corners)), raised, error, foot), raised);
   // Only the corners that are still used.
   const used = new Map<number, number>(), kept: Point[] = [], out = [...faces, ...simple.faces].map((f) => ({
     ...f, corners: Array.from(f.corners, (i) => { let n = used.get(i); if (n === undefined) { used.set(i, n = kept.length); kept.push(points[i]); } return n; }),
@@ -156,7 +156,7 @@ function holds(t: Triangle, points: Point[], at: Point): boolean {
 }
 
 /** What stands for these triangles far away: a box if they are about that, else fewer of them. Adds the box's corners to the points. */
-function simpler(points: Point[], corners: number[], raised: boolean, error: number): number[][] {
+function simpler(points: Point[], corners: number[], raised: boolean, error: number, foot: number): number[][] {
   const threes = (c: ArrayLike<number>) => Array.from({ length: c.length / 3 }, (_, i) => [c[3 * i], c[3 * i + 1], c[3 * i + 2]]);
   let covers = 0, sum = 0, tall = 0;
   for (const [a, b, c] of threes(corners)) {
@@ -169,7 +169,7 @@ function simpler(points: Point[], corners: number[], raised: boolean, error: num
   const eave = sum / (covers || 1), box = rectangle([...new Set(corners)].map((i) => [points[i][0], points[i][2]]));
   if (!raised && tall < 45 && eave > 2 && Math.max(box.width, box.length) < 80 && covers > 0.75 * box.width * box.length) {
     const first = points.length, sin = Math.sin(box.heading), cos = Math.cos(box.heading);
-    for (const y of [-FOOT, eave]) for (const [p, q] of [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]]) {
+    for (const y of [-foot, eave]) for (const [p, q] of [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]]) {
       points.push([box.x + p * box.width * cos + q * box.length * sin, y, box.z - p * box.width * sin + q * box.length * cos]);
     }
     return [[0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7], [4, 5, 6, 7]].flatMap(([a, b, c, d]) => [[a, b, c], [a, c, d]]).map((t) => t.map((i) => i + first));
