@@ -15,8 +15,8 @@ test('a file of the shared cache is whole for whoever reads it while others writ
   let running = writers.length;
   const codes = writers.map((w) => new Promise((done) => w.on('exit', (code) => { running--; done(code); })));
   while (running) {
-    const got = keptFile(file)!;
-    assert.ok(got.length === SIZE && got[0] === got[SIZE - 1]);
+    const got = keptFile(file); // nothing, for the instant in which Windows replaces it
+    assert.ok(!got || (got.length === SIZE && got[0] === got[SIZE - 1]));
     await new Promise((r) => setTimeout(r, 1));
   }
   assert.deepEqual(await Promise.all(codes), [0, 0]);
