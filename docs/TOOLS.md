@@ -87,9 +87,9 @@ keyboard flies, and Esc opens the pause menu. A computer with a headset of its o
 
 | App on the phone | Made by | ID ends in | Maps come from | Tag at the top |
 |---|---|---|---|---|
-| f-light offline | `pnpm android` | `.debug` | only what is packed | `android-app-offline` |
+| f-light dev | `pnpm android:dev` | `.dev` | this computer's Geodata, over Wi-Fi: every airport in the world with its scenery, places not published yet | `android-app-dev` |
 | f-light test | `pnpm android:test` | `.test` | the Test store, `maps-test.frank-orellana.com`; Boston's scenery is packed | `android-app-test` |
-| f-light simulator | to do, with the public store | (none) | the public store | none |
+| f-light simulator | `pnpm android` | `.debug` until it is in a store | the players' store alone; there is none yet, so only what is packed | none |
 
 They install side by side and keep separate saved data. For a change to try at once, open the dev server in the phone's
 browser instead (tag `...-dev`).
@@ -101,10 +101,21 @@ Which build is it?
   Previews show it too; the dev server does not, as it follows the files.
 - **On the phone:** the app's name under its icon, and Android's App info, such as `0.2.0-test+fb7d42bf`.
 
+The dev app is a snapshot: it does not follow the code, but what it asks for comes from the servers as they are now. It needs
+the dev server and Geodata of the dashboard running, and the phone on the same Wi-Fi; no cable, no pairing. Without them it has the
+places packed in it. The computer's address is built in: when the router gives it another, build again, or keep it the same in
+the router. The same goes for a browser: `http://<this computer>:5173` (dev) or `:4173` (preview), scenery included. VR alone
+needs a secure page, so a cable and `pnpm devices`. The dev and preview servers let any device on the network read the scenery (Frank,
+2026-12-25; `placesProxy.ts`); the map tool itself, and all that changes something, is for paired devices.
+
+The test app shows all the Test store has, released or not. The search for any airport in the world finds them there once a
+release has put the list on the store; their scenery is made as someone flies there, which only Geodata does so far, so away
+from the store's own maps there is a runway on bare ground.
+
 The test app takes Boston from this copy's Geodata, and builds there every tile in reach that is missing or in a format of
 before: some 10 minutes the first time, seconds after that. To save it, set `F_LIGHT_PLACES` to the
 `apps/tools/geodata/data/places` of a copy that has them (what is missing is then built in that copy).
-Sizes on 2026-12-25: test 137.2 MB, of which Boston's scenery is 142 MB (its 3D model 94 MB); offline 46.6 MB.
+Sizes on 2026-12-25: test 137.2 MB, of which Boston's scenery is 142 MB (its 3D model 94 MB); the players' own 46.6 MB.
 The test app is saved as `.cache/android/f-light-test.apk`; `pnpm android:smoke SERIAL --test` tests it.
 
 The APK requires Android 11 (API 30) or newer. Use the kPad for minimum-version tests.
@@ -116,7 +127,7 @@ On Windows the wrapper also looks for JDK 21 under `.cache/android/` and the SDK
 under `%LOCALAPPDATA%\Android\Sdk`. The checked-in Gradle wrapper downloads Gradle.
 Capacitor sync generates the local Gradle project paths after pnpm installs packages.
 
-Both rebuild `apps/web/dist` in Android mode with no remote API (and, offline, no remote places),
+Both rebuild `apps/web/dist` in Android mode with no remote API (but the dev app's, and no remote places in the players' own),
 checks branding, syncs Capacitor and assembles a debug APK. Rebuild before deploying
 the web app. The debug ID is `com.flightsimulator.flight.debug`. The base ID is
 provisional until Play registration. The debug key belongs to the build machine.

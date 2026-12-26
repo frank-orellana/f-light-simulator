@@ -5,7 +5,6 @@
 // committed): a phone shows no tooltip, and unlike the dev server it stays as it was built.
 import { systemFromUserAgent } from '@f-light/core/controllers/system';
 import { SNAPSHOT } from '../platform/devFeatures';
-import { PLACES_BASE_URL } from '../platform/places';
 
 // The Capacitor apps' native bridge puts this on the page; a browser has none.
 const native = (globalThis as { Capacitor?: { getPlatform?: () => string } }).Capacitor?.getPlatform?.();
@@ -13,7 +12,7 @@ const where = native === 'android' || native === 'ios'
   ? `${native}-app`
   : systemFromUserAgent(navigator.userAgent, false, navigator.maxTouchPoints).platform;
 const mode = import.meta.env.MODE;
-const stage = import.meta.env.DEV ? 'dev' : mode === 'production' ? '' : mode === 'android' ? (PLACES_BASE_URL ? 'test' : 'offline') : SNAPSHOT ? 'snapshot' : mode;
+const stage = import.meta.env.DEV ? 'dev' : mode === 'production' ? '' : mode === 'android' ? import.meta.env.ANDROID_BUILD : SNAPSHOT ? 'snapshot' : mode;
 const tag = stage && `${where}-${stage}`;
 const version = __APP_VERSION__;
 const [, commit, dirty] = /\+(\w+)(\.dirty)?/.exec(version) ?? [];

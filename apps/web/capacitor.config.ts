@@ -4,6 +4,8 @@ const config: CapacitorConfig = {
   appId: 'com.flightsimulator.flight',
   appName: 'f-light simulator',
   webDir: 'dist',
+  // The dev app's page is http, as this computer's servers are: one of https may not ask them for anything.
+  ...(process.env.F_LIGHT_ANDROID_BUILD === 'dev' && { server: { androidScheme: 'http' } }),
   plugins: {
     SystemBars: {
       style: 'DARK', // light clock and icons over the game's dark menus, whatever the phone's theme

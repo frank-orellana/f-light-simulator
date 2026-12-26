@@ -1,29 +1,53 @@
-// Builds the Android app's debug APK, on the checked-in Gradle wrapper.
-//   pnpm android         offline: only what is packed, no server ("f-light offline", ID ....debug)
-//   pnpm android:test    the Test store's maps (docs/CONTENT_RELEASES.md) and Boston's scenery
-//                        packed ("f-light test", ID ....test); both can be installed at once
+// Builds the Android app's debug APK, on the checked-in Gradle wrapper. Three apps, which install side by side:
+//   pnpm android         as players get it: only their own servers ("f-light simulator", ID ....debug). There is no
+//                        public store yet: until then only what is packed
+//   pnpm android:test    what is on the Test store (docs/CONTENT_RELEASES.md), and Boston's scenery packed ("f-light test")
+//   pnpm android:dev     a snapshot of the code on this computer's own servers, over Wi-Fi ("f-light dev"): every
+//                        airport in the world, places not published yet, the flight log. --server=http://... for
+//                        another address than this computer's own on the network
 // Says first what it builds; the phone says the same in the tag at the top and in Android's App info.
 // Boston's distant scenery comes from Geodata's built places (F_LIGHT_PLACES names another copy's); what
 // is missing there, or in a format of before, is built first.
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { networkInterfaces } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
+import { DEV_FEATURES } from '../apps/web/devFeatures.ts';
 import { currentVersion } from '../apps/web/version.ts';
 import type { PlaceManifest } from '../apps/tools/geodata/src/place/manifest.ts';
 
 const root = resolve(import.meta.dirname, '..');
 const dist = join(root, 'apps/web/dist');
 const cwd = join(root, 'apps/web/android');
-const test = process.argv.includes('--test');
+const channel = process.argv.includes('--dev') ? 'dev' : process.argv.includes('--test') ? 'test' : '', test = channel === 'test';
 /** The maps whose distant scenery the test app packs. */
 const PACKED = ['kbos'];
 const TEST_STORE = 'https://maps-test.frank-orellana.com';
+/** The players' store: none yet (docs/CONTENT_RELEASES.md, Maps for players). */
+const PUBLIC_STORE = '';
+/** The game's dev server on this computer, as the other devices on the network see it. */
+function local() {
+  const given = process.argv.find((a) => a.startsWith('--server='))?.slice('--server='.length);
+  if (given) return new URL(given).origin;
+  const addresses = Object.entries(networkInterfaces()).filter(([name]) => !/vethernet|wsl|docker|virtual|vpn|tailscale/i.test(name))
+    .flatMap(([, all]) => all ?? []).filter((a) => a.family === 'IPv4' && !a.internal && /^(192\.168|10|172\.(1[6-9]|2\d|3[01]))\./.test(a.address));
+  if (!addresses.length) throw new Error('This computer is on no network: give its address with --server=http://...:5173');
+  return `http://${addresses[0].address}:5173`;
+}
+const LOCAL = channel === 'dev' ? local() : '';
 
 const env: NodeJS.ProcessEnv = { ...process.env };
+Object.assign(env, {
+  F_LIGHT_ANDROID_BUILD: channel,
+  F_LIGHT_ANDROID_STORE: { dev: `${LOCAL}/places-dev`, test: TEST_STORE, '': PUBLIC_STORE }[channel],
+  F_LIGHT_ANDROID_API: channel === 'dev' ? `${LOCAL}/api` : '',
+  // What the Test store has is all shown, released to players or not.
+  F_LIGHT_DEV_FEATURES: { dev: Object.keys(DEV_FEATURES).join(), test: 'drafts', '': '' }[channel],
+});
 const run = (command: string) => execFileSync(command, { cwd: root, env, stdio: 'inherit', shell: true });
 
-const app = test ? 'f-light test' : 'f-light offline', version = currentVersion();
-console.log(`Building ${app}, ${version}\n  maps: ${test ? `${TEST_STORE}, and Boston packed` : 'only what is packed'}`);
+const app = `f-light ${channel || 'simulator'}`, version = currentVersion();
+console.log(`Building ${app}, ${version}\n  maps: ${test ? `${TEST_STORE}, and Boston packed` : env.F_LIGHT_ANDROID_STORE || 'only what is packed'}`);
 
 const tiles = new Map<string, Buffer>();
 if (test) {
@@ -46,7 +70,6 @@ if (test) {
   }
   if (missing.length) console.warn(`${missing.length} tiles are not there, or could not be built: ${missing.slice(0, 5).join(', ')}...`);
   console.log(`Packed scenery (${PACKED.join(', ')}): ${tiles.size} tiles; ` + [...sizes].map(([kind, n]) => `${kind} ${(n / 1048576).toFixed(1)} MB`).join(', '));
-  env.F_LIGHT_ANDROID_STORE = TEST_STORE;
   env.F_LIGHT_PACKED_TILES = [...new Set([...tiles.keys()].map((name) => name.split('/').slice(1, 3).join('/')))].join();
   tiles.set(LICENCE_KEY, Buffer.from(LICENCE_TEXT));
 }
@@ -66,7 +89,7 @@ if (!env.JAVA_HOME && existsSync(cache)) {
   const jdk = readdirSync(cache).find(name => name.startsWith('jdk-21') && existsSync(join(cache, name, 'bin/java.exe')));
   if (jdk) env.JAVA_HOME = join(cache, jdk);
 }
-const task = ['assembleDebug', `-PflightBuild=${version.split('+')[1] ?? version}`, ...(test ? ['-PflightChannel=test'] : [])];
+const task = ['assembleDebug', `-PflightBuild=${version.split('+')[1] ?? version}`, ...(channel ? [`-PflightChannel=${channel}`] : [])];
 if (process.platform === 'win32') {
   if (env.LOCALAPPDATA && !env.ANDROID_SDK_ROOT) env.ANDROID_HOME ??= join(env.LOCALAPPDATA, 'Android/Sdk');
   execFileSync('cmd.exe', ['/d', '/c', '.\\gradlew.bat', ...task], { cwd, env, stdio: 'inherit' });
@@ -74,8 +97,8 @@ if (process.platform === 'win32') {
   execFileSync('./gradlew', task, { cwd, env, stdio: 'inherit' });
 }
 const built = join(cwd, 'app/build/outputs/apk/debug/app-debug.apk');
-const apk = test ? join(cache, 'f-light-test.apk') : built; // Gradle clears its own folder on the next build
-if (test) {
+const apk = channel ? join(cache, `f-light-${channel}.apk`) : built; // Gradle clears its own folder on the next build
+if (channel) {
   mkdirSync(cache, { recursive: true });
   copyFileSync(built, apk);
 }

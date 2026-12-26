@@ -7,8 +7,8 @@ def junitVersion = rootProject.ext.junitVersion
 def androidxJunitVersion = rootProject.ext.androidxJunitVersion
 def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 
-// The test app (scripts/android.ts --test) installs beside the offline one.
-def testChannel = project.findProperty('flightChannel') == 'test'
+// The dev and test apps (scripts/android.ts --dev, --test) install beside the players' own.
+def channel = project.findProperty('flightChannel') ?: ''
 
 android {
     namespace = "com.flightsimulator.flight"
@@ -28,10 +28,10 @@ android {
     }
     buildTypes {
         debug {
-            applicationIdSuffix testChannel ? '.test' : '.debug'
+            applicationIdSuffix channel ? '.' + channel : '.debug'
             // App info on the phone says which build it is: 0.2.0-test+fb7d42bf
-            versionNameSuffix((testChannel ? '-test+' : '-offline+') + (project.findProperty('flightBuild') ?: 'unknown'))
-            manifestPlaceholders = [appLabel: testChannel ? 'f-light test' : 'f-light offline']
+            versionNameSuffix((channel ? '-' + channel : '') + '+' + (project.findProperty('flightBuild') ?: 'unknown'))
+            manifestPlaceholders = [appLabel: channel ? 'f-light ' + channel : '@string/app_name', plainHttp: channel == 'dev']
         }
         release {
             minifyEnabled true

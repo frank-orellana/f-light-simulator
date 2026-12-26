@@ -5,8 +5,8 @@ import { chromium } from 'playwright';
 
 const serial = process.argv[2];
 if (!serial) throw new Error('Pass one serial from adb devices.');
-/** --test: the test app (pnpm android:test), not the offline one. */
-const id = `com.flightsimulator.flight.${process.argv.includes('--test') ? 'test' : 'debug'}`;
+/** --test, --dev: that app (pnpm android:test, android:dev), not the players' own. */
+const id = `com.flightsimulator.flight.${process.argv.includes('--test') ? 'test' : process.argv.includes('--dev') ? 'dev' : 'debug'}`;
 const adb = (...args: string[]) => execFileSync('adb', ['-s', serial, ...args], { encoding: 'utf8' }).trim();
 const start = () => adb('shell', 'am', 'start', '-W', '-n', id + '/com.flightsimulator.flight.MainActivity');
 const sdk = Number(adb('shell', 'getprop', 'ro.build.version.sdk'));

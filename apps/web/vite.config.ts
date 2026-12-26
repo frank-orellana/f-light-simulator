@@ -7,7 +7,7 @@ import vue from '@vitejs/plugin-vue';
 import { currentVersion } from './version.ts';
 import { ownTiles } from './ownTiles.ts';
 import { deviceFrom, deviceName, saveHitches, saveResult } from './e2e/perfStore.ts';
-import { placesDevPath } from './placesProxy.ts';
+import { openPlaces } from './placesProxy.ts';
 import { contentSecurityPolicy, headersFile, hostedHeaders, readHeadersFile } from './securityHeaders.ts';
 import { gameApiAllows } from './devApi.ts';
 import { devFeatureDefines } from './devFeatures.ts';
@@ -163,15 +163,16 @@ const securityHeaders = (mode: string, api: string | undefined, places: string |
   },
   transformIndexHtml() {
     if (mode !== 'android') return;
-    return [{ tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy', content: contentSecurityPolicy([androidStore], { inlineScripts: true }) }, injectTo: 'head-prepend' }];
+    return [{ tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy', content: contentSecurityPolicy([androidStore, androidApi], { inlineScripts: true }) }, injectTo: 'head-prepend' }];
   },
   generateBundle() {
     if (!hostedMode(mode)) return;
     this.emitFile({ type: 'asset', fileName: '_headers', source: headersFile(hostedHeaders(api, places)) });
   },
 });
-/** The Android test app (scripts/android.ts): the store its maps come from; the offline app has none. */
-const androidStore = process.env.F_LIGHT_ANDROID_STORE ?? '';
+/** The Android app (scripts/android.ts): which of the three it is (dev, test, or none for the players' own), and its servers. */
+const androidBuild = process.env.F_LIGHT_ANDROID_BUILD ?? '';
+const androidStore = process.env.F_LIGHT_ANDROID_STORE ?? '', androidApi = process.env.F_LIGHT_ANDROID_API ?? '';
 /** The world's tiles that script packs into it after the build: 'city/14'. */
 const packedTiles = process.env.F_LIGHT_PACKED_TILES?.split(',') ?? [];
 
@@ -231,8 +232,10 @@ export default defineConfig(({ command, mode }) => ({
       ...devFeatureDefines(process.env.F_LIGHT_DEV_FEATURES),
     }),
     ...((mode === 'offline' || mode === 'android') && {
-      'import.meta.env.VITE_API_URL': '""',
+      'import.meta.env.VITE_API_URL': JSON.stringify(mode === 'android' ? androidApi : ''),
+      'import.meta.env.ANDROID_BUILD': JSON.stringify(androidBuild),
       'import.meta.env.VITE_PLACES_BASE_URL': JSON.stringify(mode === 'android' ? androidStore : ''),
+      ...devFeatureDefines(process.env.F_LIGHT_DEV_FEATURES),
     }),
   },
   // Babylon is plain ES modules and loads its shaders by dynamic import. Pre-bundled, the
@@ -254,10 +257,7 @@ export default defineConfig(({ command, mode }) => ({
       '/v1/auth/': { target: `http://127.0.0.1:${process.env.API_PORT ?? 8787}` },
       '/api': { target: `http://127.0.0.1:${process.env.API_PORT ?? 8787}`, rewrite: (path) => path.replace(/^\/api/, '') },
       // Local geodata draft places for zero-copy testing in dev and preview (apps/tools/geodata on :8790).
-      '/places-dev': {
-        target: `http://127.0.0.1:${process.env.GEODATA_PORT ?? 8790}`,
-        rewrite: placesDevPath,
-      },
+      ...openPlaces(),
     },
   },
 }));

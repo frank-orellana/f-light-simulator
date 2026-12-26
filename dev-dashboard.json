@@ -135,7 +135,7 @@
       ]
     },
     "android": {
-      "summary": "Rebuilds apps/web/dist in Android offline mode, keeps only the places bundled in Android, verifies brand assets, syncs Capacitor, and builds a debug APK.",
+      "summary": "Builds the Android app as players get it: only their own servers, and until those exist only what is packed. Keeps only the places bundled in Android, verifies brand assets, syncs Capacitor, and builds a debug APK.",
       "details": "Requires JDK 21, Android SDK platform 37, build-tools 36.0.0, and platform-tools. Outputs apps/web/android/app/build/outputs/apk/debug/app-debug.apk.",
       "category": "app",
       "runnable": true
@@ -143,6 +143,12 @@
     "android:test": {
       "summary": "Builds the Android test app: online maps from the Test store, with Boston's scenery packed. Installs beside the offline app.",
       "details": "Named f-light test, ID com.flightsimulator.flight.test. Says first which app and version it builds. Needs what android needs, and Boston built in this copy's Geodata (F_LIGHT_PLACES names another copy's places); outdated tiles are built again. Outputs .cache/android/f-light-test.apk.",
+      "category": "app",
+      "runnable": true
+    },
+    "android:dev": {
+      "summary": "Builds the Android dev app: a snapshot of the code that uses this computer's own servers, with every airport in the world and places not published yet.",
+      "details": "Named f-light dev, ID com.flightsimulator.flight.dev. The phone reaches the servers (dev on 5173, the API, Geodata) over Wi-Fi, without a cable, at the address this computer has when it is built (`--server=http://...` for another). Outputs .cache/android/f-light-dev.apk.",
       "category": "app",
       "runnable": true
     },

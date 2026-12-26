@@ -14,6 +14,7 @@
     "devices": "node scripts/devices.mjs",
     "android": "node scripts/android.ts",
     "android:test": "node scripts/android.ts --test",
+    "android:dev": "node scripts/android.ts --dev",
     "desktop:build": "pnpm --filter @f-light/web exec vite build --mode preview --outDir ../desktop/dist --emptyOutDir --logLevel warn && node scripts/places-bundle.ts --target desktop --dist apps/desktop/dist && node apps/desktop/origins.ts preview apps/desktop/dist",
     "desktop": "pnpm --filter @f-light/desktop start",
     "desktop:windows": "pnpm --filter @f-light/web exec vite build --mode offline --logLevel warn && node scripts/places-bundle.ts --target desktop --dist apps/web/dist && node apps/desktop/origins.ts offline apps/web/dist && node apps/tools/asset-pipeline/brand/check.ts && node apps/desktop/windows.ts",
