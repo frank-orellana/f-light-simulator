@@ -1,7 +1,7 @@
 {
   "name": "f-light-simulator",
   "private": true,
-  "packageManager": "pnpm@10.34.10",
+  "packageManager": "pnpm@12.31.0",
   "license": "UNLICENSED",
   "type": "module",
   "scripts": {
