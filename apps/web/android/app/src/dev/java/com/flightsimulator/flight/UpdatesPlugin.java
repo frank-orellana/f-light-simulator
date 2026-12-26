@@ -1,11 +1,16 @@
 package com.flightsimulator.flight;
 
+import android.app.PendingIntent;
+import android.content.BroadcastReceiver;
+import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.pm.PackageInfo;
+import android.content.pm.PackageInstaller;
 import android.content.pm.PackageManager;
 import android.content.pm.SigningInfo;
-import android.net.Uri;
-import androidx.core.content.FileProvider;
+import android.widget.Toast;
+import androidx.core.content.ContextCompat;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -18,6 +23,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.nio.file.Files;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
@@ -32,7 +38,32 @@ import java.util.Set;
 public class UpdatesPlugin extends Plugin {
     private static final String BASE = "com.flightsimulator.flight.";
     private static final List<String> CHANNELS = Arrays.asList("dev", "test");
+    private static final String STATUS = "com.flightsimulator.flight.INSTALL_STATUS";
     private boolean busy;
+
+    /** What Android's installer says: that it must ask the player, or how it went. An update of this app ends it before that. */
+    private final BroadcastReceiver status = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent said) {
+            int code = said.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE);
+            if (code == PackageInstaller.STATUS_PENDING_USER_ACTION) {
+                Intent ask = said.getParcelableExtra(Intent.EXTRA_INTENT);
+                if (ask != null) getActivity().startActivity(ask);
+            } else if (code != PackageInstaller.STATUS_SUCCESS && code != PackageInstaller.STATUS_FAILURE_ABORTED) { // aborted: the player said no
+                Toast.makeText(context, said.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE), Toast.LENGTH_LONG).show();
+            }
+        }
+    };
+
+    @Override
+    public void load() {
+        ContextCompat.registerReceiver(getContext(), status, new IntentFilter(STATUS), ContextCompat.RECEIVER_NOT_EXPORTED);
+    }
+
+    @Override
+    protected void handleOnDestroy() {
+        getContext().unregisterReceiver(status);
+    }
 
     /** The build number of each of the two that is on the phone. */
     @PluginMethod
@@ -64,20 +95,38 @@ public class UpdatesPlugin extends Plugin {
             busy = true;
         }
         new Thread(() -> {
+            File apk = new File(getContext().getCacheDir(), "update.apk");
             try {
-                File apk = new File(getContext().getCacheDir(), "update.apk");
                 download(url, apk);
                 check(apk, BASE + channel);
-                Uri file = FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", apk);
-                getActivity().startActivity(new Intent(Intent.ACTION_VIEW)
-                    .setDataAndType(file, "application/vnd.android.package-archive").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
+                handToAndroid(apk, BASE + channel);
                 call.resolve();
             } catch (Exception e) {
                 call.reject("Not installed: " + e.getMessage(), e);
             } finally {
+                apk.delete();
                 busy = false;
             }
         }).start();
+    }
+
+    /** Not by opening the file: a phone then asks which app to open it with, when another says it can. */
+    private void handToAndroid(File apk, String name) throws IOException {
+        PackageInstaller installer = getContext().getPackageManager().getPackageInstaller();
+        PackageInstaller.SessionParams app = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+        app.setAppPackageName(name);
+        int id = installer.createSession(app);
+        try (PackageInstaller.Session session = installer.openSession(id)) {
+            try (OutputStream out = session.openWrite("app", 0, apk.length())) {
+                Files.copy(apk.toPath(), out);
+                session.fsync(out);
+            }
+            session.commit(PendingIntent.getBroadcast(getContext(), id, new Intent(STATUS).setPackage(getContext().getPackageName()),
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE).getIntentSender()); // mutable: Android adds what it says
+        } catch (IOException | RuntimeException e) {
+            installer.abandonSession(id);
+            throw e;
+        }
     }
 
     private void download(String url, File to) throws IOException {
