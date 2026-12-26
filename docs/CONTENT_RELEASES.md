@@ -245,8 +245,8 @@ Town's base ships everywhere. Its scenery and courses can be selected independen
 
 Geodata's Release step, **Release to players**, into the store picked there: **Practice**, a folder of
 this computer (`data/practice-store`), or **Test**, on Cloudflare R2 at `maps-test.frank-orellana.com`.
-Test is connected since 2026-12-24. On it (2026-12-25): Marshfield v17, Boston v14, Lake Tahoe v12, Norwood v22
-and MSLP v15, with all the scenery in reach of them (7,017 tiles); the Android test app reads it. The public store waits
+Test is connected since 2026-12-24. On it (2026-12-26): Marshfield v19, Boston v22, Lake Tahoe v15, Norwood v25
+and MSLP v17, with all the scenery in reach of them, in packs; the Android test app reads it. The public store waits
 for the LLC's account and domain: the address is built into each version of the game.
 
 - `place/stores.ts` lists the stores; a store is `get`, `put` and `copy` (`releaseStore.ts`).
@@ -274,8 +274,8 @@ for the LLC's account and domain: the address is built into each version of the 
   their own; the others keep their address, so players do not download them again. The index names the newest set (`tiles`),
   and `packs/<set>.json` says which set each pack is in (core `packList.ts`). The game asks only for packs in that list; Geodata, in dev,
   has no list and is asked for each tile. Undo leaves the scenery as it is.
-- **The next release to Test starts the packs.** The Test store still has single tiles (`tiles/8`), which the game reads until then. After the
-  first release only maps released since have scenery, so release all of them, and update the test apps first: older ones cannot read packs.
+- Test has packs since 2026-12-26: a test app from before build 2072 shows no distant scenery there. Its old single tiles (`tiles/`) are
+  still in the bucket, asked for by no newer app. First view of Norwood on the S21: 45 packs, 6.3 MB.
 - A release takes every tile the game may ask for on a flight within the map's `worldReach_m`, at Ultra
   (`place/flightTiles.ts`, from the same rule the game loads by), and builds those not there or in a format of
   before. A map never released before can take many minutes; the next time only what changed is built.

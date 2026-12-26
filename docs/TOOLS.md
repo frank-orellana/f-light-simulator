@@ -115,7 +115,7 @@ needs a secure page, so a cable and `pnpm devices`. The dev and preview servers 
 2026-12-25; `placesProxy.ts`); the map tool itself, and all that changes something, is for paired devices.
 
 The test app shows all the Test store has, released or not. The search for any airport in the world is the API's
-(`GET /v1/places?q=`, apps/server/README.md), which is not deployed yet: until then only the dev app finds them. Scenery is made as
+(`GET /v1/places?q=`, apps/server/README.md): our test server's in the test app; the players' own has none yet. Scenery is made as
 someone flies there, which only Geodata does so far, so away from the store's own maps there is a runway on bare ground.
 
 The test app takes Boston from this copy's Geodata, and builds there every tile in reach that is missing or in a format of
@@ -133,7 +133,7 @@ On Windows the wrapper also looks for JDK 21 under `.cache/android/` and the SDK
 under `%LOCALAPPDATA%\Android\Sdk`. The checked-in Gradle wrapper downloads Gradle.
 Capacitor sync generates the local Gradle project paths after pnpm installs packages.
 
-Both rebuild `apps/web/dist` in Android mode with no remote API (but the dev app's, and no remote places in the players' own),
+Both rebuild `apps/web/dist` in Android mode with no remote API (but the dev and test apps', and no remote places in the players' own),
 checks branding, syncs Capacitor and assembles a debug APK. Rebuild before deploying
 the web app. The debug ID is `com.flightsimulator.flight.debug`. The base ID is
 provisional until Play registration. The debug key belongs to the build machine.
