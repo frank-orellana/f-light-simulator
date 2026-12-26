@@ -3,8 +3,8 @@
 # then the smoke test in Firefox and WebKit.
 # On pull requests, on every push to main (agents push straight to it), and by hand
 # (Actions > Check > Run workflow). The repository is public, so these runs cost no minutes.
-# A newer push to the same branch cancels the run still going, so the latest commit is the
-# one checked.
+# A newer push to a pull request cancels its run still going. On main every push is checked to
+# its end, each in a group of its own: cancelled, a commit that breaks something went untested.
 # Actions are pinned to commit SHAs (the version in the comment beside each); Dependabot
 # (../dependabot.yml) proposes the updates.
 name: Check
@@ -14,7 +14,7 @@ on:
   pull_request:
   workflow_dispatch:
 concurrency:
-  group: check-${{ github.ref }}
+  group: check-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: true
 permissions:
   contents: read
