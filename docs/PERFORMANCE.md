@@ -312,7 +312,7 @@ How to compare on a device:
 ### Measured so far
 
 Every run is in `pnpm bench --history`, by device and commit. These are the latest to compare against.
-The kPad's target (2026-12-16): smooth Medium and playable High.
+Targets: DECISIONS.md, Rendering and performance, Target device.
 
 **Boston** (`/boston`, with Logan, the bridges and the skyline), full screen, fps in the harbour / downtown /
 on the flight, 24 December 2026. S21 Ultra: 9cccaa7d, Low b64fc893; kPad and Blackview: c8ed36ca, High 9cccaa7d; S25

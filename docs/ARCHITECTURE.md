@@ -69,8 +69,8 @@ same in dev, on the test server and for players: only the API's address and wher
 
 ## Performance
 
-The game must run on old phones (a 2019 budget phone is the reference). Every view drawn is
-a camera pass, and the radio screen is a second one, so scene cost counts twice.
+The game must run on cheap devices (the target: DECISIONS.md, Rendering and performance, Target device).
+Every view drawn is a camera pass, and the radio screen is a second one, so scene cost counts twice.
 - **Fewer draw calls:** each mesh costs the script more than the GPU, however few its triangles. For
   anything new that is drawn (Frank, 2026-12-25):
 

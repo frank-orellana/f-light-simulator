@@ -143,7 +143,7 @@ these places:
 4. **Golden Gate**, with San Francisco's airport and its scan step (AIRPORTS.md); the bridge by hand.
 5. **Yosemite**, once steep rock is drawn better (below). Then the Matterhorn (the Swiss 2 m heights are read now).
 
-Leave Manhattan, Paris, Tokyo and Hong Kong until cheap phones hold 30 frames a second over Boston (PERFORMANCE.md). Mix
+Leave Manhattan, Paris, Tokyo and Hong Kong until the kPad holds its targets over Boston (DECISIONS.md, Target device). Mix
 sizes: most of the top 30 are 10 km or more, made for full-size aircraft; drones, RC and races want small ones, such as
 Mont-Saint-Michel, Neuschwanstein, Carcassonne and Kinderdijk.
 

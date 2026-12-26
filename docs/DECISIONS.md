@@ -79,7 +79,7 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
   tag at the top names the build and its commit ([Android debug build](TOOLS.md#android-debug-build)).
   Boston is packed in the test app to try it (82 MB more); other cities are to be downloaded.
 - **Android 11 minimum** (2026-12-17). Ship and test the Capacitor app on API 30
-  and newer. Keep the Android 10 BV4900Pro as the low-end browser benchmark only.
+  and newer. The Android 10 BV4900Pro stays in the browser only (Rendering and performance, Target device).
 
 ## Desktop
 
@@ -281,8 +281,9 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
 - **Work on how trees are drawn has to outlast these trees** (Frank, 2026-12-26). They will be swapped for others: a gain
   comes from the code or is worked out from the pictures, and is measured with the Blender set too (`?tree_set=blender`).
   What only helps today's trees is seldom worth it.
-- **Performance budget.** A 2019 budget phone stays playable. Follow ARCHITECTURE.md
-  "Performance"; anything that trades looks for speed joins the graphics presets.
+- **Target device: the kPad** (Frank, 2026-12-26): 60 fps on Low, 40 to 60 on Medium. The Blackview BV4900 Pro
+  is no longer the Low target. Both stay for stress tests and debugging, on High or Ultra too where it helps.
+  Follow ARCHITECTURE.md "Performance"; anything that trades looks for speed joins the graphics presets.
 - **Speed before looks are cut** (Frank, 2026-12-24). Get speed from architecture and code first, and
   check whether a bug is what costs it. Making the game look worse is the last resort. The scenery is
   not complicated yet, so mid-range devices should run it well, and the HP Pavilion, which ran
