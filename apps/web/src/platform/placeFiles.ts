@@ -4,6 +4,7 @@
 import { shallowRef } from 'vue';
 import { PLACE_CACHE_BUDGET_BYTES, selectCacheEvictions, type PlaceManifest } from '@f-light/core/place';
 import type { ResolvedPlaceEntry } from './places';
+import { fetchAnswer } from './fetchAnswer.ts';
 import { resolveUrlPath } from './urlPath.ts';
 
 export interface StoredPlace {
@@ -46,11 +47,11 @@ const served = new Map<string, string>();
 /** A place's file: from its cache, else fetched and kept there. Other files, such as the game's own, are only fetched. */
 export async function placeFetch(url: string): Promise<Response> {
   const base = [...served.keys()].find((b) => url.startsWith(b));
-  if (!base) return fetch(url);
+  if (!base) return fetchAnswer(url);
   const cache = await caches.open(served.get(base)!).catch(() => undefined);
   const hit = await cache?.match(url).catch(() => undefined);
   if (hit) return hit;
-  const response = await fetch(url);
+  const response = await fetchAnswer(url);
   // A server without the file may answer with a page.
   if (response.ok && !response.headers.get('content-type')?.includes('text/html')) {
     await cache?.put(url, response.clone()).catch(() => undefined);

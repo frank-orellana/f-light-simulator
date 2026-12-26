@@ -565,7 +565,7 @@ export const en = {
     headsetFly: (vr: boolean) => `The headset's controllers don't fly in the browser window. Connect a gamepad or RC radio, point at the on-screen sticks and hold the trigger${vr ? ', or press VR test to fly with them in VR' : ''}.`,
     menu: 'Menu',
     // After Fly is tapped, while the map and the aircraft load.
-    starting: 'Loading…',
+    starting: 'Loading…', cancelStart: 'Cancel',
     startFailed: 'This flight could not be loaded. Check your connection and try again, or pick another place.',
     placeUnknown: (slug: string) => `This game has no place "${slug}": pick one in the menu.`,
     vrFailed: 'VR could not start. Check that the headset is on and try again.',

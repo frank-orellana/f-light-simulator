@@ -6,7 +6,7 @@ import { TRACKS } from '@f-light/core/race/tracks';
 import { testTrackHash } from '@f-light/core/editor/testRun';
 import { parseFlightRecording, RECORDING_STRIDE } from '@f-light/core/flightRecording';
 import { readFileSync } from 'node:fs';
-import type { Page } from 'playwright';
+import type { Page, Route } from 'playwright';
 
 /** The longest wait for the page to answer: GitHub builds the scenery with no graphics card, which holds it. */
 const SLOW = process.env.CI ? 60_000 : 15_000;
@@ -431,6 +431,25 @@ export async function failedFlight(page: Page, note: Note) {
   if (!await fly.isVisible()) await press(page, /Free flight/);
   await fly.click();
   await page.locator('button.fly').waitFor({ state: 'detached', timeout: SLOW }).catch(() => note('no flight starts after one that failed'));
+}
+
+/** A server that never answers does not hold up a flight to a place that is here; and a start that takes long can be called off. */
+export async function silentServer(page: Page, note: Note) {
+  const fly = page.locator('button.fly').first(), cancel = page.getByRole('button', { name: 'Cancel', exact: true });
+  await page.waitForLoadState('networkidle').catch(() => undefined); // Firefox says of each file a reload stops
+  await page.route('**/places-dev/**', () => undefined);
+  let own: Route | undefined;
+  await page.route('**/places/index.json', (route) => { own = route; });
+  await page.reload();
+  await fly.click();
+  await cancel.waitFor({ timeout: SLOW }).catch(() => note('a start that takes long cannot be called off'));
+  if (!await page.locator('[inert] button.fly').count()) note('the menu can be used while a flight loads');
+  await cancel.click();
+  if (await page.locator('[inert]').count()) note('the menu does not come back after Cancel');
+  await own?.fallback();
+  await fly.click();
+  await fly.waitFor({ state: 'detached', timeout: 10_000 }).catch(() => note('a silent places server holds up a flight to a packed place'));
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
 }
 
 /** A flight saved with F8 and from the menu, for a bug report, and opened again: it plays with its bar, where and with what it was flown. */

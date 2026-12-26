@@ -3,6 +3,7 @@
 import { mapScenery } from './courseContent';
 import { SHOW_DRAFTS } from './devFeatures';
 import { describeError, reportAsyncError, reportMissing } from './errors';
+import { fetchAnswer } from './fetchAnswer';
 import { placeFetch, storedPlaces, usePlace } from './placeFiles';
 import { reportError } from './telemetry';
 import type { BuildingRow } from '@f-light/core/buildings';
@@ -118,7 +119,7 @@ async function setTiles(folder = 'tiles') {
   if (folder === remoteTiles.folder && (remoteTiles.list || !folder.startsWith('packs/'))) return;
   let list: PackList | undefined;
   if (folder.startsWith('packs/')) {
-    const res = await fetch(resolveUrlPath(PLACES_BASE_URL, `${folder}.json`));
+    const res = await fetchAnswer(resolveUrlPath(PLACES_BASE_URL, `${folder}.json`));
     if (!res.ok) throw new Error(`${res.status} ${folder}.json`);
     list = await res.json() as PackList;
   }
@@ -142,7 +143,7 @@ export async function fetchPlaceIndex(
   origin: 'bundled' | 'remote',
 ): Promise<ResolvedPlaceEntry[]> {
   try {
-    const res = await fetch(indexUrl, { cache: 'no-cache' }); // asked each time: a release shows at once
+    const res = await fetchAnswer(indexUrl, { cache: 'no-cache' }); // asked each time: a release shows at once
     if (!res.ok) throw new Error(`${res.status} ${indexUrl}`);
     const index = (await res.json()) as PlaceIndex;
     if (index.schema !== INDEX_SCHEMA || !Array.isArray(index.places)) throw new Error(`Not a place index: ${indexUrl}`);
@@ -174,16 +175,29 @@ export function loadBundledPlaceIndex(): Promise<ResolvedPlaceEntry[]> {
  * Remote entries override bundled ones when remote.version > bundled.version.
  * Unshippable remote drafts only where this build shows drafts (devFeatures.ts), and in a benchmark of a map.
  */
-export async function loadPlaceCatalog(): Promise<ResolvedPlaceEntry[]> {
+export function loadPlaceCatalog(): PlaceCatalog {
   const bundledP = loadBundledPlaceIndex();
   // Places not published yet too, where this build shows them: geodata lists them with ?drafts.
   const remoteP = PLACES_BASE_URL
     ? fetchPlaceIndex(resolveUrlPath(PLACES_BASE_URL, drafts ? 'index.json?drafts' : 'index.json'), 'remote')
     : Promise.resolve<ResolvedPlaceEntry[]>([]);
-  const [bundled, remote] = await Promise.all([bundledP, remoteP]);
   // Those kept for offline are there without a connection too. Online, the server's newer version wins.
   const kept = PLACES_BASE_URL && !import.meta.env.DEV ? storedPlaces.value.filter((p) => p.kept).map((p) => p.entry) : [];
-  return mergePlaceCatalog(bundled, [...kept, ...remote], { allowUnshippable: drafts });
+  const merged = async (remote: ResolvedPlaceEntry[] | Promise<ResolvedPlaceEntry[]>) =>
+    mergePlaceCatalog(await bundledP, [...kept, ...await remote], { allowUnshippable: drafts });
+  return { all: merged(remoteP), here: merged([]), patience: new Promise((over) => { setTimeout(over, PATIENCE_MS); }) };
+}
+
+/** How long a flight to a place that is here waits to hear of a newer version of it, from when the list was asked for, ms. */
+const PATIENCE_MS = 3000;
+/** all: once the server said what it has, or is given up; here: those that need no server. */
+export interface PlaceCatalog { all: Promise<ResolvedPlaceEntry[]>; here: Promise<ResolvedPlaceEntry[]>; patience: Promise<void> }
+/** The places to look for this map in. One that is here is not held up by a server that is slow or gone. */
+export async function catalogFor(id: string | undefined, { all, here, patience }: PlaceCatalog): Promise<ResolvedPlaceEntry[]> {
+  const known = await Promise.race([all, patience]);
+  if (known) return known;
+  const target = id ?? MAPS[0].id, mine = await here;
+  return mine.some((p) => p.slug === target) || MAPS.some((m) => m.id === target) || getBasicAirport(target) ? mine : all;
 }
 
 /** Fetches a JSON file; undefined when there is none. */

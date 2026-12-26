@@ -203,7 +203,7 @@ async function loadTracks() {
   entries.value = await fetchTracks();
 }
 
-let catalog: Awaited<ReturnType<typeof loadPlaceCatalog>> = [];
+let catalog: Awaited<ReturnType<typeof loadPlaceCatalog>['all']> = [];
 /** Maps a new track can go on: the hand-made ones and every place in the catalog. */
 const mapIds = ref<string[]>(MAPS.map((m) => m.id));
 interface MapEntry { paired: string | null; layer: MapObjects; live: MapObjects; from: MapObjects | null; token: string; draft: boolean; stale: boolean }
@@ -1184,7 +1184,7 @@ onMounted(async () => {
   });
   window.addEventListener('keydown', onKey);
   window.addEventListener('beforeunload', beforeUnload);
-  catalog = await loadPlaceCatalog().catch(() => []);
+  catalog = await loadPlaceCatalog().all.catch(() => []);
   mapIds.value = [...new Set([...MAPS.map((m) => m.id), ...catalog.map((p) => p.slug)])];
   try {
     await loadTracks();

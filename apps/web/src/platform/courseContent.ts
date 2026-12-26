@@ -6,6 +6,7 @@ import { parseModel } from '@f-light/core/model/model';
 import { raceCatalog } from '@f-light/core/race/catalog';
 import { parseTrack, type RaceTrack } from '@f-light/core/race/track';
 import { addModels, findModel, parseMapObjects, type MapObjects } from '@f-light/core/props';
+import { fetchAnswer } from './fetchAnswer.ts';
 import { resolveUrlPath } from './urlPath.ts';
 
 export const TRACKS = shallowReactive<RaceTrack[]>([]);
@@ -46,7 +47,7 @@ async function read(file: AnyFile, cachedOnly = false): Promise<unknown> {
     catch { await cache?.delete(path); }
   }
   if (cachedOnly || !remote) return undefined;
-  const response = await fetch(resolveUrlPath(remote, path));
+  const response = await fetchAnswer(resolveUrlPath(remote, path));
   const copy = response.clone();
   const json = await decode(response, file);
   await cache?.put(path, copy).catch(() => undefined);

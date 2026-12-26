@@ -85,7 +85,7 @@ import { treeShape } from '@f-light/core/trees';
 import { loadTerrain, loadTreeFile } from './render/field';
 import { createStartPillar, type StartPillar } from './render/lightPillar';
 import { createMissionMarkers, type MissionMarkers } from './render/missionMarkers';
-import { clearPlaceCache, loadPlaceCatalog, resolveMap, type ResolvedPlaceEntry } from './platform/places';
+import { catalogFor, clearPlaceCache, loadPlaceCatalog, resolveMap, type PlaceCatalog, type ResolvedPlaceEntry } from './platform/places';
 import type { PreviewStats } from './dev/PoiPreviewHud.vue';
 import { i18n, setLanguage, signedDegrees, t } from './i18n';
 import ControllerDialog from './ui/ControllerDialog.vue';
@@ -1412,7 +1412,7 @@ bugSources({
 async function openRecording() {
   const recording = await recordings!.pick();
   const map = String(recording?.meta.map), aircraft = String(recording?.meta.aircraft);
-  const known = findMap(map).id === map || (await catalogReady)?.some((p) => p.slug === map);
+  const known = findMap(map).id === map || (await places?.all)?.some((p) => p.slug === map);
   if (!recording || !known || !findAircraft(aircraft)?.flight) return showHint(t.recording.unreadable, FAILED_MS);
   hint.value = '';
   await fly({ ...profile.value.flight, mode: 'freeflight', map, aircraft, track: undefined, tutorial: undefined });
@@ -1687,7 +1687,13 @@ const previewStats = reactive<PreviewStats>({
 });
 /** Built places discovered from bundled (and later remote) places/index.json. */
 const placeCatalog = ref<ResolvedPlaceEntry[]>([]);
-let catalogReady: Promise<ResolvedPlaceEntry[]> | undefined;
+let places: PlaceCatalog | undefined;
+function findPlaces() {
+  const asked = places = loadPlaceCatalog();
+  const show = (list: ResolvedPlaceEntry[]) => { if (places === asked) placeCatalog.value = list; };
+  // Those that are here show without waiting for the server.
+  asked.here.then(async (list) => { if (!placeCatalog.value.length) show(list); show(await asked.all); }).catch(reportAsyncError);
+}
 /** Puts the session and the scenery on this map (the default one if unknown), on its terrain. */
 async function useMap(id: string | undefined, courseId?: string) {
   const t0 = performance.now();
@@ -1695,7 +1701,7 @@ async function useMap(id: string | undefined, courseId?: string) {
     previewStats.loading = true;
     previewStats.error = undefined;
   }
-  const catalog = await (catalogReady ?? Promise.resolve(placeCatalog.value));
+  const catalog = places ? await catalogFor(id, places) : placeCatalog.value;
   const resolved = await resolveMap(id, catalog);
   const tManifest = performance.now();
   const terrain = await loadTerrain(resolved);
@@ -1770,10 +1776,7 @@ function readPreviewMetrics() {
 async function reloadPreview() {
   if (!previewSlug.value) return;
   clearPlaceCache(previewSlug.value);
-  catalogReady = loadPlaceCatalog().then((list) => {
-    placeCatalog.value = list;
-    return list;
-  });
+  findPlaces();
   await useMap(previewSlug.value);
 }
 function focusPreviewPoint(target: [number, number, number]) {
@@ -1782,7 +1785,7 @@ function focusPreviewPoint(target: [number, number, number]) {
 }
 /** A link to a place (?place=<slug>, the geodata tool's "Fly in the game"): a free flight there, if this build has it. */
 async function flyLinkedPlace(slug: string) {
-  const known = (await catalogReady!).some((p) => p.slug === slug) || findMap(slug).id === slug;
+  const known = (await catalogFor(slug, places!)).some((p) => p.slug === slug) || findMap(slug).id === slug;
   const url = new URL(location.href);
   url.searchParams.delete('place');
   history.replaceState(null, '', url.toString());
@@ -1857,6 +1860,11 @@ const starting = ref(false);
 let flightsAsked = 0; // the last Fly pressed wins: an earlier one still loading stops
 /** How long a message about something that failed stays, ms; and a start this long is reported. */
 const FAILED_MS = 8000, SLOW_START_MS = 30_000;
+/** Back to the menu, which waits meanwhile. */
+function cancelStart() {
+  flightsAsked++;
+  starting.value = false;
+}
 async function fly(choice: FlightChoice) {
   const asked = ++flightsAsked, latest = () => asked === flightsAsked;
   const what = [choice.mode, choice.aircraft, choice.map, choice.track ?? choice.tutorial].filter(Boolean).join(' ');
@@ -2120,6 +2128,7 @@ function onKey(code: string) {
     return;
   }
   if (!flying.value) {
+    if (code === 'Escape' && starting.value) return cancelStart();
     if (code === 'Escape' && !(menuNavActive() && startMenuRef.value?.escape()) && canReturn.value) flying.value = true;
     return;
   }
@@ -2177,7 +2186,7 @@ let padNavDir = '';
 let padNavNext = 0;
 const NAV_DEADZONE = 0.55;
 /** Selection screens are active and no modal covers them: controller sticks and A/B navigate them. */
-const menuNavActive = () => startMenuUp.value && !welcomeUp.value && !settingsOpen.value
+const menuNavActive = () => startMenuUp.value && !welcomeUp.value && !starting.value && !settingsOpen.value
   && !calibrating.value && !setupFor.value;
 /**
  * Standard gamepad A/B and calibrated stick/D-pad navigation on the selection screens, plus B
@@ -2192,6 +2201,8 @@ function padMenu(running: boolean, input: Controls) {
   if (backDown && !lastPadBack) {
     if (nav) {
       if (!startMenuRef.value?.goBack() && canReturn.value) flying.value = true;
+    } else if (starting.value && !running) {
+      cancelStart();
     } else if (inVr.value && backToFlight()) {
       flying.value = true;
     } else if (running && !calibrating.value && p && defaultMenuChannel(mapping.value, p, 1) !== null) {
@@ -2284,7 +2295,7 @@ function padStart() {
 }
 /** On the selection screens over a paused run, with no setup or settings open: a button can
  *  go back to the flight. */
-const backToFlight = () => startMenuUp.value && !welcomeUp.value && canReturn.value && !settingsOpen.value
+const backToFlight = () => startMenuUp.value && !welcomeUp.value && !starting.value && canReturn.value && !settingsOpen.value
   && !calibrating.value && !setupFor.value;
 const home: ScreenPoint = { x: 0, y: 0, ahead: true, bearing: 0, distance: 0 };
 let raceArrowGateId: string | null = null;
@@ -2754,10 +2765,7 @@ onMounted(async () => {
   if (!profile.value.updatedAt && g.autoPreset) profile.value.graphics = withPreset(g, guessPreset(), true);
   loaded.value = true;
   zoom = createZoomGestures(() => (flying.value || editingLayout.value) && !settingsOpen.value && !(previewSlug.value && previewFreeCamera.value), zoomBy, zoomDone);
-  catalogReady = loadPlaceCatalog().then((list) => {
-    placeCatalog.value = list;
-    return list;
-  });
+  findPlaces();
   if (linkedPlace) flyLinkedPlace(linkedPlace).catch(reportAsyncError);
   useAircraft(profile.value.flight.aircraft); // shown parked behind the start screen
   // Else once the menu's aircraft shows (menuLoading), also under the welcome screen.
@@ -2845,7 +2853,7 @@ onErrorCaptured((_err, instance) => {
     @setup="closeWelcome($event); settingsTab = 'controls'; settingsOpen = true"
   />
   <!-- Under the welcome screen too: its aircraft loads meanwhile. -->
-  <StartMenu v-if="startMenuUp" ref="startMenuRef" :inert="welcomeUp" :initial="profile.flight" :progress="profile.progress"
+  <StartMenu v-if="startMenuUp" ref="startMenuRef" :inert="welcomeUp || starting" :class="{ starting }" :initial="profile.flight" :progress="profile.progress"
     :places="placeCatalog"
     :closable="canReturn" :after-run="hasFlown" :first-visit="firstVisit" :switch-bound="!!mapping?.flightMode"
     :switch-level="status.assistBySwitch ? status.assist : undefined" :pad-hints="!!pad?.standard" @fly="fly" @resume="resumeWith" @change="pickAssist" @configure="setupFor = $event" @settings="settingsOpen = true" @close="flying = true"
@@ -2907,7 +2915,10 @@ onErrorCaptured((_err, instance) => {
   /></Live>
 
   <output v-if="hint" class="hint" :class="{ lesson: inLesson }">{{ hint }}</output>
-  <output v-else-if="starting && !flying" class="hint" role="status">{{ t.inGame.starting }}</output>
+  <div v-else-if="starting && !flying" class="hint loading">
+    <span role="status">{{ t.inGame.starting }}</span>
+    <button @click="cancelStart">{{ t.inGame.cancelStart }}</button>
+  </div>
 
   <div v-if="flying && !checklistOpen && realisticPlane" class="start-controls">
     <button v-if="startEngine" @click="setSwitch('engineStop', 0)">{{ t.startEngine }}</button>
@@ -3053,6 +3064,14 @@ kbd {
   padding: 8px 14px; border-radius: 8px; background: #000a; color: #fff;
   font: 600 15px/1.4 system-ui, sans-serif; font-variant-numeric: tabular-nums;
 }
+/* The menu waits while the flight loads. */
+.starting::after { content: ''; position: fixed; inset: 0; z-index: 6; background: #0008; }
+.hint.loading { background: #0d141c; display: flex; align-items: center; gap: 14px; pointer-events: auto; }
+.hint.loading button {
+  min-height: 40px; padding: 0 14px; font: inherit; color: inherit; background: #17222e; border: 1px solid #2c3d4e; border-radius: 8px; cursor: pointer;
+  animation: late 0s 1.5s both; /* most flights are up before anybody would */
+}
+@keyframes late { from { visibility: hidden; } }
 /* Clear of the lesson's card at the top. */
 .hint.lesson { top: 34%; }
 @media (orientation: landscape) and (max-height: 500px) { .hint.lesson { top: 52%; } }

@@ -549,7 +549,7 @@ export const es: Messages = {
   inGame: {
     headsetFly: (vr: boolean) => `Los mandos del visor no vuelan en la ventana del navegador. Conecta un mando o una emisora RC, apunta a los sticks de la pantalla y mantén el gatillo${vr ? ', o pulsa Prueba de RV para volar con ellos en RV' : ''}.`,
     menu: 'Menú',
-    starting: 'Cargando…',
+    starting: 'Cargando…', cancelStart: 'Cancelar',
     startFailed: 'No se pudo cargar este vuelo. Revisa tu conexión e inténtalo de nuevo, o elige otro lugar.',
     placeUnknown: (slug: string) => `Este juego no tiene el lugar "${slug}": elige uno en el menú.`,
     vrFailed: 'No se pudo iniciar la realidad virtual. Comprueba que el visor esté encendido e inténtalo de nuevo.',
