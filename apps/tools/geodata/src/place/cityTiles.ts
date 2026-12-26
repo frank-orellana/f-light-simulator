@@ -85,10 +85,12 @@ export async function bakeCityTile(tile: TileKey, parts: CityReader, photos: rea
   const addScanned = (s: ScannedBuilding) => add(solidOf(s), { lat: s.lat, lon: s.lon, elevation: 0 }, numberOf(s.name + (s.facade ? '' : s.points.length + s.lat)), (tall, area, lot) => (s.facade && s.wall ? { facade: s.facade, wall: s.wall, roof: s.roof } : bySize(tall, area, lot)), { bridge: s.bridge, foot: s.foot, error: 1 }); // roofs that lie near each other's heights: 2 m made tents of them
   for (const s of near) if (!s.rest) addScanned(s);
   const scanned = cover.slice();
-  // Nothing else stands among the terminals: the scan has all that there is.
+  // Nothing else stands among the terminals: the scan has all that there is. What its plan leaves out (a parked airliner) is no building of the city's either.
   for (const plan of near.length ? scanPlans() : []) for (let y = 0; y < COVER; y++) for (let x = 0; x < COVER; x++) {
     const u = (x + 0.5) / COVER, v = (y + 0.5) / COVER, at = geoToLocal({ ...plan.origin, elevation: 0 }, b.south + v * (b.north - b.south), b.west + u * (b.east - b.west));
-    if (plan.zones.some((z) => within(z.outline, at))) setCover(cover, u, v);
+    const zones = plan.zones.filter((z) => within(z.outline, at));
+    if (zones.length) setCover(cover, u, v);
+    if (zones.some((z) => z.skip)) setCover(scanned, u, v);
   }
 
   for await (const part of parts(tile)) {
