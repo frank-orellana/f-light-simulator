@@ -49,8 +49,14 @@ const BOSTON: Record<string, Scene> = {
   bostonTerminals: { eye: [-560, 30, 640], look: [-760, 5, 480] },
   bostonFlight: { from: [-3000, -300], to: [-5600, -1200], up: 220, frames: 900 },
 };
+/** With ?map=ksfo: San Francisco, out of its laser scan: the airport, and downtown 20 km from it. */
+const SAN_FRANCISCO: Record<string, Scene> = {
+  sanFranciscoTerminals: { eye: [-700, 45, -900], look: [-1050, 10, -350] },
+  sanFranciscoAirport: { eye: [-300, 260, -1200], look: [-1050, 0, -350] },
+  sanFranciscoDowntown: { eye: [-1500, 350, 18300], look: [-2150, 60, 19600] },
+};
 const params = new URLSearchParams(location.search);
-const SCENES = params.get('map') === 'kbos' ? BOSTON : MARSHFIELD;
+const SCENES = { kbos: BOSTON, ksfo: SAN_FRANCISCO }[params.get('map') ?? ''] ?? MARSHFIELD;
 const FRAMES = 240;
 const MAX_SECONDS = 15; // a scene on a slow device ends here
 /** A frame this long is the device asleep or away, not the game: the scene is done again. */
