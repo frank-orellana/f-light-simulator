@@ -7,6 +7,7 @@ packages:
 allowBuilds:
   esbuild: true
   workerd: true
+  electron-winstaller: false # for Squirrel installers; ours are NSIS (apps/desktop/installer.ts)
   # The developer dashboard (github.com/frank-orellana/web-dev-dashboard) builds its server and UI
   # when installed from git. The key names the exact commit: update it with the dependency.
   "web-dev-dashboard@https://codeload.github.com/frank-orellana/web-dev-dashboard/tar.gz/eafe95fb91b5c03294fd4c42f22b8283eed8244a": true
