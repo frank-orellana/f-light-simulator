@@ -1,11 +1,11 @@
 // The world's airports for the game's search, from OurAirports (public domain) and, for the United States, the
-// FAA's data in this copy's index (pnpm --filter geodata airports). They go into the API's database
-// (pnpm airports:load, apps/server), which searches them for players: the list itself is for this computer.
+// FAA's data in this copy's index (pnpm --filter geodata airports). They go into the API's files
+// (pnpm places:load, apps/server), which searches them for players: the list itself is for this computer.
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
-import type { AirportList } from '../../../../packages/core/src/airportSearch.ts';
+import type { AirportList } from '../../../../packages/core/src/placeSearch.ts';
 import type { BasicAirportSpec } from '../../../../packages/core/src/place.ts';
 import type { FaaRunwayEnd } from './db.ts';
 import { everyAirport, getOurAirportFrequencies, getOurAirportRunways, loadOurAirportNavaids, loadOurAirportRunways, loadOurAirports, type AirportItem, type OurAirportRunwayEnd } from './ourairports.ts';
@@ -13,7 +13,7 @@ import { CACHE } from './paths.ts';
 import { ftToM } from './place/manifest.ts';
 
 /** Raised when what a list holds changes (specOf), so that one made before is made again. */
-const FORMAT = 2;
+const FORMAT = 3;
 
 type Navaid = NonNullable<BasicAirportSpec['navaids']>[number];
 const fixed = (v: number, digits: number) => Number(v.toFixed(digits));
@@ -75,8 +75,12 @@ async function make(db: DatabaseSync, version: string): Promise<AirportList> {
   const list: AirportList = { version, airports: [] };
   const navaidsNear = navaidFinder((await loadOurAirportNavaids()).map(({ ident, name, type, lat, lon, mhz, khz }) => ({
     ident, name, type, lat: fixed(lat, 4), lon: fixed(lon, 4), ...(mhz ? { mhz } : {}), ...(khz ? { khz } : {}) })));
+  const slugs = new Set<string>();
   for (const a of await everyAirport(db)) {
     const airport = await specOf(a, navaidsNear);
+    // Two airports may have one code: the lesser one takes its ident with it.
+    if (slugs.has(airport.slug)) airport.slug = `${airport.slug}-${a.ident.toLowerCase().replace(/[^a-z0-9-]+/g, '-')}`;
+    slugs.add(airport.slug);
     list.airports.push({ codes: [...new Set([airport.code, a.ident, a.iata, a.local].map((c) => (c ?? '').toUpperCase()).filter(Boolean))], airport });
     if (list.airports.length % 2000 === 0) await new Promise(setImmediate); // the server answers others meanwhile
   }

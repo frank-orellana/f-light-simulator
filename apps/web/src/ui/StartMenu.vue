@@ -11,7 +11,8 @@ import { ASSIST_LEVELS, DEFAULT_ASSIST, isAssistLevel, type AssistLevel } from '
 import { findLesson } from '@f-light/core/lessons';
 import { findMap, MAPS, type MapId } from '@f-light/core/maps';
 import { isShown } from '@f-light/core/release';
-import { filterPlaces, type BasicAirportSpec } from '@f-light/core/place';
+import { filterPlaces } from '@f-light/core/place';
+import type { FoundPlace } from '@f-light/core/placeSearch';
 import {
   aircraftIn, backFrom, canFly, firstAircraft, resumeKind, startScreen, stepAircraft, type MenuScreen,
 } from '@f-light/core/menu';
@@ -36,7 +37,7 @@ import { canFullscreen, canRotateScreen, fullscreen, rotateScreen, toggleFullscr
 import { MAP_ART, SKY } from './mapArt';
 import { ensureFocus, moveFocus } from './controllerFocus';
 import {
-  getBasicAirport, rememberBasicAirport, searchWorldAirports, type ResolvedPlaceEntry,
+  fetchBasicAirport, getBasicAirport, searchWorldAirports, type ResolvedPlaceEntry,
 } from '../platform/places';
 
 export interface FlightChoice {
@@ -98,15 +99,19 @@ const aircraft = ref(initialAircraft && isShown('aircraft', initialAircraft.id)
 const initialMap = props.initial.map ?? findMap(undefined).id;
 const map = ref<string>(isShown('maps', initialMap) ? initialMap : (releasedMaps[0] ?? findMap(undefined)).id);
 const mapQuery = ref('');
-const remoteAirports = ref<BasicAirportSpec[]>([]);
+const remoteAirports = ref<FoundPlace[]>([]);
 const searchingAirports = ref(false);
 const searchFailed = ref(false);
+/** The airport being fetched to fly to, or the one that could not be. */
+const openingAirport = ref<string>();
+const openFailed = ref<string>();
 let searchTimer: ReturnType<typeof setTimeout> | undefined;
 let searchSeq = 0;
 watch(mapQuery, (q) => {
   clearTimeout(searchTimer);
   const clean = q.trim();
   searchFailed.value = false;
+  openingAirport.value = openFailed.value = undefined;
   if (clean.length < 2 || mode.value === 'training') {
     remoteAirports.value = [];
     searchingAirports.value = false;
@@ -276,9 +281,15 @@ const otherAirports = computed(() => {
     (a) => !knownSlugs.has(a.slug.toLowerCase()) && !knownCodes.has(a.code.toLowerCase()),
   );
 });
-function pickBasicAirport(spec: BasicAirportSpec) {
-  rememberBasicAirport(spec);
-  pickMap(spec.slug);
+async function pickBasicAirport(slug: string) {
+  openFailed.value = undefined;
+  openingAirport.value = slug;
+  const fetched = await fetchBasicAirport(slug);
+  if (openingAirport.value !== slug) return; // another was picked meanwhile, or the search changed
+  openingAirport.value = undefined;
+  if (screen.value !== 'maps') return;
+  if (fetched) pickMap(slug);
+  else openFailed.value = slug;
 }
 const activeMap = computed(() => (mode.value === 'training' ? trainingMap.value : map.value));
 const title = computed(() => ({
@@ -920,7 +931,8 @@ defineExpose({ navigate, confirm, goBack });
             v-for="a in otherAirports"
             :key="a.slug"
             :aria-pressed="a.slug === activeMap"
-            @click="pickBasicAirport(a)"
+            :aria-busy="a.slug === openingAirport"
+            @click="pickBasicAirport(a.slug)"
           >
             <svg viewBox="0 0 160 90" aria-hidden="true">
               <rect width="160" height="90" :fill="SKY" />
@@ -930,7 +942,8 @@ defineExpose({ navigate, confirm, goBack });
             </svg>
             <span class="caption">
               <b>{{ a.name }}<span class="place-tag basic">{{ t.mapOriginBasic }}</span></b>
-              <span class="desc">{{ [a.code, a.city, a.country, a.runways.length ? t.mapRunwayCount(a.runways.length) : ''].filter(Boolean).join(' · ') }}</span>
+              <span v-if="a.slug === openFailed" class="desc">{{ t.mapOpenFailed }}</span>
+              <span v-else class="desc">{{ [a.code, a.city, a.country, a.runways ? t.mapRunwayCount(a.runways) : ''].filter(Boolean).join(' · ') }}</span>
             </span>
           </button>
         </template>

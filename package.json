@@ -33,7 +33,7 @@
     "prof": "node apps/web/e2e/prof.ts",
     "alloc": "node --expose-gc scripts/alloc.ts",
     "stats": "node apps/server/scripts/stats.ts",
-    "airports:load": "pnpm --filter @f-light/server airports:load",
+    "places:load": "pnpm --filter @f-light/server places:load",
     "db:pull": "pnpm --filter @f-light/server db:pull",
     "controllers:export": "pnpm --filter @f-light/server controllers:export",
     "virtual-controller": "node apps/tools/virtual-controller/src/play.ts",

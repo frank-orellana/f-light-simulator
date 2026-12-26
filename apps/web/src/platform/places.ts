@@ -14,7 +14,7 @@ import {
   PLACE_SCHEMA, placeDataFiles,
   type BasicAirportSpec, type PlaceIndex, type PlaceIndexEntry, type PlaceManifest,
 } from '@f-light/core/place';
-import { AIRPORT_SEARCH, searchWords } from '@f-light/core/airportSearch';
+import { PLACE_SEARCH, searchWords, type FoundPlace } from '@f-light/core/placeSearch';
 import { packSet, type PackList } from '@f-light/core/packList';
 import { packOf } from '@f-light/core/tilePacks';
 
@@ -48,7 +48,7 @@ function loadStoredBasicAirports(): void {
 }
 
 /** Saves a selected worldwide airport locally so reloads can rebuild its basic FieldMap. */
-export function rememberBasicAirport(spec: BasicAirportSpec): void {
+function rememberBasicAirport(spec: BasicAirportSpec): void {
   loadStoredBasicAirports();
   basicAirports.delete(spec.slug);
   basicAirports.set(spec.slug, spec);
@@ -69,17 +69,29 @@ export function getBasicAirport(slug: string): BasicAirportSpec | undefined {
 }
 
 const API: string | undefined = import.meta.env.VITE_API_URL;
-/** The world's airports that match best, as the API finds them; undefined: it is not reached, or this build has none. */
-export async function searchWorldAirports(query: string): Promise<BasicAirportSpec[] | undefined> {
-  const words = searchWords(query);
-  if (words.join('').length < AIRPORT_SEARCH.minLength) return [];
+/** An answer of the API's place search; undefined: it is not reached, or this build has none. */
+async function askPlaces<T>(path: string): Promise<T | undefined> {
   if (!API) return undefined;
   try {
-    const res = await fetch(`${API}/v1/airports?q=${encodeURIComponent(words.join(' '))}`, { signal: AbortSignal.timeout(10_000) });
-    return res.ok ? (await res.json() as { airports: BasicAirportSpec[] }).airports : undefined;
+    const res = await fetch(`${API}/v1/places${path}`, { signal: AbortSignal.timeout(10_000) });
+    return res.ok ? await res.json() as T : undefined;
   } catch {
     return undefined;
   }
+}
+
+/** The world's airports that match best, as the API finds them; undefined: it could not be asked. */
+export async function searchWorldAirports(query: string): Promise<FoundPlace[] | undefined> {
+  const words = searchWords(query);
+  if (words.join('').length < PLACE_SEARCH.minLength) return [];
+  return (await askPlaces<{ places: FoundPlace[] }>(`?q=${encodeURIComponent(words.join(' '))}`))?.places;
+}
+
+/** Fetches what it takes to fly to an airport that was found, and remembers it; false: neither here nor to be had. */
+export async function fetchBasicAirport(slug: string): Promise<boolean> {
+  const spec = await askPlaces<BasicAirportSpec>(`/airport/${encodeURIComponent(slug)}`) ?? getBasicAirport(slug);
+  if (spec) rememberBasicAirport(spec);
+  return !!spec;
 }
 
 export interface ResolvedPlaceEntry extends PlaceIndexEntry {

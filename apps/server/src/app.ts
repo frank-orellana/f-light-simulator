@@ -4,10 +4,10 @@ import { secureHeaders } from 'hono/secure-headers';
 import { createAuth, type AuthConfig, type AuthInstance } from './auth.ts';
 import { apiError, type AllowRequest } from './http.ts';
 import { accountRoutes } from './routes/account.ts';
-import { airportRoutes } from './routes/airports.ts';
 import { authRoutes } from './routes/auth.ts';
 import { controllerRoutes, type ControllerAccess } from './routes/controllers.ts';
 import { eventRoutes } from './routes/events.ts';
+import { placeRoutes } from './routes/places.ts';
 import { profileRoutes } from './routes/profile.ts';
 import { reportRoutes } from './routes/reports.ts';
 import type { Stores } from './stores/index.ts';
@@ -22,7 +22,7 @@ export interface AppDeps {
   allowRequest?: AllowRequest;
   /** Stricter rate limit for auth writes (sign-in, code requests); falls back to allowRequest. */
   allowAuthRequest?: AllowRequest;
-  /** The airport search's rate limit, asked as the player types; falls back to allowRequest. */
+  /** The place search's rate limit, asked as the player types; falls back to allowRequest. */
   allowSearch?: AllowRequest;
   /** Who may change the controller database (local dev, or the admin token). */
   controllerAccess?: ControllerAccess;
@@ -70,7 +70,7 @@ export function createApp({ now = Date.now, ...rest }: AppOptions) {
   app.route('/v1/events', eventRoutes(deps));
   app.route('/v1/reports', reportRoutes(deps));
   app.route('/v1/controllers', controllerRoutes(deps));
-  app.route('/v1/airports', airportRoutes(deps));
+  app.route('/v1/places', placeRoutes(deps));
   app.route('/v1/auth', authRoutes(deps, auth));
   app.route('/v1/profile', profileRoutes(deps, auth));
   app.route('/v1/account', accountRoutes(deps, auth));

@@ -518,6 +518,7 @@ export const en = {
   mapOtherAirports: 'Other airports (procedural runways)',
   mapSearching: 'Searching airports…',
   mapSearchFailed: 'Other airports of the world can’t be searched right now.',
+  mapOpenFailed: 'It can’t be loaded right now. Try again.',
   mapRunwayCount: (n: number) => (n === 1 ? '1 runway' : `${n} runways`),
   imageryCredit: (source: string) => `Aerial imagery: ${source}`,
   terrainCredit: (source: string) => `Elevation: ${source}`,

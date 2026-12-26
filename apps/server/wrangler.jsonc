@@ -11,10 +11,10 @@
       // Placeholder for local dev. Replace with the id from `wrangler d1 create f-light`.
       "database_id": "00000000-0000-0000-0000-000000000000",
       "migrations_dir": "migrations"
-    },
-    // The world's airports, to search (src/d1/airportStore.ts): filled by pnpm airports:load.
-    { "binding": "AIRPORTS", "database_name": "f-light-airports", "database_id": "00000000-0000-0000-0000-000000000100" }
+    }
   ],
+  // The files of the place search (src/stores/places.ts): filled by pnpm places:load.
+  "r2_buckets": [{ "binding": "PLACES", "bucket_name": "f-light-places" }],
   "vars": {
     // Comma-separated. In dev the web app calls through the Vite proxy, so CORS is unused.
     "ALLOWED_ORIGINS": "http://localhost:5173"
@@ -37,9 +37,9 @@
           "database_name": "f-light-staging",
           "database_id": "00000000-0000-0000-0000-000000000001",
           "migrations_dir": "migrations"
-        },
-        { "binding": "AIRPORTS", "database_name": "f-light-airports-staging", "database_id": "00000000-0000-0000-0000-000000000101" }
+        }
       ],
+      "r2_buckets": [{ "binding": "PLACES", "bucket_name": "f-light-places-staging" }],
       "vars": {
         "ALLOWED_ORIGINS": "https://staging.example.invalid",
         "AUTH_BASE_URL": "https://api-staging.example.invalid"
@@ -58,9 +58,9 @@
           "database_name": "f-light-production",
           "database_id": "00000000-0000-0000-0000-000000000002",
           "migrations_dir": "migrations"
-        },
-        { "binding": "AIRPORTS", "database_name": "f-light-airports-production", "database_id": "00000000-0000-0000-0000-000000000102" }
+        }
       ],
+      "r2_buckets": [{ "binding": "PLACES", "bucket_name": "f-light-places-production" }],
       "vars": {
         "ALLOWED_ORIGINS": "https://play.example.invalid",
         "AUTH_BASE_URL": "https://api.example.invalid"

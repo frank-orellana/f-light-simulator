@@ -1,7 +1,7 @@
 // Cloudflare Workers entry point: with src/d1/, the only code that knows the platform.
 import { createApp } from './app.ts';
 import type { AuthConfig } from './auth.ts';
-import { d1Stores, type D1Like } from './d1/index.ts';
+import { d1Stores, r2Files, type D1Like, type R2Like } from './d1/index.ts';
 import { emailSender, type MailConfig } from './email.ts';
 import { isLocalHost } from './http.ts';
 
@@ -11,8 +11,8 @@ interface RateLimiter {
 
 interface Env extends MailConfig {
   DB: D1Like;
-  /** The world's airports (d1/airportStore.ts); without it their search answers 503. */
-  AIRPORTS?: D1Like;
+  /** The files of the place search (stores/places.ts); without it the search answers 503. */
+  PLACES?: R2Like;
   ALLOWED_ORIGINS: string; // comma-separated
   RATE_LIMITER: RateLimiter;
   AUTH_RATE_LIMITER?: RateLimiter;
@@ -89,7 +89,7 @@ function appFor(env: Env, dev: boolean) {
 function buildApp(env: Env, dev: boolean): App {
   const allowedOrigins = env.ALLOWED_ORIGINS.split(',').map((s) => s.trim()).filter(Boolean);
   return createApp({
-    stores: d1Stores(env.DB, env.AIRPORTS),
+    stores: d1Stores(env.DB, env.PLACES && r2Files(env.PLACES)),
     allowedOrigins,
     controllerAccess: { devWrites: dev, adminToken: env.ADMIN_TOKEN || undefined },
     auth: authConfigFor(env, allowedOrigins, dev),

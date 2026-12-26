@@ -651,14 +651,15 @@
       ],
       "examples": ["", "--days 7", "--remote --days 7"]
     },
-    "airports:load": {
-      "summary": "Puts the world's airports from Geodata into the database the API searches for players.",
-      "details": "Needs Geodata running. Without options: this copy's local database (pnpm dev does it too, before it starts the API). A deployed one needs an authenticated `wrangler login` session.",
+    "places:load": {
+      "summary": "Puts the world's airports from Geodata into the files the API searches for players.",
+      "details": "Needs Geodata running. Without options: this copy's local bucket (pnpm dev does it too, before it starts the API). A deployed one needs an authenticated `wrangler login` session.",
       "category": "data",
       "runnable": true,
       "supportsArgs": true,
       "params": [
-        { "name": "--env", "description": "A deployed API's database: staging or production." }
+        { "name": "--env", "description": "A deployed API's bucket: staging or production." },
+        { "name": "--folder", "description": "A folder instead of a bucket." }
       ]
     },
     "db:pull": {

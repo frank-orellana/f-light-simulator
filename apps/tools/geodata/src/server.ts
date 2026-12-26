@@ -863,7 +863,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     index.places = (index.places ?? []).filter((e) => isListed(e.slug, built.find((b) => b.slug === e.slug)));
     return send(res, 200, index);
   }
-  // For the API's database (pnpm airports:load), not the game: /places/ is all the dev servers pass on.
+  // For the API's place search (pnpm places:load), not the game: /places/ is all the dev servers pass on.
   if (req.method === 'GET' && p === '/airport-list/version') return send(res, 200, { version: await airportListVersion(db) });
   if (req.method === 'GET' && p === '/airport-list') return send(res, 200, Buffer.from(await airportListText(db)), 'application/json');
   if (req.method === 'GET' && p.startsWith('/places/')) {

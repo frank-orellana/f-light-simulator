@@ -39,7 +39,7 @@ if something is missing and will be wanted again, add an option here rather than
 | See what players and testers get: frame rates, aircraft loading, errors, controllers | `pnpm stats`; `--remote` for production |
 | Open owner reports | `pnpm --filter game-controllers dev` → Telemetry. Leave the token blank for local dev writes. For a remote API use HTTPS and the server's admin token. The token stays in the tab's form until you leave the report page. |
 | Copy the production database here | `pnpm db:pull` (`--local`: the local `wrangler dev` one) |
-| Put the world's airports where the API searches them | `pnpm airports:load` (`--env staging`: a deployed one; apps/server/README.md) |
+| Put the world's airports where the API searches them | `pnpm places:load` (`--env staging`: a deployed one, `--folder DIR`: files; apps/server/README.md) |
 | Test controllers with one the computer really sees, unplugged too | `pnpm virtual-controller`, with the Pico plugged in (Virtual controller, below) |
 | Ship the controller database | `pnpm controllers:export` (CONTROLLER_DB.md) |
 | Rebuild the aircraft with their menu pictures, or the tree models | `pnpm models`, `pnpm trees` (need Blender) |
@@ -114,7 +114,7 @@ needs a secure page, so a cable and `pnpm devices`. The dev and preview servers 
 2026-12-25; `placesProxy.ts`); the map tool itself, and all that changes something, is for paired devices.
 
 The test app shows all the Test store has, released or not. The search for any airport in the world is the API's
-(`GET /v1/airports?q=`, apps/server/README.md), which is not deployed yet: until then only the dev app finds them. Scenery is made as
+(`GET /v1/places?q=`, apps/server/README.md), which is not deployed yet: until then only the dev app finds them. Scenery is made as
 someone flies there, which only Geodata does so far, so away from the store's own maps there is a runway on bare ground.
 
 The test app takes Boston from this copy's Geodata, and builds there every tile in reach that is missing or in a format of
