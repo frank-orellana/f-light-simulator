@@ -80,3 +80,24 @@ test('a suspension bridge: towers open between their legs, cables that hang as f
   // Piers would reach under the water.
   assert.ok(!corners.some(([x, y]) => y < 0 && x > 140 && x < 360), 'no piers');
 });
+
+test('piers stand where a plan names them, and nowhere near those by themselves', () => {
+  const at = [150, 260].map((x): [number, number] => [x, 28]), parts = deckParts(bridge(), { piers: at }, { west: 0, south: 0 }, triangulate);
+  const deep = parts.flatMap((p) => p.solid.points.filter((q) => q[1] < -2).map((q) => q[0] + p.x)).sort((a, b) => a - b);
+  for (const [x] of at) assert.ok(deep.some((d) => Math.abs(d - x) < 2), `one at ${x}`);
+  assert.ok(!deep.some((d) => d > 153 && d < 257), 'none between');
+  assert.ok(deep.some((d) => d > 340), 'as ever farther on');
+});
+
+test('two girders with beams between them, under cables that spread from one tower', () => {
+  const g = bridge();
+  for (let j = 26; j < 30; j++) for (let i = 0; i < W; i++) { g.top[j * W + i] = NaN; g.hits[j * W + i] = 1; } // the gap
+  const holds = [{ at: [130, 28] as [number, number], top: 60, dip: 20, apart: 2 }, { at: [370, 28] as [number, number], top: 14, apart: 16 }];
+  const parts = deckParts(g, { suspended: [{ name: 't', wall: [200, 60, 40], holds, apart: 16, hangers: 10, width: 16, deep: 5, split: { gap: 4, beams: 40, wide: 4 }, towers: [] }] }, { west: 0, south: 0 }, triangulate);
+  const red = parts.filter((p) => p.wall), under = (x: number, z: number) => red.flatMap((p) => faces(p.solid, x - p.x, z - p.z, -1)).filter((y) => y < 8);
+  assert.ok(under(251, 23).length && under(251, 33).length, 'both girders');
+  assert.equal(under(230.3, 28.1).length, 0, 'open between them');
+  assert.ok(Array.from({ length: 120 }, (_, i) => under(200.3 + i, 28.1).length).some(Boolean), 'but for the beams');
+  const corners = red.flatMap((p) => p.solid.points.map(([x, y, z]) => [x + p.x, y, z + p.z])), high = corners.filter((c) => c[1] > 59);
+  assert.ok(high.length && high.every(([, , z]) => Math.abs(z - 28) < 2), 'together at the top');
+});

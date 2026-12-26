@@ -96,7 +96,8 @@ What stands in the way, by piece of work:
 - **Bridges** come from a scan too (`place/scannedDecks.ts`, a plan with `bridges`): the decks that it marks (17) or, where it marks
   none, the highest points inside an open map's outlines of bridges (`unmarked`, `outlines`). Undersides and piers are made by
   rule; arches are named in the plan, and so are a suspension bridge's towers, cables and girder (`suspended`, 2026-12-26). A good scan shows
-  those from the side and the front, to be read off to a few dm: San Francisco's two (`scans/golden-gate.json`, `scans/bay-bridge.json`), whose
+  those from the side and the front, to be read off to a few dm: San Francisco's (`scans/golden-gate.json`, `scans/bay-bridge.json`,
+  `scans/bay-bridge-east.json`: one tower, cables that spread from its top, two girders with beams between, and `piers` by place), whose
   tower-to-tower distances came out as published. A scan stops at its state's border: Virginia's has half of each Potomac bridge.
 - **`scanBuildings.ts` reads American scans (EPT)** and takes only points marked 6 (building) and 2 (ground) for buildings. Other countries give
   LAZ files by sheet: the points are read alike, the list of files is not.
@@ -203,8 +204,9 @@ Three blocks of points at each place, 2026-12-25. Density: all returns, a square
   round it. Photos of 2024, 60 cm. The city's outlines (2010). No open model with roofs.
 - **Licence:** scan and photos public domain; outlines PDDL.
 - **Sights:** the bay, both great bridges, Alcatraz, the hills, downtown. Bridges need care: a scan has their decks, not what is under.
-- **Bridges:** the Golden Gate and the Bay Bridge's western half, out of the scan.
-- **Open:** the Bay Bridge's eastern half (another county's scan), the Golden Gate's arch over Fort Point, the elevated roads (the scan marks their decks); walls by size only; the airport's own towers and
+- **Bridges:** the Golden Gate and the whole Bay Bridge, out of the scans. The Bay Bridge's eastern half needs `CA_AlamedaCo_2_2021` too, which also
+  has Oakland and its airport: public domain.
+- **Open:** the Bay Bridge's tunnel through Yerba Buena Island, the Golden Gate's arch over Fort Point, the elevated roads (the scan marks their decks); walls by size only; the airport's own towers and
   names not compared with photos; phones and laptops not tried.
 
 ### 5. Amsterdam Schiphol (EHAM)

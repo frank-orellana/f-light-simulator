@@ -24,9 +24,10 @@ export interface ScanPlan {
   armless?: true;
   /**
    * Instead of buildings, every bridge in the area (scannedDecks.ts): the decks that the scan marks or, if it is `unmarked`, what is highest
-   * inside `outlines`, a map (GeoJSON) of bridges. A marked scan leaves those out. arches: what carries a deck, from one end's middle to the other's; suspended: what it hangs from.
+   * inside `outlines`, a map (GeoJSON) of bridges. A marked scan leaves those out. arches: what carries a deck, from one end's middle to the other's; suspended: what it hangs from;
+   * piers: a place on the deck over each that stands farther from the next; elsewhere there is one each 40 m.
    */
-  bridges?: { outlines?: string; unmarked?: true; arches?: Arches[]; suspended?: Suspended[] };
+  bridges?: { outlines?: string; unmarked?: true; arches?: Arches[]; suspended?: Suspended[]; piers?: [number, number][] };
   /** What is in no outline. Without walls: by size, as a city's. least: the smallest that is taken, m²; houses are left to the open map. roof: as a zone's. */
   rest: { name: string; least?: number; roof?: [number, number, number] } & Walls;
   /** The first outline round a roof says what it is. roof: its colour, where the photo has the sun's glare; deep: a footbridge, m from its roof to its underside; skip: made by hand instead. */
@@ -49,10 +50,13 @@ export interface Suspended {
   /**
    * Where its cables are held, from one end to the other. top: the cable's height there; dip: how far the cable to the next one hangs
    * under a straight line, at its middle; tower: which of `towers` it is; block: an anchorage up to the road, half its sides along and across.
+   * apart: from cable to cable there, where they spread from a tower's top to the deck's edges; bow: how much farther than straight, halfway to the next.
    */
-  holds: { at: [number, number]; top: number; dip?: number; tower?: number; block?: [number, number] }[];
-  /** From cable to cable; from hanger to hanger; the girder's width and how far it reaches under the road. */
+  holds: { at: [number, number]; top: number; dip?: number; tower?: number; block?: [number, number]; apart?: number; bow?: number }[];
+  /** From cable to cable, or between the hangers' feet; from hanger to hanger; the girder's width and how far it reaches under the road. */
   apart: number; hangers: number; width: number; deep: number;
+  /** Two girders, `gap` apart, with a beam `wide` along the bridge between them at each `beams`. */
+  split?: { gap: number; beams: number; wide: number };
   towers: Tower[];
 }
 export interface Tower {

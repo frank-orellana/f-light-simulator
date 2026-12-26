@@ -9,8 +9,8 @@ import type { Solid } from './solid.ts';
 const THICK = 1.6;
 /** Decks smaller than this are left out, m². */
 const LEAST = 80;
-/** A pier's distance to the next one, its thickness, how much of the deck's width it takes, and the least height under a deck that has them, m. */
-const PIER = { apart: 40, thick: 1.8, part: 0.75, over: 4 };
+/** A pier's distance to the next one, its thickness, how much of the deck's width it takes, the least height under a deck that has them, and how near one that a plan names there are no others, m. */
+const PIER = { named: 90, apart: 40, thick: 1.8, part: 0.75, over: 4 };
 /** Piers go on under the ground or the water by this, m. */
 const DEEP = 3;
 /** How far under a deck what carries it ends, m: too little to see. */
@@ -89,12 +89,15 @@ function towerSolid({ legs: whole, struts, crosses, base }: Tower, dx: number, d
 }
 
 /** A suspension bridge's towers, anchorages, cables, hangers and girder. road: the deck's height at a place, where it is known. */
-export function suspendedParts({ holds, apart, hangers, width, deep, towers, wall }: Suspended, road: (x: number, z: number) => number | undefined): DeckPart[] {
+export function suspendedParts({ holds, apart, hangers, width, deep, split, towers, wall }: Suspended, road: (x: number, z: number) => number | undefined): DeckPart[] {
   /** The girder's top under the road. */
   const lid = THICK + 2 * UNDER;
   const parts: DeckPart[] = [], first = holds[0].at, last = holds[holds.length - 1].at, whole = Math.hypot(last[0] - first[0], last[1] - first[1]), dx = (last[0] - first[0]) / whole, dz = (last[1] - first[1]) / whole;
-  /** The road's height there, or where it is next known towards the middle of the bridge. */
-  const roadAt = (x: number, z: number) => {
+  /** Each girder, from side to side. */
+  const girders: XY[] = split ? [[-width / 2, -split.gap / 2], [split.gap / 2, width / 2]] : [[-width / 2, width / 2]];
+  /** The road's height there, or where it is next known towards the middle of the bridge; over a girder's middle, as there may be none between two. */
+  const roadAt = (x0: number, z0: number, girder = girders[0]) => {
+    const across = (girder[0] + girder[1]) / 2, x = x0 - across * dz, z = z0 + across * dx;
     const back = (x - first[0]) * dx + (z - first[1]) * dz > whole / 2 ? -2 : 2, near: number[] = [];
     for (let s = 0; near.length < 5 && Math.abs(s) < whole / 2; s += back) { const y = road(x + s * dx, z + s * dz); if (y !== undefined) near.push(y); }
     return near.sort((a, b) => a - b)[near.length >> 1] ?? 0;
@@ -103,28 +106,37 @@ export function suspendedParts({ holds, apart, hangers, width, deep, towers, wal
     if (tower !== undefined) parts.push({ x, z, wall, solid: towerSolid(towers[tower], dx, dz, roadAt(x, z) - deep - UNDER) });
     if (sides) { const solid: Solid = { points: [], triangles: [] }; pier(solid, 0, 0, Math.atan2(dz, dx), sides[0], sides[1], -DEEP, roadAt(x, z) - deep); parts.push({ x, z, solid }); }
   }
-  holds.slice(0, -1).forEach(({ at: from, top, dip = 0 }, n) => {
+  holds.slice(0, -1).forEach(({ at: from, top, dip = 0, apart: wide = apart, bow = 0 }, n) => {
     const next = holds[n + 1], long = Math.hypot(next.at[0] - from[0], next.at[1] - from[1]), steps = Math.max(1, Math.round(long / hangers)), blocks = Math.ceil(long / BLOCK);
-    const cable = (u: number) => top + (next.top - top) * u - 4 * dip * u * (1 - u), place = (u: number): XY => [from[0] + (next.at[0] - from[0]) * u, from[1] + (next.at[1] - from[1]) * u];
+    const cable = (u: number) => top + (next.top - top) * u - 4 * dip * u * (1 - u), aside = (u: number) => (wide + ((next.apart ?? apart) - wide) * u) / 2 + 2 * bow * u * (1 - u), place = (u: number): XY => [from[0] + (next.at[0] - from[0]) * u, from[1] + (next.at[1] - from[1]) * u];
     for (let k = 0; k < blocks; k++) {
       const start = Math.round(k * steps / blocks), end = Math.round((k + 1) * steps / blocks), [x, z] = place((start + end) / 2 / steps), solid: Solid = { points: [], triangles: [] };
       const at = (i: number, across: number, y: number): P => { const [a, b] = place(i / steps); return [a - x - across * dz, y, b - z + across * dx]; };
-      const under = Array.from({ length: end - start + 1 }, (_, i) => roadAt(...place((start + i) / steps)));
+      const under = girders.map((g) => Array.from({ length: end - start + 1 }, (_, i) => roadAt(...place((start + i) / steps), g)));
       for (let i = start; i < end; i++) {
         for (const side of [-1, 1]) {
-          const c = side * apart / 2, r = CABLE * Math.SQRT2, a = side * width / 2, y0 = under[i - start], y1 = under[i - start + 1];
-          bar(solid, at(i, c, cable(i / steps)), at(i + 1, c, cable((i + 1) / steps)), [[-dz * r, 0, dx * r], [0, r, 0], [dz * r, 0, -dx * r], [0, -r, 0]]);
-          if (i && cable(i / steps) - y0 > 2) bar(solid, at(i, c, y0 - THICK), at(i, c, cable(i / steps)), [0, 1, 2].map((q): P => [Math.cos(q * 2.0944) * HANGER, 0, Math.sin(q * 2.0944) * HANGER]));
-          face(solid, [at(i, a, y0 - deep), at(i + 1, a, y1 - deep), at(i + 1, a, y1 - lid), at(i, a, y0 - lid)], [-side * dz, 0, side * dx]);
+          const c = side * aside(i / steps), r = CABLE * Math.SQRT2, y0 = under[side < 0 ? 0 : girders.length - 1][i - start];
+          bar(solid, at(i, c, cable(i / steps)), at(i + 1, side * aside((i + 1) / steps), cable((i + 1) / steps)), [[-dz * r, 0, dx * r], [0, r, 0], [dz * r, 0, -dx * r], [0, -r, 0]]);
+          if (i && cable(i / steps) - y0 > 2) bar(solid, at(i, side * apart / 2, y0 - THICK), at(i, c, cable(i / steps)), [0, 1, 2].map((q): P => [Math.cos(q * 2.0944) * HANGER, 0, Math.sin(q * 2.0944) * HANGER]));
         }
-        face(solid, [at(i, -width / 2, under[i - start] - deep), at(i + 1, -width / 2, under[i - start + 1] - deep), at(i + 1, width / 2, under[i - start + 1] - deep), at(i, width / 2, under[i - start] - deep)], [0, -1, 0]);
-        // Its top, under the road and a little wider.
-        face(solid, [at(i, -width / 2, under[i - start] - lid), at(i + 1, -width / 2, under[i - start + 1] - lid), at(i + 1, width / 2, under[i - start + 1] - lid), at(i, width / 2, under[i - start] - lid)], [0, 1, 0]);
+        girders.forEach(([a, b], g) => {
+          const y0 = under[g][i - start], y1 = under[g][i - start + 1];
+          for (const [t, side] of [[a, -1], [b, 1]]) face(solid, [at(i, t, y0 - deep), at(i + 1, t, y1 - deep), at(i + 1, t, y1 - lid), at(i, t, y0 - lid)], [-side * dz, 0, side * dx]);
+          // Its underside, and its top, under the road and a little wider.
+          for (const [low, up] of [[deep, -1], [lid, 1]]) face(solid, [at(i, a, y0 - low), at(i + 1, a, y1 - low), at(i + 1, b, y1 - low), at(i, b, y0 - low)], [0, up, 0]);
+        });
+        if (split && i && i % Math.round(split.beams / hangers) === 0) {
+          const [a, b] = [girders[0][1], girders[1][0]], [p, q] = [under[0][i - start], under[1][i - start]], half = split.wide / 2 * steps / long;
+          for (const k of [-1, 1]) face(solid, [at(i + k * half, a, p - deep), at(i + k * half, b, q - deep), at(i + k * half, b, q - lid), at(i + k * half, a, p - lid)], [k * dx, 0, k * dz]);
+          for (const [low, up] of [[deep, -1], [lid, 1]]) face(solid, [at(i - half, a, p - low), at(i + half, a, p - low), at(i + half, b, q - low), at(i - half, b, q - low)], [0, up, 0]);
+        }
       }
       // The girder's ends, where the bridge begins and ends.
       for (const [is, i, k] of [[n === 0 && start === 0, start, -1], [n === holds.length - 2 && end === steps, end, 1]] as const) if (is) {
-        const y = under[i - start];
-        face(solid, [at(i, -width / 2, y - deep), at(i, width / 2, y - deep), at(i, width / 2, y - lid), at(i, -width / 2, y - lid)], [k * dx, 0, k * dz]);
+        girders.forEach(([a, b], g) => {
+          const y = under[g][i - start];
+          face(solid, [at(i, a, y - deep), at(i, b, y - deep), at(i, b, y - lid), at(i, a, y - lid)], [k * dx, 0, k * dz]);
+        });
       }
       parts.push({ x, z, wall, solid });
     }
@@ -169,7 +181,7 @@ export function archParts(a: Arches, road: (x: number, z: number) => number | un
 }
 
 /** Every bridge of a grid of decks. west, south: the area's corner, which the plan's arches are not counted from. */
-export function deckParts(grid: ScanGrid, { arches = [], suspended = [] }: { arches?: readonly Arches[]; suspended?: readonly Suspended[] }, { west, south }: { west: number; south: number }, triangulate: Triangulate): DeckPart[] {
+export function deckParts(grid: ScanGrid, { arches = [], suspended = [], piers }: { arches?: readonly Arches[]; suspended?: readonly Suspended[]; piers?: readonly XY[] }, { west, south }: { west: number; south: number }, triangulate: Triangulate): DeckPart[] {
   const { width: W, height: H, cell, top, sum, hits } = grid, parts: DeckPart[] = [], seen = new Uint8Array(W * H), has = (o: number) => top[o] === top[o];
   const own = arches.map((a) => ({ ...a, from: [a.from[0] - west, a.from[1] - south] as XY, to: [a.to[0] - west, a.to[1] - south] as XY }));
   const hung = suspended.map((b) => ({ ...b, holds: b.holds.map((h) => ({ ...h, at: [h.at[0] - west, h.at[1] - south] as XY })) }));
@@ -215,15 +227,24 @@ export function deckParts(grid: ScanGrid, { arches = [], suspended = [] }: { arc
     /** How far the deck goes from a place, both ways along a line. */
     const chord = (x: number, z: number, turn: number) => [1, -1].map((k) => { let r = 0; while (r < 80 && on(x + k * (r + cell) * Math.cos(turn), z + k * (r + cell) * Math.sin(turn)) > -Infinity) r += cell; return r; });
     const lengthwise = w > h, spots: { x: number; z: number; turn: number; half: number }[] = [];
+    /** Its narrowest way over is the deck's width there. */
+    const narrowest = (x: number, z: number) => {
+      const all = Array.from({ length: 16 }, (_, k) => { const turn = k * Math.PI / 16; return { turn, ways: chord(x, z, turn) }; });
+      return all.reduce((a, b) => (b.ways[0] + b.ways[1] < a.ways[0] + a.ways[1] ? b : a));
+    };
+    for (const [px, pz] of piers ?? []) {
+      const x = px - west - i0 * cell, z = pz - south - j0 * cell;
+      if (x < 0 || z < 0 || x >= w * cell || z >= h * cell || !(on(x, z) > -Infinity)) continue;
+      const { turn, ways: [p, q] } = narrowest(x, z), aside = (p - q) / 2;
+      spots.push({ x: x + aside * Math.cos(turn), z: z + aside * Math.sin(turn), turn, half: (p + q) / 2 });
+    }
     for (let a = 0; a < (lengthwise ? w : h); a += 3) for (let b = 0; b < (lengthwise ? h : w); b++) {
       const x = ((lengthwise ? a : b) + 0.5) * cell, z = ((lengthwise ? b : a) + 0.5) * cell;
-      if (!(on(x, z) > -Infinity) || spots.some((s) => Math.hypot(s.x - x, s.z - z) < PIER.apart)) continue;
-      // Its narrowest way over is the deck's width there.
-      let best: { turn: number; ways: number[] } | undefined;
-      for (let k = 0; k < 16; k++) { const turn = k * Math.PI / 16, ways = chord(x, z, turn); if (!best || ways[0] + ways[1] < best.ways[0] + best.ways[1]) best = { turn, ways }; }
-      const [p, q] = best!.ways;
+      if (!(on(x, z) > -Infinity) || spots.some((s) => Math.hypot(s.x - x, s.z - z) < PIER.apart)
+        || piers?.some((p) => Math.hypot(p[0] - west - i0 * cell - x, p[1] - south - j0 * cell - z) < PIER.named)) continue;
+      const { turn, ways: [p, q] } = narrowest(x, z);
       if (Math.abs(p - q) > 2 * cell || p + q < 2 || p + q > 70) continue;
-      spots.push({ x, z, turn: best!.turn, half: (p + q) / 2 });
+      spots.push({ x, z, turn, half: (p + q) / 2 });
     }
     for (const { x, z, turn, half } of spots) {
       if (arched(x + i0 * cell, z + j0 * cell)) continue;
