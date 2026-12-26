@@ -25,7 +25,7 @@
     { "id": "wingPlain", "shape": "group", "at": [1.77, 3.273, 2.835], "roll": -0.1, "mirror": "x", "detail": "low", "parts": [
       { "id": "plate", "shape": "plate", "pitch": -1.5708, "outline": [[0, 2.993], [28.23, -13.438], [28.23, -16.084], [0, -8.978]], "thickness": 0.649, "material": "silver" }
     ] },
-    { "id": "winglet", "shape": "plate", "at": [29.859, 6.091, -11.265], "heading": -1.5708, "outline": [[-1.852, 0], [0.662, 0], [-1.985, 3.3], [-2.778, 3.3]], "thickness": 0.118, "material": "red", "mirror": "x" },
+    { "id": "winglet", "shape": "plate", "at": [29.859, 6.091, -11.265], "heading": -1.5708, "outline": [[-1.852, 0], [0.662, 0], [-1.985, 3.3], [-2.778, 3.3]], "thickness": 0.118, "material": "red", "mirror": "x", "solid": true },
     { "id": "engine", "shape": "group", "at": [8.22, 2.306, 7.56], "mirror": "x", "parts": [
       { "id": "cowl", "shape": "lathe", "pitch": -1.5708, "profile": [[0, -3.096], [0.688, -3.096], [1.251, -1.72], [1.564, 0.688], [1.501, 2.58], [1.251, 2.752], [1.188, 1.548], [0, 1.548]], "material": "white", "solid": true, "detail": "high" },
       { "id": "fan", "shape": "cylinder", "at": [0, 0, 1.626], "pitch": 1.5708, "radius": 1.204, "height": 0.06, "material": "dark", "detail": "high" },
@@ -42,10 +42,10 @@
     { "id": "tailplanePlain", "shape": "group", "at": [0.59, 6.577, -24.696], "roll": -0.1, "mirror": "x", "detail": "low", "parts": [
       { "id": "plate", "shape": "plate", "pitch": -1.5708, "outline": [[0, 1.575], [11.4, -4.552], [11.4, -6.757], [0, -4.725]], "thickness": 0.354, "material": "silver" }
     ] },
-    { "id": "wheel", "shape": "cylinder", "at": [3.658, 0.756, -1.575], "roll": 1.5708, "radius": 0.756, "height": 0.513, "material": "rubber", "repeat": { "count": 2, "step": [1.161, 0, 0] }, "mirror": "x", "detail": "high" },
+    { "id": "wheel", "shape": "cylinder", "at": [3.658, 0.756, -1.575], "roll": 1.5708, "radius": 0.756, "height": 0.513, "material": "rubber", "repeat": { "count": 2, "step": [1.161, 0, 0] }, "mirror": "x", "solid": true, "detail": "high" },
     { "id": "wheelPlain", "shape": "box", "at": [4.239, 0.702, -1.575], "size": [1.62, 1.404, 1.283], "material": "rubber", "mirror": "x", "detail": "low" },
-    { "id": "gearLeg", "shape": "box", "at": [4.239, 2.014, -1.575], "size": [0.351, 2.517, 0.351], "material": "steel", "mirror": "x", "detail": "high" },
-    { "id": "noseWheel", "shape": "cylinder", "at": [0.27, 0.486, 23.94], "roll": 1.5708, "radius": 0.486, "height": 0.297, "material": "rubber", "mirror": "x", "detail": "high" },
-    { "id": "noseLeg", "shape": "box", "at": [0, 1.389, 23.94], "size": [0.27, 2.007, 0.27], "material": "steel" }
+    { "id": "gearLeg", "shape": "box", "at": [4.239, 2.014, -1.575], "size": [0.351, 2.517, 0.351], "material": "steel", "mirror": "x", "solid": true, "detail": "high" },
+    { "id": "noseWheel", "shape": "cylinder", "at": [0.27, 0.486, 23.94], "roll": 1.5708, "radius": 0.486, "height": 0.297, "material": "rubber", "mirror": "x", "solid": true, "detail": "high" },
+    { "id": "noseLeg", "shape": "box", "at": [0, 1.389, 23.94], "size": [0.27, 2.007, 0.27], "material": "steel", "solid": true }
   ]
 }

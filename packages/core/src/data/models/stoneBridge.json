@@ -9,17 +9,8 @@
     "stoneDark": { "colour": "#6b6962", "rough": 0.95 }
   },
   "parts": [
-    { "id": "body", "shape": "plate", "at": [0, 0, 0], "heading": -1.5708, "outline": [[-9, 0], [-9, 1.2], [-4, 3.9], [4, 3.9], [9, 1.2], [9, 0], [4.6, 0], [4.3749, 0.958], [3.7215, 1.8221], [2.7038, 2.508], [1.4215, 2.9483], [0, 3.1], [-1.4215, 2.9483], [-2.7038, 2.508], [-3.7215, 1.8221], [-4.3749, 0.958], [-4.6, 0]], "thickness": 4, "material": "stone" },
-    { "id": "arch1", "shape": "box", "at": [0, 3.0553, -3.8333], "size": [4, 1.4894, 1.5333], "material": "stone", "solid": true, "seen": "never", "detail": "high" },
-    { "id": "arch2", "shape": "box", "at": [0, 3.3614, -2.3], "size": [4, 0.8773, 1.5333], "material": "stone", "solid": true, "seen": "never", "detail": "high" },
-    { "id": "arch3", "shape": "box", "at": [0, 3.45, -0.7667], "size": [4, 0.7, 1.5333], "material": "stone", "solid": true, "seen": "never", "detail": "high" },
-    { "id": "arch4", "shape": "box", "at": [0, 3.45, 0.7667], "size": [4, 0.7, 1.5333], "material": "stone", "solid": true, "seen": "never", "detail": "high" },
-    { "id": "arch5", "shape": "box", "at": [0, 3.3614, 2.3], "size": [4, 0.8773, 1.5333], "material": "stone", "solid": true, "seen": "never", "detail": "high" },
-    { "id": "arch6", "shape": "box", "at": [0, 3.0553, 3.8333], "size": [4, 1.4894, 1.5333], "material": "stone", "solid": true, "seen": "never", "detail": "high" },
-    { "id": "end", "shape": "box", "at": [0, 1.2, 6.8], "size": [4, 2.4, 4.4], "material": "stone", "mirror": "z", "solid": true, "seen": "never", "detail": "high" },
-    { "id": "parapet", "shape": "plate", "at": [1.85, 0, 0], "heading": -1.5708, "outline": [[-9, 1.2], [-9, 2.1], [-4, 4.8], [4, 4.8], [9, 2.1], [9, 1.2], [4, 3.9], [-4, 3.9]], "thickness": 0.3, "material": "stoneDark", "mirror": "x" },
-    { "id": "parapetSolid", "shape": "box", "at": [1.85, 4.35, 0], "size": [0.3, 0.9, 8], "material": "stone", "mirror": "x", "solid": true, "seen": "never", "detail": "high" },
-    { "id": "parapetRamp", "shape": "box", "at": [1.85, 3, 6.5], "pitch": -0.495, "size": [0.3, 0.9, 5.7], "material": "stone", "mirror": "xz", "solid": true, "seen": "never", "detail": "high" },
+    { "id": "body", "shape": "plate", "at": [0, 0, 0], "heading": -1.5708, "outline": [[-9, 0], [-9, 1.2], [-4, 3.9], [4, 3.9], [9, 1.2], [9, 0], [4.6, 0], [4.3749, 0.958], [3.7215, 1.8221], [2.7038, 2.508], [1.4215, 2.9483], [0, 3.1], [-1.4215, 2.9483], [-2.7038, 2.508], [-3.7215, 1.8221], [-4.3749, 0.958], [-4.6, 0]], "thickness": 4, "material": "stone", "solid": true },
+    { "id": "parapet", "shape": "plate", "at": [1.85, 0, 0], "heading": -1.5708, "outline": [[-9, 1.2], [-9, 2.1], [-4, 4.8], [4, 4.8], [9, 2.1], [9, 1.2], [4, 3.9], [-4, 3.9]], "thickness": 0.3, "material": "stoneDark", "mirror": "x", "solid": true },
     { "id": "keystone", "shape": "box", "at": [0, 3.4, 0], "size": [4.1, 0.7, 0.5], "material": "stoneDark" }
   ]
 }

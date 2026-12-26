@@ -10,6 +10,9 @@ export interface ShapeEnd { at: readonly [number, number]; half: readonly [numbe
 /** along: the axis it goes along (0 x, 1 y, 2 z), from ends[0] at the low side of the box to ends[1] at the high one. round: a circle or an ellipse across. */
 export type SolidShape = { ball: true } | { ball?: undefined; along: 0 | 1 | 2; round?: boolean; ends: readonly [ShapeEnd, ShapeEnd] };
 
+/** A stretch reaches this far past its ends, m: no gap where the next one goes on. */
+export const SEAM = 1e-6;
+
 /** The faces of a box, as ways out: a stretch has them too; a round one's side counts as the first across. */
 const faceOf = (axis: number, high: boolean) => (axis === 1 ? (high ? 0 : 1) : axis === 0 ? (high ? 3 : 2) : high ? 5 : 4);
 const TOP = 0, BOTTOM = 1;
@@ -72,8 +75,8 @@ export function lineThrough(s: SolidShape, half: Vec3, o: Vec3, u: Vec3): boolea
     c -= 1;
   } else {
     const k = s.along, i = k === 0 ? 1 : 0, j = k === 2 ? 1 : 2;
-    keep(half[k] - o[k], -u[k]);
-    keep(half[k] + o[k], u[k]);
+    keep(half[k] + SEAM - o[k], -u[k]);
+    keep(half[k] + SEAM + o[k], u[k]);
     cut(s, half[k] * 2, o[k] / half[k] / 2 + 0.5);
     const { c: mid, r, dc, dr } = across;
     if (!s.round) {

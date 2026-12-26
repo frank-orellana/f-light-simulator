@@ -165,7 +165,7 @@ test('solids: boxes hold every point of the solid part drawn (nearly, if round),
     const boxes = solidBoxes(m);
     // A lathe is followed by a few stretches, a little inside it in places.
     const spare = shape.shape === 'lathe' ? 0.04 : 1e-6;
-    if (shape.shape !== 'lathe') assert.equal(boxes.length, 4);
+    if (shape.shape !== 'lathe') assert.equal(boxes.length, shape.shape === 'plate' ? 8 : 4); // the L is two pieces
     for (const { p } of trianglesOf(modelMeshes(m, 'high'))) {
       for (const c of p) assert.ok(boxes.some((b) => holds(b, c, spare)), `${String(shape.shape)} at ${c.join()}`);
     }

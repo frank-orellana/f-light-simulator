@@ -6,7 +6,7 @@ import { isBuildingKind } from './buildings.ts';
 import { heightAt, waterDepth, type FieldMap, type Structure, type SurfaceKind, type Tree } from './map.ts';
 import { magnitude, setVec, vec3, type Vec3 } from './math.ts';
 import { boxStructure, objectBoxes, type MapObjects } from './props.ts';
-import { lineThrough, range, shapeWayOut, way } from './solidShape.ts';
+import { lineThrough, range, SEAM, shapeWayOut, way } from './solidShape.ts';
 import { treeGrid } from './trees.ts';
 
 export interface Air { density: number; wind: Vec3 }
@@ -216,7 +216,7 @@ export function insideStructure(s: Structure, p: Vec3, out: Touch, from?: Vec3, 
     intoBox(t, p, boxP);
     if (from) intoBox(t, from, boxFrom);
     if (s.shape) {
-      if (Math.abs(boxP[0]) >= t.half[0] || Math.abs(boxP[1]) >= t.half[1] || Math.abs(boxP[2]) >= t.half[2]) return false;
+      if (Math.abs(boxP[0]) > t.half[0] + SEAM || Math.abs(boxP[1]) > t.half[1] + SEAM || Math.abs(boxP[2]) > t.half[2] + SEAM) return false;
       const face = shapeWayOut(s.shape, t.half, boxP, from && boxFrom, covered, KERB);
       if (face < 0) return false;
       lastFace = face;

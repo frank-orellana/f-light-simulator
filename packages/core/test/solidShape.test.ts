@@ -4,6 +4,7 @@ import type { Structure } from '../src/map.ts';
 import type { Vec3 } from '../src/math.ts';
 import type { ModelPart } from '../src/model/model.ts';
 import { solidBoxes } from '../src/model/solids.ts';
+import type { PropBox } from '../src/props.ts';
 import type { SolidShape } from '../src/solidShape.ts';
 import { bottomAt, insideStructure, topAt, touch } from '../src/world.ts';
 
@@ -11,6 +12,11 @@ const near = (a: number, b: number, tol: number, what = '') => assert.ok(Math.ab
 /** A box 2 x 4 x 6 m whose middle is at 0, with a shape in it. */
 const solid = (shape: SolidShape, turn: Partial<Structure> = {}): Structure =>
   ({ kind: 'building', x: 0, z: 0, width: 2, length: 6, top: 2, bottom: -2, surface: 'concrete', ...turn, shape });
+/** A model's box as the physics has it. */
+const asStructure = (b: PropBox): Structure => ({
+  kind: 'building', x: b.at[0], z: b.at[2], width: b.size[0], length: b.size[2], top: b.at[1] + b.size[1] / 2, bottom: b.at[1] - b.size[1] / 2,
+  heading: b.heading, pitch: b.pitch, roll: b.roll, shape: b.shape, surface: 'concrete',
+});
 let seed = 7;
 const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
@@ -37,7 +43,7 @@ test('each shape: the way out leaves it, and a line up through it agrees with wh
       assert.ok(out.depth > 0);
       const at = (d: number) => p.map((v, k) => v + out.normal[k] * (out.depth + d)) as Vec3;
       // A round one that leans and widens at once: the way out is told by its slope there, a little short from deep inside.
-      assert.ok(!insideStructure(s, at(name === 'leaning bar' ? 0.1 * out.depth : 1e-6), again), `${name}: out at ${p}`);
+      assert.ok(!insideStructure(s, at(name === 'leaning bar' ? 0.1 * out.depth : 1e-5), again), `${name}: out at ${p}`);
     }
     assert.ok(inside > 100, `${name}: ${inside} inside`);
   }
@@ -65,16 +71,20 @@ test('a swept wing: solid along its chord at the root and the tip, open air befo
   const wing = { id: 'wing', shape: 'wing', span: 10, chord: 4, tipChord: 1, sweep: 5, airfoil: 'symmetric', material: 'white', solid: true, mirror: 'x' } as ModelPart;
   const boxes = solidBoxes({ parts: [wing] }), out = touch();
   assert.equal(boxes.length, 2);
-  const hit = (x: number, z: number) => boxes.some((b) => insideStructure({
-    kind: 'building', x: b.at[0], z: b.at[2], width: b.size[0], length: b.size[2], top: b.at[1] + b.size[1] / 2, bottom: b.at[1] - b.size[1] / 2,
-    heading: b.heading, pitch: b.pitch, roll: b.roll, shape: b.shape, surface: 'concrete',
-  }, [x, 0, z], out));
+  const hit = (x: number, z: number) => boxes.some((b) => insideStructure(asStructure(b), [x, 0, z], out));
   for (const side of [-1, 1]) {
     for (const z of [0.9, -2.9]) assert.ok(hit(side * 0.1, z), `root ${z}`);
     for (const z of [-4.85, -5.6]) assert.ok(hit(side * 9.95, z), `tip ${z}`);
     for (const z of [0, -3, -6]) assert.ok(!hit(side * 9.95, z), `beside the tip ${z}`);
     assert.ok(!hit(side * 1, -5));
   }
+});
+
+test('a plate is solid within its outline: under an arch is open, its legs and its crown are not', () => {
+  const arch = { id: 'arch', shape: 'plate', outline: [[-4, 0], [-4, 3], [0, 4], [4, 3], [4, 0], [2, 0], [1.4, 1.4], [0, 2], [-1.4, 1.4], [-2, 0]], thickness: 1, material: 'white', solid: true } as ModelPart;
+  const boxes = solidBoxes({ parts: [arch] }), hit = (x: number, y: number) => boxes.some((b) => insideStructure(asStructure(b), [x, y, 0], touch()));
+  for (const [x, y] of [[-3, 1], [3, 1], [0, 2.1], [0, 3.9], [2.5, 0.1], [-3.9, 2.9]]) assert.ok(hit(x, y), `stone at ${x}, ${y}`);
+  for (const [x, y] of [[0, 1], [0, 1.9], [1.5, 0.5], [-3.5, 3.4], [3.5, 3.4]]) assert.ok(!hit(x, y), `air at ${x}, ${y}`);
 });
 
 test('a cone, a jar and a round body take few shapes, and a mirrored one leans the other way', () => {

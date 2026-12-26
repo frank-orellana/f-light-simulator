@@ -65,8 +65,8 @@ A small format of our own, like an SVG in 3D. The types and what each field mean
 - **Ids are stable.** The editor, undo and agents name a part by its id, `railing/post` in a group.
 - **Solid parts make what can be hit.** Each is a box in the physics, with the shape in it that is solid when
   that is not all of it (core `solidShape.ts`): a cylinder or a cone, a ball, a tube's stretches, and a wing with its
-  taper and sweep are exactly as drawn; a lathe or a loft is as few stretches as follow it (a loft with `round` of 0.75
-  or more is an ellipse across, else square). A plate and an outside piece are the box around them. A round part costs no
+  taper and sweep are exactly as drawn; a lathe, a loft or a plate's outline (an arch) is as few stretches as follow it (a loft with `round` of 0.75
+  or more is an ellipse across, else square). An outside piece is the box around it. A round part costs no
   more to check than a box, so make the real parts solid (a person's body and limbs, an aircraft's wing) and not a box
   round them all. A solid group gives one box around everything in it (a wire net), with no way through: for what looks
   open (railings, a truss), make the parts inside solid instead. Or with `"solid": "round"` one upright round shape (a

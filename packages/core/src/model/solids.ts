@@ -110,6 +110,8 @@ function stretch(frame: Frame, along: 0 | 1 | 2, [a, b]: readonly [Station, Stat
 
 /** How far a lathe or a loft may be from its few stretches: this share of its half width, m. */
 const STRAY = 0.06;
+/** And a plate, as a share of its longer side. */
+const PLATE_STRAY = 0.01;
 /** A loft with corners rounder than this is an ellipse across, else a box. */
 const ROUND = 0.75;
 
@@ -123,6 +125,33 @@ function outsideOf(profile: readonly Vec2[]): Station[] {
       .map(([p, q]) => p[0] + (q[0] - p[0]) * (y - p[1]) / (q[1] - p[1])));
     return [low, high].map((y): Station => ({ t: y, at: [0, 0], half: [at(y), at(y)] }));
   });
+}
+
+/** An outline as runs along x, each with one top and one underside at every x: an arch is its two legs and what is over them. */
+function runsOf(outline: readonly Vec2[], half: number): Station[][] {
+  const xs = [...new Set(outline.map((p) => p[0]))].sort((a, b) => a - b), sides = outline.map((p, i) => [p, outline[(i + 1) % outline.length]] as const);
+  const runs: Station[][] = [];
+  let open: Station[][] = [];
+  xs.slice(1).forEach((to, i) => {
+    const from = xs[i];
+    const at = ([p, q]: typeof sides[number], x: number) => p[1] + (q[1] - p[1]) * (x - p[0]) / (q[0] - p[0]);
+    // The sides that pass from one x to the next, from the lowest: solid between the first and second, the third and fourth.
+    const over = sides.filter(([p, q]) => Math.min(p[0], q[0]) <= from && Math.max(p[0], q[0]) >= to)
+      .sort((a, b) => at(a, from) + at(a, to) - at(b, from) - at(b, to));
+    const now: Station[][] = [];
+    for (let n = 0; n + 1 < over.length; n += 2) {
+      const [a, b] = [from, to].map((x): Station => {
+        const low = at(over[n], x), high = at(over[n + 1], x);
+        return { t: x, at: [(low + high) / 2, 0], half: [(high - low) / 2, half] };
+      });
+      const before = open.find((run) => { const last = run[run.length - 1]; return Math.abs(last.at[0] - a.at[0]) + Math.abs(last.half[0] - a.half[0]) < 1e-9; });
+      if (before) before.push(b);
+      else runs.push([a, b]);
+      now.push(before ?? runs[runs.length - 1]);
+    }
+    open = now;
+  });
+  return runs;
 }
 
 /** The collision boxes of a model's solid parts, in the model's frame. */
@@ -153,6 +182,9 @@ export function solidBoxes(model: { parts: readonly ModelPart[] }): PropBox[] {
         const y = range(airfoilOutline(part.airfoil, part.thicknessRatio ?? THICKNESS_RATIO, 20), 1);
         const end = (t: number, c: number, back: number): Station => ({ t, at: [(y[0] + y[1]) / 2 * c, -0.25 * c - back], half: [(y[1] - y[0]) / 2 * c, c / 2] });
         out.push(stretch(frame, 0, [end(0, chord, 0), end(span, tipChord, sweep)], false));
+      } else if (part.shape === 'plate') {
+        const { min, max } = shapeBounds(part), stray = Math.max(max[0] - min[0], max[1] - min[1]) * PLATE_STRAY;
+        for (const run of runsOf(part.outline, part.thickness / 2)) for (const two of stretches(run, stray)) out.push(stretch(frame, 0, two, false));
       } else if (part.shape === 'sphere') {
         out.push(boxIn(frame, [0, 0, 0], [part.radius * 2, part.radius * 2, part.radius * 2], { ball: true }));
       } else {
