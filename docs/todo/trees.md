@@ -5,8 +5,7 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
 The plan is TREES.md; steps in its order.
 - [ ] The Blender tree set (PERFORMANCE.md, "The Blender tree set"): better looking and up to twice as
       fast as the game's on phones.
-      On hold: the user finds them better from afar but awful up close (17 December 2026). The game
-      keeps its own trees till then.
+      On hold: Frank finds them better from afar but awful up close (2026-12-17); the game keeps its own.
       - [ ] Try a mix: Blender's pictures from afar, and near the camera real models of the same Blender
         trees, so the shape does not change where one takes over. The models deleted on 17 December looked
         good up close (code: d26d7f5, `dev/reviewTrees.ts`; models: `../data/trees/review/*/rect1.glb`)
@@ -24,7 +23,7 @@ The plan is TREES.md; steps in its order.
       - [ ] A desktop.
       - [ ] Quest 3.
 - [ ] Smaller tree tiles *(maybe)*: only if the baseline shows culling is too coarse.
-- [ ] Look at the 8 × 8 tree fade on Low with `pnpm bench` (changed 2026-12-16, DONE.md).
+- [ ] Look at the 8 × 8 tree fade on Low with `pnpm bench`.
 - [ ] Tree models (apps/tools/asset-pipeline/models/trees.py, our own Blender script): a species family with
       LOD0 leaf cards, LOD1 and hemi-octahedral impostors; KTX2 atlases; alpha to
       coverage. The oak is built end to end (TREES.md Step 3).
@@ -35,11 +34,7 @@ The plan is TREES.md; steps in its order.
       - [ ] Pine.
       - [ ] Spruce or cedar.
       - [ ] Scrub.
-- [ ] Trees as near clusters, billboards and impostors for every tree (branch tree-lab,
-      TREES.md "The trees now"):
-      - [ ] Try it and measure it on the devices.
-      - [ ] Merge it or drop it.
-      - [ ] Marked areas (airfields, places of interest) for the near trees.
+- [ ] Marked areas (airfields, places of interest) for the near trees (TREES.md, "The trees now").
 - [ ] Trees modelled by hand in Blender, so Low's billboards match what is solid too (TREES.md,
       What is solid):
       - [ ] Model the oak by hand in Blender.

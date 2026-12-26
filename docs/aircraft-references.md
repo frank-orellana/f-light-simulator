@@ -27,10 +27,10 @@ project owner); **secondary**, a secondary source; **derived**, computed from th
   licensed name may show only if the aircraft is `licensed`, its `licenseRef` names a file in
   `docs/licenses/` (checked by `apps/tools/asset-pipeline/brand/check.ts`) and `ALLOW_LICENSED_BRAND_NAMES` is on.
   It is off: dormant until a licence exists.
-- Models and textures are original: no manufacturer marks, registrations or operator liveries,
-  nothing imported from the web. Placeholder primitives for now.
-- The game shows a disclaimer (Settings > General): inspired by real helicopter classes, not
-  affiliated with or endorsed by any manufacturer.
+- Aircraft models and textures are original: no manufacturer marks, registrations or operator
+  liveries, nothing imported from the web.
+- The game shows a disclaimer (Settings > General, `aircraftDisclaimer`): inspired by real
+  classes of aircraft, not affiliated with or endorsed by any manufacturer.
 - Not legal advice: the project owner verified the facts above.
 
 ## Piston trainer (`heliPiston`): Robinson R22 Beta II class

@@ -5,8 +5,7 @@
 > "Engineering order"; sync: "Profile sync"; names: "Public names"; local setup and deployment:
 > "P5 setup". Status: todo/accounts.md; rules: DECISIONS.md, Accounts.
 
-Use [TODO](todo/accounts.md) for current status and [Done](others/done/2026-12.md#accounts-and-online)
-for completed work. Guests can always fly offline. The following are release criteria.
+Guests can always fly offline. The following are release criteria.
 
 ## Engineering order
 
@@ -26,11 +25,8 @@ for completed work. Guests can always fly offline. The following are release cri
 
 ## Owner and business milestones
 
-Frank owns the checklist in [TODO](todo/accounts.md#account-owner-and-llc). Development can proceed
-with local test data. Before inviting public users, review privacy and business exposure.
-Decide who will own the domain, code, billing and store listings before signing agreements.
-If publishing as a company, allow time for entity verification before enrolling in stores.
-Keep credentials in the relevant secret manager and out of this repository.
+Frank's checklist: [TODO](todo/accounts.md#account-owner-and-llc). Development proceeds with
+local test data. Keep credentials in the relevant secret manager, never in this repository.
 
 ## Profile sync
 
@@ -111,9 +107,8 @@ on a shared device. Check backups, provider retention and store requirements bef
 
 ### Local development
 
-No hosted infrastructure or provider subscription is needed. Run `pnpm dev` from the repo
-root and open the URL Vite prints (normally `http://localhost:5173`). Use the same host
-throughout the flow. The Worker applies migrations to local D1. The web app uses
+Needs no hosted infrastructure or provider account. Run `pnpm dev` from the repo root and open
+the URL Vite prints (normally `http://localhost:5173`); use that same host throughout. The Worker applies migrations to local D1. The web app uses
 `VITE_API_URL=/api` in development and Vite forwards provider callbacks under `/v1/auth/`.
 
 1. Open Settings > Account > Create an account. Use a test address such as
@@ -242,4 +237,4 @@ Network panel and confirm the test account does not appear in staging.
 For Steam desktop, obtain a Steamworks app ID and Web API key, then test the native ticket
 bridge. Put `STEAM_APP_ID` in Worker vars and `STEAM_WEB_API_KEY` in Worker secrets for
 the matching environment. For mobile, register app IDs, configure verified return links and secure storage,
-and add Sign in with Apple before iOS. These are separate from local web testing.
+and add Sign in with Apple before iOS.

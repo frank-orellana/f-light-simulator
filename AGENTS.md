@@ -16,25 +16,25 @@ pnpm workspace: `apps/web` (the game), `apps/server` (API), `packages/core` (sha
   the section named. Editing, releasing and packaging content: docs/CONTENT_RELEASES.md. The
   ground's shape: docs/TERRAIN.md.
 - docs/ARCHITECTURE.md: layout and seams, when a change crosses packages.
-- Don't read docs/others/ (DONE.md, the done log) unless asked about history.
+- Don't read docs/others/ (the done log, and `history/`: old text moved out of the docs) unless
+  asked about history.
 
 ## Tools
 Use these rather than one-off scripts (all: docs/TOOLS.md; options: `--help`). `pnpm check`: types and
 tests. `pnpm ship`: pull, check, push. `pnpm shot`: a picture of the game. `pnpm storyboard`: pictures of
-a lesson or VR step by step, kept for Frank to look at. `pnpm bench`, `pnpm prof`:
-performance; `pnpm bench --history`: what every copy and device measured, by commit.
-`pnpm stats`: telemetry. When adding or changing a root `package.json` script or its
-CLI options, update `dev-dashboard.json` so the developer dashboard shows accurate descriptions and parameters.
-Before starting a dev, preview, API, or tool server yourself, ping `http://127.0.0.1:5190/dashboard-api/health` (`curl -skL`: it may be on https);
-if the developer dashboard is running, inspect and start/restart/stop services through its HTTP API
-(`node_modules/web-dev-dashboard/API.md`) instead of launching duplicate servers.
-USB phones and headsets are shared by every agent: `pnpm devices lock SERIAL --why "..."` before
-driving one (pages, taps, VR, profiling), `pnpm devices unlock SERIAL` when done; respect a lock
-held by someone else (`pnpm devices status`). The lock turns a phone to landscape and unlocking puts
-it back; to give its page a size, use `phoneView` (`apps/web/e2e/game.ts`), never a fixed wide size,
-which leaves the screen half painted.
-After each run, close the tabs and pages you opened on a device, also when the run failed: one left
-open skews the next run. On the Blackview, the kPad and the S21 you may also close old tabs you find.
+a lesson or VR step by step, for Frank. `pnpm bench`, `pnpm prof`: performance (`pnpm bench --history`:
+every copy's and device's results, by commit). `pnpm stats`: telemetry.
+- Adding or changing a root `package.json` script or its options: update `dev-dashboard.json` (the
+  developer dashboard's descriptions and parameters).
+- Before starting a dev, preview, API or tool server, ping `http://127.0.0.1:5190/dashboard-api/health`
+  (`curl -skL`: it may be on https); if the developer dashboard runs, start, restart and stop services
+  through its HTTP API (`node_modules/web-dev-dashboard/API.md`), never a duplicate server.
+- USB phones and headsets are shared: `pnpm devices lock SERIAL --why "..."` before driving one,
+  `pnpm devices unlock SERIAL` after; respect others' locks (`pnpm devices status`). The lock turns a
+  phone to landscape; size its page with `phoneView` (`apps/web/e2e/game.ts`), never a fixed wide
+  size, which leaves the screen half painted.
+- After each run, close the tabs and pages you opened on a device, also when the run failed: one
+  left open skews the next run. On the Blackview, the kPad and the S21 you may close old tabs too.
 
 ## Rules
 - Use pnpm only.
@@ -62,17 +62,16 @@ open skews the next run. On the Blackview, the kPad and the S21 you may also clo
 - Before starting any task, run `git status` and `git pull --rebase` so you work on the latest
   pushed copy.
 - Commit each requested change in small, separate commits (one concern each), for review.
-- Every agent adds Git trailers to each commit identifying its interface and model, for example
-  `Agent-Interface: Codex desktop` and `Agent-Model: GPT-6` on separate lines. Use `unknown`
-  for any detail the interface does not expose.
-- Commit review corrections separately from the original work. Add `Review-Of: <commit>`
-  to identify the change under review. For a confirmed defect, add `Fixes: <commit>` pointing
-  to the commit that introduced it, even when that was a review correction. Omit `Fixes`
-  for improvements or when the cause is uncertain.
-- After making corrections, reviewers run `pnpm check --full` on the final revision before
-  approving or merging, or use `pnpm ship --full` when pushing. A review edit to the OSD
-  broke the core type check (`16cd817`) after the original implementation.
-- Push after each finished task, with `pnpm ship`: it pulls with rebase, runs `pnpm check` and
-  pushes. If the pull conflicts, fix that, then run it again.
+- Each commit carries Git trailers for the agent's interface and model, on separate lines, e.g.
+  `Agent-Interface: Codex desktop` and `Agent-Model: GPT-6` (`unknown` where not exposed).
+- Review corrections go in their own commits with `Review-Of: <commit>`; for a confirmed defect add
+  `Fixes: <commit>` (the commit that introduced it, even a review correction). No `Fixes` for
+  improvements or when the cause is uncertain.
+- After corrections, reviewers run `pnpm check --full` on the final revision before approving or
+  merging (or `pnpm ship --full`): a review edit once broke the core type check (`16cd817`).
+- Push after each finished task with `pnpm ship` (pull with rebase, `pnpm check`, push). If the pull
+  conflicts, fix it and run it again.
 - When you finish a to-do item, move it in the same commit from its `docs/todo/` file to the
   current month's file in `docs/others/done/`.
+- Keep docs current, not a diary: say how things work now; dated investigations and old plans go to
+  `docs/others/history/<doc>.md`.

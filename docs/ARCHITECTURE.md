@@ -20,15 +20,9 @@
 `@f-light/core` is source-only: `import { x } from '@f-light/core/input'` resolves to
 `packages/core/src/input.ts`; Vite and wrangler bundle it.
 
-**Controllers** are a main feature: types, input kinds, mapping inputs to functions, best
-guesses and setup are in [CONTROLLERS.md](CONTROLLERS.md).
-
-**Training mode** (lesson runner, pursuit orb, 5-track curriculum, and the HTML vs 3D/WebXR
-boundary) is specified in [TRAINING.md](TRAINING.md).
-
-**Race mode** (gate kinds, tracks as JSON, the race runner and its timing, the track builder,
-the map editor and indoor maps) is planned in [RACING.md](RACING.md). Gate geometry is shared
-with training (core `gates.ts`), as are the neon materials (`render/neon.ts`).
+Design docs: controllers [CONTROLLERS.md](CONTROLLERS.md), training [TRAINING.md](TRAINING.md),
+races, the track builder and map editor [RACING.md](RACING.md). Training and races share gate
+geometry (core `gates.ts`) and neon materials (`render/neon.ts`).
 
 ## Server
 Routers in `apps/server/src/routes/` take `Stores` (interfaces in `src/stores/`); only
@@ -89,23 +83,21 @@ a camera pass, and the radio screen is a second one, so scene cost counts twice.
   compares commits and runs on phones and headsets (PERFORMANCE.md); `performance` telemetry
   events report the frame rate per device and preset.
 
-## Seams for later features (not built yet)
+## Seams for later features
 - **Multiplayer:** `Simulation` holds aircraft by id, takes controls per id, has no browser
   dependency. Plan for server-authoritative state sync; do not assume floating-point
   determinism across devices (no lockstep).
-- **Missions:** subscribe to `Simulation.on` and read state. New triggers (gates, rescue
+- **Missions:** subscribe to `Simulation.on` and read state; new triggers (gates, rescue
   zones) become new events. Core `mission/`: versioned mission JSON (`parseMission`, the map's
   frame) and `MissionRunner`, with takeoff, landing (in a zone, slow enough), zone (held, slow
-  enough), gate, pursuit (a moving target) and manoeuvre (loop, roll) triggers; nothing in the
-  game plays missions yet.
+  enough), gate, pursuit (a moving target) and manoeuvre (loop, roll) triggers.
 - **Races:** `RaceRunner` (core `race/`) holds pilots by id and times in sim time, so a
   multiplayer room can hold the results. Tracks are versioned JSON per map; the track builder
-  and map editor (`apps/tools/race-track-builder`, a subproject like geodata) change them only through pure, undoable edit
-  operations in core (`editor/edits.ts`). See RACING.md.
-- **Account sync:** the web profile store syncs with Workers and D1. better-auth handles
+  and map editor change them only through pure, undoable edit operations in core
+  (`editor/edits.ts`). See RACING.md.
+- **Account sync:** the web profile store syncs with Workers and D1; better-auth handles
   sessions. Use version and updatedAt for migrations and conflicts. Link the telemetry
-  install ID only with telemetry enabled. [Account work](todo/accounts.md)
-  tracks these target invariants:
+  install ID only with telemetry enabled. Target invariants ([account work](todo/accounts.md)):
   - Explicit signed-in linking preserves the canonical handle and display name.
   - Keep graphics and flight settings local, scope touch and OSD by form factor and
     distinguish controller calibrations by platform and transport. Opt-out overrides recency.
@@ -116,14 +108,12 @@ a camera pass, and the radio screen is a second one, so scene cost counts twice.
   and the `GameAccountBridge` interface (`syncAchievements`). Web uses a no-op stub in
   `apps/web/src/platform/gameAccount.ts` until Steam, Google Play Games or Game Center bridges
   are wired in.
-- **Controllers:** community default setups, built-in setups, rigs, suggestions and guided
-  calibration for every type: see [CONTROLLERS.md](CONTROLLERS.md). Known controllers,
-  their inputs, layouts, mappings per browser and known issues: [CONTROLLER_DB.md](CONTROLLER_DB.md)
+- **Controllers:** setups, rigs, suggestions and calibration: [CONTROLLERS.md](CONTROLLERS.md).
+  Known controllers, layouts, mappings per browser and known issues: [CONTROLLER_DB.md](CONTROLLER_DB.md)
   (`packages/core/src/controllers/`, kept on the server, shipped as data).
 - **Aircraft catalogue:** `packages/core/src/aircraft.ts` lists aircraft by category with spec,
   flight params and box-model look; names live in the locales under `aircraft.<id>`. An entry
-  without `flight` shows as coming soon. Flight modes other than those in `AVAILABLE_MODES`
-  likewise.
-- **Aircraft:** implement `FlightModel` (JSBSim adapter next).
+  without `flight`, or a flight mode not in `AVAILABLE_MODES`, shows as coming soon.
+- **Aircraft:** a new flight model implements `FlightModel` (FLIGHT_MODEL.md).
 - **Controls beyond the sticks:** aircraft read aux functions by name (`AUX_CONTROLS` in
   core `input.ts`), never by channel; see CONTROLLERS.md, Functions.

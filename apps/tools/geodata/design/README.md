@@ -1,25 +1,11 @@
-# Geodata tool: UI redesign
+# Geodata tool: UI design
 
-Mockups: open `geodata-ui.html` in a browser. The dark bar at the top switches between the 8 screens;
-the yellow note under it says what each screen solves. The mockups are static and not wired to the
-server.
+The UI is built from this design (Places, the seven place steps, Sources, Storage); what it shows but
+is not built yet is greyed out with "Later" (docs/todo/geodata.md). Mockups: open `geodata-ui.html` in a
+browser. The dark bar at the top switches between the 8 screens; the yellow note under it says what
+each screen solves. The mockups are static.
 
-## Why the current UI is hard to use
-
-- **The work is split over three columns.** The source is picked in the left sidebar (step 2, "Use"),
-  the build happens in the right panel, and the right panel only opens if you click an airport dot.
-  Most actions need both sides plus the map.
-- **The same things are in two places.** Built places are in a sidebar box and in the
-  "Places & Releases" tab. Runways, coverage and sources show up in the sidebar and in the panel.
-- **An optional tool is in the main path.** The Raw Tile Archive card and the "Pick point / Select
-  tiles" map mode sit next to the build flow, but building a place never needs them.
-- **The panel is ordered by data, not by task.** Identifiers, runways, recipe, build, flying area,
-  tile jobs, cache and landmarks are stacked in one long panel; the Build button is near the middle.
-- **Status is in jargon.** "Synced / Stale / Unshipped / Draft only / shippable / builder v12" are
-  separate badges that you have to combine yourself.
-- **Hover text does the explaining.** Nearly every control needs its `data-tip` to make sense.
-
-## The new structure
+## Structure
 
 The tool is about **places**, so there are only two levels:
 
@@ -40,55 +26,28 @@ The tool is about **places**, so there are only two levels:
 Every row of the Places list opens the place at Overview (whole row, or its Open button);
 the coloured button next to Open is only the next thing to do.
 
-Every control has a tooltip (`data-tip`, same behaviour as today). The current texts were kept
-where they were right, and shortened or rewritten in plain words where they weren't.
+Every control has a tooltip (`data-tip`) in plain words.
 
 The step bar shows where each step stands (done, current, needs attention) with a one-line summary,
 so you can jump straight to the step you need.
 
-**Sources** and **Storage** (was the Raw Tile Archive) move to the top level. They are reference and
-admin pages, not part of building a place.
+**Sources** and **Storage** (raw tile downloads, the tile cache) are top-level reference and admin
+pages, not part of building a place.
 
 ## Rules the design follows
 
 - **One primary button per screen**, bottom right of the panel, and always the next thing to do.
 - **The map does what the step needs.** No global map mode: the Area step has drawing tools, the
   other steps only view. Each step turns on its own layers; the legend can still change them.
-- **Plain status, one chip.** Draft · Built with old builder · Newer than the app · Shipped.
+- **Plain status, one chip**, named after the build: Up to date · Built with old builder · Newer than
+  released · Not released · Not built. Where it is available is a separate column, so one word never
+  has to mean both.
 - **Defaults are shown, not hidden.** A detail level (Hero/High/Medium/Low) fills every ring and
   zoom. Advanced fields show those values instead of blank "Auto" fields.
 - **Things happen by themselves where it is safe.** Coverage is checked when a place opens;
   elevation sources are chosen automatically and not shown in Photos.
 - **Short text on screen, no hover-only help.** A one-line hint under a control replaces the tooltip.
 - **Size is always visible** against the 15 MB budget (Area, Build, Places list).
-
-## Where each current control goes
-
-| Today | New place |
-|---|---|
-| Top tabs "Explore & Build" / "Places & Releases" | Top nav: Places · Releases · Sources · Storage |
-| Sidebar "Built places" box | Places list (home) |
-| Step 1 Location (airport search, geocode, lat/lon) | "New place" dialog, one search box |
-| Step 2 Imagery + "Check coverage" + "Use" | Place › Photos (auto-check, the selected row is used) |
-| Imagery/Terrain/All pills | Gone from Photos; Sources page filters |
-| "Show not recommended" checkbox | "N more can't ship · show" row |
-| Raw Tile Archive card, "Select tiles" map mode, Saved tile jobs | Storage › Raw downloads (Storage also shows the tile cache by source and place, and frees unused space) |
-| POI panel: identifiers, runways table, taxiways | Place › Airport |
-| Imagery rings & streaming detail (radius, max zoom) | Areas › sharp areas (level, Bundled/Streamed) |
-| Flying area editor | Areas › Flying: the RC pilot range |
-| Show taxiways | Scenery › Taxiways (Bundled / Streamed / Off, source) |
-| Built place info (version, files, sources, cache) | Place › Overview |
-| Include buildings/trees/water, world tiles, no cache, clean | Build summary and Build › Advanced |
-| "Changes from v…" list | "changed" marks in the Build summary |
-| Build / Stop / progress | Build screen, then the Building screen |
-| Sync to App (Bundle), shippable, sync badges | Place › Release (licence checklist, three-stage strip) |
-| Files, sources & licences, build cache | Overview; Release › Licences |
-| Tile downloads & SQLite assets of a POI | Storage page, filtered to the place |
-| Nearby landmarks | Place › Airport |
-| Show build on map, Preview changes on map | Build › map legend: "What will be built" / "Last build" |
-| 3D Preview | Place header: "Open in 3D" |
-| Source edit dialog | Sources page side drawer |
-| Places manager KPIs, filters, Rebuild outdated / all, Sync all | Places list: attention banner, filters, selection bar |
 
 ## Sharp areas instead of rings (decided 2026-12-18, DECISIONS.md)
 
@@ -107,21 +66,15 @@ with a level and *Bundled* or *Streamed*:
 - **Streamed**: only the shape and level go into place.json (what `detailZones` etc. are today);
   the game fetches tiles near the camera (geodata in dev, CDN in prod) and keeps them in its cache.
 - Terrain follows the same areas, up to its own limit (Terrarium z15).
-- **Include intermediate zoom levels** is off by default. Areas and Build share this place
-  setting. Enable it to pack all coarser photos through z9 for distant offline views. For z18,
-  that adds z17 through z9. It changes neither terrain nor streaming. Update the unique photo
-  count and package estimate when toggled. High suggestions at z15, z16 and z18 aim for the
-  original ring resolution. Manual zoom choices retain full tile resolution.
+- **Include intermediate zoom levels** (off by default; Areas and Build share it): see the geodata
+  README, "Web UI workflow".
 - Detail levels fill in starting areas: High = Low flying z18 bundled (from the spots and the runway sides), Airport z16 bundled, Around 3 km z15 streamed. Hero goes to z19/z17, 5 km.
 
-The opt-in trial (2026-12-19) supports drawing, tile baking, estimates and package-first loading
-through z19. Suggestions are editable snapshots. Live Auto rules and the final single-list
-manifest await the performance gate. This reverses two lines of "Two-tier ground imagery" in the
-to-do's Decisions (keep stitched rings for one draw call; tile-aligned stitching rejected) and
-replaces the "Retire or shrink POI `far.jpg`" item. The quadtree only splits tiles near the camera,
-so the number drawn stays small. The decision is in DECISIONS.md (Maps and content); the rings go only
-after a bench shows the tiles within their cost, and tiles finer than z15 draw on their z15 ancestor's
-heights with few vertices.
+The opt-in trial supports drawing, tile baking, estimates and package-first loading through z19.
+Suggestions are editable snapshots. Live Auto rules and the final single-list manifest await the
+performance gate ([SHARP_AREAS.md](../docs/SHARP_AREAS.md)). The quadtree only splits tiles near the camera, so the number
+drawn stays small. The rings go only after a bench shows the tiles within their cost (DECISIONS.md,
+Maps and content); tiles finer than z15 draw on their z15 ancestor's heights with few vertices.
 
 Level reference (512 px tiles at 42°N): z15 1.8 m/px, tile 910 m · z16 0.9 m, 455 m ·
 z17 44 cm, 228 m · z18 22 cm, 114 m · z19 11 cm, 57 m. A level can't pass the source's native max
@@ -140,9 +93,6 @@ z17 44 cm, 228 m · z18 22 cm, 114 m · z19 11 cm, 57 m. A level can't pass the 
   layer with the OSM credit, never in place.json, so the ODbL separation holds. The only source
   today is OpenStreetMap via OpenFreeMap; the FAA publishes no taxiway shapes. Runway markings
   always come from FAA NASR.
-
-
-
 
 ## Defaults
 
@@ -187,7 +137,6 @@ Places can overlap (Boston and KBOS, Grand Canyon and KGCN): shared tiles are fe
 and the area list says how many are shared. A nature place can offer a nearby airport place as a ground
 start. Big places can go over the 15 MB budget; the size bar says so and suggests streaming an area
 instead (or a separate budget per kind).
-
 
 ## How areas are drawn by default
 
@@ -254,9 +203,8 @@ then the Online switch can only stand for the local dev index.
 
 **Versions in Available**: green = the latest build is there; orange with a number (e.g. "Android v7")
 = an older version is there; grey = not there. Build targets come from one list, so desktop, Xbox and
-others appear in the Places column, Overview and Release without design changes. Statuses are named after the build
-("Up to date", "Built with old builder", "Newer than released", "Not released", "Not built"); where it
-is available is a separate column, so one word never has to mean both.
+others appear in the Places column, Overview and Release without design changes. Statuses: "Plain
+status, one chip".
 
 ## World around
 
@@ -269,22 +217,22 @@ always present, with a radius to choose (5, 10, 20 km).
 
 ## Spots
 
-Built (2026-12-18): one start spot per kind of aircraft. Aircraft have a `scale` (`rc` or `fullSize`)
+One start spot per kind of aircraft. Aircraft have a `scale` (`rc` or `fullSize`)
 beside their category, which makes five kinds: RC airplane, RC helicopter, drone, airplane,
 helicopter. Each kind is on Default (RC airplane beside the longest runway's first end with its
 pilot; full-size airplane on that runway's threshold; RC helicopter and drone the same as the RC
 airplane; helicopter the same as the airplane), placed on the map (start, heading, and for RC kinds
 the pilot), or the same as another kind. "Same spot for every aircraft" puts every kind on the RC
 airplane's. Settings keep the choices (`spots` in `place-settings/<slug>.json`); the builder writes
-all five resolved into `place.json` (schema 4); the game starts each aircraft at its kind's spot.
+all five resolved into `place.json`; the game starts each aircraft at its kind's spot.
 Full-size kinds have no RC pilot. Still to do: several spots per kind for the player to pick, and
 spots from race gates. The RC range stays one square for the place (Areas).
 
 ## Race tracks
 
 Overview lists the tracks whose `map` is this place (`packages/core/src/data/tracks/*.json`) and can
-show them on the map, read-only. "Edit ↗" opens the track builder at `localhost:5180/?track=<id>`.
-"New track here" needs the builder to accept a `?map=<place>` parameter (it doesn't yet).
+show them on the map, read-only. "Edit ↗" opens the track builder at `localhost:5180/?track=<id>`,
+"New track here" at `?map=<place>` (for a place listed online).
 
 ## Content for later
 
@@ -307,18 +255,7 @@ which acts as the library; geodata only places them. Race gates stay in the trac
 
 - **POI tiers**: Area › Detail level cards; tier tag on the Places list.
 - **Polygons and painted tiles** (trial): Areas › Sharp areas.
-- **Scenery edits** (implemented): Scenery › Buildings, water, trees. Settings keep the editable outlines and builds bake the results into the three feature files.
 - **`bundleIn` per build**: Release › Bundle in (Web, Android, Steam) with each bundle's size.
 - **Prod hosting on R2**: Release › Online (works in dev today, against this tool's index).
 - **Custom imagery (drone orthophotos)**: an "Add your own photos" row at the end of Photos.
 - **Race maps** (later): a sixth step, or a tab on the place, since they reference `placeId`.
-
-## Suggested order to build it
-
-1. Places list as the home page, using the existing `/api/places` data.
-2. Place page with the step bar, moving the existing POI panel sections into the steps as they are.
-3. Photos with automatic coverage check and the selected row used for the build.
-4. Build summary and Advanced; Building progress.
-5. Release with the licence checklist.
-6. Area drawing tools, one at a time, as those to-do items are done.
-7. Sources drawer and Storage page last: they are used rarely.

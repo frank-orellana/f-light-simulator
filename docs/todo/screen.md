@@ -2,21 +2,18 @@
 
 Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Decisions to keep to: [DECISIONS.md](../DECISIONS.md), section Screen. Finished items go to [DONE.md](../others/DONE.md).
 
-- [ ] Ultra graphics, what is left (the preset is in since 2026-12-17):
-      - [ ] Try it on a computer with a strong graphics card: frame rate, memory, and whether it
-        looks different enough from High. Frank, 2026-12-23: on his PC it looks good; frame rate
-        and memory not measured yet.
-      - [ ] The ground up close, the weakest part of every picture: the photo is blurred at a few
-        metres. Detail textures by land cover (grass, soil, asphalt) mixed in near the eye.
+- [ ] Ultra graphics, what is left:
+      - [ ] On a computer with a strong graphics card, measure frame rate and memory (Frank,
+        2026-12-23: it looks good on his PC).
+      - [ ] The ground up close: grass, dirt and paving are in; by land cover next (todo/maps.md,
+        Ground close up).
       - [ ] Sharper ground photos where the source has them (USGS NAIP: 0.6 m a pixel).
       - [ ] Larger tree pictures (`sprigs`, `billboards`).
       - [ ] Grass and bushes near the runway.
       - [ ] Buildings: windows, doors and roof shapes near the eye.
       - [ ] Water that reflects the sky.
       - [ ] Aircraft models with finer textures.
-- [ ] In-game menu follow-ups (the implemented menu and Settings are in DONE.md):
-      - [ ] The remaining choices in the design README under "Built differently from the
-        mocks".
+- [ ] In-game menu: the remaining choices in docs/design/README.md, "Built differently from the mocks".
 - [ ] On a phone in the browser, not full screen, the race clock lies over the readings (and on a
       Galaxy S21 over the buttons): too little height for both. Seen 2026-12-23.
 - [ ] Welcome screen:
@@ -27,10 +24,11 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
 - [ ] Camera views:
       - [ ] Fine-tune camera views per aircraft.
       - [ ] Check portrait and landscape.
-- [ ] Fewer pixels while a phone is hot and slowing down: not before all the code and architecture problems are
-      fixed (Frank, 2026-12-26); then try it, and Frank decides. About 85 % of the screen's pixels each way is 28 % fewer; buttons and text stay sharp, the picture gets
-      slightly softer, and it goes back once the phone has cooled. Then measure 12 flights in a row on the S21 Ultra:
-      it slowed after the 9th, to 46 fps (PERFORMANCE.md, "What the GPU worked out and nobody saw").
+- [ ] Fewer pixels while a phone is hot and slowing down: not before all the code and architecture
+      problems are fixed (Frank, 2026-12-26); then try it, and Frank decides. 85 % of the pixels each
+      way is 28 % fewer; buttons and text stay sharp, the picture slightly softer, back once cooled.
+      Then measure 12 flights in a row on the S21 Ultra (it slowed after the 9th, to 46 fps:
+      PERFORMANCE.md, "What the GPU worked out and nobody saw").
 - [ ] Graphics presets: add each as it arrives:
       - [ ] Shadows.
       - [ ] View distance. In a race it is the race area's haze, and the presets may give more
@@ -42,13 +40,10 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
         layout editor.
       - [ ] Later: RSSI, as Betaflight's default shows it, once there is a link quality to show.
       - [ ] Later: the same canvas in WebXR.
-- [ ] Sound: a first version is in (core `sound.ts` levels, `web/src/audio/sound.ts` synthesises
-      them; volume in Settings > General): motor tone from its propeller or rotor, a piston
-      engine's own tone, wind from airspeed, wheels rolling, a crash thud, the stall beep, a tick
-      in the menus. Flaps, the stall buffet and helicopter blade slap are in, untried. Next:
-      - [ ] Listen and tune on real devices: the piston tone, the rolling and the tick are
-        untried first passes.
-      - [ ] Listen to flaps, the stall buffet and helicopter blade slap.
+- [ ] Sound (core `sound.ts` levels, `web/src/audio/sound.ts` synthesises them): every sound is a
+      first pass. Next:
+      - [ ] Listen and tune on real devices, first the untried ones: the piston tone, rolling, the
+        menu tick, flaps, the stall buffet and helicopter blade slap.
       - [ ] Recorded samples per aircraft type.
       - [ ] The landing gear (no aircraft retracts it yet).
       - [ ] Behind other windows in Electron (Alt+Tab, not minimised) the sound goes on: it is

@@ -1,17 +1,15 @@
 # Race mode
 
-> **For agents.** Requirements, design and plan for races, the track builder and the map editor. Code:
-> core `gates.ts`, `race/`; the builder in `apps/tools/race-track-builder`. Gates: "Gates"; the
-> track format: "Tracks"; runner and timing: "Core: the race runner"; the builder: "Track
-> builder"; what a race draws and where it ends: "The race area"; status: "Plan". Open work: todo/aircraft.md (Race mode) and todo/maps.md.
+> **For agents.** Requirements and design for races, the track builder and the map editor. Code:
+> core `gates.ts`, `race/`, `editor/`, `props.ts`; the builder in `apps/tools/race-track-builder`.
+> Gates: "Gates"; the track format: "Tracks"; runner and timing: "Core: the race runner"; the
+> builder: "Track builder"; what a race draws and where it ends: "The race area"; what is built
+> and next: "Plan". Open work: todo/aircraft.md (Race mode) and todo/maps.md.
 
 Race mode is gates against the clock: fly a track of gates in order, as fast as possible.
-Tracks are data. A track builder in the game makes them, at first for developers. A map
-editor built on the same tools adds buildings and props, and later indoor maps. Races are
-single-player first, but every piece is keyed by pilot id so multiplayer races fit later.
-
-This document holds the requirements, the design and the build plan (Plan, near the end).
-What is left to build is also in todo/aircraft.md and todo/maps.md.
+Tracks are data. A track builder makes them, at first for developers. A map editor in the same
+tool adds buildings and props, and later indoor maps. Races are single-player first, but every
+piece is keyed by pilot id so multiplayer races fit later.
 
 ## Requirements
 
@@ -122,7 +120,7 @@ a low frame rate only lengthens the segment.
 
 ### Solid gates
 
-Real gates are things to hit (built). A track setting `solidGates` (default on) makes each
+Real gates are things to hit. A track setting `solidGates` (default on) makes each
 gate's frame, posts, legs, poles and bars solid boxes (`gateSolids` in `gates.ts`), the
 size they are drawn (`gateBeam`, `POLE_THICKNESS`; the renderer uses the same). They go
 to `fieldWorld` as `solids`, through `FlightSession.setSolids`: hit by `touchAt` like
@@ -139,10 +137,10 @@ effect, respawn height). Hitting one hard is a crash, a slow bump is not.
 ### Look
 
 "Better than training's", and the same family:
-- **Shared neon** (built): `render/neon.ts` holds the Fresnel neon and flat materials and the
+- **Shared neon:** `render/neon.ts` holds the Fresnel neon and flat materials and the
   GlowLayer; `render/training.ts` and `render/race.ts` each make a kit from it and turn
   their glow on only while they show something.
-- **Gates are built once per track** (built), not pooled per frame like training's. Each gate
+- **Gates are built once per track**, not pooled per frame like training's. Each gate
   is two meshes (the dark frame body merged into one, the neon edges into another, whose
   material shows its state), its number, and a banner on start/finish: about three draw
   calls a gate. Frozen world matrices and materials. The frame bodies cast shadows with the
@@ -225,7 +223,7 @@ racing's 1.5 m.
 ### Data
 
 Built-in tracks in `packages/core/src/data/tracks/<id>.json`, imported like
-`tutorials.json`; a parser in core checks them and moves older versions forward. Positions
+`tutorials.json`; a parser in core checks them (one file version: another is refused). Positions
 are in the map's world metres (x east, y up, z north), `y` absolute: the builder snaps to the
 surface under a gate, and absolute heights work on roofs and indoors. Angles in radians, as
 `MapAnchor` uses.
@@ -247,11 +245,16 @@ Player-made tracks carry their own name as data (not translated).
 | File | Holds |
 |---|---|
 | `gates.ts` (core root, shared with training) | gate shapes, `gatePass`, the boxes of solid gates, the guide curve's points |
-| `race/track.ts` | `RaceTrack` types, `parseTrack` (checks, versions), `fitsTrack` |
+| `race/track.ts` | `RaceTrack` types, `parseTrack`, `fitsTrack` |
 | `race/check.ts` | `checkTrack`: whether a track can be flown in order on its map ("Track checker") |
-| `race/tracks.ts` | the built-in tracks, `findTrack`, `tracksOn(map)` |
-| `race/runner.ts` | `RaceRunner`: per-pilot state machine and timing |
-| `race/results.ts` | ranking, best laps and splits, personal bests to merge into `Profile.progress` |
+| `race/tracks.ts`, `race/catalog.ts` | the built-in tracks, `findTrack`, `tracksOn(map)`; the aircraft each track offers |
+| `race/runner.ts` | `RaceRunner`: per-pilot state machine, timing, standings |
+| `race/recording.ts` | laps as ghosts ("Recording and ghosts") |
+| `race/startSpots.ts` | start slots made from a track's gates, and their checks |
+| `race/scenery.ts` | `raceMap`: the map a race is flown on |
+| `editor/` | the builder's pure edits, checks, history, levels, test runs, track file layout |
+
+Personal bests merge into `Profile.progress` in `progress.ts` ("Telemetry and progress").
 
 `RaceRunner` holds pilots by id (like `Simulation`), and reads each one's state each step:
 
@@ -304,16 +307,14 @@ flown aircraft (`render/ghost.ts`, its meshes cloned once, sharing geometry), no
 seen from every view.
 
 Later: whole-run recordings with the gate events for replays, checking leaderboard times,
-and reproducing bugs; a
-ghosts of other pilots with accounts.
+and reproducing bugs; ghosts of other pilots with accounts.
 
 ### Track checker
 
-Built 2026-12-21: core `race/check.ts`, `checkTrack(track, map, { structures })`, tests in
+Core `race/check.ts`, `checkTrack(track, map, { structures })`, tests in
 `test/trackCheck.test.ts`, whose first test checks every file in `data/tracks/` and every
 built-in track on its map, loaded with its terrain and buildings files. So a track that
-cannot be flown fails `pnpm test`. Nothing is drawn or shown; the builder's list will read
-the same problems.
+cannot be flown fails `pnpm test`. The builder lists the same problems.
 
 - **It flies the course.** A line from the first slot through every gate's middle, along
   the way the step counts (reversed, or two-way from the side it comes from), `LEAD` (3 m)
@@ -340,7 +341,8 @@ the same problems.
 
 | Piece | Where |
 |---|---|
-| Race gates, start pads, guide tube (built); ghost (later) | `render/race.ts`, using `render/neon.ts`; `Renderer.setRace`, `setRaceProgress` |
+| Race gates, start pads, guide tube | `render/race.ts`, using `render/neon.ts`; `Renderer.setRace`, `setRaceProgress` |
+| Ghost | `render/ghost.ts` ("Recording and ghosts") |
 | HUD: countdown, time, lap, gate, last/best lap, delta, missed-gate warning, position | `ui/RaceHud.vue` |
 | Results: total, laps with the best marked, Race again (focused) / Track list | `ui/RaceSummary.vue` |
 | Track list, aircraft that fit, assist level | `StartMenu.vue`, its `race` screen; core `menu.ts` |
@@ -367,14 +369,14 @@ later, next to geodata's built places). A developer tool first, later for player
 inside the game, or the same pages served to them).
 
 It imports core for the data and its edits, and the game's renderer to show the map, gates
-and props exactly as races do. Decided at step 4: it imports the game's code from
+and props exactly as races do. Decided: it imports the game's code from
 `apps/web/src` by path (the `@web` alias), the whole renderer (`startRenderer`, with its
 dev free camera) rather than pieces, and serves the game's `public/` folder, so maps, tiles
 and models load as in the game. A `packages/render` can come when a third app needs it.
 
 **Run it:** `pnpm --filter race-track-builder dev`, then http://localhost:5180 (`?track=<id>` opens
 one; `?map=<place>` opens a map or published place for a new track, and the new-track map list has
-every place in the catalog). Built so far (2026-12-13), first slice:
+every place in the catalog). What it does:
 - The game's renderer with its free camera (drag to look around, right-drag or Shift-drag
   to move, wheel to zoom) and two hooks added for tools: `Renderer.scene` and
   `setPointerClaim` (presses on a gizmo or a gate are the builder's, not the camera's).
@@ -414,39 +416,16 @@ every place in the catalog). Built so far (2026-12-13), first slice:
   before a built-in one with the same id). Dev only; no personal best, ghost or telemetry
   is kept from it. Tested before saving: errors in Checks stop it as they stop a release.
 - Tooltips on every button and field.
-- Later (2026-12-14 and 15): copy and paste, snapping to a grid, dragging a step in the course
-  list onto another, and a check for start slots off the ground.
+- Copy and paste a gate (Ctrl+C, Ctrl+V, at the point looked at), snapping to a grid (G),
+  dragging a step in the course list onto another, export and import a track file.
+- Multi-select: Shift+click in the view or the lists picks several gates and slots, Ctrl+A every
+  gate; they move and turn together about the one with the gizmos, and Delete takes them all
+  (core `moveItems`, `removeItems`).
+- The map editor's objects, roads and models in the same tool ("Map editor").
 
-Multi-select (2026-12-16): Shift+click in the view or the lists picks several gates and slots,
-Ctrl+A every gate; they move and turn together about the one with the gizmos, and Delete takes
-them all (core `moveItems`, `removeItems`). No box select yet.
-
-Next: a Marshfield track made with it.
-
-### What it does
-
-- **Camera:** a free-fly editor camera (there is none yet: `cameras.ts` has ground, cockpit,
-  onboard, chase), with orbit around the selection and "jump to gate".
-- **Gates:** add from a palette of kinds; select (click, box, list); move, turn and resize
-  with gizmos (Babylon's `GizmoManager`) or number fields; delete; duplicate; copy and paste
-  (as JSON on the clipboard, pasted at the point under the cursor); multi-select moves
-  together.
-- **Snapping:** to the surface under a gate (terrain, roof, floor), to a grid, to 15° turns;
-  "face the next gate".
-- **Course:** the order as a list (drag to reorder, add a gate twice, reverse a step); the
-  guide tube shows it live.
-- **Start:** add, move and delete start slots; pick the start/finish gate.
-- **Track settings:** a panel for every `RaceTrack` field (layout, format, laps, start kind,
-  rules, suggested aircraft, guide).
-- **Undo and redo** for everything.
-- **Test fly:** one key flies the track from a chosen slot or gate; Escape comes back to the
-  editor where the camera was (the builder opens the game on the track, or embeds its flight).
-- **Save and load:** the builder opens working drafts before released courses; export and import a file;
-  player tracks later in a `TrackStore` (local first, the server once accounts exist),
-  shared and rated by players.
-- **Checks** (core `checkTrack`, "Track checker"; the builder's list is still to do), shown as a list: gates buried in terrain or a structure,
-  gates outside the flying area, a course that turns back through a gate's back, slots off the
-  ground or on top of each other, a start/finish missing on a circuit.
+Not built yet: box select; resizing with a gizmo (sizes are number fields); orbiting the
+selection; player tracks in a store (local first, the server once accounts exist), shared and
+rated by players.
 
 ### How it is built
 
@@ -491,7 +470,7 @@ Same editor, a second layer: **map objects** next to the track.
 - **Drawing.** Objects of one kind are thin instances of one mesh; static, frozen; they
   join the shadow casters and the graphics presets' detail like buildings.
 
-- **Built in core (2026-12-21, `props.ts`, tests in `test/props.test.ts`).** The catalogue `PROPS` (kinds `kartTrack`, `pitLane`, `footpath`, `kerb`,
+- **Built in core (`props.ts`, tests in `test/props.test.ts`).** The catalogue `PROPS` (kinds `kartTrack`, `pitLane`, `footpath`, `kerb`,
   `tyreWall`, `footbridge`, `pillar`, each with its model files, source, licence and credit,
   checked by `catalogueProblems`); `MapObject` and `RoadPiece` (a centreline of points, each with
   its height, bank and width) in the objects file, `src/data/maps/<map>/objects.json`, read by
@@ -552,7 +531,7 @@ made-up maps and real places alike.
 
 ## The race area
 
-Decided by Frank (2026-12-23; DECISIONS.md, Maps and content). A race keeps to a small piece of
+All decided by Frank (2026-12-23; DECISIONS.md, Maps and content). A race keeps to a small piece of
 its map, so the scenery there can be of high quality while the frame rate stays at its highest.
 It holds on real places and made-up maps alike. None of it is built yet (todo/maps.md, Race
 areas). Free flight, training and missions keep the flying area as it is (core `map.ts`,
@@ -561,16 +540,15 @@ areas). Free flight, training and missions keep the flying area as it is (core `
 - **Outdoor: haze round the race line.** The race area is everything within the track's race
   radius of the race line: the line the track checker flies from the start slots through every
   gate, with its detours ("Track checker"). The distance is measured flat, over the ground, so
-  the edge is a wall at any height, like the flying area's today (Frank, 2026-12-23). The radius is 25 to 500 m and set per race track, not per map (a field such as
-  `raceRadius` in the track file; Frank, 2026-12-23), so a whoop course and a plane circuit on
-  the same map each get their own. At the edge the world fades into haze, as at the flying area's haze wall today
-  (`render/boundary.ts`), and nothing beyond it is drawn: no terrain, imagery, buildings, trees,
-  world tiles or hills.
+  the edge is a wall at any height, like the flying area's today. The radius is 25 to 500 m and
+  set per race track, not per map (a field such as `raceRadius` in the track file), so a whoop
+  course and a plane circuit on the same map each get their own. At the edge the world fades into
+  haze, as at the flying area's haze wall today (`render/boundary.ts`), and nothing beyond it is
+  drawn: no terrain, imagery, buildings, trees, world tiles or hills.
 - **Near the haze, a countdown.** Flying close to the haze counts as leaving the flying area, as
   in free flight (core `session.ts`, `OUTSIDE_RESET`): a countdown starts, flying back in stops
   it, and when it ends the pilot restarts as after a crash, by the track's `crash` rule (back at
-  the last gate with `lastGate`, or the run again with `restart`; "Rules a track sets"). Frank,
-  2026-12-23:
+  the last gate with `lastGate`, or the run again with `restart`; "Rules a track sets").
   - **The fly area polygon.** Leaving it starts the countdown. It lies inside the haze or along
     it, and is drawn by hand (or by an agent) to the track's shape and size, in the track
     builder.
@@ -578,8 +556,7 @@ areas). Free flight, training and missions keep the flying area as it is (core `
     override (like the haze distance and the polygon, per track). The starting values are 5 s
     for drones, 10 s for RC helicopters, 15 s for RC planes, 30 s for helicopters and 45 s for
     airplanes, to tune after flying the town karting race and the Marshfield pylons.
-  - **Haze distances for today's tracks** (Frank, 2026-12-23; to set in the track files once
-    the field exists): town karting about 50 m, town strip loop 150 m, Marshfield Tree-line
+  - **Haze distances for today's tracks** (to set in the track files once the field exists): town karting about 50 m, town strip loop 150 m, Marshfield Tree-line
     pylons 300 m (planes need room to turn).
   - **The haze does nothing.** It is not a wall and does not reset: the pilot flies back, or flies
     on into nothing until the countdown ends and restarts them.
@@ -588,7 +565,7 @@ areas). Free flight, training and missions keep the flying area as it is (core `
   flat or low-poly trees, mountains far off, a sky. It is not solid and nothing behind it is
   drawn: flying out through an opening starts the same countdown.
 - **Hybrid tracks**, partly outdoors and partly indoors (in and out of a hangar, say), follow the
-  outdoor rules: the haze, the fly area polygon and its countdown (Frank, 2026-12-23).
+  outdoor rules: the haze, the fly area polygon and its countdown.
 - **What it frees.** Inside the area the graphics presets can afford more near the eye (detail
   textures, grass, denser trees, finer buildings, shadows for all of it), and the view distance
   is the haze, not the scenery's edge. The presets keep their job: Low on the budget phone must
@@ -612,9 +589,7 @@ For whoops above all: a gym, a warehouse, a house.
   no sun shadows, baked light later), and a ceiling height for the camera and the views.
 - The flying area is the room: walls stop the aircraft, so no outside-the-perimeter
   countdown; the ground view stands in the room.
-- In a race the room is the whole world ("The race area"): outside it, only a low-quality
-  backdrop seen through windows and open doors (fake trees, mountains far off). Flying out
-  through an opening starts the same countdown as near the outdoor haze.
+- In a race the room is the whole world, with a backdrop outside its openings ("The race area").
 - Small spaces can afford more detail; measure on the budget phone and Quest 3 anyway.
 
 ## Maps and first tracks
@@ -656,38 +631,19 @@ Not built now; what keeps it possible:
 
 ## Plan
 
-Small vertical slices, one commit per concern:
-
-1. **Core gates and runner** (done 2026-12-12). `gates.ts` (training's lessons use it),
-   `race/track.ts`, `race/tracks.ts`, `race/runner.ts` (one-way, laps, best lap, practice,
-   the missed-gate rules, restart, respawn, standings), tests in `gates.test.ts` and
-   `race.test.ts`, and the first town track (`town-strip-loop`).
-2. **Racing on screen** (done 2026-12-12, not yet played on devices). `render/neon.ts`;
-   `render/race.ts` (rectangles of any size, rings, arches, poles, bars, checkpoints,
-   start/finish, numbers, guide, start pads, state colours); `RaceHud.vue`, countdown,
-   `RaceSummary.vue`; the race screen in the start menu; Restart and Exit race in the
-   in-game menu; crash respawns past the last gate through the session.
-   Changed 2026-12-13: the Paused panel, Restart race and Exit race go away. The Menu button
-   opens the race selection screen, which pauses the race: Back to race (top right, cancels
-   any changes), then Resume (while the race, map and aircraft are unchanged) and New race.
-   New race leaves the old one; with the same settings it is a restart. Reset (R, or a
-   controller button) also restarts. The aircraft is fixed during a race, so picking another
-   aircraft, map or race only offers New race, with a note that progress is lost. See
-   docs/design/README.md, "In flight and the selection screens".
-3. **Rules and bests.** Done 2026-12-13: forgiving poles and bars (`extend`), sounds and
-   the next-gate arrow, solid gates, personal bests in the profile, recording and the
-   best-lap ghost, race telemetry, and player settings for the guide line and the ghost
-   (Settings, Flying: `raceGuide`, the track's or one for all; `raceGhost`).
-4. **Track builder** (`apps/tools/race-track-builder`): editor camera, gizmos, palette, course list, slots, settings,
-   undo, test fly, save into the repo, checks. Then a Marshfield track made with it.
-   First slice in (2026-12-13), test fly and tooltips (2026-12-13): all but copy and
-   paste, multi-select and grid snapping ("Track builder" above).
-5. **Map editor:** map objects, the catalogue and first prop models, turned boxes in the
-   physics, objects files; town's race park.
+1. **Core gates and runner:** built (`gates.ts`, `race/`, tests in `gates.test.ts` and
+   `race.test.ts`).
+2. **Racing on screen:** built ("Web"); not yet played and tuned on a phone or a desktop.
+3. **Rules and bests:** built (forgiving poles and bars, sounds, the next-gate arrow, solid
+   gates, personal bests, the best-lap ghost, telemetry, the `raceGuide` and `raceGhost`
+   settings in Settings, Flying).
+4. **Track builder:** built ("Track builder", with what is not built yet). Tracks made with it:
+   `town-karting`, `marshfield-tree-pylons`.
+5. **Map editor:** in progress ("Map editor"; todo/maps.md).
 6. **Indoor maps:** environment, floor, walls and ceiling, lights; a first indoor track.
 7. **Multiplayer races** with the rooms (Accounts and online), leaderboards.
-8. **Race areas** ("The race area"): the map's radius, the area, the fly area polygon and its
-   countdown in core with tests, the checker's new problems, then the haze and drawing only the area, the
+8. **Race areas** ("The race area"): the track's radius, the fly area polygon and its countdown
+   in core with tests, the checker's new problems, then the haze and drawing only the area, the
    presets inside it and race packages. Indoor maps (step 6) take their window backdrops from
    it.
 

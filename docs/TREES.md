@@ -2,18 +2,13 @@
 
 > **For agents.** How trees work today and the plan. Code: `render/vegetation.ts`, core tree decoding,
 > geodata for planting, models in `apps/tools/asset-pipeline/models/trees.py`. Read "Today" and
-> "The plan"; "History" is background only. Open work: todo/trees.md. Measure every change with
+> "The plan" (the step you work on). Open work: todo/trees.md. Measure every change with
 > `pnpm bench` (PERFORMANCE.md).
 
-How trees are made, loaded, placed, drawn, shadowed and made solid today, what is wrong
-with it, and the plan to make vegetation look good and stay fast on every device (the 2019
-budget phone, Quest 3, desktops). Ideas from
-[3D tree models for games](https://vi3w.in/guides/3d-tree-models-for-games): leaf cards,
-LOD chains ending in billboards or impostors, instancing, a small family of models varied
-by scale, turn and colour, and wind in the vertex shader.
-
-Contents: how they work today and what is wrong, the principles, what is planned, and the
-history.
+Goal: vegetation that looks good and stays fast on every device (the 2019 budget phone, Quest 3,
+desktops). Ideas from [3D tree models for games](https://vi3w.in/guides/3d-tree-models-for-games):
+leaf cards, LOD chains ending in billboards or impostors, instancing, a small family of models
+varied by scale, turn and colour, and wind in the vertex shader.
 
 ## Today
 
@@ -34,9 +29,8 @@ history.
 
 ### The trees now: clusters near, billboards, impostors far
 
-The oak still looked unnatural, so a tree lab (developers' tool, now removed: git history,
-branch tree-lab) showed five kinds of tree made by each technique side by side. Chosen
-there, and now planted for every tree (an experiment on branch tree-lab):
+Chosen in a tree lab (a developers' tool, since removed; in git history) that showed five kinds
+of tree by each technique side by side, and now drawn for every tree (`render/vegetation.ts`):
 
 - **Near: modelled trunk and limbs with leaf clusters** (270-440 triangles): small
   pictures of a sprig that always face the camera (the vertex shader spreads each quad's
@@ -53,6 +47,7 @@ there, and now planted for every tree (an experiment on branch tree-lab):
 | Low | none: billboards from the camera | 3 quads, to 200 m | to the trees' reach (900 m) |
 | Medium | clusters, to 100 m | to 500 m | to 1,500 m |
 | High | clusters + core, to 150 m | to 600 m | to 2,500 m |
+| Ultra | clusters + core, to 300 m | to 1,200 m | to 5,000 m |
 
 Each level hands over to the next with the complementary dither fade. The plan was the
 near technique only where a map marks it (the first tree lines round an airfield, later
@@ -116,7 +111,8 @@ which an aircraft brushes through; between the clusters is air. Touching the res
 
 A point looks up the trees in its 16 m cell, then, only within a tree's reach, the few parts in
 its box of the model (12 x 12 x 12). On a desktop, among Marshfield's 13,277 trees: about 0.45 µs a
-point at worst (0.15 before, as cylinders), some 0.01 ms a frame; 20 ms to build, once a map.
+point at worst, some 0.01 ms a frame; 20 ms to build, once a map. Every tree solid on every device
+costs negligible physics; the cost is in drawing full density near the aircraft too.
 
 To see it: `/trees.html?solids=1` (`pnpm dev`) draws the solid parts in red over the near trees.
 
@@ -151,185 +147,64 @@ To see it: `/trees.html?solids=1` (`pnpm dev`) draws the solid parts in red over
 
 ## The plan
 
-### Order
-
-Steps 1 to 3 are largely done (see History); the fixed test spots with a baseline per
-device, and smaller tiles, are still open.
-
-1. Measure (Step 1).
-2. Cheap wins (Step 2): view distance and fade, near-only shadows, distance thinning with
-   every tree solid. Ships alone and should fix most of the Quest 3 gap.
-3. One species end to end (Step 3 + 4): an oak with LOD0, LOD1 and an impostor, through
-   the new module, beside the old trees. Measure, then the rest of the species.
-4. The worker (Step 5), then trees beyond the square with world tiles.
-
-The tasks are in [todo/trees.md](todo/trees.md).
-
-### Step 4: a vegetation module
-
-`apps/web/src/render/vegetation.ts`, out of `field.ts`, with the data side in core.
-
-- **Tiles × levels.** Per tile one mesh per level of detail, each with its own thin
-  instance buffer; Babylon's mesh LOD (`addLODLevel`) switches the whole tile per camera,
-  so the radio screen and each view pick their own level. Near tiles are small (125 m) so
-  the LOD0 ring stays tight.
-- **No per-frame work.** Buffers are built once (or when the camera crosses a ring, every
-  0.5 s like `worldTerrain.ts`) straight into `Float32Array`s: no
-  `Matrix` objects per tree.
-- **Floating origin.** The engine uses large-world rendering: tile meshes sit at the tile
-  centre with instance offsets relative to it, and custom shaders (impostors, wind, fade)
-  must work in Babylon's camera-relative world positions (`floatingOriginOffset`), not
-  absolute ones.
-- **Building off the main thread.** Decode and bucket the tree file in a Web Worker,
-  returning transferable buffers per tile and level.
-
-### Step 5: data and streaming
-
-- **The tree file** has the header, tile index, species and seeds (Today, Store). Each tree's
-  look comes from its seed (core `treeLook`). Left: building a tile at a time from the index.
-- **Beyond the 5 km square.** `recipes.ts` sets `TREE_REACH = 2500` m (a 5 km square round the
-  pilot, builder 10, 2026-12-23), as far as `field.ts` draws trees on High (Medium 1.5 km); it was
-  1,000 m. That stopgap suits single POIs (an estimated 2 MB of trees at the most wooded, within
-  the 15 MB per-airport budget), but scaling to fly-anywhere requires moving distant trees onto the shared
-  Web Mercator `worldTiles` `z/x/y` grid—generated from land cover, impostor-only and sparser,
-  streamed with the world terrain/imagery tiles, with each tile using its own local origin so
-  float32 thin-instances stay sharp under floating origin. POI packages keep their dense near
-  trees (TERRAIN.md step 4). Not solid until the physics loads tiles too.
-- **Other vegetation later:** bushes and hedgerows as LOD0/LOD1-only instances near POIs;
-  grass as a ground texture detail, never geometry, except possibly a tiny ring around the
-  RC pilot on high.
-
-### Presets
-
-What each preset sets for vegetation (values to be tuned with Step 1's measurements):
-
-| | Low (budget phone) | Medium | High (desktop) | VR (Quest 3, per eye) |
-|---|---|---|---|---|
-| LOD0 reach | 60 m | 100 m | 150 m | 80 m |
-| LOD1 reach | 300 m | 500 m | 600 m | 400 m |
-| Impostor reach | 1.2 km | 1.8 km | 2.5 km | 1.5 km |
-| Density past LOD1 | 40 % | 70 % | 100 % | 60 % |
-| Tree shadows | none (blob or none) | none | kept maps (to 1 km) | kept maps |
-| Wind | off | off | on | off |
-| Atlas size | 512 | 1024 | 2048 | 1024 |
-
-Budget to start from: at most 40 tree draw calls and 150k tree triangles per main pass on
-low, twice that on high; the radio screen at most a quarter of the main pass.
-
-## Fairness: the cost
-
-Making all 13,277 Marshfield trees solid instead of Low's 30 %, measured with core
-`treeGrid` on a desktop (Node 26):
-
-| Solid trees | Build | Lookup (worst case: every point below the treetops) |
-|---|---|---|
-| 3,992 (low) | 5 ms | 65 ns |
-| 7,247 (medium) | 4 ms | 86 ns |
-| 13,277 (all) | 5 ms | 105 ns |
-
-About 26k grid entries, under 1 MB. With some ten contact points at 240 Hz that is about
-0.25 ms of physics a second on a desktop, a few ms a second on a slow phone: negligible.
-The tree file is already downloaded and decoded for the renderer. The real cost is in
-drawing: full density must be drawn near the aircraft as well as near the camera, which
-the distance rings above already budget for.
-
-## Decisions
-
-- **Fair:** every tree solid on every device (2026-12-11).
-- **Our own scripts** for tree models (Blender, like the aircraft); revisit a foliage pack
-  if the look falls short.
-- **Branch:** work on top of the latest `ui-fast-forward`.
-
-## History
-
-### The first trees: primitive shapes
-
-| Stage | Where | What it does |
-|---|---|---|
-| Generate | geodata (`pnpm build-place`), listed in the place's `place.json` (`features.trees`, read by core `place.ts`) | Land-cover raster over a 2 km square, a 9 m jittered grid, a tree per cell by stand density. Kind = shape (broadleaf, conifer) + 2 × place (upland, swamp, scrub). |
-| Store | `apps/web/public/maps/<map>/trees.bin` | Int16 quads: x, z (dm), height (dm), kind. No header, no version, not sorted. Marshfield: 13,277 trees, 104 KB, mean height 15.5 m (6.7k upland broadleaf, 2.2k upland conifer, 3.8k swamp broadleaf, 0.5k swamp conifer, 84 scrub). |
-| Load | `field.ts` `loadTreeFile`, core `decodeTrees` | Fetched once on the main thread, decoded into one JS object per tree. Fetched twice in effect: for the renderer and for the physics (`App.vue` `solidTrees`), sharing the promise. |
-| Thin out | core `treeShown(index, share)` | Low 30 %, medium 55 %, high 100 % of trees, by index: the same share everywhere, near or far. |
-| Place | `field.ts` `plantTrees` | Per tree a `Matrix.Compose` of trunk and crown on `heightAt`, with random turn, lean and shape; leaf colour by kind and place, summer and autumn kept per instance. |
-| Draw | `field.ts` `tiled()` | Three meshes: a 4-sided trunk, a 6-sided cone, a flat-shaded icosahedron (20 faces). Thin instances in 500 m tiles: up to 16 tiles × 3 parts = 48 draw calls per camera pass. One untextured `StandardMaterial`, colour per instance. |
-| Cull | `addLODLevel(reach, null)` per tile | Whole tiles hidden past 900 m (low) or 1.5 km (medium); never on high. No per-tree culling, no fog, no level of detail: a tile in view draws all its trees at full detail. |
-| Season | `Field.setSeason` | Swaps the instance colour buffer (summer, autumn). |
-| Shadows | `sun.ts` | Shadows `all` (high): every tree tile is a caster in a 4-cascade 2048 map out to 2.5 km; `onlyInCascade` draws a tile only into the cascades it reaches. |
-| Scene | `scene.ts` | Large-world rendering (floating origin, 64-bit matrices); linear fog from 6 to 11.5 km, far beyond the trees. |
-| Physics | core `world.ts` `treeGrid` | 16 m cells, trunk and crown cylinders. Solid trees are the share drawn (`shownTrees`), with no distance check. |
-
-Each tree is about 14–28 triangles, so the full forest is roughly 300k triangles, drawn
-again by every pass: the main view, the radio screen, and on high the shadow cascades its
-tiles reach. A level look across the field can mean 150–250 tree draw calls and over a
-million tree triangles a frame on high, before overdraw.
-
-What was wrong with them:
-
-- **Looks.** Faceted icosahedra and cones in flat colour, no texture, no leaf cards, no
-  silhouette, no wind. Every broadleaf is the same blob scaled. From the ground view the
-  wood line reads as green lumps; from above as a polka-dot pattern on the photo.
-- **No level of detail.** A tree 2 km away costs as much as one 20 m away. High has no view
-  distance at all. Low and medium cut whole 500 m tiles, so the cut is coarse and visible.
-- **Thinning is the wrong way round.** Low drops 70 % of the trees evenly, including the
-  ones beside the runway the player can hit, and keeps far ones nobody can tell apart.
-- **Shadows cost the most.** Trees dominate the cascades; the far cascades draw thousands
-  of trees for shadows a few pixels wide that the aerial photo already shows.
-- **Physics depends on the preset.** Players on different devices fly into different trees
-  (a problem for multiplayer and races), and trees past the drawn reach are still solid
-  (TODO "Tree collision follow-ups").
-- **Loading.** One object and up to three `Matrix` objects per tree on the main thread; the
-  file has no header, so it cannot grow (species, more maps, tiles) without breaking.
-- **Quest 3 and the RC view.** A level look across the field puts every tile in view at
-  once (TODO "Bugs and checks": 44 fps on high, RC view 27).
+Steps 1 to 3 are largely done. Next: the worker (Steps 4 and 5), then trees beyond the square on
+world tiles (Step 5). The tasks are in [todo/trees.md](todo/trees.md).
 
 ### Step 1: measure
 
-- A debug readout (dev only): tree draw calls, instances and triangles per pass (main,
-  radio, each cascade), and frame time with trees on and off. Done: `render/treeStats.ts`,
-  with `?debug=1`; tap it to hide the trees. First look (RC pilot along the runway, radio
-  screen on): 234 tree draw calls and about 1.4M tree triangles a frame over six passes
-  (main 97, radio 56, cascades 12, 12, 16, 41).
-- Fixed test spots on Marshfield: RC pilot looking along the runway (the worst case),
-  chase at 50 m and 300 m, high overview. Record each preset on a desktop, the budget
-  Android phone and Quest 3 as the baseline.
+- Built: `render/treeStats.ts`, with `?debug=1`: tree draw calls, instances and triangles per pass,
+  and frame time; tap it to hide the trees.
+- Test spot: `?debug=1&pilot=-450,-120` puts the RC pilot inside a wood west of the runway at
+  Marshfield.
+- Open: fixed test spots on Marshfield (RC pilot looking along the runway, the worst case; chase at
+  50 m and 300 m; high overview), each preset recorded on a desktop, the budget Android phone and
+  Quest 3 as the baseline.
+- Budget to start from: at most 40 tree draw calls and 150k tree triangles per main pass on Low,
+  twice that on High; the radio screen at most a quarter of the main pass.
 
 ### Step 2: cheap wins
 
-Keep the meshes, change how they are drawn. Each item is small and measurable alone.
-Done (2026-12-11) but for smaller tiles. From the RC pilot's spot on High with the radio
-screen on, tree draw calls fell from 234 to 123 a frame (main 97 → 56, radio 56 → 27,
-the far cascade 41 → 0); on Low it is 30 (main 20, radio 10).
+Done (2026-12-11) but for smaller tiles. From the RC pilot's spot on High with the radio screen on,
+tree draw calls fell from 234 to 123 a frame. What stays from it:
 
-- **A view distance for trees on high too** (e.g. 2.5 km). The scene's fog starts at 6 km,
-  too far to hide it, so trees fade out themselves (dithered, in the material) over the
-  last 10–20 % of their reach. Done: 2.5 km on High, an 8 × 8 Bayer dither (4 × 4 until 2026-12-16) over the last
-  15 % on every preset (`render/distanceFade.ts`).
-- **No trunks far away.** Trunk tiles get their own shorter reach. Done: 800 m. At 400 m the
-  fade showed as a dotted row under the wood line across the runway; at 800 m a trunk is
-  under a pixel wide even at 1080p.
-- **Smaller tiles** (250 m, or 125 m within 500 m of the field): finer frustum and distance
-  culling, but up to four times the tiles. Only together with the distance cuts above,
-  or a level look across the field draws more calls than today.
-- **Shadows near only.** Trees cast into the near cascades only (a test in
-  `onlyInCascade`). Done: the first three, out to about 420 m (two would end at 200 m, inside
-  the wood line seen from the pilot's spot); the photo already holds the far shadows. Since
-  2026-12-15 there are no cascades: the scenery's shadows are drawn once and kept
-  (`sceneryShade.ts`).
-- **The radio screen draws near trees only.** Done: tiles with a part within 600 m of its
-  camera. Its trees do not fade at that edge (the fade is per material, not per camera);
-  in the small video the cut does not show.
-- **Distance thinning instead of index thinning:** full density within the near ring
-  around the camera and around the aircraft on every preset, the share applies only beyond
-  both. Babylon's LOD measures from the camera only (in the RC view, the pilot), so each
-  tile's dense part is switched on per frame when the tile is near the camera or the
-  aircraft: a cheap test over some hundred tiles. Then make every tree solid in the physics
-  (principle 2) and drop `shownTrees` from `App.vue`. See "Fairness: the cost" below.
-  Done: rings of 300 m (Low) and 500 m (Medium) from a tile's nearest edge.
+- Trees have their own view distance (2.5 km on High) and fade out themselves, an 8 × 8 Bayer
+  dither over the last 15 % of each reach (`render/distanceFade.ts`): the scene's fog starts at
+  6 km, too far to hide the edge.
+- Shadows near only; since 2026-12-15 they are drawn once and kept (`sceneryShade.ts`, Today).
+- The radio screen draws near trees only (tiles within 600 m of its camera); its trees do not fade
+  at that edge, which does not show in the small video.
+- Distance thinning, not index thinning: full density near the camera and the aircraft on every
+  preset (300 m Low, 500 m Medium, from a tile's nearest edge), the share only beyond both; every
+  tree solid.
+- Open *(maybe)*: smaller tiles (250 m, or 125 m within 500 m of the field), only if the baseline
+  shows culling is too coarse: up to four times the tiles.
 
-### Step 3: models with levels of detail, the oak first
+### Step 3: models with levels of detail
 
-Built in Blender by `apps/tools/asset-pipeline/models/trees.py` (or Geometry Nodes), exported as glTF with
-every level as a named mesh, plus one texture atlas per season (KTX2 with a PNG fallback).
+Built in Blender by `apps/tools/asset-pipeline/models/trees.py`, exported as glTF. The first oak
+(2026-12-11) was replaced by the five kinds of "The trees now". What still holds:
+
+- **Impostor views are rendered in Blender**, not baked in the browser, so the files stay
+  engine-neutral. The views use the game's axes as the glTF importer mirrors them (Blender
+  (-x, z, -y)); up in each view is the world's up seen along it, as the shader builds it.
+- **Hemi-octahedral impostors**: a flight sim is seen from above, where plain vertical billboards
+  look flat or vanish.
+- **One material plugin** (`TreeLook`) for the tint, the impostor and the distance fade; levels hand
+  over with complementary dithers.
+- **No sun shadows on the models**: one level's shadow fell on another in the same crown and
+  blackened it; normals that point out of the crown shade it instead.
+- **Alpha test, never alpha blend** (no sorting). Babylon 9 tests the final alpha, so the leaf
+  material needs `useAlphaFromDiffuseTexture`; without it the cards' clear parts draw black.
+- **Wind** sways in the vertex shader on High and Ultra, from a single scene uniform: no per-tree
+  CPU work.
+- **Tree viewer**: `pnpm dev`, `/trees.html`, every kind's levels; `&season=autumn`, camera
+  `&alpha=&beta=&radius=`.
+
+Still open (todo/trees.md): a species family, 3–4 variants each to start, more only if repetition
+shows: oak, maple, birch, red maple (broadleaf); white pine, spruce or cedar (conifer); scrub. KTX2
+atlases. Alpha to coverage for the cards when antialiasing is on. Autumn as today (per-instance tint
+over a neutral atlas), later a second atlas or a winter variant (bare branches) as another LOD0.
+Budget per level for a species:
 
 | Level | Distance (high) | Shape | Budget |
 |---|---|---|---|
@@ -338,50 +213,41 @@ every level as a named mesh, plus one texture atlas per season (KTX2 with a PNG 
 | LOD2 | 600 m–2.5 km | Impostor: one quad facing the camera, hemi-octahedral atlas (8×8 views from above the horizon), colour and normal | 2 tris |
 | Beyond | — | Nothing: the aerial photo (or land-cover colour) shows the woods | 0 |
 
-**The oak, end to end (2026-12-11; replaced, see "The trees now" below).** `pnpm trees` runs `apps/tools/asset-pipeline/models/trees.py` in Blender
-and writes `apps/web/public/trees/`: `oak.glb` (meshes `oak_lod0`, 1,364 tris, and
-`oak_lod1`, 240 tris, no materials), `oak-atlas.png` (four leaf clumps, neutral so the game
-tints them per tree and season, and a bark strip right of u 0.875), the impostor views
-`oak-impostor.png` (colour) and `oak-impostor-normal.png` (normal x, y in the view; blue =
-leaves, so bark stays untinted), and `oak.json` (the impostor's grid, centre and radius).
-In the game `render/vegetation.ts` draws every tree field.ts gives oak leaves (about half
-the upland broadleaf trees) with it; all other trees keep the old shapes.
-- **Impostor views are rendered in Blender** (Cycles, emission only, 8 × 8 views of 128 px,
-  about 20 s), not baked in the browser: the files stay engine-neutral. The views use the
-  game's axes as the glTF importer mirrors them (Blender (-x, z, -y)); up in each view is
-  the world's up seen along it, as the shader builds it.
-- **One material per level:** a standard material with a plugin (`TreeLook`) for the tint
-  (a per-instance `tint` attribute, on leaves only) and the impostor (billboard, view
-  choice and normal in the shader, on floating-origin positions), and the distance fade.
-  Levels hand over with complementary dithers (`distanceFade.ts` fades in too).
-- **Tiles by level:** LOD0 in 125 m tiles, LOD1 250 m, impostors 500 m.
-- **Shadows:** LOD1 casts (alpha tested). The models take no shadows from the sun: LOD1's
-  shadow fell on LOD0's cards inside the same crown and blackened it; normals that point
-  out of the crown shade it instead.
-- **Alpha test:** Babylon 9 tests the final alpha, so the leaf material needs
-  `useAlphaFromDiffuseTexture`; without it the cards' clear parts were drawn black.
-- **Tools:** the tree viewer (`pnpm dev`, `/trees.html`, now every kind's levels; `&season=autumn`,
-  camera `&alpha=&beta=&radius=`); a test spot
-  for the RC pilot, `?debug=1&pilot=-450,-120`, stands inside a wood west of the runway at
-  Marshfield.
-- **First cost**, from the RC pilot's spot on High: main 70 draw calls and 411k tree
-  triangles (56 and 356k before the oak), radio 57 and 428k (27 and 203k). Most oaks are at
-  LOD1 distance, 240 tris each against some 30 for an old tree. To measure on the devices
-  before the other species; a lighter LOD1 (about 120 tris) or shorter LOD1 rings are the
-  first levers.
-- **Still to do:** the other species; KTX2 atlases (each species is 2.4 MB of PNG); alpha
-  to coverage for the cards when antialiasing is on; blending the three nearest impostor
-  views instead of the nearest (a view change can show as a pop when circling slowly).
+### Step 4: a vegetation module
 
-- Species groups: oak, maple, birch, red maple (broadleaf); white pine, spruce or cedar
-  (conifer); scrub. 3–4 variants each to start; more only if repetition shows.
-- A flight sim is seen from above, so plain vertical billboards would look flat or vanish
-  from overhead. Hemi-octahedral impostors cover every view down to straight down.
-- Leaves: alpha test (cut-out), never alpha blend (no sorting). Alpha to coverage when
-  antialiasing is on, so card edges are smooth.
-- Autumn: per-instance tint as today, multiplied over a neutral leaf atlas; later a second
-  atlas or a winter variant (bare branches) as another LOD0.
-- Wind: sway in the vertex shader (Babylon material plugin) on LOD0 and LOD1 only, high
-  preset only. A single scene uniform: no per-tree CPU work.
-- Shadows: the shadow map draws LOD1 or a solid crown hull, not leaf cards, so alpha
-  testing never runs in the shadow pass.
+`apps/web/src/render/vegetation.ts`, out of `field.ts`, with the data side in core.
+
+- **Tiles × levels** (built, `tiles.ts`). Per tile one mesh per level of detail, each with its
+  own thin instance buffer; Babylon's mesh LOD (`addLODLevel`) switches the whole tile per camera,
+  so the radio screen and each view pick their own level. Near tiles are small (125 m) so
+  the LOD0 ring stays tight.
+- **No per-frame work** (open: `plantTrees` still makes a `Matrix` per tree). Build buffers once
+  (or when the camera crosses a ring, every 0.5 s like `worldTerrain.ts`) straight into
+  `Float32Array`s.
+- **Floating origin.** The engine uses large-world rendering: tile meshes sit at the tile
+  centre with instance offsets relative to it, and custom shaders (impostors, wind, fade)
+  must work in Babylon's camera-relative world positions (`floatingOriginOffset`), not
+  absolute ones.
+- **Building off the main thread** (open). Decode and bucket the tree file in a Web Worker,
+  returning transferable buffers per tile and level.
+
+### Step 5: data and streaming
+
+- **The tree file** has the header, tile index, species and seeds (Today, Store). Each tree's
+  look comes from its seed (core `treeLook`). Left: building a tile at a time from the index.
+- **Beyond the 5 km square.** `recipes.ts` sets `TREE_REACH = 2500` m (a 5 km square round the
+  pilot, builder 10, 2026-12-23), as far as `field.ts` draws trees on High (Medium 1.5 km). That
+  stopgap suits single POIs (about 2 MB of trees at the most wooded, within the 15 MB per-airport
+  budget). Fly-anywhere needs distant trees on the shared Web Mercator `worldTiles` `z/x/y` grid:
+  from land cover, impostor-only and sparser, streamed with the world terrain and imagery tiles,
+  each tile with its own local origin so float32 thin instances stay sharp under floating origin. POI packages keep their dense near
+  trees (TERRAIN.md step 4). Not solid until the physics loads tiles too.
+- **Other vegetation later:** bushes and hedgerows as LOD0/LOD1-only instances near POIs;
+  grass as a ground texture detail, never geometry, except possibly a tiny ring around the
+  RC pilot on high.
+
+## Decisions
+
+- **Fair:** every tree solid on every device (2026-12-11).
+- **Our own scripts** for tree models (Blender, like the aircraft); revisit a foliage pack
+  if the look falls short.

@@ -1,4 +1,4 @@
-# POI manifest (place.json v1)
+# POI manifest (place.json)
 
 The contract between geodata, which builds places, and f-light-simulator, which flies them.
 Types: `src/place/manifest.ts` here, and the same types in the simulator's `packages/core/src/place.ts`
@@ -86,36 +86,31 @@ gates and mission triggers, multiple imagery vintages per place.
 `lat`/`lon` are the origin, `bytes` covers all the place's files including place.json, and `path` is
 relative to `places/`.
 
-## Lifecycle, Delivery & Cache
+## Lifecycle, delivery and cache
 
-- **Authoring → Testing → Publishing:**
-  1. **Draft:** Built locally into `apps/tools/geodata/data/places/<slug>/`. Served to `apps/web` in dev
-     via Vite proxy (`/places-dev/*`), so airports can be flown and inspected immediately without
-     copying files or touching production.
-  2. **Bundled:** Flagship airports synced into `apps/web/public/places/` so they work offline on
-     web, Capacitor, and desktop/Steam. Each build keeps only the places whose `bundleIn` names it
-     (`pnpm places:bundle --target <t> --dist <build>`, run by `pnpm android` and the desktop builds).
-  3. **Online (future prod):** Uploaded to Cloudflare R2 behind a CDN (`PLACES_BASE_URL`), with a
-     remote `places/index.json`. Until prod exists, `PLACES_BASE_URL` points to local geodata in dev.
-- **Catalog merge & OTA updates:** `apps/web` merges its bundled `places/index.json` with the remote
-  `places/index.json`. When `remote.version > bundled.version` (and `remote.schema` is supported),
-  the remote version overrides the bundled one and is cached locally.
-- **Licence gate:** Geodata filters out non-recommended / non-commercial sources by default (with a
-  toggle to reveal them for reference or future licensing). Places with `release.shippable === false`
-  may be flown locally in dev but are blocked from bundling or publishing.
-- **Size & cache budget:** Target `<= 15 MB` per built airport; client cache budget is **300 MB**
-  with LRU eviction (bundled and pinned airports exempt).
-- **Sharp area trial** (2026-12-19). The authoring list lives in place settings. Schema 5
-  keeps the existing geometry arrays and `files[]` inventory. Each bundled area includes
-  `tiles/imagery/z/x/y.jpg` through its level and `tiles/terrain/z/x/y.bin` through z15,
-  starting at z9. Overlap shares files. Streamed areas add geometry only. The game looks up
-  package files before shared world tiles. The trial omits photo rings in tile builds.
-- **Two-tier ground & vegetation (POI core + world tiles):** `place.json` keeps compact close-in
-  imagery rings (`pilot` 300 m, `near` 1,000 m; `far` 2,500 m until world imagery tiles replace it)
-  for 15–30 cm/px offline runway/RC detail in one draw call, plus close-in `trees.bin` /
-  `buildings.json`. Everything beyond streams on the shared Web Mercator `z/x/y` tile grid
-  (`tiles/terrain/`, `tiles/imagery/`, and future per-tile vegetation) so nearby POIs share tiles
-  and flights are never bounded by a green void.
-- **Runways & race maps:** Runways are rendered procedurally in `apps/web` from `airport.runways[]`
-  over the flattened terrain (not baked into aerial imagery). Future race courses (gates,
-  checkpoints) are stored as separate overlays referencing `placeId`.
+How places reach players (stores, downloads, the 300 MB cache, offline maps):
+[CONTENT_RELEASES.md](../../../../docs/CONTENT_RELEASES.md), "Maps for players" and "Downloads and
+offline maps". What concerns the manifest:
+
+- **Draft:** built into `apps/tools/geodata/data/places/<slug>/` and served to `apps/web` in dev
+  through the Vite proxy (`/places-dev/*`), to fly at once without copying files.
+- **Bundled:** each build keeps only the places whose `bundleIn` names it
+  (`pnpm places:bundle --target <t> --dist <build>`, run by `pnpm android` and the desktop builds).
+- **Online:** the game takes a store's place only when its `version` is higher than its own copy's
+  and its `schema` is supported.
+- **Licence gate:** geodata hides non-recommended and non-commercial sources by default (a toggle
+  shows them). A place with `release.shippable === false` may be flown in dev but not bundled or
+  published.
+- **Size:** at most 15 MB per built airport.
+- **Sharp area trial** ([SHARP_AREAS.md](SHARP_AREAS.md)). The authoring list lives in place settings; the
+  manifest keeps the geometry arrays and `files[]`. Each bundled area includes
+  `tiles/imagery/z/x/y.jpg` through its level and `tiles/terrain/z/x/y.bin` through z15, from z9;
+  overlap shares files. Streamed areas add geometry only. The game looks up package files before
+  shared world tiles. Tile builds have no photo rings.
+- **Two tiers:** `place.json` keeps compact close-in imagery rings (`pilot` 300 m, `near` 1,000 m;
+  `far` 2,500 m until world imagery tiles replace it) for 15–30 cm/px offline runway and RC detail in
+  one draw call, plus close-in `trees.bin` and `buildings.json`. Everything beyond streams on the
+  shared Web Mercator `z/x/y` grid (`tiles/terrain/`, `tiles/imagery/`, `tiles/trees/`), so nearby
+  places share tiles and no flight ends at a green void.
+- **Runways** are drawn by `apps/web` from `airport.runways[]` over the flattened terrain, not baked
+  into the photos. Races are stored apart from places (docs/RACING.md).

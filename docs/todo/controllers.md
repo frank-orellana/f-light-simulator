@@ -6,8 +6,7 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       read after that copy pulls): delete `apps/server/src/d1/moveLayouts.ts`, its test and its call in
       `controllerStore.ts`. A copy from before: `~/.f-light/backups/` on Frank's PC.
 - [ ] Controllers (setup, guided calibration for every type, dead zone, switches, built-in
-      setups, rigs and suggestions): the known-controller database and maker-name labels are
-      built (DONE.md); see docs/CONTROLLERS.md, Gaps for remaining work.
+      setups, rigs and suggestions; docs/CONTROLLERS.md):
       - [ ] Virtual controllers for tests (Frank, 2026-12-23): devices the system itself sees, so
         the browser's own ids, axis order and mapping are tested. `pnpm playthrough` replaces
         `navigator.getGamepads` and skips them.
@@ -32,14 +31,10 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
             - [ ] Emax E8 over USB.
             - [ ] Emax E8 through Betaflight on a Tinyhawk.
             - [ ] Quest 3 remotes in WebXR.
-      - [ ] A setup lost once in Firefox (2026-12-15, cause not proven; storage was not cleared and
-            no error was reported). Suspect: the whole profile is one localStorage value, so a
-            tab left open on older code can save its own over it. Since PR 60 (2026-12-19) a
-            save merges what another tab stored first (`mergeForSave`, core `profileMerge.ts`).
-            Close this if it does not happen again.
-      - [P] Vibration (Frank, 2026-12-22): `input/haptics.ts`, on any controller whose browser offers
-            it (`pulse` or `playEffect`); gates, laps, countdowns, crashes, lesson steps, boards moved
-            in VR; a switch in Settings. Tried with recorded calls only. Feel it and tune the strengths on:
+      - [ ] A setup lost once in Firefox (2026-12-15, cause not proven). Suspect: a tab on older code
+            saved its whole profile over it; since PR 60 a save merges what another tab stored first
+            (`mergeForSave`, core `profileMerge.ts`). Close this if it does not happen again.
+      - [P] Vibration (`input/haptics.ts`; works on Frank's Xbox One pad). Feel it and tune the strengths on:
             - [ ] Quest 3 remotes.
             - [ ] Switch Pro and Joy-Cons over Bluetooth, in Chrome.
       - [ ] Upload an image for each controller.
@@ -72,21 +67,10 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       - [P] Quest 3 remotes:
             - [ ] Record what they send.
             - [ ] Check it against the xr-standard mapping.
-      - [ ] Remaining gaps from CONTROLLERS.md, Gaps (check each against the code first):
-            - [ ] Lever stops on a button.
-            - [ ] Built-in profiles (`PRODUCTS` only names models).
-            - [ ] Type templates for flight sticks, yokes and wheels (gamepads have one).
-            - [ ] Community defaults.
-            - [ ] Look up a guessed setup by browser and OS (`ControllerProfile.madeOn` is
-              already recorded).
-            - [ ] Rigs: a setup for controllers used together.
-            - [ ] Suggestions from what the controller has, not only per type.
-            - [ ] The setup's banner for a guessed setup and the pedals prompt.
-- [ ] More controllers from free databases. Done 2026-12-16: names for vague pads from
-      SDL_GameControllerDB (CONTROLLER_DB.md, "Names from SDL", with why its button maps and
-      three npm projects were left out). The other four, checked in the cloud on 2026-12-23
-      (licence from each file's own header; nothing imported yet, because using any of them
-      changes what the controller screens show, which needs the controllers lane):
+      - [ ] The gaps still open in the code: CONTROLLERS.md, Gaps (2, 5 to 10).
+- [ ] More controllers from free databases (names from SDL_GameControllerDB are in: CONTROLLER_DB.md,
+      "Names from SDL"). Four more, checked 2026-12-23, licence from each file's header; none
+      imported, because each changes what the controller screens show (the controllers lane's):
       - [ ] SDL's `src/joystick/controller_list.h` (zlib, Valve's notice in the file; the same
         terms as the names already taken): 629 vendor:product ids with a controller type, mostly
         Xbox 360 (194), Xbox One (195), PS3 (81), PS4 (62), PS5 (15) and Switch kinds. The most

@@ -2,11 +2,10 @@
 
 > **For agents.** The component flight model in core. Read "Overview" and "The interface", then only
 > the part you touch ("Components", "The mixer", "Drones and helicopters"). Tests: "Testing"
-> (cases in `packages/core/test/cases/`). Status: "Steps"; open work: todo/flight.md.
+> (cases in `packages/core/test/cases/`). What each step built: "Steps"; open work: todo/flight.md.
 
-Status: steps 1 to 4 done (see "Steps"). It replaced the placeholder `SimpleTrainer` for RC
-airplanes first, then drones and helicopters. JSBSim may join later for full-size aircraft
-behind the same interface (see "Other models" below).
+Airplanes, quads and helicopters all fly on it. JSBSim may join later for full-size aircraft
+behind the same interface (see "Other models").
 
 ## Goals
 - **Feels like the real RC plane.** That covers stalls and spins (one wing first), knife edge,
@@ -44,24 +43,25 @@ contacts (wheels, wingtips, nose) ───────────────�
 ```
 
 ## The interface
-`FlightModel` stays the only thing the rest of the game knows, extended with the world, so
-every model (ours, JSBSim) flies over the same ground and in the same wind:
+`FlightModel` (core `flightModel.ts`) is the only thing the rest of the game knows. Every model
+(ours, JSBSim) flies over the same `World` (core `world.ts`):
 
 ```ts
 interface World {
-  heightAt(x: number, z: number): number;     // highest top: terrain or a structure's roof
-  touchAt(p: Vec3, out: Touch): Touch;        // depth inside something solid, way out, surface
-  air(position: Vec3, time: number): { density: number; wind: Vec3 }; // gusts, later thermals
+  heightAt(x: number, z: number, below?: number): number; // highest top: terrain or a roof (below: under a bridge)
+  touchAt(p: Vec3, out: Touch, from?: Vec3): Touch;       // depth inside something solid, way out, surface
+  air(position: Vec3, time: number): Air;                 // density and wind
 }
 interface FlightModel {
-  readonly state: AircraftState;              // gains motor rpm, battery, surface deflections
-  reset(at: Vec3, heading: number): void;     // start comes from the map, not a global
-  step(controls: Controls, dt: number, world: World): void;
+  readonly state: AircraftState;                          // also motor rpm, battery, surface deflections
+  assist?: AssistLevel;                                   // set by the session
+  reset(at: Vec3, heading?: number, spawn?: SpawnOptions): void; // spawn: airborne at agl and speed
+  step(controls: Controls, dt: number, world: World, time?: number): void; // time: for gusts
 }
 ```
 
-The session (core `session.ts`) owns the `World`. Today it would be `TEST_FIELD` and still
-air.
+The session (core `session.ts`) owns the `World`: `fieldWorld(map)` for the ground and
+structures, `windyWorld` (`wind.ts`) for the wind setting.
 
 ## Components
 All positions and directions are in body axes (x right, y up, z forward, metres), measured
@@ -108,10 +108,11 @@ fuselage side can come later.
   fin it yaws the nose left. Only 30% of it reaches the surfaces (`SWIRL_EFFECT`): the
   fuselage blocks it where it is strongest. Kits balance what's left with the motor mount's
   **right thrust** and **down thrust** angles, which the spec has too.
-- **Battery sag:** voltage drops with load and charge, so power fades during a flight.
-  Optional per aircraft.
+- **Battery sag:** voltage drops with load and charge, so power fades during a flight. A pack
+  runs down only when its capacity is kept (a setting, off by default: `aircraft.ts`).
 
-Glow and gas engines come later: same propeller, different power curve.
+Full-size light aircraft have a piston engine on a fixed-pitch prop (`PistonPower`, with fuel).
+RC glow and gas engines come later: same propeller, different power curve.
 
 ### Contacts
 Hard points: wheels, tail skid or tail wheel, wingtips and mid-wing (so a tree trunk between
@@ -142,8 +143,7 @@ structures, boxes such as a runway's pavement, a hangar or a building.
 - **Other points:** sliding friction.
 - **Crash:** a contact's impact speed or force over its limit (wheels tolerate more than a
   wingtip; each quad sets its own, so a whoop survives what breaks a 5"), or the prop
-  touching the ground under power. It replaces today's rules for sink
-  rate and attitude. It also makes the hills and the TODO "terrain collision" work.
+  touching the ground under power.
 
 ## The mixer
 Aircraft data says how controls reach the parts:
@@ -151,13 +151,13 @@ Aircraft data says how controls reach the parts:
 - elevons, V-tail and flaperons;
 - aileron differential, flaps from aux, throttle curve.
 
-Done (core `mixer.ts`, `AirplaneSpec.mixer`): the normal setup, aileron differential,
+Built (core `mixer.ts`, `AirplaneSpec.mixer`): the normal setup, aileron differential,
 flaperons from the flaps lever, throttle curve, and V-tail (with `stabiliser.dihedral` and no
 fin). Elevons wait for a flying wing, which needs sweep in the geometry. Flaps as their own
 surfaces come with an aircraft that has them.
 
-Rates, expo and dead zone belong to the **input** layer instead, as on a real radio
-(TODO). They apply to every model. The mixer is the airframe; the input layer is the
+Rates, expo and dead zone belong to the **input** layer instead, as on a real radio (a
+quad's Betaflight rates: `rates.ts`). They apply to every model. The mixer is the airframe; the input layer is the
 transmitter.
 
 ## Describing an aircraft
@@ -227,9 +227,8 @@ or `'jsbsim'`); JSBSim's WebAssembly downloads only when someone picks such an a
 ## Performance
 - A plane has about 15 panels, 1 motor and 6 contacts: a few hundred floating-point
   operations each, 240 times a second. Cheap.
-- The real risk is garbage collection on phones. Today's math helpers return new arrays.
-  The new step uses scratch vectors allocated once per model (`addTo(out, a, b)` style
-  helpers), so it allocates nothing per step.
+- The real risk is garbage collection on phones. The step uses scratch vectors allocated once
+  per model (`addTo(out, a, b)` style helpers) and allocates nothing (`pnpm alloc`).
 
 ## Testing
 - **Components:** symmetry (mirrored panels give mirrored forces); a flat plate at 90° gives
@@ -249,41 +248,28 @@ or `'jsbsim'`); JSBSim's WebAssembly downloads only when someone picks such an a
   (Betaflight blackbox, ArduPilot).
 
 ## Steps
-Each step ends with something flyable and tested.
+All built, each flyable and tested:
 
-1. ~~**Rigid body, World and contacts.**~~ Done: core `world.ts`, `rigidBody.ts`,
-   `contacts.ts`. `SimpleTrainer` keeps its aerodynamics; its rate response is now a moment
-   on a body with inertia. Tricycle gear, plus wingtips, nose, tail and top as hard points.
-   The extra state (rpm, battery) comes with step 3.
-2. ~~**Surfaces and body.**~~ Done: core `aero.ts` (coefficients), `airplane.ts`
-   (`ComponentAirplane`, panels built from `AirplaneSpec`), the Cadet 140 in
-   `aircraft.ts` (measured from its model file since 2026-12-22, `cadetSpec`). Behaviour cases in `test/cases/airplanes.json`. Allocation-free maths in
-   the new code, the rigid body and the contacts. Placeholders until later steps: thrust
-   (`thrust.max`, `pitchSpeed`) until step 3, a fixed control mapping until the mixer in
-   step 4. Knife edge and hover cases wait for the propeller (step 3). The Kestrel still uses
-   `SimpleTrainer` until step 4.
-3. ~~**Motor and propeller.**~~ Done: core `propulsion.ts` (`ElectricPower`: battery, ESC,
-   motor, prop, wash and swirl), used by `ComponentAirplane`; `AircraftState.power` carries
-   rpm, volts, amps, charge and thrust. Electric power changes the throttle: the Cadet
-   cruises at about 55%, as real electric trainers do. Its battery has no capacity yet, so it
-   never runs down (sag only). Not modelled: P-factor; glow and gas engines. Knife edge and
-   hover cases wait for a 3D plane, the Cadet can do neither.
-4. ~~**Mixer and second aircraft.**~~ Done: core `mixer.ts`; the Kestrel 160 as `KESTREL` in
-   `aircraft.ts` (low wing, semi-symmetric airfoil, 4S with a 12x6 prop, 30% aileron
-   differential); `SimpleTrainer` removed. The Kestrel cruises at about 60% throttle, stalls
-   near 8.3 m/s and rolls at about 130°/s against the Cadet's 180°/s. It needs 3.4° of down
-   thrust, or a hands-off full-power takeoff climbs into a stall. Also fixed: the battery's
-   sag swung between full and no current when the pack's resistance matched the motor's
-   (now solved together).
-5. ~~**Wind:**~~ Done: steady wind, gusts and slope lift in `wind.ts` (`windyWorld`), and its
-   setting (Profile.wind: off, light, gusty; free flight only), which `FlightSession.wind` flies.
-6. **Quad and helicopter** on the same base (done, reviewed 2026-12-15). No shared
-   integration work remains. Both pass zero for time to `world.air`, so step 5 must
-   supply simulation time for gusts. Racer blackbox tuning is separate aircraft work.
+1. **Rigid body, World and contacts:** `world.ts`, `rigidBody.ts`, `contacts.ts`.
+2. **Surfaces and body:** `aero.ts`, `airplane.ts` (`ComponentAirplane`, panels from
+   `AirplaneSpec`); the Cadet 140 in `aircraft.ts` (`cadetSpec`, measured from its model file);
+   cases in `test/cases/airplanes.json`. Knife edge and hover cases wait for a 3D plane: the
+   Cadet can do neither.
+3. **Motor and propeller:** `propulsion.ts` (`ElectricPower`: battery, ESC, motor, prop, wash and
+   swirl); `AircraftState.power` carries rpm, volts, amps, charge and thrust. The Cadet cruises
+   at about 55% throttle, as real electric trainers do. Not modelled: P-factor.
+4. **Mixer and second aircraft:** `mixer.ts`; the Kestrel 160 (`KESTREL`: low wing,
+   semi-symmetric airfoil, 4S with a 12x6 prop, 30% aileron differential). It cruises at about
+   60% throttle, stalls near 8.3 m/s and rolls at about 130°/s against the Cadet's 180°/s. It
+   needs 3.4° of down thrust, or a hands-off full-power takeoff climbs into a stall.
+5. **Wind:** steady wind, gusts and slope lift in `wind.ts` (`windyWorld`), and its setting
+   (Profile.wind: off, light, gusty; free flight only), which `FlightSession.wind` flies.
+6. **Quad and helicopter** on the same base ("Drones and helicopters"). Racer blackbox tuning
+   is separate aircraft work (todo/aircraft.md).
 
 ## Open questions
-- Semi-implicit Euler at 240 Hz should be stable for stiff contacts at these masses; if not,
-  sub-step the contacts. Measure in step 1.
+- Semi-implicit Euler at 240 Hz holds the stiff contacts at these masses without sub-steps;
+  sub-step the contacts if a new aircraft is not stable.
 - Panels per wing half: 4 for now. Compare spin behaviour against cost.
 - The Cadet needs 7° of dihedral to hold a bank hands-off, against about 4° on real
   trainers: the model has no high-wing effect (sideslip rolling the plane through the

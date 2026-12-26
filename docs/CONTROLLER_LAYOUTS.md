@@ -1,19 +1,18 @@
 # Controller layouts and browser mappings
 
-> **For agents.** Why the controller database keeps layouts and browser mappings apart (Frank,
-> 2026-12-24), and the rules. In use since that day, in the data, the game and the app. Core module:
-> `packages/core/src/controllers/layouts.ts` (tested in `test/controllerLayouts.test.ts`); types in
-> `db.ts`; editing in `edit.ts`. The rest of the database: CONTROLLER_DB.md.
+> **For agents.** Why the controller database keeps layouts and browser mappings apart (Frank's
+> ask), and the rules. Core module: `packages/core/src/controllers/layouts.ts` (tested in
+> `test/controllerLayouts.test.ts`); types in `db.ts`; editing in `edit.ts`. Matching at runtime
+> and the rest of the database: CONTROLLER_DB.md.
 
 ## What Frank asked for
 
-The controller app mixes two things. A controller's **layout** (its inputs, what kind each is and
-what it does in the game) is the same whichever browser opens it. Its **mappings** (which raw
-channel each input arrives on) differ per browser, and usually one mapping for any browser is
-enough, with a browser's own mapping only where that browser reads it differently. The **actions**
-belong to the controller, not to a mapping: changing them, or the layout itself, applies to every
-mapping, and the app has to say so. Until then the input dialog edited the channel, the control and
-its actions at once, and a "Connections and layouts" view showed the same thing a second way.
+A controller's **layout** (its inputs, what kind each is and what it does in the game) is the
+same whichever browser opens it. Its **mappings** (which raw channel each input arrives on)
+differ per browser, and usually one mapping for any browser is enough, with a browser's own
+mapping only where that browser reads it differently. The **actions** belong to the controller,
+not to a mapping: changing them, or the layout itself, applies to every mapping, and the app has
+to say so.
 
 His table, one per layout:
 
@@ -23,15 +22,12 @@ His table, one per layout:
 
 ## The words
 
-| Word | Was | What it is |
-| --- | --- | --- |
-| Controller | model | the product: RadioMaster Pocket |
-| Input | input | one physical control by the maker's name (SA), its kind, positions, place on the drawing and **actions**. Shared by every layout and mapping of the controller |
-| Layout | connection | one way the controller reaches the game ("RadioMaster Pocket, USB"), with the names the device goes by in any browser. Another layout only for another way in (Bluetooth, Betaflight on a Tinyhawk) or a use that reads differently |
-| Mapping | layout | where each input arrives in some browsers, systems or platforms. The one for **any browser** is the default; the others list only their differences |
-
-In code: `ControllerLayout` replaced `Connection`, `BrowserMapping` replaced `KnownLayout`,
-`KnownInput` stayed as it was (its `actions` were already the controller's own).
+| Word | What it is |
+| --- | --- |
+| Controller | the product: RadioMaster Pocket (`ControllerModel`) |
+| Input | one physical control by the maker's name (SA), its kind, positions, place on the drawing and **actions** (`KnownInput`). Shared by every layout and mapping of the controller |
+| Layout | one way the controller reaches the game ("RadioMaster Pocket, USB"), with the names the device goes by in any browser (`ControllerLayout`). Another layout only for another way in (Bluetooth, Betaflight on a Tinyhawk) or a use that reads differently |
+| Mapping | where each input arrives in some browsers, systems or platforms (`BrowserMapping`). The one for **any browser** is the default; the others list only their differences |
 
 ## Records
 
@@ -43,8 +39,7 @@ interface LayoutDb { models; inputs; layouts; mappings; issues }
 ```
 
 - **Names live on the layout.** A controller key or Gamepad id says which device it is, not which
-  browser: `match.key` and `match.ids` of every old layout of a connection become the layout's
-  `names`. Which mapping fits is then only the browser, system, platform and counts in `when`.
+  browser. Which mapping fits is then only the browser, system, platform and counts in `when`.
 - **Any browser** is a mapping with no browser, OS or version (`isAnyBrowser`). It may still name a
   platform (the Quest remotes' is for WebXR) or counts. A layout has at most one per platform
   (`layoutProblems`); the one for every platform is the default (`anyBrowserMapping`).
@@ -61,15 +56,18 @@ interface LayoutDb { models; inputs; layouts; mappings; issues }
 - **Cells** (`cellOf`): `own` (this mapping says so), `any` (from the default, shown as "default"),
   `absent`, `none`. `sameAsAnyBrowser` finds own cells that only repeat the default, so the app can show them
   as the default and offer to drop them. Dropping one also drops its test in that browser: say so.
+- **1209:4f54 is every EdgeTX radio's key,** not the Pocket's alone, and its mapping is for any
+  browser. A radio with other counts starts its calibration from the Pocket's as a guess.
 
 ## Moving the data
 
-seed.json and shipped.json were rewritten once. The server converts its stored records by itself, on
-the first read (`apps/server/src/d1/moveLayouts.ts`, to be deleted once the owner's has been).
-Controllers, inputs with their actions, and
-issues are unchanged; each connection becomes a layout with every name its layouts matched. The
-mappings are not copied as they are (Frank, 2026-12-24: most of that data is broken; what he tried
-in Chrome with the Xbox, the RadioMaster and the HOTAS is what to keep):
+A one-time conversion from the old shape (a connection with one layout per browser). seed.json
+and shipped.json were rewritten once. The server converts its stored records by itself, on the
+first read (`apps/server/src/d1/moveLayouts.ts`, to be deleted once the owner's has been:
+todo/controllers.md). Controllers, inputs with their actions, and issues are unchanged; each
+connection becomes a layout with every name its layouts matched. The mappings are not copied as
+they are (Frank: most of that data is broken; what he tried in Chrome with the Xbox, the
+RadioMaster and the HOTAS is what to keep):
 
 - The mapping tried on the real controller in Chrome becomes the layout's any-browser one, with its
   counts and no browser, system or platform.
@@ -78,69 +76,41 @@ in Chrome with the Xbox, the RadioMaster and the HOTAS is what to keep):
 - With other counts a mapping stays whole: Android numbers the channels its own way.
 - Where nothing was tried (the seed), mappings stay for the browsers they name.
 
-So the Pocket over USB, the HOTAS and the Xbox pad each have one mapping, and the Pocket over
-Bluetooth, a layout of its own, has the default and two for Android. Every name,
-count and system in shipped.json was tried before and after: what was known still is, and what fitted exactly flies the same,
-but for two: the desktop app's pitch over Bluetooth, which was the other way round from Chrome's
-and now follows it, and a guess for ExpressLRS radios with 8 axes, never tried.
-
-To know when trying controllers:
-
-- 1209:4f54 is every EdgeTX radio's key, not the Pocket's alone, and its mapping is now for any
-  browser. A radio with other counts, unknown before outside Windows, starts its calibration from
-  the Pocket's as a guess, as it does on Windows today.
-- The Pocket's pitch over Bluetooth in Chrome on Android is still the other way round from Chrome's
-  on Windows, as the desktop app's was. The radio is the same, so one is likely wrong: try it again.
-
 `layout` is a kind of record before and after, so the server converts only while there are `connection`
 records, and all in one batch: a second run, or half of one, would turn new layouts into mappings.
 Portable files from before are refused: there is one version of each format (AGENTS.md).
 
-Two rules follow from the new shape. The looked-up data adds no mapping for browsers a layout has one
-for already (`seedImport`). When two entries are merged, a layout joins the one of its kind, unless both
-map the same browsers and disagree: then it stays apart (`mergeModels`).
-
-## At runtime
-
-`matchLayouts` reads layouts and mappings: a pad's key or id must be one of the layout's names,
-then each of its mappings scores as today (browser or engine, version, OS, platform, counts), and
-the best one is used with `resolvedChannels`. `controlsFromMapping` takes those channels and the
-controller's inputs, as now. Only shipped mappings count in the game.
-
 ## The app
 
-One page per controller, with one table per layout.
+One page per controller, with one table per layout (`LayoutTable.vue`; the rest of the manager:
+CONTROLLER_DB.md, "The manager").
 
 - **Header:** photo, name, status, Record, More. Under it the layout picker when the controller has
   more than one (USB, Bluetooth), "+ New layout", and the names the layout goes by (add one from a
-  controller connected or seen, take one away). "Mapping for" goes.
+  controller connected or seen, take one away).
 - **The table:** Input, Kind, Actions, then one column per mapping, any browser first, and
   "+ Add mapping". A column header says what it is for ("Chromium, Windows, Electron"), its
-  status, Live when this browser reads it, and a menu: edit what it is for, Record into it, Copy
-  from another mapping, Make it the one for any browser, Drop what repeats the default, remove.
-  The column for this browser is highlighted. A cell shows the channel ("axis 5", "button 3",
-  "hat up", inverted marked), "default" in grey when it comes from any browser, "not in this
-  browser" (`absent`), or "not mapped".
+  status, its counts, how many inputs it maps, Live when this browser reads it, and a menu: edit
+  what it is for, Record into it, Copy from another mapping, Make it the one for any browser, Drop
+  what repeats the default, remove. The column for this browser is highlighted. A cell shows the
+  channel ("axis 5", "button 3", "hat up", inverted marked), "default" in grey when it comes from
+  any browser, "not in this browser" (`absent`), or "not mapped".
 - **Editing the layout** (an input's name, kind, positions, place, actions; adding, ordering or
   removing inputs; the drawing): from the first three columns. The dialog has no channel part, and
   says "Changes apply to every mapping of this controller (N mappings in M layouts)."
 - **Mapping an input:** a click on a cell. The dialog has only the channel (listen and move it, or
-  pick it; inverted; a hat's way; Confirm), with the input's kind and actions shown read-only so
-  you know what you are mapping. In a browser column it also offers "Use the default"
-  and "Not in this browser".
+  pick it; inverted; a hat's way; Confirm), with the input's kind and actions shown read-only. In a
+  browser column it also offers "Use the default" and "Not in this browser".
 - **Live channels and the drawing** stay beside the table and light the column for this browser.
 - **Record** asks which mapping it is for: any browser, or this browser and system alone. Any browser
   comes first while it is empty or was tested in this browser; else this browser's own, so what was
   tested in another stays. The mapping is made only on saving.
-- **Gone:** the "Connections and layouts" view (each part has a place above), "New layout for this
-  browser" (now "+ Add mapping", filled in for this browser), "Copy all mappings" and "Join with…"
-  (the column menu's Copy from, and Drop what repeats the default).
 - **Ship** stays per controller: every layout and mapping of it goes into the game's file.
 
 ## Decided here, for Frank to overrule
 
-- USB and Bluetooth are layouts of their own (Frank, 2026-12-24: fine where it makes sense), each
-  with its default and browser mappings. Inputs and actions stay the controller's, not the layout's:
-  both have the same switches, only the channels differ. A controller whose inputs really differ by connection is another
-  controller entry.
+- USB and Bluetooth are layouts of their own (Frank: "fine where it makes sense"), each with its
+  default and browser mappings. Inputs and actions stay the controller's, not the layout's: both
+  have the same switches, only the channels differ. A controller whose inputs really differ by
+  connection is another controller entry.
 - The Quest remotes' mapping (no browser, WebXR) counts as their any-browser mapping.

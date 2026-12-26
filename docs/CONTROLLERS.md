@@ -10,10 +10,6 @@ RC radio, a gamepad, a flight stick, a yoke, a wheel) and flies within seconds, 
 switch and button doing what they expect. When we cannot guess, setting it up by hand must
 still be quick, clear and hard to get wrong.
 
-This document covers how controllers reach the game, what kinds of input they have, how inputs
-map to the game's functions, how we guess a setup, and how the player confirms or changes it.
-It also lists what is built, what is missing, and what the design must cover.
-
 Code: `packages/core/src/input.ts` (mapping and reading), `controllerInfo.ts` (recognising a
 controller), `profile.ts` (saved setups); `apps/web/src/input/` (sources), `ui/ControllerDialog.vue`,
 `ui/AuxControls.vue`, `ui/useCalibration.ts`. Design: `docs/design/source/Controller.dc.html`.
@@ -40,8 +36,7 @@ controller), `profile.ts` (saved setups); `apps/web/src/input/` (sources), `ui/C
   naming the transport, the browser cannot distinguish them. A legacy model-only setup
   moves to the selected connection when first used. XR remotes have separate profile/hand keys.
 - **Raw channel:** one number from the controller. Index `0..axes-1` are the axes, then the
-  buttons (`readRaw`). A channel is just a number: what it is (stick, switch, button) is
-  learned from how it moves.
+  buttons (`readRaw`). What it is (stick, switch, button) is learned from how it moves.
 - **Function:** something the game does: roll, pitch, yaw, throttle, or a named aux function
   (flaps, flight mode, reset…). Aircraft and the game read functions by name, never channels.
 - **Binding:** how one function reads one or two raw channels (`Binding` in `input.ts`).
@@ -56,8 +51,8 @@ picture: that is always the two virtual sticks (see Live view).
 | Type | Usual inputs | Notes |
 |---|---|---|
 | RC radio | 2 sticks (4 axes, full range, throttle without spring), 2- and 3-position switches, knobs, sliders, sometimes momentary switches | Switches and knobs are usually axes; some radios send switches as buttons. Stick mode (1–4) says which stick does what. USB (EdgeTX/OpenTX), Bluetooth (ExpressLRS backpack, ESP32), or relayed through a drone's flight controller (Betaflight, INAV…). |
-| Gamepad | 2 self-centring sticks, 2 analog triggers, d-pad, face and shoulder buttons | With `mapping === 'standard'` the browser fixes the layout (W3C standard gamepad: d-pad is buttons 12–15, triggers are buttons 6–7 with values 0..1). Sticks need a dead zone. Throttle on a self-centring stick needs care (see below). |
-| Flight stick | X/Y stick, twist (yaw), throttle slider or lever, hat(s), base buttons | Hats usually come as one axis (see Hat switches). HOTAS sets can be one or two controllers. |
+| Gamepad | 2 self-centring sticks, 2 analog triggers, d-pad, face and shoulder buttons | With `mapping === 'standard'` the browser fixes the layout (W3C standard gamepad: d-pad is buttons 12–15, triggers are buttons 6–7 with values 0..1). Sticks need a dead zone. Throttle on a self-centring stick needs care (see Conditioning). |
+| Flight stick | X/Y stick, twist (yaw), throttle slider or lever, hat(s), base buttons | Hats usually come as one axis (see Raw input kinds). HOTAS sets can be one or two controllers. |
 | Yoke | Yoke turn (roll) and push/pull (pitch), throttle quadrant levers, switches, hat | Pedals and quadrants are often separate controllers. |
 | Wheel | Wheel (roll or yaw), 2 or 3 pedals (each one way), paddle shifters, d-pad, buttons | Pedals are separate axes resting at one end. Not a natural fit for flying: offer it, guess sensibly, say what works best. |
 | Keyboard, touch, phone (later), mouse (later) | Keys (on/off), touch sticks | Built in sources, not set up per model. Keys ramp (`DigitalSticks`). |
@@ -68,15 +63,15 @@ arbitration (`InputArbiter` in `input.ts`): whichever source moved a stick, leve
 `collective`, `flaps`) or switch most recently owns that function (past `AXIS_MOVE_THRESHOLD`
 so potentiometer jitter is ignored). Before movement, centred axes prefer the source nearest
 zero, levers take the highest, and selecting or calibrating a controller immediately claims
-its bound functions. So a yoke plus pedals plus a throttle quadrant each drive their own bound
-functions simultaneously, while an untouched second controller parked above zero throttle or
-with stick drift never acts as a floor or pulls off-centre.
+its bound functions. So a yoke, pedals and a throttle quadrant each drive their own functions,
+and an untouched second controller parked above zero throttle or with stick drift never acts
+as a floor or pulls off-centre.
 
-A stick control may be left unbound (`Mapping`), so pedals alone or a quadrant alone can be set
-up for just their functions (only bound axes participate in arbitration); the guided
-calibration offers "I have no … control" per stick. The top-right controller icon
-(`ui/ControllerStatus.vue`) shows a compact count badge (highlighted when two or more
-controllers are connected) so players always notice when multiple controllers are active.
+A stick control may be left unbound (`Mapping`; it reads as neutral, so keys or touch cover it), so pedals alone or a quadrant alone can be set
+up for just their functions (only bound axes take part in arbitration); the guided calibration
+offers "I have no … control" per stick, saved as `ControllerProfile.none`. The top-right
+controller icon (`ui/ControllerStatus.vue`) shows a count badge, highlighted when two or more
+controllers are connected.
 
 ## Raw input kinds
 The game learns the kind of an input from its rest value and how it moves, never from a
@@ -93,9 +88,8 @@ hard-coded layout.
 | D-pad on a standard gamepad | four buttons 12–15 | 0 | like any buttons: a split pair per axis |
 
 Digital inputs (keys, hats, button pairs) jump from 0 to full. For roll, pitch and yaw they
-must start at part of the throw and ramp (`DIGITAL_START`, `DIGITAL_FULL`, `DIGITAL_RAMP`), or
-a tap flicks the aircraft over. Built: keys, hats and split pairs of buttons (standard
-d-pad, wheel paddles).
+start at part of the throw and ramp (`DIGITAL_START`, `DIGITAL_FULL`, `DIGITAL_RAMP`,
+`rampsLikeKeys`), or a tap flicks the aircraft over.
 
 ### Conditioning
 Between the raw value and the function:
@@ -104,31 +98,36 @@ Between the raw value and the function:
 - **Direction:** `sign`, set by the direction first moved when asked for it (`followBinding`:
   moving back and forth after does not change it); Invert flips it (a split pair swaps its two
   inputs).
-- **Power on a stick that springs back:** the player picks what its middle means (`powerMiddle`): half power;
-  none (`Binding.fromRest`), and all the way full; or as it was left (`Binding.stays`), for full-size airplanes
-  only: up adds, down takes away (`KeptPower` in `power.ts`, slower for a small push). RC airplanes, drones and
-  helicopters, whose power changes all the time, then fly with half. The middle is where the stick rests, however far off
-  (`Binding.springs`, set by `asFlown`; a worn Xbox One pad rests at 0.64), and Centre the sticks sets it again. It is asked, and counts, only on a gamepad's
-  stick (`powerSpringsBack`): a trigger, a lever or a radio's stick is the power as it stands. With the last two, down at no power brakes an airplane's wheels. Never flaps: cutting the power on
-  approach would lower them unasked.
-  The VR remotes' sticks have the same choices, or the trigger, their default (Settings, General: `Profile.vrPower`).
-- **Power on two buttons, or a hat's up and down** (`isTwoWay`): held, it moves; let go, it stays, at the speed
-  and with the spring for drones set for the power keys (`KeptPower.step`). A button pressed for power therefore asks
-  for a second one; an input seen part way (a trigger) does not.
+- **Power on a stick that springs back:** the player picks what its middle means (`powerMiddle`):
+  half power; none (`Binding.fromRest`), and all the way full; or as it was left (`Binding.stays`),
+  for full-size airplanes only: up adds, down takes away (`KeptPower` in `power.ts`, slower for a
+  small push). RC airplanes, drones and helicopters, whose power changes all the time, then fly
+  with half. The middle is where the stick rests, however far off (`Binding.springs`, set by
+  `asFlown`; a worn Xbox One pad rests at 0.64), and Centre the sticks sets it again. It is asked,
+  and counts, only on a gamepad's stick (`powerSpringsBack`): a trigger, a lever or a radio's stick
+  is the power as it stands. With the last two, down at no power brakes an airplane's wheels.
+  Never flaps: cutting the power on approach would lower them unasked.
+  The VR remotes' sticks have the same choices, or the trigger, their default (Settings, General:
+  `Profile.vrPower`).
+- **Power on two buttons, or a hat's up and down** (`isTwoWay`): held, it moves; let go, it stays,
+  at the speed and with the spring for drones set for the power keys (`KeptPower.step`). A button
+  pressed for power therefore asks for a second one; an input seen part way (a trigger) does not.
 - **Dead zone:** `Binding.dead`, per centred function, read by `readCentred`. Radios need none;
   gamepad sticks and worn potentiometers need some: a slider per stick in the setup, and
-  gamepads start at 8 % (`DEAD_ZONE_GUESS` in `profile.ts`).
+  gamepads start at 8 % after a guided calibration (`DEAD_ZONE_GUESS` in `profile.ts`). Other
+  types start at none.
 - **Rates and expo:** per aircraft (`setup.ts`), not per controller.
 
 ## Functions
-The four sticks plus `AUX_CONTROLS` in `input.ts`. Each aux function has a kind:
+The four sticks plus `AUX_CONTROLS` in `input.ts` (the full list). Each aux function has a kind:
 
-| Kind | Value | Functions today | Meaning |
+| Kind | Value | Examples | Meaning |
 |---|---|---|---|
 | centred | -1..1 | roll, pitch, yaw | returns to centre when let go |
-| lever | 0..1, stays where put | throttle, collective, flaps | a position along a range |
-| switch | position `0..n-1` | gear (2), flightMode (3), arm (2), throttleHold (2), governor (2), turtle (2) | a choice that holds |
-| press | an action on each move to on | reset, view, fastForward, menu | something that happens once |
+| lever | 0..1, stays where put | throttle, collective, flaps, brake | a position along a range |
+| centred lever (`centred`) | -1..1 | trim, lookSide, lookUp, twistGrip | held off centre it moves that way; centred it stays |
+| switch | position `0..n-1` | gear, flightMode (3), arm, throttleHold, governor, turtle, rates; rescue (`hold`: on while held) | a choice that holds |
+| press | an action on each move to on | reset, view, fastForward, menu, resetView, outsideView | something that happens once |
 
 Add a function there, by name, with its kind. Never add a channel number.
 
@@ -138,32 +137,31 @@ sense.
 
 | Function kind | Centred axis | One-end axis | Two one-end axes (pedals, triggers) | Switch on an axis | One button | Two buttons | Hat axis |
 |---|---|---|---|---|---|---|---|
-| centred (roll, pitch, yaw) | ✓ | – one way only | ✓ as a pair | – | – one way only | ✓ as a pair, like the arrow keys (ramp ○) | ✓ ramps |
+| centred (roll, pitch, yaw) | ✓ | – one way only | ✓ as a pair | – | – one way only | ✓ as a pair, ramps like the arrow keys | ✓ ramps |
 | throttle | ✓ (stick without spring) | ✓ | – | – | – holds no power by itself | ✓ nudge up and down | ✓ nudge up and down |
-| lever (flaps, collective) | ✓ | ✓ | – | ✓ (2 or 3 stops) | ✓ full while held; ✓ flaps: each press steps to the next notch | ✓ flaps: down and up a notch | ○ up and down a stop |
-| switch (gear, arm, flight mode…) | ✓ split into positions | ✓ | – | ✓ | ✓ held (on while pressed) or stepping | ✓ one steps up, one down; ✓ one per position | ○ one direction per position |
+| lever (flaps, collective) | ✓ | ✓ | – | ✓ (2 or 3 stops) | ✓ full while held; ✓ flaps: each press steps to the next notch | ✓ flaps: down and up a notch; ✓ collective: nudge | ✓ look, trim (`way`); ○ up and down a stop |
+| switch (gear, arm, flight mode…) | ✓ split into positions | ✓ | – | ✓ | ✓ held (on while pressed) or stepping | ✓ one steps up, one down; ✓ one per position | ✓ one direction steps it (`hatStepBinding`); ○ one direction per position |
 | press (reset, view, fast forward, menu) | ✓ on crossing the middle | ✓ | – | ✓ | ✓ | – each is a press of its own | ○ one direction |
 
-Centred functions on buttons: one button can only push one way, so roll, pitch or yaw takes
-two, one each way, as the arrow keys do. That works today (the calibration asks for "the other
-way" and stores a split pair); it is less precise than an axis but some players want it (a
-gamepad's shoulder buttons for yaw, a wheel's paddles). Gap: such a pair does not ramp yet.
+Roll, pitch or yaw on buttons takes two, one each way, as the arrow keys do: the calibration
+asks for "the other way" and stores a split pair. Less precise than an axis, but some players
+want it (a gamepad's shoulder buttons for yaw, a wheel's paddles).
 
-Planned additions to `Binding` this needs, each optional, so old setups still read the same:
-- **Nudge:** a lever or throttle moved by two buttons (or a hat axis): held, it moves at a set
-  speed; let go, it stays.
-- **Stops for levers:** flaps on a 3-position switch read as 0, ½, 1 (a switch on an axis).
-  Built for flaps on buttons: `AUX_CONTROLS.flaps.notches` (4: up, 10°, 20°, 30°, as the flap
-  keys), so a stepping button (`Binding.step`) goes a notch a press, round, and two buttons
-  (`opposite`) go down and up a notch, stopping at the ends. In the controller database, flaps
-  on two buttons make such a pair: the first in input order steps down, the second up.
-- **One button per position** (built: `Binding.each`): the last pressed sets the switch. Some
-  radios send a 3-position switch as buttons with none for the middle: not covered yet.
-- **Before the first press** (built: `flownControls`): in flight a switch on a stepping button says
+`Binding` options behind this, each optional, so old setups read the same:
+- **Nudge:** a lever or the throttle on two buttons (the throttle also on a hat axis): held, it
+  moves at a set speed; let go, it stays (`KeptPower.step`, `LeverNudge`, `NUDGE_RATE`).
+- **Stops for levers:** a switch on an axis gives 2 or 3 stops (flaps 0, ½, 1). Flaps on buttons
+  use `AUX_CONTROLS.flaps.notches` (4: up, 10°, 20°, 30°, as the flap keys): a stepping button
+  (`Binding.step`) goes a notch a press, round, and two buttons (`opposite`) go down and up a
+  notch, stopping at the ends. In the controller database, flaps on two buttons make such a pair:
+  the first in input order steps down, the second up.
+- **One button per position** (`Binding.each`): the last pressed sets the switch.
+- **Before the first press** (`flownControls`): in flight a switch on a stepping button says
   nothing until it is pressed, as the keys do, so the game decides: a drone arms, Easy turns it back
   over, the governor is the assist level's. A reset starts them again; the flight mode always reads.
-- **Up/down stepping** (built for two buttons: `Binding.step` with `opposite`); a hat axis
-  stepping up and down is planned.
+- **Up/down stepping:** two buttons (`Binding.step` with `opposite`).
+- Open: a hat axis stepping a lever up and down; a radio's 3-position switch sent as buttons
+  with none for the middle.
 
 ### Example: flight mode
 `flightMode` is a 3-position switch. What each position means is the aircraft's (assist level
@@ -173,7 +171,7 @@ for drones and airplanes: `assistFromSwitch`). It can be driven by:
   (`Binding.positions`: trainer and acro unless changed);
 - one button that goes round: each press goes to the next level; "Easy too" adds
   Easy before Trainer in the rotation (`Binding.easy`);
-- two buttons: one steps up, one steps down, stopping at the ends (a hat axis: ○);
+- two buttons: one steps up, one steps down, stopping at the ends;
 - one button per position;
 - unbound: the assist level chosen in the menu stays.
 
@@ -197,9 +195,9 @@ maker's input names, are in the controller database: [CONTROLLER_DB.md](CONTROLL
 ## Best guesses
 Being able to say "we know this controller" is what makes setup frictionless. Guesses come
 from, best first:
-1. **The player's own saved setup** for this calibration key (built).
-2. **Built-in profiles** for popular controllers (planned, TODO): setups we made and tested
-   ourselves, shipped as data.
+1. **The player's own saved setup** for this calibration key.
+2. **Built-in profiles:** the shipped controller database (CONTROLLER_DB.md, "At runtime"): an
+   exact or close match flies at once, and the prompt asks to check it.
 3. **Community defaults** (planned): from `controller_saved` telemetry, once enough installs
    agree for the same key, browser and OS. The server serves them; built-in profiles are the
    seed and the fallback offline.
@@ -224,6 +222,7 @@ Every guess is confirmed, not trusted:
 ### First controllers to cover
 Chosen by what our players use (`controller_seen` telemetry) and what RC and sim pilots own.
 Each needs a test on each connection it supports, in Chrome on Windows and Android at least.
+Built-in profiles are recorded and shipped with the controller manager (CONTROLLER_DB.md).
 - Radios (EdgeTX/OpenTX USB joystick, ExpressLRS Bluetooth): RadioMaster Pocket, Boxer,
   Zorro, TX16S; Jumper T-Pro, T20; FrSky Taranis X9D / X-Lite; BetaFPV LiteRadio; DJI FPV
   Remote Controller 2 / 3; a drone relaying its radio through Betaflight.
@@ -234,15 +233,12 @@ Each needs a test on each connection it supports, in Chrome on Windows and Andro
   Honeycomb Alpha and Bravo.
 - Wheels: Logitech G29/G920/G923, Thrustmaster T300.
 
-Built-in profiles are made by setting up a real controller in the game and copying it (Settings
-> Controls > Copy), then adding it to the data with its key, browser and OS.
-
 ## Rigs: setups for controllers used together
-A controller may be wanted differently depending on what else is connected. A Logitech G920
-alone has to fly everything: wheel for roll, gas for throttle, the other pedals for yaw. With a
-radio, the radio flies and the pedals help: clutch and gas as rudder pedals (yaw), brake for
-flaps. So a setup can belong to one controller (as today) or to a **rig**: a set of controller
-models flown together, with a mapping for each.
+Planned. A controller may be wanted differently depending on what else is connected. A Logitech
+G920 alone has to fly everything: wheel for roll, gas for throttle, the other pedals for yaw.
+With a radio, the radio flies and the pedals help: clutch and gas as rudder pedals (yaw), brake
+for flaps. So a setup can belong to one controller (as today) or to a **rig**: a set of
+controller models flown together, with a mapping for each.
 
 - **Which applies:** when controllers connect, the game takes the saved rig whose models are
   all connected, the largest one if several fit. Controllers outside it use their own setup.
@@ -258,17 +254,17 @@ models flown together, with a mapping for each.
   connected; the player can pick one for this session.
 - **Later:** more than one named setup for the same rig (e.g. "Drones" and "Airplanes", the
   pedals on collective for helicopters), chosen by aircraft category.
-- **Data (planned):** `Profile.rigs`: `{ models: string[] (model keys, sorted), name?,
+- **Data:** `Profile.rigs`: `{ models: string[] (model keys, sorted), name?,
   mappings: Record<modelKey, Mapping> }[]`. Type stays per controller in `Profile.controllers`.
-  Stick bindings are optional, so pedals alone can be set up. `controller_saved` adds the
-  other models in the rig, so the community defaults can learn "pedals with a radio" too.
+  `controller_saved` adds the other models in the rig, so the community defaults can learn
+  "pedals with a radio" too.
 
 ## Suggestions
 The game tells the player how their controller is usually set up, and offers to do it. The
 same suggestions feed the guided calibration (what each step proposes), the ? help ("Usual
 choice on your wheel: …"), the type templates among the best guesses, and the messages when a
-controller connects. They live in one table of data (planned: in core, next to
-`controllerInfo.ts`), never as branches in code, and every one can be refused.
+controller connects. They are data, never branches in code, and every one can be refused. The
+usual choice per type is in the locales; the rest is planned (Gaps 10).
 
 Suggestions use what we know, in this order:
 1. **What the controller has.** Before calibration: type, standard mapping, axis and button
@@ -291,11 +287,11 @@ Wording here is for us; the game's text goes in the locales.
 | A third centred axis on a flight stick (twist) | Yaw on the twist. |
 | No axis left for yaw | Yaw on two buttons (shoulder buttons, paddles, two base buttons) or on the hat's left and right. |
 | Two axes resting at one end (pedals, triggers) and yaw not yet bound | Yaw on the pair, left one yaws left. |
-| Pedals that are one centred axis (rudder pedals) | Yaw. Toe brakes: wheel brakes (planned function) or flaps. |
+| Pedals that are one centred axis (rudder pedals) | Yaw. Toe brakes: wheel brakes or flaps. |
 | A slider, knob or spare lever | Throttle if not bound, else flaps (airplanes) or collective (helicopters). |
 | An axis that jumps between 3 levels (radio switch) | Flight mode (drones and airplanes), flaps. |
 | An axis that jumps between 2 levels | Arm (a switch out of easy reach), gear, throttle hold. |
-| A hat | Change view or look around (planned), or flaps up and down (planned nudge). |
+| A hat | Change view or look around, or flaps up and down (planned). |
 | Buttons only left | Flight mode on one button with Press steps; reset and view on two more. |
 
 ### By type
@@ -309,7 +305,7 @@ The usual choice per function, shown in the ? help and proposed by the guided ca
 | Roll | stick (by mode) | right stick left/right | left and right | turn the yoke | turn the wheel |
 | Flight mode | 3-position switch | shoulder button, Press steps | base button, Press steps | panel switch | wheel button, Press steps |
 | Arm | 2-position switch out of easy reach | Start / Menu | base button away from the thumb | toggle switch | a button not hit while turning |
-| Flaps | 3-position switch or knob | d-pad up/down (planned nudge) | two base buttons (planned) | flap lever | two wheel buttons (planned); the brake pedal when yaw is elsewhere |
+| Flaps | 3-position switch or knob | d-pad up/down | two base buttons | flap lever | two wheel buttons; the brake pedal when yaw is elsewhere |
 | Gear | 2-position switch | a face button | base button | gear lever or switch | wheel button |
 | Collective | the throttle stick | left stick up/down | slider | spare lever | gas pedal |
 | Throttle hold | 2-position switch | shoulder button | base button | panel switch | wheel button |
@@ -351,8 +347,7 @@ Why:
 
 How:
 - The sticks show what the aircraft receives: after range, direction, dead zone and the
-  on/off ramp (hats, buttons), before the aircraft's rates and expo. A hat or button pair moves
-  the stick the way it will fly, ramp included.
+  on/off ramp (hats, buttons), before the aircraft's rates and expo.
 - Each stick axis is labelled with its function in flying words (Power, Yaw, Pitch, Roll), not
   "left stick, up and down": a yoke or wheel player does not think in sticks.
 - A function not set up shows as such on its axis (greyed, "not set"); during guided calibration
@@ -393,10 +388,11 @@ the game says "press any button on your controller"):
 4. Save. The setup is saved per model key; another unit of the same model is ready at once.
    `controller_saved` telemetry feeds the community defaults.
 
-Later changes: Settings > Controls (Controls, Setup and Raw tabs in the design): per function
+Later changes: Settings > Controls (Controls, Setup and Raw tabs): per function
 Assign/Reassign, Invert, Press steps, Clear; Copy from another controller; export and import
-(`ImportedController`); start again. Switches and levers are grouped by aircraft (All aircraft,
-Drones, Airplanes, Helicopter, Simulator; core `auxGroups.ts`). One input may drive controls of
+(`ImportedController`); start again. Assign adds one control by moving it (`mirrorHalf` gives a
+stick axis its other half). Switches and levers are grouped by aircraft (All aircraft, Drones,
+Airplanes, Helicopter, Simulator; core `auxGroups.ts`). One input may drive controls of
 different aircraft (flaps on airplanes and turtle on drones); assigning skips only the inputs
 the sticks use and those of the same aircraft, All aircraft or Simulator.
 
@@ -404,18 +400,23 @@ Guided calibration (`ui/GuidedCalibration.vue`) is the same for every type: cont
 stick mode (or copy another controller's setup, or load a file, straight to the last check),
 full range, rest, the four sticks, flight mode, arm (drones only), more actions by aircraft
 (flaps, gear, collective, throttle hold, governor, view, reset, fast forward; See more actions
-lists the rest), and a last check where switches react and sticks can be inverted. Once a stick
-is found, the picture follows it both ways and "It goes the wrong way" turns it round. Each step shows the type's usual choice; stick
-steps draw the controller type with the part to move (placeholder drawings) and offer other
-ways (twist, two buttons, the hat, pedals, paddles). Gamepad power asks for the right trigger;
-the middle of a stick that springs back is half power, for every aircraft, unless the player picks
-no power there, or that it stays (or later, in the setup). While a control is asked for, its stick goes the way
-asked and starts again, never back, with arrowheads running that way behind it (`askWave.ts`). Look around and trim take two
-buttons, such as two sides of a d-pad: one way is asked, then the other. A skipped stick control is saved
-as one the controller does not have (`ControllerProfile.none`). Exit asks to save or discard once
-the sticks are done. A controller with no setup starts in it; with none connected (welcome
-screen, Settings) it waits for one ("Press any button"). Still to build: "Another controller"
-as a way (needs rigs), and suggestions from what the controller has (not only its type).
+lists the rest), and a last check where switches react and sticks can be inverted.
+- Once a stick is found, the picture follows it both ways and "It goes the wrong way" turns it
+  round.
+- Each step shows the type's usual choice; stick steps draw the controller type with the part to
+  move (placeholder drawings) and offer other ways (twist, two buttons, the hat, pedals, paddles).
+- Gamepad power asks for the right trigger; the middle of a stick that springs back is half
+  power, for every aircraft, unless the player picks no power there, or that it stays (or later,
+  in the setup).
+- While a control is asked for, its stick goes the way asked and starts again, never back, with
+  arrowheads running that way behind it (`askWave.ts`).
+- Look around and trim take two buttons, such as two sides of a d-pad: one way is asked, then
+  the other.
+- A skipped stick control is saved as one the controller does not have (`ControllerProfile.none`).
+- Exit asks to save or discard once the sticks are done. A controller with no setup starts in
+  it; with none connected (welcome screen, Settings) it waits for one ("Press any button").
+- Still to build: "Another controller" as a way (needs rigs), and suggestions from what the
+  controller has (not only its type).
 
 ## Telemetry
 `controller_seen` (key, id, ids, detected type, relay) and `controller_saved` (type, name,
@@ -424,35 +425,24 @@ mapping, axis and button counts). Anonymous; see ARCHITECTURE.md. These decide w
 controllers get built-in profiles first and feed the community defaults.
 
 ## Gaps
+Numbered because code cites them (e.g. "Gaps 8"); closed numbers are left out.
+
 In the code:
-1. A stick control can be left unbound (it reads as neutral; keys or touch cover it), and the
-   guided calibration offers "I have no … control". Assign in the list adds one control by
-   moving it (`mirrorHalf` gives a stick axis its other half). "My controller has no …" is
-   saved (`ControllerProfile.none`) and not counted as not set.
-2. No lever stops on a button, no up/down
-   stepping on a hat, no radio switch sent as buttons with none for the middle.
-3. Split pairs of buttons do not ramp like keys and hats.
-4. Dead zone: a slider per stick in the setup; gamepads start at 8 % after a guided
-   calibration (`DEAD_ZONE_GUESS`). Other types start at none.
-5. Guided calibration: see Setup flow for what it still lacks.
-6. Setup screen: the full-screen layout is built (sticks and switch chips beside the Controls,
-   Setup and Raw tabs, Edit rows, ? help with the usual choice, Assign showing what it found,
-   the no-setup banner, small aircraft that move with each stick control, two columns on wide
-   screens, Export, Import and Start again). Not yet: the banner for a guessed setup (needs 7)
-   and the pedals prompt (needs 9).
-7. No built-in profiles, type templates or community defaults; `PRODUCTS` only names models.
-8. A guessed setup is not looked up by browser and OS. Setups record them (`ControllerProfile.madeOn`,
-   also in exported files), ready for that lookup.
-9. No rigs: a setup belongs to one controller model only.
-10. Suggestions: the usual choice per type for every function with one, in the locales; not yet
-    from what the controller has.
-11. Functions the suggestions need that do not exist yet: wheel brakes, look around (hat).
+- **2.** No up/down stepping of a lever on a hat, no radio switch sent as buttons with none for
+  the middle.
+- **5.** Guided calibration: see Setup flow, "Still to build".
+- **6.** Setup screen: not yet the banner for a guessed setup (needs 7) and the pedals prompt
+  (needs 9).
+- **7.** No type templates for flight sticks, yokes and wheels (gamepads have one) and no
+  community defaults. Built-in profiles are only the shipped database's controllers.
+- **8.** A guessed setup is not looked up by browser and OS. Setups record them
+  (`ControllerProfile.madeOn`, also in exported files), ready for that lookup.
+- **9.** No rigs: a setup belongs to one controller model only.
+- **10.** Suggestions: the usual choice per type for every function with one, in the locales;
+  not yet from what the controller has.
 
 In the design (`Controller.dc.html`; its decisions and open items are in
-`docs/design/README.md`). Already designed: two virtual sticks for every type, inputs named by
-what they are (Axis 3, Button 5), where a setup came from with Quick sweep, Assign asking for
-two one-way inputs one at a time, switch options, dead zone, the pedals prompt and the rig Save
-choice, and the Suggestions' usual choices. Still to design:
+`docs/design/README.md`). Still to design:
 1. Functions a controller does not have ("No rudder on this controller").
 2. The list of rigs and setups that fit what is connected, and a function driven from two
    controllers.

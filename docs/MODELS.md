@@ -1,9 +1,8 @@
 # Models: the model file and the model editor
 
-> **For agents.** How objects are described, edited and built: playgrounds, barriers and bridges
-> now, aircraft and vehicles later. Built so far: the format, its triangles and its collision
-> boxes, in core `model/` (tests: `model.test.ts`), and the first four models in `data/models/`.
-> Read "The three files" and "The model file" before making a model; "Plan" has the order.
+> **For agents.** How objects are described, edited and built: props, vehicles, people, buildings
+> and aircraft. Code: core `model/` (tests: `model.test.ts`); models in `data/models/`.
+> Read "The three files" and "The model file" before making a model; "Plan" has what is open.
 > Placing objects on a map: RACING.md, "Map editor". Open work: todo/maps.md.
 
 Frank wants to look at an object in 3D, click a part and change it himself, or tell an agent
@@ -192,12 +191,9 @@ Code, Codex and Antigravity connect to the same editor:
 
 ## Aircraft: the model first, the physics from it
 
-Frank's idea (2026-12-22), proved on the Cadet the same day. The game has
-both, to compare ("In the game", below).
-
-Today a flight spec is written by hand and Blender draws the model from it. That order is history,
-not need: most of `AirplaneSpec` is measurements that can be read off a model whose parts say what
-they are.
+Frank's idea (2026-12-22), proved on the Cadet. Most of `AirplaneSpec` is measurements that can be
+read off a model whose parts say what they are; the other aircraft still have hand-written flight
+data ("Every aircraft has a model file", below).
 
 | In the spec | Comes from |
 |---|---|
@@ -251,21 +247,10 @@ they are.
 
 ### The Cadet proof (2026-12-22)
 
-`data/models/cadet.json`, drawn as the Blender model it replaced. Its spec passes all 14 of the
-Cadet's flight cases (`behaviour.test.ts`; sizes in `modelAircraft.test.ts`). "By hand" is the spec it
-replaced.
-
-| | By hand | Measured |
-|---|---|---|
-| Wing, tailplane, propeller, wheel track | | the same |
-| Fin area | 0.032 m² | 0.037 m²: the drawn fin is larger than the spec's |
-| Balance above the propeller's line | 0 | 3.3 cm: the wing is on top |
-| Inertia, pitch and roll | 0.094, 0.123 kg·m² (a formula) | 0.111, 0.085 |
-| Stall | 27.7 km/h | 27.6 |
-| Glide | 44.2 km/h, sinking 1.8 m/s | 44.9, 1.9 |
-| Full aileron, half up elevator | 179, 47 °/s | 192, 49 |
-| Take-off run (full power, a little up) | 10.0 m at 40 km/h | 9.6 m at 39 |
-| Hands off at 60% power, bank after 50 s | -2° | -5° |
+`data/models/cadet.json`, drawn as the Blender model it replaced. Its measured spec passes all 14 of
+the Cadet's flight cases (`behaviour.test.ts`; sizes in `modelAircraft.test.ts`) and flies close to the
+hand-written one (stall 27.6 km/h against 27.7); its drawn fin is larger (0.037 m² against 0.032) and
+its inertia differs (pitch 0.111 against 0.094 kg·m², roll 0.085 against 0.123).
 
 - **Trim is still set by flying.** Two motor angles were typed again, as on a real kit: 1.7° of right
   thrust, not 0.9°, for the larger fin; 4° of down thrust, not 2°, as the propeller pulls from below
@@ -275,7 +260,7 @@ replaced.
 - **Dihedral:** drawn and flown at 7°, as today, to stand in for what a high wing adds. A model drawn
   with a real one's 4° would hold a bank less well until the flight model adds that itself.
 
-**In the game** it is the Cadet 140, the only one since 2026-12-22, when Frank had flown both. Core
+**In the game** it is the Cadet 140 (the only one: Frank flew both). Core
 `aircraft.ts` measures its spec when it is first asked for (`cadetSpec`).
 `pnpm models` writes `models/aircraft/cadet.glb` with a node for each part that
 moves, on its hinge (`aileron_L`, `prop`, `wing_R_inner`, …; `glb.ts`). For that:
@@ -358,35 +343,19 @@ place them, and save. Other formats (OBJ, FBX, `.gltf` with files beside it) go 
 
 ## Plan
 
-Each step is useful alone. After step 4, compare it with asking an agent in plain chat before
-building more.
+Each step is useful alone. Done: 1 the format in core, 2 the build (`pnpm models`), 3 the editor,
+5 the Cadet proof and the switch ("Aircraft"), and importing outside models. Open:
 
-1. **The format in core** (done 2026-12-22): parser, triangles, solid boxes; the kerb, tyre wall,
-   footbridge and pillar; the catalogue reads them.
-2. **The build** (done 2026-12-22): `pnpm models` writes their `.glb` files too, high and low, with textures.
-3. **Editor** (done 2026-12-22): open, pick, move, turn, resize, colour, undo, save.
-4. **Agent tools:** the MCP server, tried on a model made by Frank and an agent together. To compare
-   with: the slide and the swings (2026-12-22), which an agent wrote as files and looked at in the editor.
-5. **The Cadet proof and the switch** (done 2026-12-22, "Aircraft" above).
-   Importing outside models is done too ("Importing models").
-6. **More models** (2026-12-22, first versions, for Frank to pick from and improve; on no map yet):
-   - playground: `slide`, `swings`, `climbingFrame`, `climbingDome`, `seesaw`, `merryGoRound`, `monkeyBars`,
-     `springRider`, `sandbox`, `crawlTunnel`, `bench`, `picnicTable`, `litterBin`, `playgroundFence`, `streetLamp`;
-   - racetrack: `concreteBarrier`, `trackWall`, `waterBarrier`, `guardRail`, `catchFence`, `foamBarrier`,
-     `trafficCone`, `hayBale`, `cornerBoard`, `brakeBoard1` to `3`, `startGantry`, `grandstand`, `marshalPost`,
-     `pitWall`, `pitGarage`, `podium`, `roadTunnel`, `jumpRamp`, `container`, `containerOpen`;
-   - vehicles, parked: `kart`, `kartRacing` (with its driver), `touringCar`, `gtCar`, `formulaCar`, `safetyCar`,
-     `dirtBuggy`, `pickupTruck`, `stepVan`, `raceTransporter`;
-   - airplanes: `kestrel` (the game's Kestrel 160: its look only, its flight data is still `KESTREL`);
-     `motorGlider` and `aerobat`, whose flight data measures and flies in a test, not in the menus;
-     `biplane`, `lowWingTourer`, `businessJet`, parked only.
-   Then, 2026-12-23, 119 more:
-   - people (18): pilots (`rcPilot`, `fpvPilot`, `pilot`, `airlinePilot`, `pilotSeated`), spectators, race and
-     airfield staff, children, a farmer. One figure with other clothes and arms; they do not move;
-   - buildings (23): `windmill`, `farmWindPump`, `windTurbine`, `lighthouse`, `castleGate`, `pagoda`, `barn` and more.
-     The barn, hangar, marquee, greenhouse and castle gate can be flown through;
-   - bridges (7, and the footbridge) with room under them, fences and walls (10), street (14), nature (10);
-   - indoor (37): furniture for a living room, kitchen, bathroom, bedroom, office and school; walls to build
-     rooms with (`wallPanel`, `doorway`, `windowWall`, all 4 m wide and 2.7 m high) and `staircase`; a
-     warehouse's racks, boxes and pallets; `ventDuct` and `hoopGate` to fly through.
-   Left: stickers and painting.
+4. **Agent tools:** the MCP server ("Working with an agent"), tried on a model made by Frank and an
+   agent together. Then compare it with asking an agent in plain chat (as the slide and the swings
+   were made: files written by an agent and looked at in the editor) before building more.
+6. **More models:** 177 first versions are in, on no map yet, for Frank to pick from and improve.
+   Left: stickers and painting. Worth knowing about them:
+   - `kestrel` is the Kestrel 160's look only: its flight data is still `KESTREL`. `motorGlider` and
+     `aerobat` have flight data that measures and flies in a test, not in the menus; `biplane`,
+     `lowWingTourer` and `businessJet` are parked only.
+   - The barn, hangar, marquee, greenhouse and castle gate can be flown through; bridges have room
+     under them; `ventDuct` and `hoopGate` are to fly through.
+   - Room walls (`wallPanel`, `doorway`, `windowWall`) are all 4 m wide and 2.7 m high, with
+     `staircase` to go with them.
+   - The people are one figure with other clothes and arms; they do not move.

@@ -1,11 +1,11 @@
 # For Frank: what only you can do
 
-Everything that waits for your hands, your eyes or your decision, in one place. Written 2026-12-24.
-The quickest and most useful are first. Tick what is done, or write what you saw under it; an agent then
-turns your note into a to-do, takes the line out, and records it in the done file.
+Everything that waits for your hands, your eyes or your decision, quickest and most useful first.
+Tick what is done, or write what you saw under it; an agent turns your note into a to-do, takes the
+line out, and records it in the done file.
 
 **For agents:** when work needs Frank (a real device, an opinion, an account, a decision), add a line
-here with what to do, what to look for, and a link to the details. Keep the details in the area file.
+here: what to do, what to look for, and a link to the details, which stay in the area file.
 
 ## First: about ten minutes at the PC
 - [ ] **Your Xbox layout is now everyone's.** Since you shipped it, every gamepad in the standard layout starts with
@@ -40,6 +40,7 @@ In one session, in this order. Details: [platforms.md](platforms.md), "Quest 3 i
 - [ ] Boston and Logan: the new buildings and bridges. You offered your own photos of its walls.
 - [ ] The sounds: flaps, the stall's shaking, the helicopter's blades, the wheels, the piston engine.
 - [ ] The kart circuit's curved kerbs: a draft in the track builder, for you to review and release.
+- [ ] The track builder: a race and its map's scenery, each saved and released on its own (2026-12-23).
 - [ ] The model catalogue: which of the models to improve, and where they go. Look at the Japanese garden
       and minigolf sets too: neither has a map yet.
 
@@ -72,6 +73,3 @@ step: [accounts.md](accounts.md).
       next to a store's copy protection.
 - [ ] After that: the Steam, Google Play and Apple accounts, and a certificate to sign the Windows installer.
 - [ ] The final icon, before the closed beta.
-
-## On GitHub
-- [ ] Delete the merged branches; the list is in [bugs.md](bugs.md), "Repository". Keep `perf/mesh-evaluation`.

@@ -41,16 +41,14 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       into the `FieldMap` shape.
 - [ ] Map editor (RACING.md, "Map editor"); shares the track builder's selection, gizmos and
       undo:
-      - [ ] Model files and the model editor (MODELS.md, "Plan"; steps 1 to 3 and 5 are done):
+      - [ ] Model files and the model editor (MODELS.md, "Plan"):
             - [ ] 4. Agent tools (MCP), tried on a model made together. Then decide whether to go on.
             - [ ] Editor: a design round for the panels (Frank asked, 2026-12-22), once more models are made in it.
             - [ ] 6. More models: stickers, painting. 177 are in (MODELS.md, Plan): Frank picks which to improve
                   and where they go on the maps (a playground, the kart circuit, the airfield, an indoor map).
-      - [ ] 3D from the start (Frank, 2026-12-21; RACING.md, "Requirements from Frank"):
-            road pieces (kart and car circuits) as centrelines with a height and bank per
-            point, decks with an underside (the karting circuit's overpass), placing snapped to
-            the surface at that level. Done, with making and moving them in the editor (done/2026-12.md).
-            Left: a road's kerbs and other objects beside it moving with it.
+      - [ ] 3D from the start (Frank, 2026-12-21; RACING.md, "Requirements from Frank"): roads,
+            decks and level snapping are in. Left: a road's kerbs and other objects beside it
+            moving with it.
       - [ ] Models from outside sources whose licence allows a commercial game (CC0, or CC BY
             with a credits screen), each with its source and licence recorded.
       - [ ] Real circuits from OpenStreetMap (`highway=raceway`) through the geodata tool.
@@ -92,9 +90,8 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
 
 ## Ground close up
 
-Grass, dirt and paving show close up (2026-12-23, `render/groundDetail.ts`): one picture, a pattern
-per colour channel, over the colour the ground has anyway. What it costs, by device: PERFORMANCE.md,
-"Ground detail". Suggested next, in this order:
+Grass, dirt and paving show close up (`render/groundDetail.ts`: one picture, a pattern per colour
+channel, over the ground's colour). Cost by device: PERFORMANCE.md, "Ground detail". Next, in order:
 - [ ] Paint surfaces in the track builder (dirt, gravel, worn grass, mud) as polygons saved with the map,
       and let the wheels feel them: the ground is one kind of surface everywhere but on structures.
 - [ ] Real places: choose the pattern by the land cover geodata has, not by the photo's colour. The streamed
