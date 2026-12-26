@@ -448,7 +448,10 @@ export async function silentServer(page: Page, note: Note) {
   if (await page.locator('[inert]').count()) note('the menu does not come back after Cancel');
   await own?.fallback();
   await fly.click();
-  await fly.waitFor({ state: 'detached', timeout: 10_000 }).catch(() => note('a silent places server holds up a flight to a packed place'));
+  // The game waits 3 s for the server (PATIENCE_MS, platform/places.ts), then loads the place itself, which on CI's
+  // software graphics can take longer than 10 s even when nothing holds it up; a server that does hold it still fails.
+  await fly.waitFor({ state: 'detached', timeout: process.env.CI ? SLOW : 10_000 })
+    .catch(() => note('a silent places server holds up a flight to a packed place'));
   await page.unrouteAll({ behavior: 'ignoreErrors' });
 }
 
