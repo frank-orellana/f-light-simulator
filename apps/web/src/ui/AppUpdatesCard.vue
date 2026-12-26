@@ -72,9 +72,14 @@ const unbuilt = () => !!built.value?.main && APP_CHANNELS.some((c) => (built.val
 </template>
 
 <style scoped>
+h2 { margin: 10px 0 2px; font: 700 19px 'Barlow Condensed', Barlow, sans-serif; letter-spacing: 0.04em; text-transform: uppercase; color: #6fd0ff; }
+button {
+  min-height: 40px; padding: 0 14px; font: inherit; font-weight: 600; color: inherit; cursor: pointer;
+  border: 1px solid #2c3d4e; border-radius: 10px; background: #17222e;
+}
 .detail { display: block; margin: 0; font-size: 13px; line-height: 1.35; color: #a9bac9; }
 .line { display: flex; align-items: center; justify-content: space-between; gap: 8px 14px; padding: 10px 0; }
 .line + .line { border-top: 1px solid #1d2b39; }
 .line button { flex: none; min-height: 40px; padding: 0 14px; font-weight: 600; }
-.go { background: #ff8a3d; border-color: #ff8a3d; color: #1a0d02; }
+.line .go { background: #ff8a3d; border-color: #ff8a3d; color: #1a0d02; }
 </style>
