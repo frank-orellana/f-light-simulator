@@ -11,6 +11,7 @@
 import type { CitySolids } from './citySolids.ts';
 import { BEACH_SLOPE, geoToLocal, localToGeo, MAX_WATER_DEPTH, type GeoPoint, type Structure } from './map.ts';
 import type { TerrainChunk } from './terrain.ts';
+import { boresOf, type Bore } from './tunnels.ts';
 import type { AerowaySurface } from './worldAeroways.ts';
 import { WATER_SIDE, wetCell, type WaterTile } from './worldWater.ts';
 
@@ -292,8 +293,11 @@ export class WorldGround {
   private readonly boxes = new Map<string, readonly Structure[]>();
   /** The buildings of a city's own model that are loaded, to fly into. */
   city?: CitySolids;
+  /** The tunnels through it (tunnels.ts). */
+  readonly bores: readonly Bore[];
   constructor(origin: GeoPoint) {
     this.origin = origin;
+    this.bores = boresOf(origin);
   }
 
   /**

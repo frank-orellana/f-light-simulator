@@ -8,6 +8,7 @@ import { magnitude, setVec, vec3, type Vec3 } from './math.ts';
 import { boxStructure, objectBoxes, type MapObjects } from './props.ts';
 import { lineThrough, range, SEAM, shapeWayOut, way } from './solidShape.ts';
 import { treeGrid } from './trees.ts';
+import { hollow, hollowAt } from './tunnels.ts';
 import type { WorldGround } from './worldTiles.ts';
 
 export interface Air { density: number; wind: Vec3 }
@@ -378,6 +379,9 @@ export function mapStructures(map: FieldMap): readonly Structure[] {
  */
 export function fieldWorld(map: FieldMap, trees: readonly Tree[] = map.trees, solids: readonly Structure[] = []): World {
   const height = (x: number, z: number) => heightAt(map, x, z);
+  const open = hollow();
+  /** Whether a point is in a tunnel through the world's ground, `ground` high there: `open` tells what it is over instead. */
+  const inTunnel = (x: number, y: number, z: number, ground: number) => !!map.world?.bores.length && hollowAt(map.world.bores, x, y, z, ground, open);
   const e = 0.5; // metres either side, for the slope
   const inside = touch();
   const near = structureGrid(mapStructures(map));
@@ -400,6 +404,7 @@ export function fieldWorld(map: FieldMap, trees: readonly Tree[] = map.trees, so
   return {
     heightAt: (x, z, below = Infinity) => {
       let h = height(x, z);
+      if (inTunnel(x, below, z, h)) h = open.road;
       const city = cityAt();
       for (const own of [true, false]) {
         const { list, space } = own ? near(x, z) : streamedNear(x, z);
@@ -447,6 +452,14 @@ export function fieldWorld(map: FieldMap, trees: readonly Tree[] = map.trees, so
       if (inTree(p, out)) { out.waterDepth = 0; return out; }
       const x = p[0], z = p[2];
       const h = height(x, z);
+      if (inTunnel(x, p[1], z, h)) {
+        const wall = open.depth > 0;
+        out.depth = wall ? open.depth : open.road - p[1];
+        if (wall) setVec(out.normal, ...open.normal); else setVec(out.normal, 0, 1, 0);
+        out.surface = wall ? 'concrete' : 'asphalt';
+        out.waterDepth = 0;
+        return out;
+      }
       if (h < p[1]) { // clear of it: what it is made of matters only to what touches it
         out.depth = h - p[1];
         setVec(out.normal, 0, 1, 0);

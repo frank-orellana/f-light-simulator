@@ -21,6 +21,7 @@ import { isBuildingKind } from '@f-light/core/buildings';
 import { heightAt, type FieldMap, type Structure } from '@f-light/core/map';
 import type { SceneryDetail } from '@f-light/core/settings';
 import { terrainReach, type TerrainChunk } from '@f-light/core/terrain';
+import { inMouth } from '@f-light/core/tunnels';
 import { tileName, tileRect, type TileKey } from '@f-light/core/worldTiles';
 import {
   decodeWorldBuildings, WORLD_BUILDING_ZOOM, WORLD_BUILDINGS_VERSION, worldBuildingTilesAround, type WorldBuilding,
@@ -199,6 +200,7 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
       // Skip buildings already provided by the POI's own buildings.json or overlapping paving.
       if (!isOwn && buildingSkip > 0 && Math.abs(x) < buildingSkip && Math.abs(z) < buildingSkip) continue;
       if (!isOwn && paving.length && onPaving(paving, x, z, CLEAR)) continue;
+      if (map.world && inMouth(map.world.bores, x, z)) continue;
 
       into.push({ b, isOwn, x, z, n, area, tall });
     }

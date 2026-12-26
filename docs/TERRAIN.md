@@ -43,6 +43,9 @@ How the ground's shape is made, loaded and drawn, and the plan for flying anywhe
   1 cm, which rebuilds the same mesh. It takes about 0.35 s for Marshfield on a desktop.
   The ground is 49 meshes (blocks of 4 × 4 chunks), with skirts only where neighbouring chunks
   of different detail do not fit, seen from one side. Coarser versions for far away come later, in the background (`farBlock`).
+- **Tunnels** are exceptions to the one height a place (core `tunnels.ts`): some numbers each (mouths, width, vault, cuttings). The world's ground is cut
+  where it crosses their space, and there the physics has air, road, walls and vault. Drawn by `render/worldTunnels.ts`. Only through the world's tiles so far, not
+  a map's own terrain file.
 
 ### Kept for later
 

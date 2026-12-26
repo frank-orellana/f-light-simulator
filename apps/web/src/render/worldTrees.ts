@@ -17,6 +17,7 @@ import { heightAt, treeShown, waterAt, type FieldMap, type Structure } from '@f-
 import type { SceneryDetail, Season } from '@f-light/core/settings';
 import { terrainReach, type TerrainChunk } from '@f-light/core/terrain';
 import { tileName, tileRect, type TileKey } from '@f-light/core/worldTiles';
+import { inMouth } from '@f-light/core/tunnels';
 import { decodeWorldTrees, WORLD_TREE_ZOOM, worldTreeTilesAround, type WorldTree } from '@f-light/core/worldTrees';
 import { reportMissing } from '../platform/errors';
 import { Footing, type BuildQueue } from './buildQueue';
@@ -173,7 +174,7 @@ export function createWorldTrees(scene: Scene, builds: BuildQueue) {
       if (paving.length && onPaving(paving, x, z, CLEAR)) return;
       // The map's own water may come from other data than the tiles'.
       if (forMap.water && waterAt(forMap.water, x, z)) return;
-      if (forMap.world?.surfaceAt(x, z, 6)) return;
+      if (forMap.world?.surfaceAt(x, z, 6) || (forMap.world && inMouth(forMap.world.bores, x, z))) return;
 
       const ground = footing.heightAt(x, z);
       const rn = (k: number) => pick(seedBase + i + k * 0.137);

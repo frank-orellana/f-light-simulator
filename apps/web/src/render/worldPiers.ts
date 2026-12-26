@@ -32,7 +32,7 @@ interface Cell { mesh: Mesh; x: number; z: number; around: number; decks: number
 interface TileEntry { tile: TileKey; status: 'loading' | 'ready' | 'missing'; piers: WorldPier[]; cells: Cell[]; footing?: Footing; used: number }
 
 /** The triangles of some decks, their piles last; round a middle, so that the numbers stay small. */
-class Decks {
+export class Decks {
   private readonly positions: number[] = [];
   private readonly normals: number[] = [];
   private readonly colors: number[] = [];
@@ -58,7 +58,8 @@ class Decks {
     if (lids.under) this.face(corners.map(([a, b]) => [a, low, b]), [0, -1, 0], colour);
   }
 
-  private face(corners: readonly (readonly number[])[], normal: readonly number[], colour: readonly number[]) {
+  /** A flat face of four corners, in turn, seen from the side that its normal points to. */
+  face(corners: readonly (readonly number[])[], normal: readonly number[], colour: readonly number[]) {
     const at = this.positions.length / 3;
     for (const c of corners) {
       this.positions.push(...c);

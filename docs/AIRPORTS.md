@@ -206,7 +206,9 @@ Three blocks of points at each place, 2026-12-25. Density: all returns, a square
 - **Sights:** the bay, both great bridges, Alcatraz, the hills, downtown. Bridges need care: a scan has their decks, not what is under.
 - **Bridges:** the Golden Gate and the whole Bay Bridge, out of the scans. The Bay Bridge's eastern half needs `CA_AlamedaCo_2_2021` too, which also
   has Oakland and its airport: public domain.
-- **Open:** the Bay Bridge's tunnel through Yerba Buena Island, the Golden Gate's arch over Fort Point, the elevated roads (the scan marks their decks); walls by size only; the airport's own towers and
+  Between its halves the road goes through Yerba Buena Island's tunnel (core `tunnels.ts`), which can be flown through: the upper deck's half of it, 170 m long, 20 m
+  wide and 10 m high.
+- **Open:** the tunnel's lower deck, the Golden Gate's arch over Fort Point, the elevated roads (the scan marks their decks); walls by size only; the airport's own towers and
   names not compared with photos; phones and laptops not tried.
 
 ### 5. Amsterdam Schiphol (EHAM)

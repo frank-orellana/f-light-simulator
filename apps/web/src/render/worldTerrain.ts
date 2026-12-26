@@ -17,6 +17,7 @@ import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { Scene } from '@babylonjs/core/scene';
 import { applyPoiFlatten, type FieldMap } from '@f-light/core/map';
 import { FLAT, rtinFor, type GridMesh } from '@f-light/core/rtin';
+import { cutGround } from '@f-light/core/tunnels';
 import { decodeTerrain, terrainHeight, terrainReach, type TerrainChunk } from '@f-light/core/terrain';
 import {
   ancestorTile, COARSE_ZOOMS, MAX_TERRAIN_ZOOM, TILE_K, sampleSubChunk, tileName, tileRect, tilesAround, WORLD_PHOTO_VERSION, WORLD_TILES, type DetailZone, type TileChoice, type TileKey,
@@ -69,6 +70,8 @@ const EDGE_BLEND = 250;
  * tile does not split any more (1.5 of its sides) that is less than a pixel of a phone.
  */
 const FAR_ERROR = 1 / 900;
+/** A tunnel's first mouth is no farther from a tile that it cuts, m. */
+const NEAR_BORE = 4000;
 /** Its versions: off by so many times that, for so many times as far away. */
 const FAR_TIMES = [3, 1];
 
@@ -232,9 +235,22 @@ function* tileMesh(scene: Scene, material: StandardMaterial, map: FieldMap, tile
     yield;
     versions.push({ error, start, count: indices.length - start });
   }
-  const farCount = indices.length;
+  let farCount = indices.length;
   yield* addTriangles(fine);
   yield;
+  const bores = map.world?.bores.filter((b) => b.x > r.x0 - NEAR_BORE && b.x < r.x1 + NEAR_BORE && b.z > r.z0 - NEAR_BORE && b.z < r.z1 + NEAR_BORE) ?? [];
+  if (bores.length) {
+    const kinds = [{ data: positions, size: 3 }, { data: normals, size: 3 }, { data: uvs, size: 2 }, { data: colors, size: 4 }];
+    const parts = [...versions, { start: farCount, count: indices.length - farCount }].map((v) => {
+      const own = indices.slice(v.start, v.start + v.count);
+      return cutGround(bores, cx, cz, kinds, own) ?? own;
+    });
+    indices.length = 0;
+    parts.forEach((own, i) => {
+      if (versions[i]) { versions[i].start = indices.length; versions[i].count = own.length; } else farCount = indices.length;
+      for (const k of own) indices.push(k);
+    });
+  }
   const mesh = new Mesh(`world ${tileName(tile)}`, scene);
   const data = new VertexData();
   data.positions = positions;
