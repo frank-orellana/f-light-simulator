@@ -39,6 +39,7 @@ import { createMapObjects } from './mapObjects';
 import { buildRunwayOverlay } from './runwayOverlay';
 import { createTreeBatches } from './treeBatch';
 import { createBatch, isBatched, isDrawnLate } from './batch';
+import type { BuildQueue } from './buildQueue';
 import { createStreets } from './streets';
 import type { WorldWater } from './worldWater';
 
@@ -414,6 +415,7 @@ export function buildField(
   water: WorldWater,
   worldBase?: WorldBaseTexture,
   onTreeBox?: (box: TreeBox | undefined) => void,
+  builds?: BuildQueue,
 ): Field {
   const meshes: Mesh[] = [];
   const { trees: share, dense, reach, treeReach } = SCENERY[scenery];
@@ -432,7 +434,7 @@ export function buildField(
     return g;
   })();
   let fallbackGround: Mesh | undefined;
-  const terrain = map.terrain ? terrainMeshes(scene, map.terrain, groundPaint) : [];
+  const terrain = map.terrain ? terrainMeshes(scene, map.terrain, groundPaint, builds, (mesh, hooks) => ground.add(mesh, hooks)) : [];
   if (map.terrain) meshes.push(...terrain);
   else {
     // Ground: flat inside the field, hills beyond (heightAt), lit by recomputed normals.

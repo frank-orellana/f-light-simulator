@@ -645,9 +645,22 @@ only where a new one came, and not those that finer ones cover. The same picture
   pyramid's point off and left 4 m of a 195 m tower. All far shapes together: San Francisco 27% fewer triangles, Washington 37%, Boston 11%, Zurich 8%.
 - Medium on the PC, all that is drawn, the same code with old and new tiles: airport 252 k -> 220 k, terminals 248 k -> 224 k, downtown 162 k -> 145 k,
   the Bay Bridge 168 k -> 125 k.
-- **The kPad gains nothing measurable from the far shapes**: the airport's work is 37 ms before and after, about 10 of it buildings, 9 the map's
-  ground. An eighth of the pixels still takes 24 ms. What it waits for there is not known yet; fewer triangles alone is not it.
+- The kPad gained nothing measurable from the far shapes: at the airport it draws the near ones. What helped it is the next section.
 - Long low bridges count for the skyline now: 3% more of it in San Francisco, up to a quarter in Boston, whose ramps are finely modelled.
+
+### What held the kPad back at San Francisco's airport: the ground's triangles (26 December 2026)
+
+- Medium, the game's own loop: 51 fps, one frame in six late. Half and an eighth of the pixels: 51 too. Every draw cut to one triangle: 60. So neither
+  pixels nor script, but the triangles; and by little, as leaving out only the aircraft's shadow, the buildings or the map's ground gave 60 each.
+- Of some 268 k triangles 137 k were ground: the map's own was exact however far away, and so were the world's tiles beside the map.
+- **Now the map's blocks have versions off by 1, 2 and 4 m** (core `farBlock`), and the world's tiles two, those beside the map too. The coarsest that is off
+  by less than 0.8 pixels is drawn (`render/farGround.ts`). Ground 137 k -> 77 k; **51 -> 59-60 fps**, downtown 60. On a screen of more pixels the exact one is
+  drawn farther out, so a PC gains less.
+- Nothing in them is off by more than half its height over the lowest ground, or flat shores would sink into the sea, which is painted by height.
+- The versions take three times as long to work out as the exact ground (0.7 s on the PC). So they are built after everything else, 0.3 ms a step
+  (`buildQueue.ts` `addLast`): loading is as before.
+- **Two traps when measuring on a device.** Waiting for the GPU after each frame (`readPixels`) adds up what otherwise overlaps: 37 ms a frame where the
+  game ran at 51 fps. And a loop of one's own draws beside the game's, so everything twice: count the frames of the game's own loop, one thing left out at a time.
 
 ### Ground detail
 

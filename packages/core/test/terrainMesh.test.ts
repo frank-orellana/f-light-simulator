@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Terrain } from '../src/terrain.ts';
 import { terrainHeight } from '../src/terrain.ts';
-import { terrainBlocks } from '../src/terrainMesh.ts';
+import { farBlock, terrainBlocks } from '../src/terrainMesh.ts';
 
 test('the ground is made in blocks, on the terrain, seen from above', () => {
   const size = 9, count = 6, chunk = 100, f = (x: number, z: number) => 5 * Math.sin(x / 40) + 0.03 * z;
@@ -52,4 +52,37 @@ test('only edges that do not fit have a skirt, seen from outside its chunk', () 
   for (const s of even) assert.ok(s.nx * (s.x - 100) + s.nz * (s.z - 100) > 0, 'seen from outside');
   const uneven = skirts([bumpy(9), flat, flat, flat]).filter(middle);
   assert.ok(uneven.some((s) => s.nx > 0) && uneven.some((s) => s.nx < 0), 'from both chunks where they do not fit');
+});
+
+test('far away the ground takes fewer triangles, off by no more than it says, and the shore stays where it is', () => {
+  const size = 65, count = 4, chunk = 512, step = chunk / (size - 1);
+  // Hills in the west, falling to a flat shore 1.5 m high, and the sea east of it.
+  const f = (x: number, z: number) => (x > 300 ? 0 : x > -100 ? 1.5 : 1.5 + (-100 - x) * 0.05 + 6 * (1 - Math.cos((x + 100) / 60)) + 2 * Math.sin(z / 30) ** 2);
+  const at = (c: number, k: number) => (c - 2) * chunk + k * step;
+  const terrain: Terrain = {
+    count, chunk, step: 0.01,
+    chunks: Array.from({ length: count * count }, (_, i) => ({
+      size, heights: Float32Array.from({ length: size * size }, (_, k) => f(at(i % count, k % size), at(Math.floor(i / count), Math.floor(k / size)))),
+    })),
+  };
+  const [exact] = terrainBlocks(terrain), making = farBlock(terrain, 0);
+  let next = making.next();
+  while (!next.done) next = making.next();
+  const { positions: p, indices, versions } = next.value;
+  let before = 0;
+  for (const { error, start, count: n } of versions) {
+    assert.ok(n > before && n < exact.indices.length, `${n} of ${exact.indices.length}`);
+    before = n;
+    let area = 0;
+    for (let t = start; t < start + n; t += 3) {
+      const [a, b, c] = [0, 1, 2].map((k) => [0, 1, 2].map((d) => p[3 * indices[t + k] + d]));
+      const twice = (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]);
+      if (Math.abs(twice) < 1e-6) continue; // a skirt
+      area += Math.abs(twice) / 2;
+      const [x, y, z] = [0, 1, 2].map((d) => (a[d] + b[d] + c[d]) / 3), h = terrainHeight(terrain, x, z);
+      assert.ok(Math.abs(y - h) <= error + 0.05, `${y - h} off`);
+      if (h > 0.1) assert.ok(y > 0.05, 'no land under the sea');
+    }
+    assert.ok(Math.abs(area - (count * chunk) ** 2) < 10, `${area}`);
+  }
 });

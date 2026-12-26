@@ -7,7 +7,6 @@
 // worldBase texture blended beneath the map's close-in photos (groundMaterial.ts) so the ground
 // transitions seamlessly without a green void.
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
-import type { Camera } from '@babylonjs/core/Cameras/camera';
 import type { Material } from '@babylonjs/core/Materials/material';
 import { MaterialPluginBase } from '@babylonjs/core/Materials/materialPluginBase';
 import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture';
@@ -22,6 +21,7 @@ import { decodeTerrain, terrainHeight, terrainReach, type TerrainChunk } from '@
 import {
   ancestorTile, COARSE_ZOOMS, MAX_TERRAIN_ZOOM, TILE_K, sampleSubChunk, tileName, tileRect, tilesAround, WORLD_PHOTO_VERSION, WORLD_TILES, type DetailZone, type TileChoice, type TileKey,
 } from '@f-light/core/worldTiles';
+import type { FarVersion } from '@f-light/core/terrainMesh';
 import { cityZones } from '@f-light/core/cityModels';
 import type { SceneryDetail, Season } from '@f-light/core/settings';
 import { GRASS, SEA, SEA_LEVEL, type WorldBaseTexture } from './groundMaterial';
@@ -34,6 +34,7 @@ import { placeFetch } from '../platform/placeFiles';
 import { isTile } from './isTile';
 import { fetchOwnTile, fetchRemoteTile } from './worldFiles';
 import { createBatch, type Hooks } from './batch';
+import { pickFar } from './farGround';
 import type { BuildQueue } from './buildQueue';
 
 /** Seconds between choosing tiles: the camera moves little in between. */
@@ -68,8 +69,8 @@ const EDGE_BLEND = 250;
  * tile does not split any more (1.5 of its sides) that is less than a pixel of a phone.
  */
 const FAR_ERROR = 1 / 900;
-/** Only where that is less than this many pixels of the screen, at the camera's zoom. */
-const FAR_PIXELS = 0.8;
+/** Its versions: off by so many times that, for so many times as far away. */
+const FAR_TIMES = [3, 1];
 
 /** Where in the photo a tile's own part of it is: its corner, and its share of the side. */
 class PhotoAt extends MaterialPluginBase {
@@ -172,9 +173,10 @@ function* tileMesh(scene: Scene, material: StandardMaterial, map: FieldMap, tile
   yield;
   const fine = rtin.mesh(errors, FLAT + 0.01);
   yield;
-  // Not beside the map's own terrain: larger triangles reach farther in under it, and showed through.
-  const beside = r.x0 <= skip && r.x1 >= -skip && r.z0 <= skip && r.z1 >= -skip && skip > 0;
-  const coarse = beside ? undefined : rtin.mesh(rtin.errors(meshHeights, far), far);
+  // As exact as ever beside the map's own terrain: larger triangles reach farther in under it, and showed through.
+  const edge = skip + EDGE_BLEND, beside = skip > 0 && r.x0 <= edge && r.x1 >= -edge && r.z0 <= edge && r.z1 >= -edge;
+  const exact = beside ? Float32Array.from(meshHeights, (_, i) => (
+    Math.abs(r.x0 + (i % size) * dx) <= edge && Math.abs(r.z0 + Math.floor(i / size) * dz) <= edge ? 1 / (FLAT + 0.01) : 0)) : undefined;
   const yAt = (col: number, row: number) => {
     const c = Math.min(max, Math.max(0, col)), rw = Math.min(max, Math.max(0, row));
     return meshHeights[rw * size + c] - base;
@@ -220,8 +222,16 @@ function* tileMesh(scene: Scene, material: StandardMaterial, map: FieldMap, tile
       if (t % 3000 === 0) yield;
     }
   };
-  // The far one first: its corners then lie together at the start.
-  if (coarse) yield* addTriangles(coarse);
+  // The coarsest first: its corners then lie together at the start.
+  const versions: FarVersion[] = [];
+  for (const times of FAR_TIMES) {
+    const start = indices.length, error = far * times;
+    const errors = rtin.errors(meshHeights, error, exact?.map((w) => Math.max(1, w * error)));
+    yield;
+    yield* addTriangles(rtin.mesh(errors, error));
+    yield;
+    versions.push({ error, start, count: indices.length - start });
+  }
   const farCount = indices.length;
   yield* addTriangles(fine);
   yield;
@@ -237,24 +247,10 @@ function* tileMesh(scene: Scene, material: StandardMaterial, map: FieldMap, tile
   mesh.material = material;
   mesh.isPickable = false;
   mesh.freezeWorldMatrix();
-  const pick = farCount ? pickFar(mesh, farCount, far) : undefined;
-  return { mesh, pick, hasGeometry: indices.length > 0, chunk: meshHeights === heights ? chunk : { size, heights: meshHeights } };
-}
-
-/** Picks the far triangles, the mesh's first ones, where they are less than FAR_PIXELS off. */
-function pickFar(mesh: Mesh, farCount: number, error: number) {
-  const [sub] = mesh.subMeshes, engine = mesh.getScene().getEngine(), all = sub.indexCount;
-  const { minimumWorld: low, maximumWorld: high } = mesh.getBoundingInfo().boundingBox;
+  const [sub] = mesh.subMeshes, pick = pickFar(mesh, versions);
   sub.indexStart = farCount;
-  sub.indexCount = all - farCount;
-  return (camera: Camera, out: { start: number; count: number }) => {
-    const { x, y, z } = camera.globalPosition;
-    const away = Math.hypot(Math.max(0, low.x - x, x - high.x), Math.max(0, low.y - y, y - high.y), Math.max(0, low.z - z, z - high.z));
-    const pixels = engine.getRenderHeight() / (2 * Math.tan(camera.fov / 2));
-    if (error * pixels >= away * FAR_PIXELS) return;
-    out.start = 0;
-    out.count = farCount;
-  };
+  sub.indexCount = indices.length - farCount;
+  return { mesh, pick, hasGeometry: indices.length > 0, chunk: meshHeights === heights ? chunk : { size, heights: meshHeights } };
 }
 
 /** A square of ground with the photos over it painted on it; next: where it goes once those are there; fresh: photos that came since. */

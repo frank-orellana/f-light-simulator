@@ -3,15 +3,22 @@
 // meshes), in blocks of chunks, one draw call each, so cameras skip the blocks out of sight.
 // Normals come from the terrain itself, so the light has no seams between chunks; skirts hang from
 // chunk edges where two do not fit, a finer one beside a coarser one, so no crack shows the sky through.
+// Each block has coarser versions of itself too, for when it is far away: farBlock.
 import { FLAT, rtinFor } from './rtin.ts';
 import { terrainHeight, terrainReach, type Terrain } from './terrain.ts';
 
 /** One block's mesh: positions from its centre (x, z), the height as it is; clockwise from above. */
-export interface TerrainBlock { x: number; z: number; positions: Float32Array; normals: Float32Array; indices: Uint32Array }
+export interface TerrainBlock {
+  x: number; z: number; positions: Float32Array; normals: Float32Array; indices: Uint32Array;
+}
+/** A version of a block in fewer triangles: its part of the indices, and how far off it may be, m. */
+export interface FarVersion { error: number; start: number; count: number }
 
 /** Chunks a side in one mesh. */
 const BLOCK = 4;
-/** How far skirts hang below the edge, m: more than neighbouring chunks can disagree. */
+/** How far off the coarser versions may be, m. */
+const FAR = [4, 2, 1];
+/** How far skirts hang below the edge, m: more than neighbouring chunks can disagree (a coarser version's, by its error more on both sides). */
 const SKIRT = 6;
 /**
  * Where the edge is at the terrain's lowest (the sea, on a coast), m: no neighbour can be lower
@@ -29,10 +36,12 @@ class Builder {
   readonly positions: number[] = [];
   readonly normals: number[] = [];
   readonly indices: number[] = [];
-  /** The chunks' edges by their two ends, in the order that their own chunk goes round: a neighbour that fits has the same one the other way. */
+  /** The version's chunks' edges by their two ends, in the order that their own chunk goes round: a neighbour that fits has the same one the other way. */
   private readonly edges = new Map<string, readonly [number, number]>();
   /** The skirts' lower corners, by the one above and the depth. */
-  private readonly lower = new Map<number, number>();
+  private readonly lower = new Map<string, number>();
+  /** Each chunk's corners so far, by grid point: the versions share them. */
+  private readonly made = new Map<number, Int32Array>();
   private readonly terrain: Terrain;
   private readonly x0: number;
   private readonly z0: number;
@@ -56,16 +65,22 @@ class Builder {
     return this.positions.length / 3 - 1;
   }
 
-  /** Chunk ci, cj, its south-west corner at x0, z0. */
-  chunk(ci: number, cj: number, x0: number, z0: number, tolerance: number) {
+  /** Chunk ci, cj, its south-west corner at x0, z0; exact: how closely the shore and what is as low is kept. */
+  chunk(ci: number, cj: number, x0: number, z0: number, tolerance: number, exact: number) {
     const { size, heights } = this.terrain.chunks[cj * this.terrain.count + ci];
     const rtin = rtinFor(size);
-    const { vertices, triangles } = rtin.mesh(rtin.errors(heights, tolerance), tolerance);
-    const max = size - 1, spacing = this.terrain.chunk / max;
-    const first = this.positions.length / 3;
+    // Ground at the lowest is painted as sea: none may sink to there, nor the sea rise out of it.
+    // So nothing is off by more than half its height above that.
+    const weights = tolerance > exact ? heights.map((h) => tolerance / Math.min(tolerance, Math.max(exact, (h - this.lowest) / 2))) : undefined;
+    const { vertices, triangles } = rtin.mesh(rtin.errors(heights, tolerance, weights), tolerance);
+    const max = size - 1, spacing = this.terrain.chunk / max, at = cj * this.terrain.count + ci;
+    let made = this.made.get(at);
+    if (!made) this.made.set(at, made = new Int32Array(size * size).fill(-1));
+    const corners = new Uint32Array(vertices.length / 2);
     for (let v = 0; v < vertices.length; v += 2) {
-      const col = vertices[v], row = vertices[v + 1];
-      this.vertex(x0 + col * spacing, heights[row * size + col], z0 + row * spacing, spacing);
+      const col = vertices[v], row = vertices[v + 1], k = row * size + col;
+      if (made[k] < 0) made[k] = this.vertex(x0 + col * spacing, heights[k], z0 + row * spacing, spacing);
+      corners[v / 2] = made[k];
     }
     const col = (i: number) => vertices[2 * i], row = (i: number) => vertices[2 * i + 1];
     const onBorder = (p: number, q: number) => (col(p) === col(q) && (col(p) === 0 || col(p) === max))
@@ -77,8 +92,8 @@ class Builder {
       // seen from above in the scene's left-handed axes, Babylon's front.
       const turn = (col(b) - col(a)) * (row(c) - row(a)) - (row(b) - row(a)) * (col(c) - col(a));
       if (turn <= 0) [b, c] = [c, b];
-      this.indices.push(first + a, first + b, first + c);
-      for (const [p, q] of [[a, b], [b, c], [c, a]]) if (onBorder(p, q)) this.edges.set(this.edge(first + p, first + q), [first + p, first + q]);
+      this.indices.push(corners[a], corners[b], corners[c]);
+      for (const [p, q] of [[a, b], [b, c], [c, a]]) if (onBorder(p, q)) this.edges.set(this.edge(corners[p], corners[q]), [corners[p], corners[q]]);
     }
   }
 
@@ -89,7 +104,7 @@ class Builder {
 
   /** Another vertex this far under vertex i, lit the same. */
   private under(i: number, depth: number) {
-    const { positions: p, normals: n } = this, key = 2 * i + (depth === SKIRT ? 1 : 0), is = this.lower.get(key);
+    const { positions: p, normals: n } = this, key = `${i},${depth}`, is = this.lower.get(key);
     if (is !== undefined) return is;
     this.lower.set(key, p.length / 3);
     p.push(p[3 * i], p[3 * i + 1] - depth, p[3 * i + 2]);
@@ -103,22 +118,46 @@ class Builder {
    * where the whole edge is at the terrain's lowest: the mesh's edges are straight, and no
    * vertex of a neighbour is lower.
    */
-  private skirt(i: number, j: number) {
+  private skirt(i: number, j: number, deep: number) {
     const p = this.positions;
     const low = (k: number) => p[3 * k + 1] <= this.lowest + 1e-3;
-    const depth = low(i) && low(j) ? SHALLOW_SKIRT : SKIRT;
+    const depth = low(i) && low(j) ? SHALLOW_SKIRT : deep;
     const li = this.under(i, depth), lj = this.under(j, depth);
     this.indices.push(i, li, j, j, li, lj);
   }
 
-  /** With skirts where no neighbour in the block fits: the next block has its own rounding, so all along its sides. */
+  /** A version is whole: skirts where no neighbour in the block fits. The next block has its own rounding, so all along its sides. */
+  close(error: number) {
+    for (const [i, j] of this.edges.values()) if (!this.edges.has(this.edge(j, i))) this.skirt(i, j, SKIRT + 2 * error);
+    this.edges.clear();
+  }
+
   block(): TerrainBlock {
-    for (const [i, j] of this.edges.values()) if (!this.edges.has(this.edge(j, i))) this.skirt(i, j);
     return {
       x: this.x0, z: this.z0,
       positions: Float32Array.from(this.positions), normals: Float32Array.from(this.normals), indices: Uint32Array.from(this.indices),
     };
   }
+}
+
+/** The file's rounding, m: how closely the exact ground follows it. */
+const exactly = (terrain: Terrain) => FLAT + terrain.step;
+const lowests = new WeakMap<Terrain, number>();
+function lowestOf(terrain: Terrain) {
+  let lowest = lowests.get(terrain);
+  if (lowest === undefined) {
+    lowest = Infinity;
+    for (const { heights } of terrain.chunks) for (const h of heights) if (h < lowest) lowest = h;
+    lowests.set(terrain, lowest);
+  }
+  return lowest;
+}
+const across = (terrain: Terrain) => Math.ceil(terrain.count / BLOCK);
+/** Block i begun, and its chunks: column and row. */
+function begin(terrain: Terrain, i: number) {
+  const reach = terrainReach(terrain), bi = i % across(terrain) * BLOCK, bj = Math.floor(i / across(terrain)) * BLOCK, chunks: [number, number][] = [];
+  for (let cj = bj; cj < Math.min(terrain.count, bj + BLOCK); cj++) for (let ci = bi; ci < Math.min(terrain.count, bi + BLOCK); ci++) chunks.push([ci, cj]);
+  return { builder: new Builder(terrain, -reach + (bi + BLOCK / 2) * terrain.chunk, -reach + (bj + BLOCK / 2) * terrain.chunk, lowestOf(terrain)), chunks };
 }
 
 /** The terrain's blocks, in rows from the south-west, west to east. */
@@ -132,21 +171,33 @@ export function terrainBlocks(terrain: Terrain): TerrainBlock[] {
 
 /** terrainBlocks, a chunk at a time: up to a second or two in all on a phone. */
 export function* terrainSteps(terrain: Terrain): Generator<undefined, TerrainBlock[]> {
-  const reach = terrainReach(terrain), blocks: TerrainBlock[] = [];
-  const tolerance = FLAT + terrain.step; // the file's rounding
-  let lowest = Infinity;
-  for (const { heights } of terrain.chunks) for (const h of heights) if (h < lowest) lowest = h;
-  for (let bj = 0; bj < terrain.count; bj += BLOCK) {
-    for (let bi = 0; bi < terrain.count; bi += BLOCK) {
-      const block = new Builder(terrain, -reach + (bi + BLOCK / 2) * terrain.chunk, -reach + (bj + BLOCK / 2) * terrain.chunk, lowest);
-      for (let cj = bj; cj < Math.min(terrain.count, bj + BLOCK); cj++) {
-        for (let ci = bi; ci < Math.min(terrain.count, bi + BLOCK); ci++) {
-          block.chunk(ci, cj, -reach + ci * terrain.chunk, -reach + cj * terrain.chunk, tolerance);
-          yield;
-        }
-      }
-      blocks.push(block.block());
+  const reach = terrainReach(terrain), exact = exactly(terrain), blocks: TerrainBlock[] = [];
+  for (let i = 0; i < across(terrain) ** 2; i++) {
+    const { builder, chunks } = begin(terrain, i);
+    for (const [ci, cj] of chunks) {
+      builder.chunk(ci, cj, -reach + ci * terrain.chunk, -reach + cj * terrain.chunk, exact, exact);
+      yield;
     }
+    builder.close(0);
+    blocks.push(builder.block());
   }
   return blocks;
+}
+
+/**
+ * Of block i, its coarser versions in one mesh, the coarsest first, placed as the block is. They take
+ * several times as long to work out as the exact one: a generator, that yields after each chunk.
+ */
+export function* farBlock(terrain: Terrain, i: number): Generator<void, TerrainBlock & { versions: FarVersion[] }> {
+  const reach = terrainReach(terrain), exact = exactly(terrain), versions: FarVersion[] = [], { builder, chunks } = begin(terrain, i);
+  for (const error of FAR) {
+    const start = builder.indices.length;
+    for (const [ci, cj] of chunks) {
+      builder.chunk(ci, cj, -reach + ci * terrain.chunk, -reach + cj * terrain.chunk, error, exact);
+      yield;
+    }
+    builder.close(error);
+    versions.push({ error, start, count: builder.indices.length - start });
+  }
+  return { ...builder.block(), versions };
 }

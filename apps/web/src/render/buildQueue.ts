@@ -22,7 +22,7 @@ let waiting = 0;
 export const buildsWaiting = () => waiting;
 
 export function createBuildQueue() {
-  const jobs = new Map<object, Job>(), ground = new Map<object, Job>();
+  const jobs = new Map<object, Job>(), ground = new Map<object, Job>(), last = new Map<object, Job>();
   /** The one begun and not done yet: no other starts before it ends. */
   let begun: { key: object; steps: Generator<void, void> } | undefined;
   const add = (list: Map<object, Job>, key: object, job: Job) => { if (!list.has(key) && begun?.key !== key) list.set(key, job); };
@@ -31,9 +31,11 @@ export function createBuildQueue() {
     add(key: object, job: Job) { add(jobs, key, job); },
     /** The same, before all of those: ground, which the rest stands on. */
     addGround(key: object, job: Job) { add(ground, key, job); },
+    /** After all of those: what only makes the scene lighter to draw. */
+    addLast(key: object, job: Job) { add(last, key, job); },
     /** Each frame. */
     run() {
-      if (!jobs.size && !ground.size && !begun) return;
+      if (!jobs.size && !ground.size && !last.size && !begun) return;
       const until = performance.now() + Math.min(MOST, LEAST + A_JOB * (jobs.size + ground.size));
       do {
         if (begun) {
@@ -41,7 +43,7 @@ export function createBuildQueue() {
           let done: boolean | undefined = true; // also when it throws: not tried for ever
           try { ({ done } = steps.next()); } finally { if (done) begun = undefined; }
         } else {
-          const list = ground.size ? ground : jobs, [next] = list;
+          const list = ground.size ? ground : jobs.size ? jobs : last, [next] = list;
           if (!next) break;
           const [key, job] = next;
           list.delete(key);
@@ -49,7 +51,7 @@ export function createBuildQueue() {
           if (steps) begun = { key, steps };
         }
       } while (performance.now() < until);
-      waiting = jobs.size + ground.size + (begun ? 1 : 0);
+      waiting = jobs.size + ground.size + last.size + (begun ? 1 : 0);
     },
   };
 }

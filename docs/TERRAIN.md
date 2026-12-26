@@ -42,7 +42,7 @@ How the ground's shape is made, loaded and drawn, and the plan for flying anywhe
   stands every structure on the ground under it. The browser meshes each chunk again at
   1 cm, which rebuilds the same mesh. It takes about 0.35 s for Marshfield on a desktop.
   The ground is 49 meshes (blocks of 4 × 4 chunks), with skirts only where neighbouring chunks
-  of different detail do not fit, seen from one side.
+  of different detail do not fit, seen from one side. Coarser versions for far away come later, in the background (`farBlock`).
 
 ### Kept for later
 
