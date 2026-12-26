@@ -7,7 +7,7 @@ import type { PropBox } from '../props.ts';
 import { mirroredShape, type ShapeEnd, type SolidShape } from '../solidShape.ts';
 import { anglesOf, applyAxes, axesOf, type Axes } from '../turn.ts';
 import { airfoilOutline, THICKNESS_RATIO } from './airfoil.ts';
-import type { ModelPart, ShapePart, Vec2 } from './model.ts';
+import type { ModelPart, ShapePart, SpherePart, Vec2 } from './model.ts';
 import { copiesOf, MODEL_FRAME, placePoint, type Frame } from './place.ts';
 
 export interface Bounds { min: Vec3; max: Vec3 }
@@ -19,13 +19,16 @@ function boundsOf(points: readonly Vec3[]): Bounds {
 
 const range = (points: readonly Vec2[], k: 0 | 1): [number, number] => [Math.min(...points.map((p) => p[k])), Math.max(...points.map((p) => p[k]))];
 
+/** A ball's half sizes along its axes. */
+const radiiOf = ({ radius, stretch = [1, 1, 1] }: SpherePart) => stretch.map((v) => v * radius) as Vec3;
+
 /** A shape's size in its own frame: the true round one, not its triangles'. */
 function shapeBounds(part: ShapePart): Bounds {
   const round = (r: number, y0: number, y1: number): Bounds => ({ min: [-r, y0, -r], max: [r, y1, r] });
   switch (part.shape) {
     case 'box': case 'mesh': return { min: part.size.map((v) => -v / 2) as Vec3, max: part.size.map((v) => v / 2) as Vec3 };
     case 'cylinder': return round(Math.max(part.radius, part.topRadius ?? 0), -part.height / 2, part.height / 2);
-    case 'sphere': return round(part.radius, -part.radius, part.radius);
+    case 'sphere': { const [x, y, z] = radiiOf(part); return { min: [-x, part.dome ? 0 : -y, -z], max: [x, y, z] }; }
     case 'lathe': return round(range(part.profile, 0)[1], ...range(part.profile, 1));
     case 'plate': {
       const [x0, x1] = range(part.outline, 0), [y0, y1] = range(part.outline, 1);
@@ -193,7 +196,10 @@ export function solidBoxes(model: { parts: readonly ModelPart[] }): PropBox[] {
         const { min, max } = shapeBounds(part), stray = Math.max(max[0] - min[0], max[1] - min[1]) * PLATE_STRAY;
         for (const run of runsOf(part.outline, part.thickness / 2)) for (const two of stretches(run, stray)) out.push(stretch(frame, 0, two, false));
       } else if (part.shape === 'sphere') {
-        out.push(boxIn(frame, [0, 0, 0], [part.radius * 2, part.radius * 2, part.radius * 2], { ball: true }));
+        const [x, y, z] = radiiOf(part);
+        if (!part.dome) { out.push(boxIn(frame, [0, 0, 0], [x * 2, y * 2, z * 2], { ball: true })); continue; }
+        const stations = Array.from({ length: 13 }, (_, i): Station => { const a = (Math.PI / 24) * i, r = Math.cos(a); return { t: y * Math.sin(a), at: [0, 0], half: [x * r, z * r] }; });
+        for (const two of stretches(stations, Math.max(x, z) * STRAY)) out.push(stretch(frame, 1, two, true));
       } else {
         const { min, max } = part.shape === 'group' ? partsBounds(part.parts) : shapeBounds(part);
         const middle = min.map((v, k) => (v + max[k]) / 2) as Vec3, size = sub(max, min);

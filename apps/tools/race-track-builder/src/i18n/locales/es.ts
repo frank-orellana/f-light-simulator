@@ -479,7 +479,7 @@ export const es: typeof en = {
     },
     fields: {
       id: 'Nombre', x: 'Derecha (m)', y: 'Arriba (m)', z: 'Frente (m)', heading: 'Rumbo (°)', pitch: 'Cabeceo (°)', roll: 'Alabeo (°)',
-      width: 'Ancho (m)', height: 'Alto (m)', length: 'Largo (m)', radius: 'Radio (m)', topRadius: 'Radio de arriba (m)', hole: 'Radio del hueco (m)', bevel: 'Bordes redondeados (m)', sides: 'Lados', auto: 'según su tamaño', thickness: 'Grosor (m)',
+      width: 'Ancho (m)', height: 'Alto (m)', length: 'Largo (m)', radius: 'Radio (m)', topRadius: 'Radio de arriba (m)', hole: 'Radio del hueco (m)', stretch: 'Estirar', dome: 'Solo la mitad de arriba (una cúpula)', bevel: 'Bordes redondeados (m)', sides: 'Lados', auto: 'según su tamaño', thickness: 'Grosor (m)',
       path: 'Recorrido: derecha, arriba, frente (m)', outline: 'Contorno: derecha, arriba (m)', profile: 'Perfil: radio, arriba (m)',
       material: 'Material', faces: 'Otros materiales en algunas caras', sameFace: 'Como el resto', count: 'Copias', step: 'Cada copia se mueve', mirror: 'Reflejada', detail: 'Se ve con', solid: 'Sólida: las aeronaves chocan', solidShape: 'Se choca como',
       span: 'Envergadura, un lado (m)', chord: 'Cuerda (m)', tipChord: 'Cuerda en la punta (m)', sweep: 'Flecha (m)', inside: 'Dentro del cuerpo (m)', thicknessRatio: 'Grosor ÷ cuerda', airfoil: 'Perfil del ala',
@@ -597,6 +597,8 @@ export const es: typeof en = {
       sides: 'Qué tan redondo es: 6 es un hexágono, 32 se ve liso. La mitad con poco detalle. Vacío: más cuanto más grande',
       bevel: 'Cuánto se redondean sus bordes, con mucho detalle; 0 es vivo. Usa 44 triángulos en vez de 12',
       topRadius: 'Vacío: igual que el radio. 0: un cono',
+      egg: 'Hace un huevo de la bola: su radio por este valor, en cada dirección. 1: una bola',
+      dome: 'Media bola, plana por debajo: un casco, una gorra, un tejado',
       hole: 'Abierto de lado a lado, hasta este radio: un tubo, un neumático. 0: macizo. Desde 5 cm, una aeronave puede entrar',
       mirror: 'Copias reflejadas al otro lado del centro de su grupo, o del modelo',
       detail: 'Una parte simple que solo se ve con poco detalle puede sustituir a muchas pequeñas',

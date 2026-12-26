@@ -93,7 +93,8 @@ interface Painted {
 export interface BoxPart extends PartBase, Painted { shape: 'box'; size: Vec3; bevel?: number; faces?: Partial<Record<BoxFace, string>> }
 /** Upright, round its origin. topRadius: a cone (0) or a taper. hole: the radius of one all through it (a tyre, a pipe). sides: how many it has, half in low detail; missing: by its size. */
 export interface CylinderPart extends PartBase, Painted { shape: 'cylinder'; radius: number; topRadius?: number; hole?: number; height: number; sides?: number }
-export interface SpherePart extends PartBase, Painted { shape: 'sphere'; radius: number }
+/** A ball round its origin. stretch: an egg, its radius times this along x, y and z. dome: its upper half alone, flat below. sides: as a cylinder's. */
+export interface SpherePart extends PartBase, Painted { shape: 'sphere'; radius: number; stretch?: Vec3; dome?: boolean; sides?: number }
 /** A round bar along a path, mitred at its bends. hole: a pipe, open inside to this radius. */
 export interface TubePart extends PartBase, Painted { shape: 'tube'; path: Vec3[]; radius: number; hole?: number }
 /** A flat outline (x, y) as thick as thickness, half to each side along z. */
@@ -280,7 +281,7 @@ const SHAPES: Record<ModelPart['shape'], Fields> = {
     faces: may((v) => isObject(v) && Object.keys(v).every(oneOf(...BOX_FACES)) && Object.values(v).every(isText)),
   },
   cylinder: { ...PAINTED, radius: need(isPositive), topRadius: may((v) => isNumber(v) && v >= 0), hole: may(isPositive), height: need(isPositive), sides: may(isSides) },
-  sphere: { ...PAINTED, radius: need(isPositive) },
+  sphere: { ...PAINTED, radius: need(isPositive), stretch: may((v) => isVec3(v) && v.every(isPositive)), dome: may(isBool), sides: may(isSides) },
   tube: { ...PAINTED, path: need(listOf(isVec3, 2)), radius: need(isPositive), hole: may(isPositive) },
   plate: { ...PAINTED, outline: need(listOf(isVec2, 3)), thickness: need(isPositive) },
   lathe: { ...PAINTED, profile: need(listOf((p) => isVec2(p) && p[0] >= 0, 3)), sides: may(isSides) },

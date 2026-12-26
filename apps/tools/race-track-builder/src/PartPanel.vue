@@ -109,6 +109,12 @@ function setCount(e: Event) {
       </template>
       <label v-if="part.shape !== 'sphere'" :title="tm.tips.hole">{{ tm.fields.hole }}<input type="number" min="0" step="0.01" :value="part.hole ?? 0" @change="emit('patch', { hole: numberOf($event) || undefined })"></label>
     </div>
+    <template v-if="part.shape === 'sphere'">
+      <div class="xyz">
+        <label v-for="a in AXES" :key="a" :title="tm.tips.egg">{{ tm.fields.stretch }} {{ 'xyz'[a] }}<input type="number" min="0" step="0.05" :value="round((part.stretch ?? [1, 1, 1])[a])" @change="emit('patch', { stretch: withAxis(part.stretch ?? [1, 1, 1], a, $event) })"></label>
+      </div>
+      <label class="check" :title="tm.tips.dome"><input type="checkbox" :checked="part.dome" @change="emit('patch', { dome: ($event.target as HTMLInputElement).checked || undefined })">{{ tm.fields.dome }}</label>
+    </template>
     <PointsField v-if="part.shape === 'tube'" :label="tm.fields.path" :tip="tm.tips.path" :points="part.path" :least="2" @change="emit('patch', { path: $event as Vec3[] })" />
     <template v-if="part.shape === 'plate'">
       <label :title="tm.tips.thickness">{{ tm.fields.thickness }}<input type="number" min="0" step="0.01" :value="round(part.thickness)" @change="emit('patch', { thickness: numberOf($event) ?? 0 })"></label>
@@ -116,7 +122,7 @@ function setCount(e: Event) {
     </template>
     <PointsField v-if="part.shape === 'lathe'" :label="tm.fields.profile" :tip="tm.tips.profile" :points="part.profile" :least="3" @change="emit('patch', { profile: $event as Vec2[] })" />
 
-    <label v-if="part.shape === 'cylinder' || part.shape === 'lathe'" :title="tm.tips.sides">{{ tm.fields.sides }}<input type="number" min="3" max="64" step="1" :value="part.sides" :placeholder="tm.fields.auto" @change="emit('patch', { sides: numberOf($event) })"></label>
+    <label v-if="part.shape === 'cylinder' || part.shape === 'lathe' || part.shape === 'sphere'" :title="tm.tips.sides">{{ tm.fields.sides }}<input type="number" min="3" max="64" step="1" :value="part.sides" :placeholder="tm.fields.auto" @change="emit('patch', { sides: numberOf($event) })"></label>
 
     <template v-if="part.shape === 'wing'">
       <div class="pairs">

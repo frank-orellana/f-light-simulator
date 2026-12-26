@@ -170,7 +170,11 @@ function resized(part: ModelPart, f: Vec3): ModelPart {
       ...part, radius: size(part.radius * across), height: size(part.height * f[1]),
       ...(part.topRadius ? { topRadius: size(part.topRadius * across) } : {}), ...(part.hole ? { hole: size(part.hole * across) } : {}),
     };
-    case 'sphere': return { ...part, radius: size(part.radius * oneOf(f)) };
+    case 'sphere': {
+      if (whole) return { ...part, radius: size(part.radius * f[0]) };
+      const { stretch: _, ...ball } = part, stretch = (part.stretch ?? [1, 1, 1]).map((v, k) => size(v * f[k])) as Vec3;
+      return stretch.every((v) => v === 1) ? ball : { ...ball, stretch };
+    }
     // A bar gets longer, not thicker, unless it is resized as a whole.
     case 'tube': return { ...part, path: part.path.map((p) => point([p[0] * f[0], p[1] * f[1], p[2] * f[2]])), ...(whole ? { radius: size(part.radius * f[0]), ...(part.hole ? { hole: size(part.hole * f[0]) } : {}) } : {}) };
     case 'plate': return { ...part, outline: part.outline.map((p): Vec2 => [metres(p[0] * f[0]), metres(p[1] * f[1])]), thickness: size(part.thickness * f[2]) };

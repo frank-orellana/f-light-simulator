@@ -2,7 +2,7 @@
 // the game loads, so what is edited is what is shown (docs/MODELS.md).
 import { cross, dot, normalize, sub, type Vec3 } from '../math.ts';
 import { airfoilOutline, THICKNESS_RATIO } from './airfoil.ts';
-import { BOX_FACES, type LoftPart, type LoftSection, type Model, type ModelPart, type PartRole, type PartSeen, type PlatePart, type ShapePart, type TubePart, type Vec2, type WingControl, type WingPart } from './model.ts';
+import { BOX_FACES, type LoftPart, type LoftSection, type Model, type ModelPart, type PartRole, type PartSeen, type PlatePart, type ShapePart, type SpherePart, type TubePart, type Vec2, type WingControl, type WingPart } from './model.ts';
 import { copiesOf, MODEL_FRAME, placePoint, type Frame } from './place.ts';
 
 export type Detail = 'high' | 'low';
@@ -65,6 +65,10 @@ export function sidesFor(radius: number, detail: Detail): number {
   const high = Math.max(8, Math.min(32, Math.round(8 + radius * 40)));
   return detail === 'high' ? high : Math.max(5, Math.round(high / 2));
 }
+
+/** The sides given, half in low detail; else by its size. */
+const sidesOf = (given: number | undefined, radius: number, detail: Detail) =>
+  (given ? (detail === 'high' ? given : Math.max(3, Math.round(given / 2))) : sidesFor(radius, detail));
 
 /** Profile corners sharper than this stay sharp, rad. */
 const CREASE = (40 * Math.PI) / 180;
@@ -134,7 +138,7 @@ const anticlockwise = (outline: readonly Vec2[]): Vec2[] => (areaOf(outline) < 0
 /** An outline (radius, y) turned about y. round: no corner of the outline stays sharp. */
 function latheTriangles(profile: readonly Vec2[], detail: Detail, given?: number, round = false): Triangle[] {
   const line = anticlockwise(profile), n = line.length;
-  const widest = Math.max(...line.map((p) => p[0])), sides = given ? (detail === 'high' ? given : Math.max(3, Math.round(given / 2))) : sidesFor(widest, detail);
+  const widest = Math.max(...line.map((p) => p[0])), sides = sidesOf(given, widest, detail);
   // From axis to axis, the side along the axis itself is not turned.
   const axis = line.findIndex((p, i) => p[0] === 0 && line[(i + 1) % n][0] === 0);
   const start = axis + 1, count = axis < 0 ? n : n - 1;
@@ -169,9 +173,23 @@ function latheTriangles(profile: readonly Vec2[], detail: Detail, given?: number
   return out;
 }
 
+/** A ball, an egg or its upper half. */
+function ballTriangles({ radius, stretch, dome, sides }: SpherePart, detail: Detail): Triangle[] {
+  const round = sidesOf(sides, radius, detail);
+  const around = latheTriangles(dome ? [[0, 0], ...domeProfile(radius, round)] : circleProfile(radius, round), detail, sides, !dome);
+  if (!stretch) return around;
+  return around.map((t) => ({ ...t, corners: t.corners.map((c) => ({ ...c, p: c.p.map((v, k) => v * stretch[k]) as Vec3 })) as Triangle['corners'] }));
+}
+
+/** A quarter of a circle, from its widest up to the axis: steps small enough to look round. */
+function domeProfile(radius: number, sides: number): Vec2[] {
+  const n = Math.max(3, Math.round(sides / 4));
+  return Array.from({ length: n + 1 }, (_, i): Vec2 => [i === n ? 0 : radius * Math.cos((Math.PI / 2) * (i / n)), radius * Math.sin((Math.PI / 2) * (i / n))]);
+}
+
 /** A half circle from axis to axis. */
-function circleProfile(radius: number, detail: Detail): Vec2[] {
-  const n = Math.max(3, Math.round(sidesFor(radius, detail) / 2));
+function circleProfile(radius: number, sides: number): Vec2[] {
+  const n = Math.max(3, Math.round(sides / 2));
   return Array.from({ length: n + 1 }, (_, i): Vec2 => {
     const t = -Math.PI / 2 + (Math.PI * i) / n;
     return [i === 0 || i === n ? 0 : radius * Math.cos(t), radius * Math.sin(t)];
@@ -360,7 +378,7 @@ function shapeTriangles(part: ShapePart, detail: Detail): Triangle[] {
     case 'box': return part.bevel && detail === 'high' ? bevelledBox(part.size, part.bevel) : boxTriangles(part.size);
     case 'mesh': return boxTriangles(part.size); // without its piece at hand
     case 'cylinder': return latheTriangles(cylinderProfile(part.radius, part.topRadius ?? part.radius, part.height, part.hole), detail, part.sides);
-    case 'sphere': return latheTriangles(circleProfile(part.radius, detail), detail, undefined, true);
+    case 'sphere': return ballTriangles(part, detail);
     case 'lathe': return latheTriangles(part.profile, detail, part.sides);
     case 'tube': return tubeTriangles(part, detail);
     case 'plate': return plateTriangles(part);

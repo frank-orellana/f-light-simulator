@@ -52,12 +52,13 @@ A small format of our own, like an SVG in 3D. The types and what each field mean
 }
 ```
 
-- **Shapes:** `box`, `cylinder` (also cones and tapers), `sphere`, `tube` (a bar along a path),
+- **Shapes:** `box`, `cylinder` (also cones and tapers), `sphere` (a ball; with `stretch` an egg, with
+  `dome` its upper half: heads, helmets, caps, roofs), `tube` (a bar along a path),
   `plate` (a flat outline with a thickness: signs, side panels), `lathe` (an outline turned about
   y: tyres, bowls), `wing` (one side of a wing or tail, with its control surfaces), `loft` (a body
   through rounded sections), `mesh` (a piece of an outside model, "Importing models") and `group`
   (parts that move together).
-- **`sides`** on a cylinder or a lathe: how round it is. Missing: by its size, which is coarse on something as
+- **`sides`** on a cylinder, a ball or a lathe: how round it is. Missing: by its size, which is coarse on something as
   small as a whoop's duct.
 - **`bevel`** on a box: how far its edges are rounded off, m, in high detail. Its sides stay flat, and the strips
   between them are shaded round: 44 triangles in place of 12.

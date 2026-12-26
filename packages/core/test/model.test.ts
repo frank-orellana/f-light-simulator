@@ -63,6 +63,8 @@ test('mesh: every shape is closed, faces out and has the volume it should, in bo
       ['cone', { shape: 'cylinder', radius: 0.5, topRadius: 0, height: 3 }, cylinder],
       ['taper', { shape: 'cylinder', radius: 0.5, topRadius: 0.25, height: 3 }, cylinder * (1 + 0.5 + 0.25)],
       ['sphere', { shape: 'sphere', radius: 0.5 }, undefined],
+      ['egg', { shape: 'sphere', radius: 0.5, stretch: [1, 2, 0.5] }, undefined],
+      ['dome', { shape: 'sphere', radius: 0.5, stretch: [1, 0.6, 1.2], dome: true }, undefined],
       // Radius 0.2 to 0.3, its height going from 0.2 to 0.1: the sum of radius times height.
       ['tyre', { shape: 'lathe', profile: TYRE }, ring * (0.01 - 0.019 / 3)],
       ['tube', { shape: 'tube', radius: 0.05, path: [[0, 0, 0], [0, 0, 2]] }, tube * 2],
@@ -92,6 +94,9 @@ test('mesh: every shape is closed, faces out and has the volume it should, in bo
   }
   const ball = volumeOf(meshesOf([{ id: 'p', shape: 'sphere', radius: 0.5, material: 'red' }]));
   assert.ok(ball > 0.48 && ball < Math.PI / 6);
+  const part = (more: object) => volumeOf(meshesOf([{ id: 'p', shape: 'sphere', radius: 0.5, material: 'red', ...more }]));
+  assert.ok(near(part({ stretch: [1, 2, 0.5] }), ball, 1e-6), 'an egg');
+  assert.ok(near(part({ dome: true }) / ball, 0.5, 0.02), 'a dome');
 });
 
 test('triangulate: a hollow outline with points along its sides keeps its area', () => {
@@ -167,7 +172,7 @@ test('solids: boxes hold every point of the solid part drawn (nearly, if round),
   const place = { at: [2, 1, -1], heading: 0.5, pitch: -0.4, roll: 0.3, mirror: 'x', repeat: { count: 2, step: [0, 3, 0.5] }, solid: true, material: 'red' };
   const shapes: Record<string, unknown>[] = [
     { shape: 'box', size: [1, 0.5, 2] }, { shape: 'cylinder', radius: 0.3, height: 1 }, { shape: 'plate', outline: L, thickness: 0.2 },
-    { shape: 'lathe', profile: TYRE }, { shape: 'sphere', radius: 0.4 }, { shape: 'tube', radius: 0.05, path: [[0, 0, 0], [0.3, 1, 0.2]] },
+    { shape: 'lathe', profile: TYRE }, { shape: 'sphere', radius: 0.4 }, { shape: 'sphere', radius: 0.4, stretch: [1, 1.5, 0.7] }, { shape: 'sphere', radius: 0.4, stretch: [1, 0.8, 1.3], dome: true }, { shape: 'tube', radius: 0.05, path: [[0, 0, 0], [0.3, 1, 0.2]] },
   ];
   const holds = (b: PropBox, p: Vec3, spare: number) => axesOf(b.heading, b.pitch, b.roll).every((a, k) => Math.abs(dot(sub(p, b.at), a)) <= b.size[k] / 2 + spare);
   for (const shape of shapes) {
@@ -175,7 +180,7 @@ test('solids: boxes hold every point of the solid part drawn (nearly, if round),
     const boxes = solidBoxes(m);
     // A lathe is followed by a few stretches, a little inside it in places.
     const spare = shape.shape === 'lathe' ? 0.04 : 1e-6;
-    if (shape.shape !== 'lathe') assert.equal(boxes.length, shape.shape === 'plate' ? 8 : 4); // the L is two pieces
+    if (shape.shape !== 'lathe') assert.equal(boxes.length, shape.shape === 'plate' ? 8 : 'dome' in shape ? 16 : 4); // the L is two pieces, a dome four
     for (const { p } of trianglesOf(modelMeshes(m, 'high'))) {
       for (const c of p) assert.ok(boxes.some((b) => holds(b, c, spare)), `${String(shape.shape)} at ${c.join()}`);
     }

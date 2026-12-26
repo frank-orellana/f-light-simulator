@@ -6,7 +6,7 @@ import {
   takeAgain, updateMaterial, updatePart,
 } from '../src/model/edits.ts';
 import { modelToJson } from '../src/model/modelJson.ts';
-import { filesOf, parseModel, type BoxPart, type CylinderPart, type GroupPart, type Model, type ShapePart, type TubePart } from '../src/model/model.ts';
+import { filesOf, parseModel, type BoxPart, type CylinderPart, type SpherePart, type GroupPart, type Model, type ShapePart, type TubePart } from '../src/model/model.ts';
 import { MODELS } from '../src/model/models.ts';
 import { firstFrames } from '../src/model/place.ts';
 import { modelBounds, solidBoxes } from '../src/model/solids.ts';
@@ -87,7 +87,8 @@ test('resizePart: along its own axes; round stays round; a group as a whole', ()
   assert.deepEqual(get<BoxPart>('box', [2, 1, 0.5]).size, [2, 1, 0.5]);
   const can = get<CylinderPart>('cylinder', [1, 3, 2]);
   assert.deepEqual([can.radius, can.height], [0.5, 1.5]);
-  assert.equal(get<CylinderPart>('sphere', [1, 2, 1]).radius, 0.5);
+  assert.deepEqual(get<SpherePart>('sphere', [1, 2, 1]).stretch, [1, 2, 1]);
+  assert.deepEqual([get<SpherePart>('sphere', [2, 2, 2]).radius, get<SpherePart>('sphere', [2, 2, 2]).stretch], [0.5, undefined]);
   const longer = get<TubePart>('tube', [2, 1, 1]), whole = get<TubePart>('tube', [2, 2, 2]);
   assert.deepEqual([longer.path[0][0], longer.radius, whole.radius], [-0.8, 0.03, 0.06]);
   // Pulled down to nothing: still a box.
