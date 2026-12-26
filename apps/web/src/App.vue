@@ -1847,7 +1847,11 @@ async function fly(choice: FlightChoice) {
     if (latest()) showHint(t.inGame.startFailed, FAILED_MS);
   } finally {
     clearTimeout(slow);
-    if (latest()) starting.value = false;
+    if (latest()) {
+      starting.value = false;
+      recentFps.length = 0; // the last flight's say nothing of this one
+      settling = START_SECONDS;
+    }
   }
 }
 async function startFlight(choice: FlightChoice, latest: () => boolean) {
@@ -2486,6 +2490,8 @@ const viewCosts = createViewCosts();
 
 /** The flight's report: ended with it, or only kept while it goes on. */
 function reportFrames(ended = true) {
+/** Nor these after a flight starts: its scenery, shaders and aircraft still come in. */
+const START_SECONDS = 15;
   if (previewSlug.value && !previewTelemetry.value) return;
   const totals = ended ? frameStats.take() : frameStats.totals(), views = ended ? viewCosts.take() : viewCosts.totals();
   keptAt = ended ? 0 : frameStats.seconds;

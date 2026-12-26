@@ -1,7 +1,7 @@
 // What kind of device the game runs on, from what the browser tells: plain data in, so the
 // first graphics preset and layout are tested here (todo/platforms.md, "Platform detection in
 // one place"). The web game's platform/device.ts reads the browser and asks these.
-import { isStrongHeadsetGpu, isWeakMobileGpu } from './gpu.ts';
+import { isStrongHeadsetGpu, isStrongPhoneGpu, isWeakMobileGpu } from './gpu.ts';
 import type { GraphicsPreset } from './settings.ts';
 
 /**
@@ -33,7 +33,7 @@ export interface DeviceHints {
 /**
  * A first guess at the graphics preset, before anything is measured. Device details only
  * hint at speed, so the game also lowers an automatic preset when it runs slowly (App.vue).
- * Phones with few cores or little memory get low, other phones medium, headsets high from a
+ * Phones with few cores or little memory get low, those with a strong graphics chip high, other phones medium, headsets high from a
  * Quest 3's chip up (84 fps on High in its flat browser) and medium below (Quest 2), computers
  * high, but medium for computers with few cores or little memory (weak laptops, often with sharp
  * screens). A phone whose browser does not tell the memory (Firefox; Chromium over plain HTTP)
@@ -46,6 +46,7 @@ export function presetFor(device: DeviceHints): GraphicsPreset {
   const memory = device.memory;
   if (!device.touch) return cores <= 4 || (memory !== undefined && memory <= 4) ? 'medium' : 'high';
   if (cores <= 4 || (memory !== undefined && memory <= 3)) return 'low';
+  if (isStrongPhoneGpu(device.gpu)) return 'high';
   return memory === undefined && isWeakMobileGpu(device.gpu) ? 'low' : 'medium';
 }
 

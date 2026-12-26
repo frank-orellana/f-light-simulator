@@ -39,7 +39,10 @@ test('the first preset on phones: low when weak or with a budget chip and no mem
   assert.equal(presetFor({ headset: false, touch: true, cores: 8, memory: 3 }), 'low');
   assert.equal(presetFor({ headset: false, touch: true, cores: 8, memory: 8 }), 'medium');
   assert.equal(presetFor({ headset: false, touch: true, cores: 8, gpu: 'PowerVR Rogue GE8320' }), 'low');
-  assert.equal(presetFor({ headset: false, touch: true, cores: 8, gpu: 'Adreno (TM) 750' }), 'medium');
+  assert.equal(presetFor({ headset: false, touch: true, cores: 8, gpu: 'Adreno (TM) 750' }), 'high');
+  const strong = (gpu: string) => presetFor({ headset: false, touch: true, cores: 8, memory: 8, gpu });
+  for (const gpu of ['Adreno (TM) 660', 'Adreno (TM) 830', 'Immortalis-G925 MC12']) assert.equal(strong(gpu), 'high', gpu);
+  for (const gpu of ['Adreno (TM) 650', 'Adreno (TM) 710', 'Adreno (TM) 720', 'Adreno (TM) 810', 'Mali-G78 MP14', 'Adreno (TM) 650, or similar']) assert.equal(strong(gpu), 'medium', gpu);
 });
 
 test('the layout: headsets, computers, and touch screens by their short side', () => {

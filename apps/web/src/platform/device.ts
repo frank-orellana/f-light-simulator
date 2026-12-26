@@ -47,7 +47,7 @@ export function guessPreset(): GraphicsPreset {
   const headset = isHeadset(), touch = !headset && prefersTouch();
   const cores = navigator.hardwareConcurrency, memory = deviceMemory();
   // The chip's name costs a WebGL context: read it only where presetFor looks at it.
-  const gpu = headset || (touch && (cores || 4) > 4 && memory === undefined) ? gpuName() : undefined;
+  const gpu = headset || (touch && (cores || 4) > 4) ? gpuName() : undefined;
   return presetFor({ headset, touch, cores, memory, gpu });
 }
 
