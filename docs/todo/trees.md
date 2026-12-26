@@ -17,6 +17,9 @@ The plan is TREES.md; steps in its order.
         changes shape at the hand-over.
       - [ ] If chosen: make it the game's only set, and delete what it replaces and the `tree_set` switch.
       - [ ] Check that what is solid matches its shapes.
+- [ ] Distant trees still sparkle a little in VR with "Steady distant trees" on, though much better than before
+      (Frank, Quest 3, 2026-12-25). For when the trees are improved; causes and what was done: PERFORMANCE.md,
+      "Distant trees that flicker".
 - [ ] Measure trees: fixed camera spots, a baseline per preset, on each device:
       - [ ] A desktop.
       - [ ] Quest 3.
