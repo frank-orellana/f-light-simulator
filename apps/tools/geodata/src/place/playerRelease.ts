@@ -4,6 +4,7 @@
 //   tiles/LICENCE.txt           that of the tiles made with OpenStreetMap, there before any of them
 //   tiles/<set>/<kind>/z/x/y    the distant scenery: a set holds what was new or changed in its release
 //   tiles/<set>.json            the set each tile is in, as of this one (core tileList.ts); never changed either
+//   airports/<sha>.json         the world's airports, to search (airportList.ts)
 //   releases/<slug>.json        each version that was in the list, for undo
 //   releases/tiles-<set>.json   the SHA-256 of every tile, as of a set
 // The list is written after every file it names was read back, so a release that stops halfway shows
@@ -147,6 +148,15 @@ async function putTiles(store: ReleaseStore, folder: string, tiles: readonly Fli
   await store.put(listOf(to), encode(have));
   return { folder: to, added: fresh.size, missing };
 }
+
+/** Puts the world's airports beside the maps, when they are not those already there. */
+export const releaseAirports = (store: ReleaseStore, text: string): Promise<boolean> => inTurn(async () => {
+  const list = await readJson<PlayerIndex>(store, 'index.json'), airports = `airports/${sha(text).slice(0, 12)}.json`;
+  if (!list || list.value.airports === airports) return false;
+  await putChecked(store, airports, Buffer.from(text));
+  await store.put('index.json', encode({ ...list.value, generated: new Date().toISOString(), airports }), list.tag);
+  return true;
+});
 
 export async function playerState(store: ReleaseStore, slug: string): Promise<PlayerState> {
   const opened = await open(store, cleanSlug(slug));

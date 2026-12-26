@@ -36,7 +36,7 @@ import { canFullscreen, canRotateScreen, fullscreen, rotateScreen, toggleFullscr
 import { MAP_ART, SKY } from './mapArt';
 import { ensureFocus, moveFocus } from './controllerFocus';
 import {
-  getBasicAirport, rememberBasicAirport, searchRemoteAirports, type ResolvedPlaceEntry,
+  getBasicAirport, rememberBasicAirport, searchWorldAirports, type ResolvedPlaceEntry,
 } from '../platform/places';
 
 export interface FlightChoice {
@@ -113,7 +113,7 @@ watch(mapQuery, (q) => {
   searchingAirports.value = true;
   const seq = ++searchSeq;
   searchTimer = setTimeout(async () => {
-    const hits = await searchRemoteAirports(clean);
+    const hits = await searchWorldAirports(clean);
     if (seq !== searchSeq) return;
     remoteAirports.value = hits;
     searchingAirports.value = false;

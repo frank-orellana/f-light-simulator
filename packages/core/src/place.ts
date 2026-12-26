@@ -147,6 +147,8 @@ export interface PlaceIndex {
   generated: string;
   /** The newest set of the distant scenery (tiles/9; which set each tile is in: tiles/9.json, tileList.ts); absent: the folder tiles, with no sets. */
   tiles?: string;
+  /** The world's airports to search (airportList.ts); absent: airports.json. */
+  airports?: string;
   places: PlaceIndexEntry[];
 }
 

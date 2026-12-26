@@ -246,6 +246,8 @@ export interface PlaceFile { path: string; bytes: number; sha256: string }
 export interface PlaceIndex {
   schema: typeof INDEX_SCHEMA;
   generated: string;
+  /** The world's airports to search, in a store (playerRelease.ts). */
+  airports?: string;
   places: PlaceIndexEntry[];
 }
 

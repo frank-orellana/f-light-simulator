@@ -121,7 +121,14 @@ export async function loadOurAirports(db?: DatabaseSync | null): Promise<Airport
 function enrich(a: AirportItem, db: DatabaseSync | null): AirportItem {
   if (!db) return a;
   const faa = lookupFaaAirport(db, [a.code, a.ident, a.local, a.iata]);
-  return faa ? { ...a, faa } : a;
+  // The FAA's codes are its own: another country's airport may have the same one.
+  return faa && Math.hypot(faa.lat! - a.lat, faa.lon! - a.lon) < 0.2 ? { ...a, faa } : a;
+}
+
+/** Every open airport, the most important first. */
+export async function everyAirport(db: DatabaseSync): Promise<AirportItem[]> {
+  const rank = (a: AirportItem) => TYPE_RANK[a.type] ?? 6;
+  return (await loadOurAirports(db)).map((a) => enrich(a, db)).sort((a, b) => rank(a) - rank(b));
 }
 
 export async function searchAirports(qIn: string, db: DatabaseSync | null): Promise<AirportItem[]> {
