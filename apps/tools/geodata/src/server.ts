@@ -834,7 +834,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     const tile = keptWorldTile(kind, f)
       ?? (process.env.GEODATA_ON_DEMAND_TILES === '0' ? null : await getOrBakeWorldTile(db, kind, { z, x, y }, PLACES_DIR));
     if (!tile) return send(res, 404, { error: 'not found' });
-    res.writeHead(200, { 'Content-Type': mime, 'Cache-Control': 'public, max-age=86400' });
+    res.writeHead(200, { 'Content-Type': mime, 'Cache-Control': 'public, max-age=600' }); // they are remade while we work on them
     res.end(tile);
     return;
   }
