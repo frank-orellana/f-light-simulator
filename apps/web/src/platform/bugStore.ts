@@ -3,23 +3,34 @@
 import type { BugFile, BugReport } from '@f-light/core/bugReport';
 import type { FlightPiece } from '@f-light/core/flightRecording';
 
-export interface PageRecord { id: string; opened: number; at: number; log: string; info: Record<string, unknown>; flightMeta?: Record<string, string | number | boolean> }
+export interface PageRecord { id: string; opened: number; at: number; info: Record<string, unknown>; flightMeta?: Record<string, string | number | boolean> }
+/** Apart from the record: it is the largest, and seldom changes in flight. */
+export interface PageLog { id: string; log: string }
 export interface KeptPiece extends FlightPiece { page: string; n: number }
 export interface Unsent { id: string; report: BugReport; files: Partial<Record<BugFile, Blob>> }
-interface Kept { pages: PageRecord; flights: KeptPiece; outbox: Unsent }
+interface Kept { pages: PageRecord; logs: PageLog; flights: KeptPiece; outbox: Unsent }
 type StoreName = keyof Kept;
 
 let opening: Promise<IDBDatabase> | undefined;
 function open(): Promise<IDBDatabase> {
   return opening ??= new Promise((resolve, reject) => {
-    const asked = indexedDB.open('f-light-bugs', 1);
+    const asked = indexedDB.open('f-light-bugs', 2);
     asked.onupgradeneeded = () => {
-      asked.result.createObjectStore('pages', { keyPath: 'id' });
-      asked.result.createObjectStore('flights', { keyPath: ['page', 'n'] });
-      asked.result.createObjectStore('outbox', { keyPath: 'id' });
+      const make = (name: StoreName, keyPath: string | string[]) => { if (!asked.result.objectStoreNames.contains(name)) asked.result.createObjectStore(name, { keyPath }); };
+      make('pages', 'id');
+      make('logs', 'id');
+      make('flights', ['page', 'n']);
+      make('outbox', 'id');
     };
-    asked.onsuccess = () => resolve(asked.result);
-    asked.onerror = () => reject(asked.error ?? new Error('IndexedDB'));
+    asked.onsuccess = () => {
+      const db = asked.result;
+      db.onversionchange = () => { db.close(); opening = undefined; }; // for a newer page's upgrade
+      opening = Promise.resolve(db); // also when it was blocked until now
+      resolve(db);
+    };
+    asked.onerror = () => { opening = undefined; reject(asked.error ?? new Error('IndexedDB')); }; // the next time asks again
+    // A report must not wait for that page to close: all calls fail until this same request succeeds. Another would queue behind it and never answer.
+    asked.onblocked = () => reject(new Error('IndexedDB: an older page holds it'));
   });
 }
 
@@ -36,6 +47,7 @@ const ofPage = (page: string, below = Infinity) => IDBKeyRange.bound([page, 0], 
 
 export const put = <S extends StoreName>(store: S, value: Kept[S]) => run(store, 'readwrite', (s) => s.put(value));
 export const all = <S extends StoreName>(store: S) => run(store, 'readonly', (s) => s.getAll() as IDBRequest<Kept[S][]>);
-export const remove = (store: 'pages' | 'outbox', id: string) => run(store, 'readwrite', (s) => s.delete(id));
+export const remove = (store: 'pages' | 'logs' | 'outbox', id: string) => run(store, 'readwrite', (s) => s.delete(id));
+export const logOf = async (page: string) => (await run('logs', 'readonly', (s) => s.get(page) as IDBRequest<PageLog | undefined>))?.log;
 export const piecesOf = (page: string) => run('flights', 'readonly', (s) => s.getAll(ofPage(page)) as IDBRequest<KeptPiece[]>);
 export const removePieces = (page: string, below?: number) => run('flights', 'readwrite', (s) => s.delete(ofPage(page, below)));

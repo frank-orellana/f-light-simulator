@@ -61,7 +61,7 @@ same in dev, on the test server and for players: only the API's address and wher
   device, the last minutes flown where the build has the flight log, and on a dev server the copy, the commit and the code not
   committed (`/dev-state`, apps/web/devState.ts). E-mail and password fields, and anything marked `data-private`, are blanked.
 - A page that dies can send nothing, so every 5 s each page leaves its log, state and newest piece of flight on the device
-  (`bugStore.ts`, IndexedDB; under 2 ms on a PC). A report takes those of the page before along, and after a crash or a fatal
+  (`bugStore.ts`, IndexedDB; 1.5 ms on the Blackview, whose frames right after are no longer than others, 2026-12-26). A report takes those of the page before along, and after a crash or a fatal
   error the game asks for one beside the tab.
 - Each is kept on the device until the server has it (the newest 10). One that finds no server goes at the next start, when the
   device is online again, and is tried again while the game is open: after 30 s, then twice as long each time, to 10 minutes.

@@ -7,7 +7,7 @@ import {
 } from '@f-light/core/bugReport';
 import { joinPieces, type FlightPiece, type FlightRecording } from '@f-light/core/flightRecording';
 import { logLine, pageLog } from './bugLog';
-import { all, piecesOf, put, remove, removePieces, type PageRecord, type Unsent } from './bugStore';
+import { all, logOf, piecesOf, put, remove, removePieces, type PageRecord, type Unsent } from './bugStore';
 import { deviceMemory } from './device';
 import { crashedPage, livePages, pageId } from './errors';
 import { runtime } from './runtime';
@@ -118,7 +118,7 @@ async function gather(description: string, picture: HTMLCanvasElement | undefine
   const flight = sources?.flight, now = safely(() => (flight ? joinPieces([flight.piece()], flight.meta()) : undefined));
   if (typeof now === 'object' && now.samples.length) files.flight = asJson(now);
   if (before) {
-    files.previous = asText(before.log);
+    files.previous = asText(await logOf(before.id).catch(() => undefined) ?? '');
     const flown = before.flightMeta && joinPieces(await piecesOf(before.id).catch(() => []), before.flightMeta);
     if (flown?.samples.length) files.previousFlight = asJson(flown);
   }
@@ -218,10 +218,14 @@ function keepRecord() {
     busy = true;
     try {
       const flight = sources?.flight, next = flight?.piece(piece), flown = !!next?.samples.length;
-      if (flown || logged !== pageLog.count) {
+      const news = logged !== pageLog.count;
+      if (news) {
         logged = pageLog.count;
+        await put('logs', { id: pageId, log: pageLog.text() });
+      }
+      if (flown || news) {
         const info = told(sources?.info);
-        await put('pages', { id: pageId, opened, at: Date.now(), log: pageLog.text(), info: typeof info === 'object' ? info : { game: info }, flightMeta: flight?.meta() });
+        await put('pages', { id: pageId, opened, at: Date.now(), info: typeof info === 'object' ? info : { game: info }, flightMeta: flight?.meta() });
       }
       if (flown) {
         piece = next;
@@ -241,6 +245,7 @@ async function forgetOldPages() {
   for (const page of await all('pages')) {
     if (page.id === pageId || Date.now() - page.at < DAY) continue;
     await removePieces(page.id);
+    await remove('logs', page.id);
     await remove('pages', page.id);
   }
 }
