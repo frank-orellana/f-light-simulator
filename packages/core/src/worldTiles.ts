@@ -290,7 +290,6 @@ export class WorldGround {
   private readonly surfaceRevisions = new Map<string, number>();
   readonly origin: GeoPoint;
   private readonly boxes = new Map<string, readonly Structure[]>();
-  private _solids: readonly Structure[] = [];
   /** The buildings of a city's own model that are loaded, to fly into. */
   city?: CitySolids;
   constructor(origin: GeoPoint) {
@@ -307,15 +306,17 @@ export class WorldGround {
     return out;
   }
 
-  /** What stands on a tile and can be flown into (parked airliners); none: it is gone. */
-  setSolids(tile: string, solids: readonly Structure[]) {
-    if (solids.length) this.boxes.set(tile, solids);
-    else if (!this.boxes.delete(tile)) return;
-    this._solids = [...this.boxes.values()].flat();
+  /** What stands on a tile, or a part of what does, and can be flown into (parked airliners, buildings); none: it is gone. */
+  setSolids(name: string, solids: readonly Structure[]) {
+    if (solids.length) this.boxes.set(name, solids);
+    else if (!this.boxes.delete(name)) return;
+    this.solidsVersion++;
   }
 
-  /** All of them: another list whenever one changes. */
-  get solids() { return this._solids; }
+  /** All of them, by the name they were given. */
+  get solids(): ReadonlyMap<string, readonly Structure[]> { return this.boxes; }
+  /** Another number whenever one changes. */
+  solidsVersion = 0;
 
   /** Another number whenever a tile's streamed aeroway surface changes. */
   surfaceRevision(name: string): number {

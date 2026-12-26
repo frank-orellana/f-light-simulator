@@ -8,6 +8,7 @@ import { magnitude, setVec, vec3, type Vec3 } from './math.ts';
 import { boxStructure, objectBoxes, type MapObjects } from './props.ts';
 import { lineThrough, range, SEAM, shapeWayOut, way } from './solidShape.ts';
 import { treeGrid } from './trees.ts';
+import type { WorldGround } from './worldTiles.ts';
 
 export interface Air { density: number; wind: Vec3 }
 
@@ -308,12 +309,17 @@ const inSpace = ({ space }: Cell, n: number, p: Vec3) => {
  */
 function structureGrid(structures: readonly Structure[], cell = 32) {
   const cells = new Map<number, Cell>();
-  const key = (ix: number, iz: number) => (ix + 32768) * 65536 + (iz + 32768);
+  addTo(cells, structures, cell);
+  return (x: number, z: number): Cell => cells.get(cellKey(Math.floor(x / cell), Math.floor(z / cell))) ?? NO_CELL;
+}
+
+const cellKey = (ix: number, iz: number) => (ix + 32768) * 65536 + (iz + 32768);
+function addTo(cells: Map<number, Cell>, structures: readonly Structure[], cell: number) {
   for (const s of structures) {
     const space = spaceOf(s);
     for (let iz = Math.floor(space[2] / cell); iz <= Math.floor(space[3] / cell); iz++) {
       for (let ix = Math.floor(space[0] / cell); ix <= Math.floor(space[1] / cell); ix++) {
-        const k = key(ix, iz);
+        const k = cellKey(ix, iz);
         let at = cells.get(k);
         if (!at) cells.set(k, at = { list: [], space: [] });
         at.list.push(s);
@@ -321,7 +327,33 @@ function structureGrid(structures: readonly Structure[], cell = 32) {
       }
     }
   }
-  return (x: number, z: number): Cell => cells.get(key(Math.floor(x / cell), Math.floor(z / cell))) ?? NO_CELL;
+}
+
+/** What stands on the streamed world's tiles, near a place. Only what came or went since the last look is laid out: there are thousands of buildings. */
+function streamedGrid(cell = 32) {
+  const cells = new Map<number, Cell>(), laid = new Map<string, readonly Structure[]>();
+  let seen = -1;
+  const drop = (gone: ReadonlySet<Structure>, from: Iterable<Structure>) => {
+    const touched = new Set<number>();
+    for (const s of from) {
+      const space = spaceOf(s);
+      for (let iz = Math.floor(space[2] / cell); iz <= Math.floor(space[3] / cell); iz++) for (let ix = Math.floor(space[0] / cell); ix <= Math.floor(space[1] / cell); ix++) touched.add(cellKey(ix, iz));
+    }
+    for (const k of touched) {
+      const at = cells.get(k)!, list = at.list.filter((s) => !gone.has(s));
+      if (list.length) cells.set(k, { list, space: list.flatMap(spaceOf) });
+      else cells.delete(k);
+    }
+  };
+  return (world: WorldGround | undefined, x: number, z: number): Cell => {
+    if (!world) return NO_CELL;
+    if (world.solidsVersion !== seen) {
+      seen = world.solidsVersion;
+      for (const [name, list] of laid) if (world.solids.get(name) !== list) { drop(new Set(list), list); laid.delete(name); }
+      for (const [name, list] of world.solids) if (!laid.has(name)) { addTo(cells, list, cell); laid.set(name, list); }
+    }
+    return cells.get(cellKey(Math.floor(x / cell), Math.floor(z / cell))) ?? NO_CELL;
+  };
 }
 
 const authoredStructures = new WeakMap<MapObjects, readonly Structure[]>();
@@ -350,13 +382,8 @@ export function fieldWorld(map: FieldMap, trees: readonly Tree[] = map.trees, so
   const inside = touch();
   const near = structureGrid(mapStructures(map));
   const nearSolid = structureGrid(solids, 16);
-  // What the streamed world has standing on its tiles: laid out again when tiles come and go.
-  let laid: readonly Structure[] = [], nearParked = structureGrid(laid);
-  const parkedNear = (x: number, z: number) => {
-    const now = map.world?.solids ?? laid;
-    if (now !== laid) nearParked = structureGrid(laid = now);
-    return nearParked(x, z);
-  };
+  // What the streamed world has standing on its tiles.
+  const streamed = streamedGrid(), streamedNear = (x: number, z: number) => streamed(map.world, x, z);
   const inTree = treeGrid(trees, height);
   const exit = vec3();
   // A city's own model, once its tiles are loaded: solid as drawn, and the map's boxes there are not.
@@ -368,18 +395,20 @@ export function fieldWorld(map: FieldMap, trees: readonly Tree[] = map.trees, so
       for (let n = 0; n < cell.list.length; n++) if (cell.list[n] !== not && inSpace(cell, n, p) && insideStructure(cell.list[n], p, inside)) return true;
       return false;
     };
-    return hit(near(p[0], p[2])) || (solids.length > 0 && hit(nearSolid(p[0], p[2]))) || hit(parkedNear(p[0], p[2]));
+    return hit(near(p[0], p[2])) || (solids.length > 0 && hit(nearSolid(p[0], p[2]))) || hit(streamedNear(p[0], p[2]));
   };
   return {
     heightAt: (x, z, below = Infinity) => {
       let h = height(x, z);
       const city = cityAt();
-      const { list, space } = near(x, z);
-      for (let n = 0; n < list.length; n++) {
-        const s = list[n], i = n * 6;
-        if (x < space[i] || x > space[i + 1] || z < space[i + 2] || z > space[i + 3]) continue;
-        const top = topAt(s, x, z, below);
-        if (top > h && top <= below && !(city && isBuildingKind(s.kind) && city.replaces(s))) h = top;
+      for (const own of [true, false]) {
+        const { list, space } = own ? near(x, z) : streamedNear(x, z);
+        for (let n = 0; n < list.length; n++) {
+          const s = list[n], i = n * 6;
+          if (x < space[i] || x > space[i + 1] || z < space[i + 2] || z > space[i + 3]) continue;
+          const top = topAt(s, x, z, below);
+          if (top > h && top <= below && !(own && city && isBuildingKind(s.kind) && city.replaces(s))) h = top;
+        }
       }
       return city ? Math.max(h, city.topAt(x, z, height, sea, below)) : h;
     },
@@ -394,7 +423,7 @@ export function fieldWorld(map: FieldMap, trees: readonly Tree[] = map.trees, so
         return out;
       }
       for (let k = 0; k < 3; k++) {
-        const cell = k === 0 ? near(p[0], p[2]) : k === 1 ? (solids.length ? nearSolid(p[0], p[2]) : NO_CELL) : parkedNear(p[0], p[2]);
+        const cell = k === 0 ? near(p[0], p[2]) : k === 1 ? (solids.length ? nearSolid(p[0], p[2]) : NO_CELL) : streamedNear(p[0], p[2]);
         for (let n = 0; n < cell.list.length; n++) {
           if (!inSpace(cell, n, p)) continue;
           const s = cell.list[n];

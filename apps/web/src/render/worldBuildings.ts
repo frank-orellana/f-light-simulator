@@ -82,7 +82,10 @@ const ROOFS = [
 const FLAT_ROOF_COL = [0.35, 0.36, 0.38];
 
 /** A part to be built: where it stands, and its building's number, ground covered and height (buildTileMeshes). */
-interface Planned { b: WorldBuilding; x: number; z: number; n: number; area: number; tall: number }
+interface Planned { b: WorldBuilding; isOwn: boolean; x: number; z: number; n: number; area: number; tall: number }
+
+/** The name of what is solid of a tile's nth cell: what is drawn is what one can fly into. */
+const solids = (tile: TileKey, n: number) => `buildings ${tileName(tile)}/${n}`;
 
 /** Built again where the ground has moved more than this, m. */
 const MOVED = 0.05;
@@ -123,6 +126,7 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
   function clearMeshes(entry: TileEntry) {
     if (entry.cells.length) version++;
     for (const c of entry.cells) c?.mesh.dispose(false, false); // keep shared material
+    entry.cells.forEach((_, i) => map?.world?.setSolids(solids(entry.tile, i), []));
     entry.cells = [];
     entry.builtScenery = undefined;
     entry.footing = undefined;
@@ -196,16 +200,18 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
       if (!isOwn && buildingSkip > 0 && Math.abs(x) < buildingSkip && Math.abs(z) < buildingSkip) continue;
       if (!isOwn && paving.length && onPaving(paving, x, z, CLEAR)) continue;
 
-      into.push({ b, x, z, n, area, tall });
+      into.push({ b, isOwn, x, z, n, area, tall });
     }
 
     const forMap = map, footing = new Footing(map.world?.chunksIn(r) ?? [], (x, z) => heightAt(forMap, x, z));
-    const build = ({ b, x, z, n, area, tall }: Planned, houses: Houses) => {
+    const build = ({ b, isOwn, x, z, n, area, tall }: Planned, houses: Houses, boxes: Structure[]) => {
       if (!map || inCity(b)) return;
       const ground = footing.heightAt(x, z);
       const roofCol = ROOFS[Math.floor(pick(seedBase + n + 0.5) * ROOFS.length)];
 
       const pitched = b.ridge > b.eave + 0.2;
+      // The map's own are solid by themselves.
+      if (!isOwn) boxes.push({ kind: b.kind, x, z, heading: b.heading, width: b.width, length: b.length, bottom: ground - FOUNDATION, top: ground + b.eave, ridge: pitched ? ground + b.ridge : undefined, surface: 'concrete' });
       const lot = wallLot(seedBase + n, tall);
       const facade = facadeOf({ kind: b.kind, tall, area, flat: !pitched }, pick(lot + 0.25));
       houses.add({
@@ -220,22 +226,23 @@ export function createWorldBuildings(scene: Scene, builds: BuildQueue) {
 
     const name = tileName(entry.tile);
     const mine = entry.cells = cells.map((): Cell | undefined => undefined);
-    const buildAll = function* (list: readonly Planned[], houses: Houses) {
+    const buildAll = function* (list: readonly Planned[], houses: Houses, boxes: Structure[]) {
       for (let i = 0; i < list.length; i++) {
         if (i % STEP === STEP - 1) yield;
         if (entry.cells !== mine) return; // built anew or dropped meanwhile
-        build(list[i], houses);
+        build(list[i], houses, boxes);
       }
     };
     const buildCell = function* (i: number) {
-      const plan = cells[i], houses = new Houses(cx, cz);
-      yield* buildAll(plan.towers, houses);
+      const plan = cells[i], houses = new Houses(cx, cz), boxes: Structure[] = [];
+      yield* buildAll(plan.towers, houses, boxes);
       const towers = houses.count;
-      yield* buildAll(plan.large, houses);
+      yield* buildAll(plan.large, houses, boxes);
       const upToLarge = houses.count;
-      yield* buildAll(plan.small, houses);
+      yield* buildAll(plan.small, houses, boxes);
       yield;
       if (!houses.count || entry.cells !== mine) return;
+      forMap.world?.setSolids(solids(entry.tile, i), boxes);
       const mesh = houses.mesh(`worldBldg@${name}/${i}`, scene, material, pool);
       still(mesh);
       const { centerWorld: { x, z }, extendSizeWorld: half } = mesh.getBoundingInfo().boundingBox;

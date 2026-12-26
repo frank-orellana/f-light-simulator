@@ -29,6 +29,23 @@ test('a parked airliner is solid while its tile is there, with room under its wi
   assert.equal(hit([100, 3.5, 200]), false, 'gone with its tile');
 });
 
+test('streamed buildings come and go by their tiles, are stood on, and leave the others solid', () => {
+  const ground = new WorldGround({ lat: 42.36, lon: -71, elevation: 5 });
+  const map: FieldMap = { ...TOWN_AIRFIELD, structures: [], trees: [], bumps: undefined, hills: { from: 1e6, ramp: 1, height: 0 }, water: undefined, terrain: undefined, objects: undefined, world: ground };
+  const is = fieldWorld(map), hit = (p: Vec3) => is.touchAt(p, touch()).depth > 0;
+  const house = (x: number, top: number) => ({ kind: 'house' as const, x, z: 0, width: 10, length: 10, bottom: -1, top, surface: 'concrete' as const });
+  ground.setSolids('a', [house(100, 6), house(140, 6)]);
+  assert.ok(hit([100, 3, 0]) && hit([140, 3, 0]));
+  ground.setSolids('b', [house(110.5, 9)]); // in the same cell
+  assert.ok(hit([100, 3, 0]) && hit([110, 8, 0]));
+  assert.equal(is.heightAt(110, 0), 9);
+  assert.equal(is.heightAt(110, 0, 5), 0, 'not on a roof over it');
+  ground.setSolids('a', []);
+  assert.ok(!hit([100, 3, 0]) && !hit([140, 3, 0]) && hit([110, 8, 0]));
+  ground.setSolids('b', [house(110.5, 4)]);
+  assert.ok(!hit([110, 8, 0]) && hit([110, 3, 0]), 'another in its place');
+});
+
 test('about three of four stands are taken, always the same', () => {
   const gates = Array.from({ length: 400 }, (_, i) => ({ u: 0, v: 0, ref: '', stand: { u: (i % 20) / 20, v: Math.floor(i / 20) / 20, heading: 0, size: 'narrow' as const } }));
   const taken = gates.filter(isTaken).length;
