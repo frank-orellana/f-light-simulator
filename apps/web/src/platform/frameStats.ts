@@ -49,14 +49,18 @@ export function createFrameStats(onSecond: (fps: number) => void) {
     },
     /** Seconds measured since the last take(). */
     get seconds() { return time; },
-    /** The totals since the last take(), or null with no full window yet; then starts over. */
-    take(): FrameTotals | null {
-      const totals = max === 0 ? null : {
+    /** The totals since the last take(), or null with no full window yet. */
+    totals(): FrameTotals | null {
+      return max === 0 ? null : {
         seconds: Math.round(time),
         fps: { avg: round(frames / time, 1), min: round(min, 1), max: round(max, 1) },
         slow: round(slow / frames, 3),
         radioScreen: round(radio / time, 2),
       };
+    },
+    /** totals(), and starts over. */
+    take(): FrameTotals | null {
+      const totals = this.totals();
       windowFrames = windowTime = frames = time = slow = radio = max = 0;
       min = Infinity;
       return totals;

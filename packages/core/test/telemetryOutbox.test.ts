@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { batchesToSend, holdEvents, OUTBOX, parseOutbox } from '../src/telemetryOutbox.ts';
+import { batchesToSend, holdEvents, OUTBOX, parseOutbox, REPORT_LEFT_MS, sortReports } from '../src/telemetryOutbox.ts';
 import { LIMITS, type TelemetryEvent } from '../src/telemetry.ts';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -47,4 +47,16 @@ test('a stored outbox that is not one reads as empty', () => {
   assert.deepEqual(parseOutbox(null), []);
   assert.deepEqual(parseOutbox({ events: [] }), []);
   assert.deepEqual(parseOutbox([{ appVersion: 1, events: [] }, { appVersion: '0.2.0', events: [] }]), [{ appVersion: '0.2.0', events: [] }]);
+});
+
+test('a flight report is sent for a page that died, never for one still flying', () => {
+  const kept = (savedAt: number) => ({ ...meta, events: [start(savedAt)], savedAt });
+  const { flying, left } = sortReports({
+    own: kept(now - DAY), other: kept(now - 30_000), dead: kept(now - REPORT_LEFT_MS), ahead: kept(now + DAY),
+    broken: { savedAt: now }, none: null,
+  }, 'own', now);
+  assert.deepEqual(Object.keys(flying), ['own', 'other']);
+  assert.deepEqual(left.map((b) => b.events[0].at), [now - REPORT_LEFT_MS, now + DAY]);
+  assert.ok(left.every((b) => !('savedAt' in b))); // batches as the server takes them
+  for (const bad of [null, 'x', [], 3]) assert.deepEqual(sortReports(bad, 'own', now), { flying: {}, left: [] });
 });

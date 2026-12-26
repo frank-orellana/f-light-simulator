@@ -89,7 +89,8 @@ export type TelemetryEvent =
     stepReached: number; attempts: number; seconds: number; xr: boolean;
   }
   | {
-    // Frame rate over a stretch of flying (pauses excluded), measured in 1-second windows:
+    // Frame rate over a flight (pauses excluded; a new report when the graphics change, in and
+    // out of VR, and after the page was hidden), measured in 1-second windows:
     // fps.min and fps.max are the slowest and fastest windows. slow: share of frames over
     // 50 ms (stutter). radioScreen: share of the time the radio screen was drawn.
     // width and height: pixels drawn (in VR, both eyes' together). xr: in immersive VR.
@@ -177,11 +178,14 @@ function validLayout(v: unknown): boolean {
     && (b.opposite === undefined || validInput(b.opposite)));
 }
 
+/** Seconds in one performance report, which covers a whole flight: a day, more than anybody flies. */
+const MAX_FLIGHT = 24 * 60 * 60;
+
 function validViews(v: unknown): boolean {
   if (v === undefined) return true;
   if (!isObj(v) || Object.keys(v).length > MAX_VIEWS) return false;
   return Object.entries(v).every(([k, c]) => /^[a-z]{1,16}$/.test(k) && isObj(c)
-    && num(c.seconds, 0, 3600) && num(c.fps, 0, 1000) && num(c.cpu, 0, 10000)
+    && num(c.seconds, 0, MAX_FLIGHT) && num(c.fps, 0, 1000) && num(c.cpu, 0, 10000)
     && num(c.draws, 0, 1e6) && num(c.triangles, 0, 1e6) && optNum(c.gpu, 0, 10000));
 }
 
@@ -221,7 +225,7 @@ export function validEvent(e: unknown): e is TelemetryEvent {
         && typeof e.xr === 'boolean';
     case 'performance': {
       const fps = e.fps as Obj;
-      return num(e.seconds, 1, 3600) && isObj(fps)
+      return num(e.seconds, 1, MAX_FLIGHT) && isObj(fps)
         && num(fps.avg, 0, 1000) && num(fps.min, 0, 1000) && num(fps.max, 0, 1000)
         && num(e.slow, 0, 1) && num(e.radioScreen, 0, 1)
         && (e.preset === 'custom' || GRAPHICS_PRESETS.includes(e.preset as GraphicsPreset))

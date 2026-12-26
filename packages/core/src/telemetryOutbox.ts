@@ -63,3 +63,24 @@ export function parseOutbox(value: unknown): HeldBatch[] {
   }
   return batches;
 }
+
+/** A flight's report so far, kept by the page that flies it (by page ID) in case the page dies. savedAt: also renewed while the page lives. */
+export type KeptReports = Record<string, HeldBatch & { savedAt: number }>;
+
+/** A page renews its report about every 30 s: one this old was left by a page that died. */
+export const REPORT_LEFT_MS = 90_000;
+
+/** The stored reports read back: those of pages still flying, and those left by dead pages, to send. */
+export function sortReports(value: unknown, own: string, now: number): { flying: KeptReports; left: HeldBatch[] } {
+  const flying: KeptReports = {}, left: HeldBatch[] = [];
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return { flying, left };
+  for (const [page, kept] of Object.entries(value)) {
+    const [batch] = parseOutbox([kept]);
+    if (!batch?.events.length) continue;
+    const savedAt = Number(kept.savedAt);
+    // A time to come: the clock was set back, and nobody can say whether the page lives.
+    if (page === own || (savedAt <= now && now - savedAt < REPORT_LEFT_MS)) flying[page] = { ...batch, savedAt };
+    else left.push(batch);
+  }
+  return { flying, left };
+}

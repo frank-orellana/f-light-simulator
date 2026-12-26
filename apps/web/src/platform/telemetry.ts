@@ -1,7 +1,7 @@
 import {
   browserSummaryOf, LIMITS, TELEMETRY_VERSION, validEvent, type ErrorLevel, type TelemetryBatch, type TelemetryEvent,
 } from '@f-light/core/telemetry';
-import { batchesToSend, holdEvents, parseOutbox, type HeldBatch } from '@f-light/core/telemetryOutbox';
+import { batchesToSend, holdEvents, parseOutbox, sortReports, type HeldBatch, type KeptReports } from '@f-light/core/telemetryOutbox';
 import { debug, debugLog, errorLog } from './debug';
 import { runtime } from './runtime';
 
@@ -15,6 +15,7 @@ const API = import.meta.env.VITE_API_URL;
 const INSTALL_KEY = 'f-light.install';
 const SEEN_KEY = 'f-light.seen'; // controller key -> last controller_seen time
 const OUTBOX_KEY = 'f-light.telemetry-outbox';
+const FLIGHTS_KEY = 'f-light.telemetry-flights';
 const DAY = 24 * 60 * 60 * 1000;
 
 let enabled = false;
@@ -58,6 +59,31 @@ export function telemetryInstallId(): string | null {
 // reloads, and go first the next time the device is online (core telemetryOutbox.ts).
 const outbox = storage<unknown>(OUTBOX_KEY, []);
 
+// The report of the flight under way, one copy per page: were the page to die, the next sends it.
+const flights = storage<unknown>(FLIGHTS_KEY, {});
+const page = Math.random().toString(36).slice(2);
+let flightKept = false;
+
+const meta = () => ({ appVersion: __APP_VERSION__, runtime: runtime() });
+
+/** Writes this page's report over its last one, or takes it away once its flight is reported with track(). */
+export function keepReport(event: NewEvent | null) {
+  if (!enabled || (!event && !flightKept)) return;
+  const at = Date.now(), { [page]: _last, ...others } = (flights.get() ?? {}) as KeptReports;
+  flightKept = !!event;
+  flights.set(event ? { ...others, [page]: { ...meta(), events: [{ ...event, at } as TelemetryEvent], savedAt: at } } : others);
+}
+
+/** Says that this page still flies, and moves what dead pages left to the outbox. */
+function checkFlights() {
+  if (!enabled) return;
+  const now = Date.now(), { flying, left } = sortReports(flights.get(), page, now);
+  if (!flightKept && !left.length) return;
+  if (flying[page]) flying[page].savedAt = now;
+  flights.set(flying);
+  if (left.length) outbox.set(left.reduce((held, { events, ...of }) => holdEvents(held, events, of, now), parseOutbox(outbox.get())));
+}
+
 /** Sends one batch; false when it surely did not go (sendBeacon only says it was queued). */
 function send(held: HeldBatch, id: string) {
   const batch: TelemetryBatch = { v: TELEMETRY_VERSION, installId: id, ...held };
@@ -74,9 +100,8 @@ function flush() {
   if (queue.length === 0 && held.length === 0) return;
   const id = getInstallId();
   const now = Date.now();
-  const meta = { appVersion: __APP_VERSION__, runtime: runtime() };
   let left: HeldBatch[] = [];
-  const waiting = [...batchesToSend(held, now), ...batchesToSend([{ ...meta, events: queue.splice(0) }], now)];
+  const waiting = [...batchesToSend(held, now), ...batchesToSend([{ ...meta(), events: queue.splice(0) }], now)];
   for (const batch of waiting) {
     // Once one fails, the rest wait too: the device is most likely offline.
     const { events, ...batchMeta } = batch;
@@ -101,6 +126,8 @@ export function setTelemetryEnabled(on: boolean) {
   if (!enabled) {
     queue = [];
     outbox.set([]);
+    flights.set({});
+    flightKept = false;
     if (timer) {
       clearInterval(timer);
       timer = undefined;
@@ -111,7 +138,8 @@ export function setTelemetryEnabled(on: boolean) {
     return;
   }
   if (!timer) {
-    timer = setInterval(flush, debug || import.meta.env.DEV ? 5_000 : 30_000);
+    checkFlights();
+    timer = setInterval(() => { checkFlights(); flush(); }, debug || import.meta.env.DEV ? 5_000 : 30_000);
     addEventListener('pagehide', flush);
     addEventListener('online', flush);
     document.addEventListener('visibilitychange', onVisibility);
@@ -184,6 +212,8 @@ export function reportError(error: {
 export function resetTelemetryInstall() {
   queue = [];
   outbox.set([]);
+  flights.set({});
+  flightKept = false;
   installId = null;
   installStore.set(null);
 }

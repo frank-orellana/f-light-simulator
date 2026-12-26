@@ -74,7 +74,7 @@ import { createTouchSticks } from './input/touch';
 import { deviceMemory, guessPreset, isHeadset, prefersTouch } from './platform/device';
 import { createFrameStats } from './platform/frameStats';
 import { createViewCosts } from './platform/viewCosts';
-import { browserSummary, reportError, setTelemetryEnabled, telemetryInstallId, track } from './platform/telemetry';
+import { browserSummary, keepReport, reportError, setTelemetryEnabled, telemetryInstallId, track } from './platform/telemetry';
 import { crashCrumb, describeError } from './platform/errors';
 import { debug, errorLog } from './platform/debug';
 import { ControlWatch } from '@f-light/core/controlWatch';
@@ -1851,6 +1851,7 @@ async function fly(choice: FlightChoice) {
   }
 }
 async function startFlight(choice: FlightChoice, latest: () => boolean) {
+  reportFrames(); // the last flight's, before its aircraft is changed
   const lessonAssist = choice.mode === 'training' ? findTutorial(choice.tutorial)?.assist : undefined;
   const effectiveAssist = lessonAssist ?? (isAssistLevel(choice.assist) ? choice.assist : DEFAULT_ASSIST);
   if (choice.realistic !== undefined) selectRealism(profile.value, choice.realistic);
@@ -1903,6 +1904,7 @@ async function startFlight(choice: FlightChoice, latest: () => boolean) {
 function resumeWith(choice: FlightChoice) {
   if (choice.mode !== 'training') pickAssist(choice);
   if (choice.aircraft !== profile.value.flight.aircraft) {
+    reportFrames(); // what was measured belongs to the last aircraft
     profile.value.flight = { ...profile.value.flight, aircraft: choice.aircraft };
     save();
     reportRaceEnd(false);
@@ -2389,7 +2391,7 @@ function frame(elapsed: number) {
       viewCosts.add(view.value, elapsed, renderer.cost());
       hitches?.(elapsed, renderer, view.value);
     }
-    if (frameStats.seconds >= REPORT_EVERY) reportFrames();
+    if (frameStats.seconds - keptAt >= KEEP_EVERY) reportFrames(false);
   }
   const s = session.aircraft.state;
   Object.assign(status, session.status);
@@ -2460,12 +2462,14 @@ function frame(elapsed: number) {
   return session.drawn();
 }
 
-// Frame rate: reported every REPORT_EVERY seconds of flying (more often on the dev server,
-// for testing on devices) and when the page is hidden. An
+// Frame rate: reported once per flight, when another starts, the graphics change, VR starts or
+// ends, or the page is hidden (a phone may never show it again). Every KEEP_EVERY seconds of
+// flying the report so far is kept (telemetry keepReport), for a page that dies. An
 // automatic graphics preset steps down when the last 20 s averaged under SLOW_FPS, or sooner
 // when far too slow to fly (a budget phone that started a preset too high): core
 // frameRateVerdict, whose checks one slow second (the scenery's build) can't pass.
-const REPORT_EVERY = import.meta.env.DEV ? 10 : 120;
+const KEEP_EVERY = import.meta.env.DEV ? 10 : 120;
+let keptAt = 0; // seconds of the flight in the report last kept
 const MIN_REPORT = 10; // shorter stretches say little
 const SLOW_FPS = 40;
 /** In VR the rate to keep is the headset's: lowered under this share of it (65 at 72 Hz), not below Medium. */
@@ -2480,15 +2484,18 @@ let held = false; // the device holds the frame rate at 30: no lower preset help
 const frameStats = createFrameStats(checkFrameRate);
 const viewCosts = createViewCosts();
 
-function reportFrames() {
+/** The flight's report: ended with it, or only kept while it goes on. */
+function reportFrames(ended = true) {
   if (previewSlug.value && !previewTelemetry.value) return;
-  const totals = frameStats.take(), views = viewCosts.take();
+  const totals = ended ? frameStats.take() : frameStats.totals(), views = ended ? viewCosts.take() : viewCosts.totals();
+  keptAt = ended ? 0 : frameStats.seconds;
+  if (ended) keepReport(null);
   if (!totals || totals.seconds < MIN_REPORT || !renderer) return;
   const g = profile.value.graphics;
   // In VR: the headset's frames, both eyes' pixels.
   const layer = vr?.session.renderState.baseLayer;
   const drawn = layer ? { width: layer.framebufferWidth, height: layer.framebufferHeight, xr: true } : {};
-  track({
+  (ended ? track : keepReport)({
     type: 'performance', ...totals, ...renderer.info(), ...drawn, preset: presetOf(g), autoPreset: g.autoPreset,
     browser: browserSummary(), cores: navigator.hardwareConcurrency || undefined, memory: deviceMemory(),
     aircraft: profile.value.flight.aircraft, shadows: g.shadows, scenery: g.scenery, views,

@@ -28,8 +28,8 @@ export function createViewCosts() {
         s.timed++;
       }
     },
-    /** The averages per view since the last take(), or undefined with none; then starts over. */
-    take(): Record<string, ViewCost> | undefined {
+    /** The averages per view since the last take(), or undefined with none. */
+    totals(): Record<string, ViewCost> | undefined {
       if (!sums.size) return undefined;
       const out: Record<string, ViewCost> = {};
       for (const [view, s] of sums) {
@@ -42,6 +42,11 @@ export function createViewCosts() {
           ...(s.timed ? { gpu: round(s.gpu / s.timed, 1) } : {}),
         };
       }
+      return out;
+    },
+    /** totals(), and starts over. */
+    take() {
+      const out = this.totals();
       sums.clear();
       return out;
     },
