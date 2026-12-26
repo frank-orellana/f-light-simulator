@@ -14,7 +14,7 @@ allowBuilds:
 
 minimumReleaseAgeExclude:
   - simple-i18n-ts@0.2.1
-  - web-dev-dashboard@0.4.0
+  - web-dev-dashboard@0.4.1
 
 # Patched versions of what electron-builder 26.18.0 and electron-updater 6.8.11, their latest, still
 # ask for in older ones (security alerts, 2026-12-25). Drop each line once its parent asks for as much:
