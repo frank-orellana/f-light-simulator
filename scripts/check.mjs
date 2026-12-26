@@ -51,6 +51,7 @@ const run = ([name, command]) => new Promise((resolve) => {
   child.on('close', (code, signal) => {
     const passed = code === 0;
     if (signal) output = `Terminated by ${signal}\n${output}`;
+    if (code && !output.trim()) output = `It said nothing and ended with code ${code}.`;
     const seconds = ((Date.now() - started) / 1000).toFixed(0);
     const tests = [...output.matchAll(/(?:ℹ|#) (pass|fail) (\d+)/g)].map(([, what, n]) => `${n} ${what}`).join(', ');
     console.log(`${passed ? 'ok  ' : 'FAIL'} ${name.padEnd(20)} ${seconds.padStart(3)} s${tests ? `  ${tests}` : ''}`);
