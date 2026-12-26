@@ -1,0 +1,19 @@
+{
+  "name": "app-updates",
+  "private": true,
+  "type": "module",
+  "description": "Gives the Android dev and test apps built on this computer to phones on the home network, and builds the newest main when a paired device asks (docs/TOOLS.md, Android debug build).",
+  "scripts": {
+    "dev": "node src/server.ts",
+    "build": "tsc --noEmit",
+    "test": "node --test test/*.test.ts"
+  },
+  "dependencies": {
+    "@f-light/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "typescript": "^6.0.3",
+    "web-dev-dashboard": "^0.4.1"
+  }
+}

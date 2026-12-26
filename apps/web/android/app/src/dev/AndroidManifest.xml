@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The dev app only, in place of ../debug's: it also updates itself and the test app from this computer (UpdatesPlugin.java). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <queries>
+        <package android:name="com.flightsimulator.flight.test" />
+    </queries>
+    <application android:usesCleartextTraffic="${plainHttp}" />
+</manifest>

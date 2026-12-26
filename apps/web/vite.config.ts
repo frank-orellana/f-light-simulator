@@ -164,7 +164,7 @@ const securityHeaders = (mode: string, api: string | undefined, places: string |
   },
   transformIndexHtml() {
     if (mode !== 'android') return;
-    return [{ tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy', content: contentSecurityPolicy([androidStore, androidApi], { inlineScripts: true }) }, injectTo: 'head-prepend' }];
+    return [{ tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy', content: contentSecurityPolicy([androidStore, androidApi, androidUpdates], { inlineScripts: true }) }, injectTo: 'head-prepend' }];
   },
   generateBundle() {
     if (!hostedMode(mode)) return;
@@ -173,7 +173,7 @@ const securityHeaders = (mode: string, api: string | undefined, places: string |
 });
 /** The Android app (scripts/android.ts): which of the three it is (dev, test, or none for the players' own), and its servers. */
 const androidBuild = process.env.F_LIGHT_ANDROID_BUILD ?? '';
-const androidStore = process.env.F_LIGHT_ANDROID_STORE ?? '', androidApi = process.env.F_LIGHT_ANDROID_API ?? '';
+const androidStore = process.env.F_LIGHT_ANDROID_STORE ?? '', androidApi = process.env.F_LIGHT_ANDROID_API ?? '', androidUpdates = process.env.F_LIGHT_ANDROID_UPDATES ?? '';
 /** The areas of the world's tiles that script packs into it after the build (ownTiles.ts). */
 const packedTiles = JSON.parse(process.env.F_LIGHT_PACKED_TILES ?? '{}') as TileAreas;
 
@@ -235,6 +235,7 @@ export default defineConfig(({ command, mode }) => ({
     ...((mode === 'offline' || mode === 'android') && {
       'import.meta.env.VITE_API_URL': JSON.stringify(mode === 'android' ? androidApi : ''),
       'import.meta.env.ANDROID_BUILD': JSON.stringify(androidBuild),
+      'import.meta.env.ANDROID_UPDATES': JSON.stringify(androidUpdates),
       'import.meta.env.VITE_PLACES_BASE_URL': JSON.stringify(mode === 'android' ? androidStore : ''),
       ...devFeatureDefines(process.env.F_LIGHT_DEV_FEATURES),
     }),

@@ -27,6 +27,11 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    // The dev app updates itself (src/dev): the code and permission to install apps are in no other.
+    if (channel == 'dev') {
+        sourceSets.debug.java.srcDir 'src/dev/java'
+        sourceSets.debug.manifest.srcFile 'src/dev/AndroidManifest.xml'
+    }
     buildTypes {
         debug {
             applicationIdSuffix channel ? '.' + channel : '.debug'

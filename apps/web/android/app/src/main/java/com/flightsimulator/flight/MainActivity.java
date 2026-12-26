@@ -14,6 +14,7 @@ import android.widget.ImageView;
 import androidx.activity.EdgeToEdge;
 import androidx.activity.result.contract.ActivityResultContracts;
 import com.getcapacitor.BridgeActivity;
+import com.getcapacitor.Plugin;
 import com.getcapacitor.WebViewListener;
 
 public class MainActivity extends BridgeActivity {
@@ -21,11 +22,21 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(ScreenTurnPlugin.class); // the game's own plugins, before the bridge starts
         registerPlugin(PhonePlugin.class);
+        registerUpdates();
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this); // under the system bars: the page keeps clear of them (env(safe-area-inset-*))
         askForFastestScreen();
         askForLocalNetwork();
         if (bridge != null) coverUntilPageShows();
+    }
+
+    /** The dev app's own (app/src/dev); the others are built without it. */
+    private void registerUpdates() {
+        try {
+            registerPlugin(Class.forName("com.flightsimulator.flight.UpdatesPlugin").asSubclass(Plugin.class));
+        } catch (ClassNotFoundException e) {
+            // not the dev app
+        }
     }
 
     /**

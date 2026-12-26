@@ -6,15 +6,17 @@
 //   pnpm android:dev     a snapshot of the code on this computer's own servers, over Wi-Fi ("f-light dev"): every
 //                        airport in the world, places not published yet, the flight log. --server=http://... for
 //                        another address than this computer's own on the network
+// The dev and test apps are kept for phones to update from (apps/tools/app-updates), when nothing in them is uncommitted.
 // Says first what it builds; the phone says the same in the tag at the top and in Android's App info.
 // Boston's distant scenery comes from Geodata's built places (F_LIGHT_PLACES names another copy's); what
 // is missing there, or in a format of before, is built first.
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { networkInterfaces } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { DEV_FEATURES } from '../apps/web/devFeatures.ts';
 import { tileAreas } from '../apps/web/ownTiles.ts';
+import { findJdk, isChannel, keepApp, PORT as UPDATES_PORT } from '../apps/tools/app-updates/src/kept.ts';
 import { currentVersion } from '../apps/web/version.ts';
 import { readVersion } from '../packages/core/src/version.ts';
 import type { PlaceManifest } from '../apps/tools/geodata/src/place/manifest.ts';
@@ -45,6 +47,7 @@ Object.assign(env, {
   F_LIGHT_ANDROID_BUILD: channel,
   F_LIGHT_ANDROID_STORE: { dev: `${LOCAL}/places-dev`, test: TEST_STORE, '': PUBLIC_STORE }[channel],
   F_LIGHT_ANDROID_API: { dev: `${LOCAL}/api`, test: TEST_API, '': '' }[channel],
+  F_LIGHT_ANDROID_UPDATES: channel === 'dev' ? `http://${new URL(LOCAL).hostname}:${UPDATES_PORT}` : '',
   // What the Test store has is all shown, released to players or not.
   F_LIGHT_DEV_FEATURES: { dev: Object.keys(DEV_FEATURES).join(), test: 'drafts', '': '' }[channel],
 });
@@ -89,10 +92,7 @@ run('node apps/tools/asset-pipeline/brand/check.ts');
 run('pnpm --filter @f-light/web exec cap sync android');
 
 const cache = join(root, '.cache/android');
-if (!env.JAVA_HOME && existsSync(cache)) {
-  const jdk = readdirSync(cache).find(name => name.startsWith('jdk-21') && existsSync(join(cache, name, 'bin/java.exe')));
-  if (jdk) env.JAVA_HOME = join(cache, jdk);
-}
+env.JAVA_HOME ||= findJdk(root);
 const task = ['assembleDebug', ...(build ? [`-PflightBuild=${build}`] : []), ...(dirty ? ['-PflightDirty'] : []), ...(channel ? [`-PflightChannel=${channel}`] : [])];
 if (process.platform === 'win32') {
   if (env.LOCALAPPDATA && !env.ANDROID_SDK_ROOT) env.ANDROID_HOME ??= join(env.LOCALAPPDATA, 'Android/Sdk');
@@ -105,5 +105,6 @@ const apk = channel ? join(cache, `f-light-${channel}.apk`) : built; // Gradle c
 if (channel) {
   mkdirSync(cache, { recursive: true });
   copyFileSync(built, apk);
+  if (isChannel(channel)) console.log(keepApp(channel, apk, version) ? 'Phones can update to it.' : 'Not for phones to update to: it has changes not committed, or a newer one is kept.');
 }
 console.log(`${app}, ${version}\n${apk}: ${(statSync(apk).size / 1048576).toFixed(1)} MB`);

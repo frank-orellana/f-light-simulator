@@ -1,0 +1,35 @@
+// The Android dev app updates itself and the test app from the computer that builds them (apps/tools/app-updates),
+// by its own plugin (UpdatesPlugin.java). Nothing of this is in the other apps or on the web.
+export type Channel = 'dev' | 'test';
+export const APP_CHANNELS: readonly Channel[] = ['dev', 'test'];
+/** The computer's address for them; empty: not the dev app. */
+export const UPDATES_URL = import.meta.env.ANDROID_UPDATES ?? '';
+
+/** As app-updates' /apps.json: the build number of each app there, and of main. */
+export interface AppUpdates { apps: Partial<Record<Channel, { build: number }>>; main?: number; building?: { channel: Channel } }
+interface Updates {
+  installed(): Promise<Partial<Record<Channel, number>>>;
+  install(app: { channel: Channel; url: string }): Promise<void>;
+  addListener(event: 'progress', heard: (now: { part: number }) => void): Promise<{ remove(): Promise<void> }>;
+}
+// In an object, as androidApp.ts's.
+let updates: Promise<{ plugin: Updates }> | undefined;
+const app = () => updates ??= import('@capacitor/core').then(({ registerPlugin }) => ({ plugin: registerPlugin<Updates>('Updates') }));
+
+export const installedApps = async () => (await app()).plugin.installed();
+/** What the computer has; rejects when it does not answer. */
+export async function builtApps(): Promise<AppUpdates> {
+  const res = await fetch(`${UPDATES_URL}/apps.json`, { signal: AbortSignal.timeout(15_000) });
+  if (!res.ok) throw new Error(`App updates answered ${res.status}`);
+  return res.json();
+}
+/** Downloads one and opens Android's installer, which asks the player. */
+export async function installApp(channel: Channel, progress: (part: number) => void) {
+  const { plugin } = await app(), listener = await plugin.addListener('progress', ({ part }) => progress(part));
+  try {
+    await plugin.install({ channel, url: `${UPDATES_URL}/${channel}.apk` });
+  } finally {
+    await listener.remove();
+  }
+}
+export const openUpdatesPage = () => import('@capacitor/browser').then(({ Browser }) => Browser.open({ url: UPDATES_URL }));
