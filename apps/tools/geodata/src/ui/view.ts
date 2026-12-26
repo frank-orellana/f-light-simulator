@@ -39,9 +39,9 @@ export interface PlaceView {
   editArea: boolean;
   /**
    * Spots step: the kind whose spot is being placed by clicks on the map (the start, then which
-   * way it faces, then for RC kinds the pilot), and the clicks so far.
+   * way it faces, then for the RC airplane the detail centre), and the clicks so far.
    */
-  placing: { kind: SpotKind; rc: boolean; start?: [number, number]; heading_deg?: number; pilot?: [number, number] } | null;
+  placing: { kind: SpotKind; centre: boolean; start?: [number, number]; heading_deg?: number; pilot?: [number, number] } | null;
   sharpIndex: number;
   sharp: import('../place/sharpAreas.ts').SharpArea | null;
   drawing: SceneryFix | null;

@@ -168,7 +168,7 @@ function drawRange(): void {
 }
 
 // ---------- spots ----------
-/** Starts and pilots that sit on the same spot share one marker, naming every kind there. */
+/** Starts on the same spot share one marker, naming every kind there. */
 function byPlace(points: { at: number[]; heading?: number; kind: SpotKind }[]) {
   const out = new Map<string, { at: number[]; heading?: number; kinds: SpotKind[] }>();
   for (const p of points) {
@@ -198,9 +198,8 @@ function drawSpots(): void {
     }
   }
   if (all && view.layers.pilot) {
-    for (const g of byPlace(SPOT_KINDS.flatMap((k) => (all[k].pilot ? [{ at: all[k].pilot!, kind: k }] : [])))) {
-      pilotMark(g.at[0], g.at[2], COLOURS.pilotSpot, t.map.pilot(names(g.kinds)));
-    }
+    const centre = all.rcAirplane.pilot;
+    if (centre) pilotMark(centre[0], centre[2], COLOURS.pilotSpot, t.map.detailCentre);
   }
   const p = view.placing;
   if (p?.start) {
@@ -232,7 +231,7 @@ function placeClick(e: L.LeafletMouseEvent): void {
   const [x, z] = toLocal(origin.value, e.latlng.lat, e.latlng.lng).map(Math.round) as [number, number];
   if (!p.start) p.start = [x, z];
   else if (p.heading_deg === undefined) p.heading_deg = Math.round((Math.atan2(x - p.start[0], z - p.start[1]) * 180) / Math.PI);
-  else if (p.rc && !p.pilot) p.pilot = [x, z];
+  else if (p.centre && !p.pilot) p.pilot = [x, z];
 }
 
 // Use Leaflet's Web Mercator grid. A painted tile is highlighted only once.

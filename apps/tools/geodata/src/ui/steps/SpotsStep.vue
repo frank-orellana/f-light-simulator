@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // Spots: where each kind of aircraft starts (RC and full-size airplanes and helicopters, drones),
-// and where an RC pilot stands. Each kind is on Default (what the builder picks), placed on the
+// and, with the RC airplane's, the detail centre (the spot's `pilot`): in the game the pilot stands beside
+// the aircraft, so that point only centres the sharpest photo, the trees and the flying area. Each kind is on Default (what the builder picks), placed on the
 // map, or the same as another kind's. Saved into the place's settings; the next build writes them.
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { t } from '../../i18n/index.ts';
@@ -40,8 +41,8 @@ function source(k: SpotKind): string {
   if (!airport.value) return t.spots.atPoint;
   return k === 'airplane' ? t.spots.threshold : t.spots.besideRunway;
 }
-function detailText(spot: Spot): string {
-  const gap = spot.pilot ? Math.round(Math.hypot(spot.pilot[0] - spot.start[0], spot.pilot[2] - spot.start[2])) : null;
+function detailText(k: SpotKind, spot: Spot): string {
+  const gap = k === 'rcAirplane' && spot.pilot ? Math.round(Math.hypot(spot.pilot[0] - spot.start[0], spot.pilot[2] - spot.start[2])) : null;
   return t.spots.spotText(heading(spot.startHeading_deg), gap);
 }
 /** An RC start or pilot outside the RC pilot range: the build goes back to the default range. */
@@ -80,19 +81,19 @@ function setSameForAll(on: boolean): void {
   save(spots).catch(console.error);
 }
 
-// Placing on the map: the start, then which way it faces, then (RC kinds) the pilot.
+// Placing on the map: the start, then which way it faces, then (the RC airplane) the detail centre.
 function place(k: SpotKind): void {
   view.layers.start = true;
   view.layers.pilot = true;
-  view.placing = { kind: k, rc: RC_SPOT_KINDS.includes(k) };
+  view.placing = { kind: k, centre: k === 'rcAirplane' };
 }
 const placingHint = computed(() => {
   const p = view.placing;
   if (!p) return '';
-  return !p.start ? t.spots.clickStart : p.heading_deg === undefined ? t.spots.clickHeading : t.spots.clickPilot;
+  return !p.start ? t.spots.clickStart : p.heading_deg === undefined ? t.spots.clickHeading : t.spots.clickCentre;
 });
 watch(() => view.placing && { ...view.placing }, (p) => {
-  if (!p?.start || p.heading_deg === undefined || (p.rc && !p.pilot)) return;
+  if (!p?.start || p.heading_deg === undefined || (p.centre && !p.pilot)) return;
   view.placing = null;
   save({
     ...(s.value.spots ?? {}),
@@ -120,7 +121,7 @@ onBeforeUnmount(cancelPlacing);
         <span class="ic" :style="{ background: RC_SPOT_KINDS.includes(k) ? '#dcfce7' : '#e0e7ff' }">{{ ICONS[k] }}</span>
         <div class="m">
           <b>{{ source(k) }} <span v-if="modeOf(k) === 'default'" class="tag b" :data-tip="t.spots.defaultTip">{{ t.common.default }}</span></b>
-          <span v-if="next">{{ detailText(next[k]) }}</span>
+          <span v-if="next">{{ detailText(k, next[k]) }}</span>
           <span v-if="outside(k)" class="warn-text">{{ t.spots.outsideRange }}</span>
         </div>
         <select :value="modeOf(k)" :disabled="!!view.placing" @change="setMode(k, ($event.target as HTMLSelectElement).value)">

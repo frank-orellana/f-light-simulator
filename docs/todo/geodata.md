@@ -93,8 +93,6 @@ is not built yet is greyed out with "Later" in the UI:
           must not restrict these tiles (ODbL 4.7).
       - [ ] Host the airport search index.
       - [ ] Sync status could then also compare against the remote prod R2 `index.json`.
-- [ ] The Spots step still lets you place an RC pilot, but the game now stands them beside the aircraft: what is
-      placed only centres the sharpest photo, the trees and the flying area. Name it so, for the RC airplane alone.
 - [ ] Landmarks (`pnpm landmarks`, DONE.md):
       - [ ] Run it on the local index (tried on a copy of it, 2026-12-16: both sources work).
 - [ ] Production hosting (release, undo and versioned folders work on a practice store since 2026-12-24;
