@@ -2087,7 +2087,7 @@ function onKey(code: string) {
     return;
   }
   if (!flying.value) {
-    if (code === 'Escape' && canReturn.value) flying.value = true;
+    if (code === 'Escape' && !(menuNavActive() && startMenuRef.value?.escape()) && canReturn.value) flying.value = true;
     return;
   }
   // Menu: the selection screens, over the paused run.

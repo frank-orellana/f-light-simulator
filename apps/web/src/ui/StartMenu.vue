@@ -109,6 +109,7 @@ let searchTimer: ReturnType<typeof setTimeout> | undefined;
 let searchSeq = 0;
 watch(mapQuery, (q) => {
   clearTimeout(searchTimer);
+  const seq = ++searchSeq; // an answer on its way is to the text of before
   const clean = q.trim();
   searchFailed.value = false;
   openingAirport.value = openFailed.value = undefined;
@@ -118,7 +119,6 @@ watch(mapQuery, (q) => {
     return;
   }
   searchingAirports.value = true;
-  const seq = ++searchSeq;
   searchTimer = setTimeout(async () => {
     const hits = await searchWorldAirports(clean);
     if (seq !== searchSeq) return;
@@ -512,6 +512,7 @@ const root = ref<HTMLElement>();
 const padNav = ref(false);
 watch(() => props.padHints, (on) => { if (on) padNav.value = true; }, { immediate: true });
 watch(screen, async () => {
+  mapQuery.value = ''; // the maps open on the whole list
   if (!padNav.value) return;
   await nextTick();
   if (root.value) ensureFocus(root.value);
@@ -526,12 +527,21 @@ function confirm() {
   const el = ensureFocus(root.value);
   if (el && el.tagName !== 'INPUT') el.click();
 }
+/** Back to the whole list of maps; false: nothing was searched. */
+function clearSearch(): boolean {
+  if (screen.value !== 'maps' || !mapQuery.value) return false;
+  mapQuery.value = '';
+  return true;
+}
 function goBack(): boolean {
+  if (clearSearch()) return true;
   if (!back.value) return false;
   screen.value = back.value;
   return true;
 }
-defineExpose({ navigate, confirm, goBack });
+/** Esc or the phone's back button: a screen back, but over a paused run only from the maps; false: back to the run. */
+const escape = () => (screen.value === 'maps' || !props.closable) && goBack();
+defineExpose({ navigate, confirm, goBack, escape });
 </script>
 
 <template>
@@ -910,6 +920,7 @@ defineExpose({ navigate, confirm, goBack });
           :placeholder="t.mapSearchPlaceholder"
           :aria-label="t.mapSearchPlaceholder"
         >
+        <button v-if="mapQuery" class="text" @click="clearSearch">{{ t.mapSearchClear }}</button>
       </div>
       <div class="maps" role="group" :aria-label="t.mapLabel">
         <button v-for="m in shownMaps" :key="m.id" :aria-pressed="m.id === activeMap" @click="pickMap(m.id)">
@@ -1104,13 +1115,15 @@ h3.label { font-size: 17px; }
   flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden;
 }
 .map-search {
-  padding: 12px 16px 0;
+  display: flex; gap: 8px; padding: 12px 16px 0;
 }
+.map-search button { flex: none; }
 .map-search input {
-  width: 100%; max-width: 420px; padding: 10px 14px; border-radius: 10px;
+  flex: 1; min-width: 0; max-width: 420px; padding: 10px 14px; border-radius: 10px;
   border: 1px solid #2c3d4e; background: #17222e; color: #eef3f7; font: inherit;
   box-sizing: border-box;
 }
+.map-search input::-webkit-search-cancel-button { display: none; } /* the button beside it, which phones have too */
 .map-search input:focus {
   outline: 2px solid #6fd0ff; border-color: #6fd0ff;
 }

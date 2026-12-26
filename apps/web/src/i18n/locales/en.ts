@@ -511,6 +511,7 @@ export const en = {
   waiting: 'Waiting for movement…',
   mapLabel: 'Airfield',
   mapSearchPlaceholder: 'Search airfields by ICAO code or name…',
+  mapSearchClear: 'All maps',
   mapNoMatches: 'No airfields match your search.',
   mapOriginBundled: 'Bundled',
   mapOriginOnline: 'Online',

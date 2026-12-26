@@ -500,6 +500,7 @@ export const es: Messages = {
   waiting: 'Esperando movimiento…',
   mapLabel: 'Aeródromo',
   mapSearchPlaceholder: 'Buscar aeródromos por código ICAO o nombre…',
+  mapSearchClear: 'Todos los mapas',
   mapNoMatches: 'Ningún aeródromo coincide con tu búsqueda.',
   mapOriginBundled: 'Incluido',
   mapOriginOnline: 'En línea',
