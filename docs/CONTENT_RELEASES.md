@@ -238,8 +238,8 @@ One change for each. Much of 1 to 6 is built (the sections below): check them be
 
 Geodata's Release step, **Release to players**, into the store picked there: **Practice**, a folder of
 this computer (`data/practice-store`), or **Test**, on Cloudflare R2 at `maps-test.frank-orellana.com`.
-Test is connected since 2026-12-24. On it (2026-12-26): Marshfield v19, Boston v22, Lake Tahoe v15, Norwood v25
-and MSLP v17, with all the scenery in reach of them, in packs; the Android test app reads it. The public store waits
+Test is connected since 2026-12-24. On it (2026-12-26): Marshfield v19, Boston v22, Lake Tahoe v15, Norwood v25,
+MSLP v17, Washington v6 and Zurich v5, with all the scenery in reach of them, in packs; the Android test app reads it. The public store waits
 for the LLC's account and domain: the address is built into each version of the game.
 
 - `place/stores.ts` lists the stores; a store is `get`, `put` and `copy` (`releaseStore.ts`).
@@ -276,7 +276,7 @@ for the LLC's account and domain: the address is built into each version of the 
   (Frank, 2026-12-24: use them). `packs/LICENCE.txt` (`place/osmLicence.ts`) goes to the store before
   any tile: the credit, the ODbL, and that anyone may reuse those tiles. A tile with no source, or that could not
   be built, is left out: the panel says how many.
-- A city's own 3D model (`city`; on the Test store, so far Boston's) goes with the maps in reach of it. A new city needs, before its first
+- A city's own 3D model (`city`; on the Test store: Boston's, Washington's and Zurich's) goes with the maps in reach of it. A new city needs, before its first
   release: its source and licence in `osmLicence.ts` and in the list of maps' credits (`MapDataCredit.vue`).
 - To fly it: `VITE_PLACES_BASE_URL` for the game's dev server, `places-dev/practice` or the test address.
 - The game takes the online map only when its version is higher than its own copy's.
