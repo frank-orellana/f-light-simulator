@@ -233,12 +233,10 @@ ${TIERS.map((_, i) => `uniform mat4 shadeMatrix${i};\nuniform vec2 shadeSize${i}
       CUSTOM_FRAGMENT_DEFINITIONS: `
 #ifdef SCENERY_SHADE
 ${TIERS.map((_, i) => `uniform highp sampler2DShadow shadeMap${i};`).join('\n')}
-#endif`,
-      CUSTOM_FRAGMENT_BEFORE_LIGHTS: `
-  float sceneryShade = 1.0;
+#endif
+float sceneryShade(vec3 normalW) {
 #if defined(SCENERY_SHADE) && defined(SHADOWS)
-  float shadeLeft = 1.0; // the share of the wider maps
-  sceneryShade = 0.0;
+  float sceneryShade = 0.0, shadeLeft = 1.0; // the share of the wider maps
 ${TIERS.map(({ reach, step, trees }, i) => `
 ${trees ? '' : '#ifndef SCENERY_CASTS'}
   if (shadeLeft > 0.0 && shadeSize${i}.x > 0.0) {
@@ -255,10 +253,18 @@ ${trees ? '' : '#ifndef SCENERY_CASTS'}
     }
   }
 ${trees ? '' : '#endif'}`).join('')}
-  sceneryShade += shadeLeft;
-#endif`,
+  return sceneryShade + shadeLeft;
+#else
+  return 1.0;
+#endif
+}`,
       // Only the sun has a shadow map of its own, always read by this function (sun.ts).
-      '!shadow=computeShadowWithPCF3\\(': 'shadow=sceneryShade*computeShadowWithPCF3(',
+      // Not looked up where its light does not fall anyway, as on every wall that faces away: 8% of the GPU's work over downtown Boston on an S21 Ultra.
+      '!shadow=computeShadowWithPCF3\\(': `
+#ifndef SPECULARTERM
+if (info.diffuse.g > 0.0)
+#endif
+shadow=sceneryShade(normalW)*computeShadowWithPCF3(`,
     };
   }
 }
