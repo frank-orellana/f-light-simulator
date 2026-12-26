@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import { test } from 'node:test';
-registerHooks({ resolve: (id, context, next) => next(/^@babylonjs\/.*(?<!\.js)$/.test(id) ? `${id}.js` : /^\.\/(aircraftShade|batch|pool|tiles)$/.test(id) ? `${id}.ts` : id, context) });
+registerHooks({ resolve: (id, context, next) => next(/^@babylonjs\/.*(?<!\.js)$/.test(id) ? `${id}.js` : /^\.\/\w+$/.test(id) ? `${id}.ts` : id, context) });
 const { NullEngine } = await import('@babylonjs/core/Engines/nullEngine');
 const { Scene } = await import('@babylonjs/core/scene');
 const { FreeCamera } = await import('@babylonjs/core/Cameras/freeCamera');
@@ -11,6 +11,7 @@ const { CreateBox } = await import('@babylonjs/core/Meshes/Builders/boxBuilder')
 const { createTreeBatches, skipTiles } = await import('../src/render/treeBatch.ts');
 const { isBatched } = await import('../src/render/batch.ts');
 const { instances } = await import('../src/render/tiles.ts');
+const { asBuilt, createTreeOrder } = await import('../src/render/treeOrder.ts');
 
 test('Tiles of trees are drawn by one mesh, those shown, in reach and in sight, nearest first, but what a camera skips', async () => {
   const engine = new NullEngine(), scene = new Scene(engine), camera = new FreeCamera('eye', Vector3.Zero(), scene);
@@ -59,4 +60,26 @@ test('Tiles of trees are drawn by one mesh, those shown, in reach and in sight, 
   batches.dispose();
   assert.equal(scene.meshes.length, 5);
   scene.dispose();
+});
+
+test('The trees of a tile near the eye go to the GPU from near to far, and as they were built once their colours are set anew', () => {
+  const engine = new NullEngine(), scene = new Scene(engine), eye = { x: 100, z: 0 };
+  new FreeCamera('eye', Vector3.Zero(), scene);
+  const mesh = CreateBox('oak', { size: 1 }, scene), order = createTreeOrder(scene);
+  instances(mesh, [10, 90, 50].map((x) => Matrix.Translation(x, 0, 0)));
+  mesh.thinInstanceSetBuffer('tint', new Float32Array([1, 2, 3].flatMap((c) => [c, c, c, c])), 4, true);
+  const sent: number[][] = [];
+  engine.updateDynamicVertexBuffer = (_, data) => { sent.push([...(data as Float32Array)]); };
+  const places = (data: number[]) => data.filter((_, i) => i % 16 === 12), see = () => { sent.length = 0; order.sees(mesh, eye); scene.render(); };
+  see();
+  assert.deepEqual(places(sent[0]), [90, 50, 10]);
+  assert.deepEqual(sent[1].filter((_, i) => i % 4 === 0), [2, 3, 1], 'each keeps its colour');
+  see();
+  assert.equal(sent.length, 0, 'not again for an eye that stays');
+  asBuilt(mesh);
+  assert.deepEqual(places(sent[0]), [10, 90, 50]);
+  eye.x = 0;
+  see();
+  assert.deepEqual(places(sent[0]), [10, 50, 90]);
+  order.dispose();
 });
