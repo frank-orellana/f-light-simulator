@@ -2312,6 +2312,8 @@ let raceArrowTarget: Vec3 | null = null;
 const FLY_TIMER_THROTTLE = 0.05;
 let lastSimTime = 0;
 let nextFpsReadout = 0, nextDevReadout = 0;
+/** ms between two changes of the frame rate box: each repaint holds up a phone whose GPU is already late, on Ultra by some 130 ms. */
+const READOUT_MS = FRAME_RATE ? 1000 : 250;
 const devCost = { ...status.devCost }; // before it is shown
 let frameTime = 0; // s, averaged over the last frames
 let lastFlap = 0; // rad: the flaps' angle last frame, for the flap motor's sound
@@ -2487,7 +2489,7 @@ function frame(elapsed: number) {
     const now = performance.now();
     if (now >= nextFpsReadout) {
       status.fps = 1 / frameTime;
-      nextFpsReadout = now + 250;
+      nextFpsReadout = now + READOUT_MS;
     }
   }
   if (speedCheck) {
@@ -2501,7 +2503,7 @@ function frame(elapsed: number) {
       Object.assign(status.devCost, devCost);
       status.devSpeed = real;
       status.devSimRate = simRate;
-      nextDevReadout = performance.now() + 500;
+      nextDevReadout = nextFpsReadout; // at the same moment, one repaint
     }
   }
   const flap = s.parts?.flap ?? 0;
