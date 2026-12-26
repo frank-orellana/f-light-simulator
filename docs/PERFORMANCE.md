@@ -593,6 +593,19 @@ about 390 MB (Logan's two 4096 px photos 171); half-size airport photos save 128
 `groundMaterial.ts` checks the top photo's coverage before sampling lower layers, and skips a lower one only under a fully
 opaque higher one. Lower anisotropy or detail on trees and ground gained nothing on the older devices: keep visible detail.
 
+### Ultra's ambient occlusion from the depth drawn (26 December 2026)
+
+Babylon's SSAO2 draws the scene a second time for its depth and normals, then works at full size. `render/ambientOcclusion.ts` reads the depth the
+scene was drawn with instead, and works at half the width and height. Marshfield, Ultra, S21 Ultra (4096x1305 px), old and new in turns, both orders:
+
+| | fps | ms a frame, drawn alone | Script, ms | Draws |
+|---|---|---|---|---|
+| `housesInWoods` | 7.1, 8.0 -> 33.7, 33.7 | 135, 156 -> 45, 46 | 18-19 -> 12 | 220 -> 142 |
+| `sunBehind` | 8.3, 8.8 -> 38.7, 39.5 | 129, 139 -> 40, 41 | 18-19 -> 11 | 227 -> 143 |
+
+- It also mends a fault: the second drawing could not place our leaves and left them out, so trunks and walls behind a crown darkened it, as through glass.
+- The benchmark's free camera had no occlusion before, so older Ultra numbers of scenes with a place of their own are without it.
+
 ### Scenery in packs, and photos painted by the GPU (26 December 2026)
 
 **Packs against single tiles**, `bostonFlight`, in turns, nothing kept from before; packs from the Test store, tiles from this computer's Geodata:

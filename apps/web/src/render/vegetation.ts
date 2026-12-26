@@ -556,14 +556,6 @@ const fragmentLeaves = /* glsl */ `
 #endif
 `;
 
-/** Materials whose shader places the vertices (the leaf clusters, billboards in one mesh, impostors). */
-const placing = new WeakSet<Material>();
-/**
- * Whether a mesh is drawn elsewhere than its vertices say: what draws it with another shader
- * (a geometry buffer: ambientOcclusion.ts) would see it in the wrong place.
- */
-export const placedByShader = (mesh: AbstractMesh) => !!mesh.material && placing.has(mesh.material);
-
 /** The impostors' outlines as a picture: left to right the kinds, in each its views as in theirs, twice as wide. */
 function outlinePicture(scene: Scene, { kinds, grid, outlines }: TreesInfo) {
   const width = 2 * grid * kinds.length, data = new Uint8Array(4 * width * grid);
@@ -585,7 +577,6 @@ class TreeLook extends MaterialPluginBase {
     this.look = look;
     this._enable(true);
     if (look.leaves !== 'none') coverByAlpha(material);
-    if (look.facing || look.merged || look.leaves === 'impostor') placing.add(material);
   }
 
   /** Impostor: each view's outline, two pixels each (treeHold). */

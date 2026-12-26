@@ -518,7 +518,7 @@ export function startRenderer(
 
   const main = createCameraRig(scene, plane, () => current);
   const goggles = createGoggles(scene, main.camera);
-  const occlusion = createAmbientOcclusion(scene, main.camera);
+  const occlusion = createAmbientOcclusion(scene);
   // Immersive VR: the headset's camera rides on a seat placed for the view (cameras.ts).
   let vr: WebXRCamera | null = null;
   let vrSession: WebXRSessionManager | null = null;
@@ -836,7 +836,7 @@ export function startRenderer(
     const gogglesView = vr || freeCamActive ? 'off' : graphics.goggles;
     radio.update(vr || gogglesView !== 'off' ? null : getRadioScreen(), canvas, dt, graphics.fov, graphics.radioVideo);
     goggles.update(gogglesView);
-    occlusion.update(graphics.scenery === 'ultra' && !vr && !freeCamActive && graphics.goggles === 'off');
+    occlusion.update(graphics.scenery === 'ultra' && !vr && graphics.goggles === 'off' ? (freeCamActive && freeCam) || main.camera : undefined);
     scene.render();
     warm ||= scene.isReady();
     cost.cpu = performance.now() - now;
