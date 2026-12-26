@@ -103,6 +103,12 @@ const makeOf = (mesh: Mesh) => {
  * mesh by mesh, over a city some 500, made that one frame half as long again, or more.
  */
 class SceneryShadow extends DepthShadow {
+  /** Depths of 2 bytes, not 4, for maps this large: 50 MB less for the three. Steps of 2 to 10 cm, within the bias. */
+  protected override _createTargetRenderTexture() {
+    super._createTargetRenderTexture();
+    if (this._scene.getEngine()._features.supportDepthStencilTexture) this._shadowMap!.createDepthStencilTexture(Constants.LESS, true, false, 1, Constants.TEXTUREFORMAT_DEPTH16);
+  }
+
   /** The rest of its group, by the first. */
   private readonly groups = new Map<AbstractMesh, Mesh[]>();
   private readonly runs = new Map<Geometry, { mesh: Mesh; starts: number[]; counts: number[] }>();
