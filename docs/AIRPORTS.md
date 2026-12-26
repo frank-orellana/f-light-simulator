@@ -60,8 +60,8 @@ sources at some of these places:
 3. **Zurich:** begun. The first country-wide model; its reader serves Geneva, any other Swiss field and the Swiss sights.
 4. **Haneda, later than its points say:** a new format, textures we do not use, and a denser city than Boston. Its reader
    serves the rest of Japan's model, some 210 towns.
-5. **New York, Hong Kong and Los Angeles** when cheap phones hold 30 frames a second over Boston (the Blackview does not yet on
-   Medium: PERFORMANCE.md).
+5. **New York, Hong Kong and Los Angeles** when the kPad holds its targets over Boston (DECISIONS.md, Target device; numbers:
+   PERFORMANCE.md).
 
 Each new city in a release needs its credit first, in the store's notice and in the game (CONTENT_RELEASES.md, Maps for
 players): Boston's was public domain, most here are not. **For every new airport:** `startSpace.test.ts` fails if a tree

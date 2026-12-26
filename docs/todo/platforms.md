@@ -61,7 +61,7 @@ platforms it affects. Sound and full screen on the keyboard are in [Screen and s
 
 ## Mobile
 
-Android APK tests start at Android 11 (kPad). Keep the BV4900Pro for web performance tests only.
+Android APK tests start at Android 11 (kPad). The BV4900Pro stays in the browser (DECISIONS.md, Mobile).
 
 - [ ] Android and iOS with Capacitor:
       - [ ] CI emulator test with Espresso-Web for welcome through free flight, native
