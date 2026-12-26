@@ -449,7 +449,11 @@ export async function flightRecording(page: Page, note: Note) {
   await open(path);
   await page.locator('.start').waitFor({ state: 'detached', timeout: SLOW }).catch(() => note('flight recording: opened, no flight starts'));
   await page.locator('.replay').waitFor({ timeout: SLOW }).catch(() => note('flight recording: opened, its bar does not show'));
-  await page.waitForTimeout(1500); // a page error while it plays would show
+  // A page error while it plays would show, and so would a page that renders with every frame (the guard needs 3 s, and what is chosen is short).
+  for (const until = Date.now() + 4500; Date.now() < until;) {
+    await page.keyboard.press('r'); // from the start again
+    await page.waitForTimeout(500);
+  }
 }
 
 /** Picks each option of the first dropdown on the page in turn, and leaves each open a moment. */
