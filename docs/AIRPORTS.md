@@ -97,6 +97,7 @@ What stands in the way, by piece of work:
   none, the highest points inside an open map's outlines of bridges (`unmarked`, `outlines`). Undersides and piers are made by
   rule; arches are named in the plan, and so are a suspension bridge's towers, cables and girder (`suspended`, 2026-12-26). A good scan shows
   those from the side and the front, to be read off to a few dm: San Francisco's (`scans/golden-gate.json`, `scans/bay-bridge.json`,
+  a steel arch on two ribs with its columns and pylons (`steel`, by its joints' heights: the one over Fort Point);
   `scans/bay-bridge-east.json`: one tower, cables that spread from its top, two girders with beams between, and `piers` by place), whose
   tower-to-tower distances came out as published. A scan stops at its state's border: Virginia's has half of each Potomac bridge.
 - **`scanBuildings.ts` reads American scans (EPT)** and takes only points marked 6 (building) and 2 (ground) for buildings. Other countries give
@@ -204,11 +205,12 @@ Three blocks of points at each place, 2026-12-25. Density: all returns, a square
   round it. Photos of 2024, 60 cm. The city's outlines (2010). No open model with roofs.
 - **Licence:** scan and photos public domain; outlines PDDL.
 - **Sights:** the bay, both great bridges, Alcatraz, the hills, downtown. Bridges need care: a scan has their decks, not what is under.
-- **Bridges:** the Golden Gate and the whole Bay Bridge, out of the scans. The Bay Bridge's eastern half needs `CA_AlamedaCo_2_2021` too, which also
+- **Bridges:** the Golden Gate, with its arch over Fort Point, and the whole Bay Bridge, out of the scans. What stands under a bridge is one with it
+  for a scan's eye, and was left out with it: the fort has a plan of its own that looks at nothing over 24 m (`below`). The Bay Bridge's eastern half needs `CA_AlamedaCo_2_2021` too, which also
   has Oakland and its airport: public domain.
   Between its halves the road goes through Yerba Buena Island's tunnel (core `tunnels.ts`), which can be flown through: the upper deck's half of it, 170 m long, 20 m
   wide and 10 m high.
-- **Open:** the tunnel's lower deck, the Golden Gate's arch over Fort Point, the elevated roads (the scan marks their decks); walls by size only; the airport's own towers and
+- **Open:** the tunnel's lower deck, the elevated roads (the scan marks their decks); walls by size only; the airport's own towers and
   names not compared with photos; phones and laptops not tried.
 
 ### 5. Amsterdam Schiphol (EHAM)

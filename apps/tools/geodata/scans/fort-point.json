@@ -1,0 +1,48 @@
+{
+ "name": "Fort Point",
+ "scan": "https://s3-us-west-2.amazonaws.com/usgs-lidar-public/CA_SanFrancisco_1_B23/",
+ "credit": "USGS 3D Elevation Program, 2023 (public domain)",
+ "origin": {
+  "lat": 37.8106,
+  "lon": -122.4771
+ },
+ "area": {
+  "west": -100,
+  "south": -90,
+  "east": 100,
+  "north": 90
+ },
+ "unmarked": true,
+ "armless": true,
+ "below": 24,
+ "rest": {
+  "name": "Building",
+  "least": 100000
+ },
+ "zones": [
+  {
+   "name": "Fort Point",
+   "facade": "plain",
+   "wall": [146, 86, 68],
+   "roof": [150, 144, 130],
+   "outline": [
+    [-43.7, 9.9],
+    [-17.6, 12.3],
+    [9.9, 30.4],
+    [16.5, 30.6],
+    [26.4, 25.5],
+    [35.7, 30.9],
+    [41, 30.3],
+    [45.6, 21.5],
+    [43.5, 13.7],
+    [35.7, 10.2],
+    [37.3, -10.4],
+    [-11.4, -43.6],
+    [-21.1, -50.1],
+    [-29.7, -49.6],
+    [-33.5, -8.6],
+    [-42.4, -3.7]
+   ]
+  }
+ ]
+}

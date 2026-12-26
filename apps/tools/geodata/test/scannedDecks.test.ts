@@ -55,6 +55,21 @@ test('arches are open under their crown and closed at their piers', () => {
   assert.equal(Math.min(...part.solid.points.map((p) => p[1])), -3);
 });
 
+test('a steel arch is open under it and between its ribs, carries its girder on columns between two pylons, and has no piers', () => {
+  const tower = (x: number) => ({ at: [x, 28] as [number, number], wall: [170, 166, 154] as [number, number, number], tower: { legs: [[0, 12, 5, 3], [16, 12, 5, 3]] as [number, number, number, number][], struts: [], crosses: [] } });
+  const steel = [{ name: 't', wall: [200, 60, 40] as [number, number, number], from: [260, 28] as [number, number], to: [360, 28] as [number, number], apart: 14, width: 16, deep: 3, ribs: [[-4, 0], [2, 4], [5, 7]] as [number, number][], pylons: [tower(255), tower(365)] }];
+  const parts = deckParts(bridge(), { steel }, { west: 0, south: 0 }, triangulate), red = parts.filter((p) => p.wall);
+  const under = (x: number, z: number) => red.flatMap((p) => faces(p.solid, x - p.x, z - p.z, -1)).sort((a, b) => a - b);
+  // Between the ribs, and off the braces that join them at the joints (20 m apart), only the girder's underside.
+  assert.ok(under(305, 28.1).every((y) => y > 4.4) && under(305, 28.1).some((y) => Math.abs(y - 9) < 0.1), `${under(305, 28.1)}`);
+  // A rib's lower chord, over the middle of the arch and lower beside a pylon.
+  assert.ok(Math.abs(under(310, 21)[0] - 4.5) < 0.2, `${under(310, 21)}`);
+  assert.ok(under(270, 21)[0] < 0);
+  const corners = parts.flatMap((p) => p.solid.points.map(([x, y, z]) => [x + p.x, y, z + p.z]));
+  assert.ok(!corners.some(([x, y]) => y < -2 && x > 263 && x < 357), 'no piers');
+  assert.ok(corners.some(([x, y]) => y === 16 && Math.abs(x - 252) < 0.1), 'a pylon over the road');
+});
+
 test('decks inside outlines lose cars and the water beside them', () => {
   const g = bridge(), inside = mark([[[20, 20], [480, 20], [480, 36], [20, 36]]], W, H);
   assert.equal(inside.reduce((a, b) => a + b), 460 * 16);

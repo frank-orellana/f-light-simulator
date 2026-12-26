@@ -2,7 +2,7 @@
 // where a deck is well above what is under it, and the arches that a plan names. For scanBuildings.ts.
 import { fillHoles, roofSolid } from './scannedRoofs.ts';
 import type { ScanGrid } from './lidar.ts';
-import type { Arches, Suspended, Tower } from './scanned.ts';
+import type { Arches, SteelArch, Suspended, Tower } from './scanned.ts';
 import type { Solid } from './solid.ts';
 
 /** A deck's own depth, m. */
@@ -180,13 +180,63 @@ export function archParts(a: Arches, road: (x: number, z: number) => number | un
   });
 }
 
+/** Half of what the bars of a steel arch measure across: its chords, its columns and what is between the chords, m. */
+const CHORD = 0.5, COLUMN = 0.35, WEB = 0.22;
+
+/** A steel arch with its columns, the girder that they carry, and its pylons. road: the deck's height at a place, where it is known. */
+export function steelArchParts({ from, to, apart, width, deep, ribs, pylons, wall }: SteelArch, road: (x: number, z: number) => number | undefined): DeckPart[] {
+  const long = Math.hypot(to[0] - from[0], to[1] - from[1]), dx = (to[0] - from[0]) / long, dz = (to[1] - from[1]) / long;
+  const last = 2 * ribs.length - 1, step = long / last, x = (from[0] + to[0]) / 2, z = (from[1] + to[1]) / 2, solid: Solid = { points: [], triangles: [] };
+  const at = (s: number, across: number, y: number): P => [(s - long / 2) * dx - across * dz, y, (s - long / 2) * dz + across * dx];
+  const roadAt = (s: number) => {
+    for (let k = 0; k < long / 2; k++) for (const way of [k, -k]) { const y = road(from[0] + dx * (s + way), from[1] + dz * (s + way)); if (y !== undefined) return y; }
+    return ribs[ribs.length - 1][1] + deep;
+  };
+  const joint = (i: number) => ribs[Math.min(i, last - i)], under = (s: number) => roadAt(s) - deep;
+  /** A bar in a rib, from one place along the bridge and height to another. */
+  const beam = (across: number, [s0, y0]: XY, [s1, y1]: XY, half: number) => {
+    const l = Math.hypot(s1 - s0, y1 - y0), n = [-(y1 - y0) / l * half, (s1 - s0) / l * half];
+    bar(solid, at(s0, across, y0), at(s1, across, y1), [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([p, q]): P => [p * half * -dz + q * n[0] * dx, q * n[1], p * half * dx + q * n[0] * dz]));
+  };
+  /** One from rib to rib. */
+  const brace = (s0: number, y0: number, s1: number, y1: number) => bar(solid, at(s0, -apart / 2, y0), at(s1, apart / 2, y1), [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([p, q]): P => [p * WEB * dx, q * WEB, p * WEB * dz]));
+  for (let i = 0; i <= last; i++) {
+    const [low, high] = joint(i), s = i * step;
+    for (const side of [-1, 1]) {
+      const across = side * apart / 2;
+      beam(across, [s, low], [s, under(s) + UNDER], COLUMN);
+      if (i === 0 || i === last) { const [a, , b] = at(s, across, 0); pier(solid, a, b, Math.atan2(dz, dx), 1.2, 1.2, -DEEP, low); }
+      if (i === last) continue;
+      const [low1, high1] = joint(i + 1), s1 = s + step, middle = i === ribs.length - 1;
+      beam(across, [s, low], [s1, low1], CHORD);
+      beam(across, [s, high], [s1, high1], CHORD);
+      // What is between them leans to the middle, where two cross.
+      if (i < ribs.length) beam(across, [s, high], [s1, low1], WEB);
+      if (i > ribs.length - 1 || middle) beam(across, [s, low], [s1, high1], WEB);
+    }
+    brace(s, low, s, low);
+    brace(s, high, s, high);
+    if (i < last) brace(s, joint(i)[0], s + step, joint(i + 1)[0]);
+    if (i === last) continue;
+    // The girder, up to the pylons at the ends.
+    const a = i ? s : s - 2, b = i < last - 1 ? s + step : s + step + 2, ya = roadAt(a), yb = roadAt(b), half = width / 2, lid = THICK + 2 * UNDER;
+    for (const side of [-1, 1]) face(solid, [at(a, side * half, ya - deep), at(b, side * half, yb - deep), at(b, side * half, yb - lid), at(a, side * half, ya - lid)], [-side * dz, 0, side * dx]);
+    for (const [y, up] of [[deep, -1], [lid, 1]]) face(solid, [at(a, -half, ya - y), at(b, -half, yb - y), at(b, half, yb - y), at(a, half, ya - y)], [0, up, 0]);
+  }
+  return [{ x, z, wall, solid }, ...pylons.map((p): DeckPart => {
+    const [px, pz] = p.at, near = roadAt((px - from[0]) * dx + (pz - from[1]) * dz);
+    return { x: px, z: pz, wall: p.wall, solid: towerSolid(p.tower, dx, dz, near - deep - UNDER) };
+  })];
+}
+
 /** Every bridge of a grid of decks. west, south: the area's corner, which the plan's arches are not counted from. */
-export function deckParts(grid: ScanGrid, { arches = [], suspended = [], piers }: { arches?: readonly Arches[]; suspended?: readonly Suspended[]; piers?: readonly XY[] }, { west, south }: { west: number; south: number }, triangulate: Triangulate): DeckPart[] {
+export function deckParts(grid: ScanGrid, { arches = [], suspended = [], steel = [], piers }: { arches?: readonly Arches[]; suspended?: readonly Suspended[]; steel?: readonly SteelArch[]; piers?: readonly XY[] }, { west, south }: { west: number; south: number }, triangulate: Triangulate): DeckPart[] {
   const { width: W, height: H, cell, top, sum, hits } = grid, parts: DeckPart[] = [], seen = new Uint8Array(W * H), has = (o: number) => top[o] === top[o];
   const own = arches.map((a) => ({ ...a, from: [a.from[0] - west, a.from[1] - south] as XY, to: [a.to[0] - west, a.to[1] - south] as XY }));
   const hung = suspended.map((b) => ({ ...b, holds: b.holds.map((h) => ({ ...h, at: [h.at[0] - west, h.at[1] - south] as XY })) }));
+  const steels = steel.map((a) => ({ ...a, from: [a.from[0] - west, a.from[1] - south] as XY, to: [a.to[0] - west, a.to[1] - south] as XY, pylons: a.pylons.map((p) => ({ ...p, at: [p.at[0] - west, p.at[1] - south] as XY })) }));
   /** What stands on its own arches or towers needs no piers. */
-  const lines = [...own, ...hung.map(({ holds, width }) => ({ from: holds[0].at, to: holds[holds.length - 1].at, width }))];
+  const lines = [...own, ...steels, ...hung.map(({ holds, width }) => ({ from: holds[0].at, to: holds[holds.length - 1].at, width }))];
   const arched = (x: number, z: number) => lines.some(({ from, to, width }) => {
     const dx = to[0] - from[0], dz = to[1] - from[1], long = Math.hypot(dx, dz), s = ((x - from[0]) * dx + (z - from[1]) * dz) / long;
     return s > -20 && s < long + 20 && Math.abs((x - from[0]) * dz - (z - from[1]) * dx) / long < width;
@@ -264,7 +314,7 @@ export function deckParts(grid: ScanGrid, { arches = [], suspended = [], piers }
     }
   }
   const road = (x: number, z: number) => { const y = top[Math.floor(z / cell) * W + Math.floor(x / cell)]; return y === y ? y : undefined; };
-  return [...parts, ...own.flatMap((a) => archParts(a, road)), ...hung.flatMap((b) => suspendedParts(b, road))];
+  return [...parts, ...own.flatMap((a) => archParts(a, road)), ...steels.flatMap((a) => steelArchParts(a, road)), ...hung.flatMap((b) => suspendedParts(b, road))];
 }
 
 /**

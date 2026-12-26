@@ -49,7 +49,7 @@ export async function readScan(plan: ScanPlan, keep = true): Promise<ScanGrid> {
   const lonAt = (x: number) => origin.lon + x / reach[0] * 0.01, latAt = (z: number) => origin.lat + z / reach[1] * 0.01;
   const grid: ScanGrid = { width: W, height: H, cell, top: new Float32Array(n).fill(NaN), sum: new Float32Array(n), hits: new Uint16Array(n), latAt, lonAt };
   const { top, sum, hits } = grid;
-  const file = join(BUILD_CACHE, 'lidar', project, `${Object.values(area).join('_')}${plan.depth ? `-${plan.depth}` : ''}${bridges ? '-bridges' : plan.unmarked ? '-unmarked' : ''}.grid`);
+  const file = join(BUILD_CACHE, 'lidar', project, `${Object.values(area).join('_')}${plan.depth ? `-${plan.depth}` : ''}${bridges ? '-bridges' : plan.unmarked ? '-unmarked' : ''}${plan.below ? `-below${plan.below}` : ''}.grid`);
   const rings: Ring[] = [];
   if (bridges?.outlines) {
     type Shape = { type: 'Polygon'; coordinates: Ring[] } | { type: 'MultiPolygon'; coordinates: Ring[][] };
@@ -84,6 +84,7 @@ export async function readScan(plan: ScanPlan, keep = true): Promise<ScanGrid> {
       for (let k = points.count; k > 0; k--) {
         const { x: mapX, y: mapY, height: y, kind, last } = points.next(), low = kind === GROUND || (bridges && kind === WATER);
         if (unmarked ? NOISE.includes(kind) : loose ? NOT_BUILT.includes(kind) : kind !== wanted && !low) continue;
+        if (plan.below && y > plan.below) continue;
         const [x, z] = geoToLocal(from, ...points.at(mapX, mapY)), i = Math.floor((x - area.west) / cell), j = Math.floor((z - area.south) / cell);
         if (i < 0 || j < 0 || i >= W || j >= H) continue;
         const o = j * W + i;

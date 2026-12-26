@@ -22,12 +22,14 @@ export interface ScanPlan {
   unmarked?: true;
   /** Of an unmarked scan: what is narrow and leads nowhere is left out. Not at an airport, where it is passenger bridges. */
   armless?: true;
+  /** What is higher than this is not looked at, m from the sea: a bridge over what is to be measured. */
+  below?: number;
   /**
    * Instead of buildings, every bridge in the area (scannedDecks.ts): the decks that the scan marks or, if it is `unmarked`, what is highest
-   * inside `outlines`, a map (GeoJSON) of bridges. A marked scan leaves those out. arches: what carries a deck, from one end's middle to the other's; suspended: what it hangs from;
+   * inside `outlines`, a map (GeoJSON) of bridges. A marked scan leaves those out. arches: what carries a deck, from one end's middle to the other's; suspended: what it hangs from; steel: arches of steel under it;
    * piers: a place on the deck over each that stands farther from the next; elsewhere there is one each 40 m.
    */
-  bridges?: { outlines?: string; unmarked?: true; arches?: Arches[]; suspended?: Suspended[]; piers?: [number, number][] };
+  bridges?: { outlines?: string; unmarked?: true; arches?: Arches[]; suspended?: Suspended[]; steel?: SteelArch[]; piers?: [number, number][] };
   /** What is in no outline. Without walls: by size, as a city's. least: the smallest that is taken, m²; houses are left to the open map. roof: as a zone's. */
   rest: { name: string; least?: number; roof?: [number, number, number] } & Walls;
   /** The first outline round a roof says what it is. roof: its colour, where the photo has the sun's glare; deep: a footbridge, m from its roof to its underside; skip: made by hand instead. */
@@ -42,6 +44,18 @@ export interface Arches {
   spans: number; width: number; pier: number;
   /** The height that they spring from, m from the sea, and how far under the road they reach. */
   spring: number; crown: number;
+}
+/** An arch of two ribs, each a truss, that carries a deck on columns, between two pylons: the scan shows it from the side. All m, heights from the sea. */
+export interface SteelArch {
+  name: string;
+  wall: [number, number, number];
+  /** The ribs' ends, in the deck's middle. */
+  from: [number, number]; to: [number, number];
+  /** From rib to rib; the girder's width and how far it reaches under the road. */
+  apart: number; width: number; deep: number;
+  /** Each rib's lower and upper chord at its joints, all as far from the next, from an end to the middle; the other half mirrors them. */
+  ribs: [low: number, high: number][];
+  pylons: { at: [number, number]; wall: [number, number, number]; tower: Tower }[];
 }
 /** A suspension bridge's towers, cables and girder: the scan has its road, and shows the rest from the side and the front. All m, heights from the sea. */
 export interface Suspended {
