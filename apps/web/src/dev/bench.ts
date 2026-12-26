@@ -14,6 +14,7 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { browserSummary } from '../platform/telemetry';
 import { countBuffers, type Renderer, type View } from '../render/scene';
 import { buildsWaiting } from '../render/buildQueue';
+import { slicesUnderWay } from '../render/slices';
 import { tilesOnTheWay } from '../render/worldFiles';
 import { benchAircraft, benchPreset } from './benchProfile';
 
@@ -227,7 +228,7 @@ export function createBench(getRenderer: () => Renderer, setView: (view: View) =
     while (performance.now() < end) {
       await sleep(100);
       const now = state();
-      if (now !== last || !scene.isReady() || tilesOnTheWay() || buildsWaiting()) since = performance.now();
+      if (now !== last || !scene.isReady() || tilesOnTheWay() || buildsWaiting() || slicesUnderWay()) since = performance.now();
       else if (performance.now() - since > quiet) return true;
       last = now;
     }

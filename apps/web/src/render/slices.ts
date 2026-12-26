@@ -9,11 +9,24 @@ const SLICE = 8, LONGEST_SLICE = 40;
  */
 const SLICE_SHARE = 0.5;
 
+let underWay = 0;
+/** How many such works are not done yet: with some, the scenery is not whole (dev/bench.ts). */
+export const slicesUnderWay = () => underWay;
+
 /**
  * Takes the steps a little each frame, each mesh a step made hidden: a map has thousands of
  * tiles, seconds of work on a phone. Nothing, and what was made gone, once stopped() says so.
  */
 export async function inSlices<T>(steps: Generator<Mesh | undefined, T>, stopped: () => boolean = () => false): Promise<T | undefined> {
+  underWay++;
+  try {
+    return await sliced(steps, stopped);
+  } finally {
+    underWay--;
+  }
+}
+
+async function sliced<T>(steps: Generator<Mesh | undefined, T>, stopped: () => boolean): Promise<T | undefined> {
   const made: Mesh[] = [];
   let until = performance.now() + SLICE;
   for (;;) {
