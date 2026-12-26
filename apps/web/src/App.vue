@@ -2504,7 +2504,7 @@ const START_SECONDS = 15;
   (ended ? track : keepReport)({
     type: 'performance', ...totals, ...renderer.info(), ...drawn, preset: presetOf(g), autoPreset: g.autoPreset,
     browser: browserSummary(), cores: navigator.hardwareConcurrency || undefined, memory: deviceMemory(),
-    aircraft: profile.value.flight.aircraft, shadows: g.shadows, scenery: g.scenery, views,
+    aircraft: profile.value.flight.aircraft, map: session.map.id, shadows: g.shadows, scenery: g.scenery, views,
     page: Math.round(performance.now() / 1000),
   });
 }

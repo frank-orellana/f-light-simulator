@@ -99,7 +99,7 @@ export type TelemetryEvent =
     fps: { avg: number; min: number; max: number }; slow: number;
     preset: GraphicsPreset | 'custom'; autoPreset: boolean; radioScreen: number;
     width: number; height: number; browser?: string; gpu?: string; cores?: number; memory?: number;
-    aircraft?: string; shadows?: ShadowDetail; scenery?: SceneryDetail; views?: Record<string, ViewCost>;
+    aircraft?: string; map?: string; shadows?: ShadowDetail; scenery?: SceneryDetail; views?: Record<string, ViewCost>;
     page?: number; // seconds since the page loaded: whether it runs the latest code
     xr?: boolean;
   }
@@ -233,7 +233,7 @@ export function validEvent(e: unknown): e is TelemetryEvent {
         && num(e.width, 1, 16384) && num(e.height, 1, 16384)
         && optStr(e.browser, LIMITS.text) && optStr(e.gpu, LIMITS.id)
         && optNum(e.cores, 1, 1024) && optNum(e.memory, 0, 1024)
-        && optStr(e.aircraft, LIMITS.text)
+        && optStr(e.aircraft, LIMITS.text) && optStr(e.map, LIMITS.text)
         && (e.shadows === undefined || SHADOW_DETAILS.includes(e.shadows as ShadowDetail))
         && (e.scenery === undefined || SCENERY_DETAILS.includes(e.scenery as SceneryDetail))
         && validViews(e.views) && optNum(e.page, 0, 1e7)
@@ -305,7 +305,7 @@ const FIELDS: Record<TelemetryEvent['type'], string[]> = {
   tutorial_finish: ['type', 'at', 'tutorial', 'aircraft', 'completed', 'stepReached', 'attempts', 'seconds', 'xr'],
   performance: [
     'type', 'at', 'seconds', 'fps', 'slow', 'preset', 'autoPreset', 'radioScreen',
-    'width', 'height', 'browser', 'gpu', 'cores', 'memory', 'aircraft', 'shadows', 'scenery', 'page', 'xr',
+    'width', 'height', 'browser', 'gpu', 'cores', 'memory', 'aircraft', 'map', 'shadows', 'scenery', 'page', 'xr',
   ],
   model_load: [
     'type', 'at', 'model', 'where', 'first', 'download', 'parse', 'compile', 'total', 'bytes',
