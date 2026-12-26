@@ -778,8 +778,13 @@ From Fly, it waits for what is left of the scenery, in the menu; a player who lo
   vertices of a model are found by their numbers, not text keys (core `rows.ts`: 484 models 4.5 -> 1.8 s, the same meshes).
   S21 Ultra, High, the menu's first 11 s, both orders (26 December): time blocked past 16 ms a task 3130-3320 -> 1960-2030 ms,
   the longest tasks 490-570, 385-425, 380-410 -> 390-410, 220-280, 170 ms.
-- Left: the map's first frame, some 400 ms on the S21, waits for its shaders one by one (Android's Chrome has no
-  `KHR_parallel_shader_compile` there; compiling them in turns lengthened the whole and was left out); then `buildStructures`.
+- Shaders are made beside the game (`shaderFences.ts`). Chrome on Android has no `KHR_parallel_shader_compile`, so Babylon asked each shader at once
+  how it went and the page stood still until it was made: 8.9 s in all of the Blackview's start. Now it is asked once a GPU fence set after it has passed;
+  what waits is not drawn yet, as on computers. Medium, Marshfield, same build with and without, in turns (26 December), shaders in the browser's cache:
+  the menu's longest freeze S21 390-419 -> 188-195 ms, Blackview 5.6-5.7 -> 1.9-2.0 s; all built S21 5.7 -> 5.5 s, Blackview 26.5 -> 22 s;
+  the longest after Fly S21 336-362 -> 207-210 ms, Blackview the same (0.7 s). Compiling them in turns, waiting for each, had lengthened the whole.
+- Left on the Blackview: opening the first WebGL context (4.2 s with the profiler on), preparing the shaders' text (some 3 s), the ground's arithmetic (1.3 s: no
+  reason for a worker); then `buildStructures`.
 
 `pnpm prof --loading --preset low`, 2026-12-23, after these: the game up 37.1 s on the Blackview, 13.4 on the kPad;
 trees whole 10.1 and 2.2 s after that. Script shares on the Blackview: drawing frames meanwhile the most, then shaders,

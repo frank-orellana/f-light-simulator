@@ -22,6 +22,7 @@ import type { AircraftSpec } from '@f-light/core/aircraft';
 import { flyableModel } from '@f-light/core/model/flyable';
 import { COCKPIT_LAYER } from './cameras';
 import { buildLowModel } from './lowModel';
+import { compileBeside } from './shaderFences';
 
 registerBuiltInLoaders();
 
@@ -53,6 +54,7 @@ const PAUSE_MS = 2000;
 /** onLoading: true while a model loads and its shaders build, for a loading screen meanwhile. */
 export function createPreview(canvas: HTMLCanvasElement, onLoading: (loading: boolean) => void): Preview {
   const engine = new Engine(canvas, true, { preserveDrawingBuffer: false, stencil: false }, true);
+  compileBeside(engine);
   const scene = new Scene(engine);
   scene.clearColor = new Color4(0, 0, 0, 0); // the stage's gradient shows through
   scene.skipPointerMovePicking = true;

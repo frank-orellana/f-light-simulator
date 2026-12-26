@@ -53,6 +53,7 @@ import { mergeStillParts } from './stillParts';
 import { createGhost } from './ghost';
 import { createGoggles } from './goggles';
 import { createAmbientOcclusion } from './ambientOcclusion';
+import { compileBeside } from './shaderFences';
 import { buildHeli, type HeliModel } from './heli';
 import { buildLowModel, type LowModel } from './lowModel';
 import { createRemoteGlow } from './xrGlow';
@@ -250,6 +251,7 @@ export function startRenderer(
   // in shaders are then the camera's offset away (scene.floatingOriginOffset).
   // Opaque (no alpha): nothing of the page shows through, and the browser need not blend the canvas over it.
   const engine = new FlightEngine(canvas, getGraphics().antialias, { useLargeWorldRendering: true, alpha: false });
+  compileBeside(engine);
   engine.onContextLostObservable.add(() => onLost?.(`${scene.meshes.length} meshes, ${countBuffers(scene)} buffers, ${engine.getLoadedTexturesCache().length} textures`));
   // Fires only once every fallback of an effect has failed.
   engine.onEffectErrorObservable.add(({ effect, errors }) => {
