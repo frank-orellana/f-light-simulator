@@ -24,6 +24,7 @@ import { MaterialPluginBase } from '@babylonjs/core/Materials/materialPluginBase
 import { Material } from '@babylonjs/core/Materials/material';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import type { BaseTexture } from '@babylonjs/core/Materials/Textures/baseTexture';
+import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import type { UniformBuffer } from '@babylonjs/core/Materials/uniformBuffer';
 import type { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
@@ -52,6 +53,8 @@ export const KINDS = TREE_KINDS;
 export type Kind = TreeKind;
 
 type Crop = [number, number, number, number];
+/** Cut off each corner of a crop, along both its sides: x0 y0, x1 y0, x1 y1, x0 y1. */
+type Cuts = [number, number, number, number];
 
 /** What trees.py says of the trees (trees.json), for a tree 1 m tall in the game's axes. */
 interface TreesInfo {
@@ -68,6 +71,12 @@ interface TreesInfo {
    * slow GPU as much as a tree's.
    */
   crops: { billboards: Crop[][]; impostor: Crop[]; sprigs: Crop[] };
+  /**
+   * What is cut off the corners of those (asset-pipeline's treeOutlines.ts), so that eight sides close
+   * round what shows: two in three of a whole quad's pixels were empty. Crowns: the billboards' leaves
+   * alone. Not the sprigs: small on the screen, their triangles would cost more. impostor: per kind and view, each its own rectangle and cuts, in 255ths.
+   */
+  outlines: { billboards: Cuts[][]; crowns?: Cuts[][]; impostor: number[][][] };
   /**
    * Per kind, the crown from straight above, one more column of the billboards: the part that shows
    * anything, and how high the roof it is drawn on stands in the middle and at its edge.
@@ -94,6 +103,18 @@ export interface Trees {
   impostor: Texture;
   impostorNormal: Texture;
 }
+
+/**
+ * A rectangle with its corners cut has eight, here in order round it: of the corner each was cut from
+ * its x and y (0 or 1), and whether the cut moved it along x, or else along y. And its six triangles.
+ */
+const EIGHT = [[0, 0, 0], [0, 0, 1], [1, 0, 1], [1, 0, 0], [1, 1, 0], [1, 1, 1], [0, 1, 1], [0, 1, 0]] as const;
+const EIGHT_TRIANGLES = [0, 1, 2, 2, 3, 4, 4, 5, 6, 6, 7, 0, 0, 2, 4, 0, 4, 6];
+/** Where those are in the picture (the shader's: treeEighth). */
+const eightCorners = ([x0, y0, x1, y1]: Crop, cuts: Cuts) => EIGHT.map(([x, y, along]) => {
+  const cut = cuts[y ? 3 - x : x];
+  return [(x ? x1 : x0) + (along ? x ? -cut : cut : 0), (y ? y1 : y0) + (along ? 0 : y ? -cut : cut)] as const;
+});
 
 /** Moves each quad's corners (vertices joined by triangles) to the quad's centre. */
 function toCentres(data: VertexData, sprigs: Crop[]) {
@@ -256,6 +277,14 @@ const SWAY_PERIOD = 100 * Math.PI;
 
 const vertexDefinitions = /* glsl */ `
 #ifdef TREE_LOOK
+#if defined(TREE_MERGED) || defined(TREE_IMPOSTOR)
+// eightCorners: where in a picture a corner of this outline is. side: of the box, 0 or 1; along: cut along x, else y.
+vec2 treeEighth(vec4 box, vec4 cuts, vec2 side, bool along) {
+  vec2 two = side.y < 0.5 ? cuts.xy : cuts.wz;
+  float cut = side.x < 0.5 ? two.x : two.y;
+  return mix(box.xy, box.zw, side) + (1.0 - 2.0 * side) * (along ? vec2(cut, 0.0) : vec2(0.0, cut));
+}
+#endif
 attribute vec4 tint;
 varying vec4 vTint;
 #ifdef TREE_FACING
@@ -286,6 +315,16 @@ varying vec2 vImpostorUV1;
 varying vec2 vImpostorUV2;
 varying vec3 vImpostorWeights;
 #endif
+uniform highp sampler2D treeOutlines;
+// Widens an outline to hold the view's at cell too. slants: the lines its corners are cut along, of the
+// least x + y, the greatest x - y, the greatest x + y and the least x - y.
+void treeHold(vec2 cell, float grid, float kind, inout vec4 box, inout vec4 slants) {
+  ivec2 at = ivec2(vec2(2.0, 1.0) * (min(cell, vec2(grid - 1.0)) + vec2(kind * grid, 0.0)) + 0.5);
+  vec4 b = texelFetch(treeOutlines, at, 0), c = texelFetch(treeOutlines, at + ivec2(1, 0), 0);
+  vec4 s = vec4(b.x + b.y + c.x, b.z - b.y - c.y, b.z + b.w - c.z, b.x - b.w + c.w);
+  box = vec4(min(box.xy, b.xy), max(box.zw, b.zw));
+  slants = vec4(min(slants.x, s.x), max(slants.yz, s.yz), min(slants.w, s.w));
+}
 // Where a corner of the quad is in the pictures, in the view at cell of a kind's grid.
 vec2 treeImpostorUV(vec2 cell, vec2 corner, float grid, float kind, float kinds) {
   vec2 uv = (min(cell, vec2(grid - 1.0)) + corner + 0.5) / grid;
@@ -303,7 +342,7 @@ vec2 treeImpostorUV(vec2 cell, vec2 corner, float grid, float kind, float kinds)
 // the world's up as seen along it, as the views were made (trees.py: aim). Blended: the three
 // views round that direction (the corners of its triangle of the grid), weighed by how near each.
 // Merged: the vertex as crossedBillboards places it for the tree's kind (tint.w): a quad's
-// corner (treeBillboard: view, x and y of its crop), or the roof's (view -1; w: its middle).
+// corner (treeBillboard: view, x and y of its crop, and whether it is cut along x), or the roof's (view -1; w: its middle).
 // Planes: how well the camera sees a billboard, the same all over it. One seen edge-on shows only
 // streaks, and from above the crossed ones make a star: there the roof takes over.
 const worldVertex = /* glsl */ `
@@ -350,23 +389,32 @@ const worldVertex = /* glsl */ `
     vec3 up = vec3(0.0, 1.0, 0.0) - view * view.y;
     up = dot(up, up) > 1e-6 ? normalize(up) : vec3(0.0, 0.0, 1.0);
     vec3 right = cross(view, up);
-    vec4 crop = treeCrops[int(tint.w + 0.5)];
-    vec2 corner = mix(crop.xy, crop.zw, step(0.0, position.xy)) - 0.5;
-    worldPos = vec4(centre + (right * corner.x + up * corner.y) * 2.0 * size, 1.0);
     vec3 local = normalize(transpose(mat3(finalWorld)) * view);
     local.y = max(local.y, 0.0);
     vec2 p = local.xz / (abs(local.x) + local.y + abs(local.z));
     vec2 octa = vec2(p.x + p.y, p.x - p.y) * 0.5 + 0.5;
     float grid = treeLook.x;
+    vec4 box = vec4(1.0, 1.0, 0.0, 0.0), slants = vec4(2.0, -1.0, 0.0, 1.0);
 #ifdef TREE_BLEND
     vec2 at = octa * (grid - 1.0), cell = floor(at), f = at - cell;
     bool across = f.x > f.y;
+    treeHold(cell + (across ? vec2(1.0, 0.0) : vec2(0.0, 1.0)), grid, tint.w, box, slants);
+    treeHold(cell + 1.0, grid, tint.w, box, slants);
+#else
+    vec2 cell = floor(octa * (grid - 1.0) + 0.5);
+#endif
+    treeHold(cell, grid, tint.w, box, slants);
+    vec4 cuts = vec4(slants.x - box.x - box.y, box.z - box.y - slants.y, box.z + box.w - slants.z, slants.w - box.x + box.w);
+    cuts = clamp(cuts, 0.0, 0.5 * min(box.z - box.x, box.w - box.y));
+    vec2 corner = treeEighth(box, cuts, step(0.0, position.xy), position.z > 0.0) - 0.5;
+    worldPos = vec4(centre + (right * corner.x + up * corner.y) * 2.0 * size, 1.0);
+#ifdef TREE_BLEND
     vImpostorUV = treeImpostorUV(cell, corner, grid, tint.w, treeLook.z);
     vImpostorUV1 = treeImpostorUV(cell + (across ? vec2(1.0, 0.0) : vec2(0.0, 1.0)), corner, grid, tint.w, treeLook.z);
     vImpostorUV2 = treeImpostorUV(cell + 1.0, corner, grid, tint.w, treeLook.z);
     vImpostorWeights = across ? vec3(1.0 - f.x, f.x - f.y, f.y) : vec3(1.0 - f.y, f.y - f.x, f.x);
 #else
-    vImpostorUV = treeImpostorUV(floor(octa * (grid - 1.0) + 0.5), corner, grid, tint.w, treeLook.z);
+    vImpostorUV = treeImpostorUV(cell, corner, grid, tint.w, treeLook.z);
 #endif
     vImpostorRight = right;
     vImpostorUp = up;
@@ -379,12 +427,13 @@ const mergedVertex = /* glsl */ `
 #ifdef TREE_MERGED
   {
     float kind = floor(tint.w + 0.5), x, y;
-    int at = int(kind) * (TREE_SIDES + 2);
+    int at = int(kind) * (2 * TREE_SIDES + 2);
     vec2 uvAt;
     if (treeBillboard.x >= 0.0) {
-      vec4 crop = treeBillboards[at + int(treeBillboard.x + 0.5)];
-      x = mix(crop.x, crop.z, treeBillboard.y);
-      y = mix(crop.y, crop.w, treeBillboard.z);
+      at += int(treeBillboard.x + 0.5);
+      vec2 corner = treeEighth(treeBillboards[at], treeBillboards[at + TREE_SIDES], treeBillboard.yz, treeBillboard.w > 0.5);
+      x = corner.x;
+      y = corner.y;
       float a = treeBillboard.x * 3.14159265 / float(TREE_SIDES);
       vec3 view = vec3(sin(a), 0.0, cos(a)), right = vec3(-view.z, 0.0, view.x);
       positionUpdated = vec3(0.0, 0.5, 0.0) + (right * (2.0 * x - 1.0) + vec3(0.0, 2.0 * y - 1.0, 0.0)) * TREE_HALF;
@@ -396,7 +445,7 @@ const mergedVertex = /* glsl */ `
       treePlane = view.xz;
 #endif
     } else {
-      vec4 crop = treeBillboards[at + TREE_SIDES], top = treeBillboards[at + TREE_SIDES + 1];
+      vec4 crop = treeBillboards[at + 2 * TREE_SIDES], top = treeBillboards[at + 2 * TREE_SIDES + 1];
       x = mix(crop.x, crop.z, treeBillboard.y);
       y = mix(crop.y, crop.w, treeBillboard.z);
       bool middle = treeBillboard.w > 0.5;
@@ -515,6 +564,13 @@ const placing = new WeakSet<Material>();
  */
 export const placedByShader = (mesh: AbstractMesh) => !!mesh.material && placing.has(mesh.material);
 
+/** The impostors' outlines as a picture: left to right the kinds, in each its views as in theirs, twice as wide. */
+function outlinePicture(scene: Scene, { kinds, grid, outlines }: TreesInfo) {
+  const width = 2 * grid * kinds.length, data = new Uint8Array(4 * width * grid);
+  outlines.impostor.forEach((views, k) => views.forEach((view, i) => data.set(view, 4 * (Math.floor(i / grid) * width + 2 * (k * grid + i % grid)))));
+  return RawTexture.CreateRGBATexture(data, width, grid, scene, false, false, Texture.NEAREST_SAMPLINGMODE);
+}
+
 /** A tree's look on a standard material (see Look). */
 class TreeLook extends MaterialPluginBase {
   private readonly trees: Pick<Trees, 'info' | 'impostor' | 'impostorNormal'>;
@@ -532,12 +588,13 @@ class TreeLook extends MaterialPluginBase {
     if (look.facing || look.merged || look.leaves === 'impostor') placing.add(material);
   }
 
-  private crops?: Float32Array;
-  /** Merged: per kind, each view's crop, the roof's crop, and its height in the middle and at the edge. */
+  /** Impostor: each view's outline, two pixels each (treeHold). */
+  private outlines?: RawTexture;
+  /** Merged: per kind, each view's crop, then each one's cuts, the roof's crop, and its height in the middle and at the edge. */
   private billboardCrops?: Float32Array;
   private get impostor() { return this.look.leaves === 'impostor'; }
-  /** treeBillboards' length: per kind, its views and two more (merged). */
-  private get billboardsSize() { return KINDS.length * (this.trees.info.sides + 2); }
+  /** treeBillboards' length: per kind, two for each view and two more (merged). */
+  private get billboardsSize() { return KINDS.length * (2 * this.trees.info.sides + 2); }
   override getClassName() { return 'TreeLook'; }
   override prepareDefines(defines: Record<string, unknown>, scene: Scene) {
     defines.TREE_LOOK = true;
@@ -564,7 +621,7 @@ class TreeLook extends MaterialPluginBase {
     else if (this.look.planes) attributes.push('treePlane');
   }
   override getSamplers(samplers: string[]) {
-    if (this.impostor) samplers.push('impostorAlbedo', 'impostorNormal');
+    if (this.impostor) samplers.push('impostorAlbedo', 'impostorNormal', 'treeOutlines');
   }
   override getUniforms() {
     const declarations = `#ifdef TREE_LOOK
@@ -574,7 +631,6 @@ uniform vec4 treeSun;
 uniform vec3 treeSunColour;
 uniform vec3 treeSky;
 uniform vec3 treeGround;
-uniform vec4 treeCrops[${KINDS.length}];
 uniform vec4 treeWind;
 #ifdef TREE_MERGED
 uniform vec4 treeBillboards[${this.billboardsSize}];
@@ -585,7 +641,6 @@ uniform vec4 treeBillboards[${this.billboardsSize}];
         { name: 'treeLook', size: 4, type: 'vec4' }, { name: 'treeCentre', size: 3, type: 'vec3' },
         { name: 'treeSun', size: 4, type: 'vec4' }, { name: 'treeSunColour', size: 3, type: 'vec3' },
         { name: 'treeSky', size: 3, type: 'vec3' }, { name: 'treeGround', size: 3, type: 'vec3' },
-        { name: 'treeCrops', size: 4, type: 'vec4', arraySize: KINDS.length },
         { name: 'treeWind', size: 4, type: 'vec4' },
         ...this.look.merged ? [{ name: 'treeBillboards', size: 4, type: 'vec4', arraySize: this.billboardsSize }] : [],
       ],
@@ -607,13 +662,13 @@ uniform vec4 treeBillboards[${this.billboardsSize}];
     light('treeGround', sky.groundColor, sky.intensity);
     if (this.look.sway) ubo.updateFloat4('treeWind', BREEZE[0], BREEZE[1], (performance.now() / 1000) % SWAY_PERIOD, 0);
     if (this.look.merged) {
-      const { kinds, sides, crops, tops } = this.trees.info;
+      const { kinds, sides, crops, outlines, tops } = this.trees.info;
       ubo.updateFloatArray('treeBillboards', this.billboardCrops ??= new Float32Array(kinds.flatMap((_, k) => [
-        ...crops.billboards[k].slice(0, sides).flat(), ...tops?.[k].crop ?? [0, 0, 0, 0], tops?.[k].middle ?? 0, tops?.[k].edge ?? 0, 0, 0,
+        ...crops.billboards[k].slice(0, sides).flat(), ...outlines.billboards[k].slice(0, sides).flat(), ...tops?.[k].crop ?? [0, 0, 0, 0], tops?.[k].middle ?? 0, tops?.[k].edge ?? 0, 0, 0,
       ])));
     }
     if (this.impostor) {
-      ubo.updateFloatArray('treeCrops', this.crops ??= new Float32Array(this.trees.info.crops.impostor.flat()));
+      ubo.setTexture('treeOutlines', this.outlines ??= outlinePicture(scene, this.trees.info));
       ubo.setTexture('impostorAlbedo', this.trees.impostor);
       ubo.setTexture('impostorNormal', this.trees.impostorNormal);
     }
@@ -625,6 +680,7 @@ uniform vec4 treeBillboards[${this.billboardsSize}];
     return this.impostor && (texture === this.trees.impostor || texture === this.trees.impostorNormal);
   }
   override dispose(forceDisposeTextures?: boolean) {
+    this.outlines?.dispose();
     if (forceDisposeTextures && this.impostor) {
       this.trees.impostor.dispose();
       this.trees.impostorNormal.dispose();
@@ -686,10 +742,10 @@ function treeMaterial(scene: Scene, name: string, trees: Trees, texture: Texture
  * Crossed billboards of one kind: quads of the picture's 6 views through the trunk, evenly apart, each showing the
  * view of the tree from its side (row `row` of rows in the picture). half: the quads' half
  * size (the views frame 1.2 m round (0, 0.5)), smaller to shrink the picture round its
- * centre; crops: the part of each view drawn. Normals out from the crown's centre, so it is
+ * centre; crops, cuts: the part of each view drawn. Normals out from the crown's centre, so it is
  * lit round.
  */
-function crossedBillboards(scene: Scene, name: string, crops: Crop[], quads: number, row: number, rows: number, half = 0.6, top?: NonNullable<TreesInfo['tops']>[number]) {
+function crossedBillboards(scene: Scene, name: string, crops: Crop[], cuts: Cuts[], quads: number, row: number, rows: number, half = 0.6, top?: NonNullable<TreesInfo['tops']>[number]) {
   const sides = crops.length, cols = sides + (top ? 1 : 0), planes: number[] = [];
   const up = Vector3.Up(), c = new Vector3(0, 0.5, 0);
   const positions: number[] = [], normals: number[] = [], uvs: number[] = [], indices: number[] = [];
@@ -699,8 +755,7 @@ function crossedBillboards(scene: Scene, name: string, crops: Crop[], quads: num
     const place = (x: number, y: number) => right.scale((2 * x - 1) * half).add(up.scale((2 * y - 1) * half));
     // As the whole quad's corners have them, so the light does not depend on the crop.
     const normal = (x: number, y: number) => place(x, y).normalize().add(view.scale(0.3)).normalize();
-    const [x0, y0, x1, y1] = crops[q];
-    for (const [x, y] of [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]) {
+    for (const [x, y] of eightCorners(crops[q], cuts[q])) {
       const p = c.add(place(x, y));
       const n = Vector3.Lerp(Vector3.Lerp(normal(0, 0), normal(1, 0), x), Vector3.Lerp(normal(0, 1), normal(1, 1), x), y);
       positions.push(p.x, p.y, p.z);
@@ -708,7 +763,7 @@ function crossedBillboards(scene: Scene, name: string, crops: Crop[], quads: num
       uvs.push((q + x) / cols, (row + y) / rows);
       planes.push(view.x, view.z);
     }
-    indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    for (const i of EIGHT_TRIANGLES) indices.push(base + i);
   }
   if (top) {
     // The roof: the picture from above on four faces, up to the crown's middle.
@@ -740,17 +795,18 @@ const BILLBOARD_HALF = 0.6;
  */
 function mergedBillboards(scene: Scene, name: string, sides: number, quads: number, top: number | undefined) {
   const positions: number[] = [], normals: number[] = [], uvs: number[] = [], corners: number[] = [], indices: number[] = [];
-  const vertex = (view: number, x: number, y: number, middle = 0) => {
+  /** last: of the roof, whether it is its middle; of a quad, whether cut along x. */
+  const vertex = (view: number, x: number, y: number, last = 0) => {
     const high = Math.max(0.5 + BILLBOARD_HALF, top ?? 0); // the box only: the shader places it
     positions.push((2 * x - 1) * BILLBOARD_HALF, y * high + (1 - y) * (0.5 - BILLBOARD_HALF), (2 * y - 1) * BILLBOARD_HALF);
     normals.push(0, 0, 1);
     uvs.push(x, y);
-    corners.push(view, x, y, middle);
+    corners.push(view, x, y, last);
   };
   for (let q = 0; q < sides; q += sides / quads) {
     const base = positions.length / 3;
-    for (const [x, y] of [[0, 0], [1, 0], [1, 1], [0, 1]]) vertex(q, x, y);
-    indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    for (const [x, y, along] of EIGHT) vertex(q, x, y, along);
+    for (const i of EIGHT_TRIANGLES) indices.push(base + i);
   }
   if (top !== undefined) {
     const base = positions.length / 3;
@@ -766,12 +822,12 @@ function mergedBillboards(scene: Scene, name: string, sides: number, quads: numb
   return mesh;
 }
 
-/** The impostor's quad: corners by the sign of x, y (the shader crops it); its box holds a tree 1 m tall. */
+/** The impostor's quad, its corners cut: which one by the sign of x, y and z (EIGHT; the shader places it); its box holds a tree 1 m tall. */
 function impostorQuad(scene: Scene, name: string, radius: number) {
   const data = new VertexData();
-  data.positions = [-radius, -0.25, -radius, radius, -0.25, radius, radius, 1, -radius, -radius, 1, radius];
-  data.indices = [0, 1, 2, 0, 2, 3];
-  data.normals = [0, 0, -1, 0, 0, -1, 0, 0, -1, 0, 0, -1];
+  data.positions = EIGHT.flatMap(([x, y, along]) => [x ? radius : -radius, y ? 1 : -0.25, along ? radius : -radius]);
+  data.indices = EIGHT_TRIANGLES;
+  data.normals = EIGHT.flatMap(() => [0, 0, -1]);
   const mesh = new Mesh(name, scene);
   data.applyToMesh(mesh);
   return mesh;
@@ -857,7 +913,7 @@ export function createWorldTreeCasters(scene: Scene, impostors: TreeImpostors) {
  */
 export function treeMeshes(scene: Scene, trees: Trees, quads = trees.info.sides, fine = false): TreeMeshes {
   const sway = fine;
-  const { kinds, crops, radius, tops } = trees.info;
+  const { kinds, crops, outlines, radius, tops } = trees.info;
   const bark = trees.near && treeMaterial(scene, 'treeBark', trees, trees.near.bark, { leaves: 'none', sway });
   if (bark && trees.near) bark.bumpTexture = trees.near.barkNormal;
   const leaves = trees.near && treeMaterial(scene, 'treeClusters', trees, trees.near.sprigs, { leaves: 'all', facing: true, through: 0.9, sway });
@@ -884,12 +940,12 @@ export function treeMeshes(scene: Scene, trees: Trees, quads = trees.info.sides,
       return m;
     }),
     cores: !core ? [] : kinds.map((k, i) => {
-      const m = crossedBillboards(scene, `treeCore_${k}`, crops.billboards[i], quads, i, kinds.length, 0.48);
+      const m = crossedBillboards(scene, `treeCore_${k}`, crops.billboards[i], outlines.crowns![i], quads, i, kinds.length, 0.48);
       m.material = core;
       return m;
     }),
     billboards: kinds.map((k, i) => {
-      const m = crossedBillboards(scene, `treeBillboards_${k}`, crops.billboards[i], quads, 2 * i, 2 * kinds.length, BILLBOARD_HALF, tops?.[i]);
+      const m = crossedBillboards(scene, `treeBillboards_${k}`, crops.billboards[i], outlines.billboards[i], quads, 2 * i, 2 * kinds.length, BILLBOARD_HALF, tops?.[i]);
       m.material = billboard;
       return m;
     }),

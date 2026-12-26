@@ -76,6 +76,10 @@ so the game's tint colours them.
 **Pixels.** Trees overlap many deep, so on slow GPUs they cost by the pixel, empty ones too. The
 quads are cropped to what their pictures show (`crops` in `trees.json`), and a tree out of a
 level's range is dropped in the vertex shader (`distanceFade.ts`). Low has 3 quads a billboard.
+The billboards, cores and impostors also have their corners cut (`outlines` in `trees.json`, 2026-12-26):
+eight sides close round what each picture shows, for the impostors in each of their 64 views.
+`models/treeOutlines.ts` works them out; `pnpm trees` runs it, and after changing a picture by hand
+run it by itself. Leaf cards stay whole: cut, they cost more (PERFORMANCE.md, "Trees by their outline").
 For nearby leaf clusters, `trees.py` measures the transparent border common to the four
 sprigs and leaves eight texels for filtering. At load time `toCentres` scales the rotated
 corner offsets and UVs about each card's centre by `crops.sprigScale`. This keeps the leaf

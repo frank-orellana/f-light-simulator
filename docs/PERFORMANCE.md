@@ -891,6 +891,19 @@ No one part of the ground's shader stands out: over Marshfield, sharp photos at 
 detail pattern 3 %, the aircraft's shadow 3 %, the water 2 %, of the whole frame. Over Boston, water 5 %, the scenery's shadow 4 %, the
 others nothing that can be told from the scatter (some 3 %). In the woods 86 % is the trees' pixels.
 
+**Trees by their outline** (26 December). Two in three pixels of a tree's flat pictures were empty, and an empty pixel is worked out too
+before it is thrown away. Now the corners are cut off: eight sides close round what each picture shows. In the woods, in one page in
+turns, waiting for the GPU:
+
+| | A frame | Far and middle trees cut | Near trees' leaf cards cut |
+| --- | --- | --- | --- |
+| Blackview, Low (888 × 369) | 53-55 ms | 3 to 4.6 ms less | not drawn there |
+| Quest 3's browser, High (2966 × 1552) | 23 ms | 0.3 to 0.8 ms less | 0.2 to 0.3 ms more |
+| S21 Ultra, High | 23.1 million GPU cycles | 0.4 million less (2 %, scatter 0.2) | not tried by itself |
+
+So leaf cards stay whole: they are small on the screen, and three times their triangles costs more than the empty pixels. The processor's time is the same (two builds side by side), a third to two thirds more
+triangles are counted. A Quest nobody wears gives a page no frames: the trial's page got them from timers and timed its own drawing.
+
 Where the rest goes in downtown Boston: walls a third, the scenery's shadow 12-14 %, the ground 16 %, passes 13 %.
 
 ### Water (25 December 2026)

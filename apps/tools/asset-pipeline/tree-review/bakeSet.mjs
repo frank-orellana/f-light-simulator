@@ -10,6 +10,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { crc32, deflateSync } from 'node:zlib';
 import { launch } from '../../../web/e2e/game.ts';
+import { addOutlines } from '../models/treeOutlines.ts';
 
 const data = resolve(process.env.F_LIGHT_DATA ?? '../data', 'trees');
 // Per kind of the game: the tree it is made of, how wide and tall of it, its turn (degrees),
@@ -39,6 +40,7 @@ try {
   mkdirSync(out, { recursive: true });
   for (const [name, image] of Object.entries(images)) writeFileSync(join(out, `${name}.png`), png(image));
   writeFileSync(join(out, 'trees.json'), JSON.stringify(info, null, 1));
+  addOutlines(out);
   console.log(`Wrote ${out}`, info.radius);
 } finally {
   await browser.close();

@@ -10,6 +10,7 @@ import { mkdirSync, renameSync } from 'node:fs';
 import { join } from 'node:path';
 import { help } from '../../../../scripts/help.ts';
 import { findBlender, markerLine } from './blender.ts';
+import { addOutlines } from './treeOutlines.ts';
 
 help(import.meta.url);
 
@@ -27,4 +28,5 @@ if (run.status !== 0 || !line) {
   process.exit(1);
 }
 renameSync(join(out, 'solids.json'), join(root, 'packages/core/src/data/trees.json'));
+addOutlines(out);
 console.log(line);
