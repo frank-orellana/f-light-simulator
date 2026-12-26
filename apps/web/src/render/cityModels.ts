@@ -113,10 +113,9 @@ export function cityMeshes(
   };
 }
 
-/** Whether a building shows from kilometres away: tall, or this long (m), as a terminal is. */
+/** Whether a building shows from kilometres away: tall, or this long (m), as a terminal or a part of a long bridge is. */
 function isLandmark(b: CityBuilding, long: number) {
   if (b.tall > 60) return true;
-  if (b.sea) return false;
   let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
   for (let i = 0; i < b.points.length; i += 3) { x0 = Math.min(x0, b.points[i]); x1 = Math.max(x1, b.points[i]); z0 = Math.min(z0, b.points[i + 2]); z1 = Math.max(z1, b.points[i + 2]); }
   return Math.max(x1 - x0, z1 - z0) > long && b.tall > 8;
