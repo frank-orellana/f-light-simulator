@@ -7,6 +7,7 @@
 // On High and Ultra each tile also has a mesh per kind that only casts the scenery's shadows
 // (vegetation.ts createWorldTreeCasters, sceneryShade.ts), never drawn by a camera.
 import { instances } from './tiles';
+import { asBuilt } from './treeOrder';
 import { createTreeBatches } from './treeBatch';
 import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
@@ -328,6 +329,7 @@ export function createWorldTrees(scene: Scene, builds: BuildQueue) {
       for (const entry of loaded.values()) {
         if (!entry.mesh || !entry.summer || !entry.autumn) continue;
         entry.mesh.thinInstanceSetBuffer('tint', new Float32Array(season === 'autumn' ? entry.autumn : entry.summer), 4, false);
+        asBuilt(entry.mesh);
       }
     },
     setEnabled(on: boolean) {

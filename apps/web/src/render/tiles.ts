@@ -7,6 +7,7 @@ import type { Matrix } from '@babylonjs/core/Maths/math.vector';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import { Geometry } from '@babylonjs/core/Meshes/geometry';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
+import { asBuilt } from './treeOrder';
 
 /** Side of the tiles of houses (houses.ts), in metres. */
 export const TILE = 500;
@@ -105,7 +106,7 @@ export function tiled(source: Mesh, reach: number, side: number, colour: string)
         if (looks.length) {
           const colours = new Float32Array(looks[0]);
           mesh.thinInstanceSetBuffer(colour, colours, 4, false);
-          shows.push((look) => { colours.set(looks[look]); mesh.thinInstanceBufferUpdated(colour); });
+          shows.push((look) => { colours.set(looks[look]); mesh.thinInstanceBufferUpdated(colour); asBuilt(mesh); });
         }
         meshes.push(mesh);
         yield mesh;
@@ -191,7 +192,10 @@ export function closeUp(sources: readonly (readonly Mesh[])[], reach: number, si
     show(i: number) {
       look = i;
       for (const tile of live) {
-        for (const { meshes, looks } of tile.groups.values()) for (const mesh of meshes) mesh.thinInstanceSetBuffer(colour, looks[i] as Float32Array, 4, true);
+        for (const { meshes, looks } of tile.groups.values()) for (const mesh of meshes) {
+          mesh.thinInstanceSetBuffer(colour, looks[i] as Float32Array, 4, true);
+          asBuilt(mesh);
+        }
       }
     },
     /** Not the materials. */

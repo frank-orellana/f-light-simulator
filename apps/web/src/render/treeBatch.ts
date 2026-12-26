@@ -17,6 +17,7 @@ import type { SubMesh } from '@babylonjs/core/Meshes/subMesh';
 import type { Scene } from '@babylonjs/core/scene';
 import { setBatched } from './batch';
 import { shared } from './tiles';
+import { createTreeOrder } from './treeOrder';
 
 /** Cameras that leave out tiles they could see: the radio's (radioScreen.ts). */
 const skips = new WeakMap<Camera, (mesh: AbstractMesh, eye: Vector3) => boolean>();
@@ -32,9 +33,11 @@ class TreeHost extends Mesh {
   private all: Tile[] = [];
   private shown: Tile[] = [];
   private readonly seen = new Map<Camera | null, Seen>();
+  private readonly order: ReturnType<typeof createTreeOrder>;
 
-  constructor(name: string, scene: Scene, like: Mesh) {
+  constructor(name: string, scene: Scene, like: Mesh, order: ReturnType<typeof createTreeOrder>) {
     super(name, scene);
+    this.order = order;
     shared(like.geometry!, name).applyToMesh(this);
     this.material = like.material;
     this.sideOrientation = like.sideOrientation;
@@ -75,6 +78,7 @@ class TreeHost extends Mesh {
       const { centerWorld: c } = tile.getBoundingInfo().boundingSphere;
       const far = eye ? (c.x - eye.x) ** 2 + (c.y - eye.y) ** 2 + (c.z - eye.z) ** 2 : 0;
       if (far > reach || !tile.isInFrustum(planes) || eye && skip?.(tile, eye)) continue;
+      if (eye && !skip) this.order.sees(tile, eye);
       let i = n++;
       for (; i > 0 && away[i - 1] > far; i--) { tiles[i] = tiles[i - 1]; away[i] = away[i - 1]; }
       tiles[i] = tile;
@@ -117,13 +121,13 @@ const sameWorld = (a: Matrix, b: Matrix) => a === b || a.isIdentity() && b.isIde
 export type TreeBatches = ReturnType<typeof createTreeBatches>;
 export function createTreeBatches(scene: Scene) {
   /** By the material and the shape. */
-  const hosts = new Map<string, TreeHost>();
+  const hosts = new Map<string, TreeHost>(), order = createTreeOrder(scene);
   return {
     /** A tile of copies of the mesh called shape, its matrix frozen and its trees in it. Leaves as it is disposed of. */
     add(tile: Mesh, shape: string) {
       const key = `${tile.material!.uniqueId}/${shape}`;
       let host = hosts.get(key);
-      if (!host) hosts.set(key, host = new TreeHost(`${shape} batch`, scene, tile));
+      if (!host) hosts.set(key, host = new TreeHost(`${shape} batch`, scene, tile, order));
       host.put(tile);
       setBatched(tile);
     },
@@ -131,6 +135,7 @@ export function createTreeBatches(scene: Scene) {
     look() { for (const host of hosts.values()) host.look(); },
     /** Not the tiles, nor the materials. */
     dispose() {
+      order.dispose();
       for (const host of hosts.values()) host.dispose(false, false);
       hosts.clear();
     },
