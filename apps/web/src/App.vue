@@ -2854,10 +2854,10 @@ onErrorCaptured((_err, instance) => {
     <template #actions><ViewButton v-model="view" :fpv="flownFpv" :views="flownViews" /></template>
   </Osd>
 
-  <FlightReplay
+  <Live><FlightReplay
     v-if="replay && flying" v-model:at="replayAt" v-model:from="replayFrom" v-model:to="replayTo" v-model:playing="replaying"
     :recording="replay.recording" @save="saveReplay" @close="closeReplay"
-  />
+  /></Live>
 
   <output v-if="hint" class="hint" :class="{ lesson: inLesson }">{{ hint }}</output>
   <output v-else-if="starting && !flying" class="hint" role="status">{{ t.inGame.starting }}</output>

@@ -6,6 +6,7 @@ import { computed, ref } from 'vue';
 import { RECORDING_STRIDE, recordingSpan, type FlightRecording } from '@f-light/core/flightRecording';
 import { t } from '../i18n';
 
+defineOptions({ live: true }); // follows every frame, as it should (dev/renderGuard.ts)
 const props = defineProps<{ recording: FlightRecording }>();
 /** The moment shown, and the piece's ends: on the recording's clock, s. */
 const at = defineModel<number>('at', { required: true });
