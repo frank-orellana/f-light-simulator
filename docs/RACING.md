@@ -568,8 +568,8 @@ areas). Free flight, training and missions keep the flying area as it is (core `
   outdoor rules: the haze, the fly area polygon and its countdown.
 - **What it frees.** Inside the area the graphics presets can afford more near the eye (detail
   textures, grass, denser trees, finer buildings, shadows for all of it), and the view distance
-  is the haze, not the scenery's edge. The presets keep their job: Low on the budget phone must
-  still hold its frame rate (DECISIONS.md, "Performance budget"), so `pnpm bench` gets a race
+  is the haze, not the scenery's edge. The presets keep their job: Low on the kPad must
+  still hold its frame rate (DECISIONS.md, "Target device"), so `pnpm bench` gets a race
   scene.
 - **What it needs from the data and the tools.**
   - The track's race radius, with its check (25 to 500 m), and the fly area polygon where the

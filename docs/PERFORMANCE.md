@@ -682,6 +682,14 @@ moves on, the nearest every 60 m. Babylon now does its per-mesh work for the fir
 the rest follow with all still bound: the frame that draws the 3000 m map over Boston 19.7 -> 6.6 ms longer than others
 (PC, CPU 4x slower). Same picture. Satellite, Boston flight on High: 44-45 -> 46-47 fps.
 
+### Text over the picture, on a phone whose GPU is late
+
+Every change of a number on screen is a repaint by the same GPU. Where that is already late (Ultra on the S21 Ultra, 50 ms a
+frame) it holds frames up by 80 ms or more: with the dev app's frame rate box 54 frames over 90 ms in 15 s, none with it
+hidden, the average alike. So the box changes once a second (some 40). At 100 % resolution instead of 150 % 1-4 were left, and
+17 -> 27-29 fps (26 December). The dev and test apps are equally fast on the same airport with the box hidden. Compare them
+on the same airport: each keeps its own.
+
 ### Phones that slow down as they get warm
 
 - **The S21 heats up**: whichever version runs second is some 10 fps slower, so one pair says nothing; run a pair the other way
