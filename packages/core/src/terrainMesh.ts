@@ -2,7 +2,7 @@
 // meshed with as few triangles as keep it exact (rtin.ts; the file's grids are already those
 // meshes), in blocks of chunks, one draw call each, so cameras skip the blocks out of sight.
 // Normals come from the terrain itself, so the light has no seams between chunks; skirts hang from
-// chunk edges, where a finer chunk meets a coarser one, so no crack shows the sky through.
+// chunk edges where two do not fit, a finer one beside a coarser one, so no crack shows the sky through.
 import { FLAT, rtinFor } from './rtin.ts';
 import { terrainHeight, terrainReach, type Terrain } from './terrain.ts';
 
@@ -29,6 +29,10 @@ class Builder {
   readonly positions: number[] = [];
   readonly normals: number[] = [];
   readonly indices: number[] = [];
+  /** The chunks' edges by their two ends, in the order that their own chunk goes round: a neighbour that fits has the same one the other way. */
+  private readonly edges = new Map<string, readonly [number, number]>();
+  /** The skirts' lower corners, by the one above and the depth. */
+  private readonly lower = new Map<number, number>();
   private readonly terrain: Terrain;
   private readonly x0: number;
   private readonly z0: number;
@@ -67,26 +71,35 @@ class Builder {
     const onBorder = (p: number, q: number) => (col(p) === col(q) && (col(p) === 0 || col(p) === max))
       || (row(p) === row(q) && (row(p) === 0 || row(p) === max));
     for (let t = 0; t < triangles.length; t += 3) {
-      const a = triangles[t], b = triangles[t + 1], c = triangles[t + 2];
+      const a = triangles[t];
+      let b = triangles[t + 1], c = triangles[t + 2];
       // Columns run east (x), rows north (z): counter-clockwise in the grid is clockwise
       // seen from above in the scene's left-handed axes, Babylon's front.
       const turn = (col(b) - col(a)) * (row(c) - row(a)) - (row(b) - row(a)) * (col(c) - col(a));
-      if (turn > 0) this.indices.push(first + a, first + b, first + c);
-      else this.indices.push(first + a, first + c, first + b);
-      for (const [p, q] of [[a, b], [b, c], [c, a]]) if (onBorder(p, q)) this.skirt(first + p, first + q);
+      if (turn <= 0) [b, c] = [c, b];
+      this.indices.push(first + a, first + b, first + c);
+      for (const [p, q] of [[a, b], [b, c], [c, a]]) if (onBorder(p, q)) this.edges.set(this.edge(first + p, first + q), [first + p, first + q]);
     }
+  }
+
+  private edge(i: number, j: number) {
+    const p = this.positions;
+    return `${p[3 * i]},${p[3 * i + 1]},${p[3 * i + 2]},${p[3 * j]},${p[3 * j + 1]},${p[3 * j + 2]}`;
   }
 
   /** Another vertex this far under vertex i, lit the same. */
   private under(i: number, depth: number) {
-    const { positions: p, normals: n } = this;
+    const { positions: p, normals: n } = this, key = 2 * i + (depth === SKIRT ? 1 : 0), is = this.lower.get(key);
+    if (is !== undefined) return is;
+    this.lower.set(key, p.length / 3);
     p.push(p[3 * i], p[3 * i + 1] - depth, p[3 * i + 2]);
     n.push(n[3 * i], n[3 * i + 1], n[3 * i + 2]);
     return p.length / 3 - 1;
   }
 
   /**
-   * A skirt below the edge between vertices i and j, both faces: seen from either side. Shallow
+   * A skirt below the edge between vertices i and j, seen from outside its chunk only: from
+   * inside, the chunk's own ground hides it, or the neighbour's skirt closes the crack. Shallow
    * where the whole edge is at the terrain's lowest: the mesh's edges are straight, and no
    * vertex of a neighbour is lower.
    */
@@ -95,10 +108,12 @@ class Builder {
     const low = (k: number) => p[3 * k + 1] <= this.lowest + 1e-3;
     const depth = low(i) && low(j) ? SHALLOW_SKIRT : SKIRT;
     const li = this.under(i, depth), lj = this.under(j, depth);
-    this.indices.push(i, li, j, j, li, lj, i, j, li, j, lj, li);
+    this.indices.push(i, li, j, j, li, lj);
   }
 
+  /** With skirts where no neighbour in the block fits: the next block has its own rounding, so all along its sides. */
   block(): TerrainBlock {
+    for (const [i, j] of this.edges.values()) if (!this.edges.has(this.edge(j, i))) this.skirt(i, j);
     return {
       x: this.x0, z: this.z0,
       positions: Float32Array.from(this.positions), normals: Float32Array.from(this.normals), indices: Uint32Array.from(this.indices),
