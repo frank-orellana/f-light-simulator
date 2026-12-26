@@ -686,6 +686,36 @@ over `bostonFlight`, the builds in turns:
 - Over Boston on Low the pictures take about 390 MB: Logan's two 4096 px photos 171, 86 ground photos 114
   (45 of them on ground that shows). Half-size airport photos save 128 MB, and changed no frame rate here.
 
+### Scenery in packs, and photos painted by the GPU (26 December 2026)
+
+**Packs against single tiles**, `bostonFlight`, in turns, nothing kept from before; packs from the Test store, tiles from this computer's Geodata:
+
+| | Single tiles, fps | Packs, fps | Files on the way |
+|---|---|---|---|
+| S21 Ultra, High (3 rounds) | 59.3-59.5 | 58.5-59.4 | 145 -> 53 |
+| kPad, Low (2) | 48.1-48.6 | 49.1-49.6 | 111 -> 39 |
+| Blackview, Low (2) | 32.9-33.4 | 35.0-35.5 | 84 -> 32 |
+
+- No slower anywhere, and the long frames are the same ones. `readPack` takes 0.2 ms at most: 186 packs, 91 MB, 10 ms in all on the S21.
+- A tile the app does not have (404) costs 4 ms, 150 at once 110 ms, none of it on the main thread: the longest frame meanwhile was 8.4 ms at 120 fps.
+- Keeping a flight's report (`keepReport`) takes 0.2 ms, 0.6 at most.
+
+**The long frames were the ground's photos.** On the S21 the longest of the flight (37 and 48 ms of script) were `worldTerrain.ts` painting photos on a
+2D canvas: the browser unpacks each photo as it is drawn (10 to 21 ms), then the whole canvas goes to the graphics card (14 to 17 ms).
+`render/photoPainter.ts` has the GPU paint them instead: photos are unpacked off the main thread into textures and drawn as rectangles,
+only where a new one came, and not those that finer ones cover. The same picture (over Boston 0.2 % of the pixels differ by more than 2).
+
+| `bostonFlight`, canvas -> GPU, in turns | Longest script, ms | Longest frame, ms | fps |
+|---|---|---|---|
+| S21 Ultra, High (5 rounds) | 45-57 -> 21-33 | 54-66 -> 34-61 | 58-60 -> 53-60 (the 53 on a hot phone) |
+| kPad, Low (2) | 61, 65 -> 44, 50 | 74, 76 -> 55, 71 | 55.9, 54.5 -> 54.1, 54.1 |
+| Blackview, Low (2) | 116, 123 -> 81, 84 | 132, 156 -> 114, 127 | 33.6, 33.4 -> 33.5, 33.5 |
+
+- Fewer stutters, not more frames a second. What is left on the Blackview, from a trace, are steps of a build that do not stop half-way:
+  the city's buildings put in their cells (`adding`, 46 ms), and its landmarks picked out of all buildings (`buildSky` in `cityModels.ts`, 29 ms).
+- Photos over the map's own ground are only painted, so their textures are let go after, but those in the windows that go with the camera.
+  Kept all, they took 165 MB more; so, 50 MB more, less the canvases' own memory (24 to 36 MB, which the bench does not count).
+
 ### Boston before 24 December 2026: the baseline
 
 4924ad61 (23 December, 23:12) with that day's scenery: plain walls, the first building shapes, blurry
