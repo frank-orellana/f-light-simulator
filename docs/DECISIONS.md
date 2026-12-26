@@ -278,6 +278,9 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
   to bound cost. On Electron, give each extra monitor its own window and scene fed
   by snapshots from the primary simulation. This avoids cross-window frame copies
   but duplicates GPU resources. Gate extra windows on the two-monitor prototype.
+- **Work on how trees are drawn has to outlast these trees** (Frank, 2026-12-26). They will be swapped for others: a gain
+  comes from the code or is worked out from the pictures, and is measured with the Blender set too (`?tree_set=blender`).
+  What only helps today's trees is seldom worth it.
 - **Performance budget.** A 2019 budget phone stays playable. Follow ARCHITECTURE.md
   "Performance"; anything that trades looks for speed joins the graphics presets.
 - **Speed before looks are cut** (Frank, 2026-12-24). Get speed from architecture and code first, and

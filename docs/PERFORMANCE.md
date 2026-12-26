@@ -901,6 +901,10 @@ turns, waiting for the GPU:
 | Quest 3's browser, High (2966 × 1552) | 23 ms | 0.3 to 0.8 ms less | 0.2 to 0.3 ms more |
 | S21 Ultra, High | 23.1 million GPU cycles | 0.4 million less (2 %, scatter 0.2) | not tried by itself |
 
+It is worked out from the pictures, so it goes with any trees: with the Blender set (`?tree_set=blender`) 4.2 of 58.7 ms less on the
+Blackview, and on the S21 Ultra level (1 % less, within the scatter). Of a rectangle 74-86 % is still drawn for its middle trees and
+53-68 % for the far ones; 77-85 % and 49-69 % for the game's.
+
 So leaf cards stay whole: they are small on the screen, and three times their triangles costs more than the empty pixels. The processor's time is the same (two builds side by side), a third to two thirds more
 triangles are counted. A Quest nobody wears gives a page no frames: the trial's page got them from timers and timed its own drawing.
 

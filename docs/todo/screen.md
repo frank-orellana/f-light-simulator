@@ -27,8 +27,8 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
 - [ ] Camera views:
       - [ ] Fine-tune camera views per aircraft.
       - [ ] Check portrait and landscape.
-- [ ] Fewer pixels while a phone is hot and slowing down: Frank decides, once the gains that keep the picture are found
-      (2026-12-26). About 85 % of the screen's pixels each way is 28 % fewer; buttons and text stay sharp, the picture gets
+- [ ] Fewer pixels while a phone is hot and slowing down: not before all the code and architecture problems are
+      fixed (Frank, 2026-12-26); then try it, and Frank decides. About 85 % of the screen's pixels each way is 28 % fewer; buttons and text stay sharp, the picture gets
       slightly softer, and it goes back once the phone has cooled. Then measure 12 flights in a row on the S21 Ultra:
       it slowed after the 9th, to 46 fps (PERFORMANCE.md, "What the GPU worked out and nobody saw").
 - [ ] Graphics presets: add each as it arrives:
