@@ -5,7 +5,7 @@ import { fileURLToPath, URL } from 'node:url';
 import { defineConfig, loadEnv, type Connect, type Plugin } from 'vite';
 import vue from '@vitejs/plugin-vue';
 import { currentVersion } from './version.ts';
-import { ownTiles } from './ownTiles.ts';
+import { ownTiles, type TileAreas } from './ownTiles.ts';
 import { deviceFrom, deviceName, saveHitches, saveResult } from './e2e/perfStore.ts';
 import { openPlaces } from './placesProxy.ts';
 import { contentSecurityPolicy, headersFile, hostedHeaders, readHeadersFile } from './securityHeaders.ts';
@@ -174,8 +174,8 @@ const securityHeaders = (mode: string, api: string | undefined, places: string |
 /** The Android app (scripts/android.ts): which of the three it is (dev, test, or none for the players' own), and its servers. */
 const androidBuild = process.env.F_LIGHT_ANDROID_BUILD ?? '';
 const androidStore = process.env.F_LIGHT_ANDROID_STORE ?? '', androidApi = process.env.F_LIGHT_ANDROID_API ?? '';
-/** The world's tiles that script packs into it after the build: 'city/14'. */
-const packedTiles = process.env.F_LIGHT_PACKED_TILES?.split(',') ?? [];
+/** The areas of the world's tiles that script packs into it after the build (ownTiles.ts). */
+const packedTiles = JSON.parse(process.env.F_LIGHT_PACKED_TILES ?? '{}') as TileAreas;
 
 /** A build for the hosted site: not the desktop app's, the Android app's or the benchmark's. */
 const hostedMode = (mode: string) => !['preview', 'offline', 'android', 'bench'].includes(mode);
@@ -223,7 +223,7 @@ export default defineConfig(({ command, mode }) => ({
   base: './',
   plugins: [vue(), content(mode), devVersion(), treeSet(), missingFiles(), renderReload(), devPerf(), devStatePlugin(repoRoot), gameApiOnly(), crashReports(), securityHeaders(mode, ...builtUrls(mode))],
   define: {
-    __OWN_TILES__: JSON.stringify([...new Set([...ownTiles(), ...(mode === 'android' ? packedTiles : [])])]),
+    __OWN_TILES__: JSON.stringify(ownTiles(mode === 'android' ? packedTiles : {})),
     __APP_VERSION__: command === 'serve' ? 'globalThis.__appVersion' : JSON.stringify(currentVersion()),
     // Keep preview traffic on the local Worker even with a release API in the environment, and
     // the places and world layers (taxiways, buildings) on the local geodata server, as in dev.

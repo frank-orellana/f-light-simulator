@@ -14,6 +14,7 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSyn
 import { networkInterfaces } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { DEV_FEATURES } from '../apps/web/devFeatures.ts';
+import { tileAreas } from '../apps/web/ownTiles.ts';
 import { currentVersion } from '../apps/web/version.ts';
 import { readVersion } from '../packages/core/src/version.ts';
 import type { PlaceManifest } from '../apps/tools/geodata/src/place/manifest.ts';
@@ -73,7 +74,7 @@ if (test) {
   }
   if (missing.length) console.warn(`${missing.length} tiles are not there, or could not be built: ${missing.slice(0, 5).join(', ')}...`);
   console.log(`Packed scenery (${PACKED.join(', ')}): ${tiles.size} tiles; ` + [...sizes].map(([kind, n]) => `${kind} ${(n / 1048576).toFixed(1)} MB`).join(', '));
-  env.F_LIGHT_PACKED_TILES = [...new Set([...tiles.keys()].map((name) => name.split('/').slice(1, 3).join('/')))].join();
+  env.F_LIGHT_PACKED_TILES = JSON.stringify(tileAreas([...tiles.keys()].map((name) => name.slice('tiles/'.length))));
   tiles.set('tiles/LICENCE.txt', Buffer.from(LICENCE_TEXT));
 }
 

@@ -57,15 +57,15 @@ export async function fetchRemoteTile(file: string): Promise<Response | undefine
   return tile && new Response(tile, { headers: { 'content-type': file.includes('.jpg') ? 'image/jpeg' : 'application/octet-stream' } });
 }
 
-const OWN = new Set(__OWN_TILES__);
+const OWN = __OWN_TILES__;
 /**
- * The game's own copy of a tile (terrain/13/2466/3037.bin); undefined: not fetched. Asked only for the
- * layers and zooms it has some of: asking for each tile, and then the places server, was some 600
- * requests for nothing in one flight over Boston, each a wait on a phone.
+ * The game's own copy of a tile (terrain/13/2466/3037.bin); undefined: not fetched. Asked only in the
+ * area where it has that layer's and zoom's: asking for each tile, and then the places server, was some
+ * 600 requests for nothing in one flight over Boston, each a wait on a phone.
  */
 export async function fetchOwnTile(file: string): Promise<Response | undefined> {
-  const [layer, zoom] = file.split('/');
-  return OWN.has(`${layer}/${zoom}`) ? fetch(`tiles/${file}`).catch(() => undefined) : undefined;
+  const [layer, zoom, column, row] = file.split('/'), area = OWN[`${layer}/${zoom}`], x = parseInt(column, 10), y = parseInt(row, 10);
+  return area && x >= area[0] && x <= area[1] && y >= area[2] && y <= area[3] ? fetch(`tiles/${file}`).catch(() => undefined) : undefined;
 }
 
 let waiting = 0;

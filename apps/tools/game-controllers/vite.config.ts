@@ -28,7 +28,7 @@ export default defineConfig({
   publicDir: fileURLToPath(new URL('./public', import.meta.url)),
   resolve: { alias: { '@web': `${web}/src` } },
   // It serves none of the world's tiles of its own (web/ownTiles.ts).
-  define: { __OWN_TILES__: '[]' },
+  define: { __OWN_TILES__: '{}' },
   // As the game: Babylon served as it is (its shaders load by dynamic import).
   optimizeDeps: { exclude: ['@babylonjs/core'] },
   server: {
