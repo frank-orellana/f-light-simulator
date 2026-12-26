@@ -212,10 +212,11 @@ button:focus-visible, textarea:focus-visible { outline: 3px solid #6fd0ff; outli
 .tab svg { display: block; width: 18px; height: 18px; margin: auto; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; }
 .tab.seen::after { content: ''; position: absolute; top: 3px; right: 3px; width: 7px; height: 7px; border-radius: 50%; background: #ff5a4f; }
 .alert {
-  position: fixed; left: calc(32px + env(safe-area-inset-left)); top: 50%; transform: translateY(-50%); z-index: 110; display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  position: fixed; left: calc(32px + env(safe-area-inset-left)); top: 50%; transform: translateY(-50%); z-index: 110; display: flex; align-items: center; gap: 8px;
   max-width: min(420px, calc(100vw - 48px)); box-sizing: border-box; padding: 8px 8px 8px 14px; border-radius: 10px; background: #0d141cf2; border: 1px solid #2c3d4e;
 }
-.alert span { flex: 1 1 160px; }
+.alert span { flex: 1; }
+.alert button { flex: none; }
 .quiet { border-color: transparent; background: none; padding: 0 12px; }
 .veil { position: fixed; inset: 0; z-index: 120; display: grid; place-items: center; padding: 12px; background: #000a; overflow: auto; }
 .dlg {
@@ -254,6 +255,9 @@ canvas.out { opacity: 0.2; }
 .number { display: flex; align-items: center; gap: 12px; }
 .number b { font: 700 24px/1.2 ui-monospace, monospace; user-select: all; }
 @media (orientation: portrait) and (max-width: 640px) {
+  /* Above the start menu's Fly bar: in the middle it would cover the aircraft's name and setup. */
+  .alert { left: 8px; right: 8px; top: auto; bottom: calc(64px + env(safe-area-inset-bottom)); transform: none; max-width: none; line-height: 1.25; }
+  .alert button { padding: 0 12px; }
   .parts { grid-template-columns: 1fr; }
   textarea { min-height: 84px; }
   canvas { max-height: 38vh; }
