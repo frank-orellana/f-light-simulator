@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { bugOpen, bugSources } from './platform/bugReport';
 import { FLIGHT_LOG, FRAME_RATE } from './platform/devFeatures';
-import { inAndroidApp, readHeat } from './platform/androidApp';
+import { inAndroidApp, readHeat, type Heat } from './platform/androidApp';
 import { reportAsyncError } from './platform/errors';
 
 import {
@@ -2158,8 +2158,16 @@ const onUiClick = (e: MouseEvent) => {
 addEventListener('click', onUiClick, { capture: true });
 const speedCheck = FRAME_RATE ? createSpeedCheck() : undefined;
 const hitches = import.meta.env.DEV && !benchOn && !navigator.webdriver ? createHitches() : undefined;
-if (FRAME_RATE && inAndroidApp) setInterval(() => {
-  if (!document.hidden && profile.value.osd.show.performance) readHeat().then((heat) => { status.heat = heat; }, reportAsyncError);
+/** The hottest the phone got, for the flight's report. */
+let hottest: Heat = {}, heatAsked = 0;
+const hotter = (a?: number, b?: number) => (a === undefined || b === undefined ? a ?? b : Math.max(a, b));
+// Every 2 s where it is shown; else five times less often, in flight.
+if (inAndroidApp) setInterval(() => {
+  if (document.hidden || !((FRAME_RATE && profile.value.osd.show.performance) || (flying.value && ++heatAsked % 5 === 0))) return;
+  readHeat().then((heat) => {
+    status.heat = heat;
+    if (flying.value) hottest = { battery: hotter(hottest.battery, heat.battery), near: hotter(hottest.near, heat.near) };
+  }, reportAsyncError);
 }, 2000);
 let lastResetSwitch: number | undefined, lastFastSwitch: number | undefined;
 let lastMenuSwitch: number | undefined, lastResetViewSwitch: number | undefined, lastOutsideSwitch: number | undefined;
@@ -2538,7 +2546,11 @@ function reportFrames(ended = true) {
   if (previewSlug.value && !previewTelemetry.value) return;
   const totals = ended ? frameStats.take() : frameStats.totals(), views = ended ? viewCosts.take() : viewCosts.totals();
   keptAt = ended ? 0 : frameStats.seconds;
-  if (ended) keepReport(null);
+  const { battery, near } = hottest, heat = battery === undefined && near === undefined ? undefined : { battery, near: near && Number(near.toFixed(2)) };
+  if (ended) {
+    keepReport(null);
+    hottest = {};
+  }
   if (!totals || totals.seconds < MIN_REPORT || !renderer) return;
   const g = profile.value.graphics;
   // In VR: the headset's frames, both eyes' pixels.
@@ -2548,7 +2560,7 @@ function reportFrames(ended = true) {
     type: 'performance', ...totals, ...renderer.info(), ...drawn, preset: presetOf(g), autoPreset: g.autoPreset,
     browser: browserSummary(), cores: navigator.hardwareConcurrency || undefined, memory: deviceMemory(),
     aircraft: profile.value.flight.aircraft, map: session.map.id, shadows: g.shadows, scenery: g.scenery, views,
-    page: Math.round(performance.now() / 1000),
+    page: Math.round(performance.now() / 1000), heat,
   });
 }
 // Registered before telemetry's own listener (setTelemetryEnabled, after the profile loads),

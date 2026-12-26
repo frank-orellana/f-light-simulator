@@ -59,7 +59,7 @@ const gpuName = (gpu?: string) => gpu?.replace(/^ANGLE \([^,]*, (.*?)( \(0x.*)?(
 
 // Frame rates: per device and preset, each report weighted by how long it flew.
 type Performance = Extract<TelemetryEvent, { type: 'performance' }>;
-const devices = new Map<string, { installs: Set<string>; seconds: number; frames: number; slow: number; min: number; version: string; views: Map<string, { seconds: number; cpu: number; gpu: number; timed: number }> }>();
+const devices = new Map<string, { installs: Set<string>; seconds: number; frames: number; slow: number; min: number; version: string; battery?: number; near?: number; views: Map<string, { seconds: number; cpu: number; gpu: number; timed: number }> }>();
 for (const { install_id, app_version, payload } of all<{ install_id: string; app_version: string; payload: string }>(
   `SELECT install_id, app_version, payload FROM events WHERE type = 'performance' AND received_at > ? ORDER BY received_at`, since)) {
   const p = JSON.parse(payload) as Performance;
@@ -72,6 +72,8 @@ for (const { install_id, app_version, payload } of all<{ install_id: string; app
   d.slow += p.slow * p.fps.avg * p.seconds;
   d.min = Math.min(d.min, p.fps.min);
   d.version = app_version;
+  if (p.heat?.battery !== undefined) d.battery = Math.max(d.battery ?? -Infinity, p.heat.battery);
+  if (p.heat?.near !== undefined) d.near = Math.max(d.near ?? -Infinity, p.heat.near);
   for (const [view, c] of Object.entries(p.views ?? {})) {
     const v = d.views.get(view) ?? { seconds: 0, cpu: 0, gpu: 0, timed: 0 };
     v.seconds += c.seconds;
@@ -84,6 +86,8 @@ table('Frame rate by device and preset, slowest first', [...devices].map(([key, 
   const [gpu, browser, preset] = key.split('|');
   return {
     gpu, browser, preset, fps: Math.round(d.frames / d.seconds), 'worst s': Math.round(d.min), 'frames > 50 ms': `${(d.slow / d.frames * 100).toFixed(1)}%`,
+    // The Android app's: the battery at its hottest, and how near it came to slowing down for heat (100%: it did).
+    hottest: [d.battery !== undefined && `${d.battery.toFixed(0)} °C`, d.near !== undefined && `${(d.near * 100).toFixed(0)}%`].filter(Boolean).join(' ') || '-',
     minutes: Math.round(d.seconds / 60), installs: d.installs.size,
     'cpu/gpu ms by view': [...d.views].filter(([, v]) => v.seconds).map(([view, v]) => `${view} ${(v.cpu / v.seconds).toFixed(0)}/${v.timed ? (v.gpu / v.timed).toFixed(0) : '-'}`).join(' '),
     latest: d.version,

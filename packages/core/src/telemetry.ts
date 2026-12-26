@@ -94,14 +94,15 @@ export type TelemetryEvent =
     // fps.min and fps.max are the slowest and fastest windows. slow: share of frames over
     // 50 ms (stutter). radioScreen: share of the time the radio screen was drawn.
     // width and height: pixels drawn (in VR, both eyes' together). xr: in immersive VR.
-    // Device details are coarse: no user agent.
+    // heat: the hottest it got, only from the Android app: the battery, °C, and near, how near the phone was to
+    // slowing itself down (1: it did). Device details are coarse: no user agent.
     type: 'performance'; at: number; seconds: number;
     fps: { avg: number; min: number; max: number }; slow: number;
     preset: GraphicsPreset | 'custom'; autoPreset: boolean; radioScreen: number;
     width: number; height: number; browser?: string; gpu?: string; cores?: number; memory?: number;
     aircraft?: string; map?: string; shadows?: ShadowDetail; scenery?: SceneryDetail; views?: Record<string, ViewCost>;
     page?: number; // seconds since the page loaded: whether it runs the latest code
-    xr?: boolean;
+    xr?: boolean; heat?: { battery?: number; near?: number };
   }
   | {
     // How long an aircraft model took to show, ms: download (or bytes fetched before),
@@ -237,6 +238,7 @@ export function validEvent(e: unknown): e is TelemetryEvent {
         && (e.shadows === undefined || SHADOW_DETAILS.includes(e.shadows as ShadowDetail))
         && (e.scenery === undefined || SCENERY_DETAILS.includes(e.scenery as SceneryDetail))
         && validViews(e.views) && optNum(e.page, 0, 1e7)
+        && (e.heat === undefined || (isObj(e.heat) && optNum(e.heat.battery, -50, 150) && optNum(e.heat.near, 0, 100)))
         && (e.xr === undefined || typeof e.xr === 'boolean');
     }
     case 'model_load':
@@ -319,6 +321,7 @@ function pickKnown(e: TelemetryEvent): TelemetryEvent {
   for (const k of FIELDS[e.type]) if (src[k] !== undefined) out[k] = src[k];
   if (e.type === 'performance') {
     out.fps = { avg: e.fps.avg, min: e.fps.min, max: e.fps.max };
+    if (e.heat) out.heat = { ...(e.heat.battery !== undefined && { battery: e.heat.battery }), ...(e.heat.near !== undefined && { near: e.heat.near }) };
     if (e.views) {
       out.views = Object.fromEntries(Object.entries(e.views).map(([k, c]) => [k, {
         seconds: c.seconds, fps: c.fps, cpu: c.cpu, draws: c.draws, triangles: c.triangles,

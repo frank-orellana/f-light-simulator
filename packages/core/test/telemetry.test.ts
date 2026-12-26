@@ -127,6 +127,10 @@ test('accepts frame-rate reports, keeping known fields only', () => {
   assert.equal(validateBatch(batch([{ ...perf, slow: 2 }])).ok, false);
   assert.equal(validateBatch(batch([{ ...perf, preset: 'best' }])).ok, false);
   assert.equal(validateBatch(batch([{ ...perf, fps: { avg: Infinity, min: 0, max: 0 } }])).ok, false);
+  const hot = validateBatch(batch([{ ...perf, heat: { battery: 41.5, near: 1.05, chip: 90 } }]));
+  assert.ok(hot.ok);
+  assert.deepEqual((hot.batch.events[0] as { heat?: object }).heat, { battery: 41.5, near: 1.05 });
+  assert.equal(validateBatch(batch([{ ...perf, heat: { battery: 'hot' } }])).ok, false);
   const vr = validateBatch(batch([{ ...perf, xr: true }]));
   assert.ok(vr.ok);
   assert.equal((vr.batch.events[0] as { xr?: boolean }).xr, true);

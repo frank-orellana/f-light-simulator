@@ -385,7 +385,7 @@ export const es: Messages = {
   restartInPlaceNote: 'Derecho y mirando hacia el mismo lado, en el suelo de ese lugar. Reiniciar (R) sigue volviendo al inicio.',
   showWelcome: 'Mostrar el mensaje de bienvenida al empezar',
   aircraftDisclaimer: 'Las aeronaves se inspiran en clases reales de aeronaves. No están afiliadas a ningún fabricante, ni respaldadas ni patrocinadas por ninguno, y no llevan nombres ni marcas de fabricantes.',
-  shareUsageNote: 'Modelos de control, los nombres que les das, aeronaves voladas e informes de errores. Al iniciar sesión, el identificador de instalación puede vincularse a tu cuenta. Los informes no incluyen tu correo ni tu dirección IP.',
+  shareUsageNote: 'Modelos de control, los nombres que les das, aeronaves voladas, la fluidez del juego (con tu chip gráfico y, en la app de Android, cuánto se calienta el teléfono) e informes de errores. Al iniciar sesión, el identificador de instalación puede vincularse a tu cuenta. Los informes no incluyen tu correo ni tu dirección IP.',
   auto: 'Auto',
   on: 'Sí',
   off: 'No',

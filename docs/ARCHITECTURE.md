@@ -98,7 +98,7 @@ Every view drawn is a camera pass, and the radio screen is a second one, so scen
   too slow (core `frameRateVerdict`, called from `App.vue`).
 - **Measured:** `pnpm bench` checks draw calls, triangles and texture memory against a baseline,
   compares commits and runs on phones and headsets (PERFORMANCE.md); `performance` telemetry
-  events report the frame rate per device and preset.
+  events report the frame rate per device and preset, from the Android app with how hot the phone got.
 
 ## Seams for later features
 - **Multiplayer:** `Simulation` holds aircraft by id, takes controls per id, has no browser
