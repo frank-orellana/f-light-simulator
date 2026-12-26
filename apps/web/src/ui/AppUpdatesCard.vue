@@ -22,8 +22,8 @@ async function check() {
   }
 }
 // Back from Android's installer, or from the computer's page.
-const seen = () => { if (!document.hidden) void check(); };
-onMounted(() => { void check(); document.addEventListener('visibilitychange', seen); });
+const seen = () => { if (!document.hidden) check().catch(reportAsyncError); };
+onMounted(() => { seen(); document.addEventListener('visibilitychange', seen); });
 onBeforeUnmount(() => document.removeEventListener('visibilitychange', seen));
 
 const getting = ref<{ channel: Channel; part: number }>();

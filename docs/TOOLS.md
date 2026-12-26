@@ -17,6 +17,7 @@ will be wanted again, add an option rather than a throwaway. `--help` after `pnp
 | Build and run the Windows Electron prototype | `pnpm desktop:build` then `pnpm desktop`; build again after web changes |
 | Build and test a standalone Windows folder | `pnpm desktop:windows` ([details](#standalone-windows-test)) |
 | Build the Windows installer | `pnpm desktop:installer` ([details](#windows-installer)) |
+| Update the Android dev and test apps from the phone | App updates in the dashboard, or `pnpm --filter app-updates dev`; on the phone, the dev app's Settings, General ([how](#updating-from-the-phone)) |
 | Check the combined size of places, race courses and scenery | `pnpm places:bundle --target android` (`web`, `android`, `ios`, `desktop`, `steam`, `quest`), from place settings and `content/targets.json` (Geodata Releases), dependencies included. `pnpm android` and the desktop builds run it with `--dist`, which verifies content files and removes the other places from the build |
 | Test the desktop bundle | `pnpm desktop:smoke` with the local API running: a temporary profile, checks the API and sandbox, flies and closes |
 | Check promise handling and Vue correctness in application sources | `pnpm lint`; also runs in `pnpm check` and CI |
@@ -126,7 +127,7 @@ Use the BV4900Pro only with the browser and `pnpm bench --serve`.
 
 Run `pnpm android` with JDK 21, Android SDK platform 37 (`sdkmanager
 "platforms;android-37.0"`), build-tools 36.0.0 and platform-tools. Set `JAVA_HOME` and `ANDROID_HOME` and put adb on PATH.
-On Windows the wrapper also looks for JDK 21 under `.cache/android/` and the SDK
+Without `JAVA_HOME` it looks for JDK 21 under `.cache/android/` of this copy or one beside it; on Windows also for the SDK
 under `%LOCALAPPDATA%\Android\Sdk`. The checked-in Gradle wrapper downloads Gradle.
 Capacitor sync generates the local Gradle project paths after pnpm installs packages.
 
@@ -134,6 +135,21 @@ Each builds `apps/web/dist-android` in Android mode with no remote API (but the 
 checks branding, syncs Capacitor and assembles a debug APK. A preview being served stays as it is. From Android 17 the dev app
 asks to reach the home network: refused, it has only what is packed. The debug ID is `com.flightsimulator.flight.debug`; the base ID is
 provisional until Play registration; the debug key belongs to the build machine.
+
+### Updating from the phone
+
+No cable, no adb: `apps/tools/app-updates` (port 4320; App updates in the dashboard) gives phones on the home network the newest dev and test app.
+
+- **What it gives:** `pnpm android:dev` and `android:test`, in any copy of the repo, keep their build in `~/.f-light/apps` when nothing in it is uncommitted
+  and no newer one is there.
+- **In the dev app:** Settings, General, App updates: what is on the phone, what is newer, Update. It updates the test app too, or installs it. Android asks
+  before each; the first time it also asks to allow the dev app to install apps. Settings and flights stay. Google Play Protect may
+  offer to scan the app: that sends it to Google; More details has a way without.
+- **The first time, or from a browser:** `http://<this computer>:4320`.
+- **Build the newest `main`:** a button on that page (Build it… in the app opens it), for devices paired with the dashboard only. It builds in a checkout of
+  its own, `.cache/android/main`, so nobody's edits are in it; the test app's Boston comes from the Geodata of the copy the tool runs from.
+- **Safety:** other networks get no answer. The dev app installs only those two apps, signed with its own key: the download is not encrypted.
+  The code and the permission are in `android/app/src/dev`, which no other app is built with.
 
 With an unlocked device and USB debugging authorized:
 
