@@ -6,7 +6,7 @@ import { debug, debugLog, errorLog } from './debug';
 import { runtime } from './runtime';
 
 // Anonymous usage telemetry. A no-op without VITE_API_URL or when the player opts out.
-// Events are queued and sent every 30 s and when the page is hidden, with sendBeacon
+// Events are queued and sent every 30 s and when the page is hidden (errors at once), with sendBeacon
 // as text/plain, so the browser sends no CORS preflight.
 
 type NewEvent = TelemetryEvent extends infer E ? (E extends TelemetryEvent ? Omit<E, 'at'> : never) : never;
@@ -87,6 +87,9 @@ function flush() {
 
 const onVisibility = () => { if (document.hidden) flush(); };
 
+/** Failures go at once: what broke may take the page with it before the next send. */
+const urgent = (e: TelemetryEvent) => e.type === 'error' && e.level !== 'warning';
+
 export function setTelemetryEnabled(on: boolean) {
   enabled = on && !!API;
   decided = true;
@@ -113,6 +116,7 @@ export function setTelemetryEnabled(on: boolean) {
     addEventListener('online', flush);
     document.addEventListener('visibilitychange', onVisibility);
   }
+  if (queue.some(urgent)) flush(); // they waited for the player's choice
 }
 
 const clip = (s: string | undefined, max: number) => s?.slice(0, max);
@@ -152,6 +156,7 @@ export function track(event: NewEvent) {
   }
   queue.push(e);
   debugLog(`telemetry: ${e.type} (queued)`, e);
+  if (urgent(e)) flush();
 }
 
 /** Coarse browser and OS, e.g. "Firefox 146 Android". The full user agent is never sent. */
