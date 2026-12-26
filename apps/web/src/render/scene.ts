@@ -519,7 +519,7 @@ export function startRenderer(
     return node;
   }
 
-  const main = createCameraRig(scene, plane, () => current);
+  const main = createCameraRig(scene, plane, () => current, 'camera', (x, z) => raceGround(x, z));
   const goggles = createGoggles(scene, main.camera);
   const occlusion = createAmbientOcclusion(scene);
   // Immersive VR: the headset's camera rides on a seat placed for the view (cameras.ts).

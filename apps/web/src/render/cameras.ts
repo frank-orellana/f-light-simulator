@@ -93,7 +93,6 @@ export interface CameraRig {
   seat(node: TransformNode, view: View, recentre?: boolean, dt?: number): number;
 }
 
-/** A camera following plane; look() is the aircraft shown, if any. */
 /** VR's comfort chase: behind the aircraft by this many spans (at least VR_CHASE_MIN m), near
  *  enough to look as large as on the flat screen, this far above it (m). It eases changes of speed over
  *  VR_CHASE_EASE s, without trailing behind at a steady one; it cuts behind it again once it has
@@ -105,8 +104,10 @@ const FARTHEST_NEAR = 0.25;
 /** The most a buffet turns the view on board, rad (about 0.6°). */
 const SHAKE = 0.01;
 
+/** A camera following plane; look() is the aircraft shown, if any; groundAt: the ground's height, or the water's, which the chase stays above. */
 export function createCameraRig(
   scene: Scene, plane: TransformNode, look: () => AirplaneLook | undefined, name = 'camera',
+  groundAt: (x: number, z: number) => number = () => 0,
 ): CameraRig {
   const camera = new UniversalCamera(name, PILOT.clone(), scene);
   camera.minZ = 0.05;
@@ -196,7 +197,7 @@ export function createCameraRig(
       const most = CHASE_TRAIL * distance;
       chaseAt.addInPlace(trail.scaleToRef(most / (most + trail.length()), trailed));
     }
-    chaseAt.y = Math.max(chaseAt.y, Math.min(0.3, look.chase.height * scale)); // above the ground
+    chaseAt.y = Math.max(chaseAt.y, groundAt(chaseAt.x, chaseAt.z) + Math.min(0.3, look.chase.height * scale));
     camera.minZ = Math.min(FARTHEST_NEAR, distance / 5); // a whoop is a few centimetres away
     chasing = true;
     lookAt(chaseAt, plane.position.add(side.scale(look.length * scale * up)));
