@@ -34,6 +34,7 @@
     "alloc": "node --expose-gc scripts/alloc.ts",
     "stats": "node apps/server/scripts/stats.ts",
     "places:load": "pnpm --filter @f-light/server places:load",
+    "api-test:deploy": "node apps/server/scripts/nodeDeploy.ts",
     "db:pull": "pnpm --filter @f-light/server db:pull",
     "controllers:export": "pnpm --filter @f-light/server controllers:export",
     "virtual-controller": "node apps/tools/virtual-controller/src/play.ts",

@@ -76,7 +76,9 @@ Node 24 and nothing else. `node server.mjs` applies the migrations it lacks and 
 goes in front (it must set `cf-connecting-ip`, by which requests are limited).
 
 - `PORT` (8787), `DATA_DIR` (`./data`: `f-light.sqlite`, `places/`), `ALLOWED_ORIGINS` (comma-separated), `ADMIN_TOKEN`.
-- To start over: stop it, delete `f-light.sqlite*`, start it. The places: `pnpm places:load --folder DIR`, and copy the folder there.
+- `pnpm api-test:deploy` puts it on our test server, an Ubuntu machine, and sets that up the first time (`node/setup.sh`: Node, a
+  systemd service `f-light-api` that may write only its data). `--fresh` starts with an empty database, `--places` brings the airports.
+  Which machine and SSH key: `~/.f-light/test-server.json` (`host`, `key`, `origins`), never in the repo.
 - No sign-in yet (`/v1/auth` says it is not configured). About 145 MB of memory with the world's airports in it.
 
 ## Accounts and profile sync

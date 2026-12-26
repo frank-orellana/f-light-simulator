@@ -662,6 +662,17 @@
         { "name": "--folder", "description": "A folder instead of a bucket." }
       ]
     },
+    "api-test:deploy": {
+      "summary": "Builds the API for plain Node and puts it on our test server.",
+      "details": "The server and its SSH key are named in ~/.f-light/test-server.json. Its database stays, unless --fresh.",
+      "category": "data",
+      "runnable": true,
+      "supportsArgs": true,
+      "params": [
+        { "name": "--fresh", "description": "Deletes the test server's database and starts with an empty one." },
+        { "name": "--places", "description": "Puts the world's airports there too, when they changed. Needs Geodata." }
+      ]
+    },
     "db:pull": {
       "summary": "Downloads a copy of the production Cloudflare D1 database into apps/server/data/f-light.sqlite.",
       "details": "Production needs an authenticated `wrangler login` session; --local copies the local `wrangler dev` database instead.",

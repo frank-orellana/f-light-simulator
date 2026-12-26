@@ -31,6 +31,7 @@ const app = createApp({
 });
 const server = serve({ fetch: app.fetch, port: Number(PORT), hostname: '127.0.0.1' }, ({ port }) => console.log(`API on http://127.0.0.1:${port}, data in ${data}`));
 
+void stores.places.search(['a']).catch((err: unknown) => console.error('places to search', err)); // read now, not at the first search
 const clean = () => cleanUp(stores, Date.now()).catch((err: unknown) => console.error('clean-up failed', err));
 void clean();
 setInterval(clean, 24 * 60 * 60 * 1000).unref();

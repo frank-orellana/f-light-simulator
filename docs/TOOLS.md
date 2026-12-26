@@ -40,6 +40,7 @@ if something is missing and will be wanted again, add an option here rather than
 | Open owner reports | `pnpm --filter game-controllers dev` → Telemetry. Leave the token blank for local dev writes. For a remote API use HTTPS and the server's admin token. The token stays in the tab's form until you leave the report page. |
 | Copy the production database here | `pnpm db:pull` (`--local`: the local `wrangler dev` one) |
 | Put the world's airports where the API searches them | `pnpm places:load` (`--env staging`: a deployed one, `--folder DIR`: files; apps/server/README.md) |
+| Put the API on our test server | `pnpm api-test:deploy` (`--fresh`: with an empty database; `--places`: the airports too; apps/server/README.md) |
 | Test controllers with one the computer really sees, unplugged too | `pnpm virtual-controller`, with the Pico plugged in (Virtual controller, below) |
 | Ship the controller database | `pnpm controllers:export` (CONTROLLER_DB.md) |
 | Rebuild the aircraft with their menu pictures, or the tree models | `pnpm models`, `pnpm trees` (need Blender) |
