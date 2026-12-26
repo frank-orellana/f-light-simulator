@@ -1,11 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ComponentAirplane, type AirplaneSpec } from '../src/airplane.ts';
-import { cadetSpec, KESTREL, TOURER } from '../src/aircraft.ts';
+import { AIRCRAFT, cadetSpec, createFlightModel, findAircraft, KESTREL, TOURER, type FlightSpec } from '../src/aircraft.ts';
 import { NEUTRAL, type Controls } from '../src/input.ts';
 import { MAX_WATER_DEPTH, MIN_WATER_DEPTH, waterDepthAt, type WaterGrid } from '../src/map.ts';
 import { TOWN_AIRFIELD as TEST_FIELD } from '../src/town.ts';
-import { fromAxisAngle, rotate } from '../src/math.ts';
+import { fromAxisAngle, rotate, type Vec3 } from '../src/math.ts';
 import { fieldWorld, FLAT_WORLD, touch, type World } from '../src/world.ts';
 
 const CADET = cadetSpec();
@@ -68,26 +68,52 @@ test('waterDepthAt slopes gently off a beach and reaches MAX_WATER_DEPTH offshor
   assert.equal(waterDepthAt(openSea, 0, 0), MAX_WATER_DEPTH);
 });
 
-test('plunging near a shallow beach stops on the seabed higher than in deep water', () => {
-  // Dry beach for x < 0, water for x >= 0 (5 m cells): at x = 2 m, depth is 0.4 m.
-  const beach = fieldWorld({ ...TEST_FIELD, structures: [], water: { cell: 5, reach: 50, rows: Array.from({ length: 20 }, () => [10, 20]) } });
-  const deep = fieldWorld({ ...TEST_FIELD, structures: [], water: { cell: 10, reach: 100, rows: Array.from({ length: 20 }, () => [0, 20]) } });
-  const shallowPlunge = new ComponentAirplane(CADET);
-  Object.assign(shallowPlunge.state, { position: [2, 0.5, 0], velocity: [0, -1, 6], onGround: false });
-  run(shallowPlunge, {}, 3, beach);
-  const deepPlunge = new ComponentAirplane(CADET);
-  Object.assign(deepPlunge.state, { position: [2, 0.5, 0], velocity: [0, -1, 6], onGround: false });
-  run(deepPlunge, {}, 3, deep);
+/** Down at sea, 3 m deep, with nobody flying it: how it lies after each of these times, s. */
+function atSea(flight: FlightSpec, velocity: Vec3, pitchDown: number, times: number[]) {
+  const sea = fieldWorld({ ...TEST_FIELD, structures: [], water: { cell: 10, reach: 100, rows: Array.from({ length: 20 }, () => [0, 20]) } });
+  const m = createFlightModel(flight);
+  Object.assign(m.state, { position: [0, 0.6, -60], velocity, orientation: fromAxisAngle([1, 0, 0], pitchDown), onGround: false });
+  let wet = 0, lowest = Infinity;
+  const at: { height: number; speed: number; up: number }[] = [];
+  for (let i = 0; i < 20 * 240 && at.length < times.length; i++) {
+    m.step(NEUTRAL, 1 / 240, sea, i / 240);
+    if (!m.state.crashed) continue;
+    assert.ok(m.state.inWater);
+    lowest = Math.min(lowest, m.state.position[1]);
+    if (++wet >= times[at.length] * 240) at.push({ height: m.state.position[1], speed: Math.hypot(...m.state.velocity), up: rotate(m.state.orientation, [0, 1, 0])[1] });
+  }
+  assert.equal(at.length, times.length, 'it came down in the water');
+  return { at, lowest };
+}
 
-  assert.ok(shallowPlunge.state.crashed && shallowPlunge.state.inWater);
-  assert.ok(deepPlunge.state.crashed && deepPlunge.state.inWater);
-  // Both sink into the water, and the shallow beach holds the aircraft much higher than deep water.
-  assert.ok(shallowPlunge.state.position[1] < 0, `shallow y=${shallowPlunge.state.position[1]}`);
-  assert.ok(deepPlunge.state.position[1] < shallowPlunge.state.position[1] - 0.5,
-    `deep y=${deepPlunge.state.position[1]} should be deeper than shallow y=${shallowPlunge.state.position[1]}`);
-  // Both settle smoothly without exploding.
-  assert.ok(Number.isFinite(shallowPlunge.state.position[1]) && Math.hypot(...shallowPlunge.state.velocity) < 1);
-  assert.ok(Number.isFinite(deepPlunge.state.position[1]) && Math.hypot(...deepPlunge.state.velocity) < 2);
+test('an RC airplane landing on water skims, slows down over a second or two and floats the right way up', () => {
+  for (const id of ['cadet', 'kestrel']) {
+    const { at: [early, later, still], lowest } = atSea(findAircraft(id)!.flight!, [0, -1, 14], -0.05, [0.25, 1, 5]);
+    assert.ok(early.speed > 5, `${id} stops dead: ${early.speed} m/s`);
+    assert.ok(later.speed < 7 && still.speed < 0.5, `${id} goes on: ${later.speed}, ${still.speed} m/s`);
+    assert.ok(lowest > -0.3, `${id} dives: ${lowest} m`);
+    assert.ok(still.up > 0.9, `${id} turns over`);
+  }
+});
+
+test('every aircraft comes up and floats after a dive into the sea', () => {
+  for (const { id, scale, flight } of AIRCRAFT) {
+    if (!flight) continue;
+    const { at: [still] } = atSea(flight, [0, -15, 10], 0.9, [8]);
+    assert.ok(still.height > (scale === 'rc' ? -0.15 : -1.5) && still.height < 0.5, `${id} at ${still.height} m`);
+    assert.ok(still.speed < 1, `${id} at ${still.speed} m/s`);
+  }
+});
+
+test('in water shallower than it floats in, an aircraft rests on the bottom', () => {
+  // Dry beach for x < 0, water for x >= 0 (1 m cells): 0.15 m deep at its edge.
+  const beach = fieldWorld({ ...TEST_FIELD, structures: [], water: { cell: 1, reach: 100, rows: Array.from({ length: 200 }, () => [100, 200]) } });
+  const m = createFlightModel(findAircraft('tourer')!.flight!);
+  Object.assign(m.state, { position: [0.5, 1.5, 0], velocity: [0, -1, 6], onGround: false });
+  for (let i = 0; i < 8 * 240; i++) m.step(NEUTRAL, 1 / 240, beach);
+  assert.ok(m.state.crashed && m.state.inWater);
+  assert.ok(m.state.position[1] > 0.5, `on its wheels, not ${m.state.position[1]} m`);
+  assert.ok(Math.hypot(...m.state.velocity) < 1);
 });
 
 test('upside down on the ground is a crash', () => {

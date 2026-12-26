@@ -65,12 +65,17 @@ export function tricycleContacts({ span, tipY, rootY = tipY, nose, tail, gearHei
 }
 
 /** How hard the ground pushes back: per contact, N/m and N·s/m. */
-export interface Suspension { stiffness: number; damping: number }
+export interface Suspension {
+  stiffness: number;
+  damping: number;
+  /** What it holds up, kg. */
+  mass: number;
+}
 
 /** Springs that hold the mass `restDepth` deep on `wheels` wheels, damped near critically. */
 export function suspension(mass: number, wheels: number, restDepth = REST_DEPTH): Suspension {
   const stiffness = mass * 9.81 / (wheels * restDepth);
-  return { stiffness, damping: 1.4 * Math.sqrt(stiffness * mass / wheels) };
+  return { mass, stiffness, damping: 1.4 * Math.sqrt(stiffness * mass / wheels) };
 }
 
 const SCRAPE = 0.5; // hard points sliding
@@ -124,10 +129,27 @@ const p = vec3(), v = vec3(), along = vec3(), heading = vec3(), forward = vec3()
 const f = vec3(), fBody = vec3(), arm = vec3(), waterForce = vec3(), waterMoment = vec3();
 const hit = touch();
 
-/** Gentle upward buoyancy and hydrodynamic drag in water, scaled to the aircraft's suspension. */
-const WATER_BUOYANCY = 0.002;
-const WATER_DAMP = 0.18;
-const WATER_RAMP = 0.25; // m submerged to reach full water drag
+// In water every contact stands for a share of the aircraft, which floats: a model's closed body
+// weighs far less than the water it takes the place of, and a full-size one stays up for minutes. Its
+// size is its farthest contact, m; larger aircraft take longer to stop, as the root of their size.
+/** Held up by this many times its weight when all of it is under. */
+const FLOAT = 3;
+/** How deep a contact is before it pushes and drags in full: this share of the size, and at least the second, m. */
+const WET = 0.15, WET_LEAST = 0.03;
+/** Seconds for the water to take most of its speed, along the surface and up or down, for a size of 1 m. */
+const SKIM = 0.5, PLUNGE = 0.15;
+/** The water turns it nose down only this much of what its drag would: the hull rides up as it slows. */
+const DIG = 0.3;
+
+const sizes = new WeakMap<readonly Contact[], number>();
+function sizeOf(contacts: readonly Contact[]) {
+  let size = sizes.get(contacts);
+  if (size === undefined) {
+    size = contacts.reduce((most, c) => Math.max(most, magnitude(c.at[0], c.at[1], c.at[2])), 0);
+    sizes.set(contacts, size);
+  }
+  return size;
+}
 
 /** Adds up every contact into `out`. steer: steered wheel angle (rad, positive right). brake: 0..1 on main wheels. */
 export function contactForces(
@@ -159,12 +181,15 @@ export function contactForces(
     if (hit.surface === 'water') {
       out.inWater = true;
       out.crashed = true;
-      // Plunge into the water with strong hydrodynamic drag + gentle buoyancy, stopping on the
-      // shallow-beach or deep seabed at hit.waterDepth below the surface.
-      const sub = Math.min(1, depth / WATER_RAMP);
-      const damp = WATER_DAMP * spring.damping * sub;
-      const buoy = WATER_BUOYANCY * spring.stiffness * Math.min(depth, 0.8);
-      setVec(f, -damp * v[0], buoy - damp * v[1], -damp * v[2]);
+      const size = sizeOf(contacts), share = spring.mass / contacts.length;
+      const wet = Math.min(1, depth / Math.max(WET_LEAST, WET * size)), slow = share * wet / Math.sqrt(size);
+      setVec(f, -v[0] * slow / SKIM, FLOAT * share * G * wet - v[1] * slow / PLUNGE, -v[2] * slow / SKIM);
+      // The drag along the surface acts nearer the balance than the contact is.
+      setVec(along, f[0], 0, f[2]);
+      unrotateInto(fBody, q, along);
+      crossInto(arm, setVec(p, c.at[0], c.at[1], c.at[2]), fBody);
+      addScaled(out.moment, arm, DIG - 1);
+      // In shallow water it rests on the bottom, hit.waterDepth below the surface.
       const seabed = depth - hit.waterDepth;
       if (seabed > 0) {
         const hard = c.wheel ? 1 : FRAME;
@@ -221,7 +246,7 @@ export function contactForces(
 
 /**
  * Continues integrating a crashed-in-water aircraft (engine dead, no control surfaces) so it
- * plunges smoothly into the water and settles on the shallow beach or deeper seabed.
+ * skims or plunges, comes up and floats, or rests on the bottom where that is shallow.
  */
 export function stepWaterCrash(
   s: AircraftState, body: Body, contacts: readonly Contact[], spring: Suspension,
@@ -230,7 +255,7 @@ export function stepWaterCrash(
   setVec(waterForce, 0, -body.mass * G, 0);
   const t = contactForces(s, contacts, spring, 0, world, out);
   addScaled(waterForce, t.force, 1);
-  // Gentle rotational water damping keeps the sinking aircraft from spinning wildly.
+  // Gentle rotational water damping keeps the aircraft from spinning wildly.
   setVec(waterMoment, t.moment[0] - s.rates[0] * body.inertia[0] * 4,
     t.moment[1] - s.rates[1] * body.inertia[1] * 4,
     t.moment[2] - s.rates[2] * body.inertia[2] * 4);
