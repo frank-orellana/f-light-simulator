@@ -1,8 +1,14 @@
 package com.flightsimulator.flight;
 
 import android.os.Bundle;
+import android.view.Gravity;
+import android.view.ViewGroup;
+import android.webkit.WebView;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
 import androidx.activity.EdgeToEdge;
 import com.getcapacitor.BridgeActivity;
+import com.getcapacitor.WebViewListener;
 
 public class MainActivity extends BridgeActivity {
     @Override
@@ -10,5 +16,27 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(ScreenTurnPlugin.class); // the game's own plugins, before the bridge starts
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this); // under the system bars: the page keeps clear of them (env(safe-area-inset-*))
+        if (bridge != null) coverUntilPageShows();
+    }
+
+    /** The opening screen's picture stays over the page until it shows: its web view can take seconds to start. */
+    private void coverUntilPageShows() {
+        FrameLayout cover = new FrameLayout(this);
+        cover.setBackgroundColor(getColor(R.color.opening));
+        ImageView icon = new ImageView(this);
+        icon.setImageResource(R.mipmap.ic_launcher_foreground);
+        int size = Math.round(288 * getResources().getDisplayMetrics().density); // Android's own size for it
+        cover.addView(icon, new FrameLayout.LayoutParams(size, size, Gravity.CENTER));
+        addContentView(cover, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        Runnable uncover = () -> {
+            if (cover.getParent() instanceof ViewGroup parent) parent.removeView(cover);
+        };
+        bridge.addWebViewListener(new WebViewListener() {
+            @Override
+            public void onPageCommitVisible(WebView view, String url) {
+                uncover.run();
+            }
+        });
+        cover.postDelayed(uncover, 10000); // a page that never shows: its error may
     }
 }

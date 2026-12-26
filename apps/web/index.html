@@ -9,10 +9,15 @@
     <link rel="icon" href="/favicon.ico" sizes="any" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/site.webmanifest" />
+    <style>
+      /* Until the game's code has loaded: Android's opening screen goes on (values/styles.xml), its goggles as large. */
+      html { background: #10192a; }
+      #loading { position: fixed; inset: 0; margin: auto; width: 165px; }
+    </style>
     <title>f-light simulator</title>
   </head>
   <body>
-    <div id="app"></div>
+    <div id="app"><img id="loading" src="/goggles.svg" alt="" /></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
