@@ -23,7 +23,7 @@
 // Options: --preset low,medium,high (all; with --against: high), --aircraft tourer,
 // --throttle 4 (the CPU slowed this many times, nearer to a phone), --runs 3 (--against: of each),
 // --map kbos (downtown Boston, its scenery from the geodata server on this computer),
-// --only flight,ground (scenes), --season summer (a lower sun, longer shadows: winter),
+// --only flight,ground (scenes), --season summer (or autumn: a lower sun, longer shadows),
 // --size 360x594, --software (drawn by the processor: work then shows what the pixels cost,
 // as on a phone with a slow GPU; not checked against the baseline).
 import { execFileSync } from 'node:child_process';
@@ -40,7 +40,7 @@ import { currentVersion } from '../version.ts';
 import { help } from '../../../scripts/help.ts';
 import { measureMenu, type MenuTimes } from './benchMenu.ts';
 import { showHistory, showResults, showServers } from './benchResults.ts';
-import { launch, openGame, perf, root } from './game.ts';
+import { knownSeason, launch, openGame, perf, root } from './game.ts';
 import { openPlaces } from '../placesProxy.ts';
 import { announce, removeOldBuilds, saveResult, thisCopy } from './perfStore.ts';
 import { createStation, runOnStation, STATION_PORT, waitingPages } from './station.ts';
@@ -59,6 +59,7 @@ const { values: args } = parseArgs({
   },
 });
 
+knownSeason(args.season);
 if (args.note) process.env.FLIGHT_PERF_NOTE = args.note; // what the results kept say of it (perfStore.ts)
 
 const repo = fileURLToPath(new URL('../../..', import.meta.url));

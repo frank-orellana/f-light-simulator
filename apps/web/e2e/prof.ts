@@ -19,7 +19,7 @@ import { summarize, traceFlight } from './schedule.ts';
 import { submissions } from './submissions.ts';
 import { help } from '../../../scripts/help.ts';
 import { currentVersion } from '../version.ts';
-import { devServer, launch, openGame, phoneView } from './game.ts';
+import { knownSeason, devServer, launch, openGame, phoneView } from './game.ts';
 import { captures, describeVersion, newCapture } from './perfStore.ts';
 
 help(import.meta.url);
@@ -42,6 +42,7 @@ if (args.list) {
   }
   process.exit();
 }
+knownSeason(args.season);
 if (args.note) process.env.FLIGHT_PERF_NOTE = args.note;
 if (args.half && (!args.android || args.schedule === undefined)) throw new Error('--half requires --android and --schedule');
 if (args.schedule !== undefined) {

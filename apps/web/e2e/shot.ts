@@ -10,7 +10,7 @@ import { mkdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { help } from '../../../scripts/help.ts';
-import { devServer, launch, openGame, perf } from './game.ts';
+import { knownSeason, devServer, launch, openGame, perf } from './game.ts';
 
 help(import.meta.url);
 
@@ -31,6 +31,7 @@ const numbers = (text: string, count: number) => {
   if (all.length !== count || !all.every(Number.isFinite)) throw new Error(`Not ${count} numbers with commas: ${text}`);
   return all;
 };
+knownSeason(args.season);
 const VIEWS = ['ground', 'cockpit', 'chase'];
 
 const server = await devServer();

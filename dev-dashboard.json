@@ -341,7 +341,7 @@
         },
         {
           "name": "--season <name>",
-          "description": "Season lighting preset (summer, winter, etc.).",
+          "description": "Season: summer, or autumn (a lower sun, longer shadows).",
           "default": "summer"
         },
         {
@@ -479,7 +479,7 @@
         },
         {
           "name": "--season <name>",
-          "description": "Season lighting/foliage preset (summer, autumn, winter, spring).",
+          "description": "Season: summer or autumn.",
           "default": "summer"
         },
         {
@@ -505,7 +505,7 @@
         "cockpit",
         "--at 950,700 --away 60 --up 35",
         "--eye 0,40,-200 --look 0,0,100",
-        "chase --season winter --preset high"
+        "chase --season autumn --preset high"
       ]
     },
     "prof": {

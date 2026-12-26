@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium, type Browser, type Page } from 'playwright';
 import { createServer } from 'vite';
+import { SEASONS } from '@f-light/core/settings';
 
 export const root = fileURLToPath(new URL('..', import.meta.url));
 /** This copy's pictures, builds and profiles; not in git. What devices measured is shared: perfStore.ts. */
@@ -40,6 +41,12 @@ export async function devServer(at = root) {
   const server = await createServer({ root: at, logLevel: 'error', server: { port: 5300, host: '127.0.0.1', hmr: false, watch: null } });
   await server.listen();
   return { url: server.resolvedUrls!.local[0], close: () => server.close() };
+}
+
+/** --season, refused when the game has no such one: it would quietly show another. */
+export function knownSeason(name: string) {
+  if (!(SEASONS as string[]).includes(name)) throw new Error(`Not a season: ${name}. There are ${SEASONS.join(' and ')}.`);
+  return name;
 }
 
 export interface GameOptions {
