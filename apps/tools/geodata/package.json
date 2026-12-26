@@ -16,6 +16,7 @@
     "airports": "node src/airports.ts",
     "places": "node src/places.ts",
     "scan-buildings": "node src/scanBuildings.ts",
+    "scan-bridge-heights": "node src/scanBridgeHeights.ts",
     "build-place": "node src/buildPlace.ts",
     "rebuild-places": "node src/rebuildPlaces.ts",
     "measure-trees": "node src/measureTrees.ts",

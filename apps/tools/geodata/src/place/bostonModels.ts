@@ -7,6 +7,7 @@ import { dirname, join } from 'node:path';
 import { strFromU8, unzipSync } from 'fflate';
 import { parseCsv } from '../csv.ts';
 import { BUILD_CACHE, UA } from '../paths.ts';
+import { atTrueHeight, bridgeHeights } from './bridgeHeights.ts';
 import { geoToLocal, tileBounds, type Facade, type TileKey } from './simCore.ts';
 import { numberOf, type CityPart } from './cityTiles.ts';
 import { BRICK, CONCRETE, GLASS, HOUSES, METAL, PALE, WOOD, type Colours } from './cityWalls.ts';
@@ -113,7 +114,7 @@ export function dress(w: Walls | undefined, tall: number, area: number, lot: num
   return { facade, wall: colours[lot % colours.length] };
 }
 
-interface Meta { Status: string; StructType: string; Gnd_El_Ft: number | null; Z_MIn_Ft: number | null; Parcel_ID: string | null; Model_ID: string; Name: string | null }
+interface Meta { Status: string; StructType: string; Gnd_El_Ft: number | null; Z_MIn_Ft: number | null; Survey_Dt: string | null; Parcel_ID: string | null; Model_ID: string; Name: string | null }
 
 /** A Wavefront file's corners and triangles, as it has them (x east, y north, z up, feet). */
 export function parseObj(text: string) {
@@ -133,6 +134,46 @@ export function parseObj(text: string) {
 const SPAN = 300;
 const BRIDGE = [182, 178, 170] as const;
 
+/** The current models in one of the city's tiles, each with its Wavefront file. */
+async function* modelsIn(name: string, bridges: boolean): AsyncGenerator<{ meta: Meta; obj: string }> {
+  const file = `BOS_${name}_BldgModels_OBJ.zip`;
+  const pack = unzipSync(await cached(join('boston', file), `${MODELS}/${file}`), { filter: (f) => f.name.endsWith('.zip') });
+  for (const one of Object.values(pack)) {
+    const file = (end: string) => Object.values(unzipSync(one, { filter: (f) => f.name.endsWith(end) }))[0];
+    const json = file('.json');
+    if (!json) continue;
+    const read = JSON.parse(strFromU8(json)) as Meta | Meta[], meta = Array.isArray(read) ? read[0] : read;
+    if (meta.Status !== 'Current' || (meta.StructType !== 'Bridge' && (bridges || meta.StructType !== 'Building'))) continue;
+    const obj = file('.obj');
+    if (obj) yield { meta, obj: strFromU8(obj) };
+  }
+}
+
+/** A model's corners in metres east and north of a place, and above the sea. */
+const inMetres = (points: readonly (readonly [number, number, number])[], from: { lat: number; lon: number }) => points.map(([x, y, z]) => {
+  const at = toLatLon(x, y), [east, north] = geoToLocal({ ...from, elevation: 0 }, at.lat, at.lon);
+  return [east, z * FOOT, north] as [number, number, number];
+});
+
+/** A bridge's corners at the heights that the laser scan has it at, where it was measured (bridgeHeights.ts). */
+function trueHeights(id: string, points: [number, number, number][]): [number, number, number][] {
+  const measured = bridgeHeights()[id];
+  if (!measured) return points;
+  const heights = atTrueHeight(inMetres(points, measured), measured.at);
+  return points.map(([x, y], i) => [x, y, heights[i] / FOOT]);
+}
+
+/** Every bridge of the city, as its model has it: surveyed, or made by hand. */
+export async function* bostonBridgeModels() {
+  for (const tile of TILES) for await (const { meta, obj } of modelsIn(tile, true)) {
+    const { points, triangles } = parseObj(obj);
+    if (!triangles.length) continue;
+    const [x0, x1, y0, y1] = points.reduce(([a, b, c, d], [x, y]) => [Math.min(a, x), Math.max(b, x), Math.min(c, y), Math.max(d, y)], [Infinity, -Infinity, Infinity, -Infinity]);
+    const { lat, lon } = toLatLon((x0 + x1) / 2, (y0 + y1) / 2);
+    yield { id: meta.Model_ID, name: meta.Name ?? meta.Model_ID, surveyed: !!meta.Survey_Dt, lat: +lat.toFixed(6), lon: +lon.toFixed(6), points: inMetres(points, { lat: +lat.toFixed(6), lon: +lon.toFixed(6) }), triangles };
+  }
+}
+
 /** Only the bridges that a tile meets: a fraction of the work. */
 export const bostonBridges = (tile: TileKey) => bostonParts(tile, true);
 /** The city's buildings and bridges that a tile meets (a CityReader). */
@@ -141,17 +182,10 @@ export async function* bostonParts(tile: TileKey, bridges = false): AsyncGenerat
   walls?.catch(() => { walls = undefined; }); // asked for again next time
   const parcels = await walls;
   for (const name of bostonTiles(tile)) {
-    const file = `BOS_${name}_BldgModels_OBJ.zip`;
-    const pack = unzipSync(await cached(join('boston', file), `${MODELS}/${file}`), { filter: (f) => f.name.endsWith('.zip') });
-    for (const one of Object.values(pack)) {
-      const file = (end: string) => Object.values(unzipSync(one, { filter: (f) => f.name.endsWith(end) }))[0];
-      const json = file('.json');
-      if (!json) continue;
-      const read = JSON.parse(strFromU8(json)) as Meta | Meta[], meta = Array.isArray(read) ? read[0] : read;
-      if (meta.Status !== 'Current' || (meta.StructType !== 'Bridge' && (bridges || meta.StructType !== 'Building'))) continue;
-      const obj = file('.obj');
-      if (!obj) continue;
-      const read3d = turnShells(parseObj(strFromU8(obj)), 1 / FOOT), model = meta.StructType === 'Bridge' ? closeDecks(read3d, 1 / FOOT) : read3d, lot = numberOf(meta.Model_ID);
+    for await (const { meta, obj } of modelsIn(name, bridges)) {
+      const raw = parseObj(obj);
+      if (meta.StructType === 'Bridge') raw.points = trueHeights(meta.Model_ID, raw.points);
+      const read3d = turnShells(raw, 1 / FOOT), model = meta.StructType === 'Bridge' ? closeDecks(read3d, 1 / FOOT) : read3d, lot = numberOf(meta.Model_ID);
       if (!model.triangles.length) continue;
       /** Some of its triangles, their heights above `ground` (feet). */
       const placed = (triangles: typeof model.triangles, ground: number) => {
