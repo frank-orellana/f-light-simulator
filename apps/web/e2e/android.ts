@@ -31,7 +31,7 @@ try {
   const endpoint = 'http://127.0.0.1:' + port;
   for (let n = 0; n < 60; n++) {
     const pages = await fetch(endpoint + '/json/list').then(r => r.json()).catch(() => []);
-    if (pages.some((target: { url: string }) => target.url.startsWith('https://localhost/'))) break;
+    if (pages.some((target: { url: string }) => /^https?:\/\/localhost\//.test(target.url))) break;
     if (n === 59) throw new Error(model + ': WebView failed to load the bundled page in 30 s');
     await delay(500);
   }
