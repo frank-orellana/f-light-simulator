@@ -4,7 +4,7 @@ import { execFile, spawn } from 'node:child_process';
 import { cpSync, existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
-import { findJdk, type Channel } from './kept.ts';
+import { findJdk, newestPlaces, type Channel } from './kept.ts';
 
 const repo = resolve(import.meta.dirname, '../../../..');
 const source = join(repo, '.cache/android/main');
@@ -48,10 +48,14 @@ async function build(channel: Channel) {
   const ground = 'apps/web/public/tiles'; // round the maps, for flights with no connection: not in git
   if (existsSync(join(repo, ground))) cpSync(join(repo, ground), join(source, ground), { recursive: true });
   await run('pnpm install --frozen-lockfile');
+  // The scenery the test app packs, in a folder of its own: copied from the copy of the repo with the newest Boston, which stays as it is.
+  const newest = newestPlaces(repo, 'kbos');
+  if (channel === 'test') console.log(`Boston from ${newest ?? 'no copy of the repo: all of it is built now'}`);
   await run(`node scripts/android.ts --${channel}`, {
+    F_LIGHT_DATA: join(repo, 'apps/tools/geodata/data'),
+    F_LIGHT_PLACES: join(repo, '.cache/android/places'), F_LIGHT_ANDROID_TILES: newest && join(newest, 'tiles'),
     ...process.env,
     JAVA_HOME: process.env.JAVA_HOME || findJdk(repo),
-    F_LIGHT_DATA: process.env.F_LIGHT_DATA ?? join(repo, 'apps/tools/geodata/data'), // the scenery the test app packs
   });
 }
 

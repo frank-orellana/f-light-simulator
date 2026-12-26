@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { fileOf, keepApp, keptApp } from '../src/kept.ts';
+import { fileOf, keepApp, keptApp, newestPlaces } from '../src/kept.ts';
 
 test('the newest build is kept, alone, and not one a phone would refuse or nobody can make again', (t) => {
   const folder = mkdtempSync(join(tmpdir(), 'apps-')), apk = join(folder, 'built');
@@ -21,4 +21,23 @@ test('the newest build is kept, alone, and not one a phone would refuse or nobod
   assert.equal(now(), 'd');
   assert.equal(readdirSync(folder).filter((name) => name.endsWith('.apk')).length, 1);
   assert.equal(keptApp('test', folder), undefined);
+});
+
+test('a map comes from the copy of the repo with its newest build', (t) => {
+  const beside = mkdtempSync(join(tmpdir(), 'copies-'));
+  t.after(() => rmSync(beside, { recursive: true }));
+  const copy = (name: string, version?: number) => {
+    const places = join(beside, name, 'apps/tools/geodata/data/places');
+    mkdirSync(join(places, 'kbos'), { recursive: true });
+    if (version) writeFileSync(join(places, 'kbos/place.json'), '{}');
+    writeFileSync(join(places, 'index.json'), JSON.stringify({ places: version ? [{ slug: 'kbos', version }] : [] }));
+    return places;
+  };
+  mkdirSync(join(beside, 'something-else'));
+  copy('a');
+  assert.equal(newestPlaces(join(beside, 'a'), 'kbos'), undefined);
+  copy('b', 22);
+  const newest = copy('c', 24);
+  copy('d', 9);
+  assert.equal(newestPlaces(join(beside, 'a'), 'kbos'), newest);
 });

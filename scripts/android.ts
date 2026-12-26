@@ -63,12 +63,17 @@ if (test) {
   const { LICENCE_TEXT } = await import('../apps/tools/geodata/src/place/osmLicence.ts');
   const { PLACES_DIR } = await import('../apps/tools/geodata/src/paths.ts');
   const { openIndex } = await import('../apps/tools/geodata/src/db.ts');
-  const db = openIndex();
+  const db = openIndex(), tilesFrom = process.env.F_LIGHT_ANDROID_TILES; // another copy's, taken over first (app-updates)
   const sizes = new Map<string, number>(), missing: string[] = [];
   for (const slug of PACKED) {
     const manifest = JSON.parse(readFileSync(join(root, 'apps/web/public/places', slug, 'place.json'), 'utf8')) as PlaceManifest;
     // As a release to players, and the city's own 3D model with it.
     await Promise.all(flightTiles(manifest).map(async ({ kind, tile, name }) => {
+      const newer = tilesFrom && join(tilesFrom, name), own = join(PLACES_DIR, 'tiles', name);
+      if (newer && existsSync(newer)) {
+        mkdirSync(dirname(own), { recursive: true });
+        copyFileSync(newer, own);
+      }
       const data = await getOrBakeWorldTile(db, kind, tile, PLACES_DIR);
       if (!data) return void missing.push(name);
       tiles.set(`tiles/${name}`, data);

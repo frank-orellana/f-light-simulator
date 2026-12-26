@@ -148,7 +148,8 @@ No cable, no adb: `apps/tools/app-updates` (port 4320; App updates in the dashbo
   without scanning does not.
 - **The first time, or from a browser:** `http://<this computer>:4320`.
 - **Build the newest `main`:** a button on that page (Build it… in the app opens it), for devices paired with the dashboard only. It builds in a checkout of
-  its own, `.cache/android/main`, so nobody's edits are in it; the test app's Boston comes from the Geodata of the copy the tool runs from.
+  its own, `.cache/android/main`, so nobody's edits are in it; the test app's Boston is copied from the copy of the repo here
+  whose Geodata has the newest build of it (the log says which).
 - **Safety:** other networks get no answer. The dev app installs only those two apps, signed with its own key: the download is not encrypted.
   The code and the permission are in `android/app/src/dev`, which no other app is built with.
 

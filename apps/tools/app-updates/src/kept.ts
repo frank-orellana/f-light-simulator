@@ -46,6 +46,24 @@ export function keepApp(channel: Channel, apk: string, version: string, folder =
   return true;
 }
 
+/**
+ * The built places (Geodata's data/places) with the newest build of a map: this copy's, or those of a copy beside it.
+ * Of the same build number, the one built last.
+ */
+export function newestPlaces(repo: string, slug: string): string | undefined {
+  const beside = dirname(repo);
+  let best: { places: string; version: number; at: number } | undefined;
+  for (const copy of readdirSync(beside)) {
+    const places = join(beside, copy, 'apps/tools/geodata/data/places');
+    try {
+      const index = JSON.parse(readFileSync(join(places, 'index.json'), 'utf8')) as { places: { slug: string; version: number }[] };
+      const version = index.places.find((p) => p.slug === slug)?.version, at = statSync(join(places, slug, 'place.json')).mtimeMs;
+      if (version && (!best || version > best.version || (version === best.version && at > best.at))) best = { places, version, at };
+    } catch { /* no copy of the repo, or none built there */ }
+  }
+  return best?.places;
+}
+
 /** JDK 21 for Gradle: this copy's (.cache/android), or that of a copy beside it. */
 export function findJdk(repo: string): string | undefined {
   const beside = dirname(repo);
