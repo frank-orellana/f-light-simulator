@@ -2,20 +2,20 @@
 
 Editors save work as often as needed. A release selects a reviewed snapshot. Packaging decides
 which released bytes go into a build. A commit, a local release and a public deployment are
-different actions. There is no production content service yet.
+different actions. There is no production content service yet (Maps for players has the Test store).
 
-## Decision, 2026-12-23
+## Release manager (Frank's choice, 2026-12-23)
 
-Frank chose **Geodata → Releases** as the release manager. Start there to check status,
-review dependencies and choose offline builds. Keep specialist editing in the builder
-and the place workflow. Today place promotion still runs in the place Release step,
-and scenery and course review opens the builder. Both promote locally. Preserve those
-links as review moves into Geodata and reuse the same validators and revision checks.
+**Geodata → Releases** is the release manager: check status, review dependencies and choose
+offline builds there. Specialist editing stays in the builder and the place workflow. Today a
+place is promoted in the place Release step, and scenery and course review open the builder; both
+promote locally. Keep those links as review moves into Geodata, with the same validators and
+revision checks.
 
-Add history and rollback to this catalogue. Record the exact released dependency set
-and build policy for each snapshot. Review a restore as a new release against current
-licences and budgets, preserve working drafts and keep the previous snapshot available
-if validation or activation fails. Desktop app updates have their own lifecycle.
+To add: history and rollback in this catalogue. Record each snapshot's exact released dependency
+set and build policy. Review a restore as a new release against current licences and budgets,
+keep working drafts, and keep the previous snapshot available if validation or activation fails.
+Desktop app updates have their own lifecycle.
 
 ## A race and its map's scenery (Frank's choice, 2026-12-23)
 
@@ -55,90 +55,90 @@ Other agents and other windows change the same files. Nothing is overwritten wit
 - **Export** gives the race, or with a map's scenery open alone, that scenery as shown. **Import**
   takes either file. A scenery file replaces the draft scenery of its map, in one step to undo.
 
-In code: `src/merge.ts`, `src/CompareVersions.vue`; tests in `test/merge.test.ts`.
-
-In code for the rest: `src/moves.ts` (ties, shared with the server), `src/release.ts` (what changes, which
-scenery a race is checked on), `src/ReleaseReview.vue`, and `parts` in `App.vue`. Tests:
-`test/scopes.test.ts` and `test/release.test.ts`.
+In code (builder): `src/merge.ts`, `src/CompareVersions.vue` (tests `test/merge.test.ts`); for the rest of
+this section and the one above, `src/moves.ts` (ties, shared with the server), `src/release.ts` (what changes,
+which scenery a race is checked on), `src/ReleaseReview.vue` and `parts` in `App.vue` (tests
+`test/scopes.test.ts`, `test/release.test.ts`).
 
 ## Editor journey and design
 
-Keep the existing compact builder toolbar, Geodata step panels and their respective tooltip
-patterns. Every new control, option, status and disabled action needs explanatory text in EN
-and ES, including what changes, what stays local and how to unblock it. Use accessible labels,
-keyboard focus and touch help. Keep IDs, storage paths and dependency resolution out of the
-normal workflow. Preserve undo and warn before losing unsaved edits.
+Keep the compact builder toolbar, Geodata step panels and their tooltip patterns. Every new
+control, option, status and disabled action needs explanatory text in EN and ES: what changes,
+what stays local and how to unblock it. Accessible labels, keyboard focus and touch help. Keep
+IDs, storage paths and dependency resolution out of the normal workflow. Preserve undo and warn
+before losing unsaved edits.
 
-1. Open the latest working copy. Show each part's own state (above). Save draft (Ctrl+S) even during layout work. Never register a draft in game
-   data, the public directory, the download index or the service worker. Compare revisions
-   before writes. On conflict compare the versions (above), never silently overwrite.
-2. Test Fly uses the current editor state, including unsaved changes. Keep the dev-only test
-   path and exclusion from records, ghosts and telemetry. Later add Show drafts to the dev
-   game and a preview selector for Race, Free flight and Released. Test from another checkout
-   using the builder's exact snapshot and dependencies, never its game server's latest draft.
-3. Place an object with one choice, Map scenery or This race. Remember the
-   last choice per project, show the active scope and allow bulk changes. A move between scopes
-   is one undoable edit. Layer toggles for base, map objects, race objects, gates and
-   line affect the viewport only. Geodata's Edit scenery opens the builder at that place.
-4. Review release opens a common page from either editor, filtered to the current item.
-   Show type, place, released and draft revisions, destination, changes, dependencies, licence
-   blockers, download delta and per-target totals. Allow map-only publication while a race
-   remains unfinished. Require confirmation of the exact changed set, including updates pulled
-   in by dependencies. Do not silently publish unrelated drafts. Show rollback and archive
-   separately. Archive hides discovery while retaining dependencies of existing releases.
+1. Open the latest working copy, each part with its own state (above). Save draft (Ctrl+S) even
+   during layout work. Never register a draft in game data, the public directory, the download
+   index or the service worker. Compare revisions before writes; on conflict compare the versions
+   (above), never overwrite silently.
+2. Test Fly uses the current editor state, unsaved changes included, on the dev-only test path,
+   kept out of records, ghosts and telemetry. Open: Show drafts (a preview mode) in the dev game.
+   Test from another checkout with the builder's exact snapshot and dependencies, never its game
+   server's latest draft.
+3. Place an object with one choice, Map scenery or This race. Remember the last choice per
+   project, show the active scope and allow bulk changes. A move between scopes is one undoable
+   edit. Layer toggles (base, map objects, race objects, gates, line) affect the viewport only.
+   Geodata's Edit scenery opens the builder at that place.
+4. Review release opens a common page from either editor, filtered to the current item: type,
+   place, released and draft revisions, destination, changes, dependencies, licence blockers,
+   download delta and per-target totals. Map-only publication is allowed while a race stays
+   unfinished. Require confirmation of the exact changed set, updates pulled in by dependencies
+   included; never publish unrelated drafts silently. Rollback and archive are shown apart;
+   archive hides discovery but keeps dependencies of existing releases.
 
 ## Ownership and data boundaries
 
-- Geodata builds the base (imagery, terrain, generated buildings, trees and water). Keep its
-  large outputs in F_LIGHT_DATA, never Git. Preserve place schema and index coordination,
+- Geodata builds the base (imagery, terrain, generated buildings, trees and water). Its large
+  outputs stay in F_LIGHT_DATA, never Git. Preserve place schema and index coordination,
   sources, credits, ODbL separation, shippable and bundleIn. Fictional bases use the same
-  identity convention, including town. Do not make terrain depend on any course.
+  identity convention, including town. Terrain never depends on a course.
 - Permanent scenery is an independently versioned overlay keyed by place. Town asphalt, kerbs,
-  pits and bridges stay visible during training, free flight and all races. Never bake edits
-  into regenerated tiles. Store stable object IDs, coordinate frame and vertical reference
-  (absolute or ground-relative). Reproject through the place anchor on rebuild. Flag terrain,
-  collision and missing anchor changes for revalidation. Imagery alone should not force a race
-  revision. Use a compatible coordinate/geometry revision for base dependencies.
+  pits and bridges stay visible in training, free flight and all races. Never bake edits into
+  regenerated tiles. Store stable object IDs, coordinate frame and vertical reference (absolute
+  or ground-relative). Reproject through the place anchor on rebuild. Flag terrain, collision and
+  missing anchor changes for revalidation. Imagery alone should not force a race revision. Use a
+  compatible coordinate/geometry revision for base dependencies.
 - A race references a place, required map scenery and optional private scenery. Gates, start
-  slots and rules stay course data. Race props load only for the active
-  course. Compose objects once for rendering, collision, checker and start placement. Never
-  mutate a cached base. On exit, switch or retry restore the right set. Replacing
-  one of the map's buildings removes its mesh and its collider (see The map's own buildings). Detail presets may simplify meshes independently
-  of delivery, preserving competitive collision.
-- Keep authored JSON in Git outside runtime imports until released. Saving locally does not
-  sync machines. Commit/pull draft files to share today. Later provide a shared revision store
-  for remote collaboration and large assets. Model editor currently writes live models: a
-  save changes the content of every release that places the model. Isolate model drafts before
-  sharing draft references. No automatic Git push from the editor.
+  slots and rules stay course data; race props load only for the active course. Compose objects
+  once for rendering, collision, checker and start placement. Never mutate a cached base. On
+  exit, switch or retry restore the right set. Replacing one of the map's buildings removes its
+  mesh and its collider (The map's own buildings). Detail presets may simplify meshes
+  independently of delivery, preserving competitive collision.
+- Authored JSON stays in Git outside runtime imports until released. Saving locally does not sync
+  machines: commit and pull draft files to share today. Later: a shared revision store for remote
+  collaboration and large assets. The model editor writes live models: a save changes the
+  content of every release that places the model. Isolate model drafts before sharing draft
+  references. No automatic Git push from the editor.
 
 ## Release contract and migration
 
-Use typed keys (place, map scenery, race, race scenery, asset), content revision, required
+Typed keys (place, map scenery, race, race scenery, asset), content revision, required
 dependency revisions, bytes, integrity digest, sources, credits, distribution eligibility and
-bundleIn. Keep schema version separate from content revision and competitive revision. Change
-the latter for gates, rules, start or collision changes affecting results. Preserve boards for
-cosmetic changes. Classify ambiguous changes in review. Seed existing tracks and Town scenery
-from the current checked-in files. Treat them as the baseline. Rebuild generated outputs in one
-format migration, without parallel legacy readers.
+bundleIn. Schema version is apart from content revision and competitive revision; change the
+latter for gates, rules, start or collision changes that affect results, and keep boards for
+cosmetic changes. Classify ambiguous changes in review. Existing tracks and Town scenery are
+seeded from the checked-in files as the baseline. Rebuild generated outputs in one format
+migration, with no parallel legacy readers.
 
-Resolve the complete graph before mutation. Reject missing/incompatible versions, cycles,
+Resolve the complete graph before mutation. Reject missing or incompatible versions, cycles,
 duplicate keys, unlicensed dependencies, invalid tracks, unsupported targets and over-budget
-bundles. Count shared assets once. Use Geodata's six targets and budgets. For each bundled race
-include every offline requirement and show inferred additions to the reviewer. Empty bundleIn
-means download only unless needed by another bundle. Never infer permission from a target.
-Pin the reviewed revisions, recheck on apply and publish all dependencies before atomically
-switching one catalogue pointer. Keep previous immutable manifests for rollback. A failed
-upload or stale review leaves the previous catalogue intact.
+bundles. Count shared assets once. Use Geodata's six targets and budgets. A bundled race includes
+every offline requirement, and the reviewer sees inferred additions. Empty bundleIn means
+download only unless another bundle needs it. Never infer permission from a target. Pin the
+reviewed revisions, recheck on apply and publish all dependencies before atomically switching
+one catalogue pointer. Keep previous immutable manifests for rollback. A failed upload or stale
+review leaves the previous catalogue intact.
 
-Development, staging and production have separate indexes. Geodata Online currently changes
-the dev index only. Production needs authenticated upload to R2 and CDN delivery. Download
-missing dependencies, verify before activation, cache by digest, allow offline pinning and
-evict only unreferenced unpinned data. Show required size before download. Web bundling means
-offline precache. Test cold install, interrupted download, cached update and offline restart.
+Development, staging and production have separate indexes; Geodata Online changes the dev index
+only. Production needs authenticated upload to R2 and CDN delivery. Download missing
+dependencies, verify before activation, cache by digest, allow offline pinning and evict only
+unreferenced unpinned data. Show required size before download. Web bundling means offline
+precache. Test cold install, interrupted download, cached update and offline restart.
 
 ## Work packages and acceptance tests
 
-Use separate changes for each item. Check current implementation notes below before starting.
+One change for each. Much of 1 to 6 is built (the sections below): check them before starting.
 
 1. Builder storage and review. Exercise a new course, an incomplete circuit, edits to an
    existing course, stale tabs, reopen, Test Fly and explicit promotion in temporary folders.
@@ -146,102 +146,95 @@ Use separate changes for each item. Check current implementation notes below bef
    Exercise shared assets, cycles, blocked licences, version conflicts and target budgets.
 3. Scenery runtime. Extend the map object data and test-run payload together. Test Town and
    a rebuilt real place across race A, race B, training and free flight. Benchmark and inspect.
-4. Editor work suitable for separate handoff after the data contract lands. Add layer controls,
-   scope selector, point editing, bulk moves, preview mode and the Geodata shortcut. Follow
-   docs/RACING.md and apps/tools/geodata/design. Verify both languages and narrow screens.
+4. Editor work: layer controls, scope selector, point editing, bulk moves, preview mode and the
+   Geodata shortcut. Follow docs/RACING.md and apps/tools/geodata/design. Verify both languages
+   and narrow screens.
 5. Shared review page and local catalogue writer. Replace track-only promotion with the shared
    transaction. Reuse Geodata Release styling, source checklist and target picker. Add stale
    dependency and failed-write tests. Include model drafts and translated course names.
 6. Game and packaging. Consume the same plan in places:bundle, web precache and native builds.
    Add dev draft discovery and record isolation tests. Split downloadable assets out of static
    imports. Verify install and cache behavior on each target before enabling it.
-7. Hosting and operations. Add staged indexes, authenticated publish, rollback, archive,
-   auditing and shared drafts. Test concurrent publication and rollback with cached clients.
+7. Hosting and operations. Staged indexes, authenticated publish, rollback, archive, auditing
+   and shared drafts. Test concurrent publication and rollback with cached clients.
+8. From the local review: the public store for maps (Maps for players), production packaging.
+   Keep the private preview payload out of the production catalogue, and replace the Test Fly URL
+   with a snapshot endpoint for large maps.
 
-## Implementation log, 2026-12-22
+## Track drafts, the planner and race objects
 
-Builder GET /builder-api/tracks lists working entries. PUT /builder-api/tracks/<id> requires
-X-Track-Revision (new for creation) and saves {base, from, track} in content/drafts/tracks.
-POST on that path promotes the saved, strictly parsed track after a revision check. The local
-button confirms the course and map. Layout errors still block Test Fly. The game reads only
-packages/core/src/data/tracks and race/tracks.ts. Commit those changes and the draft removal
-together to share the release. Git history is the only local rollback for committed releases.
-Keep different editor sessions on one builder server per checkout. Compare tokens are not
-a distributed lock. On a stale base use Compare… (Changed elsewhere, above).
-The server checks structure and revision tokens. The builder checks geometry before confirmation. The shared licence, full geometry,
-asset and distribution review is still required before introducing remote publication.
+- **Track drafts.** Builder GET /builder-api/tracks lists working entries. PUT
+  /builder-api/tracks/<id> needs X-Track-Revision (`new` to create) and saves {base, from, track}
+  in content/drafts/tracks. POST on that path promotes the saved, strictly parsed track after a
+  revision check. The local button confirms the course and map. Layout errors still block Test
+  Fly. The game reads only packages/core/src/data/tracks and race/tracks.ts: commit those changes
+  and the draft removal together to share the release. Git history is the only local rollback for
+  committed releases.
+- Keep different editor sessions on one builder server per checkout. Compare tokens are not a
+  distributed lock; on a stale base use Compare… (Changed elsewhere). The server checks structure
+  and revision tokens, the builder geometry before confirmation. The shared licence, full
+  geometry, asset and distribution review is still needed before remote publication.
+- Geodata Overview and map use the same working library as the builder
+  (apps/tools/trackLibrary.ts); a draft supersedes the released entry by ID in editor views only.
+  Reload the place after saving. Run Geodata and the builder from the same checkout to see the
+  same files. A new track needs a place listed in the development index.
+- **Planner.** Core contentPlan.ts resolves dependency order, pinned versions, missing downloads
+  and per-target totals. placeItems maps Geodata slugs to place keys; contentBundlePlan reports
+  inferred offline additions. resolveContent expects a trusted typed catalogue and verified
+  installed revisions; callers must block on problems. A pure planner (delivery: Build selection
+  and delivery). `node --test test/contentPlan.test.ts` in packages/core compares all six target
+  plans.
+- **Race-only props.** Choose a model and Place at centre: the camera target gives the ground
+  position, the view the heading. Focus by the ID, move to a new target, remove or undo. RaceTrack.scenery uses the MapObjects schema of the same map,
+  embedded in the course for now. Roads round-trip (Making and editing roads). raceMap composes
+  from the base on flight entry; the game, viewport and core checker use it. Town's scenery stays
+  permanent. Race objects are picked in the view like gates (selection type object): gizmos,
+  groups, duplicate, and a panel for place, tilt and scale; edits are core addObject,
+  updateObject, duplicateObject, moveItems and removeItems. A dragged object follows the mouse,
+  and only the objects that changed are drawn again (`createMapObjects`), never the whole map.
+  Save draft and Test Fly include them.
+- The builder Checks panel uses editor checks; local release review also runs the core checker.
+  Run it again on trusted data before remote publication.
+- **Preview and layers.** The builder's Preview selector (Race, Free flight, Released course) and
+  Layers are viewport state only. Released shows the released file under a draft (from the track
+  library); any edit returns to Race. Permanent objects can be edited in Race or on a standalone
+  map.
+- **Geodata Releases page** (#/releases, or #/releases/<content key> for one item, what it needs
+  and what needs it), linked from the builder and each place. GET /api/content builds it with
+  contentCatalogue.ts: working places and tracks against apps/web/public/places/index.json and the
+  game's hand-made maps. Filters: state, blocked, type, build and text; the build filter shows the
+  offline targets after dependency resolution. Town's base ships everywhere; its scenery and
+  courses can be selected independently.
 
-Geodata Overview and map now use the same working library (apps/tools/trackLibrary.ts)
-as the builder. The draft supersedes the released entry by ID in editor views only. Reload
-the place after saving. Run Geodata and the builder from the same checkout to see the same
-files. New track here still needs a place listed in the development index.
+## Map scenery and local review
 
-Core contentPlan.ts resolves dependency order, pinned versions, missing downloads and
-per-target totals. placeItems maps Geodata slugs to place keys. contentBundlePlan reports
-inferred offline additions. resolveContent expects a trusted typed catalogue and verified
-installed revisions. Callers must block on problems. This is a pure planner. Delivery integration is described below. Run
-node --test test/contentPlan.test.ts from packages/core to compare all six target plans.
-
-Race-only props are now editable in the builder. Choose a model and Place at centre. The
-camera target supplies the ground position and the view supplies heading. Focus via the ID,
-move to a new target, remove or undo. Save draft and Test Fly include these objects.
-RaceTrack.scenery uses the MapObjects schema for that same map, embedded in the course for
-now. Roads round-trip but have no point editor yet. raceMap composes from the base on flight
-entry. The game, viewport and core checker use this function. Existing Town scenery stays
-permanent.
-Race-only objects are picked in the view like gates (selection type object): gizmos, groups,
-duplicate, and a panel for place, tilt and scale. The edits are core addObject, updateObject,
-duplicateObject, moveItems and removeItems. A dragged object moves with the
-mouse: only the objects that changed are drawn again (`createMapObjects`), never the whole map.
-The builder Checks panel still uses editor checks. Local release review also runs the core checker.
-Repeat it on trusted data before remote publication. Large scenery will need a snapshot endpoint
-instead of the current Test Fly URL.
-
-The builder's Preview selector (Race, Free flight, Released course) and Layers are viewport
-state only. Released uses live from the track library, the released file under a draft. Any edit
-returns to Race. Permanent objects can be edited in Race or on a standalone map. Preview mode in the dev game
-(Show drafts) is still open.
-
-Geodata has a Releases page (#/releases, or #/releases/<content key> for one item, what it needs
-and what needs it), linked from the builder and each place. GET /api/content builds it with
-contentCatalogue.ts: working places and tracks against apps/web/public/places/index.json and the
-game's hand-made maps. Filters: state, blocked, type, build and text.
-The build filter shows the effective offline targets after dependency resolution.
-Town's base ships everywhere. Its scenery and courses can be selected independently.
-
-## Permanent scenery and local review, 2026-12-22
-
-- In Geodata open Scenery → Edit map scenery, or in the builder use ?map=town&panel=scenery.
-  This edits the map without creating a course. In a race the left Belongs to selector
-  controls placement and listing. The right selector changes the selected objects together.
-  A free flight preview hides race objects. Released preview restores the live map objects.
-  Test Fly includes the working map in the dev URL. Export: see Changed elsewhere.
+- In Geodata open Scenery → Edit map scenery, or in the builder ?map=town&panel=scenery: this
+  edits the map without a course. In a race the left Belongs to selector controls placement and
+  listing; the right one changes the selected objects together. A free flight preview hides race
+  objects; Released preview restores the live map objects. Test Fly includes the working map in
+  the dev URL. Export: Changed elsewhere.
 - The editor joins both sets of props in one history (src/scopes.ts). Only editor IDs are
-  prefixed. On a name collision the moved object or road gets a suffix. A map draft stores {base, from, layer, paired} in content/drafts/maps
-  by slug. The live files are packages/core/src/data/maps/<slug>/objects.json. Vite reads
-  only promoted files. Existing Town roads and objects stay in their original file.
-- The builder reads GET /builder-api/tracks/map/<slug>. PUT and POST now take ProjectChange
-  (trackFiles.ts) and the track revision header. They check the map token too. One server
-  serializes writes. What leaves one side and comes to the other under its id ties the map
-  draft to that race (`src/moves.ts`), compared with the released files at every save.
+  prefixed; on a name collision the moved object or road gets a suffix. A map draft stores {base,
+  from, layer, paired} in content/drafts/maps by slug. The live files are
+  packages/core/src/data/maps/<slug>/objects.json; Vite reads only promoted files. Existing Town
+  roads and objects stay in their original file.
+- The builder reads GET /builder-api/tracks/map/<slug>. PUT and POST take ProjectChange
+  (trackFiles.ts) and the track revision header, and check the map token too. One server
+  serializes writes. What leaves one side and comes to the other under its id ties the map draft
+  to that race (`src/moves.ts`), compared with the released files at every save.
 - Geodata's Release… opens the builder's review with that part ticked (`?review=race` or
-  `scenery`). The review runs core
-  race/check on the proposed course and all other shipped courses on a changed map. Review
-  displays warnings and blocks errors. The server rechecks the saved tokens and the set of
-  reviewed courses before writing. No GET or URL parameter publishes. Failed writes restore
-  the previous files, tested in temporary folders (test/scopes.test.ts). This is local file
-  rollback, not crash-safe production publication. The review lists each course's errors and
-  warnings: what is wrong, what to do, and Show, which leaves the review, opens that course and
-  looks at the place (src/ReviewProblems.vue; a new code in core race/check.ts needs its text
-  in both locales, or the type check fails). A failed review requires reload after
-  external edits. The server still needs independent trusted geometry and licence checks.
-- Tested the catalogue with the real env-0 builds through F_LIGHT_PLACES, injecting the
-  resulting rows into the env-2 page. Five older builds were flagged. No rebuild or release
-  was performed. Configure the same places directory and checkout for day-to-day work.
-- Next handoffs: the public store for maps (Maps for players, below), production packaging. Keep the
-  private preview payload out of the production catalogue and replace the URL for large maps.
+  `scenery`). The review runs core race/check on the proposed course and on all other shipped
+  courses of a changed map; it shows warnings and blocks errors. The server rechecks the saved
+  tokens and the set of reviewed courses before writing. No GET or URL parameter publishes.
+  Failed writes restore the previous files, tested in temporary folders (test/scopes.test.ts):
+  local file rollback, not crash-safe production publication. A failed review needs a reload
+  after external edits. The server still needs independent trusted geometry and licence checks.
+- The review lists each course's errors and warnings: what is wrong, what to do, and Show, which
+  leaves the review, opens that course and looks at the place (src/ReviewProblems.vue). A new code
+  in core race/check.ts needs its text in both locales, or the type check fails.
+- Use the same places directory (F_LIGHT_PLACES) and checkout for day-to-day work.
 
-### Maps for players (2026-12-24)
+## Maps for players
 
 Geodata's Release step, **Release to players**, into the store picked there: **Practice**, a folder of
 this computer (`data/practice-store`), or **Test**, on Cloudflare R2 at `maps-test.frank-orellana.com`.
@@ -303,7 +296,7 @@ Connecting a store, as done for Test in Cloudflare:
 5. `pnpm --filter geodata check-store` writes, reads, replaces and copies a small file, then downloads
    it from the address as the game would. It says which step fails.
 
-### Releasing a map from Geodata (2026-12-24)
+## Releasing a map from Geodata
 
 Putting a built place in the app, or taking it out (`geodata/src/place/sync.ts`), passes the same
 build plan as a release from the builder, before anything is written:
@@ -315,7 +308,7 @@ build plan as a release from the builder, before anything is written:
 - The index is written last. When a write fails, the old files and index are put back.
 - Not covered: a builder release and a Geodata release in the same instant (two programs, no lock).
 
-### Downloads and offline maps (2026-12-24)
+## Downloads and offline maps
 
 Settings, General, **Downloads** lists the online maps flown on this device, the downloaded races
 and the distant scenery. A map has **Keep offline** and **Remove**, a race Remove, the scenery
@@ -333,7 +326,7 @@ Clear. The map and race of a flight under way cannot be removed.
 - Not covered: distant scenery never flown over, and opening the website itself without a
   connection (no service worker, todo/platforms.md).
 
-### The map's own buildings (2026-12-23)
+## The map's own buildings
 
 Click a house, hangar or building of the map in the view: **Replace with a model…** or **Delete**
 (also the Delete key), always on the map or only in this race. **Removed buildings**, under Objects,
@@ -352,7 +345,7 @@ lists them, with Put back. One undo step each.
   draws only the buildings again.
 - Not yet: the streamed buildings beyond the map's own, and trees.
 
-### Making and editing roads (2026-12-23)
+## Making and editing roads
 
 **Roads**, in the builder's left panel, holds the map's roads and this race's. Make a road here
 lays a short straight one where the camera looks, on the layer Belongs to (under Objects) is
@@ -387,14 +380,14 @@ circuit (`bumps` in core `town.ts`).
 
 ## Build selection and delivery
 
-In Geodata → Releases choose Builds beside a released course or scenery layer. Check the
-builds that should carry it, then Save builds. The checkboxes show direct requests. The
-Offline in column shows the result after dependencies. If a map stays bundled after clearing
-its targets, check which races require it. A draft over a release changes no shipped bytes.
-Saving targets writes content/targets.json for the next build. It neither publishes drafts nor
-changes installed games. Existing choices include every target. New entries inherit the
-released place's bundleIn until explicitly changed. An empty list requests no local copy.
-A required dependency still travels with its parent. This applies to places too.
+In Geodata → Releases choose Builds beside a released course or scenery layer, check the builds
+that should carry it, then Save builds. The checkboxes show direct requests; the Offline in
+column shows the result after dependencies (a map still bundled after clearing its targets is
+required by a race). A draft over a release changes no shipped bytes. Saving writes
+content/targets.json for the next build; it neither publishes drafts nor changes installed games.
+Existing choices include every target; new entries take the released place's bundleIn until
+changed. An empty list requests no local copy, but a required dependency still travels with its
+parent, places too.
 
 - apps/tools/delivery.ts builds from the promoted track registry, map files and released
   places index. It rejects stale settings writes, invalid models, missing bases and blocked
@@ -427,12 +420,12 @@ A required dependency still travels with its parent. This applies to places too.
   size covers course and required scenery JSON. Geodata serves current promoted data at
   /places/content/<digest>.json. Dev preview proxies it through places-dev. Downloaded and
   cached payloads require digest verification, hence a secure browser context. Cache Storage
-  is best effort, namespaced flight-content-v1. Places have
-  their own cache (Downloads and offline maps, below). In ordinary flight optional scenery can be absent when offline.
-- No remote CDN has been deployed. Keep required content selected for offline builds.
-  Android and offline desktop currently have an empty remote base. To test optional files
-  locally use a preview build with a running, matching Geodata checkout. Geodata serves
-  only current digests. Production needs immutable storage for old digests, authenticated
+  is best effort, namespaced flight-content-v1; places have their own cache (Downloads and
+  offline maps). In ordinary flight optional scenery can be absent when offline.
+- No CDN for races and scenery yet (maps: Maps for players). Keep required content selected for
+  offline builds; Android and offline desktop have an empty remote base. To test optional files
+  locally use a preview build with a running, matching Geodata checkout, which serves only
+  current digests. Production needs immutable storage for old digests, authenticated
   publication, catalogue updates and rollback before distributing updates.
 - Regression coverage in apps/web/test/delivery.test.ts exercises a reduced temporary build,
   missing optional files, corruption, cache reuse after reload, shared dependencies and stale
