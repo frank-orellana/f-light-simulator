@@ -1,17 +1,13 @@
 // A laser scan's grid of roofs as buildings, each a solid of its own: for the airports measured by hand
 // (scanBuildings.ts) and for the cities read from a scan as their tiles are asked for (scanModels.ts).
-import earcut from 'earcut';
 import { mark, type ScanGrid } from './lidar.ts';
 import { PASSENGER_BRIDGE, type ScannedBuilding, type ScanPlan } from './scanned.ts';
 import { fillHoles, roofSolid } from './scannedRoofs.ts';
 import type { Solid } from './solid.ts';
+import { triangulate } from './triangulate.ts';
 import { groundUnder } from './unmarkedRoofs.ts';
 
 const middle = (v: number[]) => v.sort((a, b) => a - b)[v.length >> 1];
-export function triangulate(rings: [number, number][][]) {
-  const all = rings.flat(), holes = rings.slice(0, -1).map((_, i) => rings.slice(0, i + 1).reduce((n, r) => n + r.length, 0)), t = earcut(all.flat(), holes);
-  return Array.from({ length: t.length / 3 }, (_, i) => [all[t[3 * i]], all[t[3 * i + 1]], all[t[3 * i + 2]]] as [[number, number], [number, number], [number, number]]);
-}
 
 
 /** How far down a hill a building's walls go, m. */

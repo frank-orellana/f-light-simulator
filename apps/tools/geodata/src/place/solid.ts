@@ -4,6 +4,8 @@
 // models (bostonModels.ts).
 import { MeshoptSimplifier } from 'meshoptimizer';
 import { rectangle } from './footprints.ts';
+import { triangulate } from './triangulate.ts';
+import { roofSolid, type Detail } from './scannedRoofs.ts';
 import type { CityFace } from './simCore.ts';
 
 type Point = readonly [number, number, number];
@@ -20,6 +22,12 @@ const SMALL = 150;
 const SURFACE = { bridge: 2, building: 25 };
 /** How far from the building's own the shape for far away may be, m. */
 const FAR_ERROR = 2;
+/** How closely its roofs are followed there: level all, and only what is large. */
+const FAR: Detail = { fit: 1.5, least: 60, same: 3, level: Infinity, edge: 2 };
+/** Its roofs' heights are looked at this far apart, m, or in so many steps along its longest side. */
+const FAR_CELL = 1, FAR_CELLS = 400;
+/** A spire, or anything else that is lost there and rises over the rest by more than this, m, is worth more triangles. */
+const SPIRE = 8;
 /** Faces nearer to upright than this are walls. */
 const LEVEL = 0.05;
 const sub = (a: Point, b: Point): Point => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -155,7 +163,7 @@ function holds(t: Triangle, points: Point[], at: Point): boolean {
   return s.every((v) => v >= -1e-3) || s.every((v) => v <= 1e-3);
 }
 
-/** What stands for these triangles far away: a box if they are about that, else fewer of them. Adds the box's corners to the points. */
+/** What stands for these triangles far away: a box if they are about that, else its largest roofs with walls between, or fewer of them. Adds new corners to the points. */
 function simpler(points: Point[], corners: number[], raised: boolean, error: number, foot: number): number[][] {
   const threes = (c: ArrayLike<number>) => Array.from({ length: c.length / 3 }, (_, i) => [c[3 * i], c[3 * i + 1], c[3 * i + 2]]);
   let covers = 0, sum = 0, tall = 0;
@@ -174,7 +182,47 @@ function simpler(points: Point[], corners: number[], raised: boolean, error: num
     }
     return [[0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7], [4, 5, 6, 7]].flatMap(([a, b, c, d]) => [[a, b, c], [a, c, d]]).map((t) => t.map((i) => i + first));
   }
-  return fewer(points, corners, error);
+  const few = fewer(points, corners, error);
+  if (raised || !corners.length) return few;
+  const level = levelled(points, threes(corners), foot);
+  const top = (list: Point[]) => list.reduce((y, p) => Math.max(y, p[1]), -Infinity);
+  if (!level.triangles.length || level.triangles.length >= few.length || top(corners.map((i) => points[i])) - top(level.points) > SPIRE) return few;
+  // Its corners are shared, so that walls and roofs hold together.
+  const ids = new Map<string, number>(), id = level.points.map((p) => {
+    const key = p.map((v) => Math.round(v / WELD)).join();
+    let n = ids.get(key);
+    if (n === undefined) { ids.set(key, n = points.length); points.push(p); }
+    return n;
+  });
+  return level.triangles.map((t) => t.map((i) => id[i]));
+}
+/** Made again from its roofs' heights, as a scan's buildings are, with level roofs and only the large ones. */
+function levelled(points: Point[], triangles: number[][], foot: number): Solid {
+  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+  for (const t of triangles) for (const i of t) { const [x, , z] = points[i]; x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+  const cell = Math.max(FAR_CELL, Math.max(x1 - x0, z1 - z0) / FAR_CELLS), edge = 4;
+  x0 -= edge * cell;
+  z0 -= edge * cell;
+  const width = Math.ceil((x1 - x0) / cell) + edge, height = Math.ceil((z1 - z0) / cell) + edge;
+  const made = roofSolid({ width, height, cell, roof: heights(triangles.map((t) => t.map((i) => points[i])), x0, z0, width, height, cell), detail: FAR }, triangulate);
+  return { triangles: made.triangles, points: made.points.map(([x, y, z]): Point => [x + x0, y < 0 ? -foot : y, z + z0]) };
+}
+/** The highest of these triangles over each cell's middle; NaN: none. */
+function heights(triangles: Point[][], x0: number, z0: number, width: number, height: number, cell: number): Float32Array {
+  const top = new Float32Array(width * height).fill(NaN);
+  for (const [a, b, c] of triangles) {
+    const det = (b[2] - c[2]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[2] - c[2]);
+    if (Math.abs(det) < 1e-6) continue; // a wall
+    const from = (k: 0 | 2, o: number) => Math.floor((Math.min(a[k], b[k], c[k]) - o) / cell), to = (k: 0 | 2, o: number) => Math.floor((Math.max(a[k], b[k], c[k]) - o) / cell);
+    for (let j = from(2, z0); j <= to(2, z0); j++) for (let i = from(0, x0); i <= to(0, x0); i++) {
+      const x = x0 + (i + 0.5) * cell - c[0], z = z0 + (j + 0.5) * cell - c[2];
+      const u = ((b[2] - c[2]) * x + (c[0] - b[0]) * z) / det, v = ((c[2] - a[2]) * x + (a[0] - c[0]) * z) / det;
+      if (u < -1e-6 || v < -1e-6 || u + v > 1 + 1e-6) continue;
+      const y = u * a[1] + v * b[1] + (1 - u - v) * c[1], o = j * width + i;
+      if (!(top[o] >= y)) top[o] = y;
+    }
+  }
+  return top;
 }
 /** Fewer triangles for these, whose surface is nowhere further off than error, m. */
 function fewer(points: Point[], corners: number[], error: number): number[][] {

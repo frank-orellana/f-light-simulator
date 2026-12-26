@@ -41,8 +41,8 @@ How the ground's shape is made, loaded and drawn, and the plan for flying anywhe
 - **Loading.** The app fetches the file before flying (`loadTerrain`), and `withTerrain`
   stands every structure on the ground under it. The browser meshes each chunk again at
   1 cm, which rebuilds the same mesh. It takes about 0.35 s for Marshfield on a desktop.
-  The ground is 49 meshes (blocks of 4 × 4 chunks), with skirts where neighbouring chunks
-  of different detail meet.
+  The ground is 49 meshes (blocks of 4 × 4 chunks), with skirts only where neighbouring chunks
+  of different detail do not fit, seen from one side.
 
 ### Kept for later
 

@@ -5,8 +5,9 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { readScan } from './place/lidar.ts';
-import { buildingsOf, compact, packed, triangulate } from './place/scannedBlocks.ts';
+import { buildingsOf, compact, packed } from './place/scannedBlocks.ts';
 import { clearDecks, deckParts } from './place/scannedDecks.ts';
+import { triangulate } from './place/triangulate.ts';
 import { PASSENGER_BRIDGE, type ScannedBuilding, type ScanPlan } from './place/scanned.ts';
 
 const name = process.argv[2];

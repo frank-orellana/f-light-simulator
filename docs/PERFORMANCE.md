@@ -623,6 +623,19 @@ only where a new one came, and not those that finer ones cover. The same picture
 - Photos over the map's own ground are only painted, so their textures are let go after, but those in the windows that go with the camera.
   Kept all, they took 165 MB more; so, 50 MB more, less the canvases' own memory (24 to 36 MB, which the bench does not count).
 
+### San Francisco: skirts and far shapes (26 December 2026)
+
+- **The ground's skirts** stand only where two chunks do not fit, seen from one side: the map's ground has 24% fewer triangles at KSFO,
+  23% at Boston, 24% at Washington, 17% at Zurich, 29% at Marshfield. The same picture.
+- **A city building's far shape** is made again from its roofs' heights, level and only the large ones, where that takes fewer triangles than
+  thinning it out (`place/solid.ts`). A shape that loses over 8 m of a building's height is not taken: the first try cut a
+  pyramid's point off and left 4 m of a 195 m tower. All far shapes together: San Francisco 27% fewer triangles, Washington 37%, Boston 11%, Zurich 8%.
+- Medium on the PC, all that is drawn, the same code with old and new tiles: airport 252 k -> 220 k, terminals 248 k -> 224 k, downtown 162 k -> 145 k,
+  the Bay Bridge 168 k -> 125 k.
+- **The kPad gains nothing measurable from the far shapes**: the airport's work is 37 ms before and after, about 10 of it buildings, 9 the map's
+  ground. An eighth of the pixels still takes 24 ms. What it waits for there is not known yet; fewer triangles alone is not it.
+- Long low bridges count for the skyline now: 3% more of it in San Francisco, up to a quarter in Boston, whose ramps are finely modelled.
+
 ### Ground detail
 
 The close-up pattern on photo ground (`groundDetail.ts`) costs 0.6-3 ms a frame on the S21 Ultra and kPad at slant
