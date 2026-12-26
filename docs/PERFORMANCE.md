@@ -455,7 +455,7 @@ both eyes, and every change to a tree's look twice. High woods, script: S21 Ultr
 - A batch's meshes are not among what cameras look through (`c2bdef08`): they have to be told, by their box.
 - Looping over a Map's pairs for every tile made 20 KB of garbage a frame: an array of objects makes none.
 - Pixels differ only in ties between overlapping trees at the same depth, won by whichever is drawn later.
-- The trial and its scripts are on the local branch `scenery-webgl`, not for the game.
+- The trial's code was not kept.
 
 ### The Blender tree set
 
