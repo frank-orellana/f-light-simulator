@@ -13,6 +13,8 @@ const SLOW = process.env.CI ? 60_000 : 15_000;
 export type Note = (text: string) => void;
 const press = (page: Page, words: string | RegExp, within = 'button') =>
   page.locator(within).filter({ hasText: words, visible: true }).first().click({ timeout: SLOW });
+/** What was done with the controller has been read: a slow computer's frames are longer than any fixed wait. */
+const drawn = (page: Page) => page.evaluate(() => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); }));
 const stored = (page: Page) => page.evaluate(() => localStorage.getItem('f-light.profile') ?? '');
 
 /** Every switch, choice and slider on the open settings tab: its name and what it shows. */
@@ -87,7 +89,7 @@ const row = (page: Page, control: string) => page.locator('.cs .row').filter({ h
 /** What a control reads, once it is past 0.8 the way asked; as it is after 5 s if it never is (GitHub draws
  *  a few frames a second). */
 async function reads(page: Page, control: string, way: 1 | -1) {
-  const until = Date.now() + 5000;
+  const until = Date.now() + SLOW;
   for (;;) {
     const value = Number(await row(page, control).locator('.value').innerText());
     if (value * way > 0.8 || Date.now() > until) return value;
@@ -145,7 +147,7 @@ export async function powerInputs(page: Page, note: Note) {
   const power = row(page, 'Power'), said = power.locator('[role=status]');
   const put = (state: { __down?: number[]; __trigger?: number }) => page.evaluate((s) => { Object.assign(globalThis, s); }, state);
   const expect = async (words: string, does: string) => {
-    await said.filter({ hasText: words }).waitFor({ timeout: 5000 }).catch(async () => note(`power inputs: ${does}, and it says "${await said.innerText().catch(() => 'nothing')}"`));
+    await said.filter({ hasText: words }).waitFor({ timeout: SLOW }).catch(async () => note(`power inputs: ${does}, and it says "${await said.innerText().catch(() => 'nothing')}"`));
   };
   const reassign = async () => {
     await power.getByRole('button', { name: 'Edit' }).click();
@@ -153,10 +155,10 @@ export async function powerInputs(page: Page, note: Note) {
   };
   const near = async (value: number, does: string) => {
     let now = NaN;
-    for (let tries = 0; tries < 50 && !(Math.abs(now - value) < 0.03); tries++) { await page.waitForTimeout(100); now = Number(await power.locator('.value').innerText()); }
+    for (const until = Date.now() + SLOW; Date.now() < until && !(Math.abs(now - value) < 0.03);) { await page.waitForTimeout(100); now = Number(await power.locator('.value').innerText()); }
     if (!(Math.abs(now - value) < 0.03)) note(`power inputs: ${does}, and Power reads ${now}, not ${value}`);
   };
-  const press1 = async (button: number) => { await put({ __down: [button] }); await page.waitForTimeout(800); await put({ __down: [] }); };
+  const press1 = async (button: number) => { await put({ __down: [button] }); await page.waitForTimeout(800); await drawn(page); await put({ __down: [] }); await drawn(page); };
   // The buttons used below, off whatever the shipped controller has on them. The flight mode keeps its own.
   for (const name of ['Reset', 'Reset view', 'Fast forward', 'Flaps']) {
     const one = page.locator('.cs .row').filter({ has: page.getByText(name, { exact: true }) }).first();
@@ -182,8 +184,8 @@ export async function powerInputs(page: Page, note: Note) {
   await put({ __down: [] });
   await reassign();
   if (await power.locator('.middle').isVisible()) note('power inputs: buttons ask what the middle of a stick means');
-  for (const v of [0.3, 0.7, 1, 0.5, 0]) { await put({ __trigger: v }); await page.waitForTimeout(v === 1 ? 1200 : 300); }
-  await power.getByRole('button', { name: 'Use it' }).click({ timeout: 5000 }).catch(() => note('power inputs: a trigger pulled is not taken'));
+  for (const v of [0.3, 0.7, 1, 0.5, 0]) { await put({ __trigger: v }); await page.waitForTimeout(v === 1 ? 1200 : 300); await drawn(page); }
+  await power.getByRole('button', { name: 'Use it' }).click({ timeout: SLOW }).catch(() => note('power inputs: a trigger pulled is not taken'));
   await near(0, 'on a trigger, let go');
   await put({ __trigger: 0.4 });
   await near(0.4, 'the trigger part way');
@@ -192,7 +194,7 @@ export async function powerInputs(page: Page, note: Note) {
   const flaps = row(page, 'Flaps');
   await flaps.getByRole('button', { name: 'Assign' }).click();
   await press1(modeButton);
-  await flaps.getByText('already used for Flight mode').waitFor({ timeout: 5000 }).catch(() => note('power inputs: flaps on the flight mode\'s button say nothing'));
+  await flaps.getByText('already used for Flight mode').waitFor({ timeout: SLOW }).catch(() => note('power inputs: flaps on the flight mode\'s button say nothing'));
 }
 
 /** The d-pad looks around, as four buttons (a gamepad's) and as a hat (a flight stick's one axis with a
@@ -207,7 +209,7 @@ export async function dPad(page: Page, note: Note) {
   };
   const shows = async (control: string, words: string, does: string) => {
     const value = row(page, control).locator('.value');
-    await value.filter({ hasText: words }).waitFor({ timeout: 5000 }).catch(async () => note(`d-pad, ${does}: ${control} reads "${await value.innerText().catch(() => 'nothing')}", not "${words}"`));
+    await value.filter({ hasText: words }).waitFor({ timeout: SLOW }).catch(async () => note(`d-pad, ${does}: ${control} reads "${await value.innerText().catch(() => 'nothing')}", not "${words}"`));
   };
   const LOOKS = [['up', 'Look up and down', 'Up'], ['right', 'Look left and right', 'Right'], ['down', 'Look up and down', 'Down'], ['left', 'Look left and right', 'Left']] as const;
   const looks = async (as: string, put: (way: number | null) => Promise<void>) => {
@@ -224,13 +226,13 @@ export async function dPad(page: Page, note: Note) {
   const hat = (value: number) => { const axes = Array<number>(10).fill(0); axes[9] = value; return axes; };
   const turn = (way: number | null) => set({ __axes: hat(way === null ? 9 / 7 : -1 + way * 4 / 7) });
   await set({ __down: [], __axes: hat(9 / 7), __pad: { id: 'T.Flight Hotas One (Vendor: 044f Product: b68d)', mapping: '', buttons: 15 } });
-  await page.locator('.cs').waitFor({ state: 'detached', timeout: 5000 }).catch(() => note('d-pad: another controller, and the setup of the one unplugged stays open'));
+  await page.locator('.cs').waitFor({ state: 'detached', timeout: SLOW }).catch(() => note('d-pad: another controller, and the setup of the one unplugged stays open'));
   await open();
   await looks('as a hat', turn);
   const rescue = row(page, 'Rescue');
   await rescue.getByRole('button', { name: 'Assign' }).click();
   await turn(0);
-  await rescue.getByText('already used for Look up and down').waitFor({ timeout: 5000 }).catch(() => note('d-pad: a hat in use, given to the rescue, says nothing'));
+  await rescue.getByText('already used for Look up and down').waitFor({ timeout: SLOW }).catch(() => note('d-pad: a hat in use, given to the rescue, says nothing'));
   await turn(null);
 }
 
@@ -265,6 +267,30 @@ export async function controlsCard(page: Page, note: Note) {
   if (!await card.locator('.hotas-drawing').isVisible()) note('controls card: a T.Flight HOTAS One is not drawn');
 }
 
+/** Clicks `what` (saying `words`, if given) in the frame that `when` shows. The guided calibration moves on by
+ *  itself 3 s after it finds something: Playwright's own click, sent from outside, came too late on GitHub,
+ *  and waited for a button that was gone. */
+const clickOnce = (page: Page, when: string, what = when, words = '') => page.waitForFunction(([shown, target, text]) => {
+  const it = document.querySelector(shown) && [...document.querySelectorAll<HTMLElement>(target)].find((el) => !text || el.textContent?.trim() === text);
+  if (it) { it.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); it.click(); }
+  return !!it;
+}, [when, what, words] as const, { timeout: SLOW, polling: 'raf' });
+
+/** Next, until the calibration's title is no longer `was`: pressed here, or gone on by itself. */
+const goOn = (page: Page, was: string) => page.waitForFunction((title) => {
+  if (document.querySelector('.gc h1')?.textContent?.trim() !== title) return true;
+  document.querySelector<HTMLButtonElement>('.gc .ft .primary:not(:disabled)')?.click();
+  return false;
+}, was, { timeout: SLOW, polling: 'raf' });
+/** All the sticks to both ends and back, each long enough for the page to read it, however slowly it draws. */
+async function sweep(page: Page, rest: number[]) {
+  for (const axes of [[-1, -1, -1, -1], [1, 1, 1, 1], rest]) {
+    await page.evaluate((a) => { Object.assign(globalThis, { __axes: a }); }, axes);
+    await page.waitForTimeout(250);
+    await drawn(page);
+  }
+}
+
 /** The guided calibration, start to save, on a pad with the browsers' standard layout: each control
  *  found where it was moved, and read the right way after. */
 export async function guided(page: Page, note: Note) {
@@ -276,12 +302,13 @@ export async function guided(page: Page, note: Note) {
   const give = async (what: string, axes: number[], down: number[] = [], pick?: string) => {
     const was = await title.innerText();
     await set(axes, down);
-    const found = await gc.locator('.status .got').waitFor({ timeout: SLOW }).then(() => true, () => false);
+    // Found, or gone on already.
+    const found = await (pick ? clickOnce(page, '.gc .status .got', '.gc .status .alts button', pick)
+      : page.waitForFunction((title) => document.querySelector('.gc .status .got') || document.querySelector('.gc h1')?.textContent?.trim() !== title, was, { timeout: SLOW, polling: 'raf' }))
+      .then(() => true, () => false);
     if (!found) { note(`guided calibration: ${what} is not found`); return; }
-    if (pick) await gc.locator('.status .alts').getByRole('button', { name: pick, exact: true }).click();
     await set(REST);
-    if (await title.innerText() === was) await next.click({ timeout: 2000 }).catch(() => { /* it went on by itself */ });
-    await past(was);
+    await goOn(page, was);
   };
   await press(page, 'Settings');
   await page.locator('.settings[role=dialog] [role=tab]').filter({ hasText: 'Controls' }).first().click();
@@ -290,16 +317,15 @@ export async function guided(page: Page, note: Note) {
   if (!await gc.locator('.card').isVisible()) note('guided calibration: it does not start by asking for the controller');
   await next.click();
   if (!await gc.locator('.pad-drawing svg').isVisible()) note('guided calibration: the Xbox controller is not drawn');
-  for (const axes of [[-1, -1, -1, -1], [1, 1, 1, 1], REST]) { await set(axes); await page.waitForTimeout(250); }
-  const range = await title.innerText();
-  await next.click();
-  await past(range);
+  const range = await title.innerText(); // before: it may go on by itself
+  await sweep(page, REST);
+  await goOn(page, range);
   await title.filter({ hasText: 'Give it full power' }).waitFor({ timeout: SLOW }); // the rest, read by itself
   await give('power', [0, -1, 0, 0], [], 'Holds (full-size airplanes)');
   // The stick just used, moved again: not taken, and it says for what it is used.
   const used = gc.locator('.status .warn');
   await set([0, -1, 0, 0]);
-  await used.filter({ hasText: 'already used for Power' }).waitFor({ timeout: 5000 }).catch(() => note('guided calibration: the power stick moved for yaw says nothing'));
+  await used.filter({ hasText: 'already used for Power' }).waitFor({ timeout: SLOW }).catch(() => note('guided calibration: the power stick moved for yaw says nothing'));
   await set(REST);
   await give('yaw', [1, 0, 0, 0]);
   await give('pitch', [0, 0, 0, 1]);
@@ -307,14 +333,13 @@ export async function guided(page: Page, note: Note) {
   const roll = await title.innerText();
   await set([0, 0, 1, 0]);
   await past(roll);
+  // A page to read: it moves on by itself, until the ✕ or a click anywhere.
+  await clickOnce(page, '.gc .auto', '.gc .stay').catch(() => note('guided calibration: the actions do not count down'));
   await set([0, 0, 0.5, 0]);
   await page.waitForTimeout(200);
   await set(REST);
   await page.waitForTimeout(300);
   if (await used.isVisible()) note('guided calibration: a stick let go counts as moved for the next step');
-  // A page to read: it moves on by itself, until the ✕ or a click anywhere.
-  if (!await gc.locator('.auto').isVisible()) note('guided calibration: the actions do not count down');
-  await gc.locator('.stay').click();
   if (await gc.locator('.auto').isVisible()) note('guided calibration: the ✕ does not stop the countdown');
   const mode = gc.locator('.card .line').filter({ hasText: 'Flight mode' });
   if (!await mode.getByRole('button', { name: 'Remove' }).isVisible()) note('guided calibration: the flight mode the controller already had is not shown');
@@ -371,19 +396,18 @@ async function again(page: Page, note: Note) {
   await page.locator('.cs').getByRole('button', { name: 'Guided calibration' }).click();
   await gc.locator('h1').click(); // reading: it stays
   await next.click();
-  for (const axes of [[-1, -1, -1, -1], [1, 1, 1, 1], REST]) { await set(axes); await page.waitForTimeout(250); }
-  await next.click();
+  const range = await title.innerText(); // before: it may go on by itself
+  await sweep(page, REST);
+  await goOn(page, range);
   for (const axes of [[-0.05, -1, 0, 0], [1, 0.64, 0, 0], [-0.05, 0.64, 0, 1], [-0.05, 0.64, 1, 0]]) {
     await gc.locator('.status .links').waitFor({ timeout: SLOW });
     const was = await title.innerText();
     await set(axes);
-    await gc.locator('.status .got').waitFor({ timeout: SLOW });
+    await clickOnce(page, '.gc .status .got', '.gc h1');
     await set(REST);
-    await title.click();
     await page.waitForTimeout(200);
     if (await gc.locator('.auto').isVisible()) note('worn stick: a click does not stop the countdown');
-    await next.click();
-    while (await title.innerText() === was) await page.waitForTimeout(50);
+    await goOn(page, was);
   }
   for (const name of ['Flight mode', 'Flaps']) {
     if (!await gc.locator('.card .line').filter({ hasText: name }).getByRole('button', { name: 'Remove' }).isVisible()) note(`guided calibration again: ${name} is gone`);
@@ -472,7 +496,7 @@ async function openEach(page: Page) {
   await page.locator('.builder:not([inert])').waitFor();
   return values.length;
 }
-const editing = (page: Page) => page.locator('.dirty, .state.unsaved').first().waitFor({ timeout: 5000 }).then(() => true, () => false);
+const editing = (page: Page) => page.locator('.dirty, .state.unsaved').first().waitFor({ timeout: SLOW }).then(() => true, () => false);
 /** The track builder: every race and map's scenery opened, a gate added and undone. Nothing is saved (playthrough.ts refuses it). */
 export async function trackBuilder(page: Page, note: Note) {
   await page.locator('.left .steps li').first().waitFor();

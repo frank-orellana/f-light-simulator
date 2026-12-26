@@ -132,7 +132,7 @@ async function play(run: Run) {
   page.on('console', (m) => {
     if (run.name === 'screen failed flight' && m.text().includes(FAILS_AS)) return;
     // The world's tiles are left out (withoutWorld), and the graphics driver has its own remarks.
-    if (['error', 'warning'].includes(m.type()) && !/404|Failed to load resource|GPU stall|GL Driver|JavaScript Warning: "(WebGL|WEBGL)/.test(m.text())) note(run, `${m.type()}: ${m.text().slice(0, 260)}`);
+    if (['error', 'warning'].includes(m.type()) && !/404|Failed to load resource|GPU stall|GL Driver|JavaScript Warning: "(WebGL|WEBGL|.*bounce tracker)/.test(m.text())) note(run, `${m.type()}: ${m.text().slice(0, 260)}`);
   });
   await page.addInitScript(pretend);
   await page.addInitScript((text) => { if (!localStorage.getItem('f-light.profile')) localStorage.setItem('f-light.profile', text); },
@@ -170,7 +170,9 @@ async function play(run: Run) {
     await (run.kind === 'lesson' ? back.or(page.locator('button.fly').filter({ visible: true })) : back).first().waitFor({ timeout: 3000 })
       .catch(async () => note(run, `paused with no way back: ${await words(page)}`));
   } catch (err) {
-    note(run, `stuck: ${String(err).split('\n')[0]}: ${await words(page).catch(() => 'the page is gone')}`);
+    // Where: under an open screen the page's words are the menu's.
+    const at = /(?:screens|playthrough)\.ts:\d+/.exec((err as Error).stack ?? '')?.[0];
+    note(run, `stuck${at ? ` at ${at}` : ''}: ${String(err).split('\n')[0]}: ${await words(page).catch(() => 'the page is gone')}`);
   } finally {
     await page.close();
     console.log(`${[...problems.values()].some((names) => names.has(run.name)) ? 'FAIL' : 'ok  '} ${run.name}`);
