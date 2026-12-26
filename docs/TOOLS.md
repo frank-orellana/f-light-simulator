@@ -145,7 +145,7 @@ No cable, no adb: `apps/tools/app-updates` (port 4320; App updates in the dashbo
 - **In the dev app:** Settings, General, App updates: what is on the phone, what is newer, Update. It updates the test app too, or installs it. Android asks
   before each; the first time it also asks to allow the dev app to install apps. Settings and flights stay. The dev app closes when
   it updates itself: open it again. Google Play Protect may offer to scan the app: that sends it to Google; More details, Install
-  without scanning does not.
+  without scanning does not, but asks for the phone's PIN or pattern.
 - **The first time, or from a browser:** `http://<this computer>:4320`.
 - **Build the newest `main`:** a button on that page (Build it… in the app opens it), for devices paired with the dashboard only. It builds in a checkout of
   its own, `.cache/android/main`, so nobody's edits are in it; the test app's Boston is copied from the copy of the repo here
