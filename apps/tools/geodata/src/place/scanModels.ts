@@ -36,7 +36,7 @@ const FINE = 0.4;
 /** The smallest building without an outline, m²: smaller ones are lumps, and the open map has them. */
 const LEAST = 400;
 /** Raised when what is found changes: what is in the build cache is then found again. */
-const VERSION = 2;
+const VERSION = 3;
 
 export const scanned = (city: ScannedCity): CityReader => async function* (tile) {
   for (const s of await found(city, tile)) {

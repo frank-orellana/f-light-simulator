@@ -23,6 +23,8 @@ export const RULES = {
   ground: 0.35,
   /** How rough the smoothest 2.5 m square with the cell in it may be, m. */
   rough: 0.3,
+  /** What is higher than this over the ground is no tree, however rough it is and whatever light it lets through: a tower's machines, a spire, a crown of glass, m. */
+  tree: 50,
   /** Narrower than twice this is nothing, m: masts, fences, wires. */
   narrow: 1.25,
   /** A building's middle is wider than twice this, m, and is this share of it. A plane is mostly body, wings and tail round a small middle. */
@@ -123,6 +125,7 @@ export function findRoofs(scan: LooseScan, rules = RULES): Float32Array {
   const sure = new Uint8Array(N);
   for (let j = R; j < H - R; j++) for (let i = R; i < W - R; i++) {
     const o = j * W + i;
+    if (top[o] - ground(o) > rules.tree) { sure[o] = 1; continue; }
     if (!high[o] || passed[o] > rules.through * all[o] || floor[o] > rules.ground * (floor[o] + all[o])) continue;
     search: for (let b = -R; b <= R; b++) for (let a = -R; a <= R; a++) if (rough[o + b * W + a] < rules.rough) { sure[o] = 1; break search; }
   }
@@ -132,7 +135,7 @@ export function findRoofs(scan: LooseScan, rules = RULES): Float32Array {
   const opened = (r: number) => { const core = within(closed, 0, W, H, r).map((v) => 1 - v); return within(core, 1, W, H, r).map((v, o) => v & closed[o]); };
   const roof = opened(rules.narrow / cell), round = within(roof, 1, W, H, rules.reach / cell);
   // An edge's cell comes back if little light passes it; one all in the leaves does not.
-  for (let o = 0; o < N; o++) roof[o] = roof[o] || (round[o] && high[o] && passed[o] <= 0.5 * all[o] && through[o] <= 0.5 * above[o]) ? 1 : 0;
+  for (let o = 0; o < N; o++) roof[o] = roof[o] || (round[o] && high[o] && (sure[o] || (passed[o] <= 0.5 * all[o] && through[o] <= 0.5 * above[o]))) ? 1 : 0;
 
   // Each wide middle, and what is nearest to it along the roofs.
   const middle = opened(rules.wide / cell), of = new Int32Array(N), wide = [0], size = [0], order: number[] = [];
