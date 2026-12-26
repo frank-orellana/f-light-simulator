@@ -18,7 +18,7 @@
     "wood": { "colour": "#a9763f", "rough": 0.8 }
   },
   "parts": [
-    { "id": "front", "shape": "group", "at": [0, 0.34, 0.6], "roll": 1.5708, "detail": "high", "parts": [
+    { "id": "front", "shape": "group", "at": [0, 0.34, 0.6], "roll": 1.5708, "solid": "round", "detail": "high", "parts": [
       { "id": "tyre", "shape": "lathe", "at": [0, 0, 0], "profile": [[0.34, 0], [0.3353, 0.0113], [0.324, 0.016], [0.3127, 0.0113], [0.308, 0], [0.3127, -0.0113], [0.324, -0.016], [0.3353, -0.0113]], "sides": 48, "material": "rubber" },
       { "id": "rim", "shape": "lathe", "at": [0, 0, 0], "profile": [[0.295, -0.011], [0.31, -0.012], [0.31, 0.012], [0.295, 0.011]], "sides": 48, "material": "chrome", "detail": "high" },
       { "id": "hub", "shape": "cylinder", "at": [0, 0, 0], "radius": 0.018, "height": 0.09, "sides": 16, "material": "alu" },
@@ -44,7 +44,7 @@
       { "id": "spoke20", "shape": "tube", "radius": 0.0016, "path": [[0.0133, -0.034, 0.0088], [0.2853, 0, -0.0927]], "material": "chrome", "detail": "high" },
       { "id": "plainDisc", "shape": "lathe", "at": [0, 0, 0], "profile": [[0.25, -0.002], [0.31, -0.004], [0.31, 0.004], [0.25, 0.002]], "sides": 16, "material": "chrome", "detail": "low" }
     ] },
-    { "id": "back", "shape": "group", "at": [0, 0.34, -0.46], "roll": 1.5708, "detail": "high", "parts": [
+    { "id": "back", "shape": "group", "at": [0, 0.34, -0.46], "roll": 1.5708, "solid": "round", "detail": "high", "parts": [
       { "id": "tyre", "shape": "lathe", "at": [0, 0, 0], "profile": [[0.34, 0], [0.3353, 0.0113], [0.324, 0.016], [0.3127, 0.0113], [0.308, 0], [0.3127, -0.0113], [0.324, -0.016], [0.3353, -0.0113]], "sides": 48, "material": "rubber" },
       { "id": "rim", "shape": "lathe", "at": [0, 0, 0], "profile": [[0.295, -0.011], [0.31, -0.012], [0.31, 0.012], [0.295, 0.011]], "sides": 48, "material": "chrome", "detail": "high" },
       { "id": "hub", "shape": "cylinder", "at": [0, 0, 0], "radius": 0.018, "height": 0.09, "sides": 16, "material": "alu" },
@@ -78,9 +78,9 @@
     { "id": "seatStay", "shape": "tube", "radius": 0.008, "path": [[0.02, 0.73, -0.2], [0.055, 0.34, -0.46]], "material": "gloss", "mirror": "x", "detail": "high" },
     { "id": "fork", "shape": "tube", "radius": 0.011, "path": [[0.02, 0.63, 0.41], [0.05, 0.5, 0.46], [0.052, 0.34, 0.6]], "material": "chrome", "mirror": "x", "detail": "high" },
     { "id": "seatPost", "shape": "tube", "radius": 0.012, "path": [[0, 0.76, -0.2], [0, 0.92, -0.245]], "material": "chrome", "detail": "high" },
-    { "id": "saddle", "shape": "loft", "at": [0, 0, -0.13], "sections": [{ "z": 0.02, "y": 0.9425, "width": 0.04, "height": 0.045, "round": 0.9 }, { "z": -0.08, "y": 0.9425, "width": 0.06, "height": 0.055, "round": 0.9 }, { "z": -0.2, "y": 0.9375, "width": 0.15, "height": 0.075, "round": 0.9 }, { "z": -0.27, "y": 0.94, "width": 0.14, "height": 0.07, "round": 0.9 }], "material": "leather", "detail": "high" },
+    { "id": "saddle", "shape": "loft", "at": [0, 0, -0.13], "sections": [{ "z": 0.02, "y": 0.9425, "width": 0.04, "height": 0.045, "round": 0.9 }, { "z": -0.08, "y": 0.9425, "width": 0.06, "height": 0.055, "round": 0.9 }, { "z": -0.2, "y": 0.9375, "width": 0.15, "height": 0.075, "round": 0.9 }, { "z": -0.27, "y": 0.94, "width": 0.14, "height": 0.07, "round": 0.9 }], "material": "leather", "solid": true, "detail": "high" },
     { "id": "stem", "shape": "tube", "radius": 0.013, "path": [[0, 0.82, 0.347], [0, 0.9, 0.32], [0, 0.915, 0.39]], "material": "chrome", "detail": "high" },
-    { "id": "bars", "shape": "tube", "radius": 0.011, "path": [[0, 0.915, 0.39], [0.12, 0.93, 0.4], [0.24, 0.95, 0.33], [0.28, 0.95, 0.2]], "material": "chrome", "mirror": "x", "detail": "high" },
+    { "id": "bars", "shape": "tube", "radius": 0.011, "path": [[0, 0.915, 0.39], [0.12, 0.93, 0.4], [0.24, 0.95, 0.33], [0.28, 0.95, 0.2]], "material": "chrome", "mirror": "x", "solid": true, "detail": "high" },
     { "id": "grip", "shape": "tube", "radius": 0.016, "path": [[0.255, 0.95, 0.29], [0.281, 0.95, 0.17]], "material": "leather", "mirror": "x", "detail": "high" },
     { "id": "brake", "shape": "tube", "radius": 0.005, "path": [[0.21, 0.94, 0.36], [0.25, 0.92, 0.26]], "material": "chrome", "mirror": "x", "detail": "high" },
     { "id": "cable", "shape": "tube", "radius": 0.003, "path": [[0.2, 0.95, 0.36], [0.1, 1, 0.44], [0.02, 0.9, 0.45], [0.01, 0.74, 0.38]], "material": "black", "mirror": "x", "detail": "high" },
@@ -99,7 +99,7 @@
     { "id": "lampGlass", "shape": "cylinder", "at": [0, 0.86, 0.472], "pitch": 1.5708, "radius": 0.031, "height": 0.006, "sides": 20, "material": "glow", "detail": "high" },
     { "id": "reflector", "shape": "box", "at": [0, 0.62, -0.79], "size": [0.04, 0.04, 0.015], "bevel": 0.006, "material": "tail", "detail": "high" },
     { "id": "stand", "shape": "tube", "radius": 0.007, "path": [[-0.03, 0.27, -0.08], [-0.2, 0.008, -0.14]], "material": "steel", "detail": "high" },
-    { "id": "basket", "shape": "group", "at": [0, 0.7, 0.52], "detail": "high", "parts": [
+    { "id": "basket", "shape": "group", "at": [0, 0.7, 0.52], "solid": true, "detail": "high", "parts": [
       { "id": "hoop0", "shape": "tube", "radius": 0.006, "path": [[-0.15, 0, -0.1], [0.15, 0, -0.1], [0.15, 0, 0.12], [-0.15, 0, 0.12], [-0.15, 0, -0.1]], "material": "wood" },
       { "id": "hoop1", "shape": "tube", "radius": 0.006, "path": [[-0.1605, 0.07, -0.1], [0.1605, 0.07, -0.1], [0.1605, 0.07, 0.1305], [-0.1605, 0.07, 0.1305], [-0.1605, 0.07, -0.1]], "material": "wood", "detail": "high" },
       { "id": "hoop2", "shape": "tube", "radius": 0.006, "path": [[-0.171, 0.14, -0.1], [0.171, 0.14, -0.1], [0.171, 0.14, 0.141], [-0.171, 0.14, 0.141], [-0.171, 0.14, -0.1]], "material": "wood", "detail": "high" },
@@ -111,8 +111,6 @@
       { "id": "rib4", "shape": "tube", "radius": 0.005, "path": [[0.144, 0.21, 0.15], [0.12, 0, 0.12], [0.12, 0, -0.1], [0.144, 0.21, -0.1]], "material": "wood", "detail": "high" },
       { "id": "plain", "shape": "box", "at": [0, 0.105, 0.02], "size": [0.32, 0.2, 0.23], "material": "wood", "detail": "low" }
     ] },
-    { "id": "hit", "shape": "box", "at": [0, 0.5, 0.07], "size": [0.12, 1, 1.7], "material": "gloss", "solid": true, "seen": "never", "detail": "high" },
-    { "id": "hitBars", "shape": "box", "at": [0, 0.94, 0.28], "size": [0.58, 0.1, 0.25], "material": "gloss", "solid": true, "seen": "never", "detail": "high" },
     { "id": "wheelLow", "shape": "lathe", "at": [0, 0.34, 0.6], "roll": 1.5708, "profile": [[0.29, -0.012], [0.34, -0.012], [0.34, 0.012], [0.29, 0.012]], "sides": 24, "material": "rubber", "detail": "low" },
     { "id": "wheelBackLow", "shape": "lathe", "at": [0, 0.34, -0.46], "roll": 1.5708, "profile": [[0.29, -0.012], [0.34, -0.012], [0.34, 0.012], [0.29, 0.012]], "sides": 24, "material": "rubber", "detail": "low" },
     { "id": "topTubeLow", "shape": "box", "at": [0, 0.765, 0.08], "pitch": 0.05, "size": [0.03, 0.03, 0.56], "material": "gloss", "detail": "low" },
@@ -125,6 +123,7 @@
     { "id": "saddleLow", "shape": "box", "at": [0, 0.94, -0.25], "size": [0.13, 0.06, 0.26], "material": "leather", "detail": "low" },
     { "id": "barsLow", "shape": "box", "at": [0, 0.94, 0.33], "size": [0.56, 0.022, 0.12], "material": "chrome", "detail": "low" },
     { "id": "chainringLow", "shape": "box", "at": [0.05, 0.29, -0.04], "size": [0.01, 0.15, 0.15], "material": "chrome", "detail": "low" },
-    { "id": "basketLow", "shape": "box", "at": [0, 0.8, 0.55], "size": [0.34, 0.21, 0.26], "material": "wood", "detail": "low" }
+    { "id": "basketLow", "shape": "box", "at": [0, 0.8, 0.55], "size": [0.34, 0.21, 0.26], "material": "wood", "detail": "low" },
+    { "id": "frameSolid", "shape": "plate", "at": [0, 0, 0], "heading": -1.5707963267948966, "outline": [[-0.46, 0.34], [-0.04, 0.26], [0.36, 0.7], [0.33, 0.92], [-0.24, 0.92], [-0.2, 0.72]], "thickness": 0.05, "material": "gloss", "solid": true, "seen": "never", "detail": "high" }
   ]
 }

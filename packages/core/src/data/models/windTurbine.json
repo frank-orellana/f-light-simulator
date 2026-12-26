@@ -15,16 +15,16 @@
     { "id": "tower", "shape": "cylinder", "at": [0, 20.2, 0], "radius": 1.1, "topRadius": 0.65, "height": 40, "material": "white", "solid": true },
     { "id": "nacelle", "shape": "loft", "sections": [{ "z": 2.2, "y": 40.5, "width": 1.5, "height": 1.8, "round": 0.6 }, { "z": 1, "y": 40.6, "width": 2, "height": 2.4, "round": 0.5 }, { "z": -3.2, "y": 40.65, "width": 1.8, "height": 2.1, "round": 0.5 }], "material": "white", "solid": true, "detail": "high" },
     { "id": "nacellePlain", "shape": "loft", "sections": [{ "z": 2.2, "y": 40.5, "width": 1.5, "height": 1.8, "round": 0 }, { "z": 1, "y": 40.6, "width": 2, "height": 2.4, "round": 0 }, { "z": -3.2, "y": 40.65, "width": 1.8, "height": 2.1, "round": 0 }], "material": "white", "detail": "low" },
-    { "id": "hub", "shape": "cylinder", "at": [0, 40.5, 2.9], "pitch": 1.5708, "radius": 0.95, "topRadius": 0.3, "height": 1.5, "material": "white" },
-    { "id": "blade1", "shape": "group", "at": [0, 40.5, 2.9], "roll": 0.25, "solid": true, "parts": [
-      { "id": "blade", "shape": "loft", "pitch": 1.5708, "sections": [{ "z": 0, "y": 0, "width": 0.5, "height": 0.7, "round": 0.9 }, { "z": 3.42, "y": -0.15, "width": 0.32, "height": 1.2, "round": 0.8 }, { "z": 11.4, "y": -0.075, "width": 0.18, "height": 0.75, "round": 0.8 }, { "z": 19, "y": 0, "width": 0.06, "height": 0.2, "round": 0.8 }], "material": "white", "detail": "high" },
+    { "id": "hub", "shape": "cylinder", "at": [0, 40.5, 2.9], "pitch": 1.5708, "radius": 0.95, "topRadius": 0.3, "height": 1.5, "material": "white", "solid": true },
+    { "id": "blade1", "shape": "group", "at": [0, 40.5, 2.9], "roll": 0.25, "parts": [
+      { "id": "blade", "shape": "loft", "pitch": 1.5708, "sections": [{ "z": 0, "y": 0, "width": 0.5, "height": 0.7, "round": 0.9 }, { "z": 3.42, "y": -0.15, "width": 0.32, "height": 1.2, "round": 0.8 }, { "z": 11.4, "y": -0.075, "width": 0.18, "height": 0.75, "round": 0.8 }, { "z": 19, "y": 0, "width": 0.06, "height": 0.2, "round": 0.8 }], "material": "white", "solid": true, "detail": "high" },
       { "id": "bladePlain", "shape": "loft", "pitch": 1.5708, "sections": [{ "z": 0, "y": 0, "width": 0.5, "height": 0.7, "round": 0 }, { "z": 3.42, "y": -0.15, "width": 0.32, "height": 1.2, "round": 0 }, { "z": 11.4, "y": -0.075, "width": 0.18, "height": 0.75, "round": 0 }, { "z": 19, "y": 0, "width": 0.06, "height": 0.2, "round": 0 }], "material": "white", "detail": "low" }
     ] },
-    { "id": "blade2", "shape": "group", "at": [0, 40.5, 2.9], "roll": 2.3444, "solid": true, "parts": [
-      { "id": "blade", "shape": "loft", "pitch": 1.5708, "sections": [{ "z": 0, "y": 0, "width": 0.5, "height": 0.7, "round": 0.9 }, { "z": 3.42, "y": -0.15, "width": 0.32, "height": 1.2, "round": 0.8 }, { "z": 11.4, "y": -0.075, "width": 0.18, "height": 0.75, "round": 0.8 }, { "z": 19, "y": 0, "width": 0.06, "height": 0.2, "round": 0.8 }], "material": "white" }
+    { "id": "blade2", "shape": "group", "at": [0, 40.5, 2.9], "roll": 2.3444, "parts": [
+      { "id": "blade", "shape": "loft", "pitch": 1.5708, "sections": [{ "z": 0, "y": 0, "width": 0.5, "height": 0.7, "round": 0.9 }, { "z": 3.42, "y": -0.15, "width": 0.32, "height": 1.2, "round": 0.8 }, { "z": 11.4, "y": -0.075, "width": 0.18, "height": 0.75, "round": 0.8 }, { "z": 19, "y": 0, "width": 0.06, "height": 0.2, "round": 0.8 }], "material": "white", "solid": true }
     ] },
-    { "id": "blade3", "shape": "group", "at": [0, 40.5, 2.9], "roll": 4.4388, "solid": true, "parts": [
-      { "id": "blade", "shape": "loft", "pitch": 1.5708, "sections": [{ "z": 0, "y": 0, "width": 0.5, "height": 0.7, "round": 0.9 }, { "z": 3.42, "y": -0.15, "width": 0.32, "height": 1.2, "round": 0.8 }, { "z": 11.4, "y": -0.075, "width": 0.18, "height": 0.75, "round": 0.8 }, { "z": 19, "y": 0, "width": 0.06, "height": 0.2, "round": 0.8 }], "material": "white" }
+    { "id": "blade3", "shape": "group", "at": [0, 40.5, 2.9], "roll": 4.4388, "parts": [
+      { "id": "blade", "shape": "loft", "pitch": 1.5708, "sections": [{ "z": 0, "y": 0, "width": 0.5, "height": 0.7, "round": 0.9 }, { "z": 3.42, "y": -0.15, "width": 0.32, "height": 1.2, "round": 0.8 }, { "z": 11.4, "y": -0.075, "width": 0.18, "height": 0.75, "round": 0.8 }, { "z": 19, "y": 0, "width": 0.06, "height": 0.2, "round": 0.8 }], "material": "white", "solid": true }
     ] },
     { "id": "door", "shape": "box", "at": [0, 1.6, 1.06], "size": [0.9, 2, 0.1], "material": "dark" },
     { "id": "beacon", "shape": "box", "at": [0, 42, -1.8], "size": [0.25, 0.3, 0.25], "material": "tail" }

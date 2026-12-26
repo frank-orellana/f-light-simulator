@@ -46,7 +46,7 @@
         { "id": "stretch1", "shape": "box", "at": [0.537, 5.2, 0], "heading": 0, "pitch": 0, "size": [0.045, 0.045, 1.074], "material": "steel" }
       ] }
     ] },
-    { "id": "wheel", "shape": "group", "at": [0, 8.3, 0.55], "solid": true, "parts": [
+    { "id": "wheel", "shape": "group", "at": [0, 8.3, 0.55], "solid": "round", "parts": [
       { "id": "blade1", "shape": "box", "at": [0, 1.05, 0], "roll": 0, "size": [0.38, 1.1, 0.03], "material": "signRed" },
       { "id": "blade2", "shape": "box", "at": [0.525, 0.9093, 0], "roll": 0.5236, "size": [0.38, 1.1, 0.03], "material": "silver" },
       { "id": "blade3", "shape": "box", "at": [0.9093, 0.525, 0], "roll": 1.0472, "size": [0.38, 1.1, 0.03], "material": "signRed" },
