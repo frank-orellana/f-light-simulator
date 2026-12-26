@@ -3,7 +3,6 @@ import test from 'node:test';
 import type { FieldMap } from '../src/map.ts';
 import type { Vec3 } from '../src/math.ts';
 import { airlinerModel, airlinerSolids, isTaken, paintedMaterial, paintOf } from '../src/model/airliners.ts';
-import { solidBoxes } from '../src/model/solids.ts';
 import { TOWN_AIRFIELD } from '../src/town.ts';
 import { fieldWorld, touch } from '../src/world.ts';
 import { WorldGround } from '../src/worldTiles.ts';
@@ -19,12 +18,12 @@ test('a parked airliner is solid while its tile is there, with room under its wi
   assert.equal(hit([118, 3.3, 200]), true, 'the nose');
   assert.equal(hit([122, 3.3, 200]), false, 'past the nose');
   assert.equal(hit([84, 9, 200]), true, 'the fin');
-  const wing = solidBoxes(airlinerModel('narrow')).filter((b) => b.at[0] > 10);
-  assert.ok(wing.length >= 1);
-  for (const { at } of wing) {
-    assert.equal(hit([100 + at[2], at[1], 200 - at[0]]), true, 'the right wing');
-    assert.equal(hit([100 + at[2], 0.5, 200 - at[0]]), false, 'under it');
-    assert.equal(hit([100 + at[2] + 8, at[1], 200 - at[0]]), false, 'before it');
+  // Along the wing, which goes back towards its tip: how far out, how far forward, how high.
+  for (const [out, along, y] of [[6, -1, 2.9], [10, -3, 3.3], [17, -6, 3.95]]) {
+    assert.equal(hit([100 + along, y, 200 + out]), true, `the right wing, ${out} m out`);
+    assert.equal(hit([100 + along, 0.5, 200 + out]), false, 'under it');
+    assert.equal(hit([100 + along + 6, y, 200 + out]), false, 'before it');
+    assert.equal(hit([100 + along - 6, y, 200 + out]), false, 'behind it');
   }
   ground.setSolids('t', []);
   assert.equal(hit([100, 3.5, 200]), false, 'gone with its tile');
