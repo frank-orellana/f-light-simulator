@@ -879,6 +879,18 @@ Tried and left out:
 - Half precision for the walls' colours and light: nothing. A first try gave 7 %, from the shadow look-ups' places, which need the whole.
 - The same for trees and ground: 2 % at most.
 
+**What the ground costs, and what is drawn before it** (26 December). A frame draws what is solid first, buildings included, then the
+trees, then the ground. S21 Ultra, High, in one page in turns, share of the GPU's cycles:
+
+| | Boston downtown | Boston flight | Marshfield flight | Marshfield woods |
+| --- | --- | --- | --- | --- |
+| More, were the ground drawn first | 2 % | 5 % | 9 % | 20 % |
+| The map's own ground, against one plain colour | 8 % | 18 % | 22 % | nothing |
+
+No one part of the ground's shader stands out: over Marshfield, sharp photos at a slant (anisotropy) 10 %, the scenery's shadow 8 %, the
+detail pattern 3 %, the aircraft's shadow 3 %, the water 2 %, of the whole frame. Over Boston, water 5 %, the scenery's shadow 4 %, the
+others nothing that can be told from the scatter (some 3 %). In the woods 86 % is the trees' pixels.
+
 Where the rest goes in downtown Boston: walls a third, the scenery's shadow 12-14 %, the ground 16 %, passes 13 %.
 
 ### Water (25 December 2026)

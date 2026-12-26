@@ -27,6 +27,12 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
 - [ ] Camera views:
       - [ ] Fine-tune camera views per aircraft.
       - [ ] Check portrait and landscape.
+- [ ] Fewer pixels while a phone is hot and slowing down: Frank decides, once the gains that keep the picture are found
+      (2026-12-26). About 85 % of the screen's pixels each way is 28 % fewer; buttons and text stay sharp, the picture gets
+      slightly softer, and it goes back once the phone has cooled. Then measure 12 flights in a row on the S21 Ultra:
+      it slowed after the 9th, to 46 fps (PERFORMANCE.md, "What the GPU worked out and nobody saw").
+- [ ] Trees drawn by the outline of what their pictures show, not whole quads (branch `tree-outlines` in copy 0, 2026-12-26): measure
+      it on the S21 Ultra, then keep or drop it. The same picture; some 5 % less in the woods on the Blackview on Low, scattered; level on the kPad.
 - [ ] Graphics presets: add each as it arrives:
       - [ ] Shadows.
       - [ ] View distance. In a race it is the race area's haze, and the presets may give more
