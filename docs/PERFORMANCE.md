@@ -746,10 +746,16 @@ From Fly, it waits for what is left of the scenery, in the menu; a player who lo
 
 - **Never clone a mesh by the hundred**: `Mesh.clone` walks every property for each of thousands of tiles (9 s of a 12 s
   task). Make a new one on a copy of the geometry (`tiles.ts`).
-- Trees are built in slices of half what the page last took between frames, 8 to 40 ms (`inSlices`, `vegetation.ts`).
+- Trees are built in slices of half what the page last took between frames, 8 to 40 ms (`inSlices`, `slices.ts`), placing them too.
 - The ground's mesh (`rtin.ts` `errors(heights, enough)`): a triangle's error is at most its halves' plus how far its middle
   is off, so most samples are looked at once: 3.3 -> 1.05 s on the Blackview, the streamed world's ground too.
-- Left: `buildField` (the map's ground and buildings, one task); shaders compiled one at a time.
+- The ground's blocks are made in slices before `buildField` (`prepareTerrain`) and kept for the next change of detail. The
+  trees' solids are made a 16 m cell at a time, when something first comes near (`treeGrid`: 164 -> 6 ms on the PC). Equal
+  vertices of a model are found by their numbers, not text keys (core `rows.ts`: 484 models 4.5 -> 1.8 s, the same meshes).
+  S21 Ultra, High, the menu's first 11 s, both orders (26 December): time blocked past 16 ms a task 3130-3320 -> 1960-2030 ms,
+  the longest tasks 490-570, 385-425, 380-410 -> 390-410, 220-280, 170 ms.
+- Left: the map's first frame, some 400 ms on the S21, waits for its shaders one by one (Android's Chrome has no
+  `KHR_parallel_shader_compile` there; compiling them in turns lengthened the whole and was left out); then `buildStructures`.
 
 `pnpm prof --loading --preset low`, 2026-12-23, after these: the game up 37.1 s on the Blackview, 13.4 on the kPad;
 trees whole 10.1 and 2.2 s after that. Script shares on the Blackview: drawing frames meanwhile the most, then shaders,

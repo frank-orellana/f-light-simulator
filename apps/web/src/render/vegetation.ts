@@ -47,6 +47,7 @@ import { fadeWithDistance } from './distanceFade';
 import { coverByAlpha, defineSoft, softEdges } from './softEdges';
 import { treeFolder } from '../dev/treeSet';
 import { closeUp, tiled, type CloseUp } from './tiles';
+import { inSlices } from './slices';
 
 /** The kinds of tree, in the order of the pictures (trees.py). */
 export const KINDS = TREE_KINDS;
@@ -1080,39 +1081,6 @@ export function loadTreeFile(file: string): Promise<FileTree[]> {
   return trees;
 }
 
-/** ms of planting at a time (plantTrees), the page answering in between: at least, and at most. */
-const SLICE = 8, LONGEST_SLICE = 40;
-/**
- * A slice's share of what the page last took in between: a whole frame, on a slow phone 75 ms,
- * for which 8 ms at a time made 3 s of planting take 22.
- */
-const SLICE_SHARE = 0.5;
-
-/**
- * Takes the steps a little each frame, each mesh hidden as it is made: a map has thousands of
- * tiles, seconds of work on a phone. Nothing, and what was made gone, once stopped() says so.
- */
-export async function inSlices<T>(steps: Generator<Mesh, T>, stopped: () => boolean): Promise<T | undefined> {
-  const made: Mesh[] = [];
-  let until = performance.now() + SLICE;
-  for (;;) {
-    const step = steps.next();
-    if (step.done) return step.value;
-    step.value.setEnabled(false);
-    made.push(step.value);
-    if (performance.now() < until) continue;
-    const left = performance.now();
-    await new Promise((r) => setTimeout(r));
-    const back = performance.now();
-    if (stopped()) {
-      for (const mesh of made) mesh.dispose();
-      steps.return(undefined as never);
-      return undefined;
-    }
-    until = back + Math.min(LONGEST_SLICE, Math.max(SLICE, (back - left) * SLICE_SHARE));
-  }
-}
-
 /**
  * Trees (core FieldMap.treeFile) as the models above, each standing as core treeShape
  * says (the physics makes the same solid), coloured by its species in summer and autumn.
@@ -1125,7 +1093,7 @@ export async function plantTrees(
 ) {
   const planted = planter(scene, models, scenery, reach, share < 1);
   const turn = new Quaternion(), size = new Vector3(), centre = new Vector3();
-  for (const [i, t] of trees.entries()) {
+  function plant(i: number, t: Tree & { seed?: number }) {
     const look = treeLook(i, t), r = (k: number) => treeRandom(look, k), ground = heightAt(map, t.x, t.z);
     const { species, kind, yaw, pitch, roll, size: [wide, tall, deep] } = treeShape(i, t), leaves = LEAVES[species];
     // Leaves a little lighter or darker; in autumn some trees turn late, half green still.
@@ -1137,7 +1105,14 @@ export async function plantTrees(
     const matrix = Matrix.Compose(size.set(wide, tall, deep), turn, centre.set(t.x, ground, t.z));
     planted.add(t.x, t.z, matrix, !treeShown(i, share), TREE_KINDS.indexOf(kind), summer, autumn);
   }
-  const built = await inSlices(planted.build(), stopped);
+  function* steps() {
+    for (const [i, t] of trees.entries()) {
+      plant(i, t);
+      if (i % 100 === 99) yield; // a tree is a few hundredths of a millisecond on a phone
+    }
+    return yield* planted.build();
+  }
+  const built = await inSlices(steps(), stopped);
   if (!built) return undefined;
   const looks: Record<Season, number> = { summer: 0, autumn: 1 };
   return { ...built, show: (season: Season) => built.show(looks[season]) };

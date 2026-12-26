@@ -123,6 +123,15 @@ class Builder {
 
 /** The terrain's blocks, in rows from the south-west, west to east. */
 export function terrainBlocks(terrain: Terrain): TerrainBlock[] {
+  const steps = terrainSteps(terrain);
+  for (;;) {
+    const step = steps.next();
+    if (step.done) return step.value;
+  }
+}
+
+/** terrainBlocks, a chunk at a time: up to a second or two in all on a phone. */
+export function* terrainSteps(terrain: Terrain): Generator<undefined, TerrainBlock[]> {
   const reach = terrainReach(terrain), blocks: TerrainBlock[] = [];
   const tolerance = FLAT + terrain.step; // the file's rounding
   let lowest = Infinity;
@@ -133,6 +142,7 @@ export function terrainBlocks(terrain: Terrain): TerrainBlock[] {
       for (let cj = bj; cj < Math.min(terrain.count, bj + BLOCK); cj++) {
         for (let ci = bi; ci < Math.min(terrain.count, bi + BLOCK); ci++) {
           block.chunk(ci, cj, -reach + ci * terrain.chunk, -reach + cj * terrain.chunk, tolerance);
+          yield;
         }
       }
       blocks.push(block.block());

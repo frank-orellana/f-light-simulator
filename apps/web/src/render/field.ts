@@ -27,12 +27,13 @@ import { fadeWithDistance } from './distanceFade';
 import { detailGround } from './groundDetail';
 import { GRASS, groundMaterial, type WorldBaseTexture } from './groundMaterial';
 import { receiveShade, type Casters } from './sceneryShade';
-import { terrainMeshes } from './terrain';
+import { inSlices } from './slices';
+import { prepareTerrain, terrainMeshes } from './terrain';
 import { DEFAULT_LAYERS } from './cameras';
 import { facadeOf, wallColour, wallLot } from './facades';
 import { Houses, houseMaterial, type House } from './houses';
 import { instances, levelDistance, TILE, type CloseUp } from './tiles';
-import { disposeTrees, inSlices, loadTreeFile, loadTrees, plantTrees, type Planted } from './vegetation';
+import { disposeTrees, loadTreeFile, loadTrees, plantTrees, type Planted } from './vegetation';
 import type { TreeBox } from './worldTrees';
 import { createMapObjects } from './mapObjects';
 import { buildRunwayOverlay } from './runwayOverlay';
@@ -300,7 +301,11 @@ export function loadTerrain(map: FieldMap): Promise<FieldMap> {
     loaded = Promise.all([
       placeFetch(map.terrainFile).then((r) => r.arrayBuffer()),
       map.buildingsFile ? loadBuildings(map.buildingsFile) : [],
-    ]).then(([terrain, buildings]) => withTerrain(withBuildings(map, buildings), decodeTerrain(terrain)));
+    ]).then(async ([file, buildings]) => {
+      const terrain = decodeTerrain(file);
+      await prepareTerrain(terrain);
+      return withTerrain(withBuildings(map, buildings), terrain);
+    });
     loaded.catch(() => onTerrain.delete(map.id)); // try again next time
     onTerrain.set(map.id, loaded);
   }

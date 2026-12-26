@@ -113,7 +113,8 @@ export class Houses {
   }
 
   private part(shape: Shape, h: House, y: number, w: number, tall: number, l: number, colour: readonly number[], roof: boolean) {
-    const cos = Math.cos(h.heading), sin = Math.sin(h.heading), { positions: p } = this;
+    const cos = Math.cos(h.heading), sin = Math.sin(h.heading), { positions: p, walls, colours, normals, indices } = this;
+    const red = Math.round(colour[0] * 255), green = Math.round(colour[1] * 255), blue = Math.round(colour[2] * 255), alpha = roof ? 0 : 255;
     for (const face of shape) {
       const first = p.length / 3;
       const [a, b] = face, across = Math.abs(a[2] - b[2]) < 0.5, long = across ? w : l; // the way the wall goes: its first two corners are its foot
@@ -121,15 +122,16 @@ export class Houses {
       for (const [u, v, k] of face) {
         const x = u * w, z = k * l;
         p.push(h.x - this.x + x * cos + z * sin, y + v * tall, h.z - this.z - x * sin + z * cos);
-        this.walls.push(...wallCorner(((across ? u : k) + 0.5) * long, y + v * tall - h.ground, long, h.top - h.ground, facade));
-        this.colours.push(...colour.slice(0, 3).map((n) => Math.round(n * 255)), roof ? 0 : 255);
+        const wall = wallCorner(((across ? u : k) + 0.5) * long, y + v * tall - h.ground, long, h.top - h.ground, facade);
+        walls.push(wall[0], wall[1], wall[2], wall[3]);
+        colours.push(red, green, blue, alpha);
       }
       // The faces' corners go round so that this product points in: turned about.
       const at = (corner: number, axis: number) => p[3 * (first + corner) + axis] - p[3 * first + axis];
       const nx = at(1, 1) * at(2, 2) - at(1, 2) * at(2, 1), ny = at(1, 2) * at(2, 0) - at(1, 0) * at(2, 2), nz = at(1, 0) * at(2, 1) - at(1, 1) * at(2, 0);
       const size = -127 / (Math.hypot(nx, ny, nz) || 1);
-      for (let i = 0; i < face.length; i++) this.normals.push(Math.round(nx * size), Math.round(ny * size), Math.round(nz * size), 0);
-      for (let i = 2; i < face.length; i++) this.indices.push(first, first + i - 1, first + i);
+      for (let i = 0; i < face.length; i++) normals.push(Math.round(nx * size), Math.round(ny * size), Math.round(nz * size), 0);
+      for (let i = 2; i < face.length; i++) indices.push(first, first + i - 1, first + i);
     }
   }
 
