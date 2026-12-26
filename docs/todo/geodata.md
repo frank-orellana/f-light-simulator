@@ -166,6 +166,7 @@ is not built yet is greyed out with "Later" in the UI:
 - [ ] Washington: what its entry in AIRPORTS.md calls open (the river's two shades, a sharper airport photo, Terminal 2's vaults).
 - [ ] San Francisco: the Bay Bridge's tunnel through Yerba Buena Island, the arch over Fort Point, the elevated roads, and what else its entry in AIRPORTS.md calls open.
       Downtown is done; what is left there: see-through crowns are solid, and walls are guessed by size (Salesforce Tower is of glass).
+- [ ] Boston: about a dozen of the city's models still hang 4 to 15 m over the ground (`place/grounded.ts` leaves those that might be a walkway or stand on another roof).
 - [ ] Next out of unmarked scans, a line each: Seattle, Honolulu, Las Vegas, Los Angeles (AIRPORTS.md, "Out of an unmarked scan").
 - [ ] New York: the city's 3-D Building Model (CityGML, 2014, some 100 landmarks with real roofs). The city's law lets it be
       used with credit ([AIRPORTS.md](../AIRPORTS.md), 7); write to Gis-support@oti.nyc.gov before a release.

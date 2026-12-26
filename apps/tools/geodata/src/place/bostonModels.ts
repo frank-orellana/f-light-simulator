@@ -13,6 +13,7 @@ import { geoToLocal, tileBounds, type Facade, type TileKey } from './simCore.ts'
 import { numberOf, type CityPart } from './cityTiles.ts';
 import { BRICK, CONCRETE, GLASS, HOUSES, METAL, PALE, WOOD, type Colours } from './cityWalls.ts';
 import { closeDecks } from './decks.ts';
+import { grounded } from './grounded.ts';
 import { turnShells } from './shells.ts';
 import type { Solid } from './solid.ts';
 import { fromStatePlane, toStatePlane } from './statePlane.ts';
@@ -188,12 +189,12 @@ export async function* bostonParts(tile: TileKey, bridges = false): AsyncGenerat
       const read3d = turnShells(raw, 1 / FOOT), model = meta.StructType === 'Bridge' ? closeDecks(read3d, 1 / FOOT) : read3d, lot = numberOf(meta.Model_ID);
       if (!model.triangles.length) continue;
       /** Some of its triangles, their heights above `ground` (feet). */
-      const placed = (triangles: typeof model.triangles, ground: number) => {
-        const [x0, x1, y0, y1] = triangles.flat().reduce(([a, b, c, d], i) => { const [x, y] = model.points[i]; return [Math.min(a, x), Math.max(b, x), Math.min(c, y), Math.max(d, y)]; }, [Infinity, -Infinity, Infinity, -Infinity]);
+      const placed = (triangles: typeof model.triangles, ground: number, points = model.points) => {
+        const [x0, x1, y0, y1] = triangles.flat().reduce(([a, b, c, d], i) => { const [x, y] = points[i]; return [Math.min(a, x), Math.max(b, x), Math.min(c, y), Math.max(d, y)]; }, [Infinity, -Infinity, Infinity, -Infinity]);
         const centre = toLatLon((x0 + x1) / 2, (y0 + y1) / 2);
         // State Plane's north is up to half a degree off the true one: each corner by way of its place.
         const solid: Solid = {
-          points: model.points.map(([x, y, z]) => {
+          points: points.map(([x, y, z]) => {
             const at = toLatLon(x, y), [east, north] = geoToLocal(centre, at.lat, at.lon);
             return [east, (z - ground) * FOOT, north];
           }),
@@ -214,7 +215,7 @@ export async function* bostonParts(tile: TileKey, bridges = false): AsyncGenerat
         continue;
       }
       // The ground's height is in metres, whatever its name says; the model's own are feet.
-      const { centre, solid } = placed(model.triangles, meta.Gnd_El_Ft != null ? meta.Gnd_El_Ft / FOOT : meta.Z_MIn_Ft ?? 0);
+      const stands = grounded(read3d, meta.Gnd_El_Ft != null ? meta.Gnd_El_Ft / FOOT : meta.Z_MIn_Ft ?? 0, 1 / FOOT), { centre, solid } = placed(stands.model.triangles, stands.ground, stands.model.points);
       const recorded = parcels?.get((meta.Parcel_ID ?? '').replace(/\s/g, '').padStart(10, '0')), known = KNOWN[meta.Name ?? ''];
       yield { solid, centre, lot, look: (tall, area) => dress(known ? { finish: known, year: recorded?.year ?? 0 } : recorded, tall, area, lot) };
     }
