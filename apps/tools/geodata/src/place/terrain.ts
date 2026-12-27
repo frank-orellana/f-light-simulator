@@ -10,7 +10,7 @@ import { dirname, join } from 'node:path';
 import { elevation, MAX_ZOOM } from './elevation.ts';
 import { easeBanks, levelSamples, openWater, waterWeights, WIDE } from './levelWater.ts';
 import type { RunwayAxes } from './recipes.ts';
-import { encodeTerrain, flattenToMesh, localToGeo, type GeoPoint, type Poi, type TerrainChunk, waterAt, type WaterGrid } from './simCore.ts';
+import { applyPoiFlatten, encodeTerrain, flattenToMesh, localToGeo, type GeoPoint, type Poi, type TerrainChunk, waterAt, type WaterGrid } from './simCore.ts';
 import { mercatorPixel, zoomFor } from './tiles.ts';
 
 /** Chunk side, m, and how many a side: 28 x 512 m covers the 14 km the scenery draws. */
@@ -38,18 +38,6 @@ function nearest(pois: readonly Poi[], x0: number, z0: number) {
     best = Math.min(best, Math.max(0, Math.hypot(dx, dz) - p.radius));
   }
   return best;
-}
-
-/** Levels the airports: their height within radius, blending into the land over blend m. */
-function level(pois: readonly Poi[], x: number, z: number, h: number) {
-  for (const p of pois) {
-    if (p.flatten === undefined) continue;
-    const blend = p.blend ?? 300;
-    const t = Math.min(1, Math.max(0, (Math.hypot(x - p.x, z - p.z) - p.radius) / blend));
-    const keep = t * t * (3 - 2 * t);
-    h = p.flatten + (h - p.flatten) * keep;
-  }
-  return h;
 }
 
 /** How far from a runway's middle line and past its ends the ground is levelled over water too, m: some stand on piles. */
@@ -82,7 +70,7 @@ export function levelChunk(
   const open = openWater(raw, size, spacing, isWater), heights = new Float32Array(raw.length), wet = new Uint8Array(raw.length);
   for (let n = 0; n < raw.length; n++) {
     const i = n % size, j = (n - i) / size, x = x0 + i * spacing, z = z0 + j * spacing;
-    heights[n] = level(pois, x, z, raw[n]);
+    heights[n] = applyPoiFlatten(pois, x, z, raw[n]); // levels the airports, as the game does
     if (raw[n] < heights[n] && (open[n] || isWater(i, j)) && !onRunway(runways, x, z)) wet[n] = 1;
   }
   const g = SHORE / spacing, levelled = heights.slice(), low = new Uint8Array(raw.length);

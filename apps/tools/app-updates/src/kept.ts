@@ -3,7 +3,7 @@
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { readVersion } from '../../../../packages/core/src/version.ts';
+import { readVersion } from '@f-light/core/version';
 
 export const CHANNELS = ['dev', 'test'] as const;
 export type Channel = (typeof CHANNELS)[number];
