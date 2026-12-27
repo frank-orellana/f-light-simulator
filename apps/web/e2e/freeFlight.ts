@@ -13,5 +13,5 @@ export async function flyFromWelcome(page: Page, onMenu?: () => Promise<void>) {
   await page.waitForTimeout(5000);
 
   if (await page.locator('.graphics-error').isVisible()) throw new Error('the 3D view could not be drawn (graphics error shown)');
-  if (!(await page.locator('canvas').isVisible())) throw new Error('no canvas on the page');
+  if (!(await page.locator('canvas').first().isVisible())) throw new Error('no canvas on the page'); // the game's; the radio's screen has one too
 }
