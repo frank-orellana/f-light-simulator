@@ -233,7 +233,8 @@ Both implement `FlightModel`, use the same spawn helpers, resolve contacts throu
   same levels through `stabiliser.ts`, like an RC gyro receiver. Easy and trainer are angle
   mode with a coordinated rudder, easy with an auto throttle that holds the speed the throttle
   was left at (not at full, which is all the power there is); sport is horizon; acro passes the sticks through. Its gains
-  scale with airspeed over span, and it never pulls the wing into a stall.
+  scale with airspeed over span, and it never pulls the wing into a stall. At 2× and 4×, in free flight and missions, the hands' roll, pitch
+  and yaw count for a half and a quarter (`fastForward.ts`), so it turns about as fast to the eye as at 1×.
 - **Helicopter** (`helicopter.ts`): both the electric and piston trainers have a single
   main rotor with cyclic and collective, a geared tail rotor and skid contacts. Rotor
   inertia and the one-way clutch let the rotor keep turning in autorotation. Both start spun

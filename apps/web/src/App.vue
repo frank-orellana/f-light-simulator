@@ -109,6 +109,7 @@ import { createZoomGestures } from './platform/zoom';
 import StartMenu, { type FlightChoice } from './ui/StartMenu.vue';
 import WelcomeScreen from './ui/WelcomeScreen.vue';
 import AircraftSetupScreen from './ui/AircraftSetup.vue';
+import { FastForwardSticks } from '@f-light/core/fastForward';
 import { controls, radioScreen, raw, status } from './ui/live';
 import { inputLabel } from './ui/inputLabel';
 import { flapsInput, keyHints, keyLabel } from './ui/keyHints';
@@ -156,6 +157,7 @@ const view = ref<View>('ground');
 /** Fast forward: the flight runs this many times faster (button, key or controller). */
 const SPEEDS = [1, 2, 4];
 const speed = ref(1);
+const fastSticks = new FastForwardSticks();
 const nextSpeed = () => { speed.value = SPEEDS[(SPEEDS.indexOf(speed.value) + 1) % SPEEDS.length]; };
 /**
  * The view drawn: from the cockpit or on board, a crash is watched from behind (chase) until
@@ -2439,7 +2441,10 @@ function frame(elapsed: number) {
     : missionRunner?.engineOut ? withEngineOut(controls)
     : controls;
   // A lesson's step can hold the world still while it shows a control (the controls still read).
-  session.update(stepDt, flightControls, running && !trainingSnapshot.value?.freeze);
+  // Faster than life the hands' sticks count for less (core fastForward.ts), but not in a lesson or a race.
+  if (trainingRunner || raceRunner) fastSticks.reset();
+  const flownWith = trainingRunner || raceRunner ? flightControls : fastSticks.apply(flightControls, speed.value, running ? elapsed : 0);
+  session.update(stepDt, flownWith, running && !trainingSnapshot.value?.freeze);
   if (replay.value && flying.value) stepReplay(stepDt);
   if (running) recordings?.sample(session, flightControls, flown.value);
   if (running) watchFlight(elapsed);

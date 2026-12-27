@@ -35,6 +35,9 @@ In one session, in this order. Details: [platforms.md](platforms.md), "Quest 3 i
 - [ ] The kart circuit's drone race (Town airfield, 24 gates on two levels).
 - [ ] Marshfield Tree-line pylons: you found it a little boring and wanted to change it yourself, in the track builder.
 - [ ] Missions: the parcel delivery, the pursuit and the air show. [Steps](to-test/missions.md), 2 to 4.
+- [ ] 2× and 4× speed: the sticks now count for a half and a quarter in free flight and missions, so the aircraft turns about as
+      fast to your eye as at 1×. The price: at 4× in Trainer the bank stops at about 11° (22° at 2×), so sharp turns and loops
+      need 1×. Does it feel right, and does it stay?
 - [ ] Wind: Settings, General, Wind, Gusty, then a free flight. [Steps](to-test/flight.md), part 1.
 - [ ] The full cockpits of the Tourer and the piston helicopter.
 - [ ] Boston and Logan: the new buildings and bridges. You offered your own photos of its walls.
