@@ -36,6 +36,17 @@ export function contentSecurityPolicy(urls: readonly (string | undefined)[], { i
 }
 
 /**
+ * Browser features the game never uses, turned off for it and anything it might load. Left on:
+ * what it uses (gamepads, WebXR, full screen, the screen wake lock, the clipboard) and what is
+ * planned: the microphone (voice commands) and the location (starting at the closest airport),
+ * todo/controllers.md and todo/maps.md. A feature the game takes up must come off this list.
+ */
+export const UNUSED_FEATURES = ['camera', 'display-capture', 'hid', 'midi', 'payment', 'serial', 'usb'] as const;
+
+/** A year, in seconds: browsers keep to https for the game's address that long after a visit. */
+export const HSTS_MAX_AGE = 365 * 24 * 60 * 60;
+
+/**
  * The hosted game's headers, on every path. Chrome and Edge send a crash report (out of memory,
  * a hung page) to the endpoint Reporting-Endpoints names, the API's /v1/reports, only over
  * https. Not here: frame-ancestors or X-Frame-Options, until it is decided whether the game is
@@ -46,6 +57,9 @@ export function hostedHeaders(api: string | undefined, places: string | undefine
     ['Content-Security-Policy', contentSecurityPolicy([api, places])],
     ['X-Content-Type-Options', 'nosniff'],
     ['Referrer-Policy', 'strict-origin-when-cross-origin'],
+    // Its own host only: other names on the same domain may not have https yet.
+    ['Strict-Transport-Security', `max-age=${HSTS_MAX_AGE}`],
+    ['Permissions-Policy', UNUSED_FEATURES.map((f) => `${f}=()`).join(', ')],
   ];
   if (api && /^https:\/\//.test(api)) headers.push(['Reporting-Endpoints', `crash-reporting="${api.replace(/\/$/, '')}/v1/reports"`]);
   return headers;

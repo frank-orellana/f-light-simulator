@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { STEAM_TICKET_IDENTITY } from '@f-light/core/gameAccount';
 import { registrationCookie } from './eligibility.ts';
 import assert from 'node:assert/strict';
 import { createApp } from '../src/app.ts';
@@ -49,6 +50,8 @@ function mockSteamFetch(options: {
       });
     }
     if (url.startsWith(`${STEAM_API_URL}/ISteamUserAuth/AuthenticateUserTicket/v1/`)) {
+      // Steam is asked for our identity, never the caller's.
+      assert.equal(new URL(url).searchParams.get('identity'), STEAM_TICKET_IDENTITY);
       if (ticketResult !== 'OK') {
         return Response.json({ response: { error: { errorcode: 101, errordesc: 'Invalid ticket' } } });
       }
@@ -243,7 +246,7 @@ test('Steamworks desktop ticket signs in, sets session cookie, and rejects inval
   const noConfigRes = await unconfigured.request(`${BASE_URL}/v1/auth/steam/ticket`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', origin: ORIGIN },
-    body: JSON.stringify({ ticket: 'deadbeef0123456789abcdef' }),
+    body: JSON.stringify({ ticket: 'deadbeef0123456789abcdef', identity: STEAM_TICKET_IDENTITY }),
   });
   assert.equal(noConfigRes.status, 503);
 
@@ -263,6 +266,14 @@ test('Steamworks desktop ticket signs in, sets session cookie, and rejects inval
     body: JSON.stringify({ ticket: 'not-hex!!' }),
   });
   assert.equal(badFormat.status, 400);
+  // A ticket must say it was made for this service: no identity, or another, is refused before Steam is asked.
+  for (const identity of [undefined, 'another-service', '']) {
+    const res = await app.request(`${BASE_URL}/v1/auth/steam/ticket`, {
+      method: 'POST', headers: { 'content-type': 'application/json', origin: ORIGIN },
+      body: JSON.stringify({ ticket: 'deadbeef0123456789abcdef', identity }),
+    });
+    assert.equal(res.status, 400, String(identity));
+  }
 
   const silent = () => app.request(BASE_URL + '/v1/auth/steam/ticket', {
     method: 'POST', headers: { 'content-type': 'application/json', origin: ORIGIN },
@@ -299,7 +310,7 @@ test('Steamworks desktop ticket signs in, sets session cookie, and rejects inval
   const banned = await bannedApp.request(`${BASE_URL}/v1/auth/steam/ticket`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', origin: ORIGIN },
-    body: JSON.stringify({ ticket: 'deadbeef0123456789abcdef' }),
+    body: JSON.stringify({ ticket: 'deadbeef0123456789abcdef', identity: STEAM_TICKET_IDENTITY }),
   });
   assert.equal(banned.status, 401);
 });
@@ -362,7 +373,7 @@ test('Steam OpenID blocks backslash callbackURL, binds return_to to state, and r
   const failTicket = await failingApp.request(`${BASE_URL}/v1/auth/steam/ticket`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', origin: ORIGIN },
-    body: JSON.stringify({ ticket: 'deadbeef0123456789abcdef' }),
+    body: JSON.stringify({ ticket: 'deadbeef0123456789abcdef', identity: STEAM_TICKET_IDENTITY }),
   });
   assert.equal(failTicket.status, 503);
 
@@ -383,7 +394,7 @@ test('Steam OpenID blocks backslash callbackURL, binds return_to to state, and r
   const badJsonTicket = await badJsonApp.request(`${BASE_URL}/v1/auth/steam/ticket`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', origin: ORIGIN },
-    body: JSON.stringify({ ticket: 'deadbeef0123456789abcdef' }),
+    body: JSON.stringify({ ticket: 'deadbeef0123456789abcdef', identity: STEAM_TICKET_IDENTITY }),
   });
   assert.equal(badJsonTicket.status, 503);
 });

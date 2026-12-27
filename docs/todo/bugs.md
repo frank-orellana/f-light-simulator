@@ -9,9 +9,15 @@ Known issues, to deal with later:
 - [ ] Quest 3 (2D browser): its own controllers are not gamepads outside WebXR; a RadioMaster
       Pocket works. RC view, 2026-12-15: High 64 fps, Medium 90 (its cap). Budget phone (PowerVR):
       Low 24, Medium 17. TREES.md, Steps 1 and 2.
-- [ ] Security check, 2026-12-20 (Duet): decide how `POST /v1/account/install` should handle
-      shared devices. The same telemetry install ID can belong to several accounts. Check what a
-      link exposes and whether linking needs proof of possession before changing that behaviour.
+- [ ] Frank decides: shared devices and `POST /v1/account/install` (checked 2026-12-27, Duet). Today a link
+      exposes nothing: it adds a row to `user_installs` (50 at most an account), which only the account's own export
+      lists; no route, report or script reads telemetry, errors or bug reports through it. Linking needs no proof
+      that the device sent that install's events, but a telemetry install id is a random UUID the player never sees.
+      It matters once something reads through the link (an account's bug reports in its export or deleted with it,
+      bugs.md below; stats per account): then a shared device would show one person's reports to another, and a
+      claimed id someone else's. The choices: (1) read only what was sent while that account was signed in, by
+      keeping the account with the report or event, not the install; (2) a secret per install, sent with telemetry and
+      with the link, as proof; (3) keep links as they are and never read through them.
 - [ ] Android app on Android 11 (kPad, 2026-12-26): the picture beside "Free flight" is missing in the menu;
       not looked into.
 - [ ] Through a drone's FPV camera the ground beyond about 4 km has no depth left (near plane 1 cm, `cameras.ts`,
@@ -64,9 +70,6 @@ Known issues, to deal with later:
       - [ ] Split live `raw.value` reads out of `<select>` templates in
         `ControllerDialog.vue`/`LiveControls.vue`/`AuxControls.vue`, gate `OsdDrone.vue` RAF on
         pause/`fpsLimit`. (`xrPanels.ts` and `training.ts`: done 2026-12-24.)
-- [ ] **Server validation, auth & database hygiene (`apps/server`):**
-      - [ ] Expand server tests for handle/identity/password/OTP/cron. (The N+1 joins in
-        `d1/authStore.ts`: see "The N+1 joins" in the 2026-12-20 audit below.)
 - [ ] **Checks, dev tools, single-format rule & docs hygiene:**
       - [ ] Left of the config and docs drift (the rest: done file, 2026-12-23): dead code in
         `field.ts` (`FADE` and the `fadeWithDistance` import are unused; the trees fade in
@@ -95,12 +98,6 @@ the password and the session once the owner signs in with a code (Better Auth do
       updater checks the publisher, todo/platforms.md, Packaging), keep the R2 key that can write
       `desktop/windows/` on Frank's PC only, separate from the places' keys if the stores share a
       bucket.
-- [ ] Steam tickets (when the Steam build signs in): send an identity with each ticket
-      (`AuthenticateUserTicket`'s `identity`, as Valve advises) and require it on the server, so a
-      ticket made for another service cannot sign in here.
-- [ ] *(small)* The hosted game sends no `Strict-Transport-Security` or `Permissions-Policy`:
-      HSTS can be set on the Cloudflare zone; the policy can turn off what the game never uses.
-
 ## Audit, 2026-12-20 (Duet): performance, security and good practices
 
 Fixed in PR 76 (server only): `PUT /v1/profile` refuses another site's Origin like the
@@ -125,9 +122,6 @@ Left for later:
       - [ ] Frank decides: should other sites embed the game in a frame (itch.io?)? If not, add
         `frame-ancestors 'none'` to the hosted game's policy (`apps/web/securityHeaders.ts`,
         `hostedHeaders`; X-Frame-Options for old browsers).
-      - [ ] `POST /v1/events` counts an install's recent events, then inserts: batches sent at
-        the same moment can pass the 300 per 10 minutes cap. Low risk behind the per-IP limit;
-        an insert that counts in the same statement, or a D1 batch, would close it.
 - [ ] **Good practices:**
       - [ ] Garbage in the flight step (`pnpm alloc`). Node, 2026-12-23: 1.0 to 1.7 KB a step after
         `magnitude()` replaced `Math.hypot` (which V8 boxes) and `turnBy` stopped destructuring; what

@@ -107,7 +107,8 @@ never store IP addresses. The game stays playable without an account.
             - [ ] The Capacitor apps.
 - [P] Steam sign-in in the Steam desktop build (Electron):
       - [ ] Get a session ticket from Steamworks (`GetAuthTicketForWebApi`) through the
-        Steamworks binding.
+        Steamworks binding, made for `STEAM_TICKET_IDENTITY` (core `gameAccount.ts`) and sent with it as
+        `identity`: the server refuses a ticket without it (since 2026-12-27).
       - [ ] Sign in silently via the session ticket.
       - [ ] Offer email or Google linking in Settings only.
 - [ ] Sign-in in the Electron and Capacitor apps: Google refuses sign-in inside embedded web

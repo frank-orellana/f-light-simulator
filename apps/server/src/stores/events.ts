@@ -79,13 +79,21 @@ export function joinSeen(seen: Omit<SeenController, 'saved'>[], saved: (SavedSet
   return [...out.values()].sort((a, b) => b.installs - a.installs).slice(0, MAX_SEEN.keys);
 }
 
+/** At most `events` from one install since `since` (ms). */
+export interface EventCap { since: number; events: number }
+
 /** Telemetry events and error reports. */
 export interface EventStore {
   recentPerformance(): Promise<PerformanceSample[]>;
   flightCounts(): Promise<{ aircraft: string; assist: string | null; total: number }[]>;
   errorCounts(): Promise<{ code: string; version: string; total: number }[]>;
-  /** Stores a validated batch; error reports and other events may go to separate tables. */
-  insert(batch: TelemetryBatch, receivedAt: number): Promise<void>;
+  /**
+   * Stores a validated batch; error reports and other events may go to separate tables. With a
+   * cap, it stores nothing and answers false when the install's events since `cap.since`, this
+   * batch's included, would pass `cap.events`: counted and stored at once, so batches sent at the
+   * same moment cannot pass it together.
+   */
+  insert(batch: TelemetryBatch, receivedAt: number, cap?: EventCap): Promise<boolean>;
   /** Events stored for this install since the given time (ms), for rate limiting. */
   countSince(installId: string, since: number): Promise<number>;
   /** Deletes everything received before the given time (ms); returns how many rows went. */
@@ -103,6 +111,8 @@ export interface EventStore {
 export function memoryEventStore() {
   const rows: { receivedAt: number; installId: string; batch: TelemetryBatch }[] = [];
   const skipped = new Map<string, SkippedType>();
+  const count = (installId: string, since: number) => rows.filter((r) => r.installId === installId && r.receivedAt >= since)
+    .reduce((n, r) => n + r.batch.events.length, 0);
   const store: EventStore & { rows: typeof rows } = {
     rows,
     async recentPerformance() {
@@ -167,11 +177,13 @@ export function memoryEventStore() {
           Object.fromEntries(Object.entries(s).filter(([, v]) => v !== undefined)) as unknown as SavedSetup & { key: string }),
       );
     },
-    async insert(batch, receivedAt) { rows.push({ receivedAt, installId: batch.installId, batch }); },
-    async countSince(installId, since) {
-      return rows.filter((r) => r.installId === installId && r.receivedAt >= since)
-        .reduce((n, r) => n + r.batch.events.length, 0);
+    async insert(batch, receivedAt, cap) {
+      // Counted and pushed with nothing awaited between: no other batch can come in.
+      if (cap && count(batch.installId, cap.since) + batch.events.length > cap.events) return false;
+      rows.push({ receivedAt, installId: batch.installId, batch });
+      return true;
     },
+    async countSince(installId, since) { return count(installId, since); },
     async deleteOlderThan(before) {
       const keep = rows.filter((r) => r.receivedAt >= before);
       const removed = rows.length - keep.length;

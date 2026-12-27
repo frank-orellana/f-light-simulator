@@ -7,6 +7,7 @@
 import type { BetterAuthPlugin, GenericEndpointContext } from 'better-auth';
 import { APIError, createAuthEndpoint, getSessionFromCtx } from 'better-auth/api';
 import { setSessionCookie } from 'better-auth/cookies';
+import { STEAM_TICKET_IDENTITY } from '@f-light/core/gameAccount';
 
 export const STEAM_PROVIDER_ID = 'steam';
 export const STEAM_OPENID_URL = 'https://steamcommunity.com/openid/login';
@@ -18,7 +19,6 @@ const STEAM_FETCH_TIMEOUT_MS = 10_000;
 const STEAM_ID_RE = /^https?:\/\/steamcommunity\.com\/openid\/id\/(\d{17})$/;
 const STEAM_ID_RAW_RE = /^\d{17}$/;
 const TICKET_HEX_RE = /^[0-9a-fA-F]{16,4096}$/;
-const IDENTITY_RE = /^[A-Za-z0-9._:-]{1,64}$/;
 /**
  * Fields Steam must have signed. check_authentication only checks the fields listed in
  * openid.signed, so an answer that leaves claimed_id out could name any Steam account.
@@ -293,7 +293,9 @@ export function steamPlugin(config: SteamConfig): BetterAuthPlugin {
         if (typeof body.ticket !== 'string' || !TICKET_HEX_RE.test(body.ticket)) {
           throw new APIError('BAD_REQUEST', { message: 'invalid_steam_ticket' });
         }
-        if (body.identity !== undefined && (typeof body.identity !== 'string' || !IDENTITY_RE.test(body.identity))) {
+        // The ticket must be made for this service: Steam checks it against our identity, never one
+        // the caller names (STEAM_TICKET_IDENTITY; Valve's advice).
+        if (body.identity !== STEAM_TICKET_IDENTITY) {
           throw new APIError('BAD_REQUEST', { message: 'invalid_steam_identity' });
         }
 
@@ -301,7 +303,7 @@ export function steamPlugin(config: SteamConfig): BetterAuthPlugin {
         url.searchParams.set('key', config.webApiKey);
         url.searchParams.set('appid', config.appId);
         url.searchParams.set('ticket', body.ticket);
-        if (body.identity) url.searchParams.set('identity', body.identity);
+        url.searchParams.set('identity', STEAM_TICKET_IDENTITY);
 
         let res: Response;
         let json: {

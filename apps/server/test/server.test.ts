@@ -209,3 +209,31 @@ for (const [name, make] of [['memory', () => memoryStores()], ['D1', () => d1Sto
     assert.deepEqual(await stores.events.skipped(), []);
   });
 }
+
+for (const [name, make] of [['memory', () => memoryStores()], ['D1', () => d1Stores(sqliteD1())]] as const) {
+  test(`${name} store: batches sent at the same moment cannot pass the per-install cap together`, async () => {
+    const stores = make();
+    const app = createApp({ stores, allowedOrigins: [ORIGIN], now: () => 1_000_000 });
+    const fifty = body(Array(50).fill(seen));
+    for (let i = 0; i < RATE.events / 50 - 1; i++) assert.equal((await post(app, fifty)).status, 204);
+    // 250 stored: each of two batches of 50 alone fits; both at once pass the 300.
+    const both = await Promise.all([post(app, fifty), post(app, fifty)]);
+    assert.deepEqual(both.map((r) => r.status).sort(), [204, 429]);
+    assert.equal(await stores.events.countSince(installId, 0), RATE.events);
+    // Counted with errors, which go to their own table.
+    const error = { type: 'error', code: 'load', level: 'error', at: 1, message: 'x' };
+    assert.equal((await post(app, body([error]))).status, 429);
+  });
+
+  test(`${name} store: a capped insert stores all of a batch or none of it`, async () => {
+    const { events } = make();
+    const batch = (n: number) => ({ v: 1, installId, appVersion: 'a', events: Array(n).fill(seen) }) as never;
+    const cap = { since: 0, events: 10 };
+    assert.equal(await events.insert(batch(8), 5, cap), true);
+    assert.equal(await events.insert(batch(3), 6, cap), false);
+    assert.equal(await events.countSince(installId, 0), 8);
+    assert.equal(await events.insert(batch(2), 7, cap), true);
+    assert.equal(await events.countSince(installId, 0), 10);
+    assert.equal(await events.insert(batch(1), 8, { since: 8, events: 10 }), true, 'older ones fall out of the window');
+  });
+}

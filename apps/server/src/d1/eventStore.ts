@@ -16,31 +16,48 @@ const COUNT_SKIPPED = `INSERT INTO skipped_events (type, count, first_at, last_a
   ON CONFLICT (type) DO UPDATE SET
     count = count + excluded.count, last_at = excluded.last_at, app_version = excluded.app_version`;
 
+// An install's events and error reports since a time.
+const COUNT_SINCE = `(SELECT COUNT(*) FROM events WHERE install_id = ?1 AND received_at >= ?2)
+  + (SELECT COUNT(*) FROM errors WHERE install_id = ?1 AND received_at >= ?2)`;
+// The last statement of a capped batch: over the cap, it fails (json() of text that is not JSON),
+// and D1 rolls the whole batch back, so the count and the inserts are one step.
+const OVER_CAP = 'over the cap';
+const CAP_GUARD = `SELECT CASE WHEN ${COUNT_SINCE} > ?3 THEN json('${OVER_CAP}') END`;
+const overCap = (e: unknown) => /malformed JSON/i.test(String((e as Error)?.message ?? e));
+
 /** A JSON list the database grouped, without its empty ones. */
 const texts = (json: unknown) => (JSON.parse(String(json)) as (string | null)[]).filter((x): x is string => !!x);
 
 export function d1EventStore(db: D1Like): EventStore {
   return {
-    async insert(batch: TelemetryBatch, receivedAt: number) {
+    async insert(batch: TelemetryBatch, receivedAt: number, cap) {
       // One statement per event in a single batch (D1 caps bound parameters per query).
       // Error reports go to their own table.
       // The build that sent it goes in each row's payload, so no column (and no migration).
       const payload = (e: TelemetryEvent) => JSON.stringify(batch.runtime ? { ...e, runtime: batch.runtime } : e);
-      await db.batch(batch.events.map((e) => (e.type === 'error'
+      const inserts = batch.events.map((e) => (e.type === 'error'
         ? db.prepare(INSERT_ERROR).bind(
           receivedAt, batch.installId, batch.appVersion, e.level, e.code, e.message, payload(e),
         )
         : db.prepare(INSERT).bind(
           receivedAt, batch.installId, batch.appVersion, e.type,
           'key' in e ? e.key : null, payload(e),
-        ))));
+        )));
+      if (!cap) {
+        await db.batch(inserts);
+        return true;
+      }
+      try {
+        await db.batch([...inserts, db.prepare(CAP_GUARD).bind(batch.installId, cap.since, cap.events)]);
+        return true;
+      } catch (e) {
+        if (overCap(e)) return false;
+        throw e;
+      }
     },
     async countSince(installId, since) {
       // Errors count too, so a crash loop cannot flood the database.
-      const row = await db.prepare(`SELECT
-        (SELECT COUNT(*) FROM events WHERE install_id = ?1 AND received_at >= ?2)
-        + (SELECT COUNT(*) FROM errors WHERE install_id = ?1 AND received_at >= ?2) AS n`,
-      ).bind(installId, since).first<{ n: number }>();
+      const row = await db.prepare(`SELECT ${COUNT_SINCE} AS n`).bind(installId, since).first<{ n: number }>();
       return row?.n ?? 0;
     },
     async countSkipped(counts, appVersion, receivedAt) {
