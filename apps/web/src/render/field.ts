@@ -23,7 +23,6 @@ import { placeFetch } from '../platform/placeFiles';
 import { WORLD_BUILDING_ZOOM } from '@f-light/core/worldBuildings';
 import { tileOf } from '@f-light/core/worldTiles';
 import type { Season, SceneryDetail } from '@f-light/core/settings';
-import { fadeWithDistance } from './distanceFade';
 import { detailGround } from './groundDetail';
 import { GRASS, groundMaterial, type WorldBaseTexture } from './groundMaterial';
 import { receiveShade, type Casters } from './sceneryShade';
@@ -69,8 +68,8 @@ export function inFront(material: Material) {
  * Per scenery detail: the share of trees drawn far away; how near the camera or the aircraft
  * every tree is drawn (dense: a tile of the others shows while a part of it is this near);
  * how far tiles of houses show (at least: a tile shows while its centre is within reach plus
- * half its diagonal); and how far trees do: they fade out over the last part of it (FADE),
- * so no tile's edge shows. Every tree is solid on every device (App.vue), so every one that
+ * half its diagonal); and how far trees do: they fade out over the last part of it
+ * (`vegetation.ts`, BAND), so no tile's edge shows. Every tree is solid on every device (App.vue), so every one that
  * can be flown into is drawn. See docs/TREES.md.
  */
 const SCENERY: Record<SceneryDetail, { trees: number; dense: number; reach: number; treeReach: number }> = {
@@ -83,8 +82,6 @@ const SCENERY: Record<SceneryDetail, { trees: number; dense: number; reach: numb
 const MOVED = 10;
 /** ms a frame making near trees before they show; those that show already are made at once. */
 const CLOSE_UP_MS = 1.5;
-/** Trees fade out from this share of their reach. */
-const FADE = 0.85;
 /** Trunks show this far at most, m: farther, one is under a pixel wide even at 1080p. */
 const TRUNKS = 800;
 
