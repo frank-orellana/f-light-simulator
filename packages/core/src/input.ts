@@ -164,32 +164,6 @@ export const shapeStick = (stick: number, r: StickRate) =>
 
 const clamp1 = (v: number) => Math.max(-1, Math.min(1, v));
 
-/**
- * Combines every input in use (controllers, keyboard, touch sticks…) so they all work at
- * once. Stick controls add up, clamped to -1..1; throttle and levers take the highest, so
- * one input can add power but cannot cut another's; a switch takes the last input's
- * position (list controllers last so they win), except arm: any input that arms the motors
- * arms them, so the keyboard's arm key works while a controller's switch reads off (a radio
- * that is charging, say). No inputs gives NEUTRAL.
- */
-export function combineInputs(inputs: readonly Controls[]): Controls {
-  const out = { ...NEUTRAL };
-  const aux: Partial<Record<AuxName, number>> = {};
-  for (const c of inputs) {
-    out.roll += c.roll;
-    out.pitch += c.pitch;
-    out.yaw += c.yaw;
-    out.throttle = Math.max(out.throttle, c.throttle);
-    for (const [name, v] of Object.entries(c.aux ?? {}) as [AuxName, number][]) {
-      // A centred lever (trim) adds up like a stick: one input can push it either way.
-      aux[name] = isCentredAux(name) ? clamp1((aux[name] ?? 0) + v)
-        : AUX_CONTROLS[name].kind === 'lever' || name === 'arm' ? Math.max(aux[name] ?? 0, v) : v;
-    }
-  }
-  const sticks = { roll: clamp1(out.roll), pitch: clamp1(out.pitch), yaw: clamp1(out.yaw), throttle: out.throttle };
-  return Object.keys(aux).length ? { ...sticks, aux } : sticks;
-}
-
 /** Minimum change in an analog axis (0..1 or -1..1) that counts as deliberate movement (ignores jitter). */
 export const AXIS_MOVE_THRESHOLD = 0.02;
 

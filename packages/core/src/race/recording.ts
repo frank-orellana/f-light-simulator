@@ -52,9 +52,6 @@ function push(out: number[], t: number, p: Vec3, q: Quat) {
   out.push(t, p[0], p[1], p[2], q[0], q[1], q[2], q[3]);
 }
 
-/** The ghost's raw lap length, s: how long it flies. */
-export const ghostDuration = (ghost: Ghost) => ghost.samples[ghost.samples.length - STRIDE];
-
 /**
  * Where the ghost is `t` seconds into its lap: fills position and orientation and returns
  * true; false before its start or after its end (it has finished).

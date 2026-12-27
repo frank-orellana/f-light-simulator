@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Quat, Vec3 } from '../src/math.ts';
 import {
-  GHOST_RATE, LapRecorder, decodeGhost, encodeGhost, ghostDuration, ghostPose, type Ghost,
+  GHOST_RATE, LapRecorder, decodeGhost, encodeGhost, ghostPose, type Ghost,
 } from '../src/race/recording.ts';
 
 const level: Quat = [0, 0, 0, 1];
@@ -22,7 +22,7 @@ test('a lap is kept at GHOST_RATE, ends where the aircraft is, and plays back in
   const ghost = rec.finishLap(3, 3.5, [0, 2, 30], yaw(3))!;
   const count = ghost.samples.length / 8;
   assert.ok(Math.abs(count - (3 * GHOST_RATE + 1)) <= 1, `${count} samples`);
-  assert.equal(ghostDuration(ghost), 3);
+  assert.equal(ghost.samples.at(-8), 3, 'the last sample is at the lap\'s end');
   assert.equal(ghost.lapTime, 3.5);
   const p: Vec3 = [0, 0, 0], q: Quat = [0, 0, 0, 1];
   assert.equal(ghostPose(ghost, 1.234, p, q), true);
@@ -38,7 +38,7 @@ test('the clock going back (a restart) starts the recording over; a lap too shor
   fly(rec, 5);
   fly(rec, 1); // restarted: clock back at 0
   const ghost = rec.finishLap(1.1, 1.1, [0, 2, 11], level)!;
-  assert.ok(ghostDuration(ghost) === 1.1 && ghost.samples[0] === 0);
+  assert.ok(ghost.samples.at(-8) === 1.1 && ghost.samples[0] === 0);
   assert.ok(ghost.samples.length / 8 <= GHOST_RATE * 1.1 + 2);
   assert.equal(new LapRecorder().finishLap(1, 1, [0, 0, 0], level), undefined);
 });

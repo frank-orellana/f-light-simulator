@@ -8,7 +8,7 @@ import { MARSHFIELD } from '../src/marshfield.ts';
 import type { Vec3 } from '../src/math.ts';
 import { fieldMapFromManifest, type PlaceManifest } from '../src/place.ts';
 import { FlightSession, OUTSIDE_RESET } from '../src/session.ts';
-import { chosenStart, LISTED_STARTS, onMap, readStart, startFits, startPoints } from '../src/starts.ts';
+import { chosenStart, LISTED_STARTS, onMap, readStart, startFits, startPoints, usualStart } from '../src/starts.ts';
 import { TOWN_AIRFIELD } from '../src/town.ts';
 
 const place = (slug: string): FieldMap => fieldMapFromManifest(
@@ -99,4 +99,35 @@ test('what floats starts on water only, and nothing else there', () => {
   assert.deepEqual(ids('seaplane'), ['harbour', 'charlesRiver']);
   for (const kind of ['airplane', 'helicopter', 'drone'] as const) assert.ok(!ids(kind).includes('harbour') && !startFits('kbos', kind, { map: 'kbos', id: 'harbour' }));
   assert.ok(startFits('kbos', 'seaplane', { map: 'kbos', id: 'harbour' }) && !startFits('kbos', 'seaplane', { map: 'kbos', id: 'runway-09' }));
+});
+
+/** A map with no runway, where the National Mall is. */
+const MALL: FieldMap = { ...TOWN_AIRFIELD, id: 'national-mall', origin: { lat: 38.8895, lon: -77.0353, elevation: 5 }, structures: [], spots: undefined };
+
+test('with no runway a full-size airplane starts flying, and nothing else does', () => {
+  assert.deepEqual(startPoints(MALL, 'airplane').map((p) => p.id), ['overPotomac']);
+  assert.ok(chosenStart(MALL, 'airplane', { map: 'national-mall', id: 'overPotomac' })?.spawn?.agl);
+  assert.ok(usualStart(MALL, 'airplane')?.spawn?.speed);
+  for (const kind of ['helicopter', 'rcAirplane', 'rcHelicopter', 'drone'] as const) {
+    assert.ok(startPoints(MALL, kind).length > 1 && startPoints(MALL, kind).every((p) => !p.spawn), kind);
+    assert.ok(!startFits('national-mall', kind, { map: 'national-mall', id: 'overPotomac' }));
+  }
+  assert.equal(usualStart(MALL, 'seaplane')?.spawn, undefined); // on the river
+  const field: FieldMap = { ...MALL, id: 'field' };
+  assert.deepEqual(usualStart(field, 'airplane')?.position, field.start);
+  assert.ok(usualStart(field, 'airplane')?.spawn);
+  assert.equal(usualStart(TOWN_AIRFIELD, 'airplane')?.spawn, undefined);
+});
+
+test('after a crash an airplane that started flying starts flying again', () => {
+  const spawns: unknown[] = [], model = new (class extends Parked {
+    override reset(at: Vec3, _heading?: number, spawn?: unknown) { super.reset(at); spawns?.push(spawn); }
+  })();
+  const session = new FlightSession(MALL, model);
+  session.startAt = usualStart(MALL, 'airplane');
+  spawns.length = 0;
+  model.state.crashed = true;
+  for (let i = 0; i < 40 && !spawns.length; i++) session.update(0.5, NEUTRAL, true);
+  assert.deepEqual(spawns, [session.startAt!.spawn]);
+  assert.deepEqual([model.state.position[0], model.state.position[2]], [session.startAt!.position[0], session.startAt!.position[2]]);
 });

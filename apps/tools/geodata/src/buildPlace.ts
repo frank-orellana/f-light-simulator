@@ -34,7 +34,7 @@ import {
 import {
   defaultDetailZone, imageryForSource, regionalDefaultsFor, resolveImageryRings, type RingOverrides,
 } from './place/recipes.ts';
-import { checkFlyingArea, flattenFor, longestOf, resolveSpots, runwayAxes } from './place/plan.ts';
+import { checkFlyingArea, closeGround, flattenFor, longestOf, resolveSpots, runwayAxes } from './place/plan.ts';
 import {
   DEFAULT_WORLD_KM, findSettings, saveSettings, settingsFromManifest, slugFor, type AreaBox, type PlaceSettings,
 } from './place/settings.ts';
@@ -250,7 +250,7 @@ const mm = (v: number) => Math.round(v * 1000) / 1000;
 
 const axes = runwayAxes(origin, runways);
 
-const flatten = airport ? flattenFor(airport.icao ?? airport.id, axes) : [];
+const flatten = airport ? flattenFor(airport.icao ?? airport.id, axes) : closeGround(place.name, place.sharpAreas ?? []);
 
 const airportRadiusM = flatten[0]?.radius ?? 700;
 const longestRunway = longestOf(axes);

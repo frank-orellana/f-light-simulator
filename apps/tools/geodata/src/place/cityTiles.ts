@@ -36,6 +36,12 @@ export interface CityPart {
   fine?: number;
   /** How far down its walls go, m, on a slope. */
   foot?: number;
+  /** All of it shows from as far as the largest of it does, on every graphics level. */
+  whole?: boolean;
+  /** Its shape for far away, made by hand. */
+  far?: Solid;
+  /** Where the open map has buildings that are none, as the stairs up to it: corners round it, m, from its centre. */
+  clears?: [number, number][];
   /** Found in a scan by its shape alone: where one of our own bridges stands, it is that bridge's tower or pier. */
   loose?: boolean;
 }
@@ -54,8 +60,8 @@ export async function bakeCityTile(tile: TileKey, parts: CityReader, photos: rea
   /** Where each building that is in stands: the city has some twice. */
   const stood: { lat: number; lon: number; tall: number; area: number }[] = [];
   /** Heights from the ground, or a bridge's from the sea. */
-  function add(solid: Solid, centre: GeoPoint, lot: number, look: CityPart['look'], { bridge = false, error = 2, fine, foot }: Pick<CityPart, 'bridge' | 'error' | 'fine' | 'foot'> = {}) {
-    const { points, faces, large, own } = facesOf(solid, { raised: bridge, error, fine, foot });
+  function add(solid: Solid, centre: GeoPoint, lot: number, look: CityPart['look'], { bridge = false, error = 2, fine, foot, whole, far, clears = [] }: Pick<CityPart, 'bridge' | 'error' | 'fine' | 'foot' | 'whole' | 'far' | 'clears'> = {}) {
+    const { points, faces, large, own } = facesOf(solid, { raised: bridge, error, fine, foot, whole, far });
     if (!faces.length) return;
     /** Its triangles that face up by more than this, on the tile. */
     const from = (up: number) => solid.triangles.map((t) => t.map((i) => solid.points[i])).filter((t) => upward(t) > up).map((t) => t.map(([x, , z]) => {
@@ -66,6 +72,8 @@ export async function bakeCityTile(tile: TileKey, parts: CityReader, photos: rea
     if (!bridge) for (const t of from(0.01)) fill(cover, t); // an obelisk's leaning sides too
     // Of a bridge only its towers: the open map has them as buildings.
     else for (const [x, y, z] of solid.points) if (y > 50) for (const p of [-6, 0, 6]) for (const q of [-6, 0, 6]) { const at = localPlace(centre, x + p, z + q); setCover(cover, ...inTile(at.lat, at.lon)); }
+    const clear = clears.map(([x, z]) => { const at = localPlace(centre, x, z); return inTile(at.lat, at.lon); });
+    for (let i = 1; i + 1 < clear.length; i++) fill(cover, [clear[0], clear[i], clear[i + 1]]);
     const home = tileOf(centre.lat, centre.lon, tile.z);
     if (home.x !== tile.x || home.y !== tile.y) return; // the tile next to it has it
     const tall = Math.max(...points.map((p) => p[1]));

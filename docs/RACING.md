@@ -244,7 +244,7 @@ Player-made tracks carry their own name as data (not translated).
 
 | File | Holds |
 |---|---|
-| `gates.ts` (core root, shared with training) | gate shapes, `gatePass`, the boxes of solid gates, the guide curve's points |
+| `gates.ts` (core root, shared with training) | gate shapes, `gateCrossing`, the boxes of solid gates, the guide curve's points |
 | `race/track.ts` | `RaceTrack` types, `parseTrack`, `fitsTrack` |
 | `race/check.ts` | `checkTrack`: whether a track can be flown in order on its map ("Track checker") |
 | `race/tracks.ts`, `race/catalog.ts` | the built-in tracks, `findTrack`, `tracksOn(map)`; the aircraft each track offers |

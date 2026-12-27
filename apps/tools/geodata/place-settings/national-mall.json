@@ -1,0 +1,19 @@
+{
+  "slug": "national-mall",
+  "kind": "city",
+  "name": "National Mall, Washington DC",
+  "lat": 38.8895,
+  "lon": -77.0353,
+  "imagerySourceId": "us-dc-ortho-2025",
+  "sharpAreas": [
+    { "shape": "polygon", "zoom": 18, "bundled": true, "points": [[-1480, -230], [2080, -230], [2080, 230], [130, 230], [130, 620], [-320, 620], [-320, 230], [-1480, 230]] },
+    { "shape": "circle", "zoom": 16, "bundled": false, "points": [[0, 0], [2300, 0]] },
+    { "shape": "circle", "zoom": 15, "bundled": false, "points": [[0, 0], [6000, 0]] }
+  ],
+  "spots": {
+    "rcAirplane": { "start": [-150, -90], "heading_deg": 90, "pilot": [-150, -102] },
+    "drone": { "start": [-1190, -24], "heading_deg": 270, "pilot": [-1182, -24] },
+    "airplane": { "start": [-2600, -1900], "heading_deg": 53 },
+    "helicopter": { "start": [-104, 480], "heading_deg": 180 }
+  }
+}

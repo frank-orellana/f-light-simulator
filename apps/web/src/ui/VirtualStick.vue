@@ -100,11 +100,14 @@ function down(e: PointerEvent) {
 }
 /** How far outside its frame a finger still takes the stick, px: less on a narrow screen, where the two are close. */
 const reach = () => Math.min(32, innerWidth * 0.06);
+const away = (e: PointerEvent, r: DOMRect) => Math.max(r.left - e.clientX, e.clientX - r.right, r.top - e.clientY, e.clientY - r.bottom);
+/** This near the flaps' buttons, px, a finger meant them: missed on the approach, they must not put the nose down. */
+const FLAPS = 20;
 /** A finger set down on the view just beside the stick means the stick, not to look around (platform/zoom.ts): buttons there still work. */
 function beside(e: PointerEvent) {
   if (e.pointerType !== 'touch' || pointer !== null || !props.touchable || !(e.target instanceof HTMLCanvasElement)) return;
-  const r = stick.value!.getBoundingClientRect();
-  if (Math.max(r.left - e.clientX, e.clientX - r.right, r.top - e.clientY, e.clientY - r.bottom) > reach()) return;
+  if (away(e, stick.value!.getBoundingClientRect()) > reach()) return;
+  if ([...document.querySelectorAll('.flaps-lever')].some((b) => away(e, b.getBoundingClientRect()) < FLAPS)) return;
   e.stopPropagation(); // or Babylon takes it for the canvas, and it looks around too
   down(e);
 }
@@ -225,6 +228,11 @@ kbd.active { color: #ffaa44; border-color: #ffaa44; opacity: 1; background: #ff9
 .knob {
   position: absolute; width: 44px; height: 44px; margin: -22px 0 0 -22px;
   border-radius: 50%; background: #fffc; pointer-events: none;
+}
+/* A phone on its side: a little smaller, to hide less of the view. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .stick.touchable { width: min(38vw, 184px, 46vh); }
+  .knob { width: 40px; height: 40px; margin: -20px 0 0 -20px; }
 }
 /* With a mouse the sticks are mostly a display: smaller, to hide less of the view. */
 @media (pointer: fine) {

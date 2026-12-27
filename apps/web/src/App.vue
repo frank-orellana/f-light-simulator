@@ -16,7 +16,7 @@ import { touch as newTouch } from '@f-light/core/world';
 import { inUnits, osdClock } from '@f-light/core/instruments';
 import { AUX_CONTROLS, CONTROL_NAMES, controlsByChannel, defaultMenuChannel, NEUTRAL, STANDARD_START, sticksFor, toStick, type AuxName, type ControlName, type Controls, type InputName, type StickMode } from '@f-light/core/input';
 import { isAhead, lookAhead, stepLook, turnLook, type LookMode } from '@f-light/core/look';
-import { rotate, type Quat, type Vec3 } from '@f-light/core/math';
+import { rotate, setVec, type Quat, type Vec3 } from '@f-light/core/math';
 import type { KeyBindings, KeyRates, KeySwitch } from '@f-light/core/keys';
 import { layoutOf } from '@f-light/core/telemetry';
 import {
@@ -1071,8 +1071,11 @@ const raceName = computed(() => {
   return t.raceTracks[id as keyof typeof t.raceTracks]?.name ?? id;
 });
 const groundAt = (x: number, z: number) => session.sim.world.heightAt(x, z);
-const touched = newTouch();
-const solidAt = (x: number, y: number, z: number) => session.sim.world.touchAt([x, y, z], touched).depth > 0;
+const touched = newTouch(), touchedPoint: [number, number, number] = [0, 0, 0];
+const solidAt = (x: number, y: number, z: number) => {
+  setVec(touchedPoint, x, y, z);
+  return session.sim.world.touchAt(touchedPoint, touched).depth > 0;
+};
 /** The flight mode this race is flown in, from its start: changing it starts the race again. */
 const raceLevel = ref<AssistLevel>(DEFAULT_ASSIST);
 /** This race's bests are kept per track, aircraft and flight mode (progress raceKey). */

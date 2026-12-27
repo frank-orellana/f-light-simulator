@@ -58,8 +58,15 @@ const SAN_FRANCISCO: Record<string, Scene> = {
   goldenGate: { eye: [-9040, 95, 21950], look: [-9085, 120, 22950] },
   bayBridge: { eye: [200, 180, 19500], look: [-460, 70, 19640] },
 };
+/** With ?map=national-mall: Washington's Mall, seen as from the airplane's start, from the drone's, and along it. */
+const NATIONAL_MALL: Record<string, Scene> = {
+  mallFromAir: { eye: [-2000, 290, -22], look: [0, 60, 0] },
+  lincolnMemorial: { eye: [-1195, 4, -24], look: [-1290, 12, -25] },
+  mallMonument: { eye: [-700, 60, -22], look: [0, 60, 0] },
+  mallCapitol: { eye: [900, 90, 0], look: [1980, 30, 20] },
+};
 const params = new URLSearchParams(location.search);
-const SCENES = { kbos: BOSTON, ksfo: SAN_FRANCISCO }[params.get('map') ?? ''] ?? MARSHFIELD;
+const SCENES = { kbos: BOSTON, ksfo: SAN_FRANCISCO, 'national-mall': NATIONAL_MALL }[params.get('map') ?? ''] ?? MARSHFIELD;
 const FRAMES = 240;
 const MAX_SECONDS = 15; // a scene on a slow device ends here
 /** A frame this long is the device asleep or away, not the game: the scene is done again. */

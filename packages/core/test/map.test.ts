@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { distanceFromStart, flyingArea, geoToLocal, heightAt, insideField, waterAt } from '../src/map.ts';
+import { flyingArea, geoToLocal, heightAt, insideField, waterAt } from '../src/map.ts';
 import { findMap, MAPS } from '../src/maps.ts';
 import { withBuildings } from '../src/buildings.ts';
 import { MARSHFIELD_BUILDINGS } from './marshfieldBuildings.ts';
@@ -24,10 +24,9 @@ test('the field is flat inside, with hills only beyond the perimeter', () => {
   assert.equal(insideField(map, ground + 1, 0, true), false);
 });
 
-test('aircraft start on the map start, and distance is measured from there', () => {
+test('aircraft start on the map start', () => {
   const s = new FlightSession(map, new ComponentAirplane(CADET)).aircraft.state;
-  assert.equal(distanceFromStart(map, s.position), 0);
-  assert.equal(distanceFromStart(map, [30, 50, map.start[2] + 40]), 50); // horizontal only
+  assert.deepEqual([s.position[0], s.position[2]], [map.start[0], map.start[2]]);
 });
 
 test('trees are the same every time and keep clear of the runway', () => {

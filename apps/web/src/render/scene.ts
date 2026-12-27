@@ -59,7 +59,7 @@ import { buildHeli, type HeliModel } from './heli';
 import { buildLowModel, type LowModel } from './lowModel';
 import { createRemoteGlow } from './xrGlow';
 import { createTrainingVisuals, HIGHLIGHTED_PARTS } from './training';
-import { createRaceVisuals, type RaceLayers, type RaceProgress } from './race';
+import { createRaceVisuals, type RaceLayers, type RaceProgress, type RaceVisuals } from './race';
 import type { Casters } from './sceneryShade';
 import type { RaceTrack } from '@f-light/core/race/track';
 import { lookAhead, type Look } from '@f-light/core/look';
@@ -664,7 +664,8 @@ export function startRenderer(
   let trainingCallout: PartCallout | null = null;
   let trainingTag = '';
   const raceGround = (x: number, z: number) => (fieldMap ? heightAt(fieldMap, x, z) : 0);
-  let race = createRaceVisuals(scene, main.camera, trainingQuality, raceGround);
+  /** Made with the first race: its glow and materials cost memory and start-up time. */
+  let race: RaceVisuals | undefined;
   /**
    * What casts the scenery's kept shadows (sceneryShade.ts): the field's houses and trees, a
    * race's gates, which stand still as they do, and the streamed world's trees and buildings.
@@ -676,14 +677,15 @@ export function startRenderer(
     casters(): Casters {
       const own = field?.casters() ?? NO_CASTERS;
       const farTrees = worldTrees.casters(), farBuildings = [...worldBuildings.casters(), ...worldAeroways.casters()];
-      if (!race.casters.length && !farTrees.length && !farBuildings.length) return own;
-      return { ...own, trees: farTrees.length ? [...own.trees, ...farTrees] : own.trees, buildings: [...own.buildings, ...race.casters, ...farBuildings] };
+      const gates = race?.casters ?? [];
+      if (!gates.length && !farTrees.length && !farBuildings.length) return own;
+      return { ...own, trees: farTrees.length ? [...own.trees, ...farTrees] : own.trees, buildings: [...own.buildings, ...gates, ...farBuildings] };
     },
     get version() {
-      const f = field?.version ?? -1;
-      if (f !== shadeField || race.version !== shadeRace || worldTrees.version !== shadeTrees || worldBuildings.version !== shadeBuildings || worldAeroways.version !== shadeAirliners) {
+      const f = field?.version ?? -1, gates = race?.version ?? -1;
+      if (f !== shadeField || gates !== shadeRace || worldTrees.version !== shadeTrees || worldBuildings.version !== shadeBuildings || worldAeroways.version !== shadeAirliners) {
         shadeField = f;
-        shadeRace = race.version;
+        shadeRace = gates;
         shadeTrees = worldTrees.version;
         shadeBuildings = worldBuildings.version;
         shadeAirliners = worldAeroways.version;
@@ -692,12 +694,20 @@ export function startRenderer(
       return shadeVersion;
     },
   };
-  const sceneryCasters = () => (field || race.casters.length ? withGates : undefined);
+  const sceneryCasters = () => (field || race?.casters.length ? withGates : undefined);
   let raceTrack: RaceTrack | null = null;
   let raceStart = 0; // the pilot's start slot: the guide to the first gate starts there
   let raceNumbers = false;
   let raceProgress: RaceProgress = { next: -1, after: -1, missed: false };
   let raceLayers: RaceLayers = { gates: true, line: true };
+  function showRace() {
+    if (raceTrack && !race) {
+      race = createRaceVisuals(scene, main.camera, trainingQuality, raceGround);
+      race.setLayers(raceLayers);
+    }
+    race?.setTrack(raceTrack, raceStart, raceNumbers);
+    race?.setProgress(raceProgress);
+  }
 
   // Frame costs for the performance reports. GPU time where timer queries exist (not on
   // desktop Chrome, which hides them).
@@ -734,11 +744,9 @@ export function startRenderer(
       trainingQuality = graphics.scenery;
       training?.dispose();
       training = undefined;
-      race.dispose();
-      race = createRaceVisuals(scene, main.camera, trainingQuality, raceGround);
-      race.setLayers(raceLayers);
-      race.setTrack(raceTrack, raceStart, raceNumbers);
-      race.setProgress(raceProgress);
+      race?.dispose();
+      race = undefined;
+      showRace();
     }
     if (graphics.season !== season) {
       season = graphics.season;
@@ -847,7 +855,7 @@ export function startRenderer(
       training ??= createTrainingVisuals(scene, plane, () => current, main.camera, trainingQuality);
     }
     training?.update(trainingMarkers, trainingCallout, dt, trainingTag, vr ? vrSeat : null);
-    race.update(dt);
+    race?.update(dt);
     // FPV goggles (goggles.ts), not in VR nor the free camera; the radio's pass off with them, as in VR.
     const gogglesView = vr || freeCamActive ? 'off' : graphics.goggles;
     radio.update(vr || gogglesView !== 'off' ? null : getRadioScreen(), canvas, dt, graphics.fov, graphics.radioVideo);
@@ -914,18 +922,18 @@ export function startRenderer(
       raceStart = start;
       raceNumbers = numbers;
       raceProgress = { next: -1, after: -1, missed: false };
-      race.setTrack(track, start, numbers);
+      showRace();
     },
     setGhost(pose) {
       ghost.show(pose);
     },
     setRaceProgress(progress) {
       raceProgress = progress;
-      race.setProgress(progress);
+      race?.setProgress(progress);
     },
     setRaceLayers(layers) {
       raceLayers = layers;
-      race.setLayers(layers);
+      race?.setLayers(layers);
     },
     setLook(to) {
       look = to;
@@ -1017,7 +1025,7 @@ export function startRenderer(
       stopped = true;
       treeStats?.dispose();
       training?.dispose();
-      race.dispose();
+      race?.dispose();
       ghost.dispose();
       previewMarkers?.dispose();
       airfieldAids?.dispose();
