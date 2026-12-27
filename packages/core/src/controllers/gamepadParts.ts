@@ -80,6 +80,35 @@ export function actionWay(action: Pick<InputAction, 'name' | 'way'>, part: Gamep
   return LEFT.includes(part) || part === 'down' ? -1 : 1;
 }
 
+/** Concise physical maker label for each Xbox-style gamepad part. */
+export function gamepadPartLabel(part: GamepadPart): string {
+  return GAMEPAD_PART_LABELS[part];
+}
+
+const GAMEPAD_PART_LABELS: Record<GamepadPart, string> = {
+  'left-x': 'Left stick (left/right)',
+  'left-y': 'Left stick (up/down)',
+  'right-x': 'Right stick (left/right)',
+  'right-y': 'Right stick (up/down)',
+  a: 'A',
+  b: 'B',
+  x: 'X',
+  y: 'Y',
+  lb: 'LB',
+  rb: 'RB',
+  lt: 'LT',
+  rt: 'RT',
+  view: 'View',
+  menu: 'Menu',
+  ls: 'LS',
+  rs: 'RS',
+  up: 'D-pad up',
+  down: 'D-pad down',
+  left: 'D-pad left',
+  right: 'D-pad right',
+  guide: 'Guide',
+};
+
 /** Whether a gamepad is laid out as an Xbox controller, by its name: "Xbox One Game Controller",
  *  "Xbox-style controller", XInput. */
 export function isXboxStyle(db: ControllerDb, modelId: string): boolean {

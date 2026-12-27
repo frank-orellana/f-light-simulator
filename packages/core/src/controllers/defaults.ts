@@ -6,6 +6,7 @@ import { CONTROL_NAMES, type Mapping, type StickMode } from '../input.ts';
 import { usesStickMode, withDeadZones, type ControllerProfile } from '../profile.ts';
 import { ACTION_MODE, type ControllerDb, type KnownIssue } from './db.ts';
 import { gamepadParts, isXboxStyle, type GamepadPart } from './gamepadParts.ts';
+import { joyconKindFromText, joyconPartLabel, joyconPartsByChannel } from './joyconParts.ts';
 import { modelOfMapping, resolvedChannels } from './layouts.ts';
 import { bestLayout, channelNames, controlsFromMapping, issuesFor, type LayoutMatchResult, type PadSeen } from './match.ts';
 import type { SystemInfo } from './system.ts';
@@ -55,8 +56,15 @@ export function knownSetup(db: ControllerDb, pad: PadSeen, sys: SystemInfo, mode
   const mapping = withDeadZones(controlsFromMapping(db, match.mapping, twoSticks ? mode : ACTION_MODE), match.model.type);
   const names = channelNames(db, match.mapping);
   if (template && !/^045e:|xbox|xinput/i.test(`${pad.key} ${pad.id}`)) {
-    const parts = gamepadParts(db, template.layout.modelId);
-    for (const c of resolvedChannels(db, template.mapping)) if (!SAME_NAME.includes(parts.get(c.input))) names.delete(c.channel);
+    if (joyconKindFromText(`${pad.key} ${pad.id}`) === 'pair') {
+      names.clear();
+      for (const [ch, part] of joyconPartsByChannel({ standard: true, axes: pad.axes, kind: 'pair' })) {
+        names.set(ch, joyconPartLabel(part));
+      }
+    } else {
+      const parts = gamepadParts(db, template.layout.modelId);
+      for (const c of resolvedChannels(db, template.mapping)) if (!SAME_NAME.includes(parts.get(c.input))) names.delete(c.channel);
+    }
   }
   if (!Object.keys(mapping).length) return null;
   return {

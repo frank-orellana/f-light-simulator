@@ -178,7 +178,7 @@ export function controlsFromMapping(db: ControllerDb, mapping: BrowserMapping, m
       const had = m[name];
       // Flaps step a notch a press, round, on a button that says no way.
       /** On a button that moves it one way only: which. */
-      const push = onButton && takesTwoButtons(name) && (name !== 'flaps' || action.way) ? actionWay(action, parts.get(input.id)) : undefined;
+      const push = onButton && takesTwoButtons(name) && ((name !== 'flaps' && name !== 'throttle') || action.way) ? actionWay(action, parts.get(input.id)) : undefined;
       const otherHalf = had && push && half.get(name) === -push;
       if (had && !otherHalf) {
         if (had.step && !had.opposite && !push && onButton && name in AUX_CONTROLS && auxSteps(name as AuxName)) {
