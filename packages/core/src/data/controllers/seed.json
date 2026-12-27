@@ -1385,12 +1385,12 @@
    "actions": [
     {
      "name": "yaw",
-     "status": "looked_up",
+     "status": "guessed",
      "sources": [
       {
        "kind": "doc",
-       "at": "2026-12-14",
-       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+       "at": "2026-12-26",
+       "note": "docs/CONTROLLERS.md: Switch Pro defaults (same physical layout as Xbox One / Joy-Con Pair)"
       }
      ]
     }
@@ -1423,23 +1423,23 @@
    "actions": [
     {
      "name": "throttle",
-     "status": "looked_up",
+     "status": "guessed",
      "sources": [
       {
        "kind": "doc",
-       "at": "2026-12-14",
-       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+       "at": "2026-12-26",
+       "note": "docs/CONTROLLERS.md: Switch Pro defaults (same physical layout as Xbox One / Joy-Con Pair)"
       }
      ]
     },
     {
      "name": "collective",
-     "status": "looked_up",
+     "status": "guessed",
      "sources": [
       {
        "kind": "doc",
-       "at": "2026-12-14",
-       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+       "at": "2026-12-26",
+       "note": "docs/CONTROLLERS.md: Switch Pro defaults (same physical layout as Xbox One / Joy-Con Pair)"
       }
      ]
     }
@@ -1472,12 +1472,12 @@
    "actions": [
     {
      "name": "roll",
-     "status": "looked_up",
+     "status": "guessed",
      "sources": [
       {
        "kind": "doc",
-       "at": "2026-12-14",
-       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+       "at": "2026-12-26",
+       "note": "docs/CONTROLLERS.md: Switch Pro defaults (same physical layout as Xbox One / Joy-Con Pair)"
       }
      ]
     }
@@ -1510,12 +1510,12 @@
    "actions": [
     {
      "name": "pitch",
-     "status": "looked_up",
+     "status": "guessed",
      "sources": [
       {
        "kind": "doc",
-       "at": "2026-12-14",
-       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+       "at": "2026-12-26",
+       "note": "docs/CONTROLLERS.md: Switch Pro defaults (same physical layout as Xbox One / Joy-Con Pair)"
       }
      ]
     }
@@ -1545,7 +1545,19 @@
    "label": "B",
    "kind": "button",
    "order": 5,
-   "actions": [],
+   "actions": [
+    {
+     "name": "flightMode",
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "doc",
+       "at": "2026-12-26",
+       "note": "docs/CONTROLLERS.md: Switch Pro defaults (same physical layout as Xbox One / Joy-Con Pair)"
+      }
+     ]
+    }
+   ],
    "status": "looked_up",
    "sources": [
     {
@@ -1571,13 +1583,13 @@
    "order": 6,
    "actions": [
     {
-     "name": "view",
-     "status": "looked_up",
+     "name": "rescue",
+     "status": "guessed",
      "sources": [
       {
        "kind": "doc",
-       "at": "2026-12-14",
-       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+       "at": "2026-12-26",
+       "note": "docs/CONTROLLERS.md: Switch Pro defaults (same physical layout as Xbox One / Joy-Con Pair)"
       }
      ]
     }
@@ -1608,12 +1620,40 @@
    "actions": [
     {
      "name": "gear",
-     "status": "looked_up",
+     "status": "guessed",
      "sources": [
       {
        "kind": "doc",
-       "at": "2026-12-14",
-       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+       "at": "2026-12-26",
+       "note": "docs/CONTROLLERS.md: Switch Pro defaults (same physical layout as Xbox One / Joy-Con Pair)"
+      },
+      {
+       "kind": "web",
+       "url": "https://flyawaysimulation.com/news/4965/",
+       "at": "2026-12-26",
+       "title": "MSFS default Xbox controller layout"
+      }
+     ]
+    },
+    {
+     "name": "arm",
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "doc",
+       "at": "2026-12-26",
+       "note": "docs/CONTROLLERS.md: Switch Pro defaults (same physical layout as Xbox One / Joy-Con Pair)"
+      }
+     ]
+    },
+    {
+     "name": "throttleHold",
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "doc",
+       "at": "2026-12-26",
+       "note": "docs/CONTROLLERS.md: Switch Pro defaults (same physical layout as Xbox One / Joy-Con Pair)"
       }
      ]
     }
@@ -1641,7 +1681,25 @@
    "label": "X",
    "kind": "button",
    "order": 8,
-   "actions": [],
+   "actions": [
+    {
+     "name": "parkingBrake",
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "doc",
+       "at": "2026-12-26",
+       "note": "docs/CONTROLLERS.md: Switch Pro defaults (same physical layout as Xbox One / Joy-Con Pair)"
+      },
+      {
+       "kind": "web",
+       "url": "https://flyawaysimulation.com/news/4965/",
+       "at": "2026-12-26",
+       "title": "MSFS default Xbox controller layout"
+      }
+     ]
+    }
+   ],
    "status": "looked_up",
    "sources": [
     {
@@ -1667,24 +1725,31 @@
    "order": 9,
    "actions": [
     {
-     "name": "throttleHold",
-     "status": "looked_up",
+     "name": "flaps",
+     "way": -1,
+     "status": "guessed",
      "sources": [
       {
        "kind": "doc",
-       "at": "2026-12-14",
-       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+       "at": "2026-12-26",
+       "note": "docs/CONTROLLERS.md: Switch Pro defaults (same physical layout as Xbox One / Joy-Con Pair)"
+      },
+      {
+       "kind": "web",
+       "url": "https://flyawaysimulation.com/news/4965/",
+       "at": "2026-12-26",
+       "title": "MSFS default Xbox controller layout"
       }
      ]
     },
     {
      "name": "turtle",
-     "status": "looked_up",
+     "status": "guessed",
      "sources": [
       {
        "kind": "doc",
-       "at": "2026-12-14",
-       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+       "at": "2026-12-26",
+       "note": "docs/CONTROLLERS.md: Switch Pro defaults (same physical layout as Xbox One / Joy-Con Pair)"
       }
      ]
     }
@@ -1714,13 +1779,20 @@
    "order": 10,
    "actions": [
     {
-     "name": "flightMode",
-     "status": "looked_up",
+     "name": "flaps",
+     "way": 1,
+     "status": "guessed",
      "sources": [
       {
        "kind": "doc",
-       "at": "2026-12-14",
-       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+       "at": "2026-12-26",
+       "note": "docs/CONTROLLERS.md: Switch Pro defaults (same physical layout as Xbox One / Joy-Con Pair)"
+      },
+      {
+       "kind": "web",
+       "url": "https://flyawaysimulation.com/news/4965/",
+       "at": "2026-12-26",
+       "title": "MSFS default Xbox controller layout"
       }
      ]
     }
@@ -1748,7 +1820,25 @@
    "label": "ZL",
    "kind": "trigger",
    "order": 11,
-   "actions": [],
+   "actions": [
+    {
+     "name": "brake",
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "doc",
+       "at": "2026-12-26",
+       "note": "docs/CONTROLLERS.md: Switch Pro defaults (same physical layout as Xbox One / Joy-Con Pair)"
+      },
+      {
+       "kind": "web",
+       "url": "https://www.aerofly.com/dokuwiki/doku.php/manual:controls",
+       "at": "2026-12-26",
+       "title": "Aerofly FS controls manual"
+      }
+     ]
+    }
+   ],
    "status": "looked_up",
    "sources": [
     {
@@ -1772,7 +1862,19 @@
    "label": "ZR",
    "kind": "trigger",
    "order": 12,
-   "actions": [],
+   "actions": [
+    {
+     "name": "fastForward",
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "doc",
+       "at": "2026-12-26",
+       "note": "docs/CONTROLLERS.md: Switch Pro defaults (same physical layout as Xbox One / Joy-Con Pair)"
+      }
+     ]
+    }
+   ],
    "status": "looked_up",
    "sources": [
     {
@@ -1798,13 +1900,13 @@
    "order": 13,
    "actions": [
     {
-     "name": "reset",
-     "status": "looked_up",
+     "name": "view",
+     "status": "guessed",
      "sources": [
       {
        "kind": "doc",
-       "at": "2026-12-14",
-       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+       "at": "2026-12-26",
+       "note": "docs/CONTROLLERS.md: Switch Pro defaults (same physical layout as Xbox One / Joy-Con Pair)"
       }
      ]
     }
@@ -1834,13 +1936,13 @@
    "order": 14,
    "actions": [
     {
-     "name": "arm",
-     "status": "looked_up",
+     "name": "menu",
+     "status": "guessed",
      "sources": [
       {
        "kind": "doc",
-       "at": "2026-12-14",
-       "note": "docs/CONTROLLERS.md, Suggestions, By type (the game's own usual choices)"
+       "at": "2026-12-26",
+       "note": "docs/CONTROLLERS.md: Switch Pro defaults (same physical layout as Xbox One / Joy-Con Pair)"
       }
      ]
     }
@@ -1868,7 +1970,19 @@
    "label": "Left stick (press)",
    "kind": "button",
    "order": 15,
-   "actions": [],
+   "actions": [
+    {
+     "name": "reset",
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "doc",
+       "at": "2026-12-26",
+       "note": "docs/CONTROLLERS.md: Switch Pro defaults (same physical layout as Xbox One / Joy-Con Pair)"
+      }
+     ]
+    }
+   ],
    "status": "looked_up",
    "sources": [
     {
@@ -1892,7 +2006,25 @@
    "label": "Right stick (press)",
    "kind": "button",
    "order": 16,
-   "actions": [],
+   "actions": [
+    {
+     "name": "resetView",
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "doc",
+       "at": "2026-12-26",
+       "note": "docs/CONTROLLERS.md: Switch Pro defaults (same physical layout as Xbox One / Joy-Con Pair)"
+      },
+      {
+       "kind": "web",
+       "url": "https://strategywiki.org/wiki/Ace_Combat_7:_Skies_Unknown/Controls",
+       "at": "2026-12-26",
+       "title": "Ace Combat 7 Switch default controls"
+      }
+     ]
+    }
+   ],
    "status": "looked_up",
    "sources": [
     {
@@ -1916,7 +2048,26 @@
    "label": "D-pad up",
    "kind": "button",
    "order": 17,
-   "actions": [],
+   "actions": [
+    {
+     "name": "lookUp",
+     "way": 1,
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "doc",
+       "at": "2026-12-26",
+       "note": "docs/CONTROLLERS.md: Switch Pro defaults (same physical layout as Xbox One / Joy-Con Pair)"
+      },
+      {
+       "kind": "web",
+       "url": "https://strategywiki.org/wiki/Ace_Combat_7:_Skies_Unknown/Controls",
+       "at": "2026-12-26",
+       "title": "Ace Combat 7 Switch default controls"
+      }
+     ]
+    }
+   ],
    "status": "looked_up",
    "sources": [
     {
@@ -1940,7 +2091,26 @@
    "label": "D-pad down",
    "kind": "button",
    "order": 18,
-   "actions": [],
+   "actions": [
+    {
+     "name": "lookUp",
+     "way": -1,
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "doc",
+       "at": "2026-12-26",
+       "note": "docs/CONTROLLERS.md: Switch Pro defaults (same physical layout as Xbox One / Joy-Con Pair)"
+      },
+      {
+       "kind": "web",
+       "url": "https://strategywiki.org/wiki/Ace_Combat_7:_Skies_Unknown/Controls",
+       "at": "2026-12-26",
+       "title": "Ace Combat 7 Switch default controls"
+      }
+     ]
+    }
+   ],
    "status": "looked_up",
    "sources": [
     {
@@ -1964,7 +2134,26 @@
    "label": "D-pad left",
    "kind": "button",
    "order": 19,
-   "actions": [],
+   "actions": [
+    {
+     "name": "lookSide",
+     "way": -1,
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "doc",
+       "at": "2026-12-26",
+       "note": "docs/CONTROLLERS.md: Switch Pro defaults (same physical layout as Xbox One / Joy-Con Pair)"
+      },
+      {
+       "kind": "web",
+       "url": "https://strategywiki.org/wiki/Ace_Combat_7:_Skies_Unknown/Controls",
+       "at": "2026-12-26",
+       "title": "Ace Combat 7 Switch default controls"
+      }
+     ]
+    }
+   ],
    "status": "looked_up",
    "sources": [
     {
@@ -1988,7 +2177,26 @@
    "label": "D-pad right",
    "kind": "button",
    "order": 20,
-   "actions": [],
+   "actions": [
+    {
+     "name": "lookSide",
+     "way": 1,
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "doc",
+       "at": "2026-12-26",
+       "note": "docs/CONTROLLERS.md: Switch Pro defaults (same physical layout as Xbox One / Joy-Con Pair)"
+      },
+      {
+       "kind": "web",
+       "url": "https://strategywiki.org/wiki/Ace_Combat_7:_Skies_Unknown/Controls",
+       "at": "2026-12-26",
+       "title": "Ace Combat 7 Switch default controls"
+      }
+     ]
+    }
+   ],
    "status": "looked_up",
    "sources": [
     {
@@ -2036,7 +2244,19 @@
    "label": "Capture",
    "kind": "button",
    "order": 22,
-   "actions": [],
+   "actions": [
+    {
+     "name": "outsideView",
+     "status": "guessed",
+     "sources": [
+      {
+       "kind": "doc",
+       "at": "2026-12-26",
+       "note": "docs/CONTROLLERS.md: Switch Pro defaults (same physical layout as Xbox One / Joy-Con Pair)"
+      }
+     ]
+    }
+   ],
    "status": "looked_up",
    "sources": [
     {

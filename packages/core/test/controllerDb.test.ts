@@ -267,8 +267,9 @@ test('a layout becomes a mapping in the pilot\'s stick mode', () => {
   assert.equal(m2.roll?.channel, 2);
   assert.equal(m2.pitch?.channel, 3);
   assert.equal(m2.yaw?.channel, 0);
-  assert.equal(m2.arm?.channel, 4 + 9, 'plus arms');
-  assert.equal(m2.reset?.channel, 4 + 8);
+  assert.equal(m2.arm?.channel, 4 + 2, 'Y arms');
+  assert.equal(m2.reset?.channel, 4 + 10, 'LS resets');
+  assert.equal(m2.menu?.channel, 4 + 9, 'plus pauses');
   assert.equal(m2.flightMode?.step, true, 'a button steps through the modes');
   const m1 = controlsFromMapping(SEED_DB, layout, 1);
   assert.equal(m1.throttle?.channel, 3, 'Mode 1: throttle on the right stick');
@@ -518,7 +519,7 @@ test('a layout as a game controller file, and a file back as channels for a layo
     const read = readControllerFile(controllerToFile('057e:2009', p), 'x.controller.json')!;
     assert.equal(read.model, '057e:2009');
     const { list, split } = channelsFromProfile(read.controller);
-    assert.deepEqual(split, []);
+    assert.deepEqual([...split].sort(), ['flaps', 'lookSide', 'lookUp']);
     assert.equal(list.find((c) => c.action === 'throttle')?.channel, 1, `throttle back on its channel in mode ${mode}`);
     assert.ok(list.every((c) => layout.channels.some((f) => f.channel === c.channel)), 'only the layout\'s channels');
   }

@@ -312,15 +312,16 @@ The usual choice per function, shown in the ? help and proposed by the guided ca
 | Reset | momentary switch or button | Back / View | base button | yoke button | wheel button |
 | Change view | momentary button | top face button | hat | hat | d-pad |
 
-#### Nintendo Switch Joy-Con defaults (paired and single sideways)
-The seed defaults for the three Joy-Con models (`nintendo-joy-con-pair`, `nintendo-joy-con-l`,
-`nintendo-joy-con-r`) combine our gamepad conventions with common flight-sim defaults:
-- **Paired Joy-Cons (`057e:200e`):** follow the shipped Xbox-style gamepad layout by physical
-  position (Nintendo's `B/A/Y/X` sit where Xbox's `A/B/X/Y` sit), with flaps up/down on `L`/`R`
-  (as in *Microsoft Flight Simulator* 2020/2024 on `LB`/`RB`), wheel brakes on `ZL`, camera look
-  on the directional buttons and reset view on `RS` (as in *Ace Combat 7* on Switch), menu on `+`,
-  view on `−`, `HOME` left unassigned (OS-reserved), and the extra `Capture` button set to
-  outside view.
+#### Nintendo Switch Pro Controller and Joy-Con defaults
+The seed defaults for the Switch Pro (`nintendo-switch-pro`, `057e:2009`) and the three Joy-Con
+models (`nintendo-joy-con-pair`, `nintendo-joy-con-l`, `nintendo-joy-con-r`) combine our gamepad
+conventions with common flight-sim defaults:
+- **Switch Pro (`057e:2009`) and paired Joy-Cons (`057e:200e`):** follow the shipped Xbox-style
+  gamepad layout by physical position (Nintendo's `B/A/Y/X` sit where Xbox's `A/B/X/Y` sit), with
+  flaps up/down on `L`/`R` (as in *Microsoft Flight Simulator* 2020/2024 on `LB`/`RB`), wheel
+  brakes on `ZL`, camera look on the directional buttons and reset view on `RS` (as in *Ace
+  Combat 7* on Switch), menu on `+`, view on `−`, `HOME` left unassigned (OS-reserved), and the
+  extra `Capture` button set to outside view.
 - **Single Joy-Con held sideways (`057e:2006` and `057e:2007`):** each single Joy-Con has one
   stick, two rail shoulders (`SL`/`SR`), and four rotated thumb buttons. Both models map the same
   physical positions so switching hands feels identical: stick = roll and pitch, stick press =
