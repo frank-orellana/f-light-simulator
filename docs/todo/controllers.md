@@ -101,7 +101,6 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       layout for browsers has pitch turned over by hand in the local database, the desktop app's and
       the built-in ones do not. Which is right for the desktop app: to-test/controllers.md, part 4. And neither has SB, so no flight mode switch: move it
       on the controller page.
-- [ ] Voice commands, feasibility first (Frank, 2026-12-26): check whether spoken commands can work,
-      e.g. "cadet: look left", "open menu", "mode acro", "speed 4x". Either downloadable recognition
-      files or Android's or the platform's own voice recognition, without costing performance.
-      Write the findings before building anything.
+- [ ] Voice commands (Frank, 2026-12-26): the findings are in docs/VOICE_COMMANDS.md. Frank decides
+      whether to build them; first the measurements its Performance section lists, on the kPad and in
+      the desktop app.
