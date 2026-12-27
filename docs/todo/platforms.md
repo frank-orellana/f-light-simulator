@@ -20,8 +20,8 @@ Features that work in Chrome on a computer but need their own code or a test els
 whole list, with the code each touches: [PLATFORMS.md](../PLATFORMS.md). Each item ends with the
 platforms it affects. Sound and full screen on the keyboard are in [Screen and settings](screen.md).
 
-- [ ] Full screen in the apps: hide the system bars (Android immersive mode, the iOS status bar).
-      The Full screen button stays hidden on iPhone (`canFullscreen`). *Android and iOS apps.*
+- [ ] Full screen in the iOS app: hide the status bar, as the Android app hides its bars (`ui/fullscreen.ts`).
+      The Full screen button stays hidden on iPhone (`canFullscreen`). *iOS app.*
 - [ ] Turning the screen in the iOS app (none yet): `screen.orientation.lock` never works on
       iPhone; give it a plugin like the Android app's (`ScreenTurnPlugin.java`), or a fixed
       orientation in its settings. *iOS app.*

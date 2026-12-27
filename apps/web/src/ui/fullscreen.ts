@@ -16,6 +16,7 @@ const leftListeners = new Set<() => void>();
 let leavingByButton = false;
 document.addEventListener('fullscreenchange', () => {
   fullscreen.value = document.fullscreenElement !== null;
+  if (inAndroidApp) hideBars(fullscreen.value);
   if (fullscreen.value) {
     keyboard?.lock?.(['Escape']).catch(() => { /* refused: Esc leaves full screen */ });
     return;
@@ -28,6 +29,10 @@ document.addEventListener('fullscreenchange', () => {
 export function onFullscreenLeft(left: () => void): () => void {
   leftListeners.add(left);
   return () => { leftListeners.delete(left); };
+}
+/** The Android app's page fills its window either way: the phone's own bars are what full screen takes away. */
+function hideBars(hide: boolean) {
+  import('@capacitor/core').then(({ SystemBars }) => (hide ? SystemBars.hide() : SystemBars.show())).catch(reportAsyncError);
 }
 export function toggleFullscreen() {
   if (document.fullscreenElement) {

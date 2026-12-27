@@ -13,6 +13,8 @@ import android.widget.FrameLayout;
 import android.widget.ImageView;
 import androidx.activity.EdgeToEdge;
 import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.WebViewListener;
@@ -25,6 +27,9 @@ public class MainActivity extends BridgeActivity {
         registerUpdates();
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this); // under the system bars: the page keeps clear of them (env(safe-area-inset-*))
+        // In full screen (ui/fullscreen.ts) a swipe from the edge shows them for a moment, not for good.
+        WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView())
+            .setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
         askForFastestScreen();
         askForLocalNetwork();
         if (bridge != null) coverUntilPageShows();
