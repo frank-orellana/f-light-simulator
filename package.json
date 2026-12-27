@@ -47,6 +47,7 @@
     "ground": "pnpm --filter asset-pipeline ground",
     "knip": "knip",
     "tidy": "node scripts/tidy.mjs",
+    "done": "node scripts/done.ts",
     "lint": "eslint \"apps/**/src/**/*.{ts,vue}\" \"packages/core/src/**/*.ts\" --max-warnings 0"
   },
   "devDependencies": {

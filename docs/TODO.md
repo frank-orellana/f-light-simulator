@@ -15,7 +15,7 @@ Finished items: [DONE.md](others/DONE.md); open it only to check history.
 
 Bigger items are split into sub-items that can each be done, reviewed and ticked on their own.
 A parent item is done when all its sub-items are. When an item is finished, move it to the
-current month's done file in the same commit, so area files hold no `[x]` lines.
+current week's done file in `docs/others/done/` (use `pnpm done move`) in the same commit, so area files hold no `[x]` lines.
 
 ### Legend
 [ ]: Not started.

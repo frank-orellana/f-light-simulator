@@ -258,6 +258,13 @@
       "category": "quality",
       "runnable": true
     },
+    "done": {
+      "summary": "Moves a finished item from docs/todo/*.md to the current week's done file, or appends a new done item.",
+      "details": "Usage: pnpm done move <todo-file> \"<substring>\" [--section \"<Heading>\"] [--note \"<extra>\"] or pnpm done add --section \"<Heading>\" \"<text>\".",
+      "category": "quality",
+      "runnable": false,
+      "reason": "Edits markdown files — run with arguments from your terminal."
+    },
     "knip": {
       "summary": "Lists files, exports and dependencies nothing uses, across every workspace project.",
       "details": "Configured in knip.json. Part of check.",
