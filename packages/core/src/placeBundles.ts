@@ -20,6 +20,20 @@ export const BUNDLE_BUDGET_BYTES: Record<BuildTarget, number> = {
   steam: 1024 * MB,
 };
 
+/** The targets played on phones, tablets and the headset, or in a browser: a place they bundle stays small. */
+export const SMALL_PLACE_TARGETS: readonly BuildTarget[] = ['web', 'android', 'ios', 'quest'];
+
+/**
+ * How much one place may take, MiB as `pnpm places:bundle` counts them (todo/geodata.md, settled
+ * 2026-12-27 on Frank's idea of 2026-12-23): 15 for a place any web, Android, iOS or Quest build
+ * bundles; up to 40 for one only the desktop or Steam builds bundle, for sharper imagery.
+ */
+export const PLACE_BUDGET_MB = { small: 15, large: 40 } as const;
+
+/** The most a place with these bundleIn marks may take, MiB. */
+export const placeBudgetMb = (bundleIn: readonly BuildTarget[]): number =>
+  bundleIn.some((t) => SMALL_PLACE_TARGETS.includes(t)) ? PLACE_BUDGET_MB.small : PLACE_BUDGET_MB.large;
+
 export const isBuildTarget = (t: unknown): t is BuildTarget =>
   typeof t === 'string' && (BUILD_TARGETS as readonly string[]).includes(t);
 
@@ -58,7 +72,7 @@ export function bundleMarkProblems(index: PlaceIndex): string[] {
   return problems;
 }
 
-/** The places a target's package carries and whether they fit its budget. */
+/** The places a target's package carries and whether they fit its budget, and each its own (budget 0: no limit, either). */
 export function bundlePlan(index: PlaceIndex, target: BuildTarget, budget = BUNDLE_BUDGET_BYTES[target]): BundlePlan {
   if (!isBuildTarget(target)) throw new Error(`no build target ${String(target)}`);
   const problems = bundleMarkProblems(index);
@@ -76,6 +90,12 @@ export function bundlePlan(index: PlaceIndex, target: BuildTarget, budget = BUND
     }
   }
   const bytes = places.reduce((n, p) => n + p.bytes, 0);
+  if (budget > 0) {
+    for (const p of places) {
+      const most = placeBudgetMb(p.bundleIn);
+      if (p.bytes > most * MB) problems.push(`${p.slug}: ${(p.bytes / MB).toFixed(1)} MB, over the ${most} MB a place it is bundled with may take`);
+    }
+  }
   if (budget > 0 && bytes > budget) {
     problems.push(`${target}: places take ${(bytes / MB).toFixed(1)} MB, over its ${(budget / MB).toFixed(0)} MB budget`);
   }
