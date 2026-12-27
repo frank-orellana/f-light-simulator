@@ -319,6 +319,8 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
 
 ## Screen
 
+- iPhone and iPad: with the ringer switch on mute the game stays silent (Frank, 2026-12-27): sounding anyway
+  would stop the player's own music.
 ### Decided
 
 - **Fall is the default season** (Frank, 2026-12-25). A player who already has settings keeps theirs.
