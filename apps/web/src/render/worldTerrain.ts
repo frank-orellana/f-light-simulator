@@ -32,7 +32,7 @@ import { photoChain } from './photoChain';
 import { createWorldWater } from './worldWater';
 import { placeFetch } from '../platform/placeFiles';
 import { isTile } from './isTile';
-import { fetchOwnTile, fetchRemoteTile } from './worldFiles';
+import { fetchOwnTile, fetchPhoto, fetchRemoteTile } from './worldFiles';
 import { createBatch, type Hooks } from './batch';
 import { fillGround, pickFar } from './farGround';
 import type { BuildQueue } from './buildQueue';
@@ -338,15 +338,7 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
     throw new Error(String(local?.status ?? 404));
   }
 
-  async function fetchImageryBlob(name: string): Promise<Blob | undefined> {
-    const isImg = (r: Response | undefined) => r?.ok && (r.headers.get('content-type') || '').startsWith('image/');
-    const packed = map?.bundledTiles && await bundled(`tiles/imagery/${name}.jpg`);
-    if (isImg(packed)) return packed!.blob();
-    const local = await fetchOwnTile(`imagery/${name}.jpg`);
-    if (isImg(local)) return local!.blob();
-    const remote = await fetchRemoteTile(`imagery/${name}.jpg?v=${WORLD_PHOTO_VERSION}`).catch(() => undefined);
-    return isImg(remote) ? remote!.blob() : undefined;
-  }
+  const fetchImageryBlob = (name: string) => fetchPhoto(name, map?.bundledTiles);
 
   /** Draws a tile with a photo, or in its corners' colours. */
   function paint(entry: Loaded, photo?: ImageryEntry) {

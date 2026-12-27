@@ -1,8 +1,9 @@
 // What the streamed world layers (worldTerrain, worldTrees, worldBuildings, worldAeroways) share:
 // fetching their tile files, whether the ground is in under a tile, and the paving they keep off.
 import type { FieldMap, Structure } from '@f-light/core/map';
-import { tileRect, type TileKey } from '@f-light/core/worldTiles';
+import { tileRect, WORLD_PHOTO_VERSION, type TileKey } from '@f-light/core/worldTiles';
 import { readPack, tileIn } from '@f-light/core/tilePacks';
+import { placeFetch } from '../platform/placeFiles';
 import { remoteTileAt } from '../platform/places';
 import { isTile } from './isTile';
 
@@ -66,6 +67,17 @@ const OWN = __OWN_TILES__;
 export async function fetchOwnTile(file: string): Promise<Response | undefined> {
   const [layer, zoom, column, row] = file.split('/'), area = OWN[`${layer}/${zoom}`], x = parseInt(column, 10), y = parseInt(row, 10);
   return area && x >= area[0] && x <= area[1] && y >= area[2] && y <= area[3] ? fetch(`tiles/${file}`).catch(() => undefined) : undefined;
+}
+
+/** The photo of a tile (13/2466/3037): the place's own (FieldMap.bundledTiles), the game's, or the places server's; undefined: there is none. */
+export async function fetchPhoto(name: string, bundled?: FieldMap['bundledTiles']): Promise<Blob | undefined> {
+  const isImg = (r: Response | undefined): r is Response => !!r?.ok && (r.headers.get('content-type') || '').startsWith('image/');
+  const kept = bundled?.get(`tiles/imagery/${name}.jpg`), packed = kept && await placeFetch(kept).catch(() => undefined);
+  if (packed && isImg(packed)) return packed.blob();
+  const local = await fetchOwnTile(`imagery/${name}.jpg`);
+  if (isImg(local)) return local.blob();
+  const remote = await fetchRemoteTile(`imagery/${name}.jpg?v=${WORLD_PHOTO_VERSION}`).catch(() => undefined);
+  return isImg(remote) ? remote.blob() : undefined;
 }
 
 let waiting = 0;
