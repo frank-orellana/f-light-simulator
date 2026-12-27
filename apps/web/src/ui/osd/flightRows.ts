@@ -49,3 +49,10 @@ export function flightRows(osd: OsdSettings, status: Status, controls: Controls)
   if (status.flapMax) rows.push({ label: t.osd.flaps, parts: [{ text: `${(status.flap * 180 / Math.PI).toFixed(0)}°` }], flaps: true });
   return rows;
 }
+
+/** Whether two lists of rows look the same. */
+export const sameRows = (a: readonly FlightRow[], b: readonly FlightRow[]) => a.length === b.length && a.every((row, i) => {
+  const other = b[i];
+  return row.label === other.label && !row.warn === !other.warn && row.flaps === other.flaps && row.parts.length === other.parts.length
+    && row.parts.every((part, k) => part.text === other.parts[k].text && part.unit === other.parts[k].unit);
+});

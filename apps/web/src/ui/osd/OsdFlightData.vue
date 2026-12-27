@@ -4,14 +4,18 @@ import type { OsdSettings } from '@f-light/core/settings';
 import { controls, status } from '../live';
 import FlapsGauge from './FlapsGauge.vue';
 import FlapsLever from './FlapsLever.vue';
-import { flightRows } from './flightRows';
+import { flightRows, sameRows, type FlightRow } from './flightRows';
 
-defineOptions({ live: true }); // follows every frame, as it should (dev/renderGuard.ts)
+defineOptions({ live: true }); // follows the flight, as it should (dev/renderGuard.ts)
 
 /** lever: buttons for the flaps in place of their readout; noFlaps: they show elsewhere. */
 const props = defineProps<{ osd: OsdSettings; lever?: boolean; noFlaps?: boolean }>();
 defineEmits<{ flaps: [step: 1 | -1] }>();
-const rows = computed(() => flightRows(props.osd, status, controls).filter((row) => !(row.flaps && (props.lever || props.noFlaps))));
+// The values move every frame, the text seldom: the same rows as before, and nothing is rendered.
+const rows = computed<FlightRow[]>((before) => {
+  const now = flightRows(props.osd, status, controls).filter((row) => !(row.flaps && (props.lever || props.noFlaps)));
+  return before && sameRows(before, now) ? before : now;
+});
 </script>
 
 <template>
