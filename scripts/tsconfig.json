@@ -1,0 +1,11 @@
+{
+  // Type check and editor Node types for root scripts/*.ts.
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "target": "ES2024",
+    "lib": ["ES2024"],
+    "types": ["node"],
+    "resolveJsonModule": true
+  },
+  "include": ["*.ts"]
+}

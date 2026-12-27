@@ -54,6 +54,7 @@
   },
   "devDependencies": {
     "@ast-grep/cli": "^0.51.4",
+    "@types/node": "^24.19.5",
     "eslint": "^10.17.0",
     "eslint-plugin-vue": "^10.14.0",
     "knip": "^6.58.0",

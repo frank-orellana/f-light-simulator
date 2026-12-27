@@ -25,6 +25,7 @@ const STEPS = [
   ...PROJECTS.map((name) => [`types: ${name.replace('@f-light/', '')}`, `pnpm --filter ${name} build`]),
   ...PROJECTS.map((name) => [`tests: ${name.replace('@f-light/', '')}`, `pnpm --filter ${name} test`]),
   ['types: virtual-controller', 'pnpm --filter virtual-controller build'], // played by hand: it needs its Pico
+  ['types: scripts', 'pnpm exec tsc --noEmit -p scripts/tsconfig.json'],
   // The web app's types and build are above; its tests are scans of its sources and profile
   // sync's run through Vite's module loader, with no browser.
   ['tests: web', 'pnpm --filter @f-light/web test'],

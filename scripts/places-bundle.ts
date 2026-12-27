@@ -40,7 +40,7 @@ if (!existsSync(indexPath)) {
 const index = JSON.parse(readFileSync(indexPath, 'utf8')) as PlaceIndex;
 const source = releasedContent(root, index);
 const { plan, selected, delivery } = deliveryPlan(index, source, target);
-const places = index.places.filter(p => selected.has('place:' + p.slug));
+const places = index.places.filter(p => selected.has(`place:${p.slug}`));
 const left = index.places.filter(p => !places.includes(p));
 const isModel = (p: { key: string }) => p.key.startsWith('asset:');
 const bundled = delivery.files.filter(p => p.bundled), inferred = plan.inferred.filter(p => !isModel(p)), models = bundled.filter(isModel);

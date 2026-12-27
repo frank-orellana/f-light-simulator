@@ -196,6 +196,9 @@ importers:
       '@ast-grep/cli':
         specifier: ^0.51.4
         version: 0.51.4
+      '@types/node':
+        specifier: ^24.19.5
+        version: 24.19.5
       eslint:
         specifier: ^10.17.0
         version: 10.17.0(jiti@2.7.0)(supports-color@10.2.2)
