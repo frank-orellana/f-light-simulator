@@ -156,7 +156,8 @@ test('OSD elements for some aircraft only', () => {
   // A drone has its Betaflight-style OSD in place of the attitude indicator.
   assert.equal(osdItemFor('droneOsd', 'drone'), true);
   assert.equal(osdItemFor('attitude', 'drone'), false);
-  assert.equal(osdItemFor('droneOsd', 'helicopter'), false);
+  assert.equal(osdItemFor('droneOsd', 'helicopter'), true); // an RC one's FPV camera
+  assert.equal(osdItemFor('droneOsd', 'airplane'), false); // in the radio's picture only
 });
 
 test('a device holding the frame rate at 30 is told from a slow one', () => {

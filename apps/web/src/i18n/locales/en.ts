@@ -138,16 +138,16 @@ export const en = {
     items: {
       flightData: 'Flight data', attitude: 'Attitude and heading', performance: 'Frame rate',
       radioScreen: 'Radio screen', race: 'Race info', homeArrow: 'Arrow to the start',
-      controls: 'Airplane controls', droneOsd: 'Drone OSD (Betaflight)',
+      controls: 'Airplane controls', droneOsd: 'FPV OSD',
     },
-    attitudeNote: 'Airplanes and helicopters. Drones have their own horizon in the drone OSD.',
-    droneOsdNote: 'Drones only: craft name, horizon, crosshair, battery, flight mode, fly timer and warnings, as Betaflight shows them.',
+    attitudeNote: 'Airplanes and helicopters. Drones have their own horizon in the FPV OSD.',
+    droneOsdNote: 'Drones and RC helicopters, over the picture of their FPV camera: name, horizon, crosshair, battery, flight mode, fly timer and warnings, as Betaflight and Rotorflight show them.',
     // As Betaflight shows them, in English capitals in every language.
-    // As EdgeTX names its sensors, the same in every language.
+    // In VR: as EdgeTX names its sensors, the same in every language.
     telemetry: { volts: 'Bat', current: 'Curr', alt: 'Alt', speed: 'GSpd' },
     drone: { crashFlip: 'CRASH FLIP', lowBattery: 'LOW BATTERY' },
     controlsNote: 'Airplanes only: the throttle lever, the rudder pedals, and the yoke or stick as you move them.',
-    radioScreenNote: 'Ground view only: the screen of the radio in your hands, with an airplane’s telemetry along its bottom as EdgeTX shows it.',
+    radioScreenNote: 'Ground view only: the screen of the radio in your hands, with the camera’s picture and the OSD its flight controller draws on it.',
     raceNote: 'In races only: the clock, lap, gate and lap times.',
     homeArrowNote: 'In free flight a pillar of light stands at the start, and an arrow at the edge of the screen points to it when it is out of sight. Not in the ground view.',
     bySwitch: (mode: string) => `${mode} (switch)`,

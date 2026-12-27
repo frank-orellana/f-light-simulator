@@ -77,15 +77,18 @@ const SAMPLE_RACE: RaceSnapshot = {
 };
 const extra = (item: PlacedOsdItem) => (item === 'race' ? { snapshot: props.race?.() ?? SAMPLE_RACE, pb: props.racePb }
   : item === 'controls' ? { yoke: !!spec.value?.flight?.look.cockpit.cabin }
-  : item === 'droneOsd' ? { scale: scaleOf(item), name: t.aircraft[props.aircraft as keyof typeof t.aircraft]?.name }
+  : item === 'droneOsd' ? { scale: scaleOf(item), aircraft: props.aircraft, units: props.osd.units }
   : item === 'flightData' ? { lever: props.flapsLever && !props.editing && !compact.value, noFlaps: props.flapsLever && !props.editing, onFlaps: (step: 1 | -1) => emit('flaps', step) }
-  : item === 'radioScreen' ? { telemetry: category.value === 'airplane', units: props.osd.units, stickMode: props.stickMode } : {});
+  : item === 'radioScreen' ? { aircraft: props.aircraft, units: props.osd.units, stickMode: props.stickMode } : {});
 /** Elements that belong to some views only; shown in every view while editing, to place them. */
 // In the ground view the pilot stands at the start: no arrow needed.
 const ONLY_IN: Partial<Record<OsdItem, View[]>> = { radioScreen: ['ground'], homeArrow: ['cockpit', 'chase'] };
+/** The OSD is in the video: a helicopter's in its FPV view alone, a drone's in every view but the ground, where the radio's screen has it. */
+const inVideo = () => !!spec.value?.flight?.look.cockpit.fpv && (props.editing || props.view === 'cockpit'
+  || (category.value === 'drone' && (props.view === 'chase' || !on('radioScreen'))));
 const IN_LESSONS_HIDDEN: OsdItem[] = ['flightData', 'attitude'];
 const on = (item: OsdItem) => props.osd.show[item];
-const shown = (item: OsdItem) => on(item) && osdItemFor(item, category.value) && (props.editing
+const shown = (item: OsdItem) => on(item) && osdItemFor(item, category.value) && (item !== 'droneOsd' || inVideo()) && (props.editing
   || ((ONLY_IN[item]?.includes(props.view) ?? true) && !(props.lesson && IN_LESSONS_HIDDEN.includes(item))
     && (item !== 'race' || !!props.race)));
 

@@ -32,6 +32,8 @@ export interface PutBack { to: 'start' | 'inPlace' | 'respawn'; why: PutBackWhy;
 export interface SessionStatus {
   /** Horizontal metres from the start. */
   distance: number;
+  /** The compass way to the start from the aircraft, rad from +z towards +x. */
+  startHeading: number;
   /** Beyond the field's perimeter. */
   outside: boolean;
   /** Whole seconds until the automatic reset after a crash; 0 when not counting. */
@@ -53,7 +55,7 @@ const wholeSeconds = (left: number | undefined) => (left === undefined ? 0 : Mat
 
 export class FlightSession {
   readonly sim: Simulation;
-  readonly status: SessionStatus = { distance: 0, outside: false, resetIn: 0, returnIn: 0, perimeter: 0, perimeterX: 0, perimeterZ: 0, assistBySwitch: false };
+  readonly status: SessionStatus = { distance: 0, startHeading: 0, outside: false, resetIn: 0, returnIn: 0, perimeter: 0, perimeterX: 0, perimeterZ: 0, assistBySwitch: false };
   private crashLeft: number | undefined; // counts down while crashed and running
   private outsideLeft: number | undefined; // counts down while outside, flying and running
 
@@ -291,6 +293,7 @@ export class FlightSession {
     const { position } = this.aircraft.state;
     const [x, , z] = this.startAt?.position ?? this.map.start;
     this.status.distance = Math.hypot(position[0] - x, position[2] - z);
+    this.status.startHeading = Math.atan2(x - position[0], z - position[2]);
     this.status.outside = !this.inside(position[0], position[2]);
     this.status.perimeter = flyingArea(this.map, this.standing, this.span);
     [this.status.perimeterX, this.status.perimeterZ] = flyingAreaCentre(this.map, this.standing);

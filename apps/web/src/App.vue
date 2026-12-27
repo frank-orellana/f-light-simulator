@@ -479,13 +479,11 @@ function vrAlert(): string | undefined {
   if (hint.value) return hint.value;
   return pad.value && !mapping.value && performance.now() < vrPadTipUntil ? t.vrMenu.padNotSetUp(padName.value) : undefined;
 }
-/** A drone's OSD in its FPV view, as its goggles show it, when the OSD has it on. */
+/** The OSD of a drone's or an RC helicopter's FPV view, as goggles show it, when the player has it on. */
 const vrDroneFrames = createDroneFrames();
 function vrDroneOsd() {
   if (view.value !== 'cockpit' || !flownFpv.value || !profile.value.osd.show.droneOsd) return undefined;
-  const id = osdAircraft.value;
-  if (findAircraft(id)?.category !== 'drone') return undefined;
-  return vrDroneFrames(t.aircraft[id as keyof typeof t.aircraft]?.name);
+  return vrDroneFrames(osdAircraft.value, profile.value.osd.units);
 }
 /** A lesson's card on its board: its step as TrainingHud.vue shows it, or its result. */
 /** What the lesson just finished unlocked, shown for a moment over its result. */

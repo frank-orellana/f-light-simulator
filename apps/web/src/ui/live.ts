@@ -30,6 +30,7 @@ export const status = reactive({
   assist: undefined as AssistLevel | undefined, // the level flown, switch included; none: no levels
   assistBySwitch: false, // picked by the flight mode switch, not the menu
   distance: 0, // from the start, horizontally
+  startHeading: 0, // the way to the start, rad from +z towards +x (SessionStatus)
   reach: 0, // how far out in the flying area, 0 at its middle to 1 at its edge
   outside: false, // beyond the field's perimeter
   orientation: [0, 0, 0, 1] as Quat,

@@ -314,6 +314,14 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
   menu over the paused flight, so the player gets what Esc is for either way. The game's own
   Full screen button leaves without pausing (`ui/fullscreen.ts`, `onFullscreenLeft`).
 
+- **The OSD on the video of RC aircraft** (Frank asked what airplanes and helicopters show, 2026-12-26). The camera's picture comes
+  with what the flight controller draws on it, so the radio's screen shows it for every RC aircraft, and so do the FPV views of drones and RC helicopters.
+  Each as its usual firmware has it, all of one family and look: drones [Betaflight](https://github.com/betaflight/betaflight) (it lists
+  wings too, but most airplanes fly iNav or ArduPilot); airplanes [iNav](https://github.com/iNavFlight/inav/blob/master/src/main/io/osd.c) or
+  [ArduPilot](https://ardupilot.org/plane/docs/common-osd-overview.html), with height, speed and the way home from the GPS; helicopters
+  [Rotorflight](https://github.com/rotorflight/rotorflight-firmware), built on Betaflight 4.3, with the rotor's speed. An RC airplane's cockpit view is
+  a pilot's seat, not video: no OSD there.
+
 ## Controls
 
 ### Decided

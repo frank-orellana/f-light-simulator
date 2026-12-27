@@ -1,4 +1,4 @@
-// A drone's OSD, drawn like Betaflight's default one: craft name, artificial horizon, sidebars,
+// The OSD in an RC aircraft's video, drawn like Betaflight's default one: craft name, artificial horizon, sidebars,
 // crosshair, battery, current draw and mAh drawn, flight mode, timer and warnings in white with a black outline, no background.
 // Drawn on a 2D canvas with no Vue or DOM beyond the context, so the same drawing can be shown
 // as an OSD element (OsdDrone.vue) and, later, as a texture in front of the camera in WebXR.
@@ -15,6 +15,10 @@ export interface DroneOsdFrame {
   mode?: string;
   /** The craft name, shown at the top in capitals as Betaflight does; undefined for none. */
   name?: string;
+  /** Above the ground, top left; speed: over it, or a helicopter's rotor's, top right. With their units; undefined for none. */
+  height?: string; speed?: string;
+  /** Home, for an aircraft with a GPS: how far, and how far to turn to it, rad (right positive). */
+  home?: { distance: string; turn: number };
   /** The flight timer, "MM:SS". */
   time: string;
   /** A warning, drawn while blink is on. */
@@ -24,12 +28,14 @@ export interface DroneOsdFrame {
 
 /** Rows of characters the height holds: Betaflight's NTSC screen has 13. */
 const ROWS = 13;
+/** A small screen's: fewer and larger, and no sidebars. */
+export const SMALL_ROWS = 8;
 const DEG = Math.PI / 180;
 
 /** Draws one frame over the whole canvas; w and h: its size in the units the context draws in. */
-export function drawDroneOsd(ctx: CanvasRenderingContext2D, w: number, h: number, f: DroneOsdFrame) {
+export function drawDroneOsd(ctx: CanvasRenderingContext2D, w: number, h: number, f: DroneOsdFrame, rows = ROWS) {
   ctx.clearRect(0, 0, w, h);
-  const row = h / ROWS;
+  const row = h / rows;
   const outline = Math.max(2, row * 0.22);
   ctx.font = `700 ${Math.round(row * 0.82)}px ui-monospace, Menlo, Consolas, monospace`;
   ctx.lineJoin = 'round';
@@ -60,7 +66,7 @@ export function drawDroneOsd(ctx: CanvasRenderingContext2D, w: number, h: number
   // Artificial horizon: it turns against the roll and drops as the nose rises, 4 rows at the
   // pitch limit, drawn as dashes the way the chip's horizon characters look.
   const half = Math.min(w * 0.2, row * 5);
-  const drop = f.pitch * (row * 4) / HORIZON_MAX.pitch;
+  const drop = f.pitch * (h * 4 / ROWS) / HORIZON_MAX.pitch;
   ctx.save();
   ctx.translate(cx, cy);
   ctx.rotate(-f.roll * DEG);
@@ -71,7 +77,7 @@ export function drawDroneOsd(ctx: CanvasRenderingContext2D, w: number, h: number
 
   // Sidebars: fixed, three rows up and down, with a mark at the middle.
   const side = Math.min(w * 0.32, row * 8);
-  for (const s of [-1, 1]) {
+  for (const s of rows === ROWS ? [-1, 1] : []) {
     const x = cx + s * side;
     stroke(() => {
       ctx.moveTo(x, cy - row * 3); ctx.lineTo(x, cy + row * 3);
@@ -98,9 +104,24 @@ export function drawDroneOsd(ctx: CanvasRenderingContext2D, w: number, h: number
   if (f.amps !== undefined) text(`${f.amps.toFixed(1)}A`, margin, bottom - row, 'left');
   if (f.drawn !== undefined) text(`${Math.round(f.drawn)}mAh`, w - margin, bottom - row, 'right');
 
+  // Height and distance home top left, speed top right, and the arrow home over the flight mode, as on iNav's.
+  if (f.height) text(f.height, margin, row * 0.6, 'left');
+  if (f.speed) text(f.speed, w - margin, row * 0.6, 'right');
+  if (f.home) {
+    text(f.home.distance, margin + row * 0.9, row * 1.6, 'left');
+    // A little house before it.
+    const x = margin, y = row * 1.6, a = row * 0.3;
+    stroke(() => { ctx.moveTo(x, y); ctx.lineTo(x + a, y - a); ctx.lineTo(x + 2 * a, y); ctx.moveTo(x + a * 0.4, y); ctx.lineTo(x + a * 0.4, y + a); ctx.lineTo(x + a * 1.6, y + a); ctx.lineTo(x + a * 1.6, y); }, row * 0.09);
+    ctx.save();
+    ctx.translate(cx, bottom - row * 1.15);
+    ctx.rotate(f.home.turn);
+    stroke(() => { ctx.moveTo(0, row * 0.4); ctx.lineTo(0, -row * 0.4); ctx.moveTo(-row * 0.28, -row * 0.1); ctx.lineTo(0, -row * 0.4); ctx.lineTo(row * 0.28, -row * 0.1); });
+    ctx.restore();
+  }
+
   // Craft name: top row, centred.
   if (f.name) text(f.name.toUpperCase(), cx, row * 0.6, 'center');
 
   // Warnings: under the crosshair, blinking.
-  if (f.warning && f.blink) text(f.warning, cx, cy + row * 4.2, 'center');
+  if (f.warning && f.blink) text(f.warning, cx, cy + (rows === ROWS ? row * 4.2 : row * 1.3), 'center');
 }

@@ -1,34 +1,38 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
-import { inUnits, osdClock } from '@f-light/core/instruments';
 import { DEFAULT_STICK_MODE, sticksFor, toStick, type StickMode } from '@f-light/core/input';
 import type { Units } from '@f-light/core/settings';
 import { t } from '../../i18n';
 import { controls, radioScreen, status } from '../live';
+import { createDroneFrames } from './droneFrame';
+import { drawDroneOsd, SMALL_ROWS } from './droneOsd';
 
 defineOptions({ live: true }); // follows every frame, as it should (dev/renderGuard.ts)
 
-/**
- * telemetry: an airplane's, along the screen's bottom as an EdgeTX radio shows its sensors:
- * the flight pack's volts and current, height, speed and the timer.
- */
-/** stickMode: which control each of the radio's gimbals moves; they follow the controls being flown. */
-const props = defineProps<{ telemetry?: boolean; units?: Units; stickMode?: StickMode }>();
+/** aircraft: its id. stickMode: which control each of the radio's gimbals moves; they follow the controls being flown. */
+const props = defineProps<{ aircraft: string; units: Units; stickMode?: StickMode }>();
 /** Each gimbal's stick end, as a CSS offset from its centre (x right, y down, in the gimbal's radii). */
 const gimbals = computed(() => sticksFor(props.stickMode ?? DEFAULT_STICK_MODE).map((axes) => {
   const p = toStick(axes, controls);
   return { transform: `translate(${(p.x * 70).toFixed(1)}%, ${(-p.y * 70).toFixed(1)}%)` };
 }));
-const sensors = computed(() => {
-  if (!props.telemetry) return [];
-  const u = inUnits(props.units ?? 'metric'), alt = u.height(status.height), spd = u.speed(status.speed);
-  return [
-    ...(status.volts > 0 ? [`${t.osd.telemetry.volts} ${status.volts.toFixed(1)}V`, `${t.osd.telemetry.current} ${status.amps.toFixed(1)}A`] : []),
-    `${t.osd.telemetry.alt} ${alt.value.toFixed(0)}${alt.unit}`,
-    `${t.osd.telemetry.speed} ${spd.value.toFixed(0)}${spd.unit}`,
-    osdClock(status.flyTime),
-  ];
-});
+
+// The aircraft's OSD comes with the video, as from its flight controller. A few times a second is
+// as often as anyone reads it; the horizon with it.
+const osd = ref<HTMLCanvasElement>(), OSD_MS = 66;
+const frames = createDroneFrames();
+let next = 0, drawnAt = 0;
+function drawOsd(now: number) {
+  next = requestAnimationFrame(drawOsd);
+  const c = osd.value, ctx = c?.getContext('2d');
+  if (!c || !ctx || now - drawnAt < OSD_MS) return;
+  drawnAt = now;
+  const width = c.clientWidth, height = c.clientHeight, density = devicePixelRatio * GROWN;
+  const wide = Math.round(width * density), high = Math.round(height * density);
+  if (c.width !== wide || c.height !== high) { c.width = wide; c.height = high; }
+  ctx.setTransform(density, 0, 0, density, 0, 0);
+  drawDroneOsd(ctx, width, height, frames(props.aircraft, props.units, false), SMALL_ROWS);
+}
 
 // Analog video: clear near the pilot, then snow that thickens with distance, as a small
 // video transmitter's picture breaks up: from CLEAR of the way to the flying area's edge, where
@@ -50,8 +54,12 @@ const size = computed(() => {
 // The renderer draws the onboard camera into the .screen box, under this element, so
 // nothing may paint behind the screen. Only one radio screen is drawn at a time.
 const screen = ref<HTMLElement>();
-onMounted(() => { radioScreen.value = screen.value!; });
+onMounted(() => {
+  radioScreen.value = screen.value!;
+  next = requestAnimationFrame(drawOsd);
+});
 onBeforeUnmount(() => {
+  cancelAnimationFrame(next);
   if (radioScreen.value === screen.value) radioScreen.value = null;
 });
 </script>
@@ -60,8 +68,8 @@ onBeforeUnmount(() => {
   <div class="radio" :style="{ transform: `scale(${size})` }">
     <div class="bezel">
       <div ref="screen" class="screen" role="img" :aria-label="t.osd.items.radioScreen" />
+      <canvas ref="osd" class="video-osd" aria-hidden="true" />
       <div v-if="snow > 0" class="snow" :style="{ opacity: snow }" aria-hidden="true" />
-      <div v-if="sensors.length" class="tele"><span v-for="(v, i) in sensors" :key="i">{{ v }}</span></div>
     </div>
     <div class="mount" />
     <div class="body">
@@ -96,12 +104,7 @@ onBeforeUnmount(() => {
 }
 @keyframes snow { to { background-position: 37px 61px; } }
 @media (prefers-reduced-motion: reduce) { .snow { animation: none; } }
-/* EdgeTX-style telemetry over the video's bottom edge: small, white on a dark band. */
-.tele {
-  position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-wrap: wrap; justify-content: space-between;
-  gap: 0 6px; padding: 1px 4px; background: #000a; color: #fff;
-  font: 600 calc(var(--w) * 0.055)/1.3 ui-monospace, Menlo, Consolas, monospace; font-variant-numeric: tabular-nums;
-}
+.video-osd { position: absolute; inset: 0; width: 100%; height: 100%; }
 .screen { width: var(--w); aspect-ratio: 16 / 9; }
 .mount { width: calc(var(--w) * 0.18); height: calc(var(--w) * 0.05); background: #1a1c20; }
 .body {

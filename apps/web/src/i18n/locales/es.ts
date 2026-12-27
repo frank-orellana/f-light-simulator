@@ -132,16 +132,16 @@ export const es: Messages = {
     items: {
       flightData: 'Datos de vuelo', attitude: 'Actitud y rumbo', performance: 'Fotogramas por segundo',
       radioScreen: 'Pantalla de la radio', race: 'Datos de la carrera', homeArrow: 'Flecha hacia el inicio',
-      controls: 'Mandos del avión', droneOsd: 'OSD del dron (Betaflight)',
+      controls: 'Mandos del avión', droneOsd: 'OSD de FPV',
     },
-    attitudeNote: 'Aviones y helicópteros. Los drones tienen su propio horizonte en el OSD del dron.',
-    droneOsdNote: 'Solo drones: nombre del aparato, horizonte, mira, batería, modo de vuelo, cronómetro de vuelo y avisos, como los muestra Betaflight.',
+    attitudeNote: 'Aviones y helicópteros. Los drones tienen su propio horizonte en el OSD de FPV.',
+    droneOsdNote: 'Drones y helicópteros RC, sobre la imagen de su cámara FPV: nombre, horizonte, mira, batería, modo de vuelo, cronómetro de vuelo y avisos, como los muestran Betaflight y Rotorflight.',
     // Como los muestra Betaflight: en inglés y mayúsculas.
-    // Como EdgeTX nombra sus sensores, igual en todos los idiomas.
+    // En RV: como EdgeTX nombra sus sensores, igual en todos los idiomas.
     telemetry: { volts: 'Bat', current: 'Curr', alt: 'Alt', speed: 'GSpd' },
     drone: { crashFlip: 'CRASH FLIP', lowBattery: 'LOW BATTERY' },
     controlsNote: 'Solo aviones: la palanca de gases, los pedales y el volante o la palanca de mando según los mueves.',
-    radioScreenNote: 'Solo en la vista desde tierra: la pantalla de la radio en tus manos, con la telemetría de un avión abajo, como la muestra EdgeTX.',
+    radioScreenNote: 'Solo en la vista desde tierra: la pantalla de la radio en tus manos, con la imagen de la cámara y el OSD que su controladora de vuelo dibuja encima.',
     raceNote: 'Solo en carreras: el tiempo, la vuelta, la puerta y los tiempos por vuelta.',
     homeArrowNote: 'En vuelo libre, una columna de luz marca el inicio, y una flecha en el borde de la pantalla lo señala cuando no se ve. No en la vista desde tierra.',
     bySwitch: (mode: string) => `${mode} (interruptor)`,

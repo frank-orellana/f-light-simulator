@@ -1,17 +1,17 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from 'vue';
+import type { Units } from '@f-light/core/settings';
 import { t } from '../../i18n';
 import { createDroneFrames } from './droneFrame';
 import { drawDroneOsd } from './droneOsd';
 import { useOrientation } from './layout';
 
 /**
- * A drone's Betaflight-style OSD on a canvas (droneOsd.ts), redrawn every frame. Its shape
+ * The OSD of a drone's or RC helicopter's FPV view on a canvas (droneOsd.ts), redrawn every frame. Its shape
  * follows the screen's: wide in landscape, narrower in portrait. scale: the element's size in
- * the layout, so the canvas is drawn sharp at that size rather than stretched. name: the craft
- * name shown at the top.
+ * the layout, so the canvas is drawn sharp at that size rather than stretched.
  */
-const props = defineProps<{ scale?: number; name?: string }>();
+const props = defineProps<{ scale?: number; aircraft: string; units: Units }>();
 const SIZE = { landscape: [360, 200], portrait: [260, 220] } as const;
 const orientation = useOrientation();
 const canvas = ref<HTMLCanvasElement>();
@@ -28,7 +28,7 @@ function draw() {
   const width = Math.round(w * density), height = Math.round(h * density);
   if (c.width !== width || c.height !== height) { c.width = width; c.height = height; }
   ctx.setTransform(density, 0, 0, density, 0, 0);
-  drawDroneOsd(ctx, w, h, frames(props.name));
+  drawDroneOsd(ctx, w, h, frames(props.aircraft, props.units));
 }
 onMounted(draw);
 onBeforeUnmount(() => cancelAnimationFrame(frame));
