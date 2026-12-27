@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { BUILD_TARGETS, INDEX_SCHEMA, type BuildTarget, type PlaceIndex, type PlaceIndexEntry, type PlaceManifest } from '../src/place.ts';
-import { BUNDLE_BUDGET_BYTES, bundledIndex, bundleMarkProblems, bundlePlan, placeFolder } from '../src/placeBundles.ts';
+import { BUNDLE_BUDGET_BYTES, bundledIndex, bundleMarkProblems, bundlePlan, placeBudgetMb, placeFolder } from '../src/placeBundles.ts';
 
 const MB = 1024 * 1024;
 const entry = (slug: string, bundleIn: BuildTarget[], bytes = 5 * MB, shippable = true): PlaceIndexEntry => ({
@@ -30,6 +30,17 @@ test('a build over its budget, or bundling a place that may not ship, is refused
   const draft = index(entry('draft', ['android'], MB, false));
   assert.match(bundlePlan(draft, 'web').problems.join(), /draft: not shippable/, 'whatever the target');
   assert.deepEqual(bundleMarkProblems(index(entry('draft', [], MB, false))), [], 'online only is fine');
+});
+
+test('each place keeps to its own budget: 15 MB with a web, phone or Quest build, 40 with only the desktop or Steam', () => {
+  assert.equal(placeBudgetMb(['web']), 15);
+  assert.equal(placeBudgetMb(['desktop', 'quest']), 15);
+  assert.equal(placeBudgetMb(['desktop', 'steam']), 40);
+  const sharp = index(entry('kbos', ['desktop', 'steam'], 39 * MB), entry('kowd', ['desktop', 'android'], 16 * MB));
+  assert.deepEqual(bundlePlan(sharp, 'steam').problems, []);
+  assert.deepEqual(bundlePlan(sharp, 'desktop').problems, ['kowd: 16.0 MB, over the 15 MB a place it is bundled with may take']);
+  assert.match(bundlePlan(index(entry('kbos', ['steam'], 41 * MB)), 'steam').problems.join(), /kbos: 41\.0 MB, over the 40 MB/);
+  assert.deepEqual(bundlePlan(sharp, 'desktop', 0).problems, [], 'no limit');
 });
 
 test('bundleIn marks are checked: known targets, each once, and the index schema', () => {

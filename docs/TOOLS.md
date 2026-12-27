@@ -210,7 +210,8 @@ three (the new `latest.yml` replaces the old one; older installers can stay). An
 checks the folder's `latest.yml` at each launch, downloads a newer version in the background and
 installs it when the game is closed, showing nothing (`apps/desktop/update.cjs`). It never checks
 when Steam starts it, and a build without the variable never checks. A new version needs a higher
-`version` in `apps/web/package.json`, or it is not seen as newer. Without the variable, the build
+`version` in `apps/web/package.json`, or it is not seen as newer: `pnpm version:bump` (or `minor`, `major`,
+`0.4.0`) raises it there and in the desktop app and core together. Without the variable, the build
 says so and the installer does not update itself.
 
 The shell's rules are in `apps/desktop/policy.cjs`, tested by `pnpm --filter @f-light/desktop test`

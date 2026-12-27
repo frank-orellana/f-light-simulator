@@ -211,6 +211,9 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
   launch. Each build's packaging reads `bundleIn` to copy the places in and checks the total
   against that target's size budget. The web build bundles little, since the browser downloads
   everything anyway: there, "bundled" means cached by the offline service worker on first visit.
+  Size per place (2026-12-27, from Frank's idea of 2026-12-23; core `placeBundles.ts`): 15 MB for a place any web,
+  Android, iOS or Quest build bundles; up to 40 MB for one only the desktop or Steam builds bundle, for sharper imagery.
+  The build totals stay.
 
 - **The photo does not show what the game has itself** (2026-12-25). Every aerial photo, a place's own and the
   streamed tiles alike, is cleaned as it is built (geodata `place/cleanPhoto.ts`), never while flying: water

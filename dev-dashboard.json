@@ -201,6 +201,21 @@
         { "name": "--reach=<km>", "description": "How far around a place its world tree tiles are counted.", "default": "5", "example": "--reach=10" }
       ]
     },
+    "version:bump": {
+      "summary": "Raises the game's version for a release in apps/web, apps/desktop and packages/core together, so the desktop app's auto-update sees the new installer as newer.",
+      "details": "Prints the new version. Fails if the three packages disagree or the version would not go up. Only the version line of each package.json changes.",
+      "category": "release",
+      "runnable": true,
+      "supportsArgs": true,
+      "params": [
+        {
+          "name": "patch | minor | major | <x.y.z>",
+          "description": "The step (patch when left out), or a higher version to set.",
+          "example": "minor",
+          "examples": ["minor", "major", "0.4.0"]
+        }
+      ]
+    },
     "places:bundle": {
       "summary": "Lists places, scenery and courses with their combined budget. With --dist, verifies the content files and trims the places folder.",
       "details": "Reads the places index and content/targets.json. Required dependencies are included automatically. Budgets: BUNDLE_BUDGET_BYTES in packages/core/src/placeBundles.ts. Fails on a place that is not shippable, an unknown target or a build over budget. The android and desktop builds run it.",
