@@ -253,6 +253,8 @@ export interface FieldMap {
    * (geodata: pnpm world-terrain), m: the views following the aircraft may fly that far.
    */
   worldReach?: number;
+  /** The hour, by the sun, that it is always here; absent: noon. */
+  sunHour?: number;
   /** The city this place belongs to, x and z in m: flown over too, however far from the airport (cityModels.ts). */
   cityArea?: Area;
   /** Zones where streamed world terrain and imagery split past z13 (terrain through z15, photos through z19). */

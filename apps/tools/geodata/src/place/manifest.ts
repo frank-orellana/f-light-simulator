@@ -83,6 +83,8 @@ export interface PlaceManifest {
   flatten: PlacePoi[];
   /** The ground view's flying area, when set by hand; absent: a 1.5 km half side around the pilot. */
   flyingArea?: PlaceFlyingArea;
+  /** The hour, by the sun, that it is always there; absent: noon. */
+  sunHour?: number;
   imagery?: {
     /** Aerial photos, widest first; each sharper one is drawn over the last. */
     rings: ImageryRing[];

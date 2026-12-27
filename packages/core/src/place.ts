@@ -73,6 +73,8 @@ export interface PlaceManifest {
   flatten: Poi[];
   /** The ground view's flying area: a square around x, z. Absent: PERIMETER.ground around the pilot. */
   flyingArea?: { x: number; z: number; half_m: number };
+  /** The hour, by the sun, that it is always there; absent: noon. */
+  sunHour?: number;
   imagery?: {
     rings: { name: string; file: string; half_m: number; pixels: number; centre?: [number, number]; sourceId: string }[];
     tileJob: string | null;
@@ -367,6 +369,7 @@ export function fieldMapFromManifest(place: PlaceManifest, basePath: string, dat
       centre: place.flyingArea ? [place.flyingArea.x, place.flyingArea.z] : [centre[0], centre[2]],
     },
     worldReach: place.worldReach_m,
+    ...(place.sunHour !== undefined ? { sunHour: place.sunHour } : {}),
     ...inCity(origin),
     ...(detailZones ? { detailZones } : {}),
     ...(detailPolygons ? { detailPolygons } : {}),

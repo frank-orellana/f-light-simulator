@@ -10,6 +10,7 @@
     { "shape": "circle", "zoom": 16, "bundled": false, "points": [[0, 0], [2300, 0]] },
     { "shape": "circle", "zoom": 15, "bundled": false, "points": [[0, 0], [6000, 0]] }
   ],
+  "sunHour": 10,
   "spots": {
     "rcAirplane": { "start": [-150, -90], "heading_deg": 90, "pilot": [-150, -102] },
     "drone": { "start": [-1190, -24], "heading_deg": 270, "pilot": [-1182, -24] },

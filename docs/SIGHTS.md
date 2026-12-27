@@ -160,6 +160,8 @@ Begun 2026-12-26 (Frank's report 1226-VCYSM), not published: `pnpm build-place n
   shape for far away (`far`), show whole on every graphics level (`whole`), and clear the open map's buildings beside it (`clears`).
 - **Starts:** no runway, so full-size airplanes start flying over the Potomac; the Tourer on floats on the river; the others on lawns
   and at the foot of the Lincoln Memorial (core `starts.ts`).
+- **Sun:** at ten in the morning, by the place's own `sunHour` (8 to 16; every other map has noon): the Lincoln Memorial looks east, and at noon its front
+  is in the shade. The photo was taken at about 10:45 by the Monument's shadow; at that hour the front is duller, and in pictures the shadows look right with either.
 - **Cost** (Medium): 166,000 to 285,000 triangles in 70 to 116 draws, against 202,000 in 42 downtown in Boston. At the Monument, the most: trees 135,000 in 55 draws,
   ground 62,000 in 4, world photos' ground 39,000 in 12, buildings 36,000. The Lincoln Memorial is 3,000. Not measured on phones. 10.5 MB packaged.
 - **Open:** the WWII Memorial, the pools' edges; the Washington Monument's stone and ring of flags; Jefferson, the Capitol and the White

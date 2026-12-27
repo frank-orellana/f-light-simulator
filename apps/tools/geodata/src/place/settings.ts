@@ -91,6 +91,8 @@ export interface PlaceSettings {
   spots?: Partial<Record<SpotKind, SpotSetting>>;
   /** The RC pilot's square; absent: around the pilot. */
   flyingArea?: PlaceFlyingArea;
+  /** The hour that it is always there, by the sun (highest at 12); absent: noon. */
+  sunHour?: number;
   /** Build buildings, trees and water; absent: yes where the region has sources. */
   features?: boolean;
   /** Which buildings are the airport's, and where no trees grow; absent: near the runways. */
@@ -175,6 +177,7 @@ export function settingsFromManifest(m: PlaceManifest): PlaceSettings {
     ...(m.detailPolygons?.length ? { detailPolygons: m.detailPolygons } : {}),
     ...(m.detailTiles?.length ? { detailTiles: m.detailTiles } : {}),
     ...(m.flyingArea ? { flyingArea: m.flyingArea } : {}),
+    ...(m.sunHour !== undefined ? { sunHour: m.sunHour } : {}),
     ...(m.features ? {} : { features: false }),
     online: true, // every built place was in the dev index before places had settings
     ...(m.bundleIn?.length ? { bundleIn: m.bundleIn } : {}),
@@ -205,6 +208,7 @@ export function checkSettings(s: Partial<PlaceSettings>): string[] {
   if (s.code !== undefined && !/^[A-Z0-9-]{2,10}$/.test(s.code)) errors.push('code: 2 to 10 letters or digits');
   if (s.kind === 'airport' && s.code === undefined && s.slug !== undefined) errors.push('code: an airport needs its code');
   if (s.tier !== undefined && !['hero', 'high', 'medium', 'low'].includes(s.tier)) errors.push('tier: hero, high, medium or low');
+  if (s.sunHour !== undefined && !(s.sunHour >= 8 && s.sunHour <= 16)) errors.push('sunHour: 8 to 16');
   if (s.worldReach_km !== undefined && !(s.worldReach_km >= 0 && s.worldReach_km <= 60)) errors.push('worldReach_km: 0 to 60');
   for (const [k, v] of Object.entries(s.rings ?? {})) {
     if (v !== undefined && !(Number.isFinite(v) && v >= 100 && v <= 8000)) errors.push(`rings.${k}: 100 to 8000 m`);

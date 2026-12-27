@@ -11,7 +11,7 @@ import type { AbstractEngine } from '@babylonjs/core/Engines/abstractEngine';
 import type { SubMesh } from '@babylonjs/core/Meshes/subMesh';
 import type { Scene } from '@babylonjs/core/scene';
 import type { FieldMap } from '@f-light/core/map';
-import { DEFAULT_LATITUDE, noonSun } from '@f-light/core/sun';
+import { sunOver } from '@f-light/core/sun';
 import type { Season } from '@f-light/core/settings';
 import { tileName, tileOf, tileRect, type TileKey } from '@f-light/core/worldTiles';
 import { localToGeo, random } from '@f-light/core/map';
@@ -225,8 +225,7 @@ export function createWorldWater(scene: Scene) {
     /** For a material of the ground's; own: it asks waterMask() and shadeWater() itself. */
     shade(material: Material, own = false) { new WaterShade(material, this, own); },
     setMap(next: FieldMap | undefined, season: Season) {
-      const [x, y, z] = noonSun(next?.origin?.lat ?? DEFAULT_LATITUDE, season), l = Math.hypot(x, y, z);
-      sun = [x / l, y / l, z / l];
+      sun = sunOver(next, season);
       if (next === map) return;
       for (const { tile } of tiles.values()) map?.world?.setWater(tile, undefined);
       tiles.clear();

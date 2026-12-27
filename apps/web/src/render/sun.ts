@@ -11,7 +11,7 @@ import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import type { Scene } from '@babylonjs/core/scene';
 import type { FieldMap } from '@f-light/core/map';
 import type { Season, ShadowDetail } from '@f-light/core/settings';
-import { DEFAULT_LATITUDE, noonSun } from '@f-light/core/sun';
+import { sunOver } from '@f-light/core/sun';
 import { createAircraftShade } from './aircraftShade';
 import { createSceneryShade, DepthShadow, type Casters } from './sceneryShade';
 
@@ -59,9 +59,9 @@ export function createSun(scene: Scene) {
   }
 
   return {
-    /** Puts the sun where it is at noon on this map, in this season. */
+    /** Puts the sun where it is over this map, in this season. */
     place(map: FieldMap, season: Season) {
-      const [x, y, z] = noonSun(map.origin?.lat ?? DEFAULT_LATITUDE, season);
+      const [x, y, z] = sunOver(map, season);
       sun.direction.set(-x, -y, -z);
     },
     /**
