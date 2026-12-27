@@ -70,6 +70,15 @@ test('a steel arch is open under it and between its ribs, carries its girder on 
   assert.ok(corners.some(([x, y]) => y === 16 && Math.abs(x - 252) < 0.1), 'a pylon over the road');
 });
 
+test('a bridge that is cut at a line: each side has its own part, up to it, at the same heights', () => {
+  const half = (west: boolean) => deckParts(bridge(), {}, { west: 0, south: 0 }, triangulate, (x) => (x < 250 === west ? 0 : undefined)).flatMap((p) => p.solid.points.map(([x, y, z]) => [x + p.x, y, z + p.z]));
+  const [a, b] = [half(true), half(false)], reach = (c: number[][]) => [Math.min(...c.map((p) => p[0])), Math.max(...c.map((p) => p[0]))].map(Math.round);
+  assert.ok(a.every((p) => p[0] < 250.6) && b.every((p) => p[0] > 249.4), `${reach(a)}, ${reach(b)}`);
+  assert.deepEqual([reach(a)[1], reach(b)[0]], [250, 250]);
+  const at = (c: number[][]) => [...new Set(c.filter((p) => Math.abs(p[0] - 250) < 0.1).map((p) => p[1].toFixed(2)))].sort();
+  assert.deepEqual(at(a), at(b));
+});
+
 test('decks inside outlines lose cars and the water beside them', () => {
   const g = bridge(), inside = mark([[[20, 20], [480, 20], [480, 36], [20, 36]]], W, H);
   assert.equal(inside.reduce((a, b) => a + b), 460 * 16);

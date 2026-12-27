@@ -229,8 +229,11 @@ export function steelArchParts({ from, to, apart, width, deep, ribs, pylons, wal
   })];
 }
 
-/** Every bridge of a grid of decks. west, south: the area's corner, which the plan's arches are not counted from. */
-export function deckParts(grid: ScanGrid, { arches = [], suspended = [], steel = [], piers }: { arches?: readonly Arches[]; suspended?: readonly Suspended[]; steel?: readonly SteelArch[]; piers?: readonly XY[] }, { west, south }: { west: number; south: number }, triangulate: Triangulate): DeckPart[] {
+/**
+ * Every bridge of a grid of decks. west, south: the area's corner, which the plan's arches are not counted from.
+ * blockOf: which block a place is in (m from that corner), below 65535, or undefined where nothing is wanted; else those of BLOCK, of each bridge by itself.
+ */
+export function deckParts(grid: ScanGrid, { arches = [], suspended = [], steel = [], piers }: { arches?: readonly Arches[]; suspended?: readonly Suspended[]; steel?: readonly SteelArch[]; piers?: readonly XY[] }, { west, south }: { west: number; south: number }, triangulate: Triangulate, blockOf?: (x: number, z: number) => number | undefined): DeckPart[] {
   const { width: W, height: H, cell, top, sum, hits } = grid, parts: DeckPart[] = [], seen = new Uint8Array(W * H), has = (o: number) => top[o] === top[o];
   const own = arches.map((a) => ({ ...a, from: [a.from[0] - west, a.from[1] - south] as XY, to: [a.to[0] - west, a.to[1] - south] as XY }));
   const hung = suspended.map((b) => ({ ...b, holds: b.holds.map((h) => ({ ...h, at: [h.at[0] - west, h.at[1] - south] as XY })) }));
@@ -256,7 +259,7 @@ export function deckParts(grid: ScanGrid, { arches = [], suspended = [], steel =
     }
     if (cells.length * cell * cell < LEAST) continue;
     const pad = 3, i0 = left - pad, j0 = low - pad, w = right - left + 1 + 2 * pad, h = high - low + 1 + 2 * pad, across = Math.ceil(w * cell / BLOCK);
-    const blockAt = (i: number, j: number) => Math.floor(j * cell / BLOCK) * across + Math.floor(i * cell / BLOCK);
+    const NOWHERE = 65535, blockAt = (i: number, j: number) => (blockOf ? blockOf((Math.floor(i) + i0 + 0.5) * cell, (Math.floor(j) + j0 + 0.5) * cell) ?? NOWHERE : Math.floor(j * cell / BLOCK) * across + Math.floor(i * cell / BLOCK));
     const roof = new Float32Array(w * h).fill(NaN);
     for (const o of cells) roof[(Math.floor(o / W) - j0) * w + o % W - i0] = top[o];
     const deck = fillHoles({ width: w, height: h, cell, roof }), on = (x: number, z: number) => deck[Math.floor(z / cell) * w + Math.floor(x / cell)];
@@ -308,7 +311,8 @@ export function deckParts(grid: ScanGrid, { arches = [], suspended = [], steel =
       const floor = ground.sort((a, b) => a - b)[ground.length >> 2], up = on(x, z) - THICK;
       if (up - floor > PIER.over) pier(of(x, z), x, z, turn, half * PIER.part, PIER.thick / 2, floor - DEEP, up);
     }
-    for (const s of blocks.values()) {
+    for (const [k, s] of blocks) {
+      if (k === NOWHERE) continue;
       const middle = (k: 0 | 2) => { const v = s.points.map((p) => p[k]); return (v.reduce((a, b) => Math.min(a, b)) + v.reduce((a, b) => Math.max(a, b))) / 2; }, x = middle(0), z = middle(2);
       parts.push({ x: x + i0 * cell, z: z + j0 * cell, solid: { points: s.points.map(([a, y, b]) => [a - x, y, b - z]), triangles: s.triangles } });
     }

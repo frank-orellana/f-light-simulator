@@ -208,9 +208,11 @@ Three blocks of points at each place, 2026-12-25. Density: all returns, a square
 - **Bridges:** the Golden Gate, with its arch over Fort Point, and the whole Bay Bridge, out of the scans. What stands under a bridge is one with it
   for a scan's eye, and was left out with it: the fort has a plan of its own that looks at nothing over 24 m (`below`). The Bay Bridge's eastern half needs `CA_AlamedaCo_2_2021` too, which also
   has Oakland and its airport: public domain.
-  Between its halves the road goes through Yerba Buena Island's tunnel (core `tunnels.ts`), which can be flown through: the upper deck's half of it, 170 m long, 20 m
+- **Elevated roads:** every one that the scan marks (`decksOf` in `place/scanModels.ts`), a tile at a time, so any city read from a scan gets them: a deck
+  with an underside and piers by rule, cut at the tile's edge. A plan's own bridges are left to it.
+- **The tunnel:** between the Bay Bridge's halves the road goes through Yerba Buena Island's tunnel (core `tunnels.ts`), which can be flown through: the upper deck's half of it, 170 m long, 20 m
   wide and 10 m high.
-- **Open:** the tunnel's lower deck, the elevated roads (the scan marks their decks); walls by size only; the airport's own towers and
+- **Open:** the tunnel's lower deck; walls by size only; the airport's own towers and
   names not compared with photos; phones and laptops not tried.
 
 ### 5. Amsterdam Schiphol (EHAM)

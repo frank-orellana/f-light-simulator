@@ -101,6 +101,7 @@ export async function bakeCityTile(tile: TileKey, parts: CityReader, photos: rea
   }
 
   for await (const part of parts(tile)) {
+    if (part.bridge) for (const t of part.solid.triangles) fill(decks, t.map((i) => { const [x, , z] = part.solid.points[i], at = localPlace(part.centre, x, z); return inTile(at.lat, at.lon); }));
     if (!part.bridge && covered(scanned, ...inTile(part.centre.lat, part.centre.lon))) continue;
     if (part.loose) {
       const on = part.solid.points.filter(([x, , z]) => { const at = localPlace(part.centre, x, z); return covered(decks, ...inTile(at.lat, at.lon)); }).length;
