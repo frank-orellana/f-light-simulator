@@ -23,7 +23,7 @@ import {
   raceViewOf, startViewOf, viewsOf,
 } from '@f-light/core/aircraft';
 import { pilotBeside, pilotOnGround, type MapAnchor } from '@f-light/core/map';
-import { chosenStart, startKindOf, usualStart } from '@f-light/core/starts';
+import { heightFrom, chosenStart, startKindOf, usualStart } from '@f-light/core/starts';
 import { terrainReach } from '@f-light/core/terrain';
 import { findMap } from '@f-light/core/maps';
 import { isShown } from '@f-light/core/release';
@@ -2509,7 +2509,7 @@ function frame(elapsed: number) {
   Object.assign(status, session.status);
   const { perimeter, perimeterX, perimeterZ } = session.status;
   status.reach = perimeter && Math.max(Math.abs(s.position[0] - perimeterX), Math.abs(s.position[2] - perimeterZ)) / perimeter;
-  status.height = s.position[1];
+  status.height = s.position[1] - (flown.value ? heightFrom(session.map, startKindOf(findAircraft(flown.value)!)) : 0);
   status.assist = session.aircraft.assist;
   status.assistBySwitch = session.status.assistBySwitch;
   status.speed = Math.hypot(...s.velocity);

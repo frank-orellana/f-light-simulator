@@ -10,7 +10,7 @@ import { heightAt, insideField, waterDepth, withTerrain } from '../src/map.ts';
 import { MARSHFIELD } from '../src/marshfield.ts';
 import { fieldMapFromManifest } from '../src/place.ts';
 import { FlightSession } from '../src/session.ts';
-import { startPoints, usualStart } from '../src/starts.ts';
+import { heightFrom, startPoints, usualStart } from '../src/starts.ts';
 import { decodeTerrain } from '../src/terrain.ts';
 import { TOWN_AIRFIELD } from '../src/town.ts';
 import type { World } from '../src/world.ts';
@@ -117,6 +117,36 @@ test('floats: hit hard, landed sideways or dug in, it crashes in the water', () 
   }
 });
 
+test('floats: with an assist, the stick held anywhere from the middle back takes off, and a landing stays down', () => {
+  for (const assist of ['easy', 'trainer', 'sport'] as const) {
+    for (const back of [0, 0.3, 0.6, 1]) {
+      const m = afloat();
+      m.assist = assist;
+      let off = 0;
+      for (let t = 0; t < 60 && !off && !m.state.crashed; t += DT) {
+        m.step({ roll: 0, pitch: back, yaw: 0, throttle: 1, aux: { flaps: 0.4 } }, DT, sea(), t);
+        if (t > 5 && !m.state.onGround && m.state.position[1] > 3) off = m.state.position[2];
+      }
+      assert.ok(off > 300 && off < 1200, `${assist}, the stick ${back} back: off after ${off} m`);
+    }
+    const m = arriving(29, 0.8);
+    m.assist = assist;
+    const s = fly(m, 40, () => ({ pitch: 0.1 }));
+    assert.ok(!s.crashed && s.onGround && Math.hypot(s.velocity[0], s.velocity[2]) < 4, `${assist}: ${s.velocity}`);
+  }
+});
+
+test('floats: landed gently on grass or a runway they slide to a stop, whole; hard, it crashes; and it cannot take off there', () => {
+  for (const speed of [25, 31]) for (const up of [2, 6]) {
+    const m = arriving(speed, 0.6, up), s = fly(m, 20, () => ({}), sea(0, -Infinity));
+    assert.ok(!s.crashed && s.onGround && Math.hypot(...s.velocity) < 0.5, `${speed} m/s, nose ${up}: ${s.velocity}`);
+    assert.ok(s.position[2] > 30 && s.position[2] < 250, `slid ${s.position[2]} m`);
+  }
+  assert.ok(fly(arriving(30, 5), 5, () => ({}), sea(0, -Infinity)).crashed);
+  const m = afloat();
+  assert.ok(fly(m, 30, () => ({ throttle: 1, pitch: 0.3 }), sea(0, -Infinity)).velocity[2] < 5);
+});
+
 test('floats: run gently onto a beach it stops there, whole', () => {
   const m = afloat();
   const s = fly(m, 60, (t) => ({ throttle: t < 12 ? 0.2 : 0 }), sea(0.3, 30));
@@ -133,6 +163,8 @@ test('floats: its places are on level water with room ahead; on a map with none,
     const points = startPoints(map, 'seaplane');
     assert.ok(points.length);
     assert.deepEqual(usualStart(map, 'seaplane')!.position, [points[0].x, 0, points[0].z]);
+    // The height shown counts from the water there: afloat it is not under 0.
+    assert.ok(Math.abs(heightAt(map, points[0].x, points[0].z) - heightFrom(map, 'seaplane')) < 0.15, `${id}: from ${heightFrom(map, 'seaplane')}`);
     for (const { id: place, x, z, heading } of points) for (let d = 0; d <= (place === 'charlesRiver' ? 1200 : 2000); d += 20) {
       const at = [x + Math.sin(heading) * d, z + Math.cos(heading) * d] as const, h = heightAt(map, ...at);
       assert.ok(Math.abs(h + map.origin!.elevation) < 0.15, `${id} ${place} ${d} m on: ${h}`);

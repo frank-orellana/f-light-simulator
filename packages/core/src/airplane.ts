@@ -332,7 +332,7 @@ export class ComponentAirplane implements FlightModel {
     shaped.throttle = sticks.throttle;
     shaped.aux = sticks.aux;
     const wheels = s.position[1] - world.heightAt(s.position[0], s.position[2], s.position[1]) - this.restHeight();
-    const c = this.stabiliser.apply(this.assist, shaped, s, vb, dt, wheels);
+    const c = this.stabiliser.apply(this.assist, shaped, s, vb, dt, wheels, !!this.floats);
     setVec(force, 0, 0, 0);
     setVec(moment, 0, 0, 0);
     mix(c, this.spec.mixer ?? EMPTY_MIXER, out);

@@ -157,10 +157,13 @@ across into 11 sections, and each feels the water where it is:
   water on the step, the air rudder does.
 - **Crash:** meeting the water sinking over 3.6 m/s, sliding sideways over 6 m/s, a bow dug in at speed, or anything
   else of the aircraft in the water. Then it ditches as every other aircraft (`stepWaterCrash`).
-- The keels are contacts too, skids, for land and for the bottom of shallow water: it can beach, not take off from land.
+- The keels are contacts too, bow to stern, for land and for the bottom of shallow water. They slide like metal, not
+  like tyres: a gentle landing on grass or a runway slides 50 to 200 m and stops whole. It cannot take off from land.
+- **Assists:** on the water over 8 m/s, every level but acro holds the nose at 6°, which the stick moves by 3° at most
+  (`stabiliser.ts`): held back in acro, the sterns drag and it never leaves the water, as with a real one.
 
 Fitted to typical figures for such a floatplane, not to one's own test data: at full power with a notch of flaps it
-leaves the water after some 35 s and 650 m, at 30 m/s. Hold the nose up at first, let it down to about 6° once it
+leaves the water after some 35 s and 650 m, at 30 m/s. In acro, hold the nose up at first, let it down to about 6° once it
 planes, and raise it again at flying speed.
 
 Where it starts: `AircraftSpec.floats` says that it may be on water, and only there; the places are in `starts.ts`

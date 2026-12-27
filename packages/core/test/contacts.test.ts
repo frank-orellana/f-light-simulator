@@ -97,10 +97,10 @@ test('an RC airplane landing on water skims, slows down over a second or two and
 });
 
 test('every aircraft comes up and floats after a dive into the sea', () => {
-  for (const { id, scale, flight } of AIRCRAFT) {
+  for (const { id, scale, flight, floats } of AIRCRAFT) {
     if (!flight) continue;
     const { at: [still] } = atSea(flight, [0, -15, 10], 0.9, [8]);
-    assert.ok(still.height > (scale === 'rc' ? -0.15 : -1.5) && still.height < 0.5, `${id} at ${still.height} m`);
+    assert.ok(still.height > (scale === 'rc' ? -0.15 : -1.5) && still.height < (floats ? 1 : 0.5), `${id} at ${still.height} m`);
     assert.ok(still.speed < 1, `${id} at ${still.speed} m/s`);
   }
 });

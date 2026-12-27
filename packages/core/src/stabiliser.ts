@@ -30,6 +30,10 @@ const GROUND_HIGH = 15, GROUND_LOW = 3, GLIDE = 5 * DEG;
  *  held; below IDLE or above FULL nothing is held. GAIN: throttle per m/s off, and half that per m of the sum. */
 const REST = 0.5, MOVED = 0.05, IDLE = 0.1, FULL = 0.95, GAIN = 0.1; // ESTIMATE
 
+/** A seaplane on the water, faster than PLANING (m/s): the nose is held at the angle its floats run best at, or the bow digs in
+ *  or the sterns drag, and it never takes off. The stick moves it by ON_STEP_STICK at most. */
+const PLANING = 8, ON_STEP = 6 * DEG, ON_STEP_STICK = 3 * DEG;
+
 interface Limits { bank: number; pitch: number; rate: number; horizon: boolean; coordinate: boolean; stall: boolean; ground?: boolean; speed?: boolean }
 const LIMITS: Record<Exclude<AssistLevel, 'acro'>, Limits> = {
   easy: { bank: 30 * DEG, pitch: 20 * DEG, rate: 60 * DEG, horizon: false, coordinate: true, stall: true, ground: true, speed: true },
@@ -58,15 +62,21 @@ export class Stabiliser {
     this.releaseThrottle(0);
   }
 
-  /** The controls to fly, for these sticks: c itself in acro or on the ground. height: the
-   *  wheels above the ground, m. */
-  apply(level: AssistLevel, c: Controls, s: AircraftState, airspeed: Vec3, dt: number, height = Infinity): Controls {
+  /** The controls to fly, for these sticks: c itself in acro or on the ground, but not on the water at speed.
+   *  height: the wheels above the ground, m. floats: a seaplane. */
+  apply(level: AssistLevel, c: Controls, s: AircraftState, airspeed: Vec3, dt: number, height = Infinity, floats = false): Controls {
+    const out = this.out;
     if (level === 'acro' || s.onGround) {
       this.trim = 0;
       this.releaseThrottle(c.throttle);
-      return c;
+      if (level === 'acro' || !floats || airspeed[2] < PLANING) return c;
+      rotateInto(forward, s.orientation, setVec(forward, 0, 0, 1));
+      const off = ON_STEP + ON_STEP_STICK * c.pitch - Math.asin(clamp(forward[1]));
+      out.roll = c.roll; out.yaw = c.yaw; out.throttle = c.throttle; out.aux = c.aux;
+      out.pitch = clamp(7 * off + 1.2 * s.rates[0]);
+      return out;
     }
-    const k = LIMITS[level], out = this.out;
+    const k = LIMITS[level];
     out.throttle = k.speed ? this.autoThrottle(c.throttle, airspeed[2], dt) : c.throttle;
     if (!k.speed) this.releaseThrottle(c.throttle);
     out.aux = c.aux;

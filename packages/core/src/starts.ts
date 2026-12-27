@@ -105,6 +105,10 @@ export function usualStart(map: FieldMap, kind: StartKind): MapAnchor | undefine
   return water ? { position: [water.x, 0, water.z], heading: water.heading } : { position: map.start, heading: map.startHeading, spawn: OVER_LAND };
 }
 
+/** What the height shown counts from (world y, m): the water for a seaplane where the map has a place for it, else the field. */
+export const heightFrom = (map: FieldMap, kind: StartKind): number =>
+  (kind === 'seaplane' && startPoints(map, kind).length ? -(map.origin?.elevation ?? 0) : 0);
+
 /** The same start picked, or none both times. */
 export const sameStart = (a: StartChoice | undefined, b: StartChoice | undefined) => JSON.stringify(a) === JSON.stringify(b);
 

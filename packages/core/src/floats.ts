@@ -28,7 +28,8 @@ const DEADRISE = 0.38;
 /** Sections before and behind the step. */
 const FORE = 6, AFT = 5;
 /** The bow curves up from this share of the forebody, by this share of the height at its end. */
-const CURVE = 0.5, BOW_RISE = 0.55;
+const CURVE = 0.5;
+export const BOW_RISE = 0.55;
 /** Behind the step the keel starts this much higher (of the beam), and rises at this angle. */
 const STEP_RISE = 0.09, AFT_RISE = 0.15;
 /** Water a V bottom pushes down along with it, of what a flat one as wide does. */

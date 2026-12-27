@@ -3,7 +3,7 @@
 // roof, a wall), with that surface's friction. A crash is a contact hitting or sliding harder
 // than it can take, or touching water or a tree. Allocation-free per step.
 import type { AircraftState } from './flightModel.ts';
-import type { FloatsSpec } from './floats.ts';
+import { BOW_RISE, type FloatsSpec } from './floats.ts';
 import { integrate, REST_DEPTH, type Body } from './rigidBody.ts';
 const G = 9.81;
 import {
@@ -67,9 +67,10 @@ export function tricycleContacts({ span, tipY, rootY = tipY, nose, tail, gearHei
   ];
 }
 
-/** A seaplane's: its floats' keels, bow and step, in the place of wheels. */
+/** A seaplane's: its floats' keels, from the bow to the stern, in the place of wheels. Metal, they slide on land. */
 export function floatContacts(shape: AirplaneShape, { track, keel, bow, step, stern, height }: FloatsSpec): Contact[] {
   const keels = [-track / 2, track / 2].flatMap((x): Contact[] => [
+    { at: [x, BOW_RISE * height - keel, bow], wheel: 'skid', crashSpeed: 3, floats: true },
     { at: [x, -keel, step + 0.5 * (bow - step)], wheel: 'skid', crashSpeed: 3, floats: true },
     { at: [x, -keel, step], wheel: 'skid', crashSpeed: 3, floats: true },
     { at: [x, 0.6 * height - keel, stern], wheel: 'skid', crashSpeed: 3, floats: true },
@@ -229,7 +230,7 @@ export function contactForces(
     setVec(f, n[0] * press, n[1] * press, n[2] * press);
     if (c.wheel === 'skid' && n[1] > LEVEL) {
       const slide = magnitude(along[0], along[1], along[2]);
-      if (slide > 1e-9) addScaled(f, along, -SURFACES[hit.surface].grip * press * soft(slide, c.slip ?? GRIP_SOFT) / slide);
+      if (slide > 1e-9) addScaled(f, along, -(c.floats ? SCRAPE : SURFACES[hit.surface].grip) * press * soft(slide, c.slip ?? GRIP_SOFT) / slide);
       out.onGround = true;
     } else if (c.wheel && n[1] > LEVEL) {
       const { rolling, grip } = SURFACES[hit.surface];
