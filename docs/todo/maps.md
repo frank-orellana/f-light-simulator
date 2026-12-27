@@ -65,29 +65,18 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       - [ ] Whoop tracks first.
 - [ ] Race areas: a race draws only the world near its course, ending in haze (DECISIONS.md, Maps
       and content, "Races have a limited world"; RACING.md, "The race area"):
-      - [ ] The race radius per track (25 to 500 m), in the track file: its parser and check, and
-            setting it in the track builder.
-      - [ ] Core: the race area from the race line and the radius, with tests of what is in and out.
-      - [ ] The fly area polygon (inside the haze or along it, drawn by hand or by an agent to the
-            track's shape and size): where it is kept, its parser and check, and drawing it in
-            the track builder.
-      - [ ] The countdown: leaving the polygon starts it, coming back stops it, and at zero the
-            track's crash rule restarts the pilot (race runner and `FlightSession`), tested. The
-            haze itself does nothing.
-      - [ ] Countdown lengths: a default per kind of aircraft (starting values: drones 5 s, RC
-            helicopters 10 s, RC planes 15 s, helicopters 30 s, airplanes 45 s), with an override
-            per race track.
-            - [ ] Frank: tune them after flying the town karting race and the Marshfield pylons.
-      - [ ] Track checker: `outsideRaceArea` and the run-up warning (RACING.md, "Track checker").
+      - [ ] Setting the race radius, the fly area polygon and the countdown override in the track builder (the
+            track file, its parser and check have them: core `race/track.ts`, `race/area.ts`).
+      - [ ] The race in the game hands its fly area to `FlightSession.raceArea` (the countdown is in core and
+            tested) with the countdown for the aircraft flown (`outsideCountdown`), and shows it.
+      - [ ] Frank: tune the countdown lengths (core `OUTSIDE_COUNTDOWN`) after flying the town karting race and the
+            Marshfield pylons, and the tracks' race radii.
       - [ ] Track builder: draw the area's edge and list the new problems.
       - [ ] Drawing: the haze at the area's edge, and nothing loaded or drawn past it (terrain,
             imagery, buildings, trees, world tiles, hills).
       - [ ] Graphics inside a race: view distance from the haze and more detail near the eye
             (todo/screen.md, Graphics presets); a race scene in `pnpm bench`.
       - [ ] Race packages that carry only the area (todo/geodata.md, Places bundled per build).
-      - [ ] With the radius field: set the existing tracks' radii (Frank, 2026-12-23): town
-            karting about 50 m, town strip loop 150 m, Marshfield Tree-line pylons 300 m. Frank
-            tunes them after flying them.
 - [ ] Test field: more reference objects (buildings, hangar; the town airfield has a windsock) once textures and
       models are in; measure each with the `performance` reports.
 

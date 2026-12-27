@@ -27,5 +27,6 @@
   "crash": "lastGate",
   "solidGates": true,
   "guide": "ahead",
-  "suggested": ["cadet", "kestrel"]
+  "suggested": ["cadet", "kestrel"],
+  "raceRadius": 300
 }
