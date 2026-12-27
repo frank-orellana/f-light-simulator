@@ -7,8 +7,9 @@ import {
   type FlightMode,
 } from './aircraft.ts';
 import { isShown } from './release.ts';
+import { sameStart, type StartChoice } from './starts.ts';
 
-export type MenuScreen = 'mode' | 'select' | 'maps' | 'training' | 'race' | 'mission';
+export type MenuScreen = 'mode' | 'select' | 'maps' | 'starts' | 'training' | 'race' | 'mission';
 
 /**
  * The screen the menu opens on: the mode screen on a first visit, otherwise straight to the
@@ -22,9 +23,9 @@ export const startScreen = (firstVisit: boolean, inFlight: boolean, mode: Flight
     : mode === 'mission' ? 'mission'
     : 'select';
 
-/** Where Back goes: maps back to the active set-up screen, set-up/training/race/mission back to modes. */
+/** Where Back goes: the places to start back to the set-up screen, maps back to the active set-up screen, set-up/training/race/mission back to modes. */
 export const backFrom = (screen: MenuScreen, mode: FlightMode = 'freeflight'): MenuScreen | undefined =>
-  screen === 'maps' ? (mode === 'training' ? 'training' : 'select')
+  screen === 'starts' ? 'select' : screen === 'maps' ? (mode === 'training' ? 'training' : 'select')
     : screen === 'select' || screen === 'training' || screen === 'race' || screen === 'mission' ? 'mode'
     : undefined;
 
@@ -64,6 +65,7 @@ export interface RunChoice {
   map?: string;
   tutorial?: string;
   track?: string;
+  start?: StartChoice;
 }
 
 /**
@@ -71,10 +73,11 @@ export interface RunChoice {
  * "In flight and the selection screens"): 'same' goes back to it as it was (a changed assist
  * level applies live), 'swap' puts another aircraft of the same type in its place, keeping its
  * position (free flight only: lessons, races and missions fix the aircraft), and undefined
- * means only New is offered: another map, category, mode, lesson or race starts over.
+ * means only New is offered: another map, starting place, category, mode, lesson or race starts over.
  */
 export function resumeKind(run: RunChoice, choice: RunChoice, defaultMap?: string): 'same' | 'swap' | undefined {
   if (choice.mode !== run.mode || (choice.map ?? defaultMap) !== (run.map ?? defaultMap)) return undefined;
+  if (choice.mode === 'freeflight' && !sameStart(choice.start, run.start)) return undefined;
   if (choice.mode === 'training' && choice.tutorial !== run.tutorial) return undefined;
   if ((choice.mode === 'race' || choice.mode === 'mission') && choice.track !== run.track) return undefined;
   if (choice.aircraft === run.aircraft) return 'same';

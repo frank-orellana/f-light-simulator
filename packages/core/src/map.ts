@@ -488,10 +488,21 @@ export const distanceFromStart = (map: FieldMap, position: Vec3) =>
 
 /** How far left of and behind an RC aircraft its pilot stands at the start, m each: just under 4 m away. Nearer, they look so steeply down that the horizon is out of sight. */
 const BESIDE = 2.8;
+/** How high an RC pilot's eyes are, m. */
+export const PILOT_EYES = 1.7;
 /** Where an RC pilot's eyes are for an aircraft starting here (Frank, 2026-12-25: 2 to 4 m from it, on every map). */
 export function pilotBeside([x, y, z]: Vec3, heading: number): Vec3 {
   const sin = Math.sin(heading), cos = Math.cos(heading);
-  return [x - BESIDE * (sin + cos), y + 1.7, z - BESIDE * (cos - sin)];
+  return [x - BESIDE * (sin + cos), y + PILOT_EYES, z - BESIDE * (cos - sin)];
+}
+
+/** pilotBeside on uneven ground, or among houses: standing on the ground, on the first side where it is about as high as at the aircraft (no roof, no pit). */
+export function pilotOnGround(at: Vec3, heading: number, groundAt: (x: number, z: number) => number): Vec3 {
+  const sides = [0, 2, -2, 4, 1, -1, 3, -3].map((k): Vec3 => {
+    const [x, , z] = pilotBeside(at, heading + k * Math.PI / 4);
+    return [x, groundAt(x, z) + PILOT_EYES, z];
+  });
+  return sides.find((p) => Math.abs(p[1] - PILOT_EYES - at[1]) < 1) ?? sides[0];
 }
 
 /** A named anchor on the map, falling back to the map's default start spot. */

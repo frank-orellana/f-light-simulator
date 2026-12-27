@@ -7,6 +7,7 @@ import {
 import { defaultKeyRates, defaultKeys, normalizeKeyRates, normalizeKeys, type KeyBindings, type KeyRates } from './keys.ts';
 import { emptyProgress, normalizeProgress, type Progress } from './progress.ts';
 import { normalizeSetups, type AircraftSetup } from './setup.ts';
+import { readStart, type StartChoice } from './starts.ts';
 import { LOOK_MODES, type LookMode } from './look.ts';
 import { DEFAULT_SOUND_VOLUME, normalizeVolume } from './sound.ts';
 import { DEFAULT_WIND, WIND_SETTINGS, type WindSetting } from './wind.ts';
@@ -92,6 +93,8 @@ function normalizeFlight(raw: unknown): Profile['flight'] {
   if (typeof f.tutorial === 'string' && f.tutorial.trim()) out.tutorial = f.tutorial.trim();
   if (typeof f.track === 'string' && f.track.trim()) out.track = f.track.trim();
   if (typeof f.realistic === 'boolean') out.realistic = f.realistic;
+  const start = readStart(f.start);
+  if (start) out.start = start;
   return out;
 }
 
@@ -104,8 +107,8 @@ export interface Profile {
   touch: TouchMode;
   controllers: Record<string, ControllerProfile>; // scoped calibration keys, or a legacy model key
   // The last choice on the start screen; map: see maps.ts; assist: assist.ts; tutorial: tutorials.ts;
-  // track: race/tracks.ts.
-  flight: { aircraft: string; mode: FlightMode; map?: string; assist?: AssistLevel; tutorial?: string; track?: string; realistic?: boolean };
+  // track: race/tracks.ts; start: starts.ts.
+  flight: { aircraft: string; mode: FlightMode; map?: string; assist?: AssistLevel; tutorial?: string; track?: string; realistic?: boolean; start?: StartChoice };
   setups: Record<string, AircraftSetup>; // per aircraft id: see setup.ts
   views: Record<string, AircraftView>; // per aircraft id: the last view chosen, which its races start in
   progress: Progress; // completed lessons and unlocked achievements: see progress.ts

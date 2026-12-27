@@ -1,0 +1,98 @@
+// Where a free flight starts: each map's named places, and for RC aircraft anywhere on it (docs/DECISIONS.md, Maps and
+// content). The places are the runways' ends, which every map has, and what is listed here by map.
+import { RC_SPOT_KINDS, type SpotKind } from './aircraft.ts';
+import { flyingArea, geoToLocal, pilotBeside, type FieldMap, type MapAnchor } from './map.ts';
+
+const DEG = Math.PI / 180;
+
+/** The start picked for a map: a named place, or x and z anywhere on it. Without one, each kind of aircraft has its usual place. */
+export type StartChoice = { map: string; id: string } | { map: string; at: [x: number, z: number]; heading: number };
+
+/** A named place to start. runway: the end's number, to be named by it; else the name is in the game's texts, by id. */
+export interface StartPoint { id: string; runway?: string; x: number; z: number; heading: number }
+
+/** Who a listed place has room for: all, all but full-size airplanes (hover), or RC aircraft only. */
+type Room = 'all' | 'hover' | 'rc';
+interface Listed { id: string; at: { geo: [lat: number, lon: number] } | { local: [x: number, z: number] }; heading_deg: number; room: Room }
+
+const geo = (id: string, lat: number, lon: number, heading_deg: number, room: Room = 'hover'): Listed => ({ id, at: { geo: [lat, lon] }, heading_deg, room });
+const local = (id: string, x: number, z: number, heading_deg: number, room: Room = 'hover'): Listed => ({ id, at: { local: [x, z] }, heading_deg, room });
+
+const LISTED: Record<string, readonly Listed[]> = {
+  town: [
+    local('mainRunway', 70, -300, 0, 'all'), local('smallStrip', 0, -40, 0), local('apron', 100, -15, 0, 'all'), local('houses', 180, 100, 0, 'rc'), local('loungeRoof', -42, -20, 0, 'rc'),
+  ],
+  marshfield: [local('houses', -409, 134, 30, 'rc'), geo('greenHarborBeach', 42.07887, -70.6461, 230, 'rc')],
+  kowd: [geo('blueHill', 42.2119, -71.1143, 45, 'rc')],
+  kbos: [
+    geo('bostonCommon', 42.3536, -71.0664, 60), geo('fenway', 42.3467, -71.0970, 225, 'rc'), geo('esplanade', 42.35687, -71.07385, 240),
+    geo('castleIsland', 42.3373, -71.01203, 60),
+  ],
+  ksfo: [
+    geo('crissyField', 37.8040, -122.4650, 280), geo('twinPeaks', 37.7544, -122.4477, 45, 'rc'), geo('doloresPark', 37.7597, -122.4269, 30),
+    geo('treasureIsland', 37.82774, -122.37169, 220),
+  ],
+};
+/** The ids of every listed place, for the game's texts. */
+export const LISTED_STARTS = [...new Set(Object.values(LISTED).flatMap((l) => l.map((s) => s.id)))];
+
+/** What a runway's end is called in a choice: this and its number. */
+export const RUNWAY = 'runway-';
+/** How far past its threshold an aircraft stands on a runway, m; at most this part of a short one. */
+const PAST_THRESHOLD = 30, OF_LENGTH = 0.05;
+
+const hasRoom = ({ room }: Listed, kind: SpotKind) => room === 'all' || RC_SPOT_KINDS.includes(kind) || (room === 'hover' && kind === 'helicopter');
+
+/** The named places of this map with room for this kind of aircraft: the listed ones, then each runway from either end, the longest first. */
+export function startPoints(map: FieldMap, kind: SpotKind): StartPoint[] {
+  const listed = (LISTED[map.id] ?? []).filter((l) => hasRoom(l, kind)).flatMap((l): StartPoint[] => {
+    const at = 'local' in l.at ? l.at.local : map.origin && geoToLocal(map.origin, ...l.at.geo);
+    return at ? [{ id: l.id, x: at[0], z: at[1], heading: l.heading_deg * DEG }] : [];
+  });
+  const runways = map.structures.filter((s) => s.kind === 'runway' && s.runway).sort((a, b) => b.length - a.length);
+  return [...listed, ...runways.flatMap((s) => s.runway!.ends.map((end, i): StartPoint => {
+    const heading = (s.heading ?? 0) + (i ? Math.PI : 0);
+    const back = s.length / 2 - end.displacedThreshold_m - Math.min(PAST_THRESHOLD, s.length * OF_LENGTH);
+    return { id: `${RUNWAY}${end.id}`, runway: end.id, x: s.x - Math.sin(heading) * back, z: s.z - Math.cos(heading) * back, heading };
+  }))];
+}
+
+/** Whether this kind of aircraft can start anywhere on the map, not only at its named places. */
+export const startsAnywhere = (kind: SpotKind) => RC_SPOT_KINDS.includes(kind);
+
+/** Whether the choice is one for this map and this kind of aircraft, as far as is known without loading the map. */
+export function startFits(map: string, kind: SpotKind, choice: StartChoice | undefined): choice is StartChoice {
+  if (choice?.map !== map) return false;
+  if (!('id' in choice)) return startsAnywhere(kind);
+  const listed = LISTED[map]?.find((l) => l.id === choice.id);
+  return listed ? hasRoom(listed, kind) : choice.id.startsWith(RUNWAY);
+}
+
+/** Whether x, z is on the map: in its flying area, or as near to one of its named places (San Francisco is 20 km from its airport). */
+export function onMap(map: FieldMap, x: number, z: number): boolean {
+  const reach = flyingArea(map), near = (px: number, pz: number) => Math.max(Math.abs(x - px), Math.abs(z - pz)) <= reach;
+  return near(0, 0) || startPoints(map, 'drone').some((p) => near(p.x, p.z));
+}
+
+/** Where the choice puts this kind of aircraft on this map; undefined: at its usual place (none chosen, for another map, or not for this kind). */
+export function chosenStart(map: FieldMap, kind: SpotKind, choice: StartChoice | undefined): MapAnchor | undefined {
+  if (choice?.map !== map.id) return undefined;
+  const place = 'id' in choice ? startPoints(map, kind).find((p) => p.id === choice.id)
+    : startsAnywhere(kind) && onMap(map, ...choice.at) ? { x: choice.at[0], z: choice.at[1], heading: choice.heading } : undefined;
+  if (!place) return undefined;
+  const position: MapAnchor['position'] = [place.x, 0, place.z];
+  return { position, heading: place.heading, ...(RC_SPOT_KINDS.includes(kind) ? { pilot: pilotBeside(position, place.heading) } : {}) };
+}
+
+/** The same start picked, or none both times. */
+export const sameStart = (a: StartChoice | undefined, b: StartChoice | undefined) => JSON.stringify(a) === JSON.stringify(b);
+
+/** A stored choice, checked; undefined: none, or not one. */
+export function readStart(raw: unknown): StartChoice | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const { map, id, at, heading } = raw as Record<string, unknown>;
+  if (typeof map !== 'string' || !map) return undefined;
+  if (typeof id === 'string' && id) return { map, id };
+  return Array.isArray(at) && at.length === 2 && at.every(Number.isFinite) && Number.isFinite(heading)
+    ? { map, at: [at[0] as number, at[1] as number], heading: heading as number } : undefined;
+}

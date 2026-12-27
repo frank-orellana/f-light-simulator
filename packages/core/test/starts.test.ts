@@ -1,0 +1,90 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import type { AircraftState, FlightModel } from '../src/flightModel.ts';
+import { NEUTRAL } from '../src/input.ts';
+import type { FieldMap } from '../src/map.ts';
+import { MARSHFIELD } from '../src/marshfield.ts';
+import type { Vec3 } from '../src/math.ts';
+import { fieldMapFromManifest, type PlaceManifest } from '../src/place.ts';
+import { FlightSession, OUTSIDE_RESET } from '../src/session.ts';
+import { chosenStart, LISTED_STARTS, onMap, readStart, startPoints } from '../src/starts.ts';
+import { TOWN_AIRFIELD } from '../src/town.ts';
+
+const place = (slug: string): FieldMap => fieldMapFromManifest(
+  JSON.parse(readFileSync(new URL(`../../../apps/web/public/places/${slug}/place.json`, import.meta.url), 'utf8')) as PlaceManifest, '');
+const near = (a: number, b: number, by = 0.5) => assert.ok(Math.abs(a - b) < by, `${a} is not ${b}`);
+
+class Parked implements FlightModel {
+  state!: AircraftState;
+  constructor() { this.reset([0, 0, 0]); }
+  reset(at: Vec3) {
+    this.state = { position: [...at], velocity: [0, 0, 0], orientation: [0, 0, 0, 1], rates: [0, 0, 0], onGround: true, crashed: false };
+  }
+  step() {}
+}
+
+test('every map has a place to start for every kind of aircraft', () => {
+  for (const map of [MARSHFIELD, TOWN_AIRFIELD, ...['kbos', 'kowd', 'ktvl', 'marshfield', 'mslp'].map(place)]) {
+    for (const kind of ['airplane', 'helicopter', 'rcAirplane', 'rcHelicopter', 'drone'] as const) {
+      const points = startPoints(map, kind);
+      assert.ok(points.length > 0, `${map.id} ${kind}`);
+      assert.equal(new Set(points.map((p) => p.id)).size, points.length, `${map.id}: an id twice`);
+      for (const p of points) {
+        assert.ok(p.runway || LISTED_STARTS.includes(p.id));
+        assert.ok(onMap(map, p.x, p.z), `${map.id} ${p.id}`);
+      }
+    }
+  }
+});
+
+test("a runway's end: past its displaced threshold, facing down the runway it is named by", () => {
+  const strip: FieldMap = { ...TOWN_AIRFIELD, id: 'x', structures: [{
+    kind: 'runway', x: 10, z: 0, width: 30, length: 1000, heading: 0, top: 0, surface: 'asphalt',
+    runway: { id: '36/18', ends: [{ id: '36', displacedThreshold_m: 100 }, { id: '18', displacedThreshold_m: 0 }] },
+  }] };
+  const [a, b] = startPoints(strip, 'airplane');
+  assert.equal(a.runway, '36');
+  near(a.x, 10); near(a.z, -370); near(Math.cos(a.heading), 1);
+  assert.equal(b.runway, '18');
+  near(b.x, 10); near(b.z, 470); near(Math.cos(b.heading), -1);
+});
+
+test('only RC aircraft start anywhere, and only on the map; the choice is for its own map', () => {
+  const at = { map: 'marshfield', at: [900, 400] as [number, number], heading: 1 };
+  assert.deepEqual(chosenStart(MARSHFIELD, 'drone', at)?.position, [900, 0, 400]);
+  assert.ok(chosenStart(MARSHFIELD, 'rcAirplane', at)?.pilot);
+  assert.equal(chosenStart(MARSHFIELD, 'airplane', at), undefined);
+  assert.equal(chosenStart(MARSHFIELD, 'helicopter', at), undefined);
+  assert.equal(chosenStart(TOWN_AIRFIELD, 'drone', at), undefined);
+  assert.equal(chosenStart(MARSHFIELD, 'drone', { ...at, at: [30_000, 0] }), undefined);
+  assert.equal(chosenStart(MARSHFIELD, 'airplane', { map: 'marshfield', id: 'runway-24' })?.pilot, undefined);
+  assert.equal(chosenStart(MARSHFIELD, 'airplane', { map: 'marshfield', id: 'houses' }), undefined);
+});
+
+test('a stored choice is checked', () => {
+  assert.deepEqual(readStart({ map: 'town', id: 'apron', more: 1 }), { map: 'town', id: 'apron' });
+  assert.deepEqual(readStart({ map: 'town', at: [1, 2], heading: 0 }), { map: 'town', at: [1, 2], heading: 0 });
+  for (const bad of [undefined, 'x', {}, { map: 'town' }, { map: 'town', at: [1] , heading: 0 }, { map: 'town', at: [1, NaN], heading: 0 }]) assert.equal(readStart(bad), undefined);
+});
+
+test('the flying area is round a start far from the middle of the map', () => {
+  const session = new FlightSession(MARSHFIELD, new Parked());
+  session.startAt = chosenStart(MARSHFIELD, 'drone', { map: 'marshfield', at: [8000, -7000], heading: 0 });
+  session.standing = true;
+  session.reset();
+  for (let i = 0; i < OUTSIDE_RESET + 1; i++) session.update(1, NEUTRAL, true);
+  assert.equal(session.status.outside, false);
+  assert.deepEqual([session.status.perimeterX, session.status.perimeterZ], [8000, -7000]);
+});
+
+test('water is no place to start', () => {
+  const session = new FlightSession(MARSHFIELD, new Parked()), grid = MARSHFIELD.water!;
+  const wet = (at: [number, number]) => {
+    session.startAt = { position: [at[0], 0, at[1]], heading: 0 };
+    return session.startWet();
+  };
+  const row = grid.rows.findIndex((r) => r.length > 0);
+  assert.equal(wet([(grid.rows[row][0] + 0.5) * grid.cell - grid.reach, (row + 0.5) * grid.cell - grid.reach]), true);
+  assert.equal(wet([MARSHFIELD.start[0], MARSHFIELD.start[2]]), false);
+});

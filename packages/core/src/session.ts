@@ -4,7 +4,7 @@
 import type { AircraftState, FlightModel, SpawnOptions } from './flightModel.ts';
 import type { Controls } from './input.ts';
 import { addScaled, length, rotate, turnBy, type Quat, type Vec3 } from './math.ts';
-import { flyingArea, flyingAreaCentre, insideField, waterAt, waterDepth, type FieldMap, type MapAnchor, type Structure, type Tree } from './map.ts';
+import { flyingArea, flyingAreaCentre, waterAt, waterDepth, type FieldMap, type MapAnchor, type Structure, type Tree } from './map.ts';
 import { Simulation } from './simulation.ts';
 import { fieldWorld, touch } from './world.ts';
 import { DEFAULT_WIND, windFor, windyWorld, type WindSetting } from './wind.ts';
@@ -286,7 +286,21 @@ export class FlightSession {
   }
 
   private inside(x: number, z: number) {
-    return insideField(this.map, x, z, this.standing, this.span);
+    const [cx, cz] = this.areaCentre();
+    return Math.max(Math.abs(x - cx), Math.abs(z - cz)) <= flyingArea(this.map, this.standing, this.span);
+  }
+
+  /** The middle of the flying area: the map's, or the start when that is far from it (another part of the map: starts.ts). */
+  private areaCentre(): [number, number] {
+    const centre = flyingAreaCentre(this.map, this.standing), start = this.startAt?.position;
+    const far = start && Math.max(Math.abs(start[0] - centre[0]), Math.abs(start[2] - centre[1])) > flyingArea(this.map, this.standing, this.span) / 2;
+    return far ? [start[0], start[2]] : centre;
+  }
+
+  /** Whether the start is in water, as far as the ground there is loaded: nothing starts there. */
+  startWet(): boolean {
+    const [x, y, z] = this.start();
+    return this.wet(x, z, y);
   }
 
   private refresh() {
@@ -296,7 +310,7 @@ export class FlightSession {
     this.status.startHeading = Math.atan2(x - position[0], z - position[2]);
     this.status.outside = !this.inside(position[0], position[2]);
     this.status.perimeter = flyingArea(this.map, this.standing, this.span);
-    [this.status.perimeterX, this.status.perimeterZ] = flyingAreaCentre(this.map, this.standing);
+    [this.status.perimeterX, this.status.perimeterZ] = this.areaCentre();
     this.status.resetIn = wholeSeconds(this.crashLeft);
     this.status.returnIn = wholeSeconds(this.outsideLeft);
   }
