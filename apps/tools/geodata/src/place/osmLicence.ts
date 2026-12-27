@@ -1,8 +1,6 @@
 // The notice that goes to the store beside the distant scenery: what in it is made from
 // OpenStreetMap, under which licence, and that anyone may reuse those files (ODbL 1.0, 4.2 to 4.6).
 export const LICENCE_KEY = 'packs/LICENCE.txt';
-/** The kinds of tile made with OpenStreetMap data. */
-export const OSM_KINDS = ['buildings', 'aeroways', 'streets', 'water', 'piers', 'trees'];
 
 /** The lines a place's ATTRIBUTION.txt adds: which of its files are made with OpenStreetMap, and what may be done with them. */
 export const placeOsmLicence = (files: readonly string[]) => `

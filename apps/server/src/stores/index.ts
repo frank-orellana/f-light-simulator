@@ -7,12 +7,12 @@ import { memoryEventStore, type EventStore } from './events.ts';
 import { filePlaceStore, type PlaceStore } from './places.ts';
 import { memoryProfileStore, type ProfileStore } from './profiles.ts';
 
-export type { AuthStore, MemoryAuthStore } from './auth.ts';
+export type { AuthStore } from './auth.ts';
 export type { BugStore, PrivateFiles } from './bugs.ts';
 export type { EventStore } from './events.ts';
 export type { ControllerStore } from './controllers.ts';
 export type { PlaceStore } from './places.ts';
-export type { LinkedInstall, ProfileRecord, ProfileStore, SaveProfileResult } from './profiles.ts';
+export type { ProfileStore } from './profiles.ts';
 
 export interface Stores {
   events: EventStore;

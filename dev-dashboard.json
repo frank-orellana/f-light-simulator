@@ -252,6 +252,12 @@
       "category": "quality",
       "runnable": true
     },
+    "knip": {
+      "summary": "Lists files, exports and dependencies nothing uses, across every workspace project.",
+      "details": "Configured in knip.json. Not part of check: an export another open pull request starts using can show until that merges.",
+      "category": "quality",
+      "runnable": true
+    },
     "lint": {
       "summary": "Checks TypeScript and Vue application sources for promise handling and essential Vue errors.",
       "category": "quality",

@@ -1,0 +1,27 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "ignoreExportsUsedInFile": true,
+  "workspaces": {
+    ".": {
+      "entry": ["scripts/*.{ts,mjs}"]
+    },
+    "packages/core": {
+      "includeEntryExports": true
+    },
+    "apps/desktop": {
+      "entry": ["preload.cjs"]
+    },
+    "apps/server": {
+      "entry": ["node/server.ts"]
+    },
+    "apps/web": {
+      "entry": ["src/dev/treeViewer.ts", "e2e/*.ts"]
+    },
+    "apps/tools/asset-pipeline": {
+      "entry": ["tree-review/bakeSet.mjs"]
+    }
+  },
+  "ignoreBinaries": ["adb"],
+  "ignoreDependencies": ["@ast-grep/cli", "@capacitor/android"],
+  "ignoreUnresolved": ["./gradlew"]
+}

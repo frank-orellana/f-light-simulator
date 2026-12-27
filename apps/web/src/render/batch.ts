@@ -233,7 +233,6 @@ class Host extends Mesh {
 }
 const run = { start: 0, count: 0 } as { start: number; count: number; mesh: Mesh };
 
-export type Batch = ReturnType<typeof createBatch>;
 /** shadow: whether the aircraft's may fall on them; last: they are better drawn after the rest. */
 export function createBatch(name: string, scene: Scene, { shadow = true, last = false } = {}) {
   const all = new Members();

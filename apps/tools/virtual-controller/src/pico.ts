@@ -64,4 +64,3 @@ export async function connectPico() {
     close: async () => { await port.ask(command({})); await port.close(); },
   };
 }
-export type Pico = Awaited<ReturnType<typeof connectPico>>;

@@ -14,9 +14,6 @@ export interface RunwayAxes {
   axes: (x: number, z: number) => { along: number; across: number };
 }
 
-/** A point given in a runway's axes: along metres from its middle, across to the right. */
-export interface OnRunway { along: number; across: number }
-
 export interface PlaceRecipe {
   /** ICAO (or FAA id) to look up in the index. */
   icao: string;

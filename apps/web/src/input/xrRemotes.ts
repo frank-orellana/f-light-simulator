@@ -15,7 +15,7 @@ import { buzz, type Buzz, type HapticPad } from './haptics';
 import type { InputSource } from './sources';
 import { powerAt, readXrRemotes, type XrRemote } from './xrRead';
 
-export { xrKey, type XrRemote } from './xrRead';
+export { type XrRemote } from './xrRead';
 
 /** The remotes seen in the last frame, for the VR channel board. */
 export const xrRemotes = shallowRef<XrRemote[]>([]);
