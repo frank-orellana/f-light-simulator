@@ -494,7 +494,6 @@ export function localToGeo(origin: GeoPoint, x: number, z: number): [number, num
   return [origin.lat + z / north, origin.lon + x / east];
 }
 
-
 /** How far left of and behind an RC aircraft its pilot stands at the start, m each: just under 4 m away. Nearer, they look so steeply down that the horizon is out of sight. */
 const BESIDE = 2.8;
 /** How high an RC pilot's eyes are, m. */

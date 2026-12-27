@@ -64,4 +64,3 @@ export function systemFromSummary(summary: string | undefined): { browser: strin
     : /^(edge|chrome|opera)/.test(s) ? 'chromium' : undefined;
   return os && browser ? { browser, os } : null;
 }
-
