@@ -45,7 +45,8 @@ export function createPhotoPainter(scene: Scene) {
       });
       if (!shader.isReady()) return false;
       quad.saveStates();
-      engine.bindFramebuffer(target);
+      // All of it: the last view drawn may have been a small one, as the video on the radio is.
+      engine.bindFramebuffer(target, undefined, undefined, undefined, true);
       if (fresh) engine.clear(NOTHING, true, false);
       engine.setAlphaMode(Constants.ALPHA_DISABLE);
       quad.applyEffectWrapper(shader);
