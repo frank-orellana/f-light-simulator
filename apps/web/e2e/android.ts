@@ -46,6 +46,9 @@ try {
     const fly = page.locator('button.fly').last();
     await welcome.or(modes).or(fly).first().waitFor();
     console.log(model, 'menu after', Date.now() - began, 'ms');
+    // The last run ended in a flight, stopped from outside: the game says so, over its buttons on a small screen.
+    const stopped = page.locator('.bug .alert .quiet');
+    if (await stopped.isVisible()) await stopped.click();
     if (await welcome.isVisible()) await welcome.click();
     if (await modes.isVisible()) await modes.click();
     // Exercise a touchscreen press in the app's WebView, also on returning visits.
