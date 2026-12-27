@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { type Cover, inBytes, outline } from './treeOutlines.ts';
+import sharp from 'sharp';
+import { type Cover, inBytes, outline, readCover } from './treeOutlines.ts';
 
 const SIZE = 64;
 const shows = (seen: (x: number, y: number) => boolean): Cover => ({ width: SIZE, height: SIZE, at: (x, y) => seen(x, y) ? 255 : 0 });
@@ -29,4 +30,14 @@ for (const [name, seen] of Object.entries(shapes)) {
 test('nothing shows: nothing is drawn', () => {
   const [l, b, r, t] = outline(shows(() => false), 0, 0, SIZE, 2);
   assert.equal((r - l) * (t - b), 0);
+});
+
+test('a picture\'s cover is its alpha, rows from the bottom up', async () => {
+  const width = 3, height = 2, rgba = Buffer.alloc(width * height * 4);
+  for (let i = 0; i < width * height; i++) rgba.set([200, 100, 50, i * 40], i * 4); // alpha 0, 40 ... 200, top row first
+  const png = await sharp(rgba, { raw: { width, height, channels: 4 } }).png().toBuffer();
+  const cover = await readCover(png);
+  assert.deepEqual([cover.width, cover.height], [width, height]);
+  assert.deepEqual([0, 1, 2].map((x) => cover.at(x, 1)), [0, 40, 80]);
+  assert.deepEqual([0, 1, 2].map((x) => cover.at(x, 0)), [120, 160, 200]);
 });
