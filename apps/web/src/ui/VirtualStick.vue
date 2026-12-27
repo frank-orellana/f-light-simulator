@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { toStick, type ControlName, type StickAxes } from '@f-light/core/input';
 import type { KeyAction } from '@f-light/core/keys';
 import type { ControlHint, SpeedState, SteerCue } from '@f-light/core/training';
@@ -65,6 +65,7 @@ const keyHighlighted = (side: 'left' | 'right' | 'up' | 'down') => {
 };
 
 let pointer: number | null = null;
+const stick = ref<HTMLElement>();
 const finger = ref<{ x: number; y: number } | null>(null);
 const shown = computed(() => finger.value ?? toStick(props.axes, controls));
 /** The throttle stays where it is left; the other axes spring back to the centre. */
@@ -84,7 +85,7 @@ const clamp = (v: number) => Math.max(-1, Math.min(1, v));
 
 function track(e: PointerEvent) {
   if (e.pointerId !== pointer) return;
-  const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+  const r = stick.value!.getBoundingClientRect();
   finger.value = {
     x: clamp(((e.clientX - r.left) / r.width) * 2 - 1),
     y: clamp(1 - ((e.clientY - r.top) / r.height) * 2),
@@ -94,9 +95,21 @@ function track(e: PointerEvent) {
 function down(e: PointerEvent) {
   if (pointer !== null || !props.touchable) return;
   pointer = e.pointerId;
-  (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+  stick.value!.setPointerCapture(e.pointerId);
   track(e);
 }
+/** How far outside its frame a finger still takes the stick, px: less on a narrow screen, where the two are close. */
+const reach = () => Math.min(32, innerWidth * 0.06);
+/** A finger set down on the view just beside the stick means the stick, not to look around (platform/zoom.ts): buttons there still work. */
+function beside(e: PointerEvent) {
+  if (e.pointerType !== 'touch' || pointer !== null || !props.touchable || !(e.target instanceof HTMLCanvasElement)) return;
+  const r = stick.value!.getBoundingClientRect();
+  if (Math.max(r.left - e.clientX, e.clientX - r.right, r.top - e.clientY, e.clientY - r.bottom) > reach()) return;
+  e.stopPropagation(); // or Babylon takes it for the canvas, and it looks around too
+  down(e);
+}
+onMounted(() => addEventListener('pointerdown', beside, { capture: true }));
+onBeforeUnmount(() => removeEventListener('pointerdown', beside, { capture: true }));
 /**
  * Let go: the pointer lifted, was cancelled, or the stick lost hold of it without either (a
  * browser can move a capture elsewhere, the Quest's with its controllers' pointers). Without
@@ -113,7 +126,7 @@ function up(e: PointerEvent) {
 <template>
   <div class="wrap" :class="{ keyed: keyed && keyHints }">
     <div
-      class="stick"
+      ref="stick" class="stick"
       :class="{
         touchable,
         guided: (!!guideX || !!guideY) && !hasWarn && throttleSpeed !== 'ok',

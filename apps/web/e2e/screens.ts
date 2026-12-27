@@ -739,6 +739,18 @@ export async function secondThumb(page: Page, note: Note) {
   if (await mode.innerText() !== 'Trainer') note(`second thumb: slid off the flight mode, it still changes to ${await mode.innerText()}`);
   await tap('.flaps-lever button');
   await flaps.filter({ hasText: /[1-9]\d*°/ }).waitFor({ timeout: SLOW }).catch(() => note('second thumb: a tap on the flaps does nothing'));
+  // Set down just beside the other stick, it takes that one and goes on with it; farther off it takes none.
+  const knob = page.locator('.stick').first().locator('.knob'), left = (await page.locator('.stick').first().boundingBox())!;
+  const knobAt = async () => { await drawn(page); const box = (await knob.boundingBox())!; return (box.x + box.width / 2 - left.x) / left.width; };
+  const beside = (x: number) => ({ x: left.x + left.width + x, y: left.y + left.height / 2, id: 1 });
+  await touch('touchStart', stick, beside(12));
+  if (await knobAt() < 0.9) note('second thumb: set down 12 px beside a stick, it does not take it');
+  await touch('touchMove', stick, beside(-left.width * 0.75));
+  if (Math.abs(await knobAt() - 0.25) > 0.05) note(`second thumb: from beside a stick, the stick does not follow it: ${(await knobAt()).toFixed(2)}`);
+  await touch('touchEnd', beside(-left.width * 0.75));
+  await touch('touchStart', stick, beside(50));
+  if (Math.abs(await knobAt() - 0.5) > 0.05) note('second thumb: set down 50 px from a stick, it takes it');
+  await touch('touchEnd', beside(50));
   await tap('.qb button:first-child');
   await start.waitFor({ timeout: SLOW }).catch(() => note('second thumb: a tap on Menu does nothing'));
   await touch('touchEnd', stick);
