@@ -22,7 +22,9 @@ import {
   AIRCRAFT, createFlightModel, findAircraft, hasFlaps, isFlyable, type AircraftCategory, type AircraftSpec, type AirplaneLook,
   raceViewOf, spotKindOf, startViewOf, viewsOf,
 } from '@f-light/core/aircraft';
-import { pilotBeside } from '@f-light/core/map';
+import { pilotBeside, pilotOnGround, type MapAnchor } from '@f-light/core/map';
+import { chosenStart } from '@f-light/core/starts';
+import { terrainReach } from '@f-light/core/terrain';
 import { findMap } from '@f-light/core/maps';
 import { isShown } from '@f-light/core/release';
 import { CRASH_RESET, FlightSession } from '@f-light/core/session';
@@ -1658,9 +1660,49 @@ function useAircraft(id: string, keepPlace = false) {
   if (keepPlace) session.swapAircraft(model);
   else {
     // Each kind of aircraft starts at its own spot where the map has one (drones among the houses).
-    session.startAt = session.map.spots?.[spotKindOf(spec)];
+    // In free flight, where the player chose to.
+    const kind = spotKindOf(spec), { mode, start } = profile.value.flight;
+    const chosen = mode === 'freeflight' ? chosenStart(session.map, kind, start) : undefined;
+    session.startAt = chosen ?? session.map.spots?.[kind];
     session.setAircraft(model);
+    settleStart(chosen);
   }
+}
+/**
+ * A chosen start (core starts.ts) may be far from the map's own ground, on the world's tiles, which load once the camera is
+ * there. The flight is held until they are in (START_WAIT seconds at most), and while the aircraft stands there untouched it
+ * is put on the ground again whenever that changes: sharper tiles and a city's buildings come later.
+ */
+const groundLoading = ref(false);
+const START_WAIT = 12, START_WATCHED = 60, UNTOUCHED = 1;
+let startWatch: { waited: number; ground: number } | undefined;
+function settleStart(chosen: MapAnchor | undefined) {
+  startWatch = chosen && { waited: 0, ground: NaN };
+  groundLoading.value = !!chosen;
+}
+function watchStart(elapsed: number) {
+  const at = session.startAt;
+  if (!startWatch || !at || trainingRunner || raceRunner || missionRunner) return settleStart(undefined);
+  startWatch.waited += elapsed;
+  const { map } = session, [x, , z] = at.position, away = Math.max(Math.abs(x), Math.abs(z));
+  const loaded = !map.world || (map.terrain && away < terrainReach(map.terrain)) || map.world.heightAt(x, z) !== undefined;
+  if (!loaded && startWatch.waited < START_WAIT) return;
+  const ground = groundAt(x, z), { position, crashed, onGround } = session.aircraft.state;
+  if (!groundLoading.value && (startWatch.waited > START_WATCHED || !(crashed || onGround) || Math.hypot(position[0] - x, position[2] - z) > UNTOUCHED)) {
+    startWatch = undefined;
+    return;
+  }
+  if (Math.abs(ground - startWatch.ground) < 0.02) return;
+  startWatch.ground = ground;
+  groundLoading.value = false;
+  if (session.startWet()) {
+    session.startAt = session.map.spots?.[spotKindOf(findAircraft(flown.value!)!)];
+    settleStart(undefined);
+    showHint(t.starts.wasWater, FAILED_MS);
+  }
+  session.reset();
+  prepareGroundStart();
+  renderer?.setPilot(session.startAt === at && at.pilot ? pilotOnGround(session.start(), at.heading, groundAt) : session.startAt?.pilot ?? map.pilot);
 }
 /** Dev-only 3D POI Preview mode (?preview=<slug>): opens straight into the 3D scene with dev HUD; &fly starts flying, not on the free camera. */
 const previewSlug = ref(import.meta.env.DEV ? (new URLSearchParams(location.search).get('preview')?.trim() || '') : '');
@@ -2351,8 +2393,9 @@ function frame(elapsed: number) {
   if (controls.aux?.flaps !== undefined && !flownFlaps.value) controls.aux = { ...controls.aux, flaps: undefined };
   // Paused while a menu or completion overlay covers the screen.
   if (raceLoading.value && flying.value) settleRace(elapsed);
+  if (startWatch && flying.value) watchStart(elapsed);
   let running = flying.value && !controlsOpen.value && !vrGuideOpen.value && !settingsOpen.value && !calibrating.value && !editingLayout.value && !setupFor.value && !trainingComplete.value
-    && !raceDone.value && !raceLoading.value && !missionDone.value && !replay.value && !bugOpen.value;
+    && !raceDone.value && !raceLoading.value && !groundLoading.value && !missionDone.value && !replay.value && !bugOpen.value;
   padMenu(running, input);
   running &&= flying.value;
   flightRuns = running;
@@ -3013,7 +3056,7 @@ onErrorCaptured((_err, instance) => {
     @close="checklistOpen = false"
   />
   <BuildTag v-if="!gogglesOn" />
-  <div v-if="flying && raceLoading" class="race-loading" role="status">{{ t.race.loading }}</div>
+  <div v-if="flying && (raceLoading || groundLoading)" class="race-loading" role="status">{{ raceLoading ? t.race.loading : t.starts.ground }}</div>
   <RaceSummary
     v-if="flying && raceRunner && raceDone" :track="raceName"
     :laps="raceRunner.laps(RACER)" :result="raceRunner.result(RACER)" :best="raceRunner.bestLap(RACER)"

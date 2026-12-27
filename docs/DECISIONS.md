@@ -164,6 +164,10 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
 
 ### Decided
 
+- **Where a free flight starts** (2026-12-26, Frank). Each map has named places, each offered to the
+  aircraft there is room for; RC aircraft also start anywhere on the map. Nothing starts on water but
+  an aircraft that floats. Full-size helicopters anywhere: still open. The flying area is round the
+  start when that is far from the map's middle (`core/starts.ts`, `session.ts`).
 - **Races have a limited world: the race area** (2026-12-23, Frank). A race draws only the world
   near its course, so it can use high-quality scenery and still keep the highest frame rate. This
   holds on real places and made-up maps alike.

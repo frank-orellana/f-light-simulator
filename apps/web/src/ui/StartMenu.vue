@@ -6,10 +6,12 @@ import '@fontsource/barlow-condensed/700.css';
 import {
   AIRCRAFT_CATEGORIES, AVAILABLE_MODES, FLIGHT_MODES, findAircraft, isFlyable,
   type AircraftCategory, type AircraftSpec, type FlightMode,
+  spotKindOf,
 } from '@f-light/core/aircraft';
 import { ASSIST_LEVELS, DEFAULT_ASSIST, isAssistLevel, type AssistLevel } from '@f-light/core/assist';
 import { findLesson } from '@f-light/core/lessons';
 import { findMap, MAPS, type MapId } from '@f-light/core/maps';
+import { startFits, type StartChoice } from '@f-light/core/starts';
 import { isShown } from '@f-light/core/release';
 import { filterPlaces } from '@f-light/core/place';
 import type { FoundPlace } from '@f-light/core/placeSearch';
@@ -35,6 +37,8 @@ import MapDataCredit from './MapDataCredit.vue';
 import { disposeTurntable, putOn, turntable } from './turntable';
 import { canFullscreen, canRotateScreen, fullscreen, rotateScreen, toggleFullscreen } from './fullscreen';
 import { MAP_ART, SKY } from './mapArt';
+import { choiceName } from './startName';
+import StartPicker from './StartPicker.vue';
 import { ensureFocus, moveFocus } from './controllerFocus';
 import {
   fetchBasicAirport, getBasicAirport, searchWorldAirports, type ResolvedPlaceEntry,
@@ -48,6 +52,7 @@ export interface FlightChoice {
   assist?: AssistLevel;
   tutorial?: string;
   track?: string;
+  start?: StartChoice;
 }
 
 /**
@@ -99,6 +104,9 @@ const aircraft = ref(initialAircraft && isShown('aircraft', initialAircraft.id)
 const initialMap = props.initial.map ?? findMap(undefined).id;
 const map = ref<string>(isShown('maps', initialMap) ? initialMap : (releasedMaps[0] ?? findMap(undefined)).id);
 const mapQuery = ref('');
+/** Where it starts, picked for one map; another map or kind of aircraft may have no such place. */
+const pickedStart = ref<StartChoice | undefined>(props.initial.start);
+const start = computed(() => (startFits(map.value, spotKindOf(aircraft.value), pickedStart.value) ? pickedStart.value : undefined));
 const remoteAirports = ref<FoundPlace[]>([]);
 const searchingAirports = ref(false);
 const searchFailed = ref(false);
@@ -293,7 +301,7 @@ async function pickBasicAirport(slug: string) {
 }
 const activeMap = computed(() => (mode.value === 'training' ? trainingMap.value : map.value));
 const title = computed(() => ({
-  mode: t.title, select: t.flightTitle, training: t.trainingTitle, race: t.raceTitle, mission: t.missionTitle, maps: t.chooseMap,
+  mode: t.title, select: t.flightTitle, training: t.trainingTitle, race: t.raceTitle, mission: t.missionTitle, maps: t.chooseMap, starts: t.starts.title,
 })[screen.value]);
 const back = computed(() => backFrom(screen.value, mode.value));
 const credits = computed(() => {
@@ -444,7 +452,7 @@ const choice = (): FlightChoice => (mode.value === 'race' && raceTrack.value
       assist: assist.value,
       tutorial: tutorial.value.id,
     }
-  : { aircraft: aircraft.value.id, mode: mode.value, map: map.value, assist: assist.value, realistic: realistic.value });
+  : { aircraft: aircraft.value.id, mode: mode.value, map: map.value, assist: assist.value, realistic: realistic.value, start: start.value });
 /**
  * Only flyable selections are remembered: a coming-soon one couldn't be flown next time either.
  * Over a paused run nothing is kept until Resume or New: Back to <run> cancels the changes.
@@ -457,7 +465,7 @@ const changed = () => {
     : !soon.value;
   if (ok) emit('change', choice());
 };
-watch([aircraft, mode, map, assist, realistic, tutorial, trainingAircraft, trainingMap, raceTrack, raceAircraftId, mission, missionAircraftId], changed);
+watch([aircraft, mode, map, assist, realistic, pickedStart, tutorial, trainingAircraft, trainingMap, raceTrack, raceAircraftId, mission, missionAircraftId], changed);
 /** A level tapped: also the one already chosen, to take it back from the switch. */
 function pickLevel(a: AssistLevel) {
   if (a === assist.value) changed();
@@ -540,7 +548,7 @@ function goBack(): boolean {
   return true;
 }
 /** Esc or the phone's back button: a screen back, but over a paused run only from the maps; false: back to the run. */
-const escape = () => (screen.value === 'maps' || !props.closable) && goBack();
+const escape = () => (screen.value === 'maps' || screen.value === 'starts' || !props.closable) && goBack();
 defineExpose({ navigate, confirm, goBack, escape });
 </script>
 
@@ -648,6 +656,7 @@ defineExpose({ navigate, confirm, goBack, escape });
               <button class="text" @click="screen = 'maps'">{{ t.changeMap }}</button>
             </div>
           </div>
+          <button class="text start-place" @click="screen = 'starts'">{{ t.starts.from(choiceName(start)) }}</button>
           <h3 class="label assists-title">{{ t.assistLabel }}</h3>
           <div class="chips assists" role="group" :aria-label="t.assistLabel">
             <button v-for="a in ASSIST_LEVELS" :key="a" :aria-pressed="a === assist" @click="pickLevel(a)">
@@ -911,6 +920,11 @@ defineExpose({ navigate, confirm, goBack, escape });
         <button class="fly" :class="{ second: canResume }" :disabled="!missionFlyable" @click="fly">{{ flyLabel }}</button>
       </div>
     </template>
+
+    <StartPicker
+      v-else-if="screen === 'starts'" :model-value="start" :map="map" :kind="spotKindOf(aircraft)" :places="places ?? []"
+      @update:model-value="pickedStart = $event" @done="screen = 'select'"
+    />
 
     <div v-else class="maps-wrap wide">
       <div v-if="mode !== 'training'" class="map-search">

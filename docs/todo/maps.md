@@ -24,9 +24,10 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       - [ ] Boston Logan map.
       - [ ] Flying between them from Marshfield: a wider worldReach (22 and 41 km away).
       - [ ] For Boston, the physics floating origin.
-- [ ] Starting points (2026-12-26, Frank; copy 0 is on it): each map has named ones, for every aircraft that fits there; RC aircraft can also
-      start anywhere on the map. Never on water, except for an aircraft that floats. Full-size helicopters anywhere: Frank is still thinking.
-- [ ] GPS support: start at the closest airport, or spawn anywhere (2026-12-18, Frank).
+- [ ] Starting points (`core/starts.ts`):
+      - [ ] On water, for an aircraft that floats (with the seaplane, aircraft.md).
+      - [ ] Full-size helicopters anywhere, not only at the named places: Frank is still thinking.
+- [ ] GPS support: start at the closest airport (2026-12-18, Frank).
 - [ ] A Japanese garden and a minigolf course (Frank's idea, 2026-12-22). Their models are ready, as sets of the
       model catalogue (MODELS.md, "The catalogue" and "Minigolf pieces"); none is on a map yet.
       - [ ] Frank looks at the models first, in person.
