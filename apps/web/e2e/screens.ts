@@ -490,6 +490,26 @@ export async function goggles(page: Page, note: Note) {
   if (await eyes.count()) note('goggles: the menu is split too');
 }
 
+/** Where to start: RC aircraft by a tap on the map, not on water; a full-size airplane only at the named places. */
+export async function starts(page: Page, note: Note) {
+  const place = page.locator('.start-place'), fly = page.locator('button.fly').first(), said = page.locator('.starts .say');
+  const onMap = (x: number, y: number) => page.locator('.starts canvas').click({ position: { x, y } });
+  const chosen = () => page.evaluate(() => (JSON.parse(localStorage.getItem('f-light.profile')!) as { flight: { start?: { at?: number[]; id?: string } } }).flight.start);
+  await place.waitFor({ timeout: SLOW });
+  await place.click();
+  await said.waitFor({ state: 'detached', timeout: SLOW });
+  const box = (await page.locator('.starts canvas').boundingBox())!;
+  await onMap(box.width - 12, 12); // the sea north-east of Marshfield
+  await said.waitFor({ timeout: SLOW }).catch(() => note('starts: the sea was taken as a place to start'));
+  await onMap(box.width * 0.3, box.height * 0.45);
+  await page.locator('.facing').waitFor({ timeout: SLOW }).catch(() => note('starts: a tap on land picks no place'));
+  await page.locator('.starts .done').click();
+  await fly.click();
+  await fly.waitFor({ state: 'detached', timeout: SLOW });
+  await page.locator('.race-loading').waitFor({ state: 'detached', timeout: SLOW }).catch(() => note('starts: the flight stays held'));
+  if (!(await chosen())?.at) note('starts: the flight is not from the place tapped');
+}
+
 /** A flight saved with F8 and from the menu, for a bug report, and opened again: it plays with its bar, where and with what it was flown. */
 export async function flightRecording(page: Page, note: Note) {
   await page.locator('button.fly').first().click();
