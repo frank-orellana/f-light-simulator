@@ -10,7 +10,7 @@ import Dropdown from '../Dropdown.vue';
 import { status } from '../live';
 import Live from '../Live.vue';
 import { cardBottom } from '../cardSpace';
-import { COMPACT_FLAPS, DRONE_OSD, RACE_LIFT, SHORT_FLAPS, placementAt, placementOf, placementStyle, useCanRotate, useCompact, useOrientation, useShort } from './layout';
+import { COMPACT_FLAPS, DRONE_OSD, RACE_LIFT, SHORT_FLAPS, lowRace, placementAt, placementOf, placementStyle, useCanRotate, useCompact, useLow, useOrientation, useShort } from './layout';
 import OsdRace from './OsdRace.vue';
 import type { RaceSnapshot } from '@f-light/core/race/runner';
 import type { StickMode } from '@f-light/core/input';
@@ -95,7 +95,7 @@ const shown = (item: OsdItem) => on(item) && osdItemFor(item, category.value) &&
 
 const orientation = useOrientation();
 const canRotate = useCanRotate(orientation);
-const compact = useCompact(), short = useShort();
+const compact = useCompact(), short = useShort(), low = useLow();
 const flapsStyle = computed(() => (compact.value ? { ...itemStyle('flightData'), ...placementStyle(short.value ? SHORT_FLAPS : COMPACT_FLAPS[orientation.value]) } : itemStyle('flightData')));
 
 /** Anything that can be dragged: an element, or the editor's own toolbar. */
@@ -120,8 +120,11 @@ function itemStyle(item: PlacedOsdItem) {
   const style = placementStyle(placement(item), scaleOf(item));
   const lifted = item === 'race' && orientation.value === 'landscape' && !osdLayoutOf(props.osd, category.value).places.landscape.race
     && dragged.value?.target !== 'race';
-  return { ...style, ...(lifted && RACE_LIFT), ...(item === 'droneOsd' && underCard()), '--osd-bg': `rgba(0, 0, 0, ${osdOpacity(props.osd, item)})` };
+  return { ...style, ...(lifted && (low.value ? lowRace(besideRace(), scaleOf(item)) : RACE_LIFT)), ...(item === 'droneOsd' && underCard()), '--osd-bg': `rgba(0, 0, 0, ${osdOpacity(props.osd, item)})` };
 }
+
+/** What the right edge holds beside the race info on a low screen, px: the help button, or a phone's flaps' buttons. */
+const besideRace = () => (!props.flapsLever || !compact.value ? 48 : short.value ? 262 : 92);
 
 /** On a phone on its side a lesson's or mission's card lies over the top of the drone OSD: it goes under the card, smaller where that is too low. */
 function underCard() {

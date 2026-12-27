@@ -45,6 +45,11 @@ export const placementOf = (osd: OsdSettings, category: AircraftCategory, orient
  * reaches the bottom there, so it is lifted by the height the sticks take (none without them).
  */
 export const RACE_LIFT = { top: 'calc(100% - var(--sticks-space, 0px))' };
+/** On a low screen (a phone on its side, a small tablet) the flight data is there: the race info goes to the top right, narrow, beside the help button or the flaps' (px they take). */
+export const useLow = () => useMedia('(orientation: landscape) and (max-height: 640px)');
+export const lowRace = (taken: number, scale: number) => ({
+  left: 'auto', right: `${taken}px`, top: '0', maxWidth: '190px', transform: `scale(${scale})`, transformOrigin: '100% 0',
+});
 
 /**
  * CSS for a placement: the element's own anchor sits at the same fraction of the screen.

@@ -40,7 +40,7 @@ defineProps<{ osd: OsdSettings; snapshot: RaceSnapshot; pb?: number }>();
   font-weight: 600; font-variant-numeric: tabular-nums;
 }
 .clock { font-size: 22px; font-weight: 700; line-height: 1.2; letter-spacing: 0.02em; }
-.line { display: flex; gap: 10px; }
+.line { display: flex; flex-wrap: wrap; gap: 0 10px; }
 .laps { font-weight: 500; color: #cfdbe6; }
 .laps b { color: #fff; }
 .delta.ahead { color: #6be39a; }
