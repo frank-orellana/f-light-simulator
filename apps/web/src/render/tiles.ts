@@ -163,7 +163,12 @@ export function closeUp(sources: readonly (readonly Mesh[])[], reach: number, si
     move(places: readonly { x: number; z: number }[]) {
       const made: Mesh[] = [], gone: Mesh[] = [], next: { tile: Tile; group: Group; away: number }[] = [];
       for (const tile of tiles.values()) {
-        const away = Math.min(...places.map((p) => Math.hypot(Math.max(0, Math.abs(p.x - tile.x) - side / 2), Math.max(0, Math.abs(p.z - tile.z) - side / 2))));
+        // For every tile of the map, some each frame in flight: plain steps, nothing new made (it was 40 KB a frame).
+        let away = Infinity;
+        for (const p of places) {
+          const dx = Math.max(0, Math.abs(p.x - tile.x) - side / 2), dz = Math.max(0, Math.abs(p.z - tile.z) - side / 2);
+          away = Math.min(away, Math.sqrt(dx * dx + dz * dz));
+        }
         if (away > reach + BEHIND) {
           if (!live.delete(tile)) continue;
           for (const group of tile.groups.values()) {
