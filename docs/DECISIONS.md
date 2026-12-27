@@ -287,6 +287,13 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
   to bound cost. On Electron, give each extra monitor its own window and scene fed
   by snapshots from the primary simulation. This avoids cross-window frame copies
   but duplicates GPU resources. Gate extra windows on the two-monitor prototype.
+- **No shader function takes an array longer than 16** (2026-12-26). Chrome from 160 where it draws with OpenGL
+  (Android and Linux; on Android for everyone from 2027-01-05), and WebKit on Linux from build 2413, take any array
+  handed to a function for that many textures (ANGLE commit 51fdd109746b, not mended there on 2026-12-26), and refuse
+  the whole shader above the device's limit, 16 on many phones. Read the array as a global or a uniform instead.
+  Babylon's PCSS shadow functions did it, so `sceneryShade.ts` cuts them from its shader: contact hardening
+  shadows (`useContactHardeningShadow`) don't work here. Safari draws with Metal, where ANGLE doesn't check this;
+  not tried on an iPhone.
 - **Work on how trees are drawn has to outlast these trees** (Frank, 2026-12-26). They will be swapped for others: a gain
   comes from the code or is worked out from the pictures, and is measured with the Blender set too (`?tree_set=blender`).
   What only helps today's trees is seldom worth it.

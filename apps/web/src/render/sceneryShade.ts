@@ -11,7 +11,9 @@
 // A material shows these shadows once given to receiveShade, on meshes that receive shadows.
 import { Constants } from '@babylonjs/core/Engines/constants';
 import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
+import { ShaderStore } from '@babylonjs/core/Engines/shaderStore';
 import { ShadowGenerator } from '@babylonjs/core/Lights/Shadows/shadowGenerator';
+import '@babylonjs/core/Shaders/ShadersInclude/shadowsFragmentFunctions';
 import { MaterialPluginBase } from '@babylonjs/core/Materials/materialPluginBase';
 import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { RenderTargetTexture } from '@babylonjs/core/Materials/Textures/renderTargetTexture';
@@ -64,6 +66,12 @@ function know({ buildings, trees, treeReach = Infinity, reach = Infinity }: Cast
   });
   return { version, meshes, buildings: buildings.length, balls, treeReach, reach };
 }
+
+// Out of Babylon's shadow shader: its PCSS functions, at the end, which nothing here uses. They take an array of 64
+// points, and Chrome from 160 on Android and Linux (and WebKit on Linux) take that for 64 textures and refuse the
+// whole shader: no ground, no game (docs/DECISIONS.md, Rendering and performance).
+const shadows = ShaderStore.IncludesShadersStore;
+shadows.shadowsFragmentFunctions = shadows.shadowsFragmentFunctions!.replace(/const vec3 PoissonSamplers32\[[^]*(?=#endif\s+#endif\s*$)/, '');
 
 /**
  * A soft shadow map without the 16 bytes a pixel of colour Babylon's has beside its depth,

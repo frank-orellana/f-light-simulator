@@ -4,6 +4,7 @@ import { registerHooks } from 'node:module';
 import { test } from 'node:test';
 import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera.js';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine.js';
+import { ShaderStore } from '@babylonjs/core/Engines/shaderStore.js';
 import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight.js';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial.js';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector.js';
@@ -40,4 +41,11 @@ test('Babylon is given one of each group of casters alike, not all', () => {
   const lists = scene.lights.map((light) => light.getShadowGenerator()?.getShadowMap()?.renderList?.map((mesh) => mesh.name)).filter((list) => list?.length);
   assert.ok(lists.length > 0, 'a map has casters');
   for (const list of lists) assert.deepEqual(list, ['a', 'c']);
+});
+
+test('the shadow shader has no function that takes an array: Chrome 160 on Android refuses one longer than its textures', () => {
+  const shader = ShaderStore.IncludesShadersStore.shadowsFragmentFunctions!;
+  assert.match(shader, /float computeShadowWithPCF3\(/, 'what draws our shadows is there');
+  assert.doesNotMatch(shader, /^float \w+\([^)]*\[/m);
+  assert.equal(shader.match(/^#if/gm)?.length, shader.match(/^#endif/gm)?.length, 'and every #if ends');
 });
