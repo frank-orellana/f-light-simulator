@@ -11,6 +11,13 @@ import {
 } from './progress.ts';
 import { TUTORIAL_TRACK_IDS } from './tutorials.ts';
 
+/**
+ * The identity a Steam session ticket is made for (Steamworks GetAuthTicketForWebApi), which the
+ * server asks Steam to match (AuthenticateUserTicket's identity, as Valve advises): a ticket made
+ * for another service cannot sign in here.
+ */
+export const STEAM_TICKET_IDENTITY = 'f-light';
+
 export interface PlatformAccount {
   platform: GamePlatform;
   /** Platform-scoped player id (opaque string; no email or IP). */
