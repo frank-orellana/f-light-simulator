@@ -1,0 +1,7 @@
+apps/tools/geodata/scans/*.solids.json
+apps/web/public/places/*/buildings.json
+packages/core/src/data/controllers/seed.json
+apps/tools/geodata/design/*.html
+docs/design/source/*.html
+docs/others/
+pnpm-lock.yaml
