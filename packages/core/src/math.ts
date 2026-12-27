@@ -40,6 +40,20 @@ export const fromAxisAngle = (axis: Vec3, angle: number): Quat => {
 export const sub = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 export const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
+/**
+ * Whether x, z is inside a ring of x, z points, by the even-odd rule: a ray from the point
+ * crosses its sides an odd number of times. The ring need not repeat its first point. A point
+ * right on a side may fall either way (race/area.ts inPolygon counts the edge as in).
+ */
+export function inRing(ring: readonly (readonly [number, number])[], x: number, z: number): boolean {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, zi] = ring[i], [xj, zj] = ring[j];
+    if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
 // In-place versions for code that runs every step: they write into `out` and allocate
 // nothing, so phones don't pause for garbage collection. `out` may be the same array as an
 // input unless noted.

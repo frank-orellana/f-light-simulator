@@ -3,6 +3,7 @@
 // rule for every airport, nothing of it in the tiles. Metres, x east, z north; headings in rad,
 // clockwise from north.
 import type { Structure } from './map.ts';
+import { inRing } from './math.ts';
 
 type XY = readonly [number, number];
 export interface TaxiLine { ref: string; half: number; points: readonly XY[] }
@@ -55,14 +56,6 @@ function toLine([x, z]: XY, points: readonly XY[]): number {
   }
   return best;
 }
-function inside(ring: readonly XY[], [x, z]: XY): boolean {
-  let is = false;
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const [a, b] = ring[i], [c, d] = ring[j];
-    if ((b > z) !== (d > z) && x < (c - a) * (z - b) / (d - b) + a) is = !is;
-  }
-  return is;
-}
 function dense(points: readonly XY[]): XY[] {
   const out: XY[] = points.length ? [points[0]] : [];
   for (let i = 1; i < points.length; i++) {
@@ -88,7 +81,7 @@ export function taxiwaySigns({ taxiways, aprons, runways, within }: SignGround):
   const near = (w: Way, [x, z]: XY, by: number) => x > w.x0 - by && x < w.x1 + by && z > w.z0 - by && z < w.z1 + by;
   const onEdge = ([x, z]: XY) => x < within.x0 + 1 || x > within.x1 - 1 || z < within.z0 + 1 || z > within.z1 - 1;
   const onPaving = (p: XY) => strips.some((r) => Math.abs(across(r, p)) < r.half + 8 && Math.abs(along(r, p)) < r.halfLong + 60)
-    || ways.some((w) => near(w, p, w.half + 2) && toLine(p, w.line) < w.half + 2) || aprons.some((a) => inside(a, p));
+    || ways.some((w) => near(w, p, w.half + 2) && toLine(p, w.line) < w.half + 2) || aprons.some((a) => inRing(a, p[0], p[1]));
   /** Beside the taxiway, on the left of who comes; else on the right; else none. */
   const stand = (at: XY, heading: number, half: number, panels: SignPanel[]) => {
     for (const side of [-1, 1]) {

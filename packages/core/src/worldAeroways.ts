@@ -20,6 +20,7 @@
 //
 // Coordinates (u, v) are fixed-point int16 scaled by 16384 (0 -> 0.0, 16384 -> 1.0, range [-2, +2),
 // ~11 cm precision at z14), preserving MVT tile buffer overhangs across tile boundaries cleanly.
+import { inRing } from './math.ts';
 import { worldTreeTilesAround } from './worldTrees.ts';
 
 /** Fixed Web Mercator zoom for shared world aeroway tiles (~1.8 km square at mid-latitudes). */
@@ -320,18 +321,6 @@ function distSqToSegment(px: number, pz: number, ax: number, az: number, bx: num
   return qx * qx + qz * qz;
 }
 
-/** Ray-casting point-in-polygon check on an arbitrary (convex or concave) ring. */
-function pointInRing(x: number, z: number, pts: readonly [number, number][]): boolean {
-  let inside = false;
-  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
-    const [xi, zi] = pts[i], [xj, zj] = pts[j];
-    if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) {
-      inside = !inside;
-    }
-  }
-  return inside;
-}
-
 interface IndexedTaxiway {
   surface: AerowaySurface;
   halfWidth: number;
@@ -452,7 +441,7 @@ export function createAerowaySurfaceChecker(
     for (let i = 0; i < aprons.length; i++) {
       const a = aprons[i];
       if (x < a.minX - margin || x > a.maxX + margin || z < a.minZ - margin || z > a.maxZ + margin) continue;
-      if (pointInRing(x, z, a.pts)) return a.surface;
+      if (inRing(a.pts, x, z)) return a.surface;
       if (margin > 0) {
         const mSq = margin * margin;
         const pts = a.pts;
