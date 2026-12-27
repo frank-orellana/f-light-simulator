@@ -1,6 +1,5 @@
 // The Android dev app updates itself and the test app from the computer that builds them (apps/tools/app-updates),
 // by its own plugin (UpdatesPlugin.java). Nothing of this is in the other apps or on the web.
-import { expectUpdate } from './errors';
 
 export type Channel = 'dev' | 'test';
 export const APP_CHANNELS: readonly Channel[] = ['dev', 'test'];
@@ -31,7 +30,6 @@ export async function builtApps(): Promise<AppUpdates> {
 /** Downloads one and opens Android's installer, which asks the player. An update of this app ends it. */
 export async function installApp(channel: Channel, progress: (part: number) => void) {
   const { plugin } = await app(), listener = await plugin.addListener('progress', ({ part }) => progress(part));
-  if (channel === 'dev') expectUpdate();
   try {
     await plugin.install({ channel, url: `${UPDATES_URL}/${channel}.apk` });
   } finally {

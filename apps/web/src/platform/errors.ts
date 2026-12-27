@@ -138,18 +138,13 @@ const ALIVE_KEY = 'f-light.alive'; // page id -> last heartbeat, of pages open a
 const BEAT_MS = 5_000;
 const STALE_MS = 30_000;
 const OWN_KEY = 'f-light.page'; // this tab's page, for the one it is reloaded into
-const UPDATE_KEY = 'f-light.update'; // the page and version that asked Android to update this app
+const VERSION_KEY = 'f-light.version'; // the version that last ran here
 
 const read = (): Record<string, number> => {
   try { return JSON.parse(localStorage.getItem(ALIVE_KEY) ?? '{}') as Record<string, number>; } catch { return {}; }
 };
 /** The pages of the game on screen now. */
 export const livePages = () => Object.keys(read());
-
-/** The app is to be updated: Android then ends this page on screen, which is no crash. */
-export function expectUpdate() {
-  try { localStorage.setItem(UPDATE_KEY, JSON.stringify({ page: pageId, version: __APP_VERSION__ })); } catch { /* storage blocked */ }
-}
 
 /**
  * A page that crashes (out of memory, a GPU driver fault) runs no more code, so it cannot say so.
@@ -166,13 +161,9 @@ function watchForCrashes() {
   };
   let own: string | null = null;
   try {
-    const update = JSON.parse(localStorage.getItem(UPDATE_KEY) ?? 'null') as { page: string; version: string } | null;
-    localStorage.removeItem(UPDATE_KEY);
-    if (update && update.version !== __APP_VERSION__) { // the same: the player said no, so a page that died did crash
-      const all = read();
-      delete all[update.page];
-      write(all);
-    }
+    // An app replaced by another version is ended by the system, on screen or not: no crash.
+    if (import.meta.env.MODE === 'android' && localStorage.getItem(VERSION_KEY) !== __APP_VERSION__) write({});
+    localStorage.setItem(VERSION_KEY, __APP_VERSION__);
   } catch { /* storage blocked */ }
   try {
     // A tab opened as a copy of another has its page's id too, but is not a reload.
