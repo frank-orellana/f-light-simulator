@@ -58,8 +58,6 @@ Known issues, to deal with later:
       - [ ] Freeze static `StandardMaterial`s in `vegetation.ts` and `xrPanels.ts`. In
         `worldTerrain.ts` the photo tiles at the local ground's edge are still decoded twice: an
         image for its canvas and a texture for their own mesh (the rest: done 2026-12-23).
-      - [ ] Avoid eager GPU costs in production: lazy-init `race.ts` visuals (`GlowLayer`) when a
-        race starts (the preview markers and HUD are dev-only since 2026-12-23).
 - [ ] **Checks, dev tools, single-format rule & docs hygiene:**
       - [ ] Decide & clean up pre-launch legacy profile/settings/rates shims
         (`packages/core/src/profile.ts`, `settings.ts`, `rates.ts`,
