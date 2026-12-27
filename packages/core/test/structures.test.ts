@@ -81,6 +81,11 @@ test('a slot under a solid is filled: nothing gets in between it and the ground'
     wall(s).touchAt([0.27, 0.04, 0], t);
     assert.ok(t.depth > 0 && Math.abs(t.normal[1]) < 1e-9, `out by the side: ${t.normal}`);
   }
+  // One that stands right on the ground has no way out by its underside either (a drone's nose at its foot was held down).
+  for (const bottom of [0, -0.02]) {
+    wall({ bottom }).touchAt([0.2, 0.004, 0], t);
+    assert.ok(t.depth > 0 && Math.abs(t.normal[1]) < 1e-9, `standing at ${bottom}, out by the side: ${t.normal}`);
+  }
   // A real way under stays open.
   wall({ bottom: 0.3 }).touchAt([0.27, 0.2, 0], t);
   assert.ok(t.depth <= 0);

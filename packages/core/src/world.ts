@@ -371,14 +371,12 @@ function grounded(s: Structure, height: (x: number, z: number) => number): Struc
   const { bottom = -1, heading = 0 } = s;
   if (s.pitch || s.roll || (s.shape && !straight(s.shape))) return s;
   const cos = Math.cos(heading), sin = Math.sin(heading);
-  let low = Infinity, high = -Infinity;
+  let low = Infinity;
   for (let i = 0; i < 5; i++) {
     const x = i < 4 ? s.width / 2 * (i & 1 ? 1 : -1) : 0, z = i < 4 ? s.length / 2 * (i & 2 ? 1 : -1) : 0;
-    const h = height(s.x + x * cos + z * sin, s.z - x * sin + z * cos);
-    low = Math.min(low, h);
-    high = Math.max(high, h);
+    low = Math.min(low, height(s.x + x * cos + z * sin, s.z - x * sin + z * cos));
   }
-  return bottom > high && bottom - low <= SLOT ? { ...s, bottom: low - 1 } : s;
+  return bottom > low - 1 && bottom - low <= SLOT ? { ...s, bottom: low - 1 } : s;
 }
 
 const authoredStructures = new WeakMap<MapObjects, readonly Structure[]>();
