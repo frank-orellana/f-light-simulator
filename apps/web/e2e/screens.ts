@@ -247,6 +247,7 @@ export async function controlsCard(page: Page, note: Note) {
   await page.locator('button.fly').waitFor({ state: 'detached' });
   // A stick moved: the controller flies, and its icon shows.
   const move = async (axes: number[]) => {
+    await drawn(page); // where it was has been read: a new flight's first frame takes the stick there as let go
     await page.evaluate((a) => { Object.assign(globalThis, { __axes: a }); }, axes);
     await page.locator('button.pad').waitFor({ timeout: SLOW });
   };
