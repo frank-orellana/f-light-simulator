@@ -24,3 +24,6 @@ updates:
       # Held on purpose (docs/DECISIONS.md, Tooling): TypeScript 7 breaks vue-tsc. Lift this when the hold ends.
       - dependency-name: typescript
         update-types: [version-update:semver-major]
+      # The types follow the oldest Node we support (24, package.json engines, and CI), or newer calls would pass the check.
+      - dependency-name: '@types/node'
+        update-types: [version-update:semver-major]
