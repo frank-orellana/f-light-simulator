@@ -272,6 +272,13 @@
       "runnable": false,
       "reason": "Requires file path arguments — run from your terminal."
     },
+    "i18n": {
+      "summary": "Finds, reads, checks, and updates en/es locale strings across the split locale modules.",
+      "details": "Usage: pnpm i18n find|get|set|check ... [--app web|builder|controllers|geodata|all].",
+      "category": "quality",
+      "runnable": false,
+      "reason": "Requires key/value arguments — run from your terminal."
+    },
     "knip": {
       "summary": "Lists files, exports and dependencies nothing uses, across every workspace project.",
       "details": "Configured in knip.json. Part of check.",
