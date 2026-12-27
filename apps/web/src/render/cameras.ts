@@ -59,7 +59,7 @@ export function fieldOfView(look: AirplaneLook | undefined, view: Exclude<Camera
 // would have it on a screen; it narrows as the aircraft goes away, to keep its span at SEEN of
 // the view's height, down to a long lens. Any narrower than needed, and the trees behind look
 // close by.
-const WIDEST = 0.8, LONG_LENS = 0.25, SEEN = 1 / 30;
+const WIDEST = 0.8, LONG_LENS = 0.18, SEEN = 1 / 22;
 export function groundFieldOfView(look: AirplaneLook | undefined, distance: number, changeDegrees: number) {
   const span = look?.span ?? 1.4;
   // The long lens is longer for small aircraft (a whoop), so they stay in sight.
