@@ -228,6 +228,9 @@ test('the race area: the line, gates and slots inside the fly area; its edge kep
   // A start slot far to the side, past the haze of a 25 m radius: out without a fly area too.
   const wide = line({ raceRadius: 25, slots: [{ id: 's1', position: [0, 0, 0], heading: 0 }, { id: 's2', position: [40, 0, 0], heading: 0 }] });
   assert.deepEqual(checkTrack(wide, OPEN).problems.filter((p) => p.code === 'outsideRaceArea').map((p) => p.slot), ['s2']);
+  // A fly area wider than the haze does not excuse it.
+  const loose: [number, number][] = [[-50, -10], [50, -10], [50, 85], [-50, 85]];
+  assert.deepEqual(checkTrack({ ...wide, flyArea: loose }, OPEN).problems.filter((p) => p.code === 'outsideRaceArea').map((p) => p.slot), ['s2']);
   // An edge across gate b's run-up (z 37 to 43): a warning, the race still works.
   const notched: [number, number][] = [[-15, -10], [15, -10], [15, 85], [-15, 85], [-15, 41], [0.5, 41], [0.5, 39], [-15, 39]];
   const check = checkTrack(line({ raceRadius: 50, flyArea: notched }), OPEN);

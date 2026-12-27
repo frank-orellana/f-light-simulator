@@ -331,8 +331,7 @@ cannot be flown fails `pnpm test`. The builder lists the same problems.
   `detour` (the straight line hits something, a way round is clear), `lowClearance`,
   `slotOnDeck` (it starts on top), `noStartFinish`.
 - **The race area** ("The race area"), once a track has a race radius: `outsideRaceArea`, an
-  error, where the flown line, a gate or a slot leaves the race's fly area polygon (or the haze
-  without one); `flyAreaCutsRunUp`, a warning, where the polygon's edge cuts into a gate's
+  error, where the flown line, a gate or a slot leaves the haze or the race's fly area polygon; `flyAreaCutsRunUp`, a warning, where the polygon's edge cuts into a gate's
   straight run-up or exit (`LEAD`).
 - **Levels:** the room under a deck along the line (its underside down to what is under the
   line) counts like a gate's opening: `opening` and `fits` use it. `fitsTrack` and the race

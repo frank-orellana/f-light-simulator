@@ -347,13 +347,13 @@ export function checkTrack(track: RaceTrack, map: FieldMap, options: TrackCheckO
     error({ code: 'order', step, gate: steps[step].gate });
   }
 
-  // The race area (RACING.md, "The race area"): the line, every gate and slot inside the fly area
-  // polygon, or within the haze without one; a warning where the polygon's edge cuts a gate's
+  // The race area (RACING.md, "The race area"): the line, every gate and slot within the haze, and
+  // inside the fly area polygon if there is one; a warning where the polygon's edge cuts a gate's
   // straight run through it.
   if (track.raceRadius !== undefined) {
     const haze = raceArea(path, track.raceRadius);
     const polygon = track.flyArea;
-    const inside = (p: Vec3) => (polygon ? inPolygon(polygon, p[0], p[2]) : inRaceArea(haze, p[0], p[2]));
+    const inside = (p: Vec3) => inRaceArea(haze, p[0], p[2]) && (!polygon || inPolygon(polygon, p[0], p[2]));
     for (const g of track.gates) {
       const m = gateMiddle(g);
       if (!inside(m)) error({ code: 'outsideRaceArea', gate: g.id, at: m });
