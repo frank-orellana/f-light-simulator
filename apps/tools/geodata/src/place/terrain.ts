@@ -1,15 +1,16 @@
 // Real ground heights for a place (the simulator's FieldMap.terrainFile, its core terrain.ts):
 // elevation tiles (elevation.ts) resampled onto square chunks around the place's origin, finer
 // near its places that matter (the manifest's flatten) and coarser far away. Airports are
-// levelled; the sea is clamped to sea level. Each chunk is then simplified to as few triangles
+// levelled, but for the water beside them; the sea is clamped to sea level. Each chunk is then simplified to as few triangles
 // as its tolerance allows, and the grid made to match (core rtin.ts), so the physics flies over
 // what is drawn. The players' devices get this file, never the tiles.
 // Moved here from the simulator's old tools/maps (see git history).
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { elevation, MAX_ZOOM } from './elevation.ts';
-import { levelSamples, waterWeights } from './levelWater.ts';
-import { encodeTerrain, flattenToMesh, localToGeo, type GeoPoint, type Poi, type TerrainChunk } from './simCore.ts';
+import { easeBanks, levelSamples, openWater, waterWeights, WIDE } from './levelWater.ts';
+import type { RunwayAxes } from './recipes.ts';
+import { encodeTerrain, flattenToMesh, localToGeo, type GeoPoint, type Poi, type TerrainChunk, waterAt, type WaterGrid } from './simCore.ts';
 import { mercatorPixel, zoomFor } from './tiles.ts';
 
 /** Chunk side, m, and how many a side: 28 x 512 m covers the 14 km the scenery draws. */
@@ -51,8 +52,68 @@ function level(pois: readonly Poi[], x: number, z: number, h: number) {
   return h;
 }
 
+/** How far from a runway's middle line and past its ends the ground is levelled over water too, m: some stand on piles. */
+const BESIDE = 75, BEYOND = 60;
+const onRunway = (runways: readonly RunwayAxes[], x: number, z: number) => runways.some((r) => {
+  const { along, across } = r.axes(x, z);
+  return Math.abs(across) < BESIDE && Math.abs(along) < r.length / 2 + BEYOND;
+});
+
+/** The squares that a shore beside an airport is drawn in, m: followed any closer, it costs several times the airport's own ground. */
+export const SHORE = 16;
+
+/**
+ * Levels a chunk's ground at the airports. Water lower than the airport stays at its own height: the
+ * harbour round one stood as high as its runways. The place's own water says where it is, its
+ * shallows too, which are not quite level; its shores follow the heights', where level ground goes on
+ * past them. Past the place's water only the sea, at height `sea`, is known.
+ * The bank between the two lies in the water, in squares of SHORE: a shore road does not sink. Water with
+ * no room for that, narrower than about two of them, is levelled too. A square starts at x0, z0.
+ * Returns which samples are lower than the airport, too: the water and its banks.
+ */
+export function levelChunk(
+  pois: readonly Poi[], runways: readonly RunwayAxes[], water: WaterGrid, sea: number,
+  raw: Float32Array, size: number, spacing: number, x0: number, z0: number,
+): { heights: Float32Array; water: Uint8Array } {
+  const isWater = (i: number, j: number) => {
+    const x = x0 + i * spacing, z = z0 + j * spacing;
+    return Math.max(Math.abs(x), Math.abs(z)) < water.reach ? waterAt(water, x, z) : raw[Math.floor(j) * size + Math.floor(i)] <= sea + 0.02;
+  };
+  const open = openWater(raw, size, spacing, isWater), heights = new Float32Array(raw.length), wet = new Uint8Array(raw.length);
+  for (let n = 0; n < raw.length; n++) {
+    const i = n % size, j = (n - i) / size, x = x0 + i * spacing, z = z0 + j * spacing;
+    heights[n] = level(pois, x, z, raw[n]);
+    if (raw[n] < heights[n] && (open[n] || isWater(i, j)) && !onRunway(runways, x, z)) wet[n] = 1;
+  }
+  const g = SHORE / spacing, levelled = heights.slice(), low = new Uint8Array(raw.length);
+  if (!wet.includes(1)) return { heights, water: low };
+  /** Whether a square's corner is in the water, with none of its squares on land. */
+  const inWater = (i: number, j: number) => {
+    for (let v = Math.max(0, j - g); v <= Math.min(size - 1, j + g); v++) {
+      for (let u = Math.max(0, i - g); u <= Math.min(size - 1, i + g); u++) if (!wet[v * size + u]) return false;
+    }
+    return true;
+  };
+  const corners = new Map<number, boolean>();
+  for (let j = 0; j < size; j += g) for (let i = 0; i < size; i += g) corners.set(j * size + i, inWater(i, j));
+  for (let j = 0; j + g < size; j += g) for (let i = 0; i + g < size; i += g) {
+    const at = j * size + i, four = [at, at + g, at + g * size, at + g * size + g], deep = four.map((n) => corners.get(n)!);
+    if (!deep.includes(true)) continue;
+    const [sw, se, nw, ne] = four.map((n, k) => (deep[k] ? raw : levelled)[n]), all = !deep.includes(false);
+    for (let v = 0; v <= g; v++) for (let u = 0; u <= g; u++) {
+      const n = at + v * size + u, s = u / g, f = v / g;
+      heights[n] = all ? raw[n] : (sw * (1 - s) + se * s) * (1 - f) + (nw * (1 - s) + ne * s) * f;
+      low[n] = +(heights[n] < levelled[n]);
+    }
+  }
+  return { heights, water: low };
+}
+
 /** Writes the terrain file at outDir/file. */
-export async function buildTerrain(origin: GeoPoint, pois: readonly Poi[], outDir: string, file: string) {
+export async function buildTerrain(
+  origin: GeoPoint, pois: readonly Poi[], runways: readonly RunwayAxes[], water: WaterGrid | undefined, outDir: string, file: string,
+) {
+  const known = water ?? { cell: 1, reach: 0, rows: [] };
   const reach = TERRAIN_HALF;
   const chunks: TerrainChunk[] = [];
   let triangles = 0, samples = 0;
@@ -62,17 +123,23 @@ export async function buildTerrain(origin: GeoPoint, pois: readonly Poi[], outDi
       const { k, tolerance } = detail(nearest(pois, x0, z0));
       const size = 2 ** k + 1, spacing = CHUNK / (size - 1);
       const zoom = zoomFor(origin.lat, spacing, MAX_ZOOM);
-      const heights = new Float32Array(size * size);
-      for (let j = 0; j < size; j++) {
-        for (let i = 0; i < size; i++) {
-          const x = x0 + i * spacing, z = z0 + j * spacing;
-          const [px, py] = mercatorPixel(...localToGeo(origin, x, z), zoom);
+      // Where it is levelled, some squares past its edges too: water across an edge is water in both chunks.
+      const levelled = pois.some((p) => p.flatten !== undefined && nearest([p], x0, z0) < (p.blend ?? 300));
+      const past = levelled ? (Math.ceil(WIDE / SHORE) + 1) * SHORE / spacing : 0, across = size + 2 * past;
+      const raw = new Float32Array(across * across);
+      for (let j = 0; j < across; j++) {
+        for (let i = 0; i < across; i++) {
+          const [px, py] = mercatorPixel(...localToGeo(origin, x0 + (i - past) * spacing, z0 + (j - past) * spacing), zoom);
           // Above the origin; the sea (and its floor) at sea level.
-          const h = Math.max(0, await elevation(zoom, px, py)) - origin.elevation;
-          heights[j * size + i] = level(pois, x, z, h);
+          raw[j * across + i] = Math.max(0, await elevation(zoom, px, py)) - origin.elevation;
         }
       }
-      triangles += flattenToMesh(heights, size, tolerance, waterWeights(levelSamples(heights, size), tolerance)).triangles.length / 3;
+      const ground = levelled ? levelChunk(pois, runways, known, -origin.elevation, raw, across, spacing, x0 - past * spacing, z0 - past * spacing) : undefined;
+      const inner = <T extends Float32Array | Uint8Array>(all: T, own: T) => own.map((_, n) => all[(Math.floor(n / size) + past) * across + n % size + past]) as T;
+      const heights = ground ? inner(ground.heights, new Float32Array(size * size)) : raw;
+      const weights = waterWeights(levelSamples(heights, size), tolerance);
+      const eased = ground ? easeBanks(weights, heights, inner(ground.water, new Uint8Array(size * size)), size, spacing, tolerance) : weights;
+      triangles += flattenToMesh(heights, size, tolerance, eased).triangles.length / 3;
       samples += heights.length;
       chunks.push({ size, heights });
     }

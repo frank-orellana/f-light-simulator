@@ -16,7 +16,9 @@ How the ground's shape is made, loaded and drawn, and the plan for flying anywhe
   machines only. Tiles are cached in its `data/cache/build`. Players get our file and never contact AWS.
 - **Places that matter (POIs).** `FieldMap.pois` has a position and a radius for each. The
   terrain is sharpest over POIs and coarser with distance. Only airports have `flatten` and
-  are levelled (with a `blend` ramp). Every other POI, such as a canyon or a mountain, keeps
+  are levelled (with a `blend` ramp), but for the water beside them, which keeps its own height
+  (`levelChunk`: where the place's `water.json` has water, so the terrain is built after it; a
+  runway stays level over water, 75 m to each side and 60 m past its ends; banks lie in the water, in squares of 16 m). Every other POI, such as a canyon or a mountain, keeps
   its shape.
 - **Chunks.** The area is 28 × 28 chunks of 512 m. Each chunk has its own grid of
   2^k + 1 samples a side, and its own tolerance (how far the mesh may stray from the data):

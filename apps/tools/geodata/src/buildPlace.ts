@@ -387,8 +387,8 @@ const doWorldTrees = worldKm !== undefined && !noWorldTrees && !noFeatures
 const plannedSteps = [
   ...(plan.photos.length ? ['Sharp areas'] : []),
   ...(imageryPlan && doStep('ground') ? ['Imagery'] : []),
-  ...(doStep('terrain') ? ['Terrain'] : []),
   ...(features && doStep('features') ? ['Features'] : []),
+  ...(doStep('terrain') ? ['Terrain'] : []),
   ...(worldKm !== undefined ? ['World terrain'] : []),
   ...(worldImagerySources.length ? ['World imagery'] : []),
   ...(doWorldTrees ? ['World trees'] : []),
@@ -442,10 +442,6 @@ if (imageryPlan && doStep('ground')) {
       { cacheKey: imageryPlan.sourceId, tiles, maxZoom: imageryPlan.maxZoom }, outDir, cleanerFor(db, placesDir));
   }
 }
-if (doStep('terrain')) {
-  markStep('Terrain');
-  await buildTerrain(origin, flatten, outDir, 'terrain.bin');
-}
 // What the settings no longer ask for goes: photo rings with no photos chosen, scenery turned off.
 if (!imageryPlan && stepAsked('ground')) {
   for (const f of readdirSync(outDir)) if (/^(far|near|pilot)\.jpg$/.test(f)) rmSync(join(outDir, f));
@@ -458,6 +454,12 @@ if (features && doStep('features')) {
   markStep('Features');
   const built = await buildFeatures({ slug: place.slug, origin, outDir, pilot: [pilot[0], pilot[2]], fixes: place.sceneryFixes }, features);
   builtWaterSourceId = built.waterSourceId;
+}
+// After the features: the airport's levelling leaves the place's water alone.
+if (doStep('terrain')) {
+  markStep('Terrain');
+  const water = join(outDir, FEATURE_FILES.water);
+  await buildTerrain(origin, flatten, axes, existsSync(water) ? JSON.parse(readFileSync(water, 'utf8')) : undefined, outDir, 'terrain.bin');
 }
 
 if (worldKm !== undefined) {
