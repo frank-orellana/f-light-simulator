@@ -1,9 +1,9 @@
 // The world's tiles of piers and docks (core worldPiers.ts), from OpenStreetMap by way of OpenFreeMap's tiles: its
 // piers' outlines as a few boxes (footprints.ts), and those it has as a line as a narrow deck along it.
 import { boxes, type Box, type Point } from './footprints.ts';
-import { decodeMvtGeometryRings, fetchCachedOpenFreeMapPbf } from './openFreeMapBuildings.ts';
+import { decodeLayers, decodeMvtGeometryRings, fetchCachedOpenFreeMapPbf } from './openFreeMapBuildings.ts';
 import { clipLine, encodeWorldPiers, tileBounds, type PierKind, type TileKey, type WorldPier } from './simCore.ts';
-import { decodeLayers, isWater } from './treeClearings.ts';
+import { isWater } from './treeClearings.ts';
 import { fillWater } from './waterTiles.ts';
 
 /** How wide a deck is that the map has as a line, m: a jetty between boats, and one that bicycles or a paving say more of. */

@@ -1,9 +1,9 @@
 // The world's water tiles (core worldWater.ts), from OpenStreetMap by way of OpenFreeMap's own tiles
 // of the same grid: one download each. At this zoom a shore is a few metres off at most (0.7% of the
 // wet cells over Zurich and Boston differ from what sixteen z14 tiles give).
-import { decodeMvtGeometryRings, fetchCachedOpenFreeMapPbf } from './openFreeMapBuildings.ts';
+import { decodeLayers, decodeMvtGeometryRings, fetchCachedOpenFreeMapPbf } from './openFreeMapBuildings.ts';
 import { encodeWorldWater, localToGeo, tileBounds, tileOf, tileRect, WATER_SIDE, WORLD_WATER_ZOOM, type GeoPoint, type TileKey, type WorldTree } from './simCore.ts';
-import { decodeLayers, isWater } from './treeClearings.ts';
+import { isWater } from './treeClearings.ts';
 
 /** Fills a tile's shape (rings with y down from the north, extent units a side; holes too) into wet, rows from the south. */
 export function fillWater(wet: Uint8Array, side: number, rings: readonly (readonly (readonly [number, number])[])[], extent: number) {

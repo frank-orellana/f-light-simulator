@@ -88,7 +88,7 @@ export async function fetchCachedOpenFreeMapPbf(tile: TileKey): Promise<Buffer |
   throw new Error(`OpenFreeMap tile ${tile.z}/${tile.x}/${tile.y}: HTTP ${status}`);
 }
 
-// --- Minimal Protobuf & MVT v2 decoder (building layer only) -----------------------------
+// --- Minimal Protobuf & MVT v2 decoder: every layer the place builder reads (buildings, aeroways, roads, water) ---
 
 export class PbReader {
   readonly buf: Buffer;
@@ -146,6 +146,60 @@ export function decodeMvtValue(buf: Buffer): string | number | boolean | undefin
   return undefined;
 }
 
+/** A vector tile's feature: its id (field 1, when the tile has one), geometry type, tags and raw geometry commands. */
+export interface MvtFeature { id?: number; type: number; tags: Map<string, string | number | boolean | undefined>; geom: number[] }
+
+/** Each named layer's extent and features. */
+export function decodeLayers(pbf: Buffer, names: readonly string[]) {
+  const layers = new Map<string, { extent: number; features: MvtFeature[] }>();
+  const r = new PbReader(pbf);
+  while (r.pos < r.end) {
+    const tag = r.varint();
+    if ((tag >>> 3) !== 3 || (tag & 7) !== 2) { r.skip(tag & 7); continue; }
+    const l = new PbReader(r.bytes());
+    let name = '', extent = 4096;
+    const keys: string[] = [], values: (string | number | boolean | undefined)[] = [], raw: Buffer[] = [];
+    while (l.pos < l.end) {
+      const t = l.varint(), field = t >>> 3, wire = t & 7;
+      if (field === 1 && wire === 2) name = l.bytes().toString('utf8');
+      else if (field === 2 && wire === 2) raw.push(l.bytes());
+      else if (field === 3 && wire === 2) keys.push(l.bytes().toString('utf8'));
+      else if (field === 4 && wire === 2) values.push(decodeMvtValue(l.bytes()));
+      else if (field === 5 && wire === 0) extent = l.varint();
+      else l.skip(wire);
+    }
+    if (!names.includes(name)) continue;
+    const features = raw.map((buf) => {
+      const f = new PbReader(buf);
+      const feature: MvtFeature = { type: 0, tags: new Map(), geom: [] };
+      while (f.pos < f.end) {
+        const t = f.varint(), field = t >>> 3, wire = t & 7;
+        if (field === 1 && wire === 0) feature.id = f.varint();
+        else if (field === 2 && wire === 2) {
+          const sub = new PbReader(f.bytes());
+          while (sub.pos < sub.end) { const k = sub.varint(); feature.tags.set(keys[k], values[sub.varint()]); }
+        } else if (field === 3 && wire === 0) feature.type = f.varint();
+        else if (field === 4 && wire === 2) {
+          const sub = new PbReader(f.bytes());
+          while (sub.pos < sub.end) feature.geom.push(sub.varint());
+        } else f.skip(wire);
+      }
+      return feature;
+    });
+    layers.set(name, { extent, features });
+  }
+  return layers;
+}
+
+/** Signed area of a ring in tile space (y down): > 0 means an outer ring, < 0 a hole. */
+export function ringArea(pts: readonly (readonly [number, number])[]): number {
+  let a = 0;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    a += pts[j][0] * pts[i][1] - pts[i][0] * pts[j][1];
+  }
+  return a / 2;
+}
+
 interface RawMvtBuilding {
   id: number;
   rings: [number, number][][];
@@ -187,86 +241,25 @@ export function decodeMvtGeometryRings(geom: number[]): [number, number][][] {
   return rings;
 }
 
-function decodeBuildingLayer(buf: Buffer): RawMvtBuilding[] {
-  const r = new PbReader(buf);
-  let name = '';
-  let extent = 4096;
-  const keys: string[] = [];
-  const values: (string | number | boolean | undefined)[] = [];
-  const rawFeatures: Buffer[] = [];
-
-  while (r.pos < r.end) {
-    const tag = r.varint();
-    const field = tag >>> 3, wire = tag & 7;
-    if (field === 1 && wire === 2) name = r.bytes().toString('utf8');
-    else if (field === 2 && wire === 2) rawFeatures.push(r.bytes());
-    else if (field === 3 && wire === 2) keys.push(r.bytes().toString('utf8'));
-    else if (field === 4 && wire === 2) values.push(decodeMvtValue(r.bytes()));
-    else if (field === 5 && wire === 0) extent = r.varint();
-    else r.skip(wire);
-  }
-  if (name !== 'building') return [];
-
-  const hKey = keys.indexOf('render_height');
-  const minHKey = keys.indexOf('render_min_height');
-  const out: RawMvtBuilding[] = [];
-
-  for (let fi = 0; fi < rawFeatures.length; fi++) {
-    const fr = new PbReader(rawFeatures[fi]);
-    let id = fi + 1;
-    let type = 0;
-    const tags: number[] = [];
-    const geom: number[] = [];
-    while (fr.pos < fr.end) {
-      const tag = fr.varint();
-      const field = tag >>> 3, wire = tag & 7;
-      if (field === 1 && wire === 0) id = fr.varint();
-      else if (field === 2 && wire === 2) {
-        const sub = new PbReader(fr.bytes());
-        while (sub.pos < sub.end) tags.push(sub.varint());
-      } else if (field === 3 && wire === 0) type = fr.varint();
-      else if (field === 4 && wire === 2) {
-        const sub = new PbReader(fr.bytes());
-        while (sub.pos < sub.end) geom.push(sub.varint());
-      } else fr.skip(wire);
-    }
-    if (type !== 3 || !geom.length) continue; // 3 = POLYGON
-    let height: number | undefined;
-    let minHeight: number | undefined;
-    for (let t = 0; t + 1 < tags.length; t += 2) {
-      if (tags[t] === hKey && typeof values[tags[t + 1]] === 'number') height = values[tags[t + 1]] as number;
-      if (tags[t] === minHKey && typeof values[tags[t + 1]] === 'number') minHeight = values[tags[t + 1]] as number;
-    }
-    const rings = decodeMvtGeometryRings(geom);
-    if (rings.length) out.push({ id, rings, height, minHeight, extent });
-  }
-  return out;
-}
-
 function decodeMvtBuildings(pbf: Buffer): RawMvtBuilding[] {
-  const r = new PbReader(pbf);
-  while (r.pos < r.end) {
-    const tag = r.varint();
-    const field = tag >>> 3, wire = tag & 7;
-    if (field === 3 && wire === 2) {
-      const buildings = decodeBuildingLayer(r.bytes());
-      if (buildings.length) return buildings;
-    } else {
-      r.skip(wire);
+  const layer = decodeLayers(pbf, ['building']).get('building');
+  const out: RawMvtBuilding[] = [];
+  layer?.features.forEach((f, i) => {
+    if (f.type !== 3 || !f.geom.length) return; // 3 = POLYGON
+    const height = f.tags.get('render_height'), minHeight = f.tags.get('render_min_height');
+    const rings = decodeMvtGeometryRings(f.geom);
+    if (rings.length) {
+      out.push({
+        id: f.id ?? i + 1, rings, extent: layer.extent,
+        height: typeof height === 'number' ? height : undefined, minHeight: typeof minHeight === 'number' ? minHeight : undefined,
+      });
     }
-  }
-  return [];
+  });
+  return out;
 }
 
 // --- Height heuristics -------------------------------------
 
-function ringArea(pts: readonly Point[]): number {
-  let a = 0;
-  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
-    a += pts[j][0] * pts[i][1] - pts[i][0] * pts[j][1];
-  }
-  return a / 2;
-}
 
 function classifyBuilding(
   area: number,

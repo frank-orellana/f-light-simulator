@@ -8,11 +8,11 @@
 //
 // Where water, bridges and piers are comes from OpenStreetMap, where our bridges are from the cities' own models.
 // The colours are worked out once per z14 tile and read by every zoom, so no edge shows between tiles.
-import { decodeMvtGeometryRings, fetchCachedOpenFreeMapPbf } from './openFreeMapBuildings.ts';
+import { decodeLayers, decodeMvtGeometryRings, fetchCachedOpenFreeMapPbf } from './openFreeMapBuildings.ts';
 import { decodeTerrain, tileBounds, WORLD_PHOTO_VERSION, type TileKey } from './simCore.ts';
 import type { Solid } from './solid.ts';
 import { TILE } from './tiles.ts';
-import { decodeLayers, isWater, ROAD_HALF_M } from './treeClearings.ts';
+import { isWater, ROAD_HALF_M } from './treeClearings.ts';
 import { fillWater } from './waterTiles.ts';
 
 /** The zoom the map and our bridges are read at, and the coarsest photo that is cleaned (its two by two parts are one finer). */

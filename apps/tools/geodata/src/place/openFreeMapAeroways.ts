@@ -1,9 +1,7 @@
 // Extracts global airport taxiways, aprons, helipads, and gates from the OpenFreeMap z14
 // MVT `aeroway` layer (reusing the same cached .pbf tiles as openFreeMapBuildings.ts, ODbL 1.0)
 // and encodes them into our compact FLWA binary format (packages/core/src/worldAeroways.ts).
-import {
-  decodeMvtGeometryRings, decodeMvtValue, fetchCachedOpenFreeMapPbf, PbReader,
-} from './openFreeMapBuildings.ts';
+import { decodeLayers, decodeMvtGeometryRings, fetchCachedOpenFreeMapPbf, ringArea } from './openFreeMapBuildings.ts';
 import { scannedBridges } from './scanned.ts';
 import { gateStands } from './stands.ts';
 import { tileClearings } from './treeClearings.ts';
@@ -22,87 +20,19 @@ interface RawAerowayFeature {
   extent: number;
 }
 
-function decodeAerowayLayer(buf: Buffer): RawAerowayFeature[] {
-  const r = new PbReader(buf);
-  let name = '';
-  let extent = 4096;
-  const keys: string[] = [];
-  const values: (string | number | boolean | undefined)[] = [];
-  const rawFeatures: Buffer[] = [];
-
-  while (r.pos < r.end) {
-    const tag = r.varint();
-    const field = tag >>> 3, wire = tag & 7;
-    if (field === 1 && wire === 2) name = r.bytes().toString('utf8');
-    else if (field === 2 && wire === 2) rawFeatures.push(r.bytes());
-    else if (field === 3 && wire === 2) keys.push(r.bytes().toString('utf8'));
-    else if (field === 4 && wire === 2) values.push(decodeMvtValue(r.bytes()));
-    else if (field === 5 && wire === 0) extent = r.varint();
-    else r.skip(wire);
-  }
-  if (name !== 'aeroway') return [];
-
-  const clsKey = keys.indexOf('class');
-  const refKey = keys.indexOf('ref');
+function decodeMvtAeroways(pbf: Buffer): RawAerowayFeature[] {
+  const layer = decodeLayers(pbf, ['aeroway']).get('aeroway');
   const out: RawAerowayFeature[] = [];
-
-  for (const raw of rawFeatures) {
-    const fr = new PbReader(raw);
-    let type = 0;
-    const tags: number[] = [];
-    const geom: number[] = [];
-    while (fr.pos < fr.end) {
-      const tag = fr.varint();
-      const field = tag >>> 3, wire = tag & 7;
-      if (field === 2 && wire === 2) {
-        const sub = new PbReader(fr.bytes());
-        while (sub.pos < sub.end) tags.push(sub.varint());
-      } else if (field === 3 && wire === 0) {
-        type = fr.varint();
-      } else if (field === 4 && wire === 2) {
-        const sub = new PbReader(fr.bytes());
-        while (sub.pos < sub.end) geom.push(sub.varint());
-      } else {
-        fr.skip(wire);
-      }
-    }
-    if (!type || !geom.length) continue;
-    let cls = '';
-    let ref = '';
-    for (let t = 0; t + 1 < tags.length; t += 2) {
-      if (tags[t] === clsKey && typeof values[tags[t + 1]] === 'string') cls = values[tags[t + 1]] as string;
-      if (tags[t] === refKey && typeof values[tags[t + 1]] === 'string') ref = values[tags[t + 1]] as string;
-    }
+  for (const f of layer?.features ?? []) {
+    if (!f.type || !f.geom.length) continue;
+    const cls = f.tags.get('class'), ref = f.tags.get('ref');
     if (cls !== 'taxiway' && cls !== 'apron' && cls !== 'helipad' && cls !== 'gate') continue;
-    const rings = decodeMvtGeometryRings(geom);
-    if (rings.length) out.push({ type, cls, ref, rings, extent });
+    const rings = decodeMvtGeometryRings(f.geom);
+    if (rings.length) out.push({ type: f.type, cls, ref: typeof ref === 'string' ? ref : '', rings, extent: layer!.extent });
   }
   return out;
 }
 
-function decodeMvtAeroways(pbf: Buffer): RawAerowayFeature[] {
-  const r = new PbReader(pbf);
-  while (r.pos < r.end) {
-    const tag = r.varint();
-    const field = tag >>> 3, wire = tag & 7;
-    if (field === 3 && wire === 2) {
-      const feats = decodeAerowayLayer(r.bytes());
-      if (feats.length) return feats;
-    } else {
-      r.skip(wire);
-    }
-  }
-  return [];
-}
-
-/** Signed area in MVT screen space (y down): > 0 means outer polygon ring. */
-function ringArea(pts: readonly Pt[]): number {
-  let a = 0;
-  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
-    a += pts[j][0] * pts[i][1] - pts[i][0] * pts[j][1];
-  }
-  return a / 2;
-}
 
 /** Sutherland-Hodgman polygon clip against the unit square [0, 1] x [0, 1] so adjacent tiles never overlap. */
 function clipPolygonToUnit(ring: readonly Pt[]): Pt[] {
