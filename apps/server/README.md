@@ -44,15 +44,18 @@ Known controllers, their inputs, layouts, mappings per browser and known issues
 | --- | --- | --- |
 | `GET /v1/controllers/shipped` | anyone | what the owner shipped (what `pnpm controllers:export` writes into core) |
 | `GET /v1/controllers/images/:model` | anyone | a model's reference image |
-| `GET /v1/controllers` | dev or admin | the whole database |
-| `GET /v1/controllers/seen` | dev or admin | controllers players connected (from telemetry), by key, with install counts, saved setups and the model each matches |
-| `POST /v1/controllers/seed` | dev or admin | adds the looked-up seed; never replaces what the owner edited, tested or shipped |
-| `PUT /v1/controllers/records/:kind` | dev or admin | adds or replaces a model, input, layout, mapping or issue (the id is in the body) |
-| `DELETE /v1/controllers/records/:kind?id=` | dev or admin | removes it and what hangs on it |
-| `PUT`, `DELETE /v1/controllers/images/:model` | dev or admin | the image: webp, jpeg or png, at most 512 KB |
+| `GET /v1/controllers` | admin token | the whole database |
+| `GET /v1/controllers/seen` | admin token | controllers players connected (from telemetry), by key, with install counts, saved setups and the model each matches |
+| `POST /v1/controllers/seed` | admin token | adds the looked-up seed; never replaces what the owner edited, tested or shipped |
+| `PUT /v1/controllers/records/:kind` | admin token | adds or replaces a model, input, layout, mapping or issue (the id is in the body) |
+| `DELETE /v1/controllers/records/:kind?id=` | admin token | removes it and what hangs on it |
+| `PUT`, `DELETE /v1/controllers/images/:model` | admin token | the image: webp, jpeg or png, at most 512 KB |
 
-"Dev" is `pnpm dev`, which starts wrangler with `DEV_WRITES=1`. On a deployed server only
-a request with `Authorization: Bearer <ADMIN_TOKEN>` may write; set the token with
+"Admin token" is a request with `Authorization: Bearer <ADMIN_TOKEN>`, on every server. `pnpm dev`
+starts wrangler with `DEV_WRITES=1` (dev sign-in) and a new random `ADMIN_TOKEN` each time, kept in
+`~/.f-light/dev-admin-token` (`scripts/devAdminToken.ts`): the controllers app's dev server adds it to
+the calls it passes on, and `pnpm bug-reports` reads it, so a device on the Wi-Fi cannot change the
+database by reaching the server's address. On a deployed server set the token with
 `wrangler secret put ADMIN_TOKEN` (none is set, so nobody can).
 
 ## Bug reports
@@ -62,13 +65,13 @@ private, by the report's number: a bucket on Cloudflare (`BUGS`, `r2PrivateFiles
 | Route | Who | What |
 | --- | --- | --- |
 | `POST /v1/bugs` | anyone | a multipart form: `report` (JSON, core `bugReport.ts`) and its files. 201; 200 if that number is kept already |
-| `GET /v1/bugs?status=open` | dev or admin | the newest 200 |
-| `GET /v1/bugs/:id`, `/:id/:file` | dev or admin | one report, one of its files |
-| `PATCH`, `DELETE /v1/bugs/:id` | dev or admin | `{ status: open or done, note }`; deletes it with its files |
+| `GET /v1/bugs?status=open` | admin token | the newest 200 |
+| `GET /v1/bugs/:id`, `/:id/:file` | admin token | one report, one of its files |
+| `PATCH`, `DELETE /v1/bugs/:id` | admin token | `{ status: open or done, note }`; deletes it with its files |
 
 - `pnpm bug-reports` reads them. Another server than this computer's: `~/.f-light/bug-servers.json`, with its address and `ADMIN_TOKEN`.
 - Limits: 10 MB a report (held in memory), 5 a minute per IP (`BUG_RATE_LIMITER`), 500 a day from everyone. Deleted after 180 days.
-- The game's dev server passes on only the sending (`devApi.ts`), so a device on the network cannot read them.
+- The game sends no token, so it can only send them; reading them takes the admin token.
 - A deployed Worker needs its bucket first: `wrangler r2 bucket create f-light-bugs-staging`.
 
 ## Place search

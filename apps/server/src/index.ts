@@ -22,12 +22,12 @@ interface Env extends MailConfig {
   SEARCH_RATE_LIMITER?: RateLimiter;
   BUG_RATE_LIMITER?: RateLimiter;
   /**
-   * "1" on a local dev server (scripts/dev.ts): anyone may edit the controller database, and
-   * auth runs without AUTH_SECRET. Honoured only for requests to a local host (isLocalHost),
+   * "1" on a local dev server (scripts/dev.ts): auth runs without AUTH_SECRET and mails its codes
+   * to the terminal. The owner's calls still need ADMIN_TOKEN, which dev.ts sets too. Honoured only for requests to a local host (isLocalHost),
    * so a deployed Worker with it set by mistake stays closed.
    */
   DEV_WRITES?: string;
-  /** A secret (wrangler secret put ADMIN_TOKEN): who may edit it on a deployed server. */
+  /** Who may edit the controller database and read bug reports: a secret (wrangler secret put ADMIN_TOKEN), in dev a new one per start. */
   ADMIN_TOKEN?: string;
   /** Better Auth signing secret (>= 32 chars). Set via `wrangler secret put AUTH_SECRET`. */
   AUTH_SECRET?: string;
@@ -94,7 +94,7 @@ function buildApp(env: Env, dev: boolean): App {
   return createApp({
     stores: storesOf(env),
     allowedOrigins,
-    ownerAccess: { devWrites: dev, adminToken: env.ADMIN_TOKEN || undefined },
+    ownerAccess: { adminToken: env.ADMIN_TOKEN || undefined },
     auth: authConfigFor(env, allowedOrigins, dev),
     // Per-IP limit (see "ratelimits" in wrangler.jsonc). The IP is only the limiter's
     // in-memory key: it is never stored or logged.

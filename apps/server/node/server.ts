@@ -23,7 +23,7 @@ const stores = d1Stores(db, folderFiles(join(data, 'places')), folderPrivateFile
 const app = createApp({
   stores,
   allowedOrigins: ALLOWED_ORIGINS.split(',').map((s) => s.trim()).filter(Boolean),
-  ownerAccess: { devWrites: false, adminToken: ADMIN_TOKEN || undefined },
+  ownerAccess: { adminToken: ADMIN_TOKEN || undefined },
   // No sign-in here yet: /v1/auth answers 503. The limits are wrangler.jsonc's.
   allowRequest: perMinute(30),
   allowAuthRequest: perMinute(15),

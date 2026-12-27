@@ -8,16 +8,23 @@ import { SEED_DB } from '@f-light/core/controllers/seed';
 import { sqliteD1 } from './sqliteD1.ts';
 
 const ORIGIN = 'https://fly.example';
+const TOKEN = 'owner-token';
 const installId = '3f2c1a9e-8b7d-4c6e-9f10-112233445566';
 const other = '9f2c1a9e-8b7d-4c6e-9f10-112233445566';
 const json = (body: unknown) => ({ body: JSON.stringify(body), headers: { 'content-type': 'application/json' } });
 
 for (const [name, make] of [['memory', () => memoryStores()], ['D1', () => d1Stores(sqliteD1())]] as const) {
-  const setup = (access = { devWrites: true }) => {
+  /** The app as its owner calls it: the admin token on every request, unless one says otherwise. */
+  const setup = (access: { adminToken?: string } = { adminToken: TOKEN }) => {
     const stores = make();
     let now = 1_000;
-    const app = createApp({ stores, allowedOrigins: [ORIGIN], now: () => now, ownerAccess: access });
-    return { app, stores, tick: () => (now += 1000) };
+    const raw = createApp({ stores, allowedOrigins: [ORIGIN], now: () => now, ownerAccess: access });
+    const request = (path: string, init: RequestInit = {}) => {
+      const headers = new Headers(init.headers);
+      if (!headers.has('authorization')) headers.set('authorization', `Bearer ${TOKEN}`);
+      return raw.request(path, { ...init, headers });
+    };
+    return { app: { request }, stores, tick: () => (now += 1000) };
   };
 
   test(`${name}: the error report separates versions and excludes messages and identifiers`, async () => {
@@ -36,7 +43,7 @@ for (const [name, make] of [['memory', () => memoryStores()], ['D1', () => d1Sto
     await stores.events.countSkipped({ newer_thing: 2 }, 'a', 10);
     const skipped = await (await app.request('/v1/controllers/reports/skipped')).json() as { type: string; count: number }[];
     assert.deepEqual(skipped.map((s) => [s.type, s.count]), [['newer_thing', 2]]);
-    assert.equal((await setup({ devWrites: false }).app.request('/v1/controllers/reports/skipped')).status, 403);
+    assert.equal((await setup({}).app.request('/v1/controllers/reports/skipped')).status, 403);
     const shipped = await app.request('/v1/controllers/shipped');
     assert.equal(shipped.status, 200);
     assert.equal(shipped.headers.get('cache-control'), `public, max-age=${SHIPPED_MAX_AGE}`);
@@ -69,19 +76,19 @@ for (const [name, make] of [['memory', () => memoryStores()], ['D1', () => d1Sto
     ]);
   });
 
-  test(`${name}: only dev or the admin token can read everything and write`, async () => {
-    const closed = setup({ devWrites: false, adminToken: 's3cret' } as never).app;
-    assert.equal((await closed.request('/v1/controllers')).status, 403);
+  test(`${name}: only the admin token can read everything and write, as in dev`, async () => {
+    const { request } = createApp({ stores: make(), allowedOrigins: [ORIGIN], ownerAccess: { adminToken: 's3cret' } });
+    assert.equal((await request('/v1/controllers')).status, 403);
     const report = '/v1/controllers/reports/controllers';
-    assert.equal((await closed.request(report)).status, 403);
-    const result = await closed.request(report, { headers: { authorization: 'Bearer s3cret' } });
+    assert.equal((await request(report)).status, 403);
+    const result = await request(report, { headers: { authorization: 'Bearer s3cret' } });
     assert.equal(result.status, 200);
     assert.match(result.headers.get('cache-control') ?? '', /no-store/);
-    assert.equal((await closed.request('/v1/controllers/seed', { method: 'POST' })).status, 403);
-    assert.equal((await closed.request('/v1/controllers/seed', { method: 'POST', headers: { authorization: 'Bearer nope' } })).status, 403);
-    assert.equal((await closed.request('/v1/controllers/seed', { method: 'POST', headers: { authorization: 'Bearer s3cret' } })).status, 200);
-    assert.equal((await closed.request('/v1/controllers/shipped')).status, 200, 'what shipped is public');
-    const none = setup({ devWrites: false } as never).app;
+    assert.equal((await request('/v1/controllers/seed', { method: 'POST' })).status, 403);
+    assert.equal((await request('/v1/controllers/seed', { method: 'POST', headers: { authorization: 'Bearer nope' } })).status, 403);
+    assert.equal((await request('/v1/controllers/seed', { method: 'POST', headers: { authorization: 'Bearer s3cret' } })).status, 200);
+    assert.equal((await request('/v1/controllers/shipped')).status, 200, 'what shipped is public');
+    const none = createApp({ stores: make(), allowedOrigins: [ORIGIN], ownerAccess: {} });
     assert.equal((await none.request('/v1/controllers', { headers: { authorization: 'Bearer ' } })).status, 403);
   });
 
