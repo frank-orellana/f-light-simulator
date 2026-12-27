@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { geoToLocal } from '../src/map.ts';
 import {
-  ancestorTile, MAX_DETAIL_ZOOM, polygonMeetsRect, sampleSubChunk, tileBounds, tileName, tileOf, tileRect, tilesAround,
+  ancestorTile, MAX_DETAIL_ZOOM, polygonMeetsRect, sampleSubChunk, skirtDepth, tileBounds, tileName, tileOf, tileRect, tilesAround,
   tilesNest, WORLD_TILES, WorldGround, type TileKey,
 } from '../src/worldTiles.ts';
 
@@ -184,4 +184,11 @@ test('the ground under a rectangle changes only with the tiles that meet it', ()
   assert.equal(ground.chunksIn({ ...inside, x1: r.x1 + 1 }).length, 2);
   ground.hide(here);
   assert.deepEqual(ground.chunksIn(inside), []);
+});
+
+test('a level tile stored as two heights a side has no deeper skirt than a full one', () => {
+  assert.equal(skirtDepth(3880, 2), skirtDepth(3880, 129));
+  assert.ok(skirtDepth(3880, 2) < 10);
+  assert.equal(skirtDepth(3880, 33), 3880 / 32 / 4); // coarse ground keeps a deep one
+  assert.equal(skirtDepth(480, 129), 6);
 });

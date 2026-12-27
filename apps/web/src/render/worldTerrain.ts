@@ -19,7 +19,7 @@ import { FLAT, rtinFor, type GridMesh } from '@f-light/core/rtin';
 import { cutGround } from '@f-light/core/tunnels';
 import { decodeTerrain, terrainHeight, terrainReach, type TerrainChunk } from '@f-light/core/terrain';
 import {
-  ancestorTile, COARSE_ZOOMS, MAX_TERRAIN_ZOOM, TILE_K, sampleSubChunk, tileName, tileRect, tilesAround, WORLD_PHOTO_VERSION, WORLD_TILES, type DetailZone, type TileChoice, type TileKey,
+  ancestorTile, COARSE_ZOOMS, MAX_TERRAIN_ZOOM, TILE_K, sampleSubChunk, skirtDepth, tileName, tileRect, tilesAround, WORLD_PHOTO_VERSION, WORLD_TILES, type DetailZone, type TileChoice, type TileKey,
 } from '@f-light/core/worldTiles';
 import type { FarVersion } from '@f-light/core/terrainMesh';
 import { cityZones } from '@f-light/core/cityModels';
@@ -181,7 +181,7 @@ function* tileMesh(scene: Scene, material: StandardMaterial, map: FieldMap, tile
   };
   let positions: number[] = [], normals: number[] = [], uvs: number[] = [], colors: number[] = [], indices: number[] = [];
   // Skirts hang below the tile's edges, deeper on coarser tiles, whose neighbours disagree more.
-  const skirt = Math.max(6, dx / 4);
+  const skirt = skirtDepth(r.x1 - r.x0, size);
   /** The corners made, by grid point; those of the skirts' lower edge after all of the ground's. */
   let made = new Int32Array(2 * size * size).fill(-1);
   const corner = (col: number, row: number, low: boolean) => {

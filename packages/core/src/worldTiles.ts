@@ -404,3 +404,12 @@ export class WorldGround {
     return height <= SEA_LEVEL - this.origin.elevation;
   }
 }
+
+/** Cells a side of a tile of its full detail. */
+const FULL_CELLS = 128;
+/**
+ * How far the strip below a tile's edges hangs, m, over the gaps to its neighbours: deeper on coarser ground,
+ * which is off by more. side: the tile's, m; size: its heights a side. Two a side is no coarse ground but level,
+ * stored small: by its cells the sea's hung a kilometre down, a wall that was drawn over the land before it.
+ */
+export const skirtDepth = (side: number, size: number) => Math.max(6, side / (size === 2 ? FULL_CELLS : size - 1) / 4);

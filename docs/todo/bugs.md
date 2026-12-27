@@ -14,6 +14,10 @@ Known issues, to deal with later:
       link exposes and whether linking needs proof of possession before changing that behaviour.
 - [ ] Android app on Android 11 (kPad, 2026-12-26): the picture beside "Free flight" is missing in the menu;
       not looked into.
+- [ ] Through a drone's FPV camera the ground beyond about 4 km has no depth left (near plane 1 cm, `cameras.ts`,
+      and the ground's depth offset): a far hill may show through a nearer one. The propellers pass 1 cm from the
+      lens, so the near plane cannot just go out: draw the drone's own parts in a depth range of their own
+      (found with 1226-J76HH, 2026-12-26; with the near plane at 30 cm it is right).
 - [ ] Dev server, dev only:
       - [ ] Right after Vite re-optimises the Babylon dependencies, the first load can fail a
         shader (served HTML). A reload fixes it. Restart `pnpm dev` after a new Babylon import.
