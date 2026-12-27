@@ -1577,3 +1577,18 @@ the player is in the menu. The scenery: `pnpm bench --results --details`.
 ## Removed from "Comparable desktop and Android profiles"
 
 Previously `prof flight` stayed at the starting position.
+
+## Superseded Boston baseline (before 24 December 2026)
+
+**Boston before 24 December 2026**, the baseline: 4924ad61 (23 December, 23:12), plain walls, the first building
+shapes, blurry streets, none of the city's own model. Harbour / downtown / flight fps; all five scenes:
+`pnpm bench --history --commit 4924ad61`.
+
+| | Low | Medium | High |
+|---|---|---|---|
+| S21 Ultra | 60 / 60 / 60 | 60 / 60 / 60 | 59 / 59 / 60 |
+| kPad | 57 / 51 / 53 | 45 / 46 / 46 | 20 / 18 / 20 |
+| Blackview BV4900 Pro | 26 / 53 / 54 | 36 / 37 / 37 | 8 / 10 / 13 |
+| HP Pavilion, Edge (1920×1080) | 58 / 60 / 60 | 60 / 60 / 60 | 60 / 60 / 60 |
+| HP Pavilion, Firefox | 60 / 60 / 60 | 60 / 60 / 60 | 57 / 60 / 60 |
+| Satellite, Firefox on Linux (1366×768) | 59 / 60 / 59 | 59 / 60 / 59 | 58 / 55 / 52 |

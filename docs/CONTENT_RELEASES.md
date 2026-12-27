@@ -1,5 +1,10 @@
 # Content releases and editor handoff
 
+> **For agents.** Read only the section you need: releasing/drafts ("Release manager", "A race and its map's scenery"),
+> data boundaries ("Ownership and data boundaries"), race drafts/objects ("Track drafts, the planner and race objects"),
+> releasing a map ("Maps for players", "Releasing a map from Geodata"), downloads/offline ("Downloads and offline maps"),
+> buildings/roads ("The map's own buildings", "Making and editing roads"), packaging ("Build selection and delivery").
+
 Editors save work as often as needed. A release selects a reviewed snapshot. Packaging decides
 which released bytes go into a build. A commit, a local release and a public deployment are
 different actions. There is no production content service yet (Maps for players has the Test store).

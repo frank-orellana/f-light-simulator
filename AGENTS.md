@@ -29,19 +29,17 @@ by its number (`pnpm bug-reports K7FQ2`), and once it is fixed: `pnpm bug-report
 - Before you commit code: `pnpm tidy` (seconds) removes unused imports and exports and fixes lint errors in
   the files you changed, and lists only what is left; don't look for those by reading. `pnpm check` fails on unused
   files, exports and dependencies (`pnpm knip`; one that only a script or Electron loads goes in knip.json's `entry`).
+- Outline a `.ts` or `.vue` file before reading slices: `pnpm outline <file>`.
 - Find code by its shape, not by reading whole files: `pnpm exec ast-grep run -l ts -p 'PATTERN' DIR`
   (`$X` one node, `$$$` any number; e.g. `-p 'new Vector3($$$)'`). It reads `.ts`, not `.vue`.
+- Edit or check translations without opening full locale files: `pnpm i18n` (`find`, `get`, `set`, `check`).
+  Locales are split by domain under each app's `src/i18n/locales/{en,es}/`.
 - Adding or changing a root `package.json` script or its options: update `dev-dashboard.json` (the
   developer dashboard's descriptions and parameters).
 - Before starting a dev, preview, API or tool server, ping `http://127.0.0.1:5190/dashboard-api/health`
   (`curl -skL`: it may be on https); if the developer dashboard runs, start, restart and stop services
   through its HTTP API (`node_modules/web-dev-dashboard/API.md`), never a duplicate server.
-- USB phones and headsets are shared: `pnpm devices lock SERIAL --why "..."` before driving one,
-  `pnpm devices unlock SERIAL` after; respect others' locks (`pnpm devices status`). The lock turns a
-  phone to landscape; size its page with `phoneView` (`apps/web/e2e/game.ts`), never a fixed wide
-  size, which leaves the screen half painted.
-- After each run, close the tabs and pages you opened on a device, also when the run failed: one
-  left open skews the next run. On the Blackview, the kPad and the S21 you may close old tabs too.
+- Before driving a shared USB phone or headset, follow `docs/TOOLS.md` ("Devices"): lock/unlock, `phoneView`, and close opened tabs.
 
 ## Rules
 - Use pnpm only.
@@ -78,7 +76,7 @@ by its number (`pnpm bug-reports K7FQ2`), and once it is fixed: `pnpm bug-report
   merging (or `pnpm ship --full`): a review edit once broke the core type check (`16cd817`).
 - Push after each finished task with `pnpm ship` (pull with rebase, `pnpm check`, push). If the pull
   conflicts, fix it and run it again.
-- When you finish a to-do item, move it in the same commit from its `docs/todo/` file to the
-  current month's file in `docs/others/done/`.
+- When you finish a to-do item, move it in the same commit with `pnpm done move` from its `docs/todo/` file
+  to the current week's file (`docs/others/done/YYYY-MM-DD.md`).
 - Keep docs current, not a diary: say how things work now; dated investigations and old plans go to
   `docs/others/history/<doc>.md`.

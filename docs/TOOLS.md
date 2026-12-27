@@ -1,5 +1,8 @@
 # Tools
 
+> **For agents.** Search the table below before writing a script. Jump to [Devices](#devices) for USB phones/headsets,
+> [Pictures](#pictures), [Storyboards](#storyboards), [Virtual controller](#virtual-controller), or [Render guard](#render-guard).
+
 Run from the repo root. **Use these before writing a script or doing steps by hand**; if something
 will be wanted again, add an option rather than a throwaway. `--help` after `pnpm check`, `ship`,
 `bench`, `shot`, `prof` and `stats` lists the options.
@@ -23,6 +26,9 @@ will be wanted again, add an option rather than a throwaway. `--help` after `pnp
 | Know which files, exports and dependencies nothing uses | `pnpm knip` (knip.json lists the entries it can't find itself: Electron's preload, the Node API server, dev pages, Blender's scripts). Part of `pnpm check` |
 | Tidy what you changed before a commit | `pnpm tidy`: takes `export` off what nothing else uses, drops unused imports, fixes what ESLint can in the files that differ from origin/main, and lists what is left |
 | Find code by its structure (every call of a function, every `new Vector3`) without reading whole files | `pnpm exec ast-grep run -l ts -p 'new Vector3($$$)' apps/web/src`: `$X` matches one node, `$$$` any number; `--json` for scripts. TypeScript only, not `.vue` files |
+| Outline a `.ts` or `.vue` file (blocks, symbols, line numbers) before reading a slice | `pnpm outline <file> [file...]` |
+| Find, read, update, or verify `en`/`es` locale strings without opening full locale files | `pnpm i18n find|get|set|check ... [--app web|builder|controllers|geodata|all]` |
+| Move a finished item from `docs/todo/*.md` to the current week's done file (or append one) | `pnpm done move <todo-file> "<substring>"` or `pnpm done add --section "<Heading>" "<text>"` |
 | Check promise handling and Vue correctness in application sources | `pnpm lint`; also runs in `pnpm check` and CI |
 | Type-check every package and build the game, or run every package's tests | `pnpm build`, `pnpm test` (`pnpm check` runs the types and tests, with lint) |
 | Know if everything still holds (lint, types and tests) | `pnpm check`; `--full` adds the build, a smoke test, `pnpm playthrough screen tool` and `pnpm renders` (not on GitHub, which draws too slowly for it); GitHub runs `--full` on pull requests and every push to main |
@@ -291,6 +297,14 @@ changes. A small component that only shows such values says so with `defineOptio
 it may not hold a plain `<select>`. `pnpm renders` visits the game's menus, setup, flights, a lesson and
 a race, and the controller app, with pretend controllers, in under a minute; `--shots` keeps pictures.
 A new screen with live values: add it to `apps/web/e2e/renders.ts`.
+
+## Devices
+USB phones and headsets are shared: `pnpm devices lock SERIAL --why "..."` before driving one,
+`pnpm devices unlock SERIAL` after; respect others' locks (`pnpm devices status`). The lock turns a
+phone to landscape; size its page with `phoneView` (`apps/web/e2e/game.ts`), never a fixed wide
+size, which leaves the screen half painted. After each run, close the tabs and pages you opened on
+a device, also when the run failed: one left open skews the next run. On the Blackview, the kPad
+and the S21 you may close old tabs too.
 
 ## Pushing
 `pnpm ship` wants everything committed. It stops without pushing if the pull conflicts or a check

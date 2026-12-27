@@ -336,18 +336,7 @@ Ultra and the Pavilion in Firefox: 5dd22866; the Pavilion in Edge and the Satell
   48.7 -> 57.9, Medium 58.4 -> 60.1. HP Pavilion in Edge 59-60 on Medium and High. High flight: Satellite 50-52,
   HP Pavilion 59.7.
 
-**Boston before 24 December 2026**, the baseline: 4924ad61 (23 December, 23:12), plain walls, the first building
-shapes, blurry streets, none of the city's own model. Harbour / downtown / flight fps; all five scenes:
-`pnpm bench --history --commit 4924ad61`.
-
-| | Low | Medium | High |
-|---|---|---|---|
-| S21 Ultra | 60 / 60 / 60 | 60 / 60 / 60 | 59 / 59 / 60 |
-| kPad | 57 / 51 / 53 | 45 / 46 / 46 | 20 / 18 / 20 |
-| Blackview BV4900 Pro | 26 / 53 / 54 | 36 / 37 / 37 | 8 / 10 / 13 |
-| HP Pavilion, Edge (1920×1080) | 58 / 60 / 60 | 60 / 60 / 60 | 60 / 60 / 60 |
-| HP Pavilion, Firefox | 60 / 60 / 60 | 60 / 60 / 60 | 57 / 60 / 60 |
-| Satellite, Firefox on Linux (1366×768) | 59 / 60 / 59 | 59 / 60 / 59 | 58 / 55 / 52 |
+**Boston before 24 December 2026** (superseded baseline `4924ad61`): moved to `docs/others/history/PERFORMANCE.md` (all five scenes: `pnpm bench --history --commit 4924ad61`).
 
 **Marshfield**, full screen, script ms / fps, on e908de82 (25 December, trees and city batched):
 

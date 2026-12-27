@@ -1,5 +1,8 @@
 # Decisions
 
+> **For agents.** Read only your area's section: Release · Accounts · Mobile · Desktop · Online · Flight ·
+> Maps and content · Rendering and performance · Screen · Controls · Tooling.
+
 Cheap to allow for now, expensive to retrofit. Check the sections for your area before building nearby code. Open questions first in each area, then what is decided (keep to these). The wording is as decided; reasoning lives in the area's design doc.
 
 ## Release
