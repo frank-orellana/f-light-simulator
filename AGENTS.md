@@ -26,8 +26,9 @@ a lesson or VR step by step, for Frank. `pnpm bench`, `pnpm prof`: performance (
 every copy's and device's results, by commit). `pnpm stats`: telemetry.
 `pnpm bug-reports`: what Frank reported from inside the game, with pictures, logs and flights; he names one
 by its number (`pnpm bug-reports K7FQ2`), and once it is fixed: `pnpm bug-reports done K7FQ2 --note "..."`.
-- Before removing code or after a refactor: `pnpm knip` lists files, exports and dependencies nothing
-  uses (knip.json; an entry that only a script or Electron loads goes in its `entry`).
+- Before you commit code: `pnpm tidy` (seconds) removes unused imports and exports and fixes lint errors in
+  the files you changed, and lists only what is left; don't look for those by reading. `pnpm check` fails on unused
+  files, exports and dependencies (`pnpm knip`; one that only a script or Electron loads goes in knip.json's `entry`).
 - Find code by its shape, not by reading whole files: `pnpm exec ast-grep run -l ts -p 'PATTERN' DIR`
   (`$X` one node, `$$$` any number; e.g. `-p 'new Vector3($$$)'`). It reads `.ts`, not `.vue`.
 - Adding or changing a root `package.json` script or its options: update `dev-dashboard.json` (the

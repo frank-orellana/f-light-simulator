@@ -18,6 +18,7 @@ const full = process.argv.includes('--full');
 const PROJECTS = ['@f-light/core', '@f-light/server', 'asset-pipeline', 'race-track-builder', 'game-controllers', 'geodata', 'app-updates'];
 const STEPS = [
   ['lint', 'pnpm lint'],
+  ['unused code', 'pnpm knip'],
   ['types: web', 'pnpm --filter @f-light/web exec vue-tsc --noEmit'],
   // Its tests and browser tools, with Node's types (apps/web/tsconfig.test.json).
   ['types: web tests', 'pnpm --filter @f-light/web exec tsc --noEmit -p tsconfig.test.json'],

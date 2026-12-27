@@ -252,9 +252,15 @@
       "category": "quality",
       "runnable": true
     },
+    "tidy": {
+      "summary": "Removes unused exports and imports and fixes lint errors in the files that differ from origin/main.",
+      "details": "Changes files: look at the git diff after. Lists what it cannot fix.",
+      "category": "quality",
+      "runnable": true
+    },
     "knip": {
       "summary": "Lists files, exports and dependencies nothing uses, across every workspace project.",
-      "details": "Configured in knip.json. Not part of check: an export another open pull request starts using can show until that merges.",
+      "details": "Configured in knip.json. Part of check.",
       "category": "quality",
       "runnable": true
     },

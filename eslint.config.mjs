@@ -28,7 +28,7 @@ export default [
       // Code nobody uses; a leading _ marks one kept on purpose (a skipped argument or array slot).
       '@typescript-eslint/no-unused-vars': ['error', {
         argsIgnorePattern: '^_', varsIgnorePattern: '^_', destructuredArrayIgnorePattern: '^_',
-        caughtErrors: 'none', ignoreRestSiblings: true,
+        caughtErrors: 'none', ignoreRestSiblings: true, enableAutofixRemoval: { imports: true },
       }],
       // Mistakes that break at run time: a thrown or rejected non-Error (a caught one may pass on),
       // delete on an array, for-in over an array, a string run as code, minus on a non-number, an
