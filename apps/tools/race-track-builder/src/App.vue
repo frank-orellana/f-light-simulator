@@ -1,45 +1,38 @@
 <script setup lang="ts">
 // The track builder (docs/RACING.md, "Track builder"): a map with its track, and panels to
 // change it. Every change is a core edit (editor/edits.ts) kept in a History for undo.
-import { checkTrack as checkCourse, type TrackProblem } from '@f-light/core/race/check';
-import { combine, separate, changeScope, onMap as permanent, localId } from './scopes';
-import { movedBetween, pairedAfter } from './moves';
-import { checkRelease, raceChanges, sceneryChanges, sceneryJson } from './release';
-import { OBJECTS_VERSION, type MapObjects } from '@f-light/core/props';
+import { combine, separate, onMap as permanent, localId } from './scopes';
+import { OBJECTS_VERSION } from '@f-light/core/props';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import { canSave, checkTrack, type TrackIssue } from '@f-light/core/editor/checks';
 import {
-  addGate, addObject, addSlot, addStep, duplicateGate, duplicateObject, headingToNext, moveItems, pasteGate, snapToGrid, moveStep, newTrack, removeGate,
-  removeItems, removeSlot, removeStep, reverseStep, twoWayStep, setSettings, updateGate, updateObject, updateSlot, type GatePatch, type ItemRef, type TrackSettings,
+  addGate, addStep, moveStep, newTrack, removeStep, reverseStep, twoWayStep, setSettings, type ItemRef, type TrackSettings,
 } from '@f-light/core/editor/edits';
 import { History } from '@f-light/core/editor/history';
-import { alongRoad, besideRoad } from '@f-light/core/editor/alongRoad';
-import { surfacesOf, type Surfaces } from '@f-light/core/editor/levels';
 import { testFromSlot, testFromStep, testTrackHash } from '@f-light/core/editor/testRun';
-import { trackToJson } from '@f-light/core/editor/trackJson';
 import type { GateKind, GateSide } from '@f-light/core/gates';
 import { insideField, type FieldMap } from '@f-light/core/map';
-import { findModel, findProp, parseMapObjects, scaleOf, type MapObject, type RoadPiece, type RoadPoint } from '@f-light/core/props';
+import {    type MapObject } from '@f-light/core/props';
 import { MAPS } from '@f-light/core/maps';
-import { canBend } from '@f-light/core/model/bend';
-import { MODELS } from '@f-light/core/model/models';
 import type { Vec3 } from '@f-light/core/math';
-import { countedSteps, parseTrackDraft, type RaceGate, type RaceTrack, type StartSlot } from '@f-light/core/race/track';
+import { countedSteps, type RaceGate, type RaceTrack, type StartSlot } from '@f-light/core/race/track';
 import { AIRCRAFT, isFlyable } from '@f-light/core/aircraft';
 import { setLanguage, t } from './i18n';
 import { modelName } from './i18n/modelNames';
 import { countOf } from './modelCounts';
 import RoadEditor from './RoadEditor.vue';
-import CompareVersions, { type Compared } from './CompareVersions.vue';
-import { compareRace, compareScenery, mergeRace, mergeScenery, sameRace, type Choices, type Difference, type Side } from './merge';
-import ReleaseReview, { type Part } from './ReleaseReview.vue';
-import { editRoad, findPoint, moveRoad, pointId, slide } from './roads';
-import { removeBuilding, restoreBuilding, roofOf, standing, withNoBuilding } from './buildings';
-import { buildingAt, isBuildingKind } from '@f-light/core/buildings';
+import CompareVersions from './CompareVersions.vue';
+import ReleaseReview from './ReleaseReview.vue';
+import {  findPoint } from './roads';
+import {   roofOf, standing } from './buildings';
+import {  isBuildingKind } from '@f-light/core/buildings';
 import ModelCatalogue from './ModelCatalogue.vue';
 import { loadTerrain } from '@web/render/field';
 import { loadPlaceCatalog, resolveMap } from '@web/platform/places';
 import ToolBar from './ToolBar.vue';
+import { useGateEditing } from './useGateEditing';
+import { useObjectEditing } from './useObjectEditing';
+import { releasedOf, sameScenery, useReleaseWorkflow, type Entry, type MapEntry, type Version } from './useReleaseWorkflow';
 import { dropUnsaved, keepUnsaved, readUnsaved, unsavedKey, type Unsaved } from './unsaved';
 import { createViewport, LAYERS, type GizmoMode, type Layer, type Layers, type Selection, type Viewport } from './viewport';
 
@@ -57,12 +50,6 @@ let viewport: Viewport | undefined;
 const view = shallowRef<Viewport>();
 let map: FieldMap | undefined;
 
-interface Entry { track: RaceTrack; token: string; draft: boolean; released: boolean; stale: boolean; live: RaceTrack | null; from: RaceTrack | null }
-/** The race as the game has it, if it does. */
-const releasedOf = (entry?: Entry) => entry?.live ?? (entry?.released && !entry.draft ? entry.track : null);
-type State = 'unsaved' | 'conflict' | 'released' | 'changes' | 'draft';
-const stateOf = (entry?: Pick<Entry, 'draft' | 'released' | 'stale'>, unsaved = false): State =>
-  (entry?.stale ? 'conflict' : !entry || unsaved ? 'unsaved' : !entry.draft ? 'released' : entry.released ? 'changes' : 'draft');
 const entries = shallowRef<Entry[]>([]);
 const tracks = computed(() => entries.value.map((entry) => entry.track));
 const current = computed(() => mapOnly.value ? undefined : entries.value.find((entry) => entry.track.id === track.value.id));
@@ -206,11 +193,11 @@ async function loadTracks() {
 let catalog: Awaited<ReturnType<typeof loadPlaceCatalog>['all']> = [];
 /** Maps a new track can go on: the hand-made ones and every place in the catalog. */
 const mapIds = ref<string[]>(MAPS.map((m) => m.id));
-interface MapEntry { paired: string | null; layer: MapObjects; live: MapObjects; from: MapObjects | null; token: string; draft: boolean; stale: boolean }
 const empty = { map: 'town', version: OBJECTS_VERSION, objects: [], roads: [] };
 const working = shallowRef<MapEntry>({ paired: null, layer: empty, live: empty, from: null, token: '', draft: false, stale: false });
 const mapOnly = ref(false);
 const placeOnMap = ref(false);
+const mapName = (id: string) => (id in tb.value.mapNames ? tb.value.mapNames[id as 'town'] : catalog.find((p) => p.slug === id)?.name ?? id);
 async function fetchMap(id: string): Promise<MapEntry> {
   const response = await fetch('/builder-api/tracks/map/' + encodeURIComponent(id));
   if (!response.ok) throw new Error(tb.value.loadFailed);
@@ -222,156 +209,29 @@ async function useMap(id: string) {
   if (resolved.id !== id) throw new Error(tb.value.loadFailed);
   const terrain = await loadTerrain(resolved);
   working.value = entry;
-  version.value = 'draft';
-  held.value = null;
-  clashes.value = {};
-  choices.value = { race: {}, scenery: {} };
+  releaseFlow.resetMapState();
   placeOnMap.value = localStorage.getItem('builder.scope.' + id) === 'map';
   // The combined editing snapshot owns both layers, including their roads.
   map = { ...terrain, objects: undefined };
   viewport?.setMap(map);
 }
 
-// ---- The race and the map's scenery, each with its own draft ----
-
-type Version = 'draft' | 'released';
-/** The scenery worked on: seen, checked and flown with. Without a draft both are the same. */
-const version = ref<Version>('draft');
-/** Changes to the draft scenery not saved yet, kept while the released one is shown. */
-const held = shallowRef<MapObjects | null>(null);
-/** The saved scenery what is shown started from. */
-const layer = computed(() => (version.value === 'released' ? working.value.live : working.value.layer));
-const sameScenery = (a: MapObjects, b: MapObjects) => sceneryJson(a) === sceneryJson(b);
-/** Both as they would be saved now, whichever scenery is shown. */
-const parts = computed(() => {
-  const { course, scenery } = separate(edited.value, layer.value);
-  return { course, scenery: version.value === 'released' ? held.value ?? working.value.layer : scenery };
+// ---- The race and the map's scenery, each with its own draft (useReleaseWorkflow.ts) ----
+const releaseFlow = useReleaseWorkflow({
+  tb, entries, current, working, edits, track, edited, mapOnly, mapIds, busy, message, issues, saveable,
+  getMap: () => map,
+  getViewport: () => viewport,
+  mapName, itemIn, pick, show, edit, setPreview,
+  focusSelection: () => focusSelection(),
+  fetchTracks, fetchMap, open, openMap, addressOf,
 });
-/** The race as saved, written the way an edit of it would be. */
-const savedJson = computed(() => current.value?.track.map === edited.value.map
-  ? trackToJson(separate(combine(current.value.track, layer.value), layer.value).course) : null);
-const loaded = computed(() => !!working.value.token && working.value.layer.map === edited.value.map);
-const dirtyRace = computed(() => loaded.value && !mapOnly.value && trackToJson(parts.value.course) !== savedJson.value);
-const dirtyScenery = computed(() => loaded.value && !sameScenery(parts.value.scenery, working.value.layer));
-const dirty = computed(() => dirtyRace.value || dirtyScenery.value);
-const raceDraft = computed(() => !mapOnly.value && (dirtyRace.value || !!current.value?.draft));
-const sceneryDraft = computed(() => dirtyScenery.value || working.value.draft);
-const raceState = computed(() => (against.value.race ? 'conflict' : stateOf(current.value, dirtyRace.value)));
-const sceneryState = computed(() => against.value.scenery ? 'conflict' : stateOf({ ...working.value, released: true }, dirtyScenery.value));
-/** What moved between the two since the last release, and the race the scenery is tied to by it (moves.ts). */
-const sides = computed(() => ({
-  released: { map: working.value.live, race: releasedOf(current.value)?.scenery },
-  saved: { map: working.value.layer, race: current.value?.track.scenery },
-  now: { map: parts.value.scenery, race: parts.value.course.scenery },
-}));
-const moved = computed(() => movedBetween(sides.value.released, sides.value.now));
-const tiedTo = computed(() => {
-  if (mapOnly.value) return working.value.paired;
-  try {
-    return pairedAfter(working.value.paired, track.value.id, sides.value.released, sides.value.saved, sides.value.now);
-  } catch {
-    return working.value.paired; // to a second race: saving says so
-  }
-});
-const tiedHere = computed(() => !mapOnly.value && tiedTo.value === track.value.id);
-const mapName = (id: string) => (id in tb.value.mapNames ? tb.value.mapNames[id as 'town'] : catalog.find((p) => p.slug === id)?.name ?? id);
-
-function setVersion(next: Version) {
-  if (next === version.value || (next === 'released' && tiedHere.value)) return;
-  const { course, scenery } = parts.value;
-  const unsaved = dirtyScenery.value;
-  pick(null);
-  setPreview('race');
-  version.value = next;
-  held.value = next === 'released' && unsaved ? scenery : null;
-  edits.reset(combine(course, next === 'released' ? working.value.live : scenery));
-  show(edits.value);
-}
-
-// ---- Changed elsewhere (CompareVersions.vue) ----
-
-/** Another version of a part. was: the one both began from; null: not known. released: it is the released one. */
-interface Against<T> { was: T | null; theirs: T; released: boolean }
-/** Saved by someone else under changes not saved here: compared before saving over it. */
-const clashes = shallowRef<{ race?: Against<RaceTrack>; scenery?: Against<MapObjects> }>({});
-/** What each part has to be compared with first: a clash, then the released one that changed under the draft. */
-const against = computed(() => {
-  const row = current.value, map = working.value;
-  return {
-    race: (dirtyRace.value && clashes.value.race) || (row?.stale && row.live ? { was: row.from, theirs: row.live, released: true } : undefined),
-    scenery: (dirtyScenery.value && clashes.value.scenery) || (map.stale ? { was: map.from, theirs: map.live, released: true } : undefined),
-  };
-});
-const comparing = ref(false);
-const choices = ref<Record<Part, Choices>>({ race: {}, scenery: {} });
-const compared = computed<Compared[]>(() => {
-  if (!comparing.value) return [];
-  const { race, scenery } = against.value;
-  return [
-    ...(race ? [{ part: 'race' as const, name: track.value.id, released: race.released, differences: compareRace(race.was, parts.value.course, race.theirs) }] : []),
-    ...(scenery ? [{ part: 'scenery' as const, name: mapName(track.value.map), released: scenery.released, differences: compareScenery(scenery.was, parts.value.scenery, scenery.theirs) }] : []),
-  ];
-});
-function choose(part: Part, keys: string[], side: Side) {
-  choices.value = { ...choices.value, [part]: { ...choices.value[part], ...Object.fromEntries(keys.map((k) => [k, side])) } };
-}
-function compare() {
-  if (busy.value) return;
-  setVersion('draft');
-  comparing.value = true;
-}
-/** Finds what was saved under the unsaved changes here since these versions. */
-function findClashes(race: RaceTrack | null, scenery: MapObjects) {
-  const saved = current.value?.track;
-  clashes.value = {
-    race: dirtyRace.value && saved && !(race && sameRace(race, saved)) ? { was: race, theirs: saved, released: false } : undefined,
-    scenery: dirtyScenery.value && !sameScenery(scenery, working.value.layer) ? { was: scenery, theirs: working.value.layer, released: false } : undefined,
-  };
-  choices.value = { race: {}, scenery: {} };
-}
-/** Reads the saved versions again after a refused save. Changes made here stay; what is unchanged here is taken from there. */
-async function refresh() {
-  const id = track.value.id, mapId = track.value.map;
-  const [rows, entry] = await Promise.all([fetchTracks(), fetchMap(mapId)]);
-  if (track.value.id !== id || track.value.map !== mapId) return;
-  setVersion('draft');
-  const was = { race: current.value?.track ?? null, scenery: working.value.layer };
-  const mine = parts.value, race = dirtyRace.value, scenery = dirtyScenery.value;
-  entries.value = rows;
-  working.value = entry;
-  edits.reset(combine(race || mapOnly.value ? mine.course : current.value?.track ?? mine.course, scenery ? mine.scenery : entry.layer));
-  pick(null);
-  show(edits.value);
-  findClashes(was.race, was.scenery);
-}
-/** Saves the versions put together, as drafts that go on from what they were compared with. */
-async function applyMerge() {
-  const { race, scenery } = against.value;
-  const now = parts.value;
-  const course = race ? mergeRace(now.course, race.theirs, compareRace(race.was, now.course, race.theirs), choices.value.race) : now.course;
-  const layerNow = scenery ? mergeScenery(scenery.theirs, compareScenery(scenery.was, now.scenery, scenery.theirs), choices.value.scenery) : now.scenery;
-  comparing.value = false;
-  pick(null);
-  edits.reset(combine(course, layerNow)); // no undo past it: that would drop the other version again
-  show(edits.value);
-  clashes.value = {};
-  choices.value = { race: {}, scenery: {} };
-  const tied = working.value.paired === track.value.id && !mapOnly.value;
-  const rebase: Part[] = [...(race?.released ? ['race' as const] : []), ...(scenery?.released ? ['scenery' as const] : [])];
-  const changed = { race: dirtyRace.value || !!race?.released, scenery: dirtyScenery.value || !!scenery?.released };
-  if (!changed.race && !changed.scenery) return;
-  await send(false, changed.race || tied, changed.scenery || tied, rebase);
-}
-/** Leaves the comparison to look at a thing; the choices so far stay. */
-function showDifference(part: Part, d: Difference) {
-  comparing.value = false;
-  const item = (d.mine ?? d.theirs ?? d.was) as { position?: Vec3; points?: RoadPoint[] };
-  const inTrack = part === 'scenery' ? 'map/' + d.id : d.id;
-  const sel: Selection | null = d.what === 'gate' || d.what === 'slot' || d.what === 'object' ? { type: d.what, id: inTrack } : null;
-  pick(sel && itemIn(track.value, sel) ? sel : null);
-  const at = item.position ?? item.points?.[0]?.position;
-  if (at) viewport?.focus([at[0], Math.max(at[1], viewport.groundAt(at[0], at[2])), at[2]], 25);
-}
+const {
+  version, held, layer, parts, dirtyRace, dirtyScenery, dirty, raceDraft, sceneryDraft,
+  raceState, sceneryState, tiedHere, setVersion, against, comparing, choices,
+  compared, choose, compare, findClashes, applyMerge, showDifference, save,
+  reviewing, ticks, tick, reviewRelease, reviewed, release, showProblem, openTied,
+  reviewLink, exportJson, importInput, importJson,
+} = releaseFlow;
 
 // ---- Edits not saved yet (unsaved.ts) ----
 
@@ -506,202 +366,52 @@ function createTrack() {
   })().catch(console.error);
 }
 
-// ---- Saving ----
+// ---- Gates, slots, roads, and objects (useGateEditing.ts, useObjectEditing.ts) ----
+watch(mode, (next) => viewport?.setMode(next));
 
-/** Saves the race and the scenery, whichever changed. */
-async function save() {
-  if (busy.value || !dirty.value) return false;
-  if ((against.value.race && !against.value.race.released) || (against.value.scenery && !against.value.scenery.released)) {
-    compare();
-    return false;
-  }
-  try {
-    pairedAfter(working.value.paired, track.value.id, sides.value.released, sides.value.saved, sides.value.now);
-  } catch {
-    message.value = tb.value.props.paired(working.value.paired!);
-    return false;
-  }
-  // Tied, both are saved, so that the server sees when nothing moved any more.
-  const tied = working.value.paired === track.value.id;
-  return send(false, dirtyRace.value || (tied && !mapOnly.value), dirtyScenery.value || tied);
-}
-/** Saves these parts, or releases them as saved, and takes in what the server has after. */
-async function send(release: boolean, race: boolean, scenery: boolean, rebase: Part[] = []) {
-  if (busy.value) return false;
-  const entry = current.value;
-  const { id, map: mapId } = edited.value;
-  const now = parts.value;
-  busy.value = true;
-  message.value = release ? tb.value.releasing : tb.value.saving;
-  try {
-    const res = await fetch('/builder-api/tracks/' + encodeURIComponent(id), {
-      method: release ? 'POST' : 'PUT',
-      headers: { 'Content-Type': 'application/json', 'X-Track-Revision': entry?.token ?? 'new' },
-      body: JSON.stringify({ map: mapId, mapToken: working.value.token, includeMap: scenery, includeCourse: race, rebase,
-        reviewed: release && scenery ? entries.value.filter(row => releasedOf(row)?.map === mapId)
-          .map(row => row.track.id + ':' + row.token).sort() : undefined,
-        course: !release && race ? JSON.parse(trackToJson(now.course)) : undefined,
-        scenery: !release && scenery ? now.scenery : undefined }),
-    });
-    if (res.status === 422) throw new Error(tb.value.deliveryFailed);
-    if (res.status === 409) {
-      await refresh();
-      if (against.value.race || against.value.scenery) comparing.value = true;
-      throw new Error(tb.value.conflict);
-    }
-    if (!res.ok) throw new Error(tb.value.invalidDraft);
-    const { token, map: after } = await res.json() as { token: string; map: MapEntry };
-    if (race) {
-      const updated = { track: now.course, token, draft: !release, released: release || !!entry?.released, stale: !!entry?.stale && !rebase.includes('race'), live: release ? null : releasedOf(entry),
-        from: release ? null : entry?.draft && !rebase.includes('race') ? entry.from : releasedOf(entry) };
-      entries.value = entry ? entries.value.map((row) => row === entry ? updated : row) : [...entries.value, updated];
-    }
-    if (track.value.map === mapId) {
-      working.value = after;
-      if (held.value && sameScenery(held.value, after.layer)) held.value = null;
-      // The draft shown as "released" until now is the released one: nothing left to choose from.
-      if (release && scenery && version.value === 'released') {
-        version.value = 'draft';
-        edits.reset(combine(now.course, after.layer));
-        show(edits.value);
-      }
-      if (!mapOnly.value && track.value.id === id) addressOf(id);
-    }
-    const name = tb.value.partNames(race ? id : null, scenery ? mapName(mapId) : null);
-    message.value = release ? tb.value.released(name) : tb.value.saved(name);
-    return true;
-  } catch (e) {
-    const why = e instanceof Error ? e.message : String(e);
-    message.value = release ? tb.value.releaseFailed(why) : tb.value.saveFailed(why);
-    return false;
-  } finally {
-    busy.value = false;
-  }
-}
-
-// ---- Releasing (ReleaseReview.vue) ----
-
-const reviewing = ref(false);
-const ticks = ref<Record<Part, boolean>>({ race: false, scenery: false });
-/** Why a part cannot go now. Tied, neither goes without the other. */
-const stops = computed(() => {
-  const race = against.value.race ? 'stale' : saveable.value ? null : 'issues';
-  const scenery = against.value.scenery ? 'stale' : tiedTo.value && !tiedHere.value ? 'elsewhere' : null;
-  return { race: race ?? (tiedHere.value && scenery ? 'tied' : null), scenery: scenery ?? (tiedHere.value && race ? 'tied' : null) } as const;
+const gatesFlow = useGateEditing({
+  tb, edits, track, selection, others, gate, slot, object, building, roadPoint,
+  mapOnly, placeOnMap, layer, message,
+  getMap: () => map,
+  getViewport: () => viewport,
+  alone, movable, itemIn, edit, show, pick,
+  finishObject: (res, shared) => objFlow.finishObject(res, shared),
+  lookAt: (at) => objFlow.lookAt(at),
+  setObject: (patch) => objFlow.setObject(patch),
 });
-function tick(part: Part, on: boolean) {
-  ticks.value = tiedHere.value ? { race: on, scenery: on } : { ...ticks.value, [part]: on };
-}
-/** The race goes with the draft scenery when that is what is shown; only: just this part, from Geodata. */
-function reviewRelease(only?: Part) {
-  if (!map || busy.value) return;
-  const race = raceDraft.value && !stops.value.race, scenery = sceneryDraft.value && !stops.value.scenery;
-  ticks.value = tiedHere.value ? { race: race && scenery, scenery: race && scenery }
-    : { race: race && only !== 'scenery', scenery: scenery && (only ? only === 'scenery' : version.value === 'draft') };
-  reviewing.value = true;
-}
-const checkOn = (course: RaceTrack, scenery: MapObjects) => checkCourse(course, { ...map!, objects: scenery }).problems;
-const raceCheck = computed(() => (reviewing.value && ticks.value.race
-  ? checkRelease((scenery) => checkOn(parts.value.course, scenery), working.value.live, sceneryDraft.value ? parts.value.scenery : null, ticks.value.scenery) : null));
-/** Every released race on the map as the game has it, on the scenery about to change under it. */
-const othersChecked = computed(() => (!reviewing.value || !ticks.value.scenery ? [] : entries.value.flatMap((row) => {
-  const live = releasedOf(row);
-  return live?.map === track.value.map ? [{ id: live.id, problems: checkOn(live, parts.value.scenery), olderCopy: row.draft }] : [];
-})).filter((row) => !ticks.value.race || row.id !== track.value.id));
-const reviewed = computed(() => ({
-  race: raceDraft.value ? {
-    id: track.value.id, stop: stops.value.race, issues: issues.value.filter((i) => i.level === 'error'),
-    changes: raceChanges(releasedOf(current.value), parts.value.course), check: raceCheck.value,
-  } : null,
-  scenery: sceneryDraft.value ? {
-    map: mapName(track.value.map), stop: stops.value.scenery, tiedTo: tiedTo.value,
-    changes: sceneryChanges(working.value.live, parts.value.scenery), checks: othersChecked.value,
-    lost: map ? withNoBuilding(map.structures, parts.value.scenery.removed).length : 0,
-  } : null,
-  moved: tiedHere.value ? moved.value : [],
-}));
-async function release() {
-  const { race, scenery } = ticks.value;
-  reviewing.value = false;
-  if (dirty.value && !await save()) return;
-  await send(true, race, scenery);
-}
-/** Leaves the review for the place of a problem, opening its race if it is another one. */
-async function showProblem(id: string, p: TrackProblem) {
-  reviewing.value = false;
-  if (current.value?.track.id !== id && (mapOnly.value || track.value.id !== id)) {
-    const entry = entries.value.find(row => row.track.id === id);
-    if (!entry || !await open(entry.track)) return;
-  }
-  const sel: Selection | null = p.gate ? { type: 'gate', id: p.gate } : p.slot ? { type: 'slot', id: p.slot } : null;
-  if (sel && itemIn(track.value, sel)) {
-    pick(sel);
-    focusSelection();
-  }
-  // The spot itself, such as what is in the way. Outside the area `at` has no height: stay on the gate.
-  if (p.at && p.code !== 'outsideArea' && p.code !== 'outsideGroundView') viewport?.focus(p.at, 25);
-}
-async function openTied(id: string) {
-  reviewing.value = false;
-  const entry = entries.value.find(row => row.track.id === id);
-  if (entry) await open(entry.track);
-}
-function reviewLink() {
-  const url = new URL(location.href);
-  const part = url.searchParams.get('review');
-  if (part !== 'race' && part !== 'scenery') return;
-  url.searchParams.delete('review');
-  window.history.replaceState(null, '', url);
-  reviewRelease(part);
-}
+const {
+  surfaces, add, copied, copyGate, paste, snap, addStartSlot, duplicate, remove,
+  focusSelection, faceNext, toGround, levels, levelIndex, numberOf, toLevel,
+  setGate, setGateAxis, setGateAngle, setGateNumber, setKind, setSlot, setSlotAxis,
+  wholeRoad, switchRoadScope, pickRoadPoint, onDrag,
+} = gatesFlow;
 
-/** The race, or with none open the map's scenery as shown. */
-function exportJson() {
-  const { course, scenery } = separate(edited.value, layer.value);
-  const [name, json] = mapOnly.value ? [track.value.map + '-scenery', JSON.stringify(scenery, null, 2) + '\n'] : [track.value.id, trackToJson(course)];
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
-  a.download = `${name}.json`;
-  a.click();
-  URL.revokeObjectURL(a.href);
-}
-const importInput = ref<HTMLInputElement>();
-async function importJson(e: Event) {
-  const file = (e.target as HTMLInputElement).files?.[0];
-  if (!file) return;
-  try {
-    const json = JSON.parse(await file.text());
-    if (json.gates) await open(parseTrackDraft(json));
-    else await importScenery(parseMapObjects(json));
-  } catch (err) {
-    message.value = tb.value.importFailed(err instanceof Error ? err.message : String(err));
-  } finally {
-    (e.target as HTMLInputElement).value = '';
-  }
-}
-/** A map's scenery from a file, in place of the draft's: one step to undo. */
-async function importScenery(next: MapObjects) {
-  if (!mapIds.value.includes(next.map)) throw new Error(next.map);
-  if (track.value.map !== next.map && !await openMap(next.map)) return;
-  setVersion('draft');
-  edit(combine(parts.value.course, next));
-  message.value = tb.value.sceneryImported(mapName(next.map));
-}
+const objFlow = useObjectEditing({
+  tb, track, object, building, others, mapOnly, placeOnMap, layer,
+  workingToken: () => working.value.token,
+  message,
+  getMap: () => map,
+  getViewport: () => viewport,
+  surfaces,
+  numberOf: gatesFlow.numberOf,
+  moveAxis: gatesFlow.moveAxis,
+  edit, pick, focusSelection,
+});
+const {
+  rememberScope, switchScope, visibleObjects, sceneryCount, placeable, objectKind,
+  browsing, onBrowsed, placeObject, lookAt, removedBuildings, bringBack,
+  setObject, moveObjectHere, objectToGround, setObjectAxis, layObject,
+  kindPicked, pickedModel, bendRadius, setBend, beside, moreAlong, followRoad,
+  stretches, scales, setScale,
+} = objFlow;
 
 // ---- Test flying ----
-
-/** Where the game's dev server runs; test flights open it there, in one window kept for them. */
 const GAME_KEY = 'f-light.builder.game';
 const gameAddress = ref(localStorage.getItem(GAME_KEY) ?? 'http://localhost:5173/');
 watch(gameAddress, (v) => localStorage.setItem(GAME_KEY, v.trim()));
-
-/**
- * Flies the track as it is now in the game (editor/testRun.ts): from its first slot, from
- * the picked slot, or from just before the picked gate. The game reads it from the URL.
- */
 function testFly(from?: 'gate' | 'slot') {
   if (!saveable.value) return void (message.value = tb.value.testNeedsFix);
-  const { course, scenery } = separate(track.value, layer.value); // on the scenery shown
+  const { course, scenery } = separate(track.value, layer.value);
   let run = course;
   if (from === 'slot' && slot.value) run = testFromSlot(run, slot.value.id);
   if (from === 'gate' && gate.value && viewport) {
@@ -719,7 +429,6 @@ function testFly(from?: 'gate' | 'slot') {
   window.open(url.href, 'f-light-test')?.focus();
   message.value = tb.value.testOpened;
 }
-// The course list: a step dragged onto another takes its place (moveStep), as the arrows do one place at a time.
 const dragFrom = ref<number | null>(null);
 const dragTo = ref<number | null>(null);
 function dropStep(to: number) {
@@ -728,335 +437,7 @@ function dropStep(to: number) {
 }
 const inCourse = computed(() => !!gate.value && track.value.sequence.some((x) => x.gate === gate.value!.id));
 
-// ---- Gates and slots ----
-
-function add(kind: GateKind) {
-  if (!viewport) return;
-  // After the selected gate's step, else at the end.
-  const sel = selection.value;
-  const step = sel?.type === 'gate' ? track.value.sequence.map((s) => s.gate).lastIndexOf(sel.id) : -1;
-  const res = addGate(track.value, kind, viewport.target(), viewport.facing(), step >= 0 ? step : undefined);
-  edit(res.track);
-  pick({ type: 'gate', id: res.id });
-}
-/** A gate copied (Ctrl+C), kept while the builder is open, to paste into any track. */
-const copied = ref<RaceGate | null>(null);
-function copyGate() {
-  if (gate.value) copied.value = { ...gate.value, position: [...gate.value.position] };
-}
-/** Pastes the copied gate where the view looks (Ctrl+V), after the selected gate's step. */
-function paste() {
-  if (!viewport || !copied.value) return;
-  const sel = selection.value;
-  const step = sel?.type === 'gate' ? track.value.sequence.map((s) => s.gate).lastIndexOf(sel.id) : -1;
-  const res = pasteGate(track.value, copied.value, viewport.target(), viewport.facing(), step >= 0 ? step : undefined);
-  edit(res.track);
-  pick({ type: 'gate', id: res.id });
-}
-/** Moving snaps to a grid across the ground (G); heights stay as dragged. */
-const GRID = 0.5;
-const snap = ref(false);
-function addStartSlot() {
-  if (!viewport) return;
-  const res = addSlot(track.value, viewport.target(), viewport.facing());
-  edit(res.track);
-  pick({ type: 'slot', id: res.id });
-}
-function duplicate() {
-  const sel = selection.value;
-  if (!sel || alone(sel)) return;
-  if (sel.type === 'object') {
-    const o = object.value!;
-    const scale = typeof o.scale === 'object' ? o.scale[0] : o.scale ?? 1;
-    const step = (findProp(o.kind)?.footprint?.width ?? 2) * scale + 0.5;
-    // Copied where it is, then moved beside: over a slope it follows it.
-    const res = duplicateObject(track.value, sel.id, [0, 0, 0]);
-    const beside: Vec3 = [Math.cos(o.heading) * step, 0, -Math.sin(o.heading) * step];
-    const moved = moveItems(res.track, [{ type: 'object', id: res.id }], beside, 0, [0, 0, 0], surfaces([sel.id]));
-    finishObject({ track: moved, id: res.id }, permanent(sel.id));
-  } else if (sel.type === 'gate') {
-    const g = gate.value!;
-    // Beside it, a gate's width and a bit to its right.
-    const step = Math.max(2, g.width + 2);
-    const res = duplicateGate(track.value, sel.id, [Math.cos(g.heading) * step, 0, -Math.sin(g.heading) * step]);
-    edit(res.track);
-    pick({ type: 'gate', id: res.id });
-  } else {
-    const s = slot.value!;
-    const res = addSlot(track.value, [s.position[0] + Math.cos(s.heading) * 3, s.position[1], s.position[2] - Math.sin(s.heading) * 3], s.heading);
-    edit(res.track);
-    pick({ type: 'slot', id: res.id });
-  }
-}
-function remove() {
-  const sel = selection.value;
-  if (!sel) return;
-  if (roadPoint.value) {
-    const { road, index } = roadPoint.value;
-    reshape(road, road.points.filter((_, i) => i !== index));
-    return;
-  }
-  if (building.value) return edit(removeBuilding(track.value, building.value, placeOnMap.value));
-  const group = others.value;
-  pick(null);
-  if (group.length || sel.type === 'object') edit(removeItems(track.value, movable([sel, ...group])));
-  else edit(sel.type === 'gate' ? removeGate(track.value, sel.id) : removeSlot(track.value, sel.id));
-}
-/** New points for a road; a broken shape leaves it as it was and says so. */
-function reshape(road: RoadPiece, points: RoadPoint[]) {
-  try {
-    edit(editRoad(edits.value, road, { points }));
-  } catch {
-    message.value = tb.value.roads.error;
-    show(edits.value);
-  }
-}
-/** The height an aircraft starts at on this slot. */
-const startHeight = (s: StartSlot) => (viewport?.surfaceAt(s.position[0], s.position[2]) ?? 0) + (s.agl ?? 0);
-function focusSelection() {
-  if (building.value) return lookAt([building.value.x, roofOf(building.value), building.value.z]);
-  const pose = gate.value ?? object.value ?? slot.value ?? roadPoint.value?.point;
-  if (!pose || !viewport) return;
-  const [x, , z] = pose.position;
-  viewport.focus([x, slot.value ? startHeight(slot.value) : pose.position[1], z], 25);
-}
-function faceNext() {
-  const g = gate.value;
-  if (!g) return;
-  const heading = headingToNext(track.value, g.id);
-  if (heading !== undefined) edit(updateGate(track.value, g.id, { heading }));
-}
-function toGround() {
-  const g = gate.value;
-  if (!g || !viewport) return;
-  edit(updateGate(track.value, g.id, { position: [g.position[0], viewport.groundAt(g.position[0], g.position[2]), g.position[2]] }));
-}
-/** What things stand on, but for the objects being moved: kept while neither changes, as a drag asks each time. */
-let known: { map: FieldMap; scenery: RaceTrack['scenery']; except: string; surfaces: Surfaces } | undefined;
-function surfaces(except: string[], scenery = track.value.scenery): Surfaces | undefined {
-  if (!map || map.id !== track.value.map) return undefined;
-  const key = except.join(' ');
-  if (known?.map !== map || known.scenery !== scenery || known.except !== key) {
-    known = { map, scenery, except: key, surfaces: surfacesOf(map, scenery, except) };
-  }
-  return known.surfaces;
-}
-const objectIds = (list: readonly Selection[]) => list.filter((s) => s.type === 'object').map((s) => s.id);
-/** Moves the picked gate or object along an axis to v; across, it follows what it stands on. */
-function moveAxis(axis: 0 | 1 | 2, v: number) {
-  const item = gate.value ?? object.value;
-  const sel = selection.value;
-  if (!item || !sel) return;
-  const delta: Vec3 = [0, 0, 0];
-  delta[axis] = v - item.position[axis];
-  edit(moveItems(track.value, movable([sel]), delta, 0, [0, 0, 0], surfaces(objectIds([sel]))));
-}
-/** What the picked gate or object can stand on where it is: the ground, then the decks and roofs over it. */
-const levels = computed(() => {
-  const item = gate.value ?? object.value;
-  if (!item || !map || map.id !== track.value.map) return [];
-  return surfaces(object.value ? [object.value.id] : [])!.levels(item.position[0], item.position[2]);
-});
-/** The one it stands on; -1: none, it is in the air or below. */
-const levelIndex = computed(() => levels.value.findIndex((y) => Math.abs(y - (gate.value ?? object.value)!.position[1]) < 0.01));
-function toLevel(e: Event) {
-  const y = levels.value[Number(selectValue(e))];
-  const item = gate.value ?? object.value;
-  if (y === undefined || !item) return;
-  const position: Vec3 = [item.position[0], round(y, 3), item.position[2]];
-  if (gate.value) setGate({ position });
-  else setObject({ position });
-}
-watch(mode, (next) => viewport?.setMode(next));
-
-/** A number field: metres, or degrees shown for radians. */
-function numberOf(e: Event): number | undefined {
-  const v = (e.target as HTMLInputElement).valueAsNumber;
-  return Number.isFinite(v) ? v : undefined;
-}
-function setGate(patch: GatePatch) {
-  if (gate.value) edit(updateGate(track.value, gate.value.id, patch));
-}
-function setGateAxis(axis: 0 | 1 | 2, e: Event) {
-  const v = numberOf(e);
-  if (v !== undefined) moveAxis(axis, v);
-}
-function setGateAngle(key: 'heading' | 'pitch' | 'roll', e: Event) {
-  const v = numberOf(e);
-  setGate({ [key]: v === undefined ? (key === 'heading' ? 0 : undefined) : v / DEG });
-}
-function setGateNumber(key: 'width' | 'height' | 'reach' | 'extend', e: Event) {
-  const v = numberOf(e);
-  if (v === undefined && (key === 'width' || key === 'height')) return;
-  setGate({ [key]: v === undefined ? undefined : Math.max(0, v) });
-}
-function setKind(e: Event) {
-  const kind = (e.target as HTMLSelectElement).value as GateKind;
-  const side = kind === 'pole' ? 'right' : kind === 'bar' ? 'above' : undefined;
-  setGate({ kind, side, required: undefined, reach: kind === 'pole' ? 30 : kind === 'bar' ? 20 : undefined, extend: undefined });
-}
-function setSlot(patch: Partial<Omit<StartSlot, 'id'>>) {
-  if (slot.value) edit(updateSlot(track.value, slot.value.id, patch));
-}
-function setSlotAxis(axis: 0 | 2, e: Event) {
-  const v = numberOf(e);
-  if (v === undefined || !slot.value) return;
-  const position: Vec3 = [...slot.value.position];
-  position[axis] = v;
-  setSlot({ position });
-}
-
-/** Dragging or typing a point's place moves its whole road. */
-const wholeRoad = ref(false);
-watch(wholeRoad, (whole) => viewport?.setWholeRoad(whole));
-function switchRoadScope(shared: boolean) {
-  const found = roadPoint.value;
-  if (!found || mapOnly.value) return;
-  const { track: next, renamed } = changeScope(track.value, [found.road.id], shared, layer.value);
-  edit(next);
-  pickRoadPoint(pointId(renamed.get(found.road.id) ?? found.road.id, found.index), false);
-}
-function pickRoadPoint(id: string | null, look: boolean) {
-  pick(id === null ? null : { type: 'point', id });
-  if (look && roadPoint.value) viewport?.focus(roadPoint.value.point.position, 22);
-}
-
-// ---- Map and race objects ----
-
-function rememberScope(value: boolean) {
-  placeOnMap.value = value;
-  localStorage.setItem('builder.scope.' + track.value.map, value ? 'map' : 'race');
-}
-function finishObject(result: { track: RaceTrack; id: string }, shared: boolean) {
-  const { track: next, renamed } = changeScope(result.track, [result.id], shared, layer.value);
-  edit(next);
-  pick({ type: 'object', id: renamed.get(result.id) ?? result.id });
-}
-function switchScope(shared: boolean) {
-  if (!object.value || mapOnly.value) return;
-  const ids = [...others.value.filter(o => o.type === 'object').map(o => o.id), object.value.id];
-  const result = changeScope(track.value, ids, shared, layer.value);
-  rememberScope(shared);
-  edit(result.track);
-  const group = ids.map((id): Selection => ({ type: 'object', id: result.renamed.get(id) ?? id }));
-  pick(group.pop()!, false, group);
-}
-const visibleObjects = computed(() => track.value.scenery?.objects.filter(o => permanent(o.id) === placeOnMap.value));
-/** The triangles of the objects listed. */
-const sceneryCount = (detail: 'high' | 'low') => (visibleObjects.value ?? []).reduce((n, o) => { const m = findModel(o.kind); return m ? n + countOf(m, detail) : n; }, 0).toLocaleString();
-const placeable = MODELS.filter(model => model.placing);
-const objectKind = ref(placeable[0]?.id);
-/** The catalogue is open: for the next object, to swap the picked one's model, or for one in place of a building. */
-const browsing = ref<'place' | 'swap' | 'replace' | null>(null);
-function onBrowsed(id: string) {
-  if (browsing.value === 'place') objectKind.value = id;
-  else if (browsing.value === 'replace') replaceBuilding(id);
-  else if (id !== object.value?.kind) setObject({ kind: id, scale: undefined, bend: undefined });
-  browsing.value = null;
-}
-function placeObject() {
-  if (!viewport || !objectKind.value || !working.value.token) return;
-  const res = addObject(track.value, objectKind.value, viewport.target(), viewport.facing());
-  finishObject(res, placeOnMap.value);
-}
-// ---- The map's own buildings (buildings.ts) ----
-
-const lookAt = (at: Vec3) => viewport?.focus(at, 40);
-/** Puts a model where the picked building stands, in one step to undo. */
-function replaceBuilding(kind: string) {
-  const b = building.value;
-  if (!b || !viewport) return;
-  const cleared = removeBuilding(track.value, b, placeOnMap.value);
-  finishObject(addObject(cleared, kind, [b.x, viewport.groundAt(b.x, b.z), b.z], b.heading ?? 0), placeOnMap.value);
-}
-const removedBuildings = computed(() => {
-  const removed = track.value.scenery?.removed ?? [];
-  const lost = new Set(map ? withNoBuilding(map.structures, removed).map((b) => b.id) : []);
-  return removed.filter((b) => permanent(b.id) === placeOnMap.value).map((b) => ({ ...b, lost: lost.has(b.id) }));
-});
-/** Puts it back, and picks it. */
-function bringBack(id: string) {
-  const b = track.value.scenery?.removed?.find((x) => x.id === id);
-  if (!b || !map) return;
-  edit(restoreBuilding(track.value, id));
-  const index = buildingAt(map.structures, b.position[0], b.position[2]);
-  if (index === undefined || !standing(map.structures, track.value, String(index))) return;
-  pick({ type: 'building', id: String(index) });
-  focusSelection();
-}
-function setObject(patch: Partial<Omit<MapObject, 'id'>>) {
-  if (object.value) edit(updateObject(track.value, object.value.id, patch));
-}
-function moveObjectHere() {
-  if (viewport) setObject({ position: viewport.target(), heading: viewport.facing() });
-}
-function objectToGround() {
-  if (!object.value || !viewport) return;
-  const [x, , z] = object.value.position;
-  setObject({ position: [x, viewport.groundAt(x, z), z] });
-}
-function setObjectAxis(axis: 0 | 1 | 2, e: Event) {
-  const v = numberOf(e);
-  if (v !== undefined) moveAxis(axis, v);
-}
-/** Laid on what it stands on, or upright. */
-function layObject(slope: boolean) {
-  const o = object.value;
-  if (o) setObject(slope ? surfaces([o.id])?.tiltAt(o.position, o.heading) ?? {} : { pitch: 0, roll: 0 });
-}
-// ---- Round corners: a piece's bend, and rows of them along a road ----
-
-const kindPicked = computed(() => (object.value ? findProp(object.value.kind) : undefined));
-const pickedModel = computed(() => (object.value ? findModel(object.value.kind) : undefined));
-const lengthOf = (o: MapObject) => (findProp(o.kind)?.footprint?.length ?? 0) * scaleOf(o)[2];
-/** The radius the picked piece is bent to, m. */
-const bendRadius = computed(() => (object.value?.bend ? Math.abs(lengthOf(object.value) / object.value.bend) : undefined));
-function setBend(e: Event) {
-  const o = object.value, bend = (numberOf(e) ?? 0) / DEG;
-  if (!o) return;
-  if (canBend((kindPicked.value?.footprint?.width ?? 0) * scaleOf(o)[0], lengthOf(o), bend)) return setObject({ bend });
-  message.value = tb.value.along.tight;
-  (e.target as HTMLInputElement).value = String(round((o.bend ?? 0) * DEG, 1));
-}
-const beside = computed(() => (object.value && kindPicked.value ? besideRoad(object.value, kindPicked.value, track.value.scenery?.roads ?? []) : undefined));
-/** How many more pieces the next click adds. */
-const moreAlong = ref(5);
-/** Fits the picked piece to the road beside it, `more` new ones following; the last is picked, to go on from. */
-function followRoad(more: number, gap = beside.value?.gap) {
-  const o = object.value;
-  if (!o || !kindPicked.value || !beside.value || gap === undefined) return;
-  const [first, ...next] = alongRoad(o, kindPicked.value, { ...beside.value, gap }, more, surfaces([o.id]));
-  if (!first) return void (message.value = tb.value.along.tight);
-  let all = updateObject(track.value, o.id, first), last = o.id;
-  const added: string[] = [];
-  for (const fit of next) {
-    const res = addObject(all, o.kind, fit.position, fit.heading);
-    all = updateObject(res.track, res.id, fit);
-    added.push(last = res.id);
-  }
-  const { track: scoped, renamed } = added.length ? changeScope(all, added, permanent(o.id), layer.value) : { track: all, renamed: new Map<string, string>() };
-  edit(scoped);
-  pick({ type: 'object', id: renamed.get(last) ?? last });
-  if (next.length < more) message.value = tb.value.along.ended(next.length);
-}
-
-/** Kinds that stretch have a scale for each axis; the others one for all three. */
-const stretches = computed(() => !!object.value && !!findProp(object.value.kind)?.stretch);
-const scales = computed<Vec3>(() => {
-  const s = object.value?.scale ?? 1;
-  return typeof s === 'number' ? [s, s, s] : s;
-});
-function setScale(axis: 0 | 1 | 2 | null, e: Event) {
-  const v = numberOf(e);
-  if (v === undefined || v <= 0) return void ((e.target as HTMLInputElement).value = String(scales.value[axis ?? 0]));
-  const next: Vec3 = axis === null ? [v, v, v] : [...scales.value];
-  if (axis !== null) next[axis] = v;
-  setObject({ scale: next[0] === next[1] && next[1] === next[2] ? next[0] : next });
-}
-
 // ---- Course and settings ----
-
-/** The steps that must be flown; the others are checkpoints that are only waypoints. */
 const counted = computed(() => new Set(countedSteps(track.value)));
 const stepLabel = (gateId: string) => {
   const g = track.value.gates.find((x) => x.id === gateId);
@@ -1076,68 +457,6 @@ function pickIssue(i: TrackIssue) {
   if (i.gate) pick({ type: 'gate', id: i.gate });
   else if (i.slot) pick({ type: 'slot', id: i.slot });
   focusSelection();
-}
-
-// ---- Dragging in the view ----
-
-let previewAt = 0;
-function onDrag(sel: Selection, position: Vec3, heading: number, done: boolean) {
-  const base = edits.value;
-  let next: RaceTrack;
-  const group = others.value;
-  if (sel.type === 'point') {
-    const found = findPoint(base, sel.id);
-    if (!found || !viewport) return;
-    const { road, index, point } = found;
-    const [x, , z] = snap.value ? snapToGrid(position, GRID) : position;
-    const climb = position[1] - point.position[1];
-    if (wholeRoad.value) {
-      try {
-        next = moveRoad(base, road, [x - point.position[0], climb, z - point.position[2]], heading, point.position, viewport.groundAt);
-      } catch {
-        if (done) {
-          message.value = tb.value.roads.error;
-          show(base);
-        }
-        return;
-      }
-      return dragged(next, done);
-    }
-    const at = slide(point.position, x, z, viewport.groundAt);
-    if (Math.abs(climb) > 1e-6) at[1] = round(position[1], 3);
-    const points = road.points.map((p, i) => (i === index ? { ...p, position: at } : p));
-    if (done) return reshape(road, points);
-    try {
-      next = editRoad(base, road, { points });
-    } catch {
-      return; // the lines stay at the last shape that works
-    }
-  } else if ((group.length || sel.type !== 'slot') && viewport) {
-    // Several picked: they follow the dragged one, turning about it as it turns.
-    const from = itemIn(base, sel);
-    if (!from) return;
-    const at: Vec3 = sel.type !== 'slot' ? from.position : [from.position[0], startHeight(from as StartSlot), from.position[2]];
-    const [x, , z] = snap.value ? snapToGrid(position, GRID) : position;
-    const dy = sel.type !== 'slot' ? position[1] - at[1] : 0;
-    next = moveItems(base, movable([sel, ...group]), [x - at[0], Math.abs(dy) < 1e-6 ? 0 : dy, z - at[2]], heading - from.heading, at,
-      surfaces(objectIds([sel, ...group]), base.scenery));
-  } else {
-    const [x, , z] = snap.value ? snapToGrid(position, GRID) : position;
-    // Dragged up it starts in the air; across, it keeps its height over what is under it.
-    const from = base.slots.find((s) => s.id === sel.id);
-    const climb = from ? position[1] - startHeight(from) : 0;
-    const agl = Math.abs(climb) < 1e-3 ? from?.agl : round(Math.max(0, (from?.agl ?? 0) + climb), 1) || undefined;
-    next = updateSlot(base, sel.id, { position: [round(x, 3), 0, round(z, 3)], heading, agl });
-  }
-  dragged(next, done);
-}
-function dragged(next: RaceTrack, done: boolean) {
-  if (done) edit(next);
-  else if (performance.now() - previewAt > 30) {
-    previewAt = performance.now();
-    track.value = next;
-    viewport?.setTrack(next);
-  }
 }
 
 // ---- Keys ----
