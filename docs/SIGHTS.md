@@ -155,6 +155,8 @@ Begun 2026-12-26 (Frank's report 1226-VCYSM), not published: `pnpm build-place n
 - **Ground:** the city's photo of 2025 along the Mall at 0.5 m a pixel, packaged; wider round it, streamed. The terrain is as fine as an
   airport's under packaged photos of zoom 17 and more, its shape kept (`closeGround` in `plan.ts`: any place without an airport), in circles along each such area:
   one round the whole Mall was mostly ground beside it, and 66,000 of 246,000 triangles.
+- **From another map:** Washington National names the same strip as an area of sharp ground (`detailPolygons` in `place-settings/kdca.json`), streamed:
+  the same photo and buildings wherever the flight starts; only the finer terrain and the sun at ten are the Mall's own map's.
 - **Buildings:** the city's model of 2013, as at Washington National (AIRPORTS.md). A landmark that it has as a box is made by hand
   in its stead: `lincolnMemorial.ts`, out of rings (`rings.ts`), measured from the laser scan of 2014. Such a part may name its own
   shape for far away (`far`; what it is made of needs a top, or it is not solid), show whole on every graphics level (`whole`), and clear the open map's buildings beside it (`clears`).
