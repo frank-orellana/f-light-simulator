@@ -14,7 +14,7 @@ test('the ground is made in blocks, on the terrain, seen from above', () => {
     })),
   };
   const blocks = terrainBlocks(terrain);
-  assert.equal(blocks.length, 4);
+  assert.equal(blocks.length, 9);
   let area = 0;
   for (const { x, z, positions: p, normals, indices } of blocks) {
     for (let i = 0; i < p.length; i += 3) {
@@ -40,7 +40,7 @@ test('only edges that do not fit have a skirt, seen from outside its chunk', () 
       const [a, b, c] = [0, 1, 2].map((k) => [0, 1, 2].map((d) => p[3 * indices[t + k] + d]));
       const v = b.map((w, d) => w - a[d]), u = c.map((w, d) => w - a[d]); // the way that the game draws them from
       const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
-      if (Math.abs(n[1]) < 1e-6) out.push({ x: (a[0] + b[0] + c[0]) / 3 + 200, z: (a[2] + b[2] + c[2]) / 3 + 200, nx: n[0], nz: n[2] });
+      if (Math.abs(n[1]) < 1e-6) out.push({ x: (a[0] + b[0] + c[0]) / 3 + 100, z: (a[2] + b[2] + c[2]) / 3 + 100, nx: n[0], nz: n[2] });
       else assert.ok(n[1] > 0, 'the ground is seen from above');
     }
     return out;
@@ -55,10 +55,10 @@ test('only edges that do not fit have a skirt, seen from outside its chunk', () 
 });
 
 test('far away the ground takes fewer triangles, off by no more than it says, and the shore stays where it is', () => {
-  const size = 65, count = 4, chunk = 512, step = chunk / (size - 1);
+  const size = 65, count = 2, chunk = 512, step = chunk / (size - 1);
   // Hills in the west, falling to a flat shore 1.5 m high, and the sea east of it.
   const f = (x: number, z: number) => (x > 300 ? 0 : x > -100 ? 1.5 : 1.5 + (-100 - x) * 0.05 + 6 * (1 - Math.cos((x + 100) / 60)) + 2 * Math.sin(z / 30) ** 2);
-  const at = (c: number, k: number) => (c - 2) * chunk + k * step;
+  const at = (c: number, k: number) => (c - 1) * chunk + k * step;
   const terrain: Terrain = {
     count, chunk, step: 0.01,
     chunks: Array.from({ length: count * count }, (_, i) => ({

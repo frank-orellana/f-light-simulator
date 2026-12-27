@@ -3,7 +3,6 @@
 // (FieldMap.streets) are there from the start; those round it come in tiles (core worldStreets.ts,
 // tiles/streets/14/x/y.bin) as far as the map's own terrain goes. Each square is a mesh of its own,
 // made as it comes near.
-import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
 import { Material } from '@babylonjs/core/Materials/material';
 import { MaterialPluginBase } from '@babylonjs/core/Materials/materialPluginBase';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
@@ -18,6 +17,7 @@ import type { FieldMap } from '@f-light/core/map';
 import type { SceneryDetail } from '@f-light/core/settings';
 import { STREET_FILE_VERSION, type Street, type StreetKind } from '@f-light/core/streetFile';
 import { decodeStreetTile, streetBox, WORLD_STREET_ZOOM } from '@f-light/core/worldStreets';
+import type { TerrainBlock } from '@f-light/core/terrainMesh';
 import { tileName, type TileKey } from '@f-light/core/worldTiles';
 import { worldTreeTilesAround } from '@f-light/core/worldTrees';
 import { reportAsyncError } from '../platform/errors';
@@ -77,18 +77,14 @@ class StreetFade extends MaterialPluginBase {
 /** A square of SIDE: i, j count them, x, z is its middle, top no lower than its ground. mesh: null, nothing to draw. */
 interface Square { i: number; j: number; x: number; z: number; top: number; stretches: Stretch[]; mesh?: Mesh | null }
 
-/** The streets on these meshes of a map's ground; undefined: it has none. changed: a mesh came, went, showed or hid. */
-export function createStreets(scene: Scene, map: FieldMap, terrain: readonly Mesh[], scenery: SceneryDetail, changed: () => void) {
+/** The streets on these blocks of a map's ground; undefined: it has none. changed: a mesh came, went, showed or hid. */
+export function createStreets(scene: Scene, map: FieldMap, terrain: readonly { mesh: Mesh; block: TerrainBlock }[], scenery: SceneryDetail, changed: () => void) {
   const { reach, main } = DETAIL[scenery], { origin } = map;
   if (!terrain.length || !(map.streets?.length || origin)) return undefined;
   const paving = pavingOf(map), have = streetBox(map.streets ?? []);
-  const parts = terrain.map((mesh) => {
-    mesh.computeWorldMatrix(true); // for its box
+  const parts = terrain.map(({ mesh, block }) => {
     const { minimumWorld: low, maximumWorld: high } = mesh.getBoundingInfo().boundingBox;
-    return {
-      x: mesh.position.x, z: mesh.position.z, x0: low.x, z0: low.z, x1: high.x, z1: high.z, top: high.y, indices: mesh.getIndices()!,
-      positions: mesh.getVerticesData(VertexBuffer.PositionKind)!, normals: mesh.getVerticesData(VertexBuffer.NormalKind)!,
-    };
+    return { ...block, x0: low.x, z0: low.z, x1: high.x, z1: high.z, top: high.y };
   });
 
   const material = new StandardMaterial('streets', scene);

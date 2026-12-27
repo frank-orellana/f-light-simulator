@@ -665,6 +665,14 @@ only where a new one came, and not those that finer ones cover. The same picture
 - **Two traps when measuring on a device.** Waiting for the GPU after each frame (`readPixels`) adds up what otherwise overlaps: 37 ms a frame where the
   game ran at 51 fps. And a loop of one's own draws beside the game's, so everything twice: count the frames of the game's own loop, one thing left out at a time.
 
+### Smaller blocks of ground, in shared buffers (27 December 2026)
+
+- A block draws one version of itself, chosen by its nearest corner: with blocks of 2 km all of one was exact as soon as any of it was near. Now 1 km.
+- Four times the blocks would be four times the draws, so they share buffers as the city's walls do (`createGroundPool`), the coarser versions too.
+- Medium on the PC, counted on the GPU, ground of the map: downtown Boston 14.1 k triangles in 6 draws -> 10.2 k in 2. The National Mall, together with finer
+  ground only along it (`closeGround`, SIGHTS.md): at the Monument 101 k in 18 -> 62 k in 4, at the Lincoln Memorial 76 k in 11 -> 47 k in 2.
+  Not measured on phones yet.
+
 ### Ground detail
 
 The close-up pattern on photo ground (`groundDetail.ts`) costs 0.6-3 ms a frame on the S21 Ultra and kPad at slant

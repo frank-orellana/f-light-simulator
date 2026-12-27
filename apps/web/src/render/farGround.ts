@@ -15,6 +15,8 @@ const FAR_PIXELS = 0.8;
 export interface GroundPart { positions: ArrayLike<number>; normals: ArrayLike<number>; uvs?: ArrayLike<number>; colors?: ArrayLike<number>; indices: ArrayLike<number> }
 /** The coarser versions, in one part with corners of their own, the coarsest first. */
 export type FarPart = GroundPart & { versions: readonly FarVersion[] };
+/** A version, and the mesh whose indices it is in. */
+export type KeptVersion = FarVersion & { mesh: Mesh };
 
 /** Puts the part into the mesh, with the kinds of data that it has. */
 export function fillGround(mesh: Mesh, part: GroundPart) {
@@ -48,18 +50,18 @@ function join(mesh: Mesh, far: FarPart) {
   mesh.position.set(x, y, z);
   mesh.getBoundingInfo().update(mesh.getWorldMatrix()); // it is frozen, and its new box where the scene's middle is
   mesh.subMeshes[0].indexCount = count;
-  return far.versions.map((v) => ({ ...v, start: v.start + count }));
+  return far.versions.map((v) => ({ ...v, start: v.start + count, mesh }));
 }
 
 /**
  * Picks for a camera the first version that will do, the coarsest first; none: the mesh's own ground.
- * finest: how far off the last one is, m; make: makes them. The mesh has its place already.
+ * finest: how far off the last one is, m; make: makes them; keep: puts them in a mesh, this one if not told otherwise. The mesh has its place already.
  */
-export function pickFar(mesh: Mesh, finest: number, builds: BuildQueue | undefined, make?: () => Generator<void, FarPart>): Hooks['pick'] {
+export function pickFar(mesh: Mesh, finest: number, builds: BuildQueue | undefined, make?: () => Generator<void, FarPart>, keep: (mesh: Mesh, far: FarPart) => KeptVersion[] = join): Hooks['pick'] {
   if (!builds) return undefined;
   const engine = mesh.getScene().getEngine();
   const box = mesh.getBoundingInfo().boundingBox, low = box.minimumWorld.clone(), high = box.maximumWorld.clone();
-  let versions: readonly FarVersion[] | undefined;
+  let versions: readonly KeptVersion[] | undefined;
   return (camera, out) => {
     const { x, y, z } = camera.globalPosition;
     const away = Math.hypot(Math.max(0, low.x - x, x - high.x), Math.max(0, low.y - y, y - high.y), Math.max(0, low.z - z, z - high.z));
@@ -72,14 +74,15 @@ export function pickFar(mesh: Mesh, finest: number, builds: BuildQueue | undefin
       builds.addLast(mesh, function* () {
         if (mesh.isDisposed()) return;
         const far = yield* steps();
-        if (!mesh.isDisposed()) versions = join(mesh, far);
+        if (!mesh.isDisposed()) versions = keep(mesh, far);
       });
       return;
     }
-    for (const { error, start, count } of versions) {
+    for (const { error, start, count, mesh: kept } of versions) {
       if (error >= most) continue;
       out.start = start;
       out.count = count;
+      out.mesh = kept;
       return;
     }
   };

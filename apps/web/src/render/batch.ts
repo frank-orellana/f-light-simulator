@@ -29,8 +29,8 @@ export const setBatched = (mesh: AbstractMesh) => { batched.add(mesh); };
 
 /** What there is to a mesh of a batch besides its place. */
 export interface Hooks {
-  /** Puts in `out` which of its indices to draw for this camera; else all its first part's. */
-  pick?(camera: Camera, out: { start: number; count: number }): void;
+  /** Puts in `out` which of its indices to draw for this camera, or of another mesh's; else all its first part's. */
+  pick?(camera: Camera, out: { start: number; count: number; mesh: Mesh }): void;
   /** What of the shader's is its own, set just before it is drawn. */
   bind?(effect: Effect): void;
 }
@@ -185,10 +185,12 @@ class Host extends Mesh {
     if (!effect || !seen) return this;
     let drawn = 0;
     for (let i = 0; i < seen.length; i++) {
-      const mesh = seen.meshes[i], [sub] = mesh.subMeshes, hooks = this.all.hooks.get(mesh), { geometry } = mesh;
+      const own = seen.meshes[i], [sub] = own.subMeshes, hooks = this.all.hooks.get(own);
+      run.mesh = own;
       run.start = sub.indexStart;
       run.count = sub.indexCount;
       if (camera) hooks?.pick?.(camera, run);
+      const { mesh } = run, { geometry } = mesh;
       hooks?.bind?.(effect);
       if (geometry && fillMode === Material.TriangleFillMode && isPooled(geometry)) {
         let runs = this.runs.get(geometry);
@@ -229,7 +231,7 @@ class Host extends Mesh {
     drawRuns(engine, geometry, starts, counts, length);
   }
 }
-const run = { start: 0, count: 0 };
+const run = { start: 0, count: 0 } as { start: number; count: number; mesh: Mesh };
 
 export type Batch = ReturnType<typeof createBatch>;
 /** shadow: whether the aircraft's may fall on them; last: they are better drawn after the rest. */

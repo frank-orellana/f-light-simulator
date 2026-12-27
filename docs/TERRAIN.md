@@ -43,7 +43,7 @@ How the ground's shape is made, loaded and drawn, and the plan for flying anywhe
 - **Loading.** The app fetches the file before flying (`loadTerrain`), and `withTerrain`
   stands every structure on the ground under it. The browser meshes each chunk again at
   1 cm, which rebuilds the same mesh. It takes about 0.35 s for Marshfield on a desktop.
-  The ground is 49 meshes (blocks of 4 × 4 chunks), with skirts only where neighbouring chunks
+  The ground is some 200 blocks of 2 × 2 chunks (1 km) in a few shared buffers (`render/pool.ts`), so two to four draws, with skirts only where neighbouring chunks
   of different detail do not fit, seen from one side. Coarser versions for far away come later, in the background (`farBlock`).
 - **Tunnels** are exceptions to the one height a place (core `tunnels.ts`): some numbers each (mouths, width, vault, cuttings). The world's ground is cut
   where it crosses their space, and there the physics has air, road, walls and vault. Drawn by `render/worldTunnels.ts`. Only through the world's tiles so far, not
@@ -117,7 +117,7 @@ the aircraft approaches, and some POIs ship with the app.
    it. Earth's curvature can be ignored within about 50 km of the origin.
    *Built for drawing:* Babylon's large-world rendering (64-bit matrices, everything drawn
    relative to the camera); custom shaders take positions relative to
-   `scene.floatingOriginOffset`; terrain blocks hold vertices relative to their own centre.
+   `scene.floatingOriginOffset`; a map's terrain is placed from its origin, at most 7 km away.
    Still absolute float32: thin-instance matrices (trees, buildings), so each streamed tile
    carries its own local origin. *Not yet:* a floating origin for the physics frame. Its 64-bit
    positions are precise anywhere; it matters once flights go far enough for the flat map frame

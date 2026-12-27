@@ -471,7 +471,7 @@ export function buildField(
   // sees one square): only the meshes on layers of their own.
   const special = { data: [] as AbstractMesh[], length: 0 };
   let stale = true;
-  const streets = createStreets(scene, map, terrain, scenery, () => { stale = true; });
+  const streets = createStreets(scene, map, blocks, scenery, () => { stale = true; });
   const added = scene.onNewMeshAddedObservable.add(() => { stale = true; });
   const removedMesh = scene.onMeshRemovedObservable.add(() => { stale = true; });
   scene.getActiveMeshCandidates = () => {

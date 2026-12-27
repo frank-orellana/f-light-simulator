@@ -14,8 +14,8 @@ export interface TerrainBlock {
 /** A version of a block in fewer triangles: its part of the indices, and how far off it may be, m. */
 export interface FarVersion { error: number; start: number; count: number }
 
-/** Chunks a side in one mesh. */
-const BLOCK = 4;
+/** Chunks a side in one mesh: what is near a camera is drawn exact, block by block, so large ones draw exact ground from far away. */
+const BLOCK = 2;
 /** How far off the coarser versions may be, m, the coarsest first. */
 export const FAR_BY = [4, 2, 1];
 /** How far skirts hang below the edge, m: more than neighbouring chunks can disagree (a coarser version's, by its error more on both sides). */
