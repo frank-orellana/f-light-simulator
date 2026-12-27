@@ -3,7 +3,7 @@
 // each file's SHA-256, and every build's plan with the released races and scenery. A write that
 // fails puts the old files back. Shared by server.ts and rebuildPlaces.ts.
 import { createHash } from 'node:crypto';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { deliveryPlan, releasedContent } from '../../../delivery.ts';

@@ -6,7 +6,6 @@
 import type { Material } from '@babylonjs/core/Materials/material';
 import { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
-import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
@@ -82,8 +81,6 @@ const SCENERY: Record<SceneryDetail, { trees: number; dense: number; reach: numb
 const MOVED = 10;
 /** ms a frame making near trees before they show; those that show already are made at once. */
 const CLOSE_UP_MS = 1.5;
-/** Trunks show this far at most, m: farther, one is under a pixel wide even at 1080p. */
-const TRUNKS = 800;
 
 /** Four vertical sides of a unit box (no top or bottom face, so roofs never z-fight walls). */
 function wallBox(name: string, scene: Scene) {

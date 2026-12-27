@@ -15,7 +15,7 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Scene } from '@babylonjs/core/scene';
 import { heightAt, treeShown, waterAt, type FieldMap, type Structure } from '@f-light/core/map';
 import type { SceneryDetail, Season } from '@f-light/core/settings';
-import { terrainReach, type TerrainChunk } from '@f-light/core/terrain';
+import { terrainReach } from '@f-light/core/terrain';
 import { tileName, tileRect, type TileKey } from '@f-light/core/worldTiles';
 import { inMouth } from '@f-light/core/tunnels';
 import { decodeWorldTrees, WORLD_TREE_ZOOM, worldTreeTilesAround, type WorldTree } from '@f-light/core/worldTrees';

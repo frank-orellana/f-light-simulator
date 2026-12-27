@@ -20,7 +20,7 @@ import type { Scene } from '@babylonjs/core/scene';
 import { isBuildingKind } from '@f-light/core/buildings';
 import { heightAt, type FieldMap, type Structure } from '@f-light/core/map';
 import type { SceneryDetail } from '@f-light/core/settings';
-import { terrainReach, type TerrainChunk } from '@f-light/core/terrain';
+import { terrainReach } from '@f-light/core/terrain';
 import { inMouth } from '@f-light/core/tunnels';
 import { tileName, tileRect, type TileKey } from '@f-light/core/worldTiles';
 import {

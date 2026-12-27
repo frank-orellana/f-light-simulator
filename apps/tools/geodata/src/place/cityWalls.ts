@@ -1,6 +1,6 @@
 // What buildings' walls look like where a city's records, or only its height and size, tell: colours
 // and kinds of wall, shared by every city's reader (bostonModels.ts, washingtonModels.ts).
-import type { CityBuilding, Facade } from './simCore.ts';
+import type { CityBuilding } from './simCore.ts';
 
 export type Look = Pick<CityBuilding, 'facade' | 'wall'> & { roof?: CityBuilding['roof'] };
 export type Colours = readonly (readonly [number, number, number])[];

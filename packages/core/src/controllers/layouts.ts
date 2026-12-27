@@ -4,7 +4,7 @@
 // model and are the same for every layout and mapping. A browser mapping says on which raw
 // channel each input arrives in one browser, system or platform; the one for any browser is the
 // default, and a browser's own mapping only says where it differs. No DOM.
-import { inputsOf, type BrowserMapping, type ChannelFact, type ControllerDb, type ControllerLayout, type ControllerModel, type KnownInput, type MappingFor } from './db.ts';
+import { inputsOf, type BrowserMapping, type ChannelFact, type ControllerDb, type ControllerModel, type KnownInput, type MappingFor } from './db.ts';
 
 /** The model a mapping belongs to, through its layout. */
 export function modelOfMapping(db: ControllerDb, mapping: Pick<BrowserMapping, 'layoutId'>): ControllerModel | undefined {

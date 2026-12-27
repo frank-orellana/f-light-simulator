@@ -9,7 +9,7 @@ import { keepPlace, removePlace, storedPlaces, unkeepPlace } from '../platform/p
 import { clearTiles } from '../render/worldFiles';
 
 /** The map and race of the flight under way: they cannot be removed under it. */
-const props = defineProps<{ inUse?: { map?: string; track?: string } }>();
+defineProps<{ inUse?: { map?: string; track?: string } }>();
 
 const labels = computed(() => t.downloads);
 const races = computed(() => downloadedCourses());

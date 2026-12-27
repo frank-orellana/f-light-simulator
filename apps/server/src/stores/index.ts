@@ -1,6 +1,6 @@
 // Everything the routes keep, as interfaces. Implementations: in memory (tests) and D1
 // (src/d1/). A new area (controller configs, accounts) adds a store here and to both.
-import { memoryAuthStore, type AuthStore, type MemoryAuthStore } from './auth.ts';
+import { memoryAuthStore, type AuthStore } from './auth.ts';
 import { memoryBugStore, memoryFiles, type BugStore, type PrivateFiles } from './bugs.ts';
 import { memoryControllerStore, type ControllerStore } from './controllers.ts';
 import { memoryEventStore, type EventStore } from './events.ts';

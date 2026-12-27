@@ -9,7 +9,6 @@ import { ChannelWatch, type KindGuess } from '@f-light/core/controllers/capture'
 import type { AnyRecord, RecordKind } from '@f-light/core/controllers/edit';
 import { modelOfMapping, resolvedChannels } from '@f-light/core/controllers/layouts';
 import type { SystemInfo } from '@f-light/core/controllers/system';
-import { AUX_NAMES, CONTROL_NAMES } from '@f-light/core/input';
 import { t } from './i18n';
 import type { LivePad } from './livePads';
 import StatusPill from './StatusPill.vue';
