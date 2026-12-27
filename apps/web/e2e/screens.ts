@@ -549,10 +549,14 @@ export async function starts(page: Page, note: Note) {
 async function slowWater(page: Page, note: Note, box: { width: number; height: number }, onMap: (x: number, y: number) => Promise<void>) {
   const done = page.locator('.starts .done'), files = /\/water\/12\/.*\.bin/;
   let answer = () => {};
-  const held = (body?: Buffer) => page.route(files, async (route) => {
-    await new Promise<void>((go) => { answer = go; });
-    await route.fulfill(body ? { body, contentType: 'application/octet-stream' } : { status: 404, body: '' });
-  });
+  const held = (body?: Buffer) => {
+    // Also open for a request that comes after answer(): on a busy computer the button waits before the file is asked for.
+    const open = new Promise<void>((go) => { answer = go; });
+    return page.route(files, async (route) => {
+      await open;
+      await route.fulfill(body ? { body, contentType: 'application/octet-stream' } : { status: 404, body: '' });
+    });
+  };
   const tapped = async (x: number) => {
     await onMap(box.width * x, box.height * 0.45);
     await page.locator('.facing').waitFor({ timeout: SLOW }).catch(() => note('starts: a place tapped is not shown before its water is known'));
