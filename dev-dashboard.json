@@ -266,8 +266,8 @@
       "reason": "Edits markdown files — run with arguments from your terminal."
     },
     "outline": {
-      "summary": "Prints a compact outline of symbols, Vue blocks, and line ranges for .ts and .vue files.",
-      "details": "Usage: pnpm outline <file> [file...]. Helps inspect large files without reading them whole.",
+      "summary": "Prints a compact outline of symbols, Vue blocks, Markdown headings, and line ranges for .ts, .vue, and .md files.",
+      "details": "Usage: pnpm outline <file> [file...] or pnpm outline <file.md> --section <query>. Helps inspect large files and docs without reading them whole.",
       "category": "quality",
       "runnable": false,
       "reason": "Requires file path arguments — run from your terminal."

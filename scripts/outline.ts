@@ -1,11 +1,15 @@
 // Prints a compact structural outline (symbols, Vue blocks, top-level template elements,
-// section comments) with 1-based line numbers so agents can read only the lines they need.
+// section comments, or Markdown headings) with 1-based line numbers so agents can read
+// only the lines they need.
 //
 // Usage:
 //   pnpm outline <file> [file...]
+//   pnpm outline <file.md> --section <query>
 //
 // Examples:
 //   pnpm outline apps/web/src/App.vue
+//   pnpm outline docs/PERFORMANCE.md
+//   pnpm outline docs/DECISIONS.md --section "Rendering and performance"
 //   pnpm outline packages/core/src/session.ts apps/web/src/ui/StartMenu.vue
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -189,15 +193,116 @@ function outlineVue(content: string, filePath: string): string[] {
   return out;
 }
 
+interface MarkdownSection {
+  level: number;
+  title: string;
+  start: number;
+  end: number;
+}
+
+function parseMarkdownSections(content: string): { lines: string[]; sections: MarkdownSection[] } {
+  const lines = content.split(/\r?\n/);
+  const headings: { level: number; title: string; start: number }[] = [];
+  let fence: { char: string; len: number } | null = null;
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (fence) {
+      const closeRe = new RegExp(`^ {0,3}${fence.char}{${fence.len},}\\s*$`);
+      if (closeRe.test(line)) fence = null;
+      continue;
+    }
+    const open = /^ {0,3}(`{3,}|~{3,})/.exec(line);
+    if (open) {
+      fence = { char: open[1][0], len: open[1].length };
+      continue;
+    }
+    const heading = /^ {0,3}(#{1,6})\s+(.+?)\s*#*\s*$/.exec(line);
+    if (heading) {
+      headings.push({ level: heading[1].length, title: heading[2].trim(), start: i + 1 });
+    }
+  }
+
+  const sections: MarkdownSection[] = headings.map((h, i) => {
+    let end = lines.length;
+    for (let j = i + 1; j < headings.length; j++) {
+      if (headings[j].level <= h.level) {
+        end = headings[j].start - 1;
+        break;
+      }
+    }
+    while (end > h.start && lines[end - 1].trim() === '') end--;
+    return { ...h, end };
+  });
+
+  return { lines, sections };
+}
+
+function outlineMarkdown(content: string): string[] {
+  const { sections } = parseMarkdownSections(content);
+  return sections.map((h) => `  ${fmtRange(h.start, h.end)} ${'  '.repeat(h.level - 1)}${'#'.repeat(h.level)} ${h.title}`);
+}
+
+function extractMarkdownSections(content: string, file: string, query: string): string[] {
+  const { lines, sections } = parseMarkdownSections(content);
+  const q = query.trim().toLowerCase();
+  const exact = sections.filter((h) => h.title.toLowerCase() === q);
+  const matches = exact.length ? exact : sections.filter((h) => h.title.toLowerCase().includes(q));
+  const selected: MarkdownSection[] = [];
+  for (const h of matches) {
+    if (selected.some((s) => h.start >= s.start && h.end <= s.end)) continue;
+    selected.push(h);
+  }
+  return selected.map((h) => `=== ${file} L${h.start}-${h.end} (${'#'.repeat(h.level)} ${h.title})\n${lines.slice(h.start - 1, h.end).join('\n')}`);
+}
+
 function main() {
-  const files = process.argv.slice(2);
-  if (!files.length) throw new Error('Usage: pnpm outline <file> [file...]');
+  const args = process.argv.slice(2);
+  const files: string[] = [];
+  let sectionQuery: string | undefined;
+
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
+    if (arg === '--section' || arg === '-s') {
+      const value = args[++i];
+      if (!value) throw new Error(`${arg} requires a heading query`);
+      sectionQuery = value;
+    } else if (arg.startsWith('--section=')) {
+      const value = arg.slice('--section='.length);
+      if (!value) throw new Error('--section requires a heading query');
+      sectionQuery = value;
+    } else {
+      files.push(arg);
+    }
+  }
+
+  if (!files.length) throw new Error('Usage: pnpm outline <file> [file...] [--section <query>]');
+
+  if (sectionQuery !== undefined) {
+    for (const file of files) {
+      if (!file.endsWith('.md')) throw new Error(`--section only supports Markdown (.md) files: ${file}`);
+      const content = readFileSync(resolve(process.cwd(), file), 'utf8');
+      const blocks = extractMarkdownSections(content, file, sectionQuery);
+      if (!blocks.length) {
+        console.error(`No section matching "${sectionQuery}" in ${file}`);
+        process.exitCode = 1;
+        continue;
+      }
+      console.log(blocks.join('\n\n'));
+    }
+    return;
+  }
+
   for (const file of files) {
     const abs = resolve(process.cwd(), file);
     const content = readFileSync(abs, 'utf8');
     const lineCount = content.split(/\r?\n/).length;
     console.log(`=== ${file} (${lineCount} lines)`);
-    const lines = file.endsWith('.vue') ? outlineVue(content, file) : outlineTs(content, file, 0).map((l) => `  ${l}`);
+    const lines = file.endsWith('.vue')
+      ? outlineVue(content, file)
+      : file.endsWith('.md')
+        ? outlineMarkdown(content)
+        : outlineTs(content, file, 0).map((l) => `  ${l}`);
     console.log(lines.join('\n'));
   }
 }

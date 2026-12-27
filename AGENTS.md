@@ -29,7 +29,7 @@ by its number (`pnpm bug-reports K7FQ2`), and once it is fixed: `pnpm bug-report
 - Before you commit code: `pnpm tidy` (seconds) removes unused imports and exports and fixes lint errors in
   the files you changed, and lists only what is left; don't look for those by reading. `pnpm check` fails on unused
   files, exports and dependencies (`pnpm knip`; one that only a script or Electron loads goes in knip.json's `entry`).
-- Outline a `.ts` or `.vue` file before reading slices: `pnpm outline <file>`.
+- Outline a `.ts`, `.vue`, or `.md` file before reading slices: `pnpm outline <file>` (or `pnpm outline <file.md> --section "<heading>"`).
 - Find code by its shape, not by reading whole files: `pnpm exec ast-grep run -l ts -p 'PATTERN' DIR`
   (`$X` one node, `$$$` any number; e.g. `-p 'new Vector3($$$)'`). It reads `.ts`, not `.vue`.
 - Edit or check translations without opening full locale files: `pnpm i18n` (`find`, `get`, `set`, `check`).

@@ -26,7 +26,7 @@ will be wanted again, add an option rather than a throwaway. `--help` after `pnp
 | Know which files, exports and dependencies nothing uses | `pnpm knip` (knip.json lists the entries it can't find itself: Electron's preload, the Node API server, dev pages, Blender's scripts). Part of `pnpm check` |
 | Tidy what you changed before a commit | `pnpm tidy`: takes `export` off what nothing else uses, drops unused imports, fixes what ESLint can in the files that differ from origin/main, and lists what is left |
 | Find code by its structure (every call of a function, every `new Vector3`) without reading whole files | `pnpm exec ast-grep run -l ts -p 'new Vector3($$$)' apps/web/src`: `$X` matches one node, `$$$` any number; `--json` for scripts. TypeScript only, not `.vue` files |
-| Outline a `.ts` or `.vue` file (blocks, symbols, line numbers) before reading a slice | `pnpm outline <file> [file...]` |
+| Outline a `.ts`, `.vue`, or `.md` file (blocks, symbols, headings, line numbers), or extract one Markdown section | `pnpm outline <file> [file...]` or `pnpm outline <file.md> --section "<heading>"` |
 | Find, read, update, or verify `en`/`es` locale strings without opening full locale files | `pnpm i18n find|get|set|check ... [--app web|builder|controllers|geodata|all]` |
 | Move a finished item from `docs/todo/*.md` to the current week's done file (or append one) | `pnpm done move <todo-file> "<substring>"` or `pnpm done add --section "<Heading>" "<text>"` |
 | Check promise handling and Vue correctness in application sources | `pnpm lint`; also runs in `pnpm check` and CI |
