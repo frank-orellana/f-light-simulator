@@ -47,9 +47,10 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       - [ ] Behind other windows in Electron (Alt+Tab, not minimised) the sound goes on: it is
         muted on hide and minimise only. Decide whether to quiet it when the window loses
         focus. *Electron.*
-      - [ ] iPhone and iPad: Web Audio is silent with the ringer switch on mute unless the page
-        asks for playback (`navigator.audioSession`, Safari 17), and a call or Siri leaves the
-        audio interrupted: resume it after. *iOS Safari, iOS app.*
+      - [ ] iPhone and iPad: with the ringer switch on mute the game is silent. Frank decides: asking for
+        playback (`navigator.audioSession`, Safari 17) would sound anyway, but stops the player's own music.
+        And hear on a real one that the sound returns after a call or Siri (fixed 2026-12-27, tried only
+        with a stand-in). *iOS Safari, iOS app.*
       - [ ] The apps: quiet on Capacitor's `pause`, back on `resume`. *Android and iOS apps.*
 - [ ] Multiple monitors, for professional simulator setups: in the Electron desktop app (one
       window per monitor; see Multiple simultaneous views in DECISIONS.md).

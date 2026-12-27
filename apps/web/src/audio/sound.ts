@@ -25,6 +25,8 @@ const BUFFET = { hz: 70, shake: 9 };
 const SLAP = { hz: 300, q: 1.5 };
 /** Quiet for this long, the audio is suspended to save battery, s. */
 const IDLE = 2;
+/** Audio that does not play yet is asked to again after this long, ms. */
+const ASK_EVERY = 250;
 
 interface Graph {
   ctx: AudioContext;
@@ -206,6 +208,13 @@ export function createSound() {
     return graph;
   };
   const resume = (ctx: AudioContext) => { void ctx.resume().catch(() => {}); };
+  let asked = -Infinity;
+  /** Has it play again, also after a call or Siri took the audio (Safari's 'interrupted'), which refuses until they are done: asked again now and then. */
+  const wake = (ctx: AudioContext) => {
+    if (ctx.state === 'running' || performance.now() - asked < ASK_EVERY) return;
+    asked = performance.now();
+    resume(ctx);
+  };
   const suspend = (ctx: AudioContext) => { void ctx.suspend().catch(() => {}); };
 
   // Android can pause the activity without changing WebView page visibility.
@@ -244,7 +253,7 @@ export function createSound() {
       const g = ensureGraph();
       if (!g) return;
       quietFor = 0;
-      if (g.ctx.state === 'suspended') resume(g.ctx);
+      wake(g.ctx);
       playCue(g, cue, volume);
     },
     /**
@@ -262,7 +271,7 @@ export function createSound() {
         if (ctx.state === 'running') suspend(ctx);
         return;
       }
-      if (ctx.state === 'suspended') resume(ctx);
+      wake(ctx);
       set(g.master.gain, volume, ctx);
       const l = levels ?? SILENT;
       const hz = Math.max(l.engineHz, 20);
