@@ -55,7 +55,7 @@ check (2026-12-25): Bora Bora, the Faroe Islands, Wadi Rum.
 | 23 | Sydney Harbour, Opera House and Bridge | AU-NSW | Harbour, bridge, Opera House, beaches | 4·5·5 | M | B+S | NSW points | NSW | OSM | State 3D buildings name no licence; bridge and Opera House by hand |
 | 24 | Mount Fuji and Lake Kawaguchi | JP | Perfect volcano cone over lakes | 4·5·5 | L | S | GSI5 | GSI | PLATEAU / OSM | GSI photos PDL 1.0 with credit; Survey Act note open |
 | 25 | Hong Kong Victoria Harbour | HK | Peak above the harbour skyline | 4·5·5 | M | S | GLO30 (+ HK DTM) | S2 | HK3D | Models free with credit; photos need a logo, so S2 |
-| 26 | Washington DC National Mall | US-DC | Capitol, monuments, Potomac | 5·5·3 | M | B | 3DEP1 | NAIP | DC3D | City model CC BY 4.0; obelisk may be missing; P-56 (real) |
+| 26 | Washington DC National Mall | US-DC | Capitol, monuments, Potomac | 5·5·3 | M | B | 3DEP1 | DC photo 2025 | DC3D | Begun (below); P-56 (real) |
 | 27 | Tokyo, Shinjuku to Tokyo Tower | JP | Dense megacity skyline, bay | 5·5·3 | M | S | GSI5 | GSI + PLATEAU | PLATEAU | CC BY; same reader as Haneda |
 | 28 | Hoover Dam and Black Canyon | US-NV / AZ | Dam, bypass bridge, canyon river | 5·4·4 | S | B | 3DEP1 | NAIP | hand model | Dam needs a hand model |
 | 29 | Horseshoe Bend and Lake Powell | US-AZ | River loop, Glen Canyon Dam | 5·4·4 | M | B | 3DEP1 | NAIP | none needed | None found |
@@ -146,6 +146,23 @@ these places:
 Leave Manhattan, Paris, Tokyo and Hong Kong until the kPad holds its targets over Boston (DECISIONS.md, Target device). Mix
 sizes: most of the top 30 are 10 km or more, made for full-size aircraft; drones, RC and races want small ones, such as
 Mont-Saint-Michel, Neuschwanstein, Carcassonne and Kinderdijk.
+
+## The National Mall
+
+Begun 2026-12-26 (Frank's report 1226-VCYSM), not published: `pnpm build-place national-mall`, settings in
+`place-settings/national-mall.json`; pictures and speed by `pnpm shot` and `pnpm bench` with `--map national-mall`.
+
+- **Ground:** the city's photo of 2025 along the Mall at 0.5 m a pixel, packaged; wider round it, streamed. The terrain is as fine as an
+  airport's under packaged photos of zoom 17 and more, its shape kept (`closeGround` in `plan.ts`: any place without an airport).
+- **Buildings:** the city's model of 2013, as at Washington National (AIRPORTS.md). A landmark that it has as a box is made by hand
+  in its stead: `lincolnMemorial.ts`, out of rings (`rings.ts`), measured from the laser scan of 2014. Such a part may name its own
+  shape for far away (`far`), show whole on every graphics level (`whole`), and clear the open map's buildings beside it (`clears`).
+- **Starts:** no runway, so full-size airplanes start flying over the Potomac; the Tourer on floats on the river; the others on lawns
+  and at the foot of the Lincoln Memorial (core `starts.ts`).
+- **Cost** (Medium, PC slowed 4 times, one run): 12 to 15 ms of work a frame against 24 to 27 in downtown Boston, but 200,000 to 324,000 triangles
+  and 75 to 130 draws against 205,000 and 53: its trees. The Lincoln Memorial is 3,000 of them. Not measured on phones. 11.7 MB packaged.
+- **Open:** the WWII Memorial, the pools' edges; the Washington Monument's stone and ring of flags; Jefferson, the Capitol and the White
+  House as they look from near. The photo shows the works at the Lincoln Memorial of 2025.
 
 ## Terrain and photos only is not free
 
