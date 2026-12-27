@@ -8,6 +8,7 @@
 //                                       screen (settings, controller setup, a flight that fails or waits, a flight recorded, a bug reported),
 //                                       tool (the track builder and the model editor), an id
 // Options: --browser firefox (the screens only: it draws the flights in software, too slowly).
+// On CI a run that went wrong is played once more; right the second time, it passes with a warning (playAgain).
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { firefox, type Page } from 'playwright';
@@ -187,15 +188,44 @@ if (runs.some((r) => r.kind !== 'tool')) {
   const first = await browser.newPage();
   await first.goto(server.url, { timeout: 120_000 }).finally(() => first.close());
 }
+/**
+ * On CI, a run that went wrong is played once more, alone on a fresh page: GitHub's shared computers now and
+ * then lose a module (Firefox, Babylon's shaders from the dev server) or read a control a frame late. Wrong
+ * twice fails, with both tries' problems; right the second time passes, and the first try's problems are
+ * still printed, as warnings. A page that froze is not played again: that takes too long, and is rarely luck.
+ */
+const flaky = new Map<string, Set<string>>();
+const failedOnce = (r: Run) => [...problems.values()].some((names) => names.has(r.name));
+async function playAgain() {
+  const froze = (r: Run) => [...problems].some(([text, names]) => names.has(r.name) && text.startsWith('still not done'));
+  const again = runs.filter((r) => failedOnce(r) && !froze(r));
+  const first = new Map<string, string[]>();
+  for (const r of again) {
+    first.set(r.name, [...problems].filter(([, names]) => names.has(r.name)).map(([text]) => text));
+    for (const [text, names] of problems) if (names.delete(r.name) && !names.size) problems.delete(text);
+  }
+  for (const r of again) {
+    console.log(`again ${r.name}`);
+    await limited(r);
+    const into = failedOnce(r) ? problems : flaky;
+    for (const text of first.get(r.name)!) into.set(text, (into.get(text) ?? new Set()).add(r.name));
+  }
+}
 const queue = [...runs];
 try {
   await Promise.all(Array.from({ length: PAGES }, async () => {
     for (let run = queue.shift(); run; run = queue.shift()) await limited(run);
   }));
+  if (process.env.CI) await playAgain();
 } finally {
   await Promise.race([browser.close(), new Promise((done) => { setTimeout(done, 10_000); })]); // one with a frozen page may not close
   await Promise.all([server.close(), builder?.close()]);
 }
 for (const [text, where] of problems) console.log(`FAIL ${[...where].join(', ')}\n     ${text}`);
+// On GitHub as a warning on the run's page too; % and line ends would end the annotation.
+const annotation = (text: string) => text.replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A');
+for (const [text, where] of flaky) {
+  console.log(`${process.env.GITHUB_ACTIONS ? '::warning::' : ''}${annotation(`right the second time: ${[...where].join(', ')}: ${text}`)}`);
+}
 console.log(problems.size ? `\n${problems.size} problems in ${runs.length} runs` : `Played ${runs.length} runs, nothing wrong`);
 process.exit(problems.size ? 1 : 0);

@@ -55,6 +55,8 @@ const run = ([name, command]) => new Promise((resolve) => {
     const seconds = ((Date.now() - started) / 1000).toFixed(0);
     const tests = [...output.matchAll(/(?:ℹ|#) (pass|fail) (\d+)/g)].map(([, what, n]) => `${n} ${what}`).join(', ');
     console.log(`${passed ? 'ok  ' : 'FAIL'} ${name.padEnd(20)} ${seconds.padStart(3)} s${tests ? `  ${tests}` : ''}`);
+    // A step that passed keeps its output to itself, but not GitHub's warnings (a playthrough run right the second time).
+    if (passed) for (const line of output.split('\n')) if (line.startsWith('::warning::')) console.log(line);
     resolve(passed ? undefined : { name, command, output });
   });
 });
