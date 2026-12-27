@@ -143,7 +143,8 @@ async function play(run: Run) {
   page.setDefaultTimeout(process.env.CI ? 60_000 : 25_000);
   // From the moment the page goes to another address (a reload too) until the new one is in, all it says is the old
   // page's: Firefox reports each file the move stops as failed to load, and the game, still running, a shader that
-  // could not be built. Not the game's: a player who reloads sees none of it.
+  // could not be built. Not the game's: a player who reloads sees none of it. A few such reports can still come just
+  // after the new page is in, so a screen reloads only to test a reload (silentServer.before).
   let leaving = false;
   page.on('request', (r) => { if (r.isNavigationRequest() && r.frame() === page.mainFrame()) leaving = true; });
   page.on('framenavigated', (frame) => { if (frame === page.mainFrame()) leaving = false; });
@@ -168,6 +169,9 @@ async function play(run: Run) {
       await play(page, (text) => note(run, text));
       return;
     }
+    // What a screen sets up before the game opens (silentServer.before), so as not to reload it for that.
+    const screen = run.kind === 'screen' ? SCREENS[run.name as keyof typeof SCREENS] as { before?: (page: Page) => Promise<void> } : undefined;
+    await screen?.before?.(page);
     await page.goto(server.url);
     const start = page.locator('button.fly').first();
     await page.locator('button.fly, button').filter({ visible: true }).first().waitFor();
