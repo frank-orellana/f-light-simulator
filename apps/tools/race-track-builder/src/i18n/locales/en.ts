@@ -59,6 +59,8 @@ export const en = {
         slotInGate: (p: ProblemValues) => ({ what: `inside the frame of ${p.thing}.`, fix: 'Move the slot away from the gate.' }),
         slotOnDeck: () => ({ what: 'aircraft start on top of the deck above it.', fix: 'Move it if they should start on the ground below.' }),
         noStartFinish: () => ({ what: 'the circuit starts at another kind of gate.', fix: 'Change its kind to Start/finish.' }),
+        outsideRaceArea: () => ({ what: 'outside the race area: past the fly area or the haze.', fix: 'Move it inside, or widen the fly area or the race radius.' }),
+        flyAreaCutsRunUp: () => ({ what: 'the fly area\'s edge crosses the straight way through it.', fix: 'Move the edge out, so the way in and out stays inside.' }),
       },
       cancel: 'Keep editing', cancelTip: 'Close without changing the game or your drafts.', close: 'Close',
       apply: { both: 'Release race and scenery', race: 'Release race', scenery: 'Release scenery', none: 'Release' },
@@ -275,7 +277,8 @@ export const en = {
     settingFields: {
       layout: 'Layout', format: 'Format', laps: 'Laps', start: 'Start', missedGate: 'A missed gate',
       penaltySeconds: 'Penalty (s)', crash: 'After a crash', solidGates: 'Solid gates', guide: 'Guide line',
-      suggested: 'Suggested aircraft',
+      suggested: 'Suggested aircraft', raceRadius: 'Race radius (m)', flyArea: 'Fly area',
+      outsideCountdown: 'Countdown outside the fly area (s)',
     },
     options: {
       layout: { oneWay: 'One-way', circuit: 'Circuit' },

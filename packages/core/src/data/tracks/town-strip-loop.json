@@ -28,5 +28,6 @@
   "crash": "lastGate",
   "solidGates": true,
   "guide": "ahead",
-  "suggested": ["racer", "whoop", "heliTrainer", "cadet"]
+  "suggested": ["racer", "whoop", "heliTrainer", "cadet"],
+  "raceRadius": 150
 }

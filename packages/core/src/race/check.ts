@@ -9,6 +9,7 @@ import { gateAxes, gateMiddle, gateCrossing, gateRegion, gateSolids, type Gate }
 import { heightAt, insideField, type FieldMap, type Structure } from '../map.ts';
 import type { Vec3 } from '../math.ts';
 import { bottomAt, fieldWorld, insideStructure, mapStructures, topAt, touch } from '../world.ts';
+import { inPolygon, inRaceArea, raceArea, segmentsCross, type Flat } from './area.ts';
 import { raceMap } from './scenery.ts';
 import { COUNTDOWN, RaceRunner, type RaceEvent } from './runner.ts';
 import { countedSteps, FIT_CLEARANCE, lapsToFly, trackOpening, type CourseStep, type RaceTrack } from './track.ts';
@@ -58,7 +59,11 @@ export type TrackProblemCode =
   /** A start slot under a deck: the aircraft starts on top of it, the highest surface. */
   | 'slotOnDeck'
   /** A circuit whose first gate is not a start/finish gate. */
-  | 'noStartFinish';
+  | 'noStartFinish'
+  /** The flown line, a gate or a slot leaves the race's fly area polygon, or its haze (race/area.ts). */
+  | 'outsideRaceArea'
+  /** The fly area polygon's edge cuts into a gate's straight run-up or exit (LEAD). */
+  | 'flyAreaCutsRunUp';
 
 export interface TrackProblem {
   /** error: the track is broken. warning: worth a look, the race still works. */
@@ -340,6 +345,29 @@ export function checkTrack(track: RaceTrack, map: FieldMap, options: TrackCheckO
     const wrong = passed.findIndex((s, k) => s !== expected[k]);
     const step = missed?.step ?? expected[wrong < 0 ? passed.length : wrong] ?? 0;
     error({ code: 'order', step, gate: steps[step].gate });
+  }
+
+  // The race area (RACING.md, "The race area"): the line, every gate and slot inside the fly area
+  // polygon, or within the haze without one; a warning where the polygon's edge cuts a gate's
+  // straight run through it.
+  if (track.raceRadius !== undefined) {
+    const haze = raceArea(path, track.raceRadius);
+    const polygon = track.flyArea;
+    const inside = (p: Vec3) => (polygon ? inPolygon(polygon, p[0], p[2]) : inRaceArea(haze, p[0], p[2]));
+    for (const g of track.gates) {
+      const m = gateMiddle(g);
+      if (!inside(m)) error({ code: 'outsideRaceArea', gate: g.id, at: m });
+    }
+    for (const s of track.slots) if (!inside(s.position)) error({ code: 'outsideRaceArea', slot: s.id, at: s.position });
+    const strayed = samples(path).find((p) => !inside(p));
+    if (strayed) error({ code: 'outsideRaceArea', at: [strayed[0], strayed[1], strayed[2]] });
+    if (polygon) {
+      for (let i = 0; i < n; i++) {
+        const a: Flat = [entry(i)[0], entry(i)[2]], b: Flat = [exit(i)[0], exit(i)[2]];
+        const cut = polygon.some((c, k) => segmentsCross(a, b, c, polygon[(k + 1) % polygon.length]));
+        if (cut) warn({ code: 'flyAreaCutsRunUp', gate: gates[i].id, step: i, at: middles[i] });
+      }
+    }
   }
 
   // The room under decks along the line: from the deck's underside down to what is under the line.

@@ -9,6 +9,7 @@ import { Simulation } from './simulation.ts';
 import { fieldWorld, touch } from './world.ts';
 import { DEFAULT_WIND, windFor, windyWorld, type WindSetting } from './wind.ts';
 import { assistFromSwitch, DEFAULT_ASSIST, type AssistLevel } from './assist.ts';
+import { inPolygon, type Flat } from './race/area.ts';
 
 /** Seconds after a crash before the aircraft is put back on the runway. */
 export const CRASH_RESET = 5;
@@ -86,6 +87,12 @@ export class FlightSession {
   putBack: PutBack | undefined;
   /** Seconds after a crash before the aircraft is put back (races are quicker). */
   crashDelay = CRASH_RESET;
+  /**
+   * A race's fly area (race/area.ts; RACING.md, "The race area"): leaving its polygon starts its
+   * countdown in place of the flying area's, and at zero the race's crash rule puts the pilot
+   * back, as after a crash (respawn). undefined: the flying area, as outside races.
+   */
+  raceArea: { polygon: readonly Flat[]; countdown: number } | undefined;
   /**
    * The assist level chosen in the menu. A bound flight mode switch picks another
    * (assistFromSwitch), but only once it is moved: the last one touched wins, so a switch
@@ -233,19 +240,16 @@ export class FlightSession {
     // A crash has its own countdown; otherwise flying back in cancels this one.
     if (!outside || s.crashed) this.outsideLeft = undefined;
     else if (running) {
-      this.outsideLeft = (this.outsideLeft ?? (this.standing ? OUT_OF_SIGHT_RESET : OUTSIDE_RESET)) - elapsed;
-      if (this.outsideLeft <= 0) return this.reset('outside');
+      const countdown = this.raceArea?.countdown ?? (this.standing ? OUT_OF_SIGHT_RESET : OUTSIDE_RESET);
+      this.outsideLeft = (this.outsideLeft ?? countdown) - elapsed;
+      if (this.outsideLeft <= 0) return this.raceArea && this.respawn ? this.putBackByRace('outside') : this.reset('outside');
     }
     this.refresh();
   }
 
   /** After a crash: where respawn says, else where it happened if asked for and possible, else the start. */
   private restart() {
-    if (this.respawn) {
-      const { at, heading, spawn } = this.respawn();
-      this.resetTo(at, heading, spawn);
-      return this.noteBack('respawn', 'crash');
-    }
+    if (this.respawn) return this.putBackByRace('crash');
     const { position: [x, y, z], inWater } = this.aircraft.state;
     if (!this.restartInPlace || inWater || !this.inside(x, z)) return this.reset(!this.restartInPlace ? 'crash' : inWater ? 'water' : 'outsideArea');
     // On what is under it (the street under a bridge, not the deck over it), unless that is water
@@ -260,6 +264,13 @@ export class FlightSession {
     this.onReset();
     this.refresh();
     this.noteBack('inPlace', 'crash');
+  }
+
+  /** Where the race's respawn says (its crash rule). */
+  private putBackByRace(why: PutBackWhy) {
+    const { at, heading, spawn } = this.respawn!();
+    this.resetTo(at, heading, spawn);
+    this.noteBack('respawn', why);
   }
 
   private noteBack(to: PutBack['to'], why: PutBackWhy) {
@@ -286,6 +297,7 @@ export class FlightSession {
   }
 
   private inside(x: number, z: number) {
+    if (this.raceArea) return inPolygon(this.raceArea.polygon, x, z);
     const [cx, cz] = this.areaCentre();
     return Math.max(Math.abs(x - cx), Math.abs(z - cz)) <= flyingArea(this.map, this.standing, this.span);
   }

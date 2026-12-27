@@ -45,6 +45,9 @@ export function trackToJson(track: RaceTrack): string {
   field('solidGates', plain(track.solidGates));
   field('guide', plain(track.guide));
   field('suggested', plain(track.suggested));
+  field('raceRadius', plain(track.raceRadius));
+  field('flyArea', track.flyArea && plain(track.flyArea.map(([x, z]) => [metres(x), metres(z)])));
+  field('outsideCountdown', plain(track.outsideCountdown));
   if (track.scenery) field('scenery', JSON.stringify(track.scenery, null, 2).replaceAll('\n', '\n  '));
   return `{\n${out.join(',\n')}\n}\n`;
 }

@@ -330,9 +330,10 @@ cannot be flown fails `pnpm test`. The builder lists the same problems.
   the widest aircraft that may race, at least 2 m), `slotInGate`. Warnings: `outsideGroundView`,
   `detour` (the straight line hits something, a way round is clear), `lowClearance`,
   `slotOnDeck` (it starts on top), `noStartFinish`.
-- **To add, the race area** ("The race area"): `outsideRaceArea`, an error, where the flown
-  line, a gate or a slot leaves the race's fly area polygon (or the haze); a warning where the
-  polygon's edge cuts into a gate's straight run-up or exit (`LEAD`).
+- **The race area** ("The race area"), once a track has a race radius: `outsideRaceArea`, an
+  error, where the flown line, a gate or a slot leaves the race's fly area polygon (or the haze
+  without one); `flyAreaCutsRunUp`, a warning, where the polygon's edge cuts into a gate's
+  straight run-up or exit (`LEAD`).
 - **Levels:** the room under a deck along the line (its underside down to what is under the
   line) counts like a gate's opening: `opening` and `fits` use it. `fitsTrack` and the race
   menu do not yet; wiring it in changes who is offered a track with a bridge.
@@ -533,8 +534,10 @@ made-up maps and real places alike.
 
 All decided by Frank (2026-12-23; DECISIONS.md, Maps and content). A race keeps to a small piece of
 its map, so the scenery there can be of high quality while the frame rate stays at its highest.
-It holds on real places and made-up maps alike. None of it is built yet (todo/maps.md, Race
-areas). Free flight, training and missions keep the flying area as it is (core `map.ts`,
+It holds on real places and made-up maps alike. Built in core (2026-12-27): the track file's
+`raceRadius`, `flyArea` and `outsideCountdown`, the area and the countdown defaults (`race/area.ts`),
+the checker's problems below, and the countdown in `FlightSession.raceArea`. Not yet: the game
+handing it over, the haze, and the track builder (todo/maps.md, Race areas). Free flight, training and missions keep the flying area as it is (core `map.ts`,
 `flyingArea`), also on maps that have races.
 
 - **Outdoor: haze round the race line.** The race area is everything within the track's race

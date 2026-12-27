@@ -60,6 +60,8 @@ export const es: typeof en = {
         slotInGate: (p: ProblemValues) => ({ what: `dentro del marco de ${p.thing}.`, fix: 'Aleja el puesto de la puerta.' }),
         slotOnDeck: () => ({ what: 'las aeronaves salen encima de la plataforma que tiene sobre él.', fix: 'Muévelo si deben salir en el suelo, debajo.' }),
         noStartFinish: () => ({ what: 'el circuito empieza en otro tipo de puerta.', fix: 'Cambia su tipo a Salida/meta.' }),
+        outsideRaceArea: () => ({ what: 'fuera de la zona de la carrera: pasada la zona de vuelo o la neblina.', fix: 'Muévela dentro, o amplía la zona de vuelo o el radio de la carrera.' }),
+        flyAreaCutsRunUp: () => ({ what: 'el borde de la zona de vuelo cruza el paso recto por ella.', fix: 'Aleja el borde, para que la entrada y la salida queden dentro.' }),
       },
       cancel: 'Seguir editando', cancelTip: 'Cierra sin cambiar el juego ni tus borradores.', close: 'Cerrar',
       apply: { both: 'Publicar carrera y escenario', race: 'Publicar carrera', scenery: 'Publicar escenario', none: 'Publicar' },
@@ -276,7 +278,8 @@ export const es: typeof en = {
     settingFields: {
       layout: 'Trazado', format: 'Formato', laps: 'Vueltas', start: 'Salida', missedGate: 'Una puerta fallada',
       penaltySeconds: 'Penalización (s)', crash: 'Tras un choque', solidGates: 'Puertas sólidas', guide: 'Línea guía',
-      suggested: 'Aeronaves sugeridas',
+      suggested: 'Aeronaves sugeridas', raceRadius: 'Radio de la carrera (m)', flyArea: 'Zona de vuelo',
+      outsideCountdown: 'Cuenta atrás fuera de la zona de vuelo (s)',
     },
     options: {
       layout: { oneWay: 'De ida', circuit: 'Circuito' },

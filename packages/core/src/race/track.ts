@@ -3,6 +3,7 @@
 import { gateOpening, type Gate, type GateKind, type GateSide } from '../gates.ts';
 import { parseMapObjects, type MapObjects } from '../props.ts';
 import type { Vec3 } from '../math.ts';
+import { OUTSIDE_COUNTDOWN_MAX, RACE_RADIUS_MAX, RACE_RADIUS_MIN, polygonCrossesItself } from './area.ts';
 
 export const TRACK_VERSION = 1;
 
@@ -83,6 +84,18 @@ export interface RaceTrack {
   guide: GuideMode;
   /** Aircraft ids the menu suggests first; any aircraft that fits may fly (fitsTrack). */
   suggested?: string[];
+  /**
+   * The race radius, m (RACE_RADIUS_MIN to RACE_RADIUS_MAX): the race draws the world within
+   * this of its race line, ending in haze (race/area.ts; RACING.md, "The race area").
+   */
+  raceRadius?: number;
+  /**
+   * The fly area polygon, x and z of each corner, m: leaving it starts the countdown. It lies
+   * inside the haze or along it, so it needs a race radius.
+   */
+  flyArea?: [number, number][];
+  /** Seconds outside the fly area before the pilot restarts; none: the aircraft kind's (OUTSIDE_COUNTDOWN). */
+  outsideCountdown?: number;
 }
 
 /**
@@ -210,6 +223,21 @@ function readTrack(json: unknown, draft: boolean): RaceTrack {
   if (t.layout === 'circuit' && t.format === 'laps' && t.laps === 0) fail('laps: a laps race needs one lap or more');
   if (t.penaltySeconds !== undefined && (!isNumber(t.penaltySeconds) || t.penaltySeconds < 0)) fail('penaltySeconds');
   if (t.suggested !== undefined && !(Array.isArray(t.suggested) && t.suggested.every((s) => typeof s === 'string'))) fail('suggested');
+  if (t.raceRadius !== undefined && !(isNumber(t.raceRadius) && t.raceRadius >= RACE_RADIUS_MIN && t.raceRadius <= RACE_RADIUS_MAX)) {
+    fail(`raceRadius: ${RACE_RADIUS_MIN} to ${RACE_RADIUS_MAX} m`);
+  }
+  if (t.outsideCountdown !== undefined && !(isNumber(t.outsideCountdown) && t.outsideCountdown > 0 && t.outsideCountdown <= OUTSIDE_COUNTDOWN_MAX)) {
+    fail(`outsideCountdown: more than 0, up to ${OUTSIDE_COUNTDOWN_MAX} s`);
+  }
+  if (t.flyArea !== undefined) {
+    const corners = t.flyArea;
+    if (!Array.isArray(corners) || corners.length < 3 || !corners.every((c) => Array.isArray(c) && c.length === 2 && c.every(isNumber))) {
+      fail('flyArea: three corners or more, each [x, z]');
+    } else {
+      if (polygonCrossesItself(corners as [number, number][])) fail('flyArea: its edges cross');
+      if (t.raceRadius === undefined) fail('flyArea: needs a raceRadius');
+    }
+  }
   let scenery: MapObjects | undefined;
   if (t.scenery !== undefined) {
     try {
@@ -240,5 +268,8 @@ function readTrack(json: unknown, draft: boolean): RaceTrack {
     solidGates: (t.solidGates as boolean | undefined) ?? true,
     guide: (t.guide as GuideMode | undefined) ?? 'ahead',
     ...(t.suggested ? { suggested: t.suggested as string[] } : {}),
+    ...(t.raceRadius !== undefined ? { raceRadius: t.raceRadius as number } : {}),
+    ...(t.flyArea !== undefined ? { flyArea: (t.flyArea as [number, number][]).map(([x, z]) => [x, z] as [number, number]) } : {}),
+    ...(t.outsideCountdown !== undefined ? { outsideCountdown: t.outsideCountdown as number } : {}),
   };
 }
