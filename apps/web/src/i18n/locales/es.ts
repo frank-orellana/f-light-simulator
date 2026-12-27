@@ -12,7 +12,7 @@ export const es: Messages = {
   returnToField: (seconds: number) => `Vuelve a la zona de vuelo en ${seconds}…`,
   stall: 'PÉRDIDA',
   rotorWarnings: { lowRpm: 'RPM DE ROTOR BAJAS', lowRpmHold: 'RPM DE ROTOR BAJAS: CORTE DE MOTOR ACTIVADO', lowG: 'G BAJA', vortexRing: 'ANILLO DE VÓRTICES', highRpm: 'RPM DE ROTOR ALTAS' },
-  crashed: (seconds: number, water: boolean) => `${water ? '¡HAS CAÍDO AL AGUA!' : '¡ACCIDENTE!'} De vuelta en la pista en ${seconds}…`,
+  crashed: (seconds: number, water: boolean) => `${water ? '¡HAS CAÍDO AL AGUA!' : '¡ACCIDENTE!'} Empiezas de nuevo en ${seconds}…`,
   crashedRace: {
     lastGate: (seconds: number, water: boolean) => `${water ? '¡HAS CAÍDO AL AGUA!' : '¡ACCIDENTE!'} De vuelta en la última puerta en ${seconds}…`,
     restart: (seconds: number, water: boolean) => `${water ? '¡HAS CAÍDO AL AGUA!' : '¡ACCIDENTE!'} La carrera empieza de nuevo en ${seconds}…`,
