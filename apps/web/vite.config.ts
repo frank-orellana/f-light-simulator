@@ -136,7 +136,8 @@ const securityHeaders = (mode: string, api: string | undefined, places: string |
   configurePreviewServer(server) {
     const file = resolve(server.config.root, server.config.build.outDir, '_headers');
     if (!existsSync(file)) return;
-    const headers = readHeadersFile(readFileSync(file, 'utf8'));
+    // Not HSTS: over https, a browser would then refuse plain http on every port of this computer's name for a year.
+    const headers = readHeadersFile(readFileSync(file, 'utf8')).filter(([name]) => name !== 'Strict-Transport-Security');
     server.middlewares.use((_req, res, next) => {
       for (const [name, value] of headers) res.setHeader(name, value);
       next();
