@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { combineInputs, DigitalSticks, DIGITAL_START, NEUTRAL, rampsLikeKeys } from '../src/input.ts';
+import { DigitalSticks, DIGITAL_START, InputArbiter, NEUTRAL, rampsLikeKeys } from '../src/input.ts';
 import { AUX_GROUPS } from '../src/auxGroups.ts';
 import { bindKey, defaultKeyRates, defaultKeys, KEY_ACTIONS, KEY_GROUPS, KEY_SWITCHES, normalizeKeyRates, normalizeKeys } from '../src/keys.ts';
 import { migrateProfile } from '../src/profile.ts';
@@ -29,22 +29,6 @@ test('binding a key already in use swaps the two actions', () => {
   assert.equal(keys.throttleUp, 'KeyS');
   assert.equal(keys.throttleDown, 'KeyW');
   assert.equal(bindKey(defaultKeys(), 'view', 'KeyC').view, 'KeyC');
-});
-
-test('inputs add up; throttle takes the highest', () => {
-  const radio = { roll: 0.75, pitch: -0.25, yaw: 0, throttle: 0.75 };
-  const keys = { roll: 0.5, pitch: 0.5, yaw: -1, throttle: 0.25 };
-  assert.deepEqual(combineInputs([radio, keys]), { roll: 1, pitch: 0.25, yaw: -1, throttle: 0.75 });
-  assert.deepEqual(combineInputs([radio]), radio);
-  assert.deepEqual(combineInputs([]), NEUTRAL);
-});
-
-test('aux controls combine by kind: levers take the highest, switches the last input', () => {
-  const stick = { ...NEUTRAL };
-  const keys = { ...NEUTRAL, aux: { flaps: 0.5, flightMode: 0 } };
-  const radio = { ...NEUTRAL, aux: { flaps: 0.25, flightMode: 2 } };
-  assert.deepEqual(combineInputs([stick, keys, radio]).aux, { flaps: 0.5, flightMode: 2 });
-  assert.equal(combineInputs([stick]).aux, undefined);
 });
 
 test('key rates: defaults are the built-in feel; stored ones kept within range', () => {
@@ -80,10 +64,15 @@ test('the Controls menu groups every key once, in the controller setup groups', 
   }
 });
 
-test('arm: any input that arms the motors arms them (the keyboard over a switch that reads off)', () => {
-  const radio = { ...NEUTRAL, aux: { arm: 0, turtle: 0 } };
-  const keys = { ...NEUTRAL, aux: { arm: 1, turtle: 1 } };
-  assert.deepEqual(combineInputs([keys, radio]).aux, { arm: 1, turtle: 0 });
+test('arm: the keyboard arms the motors over a radio whose switch reads off', () => {
+  // What the game reads (InputArbiter, apps/web input/sources.ts): the input that moved wins.
+  const arbiter = new InputArbiter();
+  const radio = { id: 'radio', controls: { ...NEUTRAL, aux: { arm: 0 } } };
+  const keys = { id: 'keys', controls: { ...NEUTRAL, aux: { arm: 0 } } };
+  arbiter.read([radio, keys]);
+  keys.controls = { ...NEUTRAL, aux: { arm: 1 } };
+  assert.equal(arbiter.read([radio, keys]).aux?.arm, 1);
+  assert.equal(arbiter.read([radio, keys]).aux?.arm, 1, 'and stays armed while the radio is still');
 });
 
 test('the keyboard throttle stays where it is put, or springs back to the middle', async () => {

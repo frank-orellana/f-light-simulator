@@ -65,6 +65,3 @@ export function systemFromSummary(summary: string | undefined): { browser: strin
   return os && browser ? { browser, os } : null;
 }
 
-/** In words for people: "Edge 143 on Windows (web)". */
-export const describeSystem = (s: SystemInfo) =>
-  `${s.browser}${s.version ? ` ${s.version}` : ''} on ${s.os} (${s.platform})`;
