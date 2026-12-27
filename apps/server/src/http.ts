@@ -46,7 +46,7 @@ function localIPv4(host: string): boolean {
  * Whether a request's host can only be a server on this PC or its network: loopback, private
  * and link-local addresses (a phone on the LAN through the web app's dev proxy), a bare machine
  * name, or a local-only domain. A deployed server is reached by a public name, never these,
- * so dev mode (DEV_WRITES) keys on it.
+ * so dev mode (DEV_WRITES: the dev sign-in secret, codes in the terminal) keys on it.
  */
 export function isLocalHost(hostname: string): boolean {
   const host = hostname.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
@@ -70,9 +70,12 @@ export function isLocalHost(hostname: string): boolean {
   return LOCAL_SUFFIXES.some((suffix) => host.endsWith(suffix));
 }
 
-/** Who may read and change what is the owner's (the controller database, bug reports): anyone on a local dev server, or whoever has the admin token. */
+/**
+ * Who may read and change what is the owner's (the controller database, bug reports): whoever has
+ * the admin token, on a local dev server too (its token: scripts/devAdminToken.ts), so a device on
+ * the same network cannot by reaching its address. No token set: nobody.
+ */
 export interface OwnerAccess {
-  devWrites?: boolean;
   adminToken?: string;
 }
 
@@ -87,7 +90,7 @@ export function ownerOnly(access: OwnerAccess = {}): MiddlewareHandler {
   return async (c, next) => {
     const auth = c.req.header('authorization') ?? '';
     const token = auth.startsWith('Bearer ') ? auth.slice(7) : '';
-    const ok = access.devWrites || (!!access.adminToken && !!token && sameToken(token, access.adminToken));
+    const ok = !!access.adminToken && !!token && sameToken(token, access.adminToken);
     if (!ok) return apiError(c, 403, 'forbidden');
     await next();
   };

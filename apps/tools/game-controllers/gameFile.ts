@@ -6,6 +6,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { validateDb, type ControllerDb } from '@f-light/core/controllers/db';
 import { withShippedModel } from '@f-light/core/controllers/edit';
+import { withDevToken } from '../../../scripts/devAdminToken.ts';
 
 const FILE = fileURLToPath(new URL('../../../packages/core/src/data/controllers/shipped.json', import.meta.url));
 
@@ -20,7 +21,7 @@ async function shipModel(req: IncomingMessage, api: string): Promise<ControllerD
   for await (const part of req) if ((text += part).length > 1000) throw new Error('too long');
   const { modelId } = JSON.parse(text) as { modelId?: unknown };
   if (typeof modelId !== 'string' || !modelId) throw new Error('no modelId');
-  const res = await fetch(`${api}/v1/controllers/shipped`, { signal: AbortSignal.timeout(10_000) });
+  const res = await fetch(`${api}/v1/controllers/shipped`, { headers: withDevToken(), signal: AbortSignal.timeout(10_000) });
   if (!res.ok) throw new Error(`the local server answered ${res.status}`);
   const next = checked(withShippedModel(JSON.parse(readFileSync(FILE, 'utf8')) as ControllerDb, checked(await res.json(), 'the local server'), modelId), 'the result');
   writeFileSync(FILE, `${JSON.stringify(next, null, 1)}\n`);

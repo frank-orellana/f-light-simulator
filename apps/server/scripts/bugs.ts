@@ -12,6 +12,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { bugFileName, type KeptBug } from '@f-light/core/bugReport';
+import { readDevToken } from '../../../scripts/devAdminToken.ts';
 import { help } from '../../../scripts/help.ts';
 
 help(import.meta.url);
@@ -26,7 +27,8 @@ function fail(message: string): never {
 }
 
 function serverOf(name: string): { url: string; token?: string } {
-  if (name === 'local') return { url: `http://127.0.0.1:${process.env.API_PORT ?? 8787}` };
+  // The local server's own token, made by pnpm dev (scripts/devAdminToken.ts).
+  if (name === 'local') return { url: `http://127.0.0.1:${process.env.API_PORT ?? 8787}`, token: readDevToken() };
   const file = join(homedir(), '.f-light', 'bug-servers.json');
   const known = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) as Record<string, { url: string; token?: string }> : {};
   return known[name] ?? fail(`${file} names no "${name}": { "${name}": { "url": "https://...", "token": "its ADMIN_TOKEN" } }`);

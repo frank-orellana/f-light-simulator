@@ -4,8 +4,11 @@
 // starts wrangler dev. A server of this copy's own: pick another port with API_PORT (the web
 // app's proxy reads it too), e.g. `API_PORT=8788 pnpm dev` (PowerShell: `$env:API_PORT=8788;
 // pnpm dev`).
+// The owner's calls (controller changes, bug reports) need the admin token here too: each server
+// it starts gets a new one, kept for the tools in ~/.f-light/dev-admin-token (scripts/devAdminToken.ts).
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { newDevToken } from '../../../scripts/devAdminToken.ts';
 
 const port = Number(process.env.API_PORT ?? 8787);
 
@@ -24,6 +27,7 @@ if (await answering()) {
 } else {
   // The places players search; without Geodata it says so, and the rest works.
   spawnSync(process.execPath, [fileURLToPath(new URL('loadPlaces.ts', import.meta.url))], { stdio: 'inherit' });
-  const run = spawn(`wrangler d1 migrations apply f-light --local && wrangler dev --port ${port} --var DEV_WRITES:1`, { shell: true, stdio: 'inherit' });
+  const token = newDevToken();
+  const run = spawn(`wrangler d1 migrations apply f-light --local && wrangler dev --port ${port} --var DEV_WRITES:1 --var ADMIN_TOKEN:${token}`, { shell: true, stdio: 'inherit' });
   run.on('exit', (code) => process.exit(code ?? 1));
 }
