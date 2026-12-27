@@ -153,14 +153,15 @@ Begun 2026-12-26 (Frank's report 1226-VCYSM), not published: `pnpm build-place n
 `place-settings/national-mall.json`; pictures and speed by `pnpm shot` and `pnpm bench` with `--map national-mall`.
 
 - **Ground:** the city's photo of 2025 along the Mall at 0.5 m a pixel, packaged; wider round it, streamed. The terrain is as fine as an
-  airport's under packaged photos of zoom 17 and more, its shape kept (`closeGround` in `plan.ts`: any place without an airport).
+  airport's under packaged photos of zoom 17 and more, its shape kept (`closeGround` in `plan.ts`: any place without an airport), in circles along each such area:
+  one round the whole Mall was mostly ground beside it, and 66,000 of 246,000 triangles.
 - **Buildings:** the city's model of 2013, as at Washington National (AIRPORTS.md). A landmark that it has as a box is made by hand
   in its stead: `lincolnMemorial.ts`, out of rings (`rings.ts`), measured from the laser scan of 2014. Such a part may name its own
   shape for far away (`far`), show whole on every graphics level (`whole`), and clear the open map's buildings beside it (`clears`).
 - **Starts:** no runway, so full-size airplanes start flying over the Potomac; the Tourer on floats on the river; the others on lawns
   and at the foot of the Lincoln Memorial (core `starts.ts`).
-- **Cost** (Medium, PC slowed 4 times, one run): 12 to 15 ms of work a frame against 24 to 27 in downtown Boston, but 200,000 to 324,000 triangles
-  and 75 to 130 draws against 205,000 and 53: its trees. The Lincoln Memorial is 3,000 of them. Not measured on phones. 11.7 MB packaged.
+- **Cost** (Medium): 166,000 to 285,000 triangles in 70 to 116 draws, against 202,000 in 42 downtown in Boston. At the Monument, the most: trees 135,000 in 55 draws,
+  ground 62,000 in 4, world photos' ground 39,000 in 12, buildings 36,000. The Lincoln Memorial is 3,000. Not measured on phones. 10.5 MB packaged.
 - **Open:** the WWII Memorial, the pools' edges; the Washington Monument's stone and ring of flags; Jefferson, the Capitol and the White
   House as they look from near. The photo shows the works at the Lincoln Memorial of 2025.
 

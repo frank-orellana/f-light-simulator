@@ -44,17 +44,41 @@ export function flattenFor(name: string, axes: readonly RunwayAxes[]): PlacePoi[
 
 /** Photos from this zoom on are for looking at from close by. */
 const CLOSE_ZOOM = 17;
-/** Where a place without an airport has its finest ground, its shape kept: round its packaged areas seen from close by. */
+/**
+ * Where a place without an airport has its finest ground, its shape kept: its packaged areas seen from close by.
+ * Each in as many circles along its longer side as it is times as long as wide: one round all of a
+ * strip is mostly ground beside it, of which every triangle is drawn for nothing.
+ */
 export function closeGround(name: string, areas: readonly SharpArea[]): PlacePoi[] {
-  const points = areas.filter((a) => a.bundled && a.zoom >= CLOSE_ZOOM).flatMap(({ shape, points: p }): [number, number][] => {
-    if (shape !== 'circle') return p;
-    const [[x, z], [rx, rz]] = p, r = Math.hypot(rx - x, rz - z);
-    return [[x - r, z], [x + r, z], [x, z - r], [x, z + r]];
+  return areas.filter((a) => a.bundled && a.zoom >= CLOSE_ZOOM).flatMap(({ shape, points }): PlacePoi[] => {
+    if (shape === 'circle') {
+      const [[x, z], [rx, rz]] = points;
+      return [{ name, x: mm(x), z: mm(z), radius: mm(Math.hypot(rx - x, rz - z)) }];
+    }
+    const side = (k: 0 | 1) => { const all = points.map((p) => p[k]); return { low: Math.min(...all), size: Math.max(...all) - Math.min(...all) }; };
+    const along = side(0).size >= side(1).size ? 0 : 1, across = along ? 0 : 1, { low, size } = side(along);
+    const count = Math.ceil(size / side(across).size), length = size / count;
+    return Array.from({ length: count }, (_, i) => {
+      const from = low + i * length, to = from + length, seen: number[] = [];
+      // How far across it reaches between those two: the ends of its sides, cut off there.
+      points.forEach((p, k) => {
+        const q = points[(k + 1) % points.length], [first, last] = p[along] <= q[along] ? [p, q] : [q, p], run = last[along] - first[along];
+        if (first[along] > to || last[along] < from) return;
+        for (const at of [Math.max(from, first[along]), Math.min(to, last[along])]) seen.push(run ? first[across] + (last[across] - first[across]) * (at - first[along]) / run : first[across]);
+        if (!run) seen.push(last[across]);
+      });
+      const least = Math.min(...seen), most = Math.max(...seen), middle = (from + to) / 2, beside = (least + most) / 2;
+      return { name, x: mm(along ? beside : middle), z: mm(along ? middle : beside), radius: mm(Math.hypot(length, most - least) / 2) };
+    });
   });
-  if (!points.length) return [];
-  const xs = points.map((p) => p[0]), zs = points.map((p) => p[1]);
-  const x = (Math.min(...xs) + Math.max(...xs)) / 2, z = (Math.min(...zs) + Math.max(...zs)) / 2;
-  return [{ name, x: mm(x), z: mm(z), radius: mm(Math.max(...points.map((p) => Math.hypot(p[0] - x, p[1] - z)))) }];
+}
+
+/** One circle round all of them; undefined: there are none. */
+export function roundAll(pois: readonly PlacePoi[]): { x: number; z: number; radius: number } | undefined {
+  if (!pois.length) return undefined;
+  const middle = (k: 'x' | 'z') => mm((Math.min(...pois.map((p) => p[k] - p.radius)) + Math.max(...pois.map((p) => p[k] + p.radius))) / 2);
+  const x = middle('x'), z = middle('z');
+  return { x, z, radius: mm(Math.max(...pois.map((p) => Math.hypot(p.x - x, p.z - z) + p.radius))) };
 }
 
 export const longestOf = (axes: readonly RunwayAxes[]): RunwayAxes | undefined =>

@@ -34,7 +34,7 @@ import {
 import {
   defaultDetailZone, imageryForSource, regionalDefaultsFor, resolveImageryRings, type RingOverrides,
 } from './place/recipes.ts';
-import { checkFlyingArea, closeGround, flattenFor, longestOf, resolveSpots, runwayAxes } from './place/plan.ts';
+import { checkFlyingArea, closeGround, flattenFor, longestOf, resolveSpots, roundAll, runwayAxes } from './place/plan.ts';
 import {
   DEFAULT_WORLD_KM, findSettings, saveSettings, settingsFromManifest, slugFor, type AreaBox, type PlaceSettings,
 } from './place/settings.ts';
@@ -252,7 +252,7 @@ const axes = runwayAxes(origin, runways);
 
 const flatten = airport ? flattenFor(airport.icao ?? airport.id, axes) : closeGround(place.name, place.sharpAreas ?? []);
 
-const airportRadiusM = flatten[0]?.radius ?? 700;
+const main = roundAll(flatten), airportRadiusM = main?.radius ?? 700;
 const longestRunway = longestOf(axes);
 const regional = regionalDefaultsFor(region.state, region.country);
 
@@ -323,8 +323,8 @@ const flyingArea = (() => {
 
 const highResImagery = (imageryPlan?.maxZoom ?? 14) >= 16;
 const defaultZones: PlaceDetailZone[] | undefined = (() => {
-  const cx = flatten[0]?.x ?? 0;
-  const cz = flatten[0]?.z ?? 0;
+  const cx = main?.x ?? 0;
+  const cz = main?.z ?? 0;
   const radius = detailRadiusFlag ?? place.detailZone?.radius_m;
   const zoom = detailZoomFlag ?? place.detailZone?.maxZoom;
   if (radius === 0 || (zoom !== undefined && zoom <= 13)) return undefined;
