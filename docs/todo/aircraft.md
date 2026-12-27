@@ -3,6 +3,7 @@
 Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Decisions to keep to: [DECISIONS.md](../DECISIONS.md), sections Flight, and Maps and content. Finished items go to [DONE.md](../others/DONE.md).
 
 - [ ] More airplanes, including aerobatic ones.
+- [ ] One full-size seaplane: takes off from water, lands on it, floats and taxis (2026-12-26, Frank; the WT copy is on it).
 - [P] Full cockpits for the full-size aircraft: in their model files (seats, doors, radios,
       headliner); untried by Frank.
 - [ ] Tourer follow-ups:
