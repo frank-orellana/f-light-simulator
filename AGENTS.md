@@ -12,7 +12,7 @@ pnpm workspace: `apps/web` (the game), `apps/server` (API), `packages/core` (sha
 - docs/DECISIONS.md: decisions to keep to; read your area's section before building nearby code.
 - Working in `apps/server`, `packages/core` or `apps/tools/geodata`: read its own AGENTS.md.
 - Long design docs (TRAINING, CONTROLLERS, CONTROLLER_DB, CONTROLLER_LAYOUTS, RACING, MODELS, TREES,
-  PERFORMANCE, FLIGHT_MODEL, ACCOUNTS, PLATFORMS) open with a "For agents" block: read it, then only
+  PERFORMANCE, FLIGHT_MODEL, ACCOUNTS, PLATFORMS, VOICE_COMMANDS) open with a "For agents" block: read it, then only
   the section named. Editing, releasing and packaging content: docs/CONTENT_RELEASES.md. The
   ground's shape: docs/TERRAIN.md.
 - docs/ARCHITECTURE.md: layout and seams, when a change crosses packages.

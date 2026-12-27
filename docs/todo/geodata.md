@@ -38,7 +38,9 @@ is not built yet is greyed out with "Later" in the UI:
 - [P] Airport imagery fetcher: fit additional aerial imagery around airports into the ground
       pipeline (`pnpm build-place`, cached in `data/cache/build`):
       - [P] Fit the extra imagery into the ground pipeline.
-      - [ ] Verify each source's licence and attribution.
+      - [ ] Two sources' licences, to confirm with their publishers before shipping (checked 2026-12-27, the rest are
+            confirmed): England's Environment Agency vertical photos (`gb-ea-vertical-aerial`: the official page gives the
+            attribution, no licence) and Austria's BEV orthophoto (`at-bev-dop`: its record names no licence).
       - [ ] Use it for Plymouth and Boston (Maps).
 - [ ] **POI detail tiers (Hero / High / Medium / Low) & streaming caps:** classify POIs by target
       fidelity so build time, bundle size, and runtime CDN streaming stay predictable:
