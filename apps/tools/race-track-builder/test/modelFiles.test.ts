@@ -5,7 +5,10 @@ import { join } from 'node:path';
 import { after, test } from 'node:test';
 import { addMaterial, newModel } from '@f-light/core/model/edits';
 import { MODEL_ID, modelToJson } from '@f-light/core/model/modelJson';
-import { ModelError } from '@f-light/core/model/model';
+// ModelError by the same path as modelFiles.ts takes it: by the package's name it may load as a second
+// copy of the module (through node_modules' link, if pnpm relinks it mid-run), and assert.throws's
+// instanceof then fails (the audit of 2026-12-22).
+import { ModelError } from '../../../../packages/core/src/model/model.ts';
 import { MODELS } from '../../../../packages/core/src/model/models.ts';
 import { findProp } from '../../../../packages/core/src/props.ts';
 import { modelGlb } from '../../asset-pipeline/models/glb.ts';
