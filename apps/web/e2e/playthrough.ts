@@ -141,8 +141,15 @@ async function limited(run: Run) {
 async function play(run: Run) {
   const page = await browser.newPage({ viewport: { width: 900, height: 560 }, locale: 'en-US', ...(process.env.CI && { userAgent: WINDOWS }) });
   page.setDefaultTimeout(process.env.CI ? 60_000 : 25_000);
-  page.on('pageerror', (err) => note(run, `page error: ${(err.stack ?? err.message).split('\n').slice(0, 3).join(' | ')}`));
+  // From the moment the page goes to another address (a reload too) until the new one is in, all it says is the old
+  // page's: Firefox reports each file the move stops as failed to load, and the game, still running, a shader that
+  // could not be built. Not the game's: a player who reloads sees none of it.
+  let leaving = false;
+  page.on('request', (r) => { if (r.isNavigationRequest() && r.frame() === page.mainFrame()) leaving = true; });
+  page.on('framenavigated', (frame) => { if (frame === page.mainFrame()) leaving = false; });
+  page.on('pageerror', (err) => { if (!leaving) note(run, `page error: ${(err.stack ?? err.message).split('\n').slice(0, 3).join(' | ')}`); });
   page.on('console', (m) => {
+    if (leaving) return;
     if (run.name === 'screen failed flight' && m.text().includes(FAILS_AS)) return;
     // The world's tiles are left out (withoutWorld), the graphics driver has its own remarks, and only one page at a time may fill the screen.
     if (['error', 'warning'].includes(m.type()) && !/404|Failed to load resource|GPU stall|GL Driver|JavaScript Warning: "(WebGL|WEBGL|Request for fullscreen was denied|.*bounce tracker)/.test(m.text())) note(run, `${m.type()}: ${m.text().slice(0, 260)}`);
