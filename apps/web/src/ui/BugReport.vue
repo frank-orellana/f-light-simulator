@@ -2,7 +2,7 @@
 // "Report a bug": a small tab at the screen's left edge (or F9), over everything and in every screen, and its dialog: what
 // happened, a picture of the screen to draw on, send (platform/bugReport.ts). An app of its own (main.ts), so it still
 // works when the game's has failed.
-import { nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue';
 import { bugAlert, bugKeys, bugKind, bugOpen, bugPicture, bugSeen, addable, openBugReport, recordsFlights, sendBugReport, type Added, type Along, type BugResult } from '../platform/bugReport';
 import { BUG_ADDED, BUG_LIMITS } from '@f-light/core/bugReport';
 import { t } from '../i18n';
@@ -79,11 +79,33 @@ function undo() {
   redraw();
 }
 
+// A phone's keyboard may cover the page, not shrink it, and on its side leaves little: the dialog keeps to what is in sight,
+// and while that is low, what is being written has all of it and the rest comes after.
+const LOW = 260; // px
+const seen = ref<{ top: number; height: number }>(), writing = ref(false);
+const low = computed(() => writing.value && (seen.value?.height ?? LOW) < LOW), dialog = useTemplateRef('dialog');
+function look() {
+  const v = window.visualViewport;
+  seen.value = v ? { top: v.offsetTop, height: v.height } : undefined;
+}
+/** As the keyboard comes or goes, the browser scrolls to the words as they lay before: back to the top once it has. */
+function resized() {
+  look();
+  if (writing.value) requestAnimationFrame(() => requestAnimationFrame(() => { for (const it of [dialog.value, dialog.value?.parentElement]) it?.scrollTo(0, 0); }));
+}
+window.visualViewport?.addEventListener('scroll', look);
+window.visualViewport?.addEventListener('resize', resized);
+onBeforeUnmount(() => {
+  window.visualViewport?.removeEventListener('scroll', look);
+  window.visualViewport?.removeEventListener('resize', resized);
+});
+
 /** Which opening of the dialog this is. */
 let opened = 0;
 watch(bugOpen, async (open) => {
   if (!open) return;
   opened++;
+  look();
   result.value = undefined;
   copied.value = false;
   lines.value = [];
@@ -141,8 +163,8 @@ const resultText = { sending: () => t.bug.onItsWay, sent: () => t.bug.sent, kept
       <button class="quiet" :aria-label="t.bug.dismiss" @click="bugAlert = undefined">✕</button>
     </aside>
 
-    <div v-if="bugOpen" class="veil">
-      <form class="dlg" role="dialog" aria-modal="true" aria-labelledby="bug-title" @submit.prevent="submit" @paste="paste">
+    <div v-if="bugOpen" class="veil" :class="{ low }" :style="seen && { top: `${seen.top}px`, height: `${seen.height}px`, '--seen': `${seen.height}px` }">
+      <form ref="dialog" class="dlg" role="dialog" aria-modal="true" aria-labelledby="bug-title" @submit.prevent="submit" @paste="paste">
         <h2 id="bug-title">{{ t.bug.report }}</h2>
         <template v-if="result">
           <p class="result" role="status">{{ resultText[result.how]() }}</p>
@@ -159,7 +181,7 @@ const resultText = { sending: () => t.bug.onItsWay, sent: () => t.bug.sent, kept
           <div class="parts">
             <div class="say">
               <label for="bug-text">{{ t.bug.what[bugKind] }}</label>
-              <textarea id="bug-text" ref="words" v-model="text" :maxlength="BUG_LIMITS.description" :placeholder="t.bug.hint" />
+              <textarea id="bug-text" ref="words" v-model="text" :maxlength="BUG_LIMITS.description" :placeholder="t.bug.hint" @focus="writing = true" @blur="writing = false" />
               <ul v-if="added.length" class="added">
                 <li v-for="(file, i) in added" :key="i"><span>{{ file.name }}</span><button type="button" :aria-label="t.bug.takeOut(file.name)" @click="added.splice(i, 1)">✕</button></li>
               </ul>
@@ -224,7 +246,7 @@ button:focus-visible, textarea:focus-visible { outline: 3px solid #6fd0ff; outli
 .alert span { flex: 1; }
 .alert button { flex: none; }
 .quiet { border-color: transparent; background: none; padding: 0 12px; }
-.veil { position: fixed; inset: 0; z-index: 120; display: grid; place-items: center; padding: 12px; background: #000a; overflow: auto; }
+.veil { position: fixed; inset: 0; box-sizing: border-box; z-index: 120; display: grid; place-items: center; padding: max(12px, env(safe-area-inset-top)) 12px 12px; background: #000a; overflow: auto; }
 .dlg {
   box-sizing: border-box; width: min(760px, 100%); max-height: 100%; overflow: auto; display: flex; flex-direction: column; gap: 12px;
   --pad: 18px; padding: var(--pad); border-radius: 12px; background: #0f1822; border: 1px solid #2c3d4e;
@@ -280,4 +302,11 @@ canvas.out { opacity: 0.2; }
   textarea { min-height: 70px; }
   canvas { max-height: 42vh; }
 }
+/* Written in over a keyboard: the words fill what it leaves. */
+.low { --top: max(4px, env(safe-area-inset-top)); place-items: start center; padding: var(--top) 4px 4px; } /* Android shows its status bar with the keyboard */
+.low .dlg { --pad: 8px; }
+.low h2, .low label[for] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.low .parts { grid-template-columns: 1fr; }
+.low textarea { flex: none; height: calc(var(--seen) - var(--top) - 34px); min-height: 0; resize: none; }
+.low .acts { position: static; }
 </style>
