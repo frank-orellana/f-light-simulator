@@ -39,9 +39,20 @@ import { MAP_ART, SKY } from './mapArt';
 import { choiceName } from './startName';
 import StartPicker from './StartPicker.vue';
 import { ensureFocus, moveFocus } from './controllerFocus';
+import trainingModeArt from '../assets/modes/mode-training.svg';
+import freeflightModeArt from '../assets/modes/mode-freeflight.svg';
+import raceModeArt from '../assets/modes/mode-race.svg';
+import missionModeArt from '../assets/modes/mode-mission.svg';
 import {
   fetchBasicAirport, getBasicAirport, searchWorldAirports, type ResolvedPlaceEntry,
 } from '../platform/places';
+
+const MODE_ART: Record<FlightMode, string> = {
+  training: trainingModeArt,
+  freeflight: freeflightModeArt,
+  race: raceModeArt,
+  mission: missionModeArt,
+};
 
 export interface FlightChoice {
   realistic?: boolean;
@@ -592,13 +603,18 @@ defineExpose({ navigate, confirm, goBack, escape });
 
     <div v-if="screen === 'mode'" class="modes wide" role="group" :aria-label="t.flightMode">
       <button
-        v-for="(m, i) in modes" :key="m" :disabled="!AVAILABLE_MODES.includes(m)"
+        v-for="(m, i) in modes" :key="m" :data-mode="m" :disabled="!AVAILABLE_MODES.includes(m)"
         :aria-pressed="m === mode" @click="pickMode(m)"
       >
-        <span class="number">{{ i + 1 }}</span>
-        <span class="name">{{ t.modes[m].name }}</span>
-        <span class="desc">{{ t.modes[m].description }}</span>
-        <span v-if="!AVAILABLE_MODES.includes(m)" class="soon">{{ t.soon }}</span>
+        <div class="mode-art-wrap" aria-hidden="true">
+          <img class="mode-art" :src="MODE_ART[m]" alt="">
+        </div>
+        <div class="mode-copy">
+          <span class="number">{{ i + 1 }}</span>
+          <span class="name">{{ t.modes[m].name }}</span>
+          <span class="desc">{{ t.modes[m].description }}</span>
+          <span v-if="!AVAILABLE_MODES.includes(m)" class="soon">{{ t.soon }}</span>
+        </div>
       </button>
     </div>
 
@@ -1023,17 +1039,43 @@ h1 { flex: 1; min-width: 0; font-size: 24px; }
 }
 
 .modes {
-  flex: 1; min-height: 0; overflow: auto; padding: 24px;
-  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px;
+  flex: 1; min-height: 0; overflow: auto; padding: 20px;
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 16px;
 }
 .modes button {
-  display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; gap: 6px;
-  padding: 20px; text-align: left;
+  position: relative; overflow: hidden; display: flex; flex-direction: column;
+  justify-content: flex-end; align-items: flex-start; padding: 22px 24px; text-align: left;
+  background: #0d141c; border-radius: 14px;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
 }
-.number { font-size: 56px; color: #ff8a3d; }
-.modes .name { font-size: 30px; }
-.modes .desc { font-size: 15px; }
+.modes button:not(:disabled):hover {
+  border-color: #38bdf8; box-shadow: 0 12px 30px #02081299;
+}
+.modes button:not(:disabled):hover .mode-art { transform: scale(1.04); }
+.modes button[aria-pressed='true'] { border-color: #ff8a3d; border-width: 2px; }
+.mode-art-wrap {
+  position: absolute; inset: 0; pointer-events: none; overflow: hidden;
+}
+.mode-art-wrap::after {
+  content: ''; position: absolute; inset: 0;
+  background: linear-gradient(to top, #090f1df2 0%, #090f1dcc 32%, #090f1d38 64%, #090f1d14 100%);
+}
+.mode-art {
+  width: 100%; height: 100%; object-fit: cover; object-position: 56% 42%; display: block;
+  transition: transform 0.28s ease;
+}
+.mode-copy {
+  position: relative; z-index: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 3px;
+  max-width: 85%;
+}
+.number { font-size: 32px; line-height: 1; color: #ff8a3d; text-shadow: 0 2px 10px #090f1d; }
+.modes .name { font-size: 32px; line-height: 1.05; text-shadow: 0 2px 12px #090f1d; }
+.modes .desc { font-size: 15px; color: #cbd5e1; text-shadow: 0 1px 8px #090f1d; }
 .soon { font-size: 13px; font-weight: 600; }
+@media (prefers-reduced-motion: reduce) {
+  .modes button, .mode-art { transition: none; }
+  .modes button:not(:disabled):hover .mode-art { transform: none; }
+}
 
 .split { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 .pane {
@@ -1177,13 +1219,26 @@ h3.label { font-size: 17px; }
   .thumb { flex: none; height: 180px; }
   .assists { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   /* Rows never shorter than their cards: the page scrolls instead of the cards spilling over. */
-  .modes { grid-template-columns: minmax(0, 1fr); grid-auto-rows: minmax(min-content, 1fr); gap: 12px; padding: 16px; }
+  .modes { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-auto-rows: minmax(min-content, 1fr); gap: 12px; padding: 14px; }
+  .modes button { justify-content: center; padding: 16px 18px; }
+  .mode-art { object-position: 68% 46%; }
+  .mode-art-wrap::after {
+    background: linear-gradient(90deg, #090f1df2 0%, #090f1dd9 40%, #090f1d45 72%, #090f1d14 100%);
+  }
+  .mode-copy { max-width: 62%; }
 }
 @container (orientation: landscape) and (max-height: 500px) {
   .pane { padding: 8px; gap: 6px; }
   .stage { flex: 1 0 110px; }
   .thumb { flex: 1 0 120px; }
   .assists { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .modes { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr); padding: 10px; gap: 10px; }
+  .modes button { padding: 12px; }
+  .mode-art { object-position: 58% 36%; }
+  .mode-copy { max-width: 100%; }
+  .number { font-size: 22px; }
+  .modes .name { font-size: 22px; }
+  .modes .desc { font-size: 12px; }
 }
 /* Narrow phones: the header keeps only its icons. */
 @container (orientation: portrait) and (max-width: 500px) {
@@ -1213,15 +1268,16 @@ h3.label { font-size: 17px; }
   .picker .desc, .assist-text, .stats { font-size: 12px; line-height: 1.3; }
   .note { font-size: 11px; line-height: 1.3; }
   .assists { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
-  .modes { gap: 6px; padding: 8px; }
-  .modes button { padding: 10px; gap: 2px; }
-  .number { font-size: 26px; }
+  .modes { gap: 8px; padding: 8px; }
+  .number { font-size: 20px; }
   .modes .name { font-size: 20px; }
   .modes .desc { font-size: 12px; }
 }
 @container (orientation: portrait) and (max-width: 380px) {
   .stage { flex: none; height: 180px; }
   .thumb { height: 120px; }
+  .modes button { padding: 10px 14px; }
+  .mode-copy { max-width: 66%; }
 }
 @container (orientation: landscape) and (max-height: 340px) {
   .picker .desc, .note, .stage :deep(.drag) { display: none; }
@@ -1230,5 +1286,6 @@ h3.label { font-size: 17px; }
   .pane button { min-height: 28px; }
   .stage .peek { width: 60px; min-height: 48px; }
   .peek img { width: 48px; height: 32px; }
+  .modes button { padding: 8px; }
 }
 </style>

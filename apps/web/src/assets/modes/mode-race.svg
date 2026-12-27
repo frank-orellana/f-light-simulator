@@ -1,0 +1,146 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 270">
+  <defs>
+    <linearGradient id="rc-sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#050b16" />
+      <stop offset="100%" stop-color="#102238" />
+    </linearGradient>
+    <linearGradient id="rc-ground" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#111d2c" />
+      <stop offset="100%" stop-color="#050a12" />
+    </linearGradient>
+    <linearGradient id="rc-gate" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ff6a1a" />
+      <stop offset="100%" stop-color="#facc15" />
+    </linearGradient>
+    <linearGradient id="rc-after" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#38bdf8" />
+      <stop offset="100%" stop-color="#bae6fd" />
+    </linearGradient>
+    <linearGradient id="rc-glass" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#4ade80" stop-opacity="0.16" />
+      <stop offset="50%" stop-color="#4ade80" stop-opacity="0.06" />
+      <stop offset="100%" stop-color="#4ade80" stop-opacity="0.18" />
+    </linearGradient>
+    <linearGradient id="rc-ribbon" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0%" stop-color="#38bdf8" />
+      <stop offset="50%" stop-color="#22d3ee" />
+      <stop offset="100%" stop-color="#4ade80" />
+    </linearGradient>
+    <radialGradient id="rc-warp" cx="56%" cy="46%" r="55%">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.22" />
+      <stop offset="45%" stop-color="#fb923c" stop-opacity="0.14" />
+      <stop offset="100%" stop-color="#050a12" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+
+  <g id="rc-tilted" transform="rotate(-11 240 135)">
+    <g id="rc-world">
+      <rect x="-80" y="-80" width="640" height="206" fill="url(#rc-sky)" />
+      <rect x="-80" y="126" width="640" height="224" fill="url(#rc-ground)" />
+      <rect x="-80" y="-80" width="640" height="430" fill="url(#rc-warp)" />
+      <line x1="-80" y1="126" x2="560" y2="126" stroke="#38bdf8" stroke-width="1.2" opacity="0.52" />
+      <g stroke="#38bdf8" stroke-opacity="0.14" stroke-width="1">
+        <line x1="274" y1="126" x2="-60" y2="330" />
+        <line x1="274" y1="126" x2="70" y2="330" />
+        <line x1="274" y1="126" x2="210" y2="330" />
+        <line x1="274" y1="126" x2="350" y2="330" />
+        <line x1="274" y1="126" x2="520" y2="330" />
+        <line x1="-80" y1="150" x2="560" y2="150" />
+        <line x1="-80" y1="184" x2="560" y2="184" />
+        <line x1="-80" y1="230" x2="560" y2="230" />
+      </g>
+      <path d="M 218 310 C 224 252, 236 212, 260 176 C 282 146, 308 134, 344 128" fill="none" stroke="#1e293b" stroke-width="58" stroke-linecap="round" />
+      <path d="M 218 310 C 224 252, 236 212, 260 176 C 282 146, 308 134, 344 128" fill="none" stroke="#475569" stroke-width="2" stroke-dasharray="14 10" stroke-linecap="round" />
+    </g>
+
+    <g id="rc-guide-ribbon" fill="none" stroke-linecap="round">
+      <path d="M 218 308 C 224 252, 236 212, 260 176 C 282 146, 308 134, 344 128" stroke="url(#rc-ribbon)" stroke-width="14" opacity="0.24" />
+      <path d="M 218 308 C 224 252, 236 212, 260 176 C 282 146, 308 134, 344 128" stroke="url(#rc-ribbon)" stroke-width="4" />
+    </g>
+
+    <g id="rc-gates" fill="none" stroke-linejoin="round">
+      <!-- Far idle gate: dark body, slate-blue neon border -->
+      <path d="M 326 146 V 110 H 362 V 146" stroke="#1e293b" stroke-width="8" />
+      <path d="M 326 146 V 110 H 362 V 146" stroke="#94a3b8" stroke-width="2" opacity="0.78" />
+      <path d="M 330 146 V 114 H 358 V 146" stroke="#64748b" stroke-width="0.9" opacity="0.55" />
+
+      <!-- Mid after gate: dark body, electric cyan neon borders -->
+      <path d="M 244 184 V 108 H 318 V 184" stroke="#0f172a" stroke-width="14" />
+      <path d="M 244 184 V 108 H 318 V 184" stroke="#1e293b" stroke-width="10" />
+      <path d="M 239 184 V 103 H 323 V 184" stroke="url(#rc-after)" stroke-width="2.4" opacity="0.94" />
+      <path d="M 249 184 V 113 H 313 V 184" stroke="#38bdf8" stroke-width="1.6" opacity="0.88" />
+      <path d="M 239 116 V 103 H 252 M 310 103 H 323 V 116" stroke="#e0f2fe" stroke-width="2" />
+
+      <!-- Foreground next gate: chamfered dark padded square frame, orange-gold neon borders, translucent green glass -->
+      <rect x="115" y="61" width="238" height="207" fill="url(#rc-glass)" />
+      <g stroke="#4ade80" stroke-opacity="0.14" stroke-width="0.9">
+        <line x1="115" y1="95" x2="353" y2="95" />
+        <line x1="115" y1="130" x2="353" y2="130" />
+        <line x1="115" y1="165" x2="353" y2="165" />
+        <line x1="115" y1="200" x2="353" y2="200" />
+        <line x1="155" y1="61" x2="155" y2="268" />
+        <line x1="195" y1="61" x2="195" y2="268" />
+        <line x1="234" y1="61" x2="234" y2="268" />
+        <line x1="274" y1="61" x2="274" y2="268" />
+        <line x1="314" y1="61" x2="314" y2="268" />
+      </g>
+      <path d="M 106 286 V 76 L 128 54 H 340 L 362 76 V 286" stroke="#0b1120" stroke-width="26" />
+      <path d="M 106 286 V 76 L 128 54 H 340 L 362 76 V 286" stroke="#1e293b" stroke-width="18" />
+      <path d="M 96 286 V 72 L 124 44 H 344 L 372 72 V 286" stroke="url(#rc-gate)" stroke-width="3.6" opacity="0.96" />
+      <path d="M 116 286 V 80 L 132 64 H 336 L 352 80 V 286" stroke="#fef08a" stroke-width="2.4" opacity="0.95" />
+      <path d="M 96 96 V 72 L 124 44 H 148 M 320 44 H 344 L 372 72 V 96" stroke="#fef08a" stroke-width="2.2" opacity="0.9" />
+      <line x1="138" y1="54" x2="162" y2="54" stroke="#ff6a1a" stroke-width="2.4" stroke-linecap="round" />
+      <line x1="306" y1="54" x2="330" y2="54" stroke="#ff6a1a" stroke-width="2.4" stroke-linecap="round" />
+    </g>
+  </g>
+
+  <g id="rc-speed-streaks" stroke-linecap="round">
+    <line x1="0" y1="30" x2="178" y2="96" stroke="#6fd0ff" stroke-width="1.8" opacity="0.52" />
+    <line x1="0" y1="88" x2="146" y2="118" stroke="#bae6fd" stroke-width="1.4" opacity="0.45" />
+    <line x1="0" y1="168" x2="142" y2="148" stroke="#38bdf8" stroke-width="2.2" opacity="0.56" />
+    <line x1="16" y1="246" x2="174" y2="176" stroke="#4ade80" stroke-width="2" opacity="0.5" />
+    <line x1="88" y1="0" x2="212" y2="78" stroke="#fb923c" stroke-width="1.6" opacity="0.46" />
+    <line x1="480" y1="18" x2="342" y2="88" stroke="#6fd0ff" stroke-width="1.8" opacity="0.52" />
+    <line x1="480" y1="96" x2="356" y2="118" stroke="#facc15" stroke-width="1.5" opacity="0.48" />
+    <line x1="480" y1="184" x2="348" y2="152" stroke="#38bdf8" stroke-width="2.2" opacity="0.54" />
+    <line x1="452" y1="262" x2="328" y2="178" stroke="#4ade80" stroke-width="1.9" opacity="0.48" />
+    <line x1="398" y1="0" x2="310" y2="76" stroke="#fb923c" stroke-width="1.6" opacity="0.46" />
+  </g>
+
+  <g id="rc-fpv-crosshair" fill="none" stroke-linecap="round">
+    <g transform="translate(268 128)">
+      <path d="M -28 -10 V -22 H -16 M 16 -22 H 28 V -10 M -28 10 V 22 H -16 M 16 22 H 28 V 10" stroke="#4ade80" stroke-width="1.8" />
+      <line x1="-14" y1="0" x2="-5" y2="0" stroke="#bae6fd" stroke-width="1.5" />
+      <line x1="5" y1="0" x2="14" y2="0" stroke="#bae6fd" stroke-width="1.5" />
+      <line x1="0" y1="-12" x2="0" y2="-5" stroke="#bae6fd" stroke-width="1.5" />
+      <line x1="0" y1="5" x2="0" y2="12" stroke="#bae6fd" stroke-width="1.5" />
+      <circle r="2.2" fill="#4ade80" stroke="none" />
+      <circle r="18" stroke="#38bdf8" stroke-opacity="0.34" stroke-width="1" stroke-dasharray="4 6" />
+    </g>
+    <g stroke="#6fd0ff" stroke-opacity="0.42" stroke-width="1.1">
+      <line x1="176" y1="88" x2="176" y2="168" />
+      <line x1="170" y1="104" x2="176" y2="104" />
+      <line x1="168" y1="128" x2="176" y2="128" />
+      <line x1="170" y1="152" x2="176" y2="152" />
+      <line x1="360" y1="88" x2="360" y2="168" />
+      <line x1="360" y1="104" x2="366" y2="104" />
+      <line x1="360" y1="128" x2="368" y2="128" />
+      <line x1="360" y1="152" x2="366" y2="152" />
+    </g>
+  </g>
+
+  <g id="rc-stopwatch" transform="translate(424 46)">
+    <circle r="20" fill="#090f1d" fill-opacity="0.72" stroke="#334155" stroke-width="2.2" />
+    <path d="M 0 -20 A 20 20 0 1 1 -15.5 12.6" fill="none" stroke="#facc15" stroke-width="2.6" stroke-linecap="round" />
+    <rect x="-4.5" y="-25" width="9" height="3.5" rx="1.2" fill="#94a3b8" />
+    <line x1="0" y1="0" x2="8" y2="-10" stroke="#ff8a3d" stroke-width="2" stroke-linecap="round" />
+    <circle r="2.2" fill="#e2e8f0" />
+  </g>
+
+  <g id="rc-corners" stroke="#6fd0ff" stroke-opacity="0.34" stroke-width="1.2" fill="none" stroke-linecap="round">
+    <path d="M 20 34 V 20 H 34" />
+    <path d="M 460 34 V 20 H 446" />
+    <path d="M 20 236 V 250 H 34" />
+    <path d="M 460 236 V 250 H 446" />
+  </g>
+</svg>
