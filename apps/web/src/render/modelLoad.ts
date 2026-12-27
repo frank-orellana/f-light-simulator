@@ -19,14 +19,15 @@ export interface LoadedModel {
 const loaded = new Set<string>(); // where:name, loaded before on this page
 const reported = new Set<string>();
 
-/** Loads an aircraft model (public/models), timing the download, parse and shader compile. */
-export async function loadModel(scene: Scene, name: string, where: ModelPlace): Promise<LoadedModel> {
+/** Loads an aircraft model (public/models), timing the download, parse and shader compile. prepare: changes to it before its shaders are made. */
+export async function loadModel(scene: Scene, name: string, where: ModelPlace, prepare?: (container: AssetContainer) => void): Promise<LoadedModel> {
   const start = performance.now();
   const response = await fetch(`models/${name}.glb` /* public/, next to index.html */);
   if (!response.ok) throw new Error(`models/${name}.glb: ${response.status}`);
   const bytes = new Uint8Array(await response.arrayBuffer());
   const fetched = performance.now();
   const container = await LoadAssetContainerAsync(bytes, scene, { pluginExtension: '.glb', name });
+  prepare?.(container);
   const parsed = performance.now();
   const key = `${where}:${name}`;
   const first = !loaded.has(key);

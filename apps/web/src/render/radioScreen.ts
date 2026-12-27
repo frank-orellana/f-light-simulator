@@ -55,9 +55,9 @@ export interface RadioScreen {
  */
 export function createRadioScreen(
   scene: Scene, plane: TransformNode, look: () => AirplaneLook | undefined, main: CameraRig,
-  skip: (mesh: AbstractMesh, eye: Vector3) => boolean,
+  skip: (mesh: AbstractMesh, eye: Vector3) => boolean, groundAt: (x: number, z: number) => number,
 ): RadioScreen {
-  const rig = createCameraRig(scene, plane, look, 'radio');
+  const rig = createCameraRig(scene, plane, look, 'radio', groundAt);
 
   // The onboard view, drawn into a texture.
   const video = new RenderTargetTexture('radioVideo', videoSize(0, 'low'), scene);

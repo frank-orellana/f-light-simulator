@@ -20,7 +20,7 @@ import type { WebXRSessionManager } from '@babylonjs/core/XR/webXRSessionManager
 import type { WebXRInput } from '@babylonjs/core/XR/webXRInput';
 import { Ray } from '@babylonjs/core/Culling/ray';
 import { registerBuiltInLoaders } from '@babylonjs/loaders/dynamic';
-import type { AirplaneLook } from '@f-light/core/aircraft';
+import { AIRCRAFT, type AirplaneLook } from '@f-light/core/aircraft';
 import type { Quat, Vec3 } from '@f-light/core/math';
 import type { SessionStatus } from '@f-light/core/session';
 import { heightAt, type FieldMap } from '@f-light/core/map';
@@ -48,6 +48,7 @@ import { createRadioScreen } from './radioScreen';
 import { VR_FOVEATION } from './xr';
 import { createXrPanels, type VrPanelsFrame, type XrPanels } from './xrPanels';
 import { buildCabin, type Cabin } from './cabin';
+import { drawInOwnDepth } from './ownDepth';
 import { isMovingPart, moveParts, PROP_DISC, type MovingModel } from './movingParts';
 import { mergeStillParts } from './stillParts';
 import { createGhost } from './ghost';
@@ -402,6 +403,7 @@ export function startRenderer(
     const file = flyableModel(look.model);
     if (file) low = buildLowModel(scene, plane, file, !heli);
     if (heli && low) heli.wear(low.rotors);
+    if (look.cockpit.fpv) drawInOwnDepth(plane.getChildMeshes().map((m) => m.material));
     if (look.cockpit.cabin) {
       cabin = buildCabin(scene, plane, look.cockpit.width, COCKPIT_LAYER, !!heli, look.cockpit.panelX);
       cabin.node.position.set(...look.cockpit.eye);
@@ -420,17 +422,20 @@ export function startRenderer(
   const castsShadow = (mesh: AbstractMesh) =>
     mesh.layerMask !== COCKPIT_LAYER && mesh.name !== PROP_DISC;
 
+  const FPV_MODELS = new Set(AIRCRAFT.flatMap(({ flight }) => (flight?.look.cockpit.fpv ? [flight.look.model] : [])));
+  /** A drone's parts are drawn in a depth range of their own, decided before its shaders are made. */
+  const loadForFlight = (name: string) => loadAircraftModel(scene, name, 'flight', ({ materials }) => { if (FPV_MODELS.has(name)) drawInOwnDepth(materials); });
   /** A model loaded before its aircraft is flown, not in the scene yet: the one shown in the start menu. */
   let ahead: { name: string; model: Promise<LoadedModel> } | undefined;
   function prepareModel(name: string) {
     if (name === current?.model || name === ahead?.name) return;
     ahead?.model.then((m) => m.container.dispose(), () => {});
-    const next = ahead = { name, model: loadAircraftModel(scene, name, 'flight') };
+    const next = ahead = { name, model: loadForFlight(name) };
     // Its shaders too. Failed: loaded again when flown, which reports it.
     next.model.then((m) => m.ready(), () => { if (ahead === next) ahead = undefined; });
   }
   function takeModel(name: string) {
-    if (ahead?.name !== name) return loadAircraftModel(scene, name, 'flight');
+    if (ahead?.name !== name) return loadForFlight(name);
     const { model } = ahead;
     ahead = undefined;
     return model;
@@ -458,6 +463,7 @@ export function startRenderer(
     const nodes = [...model.transformNodes, ...model.meshes];
     if (heli) heli.wear(nodes);
     else moving = moveParts(scene, plane, nodes);
+    if (current?.cockpit.fpv) drawInOwnDepth(plane.getChildMeshes().map((m) => m.material)); // the propellers' discs
     ghost.invalidate();
     for (const material of model.materials) {
       // The windows lie a hair off the fuselage: drawn in front of it however far away.
@@ -648,6 +654,7 @@ export function startRenderer(
   // The radio's small video shows near trees and houses only.
   const radio = createRadioScreen(
     scene, plane, () => current, main, (mesh, eye) => !!field?.tileBeyond(mesh, eye.x, eye.z, RADIO_TILES),
+    (x, z) => raceGround(x, z),
   );
   let trainingQuality: SceneryDetail = getGraphics().scenery;
   let training: ReturnType<typeof createTrainingVisuals> | undefined;
@@ -768,7 +775,7 @@ export function startRenderer(
       const shown = getView();
       // In VR the App lets the chase through only for a lesson that holds it (the comfort chase).
       const view = shown;
-      main.update(view, dt, graphics.fov, state.crashed, look, buffetOf(state));
+      main.update(view, dt, graphics.fov, state.crashed, look, buffetOf(state), state.onGround);
       if (vr) {
         // The player's size there: the eyes and head movement scale with it.
         const scale = main.seat(vrSeat, view, vrRecentre, dt);

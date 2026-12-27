@@ -18,10 +18,6 @@ Known issues, to deal with later:
       claimed id someone else's. The choices: (1) read only what was sent while that account was signed in, by
       keeping the account with the report or event, not the install; (2) a secret per install, sent with telemetry and
       with the link, as proof; (3) keep links as they are and never read through them.
-- [ ] Through a drone's FPV camera the ground beyond about 4 km has no depth left (near plane 1 cm, `cameras.ts`,
-      and the ground's depth offset): a far hill may show through a nearer one. The propellers pass 1 cm from the
-      lens, so the near plane cannot just go out: draw the drone's own parts in a depth range of their own
-      (found with 1226-J76HH, 2026-12-26; with the near plane at 30 cm it is right).
 - [ ] Dev server, dev only:
       - [ ] Right after Vite re-optimises the Babylon dependencies, the first load can fail a
         shader (served HTML). A reload fixes it. Restart `pnpm dev` after a new Babylon import.
