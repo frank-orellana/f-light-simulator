@@ -7,6 +7,7 @@ import { usesStickMode, withDeadZones, type ControllerProfile } from '../profile
 import { ACTION_MODE, type ControllerDb, type KnownIssue } from './db.ts';
 import { gamepadParts, isXboxStyle, type GamepadPart } from './gamepadParts.ts';
 import { joyconKindFromText, joyconPartLabel, joyconPartsByChannel } from './joyconParts.ts';
+import { isSwitchProText, switchProPartLabel, switchProPartsByChannel } from './switchProParts.ts';
 import { modelOfMapping, resolvedChannels } from './layouts.ts';
 import { bestLayout, channelNames, controlsFromMapping, issuesFor, type LayoutMatchResult, type PadSeen } from './match.ts';
 import type { SystemInfo } from './system.ts';
@@ -60,6 +61,11 @@ export function knownSetup(db: ControllerDb, pad: PadSeen, sys: SystemInfo, mode
       names.clear();
       for (const [ch, part] of joyconPartsByChannel({ standard: true, axes: pad.axes, kind: 'pair' })) {
         names.set(ch, joyconPartLabel(part));
+      }
+    } else if (isSwitchProText(`${pad.key} ${pad.id}`)) {
+      names.clear();
+      for (const [ch, part] of switchProPartsByChannel({ standard: true, axes: pad.axes })) {
+        names.set(ch, switchProPartLabel(part));
       }
     } else {
       const parts = gamepadParts(db, template.layout.modelId);
