@@ -29,7 +29,7 @@ import type { AircraftState } from '@f-light/core/flightModel';
 import { buffetOf } from '@f-light/core/sound';
 import type { PartCallout, TrainingMarker } from '@f-light/core/training';
 import type { FovView, GraphicsSettings, RenderScale, SceneryDetail, Season } from '@f-light/core/settings';
-import { COCKPIT_LAYER, EXTERIOR_LAYER, PILOT, createCameraRig, fieldOfView } from './cameras';
+import { COCKPIT_LAYER, EXTERIOR_LAYER, PILOT, createCameraRig, fieldOfView, type SolidAt } from './cameras';
 import type { View } from './views';
 import { createBoundary } from './boundary';
 import { buildField, inFront, type Field } from './field';
@@ -48,7 +48,7 @@ import { createRadioScreen } from './radioScreen';
 import { VR_FOVEATION } from './xr';
 import { createXrPanels, type VrPanelsFrame, type XrPanels } from './xrPanels';
 import { buildCabin, type Cabin } from './cabin';
-import { drawInOwnDepth } from './ownDepth';
+import { drawInOwnDepth, drawOwnParts } from './ownDepth';
 import { isMovingPart, moveParts, PROP_DISC, type MovingModel } from './movingParts';
 import { mergeStillParts } from './stillParts';
 import { createGhost } from './ghost';
@@ -142,6 +142,8 @@ export interface Renderer {
   setGhost(pose: { position: Vec3; orientation: Quat } | null): void;
   /** Moves the RC pilot's eyes in Ground view (e.g. for a lesson anchor). */
   setPilot(at: Vec3): void;
+  /** What is solid in the world flown in, for how near a drone's FPV camera draws (cameras.ts); nothing without it. */
+  setSolid(at: SolidAt): void;
   /** Dev preview: enables free orbit/pan/zoom ArcRotateCamera over the map. */
   setFreeCamera(on: boolean, resetTarget?: Vec3): void;
   /** Dev preview: resets the free camera back over the airport (or a target, from radius m away). */
@@ -403,7 +405,7 @@ export function startRenderer(
     const file = flyableModel(look.model);
     if (file) low = buildLowModel(scene, plane, file, !heli);
     if (heli && low) heli.wear(low.rotors);
-    if (look.cockpit.fpv) drawInOwnDepth(plane.getChildMeshes().map((m) => m.material));
+    if (look.cockpit.fpv) drawOwnParts(plane.getChildMeshes());
     if (look.cockpit.cabin) {
       cabin = buildCabin(scene, plane, look.cockpit.width, COCKPIT_LAYER, !!heli, look.cockpit.panelX);
       cabin.node.position.set(...look.cockpit.eye);
@@ -463,7 +465,7 @@ export function startRenderer(
     const nodes = [...model.transformNodes, ...model.meshes];
     if (heli) heli.wear(nodes);
     else moving = moveParts(scene, plane, nodes);
-    if (current?.cockpit.fpv) drawInOwnDepth(plane.getChildMeshes().map((m) => m.material)); // the propellers' discs
+    if (current?.cockpit.fpv) drawOwnParts(plane.getChildMeshes()); // the propellers' discs
     ghost.invalidate();
     for (const material of model.materials) {
       // The windows lie a hair off the fuselage: drawn in front of it however far away.
@@ -527,7 +529,8 @@ export function startRenderer(
     return node;
   }
 
-  const main = createCameraRig(scene, plane, () => current, 'camera', (x, z) => raceGround(x, z));
+  let solidAt: SolidAt = () => false;
+  const main = createCameraRig(scene, plane, () => current, 'camera', (x, z) => raceGround(x, z), (x, y, z) => solidAt(x, y, z));
   const goggles = createGoggles(scene, main.camera);
   const occlusion = createAmbientOcclusion(scene);
   // Immersive VR: the headset's camera rides on a seat placed for the view (cameras.ts).
@@ -654,7 +657,7 @@ export function startRenderer(
   // The radio's small video shows near trees and houses only.
   const radio = createRadioScreen(
     scene, plane, () => current, main, (mesh, eye) => !!field?.tileBeyond(mesh, eye.x, eye.z, RADIO_TILES),
-    (x, z) => raceGround(x, z),
+    (x, z) => raceGround(x, z), (x, y, z) => solidAt(x, y, z),
   );
   let trainingQuality: SceneryDetail = getGraphics().scenery;
   let training: ReturnType<typeof createTrainingVisuals> | undefined;
@@ -962,6 +965,7 @@ export function startRenderer(
     vrBoardsMoved: () => vrPanels?.moved() ?? false,
     putVrBoardsBack: () => vrPanels?.putBack(),
     vrPointed: () => vrPointed,
+    setSolid(at) { solidAt = at; },
     setPilot(at) {
       if (debugPilot) return; // a test spot stays put
       if (PILOT.x === at[0] && PILOT.y === at[1] && PILOT.z === at[2]) return;

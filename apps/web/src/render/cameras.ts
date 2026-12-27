@@ -109,13 +109,15 @@ export const OWN_NEAR = 0.01;
  * ground is nearer than, however the drone is turned (the picture's corners look 66 degrees aside).
  */
 const FPV_NEAR = 0.05, FPV_NEAR_SHARE = 0.4;
+/** Whether a place, world axes, is inside something solid: a wall, a gate, a tree. */
+export type SolidAt = (x: number, y: number, z: number) => boolean;
 /** The most a buffet turns the view on board, rad (about 0.6°). */
 const SHAKE = 0.01;
 
-/** A camera following plane; look() is the aircraft shown, if any; groundAt: the ground's height, or the water's, which the chase stays above. */
+/** A camera following plane; look() is the aircraft shown, if any; groundAt: the ground's height, or the water's, which the chase stays above; solidAt: for a drone's FPV camera. */
 export function createCameraRig(
   scene: Scene, plane: TransformNode, look: () => AirplaneLook | undefined, name = 'camera',
-  groundAt: (x: number, z: number) => number = () => 0,
+  groundAt: (x: number, z: number) => number = () => 0, solidAt: SolidAt = () => false,
 ): CameraRig {
   const camera = new UniversalCamera(name, PILOT.clone(), scene);
   camera.minZ = 0.05;
@@ -211,6 +213,21 @@ export function createCameraRig(
     lookAt(chaseAt, plane.position.add(side.scale(look.length * scale * up)));
   }
 
+  /** Whether something solid reaches between the lens and a near plane there: a wall the drone leans on would be seen through. */
+  const corner = new Vector3();
+  function touches(near: number) {
+    const up = Math.tan(camera.fov / 2), across = up * camera.getEngine().getAspectRatio(camera), { x, y, z } = camera.position;
+    for (const ahead of [near * 1.2, near * 0.6]) {
+      for (let i = -1; i <= 1; i++) {
+        for (let j = -1; j <= 1; j++) {
+          corner.set(i * across * ahead, j * up * ahead, ahead).applyRotationQuaternionInPlace(camera.rotationQuaternion!);
+          if (solidAt(x + corner.x, y + corner.y, z + corner.z)) return true;
+        }
+      }
+    }
+    return false;
+  }
+
   /**
    * shake: a wing's buffet, 0..1 (core buffetOf): the views on board shake with it, up to
    * SHAKE rad, at a few uneven beats a second so it reads as buffeting, not a wobble.
@@ -236,7 +253,8 @@ export function createCameraRig(
       mounted(new Vector3(...aircraft.cockpit.eye), -(aircraft.cockpit.fpv?.tilt ?? 0), turn);
       if (cockpit?.fpv && !landed && !crashed) { // landed, perhaps on a roof: what it stands on is near
         const { x, y, z } = camera.position;
-        camera.minZ = Math.max(OWN_NEAR, Math.min(FPV_NEAR, FPV_NEAR_SHARE * (y - groundAt(x, z))));
+        const near = Math.min(FPV_NEAR, FPV_NEAR_SHARE * (y - groundAt(x, z)));
+        camera.minZ = near <= OWN_NEAR || touches(near) ? OWN_NEAR : near;
       }
     }
     // Between the wings, as people mount one: shows the nose and both wings, not the tail.

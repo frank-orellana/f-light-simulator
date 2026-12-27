@@ -10,7 +10,12 @@ import type { UniformBuffer } from '@babylonjs/core/Materials/uniformBuffer';
 import type { AbstractEngine } from '@babylonjs/core/Engines/abstractEngine';
 import type { Scene } from '@babylonjs/core/scene';
 import type { SubMesh } from '@babylonjs/core/Meshes/subMesh';
+import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
+import type { Camera } from '@babylonjs/core/Cameras/camera';
 import { COCKPIT_LAYER, OWN_NEAR } from './cameras';
+
+/** A camera in the cockpit view (COCKPIT_LAYER), so also the goggles' and VR's eyes, whose near plane leaves out the drone's own parts. */
+const cutsOwn = (camera: Camera | null) => !!camera && (camera.layerMask & COCKPIT_LAYER) !== 0 && camera.minZ > OWN_NEAR;
 
 class OwnDepth extends MaterialPluginBase {
   constructor(material: Material) {
@@ -21,11 +26,9 @@ class OwnDepth extends MaterialPluginBase {
   override getClassName() { return 'OwnDepth'; }
   override prepareDefines(defines: Record<string, unknown>) { defines.OWN_DEPTH = true; }
   override getUniforms() { return { externalUniforms: ['ownNear'] }; }
-  /** For cameras in the cockpit view (COCKPIT_LAYER), so also the goggles' and VR's eyes. Every draw, as the materials are frozen and another camera (the radio's screen, the chase) may be next. */
+  /** Every draw, as the materials are frozen and another camera (the radio's screen, the chase) may be next. */
   override hardBindForSubMesh(_ubo: UniformBuffer, scene: Scene, _engine: AbstractEngine, subMesh: SubMesh) {
-    const camera = scene.activeCamera;
-    const own = !!camera && (camera.layerMask & COCKPIT_LAYER) !== 0 && camera.minZ > OWN_NEAR;
-    subMesh.effect?.setFloat('ownNear', own ? OWN_NEAR : 0);
+    subMesh.effect?.setFloat('ownNear', cutsOwn(scene.activeCamera) ? OWN_NEAR : 0);
   }
   override getCustomCode(shaderType: string): Record<string, string> | null {
     if (shaderType !== 'vertex') return null;
@@ -44,6 +47,26 @@ uniform float ownNear;
 }
 
 const done = new WeakSet<Material>();
+const kept = new WeakSet<AbstractMesh>();
+/** A drone's parts on the aircraft: in a depth range of their own, and not left out by the near plane before that (all of a whoop is nearer than it). */
+export function drawOwnParts(meshes: readonly AbstractMesh[]) {
+  drawInOwnDepth(meshes.map((m) => m.material));
+  for (const mesh of meshes) {
+    if (kept.has(mesh)) continue;
+    kept.add(mesh);
+    const inSight = mesh.isInFrustum.bind(mesh);
+    mesh.isInFrustum = (planes) => {
+      const camera = mesh.getScene().activeCamera, near = planes[0];
+      if (!cutsOwn(camera)) return inSight(planes);
+      const d = near.d;
+      near.d += camera!.minZ - OWN_NEAR; // the first is the near plane, facing ahead
+      const seen = inSight(planes);
+      near.d = d;
+      return seen;
+    };
+  }
+}
+
 /** For each material of a drone with an FPV camera, best before its shaders are made. */
 export function drawInOwnDepth(materials: Iterable<Material | null | undefined>) {
   for (const material of materials) {

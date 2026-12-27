@@ -12,6 +12,7 @@ import { selectRealism } from '@f-light/core/profile';
 import { ComponentAirplane } from '@f-light/core/airplane';
 import { Helicopter } from '@f-light/core/helicopter';
 import { windIn, type WindSetting } from '@f-light/core/wind';
+import { touch as newTouch } from '@f-light/core/world';
 import { inUnits, osdClock } from '@f-light/core/instruments';
 import { AUX_CONTROLS, CONTROL_NAMES, controlsByChannel, defaultMenuChannel, NEUTRAL, STANDARD_START, sticksFor, toStick, type AuxName, type ControlName, type Controls, type InputName, type StickMode } from '@f-light/core/input';
 import { isAhead, lookAhead, stepLook, turnLook, type LookMode } from '@f-light/core/look';
@@ -1070,6 +1071,8 @@ const raceName = computed(() => {
   return t.raceTracks[id as keyof typeof t.raceTracks]?.name ?? id;
 });
 const groundAt = (x: number, z: number) => session.sim.world.heightAt(x, z);
+const touched = newTouch();
+const solidAt = (x: number, y: number, z: number) => session.sim.world.touchAt([x, y, z], touched).depth > 0;
 /** The flight mode this race is flown in, from its start: changing it starts the race again. */
 const raceLevel = ref<AssistLevel>(DEFAULT_ASSIST);
 /** This race's bests are kept per track, aircraft and flight mode (progress raceKey). */
@@ -2679,6 +2682,7 @@ function startRendering(): Renderer | undefined {
     return undefined;
   }
   if (look) renderer.setAircraft(look);
+  renderer.setSolid(solidAt);
   if (mapLoaded) renderer.setMap(session.map);
   if (previewSlug.value) {
     renderer.setDebugLayers(previewLayers);
