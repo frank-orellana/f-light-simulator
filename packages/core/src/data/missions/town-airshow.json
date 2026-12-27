@@ -29,5 +29,31 @@
   ],
   "timeLimit": 360,
   "failOnCrash": true,
-  "suggested": ["kestrel", "cadet", "racer"]
+  "suggested": ["kestrel", "cadet", "racer"],
+  "variants": {
+    "airplane": {
+      "start": { "position": [70, 0, -300], "heading": 0 },
+      "objectives": [
+        { "id": "takeoffRunway", "trigger": { "kind": "takeoff" } },
+        { "id": "turnLeft", "trigger": { "kind": "manoeuvre", "manoeuvre": "turnLeft", "within": 60 } },
+        { "id": "turnRight", "trigger": { "kind": "manoeuvre", "manoeuvre": "turnRight", "within": 60 } },
+        {
+          "id": "passRunway",
+          "trigger": {
+            "kind": "gate",
+            "gate": { "kind": "checkpoint", "position": [70, 0, 0], "heading": 0, "width": 40, "height": 25 },
+            "eitherWay": true
+          }
+        },
+        {
+          "id": "landRunway",
+          "trigger": {
+            "kind": "landing",
+            "zone": { "center": [70, 0, 0], "radius": 250 }
+          }
+        }
+      ],
+      "timeLimit": 600
+    }
+  }
 }

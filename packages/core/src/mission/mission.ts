@@ -2,6 +2,7 @@
 // order on one map, each done when its trigger fires. Versioned JSON, checked by
 // parseMission, as race tracks are. Positions are in the map's fixed frame (x east, y up,
 // z north, metres), tagged as such ("Coordinates for world-spanning content", Decide early).
+import { SPOT_KINDS, type SpotKind } from '../aircraft.ts';
 import { type Gate, type GateKind } from '../gates.ts';
 import type { Vec3 } from '../math.ts';
 
@@ -24,8 +25,8 @@ export interface MissionZone { center: Vec3; radius: number; below?: number; abo
  * - pursuit: staying within radius m of a target that flies the smooth curve path pulls it along
  *   (flightPath.ts) at speed m/s from path[0] once this objective is next, for seconds in all
  *   (not on end). The target stops at the path's end, or goes round again with loop.
- * - manoeuvre: an air show figure, a whole loop or roll within `within` seconds (default
- *   MANOEUVRE_WINDOW): see MissionRunner for how each is told.
+ * - manoeuvre: an air show figure, a whole loop, roll or steep turn (a full circle, left or right)
+ *   within `within` seconds (default MANOEUVRE_WINDOW): see MissionRunner for how each is told.
  */
 export type MissionTrigger =
   | { kind: 'takeoff' }
@@ -35,9 +36,9 @@ export type MissionTrigger =
   | { kind: 'pursuit'; path: Vec3[]; speed: number; radius: number; seconds: number; loop?: boolean }
   | { kind: 'manoeuvre'; manoeuvre: Manoeuvre; within?: number };
 
-export type Manoeuvre = 'loop' | 'roll';
-export const MANOEUVRES: readonly Manoeuvre[] = ['loop', 'roll'];
-/** Seconds a loop or roll may take, by default. */
+export type Manoeuvre = 'loop' | 'roll' | 'turnLeft' | 'turnRight';
+export const MANOEUVRES: readonly Manoeuvre[] = ['loop', 'roll', 'turnLeft', 'turnRight'];
+/** Seconds a figure may take, by default. */
 export const MANOEUVRE_WINDOW = 20;
 
 export interface MissionObjective {
@@ -65,6 +66,9 @@ export interface MissionCargo { maxDescent: number }
  */
 export interface EngineFailure { at?: number; after?: string }
 
+/** What is different for a kind of aircraft: a full-size airplane needs the long runway, and flies no loops. */
+export interface MissionVariant { start?: Mission['start']; objectives?: MissionObjective[]; timeLimit?: number }
+
 export interface Mission {
   version: number;
   id: string;
@@ -85,6 +89,8 @@ export interface Mission {
   cargo?: MissionCargo;
   /** The engine stops partway, for a forced landing. */
   engineFailure?: EngineFailure;
+  /** The mission as some kinds of aircraft fly it (missionFor). */
+  variants?: Partial<Record<SpotKind, MissionVariant>>;
 }
 
 export class MissionError extends Error {
@@ -196,6 +202,16 @@ export function parseMission(json: unknown): Mission {
   if (m.timeLimit !== undefined && !positive(m.timeLimit)) fail('timeLimit');
   if (m.failOnCrash !== undefined && typeof m.failOnCrash !== 'boolean') fail('failOnCrash');
   if (m.suggested !== undefined && !(Array.isArray(m.suggested) && m.suggested.every((s) => typeof s === 'string'))) fail('suggested');
+  if (m.variants !== undefined) {
+    if (!isObject(m.variants)) fail('variants');
+    else for (const [kind, variant] of Object.entries(m.variants)) {
+      if (!SPOT_KINDS.includes(kind as SpotKind) || !isObject(variant)) { fail(`variants.${kind}`); continue; }
+      try { parseMission({ ...m, variants: undefined, ...variant }); } catch (e) {
+        if (!(e instanceof MissionError)) throw e;
+        for (const p of e.problems) if (!problems.includes(p)) fail(`variants.${kind}: ${p}`);
+      }
+    }
+  }
   if (problems.length) throw new MissionError(problems);
   return {
     version: MISSION_VERSION,
@@ -209,6 +225,7 @@ export function parseMission(json: unknown): Mission {
     ...(m.suggested ? { suggested: m.suggested as string[] } : {}),
     ...(m.cargo !== undefined ? { cargo: m.cargo as MissionCargo } : {}),
     ...(m.engineFailure !== undefined ? { engineFailure: m.engineFailure as EngineFailure } : {}),
+    ...(m.variants !== undefined ? { variants: m.variants as Mission['variants'] } : {}),
   };
 }
 

@@ -60,7 +60,11 @@ mission ends or after **Mission list**.
    "Mission complete". Time limit 4 min.
 4. Failure: the target jumps, turns in a corner, stands still before it is done, flies into the ground or trees,
    or the bubble's colour does not change with you inside.
-5. Also fly it with the Racer 5 (FPV): the same, easier.
+5. Also fly it with the Racer 5 (FPV): its target flies a smaller lap at 5 m/s, in a 60 m bubble, as
+   Easy lets a drone fly no faster than that.
+6. With the **Tourer** it starts on the main runway ("Take off from the main runway, northwards."), and
+   the target flies a wide lap at 40 m/s, 80 to 110 m up, in a bubble 200 m across. 5 min.
+   With the Piston Trainer it starts on the apron.
 
 ## 4. Air show ("Air show", `town-airshow`)
 
@@ -76,6 +80,11 @@ mission ends or after **Mission list**.
 4. Fly through it low along the strip, from either end. Then objective 5/5: a green ring 100 m
    across on the strip; touch down in it, or before it and roll in, from either end: "Mission
    complete". Time limit 6 min.
+5. With the **Tourer**: it starts on the main runway, and its figures are "Steep turn left" and "Steep
+   turn right", each a full circle with more than 35° of bank, within 60 s; the picture shows an
+   airplane circling. In Easy the panel offers **Switch to Trainer** for them. Then the gate and
+   the green ring are on the main runway. Time limit 10 min.
+6. The Piston Trainer is not in the list: it cannot loop.
 
 ## 5. The piston trainer in mission mode
 

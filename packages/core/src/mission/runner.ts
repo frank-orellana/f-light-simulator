@@ -18,9 +18,11 @@ import { inZone, MANOEUVRE_WINDOW, type Mission, type MissionObjective, type Mis
  * stops. A roll less: flown with the nose wandering round, as most are, less of the turn is about
  * the aircraft's own axis (a cone 35° wide each side: 82 %).
  */
-export const FULL_TURN = { loop: 0.9 * 2 * Math.PI, roll: 0.8 * 2 * Math.PI };
+export const FULL_TURN: Record<'loop' | 'roll', number> = { loop: 0.9 * 2 * Math.PI, roll: 0.8 * 2 * Math.PI };
 /** A loop must point the nose this near straight up on the way round (sine of 53°), so a steep turn is no loop. */
 export const NOSE_UP = 0.8;
+/** A steep turn: this much of a whole circle, all of it banked at least this far (its cosine: 35°) the right way. */
+export const FULL_CIRCLE = 0.95 * 2 * Math.PI, STEEP = Math.cos(35 * Math.PI / 180);
 
 /** Rolling out after a landing: seconds back in the air that are still a bounce, and m/s that are stopped. */
 const BOUNCE = 2, STOPPED = 0.5;
@@ -184,6 +186,16 @@ export class MissionRunner {
       // stretch that turns the most counts: rolling the other way before a roll takes nothing off it.
       if (state.onGround || !prev) { this.turns = []; return; }
       const dt = Math.max(0, time - prev.time);
+      if (t.manoeuvre === 'turnLeft' || t.manoeuvre === 'turnRight') {
+        const way = t.manoeuvre === 'turnRight' ? 1 : -1, q = state.orientation;
+        // The wing on that side down, and neither level nor upside down meanwhile.
+        const up = rotate(q, [0, 1, 0])[1];
+        if (up > STEEP || up < 0 || rotate(q, [way, 0, 0])[1] >= 0) { this.turns = []; return; }
+        this.turns.push({ time, angle: way * rotate(q, state.rates)[1] * dt, noseUp: false });
+        while (this.turns.length && this.turns[0].time <= time - (t.within ?? MANOEUVRE_WINDOW)) this.turns.shift();
+        if (this.turns.reduce((sum, turn) => sum + turn.angle, 0) >= FULL_CIRCLE) this.done(time);
+        return;
+      }
       const rate = state.rates[t.manoeuvre === 'loop' ? 0 : 2];
       this.turns.push({ time, angle: rate * dt, noseUp: rotate(state.orientation, [0, 0, 1])[1] >= NOSE_UP });
       const since = time - (t.within ?? MANOEUVRE_WINDOW);

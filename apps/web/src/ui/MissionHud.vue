@@ -16,7 +16,7 @@ const props = defineProps<{
   /** The flight mode flown, on an aircraft with one. */
   assist?: AssistLevel;
 }>();
-defineEmits<{ sport: [] }>();
+defineEmits<{ level: [level: AssistLevel] }>();
 
 const copy = computed(() => t.missions[props.missionId as keyof typeof t.missions]);
 const title = computed(() => copy.value?.name ?? props.missionId);
@@ -27,7 +27,7 @@ const objectiveText = computed(() => {
 });
 const stepNumber = computed(() => Math.min(props.snapshot.index + 1, props.snapshot.count));
 const clock = computed(() => raceTime(props.snapshot.timeLeft ?? props.snapshot.time));
-/** An air show's figures (loops, rolls) in order: the one to fly now, which of how many, and each one's state. */
+/** An air show's figures (loops, rolls, steep turns) in order: the one to fly now, which of how many, and each one's state. */
 const figures = computed(() => {
   const { next, index } = props.snapshot, trigger = next?.trigger;
   if (trigger?.kind !== 'manoeuvre') return null;
@@ -44,8 +44,14 @@ const guide = computed(() => {
   if (!trigger || !props.mission.objectives.some((o) => o.trigger.kind === 'manoeuvre')) return null;
   return trigger.kind === 'manoeuvre' ? trigger.manoeuvre : trigger.kind === 'gate' ? 'pass' : trigger.kind === 'landing' ? 'land' : null;
 });
-/** Easy and Trainer never let it turn over: a figure cannot be flown in them. */
-const tooTame = computed(() => !!figures.value && (props.assist === 'easy' || props.assist === 'trainer') ? props.assist : null);
+/** Easy and Trainer never let it turn over, and Easy banks too little for a steep turn: a mode that can fly the figure. */
+const tooTame = computed((): { message: string; level: AssistLevel } | null => {
+  const trigger = props.snapshot.next?.trigger, assist = props.assist;
+  if (trigger?.kind !== 'manoeuvre' || (assist !== 'easy' && assist !== 'trainer')) return null;
+  const name = t.assists[assist].name;
+  if (trigger.manoeuvre === 'loop' || trigger.manoeuvre === 'roll') return { message: t.mission.modeHolds(name), level: 'sport' };
+  return assist === 'easy' ? { message: t.mission.modeShallow(name), level: 'trainer' } : null;
+});
 /** A hover held or a target kept near: how much of it so far, 0 to 1. */
 const heldShare = computed(() => (props.snapshot.held ? Math.min(1, props.snapshot.held.seconds / props.snapshot.held.needed) : 0));
 </script>
@@ -68,8 +74,8 @@ const heldShare = computed(() => (props.snapshot.held ? Math.min(1, props.snapsh
       </div>
     </div>
     <div v-if="tooTame" class="mode">
-      <span>{{ t.mission.modeHolds(t.assists[tooTame].name) }}</span>
-      <button @click="$emit('sport')">{{ t.mission.flySport(t.assists.sport.name) }}</button>
+      <span>{{ tooTame.message }}</span>
+      <button @click="$emit('level', tooTame.level)">{{ t.mission.switchMode(t.assists[tooTame.level].name) }}</button>
     </div>
     <div v-if="snapshot.held" class="held">
       <span class="bar"><span :style="{ width: `${heldShare * 100}%` }" /></span>

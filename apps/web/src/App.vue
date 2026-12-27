@@ -32,7 +32,7 @@ import { raceMap } from '@f-light/core/race/scenery';
 import { findTrack, isTestTrack, loadModels, raceAircraft, setTestTrack } from './platform/courseContent';
 import { parseTrack } from '@f-light/core/race/track';
 import { readTestTrackHash } from '@f-light/core/editor/testRun';
-import { findMission } from '@f-light/core/mission/missions';
+import { findMission, missionFor } from '@f-light/core/mission/missions';
 import { MissionRunner, withEngineOut, type MissionSnapshot } from '@f-light/core/mission/runner';
 import { ghostPose, LapRecorder, type Ghost } from '@f-light/core/race/recording';
 import { gateMiddle, gateSolids } from '@f-light/core/gates';
@@ -1303,7 +1303,8 @@ function stopMission() {
 
 /** Starts the chosen mission on the loaded map; false (and no mission) when the choice is not one. */
 function startMission(choice: FlightChoice): boolean {
-  const mission = choice.mode === 'mission' ? findMission(choice.track ?? '') : undefined;
+  const chosen = choice.mode === 'mission' ? findMission(choice.track ?? '') : undefined;
+  const aircraft = findAircraft(choice.aircraft), mission = chosen && aircraft ? missionFor(chosen, aircraft) : chosen;
   if (!mission || mission.map !== session.map.id) {
     stopMission();
     return false;
@@ -2978,7 +2979,7 @@ onErrorCaptured((_err, instance) => {
       @retry-step="retryTrainingStep" @restart-lesson="replayLesson" @skip-step="skipTrainingStep"
     /></Live>
     <Live><RaceHud v-if="flying && raceSnapshot && !raceDone && !raceLoading" :snapshot="raceSnapshot" /></Live>
-    <Live><MissionHud v-if="flying && missionSnapshot && shownMission && !missionDone" :mission-id="missionId" :mission="shownMission" :snapshot="missionSnapshot" :assist="status.assist" @sport="pickLevel('sport')" /></Live>
+    <Live><MissionHud v-if="flying && missionSnapshot && shownMission && !missionDone" :mission-id="missionId" :mission="shownMission" :snapshot="missionSnapshot" :assist="status.assist" @level="pickLevel" /></Live>
     <Live><OnScreenSticks
       v-if="showSticks && !replay" :mode="profile.stickMode" :touchable="touchable && !gogglesOn"
       :hints="trainingStickHints" :speed-state="trainingSnapshot?.speedState ?? null"

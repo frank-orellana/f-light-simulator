@@ -1,10 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { findAircraft } from '../src/aircraft.ts';
 import type { AircraftState, FlightModel } from '../src/flightModel.ts';
 import type { Vec3 } from '../src/math.ts';
 import { FlightPath } from '../src/mission/flightPath.ts';
 import { MissionError, inZone, parseMission, type Mission } from '../src/mission/mission.ts';
-import { MISSIONS, canStartMission, findMission, missionAircraft } from '../src/mission/missions.ts';
+import { MISSIONS, canStartMission, findMission, missionAircraft, missionFor } from '../src/mission/missions.ts';
 import { MissionRunner, withEngineOut, type MissionEvent } from '../src/mission/runner.ts';
 import { Simulation, STEP } from '../src/simulation.ts';
 
@@ -23,6 +24,12 @@ const delivery = (extra: Record<string, unknown> = {}): Mission => parseMission(
   ],
   ...extra,
 });
+
+/** A mission as JSON, for its variants. */
+const VARIED = {
+  version: 1, id: 'varied', map: 'town', start: { position: [0, 0, 0], heading: 0 },
+  objectives: [{ id: 'lift', trigger: { kind: 'takeoff' } }],
+};
 
 test('parseMission fills defaults and tags the map frame', () => {
   const m = delivery();
@@ -285,6 +292,40 @@ test('a steep turn is no loop: its pitch rate adds up but the nose never points 
     runner.update(t, s);
   }
   assert.equal(runner.phase, 'flying');
+});
+
+test('a steep turn: a full circle banked past 35° the right way, unbroken', () => {
+  /** Degrees turned (right positive) at 15°/s, banked this far (right positive), from time t0. */
+  const turn = (runner: MissionRunner, degrees: number, bankDegrees: number, t0 = 0) => {
+    const bank = bankDegrees * Math.PI / 180, yaw = Math.sign(degrees) * Math.PI / 12, end = Math.abs(degrees) / 15;
+    for (let t = 0; t <= end; t += 0.05) {
+      const s = state([0, 50, 0]);
+      s.orientation = [0, 0, Math.sin(-bank / 2), Math.cos(bank / 2)];
+      s.rates = [-Math.sin(bank) * yaw, Math.cos(bank) * yaw, 0];
+      runner.update(t0 + t, s);
+    }
+    return runner.phase;
+  };
+  const right = () => new MissionRunner(mission({ kind: 'manoeuvre', manoeuvre: 'turnRight', within: 60 }));
+  const left = () => new MissionRunner(mission({ kind: 'manoeuvre', manoeuvre: 'turnLeft', within: 60 }));
+  assert.equal(turn(right(), 360, 42), 'complete');
+  assert.equal(turn(left(), -360, -42), 'complete');
+  assert.equal(turn(right(), 300, 42), 'flying', 'not a whole circle');
+  assert.equal(turn(right(), 720, 30), 'flying', 'too shallow');
+  assert.equal(turn(right(), -360, -42), 'flying', 'the wrong way');
+  const broken = right();
+  turn(broken, 200, 42);
+  turn(broken, 15, 10, 14); // levels out halfway
+  assert.equal(turn(broken, 200, 42, 16), 'flying', 'two halves are no circle');
+});
+
+test('a variant changes the mission for its kind of aircraft, and is checked as a mission is', () => {
+  const chosen = parseMission({ ...VARIED, variants: { airplane: { start: { position: [70, 0, -300], heading: 0 }, timeLimit: 99 } } });
+  assert.deepEqual(missionFor(chosen, findAircraft('tourer')!).start.position, [70, 0, -300]);
+  assert.equal(missionFor(chosen, findAircraft('tourer')!).timeLimit, 99);
+  assert.equal(missionFor(chosen, findAircraft('cadet')!), chosen);
+  assert.throws(() => parseMission({ ...VARIED, variants: { airplane: { timeLimit: -1 } } }), /variants\.airplane/);
+  assert.throws(() => parseMission({ ...VARIED, variants: { balloon: {} } }), /variants\.balloon/);
 });
 
 test('a roll: a whole turn about the roll axis; one way and back is none', () => {

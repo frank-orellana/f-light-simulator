@@ -2,12 +2,13 @@
 // above the ground, its spots clear of trees, and with aircraft to fly it.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { SPOT_KINDS, spotKindOf } from '../src/aircraft.ts';
 import { heightAt, insideField, type FieldMap } from '../src/map.ts';
 import { MAPS } from '../src/maps.ts';
 import type { Vec3 } from '../src/math.ts';
 import { FlightPath } from '../src/mission/flightPath.ts';
 import type { Mission, MissionZone } from '../src/mission/mission.ts';
-import { MISSIONS, canStartMission, findMission, missionAircraft } from '../src/mission/missions.ts';
+import { MISSIONS, canStartMission, findMission, missionAircraft, missionFor } from '../src/mission/missions.ts';
 
 /** Zones up to this radius are spots to hover over or land on: clear of trees. */
 const SPOT = 60;
@@ -22,10 +23,14 @@ const mapOf = (mission: Mission): FieldMap => {
   return map;
 };
 
-/** Inside the ground view's flying area, the smallest, with room for radius m round it. */
-function assertInside(map: FieldMap, where: string, p: Vec3, radius = 0) {
+/** Each mission as flown: as written, and as each kind of aircraft with a variant flies it (full: a full-size one). */
+const FLOWN = MISSIONS.flatMap((mission) => [{ mission, full: false }, ...SPOT_KINDS.filter((k) => mission.variants?.[k])
+  .map((k) => ({ mission: { ...mission, ...mission.variants![k], id: `${mission.id} (${k})` }, full: k === 'airplane' || k === 'helicopter' }))]);
+
+/** Inside the ground view's flying area, the smallest, or a full-size aircraft's, with room for radius m round it. */
+function assertInside(map: FieldMap, where: string, p: Vec3, radius = 0, ground = true) {
   for (const [dx, dz] of [[0, 0], [radius, 0], [-radius, 0], [0, radius], [0, -radius]]) {
-    assert.ok(insideField(map, p[0] + dx, p[2] + dz, true), `${where} at ${p.join(', ')} is outside the flying area`);
+    assert.ok(insideField(map, p[0] + dx, p[2] + dz, ground), `${where} at ${p.join(', ')} is outside the flying area`);
   }
 }
 
@@ -58,11 +63,11 @@ test('every built-in mission is on a map, with aircraft to fly it, its suggestio
 });
 
 test('every built-in mission stays inside its flying area and above the ground', () => {
-  for (const mission of MISSIONS) {
+  for (const { mission, full } of FLOWN) {
     const map = mapOf(mission);
-    assertInside(map, `${mission.id} start`, mission.start.position);
+    assertInside(map, `${mission.id} start`, mission.start.position, 0, !full);
     for (const { where, zone } of zonesOf(mission)) {
-      assertInside(map, where, zone.center, zone.radius);
+      assertInside(map, where, zone.center, zone.radius, !full);
       const ground = heightAt(map, zone.center[0], zone.center[2]);
       assert.ok(zone.center[1] >= ground - 0.5, `${where} is above the ground`);
       // Off the ground, a spot is a roof: all of it on one.
@@ -71,14 +76,14 @@ test('every built-in mission stays inside its flying area and above the ground',
     for (const o of mission.objectives) {
       const t = o.trigger, where = `${mission.id}.${o.id}`;
       if (t.kind === 'gate') {
-        assertInside(map, where, t.gate.position, t.gate.width / 2);
+        assertInside(map, where, t.gate.position, t.gate.width / 2, !full);
         assert.ok(t.gate.position[1] >= heightAt(map, t.gate.position[0], t.gate.position[2]) - 0.5, `${where} stands on the ground or above`);
       }
       if (t.kind === 'pursuit') {
         const path = new FlightPath(t.path, t.speed, t.loop);
         for (let d = 0; d < path.length; d += 5) {
           const { position: p, bank } = path.pose(d);
-          assertInside(map, `${where} path`, p, t.radius);
+          assertInside(map, `${where} path`, p, t.radius, !full);
           assert.ok(p[1] - heightAt(map, p[0], p[2]) >= TARGET_CLEARANCE, `${where} path at ${p.join(', ')} flies over the trees`);
           assert.ok(Math.abs(bank) <= TARGET_BANK, `${where} path at ${p.join(', ')} turns no tighter than an airplane would`);
         }
@@ -88,7 +93,7 @@ test('every built-in mission stays inside its flying area and above the ground',
 });
 
 test('the spots to hover over or land on are clear of trees', () => {
-  for (const mission of MISSIONS) {
+  for (const { mission } of FLOWN) {
     const map = mapOf(mission);
     for (const { where, zone } of zonesOf(mission)) {
       if (zone.radius > SPOT) continue; // a field to land in somewhere, not a spot
@@ -113,6 +118,12 @@ test('the delivery, pursuit and air show use their runner parts: load and unload
   assert.ok(findMission('town-pursuit')!.objectives.some((o) => o.trigger.kind === 'pursuit'));
   const figures = findMission('town-airshow')!.objectives.flatMap((o) => (o.trigger.kind === 'manoeuvre' ? [o.trigger.manoeuvre] : []));
   assert.deepEqual(figures, ['loop', 'roll']);
+  // The tourer has neither the room nor the speed for them: steep turns, from the main runway.
+  const tourer = missionAircraft(findMission('town-airshow')!).find((a) => a.id === 'tourer')!;
+  assert.equal(spotKindOf(tourer), 'airplane');
+  assert.deepEqual(missionFor(findMission('town-airshow')!, tourer).objectives.flatMap((o) => (o.trigger.kind === 'manoeuvre' ? [o.trigger.manoeuvre] : [])), ['turnLeft', 'turnRight']);
+  assert.ok(!canStartMission('town-airshow', 'heliPiston'), 'no loops in a full-size helicopter');
+  for (const id of ['cadet', 'kestrel', 'tourer']) assert.ok(!canStartMission('town-delivery', id), `${id} on a roof`);
   // Airplanes fly the air show and the pursuit.
   for (const id of ['town-pursuit', 'town-airshow']) assert.ok(canStartMission(id, 'cadet'), `${id} with the Cadet`);
 });
