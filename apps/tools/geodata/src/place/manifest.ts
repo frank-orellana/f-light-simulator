@@ -1,19 +1,18 @@
 // The POI manifest: what geodata builds for a place (places/<slug>/place.json) and the
-// list of built places (places/index.json), as f-light-simulator reads them. docs/POI_MANIFEST.md
-// describes every field; core/src/place.ts in the simulator holds the same types.
+// list of built places (places/index.json), as the game reads them. docs/POI_MANIFEST.md
+// describes every field; core place.ts holds the game's side. The format's versions, build
+// targets, tiers and spots come from there, so the two cannot disagree.
 //
 // Units: metres and degrees, in the simulator's local frame (x east, z north, y up from the
 // origin; headings from true north, clockwise). A value converted from its source keeps the raw
 // value in a sibling `src` object, the unit in the key: { length_m: 1417.3, src: { length_ft: 4650 } }.
 
+import {
+  BUILD_TARGETS, INDEX_SCHEMA, PLACE_SCHEMA, type BuildTarget, type PlaceSpot, type PlaceTier,
+} from '../../../../../packages/core/src/place.ts';
 import type { SpotKind } from './simCore.ts';
 
-export const PLACE_SCHEMA = 6;
-export const INDEX_SCHEMA = 2;
-
-/** The builds a place can be bundled in: core place.ts BUILD_TARGETS. */
-export const BUILD_TARGETS = ['web', 'android', 'ios', 'desktop', 'steam', 'quest'] as const;
-export type BuildTarget = typeof BUILD_TARGETS[number];
+export { BUILD_TARGETS, INDEX_SCHEMA, PLACE_SCHEMA, type BuildTarget, type PlaceSpot, type PlaceTier };
 
 /**
  * Current build-place algorithm version. Bump whenever the build pipeline output meaningfully
@@ -48,16 +47,11 @@ export function parseBuilderVersion(builder?: string | null): number {
 /** Metres in a foot, exactly. */
 export const FT = 0.3048;
 
-/** Where one kind of aircraft starts: x and z (y ignored), heading, and its RC pilot's eyes. */
-export interface PlaceSpot { start: Vec3; startHeading_deg: number; pilot?: Vec3 }
-
 /** x, y, z in metres, in the place's local frame. */
 export type Vec3 = [number, number, number];
 
 export type PlaceKind = 'airport' | 'landmark' | 'area';
 
-/** How sharp a place's world tiles stream: core place.ts TIER_MAX_ZOOM (hero 19, high 18, medium 14, low 13). */
-export type PlaceTier = 'hero' | 'high' | 'medium' | 'low';
 
 export interface PlaceManifest {
   schema: typeof PLACE_SCHEMA;

@@ -98,7 +98,7 @@ is not built yet is greyed out with "Later" in the UI:
   Flagship bundled places live in `apps/web/public/places/`; online places and OTA updates will
   live on Cloudflare R2 behind a CDN (`PLACES_BASE_URL`).
 - **POI contract & `schema` versioning.** `place.json` carries a `schema` integer checked on load
-  (`PLACE_SCHEMA` in `packages/core/src/place.ts` and `apps/tools/geodata/src/place/manifest.ts`). Expect
+  (`PLACE_SCHEMA` in `packages/core/src/place.ts`, which geodata's `manifest.ts` takes). Expect
   frequent bumps during active development; once mobile/Steam builds ship, bump `schema` only on
   breaking changes so older clients fail gracefully or ignore incompatible remote entries.
 - **ODbL Collective Database separation (OpenFreeMap / OSM).** Global streamed `z14` buildings

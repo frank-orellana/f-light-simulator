@@ -1,8 +1,9 @@
 # POI manifest (place.json)
 
 The contract between geodata, which builds places, and f-light-simulator, which flies them.
-Types: `src/place/manifest.ts` here, and the same types in the simulator's `packages/core/src/place.ts`
-(`fieldMapFromManifest(place, basePath, data)` turns a manifest into a `FieldMap`).
+Types: `src/place/manifest.ts` here (the builder's side; its schema versions, build targets, tiers and
+spots come from core), and the game's in `packages/core/src/place.ts` (`fieldMapFromManifest(place,
+basePath, data)` turns a manifest into a `FieldMap`).
 
 ```text
 places/                      data/places, or F_LIGHT_PLACES; or --out=dir

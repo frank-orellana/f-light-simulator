@@ -10,6 +10,6 @@ workflow", "Directory layout") and docs/POI_MANIFEST.md for `place.json`.
 - Licences matter: keep ODbL (OpenStreetMap) data apart from public-domain and CC BY sources,
   and never bundle non-commercial or unverified sources (../../../docs/todo/geodata.md,
   "Decisions & constraints").
-- Bump `schema` in `place.json` (`PLACE_SCHEMA` in core `place.ts` and `src/place/manifest.ts`)
-  together when the format changes.
+- Bump `schema` in `place.json` (`PLACE_SCHEMA` in core `place.ts`, which `src/place/manifest.ts`
+  takes) when the format changes.
 - Open work: ../../../docs/todo/geodata.md. Terrain: ../../../docs/TERRAIN.md.
