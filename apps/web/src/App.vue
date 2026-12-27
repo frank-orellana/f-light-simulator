@@ -5,7 +5,7 @@ import { inAndroidApp, readHeat, type Heat } from './platform/androidApp';
 import { reportAsyncError } from './platform/errors';
 
 import {
-  computed, defineAsyncComponent, nextTick, onBeforeUnmount, onErrorCaptured, onMounted, reactive, ref, watch, watchEffect,
+  computed, defineAsyncComponent, nextTick, onBeforeUnmount, onErrorCaptured, onMounted, ref, watch, watchEffect,
 } from 'vue';
 import { checklistFor } from '@f-light/core/checklists';
 import { selectRealism } from '@f-light/core/profile';
@@ -17,7 +17,6 @@ import {     NEUTRAL } from '@f-light/core/input';
 import { isAhead, lookAhead, stepLook, turnLook } from '@f-light/core/look';
 import { rotate, setVec, type Quat, type Vec3 } from '@f-light/core/math';
 import type {   KeySwitch } from '@f-light/core/keys';
-import { layoutOf } from '@f-light/core/telemetry';
 import {
   AIRCRAFT, createFlightModel, findAircraft, hasFlaps, isFlyable, type AircraftSpec, type AirplaneLook,
   raceViewOf, startViewOf, viewsOf,
@@ -35,7 +34,7 @@ import { ghostPose } from '@f-light/core/race/recording';
 import { gateMiddle } from '@f-light/core/gates';
 import { stallWarning, type AircraftState } from '@f-light/core/flightModel';
 import { ASSIST_LEVELS, DEFAULT_ASSIST, isAssistLevel, type AssistLevel } from '@f-light/core/assist';
-import { defaultProfile, type ControllerProfile, type Profile } from '@f-light/core/profile';
+import { defaultProfile, type Profile } from '@f-light/core/profile';
 import type { PowerNow } from '@f-light/core/power';
 import { syncAchievements } from '@f-light/core/gameAccount';
 import { findLesson } from '@f-light/core/lessons';
@@ -47,16 +46,15 @@ import {
 import { syncingProfileStore } from './platform/syncProfileStore';
 import { fetchSession, linkTelemetryInstall, type AccountUser } from './platform/account';
 import { localGameAccount } from './platform/gameAccount';
-import { useGamepad } from './input/gamepad';
 import { createControlCalls, type ControlCall } from './input/controlCalls';
 import { buzz, type Buzz } from './input/haptics';
-import { createKeyboard, FLAP_NOTCHES, typing } from './input/keyboard';
+import { createKeyboard, FLAP_NOTCHES } from './input/keyboard';
 import { createMouse } from './input/mouse';
 import Checklist from './ui/Checklist.vue';
 import { createInputs } from './input/sources';
 import { createTouchSticks } from './input/touch';
-import {  guessPreset, isHeadset, prefersTouch } from './platform/device';
-import { browserSummary, reportError, setTelemetryEnabled, telemetryInstallId, track } from './platform/telemetry';
+import {  guessPreset, prefersTouch } from './platform/device';
+import {  reportError, setTelemetryEnabled, telemetryInstallId, track } from './platform/telemetry';
 import { crashCrumb, describeError } from './platform/errors';
 import { debug } from './platform/debug';
 import { ControlWatch } from '@f-light/core/controlWatch';
@@ -66,10 +64,6 @@ import {  loadTreeFile } from './render/field';
 import { catalogFor } from './platform/places';
 import { i18n, setLanguage, signedDegrees, t } from './i18n';
 import ControllerDialog from './ui/ControllerDialog.vue';
-import { browserAdvice } from './ui/browserAdvice';
-import { correctedSticks } from '@f-light/core/controllers/defaults';
-import { mappingInMode } from '@f-light/core/profile';
-import { knownFor } from './input/knownControllers';
 import ControllerConnect from './ui/ControllerConnect.vue';
 import ControllerStatus from './ui/ControllerStatus.vue';
 import ControlsCard from './ui/ControlsCard.vue';
@@ -85,7 +79,7 @@ import AircraftSetupScreen from './ui/AircraftSetup.vue';
 import { FastForwardSticks } from '@f-light/core/fastForward';
 import { controls, radioScreen, status } from './ui/live';
 import { inputLabel } from './ui/inputLabel';
-import { flapsInput, keyHints, keyLabel } from './ui/keyHints';
+import {   keyLabel } from './ui/keyHints';
 import ViewButton from './ui/ViewButton.vue';
 import InGameMenu from './ui/InGameMenu.vue';
 import { createSound } from './audio/sound';
@@ -103,7 +97,6 @@ import BuildTag from './ui/BuildTag.vue';
 import RaceSummary from './ui/RaceSummary.vue';
 import MissionHud from './ui/MissionHud.vue';
 import MissionSummary from './ui/MissionSummary.vue';
-import { knownModelName, savedControllerLabel } from './ui/controllerName';
 import { guardBackButton, pressEscape } from './platform/backButton';
 import { onBackground } from './platform/background';
 import { keepSaves } from './platform/storage';
@@ -112,6 +105,7 @@ import { canFullscreen, fullLandscape, fullscreen, onFullscreenLeft } from './ui
 import EyeViews from './ui/EyeViews.vue';
 import GogglesBell, { type GogglesNeed } from './ui/GogglesBell.vue';
 import { useMedia } from './ui/osd/layout';
+import { useControllers } from './app/useControllers';
 import { SETTLE_SECONDS, START_SECONDS, useFrameTelemetry } from './app/useFrameTelemetry';
 import { useMission } from './app/useMission';
 import { usePadMenuNav } from './app/usePadMenuNav';
@@ -161,8 +155,6 @@ const settingsOpen = ref(false); // pauses the simulation while open
 const controlsOpen = ref(false); // what each control does, looked up in flight: it pauses too
 const settingsTab = ref<SettingsTab>('general');
 const editingLayout = ref(false); // dragging OSD elements around; also paused
-const calibrating = ref(false);
-const laterFor = reactive(new Set<string>()); // controllers whose calibration prompt was put off
 const loaded = ref(false);
 /**
  * false while the start menu (the selection screens) is up. Menu (Esc) opens it over a run,
@@ -181,9 +173,16 @@ const startMenuUp = computed(() => loaded.value && !flying.value && !editingLayo
 /** The flight ran last frame: not paused, no menu over it. */
 let flightRuns = false;
 const {
-  pad, pads, select: selectPad, active: padActive, config: padConfig, mapping, name: padName, source: padSource,
-  known: padKnown, flown: flownPad, selectedPad,
-} = useGamepad(profile, powerNow);
+  calibrating, laterFor, onComputer, adviceSeen, headsetTipSeen, headsetTip,
+  pad, pads, selectPad, padActive, padConfig, mapping, padName, padSource, padKnown, flownPad, selectedPad,
+  radioActive, suggestCalibration, knownPrompt, padAdvice, keepKnown,
+  setUpController, saveCalibration, useController, otherControllers, importController, deleteController,
+} = useControllers({
+  profile, loaded, welcomeUp, flying, editingLayout,
+  inVr: () => inVr.value,
+  powerNow,
+  save: () => save(),
+});
 /** What power on a controller that does not hold it depends on (KeptPower). */
 function powerNow(): PowerNow {
   const a = flown.value ? findAircraft(flown.value) : undefined;
@@ -191,65 +190,6 @@ function powerNow(): PowerNow {
     airplane: a?.category === 'airplane' ? a.scale : null, running: flightRuns,
     rate: profile.value.keyRates.throttle, sprung: powerSprings(),
   };
-}
-// That controller went away: its setup closes. One connecting while the setup waits for it opens it.
-watch(() => pad.value?.id, (id, was) => { if (was && id !== was) calibrating.value = false; });
-const radioActive = computed(() => padActive.value);
-// On a computer the keys are shown on screen and can be changed in the settings; on phones
-// and headsets too, once one of them is pressed (a keyboard is connected): a phone's volume
-// buttons and its own keyboard, in a text field, press keys as well.
-const onComputer = ref(!prefersTouch() && !isHeadset());
-// Only a real key: the back button presses Esc for the game (platform/backButton.ts).
-const keyPressed = (e: KeyboardEvent) => {
-  if (!e.isTrusted || typing(e) || !Object.values(profile.value.keys).includes(e.code)) return;
-  onComputer.value = true;
-  removeEventListener('keydown', keyPressed);
-};
-if (!onComputer.value) addEventListener('keydown', keyPressed);
-watchEffect(() => { keyHints.value = onComputer.value ? profile.value.keys : null; });
-watchEffect(() => {
-  const lever = radioActive.value ? mapping.value?.flaps : undefined, key = profile.value.keys.flapsDown;
-  flapsInput.value = lever && pad.value ? inputLabel(lever, pad.value.axes) : onComputer.value && key ? keyLabel(key) : '';
-});
-// A controller with no calibration yet: new, or the first time the game is opened with it.
-const suggestCalibration = computed(() =>
-  loaded.value && !welcomeUp.value && !!pad.value && (!mapping.value || !!padKnown.value) && !calibrating.value
-  && !editingLayout.value && !laterFor.has(pad.value.key));
-// A controller the database knows (docs/CONTROLLER_DB.md, "At runtime"): it flies with the
-// known setup at once and the prompt asks to check it; a guess opens the setup from it.
-const knownPrompt = computed(() => {
-  const k = padKnown.value;
-  if (!k) return t.newController(padName.value);
-  if (k.template) return t.knownController.standard(padName.value);
-  const name = knownModelName(k.match);
-  return k.flies ? (k.match.reasons.some((r) => r.startsWith('-')) ? t.knownController.close : t.knownController.exact)(name)
-    : t.knownController.guess(name);
-});
-// A controller with known problems in this browser that another browser or the desktop app
-// avoids (the database's issues): said once per controller and visit, after the setup prompt.
-const adviceSeen = reactive(new Set<string>());
-/** A headset's flat browser with no controller: how to fly, once a visit (the remotes fly only in VR). */
-const headsetTipSeen = ref(false);
-const headsetTip = computed(() => isHeadset() && flying.value && !inVr.value && !pad.value && !headsetTipSeen.value);
-/** Seconds the headset notice stays before it closes by itself. */
-const HEADSET_TIP_SECONDS = 10;
-let headsetTipTimer: ReturnType<typeof setTimeout> | undefined;
-watch(headsetTip, (shown) => {
-  clearTimeout(headsetTipTimer);
-  if (shown) headsetTipTimer = setTimeout(() => { headsetTipSeen.value = true; }, HEADSET_TIP_SECONDS * 1000);
-});
-const padAdvice = computed(() => {
-  const p = pad.value;
-  if (!loaded.value || welcomeUp.value || !p || adviceSeen.has(p.key) || suggestCalibration.value || calibrating.value) return null;
-  return browserAdvice(knownFor(p, profile.value.stickMode)?.match.model.id ?? null, p.key);
-});
-/** Keeps the known setup as the player's own, without opening the setup. */
-function keepKnown() {
-  const p = pad.value;
-  const c = padConfig.value;
-  if (!p || !c?.mapping) return;
-  profile.value.controllers[p.calibration] = withProduct(c);
-  save();
 }
 /** The on-screen sticks show the controls while flying; shown during training hints too so sticks can highlight. */
 const showSticks = computed(() => flying.value && (profile.value.touch === 'on' || trainingStickHints.value.length > 0));
@@ -502,78 +442,6 @@ const {
 });
 /** Reload bypassing the cache: Firefox honours the non-standard flag, others ignore it. */
 const reloadPage = () => (location as Location & { reload(force?: boolean): void }).reload(true);
-
-/** Opens the setup of that connected controller (from the welcome or another's setup). */
-async function setUpController(index: number) {
-  calibrating.value = false; // closed first, so the setup opens anew with that one's draft
-  selectPad(index);
-  await nextTick();
-  calibrating.value = true;
-}
-
-function saveCalibration(controller: ControllerProfile, stay: boolean) {
-  const p = pad.value!; // the dialog is only open while the controller is connected
-  const key = p.calibration;
-  // Sticks the player had to put right in a setup the game knew: that known setup is likely wrong.
-  const usual = knownFor(p, profile.value.stickMode), saved = mappingInMode(controller, profile.value.stickMode);
-  const corrected = usual?.flies && saved ? correctedSticks(usual.profile.mapping!, saved) : [];
-  if (corrected.length) {
-    reportError({ level: 'warning', code: 'known_setup_corrected', message: `${usual!.match.mapping.id}: ${corrected.join(', ')}`, source: p.key });
-  }
-  profile.value.controllers[key] = withProduct(controller);
-  selectPad(p.index);
-  if (!stay) calibrating.value = false;
-  track({
-    type: 'controller_saved', key: p.key, controllerType: controller.type,
-    name: controller.name, layout: controller.mapping && layoutOf(controller.mapping),
-    stickMode: controller.mode,
-    // What the same controller's channels depend on, for guessing them for other players.
-    id: p.id, browser: browserSummary(), standard: p.standard, axes: p.axes, buttons: p.buttons,
-  });
-  save(); // the flight goes on where it was
-}
-
-/** Settings > Controls: another saved (or pasted) calibration for the connected controller. Its own name stays. */
-function useController(c: ControllerProfile) {
-  const key = pad.value!.calibration; // the button is only enabled while a controller is connected
-  const name = profile.value.controllers[key]?.name;
-  const { name: _, product: __, ...rest } = c;
-  profile.value.controllers[key] = withProduct(name ? { ...rest, name } : rest);
-  save();
-}
-/** With the connected controller's own name, to list it by while it is unplugged. */
-function withProduct(c: ControllerProfile): ControllerProfile {
-  const product = pad.value?.info.name;
-  return product ? { ...c, product } : c;
-}
-// Adopt a model-only setup on first connection, including after a legacy cloud download.
-watch([pad, loaded, () => profile.value.controllers], ([p, ready, controllers]) => {
-  if (!ready || !p) return;
-  const saved = controllers[p.calibration];
-  const legacy = controllers[p.key];
-  if (!saved && legacy) {
-    controllers[p.calibration] = withProduct(legacy);
-    delete controllers[p.key];
-    save();
-  } else if (saved && !saved.product && p.info.name) {
-    controllers[p.calibration] = withProduct(saved);
-    save();
-  }
-});
-/** The other saved, calibrated controllers, to copy a setup from in the controller dialog. */
-const otherControllers = computed(() => Object.entries(profile.value.controllers)
-  .filter(([key, c]) => key !== pad.value?.calibration && c.mapping)
-  .map(([key, c]) => ({ key, label: savedControllerLabel(key, c).title, profile: c }))
-  .sort((a, b) => a.label.localeCompare(b.label)));
-/** Settings > Controls: a controller file read in, saved under its model. */
-function importController(key: string, controller: ControllerProfile) {
-  profile.value.controllers[key] = controller;
-  save();
-}
-function deleteController(key: string) {
-  delete profile.value.controllers[key];
-  save();
-}
 
 /** The aircraft being flown (its id); the one whose setup screen is open; a setup changed there. */
 const flown = ref<string>();
@@ -1523,11 +1391,9 @@ onBeforeUnmount(() => {
   stopFullscreenLeft();
   keepScreenOn(false);
   removeEventListener('online', onOnline);
-  removeEventListener('keydown', keyPressed);
   removeEventListener('keydown', recordingKey);
   removeEventListener('click', onUiClick, { capture: true });
   document.removeEventListener('visibilitychange', onVisibility);
-  clearTimeout(headsetTipTimer);
   clearTimeout(browsing);
   clearTimeout(hideHint);
   stopProfileSync();
