@@ -759,6 +759,20 @@ export async function secondThumb(page: Page, note: Note) {
     return { x: box.x + box.width / 2, y: box.y + box.height / 2, id };
   };
   const mode = page.locator('.qb button .mode'), flaps = page.locator('.flaps-lever .now');
+  // On a phone on its side the flaps' buttons lie just above the right stick: a finger that misses them does not take it.
+  const size = page.viewportSize()!;
+  await page.setViewportSize({ width: 780, height: 360 });
+  await drawn(page);
+  const lever = (await page.locator('.flaps-lever').boundingBox())!, right = page.locator('.stick').last();
+  const under = { x: lever.x + lever.width / 2, y: (await right.boundingBox())!.y - 3, id: 1 };
+  if (under.y - lever.y - lever.height > 20) note(`second thumb: the flaps are not beside the stick (${Math.round(under.y - lever.y - lever.height)} px), so a miss is not tried`);
+  await touch('touchStart', under);
+  await drawn(page);
+  const knobs = (await right.locator('.knob').boundingBox())!, frame = (await right.boundingBox())!;
+  if (Math.abs(knobs.y + knobs.height / 2 - frame.y - frame.height / 2) > 5) note('second thumb: a finger that misses the flaps takes the stick');
+  await touch('touchEnd', under);
+  await page.setViewportSize(size);
+  await drawn(page);
   const stick = await middle('.stick', 0);
   await touch('touchStart', stick);
   const tap = async (selector: string, slide = 0) => {

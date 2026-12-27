@@ -100,11 +100,14 @@ function down(e: PointerEvent) {
 }
 /** How far outside its frame a finger still takes the stick, px: less on a narrow screen, where the two are close. */
 const reach = () => Math.min(32, innerWidth * 0.06);
+const away = (e: PointerEvent, r: DOMRect) => Math.max(r.left - e.clientX, e.clientX - r.right, r.top - e.clientY, e.clientY - r.bottom);
+/** This near the flaps' buttons, px, a finger meant them: missed on the approach, they must not put the nose down. */
+const FLAPS = 20;
 /** A finger set down on the view just beside the stick means the stick, not to look around (platform/zoom.ts): buttons there still work. */
 function beside(e: PointerEvent) {
   if (e.pointerType !== 'touch' || pointer !== null || !props.touchable || !(e.target instanceof HTMLCanvasElement)) return;
-  const r = stick.value!.getBoundingClientRect();
-  if (Math.max(r.left - e.clientX, e.clientX - r.right, r.top - e.clientY, e.clientY - r.bottom) > reach()) return;
+  if (away(e, stick.value!.getBoundingClientRect()) > reach()) return;
+  if ([...document.querySelectorAll('.flaps-lever')].some((b) => away(e, b.getBoundingClientRect()) < FLAPS)) return;
   e.stopPropagation(); // or Babylon takes it for the canvas, and it looks around too
   down(e);
 }
