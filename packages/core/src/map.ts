@@ -5,6 +5,7 @@
 import type { Street } from './streetFile.ts';
 import type { SpotKind } from './aircraft.ts';
 import type { MapObjects } from './props.ts';
+import type { SpawnOptions } from './flightModel.ts';
 import type { Vec3 } from './math.ts';
 import type { SolidShape } from './solidShape.ts';
 import { terrainHeight, terrainReach, type Terrain } from './terrain.ts';
@@ -180,6 +181,8 @@ export interface MapAnchor {
   heading: number;
   /** Optional RC pilot eye position for Ground view when using this anchor. */
   pilot?: Vec3;
+  /** Starting here is starting in the air. */
+  spawn?: SpawnOptions;
 }
 
 export interface FieldMap {

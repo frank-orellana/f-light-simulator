@@ -194,7 +194,7 @@ export class FlightSession {
 
   /** Back on the runway, countdowns cleared. why: for flight recordings (putBack). */
   reset(why: PutBackWhy = 'asked') {
-    this.resetTo(this.start(), this.startAt?.heading ?? this.map.startHeading);
+    this.resetTo(this.start(), this.startAt?.heading ?? this.map.startHeading, this.startAt?.spawn);
     this.noteBack('start', why);
   }
 
@@ -203,7 +203,7 @@ export class FlightSession {
     this.crashLeft = undefined;
     this.outsideLeft = undefined;
     const grounded: Vec3 = [at[0], this.sim.world.heightAt(at[0], at[2]), at[2]];
-    this.aircraft.reset(grounded, heading, spawn);
+    this.aircraft.reset(grounded, heading, this.wet(at[0], at[2], grounded[1]) ? { ...spawn, afloat: true } : spawn);
     this.onReset();
     this.refresh();
   }

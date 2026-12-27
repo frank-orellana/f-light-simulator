@@ -20,10 +20,10 @@ import type { KeyBindings, KeyRates, KeySwitch } from '@f-light/core/keys';
 import { layoutOf } from '@f-light/core/telemetry';
 import {
   AIRCRAFT, createFlightModel, findAircraft, hasFlaps, isFlyable, type AircraftCategory, type AircraftSpec, type AirplaneLook,
-  raceViewOf, spotKindOf, startViewOf, viewsOf,
+  raceViewOf, startViewOf, viewsOf,
 } from '@f-light/core/aircraft';
 import { pilotBeside, pilotOnGround, type MapAnchor } from '@f-light/core/map';
-import { chosenStart } from '@f-light/core/starts';
+import { chosenStart, startKindOf, usualStart } from '@f-light/core/starts';
 import { terrainReach } from '@f-light/core/terrain';
 import { findMap } from '@f-light/core/maps';
 import { isShown } from '@f-light/core/release';
@@ -1562,7 +1562,7 @@ const flownFpv = computed(() => !!flownLook.value?.cockpit.fpv);
 /** A full-size aircraft's checklist (core checklists.ts), shown while open. */
 const flownChecklist = computed(() => {
   const a = flown.value ? findAircraft(flown.value) : undefined;
-  return a && checklistFor(a.category, a.flight?.look.cockpit.cabin);
+  return a && checklistFor(a.category, a.flight?.look.cockpit.cabin, a.floats);
 });
 const checklistOpen = ref(false);
 const startNumber = ref(0);
@@ -1650,6 +1650,7 @@ function changeSetup(id: string, setup: AircraftSetup) {
  */
 function useAircraft(id: string, keepPlace = false) {
   const spec = [findAircraft(id), ...AIRCRAFT].find((a) => a && isFlyable(a) && isShown('aircraft', a.id))!;
+  if (spec.floats !== findAircraft(flown.value ?? '')?.floats) keepPlace = false; // from water to wheels, or back
   look = withSetup(spec.flight!.look, profile.value.setups[spec.id]);
   flown.value = spec.id;
   renderer?.setAircraft(look);
@@ -1661,9 +1662,9 @@ function useAircraft(id: string, keepPlace = false) {
   else {
     // Each kind of aircraft starts at its own spot where the map has one (drones among the houses).
     // In free flight, where the player chose to.
-    const kind = spotKindOf(spec), { mode, start } = profile.value.flight;
+    const kind = startKindOf(spec), { mode, start } = profile.value.flight;
     const chosen = mode === 'freeflight' ? chosenStart(session.map, kind, start) : undefined;
-    session.startAt = chosen ?? session.map.spots?.[kind];
+    session.startAt = chosen ?? usualStart(session.map, kind);
     session.setAircraft(model);
     settleStart(chosen);
   }
@@ -1695,8 +1696,9 @@ function watchStart(elapsed: number) {
   if (Math.abs(ground - startWatch.ground) < 0.02) return;
   startWatch.ground = ground;
   groundLoading.value = false;
-  if (session.startWet()) {
-    session.startAt = session.map.spots?.[spotKindOf(findAircraft(flown.value!)!)];
+  const kind = startKindOf(findAircraft(flown.value!)!);
+  if (kind !== 'seaplane' && session.startWet()) {
+    session.startAt = usualStart(session.map, kind);
     settleStart(undefined);
     showHint(t.starts.wasWater, FAILED_MS);
   }

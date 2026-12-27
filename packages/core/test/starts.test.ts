@@ -8,7 +8,7 @@ import { MARSHFIELD } from '../src/marshfield.ts';
 import type { Vec3 } from '../src/math.ts';
 import { fieldMapFromManifest, type PlaceManifest } from '../src/place.ts';
 import { FlightSession, OUTSIDE_RESET } from '../src/session.ts';
-import { chosenStart, LISTED_STARTS, onMap, readStart, startPoints } from '../src/starts.ts';
+import { chosenStart, LISTED_STARTS, onMap, readStart, startFits, startPoints } from '../src/starts.ts';
 import { TOWN_AIRFIELD } from '../src/town.ts';
 
 const place = (slug: string): FieldMap => fieldMapFromManifest(
@@ -87,4 +87,11 @@ test('water is no place to start', () => {
   const row = grid.rows.findIndex((r) => r.length > 0);
   assert.equal(wet([(grid.rows[row][0] + 0.5) * grid.cell - grid.reach, (row + 0.5) * grid.cell - grid.reach]), true);
   assert.equal(wet([MARSHFIELD.start[0], MARSHFIELD.start[2]]), false);
+});
+
+test('what floats starts on water only, and nothing else there', () => {
+  const boston = place('kbos'), ids = (kind: Parameters<typeof startPoints>[1]) => startPoints(boston, kind).map((p) => p.id);
+  assert.deepEqual(ids('seaplane'), ['harbour', 'charlesRiver']);
+  for (const kind of ['airplane', 'helicopter', 'drone'] as const) assert.ok(!ids(kind).includes('harbour') && !startFits('kbos', kind, { map: 'kbos', id: 'harbour' }));
+  assert.ok(startFits('kbos', 'seaplane', { map: 'kbos', id: 'harbour' }) && !startFits('kbos', 'seaplane', { map: 'kbos', id: 'runway-09' }));
 });

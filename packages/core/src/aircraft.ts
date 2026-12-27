@@ -233,6 +233,19 @@ export const TOURER: AirplaneSpec = {
   mixer: { throttleToRoll: 0.026 },
 };
 
+/**
+ * Tourer on floats: the Tourer with two floats for wheels, as such tourers fly in Alaska: 180 hp and a propeller
+ * of a finer pitch to get over the hump, heavier, slower for the floats' drag. The two hold up 1.9 times its weight.
+ */
+export const TOURER_FLOATS: AirplaneSpec = {
+  ...TOURER,
+  mass: 1100,
+  body: { ...TOURER.body, frontDrag: 0.37 },
+  motor: { ...TOURER.motor, piston: { power: 134e3, ratedRpm: 2700, idleRpm: 600, fuel: 200 }, prop: { diameter: 1.9, pitch: 1.2 } },
+  gearHeight: 1.9,
+  floats: { track: 2.3, keel: 1.9, bow: 2.6, step: -0.3, stern: -2.8, beam: 0.76, height: 0.6 },
+};
+
 /** The Cadet's flight data, measured from its model file (docs/MODELS.md, "Aircraft") when first asked for. */
 let measuredCadet: { spec: AirplaneSpec; eye: Vec3 } | undefined;
 function cadet() {
@@ -254,6 +267,8 @@ export interface AircraftSpec {
   brand?: AircraftBrand;
   /** The modes it is offered in; missing: every mode. */
   modes?: FlightMode[];
+  /** It floats: it may start on water, take off from it and land on it. */
+  floats?: true;
   /** Missing until the aircraft has a flight model; shown as coming soon. */
   flight?: FlightSpec & { look: AirplaneLook };
 }
@@ -324,6 +339,22 @@ export const AIRCRAFT: AircraftSpec[] = [
         span: 11, length: 8.6, chord: 1.48, wingY: 1,
         fuselage: [0.95, 0.95, 0.95], wing: [0.92, 0.92, 0.92], trim: [0.12, 0.22, 0.5],
         // In the cabin under the wing, looking over the cowl.
+        cockpit: { eye: [0, 0.85, 0.4], width: 1.1, cabin: true },
+        onboard: { eye: [0, 3.2, -8], pitchDown: 0.18, fov: 1.6 },
+        chase: { distance: 24, height: 6 },
+      },
+    },
+  },
+  {
+    // The Tourer on floats, for water only: no wheels in them.
+    id: 'floatplane', category: 'airplane', scale: 'fullSize', span: 11, mass: TOURER_FLOATS.mass, floats: true,
+    modes: ['freeflight'],
+    flight: {
+      model: 'airplane', spec: TOURER_FLOATS,
+      look: {
+        model: 'aircraft/floatplane', struts: true,
+        span: 11, length: 8.6, chord: 1.48, wingY: 1,
+        fuselage: [0.95, 0.95, 0.95], wing: [0.92, 0.92, 0.92], trim: [0.12, 0.22, 0.5],
         cockpit: { eye: [0, 0.85, 0.4], width: 1.1, cabin: true },
         onboard: { eye: [0, 3.2, -8], pitchDown: 0.18, fov: 1.6 },
         chase: { distance: 24, height: 6 },

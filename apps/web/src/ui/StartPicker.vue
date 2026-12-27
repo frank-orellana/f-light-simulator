@@ -2,16 +2,15 @@
 // Where a free flight starts (core starts.ts): the map from above with its named places, which are also in a list for
 // keys and controllers, and for RC aircraft a tap anywhere on it, off the water.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
-import type { SpotKind } from '@f-light/core/aircraft';
 import { flyingArea, type FieldMap } from '@f-light/core/map';
-import { chosenStart, onMap, startPoints, startsAnywhere, type StartChoice } from '@f-light/core/starts';
+import { chosenStart, onMap, startPoints, startsAnywhere, usualStart, type StartChoice, type StartKind } from '@f-light/core/starts';
 import { t } from '../i18n';
 import { reportAsyncError } from '../platform/errors';
 import { resolveMap, type ResolvedPlaceEntry } from '../platform/places';
 import { startName } from './startName';
 import { createStartMap, type MapView } from './startMap';
 
-const props = defineProps<{ map: string; kind: SpotKind; places: readonly ResolvedPlaceEntry[] }>();
+const props = defineProps<{ map: string; kind: StartKind; places: readonly ResolvedPlaceEntry[] }>();
 const start = defineModel<StartChoice | undefined>({ required: true });
 defineEmits<{ done: [] }>();
 
@@ -26,7 +25,7 @@ const own = computed(() => (start.value && 'at' in start.value ? start.value : u
 const at = computed(() => {
   const map = field.value;
   if (!map) return undefined;
-  const a = chosenStart(map, props.kind, start.value) ?? map.spots?.[props.kind] ?? { position: map.start, heading: map.startHeading };
+  const a = chosenStart(map, props.kind, start.value) ?? usualStart(map, props.kind) ?? { position: map.start, heading: map.startHeading };
   return { x: a.position[0], z: a.position[2], heading: a.heading };
 });
 

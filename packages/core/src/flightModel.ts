@@ -84,6 +84,8 @@ export const movingParts = (): MovingParts =>
 export interface SpawnOptions {
   /** Height above ground at `at` (m). Absent or <= 0: parked on the ground. */
   agl?: number;
+  /** `at` is on water: one that floats starts afloat. */
+  afloat?: boolean;
   /** Initial forward airspeed along `heading` (m/s) when airborne. */
   speed?: number;
 }

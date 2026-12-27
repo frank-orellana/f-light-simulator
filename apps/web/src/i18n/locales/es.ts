@@ -266,6 +266,10 @@ export const es: Messages = {
       helicopter: {
         beforeLiftOff: 'Antes de despegar', liftOff: 'Despegue', beforeLanding: 'Antes del aterrizaje', afterLanding: 'Después del aterrizaje',
       },
+      seaplane: {
+        beforeTakeoff: 'Antes del despegue', takeoff: 'Despegue', climb: 'Ascenso',
+        beforeLanding: 'Antes del amerizaje', afterLanding: 'Después del amerizaje',
+      },
     } as Record<string, Record<string, string>>,
     items: {
       airplane: {
@@ -281,6 +285,15 @@ export const es: Messages = {
         raise: 'Sube el colectivo despacio hasta el estacionario', heading: 'Mantén el rumbo con los pedales', drift: 'Detén la deriva con el cíclico',
         slow: 'Reduce a paso de peatón sobre el punto', descend: 'Baja el colectivo con suavidad',
         collectiveFull: 'Colectivo abajo del todo', rotorRpm: 'Velocidad del rotor en verde',
+      },
+      seaplane: {
+        engine: 'Motor en marcha', flaps: 'Flaps en uno o dos puntos', trim: 'Compensador para el despegue',
+        controls: 'Mandos libres y en el sentido correcto', water: 'Agua despejada por delante',
+        stickBack: 'Mantén el morro arriba', throttle: 'Gas a fondo', ease: 'Cuando se levante sobre el agua, baja un poco el morro',
+        straight: 'Mantén el rumbo con el timón', liftOff: 'A velocidad de vuelo, sube el morro con suavidad',
+        flapsUp: 'Flaps arriba al ascender', climbTrim: 'Compensa para el ascenso',
+        power: 'Reduce potencia para el descenso', landingFlaps: 'Flaps abajo por pasos', noseUp: 'Toca el agua despacio, con el morro algo arriba y sin ir de lado',
+        idle: 'Gas al ralentí: el agua lo frena', rudders: 'Gira con el timón: mueve los timones de agua', flapsAway: 'Flaps arriba',
       },
     } as Record<string, Record<string, string>>,
   },
@@ -652,6 +665,7 @@ export const es: Messages = {
       fenway: 'Fenway Park',
       esplanade: 'Charles River Esplanade',
       castleIsland: 'Castle Island',
+      sea: 'En el mar, frente a la playa', harbour: 'En el puerto', charlesRiver: 'En el río Charles',
       crissyField: 'Crissy Field',
       twinPeaks: 'Twin Peaks',
       doloresPark: 'Dolores Park',
@@ -692,6 +706,7 @@ export const es: Messages = {
     cadet: { name: 'Cadet 140', description: 'Entrenador de ala alta. Estable y noble: el lugar para empezar.' },
     kestrel: { name: 'Kestrel 160', description: 'Entrenador de ala baja más grande. Más pesado y tranquilo, con tasas suaves.' },
     tourer: { name: 'Tourer', description: 'Avioneta de ala alta de cuatro plazas, a escala real. Mucho más rápida: dale espacio.' },
+    floatplane: { name: 'Tourer con flotadores', description: 'Hidroavión a escala real: la Tourer sobre dos flotadores. Despega del agua y ameriza en ella.' },
     heliTrainer: { name: '450 Electric Sport', description: 'Helicóptero RC clase 450 sin flybar, con batería 3S: régimen del rotor gobernado y cola con bloqueo de rumbo. Primero, el estacionario.' },
     heliPiston: { name: 'Piston Trainer', description: 'Helicóptero de entrenamiento a pistón, biplaza, a escala real. Poca potencia de sobra: vigila las rpm del rotor.' },
     whoop: { name: 'Whoop 75', description: 'Whoop diminuto 1S sin escobillas, con hélices carenadas, volado por su cámara. Rebota contra todo.' },

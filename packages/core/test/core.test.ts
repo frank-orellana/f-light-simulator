@@ -161,6 +161,7 @@ test('every flyable aircraft takes off and answers the sticks the right way', ()
     const m = createFlightModel(a.flight!);
     run(m, {}, 2);
     assert.ok(m.state.onGround && !m.state.crashed, `${a.id} parked`);
+    if (a.floats) m.reset([0, 0, 0], 0, { agl: 5, speed: 38 }); // off water only: floats.test.ts
     run(m, { throttle: 1 }, 4 * k); // full size: a piston engine pulls less per kg
     run(m, { throttle: 1, pitch: 0.2 }, 4 * k);
     assert.ok(!m.state.crashed && m.state.position[1] > 3, `${a.id} height ${m.state.position[1]}`);
@@ -338,7 +339,7 @@ test('race settings: the track\'s guide and the ghost by default; saved values k
 test('each aircraft has a start spot kind: RC or full-size airplane or helicopter, or drone', () => {
   const kinds = Object.fromEntries(AIRCRAFT.map((a) => [a.id, spotKindOf(a)]));
   assert.deepEqual(kinds, {
-    cadet: 'rcAirplane', kestrel: 'rcAirplane', tourer: 'airplane',
+    cadet: 'rcAirplane', kestrel: 'rcAirplane', tourer: 'airplane', floatplane: 'airplane',
     heliTrainer: 'rcHelicopter', heliPiston: 'helicopter', whoop: 'drone', racer: 'drone',
   });
   for (const a of AIRCRAFT) assert.equal(a.scale === 'fullSize', Boolean(a.flight?.look.cockpit.cabin), `${a.id}: full size has a cabin`);

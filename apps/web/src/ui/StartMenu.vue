@@ -6,12 +6,11 @@ import '@fontsource/barlow-condensed/700.css';
 import {
   AIRCRAFT_CATEGORIES, AVAILABLE_MODES, FLIGHT_MODES, findAircraft, isFlyable,
   type AircraftCategory, type AircraftSpec, type FlightMode,
-  spotKindOf,
 } from '@f-light/core/aircraft';
 import { ASSIST_LEVELS, DEFAULT_ASSIST, isAssistLevel, type AssistLevel } from '@f-light/core/assist';
 import { findLesson } from '@f-light/core/lessons';
 import { findMap, MAPS, type MapId } from '@f-light/core/maps';
-import { startFits, type StartChoice } from '@f-light/core/starts';
+import { startFits, startKindOf, type StartChoice } from '@f-light/core/starts';
 import { isShown } from '@f-light/core/release';
 import { filterPlaces } from '@f-light/core/place';
 import type { FoundPlace } from '@f-light/core/placeSearch';
@@ -106,7 +105,7 @@ const map = ref<string>(isShown('maps', initialMap) ? initialMap : (releasedMaps
 const mapQuery = ref('');
 /** Where it starts, picked for one map; another map or kind of aircraft may have no such place. */
 const pickedStart = ref<StartChoice | undefined>(props.initial.start);
-const start = computed(() => (startFits(map.value, spotKindOf(aircraft.value), pickedStart.value) ? pickedStart.value : undefined));
+const start = computed(() => (startFits(map.value, startKindOf(aircraft.value), pickedStart.value) ? pickedStart.value : undefined));
 const remoteAirports = ref<FoundPlace[]>([]);
 const searchingAirports = ref(false);
 const searchFailed = ref(false);
@@ -922,7 +921,7 @@ defineExpose({ navigate, confirm, goBack, escape });
     </template>
 
     <StartPicker
-      v-else-if="screen === 'starts'" :model-value="start" :map="map" :kind="spotKindOf(aircraft)" :places="places ?? []"
+      v-else-if="screen === 'starts'" :model-value="start" :map="map" :kind="startKindOf(aircraft)" :places="places ?? []"
       @update:model-value="pickedStart = $event" @done="screen = 'select'"
     />
 

@@ -123,7 +123,7 @@ structures, boxes such as a runway's pavement, a hangar or a building.
   steerable tail or nose wheel, brakes later.
 - **Surfaces:** each top is grass, asphalt or concrete, with its own rolling and sideways
   friction (`SURFACES` in `world.ts`). The terrain can be water (a map's `WaterGrid`, from
-  land cover): touching it is a crash, however gentle.
+  land cover): touching it is a crash, however gentle, but for a seaplane's floats ("Floats").
 - **Structures:** a point inside one leaves by the face it came in by (landing on a runway
   or a roof, hitting a wall): each contact remembers where it last was outside (within 1 m;
   else the nearest face). So a point past a thin box's middle (a gate's post) is not pushed
@@ -144,6 +144,26 @@ structures, boxes such as a runway's pavement, a hangar or a building.
 - **Crash:** a contact's impact speed or force over its limit (wheels tolerate more than a
   wingtip; each quad sets its own, so a whoop survives what breaks a 5"), or the prop
   touching the ground under power.
+
+### Floats
+`floats.ts`, for an airplane with `AirplaneSpec.floats` (the Tourer on floats, `floatplane`). Each float is cut
+across into 11 sections, and each feels the water where it is:
+- **Buoyancy** by how much of the section is under, along the water's own up; the two hold 1.9 times the weight.
+- **Planing:** a section pushes down the water that the one ahead of it did not, which lifts it. Behind the step
+  the bottom starts again, higher, so on the step the stern runs dry. Held too high (over 9°), the stern drags again.
+- **Drag:** skin friction, and the floats' own waves, most at the hump (about 6 m/s): in all a fifth of the weight.
+- **Sideways:** a plate's drag and a keel's lift. **Water rudders** at the sterns turn with the rudder; out of the
+  water on the step, the air rudder does.
+- **Crash:** meeting the water sinking over 3.6 m/s, sliding sideways over 6 m/s, a bow dug in at speed, or anything
+  else of the aircraft in the water. Then it ditches as every other aircraft (`stepWaterCrash`).
+- The keels are contacts too, skids, for land and for the bottom of shallow water: it can beach, not take off from land.
+
+Fitted to typical figures for such a floatplane, not to one's own test data: at full power with a notch of flaps it
+leaves the water after some 35 s and 650 m, at 30 m/s. Hold the nose up at first, let it down to about 6° once it
+planes, and raise it again at flying speed.
+
+Where it starts: `AircraftSpec.floats` says that it may be on water, and only there; the places are in `starts.ts`
+(room `water`): Marshfield's sea, Boston's harbour and the Charles. On a map without one it starts in the air.
 
 ## The mixer
 Aircraft data says how controls reach the parts:

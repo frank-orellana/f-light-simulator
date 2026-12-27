@@ -28,13 +28,14 @@ const fly = (m: ReturnType<typeof upset>, c: Partial<Controls>, seconds: number)
 };
 
 test('easy and trainer: hands off they level; full stick banks and pitches only so far', () => {
-  for (const { id } of AIRPLANES) {
+  for (const { id, floats } of AIRPLANES) {
+    const throttle = floats ? 1 : 0.6; // heavier, and more drag: that climb takes all its power
     for (const [level, bank, pitch] of [['easy', 30, 20], ['trainer', 45, 30]] as const) {
       const m = upset(id, level);
-      assert.ok(Math.abs(fly(m, {}, 3).roll) < 3, `${id} ${level} levels`);
-      assert.ok(Math.abs(fly(m, { roll: 1 }, 4).roll - bank) < 4, `${id} ${level} bank`);
-      assert.ok(Math.abs(fly(m, {}, 3).roll) < 3, `${id} ${level} levels again`);
-      assert.ok(Math.abs(fly(m, { pitch: 1 }, 2).pitch - pitch) < 4, `${id} ${level} pitch`);
+      assert.ok(Math.abs(fly(m, { throttle }, 3).roll) < 3, `${id} ${level} levels`);
+      assert.ok(Math.abs(fly(m, { roll: 1, throttle }, 4).roll - bank) < 4, `${id} ${level} bank`);
+      assert.ok(Math.abs(fly(m, { throttle }, 3).roll) < 3, `${id} ${level} levels again`);
+      assert.ok(Math.abs(fly(m, { pitch: 1, throttle }, 2).pitch - pitch) < 4, `${id} ${level} pitch`);
       assert.ok(!m.state.crashed);
     }
   }

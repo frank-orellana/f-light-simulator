@@ -3,6 +3,7 @@
 // roof, a wall), with that surface's friction. A crash is a contact hitting or sliding harder
 // than it can take, or touching water or a tree. Allocation-free per step.
 import type { AircraftState } from './flightModel.ts';
+import type { FloatsSpec } from './floats.ts';
 import { integrate, REST_DEPTH, type Body } from './rigidBody.ts';
 const G = 9.81;
 import {
@@ -25,6 +26,8 @@ export interface Contact {
   /** Skids: the sliding speed below which their grip fades, m/s; default 0.05. Wider for a
    *  tall, narrow aircraft, whose grip would otherwise rock it at the fixed step. */
   slip?: number;
+  /** A float's keel: water holds the float up (floats.ts), and only the bottom under it touches this. */
+  floats?: boolean;
 }
 
 /** Where an RC airplane touches the ground, in body axes from the centre of gravity. */
@@ -62,6 +65,16 @@ export function tricycleContacts({ span, tipY, rootY = tipY, nose, tail, gearHei
     { at: [-span / 4, midY, 0], crashSpeed: 1.5, crashSlide: 8 },
     { at: [span / 4, midY, 0], crashSpeed: 1.5, crashSlide: 8 },
   ];
+}
+
+/** A seaplane's: its floats' keels, bow and step, in the place of wheels. */
+export function floatContacts(shape: AirplaneShape, { track, keel, bow, step, stern, height }: FloatsSpec): Contact[] {
+  const keels = [-track / 2, track / 2].flatMap((x): Contact[] => [
+    { at: [x, -keel, step + 0.5 * (bow - step)], wheel: 'skid', crashSpeed: 3, floats: true },
+    { at: [x, -keel, step], wheel: 'skid', crashSpeed: 3, floats: true },
+    { at: [x, 0.6 * height - keel, stern], wheel: 'skid', crashSpeed: 3, floats: true },
+  ]);
+  return [...keels, ...tricycleContacts(shape).filter((c) => !c.wheel)];
 }
 
 /** How hard the ground pushes back: per contact, N/m and N·s/m. */
@@ -167,7 +180,9 @@ export function contactForces(
     rotateInto(p, q, c.at);
     addScaled(p, s.position, 1);
     const near = out.known[i] && magnitude(p[0] - last[0], p[1] - last[1], p[2] - last[2]) < LOST;
-    const { depth, normal: n } = world.touchAt(p, hit, near ? last : undefined);
+    const touched = world.touchAt(p, hit, near ? last : undefined), n = touched.normal;
+    // Whole, a seaplane is in the water without ditching.
+    const depth = c.floats && !s.crashed && hit.surface === 'water' && touched.depth > 0 ? touched.depth - hit.waterDepth : touched.depth;
     if (depth <= 0) {
       setVec(last, p[0], p[1], p[2]);
       out.known[i] = true;
@@ -178,7 +193,7 @@ export function contactForces(
     rotateInto(v, q, v);
     addScaled(v, s.velocity, 1);
     const vn = dot(v, n);
-    if (hit.surface === 'water') {
+    if (hit.surface === 'water' && !(c.floats && !s.crashed)) {
       out.inWater = true;
       out.crashed = true;
       const size = sizeOf(contacts), share = spring.mass / contacts.length;

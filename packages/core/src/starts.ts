@@ -1,6 +1,6 @@
 // Where a free flight starts: each map's named places, and for RC aircraft anywhere on it (docs/DECISIONS.md, Maps and
 // content). The places are the runways' ends, which every map has, and what is listed here by map.
-import { RC_SPOT_KINDS, type SpotKind } from './aircraft.ts';
+import { RC_SPOT_KINDS, spotKindOf, type AircraftSpec, type SpotKind } from './aircraft.ts';
 import { flyingArea, geoToLocal, pilotBeside, type FieldMap, type MapAnchor } from './map.ts';
 
 const DEG = Math.PI / 180;
@@ -11,8 +11,16 @@ export type StartChoice = { map: string; id: string } | { map: string; at: [x: n
 /** A named place to start. runway: the end's number, to be named by it; else the name is in the game's texts, by id. */
 export interface StartPoint { id: string; runway?: string; x: number; z: number; heading: number }
 
-/** Who a listed place has room for: all, all but full-size airplanes (hover), or RC aircraft only. */
-type Room = 'all' | 'hover' | 'rc';
+/** What starts at a place: a kind of aircraft with its own spots on every map, or one that floats, which starts on water. */
+export type StartKind = SpotKind | 'seaplane';
+export const startKindOf = (a: Pick<AircraftSpec, 'category' | 'scale' | 'floats'>): StartKind => (a.floats ? 'seaplane' : spotKindOf(a));
+const isRc = (kind: StartKind) => (RC_SPOT_KINDS as readonly StartKind[]).includes(kind);
+
+/**
+ * Who a listed place has room for: all on wheels or skids, those but full-size airplanes (hover), RC aircraft only, or what
+ * floats (water: level, 1.2 km and more of it open ahead). A map's first one on water is where a seaplane usually starts.
+ */
+type Room = 'all' | 'hover' | 'rc' | 'water';
 interface Listed { id: string; at: { geo: [lat: number, lon: number] } | { local: [x: number, z: number] }; heading_deg: number; room: Room }
 
 const geo = (id: string, lat: number, lon: number, heading_deg: number, room: Room = 'hover'): Listed => ({ id, at: { geo: [lat, lon] }, heading_deg, room });
@@ -22,9 +30,10 @@ const LISTED: Record<string, readonly Listed[]> = {
   town: [
     local('mainRunway', 70, -300, 0, 'all'), local('smallStrip', 0, -40, 0), local('apron', 100, -15, 0, 'all'), local('houses', 180, 100, 0, 'rc'), local('loungeRoof', -42, -20, 0, 'rc'),
   ],
-  marshfield: [local('houses', -409, 134, 30, 'rc'), geo('greenHarborBeach', 42.07887, -70.6461, 230, 'rc')],
+  marshfield: [local('sea', 956, 1675, 135, 'water'), local('houses', -409, 134, 30, 'rc'), geo('greenHarborBeach', 42.07887, -70.6461, 230, 'rc')],
   kowd: [geo('blueHill', 42.2119, -71.1143, 45, 'rc')],
   kbos: [
+    local('harbour', -1400, -2220, 90, 'water'), geo('charlesRiver', 42.3556, -71.09, 62, 'water'),
     geo('bostonCommon', 42.3536, -71.0664, 60), geo('fenway', 42.3467, -71.0970, 225, 'rc'), geo('esplanade', 42.35687, -71.07385, 240),
     geo('castleIsland', 42.3373, -71.01203, 60),
   ],
@@ -41,14 +50,16 @@ export const RUNWAY = 'runway-';
 /** How far past its threshold an aircraft stands on a runway, m; at most this part of a short one. */
 const PAST_THRESHOLD = 30, OF_LENGTH = 0.05;
 
-const hasRoom = ({ room }: Listed, kind: SpotKind) => room === 'all' || RC_SPOT_KINDS.includes(kind) || (room === 'hover' && kind === 'helicopter');
+const hasRoom = ({ room }: Listed, kind: StartKind) => (room === 'water' || kind === 'seaplane' ? room === 'water' && kind === 'seaplane'
+  : room === 'all' || isRc(kind) || (room === 'hover' && kind === 'helicopter'));
 
-/** The named places of this map with room for this kind of aircraft: the listed ones, then each runway from either end, the longest first. */
-export function startPoints(map: FieldMap, kind: SpotKind): StartPoint[] {
+/** The named places of this map with room for this kind of aircraft: the listed ones, then (but for what floats) each runway from either end, the longest first. */
+export function startPoints(map: FieldMap, kind: StartKind): StartPoint[] {
   const listed = (LISTED[map.id] ?? []).filter((l) => hasRoom(l, kind)).flatMap((l): StartPoint[] => {
     const at = 'local' in l.at ? l.at.local : map.origin && geoToLocal(map.origin, ...l.at.geo);
     return at ? [{ id: l.id, x: at[0], z: at[1], heading: l.heading_deg * DEG }] : [];
   });
+  if (kind === 'seaplane') return listed;
   const runways = map.structures.filter((s) => s.kind === 'runway' && s.runway).sort((a, b) => b.length - a.length);
   return [...listed, ...runways.flatMap((s) => s.runway!.ends.map((end, i): StartPoint => {
     const heading = (s.heading ?? 0) + (i ? Math.PI : 0);
@@ -58,30 +69,40 @@ export function startPoints(map: FieldMap, kind: SpotKind): StartPoint[] {
 }
 
 /** Whether this kind of aircraft can start anywhere on the map, not only at its named places. */
-export const startsAnywhere = (kind: SpotKind) => RC_SPOT_KINDS.includes(kind);
+export const startsAnywhere = isRc;
 
 /** Whether the choice is one for this map and this kind of aircraft, as far as is known without loading the map. */
-export function startFits(map: string, kind: SpotKind, choice: StartChoice | undefined): choice is StartChoice {
+export function startFits(map: string, kind: StartKind, choice: StartChoice | undefined): choice is StartChoice {
   if (choice?.map !== map) return false;
   if (!('id' in choice)) return startsAnywhere(kind);
   const listed = LISTED[map]?.find((l) => l.id === choice.id);
-  return listed ? hasRoom(listed, kind) : choice.id.startsWith(RUNWAY);
+  return listed ? hasRoom(listed, kind) : kind !== 'seaplane' && choice.id.startsWith(RUNWAY);
 }
 
 /** Whether x, z is on the map: in its flying area, or as near to one of its named places (San Francisco is 20 km from its airport). */
 export function onMap(map: FieldMap, x: number, z: number): boolean {
   const reach = flyingArea(map), near = (px: number, pz: number) => Math.max(Math.abs(x - px), Math.abs(z - pz)) <= reach;
-  return near(0, 0) || startPoints(map, 'drone').some((p) => near(p.x, p.z));
+  return near(0, 0) || [...startPoints(map, 'drone'), ...startPoints(map, 'seaplane')].some((p) => near(p.x, p.z));
 }
 
 /** Where the choice puts this kind of aircraft on this map; undefined: at its usual place (none chosen, for another map, or not for this kind). */
-export function chosenStart(map: FieldMap, kind: SpotKind, choice: StartChoice | undefined): MapAnchor | undefined {
+export function chosenStart(map: FieldMap, kind: StartKind, choice: StartChoice | undefined): MapAnchor | undefined {
   if (choice?.map !== map.id) return undefined;
   const place = 'id' in choice ? startPoints(map, kind).find((p) => p.id === choice.id)
     : startsAnywhere(kind) && onMap(map, ...choice.at) ? { x: choice.at[0], z: choice.at[1], heading: choice.heading } : undefined;
   if (!place) return undefined;
   const position: MapAnchor['position'] = [place.x, 0, place.z];
-  return { position, heading: place.heading, ...(RC_SPOT_KINDS.includes(kind) ? { pilot: pilotBeside(position, place.heading) } : {}) };
+  return { position, heading: place.heading, ...(isRc(kind) ? { pilot: pilotBeside(position, place.heading) } : {}) };
+}
+
+/** Where a seaplane starts on a map with no water for it: flying, over the map's start (m, m/s). */
+const OVER_LAND = { agl: 300, speed: 42 };
+
+/** The usual place of this kind of aircraft on this map; undefined: the map's start. */
+export function usualStart(map: FieldMap, kind: StartKind): MapAnchor | undefined {
+  if (kind !== 'seaplane') return map.spots?.[kind];
+  const [water] = startPoints(map, kind);
+  return water ? { position: [water.x, 0, water.z], heading: water.heading } : { position: map.start, heading: map.startHeading, spawn: OVER_LAND };
 }
 
 /** The same start picked, or none both times. */

@@ -273,6 +273,10 @@ export const en = {
       helicopter: {
         beforeLiftOff: 'Before lift-off', liftOff: 'Lift-off', beforeLanding: 'Before landing', afterLanding: 'After landing',
       },
+      seaplane: {
+        beforeTakeoff: 'Before takeoff', takeoff: 'Takeoff', climb: 'Climb',
+        beforeLanding: 'Before landing', afterLanding: 'After landing',
+      },
     } as Record<string, Record<string, string>>,
     items: {
       airplane: {
@@ -288,6 +292,15 @@ export const en = {
         raise: 'Raise the collective slowly to a hover', heading: 'Hold the heading with the pedals', drift: 'Stop any drift with the cyclic',
         slow: 'Slow to walking pace over the spot', descend: 'Lower the collective gently',
         collectiveFull: 'Collective fully down', rotorRpm: 'Rotor speed in the green',
+      },
+      seaplane: {
+        engine: 'Engine running', flaps: 'Flaps one or two notches', trim: 'Trim set for takeoff',
+        controls: 'Controls move freely and the right way', water: 'Open water ahead',
+        stickBack: 'Hold the nose up', throttle: 'Full throttle', ease: 'As it rises onto the water, let the nose down a little',
+        straight: 'Keep straight with the rudder', liftOff: 'At flying speed, raise the nose gently',
+        flapsUp: 'Flaps up once climbing', climbTrim: 'Trim for the climb',
+        power: 'Power back for the descent', landingFlaps: 'Flaps down in steps', noseUp: 'Touch down slowly, nose a little up, not sideways',
+        idle: 'Throttle to idle: the water slows it down', rudders: 'Turn with the rudder: it moves the water rudders', flapsAway: 'Flaps up',
       },
     } as Record<string, Record<string, string>>,
   },
@@ -671,6 +684,7 @@ export const en = {
       fenway: 'Fenway Park',
       esplanade: 'Charles River Esplanade',
       castleIsland: 'Castle Island',
+      sea: 'On the sea, off the beach', harbour: 'On the harbour', charlesRiver: 'On the Charles River',
       crissyField: 'Crissy Field',
       twinPeaks: 'Twin Peaks',
       doloresPark: 'Dolores Park',
@@ -711,6 +725,7 @@ export const en = {
     cadet: { name: 'Cadet 140', description: 'High-wing trainer. Stable and forgiving: the place to start.' },
     kestrel: { name: 'Kestrel 160', description: 'Larger low-wing trainer. Heavier and calmer, with gentler rates.' },
     tourer: { name: 'Tourer', description: 'Full-size four-seat high-wing tourer. Much faster: give it room.' },
+    floatplane: { name: 'Tourer on floats', description: 'Full-size seaplane: the Tourer on two floats. Takes off from water and lands on it.' },
     heliTrainer: { name: '450 Electric Sport', description: '450-class flybarless RC helicopter on a 3S pack: governed headspeed and a heading-hold tail. Hover first.' },
     heliPiston: { name: 'Piston Trainer', description: 'Full-size two-seat piston trainer helicopter. Little power to spare: watch the rotor rpm.' },
     whoop: { name: 'Whoop 75', description: 'Tiny 1S brushless whoop in ducts, flown through its camera. Bounces off things.' },

@@ -36,7 +36,7 @@ const CHECKS: Record<ChecklistKind, Record<string, { goal: StepGoal; hint?: Cont
     collectiveDown: { goal: control('collective', { max: 0.05 }), hint: { control: 'collective', direction: -1 } },
     pedals: { goal: control('yaw', { min: -0.1, max: 0.1 }) },
     collectiveFull: { goal: control('collective', { max: 0.02 }), hint: { control: 'collective', direction: -1 } },
-  },
+  },  seaplane: {}, // no lesson has it
 };
 
 /** Whether the game can see an item done (else it is read). */

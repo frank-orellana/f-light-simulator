@@ -5,9 +5,10 @@ import {
   AIRFOILS, coefficients, flapEffectiveness, liftSlope, type Airfoil, type AirfoilName,
 } from './aero.ts';
 import {
-  contactForces, contactResult, resetContactResult, stepWaterCrash, suspension, tricycleContacts, type Contact, type Suspension,
+  contactForces, contactResult, floatContacts, resetContactResult, stepWaterCrash, suspension, tricycleContacts, type Contact, type Suspension,
 } from './contacts.ts';
 import { airborneState, movingParts, parkedState, type AircraftState, type FlightModel, type SpawnOptions } from './flightModel.ts';
+import { Floats, type FloatsSpec } from './floats.ts';
 import { flownRates, FULL_THROWS, shapeStick, type Controls, type StickRates } from './input.ts';
 import {
   addScaled, crossInto, dot, magnitude, rotateInto, setVec, unrotateInto, vec3, type Vec3,
@@ -86,6 +87,8 @@ export interface AirplaneSpec {
   gearTrack?: number;
   /** Where the nose wheel and the main wheels are, along z. Missing: from the body's ends. */
   axles?: [nose: number, main: number];
+  /** A seaplane's floats, in the place of wheels. */
+  floats?: FloatsSpec;
   /** How the controls reach the surfaces and the motor. Default: the normal setup. */
   mixer?: MixerSpec;
   /**
@@ -209,6 +212,7 @@ export class ComponentAirplane implements FlightModel {
   private readonly contacts: Contact[];
   private readonly spring: Suspension;
   private readonly wheelbase: number;
+  private readonly floats?: Floats;
   private readonly bodyAreas: Vec3;
   private readonly bodyDrag: Vec3;
   private readonly wingAspect: number;
@@ -240,7 +244,7 @@ export class ComponentAirplane implements FlightModel {
     this.panels = buildPanels(spec);
     const { wing, stabiliser, body } = spec;
     this.body = { mass: spec.mass, inertia: spec.inertia ?? airplaneInertia(spec.mass, wing.span, body.length) };
-    this.contacts = tricycleContacts({
+    const shape = {
       span: wing.span,
       tipY: wing.at[1] + wing.span / 2 * Math.sin(wing.dihedral ?? 0),
       rootY: wing.at[1],
@@ -249,7 +253,9 @@ export class ComponentAirplane implements FlightModel {
       gearHeight: spec.gearHeight,
       gearTrack: spec.gearTrack,
       axles: spec.axles,
-    });
+    };
+    if (spec.floats) this.floats = new Floats(spec.floats, spec.mass);
+    this.contacts = spec.floats ? floatContacts(shape, spec.floats) : tricycleContacts(shape);
     this.spring = suspension(spec.mass, 3);
     this.wheelbase = this.contacts[0].at[2] - this.contacts[1].at[2];
     this.bodyAreas = [body.length * body.height, body.length * body.width, body.width * body.height];
@@ -267,15 +273,16 @@ export class ComponentAirplane implements FlightModel {
 
   private restHeight() { return this.spec.gearHeight - this.spec.mass * G / (3 * this.spring.stiffness); }
 
-  private parked(at: Vec3, heading: number): AircraftState {
+  private parked(at: Vec3, heading: number, afloat?: boolean): AircraftState {
     this.power.reset();
-    return { ...parkedState(at, heading, this.restHeight()), power: this.power.state, parts: movingParts() };
+    return { ...parkedState(at, heading, afloat && this.floats ? this.floats.rest : this.restHeight()), power: this.power.state, parts: movingParts() };
   }
 
   reset(at: Vec3, heading = 0, spawn?: SpawnOptions) {
     resetContactResult(this.touch);
     setVec(this.airspeed, 0, 0, 0);
     this.stabiliser.reset();
+    this.floats?.reset();
     this.trim = 0;
     if (spawn?.agl && spawn.agl > 0) {
       const speed = spawn.speed ?? 0;
@@ -287,7 +294,7 @@ export class ComponentAirplane implements FlightModel {
       this.state = { ...airborneState(at, heading, spawn.agl, speed), power: this.power.state, parts: movingParts() };
       return;
     }
-    this.state = this.parked(at, heading);
+    this.state = this.parked(at, heading, spawn?.afloat);
   }
 
   /** The share of a panel's width inside the prop's slipstream (a cylinder behind the prop). */
@@ -424,8 +431,14 @@ export class ComponentAirplane implements FlightModel {
     addScaled(worldForce, touch.force, 1);
     addScaled(moment, touch.moment, 1);
 
+    const water = this.floats?.step(s, c.yaw, world);
+    if (water) {
+      addScaled(worldForce, water.force, 1);
+      addScaled(moment, water.moment, 1);
+    }
+
     integrate(s, this.body, worldForce, moment, dt);
-    s.onGround = touch.onGround;
-    if (touch.crashed) { s.crashed = true; s.inWater = touch.inWater; }
+    s.onGround = touch.onGround || !!water?.wet;
+    if (touch.crashed || water?.crashed) { s.crashed = true; s.inWater = touch.inWater || !!water?.wet; }
   }
 }
