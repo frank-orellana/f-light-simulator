@@ -24,6 +24,7 @@ import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import type { Geometry } from '@babylonjs/core/Meshes/geometry';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
+import type { Effect } from '@babylonjs/core/Materials/effect';
 import type { SubMesh } from '@babylonjs/core/Meshes/subMesh';
 import type { Scene } from '@babylonjs/core/scene';
 import { drawRuns, isPooled } from './pool';
@@ -91,6 +92,22 @@ export class DepthShadow extends ShadowGenerator {
     const map = this._shadowMap!, isDue = map._shouldRender.bind(map);
     let first = 60;
     map._shouldRender = () => (this.wanted || first-- > 0) && isDue();
+  }
+  /** The shader each solid, stiff part was last found ready with. */
+  private readonly known = new WeakMap<SubMesh, Effect>();
+  /** Babylon writes out the part's shader settings to compare them, for each part, each frame: for those here they never change. */
+  override isReady(subMesh: SubMesh, useInstances: boolean, isTransparent: boolean) {
+    const mesh = subMesh.getMesh(), material = subMesh.getMaterial();
+    const plain = !!material && !useInstances && !isTransparent && !this.normalBias && !material.shadowDepthWrapper
+      && !mesh.skeleton && !mesh.morphTargetManager && !mesh.bakedVertexAnimationManager
+      && !material.needAlphaTestingForMesh(mesh) && !material.needAlphaBlendingForMesh(mesh);
+    if (plain && subMesh.effect && this.known.get(subMesh) === subMesh.effect && subMesh.effect.isReady()) {
+      this._opacityTexture = null; // as Babylon leaves it for these, for the draw that follows
+      return true;
+    }
+    const ready = super.isReady(subMesh, useInstances, isTransparent);
+    if (plain && ready && subMesh.effect) this.known.set(subMesh, subMesh.effect);
+    return ready;
   }
 }
 
