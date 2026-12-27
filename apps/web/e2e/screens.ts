@@ -464,6 +464,32 @@ export async function silentServer(page: Page, note: Note) {
   await page.unrouteAll({ behavior: 'ignoreErrors' });
 }
 
+/** FPV goggles on a computer: what lies over the flight once for each eye, no buttons until a tap, and the menu as ever. */
+export async function goggles(page: Page, note: Note) {
+  const eyes = page.locator('.eye'), buttons = page.locator('nav.qb'), fly = page.locator('button.fly').first();
+  await fly.waitFor();
+  await page.evaluate(() => {
+    const profile = JSON.parse(localStorage.getItem('f-light.profile')!) as { graphics: { goggles: string } };
+    profile.graphics.goggles = 'duplicate';
+    localStorage.setItem('f-light.profile', JSON.stringify(profile));
+  });
+  await quiet(page);
+  await page.reload();
+  await fly.click();
+  await fly.waitFor({ state: 'detached', timeout: SLOW });
+  const later = page.locator('.calibrate-prompt button').last();
+  if (await later.isVisible()) await later.click(); // a question to tap an answer to comes first
+  await eyes.nth(1).waitFor({ state: 'attached', timeout: SLOW }).catch(() => note('goggles: the flight is not shown once for each eye'));
+  const each = await eyes.locator('.osd').count();
+  if (each !== 2) note(`goggles: the readouts are there ${each} times, not once for each eye`);
+  await buttons.waitFor({ state: 'detached', timeout: SLOW }).catch(() => note('goggles: the buttons stay over the view'));
+  await page.mouse.click(450, 200);
+  await buttons.waitFor({ timeout: SLOW }).catch(() => note('goggles: a tap does not bring the buttons'));
+  await page.keyboard.press('Escape');
+  await fly.waitFor({ timeout: SLOW });
+  if (await eyes.count()) note('goggles: the menu is split too');
+}
+
 /** A flight saved with F8 and from the menu, for a bug report, and opened again: it plays with its bar, where and with what it was flown. */
 export async function flightRecording(page: Page, note: Note) {
   await page.locator('button.fly').first().click();

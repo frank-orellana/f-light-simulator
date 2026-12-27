@@ -18,7 +18,7 @@ import { raceAircraft, TRACKS } from '@f-light/core/race/tracks';
 import { defaultTutorialAircraft, defaultTutorialMap, isTutorialPlayable, TUTORIALS } from '@f-light/core/tutorials';
 import { help } from '../../../scripts/help.ts';
 import { devServer, launch, root, withoutWorld } from './game.ts';
-import { controlsCard, dPad, FAILS_AS, failedFlight, bugReport, flightRecording, modelEditor, settings, silentServer, guided, powerInputs, setup, trackBuilder } from './screens.ts';
+import { controlsCard, dPad, FAILS_AS, failedFlight, bugReport, flightRecording, goggles, modelEditor, settings, silentServer, guided, powerInputs, setup, trackBuilder } from './screens.ts';
 
 help(import.meta.url);
 const { positionals, values: args } = parseArgs({
@@ -37,7 +37,7 @@ const LONGEST = process.env.CI ? 600_000 : 150_000;
 /** More steps than any lesson has: skipping that never ends is a fault. */
 const MOST_STEPS = 40;
 interface Run { name: string; kind: 'free' | 'mission' | 'race' | 'lesson' | 'screen' | 'tool'; menu: RegExp; flight: Profile['flight'] }
-const SCREENS = { 'screen settings': settings, 'screen controller setup': setup, 'screen guided calibration': guided, 'screen power inputs': powerInputs, 'screen d-pad': dPad, 'screen controls card': controlsCard, 'screen failed flight': failedFlight, 'screen silent server': silentServer, 'screen flight recording': flightRecording, 'screen bug report': bugReport };
+const SCREENS = { 'screen settings': settings, 'screen controller setup': setup, 'screen guided calibration': guided, 'screen power inputs': powerInputs, 'screen d-pad': dPad, 'screen controls card': controlsCard, 'screen failed flight': failedFlight, 'screen silent server': silentServer, 'screen flight recording': flightRecording, 'screen bug report': bugReport, 'screen goggles': goggles };
 /** The track builder's pages: where, and what is done there. */
 const TOOLS = { 'tool track builder': { at: '', play: trackBuilder }, 'tool model editor': { at: '?model', play: modelEditor } };
 const parked: Profile['flight'] = { aircraft: 'cadet', mode: 'freeflight', map: 'marshfield' };
