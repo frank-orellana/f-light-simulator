@@ -502,8 +502,8 @@ export function buildCabin(scene: Scene, parent: TransformNode, w: number, layer
       // The card turns the other way to the aircraft, so the heading sits under the lubber line.
       const course = Math.atan2(fwd[0], fwd[2]); // clockwise from north (+z), rad
       heading.face.rotation.z = course;
-      // Babylon scales about the texture's middle: the window's centre shows 0.5 + uOffset.
-      compassTexture.uOffset = ((course / DEG + 360) % 360) / 360 - 0.5;
+      // Babylon scales from the texture's left edge: the window's centre shows uOffset + uScale / 2.
+      compassTexture.uOffset = ((course / DEG + 360) % 360) / 360 - compassTexture.uScale / 2;
       // How fast that heading changes, from the body's rates, not from the clock between
       // frames: paused, it holds (the rates do), and a slow frame does not jolt it.
       rotateInto(spin, s.orientation, s.rates);
