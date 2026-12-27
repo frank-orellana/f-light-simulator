@@ -464,29 +464,17 @@ export async function failedFlight(page: Page, note: Note) {
   await page.locator('button.fly').waitFor({ state: 'detached', timeout: SLOW }).catch(() => note('no flight starts after one that failed'));
 }
 
-/** Nothing asked for or come for 2 s. Not 'networkidle': half a second is less than the scenery takes between two of its files. */
-async function quiet(page: Page) {
-  let last = Date.now();
-  const heard = () => { last = Date.now(); }, events = ['request', 'requestfinished', 'requestfailed'] as const;
-  for (const event of events) page.on(event as 'request', heard);
-  for (const end = last + SLOW; Date.now() - last < 2000 && Date.now() < end;) await page.waitForTimeout(100);
-  for (const event of events) page.off(event as 'request', heard);
-}
-
+/** The places index each silent-server page holds back until let go. */
+const heldIndex = new WeakMap<Page, () => Promise<void>>();
 /** A server that never answers does not hold up a flight to a place that is here; and a start that takes long can be called off. */
 export async function silentServer(page: Page, note: Note) {
   const fly = page.locator('button.fly').first(), cancel = page.getByRole('button', { name: 'Cancel', exact: true });
-  await quiet(page); // Firefox says of each file a reload stops
-  await page.route('**/places-dev/**', () => undefined);
-  let own: Route | undefined;
-  await page.route('**/places/index.json', (route) => { own = route; });
-  await page.reload();
   await fly.click();
   await cancel.waitFor({ timeout: SLOW }).catch(() => note('a start that takes long cannot be called off'));
   if (!await page.locator('[inert] button.fly').count()) note('the menu can be used while a flight loads');
   await cancel.click();
   if (await page.locator('[inert]').count()) note('the menu does not come back after Cancel');
-  await own?.fallback();
+  await heldIndex.get(page)?.();
   await fly.click();
   // The game waits 3 s for the server (PATIENCE_MS, platform/places.ts), then loads the place itself, which on CI's
   // software graphics can take longer than 10 s even when nothing holds it up; a server that does hold it still fails.
@@ -494,6 +482,17 @@ export async function silentServer(page: Page, note: Note) {
     .catch(() => note('a silent places server holds up a flight to a packed place'));
   await page.unrouteAll({ behavior: 'ignoreErrors' });
 }
+/**
+ * Before the game opens: its places server never answers, and the place index waits. Set before, not by a reload
+ * while the menu still loads its shaders: Firefox reports each file a reload stops, and the page being left the
+ * shaders it then cannot build (6 of 7 Firefox failures in December, the retry on a fresh page too).
+ */
+silentServer.before = async (page: Page) => {
+  await page.route('**/places-dev/**', () => undefined);
+  let own: Route | undefined;
+  await page.route('**/places/index.json', (route) => { own = route; });
+  heldIndex.set(page, async () => { await own?.fallback(); });
+};
 
 /** FPV goggles on a computer: what lies over the flight once for each eye, no buttons until a tap, and the menu as ever. */
 export async function goggles(page: Page, note: Note) {
