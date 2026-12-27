@@ -214,3 +214,23 @@ test('a circuit whose first gate is not a start/finish gets a word', () => {
   });
   assert.deepEqual(codes(checkTrack(plain, OPEN)), ['noStartFinish']);
 });
+
+test('the race area: the line, gates and slots inside the fly area; its edge kept off a gate\'s run-up', () => {
+  // Along x 0 from z 0 to 70: a fly area round it is clean.
+  const around: [number, number][] = [[-15, -10], [15, -10], [15, 85], [-15, 85]];
+  assert.deepEqual(checkTrack(line({ raceRadius: 50, flyArea: around }), OPEN).problems, []);
+  assert.deepEqual(checkTrack(line({ raceRadius: 50 }), OPEN).problems, []);
+  // Ending at z 55: gate c and the line past it are out.
+  const short: [number, number][] = [[-15, -10], [15, -10], [15, 55], [-15, 55]];
+  const out = checkTrack(line({ raceRadius: 50, flyArea: short }), OPEN).problems.filter((p) => p.code === 'outsideRaceArea');
+  assert.deepEqual(out.map((p) => p.gate ?? 'line'), ['c', 'line']);
+  assert.ok(out.every((p) => p.level === 'error'));
+  // A start slot far to the side, past the haze of a 25 m radius: out without a fly area too.
+  const wide = line({ raceRadius: 25, slots: [{ id: 's1', position: [0, 0, 0], heading: 0 }, { id: 's2', position: [40, 0, 0], heading: 0 }] });
+  assert.deepEqual(checkTrack(wide, OPEN).problems.filter((p) => p.code === 'outsideRaceArea').map((p) => p.slot), ['s2']);
+  // An edge across gate b's run-up (z 37 to 43): a warning, the race still works.
+  const notched: [number, number][] = [[-15, -10], [15, -10], [15, 85], [-15, 85], [-15, 41], [0.5, 41], [0.5, 39], [-15, 39]];
+  const check = checkTrack(line({ raceRadius: 50, flyArea: notched }), OPEN);
+  const cut = check.problems.filter((p) => p.code === 'flyAreaCutsRunUp');
+  assert.deepEqual(cut.map((p) => [p.gate, p.level]), [['b', 'warning']]);
+});

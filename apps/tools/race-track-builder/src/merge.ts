@@ -10,6 +10,7 @@ export type Side = 'mine' | 'theirs';
 export type What = 'gate' | 'slot' | 'object' | 'road' | 'building' | 'field';
 export const FIELDS = [
   'sequence', 'layout', 'format', 'laps', 'start', 'missedGate', 'penaltySeconds', 'crash', 'solidGates', 'guide', 'suggested',
+  'raceRadius', 'flyArea', 'outsideCountdown',
 ] as const;
 export interface Difference {
   key: string;
