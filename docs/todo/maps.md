@@ -26,6 +26,16 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       - [ ] For Boston, the physics floating origin.
 - [ ] Starting points (`core/starts.ts`):
       - [ ] Full-size helicopters anywhere, not only at the named places: Frank is still thinking.
+- [ ] The National Mall (Frank's report 1226-VCYSM, open until this is done; how it stands: [SIGHTS.md](../SIGHTS.md), The National Mall). Not
+      released to any store before Frank has looked. Under 15 MB packaged (10.5 now), no dearer than downtown Boston on a phone.
+      - [ ] Measure it on a phone, S21 first: `pnpm bench --map national-mall` against `--map kbos`. The ground in shared buffers is not measured on phones either, on any map.
+      - [ ] If its draws are too many there: the map's trees, 55 of 116 draws at the Monument (impostors and billboards, a draw a tile).
+      - [ ] Frank's word on the pictures, then the rest:
+      - [ ] The WWII Memorial, the pools' edges, the paths.
+      - [ ] The Washington Monument's stone and its ring of flags.
+      - [ ] The Jefferson Memorial, the Capitol and the White House as they look from near.
+      - [ ] The other copies of the repo have the old city tile, whose columns are not solid: there delete `data/places/tiles/city/14/4685/6268.bin`, then in
+        `apps/tools/geodata` `node src/cityTiles.ts 38.8893,-77.0502 0.3` and `pnpm build-place national-mall` (sun and terrain).
 - [ ] GPS support: start at the closest airport (2026-12-18, Frank).
 - [ ] A Japanese garden and a minigolf course (Frank's idea, 2026-12-22). Their models are ready, as sets of the
       model catalogue (MODELS.md, "The catalogue" and "Minigolf pieces"); none is on a map yet.
