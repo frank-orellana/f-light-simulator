@@ -1,7 +1,7 @@
 // Pure release review. Inputs are the proposed catalogue (one revision per key), never
 // the editor's draft directory. A caller must refuse a plan with any problems.
 import type { BuildTarget, PlaceIndex } from './place.ts';
-import { BUNDLE_BUDGET_BYTES, bundlePlan, isBuildTarget } from './placeBundles.ts';
+import { BUNDLE_BUDGET_BYTES, bundlePlan, isBuildTarget, placeBudgetMb } from './placeBundles.ts';
 
 export type ContentKey = `${'place' | 'scenery' | 'race' | 'raceScenery' | 'asset'}:${string}`;
 export interface ContentRef {
@@ -72,6 +72,12 @@ export function contentBundlePlan(index: PlaceIndex, extra: readonly ContentItem
   const plan = resolveContent(items, roots);
   const problems = [...geography.problems, ...plan.problems];
   if (budget > 0 && plan.bytes > budget) problems.push(target + ': over budget by ' + (plan.bytes - budget) + ' bytes');
+  if (budget > 0) {
+    const most = placeBudgetMb(target), MB = 1024 * 1024;
+    for (const { key, bytes } of plan.ordered) {
+      if (key.startsWith('place:') && bytes > most * MB) problems.push(`${key}: ${(bytes / MB).toFixed(1)} MB, over the ${most} MB a place may take in the ${target} build`);
+    }
+  }
   const inferred = plan.ordered.filter(item => !roots.includes(item));
   return { target, budget, ...plan, inferred, problems };
 }

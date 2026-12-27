@@ -32,15 +32,8 @@ test('a build over its budget, or bundling a place that may not ship, is refused
   assert.deepEqual(bundleMarkProblems(index(entry('draft', [], MB, false))), [], 'online only is fine');
 });
 
-test('each place keeps to its own budget: 15 MB with a web, phone or Quest build, 40 with only the desktop or Steam', () => {
-  assert.equal(placeBudgetMb(['web']), 15);
-  assert.equal(placeBudgetMb(['desktop', 'quest']), 15);
-  assert.equal(placeBudgetMb(['desktop', 'steam']), 40);
-  const sharp = index(entry('kbos', ['desktop', 'steam'], 39 * MB), entry('kowd', ['desktop', 'android'], 16 * MB));
-  assert.deepEqual(bundlePlan(sharp, 'steam').problems, []);
-  assert.deepEqual(bundlePlan(sharp, 'desktop').problems, ['kowd: 16.0 MB, over the 15 MB a place it is bundled with may take']);
-  assert.match(bundlePlan(index(entry('kbos', ['steam'], 41 * MB)), 'steam').problems.join(), /kbos: 41\.0 MB, over the 40 MB/);
-  assert.deepEqual(bundlePlan(sharp, 'desktop', 0).problems, [], 'no limit');
+test('a place may take 15 MB in a web, phone or Quest build, 40 in the desktop or Steam one', () => {
+  assert.deepEqual(BUILD_TARGETS.map((t) => [t, placeBudgetMb(t)]), BUILD_TARGETS.map((t) => [t, t === 'desktop' || t === 'steam' ? 40 : 15]));
 });
 
 test('bundleIn marks are checked: known targets, each once, and the index schema', () => {

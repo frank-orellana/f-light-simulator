@@ -35,6 +35,15 @@ test('two offline races pull the same online place and tree once and respect the
   assert.deepEqual(places.places[0].bundleIn, []);
 });
 
+test('every build plan refuses a place over its share, one a race brings along too', () => {
+  const MB = 1024 * 1024;
+  const sized = (mb: number) => ({ ...index, places: [{ ...index.places[0], bytes: mb * MB, bundleIn: ['desktop' as const] }] });
+  assert.deepEqual(contentBundlePlan(sized(39), [], 'desktop').problems, []);
+  assert.deepEqual(contentBundlePlan(sized(41), [], 'desktop').problems, [`${place.key}: 41.0 MB, over the 40 MB a place may take in the desktop build`]);
+  const race = { ...item('race:c', [place]), bundleIn: ['android' as const] };
+  assert.deepEqual(contentBundlePlan(sized(39), [race], 'android').problems, [`${place.key}: 39.0 MB, over the 15 MB a place may take in the android build`]);
+});
+
 test('cached parent still needs an updated dependency', () => {
   const plan = resolveContent([props, asset], [props], [props, { ...asset, version: 0 }]);
   assert.deepEqual(plan.needed, [asset]);
