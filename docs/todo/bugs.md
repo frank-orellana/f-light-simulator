@@ -71,9 +71,6 @@ Known issues, to deal with later:
         `ControllerDialog.vue`/`LiveControls.vue`/`AuxControls.vue`, gate `OsdDrone.vue` RAF on
         pause/`fpsLimit`. (`xrPanels.ts` and `training.ts`: done 2026-12-24.)
 - [ ] **Checks, dev tools, single-format rule & docs hygiene:**
-      - [ ] Left of the config and docs drift (the rest: done file, 2026-12-23): dead code in
-        `field.ts` (`FADE` and the `fadeWithDistance` import are unused; the trees fade in
-        `vegetation.ts`, with `BAND`).
       - [ ] Decide & clean up pre-launch legacy profile/settings/rates shims
         (`packages/core/src/profile.ts`, `settings.ts`, `rates.ts`,
         `apps/web/src/App.vue:786-799`) per `DECISIONS.md` ("One version of each file format
@@ -141,7 +138,5 @@ Left for later:
         3. Then `pnpm alloc --max` at what is reached, and close this item.
 
 - [ ] Left by the audit of 2026-12-22 (done file):
-      - [ ] The track builder's test "saveModel: refuses a wrong model" failed once, when two test runs
-        went at the same time: a `ModelError` of another copy of the module. Not seen again; cause unknown.
       - [ ] The geodata tool's pages are opened by no test (`pnpm playthrough tool` opens the track
         builder and the model editor): it needs a server on a database of its own.
