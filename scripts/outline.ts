@@ -128,7 +128,7 @@ function outlineVueTemplate(lines: string[], startLine: number, endLine: number)
   const out: string[] = [];
   const text = lines.slice(startLine, endLine - 1).join('\n');
   const lineAt = (idx: number) => startLine + 1 + text.slice(0, idx).split('\n').length - 1;
-  const tokenRe = /<!--[\s\S]*?-->|<\/([a-zA-Z][\w:-]*)\s*>|<([a-zA-Z][\w:-]*)(?:[^>"']|"[^"]*"|'[^']*')*(\/?)>/g;
+  const tokenRe = /<!--[\s\S]*?-->|<\/([a-zA-Z][\w:-]*)\s*>|<([a-zA-Z][\w:-]*)(?:[^>"']|"[^"]*"|'[^']*')*>/g;
   let depth = 0;
   let m: RegExpExecArray | null;
   while ((m = tokenRe.exec(text))) {
@@ -138,7 +138,7 @@ function outlineVueTemplate(lines: string[], startLine: number, endLine: number)
       continue;
     }
     const name = m[2];
-    const selfClose = m[3] === '/' || VOID_TAGS.has(name.toLowerCase());
+    const selfClose = m[0].endsWith('/>') || VOID_TAGS.has(name.toLowerCase());
     if (depth === 0) {
       const ln = lineAt(m.index);
       out.push(`${fmtRange(ln, ln)} <${name}>`);
