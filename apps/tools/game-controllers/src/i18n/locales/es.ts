@@ -250,6 +250,7 @@ export const es: typeof en = {
       gameViewWhat: '¿Qué es esto?',
       drawingTitle: 'Dibujo',
       hotasViews: { throttleThumb: 'Acelerador, lado del pulgar', stickRear: 'Palanca, desde atrás', throttleFront: 'Acelerador, de frente', stickSide: 'Palanca, lado izquierdo' },
+      joyconViews: { leftFront: 'Joy-Con (L), frente', rightFront: 'Joy-Con (R), frente', leftSide: 'Joy-Con (L), riel', rightSide: 'Joy-Con (R), riel' },
       editDrawing: 'Editar dibujo',
       drawingEditor: 'Editar el dibujo',
       drawingEditorHelp: 'Arrastra cada entrada a donde está en el mando. Las flechas mueven la elegida, con Mayús de 10 en 10. Suéltala bajo la línea para quitarla del dibujo.',
@@ -268,7 +269,7 @@ export const es: typeof en = {
       otherWay: (action: string) => `Al revés: ${action}`,
       /** Lo que hace un botón con un control que mueve en un solo sentido: hacia abajo y hacia arriba. */
       actionWays: {
-        roll: ['Alabeo a la izquierda', 'Alabeo a la derecha'], pitch: ['Morro abajo', 'Morro arriba'], yaw: ['Guiñada a la izquierda', 'Guiñada a la derecha'],
+        roll: ['Alabeo a la izquierda', 'Alabeo a la derecha'], pitch: ['Morro abajo', 'Morro arriba'], yaw: ['Guiñada a la izquierda', 'Guiñada a la derecha'], throttle: ['Bajar gas', 'Subir gas'],
         flaps: ['Subir flaps un punto', 'Bajar flaps un punto'], collective: ['Bajar el colectivo', 'Subir el colectivo'],
         trim: ['Compensar morro abajo', 'Compensar morro arriba'], lookSide: ['Mirar a la izquierda', 'Mirar a la derecha'], lookUp: ['Mirar abajo', 'Mirar arriba'],
         twistGrip: ['Puño: menos gas', 'Puño: más gas'],

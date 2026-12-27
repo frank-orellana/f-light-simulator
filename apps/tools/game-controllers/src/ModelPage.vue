@@ -40,6 +40,8 @@ import DrawingEditor from './DrawingEditor.vue';
 import { gamepadSvg } from '@f-light/core/controllers/gamepadSvg';
 import { hotasParts, isHotasOne } from '@f-light/core/controllers/hotasParts';
 import { hotasSvg } from '@f-light/core/controllers/hotasSvg';
+import { joyconKind, joyconParts } from '@f-light/core/controllers/joyconParts';
+import { joyconSvg } from '@f-light/core/controllers/joyconSvg';
 import { remoteHandOf, remoteSvg } from './remoteSvg';
 import Modal from './Modal.vue';
 import IssueDialog from './IssueDialog.vue';
@@ -258,6 +260,11 @@ const parts = computed(() => gamepadParts(props.db, props.modelId));
 const xboxParts = computed(() => (isXboxStyle(props.db, props.modelId) ? parts.value : null));
 /** The T.Flight HOTAS One is drawn as one (hotasSvg.ts). */
 const hotas = computed(() => (isHotasOne(props.db, props.modelId) ? hotasParts(props.db, props.modelId) : null));
+/** Nintendo Joy-Con controllers (L, R, or pair) are drawn as themselves (joyconSvg.ts). */
+const joycon = computed(() => {
+  const kind = joyconKind(props.db, props.modelId);
+  return kind ? { kind, parts: joyconParts(props.db, props.modelId) } : null;
+});
 const actionsText = (i: KnownInput) => i.actions.map((a) => actionText(i, a, parts.value.get(i.id))).join(', ');
 const svg = computed(() => {
   if (!model.value) return '';
@@ -273,6 +280,10 @@ const svg = computed(() => {
   if (hotas.value) {
     return hotasSvg(inputs.value, hotas.value, actionsText,
       { highlight, selected: selected.value, live: liveValues.value, titles: ux.hotasViews, columns: 1 });
+  }
+  if (joycon.value) {
+    return joyconSvg(joycon.value.kind, inputs.value, joycon.value.parts, actionsText,
+      { highlight, selected: selected.value, live: liveValues.value, titles: ux.joyconViews, columns: 1 });
   }
   return controllerSvg(model.value.type, inputs.value, { highlight, selected: selected.value, live: liveValues.value, style: false });
 });
@@ -694,7 +705,7 @@ function ship(on: boolean) {
         <div class="panel">
           <div class="panel-head">
             <h3>{{ ux.drawingTitle }}</h3>
-            <button v-if="!remoteHand && !xboxParts && !hotas" type="button" class="sm" :disabled="!inputs.length" :title="tr.tips.editDrawing" @click="editingDrawing = true">✎ {{ ux.editDrawing }}</button>
+            <button v-if="!remoteHand && !xboxParts && !hotas && !joycon" type="button" class="sm" :disabled="!inputs.length" :title="tr.tips.editDrawing" @click="editingDrawing = true">✎ {{ ux.editDrawing }}</button>
           </div>
           <div class="panel-body">
             <div class="drawing" :title="tr.tips.drawing" @click="pickOnDrawing" v-html="svg" />

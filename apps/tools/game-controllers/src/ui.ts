@@ -37,7 +37,7 @@ const isButton = (i: Pick<KnownInput, 'kind'>) => i.kind === 'button' || i.kind 
 /** The way an input's action moves its control, or undefined when it moves it both ways (a stick,
  *  a hat) or has none (a switch; flaps a notch a press). */
 export const wayOf = (i: Pick<KnownInput, 'kind'>, a: PickedAction, part?: GamepadPart): 1 | -1 | undefined =>
-  (isButton(i) && takesTwoButtons(a.name) && (a.name !== 'flaps' || a.way) ? actionWay(a, part) : undefined);
+  (isButton(i) && takesTwoButtons(a.name) && ((a.name !== 'flaps' && a.name !== 'throttle') || a.way) ? actionWay(a, part) : undefined);
 const wayName = (n: InputName, way: 1 | -1) => t.controllerDb.ux.actionWays[n as keyof typeof t.controllerDb.ux.actionWays][way === 1 ? 1 : 0];
 /** What an input does, in words: "Look left" on a button, "Look left and right" on a stick. */
 export function actionText(i: Pick<KnownInput, 'kind'>, a: PickedAction, part?: GamepadPart): string {
@@ -49,7 +49,7 @@ export const actionOptions = (i: Pick<KnownInput, 'kind'>): { key: ActionGroup; 
   ACTION_GROUPS.map(({ key, names }) => ({
     key,
     options: names.flatMap((n) => [
-      ...(isButton(i) && takesTwoButtons(n) && n !== 'flaps' ? [] : [{ value: n as string, text: actionName(n) }]),
+      ...(isButton(i) && takesTwoButtons(n) && n !== 'flaps' && n !== 'throttle' ? [] : [{ value: n as string, text: actionName(n) }]),
       ...(isButton(i) && takesTwoButtons(n) ? ([-1, 1] as const).map((way) => ({ value: `${n}:${way}`, text: wayName(n, way) })) : []),
     ]),
   }));

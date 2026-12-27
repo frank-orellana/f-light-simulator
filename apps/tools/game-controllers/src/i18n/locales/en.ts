@@ -248,6 +248,7 @@ export const en = {
       gameViewWhat: 'What is this?',
       drawingTitle: 'Drawing',
       hotasViews: { throttleThumb: 'Throttle, thumb side', stickRear: 'Stick, from behind', throttleFront: 'Throttle, front', stickSide: 'Stick, left side' },
+      joyconViews: { leftFront: 'Joy-Con (L), front', rightFront: 'Joy-Con (R), front', leftSide: 'Joy-Con (L), rail', rightSide: 'Joy-Con (R), rail' },
       editDrawing: 'Edit drawing',
       drawingEditor: 'Edit the drawing',
       drawingEditorHelp: 'Drag each input to where it is on the controller. Arrow keys nudge the one picked, Shift moves it by 10. Drop one under the line to take it off the drawing.',
@@ -266,7 +267,7 @@ export const en = {
       otherWay: (action: string) => `Turn round: ${action}`,
       /** What a button does to a control it moves one way: the lower way, then the higher. */
       actionWays: {
-        roll: ['Roll left', 'Roll right'], pitch: ['Nose down', 'Nose up'], yaw: ['Yaw left', 'Yaw right'],
+        roll: ['Roll left', 'Roll right'], pitch: ['Nose down', 'Nose up'], yaw: ['Yaw left', 'Yaw right'], throttle: ['Power down', 'Power up'],
         flaps: ['Flaps up a notch', 'Flaps down a notch'], collective: ['Collective down', 'Collective up'],
         trim: ['Trim nose down', 'Trim nose up'], lookSide: ['Look left', 'Look right'], lookUp: ['Look down', 'Look up'],
         twistGrip: ['Twist grip: less throttle', 'Twist grip: more throttle'],
