@@ -12,7 +12,7 @@
     "@f-light/core": "workspace:*"
   },
   "devDependencies": {
-    "@types/node": "^24.19.5",
+    "@types/node": "^26.6.12",
     "playwright": "^1.66.1",
     "typescript": "^6.0.3"
   }
