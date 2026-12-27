@@ -34,6 +34,7 @@ import {
 import {
   defaultDetailZone, imageryForSource, regionalDefaultsFor, resolveImageryRings, type RingOverrides,
 } from './place/recipes.ts';
+import { LINCOLN_GROUND } from './place/lincolnMemorial.ts';
 import { checkFlyingArea, closeGround, flattenFor, resolveSpots, roundAll, runwayAxes } from './place/plan.ts';
 import {
   DEFAULT_WORLD_KM, findSettings, saveSettings, settingsFromManifest, slugFor, type AreaBox, type PlaceSettings,
@@ -458,7 +459,7 @@ if (features && doStep('features')) {
 if (doStep('terrain')) {
   markStep('Terrain');
   const water = join(outDir, FEATURE_FILES.water);
-  await buildTerrain(origin, flatten, axes, existsSync(water) ? JSON.parse(readFileSync(water, 'utf8')) : undefined, outDir, 'terrain.bin');
+  await buildTerrain(origin, flatten, axes, existsSync(water) ? JSON.parse(readFileSync(water, 'utf8')) : undefined, outDir, 'terrain.bin', [LINCOLN_GROUND]);
 }
 
 if (worldKm !== undefined) {

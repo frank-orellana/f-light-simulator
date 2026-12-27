@@ -3,9 +3,11 @@
 // heights and its outline are measured from the laser scan of 2014 (as scans/washington-bridges.json)
 // and the city's photo of 2025; the columns, the hall and the statue have their published sizes.
 import type { CityPart } from './cityTiles.ts';
-import { box, circle, joined, stack, type Level } from './rings.ts';
+import { between, block, flight, partsAt, STEP } from './handmade.ts';
+import { box, circle, stack, type Level } from './rings.ts';
 import type { GeoPoint } from './simCore.ts';
 import type { Solid } from './solid.ts';
+import type { Levelled } from './terrain.ts';
 
 /** What stands for it in the city's model. */
 export const LINCOLN_LOT = 79494;
@@ -14,26 +16,24 @@ export const LINCOLN_LOT = 79494;
  * game takes what is just below a building's own ground down to its foundation. Its middle is so far east of that, m, and
  * the lawn south of it, which the heights here are over, so far above.
  */
-const PLACE: GeoPoint = { lat: 38.889276, lon: -77.04909, elevation: 0 }, EAST = -95, UP = 2.9;
-/** Heights over the lawn, m: the terrace, the floor, the columns' tops, the colonnade's roof, the attic's. */
-const TERRACE = 4.7, FLOOR = 6.8, COLUMNS = 20.2, ROOF = 24.6, ATTIC = 31.2;
+const PLACE: GeoPoint = { lat: 38.889276, lon: -77.04909, elevation: 0 }, EAST = -93.6, UP = 2.9;
+/** Level ground under it and round it: the terrain's own grid smears the terrace out over the plaza. Its height is from the sea, m, as the scan has the lawn. */
+export const LINCOLN_GROUND: Levelled = { lat: PLACE.lat, lon: PLACE.lon + EAST / 86640, height: 9.9, radius: 43, blend: 12 };
+/** Heights over the lawn, m: the terrace's edge, the landing between the two stairs, the floor, the columns' tops, the colonnade's roof, the attic's. */
+const TERRACE = 4.45, LANDING = 4.65, FLOOR = 7.7, COLUMNS = 21.1, ROOF = 24.6, ATTIC = 31.2;
 /** The columns' middles, half as far apart as the outermost are, m, and how many each way. */
 const LONG = { half: 27.5, count: 12 }, SHORT = { half: 16.9, count: 8 };
 /** The hall's walls, and the room in it that is open to the east, half their sides, m. */
 const HALL = { north: 22.9, east: 12.4 }, ROOM = 9.2;
 
-/** The stairs, half as wide as they are, and where their two flights start and end, m to the east; the first ends on the plaza, this high. */
-const STAIRS = 11.5, UPPER = { from: 19.6, to: 25.7 }, LOWER = { from: 28.3, to: 39.8 }, PLAZA = 0.9;
+/** The stairs, half as wide as they are, and where their two flights start and end, m to the east, a landing nearly 5 m deep between them; the lower ends on the plaza, this high. */
+const STAIRS = 12.1, UPPER = { from: 17.9, to: 23.6 }, LOWER = { from: 28.4, to: 35.5 }, PLAZA = 0.9;
+/** The terrace, half its sides, and the walls beside the lower stairs, their middle and half their width, m. */
+const SIDE = { north: 39.4, east: 28.7 }, CHEEK = { at: 13.15, half: 0.98 };
 /** The plaza's levels, each down to its height as far as `to`, where the next steps start; as the photo has them, and just clear of the terrain. */
-const LEVELS = [{ y: PLAZA, to: 50 }, { y: 0.25, to: 61 }, { y: -0.4, to: 73 }, { y: -1.1, to: 81 }, { y: -1.9, to: 84 }], PLAZA_HALF = 14.6;
-/** The height of a step, about, and the depth of the plaza's, m. */
-const STEP = 0.152, TREAD = 0.42;
-
-/** A block: half its sides, and its middle. */
-const block = (low: number, high: number, n: number, e: number, north = 0, east = 0) => stack([{ y: low, ring: box(n, e, north, east) }, { y: high, ring: box(n, e, north, east) }]);
-
-/** Between these two places, not round a middle. */
-const between = (low: number, high: number, n0: number, n1: number, e0: number, e1: number) => block(low, high, (n1 - n0) / 2, (e1 - e0) / 2, (n0 + n1) / 2, (e0 + e1) / 2);
+const LEVELS = [{ y: PLAZA, to: 45.8 }, { y: 0.25, to: 57.3 }, { y: -0.4, to: 69 }, { y: -1.1, to: 80.7 }, { y: -2.3, to: 86 }], PLAZA_HALF = 14.6;
+/** The depth of the plaza's steps, m. */
+const TREAD = 0.42;
 
 /** Fluted: its outline goes in and out ten times. Each part ends a hair below the next: with that one's underside the first thing above, it would be hollow to fly through. */
 function column(north: number, east: number): Solid[] {
@@ -44,22 +44,6 @@ function column(north: number, east: number): Solid[] {
     stack([round(COLUMNS - 0.94, 0.96), round(COLUMNS - 0.41, 1.27)], { floor: false }),
     block(COLUMNS - 0.4, COLUMNS, 1.32, 1.32, north, east),
   ];
-}
-
-/** Steps down to the east: what is stepped on and what is between, no more; its sides and foot are in what it stands beside and on. */
-function flight(from: number, to: number, east: number, end: number, half: number): Solid {
-  const steps = Math.round((from - to) / STEP), points: Solid['points'] = [], triangles: Solid['triangles'] = [];
-  const quad = (a: [number, number], b: [number, number]) => {
-    const n = points.length;
-    points.push([a[0], a[1], -half], [b[0], b[1], -half], [b[0], b[1], half], [a[0], a[1], half]);
-    triangles.push([n, n + 1, n + 2], [n, n + 2, n + 3]);
-  };
-  for (let i = 0; i < steps; i++) {
-    const y = from - (from - to) * i / steps, down = from - (from - to) * (i + 1) / steps, e = east + (end - east) * i / steps, next = east + (end - east) * (i + 1) / steps;
-    quad([e, y], [next, y]);
-    quad([next, y], [next, down]);
-  }
-  return { points, triangles };
 }
 
 /** A tripod with a bowl on it. */
@@ -100,12 +84,12 @@ function garland(place: (along: number, y: number, out: number) => [number, numb
 }
 /** A wreath on a wall: a flat ring's worth of a cone. */
 function wreath(place: (along: number, y: number, out: number) => [number, number, number]): Solid[] {
-  const points = [place(0, ROOF - 2.2, 0.2), ...circle(0.72, 8).map(([u, v]) => place(v, ROOF - 2.2 + u, 0))];
+  const points = [place(0, ROOF - 1.65, 0.2), ...circle(0.58, 8).map(([u, v]) => place(v, ROOF - 1.65 + u, 0))];
   return [{ points, triangles: Array.from({ length: 8 }, (_, i): [number, number, number] => [0, 1 + (i + 1) % 8, 1 + i]) }];
 }
 /** What stands on the edge of the cornice: a row of small points. */
 const crest = (place: (along: number, y: number, out: number) => [number, number, number]): Solid[] => {
-  const y = ROOF, points = [place(0, y + 0.5, -0.3), place(-0.95, y, 0), place(0.95, y, 0), place(0.95, y, -0.6), place(-0.95, y, -0.6)];
+  const y = ROOF, points = [place(0, y + 0.5, -0.3), place(-0.7, y, 0), place(0.7, y, 0), place(0.7, y, -0.5), place(-0.7, y, -0.5)];
   return [{ points, triangles: [[0, 2, 1], [0, 3, 2], [0, 4, 3], [0, 1, 4]] }];
 };
 
@@ -131,10 +115,7 @@ function statue(): Solid[] {
 }
 
 export function lincolnMemorial(): CityPart[] {
-  const part = (lot: number, solids: readonly Solid[], wall: [number, number, number], roof: [number, number, number], { far, clears }: { far?: readonly Solid[]; clears?: [number, number][] } = {}): CityPart => {
-    const placed = (list: readonly Solid[]): Solid => { const { points, triangles } = joined(list); return { points: points.map(([x, y, z]) => [x + EAST, y + UP, z]), triangles }; };
-    return { solid: placed(solids), far: far && placed(far), centre: PLACE, lot, look: () => ({ facade: 'plain', wall, roof }), whole: true, foot: 5, clears: clears?.map(([x, z]) => [x + EAST, z]) };
-  };
+  const part = partsAt(PLACE, EAST, UP, 5);
   const columns: Solid[] = [];
   for (let i = 0; i < LONG.count; i++) for (let j = 0; j < SHORT.count; j++) {
     if (i % (LONG.count - 1) && j % (SHORT.count - 1)) continue;
@@ -142,52 +123,50 @@ export function lincolnMemorial(): CityPart[] {
   }
   const rim = (y: number, n: number, e: number): Level => ({ y, ring: box(n, e) }), solidEnd = (HALL.north - ROOM) / 2;
   const both = (make: (s: number) => Solid[]) => [-1, 1].flatMap(make), last = LEVELS.length - 1;
-  // The wall round the terrace, its courses told apart by the joints between them.
-  const joint = (y: number): Level[] => [[-0.05, 0], [0, -0.07], [0.05, 0]].map(([up, out]) => ({ y: y + up, ring: box(38.5 + out, 29 + out, -0.7, -0.7) }));
-  const wall = [{ y: -8, ring: box(38.5, 29, -0.7, -0.7) }, ...[0.6, 1.3, 2, 2.7, 3.4].flatMap(joint), ...[[4.3, 0], [4.3, 0.14], [TERRACE, 0.14]].map(([y, out]) => ({ y, ring: box(38.5 + out, 29 + out, -0.7, -0.7) }))];
-  const pier = LOWER.to - 2.8;
-  // The lawn on the terrace rises to the building: round it, but for where the stairs are.
-  const lawn = (n0: number, n1: number, m0: number, m1: number, e: number, m: number) => stack([
-    { y: TERRACE + 0.02, ring: [[n0, -29], [n0, e], [n1, e], [n1, -29]] }, { y: 5.4, ring: [[m0, -22.5], [m0, m], [m1, m], [m1, -22.5]] }], { floor: false });
+  // The wall round the terrace, its courses told apart by the joints between them; the lawn lies a little lower than its edge.
+  const edge = (y: number, out: number): Level => ({ y, ring: box(SIDE.north + out, SIDE.east + out) });
+  const wall = [edge(-8, 0), ...[0.6, 1.3, 2, 2.7, 3.4].flatMap((y) => [edge(y - 0.05, 0), edge(y, -0.07), edge(y + 0.05, 0)]), edge(4.05, 0), edge(4.05, 0.12), edge(TERRACE, 0.12), edge(TERRACE, -0.7), edge(4.18, -0.7)];
+  const pier = LOWER.to - 2.4, cheek = (low: number, high: number, from: number, to: number, out: number) => (s: number) => block(low, high, CHEEK.half + out, (to - from) / 2 + out, s * CHEEK.at, (from + to) / 2);
+  // The lawn rises to the building, from its flat edge at the terrace's: from n0 to n1, of which n is where it rises, to m; the same to the east.
+  const lawn = (n0: number, n1: number, n: [number, number], m: [number, number], e: [number, number], up: [number, number]) => stack([
+    { y: 4.2, ring: [[n0, e[0]], [n0, e[1]], [n1, e[1]], [n1, e[0]]] }, { y: 4.23, ring: [[n[0], up[0] - 5.3], [n[0], up[1] + 4.5], [n[1], up[1] + 4.5], [n[1], up[0] - 5.3]] },
+    { y: 5.2, ring: [[m[0], up[0]], [m[0], up[1]], [m[1], up[1]], [m[1], up[0]]] }], { floor: false });
   return [
     // The stairs' lower half reaches the plaza; the map has blocks of flats where that is.
     part(1, [
-      stack(wall, { floor: false }),
-      ...both((s) => [
-        block(-3, 0.95, 1.62, (pier - LOWER.from) / 2 + 0.12, s * 13.1, (pier + LOWER.from) / 2), block(-3, TERRACE + 0.75, 1.5, (pier - LOWER.from) / 2, s * 13.1, (pier + LOWER.from) / 2),
-        block(TERRACE + 0.7, TERRACE + 1.05, 1.66, (pier - LOWER.from) / 2 + 0.16, s * 13.1, (pier + LOWER.from) / 2),
-        between(-3, PLAZA + 1.25, s * 13.1 - 1.5, s * 13.1 + 1.5, pier, LOWER.to), ...urn(s * 13.1, pier - 2, TERRACE + 1.04),
-      ]),
-    ], [204, 198, 186], [214, 208, 196], { far: [block(-8, TERRACE, 38.5, 29, -0.7, -0.7), ...both((s) => [block(-3, TERRACE + 1, 1.5, 4.3, s * 13.1, 32.6)])], clears: [[26, -28], [86, -28], [86, 28], [26, 28]] }),
+      stack(wall, { floor: false }), between(TERRACE - 0.5, LANDING, -14.1, 14.1, 20, LOWER.from),
+      ...both((s) => [cheek(-3, 4.69, LOWER.from - 0.3, pier, 0)(s), cheek(4.7, 4.9, LOWER.from - 0.3, pier, 0.08)(s), cheek(-3, 4.92, pier, LOWER.to, 0.08)(s), cheek(4.93, 5.25, pier, LOWER.to, 0.18)(s), ...urn(s * CHEEK.at, LOWER.to - 1.2, 5.24)]),
+    ], [204, 198, 186], [214, 208, 196], { far: [block(-8, TERRACE, SIDE.north, SIDE.east), ...both((s) => [cheek(-3, 4.9, LOWER.from, LOWER.to, 0)(s)])], clears: [[26, -28], [86, -28], [86, 28], [26, 28]] }),
     part(2, [
-      block(TERRACE - 0.5, 5.5, 33, 22.9), block(TERRACE - 0.5, 6.15, 31.6, 21.4), block(TERRACE - 0.5, FLOOR, 30, 19.6),
-      flight(FLOOR, TERRACE + 0.02, UPPER.from, UPPER.to, STAIRS),
-      ...both((s) => [between(TERRACE - 0.5, FLOOR, s * 12.7 - 1.2, s * 12.7 + 1.2, 19, 23.3), between(TERRACE - 0.5, FLOOR - 1.1, s * 12.7 - 1.2, s * 12.7 + 1.2, 23.3, 26.2)]),
+      block(TERRACE - 0.5, 6.13, 30.8, 20.2), block(TERRACE - 0.5, 6.92, 29.8, 19.1), block(TERRACE - 0.5, FLOOR, 28.8, 18.1),
+      flight(FLOOR, LANDING + 0.02, UPPER.from, UPPER.to, STAIRS),
+      // A sloping slab on each side of the upper stairs.
+      ...both((s) => { const slab = (y: number, to: number): Level => ({ y, ring: box(0.9, (to - 17.5) / 2, s * 13, (to + 17.5) / 2) }); return [stack([slab(TERRACE - 0.5, 24.2), slab(LANDING + 0.3, 24.2), slab(FLOOR + 0.05, 18.2)])]; }),
       ...columns, ...both((s) => column(s * 3.2, HALL.east - 1.2)),
-      stack([rim(COLUMNS, 28.6, 18), rim(COLUMNS + 1.25, 28.6, 18), rim(COLUMNS + 1.3, 28.8, 18.2), rim(COLUMNS + 1.5, 28.8, 18.2), rim(COLUMNS + 1.55, 28.6, 18), rim(ROOF - 1.3, 28.6, 18), rim(ROOF - 0.9, 29.3, 18.7), rim(ROOF - 0.7, 29.9, 19.3), rim(ROOF, 29.9, 19.3)]),
+      stack([rim(COLUMNS, 28.6, 18), rim(COLUMNS + 0.95, 28.6, 18), rim(COLUMNS + 1, 28.8, 18.2), rim(COLUMNS + 1.15, 28.8, 18.2), rim(COLUMNS + 1.2, 28.6, 18), rim(ROOF - 1, 28.6, 18), rim(ROOF - 0.8, 29.3, 18.7), rim(ROOF - 0.7, 29.9, 19.3), rim(ROOF, 29.9, 19.3)]),
       stack([rim(ROOF - 0.5, 23.7, 13.3), rim(ATTIC - 1, 23.7, 13.3), rim(ATTIC - 0.8, 24.1, 13.7), rim(ATTIC, 24.1, 13.7), rim(ATTIC, 22.9, 12.4), rim(ATTIC - 2.6, 22.9, 12.4)]),
-      ...round({ north: 28.6, east: 18 }, { north: 12, east: 8 }, wreath), ...round({ north: 29.9, east: 19.3 }, { north: 24, east: 16 }, crest), ...round({ north: 23.7, east: 13.3 }, { north: 12, east: 7 }, garland),
+      ...round({ north: 28.6, east: 18 }, { north: 12, east: 8 }, wreath), ...round({ north: 29.9, east: 19.3 }, { north: 36, east: 23 }, crest), ...round({ north: 23.7, east: 13.3 }, { north: 12, east: 7 }, garland),
       ...statue(),
-    ], [255, 254, 250], [240, 237, 230], { far: [block(TERRACE - 0.5, FLOOR, 30, 19.6), block(FLOOR, COLUMNS, 26.4, 15.8), block(COLUMNS, ROOF, 29.2, 18.6), block(ROOF - 0.5, ATTIC, 24.1, 13.7)] }),
+    ], [255, 254, 250], [240, 237, 230], { far: [block(TERRACE - 0.5, FLOOR, 29.8, 19.1), block(FLOOR, COLUMNS, 26.4, 15.8), block(COLUMNS, ROOF, 29.2, 18.6), block(ROOF - 0.5, ATTIC, 24.1, 13.7)] }),
     // Darker, as it is in the shade of the colonnade: the sun never shines on its front, and nothing would show there.
     part(3, [
       ...[-1, 1].map((s) => block(FLOOR, COLUMNS, solidEnd, HALL.east, s * (ROOM + solidEnd))),
       block(FLOOR, COLUMNS, ROOM, 0.7, 0, -HALL.east + 0.7),
     ], [158, 150, 136], [158, 150, 136]),
     // The lower stairs and the plaza's steps, of a yellower stone.
-    part(5, [flight(TERRACE, PLAZA, LOWER.from, LOWER.to, STAIRS), ...LEVELS.slice(0, last).map(({ y, to }, i) => flight(y, LEVELS[i + 1].y, to, to + TREAD * Math.round((y - LEVELS[i + 1].y) / STEP), PLAZA_HALF)),
-      between(-8, -7, -1, 1, 30, 32)], // its foot, in the ground: the lowest of a part is taken down that far
-      [196, 176, 142], [232, 214, 182], { far: [flight(TERRACE, TERRACE - STEP, LOWER.from, LOWER.from + 6, STAIRS)] }),
+    part(5, [flight(LANDING, PLAZA, LOWER.from, LOWER.to, STAIRS), ...LEVELS.slice(0, last).map(({ y, to }, i) => flight(y, LEVELS[i + 1].y, to, to + TREAD * Math.round((y - LEVELS[i + 1].y) / STEP), PLAZA_HALF)),
+      between(-8, -7, -1, 1, 29, 31)], // its foot, in the ground: the lowest of a part is taken down that far
+      [196, 176, 142], [232, 214, 182], { far: [stack([{ y: -3, ring: box(STAIRS, 3.6, 0, 32) }, { y: PLAZA, ring: box(STAIRS, 3.6, 0, 32) }, { y: LANDING, ring: box(STAIRS, 0.2, 0, 28.6) }])] }),
     // The plaza, of cobbles.
     part(6, LEVELS.map(({ y, to }, i) => between(y - 3, y, -PLAZA_HALF, PLAZA_HALF, i ? LEVELS[i - 1].to : LOWER.from, to)), [196, 176, 142], [190, 178, 154]),
     part(7, [
-      ...both((s) => [lawn(s < 0 ? -39 : 14.6, s < 0 ? -14.6 : 37.6, s < 0 ? -32.5 : 14.6, s < 0 ? -14.6 : 32.5, 28, 22.5)]), lawn(-14.6, 14.6, -14.6, 14.6, -15, -15),
+      ...both((s) => { const [near, rise, foot] = [14.1, 36, 30.8].map((n) => s * n), far = s * 38.7, two = (p: number, q: number): [number, number] => (s > 0 ? [p, q] : [q, p]); return [lawn(...two(near, far), two(near, rise), two(near, foot), [-28, 28], [-20.2, 20.2])]; }), lawn(-14.1, 14.1, [-14.1, 14.1], [-14.1, 14.1], [-28, -20], [-20.2, -20.1]),
       // The hedges beside the plaza.
       ...both((s) => LEVELS.slice(0, last).map(({ y, to }, i) => {
         const from = i ? LEVELS[i - 1].to : LOWER.to + 0.6, n = s * 15.7, e = (from + to) / 2, half = (to - from) / 2;
         return stack([{ y: y - 3, ring: box(0.95, half, n, e) }, { y: y + 0.55, ring: box(1.05, half, n, e) }, { y: y + 1, ring: box(0.6, half - 0.3, n, e) }], { floor: false });
       })),
-    ], [70, 88, 50], [98, 112, 70], { far: [between(TERRACE - 0.5, 5.1, 14.6, 33, -22, 22), between(TERRACE - 0.5, 5.1, -33, -14.6, -22, 22)] }),
+    ], [70, 88, 50], [98, 112, 70], { far: both((s) => [block(TERRACE - 0.5, 4.8, 9.5, 23, s * 23.7)]) }),
     part(4, [-14.6, 0, 14.6].map((north) => stack([{ y: ATTIC - 2.8, ring: box(6.4, 10.4, north) }, { y: ATTIC - 2, ring: box(6.4, 10.4, north) }, { y: ATTIC - 0.6, ring: box(0.3, 10.2, north) }])), [150, 164, 160], [124, 146, 142]),
   ];
 }

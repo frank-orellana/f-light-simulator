@@ -10,7 +10,7 @@ import { dirname, join } from 'node:path';
 import { elevation, MAX_ZOOM } from './elevation.ts';
 import { easeBanks, levelSamples, openWater, waterWeights, WIDE } from './levelWater.ts';
 import type { RunwayAxes } from './recipes.ts';
-import { applyPoiFlatten, encodeTerrain, flattenToMesh, localToGeo, type GeoPoint, type Poi, type TerrainChunk, waterAt, type WaterGrid } from './simCore.ts';
+import { applyPoiFlatten, encodeTerrain, flattenToMesh, geoToLocal, localToGeo, type GeoPoint, type Poi, type TerrainChunk, waterAt, type WaterGrid } from './simCore.ts';
 import { mercatorPixel, zoomFor } from './tiles.ts';
 
 /** Chunk side, m, and how many a side: 28 x 512 m covers the 14 km the scenery draws. */
@@ -97,10 +97,14 @@ export function levelChunk(
   return { heights, water: low };
 }
 
+/** Ground that is level whatever the elevation data has, as under a landmark made by hand: metres from the sea, evening out over blend, m. */
+export interface Levelled { lat: number; lon: number; height: number; radius: number; blend: number }
+
 /** Writes the terrain file at outDir/file. */
 export async function buildTerrain(
-  origin: GeoPoint, pois: readonly Poi[], runways: readonly RunwayAxes[], water: WaterGrid | undefined, outDir: string, file: string,
+  origin: GeoPoint, pois: readonly Poi[], runways: readonly RunwayAxes[], water: WaterGrid | undefined, outDir: string, file: string, level: readonly Levelled[] = [],
 ) {
+  const flat = level.map(({ lat, lon, height, radius, blend }): Poi => { const [x, z] = geoToLocal(origin, lat, lon); return { name: '', x, z, radius, flatten: height - origin.elevation, blend }; });
   const known = water ?? { cell: 1, reach: 0, rows: [] };
   const reach = TERRAIN_HALF;
   const chunks: TerrainChunk[] = [];
@@ -117,9 +121,9 @@ export async function buildTerrain(
       const raw = new Float32Array(across * across);
       for (let j = 0; j < across; j++) {
         for (let i = 0; i < across; i++) {
-          const [px, py] = mercatorPixel(...localToGeo(origin, x0 + (i - past) * spacing, z0 + (j - past) * spacing), zoom);
+          const x = x0 + (i - past) * spacing, z = z0 + (j - past) * spacing, [px, py] = mercatorPixel(...localToGeo(origin, x, z), zoom);
           // Above the origin; the sea (and its floor) at sea level.
-          raw[j * across + i] = Math.max(0, await elevation(zoom, px, py)) - origin.elevation;
+          raw[j * across + i] = applyPoiFlatten(flat, x, z, Math.max(0, await elevation(zoom, px, py)) - origin.elevation);
         }
       }
       const ground = levelled ? levelChunk(pois, runways, known, -origin.elevation, raw, across, spacing, x0 - past * spacing, z0 - past * spacing) : undefined;

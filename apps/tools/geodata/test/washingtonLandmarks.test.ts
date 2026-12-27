@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { CitySolids } from '../../../../packages/core/src/citySolids.ts';
 import { emptyCover } from '../../../../packages/core/src/cityModels.ts';
 import { MeshoptSimplifier } from 'meshoptimizer';
+import type { CityPart } from '../src/place/cityTiles.ts';
 import { lincolnMemorial } from '../src/place/lincolnMemorial.ts';
 import { box, stack } from '../src/place/rings.ts';
 import { facesOf, type Solid } from '../src/place/solid.ts';
@@ -12,6 +13,18 @@ const volume = ({ points, triangles }: Solid) => triangles.reduce((sum, [a, b, c
   const [p, q, r] = [points[a], points[b], points[c]];
   return sum - (p[0] * (q[1] * r[2] - q[2] * r[1]) + p[1] * (q[2] * r[0] - q[0] * r[2]) + p[2] * (q[0] * r[1] - q[1] * r[0])) / 6;
 }, 0);
+
+/** What of these parts a flight runs into, as the game has them. */
+async function solids(parts: readonly CityPart[]) {
+  await MeshoptSimplifier.ready;
+  const city = new CitySolids(), out = { depth: 0, normal: [0, 0, 0] as [number, number, number] };
+  const buildings = parts.map((p) => {
+    const { points, ...rest } = facesOf(p.solid, p);
+    return { u: 0.5, v: 0.5, tall: Math.max(...points.map((q) => q[1])), facade: 'plain' as const, wall: [0, 0, 0] as const, roof: [0, 0, 0] as const, points: points.flat(), ...rest };
+  });
+  city.add('t', { cover: emptyCover(), buildings }, { x0: -500, x1: 500, z0: -500, z1: 500 });
+  return (x: number, y: number, z: number) => city.wayOut([x, y, z], out, () => 0, 0);
+}
 
 test('a block of rings is closed and turned out', () => {
   assert.equal(Math.round(volume(stack([{ y: 1, ring: box(2, 3, 10, -4) }, { y: 6, ring: box(2, 3, 10, -4) }]))), 120);
@@ -23,7 +36,7 @@ test('the Lincoln Memorial: a drone fits between its columns, which show on ever
   assert.equal(Math.max(...all.map((p) => p[1])).toFixed(1), '34.1');
   // Its east front, at the tops of the shafts: twelve of them, with a gap of more than 2 m between each two.
   const { solid } = parts[1], z = solid.points.map((p) => p[2]), middle = (Math.min(...z) + Math.max(...z)) / 2;
-  const front = solid.points.filter(([x, y]) => x > -80 && x < -76 && y > 21.9 && y < 22.155).map((p) => p[2] - middle).sort((a, b) => a - b);
+  const front = solid.points.filter(([x, y]) => x > -78.6 && x < -74.6 && y > 22.8 && y < 23.055).map((p) => p[2] - middle).sort((a, b) => a - b);
   assert.equal(front.filter((v, i) => i > 0 && v - front[i - 1] > 2).length, 11);
   for (const p of parts) {
     const { faces, large, own } = facesOf(p.solid, p), count = (from: number, to: number) => faces.slice(from, to).reduce((n, f) => n + f.corners.length / 3, 0);
@@ -33,29 +46,25 @@ test('the Lincoln Memorial: a drone fits between its columns, which show on ever
 });
 
 test('the Lincoln Memorial is solid where it looks it: its columns, its walls and the statue, but not between them', async () => {
-  await MeshoptSimplifier.ready;
-  const city = new CitySolids(), out = { depth: 0, normal: [0, 0, 0] as [number, number, number] };
-  const buildings = lincolnMemorial().map((p) => {
-    const { points, ...rest } = facesOf(p.solid, p);
-    return { u: 0.5, v: 0.5, tall: Math.max(...points.map((q) => q[1])), facade: 'plain' as const, wall: [0, 0, 0] as const, roof: [0, 0, 0] as const, points: points.flat(), ...rest };
-  });
-  city.add('t', { cover: emptyCover(), buildings }, { x0: -500, x1: 500, z0: -500, z1: 500 });
+  const at = await solids(lincolnMemorial());
   const z = lincolnMemorial()[1].solid.points.map((p) => p[2]), middle = (Math.min(...z) + Math.max(...z)) / 2;
-  const solid = (east: number, up: number, north: number) => city.wayOut([east - 95, up + 2.9, middle + north], out, () => 0, 0);
-  for (const up of [7.5, 13, 19]) for (let i = 0; i < 12; i++) {
+  const solid = (east: number, up: number, north: number) => at(east - 93.6, up + 2.9, middle + north);
+  for (const up of [8.4, 13, 19]) for (let i = 0; i < 12; i++) {
     const north = 5 * i - 27.5;
     assert.ok(solid(16.9, up, north), `column ${i} at ${up} m`);
     if (i) assert.ok(!solid(16.9, up, north - 2.5), `the gap before column ${i} at ${up} m`);
   }
-  assert.ok(solid(0, 10, 15) && solid(-5, 8, 0), 'the hall beside its room, and what the statue sits on');
-  assert.ok(!solid(5, 10, 0), 'the room');
+  assert.ok(solid(0, 10, 15) && solid(-5, 9, 0), 'the hall beside its room, and what the statue sits on');
+  assert.ok(!solid(5, 11, 0), 'the room');
+  assert.ok(solid(31, 4, 13.1) && solid(34.5, 4, -13.1), 'the walls beside the lower stairs, and the blocks under the urns');
   // Up the stairs: solid at every place, a step higher at most, with nothing over them.
-  let height = -3;
-  for (let east = 80; east > 20; east -= 0.25) {
+  let height = -3, landing = 0;
+  for (let east = 80; east > 17.5; east -= 0.25) {
     let up = 12;
     while (up > -3 && !solid(east, up, 0)) up -= 0.05;
     assert.ok(up >= height - 0.051 && up - height < (height < -2.5 ? 3 : 0.36), `${east} m east: ${height} to ${up} m`);
+    if (Math.abs(up - 4.65) < 0.06) landing += 0.25;
     height = up;
   }
-  assert.ok(height > 6.5);
+  assert.ok(height > 7.4 && landing > 4, `two flights, a landing of ${landing} m between them`);
 });
