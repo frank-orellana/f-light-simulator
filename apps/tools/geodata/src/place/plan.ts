@@ -3,6 +3,7 @@
 // UI (poi.ts), so what the map previews is what a build writes.
 import type { PlaceFlyingArea, PlacePoi, PlaceSpot, Vec3 } from './manifest.ts';
 import type { RunwayAxes } from './recipes.ts';
+import type { SharpArea } from './sharpAreas.ts';
 import { spotSource, type OnRunway, type PlaceSettings, type SpotPlace } from './settings.ts';
 import { geoToLocal, PERIMETER, RC_SPOT_KINDS, SPOT_KINDS, type GeoPoint, type SpotKind } from './simCore.ts';
 
@@ -39,6 +40,21 @@ export function flattenFor(name: string, axes: readonly RunwayAxes[]): PlacePoi[
   const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cz = (Math.min(...zs) + Math.max(...zs)) / 2;
   const radius = Math.max(...ends.map(([x, z]) => Math.hypot(x - cx, z - cz))) + 100;
   return [{ name, x: mm(cx), z: mm(cz), radius: mm(radius), flatten: 0, blend: 300 }];
+}
+
+/** Photos from this zoom on are for looking at from close by. */
+const CLOSE_ZOOM = 17;
+/** Where a place without an airport has its finest ground, its shape kept: round its packaged areas seen from close by. */
+export function closeGround(name: string, areas: readonly SharpArea[]): PlacePoi[] {
+  const points = areas.filter((a) => a.bundled && a.zoom >= CLOSE_ZOOM).flatMap(({ shape, points: p }): [number, number][] => {
+    if (shape !== 'circle') return p;
+    const [[x, z], [rx, rz]] = p, r = Math.hypot(rx - x, rz - z);
+    return [[x - r, z], [x + r, z], [x, z - r], [x, z + r]];
+  });
+  if (!points.length) return [];
+  const xs = points.map((p) => p[0]), zs = points.map((p) => p[1]);
+  const x = (Math.min(...xs) + Math.max(...xs)) / 2, z = (Math.min(...zs) + Math.max(...zs)) / 2;
+  return [{ name, x: mm(x), z: mm(z), radius: mm(Math.max(...points.map((p) => Math.hypot(p[0] - x, p[1] - z)))) }];
 }
 
 export const longestOf = (axes: readonly RunwayAxes[]): RunwayAxes | undefined =>

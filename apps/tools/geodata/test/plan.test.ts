@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { saveFlyingArea } from '../src/place/flyingArea.ts';
-import { checkFlyingArea, defaultFlyingArea, defaultSpawn, flattenFor, longestOf, resolveSpots, runwayAxes, spawnOn } from '../src/place/plan.ts';
+import { checkFlyingArea, closeGround, defaultFlyingArea, defaultSpawn, flattenFor, longestOf, resolveSpots, runwayAxes, spawnOn } from '../src/place/plan.ts';
 
 // Lake Tahoe (KTVL): its reference point and its only runway, from FAA NASR.
 const origin = { lat: 38.89388888, lon: -119.99533333, elevation: 0 };
@@ -82,4 +82,14 @@ test('saving a flying area changes only that and the version; null goes back to 
   } finally {
     rmSync(dir, { recursive: true });
   }
+});
+
+test('a place without an airport has fine ground under its packaged photos from close by, and nowhere else', () => {
+  const mall: [number, number][] = [[-1400, -200], [2000, -200], [2000, 200], [-1400, 200]];
+  const wide = { shape: 'circle' as const, zoom: 16, bundled: true, points: [[0, 0], [3000, 0]] as [number, number][] };
+  const [ground, ...more] = closeGround('Mall', [{ shape: 'polygon', zoom: 18, bundled: true, points: mall }, wide]);
+  assert.deepEqual(ground, { name: 'Mall', x: 300, z: 0, radius: 1711.724 });
+  assert.equal(more.length, 0);
+  assert.deepEqual(closeGround('Square', [{ ...wide, zoom: 18, points: [[50, 0], [150, 0]] }]), [{ name: 'Square', x: 50, z: 0, radius: 100 }]);
+  assert.deepEqual(closeGround('Streamed', [wide, { shape: 'polygon', zoom: 18, bundled: false, points: mall }]), []);
 });
