@@ -36,7 +36,7 @@ export interface CityPart {
   fine?: number;
   /** How far down its walls go, m, on a slope. */
   foot?: number;
-  /** All of it shows from as far as the largest of it does, on every graphics level. */
+  /** All of it shows from as far as the largest of it does, on every graphics level, however low it is. */
   whole?: boolean;
   /** Its shape for far away, made by hand. */
   far?: Solid;
@@ -77,7 +77,7 @@ export async function bakeCityTile(tile: TileKey, parts: CityReader, photos: rea
     const home = tileOf(centre.lat, centre.lon, tile.z);
     if (home.x !== tile.x || home.y !== tile.y) return; // the tile next to it has it
     const tall = Math.max(...points.map((p) => p[1]));
-    if (tall < 2 && !bridge) return;
+    if (tall < 2 && !bridge && !whole) return;
     const xs = points.map((p) => p[0]), zs = points.map((p) => p[2]);
     const area = (Math.max(...xs) - Math.min(...xs)) * (Math.max(...zs) - Math.min(...zs));
     if (!bridge) {

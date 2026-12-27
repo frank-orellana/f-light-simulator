@@ -160,12 +160,15 @@ Begun 2026-12-26 (Frank's report 1226-VCYSM), not published: `pnpm build-place n
 - **Buildings:** the city's model of 2013, as at Washington National (AIRPORTS.md). A landmark that it has as a box is made by hand
   in its stead: `lincolnMemorial.ts`, out of rings (`rings.ts`), measured from the laser scan of 2014. Such a part may name its own
   shape for far away (`far`; what it is made of needs a top, or it is not solid), show whole on every graphics level (`whole`), and clear the open map's buildings beside it (`clears`).
+- **The Lincoln Memorial** has every step of its stairs, the urns, the plaza's low steps and hedges, fluted columns, wreaths, garlands and a crest, after a
+  photo of Frank's (for reference only, not in the repo): 6,600 triangles near by, 146 far away. A part's corners must not lie just below its own ground
+  point: the game takes those down to its foundation (1.2 m), so it is counted from the plaza, its lowest ground. A part made whole may be lower than 2 m.
 - **Starts:** no runway, so full-size airplanes start flying over the Potomac; the Tourer on floats on the river; the others on lawns
   and at the foot of the Lincoln Memorial (core `starts.ts`).
 - **Sun:** at ten in the morning, by the place's own `sunHour` (8 to 16; every other map has noon): the Lincoln Memorial looks east, and at noon its front
   is in the shade. The photo was taken at about 10:45 by the Monument's shadow; at that hour the front is duller, and in pictures the shadows look right with either.
 - **Cost** (Medium): 166,000 to 285,000 triangles in 70 to 116 draws, against 202,000 in 42 downtown in Boston. At the Monument, the most: trees 135,000 in 55 draws,
-  ground 62,000 in 4, world photos' ground 39,000 in 12, buildings 36,000. The Lincoln Memorial is 3,000. Not measured on phones. 10.5 MB packaged.
+  ground 62,000 in 4, world photos' ground 39,000 in 12, buildings 36,000. The Lincoln Memorial is 6,600. Not measured on phones. 10.5 MB packaged.
 - **Open:** the WWII Memorial, the pools' edges; the Washington Monument's stone and ring of flags; Jefferson, the Capitol and the White
   House as they look from near. The photo shows the works at the Lincoln Memorial of 2025.
 

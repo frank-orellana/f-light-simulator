@@ -20,10 +20,10 @@ test('a block of rings is closed and turned out', () => {
 test('the Lincoln Memorial: a drone fits between its columns, which show on every graphics level, and it is simple far away', async () => {
   await MeshoptSimplifier.ready;
   const parts = lincolnMemorial(), all = parts.flatMap((p) => p.solid.points);
-  assert.equal(Math.max(...all.map((p) => p[1])), 31.2);
-  // Its east front, halfway up the columns: twelve of them, with a gap of more than 2 m between each two.
+  assert.equal(Math.max(...all.map((p) => p[1])).toFixed(1), '34.1');
+  // Its east front, at the tops of the shafts: twelve of them, with a gap of more than 2 m between each two.
   const { solid } = parts[1], z = solid.points.map((p) => p[2]), middle = (Math.min(...z) + Math.max(...z)) / 2;
-  const front = solid.points.filter(([x, y]) => x > 15 && x < 19 && y > 12 && y < 13).map((p) => p[2] - middle).sort((a, b) => a - b);
+  const front = solid.points.filter(([x, y]) => x > -80 && x < -76 && y > 21.9 && y < 22.155).map((p) => p[2] - middle).sort((a, b) => a - b);
   assert.equal(front.filter((v, i) => i > 0 && v - front[i - 1] > 2).length, 11);
   for (const p of parts) {
     const { faces, large, own } = facesOf(p.solid, p), count = (from: number, to: number) => faces.slice(from, to).reduce((n, f) => n + f.corners.length / 3, 0);
@@ -41,7 +41,7 @@ test('the Lincoln Memorial is solid where it looks it: its columns, its walls an
   });
   city.add('t', { cover: emptyCover(), buildings }, { x0: -500, x1: 500, z0: -500, z1: 500 });
   const z = lincolnMemorial()[1].solid.points.map((p) => p[2]), middle = (Math.min(...z) + Math.max(...z)) / 2;
-  const solid = (east: number, up: number, north: number) => city.wayOut([east, up, middle + north], out, () => 0, 0);
+  const solid = (east: number, up: number, north: number) => city.wayOut([east - 95, up + 2.9, middle + north], out, () => 0, 0);
   for (const up of [7.5, 13, 19]) for (let i = 0; i < 12; i++) {
     const north = 5 * i - 27.5;
     assert.ok(solid(16.9, up, north), `column ${i} at ${up} m`);
@@ -49,4 +49,13 @@ test('the Lincoln Memorial is solid where it looks it: its columns, its walls an
   }
   assert.ok(solid(0, 10, 15) && solid(-5, 8, 0), 'the hall beside its room, and what the statue sits on');
   assert.ok(!solid(5, 10, 0), 'the room');
+  // Up the stairs: solid at every place, a step higher at most, with nothing over them.
+  let height = -3;
+  for (let east = 80; east > 20; east -= 0.25) {
+    let up = 12;
+    while (up > -3 && !solid(east, up, 0)) up -= 0.05;
+    assert.ok(up >= height - 0.051 && up - height < (height < -2.5 ? 3 : 0.36), `${east} m east: ${height} to ${up} m`);
+    height = up;
+  }
+  assert.ok(height > 6.5);
 });
