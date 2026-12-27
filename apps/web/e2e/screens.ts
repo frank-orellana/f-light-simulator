@@ -265,6 +265,20 @@ export async function controlsCard(page: Page, note: Note) {
   await says('Pitch', 'a flight stick');
   if (await card.locator('.pad-drawing').isVisible()) note('controls card: a flight stick is drawn as a gamepad');
   if (!await card.locator('.hotas-drawing').isVisible()) note('controls card: a T.Flight HOTAS One is not drawn');
+  await page.keyboard.press('Escape');
+  await card.waitFor({ state: 'detached', timeout: SLOW }).catch(() => note('controls card: Esc does not close it (HOTAS)'));
+  await page.evaluate(() => {
+    Object.assign(globalThis, {
+      __axes: [0, 0, 0, 0],
+      __pad: { id: 'Nintendo Switch Joy-Con (L/R) (STANDARD GAMEPAD Vendor: 057e Product: 200e)', mapping: 'standard', buttons: 18 },
+    });
+  });
+  await page.waitForTimeout(500);
+  await move([0, 0, 1, 0]);
+  await open();
+  if (await card.locator('.pad-drawing').isVisible()) note('controls card: a Joy-Con pair is drawn as an Xbox gamepad');
+  if (await card.locator('.hotas-drawing').isVisible()) note('controls card: a Joy-Con pair is drawn as a HOTAS');
+  if (!await card.locator('.joycon-drawing').isVisible()) note('controls card: a Joy-Con pair is not drawn');
 }
 
 /** Clicks `what` (saying `words`, if given) in the frame that `when` shows. The guided calibration moves on by

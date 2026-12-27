@@ -428,6 +428,7 @@ export const es: Messages = {
   setupScreen: {
     dpad: 'Cruceta',
     hotasViews: { throttleThumb: 'Acelerador, lado del pulgar', stickRear: 'Palanca, desde atrás', throttleFront: 'Acelerador, de frente', stickSide: 'Palanca, lado izquierdo' },
+    joyconViews: { leftFront: 'Joy-Con (L), frente', rightFront: 'Joy-Con (R), frente', leftSide: 'Joy-Con (L), riel', rightSide: 'Joy-Con (R), riel' },
     centre: 'Centrar los sticks',
     centreNote: 'Si alguno no reposa en el medio: suelta los dos y pulsa.',
     centreOff: 'Un stick no está en el medio. Si ya lo has soltado, pulsa aquí.',

@@ -15,6 +15,7 @@ import {
 } from '@f-light/core/input';
 import type { GamepadPart } from '@f-light/core/controllers/gamepadParts';
 import type { HotasChannel } from '@f-light/core/controllers/hotasParts';
+import type { JoyConParts } from './xboxParts';
 import { asFlown, CONTROLLER_TYPES, powerSpringsBack, readControllerFile, type ControllerProfile, type ControllerType } from '@f-light/core/profile';
 import { VIEWS } from '../render/views';
 import { t } from '../i18n';
@@ -29,6 +30,7 @@ import Live from './Live.vue';
 import ControllerArt from './ControllerArt.vue';
 import PadDrawing from './PadDrawing.vue';
 import HotasDrawing from './HotasDrawing.vue';
+import JoyConDrawing from './JoyConDrawing.vue';
 import SetupSticks from './SetupSticks.vue';
 import { useAuxAssign, withOtherButton } from './useAuxAssign';
 import { AUTO_NEXT, useCalibration } from './useCalibration';
@@ -49,6 +51,8 @@ const props = defineProps<{
   xboxParts: ReadonlyMap<number, GamepadPart> | null;
   /** A T.Flight HOTAS One's parts by raw channel (ControllerDialog), to draw it. */
   hotasParts: ReadonlyMap<number, HotasChannel> | null;
+  /** Nintendo Joy-Con kind and parts by raw channel (ControllerDialog), to draw it. */
+  joyconParts: JoyConParts | null;
 }>();
 /** done: the whole setup, the sticks found and the switches (a skipped one is left out). pick: set up that
  *  connected controller instead. */
@@ -519,6 +523,7 @@ const copyOptions = computed(() => [
               <div class="viz">
                 <PadDrawing v-if="xboxParts && type === 'gamepad'" :parts="xboxParts" :mapping="{}" :asked="{ mode, controls: shown, hot: stickStep, all: step === 'range' }" />
                 <HotasDrawing v-else-if="hotasParts && type === 'flightstick'" :parts="hotasParts" :mapping="{}" :asked="{ controls: shown, hot: stickStep, all: step === 'range' }" />
+                <JoyConDrawing v-else-if="joyconParts && type === 'gamepad'" :kind="joyconParts.kind" :parts="joyconParts.parts" :mapping="{}" :asked="{ mode, controls: shown, hot: stickStep, all: step === 'range' }" />
                 <ControllerArt v-else :type="type" :mode="mode" :controls="shown" :hot="stickStep" :all="step === 'range'" />
                 <ControlDemo v-if="stickStep" class="plane" :name="stickStep" :value="shown[stickStep]" />
               </div>

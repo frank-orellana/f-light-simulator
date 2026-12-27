@@ -4,8 +4,9 @@
 // maker's names, and the keys. Only what the aircraft flown uses. A part moved lights up.
 import { computed, onMounted, ref } from 'vue';
 import { mappingOf, type AuxGroup } from '@f-light/core/auxGroups';
-import type { GamepadPart } from '@f-light/core/controllers/gamepadParts';
+import { gamepadPartLabel, type GamepadPart } from '@f-light/core/controllers/gamepadParts';
 import type { HotasChannel } from '@f-light/core/controllers/hotasParts';
+import { joyconPartLabel } from '@f-light/core/controllers/joyconParts';
 import { AUX_NAMES, CONTROL_NAMES, type Binding, type InputName, type Mapping } from '@f-light/core/input';
 import { KEY_GROUPS, KEY_GROUP_NAMES, type KeyBindings } from '@f-light/core/keys';
 import { t } from '../i18n';
@@ -13,11 +14,13 @@ import { inputLabel } from './inputLabel';
 import { keyLabel } from './keyHints';
 import { useMovedInputs } from './movedInputs';
 import HotasDrawing from './HotasDrawing.vue';
+import JoyConDrawing from './JoyConDrawing.vue';
 import PadDrawing from './PadDrawing.vue';
+import type { JoyConParts } from './xboxParts';
 
 const props = defineProps<{
-  /** The controller, if one is set up: its name, controls and how many axes it has. parts, hotas: to draw it, as an Xbox-style one or a HOTAS One. */
-  pad?: { name: string; mapping: Mapping; axes: number; parts: ReadonlyMap<number, GamepadPart> | null; hotas: ReadonlyMap<number, HotasChannel> | null };
+  /** The controller, if one is set up: its name, controls and how many axes it has. parts, hotas, joycon: to draw it. */
+  pad?: { name: string; mapping: Mapping; axes: number; parts: ReadonlyMap<number, GamepadPart> | null; hotas: ReadonlyMap<number, HotasChannel> | null; joycon: JoyConParts | null };
   /** The keys, on a computer. */
   keys?: KeyBindings;
   /** The kind of aircraft flown. */
@@ -30,10 +33,18 @@ const emit = defineEmits<{ close: []; change: [] }>();
 const tab = ref<'pad' | 'keys'>(props.pad && !(props.keysFirst && props.keys) ? 'pad' : 'keys');
 const mapping = computed(() => mappingOf(props.kind, props.pad?.mapping ?? {}));
 const moved = useMovedInputs(() => mapping.value).controls;
-/** What moves a control: a gamepad's stick by name, as its axes have only numbers. */
+/** What moves a control: a gamepad's stick or physical button by name when known. */
 function inputOf(b: Binding) {
-  const stick = /^(left|right)-([xy])$/.exec(props.pad!.parts?.get(b.channel) ?? '');
-  return stick ? t.controlsCard.stick[stick[1] as 'left' | 'right'](stick[2] === 'x' ? '↔' : '↕') : inputLabel(b, props.pad!.axes, true);
+  const part = props.pad!.parts?.get(b.channel) ?? props.pad!.joycon?.parts.get(b.channel);
+  const stick = /^(left|right)-([xy])$/.exec(part ?? '');
+  if (stick) return t.controlsCard.stick[stick[1] as 'left' | 'right'](stick[2] === 'x' ? '↔' : '↕');
+  const fallback = (ch: number) => {
+    const j = props.pad!.joycon?.parts.get(ch);
+    if (j) return joyconPartLabel(j);
+    const g = props.pad!.parts?.get(ch);
+    return g ? gamepadPartLabel(g) : undefined;
+  };
+  return inputLabel(b, props.pad!.axes, true, fallback);
 }
 const rows = computed(() => ([...CONTROL_NAMES, ...AUX_NAMES] as InputName[]).flatMap((name) => {
   const b = mapping.value[name];
@@ -64,7 +75,8 @@ onMounted(() => close.value?.focus());
         <template v-if="tab === 'pad' && pad">
           <PadDrawing v-if="pad.parts" class="drawn" :parts="pad.parts" :mapping="mapping" />
           <HotasDrawing v-else-if="pad.hotas" class="drawn" :parts="pad.hotas" :mapping="mapping" />
-          <dl :class="{ 'if-small': pad.parts || pad.hotas }">
+          <JoyConDrawing v-else-if="pad.joycon" class="drawn" :kind="pad.joycon.kind" :parts="pad.joycon.parts" :mapping="mapping" />
+          <dl :class="{ 'if-small': pad.parts || pad.hotas || pad.joycon }">
             <div v-for="r in rows" :key="r.name" :class="{ hot: moved.has(r.name) }"><dt>{{ r.does }}</dt><dd>{{ r.input }}</dd></div>
           </dl>
         </template>
