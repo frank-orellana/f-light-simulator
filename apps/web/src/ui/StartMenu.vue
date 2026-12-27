@@ -1115,6 +1115,7 @@ h3.label { font-size: 17px; }
 
 .bar {
   display: flex; align-items: center; justify-content: flex-end; gap: 16px; padding: 10px 16px; border-top: 1px solid #223140;
+  anchor-name: --start-bar; /* BugReport.vue: its notice stands on the bar */
 }
 .bar [role='status'] { flex: 1; font-size: 14px; color: #a9bac9; }
 .fly { min-height: 56px; padding: 0 48px; border-color: #ff8a3d; background: #ff8a3d; color: #1a0d02; font-size: 24px; }

@@ -289,6 +289,10 @@ canvas.out { opacity: 0.2; }
   .alert { line-height: 1.25; }
   /* Above the start menu's Fly bar: in the middle it would cover the aircraft's name and setup. In flight the sticks are down there. */
   :global(body:has(.start) .bug > .alert) { left: 8px; right: 8px; top: auto; bottom: calc(64px + env(safe-area-inset-bottom)); transform: none; max-width: none; }
+  /* With Resume beside New flight the bar is taller: measured from the bar itself where the browser can (Chrome 125, Safari 26). */
+  @supports (bottom: anchor(--start-bar top)) {
+    :global(body:has(.start) .bug > .alert) { bottom: calc(anchor(--start-bar top, 56px) + 8px); }
+  }
   .alert button { padding: 0 12px; }
   .parts { grid-template-columns: 1fr; }
   textarea { min-height: 84px; }

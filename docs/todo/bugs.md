@@ -122,5 +122,3 @@ Left for later:
            (`pnpm check`) must stay green, since nothing the game shows may change.
         3. Then `pnpm alloc --max` at what is reached, and close this item.
 
-- [ ] On an upright phone "The game stopped last time" lies over Resume and New flight in the menu until it is closed
-      (seen on the S21, app 2274; `.alert` in `BugReport.vue`).
