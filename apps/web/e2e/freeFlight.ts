@@ -3,9 +3,13 @@ import type { Page } from 'playwright';
 /** Start from a fresh profile with English menus in any Playwright window. */
 export async function flyFromWelcome(page: Page, onMenu?: () => Promise<void>) {
   // A new player: the welcome screen, then the start menu on the flight modes.
-  await page.getByRole('button', { name: /^Continue/ }).click();
+  // It moves on by itself after ten seconds, on a slow computer even in the middle of the click.
+  const go = page.locator('button.continue');
+  const freeFlight = page.getByRole('button', { name: /Free flight/ });
+  await go.or(freeFlight).first().waitFor();
+  await Promise.race([go.click(), go.waitFor({ state: 'detached' })]);
   await onMenu?.();
-  await page.getByRole('button', { name: /Free flight/ }).click();
+  await freeFlight.click();
   const flyButton = page.getByRole('button', { name: 'Fly', exact: true });
   await flyButton.click();
   // The start menu closes once the map and aircraft are loaded and the flight starts.
