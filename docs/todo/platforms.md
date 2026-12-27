@@ -124,7 +124,6 @@ before building further.
                   2026-12-23: "ok for now"); confirm it, and its public address, at the first
                   upload; build with it and upload the three files.
             - [ ] Try it once: install a version, upload a higher one, start the game twice.
-            - [ ] Bump the version for each release (`apps/web/package.json`), or a script that does.
             - [ ] Signed installers: once there is a certificate, add the publisher name so the
                   updater checks each download's signature.
       - [ ] *(later)* The Microsoft Store: an MSIX (`appx`) target in the same config, its updater off.
