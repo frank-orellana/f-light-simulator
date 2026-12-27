@@ -79,3 +79,42 @@ test('decodeMvtGeometryRings: MoveTo, LineTo and ClosePath, deltas zigzag encode
   assert.deepEqual(decodeMvtGeometryRings([cmd(1, 1), z(1), z(1), cmd(3, 1), z(5), z(5)]), [[[1, 1]]]);
   assert.deepEqual(decodeMvtGeometryRings([cmd(1, 1), z(1)]), []);
 });
+
+test('decodeLayers: only the layers asked for, with each feature id, tags, type, geometry and the extent', async () => {
+  const { decodeLayers, ringArea } = await import('../src/place/openFreeMapBuildings.ts');
+  // A minimal protobuf writer: varints and length-delimited fields.
+  const varint = (n: number) => { const out: number[] = []; do { out.push((n & 0x7f) | (n > 0x7f ? 0x80 : 0)); n >>>= 7; } while (n); return out; };
+  const field = (no: number, wire: number, body: number[]) => [...varint((no << 3) | wire), ...(wire === 2 ? varint(body.length) : []), ...body];
+  const text = (s: string) => [...Buffer.from(s, 'utf8')];
+  const zig = (n: number) => (n << 1) ^ (n >> 31);
+  const double = (v: number) => { const b = Buffer.alloc(8); b.writeDoubleLE(v); return [...b]; };
+  // A square: MoveTo(0,0), LineTo three corners, ClosePath.
+  const square = [9, 0, 0, (3 << 3) | 2, zig(10), 0, 0, zig(10), zig(-10), 0, 15];
+  const feature = (id: number | undefined, tags: number[], type = 3) => [
+    ...(id === undefined ? [] : field(1, 0, varint(id))), ...field(2, 2, tags.flatMap(varint)), ...field(3, 0, varint(type)), ...field(4, 2, square.flatMap(varint)),
+  ];
+  const layer = (name: string, keys: string[], values: number[][], features: number[][], extent?: number) => [
+    ...field(1, 2, text(name)), ...features.flatMap((f) => field(2, 2, f)), ...keys.flatMap((k) => field(3, 2, text(k))),
+    ...values.flatMap((v) => field(4, 2, v)), ...(extent ? field(5, 0, varint(extent)) : []),
+  ];
+  const tile = Buffer.from([
+    ...field(3, 2, layer('building', ['render_height'], [field(3, 1, double(12.5))], [feature(7, [0, 0]), feature(undefined, [])], 8192)),
+    ...field(3, 2, layer('aeroway', ['class'], [field(1, 2, text('taxiway'))], [feature(undefined, [0, 0])])),
+    ...field(3, 2, layer('water', [], [], [feature(1, [])])),
+  ]);
+  const layers = decodeLayers(tile, ['building', 'aeroway']);
+  assert.deepEqual([...layers.keys()], ['building', 'aeroway'], 'water was not asked for');
+  const buildings = layers.get('building')!;
+  assert.equal(buildings.extent, 8192);
+  assert.equal(buildings.features[0].id, 7);
+  assert.equal(buildings.features[0].tags.get('render_height'), 12.5);
+  assert.equal(buildings.features[0].type, 3);
+  assert.deepEqual(buildings.features[0].geom, square);
+  assert.equal(buildings.features[1].id, undefined, 'no id in the tile');
+  const aeroway = layers.get('aeroway')!;
+  assert.equal(aeroway.extent, 4096, 'the default extent');
+  assert.equal(aeroway.features[0].tags.get('class'), 'taxiway');
+  // Tile space has y down: this square turns clockwise on screen, an outer ring.
+  assert.equal(ringArea([[0, 0], [10, 0], [10, 10], [0, 10]]), 100);
+  assert.equal(ringArea([[0, 0], [0, 10], [10, 10], [10, 0]]), -100, 'a hole');
+});

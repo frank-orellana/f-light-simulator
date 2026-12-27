@@ -1,7 +1,7 @@
 // Where trees do not grow, from OpenStreetMap through OpenFreeMap's z14 vector tiles (the same
 // cached tiles the world buildings come from): building footprints, road corridors and water. Land
 // cover is 10 m pixels, so on its own it puts trees on houses, in streets and in rivers.
-import { fetchCachedOpenFreeMapPbf, PbReader, decodeMvtGeometryRings } from './openFreeMapBuildings.ts';
+import { decodeLayers, decodeMvtGeometryRings, fetchCachedOpenFreeMapPbf } from './openFreeMapBuildings.ts';
 import {
   clipLine, STREET_KINDS, tileBounds, tileOf, tileRect, treesClearOf, WORLD_TREE_ZOOM,
   encodeStreetTile, localToGeo, streetTileOrigin, type GeoPoint, type Street, type StreetKind, type TileKey, type TreeClearings, type WorldTree,
@@ -33,63 +33,6 @@ export const isWater = ({ type, tags }: { type: number; tags: ReadonlyMap<string
 export interface TileRoad { line: [number, number][]; half: number; paved: number; kind: string; bridge: boolean }
 export interface TileClearings extends TreeClearings { roads: TileRoad[] }
 
-interface Feature { type: number; tags: Map<string, string | number | boolean | undefined>; geom: number[] }
-
-/** Each named layer's extent and features. */
-export function decodeLayers(pbf: Buffer, names: readonly string[]) {
-  const layers = new Map<string, { extent: number; features: Feature[] }>();
-  const r = new PbReader(pbf);
-  while (r.pos < r.end) {
-    const tag = r.varint();
-    if ((tag >>> 3) !== 3 || (tag & 7) !== 2) { r.skip(tag & 7); continue; }
-    const l = new PbReader(r.bytes());
-    let name = '', extent = 4096;
-    const keys: string[] = [], values: (string | number | boolean | undefined)[] = [], raw: Buffer[] = [];
-    while (l.pos < l.end) {
-      const t = l.varint(), field = t >>> 3, wire = t & 7;
-      if (field === 1 && wire === 2) name = l.bytes().toString('utf8');
-      else if (field === 2 && wire === 2) raw.push(l.bytes());
-      else if (field === 3 && wire === 2) keys.push(l.bytes().toString('utf8'));
-      else if (field === 4 && wire === 2) values.push(decodeValue(l.bytes()));
-      else if (field === 5 && wire === 0) extent = l.varint();
-      else l.skip(wire);
-    }
-    if (!names.includes(name)) continue;
-    const features = raw.map((buf) => {
-      const f = new PbReader(buf);
-      const feature: Feature = { type: 0, tags: new Map(), geom: [] };
-      while (f.pos < f.end) {
-        const t = f.varint(), field = t >>> 3, wire = t & 7;
-        if (field === 2 && wire === 2) {
-          const sub = new PbReader(f.bytes());
-          while (sub.pos < sub.end) { const k = sub.varint(); feature.tags.set(keys[k], values[sub.varint()]); }
-        } else if (field === 3 && wire === 0) feature.type = f.varint();
-        else if (field === 4 && wire === 2) {
-          const sub = new PbReader(f.bytes());
-          while (sub.pos < sub.end) feature.geom.push(sub.varint());
-        } else f.skip(wire);
-      }
-      return feature;
-    });
-    layers.set(name, { extent, features });
-  }
-  return layers;
-}
-
-function decodeValue(buf: Buffer): string | number | boolean | undefined {
-  const r = new PbReader(buf);
-  while (r.pos < r.end) {
-    const t = r.varint(), field = t >>> 3, wire = t & 7;
-    if (field === 1 && wire === 2) return r.bytes().toString('utf8');
-    if (field === 2 && wire === 5) { const v = r.buf.readFloatLE(r.pos); r.pos += 4; return v; }
-    if (field === 3 && wire === 1) { const v = r.buf.readDoubleLE(r.pos); r.pos += 8; return v; }
-    if ((field === 4 || field === 5) && wire === 0) return r.varint();
-    if (field === 6 && wire === 0) return r.sint();
-    if (field === 7 && wire === 0) return r.varint() !== 0;
-    r.skip(wire);
-  }
-  return undefined;
-}
 
 const cache = new Map<string, Promise<TileClearings>>();
 /** Read tiles kept in memory: more than a place's own, few for a server that runs for days. */

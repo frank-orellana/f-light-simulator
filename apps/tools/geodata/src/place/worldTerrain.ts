@@ -37,17 +37,18 @@ export function tilesNear(origin: GeoPoint, radius: number) {
   return [...found.values()].sort((a, b) => a.z - b.z || a.y - b.y || a.x - b.x);
 }
 
-/** Largest gap between a grid and the one made of every step-th sample, read between them; weights: how many times each one's counts. */
-function coarseError(heights: Float32Array, size: number, step: number, weights: Float32Array) {
+/** Largest gap between a grid and the one made of every step-th sample, read between them; weights: how many times each one's counts (once each, none given). */
+export function coarseError(heights: Float32Array, size: number, step: number, weights?: Float32Array) {
+  const h = (r: number, c: number) => heights[r * size + c];
   let worst = 0;
   for (let j = 0; j < size; j++) {
     const j0 = Math.min(size - 1 - step, Math.floor(j / step) * step), tz = (j - j0) / step;
     for (let i = 0; i < size; i++) {
       const i0 = Math.min(size - 1 - step, Math.floor(i / step) * step), tx = (i - i0) / step;
-      const h = (r: number, c: number) => heights[r * size + c];
       const south = h(j0, i0) + (h(j0, i0 + step) - h(j0, i0)) * tx;
       const north = h(j0 + step, i0) + (h(j0 + step, i0 + step) - h(j0 + step, i0)) * tx;
-      worst = Math.max(worst, Math.abs(south + (north - south) * tz - h(j, i)) * weights[j * size + i]);
+      const gap = Math.abs(south + (north - south) * tz - h(j, i));
+      worst = Math.max(worst, weights ? gap * weights[j * size + i] : gap);
     }
   }
   return worst;

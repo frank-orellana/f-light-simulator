@@ -11,24 +11,9 @@ import { elevation } from './elevation.ts';
 import { encodeTerrain, flattenToMesh, tileBounds, tileName, type TileKey } from './simCore.ts';
 import { mercatorPixel } from './tiles.ts';
 import { bakeSingleImageryTile, resolveSourcesById, type WorldImagerySource } from './worldImagery.ts';
+import { coarseError } from './worldTerrain.ts';
 
 const EARTH_CIRCUMFERENCE = 40075017;
-
-/** Largest gap between a grid and the one made of every step-th sample. */
-function coarseError(heights: Float32Array, size: number, step: number) {
-  let worst = 0;
-  for (let j = 0; j < size; j++) {
-    const j0 = Math.min(size - 1 - step, Math.floor(j / step) * step), tz = (j - j0) / step;
-    for (let i = 0; i < size; i++) {
-      const i0 = Math.min(size - 1 - step, Math.floor(i / step) * step), tx = (i - i0) / step;
-      const h = (r: number, c: number) => heights[r * size + c];
-      const south = h(j0, i0) + (h(j0, i0 + step) - h(j0, i0)) * tx;
-      const north = h(j0 + step, i0) + (h(j0 + step, i0 + step) - h(j0 + step, i0)) * tx;
-      worst = Math.max(worst, Math.abs(south + (north - south) * tz - h(j, i)));
-    }
-  }
-  return worst;
-}
 
 function every(heights: Float32Array, size: number, step: number) {
   const n = (size - 1) / step + 1, out = new Float32Array(n * n);
