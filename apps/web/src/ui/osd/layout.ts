@@ -67,7 +67,7 @@ export const useCompact = () => useMedia('((orientation: portrait) and (max-widt
 /** Where the flaps' buttons go there: on the free right edge, above the right stick. */
 export const COMPACT_FLAPS: Record<Orientation, OsdPlacement> = { landscape: { x: 1, y: 0.12 }, portrait: { x: 1, y: 0.56 } };
 
-function useMedia(media: string) {
+export function useMedia(media: string) {
   const query = matchMedia(media), matches = ref(query.matches);
   const update = () => { matches.value = query.matches; };
   query.addEventListener('change', update);

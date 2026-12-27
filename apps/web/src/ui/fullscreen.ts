@@ -48,8 +48,14 @@ export const canRotateScreen = computed(() => (inAndroidApp || (fullscreen.value
 type ScreenTurn = { turn(options: { to: 'landscape' | 'portrait' }): Promise<void> };
 // In an object: a promise of the plugin itself would never settle, as it answers any name, "then" too.
 let screenTurn: Promise<{ plugin: ScreenTurn }> | undefined;
-export function rotateScreen() {
-  const to = matchMedia('(orientation: portrait)').matches ? 'landscape' : 'portrait';
+const isUpright = () => matchMedia('(orientation: portrait)').matches;
+export const rotateScreen = () => { turnScreen(isUpright() ? 'landscape' : 'portrait'); };
+/** Full screen and a phone on its side, as far as the browser lets it: it wants a tap or a key for it. */
+export async function fullLandscape() {
+  if (canFullscreen && !document.fullscreenElement) await document.documentElement.requestFullscreen().catch(() => { /* refused: stays as it is */ });
+  if (matchMedia('(pointer: coarse)').matches && isUpright()) turnScreen('landscape');
+}
+function turnScreen(to: 'landscape' | 'portrait') {
   if (inAndroidApp) {
     screenTurn ??= import('@capacitor/core').then(({ registerPlugin }) => ({ plugin: registerPlugin<ScreenTurn>('ScreenTurn') }));
     screenTurn.then(({ plugin }) => plugin.turn({ to })).catch(reportAsyncError);

@@ -26,7 +26,7 @@ const axes = computed(() => sticksFor(props.mode)); // [left, right]
 const el = ref<HTMLElement>();
 const root = document.documentElement.style;
 const measure = () => {
-  if (el.value) root.setProperty('--sticks-space', `${innerHeight - el.value.getBoundingClientRect().top}px`);
+  if (el.value) root.setProperty('--sticks-space', `${innerHeight - el.value.offsetTop}px`);
 };
 const observer = new ResizeObserver(measure);
 onMounted(() => {

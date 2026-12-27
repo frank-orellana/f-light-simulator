@@ -274,6 +274,8 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
 - **Multiple simultaneous views** (2026-12-15). Use one engine and scene per window.
   On web and mobile, add a radio render target only when visible in Ground view.
   Split goggles duplicate one image by default, with two camera viewports for stereo.
+  What lies over the flight is drawn once for each eye (`EyeViews.vue`); menus and questions are not, so the
+  view splits only while flying. On a phone it also needs a controller and the full screen on its side.
   WebXR owns the two eye views instead. Disable the radio pass in both headset modes
   to bound cost. On Electron, give each extra monitor its own window and scene fed
   by snapshots from the primary simulation. This avoids cross-window frame copies

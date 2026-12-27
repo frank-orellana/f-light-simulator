@@ -449,7 +449,8 @@ async function importFile(e: Event) {
               </div>
             </div>
             <div class="row">
-              <div class="rl"><b>{{ t.graphics.goggles }}</b><span class="hp">{{ t.graphics.gogglesNote }}</span></div>
+              <div class="rl"><b>{{ t.graphics.goggles }}</b><span class="hp">{{ t.graphics.gogglesNote }}</span>
+                <span v-if="profile.graphics.goggles !== 'off' && !deviceId && !showKeyboard" class="hp warn" role="status">{{ t.goggles.needs.controller }}</span></div>
               <div class="seg ctl wide" role="group" :aria-label="t.graphics.goggles">
                 <button v-for="v in GOGGLES_VIEWS" :key="v" :aria-pressed="profile.graphics.goggles === v" @click="setGraphics({ goggles: v })">{{ t.graphics.gogglesViews[v] }}</button>
               </div>
@@ -586,6 +587,7 @@ select { font-weight: 600; min-width: 150px; max-width: 100%; }
 .rl b { display: block; font-weight: 600; }
 .rl.sl { flex: 0 1 130px; }
 .hp { display: block; margin-top: 2px; font-size: 13px; line-height: 1.35; color: #a9bac9; overflow-wrap: anywhere; }
+.hp.warn { color: #ffc861; }
 .ctl { flex: 0 0 auto; max-width: 100%; }
 .wide { flex: 1 1 260px; }
 .seg { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }

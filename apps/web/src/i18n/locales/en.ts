@@ -33,6 +33,16 @@ export const en = {
   fastForward: 'Fast forward: 1×, 2× or 4× speed',
   fullscreen: 'Full screen',
   rotateScreen: 'Rotate the screen',
+  goggles: {
+    bell: 'FPV goggles are waiting',
+    needs: {
+      controller: 'FPV goggles are on, but no controller is connected. The view stays as it is until you connect one: press any button on it.',
+      landscape: 'FPV goggles are on: turn the phone on its side.',
+      fullscreen: 'FPV goggles are on: they need the full screen.',
+    },
+    full: 'Full screen',
+    off: 'Turn goggles off',
+  },
   vrTest: 'VR test',
   // The menu over the paused flight in VR (render/xrPanels.ts). view: the next view's name.
   vrGuide: {
@@ -210,7 +220,7 @@ export const en = {
     seasons: { summer: 'Summer', autumn: 'Autumn' },
     goggles: 'FPV goggles',
     gogglesViews: { off: 'Off', duplicate: 'Same image twice', stereo: '3D, one per eye' },
-    gogglesNote: 'For goggles or a phone headset showing this screen: the view drawn twice, side by side.',
+    gogglesNote: 'For goggles or a phone headset showing this screen: the view drawn twice, side by side. On a phone it needs a controller, and goes to full screen on its side.',
     resolution: 'Render resolution',
     resolutionNote: 'At 100% the game draws one pixel for each pixel of your screen: as sharp as the screen can show. Lower is faster and saves battery. 150% draws over twice as many pixels and blends them down to fit, so leaves, wires and edges look smoother; it needs a very strong device. Auto draws fewer on sharp screens, such as a phone\'s.',
     percent: (n: number) => `${n}%`,

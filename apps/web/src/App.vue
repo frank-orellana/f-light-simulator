@@ -133,7 +133,10 @@ import { guardBackButton, pressEscape } from './platform/backButton';
 import { onBackground } from './platform/background';
 import { keepSaves } from './platform/storage';
 import { keepScreenOn } from './platform/wakeLock';
-import { onFullscreenLeft } from './ui/fullscreen';
+import { canFullscreen, fullLandscape, fullscreen, onFullscreenLeft } from './ui/fullscreen';
+import EyeViews from './ui/EyeViews.vue';
+import GogglesBell, { type GogglesNeed } from './ui/GogglesBell.vue';
+import { useMedia } from './ui/osd/layout';
 import { coverTurntable } from './ui/turntable';
 
 /** The aircraft was put somewhere (any reset): a race must not count gates across the jump. */
@@ -842,7 +845,7 @@ const lessonMinimal = computed(() => trainingSnapshot.value?.hud === 'minimal');
  * transmitter in the Ground view), also when the player has it off: it teaches its screen.
  */
 const osdShown = computed(() => {
-  const osd = profile.value.osd;
+  const saved = profile.value.osd, osd = gogglesOn.value ? { ...saved, show: { ...saved.show, radioScreen: false } } : saved; // the goggles have no second picture
   if (!lessonMinimal.value || editingLayout.value) return osd;
   const show = Object.fromEntries(Object.keys(osd.show).map((k) => [k, k === 'radioScreen'])) as typeof osd.show;
   return { ...osd, show };
@@ -1869,6 +1872,7 @@ async function fly(choice: FlightChoice) {
   const slow = setTimeout(() => {
     reportError({ level: 'warning', code: 'flight_start_slow', message: `${what}: not up after ${SLOW_START_MS / 1000} s`, source: choice.mode });
   }, SLOW_START_MS);
+  if (profile.value.graphics.goggles !== 'off') toGoggles();
   starting.value = true;
   try {
     // Painted before the scenery holds the script, else the menu just stands still: a
@@ -2610,7 +2614,7 @@ function startRendering(): Renderer | undefined {
   try {
     renderer = startRenderer(
       canvas.value!, frame, shownView, () => session.status, graphicsFailure,
-      () => (previewSlug.value ? previewGraphics.value : profile.value.graphics),
+      () => (previewSlug.value ? previewGraphics.value : drawnGraphics.value),
       () => radioScreen.value,
       graphicsLost,
     );
@@ -2665,7 +2669,43 @@ function menuLoading(on: boolean, aircraft?: AircraftSpec) {
 }
 
 /** From the settings screen: the player chose, so the game no longer changes the preset. */
-const changeGraphics = (graphics: GraphicsSettings) => applyGraphics({ ...graphics, autoPreset: false });
+const changeGraphics = (graphics: GraphicsSettings) => {
+  if (graphics.goggles !== 'off' && profile.value.graphics.goggles === 'off') toGoggles();
+  return applyGraphics({ ...graphics, autoPreset: false });
+};
+
+// FPV goggles, or a headset with the phone in it (render/goggles.ts): the view twice, side by side. On a phone nobody can touch
+// the screen then, so it wants a controller, and the whole screen on its side; until it has them the flight looks as ever,
+// and a bell says what is missing. What needs a tap (menus, results, a checklist) shows as ever too.
+const upright = useMedia('(orientation: portrait)');
+const gogglesNeed = computed<GogglesNeed | undefined>(() => {
+  if (profile.value.graphics.goggles === 'off' || inVr.value || onComputer.value) return undefined;
+  if (!pad.value) return 'controller';
+  if (upright.value) return 'landscape';
+  return canFullscreen && !fullscreen.value ? 'fullscreen' : undefined;
+});
+const gogglesOn = computed(() => profile.value.graphics.goggles !== 'off' && !gogglesNeed.value && !inVr.value && flying.value && !previewSlug.value
+  && !settingsOpen.value && !calibrating.value && !suggestCalibration.value && !padAdvice.value && !controlsOpen.value && !checklistOpen.value && !replay.value && !raceDone.value && !missionDone.value && !trainingComplete.value);
+/** The settings as drawn now: without the goggles while they wait. */
+const drawnGraphics = computed<GraphicsSettings>(() => (gogglesOn.value ? profile.value.graphics : { ...profile.value.graphics, goggles: 'off' }));
+/** Full screen and on its side, if it can fly in the goggles' view: a tap or a key asked for it. */
+function toGoggles() {
+  if (pad.value || onComputer.value) fullLandscape().catch(reportAsyncError);
+}
+/** In the goggles' view the buttons show for a while after a tap. */
+const BUTTONS_MS = 5000;
+const buttonsUp = ref(false);
+let hideButtons: ReturnType<typeof setTimeout> | undefined;
+function showButtons() {
+  if (!gogglesOn.value) return;
+  buttonsUp.value = true;
+  clearTimeout(hideButtons);
+  hideButtons = setTimeout(() => { buttonsUp.value = false; }, BUTTONS_MS);
+}
+addEventListener('pointerdown', showButtons);
+onBeforeUnmount(() => { removeEventListener('pointerdown', showButtons); clearTimeout(hideButtons); });
+const buttonsShown = computed(() => !gogglesOn.value || buttonsUp.value);
+watch(buttonsShown, (shown) => { document.documentElement.classList.toggle('no-buttons', !shown); }); // the bug report's tab is no part of this app
 
 async function applyGraphics(graphics: GraphicsSettings) {
   reportFrames(); // what was measured belongs to the old settings
@@ -2845,13 +2885,13 @@ onErrorCaptured((_err, instance) => {
   </div>
 
   <ControllerStatus
-    v-if="loaded && !welcomeUp && !settingsOpen && !editingLayout && (!flying || !!pad && controllerActive)" :connected="!!pad" :ready="!!mapping" :name="padName"
+    v-if="loaded && !welcomeUp && !settingsOpen && !editingLayout && (!flying || !!pad && controllerActive) && buttonsShown" :connected="!!pad" :ready="!!mapping" :name="padName"
     :count="pads.length"
     @open="settingsTab = 'controls'; settingsOpen = true"
   />
 
   <button
-    v-if="flying && !previewSlug && !inVr && !settingsOpen && !editingLayout && (cardPad || onComputer)" class="controls-help"
+    v-if="flying && !previewSlug && !inVr && !settingsOpen && !editingLayout && (cardPad || onComputer) && buttonsShown" class="controls-help"
     :class="{ beside: !!pad && controllerActive }" :title="t.controlsCard.open" :aria-label="t.controlsCard.open" @click="controlsOpen = true"
   >?</button>
   <ControlsCard
@@ -2897,8 +2937,13 @@ onErrorCaptured((_err, instance) => {
     @exit="exitPreview"
   />
 
+  <GogglesBell
+    v-if="gogglesNeed && flying && !previewSlug && !settingsOpen" :need="gogglesNeed"
+    @full="fullLandscape().catch(reportAsyncError)" @off="changeGraphics({ ...profile.graphics, goggles: 'off' })"
+  />
+
   <InGameMenu
-    v-if="flying && !previewSlug" v-model:view="view" v-model:speed="speed"
+    v-if="flying && !previewSlug && buttonsShown" v-model:view="view" v-model:speed="speed"
     :speeds="SPEEDS" :fpv="flownFpv" :views="flownViews" :training="inLesson" :race="inRace" :mission="inMission"
     :beckon="showingPause" :assist="inRace ? undefined : flownLevel" :assist-by-switch="status.assistBySwitch"
     @menu="flying = false" @reset="playerReset" @cycle-assist="cycleAssist"
@@ -2906,44 +2951,55 @@ onErrorCaptured((_err, instance) => {
 
   <DebugPanel v-if="debug && flying && !previewSlug" :state="() => session.aircraft.state" :controls="controls" />
 
-  <Osd
-    v-if="(flying && !previewSlug) || editingLayout" :osd="osdShown" :aircraft="osdAircraft" :editing="editingLayout" :view="view"
-    :hide-crash="inLesson || inMission" :race-crash="raceCrash" :lesson="inLesson"
-    :leaving="leavingLayout" :race="inRace && !raceDone ? raceNow : undefined" :race-pb="racePb?.bestLap"
-    :stick-mode="profile.stickMode"
-    :flaps-lever="touchable && flownFlaps && !lessonMinimal" :turtle-inputs="turtleInputs"
-    @flaps="stepFlaps" @turtle="flipOver"
-    @move="moveOsdItem" @scale="scaleOsdItem" @reset="resetOsdLayout" @done="finishLayout"
-    @category="layoutPick = $event"
-    @exit="exitLayout" @discard="discardLayout" @keep="leavingLayout = false"
-  >
-    <!-- See the layout over every camera view. -->
-    <template #actions><ViewButton v-model="view" :fpv="flownFpv" :views="flownViews" /></template>
-  </Osd>
+
+  <EyeViews :split="gogglesOn">
+    <Osd
+      v-if="(flying && !previewSlug) || editingLayout" :osd="osdShown" :aircraft="osdAircraft" :editing="editingLayout" :view="view"
+      :hide-crash="inLesson || inMission" :race-crash="raceCrash" :lesson="inLesson"
+      :leaving="leavingLayout" :race="inRace && !raceDone ? raceNow : undefined" :race-pb="racePb?.bestLap"
+      :stick-mode="profile.stickMode"
+      :flaps-lever="touchable && flownFlaps && !lessonMinimal && !gogglesOn" :turtle-inputs="turtleInputs"
+      @flaps="stepFlaps" @turtle="flipOver"
+      @move="moveOsdItem" @scale="scaleOsdItem" @reset="resetOsdLayout" @done="finishLayout"
+      @category="layoutPick = $event"
+      @exit="exitLayout" @discard="discardLayout" @keep="leavingLayout = false"
+    >
+      <!-- See the layout over every camera view. -->
+      <template #actions><ViewButton v-model="view" :fpv="flownFpv" :views="flownViews" /></template>
+    </Osd>
+    <output v-if="hint" class="hint" :class="{ lesson: inLesson }">{{ hint }}</output>
+    <div v-else-if="starting && !flying" class="hint loading">
+      <span role="status">{{ t.inGame.starting }}</span>
+      <button @click="cancelStart">{{ t.inGame.cancelStart }}</button>
+    </div>
+    <Live><TrainingHud
+      v-if="flying && trainingSnapshot" :snapshot="trainingSnapshot"
+      :input-kind="trainingInputKind" :stick-mode="profile.stickMode"
+      @retry-step="retryTrainingStep" @restart-lesson="replayLesson" @skip-step="skipTrainingStep"
+    /></Live>
+    <Live><RaceHud v-if="flying && raceSnapshot && !raceDone && !raceLoading" :snapshot="raceSnapshot" /></Live>
+    <Live><MissionHud v-if="flying && missionSnapshot && shownMission && !missionDone" :mission-id="missionId" :mission="shownMission" :snapshot="missionSnapshot" :assist="status.assist" @sport="pickLevel('sport')" /></Live>
+    <Live><OnScreenSticks
+      v-if="showSticks && !replay" :mode="profile.stickMode" :touchable="touchable && !gogglesOn"
+      :hints="trainingStickHints" :speed-state="trainingSnapshot?.speedState ?? null"
+      :steer-cue="steerCue" :keyed="trainingInputKind === 'keyboard'"
+      @move="(side, x, y) => (touch.sticks[side] = { x, y })"
+    /></Live>
+  </EyeViews>
 
   <Live><FlightReplay
     v-if="replay && flying" v-model:at="replayAt" v-model:from="replayFrom" v-model:to="replayTo" v-model:playing="replaying"
     :recording="replay.recording" @save="saveReplay" @close="closeReplay"
   /></Live>
 
-  <output v-if="hint" class="hint" :class="{ lesson: inLesson }">{{ hint }}</output>
-  <div v-else-if="starting && !flying" class="hint loading">
-    <span role="status">{{ t.inGame.starting }}</span>
-    <button @click="cancelStart">{{ t.inGame.cancelStart }}</button>
-  </div>
 
-  <div v-if="flying && !checklistOpen && realisticPlane" class="start-controls">
+  <div v-if="flying && !checklistOpen && realisticPlane && buttonsShown" class="start-controls">
     <button v-if="startEngine" @click="setSwitch('engineStop', 0)">{{ t.startEngine }}</button>
     <button v-if="taxiing || parked" @click="setSwitch('parkingBrake', parked ? 0 : 1)">
       {{ parked ? t.releaseBrake : t.osd.parkingBrake }}
     </button>
   </div>
 
-  <Live><TrainingHud
-    v-if="flying && trainingSnapshot" :snapshot="trainingSnapshot"
-    :input-kind="trainingInputKind" :stick-mode="profile.stickMode"
-    @retry-step="retryTrainingStep" @restart-lesson="replayLesson" @skip-step="skipTrainingStep"
-  /></Live>
   <Live><TrainingSummary
     v-if="flying && trainingSnapshot?.phase === 'lesson_complete'"
     :snapshot="trainingSnapshot" :unlocked="trainingUnlocked"
@@ -2955,8 +3011,7 @@ onErrorCaptured((_err, instance) => {
     v-if="flownChecklist" :key="startNumber" v-show="flying && checklistOpen" :kind="flownChecklist" :keys="onComputer ? profile.keys : undefined"
     @close="checklistOpen = false"
   />
-  <BuildTag />
-  <Live><RaceHud v-if="flying && raceSnapshot && !raceDone && !raceLoading" :snapshot="raceSnapshot" /></Live>
+  <BuildTag v-if="!gogglesOn" />
   <div v-if="flying && raceLoading" class="race-loading" role="status">{{ t.race.loading }}</div>
   <RaceSummary
     v-if="flying && raceRunner && raceDone" :track="raceName"
@@ -2964,7 +3019,6 @@ onErrorCaptured((_err, instance) => {
     :pb="racePb" :new-best="raceNewBest"
     @again="restartRace" @menu="flying = false"
   />
-  <Live><MissionHud v-if="flying && missionSnapshot && shownMission && !missionDone" :mission-id="missionId" :mission="shownMission" :snapshot="missionSnapshot" :assist="status.assist" @sport="pickLevel('sport')" /></Live>
   <Live><MissionSummary
     v-if="flying && missionSnapshot && missionDone" :mission-id="missionId" :snapshot="missionSnapshot"
     @again="restartMission" @menu="flying = false"
@@ -3012,17 +3066,12 @@ onErrorCaptured((_err, instance) => {
 
   <ControllerConnect v-if="calibrating && !pad" @exit="calibrating = false" />
 
-  <Live><OnScreenSticks
-    v-if="showSticks && !replay" :mode="profile.stickMode" :touchable="touchable"
-    :hints="trainingStickHints" :speed-state="trainingSnapshot?.speedState ?? null"
-    :steer-cue="steerCue" :keyed="trainingInputKind === 'keyboard'"
-    @move="(side, x, y) => (touch.sticks[side] = { x, y })"
-  /></Live>
 </template>
 
 <style>
 html, body, #app { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; }
 canvas { width: 100%; height: 100%; display: block; touch-action: none; }
+.no-buttons body > div:not(#app) .tab { display: none; }
 .calibrate-prompt {
   position: fixed; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); transform: translateX(-50%);
   z-index: 9; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 12px;

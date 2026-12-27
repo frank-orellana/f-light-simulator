@@ -56,5 +56,3 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
 - [ ] Multiple monitors, for professional simulator setups: in the Electron desktop app (one
       window per monitor; see Multiple simultaneous views in DECISIONS.md).
 - [ ] VR headsets (e.g. Quest 3), like Assetto Corsa's OpenVR support; WebXR in the browser.
-- [ ] FPV goggles (Settings > Graphics; the two views are in): the OSD and the menus are drawn
-      once across the whole screen; draw them in each half.
