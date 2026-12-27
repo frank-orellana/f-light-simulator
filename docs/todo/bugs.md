@@ -122,6 +122,5 @@ Left for later:
            (`pnpm check`) must stay green, since nothing the game shows may change.
         3. Then `pnpm alloc --max` at what is reached, and close this item.
 
-- [ ] Left by the audit of 2026-12-22 (done file):
-      - [ ] The geodata tool's pages are opened by no test (`pnpm playthrough tool` opens the track
-        builder and the model editor): it needs a server on a database of its own.
+- [ ] On an upright phone "The game stopped last time" lies over Resume and New flight in the menu until it is closed
+      (seen on the S21, app 2274; `.alert` in `BugReport.vue`).

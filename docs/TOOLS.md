@@ -26,7 +26,7 @@ will be wanted again, add an option rather than a throwaway. `--help` after `pnp
 | Push what I committed | `pnpm ship`: pulls, checks the two together, pushes |
 | See how something looks | `pnpm shot cockpit`, `pnpm shot --at 950,700`: a picture from anywhere, without the menus |
 | See a lesson or VR step by step without playing it | `pnpm storyboard --open`: a picture of each moment, in a page ([more](#storyboards)) |
-| Know if everything still plays, start to pause, before testing by hand | `pnpm playthrough` (every aircraft, mission, race and lesson, every setting, the controller setup, the track builder and model editor; `pnpm playthrough lesson` for some; `pnpm playthrough screen --browser firefox` for the screens in Firefox; on CI a run whose page lost a file is played once more, and right the second time it passes with a warning) |
+| Know if everything still plays, start to pause, before testing by hand | `pnpm playthrough` (every aircraft, mission, race and lesson, every setting, the controller setup, the track builder, model editor and Geodata tool; `pnpm playthrough lesson` for some; `pnpm playthrough screen --browser firefox` for the screens in Firefox; on CI a run whose page lost a file is played once more, and right the second time it passes with a warning) |
 | Know if a screen renders every frame when it should rest (flickering dropdowns, a busy computer) | `pnpm renders`; dev builds also say so in the console ([more](#render-guard)) |
 | Know if a change made drawing slower | `pnpm bench` |
 | Compare speed and pictures with another commit | `pnpm bench --against main~3` |

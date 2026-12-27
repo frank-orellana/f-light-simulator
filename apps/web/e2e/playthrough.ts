@@ -6,7 +6,7 @@
 //   pnpm playthrough                    all of it, about a minute and a half
 //   pnpm playthrough lesson             the runs whose name has this: free, mission, race, lesson,
 //                                       screen (settings, controller setup, a flight that fails or waits, a flight recorded, a bug reported),
-//                                       tool (the track builder and the model editor), an id
+//                                       tool (the track builder, the model editor and the Geodata tool), an id
 // Options: --browser firefox (the screens only: it draws the flights in software, too slowly).
 // On CI a run whose page lost a file of the game is played once more; right the second time, it passes with a warning (playAgain).
 import { join } from 'node:path';
@@ -19,6 +19,7 @@ import { raceAircraft, TRACKS } from '@f-light/core/race/tracks';
 import { defaultTutorialAircraft, defaultTutorialMap, isTutorialPlayable, TUTORIALS } from '@f-light/core/tutorials';
 import { help } from '../../../scripts/help.ts';
 import { devServer, launch, root, withoutWorld } from './game.ts';
+import { geodata, geodataApi, geodataServer } from './geodata.ts';
 import { controlsCard, dPad, FAILS_AS, failedFlight, bugReport, flightRecording, goggles, starts, modelEditor, secondThumb, settings, silentServer, guided, powerInputs, setup, trackBuilder } from './screens.ts';
 
 help(import.meta.url);
@@ -39,8 +40,13 @@ const LONGEST = process.env.CI ? 600_000 : 150_000;
 const MOST_STEPS = 40;
 interface Run { name: string; kind: 'free' | 'mission' | 'race' | 'lesson' | 'screen' | 'tool'; menu: RegExp; flight: Profile['flight'] }
 const SCREENS = { 'screen settings': settings, 'screen controller setup': setup, 'screen guided calibration': guided, 'screen power inputs': powerInputs, 'screen d-pad': dPad, 'screen second thumb': secondThumb, 'screen controls card': controlsCard, 'screen failed flight': failedFlight, 'screen silent server': silentServer, 'screen flight recording': flightRecording, 'screen bug report': bugReport, 'screen goggles': goggles, 'screen starts': starts };
-/** The track builder's pages: where, and what is done there. */
-const TOOLS = { 'tool track builder': { at: '', play: trackBuilder }, 'tool model editor': { at: '?model', play: modelEditor } };
+/** The tools' pages: whose server, where, and what is done there. */
+const TOOLS = {
+  'tool track builder': { of: 'builder', at: '', play: trackBuilder },
+  'tool model editor': { of: 'builder', at: '?model', play: modelEditor },
+  'tool geodata': { of: 'geodata', at: '', play: geodata },
+} as const;
+const toolOf = (run: Run) => TOOLS[run.name as keyof typeof TOOLS];
 const parked: Profile['flight'] = { aircraft: 'cadet', mode: 'freeflight', map: 'marshfield' };
 const runs: Run[] = [
   ...Object.keys(SCREENS).map((name): Run => ({ name, kind: 'screen', menu: /Free flight/, flight: parked })),
@@ -113,7 +119,11 @@ async function skipThrough(page: Page, run: Run) {
 }
 
 const server = await devServer();
-const builder = runs.some((r) => r.kind === 'tool') ? await devServer(join(root, '../tools/race-track-builder')) : undefined;
+const uses = (of: 'builder' | 'geodata') => runs.some((r) => r.kind === 'tool' && toolOf(r).of === of);
+const tools = {
+  builder: uses('builder') ? await devServer(join(root, '../tools/race-track-builder')) : undefined,
+  geodata: uses('geodata') ? await geodataServer() : undefined,
+};
 const browser = args.browser === 'firefox' ? await firefox.launch({ headless: !process.env.CI })
   : await launch(!!process.env.CI); // GitHub has no GPU, and without one Firefox has WebGL only in a window
 async function limited(run: Run) {
@@ -140,13 +150,14 @@ async function play(run: Run) {
   await page.addInitScript(pretend);
   await page.addInitScript((text) => { if (!localStorage.getItem('f-light.profile')) localStorage.setItem('f-light.profile', text); },
     JSON.stringify({ ...defaultProfile(), updatedAt: 1, showWelcome: false, flight: run.flight }));
-  await withoutWorld(page, run.kind === 'tool' ? builder!.url : server.url);
+  await withoutWorld(page, run.kind === 'tool' ? tools[toolOf(run).of]!.url : server.url);
+  if (run.kind === 'tool' && toolOf(run).of === 'geodata') await geodataApi(page, tools.geodata!.url);
   try {
     if (run.kind === 'tool') {
-      const { at, play } = TOOLS[run.name as keyof typeof TOOLS];
+      const { of, at, play } = toolOf(run);
       // It writes this repository's files: nothing it sends gets there.
       await page.route('**/builder-api/**', (route) => (route.request().method() === 'GET' ? route.fallback() : route.abort()));
-      await page.goto(builder!.url + at);
+      await page.goto(tools[of]!.url + at);
       await play(page, (text) => note(run, text));
       return;
     }
@@ -177,7 +188,7 @@ async function play(run: Run) {
       .catch(async () => note(run, `paused with no way back: ${await words(page)}`));
   } catch (err) {
     // Where: under an open screen the page's words are the menu's.
-    const at = /(?:screens|playthrough)\.ts:\d+/.exec((err as Error).stack ?? '')?.[0];
+    const at = /(?:screens|geodata|playthrough)\.ts:\d+/.exec((err as Error).stack ?? '')?.[0];
     note(run, `stuck${at ? ` at ${at}` : ''}: ${String(err).split('\n')[0]}: ${await words(page).catch(() => 'the page is gone')}`);
   } finally {
     await page.close();
@@ -225,7 +236,7 @@ try {
   if (process.env.CI) await playAgain();
 } finally {
   await Promise.race([browser.close(), new Promise((done) => { setTimeout(done, 10_000); })]); // one with a frozen page may not close
-  await Promise.all([server.close(), builder?.close()]);
+  await Promise.all([server.close(), tools.builder?.close(), tools.geodata?.close()]);
 }
 for (const [text, where] of problems) console.log(`FAIL ${[...where].join(', ')}\n     ${text}`);
 // On GitHub as a warning on the run's page too; % and line ends would end the annotation.

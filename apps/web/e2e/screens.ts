@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs';
 import type { Page, Route } from 'playwright';
 
 /** The longest wait for the page to answer: GitHub builds the scenery with no graphics card, which holds it. */
-const SLOW = process.env.CI ? 60_000 : 15_000;
+export const SLOW = process.env.CI ? 60_000 : 15_000;
 export type Note = (text: string) => void;
 const press = (page: Page, words: string | RegExp, within = 'button') =>
   page.locator(within).filter({ hasText: words, visible: true }).first().click({ timeout: SLOW });
