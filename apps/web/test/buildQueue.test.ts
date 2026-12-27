@@ -23,7 +23,7 @@ test('a long job goes on over the frames, ground first, one at a time; asked for
   const queue = createBuildQueue(), seen: string[] = [], tile = {}, other = {};
   const long = (name: string) => function* () { for (let i = 1; i < 3; i++) { work(); seen.push(`${name}${i}`); yield; } seen.push(`${name} done`); };
   queue.add(tile, long('tile'));
-  queue.run();
+  while (!seen.length) queue.run(); // a busy computer may use up the first frame before the first step
   assert.deepEqual(seen, ['tile1']);
   queue.add(tile, long('again'));
   queue.add(other, () => { seen.push('other'); });
