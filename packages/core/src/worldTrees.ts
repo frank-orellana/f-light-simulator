@@ -18,6 +18,7 @@
 //     kind: Uint8 (shape + 2 * place, as map.ts FileTree.kind)
 //     flags: Uint8 (reserved = 0)
 import { localToGeo, type GeoPoint } from './map.ts';
+import { inRing } from './math.ts';
 import { tileName, tileOf, tileRect, type TileKey } from './worldTiles.ts';
 
 /** Web Mercator zoom level used for world tree tiles (~1.8 km a side at 42° lat). */
@@ -209,12 +210,7 @@ function byCell<T>(extent: number, shapes: readonly T[], points: (shape: T) => L
 /** Even-odd over the rings, so a courtyard is outside its building. */
 function inside(rings: Rings, x: number, y: number) {
   let odd = false;
-  for (const ring of rings) {
-    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-      const [xi, yi] = ring[i], [xj, yj] = ring[j];
-      if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) odd = !odd;
-    }
-  }
+  for (const ring of rings) if (inRing(ring, x, y)) odd = !odd;
   return odd;
 }
 

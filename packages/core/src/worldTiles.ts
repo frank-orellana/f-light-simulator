@@ -9,6 +9,7 @@
 // while the camera is close to it compared with its size, so the ground is fine nearby and
 // coarse far away (tilesAround).
 import type { CitySolids } from './citySolids.ts';
+import { inRing } from './math.ts';
 import { BEACH_SLOPE, geoToLocal, localToGeo, MAX_WATER_DEPTH, type GeoPoint, type Structure } from './map.ts';
 import type { TerrainChunk } from './terrain.ts';
 import { boresOf, type Bore } from './tunnels.ts';
@@ -111,16 +112,6 @@ export interface DetailAreas {
   tiles?: readonly DetailTile[];
 }
 
-/** Whether the point x, z is inside the polygon (even-odd rule). */
-function insidePolygon(points: DetailPolygon['points'], x: number, z: number) {
-  let inside = false;
-  for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
-    const [xi, zi] = points[i], [xj, zj] = points[j];
-    if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) inside = !inside;
-  }
-  return inside;
-}
-
 /** Whether segments a-b and c-d cross or touch. */
 function segmentsMeet(ax: number, az: number, bx: number, bz: number, cx: number, cz: number, dx: number, dz: number) {
   const side = (px: number, pz: number, qx: number, qz: number, rx: number, rz: number) => Math.sign((qx - px) * (rz - pz) - (qz - pz) * (rx - px));
@@ -136,7 +127,7 @@ function segmentsMeet(ax: number, az: number, bx: number, bz: number, cx: number
 /** Whether a polygon and a rectangle (x0 < x1, z0 < z1) share any ground. */
 export function polygonMeetsRect(points: DetailPolygon['points'], r: { x0: number; z0: number; x1: number; z1: number }) {
   if (points.some(([x, z]) => x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1)) return true;
-  if (insidePolygon(points, (r.x0 + r.x1) / 2, (r.z0 + r.z1) / 2)) return true;
+  if (inRing(points, (r.x0 + r.x1) / 2, (r.z0 + r.z1) / 2)) return true;
   const corners = [[r.x0, r.z0], [r.x1, r.z0], [r.x1, r.z1], [r.x0, r.z1]];
   for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
     for (let k = 0; k < 4; k++) {

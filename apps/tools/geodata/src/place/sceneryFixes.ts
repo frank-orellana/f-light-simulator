@@ -1,4 +1,6 @@
 // Shared by the map editor and the builder. Points are metres east and north of the place origin.
+import { inRing } from '../../../../../packages/core/src/math.ts';
+
 const kinds = ['water', 'dry', 'treesHere', 'noTrees', 'noBuildings', 'hideOne'] as const;
 export type FixKind = typeof kinds[number];
 export type Point = [number, number];
@@ -27,12 +29,7 @@ export function fixSampler(fixes: SceneryFix[], ...kinds: FixKind[]) {
     for (const { kind, points, west, east, south, north } of edits) {
       if (x < west || x > east || z < south || z > north) continue;
       if (kind === 'hideOne') return kind; // exact centre from buildings.json
-      let inside = false;
-      for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
-        const [a, b] = points[i], [c, d] = points[j];
-        if ((b > z) !== (d > z) && x < a + (c - a) * (z - b) / (d - b)) inside = !inside;
-      }
-      if (inside) return kind;
+      if (inRing(points, x, z)) return kind;
     }
   };
 }

@@ -3,6 +3,7 @@
 // its nose to the terminal's wall, square to it, with room for the passenger bridge, on the apron
 // where the map has one, clear of buildings, streets, taxiways and the next aircraft. A gate with no
 // such room stays empty.
+import { inRing } from '../../../../../packages/core/src/math.ts';
 import type { WorldGate } from './simCore.ts';
 
 type XY = readonly [number, number];
@@ -62,14 +63,6 @@ function crosses(b: Box, [ax, az]: XY, [cx, cz]: XY): boolean {
   }
   return from < to;
 }
-function inside(ring: readonly XY[], x: number, z: number) {
-  let is = false;
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const [a, b] = ring[i], [c, d] = ring[j];
-    if ((b > z) !== (d > z) && x < (c - a) * (z - b) / (d - b) + a) is = !is;
-  }
-  return is;
-}
 const meet = (b: Box, line: readonly XY[], closed: boolean) => {
   for (let i = closed ? 0 : 1, j = closed ? line.length - 1 : 0; i < line.length; j = i++) if (crosses(b, line[j], line[i])) return true;
   return false;
@@ -90,11 +83,11 @@ export function gateStands({ gates, buildings, bridges = [], taxiways, aprons, s
   };
   const near = { buildings: spans(buildings), bridges: spans(bridges), taxiways: spans(taxiways), aprons: spans(aprons), streets: spans(streets) };
   const free = (s: Stand, self: number) => {
-    if (near.aprons[self].length && !near.aprons[self].some((ring) => inside(ring, s.x, s.z))) return false;
+    if (near.aprons[self].length && !near.aprons[self].some((ring) => inRing(ring, s.x, s.z))) return false;
     if (boxes(s, 0).some((b) => cornersOf(b).some(([x, z]) => x < within.x0 || x > within.x1 || z < within.z0 || z > within.z1))) return false;
     const walls = boxes(s, WALL), clear = boxes(s, TAXI);
     return stands.every((o, i) => i === self || !o || Math.hypot(o.x - s.x, o.z - s.z) > AROUND || apart(s, o))
-      && !walls.some((b) => near.buildings[self].some((ring) => meet(b, ring, true) || inside(ring, b.x, b.z)) || near.streets[self].some((line) => meet(b, line, false)))
+      && !walls.some((b) => near.buildings[self].some((ring) => meet(b, ring, true) || inRing(ring, b.x, b.z)) || near.streets[self].some((line) => meet(b, line, false)))
       && !(near.bridges[self].length && boxes(s, BRIDGE).some((b) => near.bridges[self].some((ring) => meet(b, ring, true))))
       && !near.taxiways[self].some((line) => meet(clear[0], line, false) && meet(clear[1], line, false));
   };
@@ -105,7 +98,7 @@ export function gateStands({ gates, buildings, bridges = [], taxiways, aprons, s
     const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / length ** 2));
     const at: XY = [a[0] + t * dx, a[1] + t * dz], away = Math.hypot(at[0] - x, at[1] - z) + Math.max(0, WALL_LONG - length);
     if (away > NEAR) return undefined;
-    const flip = inside(ring, a[0] + dx / 2 - dz / length * 0.5, a[1] + dz / 2 + dx / length * 0.5) ? -1 : 1;
+    const flip = inRing(ring, a[0] + dx / 2 - dz / length * 0.5, a[1] + dz / 2 + dx / length * 0.5) ? -1 : 1;
     return { at, away, out: [-dz / length * flip, dx / length * flip] as XY };
   })).filter((w) => w !== undefined).sort((p, q) => p.away - q.away));
   const place = (i: number, size: GateStand['size']): Stand | undefined => {
