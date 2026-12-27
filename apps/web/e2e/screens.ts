@@ -653,6 +653,7 @@ export async function bugReport(page: Page, note: Note) {
   await page.locator('button.fly').first().click();
   await page.locator('button.fly').waitFor({ state: 'detached' });
   await page.waitForTimeout(1500);
+  await drawn(page); // flown at least a frame: before that there is no flight to send
   await page.keyboard.press('F9');
   await page.locator('.dlg canvas').waitFor({ timeout: SLOW }).catch(() => note('bug report: no picture of the screen'));
   await page.keyboard.type('rmv The wing');
