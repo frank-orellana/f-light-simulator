@@ -1,0 +1,33 @@
+import assert from 'node:assert/strict';
+import { registerHooks } from 'node:module';
+import { test } from 'node:test';
+
+// Without Vite: import.meta.env is given here, and of the platform only where a tile is.
+const PLATFORM = 'data:text/javascript,export const placeFetch = fetch, remoteTileAt = async (file) => ({ url: "https://places.test/" + file, packed: false });';
+registerHooks({
+  resolve: (id, context, next) => (/platform\/(placeFiles|places)$/.test(id) ? { url: PLATFORM, shortCircuit: true } : next(id === './isTile' ? './isTile.ts' : id, context)),
+  load: (url, context, next) => {
+    const file = next(url, context);
+    return url.endsWith('/worldFiles.ts') ? { ...file, source: `import.meta.env = {};${file.source}` } : file;
+  },
+});
+
+test('a tile Geodata makes again is asked for again, and the kept one serves without a connection; a store\'s is kept for good', async () => {
+  const kept = new Map<string, Response>();
+  const cache = { match: async (url: string) => kept.get(url)?.clone(), put: async (url: string, res: Response) => { kept.set(url, res); }, keys: async () => [] };
+  let age = '', body = '', online = true;
+  Object.assign(globalThis, {
+    __OWN_TILES__: [], caches: { open: async () => cache },
+    fetch: async () => { if (!online) throw new TypeError('offline'); return new Response(body, { headers: { 'cache-control': age } }); },
+  });
+  const { fetchRemoteTile } = await import('../src/render/worldFiles.ts');
+  const get = async (file: string) => { const text = await (await fetchRemoteTile(file))!.text(); await new Promise((r) => setTimeout(r)); return text; };
+  for (const [file, how, then] of [['geodata.bin', 'public, max-age=600', 'new'], ['store.bin', 'public, max-age=31536000, immutable', 'old']]) {
+    [age, body, online] = [how, 'old', true];
+    assert.equal(await get(file), 'old');
+    body = 'new';
+    assert.equal(await get(file), then, file);
+    online = false;
+    assert.equal(await get(file), then, `${file}, no connection`);
+  }
+});

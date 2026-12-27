@@ -18,6 +18,9 @@ async function trimTiles(cache: Cache) {
 /** Drops the world's tiles kept from past flights. */
 export const clearTiles = () => caches.delete(TILE_CACHE);
 
+/** Good for less than an hour: from Geodata on a developer's computer, which makes its tiles again. A store's never change. */
+const remade = (res: Response) => Number(/max-age=(\d+)/.exec(res.headers.get('cache-control') ?? '')?.[1] ?? Infinity) < 3600;
+
 /** A file of the places server, kept in the browser's cache once fetched (not in development). */
 async function fetchKept(url: string): Promise<Response> {
   const useCache = !import.meta.env.DEV && typeof caches !== 'undefined';
@@ -25,8 +28,9 @@ async function fetchKept(url: string): Promise<Response> {
     try {
       const cache = await caches.open(TILE_CACHE);
       const hit = await cache.match(url);
-      if (hit?.ok) return hit;
-      const res = await fetch(url);
+      if (hit?.ok && !remade(hit)) return hit;
+      const res = await fetch(url).catch((err) => { if (hit?.ok) return hit; throw err; });
+      if (res === hit) return res;
       if (res.ok) void cache.put(url, res.clone()).then(() => (++added % CHECK ? undefined : trimTiles(cache))).catch(() => {});
       return res;
     } catch {
