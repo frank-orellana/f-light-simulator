@@ -1,25 +1,25 @@
 <script setup lang="ts">
-import { bugOpen, bugSources } from './platform/bugReport';
-import { FLIGHT_LOG, FRAME_RATE } from './platform/devFeatures';
+import { bugOpen } from './platform/bugReport';
+import {  FRAME_RATE } from './platform/devFeatures';
 import { inAndroidApp, readHeat, type Heat } from './platform/androidApp';
 import { reportAsyncError } from './platform/errors';
 
 import {
-  computed, defineAsyncComponent, nextTick, onBeforeUnmount, onErrorCaptured, onMounted, reactive, ref, shallowRef, watch, watchEffect,
+  computed, defineAsyncComponent, nextTick, onBeforeUnmount, onErrorCaptured, onMounted, reactive, ref, watch, watchEffect,
 } from 'vue';
 import { checklistFor } from '@f-light/core/checklists';
 import { selectRealism } from '@f-light/core/profile';
 import { ComponentAirplane } from '@f-light/core/airplane';
 import { Helicopter } from '@f-light/core/helicopter';
-import { windIn, type WindSetting } from '@f-light/core/wind';
+import { windIn } from '@f-light/core/wind';
 import { touch as newTouch } from '@f-light/core/world';
-import {   controlsByChannel, defaultMenuChannel, NEUTRAL, STANDARD_START, type Controls, type StickMode } from '@f-light/core/input';
-import { isAhead, lookAhead, stepLook, turnLook, type LookMode } from '@f-light/core/look';
+import {     NEUTRAL } from '@f-light/core/input';
+import { isAhead, lookAhead, stepLook, turnLook } from '@f-light/core/look';
 import { rotate, setVec, type Quat, type Vec3 } from '@f-light/core/math';
-import type { KeyBindings, KeyRates, KeySwitch } from '@f-light/core/keys';
+import type {   KeySwitch } from '@f-light/core/keys';
 import { layoutOf } from '@f-light/core/telemetry';
 import {
-  AIRCRAFT, createFlightModel, findAircraft, hasFlaps, isFlyable, type AircraftCategory, type AircraftSpec, type AirplaneLook,
+  AIRCRAFT, createFlightModel, findAircraft, hasFlaps, isFlyable, type AircraftSpec, type AirplaneLook,
   raceViewOf, startViewOf, viewsOf,
 } from '@f-light/core/aircraft';
 import {  pilotOnGround, type MapAnchor } from '@f-light/core/map';
@@ -28,23 +28,21 @@ import { terrainReach } from '@f-light/core/terrain';
 import { findMap } from '@f-light/core/maps';
 import { isShown } from '@f-light/core/release';
 import {  FlightSession } from '@f-light/core/session';
-import { raceMap } from '@f-light/core/race/scenery';
-import { findTrack, isTestTrack } from './platform/courseContent';
+import { findTrack } from './platform/courseContent';
 import { findMission } from '@f-light/core/mission/missions';
 import {  withEngineOut } from '@f-light/core/mission/runner';
-import { ghostPose, type Ghost } from '@f-light/core/race/recording';
+import { ghostPose } from '@f-light/core/race/recording';
 import { gateMiddle } from '@f-light/core/gates';
 import { stallWarning, type AircraftState } from '@f-light/core/flightModel';
 import { ASSIST_LEVELS, DEFAULT_ASSIST, isAssistLevel, type AssistLevel } from '@f-light/core/assist';
-import { defaultProfile, type ControllerProfile, type Profile, type RaceGuide, type TouchMode, type VrPower } from '@f-light/core/profile';
+import { defaultProfile, type ControllerProfile, type Profile } from '@f-light/core/profile';
 import type { PowerNow } from '@f-light/core/power';
 import { syncAchievements } from '@f-light/core/gameAccount';
 import { findLesson } from '@f-light/core/lessons';
 import { findTutorial } from '@f-light/core/tutorials';
 import { applySetup, withSetup, type AircraftSetup } from '@f-light/core/setup';
 import {
-  FOV_RANGE, FRAME_RATE_SECONDS, emptyOsdLayout, frameRateVerdict, groundZoom, heldAt30, lowerPreset, presetOf, withPreset, type GraphicsPreset, type GraphicsSettings,
-  type Orientation, type OsdPlacement, type OsdSettings, type PlacedOsdItem, type Season,
+  FOV_RANGE, groundZoom, presetOf, withPreset, type GraphicsSettings,
 } from '@f-light/core/settings';
 import { syncingProfileStore } from './platform/syncProfileStore';
 import { fetchSession, linkTelemetryInstall, type AccountUser } from './platform/account';
@@ -57,18 +55,15 @@ import { createMouse } from './input/mouse';
 import Checklist from './ui/Checklist.vue';
 import { createInputs } from './input/sources';
 import { createTouchSticks } from './input/touch';
-import { deviceMemory, guessPreset, isHeadset, prefersTouch } from './platform/device';
-import { createFrameStats } from './platform/frameStats';
-import { createViewCosts } from './platform/viewCosts';
-import { browserSummary, keepReport, reportError, setTelemetryEnabled, telemetryInstallId, track } from './platform/telemetry';
+import {  guessPreset, isHeadset, prefersTouch } from './platform/device';
+import { browserSummary, reportError, setTelemetryEnabled, telemetryInstallId, track } from './platform/telemetry';
 import { crashCrumb, describeError } from './platform/errors';
 import { debug } from './platform/debug';
 import { ControlWatch } from '@f-light/core/controlWatch';
-import { nextView, startRenderer, VIEWS, type DebugLayers, type Renderer, type ScreenPoint, type ShaderFailure, type View } from './render/scene';
+import { nextView, startRenderer, VIEWS, type Renderer, type ScreenPoint, type ShaderFailure, type View } from './render/scene';
 import { treeShape } from '@f-light/core/trees';
-import { loadTerrain, loadTreeFile } from './render/field';
-import { catalogFor, clearPlaceCache, loadPlaceCatalog, resolveMap, type PlaceCatalog, type ResolvedPlaceEntry } from './platform/places';
-import type { PreviewStats } from './dev/PoiPreviewHud.vue';
+import {  loadTreeFile } from './render/field';
+import { catalogFor } from './platform/places';
 import { i18n, setLanguage, signedDegrees, t } from './i18n';
 import ControllerDialog from './ui/ControllerDialog.vue';
 import { browserAdvice } from './ui/browserAdvice';
@@ -78,7 +73,6 @@ import { knownFor } from './input/knownControllers';
 import ControllerConnect from './ui/ControllerConnect.vue';
 import ControllerStatus from './ui/ControllerStatus.vue';
 import ControlsCard from './ui/ControlsCard.vue';
-import { hotasPartsOf, joyconPartsOf, switchProPartsOf, xboxPartsOf } from './ui/xboxParts';
 import Live from './ui/Live.vue';
 import Osd from './ui/osd/Osd.vue';
 import DebugPanel from './ui/DebugPanel.vue';
@@ -89,7 +83,7 @@ import StartMenu, { type FlightChoice } from './ui/StartMenu.vue';
 import WelcomeScreen from './ui/WelcomeScreen.vue';
 import AircraftSetupScreen from './ui/AircraftSetup.vue';
 import { FastForwardSticks } from '@f-light/core/fastForward';
-import { controls, radioScreen, raw, status } from './ui/live';
+import { controls, radioScreen, status } from './ui/live';
 import { inputLabel } from './ui/inputLabel';
 import { flapsInput, keyHints, keyLabel } from './ui/keyHints';
 import ViewButton from './ui/ViewButton.vue';
@@ -105,8 +99,6 @@ import TrainingHud from './ui/TrainingHud.vue';
 import {   type TrainingInputKind } from './ui/trainingCopy';
 import TrainingSummary from './ui/TrainingSummary.vue';
 import RaceHud from './ui/RaceHud.vue';
-import { createFlightRecordings, downloadRecording } from './dev/flightRecordings';
-import { cutRecording, recordedAt, recordingGhost, recordingSpan, type FlightRecording } from '@f-light/core/flightRecording';
 import BuildTag from './ui/BuildTag.vue';
 import RaceSummary from './ui/RaceSummary.vue';
 import MissionHud from './ui/MissionHud.vue';
@@ -120,8 +112,13 @@ import { canFullscreen, fullLandscape, fullscreen, onFullscreenLeft } from './ui
 import EyeViews from './ui/EyeViews.vue';
 import GogglesBell, { type GogglesNeed } from './ui/GogglesBell.vue';
 import { useMedia } from './ui/osd/layout';
+import { SETTLE_SECONDS, START_SECONDS, useFrameTelemetry } from './app/useFrameTelemetry';
 import { useMission } from './app/useMission';
+import { usePadMenuNav } from './app/usePadMenuNav';
+import { usePoiPreview } from './app/usePoiPreview';
+import { useProfileSettings } from './app/useProfileSettings';
 import { RACER, useRace } from './app/useRace';
+import { useRecordings } from './app/useRecordings';
 import { useTraining } from './app/useTraining';
 import { useVrSession } from './app/useVrSession';
 import { coverTurntable } from './ui/turntable';
@@ -303,7 +300,7 @@ const {
   pad, padName, padActive, mapping, padSource,
   getInputs: () => inputs,
   getRenderer: () => renderer,
-  powerNow, save: () => save(), showHint, reportFrames, applyGraphics,
+  powerNow, save: () => save(), showHint, reportFrames: (ended) => reportFrames(ended), applyGraphics,
   trainingSnapshot: computed(() => training.trainingSnapshot.value),
   trainingUnlocked: computed(() => training.trainingUnlocked.value),
   trainingComplete: computed(() => training.trainingComplete.value),
@@ -329,11 +326,11 @@ const {
   flownViews: () => flownViews.value,
   flownFpv: () => flownFpv.value,
   turtleInputs: () => turtleInputs.value,
-  startPauses,
+  startPauses: () => startPauses(),
   startNextLesson: (id) => training.startNextLesson(id),
   replayLesson: () => training.replayLesson(),
   restartRace: () => race.restartRace(),
-  changeLessonStickHelp,
+  changeLessonStickHelp: (on) => changeLessonStickHelp(on),
   retryTrainingStep: () => training.retryTrainingStep(),
   skipTrainingStep: () => training.skipTrainingStep(),
   playerReset, recentreView,
@@ -484,91 +481,25 @@ function playerRecentre() {
   recentreView();
   showHint(t.inGame.viewCentred);
 }
-/** The last minutes flown, kept for bug reports: only where the build has the flight log (devFeatures.ts). */
-const recordings = FLIGHT_LOG && !benchOn ? createFlightRecordings() : undefined;
-/** A saved flight being played: the aircraft goes where it went, seen from any view, and nothing is flown. */
-const replay = shallowRef<{ recording: FlightRecording; path: Ghost }>();
-/** The moment shown and the piece chosen, on the recording's clock (ui/FlightReplay.vue). */
-const replayAt = ref(0), replayFrom = ref(0), replayTo = ref(0), replaying = ref(false);
-function recordingMeta(): FlightRecording['meta'] {
-  const { graphics, wind, flight } = profile.value;
-  return {
-    build: __APP_VERSION__, stage: import.meta.env.MODE, system: browserSummary(), saved: new Date().toISOString(),
-    map: session.map.id, aircraft: flown.value ?? '', mode: flight.mode, course: flight.track ?? flight.tutorial ?? '', view: view.value,
-    controller: pad.value?.key ?? '', assist: session.assist, wind, restartInPlace: session.restartInPlace,
-    graphics: presetOf(graphics), scenery: graphics.scenery, shadows: graphics.shadows,
-  };
-}
-async function saveRecording() {
-  const saved = await recordings!.save(recordingMeta()).catch(notSaved);
-  if (saved !== undefined) showHint(saved ? t.recording.saved : t.recording.none, 2500);
-}
-/** The app could not write the file: said, as the flight is lost otherwise. */
-function notSaved(e: unknown): undefined {
-  showHint(t.fileNotSaved, FAILED_MS);
-  reportAsyncError(e);
-}
-/** How the game is doing, for a bug report. */
-bugSources({
-  info() {
-    const { position, orientation, velocity, onGround, crashed } = session.aircraft.state, p = pad.value, { flight, graphics } = profile.value;
-    const round = (v: readonly number[]) => v.map((n) => Math.round(n * 1000) / 1000);
-    return {
-      screen: inVr.value ? 'vr' : settingsOpen.value ? `settings, ${settingsTab.value}` : calibrating.value ? 'controller setup' : editingLayout.value ? 'layout' : startMenuUp.value ? 'menu' : 'flight',
-      map: session.map.id, aircraft: flown.value, view: view.value, speed: speed.value, choice: flight,
-      position: round(position), orientation: round(orientation), velocity: round(velocity), onGround, crashed, flightTime: Math.round(session.sim.time),
-      status: { ...status }, controls: { ...controls }, lesson: trainingSnapshot.value && { id: trainingSnapshot.value.tutorialId, phase: trainingSnapshot.value.phase, step: trainingSnapshot.value.stepIndex },
-      race: raceSnapshot.value, mission: missionSnapshot.value,
-      controller: p && { id: p.id, key: p.key, axes: p.axes, raw: round(raw.value), mapping: mapping.value }, controllers: pads.value.map(({ id }) => id),
-      preset: presetOf(graphics), fps: recentFps.slice(-20).map(Math.round), drawn: renderer?.info(), graphicsFailed: graphicsFailed.value,
-      account: !!accountUser.value,
-    };
-  },
-  settings: () => ({ ...profile.value, progress: undefined, controllers: Object.keys(profile.value.controllers) }),
-  flight: recordings && { meta: recordingMeta, piece: recordings.piece },
+const {
+  recordings, replay, replayAt, replayFrom, replayTo, replaying,
+  saveRecording, openRecording, stepReplay, saveReplay, closeReplay, recordingKey,
+} = useRecordings({
+  benchOn, session, profile, flown: () => flown.value, view, speed, flying,
+  clearHint: () => { hint.value = ''; },
+  pad, pads, mapping, inVr, settingsOpen,
+  settingsTab: () => settingsTab.value,
+  calibrating, editingLayout, startMenuUp, graphicsFailed, accountUser,
+  trainingSnapshot: computed(() => trainingSnapshot.value),
+  raceSnapshot: computed(() => raceSnapshot.value),
+  missionSnapshot: computed(() => missionSnapshot.value),
+  getRecentFps: () => recentFps,
+  getRenderer: () => renderer,
+  getPlaces: () => getPlaces(),
+  showHint: (text, ms) => showHint(text, ms),
+  fly: (choice) => fly(choice),
+  reset,
 });
-/** Plays a saved flight where it was made, with its aircraft. */
-async function openRecording() {
-  const recording = await recordings!.pick();
-  const map = String(recording?.meta.map), aircraft = String(recording?.meta.aircraft);
-  const known = findMap(map).id === map || (await places?.all)?.some((p) => p.slug === map);
-  if (!recording || !known || !findAircraft(aircraft)?.flight) return showHint(t.recording.unreadable, FAILED_MS);
-  hint.value = '';
-  await fly({ ...profile.value.flight, mode: 'freeflight', map, aircraft, track: undefined, tutorial: undefined });
-  const path = recordingGhost(recording);
-  if (!flying.value || !path) return;
-  [replayFrom.value, replayTo.value] = recordingSpan(recording);
-  replayAt.value = replayFrom.value;
-  replay.value = { recording, path };
-  replaying.value = true;
-}
-/** Moves the aircraft to the moment shown, and on by dt seconds while playing. */
-function stepReplay(dt: number) {
-  const { recording, path } = replay.value!, s = session.aircraft.state;
-  if (replaying.value) {
-    replayAt.value = Math.min(replayTo.value, replayAt.value + dt);
-    if (replayAt.value >= replayTo.value) replaying.value = false;
-  }
-  ghostPose(path, replayAt.value - recordingSpan(recording)[0], s.position, s.orientation);
-  const { velocity, sticks } = recordedAt(recording, replayAt.value);
-  s.velocity = velocity;
-  s.onGround = s.crashed = false;
-  Object.assign(controls, sticks);
-}
-function saveReplay() {
-  const { recording } = replay.value!, [start, end] = recordingSpan(recording), from = replayFrom.value;
-  downloadRecording(cutRecording(recording, from, replayTo.value), from > start || replayTo.value < end ? from - start : undefined)
-    .then(() => showHint(t.recording.saved, 2500), notSaved);
-}
-function closeReplay() {
-  replay.value = undefined;
-  reset();
-}
-const recordingKey = (e: KeyboardEvent) => {
-  if (e.code !== 'F8' || e.repeat) return;
-  e.preventDefault();
-  saveRecording().catch(reportAsyncError);
-};
 /** Reload bypassing the cache: Firefox honours the non-standard flag, others ignore it. */
 const reloadPage = () => (location as Location & { reload(force?: boolean): void }).reload(true);
 
@@ -821,149 +752,28 @@ function watchStart(elapsed: number) {
   prepareGroundStart();
   renderer?.setPilot(session.startAt === at && at.pilot ? pilotOnGround(session.start(), at.heading, groundAt) : session.startAt?.pilot ?? map.pilot);
 }
-/** Dev-only 3D POI Preview mode (?preview=<slug>): opens straight into the 3D scene with dev HUD; &fly starts flying, not on the free camera. */
-const previewSlug = ref(import.meta.env.DEV ? (new URLSearchParams(location.search).get('preview')?.trim() || '') : '');
 // Its HUD: loaded only in preview mode, and left out of the game's own build.
 const PoiPreviewHud = defineAsyncComponent(() => (import.meta.env.DEV ? import('./dev/PoiPreviewHud.vue') : Promise.reject(new Error('preview: developers only'))));
-const previewFreeCamera = ref(!new URLSearchParams(location.search).has('fly'));
-const previewTelemetry = ref(false);
-const previewLayers = reactive<DebugLayers>({
-  trees: true, streets: true, buildings: true, runways: true, worldTerrain: true, markers: true, wireframe: false, fog: true,
+const {
+  previewSlug, previewFreeCamera, previewTelemetry, previewLayers, previewGraphics, previewPreset, previewStats,
+  placeCatalog, getPlaces, findPlaces, useMap, setPreviewFreeCamera, setPreviewTelemetry, setPreviewLayer,
+  setPreviewPreset, refreshPreviewTrees, focusPreviewTrees, setPreviewShadows, setPreviewSeason,
+  readPreviewMetrics, reloadPreview, focusPreviewPoint, exitPreview,
+} = usePoiPreview({
+  session, profile, flying,
+  getRenderer: () => renderer,
+  getTestMap: () => race.getTestMap(),
+  setMapLoaded: (loaded) => { mapLoaded = loaded; },
+  solidTrees,
 });
-const previewGraphics = ref<GraphicsSettings>(defaultProfile().graphics);
-const previewPreset = computed(() => presetOf(previewGraphics.value));
-const previewStats = reactive<PreviewStats>({
-  slug: previewSlug.value,
-  name: previewSlug.value,
-  targets: {},
-  manifestMs: 0,
-  terrainMs: 0,
-  totalMs: 0,
-  runways: 0,
-  buildings: 0,
-  trees: 0,
-  imageryRings: 0,
-  worldReachKm: 0,
-  loading: !!previewSlug.value,
-});
-/** Built places discovered from bundled (and later remote) places/index.json. */
-const placeCatalog = ref<ResolvedPlaceEntry[]>([]);
-let places: PlaceCatalog | undefined;
-function findPlaces() {
-  const asked = places = loadPlaceCatalog();
-  const show = (list: ResolvedPlaceEntry[]) => { if (places === asked) placeCatalog.value = list; };
-  // Those that are here show without waiting for the server.
-  asked.here.then(async (list) => { if (!placeCatalog.value.length) show(list); show(await asked.all); }).catch(reportAsyncError);
-}
-/** Puts the session and the scenery on this map (the default one if unknown), on its terrain. */
-async function useMap(id: string | undefined, courseId?: string) {
-  const t0 = performance.now();
-  if (previewSlug.value) {
-    previewStats.loading = true;
-    previewStats.error = undefined;
-  }
-  const catalog = places ? await catalogFor(id, places) : placeCatalog.value;
-  const resolved = await resolveMap(id, catalog);
-  const tManifest = performance.now();
-  const terrain = await loadTerrain(resolved);
-  const testMap = race.getTestMap();
-  const base = import.meta.env.DEV && courseId && isTestTrack(courseId) && testMap?.map === terrain.id
-    ? { ...terrain, objects: testMap } : terrain;
-  const map = raceMap(base, courseId ? findTrack(courseId) : undefined);
-  const tDone = performance.now();
-  const want = previewSlug.value || (profile.value.flight.map ?? findMap(undefined).id);
-  if (map.id !== want && map.id !== findMap(want).id) return; // another was chosen meanwhile
-  mapLoaded = true;
-  renderer?.setMap(map);
-  if (session.map !== map) session.setMap(map);
-  if (previewSlug.value) {
-    const entry = catalog.find((p) => p.slug === map.id);
-    previewStats.slug = map.id;
-    previewStats.name = entry?.name ?? map.id;
-    previewStats.version = entry?.version;
-    previewStats.origin = entry?.origin;
-    previewStats.shippable = entry?.shippable;
-    previewStats.manifestMs = Math.round(tManifest - t0);
-    previewStats.terrainMs = Math.round(tDone - tManifest);
-    previewStats.totalMs = Math.round(tDone - t0);
-    previewStats.runways = map.structures.filter((s) => s.kind === 'runway').length;
-    previewStats.buildings = map.structures.filter((s) => s.kind !== 'runway' && s.kind !== 'taxiway' && s.kind !== 'apron').length;
-    previewStats.trees = map.trees.length;
-    previewStats.imageryRings = map.imagery?.length ?? 0;
-    previewStats.worldReachKm = Math.round(((map.worldReach ?? 0) / 1000) * 10) / 10;
-    previewStats.startPos = [...map.start];
-    previewStats.startHeadingDeg = ((Math.round((map.startHeading * 180) / Math.PI) % 360) + 360) % 360;
-    previewStats.pilotPos = [...map.pilot];
-    previewStats.loading = false;
-    renderer?.setDebugLayers(previewLayers);
-    if (previewFreeCamera.value) renderer?.setFreeCamera(true, [0, 0, 0]);
-  }
-  solidTrees().catch(reportAsyncError);
-}
-function setPreviewFreeCamera(on: boolean) {
-  previewFreeCamera.value = on;
-  renderer?.setFreeCamera(on, on ? [0, 0, 0] : undefined);
-}
-function setPreviewTelemetry(on: boolean) {
-  previewTelemetry.value = on;
-  setTelemetryEnabled(on);
-}
-function setPreviewLayer(key: keyof DebugLayers, value: boolean) {
-  previewLayers[key] = value;
-  renderer?.setDebugLayers({ [key]: value });
-}
-function setPreviewPreset(p: GraphicsPreset) {
-  previewGraphics.value = withPreset(previewGraphics.value, p, false);
-}
-function refreshPreviewTrees() {
-  renderer?.setMap(session.map, true);
-}
-function focusPreviewTrees(kind: 'oak' | 'pine') {
-  const target = previewStats.targets[kind];
-  if (!target) return;
-  previewFreeCamera.value = true;
-  renderer?.setFreeCamera(true);
-  renderer?.resetFreeCamera(target, 24);
-}
-function setPreviewShadows(on: boolean) {
-  previewGraphics.value = { ...previewGraphics.value, shadows: on ? 'aircraft' : 'off' };
-}
-function setPreviewSeason(season: Season) {
-  previewGraphics.value = { ...previewGraphics.value, season };
-}
-function readPreviewMetrics() {
-  if (!renderer) return undefined;
-  return { cost: renderer.cost(), cam: renderer.cameraPosition() };
-}
-async function reloadPreview() {
-  if (!previewSlug.value) return;
-  clearPlaceCache(previewSlug.value);
-  findPlaces();
-  await useMap(previewSlug.value);
-}
-function focusPreviewPoint(target: [number, number, number]) {
-  previewFreeCamera.value = true;
-  renderer?.setFreeCamera(true, target);
-}
 /** A link to a place (?place=<slug>, the geodata tool's "Fly in the game"): a free flight there, if this build has it. */
 async function flyLinkedPlace(slug: string) {
-  const known = (await catalogFor(slug, places!)).some((p) => p.slug === slug) || findMap(slug).id === slug;
+  const known = (await catalogFor(slug, getPlaces()!)).some((p) => p.slug === slug) || findMap(slug).id === slug;
   const url = new URL(location.href);
   url.searchParams.delete('place');
   history.replaceState(null, '', url.toString());
   if (!known) return showHint(t.inGame.placeUnknown(slug), FAILED_MS);
   await fly({ ...profile.value.flight, mode: 'freeflight', map: slug, track: undefined, tutorial: undefined });
-}
-function exitPreview() {
-  previewSlug.value = '';
-  previewFreeCamera.value = false;
-  renderer?.setFreeCamera(false);
-  renderer?.setDebugLayers({ trees: true, streets: true, buildings: true, runways: true, worldTerrain: true, markers: false, wireframe: false, fog: true });
-  setTelemetryEnabled(profile.value.telemetry);
-  const url = new URL(location.href);
-  url.searchParams.delete('preview');
-  history.replaceState(null, '', url.toString());
-  flying.value = false;
 }
 /**
  * Makes every tree solid, the tree file's too once it has loaded, whatever the scenery
@@ -1049,8 +859,7 @@ async function fly(choice: FlightChoice) {
     clearTimeout(slow);
     if (latest()) {
       starting.value = false;
-      recentFps.length = 0; // the last flight's say nothing of this one
-      settling = START_SECONDS;
+      resetSettling(START_SECONDS);
     }
   }
 }
@@ -1118,156 +927,16 @@ function resumeWith(choice: FlightChoice) {
   flying.value = true;
 }
 
-function changeLanguage(lang: string | null) {
-  profile.value.language = lang;
-  setLanguage(lang);
-  save();
-}
-function changeRaceGuide(guide: RaceGuide) {
-  profile.value.raceGuide = guide;
-  save();
-}
-function changeRaceGhost(on: boolean) {
-  profile.value.raceGhost = on;
-  save();
-}
-function changeRestartInPlace(on: boolean) {
-  profile.value.restartInPlace = session.restartInPlace = on;
-  save();
-}
-function changeSoundVolume(volume: number) {
-  profile.value.soundVolume = volume;
-  save();
-}
-function changeVrPower(at: VrPower) {
-  profile.value.vrPower = at;
-  save();
-}
-function changeVibration(on: boolean) {
-  profile.value.vibration = on;
-  save();
-  if (on) buzz(selectedPad(), 'gate'); // a try, in the hand
-}
-function changeMouseFlight(on: boolean) {
-  profile.value.mouseFlight = on;
-  save();
-}
-function changeLessonStickHelp(on: boolean) {
-  profile.value.lessonStickHelp = on;
-  save();
-}
-function changeSkipControlsIntro(on: boolean) {
-  profile.value.skipControlsIntro = on; // from the next lesson started
-  save();
-}
-function changeRealBattery(on: boolean) {
-  profile.value.realBattery = on; // from the next flight or reset of the aircraft
-  save();
-}
-function changeWind(setting: WindSetting) {
-  profile.value.wind = setting;
-  session.wind = windIn(setting, profile.value.flight.mode); // at once, mid-flight
-  save();
-}
-function changeLookMode(mode: LookMode) {
-  profile.value.lookMode = mode;
-  save();
-}
-function changeShowWelcome(on: boolean) {
-  profile.value.showWelcome = on;
-  save();
-}
-function changeTelemetry(on: boolean) {
-  profile.value.telemetry = on;
-  setTelemetryEnabled(on);
-  if (on && accountUser.value) {
-    const installId = telemetryInstallId();
-    if (installId) linkTelemetryInstall(installId).catch(reportAsyncError);
-  }
-  save();
-}
-function changeTouch(mode: TouchMode) {
-  profile.value.touch = mode;
-  save();
-}
-/** The pilot's stick mode: from Settings > Controls or the controller dialog. */
-function changeStickMode(mode: StickMode) {
-  profile.value.stickMode = mode;
-  save();
-}
-function changeKeys(keys: KeyBindings) {
-  profile.value.keys = keys;
-  save();
-}
-function changeKeyRates(rates: KeyRates) {
-  profile.value.keyRates = rates;
-  save();
-}
-function changeOsd(osd: OsdSettings) {
-  profile.value.osd = osd;
-  save();
-}
-/**
- * The aircraft the OSD is drawn for; its kind's layout is shown (each kind has its own). In
- * flight, the one flown, else the last one chosen on the start screen; in the editor, a kind
- * picked there stands in with its first flyable aircraft.
- */
-const layoutPick = ref<AircraftCategory>();
-const osdAircraft = computed(() => {
-  const base = (flying.value && flown.value) || profile.value.flight.aircraft;
-  const pick = editingLayout.value && layoutPick.value;
-  if (!pick || findAircraft(base)?.category === pick) return base;
-  return AIRCRAFT.find((a) => a.category === pick && isFlyable(a))?.id ?? base;
+const {
+  changeLanguage, changeRaceGuide, changeRaceGhost, changeRestartInPlace, changeSoundVolume,
+  changeVrPower, changeVibration, changeMouseFlight, changeLessonStickHelp, changeSkipControlsIntro,
+  changeRealBattery, changeWind, changeLookMode, changeShowWelcome, changeTelemetry, changeTouch,
+  changeStickMode, changeKeys, changeKeyRates, changeOsd,
+  layoutPick, osdAircraft, osdCategory, moveOsdItem, scaleOsdItem, resetOsdLayout,
+  leavingLayout, editLayout, finishLayout, exitLayout, discardLayout,
+} = useProfileSettings({
+  profile, session, flying, flown, settingsOpen, editingLayout, accountUser, selectedPad, save,
 });
-const osdCategory = computed(() => findAircraft(osdAircraft.value)?.category ?? 'airplane');
-/** The shown kind's own layout, made when it has none yet. */
-function ownLayout() {
-  const layouts = profile.value.osd.layouts;
-  return (layouts[osdCategory.value] ??= emptyOsdLayout());
-}
-function moveOsdItem(orientation: Orientation, item: PlacedOsdItem, placement: OsdPlacement) {
-  const l = ownLayout();
-  l.places[orientation] = { ...l.places[orientation], [item]: placement };
-  save();
-}
-/** An element's size; back at 100 % it leaves the list, so it follows any later default. */
-function scaleOsdItem(item: PlacedOsdItem, scale: number) {
-  const l = ownLayout();
-  const { [item]: _, ...rest } = l.itemScale;
-  l.itemScale = scale === 1 ? rest : { ...rest, [item]: scale };
-  save();
-}
-function resetOsdLayout(orientation: Orientation) {
-  ownLayout().places[orientation] = {};
-  save();
-}
-/** The layouts as the editor opened, to leave without saving; and whether it asks. */
-let layoutBefore = '';
-const leavingLayout = ref(false);
-const layoutNow = () => JSON.stringify(profile.value.osd.layouts);
-function editLayout() {
-  settingsOpen.value = false;
-  layoutBefore = layoutNow();
-  layoutPick.value = undefined;
-  leavingLayout.value = false;
-  editingLayout.value = true;
-}
-function finishLayout() {
-  editingLayout.value = false;
-  leavingLayout.value = false;
-  settingsOpen.value = true; // back where the player started
-}
-/** Exit (or Esc): leave without saving, asking first when something changed. */
-function exitLayout() {
-  if (leavingLayout.value) leavingLayout.value = false; // Esc while asked: keep editing
-  else if (layoutNow() !== layoutBefore) leavingLayout.value = true;
-  else finishLayout();
-}
-function discardLayout() {
-  profile.value.osd.layouts = JSON.parse(layoutBefore) as OsdSettings['layouts'];
-  save();
-  finishLayout();
-}
 
 /** Keys pressed, for menus and shortcuts; flying keys are read by the keyboard source. */
 function onKey(code: string) {
@@ -1350,124 +1019,12 @@ function toggleOutside() {
     view.value = inside;
   }
 }
-const startMenuRef = ref<InstanceType<typeof StartMenu>>();
-let lastPadBack = false;
-let lastPadConfirm = false;
-let padNavDir = '';
-let padNavNext = 0;
-const NAV_DEADZONE = 0.55;
-/** Selection screens are active and no modal covers them: controller sticks and A/B navigate them. */
-const menuNavActive = () => startMenuUp.value && !welcomeUp.value && !starting.value && !settingsOpen.value
-  && !calibrating.value && !setupFor.value;
-/**
- * Standard gamepad A/B and calibrated stick/D-pad navigation on the selection screens, plus B
- * to open the menu in flight when unassigned and A to confirm Race/Training summary dialogs.
- */
-function padMenu(running: boolean, input: Controls) {
-  const p = pad.value;
-  const gp = p?.standard ? navigator.getGamepads()[p.index] : null;
-  // In VR the page's screens are not seen: its own menu reads the controller (stepVrPanels).
-  const nav = menuNavActive() && !inVr.value;
-  const backDown = !!gp?.buttons[1]?.pressed;
-  if (backDown && !lastPadBack) {
-    if (nav) {
-      if (!startMenuRef.value?.goBack() && canReturn.value) flying.value = true;
-    } else if (starting.value && !running) {
-      cancelStart();
-    } else if (inVr.value && backToFlight()) {
-      flying.value = true;
-    } else if (running && !calibrating.value && p && defaultMenuChannel(mapping.value, p, 1) !== null) {
-      flying.value = false;
-    }
-  }
-  lastPadBack = backDown;
-
-  const confirmDown = !!gp?.buttons[0]?.pressed;
-  if (confirmDown && !lastPadConfirm) {
-    if (nav) startMenuRef.value?.confirm();
-    else if (!inVr.value && flying.value && (raceDone.value || trainingComplete.value || missionDone.value) && !settingsOpen.value && !calibrating.value) {
-      (document.activeElement as HTMLElement | null)?.click();
-    }
-  }
-  lastPadConfirm = confirmDown;
-
-  if (!nav || !p) {
-    padNavDir = '';
-    return;
-  }
-  let dx = 0, dy = 0;
-  if (gp) {
-    if (gp.buttons[14]?.pressed) dx = -1;
-    else if (gp.buttons[15]?.pressed) dx = 1;
-    if (gp.buttons[12]?.pressed) dy = -1;
-    else if (gp.buttons[13]?.pressed) dy = 1;
-    if (!dx && !dy) {
-      const ax = gp.axes[0] ?? 0, ay = gp.axes[1] ?? 0;
-      if (Math.abs(ax) > NAV_DEADZONE || Math.abs(ay) > NAV_DEADZONE) {
-        if (Math.abs(ax) >= Math.abs(ay)) dx = ax > 0 ? 1 : -1;
-        else dy = ay > 0 ? 1 : -1;
-      }
-    }
-  } else if (Math.abs(input.roll) > NAV_DEADZONE || Math.abs(input.pitch) > NAV_DEADZONE) {
-    if (Math.abs(input.roll) >= Math.abs(input.pitch)) dx = input.roll > 0 ? 1 : -1;
-    else dy = input.pitch > 0 ? 1 : -1;
-  }
-  const key = dx || dy ? `${dx},${dy}` : '';
-  if (!key) {
-    padNavDir = '';
-    return;
-  }
-  const now = performance.now();
-  if (key !== padNavDir) {
-    padNavDir = key;
-    padNavNext = now + 380;
-    startMenuRef.value?.navigate(dx, dy);
-  } else if (now >= padNavNext) {
-    padNavNext = now + 160;
-    startMenuRef.value?.navigate(dx, dy);
-  }
-}
-/** Start's raw channel when it opens the menu by default (defaultMenuChannel). In VR, where the
- *  page's pause button is not seen, also when it only arms (the known setups) and no drone is flown. */
-function startChannel() {
-  const p = pad.value;
-  if (!p) return null;
-  const channel = defaultMenuChannel(mapping.value, p);
-  if (channel !== null || !inVr.value || !p.standard || !mapping.value || mapping.value.menu || flownDrone.value) return channel;
-  const start = p.axes + STANDARD_START;
-  return controlsByChannel(mapping.value).get(start)?.every((name) => name === 'arm') ? start : null;
-}
-watch(flying, () => { controlsOpen.value = false; });
-/** The controller for the card of what each part does: its Start with the menu it opens by default. */
-const cardPad = computed(() => {
-  const p = pad.value, m = mapping.value;
-  if (!p || !m) return undefined;
-  const start = defaultMenuChannel(m, p);
-  return {
-    name: padName.value, axes: p.axes, parts: xboxPartsOf(p, padConfig.value?.type ?? p.info.type), hotas: hotasPartsOf(), joycon: joyconPartsOf(p, padConfig.value?.type ?? p.info.type), switchPro: switchProPartsOf(p, padConfig.value?.type ?? p.info.type),
-    mapping: start === null ? m : { ...m, menu: { channel: start, rest: 0, min: 0, max: 1, sign: 1 as const } },
-  };
+const {
+  startMenuRef, menuNavActive, backToFlight, padMenu, cardPad, flownKind, startPauses, padStart,
+} = usePadMenuNav({
+  pad, padName, padConfig, mapping, startMenuUp, welcomeUp, starting, settingsOpen, calibrating, setupFor,
+  controlsOpen, flying, inVr, canReturn, raceDone, trainingComplete, missionDone, flown, flownDrone, cancelStart,
 });
-const flownKind = computed(() => {
-  const category = flown.value ? findAircraft(flown.value)?.category : undefined;
-  return category === 'drone' ? 'drones' : category === 'helicopter' ? 'helicopter' : 'airplanes';
-});
-/** Whether a gamepad's Start pauses, by default or as the player set it. */
-function startPauses() {
-  const p = pad.value;
-  return !!p?.standard && (startChannel() !== null || mapping.value?.menu?.channel === p.axes + STANDARD_START);
-}
-/** Start on a standard gamepad, 1 while held, when it opens the menu (startChannel); undefined otherwise. */
-function padStart() {
-  const p = pad.value;
-  const channel = startChannel();
-  if (!p || channel === null) return undefined;
-  return navigator.getGamepads()[p.index]?.buttons[channel - p.axes]?.pressed ? 1 : 0;
-}
-/** On the selection screens over a paused run, with no setup or settings open: a button can
- *  go back to the flight. */
-const backToFlight = () => startMenuUp.value && !welcomeUp.value && !starting.value && canReturn.value && !settingsOpen.value
-  && !calibrating.value && !setupFor.value;
 const home: ScreenPoint = { x: 0, y: 0, ahead: true, bearing: 0, distance: 0 };
 let raceArrowGateId: string | null = null;
 let raceArrowTarget: Vec3 | null = null;
@@ -1619,7 +1176,7 @@ function frame(elapsed: number) {
       viewCosts.add(view.value, elapsed, renderer.cost());
       hitches?.(elapsed, renderer, view.value);
     }
-    if (frameStats.seconds - keptAt >= KEEP_EVERY) reportFrames(false);
+    maybeKeepReport();
   }
   const s = session.aircraft.state;
   Object.assign(status, session.status);
@@ -1696,82 +1253,19 @@ function frame(elapsed: number) {
 // automatic graphics preset steps down when the last 20 s averaged under SLOW_FPS, or sooner
 // when far too slow to fly (a budget phone that started a preset too high): core
 // frameRateVerdict, whose checks one slow second (the scenery's build) can't pass.
-const KEEP_EVERY = import.meta.env.DEV ? 10 : 120;
-let keptAt = 0; // seconds of the flight in the report last kept
-const MIN_REPORT = 10; // shorter stretches say little
-const SLOW_FPS = 40;
-/** In VR the rate to keep is the headset's: lowered under this share of it (65 at 72 Hz), not below Medium. */
-const VR_SLOW_SHARE = 0.9;
-const recentFps: number[] = [];
-/** Seconds not counted after the settings change: building the scenery again stutters. */
-const SETTLE_SECONDS = 5;
-/** Nor these after a flight starts: its scenery, shaders and aircraft still come in. */
-const START_SECONDS = 15;
-let settling = 0;
-/** The settings and frame rate before the preset was last lowered, till its effect is known. */
-let lowered: { from: GraphicsSettings; fps: number } | undefined;
-let held = false; // the device holds the frame rate at 30: no lower preset helps
-const frameStats = createFrameStats(checkFrameRate);
-const viewCosts = createViewCosts();
-
-/** The flight's report: ended with it, or only kept while it goes on. */
-function reportFrames(ended = true) {
-  if (previewSlug.value && !previewTelemetry.value) return;
-  const totals = ended ? frameStats.take() : frameStats.totals(), views = ended ? viewCosts.take() : viewCosts.totals();
-  keptAt = ended ? 0 : frameStats.seconds;
-  const { battery, near } = hottest, heat = battery === undefined && near === undefined ? undefined : { battery, near: near && Number(near.toFixed(2)) };
-  if (ended) {
-    keepReport(null);
-    hottest = {};
-  }
-  if (!totals || totals.seconds < MIN_REPORT || !renderer) return;
-  const g = profile.value.graphics;
-  // In VR: the headset's frames, both eyes' pixels.
-  const layer = getVr()?.session.renderState.baseLayer;
-  const drawn = layer ? { width: layer.framebufferWidth, height: layer.framebufferHeight, xr: true } : {};
-  (ended ? track : keepReport)({
-    type: 'performance', ...totals, ...renderer.info(), ...drawn, preset: presetOf(g), autoPreset: g.autoPreset,
-    browser: browserSummary(), cores: navigator.hardwareConcurrency || undefined, memory: deviceMemory(),
-    aircraft: profile.value.flight.aircraft, map: session.map.id, shadows: g.shadows, scenery: g.scenery, views,
-    page: Math.round(performance.now() / 1000), heat,
-  });
-}
-// Registered before telemetry's own listener (setTelemetryEnabled, after the profile loads),
-// so the report is queued before the queue is sent.
-const onVisibility = () => { if (document.hidden) reportFrames(); };
-document.addEventListener('visibilitychange', onVisibility);
-
-function checkFrameRate(fps: number) {
-  if (previewSlug.value) return;
-  if (settling > 0) {
-    settling--;
-    return;
-  }
-  recentFps.push(fps);
-  if (recentFps.length > FRAME_RATE_SECONDS) recentFps.shift();
-  const g = profile.value.graphics;
-  // With a frame-rate limit, slow is what the player asked for.
-  if (!g.autoPreset || g.fpsLimit) return;
-  const vr = getVr();
-  const verdict = frameRateVerdict(recentFps, vr ? VR_SLOW_SHARE * (vr.session.frameRate ?? 72) : SLOW_FPS);
-  if (!verdict) return;
-  const { average } = verdict;
-  const before = lowered;
-  lowered = undefined;
-  if (before && heldAt30(before.fps, average)) {
-    held = true;
-    applyGraphics(before.from).catch(reportAsyncError);
-    showHint(t.graphics.heldAt30(t.graphics.presets[presetOf(before.from) as GraphicsPreset]), 4000);
-    return;
-  }
-  if (!verdict.slow || (held && average >= 28)) return;
-  const lower = lowerPreset(g);
-  // In VR, Low looks too poor to fly (Frank, 2026-12-18): Medium is the floor there.
-  if (!lower || (vr && lower === 'low')) return;
-  lowered = { from: g, fps: average };
-  applyGraphics(withPreset(g, lower, true)).catch(reportAsyncError);
-  showHint(t.graphics.lowered(t.graphics.presets[lower]), 4000);
-}
+const {
+  frameStats, viewCosts, recentFps, reportFrames, onVisibility, resetSettling, maybeKeepReport,
+} = useFrameTelemetry({
+  profile, session, previewSlug, previewTelemetry,
+  getRenderer: () => renderer,
+  getVr,
+  takeHottest: (ended) => {
+    const out = hottest;
+    if (ended) hottest = {};
+    return out;
+  },
+  applyGraphics, showHint,
+});
 
 let renderer: Renderer | undefined;
 let mapLoaded = false; // the scenery waits for the first map's terrain: built without it, it was all built twice
@@ -1882,8 +1376,7 @@ watch(buttonsShown, (shown) => { document.documentElement.classList.toggle('no-b
 
 async function applyGraphics(graphics: GraphicsSettings) {
   reportFrames(); // what was measured belongs to the old settings
-  recentFps.length = 0;
-  settling = SETTLE_SECONDS;
+  resetSettling(SETTLE_SECONDS);
   profile.value.graphics = graphics;
   save();
   // Not in VR, where a new renderer would end the headset's picture: antialiasing stays as it was.
