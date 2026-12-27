@@ -157,7 +157,10 @@ async function play(run: Run) {
       await SCREENS[run.name as keyof typeof SCREENS](page, (text) => note(run, text));
       return;
     }
-    if (!await start.isVisible()) await page.locator('button').filter({ hasText: run.menu, visible: true }).first().click();
+    // The menu opens on the flight's own page or on the first one; on a busy computer its start button comes after the buttons round it.
+    const menu = page.locator('button').filter({ hasText: run.menu, visible: true }).first();
+    await start.filter({ visible: true }).or(menu).first().waitFor();
+    if (!await start.isVisible()) await menu.click();
     await start.click();
     await page.locator('button.fly').waitFor({ state: 'detached' });
     if (run.kind === 'race') await page.locator('.race-loading').waitFor({ state: 'detached' });
