@@ -1,0 +1,248 @@
+// Training lesson runner, view lock, telemetry, and progression (extracted from App.vue).
+import { computed, ref, watch, type Ref } from 'vue';
+import type { AchievementSpec } from '@f-light/core/achievements';
+import { syncAchievements } from '@f-light/core/gameAccount';
+import { findLesson, nextLessonInTrack } from '@f-light/core/lessons';
+import type { Vec3 } from '@f-light/core/math';
+import type { Profile } from '@f-light/core/profile';
+import { recordTutorialCompletion, recordTutorialScore, recordTutorialStep } from '@f-light/core/progress';
+import type { FlightSession } from '@f-light/core/session';
+import { TrainingRunner, type ResolvedSpawn, type TrainingSnapshot } from '@f-light/core/training';
+import { findTutorial } from '@f-light/core/tutorials';
+import type { Buzz } from '../input/haptics';
+import { localGameAccount } from '../platform/gameAccount';
+import { reportAsyncError } from '../platform/errors';
+import { track } from '../platform/telemetry';
+import type { Renderer, View } from '../render/scene';
+import { tagCopy } from '../ui/trainingCopy';
+import type { FlightChoice } from '../ui/StartMenu.vue';
+import { t } from '../i18n';
+
+export interface TrainingDeps {
+  session: FlightSession;
+  profile: Ref<Profile>;
+  flying: Ref<boolean>;
+  view: Ref<View>;
+  flownViews: () => readonly View[];
+  inVr: Ref<boolean>;
+  getRenderer: () => Renderer | undefined;
+  feel: (kind: Buzz) => void;
+  save: () => void;
+  showHint: (text: string, ms?: number) => void;
+  fly: (choice: FlightChoice) => Promise<void>;
+}
+
+export function useTraining(deps: TrainingDeps) {
+  let trainingRunner: TrainingRunner | null = null;
+  const trainingSnapshot = ref<TrainingSnapshot | null>(null);
+  const inLesson = computed(() => !!trainingSnapshot.value);
+  const showingPause = computed(() => trainingSnapshot.value?.phase === 'running' && trainingSnapshot.value.banner === 'pause');
+  const lessonMinimal = computed(() => trainingSnapshot.value?.hud === 'minimal');
+  const trainingUnlocked = ref<AchievementSpec[]>([]);
+  const trainingComplete = computed(() => trainingSnapshot.value?.phase === 'lesson_complete');
+  const vrLessonChase = ref(false);
+
+  let trainingUserChangedView = false;
+  let lastLessonStepView: View | null = null;
+  let applyingTrainingView = false;
+  let trainingViewLocked = false;
+  let lessonPilot: Vec3 | null = null;
+  let unlockedAt = 0;
+
+  const lessonRun: { choice: FlightChoice | null; lesson: { id: string; track: string }; reported: boolean } = {
+    choice: null, lesson: { id: '', track: '' }, reported: true,
+  };
+
+  watch(deps.flying, (now) => { if (!now) trainingRunner?.notePause(); });
+
+  watch(deps.view, (next) => {
+    if (!trainingRunner || applyingTrainingView) return;
+    if (trainingViewLocked && lastLessonStepView && next !== lastLessonStepView) {
+      setTrainingView(lastLessonStepView);
+      deps.showHint(t.training.viewLocked);
+      return;
+    }
+    trainingUserChangedView = true;
+  }, { flush: 'sync' });
+
+  function setTrainingView(next: View) {
+    if (!deps.flownViews().includes(next)) next = deps.flownViews()[0] ?? next;
+    applyingTrainingView = true;
+    deps.view.value = next;
+    applyingTrainingView = false;
+    lastLessonStepView = next;
+  }
+
+  function placeLessonPilot() {
+    if (trainingSnapshot.value) deps.getRenderer()?.setPilot(trainingSnapshot.value.pilot ?? lessonPilot ?? deps.session.map.pilot);
+  }
+
+  function applySpawn(spawn: ResolvedSpawn) {
+    deps.session.resetTo(spawn.at, spawn.heading, spawn.options);
+    lessonPilot = spawn.pilot ?? deps.session.map.pilot;
+    deps.getRenderer()?.setPilot(lessonPilot);
+  }
+
+  function reportLessonStart(choice: FlightChoice, lesson: { id: string; track: string }) {
+    Object.assign(lessonRun, { choice, lesson, reported: false });
+    track({
+      type: 'tutorial_start', tutorial: lesson.id, track: lesson.track, aircraft: choice.aircraft,
+      map: deps.session.map.id, assist: deps.session.assist, xr: false,
+    });
+  }
+
+  function reportLessonEnd(done?: { steps: number; attempts: number; elapsed: number }) {
+    if (!trainingRunner || lessonRun.reported || !lessonRun.choice) return;
+    lessonRun.reported = true;
+    const snap = done ? undefined : trainingRunner.snapshot();
+    const elapsed = done?.elapsed ?? snap!.elapsed;
+    track({
+      type: 'tutorial_finish', tutorial: lessonRun.lesson.id, aircraft: lessonRun.choice.aircraft, completed: !!done,
+      stepReached: done?.steps ?? snap!.stepIndex + 1, attempts: done?.attempts ?? snap!.attempts,
+      seconds: Math.round(elapsed * 10) / 10, xr: false,
+    });
+  }
+
+  function showTraining(s: TrainingSnapshot) {
+    const labelled = s.tag?.part === 'propeller' ? 'throttle' : s.tag?.part;
+    deps.getRenderer()?.setTraining(s.markers, s.partCallout ?? labelled ?? null, tagCopy(s));
+  }
+
+  function stopTraining() {
+    reportLessonEnd();
+    trainingRunner = null;
+    trainingSnapshot.value = null;
+    trainingViewLocked = false;
+    vrLessonChase.value = false;
+    lessonPilot = null;
+    trainingUnlocked.value = [];
+    trainingUserChangedView = false;
+    lastLessonStepView = null;
+    const renderer = deps.getRenderer();
+    renderer?.setTraining([], null);
+    renderer?.setPilot(deps.session.startAt?.pilot ?? deps.session.map.pilot);
+  }
+
+  function startTraining(choice: FlightChoice): boolean {
+    const lesson = choice.mode === 'training' ? findLesson(choice.tutorial) : undefined;
+    if (!lesson) {
+      stopTraining();
+      return false;
+    }
+    reportLessonEnd();
+    deps.session.startAt = undefined;
+    trainingViewLocked = !!lesson.lockView;
+    vrLessonChase.value = !!lesson.lockView;
+    const runner = new TrainingRunner(
+      lesson,
+      deps.session.map,
+      (x, z) => deps.session.sim.world.heightAt(x, z),
+      nextLessonInTrack(lesson.id),
+    );
+    runner.skipIntro = deps.profile.value.skipControlsIntro;
+    trainingUnlocked.value = [];
+    trainingUserChangedView = false;
+    lastLessonStepView = null;
+    runner.on((e) => {
+      if (e.type === 'spawn_requested') {
+        applySpawn(e.spawn);
+        if (deps.inVr.value) deps.getRenderer()?.recentreVr();
+      } else if (e.type === 'step_started') {
+        const stepView = lesson.steps[e.stepIndex]?.view ?? lesson.recommendedView;
+        if (!trainingUserChangedView && stepView !== lastLessonStepView) {
+          setTrainingView(stepView);
+        }
+      } else if (e.type === 'gate_passed') {
+        deps.feel('gate');
+      } else if (e.type === 'step_completed') {
+        deps.feel('step');
+        deps.profile.value.progress = recordTutorialStep(deps.profile.value.progress, lesson.id, e.stepIndex + 1);
+        deps.save();
+      } else if (e.type === 'lesson_completed') {
+        deps.feel(e.grade.passed ? 'finish' : 'missed');
+        reportLessonEnd({ steps: lesson.steps.length, attempts: e.attempts, elapsed: e.elapsed });
+        if (e.grade.passed) {
+          const res = recordTutorialCompletion(deps.profile.value.progress, lesson.id, {
+            aircraft: choice.aircraft,
+            score: e.grade.score,
+            elapsed: e.elapsed,
+          });
+          deps.profile.value.progress = res.progress;
+          trainingUnlocked.value = res.unlocked;
+          unlockedAt = performance.now();
+          deps.save();
+          syncAchievements(deps.profile.value.progress, localGameAccount).then(({ progress, pushed, pulled }) => {
+            if (pushed.length || pulled.length) {
+              deps.profile.value.progress = progress;
+              deps.save();
+            }
+          }).catch(reportAsyncError);
+        } else {
+          deps.profile.value.progress = recordTutorialScore(deps.profile.value.progress, lesson.id, e.grade.score);
+          deps.save();
+        }
+      }
+    });
+    trainingRunner = runner;
+    runner.start();
+    reportLessonStart(choice, lesson);
+    trainingSnapshot.value = runner.snapshot();
+    showTraining(trainingSnapshot.value);
+    setTrainingView(trainingSnapshot.value.view);
+    return true;
+  }
+
+  function replayLesson() {
+    if (!trainingRunner) return;
+    reportLessonEnd();
+    trainingUnlocked.value = [];
+    trainingRunner.start();
+    if (lessonRun.choice) reportLessonStart(lessonRun.choice, lessonRun.lesson);
+    trainingSnapshot.value = trainingRunner.snapshot();
+    showTraining(trainingSnapshot.value);
+  }
+
+  function retryTrainingStep() {
+    if (!trainingRunner) return;
+    trainingRunner.restartStep();
+    trainingSnapshot.value = trainingRunner.snapshot();
+    showTraining(trainingSnapshot.value);
+  }
+
+  function skipTrainingStep() {
+    if (!trainingRunner) return;
+    trainingRunner.skipStep();
+    trainingSnapshot.value = trainingRunner.snapshot();
+    showTraining(trainingSnapshot.value);
+  }
+
+  function startNextLesson(tutorialId: string) {
+    const spec = findTutorial(tutorialId);
+    deps.fly({
+      ...deps.profile.value.flight,
+      mode: 'training',
+      tutorial: tutorialId,
+      assist: spec?.assist ?? deps.profile.value.flight.assist,
+    }).catch(reportAsyncError);
+  }
+
+  return {
+    getRunner: () => trainingRunner,
+    getUnlockedAt: () => unlockedAt,
+    trainingSnapshot,
+    inLesson,
+    showingPause,
+    lessonMinimal,
+    trainingUnlocked,
+    trainingComplete,
+    vrLessonChase,
+    placeLessonPilot,
+    showTraining,
+    stopTraining,
+    startTraining,
+    replayLesson,
+    retryTrainingStep,
+    skipTrainingStep,
+    startNextLesson,
+  };
+}

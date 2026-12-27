@@ -13,8 +13,7 @@ import { ComponentAirplane } from '@f-light/core/airplane';
 import { Helicopter } from '@f-light/core/helicopter';
 import { windIn, type WindSetting } from '@f-light/core/wind';
 import { touch as newTouch } from '@f-light/core/world';
-import { inUnits, osdClock } from '@f-light/core/instruments';
-import { AUX_CONTROLS, CONTROL_NAMES, controlsByChannel, defaultMenuChannel, NEUTRAL, STANDARD_START, sticksFor, toStick, type AuxName, type ControlName, type Controls, type InputName, type StickMode } from '@f-light/core/input';
+import {   controlsByChannel, defaultMenuChannel, NEUTRAL, STANDARD_START, type Controls, type StickMode } from '@f-light/core/input';
 import { isAhead, lookAhead, stepLook, turnLook, type LookMode } from '@f-light/core/look';
 import { rotate, setVec, type Quat, type Vec3 } from '@f-light/core/math';
 import type { KeyBindings, KeyRates, KeySwitch } from '@f-light/core/keys';
@@ -23,33 +22,24 @@ import {
   AIRCRAFT, createFlightModel, findAircraft, hasFlaps, isFlyable, type AircraftCategory, type AircraftSpec, type AirplaneLook,
   raceViewOf, startViewOf, viewsOf,
 } from '@f-light/core/aircraft';
-import { pilotBeside, pilotOnGround, type MapAnchor } from '@f-light/core/map';
+import {  pilotOnGround, type MapAnchor } from '@f-light/core/map';
 import { heightFrom, chosenStart, startKindOf, usualStart } from '@f-light/core/starts';
 import { terrainReach } from '@f-light/core/terrain';
 import { findMap } from '@f-light/core/maps';
 import { isShown } from '@f-light/core/release';
-import { CRASH_RESET, FlightSession } from '@f-light/core/session';
-import { AIRPLANE_RESPAWN_SPEED, RaceRunner, type RaceSnapshot } from '@f-light/core/race/runner';
-import { parseMapObjects, type MapObjects } from '@f-light/core/props';
+import {  FlightSession } from '@f-light/core/session';
 import { raceMap } from '@f-light/core/race/scenery';
-import { findTrack, isTestTrack, loadModels, raceAircraft, setTestTrack } from './platform/courseContent';
-import { parseTrack } from '@f-light/core/race/track';
-import { readTestTrackHash } from '@f-light/core/editor/testRun';
-import { findMission, missionFor } from '@f-light/core/mission/missions';
-import { MissionRunner, withEngineOut, type MissionSnapshot } from '@f-light/core/mission/runner';
-import { ghostPose, LapRecorder, type Ghost } from '@f-light/core/race/recording';
-import { gateMiddle, gateSolids } from '@f-light/core/gates';
+import { findTrack, isTestTrack } from './platform/courseContent';
+import { findMission } from '@f-light/core/mission/missions';
+import {  withEngineOut } from '@f-light/core/mission/runner';
+import { ghostPose, type Ghost } from '@f-light/core/race/recording';
+import { gateMiddle } from '@f-light/core/gates';
 import { stallWarning, type AircraftState } from '@f-light/core/flightModel';
 import { ASSIST_LEVELS, DEFAULT_ASSIST, isAssistLevel, type AssistLevel } from '@f-light/core/assist';
 import { defaultProfile, type ControllerProfile, type Profile, type RaceGuide, type TouchMode, type VrPower } from '@f-light/core/profile';
 import type { PowerNow } from '@f-light/core/power';
-import type { AchievementSpec } from '@f-light/core/achievements';
 import { syncAchievements } from '@f-light/core/gameAccount';
-import { findLesson, nextLessonInTrack } from '@f-light/core/lessons';
-import {
-  raceKey, recordRaceResult, recordTutorialCompletion, recordTutorialScore, recordTutorialStep,
-} from '@f-light/core/progress';
-import { TrainingRunner, type ResolvedSpawn, type TrainingSnapshot } from '@f-light/core/training';
+import { findLesson } from '@f-light/core/lessons';
 import { findTutorial } from '@f-light/core/tutorials';
 import { applySetup, withSetup, type AircraftSetup } from '@f-light/core/setup';
 import {
@@ -58,7 +48,6 @@ import {
 } from '@f-light/core/settings';
 import { syncingProfileStore } from './platform/syncProfileStore';
 import { fetchSession, linkTelemetryInstall, type AccountUser } from './platform/account';
-import { loadGhost, saveGhost } from './platform/ghostStore';
 import { localGameAccount } from './platform/gameAccount';
 import { useGamepad } from './input/gamepad';
 import { createControlCalls, type ControlCall } from './input/controlCalls';
@@ -67,32 +56,21 @@ import { createKeyboard, FLAP_NOTCHES, typing } from './input/keyboard';
 import { createMouse } from './input/mouse';
 import Checklist from './ui/Checklist.vue';
 import { createInputs } from './input/sources';
-import { createXrRemotes, xrRemotes } from './input/xrRemotes';
-import { canEnterVr, enterVr } from './render/xr';
-import { createDroneFrames } from './ui/osd/droneFrame';
-import type { VrCard, VrLine, VrRemoteCue } from './render/xrPanels';
-import type { RemoteHand, RemotePart } from './render/xrRemotesDrawing';
-import type { VrRadio } from './render/xrRadio';
-import { raceDelta, raceTime } from './ui/raceTime';
-import { flightRows } from './ui/osd/flightRows';
 import { createTouchSticks } from './input/touch';
 import { deviceMemory, guessPreset, isHeadset, prefersTouch } from './platform/device';
 import { createFrameStats } from './platform/frameStats';
 import { createViewCosts } from './platform/viewCosts';
 import { browserSummary, keepReport, reportError, setTelemetryEnabled, telemetryInstallId, track } from './platform/telemetry';
 import { crashCrumb, describeError } from './platform/errors';
-import { debug, errorLog } from './platform/debug';
+import { debug } from './platform/debug';
 import { ControlWatch } from '@f-light/core/controlWatch';
 import { nextView, startRenderer, VIEWS, type DebugLayers, type Renderer, type ScreenPoint, type ShaderFailure, type View } from './render/scene';
 import { treeShape } from '@f-light/core/trees';
 import { loadTerrain, loadTreeFile } from './render/field';
-import { createStartPillar, type StartPillar } from './render/lightPillar';
-import { createMissionMarkers, type MissionMarkers } from './render/missionMarkers';
 import { catalogFor, clearPlaceCache, loadPlaceCatalog, resolveMap, type PlaceCatalog, type ResolvedPlaceEntry } from './platform/places';
 import type { PreviewStats } from './dev/PoiPreviewHud.vue';
 import { i18n, setLanguage, signedDegrees, t } from './i18n';
 import ControllerDialog from './ui/ControllerDialog.vue';
-import { achievementLabel } from './ui/achievementLabel';
 import { browserAdvice } from './ui/browserAdvice';
 import { correctedSticks } from '@f-light/core/controllers/defaults';
 import { mappingInMode } from '@f-light/core/profile';
@@ -124,7 +102,7 @@ import { soundLevels } from '@f-light/core/sound';
 import FlightReplay from './ui/FlightReplay.vue';
 import OnScreenSticks from './ui/OnScreenSticks.vue';
 import TrainingHud from './ui/TrainingHud.vue';
-import { tagCopy, trainingCopy, type TrainingInputKind } from './ui/trainingCopy';
+import {   type TrainingInputKind } from './ui/trainingCopy';
 import TrainingSummary from './ui/TrainingSummary.vue';
 import RaceHud from './ui/RaceHud.vue';
 import { createFlightRecordings, downloadRecording } from './dev/flightRecordings';
@@ -142,6 +120,10 @@ import { canFullscreen, fullLandscape, fullscreen, onFullscreenLeft } from './ui
 import EyeViews from './ui/EyeViews.vue';
 import GogglesBell, { type GogglesNeed } from './ui/GogglesBell.vue';
 import { useMedia } from './ui/osd/layout';
+import { useMission } from './app/useMission';
+import { RACER, useRace } from './app/useRace';
+import { useTraining } from './app/useTraining';
+import { useVrSession } from './app/useVrSession';
 import { coverTurntable } from './ui/turntable';
 
 /** The aircraft was put somewhere (any reset): a race must not count gates across the jump. */
@@ -312,463 +294,50 @@ const touch = createTouchSticks(() => touchable.value, () => profile.value.stick
 watch(() => profile.value.stickMode, () => touch.source.reset?.()); // throttle stick back to idle
 // The VR test (dev only, ?xr=1): immersive VR in the Ground, Cockpit or Onboard view (no
 // Chase, for motion sickness), flying with the Quest's hand remotes or any controller
-// (input/xrRemotes.ts, render/xr.ts).
-const xrTest = new URLSearchParams(location.search).get('xr') === '1' && (import.meta.env.DEV || debug);
-const xrSource = createXrRemotes(() => profile.value, () => xrTest, powerNow);
-const vrReady = ref(false);
-const inVr = ref(false);
-let vr: Awaited<ReturnType<typeof enterVr>> | null = null;
-/**
- * The flat screen's graphics while in VR, put back when VR ends; and VR's own, as lowered for
- * the headset's frame rate (checkFrameRate), for the next time in this visit.
- */
-let flatGraphics: GraphicsSettings | null = null;
-let vrGraphics: GraphicsSettings | null = null;
-// On a computer with no headset, an emulated Quest 3 in the window (render/xrEmulator.ts).
-const xrEmulated = () => import.meta.env.DEV ? import('./render/xrEmulator').then((m) => m.installXrEmulator()) : Promise.resolve();
-if (xrTest) xrEmulated().then(canEnterVr).then((ok) => { vrReady.value = ok; }).catch(reportAsyncError);
-let enteringVr = false; // a second press while the headset asks
-async function startVr() {
-  if (!renderer || inVr.value || enteringVr) return;
-  enteringVr = true;
-  reportFrames(); // what was measured belongs to the flat screen
-  try {
-    vr = await enterVr(renderer.scene, null, () => {
-      reportFrames(); // while vr is still set: the report is VR's
-      xrSource.detach();
-      if (flatGraphics && flatGraphics !== profile.value.graphics) {
-        vrGraphics = profile.value.graphics;
-        applyGraphics(flatGraphics).catch(reportAsyncError);
-      }
-      flatGraphics = null;
-      renderer?.setVr(null);
-      inVr.value = false;
-      vrGuideOpen.value = false;
-      vr = null;
-    }, undefined, 'local');
-    xrSource.attach(vr.session);
-    renderer.setVr(vr);
-    inVr.value = true;
-    showVrPadTip();
-    vrStickWasPad = null;
-    vrCarried = null;
-    vrWithPad.value = false; // the first frame says (stepVrPanels)
-    // With a gamepad or a radio set up the remotes may be asleep: their guide waits for a visit without.
-    // "How to fly" shows the remotes itself, one control at a time: the guide waits for another flight.
-    if (!profile.value.vrGuideSeen && !padActive.value && trainingSnapshot.value?.hud !== 'minimal') openVrGuide();
-    flatGraphics = profile.value.graphics;
-    if (vrGraphics) applyGraphics(vrGraphics).catch(reportAsyncError);
-  } catch (e) {
-    reportError({ level: 'error', code: 'vr_start', message: describeError(e) });
-    showHint(t.inGame.vrFailed, FAILED_MS);
-  } finally {
-    enteringVr = false;
-  }
-}
-// In VR (render/xrPanels.ts) the page is not seen: the flight readouts and an alert on a board
-// below the view, a lesson's step or a race's clock on a card beside them, and a menu over the
-// paused flight (the Menu control opens and closes it, as on the flat screen) or a finished
-// lesson or race. Either stick up and down picks; a remote's trigger, or the stick pushed
-// right, chooses. The first time in VR (and from the pause menu) the remotes' guide shows,
-// the flight held, till a trigger is pulled.
-type VrItem = 'resume' | 'reset' | 'retryStep' | 'skipStep' | 'stickHelp' | 'view' | 'resetView' | 'boards' | 'guide' | 'leave' | 'next' | 'replay' | 'again';
-const vrGuideOpen = ref(false);
-/**
- * In VR, flying with a gamepad or a radio and not the remotes: the one last moved, or the only
- * one there (the remotes asleep). The lesson's words and drawings then name its sticks.
- */
-const vrWithPad = ref(false);
-function noteVrController() {
-  if (!padActive.value) vrWithPad.value = false;
-  else if (!xrRemotes.value.length || padButtonHeld()) vrWithPad.value = true;
-  else if (xrRemotes.value.some((r) => (r.values[r.axes] ?? 0) > 0.7)) vrWithPad.value = false; // a trigger pulled
-  else if (inputs.isActive(padSource) !== inputs.isActive(xrSource)) {
-    // Whose stick moved last, once: a button since then stands.
-    const padMoved = inputs.isActive(padSource);
-    if (padMoved !== vrStickWasPad) vrWithPad.value = vrStickWasPad = padMoved;
-  }
-}
-let vrStickWasPad: boolean | null = null;
-/** A standard gamepad's button held, the triggers left out (they may rest a little pulled). */
-function padButtonHeld() {
-  const p = pad.value;
-  return !!p?.standard && !!navigator.getGamepads()[p.index]?.buttons.some((b, i) => b.pressed && i !== 6 && i !== 7);
-}
-/** A controller connected with no setup is silent in VR, its prompt on the page unseen: said on the readouts this long, s. */
-const VR_PAD_TIP_SECONDS = 12;
-let vrPadTipUntil = 0;
-const showVrPadTip = () => { vrPadTipUntil = performance.now() + VR_PAD_TIP_SECONDS * 1000; };
-watch(() => pad.value?.id, showVrPadTip);
-/** Choosing in VR: a remote's trigger, a standard gamepad's A, or the bank stick to the right. */
-function vrChoosePressed(input: Controls) {
-  const p = pad.value;
-  return input.roll > 0.6 || xrRemotes.value.some((r) => (r.values[r.axes] ?? 0) > 0.7)
-    || (!!p?.standard && !!navigator.getGamepads()[p.index]?.buttons[0]?.pressed);
-}
-/** A trigger held as the guide opened does not close it. */
-let vrGuideHeld = true;
-function openVrGuide() {
-  vrGuideOpen.value = true;
-  vrGuideHeld = true;
-}
-/** What the guide names on the remotes: the flying controls, then every other action the setup binds. */
-const XR_GUIDE_INPUTS: InputName[] = [...CONTROL_NAMES, ...(Object.keys(AUX_CONTROLS) as AuxName[])];
-const guidePart = (name: InputName) => (t.vrGuide.parts as Partial<Record<InputName, string>>)[name] ?? t.auxControls[name as AuxName] ?? name;
-/** Each part of a remote by its xr-standard channel (axes 2 and 3 the stick; buttons from 4: trigger, grip, -, stick press, X/A, Y/B; the Quest's Menu 16). */
-const XR_PARTS: Record<number, RemotePart> = { 2: 'stick', 3: 'stick', 4: 'trigger', 5: 'grip', 7: 'stick', 8: 'low', 9: 'high', 16: 'system' };
-/** The guide: both remotes drawn, each part named from the player's setup and the game's own uses. */
-function vrGuide(): VrCard {
-  const labels: Record<RemoteHand, Partial<Record<RemotePart, string[]>>> = { left: {}, right: {} };
-  const add = (hand: string, part: RemotePart | undefined, text: string) => {
-    if ((hand !== 'left' && hand !== 'right') || !part) return;
-    const list = (labels[hand][part] ??= []);
-    if (!list.includes(text)) list.push(text);
-  };
-  for (const name of XR_GUIDE_INPUTS) {
-    for (const { hand, binding } of xrSource.bindings(name)) add(hand, XR_PARTS[binding.channel], guidePart(name));
-  }
-  for (const hand of ['left', 'right'] as const) {
-    add(hand, 'trigger', t.vrGuide.parts.choose);
-    add(hand, 'grip', t.vrGuide.parts.move);
-  }
-  const joined = (hand: RemoteHand) => Object.fromEntries(Object.entries(labels[hand]).map(([part, list]) => [part, list!.join(' · ')]));
-  return {
-    title: t.vrGuide.title, sub: '', head: { text: vrWithPad.value ? t.vrGuide.startPad : t.vrGuide.start, tone: 'ok' }, lines: [],
-    sheet: {
-      labels: { left: joined('left'), right: joined('right') },
-      titles: { left: { top: t.vrGuide.leftTop, side: t.vrGuide.leftSide }, right: { top: t.vrGuide.rightTop, side: t.vrGuide.rightSide } },
-    },
-  };
-}
-/** The stick held up or down moves the pick once, then again this often, ms. */
-const VR_REPEAT = 350;
-let vrIndex = 0, vrMenuShown = '', vrMovedAt = 0, vrMoving = 0, vrChoosing = true;
-/**
- * The menu's items: paused, or a lesson or race finished (TrainingSummary.vue's and
- * RaceSummary.vue's choices); none in flight.
- */
-function vrItems(): VrItem[] {
-  const lesson = trainingSnapshot.value;
-  if (flying.value || raceDone.value || trainingComplete.value) {
-    if (raceRunner && raceDone.value) return ['again', 'leave'];
-    if (lesson?.phase !== 'lesson_complete') return [];
-    return [...(lesson.grade.passed && lesson.nextTutorialId ? ['next' as const] : []), 'replay', 'leave'];
-  }
-  const steps = lesson && lesson.phase !== 'lesson_complete' ? ['retryStep', 'skipStep', 'stickHelp'] as const : [];
-  return ['resume', 'reset', ...steps, 'view', 'resetView', ...(renderer?.vrBoardsMoved() ? ['boards' as const] : []), 'guide', 'leave'];
-}
-function vrItemLabel(item: VrItem) {
-  if (item === 'resume') return t.inGame.resume;
-  if (item === 'retryStep') return t.training.retryStep;
-  if (item === 'skipStep') return t.training.skipStep;
-  if (item === 'replay') return t.training.replay;
-  if (item === 'again') return t.race.again;
-  if (item === 'guide') return t.vrMenu.guide;
-  if (item === 'boards') return t.vrMenu.boards;
-  if (item === 'stickHelp') return t.vrMenu.stickHelp(profile.value.lessonStickHelp);
-  if (item === 'next') {
-    const id = trainingSnapshot.value?.nextTutorialId;
-    const name = id && t.tutorials[id as keyof typeof t.tutorials]?.name;
-    return name ? `${t.training.nextLesson} · ${name}` : t.training.nextLesson;
-  }
-  if (item === 'reset') return trainingSnapshot.value ? t.inGame.restartLesson : raceSnapshot.value ? t.inGame.restartRace : t.inGame.resetFlight;
-  if (item === 'view') {
-    const next = nextView(view.value, flownViews.value);
-    return t.vrMenu.view(t.views[flownFpv.value && next === 'cockpit' ? 'fpv' : next]);
-  }
-  return item === 'resetView' ? t.auxControls.resetView : t.vrMenu.leave;
-}
-function vrAlert(): string | undefined {
-  if (status.crashed && !trainingSnapshot.value) {
-    return raceCrash.value ? t.crashedRace[raceCrash.value](status.resetIn, status.inWater) : t.crashed(status.resetIn, status.inWater);
-  }
-  if (status.turtle === 'flipping') return t.turtleMode;
-  if (status.turtle === 'waiting') return t.upsideDown(turtleInputs.value);
-  if (status.returnIn) return t.returnToField(status.returnIn);
-  if (status.stall) return t.stall;
-  if (status.rotorWarning) return t.rotorWarnings[status.rotorWarning];
-  if (hint.value) return hint.value;
-  return pad.value && !mapping.value && performance.now() < vrPadTipUntil ? t.vrMenu.padNotSetUp(padName.value) : undefined;
-}
-/** The OSD of a drone's or an RC helicopter's FPV view, as goggles show it, when the player has it on. */
-const vrDroneFrames = createDroneFrames();
-function vrDroneOsd() {
-  if (view.value !== 'cockpit' || !flownFpv.value || !profile.value.osd.show.droneOsd) return undefined;
-  return vrDroneFrames(osdAircraft.value, profile.value.osd.units);
-}
-/** A lesson's card on its board: its step as TrainingHud.vue shows it, or its result. */
-/** What the lesson just finished unlocked, shown for a moment over its result. */
-const VR_NEWS_MS = 7000;
-let unlockedAt = 0;
-function vrNews(): VrLine | undefined {
-  if (!trainingUnlocked.value.length || performance.now() - unlockedAt > VR_NEWS_MS) return undefined;
-  return { text: `${t.training.achievementUnlocked}: ${trainingUnlocked.value.map(achievementLabel).join(' · ')}`, tone: 'ok' };
-}
-function vrLesson(): VrCard | undefined {
-  const s = trainingSnapshot.value;
-  if (!s) return undefined;
-  const withPad = vrWithPad.value;
-  const copy = trainingCopy(
-    s, trainingInputKind.value, profile.value.stickMode, withPad ? undefined : remoteCuesFor,
-    !withPad ? undefined : startPauses() ? t.training.how.menuStart : t.training.how.menuRemote, // a radio has no Start
-  );
-  if (s.phase === 'lesson_complete') {
-    const { grade } = s;
-    const secs = Math.max(0, Math.round(s.elapsed));
-    return {
-      title: copy.lesson,
-      sub: `${t.training.elapsed(`${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`)} · ${t.training.attempts(s.attempts)}`,
-      head: { text: `${grade.passed ? t.training.lessonComplete : t.training.lessonNotPassed} · ${grade.score}%`, tone: grade.passed ? 'ok' : 'bad' },
-      lines: [
-        { text: grade.passed ? t.training.passMark(grade.passScore) : t.training.passNeeded(grade.passScore), tone: 'dim' },
-        ...grade.breakdown.map((item): VrLine => ({
-          text: `${t.training.scoreLabels[item.labelKey as keyof typeof t.training.scoreLabels] ?? item.labelKey}: ${t.training.pointsOf(item.earned, item.possible)}`,
-          tone: item.earned >= item.possible ? 'ok' : 'plain',
-        })),
-      ],
-    };
-  }
-  const running = s.phase === 'running';
-  if (s.hud === 'minimal') {
-    // "Your controller": the action's name, the big message, the remote.
-    const cues = running ? vrRemoteCues() : [];
-    const banner = s.phase === 'failed' ? copy.fail : copy.banner;
-    return {
-      title: copy.prompt, sub: '', head: { text: '', tone: 'plain' }, banner: { text: banner, tone: s.phase === 'failed' ? 'bad' : 'plain' },
-      lines: [],
-      remotes: cues.length ? { cues, left: t.vrMenu.leftRemote, right: t.vrMenu.rightRemote, sticks: withPad && !showingPause.value } : undefined,
-    };
-  }
-  const head: VrLine = s.phase === 'step_complete' ? { text: t.training.stepComplete, tone: 'ok' }
-    : s.phase === 'failed' ? { text: s.failResetIn > 0 ? `${copy.fail} ${t.training.restartingIn(s.failResetIn)}` : copy.fail, tone: 'bad' }
-      : { text: copy.prompt, tone: 'plain' };
-  const cues = running ? vrRemoteCues() : [];
-  // On the remotes, said as the drawing shows it (the throttle is on a trigger there).
-  const cue = cues.length && !copy.cueOk && !withPad ? cues.map(remoteCueText).join(' · ') : copy.cue;
-  const lines: VrLine[] = running ? [
-    { text: cue, tone: copy.cueOk ? 'ok' : 'plain' },
-    { text: copy.hint, tone: 'dim' },
-    { text: copy.warning, tone: 'warn' },
-    { text: copy.detail, tone: 'dim' },
-  ].filter((line): line is VrLine => !!line.text) : [];
-  return {
-    title: copy.lesson, sub: `${copy.step} · ${copy.timer}`, head, lines, progress: running ? s.stepProgress : undefined,
-    remotes: cues.length ? { cues, left: t.vrMenu.leftRemote, right: t.vrMenu.rightRemote, sticks: withPad } : undefined,
-  };
-}
-/** A race's card: the clock, lap and gate as osd/OsdRace.vue shows them, or the results. */
-function vrRace(): VrCard | undefined {
-  const s = raceSnapshot.value;
-  if (!s || !raceRunner) return undefined;
-  if (raceLoading.value) return { title: raceName.value, sub: '', head: { text: t.race.loading, tone: 'dim' }, lines: [] };
-  if (raceDone.value) {
-    const result = raceRunner.result(RACER), laps = raceRunner.laps(RACER), best = raceRunner.bestLap(RACER);
-    const pb = racePb.value;
-    const lines: VrLine[] = [];
-    if (raceNewBest.time || raceNewBest.lap) lines.push({ text: raceNewBest.time ? t.race.newBest : t.race.newBestLap, tone: 'ok' });
-    if (pb?.bestTime !== undefined || pb?.bestLap !== undefined) {
-      const parts = [pb.bestTime !== undefined ? raceTime(pb.bestTime) : '', pb.bestLap !== undefined ? `${t.race.bestLap} ${raceTime(pb.bestLap)}` : ''];
-      lines.push({ text: `${t.race.personalBest}: ${parts.filter(Boolean).join(' · ')}`, tone: 'dim' });
-    }
-    if (laps.length > 1) {
-      laps.forEach((lap, i) => lines.push({
-        text: `${t.race.lapRow(i + 1)}: ${raceTime(lap.time)}${lap.void ? ` · ${t.race.voidLap}` : lap === best ? ` · ${t.race.bestLap}` : ''}`,
-        tone: lap.void ? 'warn' : lap === best ? 'ok' : 'plain',
-      }));
-    }
-    return {
-      title: raceName.value,
-      sub: result === undefined ? '' : t.race.total,
-      head: result === undefined ? { text: t.race.notCounted, tone: 'bad' } : { text: `${t.race.finished} · ${raceTime(result)}`, tone: 'ok' },
-      lines,
-    };
-  }
-  const where = [t.race.lap(s.lap, s.laps), t.race.gate(s.gate, s.gates)];
-  if (s.pilots > 1) where.push(t.race.position(s.position, s.pilots));
-  const times: VrLine[] = [];
-  if (s.lastLap !== null) times.push({ text: `${t.race.last} ${raceTime(s.lastLap)}`, tone: 'plain' });
-  if (s.bestLap !== null) times.push({ text: `${t.race.best} ${raceTime(s.bestLap)}`, tone: 'plain' });
-  if (s.delta !== null) times.push({ text: raceDelta(s.delta), tone: s.delta <= 0 ? 'ok' : 'warn' });
-  if (racePb.value?.bestLap !== undefined) times.push({ text: `${t.race.pb} ${raceTime(racePb.value.bestLap)}`, tone: 'dim' });
-  if (s.penalties > 0) times.push({ text: t.race.penalties(String(s.penalties)), tone: 'warn' });
-  return { title: raceName.value, sub: where.join(' · '), head: { text: raceTime(s.time), tone: 'plain' }, lines: times };
-}
-/**
- * The lesson's control hint on the remotes: which hand's stick or trigger flies that control
- * and which way, from the player's setup (xr-standard: the thumbstick is axes 3 and 4, x then
- * y; the trigger the first button).
- */
-const XR_STICK_X = 2, XR_STICK_Y = 3, XR_TRIGGER = 4;
-function vrRemoteCues(): VrRemoteCue[] {
-  // A gamepad's Start is only named: its two sticks are all that is drawn of it.
-  if (showingPause.value) return vrWithPad.value && startPauses() ? [] : [{ hand: 'left', input: 'menu', way: 0 }];
-  return trainingStickHints.value.flatMap((hint) => {
-    const control = hint.control === 'collective' ? 'throttle' : hint.control;
-    if (control !== 'roll' && control !== 'pitch' && control !== 'yaw' && control !== 'throttle') return [];
-    return vrWithPad.value ? stickCuesFor(control, hint.direction) : remoteCuesFor(control, hint.direction);
-  });
-}
-/** Where control is on a gamepad's or a radio's two sticks, in the pilot's mode; a yoke or a wheel has none. */
-function stickCuesFor(control: ControlName, direction: number): VrRemoteCue[] {
-  if (['flightstick', 'yoke', 'wheel'].includes(trainingInputKind.value)) return [];
-  const [left] = sticksFor(profile.value.stickMode);
-  const input = control === 'roll' || control === 'yaw' ? 'x' : 'y';
-  // y as the remotes report it, pulled back +: nose up is +, more throttle is -.
-  const way = Math.sign(control === 'throttle' ? -direction : direction) as VrRemoteCue['way'];
-  return [{ hand: left.x === control || left.y === control ? 'left' : 'right', input, way }];
-}
-/** Where control is on the remotes, moved direction's way (0: either way). */
-function remoteCuesFor(control: 'roll' | 'pitch' | 'yaw' | 'throttle', direction: number): VrRemoteCue[] {
-  const hint = { direction };
-  return xrSource.bindings(control).flatMap(({ hand, binding }): VrRemoteCue[] => {
-    const input = binding.channel === XR_STICK_X ? 'x' : binding.channel === XR_STICK_Y ? 'y'
-      : binding.channel === XR_TRIGGER ? 'trigger' : null;
-    if (!input) return [];
-    const way = hint.direction === 0 ? 0 : binding.sign * Math.sign(hint.direction) > 0 ? 1 : -1;
-    return [{ hand, input, way }];
-  });
-}
-function remoteCueText(cue: VrRemoteCue): string {
-  const left = cue.hand === 'left';
-  if (cue.input === 'trigger') return t.vrMenu.remoteTrigger(left);
-  const dir = cue.input === 'x' ? (cue.way === 0 ? '◄ ►' : cue.way > 0 ? '►' : '◄') : (cue.way === 0 ? '▲ ▼' : cue.way > 0 ? '▼' : '▲');
-  return t.vrMenu.remoteStick(left, dir);
-}
-/** GO stays up this long after a race's countdown, s of race clock (RaceHud.vue's moment). */
-const VR_GO = 0.9;
-/**
- * A lesson's coaching cue (TrainingHud.vue's centre cue), or a race's countdown, GO or missed
- * gate (RaceHud.vue): under the readouts' alert.
- */
-function vrCue(): VrLine | undefined {
-  const race = raceSnapshot.value;
-  if (race && !raceLoading.value) {
-    if (race.phase === 'countdown') return { text: String(race.countdown), tone: 'plain' };
-    if (race.phase === 'racing' && race.time < VR_GO) return { text: t.race.go, tone: 'ok' };
-    return race.missed ? { text: t.race.missed, tone: 'warn' } : undefined;
-  }
-  const s = trainingSnapshot.value;
-  const cue = s?.phase === 'running' ? s.liveCue : null;
-  const text = cue && trainingCopy(s!, trainingInputKind.value, profile.value.stickMode).live;
-  if (!cue || !text) return undefined;
-  return { text: cue.dir ? `${text} ${cue.dir}` : text, tone: cue.tone === 'ok' ? 'ok' : cue.tone === 'warn' ? 'bad' : 'plain' };
-}
-/** The hand carrying a board, and the lesson's step whose remote was last pointed out by a buzz. */
-let vrCarried: XRHandedness | null = null, vrShownStep = '';
-/** In VR a remote is felt as it takes or lets go of a board, and once as a lesson's step asks for it. */
-function buzzVrRemotes(cues: readonly VrRemoteCue[] | undefined) {
-  if (!profile.value.vibration) return;
-  const carrying = renderer!.vrCarrying();
-  if (carrying !== vrCarried) xrSource.buzz('touch', carrying ?? vrCarried!);
-  vrCarried = carrying;
-  const s = trainingSnapshot.value;
-  if (!s) vrShownStep = '';
-  // Not the rings' steering help: it changes hands all the time.
-  if (!s || !cues?.length || vrWithPad.value || !(s.controlHint || showingPause.value)) return;
-  const hands = [...new Set(cues.map((cue) => cue.hand))];
-  const step = `${s.stepIndex} ${hands}`;
-  if (step === vrShownStep) return;
-  vrShownStep = step;
-  for (const hand of hands) xrSource.buzz('show', hand);
-}
-function chooseVr(item: VrItem) {
-  if (item === 'leave') { (vr?.exit())?.catch(reportAsyncError); return; }
-  if (item === 'next') { startNextLesson(trainingSnapshot.value!.nextTutorialId!); return; }
-  if (item === 'replay') { replayLesson(); return; }
-  if (item === 'again') { restartRace(); flying.value = true; return; }
-  if (item === 'guide') openVrGuide();
-  else if (item === 'stickHelp') changeLessonStickHelp(!profile.value.lessonStickHelp);
-  if (item === 'retryStep') retryTrainingStep();
-  else if (item === 'skipStep') skipTrainingStep();
-  else if (item === 'reset') playerReset();
-  else if (item === 'view') view.value = nextView(view.value, flownViews.value);
-  else if (item === 'resetView') recentreView();
-  else if (item === 'boards') renderer?.putVrBoardsBack();
-  flying.value = true;
-}
-/**
- * The RC pilot's transmitter in VR's Ground view, when the OSD's radio is on: its gimbals and
- * the telemetry the flat radio shows (ui/osd/OsdRadioScreen.vue), without the video.
- */
-function vrRadio(): VrRadio | undefined {
-  const osd = profile.value.osd;
-  if (view.value !== 'ground' || !osdShown.value.show.radioScreen) return undefined;
-  const [left, right] = sticksFor(profile.value.stickMode).map((axes) => {
-    const p = toStick(axes, controls);
-    return { x: Math.round(p.x * 50) / 50, y: Math.round(p.y * 50) / 50 };
-  });
-  const u = inUnits(osd.units), alt = u.height(status.height), spd = u.speed(status.speed);
-  const lines = osdCategory.value === 'airplane' ? [
-    ...(status.volts > 0 ? [`${t.osd.telemetry.volts} ${status.volts.toFixed(1)}V`, `${t.osd.telemetry.current} ${status.amps.toFixed(1)}A`] : []),
-    `${t.osd.telemetry.alt} ${alt.value.toFixed(0)}${alt.unit}`,
-    `${t.osd.telemetry.speed} ${spd.value.toFixed(0)}${spd.unit}`,
-    osdClock(status.flyTime),
-  ] : [osdClock(status.flyTime)];
-  return { gimbals: [left, right], lines };
-}
-/** Each frame in VR: what the boards show, and the menu's picking. input: the controls as read. */
-function stepVrPanels(input: Controls) {
-  if (!renderer) return;
-  noteVrController();
-  // On Low the remotes are not drawn in flight, for a few draws less (docs/PERFORMANCE.md, "VR remotes");
-  // a lesson always shows them, and so does a menu or the guide, which they point at.
-  renderer.setVrRemotes(presetOf(profile.value.graphics) !== 'low' || !!trainingSnapshot.value || vrGuideOpen.value || vrItems().length > 0);
-  if (vrGuideOpen.value) {
-    const pulled = vrChoosePressed(input);
-    showVrPadTip(); // counted from when the guide closes
-    if (pulled && !vrGuideHeld) {
-      vrGuideOpen.value = false;
-      vrChoosing = true; // the same pull does not choose in a menu
-      if (!profile.value.vrGuideSeen) { profile.value.vrGuideSeen = true; save(); }
-    }
-    vrGuideHeld = pulled;
-    renderer.setVrPanels({ rows: [], guide: vrGuide() });
-    return;
-  }
-  const items = vrItems();
-  const open = items.length > 0;
-  const shown = items.join();
-  if (shown !== vrMenuShown) {
-    vrIndex = 0;
-    vrChoosing = true; // a trigger already held does not choose
-  }
-  vrMenuShown = shown;
-  if (open) {
-    const now = performance.now();
-    const pointed = vrWithPad.value ? null : renderer.vrPointed(); // a remote at an item picks it, not one put down
-    if (pointed !== null && pointed < items.length) vrIndex = pointed;
-    const way = input.pitch < -0.6 ? -1 : input.pitch > 0.6 ? 1 : 0; // pushed up: the item above
-    if (way && (way !== vrMoving || now - vrMovedAt > VR_REPEAT)) {
-      vrIndex = (vrIndex + way + items.length) % items.length;
-      vrMovedAt = now;
-    }
-    vrMoving = way;
-    const choose = vrChoosePressed(input);
-    if (choose && !vrChoosing) chooseVr(items[vrIndex]);
-    vrChoosing = choose;
-  }
-  const paused = !flying.value;
-  const card = vrLesson() ?? vrRace();
-  buzzVrRemotes(paused ? undefined : card?.remotes?.cues);
-  const drone = open ? undefined : vrDroneOsd();
-  renderer.setVrPanels({
-    rows: drone || lessonMinimal.value ? [] : flightRows(profile.value.osd, status, controls),
-    drone,
-    alert: open ? undefined : vrAlert(),
-    cue: open || lessonMinimal.value ? undefined : vrCue(), // a minimal lesson's banner says it
-    // Paused, the menu is what is read: the lesson's card, following the head, would cross it.
-    card: paused ? undefined : card,
-    fade: trainingSnapshot.value?.fade,
-    news: paused ? undefined : vrNews(),
-    radio: open ? undefined : vrRadio(),
-    menu: open ? {
-      title: paused ? t.vrMenu.title : card!.head.text,
-      items: items.map(vrItemLabel),
-      index: vrIndex,
-      hint: vrWithPad.value ? (paused ? t.vrMenu.hintPad : t.vrMenu.choosePad) : paused ? t.vrMenu.hint : t.vrMenu.choose,
-    } : undefined,
-  });
-}
+// (input/xrRemotes.ts, render/xr.ts, app/useVrSession.ts).
+const {
+  xrSource, vrReady, inVr, vrGuideOpen, vrWithPad,
+  getVr, isEnteringVr, startVr, stepVrPanels,
+} = useVrSession({
+  profile, debug, flying, view, hint: computed(() => hint.value),
+  pad, padName, padActive, mapping, padSource,
+  getInputs: () => inputs,
+  getRenderer: () => renderer,
+  powerNow, save: () => save(), showHint, reportFrames, applyGraphics,
+  trainingSnapshot: computed(() => training.trainingSnapshot.value),
+  trainingUnlocked: computed(() => training.trainingUnlocked.value),
+  trainingComplete: computed(() => training.trainingComplete.value),
+  getUnlockedAt: () => training.getUnlockedAt(),
+  trainingInputKind,
+  trainingStickHints,
+  showingPause: computed(() => training.showingPause.value),
+  lessonMinimal: computed(() => training.lessonMinimal.value),
+  raceSnapshot: computed(() => race.raceSnapshot.value),
+  raceDone: computed(() => race.raceDone.value),
+  raceLoading: computed(() => race.raceLoading.value),
+  raceCrash: computed(() => race.raceCrash.value),
+  raceName: computed(() => race.raceName.value),
+  racePb: computed(() => race.racePb.value),
+  raceNewBest: new Proxy({ lap: false, time: false }, {
+    get: (_, k: 'lap' | 'time') => race.raceNewBest[k],
+    set: (_, k: 'lap' | 'time', v: boolean) => { race.raceNewBest[k] = v; return true; },
+  }),
+  getRaceRunner: () => race.getRunner(),
+  osdShown: computed(() => osdShown.value),
+  osdAircraft: computed(() => osdAircraft.value),
+  osdCategory: computed(() => osdCategory.value),
+  flownViews: () => flownViews.value,
+  flownFpv: () => flownFpv.value,
+  turtleInputs: () => turtleInputs.value,
+  startPauses,
+  startNextLesson: (id) => training.startNextLesson(id),
+  replayLesson: () => training.replayLesson(),
+  restartRace: () => race.restartRace(),
+  changeLessonStickHelp,
+  retryTrainingStep: () => training.retryTrainingStep(),
+  skipTrainingStep: () => training.skipTrainingStep(),
+  playerReset, recentreView,
+});
 
 // The mouse flies only while its setting is on and a flight is under way (not in the menus).
 const mouse = createMouse(() => profile.value.mouseFlight && flying.value && !settingsOpen.value && !editingLayout.value);
@@ -826,28 +395,25 @@ async function restoreAccount() {
   if (user !== undefined && revision === accountRevision) await setSignedInAccount(user);
 }
 
-let trainingRunner: TrainingRunner | null = null;
-// The lesson's, the race's and the mission's snapshots are new every frame: in the template read
-// them only inside <Live>, else the whole page renders every frame; what seldom changes is below.
-const trainingSnapshot = ref<TrainingSnapshot | null>(null);
-const inLesson = computed(() => !!trainingSnapshot.value);
+const training = useTraining({
+  session, profile, flying, view, flownViews: () => flownViews.value, inVr,
+  getRenderer: () => renderer, feel, save, showHint, fly,
+});
+const {
+  trainingSnapshot, inLesson, showingPause, lessonMinimal, trainingUnlocked, trainingComplete, vrLessonChase,
+  placeLessonPilot, showTraining, startTraining, replayLesson, retryTrainingStep, skipTrainingStep, startNextLesson,
+} = training;
 const steerCue = steady(() => trainingSnapshot.value?.steerCue ?? null);
-// The pause menu opened: a lesson's step teaching it passes ("Your controller").
-watch(flying, (now) => { if (!now) trainingRunner?.notePause(); });
 // Platform hooks (docs/PLATFORMS.md). The screen stays on while flown with a controller or a
 // headset's remotes, which touch nothing. Sent to the background or out of full screen (Esc
 // there, where the browser keeps the key), the flight pauses under the menu. After a flight,
 // the browser is asked to keep the saves.
 watchEffect(() => keepScreenOn(flying.value && controllerActive.value && !benchOn));
 // Not on the way into VR or in it: the headset's session takes the page out of full screen, and may hide it.
-const pauseFlight = () => { if (flying.value && !benchOn && !previewSlug.value && !enteringVr && !inVr.value) flying.value = false; };
+const pauseFlight = () => { if (flying.value && !benchOn && !previewSlug.value && !isEnteringVr() && !inVr.value) flying.value = false; };
 const stopBackground = onBackground(pauseFlight);
 const stopFullscreenLeft = onFullscreenLeft(pauseFlight);
 watch(flying, (now) => { if (!now && hasFlown.value) keepSaves(); });
-/** A lesson's step is showing where pause is ("Your controller"): the Menu button and its key light up. */
-const showingPause = computed(() => trainingSnapshot.value?.phase === 'running' && trainingSnapshot.value.banner === 'pause');
-/** The lesson shows no flight readouts (the player watches the aircraft). */
-const lessonMinimal = computed(() => trainingSnapshot.value?.hud === 'minimal');
 /**
  * The OSD as shown: a minimal lesson hides the readouts but keeps the radio (the RC pilot's
  * transmitter in the Ground view), also when the player has it off: it teaches its screen.
@@ -858,509 +424,47 @@ const osdShown = computed(() => {
   const show = Object.fromEntries(Object.keys(osd.show).map((k) => [k, k === 'radioScreen'])) as typeof osd.show;
   return { ...osd, show };
 });
-const trainingUnlocked = ref<AchievementSpec[]>([]);
-const trainingComplete = computed(() => trainingSnapshot.value?.phase === 'lesson_complete');
-let trainingUserChangedView = false;
-let lastLessonStepView: View | null = null;
-let applyingTrainingView = false;
-/** The lesson holds its steps' view (LessonDefinition.lockView: the controller lesson). */
-let trainingViewLocked = false;
-/** A lesson holding its view (the controller lesson) may fly the chase in VR: the comfort chase (render/cameras.ts). */
-const vrLessonChase = ref(false);
 
-watch(view, (next) => {
-  if (!trainingRunner || applyingTrainingView) return;
-  if (trainingViewLocked && lastLessonStepView && next !== lastLessonStepView) {
-    setTrainingView(lastLessonStepView);
-    showHint(t.training.viewLocked);
-    return;
-  }
-  trainingUserChangedView = true;
-}, { flush: 'sync' });
-
-function setTrainingView(next: View) {
-  if (!flownViews.value.includes(next)) next = flownViews.value[0] ?? next; // a full-size aircraft has no ground view
-  applyingTrainingView = true;
-  view.value = next;
-  applyingTrainingView = false;
-  lastLessonStepView = next;
-}
-
-/**
- * The lesson's usual RC pilot spot (its spawn's). A step may stand the pilot elsewhere
- * (TrainingSnapshot.pilot): each frame of a lesson puts the pilot where its step says.
- */
-let lessonPilot: Vec3 | null = null;
-function placeLessonPilot() {
-  if (trainingSnapshot.value) renderer?.setPilot(trainingSnapshot.value.pilot ?? lessonPilot ?? session.map.pilot);
-}
-
-function applySpawn(spawn: ResolvedSpawn) {
-  session.resetTo(spawn.at, spawn.heading, spawn.options);
-  lessonPilot = spawn.pilot ?? session.map.pilot;
-  renderer?.setPilot(lessonPilot);
-}
-
-/** This lesson's telemetry: the choice that started it; reported: its end was sent. */
-const lessonRun: { choice: FlightChoice | null; lesson: { id: string; track: string }; reported: boolean } = {
-  choice: null, lesson: { id: '', track: '' }, reported: true,
-};
-function reportLessonStart(choice: FlightChoice, lesson: { id: string; track: string }) {
-  Object.assign(lessonRun, { choice, lesson, reported: false });
-  track({
-    type: 'tutorial_start', tutorial: lesson.id, track: lesson.track, aircraft: choice.aircraft,
-    map: session.map.id, assist: session.assist, xr: false,
-  });
-}
-/**
- * The lesson ends: all its steps done (with the runner's last facts), or left, replayed or
- * replaced before the end.
- */
-function reportLessonEnd(done?: { steps: number; attempts: number; elapsed: number }) {
-  if (!trainingRunner || lessonRun.reported || !lessonRun.choice) return;
-  lessonRun.reported = true;
-  const snap = done ? undefined : trainingRunner.snapshot();
-  const elapsed = done?.elapsed ?? snap!.elapsed;
-  track({
-    type: 'tutorial_finish', tutorial: lessonRun.lesson.id, aircraft: lessonRun.choice.aircraft, completed: !!done,
-    stepReached: done?.steps ?? snap!.stepIndex + 1, attempts: done?.attempts ?? snap!.attempts,
-    seconds: Math.round(elapsed * 10) / 10, xr: false,
-  });
-}
-
-function stopTraining() {
-  reportLessonEnd();
-  trainingRunner = null;
-  trainingSnapshot.value = null;
-  trainingViewLocked = false;
-  vrLessonChase.value = false;
-  lessonPilot = null;
-  trainingUnlocked.value = [];
-  trainingUserChangedView = false;
-  lastLessonStepView = null;
-  renderer?.setTraining([], null);
-  renderer?.setPilot(session.startAt?.pilot ?? session.map.pilot);
-}
-
-/** The step's markers, and its glowing part with the words on it. */
-function showTraining(s: TrainingSnapshot) {
-  const labelled = s.tag?.part === 'propeller' ? 'throttle' : s.tag?.part;
-  renderer?.setTraining(s.markers, s.partCallout ?? labelled ?? null, tagCopy(s));
-}
-
-function startTraining(choice: FlightChoice): boolean {
-  const lesson = choice.mode === 'training' ? findLesson(choice.tutorial) : undefined;
-  if (!lesson) {
-    stopTraining();
-    return false;
-  }
-  reportLessonEnd(); // another lesson picked during this one
-  session.startAt = undefined; // lessons place the aircraft themselves
-  trainingViewLocked = !!lesson.lockView;
-  vrLessonChase.value = !!lesson.lockView;
-  const runner = new TrainingRunner(
-    lesson,
-    session.map,
-    (x, z) => session.sim.world.heightAt(x, z),
-    nextLessonInTrack(lesson.id),
-  );
-  runner.skipIntro = profile.value.skipControlsIntro;
-  trainingUnlocked.value = [];
-  trainingUserChangedView = false;
-  lastLessonStepView = null;
-  runner.on((e) => {
-    if (e.type === 'spawn_requested') {
-      applySpawn(e.spawn);
-      if (inVr.value) renderer?.recentreVr(); // put elsewhere: in front of the eyes, not behind them
-    } else if (e.type === 'step_started') {
-      const stepView = lesson.steps[e.stepIndex]?.view ?? lesson.recommendedView;
-      if (!trainingUserChangedView && stepView !== lastLessonStepView) {
-        setTrainingView(stepView);
-      }
-    } else if (e.type === 'gate_passed') {
-      feel('gate');
-    } else if (e.type === 'step_completed') {
-      feel('step');
-      profile.value.progress = recordTutorialStep(profile.value.progress, lesson.id, e.stepIndex + 1);
-      save();
-    } else if (e.type === 'lesson_completed') {
-      feel(e.grade.passed ? 'finish' : 'missed');
-      reportLessonEnd({ steps: lesson.steps.length, attempts: e.attempts, elapsed: e.elapsed });
-      if (e.grade.passed) {
-        const res = recordTutorialCompletion(profile.value.progress, lesson.id, {
-          aircraft: choice.aircraft,
-          score: e.grade.score,
-          elapsed: e.elapsed,
-        });
-        profile.value.progress = res.progress;
-        trainingUnlocked.value = res.unlocked;
-        unlockedAt = performance.now();
-        save();
-        syncAchievements(profile.value.progress, localGameAccount).then(({ progress, pushed, pulled }) => {
-          if (pushed.length || pulled.length) {
-            profile.value.progress = progress;
-            save();
-          }
-        }).catch(reportAsyncError);
-      } else {
-        profile.value.progress = recordTutorialScore(profile.value.progress, lesson.id, e.grade.score);
-        save();
-      }
-    }
-  });
-  trainingRunner = runner;
-  runner.start();
-  reportLessonStart(choice, lesson);
-  trainingSnapshot.value = runner.snapshot();
-  showTraining(trainingSnapshot.value);
-  setTrainingView(trainingSnapshot.value.view);
-  return true;
-}
-
-function replayLesson() {
-  if (!trainingRunner) return;
-  reportLessonEnd();
-  trainingUnlocked.value = [];
-  trainingRunner.start();
-  if (lessonRun.choice) reportLessonStart(lessonRun.choice, lessonRun.lesson);
-  trainingSnapshot.value = trainingRunner.snapshot();
-  showTraining(trainingSnapshot.value);
-}
-
-function retryTrainingStep() {
-  if (!trainingRunner) return;
-  trainingRunner.restartStep();
-  trainingSnapshot.value = trainingRunner.snapshot();
-  showTraining(trainingSnapshot.value);
-}
-
-function skipTrainingStep() {
-  if (!trainingRunner) return;
-  trainingRunner.skipStep();
-  trainingSnapshot.value = trainingRunner.snapshot();
-  showTraining(trainingSnapshot.value);
-}
-
-// Race mode (docs/RACING.md): core's RaceRunner keeps the rules; this shows it and feeds it.
-const RACER = 'local';
-/** Seconds after a crash in a race before the aircraft is put back past the last gate. */
-const RACE_CRASH_DELAY = 2;
-let raceRunner: RaceRunner | null = null;
-const raceSnapshot = ref<RaceSnapshot | null>(null);
-const raceDone = computed(() => raceSnapshot.value?.phase === 'finished');
-const inRace = computed(() => !!raceSnapshot.value);
-const raceNow = () => raceSnapshot.value;
-/**
- * A race just started: held (the countdown too) behind a loading screen until the scene is
- * built around the start and the frame rate has settled there: RACE_SETTLED smooth frames in a
- * row, or RACE_LOAD_MAX seconds at most.
- */
-const raceLoading = ref(false);
-// Smooth: no stutter (a 30 fps phone settles too); 30 frames is about a second there.
-const RACE_SMOOTH_FRAME = 1 / 20, RACE_SETTLED = 30, RACE_LOAD_MAX = 8;
-let raceSmooth = 0, raceLoadTime = 0;
-function settleRace(elapsed: number) {
-  raceLoadTime += elapsed;
-  raceSmooth = elapsed < RACE_SMOOTH_FRAME ? raceSmooth + 1 : 0;
-  if (raceSmooth >= RACE_SETTLED || raceLoadTime >= RACE_LOAD_MAX) raceLoading.value = false;
-}
-/** In a race, where a crash puts the aircraft back (for the crash message). */
-const raceCrash = computed(() => (raceSnapshot.value ? raceRunner?.track.crash : undefined));
-const raceName = computed(() => {
-  const id = raceRunner?.track.id ?? '';
-  return t.raceTracks[id as keyof typeof t.raceTracks]?.name ?? id;
-});
 const groundAt = (x: number, z: number) => session.sim.world.heightAt(x, z);
 const touched = newTouch(), touchedPoint: [number, number, number] = [0, 0, 0];
 const solidAt = (x: number, y: number, z: number) => {
   setVec(touchedPoint, x, y, z);
   return session.sim.world.touchAt(touchedPoint, touched).depth > 0;
 };
-/** The flight mode this race is flown in, from its start: changing it starts the race again. */
-const raceLevel = ref<AssistLevel>(DEFAULT_ASSIST);
-/** This race's bests are kept per track, aircraft and flight mode (progress raceKey). */
-const raceRecordKey = () => raceKey(raceRunner?.track.id ?? '', flown.value ?? '', raceLevel.value);
-/** The stored personal bests for what is flown now (the HUD's PB). */
-const racePb = computed(() => {
-  void raceSnapshot.value; // again as the race goes on (a new best, another flight mode)
-  return raceRunner ? profile.value.progress.races?.[raceRecordKey()] : undefined;
+
+const race = useRace({
+  session, profile, flown: () => flown.value, flownLevel: () => flownLevel.value, welcomeUp,
+  getRenderer: () => renderer, groundAt,
+  clearMovedByReset: () => { movedByReset = false; },
+  signal, save, fly,
 });
-/** What this run beat, for the results. */
-const raceNewBest = reactive({ lap: false, time: false });
+const {
+  raceSnapshot, raceDone, inRace, raceNow, raceLoading, settleRace, raceCrash, raceName,
+  racePb, raceNewBest, lapRecorder, ghostAt, raceStartSlot, reportRaceEnd, stopRace, startRace,
+  flyTestTrack, onHashChange, restartRace,
+} = race;
 
-/** The lap being flown, recorded; the personal best lap's ghost, flown against. */
-const lapRecorder = new LapRecorder();
-let raceGhost: Ghost | undefined;
-const ghostAt = { position: [0, 0, 0] as Vec3, orientation: [0, 0, 0, 1] as Quat };
-
-/** Keeps a counted lap or a finished race in the personal bests (not in practice): whether the lap is a new best. */
-function recordRace(result: { lap?: number; time?: number }): boolean {
-  if (!raceRunner || raceRunner.track.format === 'practice' || !flown.value) return false;
-  if (isTestTrack(raceRunner.track.id)) return false; // tried from the track builder: not a result
-  const res = recordRaceResult(profile.value.progress, raceRecordKey(), result);
-  if (!res.newLap && !res.newTime) return false;
-  raceNewBest.lap ||= res.newLap;
-  raceNewBest.time ||= res.newTime;
-  profile.value.progress = res.progress;
-  save();
-  return res.newLap;
-}
-
-/** A lap ended: its recording becomes the ghost when it is a new personal best. */
-function endLap(lapTime: number) {
-  const lap = raceRunner!.laps(RACER).at(-1)!;
-  const { position, orientation } = session.aircraft.state;
-  const ghost = lapRecorder.finishLap(lap.time - lap.penalty, lap.time, position, orientation);
-  if (!lap.void && recordRace({ lap: lapTime }) && ghost) {
-    raceGhost = ghost;
-    saveGhost(raceRecordKey(), ghost);
-  }
-}
-
-/**
- * The race's gates are solid when its track says so, except on Easy (soft gates: an open
- * question in RACING.md).
- */
-function raceSolids() {
-  const track = raceRunner?.track;
-  const solid = !!track?.solidGates && flownLevel.value !== 'easy';
-  session.setSolids(solid ? track!.gates.flatMap((g) => gateSolids(g, groundAt(g.position[0], g.position[2]))) : []);
-}
-
-/** This run's misses and crashes, for telemetry; reported: its end was sent. */
-const raceRun = { missed: 0, crashes: 0, reported: true };
-const raceFacts = (runner: RaceRunner) => ({
-  track: runner.track.id, aircraft: flown.value ?? '', assist: raceLevel.value, format: runner.track.format,
+const mission = useMission({
+  session, profile, flying, previewSlug: () => previewSlug.value, view, flown: () => flown.value, getHome: () => home, groundAt,
+  getRenderer: () => renderer,
+  hasRace: () => !!race.getRunner(),
+  hasTraining: () => !!training.getRunner(),
+  signal,
 });
-function reportRaceStart(runner: RaceRunner) {
-  raceRun.missed = raceRun.crashes = 0;
-  raceRun.reported = false;
-  track({ type: 'race_start', ...raceFacts(runner) });
-}
-/** The run ends: finished, or left or restarted while racing (not on the grid or in the countdown). */
-function reportRaceEnd(finished: boolean) {
-  const runner = raceRunner;
-  if (!runner || raceRun.reported) return;
-  raceRun.reported = true;
-  if (!finished && runner.snapshot(RACER, session.sim.time).phase !== 'racing') return;
-  track({
-    type: 'race_finish', ...raceFacts(runner), finished, laps: runner.laps(RACER).length,
-    seconds: finished ? runner.result(RACER) : undefined, bestLap: runner.bestLap(RACER)?.time,
-    missed: raceRun.missed, crashes: raceRun.crashes,
-  });
-}
-
-function stopRace() {
-  reportRaceEnd(false);
-  raceRunner = null;
-  session.setSolids([]);
-  raceGhost = undefined;
-  renderer?.setGhost(null);
-  raceSnapshot.value = null;
-  raceLoading.value = false;
-  session.respawn = undefined;
-  session.crashDelay = CRASH_RESET;
-  renderer?.setRace(null);
-}
-
-/** The pilot's start slot, by its place in the track's list: the guide starts there. */
-const raceStartSlot = (runner: RaceRunner) => runner.track.slots.indexOf(runner.slotOf(RACER));
-
-/** Puts the aircraft on its slot, with the race's clock where it is. */
-function toGrid(runner: RaceRunner) {
-  raceLevel.value = flownLevel.value;
-  raceSolids();
-  const slot = runner.slotOf(RACER);
-  const pilot = slot.pilot ?? pilotBeside(slot.position, slot.heading);
-  session.startAt = { position: slot.position, heading: slot.heading, pilot };
-  const { at, heading, spawn } = runner.respawnPose(RACER, groundAt);
-  session.resetTo(at, heading, spawn);
-  renderer?.setPilot(pilot);
-  runner.place(RACER, session.aircraft.state.position, session.sim.time);
-  movedByReset = false;
-  raceNewBest.lap = raceNewBest.time = false;
-  lapRecorder.clear();
-  raceGhost = loadGhost(raceRecordKey());
-  raceSnapshot.value = runner.snapshot(RACER, session.sim.time);
-  if (raceSnapshot.value.countdown) signal('count');
-}
-
-/** Starts the chosen race on the loaded map; false (and no race) when the choice is not one. */
-function startRace(choice: FlightChoice): boolean {
-  const track = choice.mode === 'race' ? findTrack(choice.track ?? '') : undefined;
-  if (!track || track.map !== session.map.id) {
-    stopRace();
-    return false;
-  }
-  reportRaceEnd(false); // a race flown before this one
-  const runner = new RaceRunner(track);
-  runner.addPilot(RACER);
-  runner.on((e) => {
-    if (e.id !== RACER) return;
-    const cue = e.type === 'gate' ? 'gate' : e.type === 'missed' ? 'missed' : e.type === 'go' ? 'go'
-      : e.type === 'finish' ? 'finish' : e.type === 'lap' ? (e.best && e.lap! > 1 ? 'best' : 'lap') : undefined;
-    if (cue) signal(cue);
-    if (e.type === 'lap') endLap(e.lapTime!);
-    if (e.type === 'finish') {
-      recordRace({ time: runner.result(RACER) });
-      reportRaceEnd(true);
-    }
-    if (e.type === 'missed') raceRun.missed++;
-  });
-  raceRunner = runner;
-  session.crashDelay = RACE_CRASH_DELAY;
-  session.respawn = () => {
-    raceRun.crashes++;
-    if (track.crash === 'restart') runner.restart(RACER, session.sim.time);
-    const airplane = findAircraft(flown.value ?? '')?.category === 'airplane';
-    return runner.respawnPose(RACER, groundAt, airplane ? AIRPLANE_RESPAWN_SPEED : undefined);
-  };
-  renderer?.setRace(track, raceStartSlot(runner));
-  raceLoading.value = true;
-  raceSmooth = raceLoadTime = 0;
-  runner.start(session.sim.time);
-  toGrid(runner);
-  reportRaceStart(runner);
-  return true;
-}
-
-/**
- * Dev only: a track sent by the track builder in the URL (#test-track=…, editor/testRun.ts),
- * flown at once, and again each time the builder sends it. Nothing from it is kept or
- * reported. false: there is none, or no aircraft may race it.
- */
-let testMap: MapObjects | undefined;
-async function flyTestTrack(): Promise<boolean> {
-  const json = import.meta.env.DEV ? readTestTrackHash(location.hash) : null;
-  if (!json) return false;
-  let test;
-  try {
-    const { scenery, testMap: layer } = json as Partial<Record<'scenery' | 'testMap', { objects?: { kind: string }[] }>>;
-    await loadModels([scenery, layer].flatMap((l) => l?.objects?.map((o) => o.kind) ?? []));
-    test = parseTrack(json);
-    testMap = layer ? parseMapObjects(layer) : undefined;
-    if (testMap && testMap.map !== test.map) return false;
-  } catch (e) {
-    errorLog('test track', e);
-    return false;
-  }
-  const flight = profile.value.flight;
-  const allowed = raceAircraft(test);
-  const aircraft = allowed.some((a) => a.id === flight.aircraft) ? flight.aircraft : allowed[0]?.id;
-  if (!aircraft) return false;
-  // An airplane starting in the air needs flying speed.
-  if (findAircraft(aircraft)?.category === 'airplane') {
-    test = { ...test, slots: test.slots.map((s) => (s.agl && !s.speed ? { ...s, speed: AIRPLANE_RESPAWN_SPEED } : s)) };
-  }
-  setTestTrack(test);
-  setTelemetryEnabled(false);
-  welcomeUp.value = false;
-  await fly({ ...flight, mode: 'race', track: test.id, map: test.map, aircraft });
-  return true;
-}
-const onHashChange = () => { flyTestTrack().catch(reportAsyncError); };
-
-/** Restart race (Reset, the menu, Race again): back to the slot, the countdown again. */
-function restartRace() {
-  if (!raceRunner) return;
-  reportRaceEnd(false);
-  raceRunner.restart(RACER, session.sim.time);
-  toGrid(raceRunner);
-  reportRaceStart(raceRunner);
-}
-
-let missionRunner: MissionRunner | null = null;
-let detachMission: (() => void) | null = null;
-const missionSnapshot = ref<MissionSnapshot | null>(null);
-const inMission = computed(() => !!missionSnapshot.value);
-// Read through the snapshot, so a new mission's run is seen (missionRunner is not reactive).
-const shownMission = computed(() => (missionSnapshot.value ? missionRunner?.mission : undefined));
-const missionId = computed(() => shownMission.value?.id ?? '');
-const missionDone = computed(() => !!missionSnapshot.value && missionSnapshot.value.phase !== 'flying');
+const {
+  missionSnapshot, inMission, shownMission, missionId, missionDone,
+  drawMission, drawStart, stopMission, startMission, restartMission,
+} = mission;
 /** The run is over, its results seen: the menu has nothing to resume. */
 const runOver = computed(() => raceDone.value || missionDone.value || trainingComplete.value);
 const canReturn = computed(() => hasFlown.value && !runOver.value);
 
-/** The next objective drawn in the 3D view (render/missionMarkers.ts), in the current renderer's scene. */
-let missionMarkers: MissionMarkers | null = null;
-function drawMission() {
-  const scene = missionRunner ? renderer?.scene : undefined;
-  if (missionMarkers && missionMarkers.scene !== scene) {
-    missionMarkers.dispose();
-    missionMarkers = null;
-  }
-  if (scene) (missionMarkers ??= createMissionMarkers(scene)).update(missionSnapshot.value, session.aircraft.state.position);
-}
-
-/** A pillar of light at the start in free flight, where the arrow at the screen's edge points
- *  while it is out of sight (ui/osd/OsdHomeArrow.vue); not in the way of one who is there. */
-let startPillar: StartPillar | null = null;
-const START_NEAR = 30; // m
-function drawStart(start: Vec3) {
-  const scene = renderer?.scene;
-  if (startPillar && startPillar.scene !== scene) {
-    startPillar.dispose();
-    startPillar = null;
-  }
-  const shown = flying.value && !previewSlug.value && !raceRunner && !missionRunner && !trainingRunner
-    && profile.value.osd.show.homeArrow && view.value !== 'ground' && home.distance >= START_NEAR;
-  if (scene && (shown || startPillar)) (startPillar ??= createStartPillar(scene)).update(shown ? start : null, findAircraft(flown.value!)?.scale === 'fullSize');
-}
-
-function stopMission() {
-  detachMission?.();
-  detachMission = null;
-  missionRunner = null;
-  missionSnapshot.value = null;
-}
-
-/** Starts the chosen mission on the loaded map; false (and no mission) when the choice is not one. */
-function startMission(choice: FlightChoice): boolean {
-  const chosen = choice.mode === 'mission' ? findMission(choice.track ?? '') : undefined;
-  const aircraft = findAircraft(choice.aircraft), mission = chosen && aircraft ? missionFor(chosen, aircraft) : chosen;
-  if (!mission || mission.map !== session.map.id) {
-    stopMission();
-    return false;
-  }
-  stopMission();
-  const { position, heading, agl, speed } = mission.start;
-  const ground = groundAt(position[0], position[2]);
-  const at: Vec3 = [position[0], ground, position[2]];
-  session.startAt = { position: at, heading };
-  session.resetTo(at, heading, agl !== undefined || speed !== undefined ? { agl, speed } : undefined);
-  const runner = new MissionRunner(mission, session.sim.time);
-  detachMission = runner.attach(session.sim, RACER);
-  runner.on((e) => {
-    const cue = e.type === 'objective' ? 'gate' : e.type === 'complete' ? 'finish'
-      : e.type === 'engineFailure' || e.type === 'failed' ? 'missed' : undefined;
-    if (cue) signal(cue);
-  });
-  missionRunner = runner;
-  missionSnapshot.value = runner.snapshot(session.sim.time);
-  return true;
-}
-
-function restartMission() {
-  if (!missionRunner) return;
-  startMission({ ...profile.value.flight, mode: 'mission', track: missionRunner.mission.id });
-}
-
-function startNextLesson(tutorialId: string) {
-  const spec = findTutorial(tutorialId);
-  fly({
-    ...profile.value.flight,
-    mode: 'training',
-    tutorial: tutorialId,
-    assist: spec?.assist ?? profile.value.flight.assist,
-  }).catch(reportAsyncError);
-}
-
 /** Reset (R, the quick button or a controller's reset): restarts the run, a lesson, race or mission too. */
 const reset = () => {
   recentreView();
-  if (raceRunner) restartRace();
-  else if (missionRunner) restartMission();
-  else if (trainingRunner) replayLesson();
+  if (race.getRunner()) restartRace();
+  else if (mission.getRunner()) restartMission();
+  else if (training.getRunner()) replayLesson();
   else {
     session.reset();
     prepareGroundStart();
@@ -1374,7 +478,7 @@ function playerReset() {
     return;
   }
   reset();
-  showHint(t.inGame.restarted[raceRunner ? 'race' : missionRunner ? 'mission' : trainingRunner ? 'lesson' : 'flight']);
+  showHint(t.inGame.restarted[race.getRunner() ? 'race' : mission.getRunner() ? 'mission' : training.getRunner() ? 'lesson' : 'flight']);
 }
 function playerRecentre() {
   recentreView();
@@ -1565,7 +669,7 @@ watch([view, flown], () => {
 /** A flight's own first view is being set, not one the pilot chose. */
 let startingView = false;
 watch(view, (next) => {
-  if (startingView || benchOn || !flying.value || !flown.value || trainingRunner || inVr.value) return;
+  if (startingView || benchOn || !flying.value || !flown.value || training.getRunner() || inVr.value) return;
   profile.value.views[flown.value] = next;
   save();
 }, { flush: 'sync' });
@@ -1694,7 +798,7 @@ function settleStart(chosen: MapAnchor | undefined) {
 }
 function watchStart(elapsed: number) {
   const at = session.startAt;
-  if (!startWatch || !at || trainingRunner || raceRunner || missionRunner) return settleStart(undefined);
+  if (!startWatch || !at || training.getRunner() || race.getRunner() || mission.getRunner()) return settleStart(undefined);
   startWatch.waited += elapsed;
   const { map } = session, [x, , z] = at.position, away = Math.max(Math.abs(x), Math.abs(z));
   const loaded = !map.world || (map.terrain && away < terrainReach(map.terrain)) || map.world.heightAt(x, z) !== undefined;
@@ -1762,6 +866,7 @@ async function useMap(id: string | undefined, courseId?: string) {
   const resolved = await resolveMap(id, catalog);
   const tManifest = performance.now();
   const terrain = await loadTerrain(resolved);
+  const testMap = race.getTestMap();
   const base = import.meta.env.DEV && courseId && isTestTrack(courseId) && testMap?.map === terrain.id
     ? { ...terrain, objects: testMap } : terrain;
   const map = raceMap(base, courseId ? findTrack(courseId) : undefined);
@@ -1895,7 +1000,7 @@ const flownLevel = computed(() => (status.assistBySwitch ? status.assist : profi
 // Bests are kept per flight mode, so a race is flown in one: the menu offers a new race and the
 // in-flight button is put away, but a controller's switch can still change it.
 watch(flownLevel, (level) => {
-  if (!raceRunner || raceDone.value || starting.value) return;
+  if (!race.getRunner() || raceDone.value || starting.value) return;
   restartRace();
   showHint(t.race.modeRestarts(t.assists[level].name), FAILED_MS);
 });
@@ -2008,7 +1113,7 @@ function resumeWith(choice: FlightChoice) {
     save();
     reportRaceEnd(false);
     useAircraft(choice.aircraft, true);
-    if (raceRunner) restartRace(); // its laps and times would be kept as this aircraft's
+    if (race.getRunner()) restartRace(); // its laps and times would be kept as this aircraft's
   }
   flying.value = true;
 }
@@ -2390,7 +1495,7 @@ function watchFlight(elapsed: number) {
     return;
   }
   // Only controllers: a key is held on purpose. A lesson moves and stops the controls itself.
-  if (!inputs.isActive(padSource) || trainingRunner || raceSnapshot.value?.holdControls) return;
+  if (!inputs.isActive(padSource) || training.getRunner() || raceSnapshot.value?.holdControls) return;
   const { roll, pitch, yaw, throttle } = controls;
   const problem = controlWatch.update(Math.min(elapsed, 0.1), { roll, pitch, yaw, throttle, position: s.position, crashed: s.crashed });
   if (problem) reportError({ level: 'warning', code: problem.code, message: `${problem.message} (${about})`, source: pad.value?.key });
@@ -2442,6 +1547,9 @@ function frame(elapsed: number) {
   }
   // A long frame (a hitch, a hidden tab) is cut short, then sped up (MAX_ADVANCE).
   const stepDt = Math.min(elapsed, 0.1) * speed.value;
+  const trainingRunner = training.getRunner();
+  const raceRunner = race.getRunner();
+  const missionRunner = mission.getRunner();
   // A standing start holds the controls at idle through the countdown; an engine-out mission cuts the throttle.
   const flightControls = trainingRunner && running ? trainingRunner.filterControls(controls, session.aircraft.state, stepDt)
     : raceSnapshot.value?.holdControls ? NEUTRAL
@@ -2477,6 +1585,7 @@ function frame(elapsed: number) {
     raceSnapshot.value = snap;
     const lapRunning = snap.phase === 'racing' && snap.lapClock >= 0;
     if (lapRunning) lapRecorder.sample(snap.lapClock, session.aircraft.state.position, session.aircraft.state.orientation);
+    const raceGhost = race.getGhost();
     const ghostShown = lapRunning && profile.value.raceGhost && !!raceGhost && ghostPose(raceGhost, snap.lapClock, ghostAt.position, ghostAt.orientation);
     renderer?.setGhost(ghostShown ? ghostAt : null);
     const guide = profile.value.raceGuide;
@@ -2618,7 +1727,7 @@ function reportFrames(ended = true) {
   if (!totals || totals.seconds < MIN_REPORT || !renderer) return;
   const g = profile.value.graphics;
   // In VR: the headset's frames, both eyes' pixels.
-  const layer = vr?.session.renderState.baseLayer;
+  const layer = getVr()?.session.renderState.baseLayer;
   const drawn = layer ? { width: layer.framebufferWidth, height: layer.framebufferHeight, xr: true } : {};
   (ended ? track : keepReport)({
     type: 'performance', ...totals, ...renderer.info(), ...drawn, preset: presetOf(g), autoPreset: g.autoPreset,
@@ -2643,6 +1752,7 @@ function checkFrameRate(fps: number) {
   const g = profile.value.graphics;
   // With a frame-rate limit, slow is what the player asked for.
   if (!g.autoPreset || g.fpsLimit) return;
+  const vr = getVr();
   const verdict = frameRateVerdict(recentFps, vr ? VR_SLOW_SHARE * (vr.session.frameRate ?? 72) : SLOW_FPS);
   if (!verdict) return;
   const { average } = verdict;
@@ -2692,7 +1802,8 @@ function startRendering(): Renderer | undefined {
     if (previewFreeCamera.value) renderer.setFreeCamera(true, [0, 0, 0]);
   }
   if (trainingSnapshot.value) showTraining(trainingSnapshot.value);
-  if (raceRunner) renderer.setRace(raceRunner.track, raceStartSlot(raceRunner));
+  const activeRace = race.getRunner();
+  if (activeRace) renderer.setRace(activeRace.track, raceStartSlot(activeRace));
   renderer.setDrawing(drawing.value);
   return renderer;
 }
@@ -3086,8 +2197,8 @@ onErrorCaptured((_err, instance) => {
   <BuildTag v-if="!gogglesOn" />
   <div v-if="flying && (raceLoading || groundLoading)" class="race-loading" role="status">{{ raceLoading ? t.race.loading : t.starts.ground }}</div>
   <RaceSummary
-    v-if="flying && raceRunner && raceDone" :track="raceName"
-    :laps="raceRunner.laps(RACER)" :result="raceRunner.result(RACER)" :best="raceRunner.bestLap(RACER)"
+    v-if="flying && race.getRunner() && raceDone" :track="raceName"
+    :laps="race.getRunner()!.laps(RACER)" :result="race.getRunner()!.result(RACER)" :best="race.getRunner()!.bestLap(RACER)"
     :pb="racePb" :new-best="raceNewBest"
     @again="restartRace" @menu="flying = false"
   />
