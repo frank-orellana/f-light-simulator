@@ -764,8 +764,8 @@ export async function secondThumb(page: Page, note: Note) {
   await page.setViewportSize({ width: 780, height: 360 });
   await drawn(page);
   const lever = (await page.locator('.flaps-lever').boundingBox())!, right = page.locator('.stick').last();
-  const under = { x: lever.x + lever.width / 2, y: (await right.boundingBox())!.y - 3, id: 1 };
-  if (under.y - lever.y - lever.height > 20) note(`second thumb: the flaps are not beside the stick (${Math.round(under.y - lever.y - lever.height)} px), so a miss is not tried`);
+  const under = { x: lever.x + lever.width / 2, y: lever.y + lever.height + 12, id: 1 }, above = (await right.boundingBox())!.y - under.y;
+  if (above < 0 || above > 30) note(`second thumb: under the flaps is not just above the stick (${Math.round(above)} px), so a miss is not tried`);
   await touch('touchStart', under);
   await drawn(page);
   const knobs = (await right.locator('.knob').boundingBox())!, frame = (await right.boundingBox())!;

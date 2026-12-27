@@ -229,6 +229,11 @@ kbd.active { color: #ffaa44; border-color: #ffaa44; opacity: 1; background: #ff9
   position: absolute; width: 44px; height: 44px; margin: -22px 0 0 -22px;
   border-radius: 50%; background: #fffc; pointer-events: none;
 }
+/* A phone on its side: a little smaller, to hide less of the view. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .stick.touchable { width: min(38vw, 184px, 46vh); }
+  .knob { width: 40px; height: 40px; margin: -20px 0 0 -20px; }
+}
 /* With a mouse the sticks are mostly a display: smaller, to hide less of the view. */
 @media (pointer: fine) {
   .stick { width: 96px; border-radius: 10px; }
