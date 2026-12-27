@@ -48,6 +48,7 @@
     "knip": "knip",
     "tidy": "node scripts/tidy.mjs",
     "done": "node scripts/done.ts",
+    "outline": "node scripts/outline.ts",
     "lint": "eslint \"apps/**/src/**/*.{ts,vue}\" \"packages/core/src/**/*.ts\" --max-warnings 0"
   },
   "devDependencies": {
