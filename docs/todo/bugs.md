@@ -18,8 +18,6 @@ Known issues, to deal with later:
       claimed id someone else's. The choices: (1) read only what was sent while that account was signed in, by
       keeping the account with the report or event, not the install; (2) a secret per install, sent with telemetry and
       with the link, as proof; (3) keep links as they are and never read through them.
-- [ ] Android app on Android 11 (kPad, 2026-12-26): the picture beside "Free flight" is missing in the menu;
-      not looked into.
 - [ ] Through a drone's FPV camera the ground beyond about 4 km has no depth left (near plane 1 cm, `cameras.ts`,
       and the ground's depth offset): a far hill may show through a nearer one. The propellers pass 1 cm from the
       lens, so the near plane cannot just go out: draw the drone's own parts in a depth range of their own
@@ -67,9 +65,6 @@ Known issues, to deal with later:
         image for its canvas and a texture for their own mesh (the rest: done 2026-12-23).
       - [ ] Avoid eager GPU costs in production: lazy-init `race.ts` visuals (`GlowLayer`) when a
         race starts (the preview markers and HUD are dev-only since 2026-12-23).
-      - [ ] Split live `raw.value` reads out of `<select>` templates in
-        `ControllerDialog.vue`/`LiveControls.vue`/`AuxControls.vue`, gate `OsdDrone.vue` RAF on
-        pause/`fpsLimit`. (`xrPanels.ts` and `training.ts`: done 2026-12-24.)
 - [ ] **Checks, dev tools, single-format rule & docs hygiene:**
       - [ ] Decide & clean up pre-launch legacy profile/settings/rates shims
         (`packages/core/src/profile.ts`, `settings.ts`, `rates.ts`,
