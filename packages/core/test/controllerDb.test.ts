@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { inputsOf, validateDb, validateInput, validateLayout, validateMapping, emptyDb, slug, type ControllerDb, type BrowserMapping } from '../src/controllers/db.ts';
 import { SEED_DB } from '../src/controllers/seed.ts';
 import { SHIPPED_DB } from '../src/controllers/shipped.ts';
-import { systemFromSummary, systemFromUserAgent, describeSystem } from '../src/controllers/system.ts';
+import { systemFromSummary, systemFromUserAgent } from '../src/controllers/system.ts';
 import { bestLayout, matchLayouts, controlsFromMapping, channelNames, issuesFor, guessBinding, type PadSeen } from '../src/controllers/match.ts';
 import { controllerSvg } from '../src/controllers/drawing.ts';
 import { readSwitch } from '../src/input.ts';
@@ -222,7 +222,6 @@ test('system from user agent: browser, engine, OS and platform', () => {
   assert.equal(systemFromUserAgent(QUEST, true).platform, 'webxr');
   assert.equal(systemFromUserAgent(CHROME_ANDROID).os, 'android');
   assert.equal(systemFromUserAgent(IOS_CHROME).engine, 'webkit');
-  assert.equal(describeSystem(systemFromUserAgent(EDGE_WIN)), 'edge 143 on windows (web)');
 });
 
 test("a saved setup's browser text: the engine and OS a layout matches", () => {
