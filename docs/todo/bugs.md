@@ -52,9 +52,6 @@ Known issues, to deal with later:
 ## Housekeeping (2026-12-19 audit)
 
 - [ ] **Frame pacing, GC pressure & Vue churn:**
-      - [ ] Eliminate per-frame `Vector3`/`Quaternion`/object allocations in
-        `apps/web/src/render/cameras.ts`, and cache `sun`/`sky` lights in `vegetation.ts`
-        `TreeLook.bindForSubMesh` (scene, sun, scenery shade and cabin: done 2026-12-23).
       - [ ] Freeze static `StandardMaterial`s in `vegetation.ts` and `xrPanels.ts`. In
         `worldTerrain.ts` the photo tiles at the local ground's edge are still decoded twice: an
         image for its canvas and a texture for their own mesh (the rest: done 2026-12-23).

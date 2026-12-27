@@ -564,6 +564,8 @@ function outlinePicture(scene: Scene, { kinds, grid, outlines }: TreesInfo) {
   return RawTexture.CreateRGBATexture(data, width, grid, scene, false, false, Texture.NEAREST_SAMPLINGMODE);
 }
 
+const setLight = (ubo: UniformBuffer, name: string, { r, g, b }: Color3, i: number) => ubo.updateFloat3(name, r * i, g * i, b * i);
+
 /** A tree's look on a standard material (see Look). */
 class TreeLook extends MaterialPluginBase {
   private readonly trees: Pick<Trees, 'info' | 'impostor' | 'impostorNormal'>;
@@ -584,6 +586,9 @@ class TreeLook extends MaterialPluginBase {
   private outlines?: RawTexture;
   /** Merged: per kind, each view's crop, then each one's cuts, the roof's crop, and its height in the middle and at the edge. */
   private billboardCrops?: Float32Array;
+  /** The scene's lights, one of each for as long as it lives (sun.ts): looked up by name once, not at every draw. */
+  private sun?: DirectionalLight;
+  private sky?: HemisphericLight;
   private get impostor() { return this.look.leaves === 'impostor'; }
   /** treeBillboards' length: per kind, two for each view and two more (merged). */
   private get billboardsSize() { return KINDS.length * (2 * this.trees.info.sides + 2); }
@@ -646,12 +651,12 @@ uniform vec4 treeBillboards[${this.billboardsSize}];
     ubo.updateFloat4('treeLook', grid, radius, kinds.length, 1 / (2 * kinds.length));
     ubo.updateFloat3('treeCentre', centre[0], centre[1], centre[2]);
     const scene = this._material.getScene();
-    const sun = scene.getLightByName('sun') as DirectionalLight, sky = scene.getLightByName('sky') as HemisphericLight;
-    const d = sun.direction, light = (name: string, { r, g, b }: Color3, i: number) => ubo.updateFloat3(name, r * i, g * i, b * i);
+    const sun = this.sun ??= scene.getLightByName('sun') as DirectionalLight, sky = this.sky ??= scene.getLightByName('sky') as HemisphericLight;
+    const d = sun.direction;
     ubo.updateFloat4('treeSun', d.x, d.y, d.z, this.look.through ?? 0);
-    light('treeSunColour', sun.diffuse, sun.intensity);
-    light('treeSky', sky.diffuse, sky.intensity);
-    light('treeGround', sky.groundColor, sky.intensity);
+    setLight(ubo, 'treeSunColour', sun.diffuse, sun.intensity);
+    setLight(ubo, 'treeSky', sky.diffuse, sky.intensity);
+    setLight(ubo, 'treeGround', sky.groundColor, sky.intensity);
     if (this.look.sway) ubo.updateFloat4('treeWind', BREEZE[0], BREEZE[1], (performance.now() / 1000) % SWAY_PERIOD, 0);
     if (this.look.merged) {
       const { kinds, sides, crops, outlines, tops } = this.trees.info;

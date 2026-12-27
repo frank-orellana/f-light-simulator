@@ -135,13 +135,14 @@ export function createCameraRig(
 
   /** Camera fixed to the aircraft at a body-frame offset, tilted down by pitchDown (rad). */
   let shakeTime = 0;
-  function mounted(offset: Vector3, pitchDown: number, look: Look) {
-    plane.computeWorldMatrix(true);
-    camera.position = Vector3.TransformCoordinates(offset, plane.getWorldMatrix());
-    // multiply() applies the turn and tilt in the aircraft's own frame: the head turns first.
-    camera.rotationQuaternion = plane.rotationQuaternion!
-      .multiply(Quaternion.RotationAxis(Vector3.Up(), look.yaw))
-      .multiply(Quaternion.RotationAxis(Vector3.Right(), pitchDown - look.pitch));
+  /** The camera's turn on board (from the ground and behind it has none), and one to turn it by: kept, nothing new each frame. */
+  const mountTurn = new Quaternion(), turnBy = new Quaternion();
+  function mounted(eye: readonly [number, number, number], pitchDown: number, look: Look) {
+    Vector3.TransformCoordinatesFromFloatsToRef(eye[0], eye[1], eye[2], plane.computeWorldMatrix(true), camera.position);
+    // Multiplied in the aircraft's own frame: the head turns first, then tilts.
+    plane.rotationQuaternion!.multiplyToRef(Quaternion.RotationAxisToRef(Vector3.UpReadOnly, look.yaw, turnBy), mountTurn);
+    mountTurn.multiplyToRef(Quaternion.RotationAxisToRef(Vector3.RightReadOnly, pitchDown - look.pitch, turnBy), mountTurn);
+    camera.rotationQuaternion = mountTurn;
     camera.updateUpVectorFromRotation = true; // bank with the aircraft
   }
 
@@ -166,6 +167,7 @@ export function createCameraRig(
   /** Where a spot gliding after the aircraft would be, from it; and the aircraft a frame ago. */
   const trail = new Vector3(), trailed = new Vector3(), planeWas = new Vector3();
   const heading = new Vector3(0, 0, 1);
+  const flat = new Vector3(), side = new Vector3(), goal = new Vector3(), chaseTarget = new Vector3();
   let chasing = false;
   function chase(dt: number, look: AirplaneLook, crashed: boolean, turn: Look) {
     if (crashed && chasing) {
@@ -173,8 +175,8 @@ export function createCameraRig(
       const a = CRASH_ORBIT * dt, c = Math.cos(a), s = Math.sin(a);
       heading.set(heading.x * c + heading.z * s, 0, heading.z * c - heading.x * s);
     } else {
-      const forward = Vector3.TransformNormal(new Vector3(0, 0, 1), plane.computeWorldMatrix(true));
-      const flat = new Vector3(forward.x, 0, forward.z);
+      Vector3.TransformNormalFromFloatsToRef(0, 0, 1, plane.computeWorldMatrix(true), flat);
+      flat.y = 0;
       if (flat.lengthSquared() > 0.01) heading.copyFrom(flat.normalize()); // keep it when going straight up or down
     }
     // Nearer or farther than the look's own distance, at the same angle and framing.
@@ -183,9 +185,9 @@ export function createCameraRig(
     // Looking round: the camera goes round the aircraft by the look's yaw, and up over it (or
     // down under it) by its pitch, at the same distance.
     const c = Math.cos(turn.yaw), s = Math.sin(turn.yaw);
-    const side = new Vector3(heading.x * c + heading.z * s, 0, heading.z * c - heading.x * s);
+    side.set(heading.x * c + heading.z * s, 0, heading.z * c - heading.x * s);
     const up = Math.cos(turn.pitch);
-    const goal = side.scale(-distance * up);
+    side.scaleToRef(-distance * up, goal);
     goal.y = look.chase.height * scale + distance * Math.sin(turn.pitch);
     // Snap after a reset or a view change, glide otherwise.
     trail.addInPlace(planeWas).subtractInPlace(plane.position);
@@ -210,14 +212,15 @@ export function createCameraRig(
     chaseAt.y = Math.max(chaseAt.y, groundAt(chaseAt.x, chaseAt.z) + Math.min(0.3, look.chase.height * scale));
     camera.minZ = Math.min(FARTHEST_NEAR, distance / 5); // a whoop is a few centimetres away
     chasing = true;
-    lookAt(chaseAt, plane.position.add(side.scale(look.length * scale * up)));
+    lookAt(chaseAt, side.scaleToRef(look.length * scale * up, chaseTarget).addInPlace(plane.position));
   }
 
   /** Whether something solid reaches between the lens and a near plane there: a wall the drone leans on would be seen through. */
   const corner = new Vector3();
   function touches(near: number) {
     const up = Math.tan(camera.fov / 2), across = up * camera.getEngine().getAspectRatio(camera), { x, y, z } = camera.position;
-    for (const ahead of [near * 1.2, near * 0.6]) {
+    for (let share = 1.2; share > 0; share -= 0.6) {
+      const ahead = near * share;
       for (let i = -1; i <= 1; i++) {
         for (let j = -1; j <= 1; j++) {
           corner.set(i * across * ahead, j * up * ahead, ahead).applyRotationQuaternionInPlace(camera.rotationQuaternion!);
@@ -245,12 +248,12 @@ export function createCameraRig(
     camera.minZ = cockpit?.fpv ? OWN_NEAR : cockpit?.cabin ? 0.15 : view === 'onboard' ? 0.02 : view === 'cockpit' ? 0.05 : FARTHEST_NEAR;
     if (view === 'ground' || !aircraft) {
       // Standing beside the runway (an RC pilot or a spectator), eyes following the aircraft.
-      lookAt(PILOT, plane.position.clone());
+      lookAt(PILOT, plane.position);
       camera.fov = groundFieldOfView(aircraft, Vector3.Distance(camera.position, plane.position), fov.ground);
       return;
     }
     if (view === 'cockpit') {
-      mounted(new Vector3(...aircraft.cockpit.eye), -(aircraft.cockpit.fpv?.tilt ?? 0), turn);
+      mounted(aircraft.cockpit.eye, -(aircraft.cockpit.fpv?.tilt ?? 0), turn);
       if (cockpit?.fpv && !landed && !crashed) { // landed, perhaps on a roof: what it stands on is near
         const { x, y, z } = camera.position;
         const near = Math.min(FPV_NEAR, FPV_NEAR_SHARE * (y - groundAt(x, z)));
@@ -258,12 +261,12 @@ export function createCameraRig(
       }
     }
     // Between the wings, as people mount one: shows the nose and both wings, not the tail.
-    else if (view === 'onboard') mounted(new Vector3(...aircraft.onboard.eye), aircraft.onboard.pitchDown, turn);
+    else if (view === 'onboard') mounted(aircraft.onboard.eye, aircraft.onboard.pitchDown, turn);
     else chase(dt, aircraft, crashed, turn);
     if (shake > 0 && view !== 'chase') {
       const t = shakeTime, a = SHAKE * shake;
-      camera.rotationQuaternion = camera.rotationQuaternion!.multiply(Quaternion.RotationYawPitchRoll(
-        a * 0.5 * Math.sin(t * 61), a * (Math.sin(t * 53) + 0.6 * Math.sin(t * 97)) / 1.6, a * Math.sin(t * 79)));
+      Quaternion.RotationYawPitchRollToRef(a * 0.5 * Math.sin(t * 61), a * (Math.sin(t * 53) + 0.6 * Math.sin(t * 97)) / 1.6, a * Math.sin(t * 79), turnBy);
+      mountTurn.multiplyToRef(turnBy, mountTurn);
     }
     camera.fov = fieldOfView(aircraft, view, view === 'onboard' ? 0 : fov[view]);
   }
@@ -271,7 +274,7 @@ export function createCameraRig(
   let seatView: View | null = null;
   let seatYaw = 0;
   let chaseYaw = 0;
-  const seatEye = new Vector3();
+  const seatEye = new Vector3(), planeAngles = new Vector3();
   /** The comfort chase's spot a frame ago, and how fast it moves (smoothed, m/s). */
   const seatWas = new Vector3(), seatSpeed = new Vector3(), seatMoved = new Vector3();
   /** Where the comfort chase sits, behind the aircraft in the seat's own heading (chaseYaw). */
@@ -284,7 +287,7 @@ export function createCameraRig(
     node.rotationQuaternion ??= Quaternion.Identity();
     const aircraft = look();
     if (view === 'chase') {
-      const heading = plane.rotationQuaternion!.toEulerAngles().y;
+      const heading = plane.rotationQuaternion!.toEulerAnglesToRef(planeAngles).y;
       const turned = Math.abs(Math.atan2(Math.sin(heading - chaseYaw), Math.cos(heading - chaseYaw)));
       const cut = recentre || seatView !== 'chase' || turned > VR_CHASE_TURN;
       if (cut) chaseYaw = heading;
@@ -322,7 +325,7 @@ export function createCameraRig(
     plane.computeWorldMatrix(true);
     Vector3.TransformCoordinatesFromFloatsToRef(mount.eye[0], mount.eye[1], mount.eye[2], plane.getWorldMatrix(), seatEye);
     node.position.copyFrom(seatEye);
-    plane.rotationQuaternion!.multiplyToRef(Quaternion.RotationAxis(Vector3.Right(), pitchDown), node.rotationQuaternion);
+    plane.rotationQuaternion!.multiplyToRef(Quaternion.RotationAxisToRef(Vector3.RightReadOnly, pitchDown, turnBy), node.rotationQuaternion);
     return vrScale(aircraft, view);
   }
 
