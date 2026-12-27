@@ -8,7 +8,7 @@
 //                                       screen (settings, controller setup, a flight that fails or waits, a flight recorded, a bug reported),
 //                                       tool (the track builder and the model editor), an id
 // Options: --browser firefox (the screens only: it draws the flights in software, too slowly).
-// On CI a run that went wrong is played once more; right the second time, it passes with a warning (playAgain).
+// On CI a run whose page lost a file of the game is played once more; right the second time, it passes with a warning (playAgain).
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { firefox, type Page } from 'playwright';
@@ -192,19 +192,22 @@ if (runs.some((r) => r.kind !== 'tool')) {
   await first.goto(server.url, { timeout: 120_000 }).finally(() => first.close());
 }
 /**
- * On CI, a run that went wrong is played once more, alone on a fresh page: GitHub's shared computers now and
- * then lose a module (Firefox, Babylon's shaders from the dev server) or read a control a frame late. Wrong
- * twice fails, with both tries' problems; right the second time passes, and the first try's problems are
- * still printed, as warnings. A page that froze is not played again: that takes too long, and is rarely luck.
+ * On CI, a run whose page could not load a file is played once more, alone on a fresh page: GitHub's shared
+ * computers now and then lose a module (Firefox, Babylon's shaders from the dev server). Wrong twice fails, with
+ * both tries' problems; right the second time passes, and the first try's problems are still printed, as
+ * warnings. Anything else that goes wrong fails at once: a control read late may be the game's own fault, and
+ * players would meet it too.
  */
+const LOST_FILE = /Loading failed for the module|(loading|fetch) dynamically imported module|Importing a module script failed|Unable to compile effect/i;
 const flaky = new Map<string, Set<string>>();
 const failedOnce = (r: Run) => [...problems.values()].some((names) => names.has(r.name));
 async function playAgain() {
-  const froze = (r: Run) => [...problems].some(([text, names]) => names.has(r.name) && text.startsWith('still not done'));
-  const again = runs.filter((r) => failedOnce(r) && !froze(r));
+  const of = (r: Run) => [...problems].filter(([, names]) => names.has(r.name)).map(([text]) => text);
+  // A page that froze is not played again: that takes too long, and is rarely luck.
+  const again = runs.filter((r) => of(r).some((text) => LOST_FILE.test(text)) && !of(r).some((text) => text.startsWith('still not done')));
   const first = new Map<string, string[]>();
   for (const r of again) {
-    first.set(r.name, [...problems].filter(([, names]) => names.has(r.name)).map(([text]) => text));
+    first.set(r.name, of(r));
     for (const [text, names] of problems) if (names.delete(r.name) && !names.size) problems.delete(text);
   }
   for (const r of again) {
