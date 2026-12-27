@@ -2,30 +2,26 @@
 // One controller: its details and picture, then a table for each layout (one way it connects) with its
 // inputs, what they do, and the channel each arrives on in every browser mapping (LayoutTable.vue);
 // and its known issues.
-import { computed, reactive, ref, shallowRef, watch } from 'vue';
+import { computed, reactive, ref, watch } from 'vue';
 import {
   ACTION_MODE, FACT_STATUSES, INPUT_KINDS, inputsOf, isTrusted, slug, type BrowserMapping, type ChannelFact, type ControllerDb, type ControllerLayout,
-  type FactStatus, type KnownInput, type KnownIssue, type MappingFor, type Source,
+  type FactStatus, type KnownInput, type KnownIssue, type MappingFor,
 } from '@f-light/core/controllers/db';
 import { asAnyBrowser, gameIsCurrent, withoutRepeats, type AnyRecord, type RecordKind } from '@f-light/core/controllers/edit';
 import { gamepadParts, isXboxStyle } from '@f-light/core/controllers/gamepadParts';
 import { layoutLike } from '@f-light/core/controllers/merge';
-import { controllerSvg, type LiveValue } from '@f-light/core/controllers/drawing';
+import { controllerSvg } from '@f-light/core/controllers/drawing';
 import { anyBrowserMapping, isAnyBrowser, mappingsOf, resolvedChannels, sameAsAnyBrowser } from '@f-light/core/controllers/layouts';
-import { controlsFromMapping, isForHere, isNamed, issuesFor, scoreMapping } from '@f-light/core/controllers/match';
+import {  isForHere, isNamed, issuesFor, scoreMapping } from '@f-light/core/controllers/match';
 import { systemFromSummary, type SystemInfo } from '@f-light/core/controllers/system';
 import {
-  AUX_CONTROLS, AUX_NAMES, CONTROL_NAMES, hatDirection, isInputName, readControls, type AuxName, type InputName, type SwitchSteps,
+    CONTROL_NAMES,
 } from '@f-light/core/input';
 import AuxDemo from '@web/ui/AuxDemo.vue';
-import { auxValue } from '@web/ui/auxValue';
 import SetupSticks from '@web/ui/SetupSticks.vue';
 import { CONTROLLER_TYPES } from '@f-light/core/profile';
 import { t } from './i18n';
 import { api, shrinkImage, type Seen } from './api';
-import { channelsFromProfile, profileFromMapping, type SetupChannel } from '@f-light/core/controllers/files';
-import { readControllerFile } from '@f-light/core/profile';
-import { downloadController } from '@web/ui/controllerFile';
 import type { LivePad } from './livePads';
 import { appSource, newLayout, newMapping, ownerSource, starterInputs, testedByMe, whenAny, whenHere, withAction, withFacts } from './records';
 import ChannelDialog from './ChannelDialog.vue';
@@ -51,7 +47,9 @@ import MoreMenu from './MoreMenu.vue';
 import RecordPanel from './RecordPanel.vue';
 import MergeDialog from './MergeDialog.vue';
 import NewControllerDialog from './NewControllerDialog.vue';
-import { TYPE_ICON, actionGroup, actionName, actionText, channelName as nameOf, layoutName, mappingLabel, meter, sourceText, systemText, whenText, type PickedAction } from './ui';
+import { useLiveChannels } from './useLiveChannels';
+import { useMappingHints } from './useMappingHints';
+import { TYPE_ICON, actionName, actionText, layoutName, mappingLabel, meter, sourceText, systemText, whenText, type PickedAction } from './ui';
 
 const props = defineProps<{
   db: ControllerDb; modelId: string; pads: LivePad[]; sys: SystemInfo; busy: boolean;
@@ -161,113 +159,36 @@ const reads = computed(() => (shown.value ? resolvedChannels(props.db, shown.val
 const here = systemText(props.sys);
 watch(() => (live.value?.pad ?? strayPad.value)?.index ?? null, (pad) => emit('live', pad), { immediate: true });
 
-// Each channel's resting value: its recorded rest, else what it read when first seen; and when
-// it last changed. An input lights while it is away from rest or still moving.
-const firstSeen = new Map<number, number[]>();
-const changedAt = new Map<number, number[]>();
-const lastValues = new Map<number, number[]>();
-const now = ref(0);
-watch(() => values.value, (all) => {
-  const t0 = performance.now();
-  for (const [index, v] of all) {
-    if (!firstSeen.has(index)) firstSeen.set(index, [...v]);
-    const prev = lastValues.get(index) ?? v;
-    const at = changedAt.get(index) ?? v.map(() => 0);
-    v.forEach((x, i) => { if (Math.abs(x - (prev[i] ?? x)) > 0.08) at[i] = t0; });
-    changedAt.set(index, at);
-    lastValues.set(index, [...v]);
-  }
-  now.value = t0;
+const {
+  firstSeen, litNow, lit, liveChannels, everUnmapped, everMoved, liveValues,
+  gameControls, gameBound, gameAux,
+} = useLiveChannels({
+  db: () => props.db, values, inputs, live, strayPad, shown, reads, inputLabel,
 });
-const movedChannels = computed(() => {
-  const out = new Set<number>();
-  const pad = live.value?.pad ?? strayPad.value;
-  const v = pad && values.value.get(pad.index);
-  if (!pad || !v) return out;
-  const rest = firstSeen.get(pad.index) ?? v;
-  const at = changedAt.get(pad.index) ?? [];
-  const channelRest = new Map((live.value ? reads.value : []).map((c) => [c.channel, c.rest]));
-  v.forEach((x, i) => {
-    const r = channelRest.get(i) ?? (i >= pad.axes ? 0 : rest[i] ?? 0);
-    // Off its recorded rest and off where this one rested: a worn stick may rest far from the middle.
-    if ((Math.abs(x - r) > 0.3 && Math.abs(x - (rest[i] ?? r)) > 0.3) || now.value - (at[i] ?? 0) < 600) out.add(i);
-  });
-  return out;
+
+const {
+  channelName, hints, hintFor, hintTexts, newInputHints, useHints,
+  fileNote, exportFile, fileInput, portableInput, setImportInto, importPortableFile, importFile,
+} = useMappingHints({
+  db: () => props.db,
+  modelId: () => props.modelId,
+  model, layout, mappings, inputs, shown, reads, live,
+  seen: () => props.seen,
+  tr, ux, ask,
+  saveMany: (out) => emit('saveMany', out),
+  importPortable: (text, id) => emit('importPortable', text, id),
 });
-const litNow = computed(() => {
-  const out = new Set<string>();
-  for (const c of live.value ? reads.value : []) if (movedChannels.value.has(c.channel)) out.add(c.input);
-  return out;
-});
-/** The inputs lit for the table: replaced only when they change, so its rows do not re-render
- *  every frame (padValues.ts). */
-const lit = shallowRef(new Set<string>());
-watch(litNow, (now) => {
-  if (now.size !== lit.value.size || [...now].some((id) => !lit.value.has(id))) lit.value = now;
-});
-/** Raw channels of the connected controller, with what the mapping shown has on them. */
-const liveChannels = computed(() => {
-  const pad = live.value?.pad ?? strayPad.value;
-  const v = pad && values.value.get(pad.index);
-  if (!pad || !v) return [];
-  const byChannel = new Map<number, string[]>();
-  for (const c of live.value ? reads.value : []) byChannel.set(c.channel, [...(byChannel.get(c.channel) ?? []), inputLabel(c.input)]);
-  return v.map((x, i) => ({
-    i, value: x, button: i >= pad.axes, name: nameOf(i, pad.axes),
-    mapped: byChannel.get(i)?.join(', '), moved: movedChannels.value.has(i),
-  }));
-});
-const everUnmapped = reactive(new Set<number>());
-/** Channels seen moving on this page: mapping one of them counts as tested here. */
-const everMoved = reactive(new Set<number>());
-watch(liveChannels, (list) => { for (const c of list) if (c.moved) { if (live.value?.here) everMoved.add(c.i); if (!c.mapped) everUnmapped.add(c.i); } });
-// By its id: a save reads everything again, and what was moved still was.
-watch(() => shown.value?.id, () => { everUnmapped.clear(); everMoved.clear(); });
 const selected = ref<string>();
-/** The input under the pointer in the table: lit on the drawing and on its raw channels. */
 const hovered = ref<string>();
 const hoveredChannels = computed(() => new Set(reads.value.filter((c) => c.input === hovered.value).map((c) => c.channel)));
-/** Where each mapped input sits now, read from the connected controller through the mapping
- *  shown, so the drawing moves with it: sticks lean, levers slide, hats point. */
-const liveValues = computed(() => {
-  const out = new Map<string, LiveValue>();
-  const l = live.value;
-  const v = l && values.value.get(l.pad.index);
-  if (!l || !v) return out;
-  for (const c of reads.value) {
-    const input = inputs.value.find((i) => i.id === c.input);
-    const raw = v[c.channel];
-    if (!input || raw === undefined) continue;
-    const sign = c.sign ?? 1;
-    if (input.kind === 'hat' || c.hat) {
-      // One channel for both ways (no hat way set), or one fact per way.
-      const d = hatDirection(raw);
-      const was = out.get(input.id);
-      const now = typeof was === 'object' ? { ...was } : { x: 0, y: 0 };
-      if (c.hat !== 'y') now.x = d.x * (c.hat ? sign : 1);
-      if (c.hat !== 'x') now.y = -d.y * (c.hat ? sign : 1);
-      out.set(input.id, now);
-    } else if (input.kind === 'stick') out.set(input.id, sign * raw);
-    else if (input.kind !== 'button' && input.kind !== 'switch') {
-      const onButton = c.channel >= l.pad.axes;
-      out.set(input.id, onButton ? (sign === 1 ? raw : 1 - raw) : (sign * raw + 1) / 2);
-    }
-  }
-  return out;
-});
-/** A VR hand remote is drawn as the game's lessons draw it (remoteSvg.ts); the rest by type. */
 const remoteHand = computed(() => (model.value ? remoteHandOf(model.value.id, inputs.value) : null));
-/** An Xbox-style pad is drawn as one (gamepadSvg.ts). */
 const parts = computed(() => gamepadParts(props.db, props.modelId));
 const xboxParts = computed(() => (isXboxStyle(props.db, props.modelId) ? parts.value : null));
-/** The T.Flight HOTAS One is drawn as one (hotasSvg.ts). */
 const hotas = computed(() => (isHotasOne(props.db, props.modelId) ? hotasParts(props.db, props.modelId) : null));
-/** Nintendo Joy-Con controllers (L, R, or pair) are drawn as themselves (joyconSvg.ts). */
 const joycon = computed(() => {
   const kind = joyconKind(props.db, props.modelId);
   return kind ? { kind, parts: joyconParts(props.db, props.modelId) } : null;
 });
-/** The Nintendo Switch Pro Controller is drawn as one (switchProSvg.ts). */
 const switchPro = computed(() => (isSwitchPro(props.db, props.modelId) ? switchProParts(props.db, props.modelId) : null));
 const actionsText = (i: KnownInput) => i.actions.map((a) => actionText(i, a, parts.value.get(i.id))).join(', ');
 const svg = computed(() => {
@@ -295,134 +216,10 @@ const svg = computed(() => {
   }
   return controllerSvg(model.value.type, inputs.value, { highlight, selected: selected.value, live: liveValues.value, style: false });
 });
-
-// --- As the game reads it: the default actions through the mapping shown, flown by the game's own code
-// (controlsFromMapping, readControls), in Mode 2 as the actions are written, on the game's sticks.
-const gameMapping = computed(() => (shown.value ? controlsFromMapping(props.db, shown.value, ACTION_MODE) : {}));
-const gameSteps: SwitchSteps = {};
-const gameControls = computed(() => {
-  const v = live.value && values.value.get(live.value.pad.index);
-  return v ? readControls(v, gameMapping.value, gameSteps) : null;
-});
-const gameBound = computed(() => Object.fromEntries(CONTROL_NAMES.map((n) => [n, !!gameMapping.value[n]])));
-const gameAux = computed(() => AUX_NAMES.filter((n) => gameMapping.value[n]).map((n) => {
-  const v = gameControls.value?.aux?.[n];
-  return { name: n, now: v, value: v === undefined ? '–' : auxValue(n, v) };
-}));
 const channelsOf = (id: string) => reads.value.filter((c) => c.input === id).map((c) => channelName(c.channel)).join(', ');
 function pickOnDrawing(e: MouseEvent) {
   const id = (e.target as Element).closest('[data-input]')?.getAttribute('data-input');
   if (id) { selected.value = id; open.value = id; }
-}
-
-// --- Channels players saved in the game (telemetry) that the mapping shown doesn't have yet.
-interface Hint { action: InputName; channel: number; sign?: 1 | -1; hat?: 'x' | 'y'; installs: number; input?: KnownInput }
-const channelName = (c: number) => nameOf(c, live.value?.pad.axes ?? shown.value?.when.axes ?? 8);
-const hints = computed<Hint[]>(() => {
-  const m = shown.value;
-  if (!m || !props.seen) return [];
-  const names = new Set(layout.value?.names);
-  const tally = new Map<string, Hint>();
-  const setups = props.seen
-    .filter((row) => names.has(row.key) || row.ids.some((id) => names.has(id)))
-    .flatMap((row) => row.saved)
-    .filter((setup) => m.when.axes === undefined || setup.axes === undefined || setup.axes === m.when.axes);
-  // Browsers of another engine or OS can number the same controller's channels differently:
-  // setups saved on this mapping's system come first, and alone when there are any.
-  const here = setups.filter((setup) => sameSystem(setup.browser, m.when));
-  for (const setup of here.length ? here : setups) {
-    for (const [action, b] of Object.entries(setup.layout ?? {})) {
-      if (!isInputName(action) || typeof b?.channel !== 'number') continue;
-      const k = `${action}:${b.channel}:${b.hat ?? ''}`;
-      const h = tally.get(k) ?? { action, channel: b.channel, ...(b.sign === -1 && { sign: -1 as const }), ...(b.hat && { hat: b.hat }), installs: 0 };
-      h.installs += setup.installs;
-      tally.set(k, h);
-    }
-  }
-  // What is mapped here wins: a suggestion only fills an input with no channel yet, on a free channel.
-  const held = new Set(reads.value.map((c) => c.channel));
-  return [...tally.values()]
-    .map((h) => ({ ...h, input: inputs.value.find((i) => i.actions.some((a) => a.name === h.action)) }))
-    .sort((a, b) => b.installs - a.installs || a.channel - b.channel)
-    // Setups that disagree: keep the channel most setups chose for each action.
-    .filter((h, i, list) => list.findIndex((x) => x.action === h.action) === i)
-    .filter((h) => !held.has(h.channel) && !(h.input && (m.absent?.includes(h.input.id) || reads.value.some((c) => c.input === h.input!.id))));
-});
-/** Whether a saved setup's browser ("Edge 159 Windows") is on a mapping's engine and OS. */
-function sameSystem(browser: string | undefined, w: MappingFor): boolean {
-  const s = systemFromSummary(browser);
-  return !!s && (!w.browser || w.browser === s.browser) && (!w.os || w.os === s.os);
-}
-/** The suggestion for an input with no channel here; the ones for actions no input has. */
-const hintFor = (id: string) => hints.value.find((h) => h.input?.id === id);
-const hintTexts = computed(() => new Map(hints.value.flatMap((h) => (h.input ? [[h.input.id, { channel: channelName(h.channel), installs: h.installs }] as const] : []))));
-const newInputHints = computed(() => hints.value.filter((h) => !h.input));
-/** Maps each hint into the mapping shown, as guessed: to the input with that action, or a new one. */
-const useHints = (list: Hint[]) => shown.value && mapActions(shown.value, list.map((h) => ({ ...h, input: h.input ?? undefined })),
-  (h) => appSource(`telemetry: ${(h as Hint).installs} saved setups, ${h.action} on ${channelName(h.channel)}`));
-/** Maps actions to channels in a mapping, as guessed: each to the input that has the action, or to a
- *  new input named after it. */
-function mapActions(m: BrowserMapping, list: (SetupChannel | Hint)[], sourceOf: (h: SetupChannel | Hint) => Source) {
-  if (!list.length) return;
-  const out: [RecordKind, AnyRecord][] = [];
-  const facts: ChannelFact[] = [];
-  const made: KnownInput[] = [];
-  for (const h of list) {
-    const src = sourceOf(h);
-    let input = ('input' in h ? h.input : undefined) ?? inputs.value.find((i) => i.actions.some((a) => a.name === h.action)) ?? made.find((i) => i.actions.some((a) => a.name === h.action));
-    if (!input) {
-      const label = actionName(h.action);
-      let id = `${props.modelId}/${slug(label)}`;
-      while (inputs.value.some((i) => i.id === id) || made.some((i) => i.id === id)) id += '-2';
-      const axes = m.when.axes ?? live.value?.pad.axes;
-      const kind: KnownInput['kind'] = axes !== undefined && h.channel >= axes ? 'button'
-        : actionGroup(h.action) === 'sticks' ? 'stick' : AUX_CONTROLS[h.action as AuxName].kind === 'lever' ? 'slider' : 'switch';
-      input = { id, modelId: props.modelId, label, kind, order: inputs.value.length + made.length + 1,
-        actions: [{ name: h.action, status: 'guessed', sources: [src] }], status: 'guessed', sources: [src], editedBy: 'owner', updatedAt: 0 };
-      made.push(input);
-      out.push(['input', input]);
-    }
-    facts.push({ input: input.id, channel: h.channel, ...(h.hat && { hat: h.hat }), ...(h.sign === -1 && { sign: -1 as const }),
-      ...('rest' in h && h.rest !== undefined && { rest: Math.round(h.rest * 1000) / 1000 }), status: 'guessed', sources: [src] });
-  }
-  out.push(['mapping', withFacts(props.db, m, facts)]);
-  emit('saveMany', out);
-}
-
-// --- Game controller files: a mapping as a setup the game loads, and a setup read back.
-const fileNote = ref('');
-function exportFile(m: BrowserMapping) {
-  const l = layout.value, c = model.value;
-  if (!l || !c) return;
-  const key = l.names[0] ?? l.id;
-  downloadController(key, profileFromMapping(props.db, m, c, ACTION_MODE), `${c.name} ${key}`);
-}
-let importInto: string | undefined;
-const fileInput = ref<HTMLInputElement>();
-const portableInput = ref<HTMLInputElement>();
-async function importPortableFile(e: Event) {
-  const el = e.target as HTMLInputElement;
-  const file = el.files?.[0];
-  el.value = '';
-  if (!file) return;
-  try { emit('importPortable', await file.text(), props.modelId); } catch (error) { fileNote.value = `${tr.portableImportFailed} ${String(error)}`; }
-}
-async function importFile(e: Event) {
-  const el = e.target as HTMLInputElement;
-  const file = el.files?.[0];
-  el.value = '';
-  const m = mappings.value.find((x) => x.id === importInto);
-  if (!file || !m) return;
-  const read = readControllerFile(await file.text(), file.name);
-  if (!read?.controller.mapping) { fileNote.value = ux.importUnreadable(file.name); return; }
-  const { list, split } = channelsFromProfile(read.controller);
-  const name = file.name.slice(0, 80);
-  const pad = read.controller.madeOn?.pad;
-  const other = pad && ((m.when.axes !== undefined && pad.axes !== m.when.axes) || (m.when.buttons !== undefined && pad.buttons !== m.when.buttons));
-  if (other && !ask(ux.importOtherCounts(pad.axes, pad.buttons))) return;
-  const axes = m.when.axes ?? pad?.axes ?? 8;
-  mapActions(m, list, (h) => ownerSource(`imported ${name}: ${h.action} on ${nameOf(h.channel, axes)}`));
-  fileNote.value = ux.imported(list.length, name) + (split.length ? ' ' + ux.importSplit(split.map(actionName).join(', ')) : '');
 }
 
 const merging = ref(false);
@@ -604,7 +401,7 @@ function column(what: ColumnAction, m: BrowserMapping) {
   else if (what === 'capture') { if (live.value) emit('capture', m, live.value.pad.index); }
   else if (what === 'copy') copying.value = m;
   else if (what === 'export') exportFile(m);
-  else if (what === 'import') { importInto = m.id; fileInput.value?.click(); }
+  else if (what === 'import') { setImportInto(m.id); fileInput.value?.click(); }
   else if (what === 'remove') { if (ask(mx.removeConfirm(whenText(m.when)))) emit('remove', 'mapping', m.id); }
   else if (what === 'repeats') {
     const n = inputs.value.filter((i) => sameAsAnyBrowser(props.db, m, i.id)).length;
