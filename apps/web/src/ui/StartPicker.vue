@@ -12,7 +12,7 @@ import { createStartMap, type MapView } from './startMap';
 
 const props = defineProps<{ map: string; kind: StartKind; places: readonly ResolvedPlaceEntry[] }>();
 const start = defineModel<StartChoice | undefined>({ required: true });
-defineEmits<{ done: [] }>();
+const emit = defineEmits<{ done: [] }>();
 
 const canvas = ref<HTMLCanvasElement>(), field = shallowRef<FieldMap>(), wet = ref(false), failed = ref(false);
 const size = ref({ w: 1, h: 1 }), view = ref<MapView>({ x: 0, z: 0, scale: 10 });
@@ -54,20 +54,42 @@ function zoom(by: number, px?: number, py?: number) {
   show({ x: gx + (x - gx) * by, z: gz + (z - gz) * by, scale: next });
 }
 async function pick(choice: StartChoice | undefined, look = true) {
+  looking = undefined;
   wet.value = false;
   start.value = choice;
   if (!look) return;
   await nextTick();
   if (at.value) show({ x: at.value.x, z: at.value.z, scale: Math.min(view.value.scale, NEAR) });
 }
-let taps = 0;
-async function pickAt(x: number, z: number) {
-  const map = field.value, tap = ++taps;
+/** While the last tap's place, shown as picked already, is looked at: is it water? Then it goes back to what was picked before. */
+let looking: Promise<void> | undefined, before = start.value;
+function pickAt(x: number, z: number) {
+  const map = field.value;
   if (!map || !anywhere.value || !onMap(map, x, z)) return;
-  const water = await picture!.isWater(x, z);
-  if (tap !== taps || gone) return;
-  if (water) wet.value = true;
-  else await pick({ map: props.map, at: [Math.round(x * 10) / 10, Math.round(z * 10) / 10], heading: at.value?.heading ?? 0 }, false);
+  if (!looking) before = start.value;
+  wet.value = false;
+  start.value = { map: props.map, at: [Math.round(x * 10) / 10, Math.round(z * 10) / 10], heading: at.value?.heading ?? 0 };
+  const look = looking = picture!.isWater(x, z).then((water) => {
+    if (look !== looking || gone) return;
+    looking = undefined;
+    if (!water) return;
+    start.value = before;
+    wet.value = true;
+  });
+  look.catch(reportAsyncError);
+}
+/** A place still being looked at is waited for, not longer than this, ms: the flight looks again, and says when it is water. */
+const LONGEST_LOOK = 3000;
+const waiting = ref(false);
+async function finish() {
+  if (waiting.value) return;
+  if (looking) {
+    waiting.value = true;
+    await Promise.race([looking.catch(() => {}), new Promise((done) => setTimeout(done, LONGEST_LOOK))]);
+    waiting.value = false;
+    if (gone || wet.value) return;
+  }
+  emit('done');
 }
 
 const facing = computed({
@@ -99,7 +121,7 @@ function drag(e: PointerEvent) {
 }
 function release(e: PointerEvent) {
   if (!down.delete(e.pointerId) || down.size || moved > TAP || e.type !== 'pointerup') return;
-  pickAt(...onGround(e.clientX, e.clientY)).catch(reportAsyncError);
+  pickAt(...onGround(e.clientX, e.clientY));
 }
 
 onMounted(() => {
@@ -160,7 +182,7 @@ onBeforeUnmount(() => {
         <span>{{ t.starts.facing(String(facing).padStart(3, '0')) }}</span>
         <input v-model.number="facing" type="range" min="0" max="355" step="5">
       </label>
-      <button class="done" @click="$emit('done')">{{ t.starts.done }}</button>
+      <button class="done" :aria-busy="waiting" @click="finish">{{ waiting ? t.starts.looking : t.starts.done }}</button>
     </section>
   </div>
 </template>
@@ -195,6 +217,7 @@ button {
 .names [aria-pressed='true'] { border-color: #ff8a3d; background: #2a2119; }
 .facing { display: grid; gap: 4px; font-size: 14px; }
 .facing input { width: 100%; height: 32px; accent-color: #ff8a3d; }
+.done[aria-busy='true'] { cursor: progress; }
 .done { flex: none; background: #ff8a3d; border-color: #ff8a3d; color: #1a0d02; font-weight: 700; }
 button:focus-visible { outline: 3px solid #6fd0ff; outline-offset: 2px; }
 @container (orientation: portrait) {

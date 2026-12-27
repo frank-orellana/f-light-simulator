@@ -645,6 +645,7 @@ export const es: Messages = {
     runway: (id: string) => `Pista ${id}`,
     facing: (degrees: string) => `Rumbo ${degrees}°`,
     done: 'Empezar aquí',
+    looking: 'Comprobando el terreno…',
     closer: 'Acercar',
     farther: 'Alejar',
     loading: 'Cargando el mapa…',

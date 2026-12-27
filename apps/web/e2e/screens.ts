@@ -5,6 +5,7 @@
 import { TRACKS } from '@f-light/core/race/tracks';
 import { testTrackHash } from '@f-light/core/editor/testRun';
 import { parseFlightRecording, RECORDING_STRIDE } from '@f-light/core/flightRecording';
+import { encodeWorldWater, WATER_SIDE } from '@f-light/core/worldWater';
 import { readFileSync } from 'node:fs';
 import type { Page, Route } from 'playwright';
 
@@ -527,6 +528,12 @@ export async function starts(page: Page, note: Note) {
   await place.click();
   await said.waitFor({ state: 'detached', timeout: SLOW });
   const box = (await page.locator('.starts canvas').boundingBox())!;
+  await slowWater(page, note, box, onMap);
+  await place.click();
+  await page.locator('.starts .names button').first().click(); // the usual place, round which the map opens again
+  await page.locator('.starts .done').click();
+  await place.click();
+  await said.waitFor({ state: 'detached', timeout: SLOW });
   await onMap(box.width - 12, 12); // the sea north-east of Marshfield
   await said.waitFor({ timeout: SLOW }).catch(() => note('starts: the sea was taken as a place to start'));
   await onMap(box.width * 0.3, box.height * 0.45);
@@ -536,6 +543,34 @@ export async function starts(page: Page, note: Note) {
   await fly.waitFor({ state: 'detached', timeout: SLOW });
   await page.locator('.race-loading').waitFor({ state: 'detached', timeout: SLOW }).catch(() => note('starts: the flight stays held'));
   if (!(await chosen())?.at) note('starts: the flight is not from the place tapped');
+}
+
+/** Far from the airport, where the world's water file is still on its way: "Start here" waits for it. Water keeps the map open; land, or no file, starts there. */
+async function slowWater(page: Page, note: Note, box: { width: number; height: number }, onMap: (x: number, y: number) => Promise<void>) {
+  const done = page.locator('.starts .done'), files = /\/water\/12\/.*\.bin/;
+  let answer = () => {};
+  const held = (body?: Buffer) => page.route(files, async (route) => {
+    await new Promise<void>((go) => { answer = go; });
+    await route.fulfill(body ? { body, contentType: 'application/octet-stream' } : { status: 404, body: '' });
+  });
+  const tapped = async (x: number) => {
+    await onMap(box.width * x, box.height * 0.45);
+    await page.locator('.facing').waitFor({ timeout: SLOW }).catch(() => note('starts: a place tapped is not shown before its water is known'));
+    await done.click();
+    await page.locator('.starts .done[aria-busy=true]').waitFor({ timeout: 2000 }).catch(() => note('starts: "Start here" does not say that it waits'));
+    answer();
+  };
+  for (let i = 0; i < 4; i++) await page.locator('.starts .zoom button').last().click();
+  await held(Buffer.from(encodeWorldWater(new Uint8Array(WATER_SIDE ** 2).fill(1))));
+  await tapped(0.2);
+  await page.locator('.starts .say').waitFor({ timeout: SLOW }).catch(() => note('starts: started from water, as its file came late'));
+  if (await page.locator('.facing').count()) note('starts: a place found to be water stays picked');
+  await page.unroute(files);
+  await held();
+  await tapped(0.8);
+  await done.waitFor({ state: 'detached', timeout: SLOW }).catch(() => note('starts: "Start here" waits for ever'));
+  if (!/own/i.test(await page.locator('.start-place').innerText())) note('starts: a place tapped just before "Start here" is lost');
+  await page.unroute(files);
 }
 
 /** A flight saved with F8 and from the menu, for a bug report, and opened again: it plays with its bar, where and with what it was flown. */

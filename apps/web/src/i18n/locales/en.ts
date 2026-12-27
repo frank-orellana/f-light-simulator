@@ -664,6 +664,7 @@ export const en = {
     runway: (id: string) => `Runway ${id}`,
     facing: (degrees: string) => `Facing ${degrees}°`,
     done: 'Start here',
+    looking: 'Checking the ground…',
     closer: 'Closer',
     farther: 'Farther',
     loading: 'Loading the map…',
