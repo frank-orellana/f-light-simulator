@@ -9,7 +9,8 @@ import { t } from '../../i18n';
 import Dropdown from '../Dropdown.vue';
 import { status } from '../live';
 import Live from '../Live.vue';
-import { COMPACT_FLAPS, RACE_LIFT, placementAt, placementOf, placementStyle, useCanRotate, useCompact, useOrientation } from './layout';
+import { cardBottom } from '../cardSpace';
+import { COMPACT_FLAPS, DRONE_OSD, RACE_LIFT, SHORT_FLAPS, placementAt, placementOf, placementStyle, useCanRotate, useCompact, useOrientation, useShort } from './layout';
 import OsdRace from './OsdRace.vue';
 import type { RaceSnapshot } from '@f-light/core/race/runner';
 import type { StickMode } from '@f-light/core/input';
@@ -94,8 +95,8 @@ const shown = (item: OsdItem) => on(item) && osdItemFor(item, category.value) &&
 
 const orientation = useOrientation();
 const canRotate = useCanRotate(orientation);
-const compact = useCompact();
-const flapsStyle = computed(() => (compact.value ? { ...itemStyle('flightData'), ...placementStyle(COMPACT_FLAPS[orientation.value]) } : itemStyle('flightData')));
+const compact = useCompact(), short = useShort();
+const flapsStyle = computed(() => (compact.value ? { ...itemStyle('flightData'), ...placementStyle(short.value ? SHORT_FLAPS : COMPACT_FLAPS[orientation.value]) } : itemStyle('flightData')));
 
 /** Anything that can be dragged: an element, or the editor's own toolbar. */
 type Target = PlacedOsdItem | 'toolbar';
@@ -119,7 +120,17 @@ function itemStyle(item: PlacedOsdItem) {
   const style = placementStyle(placement(item), scaleOf(item));
   const lifted = item === 'race' && orientation.value === 'landscape' && !osdLayoutOf(props.osd, category.value).places.landscape.race
     && dragged.value?.target !== 'race';
-  return { ...style, ...(lifted && RACE_LIFT), '--osd-bg': `rgba(0, 0, 0, ${osdOpacity(props.osd, item)})` };
+  return { ...style, ...(lifted && RACE_LIFT), ...(item === 'droneOsd' && underCard()), '--osd-bg': `rgba(0, 0, 0, ${osdOpacity(props.osd, item)})` };
+}
+
+/** On a phone on its side a lesson's or mission's card lies over the top of the drone OSD: it goes under the card, smaller where that is too low. */
+function underCard() {
+  if (!compact.value || orientation.value !== 'landscape' || !cardBottom.value || props.editing || !area.value) return undefined;
+  const { offsetTop: top, clientHeight: room } = area.value, scale = scaleOf('droneOsd'), at = placement('droneOsd');
+  const height = DRONE_OSD.landscape[1], from = cardBottom.value + 4 - top;
+  if (at.y * (room - height) + at.y * height * (1 - scale) >= from) return undefined;
+  const fits = Math.min(scale, (room - from) / height);
+  return { ...placementStyle({ x: at.x, y: 0 }, fits), top: `${from}px` };
 }
 
 function placement(target: Target) {

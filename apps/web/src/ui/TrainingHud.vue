@@ -286,6 +286,11 @@ const banner = computed(() => (props.snapshot.phase === 'failed' ? copy.value.fa
   .training-hud:not(.minimal) { width: min(500px, calc(100vw - 330px)); }
   .wid { display: none; }
   .nar { display: inline; }
+  /* What to do and how far it is in one row, for a lower card. */
+  .training-hud:not(.minimal) { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+  .training-hud:not(.minimal) > * { flex: 1 0 100%; margin: 0; }
+  .training-hud > .cue-pill { flex: none; padding: 0 10px; }
+  .training-hud > .progress-row { flex: 1 0 90px; }
 }
 @media (orientation: landscape) and (max-height: 340px) {
   .training-hud { top: max(48px, calc(env(safe-area-inset-top) + 42px)); }

@@ -33,5 +33,9 @@ button {
   pointer-events: auto; touch-action: manipulation; cursor: pointer; width: 44px; height: 40px; padding: 0;
   font: inherit; font-weight: 600; color: #fff; background: #17222ecc; border: 1px solid #3d5266; border-radius: 8px;
 }
+@media (orientation: landscape) and (max-height: 340px) {
+  .flaps-lever { gap: 0; }
+  .flaps-lever button { height: 32px; }
+}
 button:disabled { opacity: 0.4; cursor: default; }
 </style>

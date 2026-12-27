@@ -56,6 +56,9 @@ export const placementStyle = ({ x, y }: OsdPlacement, scale = 1) => ({
   transformOrigin: `${x * 100}% ${y * 100}%`,
 });
 
+/** The drone OSD's size, px, before the player's own scale. */
+export const DRONE_OSD = { landscape: [360, 200], portrait: [260, 220] } as const;
+
 /** The window's shape, not the device's: a narrow desktop window counts as portrait. */
 export function useOrientation() {
   const portrait = useMedia('(orientation: portrait)');
@@ -66,6 +69,9 @@ export function useOrientation() {
 export const useCompact = () => useMedia('((orientation: portrait) and (max-width: 500px)) or ((orientation: landscape) and (max-height: 500px))');
 /** Where the flaps' buttons go there: on the free right edge, above the right stick. */
 export const COMPACT_FLAPS: Record<Orientation, OsdPlacement> = { landscape: { x: 1, y: 0.12 }, portrait: { x: 1, y: 0.56 } };
+/** On its side in a browser that keeps its bars: as high as it goes, beside the help button, or the right stick would cover it. */
+export const SHORT_FLAPS: OsdPlacement = { x: 0.93, y: 0 };
+export const useShort = () => useMedia('(orientation: landscape) and (max-height: 340px)');
 
 export function useMedia(media: string) {
   const query = matchMedia(media), matches = ref(query.matches);

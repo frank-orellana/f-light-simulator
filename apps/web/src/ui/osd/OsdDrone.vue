@@ -4,7 +4,7 @@ import type { Units } from '@f-light/core/settings';
 import { t } from '../../i18n';
 import { createDroneFrames } from './droneFrame';
 import { drawDroneOsd } from './droneOsd';
-import { useOrientation } from './layout';
+import { DRONE_OSD as SIZE, useOrientation } from './layout';
 
 /**
  * The OSD of a drone's or RC helicopter's FPV view on a canvas (droneOsd.ts), redrawn every frame. Its shape
@@ -12,7 +12,6 @@ import { useOrientation } from './layout';
  * the layout, so the canvas is drawn sharp at that size rather than stretched.
  */
 const props = defineProps<{ scale?: number; aircraft: string; units: Units }>();
-const SIZE = { landscape: [360, 200], portrait: [260, 220] } as const;
 const orientation = useOrientation();
 const canvas = ref<HTMLCanvasElement>();
 let frame = 0;
