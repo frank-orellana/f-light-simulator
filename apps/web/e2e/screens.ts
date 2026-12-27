@@ -279,6 +279,21 @@ export async function controlsCard(page: Page, note: Note) {
   if (await card.locator('.pad-drawing').isVisible()) note('controls card: a Joy-Con pair is drawn as an Xbox gamepad');
   if (await card.locator('.hotas-drawing').isVisible()) note('controls card: a Joy-Con pair is drawn as a HOTAS');
   if (!await card.locator('.joycon-drawing').isVisible()) note('controls card: a Joy-Con pair is not drawn');
+  await page.keyboard.press('Escape');
+  await card.waitFor({ state: 'detached', timeout: SLOW }).catch(() => note('controls card: Esc does not close it (Joy-Con)'));
+  await page.evaluate(() => {
+    Object.assign(globalThis, {
+      __axes: [0, 0, 0, 0],
+      __pad: { id: 'Pro Controller (STANDARD GAMEPAD Vendor: 057e Product: 2009)', mapping: 'standard', buttons: 18 },
+    });
+  });
+  await page.waitForTimeout(500);
+  await move([0, 0, 1, 0]);
+  await open();
+  if (await card.locator('.pad-drawing').isVisible()) note('controls card: a Switch Pro is drawn as an Xbox gamepad');
+  if (await card.locator('.hotas-drawing').isVisible()) note('controls card: a Switch Pro is drawn as a HOTAS');
+  if (await card.locator('.joycon-drawing').isVisible()) note('controls card: a Switch Pro is drawn as a Joy-Con');
+  if (!await card.locator('.switch-pro-drawing').isVisible()) note('controls card: a Switch Pro is not drawn');
 }
 
 /** Clicks `what` (saying `words`, if given) in the frame that `when` shows. The guided calibration moves on by

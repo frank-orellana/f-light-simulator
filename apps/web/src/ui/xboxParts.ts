@@ -2,6 +2,7 @@ import type { ControllerInfo } from '@f-light/core/controllerInfo';
 import { hotasPartsByChannel, isHotasOne, type HotasChannel } from '@f-light/core/controllers/hotasParts';
 import { isXboxStyle, partsByChannel, type GamepadPart } from '@f-light/core/controllers/gamepadParts';
 import { joyconKind, joyconKindFromPad, joyconPartsByChannel, type JoyConKind, type JoyConPart } from '@f-light/core/controllers/joyconParts';
+import { isSwitchPro, isSwitchProPad, switchProPartsByChannel, type SwitchProPart } from '@f-light/core/controllers/switchProParts';
 import type { ControllerType } from '@f-light/core/profile';
 import { knownDb, selectedKnown } from '../input/knownControllers';
 
@@ -37,4 +38,15 @@ export function joyconPartsOf(pad: { id: string; index: number; axes: number; in
   const standard = navigator.getGamepads()[pad.index]?.mapping === 'standard';
   const parts = joyconPartsByChannel({ standard, axes: pad.axes, kind }, known && { db: knownDb.value, modelId: known.model.id, mapping: known.mapping });
   return parts.size ? { kind, parts } : null;
+}
+
+/** The selected controller's parts by raw channel, to draw it (SwitchProDrawing), if it is a Switch Pro Controller; null for any other. */
+export function switchProPartsOf(pad: { id: string; index: number; axes: number; info: ControllerInfo }, type: ControllerType | null): ReadonlyMap<number, SwitchProPart> | null {
+  if (type !== 'gamepad') return null;
+  const known = selectedKnown.value?.template ? undefined : selectedKnown.value?.match;
+  const pro = known ? isSwitchPro(knownDb.value, known.model.id) : isSwitchProPad(pad);
+  if (!pro) return null;
+  const standard = navigator.getGamepads()[pad.index]?.mapping === 'standard';
+  const parts = switchProPartsByChannel({ standard, axes: pad.axes }, known && { db: knownDb.value, modelId: known.model.id, mapping: known.mapping });
+  return parts.size ? parts : null;
 }

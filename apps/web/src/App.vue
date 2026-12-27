@@ -99,7 +99,7 @@ import { knownFor } from './input/knownControllers';
 import ControllerConnect from './ui/ControllerConnect.vue';
 import ControllerStatus from './ui/ControllerStatus.vue';
 import ControlsCard from './ui/ControlsCard.vue';
-import { hotasPartsOf, joyconPartsOf, xboxPartsOf } from './ui/xboxParts';
+import { hotasPartsOf, joyconPartsOf, switchProPartsOf, xboxPartsOf } from './ui/xboxParts';
 import Live from './ui/Live.vue';
 import Osd from './ui/osd/Osd.vue';
 import DebugPanel from './ui/DebugPanel.vue';
@@ -2332,7 +2332,7 @@ const cardPad = computed(() => {
   if (!p || !m) return undefined;
   const start = defaultMenuChannel(m, p);
   return {
-    name: padName.value, axes: p.axes, parts: xboxPartsOf(p, padConfig.value?.type ?? p.info.type), hotas: hotasPartsOf(), joycon: joyconPartsOf(p, padConfig.value?.type ?? p.info.type),
+    name: padName.value, axes: p.axes, parts: xboxPartsOf(p, padConfig.value?.type ?? p.info.type), hotas: hotasPartsOf(), joycon: joyconPartsOf(p, padConfig.value?.type ?? p.info.type), switchPro: switchProPartsOf(p, padConfig.value?.type ?? p.info.type),
     mapping: start === null ? m : { ...m, menu: { channel: start, rest: 0, min: 0, max: 1, sign: 1 as const } },
   };
 });
