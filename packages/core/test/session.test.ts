@@ -356,3 +356,31 @@ test('drawn moves by the same amount every frame, whatever the steps in each', (
   model.state.crashed = true;
   assert.deepEqual(session.drawn().position, model.state.position);
 });
+
+test('a race\'s fly area: leaving it starts its own countdown, and at zero the race puts the pilot back', () => {
+  const model = new Parked();
+  const session = new FlightSession(map, model);
+  let respawns = 0;
+  session.respawn = () => { respawns++; return { at: [20, 0, 30], heading: 0 }; };
+  session.raceArea = { polygon: [[-40, -40], [40, -40], [40, 40], [-40, 40]], countdown: 5 };
+  model.state.position = [30, 10, 30];
+  run(session, 1);
+  assert.equal(session.status.outside, false);
+  model.state.position = [50, 10, 0]; // well inside the flying area, outside the polygon
+  run(session, 2.5);
+  assert.ok(session.status.outside);
+  assert.equal(session.status.returnIn, 3);
+  model.state.position = [0, 10, 0];
+  run(session, 1 / 60);
+  assert.equal(session.status.returnIn, 0);
+  model.state.position = [0, 10, 60];
+  run(session, 5.1);
+  assert.equal(respawns, 1);
+  assert.deepEqual([model.state.position[0], model.state.position[2]], [20, 30]);
+  assert.deepEqual(session.putBack && [session.putBack.to, session.putBack.why], ['respawn', 'outside']);
+  // Without a fly area, the flying area as always.
+  session.raceArea = undefined;
+  model.state.position = [50, 10, 0];
+  run(session, 0.1);
+  assert.equal(session.status.outside, false);
+});
