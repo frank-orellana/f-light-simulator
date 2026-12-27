@@ -16,6 +16,9 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
 - [ ] In-game menu: the remaining choices in docs/design/README.md, "Built differently from the mocks".
 - [ ] On a phone in the browser, not full screen, the race clock lies over the readings (and on a
       Galaxy S21 over the buttons): too little height for both. Seen 2026-12-23.
+- [ ] On a phone on its side:
+      - [ ] A lesson's card covers a part of the drone OSD.
+      - [ ] In the browser, not full screen (S21), the right stick covers the button that lowers the flaps.
 - [ ] Welcome screen:
       - [ ] A "recommended radio controllers" link (affiliate, with its "we may earn a
         commission" note) once there is a page to link to.

@@ -104,6 +104,7 @@ import Live from './ui/Live.vue';
 import Osd from './ui/osd/Osd.vue';
 import DebugPanel from './ui/DebugPanel.vue';
 import SettingsScreen, { type SettingsTab } from './ui/SettingsScreen.vue';
+import { tapWhileHolding } from './platform/tapWhileHolding';
 import { createZoomGestures } from './platform/zoom';
 import StartMenu, { type FlightChoice } from './ui/StartMenu.vue';
 import WelcomeScreen from './ui/WelcomeScreen.vue';
@@ -2748,6 +2749,7 @@ function showButtons() {
   clearTimeout(hideButtons);
   hideButtons = setTimeout(() => { buttonsUp.value = false; }, BUTTONS_MS);
 }
+onBeforeUnmount(tapWhileHolding());
 addEventListener('pointerdown', showButtons);
 onBeforeUnmount(() => { removeEventListener('pointerdown', showButtons); clearTimeout(hideButtons); });
 const buttonsShown = computed(() => !gogglesOn.value || buttonsUp.value);

@@ -685,3 +685,44 @@ export async function bugReport(page: Page, note: Note) {
   }
   await page.unroute('**/v1/bugs');
 }
+
+/** With a thumb held on a stick, the other's tap on a button counts: once, and not when slid off it. */
+export async function secondThumb(page: Page, note: Note) {
+  const profile = JSON.parse(await stored(page));
+  profile.touch = 'on';
+  profile.flight = { aircraft: 'tourer', mode: 'freeflight', map: 'town', assist: 'easy' };
+  await page.evaluate((text) => localStorage.setItem('f-light.profile', text), JSON.stringify(profile));
+  await page.reload();
+  const start = page.locator('button.fly').first();
+  await page.locator('button').filter({ visible: true }).first().waitFor();
+  await page.waitForTimeout(800);
+  if (!await start.isVisible()) await press(page, /Free flight/);
+  await start.click();
+  await start.waitFor({ state: 'detached' });
+  await page.locator('.stick').nth(1).waitFor({ timeout: SLOW });
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', ...touchPoints: { x: number; y: number; id: number }[]) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+  const middle = async (selector: string, id: number) => {
+    const box = (await page.locator(selector).last().boundingBox())!;
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2, id };
+  };
+  const mode = page.locator('.qb button .mode'), flaps = page.locator('.flaps-lever .now');
+  const stick = await middle('.stick', 0);
+  await touch('touchStart', stick);
+  const tap = async (selector: string, slide = 0) => {
+    const at = await middle(selector, 1), to = { ...at, y: at.y + slide };
+    await touch('touchStart', stick, at);
+    if (slide) await touch('touchMove', stick, to);
+    await touch('touchEnd', to);
+    await drawn(page);
+  };
+  await tap('.qb button:has(.mode)');
+  if (await mode.innerText() !== 'Trainer') note(`second thumb: a tap on the flight mode in Easy gives ${await mode.innerText()}, not Trainer`);
+  await tap('.qb button:has(.mode)', 150);
+  if (await mode.innerText() !== 'Trainer') note(`second thumb: slid off the flight mode, it still changes to ${await mode.innerText()}`);
+  await tap('.flaps-lever button');
+  await flaps.filter({ hasText: /[1-9]\d*°/ }).waitFor({ timeout: SLOW }).catch(() => note('second thumb: a tap on the flaps does nothing'));
+  await tap('.qb button:first-child');
+  await start.waitFor({ timeout: SLOW }).catch(() => note('second thumb: a tap on Menu does nothing'));
+  await touch('touchEnd', stick);
+}
