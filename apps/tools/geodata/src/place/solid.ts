@@ -44,8 +44,8 @@ class Sets {
   join(a: number, b: number) { this.up[this.of(a)] = this.of(b); }
 }
 
-/** raised: a bridge, whose corners' heights are what they are and whose underside shows; error: how far the shape for far away may be from its own, m; fine: as much for the one near by, for a model with more in it than shows; foot: how far down its walls go. */
-export function facesOf(solid: Solid, { raised = false, error = FAR_ERROR, fine = 0, foot = FOOT } = {}): { points: Point[]; faces: CityFace[]; large: number; own: number } {
+/** whole: none of it is a small part that shows from near only: a temple's columns; raised: a bridge, whose corners' heights are what they are and whose underside shows; error: how far the shape for far away may be from its own, m; fine: as much for the one near by, for a model with more in it than shows; foot: how far down its walls go; far: its shape for far away, made by hand. */
+export function facesOf(solid: Solid, { raised = false, whole = false, error = FAR_ERROR, fine = 0, foot = FOOT, far }: { raised?: boolean; whole?: boolean; error?: number; fine?: number; foot?: number; far?: Solid } = {}): { points: Point[]; faces: CityFace[]; large: number; own: number } {
   // Corners welded; what is below the ground pulled up to just under it, which flattens what is all there.
   const points: Point[] = [], ids = new Map<string, number>();
   const id = solid.points.map(([x, y, z]) => {
@@ -56,8 +56,10 @@ export function facesOf(solid: Solid, { raised = false, error = FAR_ERROR, fine 
     return n;
   });
   const all = solid.triangles.map((t) => t.map((i) => id[i]));
-  const { faces, large } = gather(points, fine ? fewer(points, all.flat(), fine) : all, raised);
-  const simple = gather(points, simpler(points, faces.slice(0, large).flatMap((f) => Array.from(f.corners)), raised, error, foot), raised);
+  const { faces, large } = gather(points, fine ? fewer(points, all.flat(), fine) : all, raised, whole);
+  const from = points.length;
+  if (far) points.push(...far.points);
+  const simple = gather(points, far ? far.triangles.map((t) => t.map((i) => i + from)) : simpler(points, faces.slice(0, large).flatMap((f) => Array.from(f.corners)), raised, error, foot), raised, whole);
   // Only the corners that are still used.
   const used = new Map<number, number>(), kept: Point[] = [], out = [...faces, ...simple.faces].map((f) => ({
     ...f, corners: Array.from(f.corners, (i) => { let n = used.get(i); if (n === undefined) { used.set(i, n = kept.length); kept.push(points[i]); } return n; }),
@@ -66,7 +68,7 @@ export function facesOf(solid: Solid, { raised = false, error = FAR_ERROR, fine 
 }
 
 type Triangle = { c: number[]; n: Point; d: number };
-function gather(points: Point[], list: number[][], raised: boolean): { faces: CityFace[]; large: number } {
+function gather(points: Point[], list: number[][], raised: boolean, whole: boolean): { faces: CityFace[]; large: number } {
   let triangles: Triangle[] = [];
   const seen = new Set<string>();
   for (const c of list) {
@@ -115,7 +117,7 @@ function gather(points: Point[], list: number[][], raised: boolean): { faces: Ci
   }
   const isLarge = (corner: number) => {
     const part = parts.of(corner), b = boxes.get(part)!;
-    return (surface.get(part) ?? 0) >= (raised ? SURFACE.bridge : SURFACE.building) || (b[3] - b[0]) * (b[4] - b[1]) * (b[5] - b[2]) >= SMALL;
+    return whole || (surface.get(part) ?? 0) >= (raised ? SURFACE.bridge : SURFACE.building) || (b[3] - b[0]) * (b[4] - b[1]) * (b[5] - b[2]) >= SMALL;
   };
 
   const groups = new Map<number, number[]>();
