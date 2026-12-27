@@ -3084,7 +3084,7 @@ canvas { width: 100%; height: 100%; display: block; touch-action: none; }
   border: 1px solid #6fd0ff; border-radius: 8px; cursor: pointer;
 }
 /* In flight with the on-screen sticks: at the top, clear of them. */
-.calibrate-prompt.top { bottom: auto; top: calc(64px + env(safe-area-inset-top)); }
+.calibrate-prompt.top { bottom: auto; top: max(calc(64px + env(safe-area-inset-top)), calc(var(--card-bottom, 0px) + 8px)); }
 /* A hint, not a question: smaller. */
 .calibrate-prompt.small { padding: 6px 10px; font-size: 13px; gap: 6px 10px; }
 .calibrate-prompt.small button { min-height: 28px; padding: 0 10px; font-size: 13px; }
@@ -3122,10 +3122,12 @@ kbd {
   padding: 12px 16px; font: 600 15px system-ui; white-space: nowrap;
 }
 .hint {
-  position: fixed; left: 50%; top: 22%; transform: translateX(-50%); z-index: 7; pointer-events: none;
+  position: fixed; left: 50%; top: max(22%, calc(var(--card-bottom, 0px) + 8px)); transform: translateX(-50%); z-index: 7; pointer-events: none;
   padding: 8px 14px; border-radius: 8px; background: #000a; color: #fff;
   font: 600 15px/1.4 system-ui, sans-serif; font-variant-numeric: tabular-nums;
 }
+/* Upright, under a mission's card and the flight data below it. */
+@media (orientation: portrait) { .hint { top: max(22%, calc(var(--card-bottom, -170px) + 170px)); } }
 /* The menu waits while the flight loads. */
 .starting::after { content: ''; position: fixed; inset: 0; z-index: 6; background: #0008; }
 .hint.loading { background: #0d141c; display: flex; align-items: center; gap: 14px; pointer-events: auto; }
@@ -3135,7 +3137,7 @@ kbd {
 }
 @keyframes late { from { visibility: hidden; } }
 /* Clear of the lesson's card at the top. */
-.hint.lesson { top: 34%; }
+.hint.lesson { top: max(34%, calc(var(--card-bottom, 0px) + 8px)); }
 @media (orientation: landscape) and (max-height: 500px) { .hint.lesson { top: 52%; } }
 .graphics-error {
   position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column;

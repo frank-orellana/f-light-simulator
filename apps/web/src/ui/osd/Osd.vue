@@ -233,9 +233,13 @@ function drop() {
   color: #fff; font: 13px/1.4 system-ui, sans-serif;
   text-shadow: 0 1px 2px #000; /* readable with a clear background */
 }
-/* Portrait: the sticks take the whole bottom of the screen, so the elements stay above them. */
+/* Portrait: the sticks take the whole bottom of the screen, so the elements stay above them;
+   and a mission's or lesson's card is as wide as the screen, so they start below it (cardSpace.ts). */
 @media (orientation: portrait) {
-  .osd { bottom: max(8px, env(safe-area-inset-bottom), calc(var(--sticks-space, 0px) + 8px)); }
+  .osd {
+    top: max(8px, env(safe-area-inset-top), calc(var(--card-bottom, 0px) + 8px));
+    bottom: max(8px, env(safe-area-inset-bottom), calc(var(--sticks-space, 0px) + 8px));
+  }
 }
 .osd.editing { z-index: 6; }
 /* The radio screen draws its own frame; the drone OSD is drawn over the view, as in goggles. */

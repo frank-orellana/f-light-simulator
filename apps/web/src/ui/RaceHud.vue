@@ -47,6 +47,8 @@ const countTone = computed(() => (big.value === t.race.go ? 'go' : props.snapsho
   padding: 6px 16px; border-radius: 99px; border: 1px solid #ff5c5cbb; background: #2b0f12d8;
   color: #ffb8b0; font: 700 15px/1.3 system-ui, sans-serif; box-shadow: 0 4px 16px #0008;
 }
+/* Upright, the flight data and the performance readout are up there: under them. */
+@media (orientation: portrait) { .race-missed { top: 36%; } }
 .race-count {
   position: fixed; inset: 0; z-index: 6; display: flex; align-items: center; justify-content: center; pointer-events: none;
 }

@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import type { StickMode } from '@f-light/core/input';
 import type { TrainingSnapshot } from '@f-light/core/training';
 import { t } from '../i18n';
+import { useCardSpace } from './cardSpace';
 import { trainingCopy, type TrainingInputKind } from './trainingCopy';
 
 defineOptions({ live: true }); // follows every frame, as it should (dev/renderGuard.ts)
@@ -14,6 +15,8 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ retryStep: []; restartLesson: []; skipStep: [] }>();
 
+const card = ref<HTMLElement | null>(null);
+useCardSpace(card);
 const copy = computed(() => trainingCopy(props.snapshot, props.inputKind, props.stickMode));
 /** "Your controller" (docs/TRAINING.md): a small card (the action's name), the big banner instead of lines. */
 const minimal = computed(() => props.snapshot.hud === 'minimal');
@@ -24,6 +27,7 @@ const banner = computed(() => (props.snapshot.phase === 'failed' ? copy.value.fa
 <template>
   <aside
     v-if="snapshot.phase !== 'lesson_complete'"
+    ref="card"
     class="training-hud"
     :class="[snapshot.phase, { minimal }]"
     :data-step="snapshot.stepId"
@@ -230,7 +234,7 @@ const banner = computed(() => (props.snapshot.phase === 'failed' ? copy.value.fa
 }
 .center-cue {
   position: fixed;
-  top: 26%;
+  top: max(26%, calc(var(--card-bottom, 0px) + 8px));
   left: 50%;
   transform: translateX(-50%);
   z-index: 5;
@@ -272,10 +276,16 @@ const banner = computed(() => (props.snapshot.phase === 'failed' ? copy.value.fa
 @media (max-width: 640px) {
   .training-hud { padding: 8px 10px; }
   .prompt { font-size: 14px; }
-  .center-cue { top: 24%; padding: 5px 12px; font-size: 14px; }
+  .center-cue { top: max(24%, calc(var(--card-bottom, 0px) + 8px)); padding: 5px 12px; font-size: 14px; }
 }
 @media ((orientation: portrait) and (max-width: 500px)) or ((orientation: landscape) and (max-height: 500px)) {
   .training-hud { top: max(56px, calc(env(safe-area-inset-top) + 48px)); }
+}
+/* On its side: between the flight data and the performance readout. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .training-hud:not(.minimal) { width: min(500px, calc(100vw - 330px)); }
+  .wid { display: none; }
+  .nar { display: inline; }
 }
 @media (orientation: landscape) and (max-height: 340px) {
   .training-hud { top: max(48px, calc(env(safe-area-inset-top) + 42px)); }

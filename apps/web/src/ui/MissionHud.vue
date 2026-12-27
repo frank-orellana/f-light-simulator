@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import type { AssistLevel } from '@f-light/core/assist';
 import type { Mission } from '@f-light/core/mission/mission';
 import type { MissionSnapshot } from '@f-light/core/mission/runner';
 import { t } from '../i18n';
+import { useCardSpace } from './cardSpace';
 import FigureGuide from './FigureGuide.vue';
 import { raceTime } from './raceTime';
 
@@ -18,6 +19,8 @@ const props = defineProps<{
 }>();
 defineEmits<{ level: [level: AssistLevel] }>();
 
+const card = ref<HTMLElement | null>(null);
+useCardSpace(card);
 const copy = computed(() => t.missions[props.missionId as keyof typeof t.missions]);
 const title = computed(() => copy.value?.name ?? props.missionId);
 const objectiveText = computed(() => {
@@ -57,54 +60,59 @@ const heldShare = computed(() => (props.snapshot.held ? Math.min(1, props.snapsh
 </script>
 
 <template>
-  <aside v-if="snapshot.phase === 'flying'" class="mission-hud" role="status" aria-live="polite">
-    <div class="top">
-      <span class="title">{{ title }}</span>
-      <span class="step">{{ t.mission.objective(stepNumber, snapshot.count) }}</span>
-      <span class="timer">{{ clock }}</span>
-    </div>
-    <div class="task">
-      <FigureGuide v-if="guide" :key="guide" :figure="guide" />
-      <div>
-        <p v-if="objectiveText" class="obj">{{ objectiveText }}</p>
-        <div v-if="figures" class="figures">
-          <span>{{ figures.text }}</span>
-          <span v-for="(step, i) in figures.steps" :key="i" class="dot" :class="step" />
+  <div v-if="snapshot.phase === 'flying'" ref="card" class="mission-top">
+    <aside class="mission-hud" role="status" aria-live="polite">
+      <div class="top">
+        <span class="title">{{ title }}</span>
+        <span class="step">{{ t.mission.objective(stepNumber, snapshot.count) }}</span>
+        <span class="timer">{{ clock }}</span>
+      </div>
+      <div class="task">
+        <FigureGuide v-if="guide" :key="guide" :figure="guide" />
+        <div>
+          <p v-if="objectiveText" class="obj">{{ objectiveText }}</p>
+          <div v-if="figures" class="figures">
+            <span>{{ figures.text }}</span>
+            <span v-for="(step, i) in figures.steps" :key="i" class="dot" :class="step" />
+          </div>
         </div>
       </div>
+      <div v-if="tooTame" class="mode">
+        <span>{{ tooTame.message }}</span>
+        <button @click="$emit('level', tooTame.level)">{{ t.mission.switchMode(t.assists[tooTame.level].name) }}</button>
+      </div>
+      <div v-if="snapshot.held" class="held">
+        <span class="bar"><span :style="{ width: `${heldShare * 100}%` }" /></span>
+        <span class="secs">{{ t.mission.held(snapshot.held.seconds, snapshot.held.needed) }}</span>
+      </div>
+      <p v-if="snapshot.loaded" class="loaded">{{ t.mission.loaded }}</p>
+    </aside>
+    <div v-if="snapshot.engineOut" class="engine-out" role="alert">
+      <strong>{{ t.mission.engineOutBanner }}</strong>
+      <span>{{ t.mission.engineOutSub }}</span>
     </div>
-    <div v-if="tooTame" class="mode">
-      <span>{{ tooTame.message }}</span>
-      <button @click="$emit('level', tooTame.level)">{{ t.mission.switchMode(t.assists[tooTame.level].name) }}</button>
-    </div>
-    <div v-if="snapshot.held" class="held">
-      <span class="bar"><span :style="{ width: `${heldShare * 100}%` }" /></span>
-      <span class="secs">{{ t.mission.held(snapshot.held.seconds, snapshot.held.needed) }}</span>
-    </div>
-    <p v-if="snapshot.loaded" class="loaded">{{ t.mission.loaded }}</p>
-  </aside>
-
-  <div v-if="snapshot.phase === 'flying' && snapshot.engineOut" class="engine-out" role="alert">
-    <strong>{{ t.mission.engineOutBanner }}</strong>
-    <span>{{ t.mission.engineOutSub }}</span>
   </div>
 </template>
 
 <style scoped>
-.mission-hud {
+/* The card, and a warning under it. */
+.mission-top {
   position: fixed;
   top: max(66px, calc(env(safe-area-inset-top) + 54px));
   left: 50%;
   transform: translateX(-50%);
   z-index: 6;
   width: min(460px, calc(100vw - 24px));
-  box-sizing: border-box;
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+  pointer-events: none;
+}
+.mission-hud {
+  align-self: stretch;
   padding: 10px 14px;
   border-radius: 12px;
   border: 1px solid #2e4256;
   background: #0d141cd8;
   color: #eef3f7;
-  pointer-events: none;
   font: 14px/1.35 system-ui, sans-serif;
 }
 .top { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #a9bac9; }
@@ -132,11 +140,6 @@ const heldShare = computed(() => (props.snapshot.held ? Math.min(1, props.snapsh
 .loaded { margin: 5px 0 0; font-size: 12px; font-weight: 700; color: #ffd27a; }
 
 .engine-out {
-  position: fixed;
-  top: 22%;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 6;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -146,7 +149,6 @@ const heldShare = computed(() => (props.snapshot.held ? Math.min(1, props.snapsh
   border: 1px solid #ff5c5ccc;
   background: #2b0f12e0;
   color: #ffd0d0;
-  pointer-events: none;
   text-align: center;
   font: 600 14px/1.3 system-ui, sans-serif;
   box-shadow: 0 6px 20px #000a;
@@ -158,6 +160,11 @@ const heldShare = computed(() => (props.snapshot.held ? Math.min(1, props.snapsh
   letter-spacing: 0.08em;
 }
 @media ((orientation: portrait) and (max-width: 500px)) or ((orientation: landscape) and (max-height: 500px)) {
-  .mission-hud { top: max(56px, calc(env(safe-area-inset-top) + 48px)); padding: 8px 10px; }
+  .mission-top { top: max(56px, calc(env(safe-area-inset-top) + 48px)); }
+  .mission-hud { padding: 8px 10px; }
+}
+/* On its side: between the flight data and the performance readout. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .mission-top { width: min(460px, calc(100vw - 330px)); }
 }
 </style>
