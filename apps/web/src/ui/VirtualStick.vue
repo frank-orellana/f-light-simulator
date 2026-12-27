@@ -218,6 +218,10 @@ kbd.active { color: #ffaa44; border-color: #ffaa44; opacity: 1; background: #ff9
   .stick { width: 96px; border-radius: 10px; }
   .knob { width: 22px; height: 22px; margin: -11px 0 0 -11px; }
 }
+/* On an upright phone two of them with their keys were wider than the screen: half of it each, less the sides, the keys' room and the border. */
+@media (pointer: coarse) {
+  .keyed .stick, .keyed .stick.touchable { width: min(38vw, 160px, 50vw - 78px); }
+}
 kbd { position: absolute; margin: 0; color: #fff; text-shadow: 0 1px 2px #000; font-size: 10px; }
 .up { top: 0; left: 50%; transform: translateX(-50%); }
 .down { bottom: 0; left: 50%; transform: translateX(-50%); }

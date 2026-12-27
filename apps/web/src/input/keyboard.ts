@@ -3,7 +3,7 @@ import { KEY_SWITCHES, stepKeyThrottle, type KeyBindings, type KeyRates, type Ke
 import type { InputSource } from './sources';
 
 /** Typing in a text field is not flying. */
-const typing = (e: KeyboardEvent) =>
+export const typing = (e: KeyboardEvent) =>
   e.target instanceof HTMLElement && (e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName));
 
 /** Flap lever positions past up, as on light aircraft: 10°, 20°, 30°. */

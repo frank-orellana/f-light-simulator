@@ -62,7 +62,7 @@ import { localGameAccount } from './platform/gameAccount';
 import { useGamepad } from './input/gamepad';
 import { createControlCalls, type ControlCall } from './input/controlCalls';
 import { buzz, type Buzz } from './input/haptics';
-import { createKeyboard, FLAP_NOTCHES } from './input/keyboard';
+import { createKeyboard, FLAP_NOTCHES, typing } from './input/keyboard';
 import { createMouse } from './input/mouse';
 import Checklist from './ui/Checklist.vue';
 import { createInputs } from './input/sources';
@@ -213,11 +213,12 @@ function powerNow(): PowerNow {
 watch(() => pad.value?.id, (id, was) => { if (was && id !== was) calibrating.value = false; });
 const radioActive = computed(() => padActive.value);
 // On a computer the keys are shown on screen and can be changed in the settings; on phones
-// and headsets too, once a key is pressed (a keyboard is connected).
+// and headsets too, once one of them is pressed (a keyboard is connected): a phone's volume
+// buttons and its own keyboard, in a text field, press keys as well.
 const onComputer = ref(!prefersTouch() && !isHeadset());
 // Only a real key: the back button presses Esc for the game (platform/backButton.ts).
 const keyPressed = (e: KeyboardEvent) => {
-  if (!e.isTrusted) return;
+  if (!e.isTrusted || typing(e) || !Object.values(profile.value.keys).includes(e.code)) return;
   onComputer.value = true;
   removeEventListener('keydown', keyPressed);
 };
