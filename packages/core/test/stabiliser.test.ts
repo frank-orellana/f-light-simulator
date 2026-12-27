@@ -110,6 +110,13 @@ test('easy holds the speed (auto throttle) through turns and climbs; trainer lea
   }
 });
 
+test('easy at full throttle from take-off keeps speeding up: the lift-off speed is not held', () => {
+  const m = upset('tourer', 'easy');
+  m.state.velocity = [0, 0, 36];
+  fly(m, { throttle: 1 }, 40);
+  assert.ok(m.airspeed[2] > 45, `${m.airspeed[2]} m/s`);
+});
+
 test('easy auto throttle: the pilot overrides it by moving the throttle; at idle it holds nothing', () => {
   const m = upset('cadet', 'easy');
   fly(m, {}, 10);

@@ -5,7 +5,8 @@
 //   coordinated, and the nose comes down near the stall. Near the ground it will not dive:
 //   below GROUND_HIGH the steepest nose-down it asks for eases to a gentle glide by GROUND_LOW.
 //   It also holds the speed (auto throttle): the throttle left still for a moment sets the speed
-//   it keeps through turns and climbs; moved, or at idle to land, the throttle is the pilot's.
+//   it keeps through turns and climbs; moved, at idle to land or full, the throttle is the pilot's
+//   (full from take-off, it would keep the lift-off speed, just above the stall).
 // Every level but acro also keeps the elevator from pulling the wing into a stall.
 // - trainer: the same, up to 45° of bank and 30° of pitch.
 // - sport: sticks ask for a roll and pitch rate, with gyro damping; near the centre it
@@ -26,8 +27,8 @@ const LEVEL = 2.5;
  *  GLIDE, a landing approach's slope, so the stick can still bring it down to land. */
 const GROUND_HIGH = 15, GROUND_LOW = 3, GLIDE = 5 * DEG;
 /** Auto throttle: the stick still (within MOVED of where it stopped) this long, s, sets the speed
- *  held; below IDLE nothing is held. GAIN: throttle per m/s off, and half that per m of the sum. */
-const REST = 0.5, MOVED = 0.05, IDLE = 0.1, GAIN = 0.1; // ESTIMATE
+ *  held; below IDLE or above FULL nothing is held. GAIN: throttle per m/s off, and half that per m of the sum. */
+const REST = 0.5, MOVED = 0.05, IDLE = 0.1, FULL = 0.95, GAIN = 0.1; // ESTIMATE
 
 interface Limits { bank: number; pitch: number; rate: number; horizon: boolean; coordinate: boolean; stall: boolean; ground?: boolean; speed?: boolean }
 const LIMITS: Record<Exclude<AssistLevel, 'acro'>, Limits> = {
@@ -110,7 +111,7 @@ export class Stabiliser {
 
   /** Easy's auto throttle: the throttle that keeps the speed held, or the stick's own. */
   private autoThrottle(stick: number, speed: number, dt: number) {
-    if (stick < IDLE || Math.abs(stick - this.stick) > MOVED) {
+    if (stick < IDLE || stick > FULL || Math.abs(stick - this.stick) > MOVED) {
       this.releaseThrottle(stick);
       return stick;
     }
