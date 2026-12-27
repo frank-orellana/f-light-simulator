@@ -13,7 +13,7 @@ import { help } from './help.ts';
 /** The packages whose version is the game's, from the repository's root. */
 export const VERSIONED = ['apps/web/package.json', 'apps/desktop/package.json', 'packages/core/package.json'];
 
-const PLAIN = /^(\d+)\.(\d+)\.(\d+)$/;
+const PLAIN = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/; // no 0.2.01
 const parts = (v: string) => {
   const m = PLAIN.exec(v);
   if (!m) throw new Error(`${v} is not a version like 1.2.3`);

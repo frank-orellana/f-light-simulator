@@ -15,6 +15,7 @@ test('the next version: a step, or one given that is higher', () => {
   assert.throws(() => nextVersion('0.2.0', '0.2.0'), /not higher/);
   assert.throws(() => nextVersion('0.2.0', '0.1.9'), /not higher/);
   assert.throws(() => nextVersion('0.2.0', 'next'), /not a version/);
+  assert.throws(() => nextVersion('0.2.0', '0.2.01'), /not a version/);
   assert.throws(() => nextVersion('0.2.0-beta'), /not a version/);
 });
 
