@@ -63,9 +63,10 @@ export interface AirplaneLook {
   cockpit: { eye: Vec3; width: number; cabin?: boolean; panelX?: number; fpv?: { tilt: number; fov: number } };
   /**
    * Onboard camera, an RC airplane's between its wings (at the lens of its model's `wingCamera`): eye in the body frame, pitchDown in rad, and a
-   * horizontal field of view (rad), so the same width of wing shows on any screen shape.
+   * horizontal field of view (rad), so the same width of wing shows on any screen shape. camera: it is on the model, and the
+   * player sets its angle (setup.ts).
    */
-  onboard: { eye: Vec3; pitchDown: number; fov: number };
+  onboard: { eye: Vec3; pitchDown: number; fov: number; camera?: boolean };
   /**
    * A quadcopter, drawn as its frame, ducts and props instead of the airplane's boxes: motor
    * to motor across the diagonal and the ducts' diameter (0: open props), m, and the motor
@@ -293,7 +294,7 @@ export const AIRCRAFT: AircraftSpec[] = [
         fuselage: [0.95, 0.95, 0.95], wing: [0.85, 0.1, 0.1], trim: [0.85, 0.1, 0.1],
         // High wing: the pilot sits in the cabin under the wing, eyes just above the cowl.
         cockpit: { get eye() { return cadet().eye; }, width: 0.12 },
-        onboard: { eye: [0, 0.126, -0.08], pitchDown: 0.12, fov: 2.1 },
+        onboard: { eye: [0, 0.126, 0], pitchDown: 0.12, fov: 2.1, camera: true },
         chase: { distance: 5, height: 1.6 },
       },
     },
@@ -309,7 +310,7 @@ export const AIRCRAFT: AircraftSpec[] = [
         // Low wing: the pilot sits above the fuselage, looking over the nose.
         cockpit: { eye: [0, 0.11, 0.1], width: 0.13 },
         // Tilted down more, to show the low wing.
-        onboard: { eye: [0, 0.192, -0.16], pitchDown: 0.28, fov: 2.1 },
+        onboard: { eye: [0, 0.196, -0.08], pitchDown: 0.28, fov: 2.1, camera: true },
         chase: { distance: 5, height: 1.75 },
       },
     },

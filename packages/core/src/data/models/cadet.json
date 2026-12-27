@@ -99,7 +99,7 @@
       { "id": "stick", "shape": "tube", "radius": 0.0016, "path": [[0, -0.071, 0.045], [0, -0.054, 0.04]], "material": "metal" },
       { "id": "grip", "shape": "sphere", "at": [0, -0.052, 0.0395], "radius": 0.0035, "material": "rubber" }
     ] },
-    { "id": "wingCamera", "shape": "group", "at": [0, 0.327, -0.1], "parts": [
+    { "id": "wingCamera", "shape": "group", "at": [0, 0.327, -0.02], "parts": [
       { "id": "body", "shape": "box", "at": [0, 0, 0], "size": [0.03, 0.024, 0.02], "material": "black" },
       { "id": "lens", "shape": "cylinder", "at": [-0.005, 0.002, 0.012], "pitch": -1.5708, "radius": 0.008, "height": 0.008, "material": "black", "detail": "high" },
       { "id": "mount", "shape": "box", "at": [0, -0.0305, 0], "size": [0.012, 0.043, 0.014], "material": "black" }
