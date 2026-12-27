@@ -16,6 +16,8 @@ const LEVEL = 0.05;
 const KERB = 0.08;
 /** How far past a way out to look for another building there, m. */
 const PAST = 0.01;
+/** A wall's triangles are out of one plane by up to this, m: a point inside may be this far outside the one it is at. */
+const BENT = 0.1;
 /** Numbers a face takes: its corners in the map's frame (heights from the building's foot), then its way out. */
 const SIZE = 12;
 
@@ -126,10 +128,7 @@ export class CitySolids {
     for (const near of this.near(p[0], p[2])) {
       const foot = footOf(near.at, ground, sea);
       const faces = p[1] < foot + near.at.b.tall + KERB ? solidBy(near, p[0], p[1] - foot, p[2]) : undefined;
-      if (faces) {
-        found = true;
-        this.leave(faces, foot, p, out, ground, sea, from);
-      }
+      if (faces && this.leave(faces, foot, p, out, ground, sea, from)) found = true;
     }
     return found;
   }
@@ -140,14 +139,17 @@ export class CitySolids {
     return cell.near ??= joinBridges(cell.all.map((at) => ({ at, faces: facesIn(at, ix * CELL, iz * CELL) })).filter(({ faces }) => faces.length > 0));
   }
 
-  /** The least way out of one building, into out if it is less than what is there. */
-  private leave(faces: Float64Array, foot: number, p: Vec3, out: WayOut, ground: Ground, sea: number, from?: Vec3) {
+  /** The least way out of one building, into out if it is less than what is there. False: at a wall of it, and out already. */
+  private leave(faces: Float64Array, foot: number, p: Vec3, out: WayOut, ground: Ground, sea: number, from?: Vec3): boolean {
     const y = p[1] - foot;
-    let best = -1, depth = Infinity, last = -1;
+    let best = -1, depth = Infinity, last = -1, atWall = false;
     for (let f = 0; f < faces.length; f += SIZE) {
       const nx = faces[f + 9], ny = faces[f + 10], nz = faces[f + 11];
       const deep = nx * (faces[f] - p[0]) + ny * (faces[f + 1] - y) + nz * (faces[f + 2] - p[2]);
-      if (deep < 0) continue;
+      if (deep < 0) {
+        atWall ||= deep > -BENT && Math.abs(ny) <= LEVEL && within(faces, f, p[0] + nx * deep, y + ny * deep, p[2] + nz * deep);
+        continue;
+      }
       // Just under a roof is on it, whatever it came past.
       if (ny > 0.35 && deep <= KERB && within(faces, f, p[0] + nx * deep, y + ny * deep, p[2] + nz * deep)) { best = f; depth = deep; break; }
       if (from) {
@@ -163,15 +165,21 @@ export class CitySolids {
       }
       if (last < 0 && deep < depth && within(faces, f, p[0] + nx * deep, y + ny * deep, p[2] + nz * deep) && !this.solidAt(p, faces, f, deep, ground, sea)) { best = f; depth = deep; }
     }
+    // Not up to a roof far above, which would throw an aircraft.
+    if (atWall && last < 0 && depth > BENT) return false;
     if (best < 0) {
       // In a corner that leans in, square to no face: straight up.
       let top = -Infinity;
-      for (let f = 0; f < faces.length; f += SIZE) if (faces[f + 10] > LEVEL) top = Math.max(top, heightOn(faces, f, p[0], p[2]));
+      for (let f = 0; f < faces.length; f += SIZE) if (faces[f + 10] > LEVEL) {
+        const roof = heightOn(faces, f, p[0], p[2]);
+        if (roof > top) top = roof; // not Math.max: beside it, it is NaN
+      }
       if (top - y < out.depth) { out.depth = top - y; out.normal[0] = 0; out.normal[1] = 1; out.normal[2] = 0; }
     } else if (depth < out.depth) {
       out.depth = depth;
       for (let i = 0; i < 3; i++) out.normal[i] = faces[best + 9 + i];
     }
+    return true;
   }
 
   /** Whether the way out of p by a face ends in a building: no way out. */

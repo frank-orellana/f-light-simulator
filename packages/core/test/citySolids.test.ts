@@ -43,6 +43,15 @@ test('a city\'s building is left by the face it was come in by, and stood on', (
   assert.equal(at(is, [500, 31, 500]).surface, 'grass');
 });
 
+test('a wall whose triangles are out of one plane does not throw what touches it over the roof', () => {
+  const flat = block(0.5, 0.5, [20, -1.2, 30, 40]);
+  // A corner of the roof stands out: under it, the wall leans in.
+  const bent = { ...flat, points: Array.from(flat.points, (v, i) => (i === 3 * 4 ? v - 0.06 : v)) };
+  const { is } = world({ buildings: [bent] });
+  assert.ok(at(is, [489.985, 3, 500], [489.9, 3, 500]).depth <= 0); // under the roof, and in front of the wall
+  assert.deepEqual(at(is, [490.2, 3, 500], [489.9, 3, 500]).normal, [-1, 0, 0]);
+});
+
 test('a bridge stands over the sea: flown under, not through', () => {
   const { is } = world({ buildings: [block(0.5, 0.5, [400, 20, 22, 10], true)] }); // the sea is at -5
   assert.ok(at(is, [400, 10, 500]).depth < 0);
