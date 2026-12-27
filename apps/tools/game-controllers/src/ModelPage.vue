@@ -42,6 +42,8 @@ import { hotasParts, isHotasOne } from '@f-light/core/controllers/hotasParts';
 import { hotasSvg } from '@f-light/core/controllers/hotasSvg';
 import { joyconKind, joyconParts } from '@f-light/core/controllers/joyconParts';
 import { joyconSvg } from '@f-light/core/controllers/joyconSvg';
+import { isSwitchPro, switchProParts } from '@f-light/core/controllers/switchProParts';
+import { switchProSvg } from '@f-light/core/controllers/switchProSvg';
 import { remoteHandOf, remoteSvg } from './remoteSvg';
 import Modal from './Modal.vue';
 import IssueDialog from './IssueDialog.vue';
@@ -265,6 +267,8 @@ const joycon = computed(() => {
   const kind = joyconKind(props.db, props.modelId);
   return kind ? { kind, parts: joyconParts(props.db, props.modelId) } : null;
 });
+/** The Nintendo Switch Pro Controller is drawn as one (switchProSvg.ts). */
+const switchPro = computed(() => (isSwitchPro(props.db, props.modelId) ? switchProParts(props.db, props.modelId) : null));
 const actionsText = (i: KnownInput) => i.actions.map((a) => actionText(i, a, parts.value.get(i.id))).join(', ');
 const svg = computed(() => {
   if (!model.value) return '';
@@ -284,6 +288,10 @@ const svg = computed(() => {
   if (joycon.value) {
     return joyconSvg(joycon.value.kind, inputs.value, joycon.value.parts, actionsText,
       { highlight, selected: selected.value, live: liveValues.value, titles: ux.joyconViews, columns: 1 });
+  }
+  if (switchPro.value) {
+    return switchProSvg(inputs.value, switchPro.value, actionsText,
+      { highlight, selected: selected.value, live: liveValues.value });
   }
   return controllerSvg(model.value.type, inputs.value, { highlight, selected: selected.value, live: liveValues.value, style: false });
 });
@@ -705,7 +713,7 @@ function ship(on: boolean) {
         <div class="panel">
           <div class="panel-head">
             <h3>{{ ux.drawingTitle }}</h3>
-            <button v-if="!remoteHand && !xboxParts && !hotas && !joycon" type="button" class="sm" :disabled="!inputs.length" :title="tr.tips.editDrawing" @click="editingDrawing = true">✎ {{ ux.editDrawing }}</button>
+            <button v-if="!remoteHand && !xboxParts && !hotas && !joycon && !switchPro" type="button" class="sm" :disabled="!inputs.length" :title="tr.tips.editDrawing" @click="editingDrawing = true">✎ {{ ux.editDrawing }}</button>
           </div>
           <div class="panel-body">
             <div class="drawing" :title="tr.tips.drawing" @click="pickOnDrawing" v-html="svg" />
