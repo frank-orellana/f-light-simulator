@@ -468,13 +468,11 @@ export async function silentServer(page: Page, note: Note) {
 export async function goggles(page: Page, note: Note) {
   const eyes = page.locator('.eye'), buttons = page.locator('nav.qb'), fly = page.locator('button.fly').first();
   await fly.waitFor();
-  await page.evaluate(() => {
-    const profile = JSON.parse(localStorage.getItem('f-light.profile')!) as { graphics: { goggles: string } };
-    profile.graphics.goggles = 'duplicate';
-    localStorage.setItem('f-light.profile', JSON.stringify(profile));
-  });
-  await quiet(page);
-  await page.reload();
+  // As a player does: a page opened again while a slow computer still fetches the shaders fails.
+  await press(page, 'Settings');
+  await page.locator('.settings[role=dialog] [role=tab]').filter({ hasText: 'Graphics' }).first().click();
+  await page.getByRole('group', { name: 'FPV goggles' }).getByRole('button', { name: 'Same image twice' }).click();
+  await page.locator('.settings[role=dialog]').getByRole('button', { name: 'Done' }).click(); // Esc would leave the full screen first
   await fly.click();
   await fly.waitFor({ state: 'detached', timeout: SLOW });
   const later = page.locator('.calibrate-prompt button').last();

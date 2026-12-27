@@ -133,8 +133,8 @@ async function play(run: Run) {
   page.on('pageerror', (err) => note(run, `page error: ${(err.stack ?? err.message).split('\n').slice(0, 3).join(' | ')}`));
   page.on('console', (m) => {
     if (run.name === 'screen failed flight' && m.text().includes(FAILS_AS)) return;
-    // The world's tiles are left out (withoutWorld), and the graphics driver has its own remarks.
-    if (['error', 'warning'].includes(m.type()) && !/404|Failed to load resource|GPU stall|GL Driver|JavaScript Warning: "(WebGL|WEBGL|.*bounce tracker)/.test(m.text())) note(run, `${m.type()}: ${m.text().slice(0, 260)}`);
+    // The world's tiles are left out (withoutWorld), the graphics driver has its own remarks, and only one page at a time may fill the screen.
+    if (['error', 'warning'].includes(m.type()) && !/404|Failed to load resource|GPU stall|GL Driver|JavaScript Warning: "(WebGL|WEBGL|Request for fullscreen was denied|.*bounce tracker)/.test(m.text())) note(run, `${m.type()}: ${m.text().slice(0, 260)}`);
   });
   await page.addInitScript(pretend);
   await page.addInitScript((text) => { if (!localStorage.getItem('f-light.profile')) localStorage.setItem('f-light.profile', text); },
