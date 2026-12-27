@@ -25,7 +25,6 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       - [ ] Flying between them from Marshfield: a wider worldReach (22 and 41 km away).
       - [ ] For Boston, the physics floating origin.
 - [ ] Starting points (`core/starts.ts`):
-      - [ ] On water, for an aircraft that floats (with the seaplane, aircraft.md).
       - [ ] Full-size helicopters anywhere, not only at the named places: Frank is still thinking.
 - [ ] GPS support: start at the closest airport (2026-12-18, Frank).
 - [ ] A Japanese garden and a minigolf course (Frank's idea, 2026-12-22). Their models are ready, as sets of the
