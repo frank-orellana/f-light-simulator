@@ -40,7 +40,7 @@ export function tileBounds({ z, x, y }: TileKey) {
 }
 
 /** Those worked out for a place: the same few hundred are asked for again and again as it is flown over. */
-const rects = new WeakMap<GeoPoint, Map<string, TileRect>>();
+const rects = new WeakMap<GeoPoint, Map<number, TileRect>>();
 const RECTS = 4000;
 export type TileRect = Readonly<{ x0: number; z0: number; x1: number; z1: number }>;
 
@@ -48,11 +48,11 @@ export type TileRect = Readonly<{ x0: number; z0: number; x1: number; z1: number
 export function tileRect(origin: GeoPoint, tile: TileKey): TileRect {
   let known = rects.get(origin);
   if (!known) rects.set(origin, known = new Map());
-  const name = tileName(tile);
-  let rect = known.get(name);
+  const key = (tile.x * 2 ** tile.z + tile.y) * 32 + tile.z; // not its name: thousands are asked for a second, each a new string
+  let rect = known.get(key);
   if (rect) return rect;
   if (known.size >= RECTS) known.clear();
-  known.set(name, rect = edgesOf(origin, tile));
+  known.set(key, rect = edgesOf(origin, tile));
   return rect;
 }
 function edgesOf(origin: GeoPoint, tile: TileKey): TileRect {
@@ -243,7 +243,7 @@ export function tilesAround(
     const cap = detailCap(areas, tile, r, maxZoom);
     const side = r.x1 - r.x0;
     if (tile.z < cap && Math.hypot(dx, dz, height) < split * side) {
-      for (const [i, j] of [[0, 0], [1, 0], [0, 1], [1, 1]]) visit({ z: tile.z + 1, x: tile.x * 2 + i, y: tile.y * 2 + j });
+      for (let k = 0; k < 4; k++) visit({ z: tile.z + 1, x: tile.x * 2 + (k & 1), y: tile.y * 2 + (k >> 1) });
     } else out.push(tile);
   };
   // The coarsest tiles around the camera: as many as reach needs.

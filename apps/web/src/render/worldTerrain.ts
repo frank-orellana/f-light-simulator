@@ -762,12 +762,12 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
           if (img.status !== 'ok' && !(img.status === 'missing' && map.bundledTiles?.has(`tiles/imagery/${tileName(tile)}.jpg`))) break;
         }
         if (localOnly) continue;
-        for (let t = tile; t.z >= WORLD_TILES.minZoom; t = parent(t)) {
-          const entry = loaded.get(tileName(t));
+        for (let i = chain.length - 1; i >= 0; i--) {
+          const name = tileName(chain[i]), entry = loaded.get(name);
           if (!entry) continue;
           entry.used = clock;
           if (entry.mesh) {
-            shown.set(tileName(t), entry.mesh);
+            shown.set(name, entry.mesh);
             break;
           }
         }
