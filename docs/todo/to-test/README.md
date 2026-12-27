@@ -12,5 +12,6 @@ fix; when one fails, write it as a to-do in its area file and say so in the file
 - [flight.md](flight.md): PR #89, wind, easy-level rates and speed hold, helicopter spool-up.
 - [controllers.md](controllers.md): the RadioMaster Pocket's pitch in four browsers, for Frank with the radio.
 - [scenery.md](scenery.md): PR #90, High and Ultra looks, FPV goggles.
+- [dev-token.md](dev-token.md): the dev server's admin token for controller changes and bug reports.
 
 Files for pull requests not merged yet are missing here until they are.
