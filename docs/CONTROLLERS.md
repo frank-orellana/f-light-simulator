@@ -392,7 +392,7 @@ Principles:
 - **Detect by moving.** The player moves the control; the game finds the channel, its kind
   (axis, button, hat, pair) and direction. Assign lists no channels to choose from.
 - **Auto-advance.** A detected input that stays put for a few seconds moves on by itself
-  (`useAutoNext`); Back always works.
+  (`useAutoNext`; a frame that hangs counts for little, or half a pull would be taken as all of it); Back always works.
 - **Live everywhere.** The two virtual sticks and each control's value move as the player
   moves them, in setup and on the Raw tab.
 - **Explain in flying words.** Each function shows its everyday name (pitch, roll, yaw,

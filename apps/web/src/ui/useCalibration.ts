@@ -9,6 +9,9 @@ export const AUTO_NEXT = 3;
 /** The full-range step moves on by itself once this many inputs travelled half their range
  *  or more (-1..1), and then nothing travelled further for AUTO_NEXT seconds. */
 const SWEPT_INPUTS = 3;
+/** The longest a frame counts as holding still, in seconds. What was done with the input during a
+ *  longer one (the game loading, another tab) was not seen: a trigger half pulled would be taken as all of it. */
+const LONGEST_HELD = 0.25;
 
 /** The inputs seen part way: a trigger or a lever, not a button, which is on or off. */
 export function useSmoothInputs() {
@@ -47,13 +50,15 @@ export function useAutoNext(onDue: () => void) {
   const countdown = ref(AUTO_NEXT);
   /** The player asked to stay: it waits for Next. */
   const stopped = ref(false);
-  let since = 0; // when the detected input last changed, in ms
+  let held = 0; // seconds the detected input was seen unchanged
+  let last = 0; // the frame before, in ms
   /** Each frame while an input is detected; changed: it differs from the last frame's. */
   function tick(changed: boolean) {
     if (stopped.value) return;
     const now = performance.now();
-    if (changed) since = now;
-    const left = Math.ceil(AUTO_NEXT - (now - since) / 1000);
+    held = changed ? 0 : held + Math.min(LONGEST_HELD, (now - last) / 1000);
+    last = now;
+    const left = Math.ceil(AUTO_NEXT - held);
     if (left <= 0) onDue();
     else if (left !== countdown.value) countdown.value = left;
   }
