@@ -84,7 +84,7 @@ export async function bakeCityTile(tile: TileKey, parts: CityReader, photos: rea
       // Its own middle: the parts of one building (a control tower) may be counted from one place.
       const { lat, lon } = localPlace(centre, (Math.max(...xs) + Math.min(...xs)) / 2, (Math.max(...zs) + Math.min(...zs)) / 2);
       const twin = stood.some((o) => Math.abs(o.tall - tall) < 1 && Math.abs(o.area / area - 1) < 0.1 && Math.hypot(...geoToLocal({ lat, lon, elevation: 0 }, o.lat, o.lon)) < 3);
-      if (twin) return;
+      if (twin && !whole) return; // the parts of one made by hand may well be as large as each other
       stood.push({ lat, lon, tall, area });
     }
     const [u, v] = inTile(centre.lat, centre.lon), { roof, ...walls } = look(tall, area, lot);

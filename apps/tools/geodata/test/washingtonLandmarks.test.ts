@@ -4,6 +4,7 @@ import { CitySolids } from '../../../../packages/core/src/citySolids.ts';
 import { emptyCover } from '../../../../packages/core/src/cityModels.ts';
 import { MeshoptSimplifier } from 'meshoptimizer';
 import type { CityPart } from '../src/place/cityTiles.ts';
+import { jeffersonMemorial } from '../src/place/jeffersonMemorial.ts';
 import { lincolnMemorial } from '../src/place/lincolnMemorial.ts';
 import { box, stack } from '../src/place/rings.ts';
 import { facesOf, type Solid } from '../src/place/solid.ts';
@@ -67,4 +68,16 @@ test('the Lincoln Memorial is solid where it looks it: its columns, its walls an
     height = up;
   }
   assert.ok(height > 7.4 && landing > 4, `two flights, a landing of ${landing} m between them`);
+});
+
+test('the Jefferson Memorial: in by the portico, round the statue and out by the side, its columns and walls solid', async () => {
+  const at = await solids(jeffersonMemorial()), solid = (east: number, up: number, north: number) => at(east, up - 1.2, north - 57);
+  for (let north = 60; north > 3; north -= 0.25) assert.ok(!solid(0, 12, north), `the way in, ${north} m north`);
+  for (let east = 3; east < 40; east += 0.25) assert.ok(!solid(east, 12, 2.6), `the way out, ${east} m east`);
+  for (let i = 0; i < 8; i++) assert.ok(solid(3.68 * (i - 3.5), 12, 29.2), `the portico's column ${i}`);
+  assert.ok(solid(10.5, 12, 10.5) && solid(0, 10, 0) && solid(0, 30, 0), 'the wall, the statue and the dome');
+  assert.ok(solid(20, 4, -15), 'the round steps');
+  for (let a = 0.5; a < 1.1; a += 0.02) assert.ok(solid(14.7 * Math.cos(a), 12, 14.7 * Math.sin(a)), `the room's wall at ${a}`);
+  assert.ok(volume(jeffersonMemorial()[1].solid) > 0, 'turned out');
+  for (let i = 0; i < 26; i++) { const a = Math.PI / 180 * (136 + 268 * i / 25); assert.ok(solid(21 * Math.cos(a), 12, 21 * Math.sin(a)), `the ring's column ${i}`); }
 });

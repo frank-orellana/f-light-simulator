@@ -3,9 +3,11 @@
 import { geoToLocal, tileBounds, type TileKey } from './simCore.ts';
 import { type CityPart } from './cityTiles.ts';
 import { bySize } from './cityWalls.ts';
+import { JEFFERSON_LOT, jeffersonMemorial } from './jeffersonMemorial.ts';
 import { LINCOLN_LOT, lincolnMemorial } from './lincolnMemorial.ts';
 import { outward, parseMultipatch } from './multipatch.ts';
 import { cached } from './tiles.ts';
+import { MONUMENT_LOT, washingtonMonument } from './washingtonMonument.ts';
 
 const MODEL = 'https://maps2.dcgis.dc.gov/dcgis/rest/services/DCGIS_DATA/Facility_and_Structure/MapServer/3/query';
 /** Buildings asked for at once. */
@@ -25,8 +27,9 @@ export async function* washingtonParts(tile: TileKey): AsyncGenerator<CityPart> 
     });
     for (const { attributes: { GIS_ID }, geometry } of features) {
       const lot = +GIS_ID.replace(/\D*3D_/, '');
-      if (lot === LINCOLN_LOT) yield* lincolnMemorial();
-      if (!geometry?.binaryPatches || lot === LINCOLN_LOT) continue;
+      const own = BY_HAND.get(lot);
+      if (own) yield* own();
+      if (own || !geometry?.binaryPatches) continue;
       const read = parseMultipatch(geometry.binaryPatches, (x, y, z) => [x, z, y]);
       const [w, e, s, n, low] = read.points.reduce(([p, q, r, t, u], [x, z, y]) => [Math.min(p, x), Math.max(q, x), Math.min(r, y), Math.max(t, y), Math.min(u, z)], [Infinity, -Infinity, Infinity, -Infinity, Infinity]);
       const centre = { lat: (s + n) / 2, lon: (w + e) / 2, elevation: 0 };
@@ -38,5 +41,7 @@ export async function* washingtonParts(tile: TileKey): AsyncGenerator<CityPart> 
 
 /** The Mall's own: pale stone, and no windows drawn over their columns. */
 const MARBLE = [236, 232, 222] as const;
-/** By the model's numbers: the Washington Monument, Jefferson, the Capitol, the White House. */
-const MONUMENTS = new Set([79483, 85122, 78694, 78583, 73024, 73025]);
+/** Made by hand in the model's stead. */
+const BY_HAND = new Map<number, () => CityPart[]>([[LINCOLN_LOT, lincolnMemorial], [JEFFERSON_LOT, jeffersonMemorial], [MONUMENT_LOT, washingtonMonument]]);
+/** By the model's numbers: the Capitol, the White House. */
+const MONUMENTS = new Set([78694, 78583, 73024, 73025]);
