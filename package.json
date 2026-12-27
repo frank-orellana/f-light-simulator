@@ -48,6 +48,7 @@
     "lint": "eslint \"apps/**/src/**/*.{ts,vue}\" \"packages/core/src/**/*.ts\" --max-warnings 0"
   },
   "devDependencies": {
+    "@ast-grep/cli": "^0.51.4",
     "eslint": "^10.17.0",
     "eslint-plugin-vue": "^10.14.0",
     "typescript": "^6.0.3",
