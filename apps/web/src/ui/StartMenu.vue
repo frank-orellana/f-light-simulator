@@ -8,26 +8,18 @@ import {
   type AircraftCategory, type AircraftSpec, type FlightMode,
 } from '@f-light/core/aircraft';
 import { ASSIST_LEVELS, DEFAULT_ASSIST, isAssistLevel, type AssistLevel } from '@f-light/core/assist';
-import { findLesson } from '@f-light/core/lessons';
-import { findMap, MAPS, type MapId } from '@f-light/core/maps';
+import { findMap, type MapId } from '@f-light/core/maps';
 import { startFits, startKindOf, type StartChoice } from '@f-light/core/starts';
 import { isShown } from '@f-light/core/release';
-import { filterPlaces } from '@f-light/core/place';
-import type { FoundPlace } from '@f-light/core/placeSearch';
+import type { ResolvedPlaceEntry } from '../platform/places';
 import {
   aircraftIn, backFrom, canFly, firstAircraft, resumeKind, startScreen, stepAircraft, type MenuScreen,
 } from '@f-light/core/menu';
-import { isTutorialCompleted, trackCompletion, type Progress } from '@f-light/core/progress';
-import { DEFAULT_PASS_SCORE } from '@f-light/core/training';
-import { countedSteps, FIT_CLEARANCE, lapsToFly, trackOpening, type RaceTrack } from '@f-light/core/race/track';
-import { TRACKS, canRace, findTrack, raceAircraft, optionalCourses, downloadBytes, installCourse } from '../platform/courseContent';
-import { isKept } from '../platform/placeFiles';
-import type { Mission } from '@f-light/core/mission/mission';
-import { MISSIONS, canStartMission, findMission, missionAircraft } from '@f-light/core/mission/missions';
+import { isTutorialCompleted, type Progress } from '@f-light/core/progress';
+import { TRACKS, optionalCourses, downloadBytes } from '../platform/courseContent';
+import { MISSIONS } from '@f-light/core/mission/missions';
 import {
-  TUTORIAL_TRACK_IDS, canStartTutorial, defaultTutorialAircraft, defaultTutorialMap,
-  findTutorial, firstTutorial, isTrackComingSoon, isTrackPlayable, isTutorialPlayable, tutorialAircraft, tutorialMaps, tutorialsIn,
-  type TutorialSpec, type TutorialTrackId,
+  TUTORIAL_TRACK_IDS, isTrackPlayable, isTutorialPlayable,
 } from '@f-light/core/tutorials';
 import { t } from '../i18n';
 import { PLACES_BASE_URL } from '../platform/places';
@@ -35,7 +27,7 @@ import AircraftPreview from './AircraftPreview.vue';
 import MapDataCredit from './MapDataCredit.vue';
 import { disposeTurntable, putOn, turntable } from './turntable';
 import { canFullscreen, canRotateScreen, fullscreen, rotateScreen, toggleFullscreen } from './fullscreen';
-import { MAP_ART, SKY } from './mapArt';
+import {  SKY } from './mapArt';
 import { choiceName } from './startName';
 import StartPicker from './StartPicker.vue';
 import { ensureFocus, moveFocus } from './controllerFocus';
@@ -43,9 +35,8 @@ import trainingModeArt from '../assets/modes/mode-training.svg';
 import freeflightModeArt from '../assets/modes/mode-freeflight.svg';
 import raceModeArt from '../assets/modes/mode-race.svg';
 import missionModeArt from '../assets/modes/mode-mission.svg';
-import {
-  fetchBasicAirport, getBasicAirport, searchWorldAirports, type ResolvedPlaceEntry,
-} from '../platform/places';
+import { useStartMenuMaps } from './useStartMenuMaps';
+import { useStartMenuModes } from './useStartMenuModes';
 
 const MODE_ART: Record<FlightMode, string> = {
   training: trainingModeArt,
@@ -107,219 +98,54 @@ onMounted(() => {
 // Release builds leave out unreleased modes, aircraft and maps (core release.ts).
 const modes = FLIGHT_MODES.filter((m) => isShown('modes', m));
 const categories = AIRCRAFT_CATEGORIES.filter((c) => firstAircraft(c));
-const releasedMaps = MAPS.filter((m) => isShown('maps', m.id));
 const initialAircraft = findAircraft(props.initial.aircraft);
 const aircraft = ref(initialAircraft && isShown('aircraft', initialAircraft.id)
   ? initialAircraft : firstAircraft(categories[0] ?? 'airplane')!);
-const initialMap = props.initial.map ?? findMap(undefined).id;
-const map = ref<string>(isShown('maps', initialMap) ? initialMap : (releasedMaps[0] ?? findMap(undefined)).id);
-const mapQuery = ref('');
-/** Where it starts, picked for one map; another map or kind of aircraft may have no such place. */
-const pickedStart = ref<StartChoice | undefined>(props.initial.start);
-const start = computed(() => (startFits(map.value, startKindOf(aircraft.value), pickedStart.value) ? pickedStart.value : undefined));
-const remoteAirports = ref<FoundPlace[]>([]);
-const searchingAirports = ref(false);
-const searchFailed = ref(false);
-/** The airport being fetched to fly to, or the one that could not be. */
-const openingAirport = ref<string>();
-const openFailed = ref<string>();
-let searchTimer: ReturnType<typeof setTimeout> | undefined;
-let searchSeq = 0;
-watch(mapQuery, (q) => {
-  clearTimeout(searchTimer);
-  const seq = ++searchSeq; // an answer on its way is to the text of before
-  const clean = q.trim();
-  searchFailed.value = false;
-  openingAirport.value = openFailed.value = undefined;
-  if (clean.length < 2 || mode.value === 'training') {
-    remoteAirports.value = [];
-    searchingAirports.value = false;
-    return;
-  }
-  searchingAirports.value = true;
-  searchTimer = setTimeout(async () => {
-    const hits = await searchWorldAirports(clean);
-    if (seq !== searchSeq) return;
-    remoteAirports.value = hits ?? [];
-    searchFailed.value = !hits;
-    searchingAirports.value = false;
-  }, 250);
-});
-onBeforeUnmount(() => {
-  clearTimeout(searchTimer);
-  searchSeq++;
-  disposeTurntable();
-});
 const openedAssist = isAssistLevel(props.initial.assist) ? props.initial.assist : DEFAULT_ASSIST;
 const assist = ref<AssistLevel>(openedAssist);
-const savedTutorial = findTutorial(props.initial.tutorial);
-const tutorial = ref<TutorialSpec>(
-  (savedTutorial && isTutorialPlayable(savedTutorial) ? savedTutorial : undefined) ?? firstTutorial()!,
-);
-const trainingAircraft = ref<string | undefined>(
-  tutorialAircraft(tutorial.value).some((a) => a.id === props.initial.aircraft)
-    ? props.initial.aircraft
-    : defaultTutorialAircraft(tutorial.value),
-);
-const trainingMap = ref<MapId>(
-  (props.initial.map && tutorial.value.maps.includes(props.initial.map as MapId)
-    ? props.initial.map as MapId
-    : defaultTutorialMap(tutorial.value)) ?? (findMap(map.value).id as MapId),
-);
 
-const downloading = ref('');
-const failedCourse = ref('');
-async function downloadCourse(file: typeof optionalCourses[number]) {
-  if (downloading.value) return;
-  downloading.value = file.key;
-  failedCourse.value = '';
-  try {
-    const track = await installCourse(file);
-    if (!track) throw new Error(file.key);
-    TRACKS.push(track);
-    optionalCourses.splice(optionalCourses.indexOf(file), 1);
-    raceTrack.value = track;
-  } catch {
-    failedCourse.value = file.key;
-  } finally {
-    downloading.value = '';
-  }
-}
-const raceTrack = ref<RaceTrack | undefined>(findTrack(props.initial.track ?? '') ?? TRACKS[0]);
-// A downloaded race can be removed in the settings, over this menu.
-watch(TRACKS, () => { if (raceTrack.value && !TRACKS.includes(raceTrack.value)) raceTrack.value = TRACKS[0]; });
-const racers = computed(() => raceTrack.value ? raceAircraft(raceTrack.value) : []);
-const raceAircraftId = ref<string | undefined>(
-  racers.value.some((a) => a.id === props.initial.aircraft) ? props.initial.aircraft : racers.value[0]?.id,
-);
-watch(raceTrack, () => {
-  if (!racers.value.some((a) => a.id === raceAircraftId.value)) raceAircraftId.value = racers.value[0]?.id;
+const modesState = useStartMenuModes({
+  initial: props.initial,
+  assist,
+  getProgress: () => props.progress,
+  getCurrentMapId: () => map.value,
 });
-const raceAircraftSpec = computed(() => (raceAircraftId.value ? findAircraft(raceAircraftId.value) : undefined));
-const raceFlyable = computed(() => canRace(raceTrack.value?.id, raceAircraftId.value));
-const mission = ref<Mission>(findMission(props.initial.track ?? '') ?? MISSIONS[0]);
-const missionAircraftList = computed(() => missionAircraft(mission.value));
-const missionAircraftId = ref<string | undefined>(
-  missionAircraftList.value.some((a) => a.id === props.initial.aircraft)
-    ? props.initial.aircraft
-    : missionAircraftList.value[0]?.id,
-);
-watch(mission, () => {
-  if (!missionAircraftList.value.some((a) => a.id === missionAircraftId.value)) {
-    missionAircraftId.value = missionAircraftList.value[0]?.id;
-  }
-});
-const missionAircraftSpec = computed(() => (missionAircraftId.value ? findAircraft(missionAircraftId.value) : undefined));
-const missionFlyable = computed(() => canStartMission(mission.value.id, missionAircraftId.value));
-const missionText = (m: Mission) =>
-  t.missions[m.id as keyof typeof t.missions] ?? { name: m.id, description: '', objectives: {} };
-const trackText = (track: Pick<RaceTrack, 'id'>) =>
-  t.raceTracks[track.id as keyof typeof t.raceTracks] ?? { name: track.id, description: '' };
-/** A track's shape in a line: layout, laps (or endless), gates, and the biggest span that fits. */
-function trackMeta(track: RaceTrack) {
-  const laps = lapsToFly(track);
-  const opening = trackOpening(track);
-  return [
-    t.race.layouts[track.layout],
-    laps ? t.race.lapsCount(laps) : t.race.endless[track.format as 'bestLap' | 'practice'],
-    t.race.gatesCount(countedSteps(track).length),
-    Number.isFinite(opening) ? t.race.fits((opening / FIT_CLEARANCE).toFixed(1)) : '',
-  ].filter(Boolean).join(' · ');
-}
+const {
+  tutorial, trainingAircraft, trainingMap, downloading, failedCourse,
+  raceTrack, racers, raceAircraftId, raceAircraftSpec, raceFlyable,
+  mission, missionAircraftList, missionAircraftId, missionAircraftSpec, missionFlyable,
+  downloadCourse, missionText, trackText, text, lessonText, trackMeta,
+  trackLessons, lessonAircraft, lessonMaps, trainingAircraftSpec, trainingFlyable,
+  trackBadge, lessonStatus, pickTutorial, pickTrack,
+} = modesState;
 
-const text = (a: AircraftSpec) => t.aircraft[a.id as keyof typeof t.aircraft];
-const lessonText = (lesson: TutorialSpec) => t.tutorials[lesson.id as keyof typeof t.tutorials];
-const place = (id: string) => {
-  const known = t.maps[id as MapId];
-  if (known) return known;
-  const entry = props.places?.find((p) => p.slug === id);
-  if (entry) {
-    const code = entry.id.startsWith('airport:') ? entry.id.slice('airport:'.length) : '';
-    return { name: entry.name ?? id, description: code };
-  }
-  const basic = getBasicAirport(id) ?? remoteAirports.value.find((a) => a.slug === id);
-  if (basic) {
-    const loc = [basic.code, basic.city, basic.country].filter(Boolean).join(' · ');
-    return { name: basic.name, description: loc };
-  }
-  return { name: id, description: '' };
-};
-const art = (id: string) => MAP_ART[id as MapId] ?? MAP_ART.marshfield;
+const mapsState = useStartMenuMaps({
+  initialMap: props.initial.map,
+  mode,
+  screen,
+  places: () => props.places,
+  lessonMaps,
+  pickMap,
+});
+const {
+  map, mapQuery, searchingAirports, searchFailed, openingAirport, openFailed,
+  place, art, placeBadge, shownMaps, otherAirports, pickBasicAirport, credits,
+} = mapsState;
+
+const pickedStart = ref<StartChoice | undefined>(props.initial.start);
+const start = computed(() => (startFits(map.value, startKindOf(aircraft.value), pickedStart.value) ? pickedStart.value : undefined));
+onBeforeUnmount(() => {
+  disposeTurntable();
+});
 const inType = computed(() => aircraftIn(aircraft.value.category));
 const soon = computed(() => !isFlyable(aircraft.value));
 const flyable = computed(() => canFly(aircraft.value.id, mode.value));
-const configurable = computed(() => !!aircraft.value.flight); // every flyable one has rates to set
-const trackLessons = computed(() => tutorialsIn(tutorial.value.track));
-const lessonAircraft = computed(() => tutorialAircraft(tutorial.value));
-const lessonMaps = computed(() => tutorialMaps(tutorial.value));
-const trainingAircraftSpec = computed(() => (trainingAircraft.value ? findAircraft(trainingAircraft.value) : undefined));
-const trainingFlyable = computed(() => canStartTutorial(tutorial.value.id, trainingAircraft.value, trainingMap.value));
-const allMaps = computed(() => {
-  const known = new Set<string>(MAPS.map((m) => m.id));
-  const extra = (props.places ?? [])
-    .filter((p) => !known.has(p.slug) && isShown('maps', p.slug))
-    .map((p) => ({ id: p.slug, imageryCredit: undefined as string | undefined, terrainCredit: undefined as string | undefined }));
-  return [...releasedMaps, ...extra];
-});
-const placeEntry = (id: string) => props.places?.find((p) => p.slug === id);
-const placeCode = (id: string) => {
-  const entry = placeEntry(id);
-  return entry?.id.startsWith('airport:') ? entry.id.slice('airport:'.length) : undefined;
-};
-const placeBadge = (id: string) => {
-  const entry = placeEntry(id);
-  if (!entry) return '';
-  if (!entry.shippable) return t.mapOriginDraft;
-  if (entry.origin === 'remote') {
-    const mb = (entry.bytes / 1e6).toFixed(1);
-    if (isKept(entry.slug)) return t.downloads.kept;
-    return `${t.mapOriginOnline} · ${mb} MB`;
-  }
-  return t.mapOriginBundled;
-};
-const shownMaps = computed(() => {
-  if (mode.value === 'training') return lessonMaps.value;
-  const searchable = allMaps.value.map((m) => ({
-    ...m,
-    name: place(m.id).name,
-    description: place(m.id).description,
-    code: placeCode(m.id),
-  }));
-  return filterPlaces(searchable, mapQuery.value);
-});
-const otherAirports = computed(() => {
-  if (mode.value === 'training') return [];
-  const knownSlugs = new Set(allMaps.value.map((m) => m.id.toLowerCase()));
-  const knownCodes = new Set(
-    (props.places ?? [])
-      .map((p) => (p.id.startsWith('airport:') ? p.id.slice('airport:'.length).toLowerCase() : ''))
-      .filter(Boolean),
-  );
-  return remoteAirports.value.filter(
-    (a) => !knownSlugs.has(a.slug.toLowerCase()) && !knownCodes.has(a.code.toLowerCase()),
-  );
-});
-async function pickBasicAirport(slug: string) {
-  openFailed.value = undefined;
-  openingAirport.value = slug;
-  const fetched = await fetchBasicAirport(slug);
-  if (openingAirport.value !== slug) return; // another was picked meanwhile, or the search changed
-  openingAirport.value = undefined;
-  if (screen.value !== 'maps') return;
-  if (fetched) pickMap(slug);
-  else openFailed.value = slug;
-}
+const configurable = computed(() => !!aircraft.value.flight);
 const activeMap = computed(() => (mode.value === 'training' ? trainingMap.value : map.value));
 const title = computed(() => ({
   mode: t.title, select: t.flightTitle, training: t.trainingTitle, race: t.raceTitle, mission: t.missionTitle, maps: t.chooseMap, starts: t.starts.title,
 })[screen.value]);
 const back = computed(() => backFrom(screen.value, mode.value));
-const credits = computed(() => {
-  const list = shownMaps.value.flatMap((m) => [
-    m.imageryCredit && t.imageryCredit(m.imageryCredit), m.terrainCredit && t.terrainCredit(m.terrainCredit),
-  ]).filter((c): c is string => !!c);
-  return [...new Set(list)];
-});
 const summary = computed(() => (soon.value
   ? t.comingSoon(text(aircraft.value).name)
   : t.readyAt(text(aircraft.value).name, place(map.value).name)));
@@ -341,55 +167,6 @@ const step = (n: number) => { aircraft.value = stepAircraft(aircraft.value.id, n
 const peeks = computed(() => (['prev', 'next'] as const)
   .map((side) => ({ side, aircraft: stepAircraft(aircraft.value.id, side === 'prev' ? -1 : 1) }))
   .filter((p): p is { side: 'prev' | 'next'; aircraft: AircraftSpec } => !!p.aircraft));
-function formatLessonTime(sec: number) {
-  const whole = Math.max(0, Math.round(sec));
-  const mins = Math.floor(whole / 60);
-  const rem = String(whole % 60).padStart(2, '0');
-  return `${mins}:${rem}`;
-}
-
-function trackBadge(track: TutorialTrackId) {
-  if (!isTrackPlayable(track) || isTrackComingSoon(track)) return { text: t.training.trackSoon, full: false };
-  const { completed, total } = trackCompletion(props.progress, track);
-  if (total > 0 && completed >= total) return { text: '✓', full: true };
-  return { text: `${completed}/${total}`, full: false };
-}
-
-function lessonStatus(lesson: TutorialSpec): { text: string; tone: 'soon' | 'done' | 'progress' | 'none' } {
-  if (!isTutorialPlayable(lesson)) return { text: t.soon, tone: 'soon' };
-  const entry = props.progress?.tutorials[lesson.id];
-  if (entry?.completedAt !== undefined) {
-    const time = entry.bestTime !== undefined ? formatLessonTime(entry.bestTime) : undefined;
-    return { text: t.training.rowCompleted(entry.bestScore, time), tone: 'done' };
-  }
-  if (entry?.bestScore !== undefined) {
-    const pass = findLesson(lesson.id)?.passScore ?? DEFAULT_PASS_SCORE;
-    return { text: t.training.rowLowScore(entry.bestScore, pass), tone: 'progress' };
-  }
-  if (entry?.bestStep !== undefined && entry.bestStep > 0) {
-    const total = findLesson(lesson.id)?.steps.length;
-    if (total) return { text: t.training.stepOf(Math.min(entry.bestStep, total), total), tone: 'progress' };
-  }
-  if (lesson.comingSoon) return { text: t.soon, tone: 'soon' };
-  return { text: '', tone: 'none' };
-}
-
-function pickTutorial(next: TutorialSpec) {
-  tutorial.value = next;
-  if (!trainingAircraft.value || !tutorialAircraft(next).some((a) => a.id === trainingAircraft.value)) {
-    trainingAircraft.value = defaultTutorialAircraft(next);
-  }
-  if (!next.maps.includes(trainingMap.value)) {
-    trainingMap.value = defaultTutorialMap(next) ?? trainingMap.value;
-  }
-  assist.value = next.assist;
-}
-function pickTrack(track: TutorialTrackId) {
-  const list = tutorialsIn(track);
-  const next = list.find((l) => isTutorialPlayable(l) && !isTutorialCompleted(props.progress, l.id))
-    ?? firstTutorial(track);
-  if (next) pickTutorial(next);
-}
 
 // Keyboard & controller-friendly navigation on the training menu screen (Training.dc.html).
 function onTrainingKey(e: KeyboardEvent) {
