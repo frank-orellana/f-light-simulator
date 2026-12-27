@@ -886,7 +886,7 @@ export const DEFAULT_SOURCES: SourceRecord[] = [
     "credit": "Source: IGN, BD ORTHO",
     "endpoint": "https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=ORTHOIMAGERY.ORTHOPHOTOS&STYLE=normal&FORMAT=image/jpeg&TILEMATRIXSET=PM&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}",
     "resolution_m": 0.2,
-    "notes": "Licence Ouverte 2.0 asks for the source and the date of its last update. Older IGN free licence (2017) needed an account; the open licence applies now.",
+    "notes": "Licence Ouverte 2.0 asks for the source and the date of its last update: a place built from it adds the photos' date to the credit. Older IGN free licence (2017) needed an account; the open licence applies now.",
     "provider": "IGN",
     "region": "FR",
     "commercial_redistribution": "yes",
