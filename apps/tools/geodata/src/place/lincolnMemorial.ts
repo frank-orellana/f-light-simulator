@@ -27,7 +27,8 @@ const block = (low: number, high: number, n: number, e: number, north = 0, east 
 function column(north: number, east: number): Solid[] {
   const at = (y: number, r: number): Level => ({ y, ring: circle(r, 10, north, east) });
   return [
-    stack([at(FLOOR, 1.13), at(FLOOR + 6, 1.06), at(COLUMNS - 0.9, 0.93), at(COLUMNS - 0.35, 1.25)], { open: true }),
+    // It ends a hair below the slab on it: with that one's underside the first thing above, the column would be hollow to fly through.
+    stack([at(FLOOR, 1.13), at(FLOOR + 6, 1.06), at(COLUMNS - 0.9, 0.93), at(COLUMNS - 0.36, 1.25)], { floor: false }),
     block(COLUMNS - 0.35, COLUMNS, 1.3, 1.3, north, east),
   ];
 }

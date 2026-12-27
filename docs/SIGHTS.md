@@ -157,7 +157,7 @@ Begun 2026-12-26 (Frank's report 1226-VCYSM), not published: `pnpm build-place n
   one round the whole Mall was mostly ground beside it, and 66,000 of 246,000 triangles.
 - **Buildings:** the city's model of 2013, as at Washington National (AIRPORTS.md). A landmark that it has as a box is made by hand
   in its stead: `lincolnMemorial.ts`, out of rings (`rings.ts`), measured from the laser scan of 2014. Such a part may name its own
-  shape for far away (`far`), show whole on every graphics level (`whole`), and clear the open map's buildings beside it (`clears`).
+  shape for far away (`far`; what it is made of needs a top, or it is not solid), show whole on every graphics level (`whole`), and clear the open map's buildings beside it (`clears`).
 - **Starts:** no runway, so full-size airplanes start flying over the Potomac; the Tourer on floats on the river; the others on lawns
   and at the foot of the Lincoln Memorial (core `starts.ts`).
 - **Sun:** at ten in the morning, by the place's own `sunHour` (8 to 16; every other map has noon): the Lincoln Memorial looks east, and at noon its front

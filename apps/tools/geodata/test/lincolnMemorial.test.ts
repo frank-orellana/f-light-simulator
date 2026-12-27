@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { CitySolids } from '../../../../packages/core/src/citySolids.ts';
+import { emptyCover } from '../../../../packages/core/src/cityModels.ts';
 import { MeshoptSimplifier } from 'meshoptimizer';
 import { lincolnMemorial } from '../src/place/lincolnMemorial.ts';
 import { box, stack } from '../src/place/rings.ts';
@@ -28,4 +30,23 @@ test('the Lincoln Memorial: a drone fits between its columns, which show on ever
     assert.equal(large, own);
     assert.ok(count(own, faces.length) < 60);
   }
+});
+
+test('the Lincoln Memorial is solid where it looks it: its columns, its walls and the statue, but not between them', async () => {
+  await MeshoptSimplifier.ready;
+  const city = new CitySolids(), out = { depth: 0, normal: [0, 0, 0] as [number, number, number] };
+  const buildings = lincolnMemorial().map((p) => {
+    const { points, ...rest } = facesOf(p.solid, p);
+    return { u: 0.5, v: 0.5, tall: Math.max(...points.map((q) => q[1])), facade: 'plain' as const, wall: [0, 0, 0] as const, roof: [0, 0, 0] as const, points: points.flat(), ...rest };
+  });
+  city.add('t', { cover: emptyCover(), buildings }, { x0: -500, x1: 500, z0: -500, z1: 500 });
+  const z = lincolnMemorial()[1].solid.points.map((p) => p[2]), middle = (Math.min(...z) + Math.max(...z)) / 2;
+  const solid = (east: number, up: number, north: number) => city.wayOut([east, up, middle + north], out, () => 0, 0);
+  for (const up of [7.5, 13, 19]) for (let i = 0; i < 12; i++) {
+    const north = 5 * i - 27.5;
+    assert.ok(solid(16.9, up, north), `column ${i} at ${up} m`);
+    if (i) assert.ok(!solid(16.9, up, north - 2.5), `the gap before column ${i} at ${up} m`);
+  }
+  assert.ok(solid(0, 10, 15) && solid(-5, 8, 0), 'the hall beside its room, and what the statue sits on');
+  assert.ok(!solid(5, 10, 0), 'the room');
 });
