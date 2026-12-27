@@ -48,6 +48,9 @@ import {
   tileWgsBBox,
 } from './tiles.ts';
 import type { EstimateRequest } from './tiles.ts';
+import { getRequestListener, type HttpBindings } from '@hono/node-server';
+import { RESPONSE_ALREADY_SENT } from '@hono/node-server/utils/response';
+import { Hono, type Context } from 'hono';
 import { allowDevice } from 'web-dev-dashboard/guard';
 
 // On the LAN too; anyone but this PC must be paired with the developer dashboard (allowDevice).
@@ -418,490 +421,482 @@ function cancelBatchBuild(): BatchBuildJob | null {
   return ACTIVE_BATCH;
 }
 
-function send(res: ServerResponse, code: number, body: unknown, type = 'application/json'): void {
-  res.writeHead(code, { 'Content-Type': type, 'Cache-Control': 'no-store' });
-  res.end(typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body));
+// ---------- the API and the places (Hono) ----------
+/** A route's answer, as every route sends it: never cached, JSON unless a type is given. */
+function send(code: number, body: unknown, type = 'application/json'): Response {
+  const data = typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body);
+  return new Response(data as BodyInit | undefined, { status: code, headers: { 'Content-Type': type, 'Cache-Control': 'no-store' } });
 }
 
-function readBody<T = Record<string, unknown>>(req: IncomingMessage): Promise<T> {
-  return new Promise((ok, no) => {
-    let b = '';
-    req.on('data', (c: Buffer | string) => {
-      b += c;
-      if (b.length > 8e6) {
-        no(httpErr(413, 'too big'));
-        req.destroy();
-      }
-    });
-    req.on('end', () => {
-      try {
-        ok((b ? JSON.parse(b) : {}) as T);
-      } catch {
-        no(httpErr(400, 'bad json'));
-      }
-    });
-  });
+/** A request's JSON body; none is {}. Over 8 MB: 413; not JSON: 400. */
+async function readBody<T = Record<string, unknown>>(c: Ctx): Promise<T> {
+  const b = await c.req.text();
+  if (b.length > 8e6) throw httpErr(413, 'too big');
+  try {
+    return (b ? JSON.parse(b) : {}) as T;
+  } catch {
+    throw httpErr(400, 'bad json');
+  }
 }
+
+type Ctx = Context<{ Bindings: HttpBindings }>;
+/** The address's query, as URLSearchParams reads it. */
+const queryOf = (c: Ctx) => new URL(c.req.url).searchParams;
+/** The path's n-th part as it came, still %-encoded (0 is the empty part before the first /). */
+const part = (c: Ctx, n: number) => c.req.path.split('/')[n];
 
 let lastGeocode = 0;
 
-async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
-  const u = new URL(req.url || '/', 'http://x');
-  const p = u.pathname;
-  const q = u.searchParams;
+// Routes match the path as it came (still %-encoded), and each route decodes what it reads, as the
+// router before Hono did: /api/sources/a%2Fb is the source a/b. HEAD is answered in onRequest.
+const app = new Hono<{ Bindings: HttpBindings }>({ getPath: (req) => new URL(req.url).pathname });
 
-  if (req.method === 'GET' && p === '/api/live') {
-    res.writeHead(200, {
-      'Content-Type': 'text/event-stream',
-      'Cache-Control': 'no-cache',
-      Connection: 'keep-alive',
-    });
-    res.write(`retry: 500\ndata: ${BOOT_ID}\n\n`);
-    LIVE.add(res);
-    req.on('close', () => LIVE.delete(res));
-    return;
-  }
+app.get('/api/live', (c) => {
+  const res = c.env.outgoing;
+  res.writeHead(200, {
+    'Content-Type': 'text/event-stream',
+    'Cache-Control': 'no-cache',
+    Connection: 'keep-alive',
+  });
+  res.write(`retry: 500\ndata: ${BOOT_ID}\n\n`);
+  LIVE.add(res);
+  c.env.incoming.on('close', () => LIVE.delete(res));
+  return RESPONSE_ALREADY_SENT;
+});
 
-  if (req.method === 'GET' && p === '/api/sources') {
-    reloadSourcesFromDb();
-    return send(res, 200, SOURCES.map(publicSource));
-  }
-  if (req.method === 'GET' && p === '/api/source-rows') {
-    // Every source, with or without tiles (elevation, buildings, land cover), for the Sources page.
-    return send(res, 200, db.prepare('SELECT * FROM sources ORDER BY name').all());
-  }
-  if (req.method === 'POST' && p === '/api/sources') {
-    const { fields, errors } = checkSourceEdit(await readBody(req), true);
+app.get('/api/sources', () => {
+  reloadSourcesFromDb();
+  return send(200, SOURCES.map(publicSource));
+});
+// Every source, with or without tiles (elevation, buildings, land cover), for the Sources page.
+app.get('/api/source-rows', () => send(200, db.prepare('SELECT * FROM sources ORDER BY name').all()));
+app.post('/api/sources', async (c) => {
+  const { fields, errors } = checkSourceEdit(await readBody(c), true);
+  if (errors.length) throw httpErr(400, errors.join(' '));
+  if (getSource(db, fields.id!)) throw httpErr(409, 'A source with that id already exists.');
+  const kind = fields.sample_type === 'terrarium' ? 'dem' : 'imagery';
+  upsertSources(db, [{ kind, coverage: '', licence: '', verification: 'unverified', ...fields } as SourceRecord]);
+  reloadSourcesFromDb();
+  return send(200, getSource(db, fields.id!));
+});
+// Any method: an unknown source is a 404 before the method is looked at.
+app.all('/api/sources/:id{[^/]+}/:test{test}?', async (c) => {
+  const row = getSource(db, decodeURIComponent(part(c, 3)));
+  if (!row) throw httpErr(404, 'no such source');
+  const test = part(c, 4) !== undefined;
+  if (c.req.method === 'GET' && !test) return send(200, row);
+  if (c.req.method === 'PATCH' && !test) {
+    const { fields, errors } = checkSourceEdit(await readBody(c));
     if (errors.length) throw httpErr(400, errors.join(' '));
-    if (getSource(db, fields.id!)) throw httpErr(409, 'A source with that id already exists.');
-    const kind = fields.sample_type === 'terrarium' ? 'dem' : 'imagery';
-    upsertSources(db, [{ kind, coverage: '', licence: '', verification: 'unverified', ...fields } as SourceRecord]);
+    updateSource(db, row.id, fields);
     reloadSourcesFromDb();
-    return send(res, 200, getSource(db, fields.id!));
+    return send(200, getSource(db, row.id));
   }
-  const srcM = p.match(/^\/api\/sources\/([^/]+)(\/test)?$/);
-  if (srcM) {
-    const row = getSource(db, decodeURIComponent(srcM[1]));
-    if (!row) throw httpErr(404, 'no such source');
-    if (req.method === 'GET' && !srcM[2]) return send(res, 200, row);
-    if (req.method === 'PATCH' && !srcM[2]) {
-      const { fields, errors } = checkSourceEdit(await readBody(req));
-      if (errors.length) throw httpErr(400, errors.join(' '));
-      updateSource(db, row.id, fields);
-      reloadSourcesFromDb();
-      return send(res, 200, getSource(db, row.id));
-    }
-    if (req.method === 'POST' && srcM[2]) {
-      const [s] = toTileSources([row]);
-      if (!s) throw httpErr(400, 'This source has no tile endpoint to test.');
-      const at = testPoint(row, s.bboxes);
-      const z = Math.min(Number(row.sample_zoom) || 15, s.maxZoom);
-      const [x, y] = [lon2x(at.lon, z), lat2y(at.lat, z)];
-      const t0 = Date.now();
-      const r = await getTile(s, z, x, y, 1);
-      return send(res, 200, {
-        ...at,
-        z,
-        x,
-        y,
-        status: r.status,
-        ms: Date.now() - t0,
-        bytes: r.status === 'ok' ? r.buf.length : 0,
-        type: r.status === 'ok' ? r.ct : undefined,
-        blank: r.status === 'ok' ? isBlankTile(r.buf, r.ct) : undefined,
-        error: r.status === 'failed' ? r.error : r.status === 'missing' ? 'HTTP ' + r.code : undefined,
-      });
-    }
-  }
-  if (req.method === 'GET' && p === '/api/airports') {
-    return send(res, 200, await searchAirports(q.get('q') || '', db));
-  }
-  if (req.method === 'GET' && p === '/api/airports-in') {
-    const [s, w, n, e] = ['s', 'w', 'n', 'e'].map((k) => Number(q.get(k)));
-    const all = q.get('all') === '1';
-    const items = await airportsInBounds(s, w, n, e, all, db);
-    return send(res, 200, await enrichAirportMapItems(items, SOURCES));
-  }
-  if (req.method === 'GET' && p === '/api/pois') {
-    return send(res, 200, await listFeaturedPois(SOURCES, db));
-  }
-  if (req.method === 'GET' && p === '/api/poi') {
-    const lat = q.has('lat') ? Number(q.get('lat')) : undefined;
-    const lon = q.has('lon') ? Number(q.get('lon')) : undefined;
-    return send(
-      res,
-      200,
-      await getPoiDetail(
-        {
-          code: q.get('code') || undefined,
-          ident: q.get('ident') || undefined,
-          name: q.get('name') || undefined,
-          lat: Number.isFinite(lat) ? lat : undefined,
-          lon: Number.isFinite(lon) ? lon : undefined,
-        },
-        db,
-      ),
-    );
-  }
-
-  let m: RegExpExecArray | null;
-  if (req.method === 'GET' && (m = /^\/api\/faa\/([^/]+)$/.exec(p))) {
-    const code = decodeURIComponent(m[1]);
-    return send(res, 200, lookupFaaAirport(db, [code]));
-  }
-
-  if (req.method === 'GET' && p === '/api/geocode') {
-    const wait = lastGeocode + 1100 - Date.now();
-    if (wait > 0) await sleep(wait);
-    lastGeocode = Date.now();
-    const r = await fetch(
-      'https://nominatim.openstreetmap.org/search?format=json&limit=6&q=' + encodeURIComponent(q.get('q') || ''),
-      { headers: { 'User-Agent': UA } },
-    );
-    const items = (await r.json()) as { display_name: string; lat: string; lon: string }[];
-    return send(
-      res,
-      200,
-      items.map((o) => ({ name: o.display_name, lat: +o.lat, lon: +o.lon })),
-    );
-  }
-
-  if (req.method === 'GET' && p === '/api/probe') {
-    return send(res, 200, await probeAll(SOURCES, Number(q.get('lat')), Number(q.get('lon'))));
-  }
-  if (req.method === 'POST' && p === '/api/estimate') {
-    return send(res, 200, await estimateSelection(SOURCES, await readBody<EstimateRequest>(req)));
-  }
-  if (req.method === 'POST' && p === '/api/jobs') {
-    return send(res, 200, await createJob(SOURCES, db, await readBody<CreateJobInput>(req)));
-  }
-  if (req.method === 'GET' && p === '/api/jobs') return send(res, 200, listJobSummaries());
-
-  if (req.method === 'GET' && p === '/api/build-place') {
-    return send(res, 200, [...BUILD_JOBS.values()].reverse());
-  }
-  if (req.method === 'GET' && (m = /^\/api\/build-place\/([^/]+)$/.exec(p))) {
-    const job = BUILD_JOBS.get(m[1]);
-    if (!job) throw httpErr(404, 'no such build job');
-    return send(res, 200, job);
-  }
-  if (req.method === 'POST' && (m = /^\/api\/build-place\/([^/]+)\/cancel$/.exec(p))) {
-    return send(res, 200, cancelBuildPlace(m[1]));
-  }
-  if (req.method === 'GET' && p === '/api/game') {
-    const [up, builderUp] = await Promise.all([serverUp(5173), serverUp(5180)]);
-    return send(res, 200, { up, builderUp });
-  }
-  if (req.method === 'PUT' && p === '/api/content/targets') {
-    const body = await readBody<{ key: string; targets: Parameters<typeof setTargets>[2]; revision: string }>(req);
-    try {
-      setTargets(path.resolve(ROOT, '../../..'), body.key, body.targets, body.revision);
-      return send(res, 200, { ok: true });
-    } catch (e) {
-      return send(res, e instanceof Error && e.message === 'conflict' ? 409 : 400, { error: String(e) });
-    }
-  }
-  if (req.method === 'GET' && p === '/api/content') {
-    return send(res, 200, await contentRows());
-  }
-  if (req.method === 'GET' && p === '/api/places') {
-    return send(res, 200, {
-      currentBuilderVersion: BUILDER_VERSION,
-      places: await listPlaceRows(),
-      batch: ACTIVE_BATCH,
-      builds: [...BUILD_JOBS.values()].filter((j) => j.status === 'running'),
+  if (c.req.method === 'POST' && test) {
+    const [s] = toTileSources([row]);
+    if (!s) throw httpErr(400, 'This source has no tile endpoint to test.');
+    const at = testPoint(row, s.bboxes);
+    const z = Math.min(Number(row.sample_zoom) || 15, s.maxZoom);
+    const [x, y] = [lon2x(at.lon, z), lat2y(at.lat, z)];
+    const t0 = Date.now();
+    const r = await getTile(s, z, x, y, 1);
+    return send(200, {
+      ...at,
+      z,
+      x,
+      y,
+      status: r.status,
+      ms: Date.now() - t0,
+      bytes: r.status === 'ok' ? r.buf.length : 0,
+      type: r.status === 'ok' ? r.ct : undefined,
+      blank: r.status === 'ok' ? isBlankTile(r.buf, r.ct) : undefined,
+      error: r.status === 'failed' ? r.error : r.status === 'missing' ? 'HTTP ' + r.code : undefined,
     });
   }
-  if (req.method === 'POST' && p === '/api/places') {
-    // A new place: its settings only, until it is built.
-    const body = await readBody<Partial<PlaceSettings>>(req);
-    const code = body.code ? String(body.code).trim().toUpperCase() : undefined;
-    const name = String(body.name || code || '').trim();
-    if (!name) throw httpErr(400, 'A new place needs a name or an airport code.');
-    const slug = slugFor(code || name);
-    const existing = settingsOf(slug, (await loadBuiltPlaces()).find((b) => b.slug === slug));
-    if (existing) return send(res, 200, { slug, existed: true });
+  return notFound(c);
+});
+app.get('/api/airports', async (c) => send(200, await searchAirports(queryOf(c).get('q') || '', db)));
+app.get('/api/airports-in', async (c) => {
+  const q = queryOf(c);
+  const [s, w, n, e] = ['s', 'w', 'n', 'e'].map((k) => Number(q.get(k)));
+  const all = q.get('all') === '1';
+  const items = await airportsInBounds(s, w, n, e, all, db);
+  return send(200, await enrichAirportMapItems(items, SOURCES));
+});
+app.get('/api/pois', async () => send(200, await listFeaturedPois(SOURCES, db)));
+app.get('/api/poi', async (c) => {
+  const q = queryOf(c);
+  const lat = q.has('lat') ? Number(q.get('lat')) : undefined;
+  const lon = q.has('lon') ? Number(q.get('lon')) : undefined;
+  return send(
+    200,
+    await getPoiDetail(
+      {
+        code: q.get('code') || undefined,
+        ident: q.get('ident') || undefined,
+        name: q.get('name') || undefined,
+        lat: Number.isFinite(lat) ? lat : undefined,
+        lon: Number.isFinite(lon) ? lon : undefined,
+      },
+      db,
+    ),
+  );
+});
+app.get('/api/faa/:code{[^/]+}', (c) => send(200, lookupFaaAirport(db, [decodeURIComponent(part(c, 3))])));
+
+app.get('/api/geocode', async (c) => {
+  const wait = lastGeocode + 1100 - Date.now();
+  if (wait > 0) await sleep(wait);
+  lastGeocode = Date.now();
+  const r = await fetch(
+    'https://nominatim.openstreetmap.org/search?format=json&limit=6&q=' + encodeURIComponent(queryOf(c).get('q') || ''),
+    { headers: { 'User-Agent': UA } },
+  );
+  const items = (await r.json()) as { display_name: string; lat: string; lon: string }[];
+  return send(
+    200,
+    items.map((o) => ({ name: o.display_name, lat: +o.lat, lon: +o.lon })),
+  );
+});
+
+app.get('/api/probe', async (c) => {
+  const q = queryOf(c);
+  return send(200, await probeAll(SOURCES, Number(q.get('lat')), Number(q.get('lon'))));
+});
+app.post('/api/estimate', async (c) => send(200, await estimateSelection(SOURCES, await readBody<EstimateRequest>(c))));
+app.post('/api/jobs', async (c) => send(200, await createJob(SOURCES, db, await readBody<CreateJobInput>(c))));
+app.get('/api/jobs', () => send(200, listJobSummaries()));
+
+app.get('/api/build-place', () => send(200, [...BUILD_JOBS.values()].reverse()));
+app.get('/api/build-place/:id{[^/]+}', (c) => {
+  const job = BUILD_JOBS.get(part(c, 3));
+  if (!job) throw httpErr(404, 'no such build job');
+  return send(200, job);
+});
+app.post('/api/build-place/:id{[^/]+}/cancel', (c) => send(200, cancelBuildPlace(part(c, 3))));
+app.get('/api/game', async () => {
+  const [up, builderUp] = await Promise.all([serverUp(5173), serverUp(5180)]);
+  return send(200, { up, builderUp });
+});
+app.put('/api/content/targets', async (c) => {
+  const body = await readBody<{ key: string; targets: Parameters<typeof setTargets>[2]; revision: string }>(c);
+  try {
+    setTargets(path.resolve(ROOT, '../../..'), body.key, body.targets, body.revision);
+    return send(200, { ok: true });
+  } catch (e) {
+    return send(e instanceof Error && e.message === 'conflict' ? 409 : 400, { error: String(e) });
+  }
+});
+app.get('/api/content', async () => send(200, await contentRows()));
+app.get('/api/places', async () => send(200, {
+  currentBuilderVersion: BUILDER_VERSION,
+  places: await listPlaceRows(),
+  batch: ACTIVE_BATCH,
+  builds: [...BUILD_JOBS.values()].filter((j) => j.status === 'running'),
+}));
+app.post('/api/places', async (c) => {
+  // A new place: its settings only, until it is built.
+  const body = await readBody<Partial<PlaceSettings>>(c);
+  const code = body.code ? String(body.code).trim().toUpperCase() : undefined;
+  const name = String(body.name || code || '').trim();
+  if (!name) throw httpErr(400, 'A new place needs a name or an airport code.');
+  const slug = slugFor(code || name);
+  const existing = settingsOf(slug, (await loadBuiltPlaces()).find((b) => b.slug === slug));
+  if (existing) return send(200, { slug, existed: true });
+  try {
+    saveSettings(slug, {}, {
+      slug, kind: body.kind ?? (code ? 'airport' : 'field'), name, ...(code ? { code } : {}), lat: Number(body.lat), lon: Number(body.lon),
+    });
+  } catch (e) {
+    throw httpErr(400, e instanceof Error ? e.message : String(e));
+  }
+  return send(200, { slug, existed: false });
+});
+/** A place and what to do with it: /api/places/:slug, /api/places/:slug/:action. */
+async function place(c: Ctx): Promise<Response> {
+  const slug = part(c, 3);
+  const action = part(c, 4) ?? '';
+  const method = c.req.method;
+  const builtOf = async () => (await loadBuiltPlaces()).find((b) => b.slug === slug) ?? null;
+  if (method === 'GET' && !action) {
+    const d = await placeDetail(slug, db);
+    if (!d) throw httpErr(404, 'no such place');
+    return send(200, d);
+  }
+  if (method === 'PATCH' && action === 'settings') {
+    const base = settingsOf(slug, await builtOf());
+    if (!base) throw httpErr(404, 'no such place');
     try {
-      saveSettings(slug, {}, {
-        slug, kind: body.kind ?? (code ? 'airport' : 'field'), name, ...(code ? { code } : {}), lat: Number(body.lat), lon: Number(body.lon),
-      });
+      return send(200, saveSettings(slug, await readBody<SettingsPatch>(c), base));
     } catch (e) {
       throw httpErr(400, e instanceof Error ? e.message : String(e));
     }
-    return send(res, 200, { slug, existed: false });
   }
-  if ((m = /^\/api\/places\/([a-z0-9-]+)(\/[a-z-]+)?$/.exec(p))) {
-    const slug = m[1];
-    const action = m[2]?.slice(1) ?? '';
-    const builtOf = async () => (await loadBuiltPlaces()).find((b) => b.slug === slug) ?? null;
-    if (req.method === 'GET' && !action) {
-      const d = await placeDetail(slug, db);
-      if (!d) throw httpErr(404, 'no such place');
-      return send(res, 200, d);
-    }
-    if (req.method === 'PATCH' && action === 'settings') {
-      const base = settingsOf(slug, await builtOf());
-      if (!base) throw httpErr(404, 'no such place');
-      try {
-        return send(res, 200, saveSettings(slug, await readBody<SettingsPatch>(req), base));
-      } catch (e) {
-        throw httpErr(400, e instanceof Error ? e.message : String(e));
-      }
-    }
-    if (req.method === 'POST' && action === 'build') {
-      const st = ensureSettings(slug, await builtOf());
-      if (!st) throw httpErr(404, 'no such place');
-      const run = await readBody<{ world?: boolean; noCache?: boolean; clean?: boolean }>(req);
-      let args: string[];
-      try {
-        args = buildArgs(st, run);
-      } catch (e) {
-        throw httpErr(400, e instanceof Error ? e.message : String(e));
-      }
-      return send(res, 200, startBuildPlace(slug, args));
-    }
-    if (req.method === 'POST' && action === 'bundle') {
-      // Bundled needs Online, so the same version is everywhere (design/README.md, Published vs bundled).
-      const released = syncPlaceToWeb(slug);
-      if (ensureSettings(slug, await builtOf())) saveSettings(slug, { online: true });
-      return send(res, 200, released);
-    }
-    if (req.method === 'DELETE' && action === 'bundle') {
-      unbundlePlace(slug);
-      return send(res, 200, { slug });
-    }
-    if (req.method === 'GET' && action === 'players') {
-      const store = q.get('store');
-      if (!isStoreId(store)) throw httpErr(400, 'no such store');
-      const address = addressOf(store);
-      return send(res, 200, address ? { address, state: await playerState(STORES[store], slug) } : { settings: R2_FILE });
-    }
-    if (req.method === 'POST' && action === 'players') {
-      const { store, change } = await readBody<{ store?: unknown; change?: unknown }>(req);
-      if (!isStoreId(store)) throw httpErr(400, 'no such store');
-      // The server answers the whole local network.
-      if (store !== 'practice' && !['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress ?? '')) {
-        throw httpErr(403, 'Online stores can be changed only on the computer that runs Geodata.');
-      }
-      if (change === 'release') {
-        if (anyBuildRunning()) throw httpErr(409, 'Wait for the running build to finish.');
-        return send(res, 200, await releaseToPlayers(STORES[store], slug, ({ kind, tile }) => getOrBakeWorldTile(db, kind, tile, PLACES_DIR)));
-      }
-      if (change === 'undo') return send(res, 200, await undoRelease(STORES[store], slug));
-      if (change === 'withdraw') return send(res, 200, await withdraw(STORES[store], slug));
-      throw httpErr(400, 'no such change');
-    }
-    if (req.method === 'POST' && action === 'open-folder') {
-      const built = await builtOf();
-      if (!built) throw httpErr(404, 'not built');
-      openFolder(built.dir);
-      return send(res, 200, { dir: built.dir });
-    }
-    if ((req.method === 'POST' && action === 'archive') || (req.method === 'DELETE' && !action)) {
-      // "Delete build" moves the build to data/places-archive/ (kept, not deleted); "Delete everything"
-      // also forgets the settings, and needs the place out of the app first.
-      if (anyBuildRunning()) throw httpErr(409, 'Wait for the running build to finish.');
-      const built = await builtOf();
-      if (!action && built && built.syncState !== 'unshipped') throw httpErr(409, 'Remove it from the app first (Release step).');
-      let archivedTo: string | null = null;
-      if (built) {
-        const stamp = new Date().toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15);
-        const archive = path.join(DATA, 'places-archive');
-        archivedTo = path.join(archive, `${slug}-${stamp}`);
-        await fsp.mkdir(archive, { recursive: true });
-        try {
-          await fsp.rename(built.dir, archivedTo);
-        } catch (e) {
-          if ((e as NodeJS.ErrnoException).code !== 'EXDEV') throw e;
-          await fsp.cp(built.dir, archivedTo, { recursive: true });
-          await fsp.rm(built.dir, { recursive: true });
-        }
-        writePlacesIndex(PLACES_DIR);
-      }
-      if (action === 'archive' && built && !readSettings(slug)) {
-        // Keep what the build implied, so the place stays in the list and can be built again.
-        const st = settingsOf(slug, built)!;
-        saveSettings(slug, {}, st);
-      }
-      if (!action) deleteSettings(slug);
-      if (!built && action === 'archive') throw httpErr(404, 'not built');
-      return send(res, 200, { slug, archivedTo });
-    }
-    if (req.method === 'PUT' && (action === 'name' || action === 'bundle-in')) {
-      // Into the built place.json too, without a rebuild (place/edits.ts).
-      if (anyBuildRunning()) throw httpErr(409, 'Wait for the running build to finish.');
-      const base = settingsOf(slug, await builtOf());
-      if (!base) throw httpErr(404, 'no such place');
-      const body = await readBody<{ name?: unknown; bundleIn?: unknown }>(req);
-      try {
-        const { settings, manifest } = editPlace(PLACES_DIR, slug, base, action === 'name'
-          ? { name: String(body.name ?? '') }
-          : { bundleIn: (body.bundleIn ?? []) as BuildTarget[] });
-        return send(res, 200, { settings, version: manifest?.version ?? null });
-      } catch (e) {
-        throw httpErr(400, e instanceof Error ? e.message : String(e));
-      }
-    }
-    if (req.method === 'PUT' && action === 'flying-area') {
-      if (anyBuildRunning()) throw httpErr(409, 'Wait for the running build to finish.');
-      const body = await readBody<{ area: { x?: unknown; z?: unknown; half_m?: unknown } | null }>(req);
-      try {
-        const saved = saveFlyingArea(PLACES_DIR, slug, body.area ?? null);
-        // Kept in the settings too, so the next build has it.
-        if (ensureSettings(slug, await builtOf())) saveSettings(slug, { flyingArea: saved.flyingArea ?? null });
-        return send(res, 200, { slug: saved.slug, version: saved.version, flyingArea: saved.flyingArea ?? null });
-      } catch (e) {
-        throw httpErr(400, e instanceof Error ? e.message : String(e));
-      }
-    }
-  }
-  if (req.method === 'GET' && p === '/api/aeroways') {
-    const lat = Number(q.get('lat') ?? NaN), lon = Number(q.get('lon') ?? NaN);
-    const radius = Math.min(6000, Math.max(500, Number(q.get('radius')) || 2500));
-    if (!Number.isFinite(lat) || !Number.isFinite(lon)) throw httpErr(400, 'lat and lon are needed');
-    return send(res, 200, await airportAeroways(db, { lat, lon, elevation: 0 }, radius, Number(q.get('runway')) || 0, PLACES_DIR));
-  }
-  if (req.method === 'POST' && p === '/api/batch-build') {
-    const body = await readBody<{ mode?: 'outdated' | 'all' | 'slugs'; slugs?: string[]; world?: boolean; autoSync?: boolean }>(req);
-    return send(res, 200, await startBatchBuild(body));
-  }
-  if (req.method === 'GET' && p === '/api/batch-build') {
-    return send(res, 200, ACTIVE_BATCH);
-  }
-  if (req.method === 'POST' && p === '/api/batch-build/cancel') {
-    return send(res, 200, cancelBatchBuild());
-  }
-  if (req.method === 'GET' && p === '/api/storage') {
-    return send(res, 200, await storageReport(q.get('refresh') === '1'));
-  }
-  if (req.method === 'DELETE' && (m = /^\/api\/storage\/cache\/([\w.-]+)$/.exec(p))) {
+  if (method === 'POST' && action === 'build') {
+    const st = ensureSettings(slug, await builtOf());
+    if (!st) throw httpErr(404, 'no such place');
+    const run = await readBody<{ world?: boolean; noCache?: boolean; clean?: boolean }>(c);
+    let args: string[];
     try {
-      await deleteUnusedCache(m[1]);
+      args = buildArgs(st, run);
     } catch (e) {
-      throw httpErr(409, e instanceof Error ? e.message : String(e));
+      throw httpErr(400, e instanceof Error ? e.message : String(e));
     }
-    return send(res, 200, { deleted: m[1] });
+    return send(200, startBuildPlace(slug, args));
   }
-
-  if (req.method === 'POST' && (m = /^\/api\/jobs\/([^/]+)\/(cancel|resume)$/.exec(p))) {
-    const job = JOBS.get(m[1]);
-    if (!job) throw httpErr(404, 'no such job');
-    if (m[2] === 'cancel') {
-      job.cancel = true;
-    } else if (!job.running) {
-      const body = await readBody<{ override?: boolean }>(req);
-      job.manifest.request.override = job.manifest.request.override || !!body.override;
-      runJob(job, db).catch((e) => console.error(e));
+  if (method === 'POST' && action === 'bundle') {
+    // Bundled needs Online, so the same version is everywhere (design/README.md, Published vs bundled).
+    const released = syncPlaceToWeb(slug);
+    if (ensureSettings(slug, await builtOf())) saveSettings(slug, { online: true });
+    return send(200, released);
+  }
+  if (method === 'DELETE' && action === 'bundle') {
+    unbundlePlace(slug);
+    return send(200, { slug });
+  }
+  if (method === 'GET' && action === 'players') {
+    const store = queryOf(c).get('store');
+    if (!isStoreId(store)) throw httpErr(400, 'no such store');
+    const address = addressOf(store);
+    return send(200, address ? { address, state: await playerState(STORES[store], slug) } : { settings: R2_FILE });
+  }
+  if (method === 'POST' && action === 'players') {
+    const { store, change } = await readBody<{ store?: unknown; change?: unknown }>(c);
+    if (!isStoreId(store)) throw httpErr(400, 'no such store');
+    // The server answers the whole local network.
+    if (store !== 'practice' && !['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(c.env.incoming.socket.remoteAddress ?? '')) {
+      throw httpErr(403, 'Online stores can be changed only on the computer that runs Geodata.');
     }
-    return send(res, 200, jobSummary(job));
-  }
-
-  if (req.method === 'GET' && (m = /^\/api\/tile\/([^/]+)\/(\d+)\/(\d+)\/(\d+)$/.exec(p))) {
-    const s = SOURCES.find((x) => x.id === m![1]);
-    if (!s) return send(res, 404, { error: 'unknown source' });
-    const [z, x, y] = [+m[2], +m[3], +m[4]];
-    if (!boxesIntersect(s.bboxes, tileWgsBBox(z, x, y))) return send(res, 404, { error: 'outside source region' });
-    const r = await getTile(s, z, x, y, 1);
-    if (r.status !== 'ok') {
-      return send(res, r.status === 'missing' ? 404 : 502, {
-        error: r.status === 'failed' ? r.error : 'missing',
-      });
+    if (change === 'release') {
+      if (anyBuildRunning()) throw httpErr(409, 'Wait for the running build to finish.');
+      return send(200, await releaseToPlayers(STORES[store], slug, ({ kind, tile }) => getOrBakeWorldTile(db, kind, tile, PLACES_DIR)));
     }
-    res.writeHead(200, { 'Content-Type': r.ct, 'Cache-Control': 'max-age=3600' });
-    res.end(r.buf);
-    return;
+    if (change === 'undo') return send(200, await undoRelease(STORES[store], slug));
+    if (change === 'withdraw') return send(200, await withdraw(STORES[store], slug));
+    throw httpErr(400, 'no such change');
   }
-
-  if (req.method === 'GET' && p.startsWith('/dl/')) {
-    const f = path.resolve(TILES_DIR, decodeURIComponent(p.slice(4)));
-    if (!f.startsWith(TILES_DIR + path.sep)) return send(res, 403, { error: 'forbidden' });
+  if (method === 'POST' && action === 'open-folder') {
+    const built = await builtOf();
+    if (!built) throw httpErr(404, 'not built');
+    openFolder(built.dir);
+    return send(200, { dir: built.dir });
+  }
+  if ((method === 'POST' && action === 'archive') || (method === 'DELETE' && !action)) {
+    // "Delete build" moves the build to data/places-archive/ (kept, not deleted); "Delete everything"
+    // also forgets the settings, and needs the place out of the app first.
+    if (anyBuildRunning()) throw httpErr(409, 'Wait for the running build to finish.');
+    const built = await builtOf();
+    if (!action && built && built.syncState !== 'unshipped') throw httpErr(409, 'Remove it from the app first (Release step).');
+    let archivedTo: string | null = null;
+    if (built) {
+      const stamp = new Date().toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15);
+      const archive = path.join(DATA, 'places-archive');
+      archivedTo = path.join(archive, `${slug}-${stamp}`);
+      await fsp.mkdir(archive, { recursive: true });
+      try {
+        await fsp.rename(built.dir, archivedTo);
+      } catch (e) {
+        if ((e as NodeJS.ErrnoException).code !== 'EXDEV') throw e;
+        await fsp.cp(built.dir, archivedTo, { recursive: true });
+        await fsp.rm(built.dir, { recursive: true });
+      }
+      writePlacesIndex(PLACES_DIR);
+    }
+    if (action === 'archive' && built && !readSettings(slug)) {
+      // Keep what the build implied, so the place stays in the list and can be built again.
+      const st = settingsOf(slug, built)!;
+      saveSettings(slug, {}, st);
+    }
+    if (!action) deleteSettings(slug);
+    if (!built && action === 'archive') throw httpErr(404, 'not built');
+    return send(200, { slug, archivedTo });
+  }
+  if (method === 'PUT' && (action === 'name' || action === 'bundle-in')) {
+    // Into the built place.json too, without a rebuild (place/edits.ts).
+    if (anyBuildRunning()) throw httpErr(409, 'Wait for the running build to finish.');
+    const base = settingsOf(slug, await builtOf());
+    if (!base) throw httpErr(404, 'no such place');
+    const body = await readBody<{ name?: unknown; bundleIn?: unknown }>(c);
     try {
-      const buf = await fsp.readFile(f);
-      return send(res, 200, buf, MIME[path.extname(f)] || 'application/octet-stream');
-    } catch {
-      return send(res, 404, { error: 'not found' });
+      const { settings, manifest } = editPlace(PLACES_DIR, slug, base, action === 'name'
+        ? { name: String(body.name ?? '') }
+        : { bundleIn: (body.bundleIn ?? []) as BuildTarget[] });
+      return send(200, { settings, version: manifest?.version ?? null });
+    } catch (e) {
+      throw httpErr(400, e instanceof Error ? e.message : String(e));
     }
   }
-
-  if (req.method === 'GET' && (m = /^\/places\/tiles\/(terrain|imagery|trees|buildings|aeroways|streets|water|piers|city)\/(\d+)\/(\d+)\/(\d+)\.(bin|jpg)$/.exec(p))) {
-    const kind = m[1] as DynamicTileKind;
-    const z = +m[2], x = +m[3], y = +m[4], ext = m[5];
-    const expectedExt = kind === 'imagery' ? 'jpg' : 'bin';
-    if (ext !== expectedExt) return send(res, 404, { error: 'not found' });
-    const f = path.resolve(PLACES_DIR, 'tiles', kind, String(z), String(x), `${y}.${ext}`);
-    if (!f.startsWith(PLACES_DIR + path.sep)) return send(res, 403, { error: 'forbidden' });
-    const mime = MIME[`.${ext}`] || 'application/octet-stream';
-    const tile = keptWorldTile(kind, f)
-      ?? (process.env.GEODATA_ON_DEMAND_TILES === '0' ? null : await getOrBakeWorldTile(db, kind, { z, x, y }, PLACES_DIR));
-    if (!tile) return send(res, 404, { error: 'not found' });
-    res.writeHead(200, { 'Content-Type': mime, 'Cache-Control': 'public, max-age=600' }); // they are remade while we work on them
-    res.end(tile);
-    return;
-  }
-
-  // The practice store, as players would download from it: VITE_PLACES_BASE_URL=places-dev/practice.
-  if (req.method === 'GET' && p.startsWith('/places/practice/')) {
-    const key = decodeURIComponent(p.slice('/places/practice/'.length));
-    const file = await STORES.practice.get(key).catch(() => undefined);
-    if (!file) return send(res, 404, { error: 'not found' });
-    res.writeHead(200, { 'Content-Type': MIME[path.extname(key)] || 'application/octet-stream', 'Cache-Control': cacheControlOf(key) });
-    res.end(file.data);
-    return;
-  }
-
-  // The dev CDN serves only promoted, digest-addressed data, never the draft library.
-  if (req.method === 'GET' && /^\/places\/content\/[a-f0-9]{64}\.json$/.test(p)) {
-    const { source } = readSource(path.resolve(ROOT, '../../..'));
-    const file = source.files.get(p.slice('/places/'.length));
-    return file ? send(res, 200, file) : send(res, 404, { error: 'not found' });
-  }
-  if (req.method === 'GET' && p === '/places/index.json' && !q.has('drafts')) {
-    // The dev stand-in for the online index: only published (or bundled) places, so the game downloads
-    // them as it will from the CDN. The game's dev server and previews built with drafts ask with ?drafts to see every build.
-    const built = await loadBuiltPlaces();
-    const index = JSON.parse(await fsp.readFile(path.join(PLACES_DIR, 'index.json'), 'utf8').catch(() => '{"places":[]}')) as { places?: { slug: string }[] };
-    index.places = (index.places ?? []).filter((e) => isListed(e.slug, built.find((b) => b.slug === e.slug)));
-    return send(res, 200, index);
-  }
-  // For the API's place search (pnpm places:load), not the game: /places/ is all the dev servers pass on.
-  if (req.method === 'GET' && p === '/airport-list/version') return send(res, 200, { version: await airportListVersion(db) });
-  if (req.method === 'GET' && p === '/airport-list') return send(res, 200, Buffer.from(await airportListText(db)), 'application/json');
-  if (req.method === 'GET' && p.startsWith('/places/')) {
-    const f = path.resolve(PLACES_DIR, decodeURIComponent(p.slice(8)));
-    if (!f.startsWith(PLACES_DIR + path.sep)) return send(res, 403, { error: 'forbidden' });
+  if (method === 'PUT' && action === 'flying-area') {
+    if (anyBuildRunning()) throw httpErr(409, 'Wait for the running build to finish.');
+    const body = await readBody<{ area: { x?: unknown; z?: unknown; half_m?: unknown } | null }>(c);
     try {
-      const buf = await fsp.readFile(f);
-      return send(res, 200, buf, MIME[path.extname(f)] || 'application/octet-stream');
-    } catch {
-      return send(res, 404, { error: 'not found' });
+      const saved = saveFlyingArea(PLACES_DIR, slug, body.area ?? null);
+      // Kept in the settings too, so the next build has it.
+      if (ensureSettings(slug, await builtOf())) saveSettings(slug, { flyingArea: saved.flyingArea ?? null });
+      return send(200, { slug: saved.slug, version: saved.version, flyingArea: saved.flyingArea ?? null });
+    } catch (e) {
+      throw httpErr(400, e instanceof Error ? e.message : String(e));
     }
   }
-
-  if (p.startsWith('/api/')) return send(res, 404, { error: 'not found' });
-  return serveUi(req, res, p);
+  return notFound(c);
 }
+app.all('/api/places/:slug{[a-z0-9-]+}', place);
+app.all('/api/places/:slug{[a-z0-9-]+}/:action{[a-z-]+}', place);
+app.get('/api/aeroways', async (c) => {
+  const q = queryOf(c);
+  const lat = Number(q.get('lat') ?? NaN), lon = Number(q.get('lon') ?? NaN);
+  const radius = Math.min(6000, Math.max(500, Number(q.get('radius')) || 2500));
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) throw httpErr(400, 'lat and lon are needed');
+  return send(200, await airportAeroways(db, { lat, lon, elevation: 0 }, radius, Number(q.get('runway')) || 0, PLACES_DIR));
+});
+app.post('/api/batch-build', async (c) => {
+  const body = await readBody<{ mode?: 'outdated' | 'all' | 'slugs'; slugs?: string[]; world?: boolean; autoSync?: boolean }>(c);
+  return send(200, await startBatchBuild(body));
+});
+app.get('/api/batch-build', () => send(200, ACTIVE_BATCH));
+app.post('/api/batch-build/cancel', () => send(200, cancelBatchBuild()));
+app.get('/api/storage', async (c) => send(200, await storageReport(queryOf(c).get('refresh') === '1')));
+app.delete('/api/storage/cache/:name{[\\w.-]+}', async (c) => {
+  const name = part(c, 4);
+  try {
+    await deleteUnusedCache(name);
+  } catch (e) {
+    throw httpErr(409, e instanceof Error ? e.message : String(e));
+  }
+  return send(200, { deleted: name });
+});
+
+app.post('/api/jobs/:id{[^/]+}/:what{cancel|resume}', async (c) => {
+  const job = JOBS.get(part(c, 3));
+  if (!job) throw httpErr(404, 'no such job');
+  if (part(c, 4) === 'cancel') {
+    job.cancel = true;
+  } else if (!job.running) {
+    const body = await readBody<{ override?: boolean }>(c);
+    job.manifest.request.override = job.manifest.request.override || !!body.override;
+    runJob(job, db).catch((e) => console.error(e));
+  }
+  return send(200, jobSummary(job));
+});
+
+app.get('/api/tile/:source{[^/]+}/:z{\\d+}/:x{\\d+}/:y{\\d+}', async (c) => {
+  const s = SOURCES.find((x) => x.id === part(c, 3));
+  if (!s) return send(404, { error: 'unknown source' });
+  const [z, x, y] = [+part(c, 4), +part(c, 5), +part(c, 6)];
+  if (!boxesIntersect(s.bboxes, tileWgsBBox(z, x, y))) return send(404, { error: 'outside source region' });
+  const r = await getTile(s, z, x, y, 1);
+  if (r.status !== 'ok') {
+    return send(r.status === 'missing' ? 404 : 502, {
+      error: r.status === 'failed' ? r.error : 'missing',
+    });
+  }
+  return new Response(r.buf as BodyInit, { headers: { 'Content-Type': r.ct, 'Cache-Control': 'max-age=3600' } });
+});
+
+app.get('/dl/*', async (c) => {
+  const f = path.resolve(TILES_DIR, decodeURIComponent(c.req.path.slice(4)));
+  if (!f.startsWith(TILES_DIR + path.sep)) return send(403, { error: 'forbidden' });
+  try {
+    const buf = await fsp.readFile(f);
+    return send(200, buf, MIME[path.extname(f)] || 'application/octet-stream');
+  } catch {
+    return send(404, { error: 'not found' });
+  }
+});
+
+app.get('/places/tiles/:kind{terrain|imagery|trees|buildings|aeroways|streets|water|piers|city}/:z{\\d+}/:x{\\d+}/:file{\\d+\\.(?:bin|jpg)}', async (c) => {
+  const kind = part(c, 3) as DynamicTileKind;
+  const [yName, ext] = part(c, 6).split('.');
+  const z = +part(c, 4), x = +part(c, 5), y = +yName;
+  const expectedExt = kind === 'imagery' ? 'jpg' : 'bin';
+  if (ext !== expectedExt) return send(404, { error: 'not found' });
+  const f = path.resolve(PLACES_DIR, 'tiles', kind, String(z), String(x), `${y}.${ext}`);
+  if (!f.startsWith(PLACES_DIR + path.sep)) return send(403, { error: 'forbidden' });
+  const mime = MIME[`.${ext}`] || 'application/octet-stream';
+  const tile = keptWorldTile(kind, f)
+    ?? (process.env.GEODATA_ON_DEMAND_TILES === '0' ? null : await getOrBakeWorldTile(db, kind, { z, x, y }, PLACES_DIR));
+  if (!tile) return send(404, { error: 'not found' });
+  return new Response(tile as BodyInit, { headers: { 'Content-Type': mime, 'Cache-Control': 'public, max-age=600' } }); // they are remade while we work on them
+});
+
+// The practice store, as players would download from it: VITE_PLACES_BASE_URL=places-dev/practice.
+app.get('/places/practice/*', async (c) => {
+  const key = decodeURIComponent(c.req.path.slice('/places/practice/'.length));
+  const file = await STORES.practice.get(key).catch(() => undefined);
+  if (!file) return send(404, { error: 'not found' });
+  return new Response(file.data as BodyInit, { headers: { 'Content-Type': MIME[path.extname(key)] || 'application/octet-stream', 'Cache-Control': cacheControlOf(key) } });
+});
+
+// The dev CDN serves only promoted, digest-addressed data, never the draft library.
+app.get('/places/content/:file{[a-f0-9]{64}\\.json}', (c) => {
+  const { source } = readSource(path.resolve(ROOT, '../../..'));
+  const file = source.files.get(c.req.path.slice('/places/'.length));
+  return file ? send(200, file) : send(404, { error: 'not found' });
+});
+app.get('/places/index.json', async (c, next) => {
+  // The game's dev server and previews built with drafts ask with ?drafts to see every build: the file itself, below.
+  if (queryOf(c).has('drafts')) return next();
+  // The dev stand-in for the online index: only published (or bundled) places, so the game downloads
+  // them as it will from the CDN.
+  const built = await loadBuiltPlaces();
+  const index = JSON.parse(await fsp.readFile(path.join(PLACES_DIR, 'index.json'), 'utf8').catch(() => '{"places":[]}')) as { places?: { slug: string }[] };
+  index.places = (index.places ?? []).filter((e) => isListed(e.slug, built.find((b) => b.slug === e.slug)));
+  return send(200, index);
+});
+// For the API's place search (pnpm places:load), not the game: /places/ is all the dev servers pass on.
+app.get('/airport-list/version', async () => send(200, { version: await airportListVersion(db) }));
+app.get('/airport-list', async () => send(200, Buffer.from(await airportListText(db)), 'application/json'));
+app.get('/places/*', async (c) => {
+  const f = path.resolve(PLACES_DIR, decodeURIComponent(c.req.path.slice(8)));
+  if (!f.startsWith(PLACES_DIR + path.sep)) return send(403, { error: 'forbidden' });
+  try {
+    const buf = await fsp.readFile(f);
+    return send(200, buf, MIME[path.extname(f)] || 'application/octet-stream');
+  } catch {
+    return send(404, { error: 'not found' });
+  }
+});
+
+/** Anything else: an API address nobody answers is a 404; the rest is the UI's. */
+function notFound(c: Ctx): Response | Promise<Response> {
+  if (c.req.path.startsWith('/api/')) return send(404, { error: 'not found' });
+  return serveUi(c);
+}
+app.notFound(notFound);
+app.onError((e) => {
+  // Hono wraps what is thrown that is not an Error: its message is the thing thrown.
+  const thrown = e.message === '' && e.cause !== undefined ? e.cause : e;
+  const code = thrown instanceof HttpError || thrown instanceof SyncError ? thrown.code : 500;
+  const msg = thrown instanceof Error ? thrown.message : String(thrown);
+  return send(code, { error: msg });
+});
 
 // ---------- the UI (src/ui, Vue + Vite) ----------
 const DIST = path.join(ROOT, 'dist');
 type ViteDev = { middlewares: (req: IncomingMessage, res: ServerResponse, next: () => void) => void };
 let VITE: ViteDev | null = null;
 
-async function serveUi(req: IncomingMessage, res: ServerResponse, p: string): Promise<void> {
+/** Vite's dev server answers on the request itself; what it does not know is a 404. */
+function viteAnswers(req: IncomingMessage, res: ServerResponse): void {
+  VITE!.middlewares(req, res, () => {
+    res.writeHead(404, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+    res.end(JSON.stringify({ error: 'not found' }));
+  });
+}
+
+async function serveUi(c: Ctx): Promise<Response> {
   if (VITE) {
-    await new Promise<void>((done) => VITE!.middlewares(req, res, () => {
-      send(res, 404, { error: 'not found' });
-      done();
-    }));
-    return;
+    viteAnswers(c.env.incoming, c.env.outgoing);
+    return RESPONSE_ALREADY_SENT;
   }
-  if (req.method !== 'GET') return send(res, 404, { error: 'not found' });
-  const file = path.resolve(DIST, '.' + decodeURIComponent(p));
+  if (c.req.method !== 'GET') return send(404, { error: 'not found' });
+  const file = path.resolve(DIST, '.' + decodeURIComponent(c.req.path));
   const inDist = file.startsWith(DIST + path.sep) && fs.existsSync(file) && fs.statSync(file).isFile();
   const target = inDist ? file : path.join(DIST, 'index.html');
   if (!fs.existsSync(target)) {
-    return send(res, 503, 'The UI is not built: run pnpm --filter geodata build:ui, or start it with pnpm dev.', 'text/plain; charset=utf-8');
+    return send(503, 'The UI is not built: run pnpm --filter geodata build:ui, or start it with pnpm dev.', 'text/plain; charset=utf-8');
   }
-  return send(res, 200, await fsp.readFile(target), MIME[path.extname(target)] || 'application/octet-stream');
+  return send(200, await fsp.readFile(target), MIME[path.extname(target)] || 'application/octet-stream');
 }
 
 function listen(server: http.Server, startPort: number, host: string, maxTries = 20): Promise<number> {
@@ -947,16 +942,25 @@ async function shouldOpenBrowser(): Promise<boolean> {
   return true;
 }
 
+const listener = getRequestListener(app.fetch, { overrideGlobalObjects: false });
+
 /**
  * Every request to the server: through the developer dashboard's guard first (this PC and paired
  * devices only; test/pairedOnly.test.ts), then the API, the places and the UI.
  */
 export function onRequest(req: IncomingMessage, res: ServerResponse): void {
   if (!allowDevice(req, res)) return;
-  handle(req, res).catch((e: unknown) => {
-    const code = e instanceof HttpError || e instanceof SyncError ? e.code : 500;
-    const msg = e instanceof Error ? e.message : String(e);
-    send(res, code, { error: msg });
+  // HEAD reaches no route (Hono would answer it as a GET): the UI's dev server's, or a 404.
+  if (req.method === 'HEAD') {
+    if (VITE && !new URL(req.url || '/', 'http://x').pathname.startsWith('/api/')) return viteAnswers(req, res);
+    res.writeHead(404, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+    res.end(JSON.stringify({ error: 'not found' }));
+    return;
+  }
+  listener(req, res).catch((e: unknown) => {
+    if (res.headersSent) return;
+    res.writeHead(500, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+    res.end(JSON.stringify({ error: e instanceof Error ? e.message : String(e) }));
   });
 }
 

@@ -334,9 +334,15 @@ importers:
 
   apps/tools/geodata:
     dependencies:
+      '@hono/node-server':
+        specifier: ^2.2.0
+        version: 2.2.0(hono@5.0.5)
       aws4fetch:
         specifier: ^1.0.20
         version: 1.0.20
+      hono:
+        specifier: ^5.0.5
+        version: 5.0.5
       leaflet:
         specifier: ^1.9.4
         version: 1.9.4
