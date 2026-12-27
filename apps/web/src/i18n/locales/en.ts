@@ -607,7 +607,7 @@ export const en = {
     taking: 'Taking a picture of the screen…', noPicture: 'The screen could not be pictured.',
     withPicture: 'Send the picture', drawOn: 'Draw on it to point at something', undo: 'Undo line', draw: 'Draw', drawn: 'Done drawing',
     add: '+ Add pictures or files', takeOut: (name: string) => `Take out ${name}`, refused: (name: string) => `${name} was not added: at most 4 pictures, saved flights or text files, 6 MB together.`,
-    goesWithIt: 'Your settings, what device this is, the game\'s log and, where it is recorded, your last minutes of flight go with it.',
+    goesWithIt: 'Your settings and what device this is go with it, and, unless you leave them out:', withFlight: 'The last minutes of your flight', withLog: 'The game\'s log',
     send: 'Send', sending: 'Sending…', cancel: 'Cancel', close: 'Close', again: 'Back',
     onItsWay: 'Saved. It is being sent now, and you can go on. Its number:', sent: 'Sent, thank you. Its number:', kept: 'No answer from the server: the report is kept here and goes by itself later. Its number:',
     failed: 'The report could not be sent.', copy: 'Copy', copied: 'Copied',

@@ -612,6 +612,7 @@ export async function bugReport(page: Page, note: Note) {
   await page.keyboard.press('F9');
   await page.locator('.dlg canvas').waitFor({ timeout: SLOW });
   await page.keyboard.type('Gone meanwhile');
+  for (const box of await page.locator('.dlg .along input').all()) await box.uncheck();
   await page.keyboard.press('Control+Enter');
   await page.locator('.dlg .number').waitFor({ timeout: SLOW }).catch(() => note('bug report: its number waits for the server'));
   await page.waitForTimeout(500);
@@ -620,6 +621,7 @@ export async function bugReport(page: Page, note: Note) {
   await page.reload();
   await next;
   if (!sent[2]?.includes('Gone meanwhile')) note('bug report: one on its way as the page went is lost');
+  for (const part of ['flight', 'log']) if (sent[2]?.includes(` name="${part}"; filename`)) note(`bug report: the ${part} is sent though left out`);
   for (const [what, body] of [['at once', sent[0]], ['once online', sent[1]]] as const) {
     for (const part of ['rmv The wing', number, 'name="screenshot"', 'name="log"', 'name="flight"', '"map":"marshfield"', '{"mine":1}', '"added1":"my flight.json"']) if (!body?.includes(part)) note(`bug report, ${what}: no ${part}`);
   }

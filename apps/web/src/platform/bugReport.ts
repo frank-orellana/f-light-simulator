@@ -131,18 +131,23 @@ export async function addable(file: File): Promise<Added | undefined> {
   return type && file.size <= BUG_FILES.added1.bytes ? { name, blob: new Blob([file], { type }) } : undefined;
 }
 
-async function gather(description: string, picture: HTMLCanvasElement | undefined, added: readonly Added[]): Promise<Unsent> {
+/** What goes along unless the player leaves it out: the last minutes flown, and the game's log. Of the page that died before, too. */
+export interface Along { flight: boolean; log: boolean }
+/** Whether this build records flights: else there is none to send. */
+export const recordsFlights = () => !!sources?.flight;
+
+async function gather(description: string, picture: HTMLCanvasElement | undefined, added: readonly Added[], along: Along): Promise<Unsent> {
   const files: Unsent['files'] = {};
   added.slice(0, BUG_ADDED.length).forEach(({ blob }, i) => { files[BUG_ADDED[i]] = blob; });
   const [dev, before, screenshot] = await Promise.all([devState(), pageBefore().catch(() => undefined), picture && pictureFile(picture)]);
   files.screenshot = screenshot;
-  files.log = asText(pageLog.text());
+  if (along.log) files.log = asText(pageLog.text());
   if (dev?.changes) files.changes = asText(dev.changes);
-  const flight = sources?.flight, now = safely(() => (flight ? joinPieces([flight.piece()], flight.meta()) : undefined));
+  const flight = along.flight ? sources?.flight : undefined, now = safely(() => (flight ? joinPieces([flight.piece()], flight.meta()) : undefined));
   if (typeof now === 'object' && now.samples.length) files.flight = asJson(now);
   if (before) {
-    files.previous = asText(await logOf(before.id).catch(() => undefined) ?? '');
-    const flown = before.flightMeta && joinPieces(await piecesOf(before.id).catch(() => []), before.flightMeta);
+    if (along.log) files.previous = asText(await logOf(before.id).catch(() => undefined) ?? '');
+    const flown = along.flight && before.flightMeta ? joinPieces(await piecesOf(before.id).catch(() => []), before.flightMeta) : undefined;
     if (flown?.samples.length) files.previousFlight = asJson(flown);
   }
   const info: Record<string, unknown> = {
@@ -150,6 +155,7 @@ async function gather(description: string, picture: HTMLCanvasElement | undefine
     ...(dev && { repo: { ...dev, changes: undefined } }),
     ...(before && { pageBefore: { ...before.info, opened: new Date(before.opened).toISOString(), lastSeen: new Date(before.at).toISOString(), died: before.id === crashedPage() } }),
     ...(added.length && { added: Object.fromEntries(added.map(({ name }, i) => [BUG_ADDED[i], name.slice(0, 200)])) }),
+    ...(!(along.flight && along.log) && { leftOut: [!along.flight && 'flight', !along.log && 'log'].filter(Boolean) }),
     settings: told(sources?.settings),
   };
   if (JSON.stringify(info).length > BUG_LIMITS.info) info.settings = 'left out: too large';
@@ -191,8 +197,8 @@ const UNSENT_MOST = 10;
  * loses nothing. The server takes one that comes twice for the same. `tell` hears 'sending' as soon as it is kept, so that
  * nobody waits for the network (a server that does not answer takes 20 s to give up on), and then how it went.
  */
-export async function sendBugReport(description: string, picture: HTMLCanvasElement | undefined, added: readonly Added[], tell: (result: BugResult) => void) {
-  const made = await gather(description, picture, added), { id } = made;
+export async function sendBugReport(description: string, picture: HTMLCanvasElement | undefined, added: readonly Added[], along: Along, tell: (result: BugResult) => void) {
+  const made = await gather(description, picture, added, along), { id } = made;
   const kept = await put('outbox', made).then(() => true, (err: unknown) => {
     logLine('warn', `bug report ${id}: not kept`, err); // storage blocked or full
     return false;

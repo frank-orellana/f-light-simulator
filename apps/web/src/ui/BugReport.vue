@@ -3,7 +3,7 @@
 // happened, a picture of the screen to draw on, send (platform/bugReport.ts). An app of its own (main.ts), so it still
 // works when the game's has failed.
 import { nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue';
-import { bugAlert, bugKeys, bugKind, bugOpen, bugPicture, bugSeen, addable, openBugReport, sendBugReport, type Added, type BugResult } from '../platform/bugReport';
+import { bugAlert, bugKeys, bugKind, bugOpen, bugPicture, bugSeen, addable, openBugReport, recordsFlights, sendBugReport, type Added, type Along, type BugResult } from '../platform/bugReport';
 import { BUG_ADDED, BUG_LIMITS } from '@f-light/core/bugReport';
 import { t } from '../i18n';
 
@@ -33,6 +33,7 @@ function paste(e: ClipboardEvent) {
   add(files).catch(() => { refused.value = files[0].name; });
 }
 const withPicture = ref(true);
+const along = ref<Along>({ flight: true, log: true });
 const sending = ref(false);
 const result = ref<BugResult>();
 const copied = ref(false);
@@ -89,6 +90,7 @@ watch(bugOpen, async (open) => {
   pen.value = false;
   refused.value = '';
   withPicture.value = true;
+  along.value = { flight: true, log: true };
   await nextTick();
   words.value?.focus();
 });
@@ -111,7 +113,7 @@ function submit() {
     }
     if (mine === opened) result.value = now; // not over a report begun since
   };
-  sendBugReport(said, withPicture.value && bugPicture.value ? sheet.value ?? undefined : undefined, files, tell).catch(() => { tell({ id: '', how: 'failed' }); });
+  sendBugReport(said, withPicture.value && bugPicture.value ? sheet.value ?? undefined : undefined, files, { ...along.value }, tell).catch(() => { tell({ id: '', how: 'failed' }); });
 }
 async function copyId() {
   try {
@@ -185,7 +187,11 @@ const resultText = { sending: () => t.bug.onItsWay, sent: () => t.bug.sent, kept
               </template>
             </div>
           </div>
-          <p class="note">{{ t.bug.goesWithIt }}</p>
+          <div class="along">
+            <span>{{ t.bug.goesWithIt }}</span>
+            <label v-if="recordsFlights()"><input v-model="along.flight" type="checkbox"> {{ t.bug.withFlight }}</label>
+            <label><input v-model="along.log" type="checkbox"> {{ t.bug.withLog }}</label>
+          </div>
           <div class="acts">
             <button type="button" @click="close">{{ t.bug.cancel }}</button>
             <button class="main" :disabled="sending || bugPicture === undefined">{{ sending ? t.bug.sending : t.bug.send }}</button>
@@ -245,8 +251,11 @@ canvas.out { opacity: 0.2; }
 .added button { border-color: transparent; background: none; }
 .refused { color: #ffb3a8; font-size: 13px; }
 .under { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 40px; font-size: 13px; }
-.under span, .note { color: #a9b8c6; font-size: 13px; }
-.under label { display: flex; align-items: center; gap: 6px; }
+.under span, .along { color: #a9b8c6; font-size: 13px; }
+.along { display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; }
+.along span { flex: 1 1 100%; }
+.along label { min-height: 36px; color: #eef3f7; font-size: 14px; }
+.under label, .along label { display: flex; align-items: center; gap: 6px; }
 .under button { min-height: 36px; padding: 0 10px; white-space: nowrap; }
 /* Always in sight, however far the dialog scrolls. */
 .acts { position: sticky; bottom: calc(-1 * var(--pad)); margin: 0 calc(-1 * var(--pad)) calc(-1 * var(--pad)); padding: 10px var(--pad) var(--pad); background: inherit; display: flex; justify-content: flex-end; gap: 10px; }

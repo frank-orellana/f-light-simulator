@@ -588,7 +588,7 @@ export const es: Messages = {
     taking: 'Tomando una imagen de la pantalla…', noPicture: 'No se pudo tomar una imagen de la pantalla.',
     withPicture: 'Enviar la imagen', drawOn: 'Dibuja encima para señalar algo', undo: 'Deshacer línea', draw: 'Dibujar', drawn: 'Dejar de dibujar',
     add: '+ Añadir imágenes o archivos', takeOut: (name: string) => `Quitar ${name}`, refused: (name: string) => `${name} no se añadió: como mucho 4 imágenes, vuelos guardados o textos, 6 MB en total.`,
-    goesWithIt: 'Se envían también tus ajustes, qué dispositivo es, el registro del juego y, si se graba, tus últimos minutos de vuelo.',
+    goesWithIt: 'Tus ajustes y el tipo de dispositivo van con él y, salvo que los quites:', withFlight: 'Los últimos minutos de tu vuelo', withLog: 'El registro del juego',
     send: 'Enviar', sending: 'Enviando…', cancel: 'Cancelar', close: 'Cerrar', again: 'Volver',
     onItsWay: 'Guardado. Se está enviando y ya puedes seguir. Su número:', sent: 'Enviado, gracias. Su número:', kept: 'El servidor no responde: el aviso queda guardado aquí y se enviará solo más tarde. Su número:',
     failed: 'No se pudo enviar el aviso.', copy: 'Copiar', copied: 'Copiado',
