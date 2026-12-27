@@ -123,8 +123,8 @@ function itemStyle(item: PlacedOsdItem) {
   return { ...style, ...(lifted && (low.value ? lowRace(besideRace(), scaleOf(item)) : RACE_LIFT)), ...(item === 'droneOsd' && underCard()), '--osd-bg': `rgba(0, 0, 0, ${osdOpacity(props.osd, item)})` };
 }
 
-/** What the right edge holds beside the race info on a low screen, px: the help button, or a phone's flaps' buttons. */
-const besideRace = () => (!props.flapsLever || !compact.value ? 48 : short.value ? 262 : 92);
+/** What the right edge holds beside the race info on a low screen, px: the help button, or a phone's flaps' buttons; on a very low one the stick, which reaches up to it. */
+const besideRace = () => (short.value ? (props.flapsLever ? 276 : 190) : props.flapsLever && compact.value ? 92 : 48);
 
 /** On a phone on its side a lesson's or mission's card lies over the top of the drone OSD: it goes under the card, smaller where that is too low. */
 function underCard() {
