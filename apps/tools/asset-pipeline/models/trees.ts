@@ -28,5 +28,5 @@ if (run.status !== 0 || !line) {
   process.exit(1);
 }
 renameSync(join(out, 'solids.json'), join(root, 'packages/core/src/data/trees.json'));
-addOutlines(out);
+await addOutlines(out);
 console.log(line);

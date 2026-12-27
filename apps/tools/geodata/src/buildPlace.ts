@@ -29,12 +29,12 @@ import { FOREST_TYPE_SOURCE_ID } from './place/forestTypes.ts';
 import { buildImage } from './place/ground.ts';
 import {
   BUILDER_ID, ftToM, PLACE_SCHEMA, type PlaceDetailZone, type PlaceFile, type PlaceTier,
-  type PlaceLandmark, type PlaceManifest, type PlaceRunway, type PlaceSource, type Vec3,
+  type PlaceLandmark, type PlaceManifest, type PlaceRunway, type PlaceSource,
 } from './place/manifest.ts';
 import {
   defaultDetailZone, imageryForSource, regionalDefaultsFor, resolveImageryRings, type RingOverrides,
 } from './place/recipes.ts';
-import { checkFlyingArea, closeGround, flattenFor, longestOf, resolveSpots, roundAll, runwayAxes } from './place/plan.ts';
+import { checkFlyingArea, closeGround, flattenFor, resolveSpots, roundAll, runwayAxes } from './place/plan.ts';
 import {
   DEFAULT_WORLD_KM, findSettings, saveSettings, settingsFromManifest, slugFor, type AreaBox, type PlaceSettings,
 } from './place/settings.ts';
@@ -48,7 +48,7 @@ import { bakeSingleTerrainTile, bakeWorldTiles } from './place/worldTerrain.ts';
 import { bakeWorldTrees } from './place/worldTrees.ts';
 
 const BUILDER = BUILDER_ID;
-const STEPS = ['ground', 'terrain', 'features'] as const;
+type Step = 'ground' | 'terrain' | 'features';
 
 // --- Arguments ---------------------------------------------------------------------------
 
@@ -70,8 +70,8 @@ if (network.offline && network.noCache) {
 }
 const only = flag('only')?.split(',').filter(Boolean);
 const noFeatures = flag('no-features') !== undefined;
-const stepAsked = (s: (typeof STEPS)[number]) => !only || only.includes(s);
-const doStep = (s: (typeof STEPS)[number]) => stepAsked(s) && !(s === 'features' && noFeatures);
+const stepAsked = (s: Step) => !only || only.includes(s);
+const doStep = (s: Step) => stepAsked(s) && !(s === 'features' && noFeatures);
 const placesDir = flag('out') || PLACES_DIR;
 const sourceOverride = flag('source')?.trim() || undefined;
 const numFlag = (name: string): number | undefined => {
@@ -253,7 +253,6 @@ const axes = runwayAxes(origin, runways);
 const flatten = airport ? flattenFor(airport.icao ?? airport.id, axes) : closeGround(place.name, place.sharpAreas ?? []);
 
 const main = roundAll(flatten), airportRadiusM = main?.radius ?? 700;
-const longestRunway = longestOf(axes);
 const regional = regionalDefaultsFor(region.state, region.country);
 
 /** Photos baked into the place: the settings' source (or --source); none means the game streams world photos. */

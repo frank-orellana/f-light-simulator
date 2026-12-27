@@ -16,21 +16,6 @@ const BASE_URL = 'https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021
 const UA = 'geodata place builder';
 const INITIAL_HEADER_BYTES = 32768;
 
-/** ESA WorldCover 2021 official class codes (v200). */
-export const ESA_CLASS = {
-  TREE_COVER: 10,
-  SHRUBLAND: 20,
-  GRASSLAND: 30,
-  CROPLAND: 40,
-  BUILT_UP: 50,
-  BARE: 60,
-  SNOW_ICE: 70,
-  WATER: 80,
-  HERB_WETLAND: 90,
-  MANGROVES: 95,
-  MOSS_LICHEN: 100,
-} as const;
-
 interface CogIndex {
   tileId: string;
   url: string;

@@ -19,7 +19,7 @@ import { FLAT, rtinFor, type GridMesh } from '@f-light/core/rtin';
 import { cutGround } from '@f-light/core/tunnels';
 import { decodeTerrain, terrainHeight, terrainReach, type TerrainChunk } from '@f-light/core/terrain';
 import {
-  ancestorTile, COARSE_ZOOMS, MAX_TERRAIN_ZOOM, TILE_K, sampleSubChunk, skirtDepth, tileName, tileRect, tilesAround, WORLD_PHOTO_VERSION, WORLD_TILES, type DetailZone, type TileChoice, type TileKey,
+  ancestorTile, COARSE_ZOOMS, MAX_TERRAIN_ZOOM, TILE_K, sampleSubChunk, skirtDepth, tileName, tileRect, tilesAround, WORLD_TILES, type DetailZone, type TileChoice, type TileKey,
 } from '@f-light/core/worldTiles';
 import type { FarVersion } from '@f-light/core/terrainMesh';
 import { cityZones } from '@f-light/core/cityModels';

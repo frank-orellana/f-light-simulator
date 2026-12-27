@@ -10,7 +10,6 @@ export function bytes(b: number): string {
   return `${Math.max(0, Math.round(b / 1e3))} KB`;
 }
 export const mb = (b: number) => (b / 1e6).toFixed(1);
-export const num = (n: number) => n.toLocaleString(locale());
 
 /** A stored (UTC) time as a short date in this computer's zone; today shows the time. */
 export function day(t: string | null | undefined): string {

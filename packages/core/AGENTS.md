@@ -9,3 +9,6 @@ Simulation, game rules and shared types, used by the game, the server and the to
   `mission/`).
 - Flight model: ../../docs/FLIGHT_MODEL.md ("For agents" first). Controllers:
   ../../docs/CONTROLLERS.md and ../../docs/CONTROLLER_DB.md.
+- Properties that hold for any input (a file reads back what was written, a rotation keeps
+  lengths) go in `test/properties.test.ts` with fast-check; a failure prints the smallest input
+  and the seed that replays it (`fc.assert(..., { seed })`).

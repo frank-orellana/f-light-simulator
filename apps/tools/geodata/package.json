@@ -46,7 +46,9 @@
     "web-dev-dashboard": "^0.4.1"
   },
   "dependencies": {
+    "@hono/node-server": "^2.2.0",
     "aws4fetch": "^1.0.20",
+    "hono": "^5.0.5",
     "leaflet": "^1.9.4",
     "simple-i18n-ts": "^0.2.2",
     "vue": "^3.5.48"

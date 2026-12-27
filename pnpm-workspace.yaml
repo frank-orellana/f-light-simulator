@@ -7,6 +7,8 @@ packages:
 allowBuilds:
   esbuild: true
   workerd: true
+  # ast-grep's postinstall only links its platform binary (no download), so each run skips a lookup.
+  "@ast-grep/cli": true
   electron-winstaller: false # for Squirrel installers; ours are NSIS (apps/desktop/installer.ts)
   # The developer dashboard (github.com/frank-orellana/web-dev-dashboard) builds its server and UI
   # when installed from git. The key names the exact commit: update it with the dependency.

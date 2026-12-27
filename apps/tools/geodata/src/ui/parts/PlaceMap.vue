@@ -6,7 +6,6 @@ import type { SharpArea } from '../../place/sharpAreas.ts';
 import L from 'leaflet';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { t } from '../../i18n/index.ts';
-import { api } from '../api.ts';
 import { store } from '../store.ts';
 import RaceChip from './RaceChip.vue';
 import { SPOT_KINDS, type PlaceDetail, type Runway, type SpotKind } from '../types.ts';

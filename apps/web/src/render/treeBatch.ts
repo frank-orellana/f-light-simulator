@@ -118,7 +118,6 @@ class TreeHost extends Mesh {
 
 const sameWorld = (a: Matrix, b: Matrix) => a === b || a.isIdentity() && b.isIdentity();
 
-export type TreeBatches = ReturnType<typeof createTreeBatches>;
 export function createTreeBatches(scene: Scene) {
   /** By the material and the shape. */
   const hosts = new Map<string, TreeHost>(), order = createTreeOrder(scene);

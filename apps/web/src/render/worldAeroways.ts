@@ -22,7 +22,7 @@ import { heightAt, type FieldMap } from '@f-light/core/map';
 import { airlinerSolids, isTaken, paintOf } from '@f-light/core/model/airliners';
 import type { SceneryDetail } from '@f-light/core/settings';
 import { taxiwaySigns, type HoldBar } from '@f-light/core/taxiwaySigns';
-import { terrainReach, type TerrainChunk } from '@f-light/core/terrain';
+import { terrainReach } from '@f-light/core/terrain';
 import { tileName, tileRect, type TileKey } from '@f-light/core/worldTiles';
 import {
   createAerowaySurfaceChecker, decodeWorldAeroways, defaultTaxiwayWidth,

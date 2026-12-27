@@ -6,8 +6,8 @@ import { resolvedChannels } from './layouts.ts';
 
 /** Its buttons in the order of their numbers on Windows (the manual's B1..B5, F1, F2, X/A/B/Y). */
 const BUTTON_PARTS = ['trigger', 'f2', 'b1', 'b2', 'x', 'a', 'b', 'y', 'b3', 'b4', 'view', 'menu', 'prev', 'next', 'b5'] as const;
-const AXIS_PARTS = ['roll', 'pitch', 'twist', 'throttle', 'rocker', 'hat'] as const;
-export type HotasPart = typeof AXIS_PARTS[number] | typeof BUTTON_PARTS[number] | 'guide';
+type AxisPart = 'roll' | 'pitch' | 'twist' | 'throttle' | 'rocker' | 'hat';
+export type HotasPart = AxisPart | typeof BUTTON_PARTS[number] | 'guide';
 
 const NAMES: [RegExp, HotasPart][] = [
   [/twist/, 'twist'], [/throttle/, 'throttle'], [/rocker|rudder/, 'rocker'], [/\bhat\b|\bpov\b/, 'hat'],

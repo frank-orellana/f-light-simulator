@@ -40,7 +40,7 @@ try {
   mkdirSync(out, { recursive: true });
   for (const [name, image] of Object.entries(images)) writeFileSync(join(out, `${name}.png`), png(image));
   writeFileSync(join(out, 'trees.json'), JSON.stringify(info, null, 1));
-  addOutlines(out);
+  await addOutlines(out);
   console.log(`Wrote ${out}`, info.radius);
 } finally {
   await browser.close();

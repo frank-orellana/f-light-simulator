@@ -45,11 +45,14 @@
     "trees": "pnpm --filter asset-pipeline trees",
     "measure-trees": "pnpm --filter geodata measure-trees",
     "ground": "pnpm --filter asset-pipeline ground",
+    "knip": "knip",
     "lint": "eslint \"apps/**/src/**/*.{ts,vue}\" \"packages/core/src/**/*.ts\" --max-warnings 0"
   },
   "devDependencies": {
+    "@ast-grep/cli": "^0.51.4",
     "eslint": "^10.17.0",
     "eslint-plugin-vue": "^10.14.0",
+    "knip": "^6.58.0",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.77.0",
     "vue-eslint-parser": "^10.5.1",

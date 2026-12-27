@@ -148,6 +148,8 @@ const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'obj
 const isNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 const isVec3 = (v: unknown): v is Vec3 => Array.isArray(v) && v.length === 3 && v.every(isNumber);
 const oneOf = <T extends string>(v: unknown, options: readonly T[]): v is T => options.includes(v as T);
+/** A value as String writes it; JSON such as {"toString": 1} breaks String, and is shown as an object. */
+const shown = (v: unknown) => { try { return String(v); } catch { return Object.prototype.toString.call(v); } };
 
 /**
  * A track from JSON (a built-in file, an import, the builder), checked: throws TrackError
@@ -167,7 +169,7 @@ function readTrack(json: unknown, draft: boolean): RaceTrack {
   const fail = (p: string) => { problems.push(p); };
   if (!isObject(json)) throw new TrackError(['not an object']);
   const t = json;
-  if (t.version !== TRACK_VERSION) fail(`version ${String(t.version)} (expected ${TRACK_VERSION})`);
+  if (t.version !== TRACK_VERSION) fail(`version ${shown(t.version)} (expected ${TRACK_VERSION})`);
   if (typeof t.id !== 'string' || !t.id) fail('id');
   if (typeof t.map !== 'string' || !t.map) fail('map');
   if (!oneOf(t.layout, ['oneWay', 'circuit'] as const)) fail('layout');

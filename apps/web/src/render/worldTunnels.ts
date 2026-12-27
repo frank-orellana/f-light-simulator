@@ -71,7 +71,7 @@ function build(b: Bore, { mouths, cuttings }: ReturnType<typeof tunnelWalls>, sc
   for (const [along, way] of [[first, -1], [last, 1]]) {
     const away = [b.ux * way, 0, b.uz * way];
     out.face([at(along, -half, -2), at(along, -half, 0), at(along, half, 0), at(along, half, -2)], away, CONCRETE);
-    for (const { from, to, side, tops } of cuttings) if (Math.abs(to - along) < 0.01) {
+    for (const { to, side, tops } of cuttings) if (Math.abs(to - along) < 0.01) {
       const [near, far] = [side * half, side * (half + LINING)], up = tops[1] - roadAt(b, along);
       out.face([at(along, near, -2), at(along, near, up), at(along, far, up), at(along, far, -2)], away, CONCRETE);
     }
