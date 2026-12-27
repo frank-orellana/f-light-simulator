@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 140">
+  <defs>
+    <linearGradient id="hl-body" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#334155" />
+      <stop offset="60%" stop-color="#1e293b" />
+      <stop offset="100%" stop-color="#0f172a" />
+    </linearGradient>
+    <linearGradient id="hl-glass" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#bae6fd" />
+      <stop offset="55%" stop-color="#38bdf8" />
+      <stop offset="100%" stop-color="#0369a1" />
+    </linearGradient>
+  </defs>
+
+  <g id="hl-main-rotor">
+    <ellipse cx="81" cy="40" rx="52" ry="4.6" fill="#38bdf8" fill-opacity="0.18" stroke="#6fd0ff" stroke-width="1.2" stroke-dasharray="14 6" />
+    <line x1="29" y1="40" x2="133" y2="40" stroke="#bae6fd" stroke-width="2.6" stroke-linecap="round" opacity="0.88" />
+    <rect x="78" y="37" width="6" height="22" rx="2" fill="#475569" stroke="#94a3b8" stroke-width="1.1" />
+    <rect x="75" y="38" width="12" height="5" rx="2" fill="#1e293b" stroke="#6fd0ff" stroke-width="1.1" />
+  </g>
+
+  <g id="hl-skids">
+    <path d="M 68 89 L 64 102 M 96 89 L 100 102" stroke="#64748b" stroke-width="3.2" stroke-linecap="round" />
+    <path d="M 52 102 H 112 C 118 102, 121 98, 122 95" fill="none" stroke="#94a3b8" stroke-width="3.4" stroke-linecap="round" />
+    <path d="M 54 102 H 109" stroke="#38bdf8" stroke-width="1" opacity="0.55" />
+  </g>
+
+  <g id="hl-tail">
+    <path d="M 62 67 L 19 65 L 18 71 L 62 77 Z" fill="url(#hl-body)" stroke="#64748b" stroke-width="1.7" stroke-linejoin="round" />
+    <path d="M 16 67 L 12 48 L 22 48 L 24 67 L 20 82 L 15 82 Z" fill="#1e293b" stroke="#64748b" stroke-width="1.6" stroke-linejoin="round" />
+    <path d="M 16 66 L 22 66" stroke="#ff8a3d" stroke-width="2" />
+    <circle cx="17" cy="51" r="2.2" fill="#4ade80" />
+    <circle cx="14" cy="64" r="9.5" fill="#38bdf8" fill-opacity="0.18" stroke="#6fd0ff" stroke-width="1.2" stroke-dasharray="5 3" />
+    <circle cx="14" cy="64" r="2.6" fill="#334155" stroke="#bae6fd" stroke-width="1" />
+    <path d="M 58 72 L 26 68" stroke="#ff8a3d" stroke-width="1.8" stroke-linecap="round" opacity="0.9" />
+  </g>
+
+  <g id="hl-fuselage">
+    <path d="M 56 76 C 56 60, 68 52, 86 52 C 103 52, 120 62, 124 76 C 126 84, 118 91, 102 91 H 68 C 60 91, 56 85, 56 76 Z" fill="url(#hl-body)" stroke="#64748b" stroke-width="1.9" stroke-linejoin="round" />
+    <path d="M 92 55 C 107 56, 119 65, 121 75 C 121 78, 117 80, 112 80 H 92 Z" fill="url(#hl-glass)" stroke="#bae6fd" stroke-width="1.2" stroke-linejoin="round" />
+    <path d="M 98 59 C 106 61, 112 66, 115 72" fill="none" stroke="#e0f2fe" stroke-width="1.5" stroke-linecap="round" opacity="0.7" />
+    <rect x="75" y="61" width="12" height="16" rx="2" fill="#0f172a" stroke="#475569" stroke-width="1.2" />
+    <path d="M 59 83 H 116" stroke="#ff8a3d" stroke-width="2.4" stroke-linecap="round" />
+    <circle cx="116" cy="84" r="2" fill="#38bdf8" />
+    <rect x="65" y="55" width="9" height="4" rx="1.5" fill="#475569" />
+  </g>
+</svg>

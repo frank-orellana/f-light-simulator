@@ -3,6 +3,15 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { t } from '../i18n';
 import { isHeadset, isIosBrowser } from '../platform/device';
 import { canFullscreen, fullscreen, toggleFullscreen } from './fullscreen';
+import gamepadArt from '../assets/welcome/controller-gamepad.svg';
+import radioArt from '../assets/welcome/controller-radio.svg';
+import yokeArt from '../assets/welcome/controller-yoke.svg';
+import stickArt from '../assets/welcome/controller-stick.svg';
+import trainerArt from '../assets/welcome/aircraft-trainer.svg';
+import sportArt from '../assets/welcome/aircraft-sport.svg';
+import heliArt from '../assets/welcome/aircraft-heli.svg';
+import whoopArt from '../assets/welcome/aircraft-whoop.svg';
+import racerArt from '../assets/welcome/aircraft-racer.svg';
 
 /**
  * The welcome message at start, till the player turns it off: what the game is best played
@@ -49,37 +58,33 @@ function fullscreenAndGo() {
 
 /** Round the wheel in turn: what the game can be played with. */
 const KINDS = ['gamepad', 'radio', 'yoke', 'stick'] as const;
+const CONTROLLER_ART: Record<(typeof KINDS)[number], string> = {
+  gamepad: gamepadArt,
+  radio: radioArt,
+  yoke: yokeArt,
+  stick: stickArt,
+};
+const SKY_ART = [
+  { src: trainerArt, cls: 'jet bl', delay: '0s' },
+  { src: sportArt, cls: 'jet br', delay: '5s' },
+  { src: heliArt, cls: 'rotor bl', delay: '10s' },
+  { src: whoopArt, cls: 'rotor br', delay: '15s' },
+  { src: racerArt, cls: 'rotor bl', delay: '20s' },
+] as const;
 </script>
 
 <template>
   <div class="welcome">
     <!-- Big screens: aircraft outlines fly in and out at the corners. -->
     <div class="sky" aria-hidden="true">
-      <svg class="fly jet bl" viewBox="0 0 100 100" style="animation-delay: 0s"><path d="M47 16Q50 9 53 16L55 34H92V44L55 46L53 72L66 76V83H34V76L47 72L45 46L8 44V34H45Z" /><path d="M42 12h16" /></svg>
-      <svg class="fly jet br" viewBox="0 0 100 100" style="animation-delay: 5s"><path d="M50 4L55 26L57 42L88 64V70L58 64L57 76L70 86V91L54 87H46L30 91V86L43 76L42 64L12 70V64L43 42L45 26Z" /><path d="M50 22v14" /></svg>
-      <svg class="fly rotor bl" viewBox="0 0 100 100" style="animation-delay: 10s"><path d="M8 42L14 40L20 52H46L54 42H64L70 48H78Q90 52 94 62Q88 68 78 68H52L44 62L20 58L10 58Z" /><path d="M64 48v7h16M42 64h18v6H42ZM54 42v-8M12 30h86M12 40v-14M5 33h14M76 68l4 10M50 70l-4 8M42 78h42" /></svg>
-      <svg class="fly rotor br" viewBox="0 0 100 100" style="animation-delay: 15s"><circle cx="26" cy="26" r="20" /><circle cx="74" cy="26" r="20" /><circle cx="26" cy="74" r="20" /><circle cx="74" cy="74" r="20" /><path d="M40 40H60V60H40ZM30 30L40 40M70 30L60 40M30 70L40 60M70 70L60 60M17 26h18M65 26h18M17 74h18M65 74h18" /><circle cx="50" cy="45" r="4" /></svg>
-      <svg class="fly rotor bl" viewBox="0 0 100 100" style="animation-delay: 20s"><path d="M42 32H58V70H42ZM42 40L22 24M58 40L78 24M42 62L22 78M58 62L78 78M45 32V24H55V32" /><circle cx="20" cy="22" r="17" stroke-dasharray="22 8" /><circle cx="80" cy="22" r="17" stroke-dasharray="22 8" /><circle cx="20" cy="80" r="17" stroke-dasharray="22 8" /><circle cx="80" cy="80" r="17" stroke-dasharray="22 8" /></svg>
+      <img v-for="a in SKY_ART" :key="a.delay" :src="a.src" alt="" class="fly" :class="a.cls" :style="{ animationDelay: a.delay }">
     </div>
 
     <div class="wrap">
       <div class="hero" aria-hidden="true">
         <div class="orbit" />
         <div v-for="(kind, i) in KINDS" :key="kind" class="item" :class="`i${i}`">
-          <svg width="52" height="40" viewBox="0 0 52 40" fill="none" stroke="#6fd0ff" stroke-width="1.5">
-            <template v-if="kind === 'gamepad'">
-              <path d="M14 11H38C47 11 50 33 44 33C39 33 37 26 33 26H19C15 26 13 33 8 33C2 33 5 11 14 11Z" />
-              <path d="M14 16v8M10 20h8" /><circle cx="36" cy="18" r="1.5" /><circle cx="40" cy="22" r="1.5" />
-            </template>
-            <template v-else-if="kind === 'radio'">
-              <rect x="8" y="12" width="36" height="25" rx="5" /><path d="M26 12V2M20 31h12" />
-              <circle cx="17" cy="22" r="5" /><circle cx="35" cy="22" r="5" /><path d="M17 22v-3M35 22v-3" />
-            </template>
-            <path v-else-if="kind === 'yoke'" d="M10 6C3 12 4 26 14 28H38C48 26 49 12 42 6M10 6h6M42 6h-6M20 28v-6h12v6M26 28v10" />
-            <template v-else>
-              <path d="M22 28L21 8C21 1 33 1 32 8L30 28M24 8h5" /><rect x="10" y="28" width="32" height="9" rx="3" />
-            </template>
-          </svg>
+          <img :src="CONTROLLER_ART[kind]" alt="">
           <span>{{ t.welcome.kinds[kind] }}</span>
         </div>
       </div>
@@ -145,13 +150,13 @@ label { display: flex; align-items: center; gap: 8px; min-height: 32px; font-siz
 .hero { position: relative; flex: 1 0 190px; width: 100%; max-width: 900px; container-type: size; pointer-events: none; overflow: hidden; }
 .orbit {
   position: absolute; left: 14%; right: 14%; top: 34%; height: 30%; border-radius: 50%;
-  border: 2px solid #6fd0ff47; box-shadow: 0 0 40px #6fd0ff26, inset 0 0 40px #6fd0ff1a;
+  border: 2px solid #38bdf844; box-shadow: 0 0 40px #38bdf824, inset 0 0 40px #38bdf818;
 }
 .item {
   position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
   animation: wheel 14s linear infinite; will-change: transform, opacity;
 }
-.item svg { width: auto; height: min(46cqh, 26cqw, 150px); filter: drop-shadow(0 0 8px #6fd0ff99); }
+.item img { width: auto; height: min(50cqh, 28cqw, 154px); display: block; filter: drop-shadow(0 6px 16px #38bdf855); }
 .item span { font: 700 18px 'Barlow Condensed', sans-serif; }
 .i1 { animation-delay: -10.5s; }
 .i2 { animation-delay: -7s; }
@@ -192,8 +197,8 @@ label { display: flex; align-items: center; gap: 8px; min-height: 32px; font-siz
 .sky { display: none; position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 @container (min-width: 1000px) and (min-height: 600px) { .sky { display: block; } }
 .fly {
-  position: absolute; width: 170px; height: 170px; opacity: 0; fill: none; stroke: #6fd0ff; stroke-width: 1.3;
-  stroke-linejoin: round; stroke-linecap: round; filter: drop-shadow(0 0 6px #6fd0ff99);
+  position: absolute; width: 170px; height: 170px; opacity: 0; object-fit: contain;
+  filter: drop-shadow(0 4px 14px #38bdf84d);
   animation: 25s linear infinite backwards;
 }
 .bl { left: 40px; bottom: -57px; --x: 1; --y: -1; }
