@@ -121,7 +121,21 @@ function drag(e: PointerEvent) {
 }
 function release(e: PointerEvent) {
   if (!down.delete(e.pointerId) || down.size || moved > TAP || e.type !== 'pointerup') return;
-  pickAt(...onGround(e.clientX, e.clientY));
+  const pin = pinAt(e.clientX, e.clientY);
+  if (pin) pick({ map: props.map, id: pin.id }, false).catch(reportAsyncError);
+  else pickAt(...onGround(e.clientX, e.clientY));
+}
+/** How far from its middle a pin is picked, px: as drawn where a tap may also mean the ground beside it, else a finger's width. */
+const PIN = 12, RUNWAY_PIN = 17, FINGER = 24;
+/** The pin under a tap. Not buttons: on a touch screen the browser gives those the taps beside them too. */
+function pinAt(px: number, py: number) {
+  const [x, z] = onGround(px, py), { scale } = view.value;
+  let found: (typeof points.value)[number] | undefined, least = Infinity;
+  for (const p of points.value) {
+    const far = Math.hypot(p.x - x, p.z - z) / scale;
+    if (far < least && far <= (anywhere.value ? p.runway ? RUNWAY_PIN : PIN : FINGER)) { found = p; least = far; }
+  }
+  return found;
 }
 
 onMounted(() => {
@@ -155,10 +169,9 @@ onBeforeUnmount(() => {
         ref="canvas" :class="{ anywhere }" @pointerdown="press" @pointermove="drag" @pointerup="release" @pointercancel="release"
         @wheel.prevent="zoom($event.deltaY > 0 ? 1.25 : 0.8, $event.clientX, $event.clientY)"
       />
-      <button
-        v-for="p in points" :key="p.id" class="pin" tabindex="-1" :class="{ on: start && 'id' in start && start.id === p.id }" :style="onPage(p.x, p.z)"
-        :title="startName(p.id)" @click="pick({ map, id: p.id }, false)"
-      >{{ p.runway ?? '' }}</button>
+      <span
+        v-for="p in points" :key="p.id" class="pin" aria-hidden="true" :class="{ on: start && 'id' in start && start.id === p.id }" :style="onPage(p.x, p.z)"
+      >{{ p.runway ?? '' }}</span>
       <svg v-if="at" class="here" :style="onPage(at.x, at.z)" viewBox="-20 -20 40 40" aria-hidden="true">
         <path :transform="`rotate(${at.heading * 180 / Math.PI})`" d="M0 -17L10 11L0 5L-10 11Z" />
       </svg>
@@ -197,9 +210,10 @@ button {
 }
 .pin {
   position: absolute; translate: -50% -50%; min-width: 34px; min-height: 34px; padding: 0 6px; border-radius: 99px;
+  box-sizing: border-box; display: grid; place-items: center; pointer-events: none;
   border: 2px solid #fff; background: rgb(13 20 28 / 80%); font-weight: 700; font-size: 14px;
 }
-.pin:empty { min-width: 24px; min-height: 24px; background: #6fd0ff; }
+.pin:empty { min-width: 24px; min-height: 24px; padding: 0; background: #6fd0ff; }
 .pin.on { border-color: #ff8a3d; }
 .here { position: absolute; translate: -50% -50%; width: 44px; height: 44px; pointer-events: none; }
 .here path { fill: #ff8a3d; stroke: #1a0d02; stroke-width: 1.5; stroke-linejoin: round; }
