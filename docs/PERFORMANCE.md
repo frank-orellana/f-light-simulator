@@ -671,7 +671,8 @@ only where a new one came, and not those that finer ones cover. The same picture
 - Four times the blocks would be four times the draws, so they share buffers as the city's walls do (`createGroundPool`), the coarser versions too.
 - Medium on the PC, counted on the GPU, ground of the map: downtown Boston 14.1 k triangles in 6 draws -> 10.2 k in 2. The National Mall, together with finer
   ground only along it (`closeGround`, SIGHTS.md): at the Monument 101 k in 18 -> 62 k in 4, at the Lincoln Memorial 76 k in 11 -> 47 k in 2.
-  Not measured on phones yet.
+  S21 Ultra, Medium, 27 December: Marshfield's chase and downtown Boston hold 60 fps, script 7.3 and 6.3 ms a frame.
+  The Mall itself has not been measured on a phone.
 
 ### Ground detail
 
