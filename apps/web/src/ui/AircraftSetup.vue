@@ -9,7 +9,7 @@ import {
   type AxisRates, type QuadRates, type RatesType,
 } from '@f-light/core/rates';
 import { RATED_LEVELS, type RatedLevel } from '@f-light/core/quadcopter';
-import { CAMERA_FOV, CAMERA_TILT_MAX, STICK_RATE_MIN, cameraFov, cameraTilt, levelRatesOf, ratesOf, type AircraftSetup } from '@f-light/core/setup';
+import { CAMERA_FOV, CAMERA_TILT_MAX, CAMERA_TILT_MIN, STICK_RATE_MIN, cameraFov, cameraTilt, levelRatesOf, ratesOf, type AircraftSetup } from '@f-light/core/setup';
 import { t } from '../i18n';
 
 const props = defineProps<{ aircraft: AircraftSpec; setup: AircraftSetup }>();
@@ -140,13 +140,13 @@ const curves = computed(() => {
       </header>
 
       <template v-if="tilt !== undefined">
-        <h2>{{ t.setupCamera }}</h2>
+        <h2>{{ fov === undefined ? t.setupOnboardCamera : t.setupCamera }}</h2>
         <label class="slider">
           <span>{{ t.cameraTilt }}</span>
-          <input v-model.number="tilt" type="range" min="0" :max="CAMERA_TILT_MAX" step="1" @change="saveTilt">
+          <input v-model.number="tilt" type="range" :min="fov === undefined ? CAMERA_TILT_MIN : 0" :max="CAMERA_TILT_MAX" step="1" @change="saveTilt">
           <output>{{ t.degrees(tilt) }}</output>
         </label>
-        <p class="explain">{{ t.cameraTiltNote }}</p>
+        <p class="explain">{{ fov === undefined ? t.onboardTiltNote : t.cameraTiltNote }}</p>
         <label v-if="fov !== undefined" class="slider">
           <span>{{ t.cameraFov }}</span>
           <input v-model.number="fov" type="range" :min="CAMERA_FOV.min" :max="CAMERA_FOV.max" step="1" @change="saveFov">

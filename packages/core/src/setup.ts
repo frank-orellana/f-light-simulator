@@ -1,4 +1,4 @@
-// How the player has set up each aircraft, as on the bench at the field: the FPV camera's
+// How the player has set up each aircraft, as on the bench at the field: the FPV (or onboard) camera's
 // angle, and the rates: a quad's flight controller's (its easy and trainer levels' own too), or
 // an airplane's radio dual rates and expo. Saved in the profile per aircraft; every stored value is checked on load.
 import type { AirplaneLook, FlightSpec } from './aircraft.ts';
@@ -10,7 +10,7 @@ import { LEVEL_RATES, Quadcopter, RATED_LEVELS, type RatedLevel } from './quadco
 import { AXES, DEFAULT_RATES, normalizeRates, tidyAxis, type AxisRates, type QuadRates } from './rates.ts';
 
 export interface AircraftSetup {
-  /** How far the FPV camera tilts up, degrees. Missing: the aircraft's own. */
+  /** How far the FPV camera, or an RC airplane's onboard one, tilts up, degrees (below 0: down). Missing: the aircraft's own. */
   cameraTilt?: number;
   /** The FPV camera's vertical field of view, degrees (its lens). Missing: the aircraft's own. */
   cameraFov?: number;
@@ -26,17 +26,19 @@ export interface AircraftSetup {
 
 /** Steepest FPV camera angle, degrees: racers fly up to about 50. */
 export const CAMERA_TILT_MAX = 60;
+/** Furthest an airplane's onboard camera tilts down, degrees; a drone's never does. */
+export const CAMERA_TILT_MIN = -40;
 /** The FPV camera's narrowest and widest vertical field of view, degrees. */
 export const CAMERA_FOV = { min: 60, max: 120 } as const;
 /** The least dual rate, a share of the throw: below it a control hardly moves. */
 export const STICK_RATE_MIN = 0.1;
 const DEG = Math.PI / 180;
 
-/** The FPV camera's angle this setup gives, degrees; undefined for aircraft without one. */
+/** The FPV or onboard camera's angle this setup gives, degrees; undefined for aircraft without one. */
 export function cameraTilt(look: AirplaneLook, setup?: AircraftSetup) {
-  const fpv = look.cockpit.fpv;
-  if (!fpv) return undefined;
-  return setup?.cameraTilt ?? Math.round(fpv.tilt / DEG);
+  const { cockpit: { fpv }, onboard } = look;
+  if (!fpv && !onboard.camera) return undefined;
+  return setup?.cameraTilt ?? Math.round((fpv ? fpv.tilt : -onboard.pitchDown) / DEG);
 }
 
 /** The FPV camera's vertical field of view this setup gives, degrees; undefined without one. */
@@ -60,7 +62,8 @@ export const levelRatesOf = (setup?: AircraftSetup): Record<RatedLevel, AxisRate
 
 /** The aircraft's look with the setup applied. */
 export function withSetup(look: AirplaneLook, setup?: AircraftSetup): AirplaneLook {
-  const fpv = look.cockpit.fpv;
+  const { cockpit: { fpv }, onboard } = look;
+  if (!fpv && onboard.camera && setup?.cameraTilt !== undefined) return { ...look, onboard: { ...onboard, pitchDown: -setup.cameraTilt * DEG } };
   if (!fpv || (setup?.cameraTilt === undefined && setup?.cameraFov === undefined)) return look;
   return {
     ...look,
@@ -122,7 +125,7 @@ export function normalizeSetups(saved: unknown): Record<string, AircraftSetup> {
     if (typeof s !== 'object' || s === null) continue;
     const { cameraTilt: tilt, cameraFov: fov, quadRates, levelRates: levels, stickRates, autoBrake } = s as Record<string, unknown>;
     const setup: AircraftSetup = {};
-    if (isNumber(tilt)) setup.cameraTilt = clamp(tilt, 0, CAMERA_TILT_MAX);
+    if (isNumber(tilt)) setup.cameraTilt = clamp(tilt, CAMERA_TILT_MIN, CAMERA_TILT_MAX);
     if (isNumber(fov)) setup.cameraFov = clamp(fov, CAMERA_FOV.min, CAMERA_FOV.max);
     const quad = normalizeRates(quadRates);
     if (quad) setup.quadRates = quad;
