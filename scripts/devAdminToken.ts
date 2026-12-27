@@ -2,15 +2,17 @@
 // owner's calls (the controller database, bug reports) need it there too, as on a deployed
 // server, so a device on the Wi-Fi cannot change them by reaching the server's address.
 // apps/server/scripts/dev.ts makes a new one each time it starts a server; the controllers
-// app's dev server and pnpm bug-reports read it. One file for the user on this PC, outside every
-// copy of the repository (so git never sees it), as one local server serves every copy.
+// app's dev server and pnpm bug-reports read it. One file per port for the user on this PC, outside
+// every copy of the repository (so git never sees it): one local server serves every copy, and a
+// second one on another port (API_PORT) must not take the first one's token away.
 import { randomBytes } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 
-/** Where the token is kept: F_LIGHT_DEV_TOKEN_FILE, else ~/.f-light/dev-admin-token. */
-export const devTokenFile = () => process.env.F_LIGHT_DEV_TOKEN_FILE || join(homedir(), '.f-light', 'dev-admin-token');
+/** Where the token of the server on API_PORT (8787) is kept: F_LIGHT_DEV_TOKEN_FILE, else ~/.f-light/dev-admin-token-PORT. */
+export const devTokenFile = () => process.env.F_LIGHT_DEV_TOKEN_FILE
+  || join(homedir(), '.f-light', `dev-admin-token-${process.env.API_PORT ?? 8787}`);
 
 /** A new random token, written to the file (readable by this user only), replacing the last. */
 export function newDevToken(): string {
@@ -21,7 +23,7 @@ export function newDevToken(): string {
   return token;
 }
 
-/** The token of the local server started last; undefined when there is none. */
+/** The token of the local server started last on this port; undefined when there is none. */
 export function readDevToken(): string | undefined {
   try {
     return readFileSync(devTokenFile(), 'utf8').trim() || undefined;

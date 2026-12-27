@@ -2,8 +2,8 @@
 
 On the PC, after pulling. Nothing in the game changes.
 
-1. Stop every running `pnpm dev`, then start it again in one copy. Look for `~/.f-light/dev-admin-token`
-   (on Windows `C:\Users\<you>\.f-light\dev-admin-token`): it holds one line. Fails if it is missing.
+1. Stop every running `pnpm dev`, then start it again in one copy. Look for `~/.f-light/dev-admin-token-8787`
+   (on Windows `C:\Users\<you>\.f-light\dev-admin-token-8787`): it holds one line. Fails if it is missing.
 2. Open the controllers app (`pnpm --filter game-controllers dev`) and change something small, such as a
    controller's note, then change it back. Fails if it says the server only takes changes from the owner.
 3. In the controllers app, put a controller into the game (Ship to game) and take it out again. Fails on an

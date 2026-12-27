@@ -5,7 +5,23 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { newDevToken, readDevToken, withDevToken } from '../../../scripts/devAdminToken.ts';
+import { devTokenFile, newDevToken, readDevToken, withDevToken } from '../../../scripts/devAdminToken.ts';
+
+test('each port has its own token: a second server does not take the first one\'s away', () => {
+  const { API_PORT: port, F_LIGHT_DEV_TOKEN_FILE: file } = process.env;
+  delete process.env.F_LIGHT_DEV_TOKEN_FILE;
+  try {
+    delete process.env.API_PORT;
+    const main = devTokenFile();
+    process.env.API_PORT = '8787';
+    assert.equal(devTokenFile(), main);
+    process.env.API_PORT = '8788';
+    assert.notEqual(devTokenFile(), main);
+  } finally {
+    if (port === undefined) delete process.env.API_PORT; else process.env.API_PORT = port;
+    if (file !== undefined) process.env.F_LIGHT_DEV_TOKEN_FILE = file;
+  }
+});
 
 test('pnpm dev makes a new token each start; the tools read the newest', () => {
   const dir = mkdtempSync(join(tmpdir(), 'f-light-token-'));
