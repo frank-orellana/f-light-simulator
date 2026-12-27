@@ -33,8 +33,10 @@ button {
   pointer-events: auto; touch-action: manipulation; cursor: pointer; width: 44px; height: 40px; padding: 0;
   font: inherit; font-weight: 600; color: #fff; background: #17222ecc; border: 1px solid #3d5266; border-radius: 8px;
 }
+/* In a browser that keeps its bars, a row: a column reached into the right stick. */
 @media (orientation: landscape) and (max-height: 340px) {
-  .flaps-lever { gap: 0; }
+  .flaps-lever { flex-direction: row; gap: 8px; }
+  .flaps-lever .now { flex-direction: row; gap: 6px; }
   .flaps-lever button { height: 32px; }
 }
 button:disabled { opacity: 0.4; cursor: default; }
