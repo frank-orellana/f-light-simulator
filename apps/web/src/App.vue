@@ -14,7 +14,6 @@ import { Helicopter } from '@f-light/core/helicopter';
 import { windIn } from '@f-light/core/wind';
 import { touch as newTouch } from '@f-light/core/world';
 import {     NEUTRAL } from '@f-light/core/input';
-import { isAhead, lookAhead, stepLook, turnLook } from '@f-light/core/look';
 import { rotate, setVec, type Quat, type Vec3 } from '@f-light/core/math';
 import type {   KeySwitch } from '@f-light/core/keys';
 import {
@@ -41,7 +40,7 @@ import { findLesson } from '@f-light/core/lessons';
 import { findTutorial } from '@f-light/core/tutorials';
 import { applySetup, withSetup, type AircraftSetup } from '@f-light/core/setup';
 import {
-  FOV_RANGE, groundZoom, presetOf, withPreset, type GraphicsSettings,
+    presetOf, withPreset, type GraphicsSettings,
 } from '@f-light/core/settings';
 import { syncingProfileStore } from './platform/syncProfileStore';
 import { fetchSession, linkTelemetryInstall, type AccountUser } from './platform/account';
@@ -62,7 +61,7 @@ import { nextView, startRenderer, VIEWS, type Renderer, type ScreenPoint, type S
 import { treeShape } from '@f-light/core/trees';
 import {  loadTreeFile } from './render/field';
 import { catalogFor } from './platform/places';
-import { i18n, setLanguage, signedDegrees, t } from './i18n';
+import { i18n, setLanguage, t } from './i18n';
 import ControllerDialog from './ui/ControllerDialog.vue';
 import ControllerConnect from './ui/ControllerConnect.vue';
 import ControllerStatus from './ui/ControllerStatus.vue';
@@ -71,8 +70,6 @@ import Live from './ui/Live.vue';
 import Osd from './ui/osd/Osd.vue';
 import DebugPanel from './ui/DebugPanel.vue';
 import SettingsScreen, { type SettingsTab } from './ui/SettingsScreen.vue';
-import { tapWhileHolding } from './platform/tapWhileHolding';
-import { createViewGestures } from './platform/zoom';
 import StartMenu, { type FlightChoice } from './ui/StartMenu.vue';
 import WelcomeScreen from './ui/WelcomeScreen.vue';
 import AircraftSetupScreen from './ui/AircraftSetup.vue';
@@ -101,10 +98,9 @@ import { guardBackButton, pressEscape } from './platform/backButton';
 import { onBackground } from './platform/background';
 import { keepSaves } from './platform/storage';
 import { keepScreenOn } from './platform/wakeLock';
-import { canFullscreen, fullLandscape, fullscreen, onFullscreenLeft } from './ui/fullscreen';
+import {  fullLandscape, onFullscreenLeft } from './ui/fullscreen';
 import EyeViews from './ui/EyeViews.vue';
-import GogglesBell, { type GogglesNeed } from './ui/GogglesBell.vue';
-import { useMedia } from './ui/osd/layout';
+import GogglesBell from './ui/GogglesBell.vue';
 import { useControllers } from './app/useControllers';
 import { SETTLE_SECONDS, START_SECONDS, useFrameTelemetry } from './app/useFrameTelemetry';
 import { useMission } from './app/useMission';
@@ -114,6 +110,7 @@ import { useProfileSettings } from './app/useProfileSettings';
 import { RACER, useRace } from './app/useRace';
 import { useRecordings } from './app/useRecordings';
 import { useTraining } from './app/useTraining';
+import { useViewControls } from './app/useViewControls';
 import { useVrSession } from './app/useVrSession';
 import { coverTurntable } from './ui/turntable';
 
@@ -140,16 +137,6 @@ const nextSpeed = () => { speed.value = SPEEDS[(SPEEDS.indexOf(speed.value) + 1)
 const shownView = (): View => (session.aircraft.state.crashed && view.value === 'cockpit' ? 'chase' : view.value);
 // From the ground view the aircraft must stay in sight: a smaller flying area.
 watch(view, (v) => { session.standing = v === 'ground'; }, { immediate: true });
-// Looking around (core look.ts): the look controls turn the view; left alone it goes back to
-// straight ahead after a moment, and at once with Reset view, another view or a reset.
-let viewLook = lookAhead();
-let lookHeld = false; // by a finger on the view: it stays where that puts it
-function recentreView() {
-  viewLook = lookAhead();
-  renderer?.setLook(viewLook);
-  if (inVr.value) renderer?.recentreVr(); // in the headset: back to the seat, straight ahead
-}
-watch(view, recentreView);
 const profile = ref<Profile>(defaultProfile());
 const settingsOpen = ref(false); // pauses the simulation while open
 const controlsOpen = ref(false); // what each control does, looked up in flight: it pauses too
@@ -181,6 +168,19 @@ const {
   profile, loaded, welcomeUp, flying, editingLayout,
   inVr: () => inVr.value,
   powerNow,
+  save: () => save(),
+});
+const {
+  recentreView, stepViewLook, gogglesNeed, gogglesOn, drawnGraphics, toGoggles, buttonsShown, hint, showHint, attachGestures,
+} = useViewControls({
+  profile, view, speed, flying, pad, onComputer,
+  flownFpv: () => flownFpv.value,
+  inVr: () => inVr.value,
+  previewSlug: () => previewSlug.value,
+  gogglesBlocked: () => settingsOpen.value || calibrating.value || suggestCalibration.value || !!padAdvice.value
+    || controlsOpen.value || checklistOpen.value || !!replay.value || raceDone.value || missionDone.value || trainingComplete.value,
+  canGesture: () => (flying.value || editingLayout.value) && !settingsOpen.value && !(previewSlug.value && previewFreeCamera.value),
+  getRenderer: () => renderer,
   save: () => save(),
 });
 /** What power on a controller that does not hold it depends on (KeptPower). */
@@ -965,11 +965,7 @@ function frame(elapsed: number) {
   if (resetViewSwitch === 1 && lastResetViewSwitch === 0) playerRecentre();
   lastResetViewSwitch = resetViewSwitch;
   const side = running ? input.aux?.lookSide ?? 0 : 0, up = running ? input.aux?.lookUp ?? 0 : 0;
-  if (running && !lookHeld && (side || up || !isAhead(viewLook))) {
-    // At real speed, not the sim's: fast forward does not spin the head.
-    viewLook = stepLook(viewLook, side, up, Math.min(elapsed, 0.1), profile.value.lookMode);
-    renderer?.setLook(viewLook);
-  }
+  if (running) stepViewLook(side, up, elapsed);
   // A long frame (a hitch, a hidden tab) is cut short, then sped up (MAX_ADVANCE).
   const stepDt = Math.min(elapsed, 0.1) * speed.value;
   const trainingRunner = training.getRunner();
@@ -1208,40 +1204,6 @@ const changeGraphics = (graphics: GraphicsSettings) => {
   return applyGraphics({ ...graphics, autoPreset: false });
 };
 
-// FPV goggles, or a headset with the phone in it (render/goggles.ts): the view twice, side by side. On a phone nobody can touch
-// the screen then, so it wants a controller, and the whole screen on its side; until it has them the flight looks as ever,
-// and a bell says what is missing. What needs a tap (menus, results, a checklist) shows as ever too.
-const upright = useMedia('(orientation: portrait)');
-const gogglesNeed = computed<GogglesNeed | undefined>(() => {
-  if (profile.value.graphics.goggles === 'off' || inVr.value || onComputer.value) return undefined;
-  if (!pad.value) return 'controller';
-  if (upright.value) return 'landscape';
-  return canFullscreen && !fullscreen.value ? 'fullscreen' : undefined;
-});
-const gogglesOn = computed(() => profile.value.graphics.goggles !== 'off' && !gogglesNeed.value && !inVr.value && flying.value && !previewSlug.value
-  && !settingsOpen.value && !calibrating.value && !suggestCalibration.value && !padAdvice.value && !controlsOpen.value && !checklistOpen.value && !replay.value && !raceDone.value && !missionDone.value && !trainingComplete.value);
-/** The settings as drawn now: without the goggles while they wait. */
-const drawnGraphics = computed<GraphicsSettings>(() => (gogglesOn.value ? profile.value.graphics : { ...profile.value.graphics, goggles: 'off' }));
-/** Full screen and on its side, if it can fly in the goggles' view: a tap or a key asked for it. */
-function toGoggles() {
-  if (pad.value || onComputer.value) fullLandscape().catch(reportAsyncError);
-}
-/** In the goggles' view the buttons show for a while after a tap. */
-const BUTTONS_MS = 5000;
-const buttonsUp = ref(false);
-let hideButtons: ReturnType<typeof setTimeout> | undefined;
-function showButtons() {
-  if (!gogglesOn.value) return;
-  buttonsUp.value = true;
-  clearTimeout(hideButtons);
-  hideButtons = setTimeout(() => { buttonsUp.value = false; }, BUTTONS_MS);
-}
-onBeforeUnmount(tapWhileHolding());
-addEventListener('pointerdown', showButtons);
-onBeforeUnmount(() => { removeEventListener('pointerdown', showButtons); clearTimeout(hideButtons); });
-const buttonsShown = computed(() => !gogglesOn.value || buttonsUp.value);
-watch(buttonsShown, (shown) => { document.documentElement.classList.toggle('no-buttons', !shown); }); // the bug report's tab is no part of this app
-
 async function applyGraphics(graphics: GraphicsSettings) {
   reportFrames(); // what was measured belongs to the old settings
   resetSettling(SETTLE_SECONDS);
@@ -1254,53 +1216,6 @@ async function applyGraphics(graphics: GraphicsSettings) {
   canvasKey.value++;
   await nextTick(); // the new canvas is in the page
   startRendering();
-}
-
-// Zooming with a pinch or Ctrl + wheel changes the current view's field-of-view setting.
-const hint = ref(''); // a short message over the view
-let zoomRaw: number | undefined; // unrounded value during a gesture, so small steps add up
-let hideHint: ReturnType<typeof setTimeout> | undefined;
-let gestures: ReturnType<typeof createViewGestures> | undefined;
-
-function showHint(text: string, ms = 1200) {
-  hint.value = text;
-  clearTimeout(hideHint);
-  hideHint = setTimeout(() => { hint.value = ''; }, ms);
-}
-// In flight, a short toast names the view or time speed just picked (the quick buttons show icons only).
-watch(view, (v) => { if (flying.value) showHint(t.inGame.viewToast(t.views[flownFpv.value && v === 'cockpit' ? 'fpv' : v])); });
-// The flight mode switch, as a radio announces it, so it never changes how the aircraft flies unseen.
-watch(() => [status.assist, status.assistBySwitch] as const, ([level, bySwitch]) => {
-  if (flying.value && bySwitch && level) showHint(t.osd.switchCall(t.assists[level].name), 2500);
-});
-watch(speed, (x) => { if (flying.value) showHint(t.inGame.speedToast(`${x}×`)); });
-function zoomBy(degrees: number) {
-  const current = view.value;
-  const fov = profile.value.graphics.fov;
-  zoomRaw = Math.max(-FOV_RANGE, Math.min(FOV_RANGE, (zoomRaw ?? fov[current]) + degrees));
-  fov[current] = Math.round(zoomRaw);
-  if (current === 'ground') { // its angle follows the aircraft's distance: the player's part only
-    showHint(t.zoomTimes(t.views.ground, groundZoom(fov.ground).toFixed(1)));
-    return;
-  }
-  // The angle itself, not only the change: zooming out always makes it larger.
-  const angle = Math.round(renderer?.fieldOfView(current, fov[current]) ?? 0);
-  const name = t.views[flownFpv.value && current === 'cockpit' ? 'fpv' : current];
-  showHint(t.zoomHint(name, t.graphics.degrees(String(angle)), signedDegrees(fov[current])));
-}
-/** A finger dragged across the short side of the screen turns the view this far, rad. */
-const DRAG_TURN = 2.2;
-/** The picture goes along with the finger: dragged left, the view turns right. The ground view follows the aircraft. */
-function dragLook(x: number, y: number) {
-  if (!flying.value || view.value === 'ground') return;
-  lookHeld = true;
-  const turn = DRAG_TURN / Math.min(innerWidth, innerHeight);
-  viewLook = turnLook(viewLook, -x * turn, y * turn);
-  renderer?.setLook(viewLook);
-}
-function zoomDone() {
-  zoomRaw = undefined;
-  save();
 }
 
 /** never: "Don't show this again" was ticked. */
@@ -1360,7 +1275,7 @@ onMounted(async () => {
   if (linkedPlace) welcomeUp.value = false;
   if (!profile.value.updatedAt && g.autoPreset) profile.value.graphics = withPreset(g, guessPreset(), true);
   loaded.value = true;
-  gestures = createViewGestures(() => (flying.value || editingLayout.value) && !settingsOpen.value && !(previewSlug.value && previewFreeCamera.value), zoomBy, zoomDone, dragLook, () => { lookHeld = false; });
+  attachGestures();
   findPlaces();
   if (linkedPlace) flyLinkedPlace(linkedPlace).catch(reportAsyncError);
   useAircraft(profile.value.flight.aircraft); // shown parked behind the start screen
@@ -1395,13 +1310,11 @@ onBeforeUnmount(() => {
   removeEventListener('click', onUiClick, { capture: true });
   document.removeEventListener('visibilitychange', onVisibility);
   clearTimeout(browsing);
-  clearTimeout(hideHint);
   stopProfileSync();
   removeEventListener('hashchange', onHashChange);
   renderer?.stop();
   sound.dispose();
   inputs.dispose();
-  gestures?.dispose();
 });
 
 // A settings screen that fails to render would otherwise stay "open" but blank, and the
