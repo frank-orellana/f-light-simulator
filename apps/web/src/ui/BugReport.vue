@@ -286,8 +286,9 @@ canvas.out { opacity: 0.2; }
 .number { display: flex; align-items: center; gap: 12px; }
 .number b { font: 700 24px/1.2 ui-monospace, monospace; user-select: all; }
 @media (orientation: portrait) and (max-width: 640px) {
-  /* Above the start menu's Fly bar: in the middle it would cover the aircraft's name and setup. */
-  .alert { left: 8px; right: 8px; top: auto; bottom: calc(64px + env(safe-area-inset-bottom)); transform: none; max-width: none; line-height: 1.25; }
+  .alert { line-height: 1.25; }
+  /* Above the start menu's Fly bar: in the middle it would cover the aircraft's name and setup. In flight the sticks are down there. */
+  :global(body:has(.start) .bug > .alert) { left: 8px; right: 8px; top: auto; bottom: calc(64px + env(safe-area-inset-bottom)); transform: none; max-width: none; }
   .alert button { padding: 0 12px; }
   .parts { grid-template-columns: 1fr; }
   textarea { min-height: 84px; }
