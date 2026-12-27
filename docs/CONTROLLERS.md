@@ -312,6 +312,30 @@ The usual choice per function, shown in the ? help and proposed by the guided ca
 | Reset | momentary switch or button | Back / View | base button | yoke button | wheel button |
 | Change view | momentary button | top face button | hat | hat | d-pad |
 
+#### Nintendo Switch Joy-Con defaults (paired and single sideways)
+The seed defaults for the three Joy-Con models (`nintendo-joy-con-pair`, `nintendo-joy-con-l`,
+`nintendo-joy-con-r`) combine our gamepad conventions with common flight-sim defaults:
+- **Paired Joy-Cons (`057e:200e`):** follow the shipped Xbox-style gamepad layout by physical
+  position (Nintendo's `B/A/Y/X` sit where Xbox's `A/B/X/Y` sit), with flaps up/down on `L`/`R`
+  (as in *Microsoft Flight Simulator* 2020/2024 on `LB`/`RB`), wheel brakes on `ZL`, camera look
+  on the directional buttons and reset view on `RS` (as in *Ace Combat 7* on Switch), menu on `+`,
+  view on `−`, `HOME` left unassigned (OS-reserved), and the extra `Capture` button set to
+  outside view.
+- **Single Joy-Con held sideways (`057e:2006` and `057e:2007`):** each single Joy-Con has one
+  stick, two rail shoulders (`SL`/`SR`), and four rotated thumb buttons. Both models map the same
+  physical positions so switching hands feels identical: stick = roll and pitch, stick press =
+  reset, `SL`/`SR` = yaw left/right (as shoulder rudder in *Ace Combat 7*), top/bottom thumb
+  buttons = power up/down (two-button `KeptPower` throttle, adapted from MSFS's `A`/`B` throttle),
+  right thumb button = flight mode, left thumb button = gear / arm / throttle hold, `−`/`+` =
+  menu, `Capture`/`HOME` = view, `L`/`R` = flaps / turtle, and `ZL`/`ZR` = wheel brakes.
+  Button rotation (rail facing up, stick on the left):
+  - **Joy-Con (L):** `right` (top), `left` (bottom), `down` (right), `up` (left).
+  - **Joy-Con (R):** `y` (top), `a` (bottom), `x` (right), `b` (left).
+
+Sources: MSFS 2020/2024 default gamepad layout (Fly Away Simulation), *Ace Combat 7: Skies
+Unknown* Switch controls (StrategyWiki), and *Aerofly FS* controls manual; all seeded Joy-Con
+actions remain `guessed` until verified on real hardware.
+
 ### With other controllers
 | Connected together | Suggest |
 |---|---|
