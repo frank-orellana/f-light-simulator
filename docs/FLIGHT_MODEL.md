@@ -136,7 +136,8 @@ structures, boxes such as a runway's pavement, a hangar or a building.
   (`suspension`); other hard points are the frame, ten times stiffer (`FRAME`), so a hit at a
   few m/s does not sink one through a gate's 12 cm bar. Quads also have a point in the
   middle: a post thinner than the gaps between their outer points would otherwise reach it.
-  A structure can have an underside above the ground, so aircraft can pass under it, and a
+  A structure can have an underside above the ground, so aircraft can pass under it (a slot no
+  higher than `SLOT`, 12 cm, is filled: an arm in it stayed wedged), and a
   pitched roof (`ridge`): its slopes tilt the way out, so a steep roof tips an aircraft off
   or into a crash, and a shallow one can be landed on. Structures are looked up in a 32 m
   grid, so a town of thousands costs a few checks a contact.
@@ -208,7 +209,8 @@ Both implement `FlightModel`, use the same spawn helpers, resolve contacts throu
 - **Quad** (`quadcopter.ts`, the Whoop 75 and Racer 5): four of the electric drives above on an X
   frame. Thrust pushes along the body's y at each corner, the drive torque yaws the frame,
   and the feet are skids. Its flight controller works like Betaflight: "actual" rates, a rate
-  PID per axis, and an airmode mixer. The assist level (`assist.ts`) picks its mode:
+  PID per axis, and an airmode mixer. Touching anything, the PID's integral fades, and it is 0 with the
+  throttle down: wound up, it pressed a drone into what held it. The assist level (`assist.ts`) picks its mode:
   - easy: angle mode with height hold and braking;
   - trainer: angle;
   - sport: horizon;

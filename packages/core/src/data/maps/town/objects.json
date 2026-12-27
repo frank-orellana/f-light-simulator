@@ -885,7 +885,7 @@
       "kind": "tyreWall",
       "position": [
         -37.691,
-        0.08,
+        0,
         148.418
       ],
       "heading": 2.736701,
@@ -900,7 +900,7 @@
       "kind": "tyreWall",
       "position": [
         -65.592,
-        0.08,
+        0,
         130.239
       ],
       "heading": -3.075024,
@@ -915,7 +915,7 @@
       "kind": "tyreWall",
       "position": [
         -41.428,
-        0.08,
+        0,
         107.553
       ],
       "heading": -3.017238,
@@ -930,7 +930,7 @@
       "kind": "tyreWall",
       "position": [
         -148.415,
-        0.08,
+        0,
         148.138
       ],
       "heading": -2.819842,
@@ -945,7 +945,7 @@
       "kind": "tyreWall",
       "position": [
         -117.409,
-        0.08,
+        0,
         130.744
       ],
       "heading": -3.070285,
@@ -960,7 +960,7 @@
       "kind": "tyreWall",
       "position": [
         -146.6,
-        0.08,
+        0,
         110
       ],
       "heading": 3.141593,
@@ -2214,7 +2214,7 @@
       "kind": "catchFence",
       "position": [
         -133.743,
-        0.08,
+        0,
         96.466
       ],
       "heading": -1.6939,
@@ -2230,7 +2230,7 @@
       "kind": "catchFence",
       "position": [
         -137.713,
-        0.08,
+        0,
         96.433
       ],
       "heading": -1.3968,
@@ -2246,7 +2246,7 @@
       "kind": "catchFence",
       "position": [
         -141.363,
-        0.08,
+        0,
         97.955
       ],
       "heading": -1.0558,
@@ -2262,7 +2262,7 @@
       "kind": "catchFence",
       "position": [
         -73.079,
-        0.08,
+        0,
         147.614
       ],
       "heading": 0.9152,
@@ -2278,7 +2278,7 @@
       "kind": "catchFence",
       "position": [
         -69.919,
-        0.08,
+        0,
         150.067
       ],
       "heading": 0.9181,
@@ -2294,7 +2294,7 @@
       "kind": "catchFence",
       "position": [
         -66.703,
-        0.08,
+        0,
         152.444
       ],
       "heading": 0.965,
@@ -2310,7 +2310,7 @@
       "kind": "catchFence",
       "position": [
         -63.304,
-        0.08,
+        0,
         154.548
       ],
       "heading": 1.0765,

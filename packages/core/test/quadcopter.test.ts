@@ -230,6 +230,30 @@ test('flown into a solid gate\'s post or beam, a racer never ends up stuck insid
   }
 });
 
+test('against a tyre wall a racer is not wedged, and its motors do not hold it there (bug report 1226-3CWM3)', () => {
+  // The town's kart circuit, corner 10: each stack 8 cm over the grass. The drone tipped onto its side against
+  // it, as in the report, there and a little to either side, with the sticks nearly let go.
+  const stack = { kind: 'building', width: 0.6, length: 1.2, top: 0.78, bottom: 0.08, heading: -3.075024, surface: 'concrete',
+    shape: { along: 1, round: true, ends: [{ at: [0, 0], half: [0.3, 0.6] }, { at: [0, 0], half: [0.3, 0.6] }] } } as const;
+  const world = fieldWorld({ ...TOWN_AIRFIELD, structures: [], trees: [] }, [], [{ ...stack, x: -65.685, z: 128.842 }, { ...stack, x: -65.592, z: 130.239 }]);
+  for (const along of [-0.1, 0, 0.1, 0.2, 0.3]) {
+    const q = new Quadcopter(RACER);
+    q.assist = 'acro';
+    q.reset([-66.118, 0, 128.664], 0, { agl: 0.082, speed: 0 });
+    Object.assign(q.state, { position: [-66.118, 0.082, 128.664 + along], orientation: [0.2201, 0.808, -0.069, 0.5422], velocity: [1.551, 0.489, -1.169] });
+    run(q, { roll: 0.05, pitch: 0.04, throttle: 0.37 }, 1.5, world);
+    run(q, {}, 1.5, world);
+    const { crashed, position, power } = q.state;
+    assert.ok(!crashed);
+    assert.ok(power!.amps < 5, `${along}: the throttle down, ${power!.amps} A`);
+    // Leaned back off it, it flies away.
+    if (rotate(q.state.orientation, [0, 1, 0])[1] < 0.2) run(q, { aux: { turtle: 1 } }, 3, world);
+    q.assist = 'easy';
+    run(q, { throttle: 1 }, 1.5, world);
+    assert.ok(q.state.position[1] > 1.5, `${along}: still at ${position.map((v) => v.toFixed(2))}`);
+  }
+});
+
 test('a flight mode switch picks trainer, sport or acro; unbound, the chosen level', () => {
   assert.equal(assistFromSwitch(undefined, 'easy'), 'easy');
   assert.deepEqual([0, 1, 2].map((p) => assistFromSwitch(p, 'easy')), ['trainer', 'sport', 'acro']);

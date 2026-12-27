@@ -6,7 +6,7 @@ import { isBuildingKind } from './buildings.ts';
 import { heightAt, waterDepth, type FieldMap, type Structure, type SurfaceKind, type Tree } from './map.ts';
 import { magnitude, setVec, vec3, type Vec3 } from './math.ts';
 import { boxStructure, objectBoxes, type MapObjects } from './props.ts';
-import { lineThrough, range, SEAM, shapeWayOut, way } from './solidShape.ts';
+import { lineThrough, range, SEAM, shapeWayOut, way, type SolidShape } from './solidShape.ts';
 import { treeGrid } from './trees.ts';
 import { hollow, hollowAt } from './tunnels.ts';
 import type { WorldGround } from './worldTiles.ts';
@@ -357,6 +357,30 @@ function streamedGrid(cell = 32) {
   };
 }
 
+/**
+ * A gap no higher than this (m) between the ground and a solid's underside is filled: a drone's arm
+ * got in under a tyre wall that stood 8 cm over the grass, and it stayed wedged there, pressed down
+ * by the underside and held by the side.
+ */
+const SLOT = 0.12;
+
+const straight = (s: SolidShape) => !s.ball && s.along === 1 && [0, 1].every((i) => s.ends[0].at[i] === s.ends[1].at[i] && s.ends[0].half[i] === s.ends[1].half[i]);
+
+/** The structure, down to the ground where only a slot is open under all of it. Only boxes and straight posts that stand upright. */
+function grounded(s: Structure, height: (x: number, z: number) => number): Structure {
+  const { bottom = -1, heading = 0 } = s;
+  if (s.pitch || s.roll || (s.shape && !straight(s.shape))) return s;
+  const cos = Math.cos(heading), sin = Math.sin(heading);
+  let low = Infinity, high = -Infinity;
+  for (let i = 0; i < 5; i++) {
+    const x = i < 4 ? s.width / 2 * (i & 1 ? 1 : -1) : 0, z = i < 4 ? s.length / 2 * (i & 2 ? 1 : -1) : 0;
+    const h = height(s.x + x * cos + z * sin, s.z - x * sin + z * cos);
+    low = Math.min(low, h);
+    high = Math.max(high, h);
+  }
+  return bottom > high && bottom - low <= SLOT ? { ...s, bottom: low - 1 } : s;
+}
+
 const authoredStructures = new WeakMap<MapObjects, readonly Structure[]>();
 
 /** Base scenery and authored objects, using the same collision boxes across flights on a map. */
@@ -384,8 +408,8 @@ export function fieldWorld(map: FieldMap, trees: readonly Tree[] = map.trees, so
   const inTunnel = (x: number, y: number, z: number, ground: number) => !!map.world?.bores.length && hollowAt(map.world.bores, x, y, z, ground, open);
   const e = 0.5; // metres either side, for the slope
   const inside = touch();
-  const near = structureGrid(mapStructures(map));
-  const nearSolid = structureGrid(solids, 16);
+  const near = structureGrid(mapStructures(map).map((s) => grounded(s, height)));
+  const nearSolid = structureGrid(solids.map((s) => grounded(s, height)), 16);
   // What the streamed world has standing on its tiles.
   const streamed = streamedGrid(), streamedNear = (x: number, z: number) => streamed(map.world, x, z);
   const inTree = treeGrid(trees, height);

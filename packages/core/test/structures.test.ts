@@ -74,6 +74,18 @@ test('a way out into another solid is not taken: a post under its beam, houses w
   assert.ok(Math.abs(t.depth - 0.5) < 1e-9);
 });
 
+test('a slot under a solid is filled: nothing gets in between it and the ground', () => {
+  const wall = (s: Partial<Structure>) => field(box({ width: 0.6, length: 1.2, top: 0.78, bottom: 0.08, ...s }));
+  const t = touch();
+  for (const s of [{}, { heading: 0.4 }, { shape: { along: 1, round: true, ends: [{ at: [0, 0], half: [0.3, 0.6] }, { at: [0, 0], half: [0.3, 0.6] }] } } as const]) {
+    wall(s).touchAt([0.27, 0.04, 0], t);
+    assert.ok(t.depth > 0 && Math.abs(t.normal[1]) < 1e-9, `out by the side: ${t.normal}`);
+  }
+  // A real way under stays open.
+  wall({ bottom: 0.3 }).touchAt([0.27, 0.2, 0], t);
+  assert.ok(t.depth <= 0);
+});
+
 test('the highest top counts as the height, but a bridge is not the ground under it', () => {
   const world = field(box({ bottom: 2, top: 2.5 }));
   assert.equal(world.heightAt(0, 0), 2.5);

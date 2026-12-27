@@ -81,6 +81,8 @@ export const AUTO_ARM_SECONDS = 3;
 const IDLE = 0.055;
 /** How fast the levelled modes return to the asked tilt: rad/s per rad off. */
 const LEVEL_GAIN = 7;
+/** Touching something, the rate errors added up so far fade in about this long, s. */
+const UNWIND = 0.2;
 /** Easy: the tilt it leans to brake, rad per m/s, and the climb at full throttle, m/s. */
 const BRAKE = 0.06, CLIMB = 3;
 /**
@@ -399,12 +401,13 @@ export class Quadcopter implements FlightModel {
     const now = setVec(this.measured, -s.rates[2], -s.rates[0], s.rates[1]);
     const want = setVec(this.target, wantRoll, wantPitch, wantYaw);
     const cmd = this.command;
-    const grounded = s.onGround && c.throttle < 0.1;
+    // Against anything, what holds it is not the motors' to turn: the error stays, and wound up it
+    // ran two of them flat out with the throttle down, which kept a drone pressed into a wall.
+    const held = this.touching(), grounded = held && c.throttle < 0.1;
     for (let i = 0; i < 3; i++) {
       const p = i === 2 ? 12 : 30, k = i === 2 ? 20 : 40, d = i === 2 ? 0 : 0.6;
       const error = want[i] - now[i];
-      // No winding up while sitting on the ground: the feet hold it, not the motors.
-      if (!grounded) this.integral[i] = clamp(this.integral[i] + error * dt, 2);
+      if (!grounded) this.integral[i] = clamp(this.integral[i] * (held ? 1 - dt / UNWIND : 1) + error * dt, 2);
       else this.integral[i] = 0;
       const accel = p * error + k * this.integral[i] - d * (now[i] - this.lastRate[i]) / dt;
       cmd[i] = accel / this.authority[i];
@@ -440,6 +443,9 @@ export class Quadcopter implements FlightModel {
     for (let i = 0; i < 4; i++) out[i] = IDLE + (1 - IDLE) * (base + out[i] * squeeze);
   }
 
+  /** Whether it was against anything, the ground too, in the last step. */
+  private touching() { return magnitude(this.touch.force[0], this.touch.force[1], this.touch.force[2]) > 0; }
+
   /**
    * Turtle mode, Betaflight's flip over after crash: lying on its back or side, the motors
    * spin the other way and the props on one side lift it over the other. Easy and trainer do it
@@ -453,7 +459,7 @@ export class Quadcopter implements FlightModel {
     const on = (c.aux?.turtle ?? 0) >= 0.5;
     const pushed = Math.max(Math.abs(c.roll), Math.abs(c.pitch)) > TURTLE_STICK, steered = on && pushed;
     const tipped = up[1] < TIPPED, flips = tipped && (on || TURTLE_LEVELS.includes(this.assist));
-    const touching = magnitude(this.touch.force[0], this.touch.force[1], this.touch.force[2]) > 0;
+    const touching = this.touching();
     this.lyingFor = tipped && !this.flipping && touching && magnitude(s.velocity[0], s.velocity[1], s.velocity[2]) < STILL
       ? this.lyingFor + dt : 0;
     // It starts lying on something, and goes on until it is the right way up (it may hop).
