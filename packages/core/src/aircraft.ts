@@ -309,8 +309,8 @@ export const AIRCRAFT: AircraftSpec[] = [
         fuselage: [0.15, 0.3, 0.7], wing: [0.95, 0.8, 0.15], trim: [0.15, 0.3, 0.7],
         // Low wing: the pilot sits above the fuselage, looking over the nose.
         cockpit: { eye: [0, 0.11, 0.1], width: 0.13 },
-        // Tilted down more, to show the low wing.
-        onboard: { eye: [0, 0.196, -0.08], pitchDown: 0.28, fov: 2.1, camera: true },
+        // On the canopy's front, high enough to look over it at the nose; the low wing is out of sight below.
+        onboard: { eye: [0, 0.191, 0.08], pitchDown: 0.2, fov: 2.1, camera: true },
         chase: { distance: 5, height: 1.75 },
       },
     },
