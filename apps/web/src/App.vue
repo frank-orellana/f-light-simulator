@@ -14,7 +14,7 @@ import { Helicopter } from '@f-light/core/helicopter';
 import { windIn, type WindSetting } from '@f-light/core/wind';
 import { inUnits, osdClock } from '@f-light/core/instruments';
 import { AUX_CONTROLS, CONTROL_NAMES, controlsByChannel, defaultMenuChannel, NEUTRAL, STANDARD_START, sticksFor, toStick, type AuxName, type ControlName, type Controls, type InputName, type StickMode } from '@f-light/core/input';
-import { isAhead, lookAhead, stepLook, type LookMode } from '@f-light/core/look';
+import { isAhead, lookAhead, stepLook, turnLook, type LookMode } from '@f-light/core/look';
 import { rotate, type Quat, type Vec3 } from '@f-light/core/math';
 import type { KeyBindings, KeyRates, KeySwitch } from '@f-light/core/keys';
 import { layoutOf } from '@f-light/core/telemetry';
@@ -105,7 +105,7 @@ import Osd from './ui/osd/Osd.vue';
 import DebugPanel from './ui/DebugPanel.vue';
 import SettingsScreen, { type SettingsTab } from './ui/SettingsScreen.vue';
 import { tapWhileHolding } from './platform/tapWhileHolding';
-import { createZoomGestures } from './platform/zoom';
+import { createViewGestures } from './platform/zoom';
 import StartMenu, { type FlightChoice } from './ui/StartMenu.vue';
 import WelcomeScreen from './ui/WelcomeScreen.vue';
 import AircraftSetupScreen from './ui/AircraftSetup.vue';
@@ -169,6 +169,7 @@ watch(view, (v) => { session.standing = v === 'ground'; }, { immediate: true });
 // Looking around (core look.ts): the look controls turn the view; left alone it goes back to
 // straight ahead after a moment, and at once with Reset view, another view or a reset.
 let viewLook = lookAhead();
+let lookHeld = false; // by a finger on the view: it stays where that puts it
 function recentreView() {
   viewLook = lookAhead();
   renderer?.setLook(viewLook);
@@ -2428,7 +2429,7 @@ function frame(elapsed: number) {
   if (resetViewSwitch === 1 && lastResetViewSwitch === 0) playerRecentre();
   lastResetViewSwitch = resetViewSwitch;
   const side = running ? input.aux?.lookSide ?? 0 : 0, up = running ? input.aux?.lookUp ?? 0 : 0;
-  if (running && (side || up || !isAhead(viewLook))) {
+  if (running && !lookHeld && (side || up || !isAhead(viewLook))) {
     // At real speed, not the sim's: fast forward does not spin the head.
     viewLook = stepLook(viewLook, side, up, Math.min(elapsed, 0.1), profile.value.lookMode);
     renderer?.setLook(viewLook);
@@ -2780,7 +2781,7 @@ async function applyGraphics(graphics: GraphicsSettings) {
 const hint = ref(''); // a short message over the view
 let zoomRaw: number | undefined; // unrounded value during a gesture, so small steps add up
 let hideHint: ReturnType<typeof setTimeout> | undefined;
-let zoom: ReturnType<typeof createZoomGestures> | undefined;
+let gestures: ReturnType<typeof createViewGestures> | undefined;
 
 function showHint(text: string, ms = 1200) {
   hint.value = text;
@@ -2807,6 +2808,16 @@ function zoomBy(degrees: number) {
   const angle = Math.round(renderer?.fieldOfView(current, fov[current]) ?? 0);
   const name = t.views[flownFpv.value && current === 'cockpit' ? 'fpv' : current];
   showHint(t.zoomHint(name, t.graphics.degrees(String(angle)), signedDegrees(fov[current])));
+}
+/** A finger dragged across the short side of the screen turns the view this far, rad. */
+const DRAG_TURN = 2.2;
+/** The picture goes along with the finger: dragged left, the view turns right. The ground view follows the aircraft. */
+function dragLook(x: number, y: number) {
+  if (!flying.value || view.value === 'ground') return;
+  lookHeld = true;
+  const turn = DRAG_TURN / Math.min(innerWidth, innerHeight);
+  viewLook = turnLook(viewLook, -x * turn, y * turn);
+  renderer?.setLook(viewLook);
 }
 function zoomDone() {
   zoomRaw = undefined;
@@ -2870,7 +2881,7 @@ onMounted(async () => {
   if (linkedPlace) welcomeUp.value = false;
   if (!profile.value.updatedAt && g.autoPreset) profile.value.graphics = withPreset(g, guessPreset(), true);
   loaded.value = true;
-  zoom = createZoomGestures(() => (flying.value || editingLayout.value) && !settingsOpen.value && !(previewSlug.value && previewFreeCamera.value), zoomBy, zoomDone);
+  gestures = createViewGestures(() => (flying.value || editingLayout.value) && !settingsOpen.value && !(previewSlug.value && previewFreeCamera.value), zoomBy, zoomDone, dragLook, () => { lookHeld = false; });
   findPlaces();
   if (linkedPlace) flyLinkedPlace(linkedPlace).catch(reportAsyncError);
   useAircraft(profile.value.flight.aircraft); // shown parked behind the start screen
@@ -2913,7 +2924,7 @@ onBeforeUnmount(() => {
   renderer?.stop();
   sound.dispose();
   inputs.dispose();
-  zoom?.dispose();
+  gestures?.dispose();
 });
 
 // A settings screen that fails to render would otherwise stay "open" but blank, and the

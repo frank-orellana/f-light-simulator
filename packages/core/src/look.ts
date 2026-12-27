@@ -44,6 +44,11 @@ export const isAhead = (look: Look) => look.yaw === 0 && look.pitch === 0;
 
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
+/** The look turned by hand (a finger dragged over the picture), by these angles: right and up, rad. */
+export const turnLook = (look: Look, right: number, up: number): Look => ({
+  yaw: wrap(look.yaw + right), pitch: Math.max(LOOK_DOWN, Math.min(LOOK_UP, look.pitch + up)), still: 0,
+});
+
 /** A quick view: side and up held past the dead zone pick it; nothing held is straight ahead. */
 function quickView(side: number, up: number): Look {
   const s = Math.abs(side) > LOOK_DEAD ? Math.sign(side) : 0;
@@ -64,11 +69,7 @@ export function stepLook(look: Look, side: number, up: number, dt: number, mode:
   const turn = (v: number) => (Math.abs(v) > LOOK_DEAD ? Math.max(-1, Math.min(1, v)) * LOOK_RATE * dt : 0);
   const right = turn(side), higher = turn(up);
   if (right || higher) {
-    return {
-      yaw: wrap(look.yaw + right),
-      pitch: Math.max(LOOK_DOWN, Math.min(LOOK_UP, look.pitch + higher)),
-      still: 0,
-    };
+    return turnLook(look, right, higher);
   }
   const still = look.still + dt;
   if (stays || still <= LOOK_STAY) return { ...look, still };

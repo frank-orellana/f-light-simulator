@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isAhead, LOOK_RATE, LOOK_STAY, LOOK_UP, lookAhead, QUICK_UP, stepLook } from '../src/look.ts';
+import { isAhead, LOOK_DOWN, LOOK_RATE, LOOK_STAY, LOOK_UP, lookAhead, QUICK_UP, stepLook, turnLook } from '../src/look.ts';
 import { inputsTaken } from '../src/auxGroups.ts';
 import { readControls, type Binding } from '../src/input.ts';
 
@@ -57,4 +57,16 @@ test('quick views snap to the side, the back or up while held, and straight ahea
   assert.equal(q(0, 1).pitch, QUICK_UP, 'up');
   assert.ok(isAhead(stepLook(q(1, 0), 0, 0, 1 / 60, 'quick')), 'let go: ahead at once');
   assert.ok(isAhead(q(0.1, -0.1)), 'a stick resting a little off moves nothing');
+});
+
+test('turned by a finger it goes as far as the finger, within the limits, and then back as after a hat', () => {
+  let look = turnLook(lookAhead(), 0.5, -0.2);
+  assert.deepEqual(look, { yaw: 0.5, pitch: -0.2, still: 0 });
+  assert.equal(turnLook(look, 0, 9).pitch, LOOK_UP);
+  assert.equal(turnLook(look, 0, -9).pitch, LOOK_DOWN);
+  assert.ok(turnLook(look, 3, 0).yaw < 0, 'round the back');
+  look = stepLook(look, 0, 0, LOOK_STAY - 0.1);
+  assert.equal(look.yaw, 0.5, 'a moment where it was put');
+  for (let i = 0; i < 300; i++) look = stepLook(look, 0, 0, 1 / 60);
+  assert.ok(isAhead(look));
 });
