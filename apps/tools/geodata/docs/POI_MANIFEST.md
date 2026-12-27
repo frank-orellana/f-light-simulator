@@ -60,7 +60,7 @@ The airport comes from `data/index.sqlite` (FAA NASR) by ICAO; the rest from its
 | `terrain` | `{file, format: 'FLTR', sourceId}` |
 | `features` | `{trees?, buildings?, water?, streets?}`, each `{file, sourceId}`; `streets` also has `format: 'FLST'` (core `streetFile.ts`: a class, a width and a line in dm per street, no tunnels); `trees` also has `format: 'FLTE'` (core `treeFile.ts`: species and a seed per tree, sorted by 125 m tiles with an index) |
 | `landmarks[]` | `{id, name, kind, lat, lon, x, z, size_m, sourceId}` from the `landmarks` table within `bounds`; rows of one kind under nearly the same name within 500 m are one (Wikidata's kept: `src/landmarks/merge.ts`) |
-| `worldReach_m` | how far around the origin world terrain tiles should be baked |
+| `worldReach_m` | how far around the origin world terrain tiles should be baked, and an aircraft may fly; the game adds the map's own city (core `cityModels.ts`) |
 | `detailZones[]` | optional `{name?, x, z, radius_m, maxZoom}`: circles where world tiles stream past z13 |
 | `detailPolygons[]` | optional `{name?, points: [[x, z], …], maxZoom}`: the same as polygons (three or more corners), kept by rebuilds |
 | `detailTiles[]` | optional `{z, x, y}`: painted Web Mercator tiles; tiles in and around each stream down to its own zoom (at most 19 for photos and 15 for terrain), kept by rebuilds |

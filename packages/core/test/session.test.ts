@@ -114,10 +114,10 @@ test('from the ground view: bigger aircraft may go farther, up to the scenery, a
   session.standing = true;
   session.span = 1.4; // a small model: the map's least
   run(session, 0.1);
-  assert.equal(session.status.perimeter, map.perimeter.ground);
+  assert.equal(session.status.area.x1, map.perimeter.ground);
   session.span = 11; // a full-size aircraft: as far as the scenery goes
   run(session, 0.1);
-  assert.equal(session.status.perimeter, map.perimeter.following);
+  assert.equal(session.status.area.x1, map.perimeter.following);
   session.span = 1.4;
   model.state.position = [map.perimeter.ground + 20, 30, 0];
   run(session, 10.1);

@@ -141,7 +141,8 @@ the aircraft approaches, and some POIs ship with the app.
      250 m (`EDGE_BLEND`), and the physics stands on the eased tiles. A tile turning into its
      children can still shift the ground slightly.
    - The views following the aircraft may fly as far as world terrain is baked
-     (`FieldMap.worldReach`, 10 km at Marshfield, baked by `pnpm world-terrain KGHG`); the RC
+     (`FieldMap.worldReach`, 10 km at Marshfield, baked by `pnpm world-terrain KGHG`), and over
+     the whole of the city the map lies in, where it has one of its own (`cityArea`); the RC
      view keeps its line-of-sight limit.
 4. **POI packages.** A POI is fine terrain plus close-in imagery, trees and structures
    (`place.json`). Stitched rings (`pilot` 300 m, `near` 1,000 m, `far` 2,500 m until world

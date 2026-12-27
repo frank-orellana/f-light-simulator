@@ -1,7 +1,7 @@
 // Where a free flight starts: each map's named places, and for RC aircraft anywhere on it (docs/DECISIONS.md, Maps and
 // content). The places are the runways' ends, which every map has, and what is listed here by map.
 import { RC_SPOT_KINDS, spotKindOf, type AircraftSpec, type SpotKind } from './aircraft.ts';
-import { flyingArea, geoToLocal, pilotBeside, type FieldMap, type MapAnchor } from './map.ts';
+import { geoToLocal, insideField, pilotBeside, type FieldMap, type MapAnchor } from './map.ts';
 
 const DEG = Math.PI / 180;
 
@@ -79,11 +79,8 @@ export function startFits(map: string, kind: StartKind, choice: StartChoice | un
   return listed ? hasRoom(listed, kind) : kind !== 'seaplane' && choice.id.startsWith(RUNWAY);
 }
 
-/** Whether x, z is on the map: in its flying area, or as near to one of its named places (San Francisco is 20 km from its airport). */
-export function onMap(map: FieldMap, x: number, z: number): boolean {
-  const reach = flyingArea(map), near = (px: number, pz: number) => Math.max(Math.abs(x - px), Math.abs(z - pz)) <= reach;
-  return near(0, 0) || [...startPoints(map, 'drone'), ...startPoints(map, 'seaplane')].some((p) => near(p.x, p.z));
-}
+/** Whether x, z is on the map: in its flying area, which has the airport's city too. */
+export const onMap = (map: FieldMap, x: number, z: number): boolean => insideField(map, x, z);
 
 /** Where the choice puts this kind of aircraft on this map; undefined: at its usual place (none chosen, for another map, or not for this kind). */
 export function chosenStart(map: FieldMap, kind: StartKind, choice: StartChoice | undefined): MapAnchor | undefined {

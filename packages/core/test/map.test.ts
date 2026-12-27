@@ -90,11 +90,11 @@ test('Marshfield has water: the sea north-east, none at the start, the runway or
 });
 
 test('following views fly as far as the world terrain is baked; the RC pilot keeps the aircraft in sight', () => {
-  assert.equal(flyingArea(map), map.perimeter.following, 'no world terrain');
-  assert.equal(flyingArea(MARSHFIELD), MARSHFIELD.worldReach);
+  assert.equal(flyingArea(map).x1, map.perimeter.following, 'no world terrain');
+  assert.equal(flyingArea(MARSHFIELD).x1, MARSHFIELD.worldReach);
   assert.ok(insideField(MARSHFIELD, 9000, -9000));
   assert.ok(!insideField(MARSHFIELD, 9000, 0, true, 2));
-  assert.ok(flyingArea(MARSHFIELD, true, 30) <= MARSHFIELD.perimeter.following);
+  assert.ok(flyingArea(MARSHFIELD, true, 30).x1 <= MARSHFIELD.perimeter.following);
 });
 
 test("the town airfield's windsock stands on open ground inside the field", async () => {

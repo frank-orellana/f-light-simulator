@@ -2511,8 +2511,8 @@ function frame(elapsed: number) {
   }
   const s = session.aircraft.state;
   Object.assign(status, session.status);
-  const { perimeter, perimeterX, perimeterZ } = session.status;
-  status.reach = perimeter && Math.max(Math.abs(s.position[0] - perimeterX), Math.abs(s.position[2] - perimeterZ)) / perimeter;
+  const { x0, x1, z0, z1 } = session.status.area, [px, , pz] = s.position, half = Math.min(x1 - x0, z1 - z0) / 2;
+  status.reach = half && Math.max(0, Math.min(1 - Math.min(px - x0, x1 - px, pz - z0, z1 - pz) / half, status.distance / half));
   status.height = s.position[1] - (flown.value ? heightFrom(session.map, startKindOf(findAircraft(flown.value)!)) : 0);
   status.assist = session.aircraft.assist;
   status.assistBySwitch = session.status.assistBySwitch;
@@ -2670,7 +2670,7 @@ function startRendering(): Renderer | undefined {
   drawnAntialias = (previewSlug.value ? previewGraphics.value : profile.value.graphics).antialias;
   try {
     renderer = startRenderer(
-      canvas.value!, frame, shownView, () => session.status, graphicsFailure,
+      canvas.value!, frame, shownView, () => session.status.area, graphicsFailure,
       () => (previewSlug.value ? previewGraphics.value : drawnGraphics.value),
       () => radioScreen.value,
       graphicsLost,

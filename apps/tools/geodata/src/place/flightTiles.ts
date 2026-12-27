@@ -1,12 +1,12 @@
 // The world tiles a flight on a map may ask for: what a release to players builds and carries. The
-// camera may be anywhere within the map's reach (worldReach_m, either way from its origin), low, at
+// camera may be anywhere within the map's reach (worldReach_m, either way from its origin) and its city, low, at
 // the highest scenery detail. Past it players see what the store has from other maps, and coarse ground.
-import { cityOf, cityZones } from '../../../../../packages/core/src/cityModels.ts';
+import { cityArea, cityOf, cityZones } from '../../../../../packages/core/src/cityModels.ts';
 import { placeDetailAreas } from '../../../../../packages/core/src/place.ts';
 import {
   ancestorTile, detailCap, MAX_TERRAIN_ZOOM, tileName, tileOf, tileRect, WORLD_TILES, type DetailAreas, type TileKey,
 } from '../../../../../packages/core/src/worldTiles.ts';
-import { localToGeo } from '../../../../../packages/core/src/map.ts';
+import { areaOfBoth, localToGeo } from '../../../../../packages/core/src/map.ts';
 import { WORLD_WATER_ZOOM } from '../../../../../packages/core/src/worldWater.ts';
 import type { PlaceManifest } from './manifest.ts';
 import type { DynamicTileKind } from './onDemandTiles.ts';
@@ -22,7 +22,8 @@ type Flown = Pick<PlaceManifest, 'id' | 'origin' | 'bounds' | 'worldReach_m' | '
 
 export function flightTiles(m: Flown): FlightTile[] {
   const origin = { lat: m.origin.lat, lon: m.origin.lon, elevation: m.origin.elevation_m }, half = m.worldReach_m;
-  const away = (r: ReturnType<typeof tileRect>) => Math.hypot(Math.max(r.x0 - half, -half - r.x1, 0), Math.max(r.z0 - half, -half - r.z1, 0));
+  const flown = areaOfBoth({ x0: -half, x1: half, z0: -half, z1: half }, cityArea(origin));
+  const away = (r: ReturnType<typeof tileRect>) => Math.hypot(Math.max(r.x0 - flown.x1, flown.x0 - r.x1, 0), Math.max(r.z0 - flown.z1, flown.z0 - r.z1, 0));
   const found = new Map<string, FlightTile>();
   const add = (kind: DynamicTileKind, tile: TileKey) => {
     const name = `${kind}/${tileName(tile)}.${kind === 'imagery' ? 'jpg' : 'bin'}`;
@@ -30,7 +31,7 @@ export function flightTiles(m: Flown): FlightTile[] {
   };
   /** Every tile of a zoom that may be within reach. */
   const grid = (z: number, reach: number) => {
-    const [south, west] = localToGeo(origin, -half - reach, -half - reach), [north, east] = localToGeo(origin, half + reach, half + reach);
+    const [south, west] = localToGeo(origin, flown.x0 - reach, flown.z0 - reach), [north, east] = localToGeo(origin, flown.x1 + reach, flown.z1 + reach);
     const a = tileOf(north, west, z), b = tileOf(south, east, z), out: TileKey[] = [];
     for (let x = a.x; x <= b.x; x++) for (let y = a.y; y <= b.y; y++) out.push({ z, x, y });
     return out;

@@ -34,7 +34,8 @@ const CLOSEST = 0.15, NEAR = 3;
 function show(next: MapView) {
   const map = field.value;
   if (!map) return;
-  const scale = Math.min(Math.max(next.scale, CLOSEST), 2.4 * flyingArea(map) / Math.min(size.value.w, size.value.h));
+  const { x0, x1, z0, z1 } = flyingArea(map);
+  const scale = Math.min(Math.max(next.scale, CLOSEST), 1.2 * Math.max(x1 - x0, z1 - z0) / Math.min(size.value.w, size.value.h));
   view.value = onMap(map, next.x, next.z) ? { ...next, scale } : { ...view.value, scale };
   picture?.show(view.value);
 }

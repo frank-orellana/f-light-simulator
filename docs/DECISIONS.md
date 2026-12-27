@@ -168,6 +168,9 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
   aircraft there is room for; RC aircraft also start anywhere on the map. Nothing starts on water but
   an aircraft that floats. Full-size helicopters anywhere: still open. The flying area is round the
   start when that is far from the map's middle (`core/starts.ts`, `session.ts`).
+- **The flying area takes in the map's city** (2026-12-26, Frank: from San Francisco's airport one flies to
+  the city). A map in a city with a model of its own (`cityModels.ts`) has all of it and 2 km past it, besides
+  the distance round the airport. A rule for every such city, not a setting (`flyingArea` in core `map.ts`).
 - **Races have a limited world: the race area** (2026-12-23, Frank). A race draws only the world
   near its course, so it can use high-quality scenery and still keep the highest frame rate. This
   holds on real places and made-up maps alike.

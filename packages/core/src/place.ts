@@ -4,9 +4,10 @@
 // east, z north, y up from the origin; headings from true north, clockwise).
 import { SPOT_KINDS, type SpotKind } from './aircraft.ts';
 import { fromRows, type BuildingRow } from './buildings.ts';
+import { cityArea } from './cityModels.ts';
 import {
   geoToLocal, HILLS, PERIMETER, pilotBeside, type AirportFrequency, type AirportMeta, type AirportNavaid,
-  type FieldMap, type GroundImage, type Poi, type RunwayMarkingKind, type Structure,
+  type FieldMap, type GeoPoint, type GroundImage, type Poi, type RunwayMarkingKind, type Structure,
   type SurfaceKind, type VgsiSpec, type WaterGrid,
 } from './map.ts';
 import type { Vec3 } from './math.ts';
@@ -366,6 +367,7 @@ export function fieldMapFromManifest(place: PlaceManifest, basePath: string, dat
       centre: place.flyingArea ? [place.flyingArea.x, place.flyingArea.z] : [centre[0], centre[2]],
     },
     worldReach: place.worldReach_m,
+    ...inCity(origin),
     ...(detailZones ? { detailZones } : {}),
     ...(detailPolygons ? { detailPolygons } : {}),
     ...(detailTiles ? { detailTiles } : {}),
@@ -473,6 +475,9 @@ export interface BasicAirportSpec {
   runways: BasicAirportRunway[];
 }
 
+/** The city around a map's origin, as FieldMap has it. */
+const inCity = (origin: GeoPoint) => { const area = cityArea(origin); return area ? { cityArea: area } : {}; };
+
 /**
  * Builds an immediately flyable fallback FieldMap for any airport (OurAirports / FAA NASR)
  * with procedural runways and world-tile streaming hooks, when no built place.json exists.
@@ -509,6 +514,7 @@ export function fieldMapFromAirport(airport: BasicAirportSpec): FieldMap {
     origin,
     perimeter: { ...PERIMETER, centre: [start[0], start[2]] },
     worldReach: 10000,
+    ...inCity(origin),
     detailZones,
     start,
     startHeading: heading,

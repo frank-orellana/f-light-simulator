@@ -8,6 +8,7 @@ import { Vector2, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { Scene } from '@babylonjs/core/scene';
+import type { Area } from '@f-light/core/map';
 
 /** The wall's height, m: it fades out towards the top. */
 const HEIGHT = 800;
@@ -69,8 +70,8 @@ void main() {
 }`;
 
 export interface Boundary {
-  /** Each frame: the active perimeter's half side and middle (m), and where the aircraft is. */
-  update(half: number, x: number, z: number, aircraft: Vector3): void;
+  /** Each frame: the active flying area, and where the aircraft is. */
+  update(area: Area, aircraft: Vector3): void;
   dispose(): void;
 }
 
@@ -119,9 +120,9 @@ export function createBoundary(scene: Scene, haze: Vector3): Boundary {
   wall.alwaysSelectAsActiveMesh = true; // it surrounds the camera: never culled
 
   return {
-    update(half, x, z, at) {
-      wall.position.set(x, 0, z);
-      wall.scaling.set(half, HEIGHT, half);
+    update({ x0, x1, z0, z1 }, at) {
+      wall.position.set((x0 + x1) / 2, 0, (z0 + z1) / 2);
+      wall.scaling.set((x1 - x0) / 2, HEIGHT, (z1 - z0) / 2);
       aircraft.copyFrom(at);
     },
     dispose() {

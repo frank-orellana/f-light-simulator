@@ -54,6 +54,9 @@ test('the ground view flies around the pilot, however far the runway end is from
   assert.ok(insideField(map, 263, 1152, true));
   assert.ok(insideField(map, 296, 2100, true));
   assert.ok(!insideField(map, 296, -400, true));
+  // San Francisco's airport: its city, 20 km north of it, is part of the map; the towns as far the other way are not.
+  const sfo = fieldMapFromManifest({ ...place, origin: { ...place.origin, lat: 37.61881, lon: -122.37542, elevation_m: 4 } }, '');
+  assert.ok(insideField(sfo, -9200, 23_500) && !insideField(sfo, 0, -11_000) && insideField(sfo, 9000, 0));
   assert.ok(insideField(map, 0, -9000), 'following views stay centred on the origin');
   const own = fieldMapFromManifest({ ...place, spots, flyingArea: { x: 0, z: 500, half_m: 1500 } }, '');
   assert.ok(insideField(own, 1400, -900, true));

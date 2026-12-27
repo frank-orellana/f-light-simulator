@@ -4,7 +4,7 @@
 import type { AircraftState, FlightModel, SpawnOptions } from './flightModel.ts';
 import type { Controls } from './input.ts';
 import { addScaled, length, rotate, turnBy, type Quat, type Vec3 } from './math.ts';
-import { flyingArea, flyingAreaCentre, waterAt, waterDepth, type FieldMap, type MapAnchor, type Structure, type Tree } from './map.ts';
+import { flyingArea, insideArea, waterAt, waterDepth, type Area, type FieldMap, type MapAnchor, type Structure, type Tree } from './map.ts';
 import { Simulation } from './simulation.ts';
 import { fieldWorld, touch } from './world.ts';
 import { DEFAULT_WIND, windFor, windyWorld, type WindSetting } from './wind.ts';
@@ -41,11 +41,8 @@ export interface SessionStatus {
   resetIn: number;
   /** Whole seconds left to fly back inside the perimeter; 0 when not counting. */
   returnIn: number;
-  /** Half the side of the active flying area, m (flyingArea). */
-  perimeter: number;
-  /** The middle of that area, x and z, m. */
-  perimeterX: number;
-  perimeterZ: number;
+  /** The active flying area (map.ts flyingArea). */
+  area: Area;
   /** The flight mode switch picked the assist level flown, not the menu (FlightSession.assist). */
   assistBySwitch: boolean;
 }
@@ -56,7 +53,7 @@ const wholeSeconds = (left: number | undefined) => (left === undefined ? 0 : Mat
 
 export class FlightSession {
   readonly sim: Simulation;
-  readonly status: SessionStatus = { distance: 0, startHeading: 0, outside: false, resetIn: 0, returnIn: 0, perimeter: 0, perimeterX: 0, perimeterZ: 0, assistBySwitch: false };
+  readonly status: SessionStatus = { distance: 0, startHeading: 0, outside: false, resetIn: 0, returnIn: 0, area: { x0: 0, x1: 0, z0: 0, z1: 0 }, assistBySwitch: false };
   private crashLeft: number | undefined; // counts down while crashed and running
   private outsideLeft: number | undefined; // counts down while outside, flying and running
 
@@ -298,16 +295,19 @@ export class FlightSession {
 
   private inside(x: number, z: number) {
     if (this.raceArea) return inPolygon(this.raceArea.polygon, x, z);
-    const [cx, cz] = this.areaCentre();
-    return Math.max(Math.abs(x - cx), Math.abs(z - cz)) <= flyingArea(this.map, this.standing, this.span);
+    return insideArea(this.area(), x, z);
   }
 
-  /** The middle of the flying area: the map's, or the start when that is far from it (another part of the map: starts.ts). */
-  private areaCentre(): [number, number] {
-    const centre = flyingAreaCentre(this.map, this.standing), start = this.startAt?.position;
-    const far = start && Math.max(Math.abs(start[0] - centre[0]), Math.abs(start[2] - centre[1])) > flyingArea(this.map, this.standing, this.span) / 2;
-    return far ? [start[0], start[2]] : centre;
+  /** The flying area as it is now; made anew only when what it comes from has changed. */
+  private area(): Area {
+    const { map, standing, span, startAt } = this, f = this.areaFor;
+    if (f?.map !== map || f.standing !== standing || f.span !== span || f.startAt !== startAt) {
+      this.areaFor = { map, standing, span, startAt };
+      this.status.area = flyingArea(map, standing, span, startAt?.position);
+    }
+    return this.status.area;
   }
+  private areaFor: { map: FieldMap; standing: boolean; span: number; startAt: MapAnchor | undefined } | undefined;
 
   /** Whether the start is in water, as far as the ground there is loaded: nothing starts there. */
   startWet(): boolean {
@@ -320,9 +320,8 @@ export class FlightSession {
     const [x, , z] = this.startAt?.position ?? this.map.start;
     this.status.distance = Math.hypot(position[0] - x, position[2] - z);
     this.status.startHeading = Math.atan2(x - position[0], z - position[2]);
+    this.area(); // brings status.area up to date
     this.status.outside = !this.inside(position[0], position[2]);
-    this.status.perimeter = flyingArea(this.map, this.standing, this.span);
-    [this.status.perimeterX, this.status.perimeterZ] = this.areaCentre();
     this.status.resetIn = wholeSeconds(this.crashLeft);
     this.status.returnIn = wholeSeconds(this.outsideLeft);
   }

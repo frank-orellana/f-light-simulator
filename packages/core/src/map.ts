@@ -253,6 +253,8 @@ export interface FieldMap {
    * (geodata: pnpm world-terrain), m: the views following the aircraft may fly that far.
    */
   worldReach?: number;
+  /** The city this place belongs to, x and z in m: flown over too, however far from the airport (cityModels.ts). */
+  cityArea?: Area;
   /** Zones where streamed world terrain and imagery split past z13 (terrain through z15, photos through z19). */
   detailZones?: DetailZone[];
   /** The same as polygons, and as painted tiles (worldTiles.ts DetailAreas). */
@@ -445,25 +447,32 @@ export function waterDepthAt(grid: WaterGrid, x: number, z: number): number {
 /** From the ground view, a pilot keeps an aircraft in sight to about this many wingspans away. */
 export const SIGHT_SPANS = 700;
 
-/**
- * Half the side of the flying area (m). Following the aircraft: up to the scenery's edge, or
- * as far as the world's terrain is baked.
- * Standing (the ground view): as far as an aircraft of this wingspan (m) stays in sight, at
- * least perimeter.ground and never past the scenery's edge.
- */
-export const flyingArea = (map: FieldMap, standing = false, span = 0) => standing
-  ? Math.min(map.perimeter.following, Math.max(map.perimeter.ground, SIGHT_SPANS * span))
-  : Math.max(map.perimeter.following, map.worldReach ?? 0);
+/** A rectangle of the ground, its sides along x and z, m. */
+export interface Area { x0: number; x1: number; z0: number; z1: number }
+const around = (x: number, z: number, half: number): Area => ({ x0: x - half, x1: x + half, z0: z - half, z1: z + half });
+/** The smallest rectangle with both in it. */
+export const areaOfBoth = (a: Area, b: Area | undefined): Area =>
+  (b ? { x0: Math.min(a.x0, b.x0), x1: Math.max(a.x1, b.x1), z0: Math.min(a.z0, b.z0), z1: Math.max(a.z1, b.z1) } : a);
+export const insideArea = (a: Area, x: number, z: number) => x >= a.x0 && x <= a.x1 && z >= a.z0 && z <= a.z1;
 
-const ORIGIN: [number, number] = [0, 0];
-/** The middle [x, z] of the flying area (see flyingArea). */
-export const flyingAreaCentre = (map: FieldMap, standing = false) => (standing && map.perimeter.centre) || ORIGIN;
+/**
+ * The flying area. Following the aircraft: up to the scenery's edge, or as far as the world's
+ * terrain is baked, and the place's city; a start near its edge has room behind it too.
+ * Standing (the ground view): as far as an aircraft of this wingspan (m) stays in sight, at
+ * least perimeter.ground and never past the scenery's edge; round the start when that is far from the pilot's place.
+ */
+export function flyingArea(map: FieldMap, standing = false, span = 0, start?: Vec3): Area {
+  if (standing) {
+    const half = Math.min(map.perimeter.following, Math.max(map.perimeter.ground, SIGHT_SPANS * span)), [x, z] = map.perimeter.centre ?? [0, 0];
+    return start && squareDistance(start[0] - x, start[2] - z) > half / 2 ? around(start[0], start[2], half) : around(x, z, half);
+  }
+  const half = Math.max(map.perimeter.following, map.worldReach ?? 0), all = areaOfBoth(around(0, 0, half), map.cityArea);
+  return start ? areaOfBoth(all, around(start[0], start[2], half / 2)) : all;
+}
 
 /** Inside the flying area; standing: as seen from the ground view (see flyingArea). */
-export const insideField = (map: FieldMap, x: number, z: number, standing = false, span = 0) => {
-  const [cx, cz] = flyingAreaCentre(map, standing);
-  return squareDistance(x - cx, z - cz) <= flyingArea(map, standing, span);
-};
+export const insideField = (map: FieldMap, x: number, z: number, standing = false, span = 0) =>
+  insideArea(flyingArea(map, standing, span), x, z);
 
 /** The flying areas every map has for now: 3 km square from the ground, 5 km following. */
 export const PERIMETER = { ground: 1500, following: 2500 };

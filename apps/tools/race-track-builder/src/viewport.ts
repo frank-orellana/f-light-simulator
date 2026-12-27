@@ -92,7 +92,7 @@ export function createViewport(canvas: HTMLCanvasElement, events: ViewportEvents
   const parked: AircraftState = {
     position: [0, 0, 0], velocity: [0, 0, 0], orientation: [0, 0, 0, 1], rates: [0, 0, 0], onGround: true, crashed: false,
   };
-  const noWall = { perimeter: 1e6, perimeterX: 0, perimeterZ: 0 };
+  const noWall = { x0: -1e6, x1: 1e6, z0: -1e6, z1: 1e6 };
   const renderer: Renderer = startRenderer(
     canvas, () => parked, () => 'ground', () => noWall,
     (failure) => events.error(`${failure.shader}: ${failure.errors}`), () => graphics, () => null,

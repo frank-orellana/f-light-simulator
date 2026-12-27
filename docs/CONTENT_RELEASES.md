@@ -269,7 +269,7 @@ for the LLC's account and domain: the address is built into each version of the 
   has no list and is asked for each tile. Undo leaves the scenery as it is.
 - Test has packs since 2026-12-26: a test app from before build 2072 shows no distant scenery there. Its old single tiles (`tiles/`) are
   still in the bucket, asked for by no newer app. First view of Norwood on the S21: 45 packs, 6.3 MB.
-- A release takes every tile the game may ask for on a flight within the map's `worldReach_m`, at Ultra
+- A release takes every tile the game may ask for on a flight within the map's flying area (`worldReach_m`, and its city's), at Ultra
   (`place/flightTiles.ts`, from the same rule the game loads by), and builds those not there or in a format of
   before. A map never released before can take many minutes; the next time only what changed is built.
 - Streamed buildings, taxiways and trees (cleared from roads and houses) are made with OpenStreetMap

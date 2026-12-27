@@ -75,7 +75,12 @@ test('the flying area is round a start far from the middle of the map', () => {
   session.reset();
   for (let i = 0; i < OUTSIDE_RESET + 1; i++) session.update(1, NEUTRAL, true);
   assert.equal(session.status.outside, false);
-  assert.deepEqual([session.status.perimeterX, session.status.perimeterZ], [8000, -7000]);
+  const { area } = session.status;
+  assert.deepEqual([(area.x0 + area.x1) / 2, (area.z0 + area.z1) / 2], [8000, -7000]);
+  // Following it, all of the map stays open, and there is room past the start.
+  session.standing = false;
+  session.update(1, NEUTRAL, true);
+  assert.deepEqual(session.status.area, { x0: -10_000, x1: 13_000, z0: -12_000, z1: 10_000 });
 });
 
 test('water is no place to start', () => {

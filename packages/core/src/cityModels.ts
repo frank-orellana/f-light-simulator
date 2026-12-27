@@ -14,7 +14,7 @@
 //     uint16 how many of them are large, uint16 how many are its own: the rest are what stands for it far away
 //     corners: int16 x, y, z (UNIT) from (u, v) on the ground
 //     faces: uint16 triangles, uint16 start, uint16 length (0.03 m), then uint16 corner x 3 a triangle
-import { geoToLocal, type GeoPoint } from './map.ts';
+import { geoToLocal, type Area, type GeoPoint } from './map.ts';
 import { MAX_TERRAIN_ZOOM, type DetailZone, type TileKey } from './worldTiles.ts';
 import { tileBounds } from './worldTiles.ts';
 
@@ -44,6 +44,15 @@ export function cityZones(origin: GeoPoint, reach: number, own = reach): DetailZ
     const [x, z] = geoToLocal(origin, centre.lat, centre.lon);
     return Math.hypot(x, z) < reach ? [{ name: id, x, z, radius: centre.radius, maxZoom: Math.max(Math.abs(x), Math.abs(z)) < own ? 16 : MAX_TERRAIN_ZOOM }] : [];
   });
+}
+/** How far past its city's edge one flies, m. */
+const PAST_CITY = 2000;
+/** The ground of the city that a map belongs to, in the map's frame: the one its origin is in. */
+export function cityArea(origin: GeoPoint): Area | undefined {
+  const c = CITIES.find((c) => origin.lat > c.south && origin.lat < c.north && origin.lon > c.west && origin.lon < c.east);
+  if (!c) return undefined;
+  const [x0, z0] = geoToLocal(origin, c.south, c.west), [x1, z1] = geoToLocal(origin, c.north, c.east);
+  return { x0: x0 - PAST_CITY, x1: x1 + PAST_CITY, z0: z0 - PAST_CITY, z1: z1 + PAST_CITY };
 }
 /** The city whose model a tile holds, if any. */
 export function cityOf(tile: TileKey): CityId | undefined {
