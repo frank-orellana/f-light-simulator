@@ -4,8 +4,7 @@ import { bodyLimit } from 'hono/body-limit';
 import { cloudProfile, migrateProfile } from '@f-light/core/profile';
 import type { AppDeps } from '../app.ts';
 import type { AuthInstance } from '../auth.ts';
-import { apiError, rateLimit, readJson } from '../http.ts';
-import { isAllowedOrigin } from './account.ts';
+import { apiError, fromAllowedOrigin, rateLimit, readJson } from '../http.ts';
 import { requireSession } from './auth.ts';
 
 /** Cap profile payload at 128 KB (plenty for controller calibrations, setups, and progress). */
@@ -32,12 +31,8 @@ export function profileRoutes(deps: AppDeps, auth: AuthInstance | undefined) {
       '/',
       rateLimit(deps.allowRequest),
       bodyLimit({ maxSize: MAX_PROFILE_BYTES, onError: (c) => apiError(c, 413, 'too_large') }),
+      fromAllowedOrigin(deps.allowedOrigins), // like the account writes: never from a browser on another site
       async (c) => {
-        // Like the account writes: a browser on another site never writes the profile.
-        const origin = c.req.header('origin');
-        if (origin && !isAllowedOrigin(origin, c.req.url, deps.allowedOrigins)) {
-          return apiError(c, 403, 'invalid_origin');
-        }
         const check = await requireSession(auth, c);
         if (!check.ok) return check.response;
 

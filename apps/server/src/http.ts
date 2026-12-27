@@ -20,6 +20,20 @@ export function rateLimit(allowRequest?: AllowRequest): MiddlewareHandler {
   };
 }
 
+/** A browser Origin header the API accepts writes from: an allowed game origin, or its own. */
+export const isAllowedOrigin = (origin: string, reqUrl: string, allowed: readonly string[]) =>
+  allowed.includes(origin) || origin === new URL(reqUrl).origin;
+
+/**
+ * Refuses a write a browser sends from another site (403 invalid_origin). A request with no
+ * Origin header is no browser's cross-site write, and goes on.
+ */
+export const fromAllowedOrigin = (allowed: readonly string[]): MiddlewareHandler => async (c, next) => {
+  const origin = c.req.header('origin');
+  if (origin && !isAllowedOrigin(origin, c.req.url, allowed)) return apiError(c, 403, 'invalid_origin');
+  await next();
+};
+
 /**
  * The body parsed as JSON, or undefined when it isn't JSON. Reads the text whatever the
  * content type says: navigator.sendBeacon posts text/plain to avoid a CORS preflight.

@@ -305,6 +305,12 @@ test('a browser on another site cannot write the profile; export and deletion re
   assert.deepEqual(await refused.json(), { error: 'invalid_origin' });
   assert.equal((await put(ORIGIN)).status, 200);
   assert.equal((await put()).status, 200); // no Origin: not a browser on another site
+  // The account's writes refuse it the same way, before they read the body or the session.
+  for (const [method, path] of [['PATCH', '/v1/account/identity'], ['POST', '/v1/account/password'], ['POST', '/v1/account/install']]) {
+    const res = await app.request(`${BASE_URL}${path}`, { method, headers: { 'content-type': 'application/json', origin: 'https://evil.example' }, body: '{}' });
+    assert.equal(res.status, 403, path);
+    assert.deepEqual(await res.json(), { error: 'invalid_origin' }, path);
+  }
 
   const limited = createApp({
     stores: memoryStores(),

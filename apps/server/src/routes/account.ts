@@ -9,16 +9,12 @@ import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import type { AppDeps } from '../app.ts';
 import type { AuthInstance } from '../auth.ts';
-import { apiError, rateLimit, readJson } from '../http.ts';
+import { apiError, fromAllowedOrigin, isAllowedOrigin, rateLimit, readJson } from '../http.ts';
 import { readSession, requireSession } from './auth.ts';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MIN_PASSWORD_LENGTH = 8;
 const MAX_PASSWORD_LENGTH = 128;
-
-/** A browser Origin header the API accepts writes from: an allowed game origin, or its own. */
-export const isAllowedOrigin = (origin: string, reqUrl: string, allowed: readonly string[]) =>
-  allowed.includes(origin) || origin === new URL(reqUrl).origin;
 
 export function accountRoutes(deps: AppDeps, auth: AuthInstance | undefined) {
   return new Hono()
@@ -37,11 +33,8 @@ export function accountRoutes(deps: AppDeps, auth: AuthInstance | undefined) {
       '/identity',
       rateLimit(deps.allowAuthRequest ?? deps.allowRequest),
       bodyLimit({ maxSize: 2048, onError: (c) => apiError(c, 413, 'too_large') }),
+      fromAllowedOrigin(deps.allowedOrigins),
       async (c) => {
-        const origin = c.req.header('origin');
-        if (origin && !isAllowedOrigin(origin, c.req.url, deps.allowedOrigins)) {
-          return apiError(c, 403, 'invalid_origin');
-        }
         const check = await requireSession(auth, c);
         if (!check.ok) return check.response;
 
@@ -90,11 +83,8 @@ export function accountRoutes(deps: AppDeps, auth: AuthInstance | undefined) {
       '/password',
       rateLimit(deps.allowAuthRequest ?? deps.allowRequest),
       bodyLimit({ maxSize: 1024, onError: (c) => apiError(c, 413, 'too_large') }),
+      fromAllowedOrigin(deps.allowedOrigins),
       async (c) => {
-        const origin = c.req.header('origin');
-        if (origin && !isAllowedOrigin(origin, c.req.url, deps.allowedOrigins)) {
-          return apiError(c, 403, 'invalid_origin');
-        }
         const check = await requireSession(auth, c);
         if (!check.ok) return check.response;
 
@@ -126,11 +116,8 @@ export function accountRoutes(deps: AppDeps, auth: AuthInstance | undefined) {
       '/install',
       rateLimit(deps.allowRequest),
       bodyLimit({ maxSize: 1024, onError: (c) => apiError(c, 413, 'too_large') }),
+      fromAllowedOrigin(deps.allowedOrigins),
       async (c) => {
-        const origin = c.req.header('origin');
-        if (origin && !isAllowedOrigin(origin, c.req.url, deps.allowedOrigins)) {
-          return apiError(c, 403, 'invalid_origin');
-        }
         const check = await requireSession(auth, c);
         if (!check.ok) return check.response;
 
