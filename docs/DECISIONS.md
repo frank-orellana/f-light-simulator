@@ -374,8 +374,3 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
   7 when that is released, lint can read `.vue` files with it, and `pnpm check --full` passes.
   Our own code is ready (2026-12-24): it passes TypeScript 7.1.2, and no test uses the old API. The
   options every project shares are in `tsconfig.base.json`, a project's own in its tsconfig.
-- **Playwright held at 1.66.0** (2026-12-19): 1.66.1 brings a newer WebKit build (2405 to 2413),
-  and in it the smoke test fails with a fatal `shader_compile` before the first frame. Chromium
-  and Firefox pass. Keep the exact pin in `apps/web` and `apps/desktop` until that's understood:
-  check whether Safari shows the same error, then raise the pin when the WebKit smoke test passes
-  (todo/bugs.md).

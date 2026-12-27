@@ -21,9 +21,6 @@ updates:
       minor-and-patch:
         update-types: [minor, patch]
     ignore:
-      # Held on purpose (docs/DECISIONS.md, Tooling): TypeScript 7 breaks vue-tsc, and
-      # Playwright 1.66.1's WebKit fails the smoke test. Lift these when the holds end.
+      # Held on purpose (docs/DECISIONS.md, Tooling): TypeScript 7 breaks vue-tsc. Lift this when the hold ends.
       - dependency-name: typescript
         update-types: [version-update:semver-major]
-      - dependency-name: playwright
-      - dependency-name: '@playwright/test'
