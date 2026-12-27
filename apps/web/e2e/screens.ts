@@ -433,10 +433,19 @@ export async function failedFlight(page: Page, note: Note) {
   await page.locator('button.fly').waitFor({ state: 'detached', timeout: SLOW }).catch(() => note('no flight starts after one that failed'));
 }
 
+/** Nothing asked for or come for 2 s. Not 'networkidle': half a second is less than the scenery takes between two of its files. */
+async function quiet(page: Page) {
+  let last = Date.now();
+  const heard = () => { last = Date.now(); }, events = ['request', 'requestfinished', 'requestfailed'] as const;
+  for (const event of events) page.on(event as 'request', heard);
+  for (const end = last + SLOW; Date.now() - last < 2000 && Date.now() < end;) await page.waitForTimeout(100);
+  for (const event of events) page.off(event as 'request', heard);
+}
+
 /** A server that never answers does not hold up a flight to a place that is here; and a start that takes long can be called off. */
 export async function silentServer(page: Page, note: Note) {
   const fly = page.locator('button.fly').first(), cancel = page.getByRole('button', { name: 'Cancel', exact: true });
-  await page.waitForLoadState('networkidle').catch(() => undefined); // Firefox says of each file a reload stops
+  await quiet(page); // Firefox says of each file a reload stops
   await page.route('**/places-dev/**', () => undefined);
   let own: Route | undefined;
   await page.route('**/places/index.json', (route) => { own = route; });
