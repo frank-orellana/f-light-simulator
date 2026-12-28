@@ -34,6 +34,10 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       - [ ] The Capitol and the White House as they look from near.
       - [ ] The other copies of the repo have the old memorials: there delete `6268.bin` in `data/places/tiles/city/14/4685` and `4686`, then in
         `apps/tools/geodata` `node src/cityTiles.ts 38.8893,-77.0362 0.4` and `pnpm build-place national-mall`.
+      - [ ] Frank's second look (1228-VNXMP, low priority): the Lincoln Memorial's columns inside are wrong (Ionic, two rows of eight;
+            the report has four photos, which show people: for reference only, never into the repo); the White House, the Capitol
+            and the World War II Memorial as well made as the Lincoln Memorial; the Arlington Memorial Bridge's deck has a strange
+            texture and is not flat; the water darker, or its colour more varied, more natural.
 - [ ] GPS support: start at the closest airport (2026-12-18, Frank).
 - [ ] A Japanese garden and a minigolf course (Frank's idea, 2026-12-22). Their models are ready, as sets of the
       model catalogue (MODELS.md, "The catalogue" and "Minigolf pieces"); none is on a map yet.
