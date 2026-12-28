@@ -70,6 +70,7 @@ const email = ref('');
 const otp = ref('');
 const otpSentTo = ref('');
 const passwordMode = ref(false);
+/** The "Forgot password?" step, reached from the password form. */
 const resetting = ref(false);
 const password = ref('');
 
@@ -147,11 +148,16 @@ onMounted(() => {
 
 function clearCode() {
   otpSentTo.value = otp.value = newPw.value = '';
-  resetting.value = false;
   clearNotice();
 }
 
-async function onSendOtp(reset = false) {
+function showReset(show: boolean) {
+  resetting.value = show;
+  password.value = '';
+  clearCode();
+}
+
+async function onSendOtp() {
   clearNotice();
   if (!email.value.trim()) return;
   if (stage.value === 'ready' && !registrationOpen()) {
@@ -161,12 +167,10 @@ async function onSendOtp(reset = false) {
     return;
   }
   busy.value = true;
-  const res = await sendEmailOtp(email.value, reset ? 'forget-password' : 'sign-in', i18n.realCurrentLang);
+  const res = await sendEmailOtp(email.value, resetting.value ? 'forget-password' : 'sign-in', i18n.realCurrentLang);
   busy.value = false;
   if (!res.ok) { error.value = formatError(res.code); return; }
   otpSentTo.value = email.value.trim();
-  resetting.value = reset;
-  passwordMode.value = false;
   otp.value = password.value = '';
   // Signing in, or resetting a password, never says whether the address has an account.
   message.value = stage.value === 'ready' ? t.account.codeSent(otpSentTo.value) : t.account.codeIfRegistered;
@@ -416,10 +420,12 @@ function onSyncClick() {
 
     <template v-else-if="!user">
       <section class="card">
-        <h2>{{ t.account.signInTitle }}</h2>
-        <p class="sd">{{ t.account.signInNote }}</p>
-        <p v-if="stage === 'ready'" class="sd">{{ t.account.registerNote }}</p>
-        <button v-else :disabled="busy" @click="stage = 'registration'; clearCode()">{{ t.account.register }}</button>
+        <h2>{{ resetting ? t.account.resetPassword : t.account.signInTitle }}</h2>
+        <template v-if="!resetting">
+          <p class="sd">{{ t.account.signInNote }}</p>
+          <p v-if="stage === 'ready'" class="sd">{{ t.account.registerNote }}</p>
+          <button v-else :disabled="busy" @click="stage = 'registration'; clearCode()">{{ t.account.register }}</button>
+        </template>
 
         <div class="field">
           <label for="acc-email">{{ t.account.email }}</label>
@@ -429,30 +435,31 @@ function onSyncClick() {
           >
         </div>
 
-        <template v-if="!passwordMode">
+        <template v-if="resetting || !passwordMode">
           <div v-if="otpSentTo" class="field">
-            <template v-if="resetting">
-              <label for="acc-reset-pw">{{ t.account.newPassword }}</label>
-              <input id="acc-reset-pw" v-model="newPw" type="password" autocomplete="new-password" :disabled="busy">
-            </template>
             <label for="acc-otp">{{ t.account.code }}</label>
             <input
               id="acc-otp" v-model="otp" type="text" inputmode="numeric" autocomplete="one-time-code"
               maxlength="6" :placeholder="t.account.codePlaceholder" :disabled="busy"
             >
           </div>
+          <div v-if="otpSentTo && resetting" class="field">
+            <label for="acc-reset-pw">{{ t.account.newPassword }}</label>
+            <input id="acc-reset-pw" v-model="newPw" type="password" autocomplete="new-password" :disabled="busy">
+          </div>
           <div class="row">
             <div class="btns">
-              <button v-if="!otpSentTo" class="primary" :disabled="busy || !email.trim() || !providers.emailOtp" @click="onSendOtp(resetting)">
-                {{ t.account.sendCode }}
+              <button v-if="!otpSentTo" class="primary" :disabled="busy || !email.trim() || !providers.emailOtp" @click="onSendOtp">
+                {{ resetting ? t.account.sendResetCode : t.account.sendCode }}
               </button>
               <template v-else>
                 <button class="primary" :disabled="busy || otp.trim().length < 6 || (resetting && newPw.length < 8)" @click="onVerifyOtp">
                   {{ resetting ? t.account.resetPassword : t.account.verifyAndSignIn }}
                 </button>
-                <button :disabled="busy" @click="onSendOtp(resetting)">{{ t.account.resendCode }}</button>
+                <button :disabled="busy" @click="onSendOtp">{{ t.account.resendCode }}</button>
               </template>
-              <button v-if="providers.emailPassword && stage !== 'ready'" :disabled="busy" @click="passwordMode = true; clearCode()">
+              <button v-if="resetting" :disabled="busy" @click="showReset(false)">{{ t.account.backToSignIn }}</button>
+              <button v-else-if="providers.emailPassword && stage !== 'ready'" :disabled="busy" @click="passwordMode = true; clearCode()">
                 {{ t.account.usePasswordInstead }}
               </button>
             </div>
@@ -463,14 +470,12 @@ function onSyncClick() {
           <div class="field">
             <label for="acc-pw">{{ t.account.password }}</label>
             <input id="acc-pw" v-model="password" type="password" autocomplete="current-password" :disabled="busy">
+            <button v-if="providers.emailOtp" class="link" :disabled="busy" @click="showReset(true)">{{ t.account.forgotPassword }}</button>
           </div>
           <div class="row">
             <div class="btns">
               <button class="primary" :disabled="busy || !email.trim() || !password" @click="onPasswordSignIn">
                 {{ t.account.signInWithPassword }}
-              </button>
-              <button v-if="providers.emailOtp" :disabled="busy || !email.trim()" @click="onSendOtp(true)">
-                {{ t.account.sendReset }}
               </button>
               <button v-if="providers.emailOtp" :disabled="busy" @click="passwordMode = false; clearNotice()">
                 {{ t.account.useCodeInstead }}
@@ -483,7 +488,7 @@ function onSyncClick() {
         <p v-if="error" class="status err" role="alert">{{ error }}</p>
       </section>
 
-      <section v-if="providers.google || providers.steam" class="card">
+      <section v-if="!resetting && (providers.google || providers.steam)" class="card">
         <h2>{{ t.account.otherMethods }}</h2>
         <div class="row">
           <div class="btns">
@@ -626,6 +631,7 @@ button {
 button:disabled { cursor: not-allowed; opacity: 0.45; }
 .primary { background: #ff8a3d; border-color: #ff8a3d; color: #1a0d02; font-weight: 700; }
 .danger { color: #ffb0b0; border-color: #6b3a3a; }
+.link { align-self: flex-start; border: 0; background: none; padding: 0 4px; color: #6fd0ff; font-weight: 500; text-decoration: underline; }
 .btns { display: flex; flex-wrap: wrap; gap: 8px; }
 .status { margin: 6px 0 2px; font-size: 13px; }
 .status.ok { color: #8ee5a1; }
