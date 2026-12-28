@@ -2,8 +2,8 @@
 
 > **For agents.** Release criteria and setup for accounts. Code: `apps/server` (see its README),
 > web `ui/AccountPanel.vue` and `platform/account.ts`, core `profileMerge.ts`. Order of work:
-> "Engineering order"; sync: "Profile sync"; names: "Public names"; codes and "Forgot password?":
-> "Emailed codes"; local setup and deployment: "P5 setup". Status: todo/accounts.md; rules: DECISIONS.md, Accounts.
+> "Engineering order"; sync: "Profile sync"; names: "Public names"; under 13: "Players under 13"; codes and
+> "Forgot password?": "Emailed codes"; local setup and deployment: "P5 setup". Status: todo/accounts.md; rules: DECISIONS.md, Accounts.
 
 Guests can always fly offline. The following are release criteria.
 
@@ -18,8 +18,8 @@ Guests can always fly offline. The following are release criteria.
    to storage, sync and migration. Test offline edits and two players sharing one device.
 3. **Moderate names.** Normalize confusables, enforce reserved names and profanity rules
    on the server, and test simultaneous claims and both 30-day deadlines.
-4. **Complete account lifecycle.** Review eligibility before registration, including
-   first launch on Steam. Test export, deletion, recovery during grace and final purge.
+4. **Complete account lifecycle.** Registration asks no age and no country, first launch
+   on Steam included ("Players under 13" has the exception). Test export, deletion, recovery during grace and final purge.
 5. **Connect external services.** Verify email delivery and OAuth redirects in staging.
    Test silent Steam sign-in and mobile handoffs. Add Apple before iOS release.
 
@@ -77,20 +77,47 @@ immediately and deleted on subsequent renames or clears. Availability checks are
 
 ## Registration and retention
 
-Guests can play without registration. Existing players can sign in directly. New accounts
-require a self-declared age band and country of residence, including first-time Steam
-accounts. The server checks the declaration and signs an expiry for 15 minutes in an
-HTTP-only cookie. The app does not save the age or country in the profile. A declined
-check leaves guest play available and turns off usage reporting on that device.
+Guests can play without registration. A new account asks for no age and no country (Frank, 2026-12-28):
+an emailed code, Google or Steam makes it, and the same form signs in an existing player. Beside it stand links
+to the terms and the privacy notice, which say who may have an account.
 
-The [market table](../packages/core/src/eligibility.ts) is provisional product policy.
-It covers the US and EU only. The top band means 16 or older. Confirm each threshold,
-age assurance, guest telemetry and the treatment of existing accounts with a reviewer.
-Self-declaration does not verify age. EU thresholds for consent-based processing do
-not establish a universal minimum age for accounts. Review the
-[European Commission guidance](https://commission.europa.eu/law/law-topic/data-protection/information-business-and-organisations/legal-grounds-processing-data/are-there-any-specific-safeguards-data-about-children_en),
-[Danish law](https://www.retsinformation.dk/eli/lta/2024/289) and
-[FTC guidance](https://www.ftc.gov/business-guidance/resources/complying-coppa-frequently-asked-questions).
+> Until "No age or country questions" in [todo/accounts.md](todo/accounts.md#no-age-or-country-questions) is done,
+> the code still asks both and refuses an account without them. "Emailed codes", "How the session travels" and
+> "Local development" below already say how it works after that.
+
+### Players under 13
+
+We do not ask, so we know only when somebody tells us. From then on US law (COPPA) asks for a parent's consent
+before we keep anything about that child, or for its deletion. The
+[FTC's guidance](https://www.ftc.gov/business-guidance/resources/complying-coppa-frequently-asked-questions) is the source; a reviewer confirms all of this before launch.
+
+| Who tells us | What happens |
+| --- | --- |
+| The player, with **I'm under 13** under the sign-in form | No account. Guest play stays open, and usage reports go off on that device. The device keeps the answer to itself and shows "You can play as a guest" in place of the form, with a button for when somebody else uses the device |
+| A parent, a message or a bug report about an account | We delete that account and its data, or ask the parent for consent once that exists |
+| A store or system age signal | None is read. Reading one would count as knowing the age, so it needs its own decision first |
+
+The terms say that players under 13 need a parent's permission. The EU's ages of 13 to 16 are for processing that
+rests on consent, and are not a general minimum age for accounts; the reviewer says whether any of ours does.
+
+### Parental consent
+
+Planned, not built: [todo/accounts.md](todo/accounts.md#parental-consent). It takes the place of "no account" in the table's
+first row, and lives in three places:
+
+1. **The account panel** (`AccountPanel.vue`): "I'm under 13" asks for a parent's email address and nothing else.
+2. **The server**: a table of its own holds the request: the parent's address, a hashed one-use token, the state and the time
+   it ends. No account and nothing about the child yet. It mails the parent the notice, and deletes the request when nobody answers.
+3. **A web page** on the game's site, opened from that mail, so it serves the website, Windows and Android alike.
+   It shows what we keep and why, with Allow and Refuse. Opening the page alone allows nothing, as mail programs open links by themselves.
+
+After Allow the child finishes making the account on their device. A second mail follows after a delay, repeats the notice and
+says how to take the consent back, which deletes the account. This is the FTC's "email plus" method, and it is
+allowed only while what we know of the child stays with us. So a child's account has no public name, handle, leaderboard entry,
+shared track or multiplayer; those need a stronger check of the parent. The notice's contents are listed in the
+guidance above. A parent may also ask to see or delete what we keep, at any time.
+
+### Export and deletion
 
 In Settings, a player can download JSON containing public identity, account email,
 linked provider identifiers, cloud profile, installation links and any deletion deadline.
@@ -105,20 +132,18 @@ on a shared device. Check backups, provider retention and store requirements bef
 
 ## Emailed codes
 
-A request for a code tells nobody whether an address has an account. The game says "If your account is registered
-with us, we will send you a 6-digit code. Check your inbox." and shows the code field for any address.
+A request for a code tells nobody whether an address has an account.
 
-- **Sign-in code**: an address with no account, without the age and country check, is answered as an account is and
-  mailed nothing; a wrong code there fails as it does for an account. With a passed check still in time the code is
-  mailed and registers the address: the registration says "We sent a 6-digit code to ..." (`registrationOpen()`,
-  `platform/account.ts`).
+- **Sign-in code**: mailed to any address, with one answer for all: "We sent a 6-digit code to ...". With no account
+  yet, the right code makes one, so there is no separate registration.
 - **Forgot password?**, under the password field: email, code, new password. It also sets the first password of an
-  account made with an email code, Google or Steam, if it has an email address.
+  account made with an email code, Google or Steam, if it has an email address. An address with no account is mailed
+  nothing and answered alike: "If your account is registered with us, we will send you a 6-digit code. Check your inbox."
 - **No registration with a password alone**: `/v1/auth/sign-up/email` is closed (`disabledPaths`, `auth.ts`), as it
   told whether an address has an account and never checked that the address is the player's.
 - **Timing**: the answer does not wait for the mail (the Worker finishes it with `waitUntil`). A mail that fails is
   logged as `code email failed`; the player is not told.
-- A code for an address with no account is stored unmailed, or as one no guess matches, so that wrong tries count
+- A reset code asked for an address with no account is stored as one no guess matches, so that wrong tries count
   alike. It lasts ten minutes and the daily job removes it.
 
 Server: `auth.ts` (`sendVerificationOTP`, `unmatchedCodes`). Tests: `apps/server/test/codePrivacy.test.ts`.
@@ -128,8 +153,7 @@ Server: `auth.ts` (`sendVerificationOTP`, `unmatchedCodes`). Tests: `apps/server
 - **The website**: better-auth's HTTP-only cookie, which no script can read, so the web app and the API share a site.
 - **The Android and desktop apps**: their pages are `https://localhost` (`http://localhost` in Android's dev app) and
   `flight://game`, another site than any API, whose cookies they never send. The server answers a sign-in there with a signed token in the `set-auth-token` header
-  (better-auth's `bearer` plugin), and the app sends it as `Authorization: Bearer`. The signed answer of the
-  eligibility check goes the same way, as `proof` and back as `X-Registration-Proof`, for the 15 minutes it counts.
+  (better-auth's `bearer` plugin), and the app sends it as `Authorization: Bearer`.
 - **Only an app's origin gets either.** `APP_ORIGINS` lists them (`app.ts`, `appOrigins`): there cookies are neither taken nor
   allowed. A web origin gets no token and may not read that header (`apps/server/test/appSignIn.test.ts`).
 - **In the game**, whatever needs the session asks through `apiSession` (`apps/web/src/platform/apiSession.ts`). An app
@@ -154,8 +178,7 @@ Server: `appSignInPlugin.ts`. App: `platform/signInFlow.ts` (the rules), `appSig
 3. The app ignores an address whose state it did not make, and posts code and verifier to `/v1/auth/app/session`: from an app's origin only,
    and answered as the email sign-in is, with the token in the header.
 
-- **A new player** needs the eligibility check first, as on the web. Without it the code is spent, no account is made, and the app
-  shows the registration; then they press again.
+- **A new player** gets their account in step 3, as on the web.
 - **Linking** happens in step 3 too: the app sends its own session with the code, and only if the same player is still signed in.
   So nobody's link can attach an account or sign a player in to another's. An account is never linked by its email address alone.
 - **Cancelled, too late, or an earlier press's answer**: the panel says so, and the player can press again. The newest press counts.
@@ -174,11 +197,10 @@ Needs no hosted infrastructure or provider account. Run `pnpm dev` from the repo
 the URL Vite prints (normally `http://localhost:5173`); use that same host throughout. The Worker applies migrations to local D1. The web app uses
 `VITE_API_URL=/api` in development and Vite forwards provider callbacks under `/v1/auth/`.
 
-1. Open Settings > Account > Create an account. Use a test address such as
-   `pilot@example.com` and the account eligibility screen.
+1. Open Settings > Account. Use a test address such as `pilot@example.com`: a new one makes an account.
 2. Send a code. Find the six digits in the Worker terminal on the `[f-light dev email]`
-   line. Nothing goes to that inbox. Keep the terminal output private. Signing in (not
-   registering) with an address that has no account prints no code.
+   line. Nothing goes to that inbox. Keep the terminal output private. A password
+   reset for an address that has no account prints no code.
 3. Verify the code, set an optional password, sign out and try both login methods.
    For recovery, choose password sign-in and "Forgot password?". Check profile sync,
    JSON export and scheduling and cancelling deletion on the test account.

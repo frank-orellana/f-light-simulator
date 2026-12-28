@@ -84,6 +84,44 @@ email-only staging test, start with Cloudflare and **one** mail provider. Google
 - [ ] Confirm sync isolation.
 - [ ] Check the scheduled cleanup job.
 
+## No age or country questions
+Decided by Frank on 2026-12-28 (DECISIONS.md). How it ends up: [Registration and retention](../ACCOUNTS.md#registration-and-retention).
+- [ ] Server: a new account needs no check.
+      - [ ] `apps/server/src/auth.ts`: take out the `registration` plugin (`/eligibility`), `REGISTRATION_COOKIE`, `passedCheck`, the
+        `ELIGIBILITY_REQUIRED` refusal and the clearing of its cookie. Keep the rest of the `user.create` hook (public names) and
+        the session hook (no IP address, no user agent).
+      - [ ] A sign-in code is mailed to any address. A reset code still goes only to an account, with the same answer.
+        `unmatchedCodes` stays for resets.
+      - [ ] `app.ts` and `appSignInPlugin.ts`: `X-Registration-Proof` and `proof`. `steamPlugin.ts`: the
+        `eligibility_required` way back. The `/eligibility` row in the server README.
+- [ ] Core: delete `eligibility.ts` and its test.
+- [ ] Web: one form for new and existing players.
+      - [ ] `AccountPanel.vue`: take out the country and age fields and the "Sign in" or "Create an account" choice before the form.
+      - [ ] `platform/account.ts`, `appSignIn.ts`, `signInFlow.ts` and core `appSignIn.ts`: `checkEligibility`, `registrationOpen` and the proof.
+      - [ ] Texts in `en` and `es`: remove those nothing uses any more, and stop saying "within 15 minutes".
+      - [ ] **I'm under 13** under the form, as in [Players under 13](../ACCOUNTS.md#players-under-13). The answer stays on the
+        device, is not synced or sent, and survives a restart. Usage reports go off with it.
+      - [ ] Links to the terms and the privacy notice beside the form, once those pages exist (below).
+- [ ] Tests: a new address registers by code; a first Google and Steam sign-in makes an account, on the web and in an app; a
+      reset does not tell whether an address has an account; "I'm under 13" makes no account and turns usage reports off. The helper
+      `apps/server/test/eligibility.ts` becomes a plain "register a player".
+- [ ] Take the "Until ..." note out of ACCOUNTS.md, Registration and retention.
+- [ ] Before the beta: limit the codes mailed to one address, as anybody can now have one sent to any address. The per-IP
+      limit alone does not protect the mail service's daily allowance. Being limited must not tell whether the address has an account.
+- [ ] Before the beta: a way for Frank to delete an account by its email address or handle, for when a parent or a message says that the
+      player is under 13. Check first whether what exists can do it.
+
+## Parental consent
+For players under 13. Suggested, Frank to confirm: not for the closed beta, where they play as guests, but before public registration.
+Design: [Parental consent](../ACCOUNTS.md#parental-consent).
+- [ ] Needs first: mail delivery that works, the privacy notice, and the reviewer's yes to the method ("email plus").
+- [ ] Server: the request's table and migration, its deletion when nobody answers, and limits per IP and per parent's address.
+- [ ] Mails to the parent, `en` and `es`: the notice, and the later confirmation with the way to take it back.
+- [ ] The parent's page: Allow, Refuse, take it back.
+- [ ] The account panel: ask for the parent's address, show that it waits, and finish the account after Allow.
+- [ ] A child's account: no public name, handle, leaderboard entry, shared track or multiplayer, checked on the server.
+- [ ] Tests: no answer, refused, allowed, taken back, a link used twice, and a link only opened.
+
 ## Accounts
 Decided: email, Google and Steam sign-in (DECISIONS.md). Server rule: only
 `apps/server/src/index.ts` and `src/d1/` use Cloudflare APIs, plain SQL in `migrations/`, and
@@ -145,8 +183,8 @@ never store IP addresses. The game stays playable without an account.
 - [ ] Test the first Steam launch.
 - [ ] Test cancellation on another device.
 - [ ] Review [registration and retention](../ACCOUNTS.md#registration-and-retention) with a privacy
-      reviewer. Check guest telemetry before age is known, existing accounts, age assurance,
-      store deletion requirements and additional countries before opening registration.
+      reviewer before opening registration: no age or country question, players under 13 and parental consent, usage
+      reports on by default for guests (above all in the EU), store age signals and store deletion requirements.
 - [ ] P2 device QA:
       - [ ] Phone, tablet, desktop and headset layouts on real hardware.
       - [ ] A controller over USB and Bluetooth, including browsers reporting identical layouts.
@@ -154,4 +192,5 @@ never store IP addresses. The game stays playable without an account.
 - [ ] Privacy policy wording for linking the telemetry install id to the account on sign-in
       (ARCHITECTURE.md, Account sync; the endpoint and client call are in DONE.md).
 - [ ] Publish privacy and terms pages covering stored fields, telemetry linking, retention,
-      age requirements, export and deletion. Keep IP addresses out of storage.
+      players under 13 (a parent's permission, and how a parent reaches us), export and deletion. Keep IP addresses out
+      of storage.

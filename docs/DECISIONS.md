@@ -25,8 +25,8 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
   sends only to verified destinations. [Resend](https://resend.com/pricing) offers 3,000/month
   with a 100/day cap, [Postmark](https://postmarkapp.com/pricing) 100/month free. Count retries
   and resets too. Recheck limits before launch and revisit SES at scale.
-- **Accounts: launch review.** Review the seven-day deletion default and confirm age requirements
-  with a privacy reviewer for each launch market and store before collecting account data.
+- **Accounts: launch review.** Review the seven-day deletion default and the rules for players
+  under 13 with a privacy reviewer for each launch market and store before collecting account data.
 
 ### Decided
 
@@ -65,9 +65,11 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
 - **Platform sign-in** (2026-12-15). Use the Steam session silently in the Steam build.
   Offer "Link email or Google" for cross-play in Settings only. Add Sign in with Apple
   before iOS launch. Play Games and Game Center initially provide achievements only.
-- **Account lifecycle** (2026-12-15). Guests can play without registering. Target US 13+
-  and country-specific EU thresholds (13-16), pending review. Provide JSON profile export
+- **Account lifecycle** (2026-12-15). Guests can play without registering. Provide JSON profile export
   and in-app deletion with a short grace period.
+- **Accounts: no age or country questions** (Frank, 2026-12-28). Anybody can make an account, and guests keep sending anonymous
+  usage reports. It replaces the check of US 13+ and the EU's 13 to 16. A flow for a parent's
+  consent follows, for somebody who tells us they are under 13. Until it exists they play as guests. How it works: ACCOUNTS.md, Players under 13.
 - **Installed apps sign in with a token, the website with its cookie** (2026-12-28): an app's page is another site than the
   API, so its WebView sends no session cookie. The server gives a signed bearer token to the apps' own origins only
   (`APP_ORIGINS`), and the app keeps it in the system's secure storage (Android Keystore, Electron's `safeStorage`; later Keychain), never
@@ -75,7 +77,7 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
   native side: that replaces `fetch` for the whole game. How it works: ACCOUNTS.md, How the session travels.
 - **Google and Steam in the installed apps: the system's browser, and a plugin of our own** (2026-12-28). The browser only proves
   who somebody is; the app swaps a one-use code for the session. Not `@better-auth/electron`: it keeps the code unhashed, leaves
-  the browser signed in, and has no Steam, linking or eligibility check. How it works: ACCOUNTS.md, Through the system's browser.
+  the browser signed in, and has no Steam or linking. How it works: ACCOUNTS.md, Through the system's browser.
 - **Beta: optional sign-in** (2026-12-18): the closed beta offers sign-in (email code and Google)
   as an option; guests fly without it. So the staging setup (todo/accounts.md, P5 setup for
   Frank: Cloudflare, mail, Google) and the privacy and terms pages come before the beta.
