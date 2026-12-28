@@ -83,11 +83,11 @@ jobs:
       - shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          Start-Process -Wait (Get-Item apps/desktop/out/f-light-setup-*.exe).FullName -ArgumentList /S
+          Start-Process -Wait (Get-Item apps/desktop/out/players/f-light-setup-*.exe).FullName -ArgumentList /S
           node apps/desktop/smoke.ts (Get-ChildItem $env:LOCALAPPDATA/Programs -Recurse -Filter f-light.exe).FullName
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           # Not -Wait: that also waits for the game it opens.
-          (Start-Process -PassThru (Get-Item apps/desktop/out/f-light-portable-*.exe).FullName).WaitForExit()
+          (Start-Process -PassThru (Get-Item apps/desktop/out/players/f-light-portable-*.exe).FullName).WaitForExit()
           $app = (Get-ChildItem "$env:LOCALAPPDATA/f-light simulator portable" -Recurse -Filter f-light.exe).FullName
           Get-Process f-light | Stop-Process
           node apps/desktop/smoke.ts $app

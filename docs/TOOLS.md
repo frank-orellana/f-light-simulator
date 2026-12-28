@@ -18,8 +18,8 @@ will be wanted again, add an option rather than a throwaway. `--help` after `pnp
 | Drive a Quest 3 nobody is wearing | `adb -s SERIAL shell svc power stayon true` keeps it awake on USB; `am broadcast -a com.oculus.vrpowermanager.prox_close` makes it count as worn (`prox_open` undoes it); `input keyevent KEYCODE_WAKEUP` wakes it. Not enough alone: a headset lying still is flagged idle by its tracking ("very close rotation") within minutes, and pages then get no frames (rAF 0) until someone moves it (a locked system setting). Answer its "travel mode" and "position in room" dialogs in the headset |
 | Build and test on an Android device | `pnpm android`, install with adb, then `pnpm android:smoke SERIAL` ([instructions](#android-debug-build)) |
 | Try the desktop app | `pnpm desktop`: builds the game and opens it in Electron ([details](#desktop-app)); `--no-build` opens the last one |
-| Make the Windows downloads | `pnpm desktop:build`: an installer and a portable exe in `apps/desktop/out`, then the smoke test (`--no-smoke`: without) ([details](#windows-downloads)) |
-| Update the Android dev and test apps from the phone | App updates in the dashboard, or `pnpm --filter app-updates dev`; on the phone, the dev app's Settings, General ([how](#updating-from-the-phone)) |
+| Make the Windows downloads | `pnpm desktop:build` (as players get it), `desktop:test`, `desktop:dev`: an installer and a portable exe in `apps/desktop/out`, then the smoke test (`--no-smoke`: without) ([details](#windows-downloads)) |
+| Get the dev and test apps on a phone or another computer | App updates in the dashboard, or `pnpm --filter app-updates dev`; then `http://<this computer>:4320` there, or on the phone the dev app's Settings, General ([how](#updating-from-the-phone)) |
 | Check the combined size of places, race courses and scenery | `pnpm places:bundle --target android` (`web`, `android`, `ios`, `desktop`, `steam`, `quest`), from place settings and `content/targets.json` (Geodata Releases), dependencies included. `pnpm android` and the desktop builds run it with `--dist`, which verifies content files and removes the other places from the build |
 | Test the desktop bundle | `pnpm desktop:smoke` with the local API running: a temporary profile, checks the API and sandbox, flies and closes |
 | Know which files, exports and dependencies nothing uses | `pnpm knip` (knip.json lists the entries it can't find itself: Electron's preload, the Node API server, dev pages, Blender's scripts). Part of `pnpm check` |
@@ -160,15 +160,16 @@ provisional until Play registration; the debug key belongs to the build machine.
 
 ### Updating from the phone
 
-No cable, no adb: `apps/tools/app-updates` (port 4320; App updates in the dashboard) gives phones on the home network the newest dev and test app.
+No cable, no adb: `apps/tools/app-updates` (port 4320; App updates in the dashboard) gives the phones and computers of the home network the newest dev and test app, for Android and Windows.
 
-- **What it gives:** `pnpm android:dev` and `android:test`, in any copy of the repo, keep their build in `~/.f-light/apps` when nothing in it is uncommitted
+- **What it gives:** `pnpm android:dev`, `android:test`, `desktop:dev` and `desktop:test`, in any copy of the repo, keep their build in `~/.f-light/apps` when nothing in it is uncommitted
   and no newer one is there.
 - **In the dev app:** Settings, General, App updates: what is on the phone, what is newer, Update. It updates the test app too, or installs it. Android asks
   before each; the first time it also asks to allow the dev app to install apps. Settings and flights stay. The dev app closes when
   it updates itself: open it again. Google Play Protect may offer to scan the app: that sends it to Google; More details, Install
   without scanning does not, but asks for the phone's PIN or pattern.
-- **The first time, or from a browser:** `http://<this computer>:4320`.
+- **The first time, from a browser, or for Windows:** `http://<this computer>:4320`. For Windows, the installer or the portable exe; a newer one is
+  downloaded there again and put over the old.
 - **Build the newest `main`:** a button on that page (Build it… in the app opens it), for devices paired with the dashboard only. It builds in a checkout of
   its own, `.cache/android/main`, so nobody's edits are in it; the test app's Boston is copied from the copy of the repo here
   whose Geodata has the newest build of it (the log says which).
@@ -202,9 +203,16 @@ or `pnpm --filter @f-light/server dev` in another terminal (a custom `API_PORT` 
 
 ### Windows downloads
 
-Run `pnpm desktop:build` on Windows. It builds the offline game (no API or remote places; the shell
-answers 404 for them), checks branding and every packed place, and has electron-builder
-(`apps/desktop/build.ts`, DECISIONS.md, Desktop) replace `apps/desktop/out/`:
+Three apps, which install side by side, as Android's: each has its own name, Start menu entry and saved profile.
+
+| | Maps and servers | Folder in `apps/desktop/out` |
+|---|---|---|
+| `pnpm desktop:build`: f-light simulator | only what is packed; no servers (the app answers 404) | `players` |
+| `pnpm desktop:test`: f-light test | the Test store's, Boston's scenery packed; our test server's API, which has no sign-in yet | `test` |
+| `pnpm desktop:dev`: f-light dev | this computer's dev server, API and Geodata, over the home network (`--server=http://...`: at another address) | `dev` |
+
+Run them on Windows. Each builds the game, checks branding and every packed place, and has electron-builder
+(`apps/desktop/build.ts`, DECISIONS.md, Desktop) replace its folder's files. For the players':
 
 - `f-light-setup-<version>.exe`, the installer: one click, no administrator, for the current Windows
   user, with a Start menu entry.
@@ -214,11 +222,16 @@ answers 404 for them), checks branding and every packed place, and has electron-
   with the exe when done with it.
 - `win-unpacked/`, the app in both, whose `f-light.exe` the smoke test flies.
 
-The last lines printed are the two files with their sizes. Installed and portable share the player
-profile, `f-light simulator` in the user's app data. The build number is the last part of the files'
-version in Windows' Properties, and in the tag at the top of the game. CI builds them on every pull
+The last lines printed are the two files with their sizes. An app installed and portable share one
+profile, a folder of its name in the user's app data. The build number is the last part of the files'
+version in Windows' Properties, and in the tag at the top of the game. CI builds the players' on every pull
 request, and flies the app installed, and unpacked by the portable exe. They are unsigned (Windows
 SmartScreen warns; todo/platforms.md, Packaging).
+
+**The servers.** The page of the dev and test apps asks its own address (`/api/v1/...`, `/places-dev/...`), and the main process
+sends that on to the servers written into the build (`servers.json`), nowhere else (`apps/desktop/servers.ts`; the rule and its tests:
+`policy.cjs`, forwardTarget). So the content security policy and the servers stay as they are. The dev app first asks the
+API's health there; when nothing answers it goes on with what is packed. Sign-in cookies stay in the main process.
 
 **Auto-update.** Build with `FLIGHT_UPDATE_URL` set to the https folder the update files will be
 served from, for example a `desktop/windows/` folder beside the places on R2:

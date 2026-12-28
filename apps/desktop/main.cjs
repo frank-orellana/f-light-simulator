@@ -5,31 +5,31 @@ const { pathToFileURL } = require('node:url');
 const policy = require('./policy.cjs');
 
 const root = join(__dirname, 'dist');
-const port = Number(process.env.API_PORT ?? 8787);
-const geodataPort = Number(process.env.GEODATA_PORT ?? 8790);
 const origin = 'flight://game';
 protocol.registerSchemesAsPrivileged([{
   scheme: 'flight',
   privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true },
 }]);
 
+/** @type {((request: Request) => Promise<Response>) | undefined} */
+let forward;
+/** Packaged: the servers written into the build (build.ts). Not packaged: this computer's API and geodata, as Vite's proxy gives the preview. */
+function connect() {
+  const servers = app.isPackaged ? policy.readServers(readText(join(__dirname, 'servers.json'))) : {
+    look: false,
+    servers: [{ api: 'http://127.0.0.1:' + (process.env.API_PORT ?? 8787), places: 'http://127.0.0.1:' + (process.env.GEODATA_PORT ?? 8790) + '/places' }],
+  };
+  if (!servers) return;
+  const { forwarder } = require(join(__dirname, app.isPackaged ? 'servers.cjs' : 'servers.ts'));
+  forward = forwarder(servers);
+}
+
 /** @param {Request} request */
 async function serve(request) {
   const url = new URL(request.url);
   if (url.host !== 'game') return new Response(null, { status: 403 });
-  if (url.pathname.startsWith('/api/v1/')) {
-    if (app.isPackaged) return new Response(null, { status: 404 });
-    // Only the local Worker. Keep the renderer on the game origin.
-    const target = 'http://127.0.0.1:' + port + url.pathname.slice(4) + url.search;
-    return net.fetch(target, {
-      method: request.method, headers: request.headers, body: request.body, redirect: 'manual',
-    });
-  }
-  if (url.pathname.startsWith('/places-dev/')) {
-    if (app.isPackaged) return new Response(null, { status: 404 });
-    // The local geodata server's places and world layers, as Vite's proxy gives the preview build.
-    return net.fetch('http://127.0.0.1:' + geodataPort + '/places/' + url.pathname.slice('/places-dev/'.length) + url.search);
-  }
+  // Only the servers this build was made for; the players' own has none.
+  if (policy.isForwarded(url.pathname)) return forward ? forward(request) : new Response(null, { status: 404 });
 
   // Reject encoded separators, dot segments and Windows drive/stream names.
   const parts = url.pathname === '/' ? ['index.html'] : url.pathname.slice(1).split('/').map(decodeURIComponent);
@@ -44,12 +44,13 @@ const readText = (/** @type {string} */ path) => { try { return readFileSync(pat
 // Lift the browser autoplay gesture gate so gamepad-only players hear sound right away.
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 // Windows' taskbar groups windows by this: the installer's shortcut has the same (build.ts, appId).
-app.setAppUserModelId('com.flightsimulator.flight' + (app.isPackaged ? '' : '.unpackaged'));
+app.setAppUserModelId(app.isPackaged ? JSON.parse(readText(join(__dirname, 'package.json'))).appId : 'com.flightsimulator.flight.unpackaged');
 
 app.whenReady().then(async () => {
   if (!existsSync(join(root, 'index.html'))) throw new Error('No built game: run pnpm desktop.');
   // The packaged game has no menu: its shortcuts reload, open developer tools and close the window.
   if (app.isPackaged) Menu.setApplicationMenu(null);
+  connect();
   protocol.handle('flight', serve);
   // Besides its own origin, the page may reach only its build's API and remote places (origins.json).
   const csp = policy.contentSecurityPolicy(policy.readOrigins(readText(join(root, 'origins.json'))));
@@ -70,6 +71,9 @@ app.whenReady().then(async () => {
       additionalArguments: policy.isSteamLaunch(process.env) ? ['--f-light-steam'] : [],
     },
   });
+  // The dev and test apps say so in the taskbar, and not the page's title.
+  if (app.isPackaged) window.setTitle(app.name);
+  window.on('page-title-updated', (event) => { if (app.isPackaged) event.preventDefault(); });
   // Only F11 is kept: the page's own Full screen button (the HTML API) is for this launch.
   let fromKey = false;
   const saveState = () => {

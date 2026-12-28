@@ -17,6 +17,8 @@
     "android:dev": "node scripts/android.ts --dev",
     "desktop": "node apps/desktop/open.ts",
     "desktop:build": "node apps/desktop/build.ts",
+    "desktop:test": "node apps/desktop/build.ts --test",
+    "desktop:dev": "node apps/desktop/build.ts --dev",
     "places:bundle": "node scripts/places-bundle.ts",
     "version:bump": "node scripts/bump-version.ts",
     "desktop:smoke": "pnpm --filter @f-light/desktop smoke",

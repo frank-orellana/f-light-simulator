@@ -9,7 +9,7 @@
       "includeEntryExports": true
     },
     "apps/desktop": {
-      "entry": ["preload.cjs"]
+      "entry": ["preload.cjs", "servers.ts"]
     },
     "apps/server": {
       "entry": ["node/server.ts"]

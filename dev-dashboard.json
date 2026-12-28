@@ -177,12 +177,33 @@
       ]
     },
     "desktop:build": {
-      "summary": "Makes the Windows downloads in apps/desktop/out: the installer (f-light-setup-<version>.exe) and a portable exe, then runs the smoke test on the app in them.",
+      "summary": "Makes the Windows downloads as players get them, in apps/desktop/out/players: the installer (f-light-setup-<version>.exe) and a portable exe, then runs the smoke test on the app in them.",
       "details": "Windows only. The offline game (no API or remote places), its branding and every packed place checked. Each build replaces the one before; the last lines are the paths and sizes of both files. Unsigned. Set FLIGHT_UPDATE_URL (an https folder) to build the installer with auto-update; the build then lists latest.yml, the installer and its .blockmap to upload there.",
       "category": "release",
       "runnable": true,
       "supportsArgs": true,
       "params": [
+        { "name": "--no-smoke", "description": "Without the smoke test, which opens the game for some 20 seconds." }
+      ]
+    },
+    "desktop:test": {
+      "summary": "Makes the Windows test app (f-light test), an installer and a portable exe in apps/desktop/out/test: the Test store's maps, Boston's scenery packed, our test server's API.",
+      "details": "Windows only. Installs beside the players' app, with a saved profile of its own. With nothing uncommitted it is kept for other computers to download (App updates).",
+      "category": "app",
+      "runnable": true,
+      "supportsArgs": true,
+      "params": [
+        { "name": "--no-smoke", "description": "Without the smoke test, which opens the game for some 20 seconds." }
+      ]
+    },
+    "desktop:dev": {
+      "summary": "Makes the Windows dev app (f-light dev), an installer and a portable exe in apps/desktop/out/dev: the code of now, on this computer's dev server, API and Geodata over the home network.",
+      "details": "Windows only. Installs beside the players' app, with a saved profile of its own. With nothing uncommitted it is kept for other computers to download (App updates). Its smoke test needs `pnpm dev` and Geodata running.",
+      "category": "app",
+      "runnable": true,
+      "supportsArgs": true,
+      "params": [
+        { "name": "--server=<url>", "description": "The dev server's address, instead of this computer's own.", "example": "--server=http://10.0.0.5:5173" },
         { "name": "--no-smoke", "description": "Without the smoke test, which opens the game for some 20 seconds." }
       ]
     },
@@ -234,7 +255,8 @@
       "runnable": true,
       "supportsArgs": true,
       "params": [
-        { "name": "[executable]", "description": "A packaged app to test instead of apps/desktop run by Electron (pnpm desktop:build passes the one it made)." }
+        { "name": "[executable]", "description": "A packaged app to test instead of apps/desktop run by Electron (pnpm desktop:build passes the one it made)." },
+        { "name": "--test | --dev", "description": "It is the test or the dev app, whose servers must answer." }
       ]
     },
     "build": {

@@ -1,5 +1,5 @@
 // The desktop app's rules as plain functions, so they are tested without Electron
-// (policy.test.ts): which origins the page may reach, which links open in the system browser,
+// (policy.test.ts): which origins the page may reach, which server its requests go on to, which links open in the system browser,
 // the Steam build, full screen kept across launches and the F11 key. main.cjs applies them.
 
 /** Origins (scheme, host, port) of absolute http(s) addresses; relative ones stay on the game's origin. */
@@ -36,6 +36,49 @@ function readOrigins(text) {
   } catch {
     return [];
   }
+}
+
+/**
+ * One of a build's servers: the API's address (its paths begin /v1/) and the maps', neither ending in /.
+ * @typedef {{ api: string, places: string }} Server
+ * servers: the ones a build was made for, the best first; look: they are one computer's addresses, so
+ * find out which answers (servers.ts).
+ * @typedef {{ servers: Server[], look: boolean }} Servers
+ */
+
+/**
+ * servers.json beside a packaged app (build.ts); none, as in the players' own, or unreadable: no servers.
+ * @param {string} text
+ * @returns {Servers | undefined}
+ */
+function readServers(text) {
+  try {
+    const parsed = JSON.parse(text);
+    const servers = parsed.servers.map((/** @type {Record<string, unknown>} */ { api, places }) => {
+      for (const address of [api, places]) if (typeof address !== 'string' || !/^https?:\/\/[^?#]+[^/?#]$/.test(address)) throw new Error('Not a server');
+      return { api, places };
+    });
+    return servers.length ? { servers, look: parsed.look === true } : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The page's paths that a server answers, not the app's own files. */
+const isForwarded = (/** @type {string} */ path) => path.startsWith('/api/v1/') || path.startsWith('/places-dev/');
+
+/**
+ * Where a request of the page goes on to: /api/v1/... to the API, /places-dev/... to the maps, and nowhere
+ * else on that server or any other, whatever the path says (it may try to climb out with ..).
+ * @param {URL} url
+ * @param {Server} server
+ * @returns {string | undefined}
+ */
+function forwardTarget({ pathname, search }, { api, places }) {
+  if (!isForwarded(pathname)) return undefined;
+  const isApi = pathname.startsWith('/api/'), within = isApi ? api + '/v1/' : places + '/';
+  const target = new URL(within + pathname.slice((isApi ? '/api/v1/' : '/places-dev/').length) + search);
+  return target.href.startsWith(new URL(within).href) ? target.href : undefined;
 }
 
 /**
@@ -96,6 +139,6 @@ const isFullScreenKey = (/** @type {Partial<import('electron').Input> | undefine
   !input.control && !input.alt && !input.meta && !input.shift;
 
 module.exports = {
-  buildOrigins, checksForUpdates, contentSecurityPolicy, isFullScreenKey, isSteamLaunch, opensExternally,
-  originsOf, readOrigins, readWindowState, updateFeed,
+  buildOrigins, checksForUpdates, contentSecurityPolicy, forwardTarget, isForwarded, isFullScreenKey, isSteamLaunch, opensExternally,
+  originsOf, readOrigins, readServers, readWindowState, updateFeed,
 };

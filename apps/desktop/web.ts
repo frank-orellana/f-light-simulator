@@ -13,8 +13,8 @@ export const node = (script: string, ...args: string[]) =>
   void execFileSync(process.execPath, [join(root, script), ...args], { cwd: root, stdio: 'inherit' });
 
 /** Builds the game into a folder of its own: a preview may be serving apps/web/dist meanwhile. */
-export async function buildWeb(mode: 'preview' | 'offline', dist: string): Promise<void> {
-  execSync(`pnpm --filter @f-light/web exec vite build --mode ${mode} --outDir "${dist}" --emptyOutDir --logLevel warn`, { cwd: root, stdio: 'inherit' });
+export async function buildWeb(mode: 'preview' | 'offline', dist: string, settings: NodeJS.ProcessEnv = {}): Promise<void> {
+  execSync(`pnpm --filter @f-light/web exec vite build --mode ${mode} --outDir "${dist}" --emptyOutDir --logLevel warn`, { cwd: root, stdio: 'inherit', env: { ...process.env, ...settings } });
   node('scripts/places-bundle.ts', '--target', 'desktop', '--dist', dist);
   const vite = createRequire(join(web, 'package.json')).resolve('vite');
   // Vite is the web game's, found from there; its one function used here, typed by hand.

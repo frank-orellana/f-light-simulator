@@ -4,8 +4,11 @@ import { join } from 'node:path';
 import { _electron, type ElectronApplication } from 'playwright';
 import { flyFromWelcome } from '../web/e2e/freeFlight.ts';
 
+// Flies the desktop app with a profile of its own: pnpm desktop:smoke [executable [--test | --dev]]
+//   nothing: apps/desktop run by Electron, with the local API; an executable: a packaged app, the players' (no servers), or
+//   the test or dev app, whose servers must answer
 const profile = mkdtempSync(join(tmpdir(), 'f-light-desktop-'));
-const executablePath = process.argv[2];
+const executablePath = process.argv[2], offline = !!executablePath && !process.argv.includes('--test') && !process.argv.includes('--dev');
 const launch = () => _electron.launch({
   executablePath,
   args: [
@@ -22,7 +25,8 @@ try {
   const errors: string[] = [];
   electron.context().on('weberror', error => errors.push(error.error().message));
   electron.context().on('console', message => {
-    if (message.type() === 'error' && !message.text().includes('status of 404')) errors.push(message.text());
+    // 503: our test server has no accounts yet, and says so when asked who is signed in.
+    if (message.type() === 'error' && !/status of (404|503)/.test(message.text())) errors.push(message.text());
   });
   const page = await electron.firstWindow();
   page.setDefaultTimeout(60_000);
@@ -37,8 +41,9 @@ try {
       return isSecureContext && !('require' in window) && !('process' in window) &&
         desktop?.version === 1 && desktop.steam === false &&
         (await catalog.json()).places.length > 0 &&
-        (offline ? health.status === 404 : health.ok && (await health.json()).ok);
-    }, !!executablePath);
+        (offline ? health.status === 404 : health.ok && (await health.json()).ok) &&
+        ((await fetch('/places-dev/index.json')).ok === !offline);
+    }, offline);
     if (!ready) throw new Error('Check the renderer sandbox, bundled places and API mode.');
     await page.getByRole('checkbox').check();
     await flyFromWelcome(page, async () => {

@@ -26,6 +26,26 @@ test('origins.json: its connect list, or nothing when missing or broken', () => 
   assert.deepEqual(policy.readOrigins('not json'), []);
 });
 
+test('requests go on only to the paths of the build\'s own server', () => {
+  const server = { api: 'http://10.0.0.1:5173/api', places: 'http://10.0.0.1:5173/places-dev' };
+  const target = (path: string) => policy.forwardTarget(new URL('flight://game' + path), server);
+  assert.equal(target('/api/v1/health?a=1'), 'http://10.0.0.1:5173/api/v1/health?a=1');
+  assert.equal(target('/places-dev/index.json?drafts'), 'http://10.0.0.1:5173/places-dev/index.json?drafts');
+  assert.equal(target('/places-dev//elsewhere.example/x'), 'http://10.0.0.1:5173/places-dev//elsewhere.example/x');
+  for (const path of ['/api/v2/x', '/api/', '/places/index.json', '/places-dev/%2e%2e/src/main.ts', '/api/v1/%2e%2e/%2e%2e/dev-state', '/places-dev/..%2f..'])
+    assert.ok(!target(path) || target(path)!.startsWith('http://10.0.0.1:5173/places-dev/'), path);
+  assert.equal(target('/api/v1/%2e%2e/%2e%2e/dev-state'), undefined);
+  assert.equal(policy.forwardTarget(new URL('flight://game/api/v1/x'), { api: 'http://127.0.0.1:8787', places: 'http://127.0.0.1:8790/places' }), 'http://127.0.0.1:8787/v1/x');
+});
+
+test('servers.json: the servers of the dev and test apps; none in the players\' own', () => {
+  const server = { api: 'https://api.example.com', places: 'https://maps.example.com' };
+  assert.deepEqual(policy.readServers(JSON.stringify({ look: true, servers: [server] })), { look: true, servers: [server] });
+  assert.deepEqual(policy.readServers(JSON.stringify({ servers: [server] })), { look: false, servers: [server] });
+  for (const bad of ['', 'no', '{}', '{"servers":[]}', '{"servers":[{"api":"file:///c:/x","places":"https://a.example"}]}', '{"servers":[{"api":"https://a.example/","places":"https://a.example"}]}'])
+    assert.equal(policy.readServers(bad), undefined, bad);
+});
+
 test('only plain https links open in the system browser', () => {
   assert.equal(policy.opensExternally('https://example.com/guide'), true);
   for (const url of ['http://example.com', 'file:///C:/Windows/notepad.exe', 'flight://game/', 'ms-settings:privacy',
