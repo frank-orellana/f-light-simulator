@@ -39,6 +39,9 @@ by its number (`pnpm bug-reports K7FQ2`), and once it is fixed: `pnpm bug-report
 - Before starting a dev, preview, API or tool server, ping `http://127.0.0.1:5190/dashboard-api/health`
   (`curl -skL`: it may be on https); if the developer dashboard runs, start, restart and stop services
   through its HTTP API (`node_modules/web-dev-dashboard/API.md`), never a duplicate server.
+- The computer is shared by several agents: open the game in a script of your own only with `launch()` from
+  `apps/web/e2e/game.ts` (plain `chromium.launch()` draws it with the processor, 9 cores), and not during a
+  `pnpm check --full`. `pnpm load`: what slows the computer (docs/TOOLS.md, "Several agents on one computer").
 - Before driving a shared USB phone or headset, follow `docs/TOOLS.md` ("Devices"): lock/unlock, `phoneView`, and close opened tabs.
 
 ## Rules

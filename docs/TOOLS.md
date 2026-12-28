@@ -79,6 +79,8 @@ will be wanted again, add an option rather than a throwaway. `--help` after `pnp
 - **Not twice:** a step that passed here on the same files is not run again (`node_modules/.cache/f-light/check.json`; `--full` ignores
   it). So `pnpm ship` right after `pnpm check` has little left to do, unless the pull brought something in.
 - **The computer stays usable:** it runs at a lower priority than other programs, and each test run has at most four processes.
+  A check of everything (its lint alone takes 3 GB) and the flights of `--full` go one at a time on the computer: a second, from any copy of
+  the repo, says whose turn it is and waits (`scripts/turn.ts`).
 
 ## Browser preview
 
@@ -291,6 +293,18 @@ listed place must be shippable and match the manifest's sizes and SHA-256 hashes
 files fail the build. The command prints uncompressed sizes by folder. On 2026-12-17 one copy's
 Windows build was 408.00 MiB: 357.60 MiB Electron and the shell, 26.50 MiB five places, 3.98 MiB
 generated tiles.
+
+## Several agents on one computer
+
+The PC ran out of memory about 20 times from 2026-12-19 to 26, with several heavy runs at once. So:
+- **A script of your own that opens the game** starts its browser with `launch()` from `apps/web/e2e/game.ts`, never with
+  Playwright's own `chromium.launch()`: without its options Chromium draws the game with the processor (9 of 16 cores). One page at a
+  time, none during a `pnpm check --full`; close it, and delete the script when done.
+- **A trial of other versions or a second install** (a compiler, a bundler) goes by itself, with nothing heavy beside it: one took 19 GB.
+- **Windows opened by tests** go to the second screen and do not take the keyboard: the desktop app does so with `--aside`
+  (`pnpm desktop:smoke` passes it; builds made before 2026-12-28 do not know it).
+- **What is slowing it:** `pnpm load` lists the busiest programs and the copy each belongs to. The dashboard's "Load watch"
+  (`pnpm load --watch`) writes the same to `~/.f-light/load.log` when the computer struggles; `pnpm load --log` shows it.
 
 ## Browser test tools
 

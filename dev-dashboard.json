@@ -45,6 +45,14 @@
       "cmdHints": ["wrangler"]
     },
     {
+      "id": "load-watch",
+      "kind": "custom",
+      "name": "Load watch",
+      "description": "Writes to ~/.f-light/load.log which programs, and which copy of the repo, use the most when the computer struggles: the processor over 90 % for a minute, or less than 3 GB of memory free. Costs next to nothing otherwise. One is enough for every copy.",
+      "command": "pnpm load --watch",
+      "cmdHints": ["load.ts", "--watch"]
+    },
+    {
       "id": "bench-station",
       "kind": "custom",
       "name": "Benchmark Station",
@@ -323,6 +331,14 @@
         }
       ],
       "examples": ["", "--full"]
+    },
+    "load": {
+      "summary": "What slows the computer now: processor, memory, and the programs using them most, with the copy of the repo each belongs to.",
+      "category": "perf",
+      "params": [
+        { "name": "--log", "description": "What the Load watch service wrote when the computer struggled." },
+        { "name": "--watch", "description": "Keep watching, and write to ~/.f-light/load.log only then (the Load watch service)." }
+      ]
     },
     "ship": {
       "summary": "Pulls latest remote commits with rebase, runs `pnpm check`, and pushes your committed branch to GitHub.",
