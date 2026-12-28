@@ -3,20 +3,31 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { _electron, type ElectronApplication } from 'playwright';
 import { flyFromWelcome } from '../web/e2e/freeFlight.ts';
+import { offlineMaps } from './offlineMaps.ts';
 
 // Flies the desktop app with a profile of its own: pnpm desktop:smoke [executable [--test | --dev]]
 //   nothing: apps/desktop run by Electron, with the local API; an executable: a packaged app, the players' (no servers), or
 //   the test or dev app, whose servers must answer
+//   --offline=kdca[,lszh]: instead, that a map flown online flies again without a connection, and that the second, never
+//   flown, says it cannot; of the test or dev app. --shots=<folder>: with pictures
 const profile = mkdtempSync(join(tmpdir(), 'f-light-desktop-'));
 const executablePath = process.argv[2], offline = !!executablePath && !process.argv.includes('--test') && !process.argv.includes('--dev');
-const launch = () => _electron.launch({
+const option = (name: string) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
+const launch = (...more: string[]) => _electron.launch({
   executablePath,
   args: [
     ...(executablePath ? [] : [import.meta.dirname]),
     '--user-data-dir=' + profile, '--lang=en-US',
     ...(process.env.CI ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : []),
+    ...more,
   ],
 });
+const maps = option('offline')?.split(',');
+if (maps) {
+  try { await offlineMaps(launch, maps[0], maps[1], option('shots')); }
+  finally { rmSync(profile, { recursive: true, force: true, maxRetries: 5 }); }
+  process.exit();
+}
 let electron: ElectronApplication | undefined;
 try {
   electron = await launch();

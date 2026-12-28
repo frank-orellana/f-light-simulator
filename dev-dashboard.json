@@ -256,7 +256,9 @@
       "supportsArgs": true,
       "params": [
         { "name": "[executable]", "description": "A packaged app to test instead of apps/desktop run by Electron (pnpm desktop:build passes the one it made)." },
-        { "name": "--test | --dev", "description": "It is the test or the dev app, whose servers must answer." }
+        { "name": "--test | --dev", "description": "It is the test or the dev app, whose servers must answer." },
+        { "name": "--offline=kdca,lszh", "description": "Instead, of the test or dev app: the first map, flown online, flies again without a connection; the second is refused. Some 2 min." },
+        { "name": "--shots=<folder>", "description": "With --offline: pictures." }
       ]
     },
     "build": {
