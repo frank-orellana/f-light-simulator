@@ -6,6 +6,9 @@ export const ACCOUNT_AGES = {
   HR: 16, DE: 16, HU: 16, IE: 16, LU: 16, NL: 16, PL: 16, RO: 16, SK: 16,
 } as const;
 
+/** How long after the age and country check a new account can be made. */
+export const REGISTRATION_SECONDS = 15 * 60;
+
 export function eligibleForAccount(country: unknown, band: unknown): boolean {
   if (typeof country !== 'string' || !Object.hasOwn(ACCOUNT_AGES, country)) return false;
   return typeof band === 'number' && Number.isInteger(band) && band <= 16

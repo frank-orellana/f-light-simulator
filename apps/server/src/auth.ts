@@ -1,7 +1,7 @@
 // Better Auth instance builder, runtime-independent (Workers + D1 or Node + memory/Postgres).
 // Uses better-auth/minimal so Kysely is omitted from the bundle; storage comes from AuthStore.
 import { defaultDisplayName, isEmailLike, validateDisplayName } from '@f-light/core/account';
-import { eligibleForAccount } from '@f-light/core/eligibility';
+import { eligibleForAccount, REGISTRATION_SECONDS } from '@f-light/core/eligibility';
 import type { BetterAuthPlugin, GenericEndpointContext } from 'better-auth';
 import { APIError, createAuthEndpoint, createAuthMiddleware } from 'better-auth/api';
 import { betterAuth } from 'better-auth/minimal';
@@ -88,7 +88,6 @@ function appBearer(isApp: (origin: string | null | undefined) => boolean) {
 export function createAuth(store: AuthStore, config: AuthConfig) {
   const proof = REGISTRATION_COOKIE;
   const isApp = (origin: string | null | undefined) => !!origin && !!config.appOrigins?.includes(origin);
-  const lifetime = 15 * 60;
   /** Whether this request carries a passed age and country check, still in time. */
   const passedCheck = async (ctx: GenericEndpointContext) => Number(await ctx.getSignedCookie(proof, ctx.context.secret)) > Date.now();
   const plugins = [
@@ -99,9 +98,9 @@ export function createAuth(store: AuthStore, config: AuthConfig) {
           const body = ctx.body as { country?: unknown; band?: unknown } | undefined;
           const eligible = eligibleForAccount(body?.country, body?.band);
           // Carry only the expiry through OAuth/OpenID redirects, never age or residence.
-          const cookie = await ctx.setSignedCookie(proof, String(eligible ? Date.now() + lifetime * 1000 : 0), ctx.context.secret, {
+          const cookie = await ctx.setSignedCookie(proof, String(eligible ? Date.now() + REGISTRATION_SECONDS * 1000 : 0), ctx.context.secret, {
             httpOnly: true, sameSite: 'lax', path: '/', secure: ctx.context.baseURL.startsWith('https://'),
-            maxAge: eligible ? lifetime : 0,
+            maxAge: eligible ? REGISTRATION_SECONDS : 0,
           });
           // An installed app keeps no cookies: it gets the same signed value to send back (app.ts).
           if (eligible && isApp(ctx.request?.headers.get('origin'))) {

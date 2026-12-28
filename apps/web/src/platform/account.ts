@@ -1,6 +1,7 @@
 // Browser client for player accounts (/v1/auth/* and /v1/account/*).
 // Offline-first: every call degrades cleanly when VITE_API_URL is unset or the server is unreachable.
 
+import { REGISTRATION_SECONDS } from '@f-light/core/eligibility';
 import { apiSession } from './apiSession';
 import type { AppSignInProof } from './signInFlow';
 
@@ -103,11 +104,16 @@ let registrationProof: string | undefined;
 export const registrationProofNow = () => registrationProof;
 const proofHeader = (): Record<string, string> => registrationProof ? { 'x-registration-proof': registrationProof } : {};
 
+let registrationEnds = 0;
+/** Whether the age and country check still lets a new account be made: after it, no code is mailed to a new address. */
+export const registrationOpen = () => Date.now() < registrationEnds;
+
 export async function checkEligibility(country: string, band: number) {
   const res = await apiFetch<{ eligible: boolean; proof?: string }>('/v1/auth/eligibility', {
     method: 'POST', body: JSON.stringify({ country, band }),
   });
   registrationProof = res.ok ? res.data.proof : undefined;
+  registrationEnds = res.ok && res.data.eligible ? Date.now() + REGISTRATION_SECONDS * 1000 : 0;
   return res;
 }
 

@@ -10,7 +10,7 @@ import {
   accountDeletion, changePassword, checkEligibility, checkHandleAvailable, exportAccountData, fetchProviders,
   fetchSession, hasAccountApi, listLinkedAccounts, sendEmailOtp, setInitialPassword,
   resetPasswordWithOtp, signInWithEmailOtp, signInWithPassword, signOutAccount, startGoogleAuth, startSteamAuth,
-  unlinkProvider, updateIdentity,
+  unlinkProvider, updateIdentity, registrationOpen,
   type AccountUser, type AuthProviders, type LinkedAccount,
 } from '../platform/account';
 import { cancelSignIn, signInByBrowser, signInOutcome, signInWaiting, signsInByBrowser } from '../platform/appSignIn';
@@ -154,6 +154,12 @@ function clearCode() {
 async function onSendOtp(reset = false) {
   clearNotice();
   if (!email.value.trim()) return;
+  if (stage.value === 'ready' && !registrationOpen()) {
+    stage.value = 'registration';
+    clearCode();
+    error.value = formatError('eligibility_required');
+    return;
+  }
   busy.value = true;
   const res = await sendEmailOtp(email.value, reset ? 'forget-password' : 'sign-in', i18n.realCurrentLang);
   busy.value = false;
@@ -162,7 +168,8 @@ async function onSendOtp(reset = false) {
   resetting.value = reset;
   passwordMode.value = false;
   otp.value = password.value = '';
-  message.value = reset ? t.account.resetSent : t.account.codeSent(otpSentTo.value);
+  // Signing in, or resetting a password, never says whether the address has an account.
+  message.value = stage.value === 'ready' ? t.account.codeSent(otpSentTo.value) : t.account.codeIfRegistered;
 }
 
 async function onVerifyOtp() {
