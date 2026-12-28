@@ -170,7 +170,8 @@ Begun 2026-12-26 (Frank's report 1226-VCYSM), not published: `pnpm build-place n
   and the lodge on 15th Street, the small house on the lawn east of it.
 - **The Capitol** (10,000 and 380): the dome with its ring of columns, drum and lantern, the two small domes, the wings with their porticoes, the stairs on the east, and the west
   terrace with the great stairs down to the Mall. **The White House** (7,500 and 160): both porticoes, the bow with its curved stairs, the colonnades and the two wings. The East Wing
-  stands though it was taken down in October 2025: the photo of the ground is older. Trees hide the Oval Office from the garden.
+  stands though it was taken down in October 2025: the photo of the ground is older. The South Lawn is open where the photo shows
+  grass, fence to house (`featureAreas.treeless`); trees still hide the Oval Office from the garden.
 - **The World War II Memorial** (9,900 and 220): 56 pillars with wreaths, the ramps, two pavilions with eagles, the Freedom Wall between its waterfalls, the entrance from 17th Street.
   The height of its flagpoles, 24 m, is a guess. The settings keep trees off it (`featureAreas.treeless`).
 - **Water:** OpenStreetMap's outlines (`waterSource` in the settings), which lie within a metre of the photo's pools; the game draws the shore

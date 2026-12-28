@@ -15,7 +15,14 @@
       { "centre": [-446.8, -7.8], "heading_deg": 359.06, "along": [-38, 38], "across": [-40, 40] },
       { "centre": [-446.8, -7.8], "heading_deg": 359.06, "along": [-52, 52], "across": [-27, 27] },
       { "centre": [-446.8, -7.8], "heading_deg": 359.06, "along": [-60, 60], "across": [-11, 11] },
-      { "centre": [-446.8, -7.8], "heading_deg": 359.06, "along": [-27, 27], "across": [-50, 76] }
+      { "centre": [-446.8, -7.8], "heading_deg": 359.06, "along": [-27, 27], "across": [-50, 76] },
+      { "centre": [-108, 740], "heading_deg": 0, "along": [22, 138], "across": [-17, 22] },
+      { "centre": [-108, 740], "heading_deg": 0, "along": [80, 132], "across": [-45, -17] },
+      { "centre": [-108, 740], "heading_deg": 0, "along": [80, 116], "across": [-59, -45] },
+      { "centre": [-108, 740], "heading_deg": 0, "along": [76, 104], "across": [22, 57] },
+      { "centre": [-108, 740], "heading_deg": 0, "along": [32, 50], "across": [22, 47] },
+      { "centre": [-108, 740], "heading_deg": 0, "along": [-22, 22], "across": [-28, 21] },
+      { "centre": [-108, 740], "heading_deg": 0, "along": [-84, -22], "across": [-13, 7] }
     ]
   },
   "waterSource": "openstreetmap",
