@@ -8,8 +8,9 @@ line out, and records it in the done file.
 here: what to do, what to look for, and a link to the details, which stay in the area file.
 
 ## With the radio and other controllers
+The controllers app lists them for the browser you open it in, tab **To check**.
 - [ ] The Pocket over Bluetooth: Chrome on Android, Firefox on Android, and the desktop app.
-      [Steps](to-test/controllers.md), parts 2 to 4.
+      [How to connect it](to-test/controllers.md).
 - [ ] HOTAS One: say which two buttons should move the flaps. B3 and B4 have them now.
 - [ ] HOTAS One in Edge or Chrome: 12 of its 22 inputs are still a guess there. **Record** confirms them.
 - [ ] Switch Pro and Joy-Cons over Bluetooth, in Chrome: do they fly, and how does the vibration feel?

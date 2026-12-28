@@ -19,24 +19,21 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
               descriptors.
             - [ ] Try Linux `uhid` on GitHub's machines, for a check on every push.
       - [ ] Verify on real hardware, each on its own:
-            - [ ] Xbox One controller: the guided calibration again after the fixes of 2026-12-15.
-            - [ ] RadioMaster Pocket: its pitch is right over USB in Chromium, Firefox and the desktop app, and over
-              Bluetooth in Chromium on Windows. Over Bluetooth in Chrome on Android it is the other way round, so
-              one of the two is likely wrong. To test there, in Firefox on Android and in the desktop app. Steps:
+            - [ ] What the app's "To check" tab lists (`pnpm controllers:checks`; CONTROLLER_DB.md, "To check"): the
+              Xbox One controller and its guided calibration, the RadioMaster Pocket over USB and Bluetooth, the
+              HOTAS One, the left Joy-Con, the Quest 3 remotes. How to connect each:
               [to-test/controllers.md](to-test/controllers.md).
-            - [ ] RadioMaster Pocket over Bluetooth.
-            - [ ] HOTAS One over USB.
-            - [ ] Switch Pro over Bluetooth.
-            - [ ] Joy-Cons over Bluetooth.
-            - [ ] Emax E8 over USB.
-            - [ ] Emax E8 through Betaflight on a Tinyhawk.
-            - [ ] Quest 3 remotes in WebXR.
+            - [ ] RadioMaster Pocket's pitch over Bluetooth: right in Chromium on Windows, the other way round in
+              Chrome on Android, so one of the two is likely wrong. Check both, Firefox on Android and the desktop
+              app. Then an agent runs `pnpm controllers:export`, takes the "Not pitch" exception out of `known` in
+              `apps/tools/virtual-controller/src/play.ts`, and runs `pnpm virtual-controller known`.
+            - [ ] Not on the list until Frank presses "I have this one" there: Switch Pro over Bluetooth, the
+              right Joy-Con and the pair, Emax E8 over USB and through Betaflight on a Tinyhawk.
       - [ ] A setup lost once in Firefox (2026-12-15, cause not proven). Suspect: a tab on older code
             saved its whole profile over it; since PR 60 a save merges what another tab stored first
             (`mergeForSave`, core `profileMerge.ts`). Close this if it does not happen again.
-      - [P] Vibration (`input/haptics.ts`; works on Frank's Xbox One pad). Feel it and tune the strengths on:
-            - [ ] Quest 3 remotes.
-            - [ ] Switch Pro and Joy-Cons over Bluetooth, in Chrome.
+      - [P] Vibration (`input/haptics.ts`; works on Frank's Xbox One pad). Tune the strengths from the answers to
+        the questions in "To check": Quest 3 remotes, Switch Pro, Joy-Cons (Bluetooth, in Chrome).
       - [ ] Upload an image for each controller.
       - [ ] Show known issues to players. The setup already lists the open ones for the
         controller, browser and system (`openIssues`), but only those marked shipped reach the
@@ -46,7 +43,7 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
             - [ ] Mark them shipped and export (`pnpm controllers:export`).
       - [ ] Ship the HOTAS One layouts that test well. Its Chromium/Electron layout on Windows
         is tested (all 15 buttons, stick, twist, throttle, rocker, hat).
-            - [ ] Test the Edge copy (guessed) with Confirm.
+            - [ ] Test the inputs still guessed in Edge (they are in "To check").
             - [ ] In the owner's copy, before shipping: map the hat twice (its way x and y on
               Axis 10; one channel without a way is left out).
             - [ ] In the owner's copy: place B3 (9), B4 (10), Next (14) and B5 (15) on the
@@ -54,13 +51,11 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
             - [ ] In the owner's copy: fix the short name "Prev (13".
             - [ ] In the owner's copy: make Button 1 a button (trigger means a one-way analog
               axis).
-            - [ ] In the owner's copy: check "B2 (4)": its place is on the throttle but it says
-              "Stick, thumb".
-            - [ ] Axes 4, 5, 7 and 9 moved nothing: check them in the 5/8-axis mode (GUIDE),
-              where the rocker separates.
+            - [ ] Deal with the answers to the questions in "To check": where "B2 (4)" is, and which axes move in
+              the 5/8-axis mode (GUIDE), where the rocker separates (4, 5, 7 and 9 moved nothing).
             - [ ] Ship both layouts: `pnpm controllers:export`.
-      - [ ] HOTAS One in Firefox: its layout is empty; capture it (Firefox orders the channels
-        its own way and names it `044f-b68d-T.Flight Hotas One`).
+      - [ ] HOTAS One in Firefox: it has no mapping of its own; "To check" there records it (Firefox orders the
+        channels its own way and names it `044f-b68d-T.Flight Hotas One`).
       - [ ] Rudder from the twist or the rocker (the HOTAS One's 5/8-axis mode separates them):
             - [ ] Let the player pick a pedal-like rocker or the twist.
             - [ ] Suggest the rocker for rudder only when the twist is not mapped.
@@ -102,12 +97,12 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       - [ ] List the issues still open in that layout (Frank: some remain). Fix each one, or record it as a known issue.
       - [ ] Every pad in the standard layout starts with the same defaults, or says why not. Switch Pro and Joy-Cons
         follow it by position (CONTROLLERS.md, Switch Pro).
-      - [ ] HOTAS One: the flaps. FRANK.md has B3 and B4 for them now; once the owner confirms, put them in the seed.
+      - [ ] HOTAS One: the flaps. FRANK.md has B3 and B4 for them now; once the owner confirms (a question in "To check"), put them in the seed.
         Then the defaults for its other buttons and the stick's, each a game action in core `AUX_CONTROLS` first, using
         what other simulators do with the same button.
       - [ ] RadioMaster Pocket over Bluetooth on Windows (2026-12-22 audit): the browsers' layout has pitch turned over
         by hand in the local database; the desktop app's and the built-in ones do not. Decide which is right, with the
-        radio in hand (to-test/controllers.md, part 4). Neither has SB, so no flight mode switch: move it on the
+        radio in hand (a question in "To check"). Neither has SB, so no flight mode switch: move it on the
         controller page.
       - [ ] Quest 3 remotes: the defaults against the xr-standard mapping (see above).
       - [ ] Rudder: the default rudder input for each controller, and the suggestion (see Rudder above).

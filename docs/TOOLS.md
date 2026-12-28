@@ -52,6 +52,7 @@ will be wanted again, add an option rather than a throwaway. `--help` after `pnp
 | Put the world's airports where the API searches them | `pnpm places:load` (`--env staging`: a deployed one, `--folder DIR`: files; apps/server/README.md) |
 | Put the API on our test server | `pnpm api-test:deploy` (`--fresh`: with an empty database; `--places`: the airports too; apps/server/README.md) |
 | Test controllers with one the computer really sees, unplugged too | `pnpm virtual-controller`, with the Pico plugged in (Virtual controller, below) |
+| See what the owner still has to check on real controllers | `pnpm controllers:checks` (`--system firefox-windows`, `--json`; CONTROLLER_DB.md, To check) |
 | Ship the controller database | `pnpm controllers:export` (CONTROLLER_DB.md) |
 | Rebuild the aircraft with their menu pictures, or the tree models | `pnpm models`, `pnpm trees` (need Blender) |
 | Name controllers from SDL's database | `pnpm controllers:sdl-names` (CONTROLLER_DB.md, Names from SDL) |

@@ -3,7 +3,8 @@
 > **For agents.** The known-controller database. Types and checks: core `controllers/db.ts`; the
 > tool: `apps/tools/game-controllers`. Record shapes: "Records"; adding or checking a controller: "The
 > manager (`apps/tools/game-controllers`)" and "Seed"; into the game: "Shipping" (`pnpm
-> controllers:export`); "At runtime". Open work: todo/controllers.md.
+> controllers:export`); "At runtime". What the owner still has to check: "To check" (`pnpm
+> controllers:checks`). Open work: todo/controllers.md.
 > Layouts and browser mappings, and why they are apart: [CONTROLLER_LAYOUTS.md](CONTROLLER_LAYOUTS.md).
 > How the game reads controllers at all: [CONTROLLERS.md](CONTROLLERS.md).
 
@@ -107,7 +108,7 @@ server runs (`pnpm dev`, or `pnpm --filter @f-light/server dev`), then open
 writes the database through `/api`, which Vite passes to the local server, and shares the
 game's strings (`apps/web/src/i18n`) and VR board by path (`@web`). Players never download it.
 
-- **Layout of the app:** a top bar with tabs (Controllers, Known issues, VR remotes; the
+- **Layout of the app:** a top bar with tabs (Controllers, To check, Known issues, VR remotes; the
   telemetry list is reached from Controllers), the system this page runs in, and Reload. Pages
   deeper than a tab show a breadcrumb. Forms open in dialogs over the page; saves and errors
   show as a short message in the corner. Statuses are coloured pills everywhere (guessed,
@@ -223,6 +224,45 @@ game's strings (`apps/web/src/i18n`) and VR board by path (`@web`). Players neve
   focus, left and right also change a focused list, A presses and B goes back. Only a
   controller detected as a gamepad does this (a radio over Bluetooth can read as standard), and
   not the one the open controller page reads live, since it is the one being set up.
+
+## To check
+
+The **To check** tab lists what the owner still has to check on the browser and system the page is
+open in, then what is done there, then the other systems. Nobody keeps the list: core
+`controllers/checks.ts` works it out as (controllers the owner has) x (their layouts) x (systems), less
+what is checked and still holds. Agents read it with `pnpm controllers:checks` (`--system
+firefox-windows` input by input, `--json`); don't copy it into docs.
+
+- **Systems** (`CHECK_SYSTEMS`): Chromium, Firefox and the desktop app on Windows; Chromium, Firefox
+  and the Android app on Android; the Quest, for the VR remotes alone. Edge and Chrome are one; each
+  check keeps the browser and version it was done in.
+- **Records of their own:** `check`, `answer` and `owned` are in the same SQL table but not in
+  `ControllerDb`, so the seed and the game's file can't hold them. Only the owner writes them
+  (`validateCheckRecord` refuses `seed: true`). The whole database's portable file carries them.
+- **A check** is one layout on one system. Each input has its result (`right`, `wrong`, `unreported`,
+  `skipped` with a reason), who, when and in which browser, what each move read, and `mapped`: the
+  channel, sign and hat way the mapping gave there. Once the mapping resolves to something else, that input is
+  back on the list ("the mapping changed"). Checking again replaces only the inputs checked again.
+- **Tests in the mapping count too:** a channel tested in Edge on Windows is checked for Chromium on
+  Windows, without a check record.
+- **Why an input is open:** `never`, `unmapped` (no channel there either), `changed` or `wrong`.
+- **Check** opens Record for the inputs still open. What agrees with the mapping saves only the check, so
+  no browser column that repeats the default. What differs is shown, and either corrected (only those
+  inputs go into the mapping; the check's `was` keeps what it said) or only noted as wrong
+  (`checkRecording.ts`).
+- **Which way round a switch or a hat is** can be told only against what the same moves read before, in
+  the mapping or in another system's check. With neither, the channel alone is confirmed, the page says so, and
+  the reads are kept for the next system.
+- **I have this one**, on a controller's page, decides whether it is asked for. Until it is set: whether any fact of
+  it was tested. The others are at the end of the page, with the same button.
+- **Can't check this:** a layout that can't be connected on a system, or one input, leaves the list with a
+  reason. Undo puts it back.
+- **Questions** only a person can answer are in `packages/core/src/data/controllers/questions.json`, in both languages:
+  a statement to answer Right, Wrong or with a note, about a model and maybe an input, a layout and a
+  system. Agents add them there and take them out once the answer is dealt with. A reworded question gets a new id,
+  as an answer is to the one it was asked.
+- **Merging** two controllers does not move checks: what they said is asked again.
+- The page does not open in the desktop app or the Android app, so those systems can only be marked, not recorded.
 
 ## Quest 3 remotes (WebXR)
 
