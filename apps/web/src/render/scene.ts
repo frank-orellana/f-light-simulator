@@ -35,7 +35,9 @@ import { createBoundary } from './boundary';
 import { buildField, inFront, type Field } from './field';
 import { setSteadyTrees } from './softEdges';
 import { createSun } from './sun';
-import { createBuildQueue } from './buildQueue';
+import { buildsNeeded, createBuildQueue } from './buildQueue';
+import { slicesUnderWay } from './slices';
+import { tilesOnTheWay } from './worldFiles';
 import { createWorldTerrain } from './worldTerrain';
 import { createWorldTrees } from './worldTrees';
 import { createWorldBuildings } from './worldBuildings';
@@ -178,6 +180,10 @@ export interface Renderer {
   info(): { gpu: string; width: number; height: number };
   /** Off while a full-screen menu hides the view: frames then only read the controls. */
   setDrawing(on: boolean): void;
+  /** A loading screen is over the view: what is still to be built takes more of each frame, and is done sooner. */
+  setCovered(on: boolean): void;
+  /** Whether scenery round the camera is still on its way, being built, or without its shaders. */
+  sceneryWaits(): boolean;
   stop(): void;
 }
 
@@ -722,7 +728,7 @@ export function startRenderer(
   const cost: FrameCost = { cpu: 0, sim: 0, scenery: 0, draws: 0, triangles: 0 };
 
   let lastFrame = performance.now();
-  let drawing = true;
+  let drawing = true, covered = false;
   let warm = false; // drawn until its shaders are built, so flying does not start with a stall
   engine.runRenderLoop(() => {
     const graphics = getGraphics();
@@ -844,7 +850,7 @@ export function startRenderer(
       previewMarkers?.update(eye);
       field?.update(eye, plane.position);
     }
-    builds.run();
+    builds.run(covered);
     const sceneryEnd = performance.now();
     sun.update(graphics.shadows, graphics.scenery === 'ultra', shadowCasters, plane.position, sceneryCasters(), (freeCamActive && freeCam ? freeCam : main.camera).globalPosition, raceGround);
     if (cabin && !freeCamActive && getView() === 'cockpit') cabin.update(state, dt);
@@ -1015,6 +1021,9 @@ export function startRenderer(
     setDrawing(on) {
       drawing = on;
     },
+    setCovered(on) { covered = on; },
+    // The scene last: it asks every mesh.
+    sceneryWaits: () => !!(tilesOnTheWay() || buildsNeeded() || slicesUnderWay()) || !scene.isReady(),
     stop() {
       window.removeEventListener('resize', resize);
       canvas.removeEventListener('pointerdown', onPointerDown);

@@ -35,6 +35,18 @@ export function instances(mesh: Mesh, transforms: readonly Matrix[] | Float32Arr
 }
 
 /**
+ * Freezes a mesh where it stands. With thin instances, Babylon would first go through every copy again for the bounds that
+ * instances() has just found: a map's trees, frozen together, held a frame for 60 ms on a computer and 250 on a slow one.
+ */
+export function freezeStill(mesh: Mesh) {
+  if (!mesh.hasThinInstances) return void mesh.freezeWorldMatrix();
+  mesh.doNotSyncBoundingInfo = true;
+  mesh.freezeWorldMatrix();
+  mesh.doNotSyncBoundingInfo = false;
+  mesh._updateBoundingInfo(); // the same bounds, where the mesh now is
+}
+
+/**
  * A geometry of its own on the same buffers in the GPU, freed with the last that uses them.
  * With copies (Geometry.copy), a big forest's tiles took 110,000 buffers and crashed phones.
  */

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { TerrainChunk } from '@f-light/core/terrain';
-import { buildsWaiting, createBuildQueue, Footing } from '../src/render/buildQueue.ts';
+import { buildsNeeded, buildsWaiting, createBuildQueue, Footing } from '../src/render/buildQueue.ts';
 
 const chunk = (): TerrainChunk => ({ size: 2, heights: new Float32Array(4) });
 
@@ -50,4 +50,23 @@ test('what comes last halts while anything else is to be built, and goes on wher
   for (let i = 0; i < 100; i++) queue.run();
   assert.deepEqual(seen, ['last 0', 'ground', 'ground, done', 'last 1', 'last 2']);
   assert.equal(buildsWaiting(), 0);
+});
+
+test('under a loading screen a frame builds much more; what only makes it lighter to draw is not waited for', () => {
+  const inOneFrame = (covered: boolean) => {
+    const queue = createBuildQueue();
+    let done = 0;
+    for (let i = 0; i < 8; i++) queue.add({}, () => { work(); done++; });
+    queue.run(covered);
+    return done;
+  };
+  assert.ok(inOneFrame(true) > inOneFrame(false));
+  const queue = createBuildQueue();
+  queue.addLast({}, () => {});
+  queue.addLast({}, () => {});
+  queue.add({}, () => { work(); work(); });
+  queue.run();
+  assert.equal(buildsNeeded(), 0);
+  assert.ok(buildsWaiting() > 0);
+  while (buildsWaiting()) queue.run();
 });

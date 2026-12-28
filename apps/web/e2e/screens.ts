@@ -610,6 +610,8 @@ async function slowWater(page: Page, note: Note, box: { width: number; height: n
 export async function flightRecording(page: Page, note: Note) {
   await page.locator('button.fly').first().click();
   await page.locator('button.fly').waitFor({ state: 'detached' });
+  // The flight is held under it, and F8 then has nothing to save (no download, only a hint).
+  await page.locator('.race-loading').waitFor({ state: 'detached' });
   await page.evaluate(() => { Object.assign(globalThis, { __axes: [0, -1, 0, 0] }); });
   const saved = async (save: () => Promise<void>) => {
     const [file] = await Promise.all([page.waitForEvent('download', { timeout: SLOW }), save()]);
@@ -721,6 +723,7 @@ export async function bugReport(page: Page, note: Note) {
   });
   await page.locator('button.fly').first().click();
   await page.locator('button.fly').waitFor({ state: 'detached' });
+  await page.locator('.race-loading').waitFor({ state: 'detached' });
   await page.waitForTimeout(1500);
   await drawn(page); // flown at least a frame: before that there is no flight to send
   await page.keyboard.press('F9');
@@ -785,6 +788,7 @@ export async function secondThumb(page: Page, note: Note) {
   await start.click();
   await start.waitFor({ state: 'detached' });
   await page.locator('.stick').nth(1).waitFor({ timeout: SLOW });
+  await page.locator('.race-loading').waitFor({ state: 'detached' }); // it covers the sticks
   const cdp = await page.context().newCDPSession(page);
   const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', ...touchPoints: { x: number; y: number; id: number }[]) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
   const middle = async (selector: string, id: number) => {
@@ -868,6 +872,7 @@ async function menuAgain(page: Page, note: Note, vr: boolean) {
   const graphics = () => page.evaluate(() => (globalThis as unknown as { __graphics: () => Graphics }).__graphics());
   await page.locator('button.fly').first().click();
   await page.locator('button.fly').waitFor({ state: 'detached' });
+  await page.locator('.race-loading').waitFor({ state: 'detached' });
   if (vr) {
     await page.locator('.vr-test').click();
     await page.waitForTimeout(3500); // the session, and the remotes' models
@@ -882,7 +887,10 @@ async function menuAgain(page: Page, note: Note, vr: boolean) {
     await page.keyboard.press('Escape');
     await page.waitForTimeout(500);
   }
-  const after = await graphics();
+  // A closed menu gives its context back once the aircraft it was loading is in, and its lighting lookup two seconds
+  // at most (render/preview.ts, dispose): with WebGL in software, after the last closing. One never given back stays.
+  let after = await graphics();
+  for (const until = Date.now() + 10_000; after.live > before.live && Date.now() < until; after = await graphics()) await page.waitForTimeout(250);
   if (after.lost) note('the game lost its graphics context');
   if (after.live > before.live) note(`the menu keeps graphics contexts: ${before.live} live before, ${after.live} after ${OPENINGS} openings`);
   if (vr && after.made > before.made) note(`in VR the menu made ${after.made - before.made} graphics contexts`);

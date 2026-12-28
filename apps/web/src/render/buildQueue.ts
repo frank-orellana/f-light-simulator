@@ -8,6 +8,8 @@ import type { TerrainChunk } from '@f-light/core/terrain';
  * More the more jobs wait, up to MOST: with the least alone a slow device never caught up, and flew over bare ground.
  */
 const LEAST = 2, MOST = 8, A_JOB = 0.2;
+/** The same while a loading screen covers the view: no smooth frame is owed, only one now and then for its shaders. */
+const COVERED = 40;
 
 /**
  * What builds something. A long one is a generator: it yields every ms or so, and goes on in the same frame
@@ -19,9 +21,11 @@ export type Job = () => void | Generator<void, void>;
 
 interface Begun { key: object; steps: Generator<void, void> }
 
-let waiting = 0;
+let waiting = 0, needed = 0;
 /** How many jobs wait for a frame: with some, the scenery is not whole yet (dev/bench.ts). */
 export const buildsWaiting = () => waiting;
+/** Those that something is missing without: not the last ones, which only make the scene lighter to draw. */
+export const buildsNeeded = () => needed;
 
 export function createBuildQueue() {
   const jobs = new Map<object, Job>(), ground = new Map<object, Job>(), last = new Map<object, Job>();
@@ -35,10 +39,10 @@ export function createBuildQueue() {
     addGround(key: object, job: Job) { add(ground, key, job); },
     /** After all of those, and halted while there are any: what only makes the scene lighter to draw. */
     addLast(key: object, job: Job) { add(last, key, job); },
-    /** Each frame. */
-    run() {
+    /** Each frame. covered: a loading screen is over the view. */
+    run(covered = false) {
       if (!jobs.size && !ground.size && !last.size && !begun && !begunLast) return;
-      const until = performance.now() + Math.min(MOST, LEAST + A_JOB * (jobs.size + ground.size));
+      const until = performance.now() + (covered ? COVERED : Math.min(MOST, LEAST + A_JOB * (jobs.size + ground.size)));
       do {
         const now: Begun | undefined = begun ?? (jobs.size || ground.size ? undefined : begunLast);
         if (now) {
@@ -53,7 +57,8 @@ export function createBuildQueue() {
           if (steps) { if (list === last) begunLast = { key, steps }; else begun = { key, steps }; }
         }
       } while (performance.now() < until);
-      waiting = jobs.size + ground.size + last.size + (begun ? 1 : 0) + (begunLast ? 1 : 0);
+      needed = jobs.size + ground.size + (begun ? 1 : 0);
+      waiting = needed + last.size + (begunLast ? 1 : 0);
     },
   };
 }

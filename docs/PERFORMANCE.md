@@ -761,6 +761,22 @@ So the order matters (`startScene` and `menuLoading` in `App.vue`):
 2. Once the player has picked no other for 2 s, or taps Fly: the 3D view, with the model of the
    aircraft in the menu (`prepareModel` in `scene.ts`), then the scenery.
 3. Fly on the map already built keeps it.
+4. A free flight then starts under a loading screen, held, until nothing round the start is missing (`sceneryWaits` in `scene.ts`:
+   tiles and photos on their way, builds, shaders), 12 s at most (`settleScenery` in `App.vue`). Meanwhile the build queue
+   takes 40 ms of a frame, not 2 to 8.
+
+What it hides was no one thing: builds, shaders got ready, photos handed to the GPU, all in the first 4 to 5 s of a flight.
+The 20 s from the first moment the player sees it, Fly pressed 1.5 s after the menu, 1920 × 1009, RTX 2060 (2026-12-28), before -> after:
+
+| | Frames over 50 ms | Longest, ms | Loading screen, s |
+|---|---|---|---|
+| National Mall, High | 19 -> 0 | 400 -> 17 | 0 -> 5.7 |
+| Marshfield, High | 18 -> 0 | 450 -> 33 | 0 -> 2.9 |
+| National Mall, Medium, CPU 4× slower | 79 -> 22 | 1250 -> 150 | 0 -> 11.6 |
+| Marshfield, Medium, CPU 4× slower | 79 -> 7 | 1883 -> 183 | 0 -> 11.0 |
+
+- **Thin instances are frozen with `freezeStill` (`tiles.ts`)**, not `freezeWorldMatrix`: Babylon goes through every copy again for
+  bounds it has. A map's trees at once: 433-717 ms in one frame with the CPU 4× slower, gone.
 
 From Fly, it waits for what is left of the scenery, in the menu; a player who looks longer waits less.
 `pnpm bench --menu`, CPU 4× slower (2026-12-15), Low / Medium, s: the first aircraft shows 1.9 / 1.9, another picked

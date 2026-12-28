@@ -341,6 +341,15 @@
         { "name": "--watch", "description": "Keep watching, and write to ~/.f-light/load.log only then (the Load watch service)." }
       ]
     },
+    "workers": {
+      "summary": "What each of the orchestrator's workers does now: its task, model, level and last step. Reads their logs, so it costs no tokens.",
+      "category": "perf",
+      "params": [
+        { "name": "--hours", "description": "How far back to look (12)." },
+        { "name": "--watch", "description": "Look again every 5 seconds, until stopped." }
+      ],
+      "examples": ["", "--hours 48"]
+    },
     "ship": {
       "summary": "Pulls latest remote commits with rebase, runs `pnpm check`, and pushes your committed branch to GitHub.",
       "details": "Requires a clean git working tree (everything committed). Stops safely without pushing if pull conflicts or any check fails; retries automatically if someone else pushed meanwhile.",
