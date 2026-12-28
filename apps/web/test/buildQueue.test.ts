@@ -70,14 +70,3 @@ test('under a loading screen a frame builds much more; what only makes it lighte
   assert.ok(buildsWaiting() > 0);
   while (buildsWaiting()) queue.run();
 });
-
-test('under a loading screen the newest job is built first, after the ground, and the last ones not at all', () => {
-  const queue = createBuildQueue(), seen: string[] = [];
-  queue.addLast({}, () => { seen.push('last'); });
-  for (const name of ['house', 'tree']) queue.add({}, () => { seen.push(name); });
-  for (const name of ['near', 'far']) queue.addGround({}, () => { seen.push(name); });
-  for (let i = 0; i < 9; i++) queue.run(true);
-  assert.deepEqual(seen, ['near', 'far', 'tree', 'house']);
-  queue.run();
-  assert.equal(seen.at(-1), 'last');
-});

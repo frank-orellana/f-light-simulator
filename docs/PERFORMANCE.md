@@ -304,6 +304,16 @@ How to compare on a device:
   builds can be served at the same one (`adb reverse`). The bench's scenes (`show`, `run`) put the flat camera
   back even in a VR session, so they do not measure VR. GPU time in VR: the headset's log (`VrApi`, `App=`).
   Look at both eyes with `adb exec-out screencap -p`.
+- **Measure the S21 Ultra at 120 fps, in the dev app.** At 60 every build that manages 60 looks the same, and a loss from 110
+  to 70 goes unseen: a result of 60 there says nothing, nor do the ones marked "(cap)" or near 60 below. Its Chrome gives a
+  page 60 even with the screen at 120 Hz (Chrome 159, 2026-12-28); our app asks for the screen's fastest mode and
+  gets 121. So open your build in the app's page: start `com.flightsimulator.flight.dev`, `adb forward tcp:0
+  localabstract:webview_devtools_remote_PID`, `adb reverse` the build's port, connect Playwright to it and send its page to
+  `http://127.0.0.1:PORT/`. Power saving and standard motion smoothness must be off: `adb shell "settings put secure
+  refresh_rate_mode 1; settings put global low_power 0; settings put global low_power_sticky 0"` (`cmd power set-mode 0`
+  alone leaves power saving on). Check the page, not the screen's settings: an empty `requestAnimationFrame` loop must
+  count about 120 a second. Compare builds with the same picture on the screen: a fix that moves the camera changes the
+  cost by itself, so the older build needs that fix too.
 - On the S21 Ultra, GPU cycles a frame (`/sys/class/kgsl/kgsl-3d0/gpu_clock_stats`: time busy at each clock)
   repeat within 1-2 %, where milliseconds move with the clock.
 - Battery saver on the Blackview over USB: `adb shell "dumpsys battery unplug; cmd power set-mode 1"`, and back:
@@ -763,10 +773,11 @@ So the order matters (`startScene` and `menuLoading` in `App.vue`):
 3. Fly on the map already built keeps it.
 4. A free flight then starts under a loading screen, held, until nothing round the start is missing (`sceneryWaits` in `scene.ts`:
    tiles and photos on their way, builds, shaders), 12 s at most (`settleScenery` in `App.vue`). Meanwhile the build queue
-   takes 100 ms of a frame, not 2 to 8, and the newest job first, so that trees' shaders are made ready while the city is
-   built. Once a z9 tile or photo has come, all finer ones on the way down are asked for at once (`worldTerrain.ts`): level
-   by level the Mall's photos took 5.3 s, now 2.4 s. The loading screen, High, 1920 × 947, before -> after: National Mall
-   6.5 -> 5.3 s, Boston 4.8 -> 4.1 s, Marshfield 3.3 -> 3.2 s.
+   takes 100 ms of a frame, not 2 to 8, still the oldest job first: Babylon draws solid meshes in the order they came into
+   the scene, so an order of building stays for the whole flight (newest first loaded no sooner and made the Quest 3 miss
+   3 to 4.5 % of its frames instead of 1 %). Once a z9 tile or photo has come, all finer ones on the way down are asked
+   for at once (`worldTerrain.ts`): level by level the Mall's photos took 5.3 s, now 2.4 s. The loading screen, High,
+   1920 � 947, before -> after: National Mall 6.1 -> 5.4 s, Boston 4.5 -> 4.1 s, Marshfield 2.6 -> 2.5 s.
 
 What it hides was no one thing: builds, shaders got ready, photos handed to the GPU, all in the first 4 to 5 s of a flight.
 The 20 s from the first moment the player sees it, Fly pressed 1.5 s after the menu, 1920 × 1009, RTX 2060 (2026-12-28), before -> after:

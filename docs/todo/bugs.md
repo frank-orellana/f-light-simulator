@@ -41,6 +41,8 @@ Known issues, to deal with later:
         picture and the trees' are over 100 of them; as KTX2 about a quarter or less.
       - [ ] Garbage: about 70-110 KB a frame on High standing still, 170 in flight (2026-12-25, the trees in batches; it was 90-120
         and 215). Every collection is a stutter in VR.
+      - [ ] `pnpm bench` and `pnpm prof --android` in our Android app instead of Chrome, which holds a page at 60 fps on the
+        S21 Ultra (PERFORMANCE.md, "Measure the S21 Ultra at 120 fps"): until then their results there are capped.
       - [ ] A VR scene in the benchmark: two eyes, perhaps with an emulated headset (Meta's
         Immersive Web Emulator) in headless Chromium.
 - [ ] Check with a free camera from outside the flying area that window bands and roofs no

@@ -48,24 +48,30 @@ uniform float ownNear;
 }
 
 const done = new WeakSet<Material>();
-const kept = new WeakSet<AbstractMesh>();
-/** An RC aircraft's parts: in a depth range of their own, and not left out by the near plane before that (all of a whoop is nearer than it). */
-export function drawOwnParts(meshes: readonly AbstractMesh[]) {
-  drawInOwnDepth(meshes.map((m) => m.material));
-  for (const mesh of meshes) {
-    if (kept.has(mesh)) continue;
-    kept.add(mesh);
-    const inSight = mesh.isInFrustum.bind(mesh);
-    mesh.isInFrustum = (planes) => {
-      const camera = mesh.getScene().activeCamera, near = planes[0];
-      if (!cutsOwn(camera)) return inSight(planes);
-      const d = near.d;
-      near.d += camera!.minZ - OWN_NEAR; // the first is the near plane, facing ahead
-      const seen = inSight(planes);
-      near.d = d;
-      return seen;
-    };
+/** The aircraft's own parts in each scene, and whether the camera's near plane is kept from leaving them out. */
+const own = new WeakMap<Scene, { parts: readonly AbstractMesh[]; whole: boolean }>();
+/**
+ * The parts of the RC aircraft flown (none for another aircraft): in a depth range of their own, and not left out
+ * by the near plane before that (all of a whoop is nearer than it). A flag of Babylon's, set as the cameras change,
+ * and no isInFrustum of each part's own: that made the loop over all the scene's meshes slower, in every view
+ * (Quest 3: 1 % of the frames missed instead of 0.3 %).
+ */
+export function drawOwnParts(scene: Scene, parts: readonly AbstractMesh[]) {
+  drawInOwnDepth(parts.map((m) => m.material));
+  const known = own.get(scene);
+  if (known) {
+    known.parts = parts;
+    for (const mesh of parts) mesh.alwaysSelectAsActiveMesh = known.whole;
+    return;
   }
+  const state = { parts, whole: false };
+  own.set(scene, state);
+  scene.onBeforeActiveMeshesEvaluationObservable.add(() => {
+    const whole = cutsOwn(scene.activeCamera);
+    if (whole === state.whole) return;
+    state.whole = whole;
+    for (const mesh of state.parts) mesh.alwaysSelectAsActiveMesh = whole;
+  });
 }
 
 /** For each material of an RC aircraft, best before its shaders are made. */

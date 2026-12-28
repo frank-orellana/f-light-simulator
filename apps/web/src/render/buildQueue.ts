@@ -37,23 +37,19 @@ export function createBuildQueue() {
     add(key: object, job: Job) { add(jobs, key, job); },
     /** The same, before all of those: ground, which the rest stands on. */
     addGround(key: object, job: Job) { add(ground, key, job); },
-    /** After all of those, and halted while there are any or a loading screen is up: what only makes the scene lighter to draw. */
+    /** After all of those, and halted while there are any: what only makes the scene lighter to draw. */
     addLast(key: object, job: Job) { add(last, key, job); },
     /** Each frame. covered: a loading screen is over the view. */
     run(covered = false) {
       if (!jobs.size && !ground.size && !last.size && !begun && !begunLast) return;
       const until = performance.now() + (covered ? COVERED : Math.min(MOST, LEAST + A_JOB * (jobs.size + ground.size)));
       do {
-        const now: Begun | undefined = begun ?? (jobs.size || ground.size || covered ? undefined : begunLast);
+        const now: Begun | undefined = begun ?? (jobs.size || ground.size ? undefined : begunLast);
         if (now) {
           let done: boolean | undefined = true; // also when it throws: not tried for ever
           try { ({ done } = now.steps.next()); } finally { if (done) { if (now === begun) begun = undefined; else begunLast = undefined; } }
         } else {
-          const list = ground.size ? ground : jobs.size || covered ? jobs : last;
-          let next: [object, Job] | undefined;
-          // The oldest; under a loading screen the newest. Hundreds of a city's jobs wait there, and what comes after
-          // them (trees, piers) has shaders of its own: built first, those are made ready while the city is built.
-          for (next of list) if (!covered || list !== jobs) break;
+          const list = ground.size ? ground : jobs.size ? jobs : last, [next] = list;
           if (!next) break;
           const [key, job] = next;
           list.delete(key);
