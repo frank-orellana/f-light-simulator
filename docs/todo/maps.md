@@ -30,14 +30,14 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       released to any store before Frank has looked. Under 15 MB packaged (10.5 now), no dearer than downtown Boston on a phone.
       - [ ] Measure it on a phone, S21 first: `pnpm bench --map national-mall` against `--map kbos`. The ground in shared buffers is not measured on phones either, on any map.
       - [ ] If its draws are too many there: the map's trees, 55 of 116 draws at the Monument (impostors and billboards, a draw a tile).
-      - [ ] The WWII Memorial, the pools' edges, the paths.
-      - [ ] The Capitol and the White House as they look from near.
-      - [ ] The other copies of the repo have the old memorials and Potomac bridges: there delete these in `apps/tools/geodata/data/places/tiles/city/14`:
+      - [ ] The pools' edges, the paths.
+      - [ ] The other copies of the repo have the old memorials, Capitol, White House and Potomac bridges (one that did this
+        before the Capitol was made does it once more: that, the White House and the World War II Memorial are in `4685` `6267` and `6268.bin`, `4687/6268.bin`): there delete these in `apps/tools/geodata/data/places/tiles/city/14`:
         `4684` and `4685` `6267` to `6270.bin`, `4686/6268.bin`, `4687` `6266` to `6269.bin`, `4688` `6268` and `6269.bin`; then in `apps/tools/geodata`
         `node src/cityTiles.ts 38.8893,-77.0362 6` (a minute), `pnpm build-place national-mall` and `pnpm build-place kdca`.
       - [ ] Frank's second look (1228-VNXMP, low priority): the White House, the Capitol and the World War II
-            Memorial as well made as the Lincoln Memorial (the report's four photos of that show people: for reference only,
-            never into the repo). Fly it again: the water's new colours, the bridge's road, the columns inside the memorial.
+            Memorial are made by hand now (the report's four photos show people: for reference only, never into the repo).
+            Fly it again: those three, the water's new colours, the bridge's road, the columns inside the memorial.
 - [ ] GPS support: start at the closest airport (2026-12-18, Frank).
 - [ ] A Japanese garden and a minigolf course (Frank's idea, 2026-12-22). Their models are ready, as sets of the
       model catalogue (MODELS.md, "The catalogue" and "Minigolf pieces"); none is on a map yet.

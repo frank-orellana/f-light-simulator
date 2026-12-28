@@ -158,7 +158,8 @@ Begun 2026-12-26 (Frank's report 1226-VCYSM), not published: `pnpm build-place n
 - **From another map:** Washington National names the same strip as an area of sharp ground (`detailPolygons` in `place-settings/kdca.json`), streamed:
   the same photo and buildings wherever the flight starts; only the finer terrain and the sun at ten are the Mall's own map's.
 - **Buildings:** the city's model of 2013, as at Washington National (AIRPORTS.md). A landmark that it has as a box is made by hand
-  in its stead: `lincolnMemorial.ts`, `jeffersonMemorial.ts`, `washingtonMonument.ts`, out of rings (`rings.ts`) and blocks and stairs (`handmade.ts`), measured from the laser scan of 2014. Such a part may name its own
+  in its stead: `lincolnMemorial.ts`, `jeffersonMemorial.ts`, `washingtonMonument.ts`, `capitol.ts`, `whiteHouse.ts`, and `wwiiMemorial.ts`, which that model leaves out;
+  out of rings (`rings.ts`), walls (`walls.ts`) and blocks and stairs (`handmade.ts`), measured from the laser scan of 2014. Such a part may name its own
   shape for far away (`far`; what it is made of needs a top, or it is not solid), show whole on every graphics level (`whole`), and clear the open map's buildings beside it (`clears`).
 - **The Lincoln Memorial** has its stairs in two flights with a landing 5 m deep between them, step by step, the urns, the plaza's low steps and hedges, fluted columns,
   wreaths, garlands and a crest: 9,100 triangles near by, 150 far away. Inside are three chambers under a ceiling at 18.3 m,
@@ -166,18 +167,22 @@ Begun 2026-12-26 (Frank's report 1226-VCYSM), not published: `pnpm build-place n
   them, and upright faces in the shade all look alike, so the flutes' and scrolls' dark sides are parts of the darker stone. Its plan and heights are the scan's, to 0.3 m; a photo of Frank's was for reference only, not in the repo.
 - **The Jefferson Memorial** (6,000 and 160): the round steps, 54 columns, the portico, the dome, the room open on four sides with the statue in it, the front steps and the
   wall round the lawn, from the same scan. **The Washington Monument** (1,300 and 88): its two stones, eight windows, the lodge and fifty flags, of the published sizes.
+- **The Capitol** (10,000 and 380): the dome with its ring of columns, drum and lantern, the two small domes, the wings with their porticoes, the stairs on the east, and the west
+  terrace with the great stairs down to the Mall. **The White House** (7,500 and 160): both porticoes, the bow with its curved stairs, the colonnades and the two wings. The East Wing
+  stands though it was taken down in October 2025: the photo of the ground is older. Trees hide the Oval Office from the garden.
+- **The World War II Memorial** (9,900 and 220): 56 pillars with wreaths, the ramps, two pavilions with eagles, the Freedom Wall between its waterfalls, the entrance from 17th Street.
+  Its pool is the photo's. The height of its flagpoles, 24 m, is a guess. The settings keep trees off it (`featureAreas.treeless`).
 - **Parts made by hand:** a part's corners must not lie just below its own ground point: the game takes those down to its foundation (1.2 m), so it is counted from its lowest
   ground. One part on another ends a hair below it, or it is hollow to fly into. A part made whole may be lower than 2 m, and as large as another.
-- **Level ground under one:** the elevation grid smears a terrace out over what is beside it. A landmark names its level ground (`LINCOLN_GROUND`, `JEFFERSON_GROUND`; `Levelled` in `terrain.ts`),
+- **Level ground under one:** the elevation grid smears a terrace out over what is beside it. A landmark names its level ground (`LINCOLN_GROUND`, `JEFFERSON_GROUND`, `CAPITOL_GROUND`, `WWII_GROUND`; `Levelled` in `terrain.ts`),
   and every place's terrain file is built with it.
 - **Starts:** no runway, so full-size airplanes start flying over the Potomac; the Tourer on floats on the river; the others on lawns
   and at the foot of the Lincoln Memorial (core `starts.ts`).
 - **Sun:** at ten in the morning, by the place's own `sunHour` (8 to 16; every other map has noon): the Lincoln Memorial looks east, and at noon its front
   is in the shade. The photo was taken at about 10:45 by the Monument's shadow; at that hour the front is duller, and in pictures the shadows look right with either.
-- **Cost** (Medium): 169,000 to 286,000 triangles in 68 to 117 draws, against 202,000 in 42 downtown in Boston. At the Monument, the most: trees 135,000 in 55 draws,
-  ground 62,000 in 4, world photos' ground 39,000 in 12, buildings 36,000. The three made by hand are 16,400 near by. Not measured on phones. 10.5 MB packaged.
-- **Open:** the WWII Memorial, the pools' edges; the Capitol and the White
-  House as they look from near. The photo shows the works at the Lincoln Memorial of 2025.
+- **Cost** (Medium): 170,000 to 295,000 triangles in 67 to 116 draws, against 202,000 in 42 downtown in Boston. At the Monument, the most: trees 135,000 in 55 draws,
+  ground 62,000 in 4, world photos' ground 39,000 in 12, buildings 45,000. The six made by hand are 44,000 with all of them near by, 1,150 far away. Not measured on phones. 10.5 MB packaged.
+- **Open:** the pools' edges and the paths. The photo shows the works at the Lincoln Memorial of 2025.
 
 ## Terrain and photos only is not free
 
