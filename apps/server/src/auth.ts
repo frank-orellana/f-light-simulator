@@ -33,6 +33,8 @@ export interface AuthConfig {
   emailPassword?: boolean;
   /** Transactional email sender for 6-digit OTP sign-in and password-reset codes. */
   sendEmail?: EmailSender;
+  /** The server's clock (AppDeps.now), for the limit of codes. */
+  now?: () => number;
   /** Keeps the platform running for work that goes on after the answer (a Worker's waitUntil). */
   background?: (task: Promise<unknown>) => void;
 }
@@ -40,8 +42,35 @@ export interface AuthConfig {
 /** How long an emailed code counts, in seconds. */
 const CODE_SECONDS = 10 * 60;
 
-/** The requests that mail a code. */
+/** The requests that mail a code. One more exists, /email-otp/request-email-change, which is off (emailOTP's changeEmail) and names the address `newEmail`. */
 const CODE_REQUESTS = ['/email-otp/send-verification-otp', '/email-otp/request-password-reset', '/forget-password/email-otp'];
+
+/** The address as the limit of codes keeps it: nobody can find it, or try addresses against it, without the server's secret. */
+async function addressHash(email: string, secret: string): Promise<string> {
+  const bytes = new TextEncoder();
+  const key = await crypto.subtle.importKey('raw', bytes.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const hash = await crypto.subtle.sign('HMAC', key, bytes.encode(`code-request:${email.toLowerCase()}`));
+  return Array.from(new Uint8Array(hash), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/**
+ * Limits the codes mailed to one address (CODE_LIMITS). It counts before Better Auth looks for an account, so the answer
+ * tells nothing about one, and before a new code replaces the last, which goes on working.
+ */
+const codeLimit = (store: AuthStore, secret: string, now: () => number) => ({
+  id: 'code-limit',
+  hooks: {
+    before: [{
+      matcher: (ctx) => CODE_REQUESTS.includes(ctx.path ?? ''),
+      handler: createAuthMiddleware(async (ctx) => {
+        const email = (ctx.body as { email?: unknown } | undefined)?.email;
+        if (typeof email !== 'string') return; // Better Auth refuses it
+        if (await store.countCodeRequest(await addressHash(email, secret), now())) return;
+        throw new APIError('TOO_MANY_REQUESTS', { code: 'TOO_MANY_CODES', message: 'Too many codes for this address' });
+      }),
+    }],
+  },
+}) satisfies BetterAuthPlugin;
 
 /**
  * Better Auth drops the code it made for an address with no account (a password reset, say), so
@@ -102,6 +131,7 @@ export function createAuth(store: AuthStore, config: AuthConfig) {
         config.background?.(sending);
       },
     }),
+    codeLimit(store, config.secret, config.now ?? Date.now),
     unmatchedCodes,
     ...(config.steam ? [steamPlugin(config.steam)] : []),
     appSignInPlugin({ steam: config.steam, isApp }),

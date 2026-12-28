@@ -85,6 +85,7 @@ export const account = {
     errors: {
       network: 'Could not reach the server. Check your connection and try again.',
       rate_limited: 'Too many attempts. Please wait a minute and try again.',
+      too_many_codes: 'Too many codes for this address. Use the last one we sent, or try again later.',
       email_delivery_not_configured: 'Email codes are not enabled on this server yet.',
       account_not_linked: 'This email already has an account. Sign in to it and link this sign-in from there.',
       browser_not_opened: 'Could not open your browser. Try again, or sign in with an email code.',

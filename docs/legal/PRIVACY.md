@@ -122,6 +122,7 @@ These companies may handle data in the United States and other countries. **[Whe
 | Account and what is saved in it | until you delete it: seven days to change your mind, then removed at the next daily clean-up |
 | A sign-in | a week after you last used it |
 | An emailed code, with the address it went to | ten minutes, then removed at the next daily clean-up |
+| When codes were asked for an address, to limit them; the address only as a keyed hash | a day, then removed at the next daily clean-up |
 | A handle you gave up | 30 days, so that nobody takes it at once |
 
 The database keeps restore copies for up to **[7 or 30]** days, so deleted data can still be in them for that long.

@@ -138,6 +138,10 @@ A request for a code tells nobody whether an address has an account.
   nothing and answered alike: "If your account is registered with us, we will send you a 6-digit code. Check your inbox."
 - **No registration with a password alone**: `/v1/auth/sign-up/email` is closed (`disabledPaths`, `auth.ts`), as it
   told whether an address has an account and never checked that the address is the player's.
+- **Limit**: 5 codes an hour and 10 a day for one address (`CODE_LIMITS`, `stores/auth.ts`), sign-in and reset together,
+  beside the limit per IP. Over it every address gets the same 429 `TOO_MANY_CODES`, with an account or not, and the
+  code mailed last still works. The database counts, so all Workers share it; it keeps the times and the address as a
+  hash keyed with `AUTH_SECRET`, which the daily job removes after a day.
 - **Timing**: the answer does not wait for the mail (the Worker finishes it with `waitUntil`). A mail that fails is
   logged as `code email failed`; the player is not told.
 - A reset code asked for an address with no account is stored as one no guess matches, so that wrong tries count

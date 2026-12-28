@@ -101,8 +101,6 @@ email-only staging test, start with Cloudflare and **one** mail provider. Google
 ## No age or country questions
 Decided by Frank on 2026-12-28 (DECISIONS.md). How it ends up: [Registration and retention](../ACCOUNTS.md#registration-and-retention).
 - [ ] Links to the terms and the privacy notice beside the form, once those pages exist (below).
-- [ ] Before the beta: limit the codes mailed to one address, as anybody can now have one sent to any address. The per-IP
-      limit alone does not protect the mail service's daily allowance. Being limited must not tell whether the address has an account.
 - [ ] Before the beta: a way for Frank to delete an account by its email address or handle, for when a parent or a message says that the
       player is under 13. Check first whether what exists can do it.
 

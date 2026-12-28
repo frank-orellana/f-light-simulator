@@ -85,6 +85,7 @@ export const account = {
     errors: {
       network: 'No se pudo conectar con el servidor. Revisa tu conexión e inténtalo de nuevo.',
       rate_limited: 'Demasiados intentos. Espera un minuto e inténtalo de nuevo.',
+      too_many_codes: 'Demasiados códigos para este correo. Usa el último que te enviamos o inténtalo más tarde.',
       email_delivery_not_configured: 'Los códigos por correo todavía no están activos en este servidor.',
       account_not_linked: 'Ya hay una cuenta con este correo. Inicia sesión en ella y vincula este acceso desde allí.',
       browser_not_opened: 'No se pudo abrir tu navegador. Inténtalo de nuevo o usa un código por correo.',

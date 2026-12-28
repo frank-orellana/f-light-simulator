@@ -114,7 +114,7 @@ goes in front (it must set `cf-connecting-ip`, by which requests are limited).
 
 ## Accounts and profile sync
 Powered by `better-auth/minimal` behind the portable `AuthStore` (`src/stores/auth.ts`,
-`src/d1/authStore.ts`, migrations `0005_auth.sql`, `0007_handles.sql`, `0008_handle_holds.sql` and `0009_account_deletion.sql`) and `ProfileStore`
+`src/d1/authStore.ts`, migrations `0005_auth.sql`, `0007_handles.sql`, `0008_handle_holds.sql`, `0009_account_deletion.sql` and `0012_code_requests.sql`) and `ProfileStore`
 (`src/stores/profiles.ts`, `src/d1/profileStore.ts`, migration `0006_profiles.sql`). The game
 stays playable without an account.
 
@@ -138,7 +138,7 @@ stays playable without an account.
 | `GET /v1/account/export` | signed in | Exports the player's account, linked providers (no tokens/secrets), profile, and linked installs as JSON |
 
 A code request answers alike with and without an account, and does not wait for the mail; a mail that fails is logged
-as `code email failed` (docs/ACCOUNTS.md, Emailed codes).
+as `code email failed`. One address gets 5 codes an hour and 10 a day at most (docs/ACCOUNTS.md, Emailed codes).
 
 ### Local setup and secrets
 In dev (`pnpm dev`, `DEV_WRITES=1`), auth runs automatically with a local-dev-only fallback

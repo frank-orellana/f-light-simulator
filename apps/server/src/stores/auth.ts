@@ -5,7 +5,16 @@ import { memoryAdapter } from 'better-auth/adapters/memory';
 
 export const HANDLE_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
 
+const HOUR_MS = 60 * 60 * 1000;
+const DAY_MS = 24 * HOUR_MS;
+/** Codes mailed to one address, sign-in and password reset together. */
+export const CODE_LIMITS = [{ codes: 5, within: HOUR_MS }, { codes: 10, within: DAY_MS }] as const;
+/** What the limits look back on at most; older requests are removed. */
+export const CODE_REQUESTS_KEPT_MS = DAY_MS;
+
 export interface AuthStore {
+  /** Counts a request for a code in one step, so requests at the same time cannot pass CODE_LIMITS; false when over them. */
+  countCodeRequest(addressHash: string, now: number): Promise<boolean>;
   deletionDeadline(userId: string): Promise<number | null>;
   scheduleDeletion(userId: string, deadline: number): Promise<number>;
   cancelDeletion(userId: string, now: number): Promise<boolean>;
@@ -33,6 +42,7 @@ export function memoryAuthStore(onDelete?: (id: string) => Promise<void>): Memor
   const deadlines = new Map<string, number>();
   const holds = new Map<string, number>();
   const locks = new Map<string, number>();
+  let codeRequests: { address: string; at: number }[] = [];
   const tables: Record<string, Record<string, unknown>[]> = {
     user: [],
     session: [],
@@ -42,6 +52,11 @@ export function memoryAuthStore(onDelete?: (id: string) => Promise<void>): Memor
   return {
     tables,
     adapter: memoryAdapter(tables),
+    async countCodeRequest(address, now) {
+      const over = CODE_LIMITS.some(({ codes, within }) => codeRequests.filter((r) => r.address === address && r.at > now - within).length >= codes);
+      if (!over) codeRequests.push({ address, at: now });
+      return !over;
+    },
     async deletionDeadline(id) { return deadlines.get(id) ?? null; },
     async scheduleDeletion(id, deadline) {
       if (!deadlines.has(id)) deadlines.set(id, deadline);
@@ -76,6 +91,7 @@ export function memoryAuthStore(onDelete?: (id: string) => Promise<void>): Memor
       for (const [handle, exp] of holds) {
         if (exp <= now) holds.delete(handle);
       }
+      codeRequests = codeRequests.filter((r) => r.at > now - CODE_REQUESTS_KEPT_MS);
     },
     async handleClaim(handle, now) {
       const found = tables.user.find((u) => u.handle === handle);

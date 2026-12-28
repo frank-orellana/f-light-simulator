@@ -63,6 +63,7 @@ export function createApp({ now = Date.now, appOrigins = [], ...rest }: AppOptio
   const auth: AuthInstance | undefined = deps.auth
     ? createAuth(deps.stores.auth, {
       ...deps.auth,
+      now,
       trustedOrigins: deps.allowedOrigins,
       appOrigins,
     })
