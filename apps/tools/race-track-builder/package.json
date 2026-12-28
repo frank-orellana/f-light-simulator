@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "vue-tsc --noEmit && tsc --noEmit -p tsconfig.node.json",
-    "test": "node --test --test-concurrency=4 test/*.test.ts"
+    "test": "node --test --test-concurrency=4 test/*.test.ts",
+    "agent-trial": "node e2e/agent.ts"
   },
   "dependencies": {
     "@babylonjs/core": "^9.40.0",

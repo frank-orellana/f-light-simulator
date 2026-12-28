@@ -26,6 +26,7 @@ import { firstFrames } from '@f-light/core/model/place';
 import { modelBounds, solidBoxes } from '@f-light/core/model/solids';
 import type { PropBox } from '@f-light/core/props';
 import type { Axes } from '@f-light/core/turn';
+import type { EditorState, Side } from './agentProtocol';
 import { createPaint } from './modelPaint';
 
 const SETTLED_MS = 400;
@@ -33,6 +34,14 @@ const SETTLED_MS = 400;
 export type HandleMode = 'move' | 'turn' | 'resize';
 /** A field of view from the seat about as wide as the game's, rad; and outside. */
 const FOV = { seat: 1.2, outside: 0.7 };
+/** Where a picture from a side is taken from; from above and below, the model's front is up. */
+const FROM: Record<Exclude<Side, 'view'>, { alpha: number; beta: number }> = {
+  front: { alpha: Math.PI / 2, beta: Math.PI / 2 }, back: { alpha: -Math.PI / 2, beta: Math.PI / 2 },
+  left: { alpha: Math.PI, beta: Math.PI / 2 }, right: { alpha: 0, beta: Math.PI / 2 },
+  top: { alpha: -Math.PI / 2, beta: 0.01 }, bottom: { alpha: Math.PI / 2, beta: Math.PI - 0.05 }, corner: { alpha: 1.05, beta: 1.2 },
+};
+/** A picture's greatest width, pixels; and how often it is tried until all is loaded, 100 ms apart. */
+const PICTURE = { width: 1024, tries: 50 };
 /** What a handle did: a place and turn in the model's axes, or a factor along each of the part's own. */
 export type HandleChange = { at: Vec3; axes?: Axes } | { factors: Vec3 };
 
@@ -53,6 +62,9 @@ export interface ModelView {
   setOptions(options: ViewOptions): void;
   /** Moves the camera to see the whole model. */
   frame(): void;
+  camera(): EditorState['camera'];
+  /** The view, or the whole model from a side without handles or outline, as a data address. */
+  picture(side: Side): Promise<string>;
   dispose(): void;
 }
 
@@ -312,6 +324,33 @@ export function createModelView(canvas: HTMLCanvasElement, events: ModelViewEven
     camera.setTarget(new Vector3((min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2));
     Object.assign(camera, { alpha, beta, radius: Math.max(0.1, size * 1.6) });
   }
+  /** Draws one frame from there, and puts everything back before the page shows it. Undefined: not all is loaded. */
+  function snap(side: Side): string | undefined {
+    const user = { options, picked, target: camera.target.clone(), look: { alpha: camera.alpha, beta: camera.beta, radius: camera.radius, fov: camera.fov } };
+    if (side !== 'view') {
+      // Seen from its side, the figure would stand in front of the model.
+      options = { ...options, seat: false, beside: undefined, person: options.person && side !== 'left' && side !== 'right' };
+      picked = null;
+      gizmos.attachToNode(null);
+      Object.assign(camera, { fov: FOV.outside, ...FROM[side] });
+      frame();
+      camera.radius *= Math.max(1, canvas.height / canvas.width); // a narrow window shows less of its width
+    }
+    draw(true);
+    const ready = scene.isReady(), copy = document.createElement('canvas'), scale = Math.min(1, PICTURE.width / canvas.width);
+    scene.render();
+    copy.width = Math.round(canvas.width * scale);
+    copy.height = Math.round(canvas.height * scale);
+    copy.getContext('2d')!.drawImage(canvas, 0, 0, copy.width, copy.height);
+    if (side !== 'view') {
+      ({ options, picked } = user);
+      camera.setTarget(user.target);
+      Object.assign(camera, user.look);
+      draw(true);
+      placeAnchor();
+    }
+    return ready ? copy.toDataURL('image/jpeg', 0.92) : undefined;
+  }
   const resizing = new ResizeObserver(() => engine.resize());
   resizing.observe(canvas);
 
@@ -339,6 +378,15 @@ export function createModelView(canvas: HTMLCanvasElement, events: ModelViewEven
       if (moved) frame();
     },
     frame,
+    camera: () => ({ from: vec(camera.position), to: vec(camera.target) }),
+    async picture(side) {
+      for (let i = 0; i < PICTURE.tries; i++) {
+        const got = snap(side);
+        if (got) return got;
+        await new Promise((r) => setTimeout(r, 100));
+      }
+      throw new Error('the model\'s textures do not load');
+    },
     dispose() {
       clearTimeout(settling);
       resizing.disconnect();

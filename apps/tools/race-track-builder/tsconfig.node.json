@@ -3,5 +3,5 @@
   "compilerOptions": {
     "types": ["node"]
   },
-  "include": ["vite.config.ts", "trackFiles.ts", "modelFiles.ts", "modelNamesFile.ts", "modelReferences.ts", "modelsApi.ts", "modelMcp.ts", "modelEdits.ts", "editorWindows.ts", "thisPc.ts", "test/**/*.ts"]
+  "include": ["vite.config.ts", "trackFiles.ts", "modelFiles.ts", "modelNamesFile.ts", "modelReferences.ts", "modelsApi.ts", "modelMcp.ts", "modelEdits.ts", "editorWindows.ts", "thisPc.ts", "e2e", "test/**/*.ts"]
 }

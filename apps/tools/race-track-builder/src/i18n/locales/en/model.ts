@@ -27,6 +27,8 @@ export const model = {
     loadFailed: (why: string) => `Could not read the models: ${why}`,
     badFiles: (what: string) => `Files with mistakes: ${what}`,
     fileChanged: 'The file was changed outside the editor: this is how it is now. Undo goes back.',
+    agentChanged: 'An agent changed the model. Undo goes back; it is not saved yet.',
+    agentCreated: 'An agent began this model. It is not saved yet.',
     fileConflict: 'The file was changed outside the editor, and you have unsaved changes here.',
     useFile: 'Show the file (undo goes back)',
     keepMine: 'Keep mine (saving replaces the file)',

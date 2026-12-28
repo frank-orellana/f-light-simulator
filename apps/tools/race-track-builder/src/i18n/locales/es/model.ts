@@ -27,6 +27,8 @@ export const model = {
     loadFailed: (why: string) => `No se pudieron leer los modelos: ${why}`,
     badFiles: (what: string) => `Archivos con errores: ${what}`,
     fileChanged: 'El archivo cambió fuera del editor: así está ahora. Deshacer vuelve atrás.',
+    agentChanged: 'Un agente cambió el modelo. Deshacer vuelve atrás; aún no está guardado.',
+    agentCreated: 'Un agente empezó este modelo. Aún no está guardado.',
     fileConflict: 'El archivo cambió fuera del editor, y aquí tienes cambios sin guardar.',
     useFile: 'Mostrar el archivo (deshacer vuelve atrás)',
     keepMine: 'Quedarme con lo mío (guardar reemplaza el archivo)',

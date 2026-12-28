@@ -13,6 +13,8 @@ import { trianglesOf, type Pieces } from '@f-light/core/model/mesh';
 import { filesOf, MODEL_CATEGORIES, MODEL_THEMES, ModelError, parseModel, type Model, type ModelCategory, type ModelPlacing, type ModelTheme } from '@f-light/core/model/model';
 import { MODEL_ID, modelToJson } from '@f-light/core/model/modelJson';
 import { modelBounds, solidBoxes } from '@f-light/core/model/solids';
+import { answerAgent, Refuse } from './agentBridge';
+import { revisionOf, type EditorState } from './agentProtocol';
 import { setLanguage, t } from './i18n';
 import { modelName, nameInSpanish, spanishName } from './i18n/modelNames';
 import ImportPanel from './ImportPanel.vue';
@@ -307,9 +309,13 @@ async function load() {
   models.value = read.models;
   if (read.problems.length) message.value = tm.value.badFiles(read.problems.join(' | '));
 }
-async function save() {
+/** Gives the server's code or words for what went wrong. */
+async function save(): Promise<string | undefined> {
   if (busy.value || !dirty.value) return;
-  if (!saved.value && !newName.value.trim()) return void (message.value = tm.value.spanishNameNeeded);
+  if (!saved.value && !newName.value.trim()) {
+    message.value = tm.value.spanishNameNeeded;
+    return 'name';
+  }
   busy.value = true;
   message.value = tb.value.saving;
   const sent = edits.value;
@@ -323,6 +329,7 @@ async function save() {
   } catch (e) {
     const why = textOf(e), known: Record<string, string> = { taken: tm.value.idTaken, name: tm.value.spanishNameNeeded, nameTaken: tm.value.spanishNameTaken };
     message.value = tb.value.saveFailed(Object.hasOwn(known, why) ? known[why] : why);
+    return why;
   } finally {
     busy.value = false;
   }
@@ -378,6 +385,58 @@ function takeFile(file: Model) {
 }
 onModelsChanged(() => { onDiskChange().catch(console.error); });
 
+// ---- An agent (docs/MODELS.md, "Working with an agent") ----
+
+const stateForAgent = (): EditorState => ({ model: edits.value, unsaved: dirty.value, neverSaved: !saved.value, picked: picked.value, camera: view!.camera() });
+/** What an agent asks for would lose the user's work, or come in the middle of a save. */
+function mayLeave() {
+  if (busy.value) throw new Refuse('busy');
+  if (dirty.value) throw new Refuse('unsaved');
+}
+const startAgent = () => answerAgent({
+  state: stateForAgent,
+  change({ revision, model: next }) {
+    if (busy.value) throw new Refuse('busy');
+    if (next.id !== edits.value.id) throw new Refuse('otherModel');
+    if (revision !== revisionOf(edits.value)) throw new Refuse('revision');
+    if (!edit(next)) throw new Refuse({ problem: message.value });
+    message.value = tm.value.agentChanged;
+    return stateForAgent();
+  },
+  async open({ id }) {
+    if (id === edits.value.id) return stateForAgent();
+    mayLeave();
+    await load();
+    mayLeave(); // the user may have begun something meanwhile
+    const next = models.value.find((m) => m.id === id);
+    if (!next) throw new Refuse('noModel');
+    message.value = '';
+    start(next, true);
+    return stateForAgent();
+  },
+  create({ model: next, spanishName: name }) {
+    mayLeave();
+    start(next, false);
+    newName.value = name;
+    message.value = tm.value.agentCreated;
+    return stateForAgent();
+  },
+  async save({ id, spanishName: name }) {
+    if (busy.value) throw new Refuse('busy');
+    if (id !== edits.value.id) throw new Refuse('otherModel');
+    if (name && !saved.value) newName.value = name;
+    const problem = await save();
+    if (problem) throw new Refuse({ problem });
+    return stateForAgent();
+  },
+  picture: ({ side }) => view!.picture(side),
+  async deleted({ id, kept }) {
+    if (id === edits.value.id) await onDeleted(tm.value.deleted(id, kept));
+    return stateForAgent();
+  },
+});
+let stopAgent: (() => void) | undefined;
+
 // ---- Keys ----
 
 function onKey(e: KeyboardEvent) {
@@ -419,8 +478,10 @@ onMounted(async () => {
   const wanted = new URL(location.href).searchParams.get('model');
   const first = models.value.find((m) => m.id === wanted) ?? models.value[0];
   if (first) start(first, true);
+  stopAgent = startAgent();
 });
 onBeforeUnmount(() => {
+  stopAgent?.();
   window.removeEventListener('keydown', onKey);
   window.removeEventListener('beforeunload', beforeUnload);
   view?.dispose();
