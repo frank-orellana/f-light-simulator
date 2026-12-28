@@ -177,6 +177,12 @@ export interface SourceReading {
   bound?: ReadonlySet<ControlName>;
 }
 
+/** Whether id is among the first count of ids. */
+function present(ids: readonly string[], count: number, id: string) {
+  for (let i = 0; i < count; i++) if (ids[i] === id) return true;
+  return false;
+}
+
 /** Per-channel last-moved-wins arbiter for one centred stick, lever, or switch. */
 class ChannelArbiter {
   private last = new Map<string, number>();
@@ -191,18 +197,18 @@ class ChannelArbiter {
     this.threshold = kind === 'switch' ? 0.001 : AXIS_MOVE_THRESHOLD;
   }
 
-  read(entries: readonly (readonly [id: string, value: number])[], claimed: string | null): number {
-    if (entries.length === 0) {
+  /** The first count of ids and values are this frame's sources and what each reads. */
+  read(ids: readonly string[], values: readonly number[], count: number, claimed: string | null): number {
+    if (count === 0) {
       this.last.clear();
       this.owner = this.moved = null;
       return 0;
     }
-    const present = new Set<string>();
     let movedId: string | null = null;
     let movedDelta = this.threshold;
 
-    for (const [id, value] of entries) {
-      present.add(id);
+    for (let i = 0; i < count; i++) {
+      const id = ids[i], value = values[i];
       const prev = this.last.get(id);
       if (prev === undefined) {
         this.last.set(id, value);
@@ -220,33 +226,32 @@ class ChannelArbiter {
     }
 
     for (const id of this.last.keys()) {
-      if (!present.has(id)) this.last.delete(id);
+      if (!present(ids, count, id)) this.last.delete(id);
     }
-    if (this.owner && !present.has(this.owner)) this.owner = null;
+    if (this.owner && !present(ids, count, this.owner)) this.owner = null;
     if (movedId) this.owner = movedId;
     this.moved = movedId;
 
-    const pick = this.owner ?? (claimed && present.has(claimed) ? claimed : null);
+    const pick = this.owner ?? (claimed && present(ids, count, claimed) ? claimed : null);
     if (pick) {
-      const found = entries.find(([id]) => id === pick);
-      if (found) return found[1];
+      for (let i = 0; i < count; i++) if (ids[i] === pick) return values[i];
     }
-    if (entries.length === 1) return entries[0][1];
+    if (count === 1) return values[0];
 
     if (this.kind === 'lever') {
       let max = 0;
-      for (const [, v] of entries) if (v > max) max = v;
+      for (let i = 0; i < count; i++) if (values[i] > max) max = values[i];
       return max;
     }
     if (this.kind === 'centred') {
       // Before any stick moves, pick the source nearest to centre so a tilted idle stick never pulls off-centre.
-      let best = entries[0][1];
-      for (let i = 1; i < entries.length; i++) {
-        if (Math.abs(entries[i][1]) < Math.abs(best)) best = entries[i][1];
+      let best = values[0];
+      for (let i = 1; i < count; i++) {
+        if (Math.abs(values[i]) < Math.abs(best)) best = values[i];
       }
       return best;
     }
-    return entries[entries.length - 1][1];
+    return values[count - 1];
   }
 
   claim(id: string) {
@@ -274,53 +279,74 @@ export class InputArbiter {
     throttle: new ChannelArbiter('lever'),
   };
   private readonly aux = new Map<AuxName, ChannelArbiter>();
+  /** The aux channels in the order they were first read (the order aux iterates). */
+  private readonly auxOrder: AuxName[] = [];
   private claimed: string | null = null;
   /** The active input: the source that last moved a stick (or claimed them all); null when
    *  none has yet or it is gone. */
   active: string | null = null;
+  // Kept between reads, so a read makes no garbage but the controls it returns: a stick's
+  // sources and values, and each aux channel's, with the read they were last filled on.
+  private readonly ids: string[] = [];
+  private readonly values: number[] = [];
+  private readonly auxReads = new Map<AuxName, { ids: string[]; values: number[]; count: number; read: number }>();
+  private readonly auxSeen: AuxName[] = [];
+  private reads = 0;
 
   read(readings: readonly SourceReading[]): Controls {
     if (readings.length === 0) {
-      for (const name of CONTROL_NAMES) this.sticks[name].read([], null);
-      for (const arb of this.aux.values()) arb.read([], null);
+      for (const name of CONTROL_NAMES) this.sticks[name].read(this.ids, this.values, 0, null);
+      for (const name of this.auxOrder) this.aux.get(name)!.read(this.ids, this.values, 0, null);
       this.active = null;
       return { ...NEUTRAL };
     }
 
-    const out = { ...NEUTRAL };
+    const out: Controls = { ...NEUTRAL }, { ids, values } = this;
     for (const name of CONTROL_NAMES) {
-      const entries: [string, number][] = [];
+      let count = 0;
       for (const r of readings) {
-        if (!r.bound || r.bound.has(name)) entries.push([r.id, r.controls[name]]);
+        if (!r.bound || r.bound.has(name)) { ids[count] = r.id; values[count++] = r.controls[name]; }
       }
-      const v = this.sticks[name].read(entries, this.claimed);
+      const v = this.sticks[name].read(ids, values, count, this.claimed);
       out[name] = name === 'throttle' ? clamp(v, 0, 1) : clamp1(v);
       this.active = this.sticks[name].moved ?? this.active;
     }
-    if (this.active && !readings.some((r) => r.id === this.active)) this.active = null;
+    if (this.active && !this.isReading(readings, this.active)) this.active = null;
 
-    const auxEntries = new Map<AuxName, [string, number][]>();
+    const read = ++this.reads;
+    let seen = 0;
     for (const r of readings) {
-      if (!r.controls.aux) continue;
-      for (const [name, v] of Object.entries(r.controls.aux) as [AuxName, number | undefined][]) {
+      const aux = r.controls.aux;
+      if (!aux) continue;
+      for (const name in aux) {
+        const v = aux[name as AuxName];
         if (v === undefined) continue;
-        let list = auxEntries.get(name);
-        if (!list) auxEntries.set(name, list = []);
-        list.push([r.id, v]);
+        let list = this.auxReads.get(name as AuxName);
+        if (!list) this.auxReads.set(name as AuxName, list = { ids: [], values: [], count: 0, read: 0 });
+        if (list.read !== read) { list.read = read; list.count = 0; this.auxSeen[seen++] = name as AuxName; }
+        list.ids[list.count] = r.id;
+        list.values[list.count++] = v;
       }
     }
 
-    const auxOut: Partial<Record<AuxName, number>> = {};
-    for (const [name, list] of auxEntries) {
+    let auxOut: Partial<Record<AuxName, number>> | undefined;
+    for (let i = 0; i < seen; i++) {
+      const name = this.auxSeen[i], list = this.auxReads.get(name)!;
       let arb = this.aux.get(name);
-      if (!arb) this.aux.set(name, arb = new ChannelArbiter(AUX_CONTROLS[name].kind));
-      auxOut[name] = arb.read(list, this.claimed);
+      if (!arb) { this.aux.set(name, arb = new ChannelArbiter(AUX_CONTROLS[name].kind)); this.auxOrder.push(name); }
+      (auxOut ??= {})[name] = arb.read(list.ids, list.values, list.count, this.claimed);
     }
-    for (const [name, arb] of this.aux) {
-      if (!auxEntries.has(name)) arb.read([], null);
+    for (const name of this.auxOrder) {
+      if (this.auxReads.get(name)?.read !== read) this.aux.get(name)!.read(ids, values, 0, null);
     }
 
-    return Object.keys(auxOut).length ? { ...out, aux: auxOut } : out;
+    if (auxOut) out.aux = auxOut;
+    return out;
+  }
+
+  private isReading(readings: readonly SourceReading[], id: string) {
+    for (const r of readings) if (r.id === id) return true;
+    return false;
   }
 
   /** Lets a freshly calibrated or selected controller claim all axes it binds immediately. */
