@@ -599,6 +599,24 @@ function settleStart(chosen: MapAnchor | undefined) {
   startWatch = chosen && { waited: 0, ground: NaN };
   groundLoading.value = !!chosen;
 }
+/**
+ * A free flight starts under a loading screen, until the scenery round the start is drawn: built in view, it stutters for
+ * seconds. START_WAIT seconds at most (a slow connection or device: the rest comes in flight), and SCENERY_QUIET frames
+ * in a row with nothing missing, as one tile in asks for the next. Not in VR, where a dark view would be all there is.
+ */
+const sceneryLoading = ref(false);
+const SCENERY_QUIET = 12;
+let sceneryWaited = 0, sceneryQuiet = 0;
+function coverScenery(on: boolean) {
+  sceneryLoading.value = on;
+  sceneryWaited = sceneryQuiet = 0;
+  renderer?.setCovered(on);
+}
+function settleScenery(elapsed: number) {
+  sceneryWaited += elapsed;
+  sceneryQuiet = renderer?.sceneryWaits() ? 0 : sceneryQuiet + 1;
+  if (sceneryQuiet >= SCENERY_QUIET || sceneryWaited >= START_WAIT) coverScenery(false);
+}
 function watchStart(elapsed: number) {
   const at = session.startAt;
   if (!startWatch || !at || training.getRunner() || race.getRunner() || mission.getRunner()) return settleStart(undefined);
@@ -772,6 +790,7 @@ async function startFlight(choice: FlightChoice, latest: () => boolean) {
     startMission(choice);
   }
   speed.value = 1; // a lesson or race at the last flight's 4× would be over before it is understood
+  coverScenery(choice.mode === 'freeflight' && !inVr.value);
   flying.value = true;
   hasFlown.value = true;
   if (profile.value.soundVolume > 0 && sound.needsGesture()) showHint(t.inGame.soundUnlock);
@@ -945,8 +964,9 @@ function frame(elapsed: number) {
   // Paused while a menu or completion overlay covers the screen.
   if (raceLoading.value && flying.value) settleRace(elapsed);
   if (startWatch && flying.value) watchStart(elapsed);
+  if (sceneryLoading.value && flying.value) settleScenery(elapsed);
   let running = flying.value && !controlsOpen.value && !vrGuideOpen.value && !settingsOpen.value && !calibrating.value && !editingLayout.value && !setupFor.value && !trainingComplete.value
-    && !raceDone.value && !raceLoading.value && !groundLoading.value && !missionDone.value && !replay.value && !bugOpen.value;
+    && !raceDone.value && !raceLoading.value && !groundLoading.value && !sceneryLoading.value && !missionDone.value && !replay.value && !bugOpen.value;
   padMenu(running, input);
   running &&= flying.value;
   flightRuns = running;
@@ -1480,7 +1500,7 @@ onErrorCaptured((_err, instance) => {
     @close="checklistOpen = false"
   />
   <BuildTag v-if="!gogglesOn" />
-  <div v-if="flying && (raceLoading || groundLoading)" class="race-loading" role="status">{{ raceLoading ? t.race.loading : t.starts.ground }}</div>
+  <div v-if="flying && (raceLoading || groundLoading || sceneryLoading)" class="race-loading" role="status">{{ raceLoading ? t.race.loading : t.starts.loading }}</div>
   <RaceSummary
     v-if="flying && race.getRunner() && raceDone" :track="raceName"
     :laps="race.getRunner()!.laps(RACER)" :result="race.getRunner()!.result(RACER)" :best="race.getRunner()!.bestLap(RACER)"

@@ -721,6 +721,7 @@ export async function bugReport(page: Page, note: Note) {
   });
   await page.locator('button.fly').first().click();
   await page.locator('button.fly').waitFor({ state: 'detached' });
+  await page.locator('.race-loading').waitFor({ state: 'detached' });
   await page.waitForTimeout(1500);
   await drawn(page); // flown at least a frame: before that there is no flight to send
   await page.keyboard.press('F9');
@@ -785,6 +786,7 @@ export async function secondThumb(page: Page, note: Note) {
   await start.click();
   await start.waitFor({ state: 'detached' });
   await page.locator('.stick').nth(1).waitFor({ timeout: SLOW });
+  await page.locator('.race-loading').waitFor({ state: 'detached' }); // it covers the sticks
   const cdp = await page.context().newCDPSession(page);
   const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', ...touchPoints: { x: number; y: number; id: number }[]) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
   const middle = async (selector: string, id: number) => {
@@ -868,6 +870,7 @@ async function menuAgain(page: Page, note: Note, vr: boolean) {
   const graphics = () => page.evaluate(() => (globalThis as unknown as { __graphics: () => Graphics }).__graphics());
   await page.locator('button.fly').first().click();
   await page.locator('button.fly').waitFor({ state: 'detached' });
+  await page.locator('.race-loading').waitFor({ state: 'detached' });
   if (vr) {
     await page.locator('.vr-test').click();
     await page.waitForTimeout(3500); // the session, and the remotes' models

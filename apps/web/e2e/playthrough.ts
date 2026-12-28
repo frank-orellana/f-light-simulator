@@ -187,7 +187,7 @@ async function play(run: Run) {
     if (!await start.isVisible()) await menu.click();
     await start.click();
     await page.locator('button.fly').waitFor({ state: 'detached' });
-    if (run.kind === 'race') await page.locator('.race-loading').waitFor({ state: 'detached' });
+    await page.locator('.race-loading').waitFor({ state: 'detached' });
     await page.waitForTimeout(700);
     if (run.kind === 'lesson') await skipThrough(page, run);
     else await fly(page);
