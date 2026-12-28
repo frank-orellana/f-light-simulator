@@ -12,18 +12,24 @@ export interface ServerChoice {
 /**
  * addresses: the best first; it is taken whenever it answers in time, though another is quicker.
  * answers: whether our own server is there; false or an error when nothing or something else is.
- * time: how long one may take, and how long to leave them alone when none answered (ms).
+ * limit: how long the best has before another is taken; late: how long until all are given up, on a busy computer;
+ * pause: how long they are then left alone (ms).
  */
 export function serverChoice(
   addresses: readonly string[], answers: (address: string) => Promise<boolean>,
-  clock: { now: () => number; wait: (ms: number) => Promise<void> }, { limit = 1500, pause = 5000 } = {},
+  clock: { now: () => number; wait: (ms: number) => Promise<void> }, { limit = 1500, late = 4000, pause = 5000 } = {},
 ): ServerChoice {
   let looking: Promise<string | undefined> | undefined, chosen: string | undefined, lastLook = -Infinity;
   const look = async () => {
-    const late = clock.wait(limit).then(() => false);
-    const all = addresses.map((address) => Promise.race([answers(address).catch(() => false), late]));
+    const over = clock.wait(limit).then(() => false), givenUp = clock.wait(late);
+    const all = addresses.map((address) => answers(address).catch(() => false));
     chosen = undefined;
-    for (const [i, answer] of all.entries()) if (await answer) { chosen = addresses[i]; break; }
+    for (const [i, answer] of all.entries()) if (await Promise.race([answer, over])) { chosen = addresses[i]; break; }
+    // None in time: whichever is first.
+    chosen ??= await Promise.race([
+      Promise.any(all.map(async (answer, i) => { if (!await answer) throw new Error('not there'); return addresses[i]; })).catch(() => undefined),
+      givenUp.then(() => undefined),
+    ]);
     lastLook = clock.now();
     return chosen;
   };

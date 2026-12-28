@@ -53,18 +53,19 @@ test('the first address that is there, in the order given', async () => {
     ['first slow', { [CABLE]: 900, [WIFI]: 5 }, CABLE, 900],
     ['first too slow', { [CABLE]: 4000, [WIFI]: 5 }, WIFI, 1500],
     ['another server at the first', { [CABLE]: 'wrong', [WIFI]: 20 }, WIFI, 20],
-    ['none', {}, undefined, 1500],
+    ['both late, on a busy computer', { [CABLE]: 3000, [WIFI]: 2500 }, WIFI, 2500],
+    ['none', {}, undefined, 4000],
     ['another server at both', { [CABLE]: 'wrong', [WIFI]: 'wrong' }, undefined, 0],
   ];
   for (const [name, net, expected, ms] of cases) {
     const { choice, answerOf } = setup(net);
-    assert.deepEqual(await answerOf(choice.current(), 2000), { said: expected, at: ms }, name);
+    assert.deepEqual(await answerOf(choice.current(), 5000), { said: expected, at: ms }, name);
   }
 });
 
 test('many who ask at once are one look, and a silent home is not asked all the time', async () => {
   const { choice, asked, answerOf, net } = setup({});
-  await answerOf(Promise.all([choice.current(), choice.current()]), 2000);
+  await answerOf(Promise.all([choice.current(), choice.current()]), 5000);
   assert.equal(asked.length, 2);
   assert.equal((await answerOf(choice.current(), 0)).said, undefined);
   assert.equal(asked.length, 2, 'too soon to look again');
@@ -99,5 +100,5 @@ test('a server lost in the middle: what reads is asked again at the other addres
 
 test('no server at all: said, not waited for', async () => {
   const { choice, time, answerOf } = setup({});
-  assert.deepEqual(await answerOf(askServer(choice, () => { throw new Error('not asked'); }, true, time.wait), 2000), { said: undefined, at: 1500 });
+  assert.deepEqual(await answerOf(askServer(choice, () => { throw new Error('not asked'); }, true, time.wait), 5000), { said: undefined, at: 4000 });
 });
