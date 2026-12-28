@@ -161,7 +161,9 @@ Begun 2026-12-26 (Frank's report 1226-VCYSM), not published: `pnpm build-place n
   in its stead: `lincolnMemorial.ts`, `jeffersonMemorial.ts`, `washingtonMonument.ts`, out of rings (`rings.ts`) and blocks and stairs (`handmade.ts`), measured from the laser scan of 2014. Such a part may name its own
   shape for far away (`far`; what it is made of needs a top, or it is not solid), show whole on every graphics level (`whole`), and clear the open map's buildings beside it (`clears`).
 - **The Lincoln Memorial** has its stairs in two flights with a landing 5 m deep between them, step by step, the urns, the plaza's low steps and hedges, fluted columns,
-  wreaths, garlands and a crest: 6,800 triangles near by, 160 far away. Its plan and heights are the scan's, to 0.3 m; a photo of Frank's was for reference only, not in the repo.
+  wreaths, garlands and a crest: 9,100 triangles near by, 150 far away. Inside are three chambers under a ceiling at 18.3 m,
+  parted by two rows of four fluted Ionic columns, 15.24 m high (the National Park Service's published count and sizes). No sun reaches
+  them, and upright faces in the shade all look alike, so the flutes' and scrolls' dark sides are parts of the darker stone. Its plan and heights are the scan's, to 0.3 m; a photo of Frank's was for reference only, not in the repo.
 - **The Jefferson Memorial** (6,000 and 160): the round steps, 54 columns, the portico, the dome, the room open on four sides with the statue in it, the front steps and the
   wall round the lawn, from the same scan. **The Washington Monument** (1,300 and 88): its two stones, eight windows, the lodge and fifty flags, of the published sizes.
 - **Parts made by hand:** a part's corners must not lie just below its own ground point: the game takes those down to its foundation (1.2 m), so it is counted from its lowest
@@ -173,7 +175,7 @@ Begun 2026-12-26 (Frank's report 1226-VCYSM), not published: `pnpm build-place n
 - **Sun:** at ten in the morning, by the place's own `sunHour` (8 to 16; every other map has noon): the Lincoln Memorial looks east, and at noon its front
   is in the shade. The photo was taken at about 10:45 by the Monument's shadow; at that hour the front is duller, and in pictures the shadows look right with either.
 - **Cost** (Medium): 169,000 to 286,000 triangles in 68 to 117 draws, against 202,000 in 42 downtown in Boston. At the Monument, the most: trees 135,000 in 55 draws,
-  ground 62,000 in 4, world photos' ground 39,000 in 12, buildings 36,000. The three made by hand are 14,000 near by. Not measured on phones. 10.5 MB packaged.
+  ground 62,000 in 4, world photos' ground 39,000 in 12, buildings 36,000. The three made by hand are 16,400 near by. Not measured on phones. 10.5 MB packaged.
 - **Open:** the WWII Memorial, the pools' edges; the Capitol and the White
   House as they look from near. The photo shows the works at the Lincoln Memorial of 2025.
 

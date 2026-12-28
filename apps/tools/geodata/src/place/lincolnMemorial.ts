@@ -1,5 +1,5 @@
 // The Lincoln Memorial by hand: the plaza's low steps between hedges, the stairs, the terrace and its urns, the
-// 38 columns, the hall behind them with the statue, and the attic with its garlands and skylights. The city's own model has two plain boxes for it. Its
+// 38 columns, the hall behind them with its three chambers and the statue, and the attic with its garlands and skylights. The city's own model has two plain boxes for it. Its
 // heights and its outline are measured from the laser scan of 2014 (as scans/washington-bridges.json)
 // and the city's photo of 2025; the columns, the hall and the statue have their published sizes.
 import type { CityPart } from './cityTiles.ts';
@@ -23,8 +23,13 @@ export const LINCOLN_GROUND: Levelled = { lat: PLACE.lat, lon: PLACE.lon + EAST 
 const TERRACE = 4.45, LANDING = 4.65, FLOOR = 7.7, COLUMNS = 21.1, ROOF = 24.6, ATTIC = 31.2;
 /** The columns' middles, half as far apart as the outermost are, m, and how many each way. */
 const LONG = { half: 27.5, count: 12 }, SHORT = { half: 16.9, count: 8 };
-/** The hall's walls, and the room in it that is open to the east, half their sides, m. */
+/** The hall's walls, and the chamber in its middle, open to the east, half their sides, m. */
 const HALL = { north: 22.9, east: 12.4 }, ROOM = 9.2;
+/**
+ * In the hall, as published (nps.gov/linc, building statistics): two rows of four Ionic columns, 15.24 m high and 1.68 m thick at the foot,
+ * part it into three chambers, the outer ones 11.6 m wide and 19.2 m deep; 18.3 m from the floor to the ceiling.
+ */
+const IONIC = { count: 4, top: FLOOR + 15.24, r: 0.84 }, CEILING = FLOOR + 18.3, CHAMBER = { north: 20.8, west: -11, east: 8.2 };
 
 /** The stairs, half as wide as they are, and where their two flights start and end, m to the east, a landing nearly 5 m deep between them; the lower ends on the plaza, this high. */
 const STAIRS = 12.1, UPPER = { from: 17.9, to: 23.6 }, LOWER = { from: 28.4, to: 35.5 }, PLAZA = 0.9;
@@ -44,6 +49,40 @@ function column(north: number, east: number): Solid[] {
     stack([round(COLUMNS - 0.94, 0.96), round(COLUMNS - 0.41, 1.27)], { floor: false }),
     block(COLUMNS - 0.4, COLUMNS, 1.32, 1.32, north, east),
   ];
+}
+
+/**
+ * One of the hall's: a round foot, a fluted shaft, and two scrolls whose ends look into the chambers on both sides. In the
+ * shade every upright face is as dark as the next, so one side of each flute and the scrolls' hollows are of the darker stone.
+ */
+function ionic(north: number, east: number): { light: Solid[]; dark: Solid[] } {
+  const { top, r } = IONIC, sides = 24, round = (y: number, out: number): Level => ({ y, ring: circle(out, 10, north, east) });
+  const fluted = (y: number, out: number): Level => ({ y, ring: circle(1, sides).map(([u, v], i) => { const s = i % 2 ? out * 0.9 : out; return [north + u * s, east + v * s]; }) });
+  const { points, triangles } = stack([fluted(FLOOR + 0.5, r), fluted(top - 1.05, r * 0.86)], { floor: false }), dark = (_: unknown, i: number) => i < 2 * sides && (i >> 1) % 2 === 1;
+  const scrolls = [-1, 1].map((s) => scroll(north, east + s * 0.72, top - 0.85, 0.44, 0.74));
+  return {
+    light: [
+      stack([round(FLOOR, r + 0.28), round(FLOOR + 0.3, r + 0.28), round(FLOOR + 0.55, r + 0.05)], { floor: false }),
+      { points, triangles: triangles.filter((t, i) => !dark(t, i)) },
+      block(top - 1.04, top - 0.4, 0.68, 0.7, north, east),
+      ...scrolls.map((s) => s.roll),
+      block(top - 0.39, top, 0.85, 0.98, north, east),
+    ],
+    dark: [{ points, triangles: triangles.filter(dark) }, ...scrolls.map((s) => s.hollows)],
+  };
+}
+/** A roll that lies from south to north, half so long, and what its ends are hollowed out to, round an eye. */
+function scroll(north: number, east: number, y: number, r: number, half: number): { roll: Solid; hollows: Solid } {
+  const n = 8, points: Solid['points'] = [], roll: Solid['triangles'] = [], hollows: Solid['triangles'] = [];
+  const ring = (z: number, out: number) => { for (const [u, v] of circle(out, n)) points.push([east + v, y + u, north + z]); };
+  ring(-half, r); ring(half, r); ring(-half, r * 0.68); ring(half, r * 0.68);
+  const eyes = [-1, 1].map((s) => points.push([east, y, north + s * (half - 0.2)]) - 1);
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n;
+    roll.push([i, n + j, j], [i, n + i, n + j], [2 * n + i, i, j], [2 * n + i, j, 2 * n + j], [3 * n + j, n + j, n + i], [3 * n + j, n + i, 3 * n + i]);
+    hollows.push([eyes[0], 2 * n + i, 2 * n + j], [eyes[1], 3 * n + j, 3 * n + i]);
+  }
+  return { roll: { points, triangles: roll }, hollows: { points, triangles: hollows } };
 }
 
 /** A tripod with a bowl on it. */
@@ -121,7 +160,10 @@ export function lincolnMemorial(): CityPart[] {
     if (i % (LONG.count - 1) && j % (SHORT.count - 1)) continue;
     columns.push(...column(LONG.half * (2 * i / (LONG.count - 1) - 1), SHORT.half * (2 * j / (SHORT.count - 1) - 1)));
   }
-  const rim = (y: number, n: number, e: number): Level => ({ y, ring: box(n, e) }), solidEnd = (HALL.north - ROOM) / 2;
+  const inner = [-1, 1].flatMap((s) => Array.from({ length: IONIC.count }, (_, i) => ionic(s * ROOM, CHAMBER.west + (CHAMBER.east - CHAMBER.west) * (i + 1) / (IONIC.count + 1))));
+  const rim = (y: number, n: number, e: number): Level => ({ y, ring: box(n, e) }), jamb = ROOM - 0.75;
+  /** On the north side (s: 1) or the south, from so far from the middle to so far. */
+  const across = (s: number, low: number, high: number, from: number, to: number, e0: number, e1: number) => block(low, high, (to - from) / 2, (e1 - e0) / 2, s * (from + to) / 2, (e0 + e1) / 2);
   const both = (make: (s: number) => Solid[]) => [-1, 1].flatMap(make), last = LEVELS.length - 1;
   // The wall round the terrace, its courses told apart by the joints between them; the lawn lies a little lower than its edge.
   const edge = (y: number, out: number): Level => ({ y, ring: box(SIDE.north + out, SIDE.east + out) });
@@ -143,16 +185,26 @@ export function lincolnMemorial(): CityPart[] {
       // A sloping slab on each side of the upper stairs.
       ...both((s) => { const slab = (y: number, to: number): Level => ({ y, ring: box(0.9, (to - 17.5) / 2, s * 13, (to + 17.5) / 2) }); return [stack([slab(TERRACE - 0.5, 24.2), slab(LANDING + 0.3, 24.2), slab(FLOOR + 0.05, 18.2)])]; }),
       ...columns, ...both((s) => column(s * 3.2, HALL.east - 1.2)),
-      stack([rim(COLUMNS, 28.6, 18), rim(COLUMNS + 0.95, 28.6, 18), rim(COLUMNS + 1, 28.8, 18.2), rim(COLUMNS + 1.15, 28.8, 18.2), rim(COLUMNS + 1.2, 28.6, 18), rim(ROOF - 1, 28.6, 18), rim(ROOF - 0.8, 29.3, 18.7), rim(ROOF - 0.7, 29.9, 19.3), rim(ROOF, 29.9, 19.3)]),
-      stack([rim(ROOF - 0.5, 23.7, 13.3), rim(ATTIC - 1, 23.7, 13.3), rim(ATTIC - 0.8, 24.1, 13.7), rim(ATTIC, 24.1, 13.7), rim(ATTIC, 22.9, 12.4), rim(ATTIC - 2.6, 22.9, 12.4)]),
+      // From the hall's ceiling down round it, up the outside to the colonnade's roof and the attic's: open below, for the hall is higher than the columns round it.
+      stack([rim(CEILING + 0.4, HALL.north, HALL.east), rim(COLUMNS, HALL.north, HALL.east), rim(COLUMNS, 28.6, 18), rim(COLUMNS + 0.95, 28.6, 18), rim(COLUMNS + 1, 28.8, 18.2), rim(COLUMNS + 1.15, 28.8, 18.2), rim(COLUMNS + 1.2, 28.6, 18), rim(ROOF - 1, 28.6, 18), rim(ROOF - 0.8, 29.3, 18.7), rim(ROOF - 0.7, 29.9, 19.3), rim(ROOF, 29.9, 19.3),
+        rim(ROOF, 23.7, 13.3), rim(ATTIC - 1, 23.7, 13.3), rim(ATTIC - 0.8, 24.1, 13.7), rim(ATTIC, 24.1, 13.7), rim(ATTIC, 22.9, 12.4), rim(ATTIC - 2.6, 22.9, 12.4)]),
       ...round({ north: 28.6, east: 18 }, { north: 12, east: 8 }, wreath), ...round({ north: 29.9, east: 19.3 }, { north: 36, east: 23 }, crest), ...round({ north: 23.7, east: 13.3 }, { north: 12, east: 7 }, garland),
       ...statue(),
+      // A row of columns on each side of the statue's chamber, a pilaster at each end of it, and the beam on them.
+      ...inner.flatMap((c) => c.light), ...both((s) => [
+        ...[CHAMBER.west, CHAMBER.east - 0.4].map((e) => across(s, FLOOR, IONIC.top, jamb, 2 * ROOM - jamb, e, e + 0.4)), across(s, IONIC.top + 0.01, CEILING - 0.01, jamb, 2 * ROOM - jamb, CHAMBER.west, CHAMBER.east),
+      ]),
     ], [255, 254, 250], [240, 237, 230], { far: [block(TERRACE - 0.5, FLOOR, 29.8, 19.1), block(FLOOR, COLUMNS, 26.4, 15.8), block(COLUMNS, ROOF, 29.2, 18.6), block(ROOF - 0.5, ATTIC, 24.1, 13.7)] }),
     // Darker, as it is in the shade of the colonnade: the sun never shines on its front, and nothing would show there.
     part(3, [
-      ...[-1, 1].map((s) => block(FLOOR, COLUMNS, solidEnd, HALL.east, s * (ROOM + solidEnd))),
-      block(FLOOR, COLUMNS, ROOM, 0.7, 0, -HALL.east + 0.7),
-    ], [158, 150, 136], [158, 150, 136]),
+      between(FLOOR, CEILING - 0.01, -HALL.north, HALL.north, -HALL.east, CHAMBER.west),
+      ...both((s) => [
+        across(s, FLOOR, CEILING - 0.01, CHAMBER.north, HALL.north, CHAMBER.west, CHAMBER.east), across(s, FLOOR, CEILING - 0.01, jamb, HALL.north, CHAMBER.east, HALL.east),
+      ]),
+      ...inner.flatMap((c) => c.dark),
+      between(COLUMNS + 0.01, CEILING - 0.01, -jamb, jamb, HALL.east - 2.5, HALL.east), // over the door
+      block(CEILING, CEILING + 0.3, HALL.north, HALL.east),
+    ], [158, 150, 136], [158, 150, 136], { far: [block(FLOOR, COLUMNS, HALL.north, HALL.east)] }),
     // The lower stairs and the plaza's steps, of a yellower stone.
     part(5, [flight(LANDING, PLAZA, LOWER.from, LOWER.to, STAIRS), ...LEVELS.slice(0, last).map(({ y, to }, i) => flight(y, LEVELS[i + 1].y, to, to + TREAD * Math.round((y - LEVELS[i + 1].y) / STEP), PLAZA_HALF)),
       between(-8, -7, -1, 1, 29, 31)], // its foot, in the ground: the lowest of a part is taken down that far

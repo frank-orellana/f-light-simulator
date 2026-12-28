@@ -55,8 +55,13 @@ test('the Lincoln Memorial is solid where it looks it: its columns, its walls an
     assert.ok(solid(16.9, up, north), `column ${i} at ${up} m`);
     if (i) assert.ok(!solid(16.9, up, north - 2.5), `the gap before column ${i} at ${up} m`);
   }
-  assert.ok(solid(0, 10, 15) && solid(-5, 9, 0), 'the hall beside its room, and what the statue sits on');
-  assert.ok(!solid(5, 11, 0), 'the room');
+  assert.ok(solid(0, 10, 21.8) && solid(-11.7, 10, 15) && solid(10, 10, -15) && solid(-5, 9, 0), 'the hall\'s walls, and what the statue sits on');
+  // In by the door, up under the ceiling, and between two of the inner columns into the chambers beside.
+  for (let east = 30; east > 0; east -= 0.25) assert.ok(!solid(east, 13, 0), `the way in, ${east} m east`);
+  for (let up = 8; up < 25.9; up += 0.25) assert.ok(!solid(2.4, up, 0) && !solid(2.4, up, 15), `the chambers at ${up} m`);
+  for (const up of [8, 8.4, 13, 19, 21.8, 22.3, 22.8, 24]) for (const s of [-1, 1]) for (let i = 0; i < 4; i++) assert.ok(solid(3.84 * i - 7.16, up, 9.2 * s), `the inner column ${i} at ${up} m`);
+  for (const gap of [-9, -5.24, -1.4, 2.44, 6.2]) for (let north = -20; north <= 20; north += 0.25) if (Math.abs(north) > 3) assert.ok(!solid(gap, 15, north), `between the inner columns, ${gap} m east, ${north} m north`);
+  assert.ok(solid(0, 26.1, 0) && solid(0, 23, 14.5) === false && solid(15, 23, 0) && solid(10, 23, 0), 'the ceiling, and the beams round the hall');
   assert.ok(solid(31, 4, 13.1) && solid(34.5, 4, -13.1), 'the walls beside the lower stairs, and the blocks under the urns');
   // Up the stairs: solid at every place, a step higher at most, with nothing over them.
   let height = -3, landing = 0;
