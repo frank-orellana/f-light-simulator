@@ -402,7 +402,7 @@ export function useVrSession(deps: VrSessionDeps) {
     // Not the rings' steering help: it changes hands all the time.
     if (!s || !cues?.length || vrWithPad.value || !(s.controlHint || deps.showingPause.value)) return;
     const hands = [...new Set(cues.map((cue) => cue.hand))];
-    const step = `${s.stepIndex} ${hands}`;
+    const step = `${s.stepIndex} ${hands.join(',')}`;
     if (step === vrShownStep) return;
     vrShownStep = step;
     for (const hand of hands) xrSource.buzz('show', hand);

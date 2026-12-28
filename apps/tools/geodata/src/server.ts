@@ -396,7 +396,7 @@ async function startBatchBuild(input: {
       batch.progress = 100;
       batch.stage = `Done (${targets.length}/${targets.length})`;
     }
-  })().catch((error) => {
+  })().catch((error: unknown) => {
     batch.status = 'failed';
     batch.stage = String(error);
     batch.finishedAt = new Date().toISOString();
@@ -774,7 +774,7 @@ app.post('/api/jobs/:id{[^/]+}/:what{cancel|resume}', async (c) => {
   } else if (!job.running) {
     const body = await readBody<{ override?: boolean }>(c);
     job.manifest.request.override = job.manifest.request.override || !!body.override;
-    runJob(job, db).catch((e) => console.error(e));
+    runJob(job, db).catch((e: unknown) => console.error(e));
   }
   return send(200, jobSummary(job));
 });
@@ -1022,4 +1022,4 @@ async function main(): Promise<void> {
 }
 
 // Started as a program (pnpm dev, pnpm serve); a test imports it for onRequest alone.
-if ((import.meta as ImportMeta & { main?: boolean }).main) main().catch((error) => { console.error(error); process.exitCode = 1; });
+if ((import.meta as ImportMeta & { main?: boolean }).main) main().catch((error: unknown) => { console.error(error); process.exitCode = 1; });

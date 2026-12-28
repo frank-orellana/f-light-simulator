@@ -47,7 +47,7 @@ export function readBuilt(dir: string, slug: string): { manifest: PlaceManifest;
   }
   if (manifest.slug !== slug) throw new SyncError(409, `${slug}/place.json is of ${manifest.slug}`);
   if (manifest.schema !== PLACE_SCHEMA) {
-    throw new SyncError(409, `${slug} is built in place schema ${manifest.schema}; the game reads ${PLACE_SCHEMA}: rebuild it first`);
+    throw new SyncError(409, `${slug} is built in place schema ${String(manifest.schema)}; the game reads ${PLACE_SCHEMA}: rebuild it first`);
   }
   if (!manifest.release?.shippable) {
     const reasons = manifest.release?.reasons?.join('; ') || 'not marked shippable';

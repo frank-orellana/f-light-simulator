@@ -25,7 +25,7 @@ if (process.send) {
     if (bytes) console.log(`  ${tileName(tile)}: ${Math.round((Date.now() - from) / 1000)} s`);
     process.send!(!!bytes);
   };
-  process.on('message', (tile: TileKey) => { make(tile).catch((err) => { console.error(err); process.send!(false); }); });
+  process.on('message', (tile: TileKey) => { make(tile).catch((err: unknown) => { console.error(err); process.send!(false); }); });
 } else {
   const point = /^(-?[\d.]+),(-?[\d.]+)$/.exec(where);
   const origin = point ? { lat: +point[1], lon: +point[2] } : placeLocation(where)?.origin ?? await findAirportByCode(where.toUpperCase(), db);

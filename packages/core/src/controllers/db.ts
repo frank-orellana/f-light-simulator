@@ -270,7 +270,7 @@ function validAction(a: unknown, opts: ValidateOptions): boolean {
 
 export function validateInput(v: unknown, opts: ValidateOptions = {}): Result<KnownInput> {
   if (!isObj(v)) return fail('input');
-  if (!isId(v.id) || !isId(v.modelId) || !(v.id as string).startsWith(`${v.modelId}/`)) return fail('input.id');
+  if (!isId(v.id) || !isId(v.modelId) || !(v.id as string).startsWith(`${String(v.modelId)}/`)) return fail('input.id');
   if (!str()(v.label) || !oneOf(INPUT_KINDS)(v.kind)) return fail('input.label');
   if (!optOneOf(['left', 'right'])(v.stick) || !optOneOf(['x', 'y'])(v.axis)) return fail('input.stick');
   if (v.selfCentring !== undefined && typeof v.selfCentring !== 'boolean') return fail('input.selfCentring');
@@ -290,7 +290,7 @@ export function validateInput(v: unknown, opts: ValidateOptions = {}): Result<Kn
 
 export function validateLayout(v: unknown, opts: ValidateOptions = {}): Result<ControllerLayout> {
   if (!isObj(v)) return fail('layout');
-  if (!isId(v.id) || !isId(v.modelId) || !(v.id as string).startsWith(`${v.modelId}/`)) return fail('layout.id');
+  if (!isId(v.id) || !isId(v.modelId) || !(v.id as string).startsWith(`${String(v.modelId)}/`)) return fail('layout.id');
   if (!oneOf(CONNECTION_KINDS)(v.kind) || !optStr()(v.via) || !optStr(DB_LIMITS.long)(v.notes)) return fail('layout.kind');
   if (!strList(v.names, 50, DB_LIMITS.text)) return fail('layout.names');
   const meta = validMeta(v, opts);

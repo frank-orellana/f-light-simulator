@@ -429,7 +429,7 @@ export async function createJob(sources: TileSource[], db: DatabaseSync | null, 
   await saveManifest(job);
   await rebuildIndex();
   syncJobToDb(db, job);
-  runJob(job, db).catch((e) => console.error('job error', e));
+  runJob(job, db).catch((e: unknown) => console.error('job error', e));
   return jobSummary(job);
 }
 

@@ -301,7 +301,7 @@ export function loadPlaceMap(entry: ResolvedPlaceEntry, fallback?: FieldMap): Pr
         ...(fallback.anchors ? { anchors: fallback.anchors } : {}),
         structures: extraPaving.length ? [...built.structures, ...extraPaving] : built.structures,
       };
-    })().catch((err) => {
+    })().catch((err: unknown) => {
       loadedCache.delete(key);
       throw err;
     });

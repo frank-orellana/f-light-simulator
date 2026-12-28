@@ -12,7 +12,7 @@ const GUARD = { fLightBack: true };
  */
 export function guardBackButton(back: () => void): () => void {
   if (import.meta.env.MODE === 'android') {
-    const listener = import('@capacitor/app').then(({ App }) => App.addListener('backButton', back)).catch((error) => {
+    const listener = import('@capacitor/app').then(({ App }) => App.addListener('backButton', back)).catch((error: unknown) => {
       reportAsyncError(error);
       return undefined;
     });
