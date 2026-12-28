@@ -311,8 +311,10 @@ How to compare on a device:
   page 60 even with the screen at 120 Hz (Chrome 159, 2026-12-28); our app asks for the screen's fastest mode and
   gets 120. One command does it all, in 5 seconds: `pnpm devices lock R5CR92XQR4B --why "..."`, then `pnpm devices fast
   R5CR92XQR4B PORT` with your build served on this PC at PORT. It turns power saving off and the smooth screen on, counts
-  the frames of an empty page (and fails under 110), opens your build in the dev app and prints the address for
-  Playwright's `connectOverCDP`. `pnpm devices unlock R5CR92XQR4B` closes the app and puts the phone's settings back.
+  the frames of an empty page (and fails under 110), opens your build in the dev app (and fails if it opened elsewhere)
+  and prints the address for Playwright's `connectOverCDP`. In place of PORT it takes a whole address: for the benchmark
+  `"http://127.0.0.1:PORT/b?map=national-mall&presets=high&runs=full"`. Don't send the app to a redirect such as `/b`
+  yourself: it hands one to the phone's browser, and the benchmark then runs in Firefox, at 60. `pnpm devices unlock R5CR92XQR4B` closes the app and puts the phone's settings back.
   The phone must be past its lock screen. Compare builds with the same picture on the screen: a fix that moves the camera changes the
   cost by itself, so the older build needs that fix too.
 - On the S21 Ultra, GPU cycles a frame (`/sys/class/kgsl/kgsl-3d0/gpu_clock_stats`: time busy at each clock)

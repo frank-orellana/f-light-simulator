@@ -153,7 +153,9 @@ async function fast(serial, target) {
   shell('input', 'keyevent', 'KEYCODE_WAKEUP');
   if (/mDreamingLockscreen=true|isKeyguardShowing=true/.test(shell('dumpsys', 'window'))) throw new Error(`${serial} is at its lock screen: ask Frank to unlock it.`);
 
-  const url = target && (/^\d+$/.test(target) ? `http://127.0.0.1:${target}/` : target);
+  const asked = target && (/^\d+$/.test(target) ? `http://127.0.0.1:${target}/` : target);
+  // A redirect (the bench server's /b) followed here: the app hands one to the phone's browser instead.
+  const url = asked && await fetch(asked).then((r) => r.url, () => asked);
   const port = url && new URL(url).port;
   const turned = readTurned(), mine = (turned[serial] ??= {});
   mine.settings ??= FAST_SETTINGS.map(([space, name]) => [space, name, shell('settings', 'get', space, name)]);
@@ -181,9 +183,19 @@ async function fast(serial, target) {
     for (let n = 0; n < 3 && fps < FAST_FPS; n++) {
       fps = (await ask(socket, 'Runtime.evaluate', { expression: COUNT_FRAMES, awaitPromise: true, returnByValue: true })).result.value;
     }
-    await ask(socket, 'Page.navigate', { url: url ?? page.url });
+    const to = url ?? page.url;
+    await ask(socket, 'Page.navigate', { url: to });
+    let at = '';
+    for (let n = 0; n < 40 && at !== new URL(to).origin; n++) {
+      await new Promise((done) => setTimeout(done, 500));
+      at = await ask(socket, 'Runtime.evaluate', { expression: 'location.origin' }).then((r) => r.result.value, () => '');
+    }
+    const front = /ResumedActivity.*/.exec(shell('dumpsys', 'activity', 'activities'))?.[0] ?? '';
+    if (at !== new URL(to).origin || !front.includes(`${FAST_APP}/`)) {
+      throw new Error(`${to} did not open in the dev app (its page: ${at || 'none'}; in front: ${front.trim()}). Does a server answer there?`);
+    }
     if (fps < FAST_FPS) throw new Error(`${serial} gives an empty page only ${Math.round(fps)} fps: do not measure on it like this (heat, or a setting of the phone).`);
-    console.log(`${serial}: ${Math.round(fps)} fps on an empty page; now at ${url ?? page.url}\nPlaywright: chromium.connectOverCDP('${endpoint}')\nWhen done: pnpm devices unlock ${serial}`);
+    console.log(`${serial}: ${Math.round(fps)} fps on an empty page; now in the app at ${to}\nPlaywright: chromium.connectOverCDP('${endpoint}')\nWhen done: pnpm devices unlock ${serial}`);
   } finally { socket.close(); }
 }
 /** Undoes `fast`: the app closed, its links gone, the settings as they were. */
