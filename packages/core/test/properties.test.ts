@@ -6,6 +6,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import * as fc from 'fast-check';
+import { Cells } from '../src/cells.ts';
+import { applyPoiFlatten, heightAt, type Poi } from '../src/map.ts';
 import { multiply, normalize, rotate, rotateInto, turnBy, unrotateInto, type Quat, type Vec3 } from '../src/math.ts';
 import { parseTrack, TrackError } from '../src/race/track.ts';
 import { decodeStreets, encodeStreets, STREET_KINDS, type Street } from '../src/streetFile.ts';
@@ -26,6 +28,7 @@ import { FULL_TURN, MissionRunner, type MissionEvent } from '../src/mission/runn
 import { MAX_ADVANCE, Simulation, STEP } from '../src/simulation.ts';
 import { windAt, windyWorld, WIND_HEIGHT, WIND_TOP } from '../src/wind.ts';
 import { FLAT_WORLD, isaDensity } from '../src/world.ts';
+import { TOWN_AIRFIELD } from '../src/town.ts';
 
 /** A place's origin, m: anywhere a map may be centred. */
 const origin = fc.record({ x: fc.double({ min: -5e4, max: 5e4, noNaN: true }), z: fc.double({ min: -5e4, max: 5e4, noNaN: true }) });
@@ -564,4 +567,66 @@ test('a pursuit target stays within its points\' box, moves smoothly, and goes r
       if (loop || (d >= 0 && d + 1 <= path.length)) assert.ok(Math.hypot(on[0] - pose.position[0], on[1] - pose.position[1], on[2] - pose.position[2]) <= 1 + 1e-6);
       if (loop && path.length > 0) assert.ok(close(path.pose(d + path.length).position, pose.position, 1e-6 * (1 + path.length)));
     }), { numRuns: 50 });
+});
+
+
+// The ground's heights skip Math.hypot where a bump or a flattened place is out of reach along x or
+// z (it boxes its answer: pnpm alloc). These check the shortcut against the plain formula, to
+// the last digit, near and far.
+const near = fc.double({ min: -400, max: 400, noNaN: true });
+
+test('the bumps raise the ground as the plain formula does, to the last digit', async () => {
+  const bumpsOnly = { ...TOWN_AIRFIELD, hills: { from: Infinity, ramp: 1, height: 0 } };
+  const plain = (x: number, z: number) => {
+    let h = 0;
+    for (const b of TOWN_AIRFIELD.bumps!) {
+      const d = Math.hypot(x - b.x, z - b.z);
+      if (d < b.radius) h += b.height * (1 + Math.cos(Math.PI * d / b.radius)) / 2;
+    }
+    return h;
+  };
+  const mound = fc.constantFrom(...TOWN_AIRFIELD.bumps!).chain((b) => fc.tuple(
+    fc.double({ min: b.x - 1.2 * b.radius, max: b.x + 1.2 * b.radius, noNaN: true }),
+    fc.double({ min: b.z - 1.2 * b.radius, max: b.z + 1.2 * b.radius, noNaN: true }),
+  ));
+  await fc.assert(fc.property(fc.oneof(mound, fc.tuple(near, near)), ([x, z]) => {
+    assert.ok(Object.is(heightAt(bumpsOnly, x, z), plain(x, z)), `${x}, ${z}`);
+  }));
+});
+
+test('flattened places level the ground as the plain formula does, to the last digit', async () => {
+  const plain = (pois: readonly Poi[], x: number, z: number, height: number) => {
+    let h = height;
+    for (const p of pois) {
+      if (p.flatten === undefined) continue;
+      const blend = p.blend ?? 300;
+      const t = Math.min(1, Math.max(0, (Math.hypot(x - p.x, z - p.z) - p.radius) / blend));
+      const keep = t * t * (3 - 2 * t);
+      h = p.flatten + (h - p.flatten) * keep;
+    }
+    return h;
+  };
+  const poi = fc.record({
+    name: fc.constant('p'), x: near, z: near,
+    radius: fc.oneof(fc.double({ min: 0, max: 800, noNaN: true }), fc.double({ min: -50, max: 50, noNaN: true })),
+    flatten: fc.option(fc.double({ min: -100, max: 100, noNaN: true }), { nil: undefined }),
+    blend: fc.option(fc.oneof(fc.double({ min: 0, max: 600, noNaN: true }), fc.constant(0), fc.double({ min: -10, max: 0, noNaN: true })), { nil: undefined }),
+  });
+  const far = fc.double({ min: -1e5, max: 1e5, noNaN: true });
+  await fc.assert(fc.property(fc.array(poi, { maxLength: 4 }), fc.oneof(near, far), fc.oneof(near, far), fc.double({ min: -200, max: 200, noNaN: true }), (pois, x, z, h) => {
+    assert.ok(Object.is(applyPoiFlatten(pois, x, z, h), plain(pois, x, z, h)), `${x}, ${z}`);
+  }));
+});
+
+test('cells keep each value at its own column and row, negative and far ones too', async () => {
+  const at = fc.oneof(fc.integer({ min: -3, max: 3 }), fc.integer({ min: -1e6, max: 1e6 }));
+  const op = fc.tuple(fc.constantFrom('set', 'delete'), at, at, fc.integer());
+  await fc.assert(fc.property(fc.array(op, { maxLength: 60 }), (ops) => {
+    const cells = new Cells<number>(), model = new Map<string, number>();
+    for (const [what, ix, iz, v] of ops) {
+      if (what === 'set') { cells.set(ix, iz, v); model.set(`${ix},${iz}`, v); } else { cells.delete(ix, iz); model.delete(`${ix},${iz}`); }
+    }
+    for (const [, ix, iz] of ops) assert.equal(cells.get(ix, iz), model.get(`${ix},${iz}`));
+    assert.equal(cells.get(0, 65536), model.get('0,65536')); // one number for both mixed these with 1, 0
+  }));
 });

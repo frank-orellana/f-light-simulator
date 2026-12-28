@@ -3,6 +3,7 @@
 // both ask here, so an aircraft hits the trunk and the leaves that are drawn, and flies
 // through the gaps between them. The models' solid parts (data/trees.json) are written with
 // the models by `pnpm trees`: docs/TREES.md.
+import { Cells } from './cells.ts';
 import type { Touch } from './world.ts';
 import type { Tree } from './map.ts';
 import { setVec, type Vec3 } from './math.ts';
@@ -121,12 +122,11 @@ const REACH = Math.max(...SOLIDS.map(({ across, round }, k) => across * 1.15 ** 
  * of thousands of trees, a quarter of a second of a phone's work, and a flight comes near few.
  */
 export function treeGrid(trees: readonly Tree[], ground: (x: number, z: number) => number) {
-  const plots = new Map<number, number[]>(), shapes = new Map<number, Float64Array>(), cells = new Map<number, Float64Array>();
-  const key = (ix: number, iz: number) => (ix + 32768) * 65536 + (iz + 32768);
+  const plots = new Cells<number[]>(), shapes = new Map<number, Float64Array>(), cells = new Cells<Float64Array>();
   let tallest = 0;
   for (let i = 0; i < trees.length; i++) {
-    const { x, z, height } = trees[i], at = key(Math.floor(x / PLOT), Math.floor(z / PLOT)), plot = plots.get(at);
-    if (plot) plot.push(i); else plots.set(at, [i]);
+    const { x, z, height } = trees[i], px = Math.floor(x / PLOT), pz = Math.floor(z / PLOT), plot = plots.get(px, pz);
+    if (plot) plot.push(i); else plots.set(px, pz, [i]);
     if (height > tallest) tallest = height;
   }
   /** A tree as a cell lists it, then its shape: kind, size (3), rotation (3 rows of 3). */
@@ -149,7 +149,7 @@ export function treeGrid(trees: readonly Tree[], ground: (x: number, z: number) 
     const x0 = ix * CELL, z0 = iz * CELL, far = tallest * REACH, near: number[] = [], list: number[] = [];
     for (let pz = Math.floor((z0 - far) / PLOT); pz <= Math.floor((z0 + CELL + far) / PLOT); pz++) {
       for (let px = Math.floor((x0 - far) / PLOT); px <= Math.floor((x0 + CELL + far) / PLOT); px++) {
-        for (const i of plots.get(key(px, pz)) ?? []) {
+        for (const i of plots.get(px, pz) ?? []) {
           const { x, z, height } = trees[i], r = height * REACH;
           if (x + r >= x0 && x - r <= x0 + CELL && z + r >= z0 && z - r <= z0 + CELL) near.push(i);
         }
@@ -163,9 +163,9 @@ export function treeGrid(trees: readonly Tree[], ground: (x: number, z: number) 
   }
   /** Fills out when p is inside a tree's wood or leaves; false otherwise. */
   return (p: Vec3, out: Touch): boolean => {
-    const ix = Math.floor(p[0] / CELL), iz = Math.floor(p[2] / CELL), at = key(ix, iz);
-    let cell = cells.get(at);
-    if (!cell) cells.set(at, cell = cellAt(ix, iz));
+    const ix = Math.floor(p[0] / CELL), iz = Math.floor(p[2] / CELL);
+    let cell = cells.get(ix, iz);
+    if (!cell) cells.set(ix, iz, cell = cellAt(ix, iz));
     for (let i = 0; i < cell.length; i += NEAR) {
       const dx = p[0] - cell[i], dz = p[2] - cell[i + 1];
       if (dx * dx + dz * dz >= cell[i + 4] || p[1] >= cell[i + 3] || p[1] < cell[i + 2]) continue;

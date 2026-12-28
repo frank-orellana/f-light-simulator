@@ -108,7 +108,10 @@ Left for later:
       - [ ] Garbage in the flight step (`pnpm alloc`). Node, 2026-12-23: 1.0 to 1.7 KB a step after
         `magnitude()` replaced `Math.hypot` (which V8 boxes) and `turnBy` stopped destructuring; what
         is left is boxed numbers in the big `step` functions (airplane, helicopter) and helpers they
-        do not inline (`dot`, `restHeight`); runs differ up to 3 times as V8's inlining changes. On the
+        do not inline (`dot`, `restHeight`); runs differ up to 3 times as V8's inlining changes. Over the
+        town (`pnpm alloc --field`), 2026-12-28: 7 to 8 KB a step down to 1.4 to 3 KB, and 5.2 to 3.4 µs, once the
+        bumps and flattened places skip `Math.hypot` out of reach and the cells' keys stopped boxing (`cells.ts`);
+        what is left there is the same boxing at calls TurboFan does not inline (`touchAt` into `heightAt`). On the
         Blackview (Chrome, `pnpm prof flight --preset low --aircraft cadet --android`) the step makes
         about 40 KB a frame, most in the contacts (`touchAt`, `insideStructure` in world.ts,
         `contactForces` in contacts.ts), but the frame rate did not change: drawing holds that phone
