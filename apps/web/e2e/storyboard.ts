@@ -116,7 +116,7 @@ async function take() {
 }
 
 try {
-  if (args.list) for (const [name, { title }] of Object.entries(STORYBOARDS)) console.log(`${name.padEnd(18)}${title}`);
+  if (args.list) for (const [name, { title }] of Object.entries(STORYBOARDS)) console.log(`${name.padEnd(28)}${title}`);
   else if (args.clear) remove(runs());
   else if (args.keep !== undefined) {
     if (!/^\d+$/.test(args.keep)) throw new Error(`Not a number of runs: ${args.keep}`);
