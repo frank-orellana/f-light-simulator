@@ -11,4 +11,8 @@ export const BOARD_LESSON: Record<string, string> = {
   'how-to-fly-real-heli-vr': 'real-heli-controller',
   'how-to-fly-drone': 'fpv-drone-controller',
   'how-to-fly-drone-vr': 'fpv-drone-controller',
+  'rc-taxi': 'rc-plane-controls',
+  'rc-takeoff': 'rc-plane-takeoff',
+  'rc-turns': 'rc-plane-turns',
+  'rc-landing': 'rc-plane-landing',
 };

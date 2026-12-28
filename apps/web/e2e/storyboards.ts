@@ -16,13 +16,15 @@ export interface Storyboard { title: string; play(stage: Stage): Promise<void> }
 /** How long the boards, the banner and the camera take to settle after a change, ms. */
 const SETTLE = 1400;
 const LOAD_MS = 90_000;
-/** The keys a step of "How to fly" asks for, held while its picture is taken. */
+/** The keys a step asks for, held while its picture is taken. */
 const HELD: Record<string, string[]> = {
   'power-apply': ['KeyW'], 'yaw-right': ['KeyD'], 'yaw-left': ['KeyA'], 'pitch-up': ['ArrowDown'], 'pitch-down': ['ArrowUp'],
   'bank-right': ['ArrowRight'], 'bank-left': ['ArrowLeft'], turn: ['ArrowRight'], 'rc-power': ['KeyW'], 'rc-lift': ['KeyW', 'ArrowDown'], 'rc-rings': ['ArrowRight'],
   'cockpit-power': ['KeyW'], 'cockpit-lift': ['KeyW', 'ArrowDown'],
   'lift-apply': ['KeyW'], 'tilt-forward': ['ArrowUp'], 'tilt-back': ['ArrowDown'], 'slide-right': ['ArrowRight'], 'slide-left': ['ArrowLeft'],
   'pilot-lift': ['KeyW'], 'set-down': ['KeyS'],
+  'roll-ahead': ['KeyW'], steer: ['KeyD'], 'roll-out': ['KeyW'], liftoff: ['ArrowDown'], 'climb-gates': ['ArrowDown'],
+  'turn-away': ['ArrowLeft'], 'turn-height': ['ArrowLeft', 'ArrowDown'], 'fly-back': ['ArrowLeft'], flare: ['ArrowDown'],
 };
 
 /** An airplane's still steps: the keys that move the part all the way, one way and the other. */
@@ -37,6 +39,14 @@ const press = (page: Page, words: string) => page.evaluate((text) => {
   return !!button;
 }, words);
 
+/** The same, once it is there: a cold or busy computer takes its time to show a page. */
+async function choose(page: Page, words: string) {
+  for (const end = Date.now() + 15_000; !(await press(page, words)); await page.waitForTimeout(200)) {
+    if (Date.now() > end) throw new Error(`No button called ${words}`);
+  }
+  await page.waitForTimeout(400);
+}
+
 /** The game's start menu, past the first visit's questions. */
 async function openMenu({ page, url }: Stage, vr: boolean) {
   page.setDefaultTimeout(LOAD_MS);
@@ -44,10 +54,8 @@ async function openMenu({ page, url }: Stage, vr: boolean) {
   // The remotes' models come from the WebXR input profiles' site, as in a headset.
   if (vr) await page.route('https://immersive-web.github.io/**', (route) => route.continue());
   await page.goto(`${url}${vr ? '?xr=1' : ''}`);
-  await page.waitForSelector('button');
-  for (const words of ['Continue', 'Later']) {
-    if (await press(page, words)) await page.waitForTimeout(400);
-  }
+  await choose(page, 'Continue');
+  if (await press(page, 'Later')) await page.waitForTimeout(400);
 }
 
 /** Into the emulated headset. guide: outside "How to fly", the first time its guide opens, which a click closes. */
@@ -68,14 +76,11 @@ const stepNow = (page: Page) => page.evaluate(() => document.querySelector<HTMLE
 async function playLesson(stage: Stage, lesson: string, vr: boolean, track?: string) {
   const { page, keep } = stage;
   await openMenu(stage, vr);
-  await press(page, 'Training');
-  await page.waitForTimeout(600);
-  if (track && !(await press(page, track))) throw new Error(`No track called ${track}`);
-  await page.waitForTimeout(400);
-  if (!(await press(page, lesson))) throw new Error(`No lesson called ${lesson}`);
+  await choose(page, 'Training');
+  if (track) await choose(page, track);
+  await choose(page, lesson);
   const chip = { kestrel: 'Kestrel' }[stage.aircraft];
-  if (chip && !(await press(page, chip))) throw new Error(`No aircraft called ${chip} in ${lesson}`);
-  await page.waitForTimeout(400);
+  if (chip) await choose(page, chip);
   await page.evaluate(() => document.querySelector<HTMLElement>('button.fly')?.click());
   await page.waitForSelector('.training-hud');
   await page.waitForTimeout(SETTLE);
@@ -183,5 +188,7 @@ export const STORYBOARDS: Record<string, Storyboard> = {
       `how-to-fly-${name}${vr ? '-vr' : ''}`,
       { title: `How to fly, ${track.toLowerCase()}, ${vr ? 'in VR' : 'on a screen'}`, play: (stage) => playLesson(stage, 'How to fly', vr, track) },
     ]))),
+  ...Object.fromEntries([['rc-taxi', 'Taxi'], ['rc-takeoff', 'Takeoff & climb'], ['rc-turns', 'Level turns & orientation'], ['rc-landing', 'Approach & landing']]
+    .map(([name, lesson]): [string, Storyboard] => [name, { title: `RC planes, ${lesson.toLowerCase()}`, play: (stage) => playLesson(stage, lesson, false, 'RC planes') }])),
   'vr-menus': { title: 'VR: guide, boards and pause', play: vrMenus },
 };
