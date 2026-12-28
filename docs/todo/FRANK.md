@@ -35,6 +35,7 @@ In one session, in this order. Details: [platforms.md](platforms.md), "Quest 3 i
       feel too held? In the landing, does less power bring the Cadet down fast enough?
 - [ ] The National Mall again, on your laptop: the loading screen (6.5 -> 5.3 s on the PC), you stand on the lawn beside the cadet, the height counts from there, the cockpit is whole, and the left mouse button looks around. How many seconds does the laptop take?
 - [ ] "How to fly" for the other four kinds of aircraft (built 2026-12-23): full-size airplane, both helicopters, drone.
+      The helicopters (2026-12-28): held still first, the drawn rotor disc leans with the cyclic, then it flies. Is the lean clear enough?
 - [ ] The kart circuit's drone race (Town airfield, 24 gates on two levels).
 - [ ] Marshfield Tree-line pylons: you found it a little boring and wanted to change it yourself, in the track builder.
 - [ ] Missions: the parcel delivery, the pursuit and the air show. [Steps](to-test/missions.md), 2 to 4.
