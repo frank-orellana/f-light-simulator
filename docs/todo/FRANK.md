@@ -9,7 +9,8 @@ here: what to do, what to look for, and a link to the details, which stay in the
 
 ## With the radio and other controllers
 The controllers app lists them for the browser you open it in, tab **To check**.
-That app is being written again (CONTROLLER_SETUP.md), so these can wait for the new one.
+That app is being written again (CONTROLLER_SETUP.md), so these can wait for the new one, except the
+last: guided calibration is the game's own setup, which stays.
 - [ ] The Pocket over Bluetooth: Chrome on Android, Firefox on Android, and the desktop app.
       [How to connect it](to-test/controllers.md).
 - [ ] HOTAS One: say which two buttons should move the flaps. B3 and B4 have them now.

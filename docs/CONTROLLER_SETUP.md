@@ -1,27 +1,26 @@
-# Controller setup, from scratch
+# The controllers app, from scratch
 
-> **For agents.** Requirements for the new controller setup: one flow, used by the game and by the
-> controllers app. **Draft: Frank corrects it, then comes a design round; no code before both.** Until it
-> replaces them, the old screens (`apps/tools/game-controllers`, `GuidedCalibration.vue`, `ControllerDialog.vue`)
-> are frozen: fix only what loses data or stops people flying. The data underneath: CONTROLLER_DB.md and
+> **For agents.** Requirements for the new controllers app, the internal tool where Frank adds and confirms controllers. The
+> players' setup in the game (`GuidedCalibration.vue`, `ControllerDialog.vue`) is not part of it and stays. **Draft: Frank corrects
+> it, then comes a design round; no code before both.** Until it replaces the old app (`apps/tools/game-controllers`), that one is
+> frozen: fix only what loses data. The data underneath: CONTROLLER_DB.md and
 > CONTROLLER_LAYOUTS.md.
 
 ## Decided (Frank, 2026-12-28)
 
-- A full rewrite in new folders. No commit of it repairs an old screen, and no old screen's code is copied.
-- The old designs (the 23 `Controller*` and `Guided*` files in `docs/design/source`) go too. The new ones start from this page.
-- The game and the app share one setup flow.
+- A full rewrite in a new folder. No commit of it repairs an old screen, and no old screen's code is copied.
+- The app gets new designs, which start from this page. The designs of the game's setup in `docs/design/source` stay.
+- Only the internal app (`apps/tools/game-controllers`) is made again. The players' setup in the game is good and stays as it is,
+  unless something in it is broken.
 - Every screen that changes something says what it is changing, as "Record it for: Any browser" did.
 - Old code is reused only with evidence that it works ("What we keep").
 - Automatic tests play every flow with the real controllers' data.
-- The old screens stay until the new ones replace them, then they are deleted.
+- The old app's screens stay until the new ones replace them, then they are deleted.
 
 ## Who it is for
 
 | Who | Wants | Done when |
 | --- | --- | --- |
-| A player with a controller we know | to fly | they moved the sticks once, saw them move the right way, and pressed Fly |
-| A player with one we don't | to fly, without knowing what an axis is | they did what the pictures asked, tried it, and pressed Fly |
 | Frank, adding or confirming a controller | every player with it to skip the setup | each part was moved once, the result is saved for the right browsers, and it is in the game |
 
 ## The flow
@@ -33,10 +32,10 @@ One question per screen. The picture of the controller is the biggest thing on i
 3. **Move each part.** The part lights up, with the name printed on the controller and one move to make. It says what
    it noticed and goes on by itself. Always there: *Back*, *Skip*, *It moves another way*, *Mine doesn't have this*.
 4. **What each part does.** The picture with the actions on it, already filled in. Tap a part to change it.
-5. **Try it.** The aircraft follows the controller. *Something is wrong*, then tap the part: only that one is asked again.
-6. **Save.** A player's is saved for them. In the app it says what it is for: *this controller, over USB, in any browser*.
+5. **Try it.** The picture and a small aircraft follow the controller. *Something is wrong*, then tap the part: only that one is asked again.
+6. **Save.** It says what it is for: *this controller, over USB, in any browser*.
 
-A known controller goes 1, 5, 6. An unknown one goes through all six. Frank confirming one goes 1, 2, 3, 5, 6.
+A new controller goes through all six. Confirming a known one goes 1, 2, 3, 5, 6.
 
 ## Rules for every screen
 
@@ -81,7 +80,7 @@ drawing editor. The old app does them until each is moved over or dropped.
 | Drawings | Yes, behind one interface | They look right and the game shares them. Today each has its own component and its own property through several screens |
 | Checks (`checks.ts`, `checkRecording.ts`) | No | No check was ever saved. Setting a controller up is the check |
 | Capture (`capture.ts`) | No | Finds that something moved, not which way |
-| Every old screen: the app's and the game's setup (about 2,200 lines) | No | The reason for this page |
+| Every old screen of the app | No | The reason for this page |
 
 If a kept part fails in the new flow, it is written again too. It is not patched twice.
 
@@ -110,7 +109,7 @@ The order to do them: Xbox, HOTAS, Pocket. The rest follow when one is at hand.
 4. **A real USB device:** the Pico playing the Pocket (`pnpm virtual-controller`).
 5. **Frank, last.** Frank gets a stage only when 1 to 4 pass, and it should be to judge how it feels, not to find bugs.
 
-It is good enough when a known controller flies after at most 3 presses, an unknown gamepad is set up in under 2 minutes,
+It is good enough when an unknown gamepad is set up in under 2 minutes, what it saves works in the game with no change there,
 and Frank confirms the Xbox from start to end without asking anyone what a screen means.
 
 ## Stages
@@ -121,15 +120,12 @@ and Frank confirms the Xbox from start to end without asking anyone what a scree
 | 2 | Design round: two or three different directions for the flow and for a controller's page, on a phone and on a computer, to click through | picks one |
 | 3 | The flow with the Xbox, on its own page | tries it with the Xbox |
 | 4 | HOTAS and Pocket | tries both |
-| 5 | The game uses it | flies |
-| 6 | The app's two other screens | uses it |
-| 7 | The old screens, designs and code are deleted | |
+| 5 | The app's two other screens | uses it |
+| 6 | The old app, its designs and its code are deleted; what the game uses stays | |
 
-New folders: `packages/controller-setup` (the flow, used by both) and `apps/tools/controllers` (the app).
+New folder: `apps/tools/controllers`.
 
 ## For Frank to decide
 
-1. **Parts first, or actions first?** The game asks "move what you want for pitch"; the app asks "move the right stick up". One
-   flow needs one way. Proposed: parts first. It is easier to follow with a picture, and the actions fill in by themselves.
-2. **The list under "Not in the first version":** is anything there needed from the first day?
-3. **Is *Works / Not tried / Doesn't work* enough,** or does Frank want to see more than that on the controller's page?
+1. **The list under "Not in the first version":** is anything there needed from the first day?
+2. **Is *Works / Not tried / Doesn't work* enough,** or does Frank want to see more than that on the controller's page?
