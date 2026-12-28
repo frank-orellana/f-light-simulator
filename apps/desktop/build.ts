@@ -53,9 +53,9 @@ writeScenery(scenery.files, join(stage, 'dist'));
 node('apps/tools/asset-pipeline/brand/check.ts');
 for (const file of ['main.cjs', 'policy.cjs', 'preload.cjs']) cpSync(join(desktop, file), join(stage, file));
 // Each with what it imports in one file, so the app still needs no node_modules.
-const files = [...(channel ? ['servers'] : []), 'update'];
+const files = [...(channel ? ['servers'] : []), 'signIn', 'update'];
 await bundle({
-  entryPoints: files.map((file) => ({ in: join(desktop, file === 'servers' ? 'servers.ts' : 'update.cjs'), out: file })),
+  entryPoints: files.map((file) => ({ in: join(desktop, file === 'update' ? 'update.cjs' : `${file}.ts`), out: file })),
   outdir: stage, outExtension: { '.js': '.cjs' }, bundle: true, platform: 'node', format: 'cjs', target: 'node24', external: ['electron'], logLevel: 'warning',
 });
 if (channel) writeFileSync(join(stage, 'servers.json'), JSON.stringify({ look: channel === 'dev', servers: channel === 'dev' ? app.computers.map(serversAt) : [{ api: app.api, places: app.store }] } satisfies Servers));
@@ -94,7 +94,7 @@ await pack();
 checkPacked(unpacked);
 await Promise.all([
   // One click, for this Windows user only: no administrator, no questions.
-  pack({ nsis: { oneClick: true, perMachine: false, deleteAppDataOnUninstall: false, artifactName: `${slug}-setup-\${version}.\${ext}` } }, unpacked),
+  pack({ nsis: { oneClick: true, perMachine: false, deleteAppDataOnUninstall: false, include: join(desktop, 'installer.nsh'), artifactName: `${slug}-setup-\${version}.\${ext}` } }, unpacked),
   // Not electron-builder's portable target, which unpacks again on every start (portable.nsi).
   pack({
     publish: null, directories: { output: join(stage, 'portable') },

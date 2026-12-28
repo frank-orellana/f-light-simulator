@@ -40,7 +40,7 @@ export function sessionFetch(store?: TokenStore, failed: (err: unknown) => void 
     if (sent) headers.set('authorization', `Bearer ${sent}`);
     const res = await fetch(url, { ...init, credentials: 'omit', headers });
     const given = res.headers.get('set-auth-token');
-    const over = !!sent && await ended(new URL(url).pathname, res);
+    const over = !!sent && await ended(url.split('?')[0], res);
     // An answer to an older token says nothing of the one that came since.
     if (token === sent && (over || (given && given !== sent))) await keep(over ? null : given);
     return res;

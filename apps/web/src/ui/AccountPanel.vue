@@ -13,6 +13,7 @@ import {
   unlinkProvider, updateIdentity,
   type AccountUser, type AuthProviders, type LinkedAccount,
 } from '../platform/account';
+import { cancelSignIn, signInByBrowser, signInOutcome, signInWaiting, signsInByBrowser } from '../platform/appSignIn';
 
 const props = defineProps<{
   user: AccountUser | null;
@@ -93,6 +94,13 @@ function formatError(code: string): string {
   return known[code] ?? t.account.errors.generic;
 }
 
+/** Of Google and Steam. A new player is asked first whether they may register. */
+function showSignInError(code: string) {
+  const mayRegister = code === 'eligibility_required' || code === 'unable_to_create_user';
+  if (mayRegister) stage.value = 'registration';
+  error.value = formatError(mayRegister ? 'eligibility_required' : code);
+}
+
 function clearNotice() {
   message.value = '';
   error.value = '';
@@ -130,13 +138,7 @@ watch(() => props.user, (u) => {
 onMounted(() => {
   const url = new URL(location.href);
   if (['google', 'steam'].includes(url.searchParams.get('authReturn') ?? '')) {
-    const reason = url.searchParams.get('error');
-    if (reason === 'eligibility_required' || reason === 'unable_to_create_user') {
-      stage.value = 'registration';
-      error.value = t.account.errors.eligibility_required;
-    } else {
-      error.value = reason === 'account_not_linked' ? t.account.errors.account_not_linked : t.account.errors.generic;
-    }
+    showSignInError(url.searchParams.get('error') ?? '');
     for (const key of ['authReturn', 'error', 'error_description']) url.searchParams.delete(key);
     history.replaceState(history.state, '', url);
   }
@@ -194,8 +196,33 @@ async function onPasswordSignIn() {
   emit('change', res.data);
 }
 
+/** Installed apps: the player signs in in the system's browser, and comes back with an outcome. */
+async function onBrowser(provider: 'google' | 'steam', link: boolean) {
+  busy.value = true;
+  try {
+    await signInByBrowser(provider, link ? props.user?.id : undefined);
+  } catch (e) {
+    error.value = t.account.errors.browser_not_opened;
+    reportAsyncError(e);
+  } finally {
+    busy.value = false;
+  }
+}
+
+watch(signInOutcome, (outcome) => {
+  if (!outcome) return;
+  signInOutcome.value = null;
+  clearNotice();
+  if (!outcome.ok) showSignInError(outcome.code);
+  else if (outcome.link) {
+    message.value = t.account.linked(providerLabel(outcome.provider));
+    refreshDetails().catch(reportAsyncError);
+  }
+}, { immediate: true });
+
 async function onGoogle(link: boolean) {
   clearNotice();
+  if (signsInByBrowser) return onBrowser('google', link);
   busy.value = true;
   const res = await startGoogleAuth(link);
   busy.value = false;
@@ -204,6 +231,7 @@ async function onGoogle(link: boolean) {
 
 function onSteam(link: boolean) {
   clearNotice();
+  if (signsInByBrowser) return onBrowser('steam', link);
   if (!startSteamAuth(link)) error.value = t.account.errors.network;
 }
 
@@ -332,6 +360,12 @@ function onSyncClick() {
 
 <template>
   <div class="cols">
+    <section v-if="signInWaiting" class="card" role="status">
+      <h2>{{ t.account.browserTitle }}</h2>
+      <p class="sd">{{ t.account.browserNote(providerLabel(signInWaiting)) }}</p>
+      <div class="btns"><button @click="cancelSignIn">{{ t.account.browserCancel }}</button></div>
+    </section>
+
     <template v-if="!hasAccountApi() || !providers.configured">
       <section class="card">
         <h2>{{ t.account.signInTitle }}</h2>

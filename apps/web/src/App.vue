@@ -44,6 +44,7 @@ import {
 } from '@f-light/core/settings';
 import { syncingProfileStore } from './platform/syncProfileStore';
 import { fetchSession, linkTelemetryInstall, type AccountUser } from './platform/account';
+import { hearSignIns } from './platform/appSignIn';
 import { localGameAccount } from './platform/gameAccount';
 import { createControlCalls, type ControlCall } from './input/controlCalls';
 import { buzz, type Buzz } from './input/haptics';
@@ -311,6 +312,13 @@ function applySyncedProfile(merged: Profile) {
   setTelemetryEnabled(previewSlug.value ? false : merged.telemetry);
   session.restartInPlace = merged.restartInPlace;
   if (!merged.showWelcome) welcomeUp.value = false;
+}
+
+/** The browser's answer to a sign-in is told there. */
+function showAccount() {
+  welcomeUp.value = false;
+  settingsTab.value = 'account';
+  settingsOpen.value = true;
 }
 
 let accountRevision = 0;
@@ -1284,8 +1292,12 @@ onMounted(async () => {
   setLanguage(profile.value.language);
   setTelemetryEnabled(previewSlug.value ? false : profile.value.telemetry);
   if (!benchOn && !previewSlug.value) {
-    restoreAccount().catch(reportAsyncError);
+    const restored = restoreAccount().catch(reportAsyncError);
     addEventListener('online', onOnline);
+    hearSignIns(() => restored.then(() => accountUser.value?.id), (outcome) => {
+      showAccount();
+      if (outcome.ok) setSignedInAccount(outcome.user).catch(reportAsyncError);
+    });
   }
   session.restartInPlace = profile.value.restartInPlace;
   const assist = profile.value.flight.assist;
@@ -1295,9 +1307,7 @@ onMounted(async () => {
   firstVisit.value = !profile.value.updatedAt;
   welcomeUp.value = previewSlug.value ? false : profile.value.showWelcome;
   if (['google', 'steam'].includes(new URLSearchParams(location.search).get('authReturn') ?? '')) {
-    welcomeUp.value = false;
-    settingsTab.value = 'account';
-    settingsOpen.value = true;
+    showAccount();
   }
   if (previewSlug.value) {
     flying.value = true;

@@ -1,9 +1,22 @@
-// The page's small, read-only view of the desktop app (window.fLightDesktop, read by the web
-// game's platform/desktop.ts). Sandboxed: no Node in the page, and nothing here but data.
-const { contextBridge } = require('electron');
+// The page's small view of the desktop app (window.fLightDesktop, read by the web game's
+// platform/desktop.ts). Sandboxed: no Node in the page. What it asks for is checked in signIn.ts.
+const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('fLightDesktop', Object.freeze({
   version: 1,
   /** The Steam build: main.cjs passes this when Steam started the app. */
   steam: process.argv.includes('--f-light-steam'),
+  session: Object.freeze({
+    load: () => ipcRenderer.invoke('session:load'),
+    save: (/** @type {unknown} */ token) => ipcRenderer.invoke('session:save', token),
+    clear: () => ipcRenderer.invoke('session:clear'),
+  }),
+  signIn: Object.freeze({
+    open: (/** @type {unknown} */ start) => ipcRenderer.invoke('sign-in:open', start),
+    onReturn: (/** @type {(url: string) => void} */ heard) => {
+      const take = async () => { const url = await ipcRenderer.invoke('sign-in:take'); if (url) heard(url); };
+      ipcRenderer.on('sign-in:returned', take);
+      void take();
+    },
+  }),
 }));

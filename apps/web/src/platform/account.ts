@@ -3,6 +3,7 @@
 
 import { inAndroidApp } from './androidApp';
 import { apiSession } from './apiSession';
+import type { AppSignInProof } from './signInFlow';
 
 const API: string | undefined = import.meta.env.VITE_API_URL;
 
@@ -89,7 +90,7 @@ function toAccountUser(raw: Record<string, unknown> | null | undefined): Account
 export async function fetchProviders(): Promise<AuthProviders> {
   const res = await apiFetch<AuthProviders>('/v1/auth/providers');
   if (!res.ok) return EMPTY_PROVIDERS;
-  // Google and Steam answer to a web page: they need the phone's browser and a way back to the app (docs/todo/accounts.md).
+  // Not yet in the Android app: its way back from the browser is not declared (docs/todo/accounts.md).
   return inAndroidApp ? { ...res.data, google: false, steam: false } : res.data;
 }
 
@@ -102,6 +103,7 @@ export async function fetchSession(): Promise<AccountUser | null | undefined> {
 
 /** In an installed app, the server's word that the player may register: the website has it in a cookie. */
 let registrationProof: string | undefined;
+export const registrationProofNow = () => registrationProof;
 
 export async function checkEligibility(country: string, band: number) {
   const res = await apiFetch<{ eligible: boolean; proof?: string }>('/v1/auth/eligibility', {
@@ -134,6 +136,18 @@ export async function signInWithEmailOtp(email: string, otp: string): Promise<Ap
   });
   if (!res.ok) return res;
   const user = toAccountUser(res.data?.user) ?? await fetchSession();
+  return user ? { ok: true, data: user } : { ok: false, code: 'session_missing', status: 500 };
+}
+
+/** The session, or with `link` one more way into that account, for what the system's browser brought back (appSignIn.ts). */
+export async function swapAppSignIn({ proof, ...body }: AppSignInProof): Promise<ApiResult<AccountUser>> {
+  const res = await apiFetch<{ user?: Record<string, unknown> }>('/v1/auth/app/session', {
+    method: 'POST',
+    headers: proof ? { 'x-registration-proof': proof } : undefined,
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) return res;
+  const user = toAccountUser(res.data.user);
   return user ? { ok: true, data: user } : { ok: false, code: 'session_missing', status: 500 };
 }
 

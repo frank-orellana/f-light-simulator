@@ -1,6 +1,7 @@
 // Which build of the game is running: the one place that tells a browser page from the desktop
 // app, the phone apps and the Steam build, so telemetry can tell them apart. Plain data, from
 // the user agent and what the shell says about itself; the user agent itself is never sent.
+import type { AppSignInStart } from './appSignIn.ts';
 import { systemFromUserAgent } from './controllers/system.ts';
 
 /**
@@ -39,12 +40,25 @@ export interface DesktopBridge {
   version: 1;
   /** Steam started the app: the Steam build. */
   steam: boolean;
+  /** The session's token, encrypted by the system. */
+  session: { load(): Promise<string | null>; save(token: string): Promise<void>; clear(): Promise<void> };
+  signIn: {
+    /** Opens the server's sign-in page in the system's browser. The app decides which server and which app it is. */
+    open(start: AppSignInStart): Promise<void>;
+    /** Hears each address the browser comes back with, one that opened the app included. */
+    onReturn(heard: (url: string) => void): void;
+  };
 }
+
+const hasFunctions = (value: unknown, names: readonly string[]) =>
+  typeof value === 'object' && value !== null && names.every((name) => typeof (value as Record<string, unknown>)[name] === 'function');
 
 /** The desktop app's preload API, checked; undefined in a browser or for anything unexpected. */
 export function desktopBridgeFrom(value: unknown): DesktopBridge | undefined {
   if (typeof value !== 'object' || value === null) return undefined;
   const v = value as Record<string, unknown>;
   if (v.version !== 1 || typeof v.steam !== 'boolean') return undefined;
-  return { version: 1, steam: v.steam };
+  if (!hasFunctions(v.session, ['load', 'save', 'clear']) || !hasFunctions(v.signIn, ['open', 'onReturn'])) return undefined;
+  const { session, signIn } = value as DesktopBridge;
+  return { version: 1, steam: v.steam, session, signIn };
 }

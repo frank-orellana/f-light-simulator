@@ -1,5 +1,6 @@
 // The Android app's own code (PhonePlugin.java), for what a page in a WebView cannot do; and files saved
 // from the game, which the app can only do that way and a browser downloads.
+import { isAppId, type AppId } from '@f-light/core/appSignIn';
 import type { TokenStore } from './sessionFetch';
 
 export const inAndroidApp = import.meta.env.MODE === 'android';
@@ -23,6 +24,20 @@ export const keystoreTokens: TokenStore = {
   load: async () => (await (await kept()).plugin.load()).token ?? null,
   save: async (token) => (await kept()).plugin.save({ token }),
   clear: async () => (await kept()).plugin.clear(),
+};
+
+/** Opens the system's browser, which the player leaves for this app again (`onSignInReturn`). `address`: for the app of this id. */
+export async function openSignIn(address: (app: AppId) => Promise<string>): Promise<void> {
+  const { App } = await import('@capacitor/app'), { id } = await App.getInfo();
+  if (!isAppId(id)) throw new Error(`No sign-in for ${id}`);
+  const { Browser } = await import('@capacitor/browser');
+  await Browser.open({ url: await address(id) });
+}
+
+/** Each address the app is opened with, also the one that started it: the plugin keeps it until somebody listens. */
+export const onSignInReturn = async (heard: (url: string) => void): Promise<void> => {
+  const { App } = await import('@capacitor/app');
+  await App.addListener('appUrlOpen', ({ url }) => { heard(url); });
 };
 
 /** Saves a JSON file where downloads go. Rejects when the app could not; a browser does not say. */

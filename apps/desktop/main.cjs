@@ -12,8 +12,11 @@ protocol.registerSchemesAsPrivileged([{
   privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true },
 }]);
 
-/** @type {((request: Request) => Promise<Response>) | undefined} */
-let forward;
+/** @type {import('./servers.ts').Forwarder | undefined} */
+let server;
+/** One of our .ts files, which build.ts puts in one .cjs each. */
+const ownModule = (/** @type {string} */ name) => require(join(__dirname, name + (app.isPackaged ? '.cjs' : '.ts')));
+
 /** Packaged: the servers written into the build (build.ts). Not packaged: this computer's API and geodata, as Vite's proxy gives the preview. */
 function connect() {
   const servers = app.isPackaged ? policy.readServers(readText(join(__dirname, 'servers.json'))) : {
@@ -21,8 +24,8 @@ function connect() {
     servers: [{ api: 'http://127.0.0.1:' + (process.env.API_PORT ?? 8787), places: 'http://127.0.0.1:' + (process.env.GEODATA_PORT ?? 8790) + '/places' }],
   };
   if (!servers) return;
-  const { forwarder } = require(join(__dirname, app.isPackaged ? 'servers.cjs' : 'servers.ts'));
-  forward = forwarder(servers);
+  const { forwarder } = ownModule('servers');
+  server = forwarder(servers);
 }
 
 /** @param {Request} request */
@@ -30,7 +33,7 @@ async function serve(request) {
   const url = new URL(request.url);
   if (url.host !== 'game') return new Response(null, { status: 403 });
   // Only the servers this build was made for; the players' own has none.
-  if (policy.isForwarded(url.pathname)) return forward ? forward(request) : new Response(null, { status: 404 });
+  if (policy.isForwarded(url.pathname)) return server ? server.forward(request) : new Response(null, { status: 404 });
 
   // Reject encoded separators, dot segments and Windows drive/stream names.
   const parts = url.pathname === '/' ? ['index.html'] : url.pathname.slice(1).split('/').map(decodeURIComponent);
@@ -45,9 +48,13 @@ const readText = (/** @type {string} */ path) => { try { return readFileSync(pat
 // Lift the browser autoplay gesture gate so gamepad-only players hear sound right away.
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 // Windows' taskbar groups windows by this: the installer's shortcut has the same (build.ts, appId).
-app.setAppUserModelId(app.isPackaged ? JSON.parse(readText(join(__dirname, 'package.json'))).appId : 'com.flightsimulator.flight.unpackaged');
+const id = app.isPackaged ? JSON.parse(readText(join(__dirname, 'package.json'))).appId : 'com.flightsimulator.flight.unpackaged';
+app.setAppUserModelId(id);
 
-app.whenReady().then(async () => {
+/** @type {ReturnType<typeof import('./signIn.ts').startSignIn>} */
+const signIn = ownModule('signIn').startSignIn({ id, page: 'flight://game', api: async () => server?.api() });
+if (!signIn) app.quit();
+else app.whenReady().then(async () => {
   if (!tool && !existsSync(join(root, 'index.html'))) throw new Error('No built game: run pnpm desktop.');
   // The packaged game has no menu: its shortcuts reload, open developer tools and close the window.
   if (app.isPackaged) Menu.setApplicationMenu(null);
@@ -77,6 +84,7 @@ app.whenReady().then(async () => {
       additionalArguments: policy.isSteamLaunch(process.env) ? ['--f-light-steam'] : [],
     },
   });
+  signIn.attach(window);
   if (aside) window.showInactive();
   // The dev and test apps say so in the taskbar, and not the page's title.
   if (app.isPackaged) window.setTitle(app.name);

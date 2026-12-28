@@ -110,3 +110,12 @@ test('a phone that cannot keep it: signed in until the app closes, and the failu
   assert.equal(failures.length, 2);
   assert.doesNotMatch(failures.map(String).join(), /SECRET/);
 });
+
+test("the desktop app's API is at an address of the page's own", async () => {
+  const store = phone('T1');
+  const ask = sessionFetch(store);
+  answer = () => Response.json({ success: true });
+  await ask('/api/v1/auth/sign-out', { method: 'POST' });
+  assert.equal(last().token, 'Bearer T1');
+  assert.equal(store.kept, null);
+});
