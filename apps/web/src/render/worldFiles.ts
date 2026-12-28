@@ -5,6 +5,7 @@ import { tileRect, WORLD_PHOTO_VERSION, type TileKey } from '@f-light/core/world
 import { readPack, tileIn } from '@f-light/core/tilePacks';
 import { placeFetch } from '../platform/placeFiles';
 import { remoteTileAt } from '../platform/places';
+import { cacheKey } from '../platform/urlPath.ts';
 import { isTile } from './isTile';
 
 const TILE_CACHE = 'f-light-world-tiles-v1';
@@ -27,11 +28,11 @@ async function fetchKept(url: string): Promise<Response> {
   if (useCache) {
     try {
       const cache = await caches.open(TILE_CACHE);
-      const hit = await cache.match(url);
+      const hit = await cache.match(cacheKey(url));
       if (hit?.ok && !remade(hit)) return hit;
       const res = await fetch(url).catch((err) => { if (hit?.ok) return hit; throw err; });
       if (res === hit) return res;
-      if (res.ok) void cache.put(url, res.clone()).then(() => (++added % CHECK ? undefined : trimTiles(cache))).catch(() => {});
+      if (res.ok) void cache.put(cacheKey(url), res.clone()).then(() => (++added % CHECK ? undefined : trimTiles(cache))).catch(() => {});
       return res;
     } catch {
       /* fall through to plain fetch */

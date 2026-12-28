@@ -7,7 +7,7 @@ import { raceCatalog } from '@f-light/core/race/catalog';
 import { parseTrack, type RaceTrack } from '@f-light/core/race/track';
 import { addModels, findModel, parseMapObjects, type MapObjects } from '@f-light/core/props';
 import { fetchAnswer } from './fetchAnswer.ts';
-import { resolveUrlPath } from './urlPath.ts';
+import { cacheKey, resolveUrlPath } from './urlPath.ts';
 
 export const TRACKS = shallowReactive<RaceTrack[]>([]);
 export const { findTrack, canRace, setTestTrack, isTestTrack } = raceCatalog(TRACKS);
@@ -41,16 +41,16 @@ async function read(file: AnyFile, cachedOnly = false): Promise<unknown> {
   const path = payloadPath(file);
   if (file.bundled) return decode(await fetch(path), file);
   const cache = await globalThis.caches?.open(CACHE).catch(() => undefined);
-  const cached = await cache?.match(path);
+  const cached = await cache?.match(cacheKey(path));
   if (cached) {
     try { return await decode(cached, file); }
-    catch { await cache?.delete(path); }
+    catch { await cache?.delete(cacheKey(path)); }
   }
   if (cachedOnly || !remote) return undefined;
   const response = await fetchAnswer(resolveUrlPath(remote, path));
   const copy = response.clone();
   const json = await decode(response, file);
-  await cache?.put(path, copy).catch(() => undefined);
+  await cache?.put(cacheKey(path), copy).catch(() => undefined);
   return json;
 }
 
@@ -155,5 +155,5 @@ export async function removeCourse(file: File, keepMaps: ReadonlySet<string>) {
   const needed = new Set(kept.flatMap((f) => [f, ...modelsOf(f).map((id) => models.get(id))]));
   const going = [file, ...layerOf(file.map)].flatMap((f) => [f, ...modelsOf(f).map((id) => models.get(id))]);
   const cache = await globalThis.caches?.open(CACHE);
-  for (const f of going) if (f && !f.bundled && !needed.has(f)) await cache?.delete(payloadPath(f));
+  for (const f of going) if (f && !f.bundled && !needed.has(f)) await cache?.delete(cacheKey(payloadPath(f)));
 }

@@ -26,6 +26,16 @@ export function resolveUrlPath(dir: string, rel: string): string {
   return prefix + out.join('/');
 }
 
+/**
+ * A file's name in the browser's cache, which takes only http addresses: the desktop app's own, flight://game/x, is
+ * https://game/x there. Any other is as it is.
+ */
+export function cacheKey(url: string, page = globalThis.location?.href): string {
+  if (/^https?:/i.test(url) || !page || /^https?:/i.test(page)) return url;
+  const { host, pathname, search } = new URL(url, page);
+  return `https://${host}${pathname}${search}`;
+}
+
 /** Strips the trailing filename from a URL/path to get its containing folder. */
 export function dirnameUrl(url: string): string {
   const i = url.lastIndexOf('/');

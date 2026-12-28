@@ -5,7 +5,7 @@ import { shallowRef } from 'vue';
 import { PLACE_CACHE_BUDGET_BYTES, selectCacheEvictions, type PlaceManifest } from '@f-light/core/place';
 import type { ResolvedPlaceEntry } from './places';
 import { fetchAnswer } from './fetchAnswer.ts';
-import { resolveUrlPath } from './urlPath.ts';
+import { cacheKey, resolveUrlPath } from './urlPath.ts';
 
 export interface StoredPlace {
   entry: ResolvedPlaceEntry;
@@ -49,12 +49,12 @@ export async function placeFetch(url: string): Promise<Response> {
   const base = [...served.keys()].find((b) => url.startsWith(b));
   if (!base) return fetchAnswer(url);
   const cache = await caches.open(served.get(base)!).catch(() => undefined);
-  const hit = await cache?.match(url).catch(() => undefined);
+  const hit = await cache?.match(cacheKey(url)).catch(() => undefined);
   if (hit) return hit;
   const response = await fetchAnswer(url);
   // A server without the file may answer with a page.
   if (response.ok && !response.headers.get('content-type')?.includes('text/html')) {
-    await cache?.put(url, response.clone()).catch(() => undefined);
+    await cache?.put(cacheKey(url), response.clone()).catch(() => undefined);
   }
   return response;
 }
@@ -100,7 +100,7 @@ export async function keepPlace(entry: ResolvedPlaceEntry, progress?: (part: num
   served.set(entry.basePath + '/', cacheOf(entry));
   const manifest = await (await placeFetch(entry.manifestUrl)).json() as PlaceManifest;
   if (manifest.version !== entry.version) {
-    await (await caches.open(cacheOf(entry))).delete(entry.manifestUrl);
+    await (await caches.open(cacheOf(entry))).delete(cacheKey(entry.manifestUrl));
     throw new Error(`${entry.slug}: version ${manifest.version}, expected ${entry.version}`);
   }
   const cache = await caches.open(cacheOf(entry));
@@ -112,11 +112,11 @@ export async function keepPlace(entry: ResolvedPlaceEntry, progress?: (part: num
       const url = resolveUrlPath(entry.basePath, file.path);
       const response = await placeFetch(url);
       if (!response.ok || !await matches(await response.arrayBuffer(), file.sha256)) {
-        await cache.delete(url);
+        await cache.delete(cacheKey(url));
         queue.length = 0; // the others stop too
         throw new Error(`${entry.slug}: ${file.path}`);
       }
-      if (!await cache.match(url)) throw new Error(`${entry.slug}: no room for ${file.path}`);
+      if (!await cache.match(cacheKey(url))) throw new Error(`${entry.slug}: no room for ${file.path}`);
       progress?.((done += file.bytes) / Math.max(1, total));
     }
   };

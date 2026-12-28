@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { dirnameUrl, resolveUrlPath } from '../src/platform/urlPath.ts';
+import { cacheKey, dirnameUrl, resolveUrlPath } from '../src/platform/urlPath.ts';
 
 test('resolveUrlPath handles relative bases', () => {
   assert.equal(resolveUrlPath('places-dev', 'index.json'), 'places-dev/index.json');
@@ -32,4 +32,12 @@ test('dirnameUrl strips the trailing filename', () => {
   assert.equal(dirnameUrl('places/kghg/place.json'), 'places/kghg');
   assert.equal(dirnameUrl('https://cdn.example.com/places/index.json'), 'https://cdn.example.com/places');
   assert.equal(dirnameUrl('index.json'), '');
+});
+
+test('the browser\'s cache takes the desktop app\'s files too, under an http name', () => {
+  assert.equal(cacheKey('/places-dev/kbos/map.json?v=2', 'flight://game/'), 'https://game/places-dev/kbos/map.json?v=2');
+  assert.equal(cacheKey('content/a.json', 'flight://game/'), 'https://game/content/a.json');
+  assert.equal(cacheKey('https://maps.example/a', 'flight://game/'), 'https://maps.example/a');
+  assert.equal(cacheKey('/places-dev/a', 'http://localhost:5173/'), '/places-dev/a');
+  assert.equal(cacheKey('/places-dev/a', undefined), '/places-dev/a');
 });
