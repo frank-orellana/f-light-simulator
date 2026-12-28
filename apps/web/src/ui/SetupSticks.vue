@@ -23,7 +23,7 @@ const TURN: Record<ControlName, number> = { throttle: 0, yaw: 90, pitch: 180, ro
 const sticks = computed(() => sticksFor(props.mode).map((axes, i) => {
   const { x, y } = toStick(axes, props.controls);
   const name = (c: ControlName) => (props.set[c] ? t.guided.sticks[c] : t.guided.notSet(t.guided.sticks[c]));
-  const hot = props.hot === axes.x || props.hot === axes.y ? props.hot! : null;
+  const hot = props.hot === axes.x || props.hot === axes.y ? props.hot : null;
   return {
     key: i, left: `${50 + x * 36}%`, top: `${50 - y * 36}%`,
     h: name(axes.x), v: name(axes.y),

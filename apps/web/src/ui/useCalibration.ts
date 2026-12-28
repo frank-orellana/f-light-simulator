@@ -139,7 +139,7 @@ export function useCalibration(
       found.value = { ...found.value, [current.value]: half.value ? { ...half.value, opposite: candidate.value } : candidate.value };
       candidate.value = half.value = null;
       if (step.value < 6) step.value++;
-      else { step.value = 0; onDone(found.value as Mapping); }
+      else { step.value = 0; onDone(found.value); }
     }
   }
 
@@ -174,7 +174,7 @@ export function useCalibration(
     if (step.value < 3) return;
     candidate.value = half.value = null;
     if (step.value < 2 + CONTROL_NAMES.length) step.value++;
-    else { step.value = 0; onDone(found.value as Mapping); }
+    else { step.value = 0; onDone(found.value); }
   }
 
   /** After the last control: back to it, asked again (the sweep and rest are kept). */

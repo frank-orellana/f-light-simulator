@@ -45,7 +45,7 @@ watch(next, (n) => { view.next = n; });
 
 const changes = computed(() => {
   const b = pl.value;
-  if (!b) return {} as Record<string, string>;
+  if (!b) return {};
   const out: Record<string, string> = {};
   const inUse = b.imagery?.rings[0]?.sourceId ?? b.tileSourceId ?? null;
   if ((props.nextSource ?? null) !== inUse) out.photos = t.build.wasSource(name(inUse));

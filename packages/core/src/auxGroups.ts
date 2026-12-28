@@ -27,7 +27,7 @@ export function mappingOf(kind: AuxGroup, mapping: Mapping): Mapping {
     if ((CONTROL_NAMES as readonly string[]).includes(name)) return true;
     const group = auxGroup(name as AuxName);
     return group === kind || !ONE_AIRCRAFT.includes(group);
-  })) as Mapping;
+  }));
 }
 
 /** Whether two controls may be driven by the same input: only those of different aircraft. */

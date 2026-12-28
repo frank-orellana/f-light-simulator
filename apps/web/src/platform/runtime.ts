@@ -6,7 +6,7 @@ import { desktop } from './desktop';
 let cached: Runtime | undefined;
 
 // The Capacitor apps' native bridge puts this on the page before the game loads; a browser has none.
-type CapacitorBridge = { getPlatform?: () => string };
+interface CapacitorBridge { getPlatform?: () => string }
 
 export function runtime(): Runtime {
   cached ??= runtimeFrom(navigator.userAgent, {

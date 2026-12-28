@@ -291,7 +291,7 @@ export function mergeProgress(a: Progress, b: Progress): Progress {
     const left = a.achievements[id];
     const right = b.achievements[id];
     if (!left) {
-      achievements[id] = { unlockedAt: right!.unlockedAt, ...(right!.synced ? { synced: { ...right!.synced } } : {}) };
+      achievements[id] = { unlockedAt: right.unlockedAt, ...(right.synced ? { synced: { ...right.synced } } : {}) };
       continue;
     }
     if (!right) {

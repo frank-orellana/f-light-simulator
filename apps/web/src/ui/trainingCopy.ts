@@ -156,7 +156,7 @@ function bannerText(s: TrainingSnapshot, inputKind: TrainingInputKind, stickMode
   const also = s.alsoHints[0];
   const alsoControl = also?.control === 'collective' ? 'throttle' : also?.control;
   const alsoHow = alsoControl === 'roll' || alsoControl === 'pitch' || alsoControl === 'yaw' || alsoControl === 'throttle'
-    ? controlHow(alsoControl, also!.direction, inputKind, stickMode, remotes) : '';
+    ? controlHow(alsoControl, also.direction, inputKind, stickMode, remotes) : '';
   return words(how, alsoHow);
 }
 

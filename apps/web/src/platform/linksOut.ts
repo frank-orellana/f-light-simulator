@@ -19,13 +19,13 @@ export function linkOut(href: string | null | undefined, pageOrigin: string): st
   return u.href;
 }
 
-type Anchor = { href: string; hasAttribute(name: string): boolean };
-type ClickLike = {
+interface Anchor { href: string; hasAttribute(name: string): boolean }
+interface ClickLike {
   defaultPrevented: boolean;
   button: number;
   target: unknown;
   preventDefault(): void;
-};
+}
 
 /** The link a click lands on, if it is a link out; the click is then taken from the WebView. */
 export function clickedLinkOut(event: ClickLike, pageOrigin: string): string | undefined {
@@ -58,7 +58,7 @@ export function installLinksOut(report: Report, open: Opener = openInPhoneBrowse
     if (!out) return pageOpen.call(target, url, name, features);
     open(out).catch(report);
     return null;
-  }) as Window['open'];
+  });
   target.document.addEventListener('click', onClick);
   return () => {
     target.document.removeEventListener('click', onClick);

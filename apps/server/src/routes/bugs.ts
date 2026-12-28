@@ -61,7 +61,7 @@ export function bugRoutes({ stores: { bugs, bugFiles }, now, allowRequest, allow
   app.get('/:id/:file', async (c) => {
     const bug = await bugs.get(c.req.param('id')), file = bug?.files.find((f) => f.name === c.req.param('file'));
     const bytes = bug && file && await bugFiles?.get(bugPath(bug.report.id, file.name, file.type));
-    return bytes ? c.body(bytes, 200, { 'Content-Type': file!.type }) : apiError(c, 404, 'not_found');
+    return bytes ? c.body(bytes, 200, { 'Content-Type': file.type }) : apiError(c, 404, 'not_found');
   });
   app.patch('/:id', async (c) => {
     const id = c.req.param('id'), { status, note } = ((await readJson(c)) ?? {}) as { status?: BugStatus; note?: unknown };

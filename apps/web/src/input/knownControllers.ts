@@ -26,7 +26,7 @@ if (import.meta.env.DEV && API && !navigator.webdriver) {
     .then((r) => (r.ok ? r.json() : null))
     .then((v) => {
       const r = v && validateDb(v);
-      if (r && r.ok && r.value.mappings.length) knownDb.value = withModelsOf(r.value, SHIPPED_DB);
+      if (r?.ok && r.value.mappings.length) knownDb.value = withModelsOf(r.value, SHIPPED_DB);
     })
     .catch(() => { /* no server: the built-in ones stay */ });
 }

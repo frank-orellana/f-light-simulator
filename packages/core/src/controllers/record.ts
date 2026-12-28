@@ -113,7 +113,7 @@ export class Recorder {
     if (this.held?.channel !== channel || Math.abs(value - this.held.value) > STILL) this.held = { channel, value, since: time };
     if (time - this.held.since < HOLD_MS) return false;
     this.now ??= { channel, rest: this.rest[channel], reads: {} };
-    this.now.reads[this.asked!] = value;
+    this.now.reads[this.asked] = value;
     this.held = null;
     if (++this.move < movesOf(input).length) return true;
     this.done.set(input.id, this.now);

@@ -27,7 +27,7 @@ function rows(): [string, string][] {
   if (s.power) out.push(['rpm V A charge', `${n(s.power.rpm, 0)} ${n(s.power.volts)} ${n(s.power.amps, 1)} ${n(s.power.charge, 3)}`]);
   if (s.rotor) out.push(['rotor engine', `${n(s.rotor.rpm, 3)} ${n(s.rotor.engine, 3)}`]);
   const aux = Object.entries(c.aux ?? {}).filter(([, v]) => v !== undefined);
-  if (aux.length) out.push(['aux', aux.map(([k, v]) => `${k} ${n(v as number)}`).join(', ')]);
+  if (aux.length) out.push(['aux', aux.map(([k, v]) => `${k} ${n(v)}`).join(', ')]);
   return out;
 }
 

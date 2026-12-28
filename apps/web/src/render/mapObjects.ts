@@ -114,7 +114,7 @@ async function loadPieces(scene: Scene, file: string, drawn: ReadonlyMap<string,
   model.dispose();
 }
 
-type Shape = { positions: number[]; normals: number[]; indices: number[] };
+interface Shape { positions: number[]; normals: number[]; indices: number[] }
 
 /** The bent objects of a kind in one material, as one mesh where they stand: each has its own shape. known: those bent before. */
 function bentTogether(shape: Shape, objects: readonly MapObject[], length: number, known: Map<string, Shape>): Shape {
@@ -136,9 +136,9 @@ function bentTogether(shape: Shape, objects: readonly MapObject[], length: numbe
     const data = Object.assign(new VertexData(), { positions: bent.positions.slice(), normals: bent.normals.slice(), indices: bent.indices });
     data.transform(transform(o));
     const offset = all.positions.length / 3;
-    for (const v of data.positions!) all.positions.push(v);
-    for (const v of data.normals!) all.normals.push(v);
-    for (const i of data.indices!) all.indices.push(i + offset);
+    for (const v of data.positions) all.positions.push(v);
+    for (const v of data.normals) all.normals.push(v);
+    for (const i of data.indices) all.indices.push(i + offset);
   }
   return all;
 }

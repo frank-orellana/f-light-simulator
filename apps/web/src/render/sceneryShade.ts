@@ -72,7 +72,7 @@ function know({ buildings, trees, treeReach = Infinity, reach = Infinity }: Cast
 // points, and Chrome from 160 on Android and Linux (and WebKit on Linux) take that for 64 textures and refuse the
 // whole shader: no ground, no game (docs/DECISIONS.md, Rendering and performance).
 const shadows = ShaderStore.IncludesShadersStore;
-shadows.shadowsFragmentFunctions = shadows.shadowsFragmentFunctions!.replace(/const vec3 PoissonSamplers32\[[^]*(?=#endif\s+#endif\s*$)/, '');
+shadows.shadowsFragmentFunctions = shadows.shadowsFragmentFunctions.replace(/const vec3 PoissonSamplers32\[[^]*(?=#endif\s+#endif\s*$)/, '');
 
 /**
  * A soft shadow map without the 16 bytes a pixel of colour Babylon's has beside its depth,
@@ -330,7 +330,7 @@ function createTier(scene: Scene, sun: DirectionalLight, { reach, step, size: wa
   light.shadowMaxZ = 2 * (reach + HEIGHT);
   const generator = new SceneryShadow(size, light);
   generator.bias = 0.0001; // the rest is OFF's
-  const map = generator.getShadowMap()! as RenderTargetTexture;
+  const map = generator.getShadowMap()!;
   map.refreshRate = RenderTargetTexture.REFRESHRATE_RENDER_ONCE;
   const shade: Shade = { map, size, matrix: undefined };
 

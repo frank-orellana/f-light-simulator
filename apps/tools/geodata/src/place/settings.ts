@@ -263,7 +263,7 @@ export function saveSettings(slug: string, patch: SettingsPatch, base?: Omit<Pla
   }
   next.slug = slug;
   next.updated = now;
-  const errors = checkSettings(next as Partial<PlaceSettings>);
+  const errors = checkSettings(next);
   if (errors.length) throw new Error(errors.join('; '));
   mkdirSync(SETTINGS_DIR, { recursive: true });
   writeFileSync(fileOf(slug), JSON.stringify(next, null, 2) + '\n');

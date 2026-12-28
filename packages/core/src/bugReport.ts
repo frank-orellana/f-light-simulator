@@ -94,8 +94,8 @@ export function validateBugReport(value: unknown): { ok: true; value: BugReport 
     ok: true,
     value: {
       v: BUG_REPORT_VERSION, id: r.id, kind: r.kind as BugKind, at: r.at, description: r.description, appVersion: r.appVersion, stage: r.stage,
-      ...(r.runtime !== undefined && { runtime: r.runtime as Runtime }), browser: r.browser,
-      ...(r.installId !== undefined && { installId: (r.installId as string).toLowerCase() }), info: r.info as Record<string, unknown>,
+      ...(r.runtime !== undefined && { runtime: r.runtime }), browser: r.browser,
+      ...(r.installId !== undefined && { installId: r.installId.toLowerCase() }), info: r.info as Record<string, unknown>,
     },
   };
 }

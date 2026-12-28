@@ -55,7 +55,7 @@ const name = ref(s.value.name);
 watch(() => s.value.name, (n) => { name.value = n; });
 const renamable = computed(() => !busy.value && name.value.trim() !== '' && name.value.trim() !== s.value.name && store.build?.status !== 'running' && store.batch?.status !== 'running');
 function rename(): void {
-  if (renamable.value) act(() => api.rename(slugOf.value, name.value.trim()), t.overview.renamed(name.value.trim(), pl.value != null && pl.value.bundledVersion != null)).catch(console.error);
+  if (renamable.value) act(() => api.rename(slugOf.value, name.value.trim()), t.overview.renamed(name.value.trim(), pl.value?.bundledVersion != null)).catch(console.error);
 }
 async function setKind(kind: PlaceKind): Promise<void> {
   await api.saveSettings(slugOf.value, { kind });

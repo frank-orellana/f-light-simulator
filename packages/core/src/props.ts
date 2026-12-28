@@ -310,7 +310,7 @@ export function parseMapObjects(json: unknown, catalogue: readonly PropKind[] = 
     const points: RoadPoint[] = [];
     if (!Array.isArray(r.points)) return fail(`${r.id}.points`);
     r.points.forEach((p: unknown, j: number) => {
-      const at = `${r.id}.points[${j}]`;
+      const at = `${String(r.id)}.points[${j}]`;
       if (!isObject(p) || !isVec3(p.position)) return fail(at);
       if (p.bank !== undefined && !(isNumber(p.bank) && Math.abs(p.bank) <= ROAD_MAX_SLOPE)) fail(`${at}.bank`);
       if (p.width !== undefined && !(isNumber(p.width) && p.width > 0)) fail(`${at}.width`);

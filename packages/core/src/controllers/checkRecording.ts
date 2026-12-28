@@ -60,7 +60,7 @@ export function checkRecording(o: CheckRecording): CheckOutcome {
     return m ? resolvedChannels(d, m) : [];
   };
   const before = reads(db);
-  const after = mapping ? reads({ ...db, mappings: [...db.mappings.filter((m) => m.id !== mapping!.id), mapping] }) : before;
+  const after = mapping ? reads({ ...db, mappings: [...db.mappings.filter((m) => m.id !== mapping.id), mapping] }) : before;
   const list = (fixed: boolean): CheckedInput[] => {
     const now = fixed ? after : before;
     const base = (i: KnownInput) => ({ input: i.id, mapped: readsOf(now, i.id), tested });

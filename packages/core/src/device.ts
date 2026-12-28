@@ -15,7 +15,7 @@ export const isHeadsetUserAgent = (ua: string) => /OculusBrowser|PicoBrowser/.te
  * screen. touchPoints: navigator.maxTouchPoints.
  */
 export const isIosUserAgent = (ua: string, touchPoints = 0) =>
-  /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && touchPoints > 1);
+  /iPhone|iPad|iPod/.test(ua) || (ua.includes('Macintosh') && touchPoints > 1);
 
 export interface DeviceHints {
   /** A standalone headset's browser (isHeadsetUserAgent). */

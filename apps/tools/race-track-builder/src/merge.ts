@@ -37,7 +37,7 @@ function plainRace(race: RaceTrack): RaceTrack {
 }
 export const sameRace = (a: RaceTrack, b: RaceTrack) => text(plainRace(a)) === text(plainRace(b));
 
-type Item = { id: string };
+interface Item { id: string }
 /** One value's difference; known: there is a version both began from. */
 function differ(what: What, id: string, was: unknown, mine: unknown, theirs: unknown, known: boolean): Difference[] {
   if (text(mine) === text(theirs)) return [];
@@ -78,7 +78,7 @@ export function compareRace(was: RaceTrack | null, mine: RaceTrack, theirs: Race
     ...items('gate', a?.gates, b.gates, c.gates),
     ...FIELDS.flatMap((f) => differ('field', f, a?.[f], b[f], c[f], !!a)),
     ...items('slot', a?.slots, b.slots, c.slots),
-    ...compareScenery(a && a.scenery, b.scenery, c.scenery),
+    ...compareScenery(a ? a.scenery : null, b.scenery, c.scenery),
   ];
 }
 

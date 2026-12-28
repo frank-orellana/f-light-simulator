@@ -13,7 +13,7 @@ export function onBackground(away: () => void): () => void {
     ? import('@capacitor/app').then(({ App }) => App.addListener('pause', away)).then((handle) => {
       if (stopped) handle.remove().catch(reportAsyncError);
       return handle;
-    }).catch((error) => {
+    }).catch((error: unknown) => {
       reportAsyncError(error);
       return undefined;
     })

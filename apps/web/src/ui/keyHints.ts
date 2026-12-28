@@ -13,14 +13,14 @@ const ARROWS: Record<string, string> = { ArrowUp: '↑', ArrowDown: '↓', Arrow
 
 // Chromium can tell what the keyboard layout prints on each key ("KeyW" is Z on AZERTY).
 const layout = shallowRef<Map<string, string>>();
-type LayoutApi = { keyboard?: { getLayoutMap?: () => Promise<Map<string, string>> } };
+interface LayoutApi { keyboard?: { getLayoutMap?: () => Promise<Map<string, string>> } }
 (navigator as LayoutApi).keyboard?.getLayoutMap?.().then((m) => { layout.value = m; }, () => {});
 
 /** A short label for a KeyboardEvent.code: "W", "↑", "Space", "Shift". */
 export function keyLabel(code: string): string {
   if (ARROWS[code]) return ARROWS[code];
   const printed = layout.value?.get(code);
-  if (printed && printed.trim()) return printed.toUpperCase();
+  if (printed?.trim()) return printed.toUpperCase();
   const base = code.replace(/^(Key|Digit)/, '').replace(/(Left|Right)$/, '');
   return t.keyNames[base] ?? base;
 }

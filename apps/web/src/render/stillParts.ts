@@ -27,7 +27,9 @@ export function mergeStillParts(plane: TransformNode, meshes: readonly AbstractM
     if (mesh.morphTargetManager || mesh.skeleton || mesh.instances.length > 0 || mesh.hasThinInstances || kept(mesh)) continue;
     const kinds = mesh.getVerticesDataKinds().sort().join();
     const key = `${mesh.material.uniqueId}|${mesh.layerMask}|${mesh.receiveShadows}|${mesh.sideOrientation}|${kinds}`;
-    groups.get(key)?.push(mesh) ?? groups.set(key, [mesh]);
+    const group = groups.get(key);
+    if (group) group.push(mesh);
+    else groups.set(key, [mesh]);
   }
   const toPlane = plane.getWorldMatrix().clone().invert();
   for (const group of groups.values()) {

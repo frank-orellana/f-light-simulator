@@ -7,7 +7,7 @@ import type { D1Like } from './types.ts';
 
 type OldConnection = Omit<ControllerLayout, 'names'>;
 type OldLayout = Omit<BrowserMapping, 'layoutId' | 'when' | 'absent'> & { connectionId: string; match: MappingFor & { key: string; ids?: string[] } };
-type Row = { kind: string; body: string };
+interface Row { kind: string; body: string }
 
 const COUNTS = ['standard', 'axes', 'buttons'] as const;
 const WHEN = ['browser', 'minVersion', 'maxVersion', 'os', 'platform', ...COUNTS] as const;

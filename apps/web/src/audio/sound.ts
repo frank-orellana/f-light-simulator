@@ -220,7 +220,7 @@ export function createSound() {
   // Android can pause the activity without changing WebView page visibility.
   let paused = false;
   const inactive = () => paused || document.hidden;
-  const capHandles: Array<{ remove(): Promise<void> }> = [];
+  const capHandles: { remove(): Promise<void> }[] = [];
   if (import.meta.env.MODE === 'android') {
     void import('@capacitor/app').then(({ App }) => {
       if (disposed) return;

@@ -121,7 +121,7 @@ export const isCentredAux = (name: AuxName) => 'centred' in AUX_CONTROLS[name];
  *  a lever around its centre (look, trim), one two buttons nudge, and flaps up and down. */
 export const takesTwoButtons = (name: InputName): boolean =>
   name === 'roll' || name === 'pitch' || name === 'yaw' || name === 'throttle' || name === 'flaps'
-  || (name in AUX_CONTROLS && (isCentredAux(name as AuxName) || isNudgeAux(name as AuxName)));
+  || (name in AUX_CONTROLS && (isCentredAux(name) || isNudgeAux(name)));
 /** How many positions a button steps a control through (Binding.step, Binding.each): a switch's
  *  positions, a lever's notches; 0 when buttons cannot step it (a press, a smooth lever). */
 export function auxSteps(name: AuxName): number {
@@ -479,8 +479,8 @@ export function defaultMenuChannel(mapping: Mapping | null | undefined, pad: { s
 }
 
 export function readRaw(pad: {
-  axes: ReadonlyArray<number>;
-  buttons: ReadonlyArray<{ value: number }>;
+  axes: readonly number[];
+  buttons: readonly { value: number }[];
 }): number[] {
   return [...pad.axes, ...pad.buttons.map((b) => b.value)];
 }
@@ -569,7 +569,7 @@ export function copyMapping(m: Mapping): Mapping {
   for (const [name, b] of Object.entries(m) as [keyof Mapping, Binding | undefined][]) {
     if (b) out[name] = copyBinding(b);
   }
-  return out as Mapping;
+  return out;
 }
 
 /** The aux bindings of a mapping, to keep when the sticks are calibrated again. */

@@ -11,7 +11,6 @@ export const DISPLAY_NAME_MIN = 1;
 export const DISPLAY_NAME_MAX = 32;
 
 const HANDLE_RE = /^[a-z0-9](?:[a-z0-9_]*[a-z0-9])?$/;
-const DOUBLE_UNDERSCORE_RE = /__/;
 const CONTROL_CHARS_RE = /[\u0000-\u001F\u007F]/;
 const EMAIL_LIKE_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -65,7 +64,7 @@ export function validateHandle(raw: string): { ok: true; handle: string } | { ok
   const handle = normalizeHandle(raw);
   if (handle.length < HANDLE_MIN) return { ok: false, error: 'too_short' };
   if (handle.length > HANDLE_MAX) return { ok: false, error: 'too_long' };
-  if (!HANDLE_RE.test(handle) || DOUBLE_UNDERSCORE_RE.test(handle)) {
+  if (!HANDLE_RE.test(handle) || handle.includes('__')) {
     return { ok: false, error: 'invalid_chars' };
   }
   if (RESERVED_HANDLES.has(handle)) return { ok: false, error: 'reserved' };

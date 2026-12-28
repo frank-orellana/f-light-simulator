@@ -26,7 +26,7 @@ function line<T extends object>(item: T, keys: readonly (keyof T)[]): string {
 
 export function trackToJson(track: RaceTrack): string {
   const out: string[] = [];
-  const field = (k: string, v: unknown) => { if (v !== undefined) out.push(`  ${JSON.stringify(k)}: ${v}`); };
+  const field = (k: string, v: unknown) => { if (v !== undefined) out.push(`  ${JSON.stringify(k)}: ${String(v)}`); };
   const plain = (v: unknown) => (v === undefined ? undefined : JSON.stringify(v).replace(/,/g, ', '));
   field('version', plain(track.version));
   field('id', plain(track.id));

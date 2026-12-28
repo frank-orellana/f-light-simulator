@@ -29,7 +29,7 @@ import { startRenderer, type Renderer } from '@web/render/scene';
  * point: a road's (roads.ts, pointId), picked alone; its road's other points then show too.
  * building: one of the map's own, by its place in the map's list; also alone, and it does not move.
  */
-export type Selection = { type: 'gate' | 'slot' | 'object' | 'point' | 'building'; id: string };
+export interface Selection { type: 'gate' | 'slot' | 'object' | 'point' | 'building'; id: string }
 /** select: clicks pick, and no arrows or ring are in the way. */
 export type GizmoMode = 'select' | 'move' | 'turn';
 
@@ -406,7 +406,7 @@ export function createViewport(canvas: HTMLCanvasElement, events: ViewportEvents
     const meta = hit?.pickedMesh?.metadata as Selection | undefined;
     if (meta) return { type: meta.type, id: meta.id };
     const ray = layers.base && shownMap ? scene.createPickingRay(x, y, null, scene.activeCamera) : undefined;
-    const building = ray && buildingOnRay(shownMap!.structures, ray.origin.asArray() as Vec3, ray.direction.asArray() as Vec3);
+    const building = ray && buildingOnRay(shownMap!.structures, ray.origin.asArray(), ray.direction.asArray());
     return building === undefined ? null : { type: 'building', id: String(building) };
   }
   renderer.setPointerClaim((e) => {

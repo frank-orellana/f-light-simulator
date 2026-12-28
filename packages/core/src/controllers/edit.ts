@@ -117,7 +117,7 @@ function mergedAway(current: ControllerDb, seed: ControllerDb): Set<string> {
 export function seedImport(current: ControllerDb, seed: ControllerDb): { db: ControllerDb; written: Entry[]; kept: number } {
   const written: Entry[] = [];
   let kept = 0;
-  const next = { ...current } as ControllerDb;
+  const next = { ...current };
   const merged = mergedAway(current, seed);
   for (const kind of RECORD_KINDS) {
     const list = [...listOf(next, kind)];

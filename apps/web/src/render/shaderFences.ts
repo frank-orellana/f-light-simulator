@@ -12,7 +12,7 @@ const COMPLETION_STATUS_KHR = 0x91b1;
 const AGAIN = 4;
 
 export function compileBeside(engine: Engine) {
-  const caps = engine.getCaps(), gl = engine._gl as WebGL2RenderingContext;
+  const caps = engine.getCaps(), gl = engine._gl;
   if (caps.parallelShaderCompile || typeof gl.fenceSync !== 'function') return;
   caps.parallelShaderCompile = { COMPLETION_STATUS_KHR };
   type Pipeline = Parameters<Engine['_isRenderingStateCompiled']>[0];

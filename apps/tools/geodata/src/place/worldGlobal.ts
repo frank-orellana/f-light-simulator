@@ -90,7 +90,7 @@ export async function bakeGlobalZooms(db: DatabaseSync, zooms: readonly number[]
     console.log(
       `\nGlobal z${z} (${tiles.length} tiles): `
       + `${doTerrain ? 'terrain' : ''}${doTerrain && doImagery ? ' + ' : ''}`
-      + `${doImagery ? `imagery (${px}px q${quality}: ${sources.map((s) => s.id).join(' → ')})` : ''}`,
+      + (doImagery ? `imagery (${px}px q${quality}: ${sources.map((s) => s.id).join(' → ')})` : ''),
     );
 
     let done = 0, tWritten = 0, tBytes = 0, iWritten = 0, iBytes = 0, skipped = 0;

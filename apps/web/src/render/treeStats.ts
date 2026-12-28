@@ -21,7 +21,7 @@ export function createTreeStats(scene: Scene, getTrees: () => readonly Mesh[], s
     p.triangles += n * mesh.getTotalIndices() / 3;
   };
 
-  const watched = new WeakSet<object>();
+  const watched = new WeakSet();
   const trees = new Set<Mesh>();
   let shown = true;
   /** Hooks meshes and render targets new since the last look. */

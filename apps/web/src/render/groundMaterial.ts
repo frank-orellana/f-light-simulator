@@ -200,7 +200,7 @@ uniform float detailOn;
     for (let i = 0; i < LAYERS; i++) {
       const layer = this.worldBase?.windows[i];
       if (layer) {
-        const half = layer.ready && this.worldBase!.active() ? layer.half : 0;
+        const half = layer.ready && this.worldBase.active() ? layer.half : 0;
         this.squares[i].set(layer.x, layer.z, half, Math.max(1, half / 5));
       }
       ubo.updateVector4(`square${i}`, this.squares[i]);

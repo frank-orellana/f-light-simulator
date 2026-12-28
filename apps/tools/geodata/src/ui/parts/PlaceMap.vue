@@ -416,7 +416,7 @@ async function drawScenery(): Promise<void> {
       else if (kind === 'buildings') cache.buildings = await r.json();
       else cache.water = await r.json();
     };
-    await Promise.all([read('buildings'), read('trees'), read('water')]).catch((e) => { status.value = String(e); });
+    await Promise.all([read('buildings'), read('trees'), read('water')]).catch((e: unknown) => { status.value = String(e); });
   }
   const o = origin.value;
   if (view.layers.buildings) {

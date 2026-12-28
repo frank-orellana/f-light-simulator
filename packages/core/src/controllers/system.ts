@@ -45,7 +45,7 @@ export function systemFromUserAgent(ua: string, xr = false, touchPoints = 0): Sy
     const m = re.exec(ua);
     if (m) { browser = name; engine = eng; version = Number(m[1]); break; }
   }
-  if (browser === 'other' && /AppleWebKit/.test(ua)) engine = 'webkit';
+  if (browser === 'other' && ua.includes('AppleWebKit')) engine = 'webkit';
   const os = osFromUserAgent(ua, touchPoints);
   // iOS browsers are all WebKit inside, whatever they call themselves.
   if (os === 'ios') engine = 'webkit';
@@ -60,7 +60,7 @@ export function systemFromUserAgent(ua: string, xr = false, touchPoints = 0): Sy
 export function systemFromSummary(summary: string | undefined): { browser: string; os: string } | null {
   const s = (summary ?? '').toLowerCase();
   const os = ['windows', 'android', 'macos', 'ios', 'linux', 'chromeos'].find((o) => s.endsWith(` ${o}`));
-  const browser = os === 'ios' ? 'webkit' : /^firefox/.test(s) ? 'gecko' : /^safari/.test(s) ? 'webkit'
+  const browser = os === 'ios' ? 'webkit' : s.startsWith('firefox') ? 'gecko' : s.startsWith('safari') ? 'webkit'
     : /^(edge|chrome|opera)/.test(s) ? 'chromium' : undefined;
   return os && browser ? { browser, os } : null;
 }

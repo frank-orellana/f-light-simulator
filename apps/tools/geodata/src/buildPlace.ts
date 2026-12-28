@@ -501,7 +501,7 @@ markStep('Manifest');
 
 const has = (file: string) => existsSync(join(outDir, file));
 
-const imagery = imageryPlan && imageryPlan.rings.every((r) => has(`${r.name}.jpg`))
+const imagery = imageryPlan?.rings.every((r) => has(`${r.name}.jpg`))
   ? {
     rings: imageryPlan.rings.map((r) => ({
       name: r.name, file: `${r.name}.jpg`, half_m: r.half, pixels: r.pixels,
@@ -648,7 +648,7 @@ const manifest: PlaceManifest = {
 };
 writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n');
 console.log(`place.json: version ${manifest.version}, ${files.length} files, `
-  + `${manifest.release.shippable ? 'shippable' : `not shippable: ${reasons.join('; ')}`}`);
+  + (manifest.release.shippable ? 'shippable' : `not shippable: ${reasons.join('; ')}`));
 
 // --- places/index.json -------------------------------------------------------------------
 
