@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium, firefox, webkit, type Browser } from 'playwright';
 import { preview } from 'vite';
 import { flyFromWelcome } from './freeFlight.ts';
+import { drawWith } from './game.ts';
 
 const TIMEOUT_MS = 60_000; // per step: loading the map and models can be slow without a GPU
 
@@ -41,12 +42,12 @@ if (!url) throw new Error('vite preview gave no URL');
 const errors: string[] = [];
 let browser: Browser | undefined;
 try {
-  // SwiftShader: WebGL in software, so the test runs on machines without a GPU too. Firefox
+  // On GitHub, with no GPU, SwiftShader: WebGL in software. Firefox
   // and WebKit draw with the system's software OpenGL (Mesa). Headless Firefox has no WebGL
   // without a GPU, so GitHub runs it --headed in a virtual display (xvfb-run).
   browser = await ENGINES[engine].launch({
     headless: !args.includes('--headed'),
-    ...(engine === 'chromium' ? { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }
+    ...(engine === 'chromium' ? { args: drawWith(!!process.env.CI) }
       : engine === 'firefox' ? { firefoxUserPrefs: { 'webgl.force-enabled': true } } : {}),
   });
   const page = await browser.newPage({ locale: 'en-US', viewport: { width: 1280, height: 800 } });

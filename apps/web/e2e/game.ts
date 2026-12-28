@@ -11,10 +11,13 @@ export const root = fileURLToPath(new URL('..', import.meta.url));
 export const perf = join(root, '.perf');
 const LOAD_MS = 120_000;
 
-/** Chromium drawing with this computer's GPU, or with its processor (software). */
-export const launch = (software = false) => chromium.launch({
-  args: software ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--enable-precise-memory-info'] : ['--enable-gpu', '--ignore-gpu-blocklist', '--enable-precise-memory-info', ...(process.platform === 'win32' ? ['--use-angle=d3d11'] : [])],
-});
+/**
+ * Chromium's options to draw with this computer's GPU, or with its processor (software): without any, it draws the
+ * game with the processor, on 9 of 16 cores.
+ */
+export const drawWith = (software: boolean) => (software ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--enable-precise-memory-info'] : ['--enable-gpu', '--ignore-gpu-blocklist', '--enable-precise-memory-info', ...(process.platform === 'win32' ? ['--use-angle=d3d11'] : [])]);
+
+export const launch = (software = false) => chromium.launch({ args: drawWith(software) });
 
 /**
  * Fills a USB phone's screen with a page of as many pixels as `view`, in the screen's own shape:
