@@ -290,6 +290,8 @@ function autopilotText(holds: readonly AutopilotHold[] | undefined, ctx: Ctx): s
       case 'height': return ctx.L.autopilotHolds.height;
       case 'wings': return ctx.L.autopilotHolds.wings;
       case 'hover': return ctx.L.autopilotHolds.hover;
+      case 'straight': return ctx.L.autopilotHolds.straight;
+      case 'taxi': return ctx.L.autopilotHolds.taxi;
       case 'easy': return ctx.L.autopilotHolds.easy;
       default: {
         const unreachable: never = h;

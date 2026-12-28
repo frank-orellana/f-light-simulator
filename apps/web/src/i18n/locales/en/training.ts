@@ -40,6 +40,14 @@ export const training = {
       pause: (how: string) => `Pause any time: ${how}`,
       good: 'Good!',
       flew: 'You flew!',
+      // A control handed over to the player, or all of them.
+      steerYours: 'Now you steer; the power is held',
+      powerYours: 'Now you have the power too',
+      noseYours: 'Now the nose: lift off',
+      heightYours: 'Now you hold the height too',
+      sidesSwap: 'Coming towards you, left and right swap',
+      flareYours: 'Now the nose: a soft landing',
+      allYours: 'Now all of it, on your own',
       powerShow: (how: string) => `Power: ${how}`,
       powerApply: (how: string) => `Now on the plane: ${how}`,
       yawShow: (how: string) => `Turn the nose: ${how}`,
@@ -227,56 +235,92 @@ export const training = {
       'rotorController.setDown': { prompt: 'Landing', hint: '' },
       'rotorController.goggles': { prompt: 'Its camera', hint: '' },
       'rcPlaneControls.taxiGatesRc': {
-        prompt: 'Now from the ground, as an RC pilot: taxi again onto the strip.',
+        prompt: 'Now all of it from the ground, as an RC pilot: power and steering.',
         hint: 'Seen from the ground, left and right turn round when the airplane comes towards you.',
       },
       'rcPlaneControls.stopInBoxRc': {
         prompt: 'Cut power to zero and stop inside the glowing box.',
         hint: 'Pull throttle all the way down — automatic brakes slow you down inside the box.',
       },
-      'rcPlaneControls.taxiGates': {
-        prompt: 'Add gentle power and taxi along the taxiway onto the strip.',
-        hint: 'Follow the glowing guide and markers along the taxiway — stay slow enough to stay on the ground.',
-      },
       'rcPlaneControls.stopInBox': {
         prompt: 'Cut power to zero to brake and stop inside the glowing box.',
         hint: 'Pull throttle all the way down — automatic brakes slow you down inside the box.',
       },
+      'rcPlaneControls.rollAhead': {
+        prompt: 'Add a little power: it rolls straight ahead.',
+        hint: 'A small push is enough. Steering is held for you.',
+      },
+      'rcPlaneControls.steer': {
+        prompt: 'Steer with the rudder along the glowing guide.',
+        hint: 'The power is held for you. Small moves, then centre.',
+      },
       'rcPlaneTakeoff.rollOut': {
-        prompt: 'Add steady throttle and roll straight through the runway gate.',
-        hint: 'Use small rudder inputs to hold the centerline as speed builds.',
+        prompt: 'Full power: it rolls down the strip.',
+        hint: 'Push the power all the way. It is kept straight for you.',
       },
       'rcPlaneTakeoff.liftoff': {
-        prompt: 'Pull gently back on the elevator to lift off cleanly.',
-        hint: 'Keep power up and pull back smoothly — avoid yanking the nose too high.',
+        prompt: 'Pull back gently to lift off.',
+        hint: 'Keep the power up. The wings are kept level for you.',
       },
       'rcPlaneTakeoff.climbGates': {
-        prompt: 'Hold a steady climb through both sky gates.',
-        hint: 'Keep ~75% throttle and gentle back pressure toward the orange ring.',
+        prompt: 'Hold the nose up through both rings.',
+        hint: 'A little back on the stick, and hold it there.',
       },
       'rcPlaneTakeoff.levelOut': {
-        prompt: 'Level out between 20 m and 50 m and hold steady for 3 s.',
-        hint: 'Ease throttle back to ~55% and centre the pitch stick.',
+        prompt: 'Let the nose come down to level.',
+        hint: 'Centre the stick: it flies level.',
+      },
+      'rcPlaneTakeoff.powerBack': {
+        prompt: 'Ease the power back to about half.',
+        hint: 'Level flight needs less power than a climb.',
+      },
+      'rcPlaneTakeoff.soloTakeoff': {
+        prompt: 'On your own: take off and climb through the rings.',
+        hint: 'Full power, small rudder to stay straight, then the nose up gently.',
+      },
+      'rcPlaneTakeoff.soloLevel': {
+        prompt: 'Level out between 20 m and 55 m and hold it for 3 s.',
+        hint: 'Centre the stick and ease the power back to about half.',
       },
       'rcPlaneTurns.turnAway': {
-        prompt: 'Bank gently left through the first two outbound gates.',
-        hint: 'Use small roll inputs and a touch of back elevator to hold height in the turn.',
+        prompt: 'Bank left through both rings.',
+        hint: 'Lean the wings to turn. The height is held for you.',
+      },
+      'rcPlaneTurns.turnHeight': {
+        prompt: 'Bank left again, a touch back to hold the height.',
+        hint: 'A banked wing lifts less: pull back a little.',
+      },
+      'rcPlaneTurns.soloOval': {
+        prompt: 'On your own: the whole oval through four rings.',
+        hint: 'Bank, a touch back, and level the wings out of each turn.',
       },
       'rcPlaneTurns.flyBack': {
-        prompt: 'Turn back toward yourself through the return gates.',
-        hint: 'Flying toward yourself reverses left and right — nudge toward the lower wing to level.',
+        prompt: 'Turn towards yourself, through the ring.',
+        hint: 'Coming towards you, push the stick towards the lower wing to level it.',
       },
       'rcPlaneTurns.completeOval': {
         prompt: 'Follow the glowing orb around the oval.',
         hint: 'Keep steady throttle and bank smoothly along the blue path ribbon.',
       },
       'rcPlaneLanding.approachGates': {
-        prompt: 'Ease off throttle and descend through both approach gates.',
-        hint: 'Use throttle for height and gentle pitch for speed along the blue glidepath.',
+        prompt: 'On your own: come down through both rings.',
+        hint: 'Power for the height, the nose for the speed.',
+      },
+      'rcPlaneLanding.descend': {
+        prompt: 'Less power: it comes down through the rings.',
+        hint: 'Too low? A little more power. The nose stays level by itself.',
+      },
+      'rcPlaneLanding.cutPower': {
+        prompt: 'Low and close to the strip: cut the power.',
+        hint: 'All the way down. It glides the rest.',
+      },
+      'rcPlaneLanding.flare': {
+        prompt: 'Just above the ground, pull back gently.',
+        hint: 'It touches down softly and stops by itself.',
       },
       'rcPlaneLanding.touchdown': {
-        prompt: 'Cut throttle, flare gently and roll to a stop on the strip.',
-        hint: 'Pull a little back elevator just above the asphalt to touch down softly.',
+        prompt: 'Cut the power, pull back gently and let it stop.',
+        hint: 'Pull back only just above the strip.',
       },
       'fpvHover.lowHover': {
         prompt: 'Add gentle throttle and hover inside the low ring.',

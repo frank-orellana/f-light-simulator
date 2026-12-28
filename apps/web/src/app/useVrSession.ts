@@ -319,7 +319,7 @@ export function useVrSession(deps: VrSessionDeps) {
         remotes: cues.length ? { cues, left: t.vrMenu.leftRemote, right: t.vrMenu.rightRemote, sticks: withPad && !deps.showingPause.value } : undefined,
       };
     }
-    const head: VrLine = s.phase === 'step_complete' ? { text: t.training.stepComplete, tone: 'ok' }
+    const head: VrLine = s.phase === 'step_complete' ? { text: copy.banner || t.training.stepComplete, tone: 'ok' }
       : s.phase === 'failed' ? { text: s.failResetIn > 0 ? `${copy.fail} ${t.training.restartingIn(s.failResetIn)}` : copy.fail, tone: 'bad' }
         : { text: copy.prompt, tone: 'plain' };
     const cues = running ? vrRemoteCues() : [];

@@ -50,8 +50,9 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       - [P] Phase 6: in-world WebXR board (`render/xrPanels.ts`): the step, the cue, the result
         and its choices, Restart step and Skip, the achievement over the result; untried on a headset.
         - [ ] After Frank's first try of "How to fly" in VR (2026-12-27; flat and VR unless it says otherwise):
-          - [ ] The same for every lesson: each moment shows and asks only what it teaches. Only the five "Your
-                controller" lessons have still steps; the other 19 have none.
+          - [ ] The same for every lesson: each moment shows and asks only what it teaches. Done for "How to fly" and
+                the four RC airplane lessons (docs/TRAINING.md, "Taxi, landing and the rest"); the other 15
+                after Frank has tried these.
       - [ ] See every lesson step by step without playing it (Frank, 2026-12-27): `pnpm lessons`, text made from the
             lessons' code, so it cannot go out of date; later with a picture of each step (`pnpm storyboard`, now
             only "How to fly").

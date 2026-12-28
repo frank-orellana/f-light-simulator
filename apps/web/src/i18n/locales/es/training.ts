@@ -41,6 +41,14 @@ export const training = {
       pause: (how: string) => `Pausa cuando quieras: ${how}`,
       good: '¡Bien!',
       flew: '¡Volaste!',
+      // Un mando que pasa al jugador, o todos.
+      steerYours: 'Ahora diriges tú; la potencia se mantiene',
+      powerYours: 'Ahora también la potencia es tuya',
+      noseYours: 'Ahora el morro: despega',
+      heightYours: 'Ahora también mantienes la altura',
+      sidesSwap: 'Viene hacia ti: izquierda y derecha se invierten',
+      flareYours: 'Ahora el morro: aterriza suave',
+      allYours: 'Ahora todo, por tu cuenta',
       powerShow: (how: string) => `Potencia: ${how}`,
       powerApply: (how: string) => `Ahora en el avión: ${how}`,
       yawShow: (how: string) => `Girar el morro: ${how}`,
@@ -228,56 +236,92 @@ export const training = {
       'rotorController.setDown': { prompt: 'Aterrizar', hint: '' },
       'rotorController.goggles': { prompt: 'Su cámara', hint: '' },
       'rcPlaneControls.taxiGatesRc': {
-        prompt: 'Ahora desde el suelo, como piloto RC: rueda otra vez hasta la pista.',
+        prompt: 'Ahora todo desde el suelo, como piloto RC: potencia y dirección.',
         hint: 'Visto desde el suelo, izquierda y derecha se invierten cuando el avión viene hacia ti.',
       },
       'rcPlaneControls.stopInBoxRc': {
         prompt: 'Baja el gas a cero y detente dentro del recuadro.',
         hint: 'Lleva el acelerador al mínimo: el freno automático te detendrá en la zona.',
       },
-      'rcPlaneControls.taxiGates': {
-        prompt: 'Da un poco de gas y rueda por la calle de rodaje hacia la pista.',
-        hint: 'Sigue la guía luminosa y las marcas por el rodaje manteniendo poca velocidad en tierra.',
-      },
       'rcPlaneControls.stopInBox': {
         prompt: 'Baja el gas a cero para frenar y detenerte dentro del recuadro.',
         hint: 'Lleva el acelerador al mínimo: el freno automático te detendrá en la zona.',
       },
+      'rcPlaneControls.rollAhead': {
+        prompt: 'Da un poco de potencia: rueda recto.',
+        hint: 'Basta con poco. La dirección se mantiene por ti.',
+      },
+      'rcPlaneControls.steer': {
+        prompt: 'Dirige con el timón por la guía luminosa.',
+        hint: 'La potencia se mantiene por ti. Movimientos pequeños y al centro.',
+      },
       'rcPlaneTakeoff.rollOut': {
-        prompt: 'Acelera de forma constante y rueda recto por la puerta de pista.',
-        hint: 'Haz pequeñas correcciones de timón para mantener el eje al ganar velocidad.',
+        prompt: 'Toda la potencia: corre por la pista.',
+        hint: 'Potencia al máximo. Va recto por ti.',
       },
       'rcPlaneTakeoff.liftoff': {
-        prompt: 'Tira suavemente del elevador para despegar limpio.',
-        hint: 'Mantén potencia y tira suave — evita levantar demasiado el morro.',
+        prompt: 'Tira suavemente hacia atrás para despegar.',
+        hint: 'Mantén la potencia. Las alas se mantienen niveladas por ti.',
       },
       'rcPlaneTakeoff.climbGates': {
-        prompt: 'Mantén un ascenso estable por las dos puertas aéreas.',
-        hint: 'Usa ~75 % de gas y un toque de elevador hacia el aro naranja.',
+        prompt: 'Mantén el morro arriba por los dos aros.',
+        hint: 'Un poco atrás la palanca, y mantenla ahí.',
       },
       'rcPlaneTakeoff.levelOut': {
-        prompt: 'Nivela entre 20 m y 50 m y mantente estable 3 s.',
-        hint: 'Baja el acelerador a ~55 % y centra el mando de cabeceo.',
+        prompt: 'Deja que el morro baje hasta nivelar.',
+        hint: 'Centra la palanca: vuela nivelado.',
+      },
+      'rcPlaneTakeoff.powerBack': {
+        prompt: 'Baja la potencia hasta la mitad.',
+        hint: 'Volar nivelado pide menos potencia que subir.',
+      },
+      'rcPlaneTakeoff.soloTakeoff': {
+        prompt: 'Por tu cuenta: despega y sube por los aros.',
+        hint: 'Toda la potencia, poco timón para ir recto y luego morro arriba con suavidad.',
+      },
+      'rcPlaneTakeoff.soloLevel': {
+        prompt: 'Nivela entre 20 m y 55 m y mantenlo 3 s.',
+        hint: 'Centra la palanca y baja la potencia hasta la mitad.',
       },
       'rcPlaneTurns.turnAway': {
-        prompt: 'Alabea suave a la izquierda por las dos primeras puertas.',
-        hint: 'Usa giros suaves y un poco de elevador atrás para mantener la altura.',
+        prompt: 'Alabea a la izquierda por los dos aros.',
+        hint: 'Inclina las alas para girar. La altura se mantiene por ti.',
+      },
+      'rcPlaneTurns.turnHeight': {
+        prompt: 'Alabea otra vez a la izquierda, un toque atrás para no bajar.',
+        hint: 'Un ala inclinada sustenta menos: tira un poco.',
+      },
+      'rcPlaneTurns.soloOval': {
+        prompt: 'Por tu cuenta: el óvalo entero por cuatro aros.',
+        hint: 'Alabea, un toque atrás, y nivela las alas al salir de cada giro.',
       },
       'rcPlaneTurns.flyBack': {
-        prompt: 'Gira de vuelta hacia ti pasando por las puertas de regreso.',
-        hint: 'Al volar hacia ti se invierten izquierda y derecha — corrige hacia el ala más baja.',
+        prompt: 'Gira hacia ti, por el aro.',
+        hint: 'Cuando viene hacia ti, lleva la palanca hacia el ala baja para nivelarlo.',
       },
       'rcPlaneTurns.completeOval': {
         prompt: 'Sigue la esfera luminosa alrededor del óvalo.',
         hint: 'Mantén un gas constante y alabea suave siguiendo la estela azul.',
       },
       'rcPlaneLanding.approachGates': {
-        prompt: 'Reduce gas y desciende por las dos puertas de aproximación.',
-        hint: 'Controla la altura con el gas y la velocidad con el cabeceo por la senda azul.',
+        prompt: 'Por tu cuenta: baja por los dos aros.',
+        hint: 'La potencia para la altura, el morro para la velocidad.',
+      },
+      'rcPlaneLanding.descend': {
+        prompt: 'Menos potencia: baja por los aros.',
+        hint: '¿Muy bajo? Un poco más de potencia. El morro sigue nivelado solo.',
+      },
+      'rcPlaneLanding.cutPower': {
+        prompt: 'Bajo y cerca de la pista: corta la potencia.',
+        hint: 'Hasta abajo del todo. El resto lo planea.',
+      },
+      'rcPlaneLanding.flare': {
+        prompt: 'Justo sobre el suelo, tira suavemente hacia atrás.',
+        hint: 'Toca suave y se detiene solo.',
       },
       'rcPlaneLanding.touchdown': {
-        prompt: 'Corta gas, recoge suave y detente sobre la pista.',
-        hint: 'Tira ligeramente del elevador justo sobre el asfalto para posar suave.',
+        prompt: 'Corta la potencia, tira suavemente y deja que se detenga.',
+        hint: 'Tira solo justo encima de la pista.',
       },
       'fpvHover.lowHover': {
         prompt: 'Da un poco de gas y mantén estacionario en el aro bajo.',

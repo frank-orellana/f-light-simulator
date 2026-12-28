@@ -365,8 +365,8 @@ export interface LessonStep {
 /** A label pointing at a part of the aircraft, textKey its i18n key. */
 export interface StepTag { part: PartCallout | 'propeller'; textKey: string }
 /** speed: airspeed as it was; height: as it was; wings: level; hover: a helicopter's or drone's height;
- *  easy: nothing, but the easy level flies whatever the player chose. */
-export type AutopilotHold = 'speed' | 'height' | 'wings' | 'hover' | 'easy';
+ *  straight: along the line it began on, on the ground and in the air; taxi: on the ground, a walking pace; easy: nothing, but the easy level flies whatever the player chose. */
+export type AutopilotHold = 'speed' | 'height' | 'wings' | 'hover' | 'straight' | 'taxi' | 'easy';
 
 export interface LessonDefinition {
   id: string;
@@ -1770,7 +1770,9 @@ export class TrainingRunner {
       warningKey = steerCue.direction < 0 ? 'steerLeft' : 'steerRight';
     }
 
-    const liveCue = this.computeLiveCue(step, state, controls, anchor, markers, warningKey, speedState, steerCue);
+    const cue = this.computeLiveCue(step, state, controls, anchor, markers, warningKey, speedState, steerCue);
+    // Never a cue for a control the player does not have on this step.
+    const liveCue = cue?.hint && step.lockControls?.includes(cue.hint.control) ? null : cue;
 
     if (evalRes.done) {
       this.recordStepScore(this.stepIndex, false);

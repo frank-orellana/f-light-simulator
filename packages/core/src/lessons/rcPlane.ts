@@ -1,5 +1,5 @@
 // RC airplane training track (Cadet 140 / Kestrel 160) on the RC strip anchor.
-import type { LessonDefinition, StepFail, ZoneSpec } from '../training.ts';
+import type { GateSpec, LessonDefinition, LessonStep, StepFail, StepView, ZoneSpec } from '../training.ts';
 import type { Vec3 } from '../math.ts';
 import { controlScene, openingSteps } from './controller.ts';
 
@@ -24,6 +24,65 @@ const AIR_FAILS: readonly StepFail[] = [
   { kind: 'timeout', seconds: 90 },
   { kind: 'maxDistance', radius: 600 },
 ];
+
+// The lessons after the first practise one thing a step, the rest held for the player, and end with
+// all of it flown alone: only that part is graded (docs/TRAINING.md, "Principles").
+/** How long the line that hands a control over shows, s: the held ones are still held. */
+const HAND_OVER = 2.5;
+
+/** Follows the RC parallel taxiway north, curves right across the mid connector, and joins the RC strip. */
+const TAXI_GUIDE: readonly Vec3[] = [
+  [0, 0.16, 12], [0, 0.16, 24], [0, 0.16, 35], [3, 0.16, 41.5], [8.5, 0.16, 42], [15, 0.16, 43.5], [17, 0.16, 50],
+];
+const TAXI_GATES: readonly GateSpec[] = [
+  { at: [0, 1.8, 24], radius: 5.5 },
+  { at: [8.5, 1.8, 42], radius: 5.5, headingOffset: Math.PI / 2 },
+];
+const TAXI_SPEED = { min: 2.0, max: 5.0, warnAbove: 6.0 };
+const TAXI_TRACK = { softOffset: 2.8, warnOffset: 4.8, control: 'yaw' } as const;
+const TAXI_FAILS: readonly StepFail[] = [
+  { kind: 'offGround', reasonKey: 'leftGround' },
+  { kind: 'overshoot', zone: TAXI_STOP_BOX, margin: 8, reasonKey: 'overshotBox' },
+];
+const stopInBox = (view: StepView) => ({
+  view,
+  controlHint: { control: 'throttle', direction: -1 },
+  speedGuide: { min: 0, max: 2.0, warnAbove: 5.5 },
+  trackGuide: { softOffset: 3.0, warnOffset: 5.5, control: 'yaw' },
+  hintAfter: 12,
+  checkpoint: { anchor: 'rcTaxi', offset: [17, 0, 42] },
+  goal: { kind: 'zone', zone: TAXI_STOP_BOX, onGround: true, maxSpeed: 1.5, holdSeconds: 0.8 },
+  fail: [
+    { kind: 'overshoot', zone: TAXI_STOP_BOX, margin: 5, reasonKey: 'overshotBox' },
+    { kind: 'offGround', reasonKey: 'leftGround' },
+  ],
+} as const satisfies Partial<LessonStep>);
+
+const CLIMB_GUIDE: readonly Vec3[] = [[0, 0.2, 22], [0, 0.6, 42], [0, 3.5, 65], [0, 9, 85], [0, 14, 100]];
+const CLIMB_GATES: readonly GateSpec[] = [{ at: [0, 14, 100], radius: 11 }, { at: [0, 28, 180], radius: 13 }];
+
+const OVAL_START = { anchor: 'rcStrip', offset: [0, 30, 0] as Vec3, speed: 14 };
+const OVAL_GATES: readonly GateSpec[] = [
+  { at: [0, 30, 70], headingOffset: 0, radius: 15 },
+  { at: [-50, 30, 120], headingOffset: -Math.PI / 2, radius: 17 },
+  { at: [-90, 30, 40], headingOffset: Math.PI, radius: 17 },
+  { at: [-65, 30, -35], headingOffset: Math.PI * 0.75, radius: 17 },
+];
+
+const APPROACH_START = { anchor: 'rcStrip', offset: [0, 34, -185] as Vec3, speed: 13 };
+const SHORT_FINAL = { anchor: 'rcStrip', offset: [0, 6, -55] as Vec3, speed: 12 };
+const APPROACH_GATES: readonly GateSpec[] = [{ at: [0, 21, -115], radius: 12 }, { at: [0, 8, -35], radius: 10 }];
+/** What less power alone does with the nose level: a shallower way down than the approach's. */
+const DESCENT_GATES: readonly GateSpec[] = [{ at: [0, 27, -115], radius: 12 }, { at: [0, 19, -35], radius: 12 }];
+const LAND = {
+  controlHint: { control: 'pitch', direction: 1 },
+  hintAfter: 18,
+  checkpoint: SHORT_FINAL,
+  // Continues monotonically past gate 2 (-35) down onto the strip with no backward bend.
+  guidePath: [[0, 3.2, -5], [0, 0.5, 30], [0, 0.2, 80]],
+  goal: { kind: 'landing', zone: LANDING_STRIP_ZONE, maxSinkRate: 4, stopSpeed: 2, maxThrottle: 0.2, holdSeconds: 0.6 },
+  fail: [{ kind: 'overshoot', zone: LANDING_STRIP_ZONE, margin: 15, reasonKey: 'overshotRunway' }],
+} as const satisfies Partial<LessonStep>;
 
 export const RC_PLANE_LESSONS: readonly LessonDefinition[] = [
   {
@@ -155,139 +214,59 @@ export const RC_PLANE_LESSONS: readonly LessonDefinition[] = [
     recommendedView: 'ground',
     spawn: { anchor: 'rcTaxi' },
     steps: [
-      // First seen from behind the airplane, then a second time from the ground, as an RC pilot.
+      // Seen from behind the airplane: power, then steering, then both to stop.
       {
-        id: 'taxi-gates',
-        promptKey: 'rcPlaneControls.taxiGates',
-        view: 'chase',
+        id: 'roll-ahead', promptKey: 'rcPlaneControls.rollAhead', view: 'chase',
+        autopilot: ['straight'], lockControls: ['roll', 'pitch', 'yaw'],
         controlHint: { control: 'throttle', direction: 1 },
-        speedGuide: { min: 2.0, max: 5.0, warnAbove: 6.0 },
-        trackGuide: { softOffset: 2.8, warnOffset: 4.8, control: 'yaw' },
+        speedGuide: TAXI_SPEED,
+        after: { textKey: 'steerYours', seconds: HAND_OVER },
         hintAfter: 15,
         checkpoint: { anchor: 'rcTaxi' },
-        // Follows the RC parallel taxiway north, curves right across the mid connector, and joins the RC strip.
-        guidePath: [
-          [0, 0.16, 12],
-          [0, 0.16, 24],
-          [0, 0.16, 35],
-          [3, 0.16, 41.5],
-          [8.5, 0.16, 42],
-          [15, 0.16, 43.5],
-          [17, 0.16, 50],
-        ],
+        guidePath: TAXI_GUIDE.slice(0, 3),
+        goal: { kind: 'gateSequence', forgiving: true, weight: 0, gates: [TAXI_GATES[0]] },
+        fail: TAXI_FAILS,
+      },
+      {
+        id: 'steer', promptKey: 'rcPlaneControls.steer', view: 'chase',
+        autopilot: ['taxi'], lockControls: ['throttle', 'roll', 'pitch'],
+        controlHint: { control: 'yaw', direction: 1 },
+        trackGuide: TAXI_TRACK,
+        after: { textKey: 'powerYours', seconds: HAND_OVER },
+        hintAfter: 15,
+        checkpoint: { anchor: 'rcTaxi', offset: [0, 0, 24] },
+        guidePath: TAXI_GUIDE.slice(3),
+        goal: { kind: 'gateSequence', forgiving: true, weight: 0, gates: [TAXI_GATES[1]] },
+        fail: TAXI_FAILS,
+      },
+      {
+        ...stopInBox('chase'), id: 'stop-in-box', promptKey: 'rcPlaneControls.stopInBox',
+        scoreWeight: 0, after: { textKey: 'allYours', seconds: HAND_OVER },
+      },
+      // The whole of it, from the ground, as an RC pilot: what the lesson is graded on.
+      {
+        id: 'taxi-gates-rc', promptKey: 'rcPlaneControls.taxiGatesRc', view: 'ground',
+        checkpoint: { anchor: 'rcTaxi' }, teleportOnEnter: true, fade: true,
+        controlHint: { control: 'throttle', direction: 1 },
+        speedGuide: TAXI_SPEED,
+        trackGuide: TAXI_TRACK,
+        hintAfter: 15,
+        guidePath: TAXI_GUIDE,
         markers: [
           {
             kind: 'path',
             points: [[0, 0, 8], [0, 0, 20], [0, 0, 32], [4, 0, 42], [11, 0, 42]],
             hitRadius: 4.5,
-            weight: 15,
+            weight: 20,
             labelKey: 'boxes',
           },
         ],
-        goal: {
-          kind: 'gateSequence',
-          forgiving: true,
-          weight: 15,
-          labelKey: 'rings',
-          gates: [
-            { at: [0, 1.8, 24], radius: 5.5 },
-            { at: [8.5, 1.8, 42], radius: 5.5, headingOffset: Math.PI / 2 },
-          ],
-        },
-        fail: [
-          { kind: 'offGround', reasonKey: 'leftGround' },
-          { kind: 'overshoot', zone: TAXI_STOP_BOX, margin: 8, reasonKey: 'overshotBox' },
-        ],
+        goal: { kind: 'gateSequence', forgiving: true, weight: 40, labelKey: 'rings', gates: TAXI_GATES },
+        fail: TAXI_FAILS,
       },
       {
-        id: 'stop-in-box',
-        promptKey: 'rcPlaneControls.stopInBox',
-        view: 'chase',
-        controlHint: { control: 'throttle', direction: -1 },
-        speedGuide: { min: 0, max: 2.0, warnAbove: 5.5 },
-        trackGuide: { softOffset: 3.0, warnOffset: 5.5, control: 'yaw' },
-        scoreWeight: 20,
-        scoreLabelKey: 'stopBox',
-        hintAfter: 12,
-        checkpoint: { anchor: 'rcTaxi', offset: [17, 0, 42] },
-        goal: {
-          kind: 'zone',
-          zone: TAXI_STOP_BOX,
-          onGround: true,
-          maxSpeed: 1.5,
-          holdSeconds: 0.8,
-        },
-        fail: [
-          { kind: 'overshoot', zone: TAXI_STOP_BOX, margin: 5, reasonKey: 'overshotBox' },
-          { kind: 'offGround', reasonKey: 'leftGround' },
-        ],
-      },
-      {
-        id: 'taxi-gates-rc',
-        promptKey: 'rcPlaneControls.taxiGatesRc',
-        teleportOnEnter: true,
-        view: 'ground',
-        controlHint: { control: 'throttle', direction: 1 },
-        speedGuide: { min: 2.0, max: 5.0, warnAbove: 6.0 },
-        trackGuide: { softOffset: 2.8, warnOffset: 4.8, control: 'yaw' },
-        hintAfter: 15,
-        checkpoint: { anchor: 'rcTaxi' },
-        // Follows the RC parallel taxiway north, curves right across the mid connector, and joins the RC strip.
-        guidePath: [
-          [0, 0.16, 12],
-          [0, 0.16, 24],
-          [0, 0.16, 35],
-          [3, 0.16, 41.5],
-          [8.5, 0.16, 42],
-          [15, 0.16, 43.5],
-          [17, 0.16, 50],
-        ],
-        markers: [
-          {
-            kind: 'path',
-            points: [[0, 0, 8], [0, 0, 20], [0, 0, 32], [4, 0, 42], [11, 0, 42]],
-            hitRadius: 4.5,
-            weight: 15,
-            labelKey: 'boxes',
-          },
-        ],
-        goal: {
-          kind: 'gateSequence',
-          forgiving: true,
-          weight: 15,
-          labelKey: 'rings',
-          gates: [
-            { at: [0, 1.8, 24], radius: 5.5 },
-            { at: [8.5, 1.8, 42], radius: 5.5, headingOffset: Math.PI / 2 },
-          ],
-        },
-        fail: [
-          { kind: 'offGround', reasonKey: 'leftGround' },
-          { kind: 'overshoot', zone: TAXI_STOP_BOX, margin: 8, reasonKey: 'overshotBox' },
-        ],
-      },
-      {
-        id: 'stop-in-box-rc',
-        promptKey: 'rcPlaneControls.stopInBoxRc',
-        view: 'ground',
-        controlHint: { control: 'throttle', direction: -1 },
-        speedGuide: { min: 0, max: 2.0, warnAbove: 5.5 },
-        trackGuide: { softOffset: 3.0, warnOffset: 5.5, control: 'yaw' },
-        scoreWeight: 20,
-        scoreLabelKey: 'stopBox',
-        hintAfter: 12,
-        checkpoint: { anchor: 'rcTaxi', offset: [17, 0, 42] },
-        goal: {
-          kind: 'zone',
-          zone: TAXI_STOP_BOX,
-          onGround: true,
-          maxSpeed: 1.5,
-          holdSeconds: 0.8,
-        },
-        fail: [
-          { kind: 'overshoot', zone: TAXI_STOP_BOX, margin: 5, reasonKey: 'overshotBox' },
-          { kind: 'offGround', reasonKey: 'leftGround' },
-        ],
+        ...stopInBox('ground'), id: 'stop-in-box-rc', promptKey: 'rcPlaneControls.stopInBoxRc',
+        scoreWeight: 40, scoreLabelKey: 'stopBox',
       },
     ],
   },
@@ -298,51 +277,69 @@ export const RC_PLANE_LESSONS: readonly LessonDefinition[] = [
     spawn: { anchor: 'rcStrip' },
     steps: [
       {
-        id: 'roll-out',
-        promptKey: 'rcPlaneTakeoff.rollOut',
+        id: 'roll-out', promptKey: 'rcPlaneTakeoff.rollOut',
+        autopilot: ['straight'], lockControls: ['roll', 'pitch', 'yaw'],
         controlHint: { control: 'throttle', direction: 1 },
-        trackGuide: { softOffset: 2.8, warnOffset: 5.0, control: 'yaw' },
         hintAfter: 10,
-        goal: {
-          kind: 'gateSequence',
-          forgiving: true,
-          weight: 20,
-          labelKey: 'rings',
-          gates: [{ at: [0, 1.4, 30], radius: 5.5 }],
-        },
+        after: { textKey: 'noseYours', seconds: 1 },
+        goal: { kind: 'gateSequence', forgiving: true, weight: 0, gates: [{ at: [0, 1.4, 20], radius: 5.5 }] },
       },
       {
-        id: 'liftoff',
-        promptKey: 'rcPlaneTakeoff.liftoff',
+        id: 'liftoff', promptKey: 'rcPlaneTakeoff.liftoff',
+        autopilot: ['straight'], lockControls: ['roll', 'yaw'],
         controlHint: { control: 'pitch', direction: 1 },
-        scoreWeight: 20,
-        scoreLabelKey: 'takeoff',
+        scoreWeight: 0,
         hintAfter: 10,
-        guidePath: [[0, 0.2, 22], [0, 0.6, 42], [0, 3.5, 65], [0, 9, 85], [0, 14, 100]],
+        guidePath: CLIMB_GUIDE,
         goal: { kind: 'takeoff', minAgl: 2.5 },
       },
       {
-        id: 'climb-gates',
-        promptKey: 'rcPlaneTakeoff.climbGates',
+        id: 'climb-gates', promptKey: 'rcPlaneTakeoff.climbGates',
+        autopilot: ['straight'], lockControls: ['roll', 'yaw'],
         controlHint: { control: 'pitch', direction: 1 },
         hintAfter: 18,
         checkpoint: { anchor: 'rcStrip', offset: [0, 10, 55], speed: 14 },
+        goal: { kind: 'gateSequence', forgiving: true, weight: 0, gates: CLIMB_GATES },
+      },
+      {
+        id: 'level-out', promptKey: 'rcPlaneTakeoff.levelOut',
+        autopilot: ['straight'], lockControls: ['roll', 'yaw'],
+        controlHint: { control: 'pitch', direction: -1 },
+        scoreWeight: 0,
+        hintAfter: 15,
+        checkpoint: { anchor: 'rcStrip', offset: [0, 30, 180], speed: 14 },
+        // The stick let go, not only a height it climbs through.
         goal: {
-          kind: 'gateSequence',
-          forgiving: true,
-          weight: 40,
-          labelKey: 'rings',
-          gates: [
-            { at: [0, 14, 100], radius: 11 },
-            { at: [0, 28, 180], radius: 13 },
-          ],
+          kind: 'all', holdSeconds: 2,
+          goals: [{ kind: 'altitude', minAgl: 15, maxAgl: 70 }, { kind: 'control', control: 'pitch', min: -0.15, max: 0.15 }],
         },
       },
       {
-        id: 'level-out',
-        promptKey: 'rcPlaneTakeoff.levelOut',
+        id: 'power-back', promptKey: 'rcPlaneTakeoff.powerBack',
+        autopilot: ['straight'], lockControls: ['roll', 'yaw'],
+        controlHint: { control: 'throttle', direction: -1 },
+        scoreWeight: 0,
+        after: { textKey: 'allYours', seconds: HAND_OVER },
+        checkpoint: { anchor: 'rcStrip', offset: [0, 30, 180], speed: 14 },
+        goal: { kind: 'control', control: 'throttle', min: 0.35, max: 0.7, holdSeconds: 1.5 },
+      },
+      // The whole of it, alone: what the lesson is graded on.
+      {
+        id: 'solo-takeoff', promptKey: 'rcPlaneTakeoff.soloTakeoff',
+        checkpoint: { anchor: 'rcStrip' }, teleportOnEnter: true, fade: true,
+        controlHint: { control: 'throttle', direction: 1 },
+        trackGuide: { softOffset: 2.8, warnOffset: 5.0, control: 'yaw' },
+        hintAfter: 25,
+        guidePath: CLIMB_GUIDE,
+        goal: {
+          kind: 'gateSequence', forgiving: true, weight: 75, labelKey: 'takeoff',
+          gates: [{ at: [0, 1.4, 20], radius: 5.5 }, ...CLIMB_GATES],
+        },
+      },
+      {
+        id: 'solo-level', promptKey: 'rcPlaneTakeoff.soloLevel',
         controlHint: { control: 'pitch', direction: 0 },
-        scoreWeight: 20,
+        scoreWeight: 25,
         scoreLabelKey: 'levelOut',
         hintAfter: 15,
         checkpoint: { anchor: 'rcStrip', offset: [0, 30, 180], speed: 14 },
@@ -354,41 +351,43 @@ export const RC_PLANE_LESSONS: readonly LessonDefinition[] = [
     id: 'rc-plane-turns',
     track: 'rcPlane',
     recommendedView: 'ground',
-    spawn: { anchor: 'rcStrip', offset: [0, 30, 0], speed: 14 },
+    spawn: OVAL_START,
     steps: [
       {
-        id: 'turn-away',
-        promptKey: 'rcPlaneTurns.turnAway',
+        id: 'turn-away', promptKey: 'rcPlaneTurns.turnAway',
+        autopilot: ['speed', 'height'], lockControls: ['throttle', 'pitch', 'yaw'],
         controlHint: { control: 'roll', direction: -1 },
+        after: { textKey: 'heightYours', seconds: HAND_OVER },
         hintAfter: 20,
-        checkpoint: { anchor: 'rcStrip', offset: [0, 30, 0], speed: 14 },
-        goal: {
-          kind: 'gateSequence',
-          forgiving: true,
-          weight: 35,
-          labelKey: 'rings',
-          gates: [
-            { at: [0, 30, 70], headingOffset: 0, radius: 15 },
-            { at: [-50, 30, 120], headingOffset: -Math.PI / 2, radius: 17 },
-          ],
-        },
+        checkpoint: OVAL_START,
+        goal: { kind: 'gateSequence', forgiving: true, weight: 0, gates: OVAL_GATES.slice(0, 2) },
       },
       {
-        id: 'fly-back',
-        promptKey: 'rcPlaneTurns.flyBack',
+        id: 'turn-height', promptKey: 'rcPlaneTurns.turnHeight',
+        autopilot: ['speed'], lockControls: ['throttle', 'yaw'],
         controlHint: { control: 'roll', direction: -1 },
+        alsoHints: [{ control: 'pitch', direction: 1 }],
+        after: { textKey: 'sidesSwap', seconds: HAND_OVER },
+        hintAfter: 20,
+        checkpoint: { anchor: 'rcStrip', offset: [-50, 30, 120], headingOffset: -Math.PI / 2, speed: 14 },
+        goal: { kind: 'gateSequence', forgiving: true, weight: 0, gates: OVAL_GATES.slice(2, 3) },
+      },
+      {
+        id: 'fly-back', promptKey: 'rcPlaneTurns.flyBack',
+        autopilot: ['speed'], lockControls: ['throttle', 'yaw'],
+        controlHint: { control: 'roll', direction: -1 },
+        after: { textKey: 'allYours', seconds: HAND_OVER },
         hintAfter: 22,
-        checkpoint: { anchor: 'rcStrip', offset: [-70, 30, 110], headingOffset: -Math.PI * 0.75, speed: 14 },
-        goal: {
-          kind: 'gateSequence',
-          forgiving: true,
-          weight: 40,
-          labelKey: 'rings',
-          gates: [
-            { at: [-90, 30, 40], headingOffset: Math.PI, radius: 17 },
-            { at: [-65, 30, -35], headingOffset: Math.PI * 0.75, radius: 17 },
-          ],
-        },
+        checkpoint: { anchor: 'rcStrip', offset: [-90, 30, 40], headingOffset: Math.PI, speed: 14 },
+        goal: { kind: 'gateSequence', forgiving: true, weight: 0, gates: OVAL_GATES.slice(3) },
+      },
+      // The whole oval, alone: what the lesson is graded on.
+      {
+        id: 'solo-oval', promptKey: 'rcPlaneTurns.soloOval',
+        checkpoint: OVAL_START, teleportOnEnter: true, fade: true,
+        controlHint: { control: 'roll', direction: -1 },
+        hintAfter: 25,
+        goal: { kind: 'gateSequence', forgiving: true, weight: 60, labelKey: 'rings', gates: OVAL_GATES },
       },
       {
         id: 'complete-oval',
@@ -398,7 +397,7 @@ export const RC_PLANE_LESSONS: readonly LessonDefinition[] = [
         checkpoint: { anchor: 'rcStrip', offset: [-65, 30, -35], headingOffset: Math.PI * 0.75, speed: 14 },
         goal: {
           kind: 'pursuit',
-          // Starts right ahead of fly-back's final gate [-65, 30, -35] (heading +135°) so the orb is immediately in view.
+          // Starts right ahead of the oval's final gate [-65, 30, -35] (heading +135°) so the orb is immediately in view.
           waypoints: [
             [-40, 30, -52],
             [-6, 30, -24],
@@ -413,7 +412,7 @@ export const RC_PLANE_LESSONS: readonly LessonDefinition[] = [
           maxSpeed: 17,
           captureRadius: 24,
           targetSeconds: 6,
-          weight: 25,
+          weight: 40,
           labelKey: 'pursuit',
         },
       },
@@ -423,15 +422,40 @@ export const RC_PLANE_LESSONS: readonly LessonDefinition[] = [
     id: 'rc-plane-landing',
     track: 'rcPlane',
     recommendedView: 'ground',
-    spawn: { anchor: 'rcStrip', offset: [0, 34, -185], speed: 13 },
+    spawn: APPROACH_START,
     steps: [
+      // Power alone brings it down, the nose level by itself.
+      {
+        id: 'descend', promptKey: 'rcPlaneLanding.descend',
+        autopilot: ['straight'], lockControls: ['roll', 'pitch', 'yaw'],
+        controlHint: { control: 'throttle', direction: -1 },
+        hintAfter: 15,
+        checkpoint: APPROACH_START,
+        goal: { kind: 'gateSequence', forgiving: true, weight: 0, gates: DESCENT_GATES },
+      },
+      // Low, whatever height the rings were left at.
+      {
+        id: 'cut-power', promptKey: 'rcPlaneLanding.cutPower',
+        autopilot: ['straight'], lockControls: ['roll', 'pitch', 'yaw'],
+        controlHint: { control: 'throttle', direction: -1 },
+        scoreWeight: 0,
+        after: { textKey: 'flareYours', seconds: 1 },
+        checkpoint: SHORT_FINAL, teleportOnEnter: true, fade: true,
+        goal: { kind: 'control', control: 'throttle', max: 0.1, holdSeconds: 0.2 },
+      },
+      {
+        ...LAND, id: 'flare', promptKey: 'rcPlaneLanding.flare',
+        autopilot: ['straight'], lockControls: ['throttle', 'roll', 'yaw'],
+        scoreWeight: 0, after: { textKey: 'allYours', seconds: HAND_OVER },
+      },
+      // The whole landing, alone: what the lesson is graded on.
       {
         id: 'approach-gates',
         promptKey: 'rcPlaneLanding.approachGates',
         controlHint: { control: 'throttle', direction: -1 },
         speedGuide: { min: 9, max: 14, warnAbove: 17, speedKind: 'air' },
         hintAfter: 22,
-        checkpoint: { anchor: 'rcStrip', offset: [0, 34, -185], speed: 13 },
+        checkpoint: APPROACH_START, teleportOnEnter: true, fade: true,
         markers: [
           {
             kind: 'path',
@@ -441,39 +465,13 @@ export const RC_PLANE_LESSONS: readonly LessonDefinition[] = [
             labelKey: 'boxes',
           },
         ],
-        goal: {
-          kind: 'gateSequence',
-          forgiving: true,
-          weight: 35,
-          labelKey: 'rings',
-          gates: [
-            { at: [0, 21, -115], radius: 12 },
-            { at: [0, 8, -35], radius: 10 },
-          ],
-        },
+        goal: { kind: 'gateSequence', forgiving: true, weight: 35, labelKey: 'rings', gates: APPROACH_GATES },
       },
       {
-        id: 'touchdown',
-        promptKey: 'rcPlaneLanding.touchdown',
-        controlHint: { control: 'pitch', direction: 1 },
+        ...LAND, id: 'touchdown', promptKey: 'rcPlaneLanding.touchdown',
         trackGuide: { softOffset: 3.5, warnOffset: 6.5, control: 'yaw' },
         scoreWeight: 45,
         scoreLabelKey: 'stopBox',
-        hintAfter: 18,
-        checkpoint: { anchor: 'rcStrip', offset: [0, 10, -45], speed: 12 },
-        // Continues monotonically past gate 2 (-35) down onto the strip with no backward bend.
-        guidePath: [[0, 3.2, -5], [0, 0.5, 30], [0, 0.2, 80]],
-        goal: {
-          kind: 'landing',
-          zone: LANDING_STRIP_ZONE,
-          maxSinkRate: 4,
-          stopSpeed: 2,
-          maxThrottle: 0.2,
-          holdSeconds: 0.6,
-        },
-        fail: [
-          { kind: 'overshoot', zone: LANDING_STRIP_ZONE, margin: 15, reasonKey: 'overshotRunway' },
-        ],
       },
     ],
   },

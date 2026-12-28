@@ -78,6 +78,7 @@ test('rc-plane-landing has a smooth monotonic approach guide and rc-plane-turns 
   const landing = findLesson('rc-plane-landing')!;
   const runner = new TrainingRunner(landing, TOWN_AIRFIELD, () => 0);
   runner.start();
+  while (runner.snapshot().stepId !== 'approach-gates') runner.skipStep();
   const guide = runner.snapshot().markers.find((m) => m.kind === 'guide');
   assert.ok(guide?.points && guide.points.length >= 15);
   for (let i = 1; i < guide.points.length; i++) {
@@ -90,8 +91,8 @@ test('rc-plane-landing has a smooth monotonic approach guide and rc-plane-turns 
 
   // Verify rc-plane-turns pursuit orb spawns directly in front of fly-back's final gate.
   const turns = findLesson('rc-plane-turns')!;
-  const flyBack = turns.steps[1].goal;
-  const oval = turns.steps[2].goal;
+  const flyBack = turns.steps.find((s) => s.id === 'solo-oval')!.goal;
+  const oval = turns.steps.find((s) => s.id === 'complete-oval')!.goal;
   assert.equal(flyBack.kind, 'gateSequence');
   assert.equal(oval.kind, 'pursuit');
   const lastGate = flyBack.gates[flyBack.gates.length - 1];
@@ -116,7 +117,7 @@ test('rc-plane-controls and real-plane-cockpit start off the runway and guide al
   assert.ok(rcSpawn.at[0] < -10, `rc-plane-controls should start off the RC strip, got x=${rcSpawn.at[0]}`);
   // The controls are met in rc-plane-controller: the taxi lesson starts at its taxi gates.
   const rcSnap = rcRunner.snapshot();
-  assert.equal(rcSnap.stepId, 'taxi-gates');
+  assert.equal(rcSnap.stepId, 'roll-ahead');
   const rcGuide = rcSnap.markers.find((m) => m.kind === 'guide');
   assert.ok(rcGuide?.points && rcGuide.points.length >= 10, 'RC taxiing lesson should emit a guide tube');
   const expectedRcX = rcSpawn.at[0] + Math.sin(rcSpawn.heading);

@@ -263,8 +263,14 @@ pictures). Nothing is copied here, so the lesson is the source. The reasons, whi
   gamepad has it. It goes after 6 s, or at once when the player pauses; the lesson does not wait for it.
   Going into VR before scene 2 is done shows the step there.
 - **Taxi, landing and the rest** are later lessons, in the same style (banners, tags, the picture),
-  assuming the player knows this lesson. The taxi lesson (`rc-plane-controls`) keeps its gates and stop
-  box, first in the chase view, then "Now as an RC pilot" in the ground view (RC airplanes only).
+  assuming the player knows this lesson. Each moment shows and asks only what it teaches; the four RC
+  airplane lessons do so (the other tracks once Frank has tried these):
+  - Practice first: one control, the rest held (`lockControls`, and `autopilot` where letting go is not
+    enough: `straight` keeps the line). A cue never asks for a held control.
+  - A control given back is said on screen (`after`: "Now you hold the height too").
+  - It ends with the whole task alone, nothing held; only that part has points.
+  - No more steps than things to learn. `rcPlaneLessons.test.ts` keeps these rules and flies the lessons:
+    the practice at every assist level, the rest from Trainer to Sport.
 
 ### The other tracks (untried by Frank)
 
@@ -349,7 +355,7 @@ All optional, so other lessons are unchanged:
 - `LessonStep.banner` (the big message's key), `freeze` (the world paused, the controls still
   read, so "try" goals pass, and an airplane's surfaces follow them: `FlightModel.pose`, eased back
   when it flies; it lasts through the step's `after`), `tag` (`{ part, textKey }`), `autopilot` (what `autopilot.ts`
-  holds: `speed`, `height`, `wings`, `hover`, `easy`; the player's input on those axes is
+  holds: `speed`, `height`, `wings`, `hover`, `straight`, `taxi`, `easy`; the player's input on those axes is
   replaced, not added), `after` (the notice or "Good!" as a banner for `seconds`, in place of
   `STEP_COMPLETE_PAUSE`), `fade` (with `teleportOnEnter`; the snapshot's `fade` 0..1: VR a dark
   sphere round the head, flat a full-window fade), `sceneStart` (a failure goes back to the
@@ -393,10 +399,10 @@ Before takeoff at the start of `real-plane-takeoff`, Before lift-off at the star
 
 | Lesson ID | Assist | Anchor & spawn | Steps (goals & 3D markers) |
 |---|---|---|---|
-| `rc-plane-controls` | `trainer` | `rcStrip` (ground) | 1. **Check sticks**: move aileron, elevator, rudder (watch surfaces move on model). 2. **Add gentle throttle**: roll forward onto the strip. 3. **Taxi through 2 ground gates** along `x = 0` using rudder. 4. **Stop in taxi zone**: cut throttle and slow to a stop inside the marked box. |
-| `rc-plane-takeoff` | `trainer` | `rcStrip` (ground) | 1. **Accelerate straight** through a runway centerline gate. 2. **Lift off**: pull gentle elevator (`onGround === false`). 3. **Steady climb**: fly through 2 rising climb gates to 25–40 m AGL. 4. **Level out**: hold 25–45 m AGL for 3 s. |
-| `rc-plane-turns` | `trainer` | `rcStrip` (airborne, 30 m AGL, 14 m/s) | 1. **Turn away**: bank left through 2 outbound gates (90° then 180°). 2. **Fly back toward yourself** (teaches reversed left/right RC orientation) through a wide return gate or following a gentle **pursuit orb** oval. 3. **Complete a smooth figure-8 / full oval** staying inside sight. |
-| `rc-plane-landing` | `trainer` | `rcStrip` (airborne on base/final, 25 m AGL, 14 m/s, aligned toward strip) | 1. **Align with the strip**: pass through 2 descending approach gates (glideslope chevrons). 2. **Ease off throttle & flare**: cross threshold below 6 m AGL. 3. **Touch down & stop**: land inside the `rcStrip` landing zone without crashing and roll to a slow speed. |
+| `rc-plane-controls` | `trainer` | `rcStrip` (ground) | Practice, chase view: 1. **Power** alone, held straight. 2. **Rudder** along the guide, the power held. 3. **Stop in the box**. Then alone, ground view: 4. **Taxi through 2 gates**. 5. **Stop in the box**. |
+| `rc-plane-takeoff` | `trainer` | `rcStrip` (ground) | Practice, kept straight and the wings level: 1. **Full power** down the strip. 2. **Lift off**. 3. **Climb** through 2 rings. 4. **Level the nose**. 5. **Ease the power back**. Then alone: 6. **Take off and climb** through 3 rings. 7. **Level out** and hold it for 3 s. |
+| `rc-plane-turns` | `trainer` | `rcStrip` (airborne, 30 m AGL, 14 m/s) | Practice: 1. **Turn away** through 2 rings, height and speed held. 2. **Turn holding the height**, the speed held. 3. **Turn towards yourself**: left and right swap. Then alone: 4. **The whole oval** through 4 rings. 5. **Follow the pursuit orb**. |
+| `rc-plane-landing` | `trainer` | `rcStrip` (airborne on base/final, 25 m AGL, 14 m/s, aligned toward strip) | Practice, kept straight: 1. **Less power** brings it down through 2 rings, the nose level. 2. Low, close to the strip: **cut the power**. 3. **Pull back** just above the ground. Then alone: 4. **The approach** through 2 rings. 5. **Touch down and stop** on the strip. |
 
 ### Track 2: Real planes (`realPlane` — Tourer · Cockpit view)
 
