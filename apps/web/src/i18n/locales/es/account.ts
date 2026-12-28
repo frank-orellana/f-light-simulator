@@ -110,6 +110,10 @@ export const account = {
       handle_cooldown: 'Espera 30 días desde el último cambio de usuario para elegir otro.',
       handle_taken: 'Ese usuario ya está en uso.',
       generic: 'Algo salió mal. Inténtalo de nuevo.',
+      invalid_otp: 'Ese código no es correcto. Revísalo o pide otro.',
+      otp_expired: 'Ese código caducó. Pide otro.',
+      too_many_attempts: 'Demasiados intentos con ese código. Pide otro.',
+      invalid_email_or_password: 'El correo o la contraseña no son correctos.',
     },
   },
 };

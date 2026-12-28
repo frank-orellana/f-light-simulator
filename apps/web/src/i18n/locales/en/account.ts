@@ -110,6 +110,10 @@ export const account = {
       handle_cooldown: 'Wait 30 days from your last handle change before choosing another.',
       handle_taken: 'That handle is already taken.',
       generic: 'Something went wrong. Please try again.',
+      invalid_otp: 'That code is not right. Check it, or send a new one.',
+      otp_expired: 'That code has expired. Send a new one.',
+      too_many_attempts: 'Too many wrong tries with that code. Send a new one.',
+      invalid_email_or_password: 'The email or the password is not right.',
     },
   },
 };
