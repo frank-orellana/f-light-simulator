@@ -29,10 +29,10 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
 - [ ] The National Mall (Frank's report 1226-VCYSM, open until this is done; how it stands: [SIGHTS.md](../SIGHTS.md), The National Mall). Not
       released to any store before Frank has looked. Under 15 MB packaged (10.5 now), no dearer than downtown Boston on a phone.
       - [ ] Too dear on the S21 (28 December, High, 120 Hz: 65 to 88 fps, downtown Boston 94; [PERFORMANCE.md](../PERFORMANCE.md), "National Mall").
-       First find what takes the time: from the air is the slowest and has the fewest draws, so it is not only those. The map's trees are 55 of
-       116 draws at the Monument (impostors and billboards, a draw a tile), but today's trees will be replaced. On the Blackview it holds 53 to 59 fps.
-     - [ ] Measure it on the kPad and the Quest. The ground in shared buffers is not measured by itself on phones, on any map.
-     - [ ] The pools' edges, the paths.
+        First find what takes the time: from the air is the slowest and has the fewest draws, so it is not only those. The map's trees are 55 of
+        116 draws at the Monument (impostors and billboards, a draw a tile), but today's trees will be replaced. On the Blackview it holds 53 to 59 fps.
+      - [ ] Measure it on the kPad and the Quest. The ground in shared buffers is not measured by itself on phones, on any map.
+      - [ ] The pools' edges, the paths.
       - [ ] The other copies of the repo have the old memorials, Capitol, White House and Potomac bridges (one that did this
         before the Capitol was made does it once more: that, the White House and the World War II Memorial are in `4685` `6267` and `6268.bin`, `4687/6268.bin`): there delete these in `apps/tools/geodata/data/places/tiles/city/14`:
         `4684` and `4685` `6267` to `6270.bin`, `4686/6268.bin`, `4687` `6266` to `6269.bin`, `4688` `6268` and `6269.bin`; then in `apps/tools/geodata`
