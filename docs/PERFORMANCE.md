@@ -102,7 +102,8 @@ Babylon's version. It needs a computer with a GPU and Playwright's Chromium
 | `pnpm bench` | Builds the game, runs the scenes on Low, Medium and High, checks them against the baseline and fails if one got worse |
 | `pnpm bench --save` | Keeps these numbers as the baseline (`apps/web/e2e/bench-baseline.json`, in git). Say why in the commit |
 | `pnpm bench --against main~3` | Builds that commit too, runs both in turns and compares times and pictures (High unless `--preset`) |
-| `pnpm bench --serve` | Serves the build on the LAN, for a phone or a headset (below) |
+| `pnpm bench --on SERIAL` | Measures on a phone, a tablet or a Quest on USB, untouched (On a phone or a headset); a laptop's name: at the station (below) |
+| `pnpm bench --serve` | Serves the build on the LAN, for a device that is not on USB (below) |
 | `pnpm bench --results` | Shows what each device measured last, in any copy of the repo, and the stutters noted while playing |
 | `pnpm bench --history` | A line for each run kept, with its commit and copy, to compare a change with earlier ones: `--device s21 --preset high --only woods`, `--commit 6b492e5f` |
 | `pnpm bench --servers` | The benchmark servers running now in any copy, and the commit each serves |
@@ -219,7 +220,10 @@ How it works in `apps/web/e2e/prof.ts`:
    and `adb -s $serial reverse --remove tcp:PORT`. Never clear another session's tunnels.
    If a reverse port is occupied, identify its owner or use a different server port.
 
-For actual fullscreen preset results use `pnpm bench --serve` instead. It also listens
+`pnpm prof --android` needs Chrome: it can't profile the dev app, so on the S21 Ultra it shows a page at 60 fps.
+
+For actual fullscreen preset results use `pnpm bench --on SERIAL` (On a phone or a headset). By hand:
+`pnpm bench --serve`. It also listens
 on the LAN, so use a trusted network. Substitute the printed port below. This route
 works over USB even with Wi-Fi off. Tap Start and let the browser enter fullscreen.
 
@@ -249,7 +253,12 @@ Navigating between builds in a reused tab can leave a blank canvas: use a fresh 
 
 ## On a phone or a headset
 
-- **The benchmark**, every couple of weeks or after a large visual change:
+- **On USB, one command, untouched:** `pnpm bench --on SERIAL --map national-mall --preset high` (serials: `adb devices`; several with commas, laptops
+  of the station among them). `--against REF` measures that commit first, then this copy; `--only`, `--note` as usual; what each layer costs is always included.
+  It takes the device's lock, opens a tab of its own, starts the benchmark, waits, shows the results, then closes the tab and puts back what it changed.
+  A Quest need not be worn. The S21 Ultra: add `--app`, which measures in the dev app at 120 fps. A phone at its lock screen is refused: Frank unlocks it.
+  Don't start two `--against` the same commit while either still builds: they share its copy. Code: `apps/web/e2e/usb.ts`.
+- **The benchmark by hand**, on a device that is not on USB:
   1. On the computer: `pnpm bench --serve`. It builds, then prints a short address.
   2. On the device, on the same Wi-Fi: open it, type the device's name (browsers don't tell the
      model, and Firefox gives several GPUs the same name) and tap Start. Charge it and leave it
@@ -302,8 +311,9 @@ How to compare on a device:
   and adb stopped answering).
 - The Quest's browser holds a page at 90 Hz: a result of 11.1 ms is that limit, and hides a difference. Draw the scene six
   times for each wait for the GPU and divide. Page loads of the same build differ by about 0.2 ms.
-- A Quest nobody wears gives a page no frames; its browser asks the wearer once to allow an address, then other
-  builds can be served at the same one (`adb reverse`). The bench's scenes (`show`, `run`) put the flat camera
+- **A Quest nobody wears does draw**, at its full 90 fps, once told it is worn: `pnpm bench --on` does it, by hand see TOOLS.md, "Drive a Quest 3 nobody
+  is wearing" (undo it after). If a page then gets no frames, its tracking has put it to rest: someone must move it. Its browser asks the wearer once to
+  allow an address, then other builds can be served at the same one (`adb reverse`). The bench's scenes (`show`, `run`) put the flat camera
   back even in a VR session, so they do not measure VR. GPU time in VR: the headset's log (`VrApi`, `App=`).
   Look at both eyes with `adb exec-out screencap -p`.
 - **Measure the S21 Ultra at 120 fps, in the dev app.** At 60 every build that manages 60 looks the same, and a loss from 110
@@ -319,6 +329,10 @@ How to compare on a device:
   `"http://127.0.0.1:PORT/?bench=manual&preset=high&map=national-mall"` the same way, call `__bench.show('mallFromAir')` in the
   page over `connectOverCDP`, then `adb exec-out screencap -p`. Compare builds with the same picture on the screen: a fix that moves the camera changes the
   cost by itself, so the older build needs that fix too.
+- **`work` is not a frame.** The benchmark's `work` adds script and GPU one after the other and waits for the GPU, which also makes the script look slower than
+  it is. It compares builds; to say what a part costs a player, compare the game's own frames with the part shown and hidden, at 120 Hz.
+- **To test the resolution**, set the hardware scaling and then hold it: `engine.setHardwareScalingLevel(n); engine.setHardwareScalingLevel = () => {}`.
+  `scene.ts` sets it back every frame, so without that the test changes nothing. Move the camera with `__bench.show({ eye, look })`: the world's origin follows it.
 - On the S21 Ultra, GPU cycles a frame (`/sys/class/kgsl/kgsl-3d0/gpu_clock_stats`: time busy at each clock)
   repeat within 1-2 %, where milliseconds move with the clock.
 - Battery saver on the Blackview over USB: `adb shell "dumpsys battery unplug; cmd power set-mode 1"`, and back:

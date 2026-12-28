@@ -44,7 +44,8 @@ will be wanted again, add an option rather than a throwaway. `--help` after `pnp
 | Know how long the start menu and the start of a flight take | `pnpm bench --menu`; `--against main~3` compares |
 | Find what makes it slow | `pnpm prof flight`: the functions, garbage, textures and meshes of one scene |
 | Know what the flight step allocates, per aircraft | `pnpm alloc` (`--aircraft whoop`, `--wind gusty`, `--field`, `--max 64` to fail above it; with `--field`, a run in which the aircraft crashes or lands, as heliPiston and tourer may, reads low): bytes and µs per step in Node; opt-in, too noisy for CI |
-| Measure on a phone, a headset or another computer | `pnpm bench --serve`, then `pnpm bench --results` |
+| Measure on a phone, a tablet or a Quest on USB without touching it | `pnpm bench --on SERIAL --map national-mall --preset high` (`--against REF`: that commit first; the S21 Ultra: with `--app`); a Quest need not be worn (PERFORMANCE.md, "On a phone or a headset") |
+| Measure on a device that is not on USB, or another computer | `pnpm bench --serve`, then `pnpm bench --results` |
 | Measure on a laptop without touching it | It keeps the station's page open (`pnpm bench --station`, port 4310); then `pnpm bench --on satellite` from any copy (PERFORMANCE.md, "The station") |
 | Compare with what any copy measured before, by commit | `pnpm bench --history --device s21` (PERFORMANCE.md, "Where results are kept") |
 | See which benchmark servers run, and what commit they serve | `pnpm bench --servers` |
@@ -159,7 +160,7 @@ Sizes on 2026-12-25: test 137.2 MB, of which Boston's scenery is 142 MB (its 3D 
 The test app is saved as `.cache/android/f-light-test.apk`; `pnpm android:smoke SERIAL --test` tests it.
 
 The APK requires Android 11 (API 30) or newer. Use the kPad for minimum-version tests.
-Use the BV4900Pro only with the browser and `pnpm bench --serve`.
+Use the BV4900Pro only with the browser (`pnpm bench --on BV4900ProUS0007641 --preset low`).
 
 Run `pnpm android` with JDK 21, Android SDK platform 37 (`sdkmanager
 "platforms;android-37.0"`), build-tools 36.0.0 and platform-tools. Set `JAVA_HOME` and `ANDROID_HOME` and put adb on PATH.

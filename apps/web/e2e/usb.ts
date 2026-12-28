@@ -1,0 +1,113 @@
+// pnpm bench --on SERIAL: the benchmark's page (src/dev/benchRunner.ts) on a phone, a tablet or a Quest on
+// USB, with no one touching it. It takes the device's lock, opens a tab in its browser (or, with --app, the
+// page of the dev app, at the screen's full speed: scripts/devices.mjs, fast), presses Start, waits until the
+// results are in, then closes its tab and puts back what it changed.
+import { execFile, execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
+import { chromium, type Page } from 'playwright';
+import { readResults, thisCopy, type From } from './perfStore.ts';
+
+const devicesScript = fileURLToPath(new URL('../../../scripts/devices.mjs', import.meta.url));
+const devices = (...args: string[]) => execFileSync(process.execPath, [devicesScript, ...args], { encoding: 'utf8' });
+/** A preset with its layers takes a slow phone about ten minutes; the page itself gives up on one that hangs. */
+const LONGEST_MS = 60 * 60_000;
+
+export interface UsbRun { id: string; serial: string; url: string; presets: string[]; query: Record<string, string>; from: From; app: boolean }
+
+/** The serials adb sees, ready to use. */
+export function usbDevices(): string[] {
+  try {
+    return execFileSync('adb', ['devices'], { encoding: 'utf8' }).split('\n').slice(1).map((one) => one.trim().split(/\s+/)).filter(([, state]) => state === 'device').map(([serial]) => serial);
+  } catch { return []; } // no adb: only the station's laptops
+}
+
+/** Holds the device while `use` runs; one this copy held before stays held. */
+export async function withDevice<T>(serial: string, use: () => Promise<T>): Promise<T> {
+  const held = devices('status').split('\n').some((one) => one.startsWith(serial) && /held by (\S+?),? /.exec(one)?.[1] === thisCopy().copy);
+  if (!held) devices('lock', serial, '--why', 'pnpm bench', '--for', '3h');
+  try {
+    return await use();
+  } finally {
+    if (!held) devices('unlock', serial);
+  }
+}
+
+/** What went wrong, a line each: none when every preset was measured. */
+export async function runOnUsb(run: UsbRun, say: (text: string) => void): Promise<string[]> {
+  const adb = (...args: string[]) => execFileSync('adb', ['-s', run.serial, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+  const undo: (() => unknown)[] = [];
+  try {
+    const search = new URLSearchParams({ bench: 'all', runs: 'full', presets: run.presets.join(','), ...run.query });
+    const page = run.app ? await appPage(run, undo) : await browserTab(run, adb, undo);
+    // Its results carry this run's name and note. Done in the page, so it works for older builds too (--against).
+    await page.addInitScript(({ id, from }) => {
+      const send = window.fetch.bind(window);
+      window.fetch = (to, init) => {
+        if (!/(^|\/)dev-perf$/.test(String(to)) || typeof init?.body !== 'string') return send(to, init);
+        const data = JSON.parse(init.body);
+        return send(to, { ...init, body: JSON.stringify({ ...data, session: `${data.session} ${id}`, from }) });
+      };
+    }, { id: run.id, from: run.from });
+    await page.goto(`${run.url}?${search}`);
+    await page.waitForFunction(() => !!document.querySelector('input')?.value, undefined, { timeout: 5000 }).catch(() => { /* a device never seen has no name yet */ });
+    await page.waitForTimeout(1000); // it asks if the map is there
+    const start = page.locator('button').last();
+    if (!await start.count()) return [await page.locator('body').innerText()];
+    await start.click();
+    say('measuring');
+    await page.waitForFunction(() => !document.querySelector('button'), undefined, { timeout: LONGEST_MS, polling: 2000 });
+    const mine = readResults<{ session?: string; preset: string; error?: string }>().filter((one) => one.session?.endsWith(` ${run.id}`));
+    say('done');
+    return run.presets.flatMap((preset) => {
+      const one = mine.find((result) => result.preset === preset);
+      return !one ? [`${preset}: no result came back`] : one.error ? [`${preset}: ${one.error}`] : [];
+    });
+  } catch (err) {
+    return [err instanceof Error ? err.message : String(err)];
+  } finally {
+    for (const step of undo.reverse()) try { await step(); } catch (err) { console.warn(`${run.serial}: ${String(err)}`); }
+  }
+}
+
+async function appPage(run: UsbRun, undo: (() => unknown)[]): Promise<Page> {
+  // Not `devices()`: this process serves the page, and cannot answer the phone while it waits for a command.
+  const { stdout: said } = await promisify(execFile)(process.execPath, [devicesScript, 'fast', run.serial, run.url], { timeout: 120_000 });
+  const endpoint = /connectOverCDP\('([^']+)'\)/.exec(said)?.[1];
+  if (!endpoint) throw new Error(said);
+  const browser = await chromium.connectOverCDP(endpoint, { timeout: 15_000 });
+  undo.push(() => browser.close()); // only lets go of it: unlocking closes the app
+  return browser.contexts()[0].pages()[0];
+}
+
+async function browserTab(run: UsbRun, adb: (...args: string[]) => string, undo: (() => unknown)[]): Promise<Page> {
+  const quest = /Quest/.test(adb('shell', 'getprop', 'ro.product.model'));
+  if (quest) { // draws with nobody wearing it (docs/TOOLS.md)
+    const before = adb('shell', 'settings', 'get', 'global', 'stay_on_while_plugged_in');
+    undo.push(() => adb('shell', 'settings', 'put', 'global', 'stay_on_while_plugged_in', before === 'null' ? '0' : before));
+    adb('shell', 'svc', 'power', 'stayon', 'true');
+  }
+  adb('shell', 'input', 'keyevent', 'KEYCODE_WAKEUP');
+  if (quest) {
+    undo.push(() => adb('shell', 'am', 'broadcast', '-a', 'com.oculus.vrpowermanager.prox_open'));
+    adb('shell', 'am', 'broadcast', '-a', 'com.oculus.vrpowermanager.prox_close');
+  }
+  if (/mDreamingLockscreen=true|isKeyguardShowing=true/.test(adb('shell', 'dumpsys', 'window'))) throw new Error('at its lock screen: ask Frank to unlock it');
+  const answers = () => adb('shell', 'cat', '/proc/net/unix').includes('@chrome_devtools_remote');
+  if (!quest || !answers()) adb('shell', 'monkey', '-p', quest ? 'com.oculus.browser' : 'com.android.chrome', '-c', 'android.intent.category.LAUNCHER', '1');
+  for (let i = 0; i < 20 && !answers(); i++) await new Promise((done) => setTimeout(done, 500));
+  const port = `tcp:${new URL(run.url).port}`;
+  adb('reverse', '--no-rebind', port, port);
+  undo.push(() => adb('reverse', '--remove', port));
+  const forward = adb('forward', 'tcp:0', 'localabstract:chrome_devtools_remote');
+  undo.push(() => adb('forward', '--remove', `tcp:${forward}`));
+  const devtools = `http://127.0.0.1:${forward}`;
+  // A browser that has just started hangs up for some seconds first.
+  for (let i = 0; i < 20 && !await fetch(`${devtools}/json/version`).then((r) => r.ok, () => false); i++) await new Promise((done) => setTimeout(done, 1000));
+  const browser = await chromium.connectOverCDP(devtools, { timeout: 15_000 });
+  undo.push(() => browser.close()); // only lets go of it
+  const page = await browser.contexts()[0].newPage();
+  undo.push(() => page.close());
+  await page.bringToFront();
+  return page;
+}

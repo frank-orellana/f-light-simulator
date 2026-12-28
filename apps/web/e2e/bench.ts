@@ -13,6 +13,9 @@
 //   pnpm bench --on satellite     measures there: no one has to touch it. Builds this copy, waits its turn,
 //                                 shows the results; satellite,pavilion: on both; with --against: that commit first,
 //                                 then this one; --layers: also what each layer of the scenes costs (slower)
+//   pnpm bench --on SERIAL        the same on a phone, a tablet or a Quest on USB (adb devices), Quest worn or not:
+//                                 it locks it, opens and closes its own tab; --app: in the dev app, at the
+//                                 screen's full speed (the S21 Ultra)
 //   pnpm bench --results          shows what devices measured last, by any copy of the repo on this
 //                                 computer, and their stutters; --device s21: of one;
 //                                 --details: also loading, and the long frames
@@ -45,6 +48,7 @@ import { openPlaces } from '../placesProxy.ts';
 import { announce, removeOldBuilds, saveResult, thisCopy } from './perfStore.ts';
 import { createStation, runOnStation, STATION_PORT, waitingPages } from './station.ts';
 import { line, median } from './table.ts';
+import { runOnUsb, usbDevices, withDevice } from './usb.ts';
 
 help(import.meta.url);
 
@@ -55,6 +59,7 @@ const { values: args } = parseArgs({
     history: { type: 'boolean' }, servers: { type: 'boolean' }, station: { type: 'boolean' }, on: { type: 'string' }, layers: { type: 'boolean' }, commit: { type: 'string' }, note: { type: 'string' }, against: { type: 'string' },
     preset: { type: 'string' }, aircraft: { type: 'string', default: 'tourer' }, only: { type: 'string' }, season: { type: 'string', default: 'summer' },
     size: { type: 'string', default: '1600x900' }, software: { type: 'boolean' }, device: { type: 'string' }, map: { type: 'string' }, details: { type: 'boolean' },
+    app: { type: 'boolean' },
     throttle: { type: 'string', default: '4' }, runs: { type: 'string', default: '3' },
   },
 });
@@ -123,20 +128,26 @@ async function station() {
   await new Promise(() => {});
 }
 
-/** Measures these builds, one after the other, on each of the devices waiting at the station. Whether all went well. */
+/** Measures these builds, one after the other, on each of the devices: on USB, or waiting at the station. Whether all went well. */
 async function onDevices(devices: string[], targets: { url: string; note?: string }[], presets: string[]) {
-  const jobs: string[] = [];
+  const jobs: string[] = [], usb = usbDevices();
   const query = Object.fromEntries(Object.entries({
     scenes: args.only, map: args.map, aircraft: args.aircraft, season: args.season, layers: args.layers ? '1' : undefined,
   }).filter((pair): pair is [string, string] => !!pair[1]));
   const failed = (await Promise.all(devices.map(async (device) => {
-    const wrong: string[] = [];
-    for (const { url, note } of targets) {
-      const id = randomUUID().slice(0, 8), from = thisCopy();
-      jobs.push(id);
-      from.note = [note, from.note].filter(Boolean).join(', ') || undefined;
-      wrong.push(...await runOnStation({ id, device, port: Number(new URL(url).port), presets, query, from }, (text) => console.log(`${device}, ${note ? `${note}, ` : ''}${text}`)));
-    }
+    const wrong: string[] = [], onUsb = usb.includes(device);
+    const measureAll = async () => {
+      for (const { url, note } of targets) {
+        const id = randomUUID().slice(0, 8), from = thisCopy();
+        const say = (text: string) => console.log(`${device}, ${note ? `${note}, ` : ''}${text}`);
+        jobs.push(id);
+        from.note = [note, from.note].filter(Boolean).join(', ') || undefined;
+        wrong.push(...onUsb ? await runOnUsb({ id, serial: device, url: new URL(url).origin, presets, query, from, app: !!args.app }, say)
+          : await runOnStation({ id, device, port: Number(new URL(url).port), presets, query, from }, say));
+      }
+    };
+    if (onUsb) await withDevice(device, measureAll).catch((err) => wrong.push(err instanceof Error ? err.message : String(err))); // held by another copy
+    else await measureAll();
     return wrong.map((one) => `${device}, ${one}`);
   }))).flat();
   showHistory({ jobs });
@@ -315,8 +326,9 @@ try {
   if (args.station) await station();
   const devices = args.on?.split(',');
   if (devices) {
-    const pages = await waitingPages();
-    if (!pages) throw new Error('No station runs on this computer: pnpm bench --station');
+    const usb = usbDevices(), atStation = devices.some((device) => !usb.includes(device));
+    const pages = atStation ? await waitingPages() : [];
+    if (!pages) throw new Error(`Not on USB: ${devices.filter((device) => !usb.includes(device)).join(', ')}; and no station runs on this computer: pnpm bench --station`);
     if (args.map && !await fetch(`http://127.0.0.1:${process.env.GEODATA_PORT ?? 8790}/places/index.json`).then((res) => res.ok, () => false)) {
       throw new Error('The scenery\'s server does not answer, so the city would be missing: pnpm --filter geodata dev');
     }

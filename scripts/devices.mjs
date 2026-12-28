@@ -163,6 +163,7 @@ async function fast(serial, target) {
   writeFileSync(TURNED, JSON.stringify(turned, null, 2) + '\n'); // first: a stopped run can then still be undone
   for (const [space, name, value] of FAST_SETTINGS) shell('settings', 'put', space, name, value);
   if (port) adb('-s', serial, 'reverse', `tcp:${port}`, `tcp:${port}`);
+  shell('am', 'force-stop', FAST_APP); // one left on an empty page by a stopped run would stay there
   shell('am', 'start', '-W', '-n', `${FAST_APP}/com.flightsimulator.flight.MainActivity`);
   if (mine.forward) try { adb('-s', serial, 'forward', '--remove', `tcp:${mine.forward}`); } catch { /* gone with the cable */ }
   mine.forward = adb('-s', serial, 'forward', 'tcp:0', `localabstract:webview_devtools_remote_${shell('pidof', '-s', FAST_APP)}`);
