@@ -5,11 +5,12 @@ import assert from 'node:assert/strict';
 import { createFlightModel } from '../src/aircraft.ts';
 import { rotate } from '../src/math.ts';
 import type { AircraftState } from '../src/flightModel.ts';
-import { NEUTRAL, type Controls } from '../src/input.ts';
+import { DigitalSticks, NEUTRAL, type Controls } from '../src/input.ts';
+import { ASSIST_LEVELS } from '../src/assist.ts';
 import { findLesson } from '../src/lessons.ts';
 import { FlightSession } from '../src/session.ts';
 import { TOWN_AIRFIELD } from '../src/town.ts';
-import { TrainingRunner } from '../src/training.ts';
+import { LOOK_THROW, TrainingRunner } from '../src/training.ts';
 import { TUTORIALS, TUTORIAL_TRACK_IDS, tutorialAircraft } from '../src/tutorials.ts';
 
 const FRAME = 1 / 60;
@@ -27,6 +28,21 @@ const PLAY: Record<string, Partial<Controls>> = {
   'tilt-forward': { pitch: -0.5 }, 'tilt-back': { pitch: 0.5 },
   'slide-right': { roll: 0.5 }, 'slide-left': { roll: -0.5 },
 };
+
+/** The controls an input gives when a hand asks for these: keys (and d-pads) through their ramp, a stick as it is. */
+const INPUTS: Record<string, () => (hands: Partial<Controls>) => Partial<Controls>> = {
+  keys: () => {
+    const keys = new DigitalSticks();
+    return (hands) => ({
+      ...hands, roll: keys.read('roll', hands.roll ?? 0, FRAME), pitch: keys.read('pitch', hands.pitch ?? 0, FRAME), yaw: keys.read('yaw', hands.yaw ?? 0, FRAME),
+    });
+  },
+  'a stick': () => (hands) => hands,
+};
+
+/** Both ways, a second and a half each: what an airplane's still step asks for. */
+const bothWays = (control: 'roll' | 'pitch' | 'yaw', t: number): Partial<Controls> => ({ [control]: t % 3 < 1.5 ? 0.8 : -0.8 });
+const STILL = { 'yaw-show': 'yaw', 'pitch-show': 'pitch', 'roll-show': 'roll' } as const;
 
 /**
  * Steers to the next ring as a beginner would, a bit of stick and no more: an airplane banks (and
@@ -47,9 +63,11 @@ function steer(runner: TrainingRunner, rotor: boolean, { position, orientation, 
 const TRACKS = TUTORIALS.filter(({ id }) => id.endsWith('-controller'));
 test('every track opens with one', () => assert.equal(TRACKS.length, TUTORIAL_TRACK_IDS.length));
 
-for (const headset of [true, false]) for (const tutorial of TRACKS) for (const { id: aircraft, flight } of tutorialAircraft(tutorial)) {
+for (const [input, read] of Object.entries(INPUTS)) for (const headset of [true, false]) for (const tutorial of TRACKS) for (const { id: aircraft, flight } of tutorialAircraft(tutorial)) {
   const { id, track } = tutorial;
-  test(`${id} can be played through on the ${aircraft}, ${headset ? 'in a headset' : 'on a screen'}, scene by scene, with keys-sized moves`, () => {
+  test(`${id} can be played through on the ${aircraft}, ${headset ? 'in a headset' : 'on a screen'}, scene by scene, with ${input}`, (t0) => {
+    t0.after(() => { DigitalSticks.whole = false; });
+    const through = read();
     const lesson = findLesson(id)!;
     const model = createFlightModel(flight!);
     const session = new FlightSession(TOWN_AIRFIELD, model);
@@ -66,9 +84,14 @@ for (const headset of [true, false]) for (const tutorial of TRACKS) for (const {
       if (snap.phase === 'lesson_complete') break;
       if (seen.at(-1) !== snap.stepId) seen.push(snap.stepId);
       if (snap.stepId === 'pause') runner.notePause();
-      const hands = snap.phase !== 'running' ? {} : snap.stepId.endsWith('rings') ? steer(runner, track === 'rcHeli' || track === 'realHeli' || track === 'fpvDrone', model.state) : PLAY[snap.stepId] ?? {};
+      const still = STILL[snap.stepId as keyof typeof STILL];
+      DigitalSticks.whole = snap.freeze;
+      const hands = snap.phase !== 'running' ? {} : snap.stepId.endsWith('rings') ? steer(runner, track === 'rcHeli' || track === 'realHeli' || track === 'fpvDrone', model.state)
+        : still && lesson.steps[snap.stepIndex].after ? through(bothWays(still, t)) : snap.stepId.endsWith('lift') ? PLAY[snap.stepId] : through(PLAY[snap.stepId] ?? {});
       const controls = runner.filterControls({ ...NEUTRAL, ...hands }, model.state, FRAME);
-      session.update(FRAME, controls, !snap.freeze);
+      const before = snap.freeze && structuredClone([model.state.position, model.state.orientation, model.state.velocity]);
+      session.update(FRAME, controls, snap.freeze ? 'still' : true);
+      if (before) assert.deepEqual([model.state.position, model.state.orientation, model.state.velocity], before, `moved while still on ${snap.stepId}`);
       runner.update(FRAME, model.state, controls, model.assist);
       assert.notEqual(runner.snapshot().failKey, 'crashed', `crashed on ${snap.stepId}`);
     }
@@ -79,6 +102,50 @@ for (const headset of [true, false]) for (const tutorial of TRACKS) for (const {
     assert.equal(rings, all, 'every ring can be flown');
     assert.ok(snap.grade.passed, `score ${snap.grade.score}`);
     assert.equal(snap.attempts, 1, 'no scene timed out or failed');
+  });
+}
+
+for (const tutorial of TRACKS.filter(({ track }) => track === 'rcPlane' || track === 'realPlane')) for (const { id: aircraft, flight } of tutorialAircraft(tutorial)) {
+  test(`${tutorial.id} on the ${aircraft}: still, each part goes all the way at every assist level, alone, and flying takes over with no jump`, () => {
+    for (const level of ASSIST_LEVELS) for (const [id, control] of Object.entries(STILL)) {
+      const model = createFlightModel(flight!);
+      const session = new FlightSession(TOWN_AIRFIELD, model);
+      session.assist = level;
+      const runner = new TrainingRunner(findLesson(tutorial.id)!, TOWN_AIRFIELD, (x, z) => session.sim.world.heightAt(x, z));
+      runner.on((e) => { if (e.type === 'spawn_requested') session.resetTo(e.spawn.at, e.spawn.heading, e.spawn.options); });
+      runner.start();
+      while (runner.snapshot().stepId !== id) runner.skipStep();
+      const parts = model.state.parts!;
+      const part = { yaw: 'rudder', pitch: 'elevator', roll: 'aileronRight' }[control] as 'rudder' | 'elevator' | 'aileronRight';
+      assert.ok(flight!.model === 'airplane');
+      const { wing, stabiliser, fin } = flight!.spec;
+      const frame = (hands: Partial<Controls>) => {
+        const controls = runner.filterControls({ ...NEUTRAL, ...hands }, model.state, FRAME);
+        session.update(FRAME, controls, runner.snapshot().freeze ? 'still' : true);
+        runner.update(FRAME, model.state, controls, model.assist);
+      };
+      const hold = (value: number, seconds: number) => { for (let t = 0; t < seconds; t += FRAME) frame({ roll: value, pitch: value, yaw: value }); };
+
+      hold(LOOK_THROW - 0.1, 3);
+      hold(1, 1);
+      assert.equal(runner.snapshot().phase, 'running', 'one way is not enough');
+      assert.equal(runner.snapshot().controlHint?.direction, -1, 'the hint asks for the other way');
+      const full = { yaw: fin!.rudder.throw, pitch: stabiliser.elevator.throw, roll: wing.aileron.throw }[control];
+      assert.ok(Math.abs(Math.abs(parts[part]) - full) < 0.01, `${level}: the ${part} is ${parts[part]} of ${full}`);
+      const end = parts[part];
+      for (const other of ['rudder', 'elevator', 'aileronRight'] as const) if (other !== part) assert.equal(parts[other], 0, `${level}: the ${other} stays`);
+      hold(-1, 0.8);
+      assert.ok(parts[part] * end < 0, 'and the other way');
+      const seen = runner.snapshot();
+      assert.deepEqual([seen.phase, seen.freeze, !!seen.tag, seen.partCallout !== null], ['step_complete', true, true, true], 'still, and still glowing, while the line shows');
+
+      // Flying again: the assists have it, and nothing jumps on the way.
+      let last = parts[part], most = 0;
+      while (runner.snapshot().stepId === id) { frame({ [control]: -1 }); last = parts[part]; }
+      assert.equal(model.assist, level);
+      for (let t = 0; t < 0.5; t += FRAME) { frame({}); most = Math.max(most, Math.abs(model.state.parts![part] - last)); last = model.state.parts![part]; }
+      assert.ok(most < Math.abs(end) * 0.35, `${level}: the ${part} jumped ${most} of ${end}`);
+    }
   });
 }
 

@@ -13,7 +13,7 @@ import { ComponentAirplane } from '@f-light/core/airplane';
 import { Helicopter } from '@f-light/core/helicopter';
 import { windIn } from '@f-light/core/wind';
 import { touch as newTouch } from '@f-light/core/world';
-import {     NEUTRAL } from '@f-light/core/input';
+import { DigitalSticks, NEUTRAL } from '@f-light/core/input';
 import { rotate, setVec, type Quat, type Vec3 } from '@f-light/core/math';
 import type {   KeySwitch } from '@f-light/core/keys';
 import {
@@ -933,6 +933,7 @@ function watchFlight(elapsed: number) {
 }
 
 function frame(elapsed: number) {
+  DigitalSticks.whole = !!trainingSnapshot.value?.freeze; // the parts all the way, with keys too
   // Sources are read even when their controls are unused: the calibration screen shows them.
   const input = inputs.read(Math.min(elapsed, 0.1));
   controllerActive.value = inputs.isActive(padSource) || inputs.isActive(xrSource);
@@ -982,11 +983,11 @@ function frame(elapsed: number) {
     : raceSnapshot.value?.holdControls ? NEUTRAL
     : missionRunner?.engineOut ? withEngineOut(controls)
     : controls;
-  // A lesson's step can hold the world still while it shows a control (the controls still read).
+  // A lesson's step can hold the world still while it shows a control: only the aircraft's parts move then.
   // Faster than life the hands' sticks count for less (core fastForward.ts), but not in a lesson or a race.
   if (trainingRunner || raceRunner) fastSticks.reset();
   const flownWith = trainingRunner || raceRunner ? flightControls : fastSticks.apply(flightControls, speed.value, running ? elapsed : 0);
-  session.update(stepDt, flownWith, running && !trainingSnapshot.value?.freeze);
+  session.update(stepDt, flownWith, running && trainingSnapshot.value?.freeze ? 'still' : running);
   if (replay.value && flying.value) stepReplay(stepDt);
   if (running) recordings?.sample(session, flightControls, flown.value);
   if (running) watchFlight(elapsed);

@@ -3,7 +3,7 @@
 // paused), tried, seen on the aircraft, then the next scene. Here: the scenes every track shares,
 // and the helicopters' and the drone's whole lesson. The airplanes' are in rcPlane.ts, realPlane.ts.
 import {
-  MEET_THROW, type AutopilotHold, type ControlHintName, type LessonDefinition, type LessonStep, type SpawnPose, type StepFail, type StepTag, type StepView,
+  LOOK_SECONDS, LOOK_THROW, MEET_THROW, type AutopilotHold, type ControlHintName, type LessonDefinition, type LessonStep, type SpawnPose, type StepFail, type StepTag, type StepView,
 } from '../training.ts';
 import type { Vec3 } from '../math.ts';
 import type { TutorialTrackId } from '../tutorials.ts';
@@ -31,14 +31,20 @@ export interface ControlScene {
   promptKey: string;
   /** The big message while it is shown, paused. */
   banner: string;
+  /**
+   * The aircraft's part follows the stick while paused (an airplane's surfaces), and this line says
+   * so once it has gone all the way both ways: only then does it fly. None: no part to see moving
+   * (helicopters, the drone), and any clear move goes on.
+   */
+  seen?: string;
   moves: readonly Move[];
 }
 
 /**
- * One control met in the air: shown with the world paused (the stick moved either way passes),
- * then moved each way in turn; the autopilot flies the rest. The scene starts faded in.
+ * One control met in the air: shown with the world paused (ControlScene.seen: its part watched
+ * both ways first), then moved each way in turn; the autopilot flies the rest. The scene starts faded in.
  */
-export function controlScene({ control, at, fail, autopilot, tag, promptKey, banner, moves }: ControlScene): LessonStep[] {
+export function controlScene({ control, at, fail, autopilot, tag, promptKey, banner, seen, moves }: ControlScene): LessonStep[] {
   const shared = {
     view: 'chase' as const, intro: true, promptKey, autopilot, fail,
     lockControls: (['throttle', 'roll', 'pitch', 'yaw'] as const).filter((c) => c !== control),
@@ -49,7 +55,10 @@ export function controlScene({ control, at, fail, autopilot, tag, promptKey, ban
       ...shared, id: `${control}-show`, banner,
       checkpoint: at, teleportOnEnter: true, fade: true, sceneStart: true, freeze: true,
       controlHint: { control, direction: 0 }, scoreWeight: 0,
-      goal: { kind: 'control', control, absMin: MEET_THROW, holdSeconds: 0.1 },
+      ...(seen && { after: { textKey: seen, seconds: 2.5 } }),
+      goal: seen
+        ? { kind: 'control', control, bothWays: LOOK_THROW, holdSeconds: LOOK_SECONDS }
+        : { kind: 'control', control, absMin: MEET_THROW, holdSeconds: 0.1 },
     },
     ...moves.map((m): LessonStep => ({
       ...shared, id: m.id, banner: m.banner,

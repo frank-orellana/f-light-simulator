@@ -22,6 +22,12 @@ export const DEFAULT_PASS_SCORE = 70;
  * than keys give (pitch keys stop at DIGITAL_FULL.pitch, input.ts), so every input passes.
  */
 export const MEET_THROW = 0.35;
+/**
+ * A part seen moving with the aircraft still: the stick nearly all the way (a worn one may not
+ * reach the end), each way, for this long in all, s. Keys go all the way then (DigitalSticks.whole).
+ */
+export const LOOK_THROW = 0.75;
+export const LOOK_SECONDS = 0.7;
 /** Seconds of a scene change's fade out, and again of its fade in (LessonStep.fade). */
 export const FADE_SECONDS = 0.4;
 /** Seconds the view stays dark between them, once the aircraft has moved: a jump seen in VR makes dizzy. */
@@ -95,6 +101,8 @@ export type StepGoal =
       max?: number;
       /** Passes when |value| >= absMin (useful for "move aileron either way"). */
       absMin?: number;
+      /** Passes once it has been this far each way, in any order, for holdSeconds in all on each side. */
+      bothWays?: number;
       holdSeconds?: number;
     }
   | {
@@ -332,7 +340,10 @@ export interface LessonStep {
   // "Your controller" (TRAINING.md): a beat of show, try, apply, notice.
   /** i18n key of the big message shown while the step runs. */
   banner?: string;
-  /** The world is paused during the step (the flight model is not stepped); the controls are still read. */
+  /**
+   * The world is paused during the step, and during its `after`: the flight model is not stepped, but
+   * its parts follow the sticks all the way (FlightModel.pose). No autopilot then.
+   */
   freeze?: boolean;
   /** A label on a part of the aircraft. */
   tag?: StepTag;
@@ -435,7 +446,7 @@ export interface TrainingSnapshot {
   nextTutorialId: string | null;
   /** The big message's i18n key, or null (LessonStep.banner, then LessonStep.after). */
   banner: string | null;
-  /** The world is paused: the App does not step the flight model. */
+  /** The world is paused: the flight model is not stepped, only its parts follow the sticks (FlightSession.update). */
   freeze: boolean;
   tag: StepTag | null;
   /** What the autopilot holds now (empty: nothing). */
@@ -613,6 +624,8 @@ function pathLength(pts: readonly Vec3[], loop: boolean): number {
 /** Per-node mutable runtime state for a StepGoal tree (reset on each step start / retry). */
 interface GoalRuntime {
   hold: number;
+  /** A control goal's bothWays: seconds so far to the + and to the - side. */
+  sides: [number, number];
   gateIndex: number;
   gateStatus?: ('pending' | 'passed' | 'missed')[];
   gateFlash?: number[];
@@ -629,6 +642,7 @@ interface GoalRuntime {
 function createGoalRuntime(goal: StepGoal): GoalRuntime {
   const rt: GoalRuntime = {
     hold: 0,
+    sides: [0, 0],
     gateIndex: 0,
     orbDist: 0,
     orbCaptured: 0,
@@ -716,6 +730,13 @@ function evaluateGoal(goal: StepGoal, rt: GoalRuntime, ctx: EvalContext, idPrefi
     case 'control': {
       const value = readControlValue(controls, goal.control);
       if (value === undefined) return { done: false, progress: 0 };
+      if (goal.bothWays !== undefined) {
+        const need = goal.holdSeconds ?? 0, { sides } = rt;
+        if (Math.abs(value) >= goal.bothWays) sides[value > 0 ? 0 : 1] += dt;
+        const seen = (s: number) => (need > 0 ? clamp01(s / need) : s > 0 ? 1 : 0);
+        const progress = (seen(sides[0]) + seen(sides[1])) / 2;
+        return { done: progress >= 1 - 1e-6, progress };
+      }
       const okMin = goal.min === undefined || value >= goal.min;
       const okMax = goal.max === undefined || value <= goal.max;
       const okAbs = goal.absMin === undefined || Math.abs(value) >= goal.absMin;
@@ -1147,10 +1168,25 @@ export class TrainingRunner {
    */
   filterControls(controls: Controls, state?: AircraftState, dt = 0): Controls {
     if (this.phase === 'lesson_complete') return controls;
-    // Locked first: the autopilot then flies what it holds, locked or not.
-    const holds = this.currentStep.autopilot;
+    // Locked first: the autopilot then flies what it holds, locked or not. Nothing flies while
+    // the aircraft stands still: only the part taught moves.
+    const holds = this.still() ? undefined : this.currentStep.autopilot;
     const free = this.lockedOut(controls);
     return holds?.length && state ? this.autopilot.apply(holds, free, state, dt) : free;
+  }
+
+  /** The aircraft stands still now: a step with freeze, and its `after` line. */
+  private still(): boolean {
+    const step = this.currentStep;
+    return !!step.freeze && (this.phase === 'running' || (this.phase === 'step_complete' && !!step.after));
+  }
+
+  /** The step's control hint; when it asks for both ways and one is done, the other. */
+  private hintNow(): ControlHint | null {
+    const { goal, controlHint } = this.currentStep;
+    if (!controlHint || this.phase !== 'running' || goal.kind !== 'control' || goal.bothWays === undefined) return controlHint ?? null;
+    const [plus, minus] = this.goalRt.sides.map((s) => s > 0 && s >= (goal.holdSeconds ?? 0));
+    return plus === minus ? controlHint : { ...controlHint, direction: plus ? -1 : 1 };
   }
 
   /** The controls with the step's locked ones neutral. */
@@ -1970,9 +2006,9 @@ export class TrainingRunner {
       promptParams,
       stepProgress,
       view: step.view ?? this.lesson.recommendedView,
-      partCallout: this.phase === 'running' ? (step.callout ?? null) : null,
+      partCallout: this.phase === 'running' || this.still() ? (step.callout ?? null) : null,
       pilot: step.pilot ? anchorToWorld(resolveAnchor(this.map, this.lesson.spawn), step.pilot, this.groundAt) : null,
-      controlHint: step.controlHint ?? null,
+      controlHint: this.hintNow(),
       alsoHints: step.alsoHints ?? [],
       speedState: this.phase === 'running' ? speedState : null,
       steerCue: this.phase === 'running' ? steerCue : null,
@@ -1986,8 +2022,8 @@ export class TrainingRunner {
       grade: this.computeGrade(),
       nextTutorialId: this.nextTutorialId,
       banner: this.bannerNow(),
-      freeze: this.phase === 'running' && !!step.freeze,
-      tag: this.phase === 'running' ? (step.tag ?? null) : null,
+      freeze: this.still(),
+      tag: this.phase === 'running' || this.still() ? (step.tag ?? null) : null,
       autopilot: this.phase === 'lesson_complete' ? [] : (step.autopilot ?? []),
       fade: this.fadeNow(),
       hud: this.lesson.hud ?? null,

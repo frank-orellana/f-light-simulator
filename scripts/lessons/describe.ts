@@ -169,7 +169,8 @@ function goalText(goal: StepGoal, ctx: Ctx): string {
     case 'control': {
       const cond = goal.min !== undefined ? L.atLeast(percent(goal.min), moveDir(goal.control, 1, L))
         : goal.max !== undefined ? L.atLeast(percent(goal.max), moveDir(goal.control, -1, L))
-          : goal.absMin !== undefined ? L.eitherWay(percent(goal.absMin)) : L.anyPosition;
+          : goal.bothWays !== undefined ? L.bothWays(percent(goal.bothWays))
+            : goal.absMin !== undefined ? L.eitherWay(percent(goal.absMin)) : L.anyPosition;
       return L.control(controlName(goal.control, ctx), cond) + hold(goal.holdSeconds);
     }
     case 'takeoff':
@@ -338,7 +339,7 @@ function stepFacts(lesson: LessonDefinition, index: number, ctx: Ctx, baseView: 
     camera: L.views[view],
     labels: labels.join('; '),
     held: step.lockControls?.length ? step.lockControls.map((c) => controlName(c, ctx)).join(', ') : '',
-    autopilot: autopilotText(step.autopilot, ctx),
+    autopilot: autopilotText(step.freeze ? undefined : step.autopilot, ctx),
     cue: cueOf(step.controlHint, ctx),
     pass: goalText(step.goal, ctx),
     fails,

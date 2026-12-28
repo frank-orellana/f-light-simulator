@@ -256,6 +256,7 @@ test('every control goal can be reached with keys (pitch keys stop at DIGITAL_FU
       const goal = step.goal;
       if (goal.kind !== 'control' || !(goal.control in DIGITAL_FULL)) continue;
       const reach = DIGITAL_FULL[goal.control as keyof typeof DIGITAL_FULL];
+      if (goal.bothWays !== undefined) assert.ok(step.freeze, `${lesson.id}/${step.id}: keys go all the way only while still`);
       for (const need of [goal.absMin, goal.min, goal.max === undefined ? undefined : -goal.max]) {
         if (need !== undefined) assert.ok(need <= reach, `${lesson.id}/${step.id} asks ${need} of ${goal.control}, keys give ${reach}`);
       }

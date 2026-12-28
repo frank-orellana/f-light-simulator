@@ -40,7 +40,7 @@ export const RC_PLANE_LESSONS: readonly LessonDefinition[] = [
       ...openingSteps(BESIDE),
       {
         id: 'power-show', promptKey: 'rcPlaneController.power', banner: 'powerShow',
-        view: 'chase', pilot: BESIDE, freeze: true, intro: true,
+        view: 'chase', pilot: BESIDE, freeze: true, intro: true, lockControls: ['roll', 'pitch', 'yaw'],
         callout: 'throttle', tag: { part: 'propeller', textKey: 'tagPower' },
         controlHint: { control: 'throttle', direction: 1 },
         scoreWeight: 5, scoreLabelKey: 'controls',
@@ -57,21 +57,21 @@ export const RC_PLANE_LESSONS: readonly LessonDefinition[] = [
       // In the air, the autopilot flying what is not taught: the rudder.
       ...controlScene({
         control: 'yaw', at: AIR, fail: AIR_FAILS, autopilot: ['speed', 'height', 'wings'], tag: { part: 'rudder', textKey: 'tagRudder' },
-        promptKey: 'rcPlaneController.yaw', banner: 'yawShow', moves: [
-          { id: 'yaw-right', banner: 'yawRight', direction: 1, after: 'yawNotice', weight: 8 },
-          { id: 'yaw-left', banner: 'yawLeft', direction: -1, weight: 7 },
+        promptKey: 'rcPlaneController.yaw', banner: 'rudderShow', seen: 'rudderSeen', moves: [
+          { id: 'yaw-right', banner: 'noseRight', direction: 1, after: 'noseNotice', weight: 8, hold: 1 },
+          { id: 'yaw-left', banner: 'noseLeft', direction: -1, weight: 7, hold: 1 },
         ],
       }),
       ...controlScene({
         control: 'pitch', at: AIR, fail: AIR_FAILS, autopilot: ['speed', 'wings'], tag: { part: 'elevator', textKey: 'tagElevator' },
-        promptKey: 'rcPlaneController.pitch', banner: 'pitchShow', moves: [
-          { id: 'pitch-up', banner: 'pitchUp', direction: 1, after: 'pitchNotice', weight: 8 },
-          { id: 'pitch-down', banner: 'pitchDown', direction: -1, weight: 7 },
+        promptKey: 'rcPlaneController.pitch', banner: 'elevatorShow', seen: 'elevatorSeen', moves: [
+          { id: 'pitch-up', banner: 'pitchUp', direction: 1, after: 'pitchNotice', weight: 8, hold: 1 },
+          { id: 'pitch-down', banner: 'pitchDown', direction: -1, weight: 7, hold: 1 },
         ],
       }),
       ...controlScene({
         control: 'roll', at: AIR, fail: AIR_FAILS, autopilot: ['speed', 'height'], tag: { part: 'ailerons', textKey: 'tagAilerons' },
-        promptKey: 'rcPlaneController.roll', banner: 'rollShow', moves: [
+        promptKey: 'rcPlaneController.roll', banner: 'aileronsShow', seen: 'aileronsSeen', moves: [
           { id: 'bank-right', banner: 'bankRight', direction: 1, after: 'rollNotice', weight: 8, hold: 1 },
           { id: 'bank-left', banner: 'bankLeft', direction: -1, weight: 7, hold: 1 },
         ],

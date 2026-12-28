@@ -1,4 +1,4 @@
-// A label on a part of the aircraft in a lesson ("Watch the tail fin", docs/TRAINING.md, "Tag"):
+// A label on a part of the aircraft in a lesson ("Rudder", docs/TRAINING.md, "Tag"):
 // words that keep still, out of the way, and a thin line from them to each part, which follows it.
 // In the world, so flat screens and VR show the same.
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';

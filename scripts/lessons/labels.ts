@@ -39,6 +39,7 @@ export interface Labels {
   held: (seconds: number) => string;
   atLeast: (percent: number, direction: string) => string;
   eitherWay: (percent: number) => string;
+  bothWays: (percent: number) => string;
   control: (name: string, condition: string) => string;
   takeoff: (agl: number | undefined) => string;
   zone: (size: string, where: string) => string;
@@ -123,6 +124,7 @@ export const LABELS: Record<Lang, Labels> = {
     held: (seconds) => `, held ${seconds} s`,
     atLeast: (percent, direction) => `${percent} % or more${direction ? ` ${direction}` : ''}`,
     eitherWay: (percent) => `${percent} % or more either way`,
+    bothWays: (percent) => `${percent} % or more one way and then the other, each`,
     control: (name, condition) => `${name}, ${condition}`,
     takeoff: (agl) => (agl === undefined ? 'in the air' : `in the air, at least ${agl} m above the ground`),
     zone: (size, where) => `in the zone (${size}), ${where}`,
@@ -203,6 +205,7 @@ export const LABELS: Record<Lang, Labels> = {
     held: (seconds) => `, mantenido ${seconds} s`,
     atLeast: (percent, direction) => `${percent} % o más${direction ? ` ${direction}` : ''}`,
     eitherWay: (percent) => `${percent} % o más en cualquier sentido`,
+    bothWays: (percent) => `${percent} % o más hacia un lado y luego al otro, cada uno`,
     control: (name, condition) => `${name}, ${condition}`,
     takeoff: (agl) => (agl === undefined ? 'en el aire' : `en el aire, al menos ${agl} m sobre el suelo`),
     zone: (size, where) => `en la zona (${size}), ${where}`,
