@@ -4,6 +4,7 @@ import { secureHeaders } from 'hono/secure-headers';
 import { createAuth, type AuthConfig, type AuthInstance } from './auth.ts';
 import { apiError, type AllowRequest, type OwnerAccess } from './http.ts';
 import { accountRoutes } from './routes/account.ts';
+import { accountsRoutes } from './routes/accounts.ts';
 import { authRoutes } from './routes/auth.ts';
 import { bugRoutes } from './routes/bugs.ts';
 import { controllerRoutes } from './routes/controllers.ts';
@@ -32,7 +33,7 @@ export interface AppDeps {
   allowSearch?: AllowRequest;
   /** The bug reports' rate limit, as each may be large; falls back to allowRequest. */
   allowBugs?: AllowRequest;
-  /** Who may change the controller database and read bug reports (local dev, or the admin token). */
+  /** Who may change the controller database, read bug reports and delete accounts (the admin token). */
   ownerAccess?: OwnerAccess;
   /** Better Auth configuration. When omitted, /v1/auth/* returns 503 auth_not_configured. */
   auth?: AuthConfig;
@@ -104,6 +105,7 @@ export function createApp({ now = Date.now, appOrigins = [], ...rest }: AppOptio
   app.route('/v1/auth', authRoutes(deps, auth));
   app.route('/v1/profile', profileRoutes(deps, auth));
   app.route('/v1/account', accountRoutes(deps, auth));
+  app.route('/v1/accounts', accountsRoutes(deps));
 
   app.notFound((c) => apiError(c, 404, 'not_found'));
   app.onError((err, c) => {

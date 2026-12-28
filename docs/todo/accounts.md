@@ -101,8 +101,6 @@ email-only staging test, start with Cloudflare and **one** mail provider. Google
 ## No age or country questions
 Decided by Frank on 2026-12-28 (DECISIONS.md). How it ends up: [Registration and retention](../ACCOUNTS.md#registration-and-retention).
 - [ ] Links to the terms and the privacy notice beside the form, once those pages exist (below).
-- [ ] Before the beta: a way for Frank to delete an account by its email address or handle, for when a parent or a message says that the
-      player is under 13. Check first whether what exists can do it.
 
 ## Parental consent
 After the launch, and only if enough families ask. Until then players under 13 are guests. Why and how:

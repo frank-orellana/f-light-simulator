@@ -85,7 +85,7 @@ export function isLocalHost(hostname: string): boolean {
 }
 
 /**
- * Who may read and change what is the owner's (the controller database, bug reports): whoever has
+ * Who may read and change what is the owner's (the controller database, bug reports, deleting a player's account): whoever has
  * the admin token, on a local dev server too (its token: scripts/devAdminToken.ts), so a device on
  * the same network cannot by reaching its address. No token set: nobody.
  */

@@ -1,8 +1,8 @@
 // The local API's admin token in dev (docs/todo done file, security audit of 2026-12-25): the
-// owner's calls (the controller database, bug reports) need it there too, as on a deployed
+// owner's calls (the controller database, bug reports, accounts) need it there too, as on a deployed
 // server, so a device on the Wi-Fi cannot change them by reaching the server's address.
 // apps/server/scripts/dev.ts makes a new one each time it starts a server; the controllers
-// app's dev server and pnpm bug-reports read it. One file per port for the user on this PC, outside
+// app's dev server, pnpm bug-reports and pnpm accounts read it. One file per port for the user on this PC, outside
 // every copy of the repository (so git never sees it): one local server serves every copy, and a
 // second one on another port (API_PORT) must not take the first one's token away.
 import { randomBytes } from 'node:crypto';

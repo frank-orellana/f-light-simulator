@@ -90,7 +90,7 @@ before we keep anything about that child, or for its deletion. The
 | Who tells us | What happens |
 | --- | --- |
 | The player, with **I'm under 13** under the sign-in form | No account. Guest play stays open, and usage reports go off on that device. The device keeps the answer to itself and shows "You can play as a guest" in place of the form, with a button for when somebody else uses the device |
-| A parent, a message or a bug report about an account | We delete that account and its data |
+| A parent, a message or a bug report about an account | We delete that account and its data: `pnpm accounts delete <email or handle>` ("Export and deletion") |
 | A store or system age signal | None is read. Reading one would count as knowing the age, so it needs its own decision first |
 
 The terms say that an account is for players of 13 and older, and that younger ones play as guests. The EU's
@@ -126,6 +126,10 @@ Until the deadline, use Settings on any signed-in device to cancel. The daily 03
 job deletes due accounts, sessions, provider links, cloud profiles and installation links.
 Usage events and errors follow their own 180-day schedule. Sign out to clear local state
 on a shared device. Check backups, provider retention and store requirements before launch.
+
+Frank deletes an account at once with `pnpm accounts delete <email or handle> --yes`; without `--yes` it only shows which
+one it found. `--from` names another server. It needs that server's admin token, and the daily job deletes through the same code
+(`AuthStore.deleteUser`), so whatever new belongs to an account is added there.
 
 ## Emailed codes
 

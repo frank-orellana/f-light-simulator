@@ -56,7 +56,7 @@ Known controllers, their inputs, layouts, mappings per browser and known issues
 "Admin token" is a request with `Authorization: Bearer <ADMIN_TOKEN>`, on every server. `pnpm dev`
 starts wrangler with `DEV_WRITES=1` (dev sign-in) and a new random `ADMIN_TOKEN` each time, kept in
 `~/.f-light/dev-admin-token` (`scripts/devAdminToken.ts`): the controllers app's dev server adds it to
-the calls it passes on, and `pnpm bug-reports` reads it, so a device on the Wi-Fi cannot change the
+the calls it passes on, and `pnpm bug-reports` and `pnpm accounts` read it, so a device on the Wi-Fi cannot change the
 database by reaching the server's address. On a deployed server set the token with
 `wrangler secret put ADMIN_TOKEN` (none is set, so nobody can).
 
@@ -136,6 +136,7 @@ stays playable without an account.
 | `GET /v1/account/deletion` | signed in | Cancellation deadline as UTC milliseconds or null |
 | `POST /v1/account/deletion` | signed in | JSON with current userId and action schedule or cancel. Requires a trusted Origin. Scheduling requires a session under 24 hours old. |
 | `GET /v1/account/export` | signed in | Exports the player's account, linked providers (no tokens/secrets), profile, and linked installs as JSON |
+| `POST /v1/accounts/find`, `/delete` | admin token | `{ account }`, an email address or handle: shows that account, or deletes it at once with all that belongs to it (`pnpm accounts`). 404 `no_account`. In the body, as addresses get logged |
 
 A code request answers alike with and without an account, and does not wait for the mail; a mail that fails is logged
 as `code email failed`. One address gets 5 codes an hour and 10 a day at most (docs/ACCOUNTS.md, Emailed codes).

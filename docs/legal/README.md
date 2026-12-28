@@ -37,7 +37,6 @@ The privacy notice describes the state after these changes. Publish it only when
       `dataNote` and `shareUsageNote` say so in both languages.
 - [ ] Bug reports: "Contact me about this if needed", only when signed in, unticked. Ticked, the report keeps the account and not the
       install id. Deleting the account takes it off its reports.
-- [ ] A way to delete an account when a parent asks.
 
 ## Not what one expects
 

@@ -12,12 +12,27 @@ export const CODE_LIMITS = [{ codes: 5, within: HOUR_MS }, { codes: 10, within: 
 /** What the limits look back on at most; older requests are removed. */
 export const CODE_REQUESTS_KEPT_MS = DAY_MS;
 
+/** What the owner sees of an account before deleting it. */
+export interface FoundAccount {
+  id: string;
+  name: string;
+  handle: string | null;
+  email: string;
+  /** ISO date and time. */
+  createdAt: string;
+}
+
 export interface AuthStore {
   /** Counts a request for a code in one step, so requests at the same time cannot pass CODE_LIMITS; false when over them. */
   countCodeRequest(addressHash: string, now: number): Promise<boolean>;
   deletionDeadline(userId: string): Promise<number | null>;
   scheduleDeletion(userId: string, deadline: number): Promise<number>;
   cancelDeletion(userId: string, now: number): Promise<boolean>;
+  /** By the lower-case email address or handle; null when there is none. */
+  findAccount(by: { email: string } | { handle: string }): Promise<FoundAccount | null>;
+  /** Deletes an account now, with all that belongs to it. Every deletion goes through here. */
+  deleteUser(userId: string): Promise<void>;
+  /** Deletes the accounts whose deadline has passed. */
   purgeDue(now: number): Promise<void>;
   pruneExpired(now: number): Promise<void>;
   /** Better Auth database adapter instance (in-memory for tests, D1 on Workers). */
@@ -49,6 +64,16 @@ export function memoryAuthStore(onDelete?: (id: string) => Promise<void>): Memor
     account: [],
     verification: [],
   };
+  const deleteUser = async (id: string) => {
+    for (const table of ['session', 'account', 'user']) {
+      const rows = tables[table];
+      const key = table === 'user' ? 'id' : 'userId';
+      for (let i = rows.length - 1; i >= 0; i--) if (rows[i][key] === id) rows.splice(i, 1);
+    }
+    locks.delete(id);
+    deadlines.delete(id);
+    await onDelete?.(id);
+  };
   return {
     tables,
     adapter: memoryAdapter(tables),
@@ -66,18 +91,16 @@ export function memoryAuthStore(onDelete?: (id: string) => Promise<void>): Memor
       const deadline = deadlines.get(id);
       return deadline !== undefined && now < deadline && deadlines.delete(id);
     },
+    async findAccount(by) {
+      const user = tables.user.find((u) => ('email' in by ? u.email === by.email : u.handle === by.handle));
+      return user ? {
+        id: String(user.id), name: String(user.name), handle: typeof user.handle === 'string' ? user.handle : null,
+        email: String(user.email), createdAt: new Date(user.createdAt as Date).toISOString(),
+      } : null;
+    },
+    deleteUser,
     async purgeDue(now) {
-      for (const [id, deadline] of deadlines) {
-        if (deadline > now) continue;
-        for (const table of ['session', 'account', 'user']) {
-          const rows = tables[table];
-          const key = table === 'user' ? 'id' : 'userId';
-          for (let i = rows.length - 1; i >= 0; i--) if (rows[i][key] === id) rows.splice(i, 1);
-        }
-        locks.delete(id);
-        deadlines.delete(id);
-        await onDelete?.(id);
-      }
+      for (const [id, deadline] of deadlines) if (deadline <= now) await deleteUser(id);
     },
     async pruneExpired(now) {
       for (const table of ['session', 'verification'] as const) {
