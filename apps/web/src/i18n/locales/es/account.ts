@@ -2,6 +2,10 @@ export const account = {
   account: {
     signInTitle: 'Iniciar sesión',
     registerNote: '¿Es tu primera vez? Tu cuenta se crea con un código por correo, Google o Steam. Guardamos tu perfil, progreso y métodos de acceso. Si envías datos de uso, vinculamos esta instalación a tu cuenta.',
+    under13: 'Tengo menos de 13 años',
+    guestTitle: 'Puedes jugar como invitado',
+    guestNote: 'Las cuentas son para jugadores de 13 años o más. Puedes seguir jugando sin una: tu progreso se guarda en este dispositivo. Hemos desactivado el envío de datos de uso.',
+    somebodyElse: 'Otra persona usa este dispositivo',
     signInNote: 'Iniciar sesión es opcional. Hazlo para conservar tu progreso, controles y ajustes en todos tus dispositivos.',
     offlineNote: 'El servicio de cuentas no está disponible ahora mismo. Tu progreso sigue guardado en este dispositivo.',
     email: 'Correo electrónico',

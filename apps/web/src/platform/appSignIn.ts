@@ -8,6 +8,7 @@ import { desktop } from './desktop';
 import { atComputer } from './devServer';
 import { reportAsyncError } from './errors';
 import { signInFlow, type Outcome } from './signInFlow';
+import { under13 } from './under13';
 
 export const signsInByBrowser = inAndroidApp || !!desktop();
 
@@ -19,6 +20,7 @@ const flow = signInFlow({
   },
   swap: swapAppSignIn,
   now: Date.now,
+  refused: () => under13.value,
 });
 
 /** What the player is in the browser for. */

@@ -2,6 +2,10 @@ export const account = {
   account: {
     signInTitle: 'Sign in',
     registerNote: 'New here? An email code, Google or Steam makes your account. We save your profile, progress and sign-in methods. If usage reporting is on, we link this installation to your account.',
+    under13: 'I\'m under 13',
+    guestTitle: 'You can play as a guest',
+    guestNote: 'Accounts are for players of 13 and older. You can keep playing without one: your progress stays on this device. We turned off usage reports.',
+    somebodyElse: 'Somebody else is using this device',
     signInNote: 'Signing in is optional. Sign in to keep your progress, controllers and setups across devices.',
     offlineNote: 'Account services are unavailable right now. Your progress stays saved on this device.',
     email: 'Email',

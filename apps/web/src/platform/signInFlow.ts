@@ -17,13 +17,15 @@ export interface SignInDeps {
   open(start: AppSignInStart): Promise<void>;
   swap(swap: AppSignInSwap): Promise<ApiResult<AccountUser>>;
   now(): number;
+  /** "I'm under 13" stands on this device (under13.ts): no sign-in starts or ends. */
+  refused(): boolean;
 }
 
 const base64url = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
 const random = () => base64url(crypto.getRandomValues(new Uint8Array(32)));
 const sha256 = async (text: string) => base64url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))));
 
-export function signInFlow({ storage, open, swap, now }: SignInDeps) {
+export function signInFlow({ storage, open, swap, now, refused }: SignInDeps) {
   /** The last one started, answered or not. */
   function kept(): Pending | null {
     try {
@@ -40,6 +42,7 @@ export function signInFlow({ storage, open, swap, now }: SignInDeps) {
 
     /** Takes the place of the one before. */
     async start(provider: AppSignInProvider, { link }: Pick<Pending, 'link'> = {}): Promise<void> {
+      if (refused()) return;
       const it: Pending = { provider, state: random(), verifier: random(), until: now() + LASTS, link };
       storage.setItem(KEY, JSON.stringify(it));
       try {
@@ -55,6 +58,7 @@ export function signInFlow({ storage, open, swap, now }: SignInDeps) {
      * `signedIn`: who is, which may have changed since the press.
      */
     async answer(url: string, signedIn: string | undefined): Promise<Outcome | null> {
+      if (refused()) { cancel(); return null; }
       const answer = readAppReturn(url), it = kept();
       if (!answer || !it) return null;
       const said = { provider: it.provider, link: !!it.link }, no = (code: string): Outcome => ({ ...said, ok: false, code });

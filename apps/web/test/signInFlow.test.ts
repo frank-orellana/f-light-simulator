@@ -10,12 +10,13 @@ const player: AccountUser = { id: 'u1', name: 'Ada', handle: null, email: 'ada@e
 
 function setUp(result: ApiResult<AccountUser> = { ok: true, data: player }) {
   const kept = new Map<string, string>(), opened: AppSignInStart[] = [], swaps: AppSignInSwap[] = [];
-  const at = { now: 1000, opens: true };
+  const at = { now: 1000, opens: true, under13: false };
   const make = () => signInFlow({
     storage: { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => { kept.set(k, v); }, removeItem: (k) => { kept.delete(k); } },
     open: async (start) => { if (!at.opens) throw new Error('no browser'); opened.push(start); },
     swap: async (proof) => { swaps.push(proof); return result; },
     now: () => at.now,
+    refused: () => at.under13,
   });
   const back = (n = opened.length - 1) => appReturnUrl(APP, { state: opened[n]!.state, code: CODE });
   return { flow: make(), make, opened, swaps, at, back };
@@ -79,6 +80,19 @@ test('it is linked only to the player who pressed, and signs in only where nobod
   await flow.start('google', { link: 'u1' });
   assert.equal((await flow.answer(back(), 'u1'))?.ok, true);
   assert.equal(swaps[0]?.link, 'u1');
+});
+
+test('"I\'m under 13": the answer of a browser already open is not taken, and no sign-in starts', async () => {
+  const { flow, opened, swaps, at, back } = setUp();
+  await flow.start('google');
+  at.under13 = true;
+  assert.equal(await flow.answer(back(), undefined), null);
+  await flow.start('steam');
+  assert.equal(opened.length, 1);
+  at.under13 = false; // somebody else uses the device
+  assert.equal(flow.pending(), null);
+  assert.equal(await flow.answer(back(), undefined), null);
+  assert.equal(swaps.length, 0);
 });
 
 test("the server's refusal is passed on", async () => {

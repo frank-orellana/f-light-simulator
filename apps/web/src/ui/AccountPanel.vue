@@ -13,6 +13,7 @@ import {
   type AccountUser, type AuthProviders, type LinkedAccount,
 } from '../platform/account';
 import { cancelSignIn, signInByBrowser, signInOutcome, signInWaiting, signsInByBrowser } from '../platform/appSignIn';
+import { setUnder13, under13 } from '../platform/under13';
 
 const props = defineProps<{
   user: AccountUser | null;
@@ -111,6 +112,16 @@ onMounted(() => {
   }
   refreshDetails().catch(reportAsyncError);
 });
+
+/** No account: what was typed goes, and so do usage reports. A sign-in under way in the browser no longer counts. */
+function onUnder13() {
+  setUnder13(true);
+  cancelSignIn();
+  emit('optOut');
+  showReset(false);
+  passwordMode.value = false;
+  email.value = '';
+}
 
 function clearCode() {
   otpSentTo.value = otp.value = newPw.value = '';
@@ -337,7 +348,13 @@ function onSyncClick() {
       <div class="btns"><button @click="cancelSignIn">{{ t.account.browserCancel }}</button></div>
     </section>
 
-    <template v-if="!hasAccountApi() || !providers.configured">
+    <section v-if="!user && under13" class="card" role="status">
+      <h2>{{ t.account.guestTitle }}</h2>
+      <p class="sd">{{ t.account.guestNote }}</p>
+      <div class="btns"><button @click="setUnder13(false)">{{ t.account.somebodyElse }}</button></div>
+    </section>
+
+    <template v-else-if="!hasAccountApi() || !providers.configured">
       <section class="card">
         <h2>{{ t.account.signInTitle }}</h2>
         <p class="sd">{{ t.account.offlineNote }}</p>
@@ -411,6 +428,7 @@ function onSyncClick() {
 
         <p v-if="message" class="status ok" role="status">{{ message }}</p>
         <p v-if="error" class="status err" role="alert">{{ error }}</p>
+        <button v-if="!resetting" class="link" :disabled="busy" @click="onUnder13">{{ t.account.under13 }}</button>
       </section>
 
       <section v-if="!resetting && (providers.google || providers.steam)" class="card">
