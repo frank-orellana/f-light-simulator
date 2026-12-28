@@ -3,6 +3,7 @@
 Finished items, one file per week (named by the week's Monday, matching `docs/todo/WEEK-YYYY-MM-DD.md`).
 Not default reading: open these only to check history.
 
+- [Week of 2026-12-28](done/2026-12-28.md)
 - [Week of 2026-12-21](done/2026-12-21.md) (2026-12-21 to 2026-12-27)
 - [Week of 2026-12-14](done/2026-12-14.md) (2026-12-14 to 2026-12-20)
 - [Up to 2026-12-13](done/2026-12-earlier.md) (2026-12-13 and earlier undated items)

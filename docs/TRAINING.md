@@ -196,11 +196,16 @@ uses its own controls and "roll" for "bank").
 - **Show, don't tell.** Every control is taught by showing it: the control moves on a picture
   of the player's own controller, then the player moves it, then the aircraft part moves with
   it. A player who reads nothing still finishes the lesson.
+- **Focus on what you are trying to teach every moment** (Frank, 2026-12-27, for every lesson): a step
+  shows and asks for one thing. For a control that moves a part: first the airplane still and only
+  that part moving, then the airplane flying and answering.
 - **One control at a time**, each in the same rhythm (a *beat*):
   1. **Show:** a big message names the action in a few words; the world is paused; the
      controller picture plays the movement in a loop.
   2. **Try:** as soon as the player moves that control, the picture follows the player's hand
-     (a mirror), and the part on the aircraft glows and moves.
+     (a mirror), and the part on the aircraft glows and moves, all the way with the stick whatever
+     the assist level. An airplane's surfaces are asked for both ways, nearly full, then a line about
+     the part ("See the rudder swing?"), the airplane still all the while.
   3. **Apply:** the world runs again and the aircraft answers.
   4. **Notice:** one short line points at what just happened (at most one per control).
   5. **Done:** "Good!", a second, and a fade to the next scene.
@@ -298,7 +303,7 @@ screen the banner and card are HTML, the tags 3D).
 - Hidden on banner-only steps (1, 15).
 
 **Tag** (a label on the aircraft part, `render/partTag.ts`, 3D on flat screens and in VR):
-- A short label ("Watch the tail fin") with a thin leader line to the part, which glows and
+- A short label, the part's own name ("Rudder"), with a thin leader line to the part, which glows and
   pulses. It replaces the callout's arrows; the ailerons and the elevator get a line to each
   side.
 - **The words keep still and only the lines follow the part** (Frank, 2026-12-23: words on the
@@ -342,7 +347,8 @@ to use pulses once (0.6 strength, 80 ms) when its control is shown.
 
 All optional, so other lessons are unchanged:
 - `LessonStep.banner` (the big message's key), `freeze` (the world paused, the controls still
-  read, so "try" goals pass), `tag` (`{ part, textKey }`), `autopilot` (what `autopilot.ts`
+  read, so "try" goals pass, and an airplane's surfaces follow them: `FlightModel.pose`, eased back
+  when it flies; it lasts through the step's `after`), `tag` (`{ part, textKey }`), `autopilot` (what `autopilot.ts`
   holds: `speed`, `height`, `wings`, `hover`, `easy`; the player's input on those axes is
   replaced, not added), `after` (the notice or "Good!" as a banner for `seconds`, in place of
   `STEP_COMPLETE_PAUSE`), `fade` (with `teleportOnEnter`; the snapshot's `fade` 0..1: VR a dark
@@ -351,7 +357,10 @@ All optional, so other lessons are unchanged:
 - `StepFail` `{ kind: 'timeout', seconds }`; `LessonDefinition.hud: 'minimal'` (no flight
   readouts) and `lockView`.
 - The copy is resolved in the web app (`trainingCopy.ts`).
-- `MEET_THROW` (35 %) for every "move it" goal: keys reach it (pitch keys stop at 40 %), and
+- A control goal's `bothWays` (`LOOK_THROW`, 75 %, `LOOK_SECONDS` in all on each side; the hint then
+  asks for the side still missing) for a still step whose part is to be seen: keys and d-pads go
+  to full throw then (`DigitalSticks.whole`).
+- `MEET_THROW` (35 %) for every "move it" goal while flying: keys reach it (pitch keys stop at 40 %), and
   the test "every control goal can be reached with keys" keeps it so.
 
 ### Build order

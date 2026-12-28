@@ -50,16 +50,8 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       - [P] Phase 6: in-world WebXR board (`render/xrPanels.ts`): the step, the cue, the result
         and its choices, Restart step and Skip, the achievement over the result; untried on a headset.
         - [ ] After Frank's first try of "How to fly" in VR (2026-12-27; flat and VR unless it says otherwise):
-          - [ ] See the part move first: for the rudder, elevator and ailerons, a step with the airplane still, where
-                only that part moves as the player moves it; then "did you see it move"; only then the airplane
-                flying and answering, as now. The camera stays as near as today (tried with the Cadet only): what
-                was wrong is that the step moves on too fast.
-          - [ ] While the airplane is still, the parts go all the way with the stick, whatever the assist level; back to
-                the player's level when it flies. Today they do not move at all then: only a step of the flight model
-                writes `state.parts`, and a still step (`freeze`) does not step it.
           - [ ] The same for every lesson: each moment shows and asks only what it teaches. Only the five "Your
                 controller" lessons have still steps; the other 19 have none.
-          - [ ] The tags say the parts' own names: "Watch the rudder" (the fin is the part that does not move).
       - [ ] See every lesson step by step without playing it (Frank, 2026-12-27): `pnpm lessons`, text made from the
             lessons' code, so it cannot go out of date; later with a picture of each step (`pnpm storyboard`, now
             only "How to fly").
