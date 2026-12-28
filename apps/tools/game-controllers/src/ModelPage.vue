@@ -41,6 +41,8 @@ import { joyconKind, joyconParts } from '@f-light/core/controllers/joyconParts';
 import { joyconSvg } from '@f-light/core/controllers/joyconSvg';
 import { isRadioMasterPocket, pocketParts } from '@f-light/core/controllers/pocketParts';
 import { pocketSvg } from '@f-light/core/controllers/pocketSvg';
+import { isEmaxE8, emaxE8Parts } from '@f-light/core/controllers/emaxE8Parts';
+import { emaxE8Svg } from '@f-light/core/controllers/emaxE8Svg';
 import { isSwitchPro, switchProParts } from '@f-light/core/controllers/switchProParts';
 import { switchProSvg } from '@f-light/core/controllers/switchProSvg';
 import { remoteHandOf, remoteSvg } from './remoteSvg';
@@ -205,6 +207,8 @@ const joycon = computed(() => {
 const switchPro = computed(() => (isSwitchPro(props.db, props.modelId) ? switchProParts(props.db, props.modelId) : null));
 /** The RadioMaster Pocket is drawn as one (pocketSvg.ts). */
 const pocket = computed(() => (isRadioMasterPocket(props.db, props.modelId) ? pocketParts(props.db, props.modelId) : null));
+/** The Emax E8 transmitter is drawn as one (emaxE8Svg.ts). */
+const emaxE8 = computed(() => (isEmaxE8(props.db, props.modelId) ? emaxE8Parts(props.db, props.modelId) : null));
 const actionsText = (i: KnownInput) => i.actions.map((a) => actionText(i, a, parts.value.get(i.id))).join(', ');
 const svg = computed(() => {
   if (!model.value) return '';
@@ -231,6 +235,10 @@ const svg = computed(() => {
   }
   if (pocket.value) {
     return pocketSvg(inputs.value, pocket.value, actionsText,
+      { highlight, selected: selected.value, live: liveValues.value });
+  }
+  if (emaxE8.value) {
+    return emaxE8Svg(inputs.value, emaxE8.value, actionsText,
       { highlight, selected: selected.value, live: liveValues.value });
   }
   return controllerSvg(model.value.type, inputs.value, { highlight, selected: selected.value, live: liveValues.value, style: false });
@@ -542,7 +550,7 @@ function ship(on: boolean) {
         <div class="panel">
           <div class="panel-head">
             <h3>{{ ux.drawingTitle }}</h3>
-            <button v-if="!remoteHand && !xboxParts && !hotas && !joycon && !switchPro && !pocket" type="button" class="sm" :disabled="!inputs.length" :title="tr.tips.editDrawing" @click="editingDrawing = true">✎ {{ ux.editDrawing }}</button>
+            <button v-if="!remoteHand && !xboxParts && !hotas && !joycon && !switchPro && !pocket && !emaxE8" type="button" class="sm" :disabled="!inputs.length" :title="tr.tips.editDrawing" @click="editingDrawing = true">✎ {{ ux.editDrawing }}</button>
           </div>
           <div class="panel-body">
             <div class="drawing" :title="tr.tips.drawing" @click="pickOnDrawing" v-html="svg" />
