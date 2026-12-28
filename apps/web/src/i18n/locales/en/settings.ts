@@ -8,9 +8,9 @@ export const settings = {
     performance: 'Performance', scene: 'Scene', sound: 'Sound',
   },
   downloads: {
-    title: 'Downloads', note: 'Online maps you have flown and races you downloaded. Keep a map to fly it without a connection; the site itself still needs one to open.',
-    size: (mb: string) => `${mb} MB`, kept: 'Kept for offline', partly: 'Needs a connection',
-    keep: 'Keep offline', keepTip: 'Download all of this map, so it can be flown without a connection. Again: only for as long as there is room',
+    title: 'Downloads', note: 'Online maps you have flown and races you downloaded. A map that is ready offline flies without a connection, and may go when space runs out; one you keep stays. The site itself still needs a connection to open.',
+    size: (mb: string) => `${mb} MB`, kept: 'Kept for offline', here: 'Ready offline', partly: 'Needs a connection',
+    keep: 'Keep offline', keepTip: 'Download all of this map, so it can be flown without a connection. It stays when space runs out. Again: only for as long as there is room',
     keeping: (percent: number) => `Downloading: ${percent}%`, failed: 'The download stopped. What arrived is saved: try again.',
     remove: 'Remove', removeTip: 'Remove it from this device. You can download it again.', inUse: 'You are flying here now. End the flight first.',
     confirmRemove: (name: string) => `Remove ${name} from this device? You can download it again.`,

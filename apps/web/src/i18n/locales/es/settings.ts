@@ -10,9 +10,9 @@ export const settings: typeof enSettings = {
     performance: 'Rendimiento', scene: 'Escena', sound: 'Sonido',
   },
   downloads: {
-    title: 'Descargas', note: 'Los mapas en línea que has volado y las carreras que descargaste. Guarda un mapa para volarlo sin conexión; el sitio aún la necesita para abrirse.',
-    size: (mb: string) => `${mb} MB`, kept: 'Guardado sin conexión', partly: 'Necesita conexión',
-    keep: 'Guardar sin conexión', keepTip: 'Descarga todo este mapa para volarlo sin conexión. Otra vez: solo mientras haya espacio',
+    title: 'Descargas', note: 'Los mapas en línea que has volado y las carreras que descargaste. Un mapa listo sin conexión se vuela sin ella, y puede irse si falta espacio; uno guardado se queda. El sitio aún necesita conexión para abrirse.',
+    size: (mb: string) => `${mb} MB`, kept: 'Guardado sin conexión', here: 'Listo sin conexión', partly: 'Necesita conexión',
+    keep: 'Guardar sin conexión', keepTip: 'Descarga todo este mapa para volarlo sin conexión. Se queda aunque falte espacio. Otra vez: solo mientras haya espacio',
     keeping: (percent: number) => `Descargando: ${percent}%`, failed: 'La descarga se detuvo. Lo que llegó está guardado: inténtalo de nuevo.',
     remove: 'Quitar', removeTip: 'Lo quita de este dispositivo. Puedes descargarlo otra vez.', inUse: 'Estás volando aquí ahora. Termina el vuelo primero.',
     confirmRemove: (name: string) => `¿Quitar ${name} de este dispositivo? Puedes descargarlo otra vez.`,

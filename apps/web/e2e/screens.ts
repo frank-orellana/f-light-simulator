@@ -486,7 +486,7 @@ export const FAILS_AS = 'flight_start';
 export async function failedFlight(page: Page, note: Note) {
   // A race in a place that is not there, as the track builder sends its tests.
   await page.evaluate((hash) => { location.hash = hash; }, testTrackHash({ ...TRACKS[0], id: 'nowhere', map: 'nowhere' }));
-  await page.locator('.hint').filter({ hasText: 'could not be loaded' }).waitFor({ timeout: SLOW })
+  await page.locator('.hint').filter({ hasText: /could not be loaded|isn't downloaded/ }).waitFor({ timeout: SLOW })
     .catch(() => note('a flight that cannot be loaded says nothing'));
   const fly = page.locator('button.fly').first();
   if (!await fly.isVisible()) await press(page, /Free flight/);

@@ -159,6 +159,7 @@ export const flight = {
     // After Fly is tapped, while the map and the aircraft load.
     starting: 'Loading…', cancelStart: 'Cancel',
     startFailed: 'This flight could not be loaded. Check your connection and try again, or pick another place.',
+    placeAway: (name: string) => `${name} isn't downloaded, and there is no connection. Connect to fly there, or pick another place.`,
     placeUnknown: (slug: string) => `This game has no place "${slug}": pick one in the menu.`,
     vrFailed: 'VR could not start. Check that the headset is on and try again.',
     resume: 'Resume',

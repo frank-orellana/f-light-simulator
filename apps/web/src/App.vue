@@ -60,7 +60,7 @@ import { ControlWatch } from '@f-light/core/controlWatch';
 import { nextView, startRenderer, VIEWS, type Renderer, type ScreenPoint, type ShaderFailure, type View } from './render/scene';
 import { treeShape } from '@f-light/core/trees';
 import {  loadTreeFile } from './render/field';
-import { catalogFor } from './platform/places';
+import { catalogFor, getBasicAirport, NoPlace, placeNameOf, placesAway } from './platform/places';
 import { i18n, setLanguage, t } from './i18n';
 import ControllerDialog from './ui/ControllerDialog.vue';
 import ControllerConnect from './ui/ControllerConnect.vue';
@@ -325,7 +325,10 @@ async function setSignedInAccount(user: AccountUser | null) {
   }
 }
 
-function onOnline() { restoreAccount().catch(reportAsyncError); }
+function onOnline() {
+  restoreAccount().catch(reportAsyncError);
+  findPlaces();
+}
 async function restoreAccount() {
   const revision = accountRevision;
   const user = await fetchSession();
@@ -634,13 +637,15 @@ const {
   setMapLoaded: (loaded) => { mapLoaded = loaded; },
   solidTrees,
 });
+/** What to say of a map that is not here, with no connection to fetch it. */
+const awayText = (slug: string) => t.inGame.placeAway((t.maps as Partial<Record<string, { name: string }>>)[slug]?.name ?? placeNameOf(slug) ?? getBasicAirport(slug)?.name ?? slug);
 /** A link to a place (?place=<slug>, the geodata tool's "Fly in the game"): a free flight there, if this build has it. */
 async function flyLinkedPlace(slug: string) {
   const known = (await catalogFor(slug, getPlaces()!)).some((p) => p.slug === slug) || findMap(slug).id === slug;
   const url = new URL(location.href);
   url.searchParams.delete('place');
   history.replaceState(null, '', url.toString());
-  if (!known) return showHint(t.inGame.placeUnknown(slug), FAILED_MS);
+  if (!known) return showHint(placesAway() ? awayText(slug) : t.inGame.placeUnknown(slug), FAILED_MS);
   await fly({ ...profile.value.flight, mode: 'freeflight', map: slug, track: undefined, tutorial: undefined });
 }
 /**
@@ -721,8 +726,9 @@ async function fly(choice: FlightChoice) {
     if (!inVr.value) await new Promise((painted) => requestAnimationFrame(() => setTimeout(painted)));
     await startFlight(choice, latest);
   } catch (e) {
-    reportError({ level: 'error', code: 'flight_start', message: `${what}: ${describeError(e)}`, source: choice.mode });
-    if (latest()) showHint(t.inGame.startFailed, FAILED_MS);
+    const away = e instanceof NoPlace && e.away ? e.slug : undefined;
+    if (!away) reportError({ level: 'error', code: 'flight_start', message: `${what}: ${describeError(e)}`, source: choice.mode });
+    if (latest()) showHint(away ? awayText(away) : t.inGame.startFailed, FAILED_MS);
   } finally {
     clearTimeout(slow);
     if (latest()) {
@@ -1183,7 +1189,10 @@ async function startScene() {
   const active = startRendering();
   if (!active) return;
   if (menuModel) active.prepareModel(menuModel);
-  await useMap(previewSlug.value || profile.value.flight.map);
+  await useMap(previewSlug.value || profile.value.flight.map).catch((e: unknown) => {
+    if (!(e instanceof NoPlace)) throw e;
+    return useMap(undefined); // only behind the menu: Fly says what is wrong
+  });
 }
 const BROWSING_MS = 2000;
 let browsing: ReturnType<typeof setTimeout> | undefined;

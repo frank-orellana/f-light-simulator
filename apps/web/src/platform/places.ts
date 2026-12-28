@@ -2,14 +2,14 @@
 // Bundled places live under public/places/index.json; remote/dev places are merged in later.
 import { mapScenery } from './courseContent';
 import { SHOW_DRAFTS } from './devFeatures';
-import { describeError, reportAsyncError, reportMissing } from './errors';
+import { describeError, reportMissing } from './errors';
 import { fetchAnswer } from './fetchAnswer';
-import { placeFetch, storedPlaces, usePlace } from './placeFiles';
+import { askPlace, NoAnswer, storedToList, usePlace } from './placeFiles';
 import { reportError } from './telemetry';
 import type { BuildingRow } from '@f-light/core/buildings';
 import { decodeStreets } from '@f-light/core/streetFile';
 import type { FieldMap, WaterGrid } from '@f-light/core/map';
-import { findMap, MAPS } from '@f-light/core/maps';
+import {  MAPS } from '@f-light/core/maps';
 import {
   fieldMapFromAirport, fieldMapFromManifest, INDEX_SCHEMA, mergePlaceCatalog,
   PLACE_SCHEMA, placeDataFiles,
@@ -137,17 +137,35 @@ export async function remoteTileAt(path: string): Promise<{ url: string; packed:
   return set ? { url: resolveUrlPath(PLACES_BASE_URL, `packs/${set}/${pack}`), packed: true } : undefined;
 }
 
-/** Fetches a PlaceIndex JSON and resolves each entry's manifestUrl and basePath. */
+/** The places server did not say what it has, the last time it was asked. */
+let away = false;
+export const placesAway = () => away;
+const NAMES_KEY = 'f-light:places:names';
+let names: Record<string, string> = {};
+try { names = JSON.parse(localStorage.getItem(NAMES_KEY) ?? '{}') as typeof names; } catch { /* not allowed */ }
+/** The name of a place the server had when it last answered. */
+export const placeNameOf = (slug: string): string | undefined => names[slug];
+function rememberNames(places: readonly PlaceIndexEntry[]) {
+  names = { ...names, ...Object.fromEntries(places.map((p) => [p.slug, p.name])) };
+  try { localStorage.setItem(NAMES_KEY, JSON.stringify(names)); } catch { /* full or not allowed */ }
+}
+
+/** Fetches a PlaceIndex JSON and resolves each entry's manifestUrl and basePath. ms: how long its answer is waited for. */
 export async function fetchPlaceIndex(
   indexUrl: string,
   origin: 'bundled' | 'remote',
+  ms?: number,
 ): Promise<ResolvedPlaceEntry[]> {
   try {
-    const res = await fetchAnswer(indexUrl, { cache: 'no-cache' }); // asked each time: a release shows at once
+    const res = await fetchAnswer(indexUrl, { cache: 'no-cache' }, ms); // asked each time: a release shows at once
     if (!res.ok) throw new Error(`${res.status} ${indexUrl}`);
     const index = (await res.json()) as PlaceIndex;
     if (index.schema !== INDEX_SCHEMA || !Array.isArray(index.places)) throw new Error(`Not a place index: ${indexUrl}`);
-    if (origin === 'remote') tilesKnown = setTiles(index.tiles).catch(() => {}); // not reached: those known from before
+    if (origin === 'remote') {
+      away = false;
+      rememberNames(index.places);
+      tilesKnown = setTiles(index.tiles).catch(() => {}); // not reached: those known from before
+    }
     const indexDir = dirnameUrl(indexUrl);
     return index.places.map((entry) => {
       const manifestUrl = resolveUrlPath(indexDir, entry.path);
@@ -160,7 +178,8 @@ export async function fetchPlaceIndex(
     });
   } catch (err) {
     // The remote one is often away (offline, or no geodata server); the game's own never should be.
-    if (origin === 'bundled') reportError({ level: 'error', code: 'place_index', message: describeError(err) });
+    if (origin === 'remote') away = true;
+    else reportError({ level: 'error', code: 'place_index', message: describeError(err) });
     return [];
   }
 }
@@ -174,18 +193,22 @@ export function loadBundledPlaceIndex(): Promise<ResolvedPlaceEntry[]> {
  * Loads and merges bundled places with remote/dev places (from PLACES_BASE_URL/index.json).
  * Remote entries override bundled ones when remote.version > bundled.version.
  * Unshippable remote drafts only where this build shows drafts (devFeatures.ts), and in a benchmark of a map.
+ * ms: how long the server is waited for.
  */
-export function loadPlaceCatalog(): PlaceCatalog {
+export function loadPlaceCatalog(ms?: number): PlaceCatalog {
   const bundledP = loadBundledPlaceIndex();
   // Places not published yet too, where this build shows them: geodata lists them with ?drafts.
   const remoteP = PLACES_BASE_URL
-    ? fetchPlaceIndex(resolveUrlPath(PLACES_BASE_URL, drafts ? 'index.json?drafts' : 'index.json'), 'remote')
+    ? fetchPlaceIndex(resolveUrlPath(PLACES_BASE_URL, drafts ? 'index.json?drafts' : 'index.json'), 'remote', ms)
     : Promise.resolve<ResolvedPlaceEntry[]>([]);
-  // Those kept for offline are there without a connection too. Online, the server's newer version wins.
-  const kept = PLACES_BASE_URL && !import.meta.env.DEV ? storedPlaces.value.filter((p) => p.kept).map((p) => p.entry) : [];
-  const merged = async (remote: ResolvedPlaceEntry[] | Promise<ResolvedPlaceEntry[]>) =>
-    mergePlaceCatalog(await bundledP, [...kept, ...await remote], { allowUnshippable: drafts });
-  return { all: merged(remoteP), here: merged([]), patience: new Promise((over) => { setTimeout(over, PATIENCE_MS); }) };
+  return { all: merged(bundledP, remoteP), here: merged(bundledP, []), patience: new Promise((over) => { setTimeout(over, PATIENCE_MS); }) };
+}
+
+/** What is packed, what is stored whole, and what the server has; a newer version wins. */
+async function merged(bundled: Promise<ResolvedPlaceEntry[]>, remote: ResolvedPlaceEntry[] | Promise<ResolvedPlaceEntry[]>) {
+  const listed = await remote;
+  const stored = PLACES_BASE_URL && !import.meta.env.DEV ? storedToList(!!listed.length) : [];
+  return mergePlaceCatalog(await bundled, [...stored, ...listed], { allowUnshippable: drafts });
 }
 
 /** How long a flight to a place that is here waits to hear of a newer version of it, from when the list was asked for, ms. */
@@ -202,7 +225,7 @@ export async function catalogFor(id: string | undefined, { all, here, patience }
 
 /** Fetches a JSON file; undefined when there is none. */
 async function fetchPlace<T>(url: string, read: (res: Response) => Promise<T>): Promise<T | undefined> {
-  const res = await placeFetch(url);
+  const res = await askPlace(url);
   return res.ok ? read(res) : undefined;
 }
 const fetchPlaceJson = <T>(url: string) => fetchPlace(url, (res) => res.json() as Promise<T>);
@@ -211,8 +234,8 @@ const fetchPlaceJson = <T>(url: string) => fetchPlace(url, (res) => res.json() a
 async function localPhotos(map: FieldMap): Promise<FieldMap> {
   if (!map.imagery) return map;
   const imagery = await Promise.all(map.imagery.map(async (image) => {
-    const response = await placeFetch(image.file).catch(() => undefined);
-    return response?.ok ? { ...image, file: URL.createObjectURL(await response.blob()) } : image;
+    const response = await askPlace(image.file);
+    return response.ok ? { ...image, file: URL.createObjectURL(await response.blob()) } : image;
   }));
   return { ...map, imagery };
 }
@@ -241,14 +264,14 @@ export function loadPlaceMap(entry: ResolvedPlaceEntry, fallback?: FieldMap): Pr
   if (!pending) {
     pending = (async () => {
       const stored = entry.origin === 'remote' && !import.meta.env.DEV;
-      if (stored) await usePlace(entry).catch(reportAsyncError);
+      if (stored) await usePlace(entry);
       const manifest = await fetchPlaceJson<PlaceManifest>(entry.manifestUrl);
       if (!manifest) throw new Error(`Failed loading ${entry.manifestUrl}`);
       if (manifest.schema !== PLACE_SCHEMA) {
         throw new Error(`${manifest.id}: unsupported place schema ${manifest.schema}`);
       }
       const files = placeDataFiles(manifest);
-      /** Without one of its files the place is flown all the same, and loaded anew the next time. */
+      /** Without a file its server lacks the place is flown all the same, and loaded anew the next time; not when there is no connection. */
       const data = async <T>(file: string | undefined, decode = (res: Response) => res.json() as Promise<T>): Promise<T | undefined> => {
         const url = file && resolveUrlPath(entry.basePath, file);
         if (!url) return undefined;
@@ -257,6 +280,7 @@ export function loadPlaceMap(entry: ResolvedPlaceEntry, fallback?: FieldMap): Pr
           if (read !== undefined) return read;
           throw new Error(`Failed loading ${url}`);
         } catch (err) {
+          if (err instanceof NoAnswer) throw err;
           reportMissing(url, err);
           loadedCache.delete(key);
           return undefined;
@@ -265,6 +289,7 @@ export function loadPlaceMap(entry: ResolvedPlaceEntry, fallback?: FieldMap): Pr
       const [buildings, water, streets] = await Promise.all([
         data<BuildingRow[]>(files.buildings), data<WaterGrid>(files.water),
         data(files.streets, async (res) => decodeStreets(await res.arrayBuffer())),
+        stored && manifest.terrain ? askPlace(resolveUrlPath(entry.basePath, manifest.terrain.file)) : undefined, // here when the ground is made (field.ts)
       ]);
       const plain = fieldMapFromManifest(manifest, entry.basePath, { buildings, water, streets });
       const built = stored ? await localPhotos(plain) : plain;
@@ -287,9 +312,20 @@ export function loadPlaceMap(entry: ResolvedPlaceEntry, fallback?: FieldMap): Pr
 
 const decorated = new WeakMap<FieldMap, FieldMap>();
 
+/** A map that cannot be flown now. away: it is not here, and its server cannot be reached; else there is none by that name, or it is broken. */
+export class NoPlace extends Error {
+  readonly slug: string;
+  readonly away: boolean;
+  constructor(slug: string, away: boolean, cause?: unknown) {
+    super(`${slug}: ${away ? 'not here, and its server gives no answer' : 'no such place'}`, { cause });
+    this.slug = slug;
+    this.away = away;
+  }
+}
+
 /**
- * Resolves a map id to a FieldMap, preferring a place.json entry from the catalog when present
- * and falling back to the built-in MAPS list if unavailable or if loading fails.
+ * Resolves a map id to a FieldMap: its place in the catalog, else another version of it that is here, else the
+ * built-in map or the basic airport of that name. Throws NoPlace when there is none.
  */
 export async function resolveMap(id: string | undefined, catalog: readonly ResolvedPlaceEntry[]): Promise<FieldMap> {
   const base = await resolveBase(id, catalog);
@@ -311,17 +347,25 @@ async function resolveBase(
 ): Promise<FieldMap> {
   const targetId = id ?? MAPS[0].id;
   const builtin = MAPS.find((m) => m.id === targetId);
-  const entry = catalog.find((p) => p.slug === targetId);
-  if (entry) {
+  const load = async (entry: ResolvedPlaceEntry) => {
     try {
       return await loadPlaceMap(entry, builtin);
     } catch (err) {
-      // Its built-in map, or the default one, is flown instead.
-      reportError({ level: 'error', code: 'place_load', message: describeError(err), source: entry.slug });
+      failure = err;
+      if (!(err instanceof NoAnswer)) reportError({ level: 'error', code: 'place_load', message: describeError(err), source: entry.slug });
+      return undefined;
     }
+  };
+  let failure: unknown;
+  const entry = catalog.find((p) => p.slug === targetId), map = entry && await load(entry);
+  if (map) return map;
+  if (entry?.origin === 'remote') {
+    const other = (await merged(loadBundledPlaceIndex(), [])).find((p) => p.slug === targetId && p.version !== entry.version);
+    const older = other && await load(other);
+    if (older) return older;
   }
   if (builtin) return builtin;
-  const basic = getBasicAirport(targetId);
+  const basic = entry ? undefined : getBasicAirport(targetId);
   if (basic) return fieldMapFromAirport(basic);
-  return findMap(id);
+  throw new NoPlace(targetId, failure ? failure instanceof NoAnswer : away, failure);
 }

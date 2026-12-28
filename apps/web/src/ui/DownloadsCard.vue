@@ -5,7 +5,7 @@ import { computed, onMounted, ref } from 'vue';
 import { t } from '../i18n';
 import { downloadedCourses, mapScenery, removeCourse } from '../platform/courseContent';
 import { PLACES_BASE_URL, type ResolvedPlaceEntry } from '../platform/places';
-import { keepPlace, removePlace, storedPlaces, unkeepPlace } from '../platform/placeFiles';
+import { isWhole, keepPlace, removePlace, storedPlaces, unkeepPlace } from '../platform/placeFiles';
 import { clearTiles } from '../render/worldFiles';
 
 /** The map and race of the flight under way: they cannot be removed under it. */
@@ -52,17 +52,18 @@ async function drop(entry: ResolvedPlaceEntry) {
 }
 async function dropRace(file: (typeof races.value)[number]) {
   if (!confirm(labels.value.confirmRemove(raceName(file.key)))) return;
-  await removeCourse(file, new Set(storedPlaces.value.filter((p) => p.kept).map((p) => p.entry.slug)));
+  await removeCourse(file, new Set(storedPlaces.value.filter(isWhole).map((p) => p.entry.slug)));
   await measure();
 }
 async function dropTiles() {
   await clearTiles();
   await measure();
 }
-function noteOf({ entry, kept }: (typeof storedPlaces.value)[number]) {
+function noteOf(place: (typeof storedPlaces.value)[number]) {
+  const { entry, kept } = place;
   if (keeping.value?.slug === entry.slug) return labels.value.keeping(Math.floor(keeping.value.part * 100));
   if (failed.value === entry.slug) return labels.value.failed;
-  return `${megabytes(entry.bytes)} · ${kept ? labels.value.kept : labels.value.partly}`;
+  return `${megabytes(entry.bytes)} · ${kept ? labels.value.kept : isWhole(place) ? labels.value.here : labels.value.partly}`;
 }
 </script>
 

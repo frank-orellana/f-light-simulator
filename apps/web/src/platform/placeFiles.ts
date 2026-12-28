@@ -1,6 +1,6 @@
 // The files of places from the places server, kept in the browser. Each version of a place has a
-// cache of its own, so that an update never mixes two of them. A flown place keeps what it fetched
-// until space runs out; one the player keeps for offline has every file, and stays.
+// cache of its own, so that an update never mixes two of them. A flown place is fetched whole, the rest of it once
+// the flight runs, and stays until space runs out; one the player keeps for offline is never dropped for that.
 import { shallowRef } from 'vue';
 import { PLACE_CACHE_BUDGET_BYTES, selectCacheEvictions, type PlaceManifest } from '@f-light/core/place';
 import type { ResolvedPlaceEntry } from './places';
@@ -10,9 +10,15 @@ import { cacheKey, resolveUrlPath } from './urlPath.ts';
 export interface StoredPlace {
   entry: ResolvedPlaceEntry;
   lastUsed: number;
-  /** Every file is here, for flights without a connection. */
+  /** Every file is here, for flights without a connection. One that is kept always is. */
+  whole?: boolean;
+  /** Stays when space runs out. */
   kept: boolean;
 }
+/** Every file of it is here. */
+export const isWhole = (p: StoredPlace) => p.kept || !!p.whole;
+/** The place server gave no answer: no connection, or it is down. */
+export class NoAnswer extends Error {}
 
 const META_KEY = 'f-light:places:v2';
 const PREFIX = 'f-light-place:';
@@ -40,9 +46,18 @@ function store(list: StoredPlace[]) {
 }
 const others = (entry: ResolvedPlaceEntry) => storedPlaces.value.filter((p) => keyOf(p.entry) !== keyOf(entry));
 export const isKept = (slug: string) => storedPlaces.value.some((p) => p.kept && p.entry.slug === slug);
+export const isHere = (slug: string) => storedPlaces.value.some((p) => isWhole(p) && p.entry.slug === slug);
+
+/**
+ * The stored places to list beside the server's. Those kept always; one only flown when the server gives no list
+ * (answered: false): else that says which there are, and in which version.
+ */
+export const storedToList = (answered: boolean) => storedPlaces.value.filter((p) => p.kept || (isWhole(p) && !answered)).map((p) => p.entry);
 
 /** Which cache the files under a folder go in: the places used since the page opened. */
 const served = new Map<string, string>();
+/** Files of places being fetched for a flight. */
+let onTheWay = 0;
 
 /** A place's file: from its cache, else fetched and kept there. Other files, such as the game's own, are only fetched. */
 export async function placeFetch(url: string): Promise<Response> {
@@ -51,11 +66,21 @@ export async function placeFetch(url: string): Promise<Response> {
   const cache = await caches.open(served.get(base)!).catch(() => undefined);
   const hit = await cache?.match(cacheKey(url)).catch(() => undefined);
   if (hit) return hit;
-  const response = await fetchAnswer(url);
-  // A server without the file may answer with a page.
-  if (response.ok && !response.headers.get('content-type')?.includes('text/html')) {
-    await cache?.put(cacheKey(url), response.clone()).catch(() => undefined);
-  }
+  onTheWay++;
+  try {
+    const response = await fetchAnswer(url);
+    // A server without the file may answer with a page.
+    if (response.ok && !response.headers.get('content-type')?.includes('text/html')) {
+      await cache?.put(cacheKey(url), response.clone()).catch(() => undefined);
+    }
+    return response;
+  } finally { onTheWay--; }
+}
+
+/** placeFetch, which says when it is the connection that fails (5xx: a proxy, or the desktop app, that reaches no server). */
+export async function askPlace(url: string): Promise<Response> {
+  const response = await placeFetch(url).catch((cause: unknown) => { throw new NoAnswer(url, { cause }); });
+  if (response.status >= 500) throw new NoAnswer(`${response.status} ${url}`);
   return response;
 }
 
@@ -68,21 +93,21 @@ async function drop(entry: ResolvedPlaceEntry) {
 
 /**
  * A place is about to be flown: its files are kept from now on, and what makes room for them goes,
- * the longest unused first. A kept place that has a new version is kept anew, and the old version goes
- * once the new one is all here.
+ * the longest unused first. An old version that is whole goes once the new one is (finishPlace).
+ * Throws when its first file cannot be had: nothing is then changed.
  */
 export async function usePlace(entry: ResolvedPlaceEntry): Promise<void> {
   if (!canStore()) return;
   served.set(entry.basePath + '/', cacheOf(entry));
+  await askPlace(entry.manifestUrl);
   const known = storedPlaces.value.find((p) => keyOf(p.entry) === keyOf(entry));
   const older = storedPlaces.value.filter((p) => p.entry.slug === entry.slug && p !== known);
-  store([...others(entry), { entry, lastUsed: Date.now(), kept: !!known?.kept }]);
-  for (const old of older) if (!old.kept) await drop(old.entry);
+  store([...others(entry), { entry, lastUsed: Date.now(), whole: known?.whole, kept: !!known?.kept }]);
+  for (const old of older) if (!isWhole(old)) await drop(old.entry);
   const rows = storedPlaces.value.map((p) => ({ slug: keyOf(p.entry), bytes: p.entry.bytes, lastUsed: p.lastUsed, pinned: p.kept }));
   const gone = new Set(selectCacheEvictions(rows, PLACE_CACHE_BUDGET_BYTES));
   gone.delete(keyOf(entry));
   for (const p of storedPlaces.value.filter((x) => gone.has(keyOf(x.entry)))) await drop(p.entry);
-  if (!known?.kept && older.some((p) => p.kept)) keepPlace(entry).catch(() => undefined); // the old one stays, and the next flight tries again
 }
 
 async function matches(bytes: ArrayBuffer, sha256: string) {
@@ -92,12 +117,13 @@ async function matches(bytes: ArrayBuffer, sha256: string) {
 }
 
 /**
- * Keeps a place for offline: every file it has, each checked. progress: the part done, 0 to 1.
+ * Fetches every file a place has that is not here, and checks each. turn: awaited before each file, one at a time.
  * Throws when a file is missing or broken; the files that came stay for the next try.
  */
-export async function keepPlace(entry: ResolvedPlaceEntry, progress?: (part: number) => void): Promise<void> {
+async function fetchWhole(entry: ResolvedPlaceEntry, { progress, turn }: { progress?: (part: number) => void; turn?: () => Promise<void> }): Promise<void> {
   if (!canStore()) throw new Error('no cache');
   served.set(entry.basePath + '/', cacheOf(entry));
+  await turn?.();
   const manifest = await (await placeFetch(entry.manifestUrl)).json() as PlaceManifest;
   if (manifest.version !== entry.version) {
     await (await caches.open(cacheOf(entry))).delete(cacheKey(entry.manifestUrl));
@@ -110,6 +136,7 @@ export async function keepPlace(entry: ResolvedPlaceEntry, progress?: (part: num
   const work = async () => {
     for (let file = queue.shift(); file; file = queue.shift()) {
       const url = resolveUrlPath(entry.basePath, file.path);
+      await turn?.();
       const response = await placeFetch(url);
       if (!response.ok || !await matches(await response.arrayBuffer(), file.sha256)) {
         await cache.delete(cacheKey(url));
@@ -120,15 +147,47 @@ export async function keepPlace(entry: ResolvedPlaceEntry, progress?: (part: num
       progress?.((done += file.bytes) / Math.max(1, total));
     }
   };
-  await Promise.all(Array.from({ length: AT_ONCE }, work));
-  const lastUsed = storedPlaces.value.find((p) => keyOf(p.entry) === keyOf(entry))?.lastUsed ?? Date.now();
-  store([...others(entry), { entry, lastUsed, kept: true }]);
+  await Promise.all(Array.from({ length: turn ? 1 : AT_ONCE }, work));
+}
+/** A place is all here: its other versions go. */
+async function setWhole(entry: ResolvedPlaceEntry, kept: boolean) {
+  const known = storedPlaces.value.find((p) => keyOf(p.entry) === keyOf(entry));
+  store([...others(entry), { entry, lastUsed: known?.lastUsed ?? Date.now(), whole: true, kept: kept || !!known?.kept }]);
   for (const old of storedPlaces.value.filter((p) => p.entry.slug === entry.slug && p.entry.version !== entry.version)) await drop(old.entry);
+}
+
+/** Keeps a place for offline, never to be dropped for space. progress: the part done, 0 to 1. Throws when it cannot be had whole. */
+export async function keepPlace(entry: ResolvedPlaceEntry, progress?: (part: number) => void): Promise<void> {
+  await fetchWhole(entry, { progress });
+  await setWhole(entry, true);
   await navigator.storage?.persist?.().catch(() => false); // ask the browser not to clear it when space runs low
+}
+
+/** Between looks whether the flight still loads, and the longest it is waited for: over a city tiles never stop coming, ms. */
+const LOOK_MS = 2000, LOADS_MS = 60_000;
+let finishing = 0;
+/**
+ * The rest of a place that is flown, fetched while the flight runs, so that it can be flown again without a connection.
+ * One file at a time, once what the flight itself loads is in (busy: other files on their way). A new version of a kept
+ * place is then kept in its stead. Throws when that did not work out: the next flight tries again.
+ */
+export async function finishPlace(slug: string, busy: () => boolean): Promise<void> {
+  const own = ++finishing, here = () => storedPlaces.value.find((p) => p.entry.slug === slug && served.get(p.entry.basePath + '/') === cacheOf(p.entry));
+  const flown = here();
+  if (!flown || isWhole(flown)) return;
+  const until = Date.now() + LOADS_MS;
+  const turn = async () => {
+    do await new Promise((look) => { setTimeout(look, LOOK_MS); });
+    while ((onTheWay || busy()) && Date.now() < until);
+    await new Promise<void>((idle) => { if ('requestIdleCallback' in globalThis) requestIdleCallback(() => idle(), { timeout: LOOK_MS }); else idle(); });
+    if (own !== finishing || here()?.entry.version !== flown.entry.version) throw new Error(`${slug}: no longer flown`);
+  };
+  await fetchWhole(flown.entry, { turn });
+  if (here()) await setWhole(flown.entry, isKept(slug));
 }
 
 /** Its files stay until space runs out, as any flown place's. */
 export function unkeepPlace(entry: ResolvedPlaceEntry) {
-  store(storedPlaces.value.map((p) => (keyOf(p.entry) === keyOf(entry) ? { ...p, kept: false } : p)));
+  store(storedPlaces.value.map((p) => (keyOf(p.entry) === keyOf(entry) ? { ...p, whole: true, kept: false } : p)));
 }
 export const removePlace = drop;

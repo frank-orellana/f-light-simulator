@@ -6,8 +6,8 @@ import type { MenuScreen } from '@f-light/core/menu';
 import { filterPlaces } from '@f-light/core/place';
 import type { FoundPlace } from '@f-light/core/placeSearch';
 import { isShown } from '@f-light/core/release';
-import { isKept } from '../platform/placeFiles';
-import { fetchBasicAirport, getBasicAirport, searchWorldAirports, type ResolvedPlaceEntry } from '../platform/places';
+import { isHere, isKept } from '../platform/placeFiles';
+import { fetchBasicAirport, getBasicAirport, placeNameOf, searchWorldAirports, type ResolvedPlaceEntry } from '../platform/places';
 import { MAP_ART } from './mapArt';
 import { t } from '../i18n';
 
@@ -74,7 +74,7 @@ export function useStartMenuMaps(deps: StartMenuMapsDeps) {
       const loc = [basic.code, basic.city, basic.country].filter(Boolean).join(' · ');
       return { name: basic.name, description: loc };
     }
-    return { name: id, description: '' };
+    return { name: placeNameOf(id) ?? id, description: '' };
   };
 
   const art = (id: string) => MAP_ART[id as MapId] ?? MAP_ART.marshfield;
@@ -101,6 +101,7 @@ export function useStartMenuMaps(deps: StartMenuMapsDeps) {
     if (entry.origin === 'remote') {
       const mb = (entry.bytes / 1e6).toFixed(1);
       if (isKept(entry.slug)) return t.downloads.kept;
+      if (isHere(entry.slug)) return t.downloads.here;
       return `${t.mapOriginOnline} · ${mb} MB`;
     }
     return t.mapOriginBundled;

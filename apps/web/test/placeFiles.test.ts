@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { beforeEach, test } from 'node:test';
+import { beforeEach, test, type TestContext } from 'node:test';
 import type { ResolvedPlaceEntry } from '../src/platform/places.ts';
 
 const contents = new Map<string, Map<string, Response>>();
@@ -92,9 +92,76 @@ test('a new version replaces a flown one at once, and a kept one only when it is
   await files.keepPlace(next);
   assert.deepEqual(files.storedPlaces.value.map((p) => [p.entry.version, p.kept]), [[2, true]]);
   assert.deepEqual([...contents.keys()], ['f-light-place:a@2']);
-  files.unkeepPlace(next);
+});
+
+/** The waits of finishPlace, over at once. */
+const hurry = (t: TestContext) => t.mock.method(globalThis, 'setTimeout', ((f: () => void) => { queueMicrotask(f); }) as unknown as typeof setTimeout);
+const listed = (files: Awaited<ReturnType<typeof load>>, answered = false) => files.storedToList(answered).map((p) => `${p.slug}@${p.version}`);
+
+test('a flown place is offered without a connection once the rest of it came, checked, and is not kept for that', async (t) => {
+  hurry(t);
+  const entry = publish('a', 1), files = await load();
+  await files.usePlace(entry);
+  await files.placeFetch('far/a/near.jpg');
+  assert.deepEqual(listed(files), []);
+  const good = server.get('far/a/terrain.bin')!;
+  server.set('far/a/terrain.bin', 'x' + good.slice(1));
+  await assert.rejects(files.finishPlace('a', () => false), /terrain.bin/);
+  assert.deepEqual([listed(files), files.isHere('a')], [[], false]);
+  server.set('far/a/terrain.bin', good);
+  requests = [];
+  let looks = 0;
+  await files.finishPlace('a', () => ++looks < 5);
+  assert.ok(looks >= 5, 'it waited for the flight');
+  assert.deepEqual(requests, ['far/a/terrain.bin']);
+  offline = true;
+  const again = await load();
+  assert.deepEqual([listed(again), again.isHere('a'), again.isKept('a')], [['a@1'], true, false]);
+  await again.usePlace(again.storedPlaces.value[0].entry);
+  assert.equal(await text(again.placeFetch('far/a/terrain.bin')), 'a 1 terrain.bin');
+  assert.deepEqual(listed(again, true), [], 'a server that answers says what there is');
+});
+
+test('the whole version stays until the new one is whole; a kept one is then kept in the new version', async (t) => {
+  hurry(t);
+  const files = await load(), first = publish('a', 1);
+  await files.usePlace(first);
+  await files.finishPlace('a', () => false);
+  const second = publish('a', 2);
+  await files.usePlace(second);
+  assert.deepEqual(listed(files), ['a@1']);
+  await files.finishPlace('a', () => false);
+  assert.deepEqual([listed(files), [...contents.keys()]], [['a@2'], ['f-light-place:a@2']]);
+  await files.keepPlace(second);
   await files.usePlace(publish('a', 3));
-  assert.deepEqual([...contents.keys()].filter((k) => k !== 'f-light-place:a@3'), []);
+  await files.finishPlace('a', () => false);
+  assert.deepEqual(files.storedPlaces.value.map((p) => [p.entry.version, p.kept]), [[3, true]]);
+  files.unkeepPlace(files.storedPlaces.value[0].entry);
+  assert.deepEqual([listed(files), files.isKept('a')], [['a@3'], false]);
+});
+
+test('a place that cannot be had changes nothing: it is not listed, and drops no other', async () => {
+  const files = await load();
+  await files.usePlace(publish('a', 1, 290e6));
+  await files.keepPlace(files.storedPlaces.value[0].entry);
+  files.unkeepPlace(files.storedPlaces.value[0].entry);
+  const far = publish('far', 1, 290e6);
+  offline = true;
+  await assert.rejects(files.usePlace(far), files.NoAnswer);
+  assert.deepEqual(files.storedPlaces.value.map((p) => p.entry.slug), ['a']);
+  offline = false;
+  await files.usePlace(far);
+  assert.deepEqual([files.storedPlaces.value.map((p) => p.entry.slug), files.isHere('a')], [['far'], false]);
+});
+
+test('a place removed while the rest of it comes stays removed', async (t) => {
+  hurry(t);
+  const files = await load(), entry = publish('a', 1);
+  await files.usePlace(entry);
+  let gone: Promise<void> | undefined;
+  await assert.rejects(files.finishPlace('a', () => { gone ??= files.removePlace(entry); return false; }), /no longer/);
+  await gone;
+  assert.deepEqual(files.storedPlaces.value, []);
 });
 
 test('the longest unused goes when space runs out, never a kept one', async (t) => {

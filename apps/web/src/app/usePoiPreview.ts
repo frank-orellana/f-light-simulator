@@ -7,12 +7,17 @@ import type { MapObjects } from '@f-light/core/props';
 import type { FlightSession } from '@f-light/core/session';
 import { presetOf, withPreset, type GraphicsPreset, type GraphicsSettings, type Season } from '@f-light/core/settings';
 import type { PreviewStats } from '../dev/PoiPreviewHud.vue';
-import { findTrack, isTestTrack } from '../platform/courseContent';
+import { findTrack, isTestTrack, mapScenery } from '../platform/courseContent';
 import { reportAsyncError } from '../platform/errors';
-import { catalogFor, clearPlaceCache, loadPlaceCatalog, resolveMap, type PlaceCatalog, type ResolvedPlaceEntry } from '../platform/places';
+import { finishPlace } from '../platform/placeFiles';
+import { catalogFor, clearPlaceCache, loadPlaceCatalog, placesAway, resolveMap, type PlaceCatalog, type ResolvedPlaceEntry } from '../platform/places';
 import { setTelemetryEnabled } from '../platform/telemetry';
 import { loadTerrain } from '../render/field';
 import type { DebugLayers, Renderer } from '../render/scene';
+import { tilesOnTheWay } from '../render/worldFiles';
+
+/** How long a server that gave no answer is asked again, when a map is wanted that is not here, ms. */
+const AGAIN_MS = 4000;
 
 export interface PoiPreviewDeps {
   session: FlightSession;
@@ -53,8 +58,8 @@ export function usePoiPreview(deps: PoiPreviewDeps) {
   const placeCatalog = ref<ResolvedPlaceEntry[]>([]);
   let places: PlaceCatalog | undefined;
 
-  function findPlaces() {
-    const asked = places = loadPlaceCatalog();
+  function findPlaces(ms?: number) {
+    const asked = places = loadPlaceCatalog(ms);
     const show = (list: ResolvedPlaceEntry[]) => { if (places === asked) placeCatalog.value = list; };
     // Those that are here show without waiting for the server.
     asked.here.then(async (list) => { if (!placeCatalog.value.length) show(list); show(await asked.all); }).catch(reportAsyncError);
@@ -67,6 +72,7 @@ export function usePoiPreview(deps: PoiPreviewDeps) {
       previewStats.loading = true;
       previewStats.error = undefined;
     }
+    if (id && placesAway() && !placeCatalog.value.some((p) => p.slug === id)) findPlaces(AGAIN_MS); // the connection may be back
     const catalog = places ? await catalogFor(id, places) : placeCatalog.value;
     const resolved = await resolveMap(id, catalog);
     const tManifest = performance.now();
@@ -105,6 +111,8 @@ export function usePoiPreview(deps: PoiPreviewDeps) {
       if (previewFreeCamera.value) renderer?.setFreeCamera(true, [0, 0, 0]);
     }
     deps.solidTrees().catch(reportAsyncError);
+    // Its objects first, which are a download of their own.
+    if (import.meta.env.MODE !== 'bench') mapScenery(map.id).then(() => finishPlace(map.id, () => tilesOnTheWay() > 0)).catch(() => undefined);
   }
 
   function setPreviewFreeCamera(on: boolean) {
