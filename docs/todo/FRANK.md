@@ -7,10 +7,6 @@ line out, and records it in the done file.
 **For agents:** when work needs Frank (a real device, an opinion, an account, a decision), add a line
 here: what to do, what to look for, and a link to the details, which stay in the area file.
 
-## First: about ten minutes at the PC
-- [ ] **Your Xbox layout is now everyone's.** Since you shipped it, every gamepad in the standard layout starts with
-      your buttons (flight mode on A, flaps on the bumpers, Y the parking brake). Say if you want it for your pad only.
-
 ## With the radio and other controllers
 - [ ] The Pocket over Bluetooth: Chrome on Android, Firefox on Android, and the desktop app.
       [Steps](to-test/controllers.md), parts 2 to 4.
