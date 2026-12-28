@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu, net, powerSaveBlocker, protocol, session, shell } = require('electron');
+const { app, BrowserWindow, Menu, net, powerSaveBlocker, protocol, screen, session, shell } = require('electron');
 const { existsSync, readFileSync, writeFileSync } = require('node:fs');
 const { join } = require('node:path');
 const { pathToFileURL } = require('node:url');
@@ -61,7 +61,12 @@ app.whenReady().then(async () => {
   // The window's own full screen (F11) is kept across launches.
   const stateFile = join(app.getPath('userData'), 'window.json');
   const state = policy.readWindowState(readText(stateFile));
+  // --aside, for tests: on another screen than the main one, if there is one, and without taking the keyboard from what is in use.
+  // A tool window: window managers (PowerToys' FancyZones) would bring any other back to the screen in use.
+  const aside = app.commandLine.hasSwitch('aside'), main = screen.getPrimaryDisplay().id;
+  const other = aside ? screen.getAllDisplays().find((display) => display.id !== main)?.workArea : undefined;
   const window = new BrowserWindow({
+    ...(other && { x: other.x + 40, y: other.y + 40 }), ...(aside && { show: false, type: 'toolbar' }),
     width: 1280, height: 800, autoHideMenuBar: true, fullscreen: state.fullScreen,
     // The packaged exe has its own; Electron's shows its own logo.
     ...(app.isPackaged ? {} : { icon: join(__dirname, 'icon.ico') }),
@@ -71,6 +76,7 @@ app.whenReady().then(async () => {
       additionalArguments: policy.isSteamLaunch(process.env) ? ['--f-light-steam'] : [],
     },
   });
+  if (aside) window.showInactive();
   // The dev and test apps say so in the taskbar, and not the page's title.
   if (app.isPackaged) window.setTitle(app.name);
   window.on('page-title-updated', (event) => { if (app.isPackaged) event.preventDefault(); });

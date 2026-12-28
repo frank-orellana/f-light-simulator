@@ -17,7 +17,7 @@ const launch = (...more: string[]) => _electron.launch({
   executablePath,
   args: [
     ...(executablePath ? [] : [import.meta.dirname]),
-    '--user-data-dir=' + profile, '--lang=en-US',
+    '--user-data-dir=' + profile, '--lang=en-US', '--aside',
     ...(process.env.CI ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : []),
     ...more,
   ],
@@ -65,7 +65,7 @@ try {
       }
     });
     const game = await electron.browserWindow(page);
-    for (const action of ['hide', 'show', 'minimize', 'restore'] as const) {
+    for (const action of ['hide', 'showInactive', 'minimize', 'restore'] as const) {
       await game.evaluate((window, action) => {
         window[action]();
       }, action);
