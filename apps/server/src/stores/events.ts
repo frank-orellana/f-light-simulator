@@ -1,6 +1,6 @@
 import type { TelemetryBatch, TelemetryEvent } from '@f-light/core/telemetry';
 
-export type PerformanceSample = { version: string; event: Extract<TelemetryEvent, { type: 'performance' }> };
+export interface PerformanceSample { version: string; event: Extract<TelemetryEvent, { type: 'performance' }> }
 export const PERFORMANCE_WINDOW = 500;
 
 /** FPS is time-weighted. Costs are per frame, excluding unmeasured GPU time. */

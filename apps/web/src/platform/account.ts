@@ -106,7 +106,7 @@ export async function sendEmailOtp(
   email: string,
   type: 'sign-in' | 'forget-password' = 'sign-in',
   locale?: string,
-): Promise<ApiResult<void>> {
+): Promise<ApiResult> {
   const reset = type === 'forget-password';
   const route = reset ? 'request-password-reset' : 'send-verification-otp';
   const res = await apiFetch('/v1/auth/email-otp/' + route, {
@@ -137,7 +137,7 @@ export async function signInWithPassword(email: string, password: string): Promi
   return user ? { ok: true, data: user } : { ok: false, code: 'session_missing', status: 500 };
 }
 
-export async function setInitialPassword(newPassword: string): Promise<ApiResult<void>> {
+export async function setInitialPassword(newPassword: string): Promise<ApiResult> {
   const res = await apiFetch('/v1/account/password', {
     method: 'POST',
     body: JSON.stringify({ newPassword }),
@@ -145,7 +145,7 @@ export async function setInitialPassword(newPassword: string): Promise<ApiResult
   return res.ok ? { ok: true, data: undefined } : res;
 }
 
-export async function changePassword(currentPassword: string, newPassword: string): Promise<ApiResult<void>> {
+export async function changePassword(currentPassword: string, newPassword: string): Promise<ApiResult> {
   const res = await apiFetch('/v1/auth/change-password', {
     method: 'POST',
     body: JSON.stringify({ currentPassword, newPassword }),
@@ -153,7 +153,7 @@ export async function changePassword(currentPassword: string, newPassword: strin
   return res.ok ? { ok: true, data: undefined } : res;
 }
 
-export async function resetPasswordWithOtp(email: string, otp: string, password: string): Promise<ApiResult<void>> {
+export async function resetPasswordWithOtp(email: string, otp: string, password: string): Promise<ApiResult> {
   const res = await apiFetch('/v1/auth/email-otp/reset-password', {
     method: 'POST',
     body: JSON.stringify({ email: email.trim(), otp: otp.trim(), password }),
@@ -161,7 +161,7 @@ export async function resetPasswordWithOtp(email: string, otp: string, password:
   return res.ok ? { ok: true, data: undefined } : res;
 }
 
-export async function startGoogleAuth(link = false, callbackURL = location.href): Promise<ApiResult<void>> {
+export async function startGoogleAuth(link = false, callbackURL = location.href): Promise<ApiResult> {
   const errorURL = new URL(callbackURL, location.href);
   errorURL.searchParams.set('authReturn', 'google');
   const endpoint = link ? '/v1/auth/link-social' : '/v1/auth/sign-in/social';
@@ -183,7 +183,7 @@ export function startSteamAuth(link = false, callbackURL = location.href): boole
   return true;
 }
 
-export async function signOutAccount(): Promise<ApiResult<void>> {
+export async function signOutAccount(): Promise<ApiResult> {
   const res = await apiFetch('/v1/auth/sign-out', { method: 'POST', body: '{}' });
   return res.ok ? { ok: true, data: undefined } : res;
 }
@@ -193,7 +193,7 @@ export async function listLinkedAccounts(): Promise<LinkedAccount[]> {
   return res.ok && Array.isArray(res.data) ? res.data : [];
 }
 
-export async function unlinkProvider(accountId: string): Promise<ApiResult<void>> {
+export async function unlinkProvider(accountId: string): Promise<ApiResult> {
   const res = await apiFetch('/v1/auth/unlink-account', {
     method: 'POST',
     body: JSON.stringify({ accountId }),

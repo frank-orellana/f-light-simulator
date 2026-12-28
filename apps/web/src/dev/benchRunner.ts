@@ -40,7 +40,7 @@ const save = (session: Session) => localStorage.setItem(KEY, JSON.stringify({ ..
  * Chrome wants; not its player, which jumps about in it several times a second, and stops.
  */
 export function keepAwake() {
-  type Lock = { released: boolean; release(): Promise<void> };
+  interface Lock { released: boolean; release(): Promise<void> }
   const { wakeLock } = navigator as { wakeLock?: { request(type: 'screen'): Promise<Lock> } };
   let lock: Lock | undefined, video: HTMLVideoElement | undefined, stopped = false;
   if (!wakeLock) {

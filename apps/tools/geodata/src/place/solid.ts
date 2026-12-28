@@ -67,7 +67,7 @@ export function facesOf(solid: Solid, { raised = false, whole = false, error = F
   return { points: kept, faces: out, large, own: faces.length };
 }
 
-type Triangle = { c: number[]; n: Point; d: number };
+interface Triangle { c: number[]; n: Point; d: number }
 function gather(points: Point[], list: number[][], raised: boolean, whole: boolean): { faces: CityFace[]; large: number } {
   let triangles: Triangle[] = [];
   const seen = new Set<string>();

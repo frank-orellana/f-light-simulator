@@ -95,7 +95,7 @@ async function fetchSteamProfile(steamId: string, config: SteamConfig): Promise<
     const res = await doFetch(url.toString(), { signal: AbortSignal.timeout(STEAM_FETCH_TIMEOUT_MS) });
     if (!res.ok) return fallback;
     const json = await res.json() as {
-      response?: { players?: Array<{ personaname?: string; avatarfull?: string; avatarmedium?: string; avatar?: string }> };
+      response?: { players?: { personaname?: string; avatarfull?: string; avatarmedium?: string; avatar?: string }[] };
     };
     const player = json.response?.players?.[0];
     const name = player?.personaname?.trim();

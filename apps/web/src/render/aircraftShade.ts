@@ -52,7 +52,7 @@ export function createAircraftShade(scene: Scene) {
   /** Those that show it when near, drawn without now. */
   const without = new WeakSet<AbstractMesh>();
   /** Materials whose shader with the shadow is made: making it as the aircraft nears a wall would hold a frame. */
-  const made = new WeakSet<object>();
+  const made = new WeakSet();
   const isMade = (mesh: AbstractMesh) => {
     const { material } = mesh;
     if (!material) return false;

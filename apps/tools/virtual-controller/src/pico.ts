@@ -27,7 +27,7 @@ async function open() {
 type Port = Awaited<ReturnType<typeof open>>;
 
 /** Axis values -1 to 1, by channel from 0; those not named rest. Buttons down, from 0. */
-export type Pose = { axes?: Record<number, number>; down?: number[] };
+export interface Pose { axes?: Record<number, number>; down?: number[] }
 
 const command = ({ axes = {}, down = [] }: Pose) => {
   // As a radio at rest: sticks centred, no power (channel 3).

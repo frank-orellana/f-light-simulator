@@ -179,7 +179,7 @@ export function mergeModels(
     }));
     const like = layoutLike(db, into, l.kind, l.via);
     const twin = (m: BrowserMapping) => all.find((x) => x.layoutId === like?.id && sameBrowsers(x.when, m.when));
-    const joins = like && theirMappings.every((m) => { const t = twin(m); return !t || !t.channels.length || agree(t, m); });
+    const joins = like && theirMappings.every((m) => { const t = twin(m); return !t?.channels.length || agree(t, m); });
     const layout: ControllerLayout = joins ? { ...like, names: [...new Set([...like.names, ...l.names])] }
       : { ...l, id: freeId(`${into}/${tail(l.id)}`, layoutIds), modelId: into };
     layoutIds.add(layout.id);

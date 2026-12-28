@@ -135,7 +135,7 @@ const REACH: Record<KnownInput['kind'], [number, number]> = {
   stick: [12, 12], switch: [6, 6], button: [4.5, 4.5], hat: [7, 7], trigger: [8, 3], slider: [2.5, 11], knob: [5.5, 5.5],
 };
 const CHAR = 3.1; // width of one character of a 5.5px label
-type Box = { x0: number; y0: number; x1: number; y1: number };
+interface Box { x0: number; y0: number; x1: number; y1: number }
 const overlaps = (a: Box, b: Box) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
 
 /**

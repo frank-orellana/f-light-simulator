@@ -873,7 +873,7 @@ app.onError((e) => {
 
 // ---------- the UI (src/ui, Vue + Vite) ----------
 const DIST = path.join(ROOT, 'dist');
-type ViteDev = { middlewares: (req: IncomingMessage, res: ServerResponse, next: () => void) => void };
+interface ViteDev { middlewares: (req: IncomingMessage, res: ServerResponse, next: () => void) => void }
 let VITE: ViteDev | null = null;
 
 /** Vite's dev server answers on the request itself; what it does not know is a 404. */

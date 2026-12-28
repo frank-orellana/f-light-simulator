@@ -10,7 +10,7 @@ export const fullscreen = ref(false);
 // Keyboard Lock API (Chromium, Electron) a press of Esc reaches the game, and holding it leaves
 // full screen (the browser says so). Everywhere, full screen left by Esc or the browser, not by
 // the game's own button, opens the menu in flight (onFullscreenLeft, App.vue). DECISIONS.md, Screen.
-type KeyboardLock = { lock?: (codes: string[]) => Promise<void>; unlock?: () => void };
+interface KeyboardLock { lock?: (codes: string[]) => Promise<void>; unlock?: () => void }
 const { keyboard } = navigator as { keyboard?: KeyboardLock };
 const leftListeners = new Set<() => void>();
 let leavingByButton = false;
@@ -50,7 +50,7 @@ export function toggleFullscreen() {
 // turned until the button is pressed again.
 const orientation = screen.orientation as (ScreenOrientation & { lock?: (to: 'landscape' | 'portrait') => Promise<void> }) | undefined;
 export const canRotateScreen = computed(() => (inAndroidApp || (fullscreen.value && !!orientation?.lock)) && matchMedia('(pointer: coarse)').matches);
-type ScreenTurn = { turn(options: { to: 'landscape' | 'portrait' }): Promise<void> };
+interface ScreenTurn { turn(options: { to: 'landscape' | 'portrait' }): Promise<void> }
 // In an object: a promise of the plugin itself would never settle, as it answers any name, "then" too.
 let screenTurn: Promise<{ plugin: ScreenTurn }> | undefined;
 const isUpright = () => matchMedia('(orientation: portrait)').matches;

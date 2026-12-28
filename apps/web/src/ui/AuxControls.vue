@@ -98,7 +98,7 @@ function found(name: AuxName, b: Binding) {
   if (eachAt(x) < x.total) { start(name); return; }
   finishEach(name, x);
 }
-type EachAsk = { got: number[]; total: number; none?: number };
+interface EachAsk { got: number[]; total: number; none?: number }
 /** The position being asked for: the buttons found so far, and the one with none. */
 const eachAt = (x: EachAsk) => x.got.length + (x.none !== undefined ? 1 : 0);
 function finishEach(name: AuxName, x: EachAsk) {

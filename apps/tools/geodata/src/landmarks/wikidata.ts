@@ -59,7 +59,7 @@ export function wikidataQuery(kind: string, area: WikidataArea, limit = 5000): s
   ].join('\n');
 }
 
-interface Binding { [name: string]: { value: string } | undefined }
+type Binding = Record<string, { value: string } | undefined>;
 export interface SparqlResults { results: { bindings: Binding[] } }
 
 /** 'Point(lon lat)' to [lat, lon]; null if it is not one. */

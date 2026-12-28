@@ -453,8 +453,8 @@ export function defaultMenuChannel(mapping: Mapping | null | undefined, pad: { s
 }
 
 export function readRaw(pad: {
-  axes: ReadonlyArray<number>;
-  buttons: ReadonlyArray<{ value: number }>;
+  axes: readonly number[];
+  buttons: readonly { value: number }[];
 }): number[] {
   return [...pad.axes, ...pad.buttons.map((b) => b.value)];
 }

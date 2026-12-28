@@ -114,7 +114,7 @@ async function loadPieces(scene: Scene, file: string, drawn: ReadonlyMap<string,
   model.dispose();
 }
 
-type Shape = { positions: number[]; normals: number[]; indices: number[] };
+interface Shape { positions: number[]; normals: number[]; indices: number[] }
 
 /** The bent objects of a kind in one material, as one mesh where they stand: each has its own shape. known: those bent before. */
 function bentTogether(shape: Shape, objects: readonly MapObject[], length: number, known: Map<string, Shape>): Shape {

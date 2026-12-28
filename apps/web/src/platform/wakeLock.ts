@@ -4,7 +4,7 @@
 // the page is hidden, so it is asked for again on return. Without it the screen sleeps as
 // before. The desktop app keeps the display awake by itself (main.cjs).
 
-type Lock = { released: boolean; release(): Promise<void> };
+interface Lock { released: boolean; release(): Promise<void> }
 const { wakeLock } = navigator as { wakeLock?: { request(type: 'screen'): Promise<Lock> } };
 
 let wanted = false;
