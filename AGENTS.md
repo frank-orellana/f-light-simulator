@@ -82,5 +82,7 @@ by its number (`pnpm bug-reports K7FQ2`), and once it is fixed: `pnpm bug-report
   conflicts, fix it and run it again.
 - When you finish a to-do item, move it in the same commit with `pnpm done move` from its `docs/todo/` file
   to the current week's file (`docs/others/done/YYYY-MM-DD.md`).
+- Document what you work out: how to set up a device, use a tool or measure something goes into the docs in the same
+  task, as one command where it can be, so the next agent does it at once (Frank, 2026-12-28).
 - Keep docs current, not a diary: say how things work now; dated investigations and old plans go to
   `docs/others/history/<doc>.md`.
