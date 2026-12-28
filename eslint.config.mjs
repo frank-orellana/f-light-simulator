@@ -1,6 +1,9 @@
-﻿import tseslint from 'typescript-eslint';
+﻿import { globSync } from 'node:fs';
+import tseslint from 'typescript-eslint';
 import vue from 'eslint-plugin-vue';
 import vueParser from 'vue-eslint-parser';
+
+const typesFrom = (project, files) => ({ files, languageOptions: { parserOptions: { project: [project] } } });
 
 export default [
   { ignores: ['**/node_modules/**', '**/dist/**', '**/dist-android/**', '**/.perf/**', '**/android/**', '**/public/**', '**/.wrangler/**'] },
@@ -12,8 +15,6 @@ export default [
     languageOptions: {
       parser: tseslint.parser,
       parserOptions: {
-        // Geodata's DOM-only UI has its own tsconfig, separate from its Node server.
-        project: ['apps/*/tsconfig.json', 'apps/tools/*/tsconfig.json', 'apps/tools/*/tsconfig.ui.json', 'packages/core/tsconfig.json'],
         tsconfigRootDir: import.meta.dirname,
         extraFileExtensions: ['.vue'],
       },
@@ -48,6 +49,13 @@ export default [
       '@typescript-eslint/return-await': ['error', 'in-try-catch'],
     },
   },
+  // Each project's files with its own types only: given all the tsconfigs, the linter loads one project
+  // after another until it finds the file.
+  ...[...globSync(['apps/*/tsconfig.json', 'apps/tools/*/tsconfig.json'], { cwd: import.meta.dirname }), 'packages/core/tsconfig.json']
+    .map((project) => project.replaceAll('\\', '/'))
+    .map((project) => typesFrom(project, [`${project.replace('tsconfig.json', '')}src/**/*.{ts,vue}`])),
+  // Geodata's DOM-only UI has its own tsconfig, separate from its Node server.
+  typesFrom('apps/tools/geodata/tsconfig.ui.json', ['apps/tools/geodata/src/{ui,i18n}/**/*.{ts,vue}']),
   {
     files: ['**/*.vue'],
     languageOptions: { parser: vueParser, parserOptions: { parser: tseslint.parser } },
