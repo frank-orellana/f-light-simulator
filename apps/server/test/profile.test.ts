@@ -1,5 +1,5 @@
 import { test } from 'node:test';
-import { registrationCookie } from './eligibility.ts';
+import { mailbox, register } from './eligibility.ts';
 import assert from 'node:assert/strict';
 import { cloudProfile, defaultProfile, type Profile } from '@f-light/core/profile';
 import { mergeProfile } from '@f-light/core/profileMerge';
@@ -20,12 +20,10 @@ function cookieHeader(res: Response): string {
   return list.map((c) => c.split(';')[0]).filter((pair) => !pair.endsWith('=')).join('; ');
 }
 
+const { sent, sendEmail } = mailbox();
+
 async function signUp(app: ReturnType<typeof createApp>, email = 'pilot@example.com') {
-  const res = await app.request(`${BASE_URL}/v1/auth/sign-up/email`, {
-    method: 'POST',
-    headers: { cookie: await registrationCookie(app), 'content-type': 'application/json', origin: ORIGIN },
-    body: JSON.stringify({ name: 'Sky Pilot', email, password: 'correct-horse-battery-staple' }),
-  });
+  const res = await register(app, sent, { name: 'Sky Pilot', email, password: 'correct-horse-battery-staple' });
   assert.equal(res.status, 200);
   const body = await res.json() as { user: { id: string } };
   return { cookie: cookieHeader(res), userId: body.user.id };
@@ -47,7 +45,7 @@ for (const [name, make] of storeCases) {
       stores,
       allowedOrigins: [ORIGIN],
       now: () => clock,
-      auth: { secret: TEST_SECRET, baseURL: BASE_URL, emailPassword: true },
+      auth: { secret: TEST_SECRET, baseURL: BASE_URL, emailPassword: true, sendEmail },
     });
 
     // Unauthenticated requests are rejected
@@ -291,7 +289,7 @@ test('a browser on another site cannot write the profile; export and deletion re
   const app = createApp({
     stores: memoryStores(),
     allowedOrigins: [ORIGIN],
-    auth: { secret: TEST_SECRET, baseURL: BASE_URL, emailPassword: true },
+    auth: { secret: TEST_SECRET, baseURL: BASE_URL, emailPassword: true, sendEmail },
   });
   const { cookie } = await signUp(app);
   const profile = cloudProfile(defaultProfile());
@@ -315,9 +313,9 @@ test('a browser on another site cannot write the profile; export and deletion re
   const limited = createApp({
     stores: memoryStores(),
     allowedOrigins: [ORIGIN],
-    // Refuses only the account reads, so signing up still works.
-    allowRequest: async (req) => !new URL(req.url).pathname.startsWith('/v1/account/'),
-    auth: { secret: TEST_SECRET, baseURL: BASE_URL, emailPassword: true },
+    // Refuses only the account reads, so signing up and its first password still work.
+    allowRequest: async (req) => req.method !== 'GET' || !new URL(req.url).pathname.startsWith('/v1/account/'),
+    auth: { secret: TEST_SECRET, baseURL: BASE_URL, emailPassword: true, sendEmail },
   });
   const signedIn = await signUp(limited);
   for (const path of ['/v1/account/export', '/v1/account/deletion']) {

@@ -1,5 +1,5 @@
 import { test } from 'node:test';
-import { registrationCookie } from './eligibility.ts';
+import { mailbox, register, registrationCookie } from './eligibility.ts';
 import assert from 'node:assert/strict';
 import { createApp } from '../src/app.ts';
 import { createAuth, type AuthConfig } from '../src/auth.ts';
@@ -57,22 +57,23 @@ const storeCases = [
 for (const [name, make] of storeCases) {
   test(`${name}: sign-up, get-session, IP/UA privacy, sign-out, sign-in, and delete-user`, async () => {
     const { stores, readRawSessions } = make();
-    const app = createApp({ stores, allowedOrigins: [ORIGIN], auth: authConfig() });
+    const { sent, sendEmail } = mailbox();
+    const app = createApp({ stores, allowedOrigins: [ORIGIN], auth: authConfig({ sendEmail }) });
 
     const ok = await app.request(`${BASE_URL}/v1/auth/ok`);
     assert.equal(ok.status, 200);
 
     // Sign up with IP and User-Agent headers present
-    const signUp = await app.request(jsonReq('/v1/auth/sign-up/email', {
+    const signUp = await register(app, sent, {
       name: 'Ace Pilot',
       email: 'ace@example.com',
       password: 'correct-horse-battery-staple',
-    }, {
-      cookie: await registrationCookie(app),
-      'cf-connecting-ip': '203.0.113.55',
-      'x-forwarded-for': '203.0.113.55',
-      'user-agent': 'Mozilla/5.0 PrivateBrowser/146',
-    }));
+      headers: {
+        'cf-connecting-ip': '203.0.113.55',
+        'x-forwarded-for': '203.0.113.55',
+        'user-agent': 'Mozilla/5.0 PrivateBrowser/146',
+      },
+    });
     assert.equal(signUp.status, 200);
     const cookie = cookieHeader(signUp);
     assert.ok(cookie.length > 0);
@@ -173,18 +174,18 @@ test('auth rate limit blocks POST /v1/auth/* while allowing GET get-session and 
 
 test('Google matching a verified email requires explicit linking and preserves identity', async () => {
   const stores = memoryStores();
+  const { sent, sendEmail } = mailbox();
   const auth = createAuth(stores.auth, authConfig({
     trustedOrigins: [ORIGIN],
     google: { clientId: 'test', clientSecret: 'test' },
+    sendEmail,
   }));
   const ctx = await auth.$context;
   const email = 'pilot@example.com';
-  const login = await auth.handler(jsonReq('/v1/auth/sign-up/email', {
-    email, password: 'test-password-123', name: 'Pilot',
-  }, { cookie: await registrationCookie({ request: req => auth.handler(req) }) }));
+  const login = await register({ request: req => auth.handler(req) }, sent, { email, name: 'Pilot' });
   const cookie = cookieHeader(login);
   const { user } = await login.json() as { user: { id: string } };
-  await ctx.internalAdapter.updateUser(user.id, { handle: 'pilot01', emailVerified: true });
+  await ctx.internalAdapter.updateUser(user.id, { handle: 'pilot01' });
   const provider = ctx.socialProviders[0];
   provider.validateAuthorizationCode = async () => ({ accessToken: 'test' });
   provider.getUserInfo = async () => ({
@@ -205,7 +206,7 @@ test('Google matching a verified email requires explicit linking and preserves i
   }
   const rejected = await callback(await start(false));
   assert.equal(rejected.headers.get('location'), ORIGIN + '/retry?error=account_not_linked');
-  assert.equal(stores.auth.tables.account.length, 1);
+  assert.equal(stores.auth.tables.account.length, 0);
   assert.equal(stores.auth.tables.session.length, 1);
   assert.equal((await start(true)).status, 401);
 
@@ -233,28 +234,41 @@ test('Google matching a verified email requires explicit linking and preserves i
 });
 
 test('a reserved name at registration falls back to a neutral public name', async () => {
-  const app = createApp({ stores: memoryStores(), allowedOrigins: [ORIGIN], auth: authConfig() });
-  const res = await app.request(jsonReq('/v1/auth/sign-up/email', {
-    name: 'Ｆ-light Staff', email: 'newpilot@example.com', password: 'correct-horse-battery-staple',
-  }, { cookie: await registrationCookie(app) }));
+  const { sent, sendEmail } = mailbox();
+  const app = createApp({ stores: memoryStores(), allowedOrigins: [ORIGIN], auth: authConfig({ sendEmail }) });
+  const res = await register(app, sent, { name: 'Ｆ-light Staff', email: 'newpilot@example.com' });
   assert.equal(res.status, 200);
   assert.equal((await res.json() as { user: { name: string } }).user.name, 'Pilot');
 });
 
 test('registration needs a signed eligibility check and stores no age or residence', async () => {
   const stores = memoryStores();
-  const app = createApp({ stores, allowedOrigins: [ORIGIN], auth: authConfig() });
-  const register = (cookie = '') => app.request(jsonReq('/v1/auth/sign-up/email', {
-    name: 'Pilot', email: 'agecheck@example.com', password: 'test-password-123',
-  }, { cookie }));
+  const { sent, sendEmail } = mailbox();
+  const app = createApp({ stores, allowedOrigins: [ORIGIN], auth: authConfig({ sendEmail }) });
+  const tryWith = (cookie: string) => register(app, sent, { name: 'Pilot', email: 'agecheck@example.com', cookie });
   const denied = await app.request(jsonReq('/v1/auth/eligibility', { country: 'DE', band: 15 }));
   assert.deepEqual(await denied.json(), { eligible: false });
-  assert.equal((await register(cookieHeader(denied))).status, 403);
-  assert.equal((await register()).status, 403);
+  assert.equal((await tryWith(cookieHeader(denied))).status, 400);
+  assert.equal((await tryWith('')).status, 400);
   const cookie = await registrationCookie(app);
-  assert.equal((await register(cookie + 'x')).status, 403);
+  assert.equal((await tryWith(cookie + 'x')).status, 400);
+  assert.equal(sent.length, 0);
   assert.equal(stores.auth.tables.user.length, 0);
-  assert.equal((await register(cookie)).status, 200);
+  assert.equal((await tryWith(cookie)).status, 200);
   const row = stores.auth.tables.user[0];
   assert.ok(!('country' in row || 'band' in row));
+});
+
+test('nobody registers with a password alone, and asking tells nothing about an address', async () => {
+  const stores = memoryStores();
+  const { sent, sendEmail } = mailbox();
+  const app = createApp({ stores, allowedOrigins: [ORIGIN], auth: authConfig({ sendEmail }) });
+  await register(app, sent, { email: 'known@example.com' });
+  for (const email of ['known@example.com', 'new@example.com']) {
+    const res = await app.request(jsonReq('/v1/auth/sign-up/email', {
+      name: 'Pilot', email, password: 'test-password-123',
+    }, { cookie: await registrationCookie(app) }));
+    assert.equal(res.status, 404);
+  }
+  assert.equal(stores.auth.tables.user.length, 1);
 });

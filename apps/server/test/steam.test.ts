@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import { STEAM_TICKET_IDENTITY } from '@f-light/core/gameAccount';
-import { registrationCookie } from './eligibility.ts';
+import { mailbox, register, registrationCookie } from './eligibility.ts';
 import assert from 'node:assert/strict';
 import { createApp } from '../src/app.ts';
 import { d1Stores } from '../src/d1/index.ts';
@@ -164,6 +164,7 @@ test('Steam OpenID rejects untrusted callbackURL, bad state, and invalid Steam s
 });
 
 test('Steam OpenID explicit linking attaches Steam to a signed-in account and prevents stealing', async () => {
+  const { sent, sendEmail } = mailbox();
   const app = createApp({
     stores: d1Stores(sqliteD1()),
     allowedOrigins: [ORIGIN],
@@ -171,16 +172,13 @@ test('Steam OpenID explicit linking attaches Steam to a signed-in account and pr
       secret: TEST_SECRET,
       baseURL: BASE_URL,
       emailPassword: true,
+      sendEmail,
       steam: { webApiKey: 'test-key', fetch: mockSteamFetch() },
     },
   });
 
   // Create user 1 with email
-  const signUp1 = await app.request(`${BASE_URL}/v1/auth/sign-up/email`, {
-    method: 'POST',
-    headers: { cookie: await registrationCookie(app), 'content-type': 'application/json', origin: ORIGIN },
-    body: JSON.stringify({ name: 'Pilot One', email: 'one@example.com', password: 'password-one-1234' }),
-  });
+  const signUp1 = await register(app, sent, { name: 'Pilot One', email: 'one@example.com', password: 'password-one-1234' });
   const user1Cookie = cookieHeader(signUp1);
 
   // Link Steam to user 1
@@ -202,11 +200,7 @@ test('Steam OpenID explicit linking attaches Steam to a signed-in account and pr
   assert.ok(accounts.some((a) => a.providerId === 'steam' && a.accountId === STEAM_ID));
 
   // User 2 cannot link the same SteamID
-  const signUp2 = await app.request(`${BASE_URL}/v1/auth/sign-up/email`, {
-    method: 'POST',
-    headers: { cookie: await registrationCookie(app), 'content-type': 'application/json', origin: ORIGIN },
-    body: JSON.stringify({ name: 'Pilot Two', email: 'two@example.com', password: 'password-two-1234' }),
-  });
+  const signUp2 = await register(app, sent, { name: 'Pilot Two', email: 'two@example.com', password: 'password-two-1234' });
   const user2Cookie = cookieHeader(signUp2);
   const stealStart = await app.request(`${BASE_URL}/v1/auth/steam/start?link=1`, { headers: { cookie: user2Cookie } });
   const stealReturnTo = new URL(stealStart.headers.get('location')!).searchParams.get('openid.return_to')!;

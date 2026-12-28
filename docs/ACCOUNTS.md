@@ -114,6 +114,8 @@ with us, we will send you a 6-digit code. Check your inbox." and shows the code 
   `platform/account.ts`).
 - **Forgot password?**, under the password field: email, code, new password. It also sets the first password of an
   account made with an email code, Google or Steam, if it has an email address.
+- **No registration with a password alone**: `/v1/auth/sign-up/email` is closed (`disabledPaths`, `auth.ts`), as it
+  told whether an address has an account and never checked that the address is the player's.
 - **Timing**: the answer does not wait for the mail (the Worker finishes it with `waitUntil`). A mail that fails is
   logged as `code email failed`; the player is not told.
 - A code for an address with no account is stored unmailed, or as one no guess matches, so that wrong tries count

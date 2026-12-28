@@ -74,8 +74,8 @@ test('the app signs in with a code, uses its token without a cookie, and sign-ou
 
 test('a password sign-in and a changed password give the app a token too', async () => {
   const s = server();
-  const { proof } = await (await s.call(APP, 'POST', '/v1/auth/eligibility', ELIGIBLE)).json() as { proof: string };
-  assert.equal((await s.call(APP, 'POST', '/v1/auth/sign-up/email', { name: 'Ace', email: EMAIL, password: PASSWORD }, { 'x-registration-proof': proof })).status, 200);
+  const token = await appSignIn(s);
+  assert.equal((await s.call(APP, 'POST', '/v1/account/password', { newPassword: PASSWORD }, bearer(token))).status, 200);
   const signIn = await s.call(APP, 'POST', '/v1/auth/sign-in/email', { email: EMAIL, password: PASSWORD });
   const old = signIn.headers.get('set-auth-token')!;
   const change = await s.call(APP, 'POST', '/v1/auth/change-password',

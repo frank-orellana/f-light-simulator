@@ -28,8 +28,8 @@ export interface AuthConfig {
   /** Steam OpenID 2.0 + Steamworks session ticket config (optional; enables /v1/auth/steam/*). */
   steam?: SteamConfig;
   /**
-   * Optional email+password sign-in/sign-up (enabled by default alongside email OTP, so
-   * players sign in with a one-time code first and may optionally set a password).
+   * Optional email+password sign-in (enabled by default). Nobody registers with one: players
+   * sign in with a one-time code first and may then set a password.
    */
   emailPassword?: boolean;
   /** Transactional email sender for 6-digit OTP sign-in and password-reset codes. */
@@ -138,7 +138,9 @@ export function createAuth(store: AuthStore, config: AuthConfig) {
   ];
 
   return betterAuth({
-    disabledPaths: ['/update-user', '/delete-user', '/delete-user/callback'], // Public names go through the moderated identity endpoint.
+    // Public names go through the moderated identity endpoint. An account starts with an emailed code, Google or
+    // Steam: registering with a password alone would tell whether an address has an account, and take one that is not yours.
+    disabledPaths: ['/update-user', '/delete-user', '/delete-user/callback', '/sign-up/email'],
     appName: 'f-light',
     basePath: AUTH_BASE_PATH,
     ...(config.baseURL ? { baseURL: config.baseURL } : {}),

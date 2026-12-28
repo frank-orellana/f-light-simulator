@@ -1,5 +1,5 @@
 import { test } from 'node:test';
-import { registrationCookie } from './eligibility.ts';
+import { register, registrationCookie } from './eligibility.ts';
 import assert from 'node:assert/strict';
 import { createApp } from '../src/app.ts';
 import { d1Stores } from '../src/d1/index.ts';
@@ -230,7 +230,8 @@ test('localized password reset sends only for existing accounts and consumes the
   const request = () => post('email-otp/request-password-reset', { email });
   assert.equal((await request()).status, 200);
   assert.equal(sent.length, 0);
-  const signup = await post('sign-up/email', { name: 'Pilot', email, password: 'first-password' }, await registrationCookie(app));
+  const signup = await register(app, sent, { name: 'Pilot', email, password: 'first-password' });
+  sent.length = 0;
   assert.equal(signup.status, 200);
   assert.equal((await request()).status, 200);
   assert.equal(sent[0].type, 'forget-password');
