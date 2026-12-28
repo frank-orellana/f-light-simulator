@@ -10,6 +10,7 @@ import { lincolnMemorial } from '../src/place/lincolnMemorial.ts';
 import { box, stack } from '../src/place/rings.ts';
 import { facesOf, type Solid } from '../src/place/solid.ts';
 import { whiteHouse } from '../src/place/whiteHouse.ts';
+import { wwiiMemorial } from '../src/place/wwiiMemorial.ts';
 
 /** More than nothing where the faces look out. */
 const volume = ({ points, triangles }: Solid) => triangles.reduce((sum, [a, b, c]) => {
@@ -153,4 +154,24 @@ test('the White House: light enough, solid where it looks it, and open under its
     assert.ok(height > 19.8, `up to ${height} m`);
   }
   assert.ok(solid(-95, 20, -15) && solid(76, 20, 0) && solid(-40, 20, 3) && solid(45, 20, 3), 'the wings, and the colonnades to them');
+});
+
+test('the World War II Memorial: light enough, 56 pillars, and one flies in between them and through its arches', async () => {
+  // Along the memorial, which is turned a little; up from the sea.
+  const at = await solids(wwiiMemorial()), turn = 0.94 * Math.PI / 180;
+  const solid = (east: number, up: number, north: number) => at(east * Math.cos(turn) - north * Math.sin(turn), up - 0.7, east * Math.sin(turn) + north * Math.cos(turn));
+  const [near, far] = triangles(wwiiMemorial());
+  assert.ok(near < 10_000 && far < 300, `${near} near by, ${far} far away`);
+  for (const s of [-1, 1]) {
+    // Along the half circle at the height of their tops, and through the opening in each of them.
+    const round = (a: number): [number, number] => [33 * Math.sin(a), s * (24.2 + 33 * Math.cos(a))];
+    let pillars = 0, was = false;
+    for (let a = -1.5; a < 1.5; a += 0.002) { const [e, n] = round(a), is = solid(e, 7.3, n) && Math.abs(e) > 5; if (is && !was) pillars++; was = is; }
+    assert.equal(pillars, 28);
+    for (let i = 0; i < 14; i++) { const [e, n] = round((10.15 + 5.385 * i) * Math.PI / 180); assert.ok(!solid(e, 5, n), `through pillar ${i}`); }
+    for (const [e, n] of [[1, 0], [0, 1]]) for (let t = -8; t <= 8; t += 0.25) assert.ok(!solid(t * e, 7, s * (55 + t * n)), `through the pavilion, ${t} m from its middle`);
+    assert.ok(solid(2.9, 7, s * 57.9) && solid(2.5, 15, s * 55) && solid(3, 12, s * 52), 'its piers, its roof and the wall over its arch');
+    assert.ok(solid(20, 1.6, s * (24.2 + 23)) && solid(50, 3, s * 23) && solid(-36, 4, s * 24) && !solid(0, 1.2, s * 40), 'the ramp, the wall of the entrance, a corner\'s block, and the open plaza');
+  }
+  assert.ok(solid(-43.3, 2.8, 0) && !solid(-42, 2.8, 0), 'the Freedom Wall');
 });

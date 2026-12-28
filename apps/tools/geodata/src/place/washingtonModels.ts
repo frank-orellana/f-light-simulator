@@ -10,6 +10,7 @@ import { outward, parseMultipatch } from './multipatch.ts';
 import { cached } from './tiles.ts';
 import { MONUMENT_LOT, washingtonMonument } from './washingtonMonument.ts';
 import { WHITE_HOUSE_LOTS, whiteHouse } from './whiteHouse.ts';
+import { PLACE as WWII_MEMORIAL, wwiiMemorial } from './wwiiMemorial.ts';
 
 const MODEL = 'https://maps2.dcgis.dc.gov/dcgis/rest/services/DCGIS_DATA/Facility_and_Structure/MapServer/3/query';
 /** Buildings asked for at once. */
@@ -22,6 +23,8 @@ export async function* washingtonParts(tile: TileKey): AsyncGenerator<CityPart> 
   const { objectIds } = await ask<{ objectIds: number[] | null }>('ids', {
     where: '1=1', geometry: [b.west, b.south, b.east, b.north].join(), geometryType: 'esriGeometryEnvelope', inSR: '4326', returnIdsOnly: 'true',
   });
+  // The model leaves it out.
+  if (WWII_MEMORIAL.lat >= b.south && WWII_MEMORIAL.lat < b.north && WWII_MEMORIAL.lon >= b.west && WWII_MEMORIAL.lon < b.east) yield* wwiiMemorial();
   const ids = (objectIds ?? []).sort((p, q) => p - q);
   for (let i = 0; i < ids.length; i += BATCH) {
     const { features } = await ask<{ features: { attributes: { GIS_ID: string }; geometry?: { binaryPatches?: string } }[] }>(`${i / BATCH}`, {
