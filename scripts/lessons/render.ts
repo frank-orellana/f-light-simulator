@@ -12,6 +12,7 @@ function fieldsOf(step: StepFacts): { head: Head; value: string }[] {
     { head: 'card', value: step.hint ? `${step.card} — ${step.hint}` : step.card },
     { head: 'world', value: step.world },
     { head: 'graded', value: step.graded },
+    { head: 'where', value: step.where },
     { head: 'camera', value: step.camera },
     { head: 'parts', value: step.parts.join('; ') },
     { head: 'held', value: step.held },

@@ -31,6 +31,8 @@ export interface StepFacts {
   /** Still or flying; whether the step is graded. */
   world: string;
   graded: string;
+  /** Headset only: a flat screen leaves the step out. */
+  where: string;
   camera: string;
   /** Labels on the aircraft: a text on a part, or an arrow on one. */
   parts: string[];
@@ -287,7 +289,7 @@ function stepFacts(lesson: LessonDefinition, index: number, ctx: Ctx): StepFacts
   const T = ctx.game;
   const { prompt, hint } = cardOf(step, ctx);
   const bannerArgs = step.banner === 'pause'
-    ? [T.training.how.menuButton, '']
+    ? [T.training.how.menuRemote, '']
     : [howOf(step.controlHint, ctx), howOf(step.alsoHints?.[0], ctx)];
   const big = step.banner
     ? gameText(ctx, (T.training.banners as Record<string, unknown>)[step.banner], `training.banners.${step.banner}`, bannerArgs)
@@ -317,6 +319,7 @@ function stepFacts(lesson: LessonDefinition, index: number, ctx: Ctx): StepFacts
     hint,
     world: step.freeze ? L.still : L.flying,
     graded: step.intro ? L.intro : L.noIntro,
+    where: step.headsetOnly ? L.headsetOnly : '',
     camera: (step.view ? L.views[step.view] : `${L.lessonView}: ${L.views[lesson.recommendedView]}`) + (lesson.lockView ? `; ${L.viewStays}` : ''),
     parts,
     held,

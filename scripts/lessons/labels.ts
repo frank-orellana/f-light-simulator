@@ -17,6 +17,7 @@ export interface Labels {
   autopilotHolds: Record<'speed' | 'height' | 'wings' | 'hover' | 'easy', string>;
   autopilot: (holds: string) => string;
   noIntro: string;
+  headsetOnly: string;
   intro: string;
   noBig: string;
   missing: (key: string) => string;
@@ -95,7 +96,7 @@ export interface Labels {
   noPicture: string;
 }
 
-export type Head = 'big' | 'card' | 'world' | 'graded' | 'camera' | 'parts' | 'held' | 'autopilot' | 'cue' | 'pass' | 'fails' | 'back' | 'after' | 'scene' | 'points';
+export type Head = 'big' | 'card' | 'world' | 'graded' | 'where' | 'camera' | 'parts' | 'held' | 'autopilot' | 'cue' | 'pass' | 'fails' | 'back' | 'after' | 'scene' | 'points';
 
 export const LABELS: Record<Lang, Labels> = {
   en: {
@@ -119,6 +120,7 @@ export const LABELS: Record<Lang, Labels> = {
     yawAngle: (degrees) => `nose ${degrees}° from the pilot\x27s line`,
     noAutopilot: 'nothing',
     noIntro: 'yes',
+    headsetOnly: 'headset only: a flat screen leaves it out',
     intro: 'no: meeting the controls',
     noBig: '(none)',
     missing: (key) => `[missing text: ${key}]`,
@@ -181,7 +183,7 @@ export const LABELS: Record<Lang, Labels> = {
     stepHead: (n, id) => `${n}. ${id}`,
     noLessons: 'no lessons',
     copy: 'Lessons, step by step (pnpm lessons)',
-    heads: { big: 'Big message', card: 'Card', world: 'World', graded: 'Graded', camera: 'Camera', parts: 'Labels on the aircraft', held: 'Held neutral', autopilot: 'Autopilot', cue: 'Stick cue', pass: 'To pass', fails: 'Fails when', back: 'Goes back to', after: 'Then', scene: 'Scene', points: 'Points' },
+    heads: { big: 'Big message', card: 'Card', world: 'World', graded: 'Graded', where: 'Where', camera: 'Camera', parts: 'Labels on the aircraft', held: 'Held neutral', autopilot: 'Autopilot', cue: 'Stick cue', pass: 'To pass', fails: 'Fails when', back: 'Goes back to', after: 'Then', scene: 'Scene', points: 'Points' },
     noPicture: 'no picture yet',
   },
   es: {
@@ -205,6 +207,7 @@ export const LABELS: Record<Lang, Labels> = {
     yawAngle: (degrees) => `morro a ${degrees}° de la línea del piloto`,
     noAutopilot: 'nada',
     noIntro: 'sí',
+    headsetOnly: 'solo con gafas: en una pantalla plana se omite',
     intro: 'no: conocer los mandos',
     noBig: '(ninguno)',
     missing: (key) => `[falta el texto: ${key}]`,
@@ -267,7 +270,7 @@ export const LABELS: Record<Lang, Labels> = {
     stepHead: (n, id) => `${n}. ${id}`,
     noLessons: 'ninguna lección',
     copy: 'Lecciones, paso a paso (pnpm lessons)',
-    heads: { big: 'Mensaje grande', card: 'Tarjeta', world: 'Mundo', graded: 'Evaluado', camera: 'Cámara', parts: 'Etiquetas en el avión', held: 'En neutro', autopilot: 'Piloto automático', cue: 'Indicación de palanca', pass: 'Para aprobar', fails: 'Falla cuando', back: 'Vuelve a', after: 'Después', scene: 'Escena', points: 'Puntos' },
+    heads: { big: 'Mensaje grande', card: 'Tarjeta', world: 'Mundo', graded: 'Evaluado', where: 'Dónde', camera: 'Cámara', parts: 'Etiquetas en el avión', held: 'En neutro', autopilot: 'Piloto automático', cue: 'Indicación de palanca', pass: 'Para aprobar', fails: 'Falla cuando', back: 'Vuelve a', after: 'Después', scene: 'Escena', points: 'Puntos' },
     noPicture: 'todavía sin imagen',
   },
 };
