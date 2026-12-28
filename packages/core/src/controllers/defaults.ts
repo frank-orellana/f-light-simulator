@@ -2,7 +2,7 @@
 // "At runtime"): the best shipped mapping for it becomes a setup to fly with at once and check,
 // or, when it is only a guess, a setup to start the calibration from.
 import { describeController } from '../controllerInfo.ts';
-import { CONTROL_NAMES, type Mapping, type StickMode } from '../input.ts';
+import { type Binding, CONTROL_NAMES, type Mapping, type StickMode } from '../input.ts';
 import { usesStickMode, withDeadZones, type ControllerProfile } from '../profile.ts';
 import { ACTION_MODE, type ControllerDb, type KnownIssue } from './db.ts';
 import { gamepadParts, isXboxStyle, type GamepadPart } from './gamepadParts.ts';
@@ -88,6 +88,34 @@ export function correctedSticks(known: Mapping, saved: Mapping): string[] {
     if (was.channel !== is.channel) return [`${name} from channel ${was.channel} to ${is.channel}`];
     return was.sign === is.sign ? [] : [`${name} reversed`];
   });
+}
+
+/** What a binding does, as the player meets it: its input, its direction and how it works. Left
+ *  out: the calibration (rest, min, max, dead zone), which is this unit's own, and springs, which
+ *  follows the controller's type. */
+const WAY: readonly (keyof Binding)[] = ['channel', 'sign', 'hat', 'step', 'easy', 'none', 'each', 'positions', 'fromRest', 'stays'];
+
+function sameWay(a: Binding, b: Binding): boolean {
+  if (WAY.some((k) => JSON.stringify(a[k]) !== JSON.stringify(b[k]))) return false;
+  if (!a.opposite || !b.opposite) return !a.opposite && !b.opposite;
+  return sameWay(a.opposite, b.opposite);
+}
+
+/** Whether a mapping does what the default does: every control the same, on the same input, the same
+ *  way round and working the same way, with none added or removed. Calibration does not count, so a
+ *  centred or loosened stick is still the default. Another stick mode counts once it is put in the
+ *  same mode (remapMode). */
+export function doesWhatTheDefaultDoes(mapping: Mapping, defaults: Mapping): boolean {
+  const names = new Set([...Object.keys(mapping), ...Object.keys(defaults)]) as Set<keyof Mapping>;
+  for (const name of names) {
+    const a = mapping[name], b = defaults[name];
+    if (!a || !b) {
+      if (a || b) return false; // a control added or removed
+      continue;
+    }
+    if (!sameWay(a, b)) return false;
+  }
+  return true;
 }
 
 /** Open known issues that may affect this controller here (any controller's too). */
