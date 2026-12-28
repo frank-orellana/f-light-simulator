@@ -33,7 +33,7 @@ In one session, in this order. Details: [platforms.md](platforms.md), "Quest 3 i
 ## Fly it and say what to change
 - [ ] The four RC airplane lessons (taxi, takeoff, turns, landing): one control at a time first, then all alone. Does the practice
       feel too held? In the landing, does less power bring the Cadet down fast enough?
-- [ ] A free flight on the National Mall: no stutter at the start now, but a loading screen of 3 to 6 s. Is that a good trade?
+- [ ] The National Mall again, on your laptop: the loading screen (6.5 -> 5.3 s on the PC), you stand on the lawn beside the cadet, the height counts from there, the cockpit is whole, and the left mouse button looks around. How many seconds does the laptop take?
 - [ ] "How to fly" for the other four kinds of aircraft (built 2026-12-23): full-size airplane, both helicopters, drone.
 - [ ] The kart circuit's drone race (Town airfield, 24 gates on two levels).
 - [ ] Marshfield Tree-line pylons: you found it a little boring and wanted to change it yourself, in the track builder.
