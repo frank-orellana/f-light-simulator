@@ -24,6 +24,7 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(ScreenTurnPlugin.class); // the game's own plugins, before the bridge starts
         registerPlugin(PhonePlugin.class);
+        registerPlugin(SessionPlugin.class);
         registerUpdates();
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this); // under the system bars: the page keeps clear of them (env(safe-area-inset-*))

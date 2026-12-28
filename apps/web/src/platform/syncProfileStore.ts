@@ -1,6 +1,7 @@
 // Offline-first ProfileStore that keeps the local profile in localStorage and syncs it with
 // /v1/profile when signed in: on startup, on sign-in, after a short debounce following edits,
 // and whenever the browser comes back online. Conflicts resolve through core mergeProfile.
+import { apiSession } from './apiSession';
 import { reportAsyncError } from './errors';
 import { cloudProfile, guestProfile, migrateProfile, profileForDevice, type CloudProfile, type Profile, type ProfileStore } from '@f-light/core/profile';
 import { mergeProfile } from '@f-light/core/profileMerge';
@@ -88,11 +89,11 @@ export function createSyncingProfileStore(local: LocalProfileStore = localProfil
     const url = API + '/v1/profile?owner=' + encodeURIComponent(userId);
     request = new AbortController();
     const { signal } = request;
-    const init = { credentials: 'include', signal } as const;
+    const init = { signal };
     try {
       let candidate = currentProfile ?? await local.load();
       let base = readBase(userId);
-      const res = await fetch(url, init);
+      const res = await apiSession(url, init);
       if (res.status === 401 || res.status === 403 || res.status === 503) return null;
       if (!res.ok) throw new Error('GET profile HTTP ' + res.status);
       let data = await res.json() as RemoteProfileResponse;
@@ -107,7 +108,7 @@ export function createSyncingProfileStore(local: LocalProfileStore = localProfil
         const unchanged = remote && data.profile?.layoutsByForm?.[form]
           && JSON.stringify({ ...shared, updatedAt: stamp }) === JSON.stringify(cloudProfile(remote, form));
         if (!unchanged) {
-          const put = await fetch(url, {
+          const put = await apiSession(url, {
             ...init, method: 'PUT', headers: { 'content-type': 'application/json' },
             body: JSON.stringify({ profile: shared, expectedUpdatedAt: stamp }),
           });

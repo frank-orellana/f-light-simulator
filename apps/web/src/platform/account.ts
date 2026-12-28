@@ -1,6 +1,9 @@
 // Browser client for player accounts (/v1/auth/* and /v1/account/*).
 // Offline-first: every call degrades cleanly when VITE_API_URL is unset or the server is unreachable.
 
+import { inAndroidApp } from './androidApp';
+import { apiSession } from './apiSession';
+
 const API: string | undefined = import.meta.env.VITE_API_URL;
 
 export interface AccountUser {
@@ -55,8 +58,7 @@ async function apiFetch<T>(
 ): Promise<ApiResult<T>> {
   if (!API) return { ok: false, code: 'no_api', status: 0 };
   try {
-    const res = await fetch(`${API}${path}`, {
-      credentials: 'include',
+    const res = await apiSession(`${API}${path}`, {
       ...init,
       headers: {
         ...(init.body ? { 'content-type': 'application/json' } : {}),
@@ -86,7 +88,9 @@ function toAccountUser(raw: Record<string, unknown> | null | undefined): Account
 
 export async function fetchProviders(): Promise<AuthProviders> {
   const res = await apiFetch<AuthProviders>('/v1/auth/providers');
-  return res.ok ? res.data : EMPTY_PROVIDERS;
+  if (!res.ok) return EMPTY_PROVIDERS;
+  // Google and Steam answer to a web page: they need the phone's browser and a way back to the app (docs/todo/accounts.md).
+  return inAndroidApp ? { ...res.data, google: false, steam: false } : res.data;
 }
 
 export async function fetchSession(): Promise<AccountUser | null | undefined> {
@@ -96,10 +100,15 @@ export async function fetchSession(): Promise<AccountUser | null | undefined> {
   return toAccountUser(res.data.user);
 }
 
-export function checkEligibility(country: string, band: number) {
-  return apiFetch<{ eligible: boolean }>('/v1/auth/eligibility', {
+/** In an installed app, the server's word that the player may register: the website has it in a cookie. */
+let registrationProof: string | undefined;
+
+export async function checkEligibility(country: string, band: number) {
+  const res = await apiFetch<{ eligible: boolean; proof?: string }>('/v1/auth/eligibility', {
     method: 'POST', body: JSON.stringify({ country, band }),
   });
+  registrationProof = res.ok ? res.data.proof : undefined;
+  return res;
 }
 
 export async function sendEmailOtp(
@@ -120,6 +129,7 @@ export async function sendEmailOtp(
 export async function signInWithEmailOtp(email: string, otp: string): Promise<ApiResult<AccountUser>> {
   const res = await apiFetch<{ user?: Record<string, unknown> }>('/v1/auth/sign-in/email-otp', {
     method: 'POST',
+    headers: registrationProof ? { 'x-registration-proof': registrationProof } : undefined,
     body: JSON.stringify({ email: email.trim(), otp: otp.trim() }),
   });
   if (!res.ok) return res;

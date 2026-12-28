@@ -1,5 +1,7 @@
 // The Android app's own code (PhonePlugin.java), for what a page in a WebView cannot do; and files saved
 // from the game, which the app can only do that way and a browser downloads.
+import type { TokenStore } from './sessionFetch';
+
 export const inAndroidApp = import.meta.env.MODE === 'android';
 
 /** battery: °C. near: how near the phone is to slowing itself down for heat; 1: it does. Left out: not told. */
@@ -11,6 +13,17 @@ let phone: Promise<{ plugin: Phone }> | undefined;
 const app = () => phone ??= import('@capacitor/core').then(({ registerPlugin }) => ({ plugin: registerPlugin<Phone>('Phone') }));
 
 export const readHeat = async (): Promise<Heat> => (inAndroidApp ? (await app()).plugin.heat() : {});
+
+interface Session { load(): Promise<{ token?: string }>; save(kept: { token: string }): Promise<void>; clear(): Promise<void> }
+let session: Promise<{ plugin: Session }> | undefined;
+const kept = () => session ??= import('@capacitor/core').then(({ registerPlugin }) => ({ plugin: registerPlugin<Session>('Session') }));
+
+/** The session's token, encrypted with a key of the Android Keystore (SessionPlugin.java). */
+export const keystoreTokens: TokenStore = {
+  load: async () => (await (await kept()).plugin.load()).token ?? null,
+  save: async (token) => (await kept()).plugin.save({ token }),
+  clear: async () => (await kept()).plugin.clear(),
+};
 
 /** Saves a JSON file where downloads go. Rejects when the app could not; a browser does not say. */
 export async function saveFile(name: string, text: string): Promise<void> {
