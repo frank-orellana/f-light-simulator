@@ -5,6 +5,7 @@
 // Usage:
 //   pnpm done add --section "<Heading>" "<text>" [--date YYYY-MM-DD]
 //   pnpm done move <todo-file> "<substring>" [--section "<Heading>"] [--note "<extra>"] [--date YYYY-MM-DD]
+// move takes the "- [ ]" item with those words in it, a nested one alone, with all that is nested in it.
 //
 // Examples:
 //   pnpm done add --section "Bugs and checks" "Fixed stale tooltip on mobile (2026-12-27)."
@@ -12,6 +13,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { openItems } from './doneItems.ts';
 import { help } from './help.ts';
 
 help(import.meta.url);
@@ -165,28 +167,8 @@ function main() {
     if (!existsSync(todoPath)) throw new Error(`File not found: ${todoArg}`);
 
     const lines = readFileSync(todoPath, 'utf8').split('\n');
-    const items: { start: number; end: number; text: string }[] = [];
-    for (let i = 0; i < lines.length; i++) {
-      const m = /^(\s*)- \[ \] /.exec(lines[i]);
-      if (!m) continue;
-      const indent = m[1].length;
-      let j = i + 1;
-      while (j < lines.length) {
-        const l = lines[j];
-        if (/^#/.test(l)) break;
-        const itemMatch = /^(\s*)- \[[ xX]\] /.exec(l);
-        if (itemMatch && itemMatch[1].length <= indent) break;
-        if (l.trim() === '' && j + 1 < lines.length && !/^\s+/.test(lines[j + 1])) break;
-        j++;
-      }
-      while (j > i + 1 && lines[j - 1].trim() === '') j--;
-      const block = lines.slice(i, j).join('\n');
-      items.push({ start: i, end: j, text: block });
-      i = j - 1;
-    }
-
     const low = needle.toLowerCase();
-    const matches = items.filter((it) => it.text.toLowerCase().includes(low));
+    const matches = openItems(lines).filter((it) => it.own.toLowerCase().includes(low));
     if (matches.length === 0) throw new Error(`No "- [ ]" item matching "${needle}" in ${todoArg}`);
     if (matches.length > 1) {
       const preview = matches.map((m) => `  L${m.start + 1}: ${m.text.split('\n')[0].slice(0, 100)}`).join('\n');
@@ -197,8 +179,7 @@ function main() {
     if (!section) throw new Error(`Could not infer section for ${todoArg}; pass --section "<Heading>"`);
 
     const hit = matches[0];
-    const dedented = hit.text.replace(/^ +/, (s) => s.slice(s.length));
-    const item = formatDoneItem(dedented, date, flags.note);
+    const item = formatDoneItem(hit.text, date, flags.note);
     lines.splice(hit.start, hit.end - hit.start);
     writeFileSync(todoPath, lines.join('\n'), 'utf8');
 
