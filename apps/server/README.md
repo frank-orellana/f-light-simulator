@@ -96,15 +96,21 @@ will run is not decided). `pnpm --filter @f-light/server node:build` makes `dist
 Node 24 and nothing else. `node server.mjs` applies the migrations it lacks and listens on 127.0.0.1 only, so a tunnel or proxy
 goes in front (it must set `cf-connecting-ip`, by which requests are limited).
 
-- `PORT` (8787), `DATA_DIR` (`./data`: `f-light.sqlite`, `places/`, `bugs/`), `ALLOWED_ORIGINS` (comma-separated), `ADMIN_TOKEN`.
+- `PORT` (8787), `DATA_DIR` (`./data`: `f-light.sqlite`, `places/`, `bugs/`), `ALLOWED_ORIGINS` (comma-separated), `ADMIN_TOKEN`,
+  `APP_ORIGINS` (`https://localhost,flight://game`: the installed Android and desktop apps).
+- Sign-in is off (`/v1/auth` answers 503) until both `AUTH_SECRET` (32+ random characters, e.g. `openssl rand -base64 48`) and
+  `AUTH_BASE_URL` (the server's own public address, no path) are set. Email codes also need `EMAIL_PROVIDER` (`resend` or `postmark`), `EMAIL_FROM`
+  and `EMAIL_API_KEY`; Google needs `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`; Steam needs nothing more, and shows the player's Steam name
+  with `STEAM_WEB_API_KEY` (src/authConfig.ts). A new `AUTH_SECRET` signs everybody out.
 - `pnpm api-test:deploy` puts it on our test server, an Ubuntu machine, and sets that up the first time (`node/setup.sh`: Node, a
   systemd service `f-light-api` that may write only its data). `--fresh` starts with an empty database and no bug reports, `--places` brings the airports.
-  `ADMIN_TOKEN` is in `/etc/f-light-api.env` there, readable by root only, and stays from one deploy to the next.
+  `ADMIN_TOKEN` and the sign-in settings go in `/etc/f-light-api.env` there (`NAME=value` lines, readable by root only; then
+  `sudo systemctl restart f-light-api`), and stay from one deploy to the next.
   Which machine and SSH key: `~/.f-light/test-server.json` (`host`, `key`, `origins`), never in the repo.
 - Its address is `https://api-test.frank-orellana.com`, by a Cloudflare Tunnel (`f-light-api-test`): the service `cloudflared` there, with
   `/etc/cloudflared/config.yml`, so no port is open but SSH. A new machine: install `cloudflared`, `cloudflared tunnel login` (Frank
   approves it), `tunnel create`, `tunnel route dns`, that file, `service install`; then delete `~/.cloudflared/cert.pem`, which may change the domain.
-- No sign-in yet (`/v1/auth` says it is not configured). About 145 MB of memory with the world's airports in it.
+- Its sign-in is not switched on yet (docs/todo/accounts.md). About 145 MB of memory with the world's airports in it.
 
 ## Accounts and profile sync
 Powered by `better-auth/minimal` behind the portable `AuthStore` (`src/stores/auth.ts`,

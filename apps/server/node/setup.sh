@@ -32,7 +32,7 @@ Wants=network-online.target
 User=f-light
 WorkingDirectory=$BASE/app
 Environment=NODE_ENV=production PORT=8787 DATA_DIR=$BASE/data "ALLOWED_ORIGINS=${ALLOWED_ORIGINS:-}"
-# ADMIN_TOKEN=..., in a file only root may read: an Environment= line can be read by any user here.
+# ADMIN_TOKEN=... and the sign-in's AUTH_SECRET=..., in a file only root may read: an Environment= line can be read by any user here.
 EnvironmentFile=-/etc/f-light-api.env
 ExecStart=/opt/node/bin/node --enable-source-maps server.mjs
 Restart=always

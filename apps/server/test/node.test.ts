@@ -7,6 +7,7 @@ import { test } from 'node:test';
 import { folderFiles } from '../node/folderFiles.ts';
 import { perMinute } from '../node/limiter.ts';
 import { migrate } from '../node/sqliteD1.ts';
+import { authConfigFrom } from '../src/authConfig.ts';
 import { sqliteD1 } from './sqliteD1.ts';
 
 const folder = (files: Record<string, string>) => {
@@ -47,4 +48,10 @@ test('each IP has so many requests a minute', async () => {
   assert.deepEqual([await from('a'), await from('a'), await from('a'), await from('b')], [true, true, false, true]);
   now = 60_000;
   assert.equal(await from('a'), true);
+});
+
+test('sign-in settings: none without a secret, and Google only with both of its values', () => {
+  assert.equal(authConfigFrom({ AUTH_BASE_URL: 'https://api.example' }, false), undefined);
+  const config = authConfigFrom({ AUTH_SECRET: 's'.repeat(32), AUTH_BASE_URL: 'https://api.example', GOOGLE_CLIENT_ID: 'id' }, false);
+  assert.deepEqual([config?.baseURL, config?.google, config?.sendEmail], ['https://api.example', undefined, undefined]);
 });
