@@ -94,11 +94,12 @@ export interface CameraRig {
 }
 
 /** VR's comfort chase: behind the aircraft by this many spans (at least VR_CHASE_MIN m), near
- *  enough to look as large as on the flat screen, this far above it (m). It eases changes of speed over
+ *  enough to look as large as on the flat screen, this far above it (m; behind a big one more,
+ *  VR_CHASE_SLOPE of the way back, or its elevator and ailerons are seen edge-on). It eases changes of speed over
  *  VR_CHASE_EASE s, without trailing behind at a steady one; it cuts behind it again once it has
  *  turned VR_CHASE_TURN from the seat's heading or jumped VR_CHASE_JUMP m (a scene's start). Behind an
  *  aircraft smaller than a metre the player is as small in proportion: a whoop would be a speck. */
-const VR_CHASE_BACK = 1.3, VR_CHASE_MIN = 1.3, VR_CHASE_UP = 0.35, VR_CHASE_EASE = 0.15, VR_CHASE_TURN = Math.PI / 3, VR_CHASE_JUMP = 10;
+const VR_CHASE_BACK = 1.3, VR_CHASE_MIN = 1.3, VR_CHASE_UP = 0.35, VR_CHASE_SLOPE = 0.19, VR_CHASE_EASE = 0.15, VR_CHASE_TURN = Math.PI / 3, VR_CHASE_JUMP = 10;
 /** The near plane where nothing comes close, m: under the chase camera, never lower than 0.3 m, the ground still shows. */
 const FARTHEST_NEAR = 0.25;
 /** The nearest a drone's own parts pass its FPV camera, m: they are drawn from here on (ownDepth.ts). */
@@ -280,7 +281,7 @@ export function createCameraRig(
   /** Where the comfort chase sits, behind the aircraft in the seat's own heading (chaseYaw). */
   function chaseSpot(aircraft: AirplaneLook | undefined, scale: number, out: Vector3) {
     const back = Math.max(VR_CHASE_BACK * (aircraft?.span ?? 1), VR_CHASE_MIN * scale);
-    return out.set(plane.position.x - Math.sin(chaseYaw) * back, plane.position.y + VR_CHASE_UP * scale, plane.position.z - Math.cos(chaseYaw) * back);
+    return out.set(plane.position.x - Math.sin(chaseYaw) * back, plane.position.y + Math.max(VR_CHASE_UP * scale, VR_CHASE_SLOPE * back), plane.position.z - Math.cos(chaseYaw) * back);
   }
 
   function seat(node: TransformNode, view: View, recentre = false, dt = 1 / 72) {

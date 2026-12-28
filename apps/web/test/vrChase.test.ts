@@ -65,6 +65,19 @@ for (const fps of [72, 36]) {
   });
 }
 
+test('the comfort chase looks down on every airplane enough to see its surfaces move', async () => {
+  for (const id of ['cadet', 'kestrel', 'tourer']) {
+    const engine = new NullEngine(), scene = new Scene(engine);
+    const plane = new TransformNode('plane', scene), seat = new TransformNode('seat', scene);
+    plane.position.y = 300;
+    plane.rotationQuaternion = Quaternion.Identity();
+    (await rig(scene, plane, id)).seat(seat, 'chase', true, 1 / 72);
+    const down = Math.atan2(seat.position.y - plane.position.y, plane.position.z - seat.position.z) * 180 / Math.PI;
+    assert.ok(down > 10 && down < 13, `${id}: ${down}°`);
+    engine.dispose();
+  }
+});
+
 for (const id of ['whoop', 'racer', 'heliTrainer', 'heliPiston']) {
   test(`the chase view keeps the ${id} large, still or fast, any way it goes`, async () => {
     const engine = new NullEngine(), scene = new Scene(engine);
