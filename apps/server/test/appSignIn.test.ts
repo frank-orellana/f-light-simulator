@@ -46,7 +46,8 @@ async function appSignIn({ call, code }: Server): Promise<string> {
   const check = await call(APP, 'POST', '/v1/auth/eligibility', ELIGIBLE);
   const { proof } = await check.json() as { proof: string };
   assert.ok(proof);
-  assert.equal((await call(APP, 'POST', '/v1/auth/email-otp/send-verification-otp', { email: EMAIL, type: 'sign-in' })).status, 200);
+  const send = await call(APP, 'POST', '/v1/auth/email-otp/send-verification-otp', { email: EMAIL, type: 'sign-in' }, { 'x-registration-proof': proof });
+  assert.equal(send.status, 200);
   const res = await call(APP, 'POST', '/v1/auth/sign-in/email-otp', { email: EMAIL, otp: code() }, { 'x-registration-proof': proof });
   assert.equal(res.status, 200);
   const token = res.headers.get('set-auth-token');
@@ -157,7 +158,9 @@ test('CORS: the app may send its token but no cookies; other origins gain nothin
 
 test('a new account from the app still needs its proof', async () => {
   const s = server();
-  await s.call(APP, 'POST', '/v1/auth/email-otp/send-verification-otp', { email: EMAIL, type: 'sign-in' });
+  const check = await s.call(APP, 'POST', '/v1/auth/eligibility', ELIGIBLE);
+  const { proof } = await check.json() as { proof: string };
+  await s.call(APP, 'POST', '/v1/auth/email-otp/send-verification-otp', { email: EMAIL, type: 'sign-in' }, { 'x-registration-proof': proof });
   const res = await s.call(APP, 'POST', '/v1/auth/sign-in/email-otp', { email: EMAIL, otp: s.code() }, { 'x-registration-proof': '9999999999999.forged' });
   assert.equal(res.status, 403);
   assert.equal(s.sessions().n, 0);

@@ -2,7 +2,8 @@
 // Uses better-auth/minimal so Kysely is omitted from the bundle; storage comes from AuthStore.
 import { defaultDisplayName, isEmailLike, validateDisplayName } from '@f-light/core/account';
 import { eligibleForAccount } from '@f-light/core/eligibility';
-import { APIError, createAuthEndpoint } from 'better-auth/api';
+import type { BetterAuthPlugin, GenericEndpointContext } from 'better-auth';
+import { APIError, createAuthEndpoint, createAuthMiddleware } from 'better-auth/api';
 import { betterAuth } from 'better-auth/minimal';
 import { bearer } from 'better-auth/plugins/bearer';
 import { emailOTP } from 'better-auth/plugins/email-otp';
@@ -33,7 +34,39 @@ export interface AuthConfig {
   emailPassword?: boolean;
   /** Transactional email sender for 6-digit OTP sign-in and password-reset codes. */
   sendEmail?: EmailSender;
+  /** Keeps the platform running for work that goes on after the answer (a Worker's waitUntil). */
+  background?: (task: Promise<unknown>) => void;
 }
+
+/** How long an emailed code counts, in seconds. */
+const CODE_SECONDS = 10 * 60;
+
+/** The requests that mail a code. */
+const CODE_REQUESTS = ['/email-otp/send-verification-otp', '/email-otp/request-password-reset', '/forget-password/email-otp'];
+
+/**
+ * Better Auth drops the code it made for an address with no account (a password reset, say), so
+ * the sixth wrong try there would answer unlike one for a real account. A code that no guess
+ * matches takes its place, to count the tries. Sign-in codes are never dropped.
+ */
+const unmatchedCodes = {
+  id: 'unmatched-codes',
+  hooks: {
+    after: [{
+      matcher: (ctx) => CODE_REQUESTS.includes(ctx.path ?? ''),
+      handler: createAuthMiddleware(async (ctx) => {
+        const body = ctx.body as { email: string; type?: string };
+        const type = body.type ?? 'forget-password';
+        if (ctx.context.returned instanceof APIError || type === 'sign-in') return;
+        const email = body.email.toLowerCase();
+        if (await ctx.context.internalAdapter.findUserByEmail(email)) return;
+        await ctx.context.internalAdapter.createVerificationValue({
+          identifier: `${type}-otp-${email}`, value: '-:0', expiresAt: new Date(Date.now() + CODE_SECONDS * 1000),
+        });
+      }),
+    }],
+  },
+} satisfies BetterAuthPlugin;
 
 /** The signed cookie that says the player answered the age and country check. */
 export const REGISTRATION_COOKIE = 'f_light_registration';
@@ -56,6 +89,8 @@ export function createAuth(store: AuthStore, config: AuthConfig) {
   const proof = REGISTRATION_COOKIE;
   const isApp = (origin: string | null | undefined) => !!origin && !!config.appOrigins?.includes(origin);
   const lifetime = 15 * 60;
+  /** Whether this request carries a passed age and country check, still in time. */
+  const passedCheck = async (ctx: GenericEndpointContext) => Number(await ctx.getSignedCookie(proof, ctx.context.secret)) > Date.now();
   const plugins = [
     {
       id: 'registration',
@@ -78,18 +113,26 @@ export function createAuth(store: AuthStore, config: AuthConfig) {
     },
     emailOTP({
       otpLength: 6,
-      expiresIn: 600,
+      expiresIn: CODE_SECONDS,
       allowedAttempts: 5,
       storeOTP: 'hashed',
       async sendVerificationOTP({ email, otp, type }, ctx) {
         if (!config.sendEmail) {
           throw new APIError('SERVICE_UNAVAILABLE', { message: 'email_delivery_not_configured' });
         }
+        // An address with no account gets a sign-in code only after the age and country check, which
+        // registration passes first. Without it nothing is sent, and the answer is the same, so it
+        // does not tell whether an account exists. The code stays stored: wrong tries count alike.
+        if (type === 'sign-in' && !(ctx && (await passedCheck(ctx) || await ctx.context.internalAdapter.findUserByEmail(email)))) return;
         const acceptLanguage = ctx?.request?.headers.get('accept-language') ?? ctx?.headers?.get('accept-language');
         const locale = emailLocaleFromHeader(acceptLanguage);
-        await config.sendEmail(buildOtpEmail(email, otp, type, locale));
+        // Not awaited: an answer that waited for the mail only when one goes out would tell that too.
+        const sending = config.sendEmail(buildOtpEmail(email, otp, type, locale))
+          .catch((err: unknown) => console.error('code email failed', err));
+        config.background?.(sending);
       },
     }),
+    unmatchedCodes,
     ...(config.steam ? [steamPlugin(config.steam)] : []),
     appSignInPlugin({ steam: config.steam, isApp }),
     appBearer(isApp),
@@ -142,8 +185,7 @@ export function createAuth(store: AuthStore, config: AuthConfig) {
         create: {
           // Never default a public display name to the user's email address (e.g. on OTP sign-up).
           before: async (user, ctx) => {
-            const expires = await ctx?.getSignedCookie(proof, ctx.context.secret);
-            if (!expires || !(Number(expires) > Date.now())) {
+            if (!ctx || !await passedCheck(ctx)) {
               throw new APIError('FORBIDDEN', { code: 'ELIGIBILITY_REQUIRED', message: 'eligibility_required' });
             }
             // The session hook clears the browser proof on both new and returning sign-ins.

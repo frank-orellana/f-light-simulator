@@ -1,4 +1,5 @@
 // Cloudflare Workers entry point: with src/d1/, the only code that knows the platform.
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { createApp } from './app.ts';
 import { authConfigFrom, type AuthEnv } from './authConfig.ts';
 import { cleanUp } from './cleanUp.ts';
@@ -35,6 +36,9 @@ interface Env extends AuthEnv {
 /** Local-dev-only fallback secret so `pnpm dev` runs auth without needing .dev.vars first. */
 const DEV_AUTH_SECRET = 'f-light-local-dev-auth-secret-do-not-use-in-prod';
 
+/** The request being answered, for the work that goes on after the answer (a code's mail). */
+const answering = new AsyncLocalStorage<{ waitUntil(task: Promise<unknown>): void } | undefined>();
+
 const ipLimiter = (limiter: RateLimiter) => async (req: Request) =>
   (await limiter.limit({ key: req.headers.get('cf-connecting-ip') ?? 'unknown' })).success;
 
@@ -64,12 +68,13 @@ function appFor(env: Env, dev: boolean) {
 const listOf = (origins = '') => origins.split(',').map((s) => s.trim()).filter(Boolean);
 
 function buildApp(env: Env, dev: boolean): App {
+  const auth = authConfigFrom(dev ? { ...env, AUTH_SECRET: env.AUTH_SECRET || DEV_AUTH_SECRET } : env, dev);
   return createApp({
     stores: storesOf(env),
     allowedOrigins: listOf(env.ALLOWED_ORIGINS),
     appOrigins: listOf(env.APP_ORIGINS),
     ownerAccess: { adminToken: env.ADMIN_TOKEN || undefined },
-    auth: authConfigFrom(dev ? { ...env, AUTH_SECRET: env.AUTH_SECRET || DEV_AUTH_SECRET } : env, dev),
+    auth: auth && { ...auth, background: (task) => answering.getStore()?.waitUntil(task) },
     // Per-IP limit (see "ratelimits" in wrangler.jsonc). The IP is only the limiter's
     // in-memory key: it is never stored or logged.
     allowRequest: ipLimiter(env.RATE_LIMITER),
@@ -80,7 +85,8 @@ function buildApp(env: Env, dev: boolean): App {
 }
 
 export default {
-  fetch: (request: Request, env: Env) => appFor(env, devMode(env, request)).fetch(request),
+  fetch: (request: Request, env: Env, ctx?: { waitUntil(task: Promise<unknown>): void }) =>
+    answering.run(ctx, () => appFor(env, devMode(env, request)).fetch(request)),
   // Daily cron (see wrangler.jsonc).
   async scheduled(_event: unknown, env: Env) { await cleanUp(storesOf(env), Date.now()); },
 };

@@ -35,12 +35,13 @@ for (const [name, make] of storeCases) {
       },
     });
 
-    // 1. Request sign-in OTP in Spanish
+    // 1. Request sign-in OTP in Spanish, as registration does: after the age and country check
     const sendRes = await app.request(`${BASE_URL}/v1/auth/email-otp/send-verification-otp`, {
       method: 'POST',
       headers: {
         'content-type': 'application/json',
         origin: ORIGIN,
+        cookie: await registrationCookie(app),
         'accept-language': 'es-MX,es;q=0.9,en;q=0.5',
       },
       body: JSON.stringify({ email: 'piloto@example.com', type: 'sign-in' }),
@@ -147,7 +148,7 @@ for (const [name, make] of storeCases) {
     // Second user cannot take the same handle
     const send2 = await app.request(`${BASE_URL}/v1/auth/email-otp/send-verification-otp`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', origin: ORIGIN },
+      headers: { cookie: await registrationCookie(app), 'content-type': 'application/json', origin: ORIGIN },
       body: JSON.stringify({ email: 'other@example.com', type: 'sign-in' }),
     });
     assert.equal(send2.status, 200);
