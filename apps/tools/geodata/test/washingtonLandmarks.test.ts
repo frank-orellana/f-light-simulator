@@ -9,6 +9,7 @@ import { jeffersonMemorial } from '../src/place/jeffersonMemorial.ts';
 import { lincolnMemorial } from '../src/place/lincolnMemorial.ts';
 import { box, stack } from '../src/place/rings.ts';
 import { facesOf, type Solid } from '../src/place/solid.ts';
+import { whiteHouse } from '../src/place/whiteHouse.ts';
 
 /** More than nothing where the faces look out. */
 const volume = ({ points, triangles }: Solid) => triangles.reduce((sum, [a, b, c]) => {
@@ -118,4 +119,38 @@ test('the Capitol: as high as published, light enough, and solid where it looks 
       assert.ok(height > 26, `up to ${height} m`);
     }
   }
+});
+
+test('the White House: light enough, solid where it looks it, and open under its porticoes', async () => {
+  // From the middle of the house, m; up from the sea.
+  const at = await solids(whiteHouse()), solid = (east: number, up: number, north: number) => at(east, up - 16.4, north + 20);
+  const [near, far] = triangles(whiteHouse());
+  assert.ok(near < 10_000 && far < 200, `${near} near by, ${far} far away`);
+  assert.ok(solid(0, 25, 5) && solid(20, 32, 0) && solid(0, 35, 5) && solid(0, 37, 5) && !solid(24, 35, 5), 'the house, its roof, the third floor and what is on it');
+  for (const e of [-6.7, -2.4, 2.4, 6.7]) assert.ok(solid(e, 26, 29.45), `the north portico's column ${e}`);
+  for (let north = 35; north > 18; north -= 0.25) assert.ok(!solid(0, 26, north), `in between the north portico's columns, ${north} m north`);
+  for (let east = -12; east < 12; east += 0.25) assert.ok(!solid(east, 26, 23.4), `through under it from the side, ${east} m east`);
+  assert.ok(solid(0, 34, 25) && solid(0, 26, 16.5), 'its gable, and the wall behind it');
+  // The bow: its columns stand on a circle, and one flies between them and the round wall, over and under the balcony.
+  const round = (r: number, a: number): [number, number] => [r * Math.sin(a), -6.8 - r * Math.cos(a)];
+  for (const up of [22, 24.5, 28.5]) {
+    for (let a = -1.1; a < 1.1; a += 0.05) { const [e, n] = round(6.8, a); assert.ok(!solid(e, up, n), `behind the bow's columns at ${a}, ${up} m up`); }
+    let columns = 0, was = false;
+    for (let a = -1.28; a < 1.28; a += 0.01) { const [e, n] = round(8.35, a), is = solid(e, up, n); if (is && !was) columns++; was = is; }
+    assert.equal(columns, 6);
+  }
+  assert.ok(solid(0, 26.2, -13.6) && solid(0, 20, -14) && solid(0, 24, -11), 'the balcony, the porch under it and the round wall');
+  // Up the stairs beside it, a step higher at most.
+  for (const s of [-1, 1]) {
+    let height = 16.4;
+    for (let a = 0.29; a < 1.14; a += 0.005) {
+      const [e, n] = round(10, s * a);
+      let up = 24;
+      while (up > 16 && !solid(e, up, n)) up -= 0.05;
+      assert.ok(up > height - 0.051 && up - height < 0.5, `at ${a}: ${height} to ${up} m`);
+      height = up;
+    }
+    assert.ok(height > 19.8, `up to ${height} m`);
+  }
+  assert.ok(solid(-95, 20, -15) && solid(76, 20, 0) && solid(-40, 20, 3) && solid(45, 20, 3), 'the wings, and the colonnades to them');
 });

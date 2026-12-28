@@ -9,6 +9,7 @@ import { LINCOLN_LOT, lincolnMemorial } from './lincolnMemorial.ts';
 import { outward, parseMultipatch } from './multipatch.ts';
 import { cached } from './tiles.ts';
 import { MONUMENT_LOT, washingtonMonument } from './washingtonMonument.ts';
+import { WHITE_HOUSE_LOTS, whiteHouse } from './whiteHouse.ts';
 
 const MODEL = 'https://maps2.dcgis.dc.gov/dcgis/rest/services/DCGIS_DATA/Facility_and_Structure/MapServer/3/query';
 /** Buildings asked for at once. */
@@ -35,14 +36,10 @@ export async function* washingtonParts(tile: TileKey): AsyncGenerator<CityPart> 
       const [w, e, s, n, low] = read.points.reduce(([p, q, r, t, u], [x, z, y]) => [Math.min(p, x), Math.max(q, x), Math.min(r, y), Math.max(t, y), Math.min(u, z)], [Infinity, -Infinity, Infinity, -Infinity, Infinity]);
       const centre = { lat: (s + n) / 2, lon: (w + e) / 2, elevation: 0 };
       const points = read.points.map(([lon, up, lat]): [number, number, number] => { const [x, z] = geoToLocal(centre, lat, lon); return [x, up - low, z]; });
-      yield { solid: outward({ points, triangles: read.triangles }), centre, lot, look: MONUMENTS.has(lot) ? () => ({ facade: 'plain', wall: MARBLE }) : bySize };
+      yield { solid: outward({ points, triangles: read.triangles }), centre, lot, look: bySize };
     }
   }
 }
 
-/** The Mall's own: pale stone, and no windows drawn over their columns. */
-const MARBLE = [236, 232, 222] as const;
 /** Made by hand in the model's stead; what it has twice, once. */
-const BY_HAND = new Map<number, () => CityPart[]>([[CAPITOL_LOTS[0], capitol], [CAPITOL_LOTS[1], () => []], [LINCOLN_LOT, lincolnMemorial], [JEFFERSON_LOT, jeffersonMemorial], [MONUMENT_LOT, washingtonMonument]]);
-/** By the model's numbers: the White House. */
-const MONUMENTS = new Set([73024, 73025]);
+const BY_HAND = new Map<number, () => CityPart[]>([[CAPITOL_LOTS[0], capitol], [CAPITOL_LOTS[1], () => []], [LINCOLN_LOT, lincolnMemorial], [JEFFERSON_LOT, jeffersonMemorial], [MONUMENT_LOT, washingtonMonument], [WHITE_HOUSE_LOTS[0], whiteHouse], [WHITE_HOUSE_LOTS[1], () => []]]);
