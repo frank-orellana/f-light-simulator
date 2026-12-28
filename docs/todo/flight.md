@@ -9,11 +9,18 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       profile, opened from the selection screens, before or during a flight). Built: the FPV
       camera angle, and rates (a quad's Betaflight rates per axis and its easy and trainer
       levels' own, an airplane's dual rates and expo).
-- [ ] Realism setting, beside the assist level: relaxed (engine running, ready to go, quick
-      resets) or realistic. Each realistic part on its own:
-      - [ ] Wind: a setting of its own now (Settings, Flying: off, light, gusty; free flight
-        only). Open: whether Realistic should pick one, and the windsock showing it
-        (`render/airfieldAids.ts` takes a wind, `scene.ts` passes none).
+- [ ] Realism as a preset, beside the assist level (Frank, 2026-12-28; DECISIONS.md, Flight): Relaxed, Realistic, and Custom once the
+      player changes a setting that belongs to it. Today it is a yes or no (`flight.realistic`, core `profile.ts`,
+      `selectRealism`) that sets only the flight time and the cold start:
+      - [ ] Core: what each preset sets, in one table: wind, flight time and fuel, cold start and its checklist. Which one the
+        profile matches is worked out from its settings, so Custom needs no field of its own.
+      - [ ] Wind: Relaxed off, Realistic on. It is a setting of its own now (Settings, Flying: off, light, gusty; free flight
+        only). Realistic is gusty (Frank, 2026-12-28).
+      - [ ] The chips under the assist level and Settings show the same preset, "Custom" among them, in `en` and `es`.
+      - [ ] Choosing a preset from Custom puts its settings back.
+      - [ ] The windsock shows the wind (`render/airfieldAids.ts` takes a wind, `scene.ts` passes none).
+      - [ ] Tests: each preset's settings, changing one gives Custom, changing it back gives the preset again.
+      - [ ] *(later)* More settings in the presets.
 - [ ] Assist follow-ups:
       - [ ] Tune the levels with real pilots (easy's dive limit near the ground, 15 m to 3 m,
         included).

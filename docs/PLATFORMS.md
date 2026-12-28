@@ -11,7 +11,8 @@ Everything is built and tested first in Chrome on a computer. The targets (docs/
 - **Web, phone and tablet:** Chrome on Android, Safari on iPhone and iPad (every iOS browser is
   Safari underneath).
 - **Quest browser:** 2D in the headset, and immersive VR through WebXR.
-- **Desktop app:** Electron (Windows first), the Steam build and the Steam Deck.
+- **Web, inside another site's page,** such as itch.io: planned ([below](#inside-other-sites-pages)).
+- **Desktop app:** Electron on Windows and Linux first, macOS later; the Steam build and the Steam Deck.
 - **Phone apps:** Capacitor on Android and iOS, a WebView around the same game.
 
 Gotcha: the desktop app turns background throttling off (so controllers keep working behind
@@ -43,3 +44,29 @@ minimise. `pnpm desktop:smoke` checks Electron's full screen and that mute.
 | Window size and monitors | `render/scene.ts` (resize, pixel ratio) | Steam Deck screen, several monitors in Electron | todo/platforms.md (Steam, Desktop) |
 | Offline web | (no manifest or service worker) | Installable site on phones and computers, Quest PWA | Open |
 | Browser tests | `apps/web/e2e/` | Playwright runs the smoke flight in Chromium, Firefox and WebKit on pull requests | Flight done; Full screen and reload open |
+
+## Inside other sites' pages
+
+Frank, 2026-12-28: other sites, such as itch.io, may show the game in their page. Not built: today the hosted game refuses every other
+site's frame (`apps/web/securityHeaders.ts`). Work: todo/platforms.md, Platform differences.
+
+There are two ways, and they need different things:
+
+1. **A copy on their site.** itch.io takes a ZIP of the web build and shows it in a frame from its own servers, so our headers play no part. Its
+   [limits](https://itch.io/docs/creators/html5): 1,000 files, 500 MB in all, 200 MB a file, and only relative paths. Each release is uploaded there too, or
+   the copy grows old. Our API and map servers must accept its address.
+2. **Our own address in their frame.** Always the newest version. We name each allowed site in `frame-ancestors`. "Everybody" is not an
+   option: a page that hides the game under its own buttons could make a signed-in player press them.
+
+Proposed order: itch.io by the first way, as it needs no change to our security. The second when a site asks for it.
+
+What a frame may change. These are expected from how browsers work, and none is tried yet:
+
+| Feature | In a frame |
+| --- | --- |
+| Controllers, full screen, VR, the screen kept on | Work only if the other site's frame allows each one |
+| Keys and the mouse wheel | Nothing arrives before the player clicks into the game, and the page around it may scroll |
+| Saves | Kept apart from those on our own site, and some browsers clear them or refuse them |
+| Sign-in | Our cookie counts as another site's and may be blocked. Google refuses frames. So it opens in a tab of its own |
+| Usage reports and the privacy notice | The same as on our site. The notice's link must work from there |
+| Small frame | The game's phone layout may appear on a computer |

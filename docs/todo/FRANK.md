@@ -25,7 +25,7 @@ In one session, in this order. Details: [platforms.md](platforms.md), "Quest 3 i
 - [ ] "How to fly" with the Cadet: the banner, the tags on its parts, the drawn remotes, the stick or trigger that
       glows, the vibration, the fades. Is anything in the way, or hard to read?
 - [ ] The comfort chase: does it make you dizzy when it cuts behind the airplane? (Its distance is fine: 2026-12-27.)
-- [X] The text: sharp enough now? And does it stay smooth in the woods and in a race? > Frank: Text looks good now
+- [ ] Does VR stay smooth in the woods and in a race?
 - [ ] Boards: move one by holding the grip, leave VR, come back. Is it where you left it? Those that move: the readouts, the
       lesson's card and the radio, while flying (the pause menu's: being built).
 - [ ] Settings, General, **VR remotes: power**: try "Stick: holds" in the Tourer. Better than the trigger?
@@ -67,13 +67,9 @@ In one session, in this order. Details: [platforms.md](platforms.md), "Quest 3 i
 ## Decide
 - [ ] Engine-failure mission: warn about the flaps, or give more instructions on the way down? Several difficulty levels?
 - [ ] Known controller problems (such as Firefox's Xbox triggers): may the game show them to players? None is shipped yet.
-- [X] May other sites, such as itch.io, show the game inside their page? > Frank: Yes, we need to include this in the platforms doc and figure out a plan
-- [X] "Realistic": should it also turn the wind on? > Frank: Realistic should be a preset, similar to graphics preset. on relaxed wind is off, and we might add more settings later, in realistic wind is on. then if the user changes anything, we call it "custom".
-- [X] Install ViGEmBus (a driver that pretends to be an Xbox pad) on your PC, for tests with no controller plugged in? > Frank: Installed, pending restart
-- [X] Desktop: Windows only at first, or Linux (Steam Deck) and macOS too? > Frank: Windows and Linux first. Eventually macOS.
+- [ ] Restart your PC once, so that ViGEmBus works (installed 2026-12-28). Then an agent tries it ([controllers.md](controllers.md), "Virtual controllers").
 - [ ] Which places come inside each download, and which are fetched later?
 - [ ] What players may publish (tracks, maps), and who reviews it.
-- [X] Free, paid, or free with a paid part. > Frank: Free with upgradeable packages later
 
 ## Accounts, money and law
 Not needed to keep testing; the first three hold up the closed beta's sign-in. The full list, step by

@@ -17,7 +17,8 @@ The most important first. Each is a **[bracket]** in the texts.
 4. **Players under 13** (lawyer): is it enough to say "13 or older", with no age question? Children who play as guests still send usage reports unless
    they say that they are under 13, and they can always send a bug report with words and pictures.
 5. **Law and disputes** (lawyer): which state or country, and which courts.
-6. **Is anything paid** (Frank): the terms now say free. Payments need refund rules, and sometimes tax ones.
+6. **Upgrade packages** (lawyer, before the first one): Frank decided on 2026-12-28 that the game is free, with packages sold later. Those need refund rules, and
+   sometimes tax ones.
 7. **Legal basis for each use, and data that leaves the EU or UK** (lawyer). Is a representative there needed?
 8. **How players hear of a change** (Frank): in the game, by email or both. Neither exists yet.
 9. **The game's final name** (Frank).
