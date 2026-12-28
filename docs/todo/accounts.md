@@ -30,6 +30,20 @@ shared devices, P3 moderation, P4 lifecycle and privacy, P5 external integration
       - [ ] Prepare entity verification and tax details.
       - [ ] Put domain, billing and service access under the chosen owner.
 
+## Terms and privacy pages
+
+Drafts since 2026-12-28: [terms](../legal/TERMS.md), [privacy notice](../legal/PRIVACY.md), and
+[what is open](../legal/README.md). In this order:
+
+- [ ] Frank: fill in the blanks and answer the open points, then have a lawyer read both.
+- [ ] Before they are published, the code does what the privacy notice says ([list](../legal/README.md#ahead-of-the-code)).
+- [ ] Decide and build how players are told of a change that matters to them. The game has nothing for it yet.
+- [ ] PC agent: show both as pages in the game, readable with a controller and on a phone, also without an account and offline.
+- [ ] PC agent: links to them beside the sign-in form, in Settings (Privacy) and in the emails with codes.
+- [ ] The Spanish version of both, once the English text is final. Say in both which language counts.
+- [ ] Their public web addresses: Google's consent screen and the stores ask for them.
+- [ ] Whoever changes what the game or the server keeps or sends changes the privacy notice in the same commit.
+
 ## P5 setup for Frank
 
 [Local testing](../ACCOUNTS.md#local-development) works without external accounts. For an
