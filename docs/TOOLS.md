@@ -340,7 +340,7 @@ in order: the big message, the card, the labels on the aircraft, what is held ne
 the stick cue, the goal with its units, each fail and where it goes back to, the message after, and whether the scene
 is new or fades. `--all` prints every lesson; `--lang es` gives the words in Spanish. `--open` writes
 `lessons-en.html` (or `lessons-es.html`) beside the storyboard runs, each step a row with its storyboard picture where a
-run has one (matched by the step's id, when that id is unique), and opens it. `pnpm check` tests that every lesson reads
+run has one (matched by its lesson and step id; flat and VR both, each from its newest run), and opens it. `pnpm check` tests that every lesson reads
 in both languages with no missing text (`scripts/lessons.test.ts`).
 
 ## Virtual controller

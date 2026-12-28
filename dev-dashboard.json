@@ -516,7 +516,7 @@
     },
     "lessons": {
       "summary": "Reads the lessons in plain words, without playing them: each step's big message, card, goal with its units, fails and where they go back to, the autopilot, the stick cue, and whether the scene fades or is new.",
-      "details": "From the lesson data (packages/core/src/lessons) and the game's texts for the language; changes nothing. --open writes lessons-<lang>.html next to the storyboard runs and opens it, with each step's storyboard picture where a run has one (matched by step id, when that id is unique).",
+      "details": "From the lesson data (packages/core/src/lessons) and the game's texts for the language; changes nothing. --open writes lessons-<lang>.html next to the storyboard runs and opens it, with each step's storyboard picture where a run has one (matched by its lesson and step id; flat and VR both, each from its newest run).",
       "category": "data",
       "runnable": true,
       "supportsArgs": true,

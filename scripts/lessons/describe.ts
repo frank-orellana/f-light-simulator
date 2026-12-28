@@ -10,47 +10,51 @@ import {
   type LessonDefinition,
   type LessonStep,
   type StepFail,
+  type StepView,
   type StepGoal,
   type ZoneSpec,
 } from '../../packages/core/src/training.ts';
 import { DEFAULT_STICK_MODE, sticksFor, type ControlName } from '../../packages/core/src/input.ts';
 import { en, type Messages } from '../../apps/web/src/i18n/locales/en.ts';
 import { es } from '../../apps/web/src/i18n/locales/es.ts';
-import { LABELS, type Labels, type Lang } from './labels.ts';
+import { LABELS, type Dir, type Labels, type Lang } from './labels.ts';
 
 const GAME: Record<Lang, Messages> = { en, es };
 
-/** One step, in words. Every field is a finished phrase in the chosen language. */
+/** One step, in words. Empty strings mean "nothing here"; the layout decides what to show. */
 export interface StepFacts {
   n: number;
   id: string;
-  /** The big message (the step's banner) and the card's prompt and hint. */
+  /** The big message, and the card's prompt and hint. */
   big: string;
   card: string;
   hint: string;
-  /** Still or flying; whether the step is graded. */
+  /** Still or flying. */
   world: string;
-  graded: string;
-  /** Headset only: a flat screen leaves the step out. */
-  where: string;
+  notGraded: boolean;
+  headsetOnly: boolean;
+  /** The view this step is in. */
   camera: string;
-  /** Labels on the aircraft: a text on a part, or an arrow on one. */
-  parts: string[];
-  /** The controls held neutral, and what the autopilot flies for the player. */
+  /** Labels on the aircraft, joined; '' for none. */
+  labels: string;
+  /** The controls held neutral, joined; '' for none. */
   held: string;
+  /** What the autopilot flies for the player, joined; '' for none. */
   autopilot: string;
   /** The stick move the controller's cue shows, '' when none. */
   cue: string;
   /** The goal, in words with units. */
   pass: string;
-  /** Each failure, and the game's reason for it. */
+  /** Each failure, with the game's reason for it. */
   fails: string[];
-  /** Where a failure goes back to, and after how long. */
+  /** Where a failure goes back to, and after how long; '' when nothing fails. */
   back: string;
-  /** The message after the goal, and its seconds. */
+  /** The message after the goal, with its seconds; '' for none. */
   after: string;
-  /** A new scene or the same one; fade; teleport on entry. */
-  scene: string;
+  newScene: boolean;
+  fades: boolean;
+  teleports: boolean;
+  /** The points and their score label; '' for none. */
   points: string;
 }
 
@@ -60,6 +64,7 @@ export interface LessonFacts {
   track: string;
   passMark: number;
   view: string;
+  cameraFixed: boolean;
   steps: StepFacts[];
   /** Keys with no text in this language. Empty when every word resolved. */
   missing: string[];
@@ -99,7 +104,19 @@ function arrowOf(c: StickControl, direction: number): string {
   return sign === 0 ? '▲ ▼' : sign > 0 ? '▲' : '▼';
 }
 
-const percent = (v: number) => Math.round(v * 100);
+/**
+ * Which way a goal's value moves a control, in words: positive roll and yaw go right, positive
+ * throttle goes up, positive pitch is the stick pulled down (the banners agree). '' for the rest.
+ */
+function moveDir(c: ControlHintName, value: number, L: Labels): string {
+  const stick = asStick(c);
+  if (!stick) return '';
+  const dir: Dir = stick === 'roll' || stick === 'yaw' ? (value > 0 ? 'right' : 'left')
+    : stick === 'throttle' ? (value > 0 ? 'up' : 'down') : (value > 0 ? 'down' : 'up');
+  return L.dir[dir];
+}
+
+const percent = (v: number) => Math.round(Math.abs(v) * 100);
 const degrees = (rad: number) => Math.round((rad * 180) / Math.PI);
 
 /** A text from the game's locale: a string, or a function of its arguments. A missing one is named. */
@@ -150,8 +167,8 @@ function goalText(goal: StepGoal, ctx: Ctx): string {
     case 'pause':
       return L.goalPause;
     case 'control': {
-      const cond = goal.min !== undefined ? L.atLeast(percent(goal.min))
-        : goal.max !== undefined ? L.atMost(percent(goal.max))
+      const cond = goal.min !== undefined ? L.atLeast(percent(goal.min), moveDir(goal.control, 1, L))
+        : goal.max !== undefined ? L.atLeast(percent(goal.max), moveDir(goal.control, -1, L))
           : goal.absMin !== undefined ? L.eitherWay(percent(goal.absMin)) : L.anyPosition;
       return L.control(controlName(goal.control, ctx), cond) + hold(goal.holdSeconds);
     }
@@ -241,10 +258,10 @@ function failText(f: StepFail, ctx: Ctx): string {
   }
 }
 
-/** What the autopilot flies for the player during the step. */
+/** What the autopilot flies for the player during the step: '' when nothing. */
 function autopilotText(holds: readonly AutopilotHold[] | undefined, ctx: Ctx): string {
-  if (!holds?.length) return ctx.L.noAutopilot;
-  const names = holds.map((h) => {
+  if (!holds?.length) return '';
+  return holds.map((h) => {
     switch (h) {
       case 'speed': return ctx.L.autopilotHolds.speed;
       case 'height': return ctx.L.autopilotHolds.height;
@@ -256,8 +273,7 @@ function autopilotText(holds: readonly AutopilotHold[] | undefined, ctx: Ctx): s
         throw new Error(`No words for the autopilot ${unreachable}`);
       }
     }
-  });
-  return ctx.L.autopilot(names.join(', '));
+  }).join(', ');
 }
 
 /** The card's words: the step's own prompt, or a checklist item's (trainingCopy.ts's checklistCopy). */
@@ -274,7 +290,6 @@ function cardOf(step: LessonStep, ctx: Ctx): { prompt: string; hint: string } {
     if (words) return { prompt: ctx.game.training.checklistItem(phases?.[phase] ?? phase, words), hint: ctx.game.training.checklistRead };
   }
   return { prompt: gameText(ctx, undefined, `training.steps.${key}`), hint: '' };
-
 }
 
 /** The index of the scene's first step: the nearest step at or before this one that starts a scene. */
@@ -283,7 +298,7 @@ function sceneStartAt(steps: readonly LessonStep[], index: number): number | nul
   return null;
 }
 
-function stepFacts(lesson: LessonDefinition, index: number, ctx: Ctx): StepFacts {
+function stepFacts(lesson: LessonDefinition, index: number, ctx: Ctx, baseView: StepView): StepFacts {
   const step = lesson.steps[index];
   const L = ctx.L;
   const T = ctx.game;
@@ -293,24 +308,24 @@ function stepFacts(lesson: LessonDefinition, index: number, ctx: Ctx): StepFacts
     : [howOf(step.controlHint, ctx), howOf(step.alsoHints?.[0], ctx)];
   const big = step.banner
     ? gameText(ctx, (T.training.banners as Record<string, unknown>)[step.banner], `training.banners.${step.banner}`, bannerArgs)
-    : L.noBig;
+    : '';
   const sceneAt = sceneStartAt(lesson.steps, index);
   const back = sceneAt !== null ? L.backToStep(sceneAt + 1, lesson.steps[sceneAt].id)
     : step.checkpoint ? L.backToCheckpoint : L.lessonStart;
   const fails = (step.fail ?? []).map((f) => failText(f, ctx));
   const after = step.after
     ? `${gameText(ctx, (T.training.banners as Record<string, unknown>)[step.after.textKey], `training.banners.${step.after.textKey}`)}, ${L.forSeconds(step.after.seconds)}`
-    : L.noBig;
-  const parts: string[] = [];
+    : '';
+  const labels: string[] = [];
   if (step.tag) {
-    parts.push(L.tagOn(L.parts[step.tag.part], gameText(ctx, (T.training.tags as Record<string, unknown>)[step.tag.textKey], `training.tags.${step.tag.textKey}`)));
+    labels.push(L.tagOn(L.parts[step.tag.part], gameText(ctx, (T.training.tags as Record<string, unknown>)[step.tag.textKey], `training.tags.${step.tag.textKey}`)));
   }
-  if (step.callout) parts.push(L.arrowOn(L.parts[step.callout]));
-  const held = step.lockControls?.length ? L.heldNeutral(step.lockControls.map((c) => controlName(c, ctx)).join(', ')) : '';
+  if (step.callout) labels.push(L.arrowOn(L.parts[step.callout]));
   const goalWeight = step.goal.kind === 'gateSequence' || step.goal.kind === 'pursuit' ? step.goal.weight : undefined;
   const weight = goalWeight ?? step.scoreWeight ?? 10;
   const labelKey = step.scoreLabelKey ?? (step.goal.kind === 'gateSequence' || step.goal.kind === 'pursuit' ? step.goal.labelKey : undefined);
   const label = labelKey ? gameText(ctx, (T.training.scoreLabels as Record<string, unknown>)[labelKey], `training.scoreLabels.${labelKey}`) : '';
+  const view = step.view ?? baseView;
   return {
     n: index + 1,
     id: step.id,
@@ -318,19 +333,21 @@ function stepFacts(lesson: LessonDefinition, index: number, ctx: Ctx): StepFacts
     card: prompt,
     hint,
     world: step.freeze ? L.still : L.flying,
-    graded: step.intro ? L.intro : L.noIntro,
-    where: step.headsetOnly ? L.headsetOnly : '',
-    camera: (step.view ? L.views[step.view] : `${L.lessonView}: ${L.views[lesson.recommendedView]}`) + (lesson.lockView ? `; ${L.viewStays}` : ''),
-    parts,
-    held,
+    notGraded: !!step.intro,
+    headsetOnly: !!step.headsetOnly,
+    camera: L.views[view],
+    labels: labels.join('; '),
+    held: step.lockControls?.length ? step.lockControls.map((c) => controlName(c, ctx)).join(', ') : '',
     autopilot: autopilotText(step.autopilot, ctx),
     cue: cueOf(step.controlHint, ctx),
     pass: goalText(step.goal, ctx),
     fails,
     back: fails.length ? `${back}, ${L.afterFail(FAIL_RESET_DELAY)}` : '',
     after,
-    scene: `${step.sceneStart ? L.newScene : L.sameScene}; ${step.fade ? L.fades : L.noFade}${step.teleportOnEnter ? `; ${L.teleports}` : ''}`,
-    points: label ? L.points(weight, label) : L.noPoints,
+    newScene: !!step.sceneStart,
+    fades: !!step.fade,
+    teleports: !!step.teleportOnEnter,
+    points: label ? L.points(weight, label) : '',
   };
 }
 
@@ -341,13 +358,15 @@ export function describeLesson(lesson: LessonDefinition, lang: Lang): LessonFact
   const tutorial = (game.tutorials as Record<string, { name?: unknown } | undefined>)[lesson.id];
   const title = gameText(ctx, tutorial?.name, `tutorials.${lesson.id}.name`);
   const track = gameText(ctx, (game.tutorialTracks as Record<string, unknown>)[lesson.track], `tutorialTracks.${lesson.track}`);
-  const steps = lesson.steps.map((_, i) => stepFacts(lesson, i, ctx));
+  const baseView: StepView = lesson.steps[0]?.view ?? lesson.recommendedView;
+  const steps = lesson.steps.map((_, i) => stepFacts(lesson, i, ctx, baseView));
   return {
     id: lesson.id,
     title,
     track,
     passMark: lesson.passScore ?? DEFAULT_PASS_SCORE,
-    view: ctx.L.views[lesson.recommendedView],
+    view: ctx.L.views[baseView],
+    cameraFixed: !!lesson.lockView,
     steps,
     missing: [...new Set(ctx.missing)],
   };
