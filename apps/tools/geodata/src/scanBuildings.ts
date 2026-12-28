@@ -6,7 +6,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { readScan } from './place/lidar.ts';
 import { buildingsOf, compact, packed } from './place/scannedBlocks.ts';
-import { clearDecks, deckParts } from './place/scannedDecks.ts';
+import { clearDecks, deckParts, leaveOut } from './place/scannedDecks.ts';
 import { triangulate } from './place/triangulate.ts';
 import { PASSENGER_BRIDGE, type ScannedBuilding, type ScanPlan } from './place/scanned.ts';
 
@@ -18,8 +18,8 @@ const { area } = plan, scan = await readScan(plan), { width: W, height: H, top: 
 
 if (plan.bridges) {
   const { unmarked } = plan.bridges;
-  if (!unmarked) for (let o = 0; o < roof.length; o++) if (scan.inside?.[o]) roof[o] = NaN; // another plan's
-  clearDecks(roof, W, H, unmarked ? scan.inside! : Uint8Array.from(roof, (v) => (v === v ? 1 : 0)));
+  if (!unmarked && scan.inside) leaveOut(roof, W, H, scan.inside); // another plan's
+  clearDecks(roof, W, H, unmarked ? scan.inside! : Uint8Array.from(roof, (v) => (v === v ? 1 : 0)), unmarked);
   const decks = deckParts(scan, plan.bridges, area, triangulate).map(({ x, z, solid, wall = plan.rest.wall }): ScannedBuilding => ({
     name: plan.rest.name, bridge: true, facade: 'plain', wall, ...(wall !== plan.rest.wall ? { roof: wall } : plan.rest.roof && { roof: plan.rest.roof }), lat: +latAt(area.south + z).toFixed(7), lon: +lonAt(area.west + x).toFixed(7), ...packed(compact(solid)),
   }));

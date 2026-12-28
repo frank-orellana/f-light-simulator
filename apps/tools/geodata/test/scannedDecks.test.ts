@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import earcut from 'earcut';
 import { mark, type ScanGrid } from '../src/place/lidar.ts';
-import { archParts, clearDecks, deckParts } from '../src/place/scannedDecks.ts';
+import { archParts, clearDecks, deckParts, leaveOut } from '../src/place/scannedDecks.ts';
 import type { Solid } from '../src/place/solid.ts';
 
 const triangulate = (rings: [number, number][][]) => {
@@ -88,6 +88,24 @@ test('decks inside outlines lose cars and the water beside them', () => {
   clearDecks(g.top, W, H, inside);
   for (const o of [25 * W + 302, 20 * W + 350, 30 * W + 400]) assert.ok(Math.abs(g.top[o] - 12) < 0.1, `${g.top[o]}`);
   assert.ok(Number.isNaN(g.top[10 * W + 300]));
+});
+
+test('a queue of cars beside a balustrade leaves the road level', () => {
+  const g = bridge(), inside = mark([[[20, 20], [480, 20], [480, 36], [20, 36]]], W, H);
+  for (let i = 300; i < 360; i++) {
+    for (const j of [20, 35]) g.top[j * W + i] = 13.4;
+    for (const j of [22, 23, 26, 27, 30, 31]) if (i % 7 < 5) g.top[j * W + i] = 13.5;
+    if (i % 5 === 0) g.top[20 * W + i] = 0; // the water beside them
+  }
+  clearDecks(g.top, W, H, inside, true);
+  for (let i = 290; i < 370; i++) for (let j = 20; j < 36; j++) assert.ok(Math.abs(g.top[j * W + i] - 12) < 0.1, `${i}, ${j}: ${g.top[j * W + i]}`);
+});
+
+test('another plan\'s bridge is left out with the strips along its outline, and a deck that goes on from it stays', () => {
+  const g = bridge(), is = (i: number, j: number) => g.top[j * W + i] === g.top[j * W + i];
+  leaveOut(g.top, W, H, mark([[[200, 23], [500, 23], [500, 33], [200, 33]]], W, H));
+  for (const i of [230, 300, 420]) for (let j = 20; j < 36; j++) assert.ok(!is(i, j), `${i}, ${j}`);
+  for (const i of [30, 100, 198]) for (let j = 20; j < 36; j++) assert.ok(is(i, j), `${i}, ${j}`);
 });
 
 test('a suspension bridge: towers open between their legs, cables that hang as far as they say, hangers and a girder down to its depth, and no piers', () => {

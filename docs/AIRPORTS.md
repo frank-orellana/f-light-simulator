@@ -94,7 +94,9 @@ What stands in the way, by piece of work:
 - **A city** is now a reader that gives its buildings one by one (`CityReader`, `place/cityTiles.ts`), a line in `CITY_SOURCES`
   (`place/cities.ts`) and its bounds in core `CITIES`. Boston's is 180 lines, Washington's 50, Switzerland's 110.
 - **Bridges** come from a scan too (`place/scannedDecks.ts`, a plan with `bridges`): the decks that it marks (17) or, where it marks
-  none, the highest points inside an open map's outlines of bridges (`unmarked`, `outlines`). Undersides and piers are made by
+  none, the highest points inside an open map's outlines of bridges (`unmarked`, `outlines`). There the cars are among the points, and
+  what stands close together would be a lump on the deck: the road is looked for twice (`clearDecks`). Two plans that meet: a marked scan leaves out the other's
+  outlines and the strips along them (`leaveOut`). Undersides and piers are made by
   rule; arches are named in the plan, and so are a suspension bridge's towers, cables and girder (`suspended`, 2026-12-26). A good scan shows
   those from the side and the front, to be read off to a few dm: San Francisco's (`scans/golden-gate.json`, `scans/bay-bridge.json`,
   a steel arch on two ribs with its columns and pylons (`steel`, by its joints' heights: the one over Fort Point);
@@ -174,7 +176,7 @@ Three blocks of points at each place, 2026-12-25. Density: all returns, a square
 - **Licence:** scan and national photo public domain; the model and the city's photo CC BY 4.0, credited in the game.
 - **Sights:** the Mall, the Capitol, the monuments and museums; the river approach.
 - **Bridges, the Pentagon and Rosslyn** (2026-12-25): `scans/pentagon.json`, `rosslyn.json` (large buildings only: `least`), and
-  `virginia-bridges.json`, `washington-bridges.json` for some 250 parts of bridges and viaducts, 40,000 triangles.
+  `virginia-bridges.json`, `washington-bridges.json` for some 260 parts of bridges and viaducts, 35,000 triangles.
 - **Open:** walls' materials (by size
   now); the ribs of Terminal 2's vaults come out jagged; the airport's photo is soft (1.9 m a pixel): the national service has
   0.3 m (USGSNAIPPlus), but took 20 to 60 s a request that day.

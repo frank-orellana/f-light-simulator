@@ -15,6 +15,8 @@ const PIER = { named: 90, apart: 40, thick: 1.8, part: 0.75, over: 4 };
 const DEEP = 3;
 /** How far under a deck what carries it ends, m: too little to see. */
 const UNDER = 0.05;
+/** What is this far under a deck is no road with cars round it but water or ground, m. */
+const UNDER_ROAD = 2;
 /** The side of the blocks that a long bridge is cut into, m: a tile holds what is near its middle. */
 const BLOCK = 300;
 
@@ -324,8 +326,10 @@ export function deckParts(grid: ScanGrid, { arches = [], suspended = [], steel =
 /**
  * Decks from what a scan has inside the outlines of bridges, where it does not mark them: without the
  * specks of water beside them (near: m) and what stands on them, narrower than twice `wide` (cars, lamps, trusses).
+ * mixed: the scan marks no decks, so the cars are among its points. Taking off the specks makes one block of cars that
+ * stand near each other, too wide to go: the road is then looked for again in the points themselves, less those under it.
  */
-export function clearDecks(top: Float32Array, W: number, H: number, inside: Uint8Array, near = 3, wide = 6) {
+export function clearDecks(top: Float32Array, W: number, H: number, inside: Uint8Array, mixed = false, near = 3, wide = 6) {
   const pass = (from: Float32Array, step: number, r: number, best: (a: number, b: number) => number) => {
     const to = new Float32Array(from.length).fill(NaN);
     for (let o = 0; o < from.length; o++) {
@@ -336,5 +340,26 @@ export function clearDecks(top: Float32Array, W: number, H: number, inside: Uint
     return to;
   };
   const both = (from: Float32Array, r: number, best: (a: number, b: number) => number) => pass(pass(from, 1, r, best), W, r, best);
-  top.set(both(both(both(both(top, near, Math.max), near, Math.min), wide, Math.min), wide, Math.max));
+  const clear = (from: Float32Array) => both(both(from, wide, Math.min), wide, Math.max), deck = clear(both(both(top, near, Math.max), near, Math.min));
+  top.set(mixed ? clear(top.map((y, o) => (y < deck[o] - UNDER_ROAD ? NaN : y))) : deck);
+}
+
+/** Takes a scan's decks out of the outlines of another plan's bridges, with the strips left along them, narrower than `least` cells: a deck is a little wider than its outline. */
+export function leaveOut(top: Float32Array, W: number, H: number, inside: Uint8Array, least = 9) {
+  const has = (i: number, j: number) => i >= 0 && j >= 0 && i < W && j < H && top[j * W + i] === top[j * W + i];
+  /** How many cells of deck there are in a row through a place, west to east or south to north: the fewer. */
+  const width = (i: number, j: number) => Math.min(...[[1, 0], [0, 1]].map(([a, b]) => {
+    let n = 1;
+    for (const k of [1, -1]) for (let r = 1; r < least && has(i + k * r * a, j + k * r * b); r++) n++;
+    return n;
+  }));
+  const strips: number[] = [];
+  for (let o = 0; o < top.length; o++) if (inside[o]) top[o] = NaN;
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+    if (!has(i, j) || width(i, j) >= least) continue;
+    beside: for (let b = -least; b <= least; b++) for (let a = -least; a <= least; a++) {
+      if (i + a >= 0 && j + b >= 0 && i + a < W && j + b < H && inside[(j + b) * W + i + a]) { strips.push(j * W + i); break beside; }
+    }
+  }
+  for (const o of strips) top[o] = NaN;
 }
