@@ -101,6 +101,7 @@ export async function fetchSession(): Promise<AccountUser | null | undefined> {
 /** In an installed app, the server's word that the player may register: the website has it in a cookie. */
 let registrationProof: string | undefined;
 export const registrationProofNow = () => registrationProof;
+const proofHeader = (): Record<string, string> => registrationProof ? { 'x-registration-proof': registrationProof } : {};
 
 export async function checkEligibility(country: string, band: number) {
   const res = await apiFetch<{ eligible: boolean; proof?: string }>('/v1/auth/eligibility', {
@@ -119,7 +120,8 @@ export async function sendEmailOtp(
   const route = reset ? 'request-password-reset' : 'send-verification-otp';
   const res = await apiFetch('/v1/auth/email-otp/' + route, {
     method: 'POST',
-    headers: locale ? { 'accept-language': locale } : undefined,
+    // The server mails a sign-in code to a new address only with the proof.
+    headers: { ...(locale ? { 'accept-language': locale } : {}), ...(reset ? {} : proofHeader()) },
     body: JSON.stringify({ email: email.trim(), type: reset ? undefined : type }),
   });
   return res.ok ? { ok: true, data: undefined } : res;
@@ -128,7 +130,7 @@ export async function sendEmailOtp(
 export async function signInWithEmailOtp(email: string, otp: string): Promise<ApiResult<AccountUser>> {
   const res = await apiFetch<{ user?: Record<string, unknown> }>('/v1/auth/sign-in/email-otp', {
     method: 'POST',
-    headers: registrationProof ? { 'x-registration-proof': registrationProof } : undefined,
+    headers: proofHeader(),
     body: JSON.stringify({ email: email.trim(), otp: otp.trim() }),
   });
   if (!res.ok) return res;
