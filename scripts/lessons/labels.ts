@@ -39,7 +39,11 @@ export interface Labels {
   held: (seconds: number) => string;
   atLeast: (percent: number, direction: string) => string;
   eitherWay: (percent: number) => string;
-  bothWays: (percent: number) => string;
+  atMost: (percent: number, direction: string) => string;
+  between: (from: string, to: string) => string;
+  centred: string;
+  off: string;
+  bothWays: (percent: number, seconds: number) => string;
   control: (name: string, condition: string) => string;
   takeoff: (agl: number | undefined) => string;
   zone: (size: string, where: string) => string;
@@ -124,7 +128,11 @@ export const LABELS: Record<Lang, Labels> = {
     held: (seconds) => `, held ${seconds} s`,
     atLeast: (percent, direction) => `${percent} % or more${direction ? ` ${direction}` : ''}`,
     eitherWay: (percent) => `${percent} % or more either way`,
-    bothWays: (percent) => `${percent} % or more one way and then the other, each`,
+    atMost: (percent, direction) => `${percent} % or less${direction ? ` ${direction}` : ''}`,
+    between: (from, to) => `between ${from} and ${to}`,
+    centred: 'centred',
+    off: 'off',
+    bothWays: (percent, seconds) => `${percent} % or more each way, ${seconds} s in all on each side`,
     control: (name, condition) => `${name}, ${condition}`,
     takeoff: (agl) => (agl === undefined ? 'in the air' : `in the air, at least ${agl} m above the ground`),
     zone: (size, where) => `in the zone (${size}), ${where}`,
@@ -205,7 +213,11 @@ export const LABELS: Record<Lang, Labels> = {
     held: (seconds) => `, mantenido ${seconds} s`,
     atLeast: (percent, direction) => `${percent} % o más${direction ? ` ${direction}` : ''}`,
     eitherWay: (percent) => `${percent} % o más en cualquier sentido`,
-    bothWays: (percent) => `${percent} % o más hacia un lado y luego al otro, cada uno`,
+    atMost: (percent, direction) => `${percent} % o menos${direction ? ` ${direction}` : ''}`,
+    between: (from, to) => `entre ${from} y ${to}`,
+    centred: 'centrado',
+    off: 'apagado',
+    bothWays: (percent, seconds) => `${percent} % o más en cada sentido, ${seconds} s en total en cada lado`,
     control: (name, condition) => `${name}, ${condition}`,
     takeoff: (agl) => (agl === undefined ? 'en el aire' : `en el aire, al menos ${agl} m sobre el suelo`),
     zone: (size, where) => `en la zona (${size}), ${where}`,

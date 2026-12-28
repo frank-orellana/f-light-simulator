@@ -117,6 +117,24 @@ function moveDir(c: ControlHintName, value: number, L: Labels): string {
 }
 
 const percent = (v: number) => Math.round(Math.abs(v) * 100);
+
+/** One end of a range: "20 % up", "centred" at 0, "20 %" where the control has no sides. */
+function side(value: number, c: ControlHintName, L: Labels): string {
+  if (value === 0) return L.centred;
+  const dir = moveDir(c, value, L);
+  return dir ? `${percent(value)} % ${dir}` : `${percent(value)} %`;
+}
+
+/**
+ * A limit on a control, as the engine checks it. A minimum of 0.2 is "20 % or more up"; a minimum of -0.2
+ * is "20 % or less to the left". A maximum of -0.35 is "35 % or more to the left"; a maximum of 0.34 is
+ * "34 % or less"; a maximum of 0 is "off" (an engine stopped, a brake released).
+ */
+function bound(value: number, isMin: boolean, c: ControlHintName, L: Labels): string {
+  if (isMin) return value < 0 ? L.atMost(percent(value), moveDir(c, -1, L)) : L.atLeast(percent(value), moveDir(c, 1, L));
+  if (value === 0) return L.off;
+  return value < 0 ? L.atLeast(percent(value), moveDir(c, -1, L)) : L.atMost(percent(value), '');
+}
 const degrees = (rad: number) => Math.round((rad * 180) / Math.PI);
 
 /** A text from the game's locale: a string, or a function of its arguments. A missing one is named. */
@@ -167,11 +185,15 @@ function goalText(goal: StepGoal, ctx: Ctx): string {
     case 'pause':
       return L.goalPause;
     case 'control': {
-      const cond = goal.min !== undefined ? L.atLeast(percent(goal.min), moveDir(goal.control, 1, L))
-        : goal.max !== undefined ? L.atLeast(percent(goal.max), moveDir(goal.control, -1, L))
-          : goal.bothWays !== undefined ? L.bothWays(percent(goal.bothWays))
-            : goal.absMin !== undefined ? L.eitherWay(percent(goal.absMin)) : L.anyPosition;
-      return L.control(controlName(goal.control, ctx), cond) + hold(goal.holdSeconds);
+      const name = controlName(goal.control, ctx);
+      // The engine's bothWays: holdSeconds is the time in all on each side, in any order.
+      if (goal.bothWays !== undefined) return L.control(name, L.bothWays(percent(goal.bothWays), goal.holdSeconds ?? 0));
+      const parts: string[] = [];
+      if (goal.min !== undefined && goal.max !== undefined) parts.push(L.between(side(goal.min, goal.control, L), side(goal.max, goal.control, L)));
+      else if (goal.min !== undefined) parts.push(bound(goal.min, true, goal.control, L));
+      else if (goal.max !== undefined) parts.push(bound(goal.max, false, goal.control, L));
+      if (goal.absMin !== undefined) parts.push(L.eitherWay(percent(goal.absMin)));
+      return L.control(name, parts.join(', ') || L.anyPosition) + hold(goal.holdSeconds);
     }
     case 'takeoff':
       return L.takeoff(goal.minAgl) + hold(goal.holdSeconds);
