@@ -16,7 +16,7 @@ import { useMedia } from '../ui/osd/layout';
 
 /** In the goggles' view the buttons show for a while after a tap. */
 const BUTTONS_MS = 5000;
-/** A finger dragged across the short side of the screen turns the view this far, rad. */
+/** A finger or the mouse dragged across the short side of the screen turns the view this far, rad. */
 const DRAG_TURN = 2.2;
 
 export interface ViewControlsDeps {
@@ -122,7 +122,7 @@ export function useViewControls(deps: ViewControlsDeps) {
     const name = t.views[deps.flownFpv() && current === 'cockpit' ? 'fpv' : current];
     showHint(t.zoomHint(name, t.graphics.degrees(String(angle)), signedDegrees(fov[current])));
   }
-  /** The picture goes along with the finger: dragged left, the view turns right. The ground view follows the aircraft. */
+  /** The picture goes along with the finger or the mouse: dragged left, the view turns right. The ground view follows the aircraft. */
   function dragLook(x: number, y: number) {
     if (!deps.flying.value || deps.view.value === 'ground') return;
     lookHeld = true;

@@ -5,7 +5,7 @@ import { createViewGestures } from '../src/platform/zoom.ts';
 class Canvas {}
 type Handler = (e: unknown) => void;
 
-/** The gestures with a stand-in page: fire() sends what a finger does. */
+/** The gestures with a stand-in page: fire() sends what a finger or the mouse does. */
 function page() {
   const handlers = new Map<string, Handler>();
   Object.assign(globalThis, {
@@ -13,8 +13,8 @@ function page() {
   });
   const seen: string[] = [];
   createViewGestures(() => true, () => seen.push('zoom'), () => seen.push('zoomed'), (x, y) => seen.push(`${x},${y}`), () => seen.push('drop'));
-  const fire = (type: string, pointerId: number, clientX = 0, clientY = 0, target: unknown = new Canvas(), pointerType = 'touch') =>
-    handlers.get(type)!({ pointerId, clientX, clientY, target, pointerType });
+  const fire = (type: string, pointerId: number, clientX = 0, clientY = 0, target: unknown = new Canvas(), pointerType = 'touch', button = 0, buttons = 1) =>
+    handlers.get(type)!({ pointerId, clientX, clientY, target, pointerType, button, buttons });
   return { seen, fire };
 }
 
@@ -29,13 +29,36 @@ test('one finger dragged over the view looks around, once it has gone far enough
   assert.deepEqual(seen, ['8,-5', 'drop']);
 });
 
-test('a finger on a stick, or the mouse, does not look around', () => {
+test('a finger on a stick does not look around', () => {
   const { seen, fire } = page();
   fire('pointerdown', 1, 0, 0, {});
   fire('pointermove', 1, 90, 0);
-  fire('pointerdown', 2, 0, 0, new Canvas(), 'mouse');
-  fire('pointermove', 2, 90, 0);
   assert.deepEqual(seen, []);
+});
+
+test('the mouse looks around with its left button held, not without, nor with another', () => {
+  const { seen, fire } = page();
+  const mouse = (type: string, x: number, button = 0, buttons = 1) => fire(type, 1, x, 0, new Canvas(), 'mouse', button, buttons);
+  mouse('pointermove', 50, -1, 0);
+  mouse('pointerdown', 0, 2, 2);
+  mouse('pointermove', 90, -1, 2);
+  mouse('pointerup', 90, 2, 0);
+  assert.deepEqual(seen, []);
+  mouse('pointerdown', 0);
+  mouse('pointermove', 20, -1);
+  mouse('pointermove', 25, -1);
+  mouse('pointerup', 25, 0, 0);
+  mouse('pointermove', 60, -1, 0);
+  assert.deepEqual(seen, ['5,0', 'drop']);
+});
+
+test('the mouse let go out of the page stops looking around', () => {
+  const { seen, fire } = page();
+  fire('pointerdown', 1, 0, 0, new Canvas(), 'mouse');
+  fire('pointermove', 1, 20, 0, new Canvas(), 'mouse', -1);
+  fire('pointermove', 1, 90, 0, new Canvas(), 'mouse', -1, 0);
+  fire('pointermove', 1, 99, 0, new Canvas(), 'mouse', -1, 1);
+  assert.deepEqual(seen, ['drop']);
 });
 
 test('a second finger zooms instead, and the one left over does not look around', () => {
