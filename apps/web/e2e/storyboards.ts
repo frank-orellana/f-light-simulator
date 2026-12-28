@@ -27,7 +27,7 @@ const HELD: Record<string, string[]> = {
   'turn-away': ['ArrowLeft'], 'turn-height': ['ArrowLeft', 'ArrowDown'], 'fly-back': ['ArrowLeft'], flare: ['ArrowDown'],
 };
 
-/** An airplane's still steps: the keys that move the part all the way, one way and the other. */
+/** The still steps (an airplane's surfaces, a helicopter's rotor disc): the keys that move the part all the way, both ways. */
 const BOTH_WAYS: Record<string, [string, string]> = {
   'yaw-show': ['KeyD', 'KeyA'], 'pitch-show': ['ArrowDown', 'ArrowUp'], 'roll-show': ['ArrowRight', 'ArrowLeft'],
 };
@@ -97,7 +97,8 @@ async function playLesson(stage: Stage, lesson: string, vr: boolean, track?: str
     if (keys.length) await page.waitForTimeout(350); // the part moves; shorter than the step needs
     await keep(page, step, (await words()).trim());
     for (const key of keys) await page.keyboard.up(key);
-    if (BOTH_WAYS[step] && (!track || track === 'Real planes')) {
+    const heli = !!track?.endsWith('helicopters'); // its pedals show no part
+    if (BOTH_WAYS[step] && (!track || track === 'Real planes' || (heli && step !== 'yaw-show'))) {
       const [one, other] = BOTH_WAYS[step];
       await page.keyboard.down(one);
       await page.waitForTimeout(1500);
