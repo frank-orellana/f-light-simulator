@@ -286,7 +286,8 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
 - **Engine-neutral content.** glTF models, JSON maps, places and tracks; no Babylon-only formats.
 - **Models are files of named parts** (2026-12-22; [MODELS.md](MODELS.md)). Our own small JSON
   format is the source; glTF is built from it and never edited. One mesh builder in core serves
-  the editor and the build. The editor is a mode of the track builder, and agents connect to it.
+  the editor and the build. The editor is a mode of the track builder, and agents connect to it
+  (MCP in its dev server, for this PC only; their edits land on the user's undo list).
   Trees keep their Blender script. The Cadet proved the model first, its flight spec measured from
   it, with typed values where a shape cannot tell; Frank flew both and it replaced the old Cadet.
   A model put in another is a copy, taken again only when asked, never a reference.

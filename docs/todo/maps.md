@@ -58,7 +58,7 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
 - [ ] Map editor (RACING.md, "Map editor"); shares the track builder's selection, gizmos and
       undo:
       - [ ] Model files and the model editor (MODELS.md, "Plan"):
-            - [ ] 4. Agent tools (MCP), tried on a model made together. Then decide whether to go on.
+            - [ ] 4. Agent tools (MCP): built (MODELS.md, "Working with an agent"). Frank tries them on a model made together; then decide whether to go on.
             - [ ] Editor: a design round for the panels (Frank asked, 2026-12-22), once more models are made in it.
             - [ ] 6. More models: stickers, painting. 177 are in (MODELS.md, Plan): Frank picks which to improve
                   and where they go on the maps (a playground, the kart circuit, the airfield, an indoor map).

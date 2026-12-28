@@ -85,7 +85,8 @@ A small format of our own, like an SVG in 3D. The types and what each field mean
   pieces from outside. Model such a piece straight, front to back, its ends flat, so pieces join.
 - **`category`** is the shelf of the catalogue it is on ("The catalogue", below).
 - **Every problem is reported**, with the part it is in, and a misspelt field is a problem.
-- **To add one:** the file, its line in `model/models.ts`, and its Spanish name ("The catalogue").
+- **To add one:** the file, its line in `model/models.ts`, and its Spanish name ("The catalogue"). The editor
+  and the agent's tools write all three.
 
 ### Colours, textures and paint
 
@@ -130,12 +131,16 @@ at the top, or `http://localhost:5180/?model=<id>`. From an object picked on a m
 - An edit that would break the model is refused, saying why: what is on screen can be saved.
 - **Save** writes the model file and its `.glb` files, and lists a new model in
   `model/models.ts`. Commit them together. An open track builder shows them once loaded again.
-- **Until the tools below exist, an agent edits the JSON file.** The open editor shows the change at
-  once, as one more step to undo; with unsaved work, it asks which to keep. After editing by
-  hand, run `pnpm models --files <id>`. "Copy its name" gives `footbridge: railing/post` to
-  paste to an agent.
+- **Delete** removes the open model's file, its `.glb` files, the pictures only it uses, its line in
+  `models.ts` and its Spanish name. Refused while a map, course, another model or the code uses it, and
+  the uses are listed; lines that only have its name are shown to be read first. A copy of all it removes
+  is kept in `.cache/deleted-models/<id>-<time>` (not in Git): put the files back from there, or with Git.
+- **An agent changes models through its tools** ("Working with an agent"). One without them edits the
+  JSON file: the open editor shows the change at once, as one more step to undo; with unsaved work, it asks
+  which to keep. After editing by hand, run `pnpm models --files <id>`. "Copy its name" gives
+  `footbridge: railing/post` to paste to an agent.
 - Code: `apps/tools/race-track-builder/src/ModelEditor.vue` and its panels, `modelView.ts` (3D),
-  `modelsApi.ts` (the server side).
+  `modelsApi.ts` (the server side), `modelFiles.ts` (saving, deleting), `modelReferences.ts` (uses).
 
 ### The catalogue
 
@@ -173,21 +178,52 @@ a hole for anywhere. A test keeps the ends the same.
 
 ### Working with an agent
 
-The builder's dev server will also speak MCP, the protocol that lets agents use tools, so Claude
-Code, Codex and Antigravity connect to the same editor:
+The builder's dev server speaks MCP, the protocol that lets agents use tools, at
+`http://localhost:5180/mcp`, so Claude Code, Codex and Antigravity work in the editor the user has open:
 
 | Tool | Does |
 |---|---|
-| `selection` | The open model, the picked parts and the camera: what "this" means |
-| `read_model` | The model as it is now, saved or not, with its revision |
-| `edit_model` | Core edits by part id, all or none; refused if the revision is old |
-| `picture` | The view as the user sees it, or from a given side |
+| `list_models` | Built-in models by text and category: id, name, size, where used |
+| `selection` | The open model, the picked part, the camera, unsaved changes: what "this" means |
+| `open_model` | Shows a model in the editor |
+| `read_model` | The model as it is now, saved or not, with its revision, and how edits are written |
+| `create_model` | A new model by id, Spanish name and category, or as a copy of another |
+| `edit_model` | A list of core edits by part path, all or none; refused if the revision is old |
+| `picture` | The view as the user sees it, or all of the model from a named side |
+| `save_model` | Writes the open model, as the Save button |
+| `delete_model` | As the Delete button, with the same refusals |
 
-- Then agents edit through the editor, not the file, while it is open. Their edits go on the same undo
-  list as the user's, and neither overwrites the other's.
+**To use it:** start the track builder, open the model editor (`/?model`), and start the agent in the repo.
+
+| Agent | Its settings, in the repo | First time |
+|---|---|---|
+| Claude Code | `.mcp.json` | Approve `f-light-models` when it asks; `/mcp` shows it and connects it again |
+| Codex | `.codex/config.toml` | Read only in a project that Codex trusts |
+| Antigravity | `.agents/mcp_config.json` | |
+
+- They name port 5180, whichever copy of the repo serves it, and **the tools change that copy's files**
+  (the server tells the agent which). For a builder on another port: `TRACK_BUILDER_PORT=5186 claude`; for the
+  other two, change the port in the file, without committing it.
+- Start the builder before the agent. If it was not running, connect again (`/mcp` in Claude Code).
+- **With the editor open**, edits go through it, not the file: one call is one step on the user's undo list,
+  and nothing is written until a save. Only the open model can be edited. Opening, creating or deleting is
+  refused while it would lose unsaved changes.
+- **With no editor open**, reading, creating, editing and deleting work on the files at once, with no undo;
+  `selection` and `picture` answer with the editor's address.
+- **Several editor windows:** the one last used on this PC answers. A paired phone's or tablet's does not.
+- Saving or deleting a model restarts nothing: the page, its undo list and the agent's connection stay. If
+  the builder itself starts again, a call waits up to 8 s for the page to come back. A change in
+  `packages/core` code or in the builder's settings may load the page again, which loses unsaved work.
+- A revision is a hash of the model's file text, so the same for the open model and its file.
+- It answers only programs on this PC (`thisPc.ts`): not paired devices, and not web pages, by the
+  connection's address, `Host` and `Origin`.
 - The chat stays in the agent's own window (the builder can sit beside it in VS Code). No chat
   panel or VS Code extension for now.
-- It answers only on this PC: narrower than the rest of the builder, which paired devices can open.
+- Code: `modelMcp.ts` (the tools), `modelEdits.ts` (the edits, and their description for agents),
+  `editorWindows.ts` and `src/agentBridge.ts` (server and page, over Vite's websocket).
+- After changing any of it: `pnpm --filter race-track-builder agent-trial` makes, changes, undoes, saves and
+  deletes a model with a real client and a browser, across a restart, on a builder of its own. Look at
+  its pictures in `.cache/agent-trial`.
 
 ## Aircraft: the model first, the physics from it
 
@@ -346,7 +382,7 @@ place them, and save. Other formats (OBJ, FBX, `.gltf` with files beside it) go 
 Each step is useful alone. Done: 1 the format in core, 2 the build (`pnpm models`), 3 the editor,
 5 the Cadet proof and the switch ("Aircraft"), and importing outside models. Open:
 
-4. **Agent tools:** the MCP server ("Working with an agent"), tried on a model made by Frank and an
+4. **Agent tools:** built ("Working with an agent"). Open: the trial, a model made by Frank and an
    agent together. Then compare it with asking an agent in plain chat (as the slide and the swings
    were made: files written by an agent and looked at in the editor) before building more.
 6. **More models:** 177 first versions are in, on no map yet, for Frank to pick from and improve.
