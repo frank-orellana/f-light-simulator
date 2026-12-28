@@ -112,9 +112,51 @@ async function vrMenus(stage: Stage) {
   await page.waitForTimeout(500);
   await keep(page, 'grip', 'The grip held: a laser to aim at a board');
   await page.mouse.up({ button: 'right' });
+  // The head turned 90 degrees to the right, in two drags; then down to the hands.
+  const { width, height } = page.viewportSize()!, x = width / 2, y = height / 2;
+  const drag = async (dx: number, dy: number, button: 'left' | 'right' = 'left', from = { x, y }) => {
+    await page.mouse.move(from.x, from.y);
+    await page.waitForTimeout(100);
+    await page.mouse.down({ button });
+    await page.waitForTimeout(150);
+    await page.mouse.move(from.x + dx, from.y + dy, { steps: 12 });
+    await page.waitForTimeout(150);
+  };
+  for (const turn of [-196, -197]) { await drag(turn, 0); await page.mouse.up(); }
+  await drag(0, -120);
+  await page.mouse.up();
+  await page.waitForTimeout(2000);
+  await keep(page, 'radio', 'Turned right 90 degrees, looking down: the radio came along');
+  await drag(0, 120);
+  await page.mouse.up();
   await page.keyboard.press('Escape');
   await page.waitForTimeout(SETTLE);
-  await keep(page, 'paused', 'The pause menu');
+  await page.mouse.move(x, y);
+  await page.waitForTimeout(300);
+  await keep(page, 'paused', 'The pause menu, a remote on it: its edge lit, it can be carried');
+  await drag(220, 60, 'right');
+  await page.evaluate(([cx, cy]) => {
+    // The trigger pulled with the grip still held: it chooses nothing.
+    const at = { clientX: cx, clientY: cy, button: 0, bubbles: true, pointerId: 1 };
+    for (const type of ['pointerdown', 'pointerup']) document.elementFromPoint(cx, cy)?.dispatchEvent(new PointerEvent(type, at));
+  }, [x + 220, y + 60]);
+  await page.waitForTimeout(400);
+  await keep(page, 'carried', 'The menu carried with the grip; the trigger pulled meanwhile chooses nothing');
+  await page.mouse.up({ button: 'right' });
+  await page.waitForTimeout(300);
+  await keep(page, 'let-go', 'Let go: it stays, and is pointed at as before');
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(500);
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(SETTLE);
+  await keep(page, 'again', 'Opened again: where it was put, from where the player faces');
+  await page.mouse.move(width * 0.63, height * 0.626);
+  await page.waitForTimeout(300);
+  await page.mouse.click(width * 0.63, height * 0.626);
+  await page.waitForTimeout(SETTLE);
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(SETTLE);
+  await keep(page, 'put-back', 'Put boards back chosen: the menu in front again, at the next pause');
 }
 
 export const STORYBOARDS: Record<string, Storyboard> = {

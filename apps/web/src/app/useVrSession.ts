@@ -480,6 +480,7 @@ export function useVrSession(deps: VrSessionDeps) {
       }
       vrMoving = way;
       const choose = vrChoosePressed(input);
+      if (renderer.vrCarrying()) vrChoosing = true; // a board in hand: nothing is chosen, nor by the same pull once let go
       if (choose && !vrChoosing) {
         chooseVr(items[vrIndex]);
         open = false; // flying again, or elsewhere: these items are no more

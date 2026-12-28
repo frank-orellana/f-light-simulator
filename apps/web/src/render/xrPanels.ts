@@ -7,7 +7,8 @@
 // one picked.
 //
 // The boards sit on the headset's seat (cameras.ts, seat), not on the head: they stay put as
-// the head turns, the readouts like a radio's screen in the hands or an instrument panel. They
+// the head turns, the readouts like an instrument panel; the radio and a lesson's card come along
+// lazily (xrFollow.ts). One a remote points at and may carry (the grip) has a lit edge. They
 // are drawn over the scene (their own rendering group), so a cockpit's walls never hide them,
 // and scaled with the player (vrScale), so they keep their size and distance in the eyes.
 import type { Ray } from '@babylonjs/core/Culling/ray';
@@ -18,6 +19,7 @@ import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
 import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder';
 import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder';
+import { CreateTube } from '@babylonjs/core/Meshes/Builders/tubeBuilder';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Scene } from '@babylonjs/core/scene';
@@ -27,7 +29,8 @@ import { drawRemotes, drawRemotesSheet, drawSticks, type RemoteHand, type Remote
 import { createRemotePicture, type PictureBox } from './xrRemotePicture';
 import type { FlightRow } from '../ui/osd/flightRows';
 import { drawRadio, type VrRadio } from './xrRadio';
-import { loadVrBoards, saveVrBoards, type VrBoardName } from '../platform/vrBoards';
+import { followHeading, followPoint, turned, turnTo, type Heading } from './xrFollow';
+import { loadVrBoards, saveVrBoards, type VrBoardName, type VrBoardPlace } from '../platform/vrBoards';
 
 /** The menu over the paused flight: its items, the one picked, and how to pick. */
 export interface VrMenu {
@@ -121,12 +124,19 @@ const FADE_GROUP = 3;
 /** Where the readouts sit from the seat, m at full size: low and ahead, tilted to the eyes. */
 const READOUTS_AT = new Vector3(0.4, -0.3, 0.45);
 const READOUTS_TURN = Math.atan2(0.4, 0.45), READOUTS_TILT = 0.5;
-/** The radio: in the hands, low and ahead of the seat, tilted up to the eyes; redrawn at most this often, ms. */
-const RADIO_AT = new Vector3(0, -0.42, 0.36), RADIO_TILT = 0.75, RADIO_EVERY = 50;
+/**
+ * The radio: as in the hands, low and ahead of the player, tilted up to the eyes; redrawn at most this often, ms. It holds
+ * still while the head turns or leans a little (rad, m), then comes in front again; carried elsewhere, it keeps that place
+ * from the player's heading.
+ */
+const RADIO_AT = { at: [0, -0.42, 0.36], tilt: 0.75, yaw: 0 } as const, RADIO_EVERY = 50;
+const RADIO_LAZY = { margin: 0.26, rest: 0.03, aim: 0 }, RADIO_LEAN = 0.15;
 /** A board carried less than this, m, was only touched: it is not kept there. */
 const MOVED = 0.03;
-/** The menu: this far ahead of the head when it opens, at eye height. */
-const MENU_DISTANCE = 0.8;
+/** The menu: this far ahead of the head when it opens, at eye height; or where the player carries it, from there. */
+const MENU_AT = { at: [0, 0, 0.8], tilt: 0, yaw: 0 } as const;
+/** The lit edge of a board that can be carried: this far out from it and this thick, m, its corners this round. */
+const EDGE_OUT = 0.004, EDGE_THICK = 0.0016, EDGE_ROUND = 0.014;
 /** The readouts change every frame (speed, height): redrawn at most this often, ms. */
 const READOUTS_EVERY = 100;
 /**
@@ -141,11 +151,12 @@ const DRONE_OSD_EVERY = 50;
  * The card (a lesson's step) follows the view lazily, as the pilot watches the aircraft and not
  * the card: this far from the head, this far below eye level (rad), a little left of where the
  * head faces; it stays put while the head turns less than CARD_MARGIN (rad) away, then glides
- * back at CARD_EASE per second (docs/TRAINING.md, "WebXR placement & comfort rules"). Once the
+ * back (xrFollow.ts), by the aircraft at CARD_EASE per second (docs/TRAINING.md, "WebXR placement & comfort rules"). Once the
  * player has moved it (the grip), it stays where it was put, the next times in VR too. Its timer runs: redrawn at most
  * every CARD_EVERY ms.
  */
 const CARD_DISTANCE = 0.6, CARD_DROP = 0.42, CARD_SIDE = -0.28, CARD_MARGIN = 0.45, CARD_EASE = 2.5;
+const CARD_LAZY = { margin: CARD_MARGIN, rest: CARD_MARGIN, aim: CARD_MARGIN / 2 };
 const CARD_EVERY = 100;
 /** Beside the aircraft, the card and the big message hold still until it is this far (rad) from where they were placed by. */
 const FOCUS_MARGIN = 0.14;
@@ -200,7 +211,7 @@ function board(scene: Scene, name: string, width: number, height: number, px: nu
   const ctx = texture.getContext() as unknown as CanvasRenderingContext2D;
   const size = texture.getSize();
   ctx.scale(dense, dense);
-  return { mesh, texture, ctx, w: size.width / dense, h: size.height / dense, dispose() { mesh.dispose(); texture.dispose(); material.dispose(); } };
+  return { mesh, texture, ctx, width, height, w: size.width / dense, h: size.height / dense, dispose() { mesh.dispose(); texture.dispose(); material.dispose(); } };
 }
 
 function backdrop(ctx: CanvasRenderingContext2D, w: number, h: number) {
@@ -293,8 +304,13 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
   const pictureBox: PictureBox = { x: 0, y: 0, w: 0.1, h: 0.1 };
   let shownCard = '', cardDrawnAt = -Infinity;
   /** Where the card faces from the head (rad), and whether the player has put it somewhere. */
-  let cardYaw: number | null = null, cardPinned = false, steppedAt = performance.now();
+  const cardFaces: Heading = { yaw: null };
+  let cardPinned = false, steppedAt = performance.now();
   let cardUp: number | null = null;
+  /** The heading and the head's place the radio is held by, and those the menu opened by. */
+  const radioFaces: Heading = { yaw: null }, radioFrom = Vector3.Zero();
+  let menuFaces = 0;
+  const menuFrom = Vector3.Zero();
 
   /** Where the menu's items are on its canvas, px: the first's top, each one's height. */
   const menuRows = { top: 0, height: 1, count: 0 };
@@ -302,6 +318,10 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
   laserMaterial.emissiveColor = new Color3(0.55, 0.8, 1);
   laserMaterial.disableLighting = true;
   laserMaterial.alpha = 0.8;
+  /** The lit edge's amber, as what a lesson lights: it shows on the sky and on the ground. */
+  const edgeMaterial = new StandardMaterial('vr-edge', scene);
+  edgeMaterial.emissiveColor = Color3.FromHexString('#ffaa44');
+  edgeMaterial.disableLighting = true;
   const lasers: Mesh[] = [];
   function laser(i: number) {
     if (!lasers[i]) {
@@ -580,27 +600,53 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
    * turned to the head. While a grip is held its laser shows, to aim. Let go, its place is kept
    * for the next times in VR (platform/vrBoards.ts).
    */
-  let drag: { name: VrBoardName; node: TransformNode; ray: number; distance: number; from: Vector3 } | null = null;
+  let drag: { name: VrBoardName; board: ReturnType<typeof board>; node: TransformNode; ray: number; distance: number; from: Vector3 } | null = null;
   let gripsWere: readonly boolean[] = [];
   const toRoot = new Matrix(), carried = new Vector3();
   const movable = [
     { name: 'readouts', board: readouts, node: readoutsAt }, { name: 'card', board: card, node: cardAt }, { name: 'radio', board: radio, node: radioAt },
+    { name: 'menu', board: menu, node: menuAt },
   ] as const;
+  /** Each board's lit edge, made when it is first pointed at. */
+  const edges: Partial<Record<VrBoardName, Mesh>> = {};
+  function edgeOf(name: VrBoardName, { mesh, width, height }: ReturnType<typeof board>): Mesh {
+    if (edges[name]) return edges[name];
+    const x = width / 2 + EDGE_OUT - EDGE_ROUND, y = height / 2 + EDGE_OUT - EDGE_ROUND, path: Vector3[] = [];
+    for (let i = 0; i <= 24; i++) {
+      // Six steps round each corner; the straight sides come between them.
+      const corner = Math.floor(Math.min(i, 23) / 6), angle = (corner + (i === 24 ? 1 : (i % 6) / 5)) * Math.PI / 2;
+      path.push(new Vector3((corner === 0 || corner === 3 ? x : -x) + Math.cos(angle) * EDGE_ROUND, (corner < 2 ? y : -y) + Math.sin(angle) * EDGE_ROUND, 0));
+    }
+    path[24] = path[0].clone();
+    const edge = CreateTube('vr-edge', { path, radius: EDGE_THICK, tessellation: 6 }, scene);
+    edge.parent = mesh;
+    edge.isPickable = false;
+    edge.renderingGroupId = PANEL_GROUP;
+    edge.material = edgeMaterial;
+    return edges[name] = edge;
+  }
+  /** Which boards the remotes point at: their edges lit. */
+  function lightEdges(on: ReadonlySet<VrBoardName>) {
+    for (const { name, board: b } of movable) {
+      if (on.has(name)) edgeOf(name, b).setEnabled(true);
+      else edges[name]?.setEnabled(false);
+    }
+  }
+  /** The place, given from someone at from facing yaw. */
+  function put(node: TransformNode, { at, tilt, yaw }: Pick<VrBoardPlace, 'tilt' | 'yaw'> & { at: readonly [number, number, number] }, from: Vector3, facing: number) {
+    const [x, y, z] = turned(facing, at);
+    node.position.set(from.x + x, from.y + y, from.z + z);
+    node.rotation.set(tilt, facing + yaw, 0);
+  }
   const places = loadVrBoards();
   /** Every board where the player put it, or at its own place; the card then follows the view. */
   function placeBoards() {
     readoutsAt.position.copyFrom(READOUTS_AT);
     readoutsAt.rotation.set(READOUTS_TILT, READOUTS_TURN, 0);
-    radioAt.position.copyFrom(RADIO_AT);
-    radioAt.rotation.set(RADIO_TILT, 0, 0);
-    for (const { name, node } of movable) {
-      const place = places[name];
-      if (!place) continue;
-      node.position.set(...place.at);
-      node.rotation.set(place.tilt, place.yaw, 0);
-    }
+    if (places.readouts) put(readoutsAt, places.readouts, Vector3.ZeroReadOnly, 0);
+    if (places.card) put(cardAt, places.card, Vector3.ZeroReadOnly, 0);
     cardPinned = !!places.card;
-    cardYaw = cardUp = null;
+    cardFaces.yaw = cardUp = null;
   }
   placeBoards();
   function letGo() {
@@ -608,32 +654,41 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
     const { name, node, from } = drag;
     drag = null;
     if (Vector3.Distance(from, node.position) >= MOVED) {
-      places[name] = { at: [node.position.x, node.position.y, node.position.z], tilt: node.rotation.x, yaw: node.rotation.y };
+      // The radio's and the menu's go by where the player faces.
+      const [origin, yaw] = name === 'radio' ? [radioFrom, radioFaces.yaw ?? 0] as const : name === 'menu' ? [menuFrom, menuFaces] as const : [Vector3.ZeroReadOnly, 0] as const;
+      const { x, y, z } = node.position.subtract(origin);
+      places[name] = { at: turned(-yaw, [x, y, z]), tilt: node.rotation.x, yaw: turnTo(yaw, node.rotation.y) };
       saveVrBoards(places);
     }
     cardPinned = !!places.card;
   }
   function carry(rays: readonly Ray[], grips: readonly boolean[], head: Vector3, scale: number): Set<number> {
-    const aiming = new Set<number>();
-    if (drag && !grips[drag.ray]) letGo();
+    const aiming = new Set<number>(), lit = new Set<VrBoardName>();
+    if (drag && (!grips[drag.ray] || !drag.board.mesh.isEnabled(false))) letGo();
     rays.forEach((ray, i) => {
+      if (drag?.ray === i) {
+        aiming.add(i);
+        beam(ray, i, drag.distance, scale);
+        return;
+      }
+      let at: { name: VrBoardName; board: ReturnType<typeof board>; node: TransformNode } | undefined, distance = Infinity;
+      for (const one of movable) {
+        if (!one.board.mesh.isEnabled(false)) continue;
+        const hit = ray.intersectsMesh(one.board.mesh);
+        if (hit.hit && hit.distance < distance) { at = one; distance = hit.distance; }
+      }
+      if (at && !drag) lit.add(at.name);
       if (!grips[i]) return;
       aiming.add(i);
-      let length = LASER_REACH * scale;
-      for (const { name, board: b, node } of movable) {
-        if (!b.mesh.isEnabled(false)) continue;
-        const hit = ray.intersectsMesh(b.mesh);
-        if (!hit.hit) continue;
-        length = hit.distance;
-        if (!drag && !gripsWere[i]) {
-          drag = { name, node, ray: i, distance: hit.distance, from: node.position.clone() };
-          if (node === cardAt) cardPinned = true;
-        }
-        break;
+      if (at && !drag && !gripsWere[i]) {
+        drag = { ...at, ray: i, distance, from: at.node.position.clone() };
+        if (at.node === cardAt) cardPinned = true;
       }
-      beam(ray, i, drag?.ray === i ? drag.distance : length, scale);
+      beam(ray, i, at ? distance : LASER_REACH * scale, scale);
     });
     gripsWere = grips;
+    if (drag) { lit.clear(); lit.add(drag.name); }
+    lightEdges(lit);
     if (!drag) return aiming;
     const ray = rays[drag.ray];
     ray.origin.addToRef(ray.direction.scale(drag.distance), carried);
@@ -654,9 +709,9 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
     if (focus) {
       const ease = Math.min(1, CARD_EASE * dt);
       const yawTo = focus.yaw + (small ? CARD_SMALL_SIDE : CARD_BY_SIDE), upTo = focus.pitch + CARD_BY_UP;
-      cardYaw ??= yawTo;
+      cardFaces.yaw ??= yawTo;
       cardUp ??= upTo;
-      cardYaw += Math.atan2(Math.sin(yawTo - cardYaw), Math.cos(yawTo - cardYaw)) * ease;
+      const cardYaw = cardFaces.yaw += turnTo(cardFaces.yaw, yawTo) * ease;
       cardUp += (upTo - cardUp) * ease;
       const level = Math.cos(cardUp) * CARD_BY_DISTANCE;
       cardAt.position.set(
@@ -666,11 +721,7 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
       return;
     }
     cardUp = null;
-    if (cardYaw === null) cardYaw = facing;
-    let off = facing - cardYaw;
-    off = Math.atan2(Math.sin(off), Math.cos(off));
-    if (Math.abs(off) > CARD_MARGIN) cardYaw += (off - Math.sign(off) * CARD_MARGIN * 0.5) * Math.min(1, CARD_EASE * dt);
-    const yaw = cardYaw + CARD_SIDE;
+    const yaw = followHeading(cardFaces, facing, dt, CARD_LAZY) + CARD_SIDE;
     const level = Math.cos(CARD_DROP) * CARD_DISTANCE;
     cardAt.position.set(
       head.x / scale + Math.sin(yaw) * level, head.y / scale - Math.sin(CARD_DROP) * CARD_DISTANCE, head.z / scale + Math.cos(yaw) * level,
@@ -678,12 +729,20 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
     cardAt.rotation.set(CARD_DROP, yaw, 0);
   }
 
-  /** A board (the menu, the guide) in front of the head, level, facing it. */
-  function placeMenu(head: Vector3, facing: number, scale: number, node = menuAt) {
-    node.position.set(
-      head.x / scale + Math.sin(facing) * MENU_DISTANCE, head.y / scale, head.z / scale + Math.cos(facing) * MENU_DISTANCE,
-    );
-    node.rotation.set(0, facing, 0);
+  const headAt = new Vector3();
+  /** The radio before the player, coming along lazily; not while it is carried. */
+  function holdRadio(head: Vector3, facing: number, scale: number, dt: number) {
+    if (drag?.name === 'radio') return;
+    head.scaleToRef(1 / scale, headAt);
+    followPoint(radioFrom, headAt, dt, RADIO_LEAN);
+    put(radioAt, places.radio ?? RADIO_AT, radioFrom, followHeading(radioFaces, facing, dt, RADIO_LAZY));
+  }
+
+  /** The menu as it opens: before the head, level, facing it, or where the player put it from there. */
+  function placeMenu(head: Vector3, facing: number, scale: number) {
+    head.scaleToRef(1 / scale, menuFrom);
+    menuFaces = facing;
+    put(menuAt, places.menu ?? MENU_AT, menuFrom, facing);
   }
 
   return {
@@ -719,7 +778,7 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
         fadeMaterial.alpha = dark;
       }
       const guiding = !!frame.guide;
-      if (guiding && !guide.mesh.isEnabled(false)) placeMenu(head, facing, scale, guideAt);
+      if (guiding && !guide.mesh.isEnabled(false)) put(guideAt, MENU_AT, head.scale(1 / scale), facing);
       if (guide.mesh.isEnabled(false) !== guiding) guide.mesh.setEnabled(guiding);
       if (frame.guide) {
         const guideKey = JSON.stringify(frame.guide);
@@ -743,7 +802,11 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
       const readable = !open && (frame.rows.length > 0 || !!frame.alert || !!frame.cue);
       if (readouts.mesh.isEnabled(false) !== readable) readouts.mesh.setEnabled(readable);
       const holding = !open && !!frame.radio;
-      if (radio.mesh.isEnabled(false) !== holding) radio.mesh.setEnabled(holding);
+      if (radio.mesh.isEnabled(false) !== holding) {
+        radio.mesh.setEnabled(holding);
+        if (Math.abs(turnTo(radioFaces.yaw ?? 0, facing)) > RADIO_LAZY.margin) radioFaces.yaw = null; // turned meanwhile: in front at once
+      }
+      if (holding) holdRadio(head, facing, scale, dt);
       if (holding && now - radioDrawnAt >= RADIO_EVERY) {
         const key = JSON.stringify(frame.radio);
         if (key !== shownRadio) {
@@ -786,9 +849,10 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
           drawMenu(frame.menu);
         }
         menu.mesh.computeWorldMatrix(true);
-        rays.forEach((ray, i) => { pointed = point(ray, i, scale) ?? pointed; });
+        // Not the one carrying a board: it chooses nothing meanwhile.
+        rays.forEach((ray, i) => { if (drag?.ray !== i) pointed = point(ray, i, scale) ?? pointed; });
       }
-      const aiming = open ? new Set<number>() : carry(rays, grips, head, scale);
+      const aiming = carry(rays, grips, head, scale);
       lasers.forEach((mesh, i) => { if (i >= rays.length || (!frame.menu && !aiming.has(i))) mesh.setEnabled(false); });
       return pointed;
     },
@@ -818,7 +882,9 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
       fadeSphere.dispose();
       fadeMaterial.dispose();
       for (const beam of lasers) beam.dispose();
+      for (const edge of Object.values(edges)) edge.dispose(false);
       laserMaterial.dispose();
+      edgeMaterial.dispose();
       root.dispose();
     },
   };

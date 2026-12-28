@@ -2,8 +2,12 @@
 // the synced profile: it goes with the headset and how its player sits.
 const KEY = 'f-light.vrBoards';
 
-export type VrBoardName = 'readouts' | 'card' | 'radio';
-/** From the seat, m at full size; turned tilt then yaw, rad. */
+const NAMES = ['readouts', 'card', 'radio', 'menu'] as const;
+export type VrBoardName = (typeof NAMES)[number];
+/**
+ * m at full size; turned tilt then yaw, rad. From the seat; the radio's as if the player faced ahead, since it turns with
+ * them, and the menu's from the head as it faced when the menu opened.
+ */
 export interface VrBoardPlace { at: [number, number, number]; tilt: number; yaw: number }
 export type VrBoardPlaces = Partial<Record<VrBoardName, VrBoardPlace>>;
 
@@ -15,7 +19,7 @@ export function loadVrBoards(): VrBoardPlaces {
   const places: VrBoardPlaces = {};
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? '{}') as VrBoardPlaces | null;
-    for (const name of ['readouts', 'card', 'radio'] as const) {
+    for (const name of NAMES) {
       const place = saved?.[name];
       if (isPlace(place)) places[name] = place;
     }
