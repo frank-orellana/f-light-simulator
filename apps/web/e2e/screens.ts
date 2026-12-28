@@ -887,7 +887,10 @@ async function menuAgain(page: Page, note: Note, vr: boolean) {
     await page.keyboard.press('Escape');
     await page.waitForTimeout(500);
   }
-  const after = await graphics();
+  // A closed menu gives its context back once the aircraft it was loading is in, and its lighting lookup two seconds
+  // at most (render/preview.ts, dispose): with WebGL in software, after the last closing. One never given back stays.
+  let after = await graphics();
+  for (const until = Date.now() + 10_000; after.live > before.live && Date.now() < until; after = await graphics()) await page.waitForTimeout(250);
   if (after.lost) note('the game lost its graphics context');
   if (after.live > before.live) note(`the menu keeps graphics contexts: ${before.live} live before, ${after.live} after ${OPENINGS} openings`);
   if (vr && after.made > before.made) note(`in VR the menu made ${after.made - before.made} graphics contexts`);
