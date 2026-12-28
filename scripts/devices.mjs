@@ -14,6 +14,7 @@
 //   pnpm devices status                   who holds what, and until when
 //   pnpm devices lock SERIAL [--for 30m] [--why "VR frame rate"] [--portrait] [--by NAME] [--force]
 //   pnpm devices unlock SERIAL [--by NAME] [--force]
+//   pnpm devices fast SERIAL [PORT|URL]   measure at the screen's full speed (120 fps on the S21 Ultra): see below
 //
 // NAME defaults to the repo copy's folder name (cadet-env-0, cadets-env-1...).
 // A lock held by someone else is refused, unless it has run out or --force is given. Locking
@@ -22,6 +23,10 @@
 // Locking turns a phone or tablet to landscape, as the game is played: a wide page forced onto a
 // phone held upright is only half painted. Unlocking (or the next command after the lock ran
 // out) puts its rotation settings back. --portrait leaves it as it is.
+//
+// fast, on a device you hold: power saving off, the smooth screen on, the dev app in front; it counts the frames
+// of an empty page and fails under 110, then opens your build (served on this PC at PORT) in the app's page and
+// prints the address for Playwright's connectOverCDP. Unlocking puts the settings back and closes the app.
 import { execFileSync } from 'node:child_process';
 import { closeSync, mkdirSync, openSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
@@ -39,7 +44,7 @@ function copyRoot() {
 }
 const DIR = process.env.DEVICE_LOCKS || resolve(copyRoot(), '..', 'data', 'misc');
 const FILE = join(DIR, 'device-locks.json');
-/** Rotation settings to put back, by serial. */
+/** Settings to put back, by serial: rotation, and what `fast` changed. */
 const TURNED = join(DIR, 'device-rotation.json');
 const MUTEX = join(DIR, 'device-locks.mutex');
 /** A lock's length when --for is not given. */
@@ -116,6 +121,84 @@ function withLocks(change) {
   }
 }
 
+/** Our app asks for the screen's fastest mode; Chrome holds a page at 60 on the S21 Ultra. */
+const FAST_APP = 'com.flightsimulator.flight.dev';
+const FAST_SETTINGS = [['secure', 'refresh_rate_mode', '1'], ['global', 'low_power', '0'], ['global', 'low_power_sticky', '0']];
+/** Under this the screen is not at 120, and a result says nothing. */
+const FAST_FPS = 110;
+const COUNT_FRAMES = `new Promise((done) => {
+  let frames = 0, from;
+  const next = (now) => { from ??= now; if (now - from >= 2000) done(frames * 1000 / (now - from)); else { frames++; requestAnimationFrame(next); } };
+  requestAnimationFrame(next);
+  setTimeout(() => done(0), 5000);
+})`;
+
+/** One DevTools command to the page at `socket`. */
+const ask = (socket, method, params) => new Promise((done, fail) => {
+  const timer = setTimeout(() => fail(new Error(`The app's page did not answer ${method}.`)), 15_000);
+  socket.onmessage = ({ data }) => {
+    const { id, result, error } = JSON.parse(data);
+    if (id !== 1) return;
+    clearTimeout(timer);
+    if (error) fail(new Error(error.message)); else done(result);
+  };
+  socket.send(JSON.stringify({ id: 1, method, params }));
+});
+
+async function fast(serial, target) {
+  if (!serial) throw new Error('pnpm devices fast SERIAL [PORT|URL]: which device?');
+  if (readLocks()[serial]?.by !== by) throw new Error(`Take it first: pnpm devices lock ${serial} --why "..."`);
+  const shell = (...a) => adb('-s', serial, 'shell', ...a);
+  if (!shell(`pm list packages ${FAST_APP}`)) throw new Error(`${serial} does not have the dev app (${FAST_APP}).`);
+  shell('input', 'keyevent', 'KEYCODE_WAKEUP');
+  if (/mDreamingLockscreen=true|isKeyguardShowing=true/.test(shell('dumpsys', 'window'))) throw new Error(`${serial} is at its lock screen: ask Frank to unlock it.`);
+
+  const url = target && (/^\d+$/.test(target) ? `http://127.0.0.1:${target}/` : target);
+  const port = url && new URL(url).port;
+  const turned = readTurned(), mine = (turned[serial] ??= {});
+  mine.settings ??= FAST_SETTINGS.map(([space, name]) => [space, name, shell('settings', 'get', space, name)]);
+  if (port && !adb('-s', serial, 'reverse', '--list').includes(` tcp:${port} `)) (mine.reverse ??= []).push(port);
+  writeFileSync(TURNED, JSON.stringify(turned, null, 2) + '\n'); // first: a stopped run can then still be undone
+  for (const [space, name, value] of FAST_SETTINGS) shell('settings', 'put', space, name, value);
+  if (port) adb('-s', serial, 'reverse', `tcp:${port}`, `tcp:${port}`);
+  shell('am', 'start', '-W', '-n', `${FAST_APP}/com.flightsimulator.flight.MainActivity`);
+  if (mine.forward) try { adb('-s', serial, 'forward', '--remove', `tcp:${mine.forward}`); } catch { /* gone with the cable */ }
+  mine.forward = adb('-s', serial, 'forward', 'tcp:0', `localabstract:webview_devtools_remote_${shell('pidof', '-s', FAST_APP)}`);
+  writeFileSync(TURNED, JSON.stringify(turned, null, 2) + '\n');
+
+  const endpoint = `http://127.0.0.1:${mine.forward}`;
+  let page;
+  for (let n = 0; n < 60 && !page; n++) {
+    page = (await fetch(`${endpoint}/json/list`).then((r) => r.json()).catch(() => [])).find((t) => t.type === 'page' && t.url.startsWith('http'));
+    if (!page) await new Promise((done) => setTimeout(done, 500));
+  }
+  if (!page) throw new Error('The dev app opened no page in 30 s.');
+  const socket = new WebSocket(page.webSocketDebuggerUrl);
+  await new Promise((done, fail) => { socket.onopen = done; socket.onerror = () => fail(new Error('No connection to the app\'s page.')); });
+  try {
+    await ask(socket, 'Page.navigate', { url: 'about:blank' }); // empty: this counts the screen, not the game
+    let fps = 0;
+    for (let n = 0; n < 3 && fps < FAST_FPS; n++) {
+      fps = (await ask(socket, 'Runtime.evaluate', { expression: COUNT_FRAMES, awaitPromise: true, returnByValue: true })).result.value;
+    }
+    await ask(socket, 'Page.navigate', { url: url ?? page.url });
+    if (fps < FAST_FPS) throw new Error(`${serial} gives an empty page only ${Math.round(fps)} fps: do not measure on it like this (heat, or a setting of the phone).`);
+    console.log(`${serial}: ${Math.round(fps)} fps on an empty page; now at ${url ?? page.url}\nPlaywright: chromium.connectOverCDP('${endpoint}')\nWhen done: pnpm devices unlock ${serial}`);
+  } finally { socket.close(); }
+}
+/** Undoes `fast`: the app closed, its links gone, the settings as they were. */
+function slow(serial, { settings, forward, reverse = [] }) {
+  if (!settings) return;
+  adb('-s', serial, 'shell', `input keyevent KEYCODE_HOME; sleep 1; am kill ${FAST_APP}`);
+  for (const [kind, port] of [...reverse.map((p) => ['reverse', p]), ...(forward ? [['forward', forward]] : [])]) {
+    try { adb('-s', serial, kind, '--remove', `tcp:${port}`); } catch { /* gone with the cable */ }
+  }
+  for (const [space, name, value] of settings) {
+    if (value === 'null') adb('-s', serial, 'shell', 'settings', 'delete', space, name);
+    else adb('-s', serial, 'shell', 'settings', 'put', space, name, value);
+  }
+}
+
 const setting = (serial, name, value) => adb('-s', serial, 'shell', 'settings', ...(value === undefined ? ['get', 'system', name] : ['put', 'system', name, String(value)]));
 function readTurned() {
   try { return JSON.parse(readFileSync(TURNED, 'utf8')); } catch { return {}; }
@@ -123,7 +206,9 @@ function readTurned() {
 function turn(serial) {
   if (/vr/.test(adb('-s', serial, 'shell', 'getprop', 'ro.build.characteristics')) || /Quest/.test(adb('-s', serial, 'shell', 'getprop', 'ro.product.model'))) return;
   const turned = readTurned();
-  turned[serial] ??= { auto: setting(serial, 'accelerometer_rotation'), rotation: setting(serial, 'user_rotation') };
+  if (turned[serial]?.auto === undefined) {
+    turned[serial] = { ...turned[serial], auto: setting(serial, 'accelerometer_rotation'), rotation: setting(serial, 'user_rotation') };
+  }
   writeFileSync(TURNED, JSON.stringify(turned, null, 2) + '\n'); // first: a stopped run can then still be undone
   const [, width, height] = /(\d+)x(\d+)/.exec(adb('-s', serial, 'shell', 'wm', 'size')).map(Number);
   setting(serial, 'accelerometer_rotation', 0);
@@ -136,15 +221,18 @@ function turn(serial) {
   }
   console.error(`${serial} did not turn to landscape: turn it by hand.`);
 }
-/** Puts back the rotation of every device no lock holds any more. */
+/** Puts back the rotation, and what `fast` changed, of every device no lock holds any more. */
 function turnBack(locks) {
   const turned = readTurned(), here = new Set(connected().map(([serial]) => serial));
   let changed = false;
-  for (const [serial, { auto, rotation }] of Object.entries(turned)) {
+  for (const [serial, was] of Object.entries(turned)) {
     if (locks[serial] || !here.has(serial)) continue;
     try {
-      setting(serial, 'user_rotation', rotation);
-      setting(serial, 'accelerometer_rotation', auto);
+      slow(serial, was);
+      if (was.auto !== undefined) {
+        setting(serial, 'user_rotation', was.rotation);
+        setting(serial, 'accelerometer_rotation', was.auto);
+      }
     } catch { continue; } // unplugged just now: next time
     delete turned[serial];
     changed = true;
@@ -232,6 +320,7 @@ try {
   if (command === 'status') status();
   else if (command === 'lock') lock(serialArg);
   else if (command === 'unlock') unlock(serialArg);
+  else if (command === 'fast') await fast(serialArg, args[2]);
   else link(command);
 } catch (err) {
   console.error(err.message);
