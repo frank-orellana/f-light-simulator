@@ -7,6 +7,7 @@ Known issues, to deal with later:
       Infinity). Nothing is known to produce one; found by reading, while testing `heightAt` (2026-12-28).
 - [ ] Chrome 160 on a real phone (for everyone from 2027-01-05), in the browser and the Android app (its WebView): does
       the game start and are the shadows there? Fixed and tried in Linux only (DECISIONS.md, "No shader function takes an array").
+      Frank has it on two devices since 2026-12-28: [steps](to-test/platforms.md), 10.
 - [ ] Quest 3 (2D browser): its own controllers are not gamepads outside WebXR; a RadioMaster
       Pocket works. RC view, 2026-12-15: High 64 fps, Medium 90 (its cap). Budget phone (PowerVR):
       Low 24, Medium 17. TREES.md, Steps 1 and 2.

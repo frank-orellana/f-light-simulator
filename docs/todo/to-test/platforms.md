@@ -107,3 +107,33 @@ then open http://localhost:5173 on the phone (localhost counts as secure). Lock 
    site's data, reload, fly: lowered within about 10 to 15 s if it runs under 15 fps.
 4. A fast computer or the S25 Ultra: clear the site's data, fly 2 minutes, including the first
    seconds while the scenery builds: the preset stays (no hint). Fails if one hitch lowers it.
+
+## 10. Chrome 160: the game starts, with its shadows (for Frank)
+
+On `main`, not the branch above. Chrome 160 refused every shader with shadows, so there was no ground and no game; the fix is
+in build 2253 and later (the number under the tag at the top of the game) and was tried on Linux only. Do A on each device.
+Low draws no shadows, so a pass there says nothing: use Medium and High.
+
+Devices: 1. ____________ 2. ____________
+
+A. The browser
+
+1. Chrome > menu (three dots) > Settings > About Chrome: the version starts with 160. If not, stop: that device can't tell.
+2. With `pnpm dev` running, open `http://<this computer>:5173` in Chrome on the same Wi-Fi.
+3. Settings > Graphics > Graphics quality > Medium, then a free flight. Expected: the ground, the houses and the aircraft are drawn, and the
+   aircraft's shadow lies on the ground under it before takeoff.
+4. The same on High. Expected: houses and trees cast shadows too. Slow is not a failure here.
+5. Fails if "The 3D graphics failed to load" shows, the ground is missing or black, or a shadow named above is not there.
+
+B. The Android app (f-light dev or f-light test)
+
+The app draws with the phone's Android System WebView, which updates apart from Chrome: Chrome 160 on the phone does not mean
+the app has it.
+
+1. Android's Settings > Apps > Android System WebView (show system apps if it is not listed): the version starts with 160. If it
+   is older, look for its update in the Play Store; with none yet, leave B open and try again after 2027-01-05.
+2. Open the app, check its build number (2253 or later; [updating it](../../TOOLS.md#updating-from-the-phone)), then A3 to A5.
+
+If it fails: **Report a bug** in the game sends the picture, the log and the browser's version; write its number here. If that
+does not open, write the device, A or B, Medium or High, and what you saw.
+When A passes on both devices and B on one, take out this section, the line in FRANK.md and the item in bugs.md.
