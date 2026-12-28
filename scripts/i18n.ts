@@ -229,14 +229,12 @@ function setKeyInLang(app: string, lang: 'en' | 'es', dotKey: string, val: strin
   }
   const keyText = /^[A-Za-z_$][\w$]*$/.test(leafName) ? leafName : quoteSingle(leafName);
   const text = readFileSync(parent.file, 'utf8');
-  const before = text.slice(0, parent.closePos);
-  const after = text.slice(parent.closePos);
-  const needsNewline = !before.endsWith('\n');
-  const trimBefore = before.replace(/\s*$/, '');
-  const needsComma = !trimBefore.endsWith(',') && !trimBefore.endsWith('{');
-  const insertPrefix = needsComma ? `${trimBefore},\n` : (needsNewline ? `${before}\n` : before);
-  const line = `${parent.indent}${keyText}: ${quoteSingle(val)},\n`;
-  writeFileSync(parent.file, insertPrefix + line + after, 'utf8');
+  // The new line goes after the last entry, and the closing brace keeps its own indentation.
+  const before = text.slice(0, parent.closePos).trimEnd();
+  const comma = before.endsWith(',') || before.endsWith('{') ? '' : ',';
+  const line = `${parent.indent}${keyText}: ${quoteSingle(val)},`;
+  const closing = `${parent.indent.slice(2)}${text.slice(parent.closePos)}`;
+  writeFileSync(parent.file, `${before}${comma}\n${line}\n${closing}`, 'utf8');
   console.log(`Inserted ${lang} ${dotKey} into ${rel(parent.file)}`);
 }
 
