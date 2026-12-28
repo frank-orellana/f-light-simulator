@@ -118,6 +118,10 @@ never store IP addresses. The game stays playable without an account.
       - [ ] Capacitor: system browser tab plus a deep link (Android App Links, iOS Universal
         Links).
       - [ ] Keep the session safely: Electron `safeStorage`; secure storage on mobile.
+      - [ ] Android, tried on the S21 with the dev app (2026-12-28): no way of signing in can work yet. Its page is
+            `http://localhost`, another site than any API, so the WebView does not send the session cookie (`SameSite=Lax`,
+            and third-party cookies are off). To decide: a token in secure storage, or requests and cookies through
+            Capacitor's native side. In dev, Vite also answers the CORS preflight of `/api` without allowing credentials.
 - [P] Account screen in Settings (`AccountPanel.vue`, `en` + `es` locales):
       - [ ] A "sign in to keep your progress on all devices" note on the welcome screen and
         after a first result worth keeping (never a wall before playing).

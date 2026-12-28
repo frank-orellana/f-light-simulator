@@ -14,6 +14,7 @@ export async function flyFromWelcome(page: Page, onMenu?: () => Promise<void>) {
   await flyButton.click();
   // The start menu closes once the map and aircraft are loaded and the flight starts.
   await flyButton.waitFor({ state: 'detached' });
+  await page.locator('.race-loading').waitFor({ state: 'detached' });
   await page.waitForTimeout(5000);
 
   if (await page.locator('.graphics-error').isVisible()) throw new Error('the 3D view could not be drawn (graphics error shown)');

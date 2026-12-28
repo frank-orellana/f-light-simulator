@@ -9,6 +9,7 @@ here: what to do, what to look for, and a link to the details, which stay in the
 
 ## With the radio and other controllers
 The controllers app lists them for the browser you open it in, tab **To check**.
+That app is being written again (CONTROLLER_SETUP.md), so these can wait for the new one.
 - [ ] The Pocket over Bluetooth: Chrome on Android, Firefox on Android, and the desktop app.
       [How to connect it](to-test/controllers.md).
 - [ ] HOTAS One: say which two buttons should move the flaps. B3 and B4 have them now.
@@ -18,6 +19,7 @@ The controllers app lists them for the browser you open it in, tab **To check**.
 - [ ] Guided calibration on your Xbox pad: does it now feel right from start to end?
 
 ## On the Quest 3
+- [ ] Open and close the pause menu 15 times in a flight: the picture must stay (it was lost at the ninth).
 In one session, in this order. Details: [platforms.md](platforms.md), "Quest 3 immersive VR".
 - [ ] "How to fly" with the Cadet: the banner, the tags on its parts, the drawn remotes, the stick or trigger that
       glows, the vibration, the fades. Is anything in the way, or hard to read?
@@ -29,6 +31,9 @@ In one session, in this order. Details: [platforms.md](platforms.md), "Quest 3 i
 - [ ] The radio board in the Ground view, and flying with the Xbox pad or the Pocket instead of the remotes.
 
 ## Fly it and say what to change
+- [ ] The four RC airplane lessons (taxi, takeoff, turns, landing): one control at a time first, then all alone. Does the practice
+      feel too held? In the landing, does less power bring the Cadet down fast enough?
+- [ ] A free flight on the National Mall: no stutter at the start now, but a loading screen of 3 to 6 s. Is that a good trade?
 - [ ] "How to fly" for the other four kinds of aircraft (built 2026-12-23): full-size airplane, both helicopters, drone.
 - [ ] The kart circuit's drone race (Town airfield, 24 gates on two levels).
 - [ ] Marshfield Tree-line pylons: you found it a little boring and wanted to change it yourself, in the track builder.
