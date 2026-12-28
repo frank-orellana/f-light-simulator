@@ -161,7 +161,7 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
   flight time (`realBattery`), Relaxed should default to unlimited. Keep the individual
   override and preserve saved choices on migration. Both modes keep voltage sag and
   the elapsed timer. A fresh flight starts with a full pack.
-- **Relaxed and Realistic are presets, like the graphics ones** (Frank, 2026-12-28). Relaxed: no wind. Realistic: wind. More settings may join
+- **Relaxed and Realistic are presets, like the graphics ones** (Frank, 2026-12-28). Relaxed: no wind. Realistic: gusty wind. More settings may join
   them later. When the player changes a setting that belongs to the preset, it is called Custom. The flight-time and fuel rules
   above are part of the presets too.
 - **Where an RC pilot stands** (Frank, 2026-12-25): 2 to 4 m from the aircraft, on every map and race. The game

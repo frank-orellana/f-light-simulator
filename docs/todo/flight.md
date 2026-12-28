@@ -15,7 +15,7 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       - [ ] Core: what each preset sets, in one table: wind, flight time and fuel, cold start and its checklist. Which one the
         profile matches is worked out from its settings, so Custom needs no field of its own.
       - [ ] Wind: Relaxed off, Realistic on. It is a setting of its own now (Settings, Flying: off, light, gusty; free flight
-        only). Proposed for Realistic: light. Frank confirms the strength.
+        only). Realistic is gusty (Frank, 2026-12-28).
       - [ ] The chips under the assist level and Settings show the same preset, "Custom" among them, in `en` and `es`.
       - [ ] Choosing a preset from Custom puts its settings back.
       - [ ] The windsock shows the wind (`render/airfieldAids.ts` takes a wind, `scene.ts` passes none).
