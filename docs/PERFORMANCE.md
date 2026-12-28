@@ -773,10 +773,11 @@ So the order matters (`startScene` and `menuLoading` in `App.vue`):
 3. Fly on the map already built keeps it.
 4. A free flight then starts under a loading screen, held, until nothing round the start is missing (`sceneryWaits` in `scene.ts`:
    tiles and photos on their way, builds, shaders), 12 s at most (`settleScenery` in `App.vue`). Meanwhile the build queue
-   takes 100 ms of a frame, not 2 to 8, and the newest job first, so that trees' shaders are made ready while the city is
-   built. Once a z9 tile or photo has come, all finer ones on the way down are asked for at once (`worldTerrain.ts`): level
-   by level the Mall's photos took 5.3 s, now 2.4 s. The loading screen, High, 1920 × 947, before -> after: National Mall
-   6.5 -> 5.3 s, Boston 4.8 -> 4.1 s, Marshfield 3.3 -> 3.2 s.
+   takes 100 ms of a frame, not 2 to 8, still the oldest job first: Babylon draws solid meshes in the order they came into
+   the scene, so an order of building stays for the whole flight (newest first loaded no sooner and made the Quest 3 miss
+   3 to 4.5 % of its frames instead of 1 %). Once a z9 tile or photo has come, all finer ones on the way down are asked
+   for at once (`worldTerrain.ts`): level by level the Mall's photos took 5.3 s, now 2.4 s. The loading screen, High,
+   1920 � 947, before -> after: National Mall 6.1 -> 5.4 s, Boston 4.5 -> 4.1 s, Marshfield 2.6 -> 2.5 s.
 
 What it hides was no one thing: builds, shaders got ready, photos handed to the GPU, all in the first 4 to 5 s of a flight.
 The 20 s from the first moment the player sees it, Fly pressed 1.5 s after the menu, 1920 × 1009, RTX 2060 (2026-12-28), before -> after:
