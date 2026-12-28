@@ -37,6 +37,9 @@ test('scenery: what one side changed is taken from it, only what both changed as
 test('without the version both began from, every difference asks', () => {
   assert.deepEqual(brief(compareScenery(null, { ...town, objects: [turn(a), b, c, d, ...rest] }, { ...town, objects: town.objects.slice(0, -1) })),
     [`object/${a.id} both`, `object/${town.objects.at(-1)!.id} both`].sort());
+  // Of a race too: its objects are not known to be new to either side.
+  const placed = { ...race, scenery: { ...town, roads: [], objects: [a] } };
+  assert.deepEqual(brief(compareRace(null, placed, { ...placed, scenery: { ...placed.scenery, objects: [] } })), [`object/${a.id} both`]);
 });
 
 test('a race: gates, settings and its objects merge, and the order keeps to the gates left', () => {

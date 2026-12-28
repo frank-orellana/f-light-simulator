@@ -78,7 +78,7 @@ export function compareRace(was: RaceTrack | null, mine: RaceTrack, theirs: Race
     ...items('gate', a?.gates, b.gates, c.gates),
     ...FIELDS.flatMap((f) => differ('field', f, a?.[f], b[f], c[f], !!a)),
     ...items('slot', a?.slots, b.slots, c.slots),
-    ...compareScenery(a?.scenery, b.scenery, c.scenery),
+    ...compareScenery(a ? a.scenery : null, b.scenery, c.scenery),
   ];
 }
 
