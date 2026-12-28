@@ -280,7 +280,11 @@ export interface Bump { x: number; z: number; radius: number; height: number }
 function bumpAt(bumps: readonly Bump[], x: number, z: number): number {
   let h = 0;
   for (const b of bumps) {
-    const d = Math.hypot(x - b.x, z - b.z);
+    const dx = x - b.x, dz = z - b.z;
+    // Out of reach along x or z is out of reach: most bumps are ruled out without Math.hypot, which
+    // V8 doesn't inline and whose answer it boxes (pnpm alloc). The same heights, to the last digit.
+    if (Math.abs(dx) >= b.radius || Math.abs(dz) >= b.radius) continue;
+    const d = Math.hypot(dx, dz);
     if (d < b.radius) h += b.height * (1 + Math.cos(Math.PI * d / b.radius)) / 2;
   }
   return h;
@@ -307,8 +311,11 @@ export function applyPoiFlatten(pois: readonly Poi[] | undefined, x: number, z: 
   let h = height;
   for (const p of pois) {
     if (p.flatten === undefined) continue;
-    const blend = p.blend ?? 300;
-    const t = Math.min(1, Math.max(0, (Math.hypot(x - p.x, z - p.z) - p.radius) / blend));
+    const blend = p.blend ?? 300, dx = x - p.x, dz = z - p.z;
+    // Twice the reach away along x or z is well past it, where t is exactly 1: no Math.hypot there
+    // (V8 boxes its answer), and the same heights to the last digit.
+    const far = blend > 0 && Math.max(Math.abs(dx), Math.abs(dz)) >= 2 * (p.radius + blend) && p.radius >= 0;
+    const t = far ? 1 : Math.min(1, Math.max(0, (Math.hypot(dx, dz) - p.radius) / blend));
     const keep = t * t * (3 - 2 * t);
     h = p.flatten + (h - p.flatten) * keep;
   }

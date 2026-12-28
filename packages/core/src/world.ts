@@ -3,6 +3,7 @@
 // Solid things are the terrain and the map's structures: boxes such as a runway's pavement, a
 // hangar or a building, which can be landed on and flown into.
 import { isBuildingKind } from './buildings.ts';
+import { Cells } from './cells.ts';
 import { heightAt, waterDepth, type FieldMap, type Structure, type SurfaceKind, type Tree } from './map.ts';
 import { magnitude, setVec, vec3, type Vec3 } from './math.ts';
 import { boxStructure, objectBoxes, type MapObjects } from './props.ts';
@@ -309,20 +310,18 @@ const inSpace = ({ space }: Cell, n: number, p: Vec3) => {
  * its cell, so a town of thousands of buildings costs a few checks a contact.
  */
 function structureGrid(structures: readonly Structure[], cell = 32) {
-  const cells = new Map<number, Cell>();
+  const cells = new Cells<Cell>();
   addTo(cells, structures, cell);
-  return (x: number, z: number): Cell => cells.get(cellKey(Math.floor(x / cell), Math.floor(z / cell))) ?? NO_CELL;
+  return (x: number, z: number): Cell => cells.get(Math.floor(x / cell), Math.floor(z / cell)) ?? NO_CELL;
 }
 
-const cellKey = (ix: number, iz: number) => (ix + 32768) * 65536 + (iz + 32768);
-function addTo(cells: Map<number, Cell>, structures: readonly Structure[], cell: number) {
+function addTo(cells: Cells<Cell>, structures: readonly Structure[], cell: number) {
   for (const s of structures) {
     const space = spaceOf(s);
     for (let iz = Math.floor(space[2] / cell); iz <= Math.floor(space[3] / cell); iz++) {
       for (let ix = Math.floor(space[0] / cell); ix <= Math.floor(space[1] / cell); ix++) {
-        const k = cellKey(ix, iz);
-        let at = cells.get(k);
-        if (!at) cells.set(k, at = { list: [], space: [] });
+        let at = cells.get(ix, iz);
+        if (!at) cells.set(ix, iz, at = { list: [], space: [] });
         at.list.push(s);
         at.space.push(...space);
       }
@@ -332,18 +331,20 @@ function addTo(cells: Map<number, Cell>, structures: readonly Structure[], cell:
 
 /** What stands on the streamed world's tiles, near a place. Only what came or went since the last look is laid out: there are thousands of buildings. */
 function streamedGrid(cell = 32) {
-  const cells = new Map<number, Cell>(), laid = new Map<string, readonly Structure[]>();
+  const cells = new Cells<Cell>(), laid = new Map<string, readonly Structure[]>();
   let seen = -1;
   const drop = (gone: ReadonlySet<Structure>, from: Iterable<Structure>) => {
-    const touched = new Set<number>();
+    const touched = new Cells<true>(), order: [number, number][] = [];
     for (const s of from) {
       const space = spaceOf(s);
-      for (let iz = Math.floor(space[2] / cell); iz <= Math.floor(space[3] / cell); iz++) for (let ix = Math.floor(space[0] / cell); ix <= Math.floor(space[1] / cell); ix++) touched.add(cellKey(ix, iz));
+      for (let iz = Math.floor(space[2] / cell); iz <= Math.floor(space[3] / cell); iz++) for (let ix = Math.floor(space[0] / cell); ix <= Math.floor(space[1] / cell); ix++) {
+        if (!touched.get(ix, iz)) { touched.set(ix, iz, true); order.push([ix, iz]); }
+      }
     }
-    for (const k of touched) {
-      const at = cells.get(k)!, list = at.list.filter((s) => !gone.has(s));
-      if (list.length) cells.set(k, { list, space: list.flatMap(spaceOf) });
-      else cells.delete(k);
+    for (const [ix, iz] of order) {
+      const at = cells.get(ix, iz)!, list = at.list.filter((s) => !gone.has(s));
+      if (list.length) cells.set(ix, iz, { list, space: list.flatMap(spaceOf) });
+      else cells.delete(ix, iz);
     }
   };
   return (world: WorldGround | undefined, x: number, z: number): Cell => {
@@ -353,7 +354,7 @@ function streamedGrid(cell = 32) {
       for (const [name, list] of laid) if (world.solids.get(name) !== list) { drop(new Set(list), list); laid.delete(name); }
       for (const [name, list] of world.solids) if (!laid.has(name)) { addTo(cells, list, cell); laid.set(name, list); }
     }
-    return cells.get(cellKey(Math.floor(x / cell), Math.floor(z / cell))) ?? NO_CELL;
+    return cells.get(Math.floor(x / cell), Math.floor(z / cell)) ?? NO_CELL;
   };
 }
 
@@ -428,8 +429,8 @@ export function fieldWorld(map: FieldMap, trees: readonly Tree[] = map.trees, so
       let h = height(x, z);
       if (inTunnel(x, below, z, h)) h = open.road;
       const city = cityAt();
-      for (const own of [true, false]) {
-        const { list, space } = own ? near(x, z) : streamedNear(x, z);
+      for (let k = 0; k < 2; k++) {
+        const own = k === 0, { list, space } = own ? near(x, z) : streamedNear(x, z);
         for (let n = 0; n < list.length; n++) {
           const s = list[n], i = n * 6;
           if (x < space[i] || x > space[i + 1] || z < space[i + 2] || z > space[i + 3]) continue;
