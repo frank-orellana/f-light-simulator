@@ -2,11 +2,11 @@
 
 Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Decisions to keep to: [DECISIONS.md](../DECISIONS.md), section Controls. Finished items go to [DONE.md](../others/DONE.md).
 
-- [ ] **Controller setup from scratch** (Frank, 2026-12-28): requirements and stages in
-      [CONTROLLER_SETUP.md](../CONTROLLER_SETUP.md). Items below about the old screens wait for it.
+- [ ] **The internal controllers app from scratch** (Frank, 2026-12-28): requirements and stages in
+      [CONTROLLER_SETUP.md](../CONTROLLER_SETUP.md). Items below about the old app wait for it. The game's own setup stays.
       - [ ] Frank corrects the requirements.
       - [ ] Design round, for Frank to pick from.
-      - [ ] The flow with the Xbox, then the HOTAS and the Pocket, then in the game, then the app; the old ones deleted.
+      - [ ] The flow with the Xbox, then the HOTAS and the Pocket, then the app's other screens; the old app deleted.
 - [ ] Once the server of copy 0 has converted Frank's controller database (it does so by itself, on its first
       read after that copy pulls): delete `apps/server/src/d1/moveLayouts.ts`, its test and its call in
       `controllerStore.ts`. A copy from before: `~/.f-light/backups/` on Frank's PC.
