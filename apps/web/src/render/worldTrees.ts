@@ -1,13 +1,13 @@
 // Distant forests streamed on the shared Web Mercator z14 grid (core worldTrees.ts, baked by
 // geodata: pnpm world-trees / build-place --world -> tiles/trees/14/x/y.bin).
 //
-// Each z14 tile (~1.8 km square) is drawn as thin-instanced impostor meshes, one per square of SIDE, so that
-// those out of reach are left out (treeBatch.ts): whole, most of a tile's trees went to the GPU to be dropped there.
-// All stand at the tile's centre (per-tile local origin, float32-safe under floating origin). Trees inside the
+// Each z14 tile (~1.8 km square) is drawn as ONE thin-instanced impostor mesh positioned at the
+// tile's centre (per-tile local origin, float32-safe under floating origin). Trees inside the
 // POI's own dense trees.bin reach or on runways/aprons are skipped so there is zero overlap.
 // On High and Ultra each tile also has a mesh per kind that only casts the scenery's shadows
 // (vegetation.ts createWorldTreeCasters, sceneryShade.ts), never drawn by a camera.
-import { freezeStill, instances, tiled } from './tiles';
+import { freezeStill, instances } from './tiles';
+import { asBuilt } from './treeOrder';
 import { createTreeBatches } from './treeBatch';
 import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
@@ -28,8 +28,6 @@ import { createWorldImpostorTemplate, createWorldTreeCasters, KINDS, loadTreeImp
 const EVERY = 0.5;
 /** Maximum cached z14 tree tiles before least-recently-used tiles are evicted. */
 const KEEP = 64;
-/** Side of the squares each tile is drawn in, m. */
-const SIDE = 500;
 /** So many trees are worked out at a time (buildQueue.ts Job). */
 const STEP = 100;
 /** No trees this near paving: past a runway's ends, beside it, round the rest (m). */
@@ -70,10 +68,11 @@ interface TileEntry {
   tile: TileKey;
   status: 'loading' | 'ready' | 'missing';
   trees?: WorldTree[];
-  /** What cameras see, and what shows look i on it (0 summer, 1 autumn). */
-  drawn?: { meshes: Mesh[]; show(look: number): void };
+  mesh?: Mesh;
   /** Per kind with trees here: the shadows' (casts). */
   casters?: Mesh[];
+  summer?: Float32Array;
+  autumn?: Float32Array;
   builtScenery?: SceneryDetail;
   builtSkip?: TreeBox;
   footing?: Footing;
@@ -133,16 +132,16 @@ export function createWorldTrees(scene: Scene, builds: BuildQueue) {
     templateScenery = scenery;
   }
 
-  const show = (entry: TileEntry, on: boolean) => { for (const mesh of entry.drawn?.meshes ?? []) mesh.setEnabled(on); };
-
   function clearMesh(entry: TileEntry) {
-    for (const mesh of entry.drawn?.meshes ?? []) mesh.dispose();
-    entry.drawn = undefined;
+    entry.mesh?.dispose();
+    entry.mesh = undefined;
     if (entry.casters) {
       for (const mesh of entry.casters) mesh.dispose(false, false);
       entry.casters = undefined;
       version++;
     }
+    entry.summer = undefined;
+    entry.autumn = undefined;
     entry.builtScenery = undefined;
     entry.builtSkip = undefined;
     entry.footing = undefined;
@@ -159,8 +158,10 @@ export function createWorldTrees(scene: Scene, builds: BuildQueue) {
     const cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2;
     const width = r.x1 - r.x0, depth = r.z1 - r.z0;
     const turn = new Quaternion(), size = new Vector3(), pos = new Vector3();
-    const squares = tiled(template.quad, Infinity, SIDE, 'tint');
+    const matrices: Matrix[] = [];
     const byKind: Matrix[][] = KINDS.map(() => []);
+    const summer: number[] = [];
+    const autumn: number[] = [];
     const seedBase = entry.tile.x * 31 + entry.tile.y * 97;
     const forMap = map, footing = new Footing(map.world?.chunksIn(r) ?? [], (x, z) => heightAt(forMap, x, z));
 
@@ -196,8 +197,10 @@ export function createWorldTrees(scene: Scene, builds: BuildQueue) {
       Quaternion.RotationYawPitchRollToRef(yaw, lean * Math.cos(leanTo), lean * Math.sin(leanTo), turn);
       // Local offset relative to the tile's centre (cx, 0, cz) for float32 floating-origin precision.
       const matrix = Matrix.Compose(size.set(wide, h, wide * (0.85 + rn(11) * 0.3)), turn, pos.set(x - cx, ground, z - cz));
-      squares.add(x - cx, z - cz, matrix, [...sum, k], [...aut, k]);
+      matrices.push(matrix);
       byKind[k].push(matrix);
+      summer.push(sum[0], sum[1], sum[2], k);
+      autumn.push(aut[0], aut[1], aut[2], k);
     };
     for (let i = 0; i < entry.trees.length; i++) {
       plant(entry.trees[i], i);
@@ -211,17 +214,26 @@ export function createWorldTrees(scene: Scene, builds: BuildQueue) {
     entry.builtSkip = forSkip;
     entry.footing = footing;
     entry.builtSurfaceRev = surface;
-    if (!byKind.some((of) => of.length)) return;
+    if (!matrices.length) return;
 
-    entry.drawn = squares.build();
-    if (season === 'autumn') entry.drawn.show(1);
-    for (const mesh of entry.drawn.meshes) {
-      mesh.position.set(cx, 0, cz);
-      mesh.isPickable = false;
-      freezeStill(mesh);
-      batches.add(mesh, 'worldTrees');
-    }
-    show(entry, enabled);
+    const mesh = template.quad.clone(`worldTrees@${tileName(entry.tile)}`);
+    mesh.makeGeometryUnique();
+    mesh.material = template.material;
+    mesh.position.set(cx, 0, cz);
+    mesh.isPickable = false;
+    mesh.receiveShadows = false;
+    instances(mesh, matrices);
+    const sumArr = new Float32Array(summer);
+    const autArr = new Float32Array(autumn);
+    const active = new Float32Array(season === 'autumn' ? autArr : sumArr);
+    mesh.thinInstanceSetBuffer('tint', active, 4, false);
+    freezeStill(mesh);
+    mesh.setEnabled(enabled);
+    batches.add(mesh, 'worldTrees');
+
+    entry.mesh = mesh;
+    entry.summer = sumArr;
+    entry.autumn = autArr;
     if (PRESET[scenery].casts && casterTemplates) {
       entry.casters = byKind.flatMap((kindMatrices, k) => {
         if (!kindMatrices.length) return [];
@@ -317,12 +329,16 @@ export function createWorldTrees(scene: Scene, builds: BuildQueue) {
     setSeason(next: Season) {
       if (season === next) return;
       season = next;
-      for (const entry of loaded.values()) entry.drawn?.show(season === 'autumn' ? 1 : 0);
+      for (const entry of loaded.values()) {
+        if (!entry.mesh || !entry.summer || !entry.autumn) continue;
+        entry.mesh.thinInstanceSetBuffer('tint', new Float32Array(season === 'autumn' ? entry.autumn : entry.summer), 4, false);
+        asBuilt(entry.mesh);
+      }
     },
     setEnabled(on: boolean) {
       if (enabled === on) return;
       enabled = on;
-      for (const entry of loaded.values()) show(entry, on);
+      for (const entry of loaded.values()) entry.mesh?.setEnabled(on);
       version++;
     },
     /** What casts the scenery's shadows (sceneryShade.ts): the tiles' trees, on High and Ultra. */
@@ -352,11 +368,11 @@ export function createWorldTrees(scene: Scene, builds: BuildQueue) {
         } else {
           entry.used = clock;
           queueBuild(entry);
-          show(entry, enabled);
+          entry.mesh?.setEnabled(enabled);
         }
       }
       for (const [name, entry] of loaded) {
-        if (!active.has(name)) show(entry, false);
+        if (!active.has(name)) entry.mesh?.setEnabled(false);
       }
       if (loaded.size > KEEP) {
         const old = [...loaded.entries()].filter(([name]) => !active.has(name)).sort((a, b) => a[1].used - b[1].used);
