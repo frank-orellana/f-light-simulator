@@ -76,6 +76,37 @@ for (const [name, make] of [['memory', () => memoryStores()], ['D1', () => d1Sto
     ]);
   });
 
+  test(`${name}: the owner's checks are kept beside the database, and never ship`, async () => {
+    const { app } = setup();
+    const put = (kind: string, body: unknown) => app.request(`/v1/controllers/checks/${kind}`, { method: 'PUT', ...json(body) });
+    const all = async () => (await app.request('/v1/controllers/checks')).json();
+    await app.request('/v1/controllers/seed', { method: 'POST' });
+    const before = await (await app.request('/v1/controllers')).json();
+    assert.deepEqual(await all(), { checks: [], answers: [], owned: [] });
+    const tested = { by: 'me', browser: 'firefox 162', os: 'windows', platform: 'web', at: '2026-12-27' };
+    const check = { id: 'radiomaster-pocket/usb/firefox-windows', layoutId: 'radiomaster-pocket/usb', system: 'firefox-windows',
+      inputs: [{ input: 'radiomaster-pocket/right-y', result: 'right', mapped: [{ channel: 1 }], tested }] };
+    assert.equal((await put('check', check)).status, 200);
+    assert.equal((await put('owned', { id: 'radiomaster-pocket', have: true })).status, 200);
+    assert.equal((await put('answer', { id: 'some-question', answer: 'note', note: 'axis 5', tested })).status, 200);
+    assert.deepEqual(await all(), { checks: [{ ...check, updatedAt: 1000 }], owned: [{ id: 'radiomaster-pocket', have: true, updatedAt: 1000 }],
+      answers: [{ id: 'some-question', answer: 'note', note: 'axis 5', tested, updatedAt: 1000 }] });
+    // What is not a check, or about nothing here, is refused.
+    assert.equal((await put('check', { ...check, layoutId: 'gone/usb', id: 'gone/usb/firefox-windows' })).status, 400);
+    assert.equal((await put('check', { ...check, inputs: [{ input: 'radiomaster-pocket/right-y', result: 'fine' }] })).status, 400);
+    assert.equal((await put('owned', { id: 'gone', have: true })).status, 400);
+    assert.equal((await put('model', {})).status, 404);
+    assert.deepEqual(await (await app.request('/v1/controllers')).json(), before, 'the database is as it was');
+    assert.ok(!(await (await app.request('/v1/controllers/shipped')).text()).includes('firefox-windows'));
+    // Another check of the same layout there takes its place; it can be taken back.
+    await put('check', { ...check, inputs: [] });
+    assert.equal((await all() as { checks: unknown[] }).checks.length, 1);
+    const drop = () => app.request(`/v1/controllers/checks/check?id=${encodeURIComponent(check.id)}`, { method: 'DELETE' });
+    assert.deepEqual([(await drop()).status, (await drop()).status], [200, 404]);
+    const outsider = createApp({ stores: make(), allowedOrigins: [ORIGIN], ownerAccess: { adminToken: 'another' } });
+    assert.equal((await outsider.request('/v1/controllers/checks')).status, 403);
+  });
+
   test(`${name}: only the admin token can read everything and write, as in dev`, async () => {
     const { request } = createApp({ stores: make(), allowedOrigins: [ORIGIN], ownerAccess: { adminToken: 's3cret' } });
     assert.equal((await request('/v1/controllers')).status, 403);

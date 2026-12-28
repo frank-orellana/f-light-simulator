@@ -49,6 +49,8 @@ Known controllers, their inputs, layouts, mappings per browser and known issues
 | `POST /v1/controllers/seed` | admin token | adds the looked-up seed; never replaces what the owner edited, tested or shipped |
 | `PUT /v1/controllers/records/:kind` | admin token | adds or replaces a model, input, layout, mapping or issue (the id is in the body) |
 | `DELETE /v1/controllers/records/:kind?id=` | admin token | removes it and what hangs on it |
+| `GET /v1/controllers/checks` | admin token | what the owner checked on real hardware, their answers and which controllers they have (core `controllers/checks.ts`; docs/CONTROLLER_DB.md, "To check") |
+| `PUT`, `DELETE /v1/controllers/checks/:kind` | admin token | adds, replaces or removes (`?id=`) a `check`, `answer` or `owned` record; never part of the database, the seed or what ships |
 | `PUT`, `DELETE /v1/controllers/images/:model` | admin token | the image: webp, jpeg or png, at most 512 KB |
 
 "Admin token" is a request with `Authorization: Bearer <ADMIN_TOKEN>`, on every server. `pnpm dev`

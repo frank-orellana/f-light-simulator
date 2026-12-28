@@ -762,6 +762,18 @@
         { "name": "--local", "description": "The local `wrangler dev` database instead of production." }
       ]
     },
+    "controllers:checks": {
+      "summary": "Lists what is left to check of the controllers the owner has, on each browser and system, and what they found.",
+      "details": "Reads the local API (pnpm dev must run) and changes nothing. See docs/CONTROLLER_DB.md, To check.",
+      "category": "data",
+      "runnable": true,
+      "supportsArgs": true,
+      "params": [
+        { "name": "--system", "description": "One system, input by input.", "example": "firefox-windows" },
+        { "name": "--json", "description": "All of it as JSON, for a script." }
+      ],
+      "examples": ["", "--system firefox-windows"]
+    },
     "controllers:export": {
       "summary": "Exports the local controller database from the dev API into the repository for shipping.",
       "details": "See docs/CONTROLLER_DB.md for the controller release workflow.",

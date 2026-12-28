@@ -1,4 +1,5 @@
-import { dbFromRows, type ControllerImage, type ControllerStore } from '../stores/controllers.ts';
+import { CHECK_KINDS } from '@f-light/core/controllers/checks';
+import { checksFromRows, dbFromRows, type ControllerImage, type ControllerStore } from '../stores/controllers.ts';
 import { moveLayouts } from './moveLayouts.ts';
 import type { D1Like } from './types.ts';
 
@@ -10,6 +11,11 @@ export function d1ControllerStore(db: D1Like): ControllerStore {
     async all() {
       const { results } = await db.prepare('SELECT kind, body FROM controller_records').all<{ kind: string; body: string }>();
       return dbFromRows(await moveLayouts(db, results));
+    },
+    async checks() {
+      const { results } = await db.prepare(`SELECT kind, body FROM controller_records WHERE kind IN (${CHECK_KINDS.map(() => '?').join(', ')}) ORDER BY id`)
+        .bind(...CHECK_KINDS).all<{ kind: string; body: string }>();
+      return checksFromRows(results);
     },
     async put(entries) {
       if (!entries.length) return;

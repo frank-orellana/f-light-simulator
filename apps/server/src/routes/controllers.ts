@@ -4,6 +4,7 @@
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { validateDb, validateModel, validateInput, validateLayout, validateMapping, validateIssue } from '@f-light/core/controllers/db';
+import { CHECK_KINDS, CHECK_LIST_OF, checkRefersTo, validateCheckRecord, type CheckKind } from '@f-light/core/controllers/checks';
 import { LIST_OF, putRecord, removeRecord, RECORD_KINDS, seedImport, seedOfModel, shippedDb, type Entry, type RecordKind } from '@f-light/core/controllers/edit';
 import { SEED_DB } from '@f-light/core/controllers/seed';
 import type { AppDeps } from '../app.ts';
@@ -21,6 +22,8 @@ const VALIDATE = {
 } as const;
 
 const isKind = (k: string): k is RecordKind => (RECORD_KINDS as readonly string[]).includes(k);
+
+const isCheckKind = (k: string): k is CheckKind => (CHECK_KINDS as readonly string[]).includes(k);
 
 function toBase64(bytes: Uint8Array) {
   let s = '';
@@ -80,6 +83,29 @@ export function controllerRoutes({ stores, now, ownerAccess }: AppDeps) {
 
   // Who can write: lets the dev screen say why it is read-only.
   app.get('/access', (c) => c.json({ write: true }));
+
+  // What the owner checked on real hardware, their answers, and which controllers they have (core checks.ts).
+  app.get('/checks', async (c) => c.json(await store.checks()));
+  app.put('/checks/:kind',
+    bodyLimit({ maxSize: RECORD_BYTES, onError: (c) => apiError(c, 413, 'too_large') }),
+    async (c) => {
+      const kind = c.req.param('kind');
+      if (!isCheckKind(kind)) return apiError(c, 404, 'not_found');
+      const json = await readJson(c);
+      if (json === undefined || typeof json !== 'object' || json === null) return apiError(c, 400, 'bad_json');
+      const r = validateCheckRecord(kind, { ...json, updatedAt: now() });
+      if (!r.ok) return c.json({ error: 'invalid', detail: r.error }, 400);
+      if (!checkRefersTo(await store.all(), kind, r.value)) return c.json({ error: 'invalid', detail: `${kind}: no such record` }, 400);
+      await store.put([{ kind, value: r.value }]);
+      return c.json(r.value);
+    });
+  app.delete('/checks/:kind', async (c) => {
+    const kind = c.req.param('kind');
+    const id = c.req.query('id');
+    if (!isCheckKind(kind) || !id || !(await store.checks())[CHECK_LIST_OF[kind]].some((r) => r.id === id)) return apiError(c, 404, 'not_found');
+    await store.remove([{ kind, id }]);
+    return c.json({ removed: 1 });
+  });
 
   // Controllers players connected, by model key, and the database model each matches (if any).
   app.get('/seen', async (c) => {

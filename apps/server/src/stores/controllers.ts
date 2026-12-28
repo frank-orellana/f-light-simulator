@@ -1,4 +1,5 @@
 import { emptyDb, type ControllerDb } from '@f-light/core/controllers/db';
+import { CHECK_LIST_OF, emptyChecks, type CheckEntry, type CheckKind, type OwnerChecks } from '@f-light/core/controllers/checks';
 import { LIST_OF, type AnyRecord, type Entry, type RecordKind } from '@f-light/core/controllers/edit';
 
 /** A model's reference image: base64 of a webp, jpeg or png. */
@@ -7,9 +8,11 @@ export interface ControllerImage { mime: string; data: string; updatedAt: number
 /** The controller database: records, written one at a time after core has checked the whole. */
 export interface ControllerStore {
   all(): Promise<ControllerDb>;
+  /** What the owner checked: kept in the same table, apart from the database (core checks.ts). */
+  checks(): Promise<OwnerChecks>;
   /** Adds or replaces records (in one transaction). */
-  put(entries: Entry[]): Promise<void>;
-  remove(entries: { kind: RecordKind; id: string }[]): Promise<void>;
+  put(entries: (Entry | CheckEntry)[]): Promise<void>;
+  remove(entries: { kind: RecordKind | CheckKind; id: string }[]): Promise<void>;
   /** Applies record deletes, puts, and optional model image removal in one atomic batch. */
   apply(changes: { put?: Entry[]; remove?: { kind: RecordKind; id: string }[]; removeImage?: string }): Promise<void>;
   image(modelId: string): Promise<ControllerImage | null>;
@@ -28,11 +31,22 @@ export function dbFromRows(rows: { kind: string; body: string }[]): ControllerDb
   return db;
 }
 
+/** The owner's checks among the same rows. */
+export function checksFromRows(rows: { kind: string; body: string }[]): OwnerChecks {
+  const out = emptyChecks();
+  for (const r of rows) {
+    const list = CHECK_LIST_OF[r.kind as CheckKind];
+    if (list) (out[list] as unknown[]).push(JSON.parse(r.body));
+  }
+  return out;
+}
+
 export function memoryControllerStore(): ControllerStore {
   const rows = new Map<string, { kind: string; body: string }>();
   const images = new Map<string, ControllerImage>();
   return {
     async all() { return dbFromRows([...rows.values()]); },
+    async checks() { return checksFromRows([...rows.values()]); },
     async put(entries) { for (const e of entries) rows.set(`${e.kind} ${e.value.id}`, { kind: e.kind, body: JSON.stringify(e.value) }); },
     async remove(entries) { for (const e of entries) rows.delete(`${e.kind} ${e.id}`); },
     async apply({ put = [], remove = [], removeImage }) {
