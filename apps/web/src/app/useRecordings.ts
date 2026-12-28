@@ -101,9 +101,9 @@ export function useRecordings(deps: RecordingsDeps) {
         race: deps.raceSnapshot.value, mission: deps.missionSnapshot.value,
         controller: p && { id: p.id, key: p.key, axes: p.axes, raw: round(raw.value), mapping: deps.mapping.value }, controllers: deps.pads.value.map(({ id }) => id),
         preset: presetOf(graphics), fps: deps.getRecentFps().slice(-20).map(Math.round), drawn: deps.getRenderer()?.info(), graphicsFailed: deps.graphicsFailed.value,
-        account: !!deps.accountUser.value,
       };
     },
+    account: () => deps.accountUser.value?.id,
     settings: () => ({ ...deps.profile.value, progress: undefined, controllers: Object.keys(deps.profile.value.controllers) }),
     flight: recordings && { meta: recordingMeta, piece: recordings.piece },
   });

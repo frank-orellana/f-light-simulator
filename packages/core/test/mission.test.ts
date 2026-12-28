@@ -55,6 +55,9 @@ test('parseMission lists every problem', () => {
     return true;
   });
   assert.throws(() => parseMission({ version: 1, id: 'x', map: 'town', start: { position: [0, 0, 0], heading: 0 }, objectives: [] }), /objectives: none/);
+  const unprintable = { toString: 0 };
+  assert.throws(() => parseMission({ version: unprintable, objectives: [{ id: [unprintable], cargo: 'unload' }, { id: unprintable, cargo: 'drop' }] }), (e) =>
+    e instanceof MissionError && ['version object (expected 1)', 'object.cargo: nothing aboard to unload', 'object.cargo'].every((p) => e.problems.includes(p)));
 });
 
 test('inZone: a cylinder, with optional height limits', () => {

@@ -101,7 +101,7 @@ async function link(ctx: GenericEndpointContext, user: { id: string; email: stri
   if (!result.linked) throw new APIError('CONFLICT', { message: result.error.code });
 }
 
-/** The proven account's player with a new session, made now if they are new (auth.ts checks their registration). */
+/** The proven account's player with a new session, made now if they are new. */
 async function signIn(ctx: GenericEndpointContext, identity: Identity, steam?: SteamConfig) {
   if (identity.provider === 'steam') {
     const user = await resolveOrCreateSteamUser(ctx, identity.id, steam ?? {});

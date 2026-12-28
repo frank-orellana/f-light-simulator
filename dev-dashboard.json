@@ -761,6 +761,31 @@
       ],
       "examples": ["", "--days 7", "--remote --days 7"]
     },
+    "accounts": {
+      "summary": "Finds a player's account by its email address or handle, and deletes it for good with --yes.",
+      "details": "For when a parent or a message says that the player is under 13. Asks the local API (pnpm dev must run), or another server named in ~/.f-light/bug-servers.json. Without --yes it shows the account and deletes nothing.",
+      "category": "data",
+      "runnable": true,
+      "supportsArgs": true,
+      "params": [
+        {
+          "name": "delete <email or handle>",
+          "description": "The account. A handle may go without its @.",
+          "example": "delete pilot_7"
+        },
+        {
+          "name": "--yes",
+          "description": "Deletes it at once, with its sign-ins and saved profile. There is no way back."
+        },
+        {
+          "name": "--from <server>",
+          "description": "Another server than this computer's.",
+          "default": "local",
+          "example": "--from test"
+        }
+      ],
+      "examples": ["delete pilot_7"]
+    },
     "bug-reports": {
       "summary": "Lists the open bug reports sent from inside the game and copies each, with its picture, log and flight, into a folder.",
       "details": "Reads the local API (pnpm dev must run), or another server named in ~/.f-light/bug-servers.json. The folder is D:\\dev\\flight-simulator\\bug-reports where there is one.",

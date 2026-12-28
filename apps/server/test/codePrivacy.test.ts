@@ -1,5 +1,5 @@
-// A request for a code tells nobody whether an address has an account: the same answer, mail only where it may
-// go, and the same answers to wrong codes afterwards.
+// A request for a code tells nobody whether an address has an account: the same answer, a reset mailed only to
+// an account, and the same answers to wrong codes afterwards.
 import { mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createApp } from '../src/app.ts';
@@ -8,7 +8,6 @@ import { d1Stores } from '../src/d1/index.ts';
 import type { EmailMessage } from '../src/email.ts';
 import worker from '../src/index.ts';
 import { memoryStores, type Stores } from '../src/stores/index.ts';
-import { registrationCookie } from './eligibility.ts';
 import { sqliteD1 } from './sqliteD1.ts';
 
 const ORIGIN = 'https://fly.example';
@@ -23,20 +22,19 @@ function server(make: () => Stores, auth: Partial<AuthConfig> = {}) {
     stores: make(), allowedOrigins: [ORIGIN],
     auth: { secret: SECRET, baseURL: BASE_URL, sendEmail: async (msg) => { sent.push(msg); }, ...auth },
   });
-  const post = (path: string, body: object, cookie = '') => app.request(`${BASE_URL}/v1/auth/${path}`, {
-    method: 'POST', headers: { 'content-type': 'application/json', origin: ORIGIN, cookie }, body: JSON.stringify(body),
+  const post = (path: string, body: object) => app.request(`${BASE_URL}/v1/auth/${path}`, {
+    method: 'POST', headers: { 'content-type': 'application/json', origin: ORIGIN }, body: JSON.stringify(body),
   });
   /** All a caller can see of an answer. */
   const answer = async (path: string, body: object) => {
     const res = await post(path, body);
     return { status: res.status, body: await res.text(), headers: [...res.headers] };
   };
-  const signInCode = (email: string, cookie = '') => post('email-otp/send-verification-otp', { email, type: 'sign-in' }, cookie);
+  const signInCode = (email: string) => post('email-otp/send-verification-otp', { email, type: 'sign-in' });
   /** An account registered with an email code, which has no password. */
   const register = async (email: string) => {
-    const cookie = await registrationCookie(app);
-    assert.equal((await signInCode(email, cookie)).status, 200);
-    const res = await post('sign-in/email-otp', { email, otp: sent.at(-1)!.otp }, cookie);
+    assert.equal((await signInCode(email)).status, 200);
+    const res = await post('sign-in/email-otp', { email, otp: sent.at(-1)!.otp });
     assert.equal(res.status, 200);
     sent.length = 0;
   };
@@ -52,26 +50,23 @@ const storeCases = [
 ] as const;
 
 for (const [name, make] of storeCases) {
-  test(`${name}: a sign-in code request answers alike with and without an account, and mails only the account`, async () => {
-    const { sent, answer, post, register } = server(make);
+  test(`${name}: a sign-in code request answers alike with and without an account, and mails both`, async () => {
+    const { sent, answer, register } = server(make);
     await register(KNOWN);
     const ask = (email: string) => answer('email-otp/send-verification-otp', { email, type: 'sign-in' });
     const known = await ask(KNOWN);
     assert.equal(known.status, 200);
     assert.deepEqual(await ask(UNKNOWN), known);
-    assert.deepEqual(sent.map((m) => m.to), [KNOWN]);
+    assert.deepEqual(sent.map((m) => m.to), [KNOWN, UNKNOWN]);
 
-    // Five wrong tries, then too many, for both; never a word about the age check.
+    // Five wrong tries, then too many, for both.
     const otp = wrongCode(sent);
     for (let i = 0; i < 7; i++) {
       const wrong = await answer('sign-in/email-otp', { email: KNOWN, otp });
       assert.deepEqual(await answer('sign-in/email-otp', { email: UNKNOWN, otp }), wrong);
-      assert.doesNotMatch(wrong.body, /ELIGIBILITY/);
     }
-    // The account that was never there is still not there: registration makes it, as before.
+    // The tries made no account; the next code does.
     await register(UNKNOWN);
-    assert.equal((await post('email-otp/send-verification-otp', { email: UNKNOWN, type: 'sign-in' })).status, 200);
-    assert.deepEqual(sent.map((m) => m.to), [UNKNOWN]);
   });
 
   for (const [request, type] of [
@@ -101,6 +96,13 @@ for (const [name, make] of storeCases) {
     });
   }
 
+  test(`${name}: a request with no address is refused`, async () => {
+    const { post } = server(make);
+    for (const body of [{}, { email: 5 }, { email: null, type: 'forget-password' }]) {
+      for (const path of ['email-otp/send-verification-otp', 'email-otp/request-password-reset']) assert.equal((await post(path, body)).status, 400);
+    }
+  });
+
   test(`${name}: a reset gives an account made with an email code its first password`, async () => {
     const { sent, post, register } = server(make);
     await register(KNOWN);
@@ -116,13 +118,13 @@ for (const [name, make] of storeCases) {
 test('the answer does not wait for the mail, and a mail that fails is logged', async () => {
   let fail!: (err: Error) => void;
   const tasks: Promise<unknown>[] = [];
-  const { signInCode, register, app } = server(memoryStores, { background: (task) => { tasks.push(task); } });
+  const { post, register } = server(memoryStores, { background: (task) => { tasks.push(task); } });
   await register(KNOWN);
   const slow = server(memoryStores, {
     sendEmail: () => new Promise<void>((_, reject) => { fail = reject; }), background: (task) => { tasks.push(task); },
   });
   const before = tasks.length;
-  const res = await slow.signInCode(KNOWN, await registrationCookie(app));
+  const res = await slow.signInCode(KNOWN);
   assert.equal(res.status, 200);
   assert.equal(tasks.length, before + 1);
   const log = mock.method(console, 'error', () => {});
@@ -130,8 +132,8 @@ test('the answer does not wait for the mail, and a mail that fails is logged', a
   await tasks.at(-1);
   assert.equal(log.mock.callCount(), 1);
   log.mock.restore();
-  // No mail, no task: an address with no account.
-  await signInCode(UNKNOWN);
+  // No mail, no task: a reset for an address with no account.
+  assert.equal((await post('email-otp/request-password-reset', { email: UNKNOWN })).status, 200);
   assert.equal(tasks.length, before + 1);
 });
 
@@ -142,11 +144,10 @@ test('the Worker keeps a request running until its mail has gone', async () => {
   };
   const tasks: Promise<unknown>[] = [];
   const log = mock.method(console, 'log', () => {});
-  const call = (path: string, body: object, cookie = '') => worker.fetch(new Request(`http://localhost/v1/auth/${path}`, {
-    method: 'POST', headers: { 'content-type': 'application/json', origin: 'http://localhost', cookie }, body: JSON.stringify(body),
+  const call = (path: string, body: object) => worker.fetch(new Request(`http://localhost/v1/auth/${path}`, {
+    method: 'POST', headers: { 'content-type': 'application/json', origin: 'http://localhost' }, body: JSON.stringify(body),
   }), env as never, { waitUntil: (task) => { tasks.push(task); } });
-  const check = await call('eligibility', { country: 'US', band: 16 });
-  const res = await call('email-otp/send-verification-otp', { email: KNOWN, type: 'sign-in' }, check.headers.get('set-cookie')!.split(';')[0]);
+  const res = await call('email-otp/send-verification-otp', { email: KNOWN, type: 'sign-in' });
   log.mock.restore();
   assert.equal(res.status, 200);
   assert.equal(tasks.length, 1);

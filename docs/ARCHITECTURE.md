@@ -61,12 +61,15 @@ same in dev, on the test server and for players: only the API's address and wher
 - `platform/bugReport.ts` gathers: the picture (`screenPicture.ts`: the 3D view's next frame, and the page over it), this page's
   log (`bugLog.ts`: the console and the game's events), the state of the game and the settings (`bugSources`, from App.vue), the
   device, the last minutes flown where the build has the flight log, and on a dev server the copy, the commit and the code not
-  committed (`/dev-state`, apps/web/devState.ts). E-mail and password fields, and anything marked `data-private`, are blanked.
+  committed (`/dev-state`, apps/web/devState.ts). E-mail and password fields, and anything marked `data-private` (the account page's names and address), are blanked.
 - A page that dies can send nothing, so every 5 s each page leaves its log, state and newest piece of flight on the device
   (`bugStore.ts`, IndexedDB; 1.5 ms on the Blackview, whose frames right after are no longer than others, 2026-12-26). A report takes those of the page before along, and after a crash or a fatal
   error the game asks for one beside the tab.
 - Each is kept on the device until the server has it (the newest 10), and the dialog gives its number then, without waiting for the server. One that finds no server goes at the next start, when the
   device is online again, and is tried again while the game is open: after 30 s, then twice as long each time, to 10 minutes.
+- "Contact me" is offered to a player who is signed in, unticked each time. Ticked, the report goes with the session (`apiSession`) and
+  `contact: true`; the server takes the account from the session. One that waited goes so only while that same player is signed in
+  (`bugContact.ts`; their id stays on the device), else without. Unticked, it goes without the session.
 - The format is core `bugReport.ts`; the server's side is in apps/server/README.md, "Bug reports".
 
 ## Performance
@@ -116,8 +119,8 @@ Every view drawn is a camera pass, and the radio screen is a second one, so scen
   and map editor change them only through pure, undoable edit operations in core
   (`editor/edits.ts`). See RACING.md.
 - **Account sync:** the web profile store syncs with Workers and D1; better-auth handles
-  sessions. Use version and updatedAt for migrations and conflicts. Link the telemetry
-  install ID only with telemetry enabled. Target invariants ([account work](todo/accounts.md)):
+  sessions. Use version and updatedAt for migrations and conflicts. Usage reports stay
+  anonymous: never save or send an install ID with an account, except in a bug report with "Contact me" ticked. Target invariants ([account work](todo/accounts.md)):
   - Explicit signed-in linking preserves the canonical handle and display name.
   - Keep graphics and flight settings local, scope touch and OSD by form factor and
     distinguish controller calibrations by platform and transport. Opt-out overrides recency.

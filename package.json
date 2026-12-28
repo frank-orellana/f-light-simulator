@@ -37,6 +37,7 @@
     "prof": "node apps/web/e2e/prof.ts",
     "alloc": "node --expose-gc scripts/alloc.ts",
     "stats": "node apps/server/scripts/stats.ts",
+    "accounts": "node apps/server/scripts/accounts.ts",
     "bug-reports": "node apps/server/scripts/bugs.ts",
     "places:load": "pnpm --filter @f-light/server places:load",
     "api-test:deploy": "node apps/server/scripts/nodeDeploy.ts",

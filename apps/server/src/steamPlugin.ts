@@ -8,6 +8,7 @@ import type { BetterAuthPlugin, GenericEndpointContext } from 'better-auth';
 import { APIError, createAuthEndpoint, getSessionFromCtx } from 'better-auth/api';
 import { setSessionCookie } from 'better-auth/cookies';
 import { STEAM_TICKET_IDENTITY } from '@f-light/core/gameAccount';
+import { NO_EMAIL } from './stores/auth.ts';
 
 export const STEAM_PROVIDER_ID = 'steam';
 export const STEAM_OPENID_URL = 'https://steamcommunity.com/openid/login';
@@ -125,7 +126,7 @@ export async function resolveOrCreateSteamUser(
   const created = await ctx.context.internalAdapter.createOAuthUser(
     {
       name: profile.name,
-      email: `steam-${steamId}@steam.invalid`,
+      email: `steam-${steamId}${NO_EMAIL}`,
       emailVerified: false,
       image: profile.image,
     },
@@ -270,13 +271,7 @@ export function steamPlugin(config: SteamConfig): BetterAuthPlugin {
           throw ctx.redirect(stored.callbackURL);
         }
 
-        const user = await resolveOrCreateSteamUser(ctx, steamId, config).catch((err: unknown) => {
-          if (!(err instanceof APIError) || err.body?.code !== 'ELIGIBILITY_REQUIRED') throw err;
-          const retry = new URL(stored.callbackURL, ctx.context.baseURL);
-          retry.searchParams.set('authReturn', 'steam');
-          retry.searchParams.set('error', 'eligibility_required');
-          throw ctx.redirect(retry.href);
-        });
+        const user = await resolveOrCreateSteamUser(ctx, steamId, config);
         const session = await ctx.context.internalAdapter.createSession(user.id);
         await setSessionCookie(ctx, { session, user });
         throw ctx.redirect(stored.callbackURL);

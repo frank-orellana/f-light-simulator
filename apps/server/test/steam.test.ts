@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import { STEAM_TICKET_IDENTITY } from '@f-light/core/gameAccount';
-import { mailbox, register, registrationCookie } from './eligibility.ts';
+import { mailbox, register } from './register.ts';
 import assert from 'node:assert/strict';
 import { createApp } from '../src/app.ts';
 import { d1Stores } from '../src/d1/index.ts';
@@ -110,7 +110,7 @@ for (const [name, make] of storeCases) {
     // 2. Callback verifies with Steam, creates user + session cookie, redirects to callbackURL
     const callbackUrl = openIdCallbackUrl(returnTo);
     const cb = await app.request(callbackUrl, {
-      headers: { cookie: stateCookie + '; ' + await registrationCookie(app), 'cf-connecting-ip': '203.0.113.9', 'user-agent': 'SecretUA' },
+      headers: { cookie: stateCookie, 'cf-connecting-ip': '203.0.113.9', 'user-agent': 'SecretUA' },
     });
     assert.equal(cb.status, 302);
     assert.equal(cb.headers.get('location'), `${ORIGIN}/account`);
@@ -269,19 +269,13 @@ test('Steamworks desktop ticket signs in, sets session cookie, and rejects inval
     assert.equal(res.status, 400, String(identity));
   }
 
-  const silent = () => app.request(BASE_URL + '/v1/auth/steam/ticket', {
-    method: 'POST', headers: { 'content-type': 'application/json', origin: ORIGIN },
-    body: JSON.stringify({ ticket: 'deadbeef0123456789abcdef', identity: 'f-light' }),
-  });
-  assert.equal((await silent()).status, 403);
-
+  // The first ticket makes the account.
   const ok = await app.request(`${BASE_URL}/v1/auth/steam/ticket`, {
     method: 'POST',
-    headers: { cookie: await registrationCookie(app), 'content-type': 'application/json', origin: ORIGIN },
+    headers: { 'content-type': 'application/json', origin: ORIGIN },
     body: JSON.stringify({ ticket: 'deadbeef0123456789abcdef', identity: 'f-light' }),
   });
   assert.equal(ok.status, 200);
-  assert.equal((await silent()).status, 200);
   const cookie = cookieHeader(ok);
   assert.ok(cookie.length > 0);
   const body = await ok.json() as { user: { name: string } };
@@ -426,7 +420,7 @@ test('Steam OpenID refuses answers whose signature leaves out claimed_id, or tha
     const returnTo = new URL(start.headers.get('location')!).searchParams.get('openid.return_to')!;
     const cbUrl = new URL(openIdCallbackUrl(returnTo));
     tamper(cbUrl);
-    const cb = await app.request(cbUrl.toString(), { headers: { cookie: cookieHeader(start) + '; ' + await registrationCookie(app) } });
+    const cb = await app.request(cbUrl.toString(), { headers: { cookie: cookieHeader(start) } });
     assert.equal(cb.status, 400, `attempt ${i}`);
     assert.equal(cookieHeader(cb).includes('session_token'), false, `attempt ${i}`);
   }

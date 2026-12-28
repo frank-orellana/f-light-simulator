@@ -54,7 +54,15 @@ export interface BugReport {
 }
 
 /** What the server says of a report it keeps. */
-export interface KeptBug { report: BugReport; receivedAt: number; status: BugStatus; note: string; files: { name: BugFile; type: string; bytes: number }[] }
+export interface KeptBug {
+  report: BugReport;
+  receivedAt: number;
+  status: BugStatus;
+  note: string;
+  files: { name: BugFile; type: string; bytes: number }[];
+  /** Only where the player ticked "Contact me" and still has the account: its address as it is now, null for one without (Steam). */
+  contact?: { email: string | null };
+}
 
 const LETTERS = 'ABCDEFGHJKMNPQRSTVWXYZ23456789'; // none that look alike
 const ID = new RegExp(`^\\d{4}-[${LETTERS}]{5}$`);
@@ -76,11 +84,14 @@ export const bugFileName = (name: BugFile, type: string) => `${name}.${(BUG_FILE
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const text = (v: unknown, most: number = BUG_LIMITS.text): v is string => typeof v === 'string' && v.length <= most;
 
-/** The report with only the fields known here, or what is wrong with it. */
-export function validateBugReport(value: unknown): { ok: true; value: BugReport } | { ok: false; error: string } {
+/**
+ * The report with only the fields known here, or what is wrong with it. `contact` comes beside those fields in what is sent:
+ * the player ticked "Contact me". Whose account that is only the session says, never the report.
+ */
+export function validateBugReport(value: unknown): { ok: true; value: BugReport; contact: boolean } | { ok: false; error: string } {
   const bad = (error: string) => ({ ok: false as const, error });
   if (!value || typeof value !== 'object') return bad('not an object');
-  const r = value as Partial<Record<keyof BugReport, unknown>>;
+  const r = value as Partial<Record<keyof BugReport | 'contact', unknown>>;
   if (r.v !== BUG_REPORT_VERSION) return bad('version');
   if (!isBugId(r.id)) return bad('id');
   if (!BUG_KINDS.includes(r.kind as BugKind)) return bad('kind');
@@ -89,9 +100,11 @@ export function validateBugReport(value: unknown): { ok: true; value: BugReport 
   if (!text(r.appVersion) || !text(r.stage) || !text(r.browser)) return bad('build');
   if (r.runtime !== undefined && !isRuntime(r.runtime)) return bad('runtime');
   if (r.installId !== undefined && !(typeof r.installId === 'string' && UUID.test(r.installId))) return bad('installId');
+  if (r.contact !== undefined && typeof r.contact !== 'boolean') return bad('contact');
   if (!r.info || typeof r.info !== 'object' || Array.isArray(r.info) || JSON.stringify(r.info).length > BUG_LIMITS.info) return bad('info');
   return {
     ok: true,
+    contact: r.contact === true,
     value: {
       v: BUG_REPORT_VERSION, id: r.id, kind: r.kind as BugKind, at: r.at, description: r.description, appVersion: r.appVersion, stage: r.stage,
       ...(r.runtime !== undefined && { runtime: r.runtime }), browser: r.browser,

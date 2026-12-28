@@ -10,9 +10,7 @@ import { emptyOsdLayout, type Orientation, type OsdPlacement, type OsdSettings, 
 import { windIn, type WindSetting } from '@f-light/core/wind';
 import { setLanguage } from '../i18n';
 import { buzz } from '../input/haptics';
-import { linkTelemetryInstall, type AccountUser } from '../platform/account';
-import { reportAsyncError } from '../platform/errors';
-import { setTelemetryEnabled, telemetryInstallId } from '../platform/telemetry';
+import { setTelemetryEnabled } from '../platform/telemetry';
 
 export interface ProfileSettingsDeps {
   profile: Ref<Profile>;
@@ -21,7 +19,6 @@ export interface ProfileSettingsDeps {
   flown: Ref<string | undefined>;
   settingsOpen: Ref<boolean>;
   editingLayout: Ref<boolean>;
-  accountUser: Ref<AccountUser | null>;
   selectedPad: () => Parameters<typeof buzz>[0];
   save: () => void;
 }
@@ -89,10 +86,6 @@ export function useProfileSettings(deps: ProfileSettingsDeps) {
   function changeTelemetry(on: boolean) {
     deps.profile.value.telemetry = on;
     setTelemetryEnabled(on);
-    if (on && deps.accountUser.value) {
-      const installId = telemetryInstallId();
-      if (installId) linkTelemetryInstall(installId).catch(reportAsyncError);
-    }
     deps.save();
   }
   function changeTouch(mode: TouchMode) {

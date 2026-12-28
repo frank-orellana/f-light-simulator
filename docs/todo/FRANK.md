@@ -9,7 +9,8 @@ here: what to do, what to look for, and a link to the details, which stay in the
 
 ## With the radio and other controllers
 The controllers app lists them for the browser you open it in, tab **To check**.
-That app is being written again (CONTROLLER_SETUP.md), so these can wait for the new one.
+That app is being written again (CONTROLLER_SETUP.md), so these can wait for the new one, except the
+last: guided calibration is the game's own setup, which stays.
 - [ ] The Pocket over Bluetooth: Chrome on Android, Firefox on Android, and the desktop app.
       [How to connect it](to-test/controllers.md).
 - [ ] HOTAS One: say which two buttons should move the flaps. B3 and B4 have them now.
@@ -55,6 +56,8 @@ In one session, in this order. Details: [platforms.md](platforms.md), "Quest 3 i
       and minigolf sets too: neither has a map yet.
 
 ## On phones and the desktop app
+- [ ] Chrome 160, now on two of your devices (which: ____ and ____): does the game start, with its shadows? Best before
+      5 January, when everyone gets it. The Android app is a check of its own. [Steps](to-test/platforms.md), 10.
 - [ ] Safari on an iPhone: does the game open and fly? Its test version failed here on a drawing error ([bugs.md](bugs.md)).
 - [ ] The Android app on the kPad: a cold start and a free flight.
 - [ ] The Windows installer: install it, fly, uninstall it. Not tried yet.
@@ -75,8 +78,6 @@ step: [accounts.md](accounts.md).
 - [ ] A mail service: Resend (recommended) or Postmark.
 - [ ] Cloudflare: the domain, and separate addresses for testing and for players.
 - [ ] A Google Cloud project, if players should sign in with Google.
-- [ ] Should signing in link this device's usage reports to the account? It does today, so they stop being anonymous then.
-      Suggested: remove the link ([bugs.md](bugs.md), "shared devices").
 - [ ] A lawyer or adviser: the LLC, the terms and the privacy notice (with players under 13 as guests, and whether
       the game counts as made for a general audience), and the map data's licence (OpenStreetMap) next to a
       store's copy protection.

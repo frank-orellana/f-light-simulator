@@ -1,5 +1,5 @@
 import { test } from 'node:test';
-import { mailbox, register } from './eligibility.ts';
+import { mailbox, register } from './register.ts';
 import assert from 'node:assert/strict';
 import { cloudProfile, defaultProfile, type Profile } from '@f-light/core/profile';
 import { mergeProfile } from '@f-light/core/profileMerge';
@@ -7,13 +7,11 @@ import { recordTutorialCompletion } from '@f-light/core/progress';
 import { createApp } from '../src/app.ts';
 import { d1Stores } from '../src/d1/index.ts';
 import { memoryStores } from '../src/stores/index.ts';
-import { MAX_USER_INSTALLS } from '../src/stores/profiles.ts';
 import { sqliteD1 } from './sqliteD1.ts';
 
 const ORIGIN = 'https://fly.example';
 const BASE_URL = 'https://api.fly.example';
 const TEST_SECRET = 'test-auth-secret-with-at-least-32-characters-0123456789';
-const INSTALL_ID = '3F2C1A9E-8B7D-4C6E-9F10-112233445566';
 
 function cookieHeader(res: Response): string {
   const list = res.headers.getSetCookie?.() ?? [];
@@ -38,7 +36,7 @@ const storeCases = [
 ] as const;
 
 for (const [name, make] of storeCases) {
-  test(`${name}: profile GET/PUT, conflict detection, install linking, export, and delete cleanup`, async () => {
+  test(`${name}: profile GET/PUT, conflict detection, export, and delete cleanup`, async () => {
     let clock = 1_700_000_000_000;
     const { stores, db } = make();
     const app = createApp({
@@ -51,7 +49,6 @@ for (const [name, make] of storeCases) {
     // Unauthenticated requests are rejected
     assert.equal((await app.request(`${BASE_URL}/v1/profile`)).status, 401);
     assert.equal((await app.request(`${BASE_URL}/v1/profile`, { method: 'PUT', body: '{}' })).status, 401);
-    assert.equal((await app.request(`${BASE_URL}/v1/account/install`, { method: 'POST', body: '{}' })).status, 401);
     assert.equal((await app.request(`${BASE_URL}/v1/account/export`)).status, 401);
 
     const { cookie, userId } = await signUp(app);
@@ -166,27 +163,7 @@ for (const [name, make] of storeCases) {
       await assert.rejects(() => stores.profiles.save('nonexistent-user', cloudProfile(defaultProfile()), 0));
     }
 
-    // Link telemetry install id (rejects non-UUID, normalizes case, idempotent)
-    assert.equal((await app.request(`${BASE_URL}/v1/account/install`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', cookie },
-      body: JSON.stringify({ installId: 'not-a-uuid' }),
-    })).status, 400);
-
-    const link1 = await app.request(`${BASE_URL}/v1/account/install`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', cookie },
-      body: JSON.stringify({ installId: INSTALL_ID }),
-    });
-    assert.equal(link1.status, 204);
-    clock += 1000;
-    assert.equal((await app.request(`${BASE_URL}/v1/account/install`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', cookie },
-      body: JSON.stringify({ installId: INSTALL_ID.toLowerCase() }),
-    })).status, 204);
-
-    // Account data export includes user, linked accounts (no secrets), profile, and installs
+    // Account data export includes user, linked accounts (no secrets) and profile: nothing about usage reports, which no account owns
     const exportRes = await app.request(`${BASE_URL}/v1/account/export`, { headers: { cookie } });
     assert.equal(exportRes.status, 200);
     const exported = await exportRes.json() as {
@@ -194,7 +171,6 @@ for (const [name, make] of storeCases) {
       user: { id: string; email: string; name: string };
       linkedAccounts: Array<{ providerId: string; password?: unknown }>;
       profile: Profile;
-      installs: Array<{ installId: string; linkedAt: number }>;
     };
     assert.equal(exported.user.id, userId);
     assert.equal(exported.user.email, 'pilot@example.com');
@@ -204,19 +180,7 @@ for (const [name, make] of storeCases) {
     assert.equal(exported.profile.language, 'en');
     assert.ok(!('graphics' in exported.profile || 'flight' in exported.profile));
     assert.deepEqual(Object.keys(exported.linkedAccounts[0]).sort(), ['accountId', 'createdAt', 'providerId']);
-    assert.equal(exported.installs.length, 1);
-    assert.deepEqual(exported.installs, [{ installId: INSTALL_ID.toLowerCase(), linkedAt: clock - 1000 }]);
-
-    // Cap per-user linked installs, keeping the newest MAX_USER_INSTALLS entries.
-    const extraTotal = MAX_USER_INSTALLS + 5;
-    for (let i = 0; i < extraTotal; i++) {
-      const suffix = i.toString(16).padStart(12, '0');
-      await stores.profiles.linkInstall(userId, `00000000-0000-4000-8000-${suffix}`, clock + 10_000 + i);
-    }
-    const capped = await stores.profiles.listInstalls(userId);
-    assert.equal(capped.length, MAX_USER_INSTALLS);
-    assert.equal(capped[0].installId, `00000000-0000-4000-8000-${(5).toString(16).padStart(12, '0')}`);
-    assert.equal(capped[capped.length - 1].installId, `00000000-0000-4000-8000-${(extraTotal - 1).toString(16).padStart(12, '0')}`);
+    assert.deepEqual(Object.keys(exported).sort(), ['deleteAt', 'exportedAt', 'linkedAccounts', 'profile', 'user']);
 
     const change = (action: string, origin = ORIGIN, id = userId) => app.request(BASE_URL + '/v1/account/deletion', {
       method: 'POST', headers: { 'content-type': 'application/json', origin, cookie },
@@ -241,7 +205,6 @@ for (const [name, make] of storeCases) {
     assert.equal(bigDel.status, 413);
     assert.deepEqual(await bigDel.json(), { error: 'too_large' });
     for (const [method, path, body] of [
-      ['POST', '/v1/account/install', { installId: INSTALL_ID }],
       ['PATCH', '/v1/account/identity', { displayName: 'New Name' }],
       ['POST', '/v1/account/password', { newPassword: 'another-valid-password' }],
     ] as const) {
@@ -277,10 +240,8 @@ for (const [name, make] of storeCases) {
     await stores.auth.purgeDue(clock);
     assert.equal((await app.request(BASE_URL + '/v1/account/export', { headers: { cookie } })).status, 401);
     assert.equal(await stores.profiles.get(userId), null);
-    assert.deepEqual(await stores.profiles.listInstalls(userId), []);
     if (db) {
       assert.equal((db.raw.prepare('SELECT COUNT(*) AS n FROM user_profiles').get() as { n: number }).n, 0);
-      assert.equal((db.raw.prepare('SELECT COUNT(*) AS n FROM user_installs').get() as { n: number }).n, 0);
     }
   });
 }
@@ -304,7 +265,7 @@ test('a browser on another site cannot write the profile; export and deletion re
   assert.equal((await put(ORIGIN)).status, 200);
   assert.equal((await put()).status, 200); // no Origin: not a browser on another site
   // The account's writes refuse it the same way, before they read the body or the session.
-  for (const [method, path] of [['PATCH', '/v1/account/identity'], ['POST', '/v1/account/password'], ['POST', '/v1/account/install']]) {
+  for (const [method, path] of [['PATCH', '/v1/account/identity'], ['POST', '/v1/account/password']]) {
     const res = await app.request(`${BASE_URL}${path}`, { method, headers: { 'content-type': 'application/json', origin: 'https://evil.example' }, body: '{}' });
     assert.equal(res.status, 403, path);
     assert.deepEqual(await res.json(), { error: 'invalid_origin' }, path);

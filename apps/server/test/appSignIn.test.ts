@@ -37,18 +37,14 @@ function server() {
 }
 type Server = ReturnType<typeof server>;
 
-const ELIGIBLE = { country: 'US', band: 16 };
 const bearer = (token: string) => ({ authorization: `Bearer ${token}` });
 const cookiesOf = (res: Response) => res.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ');
 
 /** A new player signs in from the app with an email code; answers the token. */
 async function appSignIn({ call, code }: Server): Promise<string> {
-  const check = await call(APP, 'POST', '/v1/auth/eligibility', ELIGIBLE);
-  const { proof } = await check.json() as { proof: string };
-  assert.ok(proof);
-  const send = await call(APP, 'POST', '/v1/auth/email-otp/send-verification-otp', { email: EMAIL, type: 'sign-in' }, { 'x-registration-proof': proof });
+  const send = await call(APP, 'POST', '/v1/auth/email-otp/send-verification-otp', { email: EMAIL, type: 'sign-in' });
   assert.equal(send.status, 200);
-  const res = await call(APP, 'POST', '/v1/auth/sign-in/email-otp', { email: EMAIL, otp: code() }, { 'x-registration-proof': proof });
+  const res = await call(APP, 'POST', '/v1/auth/sign-in/email-otp', { email: EMAIL, otp: code() });
   assert.equal(res.status, 200);
   const token = res.headers.get('set-auth-token');
   assert.ok(token);
@@ -99,18 +95,14 @@ test('a token tampered with, or without its signature, is refused', async () => 
   }
 });
 
-test('the website, any other origin and none get no token, no proof and no exposed header', async () => {
+test('the website, any other origin and none get no token and no exposed header', async () => {
   const s = server();
   await appSignIn(s);
   for (const origin of [WEB, 'https://localhost:5173', 'http://localhost', 'https://evil.example', null]) {
-    const check = await s.call(origin, 'POST', '/v1/auth/eligibility', ELIGIBLE);
-    if (check.ok) assert.deepEqual(await check.json(), { eligible: true });
     await s.call(WEB, 'POST', '/v1/auth/email-otp/send-verification-otp', { email: EMAIL, type: 'sign-in' });
     const res = await s.call(origin, 'POST', '/v1/auth/sign-in/email-otp', { email: EMAIL, otp: s.code() });
-    for (const answer of [check, res]) {
-      assert.equal(answer.headers.get('set-auth-token'), null, `${origin}`);
-      assert.equal(answer.headers.get('access-control-expose-headers'), null, `${origin}`);
-    }
+    assert.equal(res.headers.get('set-auth-token'), null, `${origin}`);
+    assert.equal(res.headers.get('access-control-expose-headers'), null, `${origin}`);
     if (origin !== WEB) continue;
     // The website's cookie, as before: HTTP-only, and enough by itself.
     assert.equal(res.status, 200);
@@ -134,9 +126,6 @@ test("a page at the app's origin cannot use the website's cookie, nor turn it in
   assert.equal(await stolen.json(), null);
   assert.equal(stolen.headers.get('set-auth-token'), null);
   assert.equal((await s.call(APP, 'GET', '/v1/profile', undefined, { cookie })).status, 401);
-  // The proof's header carries a proof, never another cookie.
-  const smuggled = await s.call(APP, 'GET', '/v1/auth/get-session', undefined, { 'x-registration-proof': `1; ${cookie}` });
-  assert.equal(await smuggled.json(), null);
 });
 
 test('CORS: the app may send its token but no cookies; other origins gain nothing', async () => {
@@ -150,18 +139,7 @@ test('CORS: the app may send its token but no cookies; other origins gain nothin
   const web = await ask(WEB);
   assert.equal(web.headers.get('access-control-allow-origin'), WEB);
   assert.equal(web.headers.get('access-control-allow-credentials'), 'true');
-  assert.doesNotMatch(web.headers.get('access-control-allow-headers')!, /Proof/);
   for (const origin of ['http://localhost', 'https://localhost:8443', 'https://evil.example', 'null']) {
     assert.equal((await ask(origin)).headers.get('access-control-allow-origin'), null, origin);
   }
-});
-
-test('a new account from the app still needs its proof', async () => {
-  const s = server();
-  const check = await s.call(APP, 'POST', '/v1/auth/eligibility', ELIGIBLE);
-  const { proof } = await check.json() as { proof: string };
-  await s.call(APP, 'POST', '/v1/auth/email-otp/send-verification-otp', { email: EMAIL, type: 'sign-in' }, { 'x-registration-proof': proof });
-  const res = await s.call(APP, 'POST', '/v1/auth/sign-in/email-otp', { email: EMAIL, otp: s.code() }, { 'x-registration-proof': '9999999999999.forged' });
-  assert.equal(res.status, 403);
-  assert.equal(s.sessions().n, 0);
 });

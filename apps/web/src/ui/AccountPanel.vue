@@ -3,17 +3,17 @@ import { saveFile } from '../platform/androidApp';
 import { reportAsyncError } from '../platform/errors';
 
 import { computed, onMounted, ref, watch } from 'vue';
-import { ACCOUNT_AGES } from '@f-light/core/eligibility';
 import { validateDisplayName, validateHandle } from '@f-light/core/account';
 import { i18n, t } from '../i18n';
 import {
-  accountDeletion, changePassword, checkEligibility, checkHandleAvailable, exportAccountData, fetchProviders,
+  accountDeletion, changePassword, checkHandleAvailable, exportAccountData, fetchProviders,
   fetchSession, hasAccountApi, listLinkedAccounts, sendEmailOtp, setInitialPassword,
   resetPasswordWithOtp, signInWithEmailOtp, signInWithPassword, signOutAccount, startGoogleAuth, startSteamAuth,
-  unlinkProvider, updateIdentity, registrationOpen,
+  unlinkProvider, updateIdentity,
   type AccountUser, type AuthProviders, type LinkedAccount,
 } from '../platform/account';
 import { cancelSignIn, signInByBrowser, signInOutcome, signInWaiting, signsInByBrowser } from '../platform/appSignIn';
+import { setUnder13, under13 } from '../platform/under13';
 
 const props = defineProps<{
   user: AccountUser | null;
@@ -41,29 +41,6 @@ watch(() => props.user?.id, async (id) => {
 }, { immediate: true });
 const message = ref('');
 const error = ref('');
-
-const country = ref('');
-const band = ref<number | null>(null);
-const stage = ref<'choice' | 'registration' | 'ready' | 'signin' | 'guest'>('choice');
-const countries = computed(() => {
-  const names = new Intl.DisplayNames([i18n.realCurrentLang], { type: 'region' });
-  return Object.keys(ACCOUNT_AGES).map(code => ({ code, label: names.of(code) ?? code }))
-    .sort((a, b) => a.label.localeCompare(b.label, i18n.realCurrentLang));
-});
-
-async function onEligibility() {
-  if (!country.value || band.value === null) return;
-  clearNotice();
-  busy.value = true;
-  const res = await checkEligibility(country.value, band.value);
-  busy.value = false;
-  if (!res.ok) { error.value = formatError(res.code); return; }
-  if (!res.data.eligible) emit('optOut');
-  passwordMode.value = false;
-  stage.value = res.data.eligible ? 'ready' : 'guest';
-  country.value = '';
-  band.value = null;
-}
 
 // Sign-in form state (one-time code first, optional password toggle)
 const email = ref('');
@@ -95,13 +72,6 @@ function formatError(code: string): string {
   return known[code] ?? t.account.errors.generic;
 }
 
-/** Of Google and Steam. A new player is asked first whether they may register. */
-function showSignInError(code: string) {
-  const mayRegister = code === 'eligibility_required' || code === 'unable_to_create_user';
-  if (mayRegister) stage.value = 'registration';
-  error.value = formatError(mayRegister ? 'eligibility_required' : code);
-}
-
 function clearNotice() {
   message.value = '';
   error.value = '';
@@ -124,10 +94,7 @@ async function refreshDetails() {
 }
 
 watch(() => props.user, (u) => {
-  if (!u) {
-    stage.value = 'choice';
-    passwordMode.value = resetting.value = false;
-  }
+  if (!u) passwordMode.value = resetting.value = false;
   if (!u) email.value = otp.value = otpSentTo.value = password.value = currentPw.value = newPw.value = '';
   displayNameInput.value = u?.name ?? '';
   handleInput.value = u?.handle ?? '';
@@ -139,12 +106,22 @@ watch(() => props.user, (u) => {
 onMounted(() => {
   const url = new URL(location.href);
   if (['google', 'steam'].includes(url.searchParams.get('authReturn') ?? '')) {
-    showSignInError(url.searchParams.get('error') ?? '');
+    error.value = formatError(url.searchParams.get('error') ?? '');
     for (const key of ['authReturn', 'error', 'error_description']) url.searchParams.delete(key);
     history.replaceState(history.state, '', url);
   }
   refreshDetails().catch(reportAsyncError);
 });
+
+/** No account: what was typed goes, and so do usage reports. A sign-in under way in the browser no longer counts. */
+function onUnder13() {
+  setUnder13(true);
+  cancelSignIn();
+  emit('optOut');
+  showReset(false);
+  passwordMode.value = false;
+  email.value = '';
+}
 
 function clearCode() {
   otpSentTo.value = otp.value = newPw.value = '';
@@ -160,20 +137,14 @@ function showReset(show: boolean) {
 async function onSendOtp() {
   clearNotice();
   if (!email.value.trim()) return;
-  if (stage.value === 'ready' && !registrationOpen()) {
-    stage.value = 'registration';
-    clearCode();
-    error.value = formatError('eligibility_required');
-    return;
-  }
   busy.value = true;
   const res = await sendEmailOtp(email.value, resetting.value ? 'forget-password' : 'sign-in', i18n.realCurrentLang);
   busy.value = false;
   if (!res.ok) { error.value = formatError(res.code); return; }
   otpSentTo.value = email.value.trim();
   otp.value = password.value = '';
-  // Signing in, or resetting a password, never says whether the address has an account.
-  message.value = stage.value === 'ready' ? t.account.codeSent(otpSentTo.value) : t.account.codeIfRegistered;
+  // A reset never says whether the address has an account; a sign-in code goes to any address.
+  message.value = resetting.value ? t.account.codeIfRegistered : t.account.codeSent(otpSentTo.value);
 }
 
 async function onVerifyOtp() {
@@ -224,7 +195,7 @@ watch(signInOutcome, (outcome) => {
   if (!outcome) return;
   signInOutcome.value = null;
   clearNotice();
-  if (!outcome.ok) showSignInError(outcome.code);
+  if (!outcome.ok) error.value = formatError(outcome.code);
   else if (outcome.link) {
     message.value = t.account.linked(providerLabel(outcome.provider));
     refreshDetails().catch(reportAsyncError);
@@ -377,54 +348,25 @@ function onSyncClick() {
       <div class="btns"><button @click="cancelSignIn">{{ t.account.browserCancel }}</button></div>
     </section>
 
-    <template v-if="!hasAccountApi() || !providers.configured">
+    <section v-if="!user && under13" class="card" role="status">
+      <h2>{{ t.account.guestTitle }}</h2>
+      <p class="sd">{{ t.account.guestNote }}</p>
+      <div class="btns"><button @click="setUnder13(false)">{{ t.account.somebodyElse }}</button></div>
+    </section>
+
+    <template v-else-if="!hasAccountApi() || !providers.configured">
       <section class="card">
         <h2>{{ t.account.signInTitle }}</h2>
         <p class="sd">{{ t.account.offlineNote }}</p>
       </section>
     </template>
 
-    <section v-else-if="!user && stage !== 'signin' && stage !== 'ready'" class="card">
-      <h2>{{ t.account.signInTitle }}</h2>
-      <p class="sd">{{ t.account.signInNote }}</p>
-      <div v-if="stage === 'choice'" class="btns">
-        <button class="primary" @click="stage = 'signin'; clearNotice()">{{ t.account.existing }}</button>
-        <button @click="stage = 'registration'; clearCode()">{{ t.account.register }}</button>
-      </div>
-      <p v-else-if="stage === 'guest'" role="status">{{ t.account.guestOnly }}</p>
-      <template v-else>
-        <p class="sd">{{ t.account.ageNote }}</p>
-        <div class="field">
-          <label for="acc-country">{{ t.account.country }}</label>
-          <select id="acc-country" v-model="country" :disabled="busy">
-            <option disabled value="">{{ t.account.choose }}</option>
-            <option v-for="item in countries" :key="item.code" :value="item.code">{{ item.label }}</option>
-          </select>
-        </div>
-        <div class="field">
-          <label for="acc-age">{{ t.account.age }}</label>
-          <select id="acc-age" v-model="band" :disabled="busy">
-            <option disabled :value="null">{{ t.account.choose }}</option>
-            <option :value="12">{{ t.account.under13 }}</option>
-            <option v-for="n in [13, 14, 15]" :key="n" :value="n">{{ n }}</option>
-            <option :value="16">{{ t.account.over16 }}</option>
-          </select>
-        </div>
-        <div class="btns">
-          <button class="primary" :disabled="busy || !country || band === null" @click="onEligibility">{{ t.account.proceed }}</button>
-          <button :disabled="busy" @click="stage = 'choice'">{{ t.account.existing }}</button>
-        </div>
-      </template>
-      <p v-if="error" class="status err" role="alert">{{ error }}</p>
-    </section>
-
     <template v-else-if="!user">
       <section class="card">
         <h2>{{ resetting ? t.account.resetPassword : t.account.signInTitle }}</h2>
         <template v-if="!resetting">
           <p class="sd">{{ t.account.signInNote }}</p>
-          <p v-if="stage === 'ready'" class="sd">{{ t.account.registerNote }}</p>
-          <button v-else :disabled="busy" @click="stage = 'registration'; clearCode()">{{ t.account.register }}</button>
+          <p class="sd">{{ t.account.registerNote }}</p>
         </template>
 
         <div class="field">
@@ -459,7 +401,7 @@ function onSyncClick() {
                 <button :disabled="busy" @click="onSendOtp">{{ t.account.resendCode }}</button>
               </template>
               <button v-if="resetting" :disabled="busy" @click="showReset(false)">{{ t.account.backToSignIn }}</button>
-              <button v-else-if="providers.emailPassword && stage !== 'ready'" :disabled="busy" @click="passwordMode = true; clearCode()">
+              <button v-else-if="providers.emailPassword" :disabled="busy" @click="passwordMode = true; clearCode()">
                 {{ t.account.usePasswordInstead }}
               </button>
             </div>
@@ -484,8 +426,9 @@ function onSyncClick() {
           </div>
         </template>
 
-        <p v-if="message" class="status ok" role="status">{{ message }}</p>
+        <p v-if="message" class="status ok" data-private role="status">{{ message }}</p>
         <p v-if="error" class="status err" role="alert">{{ error }}</p>
+        <button v-if="!resetting" class="link" :disabled="busy" @click="onUnder13">{{ t.account.under13 }}</button>
       </section>
 
       <section v-if="!resetting && (providers.google || providers.steam)" class="card">
@@ -507,7 +450,7 @@ function onSyncClick() {
       <section class="card">
         <h2>{{ t.account.signedInTitle }}</h2>
         <div class="row">
-          <div class="rl">
+          <div class="rl" data-private>
             <b>{{ user.name || t.account.displayNamePlaceholder }}<span v-if="user.handle" class="handle-tag"> @{{ user.handle }}</span></b>
             <span v-if="visibleEmail" class="hp">{{ visibleEmail }}</span>
           </div>
@@ -526,14 +469,14 @@ function onSyncClick() {
         <div class="field">
           <label for="acc-display-name">{{ t.account.displayName }}</label>
           <input
-            id="acc-display-name" v-model="displayNameInput" type="text" maxlength="32"
+            id="acc-display-name" v-model="displayNameInput" data-private type="text" maxlength="32"
             :placeholder="t.account.displayNamePlaceholder" :disabled="busy"
           >
         </div>
         <div class="field">
           <label for="acc-handle">{{ t.account.handle }}</label>
           <input
-            id="acc-handle" v-model="handleInput" type="text" maxlength="25"
+            id="acc-handle" v-model="handleInput" data-private type="text" maxlength="25"
             :placeholder="t.account.handlePlaceholder" :disabled="busy" @blur="onCheckHandle"
           >
           <span v-if="handleStatus" class="hp">{{ handleStatus }}</span>
@@ -619,11 +562,11 @@ function onSyncClick() {
 .hp { display: block; margin-top: 2px; font-size: 13px; line-height: 1.35; color: #a9bac9; overflow-wrap: anywhere; }
 .field { display: flex; flex-direction: column; gap: 4px; padding: 6px 0; }
 .field label { font-size: 13px; font-weight: 600; color: #c3d0db; }
-.field input, .field select {
+.field input {
   font: inherit; color: inherit; background: #0d141c; border: 1px solid #2c3d4e;
   border-radius: 10px; min-height: 44px; padding: 0 12px; box-sizing: border-box; width: 100%;
 }
-.field select:focus-visible, .field input:focus-visible, button:focus-visible { outline: 3px solid #6fd0ff; outline-offset: 2px; }
+.field input:focus-visible, button:focus-visible { outline: 3px solid #6fd0ff; outline-offset: 2px; }
 button {
   font: inherit; color: inherit; cursor: pointer; border: 1px solid #2c3d4e; background: #17222e;
   border-radius: 10px; min-height: 44px; padding: 0 14px; font-weight: 600;

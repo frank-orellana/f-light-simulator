@@ -57,7 +57,8 @@ It runs the web store against simulated storage and HTTP responses.
 
 The web client and identity endpoint use the same validation in `packages/core/src/account.ts`.
 The server also checks names during registration. An unsuitable provider or sign-up name
-falls back to Pilot. Existing accounts keep their names until edited or reviewed.
+falls back to Pilot. A new player from Google always starts as Pilot, since a Google name is
+often the real one, and chooses a name in Settings; a Steam name is used. Existing accounts keep their names until edited or reviewed.
 
 For comparisons, normalize Unicode, remove marks and invisible formatting, and fold common
 look-alikes and digit substitutions. Check reserved roles and f-light variants, plus English
@@ -78,12 +79,8 @@ immediately and deleted on subsequent renames or clears. Availability checks are
 ## Registration and retention
 
 Guests can play without registration. A new account asks for no age and no country (Frank, 2026-12-28):
-an emailed code, Google or Steam makes it, and the same form signs in an existing player. Beside it stand links
-to the terms and the privacy notice, which say who may have an account.
-
-> Until "No age or country questions" in [todo/accounts.md](todo/accounts.md#no-age-or-country-questions) is done,
-> the code still asks both and refuses an account without them. "Emailed codes", "How the session travels" and
-> "Local development" below already say how it works after that.
+an emailed code, Google or Steam makes it, and the same form signs in an existing player. Links
+to the terms and the privacy notice, which say who may have an account, join it once those pages exist.
 
 ### Players under 13
 
@@ -94,7 +91,7 @@ before we keep anything about that child, or for its deletion. The
 | Who tells us | What happens |
 | --- | --- |
 | The player, with **I'm under 13** under the sign-in form | No account. Guest play stays open, and usage reports go off on that device. The device keeps the answer to itself and shows "You can play as a guest" in place of the form, with a button for when somebody else uses the device |
-| A parent, a message or a bug report about an account | We delete that account and its data |
+| A parent, a message or a bug report about an account | We delete that account and its data: `pnpm accounts delete <email or handle>` ("Export and deletion") |
 | A store or system age signal | None is read. Reading one would count as knowing the age, so it needs its own decision first |
 
 The terms say that an account is for players of 13 and older, and that younger ones play as guests. The EU's
@@ -121,15 +118,22 @@ What stays ours with such a service:
 ### Export and deletion
 
 In Settings, a player can download JSON containing public identity, account email,
-linked provider identifiers, cloud profile, installation links and any deletion deadline.
+linked provider identifiers, cloud profile and any deletion deadline.
 Session tokens, passwords, provider secrets and local device settings are excluded.
+Usage reports are too: they are anonymous, and nothing says which account an install id belongs to, except a bug report on
+which the player ticked "Contact me" ([DECISIONS.md](DECISIONS.md)). Bug reports are left out as well. Deleting the account takes it
+off them; they stay until their 180 days are over.
 
 Scheduling requires a session less than 24 hours old. The default cancellation window is
 seven days. Repeating a request does not extend it. Sign-in does not cancel deletion.
 Until the deadline, use Settings on any signed-in device to cancel. The daily 03:00 UTC
-job deletes due accounts, sessions, provider links, cloud profiles and installation links.
+job deletes due accounts, sessions, provider links and cloud profiles.
 Usage events and errors follow their own 180-day schedule. Sign out to clear local state
 on a shared device. Check backups, provider retention and store requirements before launch.
+
+Frank deletes an account at once with `pnpm accounts delete <email or handle> --yes`; without `--yes` it only shows which
+one it found. `--from` names another server. It needs that server's admin token, and the daily job deletes through the same code
+(`AuthStore.deleteUser`), so whatever new belongs to an account is added there.
 
 ## Emailed codes
 
@@ -142,6 +146,10 @@ A request for a code tells nobody whether an address has an account.
   nothing and answered alike: "If your account is registered with us, we will send you a 6-digit code. Check your inbox."
 - **No registration with a password alone**: `/v1/auth/sign-up/email` is closed (`disabledPaths`, `auth.ts`), as it
   told whether an address has an account and never checked that the address is the player's.
+- **Limit**: 5 codes an hour and 10 a day for one address (`CODE_LIMITS`, `stores/auth.ts`), sign-in and reset together,
+  beside the limit per IP. Over it every address gets the same 429 `TOO_MANY_CODES`, with an account or not, and the
+  code mailed last still works. The database counts, so all Workers share it; it keeps the times and the address as a
+  hash keyed with `AUTH_SECRET`, which the daily job removes after a day.
 - **Timing**: the answer does not wait for the mail (the Worker finishes it with `waitUntil`). A mail that fails is
   logged as `code email failed`; the player is not told.
 - A reset code asked for an address with no account is stored as one no guess matches, so that wrong tries count
@@ -180,6 +188,7 @@ Server: `appSignInPlugin.ts`. App: `platform/signInFlow.ts` (the rules), `appSig
    and answered as the email sign-in is, with the token in the header.
 
 - **A new player** gets their account in step 3, as on the web.
+- **Google's tokens** only prove who somebody is. No sign-in or link stores them, here or on the website (`auth.ts`, `databaseHooks.account`).
 - **Linking** happens in step 3 too: the app sends its own session with the code, and only if the same player is still signed in.
   So nobody's link can attach an account or sign a player in to another's. An account is never linked by its email address alone.
 - **Cancelled, too late, or an earlier press's answer**: the panel says so, and the player can press again. The newest press counts.

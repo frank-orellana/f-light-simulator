@@ -7,13 +7,13 @@
 //   --all                             the done ones too
 //   --from test                       our test server; or any name in ~/.f-light/bug-servers.json: { "test": { "url": "https://...", "token": "its ADMIN_TOKEN" } }
 // The folder: bug-reports in D:\dev\flight-simulator where there is one, else ~/.f-light-sim/bug-reports; F_LIGHT_BUGS_DIR overrides it.
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { bugFileName, type KeptBug } from '@f-light/core/bugReport';
-import { readDevToken } from '../../../scripts/devAdminToken.ts';
 import { help } from '../../../scripts/help.ts';
+import { fail, ownerApi } from './ownerApi.ts';
 
 help(import.meta.url);
 const { values: args, positionals } = parseArgs({
@@ -21,24 +21,10 @@ const { values: args, positionals } = parseArgs({
   options: { all: { type: 'boolean' }, from: { type: 'string', default: 'local' }, note: { type: 'string' } },
 });
 
-function fail(message: string): never {
-  console.error(message);
-  process.exit(1);
-}
-
-function serverOf(name: string): { url: string; token?: string } {
-  // The local server's own token, made by pnpm dev (scripts/devAdminToken.ts).
-  if (name === 'local') return { url: `http://127.0.0.1:${process.env.API_PORT ?? 8787}`, token: readDevToken() };
-  const file = join(homedir(), '.f-light', 'bug-servers.json');
-  const known = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) as Record<string, { url: string; token?: string }> : {};
-  return known[name] ?? fail(`${file} names no "${name}": { "${name}": { "url": "https://...", "token": "its ADMIN_TOKEN" } }`);
-}
-const { url, token } = serverOf(args.from);
+const { url, call } = ownerApi(args.from);
 
 async function api(path: string, init: { method?: string; body?: string } = {}): Promise<Response> {
-  const res = await fetch(`${url}/v1/bugs${path}`, { ...init, headers: token ? { authorization: `Bearer ${token}` } : {} })
-    .catch(() => fail(`No API answers at ${url}${args.from === 'local' ? ': run pnpm dev' : ''}`));
-  if (res.status === 403) fail(`${url} does not let you read its reports: ${token ? 'the token is not its ADMIN_TOKEN' : 'a token is needed'}`);
+  const res = await call(`/v1/bugs${path}`, init);
   if (res.status === 404 && path.startsWith('?')) fail(`The API at ${url} is from before bug reports: restart it from an up-to-date copy.`);
   if (!res.ok) fail(`${init.method ?? 'GET'} ${path}: ${res.status} ${await res.text()}`);
   return res;
@@ -51,8 +37,12 @@ const folderOf = (bug: KeptBug) => join(base, args.from, bug.report.id);
 const time = (ms: number) => new Date(ms).toLocaleString('sv');
 const firstLine = (text: string) => text.trim().split('\n')[0] || '(no description)';
 
+/** Whether we may write back to the player, and where. */
+const contactLine = ({ contact }: KeptBug) => `Contact: ${!contact ? 'may not write back' : contact.email ? `may write back to ${contact.email}` : 'may write back, but no address (Steam player)'}`;
+
 /** The report for people to read; the values that are lists or objects as JSON. */
-function readable({ report: r, receivedAt, status, note, files }: KeptBug): string {
+function readable(bug: KeptBug): string {
+  const { report: r, receivedAt, status, note, files } = bug;
   const section = ([name, value]: [string, unknown]) => (value && typeof value === 'object' && !Array.isArray(value)
     ? `\n## ${name}\n${Object.entries(value).map(([k, v]) => `- ${k}: ${typeof v === 'string' ? v : JSON.stringify(v)}`).join('\n')}`
     : `\n## ${name}\n${typeof value === 'string' ? value : JSON.stringify(value)}`);
@@ -63,6 +53,7 @@ ${r.description.trim()}
 - ${r.kind}, ${status}${note && `: ${note}`}
 - Seen ${time(r.at)}, received ${time(receivedAt)}
 - Build ${r.appVersion} (${r.stage}${r.runtime ? `, ${r.runtime}` : ''}), ${r.browser}
+- ${contactLine(bug)}
 - Files: ${files.map((f) => bugFileName(f.name, f.type)).join(', ') || 'none'}
 ${Object.entries(r.info).map(section).join('\n')}
 `;
@@ -104,7 +95,7 @@ if (what === 'done' || what === 'reopen') {
   const bugs = await list(args.all);
   for (const bug of bugs) {
     const { report: r, status, note } = bug;
-    console.log(`${r.id}  ${time(r.at)}  ${args.all ? `${status}  ` : ''}${r.kind}  ${r.appVersion} ${r.stage}, ${r.browser}\n  ${firstLine(r.description)}${note && `\n  Note: ${note}`}\n  ${await copy(bug)}`);
+    console.log(`${r.id}  ${time(r.at)}  ${args.all ? `${status}  ` : ''}${r.kind}  ${r.appVersion} ${r.stage}, ${r.browser}\n  ${firstLine(r.description)}\n  ${contactLine(bug)}${note && `\n  Note: ${note}`}\n  ${await copy(bug)}`);
   }
   console.log(bugs.length ? `\n${bugs.length} ${args.all ? 'in all' : 'open'}` : `No ${args.all ? '' : 'open '}reports at ${url}`);
 }

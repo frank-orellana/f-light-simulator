@@ -2,11 +2,6 @@
 
 > **DRAFT, not in force** (2026-12-28). A lawyer has not read it. Texts in **[brackets]** are still missing.
 > What is open: [README.md](README.md).
->
-> **Ahead of the code:** this describes the game once three decisions of 2026-12-28 are built: usage reports are
-> never linked to an account, a bug report has "Contact me about this if needed", and nobody is asked for an age or a
-> country. Today's code still links reports to an account at sign-in, has no such box, and asks both questions.
-> Do not publish this notice before that has changed.
 
 Last changed: **[date]**
 
@@ -47,7 +42,8 @@ usage data** in Settings turns them off. They tell us:
 - the game's language, the kind of browser and system (such as "Firefox 146 Android"), and errors.
 
 Each report carries the random number of this device, so that we can count devices. It is never saved with your account, so we
-cannot tell which reports are yours. When you sign out, the device gets a new number.
+cannot tell which reports are yours, except after a bug report on which you ticked **Contact me** (below). When you sign out, the
+device gets a new number.
 
 **Crashes in Chrome and Edge:** when the page itself crashes, these browsers can send us a report on their own. It says why it
 crashed, where in the game you were, what you flew, and the kind of browser. It has no number. The switch in Settings does not stop it.
@@ -57,13 +53,15 @@ crashed, where in the game you were, what you flew, and the kind of browser. It 
 Nothing is sent until you press Send. A report has:
 
 - what you write, and pictures and files you add;
-- a picture of the screen, unless you untick it. Email and password fields are left blank, but your public name may be seen;
+- a picture of the screen, unless you untick it. Email and password fields, and your names and address on the account page, are left blank. Your public name may
+  be seen elsewhere on the screen;
 - the game's log and, in versions that record it, the last minutes of your flight. You can leave out both;
 - your settings, your device, your controllers and what the game was doing.
 
 If usage reports are on, it also carries this device's random number. If you are signed in, you can tick **Contact me about this if
-needed**. Then the report is saved with your account, so that we can write back, and without the random number. If you do
-not tick it, we do not save whose account it came from.
+needed**. Then the report is saved with your account, so that we can write back. It keeps the random number, and with it we may
+also look at this device's usage reports to repair the fault, as the box says. If you do not tick it, we do not save whose
+account it came from.
 
 ## Your account
 
@@ -75,7 +73,7 @@ We keep:
 - when the account was made and changed, and your current sign-ins.
 
 If you sign in with **Google**, we get your name, your email address, the address of your profile picture, an ID, and keys that prove
-the sign-in. If this makes a new account, **your Google name becomes your display name**, and you can change it in Settings.
+the sign-in. We do not keep your Google name or the keys: a new account starts with the display name "Pilot", and you choose your own in Settings.
 
 If you sign in with **Steam**, we get your Steam ID and, where Steam gives them, your Steam name and the address of your picture. Your Steam name becomes
 your display name. Steam gives us no email address.
@@ -122,6 +120,7 @@ These companies may handle data in the United States and other countries. **[Whe
 | Account and what is saved in it | until you delete it: seven days to change your mind, then removed at the next daily clean-up |
 | A sign-in | a week after you last used it |
 | An emailed code, with the address it went to | ten minutes, then removed at the next daily clean-up |
+| When codes were asked for an address, to limit them; the address only as a keyed hash | a day, then removed at the next daily clean-up |
 | A handle you gave up | 30 days, so that nobody takes it at once |
 
 The database keeps restore copies for up to **[7 or 30]** days, so deleted data can still be in them for that long.

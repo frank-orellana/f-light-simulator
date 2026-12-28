@@ -85,7 +85,7 @@ function copyOfPage(view: HTMLCanvasElement | null) {
     const copy = to[i];
     if (el instanceof HTMLCanvasElement) canvases.push([el, copy]);
     else if (el instanceof HTMLInputElement) {
-      const hidden = ['email', 'password'].includes(el.type);
+      const hidden = ['email', 'password'].includes(el.type) || el.hasAttribute('data-private');
       copy.setAttribute('value', hidden ? '•'.repeat(el.value.length) : el.value);
       copy.toggleAttribute('checked', el.checked);
     } else if (el instanceof HTMLTextAreaElement) copy.textContent = el.value;

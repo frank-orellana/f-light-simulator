@@ -7,7 +7,7 @@ fix; when one fails, write it as a to-do in its area file and say so in the file
 
 - [tools.md](tools.md): PR #85, the geodata tool, server checks and docs.
 - [missions.md](missions.md): PR #86, four missions to play.
-- [platforms.md](platforms.md): PR #87, web and phones.
+- [platforms.md](platforms.md): PR #87, web and phones; and Chrome 160 on a phone (10), for Frank.
 - [render-tidy.md](render-tidy.md): PR #88, smoother frames and the tourer's switches.
 - [flight.md](flight.md): PR #89, wind, easy-level rates and speed hold, helicopter spool-up.
 - [controllers.md](controllers.md): the RadioMaster Pocket's pitch in four browsers, for Frank with the radio.

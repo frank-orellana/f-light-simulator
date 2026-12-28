@@ -56,7 +56,7 @@ Known controllers, their inputs, layouts, mappings per browser and known issues
 "Admin token" is a request with `Authorization: Bearer <ADMIN_TOKEN>`, on every server. `pnpm dev`
 starts wrangler with `DEV_WRITES=1` (dev sign-in) and a new random `ADMIN_TOKEN` each time, kept in
 `~/.f-light/dev-admin-token` (`scripts/devAdminToken.ts`): the controllers app's dev server adds it to
-the calls it passes on, and `pnpm bug-reports` reads it, so a device on the Wi-Fi cannot change the
+the calls it passes on, and `pnpm bug-reports` and `pnpm accounts` read it, so a device on the Wi-Fi cannot change the
 database by reaching the server's address. On a deployed server set the token with
 `wrangler secret put ADMIN_TOKEN` (none is set, so nobody can).
 
@@ -66,14 +66,17 @@ private, by the report's number: a bucket on Cloudflare (`BUGS`, `r2PrivateFiles
 
 | Route | Who | What |
 | --- | --- | --- |
-| `POST /v1/bugs` | anyone | a multipart form: `report` (JSON, core `bugReport.ts`) and its files. 201; 200 if that number is kept already |
+| `POST /v1/bugs` | anyone | a multipart form: `report` (JSON, core `bugReport.ts`, with `contact: true` if the player ticked "Contact me") and its files. 201; 200 if that number is kept already |
 | `GET /v1/bugs?status=open` | admin token | the newest 200 |
 | `GET /v1/bugs/:id`, `/:id/:file` | admin token | one report, one of its files |
 | `PATCH`, `DELETE /v1/bugs/:id` | admin token | `{ status: open or done, note }`; deletes it with its files |
 
 - `pnpm bug-reports` reads them. Another server than this computer's: `~/.f-light/bug-servers.json`, with its address and `ADMIN_TOKEN`.
 - Limits: 10 MB a report (held in memory), 5 a minute per IP (`BUG_RATE_LIMITER`), 500 a day from everyone. Deleted after 180 days.
-- The game sends no token, so it can only send them; reading them takes the admin token.
+- Anyone can send them; reading them takes the admin token.
+- With `contact: true` the row keeps the session's account (`user_id`), never one that the report names; without a session it is kept without
+  one. Without `contact` the session is not looked up. The owner's routes give `contact: { email }` with the address of the moment, null for a
+  Steam player without one. Deleting the account empties `user_id`.
 - A deployed Worker needs its bucket first: `wrangler r2 bucket create f-light-bugs-staging`.
 
 ## Place search
@@ -100,7 +103,7 @@ goes in front (it must set `cf-connecting-ip`, by which requests are limited).
   `APP_ORIGINS` (`https://localhost,flight://game`: the installed Android and desktop apps).
 - Sign-in is off (`/v1/auth` answers 503) until both `AUTH_SECRET` (32+ random characters, e.g. `openssl rand -base64 48`) and
   `AUTH_BASE_URL` (the server's own public address, no path) are set. Email codes also need `EMAIL_PROVIDER` (`resend` or `postmark`), `EMAIL_FROM`
-  and `EMAIL_API_KEY`; Google needs `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`; Steam needs nothing more, and shows the player's Steam name
+  and `EMAIL_API_KEY`; Google needs `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, and its tokens are never stored; Steam needs nothing more, and shows the player's Steam name
   with `STEAM_WEB_API_KEY` (src/authConfig.ts). A new `AUTH_SECRET` signs everybody out.
 - `pnpm api-test:deploy` puts it on our test server, an Ubuntu machine, and sets that up the first time (`node/setup.sh`: Node, a
   systemd service `f-light-api` that may write only its data). `--fresh` starts with an empty database and no bug reports, `--places` brings the airports.
@@ -114,13 +117,12 @@ goes in front (it must set `cf-connecting-ip`, by which requests are limited).
 
 ## Accounts and profile sync
 Powered by `better-auth/minimal` behind the portable `AuthStore` (`src/stores/auth.ts`,
-`src/d1/authStore.ts`, migrations `0005_auth.sql`, `0007_handles.sql`, `0008_handle_holds.sql` and `0009_account_deletion.sql`) and `ProfileStore`
+`src/d1/authStore.ts`, migrations `0005_auth.sql`, `0007_handles.sql`, `0008_handle_holds.sql`, `0009_account_deletion.sql` and `0012_code_requests.sql`) and `ProfileStore`
 (`src/stores/profiles.ts`, `src/d1/profileStore.ts`, migration `0006_profiles.sql`). The game
 stays playable without an account.
 
 | Route | Who | What |
 | --- | --- | --- |
-| `POST /v1/auth/eligibility` | guest | Check country and age band before registration. Retain the signed cookie through provider callbacks. An app's origin (`APP_ORIGINS`) gets it as `proof` and sends it back as `X-Registration-Proof`. |
 | `GET /v1/auth/providers` | anyone | Reports which sign-in methods are enabled (`emailOtp`, `emailPassword`, `google`, `steam`) |
 | `ALL /v1/auth/*` | anyone | Better Auth endpoints (`get-session`, `sign-out`, email OTP `/email-otp/send-verification-otp` + `/sign-in/email-otp`, password `/sign-in/email` + `/change-password`, reset `/email-otp/request-password-reset` + `/email-otp/reset-password`, `list-accounts`, `unlink-account`, Google OAuth `/sign-in/social` + `/callback/google`) |
 | `GET /v1/auth/steam/start` | anyone | Starts Steam OpenID 2.0 web sign-in (add `?link=1` while signed in to explicitly link Steam) |
@@ -133,13 +135,13 @@ stays playable without an account.
 | `PATCH /v1/account/identity` | signed in | Updates free `displayName` and/or unique `@handle` |
 | `POST /v1/account/password` | signed in | Optionally sets an initial password on an email-OTP / Google / Steam account |
 | `GET`, `PUT /v1/profile` | signed in | Reads or saves the player's normalized `CloudProfile` (optional `owner` query must match the session, `version`, `updatedAt`, optional `expectedUpdatedAt` returning `409 conflict` with server `current`) |
-| `POST /v1/account/install` | signed in | Links the browser's telemetry `installId` UUID to the account |
 | `GET /v1/account/deletion` | signed in | Cancellation deadline as UTC milliseconds or null |
 | `POST /v1/account/deletion` | signed in | JSON with current userId and action schedule or cancel. Requires a trusted Origin. Scheduling requires a session under 24 hours old. |
-| `GET /v1/account/export` | signed in | Exports the player's account, linked providers (no tokens/secrets), profile, and linked installs as JSON |
+| `GET /v1/account/export` | signed in | Exports the player's account, linked providers (no tokens/secrets), and profile as JSON |
+| `POST /v1/accounts/find`, `/delete` | admin token | `{ account }`, an email address or handle: shows that account, or deletes it at once with all that belongs to it (`pnpm accounts`). 404 `no_account`. In the body, as addresses get logged |
 
 A code request answers alike with and without an account, and does not wait for the mail; a mail that fails is logged
-as `code email failed` (docs/ACCOUNTS.md, Emailed codes).
+as `code email failed`. One address gets 5 codes an hour and 10 a day at most (docs/ACCOUNTS.md, Emailed codes).
 
 ### Local setup and secrets
 In dev (`pnpm dev`, `DEV_WRITES=1`), auth runs automatically with a local-dev-only fallback
@@ -258,5 +260,5 @@ only a coarse browser summary (e.g. "Firefox 146 Android") and the WebGL rendere
 Events and errors are deleted after 180 days by the daily cron. Players can turn telemetry
 off in the menu, export their account data (`GET /v1/account/export`), or delete their account
 through `POST /v1/account/deletion`. Apply migration 0009 before updating the Worker.
-The daily scheduled job purges due users and cascades to sessions, linked accounts,
-cloud profiles and installation links. See [account lifecycle](../../docs/ACCOUNTS.md#registration-and-retention).
+The daily scheduled job purges due users and cascades to sessions, linked accounts
+and cloud profiles. See [account lifecycle](../../docs/ACCOUNTS.md#registration-and-retention).

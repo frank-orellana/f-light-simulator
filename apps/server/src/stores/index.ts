@@ -1,6 +1,6 @@
 // Everything the routes keep, as interfaces. Implementations: in memory (tests) and D1
 // (src/d1/). A new area (controller configs, accounts) adds a store here and to both.
-import { memoryAuthStore, type AuthStore } from './auth.ts';
+import { memoryAuthStore, type AuthStore, type MemoryAuthStore } from './auth.ts';
 import { memoryBugStore, memoryFiles, type BugStore, type PrivateFiles } from './bugs.ts';
 import { memoryControllerStore, type ControllerStore } from './controllers.ts';
 import { memoryEventStore, type EventStore } from './events.ts';
@@ -28,13 +28,18 @@ export interface Stores {
 /** All stores in memory, for tests and quick experiments. */
 export const memoryStores = () => {
   const profiles = memoryProfileStore();
+  const bugs = memoryBugStore((id) => auth.tables.user.find((user) => user.id === id)?.email as string | undefined);
+  const auth: MemoryAuthStore = memoryAuthStore(async (id) => {
+    bugs.forgetUser(id);
+    await profiles.deleteForUser(id);
+  });
   return {
     events: memoryEventStore(),
     controllers: memoryControllerStore(),
-    auth: memoryAuthStore(id => profiles.deleteForUser(id)),
+    auth,
     profiles,
     places: filePlaceStore(),
-    bugs: memoryBugStore(),
+    bugs,
     bugFiles: memoryFiles(),
   };
 };

@@ -29,26 +29,11 @@ The most important first. Each is a **[bracket]** in the texts.
 12. **Shared tracks** (Frank): may others copy and change them? Only once sharing is built.
 13. **The map data's licence next to a store's copy protection** (lawyer): OpenStreetMap's licence limits such protection.
 
-## Ahead of the code
-
-The privacy notice describes the state after these changes. Publish it only when they are in.
-
-- [ ] Usage reports are not linked to an account. Today `App.vue` and `useProfileSettings.ts` send the install id to
-      `POST /v1/account/install`, `user_installs` keeps it, and the export lists it. The texts `registerNote`,
-      `dataNote` and `shareUsageNote` say so in both languages.
-- [ ] Bug reports: "Contact me about this if needed", only when signed in, unticked. Ticked, the report keeps the account and not the
-      install id. Deleting the account takes it off its reports.
-- [ ] No age or country question, and "I'm under 13" turns usage reports off (decided 2026-12-28).
-- [ ] A way to delete an account when a parent asks.
-
 ## Not what one expects
 
 True today, and in the notice for that reason. Each could be changed instead.
 
-- **A Google name becomes the public name** when Google makes a new account, often the player's real name (`auth.ts`, `user.create`). Starting
-  as "Pilot" would avoid it before other players can see names.
-- **Google's keys are kept unencrypted** in the `account` table (access and ID token, the library's default), though the game uses them for nothing
-  after the sign-in. The address of the Google or Steam picture is kept too, and never shown.
+- **The address of the Google or Steam picture** is kept, and never shown.
 - **Crash reports from Chrome and Edge** come even with usage reports off: the page's `Reporting-Endpoints` header asks for them.
 - **The Windows updater sends a random number of its own** (`x-user-staging-id`, electron-updater).
 - **Names given to controllers** are sent with usage reports. People may type their own.
@@ -60,7 +45,7 @@ True today, and in the notice for that reason. Each could be changed instead.
 | Usage reports, their fields, the switch | core `telemetry.ts`; web `platform/telemetry.ts` |
 | 180 days, daily clean-up | server `cleanUp.ts` |
 | Browser crash reports | `apps/web/securityHeaders.ts`; server `routes/reports.ts` |
-| Bug reports, and the day's record on the device | core `bugReport.ts`; web `platform/bugReport.ts`, `bugStore.ts`, `ui/BugReport.vue` |
+| Bug reports, and the day's record on the device | core `bugReport.ts`; web `platform/bugReport.ts`, `bugStore.ts`, `ui/BugReport.vue`; server `routes/bugs.ts` |
 | Account, sign-ins, codes | server `auth.ts`, `steamPlugin.ts`, `migrations/0005_auth.sql` |
 | What syncs and what stays | core `profile.ts`, `cloudProfile` |
 | Download, deletion, seven days | server `routes/account.ts`, `d1/authStore.ts` |

@@ -67,6 +67,9 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
   before iOS launch. Play Games and Game Center initially provide achievements only.
 - **Account lifecycle** (2026-12-15). Guests can play without registering. Provide JSON profile export
   and in-app deletion with a short grace period.
+- **Usage reports stay anonymous** (Frank, 2026-12-28): nothing links an install id to an account, signed in or not. The one
+  exception is a bug report on which the player ticked "Contact me": it keeps both, and the box says so. Unticked, nothing
+  of the account is saved with it.
 - **Accounts: no age or country questions** (Frank, 2026-12-28). Anybody can make an account, and guests keep sending anonymous
   usage reports. It replaces the check of US 13+ and the EU's 13 to 16. Somebody who
   tells us they are under 13 plays as a guest, through the launch. Parental consent comes later, if enough families ask, through a
@@ -370,8 +373,8 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
 
 ### Decided
 
-- **Controller setup is rewritten from scratch** (Frank, 2026-12-28): one flow for the game and the controllers app, in new
-  folders, with new designs. The old screens are frozen until it replaces them: CONTROLLER_SETUP.md.
+- **The internal controllers app is rewritten from scratch** (Frank, 2026-12-28), in a new folder, with new designs. The old app is
+  frozen until then: CONTROLLER_SETUP.md. The players' setup in the game is good as it is: it changes only to repair a fault.
 - **Controller-first menus.** Every screen works with a gamepad alone (consoles, TVs, Steam
   Deck); touch and mouse are extras.
 - **Power on a stick that springs back starts at half with the stick let go** (Frank, 2026-12-24, after

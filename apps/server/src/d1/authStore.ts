@@ -6,7 +6,7 @@ import {
   type DBAdapterInstance,
   type JoinConfig,
 } from 'better-auth/adapters';
-import { HANDLE_WINDOW_MS, type AuthStore } from '../stores/auth.ts';
+import { CODE_LIMITS, CODE_REQUESTS_KEPT_MS, HANDLE_WINDOW_MS, type AuthStore, type FoundAccount } from '../stores/auth.ts';
 import type { D1Like } from './types.ts';
 
 const IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/;
@@ -360,8 +360,16 @@ export function d1AuthAdapter(db: D1Like): DBAdapterInstance {
 }
 
 export function d1AuthStore(db: D1Like): AuthStore {
+  // Sessions, provider links, profile and the deadline go with the row (ON DELETE CASCADE); its bug reports stay, without it (SET NULL).
+  const deleteUser = async (id: string) => { await db.prepare('DELETE FROM "user" WHERE id = ?').bind(id).run(); };
   return {
     adapter: d1AuthAdapter(db),
+    async countCodeRequest(address, now) {
+      const under = CODE_LIMITS.map(() => '(SELECT COUNT(*) FROM code_requests WHERE address = ? AND at > ?) < ?').join(' AND ');
+      const result = await db.prepare(`INSERT INTO code_requests (address, at) SELECT ?, ? WHERE ${under}`)
+        .bind(address, now, ...CODE_LIMITS.flatMap(({ codes, within }) => [address, now - within, codes])).run();
+      return result.meta.changes > 0;
+    },
     async deletionDeadline(id) {
       const row = await db.prepare('SELECT delete_at FROM account_deletions WHERE user_id = ?')
         .bind(id).first<{ delete_at: number }>();
@@ -378,9 +386,15 @@ export function d1AuthStore(db: D1Like): AuthStore {
         .bind(id, now).run();
       return result.meta.changes > 0;
     },
+    findAccount(by) {
+      const [column, value] = 'email' in by ? ['email', by.email] : ['handle', by.handle];
+      return db.prepare(`SELECT id, name, handle, email, "createdAt" FROM "user" WHERE ${column} = ?`).bind(value).first<FoundAccount>();
+    },
+    deleteUser,
     async purgeDue(now) {
-      await db.prepare('DELETE FROM "user" WHERE id IN (SELECT user_id FROM account_deletions WHERE delete_at <= ?)')
-        .bind(now).run();
+      // One at a time: a deadline that has passed can no longer be cancelled.
+      const { results } = await db.prepare('SELECT user_id FROM account_deletions WHERE delete_at <= ?').bind(now).all<{ user_id: string }>();
+      for (const { user_id } of results) await deleteUser(user_id);
     },
     async pruneExpired(now) {
       const cutoff = new Date(now).toISOString();
@@ -388,6 +402,7 @@ export function d1AuthStore(db: D1Like): AuthStore {
         db.prepare('DELETE FROM "session" WHERE "expiresAt" <= ?').bind(cutoff),
         db.prepare('DELETE FROM "verification" WHERE "expiresAt" <= ?').bind(cutoff),
         db.prepare('DELETE FROM handle_holds WHERE expiresAt <= ?').bind(cutoff),
+        db.prepare('DELETE FROM code_requests WHERE at <= ?').bind(now - CODE_REQUESTS_KEPT_MS),
       ]);
     },
     async handleClaim(handle, now) {

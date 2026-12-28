@@ -3,7 +3,7 @@
 // happened, a picture of the screen to draw on, send (platform/bugReport.ts). An app of its own (main.ts), so it still
 // works when the game's has failed.
 import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue';
-import { bugAlert, bugKeys, bugKind, bugOpen, bugPicture, bugSeen, addable, openBugReport, recordsFlights, sendBugReport, type Added, type Along, type BugResult } from '../platform/bugReport';
+import { bugAccount, bugAlert, bugKeys, bugKind, bugOpen, bugPicture, bugSeen, addable, openBugReport, recordsFlights, sendBugReport, type Added, type Along, type BugResult } from '../platform/bugReport';
 import { BUG_ADDED, BUG_LIMITS, pictureByDefault } from '@f-light/core/bugReport';
 import { t } from '../i18n';
 
@@ -34,6 +34,9 @@ function paste(e: ClipboardEvent) {
 }
 const withPicture = ref(true);
 const along = ref<Along>({ flight: true, log: true });
+/** The player who ticked "Contact me"; somebody else signing in meanwhile finds it unticked. */
+const contactFor = ref<string>();
+const contact = computed({ get: () => !!contactFor.value && contactFor.value === bugAccount(), set: (on) => { contactFor.value = on ? bugAccount() : undefined; } });
 const sending = ref(false);
 const result = ref<BugResult>();
 const copied = ref(false);
@@ -113,6 +116,7 @@ watch(bugOpen, async (open) => {
   refused.value = '';
   withPicture.value = pictureByDefault(bugKind.value);
   along.value = { flight: true, log: true };
+  contact.value = false;
   await nextTick();
   words.value?.focus();
 });
@@ -135,7 +139,7 @@ function submit() {
     }
     if (mine === opened) result.value = now; // not over a report begun since
   };
-  sendBugReport(said, withPicture.value && bugPicture.value ? sheet.value ?? undefined : undefined, files, { ...along.value }, tell).catch(() => { tell({ id: '', how: 'failed' }); });
+  sendBugReport(said, withPicture.value && bugPicture.value ? sheet.value ?? undefined : undefined, files, { ...along.value }, contact.value ? contactFor.value : undefined, tell).catch(() => { tell({ id: '', how: 'failed' }); });
 }
 async function copyId() {
   try {
@@ -213,6 +217,7 @@ const resultText = { sending: () => t.bug.onItsWay, sent: () => t.bug.sent, kept
             <span>{{ t.bug.goesWithIt }}</span>
             <label v-if="recordsFlights()"><input v-model="along.flight" type="checkbox"> {{ t.bug.withFlight }}</label>
             <label><input v-model="along.log" type="checkbox"> {{ t.bug.withLog }}</label>
+            <label v-if="bugAccount()" class="contact"><input v-model="contact" type="checkbox"> {{ t.bug.contact }}</label>
           </div>
           <div class="acts">
             <button type="button" @click="close">{{ t.bug.cancel }}</button>
@@ -277,6 +282,8 @@ canvas.out { opacity: 0.2; }
 .along { display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; }
 .along span { flex: 1 1 100%; }
 .along label { min-height: 36px; color: #eef3f7; font-size: 14px; }
+.along .contact { flex: 1 1 100%; }
+.contact input { flex: none; }
 .under label, .along label { display: flex; align-items: center; gap: 6px; }
 .under button { min-height: 36px; padding: 0 10px; white-space: nowrap; }
 /* Always in sight, however far the dialog scrolls. */

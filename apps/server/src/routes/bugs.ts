@@ -1,12 +1,14 @@
 // /v1/bugs: bug reports from inside the game (packages/core/src/bugReport.ts). Anyone may send one; reading them and what
 // became of them is the owner's (local dev, or the admin token): pnpm bug-reports.
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import {
   BUG_FILE_NAMES, BUG_FILES, BUG_LIMITS, BUG_STATUSES, bugFileName, bugFileType, isBugId, validateBugReport, type BugFile, type BugStatus, type KeptBug,
 } from '@f-light/core/bugReport';
 import type { AppDeps } from '../app.ts';
-import { apiError, ownerOnly, rateLimit, readJson } from '../http.ts';
+import type { AuthInstance } from '../auth.ts';
+import { apiError, isAllowedOrigin, ownerOnly, rateLimit, readJson } from '../http.ts';
+import { readSession } from './auth.ts';
 
 /** From everyone together, in a day: what a flood could fill the store with (some 5 GB at the very most). */
 export const BUGS_A_DAY = 500;
@@ -15,8 +17,22 @@ const DAY = 24 * 60 * 60 * 1000;
 export const bugPath = (id: string, name: BugFile, type: string) => `${id}/${bugFileName(name, type)}`;
 export const bugPaths = ({ report, files }: Pick<KeptBug, 'report' | 'files'>) => files.map((f) => bugPath(report.id, f.name, f.type));
 
-export function bugRoutes({ stores: { bugs, bugFiles }, now, allowRequest, allowBugs = allowRequest, ownerAccess }: AppDeps) {
+export function bugRoutes(
+  { stores: { bugs, bugFiles }, now, allowRequest, allowBugs = allowRequest, allowedOrigins, ownerAccess }: AppDeps, auth: AuthInstance | undefined,
+) {
   const app = new Hono();
+
+  /** Who is signed in, for a report with "Contact me" ticked. Nobody, or no answer: the report is worth keeping without. */
+  async function sender(c: Context): Promise<string | undefined> {
+    const origin = c.req.header('origin');
+    if (origin && !isAllowedOrigin(origin, c.req.url, allowedOrigins)) return undefined;
+    try {
+      return (await readSession(auth, c.req.raw.headers))?.user.id;
+    } catch (err) {
+      console.error(err);
+      return undefined;
+    }
+  }
 
   app.post('/',
     rateLimit(allowBugs),
@@ -42,7 +58,8 @@ export function bugRoutes({ stores: { bugs, bugFiles }, now, allowRequest, allow
       }
       // The files first: a report without them would look whole.
       await Promise.all(files.map(async ({ name, type, blob }) => bugFiles.put(bugPath(report.id, name, type), new Uint8Array(await blob.arrayBuffer()), type)));
-      await bugs.insert({ report, receivedAt: now(), files: files.map(({ name, type, bytes }) => ({ name, type, bytes })) });
+      const userId = checked.contact ? await sender(c) : undefined;
+      await bugs.insert({ report, receivedAt: now(), files: files.map(({ name, type, bytes }) => ({ name, type, bytes })), userId });
       return c.json({ id: report.id }, 201);
     });
 

@@ -1,9 +1,8 @@
 // Better Auth instance builder, runtime-independent (Workers + D1 or Node + memory/Postgres).
 // Uses better-auth/minimal so Kysely is omitted from the bundle; storage comes from AuthStore.
 import { defaultDisplayName, isEmailLike, validateDisplayName } from '@f-light/core/account';
-import { eligibleForAccount, REGISTRATION_SECONDS } from '@f-light/core/eligibility';
-import type { BetterAuthPlugin, GenericEndpointContext } from 'better-auth';
-import { APIError, createAuthEndpoint, createAuthMiddleware } from 'better-auth/api';
+import type { BetterAuthPlugin } from 'better-auth';
+import { APIError, createAuthMiddleware } from 'better-auth/api';
 import { betterAuth } from 'better-auth/minimal';
 import { bearer } from 'better-auth/plugins/bearer';
 import { emailOTP } from 'better-auth/plugins/email-otp';
@@ -34,6 +33,8 @@ export interface AuthConfig {
   emailPassword?: boolean;
   /** Transactional email sender for 6-digit OTP sign-in and password-reset codes. */
   sendEmail?: EmailSender;
+  /** The server's clock (AppDeps.now), for the limit of codes. */
+  now?: () => number;
   /** Keeps the platform running for work that goes on after the answer (a Worker's waitUntil). */
   background?: (task: Promise<unknown>) => void;
 }
@@ -41,8 +42,35 @@ export interface AuthConfig {
 /** How long an emailed code counts, in seconds. */
 const CODE_SECONDS = 10 * 60;
 
-/** The requests that mail a code. */
+/** The requests that mail a code. One more exists, /email-otp/request-email-change, which is off (emailOTP's changeEmail) and names the address `newEmail`. */
 const CODE_REQUESTS = ['/email-otp/send-verification-otp', '/email-otp/request-password-reset', '/forget-password/email-otp'];
+
+/** The address as the limit of codes keeps it: nobody can find it, or try addresses against it, without the server's secret. */
+async function addressHash(email: string, secret: string): Promise<string> {
+  const bytes = new TextEncoder();
+  const key = await crypto.subtle.importKey('raw', bytes.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const hash = await crypto.subtle.sign('HMAC', key, bytes.encode(`code-request:${email.toLowerCase()}`));
+  return Array.from(new Uint8Array(hash), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/**
+ * Limits the codes mailed to one address (CODE_LIMITS). It counts before Better Auth looks for an account, so the answer
+ * tells nothing about one, and before a new code replaces the last, which goes on working.
+ */
+const codeLimit = (store: AuthStore, secret: string, now: () => number) => ({
+  id: 'code-limit',
+  hooks: {
+    before: [{
+      matcher: (ctx) => CODE_REQUESTS.includes(ctx.path ?? ''),
+      handler: createAuthMiddleware(async (ctx) => {
+        const email = (ctx.body as { email?: unknown } | undefined)?.email;
+        if (typeof email !== 'string') return; // Better Auth refuses it
+        if (await store.countCodeRequest(await addressHash(email, secret), now())) return;
+        throw new APIError('TOO_MANY_REQUESTS', { code: 'TOO_MANY_CODES', message: 'Too many codes for this address' });
+      }),
+    }],
+  },
+}) satisfies BetterAuthPlugin;
 
 /**
  * Better Auth drops the code it made for an address with no account (a password reset, say), so
@@ -55,7 +83,8 @@ const unmatchedCodes = {
     after: [{
       matcher: (ctx) => CODE_REQUESTS.includes(ctx.path ?? ''),
       handler: createAuthMiddleware(async (ctx) => {
-        const body = ctx.body as { email: string; type?: string };
+        const body = ctx.body as { email?: unknown; type?: string } | undefined;
+        if (typeof body?.email !== 'string') return; // refused
         const type = body.type ?? 'forget-password';
         if (ctx.context.returned instanceof APIError || type === 'sign-in') return;
         const email = body.email.toLowerCase();
@@ -67,9 +96,6 @@ const unmatchedCodes = {
     }],
   },
 } satisfies BetterAuthPlugin;
-
-/** The signed cookie that says the player answered the age and country check. */
-export const REGISTRATION_COOKIE = 'f_light_registration';
 
 /**
  * Better Auth's bearer plugin, whose `set-auth-token` answer (and its CORS exposure) goes only to
@@ -86,30 +112,8 @@ function appBearer(isApp: (origin: string | null | undefined) => boolean) {
 }
 
 export function createAuth(store: AuthStore, config: AuthConfig) {
-  const proof = REGISTRATION_COOKIE;
   const isApp = (origin: string | null | undefined) => !!origin && !!config.appOrigins?.includes(origin);
-  /** Whether this request carries a passed age and country check, still in time. */
-  const passedCheck = async (ctx: GenericEndpointContext) => Number(await ctx.getSignedCookie(proof, ctx.context.secret)) > Date.now();
   const plugins = [
-    {
-      id: 'registration',
-      endpoints: {
-        checkEligibility: createAuthEndpoint('/eligibility', { method: 'POST' }, async ctx => {
-          const body = ctx.body as { country?: unknown; band?: unknown } | undefined;
-          const eligible = eligibleForAccount(body?.country, body?.band);
-          // Carry only the expiry through OAuth/OpenID redirects, never age or residence.
-          const cookie = await ctx.setSignedCookie(proof, String(eligible ? Date.now() + REGISTRATION_SECONDS * 1000 : 0), ctx.context.secret, {
-            httpOnly: true, sameSite: 'lax', path: '/', secure: ctx.context.baseURL.startsWith('https://'),
-            maxAge: eligible ? REGISTRATION_SECONDS : 0,
-          });
-          // An installed app keeps no cookies: it gets the same signed value to send back (app.ts).
-          if (eligible && isApp(ctx.request?.headers.get('origin'))) {
-            return ctx.json({ eligible, proof: cookie.slice(proof.length + 1).split(';')[0] });
-          }
-          return ctx.json({ eligible });
-        }),
-      },
-    },
     emailOTP({
       otpLength: 6,
       expiresIn: CODE_SECONDS,
@@ -119,18 +123,15 @@ export function createAuth(store: AuthStore, config: AuthConfig) {
         if (!config.sendEmail) {
           throw new APIError('SERVICE_UNAVAILABLE', { message: 'email_delivery_not_configured' });
         }
-        // An address with no account gets a sign-in code only after the age and country check, which
-        // registration passes first. Without it nothing is sent, and the answer is the same, so it
-        // does not tell whether an account exists. The code stays stored: wrong tries count alike.
-        if (type === 'sign-in' && !(ctx && (await passedCheck(ctx) || await ctx.context.internalAdapter.findUserByEmail(email)))) return;
         const acceptLanguage = ctx?.request?.headers.get('accept-language') ?? ctx?.headers?.get('accept-language');
         const locale = emailLocaleFromHeader(acceptLanguage);
-        // Not awaited: an answer that waited for the mail only when one goes out would tell that too.
+        // Not awaited: a reset mails only an account, and an answer that waited for the mail would tell that.
         const sending = config.sendEmail(buildOtpEmail(email, otp, type, locale))
           .catch((err: unknown) => console.error('code email failed', err));
         config.background?.(sending);
       },
     }),
+    codeLimit(store, config.secret, config.now ?? Date.now),
     unmatchedCodes,
     ...(config.steam ? [steamPlugin(config.steam)] : []),
     appSignInPlugin({ steam: config.steam, isApp }),
@@ -155,6 +156,8 @@ export function createAuth(store: AuthStore, config: AuthConfig) {
         google: {
           clientId: config.google.clientId,
           clientSecret: config.google.clientSecret,
+          // Google's name is often the real one, so a new player chooses a public name instead.
+          mapProfileToUser: () => ({ name: defaultDisplayName() }),
         },
       },
     } : {}),
@@ -182,14 +185,15 @@ export function createAuth(store: AuthStore, config: AuthConfig) {
       database: { joins: true },
     },
     databaseHooks: {
+      // Google's tokens only prove a sign-in: nothing needs them afterwards, so none is stored.
+      account: {
+        create: { before: async () => ({ data: NO_TOKENS }) },
+        update: { before: async () => ({ data: NO_TOKENS }) },
+      },
       user: {
         create: {
           // Never default a public display name to the user's email address (e.g. on OTP sign-up).
-          before: async (user, ctx) => {
-            if (!ctx || !await passedCheck(ctx)) {
-              throw new APIError('FORBIDDEN', { code: 'ELIGIBILITY_REQUIRED', message: 'eligibility_required' });
-            }
-            // The session hook clears the browser proof on both new and returning sign-ins.
+          before: async (user) => {
             const rawName = typeof user.name === 'string' ? user.name.trim() : '';
             const emailLocal = typeof user.email === 'string' ? user.email.split('@')[0]?.trim().toLowerCase() : '';
             const leaksEmail = !rawName || isEmailLike(rawName)
@@ -203,14 +207,16 @@ export function createAuth(store: AuthStore, config: AuthConfig) {
       session: {
         create: {
           // Strip both IP and full User-Agent before any session row is written.
-          before: async (session, ctx) => {
-            if (ctx?.getCookie(proof)) ctx.setCookie(proof, '', { path: '/', maxAge: 0 });
-            return { data: { ...session, ipAddress: null, userAgent: null } };
-          },
+          before: async (session) => ({ data: { ...session, ipAddress: null, userAgent: null } }),
         },
       },
     },
   });
 }
+
+/** A provider's tokens in an `account` row, emptied. */
+const NO_TOKENS = {
+  accessToken: null, refreshToken: null, idToken: null, accessTokenExpiresAt: null, refreshTokenExpiresAt: null,
+};
 
 export type AuthInstance = ReturnType<typeof createAuth>;
