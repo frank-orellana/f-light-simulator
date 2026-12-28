@@ -131,6 +131,6 @@ test('reduced build omits optional content, rejects a corrupt response and reuse
   // A file this build no longer names is dropped at the next start.
   contents.set('content/' + '0'.repeat(64) + '.json', new Response('{}'));
   await (await import('../src/platform/courseContent.ts' + '?later') as typeof runtime).loadCourses('remote');
-  await new Promise((done) => setTimeout(done, 20));
+  for (let i = 0; i < 100 && contents.size > 1; i++) await new Promise((done) => setTimeout(done, 20));
   assert.equal(contents.size, 1);
 });
