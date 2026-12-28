@@ -64,6 +64,8 @@ const NATIONAL_MALL: Record<string, Scene> = {
   lincolnMemorial: { eye: [-1195, 4, -24], look: [-1290, 12, -25] },
   mallMonument: { eye: [-700, 60, -22], look: [0, 60, 0] },
   mallCapitol: { eye: [900, 90, 0], look: [1980, 30, 20] },
+  /** Low over the Reflecting Pool, towards Lincoln: the dearest view of the Mall, most trees and triangles. */
+  mallPool: { eye: [-560, 25, -22], look: [-1200, -5, -22] },
 };
 const params = new URLSearchParams(location.search);
 const SCENES = { kbos: BOSTON, ksfo: SAN_FRANCISCO, 'national-mall': NATIONAL_MALL }[params.get('map') ?? ''] ?? MARSHFIELD;
