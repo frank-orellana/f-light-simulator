@@ -53,9 +53,24 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
           - [ ] The same for every lesson: each moment shows and asks only what it teaches. Done for "How to fly" and
                 the four RC airplane lessons (docs/TRAINING.md, "Taxi, landing and the rest"); the other 15
                 after Frank has tried these.
+          - [ ] Helicopters, "How to fly": a still step for the cyclic with the rotor disc as drawn now, before
+                `tilt-forward` and `slide-right` (`rotorController`, core `lessons/controller.ts`). Not started. The
+                airplanes' steps are the pattern (`freeze`, a control goal's `bothWays`; docs/TRAINING.md):
+                - A frozen step calls `FlightModel.pose` (`session.ts`); only the airplane has one, so a helicopter's
+                  parts stand still. It needs its own in `helicopter.ts`: ease `parts.discPitch` to
+                  `-pitch * rotor.cyclic` and `parts.discRoll` to `roll * rotor.cyclic` (its hover values).
+                - Pose `parts` only, not the model's own `discPitch`/`discRoll`: those make the moments, and past
+                  `flapStop` a crash. `parts` is set from them on every flown step, so it needs an ease back
+                  (the airplane's `easeFromPose`).
+                - `render/heli.ts` already tilts the head by both, and `cabin.ts` leans the cyclic stick.
+                - To see in pictures: whether the few degrees read from the chase view, and the blur disc, as
+                  `parts.rotor` does not turn while frozen.
+          - [ ] *(ideas, each needs more than a lesson)* Still steps for the swashplate and the blades' pitch: parts to
+                model and to move, as nothing drawn moves with them today (`parts.collective` is there). For the
+                drone's four rotor speeds: a state for each rotor, and a way to draw it.
       - [ ] See every lesson step by step without playing it (Frank, 2026-12-27): `pnpm lessons`, text made from the
             lessons' code, so it cannot go out of date; later with a picture of each step (`pnpm storyboard`, now
-            only "How to fly").
+            "How to fly" and the RC airplane lessons).
       - [ ] *(idea, Frank 2026-12-27; not decided)* Build and edit lessons in the race track builder. Lessons are already
             plain data and share the races' gates.
       - [ ] Live playtest tuning on the 4 newer tracks.
