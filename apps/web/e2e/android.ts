@@ -70,6 +70,7 @@ try {
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     await fly.waitFor({ state: 'detached' });
     await page.locator('canvas').first().waitFor();
+    await page.locator('.race-loading').waitFor({ state: 'detached' }); // it covers the sticks
     const loaded = Date.now() - began;
     await delay(5000);
     const gl = await page.locator('canvas').first().evaluate((canvas: HTMLCanvasElement) => {

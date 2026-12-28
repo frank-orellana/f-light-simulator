@@ -215,7 +215,6 @@ export const flight: typeof enFlight = {
     water: 'Eso es agua: elige un lugar en tierra.',
     anywhereTip: 'Toca cualquier punto del mapa o elige un lugar.',
     placesTip: 'Elige un lugar para empezar.',
-    ground: 'Cargando el terreno del lugar…',
     wasWater: 'Ese lugar está en el agua: empiezas en el lugar habitual.',
     places: {
       mainRunway: 'Pista principal',
