@@ -112,15 +112,13 @@ Decided by Frank on 2026-12-28 (DECISIONS.md). How it ends up: [Registration and
       player is under 13. Check first whether what exists can do it.
 
 ## Parental consent
-For players under 13. Suggested, Frank to confirm: not for the closed beta, where they play as guests, but before public registration.
-Design: [Parental consent](../ACCOUNTS.md#parental-consent).
-- [ ] Needs first: mail delivery that works, the privacy notice, and the reviewer's yes to the method ("email plus").
-- [ ] Server: the request's table and migration, its deletion when nobody answers, and limits per IP and per parent's address.
-- [ ] Mails to the parent, `en` and `es`: the notice, and the later confirmation with the way to take it back.
-- [ ] The parent's page: Allow, Refuse, take it back.
-- [ ] The account panel: ask for the parent's address, show that it waits, and finish the account after Allow.
-- [ ] A child's account: no public name, handle, leaderboard entry, shared track or multiplayer, checked on the server.
-- [ ] Tests: no answer, refused, allowed, taken back, a link used twice, and a link only opened.
+After the launch, and only if enough families ask. Until then players under 13 are guests. Why and how:
+[Parental consent](../ACCOUNTS.md#parental-consent).
+- [ ] Look at Kids Web Services first: is it still free, does it work for a website and for the Windows and Android apps, in which
+      countries, what does it keep about the parent and the child, and does it need a company? Its own pages could not be
+      opened on 2026-12-28; only Epic's undated announcement says that it is free for all developers.
+- [ ] A reviewer's yes, a written security program and a retention policy for children's data.
+- [ ] Then plan the panel, the server and the limits of a child's account.
 
 ## Accounts
 Decided: email, Google and Steam sign-in (DECISIONS.md). Server rule: only
@@ -183,8 +181,9 @@ never store IP addresses. The game stays playable without an account.
 - [ ] Test the first Steam launch.
 - [ ] Test cancellation on another device.
 - [ ] Review [registration and retention](../ACCOUNTS.md#registration-and-retention) with a privacy
-      reviewer before opening registration: no age or country question, players under 13 and parental consent, usage
-      reports on by default for guests (above all in the EU), store age signals and store deletion requirements.
+      reviewer before opening registration: no age or country question, whether the game counts as made for a
+      general audience (if not, it must ask the age), players under 13, usage reports on by default for guests
+      (above all in the EU), store age signals and store deletion requirements.
 - [ ] P2 device QA:
       - [ ] Phone, tablet, desktop and headset layouts on real hardware.
       - [ ] A controller over USB and Bluetooth, including browsers reporting identical layouts.
@@ -192,5 +191,4 @@ never store IP addresses. The game stays playable without an account.
 - [ ] Privacy policy wording for linking the telemetry install id to the account on sign-in
       (ARCHITECTURE.md, Account sync; the endpoint and client call are in DONE.md).
 - [ ] Publish privacy and terms pages covering stored fields, telemetry linking, retention,
-      players under 13 (a parent's permission, and how a parent reaches us), export and deletion. Keep IP addresses out
-      of storage.
+      players under 13 (guests only, and how a parent reaches us), export and deletion. Keep IP addresses out of storage.

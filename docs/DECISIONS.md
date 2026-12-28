@@ -68,8 +68,9 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
 - **Account lifecycle** (2026-12-15). Guests can play without registering. Provide JSON profile export
   and in-app deletion with a short grace period.
 - **Accounts: no age or country questions** (Frank, 2026-12-28). Anybody can make an account, and guests keep sending anonymous
-  usage reports. It replaces the check of US 13+ and the EU's 13 to 16. A flow for a parent's
-  consent follows, for somebody who tells us they are under 13. Until it exists they play as guests. How it works: ACCOUNTS.md, Players under 13.
+  usage reports. It replaces the check of US 13+ and the EU's 13 to 16. Somebody who
+  tells us they are under 13 plays as a guest, through the launch. Parental consent comes later, if enough families ask, through a
+  service such as Kids Web Services and not a flow of our own. How it works: ACCOUNTS.md, Players under 13.
 - **Installed apps sign in with a token, the website with its cookie** (2026-12-28): an app's page is another site than the
   API, so its WebView sends no session cookie. The server gives a signed bearer token to the apps' own origins only
   (`APP_ORIGINS`), and the app keeps it in the system's secure storage (Android Keystore, Electron's `safeStorage`; later Keychain), never

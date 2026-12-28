@@ -94,28 +94,29 @@ before we keep anything about that child, or for its deletion. The
 | Who tells us | What happens |
 | --- | --- |
 | The player, with **I'm under 13** under the sign-in form | No account. Guest play stays open, and usage reports go off on that device. The device keeps the answer to itself and shows "You can play as a guest" in place of the form, with a button for when somebody else uses the device |
-| A parent, a message or a bug report about an account | We delete that account and its data, or ask the parent for consent once that exists |
+| A parent, a message or a bug report about an account | We delete that account and its data |
 | A store or system age signal | None is read. Reading one would count as knowing the age, so it needs its own decision first |
 
-The terms say that players under 13 need a parent's permission. The EU's ages of 13 to 16 are for processing that
-rests on consent, and are not a general minimum age for accounts; the reviewer says whether any of ours does.
+The terms say that an account is for players of 13 and older, and that younger ones play as guests. The EU's
+ages of 13 to 16 are for processing that rests on consent, and are not a general minimum age for accounts; the
+reviewer says whether any of ours does.
 
 ### Parental consent
 
-Planned, not built: [todo/accounts.md](todo/accounts.md#parental-consent). It takes the place of "no account" in the table's
-first row, and lives in three places:
+Not built, and not planned for the launch: players under 13 are guests (Frank, 2026-12-28). If enough families ask,
+use a service that checks the parent, not a flow of our own. The first to look at is Epic's
+[Kids Web Services](https://www.kidswebservices.com/), which World of Tanks Modern Armor uses
+([how it works there](https://modernarmor.worldoftanks.com/cms/guides/coppa)). It mails the parent the notice and
+takes the consent. Two mails of our own ("email plus") would not show that an adult answered, and US law accepts
+them only while a child's data stays with us.
 
-1. **The account panel** (`AccountPanel.vue`): "I'm under 13" asks for a parent's email address and nothing else.
-2. **The server**: a table of its own holds the request: the parent's address, a hashed one-use token, the state and the time
-   it ends. No account and nothing about the child yet. It mails the parent the notice, and deletes the request when nobody answers.
-3. **A web page** on the game's site, opened from that mail, so it serves the website, Windows and Android alike.
-   It shows what we keep and why, with Allow and Refuse. Opening the page alone allows nothing, as mail programs open links by themselves.
+What stays ours with such a service:
 
-After Allow the child finishes making the account on their device. A second mail follows after a delay, repeats the notice and
-says how to take the consent back, which deletes the account. This is the FTC's "email plus" method, and it is
-allowed only while what we know of the child stays with us. So a child's account has no public name, handle, leaderboard entry,
-shared track or multiplayer; those need a stronger check of the parent. The notice's contents are listed in the
-guidance above. A parent may also ask to see or delete what we keep, at any time.
+- **The account panel** (`AccountPanel.vue`): "I'm under 13" asks for a parent's email address, and guest play stays open meanwhile.
+- **The server**: keeps no account and nothing about the child before the consent, deletes the request when nobody answers in
+  time (14 days in World of Tanks), and deletes the account when the parent takes the consent back.
+- **A child's account**: no public name, handle, leaderboard entry, shared track or multiplayer unless the parent allows it.
+- **Papers**: since April 2026 US law (COPPA) also asks for a written security program and a written retention policy for children's data.
 
 ### Export and deletion
 

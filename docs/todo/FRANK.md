@@ -81,7 +81,8 @@ step: [accounts.md](accounts.md).
 - [ ] A Google Cloud project, if players should sign in with Google.
 - [ ] Should signing in link this device's usage reports to the account? It does today, so they stop being anonymous then.
       Suggested: remove the link ([bugs.md](bugs.md), "shared devices").
-- [ ] A lawyer or adviser: the LLC, the terms and the privacy notice (with players under 13 and parental consent), and the map data's licence (OpenStreetMap)
-      next to a store's copy protection.
+- [ ] A lawyer or adviser: the LLC, the terms and the privacy notice (with players under 13 as guests, and whether
+      the game counts as made for a general audience), and the map data's licence (OpenStreetMap) next to a
+      store's copy protection.
 - [ ] After that: the Steam, Google Play and Apple accounts, and a certificate to sign the Windows installer.
 - [ ] The final icon, before the closed beta.
