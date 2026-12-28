@@ -23,6 +23,7 @@ export const flight: typeof enFlight = {
     governor: ['Gobernador activado', 'Gobernador desactivado'], gear: ['Tren de aterrizaje: fijo en esta aeronave', 'Tren de aterrizaje: fijo en esta aeronave'],
     rescue: ['Rescate: vuelta a nivel', ''], brake: ['Frenos de las ruedas', ''],
     flaps: (degrees: number) => (degrees ? `Flaps ${degrees}°` : 'Flaps arriba'),
+    takeoffFlaps: 'Flaps demasiado bajados para despegar: súbelos un escalón',
   },
   reset: 'Reiniciar',
   fastForward: 'Avance rápido: velocidad 1×, 2× o 4×',

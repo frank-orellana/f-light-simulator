@@ -23,6 +23,7 @@ export const flight = {
     governor: ['Governor on', 'Governor off'], gear: ['Landing gear: fixed on this aircraft', 'Landing gear: fixed on this aircraft'],
     rescue: ['Rescue: back to level', ''], brake: ['Wheel brakes', ''],
     flaps: (degrees: number) => (degrees ? `Flaps ${degrees}°` : 'Flaps up'),
+    takeoffFlaps: 'Flaps too far down for take-off: bring them up a notch',
   },
   reset: 'Reset',
   view: 'View',

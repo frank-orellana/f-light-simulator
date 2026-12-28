@@ -14,7 +14,8 @@ type Called = typeof SWITCHES[number] | typeof HELD[number];
 export type ControlCall =
   | { control: Called; on: boolean }
   | { control: 'flaps'; degrees: number }
-  | { control: 'trim'; percent: number };
+  | { control: 'trim'; percent: number }
+  | { control: 'takeoffFlaps' };
 
 /** The aircraft flown: its flaps' travel, rad (0: none), its trim, -1..1, and whether its wheels can brake now. */
 export interface Flown { category: AircraftCategory; flapMax: number; trim: number; onGround: boolean }
@@ -24,10 +25,13 @@ const GROUP: Record<AircraftCategory, string> = { airplane: 'airplanes', helicop
 const FLAPS_MOVE = 0.05;
 /** The trim is called in steps, as it turns while its button is held. */
 const TRIM_STEP = 5; // %
+/** Flaps down past one notch of three (the checklist's "up or one notch"), on the ground or water with the power at half or more: called once. */
+const TAKEOFF_FLAPS = 0.34;
+const TAKEOFF_POWER = 0.5;
 
 export function createControlCalls() {
   let last: Partial<Record<AuxName, number>> | undefined;
-  let flaps = 0, trim = 0;
+  let flaps = 0, trim = 0, flapsWarned = false;
   return {
     /** The controls this frame while flying: what changed since the last, if anything. */
     next(controls: Controls, flown: Flown): ControlCall | undefined {
@@ -51,6 +55,9 @@ export function createControlCalls() {
         flaps = lever;
         return { control: 'flaps', degrees: Math.round(lever * flown.flapMax * 180 / Math.PI) };
       }
+      const tooFar = flown.onGround && (controls.throttle ?? 0) >= TAKEOFF_POWER && lever > TAKEOFF_FLAPS;
+      if (!tooFar) flapsWarned = false;
+      else if (!flapsWarned) { flapsWarned = true; return { control: 'takeoffFlaps' }; }
       if (turned !== trim) {
         trim = turned;
         if (aux.trim) return { control: 'trim', percent: turned };
@@ -58,6 +65,6 @@ export function createControlCalls() {
       return undefined;
     },
     /** The game itself moved the controls, or nothing is flown: the next frame is a new start. */
-    rest() { last = undefined; },
+    rest() { last = undefined; flapsWarned = false; },
   };
 }

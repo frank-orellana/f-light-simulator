@@ -505,6 +505,7 @@ const controlCalls = createControlCalls();
 function callText(call: ControlCall) {
   if (call.control === 'flaps') return t.controlCalls.flaps(call.degrees);
   if (call.control === 'trim') return t.osd.trim(call.percent);
+  if (call.control === 'takeoffFlaps') return t.controlCalls.takeoffFlaps;
   return t.controlCalls[call.control][call.on ? 0 : 1];
 }
 /** What flips a drone back over, by name: the key, where there is a keyboard in reach, and the controller's button. */
