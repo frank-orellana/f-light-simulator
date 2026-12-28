@@ -837,3 +837,57 @@ export async function secondThumb(page: Page, note: Note) {
   await start.waitFor({ timeout: SLOW }).catch(() => note('second thumb: a tap on Menu does nothing'));
   await touch('touchEnd', stick);
 }
+
+const OPENINGS = 20;
+/** Counts every graphics context the page makes, and what the game's own (on the page, not the turntable's) holds. */
+function countGraphics() {
+  interface Held { gl: WebGL2RenderingContext; buffers: number; textures: number }
+  const contexts = new Map<object, Held>();
+  const getContext = HTMLCanvasElement.prototype.getContext as (this: HTMLCanvasElement, ...args: unknown[]) => object | null;
+  HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, ...args: unknown[]) {
+    const gl = getContext.apply(this, args) as WebGL2RenderingContext | null;
+    if (!gl || !String(args[0]).startsWith('webgl') || contexts.has(gl)) return gl;
+    const held: Held = { gl, buffers: 0, textures: 0 };
+    contexts.set(gl, held);
+    for (const [what, make, free] of [['buffers', 'createBuffer', 'deleteBuffer'], ['textures', 'createTexture', 'deleteTexture']] as const) {
+      const made = gl[make].bind(gl) as () => object, freed = gl[free].bind(gl) as (it: object | null) => void;
+      Object.assign(gl, { [make]: () => { held[what]++; return made(); }, [free]: (it: object | null) => { if (it) held[what]--; freed(it); } });
+    }
+    return gl;
+  } as typeof HTMLCanvasElement.prototype.getContext;
+  Object.assign(globalThis, { __graphics: () => {
+    const all = [...contexts.values()], live = all.filter(({ gl }) => !gl.isContextLost());
+    const game = all.find(({ gl }) => (gl.canvas as HTMLCanvasElement).isConnected && !(gl.canvas as HTMLCanvasElement).closest('.holder'));
+    return { made: all.length, live: live.length, lost: !game || game.gl.isContextLost(), buffers: game?.buffers ?? 0, textures: game?.textures ?? 0 };
+  } });
+}
+interface Graphics { made: number; live: number; lost: boolean; buffers: number; textures: number }
+
+/** The pause menu opened and closed again and again: a browser takes the oldest graphics context, the game's, from a page that keeps too many. */
+async function menuAgain(page: Page, note: Note, vr: boolean) {
+  const graphics = () => page.evaluate(() => (globalThis as unknown as { __graphics: () => Graphics }).__graphics());
+  await page.locator('button.fly').first().click();
+  await page.locator('button.fly').waitFor({ state: 'detached' });
+  if (vr) {
+    await page.locator('.vr-test').click();
+    await page.waitForTimeout(3500); // the session, and the remotes' models
+    await page.mouse.click(450, 280); // the remotes' guide, the first time
+  }
+  await page.waitForTimeout(2500);
+  const before = await graphics();
+  for (let i = 0; i < OPENINGS; i++) {
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(700); // time to load the aircraft on the turntable
+    if (vr && await page.locator('button.fly').count()) return note('in VR the flat menu is up too, where nobody sees it');
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(500);
+  }
+  const after = await graphics();
+  if (after.lost) note('the game lost its graphics context');
+  if (after.live > before.live) note(`the menu keeps graphics contexts: ${before.live} live before, ${after.live} after ${OPENINGS} openings`);
+  if (vr && after.made > before.made) note(`in VR the menu made ${after.made - before.made} graphics contexts`);
+  // The scenery still coming in adds a few buffers; the menu's own would be hundreds.
+  if (after.buffers > before.buffers * 1.1 || after.textures > before.textures * 1.1) note(`the menu keeps what it draws: ${JSON.stringify({ before, after })}`);
+}
+export const menuAgainFlat = Object.assign((page: Page, note: Note) => menuAgain(page, note, false), { before: (page: Page) => page.addInitScript(countGraphics) });
+export const menuAgainVr = Object.assign((page: Page, note: Note) => menuAgain(page, note, true), { before: (page: Page) => page.addInitScript(countGraphics), at: '?xr=1' });

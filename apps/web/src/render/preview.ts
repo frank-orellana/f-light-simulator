@@ -53,7 +53,9 @@ const PAUSE_MS = 2000;
 
 /** onLoading: true while a model loads and its shaders build, for a loading screen meanwhile. */
 export function createPreview(canvas: HTMLCanvasElement, onLoading: (loading: boolean) => void): Preview {
-  const engine = new Engine(canvas, true, { preserveDrawingBuffer: false, stencil: false }, true);
+  // Its context is given back as the menu closes: a page may keep only so many, and past that the browser takes
+  // the oldest, the game's own.
+  const engine = new Engine(canvas, true, { preserveDrawingBuffer: false, stencil: false, loseContextOnDispose: true }, true);
   compileBeside(engine);
   const scene = new Scene(engine);
   scene.clearColor = new Color4(0, 0, 0, 0); // the stage's gradient shows through

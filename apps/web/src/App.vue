@@ -1372,8 +1372,8 @@ onErrorCaptured((_err, instance) => {
     @done="closeWelcome" @calibrate="welcomeSetUp"
     @setup="closeWelcome($event); settingsTab = 'controls'; settingsOpen = true"
   />
-  <!-- Under the welcome screen too: its aircraft loads meanwhile. -->
-  <StartMenu v-if="startMenuUp" ref="startMenuRef" :inert="welcomeUp || starting" :class="{ starting }" :initial="profile.flight" :progress="profile.progress"
+  <!-- Under the welcome screen too: its aircraft loads meanwhile. Not in VR, which has a menu of its own (useVrSession.ts). -->
+  <StartMenu v-if="startMenuUp && !inVr" ref="startMenuRef" :inert="welcomeUp || starting" :class="{ starting }" :initial="profile.flight" :progress="profile.progress"
     :places="placeCatalog"
     :closable="canReturn" :after-run="hasFlown" :first-visit="firstVisit" :switch-bound="!!mapping?.flightMode"
     :switch-level="status.assistBySwitch ? status.assist : undefined" :pad-hints="!!pad?.standard" @fly="fly" @resume="resumeWith" @change="pickAssist" @configure="setupFor = $event" @settings="settingsOpen = true" @close="flying = true"

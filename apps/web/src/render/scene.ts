@@ -252,7 +252,8 @@ export function startRenderer(
   // origin), so the scenery stays sharp however far from the map's origin. World positions
   // in shaders are then the camera's offset away (scene.floatingOriginOffset).
   // Opaque (no alpha): nothing of the page shows through, and the browser need not blend the canvas over it.
-  const engine = new FlightEngine(canvas, getGraphics().antialias, { useLargeWorldRendering: true, alpha: false });
+  // Built again (antialiasing changed), the old one's context is given back, as a page may keep only so many.
+  const engine = new FlightEngine(canvas, getGraphics().antialias, { useLargeWorldRendering: true, alpha: false, loseContextOnDispose: true });
   compileBeside(engine);
   engine.onContextLostObservable.add(() => onLost?.(`${scene.meshes.length} meshes, ${countBuffers(scene)} buffers, ${engine.getLoadedTexturesCache().length} textures`));
   // Fires only once every fallback of an effect has failed.

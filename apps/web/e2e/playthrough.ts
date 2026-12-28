@@ -20,7 +20,7 @@ import { defaultTutorialAircraft, defaultTutorialMap, isTutorialPlayable, TUTORI
 import { help } from '../../../scripts/help.ts';
 import { devServer, launch, root, withoutWorld } from './game.ts';
 import { geodata, geodataApi, geodataServer } from './geodata.ts';
-import { controlsCard, dPad, FAILS_AS, failedFlight, bugReport, flightRecording, goggles, starts, modelEditor, secondThumb, settings, silentServer, guided, powerInputs, setup, trackBuilder } from './screens.ts';
+import { controlsCard, dPad, FAILS_AS, failedFlight, bugReport, menuAgainFlat, menuAgainVr, flightRecording, goggles, starts, modelEditor, secondThumb, settings, silentServer, guided, powerInputs, setup, trackBuilder } from './screens.ts';
 
 help(import.meta.url);
 const { positionals, values: args } = parseArgs({
@@ -39,7 +39,7 @@ const LONGEST = process.env.CI ? 600_000 : 150_000;
 /** More steps than any lesson has: skipping that never ends is a fault. */
 const MOST_STEPS = 40;
 interface Run { name: string; kind: 'free' | 'mission' | 'race' | 'lesson' | 'screen' | 'tool'; menu: RegExp; flight: Profile['flight'] }
-const SCREENS = { 'screen settings': settings, 'screen controller setup': setup, 'screen guided calibration': guided, 'screen power inputs': powerInputs, 'screen d-pad': dPad, 'screen second thumb': secondThumb, 'screen controls card': controlsCard, 'screen failed flight': failedFlight, 'screen silent server': silentServer, 'screen flight recording': flightRecording, 'screen bug report': bugReport, 'screen goggles': goggles, 'screen starts': starts };
+const SCREENS = { 'screen menu again': menuAgainFlat, 'screen menu again in VR': menuAgainVr, 'screen settings': settings, 'screen controller setup': setup, 'screen guided calibration': guided, 'screen power inputs': powerInputs, 'screen d-pad': dPad, 'screen second thumb': secondThumb, 'screen controls card': controlsCard, 'screen failed flight': failedFlight, 'screen silent server': silentServer, 'screen flight recording': flightRecording, 'screen bug report': bugReport, 'screen goggles': goggles, 'screen starts': starts };
 /** The tools' pages: whose server, where, and what is done there. */
 const TOOLS = {
   'tool track builder': { of: 'builder', at: '', play: trackBuilder },
@@ -152,6 +152,7 @@ async function play(run: Run) {
   page.on('console', (m) => {
     if (leaving) return;
     if (run.name === 'screen failed flight' && m.text().includes(FAILS_AS)) return;
+    if (run.name === 'screen menu again in VR' && m.text().includes('matching motion controller')) return; // the remotes' models are on the internet
     // The world's tiles are left out (withoutWorld), the graphics driver has its own remarks, and only one page at a time may fill the screen.
     if (['error', 'warning'].includes(m.type()) && !/404|Failed to load resource|GPU stall|GL Driver|JavaScript Warning: "(WebGL|WEBGL|Request for fullscreen was denied|.*bounce tracker)/.test(m.text())) note(run, `${m.type()}: ${m.text().slice(0, 260)}`);
   });
@@ -170,9 +171,9 @@ async function play(run: Run) {
       return;
     }
     // What a screen sets up before the game opens (silentServer.before), so as not to reload it for that.
-    const screen = run.kind === 'screen' ? SCREENS[run.name as keyof typeof SCREENS] as { before?: (page: Page) => Promise<void> } : undefined;
+    const screen = run.kind === 'screen' ? SCREENS[run.name as keyof typeof SCREENS] as { before?: (page: Page) => Promise<void>; at?: string } : undefined;
     await screen?.before?.(page);
-    await page.goto(server.url);
+    await page.goto(server.url + (screen?.at ?? ''));
     const start = page.locator('button.fly').first();
     await page.locator('button.fly, button').filter({ visible: true }).first().waitFor();
     await page.waitForTimeout(800);
