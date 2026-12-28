@@ -300,6 +300,8 @@ How to compare on a device:
   them first. A page screenshot resets the size `phoneView` set.
 - A script stopped half-way leaves its tab flying on the phone: close it (five open took the Blackview to 12 fps,
   and adb stopped answering).
+- The Quest's browser holds a page at 90 Hz: a result of 11.1 ms is that limit, and hides a difference. Draw the scene six
+  times for each wait for the GPU and divide. Page loads of the same build differ by about 0.2 ms.
 - A Quest nobody wears gives a page no frames; its browser asks the wearer once to allow an address, then other
   builds can be served at the same one (`adb reverse`). The bench's scenes (`show`, `run`) put the flat camera
   back even in a VR session, so they do not measure VR. GPU time in VR: the headset's log (`VrApi`, `App=`).
