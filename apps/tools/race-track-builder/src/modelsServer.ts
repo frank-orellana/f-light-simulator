@@ -25,9 +25,19 @@ export async function loadModels(): Promise<{ models: Model[]; problems: string[
 
 export const loadSurfaces = async () => answer<string[]>(await fetch('/builder-api/surfaces'));
 
-export const saveModel = async (model: Model) => answer<{ saved: string; new: boolean }>(await fetch(`/builder-api/models/${model.id}`, {
+/** A new model needs its Spanish name. */
+export const saveModel = async (model: Model, spanish: string) => answer<{ saved: string; new: boolean }>(await fetch(`/builder-api/models/${model.id}?${new URLSearchParams({ es: spanish })}`, {
   method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: modelToJson(model),
 }));
+
+/** What keeps a model from being deleted: what uses it; lines of code that only mention its name. */
+export interface InUse { uses: string[]; mentions: string[] }
+
+/** Deletes a model and says where its files are kept; or what uses it, with nothing deleted. */
+export async function deleteModel(id: string, mentionsChecked: boolean): Promise<{ kept: string } | InUse> {
+  const res = await fetch(`/builder-api/models/${id}${mentionsChecked ? '?checked=1' : ''}`, { method: 'DELETE' });
+  return res.status === 409 ? await res.json() as InUse : answer<{ kept: string }>(res);
+}
 
 /** What an outside file's pieces look like. */
 export const loadPieces = async (file: string): Promise<Pieces> =>
@@ -38,7 +48,8 @@ export const importModel = async (id: string, file: File, about: Record<string, 
   await fetch(`/builder-api/import/${encodeURIComponent(id)}?${new URLSearchParams(about)}`, { method: 'POST', body: file }),
 ));
 
+const hot = (import.meta as ImportMeta & { hot?: { on(event: string, cb: () => void): void } }).hot;
 /** Calls back when a model file changes on disk: an agent edited it, or another window saved. */
-export function onModelsChanged(changed: () => void) {
-  (import.meta as ImportMeta & { hot?: { on(event: string, cb: () => void): void } }).hot?.on('models:changed', changed);
-}
+export const onModelsChanged = (changed: () => void) => hot?.on('models:changed', changed);
+/** Calls back when there is a new model, or one less. */
+export const onModelList = (changed: () => void) => hot?.on('models:list', changed);

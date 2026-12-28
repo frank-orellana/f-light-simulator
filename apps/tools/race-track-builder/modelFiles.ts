@@ -1,14 +1,18 @@
 // The model files the builder's dev server reads and writes (vite.config.ts; docs/MODELS.md):
 // packages/core/src/data/models, the list of them in model/models.ts, and their glTF files.
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join, relative } from 'node:path';
 import { MODEL_ID, modelToJson } from '../../../packages/core/src/model/modelJson.ts';
-import { parseModel, type ModelSource } from '../../../packages/core/src/model/model.ts';
-import { addModels } from '../../../packages/core/src/props.ts';
+import { filesOf, parseModel, type Model, type ModelSource } from '../../../packages/core/src/model/model.ts';
+import { addModels, findProp, removeModel } from '../../../packages/core/src/props.ts';
 import { writeGlbs } from '../asset-pipeline/models/modelFiles.ts';
 import { glbPieces, importGlb } from '../asset-pipeline/models/readGlb.ts';
+import { spanishNames, withName, withoutName } from './modelNamesFile.ts';
+import { referencesTo, type References } from './modelReferences.ts';
 
 export interface ModelDirs {
+  /** The repo: where a model's uses are looked for. */
+  root: string;
   /** The model files. */
   models: string;
   /** model/models.ts. */
@@ -18,6 +22,10 @@ export interface ModelDirs {
   surfaces: string;
   /** The outside .glb files that models are made from. */
   imported: string;
+  /** The Spanish names (src/i18n/modelNames.es.ts). */
+  names: string;
+  /** Where deleted models' files are kept; Git ignores it. */
+  deleted: string;
 }
 
 const idsIn = (models: string) => readdirSync(models).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)).sort();
@@ -45,24 +53,38 @@ export const listModels = (models: string): unknown[] => idsIn(models).map((id) 
 /** The pictures a material can name. */
 export const listSurfaces = (surfaces: string) => readdirSync(surfaces).filter((f) => /\.(jpe?g|png)$/i.test(f)).sort();
 
+function writeRegistry(dirs: ModelDirs) {
+  const source = registrySource(idsIn(dirs.models));
+  if (!existsSync(dirs.registry) || readFileSync(dirs.registry, 'utf8') !== source) writeFileSync(dirs.registry, source);
+}
+
+/** Whether a new model cannot have this id: a road's, or a model's in any capitals. */
+export const isTaken = (dirs: ModelDirs, id: string) => findProp(id)?.placement === 'road'
+  || idsIn(dirs.models).some((other) => other.toLowerCase() === id.toLowerCase());
+
 /**
  * Writes a model the editor sent, checked again here: its file, its two glTF files, and a new
- * one into the list. Throws, with nothing written, on a wrong model, another id ('id'), or a new
- * one whose name differs from another's only in capitals ('taken': one file on Windows).
+ * one into the list, with its Spanish name. Throws, with nothing written, on a wrong model, another
+ * id ('id'), a new one whose id is a road's or differs from another's only in capitals ('taken': one
+ * file on Windows), or a new one with no Spanish name ('name') or another's ('nameTaken').
  */
-export function saveModel(dirs: ModelDirs, id: string, body: string) {
+export function saveModel(dirs: ModelDirs, id: string, body: string, spanish = '') {
   const model = parseModel(JSON.parse(body));
   if (model.id !== id || !MODEL_ID.test(id)) throw new Error('id');
   const isNew = !idsIn(dirs.models).includes(id);
-  if (isNew && idsIn(dirs.models).some((other) => other.toLowerCase() === id.toLowerCase())) throw new Error('taken');
+  if (isNew && isTaken(dirs, id)) throw new Error('taken');
+  const names = readFileSync(dirs.names, 'utf8'), known = spanishNames(names), name = spanish.trim();
+  const toName = isNew && !Object.hasOwn(known, id);
+  if (toName && !name) throw new Error('name');
+  if (toName && Object.values(known).includes(name)) throw new Error('nameTaken');
   // First what can fail (a picture that is not there).
   for (const { texture } of Object.values(model.materials)) {
     if (texture && !existsSync(join(dirs.surfaces, texture.file))) throw new Error(`${texture.file}: no such picture`);
   }
   writeGlbs(model, dirs.glbs, dirs.surfaces, dirs.imported);
   writeFileSync(join(dirs.models, `${id}.json`), modelToJson(model));
-  const source = registrySource(idsIn(dirs.models));
-  if (!existsSync(dirs.registry) || readFileSync(dirs.registry, 'utf8') !== source) writeFileSync(dirs.registry, source);
+  writeRegistry(dirs);
+  if (toName) writeFileSync(dirs.names, withName(names, id, name, model.category));
   addModels([model]); // so a map or course saved next can place it
   return { saved: id, new: isNew };
 }
@@ -78,7 +100,7 @@ export interface ImportRequest extends Omit<ModelSource, 'credit' | 'file'> { ti
  */
 export function importModel(dirs: ModelDirs, id: string, glb: Uint8Array, { title, longest, ...source }: ImportRequest) {
   if (!MODEL_ID.test(id)) throw new Error('id');
-  if (idsIn(dirs.models).some((other) => other.toLowerCase() === id.toLowerCase())) throw new Error('taken');
+  if (isTaken(dirs, id)) throw new Error('taken');
   const licence = LICENCE_NAMES[source.licence];
   if (licence && !(title && source.author && source.url)) throw new Error('credit');
   const credit = licence ? `"${title!}" by ${source.author!} (${source.url!}), ${licence}, changed` : undefined;
@@ -94,4 +116,50 @@ export function importedPieces(dirs: ModelDirs, file: string) {
   // Only a name on the list: never a path.
   if (!existsSync(dirs.imported) || !readdirSync(dirs.imported).includes(file)) return undefined;
   return Object.fromEntries(glbPieces(readFileSync(join(dirs.imported, file)), file));
+}
+
+/** Why a model was not deleted: what uses it, or code that only mentions its name. */
+export class ModelInUse extends Error {
+  references: References;
+  constructor(references: References) {
+    super('inUse');
+    this.references = references;
+  }
+}
+
+const picturesOf = (model: Model) => Object.values(model.materials).flatMap(({ texture }) => (texture ? [texture.file] : []));
+
+/**
+ * Deletes a model: its file, its line in the list, its glTF files, the outside file and pictures no
+ * other model has, and its Spanish name. Its files are kept in 'deleted', in the folders they had.
+ * Throws, with nothing deleted, on an id that is no model ('id'), and ModelInUse while something uses
+ * it. Code and tests that only mention its name (it may be an ordinary word) stop it too, until the
+ * caller has looked at them (mentionsChecked).
+ */
+export function deleteModel(dirs: ModelDirs, id: string, mentionsChecked = false) {
+  if (!MODEL_ID.test(id) || !idsIn(dirs.models).includes(id)) throw new Error('id');
+  const references = referencesTo(dirs, id);
+  if (references.uses.length || (references.mentions.length && !mentionsChecked)) throw new ModelInUse(references);
+  const models = listModels(dirs.models).map(parseModel), model = models.find((m) => m.id === id)!, others = models.filter((m) => m !== model);
+  const only = (of: (m: Model) => string[]) => [...new Set(of(model))].filter((file) => !others.some((m) => of(m).includes(file)));
+  const files = [
+    join(dirs.models, `${id}.json`),
+    ...[`props/${id}.glb`, `props/${id}-low.glb`, `aircraft/${id}.glb`, `aircraft/${id}-thumb.png`].map((file) => join(dirs.glbs, file)),
+    ...only(filesOf).map((file) => join(dirs.imported, file)),
+    ...only(picturesOf).map((file) => join(dirs.surfaces, file)),
+  ].filter((file) => existsSync(file));
+  const names = readFileSync(dirs.names, 'utf8'), name = spanishNames(names)[id];
+  const kept = join(dirs.deleted, `${id}-${new Date().toISOString().replace(/\D/g, '').slice(0, 17)}`);
+  // All copied before any is deleted.
+  for (const file of files) {
+    const to = join(kept, relative(dirs.root, file));
+    mkdirSync(dirname(to), { recursive: true });
+    copyFileSync(file, to);
+  }
+  if (name) writeFileSync(join(kept, 'spanish-name.txt'), `${name}\n`);
+  for (const file of files) rmSync(file);
+  writeRegistry(dirs);
+  writeFileSync(dirs.names, withoutName(names, id));
+  removeModel(id);
+  return { deleted: id, files: files.map((file) => relative(dirs.root, file).replaceAll('\\', '/')), kept };
 }

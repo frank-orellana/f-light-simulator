@@ -1,15 +1,20 @@
 // The model editor's part of the builder's dev server (docs/MODELS.md). Behind vite.config.ts's guard.
 import { readFileSync } from 'node:fs';
-import { dirname, extname, join, normalize } from 'node:path';
+import { basename, dirname, extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Plugin } from 'vite';
 import { MODEL_ID } from '../../../packages/core/src/model/modelJson.ts';
+import { parseModel } from '../../../packages/core/src/model/model.ts';
+import { addModels, removeModel } from '../../../packages/core/src/props.ts';
 import { GLB_DIR, IMPORTED_DIR, SURFACES_DIR } from '../asset-pipeline/models/modelFiles.ts';
-import { importedPieces, importModel, listModels, listSurfaces, saveModel, type ImportRequest, type ModelDirs } from './modelFiles.ts';
+import { deleteModel, importedPieces, importModel, listModels, listSurfaces, ModelInUse, saveModel, type ImportRequest, type ModelDirs } from './modelFiles.ts';
 
-const core = fileURLToPath(new URL('../../../packages/core/src/', import.meta.url));
-const dirs: ModelDirs = { models: join(core, 'data/models'), registry: join(core, 'model/models.ts'), glbs: GLB_DIR, surfaces: SURFACES_DIR, imported: IMPORTED_DIR };
+const root = fileURLToPath(new URL('../../..', import.meta.url)), core = join(root, 'packages/core/src');
+const dirs: ModelDirs = {
+  root, models: join(core, 'data/models'), registry: join(core, 'model/models.ts'), glbs: GLB_DIR, surfaces: SURFACES_DIR, imported: IMPORTED_DIR,
+  names: fileURLToPath(new URL('src/i18n/modelNames.es.ts', import.meta.url)), deleted: join(root, '.cache/deleted-models'),
+};
 /** The largest outside model taken in, bytes. */
 const MAX_IMPORT = 40e6;
 
@@ -19,33 +24,52 @@ function send(res: ServerResponse, status: number, body: unknown) {
   res.end(JSON.stringify(body));
 }
 const nameIn = (req: IncomingMessage) => decodeURIComponent((req.url ?? '/').replace(/^\//, '').split('?')[0]);
+const queryOf = (req: IncomingMessage) => new URL(req.url ?? '/', 'http://localhost').searchParams;
 const isModelFile = (file: string) => normalize(dirname(file)) === normalize(dirs.models) && file.endsWith('.json');
+/** The files that a new or deleted model changes besides its own. */
+const isList = (file: string) => [dirs.registry, dirs.names].some((f) => normalize(f) === normalize(file));
+
+/** Keeps this server's own list of what a map can place (props.ts) as the files are: a Git pull changes them too. */
+function follow(file: string, gone: boolean) {
+  if (gone) return removeModel(basename(file, '.json'));
+  try {
+    addModels([parseModel(JSON.parse(readFileSync(file, 'utf8')))]);
+  } catch { /* half written, or wrong: the editor says what */ }
+}
 
 /**
  * GET /builder-api/models: the model files as they are on disk; PUT /builder-api/models/<id>
- * writes one with its glTF files, and lists a new one in the game. GET /builder-api/surfaces:
- * the pictures' names; /builder-api/surfaces/<file>: one. POST /builder-api/import/<id>: takes in an
+ * writes one with its glTF files, and lists a new one in the game with its Spanish name (?es=);
+ * DELETE /builder-api/models/<id> deletes one, or answers 409 with what uses it (?checked=1: though
+ * code mentions its name). GET /builder-api/surfaces: the pictures' names; /builder-api/surfaces/<file>: one. POST /builder-api/import/<id>: takes in an
  * outside .glb (the body; ImportRequest in the address) and answers with its first model file;
  * GET /builder-api/pieces/<file>: what is in one. A model file changed on disk (by an
- * agent, or git) is told to the open editors as 'models:changed'.
+ * agent, or git) is told to the open editors as 'models:changed'; a new or deleted one to the track
+ * builder's pages as 'models:list'.
  */
 export const modelsApi = (): Plugin => ({
   name: 'models-api',
   apply: 'serve',
   // The server's own code reads the game's models too, so Vite takes their files for its settings:
-  // each save would start it again and load the page again, losing the undo. A new model still does
-  // (models.ts), as maps are checked against the list of kinds.
+  // each save would start it again and load the page again, losing the undo and an agent's connection.
+  // follow() keeps what the server knows of them.
   configResolved({ configFileDependencies: files }) {
-    files.splice(0, files.length, ...files.filter((f) => !isModelFile(f)));
+    files.splice(0, files.length, ...files.filter((f) => !isModelFile(f) && !isList(f)));
   },
   // The editor takes the change itself; a page reload would lose its undo.
-  handleHotUpdate({ file, modules }) {
-    return isModelFile(file) || normalize(file) === normalize(dirs.registry) ? [] : modules;
+  handleHotUpdate({ file, modules, server }) {
+    if (normalize(file) === normalize(dirs.registry)) server.ws.send({ type: 'custom', event: 'models:list' });
+    return isModelFile(file) || isList(file) ? [] : modules;
   },
   configureServer(server) {
-    server.watcher.add(dirs.models);
-    const changed = (file: string) => { if (isModelFile(file)) server.ws.send({ type: 'custom', event: 'models:changed' }); };
-    for (const event of ['add', 'change', 'unlink'] as const) server.watcher.on(event, changed);
+    server.watcher.add([dirs.models, dirs.registry]);
+    for (const event of ['add', 'change', 'unlink'] as const) {
+      server.watcher.on(event, (file: string) => {
+        if (!isModelFile(file)) return;
+        follow(file, event === 'unlink');
+        server.ws.send({ type: 'custom', event: 'models:changed' });
+      });
+    }
 
     server.middlewares.use('/builder-api/import', (req, res) => {
       const fail = (e: unknown) => send(res, 400, { error: e instanceof Error ? e.message : String(e) });
@@ -56,7 +80,7 @@ export const modelsApi = (): Plugin => ({
       req.on('end', () => {
         try {
           if (size > MAX_IMPORT) throw new Error(`larger than ${MAX_IMPORT / 1e6} MB`);
-          const { longest, ...about } = Object.fromEntries(new URL(req.url ?? '/', 'http://localhost').searchParams);
+          const { longest, ...about } = Object.fromEntries(queryOf(req));
           send(res, 200, importModel(dirs, nameIn(req), Buffer.concat(chunks), { ...about, ...(longest ? { longest: Number(longest) } : {}) } as unknown as ImportRequest));
         } catch (e) {
           fail(e);
@@ -75,12 +99,20 @@ export const modelsApi = (): Plugin => ({
       try {
         const id = nameIn(req);
         if (req.method === 'GET' && !id) return send(res, 200, listModels(dirs.models));
+        if (req.method === 'DELETE') {
+          try {
+            return send(res, 200, deleteModel(dirs, id, queryOf(req).get('checked') === '1'));
+          } catch (e) {
+            if (e instanceof ModelInUse) return send(res, 409, { error: e.message, ...e.references });
+            return send(res, 400, { error: e instanceof Error ? e.message : String(e) });
+          }
+        }
         if (req.method !== 'PUT' || !MODEL_ID.test(id)) return send(res, 404, { error: 'not found' });
         const chunks: Buffer[] = [];
         req.on('data', (chunk: Buffer) => { chunks.push(chunk); });
         req.on('end', () => {
           try {
-            send(res, 200, saveModel(dirs, id, Buffer.concat(chunks).toString('utf8')));
+            send(res, 200, saveModel(dirs, id, Buffer.concat(chunks).toString('utf8'), queryOf(req).get('es') ?? ''));
           } catch (e) {
             send(res, 400, { error: e instanceof Error ? e.message : String(e) });
           }

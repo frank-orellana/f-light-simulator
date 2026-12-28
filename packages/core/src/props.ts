@@ -119,6 +119,12 @@ export function addModels(models: readonly Model[]): readonly Model[] {
   }
   return models;
 }
+/** Takes a model out of the catalogue: its file was deleted. */
+export function removeModel(id: string): void {
+  if (!library.delete(id)) return;
+  const at = kinds.findIndex((k) => k.id === id);
+  if (at >= 0) kinds.splice(at, 1);
+}
 export const findModel = (id: string) => library.get(id);
 
 export const findProp = (id: string, catalogue: readonly PropKind[] = PROPS) => catalogue.find((k) => k.id === id);

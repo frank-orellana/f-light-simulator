@@ -5,8 +5,8 @@ import { MAPS } from '../src/maps.ts';
 import { filesOf } from '../src/model/model.ts';
 import '../src/model/models.ts'; // every built-in model in the catalogue
 import {
-  PROPS, ObjectsError, boxSpanAt, boxStructure, catalogueProblems, findModel, findProp, headroomAt,
-  levelsAt, objectBoxes, objectBoxesOf, parseMapObjects, propCredits, roadBoxes, roadEdges, roadSegments, roadSurface,
+  PROPS, ObjectsError, addModels, boxSpanAt, boxStructure, catalogueProblems, findModel, findProp, headroomAt,
+  levelsAt, objectBoxes, objectBoxesOf, parseMapObjects, propCredits, removeModel, roadBoxes, roadEdges, roadSegments, roadSurface,
   roadSurfaceAt, ROAD_TOLERANCE,
   type MapObjects, type ObjectBox, type PropKind, type RoadPiece,
 } from '../src/props.ts';
@@ -351,4 +351,16 @@ test('every objects file in core parses, for a known map', () => {
 test('every kind is in the catalogue once, with files only for pieces from outside', () => {
   assert.equal(new Set(PROPS.map((k) => k.id)).size, PROPS.length);
   for (const k of PROPS) assert.equal(!!k.model, !!findModel(k.id) && filesOf(findModel(k.id)!).length > 0, k.id);
+});
+
+test('removeModel: a deleted model leaves the catalogue; a road, or no model, changes nothing', () => {
+  const kerb = findModel('kerb')!, before = PROPS.length;
+  removeModel('kerb');
+  assert.equal(findModel('kerb'), undefined);
+  assert.equal(findProp('kerb'), undefined);
+  removeModel('kerb');
+  removeModel(PROPS.find((k) => k.placement === 'road')!.id);
+  assert.equal(PROPS.length, before - 1);
+  addModels([kerb]);
+  assert.equal(PROPS.length, before);
 });

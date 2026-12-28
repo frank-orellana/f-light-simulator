@@ -14,12 +14,12 @@ import { filesOf, MODEL_CATEGORIES, MODEL_THEMES, ModelError, parseModel, type M
 import { MODEL_ID, modelToJson } from '@f-light/core/model/modelJson';
 import { modelBounds, solidBoxes } from '@f-light/core/model/solids';
 import { setLanguage, t } from './i18n';
-import { modelName } from './i18n/modelNames';
+import { modelName, nameInSpanish, spanishName } from './i18n/modelNames';
 import ImportPanel from './ImportPanel.vue';
 import MaterialsPanel from './MaterialsPanel.vue';
 import ModelCatalogue from './ModelCatalogue.vue';
 import { createModelView, type HandleChange, type HandleMode, type ModelView, type ViewOptions } from './modelView';
-import { importModel, loadModels, loadPieces, loadSurfaces, onModelsChanged, saveModel } from './modelsServer';
+import { deleteModel, importModel, loadModels, loadPieces, loadSurfaces, onModelsChanged, saveModel } from './modelsServer';
 import PartPanel from './PartPanel.vue';
 
 setLanguage(null);
@@ -41,6 +41,8 @@ const edits = new History(newModel('new'));
 const model = shallowRef<Model>(edits.value);
 /** As it is on disk; null: never saved. */
 const saved = shallowRef<Model | null>(edits.value);
+/** The Spanish name a model never saved will have. */
+const newName = ref('');
 /** The file on disk, when it changed under unsaved work: which to keep is asked. */
 const conflict = shallowRef<Model | null>(null);
 const picked = ref<string | null>(null);
@@ -252,6 +254,7 @@ function start(next: Model, onDisk: boolean) {
   conflict.value = null;
   edits.reset(next);
   saved.value = onDisk ? next : null;
+  newName.value = spanishName(next.id) ?? '';
   if (options.value.seat) setOption({ seat: false });
   show(next);
   view?.frame();
@@ -306,20 +309,44 @@ async function load() {
 }
 async function save() {
   if (busy.value || !dirty.value) return;
+  if (!saved.value && !newName.value.trim()) return void (message.value = tm.value.spanishNameNeeded);
   busy.value = true;
   message.value = tb.value.saving;
   const sent = edits.value;
   try {
-    const res = await saveModel(sent);
+    const res = await saveModel(sent, newName.value);
+    if (!saved.value) nameInSpanish(sent.id, newName.value.trim());
     saved.value = sent;
     conflict.value = null;
     message.value = res.new ? tm.value.savedNew(sent.id) : tm.value.saved(sent.id);
     await load();
   } catch (e) {
-    message.value = tb.value.saveFailed(textOf(e));
+    const why = textOf(e), known: Record<string, string> = { taken: tm.value.idTaken, name: tm.value.spanishNameNeeded, nameTaken: tm.value.spanishNameTaken };
+    message.value = tb.value.saveFailed(Object.hasOwn(known, why) ? known[why] : why);
   } finally {
     busy.value = false;
   }
+}
+async function remove() {
+  const { id } = model.value;
+  if (busy.value || !saved.value || !confirm([tm.value.deleteAsk(id), ...(dirty.value ? [tm.value.deleteUnsaved] : [])].join('\n\n'))) return;
+  busy.value = true;
+  try {
+    let res = await deleteModel(id, false);
+    if ('uses' in res && !res.uses.length && confirm(tm.value.deleteMentions(id, res.mentions.join('\n')))) res = await deleteModel(id, true);
+    if ('uses' in res) message.value = res.uses.length ? tm.value.deleteInUse(id, res.uses.join(', ')) : '';
+    else await onDeleted(tm.value.deleted(id, res.kept));
+  } catch (e) {
+    message.value = tm.value.deleteFailed(textOf(e));
+  } finally {
+    busy.value = false;
+  }
+}
+/** The open model is gone: another takes its place. */
+async function onDeleted(text: string) {
+  await load();
+  start(models.value[0] ?? newModel('new'), true);
+  message.value = text;
 }
 
 /** A model file changed on disk: an agent's edit shows here at once, as one more to undo. */
@@ -331,7 +358,11 @@ async function onDiskChange() {
     return void (message.value = tm.value.loadFailed(textOf(e)));
   }
   const file = models.value.find((m) => m.id === model.value.id), text = file && modelToJson(file);
-  if (!file) return;
+  if (!file) {
+    if (saved.value) message.value = tm.value.fileGone;
+    saved.value = null;
+    return;
+  }
   if (text === modelToJson(edits.value)) {
     saved.value = edits.value;
     conflict.value = null;
@@ -459,6 +490,7 @@ onBeforeUnmount(() => {
             <option v-for="k in MODEL_CATEGORIES" :key="k" :value="k">{{ tc.categories[k] }}</option>
           </select>
         </label>
+        <label v-if="!saved" :title="tm.tips.spanishName">{{ tm.spanishName }}<input v-model="newName"></label>
         <label v-for="k in MODEL_THEMES" :key="k" class="check" :title="tc.themesTip"><input type="checkbox" :checked="model.themes?.includes(k)" @change="setTheme(k, ($event.target as HTMLInputElement).checked)">{{ tc.themes[k] }}</label>
       </section>
       <section>
@@ -482,6 +514,9 @@ onBeforeUnmount(() => {
         <button :title="tm.tips.newModel" @click="create">{{ tm.newModel }}</button>
       </section>
       <ImportPanel :busy="busy" @bring="bringIn" />
+      <section>
+        <button class="danger" :disabled="busy || !saved" :title="tm.tips.delete" @click="remove">{{ tm.delete }}</button>
+      </section>
     </aside>
 
     <main class="view">

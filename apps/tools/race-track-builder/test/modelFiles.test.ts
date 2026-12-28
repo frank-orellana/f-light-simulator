@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { after, test } from 'node:test';
 import { addMaterial, newModel } from '@f-light/core/model/edits';
 import { MODEL_ID, modelToJson } from '@f-light/core/model/modelJson';
@@ -12,13 +13,21 @@ import { ModelError } from '../../../../packages/core/src/model/model.ts';
 import { MODELS } from '../../../../packages/core/src/model/models.ts';
 import { findProp } from '../../../../packages/core/src/props.ts';
 import { modelGlb } from '../../asset-pipeline/models/glb.ts';
-import { importedPieces, importModel, listModels, listSurfaces, registrySource, saveModel } from '../modelFiles.ts';
+import { deleteModel, importedPieces, importModel, listModels, listSurfaces, ModelInUse, registrySource, saveModel } from '../modelFiles.ts';
+import { spanishNames, withName, withoutName } from '../modelNamesFile.ts';
 
 const core = join(import.meta.dirname, '../../../../packages/core/src');
 const dir = mkdtempSync(join(tmpdir(), 'model-editor-'));
 after(() => rmSync(dir, { recursive: true, force: true }));
-const dirs = { models: join(dir, 'models'), registry: join(dir, 'models.ts'), glbs: join(dir, 'glbs'), surfaces: join(dir, 'surfaces'), imported: join(dir, 'imported') };
-mkdirSync(dirs.models);
+const dirs = {
+  root: dir, models: join(dir, 'packages/core/src/data/models'), registry: join(dir, 'packages/core/src/model/models.ts'), glbs: join(dir, 'glbs'), surfaces: join(dir, 'surfaces'),
+  imported: join(dir, 'imported'), names: join(dir, 'modelNames.es.ts'), deleted: join(dir, '.cache/deleted-models'),
+};
+execFileSync('git', ['init', '-q', dir]); // the names in code are looked for with git grep
+const NAMES = "export const es = {\n  // street\n  lamp: 'Farola', flag: 'Bandera',\n  // nature\n};\n";
+writeFileSync(dirs.names, NAMES);
+mkdirSync(dirs.models, { recursive: true });
+mkdirSync(dirname(dirs.registry));
 mkdirSync(dirs.surfaces);
 
 test('MODEL_ID: safe as a file name and in the list', () => {
@@ -32,24 +41,27 @@ test('models.ts is what the editor would write for the files there are', () => {
 });
 
 test('saveModel: writes the file, its glTF files and the list, and reads back', () => {
-  assert.deepEqual(saveModel(dirs, 'slide', modelToJson(newModel('slide'))), { saved: 'slide', new: true });
-  assert.deepEqual(saveModel(dirs, 'bench', modelToJson(newModel('bench'))), { saved: 'bench', new: true });
-  assert.deepEqual(saveModel(dirs, 'slide', modelToJson(newModel('slide'))), { saved: 'slide', new: false });
+  assert.deepEqual(saveModel(dirs, 'slide', modelToJson(newModel('slide')), 'El slide'), { saved: 'slide', new: true });
+  assert.deepEqual(saveModel(dirs, 'bench', modelToJson(newModel('bench')), 'El bench'), { saved: 'bench', new: true });
+  assert.deepEqual(saveModel(dirs, 'slide', modelToJson(newModel('slide')), 'El slide'), { saved: 'slide', new: false });
   assert.deepEqual(listModels(dirs.models), [newModel('bench'), newModel('slide')]);
   assert.ok(!existsSync(dirs.glbs), 'the game draws them from their files');
   assert.deepEqual(findProp('bench')?.placement, 'object', 'a map saved next can place it');
   assert.equal(readFileSync(dirs.registry, 'utf8'), registrySource(['bench', 'slide']));
+  assert.deepEqual(spanishNames(readFileSync(dirs.names, 'utf8')), { lamp: 'Farola', flag: 'Bandera', slide: 'El slide', bench: 'El bench' });
 });
 
 test('saveModel: refuses a wrong model, another id, a near-same name and a missing picture, writing nothing', () => {
   const before = readdirSync(dirs.models);
-  assert.throws(() => saveModel(dirs, 'other', modelToJson(newModel('slide'))), { message: 'id' });
-  assert.throws(() => saveModel(dirs, 'a-b', modelToJson(newModel('a-b'))), { message: 'id' });
-  assert.throws(() => saveModel(dirs, 'sLide', modelToJson(newModel('sLide'))), { message: 'taken' });
+  assert.throws(() => saveModel(dirs, 'other', modelToJson(newModel('slide')), 'El other'), { message: 'id' });
+  assert.throws(() => saveModel(dirs, 'a-b', modelToJson(newModel('a-b')), 'El a-b'), { message: 'id' });
+  assert.throws(() => saveModel(dirs, 'sLide', modelToJson(newModel('sLide')), 'El sLide'), { message: 'taken' });
   assert.throws(() => saveModel(dirs, 'bad', '{"version":1,"id":"bad"}'), ModelError);
   const pictured = addMaterial(newModel('sign'), 'wood', { colour: '#ffffff', texture: { file: 'wood.png', size: 1 } }).model;
   pictured.parts = [{ id: 'b', shape: 'box', size: [1, 1, 1], material: 'wood' }];
-  assert.throws(() => saveModel(dirs, 'sign', modelToJson(pictured)), /wood\.png/);
+  assert.throws(() => saveModel(dirs, 'sign', modelToJson(pictured), 'El sign'), /wood\.png/);
+  assert.throws(() => saveModel(dirs, 'swing', modelToJson(newModel('swing'))), { message: 'name' });
+  assert.throws(() => saveModel(dirs, 'swing', modelToJson(newModel('swing')), ' El slide '), { message: 'nameTaken' });
   assert.deepEqual(readdirSync(dirs.models), before);
   assert.deepEqual(listSurfaces(dirs.surfaces), []);
 });
@@ -68,7 +80,81 @@ test('importModel: keeps the file, gives a model that saves with its true shapes
   assert.ok(!listModels(dirs.models).some((m) => (m as { id: string }).id === 'bridge'), 'not saved yet');
   assert.ok(Object.keys(importedPieces(dirs, 'bridge.glb')!).length);
   assert.equal(importedPieces(dirs, '../models.ts'), undefined);
-  saveModel(dirs, 'bridge', modelToJson({ ...model, placing: { surface: 'concrete' } }));
+  saveModel(dirs, 'bridge', modelToJson({ ...model, placing: { surface: 'concrete' } }), 'El bridge');
   const { length } = readFileSync(join(dirs.glbs, 'props/bridge.glb'));
   assert.ok(length > glb.length * 0.7, 'the shapes, not their boxes');
+});
+
+test('the names file: a name goes under its category, and comes out again', () => {
+  const one = withName(NAMES, 'pine', "L'arbre \\ de  Nadal", 'nature');
+  assert.equal(one, NAMES.replace('// nature\n', "// nature\n  pine: 'L\\'arbre \\\\ de Nadal',\n"));
+  assert.equal(spanishNames(one).pine, "L'arbre \\ de Nadal");
+  assert.equal(withoutName(one, 'pine'), NAMES);
+  assert.equal(withoutName(NAMES, 'lamp'), NAMES.replace("lamp: 'Farola', ", ''));
+  assert.equal(withoutName(NAMES, 'lam'), NAMES);
+});
+
+const write = (file: string, data: unknown) => {
+  mkdirSync(dirname(join(dir, file)), { recursive: true });
+  writeFileSync(join(dir, file), typeof data === 'string' ? data : JSON.stringify(data));
+};
+const refusal = (id: string, checked = false) => {
+  try {
+    deleteModel(dirs, id, checked);
+  } catch (e) {
+    assert.ok(e instanceof ModelInUse, String(e));
+    return e.references;
+  }
+  assert.fail('deleted');
+};
+
+test('deleteModel: refuses while a map, course, draft, model, aircraft or import uses it, naming them', () => {
+  const data = 'packages/core/src/data', used = { props: [{ kind: 'slide', at: [0, 0] }] };
+  const files = [`${data}/maps/park.json`, `${data}/tracks/run.json`, 'content/drafts/maps/new.json', 'content/drafts/tracks/new.json'];
+  for (const file of files) write(file, used);
+  write(`${data}/tracks/other.json`, { gates: [{ kind: 'slide' }] }); // a gate's kind, not a model
+  write(`${data}/models/yard.json`, { ...newModel('yard'), parts: [{ id: 'g', shape: 'group', from: 'slide', parts: newModel('slide').parts }] });
+  write('apps/web/slide.ts', "import s from '../data/models/slide.json';\n");
+  assert.deepEqual(refusal('slide', true), { uses: [...files, `${data}/models/yard.json`, 'apps/web/slide.ts:1'], mentions: [] });
+  for (const file of [...files, `${data}/tracks/other.json`, `${data}/models/yard.json`, 'apps/web/slide.ts']) rmSync(join(dir, file));
+
+  write(`${data}/models/cadet.json`, newModel('cadet'));
+  assert.deepEqual(refusal('cadet', true).uses, ['aircraft cadet']);
+  rmSync(join(dirs.models, 'cadet.json'));
+  assert.ok(existsSync(join(dirs.models, 'slide.json')));
+});
+
+test('deleteModel: a mention in code stops it until it was looked at', () => {
+  write('apps/web/toys.ts', "// slides\nconst toys = ['slide', 'slides'];\nconst file = 'props/slide-low.glb';\n");
+  assert.deepEqual(refusal('slide'), { uses: [], mentions: ['apps/web/toys.ts:2', 'apps/web/toys.ts:3'] });
+  assert.equal(deleteModel(dirs, 'slide', true).deleted, 'slide');
+  rmSync(join(dir, 'apps/web/toys.ts'));
+});
+
+test('deleteModel: takes its files, its line and its name, leaves what others share, and keeps a copy', () => {
+  for (const name of ['own.png', 'shared.png']) writeFileSync(join(dirs.surfaces, name), name);
+  const pictured = (id: string, files: string[]) => files.reduce((m, file) => addMaterial(m, file.slice(0, -4), { colour: '#ffffff', texture: { file, size: 1 } }).model, newModel(id));
+  const [sign, wall] = [pictured('sign', ['own.png', 'shared.png']), pictured('wall', ['shared.png'])];
+  for (const m of [sign, wall]) writeFileSync(join(dirs.models, `${m.id}.json`), modelToJson(m));
+  saveModel(dirs, 'bench', modelToJson(newModel('bench')));
+  writeFileSync(dirs.names, withName(readFileSync(dirs.names, 'utf8'), 'sign', 'Letrero'));
+
+  const { files, kept } = deleteModel(dirs, 'sign');
+  assert.deepEqual(files, ['packages/core/src/data/models/sign.json', 'surfaces/own.png']);
+  assert.ok(files.every((file) => !existsSync(join(dir, file)) && existsSync(join(kept, file))));
+  assert.equal(readFileSync(join(kept, files[0]), 'utf8'), modelToJson(sign));
+  assert.equal(readFileSync(join(kept, 'spanish-name.txt'), 'utf8'), 'Letrero\n');
+  assert.deepEqual(listSurfaces(dirs.surfaces), ['shared.png']);
+  assert.equal(readFileSync(dirs.registry, 'utf8'), registrySource(['bench', 'bridge', 'wall']));
+  assert.ok(!Object.hasOwn(spanishNames(readFileSync(dirs.names, 'utf8')), 'sign'));
+
+  const bridge = deleteModel(dirs, 'bridge');
+  assert.ok(bridge.files.includes('imported/bridge.glb') && bridge.files.includes('glbs/props/bridge.glb'), String(bridge.files));
+  assert.equal(findProp('bridge'), undefined, 'a map saved next cannot place it');
+});
+
+test('deleteModel: only a model there is, never a path', () => {
+  write('packages/core/src/data/secret.json', newModel('secret'));
+  for (const bad of ['', 'nothing', '../secret', '..\\secret', 'Bench', 'bench.json', '/bench']) assert.throws(() => deleteModel(dirs, bad, true), { message: 'id' }, bad);
+  assert.ok(existsSync(join(dir, 'packages/core/src/data/secret.json')));
 });

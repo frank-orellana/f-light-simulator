@@ -4,6 +4,12 @@ import { wordsOfId } from '@f-light/core/model/catalogue';
 import { i18n } from './index';
 import { es } from './modelNames.es';
 
-const NAMES: Record<string, Readonly<Record<string, string>>> = { es };
+const names: Readonly<Record<string, string>> = es;
+/** Names of models saved since the page loaded: a new file of names does not load it again. */
+const added: Record<string, string> = {};
 
-export const modelName = (id: string): string => NAMES[i18n.realCurrentLang]?.[id] ?? wordsOfId(id);
+/** A model's name in Spanish, if it has one. */
+export const spanishName = (id: string): string | undefined => added[id] ?? names[id];
+export const nameInSpanish = (id: string, name: string) => { added[id] = name; };
+
+export const modelName = (id: string): string => (i18n.realCurrentLang === 'es' ? spanishName(id) : undefined) ?? wordsOfId(id);
