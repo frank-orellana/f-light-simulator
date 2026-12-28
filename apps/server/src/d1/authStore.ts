@@ -164,29 +164,49 @@ function buildSelect(select?: string[], join?: JoinConfig): string {
   return [...cols].map(quote).join(', ');
 }
 
+/** D1 binds at most 100 values a query. */
+const MAX_BOUND = 100;
+
+/**
+ * The joined rows of every row at once: one query per joined model (per 99 distinct keys), not one
+ * per row. ROW_NUMBER keeps each parent to its own limit, in insertion order as a plain LIMIT read them.
+ * Better Auth hands joins here only with `advanced.database.joins` on (auth.ts).
+ */
 async function attachJoins(
   db: D1Like,
   rows: Record<string, unknown>[],
   join?: JoinConfig,
 ): Promise<Record<string, unknown>[]> {
   if (!join || rows.length === 0) return rows;
-  const out: Record<string, unknown>[] = [];
-  for (const row of rows) {
-    const joined: Record<string, unknown> = { ...row };
-    for (const [joinModel, cfg] of Object.entries(join)) {
-      const fromVal = row[cfg.on.from];
-      if (fromVal === null || fromVal === undefined) {
-        joined[joinModel] = cfg.relation === 'one-to-one' ? null : [];
-        continue;
-      }
-      const limit = cfg.relation === 'one-to-one' ? 1 : (cfg.limit ?? 100);
+  const out = rows.map((row) => ({ ...row }));
+  for (const [joinModel, cfg] of Object.entries(join)) {
+    const one = cfg.relation === 'one-to-one';
+    const limit = one ? 1 : (cfg.limit ?? 100);
+    const to = quote(cfg.on.to);
+    const keyOf = (value: unknown) => (value === null || value === undefined ? undefined : toSqlValue(value));
+    const keys = [...new Set(rows.map((row) => keyOf(row[cfg.on.from])).filter((key) => key !== undefined))];
+    const found = new Map<unknown, Record<string, unknown>[]>();
+    for (let i = 0; i < keys.length; i += MAX_BOUND - 1) {
+      const chunk = keys.slice(i, i + MAX_BOUND - 1);
       const { results } = await db
-        .prepare(`SELECT * FROM ${quote(joinModel)} WHERE ${quote(cfg.on.to)} = ? LIMIT ?`)
-        .bind(toSqlValue(fromVal), limit)
+        .prepare(
+          `SELECT * FROM (SELECT *, ROW_NUMBER() OVER (PARTITION BY ${to} ORDER BY rowid) AS "joinRank"` +
+          ` FROM ${quote(joinModel)} WHERE ${to} IN (${chunk.map(() => '?').join(', ')}))` +
+          ' WHERE "joinRank" <= ? ORDER BY "joinRank"',
+        )
+        .bind(...chunk, limit)
         .all<Record<string, unknown>>();
-      joined[joinModel] = cfg.relation === 'one-to-one' ? (results[0] ?? null) : results;
+      for (const { joinRank: _rank, ...joined } of results) {
+        const key = joined[cfg.on.to];
+        const list = found.get(key);
+        if (list) list.push(joined);
+        else found.set(key, [joined]);
+      }
     }
-    out.push(joined);
+    for (const row of out) {
+      const list = found.get(keyOf(row[cfg.on.from])) ?? [];
+      row[joinModel] = one ? (list[0] ?? null) : list;
+    }
   }
   return out;
 }

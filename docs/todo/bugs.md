@@ -87,14 +87,6 @@ account writes; `GET /v1/account/export` and `/deletion` rate limited. Already l
 the 2026-12-19 housekeeping (leaks, per-frame garbage, App.vue races) and today's security check.
 Left for later:
 
-- [ ] **The N+1 joins** (server item above): `attachJoins` in `d1/authStore.ts` never runs.
-      Better Auth hands joins to the adapter only with `advanced: { database: { joins: true } }`
-      (off by default, and here); otherwise its own adapter factory fetches the joined rows,
-      one query per row (better-auth 1.7.31, `handleFallbackJoin`). So today a session lookup
-      costs two queries either way, and a list of N rows with a join costs N + 1. Turning the
-      option on would need `attachJoins` batched first (one `IN` query per joined model, with
-      `ROW_NUMBER()` for the per-parent limit: written and reverted in PR 76) and the server
-      tests run with it. Small gain: few Better Auth calls list rows with a join. Decide.
 - [ ] **Bug reports from inside the game** (ARCHITECTURE.md, Bug reports; in dev since 2026-12-26):
       - [ ] In VR: an entry on the VR menu, with the headset's picture. The tab is not seen there.
       - [ ] Safari: it may refuse the picture of the page; then the report has the 3D view alone. Untried.

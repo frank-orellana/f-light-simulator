@@ -105,6 +105,9 @@ export function createAuth(store: AuthStore, config: AuthConfig) {
     advanced: {
       // Privacy rule: never store IP addresses. Rate limiting runs externally via allowAuthRequest.
       ipAddress: { disableIpTracking: true },
+      // Joined rows come from the adapter in one query per joined model (d1/authStore.ts,
+      // attachJoins), not Better Auth's fallback, which asks once per row.
+      database: { joins: true },
     },
     databaseHooks: {
       user: {

@@ -253,3 +253,52 @@ for (const [name, make] of adapterCases) {
     }
   });
 }
+
+test('D1 auth store: joins in one query per joined model, each parent to its own limit', async () => {
+  const db = sqliteD1();
+  const asked: string[] = [];
+  const counted = { ...db, prepare: (sql: string) => { asked.push(sql); return db.prepare(sql); } };
+  const adapter = d1AuthStore(counted).adapter({ advanced: { database: { joins: true } } });
+  const at = new Date('2026-12-28T12:00:00.000Z');
+  const users = [];
+  for (const n of [1, 2, 3]) {
+    users.push(await adapter.create<{ id: string }>({
+      model: 'user',
+      data: { name: `Pilot ${n}`, email: `pilot${n}@example.com`, emailVerified: true, createdAt: at, updatedAt: at },
+    }));
+  }
+  // Pilot 1 three sign-ins, Pilot 2 one, Pilot 3 none.
+  for (const [user, provider] of [[0, 'a'], [0, 'b'], [0, 'c'], [1, 'a']] as const) {
+    await adapter.create({
+      model: 'account',
+      data: { userId: users[user]!.id, accountId: `${provider}-${user}`, providerId: provider, createdAt: at, updatedAt: at },
+    });
+  }
+
+  asked.length = 0;
+  const found = await adapter.findMany<{ email: string; account: { providerId: string }[] }>({
+    model: 'user',
+    sortBy: { field: 'email', direction: 'asc' },
+    join: { account: { limit: 2 } },
+  });
+  assert.equal(asked.length, 2, 'the users, then every user\'s accounts at once');
+  assert.deepEqual(found.map((u) => [u.email, u.account.map((a) => a.providerId)]), [
+    ['pilot1@example.com', ['a', 'b']],
+    ['pilot2@example.com', ['a']],
+    ['pilot3@example.com', []],
+  ]);
+  assert.equal('joinRank' in (found[0]!.account[0] as object), false);
+
+  const session = await adapter.create<{ token: string; userId: string; expiresAt: Date; createdAt: Date; updatedAt: Date }>({
+    model: 'session',
+    data: { userId: users[1]!.id, token: 'tok-joins', expiresAt: at, createdAt: at, updatedAt: at },
+  });
+  asked.length = 0;
+  const withUser = await adapter.findOne<{ token: string; user: { email: string } | null }>({
+    model: 'session',
+    where: [{ field: 'token', value: session.token }],
+    join: { user: true },
+  });
+  assert.equal(asked.length, 2);
+  assert.equal(withUser?.user?.email, 'pilot2@example.com');
+});
