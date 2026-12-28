@@ -17,6 +17,8 @@ interface Env extends MailConfig {
   /** The bug reports' files, private; without it no report is taken (503). */
   BUGS?: R2Store;
   ALLOWED_ORIGINS: string; // comma-separated
+  /** The installed apps' origins, comma-separated; they sign in with a token (app.ts, appOrigins). */
+  APP_ORIGINS?: string;
   RATE_LIMITER: RateLimiter;
   AUTH_RATE_LIMITER?: RateLimiter;
   SEARCH_RATE_LIMITER?: RateLimiter;
@@ -44,13 +46,12 @@ interface Env extends MailConfig {
 /** Local-dev-only fallback secret so `pnpm dev` runs auth without needing .dev.vars first. */
 const DEV_AUTH_SECRET = 'f-light-local-dev-auth-secret-do-not-use-in-prod';
 
-function authConfigFor(env: Env, allowedOrigins: string[], dev: boolean): AuthConfig | undefined {
+function authConfigFor(env: Env, dev: boolean): AuthConfig | undefined {
   const secret = env.AUTH_SECRET || (dev ? DEV_AUTH_SECRET : undefined);
   if (!secret) return undefined;
   return {
     secret,
     baseURL: env.AUTH_BASE_URL || undefined,
-    trustedOrigins: allowedOrigins,
     google: env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET
       ? { clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET }
       : undefined,
@@ -89,13 +90,15 @@ function appFor(env: Env, dev: boolean) {
   return cached.apps[key] ??= buildApp(env, dev);
 }
 
+const listOf = (origins = '') => origins.split(',').map((s) => s.trim()).filter(Boolean);
+
 function buildApp(env: Env, dev: boolean): App {
-  const allowedOrigins = env.ALLOWED_ORIGINS.split(',').map((s) => s.trim()).filter(Boolean);
   return createApp({
     stores: storesOf(env),
-    allowedOrigins,
+    allowedOrigins: listOf(env.ALLOWED_ORIGINS),
+    appOrigins: listOf(env.APP_ORIGINS),
     ownerAccess: { adminToken: env.ADMIN_TOKEN || undefined },
-    auth: authConfigFor(env, allowedOrigins, dev),
+    auth: authConfigFor(env, dev),
     // Per-IP limit (see "ratelimits" in wrangler.jsonc). The IP is only the limiter's
     // in-memory key: it is never stored or logged.
     allowRequest: ipLimiter(env.RATE_LIMITER),

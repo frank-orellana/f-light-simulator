@@ -114,7 +114,7 @@ stays playable without an account.
 
 | Route | Who | What |
 | --- | --- | --- |
-| `POST /v1/auth/eligibility` | guest | Check country and age band before registration. Retain the signed cookie through provider callbacks. |
+| `POST /v1/auth/eligibility` | guest | Check country and age band before registration. Retain the signed cookie through provider callbacks. An app's origin (`APP_ORIGINS`) gets it as `proof` and sends it back as `X-Registration-Proof`. |
 | `GET /v1/auth/providers` | anyone | Reports which sign-in methods are enabled (`emailOtp`, `emailPassword`, `google`, `steam`) |
 | `ALL /v1/auth/*` | anyone | Better Auth endpoints (`get-session`, `sign-out`, email OTP `/email-otp/send-verification-otp` + `/sign-in/email-otp`, password `/sign-in/email` + `/change-password`, `list-accounts`, `unlink-account`, Google OAuth `/sign-in/social` + `/callback/google`) |
 | `GET /v1/auth/steam/start` | anyone | Starts Steam OpenID 2.0 web sign-in (add `?link=1` while signed in to explicitly link Steam) |

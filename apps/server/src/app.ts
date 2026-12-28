@@ -1,7 +1,7 @@
-import { Hono } from 'hono';
+import { Hono, type MiddlewareHandler } from 'hono';
 import { cors } from 'hono/cors';
 import { secureHeaders } from 'hono/secure-headers';
-import { createAuth, type AuthConfig, type AuthInstance } from './auth.ts';
+import { createAuth, REGISTRATION_COOKIE, type AuthConfig, type AuthInstance } from './auth.ts';
 import { apiError, type AllowRequest, type OwnerAccess } from './http.ts';
 import { accountRoutes } from './routes/account.ts';
 import { authRoutes } from './routes/auth.ts';
@@ -17,6 +17,11 @@ import type { Stores } from './stores/index.ts';
 export interface AppDeps {
   stores: Stores;
   allowedOrigins: string[];
+  /**
+   * Origins of the installed apps' own pages (Capacitor: https://localhost, the dev app
+   * http://localhost). They sign in with a bearer token instead of a cookie; see appRequest.
+   */
+  appOrigins?: string[];
   now: () => number;
   deletionGraceMs?: number;
   /** Platform rate limit (e.g. per IP); see rateLimit() in http.ts. */
@@ -36,16 +41,36 @@ export interface AppDeps {
 /** What createApp takes: the deps, with the clock optional. */
 export type AppOptions = Omit<AppDeps, 'now'> & { now?: () => number };
 
+/** Carries the registration proof for an app, which keeps no cookies. */
+const PROOF_HEADER = 'X-Registration-Proof';
+
+/**
+ * A request from an app's origin never counts by its cookies, only by the token it sends: another
+ * page can be served at that origin on a player's own computer (http://localhost), and must not
+ * reach, or turn into a token, the session their browser holds for the website. The one cookie
+ * it gets is the registration proof, from its header.
+ */
+const appRequest: MiddlewareHandler = async (c, next) => {
+  const headers = new Headers(c.req.raw.headers);
+  const proof = headers.get(PROOF_HEADER);
+  headers.delete('cookie');
+  if (proof && /^[\w.%-]+$/.test(proof)) headers.set('cookie', `${REGISTRATION_COOKIE}=${proof}`);
+  c.req.raw = new Request(c.req.raw, { headers });
+  await next();
+};
+
 /**
  * Runtime-independent HTTP app: runs on Workers today and on Node unchanged. Each area of the
  * API is a router in routes/, mounted under /v1 here.
  */
-export function createApp({ now = Date.now, ...rest }: AppOptions) {
-  const deps: AppDeps = { ...rest, now };
+export function createApp({ now = Date.now, appOrigins = [], ...rest }: AppOptions) {
+  // The apps may do what the website may; only how they carry the session differs.
+  const deps: AppDeps = { ...rest, appOrigins, allowedOrigins: [...rest.allowedOrigins, ...appOrigins], now };
   const auth: AuthInstance | undefined = deps.auth
     ? createAuth(deps.stores.auth, {
       ...deps.auth,
-      trustedOrigins: deps.auth.trustedOrigins ?? deps.allowedOrigins,
+      trustedOrigins: deps.allowedOrigins,
+      appOrigins,
     })
     : undefined;
   const app = new Hono();
@@ -59,13 +84,19 @@ export function createApp({ now = Date.now, ...rest }: AppOptions) {
     crossOriginOpenerPolicy: false,
     referrerPolicy: 'strict-origin-when-cross-origin',
   }));
-  app.use('/v1/*', cors({
-    origin: (origin) => (deps.allowedOrigins.includes(origin) ? origin : null),
-    allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowHeaders: ['Content-Type', 'Authorization'],
-    credentials: true,
-    maxAge: 86400,
-  }));
+  const allowMethods = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'];
+  const allowHeaders = ['Content-Type', 'Authorization'];
+  const webCors = cors({
+    origin: (origin) => (rest.allowedOrigins.includes(origin) ? origin : null),
+    allowMethods, allowHeaders, credentials: true, maxAge: 86400,
+  });
+  // No credentials: an app sends its token itself, and no cookie of the website's.
+  const appCors = cors({
+    origin: appOrigins, allowMethods, allowHeaders: [...allowHeaders, PROOF_HEADER], maxAge: 86400,
+  });
+  const fromApp = (origin: string | undefined) => !!origin && appOrigins.includes(origin);
+  app.use('/v1/*', (c, next) => (fromApp(c.req.header('origin')) ? appCors : webCors)(c, next));
+  app.use('/v1/*', (c, next) => (fromApp(c.req.header('origin')) ? appRequest(c, next) : next()));
 
   // Public and cheap: no database read. The event types it skipped are an owner's report
   // (/v1/controllers/reports/skipped).

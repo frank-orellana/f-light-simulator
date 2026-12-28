@@ -4,6 +4,7 @@ import { defaultDisplayName, isEmailLike, validateDisplayName } from '@f-light/c
 import { eligibleForAccount } from '@f-light/core/eligibility';
 import { APIError, createAuthEndpoint } from 'better-auth/api';
 import { betterAuth } from 'better-auth/minimal';
+import { bearer } from 'better-auth/plugins/bearer';
 import { emailOTP } from 'better-auth/plugins/email-otp';
 import { buildOtpEmail, emailLocaleFromHeader, type EmailSender } from './email.ts';
 import { steamPlugin, type SteamConfig } from './steamPlugin.ts';
@@ -18,6 +19,8 @@ export interface AuthConfig {
   baseURL?: string;
   /** Allowed browser origins for CSRF/origin checks (matches CORS allowedOrigins). */
   trustedOrigins?: string[];
+  /** Origins of the installed apps, the only ones given a session token to keep (AppDeps.appOrigins). */
+  appOrigins?: readonly string[];
   /** Google OAuth credentials (optional; enables provider "google" when both are set). */
   google?: { clientId: string; clientSecret: string };
   /** Steam OpenID 2.0 + Steamworks session ticket config (optional; enables /v1/auth/steam/*). */
@@ -31,8 +34,26 @@ export interface AuthConfig {
   sendEmail?: EmailSender;
 }
 
+/** The signed cookie that says the player answered the age and country check. */
+export const REGISTRATION_COOKIE = 'f_light_registration';
+
+/**
+ * Better Auth's bearer plugin, whose `set-auth-token` answer (and its CORS exposure) goes only to
+ * the installed apps. The plugin alone hands the token to every caller, so the website's scripts
+ * could read what its HTTP-only cookie keeps from them. No Origin, or any other: no token.
+ */
+function appBearer(isApp: (origin: string | null | undefined) => boolean) {
+  const plugin = bearer({ requireSignature: true });
+  const after = plugin.hooks.after.map((hook) => ({
+    ...hook,
+    matcher: (context: { request?: Request }) => isApp(context.request?.headers.get('origin')),
+  }));
+  return { ...plugin, hooks: { ...plugin.hooks, after } };
+}
+
 export function createAuth(store: AuthStore, config: AuthConfig) {
-  const proof = 'f_light_registration';
+  const proof = REGISTRATION_COOKIE;
+  const isApp = (origin: string | null | undefined) => !!origin && !!config.appOrigins?.includes(origin);
   const lifetime = 15 * 60;
   const plugins = [
     {
@@ -42,10 +63,14 @@ export function createAuth(store: AuthStore, config: AuthConfig) {
           const body = ctx.body as { country?: unknown; band?: unknown } | undefined;
           const eligible = eligibleForAccount(body?.country, body?.band);
           // Carry only the expiry through OAuth/OpenID redirects, never age or residence.
-          await ctx.setSignedCookie(proof, String(eligible ? Date.now() + lifetime * 1000 : 0), ctx.context.secret, {
+          const cookie = await ctx.setSignedCookie(proof, String(eligible ? Date.now() + lifetime * 1000 : 0), ctx.context.secret, {
             httpOnly: true, sameSite: 'lax', path: '/', secure: ctx.context.baseURL.startsWith('https://'),
             maxAge: eligible ? lifetime : 0,
           });
+          // An installed app keeps no cookies: it gets the same signed value to send back (app.ts).
+          if (eligible && isApp(ctx.request?.headers.get('origin'))) {
+            return ctx.json({ eligible, proof: cookie.slice(proof.length + 1).split(';')[0] });
+          }
           return ctx.json({ eligible });
         }),
       },
@@ -65,6 +90,7 @@ export function createAuth(store: AuthStore, config: AuthConfig) {
       },
     }),
     ...(config.steam ? [steamPlugin(config.steam)] : []),
+    appBearer(isApp),
   ];
 
   return betterAuth({

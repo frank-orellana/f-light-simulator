@@ -17,7 +17,10 @@
   "r2_buckets": [{ "binding": "PLACES", "bucket_name": "f-light-places" }, { "binding": "BUGS", "bucket_name": "f-light-bugs" }],
   "vars": {
     // Comma-separated. In dev the web app calls through the Vite proxy, so CORS is unused.
-    "ALLOWED_ORIGINS": "http://localhost:5173"
+    "ALLOWED_ORIGINS": "http://localhost:5173",
+    // The installed apps, which sign in with a token. The dev app's page is http://localhost, for
+    // a local server only: a deployed one takes the apps' https://localhost.
+    "APP_ORIGINS": "http://localhost"
   },
   // Requests per IP per minute on POST /v1/events (the client sends about 2/min).
   // namespace_id is any number unique within the account.
@@ -43,6 +46,7 @@
       "r2_buckets": [{ "binding": "PLACES", "bucket_name": "f-light-places-staging" }, { "binding": "BUGS", "bucket_name": "f-light-bugs-staging" }],
       "vars": {
         "ALLOWED_ORIGINS": "https://staging.example.invalid",
+        "APP_ORIGINS": "https://localhost",
         "AUTH_BASE_URL": "https://api-staging.example.invalid"
       },
       "ratelimits": [
@@ -65,6 +69,7 @@
       "r2_buckets": [{ "binding": "PLACES", "bucket_name": "f-light-places-production" }, { "binding": "BUGS", "bucket_name": "f-light-bugs-production" }],
       "vars": {
         "ALLOWED_ORIGINS": "https://play.example.invalid",
+        "APP_ORIGINS": "https://localhost",
         "AUTH_BASE_URL": "https://api.example.invalid"
       },
       "ratelimits": [
