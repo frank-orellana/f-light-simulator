@@ -17,7 +17,7 @@ check), live in `apps/tools/`.
     pnpm desktop:build  # build the Windows Electron prototype (repeat after web changes)
     pnpm desktop        # launch it, using the local API if running
     pnpm desktop:windows  # build and test a standalone offline Windows folder
-    pnpm check       # types and tests of every project
+    pnpm check       # lint, types and tests of what changed (--full: of every project)
     pnpm build       # type-check and production build
 
 All the commands, by what you want to do: [docs/TOOLS.md](docs/TOOLS.md).

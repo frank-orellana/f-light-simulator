@@ -9,7 +9,7 @@
   },
   "scripts": {
     "build": "tsc --noEmit && tsc --noEmit -p test",
-    "test": "node --test test/*.test.ts"
+    "test": "node --test --test-concurrency=4 test/*.test.ts"
   },
   "devDependencies": {
     "@types/node": "^24.19.5",

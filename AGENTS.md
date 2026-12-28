@@ -20,8 +20,8 @@ pnpm workspace: `apps/web` (the game), `apps/server` (API), `packages/core` (sha
   asked about history.
 
 ## Tools
-Use these rather than one-off scripts (all: docs/TOOLS.md; options: `--help`). `pnpm check`: types and
-tests. `pnpm ship`: pull, check, push. `pnpm shot`: a picture of the game. `pnpm storyboard`: pictures of
+Use these rather than one-off scripts (all: docs/TOOLS.md; options: `--help`). `pnpm check`: lint, types and
+tests of what you changed and what uses it (`--full`: of everything). `pnpm ship`: pull, check, push. `pnpm shot`: a picture of the game. `pnpm storyboard`: pictures of
 a lesson or VR step by step, for Frank. `pnpm bench`, `pnpm prof`: performance (`pnpm bench --history`:
 every copy's and device's results, by commit). `pnpm stats`: telemetry.
 `pnpm bug-reports`: what Frank reported from inside the game, with pictures, logs and flights; he names one

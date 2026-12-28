@@ -291,7 +291,7 @@
       "runnable": true
     },
     "check": {
-      "summary": "Runs lint, type checks and unit tests for every workspace project.",
+      "summary": "Runs lint, type checks and unit tests for what differs from origin/main and all that uses it.",
       "details": "This is the standard pre-push verification command.",
       "category": "quality",
       "runnable": true,
@@ -299,7 +299,7 @@
       "params": [
         {
           "name": "--full",
-          "description": "Also runs the full production web build, brand check, Playwright smoke test, `pnpm playthrough screen tool` and `pnpm renders` (GitHub PR checks run all but the last)."
+          "description": "Checks every project, and also runs the full production web build, brand check, Playwright smoke test, `pnpm playthrough screen tool` and `pnpm renders` (GitHub PR checks run all but the last)."
         }
       ],
       "examples": ["", "--full"]

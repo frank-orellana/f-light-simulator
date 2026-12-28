@@ -7,7 +7,7 @@
     "dev": "node scripts/dev.ts",
     "preview": "node scripts/dev.ts",
     "build": "tsc --noEmit && tsc --noEmit -p test && tsc --noEmit -p node",
-    "test": "node --test test/*.test.ts",
+    "test": "node --test --test-concurrency=4 test/*.test.ts",
     "node:build": "node scripts/nodeBuild.ts",
     "deploy:check": "wrangler deploy --dry-run --outdir dist",
     "places:load": "node scripts/loadPlaces.ts",

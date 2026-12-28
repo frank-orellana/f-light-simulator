@@ -31,7 +31,7 @@ will be wanted again, add an option rather than a throwaway. `--help` after `pnp
 | Move a finished item from `docs/todo/*.md` to the current week's done file (or append one) | `pnpm done move <todo-file> "<substring>"` or `pnpm done add --section "<Heading>" "<text>"` |
 | Check promise handling and Vue correctness in application sources | `pnpm lint`; also runs in `pnpm check` and CI |
 | Type-check every package and build the game, or run every package's tests | `pnpm build`, `pnpm test` (`pnpm check` runs the types and tests, with lint) |
-| Know if everything still holds (lint, types and tests) | `pnpm check`; `--full` adds the build, a smoke test, `pnpm playthrough screen tool` and `pnpm renders` (not on GitHub, which draws too slowly for it); GitHub runs `--full` on pull requests and every push to main |
+| Know if everything still holds (lint, types and tests) | `pnpm check`: what differs from origin/main and all that uses it ([more](#what-pnpm-check-runs)); `--full` runs everything and adds the build, a smoke test, `pnpm playthrough screen tool` and `pnpm renders` (not on GitHub, which draws too slowly for it); GitHub runs `--full` on pull requests and every push to main |
 | Push what I committed | `pnpm ship`: pulls, checks the two together, pushes |
 | See how something looks | `pnpm shot cockpit`, `pnpm shot --at 950,700`: a picture from anywhere, without the menus |
 | See a lesson or VR step by step without playing it | `pnpm storyboard --open`: a picture of each moment, in a page ([more](#storyboards)) |
@@ -64,6 +64,19 @@ will be wanted again, add an option rather than a throwaway. `--help` after `pnp
 | See and change the models placed on maps | `pnpm --filter race-track-builder dev`, then "Models" (MODELS.md, The editor) |
 | Edit race tracks, or controllers | `pnpm --filter race-track-builder dev`, `pnpm --filter game-controllers dev` |
 | Open the developer dashboard (manage dev, preview, tools, health, scripts and other local repos) | `pnpm console` (web-dev-dashboard reads `dev-dashboard.json`) |
+
+## What pnpm check runs
+
+- **Only what the change reaches** (`scripts/scope.ts`): the projects with a file that differs from origin/main, committed or not, and
+  those that use that very file. It reads this from the sources, their imports and the paths written in them as text, because
+  package.json does not tell all: the tools use files of the web app (`@web/`), and tests read other projects' files. A path put
+  together from pieces (`join(web, 'src')`) is not seen: write it whole, as `'../../web/src/x'` or `'apps/web/src/x'`.
+- **Everything** when core's sources, the lockfile, the root package.json, a tsconfig, the lint rules, ambient types or the check itself changed; and always
+  with `--full` and on GitHub.
+- **Lint:** the changed files and all whose types come from them, so a function made async is still caught where it is called.
+- **Not twice:** a step that passed here on the same files is not run again (`node_modules/.cache/f-light/check.json`; `--full` ignores
+  it). So `pnpm ship` right after `pnpm check` has little left to do, unless the pull brought something in.
+- **The computer stays usable:** it runs at a lower priority than other programs, and each test run has at most four processes.
 
 ## Browser preview
 

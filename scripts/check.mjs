@@ -1,37 +1,53 @@
-// Everything that must hold before a push, at once and in a few lines: lint, every project's types
-// and tests. Says nothing more about what passes; shows what fails.
-//   pnpm check          lint, types and tests
-//   pnpm check --full   also the production build, its brand check, the smoke test (a flight), the
+// Everything that must hold before a push, at once and in a few lines: lint, types and tests of what
+// differs from origin/main and of all that uses it (scope.ts); of everything when core, the lockfile, a
+// tsconfig or the lint rules changed. What already passed here on the same files is not run again.
+// Says nothing more about what passes; shows what fails.
+//   pnpm check          lint, types and tests of what changed
+//   pnpm check --full   of everything, each run anew; also the production build, its brand check, the smoke test (a flight), the
 //                       settings, controller setup and builder (pnpm playthrough screen tool) and
 //                       the render guard's visit (pnpm renders)
 import { spawn } from 'node:child_process';
-import { availableParallelism } from 'node:os';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { availableParallelism, constants, setPriority } from 'node:os';
+import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { help } from './help.ts';
+import { createScope, fromGit } from './scope.ts';
 
 help(import.meta.url);
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const full = process.argv.includes('--full');
 
+// GitHub checks everything, whatever its command says.
+const everyStep = full || !!process.env.CI;
+// The computer stays usable: what else runs on it goes first, and each test run has a few processes
+// (--test-concurrency in the projects' package.json). What is started from here inherits it.
+if (!process.env.CI) setPriority(constants.priority.PRIORITY_BELOW_NORMAL);
+
 // The other projects' build only checks types; the web app's also builds. Each has unit tests.
-const PROJECTS = ['@f-light/core', '@f-light/server', 'asset-pipeline', 'race-track-builder', 'game-controllers', 'geodata', 'app-updates'];
+const PROJECTS = [
+  ['@f-light/core', 'packages/core'], ['@f-light/server', 'apps/server'],
+  ...['asset-pipeline', 'race-track-builder', 'game-controllers', 'geodata', 'app-updates'].map((name) => [name, `apps/tools/${name}`]),
+];
+/** Each step's name, its command and the folder of the project it checks (none: all of them). */
 const STEPS = [
   ['lint', 'pnpm lint'],
   ['unused code', 'pnpm knip'],
-  ['types: web', 'pnpm --filter @f-light/web exec vue-tsc --noEmit'],
+  ['types: web', 'pnpm --filter @f-light/web exec vue-tsc --noEmit', 'apps/web'],
   // Its tests and browser tools, with Node's types (apps/web/tsconfig.test.json).
-  ['types: web tests', 'pnpm --filter @f-light/web exec tsc --noEmit -p tsconfig.test.json'],
-  ...PROJECTS.map((name) => [`types: ${name.replace('@f-light/', '')}`, `pnpm --filter ${name} build`]),
-  ...PROJECTS.map((name) => [`tests: ${name.replace('@f-light/', '')}`, `pnpm --filter ${name} test`]),
-  ['types: virtual-controller', 'pnpm --filter virtual-controller build'], // played by hand: it needs its Pico
-  ['types: scripts', 'pnpm exec tsc --noEmit -p scripts/tsconfig.json'],
+  ['types: web tests', 'pnpm --filter @f-light/web exec tsc --noEmit -p tsconfig.test.json', 'apps/web'],
+  ...PROJECTS.map(([name, folder]) => [`types: ${name.replace('@f-light/', '')}`, `pnpm --filter ${name} build`, folder]),
+  ...PROJECTS.map(([name, folder]) => [`tests: ${name.replace('@f-light/', '')}`, `pnpm --filter ${name} test`, folder]),
+  ['types: virtual-controller', 'pnpm --filter virtual-controller build', 'apps/tools/virtual-controller'], // played by hand: it needs its Pico
+  ['types: scripts', 'pnpm exec tsc --noEmit -p scripts/tsconfig.json', 'scripts'],
+  ['tests: scripts', 'node --test scripts/scope.test.ts', 'scripts'],
   // The web app's types and build are above; its tests are scans of its sources and profile
   // sync's run through Vite's module loader, with no browser.
-  ['tests: web', 'pnpm --filter @f-light/web test'],
+  ['tests: web', 'pnpm --filter @f-light/web test', 'apps/web'],
   // The desktop app: its scripts and Electron files' types, and its rules (policy.cjs).
-  ['types: desktop', 'pnpm --filter @f-light/desktop build'],
-  ['tests: desktop', 'pnpm --filter @f-light/desktop test'],
+  ['types: desktop', 'pnpm --filter @f-light/desktop build', 'apps/desktop'],
+  ['tests: desktop', 'pnpm --filter @f-light/desktop test', 'apps/desktop'],
 ];
 const FULL = [
   ['web: build', 'pnpm --filter @f-light/web build:bundle'],
@@ -63,14 +79,46 @@ const run = ([name, command]) => new Promise((resolve) => {
   });
 });
 
+/** The steps to run, each with the mark of the files it reads. */
+function plan() {
+  if (everyStep) return STEPS.map((step) => ({ step }));
+  const tree = fromGit(root), scope = createScope(tree), { changed } = tree;
+  const all = !changed || scope.everything(changed);
+  console.log(all ? 'Checking everything: the change reaches it all.' : `Checking what ${changed.length} changed files reach; pnpm check --full checks everything.`);
+  const files = all ? [] : scope.toLint(changed);
+  const steps = STEPS.flatMap(([name, command, project]) => {
+    if (!all && project && !scope.affected(project, changed)) return [];
+    if (!all && name === 'unused code' && !changed.some((file) => /\.(ts|vue|mjs|cjs|js|json)$/.test(file))) return [];
+    if (!all && name === 'lint') {
+      if (!files.length) return [];
+      // Past this the list no longer fits a command line.
+      if (files.length <= MOST_LINTED) command = `node node_modules/eslint/bin/eslint.js --max-warnings 0 ${files.map((file) => `"${file}"`).join(' ')}`;
+    }
+    return [{ step: [name, command], mark: `${process.version} ${scope.mark(project, name === 'lint' ? /^(apps|packages)\// : undefined)}` }];
+  });
+  const left = steps.filter(({ step, mark }) => passedBefore[step[0]] !== mark);
+  if (left.length < steps.length) console.log(`Passed already on the same files: ${steps.filter((s) => !left.includes(s)).map(({ step }) => step[0]).join(', ')}`);
+  return left;
+}
+
+const MOST_LINTED = 100;
+const MEMORY = `${root}node_modules/.cache/f-light/check.json`;
+let passedBefore = {};
+try { passedBefore = JSON.parse(readFileSync(MEMORY, 'utf8')); } catch { /* the first check here */ }
+
 const failed = [];
-const queue = [...STEPS];
+const queue = plan();
 await Promise.all(Array.from({ length: Math.min(4, availableParallelism()) }, async () => {
-  for (let step = queue.shift(); step; step = queue.shift()) {
-    const failure = await run(step);
+  for (let next = queue.shift(); next; next = queue.shift()) {
+    const failure = await run(next.step);
     if (failure) failed.push(failure);
+    else if (next.mark) passedBefore[next.step[0]] = next.mark;
   }
 }));
+if (!everyStep) {
+  mkdirSync(dirname(MEMORY), { recursive: true });
+  writeFileSync(MEMORY, JSON.stringify(passedBefore, null, 1));
+}
 // Types already passed. Fly the exact bundle that passed the brand check.
 if (full && !failed.length) {
   for (const step of FULL) {

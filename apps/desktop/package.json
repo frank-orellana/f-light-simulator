@@ -8,7 +8,7 @@
     "start": "electron .",
     "build": "tsc -p .",
     "smoke": "node smoke.ts",
-    "test": "node --test policy.test.ts version.test.ts"
+    "test": "node --test --test-concurrency=4 policy.test.ts version.test.ts"
   },
   "devDependencies": {
     "@types/node": "^24.19.5",
