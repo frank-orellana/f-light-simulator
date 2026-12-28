@@ -48,6 +48,9 @@ pnpm city-tiles KSFO               # the city tiles round a place beforehand, th
 
 # Optional: upsert/refresh the default source rows into data/index.sqlite
 pnpm seed
+# a changed credit or licence reaches a built place without baking it again: seed, then only its manifest and
+# ATTRIBUTION.txt are written (a new version of the place, the other files as they are)
+pnpm build-place LSZH --only= --offline
 
 # Type-check
 pnpm build

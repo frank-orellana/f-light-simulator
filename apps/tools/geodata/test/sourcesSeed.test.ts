@@ -15,3 +15,7 @@ test('a source added to the code reaches an index made before it, and edited row
   assert.deepEqual(rows.map((r) => r.id).sort(), DEFAULT_SOURCES.map((s) => s.id).sort());
   assert.equal(rows.find((r) => r.id === edited.id)!.licence, 'Checked by hand');
 });
+
+test('no credit holds a note to ourselves: players read it on the map', () => {
+  assert.deepEqual(DEFAULT_SOURCES.filter((s) => /\b(check|exact wording|see site)\b/i.test(s.credit ?? '')).map((s) => s.id), []);
+});
