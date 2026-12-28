@@ -258,6 +258,28 @@ test('resolveSpawnPose applies anchor heading, local offsets and airborne speed'
   assert.deepEqual(spawn.options, { agl: 90, speed: 38 });
 });
 
+test('a step that asks for less power says so, and nothing once it is there', () => {
+  const runner = new TrainingRunner({
+    id: 'ease-test', track: 'rcPlane', recommendedView: 'ground', spawn: { anchor: 'rcStrip' },
+    steps: [{ id: 'ease', promptKey: 'ease', goal: { kind: 'control', control: 'throttle', min: 0.35, max: 0.7, holdSeconds: 5 } }],
+  }, map, flatGround);
+  runner.start();
+  const cue = (throttle: number) => runner.update(0.1, makeState(), { ...NEUTRAL, throttle }).liveCue?.key;
+  assert.deepEqual([1, 0.5, 0.1].map(cue), ['lessThrottle', undefined, 'moreThrottle']);
+});
+
+test('stopped past the zone fails at once, though within the margin; still rolling there does not', () => {
+  const zone = { center: [0, 0, 95] as Vec3, shape: 'rect' as const, size: [12, 0, 30] as Vec3 };
+  const runner = new TrainingRunner({
+    id: 'past-test', track: 'rcPlane', recommendedView: 'ground', spawn: { anchor: 'rcStrip' },
+    steps: [{ id: 'stop', promptKey: 'stop', goal: { kind: 'zone', zone, maxSpeed: 1, holdSeconds: 0.5 }, fail: [{ kind: 'overshoot', zone, margin: 8 }] }],
+  }, map, flatGround);
+  runner.start();
+  // The zone ends at z = 70.
+  assert.equal(runner.update(0.1, makeState({ position: [0, 0, 73], velocity: [0, 0, 2] }), NEUTRAL).phase, 'running');
+  assert.equal(runner.update(0.1, makeState({ position: [0, 0, 74], velocity: [0, 0, 0] }), NEUTRAL).phase, 'failed');
+});
+
 test('overshoot fail restarts the step at its checkpoint, and step view/callout propagate to snapshot', () => {
   const stopZone = { center: [0, 0, 95] as Vec3, shape: 'rect' as const, size: [12, 0, 30] as Vec3 };
   const lesson: LessonDefinition = {

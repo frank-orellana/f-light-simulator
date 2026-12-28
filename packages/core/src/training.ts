@@ -28,6 +28,8 @@ export const MEET_THROW = 0.35;
  */
 export const LOOK_THROW = 0.75;
 export const LOOK_SECONDS = 0.7;
+/** Slower than this on the ground, m/s, the aircraft has stopped. */
+const STOPPED = 0.2;
 /** Seconds of a scene change's fade out, and again of its fade in (LessonStep.fade). */
 export const FADE_SECONDS = 0.4;
 /** Seconds the view stays dark between them, once the aircraft has moved: a jump seen in VR makes dizzy. */
@@ -217,6 +219,7 @@ export type StepFail =
   | { kind: 'maxDistance'; radius: number; reasonKey?: string }
   | { kind: 'offGround'; reasonKey?: string }
   | { kind: 'onGround'; reasonKey?: string }
+  /** Past the zone's far end by the margin (m), or stopped anywhere past it: no way back in. */
   | { kind: 'overshoot'; zone: ZoneSpec; margin?: number; reasonKey?: string }
   /** Too long in the scene (LessonStep.sceneStart; the lesson if none): back to its start. */
   | { kind: 'timeout'; seconds: number; reasonKey?: string };
@@ -1634,7 +1637,8 @@ export class TrainingRunner {
         } else if (f.kind === 'overshoot') {
           const { localForward } = insideZone(state.position, f.zone, anchor, this.groundAt);
           const halfLength = f.zone.shape === 'circle' ? f.zone.size[0] : f.zone.size[2] / 2;
-          if (localForward > halfLength + (f.margin ?? 4)) {
+          const stopped = state.onGround && Math.hypot(...state.velocity) < STOPPED;
+          if (localForward > halfLength + (stopped ? 0 : f.margin ?? 4)) {
             this.triggerFail(f.reasonKey ?? 'overshotBox');
             this.lastSnapshot = this.buildSnapshot(0, this.lastSnapshot.markers, {}, null);
             return this.lastSnapshot;
@@ -1974,6 +1978,8 @@ export class TrainingRunner {
       if (goal.control === 'pitch') return { key: 'moveElevator', dir: '▲ ▼', tone: 'action' };
       if (goal.control === 'roll') return { key: 'moveAilerons', dir: '◄ ►', tone: 'action' };
       if (goal.control === 'throttle' || goal.control === 'collective') {
+        if (goal.max !== undefined && controls.throttle > goal.max) return { key: 'lessThrottle', dir: '▼', tone: 'action' };
+        if (goal.max !== undefined && controls.throttle >= (goal.min ?? 0)) return null;
         return { key: 'moreThrottle', dir: '▲', tone: 'action' };
       }
     }
