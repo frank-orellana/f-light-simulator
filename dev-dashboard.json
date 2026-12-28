@@ -498,6 +498,20 @@
       ],
       "examples": ["--open", "how-to-fly-vr --open", "--view", "--keep 5", "--clear"]
     },
+    "lessons": {
+      "summary": "Reads the lessons in plain words, without playing them: each step's big message, card, goal with its units, fails and where they go back to, the autopilot, the stick cue, and whether the scene fades or is new.",
+      "details": "From the lesson data (packages/core/src/lessons) and the game's texts for the language; changes nothing. --open writes lessons-<lang>.html next to the storyboard runs and opens it, with each step's storyboard picture where a run has one (matched by step id, when that id is unique).",
+      "category": "data",
+      "runnable": true,
+      "supportsArgs": true,
+      "params": [
+        { "name": "[id]", "description": "A lesson to print, its steps in order. Without it: the lessons by track.", "example": "rc-plane-controller" },
+        { "name": "--all", "description": "Every lesson, in full." },
+        { "name": "--lang <en|es>", "description": "The words' language.", "default": "en", "example": "--lang es" },
+        { "name": "--open", "description": "Writes the page and opens it." }
+      ],
+      "examples": ["rc-plane-controller", "--all --lang es", "--open"]
+    },
     "shot": {
       "summary": "Captures clean PNG screenshots of the 3D game from any view, benchmark scene, or world coordinates (without menus).",
       "details": "Saves PNGs into apps/web/.perf. Requires Playwright Chromium. World coordinates are in meters (x = right/east, y = up/altitude, z = forward/north).",
