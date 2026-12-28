@@ -7,7 +7,13 @@ export interface PageRecord { id: string; opened: number; at: number; info: Reco
 /** Apart from the record: it is the largest, and seldom changes in flight. */
 export interface PageLog { id: string; log: string }
 export interface KeptPiece extends FlightPiece { page: string; n: number }
-export interface Unsent { id: string; report: BugReport; files: Partial<Record<BugFile, Blob>> }
+export interface Unsent {
+  id: string;
+  report: BugReport;
+  files: Partial<Record<BugFile, Blob>>;
+  /** The player who ticked "Contact me", by account id. Stays here, never sent: whose report it is, the server takes from the session. */
+  contactFor?: string;
+}
 interface Kept { pages: PageRecord; logs: PageLog; flights: KeptPiece; outbox: Unsent }
 type StoreName = keyof Kept;
 

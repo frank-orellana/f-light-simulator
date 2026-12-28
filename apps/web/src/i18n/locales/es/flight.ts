@@ -180,6 +180,7 @@ export const flight: typeof enFlight = {
     send: 'Enviar', sending: 'Enviando…', cancel: 'Cancelar', close: 'Cerrar', again: 'Volver',
     onItsWay: 'Guardado. Se está enviando y ya puedes seguir. Su número:', sent: 'Enviado, gracias. Su número:', kept: 'El servidor no responde: el aviso queda guardado aquí y se enviará solo más tarde. Su número:',
     failed: 'No se pudo enviar el aviso.', copy: 'Copiar', copied: 'Copiado',
+    contact: 'Pueden contactarme sobre esto si hace falta. También podríamos mirar los informes de uso de este dispositivo para arreglarlo.',
   },
   recording: {
     save: 'Guardar vuelo',

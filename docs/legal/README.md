@@ -28,13 +28,6 @@ The most important first. Each is a **[bracket]** in the texts.
 12. **Shared tracks** (Frank): may others copy and change them? Only once sharing is built.
 13. **The map data's licence next to a store's copy protection** (lawyer): OpenStreetMap's licence limits such protection.
 
-## Ahead of the code
-
-The privacy notice describes the state after this change. Publish it only when it is in.
-
-- [ ] Bug reports: "Contact me about this if needed", only when signed in, unticked. Ticked, the report keeps the account and not the
-      install id. Deleting the account takes it off its reports.
-
 ## Not what one expects
 
 True today, and in the notice for that reason. Each could be changed instead.
@@ -51,7 +44,7 @@ True today, and in the notice for that reason. Each could be changed instead.
 | Usage reports, their fields, the switch | core `telemetry.ts`; web `platform/telemetry.ts` |
 | 180 days, daily clean-up | server `cleanUp.ts` |
 | Browser crash reports | `apps/web/securityHeaders.ts`; server `routes/reports.ts` |
-| Bug reports, and the day's record on the device | core `bugReport.ts`; web `platform/bugReport.ts`, `bugStore.ts`, `ui/BugReport.vue` |
+| Bug reports, and the day's record on the device | core `bugReport.ts`; web `platform/bugReport.ts`, `bugStore.ts`, `ui/BugReport.vue`; server `routes/bugs.ts` |
 | Account, sign-ins, codes | server `auth.ts`, `steamPlugin.ts`, `migrations/0005_auth.sql` |
 | What syncs and what stays | core `profile.ts`, `cloudProfile` |
 | Download, deletion, seven days | server `routes/account.ts`, `d1/authStore.ts` |

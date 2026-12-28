@@ -8,6 +8,7 @@ import type { BetterAuthPlugin, GenericEndpointContext } from 'better-auth';
 import { APIError, createAuthEndpoint, getSessionFromCtx } from 'better-auth/api';
 import { setSessionCookie } from 'better-auth/cookies';
 import { STEAM_TICKET_IDENTITY } from '@f-light/core/gameAccount';
+import { NO_EMAIL } from './stores/auth.ts';
 
 export const STEAM_PROVIDER_ID = 'steam';
 export const STEAM_OPENID_URL = 'https://steamcommunity.com/openid/login';
@@ -125,7 +126,7 @@ export async function resolveOrCreateSteamUser(
   const created = await ctx.context.internalAdapter.createOAuthUser(
     {
       name: profile.name,
-      email: `steam-${steamId}@steam.invalid`,
+      email: `steam-${steamId}${NO_EMAIL}`,
       emailVerified: false,
       image: profile.image,
     },

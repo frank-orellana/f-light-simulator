@@ -360,7 +360,7 @@ export function d1AuthAdapter(db: D1Like): DBAdapterInstance {
 }
 
 export function d1AuthStore(db: D1Like): AuthStore {
-  // Sessions, provider links, profile and the deadline go with the row (ON DELETE CASCADE).
+  // Sessions, provider links, profile and the deadline go with the row (ON DELETE CASCADE); its bug reports stay, without it (SET NULL).
   const deleteUser = async (id: string) => { await db.prepare('DELETE FROM "user" WHERE id = ?').bind(id).run(); };
   return {
     adapter: d1AuthAdapter(db),

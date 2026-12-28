@@ -36,7 +36,6 @@ Drafts since 2026-12-28: [terms](../legal/TERMS.md), [privacy notice](../legal/P
 [what is open](../legal/README.md). In this order:
 
 - [ ] Frank: fill in the blanks and answer the open points, then have a lawyer read both.
-- [ ] Before they are published, the code does what the privacy notice says ([list](../legal/README.md#ahead-of-the-code)).
 - [ ] Decide and build how players are told of a change that matters to them. The game has nothing for it yet.
 - [ ] PC agent: show both as pages in the game, readable with a controller and on a phone, also without an account and offline.
 - [ ] PC agent: links to them beside the sign-in form, in Settings (Privacy) and in the emails with codes.

@@ -6,6 +6,9 @@ import {
   BUG_ADDED, BUG_FILE_NAMES, BUG_FILES, BUG_LIMITS, BUG_REPORT_VERSION, bugFileType, bugId, type BugFile, type BugKind, type BugReport,
 } from '@f-light/core/bugReport';
 import { joinPieces, type FlightPiece, type FlightRecording } from '@f-light/core/flightRecording';
+import { fetchSession } from './account';
+import { apiSession } from './apiSession';
+import { goesWithAccount } from './bugContact';
 import { logLine, pageLog } from './bugLog';
 import { all, logOf, piecesOf, put, remove, removePieces, type PageRecord, type Unsent } from './bugStore';
 import { deviceMemory } from './device';
@@ -21,6 +24,8 @@ export const BUG_REPORTS = !!API && import.meta.env.MODE !== 'bench' && !new URL
 /** How the game is doing, asked when a report is made and every few seconds for the page's record. */
 export interface BugSources {
   info(): Record<string, unknown>;
+  /** The id of the player signed in: only to offer "Contact me", never in a report. */
+  account(): string | undefined;
   /** The settings as they are, only for a report. */
   settings(): Record<string, unknown>;
   /** The flight log, where the build has it. */
@@ -133,10 +138,12 @@ export async function addable(file: File): Promise<Added | undefined> {
 
 /** What goes along unless the player leaves it out: the last minutes flown, and the game's log. Of the page that died before, too. */
 export interface Along { flight: boolean; log: boolean }
+/** Who is signed in, if anybody. */
+export const bugAccount = () => sources?.account();
 /** Whether this build records flights: else there is none to send. */
 export const recordsFlights = () => !!sources?.flight;
 
-async function gather(description: string, picture: HTMLCanvasElement | undefined, added: readonly Added[], along: Along): Promise<Unsent> {
+async function gather(description: string, picture: HTMLCanvasElement | undefined, added: readonly Added[], along: Along, contactFor?: string): Promise<Unsent> {
   const files: Unsent['files'] = {};
   added.slice(0, BUG_ADDED.length).forEach(({ blob }, i) => { files[BUG_ADDED[i]] = blob; });
   const [dev, before, screenshot] = await Promise.all([devState(), pageBefore().catch(() => undefined), picture && pictureFile(picture)]);
@@ -169,16 +176,20 @@ async function gather(description: string, picture: HTMLCanvasElement | undefine
     v: BUG_REPORT_VERSION, id, kind: bugKind.value, at: Date.now(), description: description.trim().slice(0, BUG_LIMITS.description), appVersion: __APP_VERSION__,
     stage: import.meta.env.MODE, runtime: runtime(), browser: browserSummary(), installId: telemetryInstallId() ?? undefined, info,
   };
-  return { id, report, files };
+  return { id, report, files, contactFor };
 }
 
 /** refused: this report will never be taken; later: no answer, or the server cannot take it now. */
-async function send({ report, files }: Unsent): Promise<'sent' | 'later' | 'refused'> {
+async function send({ report, files, contactFor }: Unsent): Promise<'sent' | 'later' | 'refused'> {
+  const contact = await goesWithAccount(contactFor, fetchSession);
+  if (contact === undefined) return 'later';
   const form = new FormData();
-  form.set('report', JSON.stringify(report));
+  form.set('report', JSON.stringify(contact ? { ...report, contact } : report));
   for (const [name, blob] of Object.entries(files) as [BugFile, Blob | undefined][]) if (blob) form.set(name, blob);
   try {
-    const { ok, status } = await fetch(`${API}/v1/bugs`, { method: 'POST', body: form, signal: AbortSignal.timeout(90_000) });
+    const post: RequestInit = { method: 'POST', body: form, signal: AbortSignal.timeout(90_000) };
+    // Without "Contact me" the server is not even told who is signed in.
+    const { ok, status } = await (contact ? apiSession(`${API}/v1/bugs`, post) : fetch(`${API}/v1/bugs`, { ...post, credentials: 'omit' }));
     if (ok) return 'sent';
     logLine('warn', `bug report ${report.id}: the server says ${status}`);
     return status === 400 || status === 413 ? 'refused' : 'later'; // 404: a server from before bug reports
@@ -196,9 +207,12 @@ const UNSENT_MOST = 10;
  * Keeps the report here, sends it, and forgets it once the server has it: a page closed or gone while it is on its way
  * loses nothing. The server takes one that comes twice for the same. `tell` hears 'sending' as soon as it is kept, so that
  * nobody waits for the network (a server that does not answer takes 20 s to give up on), and then how it went.
+ * `contactFor`: the player who ticked "Contact me".
  */
-export async function sendBugReport(description: string, picture: HTMLCanvasElement | undefined, added: readonly Added[], along: Along, tell: (result: BugResult) => void) {
-  const made = await gather(description, picture, added, along), { id } = made;
+export async function sendBugReport(
+  description: string, picture: HTMLCanvasElement | undefined, added: readonly Added[], along: Along, contactFor: string | undefined, tell: (result: BugResult) => void,
+) {
+  const made = await gather(description, picture, added, along, contactFor), { id } = made;
   const kept = await put('outbox', made).then(() => true, (err: unknown) => {
     logLine('warn', `bug report ${id}: not kept`, err); // storage blocked or full
     return false;

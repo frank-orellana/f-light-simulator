@@ -66,14 +66,17 @@ private, by the report's number: a bucket on Cloudflare (`BUGS`, `r2PrivateFiles
 
 | Route | Who | What |
 | --- | --- | --- |
-| `POST /v1/bugs` | anyone | a multipart form: `report` (JSON, core `bugReport.ts`) and its files. 201; 200 if that number is kept already |
+| `POST /v1/bugs` | anyone | a multipart form: `report` (JSON, core `bugReport.ts`, with `contact: true` if the player ticked "Contact me") and its files. 201; 200 if that number is kept already |
 | `GET /v1/bugs?status=open` | admin token | the newest 200 |
 | `GET /v1/bugs/:id`, `/:id/:file` | admin token | one report, one of its files |
 | `PATCH`, `DELETE /v1/bugs/:id` | admin token | `{ status: open or done, note }`; deletes it with its files |
 
 - `pnpm bug-reports` reads them. Another server than this computer's: `~/.f-light/bug-servers.json`, with its address and `ADMIN_TOKEN`.
 - Limits: 10 MB a report (held in memory), 5 a minute per IP (`BUG_RATE_LIMITER`), 500 a day from everyone. Deleted after 180 days.
-- The game sends no token, so it can only send them; reading them takes the admin token.
+- Anyone can send them; reading them takes the admin token.
+- With `contact: true` the row keeps the session's account (`user_id`), never one that the report names; without a session it is kept without
+  one. Without `contact` the session is not looked up. The owner's routes give `contact: { email }` with the address of the moment, null for a
+  Steam player without one. Deleting the account empties `user_id`.
 - A deployed Worker needs its bucket first: `wrangler r2 bucket create f-light-bugs-staging`.
 
 ## Place search

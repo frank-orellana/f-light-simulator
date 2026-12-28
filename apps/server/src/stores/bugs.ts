@@ -1,4 +1,5 @@
 import type { BugFile, BugReport, BugStatus, KeptBug } from '@f-light/core/bugReport';
+import { NO_EMAIL } from './auth.ts';
 
 /** Private files by name, written once: a bucket (d1/r2Files.ts), a folder (node/folderFiles.ts) or memory. */
 export interface PrivateFiles {
@@ -7,7 +8,8 @@ export interface PrivateFiles {
   remove(names: string[]): Promise<void>;
 }
 
-export type NewBug = Omit<KeptBug, 'status' | 'note'>;
+/** userId: the account to write back to, only if the player ticked "Contact me". */
+export type NewBug = Omit<KeptBug, 'status' | 'note' | 'contact'> & { userId?: string };
 
 /** Bug reports: a row each; their files are PrivateFiles. */
 export interface BugStore {
@@ -25,22 +27,34 @@ export interface BugStore {
 
 export const LIST_MOST = 200;
 
-export interface BugRow { id: string; received_at: number; status: string; note: string; report: string; files: string }
+export interface BugRow { id: string; received_at: number; status: string; note: string; report: string; files: string; email: string | null }
+/** email: of the account kept with the report; null or undefined when there is none. */
+const contactOf = (email: string | null | undefined): Pick<KeptBug, 'contact'> => (email ? { contact: { email: email.endsWith(NO_EMAIL) ? null : email } } : {});
 export const bugOf = (r: BugRow): KeptBug => ({
   report: JSON.parse(r.report) as BugReport, receivedAt: r.received_at, status: r.status as BugStatus, note: r.note,
   files: JSON.parse(r.files) as { name: BugFile; type: string; bytes: number }[],
+  ...contactOf(r.email),
 });
 
-export function memoryBugStore(): BugStore {
-  const bugs = new Map<string, KeptBug>();
-  const by = (order: 1 | -1) => [...bugs.values()].sort((a, b) => order * (a.receivedAt - b.receivedAt));
+export interface MemoryBugStore extends BugStore {
+  /** The account is deleted: its reports stay, without it. */
+  forgetUser(userId: string): void;
+}
+
+export function memoryBugStore(emailOf: (userId: string) => string | undefined = () => undefined): MemoryBugStore {
+  const bugs = new Map<string, NewBug & Pick<KeptBug, 'status' | 'note'>>();
+  const read = ({ userId, ...bug }: NewBug & Pick<KeptBug, 'status' | 'note'>): KeptBug => ({ ...bug, ...contactOf(userId && emailOf(userId)) });
+  const by = (order: 1 | -1) => [...bugs.values()].map(read).sort((a, b) => order * (a.receivedAt - b.receivedAt));
   return {
     async insert(bug) {
       if (bugs.has(bug.report.id)) return false;
       bugs.set(bug.report.id, { ...bug, status: 'open', note: '' });
       return true;
     },
-    async get(id) { return bugs.get(id); },
+    async get(id) {
+      const bug = bugs.get(id);
+      return bug && read(bug);
+    },
     async list(status, most = LIST_MOST) { return by(-1).filter((b) => !status || b.status === status).slice(0, most); },
     async countSince(time) { return by(1).filter((b) => b.receivedAt >= time).length; },
     async change(id, { status, note }) {
@@ -50,6 +64,7 @@ export function memoryBugStore(): BugStore {
     },
     async remove(ids) { for (const id of ids) bugs.delete(id); },
     async olderThan(time, most) { return by(1).filter((b) => b.receivedAt < time).slice(0, most); },
+    forgetUser(userId) { for (const bug of bugs.values()) if (bug.userId === userId) delete bug.userId; },
   };
 }
 

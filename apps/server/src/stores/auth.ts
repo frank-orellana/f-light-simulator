@@ -52,6 +52,9 @@ export interface MemoryAuthStore extends AuthStore {
   tables: Record<string, Record<string, unknown>[]>;
 }
 
+/** How the address ends that stands in for the one Steam does not give: nothing can be mailed there. */
+export const NO_EMAIL = '@steam.invalid';
+
 /** In-memory AuthStore for tests; uses Better Auth's built-in memory adapter. */
 export function memoryAuthStore(onDelete?: (id: string) => Promise<void>): MemoryAuthStore {
   const deadlines = new Map<string, number>();

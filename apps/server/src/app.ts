@@ -99,7 +99,7 @@ export function createApp({ now = Date.now, appOrigins = [], ...rest }: AppOptio
   app.get('/v1/health', (c) => c.json({ ok: true }));
   app.route('/v1/events', eventRoutes(deps));
   app.route('/v1/reports', reportRoutes(deps));
-  app.route('/v1/bugs', bugRoutes(deps));
+  app.route('/v1/bugs', bugRoutes(deps, auth));
   app.route('/v1/controllers', controllerRoutes(deps));
   app.route('/v1/places', placeRoutes(deps));
   app.route('/v1/auth', authRoutes(deps, auth));

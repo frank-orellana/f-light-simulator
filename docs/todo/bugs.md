@@ -85,8 +85,7 @@ Left for later:
 - [ ] **Bug reports from inside the game** (ARCHITECTURE.md, Bug reports; in dev since 2026-12-26):
       - [ ] In VR: an entry on the VR menu, with the headset's picture. The tab is not seen there.
       - [ ] Safari: it may refuse the picture of the page; then the report has the 3D view alone. Untried.
-      - [ ] Before players: say it in the privacy text, delete an account's reports with the account and put them in its
-        export (they carry the telemetry install, `install_id`), and decide whether players' builds record flights.
+      - [ ] Before players: decide whether players' builds record flights.
 - [ ] **Good practices:**
       - [ ] Garbage in the flight step (`pnpm alloc`). Node, 2026-12-23: 1.0 to 1.7 KB a step after
         `magnitude()` replaced `Math.hypot` (which V8 boxes) and `turnBy` stopped destructuring; what

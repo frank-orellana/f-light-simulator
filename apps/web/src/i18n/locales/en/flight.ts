@@ -194,6 +194,7 @@ export const flight = {
     send: 'Send', sending: 'Sending…', cancel: 'Cancel', close: 'Close', again: 'Back',
     onItsWay: 'Saved. It is being sent now, and you can go on. Its number:', sent: 'Sent, thank you. Its number:', kept: 'No answer from the server: the report is kept here and goes by itself later. Its number:',
     failed: 'The report could not be sent.', copy: 'Copy', copied: 'Copied',
+    contact: 'Contact me about this if needed. We may also look at this device\'s usage reports to fix it.',
   },
   recording: {
     save: 'Save flight',

@@ -22,10 +22,12 @@ test('a report number says the day, and is one whatever the random numbers are',
 
 test('a report keeps the known fields, and says which one is wrong', () => {
   const ok = validateBugReport({ ...report, ip: '1.2.3.4' });
-  assert.deepEqual(ok, { ok: true, value: report });
+  assert.deepEqual(ok, { ok: true, value: report, contact: false });
+  // "Contact me" is told beside the report, and whose account it is, never by the report.
+  assert.deepEqual(validateBugReport({ ...report, contact: true, userId: 'someone' }), { ok: true, value: report, contact: true });
   for (const [change, error] of [
     [{ id: 'x' }, 'id'], [{ kind: 'x' }, 'kind'], [{ description: 'x'.repeat(BUG_LIMITS.description + 1) }, 'description'], [{ installId: 'me' }, 'installId'],
-    [{ info: [] }, 'info'], [{ info: { x: 'x'.repeat(BUG_LIMITS.info) } }, 'info'], [{ v: 2 }, 'version'], [{ browser: 1 }, 'build'],
+    [{ info: [] }, 'info'], [{ info: { x: 'x'.repeat(BUG_LIMITS.info) } }, 'info'], [{ v: 2 }, 'version'], [{ browser: 1 }, 'build'], [{ contact: 'someone' }, 'contact'],
   ] as const) assert.deepEqual(validateBugReport({ ...report, ...change }), { ok: false, error });
   assert.equal(bugFileType('log', 'text/plain;charset=utf-8'), 'text/plain');
   assert.equal(bugFileType('screenshot', 'image/svg+xml'), undefined);

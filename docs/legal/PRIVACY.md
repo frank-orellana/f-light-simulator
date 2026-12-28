@@ -2,9 +2,6 @@
 
 > **DRAFT, not in force** (2026-12-28). A lawyer has not read it. Texts in **[brackets]** are still missing.
 > What is open: [README.md](README.md).
->
-> **Ahead of the code:** this describes the game once a decision of 2026-12-28 is built: a bug report has "Contact me about
-> this if needed". Do not publish this notice before.
 
 Last changed: **[date]**
 
@@ -45,7 +42,8 @@ usage data** in Settings turns them off. They tell us:
 - the game's language, the kind of browser and system (such as "Firefox 146 Android"), and errors.
 
 Each report carries the random number of this device, so that we can count devices. It is never saved with your account, so we
-cannot tell which reports are yours. When you sign out, the device gets a new number.
+cannot tell which reports are yours, except after a bug report on which you ticked **Contact me** (below). When you sign out, the
+device gets a new number.
 
 **Crashes in Chrome and Edge:** when the page itself crashes, these browsers can send us a report on their own. It says why it
 crashed, where in the game you were, what you flew, and the kind of browser. It has no number. The switch in Settings does not stop it.
@@ -61,8 +59,9 @@ Nothing is sent until you press Send. A report has:
 - your settings, your device, your controllers and what the game was doing.
 
 If usage reports are on, it also carries this device's random number. If you are signed in, you can tick **Contact me about this if
-needed**. Then the report is saved with your account, so that we can write back, and without the random number. If you do
-not tick it, we do not save whose account it came from.
+needed**. Then the report is saved with your account, so that we can write back. It keeps the random number, and with it we may
+also look at this device's usage reports to repair the fault, as the box says. If you do not tick it, we do not save whose
+account it came from.
 
 ## Your account
 

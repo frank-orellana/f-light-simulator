@@ -67,6 +67,9 @@ same in dev, on the test server and for players: only the API's address and wher
   error the game asks for one beside the tab.
 - Each is kept on the device until the server has it (the newest 10), and the dialog gives its number then, without waiting for the server. One that finds no server goes at the next start, when the
   device is online again, and is tried again while the game is open: after 30 s, then twice as long each time, to 10 minutes.
+- "Contact me" is offered to a player who is signed in, unticked each time. Ticked, the report goes with the session (`apiSession`) and
+  `contact: true`; the server takes the account from the session. One that waited goes so only while that same player is signed in
+  (`bugContact.ts`; their id stays on the device), else without. Unticked, it goes without the session.
 - The format is core `bugReport.ts`; the server's side is in apps/server/README.md, "Bug reports".
 
 ## Performance
@@ -117,7 +120,7 @@ Every view drawn is a camera pass, and the radio screen is a second one, so scen
   (`editor/edits.ts`). See RACING.md.
 - **Account sync:** the web profile store syncs with Workers and D1; better-auth handles
   sessions. Use version and updatedAt for migrations and conflicts. Usage reports stay
-  anonymous: never save or send an install ID with an account. Target invariants ([account work](todo/accounts.md)):
+  anonymous: never save or send an install ID with an account, except in a bug report with "Contact me" ticked. Target invariants ([account work](todo/accounts.md)):
   - Explicit signed-in linking preserves the canonical handle and display name.
   - Keep graphics and flight settings local, scope touch and OSD by form factor and
     distinguish controller calibrations by platform and transport. Opt-out overrides recency.

@@ -120,7 +120,9 @@ What stays ours with such a service:
 In Settings, a player can download JSON containing public identity, account email,
 linked provider identifiers, cloud profile and any deletion deadline.
 Session tokens, passwords, provider secrets and local device settings are excluded.
-Usage reports are too: they are anonymous, and nothing says which account an install id belongs to.
+Usage reports are too: they are anonymous, and nothing says which account an install id belongs to, except a bug report on
+which the player ticked "Contact me" ([DECISIONS.md](DECISIONS.md)). Bug reports are left out as well. Deleting the account takes it
+off them; they stay until their 180 days are over.
 
 Scheduling requires a session less than 24 hours old. The default cancellation window is
 seven days. Repeating a request does not extend it. Sign-in does not cancel deletion.

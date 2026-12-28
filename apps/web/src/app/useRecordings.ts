@@ -103,6 +103,7 @@ export function useRecordings(deps: RecordingsDeps) {
         preset: presetOf(graphics), fps: deps.getRecentFps().slice(-20).map(Math.round), drawn: deps.getRenderer()?.info(), graphicsFailed: deps.graphicsFailed.value,
       };
     },
+    account: () => deps.accountUser.value?.id,
     settings: () => ({ ...deps.profile.value, progress: undefined, controllers: Object.keys(deps.profile.value.controllers) }),
     flight: recordings && { meta: recordingMeta, piece: recordings.piece },
   });
