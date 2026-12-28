@@ -1,9 +1,8 @@
 // Browser client for player accounts (/v1/auth/* and /v1/account/*).
 // Offline-first: every call degrades cleanly when VITE_API_URL is unset or the server is unreachable.
 
-import { REGISTRATION_SECONDS } from '@f-light/core/eligibility';
 import { apiSession } from './apiSession';
-import type { AppSignInProof } from './signInFlow';
+import type { AppSignInSwap } from './signInFlow';
 
 const API: string | undefined = import.meta.env.VITE_API_URL;
 
@@ -99,24 +98,6 @@ export async function fetchSession(): Promise<AccountUser | null | undefined> {
   return toAccountUser(res.data.user);
 }
 
-/** In an installed app, the server's word that the player may register: the website has it in a cookie. */
-let registrationProof: string | undefined;
-export const registrationProofNow = () => registrationProof;
-const proofHeader = (): Record<string, string> => registrationProof ? { 'x-registration-proof': registrationProof } : {};
-
-let registrationEnds = 0;
-/** Whether the age and country check still lets a new account be made: after it, no code is mailed to a new address. */
-export const registrationOpen = () => Date.now() < registrationEnds;
-
-export async function checkEligibility(country: string, band: number) {
-  const res = await apiFetch<{ eligible: boolean; proof?: string }>('/v1/auth/eligibility', {
-    method: 'POST', body: JSON.stringify({ country, band }),
-  });
-  registrationProof = res.ok ? res.data.proof : undefined;
-  registrationEnds = res.ok && res.data.eligible ? Date.now() + REGISTRATION_SECONDS * 1000 : 0;
-  return res;
-}
-
 export async function sendEmailOtp(
   email: string,
   type: 'sign-in' | 'forget-password' = 'sign-in',
@@ -126,8 +107,7 @@ export async function sendEmailOtp(
   const route = reset ? 'request-password-reset' : 'send-verification-otp';
   const res = await apiFetch('/v1/auth/email-otp/' + route, {
     method: 'POST',
-    // The server mails a sign-in code to a new address only with the proof.
-    headers: { ...(locale ? { 'accept-language': locale } : {}), ...(reset ? {} : proofHeader()) },
+    headers: locale ? { 'accept-language': locale } : {},
     body: JSON.stringify({ email: email.trim(), type: reset ? undefined : type }),
   });
   return res.ok ? { ok: true, data: undefined } : res;
@@ -136,7 +116,6 @@ export async function sendEmailOtp(
 export async function signInWithEmailOtp(email: string, otp: string): Promise<ApiResult<AccountUser>> {
   const res = await apiFetch<{ user?: Record<string, unknown> }>('/v1/auth/sign-in/email-otp', {
     method: 'POST',
-    headers: proofHeader(),
     body: JSON.stringify({ email: email.trim(), otp: otp.trim() }),
   });
   if (!res.ok) return res;
@@ -145,11 +124,10 @@ export async function signInWithEmailOtp(email: string, otp: string): Promise<Ap
 }
 
 /** The session, or with `link` one more way into that account, for what the system's browser brought back (appSignIn.ts). */
-export async function swapAppSignIn({ proof, ...body }: AppSignInProof): Promise<ApiResult<AccountUser>> {
+export async function swapAppSignIn(swap: AppSignInSwap): Promise<ApiResult<AccountUser>> {
   const res = await apiFetch<{ user?: Record<string, unknown> }>('/v1/auth/app/session', {
     method: 'POST',
-    headers: proof ? { 'x-registration-proof': proof } : undefined,
-    body: JSON.stringify(body),
+    body: JSON.stringify(swap),
   });
   if (!res.ok) return res;
   const user = toAccountUser(res.data.user);

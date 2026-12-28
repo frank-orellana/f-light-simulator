@@ -2,7 +2,7 @@
 // it and to hear of its return, and what the screens show of it.
 import { appSignInUrl, type AppSignInProvider } from '@f-light/core/appSignIn';
 import { ref } from 'vue';
-import { registrationProofNow, swapAppSignIn } from './account';
+import { swapAppSignIn } from './account';
 import { inAndroidApp, onSignInReturn, openSignIn } from './androidApp';
 import { desktop } from './desktop';
 import { atComputer } from './devServer';
@@ -41,7 +41,7 @@ function showWaiting() {
 /** `link`: the signed-in player's id, to add this way of signing in to that account. Rejects when no browser opens. */
 export async function signInByBrowser(provider: AppSignInProvider, link?: string) {
   signInOutcome.value = null;
-  try { await flow.start(provider, { link, proof: registrationProofNow() }); } finally { showWaiting(); }
+  try { await flow.start(provider, { link }); } finally { showWaiting(); }
 }
 
 export function cancelSignIn() {

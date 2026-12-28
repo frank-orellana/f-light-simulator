@@ -8,14 +8,14 @@ const KEY = 'f-light.sign-in';
 const LASTS = 10 * 60_000;
 
 /** Kept across a restart: Android may close the app behind the browser. Of no use without the server's code. */
-interface Pending { provider: AppSignInProvider; state: string; verifier: string; until: number; /** The signed-in player it is linked to. */ link?: string; /** The server's word that a new player may register. */ proof?: string }
-export interface AppSignInProof { code: string; verifier: string; link?: string; proof?: string }
+interface Pending { provider: AppSignInProvider; state: string; verifier: string; until: number; /** The signed-in player it is linked to. */ link?: string }
+export interface AppSignInSwap { code: string; verifier: string; link?: string }
 export type Outcome = { provider: AppSignInProvider; link: boolean } & ({ ok: true; user: AccountUser } | { ok: false; code: string });
 
 export interface SignInDeps {
   storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
   open(start: AppSignInStart): Promise<void>;
-  swap(proof: AppSignInProof): Promise<ApiResult<AccountUser>>;
+  swap(swap: AppSignInSwap): Promise<ApiResult<AccountUser>>;
   now(): number;
 }
 
@@ -39,8 +39,8 @@ export function signInFlow({ storage, open, swap, now }: SignInDeps) {
     pending: () => { const it = kept(); return it && it.until > now() ? it : null; },
 
     /** Takes the place of the one before. */
-    async start(provider: AppSignInProvider, { link, proof }: Pick<Pending, 'link' | 'proof'> = {}): Promise<void> {
-      const it: Pending = { provider, state: random(), verifier: random(), until: now() + LASTS, link, proof };
+    async start(provider: AppSignInProvider, { link }: Pick<Pending, 'link'> = {}): Promise<void> {
+      const it: Pending = { provider, state: random(), verifier: random(), until: now() + LASTS, link };
       storage.setItem(KEY, JSON.stringify(it));
       try {
         await open({ provider, state: it.state, challenge: await sha256(it.verifier) });
@@ -64,7 +64,7 @@ export function signInFlow({ storage, open, swap, now }: SignInDeps) {
       if ('error' in answer) return no(`app_sign_in_${answer.error}`);
       if (it.until <= now()) return no('expired_app_sign_in');
       if (it.link !== signedIn) return no('invalid_app_sign_in');
-      const res = await swap({ code: answer.code, verifier: it.verifier, link: it.link, proof: it.proof });
+      const res = await swap({ code: answer.code, verifier: it.verifier, link: it.link });
       return res.ok ? { ...said, ok: true, user: res.data } : no(res.code);
     },
   };

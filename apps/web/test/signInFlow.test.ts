@@ -3,13 +3,13 @@ import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 import { appReturnUrl, type AppSignInStart } from '@f-light/core/appSignIn';
 import type { AccountUser, ApiResult } from '../src/platform/account.ts';
-import { signInFlow, type AppSignInProof } from '../src/platform/signInFlow.ts';
+import { signInFlow, type AppSignInSwap } from '../src/platform/signInFlow.ts';
 
 const APP = 'com.flightsimulator.flight', CODE = 'c'.repeat(43);
 const player: AccountUser = { id: 'u1', name: 'Ada', handle: null, email: 'ada@example.com', emailVerified: true, image: null };
 
 function setUp(result: ApiResult<AccountUser> = { ok: true, data: player }) {
-  const kept = new Map<string, string>(), opened: AppSignInStart[] = [], swaps: AppSignInProof[] = [];
+  const kept = new Map<string, string>(), opened: AppSignInStart[] = [], swaps: AppSignInSwap[] = [];
   const at = { now: 1000, opens: true };
   const make = () => signInFlow({
     storage: { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => { kept.set(k, v); }, removeItem: (k) => { kept.delete(k); } },
@@ -23,12 +23,12 @@ function setUp(result: ApiResult<AccountUser> = { ok: true, data: player }) {
 
 test('the answer to the last press is swapped with its verifier, once, also after a restart', async () => {
   const { flow, make, opened, swaps, back } = setUp();
-  await flow.start('google', { proof: 'may register' });
+  await flow.start('google');
   assert.equal(flow.pending()?.provider, 'google');
   const again = make();
   assert.deepEqual(await again.answer(back(), undefined), { provider: 'google', link: false, ok: true, user: player });
-  const [{ code, verifier, link, proof }] = swaps as [AppSignInProof];
-  assert.deepEqual({ code, link, proof }, { code: CODE, link: undefined, proof: 'may register' });
+  const [{ code, verifier, link }] = swaps as [AppSignInSwap];
+  assert.deepEqual({ code, link }, { code: CODE, link: undefined });
   assert.equal(createHash('sha256').update(verifier).digest('base64url'), opened[0]!.challenge);
   assert.equal(again.pending(), null);
   assert.equal(await again.answer(back(), undefined), null);
@@ -82,7 +82,7 @@ test('it is linked only to the player who pressed, and signs in only where nobod
 });
 
 test("the server's refusal is passed on", async () => {
-  const { flow, back } = setUp({ ok: false, code: 'eligibility_required', status: 403 });
+  const { flow, back } = setUp({ ok: false, code: 'account_not_linked', status: 403 });
   await flow.start('google');
-  assert.deepEqual(await flow.answer(back(), undefined), { provider: 'google', link: false, ok: false, code: 'eligibility_required' });
+  assert.deepEqual(await flow.answer(back(), undefined), { provider: 'google', link: false, ok: false, code: 'account_not_linked' });
 });

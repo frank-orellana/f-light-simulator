@@ -100,18 +100,12 @@ email-only staging test, start with Cloudflare and **one** mail provider. Google
 
 ## No age or country questions
 Decided by Frank on 2026-12-28 (DECISIONS.md). How it ends up: [Registration and retention](../ACCOUNTS.md#registration-and-retention).
-- [ ] Core: delete `eligibility.ts` and its test.
-- [ ] Web: one form for new and existing players.
-      - [ ] `AccountPanel.vue`: take out the country and age fields and the "Sign in" or "Create an account" choice before the form.
-      - [ ] `platform/account.ts`, `appSignIn.ts`, `signInFlow.ts` and core `appSignIn.ts`: `checkEligibility`, `registrationOpen` and the proof.
-      - [ ] Texts in `en` and `es`: remove those nothing uses any more, and stop saying "within 15 minutes".
-      - [ ] **I'm under 13** under the form, as in [Players under 13](../ACCOUNTS.md#players-under-13). The answer stays on the
-        device, is not synced or sent, and survives a restart. Usage reports go off with it.
-      - [ ] Links to the terms and the privacy notice beside the form, once those pages exist (below).
+- [ ] Web: **I'm under 13** under the form, as in [Players under 13](../ACCOUNTS.md#players-under-13). The answer stays on the
+      device, is not synced or sent, and survives a restart. Usage reports go off with it.
+- [ ] Links to the terms and the privacy notice beside the form, once those pages exist (below).
 - [ ] Tests: a new address registers by code; a first Google and Steam sign-in makes an account, on the web and in an app; a
       reset does not tell whether an address has an account; "I'm under 13" makes no account and turns usage reports off. The helper
       `apps/server/test/eligibility.ts` becomes a plain "register a player".
-- [ ] Take the "Until ..." note out of ACCOUNTS.md, Registration and retention.
 - [ ] Before the beta: limit the codes mailed to one address, as anybody can now have one sent to any address. The per-IP
       limit alone does not protect the mail service's daily allowance. Being limited must not tell whether the address has an account.
 - [ ] Before the beta: a way for Frank to delete an account by its email address or handle, for when a parent or a message says that the

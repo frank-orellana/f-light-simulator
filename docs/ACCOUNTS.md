@@ -78,12 +78,8 @@ immediately and deleted on subsequent renames or clears. Availability checks are
 ## Registration and retention
 
 Guests can play without registration. A new account asks for no age and no country (Frank, 2026-12-28):
-an emailed code, Google or Steam makes it, and the same form signs in an existing player. Beside it stand links
-to the terms and the privacy notice, which say who may have an account.
-
-> Until "No age or country questions" in [todo/accounts.md](todo/accounts.md#no-age-or-country-questions) is done,
-> the code still asks both and refuses an account without them. "Emailed codes", "How the session travels" and
-> "Local development" below already say how it works after that.
+an emailed code, Google or Steam makes it, and the same form signs in an existing player. Links
+to the terms and the privacy notice, which say who may have an account, join it once those pages exist.
 
 ### Players under 13
 
