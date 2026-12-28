@@ -391,7 +391,10 @@ Ultra and the Pavilion in Firefox: 5dd22866; the Pavilion in Edge and the Satell
   out whole tiles out of range (kept, `treeBatch.ts`), a third fewer trees went to the GPU at Lincoln (25,560 -> 17,216), but with 20 to 35 more draws
   the frame rate on the S21, Quest, Blackview, Pavilion and Satellite stayed the same.
 - **The S21's fps move by up to 10 between runs of the same code** (`mallMonument` 67.5 to 77.6, `lincolnMemorial` 67.4 to 77.8, five
-  runs each, 28 December): one run proves no change of that size. Run `--against` twice, and compare `work` too (±1.5 ms).
+  runs each, 28 December): one run proves no change of that size, and compare `work` too (±1.5 ms, now and then more).
+  **`--against` always measures the older commit first, on the cooler phone.** A commit against itself, three pairs, Boston: the second
+  run lost 2.5 to 6.8 fps in Back Bay and 7 to 24 downtown. So before calling a drop a regression, run `--against HEAD` as well: that is
+  what the order alone costs. Or compare first runs only, each after 2 minutes of rest.
   A scene the older commit lacks (`mallPool`, before 28 December) makes its half fail: leave it out with `--only`.
 - The S21 loads the Mall in 15.7 s (672 files, 106.5 MB), Boston in 13.2 s.
 
