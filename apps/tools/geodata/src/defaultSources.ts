@@ -298,7 +298,7 @@ export const DEFAULT_SOURCES: SourceRecord[] = [
     "licence": "ODbL 1.0 (OpenStreetMap / OpenFreeMap)",
     "credit": "© OpenStreetMap contributors (ODbL), OpenMapTiles, OpenFreeMap",
     "endpoint": "https://tiles.openfreemap.org/planet",
-    "notes": "Global z12 MVT water layer, as 1024 x 1024 cells wet or dry a tile (tiles/water, core worldWater.ts). Derived from OpenStreetMap (ODbL 1.0); a world tile layer of its own, apart from the maps' files.",
+    "notes": "Global z12 MVT water layer, as 1024 x 1024 cells wet or dry a tile (tiles/water, core worldWater.ts). Derived from OpenStreetMap (ODbL 1.0); a world tile layer of its own, apart from the maps' files. A place whose settings say waterSource openstreetmap has its water.json from z14 tiles, with outlines.",
     "provider": "OpenFreeMap / OpenStreetMap",
     "region": "WORLD",
     "commercial_redistribution": "yes",

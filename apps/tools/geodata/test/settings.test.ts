@@ -57,6 +57,8 @@ test('settingsFromManifest: a place built before settings keeps what its build c
 test('bundleIn: a list of build targets, each once; it comes back from a built place', () => {
   assert.deepEqual(checkSettings({ bundleIn: ['web', 'android', 'quest'] }), []);
   assert.deepEqual(checkSettings({ bundleIn: [] }), []);
+  assert.deepEqual(checkSettings({ waterSource: 'openstreetmap' }), []);
+  assert.match(checkSettings({ waterSource: 'nhd' as never }).join(), /waterSource/);
   for (const bad of [['web', 'web'], ['switch'], 'web']) {
     assert.match(checkSettings({ bundleIn: bad as never }).join(), /bundleIn: a list of build targets/);
   }

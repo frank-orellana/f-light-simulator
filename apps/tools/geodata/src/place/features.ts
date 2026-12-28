@@ -18,11 +18,11 @@ import { ForestTypes } from './forestTypes.ts';
 import { fetchNhdWater, USGS_NHD_SOURCE_ID, type NhdPageFetcher } from './usgsNhd.ts';
 import {
   buildingCover, clearingCover, encodeStreets, encodeTreeFile, geoToLocal, localToGeo, random, TREE_SPECIES, type BuildingKind, type BuildingRow, type GeoPoint, type TreeRecord,
-  waterAt, type WaterGrid,
+  outlineSpans, waterAt, type WaterGrid,
 } from './simCore.ts';
 import { cached } from './tiles.ts';
 import { squareClearings, streetsIn } from './treeClearings.ts';
-import { nearWater, wetOver } from './waterTiles.ts';
+import { nearWater, waterOutlines, wetOver } from './waterTiles.ts';
 
 /**
  * Trees of one land-cover class: where they grow (0 upland, 1 swamp, 2 scrub), the share of
@@ -44,7 +44,7 @@ export interface FeatureRecipe {
   forest: Record<number, Stand>;
   water: number[];
   /** Optional vector water provider tried before land-cover water (falls back to landCoverSourceId on error). */
-  waterSource?: 'usgs-nhd';
+  waterSource?: 'usgs-nhd' | 'openstreetmap';
   /** Buildings are fetched this far from the origin (square measure), trees this far, water this far. */
   buildingReach: number;
   treeReach: number;
@@ -65,6 +65,7 @@ export interface FeatureContext { fixes?: SceneryFix[]; slug: string; origin: Ge
 export const FEATURE_FILES = { buildings: 'buildings.json', trees: 'trees.bin', water: 'water.json', streets: 'streets.bin' };
 /** The sources row of the streets, and of what keeps trees off them. */
 export const STREETS_SOURCE_ID = 'world-openfreemap-roads';
+const OSM_WATER_SOURCE_ID = 'world-openfreemap-water';
 
 // --- Buildings -------------------------------------------------------------------------
 
@@ -336,7 +337,7 @@ export async function buildWater(
   const middle = (i: number) => -reach + (i + 0.5) * CELL;
   let wet: Uint8Array = new Uint8Array(n * n);
   let waterSourceId = s.landCoverSourceId;
-  let usedNhd = false;
+  let usedNhd = false, outlines: number[][] | undefined;
 
   if (s.waterSource === 'usgs-nhd') {
     try {
@@ -363,7 +364,12 @@ export async function buildWater(
     }
   }
 
-  if (!usedNhd) {
+  if (s.waterSource === 'openstreetmap') {
+    outlines = await waterOutlines(ctx.origin, reach);
+    waterSourceId = OSM_WATER_SOURCE_ID;
+    const cell = (x: number) => Math.min(n, Math.max(0, Math.ceil((x + reach) / CELL - 0.5)));
+    outlineSpans(outlines, middle(0), CELL, n, (j, from, to) => wet.fill(1, j * n + cell(from), j * n + cell(to)));
+  } else if (!usedNhd) {
     const classAt = await classSampler(ctx, s, reach, 2000, esa);
     const classes = new Set(s.water);
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) if (classes.has(classAt(middle(i), middle(j)))) wet[j * n + i] = 1;
@@ -390,10 +396,10 @@ export async function buildWater(
     }
     rows.push(runs);
   }
-  const water: WaterGrid = { cell: CELL, reach, rows };
+  const water: WaterGrid = { cell: CELL, reach, rows, ...(outlines && { outlines }) };
   mkdirSync(ctx.outDir, { recursive: true });
   writeFileSync(join(ctx.outDir, FEATURE_FILES.water), JSON.stringify(water) + '\n');
-  console.log(`${ctx.slug}: water (${waterSourceId}) ${(cells * CELL * CELL / 1e6).toFixed(2)} km², ${(JSON.stringify(rows).length / 1024).toFixed(0)} KB`);
+  console.log(`${ctx.slug}: water (${waterSourceId}) ${(cells * CELL * CELL / 1e6).toFixed(2)} km², ${(JSON.stringify(water).length / 1024).toFixed(0)} KB`);
   return { waterSourceId, water };
 }
 

@@ -14,7 +14,7 @@ import type { FieldMap } from '@f-light/core/map';
 import { sunOver } from '@f-light/core/sun';
 import type { Season } from '@f-light/core/settings';
 import { tileName, tileOf, tileRect, type TileKey } from '@f-light/core/worldTiles';
-import { localToGeo, random } from '@f-light/core/map';
+import { localToGeo, outlineSpans, random } from '@f-light/core/map';
 import { decodeWorldWater, WATER_SIDE, wetShare, WORLD_WATER_VERSION, WORLD_WATER_ZOOM, type WaterTile } from '@f-light/core/worldWater';
 import { fetchTileFile } from './worldFiles';
 
@@ -22,6 +22,14 @@ import { fetchTileFile } from './worldFiles';
 const PX = 1024, NEAR = 3200, FAR = 14_000;
 /** Painted again when the camera is this share of its half off its middle, and as tiles come in at most this often, s. */
 const OFF = 1 / 7, EVERY = 0.4;
+/**
+ * What a picture holds: how much of a pixel is water, 0 to 255, where outlines say so, and the shore is where it
+ * is half, to EDGE of a pixel each side of it. Cells are wet or dry, coarser than a pixel's edge: closer to half, they
+ * give a shore some metres wide with no steps.
+ */
+const EDGE = 0.06, DRY = Math.round(255 * (0.5 - 2 * EDGE)), WET = 255 - DRY;
+/** Lines of an outline's water in each row of a picture. */
+const LINES = 4;
 /** Tiles kept at most; the farthest go first. */
 const KEEP = 64;
 
@@ -72,12 +80,14 @@ uniform vec4 waterBody;
 uniform float waterSea;
 uniform float waterTime;
 
+float waterShore(float share) { return smoothstep(${0.5 - EDGE}, ${0.5 + EDGE}, share); }
+
 float waterMask(vec3 world) {
   vec2 n = abs(world.xz - waterNearAt.xy), f = abs(world.xz - waterFarAt.xy);
   if (waterNearAt.w * waterNearAt.z > max(n.x, n.y))
-    return smoothstep(0.25, 0.75, texture2D(waterNear, (world.xz - waterNearAt.xy) / (2.0 * waterNearAt.z) + 0.5).r);
+    return waterShore(texture2D(waterNear, (world.xz - waterNearAt.xy) / (2.0 * waterNearAt.z) + 0.5).r);
   if (waterFarAt.w * waterFarAt.z > max(f.x, f.y))
-    return smoothstep(0.25, 0.75, texture2D(waterFar, (world.xz - waterFarAt.xy) / (2.0 * waterFarAt.z) + 0.5).r);
+    return waterShore(texture2D(waterFar, (world.xz - waterFarAt.xy) / (2.0 * waterFarAt.z) + 0.5).r);
   return 1.0 - smoothstep(0.02, 0.05, abs(world.y - waterSea));
 }
 
@@ -191,12 +201,34 @@ export function createWorldWater(scene: Scene) {
       const z = low + (y + 0.5) * m, runs = rowOf(z);
       if (!runs) continue;
       const [a, b] = from(z);
-      for (let k = a; k < b; k += 2) p.data.fill(255, y * PX + px(x0 + runs[k] * cell), y * PX + px(x0 + runs[k + 1] * cell));
+      for (let k = a; k < b; k += 2) p.data.fill(WET, y * PX + px(x0 + runs[k] * cell), y * PX + px(x0 + runs[k + 1] * cell));
     }
   }
 
+  /** Fills a picture with outlines' water, by how much of each pixel it takes. */
+  function fillOutlines(p: Picture, outlines: readonly number[][]) {
+    const m = 2 * p.half / PX, left = p.x - p.half, full = 255 / LINES, sum = new Float32Array(PX);
+    let row = 0;
+    const write = () => {
+      for (let i = 0; i < PX; i++) if (sum[i]) p.data[row * PX + i] = Math.min(255, sum[i] + 0.5);
+      sum.fill(0);
+    };
+    outlineSpans(outlines, p.z - p.half + m / LINES / 2, m / LINES, PX * LINES, (line, from, to) => {
+      const y = Math.floor(line / LINES);
+      if (y !== row) { write(); row = y; }
+      const a = Math.max(0, (from - left) / m), b = Math.min(PX, (to - left) / m);
+      if (b <= a) return;
+      const i = Math.floor(a), j = Math.floor(b);
+      if (i === j) { sum[i] += (b - a) * full; return; }
+      sum[i] += (i + 1 - a) * full;
+      for (let k = i + 1; k < j; k++) sum[k] += full;
+      if (j < PX) sum[j] += (b - j) * full;
+    });
+    write();
+  }
+
   function paint(p: Picture) {
-    p.data.fill(0);
+    p.data.fill(DRY);
     if (map?.origin) for (const { tile, water } of tiles.values()) {
       if (!water) continue;
       const r = tileRect(map.origin, tile);
@@ -209,9 +241,10 @@ export function createWorldWater(scene: Scene) {
       // The map's own says it all where it is: also what is dry.
       const m = 2 * p.half / PX, px = (v: number) => Math.min(PX, Math.max(0, Math.round((v + p.half) / m)));
       const a = px(-own.reach - p.x), b = px(own.reach - p.x);
-      for (let y = px(-own.reach - p.z); y < px(own.reach - p.z); y++) p.data.fill(0, y * PX + a, y * PX + b);
+      for (let y = px(-own.reach - p.z); y < px(own.reach - p.z); y++) p.data.fill(own.outlines ? 0 : DRY, y * PX + a, y * PX + b);
       const row = (z: number) => own.rows[Math.floor((z + own.reach) / own.cell)];
-      fill(p, -own.reach, -own.reach, own.reach, own.cell, row, (z) => [0, row(z).length]);
+      if (own.outlines) fillOutlines(p, own.outlines);
+      else fill(p, -own.reach, -own.reach, own.reach, own.cell, row, (z) => [0, row(z).length]);
     }
     p.texture.update(p.data);
     p.there = true;

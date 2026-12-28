@@ -18,6 +18,7 @@
       { "centre": [-446.8, -7.8], "heading_deg": 359.06, "along": [-27, 27], "across": [-50, 76] }
     ]
   },
+  "waterSource": "openstreetmap",
   "sunHour": 10,
   "spots": {
     "rcAirplane": { "start": [-150, -90], "heading_deg": 90, "pilot": [-150, -102] },

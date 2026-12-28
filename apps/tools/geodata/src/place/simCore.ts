@@ -3,7 +3,7 @@
 // format (FLTR), the mesh the physics flies over (rtin), and the world tile grid. Imported, not
 // copied, so a place baked here reads back in the game exactly as it was meant.
 export {
-  applyPoiFlatten, geoToLocal, localToGeo, PERIMETER, random, waterAt, type GeoPoint, type Poi, type WaterGrid,
+  applyPoiFlatten, geoToLocal, localToGeo, outlineSpans, PERIMETER, random, waterAt, type GeoPoint, type Poi, type WaterGrid,
 } from '@f-light/core/map';
 export { flattenToMesh } from '@f-light/core/rtin';
 export { decodeTerrain, encodeTerrain, type TerrainChunk } from '@f-light/core/terrain';

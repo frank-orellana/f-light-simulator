@@ -97,6 +97,8 @@ export interface PlaceSettings {
   features?: boolean;
   /** Which buildings are the airport's, and where no trees grow; absent: near the runways. */
   featureAreas?: { airport?: AreaBox[]; treeless?: AreaBox[] };
+  /** Where the water comes from: OpenStreetMap has outlines, for pools seen close by; absent: the region's source. */
+  waterSource?: 'openstreetmap';
   /** Download budget, MB; 0: no limit; absent: the default (DEFAULT_BUDGET_MB). */
   budget_mb?: number;
   /**
@@ -209,6 +211,7 @@ export function checkSettings(s: Partial<PlaceSettings>): string[] {
   if (s.kind === 'airport' && s.code === undefined && s.slug !== undefined) errors.push('code: an airport needs its code');
   if (s.tier !== undefined && !['hero', 'high', 'medium', 'low'].includes(s.tier)) errors.push('tier: hero, high, medium or low');
   if (s.sunHour !== undefined && !(s.sunHour >= 8 && s.sunHour <= 16)) errors.push('sunHour: 8 to 16');
+  if (s.waterSource !== undefined && s.waterSource !== 'openstreetmap') errors.push('waterSource: openstreetmap, or none for the region\'s own');
   if (s.worldReach_km !== undefined && !(s.worldReach_km >= 0 && s.worldReach_km <= 60)) errors.push('worldReach_km: 0 to 60');
   for (const [k, v] of Object.entries(s.rings ?? {})) {
     if (v !== undefined && !(Number.isFinite(v) && v >= 100 && v <= 8000)) errors.push(`rings.${k}: 100 to 8000 m`);

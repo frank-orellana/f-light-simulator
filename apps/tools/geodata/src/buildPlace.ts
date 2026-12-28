@@ -42,7 +42,7 @@ import { checkFlyingArea, closeGround, flattenFor, resolveSpots, roundAll, runwa
 import {
   DEFAULT_WORLD_KM, findSettings, saveSettings, settingsFromManifest, slugFor, type AreaBox, type PlaceSettings,
 } from './place/settings.ts';
-import { tileName, geoToLocal, localToGeo, PLACE_TIERS, placeDetailAreas, STREET_FILE_FORMAT, TREE_FILE_FORMAT, type GeoPoint } from './place/simCore.ts';
+import { tileName, geoToLocal, localToGeo, PLACE_TIERS, placeDetailAreas, STREET_FILE_FORMAT, TREE_FILE_FORMAT, type GeoPoint, type WaterGrid } from './place/simCore.ts';
 import { writePlacesIndex } from './place/placesIndex.ts';
 import { buildTerrain, TERRAIN_HALF } from './place/terrain.ts';
 import { isTileAddress, network, TILE } from './place/tiles.ts';
@@ -290,6 +290,7 @@ const features: FeatureRecipe | undefined = wantFeatures && regional?.features
       ...f,
       airport: boxTest(place.featureAreas?.airport) ?? f.airport,
       treeless: boxTest(place.featureAreas?.treeless) ?? f.treeless,
+      waterSource: place.waterSource ?? f.waterSource,
     };
   })()
   : undefined;
@@ -461,8 +462,9 @@ if (features && doStep('features')) {
 // After the features: the airport's levelling leaves the place's water alone.
 if (doStep('terrain')) {
   markStep('Terrain');
-  const water = join(outDir, FEATURE_FILES.water);
-  await buildTerrain(origin, flatten, axes, existsSync(water) ? JSON.parse(readFileSync(water, 'utf8')) : undefined, outDir, 'terrain.bin', [LINCOLN_GROUND, ...JEFFERSON_GROUND, ...CAPITOL_GROUND, ...WWII_GROUND]);
+  const file = join(outDir, FEATURE_FILES.water), water: WaterGrid | undefined = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : undefined;
+  // OpenStreetMap's (it has outlines) stays out of the ground (docs/DECISIONS.md).
+  await buildTerrain(origin, flatten, axes, water?.outlines ? undefined : water, outDir, 'terrain.bin', [LINCOLN_GROUND, ...JEFFERSON_GROUND, ...CAPITOL_GROUND, ...WWII_GROUND]);
 }
 
 if (worldKm !== undefined) {

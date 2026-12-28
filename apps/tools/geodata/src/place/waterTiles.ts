@@ -2,7 +2,7 @@
 // of the same grid: one download each. At this zoom a shore is a few metres off at most (0.7% of the
 // wet cells over Zurich and Boston differ from what sixteen z14 tiles give).
 import { decodeLayers, decodeMvtGeometryRings, fetchCachedOpenFreeMapPbf } from './openFreeMapBuildings.ts';
-import { encodeWorldWater, localToGeo, tileBounds, tileOf, tileRect, WATER_SIDE, WORLD_WATER_ZOOM, type GeoPoint, type TileKey, type WorldTree } from './simCore.ts';
+import { encodeWorldWater, geoToLocal, localToGeo, tileBounds, tileOf, tileRect, WATER_SIDE, WORLD_WATER_ZOOM, type GeoPoint, type TileKey, type WorldTree } from './simCore.ts';
 import { isWater } from './treeClearings.ts';
 
 /** Fills a tile's shape (rings with y down from the north, extent units a side; holes too) into wet, rows from the south. */
@@ -37,6 +37,56 @@ async function wetCells(tile: TileKey): Promise<Uint8Array | undefined> {
     fillWater(wet, WATER_SIDE, decodeMvtGeometryRings(f.geom), layer!.extent);
   }
   return wet;
+}
+
+/** Outlines come from this zoom, whose points lie half a metre apart. */
+const OUTLINE_ZOOM = 14;
+/** Water narrower than this on average has no outline, m: about a pixel of the picture it is drawn with (the game's worldWater.ts). */
+const NARROWEST = 8;
+
+/** A ring cut to a rectangle: what is outside lies along its sides. */
+function cut(ring: [number, number][], [x0, z0, x1, z1]: readonly number[]): [number, number][] {
+  for (const [axis, limit, sign] of [[0, x0, 1], [0, x1, -1], [1, z0, 1], [1, z1, -1]] as const) {
+    const inside = (p: [number, number]) => (p[axis] - limit) * sign >= 0, out: [number, number][] = [];
+    ring.forEach((b, i) => {
+      const a = ring.at(i - 1)!;
+      if (inside(a) !== inside(b)) {
+        const t = (limit - a[axis]) / (b[axis] - a[axis]);
+        out.push([a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])]);
+      }
+      if (inside(b)) out.push(b);
+    });
+    ring = out;
+  }
+  return ring;
+}
+
+/** OpenStreetMap's water within reach of a place (square measure) as WaterGrid's outlines, m, to 0.1. */
+export async function waterOutlines(origin: GeoPoint, reach: number, fetchTile = fetchCachedOpenFreeMapPbf): Promise<number[][]> {
+  const [a, b] = [tileOf(...localToGeo(origin, -reach, reach), OUTLINE_ZOOM), tileOf(...localToGeo(origin, reach, -reach), OUTLINE_ZOOM)];
+  const outlines: number[][] = [];
+  for (let y = a.y; y <= b.y; y++) for (let x = a.x; x <= b.x; x++) {
+    const tile = { z: OUTLINE_ZOOM, x, y }, pbf = await fetchTile(tile);
+    if (!pbf) throw new Error(`OpenFreeMap has no tile ${OUTLINE_ZOOM}/${x}/${y}`);
+    const layer = decodeLayers(pbf, ['water']).get('water');
+    if (!layer) continue;
+    // Tiles overlap a little: each gives what is in its own square.
+    const r = tileRect(origin, tile), box = [Math.max(r.x0, -reach), Math.max(r.z0, -reach), Math.min(r.x1, reach), Math.min(r.z1, reach)];
+    const n = 2 ** OUTLINE_ZOOM;
+    for (const f of layer.features) {
+      if (!isWater(f)) continue;
+      const rings = decodeMvtGeometryRings(f.geom).map((ring) => ring.map(([u, v]): [number, number] =>
+        geoToLocal(origin, Math.atan(Math.sinh(Math.PI * (1 - 2 * (y + v / layer.extent) / n))) * 180 / Math.PI, (x + u / layer.extent) / n * 360 - 180) as [number, number]));
+      for (const ring of rings) {
+        let area = 0, round = 0;
+        ring.forEach(([px, pz], i) => { const [qx, qz] = ring.at(i - 1)!; area += (qx * pz - px * qz) / 2; round += Math.hypot(px - qx, pz - qz); });
+        if (2 * Math.abs(area) < NARROWEST * round) continue;
+        const inside = cut(ring, box);
+        if (inside.length > 2) outlines.push(inside.flat().map((v) => Math.round(v * 10) / 10));
+      }
+    }
+  }
+  return outlines;
 }
 
 /** How far a tree's foot stays from the water that is drawn, m. */

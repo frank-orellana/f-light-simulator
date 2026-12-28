@@ -169,9 +169,10 @@ export interface GroundImage { file: string; half: number; pixels: number; centr
 /**
  * Where the ground is water: square cells of side cell metres over the square of side
  * 2 x reach on the origin, in rows from the south; each row lists runs of wet columns as
- * [from, to) pairs. Made by geodata (pnpm build-place).
+ * [from, to) pairs. Made by geodata (pnpm build-place). outlines: the shapes the cells were filled
+ * from, for a sharp shore where it is drawn; each a ring x, z, x, z... (m), islands the other way round.
  */
-export interface WaterGrid { cell: number; reach: number; rows: number[][] }
+export interface WaterGrid { cell: number; reach: number; rows: number[][]; outlines?: number[][] }
 
 /** A named reference spot on an airfield (runway threshold, RC strip, apron, pad, roof). */
 export interface MapAnchor {
@@ -396,6 +397,39 @@ export function waterAt(grid: WaterGrid, x: number, z: number) {
   const i = Math.floor((x + grid.reach) / grid.cell);
   for (let k = 0; k < row.length && row[k] <= i; k += 2) if (i < row[k + 1]) return true;
   return false;
+}
+
+/**
+ * The stretches of water in lines along x, count of them from z0 up, step apart: span(line, from, to), m.
+ * Water is where the rings go round a place at all, so shapes may overlap.
+ */
+export function outlineSpans(outlines: readonly ArrayLike<number>[], z0: number, step: number, count: number, span: (line: number, from: number, to: number) => void) {
+  const edges = (each: (line: number, x: number, turn: number) => void) => {
+    for (const ring of outlines) for (let b = 0, a = ring.length - 2; b < ring.length; a = b, b += 2) {
+      const za = ring[a + 1], zb = ring[b + 1], up = zb > za, low = up ? za : zb, high = up ? zb : za;
+      const end = Math.min(count, Math.ceil((high - z0) / step));
+      for (let i = Math.max(0, Math.ceil((low - z0) / step)); i < end; i++) {
+        each(i, ring[a] + (z0 + i * step - za) * (ring[b] - ring[a]) / (zb - za), up ? 1 : -1);
+      }
+    }
+  };
+  const first = new Uint32Array(count + 1);
+  edges((i) => { first[i + 1]++; });
+  for (let i = 0; i < count; i++) first[i + 1] += first[i];
+  const xs = new Float64Array(first[count]), turns = new Int8Array(first[count]), filled = first.slice();
+  edges((i, x, turn) => {
+    let k = filled[i]++;
+    for (; k > first[i] && xs[k - 1] > x; k--) { xs[k] = xs[k - 1]; turns[k] = turns[k - 1]; }
+    xs[k] = x; turns[k] = turn;
+  });
+  for (let i = 0; i < count; i++) {
+    let round = 0, from = 0;
+    for (let k = first[i]; k < first[i + 1]; k++) {
+      if (!round) from = xs[k];
+      round += turns[k];
+      if (!round) span(i, from, xs[k]);
+    }
+  }
 }
 
 /** Synthetic seabed depth bounds (m) and beach slope (m depth per m offshore) from WaterGrid. */

@@ -171,7 +171,9 @@ Begun 2026-12-26 (Frank's report 1226-VCYSM), not published: `pnpm build-place n
   terrace with the great stairs down to the Mall. **The White House** (7,500 and 160): both porticoes, the bow with its curved stairs, the colonnades and the two wings. The East Wing
   stands though it was taken down in October 2025: the photo of the ground is older. Trees hide the Oval Office from the garden.
 - **The World War II Memorial** (9,900 and 220): 56 pillars with wreaths, the ramps, two pavilions with eagles, the Freedom Wall between its waterfalls, the entrance from 17th Street.
-  Its pool is the photo's. The height of its flagpoles, 24 m, is a guess. The settings keep trees off it (`featureAreas.treeless`).
+  The height of its flagpoles, 24 m, is a guess. The settings keep trees off it (`featureAreas.treeless`).
+- **Water:** OpenStreetMap's outlines (`waterSource` in the settings), which lie within a metre of the photo's pools; the game draws the shore
+  where they are. The hydrography of the USGS, in cells of 5 m, left a soft edge and a strip of the photo's green water. Ponds and fountains narrower than 8 m stay the photo's.
 - **Parts made by hand:** a part's corners must not lie just below its own ground point: the game takes those down to its foundation (1.2 m), so it is counted from its lowest
   ground. One part on another ends a hair below it, or it is hollow to fly into. A part made whole may be lower than 2 m, and as large as another.
 - **Level ground under one:** the elevation grid smears a terrace out over what is beside it. A landmark names its level ground (`LINCOLN_GROUND`, `JEFFERSON_GROUND`, `CAPITOL_GROUND`, `WWII_GROUND`; `Levelled` in `terrain.ts`),
@@ -184,7 +186,7 @@ Begun 2026-12-26 (Frank's report 1226-VCYSM), not published: `pnpm build-place n
   ground 62,000 in 4, world photos' ground 39,000 in 12, buildings 45,000. The six made by hand are 44,000 with all of them near by, 1,150 far away. 10.5 MB packaged.
   Quest 3's browser (Medium, 1280×670, not VR), before and after the Capitol, White House and WWII Memorial were made by hand: 4.3 → 4.6 ms a picture right in front
   of the Capitol, 6.9 → 6.6 at the White House, the same at the WWII Memorial (6.0) and from the air (5.7). Not measured on phones.
-- **Open:** the pools' edges and the paths. The photo shows the works at the Lincoln Memorial of 2025.
+- **Open:** the paths. The photo shows the works at the Lincoln Memorial of 2025.
 
 ## Terrain and photos only is not free
 
