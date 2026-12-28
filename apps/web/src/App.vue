@@ -21,7 +21,7 @@ import {
   raceViewOf, startViewOf, viewsOf,
 } from '@f-light/core/aircraft';
 import {  pilotOnGround, type MapAnchor } from '@f-light/core/map';
-import { heightFrom, chosenStart, startKindOf, usualStart } from '@f-light/core/starts';
+import { heightFrom, chosenStart, onWater, startKindOf, usualStart } from '@f-light/core/starts';
 import { terrainReach } from '@f-light/core/terrain';
 import { findMap } from '@f-light/core/maps';
 import { isShown } from '@f-light/core/release';
@@ -1053,7 +1053,9 @@ function frame(elapsed: number) {
   Object.assign(status, session.status);
   const { x0, x1, z0, z1 } = session.status.area, [px, , pz] = s.position, half = Math.min(x1 - x0, z1 - z0) / 2;
   status.reach = half && Math.max(0, Math.min(1 - Math.min(px - x0, x1 - px, pz - z0, z1 - pz) / half, status.distance / half));
-  status.height = s.position[1] - (flown.value ? heightFrom(session.map, startKindOf(findAircraft(flown.value)!)) : 0);
+  // The height is of the aircraft's lowest point: on its wheels, skids or floats it reads 0.
+  const kind = flown.value ? startKindOf(findAircraft(flown.value)!) : undefined;
+  status.height = kind ? s.position[1] - heightFrom(session.map, kind) - session.aircraft.restHeight(onWater(session.map, kind)) : s.position[1];
   status.assist = session.aircraft.assist;
   status.assistBySwitch = session.status.assistBySwitch;
   status.speed = Math.hypot(...s.velocity);

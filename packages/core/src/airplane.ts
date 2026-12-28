@@ -278,11 +278,12 @@ export class ComponentAirplane implements FlightModel {
     this.state = this.parked([0, 0, 0], 0);
   }
 
-  private restHeight() { return this.spec.gearHeight - this.spec.mass * G / (3 * this.spring.stiffness); }
+  private wheelRest() { return this.spec.gearHeight - this.spec.mass * G / (3 * this.spring.stiffness); }
+  restHeight(afloat = false): number { return afloat && this.floats ? this.floats.rest : this.wheelRest(); }
 
   private parked(at: Vec3, heading: number, afloat?: boolean): AircraftState {
     this.power.reset();
-    return { ...parkedState(at, heading, afloat && this.floats ? this.floats.rest : this.restHeight()), power: this.power.state, parts: movingParts() };
+    return { ...parkedState(at, heading, this.restHeight(afloat)), power: this.power.state, parts: movingParts() };
   }
 
   reset(at: Vec3, heading = 0, spawn?: SpawnOptions) {
@@ -369,7 +370,7 @@ export class ComponentAirplane implements FlightModel {
     shaped.yaw = shapeStick(sticks.yaw, r.yaw);
     shaped.throttle = sticks.throttle;
     shaped.aux = sticks.aux;
-    const wheels = s.position[1] - world.heightAt(s.position[0], s.position[2], s.position[1]) - this.restHeight();
+    const wheels = s.position[1] - world.heightAt(s.position[0], s.position[2], s.position[1]) - this.wheelRest();
     const c = this.stabiliser.apply(this.assist, shaped, s, vb, dt, wheels, !!this.floats);
     setVec(force, 0, 0, 0);
     setVec(moment, 0, 0, 0);

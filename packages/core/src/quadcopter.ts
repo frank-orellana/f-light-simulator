@@ -196,7 +196,8 @@ export class Quadcopter implements FlightModel {
     this.state = this.parked([0, 0, 0], 0);
   }
 
-  private restHeight() { return this.spec.body.height / 2 - this.spec.mass * G / (4 * this.spring.stiffness); }
+  /** The height of its position above its frame's legs at rest (m), as it stands on them. */
+  restHeight(): number { return this.spec.body.height / 2 - this.spec.mass * G / (4 * this.spring.stiffness); }
 
   private parked(at: Vec3, heading: number): AircraftState {
     for (const m of this.motors) m.reset();

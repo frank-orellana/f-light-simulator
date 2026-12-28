@@ -12,6 +12,7 @@ import { TOWN_AIRFIELD as map } from '../src/town.ts';
 
 /** Stays wherever the test puts it. */
 class Parked implements FlightModel {
+  restHeight() { return 0; }
   state!: AircraftState;
   constructor() { this.reset(map.start); }
   reset(at: Vec3) {

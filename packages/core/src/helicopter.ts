@@ -426,6 +426,9 @@ export class Helicopter implements FlightModel {
 
   private get tuning() { return (this.spec.flybarless ? RC : FULL_SIZE)[this.assist]; }
 
+  /** The height of its position above its skids' bottom at rest (m), as it stands on them. */
+  restHeight(): number { return this.spec.skids.height - this.spec.mass * G / (4 * this.spring.stiffness); }
+
   private parked(at: Vec3, heading: number): AircraftState {
     // Ready to lift: the rotor at its governed speed, collective down (a relaxed start; a
     // realistic one then calls startCold).
@@ -451,10 +454,9 @@ export class Helicopter implements FlightModel {
       Object.assign(this.power!, { rpm: 0, amps: 0, thrust: 0, charge: 1, volts: this.volts });
     }
     Object.assign(this.rotor, rotorState(), { rpm: this.spec.governed, engine: this.spec.governed });
-    const rest = this.spec.skids.height - this.spec.mass * G / (4 * this.spring.stiffness);
     const parts = movingParts();
     parts.rotor = parts.tailRotor = parts.discPitch = parts.discRoll = parts.collective = 0;
-    return { ...parkedState(at, heading, rest), power: this.power, rotor: this.rotor, parts };
+    return { ...parkedState(at, heading, this.restHeight()), power: this.power, rotor: this.rotor, parts };
   }
 
   reset(at: Vec3, heading = 0, spawn?: SpawnOptions) {

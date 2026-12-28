@@ -16,6 +16,7 @@ const place = (slug: string): FieldMap => fieldMapFromManifest(
 const near = (a: number, b: number, by = 0.5) => assert.ok(Math.abs(a - b) < by, `${a} is not ${b}`);
 
 class Parked implements FlightModel {
+  restHeight() { return 0; }
   state!: AircraftState;
   constructor() { this.reset([0, 0, 0]); }
   reset(at: Vec3) {
