@@ -25,6 +25,11 @@ const HELD: Record<string, string[]> = {
   'pilot-lift': ['KeyW'], 'set-down': ['KeyS'],
 };
 
+/** An airplane's still steps: the keys that move the part all the way, one way and the other. */
+const BOTH_WAYS: Record<string, [string, string]> = {
+  'yaw-show': ['KeyD', 'KeyA'], 'pitch-show': ['ArrowDown', 'ArrowUp'], 'roll-show': ['ArrowRight', 'ArrowLeft'],
+};
+
 /** Presses the button with these words, if it is there. */
 const press = (page: Page, words: string) => page.evaluate((text) => {
   const button = [...document.querySelectorAll('button')].find((b) => b.textContent.trim().includes(text));
@@ -87,6 +92,17 @@ async function playLesson(stage: Stage, lesson: string, vr: boolean, track?: str
     if (keys.length) await page.waitForTimeout(350); // the part moves; shorter than the step needs
     await keep(page, step, (await words()).trim());
     for (const key of keys) await page.keyboard.up(key);
+    if (BOTH_WAYS[step] && (!track || track === 'Real planes')) {
+      const [one, other] = BOTH_WAYS[step];
+      await page.keyboard.down(one);
+      await page.waitForTimeout(1500);
+      await keep(page, `${step}-one-way`, (await words()).trim());
+      await page.keyboard.up(one);
+      await page.keyboard.down(other);
+      await page.waitForTimeout(1500); // so the line that says so is up
+      await keep(page, `${step}-other-way`, (await words()).trim());
+      await page.keyboard.up(other);
+    }
     // Skipped, unless it has gone on by itself meanwhile.
     await page.evaluate((from) => {
       const hud = document.querySelector<HTMLElement>('.training-hud');
