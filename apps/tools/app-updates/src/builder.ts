@@ -1,18 +1,18 @@
 // Builds the newest main in a checkout of its own (.cache/android/main), so what an agent is editing in a copy of the
-// repo is neither built nor disturbed. One at a time; which of the two apps is all a caller can choose.
+// repo is neither built nor disturbed. One at a time; which of the four apps is all a caller can choose.
 import { execFile, spawn } from 'node:child_process';
 import { cpSync, existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
-import { findJdk, newestPlaces, type Channel } from './kept.ts';
+import { findJdk, newestPlaces, type App } from './kept.ts';
 
 const repo = resolve(import.meta.dirname, '../../../..');
 const source = join(repo, '.cache/android/main');
 const exec = promisify(execFile);
 const git = async (args: string[], cwd = repo) => (await exec('git', args, { cwd })).stdout.trim();
 
-export interface Building { channel: Channel; since: number }
-let building: Building | undefined, failed: Channel | undefined;
+export interface Building extends App { since: number }
+let building: Building | undefined, failed: App | undefined;
 export const state = () => ({ building, failed });
 
 let main: { at: number; build: Promise<number | undefined> } | undefined;
@@ -38,7 +38,7 @@ function run(command: string, env: NodeJS.ProcessEnv = process.env) {
   });
 }
 
-async function build(channel: Channel) {
+async function build({ system, channel }: App) {
   await git(['fetch', '--quiet', 'origin', 'main']);
   if (!existsSync(join(source, '.git'))) {
     await git(['worktree', 'prune']); // of one deleted by hand
@@ -51,7 +51,8 @@ async function build(channel: Channel) {
   // The scenery the test app packs, in a folder of its own: copied from the copy of the repo with the newest Boston, which stays as it is.
   const newest = newestPlaces(repo, 'kbos');
   if (channel === 'test') console.log(`Boston from ${newest ?? 'no copy of the repo: all of it is built now'}`);
-  await run(`node scripts/android.ts --${channel}`, {
+  // Its smoke test would open the game on this computer's screen; GitHub's check flies it.
+  await run(system === 'windows' ? `node apps/desktop/build.ts --${channel} --no-smoke` : `node scripts/android.ts --${channel}`, {
     F_LIGHT_DATA: join(repo, 'apps/tools/geodata/data'),
     F_LIGHT_PLACES: join(repo, '.cache/android/places'), F_LIGHT_APP_TILES: newest && join(newest, 'tiles'),
     ...process.env,
@@ -60,11 +61,11 @@ async function build(channel: Channel) {
 }
 
 /** False: one is being built already. */
-export function startBuild(channel: Channel): boolean {
+export function startBuild(app: App): boolean {
   if (building) return false;
-  building = { channel, since: Date.now() };
+  building = { ...app, since: Date.now() };
   failed = undefined;
-  build(channel).catch((err: unknown) => { failed = channel; console.error(`f-light ${channel} was not built:`, err); })
+  build(app).catch((err: unknown) => { failed = app; console.error(`f-light ${app.channel} for ${app.system} was not built:`, err); })
     .finally(() => { building = undefined; });
   return true;
 }

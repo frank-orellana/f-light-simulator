@@ -2,7 +2,7 @@
   "name": "app-updates",
   "private": true,
   "type": "module",
-  "description": "Gives the Android dev and test apps built on this computer to phones on the home network, and builds the newest main when a paired device asks (docs/TOOLS.md, Android debug build).",
+  "description": "Gives the Android and Windows dev and test apps built on this computer to the phones and computers of the home network, and builds the newest main when a paired device asks (docs/TOOLS.md, Updating from the phone).",
   "scripts": {
     "dev": "node src/server.ts",
     "build": "tsc --noEmit",
