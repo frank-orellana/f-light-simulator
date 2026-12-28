@@ -105,6 +105,13 @@ const FARTHEST_NEAR = 0.25;
 /** The nearest a drone's own parts pass its FPV camera, m: they are drawn from here on (ownDepth.ts). */
 export const OWN_NEAR = 0.01;
 /**
+ * Far past the haze's end (scene.ts, 11.5 km). The ground is pushed back in depth by up to some 50 of
+ * the buffer's steps (worldTerrain.ts, zOffset), to lie under what stands on it, and past the far end they all come
+ * to the same depth: with 12 km here and a near plane of 0.05 m that began at 7.5 km, and the hazy
+ * ground behind a hill showed through it. The near plane alone decides how fine the steps are.
+ */
+export const FAR_END = 60_000;
+/**
  * The near plane of a drone's FPV camera in flight, m: at 1 cm the ground past about 4 km had no depth
  * left. Low down it comes in to this share of the height above the ground, which nothing seen of the
  * ground is nearer than, however the drone is turned (the picture's corners look 66 degrees aside).
@@ -122,7 +129,7 @@ export function createCameraRig(
 ): CameraRig {
   const camera = new UniversalCamera(name, PILOT.clone(), scene);
   camera.minZ = 0.05;
-  camera.maxZ = 12000; // the hills at the far side of the ground
+  camera.maxZ = FAR_END;
   camera.inputs.clear(); // the sim drives the camera
 
   /** Free camera at from, looking at target, horizon level. */

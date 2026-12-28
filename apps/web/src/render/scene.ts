@@ -286,7 +286,7 @@ export function startRenderer(
   // tree already drawn is skipped. Babylon's own order is by material.
   scene.setRenderingOrder(0, null, RenderingGroup.frontToBackSortCompare, null);
   scene.clearColor = new Color4(0.55, 0.72, 0.92, 1);
-  // Haze: the ground fades into the sky before the cameras' far end (12 km), so the world's
+  // Haze: the ground fades into the sky well before the cameras' far end (cameras.ts), so the world's
   // terrain (worldTerrain.ts) has no visible edge.
   scene.fogMode = Scene.FOGMODE_LINEAR;
   scene.fogStart = 6000;
