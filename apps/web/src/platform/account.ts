@@ -1,7 +1,6 @@
 // Browser client for player accounts (/v1/auth/* and /v1/account/*).
 // Offline-first: every call degrades cleanly when VITE_API_URL is unset or the server is unreachable.
 
-import { inAndroidApp } from './androidApp';
 import { apiSession } from './apiSession';
 import type { AppSignInProof } from './signInFlow';
 
@@ -89,9 +88,7 @@ function toAccountUser(raw: Record<string, unknown> | null | undefined): Account
 
 export async function fetchProviders(): Promise<AuthProviders> {
   const res = await apiFetch<AuthProviders>('/v1/auth/providers');
-  if (!res.ok) return EMPTY_PROVIDERS;
-  // Not yet in the Android app: its way back from the browser is not declared (docs/todo/accounts.md).
-  return inAndroidApp ? { ...res.data, google: false, steam: false } : res.data;
+  return res.ok ? res.data : EMPTY_PROVIDERS;
 }
 
 export async function fetchSession(): Promise<AccountUser | null | undefined> {
