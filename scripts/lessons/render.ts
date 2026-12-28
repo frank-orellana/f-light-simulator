@@ -59,8 +59,6 @@ export function scenesOf(lesson: LessonDefinition, lang: Lang, pics: ReadonlyMap
       if (step.points) out.push({ head: 'points', text: step.points });
       if (step.fails.length && !sharedFails) out.push(failLine(step));
       const tags = [step.world, step.notGraded && L.notGraded, step.headsetOnly && L.headsetOnly].filter(Boolean);
-      const shots = [...new Set((pics.get(`${lesson.id}/${step.id}`) ?? []).map((p) => p.board))];
-      if (shots.length) out.push({ head: 'pictures', text: shots.join(', ') });
       return { title: `${L.stepHead(step.n, step.id)} · ${tags.join(' · ')}`, lines: out, pictures: pics.get(`${lesson.id}/${step.id}`) ?? [] };
     });
     const first = group[0].n;
@@ -102,7 +100,7 @@ export function lessonText(lesson: LessonDefinition, lang: Lang, pics: ReadonlyM
     for (const line of scene.lines) out.push(`  ${L.heads[line.head]}: ${line.text}`);
     for (const step of scene.steps) {
       out.push(`  ${step.title}`);
-      for (const line of step.lines) if (line.head !== 'pictures') out.push(`      ${L.heads[line.head]}: ${line.text}`);
+      for (const line of step.lines) out.push(`      ${L.heads[line.head]}: ${line.text}`);
     }
   }
   if (facts.missing.length) out.push('', L.missing(facts.missing.join(', ')));
@@ -120,13 +118,12 @@ main{padding:20px 28px;max-width:1200px}
 section{margin-bottom:40px} section h2 small{font-weight:400;color:#57606a;font-size:13px}
 .scene{margin:18px 0 8px} .scene h3{margin:0 0 4px;font-size:15px} .scene p{margin:2px 0;color:#24292f}
 .step{border-top:1px solid #d8dde4;padding:10px 0} .step h4{margin:0 0 6px;font-size:14px}
-.row{display:grid;grid-template-columns:minmax(220px,360px) 1fr;gap:16px;align-items:start}
-.row.bare{grid-template-columns:1fr}
-figure{margin:0 0 8px} figure img{width:100%;border:1px solid #d8dde4;border-radius:4px;display:block}
-figure figcaption{color:#57606a;font-size:12px;margin-top:3px}
+.shots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:0 0 10px}
+.shots figure{margin:0} .shots img{width:100%;aspect-ratio:16/9;object-fit:contain;background:#eef1f5;border:1px solid #d8dde4;border-radius:4px;display:block}
+.shots figcaption{color:#57606a;font-size:12px;margin-top:3px}
 dl{display:grid;grid-template-columns:140px 1fr;gap:3px 12px;margin:0} dt{color:#57606a;font-weight:600} dd{margin:0}
 .missing{color:#a40e26;font-weight:600}
-@media (max-width:820px){body{grid-template-columns:1fr} nav{position:static;height:auto} .row{grid-template-columns:1fr}}
+@media (max-width:820px){body{grid-template-columns:1fr} nav{position:static;height:auto} .shots{grid-template-columns:1fr}}
 `;
 
 /** The lessons page: a side list by track, and each lesson grouped by its scenes, with pictures. */
@@ -144,9 +141,9 @@ export function pageHtml(lessons: readonly LessonDefinition[], lang: Lang, pics:
     const scenesHtml = scenes.map((scene) => {
       const lines = scene.lines.map((l) => `<p><b>${e(L.heads[l.head])}:</b> ${e(l.text)}</p>`).join('');
       const steps = scene.steps.map((step) => {
-        const fig = step.pictures.map((p) => `<figure><img src="${e(p.src)}" alt="${e(p.board)}" loading="lazy"><figcaption>${e(p.board)}: ${e(p.caption)}</figcaption></figure>`).join('');
+        const shots = step.pictures.map((p) => `<figure><img src="${e(p.src)}" alt="${e(p.board)}" loading="lazy"><figcaption>${e(p.board)}: ${e(p.caption)}</figcaption></figure>`).join('');
         const dl = step.lines.map((l) => `<dt>${e(L.heads[l.head])}</dt><dd>${e(l.text)}</dd>`).join('');
-        return `<article class="step" id="${e(facts.id)}-${e(step.title.split(' ')[0])}"><h4>${e(step.title)}</h4><div class="row${fig ? '' : ' bare'}">${fig}<dl>${dl}</dl></div></article>`;
+        return `<article class="step" id="${e(facts.id)}-${e(step.title.split(' ')[0])}"><h4>${e(step.title)}</h4>${shots ? `<div class="shots">${shots}</div>` : ''}<dl>${dl}</dl></article>`;
       }).join('');
       return `<div class="scene"><h3>${e(scene.head)}</h3>${lines}</div>${steps}`;
     }).join('');

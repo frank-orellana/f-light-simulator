@@ -2,7 +2,7 @@
 // function has the same shape in both languages, so a missing one fails the type check.
 export type Lang = 'en' | 'es';
 export type Dir = 'left' | 'right' | 'up' | 'down';
-export type Head = 'message' | 'card' | 'labels' | 'held' | 'autopilot' | 'camera' | 'cue' | 'pass' | 'after' | 'transition' | 'fails' | 'back' | 'points' | 'pictures';
+export type Head = 'message' | 'card' | 'labels' | 'held' | 'autopilot' | 'camera' | 'cue' | 'pass' | 'after' | 'transition' | 'fails' | 'back' | 'points';
 
 export interface Labels {
   steps: (n: number) => string;
@@ -166,7 +166,7 @@ export const LABELS: Record<Lang, Labels> = {
     stepHead: (n, id) => `${n}. ${id}`,
     noLessons: 'no lessons',
     copy: 'Lessons, step by step (pnpm lessons)',
-    heads: { message: 'Message', card: 'Card', labels: 'Labels', held: 'Held neutral', autopilot: 'Autopilot', camera: 'Camera', cue: 'Cue', pass: 'To pass', after: 'Then', transition: 'Transition', fails: 'Fails when', back: 'Goes back to', points: 'Points', pictures: 'Pictures' },
+    heads: { message: 'Message', card: 'Card', labels: 'Labels', held: 'Held neutral', autopilot: 'Autopilot', camera: 'Camera', cue: 'Cue', pass: 'To pass', after: 'Then', transition: 'Transition', fails: 'Fails when', back: 'Goes back to', points: 'Points' },
     missing: (key) => `[missing text: ${key}]`,
   },
   es: {
@@ -246,7 +246,7 @@ export const LABELS: Record<Lang, Labels> = {
     stepHead: (n, id) => `${n}. ${id}`,
     noLessons: 'ninguna lección',
     copy: 'Lecciones, paso a paso (pnpm lessons)',
-    heads: { message: 'Mensaje', card: 'Tarjeta', labels: 'Etiquetas', held: 'En neutro', autopilot: 'Piloto automático', camera: 'Cámara', cue: 'Palanca', pass: 'Para aprobar', after: 'Después', transition: 'Transición', fails: 'Falla cuando', back: 'Vuelve a', points: 'Puntos', pictures: 'Imágenes' },
+    heads: { message: 'Mensaje', card: 'Tarjeta', labels: 'Etiquetas', held: 'En neutro', autopilot: 'Piloto automático', camera: 'Cámara', cue: 'Palanca', pass: 'Para aprobar', after: 'Después', transition: 'Transición', fails: 'Falla cuando', back: 'Vuelve a', points: 'Puntos' },
     missing: (key) => `[falta el texto: ${key}]`,
   },
 };
