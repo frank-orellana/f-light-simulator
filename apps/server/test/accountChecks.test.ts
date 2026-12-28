@@ -7,7 +7,6 @@ import { d1Stores } from '../src/d1/index.ts';
 import type { EmailMessage } from '../src/email.ts';
 import worker from '../src/index.ts';
 import { memoryStores, type Stores } from '../src/stores/index.ts';
-import { registrationCookie } from './eligibility.ts';
 import { sqliteD1 } from './sqliteD1.ts';
 
 const ORIGIN = 'https://fly.example';
@@ -24,13 +23,12 @@ function appWith(make: () => Stores) {
     stores: make(), allowedOrigins: [ORIGIN],
     auth: { secret: TEST_SECRET, baseURL: BASE_URL, sendEmail: async (msg) => { sent.push(msg); } },
   });
-  /** As registration asks: after the age and country check, which mails a code to a new address too. */
   const sendCode = async (email: string) => app.request(`${BASE_URL}/v1/auth/email-otp/send-verification-otp`, {
-    method: 'POST', headers: { cookie: await registrationCookie(app), 'content-type': 'application/json', origin: ORIGIN },
+    method: 'POST', headers: { 'content-type': 'application/json', origin: ORIGIN },
     body: JSON.stringify({ email, type: 'sign-in' }),
   });
   const signIn = async (email: string, otp: string) => app.request(`${BASE_URL}/v1/auth/sign-in/email-otp`, {
-    method: 'POST', headers: { cookie: await registrationCookie(app), 'content-type': 'application/json', origin: ORIGIN },
+    method: 'POST', headers: { 'content-type': 'application/json', origin: ORIGIN },
     body: JSON.stringify({ email, otp }),
   });
   /** A new account, signed in: its session cookie. */

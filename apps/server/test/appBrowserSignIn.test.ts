@@ -96,15 +96,11 @@ function server() {
     assert.ok(answer && 'code' in answer);
     return { ...answer, res };
   };
-  const proof = async () => {
-    const res = await post('/v1/auth/eligibility', { country: 'US', band: 16 });
-    return { 'x-registration-proof': (await res.json() as { proof: string }).proof };
-  };
   /** A player signs in from the app. */
   const signIn = async (provider: Provider, steamId?: string) => {
     const { url, verifier } = attempt(provider);
     const { code } = await browse(url, steamId);
-    const res = await post('/v1/auth/app/session', { code, verifier }, await proof());
+    const res = await post('/v1/auth/app/session', { code, verifier });
     assert.equal(res.status, 200);
     const token = res.headers.get('set-auth-token');
     assert.ok(token);
@@ -115,7 +111,7 @@ function server() {
     const res = await get(`${API}/v1/auth/list-accounts`, { origin: APP, ...bearer(token) });
     return (await res.json() as { providerId: string }[]).map((a) => a.providerId).sort();
   };
-  return { db, get, post, count, attempt, atProvider, appAddress, browse, proof, signIn, providersOf };
+  return { db, get, post, count, attempt, atProvider, appAddress, browse, signIn, providersOf };
 }
 
 const failure = async (res: Response) => [res.status, (await res.json() as Json).message];
@@ -136,7 +132,7 @@ for (const provider of ['google', 'steam'] as const) {
     const stored = JSON.stringify(s.db.raw.prepare('SELECT * FROM "verification"').all());
     assert.ok(!stored.includes(code) && !stored.includes('google-access'));
 
-    const res = await s.post('/v1/auth/app/session', { code, verifier }, await s.proof());
+    const res = await s.post('/v1/auth/app/session', { code, verifier });
     assert.equal(res.status, 200);
     const token = res.headers.get('set-auth-token')!;
     const text = await res.text();
@@ -150,23 +146,11 @@ for (const provider of ['google', 'steam'] as const) {
       assert.ok(googleAsked?.get('code_verifier'));
     }
 
-    // A known player needs no registration.
     const again = s.attempt(provider);
     const back = await s.browse(again.url);
     const second = await s.post('/v1/auth/app/session', { code: back.code, verifier: again.verifier });
     assert.equal((await second.json() as { user: { id: string } }).user.id, user.id);
     assert.equal(s.count('user'), 1);
-  });
-
-  test(`${provider}: a new player without the registration check gets no account`, async () => {
-    const s = server();
-    const { url, verifier } = s.attempt(provider);
-    const { code } = await s.browse(url);
-    const res = await s.post('/v1/auth/app/session', { code, verifier });
-    assert.equal(res.status, 403);
-    assert.equal((await res.json() as Json).code, 'ELIGIBILITY_REQUIRED');
-    assert.equal(res.headers.get('set-auth-token'), null);
-    assert.equal(s.count('user'), 0);
   });
 
   test(`${provider}: cancelling there tells the app so, with no code`, async () => {
@@ -180,24 +164,23 @@ for (const provider of ['google', 'steam'] as const) {
 
 test('a code works once, within two minutes, and only with its own verifier', async (t) => {
   const s = server();
-  const swap = (code: string, verifier: string, headers = {}) => s.post('/v1/auth/app/session', { code, verifier }, headers);
-  const proof = await s.proof();
+  const swap = (code: string, verifier: string) => s.post('/v1/auth/app/session', { code, verifier });
 
   const used = s.attempt('steam');
   const { code } = await s.browse(used.url);
-  assert.equal((await swap(code, used.verifier, proof)).status, 200);
-  assert.deepEqual(await failure(await swap(code, used.verifier, proof)), [400, 'expired_app_sign_in']);
+  assert.equal((await swap(code, used.verifier)).status, 200);
+  assert.deepEqual(await failure(await swap(code, used.verifier)), [400, 'expired_app_sign_in']);
 
   // A wrong verifier also spends the code.
   const guessed = s.attempt('steam');
   const stolen = await s.browse(guessed.url);
-  assert.deepEqual(await failure(await swap(stolen.code, random(), proof)), [400, 'expired_app_sign_in']);
-  assert.deepEqual(await failure(await swap(stolen.code, guessed.verifier, proof)), [400, 'expired_app_sign_in']);
+  assert.deepEqual(await failure(await swap(stolen.code, random())), [400, 'expired_app_sign_in']);
+  assert.deepEqual(await failure(await swap(stolen.code, guessed.verifier)), [400, 'expired_app_sign_in']);
 
   const slow = s.attempt('steam');
   const late = await s.browse(slow.url);
   t.mock.timers.enable({ apis: ['Date'], now: Date.now() + 121_000 });
-  assert.deepEqual(await failure(await swap(late.code, slow.verifier, proof)), [400, 'expired_app_sign_in']);
+  assert.deepEqual(await failure(await swap(late.code, slow.verifier)), [400, 'expired_app_sign_in']);
   assert.equal(s.count('session'), 1);
 });
 
@@ -205,13 +188,12 @@ test('the website and callers without an origin cannot swap a code, and do not s
   const s = server();
   const { url, verifier } = s.attempt('steam');
   const { code } = await s.browse(url);
-  const proof = await s.proof();
   for (const origin of [WEB, null, 'https://evil.example']) {
-    const res = await s.post('/v1/auth/app/session', { code, verifier }, proof, origin);
+    const res = await s.post('/v1/auth/app/session', { code, verifier }, {}, origin);
     assert.equal(res.status, 403);
     assert.equal(res.headers.get('set-auth-token'), null);
   }
-  assert.equal((await s.post('/v1/auth/app/session', { code, verifier }, proof)).status, 200);
+  assert.equal((await s.post('/v1/auth/app/session', { code, verifier })).status, 200);
 });
 
 test('the browser is only sent to an app on the list, and only for a well-formed start', async () => {
@@ -286,7 +268,7 @@ test('linking Google keeps the rules of the website: the same email, and nobody 
   // Signing in never attaches it by its email alone.
   const { url, verifier } = s.attempt('google');
   const { code } = await s.browse(url);
-  assert.deepEqual(await failure(await s.post('/v1/auth/app/session', { code, verifier }, await s.proof())), [409, 'account_not_linked']);
+  assert.deepEqual(await failure(await s.post('/v1/auth/app/session', { code, verifier })), [409, 'account_not_linked']);
   assert.equal((await linkGoogle()).status, 200);
   assert.deepEqual(await s.providersOf(token), ['google', 'steam']);
 });

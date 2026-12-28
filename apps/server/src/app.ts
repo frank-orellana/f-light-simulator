@@ -1,7 +1,7 @@
 import { Hono, type MiddlewareHandler } from 'hono';
 import { cors } from 'hono/cors';
 import { secureHeaders } from 'hono/secure-headers';
-import { createAuth, REGISTRATION_COOKIE, type AuthConfig, type AuthInstance } from './auth.ts';
+import { createAuth, type AuthConfig, type AuthInstance } from './auth.ts';
 import { apiError, type AllowRequest, type OwnerAccess } from './http.ts';
 import { accountRoutes } from './routes/account.ts';
 import { authRoutes } from './routes/auth.ts';
@@ -41,20 +41,14 @@ export interface AppDeps {
 /** What createApp takes: the deps, with the clock optional. */
 export type AppOptions = Omit<AppDeps, 'now'> & { now?: () => number };
 
-/** Carries the registration proof for an app, which keeps no cookies. */
-const PROOF_HEADER = 'X-Registration-Proof';
-
 /**
  * A request from an app's origin never counts by its cookies, only by the token it sends: another
  * page can be served at that origin on a player's own computer (http://localhost), and must not
- * reach, or turn into a token, the session their browser holds for the website. The one cookie
- * it gets is the registration proof, from its header.
+ * reach, or turn into a token, the session their browser holds for the website.
  */
 const appRequest: MiddlewareHandler = async (c, next) => {
   const headers = new Headers(c.req.raw.headers);
-  const proof = headers.get(PROOF_HEADER);
   headers.delete('cookie');
-  if (proof && /^[\w.%-]+$/.test(proof)) headers.set('cookie', `${REGISTRATION_COOKIE}=${proof}`);
   c.req.raw = new Request(c.req.raw, { headers });
   await next();
 };
@@ -92,7 +86,7 @@ export function createApp({ now = Date.now, appOrigins = [], ...rest }: AppOptio
   });
   // No credentials: an app sends its token itself, and no cookie of the website's.
   const appCors = cors({
-    origin: appOrigins, allowMethods, allowHeaders: [...allowHeaders, PROOF_HEADER], maxAge: 86400,
+    origin: appOrigins, allowMethods, allowHeaders, maxAge: 86400,
   });
   const fromApp = (origin: string | undefined) => !!origin && appOrigins.includes(origin);
   app.use('/v1/*', (c, next) => (fromApp(c.req.header('origin')) ? appCors : webCors)(c, next));

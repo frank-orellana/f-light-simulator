@@ -1,9 +1,8 @@
 // Better Auth instance builder, runtime-independent (Workers + D1 or Node + memory/Postgres).
 // Uses better-auth/minimal so Kysely is omitted from the bundle; storage comes from AuthStore.
 import { defaultDisplayName, isEmailLike, validateDisplayName } from '@f-light/core/account';
-import { eligibleForAccount, REGISTRATION_SECONDS } from '@f-light/core/eligibility';
-import type { BetterAuthPlugin, GenericEndpointContext } from 'better-auth';
-import { APIError, createAuthEndpoint, createAuthMiddleware } from 'better-auth/api';
+import type { BetterAuthPlugin } from 'better-auth';
+import { APIError, createAuthMiddleware } from 'better-auth/api';
 import { betterAuth } from 'better-auth/minimal';
 import { bearer } from 'better-auth/plugins/bearer';
 import { emailOTP } from 'better-auth/plugins/email-otp';
@@ -68,9 +67,6 @@ const unmatchedCodes = {
   },
 } satisfies BetterAuthPlugin;
 
-/** The signed cookie that says the player answered the age and country check. */
-export const REGISTRATION_COOKIE = 'f_light_registration';
-
 /**
  * Better Auth's bearer plugin, whose `set-auth-token` answer (and its CORS exposure) goes only to
  * the installed apps. The plugin alone hands the token to every caller, so the website's scripts
@@ -86,30 +82,8 @@ function appBearer(isApp: (origin: string | null | undefined) => boolean) {
 }
 
 export function createAuth(store: AuthStore, config: AuthConfig) {
-  const proof = REGISTRATION_COOKIE;
   const isApp = (origin: string | null | undefined) => !!origin && !!config.appOrigins?.includes(origin);
-  /** Whether this request carries a passed age and country check, still in time. */
-  const passedCheck = async (ctx: GenericEndpointContext) => Number(await ctx.getSignedCookie(proof, ctx.context.secret)) > Date.now();
   const plugins = [
-    {
-      id: 'registration',
-      endpoints: {
-        checkEligibility: createAuthEndpoint('/eligibility', { method: 'POST' }, async ctx => {
-          const body = ctx.body as { country?: unknown; band?: unknown } | undefined;
-          const eligible = eligibleForAccount(body?.country, body?.band);
-          // Carry only the expiry through OAuth/OpenID redirects, never age or residence.
-          const cookie = await ctx.setSignedCookie(proof, String(eligible ? Date.now() + REGISTRATION_SECONDS * 1000 : 0), ctx.context.secret, {
-            httpOnly: true, sameSite: 'lax', path: '/', secure: ctx.context.baseURL.startsWith('https://'),
-            maxAge: eligible ? REGISTRATION_SECONDS : 0,
-          });
-          // An installed app keeps no cookies: it gets the same signed value to send back (app.ts).
-          if (eligible && isApp(ctx.request?.headers.get('origin'))) {
-            return ctx.json({ eligible, proof: cookie.slice(proof.length + 1).split(';')[0] });
-          }
-          return ctx.json({ eligible });
-        }),
-      },
-    },
     emailOTP({
       otpLength: 6,
       expiresIn: CODE_SECONDS,
@@ -119,13 +93,9 @@ export function createAuth(store: AuthStore, config: AuthConfig) {
         if (!config.sendEmail) {
           throw new APIError('SERVICE_UNAVAILABLE', { message: 'email_delivery_not_configured' });
         }
-        // An address with no account gets a sign-in code only after the age and country check, which
-        // registration passes first. Without it nothing is sent, and the answer is the same, so it
-        // does not tell whether an account exists. The code stays stored: wrong tries count alike.
-        if (type === 'sign-in' && !(ctx && (await passedCheck(ctx) || await ctx.context.internalAdapter.findUserByEmail(email)))) return;
         const acceptLanguage = ctx?.request?.headers.get('accept-language') ?? ctx?.headers?.get('accept-language');
         const locale = emailLocaleFromHeader(acceptLanguage);
-        // Not awaited: an answer that waited for the mail only when one goes out would tell that too.
+        // Not awaited: a reset mails only an account, and an answer that waited for the mail would tell that.
         const sending = config.sendEmail(buildOtpEmail(email, otp, type, locale))
           .catch((err: unknown) => console.error('code email failed', err));
         config.background?.(sending);
@@ -185,11 +155,7 @@ export function createAuth(store: AuthStore, config: AuthConfig) {
       user: {
         create: {
           // Never default a public display name to the user's email address (e.g. on OTP sign-up).
-          before: async (user, ctx) => {
-            if (!ctx || !await passedCheck(ctx)) {
-              throw new APIError('FORBIDDEN', { code: 'ELIGIBILITY_REQUIRED', message: 'eligibility_required' });
-            }
-            // The session hook clears the browser proof on both new and returning sign-ins.
+          before: async (user) => {
             const rawName = typeof user.name === 'string' ? user.name.trim() : '';
             const emailLocal = typeof user.email === 'string' ? user.email.split('@')[0]?.trim().toLowerCase() : '';
             const leaksEmail = !rawName || isEmailLike(rawName)
@@ -203,10 +169,7 @@ export function createAuth(store: AuthStore, config: AuthConfig) {
       session: {
         create: {
           // Strip both IP and full User-Agent before any session row is written.
-          before: async (session, ctx) => {
-            if (ctx?.getCookie(proof)) ctx.setCookie(proof, '', { path: '/', maxAge: 0 });
-            return { data: { ...session, ipAddress: null, userAgent: null } };
-          },
+          before: async (session) => ({ data: { ...session, ipAddress: null, userAgent: null } }),
         },
       },
     },

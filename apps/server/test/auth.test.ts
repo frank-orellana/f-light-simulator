@@ -1,5 +1,5 @@
 import { test } from 'node:test';
-import { mailbox, register, registrationCookie } from './eligibility.ts';
+import { mailbox, register } from './register.ts';
 import assert from 'node:assert/strict';
 import { createApp } from '../src/app.ts';
 import { createAuth, type AuthConfig } from '../src/auth.ts';
@@ -225,11 +225,7 @@ test('Google matching a verified email requires explicit linking and preserves i
   provider.getUserInfo = async () => ({
     user: { email: 'new@example.com', emailVerified: true, name: 'New Pilot' }, data: { sub: 'new-google' },
   });
-  const blocked = await callback(await start(false));
-  assert.match(blocked.headers.get('location') ?? '', /retry\?error=/);
-  assert.equal(stores.auth.tables.user.length, 1);
-  const proof = await registrationCookie({ request: req => auth.handler(req) });
-  assert.equal((await callback(await start(false), proof)).headers.get('location'), ORIGIN);
+  assert.equal((await callback(await start(false))).headers.get('location'), ORIGIN);
   assert.equal(stores.auth.tables.user.length, 2);
 });
 
@@ -241,22 +237,21 @@ test('a reserved name at registration falls back to a neutral public name', asyn
   assert.equal((await res.json() as { user: { name: string } }).user.name, 'Pilot');
 });
 
-test('registration needs a signed eligibility check and stores no age or residence', async () => {
+test('a new address registers with its code, a wrong or expired one makes no account', async (t) => {
   const stores = memoryStores();
   const { sent, sendEmail } = mailbox();
   const app = createApp({ stores, allowedOrigins: [ORIGIN], auth: authConfig({ sendEmail }) });
-  const tryWith = (cookie: string) => register(app, sent, { name: 'Pilot', email: 'agecheck@example.com', cookie });
-  const denied = await app.request(jsonReq('/v1/auth/eligibility', { country: 'DE', band: 15 }));
-  assert.deepEqual(await denied.json(), { eligible: false });
-  assert.equal((await tryWith(cookieHeader(denied))).status, 400);
-  assert.equal((await tryWith('')).status, 400);
-  const cookie = await registrationCookie(app);
-  assert.equal((await tryWith(cookie + 'x')).status, 400);
-  assert.equal(sent.length, 0);
+  const email = 'new@example.com';
+  const signIn = (otp: string) => app.request(jsonReq('/v1/auth/sign-in/email-otp', { email, otp }));
+  const ask = () => app.request(jsonReq('/v1/auth/email-otp/send-verification-otp', { email, type: 'sign-in' }));
+  assert.equal((await ask()).status, 200);
+  assert.equal((await signIn(sent[0].otp === '000000' ? '111111' : '000000')).status, 400);
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() + 11 * 60_000 });
+  assert.equal((await signIn(sent[0].otp)).status, 400);
   assert.equal(stores.auth.tables.user.length, 0);
-  assert.equal((await tryWith(cookie)).status, 200);
-  const row = stores.auth.tables.user[0];
-  assert.ok(!('country' in row || 'band' in row));
+  assert.equal((await ask()).status, 200);
+  assert.equal((await signIn(sent[1].otp)).status, 200);
+  assert.equal(stores.auth.tables.user.length, 1);
 });
 
 test('nobody registers with a password alone, and asking tells nothing about an address', async () => {
@@ -267,7 +262,7 @@ test('nobody registers with a password alone, and asking tells nothing about an 
   for (const email of ['known@example.com', 'new@example.com']) {
     const res = await app.request(jsonReq('/v1/auth/sign-up/email', {
       name: 'Pilot', email, password: 'test-password-123',
-    }, { cookie: await registrationCookie(app) }));
+    }));
     assert.equal(res.status, 404);
   }
   assert.equal(stores.auth.tables.user.length, 1);

@@ -1,5 +1,5 @@
 import { test } from 'node:test';
-import { mailbox, register } from './eligibility.ts';
+import { mailbox, register } from './register.ts';
 import assert from 'node:assert/strict';
 import { cloudProfile, defaultProfile, type Profile } from '@f-light/core/profile';
 import { mergeProfile } from '@f-light/core/profileMerge';

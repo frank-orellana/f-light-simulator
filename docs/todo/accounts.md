@@ -100,14 +100,6 @@ email-only staging test, start with Cloudflare and **one** mail provider. Google
 
 ## No age or country questions
 Decided by Frank on 2026-12-28 (DECISIONS.md). How it ends up: [Registration and retention](../ACCOUNTS.md#registration-and-retention).
-- [ ] Server: a new account needs no check.
-      - [ ] `apps/server/src/auth.ts`: take out the `registration` plugin (`/eligibility`), `REGISTRATION_COOKIE`, `passedCheck`, the
-        `ELIGIBILITY_REQUIRED` refusal and the clearing of its cookie. Keep the rest of the `user.create` hook (public names) and
-        the session hook (no IP address, no user agent).
-      - [ ] A sign-in code is mailed to any address. A reset code still goes only to an account, with the same answer.
-        `unmatchedCodes` stays for resets.
-      - [ ] `app.ts` and `appSignInPlugin.ts`: `X-Registration-Proof` and `proof`. `steamPlugin.ts`: the
-        `eligibility_required` way back. The `/eligibility` row in the server README.
 - [ ] Core: delete `eligibility.ts` and its test.
 - [ ] Web: one form for new and existing players.
       - [ ] `AccountPanel.vue`: take out the country and age fields and the "Sign in" or "Create an account" choice before the form.
