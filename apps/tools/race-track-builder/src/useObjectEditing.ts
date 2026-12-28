@@ -43,9 +43,12 @@ export interface ObjectEditingDeps {
 export function useObjectEditing(deps: ObjectEditingDeps) {
   const placeable = MODELS.filter((model) => model.placing);
   const objectKind = ref(placeable[0]?.id);
+  /** The catalogue is open: for the next object, to swap the picked one's model, or for one in place of a building. */
   const browsing = ref<'place' | 'swap' | 'replace' | null>(null);
+  /** How many more pieces the next click adds. */
   const moreAlong = ref(5);
 
+  // ---- Map and race objects ----
   function rememberScope(value: boolean) {
     deps.placeOnMap.value = value;
     localStorage.setItem('builder.scope.' + deps.track.value.map, value ? 'map' : 'race');
@@ -68,6 +71,7 @@ export function useObjectEditing(deps: ObjectEditingDeps) {
   }
 
   const visibleObjects = computed(() => deps.track.value.scenery?.objects.filter((o) => permanent(o.id) === deps.placeOnMap.value));
+  /** The triangles of the objects listed. */
   const sceneryCount = (detail: 'high' | 'low') => (visibleObjects.value ?? []).reduce((n, o) => {
     const m = findModel(o.kind);
     return m ? n + countOf(m, detail) : n;
@@ -91,8 +95,10 @@ export function useObjectEditing(deps: ObjectEditingDeps) {
     finishObject(res, deps.placeOnMap.value);
   }
 
+  // ---- The map's own buildings (buildings.ts) ----
   const lookAt = (at: Vec3) => deps.getViewport()?.focus(at, 40);
 
+  /** Puts a model where the picked building stands, in one step to undo. */
   function replaceBuilding(kind: string) {
     const b = deps.building.value;
     const viewport = deps.getViewport();
@@ -108,6 +114,7 @@ export function useObjectEditing(deps: ObjectEditingDeps) {
     return removed.filter((b) => permanent(b.id) === deps.placeOnMap.value).map((b) => ({ ...b, lost: lost.has(b.id) }));
   });
 
+  /** Puts it back, and picks it. */
   function bringBack(id: string) {
     const map = deps.getMap();
     const b = deps.track.value.scenery?.removed?.find((x) => x.id === id);
@@ -136,14 +143,17 @@ export function useObjectEditing(deps: ObjectEditingDeps) {
     if (v !== undefined) deps.moveAxis(axis, v);
   }
 
+  /** Laid on what it stands on, or upright. */
   function layObject(slope: boolean) {
     const o = deps.object.value;
     if (o) setObject(slope ? deps.surfaces([o.id])?.tiltAt(o.position, o.heading) ?? {} : { pitch: 0, roll: 0 });
   }
 
+  // ---- Round corners: a piece's bend, and rows of them along a road ----
   const kindPicked = computed(() => (deps.object.value ? findProp(deps.object.value.kind) : undefined));
   const pickedModel = computed(() => (deps.object.value ? findModel(deps.object.value.kind) : undefined));
   const lengthOf = (o: MapObject) => (findProp(o.kind)?.footprint?.length ?? 0) * scaleOf(o)[2];
+  /** The radius the picked piece is bent to, m. */
   const bendRadius = computed(() => (deps.object.value?.bend ? Math.abs(lengthOf(deps.object.value) / deps.object.value.bend) : undefined));
 
   function setBend(e: Event) {
@@ -156,6 +166,7 @@ export function useObjectEditing(deps: ObjectEditingDeps) {
 
   const beside = computed(() => (deps.object.value && kindPicked.value ? besideRoad(deps.object.value, kindPicked.value, deps.track.value.scenery?.roads ?? []) : undefined));
 
+  /** Fits the picked piece to the road beside it, `more` new ones following; the last is picked, to go on from. */
   function followRoad(more: number, gap = beside.value?.gap) {
     const o = deps.object.value;
     if (!o || !kindPicked.value || !beside.value || gap === undefined) return;
@@ -174,6 +185,7 @@ export function useObjectEditing(deps: ObjectEditingDeps) {
     if (next.length < more) deps.message.value = deps.tb.value.along.ended(next.length);
   }
 
+  /** Kinds that stretch have a scale for each axis; the others one for all three. */
   const stretches = computed(() => !!deps.object.value && !!findProp(deps.object.value.kind)?.stretch);
   const scales = computed<Vec3>(() => {
     const s = deps.object.value?.scale ?? 1;

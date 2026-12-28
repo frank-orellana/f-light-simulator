@@ -44,6 +44,7 @@ export function useStartMenuModes(deps: StartMenuModesDeps) {
   const downloading = ref('');
   const failedCourse = ref('');
   const raceTrack = ref<RaceTrack | undefined>(findTrack(deps.initial.track ?? '') ?? TRACKS[0]);
+  // A downloaded race can be removed in the settings, over this menu.
   watch(TRACKS, () => { if (raceTrack.value && !TRACKS.includes(raceTrack.value)) raceTrack.value = TRACKS[0]; });
   const racers = computed(() => raceTrack.value ? raceAircraft(raceTrack.value) : []);
   const raceAircraftId = ref<string | undefined>(
@@ -94,6 +95,7 @@ export function useStartMenuModes(deps: StartMenuModesDeps) {
   const text = (a: AircraftSpec) => t.aircraft[a.id as keyof typeof t.aircraft];
   const lessonText = (lesson: TutorialSpec) => t.tutorials[lesson.id as keyof typeof t.tutorials];
 
+  /** A track's shape in a line: layout, laps (or endless), gates, and the biggest span that fits. */
   function trackMeta(track: RaceTrack) {
     const laps = lapsToFly(track);
     const opening = trackOpening(track);

@@ -21,6 +21,8 @@ export interface LiveChannelsDeps {
 }
 
 export function useLiveChannels(deps: LiveChannelsDeps) {
+  // Each channel's resting value: its recorded rest, else what it read when first seen; and when
+  // it last changed. An input lights while it is away from rest or still moving.
   const firstSeen = new Map<number, number[]>();
   const changedAt = new Map<number, number[]>();
   const lastValues = new Map<number, number[]>();
@@ -49,6 +51,7 @@ export function useLiveChannels(deps: LiveChannelsDeps) {
     const channelRest = new Map((deps.live.value ? deps.reads.value : []).map((c) => [c.channel, c.rest]));
     v.forEach((x, i) => {
       const r = channelRest.get(i) ?? (i >= pad.axes ? 0 : rest[i] ?? 0);
+      // Off its recorded rest and off where this one rested: a worn stick may rest far from the middle.
       if ((Math.abs(x - r) > 0.3 && Math.abs(x - (rest[i] ?? r)) > 0.3) || now.value - (at[i] ?? 0) < 600) out.add(i);
     });
     return out;
@@ -60,11 +63,14 @@ export function useLiveChannels(deps: LiveChannelsDeps) {
     return out;
   });
 
+  /** The inputs lit for the table: replaced only when they change, so its rows do not re-render
+   *  every frame (padValues.ts). */
   const lit = shallowRef(new Set<string>());
   watch(litNow, (n) => {
     if (n.size !== lit.value.size || [...n].some((id) => !lit.value.has(id))) lit.value = n;
   });
 
+  /** Raw channels of the connected controller, with what the mapping shown has on them. */
   const liveChannels = computed(() => {
     const pad = deps.live.value?.pad ?? deps.strayPad.value;
     const v = pad && deps.values.value.get(pad.index);
@@ -78,6 +84,7 @@ export function useLiveChannels(deps: LiveChannelsDeps) {
   });
 
   const everUnmapped = reactive(new Set<number>());
+  /** Channels seen moving on this page: mapping one of them counts as tested here. */
   const everMoved = reactive(new Set<number>());
   watch(liveChannels, (list) => {
     for (const c of list) {
@@ -87,8 +94,11 @@ export function useLiveChannels(deps: LiveChannelsDeps) {
       }
     }
   });
+  // By its id: a save reads everything again, and what was moved still was.
   watch(() => deps.shown.value?.id, () => { everUnmapped.clear(); everMoved.clear(); });
 
+  /** Where each mapped input sits now, read from the connected controller through the mapping
+   *  shown, so the drawing moves with it: sticks lean, levers slide, hats point. */
   const liveValues = computed(() => {
     const out = new Map<string, LiveValue>();
     const l = deps.live.value;
@@ -100,6 +110,7 @@ export function useLiveChannels(deps: LiveChannelsDeps) {
       if (!input || raw === undefined) continue;
       const sign = c.sign ?? 1;
       if (input.kind === 'hat' || c.hat) {
+        // One channel for both ways (no hat way set), or one fact per way.
         const d = hatDirection(raw);
         const was = out.get(input.id);
         const cur = typeof was === 'object' ? { ...was } : { x: 0, y: 0 };
@@ -115,6 +126,8 @@ export function useLiveChannels(deps: LiveChannelsDeps) {
     return out;
   });
 
+  // --- As the game reads it: the default actions through the mapping shown, flown by the game's own code
+  // (controlsFromMapping, readControls), in Mode 2 as the actions are written, on the game's sticks.
   const gameMapping = computed(() => (deps.shown.value ? controlsFromMapping(deps.db(), deps.shown.value, ACTION_MODE) : {}));
   const gameSteps: SwitchSteps = {};
   const gameControls = computed(() => {

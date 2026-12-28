@@ -14,10 +14,13 @@ import type { enterVr } from '../render/xr';
 import { t } from '../i18n';
 
 const KEEP_EVERY = import.meta.env.DEV ? 10 : 120;
-const MIN_REPORT = 10;
+const MIN_REPORT = 10; // shorter stretches say little
 const SLOW_FPS = 40;
+/** In VR the rate to keep is the headset's: lowered under this share of it (65 at 72 Hz), not below Medium. */
 const VR_SLOW_SHARE = 0.9;
+/** Seconds not counted after the settings change: building the scenery again stutters. */
 export const SETTLE_SECONDS = 5;
+/** Nor these after a flight starts: its scenery, shaders and aircraft still come in. */
 export const START_SECONDS = 15;
 
 export interface FrameTelemetryDeps {
@@ -33,15 +36,17 @@ export interface FrameTelemetryDeps {
 }
 
 export function useFrameTelemetry(deps: FrameTelemetryDeps) {
-  let keptAt = 0;
+  let keptAt = 0; // seconds of the flight in the report last kept
   let settling = 0;
+  /** The settings and frame rate before the preset was last lowered, till its effect is known. */
   let lowered: { from: GraphicsSettings; fps: number } | undefined;
-  let held = false;
+  let held = false; // the device holds the frame rate at 30: no lower preset helps
   const recentFps: number[] = [];
 
   const frameStats = createFrameStats(checkFrameRate);
   const viewCosts = createViewCosts();
 
+  /** The flight's report: ended with it, or only kept while it goes on. */
   function reportFrames(ended = true) {
     if (deps.previewSlug.value && !deps.previewTelemetry.value) return;
     const totals = ended ? frameStats.take() : frameStats.totals();
@@ -53,6 +58,7 @@ export function useFrameTelemetry(deps: FrameTelemetryDeps) {
     const renderer = deps.getRenderer();
     if (!totals || totals.seconds < MIN_REPORT || !renderer) return;
     const g = deps.profile.value.graphics;
+    // In VR: the headset's frames, both eyes' pixels.
     const layer = deps.getVr()?.session.renderState.baseLayer;
     const drawn = layer ? { width: layer.framebufferWidth, height: layer.framebufferHeight, xr: true } : {};
     (ended ? track : keepReport)({
@@ -72,6 +78,7 @@ export function useFrameTelemetry(deps: FrameTelemetryDeps) {
     recentFps.push(fps);
     if (recentFps.length > FRAME_RATE_SECONDS) recentFps.shift();
     const g = deps.profile.value.graphics;
+    // With a frame-rate limit, slow is what the player asked for.
     if (!g.autoPreset || g.fpsLimit) return;
     const vr = deps.getVr();
     const verdict = frameRateVerdict(recentFps, vr ? VR_SLOW_SHARE * (vr.session.frameRate ?? 72) : SLOW_FPS);
@@ -87,12 +94,15 @@ export function useFrameTelemetry(deps: FrameTelemetryDeps) {
     }
     if (!verdict.slow || (held && average >= 28)) return;
     const lower = lowerPreset(g);
+    // In VR, Low looks too poor to fly (Frank, 2026-12-18): Medium is the floor there.
     if (!lower || (vr && lower === 'low')) return;
     lowered = { from: g, fps: average };
     deps.applyGraphics(withPreset(g, lower, true)).catch(reportAsyncError);
     deps.showHint(t.graphics.lowered(t.graphics.presets[lower]), 4000);
   }
 
+  // Registered before telemetry's own listener (setTelemetryEnabled, after the profile loads),
+  // so the report is queued before the queue is sent.
   const onVisibility = () => { if (document.hidden) reportFrames(); };
   document.addEventListener('visibilitychange', onVisibility);
 

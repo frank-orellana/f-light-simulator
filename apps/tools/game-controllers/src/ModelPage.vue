@@ -179,16 +179,22 @@ const {
   importPortable: (text, id) => emit('importPortable', text, id),
 });
 const selected = ref<string>();
+/** The input under the pointer in the table: lit on the drawing and on its raw channels. */
 const hovered = ref<string>();
 const hoveredChannels = computed(() => new Set(reads.value.filter((c) => c.input === hovered.value).map((c) => c.channel)));
+/** A VR hand remote is drawn as the game's lessons draw it (remoteSvg.ts); the rest by type. */
 const remoteHand = computed(() => (model.value ? remoteHandOf(model.value.id, inputs.value) : null));
+/** An Xbox-style pad is drawn as one (gamepadSvg.ts). */
 const parts = computed(() => gamepadParts(props.db, props.modelId));
 const xboxParts = computed(() => (isXboxStyle(props.db, props.modelId) ? parts.value : null));
+/** The T.Flight HOTAS One is drawn as one (hotasSvg.ts). */
 const hotas = computed(() => (isHotasOne(props.db, props.modelId) ? hotasParts(props.db, props.modelId) : null));
+/** Nintendo Joy-Con controllers (L, R, or pair) are drawn as themselves (joyconSvg.ts). */
 const joycon = computed(() => {
   const kind = joyconKind(props.db, props.modelId);
   return kind ? { kind, parts: joyconParts(props.db, props.modelId) } : null;
 });
+/** The Nintendo Switch Pro Controller is drawn as one (switchProSvg.ts). */
 const switchPro = computed(() => (isSwitchPro(props.db, props.modelId) ? switchProParts(props.db, props.modelId) : null));
 const actionsText = (i: KnownInput) => i.actions.map((a) => actionText(i, a, parts.value.get(i.id))).join(', ');
 const svg = computed(() => {

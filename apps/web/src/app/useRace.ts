@@ -23,7 +23,9 @@ import type { FlightChoice } from '../ui/StartMenu.vue';
 import { t } from '../i18n';
 
 export const RACER = 'local';
+/** Seconds after a crash in a race before the aircraft is put back past the last gate. */
 const RACE_CRASH_DELAY = 2;
+// Smooth: no stutter (a 30 fps phone settles too); 30 frames is about a second there.
 const RACE_SMOOTH_FRAME = 1 / 20, RACE_SETTLED = 30, RACE_LOAD_MAX = 8;
 
 export interface RaceDeps {
@@ -51,20 +53,27 @@ export function useRace(deps: RaceDeps) {
   const inRace = computed(() => !!raceSnapshot.value);
   const raceNow = () => raceSnapshot.value;
   const raceLoading = ref(false);
+  /** In a race, where a crash puts the aircraft back (for the crash message). */
   const raceCrash = computed(() => (raceSnapshot.value ? raceRunner?.track.crash : undefined));
   const raceName = computed(() => {
     const id = raceRunner?.track.id ?? '';
     return t.raceTracks[id as keyof typeof t.raceTracks]?.name ?? id;
   });
+  /** The flight mode this race is flown in, from its start: changing it starts the race again. */
   const raceLevel = ref<AssistLevel>(DEFAULT_ASSIST);
+  /** This race's bests are kept per track, aircraft and flight mode (progress raceKey). */
   const raceRecordKey = () => raceKey(raceRunner?.track.id ?? '', deps.flown() ?? '', raceLevel.value);
+  /** The stored personal bests for what is flown now (the HUD's PB). */
   const racePb = computed(() => {
-    void raceSnapshot.value;
+    void raceSnapshot.value; // again as the race goes on (a new best, another flight mode)
     return raceRunner ? deps.profile.value.progress.races?.[raceRecordKey()] : undefined;
   });
+  /** What this run beat, for the results. */
   const raceNewBest = reactive({ lap: false, time: false });
+  /** The lap being flown, recorded; the personal best lap's ghost, flown against. */
   const lapRecorder = new LapRecorder();
   const ghostAt = { position: [0, 0, 0] as Vec3, orientation: [0, 0, 0, 1] as Quat };
+  /** This run's misses and crashes, for telemetry; reported: its end was sent. */
   const raceRun = { missed: 0, crashes: 0, reported: true };
 
   function settleRace(elapsed: number) {
@@ -73,9 +82,10 @@ export function useRace(deps: RaceDeps) {
     if (raceSmooth >= RACE_SETTLED || raceLoadTime >= RACE_LOAD_MAX) raceLoading.value = false;
   }
 
+  /** Keeps a counted lap or a finished race in the personal bests (not in practice): whether the lap is a new best. */
   function recordRace(result: { lap?: number; time?: number }): boolean {
     if (!raceRunner || raceRunner.track.format === 'practice' || !deps.flown()) return false;
-    if (isTestTrack(raceRunner.track.id)) return false;
+    if (isTestTrack(raceRunner.track.id)) return false; // tried from the track builder: not a result
     const res = recordRaceResult(deps.profile.value.progress, raceRecordKey(), result);
     if (!res.newLap && !res.newTime) return false;
     raceNewBest.lap ||= res.newLap;
@@ -85,6 +95,7 @@ export function useRace(deps: RaceDeps) {
     return res.newLap;
   }
 
+  /** A lap ended: its recording becomes the ghost when it is a new personal best. */
   function endLap(lapTime: number) {
     const lap = raceRunner!.laps(RACER).at(-1)!;
     const { position, orientation } = deps.session.aircraft.state;
@@ -111,6 +122,7 @@ export function useRace(deps: RaceDeps) {
     track({ type: 'race_start', ...raceFacts(runner) });
   }
 
+  /** The run ends: finished, or left or restarted while racing (not on the grid or in the countdown). */
   function reportRaceEnd(finished: boolean) {
     const runner = raceRunner;
     if (!runner || raceRun.reported) return;
@@ -137,8 +149,10 @@ export function useRace(deps: RaceDeps) {
     renderer?.setRace(null);
   }
 
+  /** The pilot's start slot, by its place in the track's list: the guide starts there. */
   const raceStartSlot = (runner: RaceRunner) => runner.track.slots.indexOf(runner.slotOf(RACER));
 
+  /** Puts the aircraft on its slot, with the race's clock where it is. */
   function toGrid(runner: RaceRunner) {
     raceLevel.value = deps.flownLevel();
     raceSolids();
@@ -157,13 +171,14 @@ export function useRace(deps: RaceDeps) {
     if (raceSnapshot.value.countdown) deps.signal('count');
   }
 
+  /** Starts the chosen race on the loaded map; false (and no race) when the choice is not one. */
   function startRace(choice: FlightChoice): boolean {
     const tSpec = choice.mode === 'race' ? findTrack(choice.track ?? '') : undefined;
     if (!tSpec || tSpec.map !== deps.session.map.id) {
       stopRace();
       return false;
     }
-    reportRaceEnd(false);
+    reportRaceEnd(false); // a race flown before this one
     const runner = new RaceRunner(tSpec);
     runner.addPilot(RACER);
     runner.on((e) => {
@@ -213,6 +228,7 @@ export function useRace(deps: RaceDeps) {
     const allowed = raceAircraft(test);
     const aircraft = allowed.some((a) => a.id === flight.aircraft) ? flight.aircraft : allowed[0]?.id;
     if (!aircraft) return false;
+    // An airplane starting in the air needs flying speed.
     if (findAircraft(aircraft)?.category === 'airplane') {
       test = { ...test, slots: test.slots.map((s) => (s.agl && !s.speed ? { ...s, speed: AIRPLANE_RESPAWN_SPEED } : s)) };
     }
@@ -225,6 +241,7 @@ export function useRace(deps: RaceDeps) {
 
   const onHashChange = () => { flyTestTrack().catch(reportAsyncError); };
 
+  /** Restart race (Reset, the menu, Race again): back to the slot, the countdown again. */
   function restartRace() {
     if (!raceRunner) return;
     reportRaceEnd(false);

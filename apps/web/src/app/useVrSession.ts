@@ -27,14 +27,27 @@ import { describeError, reportAsyncError } from '../platform/errors';
 import type { PowerNow } from '@f-light/core/power';
 import { t } from '../i18n';
 
+// In VR (render/xrPanels.ts) the page is not seen: the flight readouts and an alert on a board
+// below the view, a lesson's step or a race's clock on a card beside them, and a menu over the
+// paused flight (the Menu control opens and closes it, as on the flat screen) or a finished
+// lesson or race. Either stick up and down picks; a remote's trigger, or the stick pushed
+// right, chooses. The first time in VR (and from the pause menu) the remotes' guide shows,
+// the flight held, till a trigger is pulled.
 export type VrItem = 'resume' | 'reset' | 'retryStep' | 'skipStep' | 'stickHelp' | 'view' | 'resetView' | 'boards' | 'guide' | 'leave' | 'next' | 'replay' | 'again';
 
+/** What the guide names on the remotes: the flying controls, then every other action the setup binds. */
 const XR_GUIDE_INPUTS: InputName[] = [...CONTROL_NAMES, ...(Object.keys(AUX_CONTROLS) as AuxName[])];
+/** Each part of a remote by its xr-standard channel (axes 2 and 3 the stick; buttons from 4: trigger, grip, -, stick press, X/A, Y/B; the Quest's Menu 16). */
 const XR_PARTS: Record<number, RemotePart> = { 2: 'stick', 3: 'stick', 4: 'trigger', 5: 'grip', 7: 'stick', 8: 'low', 9: 'high', 16: 'system' };
 const XR_STICK_X = 2, XR_STICK_Y = 3, XR_TRIGGER = 4;
+/** A controller connected with no setup is silent in VR, its prompt on the page unseen: said on the readouts this long, s. */
 const VR_PAD_TIP_SECONDS = 12;
+/** The stick held up or down moves the pick once, then again this often, ms. */
 const VR_REPEAT = 350;
+/** A lesson's card on its board: its step as TrainingHud.vue shows it, or its result. */
+/** What the lesson just finished unlocked, shown for a moment over its result. */
 const VR_NEWS_MS = 7000;
+/** GO stays up this long after a race's countdown, s of race clock (RaceHud.vue's moment). */
 const VR_GO = 0.9;
 const RACER = 'local';
 const FAILED_MS = 8000;
@@ -101,21 +114,26 @@ export function useVrSession(deps: VrSessionDeps) {
   let vr: Awaited<ReturnType<typeof enterVr>> | null = null;
   let flatGraphics: GraphicsSettings | null = null;
   let vrGraphics: GraphicsSettings | null = null;
-  let enteringVr = false;
+  let enteringVr = false; // a second press while the headset asks
   let vrStickWasPad: boolean | null = null;
   let vrPadTipUntil = 0;
+  /** A trigger held as the guide opened does not close it. */
   let vrGuideHeld = true;
   let vrIndex = 0, vrMenuShown = '', vrMovedAt = 0, vrMoving = 0, vrChoosing = true;
+  /** The hand carrying a board, and the lesson's step whose remote was last pointed out by a buzz. */
   let vrCarried: XRHandedness | null = null, vrShownStep = '';
 
+  /** The OSD of a drone's or an RC helicopter's FPV view, as goggles show it, when the player has it on. */
   const vrDroneFrames = createDroneFrames();
 
+  // On a computer with no headset, an emulated Quest 3 in the window (render/xrEmulator.ts).
   const xrEmulated = () => import.meta.env.DEV ? import('../render/xrEmulator').then((m) => m.installXrEmulator()) : Promise.resolve();
   if (xrTest) xrEmulated().then(canEnterVr).then((ok) => { vrReady.value = ok; }).catch(reportAsyncError);
 
   const showVrPadTip = () => { vrPadTipUntil = performance.now() + VR_PAD_TIP_SECONDS * 1000; };
   watch(() => deps.pad.value?.id, showVrPadTip);
 
+  /** A standard gamepad's button held, the triggers left out (they may rest a little pulled). */
   function padButtonHeld() {
     const p = deps.pad.value;
     return !!p?.standard && !!navigator.getGamepads()[p.index]?.buttons.some((b, i) => b.pressed && i !== 6 && i !== 7);
@@ -125,13 +143,15 @@ export function useVrSession(deps: VrSessionDeps) {
     const inputs = deps.getInputs();
     if (!deps.padActive.value) vrWithPad.value = false;
     else if (!xrRemotes.value.length || padButtonHeld()) vrWithPad.value = true;
-    else if (xrRemotes.value.some((r) => (r.values[r.axes] ?? 0) > 0.7)) vrWithPad.value = false;
+    else if (xrRemotes.value.some((r) => (r.values[r.axes] ?? 0) > 0.7)) vrWithPad.value = false; // a trigger pulled
     else if (inputs.isActive(deps.padSource) !== inputs.isActive(xrSource)) {
+      // Whose stick moved last, once: a button since then stands.
       const padMoved = inputs.isActive(deps.padSource);
       if (padMoved !== vrStickWasPad) vrWithPad.value = vrStickWasPad = padMoved;
     }
   }
 
+  /** Choosing in VR: a remote's trigger, a standard gamepad's A, or the bank stick to the right. */
   function vrChoosePressed(input: Controls) {
     const p = deps.pad.value;
     return input.roll > 0.6 || xrRemotes.value.some((r) => (r.values[r.axes] ?? 0) > 0.7)
@@ -145,6 +165,7 @@ export function useVrSession(deps: VrSessionDeps) {
 
   const guidePart = (name: InputName) => (t.vrGuide.parts as Partial<Record<InputName, string>>)[name] ?? t.auxControls[name as AuxName] ?? name;
 
+  /** The guide: both remotes drawn, each part named from the player's setup and the game's own uses. */
   function vrGuide(): VrCard {
     const labels: Record<RemoteHand, Partial<Record<RemotePart, string[]>>> = { left: {}, right: {} };
     const add = (hand: string, part: RemotePart | undefined, text: string) => {
@@ -225,14 +246,17 @@ export function useVrSession(deps: VrSessionDeps) {
     return { text: `${t.training.achievementUnlocked}: ${deps.trainingUnlocked.value.map(achievementLabel).join(' · ')}`, tone: 'ok' };
   }
 
+  /** Where control is on a gamepad's or a radio's two sticks, in the pilot's mode; a yoke or a wheel has none. */
   function stickCuesFor(control: ControlName, direction: number): VrRemoteCue[] {
     if (['flightstick', 'yoke', 'wheel'].includes(deps.trainingInputKind.value)) return [];
     const [left] = sticksFor(deps.profile.value.stickMode);
     const input = control === 'roll' || control === 'yaw' ? 'x' : 'y';
+    // y as the remotes report it, pulled back +: nose up is +, more throttle is -.
     const way = Math.sign(control === 'throttle' ? -direction : direction) as VrRemoteCue['way'];
     return [{ hand: left.x === control || left.y === control ? 'left' : 'right', input, way }];
   }
 
+  /** Where control is on the remotes, moved direction's way (0: either way). */
   function remoteCuesFor(control: 'roll' | 'pitch' | 'yaw' | 'throttle', direction: number): VrRemoteCue[] {
     return xrSource.bindings(control).flatMap(({ hand, binding }): VrRemoteCue[] => {
       const input = binding.channel === XR_STICK_X ? 'x' : binding.channel === XR_STICK_Y ? 'y'
@@ -251,6 +275,7 @@ export function useVrSession(deps: VrSessionDeps) {
   }
 
   function vrRemoteCues(): VrRemoteCue[] {
+    // A gamepad's Start is only named: its two sticks are all that is drawn of it.
     if (deps.showingPause.value) return vrWithPad.value && deps.startPauses() ? [] : [{ hand: 'left', input: 'menu', way: 0 }];
     return deps.trainingStickHints.value.flatMap((h) => {
       const control = h.control === 'collective' ? 'throttle' : h.control;
@@ -265,7 +290,7 @@ export function useVrSession(deps: VrSessionDeps) {
     const withPad = vrWithPad.value;
     const copy = trainingCopy(
       s, deps.trainingInputKind.value, deps.profile.value.stickMode, withPad ? undefined : remoteCuesFor,
-      !withPad ? undefined : deps.startPauses() ? t.training.how.menuStart : t.training.how.menuRemote,
+      !withPad ? undefined : deps.startPauses() ? t.training.how.menuStart : t.training.how.menuRemote, // a radio has no Start
     );
     if (s.phase === 'lesson_complete') {
       const { grade } = s;
@@ -285,6 +310,7 @@ export function useVrSession(deps: VrSessionDeps) {
     }
     const running = s.phase === 'running';
     if (s.hud === 'minimal') {
+      // "Your controller": the action's name, the big message, the remote.
       const cues = running ? vrRemoteCues() : [];
       const banner = s.phase === 'failed' ? copy.fail : copy.banner;
       return {
@@ -297,6 +323,7 @@ export function useVrSession(deps: VrSessionDeps) {
       : s.phase === 'failed' ? { text: s.failResetIn > 0 ? `${copy.fail} ${t.training.restartingIn(s.failResetIn)}` : copy.fail, tone: 'bad' }
         : { text: copy.prompt, tone: 'plain' };
     const cues = running ? vrRemoteCues() : [];
+    // On the remotes, said as the drawing shows it (the throttle is on a trigger there).
     const cue = cues.length && !copy.cueOk && !withPad ? cues.map(remoteCueText).join(' · ') : copy.cue;
     const lines: VrLine[] = running ? [
       { text: cue, tone: copy.cueOk ? 'ok' : 'plain' },
@@ -310,6 +337,7 @@ export function useVrSession(deps: VrSessionDeps) {
     };
   }
 
+  /** A race's card: the clock, lap and gate as osd/OsdRace.vue shows them, or the results. */
   function vrRace(): VrCard | undefined {
     const s = deps.raceSnapshot.value;
     const raceRunner = deps.getRaceRunner();
@@ -362,6 +390,7 @@ export function useVrSession(deps: VrSessionDeps) {
     return { text: cue.dir ? `${text} ${cue.dir}` : text, tone: cue.tone === 'ok' ? 'ok' : cue.tone === 'warn' ? 'bad' : 'plain' };
   }
 
+  /** In VR a remote is felt as it takes or lets go of a board, and once as a lesson's step asks for it. */
   function buzzVrRemotes(cues: readonly VrRemoteCue[] | undefined) {
     if (!deps.profile.value.vibration) return;
     const renderer = deps.getRenderer();
@@ -370,6 +399,7 @@ export function useVrSession(deps: VrSessionDeps) {
     vrCarried = carrying;
     const s = deps.trainingSnapshot.value;
     if (!s) vrShownStep = '';
+    // Not the rings' steering help: it changes hands all the time.
     if (!s || !cues?.length || vrWithPad.value || !(s.controlHint || deps.showingPause.value)) return;
     const hands = [...new Set(cues.map((cue) => cue.hand))];
     const step = `${s.stepIndex} ${hands}`;
@@ -411,17 +441,20 @@ export function useVrSession(deps: VrSessionDeps) {
     return { gimbals: [left, right], lines };
   }
 
+  /** Each frame in VR: what the boards show, and the menu's picking. input: the controls as read. */
   function stepVrPanels(input: Controls) {
     const renderer = deps.getRenderer();
     if (!renderer) return;
     noteVrController();
+    // On Low the remotes are not drawn in flight, for a few draws less (docs/PERFORMANCE.md, "VR remotes");
+    // a lesson always shows them, and so does a menu or the guide, which they point at.
     renderer.setVrRemotes(presetOf(deps.profile.value.graphics) !== 'low' || !!deps.trainingSnapshot.value || vrGuideOpen.value || vrItems().length > 0);
     if (vrGuideOpen.value) {
       const pulled = vrChoosePressed(input);
-      showVrPadTip();
+      showVrPadTip(); // counted from when the guide closes
       if (pulled && !vrGuideHeld) {
         vrGuideOpen.value = false;
-        vrChoosing = true;
+        vrChoosing = true; // the same pull does not choose in a menu
         if (!deps.profile.value.vrGuideSeen) { deps.profile.value.vrGuideSeen = true; deps.save(); }
       }
       vrGuideHeld = pulled;
@@ -433,14 +466,14 @@ export function useVrSession(deps: VrSessionDeps) {
     const shown = items.join();
     if (shown !== vrMenuShown) {
       vrIndex = 0;
-      vrChoosing = true;
+      vrChoosing = true; // a trigger already held does not choose
     }
     vrMenuShown = shown;
     if (open) {
       const now = performance.now();
-      const pointed = vrWithPad.value ? null : renderer.vrPointed();
+      const pointed = vrWithPad.value ? null : renderer.vrPointed(); // a remote at an item picks it, not one put down
       if (pointed !== null && pointed < items.length) vrIndex = pointed;
-      const way = input.pitch < -0.6 ? -1 : input.pitch > 0.6 ? 1 : 0;
+      const way = input.pitch < -0.6 ? -1 : input.pitch > 0.6 ? 1 : 0; // pushed up: the item above
       if (way && (way !== vrMoving || now - vrMovedAt > VR_REPEAT)) {
         vrIndex = (vrIndex + way + items.length) % items.length;
         vrMovedAt = now;
@@ -458,7 +491,8 @@ export function useVrSession(deps: VrSessionDeps) {
       rows: drone || deps.lessonMinimal.value ? [] : flightRows(deps.profile.value.osd, status, controls),
       drone,
       alert: open ? undefined : vrAlert(),
-      cue: open || deps.lessonMinimal.value ? undefined : vrCue(),
+      cue: open || deps.lessonMinimal.value ? undefined : vrCue(), // a minimal lesson's banner says it
+      // Paused, the menu is what is read: the lesson's card, following the head, would cross it.
       card: paused ? undefined : card,
       fade: deps.trainingSnapshot.value?.fade,
       news: paused ? undefined : vrNews(),
@@ -476,10 +510,10 @@ export function useVrSession(deps: VrSessionDeps) {
     const renderer = deps.getRenderer();
     if (!renderer || inVr.value || enteringVr) return;
     enteringVr = true;
-    deps.reportFrames();
+    deps.reportFrames(); // what was measured belongs to the flat screen
     try {
       vr = await enterVr(renderer.scene, null, () => {
-        deps.reportFrames();
+        deps.reportFrames(); // while vr is still set: the report is VR's
         xrSource.detach();
         if (flatGraphics && flatGraphics !== deps.profile.value.graphics) {
           vrGraphics = deps.profile.value.graphics;
@@ -497,7 +531,9 @@ export function useVrSession(deps: VrSessionDeps) {
       showVrPadTip();
       vrStickWasPad = null;
       vrCarried = null;
-      vrWithPad.value = false;
+      vrWithPad.value = false; // the first frame says (stepVrPanels)
+      // With a gamepad or a radio set up the remotes may be asleep: their guide waits for a visit without.
+      // "How to fly" shows the remotes itself, one control at a time: the guide waits for another flight.
       if (!deps.profile.value.vrGuideSeen && !deps.padActive.value && deps.trainingSnapshot.value?.hud !== 'minimal') openVrGuide();
       flatGraphics = deps.profile.value.graphics;
       if (vrGraphics) deps.applyGraphics(vrGraphics).catch(reportAsyncError);

@@ -55,7 +55,7 @@ export function useProfileSettings(deps: ProfileSettingsDeps) {
   function changeVibration(on: boolean) {
     deps.profile.value.vibration = on;
     deps.save();
-    if (on) buzz(deps.selectedPad(), 'gate');
+    if (on) buzz(deps.selectedPad(), 'gate'); // a try, in the hand
   }
   function changeMouseFlight(on: boolean) {
     deps.profile.value.mouseFlight = on;
@@ -66,16 +66,16 @@ export function useProfileSettings(deps: ProfileSettingsDeps) {
     deps.save();
   }
   function changeSkipControlsIntro(on: boolean) {
-    deps.profile.value.skipControlsIntro = on;
+    deps.profile.value.skipControlsIntro = on; // from the next lesson started
     deps.save();
   }
   function changeRealBattery(on: boolean) {
-    deps.profile.value.realBattery = on;
+    deps.profile.value.realBattery = on; // from the next flight or reset of the aircraft
     deps.save();
   }
   function changeWind(setting: WindSetting) {
     deps.profile.value.wind = setting;
-    deps.session.wind = windIn(setting, deps.profile.value.flight.mode);
+    deps.session.wind = windIn(setting, deps.profile.value.flight.mode); // at once, mid-flight
     deps.save();
   }
   function changeLookMode(mode: LookMode) {
@@ -99,6 +99,7 @@ export function useProfileSettings(deps: ProfileSettingsDeps) {
     deps.profile.value.touch = mode;
     deps.save();
   }
+  /** The pilot's stick mode: from Settings > Controls or the controller dialog. */
   function changeStickMode(mode: StickMode) {
     deps.profile.value.stickMode = mode;
     deps.save();
@@ -125,6 +126,7 @@ export function useProfileSettings(deps: ProfileSettingsDeps) {
   });
   const osdCategory = computed(() => findAircraft(osdAircraft.value)?.category ?? 'airplane');
 
+  /** The shown kind's own layout, made when it has none yet. */
   function ownLayout() {
     const layouts = deps.profile.value.osd.layouts;
     return (layouts[osdCategory.value] ??= emptyOsdLayout());
@@ -136,6 +138,7 @@ export function useProfileSettings(deps: ProfileSettingsDeps) {
     deps.save();
   }
 
+  /** An element's size; back at 100 % it leaves the list, so it follows any later default. */
   function scaleOsdItem(item: PlacedOsdItem, scale: number) {
     const l = ownLayout();
     const { [item]: _, ...rest } = l.itemScale;
@@ -148,6 +151,7 @@ export function useProfileSettings(deps: ProfileSettingsDeps) {
     deps.save();
   }
 
+  /** The layouts as the editor opened, to leave without saving; and whether it asks. */
   let layoutBefore = '';
   const leavingLayout = ref(false);
   const layoutNow = () => JSON.stringify(deps.profile.value.osd.layouts);
@@ -163,11 +167,12 @@ export function useProfileSettings(deps: ProfileSettingsDeps) {
   function finishLayout() {
     deps.editingLayout.value = false;
     leavingLayout.value = false;
-    deps.settingsOpen.value = true;
+    deps.settingsOpen.value = true; // back where the player started
   }
 
+  /** Exit (or Esc): leave without saving, asking first when something changed. */
   function exitLayout() {
-    if (leavingLayout.value) leavingLayout.value = false;
+    if (leavingLayout.value) leavingLayout.value = false; // Esc while asked: keep editing
     else if (layoutNow() !== layoutBefore) leavingLayout.value = true;
     else finishLayout();
   }

@@ -18,6 +18,7 @@ import type { Selection, Viewport } from './viewport';
 import type { t } from './i18n';
 
 const DEG = 180 / Math.PI;
+/** Moving snaps to a grid across the ground (G); heights stay as dragged. */
 const GRID = 0.5;
 const round = (v: number, digits = 2) => Math.round(v * 10 ** digits) / 10 ** digits;
 const objectIds = (list: readonly Selection[]) => list.filter((s) => s.type === 'object').map((s) => s.id);
@@ -51,10 +52,14 @@ export interface GateEditingDeps {
 }
 
 export function useGateEditing(deps: GateEditingDeps) {
+  /** A gate copied (Ctrl+C), kept while the builder is open, to paste into any track. */
   const copied = ref<RaceGate | null>(null);
   const snap = ref(false);
+  /** Dragging or typing a point's place moves its whole road. */
   const wholeRoad = ref(false);
+  // ---- Dragging in the view ----
   let previewAt = 0;
+  /** What things stand on, but for the objects being moved: kept while neither changes, as a drag asks each time. */
   let known: { map: FieldMap; scenery: RaceTrack['scenery']; except: string; surfaces: Surfaces } | undefined;
 
   watch(wholeRoad, (whole) => deps.getViewport()?.setWholeRoad(whole));
@@ -69,9 +74,11 @@ export function useGateEditing(deps: GateEditingDeps) {
     return known.surfaces;
   }
 
+  // ---- Gates and slots ----
   function add(kind: GateKind) {
     const viewport = deps.getViewport();
     if (!viewport) return;
+    // After the selected gate's step, else at the end.
     const sel = deps.selection.value;
     const step = sel?.type === 'gate' ? deps.track.value.sequence.map((s) => s.gate).lastIndexOf(sel.id) : -1;
     const res = addGate(deps.track.value, kind, viewport.target(), viewport.facing(), step >= 0 ? step : undefined);
@@ -83,6 +90,7 @@ export function useGateEditing(deps: GateEditingDeps) {
     if (deps.gate.value) copied.value = { ...deps.gate.value, position: [...deps.gate.value.position] };
   }
 
+  /** Pastes the copied gate where the view looks (Ctrl+V), after the selected gate's step. */
   function paste() {
     const viewport = deps.getViewport();
     if (!viewport || !copied.value) return;
@@ -108,12 +116,14 @@ export function useGateEditing(deps: GateEditingDeps) {
       const o = deps.object.value!;
       const scale = typeof o.scale === 'object' ? o.scale[0] : o.scale ?? 1;
       const step = (findProp(o.kind)?.footprint?.width ?? 2) * scale + 0.5;
+      // Copied where it is, then moved beside: over a slope it follows it.
       const res = duplicateObject(deps.track.value, sel.id, [0, 0, 0]);
       const beside: Vec3 = [Math.cos(o.heading) * step, 0, -Math.sin(o.heading) * step];
       const moved = moveItems(res.track, [{ type: 'object', id: res.id }], beside, 0, [0, 0, 0], surfaces([sel.id]));
       deps.finishObject({ track: moved, id: res.id }, permanent(sel.id));
     } else if (sel.type === 'gate') {
       const g = deps.gate.value!;
+      // Beside it, a gate's width and a bit to its right.
       const step = Math.max(2, g.width + 2);
       const res = duplicateGate(deps.track.value, sel.id, [Math.cos(g.heading) * step, 0, -Math.sin(g.heading) * step]);
       deps.edit(res.track);
@@ -126,6 +136,7 @@ export function useGateEditing(deps: GateEditingDeps) {
     }
   }
 
+  /** New points for a road; a broken shape leaves it as it was and says so. */
   function reshape(road: RoadPiece, points: RoadPoint[]) {
     try {
       deps.edit(editRoad(deps.edits.value, road, { points }));
@@ -150,6 +161,7 @@ export function useGateEditing(deps: GateEditingDeps) {
     else deps.edit(sel.type === 'gate' ? removeGate(deps.track.value, sel.id) : removeSlot(deps.track.value, sel.id));
   }
 
+  /** The height an aircraft starts at on this slot. */
   const startHeight = (s: StartSlot) => (deps.getViewport()?.surfaceAt(s.position[0], s.position[2]) ?? 0) + (s.agl ?? 0);
 
   function focusSelection() {
@@ -175,6 +187,7 @@ export function useGateEditing(deps: GateEditingDeps) {
     deps.edit(updateGate(deps.track.value, g.id, { position: [g.position[0], viewport.groundAt(g.position[0], g.position[2]), g.position[2]] }));
   }
 
+  /** Moves the picked gate or object along an axis to v; across, it follows what it stands on. */
   function moveAxis(axis: 0 | 1 | 2, v: number) {
     const item = deps.gate.value ?? deps.object.value;
     const sel = deps.selection.value;
@@ -184,6 +197,7 @@ export function useGateEditing(deps: GateEditingDeps) {
     deps.edit(moveItems(deps.track.value, deps.movable([sel]), delta, 0, [0, 0, 0], surfaces(objectIds([sel]))));
   }
 
+  /** What the picked gate or object can stand on where it is: the ground, then the decks and roofs over it. */
   const levels = computed(() => {
     const map = deps.getMap();
     const item = deps.gate.value ?? deps.object.value;
@@ -191,8 +205,10 @@ export function useGateEditing(deps: GateEditingDeps) {
     return surfaces(deps.object.value ? [deps.object.value.id] : [])!.levels(item.position[0], item.position[2]);
   });
 
+  /** The one it stands on; -1: none, it is in the air or below. */
   const levelIndex = computed(() => levels.value.findIndex((y) => Math.abs(y - (deps.gate.value ?? deps.object.value)!.position[1]) < 0.01));
 
+  /** A number field: metres, or degrees shown for radians. */
   function numberOf(e: Event): number | undefined {
     const v = (e.target as HTMLInputElement).valueAsNumber;
     return Number.isFinite(v) ? v : undefined;
@@ -297,9 +313,10 @@ export function useGateEditing(deps: GateEditingDeps) {
       try {
         next = editRoad(base, road, { points });
       } catch {
-        return;
+        return; // the lines stay at the last shape that works
       }
     } else if ((group.length || sel.type !== 'slot') && viewport) {
+      // Several picked: they follow the dragged one, turning about it as it turns.
       const from = deps.itemIn(base, sel);
       if (!from) return;
       const at: Vec3 = sel.type !== 'slot' ? from.position : [from.position[0], startHeight(from as StartSlot), from.position[2]];
@@ -309,6 +326,7 @@ export function useGateEditing(deps: GateEditingDeps) {
         surfaces(objectIds([sel, ...group]), base.scenery));
     } else {
       const [x, , z] = snap.value ? snapToGrid(position, GRID) : position;
+      // Dragged up it starts in the air; across, it keeps its height over what is under it.
       const from = base.slots.find((s) => s.id === sel.id);
       const climb = from ? position[1] - startHeight(from) : 0;
       const agl = Math.abs(climb) < 1e-3 ? from?.agl : round(Math.max(0, (from?.agl ?? 0) + climb), 1) || undefined;

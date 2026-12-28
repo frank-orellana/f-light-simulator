@@ -36,10 +36,14 @@ export interface MapEntry {
   draft: boolean;
   stale: boolean;
 }
+// ---- The race and the map's scenery, each with its own draft ----
 export type Version = 'draft' | 'released';
 export type State = 'unsaved' | 'conflict' | 'released' | 'changes' | 'draft';
+// ---- Changed elsewhere (CompareVersions.vue) ----
+/** Another version of a part. was: the one both began from; null: not known. released: it is the released one. */
 export interface Against<T> { was: T | null; theirs: T; released: boolean }
 
+/** The race as the game has it, if it does. */
 export const releasedOf = (entry?: Entry) => entry?.live ?? (entry?.released && !entry.draft ? entry.track : null);
 export const stateOf = (entry?: Pick<Entry, 'draft' | 'released' | 'stale'>, unsaved = false): State =>
   (entry?.stale ? 'conflict' : !entry || unsaved ? 'unsaved' : !entry.draft ? 'released' : entry.released ? 'changes' : 'draft');
@@ -76,20 +80,27 @@ export interface ReleaseWorkflowDeps {
 }
 
 export function useReleaseWorkflow(deps: ReleaseWorkflowDeps) {
+  /** The scenery worked on: seen, checked and flown with. Without a draft both are the same. */
   const version = ref<Version>('draft');
+  /** Changes to the draft scenery not saved yet, kept while the released one is shown. */
   const held = shallowRef<MapObjects | null>(null);
+  /** Saved by someone else under changes not saved here: compared before saving over it. */
   const clashes = shallowRef<{ race?: Against<RaceTrack>; scenery?: Against<MapObjects> }>({});
   const comparing = ref(false);
   const choices = ref<Record<Part, Choices>>({ race: {}, scenery: {} });
+  // ---- Releasing (ReleaseReview.vue) ----
   const reviewing = ref(false);
   const ticks = ref<Record<Part, boolean>>({ race: false, scenery: false });
   const importInput = ref<HTMLInputElement>();
 
+  /** The saved scenery what is shown started from. */
   const layer = computed(() => (version.value === 'released' ? deps.working.value.live : deps.working.value.layer));
+  /** Both as they would be saved now, whichever scenery is shown. */
   const parts = computed(() => {
     const { course, scenery } = separate(deps.edited.value, layer.value);
     return { course, scenery: version.value === 'released' ? held.value ?? deps.working.value.layer : scenery };
   });
+  /** The race as saved, written the way an edit of it would be. */
   const savedJson = computed(() => deps.current.value?.track.map === deps.edited.value.map
     ? trackToJson(separate(combine(deps.current.value.track, layer.value), layer.value).course) : null);
   const loaded = computed(() => !!deps.working.value.token && deps.working.value.layer.map === deps.edited.value.map);
@@ -99,6 +110,7 @@ export function useReleaseWorkflow(deps: ReleaseWorkflowDeps) {
   const raceDraft = computed(() => !deps.mapOnly.value && (dirtyRace.value || !!deps.current.value?.draft));
   const sceneryDraft = computed(() => dirtyScenery.value || deps.working.value.draft);
 
+  /** What each part has to be compared with first: a clash, then the released one that changed under the draft. */
   const against = computed(() => {
     const row = deps.current.value, map = deps.working.value;
     return {
@@ -110,6 +122,7 @@ export function useReleaseWorkflow(deps: ReleaseWorkflowDeps) {
   const raceState = computed(() => (against.value.race ? 'conflict' : stateOf(deps.current.value, dirtyRace.value)));
   const sceneryState = computed(() => against.value.scenery ? 'conflict' : stateOf({ ...deps.working.value, released: true }, dirtyScenery.value));
 
+  /** What moved between the two since the last release, and the race the scenery is tied to by it (moves.ts). */
   const sides = computed(() => ({
     released: { map: deps.working.value.live, race: releasedOf(deps.current.value)?.scenery },
     saved: { map: deps.working.value.layer, race: deps.current.value?.track.scenery },
@@ -121,7 +134,7 @@ export function useReleaseWorkflow(deps: ReleaseWorkflowDeps) {
     try {
       return pairedAfter(deps.working.value.paired, deps.track.value.id, sides.value.released, sides.value.saved, sides.value.now);
     } catch {
-      return deps.working.value.paired;
+      return deps.working.value.paired; // to a second race: saving says so
     }
   });
   const tiedHere = computed(() => !deps.mapOnly.value && tiedTo.value === deps.track.value.id);
@@ -157,6 +170,7 @@ export function useReleaseWorkflow(deps: ReleaseWorkflowDeps) {
     comparing.value = true;
   }
 
+  /** Finds what was saved under the unsaved changes here since these versions. */
   function findClashes(race: RaceTrack | null, scenery: MapObjects) {
     const saved = deps.current.value?.track;
     clashes.value = {
@@ -166,6 +180,7 @@ export function useReleaseWorkflow(deps: ReleaseWorkflowDeps) {
     choices.value = { race: {}, scenery: {} };
   }
 
+  /** Reads the saved versions again after a refused save. Changes made here stay; what is unchanged here is taken from there. */
   async function refresh() {
     const id = deps.track.value.id, mapId = deps.track.value.map;
     const [rows, entry] = await Promise.all([deps.fetchTracks(), deps.fetchMap(mapId)]);
@@ -181,6 +196,7 @@ export function useReleaseWorkflow(deps: ReleaseWorkflowDeps) {
     findClashes(was.race, was.scenery);
   }
 
+  /** Saves the versions put together, as drafts that go on from what they were compared with. */
   async function applyMerge() {
     const { race, scenery } = against.value;
     const now = parts.value;
@@ -188,7 +204,7 @@ export function useReleaseWorkflow(deps: ReleaseWorkflowDeps) {
     const layerNow = scenery ? mergeScenery(scenery.theirs, compareScenery(scenery.was, now.scenery, scenery.theirs), choices.value.scenery) : now.scenery;
     comparing.value = false;
     deps.pick(null);
-    deps.edits.reset(combine(course, layerNow));
+    deps.edits.reset(combine(course, layerNow)); // no undo past it: that would drop the other version again
     deps.show(deps.edits.value);
     clashes.value = {};
     choices.value = { race: {}, scenery: {} };
@@ -199,6 +215,7 @@ export function useReleaseWorkflow(deps: ReleaseWorkflowDeps) {
     await send(false, changed.race || tied, changed.scenery || tied, rebase);
   }
 
+  /** Leaves the comparison to look at a thing; the choices so far stay. */
   function showDifference(part: Part, d: Difference) {
     comparing.value = false;
     const item = (d.mine ?? d.theirs ?? d.was) as { position?: Vec3; points?: RoadPoint[] };
@@ -210,6 +227,8 @@ export function useReleaseWorkflow(deps: ReleaseWorkflowDeps) {
     if (at && viewport) viewport.focus([at[0], Math.max(at[1], viewport.groundAt(at[0], at[2])), at[2]], 25);
   }
 
+  // ---- Saving ----
+  /** Saves the race and the scenery, whichever changed. */
   async function save() {
     if (deps.busy.value || !dirty.value) return false;
     if ((against.value.race && !against.value.race.released) || (against.value.scenery && !against.value.scenery.released)) {
@@ -222,10 +241,12 @@ export function useReleaseWorkflow(deps: ReleaseWorkflowDeps) {
       deps.message.value = deps.tb.value.props.paired(deps.working.value.paired!);
       return false;
     }
+    // Tied, both are saved, so that the server sees when nothing moved any more.
     const tied = deps.working.value.paired === deps.track.value.id;
     return send(false, dirtyRace.value || (tied && !deps.mapOnly.value), dirtyScenery.value || tied);
   }
 
+  /** Saves these parts, or releases them as saved, and takes in what the server has after. */
   async function send(releaseFlag: boolean, race: boolean, scenery: boolean, rebase: Part[] = []) {
     if (deps.busy.value) return false;
     const entry = deps.current.value;
@@ -264,6 +285,7 @@ export function useReleaseWorkflow(deps: ReleaseWorkflowDeps) {
       if (deps.track.value.map === mapId) {
         deps.working.value = after;
         if (held.value && sameScenery(held.value, after.layer)) held.value = null;
+        // The draft shown as "released" until now is the released one: nothing left to choose from.
         if (releaseFlag && scenery && version.value === 'released') {
           version.value = 'draft';
           deps.edits.reset(combine(now.course, after.layer));
@@ -283,6 +305,7 @@ export function useReleaseWorkflow(deps: ReleaseWorkflowDeps) {
     }
   }
 
+  /** Why a part cannot go now. Tied, neither goes without the other. */
   const stops = computed(() => {
     const race = against.value.race ? 'stale' : deps.saveable.value ? null : 'issues';
     const scenery = against.value.scenery ? 'stale' : tiedTo.value && !tiedHere.value ? 'elsewhere' : null;
@@ -293,6 +316,7 @@ export function useReleaseWorkflow(deps: ReleaseWorkflowDeps) {
     ticks.value = tiedHere.value ? { race: on, scenery: on } : { ...ticks.value, [part]: on };
   }
 
+  /** The race goes with the draft scenery when that is what is shown; only: just this part, from Geodata. */
   function reviewRelease(only?: Part) {
     if (!deps.getMap() || deps.busy.value) return;
     const race = raceDraft.value && !stops.value.race, scenery = sceneryDraft.value && !stops.value.scenery;
@@ -304,6 +328,7 @@ export function useReleaseWorkflow(deps: ReleaseWorkflowDeps) {
   const checkOn = (course: RaceTrack, scenery: MapObjects) => checkCourse(course, { ...deps.getMap()!, objects: scenery }).problems;
   const raceCheck = computed(() => (reviewing.value && ticks.value.race
     ? checkRelease((scenery) => checkOn(parts.value.course, scenery), deps.working.value.live, sceneryDraft.value ? parts.value.scenery : null, ticks.value.scenery) : null));
+  /** Every released race on the map as the game has it, on the scenery about to change under it. */
   const othersChecked = computed(() => (!reviewing.value || !ticks.value.scenery ? [] : deps.entries.value.flatMap((row) => {
     const live = releasedOf(row);
     return live?.map === deps.track.value.map ? [{ id: live.id, problems: checkOn(live, parts.value.scenery), olderCopy: row.draft }] : [];
@@ -332,6 +357,7 @@ export function useReleaseWorkflow(deps: ReleaseWorkflowDeps) {
     await send(true, race, scenery);
   }
 
+  /** Leaves the review for the place of a problem, opening its race if it is another one. */
   async function showProblem(id: string, p: TrackProblem) {
     reviewing.value = false;
     if (deps.current.value?.track.id !== id && (deps.mapOnly.value || deps.track.value.id !== id)) {
@@ -343,6 +369,7 @@ export function useReleaseWorkflow(deps: ReleaseWorkflowDeps) {
       deps.pick(sel);
       deps.focusSelection();
     }
+    // The spot itself, such as what is in the way. Outside the area `at` has no height: stay on the gate.
     if (p.at && p.code !== 'outsideArea' && p.code !== 'outsideGroundView') deps.getViewport()?.focus(p.at, 25);
   }
 
@@ -361,6 +388,7 @@ export function useReleaseWorkflow(deps: ReleaseWorkflowDeps) {
     reviewRelease(part);
   }
 
+  /** The race, or with none open the map's scenery as shown. */
   function exportJson() {
     const { course, scenery } = separate(deps.edited.value, layer.value);
     const [name, json] = deps.mapOnly.value ? [deps.track.value.map + '-scenery', JSON.stringify(scenery, null, 2) + '\n'] : [deps.track.value.id, trackToJson(course)];
@@ -371,6 +399,7 @@ export function useReleaseWorkflow(deps: ReleaseWorkflowDeps) {
     URL.revokeObjectURL(a.href);
   }
 
+  /** A map's scenery from a file, in place of the draft's: one step to undo. */
   async function importScenery(next: MapObjects) {
     if (!deps.mapIds.value.includes(next.map)) throw new Error(next.map);
     if (deps.track.value.map !== next.map && !await deps.openMap(next.map)) return;

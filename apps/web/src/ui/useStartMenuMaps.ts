@@ -28,6 +28,7 @@ export function useStartMenuMaps(deps: StartMenuMapsDeps) {
   const remoteAirports = ref<FoundPlace[]>([]);
   const searchingAirports = ref(false);
   const searchFailed = ref(false);
+  /** The airport being fetched to fly to, or the one that could not be. */
   const openingAirport = ref<string>();
   const openFailed = ref<string>();
 
@@ -36,7 +37,7 @@ export function useStartMenuMaps(deps: StartMenuMapsDeps) {
 
   watch(mapQuery, (q) => {
     clearTimeout(searchTimer);
-    const seq = ++searchSeq;
+    const seq = ++searchSeq; // an answer on its way is to the text of before
     const clean = q.trim();
     searchFailed.value = false;
     openingAirport.value = openFailed.value = undefined;
@@ -133,7 +134,7 @@ export function useStartMenuMaps(deps: StartMenuMapsDeps) {
     openFailed.value = undefined;
     openingAirport.value = slug;
     const fetched = await fetchBasicAirport(slug);
-    if (openingAirport.value !== slug) return;
+    if (openingAirport.value !== slug) return; // another was picked meanwhile, or the search changed
     openingAirport.value = undefined;
     if (deps.screen.value !== 'maps') return;
     if (fetched) deps.pickMap(slug);

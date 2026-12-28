@@ -39,15 +39,19 @@ export function usePadMenuNav(deps: PadMenuNavDeps) {
   let padNavDir = '';
   let padNavNext = 0;
 
+  /** Selection screens are active and no modal covers them: controller sticks and A/B navigate them. */
   const menuNavActive = () => deps.startMenuUp.value && !deps.welcomeUp.value && !deps.starting.value
     && !deps.settingsOpen.value && !deps.calibrating.value && !deps.setupFor.value;
 
+  /** On the selection screens over a paused run, with no setup or settings open: a button can
+   *  go back to the flight. */
   const backToFlight = () => deps.startMenuUp.value && !deps.welcomeUp.value && !deps.starting.value
     && deps.canReturn.value && !deps.settingsOpen.value && !deps.calibrating.value && !deps.setupFor.value;
 
   function padMenu(running: boolean, input: Controls) {
     const p = deps.pad.value;
     const gp = p?.standard ? navigator.getGamepads()[p.index] : null;
+    // In VR the page's screens are not seen: its own menu reads the controller (stepVrPanels).
     const nav = menuNavActive() && !deps.inVr.value;
     const backDown = !!gp?.buttons[1]?.pressed;
     if (backDown && !lastPadBack) {
@@ -109,6 +113,8 @@ export function usePadMenuNav(deps: PadMenuNavDeps) {
     }
   }
 
+  /** Start's raw channel when it opens the menu by default (defaultMenuChannel). In VR, where the
+   *  page's pause button is not seen, also when it only arms (the known setups) and no drone is flown. */
   function startChannel() {
     const p = deps.pad.value;
     if (!p) return null;
@@ -121,6 +127,7 @@ export function usePadMenuNav(deps: PadMenuNavDeps) {
 
   watch(deps.flying, () => { deps.controlsOpen.value = false; });
 
+  /** The controller for the card of what each part does: its Start with the menu it opens by default. */
   const cardPad = computed(() => {
     const p = deps.pad.value, m = deps.mapping.value;
     if (!p || !m) return undefined;
@@ -138,11 +145,13 @@ export function usePadMenuNav(deps: PadMenuNavDeps) {
     return category === 'drone' ? 'drones' : category === 'helicopter' ? 'helicopter' : 'airplanes';
   });
 
+  /** Whether a gamepad's Start pauses, by default or as the player set it. */
   function startPauses() {
     const p = deps.pad.value;
     return !!p?.standard && (startChannel() !== null || deps.mapping.value?.menu?.channel === p.axes + STANDARD_START);
   }
 
+  /** Start on a standard gamepad, 1 while held, when it opens the menu (startChannel); undefined otherwise. */
   function padStart() {
     const p = deps.pad.value;
     const channel = startChannel();

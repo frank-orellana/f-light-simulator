@@ -32,11 +32,15 @@ export interface MissionDeps {
 export function useMission(deps: MissionDeps) {
   let missionRunner: MissionRunner | null = null;
   let detachMission: (() => void) | null = null;
+  /** The next objective drawn in the 3D view (render/missionMarkers.ts), in the current renderer's scene. */
   let missionMarkers: MissionMarkers | null = null;
+  /** A pillar of light at the start in free flight, where the arrow at the screen's edge points
+   *  while it is out of sight (ui/osd/OsdHomeArrow.vue); not in the way of one who is there. */
   let startPillar: StartPillar | null = null;
 
   const missionSnapshot = ref<MissionSnapshot | null>(null);
   const inMission = computed(() => !!missionSnapshot.value);
+  // Read through the snapshot, so a new mission's run is seen (missionRunner is not reactive).
   const shownMission = computed(() => (missionSnapshot.value ? missionRunner?.mission : undefined));
   const missionId = computed(() => shownMission.value?.id ?? '');
   const missionDone = computed(() => !!missionSnapshot.value && missionSnapshot.value.phase !== 'flying');
@@ -68,6 +72,7 @@ export function useMission(deps: MissionDeps) {
     missionSnapshot.value = null;
   }
 
+  /** Starts the chosen mission on the loaded map; false (and no mission) when the choice is not one. */
   function startMission(choice: FlightChoice): boolean {
     const chosen = choice.mode === 'mission' ? findMission(choice.track ?? '') : undefined;
     const aircraft = findAircraft(choice.aircraft), mission = chosen && aircraft ? missionFor(chosen, aircraft) : chosen;

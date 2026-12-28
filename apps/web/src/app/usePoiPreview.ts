@@ -25,6 +25,7 @@ export interface PoiPreviewDeps {
 }
 
 export function usePoiPreview(deps: PoiPreviewDeps) {
+  /** Dev-only 3D POI Preview mode (?preview=<slug>): opens straight into the 3D scene with dev HUD; &fly starts flying, not on the free camera. */
   const previewSlug = ref(import.meta.env.DEV ? (new URLSearchParams(location.search).get('preview')?.trim() || '') : '');
   const previewFreeCamera = ref(!new URLSearchParams(location.search).has('fly'));
   const previewTelemetry = ref(false);
@@ -48,15 +49,18 @@ export function usePoiPreview(deps: PoiPreviewDeps) {
     loading: !!previewSlug.value,
   });
 
+  /** Built places discovered from bundled (and later remote) places/index.json. */
   const placeCatalog = ref<ResolvedPlaceEntry[]>([]);
   let places: PlaceCatalog | undefined;
 
   function findPlaces() {
     const asked = places = loadPlaceCatalog();
     const show = (list: ResolvedPlaceEntry[]) => { if (places === asked) placeCatalog.value = list; };
+    // Those that are here show without waiting for the server.
     asked.here.then(async (list) => { if (!placeCatalog.value.length) show(list); show(await asked.all); }).catch(reportAsyncError);
   }
 
+  /** Puts the session and the scenery on this map (the default one if unknown), on its terrain. */
   async function useMap(id: string | undefined, courseId?: string) {
     const t0 = performance.now();
     if (previewSlug.value) {
@@ -73,7 +77,7 @@ export function usePoiPreview(deps: PoiPreviewDeps) {
     const map = raceMap(base, courseId ? findTrack(courseId) : undefined);
     const tDone = performance.now();
     const want = previewSlug.value || (deps.profile.value.flight.map ?? findMap(undefined).id);
-    if (map.id !== want && map.id !== findMap(want).id) return;
+    if (map.id !== want && map.id !== findMap(want).id) return; // another was chosen meanwhile
     deps.setMapLoaded(true);
     const renderer = deps.getRenderer();
     renderer?.setMap(map);

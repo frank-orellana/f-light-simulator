@@ -132,6 +132,7 @@ const {
   place, art, placeBadge, shownMaps, otherAirports, pickBasicAirport, credits,
 } = mapsState;
 
+/** Where it starts, picked for one map; another map or kind of aircraft may have no such place. */
 const pickedStart = ref<StartChoice | undefined>(props.initial.start);
 const start = computed(() => (startFits(map.value, startKindOf(aircraft.value), pickedStart.value) ? pickedStart.value : undefined));
 onBeforeUnmount(() => {
@@ -140,7 +141,7 @@ onBeforeUnmount(() => {
 const inType = computed(() => aircraftIn(aircraft.value.category));
 const soon = computed(() => !isFlyable(aircraft.value));
 const flyable = computed(() => canFly(aircraft.value.id, mode.value));
-const configurable = computed(() => !!aircraft.value.flight);
+const configurable = computed(() => !!aircraft.value.flight); // every flyable one has rates to set
 const activeMap = computed(() => (mode.value === 'training' ? trainingMap.value : map.value));
 const title = computed(() => ({
   mode: t.title, select: t.flightTitle, training: t.trainingTitle, race: t.raceTitle, mission: t.missionTitle, maps: t.chooseMap, starts: t.starts.title,

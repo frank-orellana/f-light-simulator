@@ -406,12 +406,13 @@ const {
 } = objFlow;
 
 // ---- Test flying ----
+/** Where the game's dev server runs; test flights open it there, in one window kept for them. */
 const GAME_KEY = 'f-light.builder.game';
 const gameAddress = ref(localStorage.getItem(GAME_KEY) ?? 'http://localhost:5173/');
 watch(gameAddress, (v) => localStorage.setItem(GAME_KEY, v.trim()));
 function testFly(from?: 'gate' | 'slot') {
   if (!saveable.value) return void (message.value = tb.value.testNeedsFix);
-  const { course, scenery } = separate(track.value, layer.value);
+  const { course, scenery } = separate(track.value, layer.value); // on the scenery shown
   let run = course;
   if (from === 'slot' && slot.value) run = testFromSlot(run, slot.value.id);
   if (from === 'gate' && gate.value && viewport) {
@@ -429,6 +430,7 @@ function testFly(from?: 'gate' | 'slot') {
   window.open(url.href, 'f-light-test')?.focus();
   message.value = tb.value.testOpened;
 }
+// The course list: a step dragged onto another takes its place (moveStep), as the arrows do one place at a time.
 const dragFrom = ref<number | null>(null);
 const dragTo = ref<number | null>(null);
 function dropStep(to: number) {
@@ -438,6 +440,7 @@ function dropStep(to: number) {
 const inCourse = computed(() => !!gate.value && track.value.sequence.some((x) => x.gate === gate.value!.id));
 
 // ---- Course and settings ----
+/** The steps that must be flown; the others are checkpoints that are only waypoints. */
 const counted = computed(() => new Set(countedSteps(track.value)));
 const stepLabel = (gateId: string) => {
   const g = track.value.gates.find((x) => x.id === gateId);

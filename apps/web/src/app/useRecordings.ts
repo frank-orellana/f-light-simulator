@@ -57,8 +57,11 @@ export interface RecordingsDeps {
 }
 
 export function useRecordings(deps: RecordingsDeps) {
+  /** The last minutes flown, kept for bug reports: only where the build has the flight log (devFeatures.ts). */
   const recordings = FLIGHT_LOG && !deps.benchOn ? createFlightRecordings() : undefined;
+  /** A saved flight being played: the aircraft goes where it went, seen from any view, and nothing is flown. */
   const replay = shallowRef<{ recording: FlightRecording; path: Ghost }>();
+  /** The moment shown and the piece chosen, on the recording's clock (ui/FlightReplay.vue). */
   const replayAt = ref(0), replayFrom = ref(0), replayTo = ref(0), replaying = ref(false);
 
   function recordingMeta(): FlightRecording['meta'] {
@@ -71,6 +74,7 @@ export function useRecordings(deps: RecordingsDeps) {
     };
   }
 
+  /** The app could not write the file: said, as the flight is lost otherwise. */
   function notSaved(e: unknown): undefined {
     deps.showHint(t.fileNotSaved, FAILED_MS);
     reportAsyncError(e);
@@ -81,6 +85,7 @@ export function useRecordings(deps: RecordingsDeps) {
     if (saved !== undefined) deps.showHint(saved ? t.recording.saved : t.recording.none, 2500);
   }
 
+  /** How the game is doing, for a bug report. */
   bugSources({
     info() {
       const { position, orientation, velocity, onGround, crashed } = deps.session.aircraft.state;
@@ -103,6 +108,7 @@ export function useRecordings(deps: RecordingsDeps) {
     flight: recordings && { meta: recordingMeta, piece: recordings.piece },
   });
 
+  /** Plays a saved flight where it was made, with its aircraft. */
   async function openRecording() {
     const recording = await recordings!.pick();
     const map = String(recording?.meta.map), aircraft = String(recording?.meta.aircraft);
@@ -118,6 +124,7 @@ export function useRecordings(deps: RecordingsDeps) {
     replaying.value = true;
   }
 
+  /** Moves the aircraft to the moment shown, and on by dt seconds while playing. */
   function stepReplay(dt: number) {
     const { recording, path } = replay.value!, s = deps.session.aircraft.state;
     if (replaying.value) {

@@ -17,6 +17,7 @@ import { appSource, ownerSource, withFacts } from './records';
 import { actionGroup, actionName, channelName as nameOf } from './ui';
 import type { t } from './i18n';
 
+// --- Channels players saved in the game (telemetry) that the mapping shown doesn't have yet.
 export interface Hint {
   action: InputName;
   channel: number;
@@ -44,6 +45,7 @@ export interface MappingHintsDeps {
   importPortable: (text: string, modelId: string) => void;
 }
 
+/** Whether a saved setup's browser ("Edge 159 Windows") is on a mapping's engine and OS. */
 function sameSystem(browser: string | undefined, w: MappingFor): boolean {
   const s = systemFromSummary(browser);
   return !!s && (!w.browser || w.browser === s.browser) && (!w.os || w.os === s.os);
@@ -62,6 +64,8 @@ export function useMappingHints(deps: MappingHintsDeps) {
       .filter((row) => names.has(row.key) || row.ids.some((id) => names.has(id)))
       .flatMap((row) => row.saved)
       .filter((setup) => m.when.axes === undefined || setup.axes === undefined || setup.axes === m.when.axes);
+    // Browsers of another engine or OS can number the same controller's channels differently:
+    // setups saved on this mapping's system come first, and alone when there are any.
     const here = setups.filter((setup) => sameSystem(setup.browser, m.when));
     for (const setup of here.length ? here : setups) {
       for (const [action, b] of Object.entries(setup.layout ?? {})) {
@@ -72,18 +76,23 @@ export function useMappingHints(deps: MappingHintsDeps) {
         tally.set(k, h);
       }
     }
+    // What is mapped here wins: a suggestion only fills an input with no channel yet, on a free channel.
     const held = new Set(deps.reads.value.map((c) => c.channel));
     return [...tally.values()]
       .map((h) => ({ ...h, input: deps.inputs.value.find((i) => i.actions.some((a) => a.name === h.action)) }))
       .sort((a, b) => b.installs - a.installs || a.channel - b.channel)
+      // Setups that disagree: keep the channel most setups chose for each action.
       .filter((h, i, list) => list.findIndex((x) => x.action === h.action) === i)
       .filter((h) => !held.has(h.channel) && !(h.input && (m.absent?.includes(h.input.id) || deps.reads.value.some((c) => c.input === h.input!.id))));
   });
 
+  /** The suggestion for an input with no channel here; the ones for actions no input has. */
   const hintFor = (id: string) => hints.value.find((h) => h.input?.id === id);
   const hintTexts = computed(() => new Map(hints.value.flatMap((h) => (h.input ? [[h.input.id, { channel: channelName(h.channel), installs: h.installs }] as const] : []))));
   const newInputHints = computed(() => hints.value.filter((h) => !h.input));
 
+  /** Maps actions to channels in a mapping, as guessed: each to the input that has the action, or to a
+   *  new input named after it. */
   function mapActions(m: BrowserMapping, list: (SetupChannel | Hint)[], sourceOf: (h: SetupChannel | Hint) => Source) {
     if (!list.length) return;
     const out: [RecordKind, AnyRecord][] = [];
@@ -116,9 +125,11 @@ export function useMappingHints(deps: MappingHintsDeps) {
     deps.saveMany(out);
   }
 
+  /** Maps each hint into the mapping shown, as guessed: to the input with that action, or a new one. */
   const useHints = (list: Hint[]) => deps.shown.value && mapActions(deps.shown.value, list.map((h) => ({ ...h, input: h.input ?? undefined })),
     (h) => appSource(`telemetry: ${(h as Hint).installs} saved setups, ${h.action} on ${channelName(h.channel)}`));
 
+  // --- Game controller files: a mapping as a setup the game loads, and a setup read back.
   const fileNote = ref('');
   function exportFile(m: BrowserMapping) {
     const l = deps.layout.value, c = deps.model.value;

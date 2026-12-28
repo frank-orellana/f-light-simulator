@@ -727,7 +727,7 @@ async function fly(choice: FlightChoice) {
     clearTimeout(slow);
     if (latest()) {
       starting.value = false;
-      resetSettling(START_SECONDS);
+      resetSettling(START_SECONDS); // and forgets the last flight's rates: they say nothing of this one
     }
   }
 }

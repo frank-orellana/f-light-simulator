@@ -34,25 +34,33 @@ export interface TrainingDeps {
 
 export function useTraining(deps: TrainingDeps) {
   let trainingRunner: TrainingRunner | null = null;
+  // The lesson's, the race's and the mission's snapshots are new every frame: in the template read
+  // them only inside <Live>, else the whole page renders every frame; what seldom changes is below.
   const trainingSnapshot = ref<TrainingSnapshot | null>(null);
   const inLesson = computed(() => !!trainingSnapshot.value);
+  /** A lesson's step is showing where pause is ("Your controller"): the Menu button and its key light up. */
   const showingPause = computed(() => trainingSnapshot.value?.phase === 'running' && trainingSnapshot.value.banner === 'pause');
+  /** The lesson shows no flight readouts (the player watches the aircraft). */
   const lessonMinimal = computed(() => trainingSnapshot.value?.hud === 'minimal');
   const trainingUnlocked = ref<AchievementSpec[]>([]);
   const trainingComplete = computed(() => trainingSnapshot.value?.phase === 'lesson_complete');
+  /** A lesson holding its view (the controller lesson) may fly the chase in VR: the comfort chase (render/cameras.ts). */
   const vrLessonChase = ref(false);
 
   let trainingUserChangedView = false;
   let lastLessonStepView: View | null = null;
   let applyingTrainingView = false;
+  /** The lesson holds its steps' view (LessonDefinition.lockView: the controller lesson). */
   let trainingViewLocked = false;
   let lessonPilot: Vec3 | null = null;
   let unlockedAt = 0;
 
+  /** This lesson's telemetry: the choice that started it; reported: its end was sent. */
   const lessonRun: { choice: FlightChoice | null; lesson: { id: string; track: string }; reported: boolean } = {
     choice: null, lesson: { id: '', track: '' }, reported: true,
   };
 
+  // The pause menu opened: a lesson's step teaching it passes ("Your controller").
   watch(deps.flying, (now) => { if (!now) trainingRunner?.notePause(); });
 
   watch(deps.view, (next) => {
@@ -66,7 +74,7 @@ export function useTraining(deps: TrainingDeps) {
   }, { flush: 'sync' });
 
   function setTrainingView(next: View) {
-    if (!deps.flownViews().includes(next)) next = deps.flownViews()[0] ?? next;
+    if (!deps.flownViews().includes(next)) next = deps.flownViews()[0] ?? next; // a full-size aircraft has no ground view
     applyingTrainingView = true;
     deps.view.value = next;
     applyingTrainingView = false;
@@ -103,6 +111,7 @@ export function useTraining(deps: TrainingDeps) {
     });
   }
 
+  /** The step's markers, and its glowing part with the words on it. */
   function showTraining(s: TrainingSnapshot) {
     const labelled = s.tag?.part === 'propeller' ? 'throttle' : s.tag?.part;
     deps.getRenderer()?.setTraining(s.markers, s.partCallout ?? labelled ?? null, tagCopy(s));
@@ -129,8 +138,8 @@ export function useTraining(deps: TrainingDeps) {
       stopTraining();
       return false;
     }
-    reportLessonEnd();
-    deps.session.startAt = undefined;
+    reportLessonEnd(); // another lesson picked during this one
+    deps.session.startAt = undefined; // lessons place the aircraft themselves
     trainingViewLocked = !!lesson.lockView;
     vrLessonChase.value = !!lesson.lockView;
     const runner = new TrainingRunner(
@@ -146,7 +155,7 @@ export function useTraining(deps: TrainingDeps) {
     runner.on((e) => {
       if (e.type === 'spawn_requested') {
         applySpawn(e.spawn);
-        if (deps.inVr.value) deps.getRenderer()?.recentreVr();
+        if (deps.inVr.value) deps.getRenderer()?.recentreVr(); // put elsewhere: in front of the eyes, not behind them
       } else if (e.type === 'step_started') {
         const stepView = lesson.steps[e.stepIndex]?.view ?? lesson.recommendedView;
         if (!trainingUserChangedView && stepView !== lastLessonStepView) {
