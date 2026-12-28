@@ -6,6 +6,8 @@ export const BUG_REPORT_VERSION = 1;
 /** bug: the player saw something wrong; crash: the page before this one died; fatal: the game says it cannot go on. */
 export const BUG_KINDS = ['bug', 'crash', 'fatal'] as const;
 export type BugKind = typeof BUG_KINDS[number];
+/** Whether a report sends its picture unless the player unticks it: an ordinary report does; one made after a crash or a fatal error does not. */
+export const pictureByDefault = (kind: BugKind) => kind === 'bug';
 export const BUG_STATUSES = ['open', 'done'] as const;
 export type BugStatus = typeof BUG_STATUSES[number];
 

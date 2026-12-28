@@ -4,7 +4,7 @@
 // works when the game's has failed.
 import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue';
 import { bugAlert, bugKeys, bugKind, bugOpen, bugPicture, bugSeen, addable, openBugReport, recordsFlights, sendBugReport, type Added, type Along, type BugResult } from '../platform/bugReport';
-import { BUG_ADDED, BUG_LIMITS } from '@f-light/core/bugReport';
+import { BUG_ADDED, BUG_LIMITS, pictureByDefault } from '@f-light/core/bugReport';
 import { t } from '../i18n';
 
 // What was typed stays until it is sent, over a reload too; the files added, while the page is open.
@@ -111,7 +111,7 @@ watch(bugOpen, async (open) => {
   lines.value = [];
   pen.value = false;
   refused.value = '';
-  withPicture.value = true;
+  withPicture.value = pictureByDefault(bugKind.value);
   along.value = { flight: true, log: true };
   await nextTick();
   words.value?.focus();

@@ -1,11 +1,17 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BUG_LIMITS, bugFileType, bugId, isBugId, validateBugReport } from '../src/bugReport.ts';
+import { BUG_LIMITS, bugFileType, bugId, isBugId, pictureByDefault, validateBugReport } from '../src/bugReport.ts';
 import { LogRing } from '../src/logRing.ts';
 
 const report = {
   v: 1, id: '1226-K7FQ2', kind: 'bug', at: 5, description: 'The wing is gone', appVersion: '0.2.0', stage: 'dev', runtime: 'web', browser: 'Firefox 146 Windows', info: { map: 'kbos' },
 };
+
+test('a bug report sends its picture by default; one made after a crash or fatal error does not', () => {
+  assert.equal(pictureByDefault('bug'), true);
+  assert.equal(pictureByDefault('crash'), false);
+  assert.equal(pictureByDefault('fatal'), false);
+});
 
 test('a report number says the day, and is one whatever the random numbers are', () => {
   const id = bugId(new Date(2026, 2, 7), [0, 29, 30, 255, 8]);
