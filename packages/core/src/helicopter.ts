@@ -13,7 +13,7 @@
 // x, a yaw right positive about y (clockwise seen from above), a roll right negative about z.
 import type { AssistLevel } from './assist.ts';
 import { contactForces, contactResult, resetContactResult, stepWaterCrash, suspension, type Contact, type Suspension } from './contacts.ts';
-import { airborneState, movingParts, parkedState, type AircraftState, type FlightModel, type RotorState, type SpawnOptions } from './flightModel.ts';
+import { airborneState, movingParts, parkedState, POSE_RATE, UNPOSE_RATE, type AircraftState, type FlightModel, type RotorState, type SpawnOptions } from './flightModel.ts';
 import { flownRates, FULL_THROWS, shapeStick, type Controls, type StickRates } from './input.ts';
 import { addScaled, crossInto, dot, magnitude, rotateInto, setVec, unrotateInto, vec3, type Vec3 } from './math.ts';
 import { EMPTY_CELL, FULL_CELL, type BatterySpec, type PowerState } from './propulsion.ts';
@@ -359,6 +359,8 @@ export class Helicopter implements FlightModel {
   /** Disc tilt from the mast, rad: forward, right. */
   private discPitch = 0;
   private discRoll = 0;
+  /** After pose: how far the disc is drawn from that tilt, rad (forward, right). */
+  private readonly posed = [0, 0];
   private time = 0;
   /** Air density this step. */
   private rho = SEA_LEVEL;
@@ -436,6 +438,7 @@ export class Helicopter implements FlightModel {
     this.spool = 1;
     this.induced = this.tailInduced = 0;
     this.discPitch = this.discRoll = 0;
+    this.posed[0] = this.posed[1] = 0;
     this.time = 0;
     this.charge = 1;
     resetContactResult(this.touch);
@@ -489,6 +492,16 @@ export class Helicopter implements FlightModel {
   get hoverLever() {
     const [low, high] = this.range;
     return (this.hover.collective - low) / (high - low);
+  }
+
+  /** The drawn disc leans with the cyclic as in a hover; its own tilt, which makes the moments, stays. */
+  pose({ roll, pitch }: Controls, dt: number) {
+    const parts = this.state.parts!, { cyclic } = this.spec.rotor, k = Math.exp(-POSE_RATE * dt);
+    const forward = -pitch * cyclic, right = roll * cyclic;
+    parts.discPitch = forward + ((parts.discPitch ?? 0) - forward) * k;
+    parts.discRoll = right + ((parts.discRoll ?? 0) - right) * k;
+    this.posed[0] = parts.discPitch - this.discPitch;
+    this.posed[1] = parts.discRoll - this.discRoll;
   }
 
   step(c: Controls, dt: number, world: World, time = 0) {
@@ -632,13 +645,20 @@ export class Helicopter implements FlightModel {
     const parts = s.parts!;
     parts.rotor = ((parts.rotor ?? 0) + this.spin * this.omega * dt) % (2 * Math.PI);
     parts.tailRotor = ((parts.tailRotor ?? 0) + tailOmega * dt) % (2 * Math.PI);
-    parts.discPitch = this.discPitch;
-    parts.discRoll = this.discRoll;
+    parts.discPitch = this.discPitch + this.posed[0];
+    parts.discRoll = this.discRoll + this.posed[1];
+    if (this.posed[0] || this.posed[1]) this.easeFromPose(dt);
     parts.collective = (this.collective - this.range[0]) / (this.range[1] - this.range[0] || 1);
     if (this.power) {
       this.power.thrust = thrust;
       this.power.charge = this.charge;
     }
+  }
+
+  /** The first moments of flight after pose: the drawn disc eases to its own tilt. */
+  private easeFromPose(dt: number) {
+    const off = this.posed, k = Math.exp(-UNPOSE_RATE * dt);
+    for (let i = 0; i < off.length; i++) off[i] = Math.abs(off[i]) < 1e-4 ? 0 : off[i] * k;
   }
 
   /** A tail surface: normal force against the air across it, at its place. axis: its normal. */

@@ -90,6 +90,9 @@ export interface SpawnOptions {
   speed?: number;
 }
 
+/** How quickly the parts follow the sticks while held still (FlightModel.pose), and come back to what flies the aircraft, 1/s. */
+export const POSE_RATE = 18, UNPOSE_RATE = 9;
+
 /**
  * The rest of the game only knows this interface, so other models (JSBSim, helicopters,
  * drones) can sit beside the component airplane. See docs/FLIGHT_MODEL.md.
@@ -109,8 +112,8 @@ export interface FlightModel {
   step(controls: Controls, dt: number, world: World, time?: number): void;
   /**
    * In place of step while the aircraft is held still (a lesson showing what moves what): only its
-   * drawn parts move, all the way with the sticks, whatever the assists and rates. For models whose
-   * parts the sticks move directly. Flying again, step eases them back: no jump.
+   * drawn parts move, all the way with the sticks, whatever the assists and rates: an airplane's
+   * surfaces, a helicopter's rotor disc. Flying again, step eases them back: no jump.
    */
   pose?(controls: Controls, dt: number): void;
 }

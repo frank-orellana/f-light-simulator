@@ -4,6 +4,7 @@ import {
   availablePower, Helicopter, hoverPower, SPOOL_UP, trimRotor, type HeliSpec,
 } from '../src/helicopter.ts';
 import { PISTON_TRAINER, SPORT_450 } from '../src/helicopters.ts';
+import { ASSIST_LEVELS } from '../src/assist.ts';
 import { NEUTRAL, type Controls } from '../src/input.ts';
 import { FEET, FLAT_WORLD, isaDensity } from '../src/world.ts';
 
@@ -42,6 +43,27 @@ test('both helicopters load, park on their skids and start at their governed rot
     assert.ok(Math.abs(s.rotor!.rpm - spec.governed) < 0.02, `rpm ${s.rotor!.rpm}`);
     assert.ok(Math.hypot(s.velocity[0], s.velocity[2]) < 0.05 && Math.abs(s.rates[1]) < 0.05, 'stays put');
     assert.ok(!s.rotor!.lowRpm);
+  }
+});
+
+test('held still, the drawn disc leans with the cyclic and nothing else changes: the flight after is the same', () => {
+  for (const spec of [PISTON_TRAINER, SPORT_450]) for (const assist of ASSIST_LEVELS) {
+    const plain = flying(spec, assist), posed = flying(spec, assist);
+    const stick = { throttle: 0.5, pitch: 0.2, roll: -0.1 };
+    const flown = ({ state: { parts, ...rest } }: Helicopter) => structuredClone(rest);
+    for (const h of [plain, posed]) run(h, stick, 0.5);
+    const before = flown(posed);
+    for (let i = 0; i < HZ; i++) posed.pose({ ...NEUTRAL, pitch: -1, roll: 1 }, 1 / HZ);
+    assert.ok(Math.abs(posed.state.parts!.discPitch! - spec.rotor.cyclic) < 1e-3 && Math.abs(posed.state.parts!.discRoll! - spec.rotor.cyclic) < 1e-3);
+    assert.deepEqual(flown(posed), before, 'only the drawing moved');
+    for (const h of [plain, posed]) run(h, stick, 1);
+    assert.ok(!posed.state.crashed);
+    assert.deepEqual(flown(posed), flown(plain));
+    assert.deepEqual(posed.state.parts, plain.state.parts, 'and the drawn disc is back on its own');
+    posed.pose({ ...NEUTRAL, pitch: 1 }, 0.1);
+    posed.reset([0, 0, 0]);
+    run(posed, {}, 1 / HZ);
+    assert.ok(Math.abs(posed.state.parts!.discPitch!) < 0.01, 'a reset forgets it');
   }
 });
 

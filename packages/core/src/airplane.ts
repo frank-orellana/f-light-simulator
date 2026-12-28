@@ -7,7 +7,7 @@ import {
 import {
   contactForces, contactResult, floatContacts, resetContactResult, stepWaterCrash, suspension, tricycleContacts, type Contact, type Suspension,
 } from './contacts.ts';
-import { airborneState, movingParts, parkedState, type AircraftState, type FlightModel, type SpawnOptions } from './flightModel.ts';
+import { airborneState, movingParts, parkedState, POSE_RATE, UNPOSE_RATE, type AircraftState, type FlightModel, type SpawnOptions } from './flightModel.ts';
 import { Floats, type FloatsSpec } from './floats.ts';
 import { flownRates, FULL_THROWS, shapeStick, type Controls, type StickRates } from './input.ts';
 import {
@@ -23,8 +23,6 @@ import type { AssistLevel } from './assist.ts';
 import { Stabiliser } from './stabiliser.ts';
 
 const G = 9.81;
-/** How quickly the parts follow the sticks with the airplane held still, and come back to what flies it, 1/s. */
-const POSE_RATE = 18, UNPOSE_RATE = 9;
 /** The parts the sticks move. */
 const POSED = ['aileronLeft', 'aileronRight', 'elevator', 'rudder'] as const;
 /** How hard the automatic brakes hold at idle, a share of full brake. */
