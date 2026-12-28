@@ -164,7 +164,7 @@ test('floats: its places are on level water with room ahead; on a map with none,
     assert.ok(points.length);
     assert.deepEqual(usualStart(map, 'seaplane')!.position, [points[0].x, 0, points[0].z]);
     // The height shown counts from the water there: afloat it is not under 0.
-    assert.ok(Math.abs(heightAt(map, points[0].x, points[0].z) - heightFrom(map, 'seaplane')) < 0.15, `${id}: from ${heightFrom(map, 'seaplane')}`);
+    assert.ok(Math.abs(heightAt(map, points[0].x, points[0].z) - heightFrom(map, 'seaplane', 0)) < 0.15, `${id}: from ${heightFrom(map, 'seaplane', 0)}`);
     for (const { id: place, x, z, heading } of points) for (let d = 0; d <= (place === 'charlesRiver' ? 1200 : 2000); d += 20) {
       const at = [x + Math.sin(heading) * d, z + Math.cos(heading) * d] as const, h = heightAt(map, ...at);
       assert.ok(Math.abs(h + map.origin!.elevation) < 0.15, `${id} ${place} ${d} m on: ${h}`);
@@ -173,6 +173,8 @@ test('floats: its places are on level water with room ahead; on a map with none,
     }
   }
   assert.ok(usualStart(TOWN_AIRFIELD, 'seaplane')!.spawn!.agl! > 0);
+  // On land the height shown counts from where it started, also on ground below the map's height 0.
+  assert.equal(heightFrom(TOWN_AIRFIELD, 'airplane', -7), -7);
   // Put there by the session, it floats at once: no drop from the height of wheels.
   const session = new FlightSession(MARSHFIELD, createFlightModel(floats.flight!));
   session.startAt = usualStart(MARSHFIELD, 'seaplane');

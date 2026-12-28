@@ -65,6 +65,21 @@ test('a race sets where a crash respawns and how soon', () => {
   assert.deepEqual([model.state.position[0], model.state.position[2]], [20, 30]);
 });
 
+test("the ground where a flight started is kept: its tile may be gone by then, and a race's respawn is elsewhere", () => {
+  const model = new Parked(), session = new FlightSession(map, model);
+  const ground = { height: -7 };
+  session.sim.world.heightAt = (x) => (x === 20 ? 5 : ground.height);
+  session.reset();
+  assert.equal(session.startGround, -7);
+  ground.height = 0;
+  run(session, 0.1);
+  session.respawn = () => ({ at: [20, 0, 30], heading: 0 });
+  session.crashDelay = 0.1;
+  model.state.crashed = true;
+  run(session, 0.3);
+  assert.deepEqual([model.state.position[0], session.startGround], [20, -7]);
+});
+
 test('setSolids adds boxes to hit (a race\'s gates) and keeps them over setTrees until a new map', () => {
   const session = new FlightSession(map, new Parked());
   const box = { kind: 'building', surface: 'concrete', x: 0, z: 200, width: 1, length: 1, bottom: 5, top: 6 } as const;

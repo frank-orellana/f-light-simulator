@@ -434,7 +434,7 @@ export function useVrSession(deps: VrSessionDeps) {
     const u = inUnits(osd.units), alt = u.height(status.height), spd = u.speed(status.speed);
     const lines = deps.osdCategory.value === 'airplane' ? [
       ...(status.volts > 0 ? [`${t.osd.telemetry.volts} ${status.volts.toFixed(1)}V`, `${t.osd.telemetry.current} ${status.amps.toFixed(1)}A`] : []),
-      `${t.osd.telemetry.alt} ${alt.value.toFixed(0)}${alt.unit}`,
+      `${t.osd.telemetry.alt} ${Math.round(alt.value)}${alt.unit}`,
       `${t.osd.telemetry.speed} ${spd.value.toFixed(0)}${spd.unit}`,
       osdClock(status.flyTime),
     ] : [osdClock(status.flyTime)];

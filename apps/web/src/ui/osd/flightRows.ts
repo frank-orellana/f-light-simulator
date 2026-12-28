@@ -24,7 +24,7 @@ type Status = typeof liveStatus;
 export function flightRows(osd: OsdSettings, status: Status, controls: Controls): FlightRow[] {
   const f = osd.flightData, convert = inUnits(osd.units), rows: FlightRow[] = [];
   const add = (label: string, text: string, unit?: string, warn = false) => rows.push({ label, parts: [{ text, unit }], warn });
-  if (f.height) { const h = convert.height(status.height); add(t.osd.fields.height, h.value.toFixed(0), h.unit); }
+  if (f.height) { const h = convert.height(status.height); add(t.osd.fields.height, String(Math.round(h.value)), h.unit); }
   if (f.speed) { const s = convert.speed(status.speed); add(t.osd.fields.speed, s.value.toFixed(0), s.unit); }
   if (f.distance) { const d = convert.distance(status.distance); add(t.osd.fields.distance, d.value.toFixed(0), d.unit, status.outside); }
   if (f.throttle) add(t.osd.fields.throttle, (controls.throttle * 100).toFixed(0), '%');

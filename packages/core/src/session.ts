@@ -104,6 +104,8 @@ export class FlightSession {
   private switchedAssist: AssistLevel | undefined;
   private lastSwitch: number | undefined;
   private onReset: () => void;
+  /** The ground's height (world y, m) where the flight started. Kept: far from there its tile is no longer loaded. */
+  startGround = 0;
 
   /** onReset: called on every reset, manual or automatic (e.g. to recentre touch sticks). */
   constructor(map: FieldMap, model: FlightModel, onReset = () => {}) {
@@ -111,7 +113,9 @@ export class FlightSession {
     this.onReset = onReset;
     this.sim = new Simulation(fieldWorld(map));
     this.sim.add(LOCAL, model);
-    model.reset(this.start(), map.startHeading);
+    const at = this.start();
+    this.startGround = at[1];
+    model.reset(at, map.startHeading);
     this.refresh();
   }
 
@@ -207,6 +211,7 @@ export class FlightSession {
     this.crashLeft = undefined;
     this.outsideLeft = undefined;
     const grounded: Vec3 = [at[0], this.sim.world.heightAt(at[0], at[2]), at[2]];
+    this.startGround = grounded[1];
     this.aircraft.reset(grounded, heading, this.wet(at[0], at[2], grounded[1]) ? { ...spawn, afloat: true } : spawn);
     this.onReset();
     this.refresh();
@@ -268,8 +273,9 @@ export class FlightSession {
 
   /** Where the race's respawn says (its crash rule). */
   private putBackByRace(why: PutBackWhy) {
-    const { at, heading, spawn } = this.respawn!();
+    const { at, heading, spawn } = this.respawn!(), { startGround } = this;
     this.resetTo(at, heading, spawn);
+    this.startGround = startGround; // the same flight goes on
     this.noteBack('respawn', why);
   }
 

@@ -1076,7 +1076,7 @@ function frame(elapsed: number) {
   status.reach = half && Math.max(0, Math.min(1 - Math.min(px - x0, x1 - px, pz - z0, z1 - pz) / half, status.distance / half));
   // The height is of the aircraft's lowest point: on its wheels, skids or floats it reads 0.
   const kind = flown.value ? startKindOf(findAircraft(flown.value)!) : undefined;
-  status.height = kind ? s.position[1] - heightFrom(session.map, kind) - session.aircraft.restHeight(onWater(session.map, kind)) : s.position[1];
+  status.height = kind ? s.position[1] - heightFrom(session.map, kind, session.startGround) - session.aircraft.restHeight(onWater(session.map, kind)) : s.position[1];
   status.assist = session.aircraft.assist;
   status.assistBySwitch = session.status.assistBySwitch;
   status.speed = Math.hypot(...s.velocity);

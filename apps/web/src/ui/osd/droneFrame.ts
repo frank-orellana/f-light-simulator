@@ -10,7 +10,7 @@ import { t } from '../../i18n';
 import { status } from '../live';
 import type { DroneOsdFrame } from './droneOsd';
 
-const round = ({ value, unit }: { value: number; unit: string }) => `${value.toFixed(0)}${unit}`;
+const round = ({ value, unit }: { value: number; unit: string }) => `${Math.round(value)}${unit}`; // toFixed would say -0
 
 /**
  * A source of frames. Each keeps its own count of the mAh drawn, from the current while the
