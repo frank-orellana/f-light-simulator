@@ -243,7 +243,7 @@ One change for each. Much of 1 to 6 is built (the sections below): check them be
 
 Geodata's Release step, **Release to players**, into the store picked there: **Practice**, a folder of
 this computer (`data/practice-store`), or **Test**, on Cloudflare R2 at `maps-test.frank-orellana.com`.
-Test is connected since 2026-12-24. On it (2026-12-26): Marshfield v19, Boston v22, Lake Tahoe v15, Norwood v25,
+Test is connected since 2026-12-24. On it (2026-12-27): Marshfield v29, Boston v32, Lake Tahoe v23, Norwood v34,
 MSLP v17, Washington v6 and Zurich v5, with all the scenery in reach of them, in packs; the Android test app reads it. The public store waits
 for the LLC's account and domain: the address is built into each version of the game.
 
