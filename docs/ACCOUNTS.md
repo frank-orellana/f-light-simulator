@@ -106,20 +106,45 @@ on a shared device. Check backups, provider retention and store requirements bef
 ## How the session travels
 
 - **The website**: better-auth's HTTP-only cookie, which no script can read, so the web app and the API share a site.
-- **The Android app**: its page is `https://localhost` (`http://localhost` in the dev app), another site than any API, whose
-  cookies its WebView never sends. The server answers a sign-in there with a signed token in the `set-auth-token` header
+- **The Android and desktop apps**: their pages are `https://localhost` (`http://localhost` in Android's dev app) and
+  `flight://game`, another site than any API, whose cookies they never send. The server answers a sign-in there with a signed token in the `set-auth-token` header
   (better-auth's `bearer` plugin), and the app sends it as `Authorization: Bearer`. The signed answer of the
   eligibility check goes the same way, as `proof` and back as `X-Registration-Proof`, for the 15 minutes it counts.
 - **Only an app's origin gets either.** `APP_ORIGINS` lists them (`app.ts`, `appOrigins`): there cookies are neither taken nor
   allowed. A web origin gets no token and may not read that header (`apps/server/test/appSignIn.test.ts`).
 - **In the game**, whatever needs the session asks through `apiSession` (`apps/web/src/platform/apiSession.ts`). An app
   only brings a `TokenStore` (`sessionFetch.ts`): Android's is `SessionPlugin.java`, a file outside backups, encrypted with a
-  key of the Android Keystore. Electron (`safeStorage`) and iOS (Keychain) have none yet.
+  key of the Android Keystore; the desktop's is `session.bin` in its profile (`apps/desktop/signIn.ts`), encrypted by
+  Electron's `safeStorage`, and not kept at all where the system cannot encrypt. iOS (Keychain) has none yet.
 - **It ends** by signing out, which ends the session on the server and then removes the token, or when the server no longer knows
   it at the next start: the player is a guest and keeps the progress on the device. Offline, the token stays.
 - The token never goes in a log, a report or an address. Capacitor's own log is off for this (`capacitor.config.ts`): it
   writes down what every plugin is given.
-- Google and Steam are not offered in the Android app until they can come back to it from the phone's browser.
+
+### Through the system's browser
+
+Google refuses embedded pages, so an installed app signs in with Google or Steam in the system's browser. The browser only
+proves who somebody is there; the session is made when the app swaps the answer, so the browser is never signed in to the game.
+Server: `appSignInPlugin.ts`. App: `platform/signInFlow.ts` (the rules), `appSignIn.ts`. Shared: core `appSignIn.ts`.
+
+1. The app makes a random verifier and state, keeps them for ten minutes (a restart does not lose them) and opens
+   `GET /v1/auth/app/start` with the provider, its own id, the verifier's SHA-256 and the state.
+2. After Google or Steam, the server makes a code, kept hashed, for one use within two minutes, and sends the browser to
+   `<app id>://sign-in?code&state`. The id is one of core's `APP_IDS`, one for each app and variant; no request can name another address.
+3. The app ignores an address whose state it did not make, and posts code and verifier to `/v1/auth/app/session`: from an app's origin only,
+   and answered as the email sign-in is, with the token in the header.
+
+- **A new player** needs the eligibility check first, as on the web. Without it the code is spent, no account is made, and the app
+  shows the registration; then they press again.
+- **Linking** happens in step 3 too: the app sends its own session with the code, and only if the same player is still signed in.
+  So nobody's link can attach an account or sign a player in to another's. An account is never linked by its email address alone.
+- **Cancelled, too late, or an earlier press's answer**: the panel says so, and the player can press again. The newest press counts.
+- **Windows** opens the app by its scheme, which the app registers for this Windows user each time the player presses. The
+  uninstaller removes it; the portable app leaves that registry key behind when its file is deleted. A second copy hands its address to the running one and closes.
+- **Still open**: another program on the device can claim the same scheme. It cannot use a code without the verifier, but it could
+  run a sign-in of its own under the game's name. Android App Links would close that (todo/accounts.md).
+
+Tests: `apps/server/test/appBrowserSignIn.test.ts`, `apps/web/test/signInFlow.test.ts`.
 
 ## P5 setup
 
@@ -142,7 +167,8 @@ the URL Vite prints (normally `http://localhost:5173`); use that same host throu
 
 Google is optional. In Google Cloud, configure the consent screen and test users,
 create a Web application OAuth client, and register the exact redirect
-`http://localhost:5173/v1/auth/callback/google`. Put the client ID, secret and
+`http://localhost:5173/v1/auth/callback/google` (and `http://localhost:5173/v1/auth/app/callback/google` for the
+installed apps). Put the client ID, secret and
 `AUTH_BASE_URL=http://localhost:5173` in the ignored
 [server configuration](../apps/server/README.md#local-setup-and-secrets) file
 `apps/server/.dev.vars`. Use the actual Vite port in both places if it changes.
@@ -159,9 +185,10 @@ the registered domain. Keep each web/API pair on the same site for session cooki
 | Worker name | f-light-server-staging | f-light-server-production |
 | D1 database bound as DB | f-light-staging | f-light-production |
 | Worker ALLOWED_ORIGINS | https://staging.yourdomain | https://play.yourdomain |
-| Worker APP_ORIGINS | https://localhost | https://localhost |
+| Worker APP_ORIGINS | https://localhost,flight://game | https://localhost,flight://game |
 | Worker AUTH_BASE_URL and web build VITE_API_URL | https://api-staging.yourdomain | https://api.yourdomain |
-| Google authorized redirect URI | https://api-staging.yourdomain/v1/auth/callback/google | https://api.yourdomain/v1/auth/callback/google |
+| Google authorized redirect URI, website | https://api-staging.yourdomain/v1/auth/callback/google | https://api.yourdomain/v1/auth/callback/google |
+| Google authorized redirect URI, installed apps | https://api-staging.yourdomain/v1/auth/app/callback/google | https://api.yourdomain/v1/auth/app/callback/google |
 
 In [wrangler.jsonc](../apps/server/wrangler.jsonc), edit only the target's `env` block.
 Each D1 ID goes in `d1_databases[0].database_id`. Put origins, `EMAIL_PROVIDER`,

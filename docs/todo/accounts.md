@@ -103,24 +103,25 @@ never store IP addresses. The game stays playable without an account.
             - [ ] Dev (`http://localhost:5173/v1/auth/callback/google`).
             - [ ] Staging web.
             - [ ] Production web.
-            - [ ] The Electron app.
-            - [ ] The Capacitor apps.
 - [P] Steam sign-in in the Steam desktop build (Electron):
       - [ ] Get a session ticket from Steamworks (`GetAuthTicketForWebApi`) through the
         Steamworks binding, made for `STEAM_TICKET_IDENTITY` (core `gameAccount.ts`) and sent with it as
         `identity`: the server refuses a ticket without it (since 2026-12-27).
       - [ ] Sign in silently via the session ticket.
       - [ ] Offer email or Google linking in Settings only.
-- [ ] Sign-in in the Electron and Capacitor apps: Google refuses sign-in inside embedded web
-      views, so open the system browser and come back to the app (a custom URL scheme or deep
-      link, or a loopback address on desktop).
-      - [ ] Electron: system browser plus the app's URL scheme.
-      - [ ] Capacitor: system browser tab plus a deep link (Android App Links, iOS Universal
-        Links).
-      - [ ] Keep the session safely in Electron (`safeStorage`) and on iOS (Keychain): a `TokenStore` each for
-        `apiSession.ts`, and the app's origin in `APP_ORIGINS` (ACCOUNTS.md, How the session travels).
-      - [ ] The test app's sign-in: our test server has none yet (server README, On a server of our own). It needs
-        `auth` in `node/server.ts` (a secret, its address, mail) and `https://localhost` as an app origin.
+- [P] Google and Steam in the installed apps (built: ACCOUNTS.md, Through the system's browser). Left, in this order:
+      - [ ] Frank: in Google Cloud, Credentials, the web client: add a second authorized redirect address for each server,
+        beside the website's: `<API>/v1/auth/app/callback/google`. Dev: `http://localhost:5173/v1/auth/app/callback/google`;
+        test server: `https://api-test.frank-orellana.com/v1/auth/app/callback/google`. Steam needs nothing.
+      - [ ] Frank: switch on the test server's sign-in: in its `/etc/f-light-api.env`, `AUTH_SECRET` (`openssl rand -base64 48`),
+        `AUTH_BASE_URL=https://api-test.frank-orellana.com`, `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, and for email codes
+        `EMAIL_PROVIDER`, `EMAIL_FROM` and `EMAIL_API_KEY`; then `sudo systemctl restart f-light-api` (server README).
+      - [ ] Deploy each server before new desktop builds go out: they call from `flight://game`, which an older server's
+        `APP_ORIGINS` refuses.
+      - [ ] Try both with real accounts: the installed and the portable Windows app, and the Android app on a phone (also with
+        the app closed meanwhile, and cancelled).
+      - [ ] Before launch: Android App Links instead of the app's own scheme, which another app on the phone can also claim.
+      - [ ] iOS: a Universal Link back, and a `TokenStore` in the Keychain.
 - [P] Account screen in Settings (`AccountPanel.vue`, `en` + `es` locales):
       - [ ] A "sign in to keep your progress on all devices" note on the welcome screen and
         after a first result worth keeping (never a wall before playing).

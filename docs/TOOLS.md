@@ -281,7 +281,7 @@ The shell's rules are in `apps/desktop/policy.cjs`, tested by `pnpm --filter @f-
 both desktop builds write from the mode's `VITE_API_URL` and `VITE_PLACES_BASE_URL`), https links
 to the system browser, the Steam build (`SteamAppId`), and F11 full screen kept in `window.json`.
 The packaged game has no menu and no developer tools. The page sees only `window.fLightDesktop`
-(`preload.cjs`).
+(`preload.cjs`). The session and the sign-in through the browser: `signIn.ts` (docs/ACCOUNTS.md).
 
 Both desktop tests use temporary profiles. They check launch mode, sandbox, bundled
 catalog, the preload API, API availability or isolation, fullscreen on and off, free flight, mute on hide

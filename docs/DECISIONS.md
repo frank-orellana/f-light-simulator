@@ -70,9 +70,12 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
   and in-app deletion with a short grace period.
 - **Installed apps sign in with a token, the website with its cookie** (2026-12-28): an app's page is another site than the
   API, so its WebView sends no session cookie. The server gives a signed bearer token to the apps' own origins only
-  (`APP_ORIGINS`), and the app keeps it in the system's secure storage (Android Keystore; later `safeStorage` and Keychain), never
+  (`APP_ORIGINS`), and the app keeps it in the system's secure storage (Android Keystore, Electron's `safeStorage`; later Keychain), never
   in localStorage or a log. The website never gets a token its scripts could read. Not cookies through Capacitor's
   native side: that replaces `fetch` for the whole game. How it works: ACCOUNTS.md, How the session travels.
+- **Google and Steam in the installed apps: the system's browser, and a plugin of our own** (2026-12-28). The browser only proves
+  who somebody is; the app swaps a one-use code for the session. Not `@better-auth/electron`: it keeps the code unhashed, leaves
+  the browser signed in, and has no Steam, linking or eligibility check. How it works: ACCOUNTS.md, Through the system's browser.
 - **Beta: optional sign-in** (2026-12-18): the closed beta offers sign-in (email code and Google)
   as an option; guests fly without it. So the staging setup (todo/accounts.md, P5 setup for
   Frank: Cloudflare, mail, Google) and the privacy and terms pages come before the beta.
