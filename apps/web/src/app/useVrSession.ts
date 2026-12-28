@@ -462,7 +462,7 @@ export function useVrSession(deps: VrSessionDeps) {
       return;
     }
     const items = vrItems();
-    const open = items.length > 0;
+    let open = items.length > 0;
     const shown = items.join();
     if (shown !== vrMenuShown) {
       vrIndex = 0;
@@ -480,7 +480,10 @@ export function useVrSession(deps: VrSessionDeps) {
       }
       vrMoving = way;
       const choose = vrChoosePressed(input);
-      if (choose && !vrChoosing) chooseVr(items[vrIndex]);
+      if (choose && !vrChoosing) {
+        chooseVr(items[vrIndex]);
+        open = false; // flying again, or elsewhere: these items are no more
+      }
       vrChoosing = choose;
     }
     const paused = !deps.flying.value;
