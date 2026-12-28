@@ -687,7 +687,9 @@ skipping the pattern far away or simpler sums.
   The glint is free.
 - **Its colour** (`worldWater.ts`): green and brown where little of the ground within 16 km is water (rivers, lakes, pools), blue at the open sea,
   worked out from the water tiles and not for each pixel. A pixel adds four sines, for wide patches of browner and bluer water, and reads no texture for it.
-  Not measured on phones yet.
+  Together with the new colour that is about 0.05 ms per million pixels on the Quest 3's browser (15.7 -> 16.6 ms at 20 million pixels,
+  all water: 12 turns, ±0.08), so about 0.3 ms of a headset's frame. The patches read from a texture instead of the sines cost
+  more there, not less (+1.2 against +0.7 ms). Not measured on the phones.
 
 ### The scenery's shadow maps, drawn by groups
 
@@ -780,7 +782,7 @@ So the order matters (`startScene` and `menuLoading` in `App.vue`):
    the scene, so an order of building stays for the whole flight (newest first loaded no sooner and made the Quest 3 miss
    3 to 4.5 % of its frames instead of 1 %). Once a z9 tile or photo has come, all finer ones on the way down are asked
    for at once (`worldTerrain.ts`): level by level the Mall's photos took 5.3 s, now 2.4 s. The loading screen, High,
-   1920 � 947, before -> after: National Mall 6.1 -> 5.4 s, Boston 4.5 -> 4.1 s, Marshfield 2.6 -> 2.5 s.
+   1920 × 947, before -> after: National Mall 6.1 -> 5.4 s, Boston 4.5 -> 4.1 s, Marshfield 2.6 -> 2.5 s.
 
 What it hides was no one thing: builds, shaders got ready, photos handed to the GPU, all in the first 4 to 5 s of a flight.
 The 20 s from the first moment the player sees it, Fly pressed 1.5 s after the menu, 1920 × 1009, RTX 2060 (2026-12-28), before -> after:
