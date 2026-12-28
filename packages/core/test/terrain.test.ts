@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { heightAt, withTerrain, type FieldMap } from '../src/map.ts';
+import { heightAt, PILOT_EYES, withTerrain, type FieldMap } from '../src/map.ts';
 import { MAPS } from '../src/maps.ts';
 import { decodeTerrain, encodeTerrain, terrainHeight, terrainReach, type TerrainChunk } from '../src/terrain.ts';
 import { fieldWorld, touch } from '../src/world.ts';
@@ -50,6 +50,7 @@ test('a map on terrain: heights from it, structures standing on it', () => {
   const t = { ...makeTerrain(4, 64, 9, slope), step: 0.01 };
   const map: FieldMap = {
     ...MAPS[0], structures: [{ kind: 'house', x: 40, z: 20, width: 8, length: 10, top: 5, ridge: 8, surface: 'asphalt' }],
+    spots: { airplane: { position: [30, 0, -60], heading: 0, pilot: [33, PILOT_EYES, -60] } },
   };
   const on = withTerrain(map, t);
   assert.ok(Math.abs(heightAt(on, 40, -50) - slope(40, -50)) < 1e-4);
@@ -58,6 +59,10 @@ test('a map on terrain: heights from it, structures standing on it', () => {
   assert.ok(Math.abs(house.top - (5 + ground)) < 1e-4);
   assert.ok(Math.abs(house.ridge! - (8 + ground)) < 1e-4);
   assert.ok(house.bottom! < slope(36, 25) - 0.9, 'below its lowest corner');
+  // An RC pilot's eyes are as high above the ground there as anywhere.
+  for (const pilot of [on.pilot, on.spots!.airplane!.pilot!]) {
+    assert.ok(Math.abs(pilot[1] - terrainHeight(t, pilot[0], pilot[2]) - PILOT_EYES) < 1e-3);
+  }
   // The physics stands on its roof and on the ground beside it.
   const world = fieldWorld(on);
   assert.ok(Math.abs(world.heightAt(40, 20) - (8 + ground)) < 1e-3);

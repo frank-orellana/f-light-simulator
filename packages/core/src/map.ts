@@ -352,7 +352,7 @@ export function waterDepth(map: FieldMap, x: number, z: number, height: number):
 
 /**
  * The map on this terrain: its heights, and each structure standing on the ground under its
- * middle (its heights were above 0), sunk to below the lowest corner.
+ * middle (its heights were above 0), sunk to below the lowest corner. RC pilots stand on it.
  */
 export function withTerrain(map: FieldMap, terrain: Terrain): FieldMap {
   const structures = map.structures.map((s): Structure => {
@@ -371,7 +371,15 @@ export function withTerrain(map: FieldMap, terrain: Terrain): FieldMap {
       bottom: s.bottom === undefined ? low - 1 : s.bottom + ground,
     };
   });
-  return { ...map, terrain, structures, world: map.origin && new WorldGround(map.origin) };
+  // An RC pilot stands on it too, not at the height of the map's origin.
+  const stands = ([x, , z]: Vec3): Vec3 => [x, terrainHeight(terrain, x, z) + PILOT_EYES, z];
+  const standing = <T extends object>(places: T): T =>
+    Object.fromEntries(Object.entries(places).map(([id, p]: [string, MapAnchor]) => [id, p.pilot ? { ...p, pilot: stands(p.pilot) } : p])) as T;
+  return {
+    ...map, terrain, structures, pilot: stands(map.pilot),
+    ...(map.spots && { spots: standing(map.spots) }), ...(map.anchors && { anchors: standing(map.anchors) }),
+    world: map.origin && new WorldGround(map.origin),
+  };
 }
 
 /** Whether the ground at x, z is water. */
