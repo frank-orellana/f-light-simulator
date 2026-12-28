@@ -378,6 +378,15 @@ export function validateDb(v: unknown, opts: ValidateOptions = {}): Result<Contr
   return { ok: true, value: out };
 }
 
+const ACROSS: InputName[] = ['roll', 'yaw'];
+const ALONG: InputName[] = ['pitch', 'throttle', 'collective'];
+/** Which way a two-way axis moves: x across, y forward and back. Where nobody said, its actions tell
+ *  (they are written for Mode 2); undefined when they don't: ask, never guess. */
+export function stickAxis(i: Pick<KnownInput, 'axis' | 'actions'>): 'x' | 'y' | undefined {
+  const does = (list: InputName[]) => i.actions.some((a) => list.includes(a.name));
+  return i.axis ?? (does(ALONG) === does(ACROSS) ? undefined : does(ALONG) ? 'y' : 'x');
+}
+
 /** The model's inputs, in their order. */
 export const inputsOf = (db: Pick<ControllerDb, 'inputs'>, modelId: string): KnownInput[] =>
   db.inputs.filter((i) => i.modelId === modelId).sort((a, b) => a.order - b.order || a.label.localeCompare(b.label));

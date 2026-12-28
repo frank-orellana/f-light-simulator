@@ -216,7 +216,7 @@ const kindHint = computed(() => found.value && tr.looksLike(tr.kinds[found.value
               <label v-if="form.kind === 'switch'" class="field" :title="tr.tips.positions">{{ tr.positions }} <input v-model.number="form.positions" type="number" min="2" max="6"></label>
               <template v-if="form.kind === 'stick'">
                 <label class="field" :title="tr.tips.stick">{{ tr.stickSide }} <select v-model="form.stick"><option value="" /><option value="left">{{ tr.left }}</option><option value="right">{{ tr.right }}</option></select></label>
-                <label class="field" :title="tr.tips.stick">{{ tr.stickAxis }} <select v-model="form.axis"><option value="" /><option value="x">x</option><option value="y">y</option></select></label>
+                <label class="field" :title="tr.tips.stickAxis">{{ tr.stickAxis }} <select v-model="form.axis"><option value="" /><option value="x">{{ ux.record.ways.x }}</option><option value="y">{{ ux.record.ways.y }}</option></select></label>
               </template>
               <label v-if="form.kind === 'hat'" class="field" :title="tr.tips.hatWay">{{ tr.hatWay }} <select v-model="form.hat"><option value="" /><option value="x">x</option><option value="y">y</option></select></label>
               <label class="field" :title="tr.tips.defaultAction">{{ tr.defaultAction }}

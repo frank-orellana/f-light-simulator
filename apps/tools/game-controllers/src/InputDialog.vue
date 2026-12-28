@@ -101,7 +101,7 @@ function saveInput(closeAfter = false) {
           <select v-model="form.letGo"><option value="">{{ tr.notSet }}</option><option value="back">{{ tr.springsBack }}</option><option value="stays">{{ tr.staysPut }}</option></select></label>
         <label v-if="form.kind === 'switch'" class="field" :title="tr.tips.positions">{{ tr.positions }} <input v-model.number="form.positions" type="number" min="2" max="6"></label>
         <label v-if="form.kind === 'stick'" class="field" :title="tr.tips.stick">{{ tr.stickSide }} <select v-model="form.stick"><option value="" /><option value="left">{{ tr.left }}</option><option value="right">{{ tr.right }}</option></select></label>
-        <label v-if="form.kind === 'stick' && form.stick" class="field" :title="tr.tips.stick">{{ tr.stickAxis }} <select v-model="form.axis"><option value="" /><option value="x">x</option><option value="y">y</option></select></label>
+        <label v-if="form.kind === 'stick'" class="field" :title="tr.tips.stickAxis">{{ tr.stickAxis }} <select v-model="form.axis"><option value="" /><option value="x">{{ ux.record.ways.x }}</option><option value="y">{{ ux.record.ways.y }}</option></select></label>
         <p class="callout small full">{{ tr.kindTips[form.kind] }}</p>
         <label class="field">{{ tr.where }} <input v-model="form.where" maxlength="200"></label>
         <label class="field" :title="tr.tips.place">{{ tr.place }} <span class="row"><input v-model="form.x" size="3" inputmode="numeric" aria-label="x" style="width: 64px"> <input v-model="form.y" size="3" inputmode="numeric" aria-label="y" style="width: 64px"></span></label>

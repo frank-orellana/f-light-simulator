@@ -4,7 +4,7 @@
 // capture flow, the controllers players connected, the known issues and the VR check.
 import { computed, onBeforeUnmount, onMounted, provide, reactive, ref, watch } from 'vue';
 import { isSharedKey } from '@f-light/core/controllerInfo';
-import type { BrowserMapping, ConnectionKind, ControllerDb } from '@f-light/core/controllers/db';
+import type { BrowserMapping, ConnectionKind, ControllerDb, KnownInput } from '@f-light/core/controllers/db';
 import type { AnyRecord, RecordKind } from '@f-light/core/controllers/edit';
 import { anyBrowserMapping, modelOfMapping } from '@f-light/core/controllers/layouts';
 import { checkLines, checkSystemOf, questionStates, type CheckKind, type CheckRecord, type ControllerCheck, type OwnerChecks } from '@f-light/core/controllers/checks';
@@ -126,7 +126,8 @@ const saveMany = (list: [RecordKind, AnyRecord][]) => run(async () => { for (con
 const putCheck = (kind: CheckKind, record: CheckRecord) => run(() => api.putCheck(kind, record), tr.saved);
 const dropCheck = (kind: CheckKind, id: string) => run(() => api.removeCheck(kind, id), tr.saved);
 /** A check, after the mapping it corrected, if any; then back to the list it came from. */
-const saveCheck = (check: ControllerCheck, mapping: BrowserMapping | null) => run(async () => {
+const saveCheck = (check: ControllerCheck, mapping: BrowserMapping | null, sticks: KnownInput[]) => run(async () => {
+  for (const s of sticks) await api.put('input', s);
   if (mapping) await api.put('mapping', mapping);
   await api.putCheck('check', check);
   if (page.value.page === 'model') back();

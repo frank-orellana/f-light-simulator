@@ -2,7 +2,7 @@
 // so the dev screen, docs and a 3D panel (WebXR) can all use it. Not a picture of the
 // product: a plan that shows which inputs it has and where, for checking a layout.
 import type { ControllerType } from '../profile.ts';
-import type { KnownInput } from './db.ts';
+import { stickAxis, type KnownInput } from './db.ts';
 
 export const DRAWING = { width: 200, height: 120 } as const;
 
@@ -181,7 +181,7 @@ export function controllerSvg(type: ControllerType, inputs: KnownInput[], opts: 
     const id = s.ids[0];
     // The knob moves with the controller: the y axis up and down, the other one across. A lone
     // two-way axis (a twist, a rocker, pedals) is a track rather than a stick's circle.
-    const yIn = s.inputs.find((i) => i.axis === 'y');
+    const yIn = s.inputs.find((i) => stickAxis(i) === 'y');
     const xIn = s.inputs.find((i) => i !== yIn);
     const dx = (xIn && one(opts.live?.get(xIn.id))) || 0;
     const dy = (yIn && one(opts.live?.get(yIn.id))) || 0;

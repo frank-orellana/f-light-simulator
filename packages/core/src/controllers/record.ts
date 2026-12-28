@@ -1,7 +1,7 @@
 // Recording a controller: every input asked for one move at a time ("right stick forward"), and
 // what the browser read for it (docs/CONTROLLER_DB.md, "Record"). It finds the channel, which way it
 // goes and where it rests, which a capture of "what moved" cannot tell. Plain data, fed raw values.
-import type { ChannelFact, KnownInput, Move, Source, Tested } from './db.ts';
+import { stickAxis, type ChannelFact, type KnownInput, type Move, type Source, type Tested } from './db.ts';
 import { MOVED } from './capture.ts';
 import { mapChannel } from './edit.ts';
 
@@ -19,10 +19,11 @@ const isPower = (input: KnownInput) => input.actions.some((a) => a.name === 'thr
 /**
  * What to ask for, in order. It starts with the sticks let go, power and levers down, switches up
  * (away from the pilot) and knobs in the middle, and leaves all but the knobs that way again.
+ * Nothing for a stick nobody said the direction of: that is asked first (Recorder.turnTo).
  */
 export function movesOf(input: KnownInput): Move[] {
   switch (input.kind) {
-    case 'stick': return input.axis === 'y' || (!input.axis && isPower(input)) ? ['forward', 'back'] : ['right', 'left'];
+    case 'stick': return { x: ['right', 'left'] as Move[], y: ['forward', 'back'] as Move[], none: [] }[stickAxis(input) ?? 'none'];
     case 'switch': return input.positions === 3 ? ['middle', 'down', 'up'] : ['down', 'up'];
     case 'hat': return ['up', 'right', 'down', 'left'];
     case 'slider': return ['up', 'down'];
@@ -49,7 +50,7 @@ export interface Recorded { channel: number; rest: number; reads: Partial<Record
 const round = (v: number) => Math.round(v * 1000) / 1000;
 
 export class Recorder {
-  readonly inputs: readonly KnownInput[];
+  readonly inputs: KnownInput[];
   readonly done = new Map<string, Recorded>();
   /** The input asked for, by its place in inputs; inputs.length once all were. */
   at = 0;
@@ -59,34 +60,52 @@ export class Recorder {
   /** Channels away from rest when an input was asked for: another control still springing back. */
   private away = new Set<number>();
   private now: Recorded | null = null;
+  /** Where to go on once an input asked for again is read: where it was. */
+  private then: number | null = null;
   private held: { channel: number; value: number; since: number } | null = null;
   private readonly known: ReadonlyMap<string, number>;
 
   /** known: the channel each input had so far, preferred when two move alike. */
-  constructor(inputs: readonly KnownInput[], known: ReadonlyMap<string, number> = new Map()) { this.inputs = inputs; this.known = known; }
+  constructor(inputs: readonly KnownInput[], known: ReadonlyMap<string, number> = new Map()) { this.inputs = [...inputs]; this.known = known; }
 
   get input(): KnownInput | null { return this.inputs[this.at] ?? null; }
-  get asked(): Move | null { return this.input ? movesOf(this.input)[this.move] : null; }
+  get asked(): Move | null { return this.input ? movesOf(this.input)[this.move] ?? null : null; }
   /** The channel of the input asked for, once its first move was read. */
   get channel(): number | null { return this.now?.channel ?? null; }
 
   /** All is as asked for at the start: from here. */
-  start(values: readonly number[]) { this.rest = [...values]; this.go(0, values); }
+  start(values: readonly number[]) { this.rest = [...values]; this.then = null; this.go(0, values); }
+
+  /** Asks for one input again, or ahead of its turn, then goes on from where it was (or from then). */
+  visit(at: number, values: readonly number[], then?: number) {
+    if (then !== undefined) this.then = then;
+    else if (at !== this.at) this.then ??= this.at;
+    if (at === this.then) this.then = null;
+    this.go(at, values);
+  }
+  /** One step back: this input from its first move, or the one before it. */
+  back(values: readonly number[]) { this.visit(this.move || !this.at ? this.at : this.at - 1, values); }
+  /** The stick asked for moves this way (x across, y forward and back), whatever its record said. */
+  turnTo(axis: 'x' | 'y', values: readonly number[]) {
+    this.inputs[this.at] = { ...this.inputs[this.at], axis };
+    this.done.delete(this.inputs[this.at].id); // read for the other moves
+    this.go(this.at, values);
+  }
 
   /** Asks for one input, from its first move; what it read before stays until it is read again. */
-  go(at: number, values: readonly number[]) {
+  private go(at: number, values: readonly number[]) {
     this.at = at;
     this.move = 0;
     this.now = this.held = null;
     this.away = new Set(values.flatMap((v, i) => (Math.abs(v - this.rest[i]) > BACK ? [i] : [])));
   }
   /** On to the next input: this one stays as it was. */
-  skip(values: readonly number[]) { this.go(this.at + 1, values); }
+  skip(values: readonly number[]) { const to = this.then ?? this.at + 1; this.then = null; this.go(to, values); }
 
   /** Each frame, with the time in ms. True when a move was taken. */
   update(values: readonly number[], time: number): boolean {
     const input = this.input;
-    if (!input) return false;
+    if (!input || !this.asked) return false;
     for (const i of this.away) if (Math.abs(values[i] - this.rest[i]) < BACK) this.away.delete(i);
     const channel = this.now ? this.now.channel : this.furthest(values, input);
     if (channel === null || !this.isMove(values[channel], input, channel)) { this.held = null; return false; }
@@ -98,7 +117,7 @@ export class Recorder {
     this.held = null;
     if (++this.move < movesOf(input).length) return true;
     this.done.set(input.id, this.now);
-    this.go(this.at + 1, values);
+    this.skip(values);
     return true;
   }
 

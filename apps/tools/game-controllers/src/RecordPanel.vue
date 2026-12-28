@@ -5,6 +5,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch } from 'vue';
 import type { BrowserMapping, ControllerDb, ControllerLayout, KnownInput } from '@f-light/core/controllers/db';
 import { checkRecording } from '@f-light/core/controllers/checkRecording';
+import { stickAxis } from '@f-light/core/controllers/db';
 import { checkLine, type CheckedInput, type CheckSystemId, type OwnerChecks } from '@f-light/core/controllers/checks';
 import { resolvedChannels } from '@f-light/core/controllers/layouts';
 import { applyRecording, movesOf, Recorder } from '@f-light/core/controllers/record';
@@ -14,7 +15,7 @@ import { t } from './i18n';
 import { movesFocus, type LivePad } from './livePads';
 import { usePadValues } from './padValues';
 import { ownerSource, testedByMe } from './records';
-import { channelName as nameOf, meter, whenText } from './ui';
+import { channelName as nameOf, inputName, meter, whenText } from './ui';
 import WhyNot from './WhyNot.vue';
 
 const props = defineProps<{
@@ -28,8 +29,9 @@ const emit = defineEmits<{
   pause: [on: boolean, pad: number];
   /** The input asked for, to light it on the drawing. */
   asks: [id: string | undefined];
-  save: [mapping: BrowserMapping];
-  saveCheck: [list: CheckedInput[], mapping: BrowserMapping | null];
+  /** sticks: those whose direction was learnt here. */
+  save: [mapping: BrowserMapping, sticks: KnownInput[]];
+  saveCheck: [list: CheckedInput[], mapping: BrowserMapping | null, sticks: KnownInput[]];
   /** An input the controller has and this list does not. */
   capture: [mapping: BrowserMapping];
   close: [];
@@ -51,7 +53,9 @@ const left = computed(() => {
   return props.inputs.filter((i) => open.has(i.id));
 });
 const onlyLeft = ref(left.value.length > 0);
-const asked = computed(() => (onlyLeft.value ? left.value : props.inputs));
+/** Which way a stick moves, where it was said here. */
+const ways = reactive(new Map<string, 'x' | 'y'>());
+const asked = computed(() => (onlyLeft.value ? left.value : props.inputs).map((i) => (ways.has(i.id) ? { ...i, axis: ways.get(i.id) } : i)));
 const newRecorder = () => new Recorder(asked.value, new Map(had.value.map((c) => [c.input, c.channel])));
 let recorder = newRecorder();
 /** release: waiting for the button that chose this to be let go; stuck: nothing noticed for a while, so the
@@ -75,15 +79,28 @@ function begin(go: () => void) {
   if (byItself.value && isDown()) { next = go; step.value = 'release'; } else { step.value = 'moves'; go(); show(); }
 }
 function start() { begin(() => { unreported.clear(); skippedWhy.clear(); recorder = newRecorder(); recorder.start(live.value); }); }
-function go(i: number) { begin(() => { const id = asked.value[i].id; unreported.delete(id); skippedWhy.delete(id); recorder.go(i, live.value); }); }
+function forget() { const id = recorder.input?.id; if (id) { unreported.delete(id); skippedWhy.delete(id); } }
+/** Asks for this one, then goes on from where it was: from the review, back to it. */
+function go(i: number) {
+  const then = step.value === 'review' ? asked.value.length : undefined;
+  begin(() => { recorder.visit(i, live.value, then); forget(); });
+}
+const goTo = (id: string) => go(asked.value.findIndex((i) => i.id === id));
+function back() { begin(() => { recorder.back(live.value); forget(); }); }
+/** The stick asked for goes this way, whatever its record says. */
+function turnTo(axis: 'x' | 'y') { const id = input.value!.id; begin(() => { ways.set(id, axis); recorder.turnTo(axis, live.value); }); }
+const way = computed(() => (input.value?.kind === 'stick' ? stickAxis(input.value) ?? 'unknown' : null));
 function skip() { begin(() => recorder.skip(live.value)); }
 /** For a check: moved and nothing noticed, or can't be checked. */
 const unreported = reactive(new Set<string>());
 const skippedWhy = reactive(new Map<string, string>());
+/** The sticks recorded whose own record did not say, or said otherwise, which way they go. */
+const sticks = () => asked.value.filter((i) => i.kind === 'stick' && recorder.done.has(i.id) && props.inputs.find((x) => x.id === i.id)?.axis !== stickAxis(i)).map((i) => ({ ...i, axis: stickAxis(i) }));
 function silent() { const id = input.value!.id; begin(() => { recorder.done.delete(id); unreported.add(id); recorder.skip(live.value); }); }
 function cannot(reason: string) { const id = input.value!.id; begin(() => { recorder.done.delete(id); skippedWhy.set(id, reason); recorder.skip(live.value); }); }
 /** When the recorder last went on, in ms. */
 let progress = 0;
+const AXES = ['x', 'y'] as const;
 const STUCK_MS = 8000;
 function finish() { step.value = 'review'; show(); }
 watch(live, (v) => {
@@ -123,8 +140,8 @@ const checked = computed(() => (at.value && props.check && step.value === 'revie
   db: props.db, ...props.check, pad: props.pad, sys: props.sys, into: mapping.value, recorder, unreported, skipped: skippedWhy,
   tested: outcome.value.tested, source: ownerSource('recorded move by move'),
 }) : null));
-const labels = (list: readonly KnownInput[]) => list.map((i) => i.label).join(', ');
-const whyText = computed(() => asked.value.filter((i) => skippedWhy.has(i.id)).map((i) => `${i.label} (${skippedWhy.get(i.id)})`).join(', '));
+const labels = (list: readonly KnownInput[]) => list.map(inputName).join(', ');
+const whyText = computed(() => asked.value.filter((i) => skippedWhy.has(i.id)).map((i) => `${inputName(i)} (${skippedWhy.get(i.id)})`).join(', '));
 const change = (r: typeof changes.value[number]) => (r.change === 'moved' ? rx.moved(channelName(r.was!.channel), channelName(r.now.channel))
   : r.change === 'turned' ? rx.turned(channelName(r.now.channel)) : r.change === 'other' ? rx.other(channelName(r.now.channel)) : rx.new(channelName(r.now.channel)));
 function save() {
@@ -132,7 +149,7 @@ function save() {
   const m = mapping.value;
   const absent = m.absent?.filter((id) => !recorder.done.has(id)); // it was moved, so it is there
   const all = channels.every((c) => c.status === 'tested' || c.status === 'shipped');
-  emit('save', { ...m, channels, absent: absent?.length ? absent : undefined, ...(all && m.status !== 'shipped' && { status: 'tested' as const, tested }) });
+  emit('save', { ...m, channels, absent: absent?.length ? absent : undefined, ...(all && m.status !== 'shipped' && { status: 'tested' as const, tested }) }, sticks());
 }
 </script>
 
@@ -164,7 +181,7 @@ function save() {
       <div v-else-if="step === 'release'" class="record-step" role="status"><h3 class="ask">{{ cx.letGo }}</h3></div>
 
       <div v-else-if="step === 'stuck' && input" class="record-step">
-        <p class="small muted">{{ input.label }}</p>
+        <p class="small muted">{{ inputName(input) }}</p>
         <h3 class="ask">{{ cx.stuck }}</h3>
         <p class="small muted">{{ cx.stuckHelp }}</p>
         <div class="row">
@@ -177,31 +194,39 @@ function save() {
       </div>
 
       <div v-else-if="step === 'why' && input" class="record-step">
-        <h3 class="ask">{{ tr.checks.cannotTitle(input.label) }}</h3>
+        <h3 class="ask">{{ tr.checks.cannotTitle(inputName(input)) }}</h3>
         <WhyNot @done="cannot" @cancel="go(at.input)" />
       </div>
 
       <div v-else-if="step === 'moves' && input" class="record-step" role="status">
         <p class="small muted">{{ rx.count(at.input + 1, asked.length) }}</p>
-        <h3 class="ask">{{ input.label }}</h3>
-        <ol class="record-moves">
+        <div>
+          <h3 class="ask">{{ inputName(input) }}</h3>
+          <p v-if="input.where" class="small muted">{{ inputName(input) === input.label ? input.where : input.label }}</p>
+        </div>
+        <template v-if="way === 'unknown'">
+          <p>{{ rx.whichWay }}</p>
+          <div class="row"><button v-for="a in AXES" :key="a" type="button" class="primary" :title="rx.whichWayTip" @click="turnTo(a)">{{ rx.ways[a] }}</button></div>
+        </template>
+        <ol v-else class="record-moves">
           <li v-for="(m, i) in moves" :key="m" :class="{ on: i === at.move, done: i < at.move }">{{ rx.move(input.kind, m) }}</li>
         </ol>
-        <p class="small muted">{{ rx.hold }}</p>
+        <p v-if="moves.length" class="small muted">{{ rx.hold }}</p>
         <Live><p class="record-live" aria-hidden="true">
           <template v-if="reading() !== null">
             <code>{{ channelName(reading()!) }}</code> {{ (live[reading()!] ?? 0).toFixed(2) }}
             <span class="meter"><i :style="meter(live[reading()!] ?? 0, reading()! >= pad.axes)" /></span>
           </template>
         </p></Live>
+        <div v-if="way && way !== 'unknown'"><button type="button" class="sm ghost" :title="rx.whichWayTip" @click="turnTo(way === 'x' ? 'y' : 'x')">⇄ {{ rx.otherWay[way] }}</button></div>
         <div class="row">
+          <button type="button" :disabled="!at.input && !at.move" :title="rx.backTip" @click="back">← {{ rx.back }}</button>
           <template v-if="check">
             <button type="button" :title="cx.silentTip" @click="silent">{{ cx.silent }}</button>
             <button type="button" :title="cx.skipTip" @click="skip">{{ rx.skip }}</button>
             <button type="button" :title="tr.checks.cannotTip" @click="step = 'why'">{{ tr.checks.cannot }}</button>
           </template>
           <button v-else type="button" :title="rx.skipTip" @click="skip">{{ rx.skip }}</button>
-          <button v-if="at.move" type="button" :title="rx.againTip" @click="go(at.input)">{{ rx.again }}</button>
           <button v-if="doneCount || unreported.size || skippedWhy.size" type="button" :title="rx.finishTip" @click="finish">{{ rx.finish }}</button>
         </div>
       </div>
@@ -209,8 +234,9 @@ function save() {
       <div v-else-if="checked" class="record-step">
         <h3 class="ask">{{ !checked.asIs.length ? rx.nothing : checked.changes.length + checked.missing.length ? cx.differs(checked.changes.length + checked.missing.length) : cx.allRight }}</h3>
         <ul v-if="checked.changes.length || checked.missing.length" class="record-changes">
-          <li v-for="r in checked.changes" :key="r.input.id"><strong>{{ r.input.label }}</strong><span>{{ change(r) }}</span></li>
-          <li v-for="i in checked.missing" :key="i.id"><strong>{{ i.label }}</strong><span>{{ cx.missing }}</span></li>
+          <li v-for="r in checked.changes" :key="r.input.id"><strong>{{ inputName(r.input) }}</strong><span>{{ change(r) }}</span>
+            <button type="button" class="sm" :title="rx.againTip" @click="goTo(r.input.id)">{{ rx.again }}</button><p v-if="r.change === 'turned'" class="small">{{ rx.turnedHelp }}</p></li>
+          <li v-for="i in checked.missing" :key="i.id"><strong>{{ inputName(i) }}</strong><span>{{ cx.missing }}</span></li>
         </ul>
         <p v-if="same.length" class="small muted">{{ rx.same(labels(asked.filter((i) => checked!.asIs.some((c) => c.input === i.id && c.result === 'right')))) }}</p>
         <p v-if="checked.wayUnknown.length" class="small muted">{{ tr.checks.wayUnknown(labels(checked.wayUnknown)) }}</p>
@@ -222,19 +248,20 @@ function save() {
         </label>
         <label class="field" :title="tr.tips.testedBy">{{ tr.testedBy }} <input v-model="by" maxlength="200" :placeholder="tr.testedByExample"></label>
         <div class="row">
-          <button v-if="checked.mapping" type="button" class="primary big" :disabled="busy" :title="cx.correctTip" @click="emit('saveCheck', checked.corrected, checked.mapping)">{{ cx.correct }}</button>
+          <button v-if="checked.mapping" type="button" class="primary big" :disabled="busy" :title="cx.correctTip" @click="emit('saveCheck', checked.corrected, checked.mapping, sticks())">{{ cx.correct }}</button>
           <button type="button" :class="{ 'primary big': !checked.mapping }" :disabled="busy || !checked.asIs.length" :title="checked.changes.length || checked.missing.length ? cx.justNoteTip : cx.saveTip"
-            @click="emit('saveCheck', checked.asIs, null)">{{ checked.changes.length || checked.missing.length ? cx.justNote : cx.save }}</button>
+            @click="emit('saveCheck', checked.asIs, null, sticks())">{{ checked.changes.length || checked.missing.length ? cx.justNote : cx.save }}</button>
         </div>
       </div>
 
       <div v-else class="record-step">
         <h3 class="ask">{{ !doneCount ? rx.nothing : changes.length ? rx.changes(changes.length) : rx.allSame }}</h3>
         <ul v-if="changes.length" class="record-changes">
-          <li v-for="r in changes" :key="r.input.id"><strong>{{ r.input.label }}</strong><span>{{ change(r) }}</span></li>
+          <li v-for="r in changes" :key="r.input.id"><strong>{{ inputName(r.input) }}</strong><span>{{ change(r) }}</span>
+            <button type="button" class="sm" :title="rx.againTip" @click="goTo(r.input.id)">{{ rx.again }}</button><p v-if="r.change === 'turned'" class="small">{{ rx.turnedHelp }}</p></li>
         </ul>
-        <p v-if="same.length" class="small muted">{{ rx.same(same.map((r) => r.input.label).join(', ')) }}</p>
-        <p v-if="skipped.length" class="small muted">{{ rx.skipped(skipped.map((i) => i.label).join(', ')) }}</p>
+        <p v-if="same.length" class="small muted">{{ rx.same(labels(same.map((r) => r.input))) }}</p>
+        <p v-if="skipped.length" class="small muted">{{ rx.skipped(labels(skipped)) }}</p>
         <label class="field" :title="tr.tips.testedBy">{{ tr.testedBy }} <input v-model="by" maxlength="200" :placeholder="tr.testedByExample"></label>
         <div class="row">
           <button type="button" class="primary big" :disabled="busy || !doneCount" :title="rx.saveTip" @click="save">{{ rx.save }}</button>
@@ -244,8 +271,8 @@ function save() {
     </div>
 
     <div class="record-list" :aria-label="rx.list">
-      <button v-for="(i, n) in asked" :key="i.id" type="button" class="sm" :disabled="step === 'ready' || step === 'release'" :title="rx.goTo(i.label)"
-        :class="{ on: step === 'moves' && n === at.input, done: isDone(i.id) }" @click="go(n)">{{ isDone(i.id) ? '✓ ' : '' }}{{ i.label }}</button>
+      <button v-for="(i, n) in asked" :key="i.id" type="button" class="sm" :disabled="step === 'ready' || step === 'release'" :title="rx.goTo(inputName(i))"
+        :class="{ on: step === 'moves' && n === at.input, done: isDone(i.id) }" @click="go(n)">{{ isDone(i.id) ? '✓ ' : '' }}{{ inputName(i) }}</button>
     </div>
   </section>
 </template>

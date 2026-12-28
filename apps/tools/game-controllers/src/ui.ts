@@ -92,6 +92,9 @@ export const mappingLabel = (l: Pick<ControllerLayout, 'kind' | 'via'>, m: Pick<
 
 /** A raw channel by its name: axes first, then buttons. */
 export const channelName = (c: number, axes: number) => (c >= axes ? t.inputNames.button(c - axes + 1) : t.inputNames.axis(c + 1));
+const CHANNEL_NAME = /^(?:axis|button|eje|botón)\s*\d+$/i;
+/** What to call an input: its label, or where it is while the label only says its channel ("Axis 4"). */
+export const inputName = (i: Pick<KnownInput, 'label' | 'where'>) => (i.where && CHANNEL_NAME.test(i.label) ? i.where : i.label);
 /** Where an input arrives, with the way of a hat and whether it is turned round: "Axis 10 ←→, inverted". */
 export const channelText = (c: Pick<ChannelFact, 'channel' | 'hat' | 'sign'>, axes: number) =>
   channelName(c.channel, axes) + (c.hat ? ` ${c.hat === 'x' ? '←→' : '↑↓'}` : '') + (c.sign === -1 ? `, ${t.controllerDb.inverted}` : '');

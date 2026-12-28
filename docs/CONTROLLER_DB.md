@@ -146,6 +146,10 @@ game's strings (`apps/web/src/i18n`) and VR board by path (`@web`). Players neve
   app"). A controller with no inputs yet
   starts from the usual sticks of its type (`starterInputs`). Code: `record.ts` in core (`Recorder`,
   `applyRecording`), `RecordPanel.vue`.
+  Which way a stick moves comes from its `axis`, else from its actions (`stickAxis`); when neither tells, Record
+  asks and never guesses, and the pilot can always say it goes the other way. What was said or read is saved as the
+  input's `axis`. An input whose label is only its channel ("Axis 4") goes by its `where`. Tested from start to end
+  over the owner's own Xbox entry: `apps/web/e2e/record.ts` (in `pnpm check --full`).
 - **Inputs and kinds:** a cell says where an input arrives (SA on axis 6), which is what the database is for;
   hovering a row lights it on the drawing and its raw channels. The kind describes the physical control: two-way
   axis (both ways from centre, such as a joystick axis, rocker or rudder pedals), switch

@@ -42,6 +42,7 @@ export const tips = {
       whichInput: 'The input you moved: pick one already listed, or a new one with the maker\'s name (like SA or Button A).',
       kind: 'What kind of input it is. The guess comes from how the channel moved.',
       positions: 'How many positions the switch has.',
+      stickAxis: 'Which way it moves. Recording asks for these two moves.',
       stick: 'Only fill these in if this axis is one half of a left/right joystick. Leave them blank for a standalone rocker or pedal axis.',
       hatWay: 'Which way of the hat this channel reads.',
       defaultAction: 'What this input should do in the game by default.',

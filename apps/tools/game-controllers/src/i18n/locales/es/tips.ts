@@ -42,6 +42,7 @@ export const tips = {
       whichInput: 'La entrada que moviste: elige una de la lista, o una nueva con el nombre del fabricante (como SA o Botón A).',
       kind: 'Qué tipo de entrada es. La suposición sale de cómo se movió el canal.',
       positions: 'Cuántas posiciones tiene el interruptor.',
+      stickAxis: 'Hacia dónde se mueve. Al grabar se piden esos dos movimientos.',
       stick: 'Rellénalo solo si este eje es una mitad de una palanca izquierda/derecha. Déjalo vacío para un balancín o eje de pedal independiente.',
       hatWay: 'Qué dirección de la cruceta lee este canal.',
       defaultAction: 'Lo que debería hacer esta entrada en el juego por defecto.',

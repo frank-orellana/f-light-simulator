@@ -368,6 +368,7 @@
 .cdb .record-live { min-height: 34px; }
 .cdb .record .record-changes { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .cdb .record-changes li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; padding: 9px 12px; border-radius: var(--r-sm); background: var(--warn-soft); }
+.cdb .record-changes p { flex-basis: 100%; }
 .cdb .record-list { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 14px; border-top: 1px solid var(--line); }
 .cdb .record-list .on { border-color: var(--accent); background: var(--accent-soft); }
 .cdb .record-list .done { color: var(--ok); }

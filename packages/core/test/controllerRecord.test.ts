@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { inputsOf, validateMapping, type ChannelFact, type KnownInput, type Move } from '../src/controllers/db.ts';
+import { inputsOf, stickAxis, validateMapping, type ChannelFact, type KnownInput, type Move } from '../src/controllers/db.ts';
 import { applyRecording, HOLD_MS, movesOf, Recorder } from '../src/controllers/record.ts';
+import { SEED_DB } from '../src/controllers/seed.ts';
 import { SHIPPED_DB } from '../src/controllers/shipped.ts';
 
 const TESTED = { by: 'me', browser: 'edge 160', os: 'windows', platform: 'web' as const, at: '2026-12-24' };
@@ -88,7 +89,7 @@ test('skipping leaves an input out, and one can be read again', () => {
   h.recorder.skip(h.values);
   h.put({ 0: 1 }); h.put({ 0: -1 }); h.put({ 0: 0 }, 100);
   assert.deepEqual([...h.recorder.done.keys()], ['radiomaster-pocket/right-x']);
-  h.recorder.go(1, h.values);
+  h.recorder.visit(1, h.values);
   h.put({ 3: -1 }); h.put({ 3: 1 });
   const { results } = recorded(h);
   assert.deepEqual(results.map((r) => [r.change, r.now.channel, r.now.sign]), [['new', 3, -1]]);
@@ -107,4 +108,66 @@ test('over what a browser takes from the default: only what was recorded becomes
   const { channels, results } = applyRecording([], h.recorder, TESTED, SOURCE, read);
   assert.deepEqual(channels.map((c) => c.input.split('/')[1]), ['right-y']);
   assert.deepEqual(results.map((r) => r.change), ['same'], 'against what it read, not as new');
+});
+
+const XBOX = SHIPPED_DB.models.find((m) => m.name === 'Xbox One Game Controller')!.id;
+/** The Xbox sticks as they were when added from the telemetry: "Axis 4", its action and no direction. */
+const XBOX_STICKS = inputsOf(SHIPPED_DB, XBOX).filter((i) => i.kind === 'stick').map((i): KnownInput => ({ ...i, axis: undefined, stick: undefined }));
+
+test('a stick with no direction on record is asked the way its action moves', () => {
+  assert.deepEqual(XBOX_STICKS.map((i) => [i.label, movesOf(i)[0]]), [['Axis 1', 'right'], ['Axis 2', 'forward'], ['Axis 3', 'right'], ['Axis 4', 'forward']]);
+});
+
+test('a stick nobody said the direction of is never guessed: it waits to be told', () => {
+  const bare = { ...XBOX_STICKS[3], actions: [] };
+  const h = new Hands([bare]);
+  h.put({ 1: -1 }, 2000);
+  assert.deepEqual([h.recorder.asked, h.recorder.at, h.recorder.done.size], [null, 0, 0]);
+  h.put({ 1: 0 }, 100);
+  h.recorder.turnTo('y', h.values);
+  h.put({ 1: -1 }); h.put({ 1: 1 });
+  assert.equal(recorded(h).results[0].input.axis, 'y');
+  assert.deepEqual(h.recorder.done.get(bare.id)!.reads, { forward: -1, back: 1 });
+});
+
+test('every known controller, its directions taken off, recorded as its mapping says: nothing is turned', () => {
+  let sticks = 0;
+  for (const db of [SHIPPED_DB, SEED_DB]) for (const m of db.mappings) {
+    const inputs = inputsOf(db, db.layouts.find((l) => l.id === m.layoutId)!.modelId).filter((i) => i.kind === 'stick' && m.channels.some((c) => c.input === i.id));
+    const h = new Hands(inputs.map((i) => ({ ...i, axis: undefined })));
+    h.values = Array.from({ length: 40 }, () => 0);
+    h.recorder.start(h.values);
+    inputs.forEach((input, n) => {
+      // Who moves it knows which way it goes, and says so when asked.
+      if (!h.recorder.asked) h.recorder.turnTo(stickAxis(input) ?? 'x', h.values);
+      if (input.axis) assert.equal(stickAxis(h.recorder.input!), input.axis, input.id);
+      const { channel, sign = 1 } = m.channels.find((c) => c.input === input.id)!;
+      const positive = input.actions.some((a) => a.name === 'throttle' || a.name === 'collective') ? 'forward' : 'back';
+      while (h.recorder.at === n) h.put({ [channel]: sign * ([positive, 'right'].includes(h.recorder.asked!) ? 1 : -1) });
+      h.put({ [channel]: 0 }, 100);
+      sticks++;
+    });
+    assert.deepEqual(recorded(h, m.channels).results.filter((r) => r.change !== 'same').map((r) => r.input.id), [], m.id);
+  }
+  assert.ok(sticks > 20);
+});
+
+test('back: this one from its first move, then the one before, then on from where it was', () => {
+  const h = new Hands(XBOX_STICKS);
+  h.values = [0, 0, 0, 0];
+  h.recorder.start(h.values);
+  const go = (channel: number, first: number) => { h.put({ [channel]: first }); h.put({ [channel]: -first }); h.put({ [channel]: 0 }, 100); };
+  go(0, 1); go(1, -1); go(2, 1);
+  h.put({ 3: -1 }); h.put({ 3: 0 }, 100);
+  h.recorder.back(h.values);
+  assert.deepEqual([h.recorder.at, h.recorder.move], [3, 0]);
+  h.recorder.back(h.values); h.recorder.back(h.values);
+  assert.equal(h.recorder.at, 1);
+  go(1, -1);
+  assert.equal(h.recorder.at, 3, 'not axis 3 again');
+  go(3, -1);
+  assert.equal(h.recorder.input, null);
+  h.recorder.visit(2, h.values);
+  go(2, 1);
+  assert.equal(h.recorder.input, null, 'from the review, back to it');
 });

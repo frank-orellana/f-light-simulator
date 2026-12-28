@@ -70,7 +70,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   save: [kind: RecordKind, record: AnyRecord];
   /** A check, and the mapping it corrected. */
-  saveCheck: [check: ControllerCheck, mapping: BrowserMapping | null];
+  saveCheck: [check: ControllerCheck, mapping: BrowserMapping | null, sticks: KnownInput[]];
   putCheck: [kind: CheckKind, record: CheckRecord];
   saveMany: [list: [RecordKind, AnyRecord][]];
   remove: [kind: RecordKind, id: string];
@@ -299,14 +299,14 @@ const checking = computed(() => (props.check && props.own && props.checkHere && 
   ? { own: props.own, layout: recordingNow.value.layout, system: props.checkHere } : undefined));
 /** A correction goes into this browser's own mapping when it has one: the default would not reach here. */
 const intoChecked = computed(() => { const saved = into.value.find((m) => !isAnyBrowser(m.when) && props.db.mappings.some((x) => x.id === m.id)); return checking.value && saved ? [saved] : into.value; });
-function saveCheck(list: CheckedInput[], mapping: BrowserMapping | null) {
+function saveCheck(list: CheckedInput[], mapping: BrowserMapping | null, sticks: KnownInput[]) {
   const c = checking.value;
-  if (c) emit('saveCheck', withChecked(c.own, c.layout.id, c.system, list), mapping);
+  if (c) emit('saveCheck', withChecked(c.own, c.layout.id, c.system, list), mapping, sticks);
 }
 /** Saves a recording, with the usual sticks it was made of when the controller had no inputs. */
-function saveRecording(m: BrowserMapping) {
-  const made = inputs.value.length ? [] : toRecord.value.filter((i) => m.channels.some((c) => c.input === i.id));
-  emit('saveMany', [...made.map((i): [RecordKind, AnyRecord] => ['input', i]), ['mapping', m]]);
+function saveRecording(m: BrowserMapping, sticks: KnownInput[]) {
+  const made = inputs.value.length ? [] : toRecord.value.filter((i) => m.channels.some((c) => c.input === i.id) && !sticks.some((s) => s.id === i.id));
+  emit('saveMany', [...[...made, ...sticks].map((i): [RecordKind, AnyRecord] => ['input', i]), ['mapping', m]]);
   recording.value = false;
 }
 let opened = false; // once: not again when it is unplugged and back
