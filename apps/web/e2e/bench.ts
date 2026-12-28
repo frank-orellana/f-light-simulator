@@ -330,7 +330,7 @@ try {
   servers.push(server);
   if (args.serve) {
     console.log('\nOpen this in the device\'s browser (same Wi-Fi) and tap Start:\n');
-    const urls = (server.resolvedUrls?.network ?? []).map((lan) => `${lan}${args.map === 'kbos' ? 'boston' : 'b'}`);
+    const urls = (server.resolvedUrls?.network ?? []).map((lan) => `${lan}${args.map === 'kbos' ? 'boston' : args.map ? `b?map=${args.map}` : 'b'}`);
     for (const lan of urls) console.log(`    ${lan}`);
     announce(urls, version);
     showServers();
