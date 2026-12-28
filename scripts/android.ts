@@ -8,90 +8,34 @@
 //                        another address than this computer's own on the network
 // The dev and test apps are kept for phones to update from (apps/tools/app-updates), when nothing in them is uncommitted.
 // Says first what it builds; the phone says the same in the tag at the top and in Android's App info.
-// Boston's distant scenery comes from Geodata's built places (F_LIGHT_PLACES names another copy's); what
-// is missing there, or in a format of before, is built first.
+// What it shares with the Windows apps, as their servers and Boston's scenery: appBuild.ts.
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { networkInterfaces } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
-import { DEV_FEATURES } from '../apps/web/devFeatures.ts';
-import { tileAreas } from '../apps/web/ownTiles.ts';
+import { copyFileSync, mkdirSync, statSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { findJdk, isChannel, keepApp, PORT as UPDATES_PORT } from '../apps/tools/app-updates/src/kept.ts';
 import { currentVersion } from '../apps/web/version.ts';
 import { readVersion } from '../packages/core/src/version.ts';
-import type { PlaceManifest } from '../apps/tools/geodata/src/place/manifest.ts';
+import { announce, appBuild, packedScenery, writeScenery } from './appBuild.ts';
 
 const root = resolve(import.meta.dirname, '..');
 /** Not dist: a preview may be served from there meanwhile. */
 const dist = join(root, 'apps/web/dist-android');
 const cwd = join(root, 'apps/web/android');
-const channel = process.argv.includes('--dev') ? 'dev' : process.argv.includes('--test') ? 'test' : '', test = channel === 'test';
-/** The maps whose distant scenery the test app packs. */
-const PACKED = ['kbos'];
-const TEST_STORE = 'https://maps-test.frank-orellana.com', TEST_API = 'https://api-test.frank-orellana.com';
-/** The players' store: none yet (docs/CONTENT_RELEASES.md, Maps for players). */
-const PUBLIC_STORE = '';
-/** The game's dev server on this computer, as the other devices on the network see it. */
-function local() {
-  const given = process.argv.find((a) => a.startsWith('--server='))?.slice('--server='.length);
-  if (given) return new URL(given).origin;
-  const addresses = Object.entries(networkInterfaces()).filter(([name]) => !/vethernet|wsl|docker|virtual|vpn|tailscale/i.test(name))
-    .flatMap(([, all]) => all ?? []).filter((a) => a.family === 'IPv4' && !a.internal && /^(192\.168|10|172\.(1[6-9]|2\d|3[01]))\./.test(a.address));
-  if (!addresses.length) throw new Error('This computer is on no network: give its address with --server=http://...:5173');
-  return `http://${addresses[0].address}:5173`;
-}
-const LOCAL = channel === 'dev' ? local() : '';
+const app = appBuild(), { channel } = app;
+const version = currentVersion(), { build, dirty } = readVersion(version);
+announce(app, 'Android', version);
 
-const env: NodeJS.ProcessEnv = { ...process.env };
-Object.assign(env, {
-  F_LIGHT_ANDROID_BUILD: channel,
-  F_LIGHT_ANDROID_STORE: { dev: `${LOCAL}/places-dev`, test: TEST_STORE, '': PUBLIC_STORE }[channel],
-  F_LIGHT_ANDROID_API: { dev: `${LOCAL}/api`, test: TEST_API, '': '' }[channel],
-  F_LIGHT_ANDROID_UPDATES: channel === 'dev' ? `http://${new URL(LOCAL).hostname}:${UPDATES_PORT}` : '',
-  // What the Test store has is all shown, released to players or not; and flights are recorded, for bug reports.
-  F_LIGHT_DEV_FEATURES: { dev: Object.keys(DEV_FEATURES).join(), test: 'drafts,flight-log', '': '' }[channel],
-});
+const scenery = await packedScenery(channel);
+const env: NodeJS.ProcessEnv = {
+  ...process.env,
+  F_LIGHT_APP_BUILD: channel, F_LIGHT_APP_STORE: app.store, F_LIGHT_APP_API: app.api,
+  F_LIGHT_APP_UPDATES: channel === 'dev' ? `http://${new URL(app.computer).hostname}:${UPDATES_PORT}` : '',
+  F_LIGHT_DEV_FEATURES: app.features, F_LIGHT_PACKED_TILES: scenery.areas,
+};
 const run = (command: string) => execFileSync(command, { cwd: root, env, stdio: 'inherit', shell: true });
 
-const app = `f-light ${channel || 'simulator'}`, version = currentVersion(), { build, dirty } = readVersion(version);
-console.log(`Building ${app}, ${version}\n  maps: ${test ? `${TEST_STORE}, and Boston packed` : env.F_LIGHT_ANDROID_STORE || 'only what is packed'}`);
-
-const tiles = new Map<string, Buffer>();
-if (test) {
-  const { flightTiles } = await import('../apps/tools/geodata/src/place/flightTiles.ts');
-  const { getOrBakeWorldTile } = await import('../apps/tools/geodata/src/place/onDemandTiles.ts');
-  const { LICENCE_TEXT } = await import('../apps/tools/geodata/src/place/osmLicence.ts');
-  const { PLACES_DIR } = await import('../apps/tools/geodata/src/paths.ts');
-  const { openIndex } = await import('../apps/tools/geodata/src/db.ts');
-  const db = openIndex(), tilesFrom = process.env.F_LIGHT_ANDROID_TILES; // another copy's, taken over first (app-updates)
-  const sizes = new Map<string, number>(), missing: string[] = [];
-  for (const slug of PACKED) {
-    const manifest = JSON.parse(readFileSync(join(root, 'apps/web/public/places', slug, 'place.json'), 'utf8')) as PlaceManifest;
-    // As a release to players, and the city's own 3D model with it.
-    await Promise.all(flightTiles(manifest).map(async ({ kind, tile, name }) => {
-      const newer = tilesFrom && join(tilesFrom, name), own = join(PLACES_DIR, 'tiles', name);
-      if (newer && existsSync(newer)) {
-        mkdirSync(dirname(own), { recursive: true });
-        copyFileSync(newer, own);
-      }
-      const data = await getOrBakeWorldTile(db, kind, tile, PLACES_DIR);
-      if (!data) return void missing.push(name);
-      tiles.set(`tiles/${name}`, data);
-      sizes.set(kind, (sizes.get(kind) ?? 0) + data.length);
-    }));
-  }
-  if (missing.length) console.warn(`${missing.length} tiles are not there, or could not be built: ${missing.slice(0, 5).join(', ')}...`);
-  console.log(`Packed scenery (${PACKED.join(', ')}): ${tiles.size} tiles; ` + [...sizes].map(([kind, n]) => `${kind} ${(n / 1048576).toFixed(1)} MB`).join(', '));
-  env.F_LIGHT_PACKED_TILES = JSON.stringify(tileAreas([...tiles.keys()].map((name) => name.slice('tiles/'.length))));
-  tiles.set('tiles/LICENCE.txt', Buffer.from(LICENCE_TEXT));
-}
-
 run('pnpm --filter @f-light/web exec vite build --mode android --outDir dist-android --logLevel warn');
-for (const [name, data] of tiles) {
-  const file = join(dist, name);
-  mkdirSync(dirname(file), { recursive: true });
-  writeFileSync(file, data);
-}
+writeScenery(scenery.files, dist);
 run('node scripts/places-bundle.ts --target android --dist apps/web/dist-android');
 run('node apps/tools/asset-pipeline/brand/check.ts');
 run('pnpm --filter @f-light/web exec cap sync android');
@@ -112,4 +56,4 @@ if (channel) {
   copyFileSync(built, apk);
   if (isChannel(channel)) console.log(keepApp(channel, apk, version) ? 'Phones can update to it.' : 'Not for phones to update to: it has changes not committed, or a newer one is kept.');
 }
-console.log(`${app}, ${version}\n${apk}: ${(statSync(apk).size / 1048576).toFixed(1)} MB`);
+console.log(`${app.name}, ${version}\n${apk}: ${(statSync(apk).size / 1048576).toFixed(1)} MB`);

@@ -53,7 +53,7 @@ async function build(channel: Channel) {
   if (channel === 'test') console.log(`Boston from ${newest ?? 'no copy of the repo: all of it is built now'}`);
   await run(`node scripts/android.ts --${channel}`, {
     F_LIGHT_DATA: join(repo, 'apps/tools/geodata/data'),
-    F_LIGHT_PLACES: join(repo, '.cache/android/places'), F_LIGHT_ANDROID_TILES: newest && join(newest, 'tiles'),
+    F_LIGHT_PLACES: join(repo, '.cache/android/places'), F_LIGHT_APP_TILES: newest && join(newest, 'tiles'),
     ...process.env,
     JAVA_HOME: process.env.JAVA_HOME || findJdk(repo),
   });

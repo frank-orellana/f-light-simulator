@@ -4,7 +4,7 @@
 export type Channel = 'dev' | 'test';
 export const APP_CHANNELS: readonly Channel[] = ['dev', 'test'];
 /** The computer's address for them; empty: not the dev app. */
-export const UPDATES_URL = import.meta.env.ANDROID_UPDATES ?? '';
+export const UPDATES_URL = import.meta.env.APP_UPDATES ?? '';
 
 /** As app-updates' /apps.json: the build number of each app there, and of main. */
 export interface AppUpdates { apps: Partial<Record<Channel, { build: number }>>; main?: number; building?: { channel: Channel } }

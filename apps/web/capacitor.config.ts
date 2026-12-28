@@ -6,7 +6,7 @@ const config: CapacitorConfig = {
   webDir: 'dist-android', // of its own: dist is the preview's, which may be in use
   backgroundColor: '#10192a', // before the page draws: the opening screen's, not white
   // The dev app's page is http, as this computer's servers are: one of https may not ask them for anything.
-  ...(process.env.F_LIGHT_ANDROID_BUILD === 'dev' && { server: { androidScheme: 'http' } }),
+  ...(process.env.F_LIGHT_APP_BUILD === 'dev' && { server: { androidScheme: 'http' } }),
   plugins: {
     SystemBars: {
       style: 'DARK', // light clock and icons over the game's dark menus, whatever the phone's theme
