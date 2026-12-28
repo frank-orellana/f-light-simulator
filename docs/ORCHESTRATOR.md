@@ -32,15 +32,21 @@ half of all the tokens used in the week to 2026-12-28.
   what to do and why, in Frank's words where they matter; the files and doc sections to begin with; what was already
   found out; what not to touch; how to check it; when it is done; to commit and `pnpm ship`; and to answer in under 200 words with
   commits, numbers, what was not tested and what is left.
+- **The orchestrator does not measure, debug or drive devices itself:** that is a worker's task too. Its own conversation starts
+  at about 64,000 tokens (a worker's at 38,000) and is summarized at about 115,000, so long work there is the dearest of all.
+- **A task that a worker's conversation cannot hold is too big:** one summary on the way is normal, from the third on split it.
 - **One task each.** Something new found on the way comes back in the answer, not as more work. A correction goes to the same
   worker while it is fresh (SendMessage); anything else to a new one.
 
 ## After it
-Read the diff, not only the answer. Look at the pictures of anything drawn. Then update `~/.f-light/orchestrator.md`, and
+Read the diff, not only the answer. Look at the pictures of anything drawn. What changes loading or drawing is measured on the
+devices **before** the push, against the build before it: the Quest, and the S21 Ultra at 120 fps (`pnpm devices fast`,
+[PERFORMANCE.md](PERFORMANCE.md)). Then update `~/.f-light/orchestrator.md`, and
 [todo/FRANK.md](todo/FRANK.md) when Frank should try it.
 
 ## Fresh sessions
-The orchestrator also starts afresh, when a big topic ends or its conversation passes about 150,000 tokens: write
+The orchestrator also starts afresh, when a big topic ends or, at the latest, when its conversation has been summarized twice (each
+summary writes about 80,000 tokens again, and leaves room for only some ten steps before the next): write
 `~/.f-light/orchestrator.md` first, then ask Frank to open a new session with "Read docs/ORCHESTRATOR.md and continue".
 
 ## For Frank
