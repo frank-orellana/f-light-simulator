@@ -79,6 +79,8 @@ export class MissionRunner {
   /** The engine has failed: the game flies withEngineOut from now on. */
   engineOut = false;
   private endTime: number | null = null;
+  /** When the next objective became next: the start, or when the one before it was done. */
+  private since: number;
   private prev: { time: number; position: Vec3 } | null = null;
   /** When the aircraft last came into the next objective's zone (a held zone); null when outside. */
   private entered: number | null = null;
@@ -97,6 +99,7 @@ export class MissionRunner {
     this.mission = mission;
     this.startTime = startTime;
     this.lastTime = startTime;
+    this.since = startTime;
   }
 
   on(listener: (e: MissionEvent) => void): () => void {
@@ -142,12 +145,13 @@ export class MissionRunner {
     this.lastTime = time;
     if (this.phase !== 'flying') return;
     const next = this.next();
-    // A gate can finish the mission before a failure due later in this frame.
+    // A gate can finish the mission before a failure due later in this frame. A crossing before
+    // the gate was next (the objective before it done later in the same frame) does not count.
     if (next?.trigger.kind === 'gate' && prev && !state.crashed) {
       const crossing = gateCrossing(prev.position, state.position, next.trigger.gate, { directional: !next.trigger.eitherWay });
       if (crossing?.result === 'passed') {
         const when = prev.time + crossing.t * (time - prev.time);
-        if (this.advanceClock(when)) this.done(when);
+        if (when >= this.since && this.advanceClock(when)) this.done(when);
       }
       this.advanceClock(time);
       return;
@@ -268,6 +272,7 @@ export class MissionRunner {
     this.emit({ type: 'objective', time, index: this.index, objective: objective.id });
     if (objective.cargo) this.loaded = objective.cargo === 'load';
     this.index++;
+    this.since = time;
     this.entered = null;
     this.down = false;
     this.rollout = null;
