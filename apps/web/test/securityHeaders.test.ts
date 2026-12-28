@@ -25,13 +25,17 @@ test('the policy lets the game reach its API and places, and nothing else', () =
 test('the hosted headers, as _headers and read back', () => {
   const headers = hostedHeaders('https://api.example.com/', undefined);
   assert.deepEqual(headers.map(([name]) => name), [
-    'Content-Security-Policy', 'X-Content-Type-Options', 'Referrer-Policy', 'Strict-Transport-Security', 'Permissions-Policy', 'Reporting-Endpoints',
+    'Content-Security-Policy', 'X-Frame-Options', 'X-Content-Type-Options', 'Referrer-Policy', 'Strict-Transport-Security', 'Permissions-Policy', 'Reporting-Endpoints',
   ]);
+  // Only the game's own pages may frame it (the benchmark); the Android app's policy leaves it out.
+  assert.match(Object.fromEntries(headers)['Content-Security-Policy']!, /; frame-ancestors 'self'$/);
+  assert.equal(Object.fromEntries(headers)['X-Frame-Options'], 'SAMEORIGIN');
+  assert.doesNotMatch(contentSecurityPolicy([], { inlineScripts: true }), /frame-ancestors/);
   assert.equal(Object.fromEntries(headers)['Strict-Transport-Security'], `max-age=${HSTS_MAX_AGE}`);
   assert.equal(Object.fromEntries(headers)['Permissions-Policy'], 'camera=(), display-capture=(), hid=(), midi=(), payment=(), serial=(), usb=()');
   assert.equal(Object.fromEntries(headers)['Reporting-Endpoints'], 'crash-reporting="https://api.example.com/v1/reports"');
   // Crash reports go only to an https API.
-  assert.equal(hostedHeaders('/api', undefined).length, 5);
+  assert.equal(hostedHeaders('/api', undefined).length, 6);
   const file = headersFile(headers);
   assert.match(file, /^\/\*\n {2}Content-Security-Policy: default-src 'self'; /);
   assert.deepEqual(readHeadersFile(file), headers);

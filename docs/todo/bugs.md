@@ -100,10 +100,6 @@ Left for later:
       - [ ] Safari: it may refuse the picture of the page; then the report has the 3D view alone. Untried.
       - [ ] Before players: say it in the privacy text, delete an account's reports with the account and put them in its
         export (they carry the telemetry install, `install_id`), and decide whether players' builds record flights.
-- [ ] **Security:**
-      - [ ] Frank decides: should other sites embed the game in a frame (itch.io?)? If not, add
-        `frame-ancestors 'none'` to the hosted game's policy (`apps/web/securityHeaders.ts`,
-        `hostedHeaders`; X-Frame-Options for old browsers).
 - [ ] **Good practices:**
       - [ ] Garbage in the flight step (`pnpm alloc`). Node, 2026-12-23: 1.0 to 1.7 KB a step after
         `magnitude()` replaced `Math.hypot` (which V8 boxes) and `turnBy` stopped destructuring; what
