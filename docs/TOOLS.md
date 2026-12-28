@@ -43,7 +43,7 @@ will be wanted again, add an option rather than a throwaway. `--help` after `pnp
 | Compare speed and pictures with another commit | `pnpm bench --against main~3` |
 | Know how long the start menu and the start of a flight take | `pnpm bench --menu`; `--against main~3` compares |
 | Find what makes it slow | `pnpm prof flight`: the functions, garbage, textures and meshes of one scene |
-| Know what the flight step allocates, per aircraft | `pnpm alloc` (`--aircraft whoop`, `--wind gusty`, `--field`, `--max 64` to fail above it): bytes and µs per step in Node; opt-in, too noisy for CI |
+| Know what the flight step allocates, per aircraft | `pnpm alloc` (`--aircraft whoop`, `--wind gusty`, `--field`, `--max 64` to fail above it; with `--field`, a run in which the aircraft crashes or lands, as heliPiston and tourer may, reads low): bytes and µs per step in Node; opt-in, too noisy for CI |
 | Measure on a phone, a headset or another computer | `pnpm bench --serve`, then `pnpm bench --results` |
 | Measure on a laptop without touching it | It keeps the station's page open (`pnpm bench --station`, port 4310); then `pnpm bench --on satellite` from any copy (PERFORMANCE.md, "The station") |
 | Compare with what any copy measured before, by commit | `pnpm bench --history --device s21` (PERFORMANCE.md, "Where results are kept") |
@@ -307,6 +307,7 @@ The PC ran out of memory about 20 times from 2026-12-19 to 26, with several heav
 - **What is slowing it:** `pnpm load` lists the busiest programs and the copy each belongs to. The dashboard's "Load watch"
   (`pnpm load --watch`) writes the same to `~/.f-light/load.log` when the computer struggles; `pnpm load --log` shows it.
 - **What each worker does:** `pnpm workers` (`--watch`), from the logs of the agents the orchestrator started (ORCHESTRATOR.md).
+- **What each conversation cost:** `pnpm workers --usage --hours 400`: steps, summaries, size and cost a step, sessions and workers.
 
 ## Browser test tools
 
@@ -320,7 +321,7 @@ The smoke test also takes `--browser firefox` or `--browser webkit` after a
 ## Pictures
 `pnpm shot` takes a view (`chase`, `cockpit`, `ground`), a scene of the benchmark
 (`houses`, `woods`, `overview`…), a place on the map (`--at x,z --away 60 --up 35`) or a camera
-(`--eye x,y,z --look x,y,z`). `--aircraft`, `--preset`, `--season`, `--map` and `--size` change
+(`--eye=x,y,z --look=x,y,z`; the `=` is needed when the first number is negative). `--aircraft`, `--preset`, `--season`, `--map` and `--size` change
 the rest; `--ui` keeps the buttons. With `--at`, the camera looks into the sun, so shadows fall
 towards it and show; `--sun behind` hides most of them behind what casts them.
 

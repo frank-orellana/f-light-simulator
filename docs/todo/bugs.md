@@ -3,6 +3,8 @@
 Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Decisions to keep to: [DECISIONS.md](../DECISIONS.md), section Rendering and performance. Finished items go to [DONE.md](../others/DONE.md).
 
 Known issues, to deal with later:
+- [ ] A position that is infinite hangs the game: the loops of `cellAt` in `packages/core/src/trees.ts` never end (`Infinity++` stays
+      Infinity). Nothing is known to produce one; found by reading, while testing `heightAt` (2026-12-28).
 - [ ] Chrome 160 on a real phone (for everyone from 2027-01-05), in the browser and the Android app (its WebView): does
       the game start and are the shadows there? Fixed and tried in Linux only (DECISIONS.md, "No shader function takes an array").
 - [ ] Quest 3 (2D browser): its own controllers are not gamepads outside WebXR; a RadioMaster
