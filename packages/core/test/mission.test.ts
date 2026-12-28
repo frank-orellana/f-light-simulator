@@ -364,6 +364,25 @@ test('a roll counts after rolling the other way first, and with the nose wanderi
   assert.equal(short.phase, 'flying');
 });
 
+test('a gate crossed in the frame before the objective ahead of it is done does not count', () => {
+  // What fast-check found: a takeoff late in a frame, the gate passed earlier in it on the ground,
+  // and the gate was done before the takeoff and the mission complete.
+  const runner = new MissionRunner(parseMission({ ...VARIED, objectives: [
+    { id: 'lift', trigger: { kind: 'takeoff' } },
+    { id: 'gate', trigger: { kind: 'gate', gate: { kind: 'square', position: [0, 0, 5], heading: 0, width: 10, height: 10 } } },
+  ] }));
+  const events: MissionEvent[] = [];
+  runner.on((e) => events.push(e));
+  runner.update(0, state([0, 1, 0], true));
+  runner.handle({ type: 'takeoff', id: 'pilot', time: 0.08 }, state([0, 1, 8]));
+  runner.update(0.1, state([0, 1, 10]));
+  assert.deepEqual(events.map((e) => e.objective ?? e.type), ['lift']);
+  // Flown round and through it again, it counts.
+  runner.update(5, state([0, 1, -10]));
+  runner.update(6, state([0, 1, 10]));
+  assert.deepEqual(events.map((e) => e.objective ?? e.type), ['lift', 'gate', 'complete']);
+});
+
 test('a gate flown either way counts from both sides only where the mission says so', () => {
   const gate = { kind: 'checkpoint', position: [0, 0, 20], heading: 0, width: 30, height: 12 };
   const fly = (extra: Record<string, unknown>, from: number, to: number) => {
