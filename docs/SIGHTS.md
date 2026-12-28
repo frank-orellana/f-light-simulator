@@ -166,7 +166,7 @@ Begun 2026-12-26 (Frank's report 1226-VCYSM), not published: `pnpm build-place n
   wall round the lawn, from the same scan. **The Washington Monument** (1,300 and 88): its two stones, eight windows, the lodge and fifty flags, of the published sizes.
 - **Parts made by hand:** a part's corners must not lie just below its own ground point: the game takes those down to its foundation (1.2 m), so it is counted from its lowest
   ground. One part on another ends a hair below it, or it is hollow to fly into. A part made whole may be lower than 2 m, and as large as another.
-- **Level ground under one:** the elevation grid smears a terrace out over what is beside it. A landmark names its level ground (`LINCOLN_GROUND`, `Levelled` in `terrain.ts`),
+- **Level ground under one:** the elevation grid smears a terrace out over what is beside it. A landmark names its level ground (`LINCOLN_GROUND`, `JEFFERSON_GROUND`; `Levelled` in `terrain.ts`),
   and every place's terrain file is built with it.
 - **Starts:** no runway, so full-size airplanes start flying over the Potomac; the Tourer on floats on the river; the others on lawns
   and at the foot of the Lincoln Memorial (core `starts.ts`).

@@ -6,11 +6,14 @@ import { between, block, flight, partsAt } from './handmade.ts';
 import { box, circle, stack, type Level } from './rings.ts';
 import type { GeoPoint } from './simCore.ts';
 import type { Solid } from './solid.ts';
+import type { Levelled } from './terrain.ts';
 
 /** What stands for it in the city's model. */
 export const JEFFERSON_LOT = 85122;
 /** Its corners are counted from the path north of it, level, so far from the dome's middle, m; the heights here are over the lowest ground round it, and the path so far above that. */
 const NORTH = 57, PATH = 1.2, PLACE: GeoPoint = { lat: 38.8813801 + NORTH / 110990, lon: -77.0365474, elevation: 0 };
+/** The path in front is level up to the steps, all along them: the terrain's own grid smears the lawn's height out over them. From the sea, m, as the scan has it. */
+export const JEFFERSON_GROUND: readonly Levelled[] = [-22, 0, 22].map((east) => ({ lat: PLACE.lat - 4 / 110990, lon: PLACE.lon + east / 86640, height: 3.15, radius: 12, blend: 6 }));
 /** Heights, m: the lawn, the floor, the columns' tops, the colonnade's roof. */
 const LAWN = 4.3, FLOOR = 7, COLUMNS = 19.5, ROOF = 22.9;
 /** From the middle, m: the ring of columns, the room's wall, and how wide its four openings are to each side. */
