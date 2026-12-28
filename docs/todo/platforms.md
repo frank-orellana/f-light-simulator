@@ -8,7 +8,7 @@ Use [the bundled preview](../TOOLS.md) for local play. Package the release build
 `apps/web/dist`. Keep the API endpoint explicit per target and check the installed app
 with and without connectivity.
 
-- [ ] Compare store download sizes with [the Windows inventory](../TOOLS.md#standalone-windows-test). Decide
+- [ ] Compare store download sizes with [the Windows inventory](../TOOLS.md#windows-downloads). Decide
       which places each build bundles (`bundleIn`, DECISIONS.md, Maps and content) and how updates
       work within each store's size limits.
 - [ ] Run cold launch, free flight, suspend/resume and saved profile checks on each
@@ -105,20 +105,20 @@ before building further.
       - [ ] Upload builds with SteamPipe (depots per OS); a beta branch for testing.
       - [ ] Store page assets (capsules, screenshots, trailer).
 - [ ] Packaging (tool, OSes and distribution as decided in DECISIONS.md):
-      - [P] Build per OS from one script: Windows has `pnpm desktop:installer` (electron-builder,
-            an NSIS installer, built in CI; TOOLS.md, Windows installer). Other OSes when they
+      - [P] Build per OS from one script: Windows has `pnpm desktop:build` (electron-builder,
+            an NSIS installer and a portable exe, built in CI; TOOLS.md, Windows downloads). Other OSes when they
             become targets.
-      - [ ] App icon: for now the game's favicon: `apps/web/public/icon-512.png` for the Windows
-            installer, and its goggles alone as the Android adaptive icon (`mipmap-anydpi-v26`) and
+      - [ ] App icon: for now the game's favicon: `apps/desktop/icon.ico` for Windows (made from it by
+            `asset-pipeline/brand/windowsIcon.ts`), and its goggles alone as the Android adaptive icon (`mipmap-anydpi-v26`) and
             opening screen (`values/styles.xml`) (Frank, 2026-12-23: "see how it goes"). Revisit
-            before the closed beta: a final icon, and the desktop window's icon when run unpackaged.
+            before the closed beta: a final icon.
       - [ ] Windows code signing (Microsoft's Artifact Signing, about $10 a month, or an OV
             certificate; waits for the LLC and its accounts). The Microsoft Store's MSIX package
             needs none: the Store signs it.
       - [ ] macOS signing and notarisation, if macOS is a target.
       - [ ] Linux build for the Steam Deck, if Linux is a target.
       - [P] Auto-update for the direct download: built (`apps/desktop/update.cjs`, electron-updater;
-            TOOLS.md, Windows installer, "Auto-update"), off in Steam launches and in builds without
+            TOOLS.md, Windows downloads, "Auto-update"), off in Steam launches and in builds without
             `FLIGHT_UPDATE_URL`. CI runs the check against an address that never answers. Left:
             - [ ] Frank: the feed's R2 folder is `desktop/windows/` beside the places for now (Frank,
                   2026-12-23: "ok for now"); confirm it, and its public address, at the first

@@ -166,29 +166,25 @@
         }
       ]
     },
-    "desktop:build": {
-      "summary": "Builds the web app in preview mode into apps/desktop/dist for the Electron desktop prototype, with only the places bundled in desktop and origins.json for its content security policy.",
-      "details": "Run this before `desktop` whenever you make changes to apps/web.",
-      "category": "app",
-      "runnable": true
-    },
     "desktop": {
-      "summary": "Launches the unpackaged Windows Electron desktop prototype from apps/desktop/dist.",
-      "details": "Does NOT rebuild automatically — run `desktop:build` first after web changes. Downloads Electron on first run. Start the local API separately if you need API features.",
+      "summary": "Builds the web app in preview mode into apps/desktop/dist and opens it in Electron, not packaged.",
+      "details": "Only the places bundled in desktop. Downloads Electron on first run. Start the local API separately if you need API features.",
       "category": "app",
-      "runnable": true
+      "runnable": true,
+      "supportsArgs": true,
+      "params": [
+        { "name": "--no-build", "description": "Opens the last one built, without building it again." }
+      ]
     },
-    "desktop:windows": {
-      "summary": "Builds an offline standalone Windows test folder under apps/desktop/.perf/windows-*/ and runs its smoke test.",
-      "details": "Builds apps/web/dist in offline mode (no API/remote places), keeps only the places bundled in desktop, checks branding, packages f-light.exe with Electron, and verifies it boots and flies.",
-      "category": "app",
-      "runnable": true
-    },
-    "desktop:installer": {
-      "summary": "Builds the Windows installer (electron-builder, NSIS) from the offline web build under apps/desktop/.perf/release-*/ and runs the smoke test on the app it installs.",
-      "details": "Windows only. Same web build as desktop:windows (offline mode, desktop places, branding check), then f-light-setup-<version>.exe and win-unpacked/f-light.exe. One-click install for the current user. Unsigned. Set FLIGHT_UPDATE_URL (an https folder) to build it with auto-update; the build then lists latest.yml, the installer and its .blockmap to upload there.",
+    "desktop:build": {
+      "summary": "Makes the Windows downloads in apps/desktop/out: the installer (f-light-setup-<version>.exe) and a portable exe, then runs the smoke test on the app in them.",
+      "details": "Windows only. The offline game (no API or remote places), its branding and every packed place checked. Each build replaces the one before; the last lines are the paths and sizes of both files. Unsigned. Set FLIGHT_UPDATE_URL (an https folder) to build the installer with auto-update; the build then lists latest.yml, the installer and its .blockmap to upload there.",
       "category": "release",
-      "runnable": true
+      "runnable": true,
+      "supportsArgs": true,
+      "params": [
+        { "name": "--no-smoke", "description": "Without the smoke test, which opens the game for some 20 seconds." }
+      ]
     },
     "measure-trees": {
       "summary": "Counts the trees that stand on streets and buildings, for each built place and the world's tree tiles around it, with file sizes.",
@@ -238,7 +234,7 @@
       "runnable": true,
       "supportsArgs": true,
       "params": [
-        { "name": "[executable]", "description": "A packaged app to test instead of apps/desktop run by Electron (pnpm desktop:windows and the installer pass the app they made)." }
+        { "name": "[executable]", "description": "A packaged app to test instead of apps/desktop run by Electron (pnpm desktop:build passes the one it made)." }
       ]
     },
     "build": {

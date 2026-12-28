@@ -109,7 +109,9 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
   Windows updates go through Squirrel and an update server. The same config can make an MSIX
   package for the Microsoft Store later (the Store signs and updates that one), and an AppImage
   for the Steam Deck if Linux becomes a target. Steam builds turn the updater off: Steam updates
-  them. Built by `pnpm desktop:installer` (`apps/desktop/installer.ts`).
+  them. Built by `pnpm desktop:build` (`apps/desktop/build.ts`), with a portable exe
+  beside the installer: one file, unpacked once per build by our own script (`portable.nsi`), as
+  electron-builder's portable target unpacks on every start.
 
 ## Online
 

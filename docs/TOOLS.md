@@ -17,9 +17,8 @@ will be wanted again, add an option rather than a throwaway. `--help` after `pnp
 | Use a USB device another agent may be using | `pnpm devices status`, then `pnpm devices lock SERIAL --why "..."` before driving it, `pnpm devices unlock SERIAL` after. Locks: `C:\dev\flight-simulator\data\misc\device-locks.json`; they run out (30 min, `--for 2h`). A lock turns a phone to landscape (`--portrait`: not), unlocking puts its rotation back |
 | Drive a Quest 3 nobody is wearing | `adb -s SERIAL shell svc power stayon true` keeps it awake on USB; `am broadcast -a com.oculus.vrpowermanager.prox_close` makes it count as worn (`prox_open` undoes it); `input keyevent KEYCODE_WAKEUP` wakes it. Not enough alone: a headset lying still is flagged idle by its tracking ("very close rotation") within minutes, and pages then get no frames (rAF 0) until someone moves it (a locked system setting). Answer its "travel mode" and "position in room" dialogs in the headset |
 | Build and test on an Android device | `pnpm android`, install with adb, then `pnpm android:smoke SERIAL` ([instructions](#android-debug-build)) |
-| Build and run the Windows Electron prototype | `pnpm desktop:build` then `pnpm desktop`; build again after web changes |
-| Build and test a standalone Windows folder | `pnpm desktop:windows` ([details](#standalone-windows-test)) |
-| Build the Windows installer | `pnpm desktop:installer` ([details](#windows-installer)) |
+| Try the desktop app | `pnpm desktop`: builds the game and opens it in Electron ([details](#desktop-app)); `--no-build` opens the last one |
+| Make the Windows downloads | `pnpm desktop:build`: an installer and a portable exe in `apps/desktop/out`, then the smoke test (`--no-smoke`: without) ([details](#windows-downloads)) |
 | Update the Android dev and test apps from the phone | App updates in the dashboard, or `pnpm --filter app-updates dev`; on the phone, the dev app's Settings, General ([how](#updating-from-the-phone)) |
 | Check the combined size of places, race courses and scenery | `pnpm places:bundle --target android` (`web`, `android`, `ios`, `desktop`, `steam`, `quest`), from place settings and `content/targets.json` (Geodata Releases), dependencies included. `pnpm android` and the desktop builds run it with `--dist`, which verifies content files and removes the other places from the build |
 | Test the desktop bundle | `pnpm desktop:smoke` with the local API running: a temporary profile, checks the API and sandbox, flies and closes |
@@ -91,7 +90,7 @@ With no options it is the game as players get it. `pnpm preview --dev` builds a 
 latest, with the developer features, and no reload as code changes. One by one: `--drafts` (places not
 published yet, unreleased modes, aircraft and maps), `--flight-log` (save, open and play flights),
 `--frame-rate` (shown from the start). The tag at the top of the screen then says `snapshot`. Other builds in
-preview mode (`desktop:build`) take the same names from `F_LIGHT_DEV_FEATURES=drafts,flight-log`.
+preview mode (`pnpm desktop`) take the same names from `F_LIGHT_DEV_FEATURES=drafts,flight-log`.
 
 A USB Quest with debugging on: `adb reverse tcp:4173 tcp:4173`, then
 `http://localhost:4173/?debug=1&xr=1` in the headset browser (the printed port throughout). Plain
@@ -193,39 +192,36 @@ native Back opening the menu (audio context state, not speaker output).
 Release builds are shrunk by R8, which debug builds are not: after changing native code or
 plugins, try a release build too (`gradlew assembleRelease`, signed with the debug key).
 
-## Desktop prototype
+## Desktop app
 
-`pnpm desktop:build` builds the preview configuration into `apps/desktop/dist`; `pnpm desktop`
-opens it through `flight://game/` with no web server (an unpackaged test build, its own saved
-profile; Electron downloads on first use). For local API features and the smoke test, leave
-`pnpm preview` or `pnpm dev` running, or `pnpm --filter @f-light/server dev` in another terminal
-(a custom `API_PORT` in both).
+`pnpm desktop` builds the preview configuration into `apps/desktop/dist` and opens it through
+`flight://game/` with no web server (not packaged, its own saved profile; Electron downloads on
+first use). For local API features and the smoke test, leave `pnpm preview` or `pnpm dev` running,
+or `pnpm --filter @f-light/server dev` in another terminal (a custom `API_PORT` in both).
 
-### Standalone Windows test
+### Windows downloads
 
-Run `pnpm desktop:windows` on Windows. It builds the offline game into `apps/web/dist`,
-runs the brand check, then makes a fresh `apps/desktop/.perf/windows-*/` folder and smoke-tests it.
-Open the printed `f-light.exe` or copy **the whole folder** to a test PC (no pnpm or Worker
-needed). Remove old test folders when done. Run the normal web build again before deploying web
-files: it shares the output directory.
+Run `pnpm desktop:build` on Windows. It builds the offline game (no API or remote places; the shell
+answers 404 for them), checks branding and every packed place, and has electron-builder
+(`apps/desktop/build.ts`, DECISIONS.md, Desktop) replace `apps/desktop/out/`:
 
-The offline build has no API or remote places, and its shell blocks the local proxy. Its profile
-is under `f-light-offline`, apart from the development window's. Unsigned, Electron's prebuilt
-runtime and `resources/app`.
+- `f-light-setup-<version>.exe`, the installer: one click, no administrator, for the current Windows
+  user, with a Start menu entry.
+- `f-light-portable-<version>.exe`, the game in one file. A build's first start unpacks it into
+  `%LOCALAPPDATA%\f-light simulator portable` (410 MB) and shows a progress bar for some 6 s; later
+  starts take under a second. A newer build replaces the older one there; delete the folder
+  with the exe when done with it.
+- `win-unpacked/`, the app in both, whose `f-light.exe` the smoke test flies.
 
-### Windows installer
-
-Run `pnpm desktop:installer` on Windows. It makes the same offline build as `desktop:windows`,
-then electron-builder (`apps/desktop/installer.ts`, DECISIONS.md, Desktop) writes a fresh
-`apps/desktop/.perf/release-*/out/` with `f-light-setup-<version>.exe` and `win-unpacked/`, the
-app it installs, and runs the smoke test on `win-unpacked/f-light.exe`. The installer needs one
-click and no administrator: it installs for the current Windows user, with a Start menu entry,
-and the player profile lives under `f-light simulator` in the user's app data. CI builds it on
-every pull request. It is unsigned (Windows SmartScreen warns; todo/platforms.md, Packaging).
+The last lines printed are the two files with their sizes. Installed and portable share the player
+profile, `f-light simulator` in the user's app data. The build number is the last part of the files'
+version in Windows' Properties, and in the tag at the top of the game. CI builds them on every pull
+request, and flies the app installed, and unpacked by the portable exe. They are unsigned (Windows
+SmartScreen warns; todo/platforms.md, Packaging).
 
 **Auto-update.** Build with `FLIGHT_UPDATE_URL` set to the https folder the update files will be
 served from, for example a `desktop/windows/` folder beside the places on R2:
-`$env:FLIGHT_UPDATE_URL = "https://<your host>/desktop/windows/"; pnpm desktop:installer` in
+`$env:FLIGHT_UPDATE_URL = "https://<your host>/desktop/windows/"; pnpm desktop:build` in
 PowerShell. The address goes into the app, and the build prints the three files to upload to that
 folder: `latest.yml`, `f-light-setup-<version>.exe` and its `.blockmap`. Upload each new version's
 three (the new `latest.yml` replaces the old one; older installers can stay). An installed copy
@@ -234,7 +230,7 @@ installs it when the game is closed, showing nothing (`apps/desktop/update.cjs`)
 when Steam starts it, and a build without the variable never checks. A new version needs a higher
 `version` in `apps/web/package.json`, or it is not seen as newer: `pnpm version:bump` (or `minor`, `major`,
 `0.4.0`) raises it there and in the desktop app and core together. Without the variable, the build
-says so and the installer does not update itself.
+says so and the installed app does not update itself. The portable exe never does.
 
 The shell's rules are in `apps/desktop/policy.cjs`, tested by `pnpm --filter @f-light/desktop test`
 (part of `pnpm check`): the content security policy (the game's origin plus `origins.json`, which

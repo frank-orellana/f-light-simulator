@@ -14,9 +14,8 @@ check), live in `apps/tools/`.
     pnpm dev         # web http://localhost:5173 (phone: the "Network" URL) + API on :8787
     pnpm preview     # build and play on http://localhost:4173 + local API on :8787
     pnpm android     # offline debug APK (JDK 21 and Android SDK, see docs/TOOLS.md)
-    pnpm desktop:build  # build the Windows Electron prototype (repeat after web changes)
-    pnpm desktop        # launch it, using the local API if running
-    pnpm desktop:windows  # build and test a standalone offline Windows folder
+    pnpm desktop        # build and open the desktop app, using the local API if running
+    pnpm desktop:build  # make the Windows downloads: an installer and a portable exe
     pnpm check       # lint, types and tests of what changed (--full: of every project)
     pnpm build       # type-check and production build
 

@@ -1,7 +1,7 @@
 // The direct download's auto-update (docs/DECISIONS.md, Desktop packaging tool): electron-updater
 // reads latest.yml from the feed that electron-builder wrote into resources/app-update.yml,
 // downloads a newer installer in the background and installs it when the game quits. Nothing is
-// shown. installer.ts bundles this file with electron-updater into the packaged app; main.cjs
+// shown. build.ts bundles this file with electron-updater into the packaged app; main.cjs
 // loads it only there (policy.cjs, checksForUpdates).
 const { autoUpdater } = require('electron-updater');
 

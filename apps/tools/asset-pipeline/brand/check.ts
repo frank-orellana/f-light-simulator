@@ -23,8 +23,8 @@ const TEXT = new Set([
   '.java', '.kt', '.gradle', '.kts', '.properties', '.pro',
 ]);
 // Dependencies, local data and build output that isn't shipped (Gradle's build/ and caches;
-// the desktop app's .perf/ test builds, whose web files are dist/'s, checked above).
-const SKIP_DIRS = new Set(['node_modules', '.wrangler', 'docs', 'build', '.gradle', '.idea', '.perf']);
+// the desktop app's downloads in out/, checked before they are packed).
+const SKIP_DIRS = new Set(['node_modules', '.wrangler', 'docs', 'build', '.gradle', '.idea', 'out']);
 
 const problems: string[] = [];
 function check(path: string) {

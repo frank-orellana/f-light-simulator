@@ -45,7 +45,7 @@ then open http://localhost:5173 on the phone (localhost counts as secure). Lock 
 5. Android app (`pnpm android`): fly, press Home, open the app again: the same (Capacitor's
    pause).
 6. Quest browser (2D): fly, press the Meta button and open another app, come back: the same.
-7. Desktop app (`pnpm desktop:build`, `pnpm desktop`): minimising does not pause (Electron
+7. Desktop app (`pnpm desktop`): minimising does not pause (Electron
    never says the page is hidden; another item). Not a failure.
 
 ## 4. Rotate button in the Android app (needs the Android app)

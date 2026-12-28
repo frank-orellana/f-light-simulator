@@ -34,7 +34,7 @@ As part 2, in Firefox. It has its own mapping, so what Chrome showed does not co
 
 ## 4. Bluetooth, the desktop app
 The controller manager does not run inside the desktop app, so this one is checked in the game.
-1. Radio paired with the PC. `pnpm desktop:build`, then `pnpm desktop`.
+1. Radio paired with the PC. `pnpm desktop`.
 2. Settings, Controls, Controller config, **Load its usual controls** (a setup saved before would hide
    the built-in one). Do not save.
 3. Push the right stick forward and read Pitch: below zero is right (nose down), above zero is reversed.

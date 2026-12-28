@@ -74,10 +74,21 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm desktop:windows
-      # The installer from the same web build (pnpm desktop:installer without the rebuild), and
-      # the smoke test on the app it installs. Its update feed is an address that never answers
-      # (.invalid), so the app's update check runs and fails quietly while it flies.
-      - run: node apps/desktop/installer.ts
+      # The installer and the portable exe, and the smoke test on the app in them. The update feed is an address that
+      # never answers (.invalid), so the app's update check runs and fails quietly while it flies.
+      - run: pnpm desktop:build
         env:
           FLIGHT_UPDATE_URL: https://updates.invalid/desktop/windows/
+      # Both as a player starts them: installed, and unpacked by the portable exe.
+      - shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Start-Process -Wait (Get-Item apps/desktop/out/f-light-setup-*.exe).FullName -ArgumentList /S
+          node apps/desktop/smoke.ts (Get-ChildItem $env:LOCALAPPDATA/Programs -Recurse -Filter f-light.exe).FullName
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          # Not -Wait: that also waits for the game it opens.
+          (Start-Process -PassThru (Get-Item apps/desktop/out/f-light-portable-*.exe).FullName).WaitForExit()
+          $app = (Get-ChildItem "$env:LOCALAPPDATA/f-light simulator portable" -Recurse -Filter f-light.exe).FullName
+          Get-Process f-light | Stop-Process
+          node apps/desktop/smoke.ts $app
+          exit $LASTEXITCODE
