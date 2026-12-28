@@ -31,10 +31,10 @@ export const training = {
       drag: (left: boolean, way: HowWay) => `drag the ${left ? 'left' : 'right'} stick ${HOW_WAY_EN[way]}`,
       keys: (keys: string) => `press ${keys}`,
       menuRemote: 'the Menu button, left remote',
-      menuKey: (key: string) => `press ${key}`,
-      menuButton: 'the pause button',
       menuStart: 'the Start button',
     },
+    // At the Menu button on a flat screen, an arrow to it.
+    pauseNote: 'Pause any time',
     banners: {
       start: "Let's get started!",
       pause: (how: string) => `Pause any time: ${how}`,

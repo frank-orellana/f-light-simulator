@@ -32,14 +32,25 @@ export interface TrainingDeps {
   fly: (choice: FlightChoice) => Promise<void>;
 }
 
+/** How long the note at the Menu button stays, ms: read, and its button found. */
+const PAUSE_NOTE_MS = 6000;
+
 export function useTraining(deps: TrainingDeps) {
   let trainingRunner: TrainingRunner | null = null;
   // The lesson's, the race's and the mission's snapshots are new every frame: in the template read
   // them only inside <Live>, else the whole page renders every frame; what seldom changes is below.
   const trainingSnapshot = ref<TrainingSnapshot | null>(null);
   const inLesson = computed(() => !!trainingSnapshot.value);
-  /** A lesson's step is showing where pause is ("Your controller"): the Menu button and its key light up. */
+  /** In VR a lesson's step is showing where pause is ("Your controller"): the Menu button of the remote lights up. */
   const showingPause = computed(() => trainingSnapshot.value?.phase === 'running' && trainingSnapshot.value.banner === 'pause');
+  /** The same on a flat screen, over the next step: a note at the Menu button, for a few seconds. */
+  const pauseNote = ref(false);
+  let pauseNoteEnds = 0;
+  function showPauseNote(on: boolean) {
+    clearTimeout(pauseNoteEnds);
+    pauseNote.value = on;
+    if (on) pauseNoteEnds = window.setTimeout(() => { pauseNote.value = false; }, PAUSE_NOTE_MS);
+  }
   /** The lesson shows no flight readouts (the player watches the aircraft). */
   const lessonMinimal = computed(() => trainingSnapshot.value?.hud === 'minimal');
   const trainingUnlocked = ref<AchievementSpec[]>([]);
@@ -61,7 +72,19 @@ export function useTraining(deps: TrainingDeps) {
   };
 
   // The pause menu opened: a lesson's step teaching it passes ("Your controller").
-  watch(deps.flying, (now) => { if (!now) trainingRunner?.notePause(); });
+  watch(deps.flying, (now) => {
+    if (now) return;
+    trainingRunner?.notePause();
+    showPauseNote(false);
+  });
+
+  watch(deps.inVr, (now) => {
+    if (now) showPauseNote(false);
+    if (!trainingRunner) return;
+    trainingRunner.setHeadset(now);
+    trainingSnapshot.value = trainingRunner.snapshot();
+    showTraining(trainingSnapshot.value);
+  });
 
   watch(deps.view, (next) => {
     if (!trainingRunner || applyingTrainingView) return;
@@ -120,6 +143,7 @@ export function useTraining(deps: TrainingDeps) {
   function stopTraining() {
     reportLessonEnd();
     trainingRunner = null;
+    showPauseNote(false);
     trainingSnapshot.value = null;
     trainingViewLocked = false;
     vrLessonChase.value = false;
@@ -149,6 +173,8 @@ export function useTraining(deps: TrainingDeps) {
       nextLessonInTrack(lesson.id),
     );
     runner.skipIntro = deps.profile.value.skipControlsIntro;
+    runner.setHeadset(deps.inVr.value);
+    showPauseNote(false);
     trainingUnlocked.value = [];
     trainingUserChangedView = false;
     lastLessonStepView = null;
@@ -161,6 +187,8 @@ export function useTraining(deps: TrainingDeps) {
         if (!trainingUserChangedView && stepView !== lastLessonStepView) {
           setTrainingView(stepView);
         }
+      } else if (e.type === 'step_left_out') {
+        showPauseNote(e.stepId === 'pause');
       } else if (e.type === 'gate_passed') {
         deps.feel('gate');
       } else if (e.type === 'step_completed') {
@@ -241,6 +269,7 @@ export function useTraining(deps: TrainingDeps) {
     trainingSnapshot,
     inLesson,
     showingPause,
+    pauseNote,
     lessonMinimal,
     trainingUnlocked,
     trainingComplete,

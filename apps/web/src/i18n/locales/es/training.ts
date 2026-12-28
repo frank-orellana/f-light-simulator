@@ -32,10 +32,10 @@ export const training = {
       drag: (left: boolean, way: HowWay) => `arrastra la palanca ${left ? 'izquierda' : 'derecha'} ${HOW_WAY_ES[way]}`,
       keys: (keys: string) => `pulsa ${keys}`,
       menuRemote: 'el botón Menú del control izquierdo',
-      menuKey: (key: string) => `pulsa ${key}`,
-      menuButton: 'el botón de pausa',
       menuStart: 'el botón Start',
     },
+    // Junto al botón Menú en una pantalla plana, con una flecha hacia él.
+    pauseNote: 'Pausa cuando quieras',
     banners: {
       start: '¡Empecemos!',
       pause: (how: string) => `Pausa cuando quieras: ${how}`,

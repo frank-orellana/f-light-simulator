@@ -139,12 +139,6 @@ function controlHow(control: ControlName, direction: number, inputKind: Training
   return inputKind === 'touch' ? how.drag(left, way) : how.stick(left, way);
 }
 
-/** How to open the pause menu, in words for a banner. */
-function menuHow(inputKind: TrainingInputKind, inVr: boolean): string {
-  if (inVr) return t.training.how.menuRemote;
-  return inputKind === 'keyboard' ? t.training.how.menuKey(keyLabel('Escape')) : t.training.how.menuButton;
-}
-
 /** The step's banner in words: its text, given how to move the step's control. */
 function bannerText(s: TrainingSnapshot, inputKind: TrainingInputKind, stickMode: StickMode, remotes?: RemoteCuesFor, menu?: string): string {
   if (!s.banner) return '';
@@ -154,8 +148,8 @@ function bannerText(s: TrainingSnapshot, inputKind: TrainingInputKind, stickMode
   if (typeof words !== 'function') return words ?? s.banner;
   const h = s.controlHint;
   const control = h?.control === 'collective' ? 'throttle' : h?.control;
-  // The pause beat names the menu; the others the step's control.
-  const how = s.banner === 'pause' ? menu ?? menuHow(inputKind, !!remotes)
+  // The pause beat (in VR only) names the menu; the others the step's control.
+  const how = s.banner === 'pause' ? menu ?? t.training.how.menuRemote
     : control === 'roll' || control === 'pitch' || control === 'yaw' || control === 'throttle'
       ? controlHow(control, h!.direction, inputKind, stickMode, remotes) : '';
   // A control used beside it (a turn's rudder), in words too.
@@ -168,7 +162,7 @@ function bannerText(s: TrainingSnapshot, inputKind: TrainingInputKind, stickMode
 
 /**
  * remotes: in VR, so the words name the remotes' sticks and triggers. menu: how to pause, in
- * words, when not the usual for inputKind (a gamepad in VR, where the page's button is not seen).
+ * words, when not on the remotes (a gamepad in VR).
  */
 export function trainingCopy(s: TrainingSnapshot, inputKind: TrainingInputKind, stickMode: StickMode, remotes?: RemoteCuesFor, menu?: string): TrainingCopy {
   const words = t.training.steps[s.promptKey as keyof typeof t.training.steps] ?? checklistCopy(s);

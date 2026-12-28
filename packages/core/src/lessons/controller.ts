@@ -68,9 +68,10 @@ export function openingSteps(pilot?: LessonStep['pilot']): LessonStep[] {
   const shared = { view: 'chase' as const, freeze: true, intro: true, scoreWeight: 0, ...(pilot && { pilot }) };
   return [
     { ...shared, id: 'start', promptKey: 'rcPlaneController.start', banner: 'start', sceneStart: true, goal: { kind: 'wait', seconds: 2.5 } },
-    // Shown, never required: it moves on by itself, or at once when the player pauses.
+    // Shown, never required: it moves on by itself, or at once when the player pauses. A flat screen has a
+    // note at the button instead, over the next step.
     {
-      ...shared, id: 'pause', promptKey: 'rcPlaneController.pause', banner: 'pause',
+      ...shared, id: 'pause', headsetOnly: true, promptKey: 'rcPlaneController.pause', banner: 'pause',
       goal: { kind: 'any', goals: [{ kind: 'wait', seconds: 4 }, { kind: 'pause' }] },
     },
   ];

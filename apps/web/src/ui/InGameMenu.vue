@@ -22,8 +22,8 @@ const props = defineProps<{
   race?: boolean;
   /** In a mission: Reset restarts the mission. */
   mission?: boolean;
-  /** A lesson is showing where pause is: the Menu button pulses. */
-  beckon?: boolean;
+  /** A lesson says where pause is: these words under the Menu button, which pulses. */
+  pauseNote?: string;
   /** Current flight assist mode; shown as a quick cycle button outside lessons when not controlled by a switch. */
   assist?: AssistLevel;
   assistBySwitch?: boolean;
@@ -48,10 +48,13 @@ const resetName = () => (props.training ? t.inGame.restartLesson : props.race ? 
 
 <template>
   <nav class="qb" :aria-label="t.inGame.menu">
-    <button :aria-label="t.inGame.menu" :class="{ beckon }" @click="emit('menu')">
-      <span class="ic" aria-hidden="true">☰</span><span class="lbl">{{ t.inGame.menu }}</span>
-      <kbd v-if="keyHints">{{ keyLabel('Escape') }}</kbd>
-    </button>
+    <div class="menu-at">
+      <button :aria-label="t.inGame.menu" :class="{ beckon: pauseNote }" @click="emit('menu')">
+        <span class="ic" aria-hidden="true">☰</span><span class="lbl">{{ t.inGame.menu }}</span>
+        <kbd v-if="keyHints">{{ keyLabel('Escape') }}</kbd>
+      </button>
+      <Transition name="note"><div v-if="pauseNote" class="note"><p role="status">{{ pauseNote }}</p></div></Transition>
+    </div>
     <button :aria-label="resetName()" @click="emit('reset')">
       <span class="ic" aria-hidden="true">↺</span><span class="lbl">{{ t.reset }}</span>
       <kbd v-if="keyHints">{{ keyLabel(keyHints.reset) }}</kbd>
@@ -89,6 +92,17 @@ button {
 button:focus-visible { outline: 3px solid #6fd0ff; outline-offset: 2px; }
 button.beckon { border-color: #ffaa44; color: #ffaa44; animation: beckon 1s ease-in-out infinite; }
 @keyframes beckon { 50% { box-shadow: 0 0 0 6px #ffaa4466; } }
+/* Hung from the button, its arrow at the button's middle: wherever the button is, so is the note. */
+.menu-at { position: relative; display: flex; }
+.note { position: absolute; inset: calc(100% + 11px) 0 auto; pointer-events: none; }
+.note p { width: max-content; margin: 0; padding: 7px 12px; border-radius: 10px; background: #ffaa44; color: #14100a; font-weight: 700; }
+.note::before {
+  content: ''; position: absolute; left: 50%; bottom: 100%; margin-left: -8px;
+  border: 8px solid transparent; border-top: 0; border-bottom-color: #ffaa44;
+}
+.note-enter-active, .note-leave-active { transition: opacity 400ms ease; }
+.note-enter-from, .note-leave-to { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { button.beckon { animation: none; } }
 kbd { margin-left: 0; }
 .ic { font-size: 18px; line-height: 1; }
 

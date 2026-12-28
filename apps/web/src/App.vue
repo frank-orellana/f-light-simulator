@@ -340,7 +340,7 @@ const training = useTraining({
   getRenderer: () => renderer, feel, save, showHint, fly,
 });
 const {
-  trainingSnapshot, inLesson, showingPause, lessonMinimal, trainingUnlocked, trainingComplete, vrLessonChase,
+  trainingSnapshot, inLesson, pauseNote, lessonMinimal, trainingUnlocked, trainingComplete, vrLessonChase,
   placeLessonPilot, showTraining, startTraining, replayLesson, retryTrainingStep, skipTrainingStep, startNextLesson,
 } = training;
 const steerCue = steady(() => trainingSnapshot.value?.steerCue ?? null);
@@ -1409,7 +1409,7 @@ onErrorCaptured((_err, instance) => {
   <InGameMenu
     v-if="flying && !previewSlug && buttonsShown" v-model:view="view" v-model:speed="speed"
     :speeds="SPEEDS" :fpv="flownFpv" :views="flownViews" :training="inLesson" :race="inRace" :mission="inMission"
-    :beckon="showingPause" :assist="inRace ? undefined : flownLevel" :assist-by-switch="status.assistBySwitch"
+    :pause-note="pauseNote ? (startPauses() ? t.training.banners.pause(t.training.how.menuStart) : t.training.pauseNote) : undefined" :assist="inRace ? undefined : flownLevel" :assist-by-switch="status.assistBySwitch"
     @menu="flying = false" @reset="playerReset" @cycle-assist="cycleAssist"
   />
 
@@ -1438,7 +1438,7 @@ onErrorCaptured((_err, instance) => {
     </div>
     <Live><TrainingHud
       v-if="flying && trainingSnapshot" :snapshot="trainingSnapshot"
-      :input-kind="trainingInputKind" :stick-mode="profile.stickMode"
+      :input-kind="trainingInputKind" :stick-mode="profile.stickMode" :under-note="pauseNote"
       @retry-step="retryTrainingStep" @restart-lesson="replayLesson" @skip-step="skipTrainingStep"
     /></Live>
     <Live><RaceHud v-if="flying && raceSnapshot && !raceDone && !raceLoading" :snapshot="raceSnapshot" /></Live>

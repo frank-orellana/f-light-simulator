@@ -60,8 +60,6 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
           - [ ] The same for every lesson: each moment shows and asks only what it teaches. Only the five "Your
                 controller" lessons have still steps; the other 19 have none.
           - [ ] The tags say the parts' own names: "Watch the rudder" (the fin is the part that does not move).
-          - [ ] Flat screen: "Pause any time" is in the way and does not say where the button is. Instead a small note
-                pointing at the Pause button, the game going on, which fades by itself. VR's is good as it is.
       - [ ] See every lesson step by step without playing it (Frank, 2026-12-27): `pnpm lessons`, text made from the
             lessons' code, so it cannot go out of date; later with a picture of each step (`pnpm storyboard`, now
             only "How to fly").

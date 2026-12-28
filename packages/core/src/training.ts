@@ -344,6 +344,8 @@ export interface LessonStep {
   fade?: boolean;
   /** A scene's first step: a failure (or timeout) in the scene goes back here, to its checkpoint. */
   sceneStart?: boolean;
+  /** Only played in a headset: a flat screen says it another way (event step_left_out). Never a lesson's last. */
+  headsetOnly?: boolean;
 }
 
 /** A label pointing at a part of the aircraft, textKey its i18n key. */
@@ -448,6 +450,8 @@ export type TrainingEvent =
   | { type: 'step_started'; stepIndex: number; stepId: string }
   | { type: 'gate_passed'; gateIndex: number; totalGates: number }
   | { type: 'step_completed'; stepIndex: number; stepId: string }
+  /** A headset's step (LessonStep.headsetOnly), not shown on a flat screen: the next one starts. */
+  | { type: 'step_left_out'; stepId: string }
   | { type: 'step_failed'; stepIndex: number; reasonKey: string }
   | { type: 'lesson_completed'; tutorialId: string; elapsed: number; attempts: number; grade: LessonGrade }
   | { type: 'spawn_requested'; spawn: ResolvedSpawn };
@@ -1108,6 +1112,19 @@ export class TrainingRunner {
     return null;
   }
 
+  /** Played in a headset (LessonStep.headsetOnly); left out: the one just passed over. */
+  private headset = false;
+  private leftOut: number | null = null;
+
+  /** Into the headset or out of it. One entered right after a headset's step was left out goes back to it. */
+  setHeadset(on: boolean) {
+    if (on === this.headset) return;
+    this.headset = on;
+    if (this.phase !== 'running') return;
+    if (on && this.leftOut === this.stepIndex - 1) this.enterStep(this.leftOut, false);
+    else if (!on && this.currentStep.headsetOnly) this.enterStep(this.stepIndex, true);
+  }
+
   /** Advances to the next step (awards 0 points for the skipped step). */
   skipStep() {
     if (this.phase === 'lesson_complete') return;
@@ -1160,6 +1177,11 @@ export class TrainingRunner {
   private courseGuideCache = new Map<string, TrainingMarker | null>();
 
   private enterStep(index: number, allowTeleport: boolean, keepRetries = false) {
+    this.leftOut = null;
+    if (this.lesson.steps[index].headsetOnly && !this.headset) {
+      this.emit({ type: 'step_left_out', stepId: this.lesson.steps[index].id });
+      this.leftOut = index++;
+    }
     this.stepIndex = index;
     this.phase = 'running';
     this.stepTime = 0;

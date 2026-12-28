@@ -12,6 +12,8 @@ const props = defineProps<{
   snapshot: TrainingSnapshot;
   inputKind: TrainingInputKind;
   stickMode: StickMode;
+  /** The note at the Menu button (InGameMenu.vue) is where the card would be: it makes room. */
+  underNote?: boolean;
 }>();
 const emit = defineEmits<{ retryStep: []; restartLesson: []; skipStep: [] }>();
 
@@ -29,7 +31,7 @@ const banner = computed(() => (props.snapshot.phase === 'failed' ? copy.value.fa
     v-if="snapshot.phase !== 'lesson_complete'"
     ref="card"
     class="training-hud"
-    :class="[snapshot.phase, { minimal }]"
+    :class="[snapshot.phase, { minimal, 'under-note': underNote }]"
     :data-step="snapshot.stepId"
     role="status"
     aria-live="polite"
@@ -299,4 +301,9 @@ const banner = computed(() => (props.snapshot.phase === 'failed' ? copy.value.fa
   .wid { display: none; }
   .nar { display: inline; }
 }
+/* Below the note; on a phone on its side, where the banner is there, beside it. */
+.training-hud { transition: translate 300ms ease; }
+.training-hud.under-note { translate: 0 46px; }
+@media (orientation: landscape) and (max-height: 500px) { .training-hud.under-note { translate: 300px 0; } }
+@media (prefers-reduced-motion: reduce) { .training-hud { transition: none; } }
 </style>

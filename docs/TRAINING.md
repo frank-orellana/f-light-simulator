@@ -101,7 +101,14 @@ accessibility and small screens. The split, driven by `TrainingSnapshot`:
 3. **No auto-zoom or forced camera turns in VR Ground view.** On a flat screen Ground view turns
    and zooms to the model (`render/cameras.ts`); in WebXR the head does, so RC lessons keep
    markers within ~15–150 m of `FieldMap.pilot`.
-4. **Keep step copy short.** One sentence per step (≤ 65 characters where possible; a banner
+4. **What comes along does so lazily, by the head's heading only** (`render/xrFollow.ts`): still while the head
+   moves a little, then a glide; never its tilt, or looking down at a board would push it away. The radio of the
+   Ground view stays low in front, as if in the hands, and a lesson's card in the view.
+5. **A board that can be carried says so**: an amber edge while a remote points at it, and while the grip carries it
+   (the readouts, the card, the radio, the pause menu). Its place is kept on the headset (`platform/vrBoards.ts`): the
+   radio's from the player's heading, the menu's from where they face as it opens. Nothing is chosen meanwhile.
+   "Put boards back" in the pause menu undoes them all.
+6. **Keep step copy short.** One sentence per step (≤ 65 characters where possible; a banner
    about 8 words, see "Your controller"), so it fits a portrait phone and a low-resolution
    `DynamicTexture` board.
 
@@ -237,7 +244,7 @@ the English copy (keys `rcPlaneController.*`; Spanish alongside).
 | # | Scene | Banner | Card (picture) | Tag | Goal to advance | Then |
 |---|---|---|---|---|---|---|
 | 1 | Runway, still, chase view. Frozen. | "Let's get started!" | — | — | 2.5 s | — |
-| 1b | Same. Frozen. | "Pause any time: the Menu button" | Menu shown | — | the pause menu opened and closed (pointing at Resume with the trigger, or Menu again) | "Good!" |
+| 1b | VR only (`headsetOnly`). Same. Frozen. | "Pause any time: the Menu button" | Menu shown | — | 4 s, or the pause menu opened | — |
 | 2 | Same. Frozen. | "Power: pull the left trigger" | throttle shown | Propeller: "Power" | throttle ≥ 0.5, 0.3 s (try) | — |
 | 3 | Same. Runs. Throttle works. | "Now on the plane: pull it" | throttle mirrored | — | speed ≥ 5 m/s | "Good!" → fade |
 | 4 | In the air: 60 m up, 15 m/s, level, runway heading; autopilot holds speed, height and wings. Frozen. | "Turn the nose: left stick, left and right" | yaw shown | Rudder: "Watch the tail fin" | yaw moved (try) | runs |
@@ -268,8 +275,11 @@ Notes:
   kind and the player's bindings.
 - **Scene 1b teaches getting around**: the pause menu is where Resume, Reset, Skip step,
   View and Leave VR live, pointed at with either remote and chosen with its trigger; opening it
-  once is the whole lesson in it. On a flat screen the same beat shows Esc (or the gamepad's
-  Menu, from its mapping).
+  once is the whole lesson in it. On a flat screen the step is left out (the others keep their
+  numbers, so saved progress stands): over scene 2 a small note, "Pause any time", hangs from the
+  Menu button itself with an arrow to it (`ui/InGameMenu.vue`), naming Start when a gamepad has it.
+  It goes after 6 s, or at once when the player pauses; the lesson does not wait for it. Going into
+  VR before scene 2 is done shows the step there.
 - **Taxi, landing and the rest** are later lessons, in the same style (banners, tags, the
   picture), assuming the player knows this lesson. The taxi lesson (`rc-plane-controls`)
   keeps its gates and stop box, first in the chase view, then "Now as an RC pilot" in the

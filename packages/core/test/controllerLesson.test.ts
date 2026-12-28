@@ -47,14 +47,15 @@ function steer(runner: TrainingRunner, rotor: boolean, { position, orientation, 
 const TRACKS = TUTORIALS.filter(({ id }) => id.endsWith('-controller'));
 test('every track opens with one', () => assert.equal(TRACKS.length, TUTORIAL_TRACK_IDS.length));
 
-for (const tutorial of TRACKS) for (const { id: aircraft, flight } of tutorialAircraft(tutorial)) {
+for (const headset of [true, false]) for (const tutorial of TRACKS) for (const { id: aircraft, flight } of tutorialAircraft(tutorial)) {
   const { id, track } = tutorial;
-  test(`${id} can be played through on the ${aircraft}, scene by scene, with keys-sized moves`, () => {
+  test(`${id} can be played through on the ${aircraft}, ${headset ? 'in a headset' : 'on a screen'}, scene by scene, with keys-sized moves`, () => {
     const lesson = findLesson(id)!;
     const model = createFlightModel(flight!);
     const session = new FlightSession(TOWN_AIRFIELD, model);
     session.assist = 'trainer';
     const runner = new TrainingRunner(lesson, TOWN_AIRFIELD, (x, z) => session.sim.world.heightAt(x, z));
+    runner.setHeadset(headset);
     runner.on((e) => { if (e.type === 'spawn_requested') session.resetTo(e.spawn.at, e.spawn.heading, e.spawn.options); });
     let rings = 0;
     runner.on((e) => { if (e.type === 'gate_passed') rings++; });
@@ -73,10 +74,37 @@ for (const tutorial of TRACKS) for (const { id: aircraft, flight } of tutorialAi
     }
     const snap = runner.snapshot();
     assert.equal(snap.phase, 'lesson_complete', `stuck on ${snap.stepId} after ${seen.join(' → ')}`);
-    assert.deepEqual(seen, lesson.steps.map((s) => s.id));
+    assert.deepEqual(seen, lesson.steps.filter((s) => headset || !s.headsetOnly).map((s) => s.id));
     const all = lesson.steps.reduce((sum, s) => sum + (s.goal.kind === 'gateSequence' ? s.goal.gates.length : 0), 0);
     assert.equal(rings, all, 'every ring can be flown');
     assert.ok(snap.grade.passed, `score ${snap.grade.score}`);
     assert.equal(snap.attempts, 1, 'no scene timed out or failed');
   });
 }
+
+test('where pause is: a step in the headset, only told on a screen, and never twice', () => {
+  const runner = new TrainingRunner(findLesson('rc-plane-controller')!, TOWN_AIRFIELD, () => 0);
+  const told: string[] = [];
+  runner.on((e) => { if (e.type === 'step_left_out') told.push(e.stepId); });
+  runner.start();
+  const now = () => runner.snapshot().stepId;
+  runner.skipStep(); // hello
+  assert.deepEqual([now(), told], ['power-show', ['pause']]);
+  assert.equal(runner.snapshot().stepIndex, 2, 'the steps keep their numbers: saved progress stands');
+  // Into the headset before moving on: it is shown there. Out of it: on with the lesson.
+  runner.setHeadset(true);
+  assert.equal(now(), 'pause');
+  runner.setHeadset(false);
+  assert.deepEqual([now(), told.length], ['power-show', 2]);
+  runner.setHeadset(true);
+  runner.skipStep();
+  assert.equal(now(), 'power-show');
+  runner.setHeadset(false);
+  runner.setHeadset(true);
+  assert.equal(now(), 'power-show', 'seen in the headset already');
+  // Further on, going in or out changes nothing.
+  runner.skipStep();
+  runner.setHeadset(false);
+  runner.setHeadset(true);
+  assert.equal(now(), 'power-apply');
+});
