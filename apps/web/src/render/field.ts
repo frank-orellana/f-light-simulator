@@ -24,6 +24,7 @@ import { tileOf } from '@f-light/core/worldTiles';
 import type { Season, SceneryDetail } from '@f-light/core/settings';
 import { detailGround } from './groundDetail';
 import { GRASS, groundMaterial, type WorldBaseTexture } from './groundMaterial';
+import { setBack } from './groundOffset';
 import { receiveShade, type Casters } from './sceneryShade';
 import { inSlices } from './slices';
 import { prepareTerrain, terrainMeshes } from './terrain';
@@ -422,8 +423,7 @@ export function buildField(
   const groundPaint = photo ?? (() => {
     const g = paint('grass', GRASS.r, GRASS.g, GRASS.b);
     g.unfreeze();
-    g.zOffset = 2.5;
-    g.zOffsetUnits = 36;
+    setBack(g, 2.5, 36);
     detailGround(g, scenery, 'grass');
     return g;
   })();

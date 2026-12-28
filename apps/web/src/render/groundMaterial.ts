@@ -15,6 +15,7 @@ import type { Scene } from '@babylonjs/core/scene';
 import type { GroundImage } from '@f-light/core/map';
 import { HAZE_FROM_EYE } from './haze';
 import { DETAIL_SHADER, detailTexture } from './groundDetail';
+import { setBack } from './groundOffset';
 import type { WorldWater } from './worldWater';
 
 /** The ground's colours beyond the photos, here and on the world's terrain. */
@@ -255,8 +256,7 @@ export function groundMaterial(
   material.specularColor = Color3.Black();
   // Push local ground behind buildings (0), runways (+2..+12), taxiways (+18/+24), and aprons (+30),
   // while staying ahead of world terrain (+42), so neither ground nor aprons bleed through walls.
-  material.zOffset = 2.5;
-  material.zOffsetUnits = 36;
+  setBack(material, 2.5, 36);
   const loaded = images.map((image) => {
     const t = new Texture(image.file, scene);
     t.wrapU = t.wrapV = Texture.CLAMP_ADDRESSMODE;

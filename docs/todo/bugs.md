@@ -83,6 +83,9 @@ account writes; `GET /v1/account/export` and `/deletion` rate limited. Already l
 the 2026-12-19 housekeeping (leaks, per-frame garbage, App.vue races) and today's security check.
 Left for later:
 
+- [ ] **A few sky-coloured dots in the far hills in FPV on the ground** (1228-NEARD, seen again 2026-12-28): with FPV's
+      near plane at 0.01 m, landed or crashed, there is less than one step of depth between ridges 8 and 9 km away.
+      A nearer part drawn in a depth range of its own (`ownDepth.ts`, as the RC cockpit has) would allow 0.05 m there.
 - [ ] **Bug reports from inside the game** (ARCHITECTURE.md, Bug reports; in dev since 2026-12-26):
       - [ ] In VR: an entry on the VR menu, with the headset's picture. The tab is not seen there.
       - [ ] Safari: it may refuse the picture of the page; then the report has the 3D view alone. Untried.

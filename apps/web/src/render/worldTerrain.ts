@@ -25,6 +25,7 @@ import type { FarVersion } from '@f-light/core/terrainMesh';
 import { cityZones } from '@f-light/core/cityModels';
 import type { SceneryDetail, Season } from '@f-light/core/settings';
 import { GRASS, SEA, SEA_LEVEL, type WorldBaseTexture } from './groundMaterial';
+import { setBack, slopeBack } from './groundOffset';
 import { noShine } from './noShine';
 import { photoTexture } from './photoTexture';
 import { createPhotoPainter, type PhotoCanvas, type PlacedPhoto } from './photoPainter';
@@ -272,6 +273,8 @@ interface PaintedGround {
 
 const within = (t: TileKey, over: TileKey) => t.z >= over.z && t.x >> (t.z - over.z) === over.x && t.y >> (t.z - over.z) === over.y;
 
+const WORLD_BACK = 42, WORLD_SLOPE = 3;
+
 export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOrigin?: (covered: boolean) => void) {
   const material = new StandardMaterial('worldGround', scene);
   material.diffuseColor = Color3.White(); // the vertices' colours
@@ -279,8 +282,7 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
   noShine(material);
   const water = createWorldWater(scene);
   water.shade(material);
-  material.zOffset = 3; // farthest ground tier: behind local terrain (+36), aprons (+30), taxiways, runways, and buildings (0)
-  material.zOffsetUnits = 42;
+  setBack(material, WORLD_SLOPE, WORLD_BACK); // farthest ground tier: behind local terrain (+36), aprons (+30), taxiways, runways, and buildings (0)
   material.freeze();
   // Those with a photo: one material too, each tile's photo set as it is drawn (PhotoAt).
   const photoMaterial = new StandardMaterial('worldImg', scene);
@@ -290,8 +292,7 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
   noShine(photoMaterial);
   new PhotoAt(photoMaterial);
   water.shade(photoMaterial);
-  photoMaterial.zOffset = material.zOffset;
-  photoMaterial.zOffsetUnits = material.zOffsetUnits;
+  setBack(photoMaterial, WORLD_SLOPE, WORLD_BACK);
   photoMaterial.freeze();
   const plain = createBatch('worldGround', scene, { shadow: false, last: true }), photos = createBatch('worldImg', scene, { shadow: false, last: true });
   const loaded = new Map<string, Loaded>();
@@ -352,7 +353,7 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
     mesh.useVertexColors = !photo;
     if (!photo) {
       photos.remove(mesh);
-      plain.add(mesh, { pick });
+      plain.add(mesh, { pick, bind: () => slopeBack(mesh, WORLD_SLOPE) });
       return;
     }
     // Its own part of a coarser tile's photo.
@@ -360,7 +361,7 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
     const u = (entry.tile.x - (photo.tile.x << dz)) * scale, v = 1 - (entry.tile.y - (photo.tile.y << dz) + 1) * scale;
     const texture = photo.texture!;
     plain.remove(mesh);
-    photos.add(mesh, { pick, bind(effect) { effect.setTexture('diffuseSampler', texture); effect.setFloat3('photoAt', u, v, scale); } });
+    photos.add(mesh, { pick, bind(effect) { slopeBack(mesh, WORLD_SLOPE); effect.setTexture('diffuseSampler', texture); effect.setFloat3('photoAt', u, v, scale); } });
   }
 
   /** Binds the finest loaded imagery tile (exact or nearest ancestor with cropped UVs) onto a terrain tile mesh. */

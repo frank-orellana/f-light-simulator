@@ -122,6 +122,10 @@ the aircraft approaches, and some POIs ship with the app.
    carries its own local origin. *Not yet:* a floating origin for the physics frame. Its 64-bit
    positions are precise anywhere; it matters once flights go far enough for the flat map frame
    to drift from the Earth (about 50 km).
+   *Depth:* the ground is drawn some steps of the depth buffer back, under its streets and
+   aeroways (`render/groundOffset.ts`). Past 3.5 km, where none are drawn, that fades out: a near
+   plane of 0.02 m leaves about 25 steps at 10 km, and ground pushed to the far end all has one
+   depth, so what is behind a ridge shows through. New ground materials use `setBack`.
 3. **Streaming.** A quadtree around each camera picks a level per tile: fine nearby,
    coarse far away. The physics never waits for a download: it reads the finest tile
    already loaded under the aircraft, and the coarse level is always loaded. Prefetch
