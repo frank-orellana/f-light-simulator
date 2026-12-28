@@ -55,6 +55,8 @@ In one session, in this order. Details: [platforms.md](platforms.md), "Quest 3 i
       and minigolf sets too: neither has a map yet.
 
 ## On phones and the desktop app
+- [ ] Chrome 160, now on two of your devices (which: ____ and ____): does the game start, with its shadows? Best before
+      5 January, when everyone gets it. The Android app is a check of its own. [Steps](to-test/platforms.md), 10.
 - [ ] Safari on an iPhone: does the game open and fly? Its test version failed here on a drawing error ([bugs.md](bugs.md)).
 - [ ] The Android app on the kPad: a cold start and a free flight.
 - [ ] The Windows installer: install it, fly, uninstall it. Not tried yet.
