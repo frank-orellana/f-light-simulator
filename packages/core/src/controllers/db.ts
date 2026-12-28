@@ -202,26 +202,26 @@ export const today = (now = Date.now()) => new Date(now).toISOString().slice(0, 
 export const DB_LIMITS = { text: 200, long: 4000, list: 200, url: 500 } as const;
 
 type Check = (v: unknown) => boolean;
-const str = (max: number = DB_LIMITS.text): Check => (v) => typeof v === 'string' && v.length > 0 && v.length <= max;
+export const str = (max: number = DB_LIMITS.text): Check => (v) => typeof v === 'string' && v.length > 0 && v.length <= max;
 const optStr = (max: number = DB_LIMITS.text): Check => (v) => v === undefined || str(max)(v);
 const optNum: Check = (v) => v === undefined || (typeof v === 'number' && Number.isFinite(v));
 const optInt = (lo: number, hi: number): Check => (v) => v === undefined || (Number.isInteger(v) && (v as number) >= lo && (v as number) <= hi);
 const oneOf = <T>(list: readonly T[]): Check => (v) => list.includes(v as T);
 const optOneOf = <T>(list: readonly T[]): Check => (v) => v === undefined || list.includes(v as T);
-const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+export const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const isDate = (v: unknown) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
 const isUrl = (v: unknown) => typeof v === 'string' && v.length <= DB_LIMITS.url && /^https?:\/\/\S+$/.test(v);
 /** A short list of non-empty strings; optList: or absent. */
 const strList = (v: unknown, max: number, len: number) => Array.isArray(v) && v.length <= max && v.every((x) => str(len)(x));
 const optList = (v: unknown, max: number, len: number) => v === undefined || strList(v, max, len);
-const isId = (v: unknown) => typeof v === 'string' && /^[a-z0-9][a-z0-9/_:.-]{0,199}$/i.test(v);
+export const isId = (v: unknown) => typeof v === 'string' && /^[a-z0-9][a-z0-9/_:.-]{0,199}$/i.test(v);
 
 function validSource(s: unknown): boolean {
   return isObj(s) && oneOf(['web', 'doc', 'owner', 'app'])(s.kind) && isDate(s.at)
     && (s.url === undefined ? s.kind !== 'web' : isUrl(s.url))
     && optStr()(s.title) && optStr(DB_LIMITS.long)(s.note);
 }
-function validTested(t: unknown): boolean {
+export function validTested(t: unknown): boolean {
   return t === undefined || (isObj(t) && str()(t.by) && str()(t.browser) && str()(t.os)
     && oneOf(PLATFORMS)(t.platform) && isDate(t.at));
 }
@@ -245,7 +245,7 @@ type Result<T> = { ok: true; value: T } | { ok: false; error: string };
 const fail = (error: string): { ok: false; error: string } => ({ ok: false, error });
 
 /** Keeps only the known fields, so stored records never carry extras. */
-function pick<T>(o: Record<string, unknown>, keys: readonly string[]): T {
+export function pick<T>(o: Record<string, unknown>, keys: readonly string[]): T {
   const out: Record<string, unknown> = {};
   for (const k of keys) if (o[k] !== undefined) out[k] = o[k];
   return out as T;
@@ -305,7 +305,7 @@ function validWhen(m: unknown): boolean {
     && optOneOf(PLATFORMS)(m.platform);
 }
 
-const validReads: Check = (v) => v === undefined
+export const validReads: Check = (v) => v === undefined
   || (isObj(v) && Object.entries(v).every(([move, read]) => oneOf(MOVES)(move) && read !== undefined && optNum(read)));
 
 function validChannel(c: unknown, opts: ValidateOptions): boolean {

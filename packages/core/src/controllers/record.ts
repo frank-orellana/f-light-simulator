@@ -128,14 +128,24 @@ export class Recorder {
   }
 }
 
+type Reads = Recorded['reads'];
+/** Whether a switch reads the other way round than it did, by its two ends. */
+const switchTurned = (was: Reads | undefined, now: Reads) =>
+  was?.up !== undefined && was.down !== undefined && now.up !== undefined && now.down !== undefined && (was.down - was.up) * (now.down - now.up) < 0;
+const HAT_WAYS: Move[] = ['up', 'right', 'down', 'left'];
+/** Whether a hat's ways read other values than they did, though on the same channel. */
+const hatDiffers = (was: Reads | undefined, now: Reads) =>
+  !!was && HAT_WAYS.some((m) => was[m] !== undefined && now[m] !== undefined && Math.abs(was[m] - now[m]) > BACK);
+
 /** What a recording says of an input's channel, over what its mapping had (a hat has a fact for each way). */
 export function recordedFacts(input: KnownInput, r: Recorded, had: readonly ChannelFact[], tested: Tested, source: Source): ChannelFact[] {
   const up = positiveMove(input);
   const other = movesOf(input).find((m) => m !== up);
   const low = other ? r.reads[other]! : r.rest;
   const old = had.filter((c) => c.input === input.id);
-  // Which way a switch or a button counts is a choice, not something it reads: as it was.
-  const signOf = (was?: ChannelFact) => (up ? (r.reads[up]! < low ? -1 : 1) : was?.sign);
+  // Which way a switch counts is a choice: as it was, turned round where this browser reads it the other way.
+  const signOf = (was?: ChannelFact) => (up ? (r.reads[up]! < low ? -1 : 1)
+    : input.kind === 'switch' && switchTurned(was?.reads, r.reads) ? (was?.sign === -1 ? 1 : -1) : was?.sign);
   // What stays where it is left rests at its low end; what springs back, where it was let go.
   const stays = input.kind === 'slider' || (input.kind === 'stick' && input.selfCentring === false);
   const reads = Object.fromEntries(Object.entries(r.reads).map(([m, v]) => [m, round(v)]));
@@ -149,8 +159,9 @@ export function recordedFacts(input: KnownInput, r: Recorded, had: readonly Chan
   return input.kind === 'hat' ? [fact('x'), fact('y')] : [fact()];
 }
 
-/** same: as the mapping had it; turned: the other way round; moved: on another channel; new: it had none. */
-export type RecordChange = 'same' | 'turned' | 'moved' | 'new';
+/** same: as the mapping had it; turned: the other way round; moved: on another channel; new: it had none;
+ *  other: a hat whose ways read other values than before, which no mapping can say. */
+export type RecordChange = 'same' | 'turned' | 'moved' | 'new' | 'other';
 export interface RecordResult { input: KnownInput; change: RecordChange; was: ChannelFact | null; now: ChannelFact }
 
 /** The mapping's own channels with what was recorded, and what that changes; the inputs skipped stay.
@@ -166,7 +177,8 @@ export function applyRecording(channels: readonly ChannelFact[], recorder: Pick<
     out = out.filter((c) => c.input !== input.id);
     for (const f of facts) out = mapChannel(out, f).channels;
     const now = facts[0];
-    results.push({ input, was, now, change: !was ? 'new' : was.channel !== now.channel ? 'moved' : (was.sign ?? 1) !== (now.sign ?? 1) ? 'turned' : 'same' });
+    results.push({ input, was, now, change: !was ? 'new' : was.channel !== now.channel ? 'moved' : (was.sign ?? 1) !== (now.sign ?? 1) ? 'turned'
+      : input.kind === 'hat' && hatDiffers(was.reads, now.reads!) ? 'other' : 'same' });
   }
   return { channels: out, results };
 }

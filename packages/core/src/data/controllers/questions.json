@@ -1,0 +1,42 @@
+[
+ {
+  "id": "hotas-one-b2-place", "modelId": "thrustmaster-tflight-hotas-one", "inputId": "thrustmaster-tflight-hotas-one/b4",
+  "en": "The button named B2 is on the stick, under your thumb, not on the throttle.",
+  "es": "El botón llamado B2 está en la palanca, bajo el pulgar, no en el acelerador."
+ },
+ {
+  "id": "hotas-one-rocker-axis", "modelId": "thrustmaster-tflight-hotas-one", "inputId": "thrustmaster-tflight-hotas-one/rocker",
+  "en": "Press GUIDE to change to the 8-axis mode and move the rocker, then the twist: each moves an axis of its own. Write in the note which axes moved (4, 5, 7 and 9 never have).",
+  "es": "Pulsa GUIDE para pasar al modo de 8 ejes y mueve el balancín y luego el giro: cada uno mueve su propio eje. Escribe en la nota qué ejes se movieron (4, 5, 7 y 9 nunca lo han hecho)."
+ },
+ {
+  "id": "hotas-one-flaps", "modelId": "thrustmaster-tflight-hotas-one", "inputId": "thrustmaster-tflight-hotas-one/b10",
+  "en": "In the game, B4 (behind the throttle, lower) lowers the flaps a notch and B3 (upper) raises them, and that is where you want them.",
+  "es": "En el juego, B4 (detrás del acelerador, abajo) baja los flaps un punto y B3 (arriba) los sube, y ahí es donde los quieres."
+ },
+ {
+  "id": "pocket-bluetooth-desktop-pitch", "modelId": "radiomaster-pocket", "layoutId": "radiomaster-pocket/bluetooth", "inputId": "radiomaster-pocket/right-y", "system": "desktop-windows",
+  "en": "In the desktop app: Settings, Controls, Controller config, Load its usual controls (don't save). With the right stick forward, Pitch reads below zero (nose down).",
+  "es": "En la app de escritorio: Ajustes, Controles, Configuración del mando, Cargar sus controles habituales (sin guardar). Con el stick derecho hacia delante, Cabeceo marca menos de cero (morro abajo)."
+ },
+ {
+  "id": "xbox-one-guided-calibration", "modelId": "xbox-one-game-controller-ptj3id",
+  "en": "The game's guided calibration, from start to end, sets every control right (it was fixed on 2026-12-15 and not tried since).",
+  "es": "La calibración guiada del juego, de principio a fin, deja bien todos los controles (se corrigió el 2026-12-15 y no se ha probado desde entonces)."
+ },
+ {
+  "id": "quest-3-left-vibration", "modelId": "meta-quest-3-touch-plus-left", "system": "quest",
+  "en": "In a VR flight the remotes vibrate, neither too weak nor too strong.",
+  "es": "En un vuelo en VR los mandos vibran, ni muy flojo ni muy fuerte."
+ },
+ {
+  "id": "switch-pro-vibration", "modelId": "nintendo-switch-pro", "layoutId": "nintendo-switch-pro/bluetooth", "system": "chromium-windows",
+  "en": "In a flight in Chrome or Edge it vibrates, neither too weak nor too strong.",
+  "es": "En un vuelo en Chrome o Edge vibra, ni muy flojo ni muy fuerte."
+ },
+ {
+  "id": "joy-con-l-vibration", "modelId": "nintendo-joy-con-l", "layoutId": "nintendo-joy-con-l/bluetooth", "system": "chromium-windows",
+  "en": "In a flight in Chrome or Edge it vibrates, neither too weak nor too strong.",
+  "es": "En un vuelo en Chrome o Edge vibra, ni muy flojo ni muy fuerte."
+ }
+]
