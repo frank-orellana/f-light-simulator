@@ -12,8 +12,8 @@
 // earlier files under a new number.
 import { createHash } from 'node:crypto';
 import path from 'node:path';
-import { makePackList, packSet, type PackList } from '../../../../../packages/core/src/packList.ts';
-import { packOf, readPack, writePack } from '../../../../../packages/core/src/tilePacks.ts';
+import { makePackList, packSet, type PackList } from '@f-light/core/packList';
+import { packOf, readPack, writePack } from '@f-light/core/tilePacks';
 import { PLACES_DIR } from '../paths.ts';
 import { INDEX_SCHEMA, type PlaceIndex, type PlaceManifest } from './manifest.ts';
 import { flightTiles, type FlightTile } from './flightTiles.ts';

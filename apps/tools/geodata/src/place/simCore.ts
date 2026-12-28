@@ -4,35 +4,35 @@
 // copied, so a place baked here reads back in the game exactly as it was meant.
 export {
   applyPoiFlatten, geoToLocal, localToGeo, PERIMETER, random, waterAt, type GeoPoint, type Poi, type WaterGrid,
-} from '../../../../../packages/core/src/map.ts';
-export { flattenToMesh } from '../../../../../packages/core/src/rtin.ts';
-export { decodeTerrain, encodeTerrain, type TerrainChunk } from '../../../../../packages/core/src/terrain.ts';
+} from '@f-light/core/map';
+export { flattenToMesh } from '@f-light/core/rtin';
+export { decodeTerrain, encodeTerrain, type TerrainChunk } from '@f-light/core/terrain';
 export {
   MAX_TERRAIN_ZOOM, ancestorTile, tileOf, polygonMeetsRect, MAX_DETAIL_ZOOM, TILE_K, tileBounds, tileName, tileRect, tilesAround, WORLD_PHOTO_VERSION, WORLD_TILES,
   type TileKey,
-} from '../../../../../packages/core/src/worldTiles.ts';
+} from '@f-light/core/worldTiles';
 export {
   clearingCover, decodeWorldTrees, encodeWorldTrees, isOwnWorldTrees, isWorldTrees, treeBlocker, treesClearOf, WORLD_TREE_ZOOM, worldTreeTilesAround, type TreeClearings, type WorldTree,
-} from '../../../../../packages/core/src/worldTrees.ts';
+} from '@f-light/core/worldTrees';
 export {
   encodeWorldBuildings, isWorldBuildings, WORLD_BUILDING_ZOOM, worldBuildingTilesAround, type WorldBuilding,
-} from '../../../../../packages/core/src/worldBuildings.ts';
+} from '@f-light/core/worldBuildings';
 export {
   cityOf, COVER, covered, emptyCover, encodeCityTile, isCityTile, setCover, type CityBuilding, type CityFace, type CityId, type Facade,
-} from '../../../../../packages/core/src/cityModels.ts';
+} from '@f-light/core/cityModels';
 export {
   decodeWorldAeroways, defaultTaxiwayWidth, encodeWorldAeroways, isWorldAeroways, WORLD_AEROWAY_ZOOM, worldAerowayTilesAround,
   type WorldAeroways, type WorldApron, type WorldGate, type WorldHelipad, type WorldTaxiway,
-} from '../../../../../packages/core/src/worldAeroways.ts';
-export { encodeWorldPiers, isWorldPiers, WORLD_PIER_ZOOM, type PierKind, type WorldPier } from '../../../../../packages/core/src/worldPiers.ts';
-export { encodeWorldWater, isWorldWater, WATER_SIDE, WORLD_WATER_ZOOM } from '../../../../../packages/core/src/worldWater.ts';
+} from '@f-light/core/worldAeroways';
+export { encodeWorldPiers, isWorldPiers, WORLD_PIER_ZOOM, type PierKind, type WorldPier } from '@f-light/core/worldPiers';
+export { encodeWorldWater, isWorldWater, WATER_SIDE, WORLD_WATER_ZOOM } from '@f-light/core/worldWater';
 export {
   decodeTrees, encodeTreeFile, TREE_FILE_FORMAT, TREE_SPECIES, type TreeRecord,
-} from '../../../../../packages/core/src/treeFile.ts';
+} from '@f-light/core/treeFile';
 export {
   clipLine, encodeStreets, isStreetFile, STREET_FILE_FORMAT, STREET_KINDS, type Street, type StreetKind,
-} from '../../../../../packages/core/src/streetFile.ts';
-export { encodeStreetTile, streetTileOrigin, WORLD_STREET_ZOOM } from '../../../../../packages/core/src/worldStreets.ts';
-export { buildingCover, type BuildingKind, type BuildingRow } from '../../../../../packages/core/src/buildings.ts';
-export { PLACE_TIERS, placeDetailAreas, TIER_MAX_ZOOM } from '../../../../../packages/core/src/place.ts';
-export { RC_SPOT_KINDS, SPOT_KINDS, type SpotKind } from '../../../../../packages/core/src/aircraft.ts';
+} from '@f-light/core/streetFile';
+export { encodeStreetTile, streetTileOrigin, WORLD_STREET_ZOOM } from '@f-light/core/worldStreets';
+export { buildingCover, type BuildingKind, type BuildingRow } from '@f-light/core/buildings';
+export { PLACE_TIERS, placeDetailAreas, TIER_MAX_ZOOM } from '@f-light/core/place';
+export { RC_SPOT_KINDS, SPOT_KINDS, type SpotKind } from '@f-light/core/aircraft';

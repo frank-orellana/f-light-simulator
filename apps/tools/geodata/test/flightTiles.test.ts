@@ -2,10 +2,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { cityOf, cityZones } from '../../../../packages/core/src/cityModels.ts';
-import { placeDetailAreas } from '../../../../packages/core/src/place.ts';
-import { tileName, tilesAround, WORLD_TILES } from '../../../../packages/core/src/worldTiles.ts';
-import { worldTreeTilesAround } from '../../../../packages/core/src/worldTrees.ts';
+import { cityOf, cityZones } from '@f-light/core/cityModels';
+import { placeDetailAreas } from '@f-light/core/place';
+import { tileName, tilesAround, WORLD_TILES } from '@f-light/core/worldTiles';
+import { worldTreeTilesAround } from '@f-light/core/worldTrees';
 import { flightTiles } from '../src/place/flightTiles.ts';
 import type { PlaceManifest } from '../src/place/manifest.ts';
 

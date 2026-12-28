@@ -1,8 +1,8 @@
 // The release catalogue (docs/CONTENT_RELEASES.md): everything that can be released, with what the
 // game has now, what is waiting and what stands in the way. Read-only and pure: server.ts gathers
 // the inputs, the Releases page (ui/pages/ReleasesPage.vue) shows and filters the rows.
-import { BUILD_TARGETS, type BuildTarget, type PlaceIndex } from '../../../../packages/core/src/place.ts';
-import type { ContentKey } from '../../../../packages/core/src/contentPlan.ts';
+import { BUILD_TARGETS, type BuildTarget, type PlaceIndex } from '@f-light/core/place';
+import type { ContentKey } from '@f-light/core/contentPlan';
 
 /** Race-only objects travel inside their race for now, so they have no row of their own. */
 export type ContentType = 'place' | 'scenery' | 'race';

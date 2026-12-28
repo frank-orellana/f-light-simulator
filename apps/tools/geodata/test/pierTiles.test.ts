@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { decodeWorldPiers, encodeWorldPiers, isWorldPiers, pierBoxes } from '../../../../packages/core/src/worldPiers.ts';
+import { decodeWorldPiers, encodeWorldPiers, isWorldPiers, pierBoxes } from '@f-light/core/worldPiers';
 import { clipArea, piersOf } from '../src/place/pierTiles.ts';
 
 const SIDE = 1000, sea = () => true;

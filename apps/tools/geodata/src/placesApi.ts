@@ -20,12 +20,12 @@ import {
 } from './place/settings.ts';
 
 import { deliveryPlan, releasedContent, targetRevision } from '../../delivery.ts';
-import { BUILD_TARGETS } from '../../../../packages/core/src/place.ts';
+import { BUILD_TARGETS } from '@f-light/core/place';
 import { mapLibrary } from '../../mapLibrary.ts';
 import { library, trackStore } from '../../trackLibrary.ts';
-import { MAPS } from '../../../../packages/core/src/maps.ts';
-import type { BuildTarget, PlaceIndex } from '../../../../packages/core/src/place.ts';
-import { parseTrack } from '../../../../packages/core/src/race/track.ts';
+import { MAPS } from '@f-light/core/maps';
+import type { BuildTarget, PlaceIndex } from '@f-light/core/place';
+import { parseTrack } from '@f-light/core/race/track';
 import { contentCatalogue, type ContentRow } from './contentCatalogue.ts';
 
 /** One plain status for a place, named after its build (design/README.md, Published vs bundled). */

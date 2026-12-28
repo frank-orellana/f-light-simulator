@@ -337,6 +337,9 @@ importers:
 
   apps/tools/geodata:
     dependencies:
+      '@f-light/core':
+        specifier: workspace:*
+        version: link:../../../packages/core
       '@hono/node-server':
         specifier: ^2.2.0
         version: 2.2.0(hono@5.0.5)

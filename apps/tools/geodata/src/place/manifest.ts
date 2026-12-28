@@ -9,7 +9,7 @@
 
 import {
   BUILD_TARGETS, INDEX_SCHEMA, PLACE_SCHEMA, type BuildTarget, type PlaceSpot, type PlaceTier,
-} from '../../../../../packages/core/src/place.ts';
+} from '@f-light/core/place';
 import type { SpotKind } from './simCore.ts';
 
 export { BUILD_TARGETS, INDEX_SCHEMA, PLACE_SCHEMA, type BuildTarget, type PlaceSpot, type PlaceTier };

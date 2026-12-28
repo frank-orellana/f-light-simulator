@@ -1,13 +1,13 @@
 // The world tiles a flight on a map may ask for: what a release to players builds and carries. The
 // camera may be anywhere within the map's reach (worldReach_m, either way from its origin) and its city, low, at
 // the highest scenery detail. Past it players see what the store has from other maps, and coarse ground.
-import { cityArea, cityOf, cityZones } from '../../../../../packages/core/src/cityModels.ts';
-import { placeDetailAreas } from '../../../../../packages/core/src/place.ts';
+import { cityArea, cityOf, cityZones } from '@f-light/core/cityModels';
+import { placeDetailAreas } from '@f-light/core/place';
 import {
   ancestorTile, detailCap, MAX_TERRAIN_ZOOM, tileName, tileOf, tileRect, WORLD_TILES, type DetailAreas, type TileKey,
-} from '../../../../../packages/core/src/worldTiles.ts';
-import { areaOfBoth, localToGeo } from '../../../../../packages/core/src/map.ts';
-import { WORLD_WATER_ZOOM } from '../../../../../packages/core/src/worldWater.ts';
+} from '@f-light/core/worldTiles';
+import { areaOfBoth, localToGeo } from '@f-light/core/map';
+import { WORLD_WATER_ZOOM } from '@f-light/core/worldWater';
 import type { PlaceManifest } from './manifest.ts';
 import type { DynamicTileKind } from './onDemandTiles.ts';
 

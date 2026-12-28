@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { dropSmallPatches, plantTreeRecords, type TreeGround } from '../src/place/features.ts';
-import { decodeTrees } from '../../../../packages/core/src/treeFile.ts';
+import { decodeTrees } from '@f-light/core/treeFile';
 import { encodeTreeFile, TREE_SPECIES } from '../src/place/simCore.ts';
 
 /** Forest everywhere (class 1), nothing treeless, no buildings. */

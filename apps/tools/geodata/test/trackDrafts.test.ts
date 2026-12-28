@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { parseTrack } from '../../../../packages/core/src/race/track.ts';
+import { parseTrack } from '@f-light/core/race/track';
 import { trackStore } from '../../trackLibrary.ts';
 import { tracksFor } from '../src/placesApi.ts';
 

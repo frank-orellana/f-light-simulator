@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { CitySolids } from '../../../../packages/core/src/citySolids.ts';
-import { emptyCover } from '../../../../packages/core/src/cityModels.ts';
+import { CitySolids } from '@f-light/core/citySolids';
+import { emptyCover } from '@f-light/core/cityModels';
 import { MeshoptSimplifier } from 'meshoptimizer';
 import type { CityPart } from '../src/place/cityTiles.ts';
 import { jeffersonMemorial } from '../src/place/jeffersonMemorial.ts';

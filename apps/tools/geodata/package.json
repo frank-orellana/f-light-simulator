@@ -8,7 +8,7 @@
   },
   "scripts": {
     "build": "vue-tsc --noEmit -p tsconfig.ui.json && tsc --noEmit",
-    "test": "node --test test/*.test.ts",
+    "test": "node --test --test-concurrency=4 test/*.test.ts",
     "dev": "node src/dev.ts",
     "start": "pnpm run dev",
     "serve": "node src/server.ts",
@@ -46,6 +46,7 @@
     "web-dev-dashboard": "^0.4.1"
   },
   "dependencies": {
+    "@f-light/core": "workspace:*",
     "@hono/node-server": "^2.2.0",
     "aws4fetch": "^1.0.20",
     "hono": "^5.0.5",

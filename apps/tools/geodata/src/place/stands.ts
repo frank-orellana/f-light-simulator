@@ -3,7 +3,7 @@
 // its nose to the terminal's wall, square to it, with room for the passenger bridge, on the apron
 // where the map has one, clear of buildings, streets, taxiways and the next aircraft. A gate with no
 // such room stays empty.
-import { inRing } from '../../../../../packages/core/src/math.ts';
+import { inRing } from '@f-light/core/math';
 import type { WorldGate } from './simCore.ts';
 
 type XY = readonly [number, number];

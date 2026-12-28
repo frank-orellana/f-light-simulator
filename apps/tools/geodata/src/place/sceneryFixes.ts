@@ -1,5 +1,5 @@
 // Shared by the map editor and the builder. Points are metres east and north of the place origin.
-import { inRing } from '../../../../../packages/core/src/math.ts';
+import { inRing } from '@f-light/core/math';
 
 const kinds = ['water', 'dry', 'treesHere', 'noTrees', 'noBuildings', 'hideOne'] as const;
 export type FixKind = typeof kinds[number];
