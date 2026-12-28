@@ -43,9 +43,11 @@ const readText = (/** @type {string} */ path) => { try { return readFileSync(pat
 
 // Lift the browser autoplay gesture gate so gamepad-only players hear sound right away.
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
+// Windows' taskbar groups windows by this: the installer's shortcut has the same (build.ts, appId).
+app.setAppUserModelId('com.flightsimulator.flight' + (app.isPackaged ? '' : '.unpackaged'));
 
 app.whenReady().then(async () => {
-  if (!existsSync(join(root, 'index.html'))) throw new Error('Run pnpm desktop:build first.');
+  if (!existsSync(join(root, 'index.html'))) throw new Error('No built game: run pnpm desktop.');
   // The packaged game has no menu: its shortcuts reload, open developer tools and close the window.
   if (app.isPackaged) Menu.setApplicationMenu(null);
   protocol.handle('flight', serve);
@@ -60,6 +62,8 @@ app.whenReady().then(async () => {
   const state = policy.readWindowState(readText(stateFile));
   const window = new BrowserWindow({
     width: 1280, height: 800, autoHideMenuBar: true, fullscreen: state.fullScreen,
+    // The packaged exe has its own; Electron's shows its own logo.
+    ...(app.isPackaged ? {} : { icon: join(__dirname, 'icon.ico') }),
     webPreferences: {
       sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false,
       devTools: !app.isPackaged, preload: join(__dirname, 'preload.cjs'),

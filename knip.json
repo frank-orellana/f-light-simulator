@@ -18,7 +18,7 @@
       "entry": ["src/dev/treeViewer.ts", "e2e/*.ts"]
     },
     "apps/tools/asset-pipeline": {
-      "entry": ["tree-review/bakeSet.mjs"]
+      "entry": ["tree-review/bakeSet.mjs", "brand/windowsIcon.ts"]
     }
   },
   "ignoreBinaries": ["adb"],
