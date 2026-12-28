@@ -3,6 +3,7 @@
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash, randomBytes } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { appSignInUrl, readAppReturn } from '@f-light/core/appSignIn';
 import { createApp } from '../src/app.ts';
 import { d1Stores } from '../src/d1/index.ts';
@@ -30,7 +31,7 @@ before(() => {
     assert.equal(String(input), 'https://oauth2.googleapis.com/token');
     googleAsked = new URLSearchParams(String(init?.body));
     const part = (value: unknown) => Buffer.from(JSON.stringify(value)).toString('base64url');
-    return Response.json({ access_token: 'google-access', token_type: 'Bearer', expires_in: 3600, id_token: `${part({ alg: 'RS256' })}.${part(googleUser)}.sig` });
+    return Response.json({ access_token: 'google-access', refresh_token: 'google-refresh', token_type: 'Bearer', expires_in: 3600, id_token: `${part({ alg: 'RS256' })}.${part(googleUser)}.sig` });
   };
 });
 after(() => { globalThis.fetch = realFetch; });
@@ -281,7 +282,7 @@ async function onWebsite(s: ReturnType<typeof server>, path: 'sign-in/social' | 
   const back = await s.get(`${API}/v1/auth/callback/google?code=google-code&state=${encodeURIComponent(state)}`,
     { cookie: [cookie, cookiesOf(start)].filter(Boolean).join('; ') });
   assert.equal(back.headers.get('location'), WEB);
-  return cookiesOf(back);
+  return cookiesOf(back).split('; ').filter((c) => c.includes('session_token')).join('; ');
 }
 
 test('a new player from Google starts as Pilot, and keeps the name they choose', async () => {
@@ -298,6 +299,45 @@ test('a new player from Google starts as Pilot, and keeps the name they choose',
     assert.equal(s.count('user'), 1);
     assert.equal(name(), 'Sky Fox');
   }
+});
+
+test('Google\'s tokens are never stored: signing in, again, or linking, on the website and in the app', async () => {
+  const s = server();
+  const kept = () => s.db.raw.prepare(`SELECT "providerId", "accessToken", "refreshToken", "idToken", "accessTokenExpiresAt",
+    "refreshTokenExpiresAt" FROM "account" WHERE "providerId" = 'google'`).all().map((row) => ({ ...row }));
+  const none = [{ providerId: 'google', accessToken: null, refreshToken: null, idToken: null, accessTokenExpiresAt: null, refreshTokenExpiresAt: null }];
+  const cookie = await onWebsite(s, 'sign-in/social');
+  assert.deepEqual(kept(), none);
+  await onWebsite(s, 'sign-in/social');
+  await s.signIn('google');
+  await onWebsite(s, 'link-social', cookie);
+  assert.deepEqual(kept(), none);
+
+  // Linked, in the app, to a player who has none yet.
+  const linking = server();
+  const steam = await linking.signIn('steam');
+  linking.db.raw.prepare('UPDATE "user" SET email = ? WHERE id = ?').run(googleUser.email, steam.user.id);
+  const { url, verifier } = linking.attempt('google');
+  const { code } = await linking.browse(url);
+  assert.equal((await linking.post('/v1/auth/app/session', { code, verifier, link: steam.user.id }, bearer(steam.token))).status, 200);
+  const row = linking.db.raw.prepare(`SELECT * FROM "account" WHERE "providerId" = 'google'`).get();
+  assert.ok(row && !JSON.stringify(row).includes('google-access') && row.idToken === null && row.accessTokenExpiresAt === null);
+  // Unlinking needs no token either.
+  const unlinked = await linking.post('/v1/auth/unlink-account', { accountId: row.id }, bearer(steam.token));
+  assert.equal(unlinked.status, 200);
+  assert.deepEqual(await linking.providersOf(steam.token), ['steam']);
+});
+
+test('the migration clears the tokens stored before, and leaves the password', () => {
+  const { raw } = sqliteD1();
+  const now = new Date().toISOString();
+  raw.prepare('INSERT INTO "user" (id, name, email, "emailVerified", "createdAt", "updatedAt") VALUES (?, ?, ?, 1, ?, ?)').run('u', 'Pilot', 'a@example.com', now, now);
+  raw.prepare(`INSERT INTO "account" (id, "accountId", "providerId", "userId", "accessToken", "refreshToken", "idToken",
+    "accessTokenExpiresAt", "refreshTokenExpiresAt", password, "createdAt", "updatedAt") VALUES ('a', 'g', 'google', 'u', 'x', 'x', 'x', ?, ?, 'hash', ?, ?)`).run(now, now, now, now);
+  raw.exec(readFileSync(new URL('../migrations/0014_no_provider_tokens.sql', import.meta.url), 'utf8'));
+  const row = raw.prepare('SELECT * FROM "account"').get()!;
+  assert.deepEqual([row.accessToken, row.refreshToken, row.idToken, row.accessTokenExpiresAt, row.refreshTokenExpiresAt], [null, null, null, null, null]);
+  assert.equal(row.password, 'hash');
 });
 
 test('linking Google keeps the player\'s name', async () => {

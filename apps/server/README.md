@@ -100,7 +100,7 @@ goes in front (it must set `cf-connecting-ip`, by which requests are limited).
   `APP_ORIGINS` (`https://localhost,flight://game`: the installed Android and desktop apps).
 - Sign-in is off (`/v1/auth` answers 503) until both `AUTH_SECRET` (32+ random characters, e.g. `openssl rand -base64 48`) and
   `AUTH_BASE_URL` (the server's own public address, no path) are set. Email codes also need `EMAIL_PROVIDER` (`resend` or `postmark`), `EMAIL_FROM`
-  and `EMAIL_API_KEY`; Google needs `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`; Steam needs nothing more, and shows the player's Steam name
+  and `EMAIL_API_KEY`; Google needs `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, and its tokens are never stored; Steam needs nothing more, and shows the player's Steam name
   with `STEAM_WEB_API_KEY` (src/authConfig.ts). A new `AUTH_SECRET` signs everybody out.
 - `pnpm api-test:deploy` puts it on our test server, an Ubuntu machine, and sets that up the first time (`node/setup.sh`: Node, a
   systemd service `f-light-api` that may write only its data). `--fresh` starts with an empty database and no bug reports, `--places` brings the airports.

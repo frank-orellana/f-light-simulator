@@ -39,8 +39,7 @@ The privacy notice describes the state after this change. Publish it only when i
 
 True today, and in the notice for that reason. Each could be changed instead.
 
-- **Google's keys are kept unencrypted** in the `account` table (access and ID token, the library's default), though the game uses them for nothing
-  after the sign-in. The address of the Google or Steam picture is kept too, and never shown.
+- **The address of the Google or Steam picture** is kept, and never shown.
 - **Crash reports from Chrome and Edge** come even with usage reports off: the page's `Reporting-Endpoints` header asks for them.
 - **The Windows updater sends a random number of its own** (`x-user-staging-id`, electron-updater).
 - **Names given to controllers** are sent with usage reports. People may type their own.

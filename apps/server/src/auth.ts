@@ -185,6 +185,11 @@ export function createAuth(store: AuthStore, config: AuthConfig) {
       database: { joins: true },
     },
     databaseHooks: {
+      // Google's tokens only prove a sign-in: nothing needs them afterwards, so none is stored.
+      account: {
+        create: { before: async () => ({ data: NO_TOKENS }) },
+        update: { before: async () => ({ data: NO_TOKENS }) },
+      },
       user: {
         create: {
           // Never default a public display name to the user's email address (e.g. on OTP sign-up).
@@ -208,5 +213,10 @@ export function createAuth(store: AuthStore, config: AuthConfig) {
     },
   });
 }
+
+/** A provider's tokens in an `account` row, emptied. */
+const NO_TOKENS = {
+  accessToken: null, refreshToken: null, idToken: null, accessTokenExpiresAt: null, refreshTokenExpiresAt: null,
+};
 
 export type AuthInstance = ReturnType<typeof createAuth>;

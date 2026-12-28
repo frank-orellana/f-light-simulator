@@ -186,6 +186,7 @@ Server: `appSignInPlugin.ts`. App: `platform/signInFlow.ts` (the rules), `appSig
    and answered as the email sign-in is, with the token in the header.
 
 - **A new player** gets their account in step 3, as on the web.
+- **Google's tokens** only prove who somebody is. No sign-in or link stores them, here or on the website (`auth.ts`, `databaseHooks.account`).
 - **Linking** happens in step 3 too: the app sends its own session with the code, and only if the same player is still signed in.
   So nobody's link can attach an account or sign a player in to another's. An account is never linked by its email address alone.
 - **Cancelled, too late, or an earlier press's answer**: the panel says so, and the player can press again. The newest press counts.
