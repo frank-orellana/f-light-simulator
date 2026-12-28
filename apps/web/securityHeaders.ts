@@ -49,12 +49,15 @@ export const HSTS_MAX_AGE = 365 * 24 * 60 * 60;
 /**
  * The hosted game's headers, on every path. Chrome and Edge send a crash report (out of memory,
  * a hung page) to the endpoint Reporting-Endpoints names, the API's /v1/reports, only over
- * https. Not here: frame-ancestors or X-Frame-Options, until it is decided whether the game is
- * embedded elsewhere (itch.io; todo/bugs.md, Security).
+ * https. No other site may show the game in a frame (Frank, 2026-12-28: not on itch.io either):
+ * frame-ancestors for today's browsers, X-Frame-Options for old ones. The game's own pages may,
+ * as the benchmark does (dev/benchRunner.ts). Not in the Android app's meta tag, where browsers
+ * ignore frame-ancestors.
  */
 export function hostedHeaders(api: string | undefined, places: string | undefined): [string, string][] {
   const headers: [string, string][] = [
-    ['Content-Security-Policy', contentSecurityPolicy([api, places])],
+    ['Content-Security-Policy', `${contentSecurityPolicy([api, places])}; frame-ancestors 'self'`],
+    ['X-Frame-Options', 'SAMEORIGIN'],
     ['X-Content-Type-Options', 'nosniff'],
     ['Referrer-Policy', 'strict-origin-when-cross-origin'],
     // Its own host only: other names on the same domain may not have https yet.
