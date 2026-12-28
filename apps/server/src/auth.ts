@@ -54,7 +54,8 @@ const unmatchedCodes = {
     after: [{
       matcher: (ctx) => CODE_REQUESTS.includes(ctx.path ?? ''),
       handler: createAuthMiddleware(async (ctx) => {
-        const body = ctx.body as { email: string; type?: string };
+        const body = ctx.body as { email?: unknown; type?: string } | undefined;
+        if (typeof body?.email !== 'string') return; // refused
         const type = body.type ?? 'forget-password';
         if (ctx.context.returned instanceof APIError || type === 'sign-in') return;
         const email = body.email.toLowerCase();

@@ -96,6 +96,13 @@ for (const [name, make] of storeCases) {
     });
   }
 
+  test(`${name}: a request with no address is refused`, async () => {
+    const { post } = server(make);
+    for (const body of [{}, { email: 5 }, { email: null, type: 'forget-password' }]) {
+      for (const path of ['email-otp/send-verification-otp', 'email-otp/request-password-reset']) assert.equal((await post(path, body)).status, 400);
+    }
+  });
+
   test(`${name}: a reset gives an account made with an email code its first password`, async () => {
     const { sent, post, register } = server(make);
     await register(KNOWN);
