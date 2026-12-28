@@ -45,7 +45,8 @@ const textOf = (e: unknown): string => {
   return FILE_WHY[text] ?? text;
 };
 
-const INSTRUCTIONS = `The 3D models of a flight simulator, and its model editor. The user watches the editor: what you change there shows at once and can be undone, and is only written by save_model.
+const instructions = (folder: string) => `The 3D models of a flight simulator, and its model editor. The user watches the editor: what you change there shows at once and can be undone, and is only written by save_model. With no editor open, each change is written at once.
+The files changed are those of ${folder}: if you work in another copy of the repo, tell the user before you change any.
 Usual order: create_model or open_model, read_model, edit_model, picture (look at it, from more than one side), save_model. Every edit needs the revision last given. Work in small steps, and look before you say it is done.`;
 
 const sizeOf = (model: Model) => {
@@ -61,7 +62,7 @@ const category = z.enum(MODEL_CATEGORIES);
 
 /** The tools, on these files and windows. */
 export function modelTools({ dirs, windows, places, url }: ModelMcpOptions): McpServer {
-  const server = new McpServer({ name: 'f-light-models', version: '1.0.0' }, { instructions: INSTRUCTIONS });
+  const server = new McpServer({ name: 'f-light-models', version: '1.0.0' }, { instructions: instructions(dirs.models) });
   const text = (value: unknown) => ({ content: [{ type: 'text' as const, text: typeof value === 'string' ? value : JSON.stringify(value) }] });
   /** What a tool throws, as an answer the agent can act on. */
   const tried = async <T>(work: () => Promise<T>) => {
@@ -143,7 +144,7 @@ export function modelTools({ dirs, windows, places, url }: ModelMcpOptions): Mcp
   }));
 
   server.registerTool('create_model', {
-    description: 'A new model: a grey box of 1 m to change and remove, or a copy of another. It opens in the editor, unsaved; with no editor open, its file is written at once. Refused while the open model has unsaved changes.',
+    description: 'A new model: a grey box of 1 m to change, or to remove once there is another part (the last part of a model stays), or a copy of another. It opens in the editor, unsaved; with no editor open, its file is written at once. Refused while the open model has unsaved changes.',
     inputSchema: z.object({ id: z.string().describe("Lower case letter, then letters and digits; its English name is made from it: 'crawlTunnel' is 'Crawl tunnel'"), spanishName, category, copyOf: z.string().optional().describe('The id of the model to copy') }),
   }, async ({ id: wanted, spanishName: name, category: of, copyOf }) => tried(async () => {
     if (!MODEL_ID.test(wanted)) throw new Error('id');
