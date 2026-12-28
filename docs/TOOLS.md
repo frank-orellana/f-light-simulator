@@ -129,8 +129,8 @@ Which build is it?
 
 The dev app is a snapshot: it does not follow the code, but what it asks for comes from the servers as they are now. It needs
 the dev server and Geodata of the dashboard running, and the phone on the same Wi-Fi; no cable, no pairing. Without them it has the
-places packed in it. The computer's address is built in: when the router gives it another, build again, or keep it the same in
-the router. The same goes for a browser: `http://<this computer>:5173` (dev) or `:4173` (preview), scenery included. VR alone
+places packed in it. The computer's addresses are built in
+([below](#this-computers-addresses)): when the router gives it others, build again, or keep them the same in the router. The same goes for a browser: `http://<this computer>:5173` (dev) or `:4173` (preview), scenery included. VR alone
 needs a secure page, so a cable and `pnpm devices`. The dev and preview servers let any device on the network read the scenery (Frank,
 2026-12-25; `placesProxy.ts`); the map tool itself, and all that changes something, is for paired devices.
 
@@ -157,6 +157,23 @@ Each builds `apps/web/dist-android` in Android mode with no remote API (but the 
 checks branding, syncs Capacitor and assembles a debug APK. A preview being served stays as it is. From Android 17 the dev app
 asks to reach the home network: refused, it has only what is packed. The debug ID is `com.flightsimulator.flight.debug`; the base ID is
 provisional until Play registration; the debug key belongs to the build machine.
+
+### This computer's addresses
+
+The dev apps, Android's and Windows', know this computer by all its addresses: by cable, and by Wi-Fi for when the cable fails.
+Write them in `~/.f-light/addresses.json`, the best first; not in the repo, which is public:
+
+```json
+["192.168.0.10", "192.168.0.11"]
+```
+
+Without that file a build takes those the computer has then, by cable before Wi-Fi. `--server=http://...` wins, and is then the
+only one. The players' and test apps have none of them.
+
+The app asks all at once whether our server is there (the API's `/v1/health`; Android also App updates' `/apps.json`), and takes the first in the
+list that answers within 1.5 s, else whichever answers within 4 s. When it stops answering, it looks again and goes on at another, with no restart; what
+is on its way for more than 3 s counts as that. When none answers, the app has what is packed, and looks again when it next needs something, 5 s later
+at the earliest (`packages/core/src/serverChoice.ts`). What is downloaded and saved is the same at every address.
 
 ### Updating from the phone
 
@@ -209,7 +226,7 @@ Three apps, which install side by side, as Android's: each has its own name, Sta
 |---|---|---|
 | `pnpm desktop:build`: f-light simulator | only what is packed; no servers (the app answers 404) | `players` |
 | `pnpm desktop:test`: f-light test | the Test store's, Boston's scenery packed; our test server's API, which has no sign-in yet | `test` |
-| `pnpm desktop:dev`: f-light dev | this computer's dev server, API and Geodata, over the home network (`--server=http://...`: at another address) | `dev` |
+| `pnpm desktop:dev`: f-light dev | this computer's dev server, API and Geodata, over the home network ([its addresses](#this-computers-addresses)) | `dev` |
 
 Run them on Windows. Each builds the game, checks branding and every packed place, and has electron-builder
 (`apps/desktop/build.ts`, DECISIONS.md, Desktop) replace its folder's files. For the players':
@@ -230,8 +247,8 @@ SmartScreen warns; todo/platforms.md, Packaging).
 
 **The servers.** The page of the dev and test apps asks its own address (`/api/v1/...`, `/places-dev/...`), and the main process
 sends that on to the servers written into the build (`servers.json`), nowhere else (`apps/desktop/servers.ts`; the rule and its tests:
-`policy.cjs`, forwardTarget). So the content security policy and the servers stay as they are. The dev app first asks the
-API's health there; when nothing answers it goes on with what is packed. Sign-in cookies stay in the main process.
+`policy.cjs`, forwardTarget). So the content security policy and the servers stay as they are. Which of this
+computer's addresses the dev app uses is decided there too. Sign-in cookies stay in the main process, and go along to another address.
 
 **Auto-update.** Build with `FLIGHT_UPDATE_URL` set to the https folder the update files will be
 served from, for example a `desktop/windows/` folder beside the places on R2:

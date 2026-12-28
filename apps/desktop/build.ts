@@ -20,7 +20,7 @@ import { build, Platform, type Configuration } from 'electron-builder';
 import { build as bundle } from 'esbuild';
 import { readVersion } from '../../packages/core/src/version.ts';
 import { keepWindows } from '../tools/app-updates/src/kept.ts';
-import { announce, appBuild, packedScenery, writeScenery } from '../../scripts/appBuild.ts';
+import { announce, appBuild, packedScenery, serversAt, writeScenery } from '../../scripts/appBuild.ts';
 import { help } from '../../scripts/help.ts';
 import { currentVersion } from '../web/version.ts';
 import policy, { type Servers } from './policy.cjs';
@@ -58,7 +58,7 @@ await bundle({
   entryPoints: files.map((file) => ({ in: join(desktop, file === 'servers' ? 'servers.ts' : 'update.cjs'), out: file })),
   outdir: stage, outExtension: { '.js': '.cjs' }, bundle: true, platform: 'node', format: 'cjs', target: 'node24', external: ['electron'], logLevel: 'warning',
 });
-if (channel) writeFileSync(join(stage, 'servers.json'), JSON.stringify({ look: channel === 'dev', servers: [{ api: app.api, places: app.store }] } satisfies Servers));
+if (channel) writeFileSync(join(stage, 'servers.json'), JSON.stringify({ look: channel === 'dev', servers: channel === 'dev' ? app.computers.map(serversAt) : [{ api: app.api, places: app.store }] } satisfies Servers));
 const appId = `com.flightsimulator.flight${channel && `.${channel}`}`;
 writeFileSync(join(stage, 'package.json'), JSON.stringify({
   // The product name is also the profile's folder in the user's app data.

@@ -1,6 +1,8 @@
 // The Android dev app updates itself and the test app from the computer that builds them (apps/tools/app-updates),
 // by its own plugin (UpdatesPlugin.java). Nothing of this is in the other apps or on the web.
 
+import { atComputer } from './devServer';
+
 export type Channel = 'dev' | 'test';
 export const APP_CHANNELS: readonly Channel[] = ['dev', 'test'];
 /** The computer's address for them; empty: not the dev app. */
@@ -31,9 +33,9 @@ export async function builtApps(): Promise<AppUpdates> {
 export async function installApp(channel: Channel, progress: (part: number) => void) {
   const { plugin } = await app(), listener = await plugin.addListener('progress', ({ part }) => progress(part));
   try {
-    await plugin.install({ channel, url: `${UPDATES_URL}/${channel}.apk` });
+    await plugin.install({ channel, url: await atComputer(`${UPDATES_URL}/${channel}.apk`) });
   } finally {
     await listener.remove();
   }
 }
-export const openUpdatesPage = () => import('@capacitor/browser').then(({ Browser }) => Browser.open({ url: UPDATES_URL }));
+export const openUpdatesPage = async () => (await import('@capacitor/browser')).Browser.open({ url: await atComputer(UPDATES_URL) });

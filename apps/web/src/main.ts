@@ -13,8 +13,10 @@ import { installErrorReporting } from './platform/errors';
 import { reportError } from './platform/telemetry';
 import { installRenderGuard } from './dev/renderGuard';
 import { installLinksOut } from './platform/linksOut';
+import { followComputer } from './platform/devServer';
 
 if (BUG_REPORTS) keepConsole();
+if (import.meta.env.APP_ADDRESSES) followComputer({ addresses: import.meta.env.APP_ADDRESSES.split(','), api: import.meta.env.VITE_API_URL!, updates: import.meta.env.APP_UPDATES! });
 showUnreleased(SHOW_DRAFTS); // the dev server and a preview built with drafts show unreleased modes, aircraft and maps
 showFrameRateByDefault(FRAME_RATE); // on from the start there; it can be turned off
 // The benchmark on a device (dev and bench builds only): a page that runs the game in frames.

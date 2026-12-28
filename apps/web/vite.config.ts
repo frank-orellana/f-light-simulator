@@ -145,7 +145,7 @@ const securityHeaders = (mode: string, api: string | undefined, places: string |
   },
   transformIndexHtml() {
     if (mode !== 'android') return;
-    return [{ tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy', content: contentSecurityPolicy([appStore, appApi, appUpdates], { inlineScripts: true }) }, injectTo: 'head-prepend' }];
+    return [{ tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy', content: contentSecurityPolicy([appStore, appApi, appUpdates].flatMap(atEach), { inlineScripts: true }) }, injectTo: 'head-prepend' }];
   },
   generateBundle() {
     if (!hostedMode(mode)) return;
@@ -155,6 +155,9 @@ const securityHeaders = (mode: string, api: string | undefined, places: string |
 /** The Android and Windows apps (scripts/appBuild.ts): which of the three it is (dev, test, or none for the players' own), and its servers. */
 const appChannel = process.env.F_LIGHT_APP_BUILD ?? '';
 const appStore = process.env.F_LIGHT_APP_STORE ?? '', appApi = process.env.F_LIGHT_APP_API ?? '', appUpdates = process.env.F_LIGHT_APP_UPDATES ?? '';
+/** The computer's addresses for the dev app, when it has several: those above have the first. */
+const appAddresses = process.env.F_LIGHT_APP_ADDRESSES ?? '';
+const atEach = (url: string) => (appAddresses ? appAddresses.split(',').map((address) => Object.assign(new URL(url), { hostname: address }).href) : [url]);
 /** The areas of the world's tiles that script packs into it after the build (ownTiles.ts). */
 const packedTiles = JSON.parse(process.env.F_LIGHT_PACKED_TILES ?? '{}') as TileAreas;
 
@@ -217,6 +220,7 @@ export default defineConfig(({ command, mode }) => ({
       'import.meta.env.VITE_API_URL': JSON.stringify(appApi),
       'import.meta.env.APP_BUILD': JSON.stringify(appChannel),
       'import.meta.env.APP_UPDATES': JSON.stringify(appUpdates),
+      'import.meta.env.APP_ADDRESSES': JSON.stringify(appAddresses),
       'import.meta.env.VITE_PLACES_BASE_URL': JSON.stringify(appStore),
       ...devFeatureDefines(process.env.F_LIGHT_DEV_FEATURES),
     }),

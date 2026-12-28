@@ -29,7 +29,9 @@ const scenery = await packedScenery(channel);
 const env: NodeJS.ProcessEnv = {
   ...process.env,
   F_LIGHT_APP_BUILD: channel, F_LIGHT_APP_STORE: app.store, F_LIGHT_APP_API: app.api,
-  F_LIGHT_APP_UPDATES: channel === 'dev' ? `http://${new URL(app.computer).hostname}:${UPDATES_PORT}` : '',
+  F_LIGHT_APP_UPDATES: channel === 'dev' ? `http://${new URL(app.computers[0]).hostname}:${UPDATES_PORT}` : '',
+  // The dev app looks which of several answers (web/src/platform/devServer.ts).
+  F_LIGHT_APP_ADDRESSES: app.computers.length > 1 ? app.computers.map((url) => new URL(url).hostname).join() : '',
   F_LIGHT_DEV_FEATURES: app.features, F_LIGHT_PACKED_TILES: scenery.areas,
 };
 const run = (command: string) => execFileSync(command, { cwd: root, env, stdio: 'inherit', shell: true });

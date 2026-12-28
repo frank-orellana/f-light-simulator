@@ -1,7 +1,7 @@
 // What the Android and the Windows app builds share (android.ts, apps/desktop/build.ts): the three apps there are, the
 // servers each is made for, and the scenery packed with them.
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { networkInterfaces } from 'node:os';
+import { homedir, networkInterfaces } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { DEV_FEATURES } from '../apps/web/devFeatures.ts';
 import { tileAreas } from '../apps/web/ownTiles.ts';
@@ -20,40 +20,60 @@ export interface AppBuild {
   channel: Build;
   /** What it is called where it is installed. */
   name: string;
-  /** This computer, for the dev app: http://<address>:5173. */
-  computer: string;
+  /** This computer's addresses, for the dev app, the best first: http://<address>:5173. store and api are the first's. */
+  computers: string[];
   store: string;
   api: string;
   /** Developer features built in (apps/web/devFeatures.ts). */
   features: string;
 }
 
-/** The game's dev server on this computer, as the other devices on the network see it. */
-function thisComputer(args: readonly string[]) {
-  const given = args.find((a) => a.startsWith('--server='))?.slice('--server='.length);
-  if (given) return new URL(given).origin;
-  const addresses = Object.entries(networkInterfaces()).filter(([name]) => !/vethernet|wsl|docker|virtual|vpn|tailscale/i.test(name))
-    .flatMap(([, all]) => all ?? []).filter((a) => a.family === 'IPv4' && !a.internal && /^(192\.168|10|172\.(1[6-9]|2\d|3[01]))\./.test(a.address));
-  if (!addresses.length) throw new Error('This computer is on no network: give its address with --server=http://...:5173');
-  return `http://${addresses[0].address}:5173`;
+/** This computer's addresses, the best first; not in the repo, which is public (docs/TOOLS.md, This computer's addresses). */
+const ADDRESSES = join(homedir(), '.f-light', 'addresses.json');
+const isWifi = (name: string) => /wi-?fi|wlan|wireless/i.test(name);
+
+/** Those written down, or else those it has now, by cable before Wi-Fi. */
+export function computerAddresses(file = ADDRESSES, interfaces = networkInterfaces()): string[] {
+  if (existsSync(file)) {
+    const list = JSON.parse(readFileSync(file, 'utf8')) as unknown;
+    if (!Array.isArray(list) || !list.length || !list.every((a) => typeof a === 'string' && URL.canParse(`http://${a}:1`) && new URL(`http://${a}:1`).hostname === a)) {
+      throw new Error(`${file} must be a list of addresses, such as ["192.168.0.10", "192.168.0.11"]`);
+    }
+    return list as string[];
+  }
+  return Object.entries(interfaces).filter(([name]) => !/vethernet|wsl|docker|virtual|vpn|tailscale/i.test(name))
+    .sort(([a], [b]) => Number(isWifi(a)) - Number(isWifi(b)))
+    .flatMap(([, all]) => all ?? []).filter((a) => a.family === 'IPv4' && !a.internal && /^(192\.168|10|172\.(1[6-9]|2\d|3[01]))\./.test(a.address))
+    .map((a) => a.address);
 }
+
+/** The game's dev server on this computer, as the other devices on the network see it. */
+function thisComputer(args: readonly string[]): string[] {
+  const given = args.find((a) => a.startsWith('--server='))?.slice('--server='.length);
+  if (given) return [new URL(given).origin];
+  const addresses = computerAddresses();
+  if (!addresses.length) throw new Error('This computer is on no network: give its address with --server=http://...:5173');
+  return addresses.map((address) => `http://${address}:5173`);
+}
+/** The servers behind one of its addresses. */
+export const serversAt = (computer: string) => ({ api: `${computer}/api`, places: `${computer}/places-dev` });
 
 /** The app the options ask for: --dev, --test, or neither. */
 export function appBuild(args: readonly string[] = process.argv): AppBuild {
   const channel: Build = args.includes('--dev') ? 'dev' : args.includes('--test') ? 'test' : '';
-  const computer = channel === 'dev' ? thisComputer(args) : '';
+  const computers = channel === 'dev' ? thisComputer(args) : [], dev = serversAt(computers[0] ?? '');
   return {
-    channel, computer, name: `f-light ${channel || 'simulator'}`,
-    store: { dev: `${computer}/places-dev`, test: TEST_STORE, '': PUBLIC_STORE }[channel],
-    api: { dev: `${computer}/api`, test: TEST_API, '': '' }[channel],
+    channel, computers, name: `f-light ${channel || 'simulator'}`,
+    store: { dev: dev.places, test: TEST_STORE, '': PUBLIC_STORE }[channel],
+    api: { dev: dev.api, test: TEST_API, '': '' }[channel],
     // What the Test store has is all shown, released to players or not; and flights are recorded, for bug reports.
     features: { dev: Object.keys(DEV_FEATURES).join(), test: 'drafts,flight-log', '': '' }[channel],
   };
 }
 
 /** Says what is being built. */
-export const announce = ({ channel, name, store }: AppBuild, system: string, version: string) =>
-  console.log(`Building ${name} for ${system}, ${version}\n  maps: ${channel === 'test' ? `${store}, and Boston packed` : store || 'only what is packed'}`);
+export const announce = ({ channel, name, store, computers }: AppBuild, system: string, version: string) =>
+  console.log(`Building ${name} for ${system}, ${version}\n  maps: ${channel === 'test' ? `${store}, and Boston packed` : store || 'only what is packed'}${computers.length > 1 ? `\n  or, when that does not answer: ${computers.slice(1).join(', ')}` : ''}`);
 
 /**
  * The scenery packed into an app, by file name: Boston's in the test app, from Geodata's built places (F_LIGHT_PLACES names
