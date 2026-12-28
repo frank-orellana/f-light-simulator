@@ -120,6 +120,9 @@ stays playable without an account.
 | `GET /v1/auth/steam/start` | anyone | Starts Steam OpenID 2.0 web sign-in (add `?link=1` while signed in to explicitly link Steam) |
 | `GET /v1/auth/steam/callback` | Steam | Verifies OpenID 2.0 via `check_authentication`, fetches Steam persona/avatar, sets session cookie |
 | `POST /v1/auth/steam/ticket` | Steam desktop | Verifies a Steamworks `GetAuthTicketForWebApi` hex ticket via `AuthenticateUserTicket`, sets session cookie |
+| `GET /v1/auth/app/start` | an app, in the system's browser | Google or Steam for an installed app (`provider`, `app` from the list in `packages/core/src/appSignIn.ts`, `challenge`, `state`; docs/ACCOUNTS.md, Through the system's browser) |
+| `GET /v1/auth/app/callback/google`, `/steam` | Google, Steam | Sends the browser back to the app with a single-use code. The browser gets no session |
+| `POST /v1/auth/app/session` | an app's origin | Swaps `code` and `verifier` for a session (`set-auth-token`), or with `link` (the signed-in player's id) links the account to that player |
 | `GET /v1/account/handle-available` | anyone | Validates a `@handle` and checks whether it is available |
 | `PATCH /v1/account/identity` | signed in | Updates free `displayName` and/or unique `@handle` |
 | `POST /v1/account/password` | signed in | Optionally sets an initial password on an email-OTP / Google / Steam account |

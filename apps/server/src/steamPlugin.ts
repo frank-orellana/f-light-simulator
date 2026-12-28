@@ -106,7 +106,7 @@ async function fetchSteamProfile(steamId: string, config: SteamConfig): Promise<
   }
 }
 
-async function resolveOrCreateSteamUser(
+export async function resolveOrCreateSteamUser(
   ctx: GenericEndpointContext,
   steamId: string,
   config: SteamConfig,
@@ -135,6 +135,68 @@ async function resolveOrCreateSteamUser(
     },
   );
   return created.user;
+}
+
+/** Steam's sign-in page, which answers at `returnTo`. */
+export function steamSignInUrl(baseURL: string, returnTo: string): string {
+  const url = new URL(STEAM_OPENID_URL);
+  url.searchParams.set('openid.ns', 'http://specs.openid.net/auth/2.0');
+  url.searchParams.set('openid.mode', 'checkid_setup');
+  url.searchParams.set('openid.return_to', returnTo);
+  url.searchParams.set('openid.realm', new URL(baseURL).origin);
+  url.searchParams.set('openid.identity', 'http://specs.openid.net/auth/2.0/identifier_select');
+  url.searchParams.set('openid.claimed_id', 'http://specs.openid.net/auth/2.0/identifier_select');
+  return url.toString();
+}
+
+/** The Steam ID that an answer from Steam's sign-in page proves, or throws. */
+export async function verifySteamAnswer(params: URLSearchParams, expectedReturnTo: string, config: SteamConfig): Promise<string> {
+  // Validate OpenID 2.0 response fields before calling Steam's check_authentication endpoint.
+  const fields = openIdFields(params);
+  if (!fields) throw new APIError('BAD_REQUEST', { message: 'invalid_steam_openid' });
+  const claimedId = fields.get('openid.claimed_id') ?? '';
+  const idMatch = STEAM_ID_RE.exec(claimedId);
+  if (
+    fields.get('openid.mode') !== 'id_res'
+    || fields.get('openid.op_endpoint') !== STEAM_OPENID_URL
+    || !idMatch
+    || fields.get('openid.identity') !== claimedId
+    || fields.get('openid.return_to') !== expectedReturnTo
+    || !signsRequiredFields(fields.get('openid.signed'))
+  ) {
+    throw new APIError('BAD_REQUEST', { message: 'invalid_steam_openid' });
+  }
+
+  // Verify signature directly with Steam (OpenID 2.0 check_authentication), with exactly
+  // the fields checked above.
+  const verifyParams = new URLSearchParams([...fields]);
+  verifyParams.set('openid.mode', 'check_authentication');
+
+  let verifyRes: Response;
+  let verifyBody = '';
+  try {
+    verifyRes = await (config.fetch ?? fetch)(STEAM_OPENID_URL, {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: verifyParams.toString(),
+      signal: AbortSignal.timeout(STEAM_FETCH_TIMEOUT_MS),
+    });
+    if (verifyRes.ok) verifyBody = await verifyRes.text();
+  } catch {
+    throw new APIError('SERVICE_UNAVAILABLE', { message: 'steam_unavailable' });
+  }
+  if (!verifyRes.ok || !/^is_valid:true$/m.test(verifyBody)) {
+    throw new APIError('UNAUTHORIZED', { message: 'steam_verification_failed' });
+  }
+  return idMatch[1];
+}
+
+/** Adds a Steam account to a signed-in player's, unless it is another player's. */
+export async function linkSteamAccount(ctx: GenericEndpointContext, userId: string, steamId: string): Promise<void> {
+  const account = { providerId: STEAM_PROVIDER_ID, accountId: steamId };
+  const existing = await ctx.context.internalAdapter.findAccountByKey(account);
+  if (existing && existing.userId !== userId) throw new APIError('CONFLICT', { message: 'steam_already_linked' });
+  if (!existing) await ctx.context.internalAdapter.linkAccount({ userId, ...account });
 }
 
 export function steamPlugin(config: SteamConfig): BetterAuthPlugin {
@@ -171,16 +233,7 @@ export function steamPlugin(config: SteamConfig): BetterAuthPlugin {
         });
 
         const returnTo = `${ctx.context.baseURL}/steam/callback?state=${encodeURIComponent(state)}`;
-        const realm = new URL(ctx.context.baseURL).origin;
-        const redirect = new URL(STEAM_OPENID_URL);
-        redirect.searchParams.set('openid.ns', 'http://specs.openid.net/auth/2.0');
-        redirect.searchParams.set('openid.mode', 'checkid_setup');
-        redirect.searchParams.set('openid.return_to', returnTo);
-        redirect.searchParams.set('openid.realm', realm);
-        redirect.searchParams.set('openid.identity', 'http://specs.openid.net/auth/2.0/identifier_select');
-        redirect.searchParams.set('openid.claimed_id', 'http://specs.openid.net/auth/2.0/identifier_select');
-
-        throw ctx.redirect(redirect.toString());
+        throw ctx.redirect(steamSignInUrl(ctx.context.baseURL, returnTo));
       }),
 
       steamCallback: createAuthEndpoint('/steam/callback', { method: 'GET' }, async (ctx) => {
@@ -205,71 +258,15 @@ export function steamPlugin(config: SteamConfig): BetterAuthPlugin {
         }
         const stored = JSON.parse(verification.value) as { callbackURL: string; linkUserId: string | null };
 
-        // Validate OpenID 2.0 response fields before calling Steam's check_authentication endpoint.
-        const fields = openIdFields(reqUrl.searchParams);
-        if (!fields) throw new APIError('BAD_REQUEST', { message: 'invalid_steam_openid' });
-        const mode = fields.get('openid.mode');
-        const opEndpoint = fields.get('openid.op_endpoint');
-        const claimedId = fields.get('openid.claimed_id') ?? '';
-        const identity = fields.get('openid.identity') ?? '';
-        const returnTo = fields.get('openid.return_to') ?? '';
-        const idMatch = STEAM_ID_RE.exec(claimedId);
-
-        const expectedReturnTo = `${ctx.context.baseURL}/steam/callback?state=${encodeURIComponent(state)}`;
-        if (
-          mode !== 'id_res'
-          || opEndpoint !== STEAM_OPENID_URL
-          || !idMatch
-          || identity !== claimedId
-          || returnTo !== expectedReturnTo
-          || !signsRequiredFields(fields.get('openid.signed'))
-        ) {
-          throw new APIError('BAD_REQUEST', { message: 'invalid_steam_openid' });
-        }
-        const steamId = idMatch[1];
-
-        // Verify signature directly with Steam (OpenID 2.0 check_authentication), with exactly
-        // the fields checked above.
-        const verifyParams = new URLSearchParams();
-        fields.forEach((v, k) => verifyParams.set(k, v));
-        verifyParams.set('openid.mode', 'check_authentication');
-
-        let verifyRes: Response;
-        let verifyBody = '';
-        try {
-          verifyRes = await doFetch(STEAM_OPENID_URL, {
-            method: 'POST',
-            headers: { 'content-type': 'application/x-www-form-urlencoded' },
-            body: verifyParams.toString(),
-            signal: AbortSignal.timeout(STEAM_FETCH_TIMEOUT_MS),
-          });
-          if (verifyRes.ok) verifyBody = await verifyRes.text();
-        } catch {
-          throw new APIError('SERVICE_UNAVAILABLE', { message: 'steam_unavailable' });
-        }
-        if (!verifyRes.ok || !/^is_valid:true$/m.test(verifyBody)) {
-          throw new APIError('UNAUTHORIZED', { message: 'steam_verification_failed' });
-        }
+        const returnTo = `${ctx.context.baseURL}/steam/callback?state=${encodeURIComponent(state)}`;
+        const steamId = await verifySteamAnswer(reqUrl.searchParams, returnTo, config);
 
         if (stored.linkUserId) {
           const current = await getSessionFromCtx(ctx);
           if (!current || current.user.id !== stored.linkUserId) {
             throw new APIError('UNAUTHORIZED', { message: 'unauthorized' });
           }
-          const existing = await ctx.context.internalAdapter.findAccountByKey({
-            providerId: STEAM_PROVIDER_ID,
-            accountId: steamId,
-          });
-          if (existing && existing.userId !== stored.linkUserId) {
-            throw new APIError('CONFLICT', { message: 'steam_already_linked' });
-          }
-          if (!existing) {
-            await ctx.context.internalAdapter.linkAccount({
-              userId: stored.linkUserId,
-              providerId: STEAM_PROVIDER_ID,
-              accountId: steamId,
-            });
-          }
+          await linkSteamAccount(ctx, stored.linkUserId, steamId);
           throw ctx.redirect(stored.callbackURL);
         }
 

@@ -40,6 +40,7 @@ export function authRoutes(deps: AppDeps, auth: AuthInstance | undefined) {
 
   app.post('/*', limit);
   app.get('/steam/*', limit);
+  app.get('/app/*', limit);
   app.post('/email-otp/*', (c, next) => {
     if (!auth) return apiError(c, 503, 'auth_not_configured');
     if (!deps.auth?.sendEmail) return apiError(c, 503, 'email_delivery_not_configured');

@@ -6,6 +6,7 @@ import { APIError, createAuthEndpoint } from 'better-auth/api';
 import { betterAuth } from 'better-auth/minimal';
 import { bearer } from 'better-auth/plugins/bearer';
 import { emailOTP } from 'better-auth/plugins/email-otp';
+import { appSignInPlugin } from './appSignInPlugin.ts';
 import { buildOtpEmail, emailLocaleFromHeader, type EmailSender } from './email.ts';
 import { steamPlugin, type SteamConfig } from './steamPlugin.ts';
 import type { AuthStore } from './stores/auth.ts';
@@ -90,6 +91,7 @@ export function createAuth(store: AuthStore, config: AuthConfig) {
       },
     }),
     ...(config.steam ? [steamPlugin(config.steam)] : []),
+    appSignInPlugin({ steam: config.steam, isApp }),
     appBearer(isApp),
   ];
 
