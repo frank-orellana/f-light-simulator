@@ -114,7 +114,7 @@ export class EsaWorldCoverSampler {
       if (!buf || buf.length < meta.need) throw new Error(`Truncated COG header for ${tileId}`);
       meta = parseClassicTiffHeader(buf);
     }
-    const u32 = (o: number) => (meta.le ? buf!.readUInt32LE(o) : buf!.readUInt32BE(o));
+    const u32 = (o: number) => (meta.le ? buf.readUInt32LE(o) : buf.readUInt32BE(o));
     const offsets = new Uint32Array(meta.offsetsCnt);
     for (let i = 0; i < meta.offsetsCnt; i++) offsets[i] = u32(meta.offsetsOff + i * 4);
     const byteCounts = new Uint32Array(meta.countsCnt);

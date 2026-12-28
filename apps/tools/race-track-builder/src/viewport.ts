@@ -406,7 +406,7 @@ export function createViewport(canvas: HTMLCanvasElement, events: ViewportEvents
     const meta = hit?.pickedMesh?.metadata as Selection | undefined;
     if (meta) return { type: meta.type, id: meta.id };
     const ray = layers.base && shownMap ? scene.createPickingRay(x, y, null, scene.activeCamera) : undefined;
-    const building = ray && buildingOnRay(shownMap!.structures, ray.origin.asArray() as Vec3, ray.direction.asArray() as Vec3);
+    const building = ray && buildingOnRay(shownMap!.structures, ray.origin.asArray(), ray.direction.asArray());
     return building === undefined ? null : { type: 'building', id: String(building) };
   }
   renderer.setPointerClaim((e) => {

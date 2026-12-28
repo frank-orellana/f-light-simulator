@@ -11,7 +11,7 @@ import { CONTROL_NAMES, flownControls, InputArbiter, resetSteps, type Binding, t
 import { KeptPower, type PowerNow } from '@f-light/core/power';
 import { mappingInMode, type Profile } from '@f-light/core/profile';
 import { knownFor } from './knownControllers';
-import { buzz, type Buzz, type HapticPad } from './haptics';
+import { buzz, type Buzz } from './haptics';
 import type { InputSource } from './sources';
 import { powerAt, readXrRemotes, type XrRemote } from './xrRead';
 
@@ -64,7 +64,7 @@ export function createXrRemotes(profile: () => Profile, testDefaults: () => bool
     detach() { session = null; xrRemotes.value = []; arbiter.reset(); steps.clear(); powers.clear(); },
     buzz(kind, hand) {
       for (const s of session?.inputSources ?? []) {
-        if (!hand || s.handedness === hand) buzz(s.gamepad as HapticPad | undefined, kind);
+        if (!hand || s.handedness === hand) buzz(s.gamepad, kind);
       }
     },
     read(dt: number): Controls | null {

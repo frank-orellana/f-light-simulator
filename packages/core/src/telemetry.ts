@@ -333,10 +333,10 @@ function pickKnown(e: TelemetryEvent): TelemetryEvent {
     const input = (b: { channel: number; sign: 1 | -1; rest?: number }) =>
       ({ channel: b.channel, sign: b.sign, ...(b.rest !== undefined && { rest: b.rest }) });
     out.layout = Object.fromEntries(Object.entries(e.layout).map(([k, b]) => [k, {
-      ...input(b!), ...(b!.hat && { hat: b!.hat }), ...(b!.step && { step: true }),
-      ...(b!.each && { each: [...b!.each] }), ...(b!.none !== undefined && { none: b!.none }),
-      ...(b!.positions && { positions: [...b!.positions] }),
-      ...(b!.opposite && { opposite: input(b!.opposite) }),
+      ...input(b), ...(b.hat && { hat: b.hat }), ...(b.step && { step: true }),
+      ...(b.each && { each: [...b.each] }), ...(b.none !== undefined && { none: b.none }),
+      ...(b.positions && { positions: [...b.positions] }),
+      ...(b.opposite && { opposite: input(b.opposite) }),
     }]));
   }
   return out as unknown as TelemetryEvent;

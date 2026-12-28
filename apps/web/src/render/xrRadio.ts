@@ -29,7 +29,7 @@ export function drawRadio(ctx: CanvasRenderingContext2D, w: number, h: number, r
   ctx.textBaseline = 'middle';
   // Two readings a row, as large as the screen allows.
   const rows: string[][] = [];
-  for (let i = 0; i < r.lines.length; i += 2) rows.push(r.lines.slice(i, i + 2) as string[]);
+  for (let i = 0; i < r.lines.length; i += 2) rows.push(r.lines.slice(i, i + 2));
   const start = 40;
   rows.forEach((row, i) => {
     const text = row.join('   ');

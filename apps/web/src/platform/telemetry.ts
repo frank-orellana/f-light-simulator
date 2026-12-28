@@ -72,7 +72,7 @@ export function keepReport(event: NewEvent | null) {
   if (!enabled || (!event && !flightKept)) return;
   const at = Date.now(), { [page]: _last, ...others } = (flights.get() ?? {}) as KeptReports;
   flightKept = !!event;
-  flights.set(event ? { ...others, [page]: { ...meta(), events: [{ ...event, at } as TelemetryEvent], savedAt: at } } : others);
+  flights.set(event ? { ...others, [page]: { ...meta(), events: [{ ...event, at }], savedAt: at } } : others);
 }
 
 /** Says that this page still flies, and moves what dead pages left to the outbox. */
@@ -162,7 +162,7 @@ const clip = (s: string | undefined, max: number) => s?.slice(0, max);
 export function track(event: NewEvent) {
   if (event.type !== 'error') logLine('event', event); // errors are in the console
   if (decided && !enabled && !debug) return;
-  const e = { ...event, at: Date.now() } as TelemetryEvent;
+  const e = { ...event, at: Date.now() };
   if (e.type === 'controller_saved') e.name = clip(e.name, LIMITS.name);
   if (e.type === 'controller_seen') e.id = clip(e.id, LIMITS.id)!;
   if (e.type === 'model_load') e.gpu = clip(e.gpu, LIMITS.id);

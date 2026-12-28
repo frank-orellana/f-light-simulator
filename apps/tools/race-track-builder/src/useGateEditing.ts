@@ -319,7 +319,7 @@ export function useGateEditing(deps: GateEditingDeps) {
       // Several picked: they follow the dragged one, turning about it as it turns.
       const from = deps.itemIn(base, sel);
       if (!from) return;
-      const at: Vec3 = sel.type !== 'slot' ? from.position : [from.position[0], startHeight(from as StartSlot), from.position[2]];
+      const at: Vec3 = sel.type !== 'slot' ? from.position : [from.position[0], startHeight(from), from.position[2]];
       const [x, , z] = snap.value ? snapToGrid(position, GRID) : position;
       const dy = sel.type !== 'slot' ? position[1] - at[1] : 0;
       next = moveItems(base, deps.movable([sel, ...group]), [x - at[0], Math.abs(dy) < 1e-6 ? 0 : dy, z - at[2]], heading - from.heading, at,

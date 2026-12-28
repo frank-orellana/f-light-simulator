@@ -127,7 +127,7 @@ export function createCameraRig(
 
   /** Free camera at from, looking at target, horizon level. */
   function lookAt(from: Vector3, target: Vector3) {
-    camera.rotationQuaternion = null as unknown as Quaternion;
+    camera.rotationQuaternion = null;
     camera.updateUpVectorFromRotation = false;
     camera.upVector.set(0, 1, 0);
     camera.position.copyFrom(from);

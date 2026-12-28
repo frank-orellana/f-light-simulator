@@ -91,7 +91,7 @@ export const flight: typeof enFlight = {
         beforeTakeoff: 'Antes del despegue', takeoff: 'Despegue', climb: 'Ascenso',
         beforeLanding: 'Antes del amerizaje', afterLanding: 'Después del amerizaje',
       },
-    } as Record<string, Record<string, string>>,
+    },
     items: {
       airplane: {
         engine: 'Motor en marcha', parkingBrake: 'Freno de estacionamiento quitado', flaps: 'Flaps arriba o en un punto',
@@ -116,7 +116,7 @@ export const flight: typeof enFlight = {
         power: 'Reduce potencia para el descenso', landingFlaps: 'Flaps abajo por pasos', noseUp: 'Toca el agua despacio, con el morro algo arriba y sin ir de lado',
         idle: 'Gas al ralentí: el agua lo frena', rudders: 'Gira con el timón: mueve los timones de agua', flapsAway: 'Flaps arriba',
       },
-    } as Record<string, Record<string, string>>,
+    },
   },
   language: 'Idioma',
   fly: 'Volar',

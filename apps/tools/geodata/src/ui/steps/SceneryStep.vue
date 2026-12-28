@@ -16,7 +16,7 @@ const f = computed(() => props.detail.poi.place?.features ?? null);
 const regional = computed(() => props.detail.poi.regionalFeatures);
 const available = computed(() => Boolean(regional.value?.hasFeatures));
 const name = (id: string | undefined) => (id ? store.sources.find((x) => x.id === id)?.name ?? id : '—');
-const from = (kind: 'trees' | 'buildings' | 'water') => (f.value?.[kind] ? name(f.value[kind]!.sourceId) : available.value ? t.scenery.nextBuild : t.scenery.noSource);
+const from = (kind: 'trees' | 'buildings' | 'water') => (f.value?.[kind] ? name(f.value[kind].sourceId) : available.value ? t.scenery.nextBuild : t.scenery.noSource);
 const view = useView();
 onMounted(() => { view.photoSource = s.value.imagerySourceId ?? null; });
 const fixes = computed(() => s.value.sceneryFixes ?? []);

@@ -194,7 +194,7 @@ export function measureAirplane(model: Model): AirplaneSpec {
         tidy(Math.min(...[...fuselage, stabiliser, fin].map((f) => least(cornersOf(f.path), 2))) - balance[2]),
       ],
     },
-    motor: { ...motor, at: from(hub), prop: { ...prop, diameter: tidy(2 * reach) } } as AirplaneSpec['motor'],
+    motor: { ...motor, at: from(hub), prop: { ...prop, diameter: tidy(2 * reach) } },
     ...(aircraft.battery ? { battery: aircraft.battery } : {}),
     // The model stands as parked, with its springs settled.
     gearHeight: tidy(balance[1] - least(cornersOf(wheels.path), 1) + REST_DEPTH),

@@ -115,7 +115,7 @@ export function useControllers(deps: ControllersDeps) {
   }
 
   function saveCalibration(controller: ControllerProfile, stay: boolean) {
-    const p = pad.value!; // the dialog is only open while the controller is connected
+    const p = pad.value; // the dialog is only open while the controller is connected
     const key = p.calibration;
     // Sticks the player had to put right in a setup the game knew: that known setup is likely wrong.
     const usual = knownFor(p, deps.profile.value.stickMode), saved = mappingInMode(controller, deps.profile.value.stickMode);
@@ -138,7 +138,7 @@ export function useControllers(deps: ControllersDeps) {
 
   /** Settings > Controls: another saved (or pasted) calibration for the connected controller. Its own name stays. */
   function useController(c: ControllerProfile) {
-    const key = pad.value!.calibration; // the button is only enabled while a controller is connected
+    const key = pad.value.calibration; // the button is only enabled while a controller is connected
     const name = deps.profile.value.controllers[key]?.name;
     const { name: _, product: __, ...rest } = c;
     deps.profile.value.controllers[key] = withProduct(name ? { ...rest, name } : rest);

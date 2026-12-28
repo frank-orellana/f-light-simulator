@@ -102,7 +102,7 @@ export function pictureOf(model: Model): Promise<string> {
   if (!picture) {
     picture = new Promise((resolve, reject) => {
       toDraw.push(async () => {
-        try { resolve(await theStudio().picture(model)); } catch (e) { reject(e as Error); }
+        try { resolve(await theStudio().picture(model)); } catch (e) { reject(e); }
       });
     });
     pictures.set(model, picture);

@@ -332,7 +332,7 @@ export function controllerFromText(text: string): ControllerProfile | undefined 
   const madeOn = readMadeOn(v.madeOn);
   if (madeOn) out.madeOn = madeOn;
   if (Array.isArray(v.none)) {
-    const none = CONTROL_NAMES.filter((n) => (v!.none as unknown[]).includes(n));
+    const none = CONTROL_NAMES.filter((n) => (v.none as unknown[]).includes(n));
     if (none.length) out.none = none;
   }
   if (v.mapping !== undefined) {
@@ -340,7 +340,7 @@ export function controllerFromText(text: string): ControllerProfile | undefined 
     // Stick controls may be missing (keys or touch cover them); any given must be valid.
     if (!m || !CONTROL_NAMES.every((n) => m[n] === undefined || isBinding(m[n]))) return undefined;
     out.mapping = Object.fromEntries([...CONTROL_NAMES, ...AUX_NAMES]
-      .filter((n) => isBinding(m[n])).map((n) => [n, { ...(m[n] as Binding) }])) as Mapping;
+      .filter((n) => isBinding(m[n])).map((n) => [n, { ...(m[n] as Binding) }]));
   }
   return out;
 }
@@ -402,7 +402,7 @@ export function migrateProfile(saved: unknown): Profile {
     if (mappings && typeof mappings === 'object' && !Array.isArray(mappings)) {
       for (const [id, mapping] of Object.entries(mappings as Record<string, unknown>)) {
         if (mapping && typeof mapping === 'object' && !Array.isArray(mapping)) {
-          controllers[id] = { type: 'radio', mapping: mapping as Mapping };
+          controllers[id] = { type: 'radio', mapping: mapping };
         }
       }
     }

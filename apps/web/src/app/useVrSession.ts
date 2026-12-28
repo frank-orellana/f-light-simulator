@@ -180,7 +180,7 @@ export function useVrSession(deps: VrSessionDeps) {
       add(hand, 'trigger', t.vrGuide.parts.choose);
       add(hand, 'grip', t.vrGuide.parts.move);
     }
-    const joined = (hand: RemoteHand) => Object.fromEntries(Object.entries(labels[hand]).map(([part, list]) => [part, list!.join(' · ')]));
+    const joined = (hand: RemoteHand) => Object.fromEntries(Object.entries(labels[hand]).map(([part, list]) => [part, list.join(' · ')]));
     return {
       title: t.vrGuide.title, sub: '', head: { text: vrWithPad.value ? t.vrGuide.startPad : t.vrGuide.start, tone: 'ok' }, lines: [],
       sheet: {

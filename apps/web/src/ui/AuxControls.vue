@@ -70,7 +70,7 @@ const asked = computed(() => {
   return half.value || extra.value?.kind === 'otherWay' ? -askWave() : askWave();
 });
 
-const GROUPS = AUX_GROUP_NAMES.map((key) => ({ key, names: AUX_GROUPS[key] as readonly AuxName[] }));
+const GROUPS = AUX_GROUP_NAMES.map((key) => ({ key, names: AUX_GROUPS[key] }));
 const open = ref<AuxName | null>(null);
 const help = ref<AuxName | null>(null);
 function assign(name: AuxName) {

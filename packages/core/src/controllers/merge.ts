@@ -90,7 +90,7 @@ const joinSources = (a: Fact['sources'], b: Fact['sources']) =>
 /** The kept record with what only the other one knows; null when that is nothing. */
 function fillIn<T extends Fact>(kept: T, other: T, skip: readonly string[]): T | null {
   const extra = Object.entries(other).filter(([k, v]) => v !== undefined && !skip.includes(k) && (kept as Record<string, unknown>)[k] === undefined);
-  return extra.length ? { ...Object.fromEntries(extra), ...kept, sources: joinSources(kept.sources, other.sources) } as T : null;
+  return extra.length ? { ...Object.fromEntries(extra), ...kept, sources: joinSources(kept.sources, other.sources) } : null;
 }
 
 function joinInput(kept: KnownInput, other: KnownInput): KnownInput | null {
@@ -229,7 +229,7 @@ const layoutsOf = (db: ControllerDb, modelId: string) => db.layouts.filter((l) =
 /** An entry for every controller that shares a key (isSharedKey), not for one product. */
 export function isSharedModel(db: ControllerDb, modelId: string): boolean {
   const layouts = layoutsOf(db, modelId).filter((l) => l.names.length);
-  return layouts.length > 0 && layouts.every((l) => isSharedKey(l.names[0]!));
+  return layouts.length > 0 && layouts.every((l) => isSharedKey(l.names[0]));
 }
 
 /** Other entries that are probably the same controller: a layout of theirs has a name one of this

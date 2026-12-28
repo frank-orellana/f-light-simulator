@@ -5,7 +5,7 @@ import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { validateDb, validateModel, validateInput, validateLayout, validateMapping, validateIssue } from '@f-light/core/controllers/db';
 import { CHECK_KINDS, CHECK_LIST_OF, checkRefersTo, validateCheckRecord, type CheckKind } from '@f-light/core/controllers/checks';
-import { LIST_OF, putRecord, removeRecord, RECORD_KINDS, seedImport, seedOfModel, shippedDb, type Entry, type RecordKind } from '@f-light/core/controllers/edit';
+import { LIST_OF, putRecord, removeRecord, RECORD_KINDS, seedImport, seedOfModel, shippedDb, type RecordKind } from '@f-light/core/controllers/edit';
 import { SEED_DB } from '@f-light/core/controllers/seed';
 import type { AppDeps } from '../app.ts';
 import { viewReport } from '../stores/events.ts';
@@ -145,7 +145,7 @@ export function controllerRoutes({ stores, now, ownerAccess }: AppDeps) {
         const value = r.value as typeof current.models[number];
         if (before?.image) value.image = before.image; else delete value.image;
       }
-      const entry = { kind, value: r.value } as Entry;
+      const entry = { kind, value: r.value };
       const next = putRecord(current, entry);
       if (!next.ok) return c.json({ error: 'invalid', detail: next.error }, 400);
       await store.put([entry]);
@@ -163,7 +163,7 @@ export function controllerRoutes({ stores, now, ownerAccess }: AppDeps) {
     const t = now();
     await store.apply({
       remove: removed.map((e) => ({ kind: e.kind, id: e.value.id })),
-      put: updated.map((e) => ({ kind: e.kind, value: { ...e.value, editedBy: 'owner', updatedAt: t } } as Entry)),
+      put: updated.map((e) => ({ kind: e.kind, value: { ...e.value, editedBy: 'owner', updatedAt: t } })),
       removeImage: kind === 'model' ? id : undefined,
     });
     return c.json({ removed: removed.length, updated: updated.length });

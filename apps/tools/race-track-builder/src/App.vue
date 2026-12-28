@@ -447,7 +447,7 @@ const stepLabel = (gateId: string) => {
   return g ? `${g.id} · ${tb.value.kinds[g.kind]}` : gateId;
 };
 function setSetting<K extends keyof TrackSettings>(key: K, value: TrackSettings[K]) {
-  edit(setSettings(track.value, { [key]: value } as Partial<TrackSettings>));
+  edit(setSettings(track.value, { [key]: value }));
 }
 function toggleSuggested(id: string) {
   const list = track.value.suggested ?? [];

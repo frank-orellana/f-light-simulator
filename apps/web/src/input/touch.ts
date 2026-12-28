@@ -2,7 +2,7 @@
 // rudder, right = elevator and aileron).
 import { reactive } from 'vue';
 import {
-  fromStick, NEUTRAL, sticksFor, type Controls, type StickAxes, type StickMode,
+  fromStick, NEUTRAL, sticksFor, type StickAxes, type StickMode,
 } from '@f-light/core/input';
 import type { InputSource } from './sources';
 
@@ -27,7 +27,7 @@ export function createTouchSticks(active: () => boolean, mode: () => StickMode) 
         ...NEUTRAL,
         ...fromStick(left, sticks.left.x, sticks.left.y),
         ...fromStick(right, sticks.right.x, sticks.right.y),
-      } as Controls;
+      };
     },
     reset() {
       const [left, right] = sticksFor(mode());

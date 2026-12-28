@@ -55,7 +55,7 @@ function sideText(d: Difference, side: Side): string {
   if (d.what === 'field') return valueOf(d.id, d[side]);
   if (d.what === 'building') return d[side] ? labels.value.takenAway : labels.value.standing;
   const now = d[side] as Item | undefined, other = d[side === 'mine' ? 'theirs' : 'mine'] as Item | undefined;
-  const from = (d.was ?? (now && other && side === 'mine' ? other : undefined)) as Item | undefined;
+  const from = (d.was ?? (now && other && side === 'mine' ? other : undefined));
   if (!now) return d.was ? labels.value.removed : labels.value.missing;
   if (!from) return other ? labels.value.there : labels.value.added;
   return JSON.stringify(from) === JSON.stringify(now) ? labels.value.same : changesOf(from, now);

@@ -49,8 +49,8 @@ export interface MovingModel {
 function reachOf(node: TransformNode): number {
   let reach = 0;
   for (const mesh of [node, ...node.getChildMeshes()]) {
-    if (!('getBoundingInfo' in mesh) || !(mesh as AbstractMesh).getTotalVertices()) continue;
-    const { minimum, maximum } = (mesh as AbstractMesh).getBoundingInfo().boundingBox;
+    if (!('getBoundingInfo' in mesh) || !mesh.getTotalVertices()) continue;
+    const { minimum, maximum } = mesh.getBoundingInfo().boundingBox;
     reach = Math.max(reach, -minimum.x, maximum.x, -minimum.z, maximum.z);
   }
   return reach;

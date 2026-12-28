@@ -109,7 +109,7 @@ export function useRace(deps: RaceDeps) {
   function raceSolids() {
     const tSpec = raceRunner?.track;
     const solid = !!tSpec?.solidGates && deps.flownLevel() !== 'easy';
-    deps.session.setSolids(solid ? tSpec!.gates.flatMap((g) => gateSolids(g, deps.groundAt(g.position[0], g.position[2]))) : []);
+    deps.session.setSolids(solid ? tSpec.gates.flatMap((g) => gateSolids(g, deps.groundAt(g.position[0], g.position[2]))) : []);
   }
 
   const raceFacts = (runner: RaceRunner) => ({

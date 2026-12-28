@@ -63,7 +63,7 @@ function boundedJson(value: object): string {
 export function describeError(err: unknown): string {
   if (!(err instanceof Error)) {
     // Promises can reject with anything; avoid "[object Object]".
-    if (typeof err !== 'object' || err === null) return String(err as string);
+    if (typeof err !== 'object' || err === null) return String(err);
     return boundedJson(err);
   }
   const head = `${err.name}: ${err.message}`;

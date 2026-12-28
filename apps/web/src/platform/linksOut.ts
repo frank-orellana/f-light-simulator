@@ -58,7 +58,7 @@ export function installLinksOut(report: Report, open: Opener = openInPhoneBrowse
     if (!out) return pageOpen.call(target, url, name, features);
     open(out).catch(report);
     return null;
-  }) as Window['open'];
+  });
   target.document.addEventListener('click', onClick);
   return () => {
     target.document.removeEventListener('click', onClick);

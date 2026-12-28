@@ -198,7 +198,7 @@ export function createWorldWater(scene: Scene) {
       const a = px(-own.reach - p.x), b = px(own.reach - p.x);
       for (let y = px(-own.reach - p.z); y < px(own.reach - p.z); y++) p.data.fill(0, y * PX + a, y * PX + b);
       const row = (z: number) => own.rows[Math.floor((z + own.reach) / own.cell)];
-      fill(p, -own.reach, -own.reach, own.reach, own.cell, row, (z) => [0, row(z)!.length]);
+      fill(p, -own.reach, -own.reach, own.reach, own.cell, row, (z) => [0, row(z).length]);
     }
     p.texture.update(p.data);
     p.there = true;
