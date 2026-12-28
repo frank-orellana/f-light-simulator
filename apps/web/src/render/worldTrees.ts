@@ -6,7 +6,7 @@
 // POI's own dense trees.bin reach or on runways/aprons are skipped so there is zero overlap.
 // On High and Ultra each tile also has a mesh per kind that only casts the scenery's shadows
 // (vegetation.ts createWorldTreeCasters, sceneryShade.ts), never drawn by a camera.
-import { instances } from './tiles';
+import { freezeStill, instances } from './tiles';
 import { asBuilt } from './treeOrder';
 import { createTreeBatches } from './treeBatch';
 import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
@@ -227,7 +227,7 @@ export function createWorldTrees(scene: Scene, builds: BuildQueue) {
     const autArr = new Float32Array(autumn);
     const active = new Float32Array(season === 'autumn' ? autArr : sumArr);
     mesh.thinInstanceSetBuffer('tint', active, 4, false);
-    mesh.freezeWorldMatrix();
+    freezeStill(mesh);
     mesh.setEnabled(enabled);
     batches.add(mesh, 'worldTrees');
 
@@ -244,7 +244,7 @@ export function createWorldTrees(scene: Scene, builds: BuildQueue) {
         caster.isPickable = false;
         caster.position.set(cx, 0, cz);
         instances(caster, kindMatrices);
-        caster.freezeWorldMatrix();
+        freezeStill(caster);
         caster.setEnabled(false);
         return [caster];
       });

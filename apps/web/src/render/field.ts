@@ -30,7 +30,7 @@ import { prepareTerrain, terrainMeshes } from './terrain';
 import { DEFAULT_LAYERS } from './cameras';
 import { facadeOf, wallColour, wallLot } from './facades';
 import { Houses, houseMaterial, type House } from './houses';
-import { instances, levelDistance, TILE, type CloseUp } from './tiles';
+import { freezeStill, instances, levelDistance, TILE, type CloseUp } from './tiles';
 import { disposeTrees, loadTreeFile, loadTrees, plantTrees, type Planted } from './vegetation';
 import type { TreeBox } from './worldTrees';
 import { createMapObjects } from './mapObjects';
@@ -498,7 +498,7 @@ export function buildField(
     castersAsked = true;
     inSlices(toCast.steps(), () => removed).then((made) => {
       if (!made) return;
-      for (const mesh of made.meshes) { mesh.freezeWorldMatrix(); shadowOnly.add(mesh); }
+      for (const mesh of made.meshes) { freezeStill(mesh); shadowOnly.add(mesh); }
       meshes.push(...made.meshes);
       treeCasters.push(...made.meshes);
       stale = true;
@@ -507,7 +507,7 @@ export function buildField(
   }
   function closeUpMade(made: readonly Mesh[]) {
     for (const mesh of made) {
-      mesh.freezeWorldMatrix();
+      freezeStill(mesh);
       trees.push(mesh);
       isTree.add(mesh);
       treeBatches.add(mesh, shapeOf(mesh));
@@ -542,7 +542,7 @@ export function buildField(
   /** Ground and scenery that stands still, ready to be drawn; its materials once each. */
   function finish(made: readonly Mesh[], casting: ReadonlySet<unknown>) {
     for (const mesh of made) {
-      mesh.freezeWorldMatrix();
+      freezeStill(mesh);
       mesh.receiveShadows = true;
       const material = mesh.material as StandardMaterial;
       if (finished.has(material)) continue;
@@ -598,7 +598,7 @@ export function buildField(
     const planted = await plantTrees(scene, [...map.trees, ...fromFile], map, share, treeReach, scenery, models, () => removed);
     if (!planted?.meshes.length) disposeTrees(models);
     if (!planted) return;
-    for (const mesh of planted.meshes) mesh.freezeWorldMatrix();
+    for (const mesh of planted.meshes) freezeStill(mesh);
     meshes.push(...planted.meshes);
     toCast = planted.casters;
     version = ++versions;
