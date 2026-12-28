@@ -288,7 +288,7 @@ export const settings = {
   restartInPlaceNote: 'Upright and facing the same way, on the ground there. Reset (R) still goes back to the start.',
   showWelcome: 'Show the welcome message at start',
   aircraftDisclaimer: 'The aircraft are inspired by real classes of aircraft. They are not affiliated with, endorsed or sponsored by any manufacturer, and carry no manufacturer\'s names or marks.',
-  shareUsageNote: 'Controller models, the names you give them, aircraft flown, how smoothly the game runs (with your graphics chip and, in the Android app, how hot the phone gets), and error reports. When signed in, your installation ID can be linked to your account. Reports exclude your email and IP address.',
+  shareUsageNote: 'Controller models, the names you give them, aircraft flown, how smoothly the game runs (with your graphics chip and, in the Android app, how hot the phone gets), and error reports. They carry a random number for this device, and no email, IP address or account.',
   auto: 'Auto',
   on: 'On',
   off: 'Off',

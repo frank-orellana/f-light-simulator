@@ -1,7 +1,7 @@
 export const account = {
   account: {
     signInTitle: 'Sign in',
-    registerNote: 'New here? An email code, Google or Steam makes your account. We save your profile, progress and sign-in methods. If usage reporting is on, we link this installation to your account.',
+    registerNote: 'New here? An email code, Google or Steam makes your account. We save your profile, progress and sign-in methods.',
     under13: 'I\'m under 13',
     guestTitle: 'You can play as a guest',
     guestNote: 'Accounts are for players of 13 and older. You can keep playing without one: your progress stays on this device. We turned off usage reports.',
@@ -74,7 +74,7 @@ export const account = {
     changePassword: 'Change password',
     passwordSaved: 'Password saved.',
     dataTitle: 'Your data',
-    dataNote: 'Download your profile, linked methods and installation IDs as JSON. Deletion removes your account and those links. Usage reports expire separately after 180 days.',
+    dataNote: 'Download your profile and linked methods as JSON. Deletion removes your account. Usage reports are anonymous, so neither includes them: they expire after 180 days.',
     exportData: 'Export my data',
     exported: 'Downloaded account data.',
     deleteAccount: 'Delete account',

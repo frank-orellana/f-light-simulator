@@ -3,10 +3,8 @@
 > **DRAFT, not in force** (2026-12-28). A lawyer has not read it. Texts in **[brackets]** are still missing.
 > What is open: [README.md](README.md).
 >
-> **Ahead of the code:** this describes the game once two decisions of 2026-12-28 are built: usage reports are
-> never linked to an account, and a bug report has "Contact me about this if needed". Today's code still links reports
-> to an account at sign-in and has no such box.
-> Do not publish this notice before that has changed.
+> **Ahead of the code:** this describes the game once a decision of 2026-12-28 is built: a bug report has "Contact me about
+> this if needed". Do not publish this notice before.
 
 Last changed: **[date]**
 

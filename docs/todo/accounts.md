@@ -179,7 +179,5 @@ never store IP addresses. The game stays playable without an account.
       - [ ] Phone, tablet, desktop and headset layouts on real hardware.
       - [ ] A controller over USB and Bluetooth, including browsers reporting identical layouts.
       - [ ] Sign-out across multiple tabs; the next player starts with clean progress.
-- [ ] Privacy policy wording for linking the telemetry install id to the account on sign-in
-      (ARCHITECTURE.md, Account sync; the endpoint and client call are in DONE.md).
-- [ ] Publish privacy and terms pages covering stored fields, telemetry linking, retention,
+- [ ] Publish privacy and terms pages covering stored fields, retention,
       players under 13 (guests only, and how a parent reaches us), export and deletion. Keep IP addresses out of storage.

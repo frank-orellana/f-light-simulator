@@ -132,10 +132,9 @@ stays playable without an account.
 | `PATCH /v1/account/identity` | signed in | Updates free `displayName` and/or unique `@handle` |
 | `POST /v1/account/password` | signed in | Optionally sets an initial password on an email-OTP / Google / Steam account |
 | `GET`, `PUT /v1/profile` | signed in | Reads or saves the player's normalized `CloudProfile` (optional `owner` query must match the session, `version`, `updatedAt`, optional `expectedUpdatedAt` returning `409 conflict` with server `current`) |
-| `POST /v1/account/install` | signed in | Links the browser's telemetry `installId` UUID to the account |
 | `GET /v1/account/deletion` | signed in | Cancellation deadline as UTC milliseconds or null |
 | `POST /v1/account/deletion` | signed in | JSON with current userId and action schedule or cancel. Requires a trusted Origin. Scheduling requires a session under 24 hours old. |
-| `GET /v1/account/export` | signed in | Exports the player's account, linked providers (no tokens/secrets), profile, and linked installs as JSON |
+| `GET /v1/account/export` | signed in | Exports the player's account, linked providers (no tokens/secrets), and profile as JSON |
 | `POST /v1/accounts/find`, `/delete` | admin token | `{ account }`, an email address or handle: shows that account, or deletes it at once with all that belongs to it (`pnpm accounts`). 404 `no_account`. In the body, as addresses get logged |
 
 A code request answers alike with and without an account, and does not wait for the mail; a mail that fails is logged
@@ -258,5 +257,5 @@ only a coarse browser summary (e.g. "Firefox 146 Android") and the WebGL rendere
 Events and errors are deleted after 180 days by the daily cron. Players can turn telemetry
 off in the menu, export their account data (`GET /v1/account/export`), or delete their account
 through `POST /v1/account/deletion`. Apply migration 0009 before updating the Worker.
-The daily scheduled job purges due users and cascades to sessions, linked accounts,
-cloud profiles and installation links. See [account lifecycle](../../docs/ACCOUNTS.md#registration-and-retention).
+The daily scheduled job purges due users and cascades to sessions, linked accounts
+and cloud profiles. See [account lifecycle](../../docs/ACCOUNTS.md#registration-and-retention).

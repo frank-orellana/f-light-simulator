@@ -43,7 +43,7 @@ import {
     presetOf, withPreset, type GraphicsSettings,
 } from '@f-light/core/settings';
 import { syncingProfileStore } from './platform/syncProfileStore';
-import { fetchSession, linkTelemetryInstall, type AccountUser } from './platform/account';
+import { fetchSession, type AccountUser } from './platform/account';
 import { hearSignIns } from './platform/appSignIn';
 import { localGameAccount } from './platform/gameAccount';
 import { createControlCalls, type ControlCall } from './input/controlCalls';
@@ -54,7 +54,7 @@ import Checklist from './ui/Checklist.vue';
 import { createInputs } from './input/sources';
 import { createTouchSticks } from './input/touch';
 import {  guessPreset, prefersTouch } from './platform/device';
-import {  reportError, setTelemetryEnabled, telemetryInstallId, track } from './platform/telemetry';
+import { reportError, setTelemetryEnabled, track } from './platform/telemetry';
 import { crashCrumb, describeError } from './platform/errors';
 import { debug } from './platform/debug';
 import { ControlWatch } from '@f-light/core/controlWatch';
@@ -323,14 +323,10 @@ function showAccount() {
 
 let accountRevision = 0;
 async function setSignedInAccount(user: AccountUser | null) {
-  const revision = ++accountRevision;
+  accountRevision++;
   accountUser.value = user;
   if (benchOn) return;
-  const synced = await syncingProfileStore.setAccount(user?.id ?? null, profile.value);
-  if (user && synced?.telemetry && revision === accountRevision) {
-    const installId = telemetryInstallId();
-    if (installId) linkTelemetryInstall(installId).catch(reportAsyncError);
-  }
+  await syncingProfileStore.setAccount(user?.id ?? null, profile.value);
 }
 
 function onOnline() {
@@ -837,7 +833,7 @@ const {
   layoutPick, osdAircraft, osdCategory, moveOsdItem, scaleOsdItem, resetOsdLayout,
   leavingLayout, editLayout, finishLayout, exitLayout, discardLayout,
 } = useProfileSettings({
-  profile, session, flying, flown, settingsOpen, editingLayout, accountUser, selectedPad, save,
+  profile, session, flying, flown, settingsOpen, editingLayout, selectedPad, save,
 });
 
 /** Keys pressed, for menus and shortcuts; flying keys are read by the keyboard source. */

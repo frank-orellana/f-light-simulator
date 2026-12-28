@@ -10,15 +10,6 @@ Known issues, to deal with later:
 - [ ] Quest 3 (2D browser): its own controllers are not gamepads outside WebXR; a RadioMaster
       Pocket works. RC view, 2026-12-15: High 64 fps, Medium 90 (its cap). Budget phone (PowerVR):
       Low 24, Medium 17. TREES.md, Steps 1 and 2.
-- [ ] Frank decides: shared devices and `POST /v1/account/install` (checked 2026-12-27, Duet). Today a link
-      exposes nothing: it adds a row to `user_installs` (50 at most an account), which only the account's own export
-      lists; no route, report or script reads telemetry, errors or bug reports through it. Linking needs no proof
-      that the device sent that install's events, but a telemetry install id is a random UUID the player never sees.
-      It matters once something reads through the link (an account's bug reports in its export or deleted with it,
-      bugs.md below; stats per account): then a shared device would show one person's reports to another, and a
-      claimed id someone else's. The choices: (1) read only what was sent while that account was signed in, by
-      keeping the account with the report or event, not the install; (2) a secret per install, sent with telemetry and
-      with the link, as proof; (3) keep links as they are and never read through them.
 - [ ] Dev server, dev only:
       - [ ] Right after Vite re-optimises the Babylon dependencies, the first load can fail a
         shader (served HTML). A reload fixes it. Restart `pnpm dev` after a new Babylon import.

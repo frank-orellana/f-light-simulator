@@ -1,7 +1,7 @@
 export const account = {
   account: {
     signInTitle: 'Iniciar sesión',
-    registerNote: '¿Es tu primera vez? Tu cuenta se crea con un código por correo, Google o Steam. Guardamos tu perfil, progreso y métodos de acceso. Si envías datos de uso, vinculamos esta instalación a tu cuenta.',
+    registerNote: '¿Es tu primera vez? Tu cuenta se crea con un código por correo, Google o Steam. Guardamos tu perfil, progreso y métodos de acceso.',
     under13: 'Tengo menos de 13 años',
     guestTitle: 'Puedes jugar como invitado',
     guestNote: 'Las cuentas son para jugadores de 13 años o más. Puedes seguir jugando sin una: tu progreso se guarda en este dispositivo. Hemos desactivado el envío de datos de uso.',
@@ -74,7 +74,7 @@ export const account = {
     changePassword: 'Cambiar contraseña',
     passwordSaved: 'Contraseña guardada.',
     dataTitle: 'Tus datos',
-    dataNote: 'Descarga tu perfil, métodos vinculados e identificadores de instalación en JSON. La eliminación borra tu cuenta y esos vínculos. Los informes de uso caducan por separado tras 180 días.',
+    dataNote: 'Descarga tu perfil y tus métodos vinculados en JSON. La eliminación borra tu cuenta. Los informes de uso son anónimos, así que ninguna de las dos los incluye: caducan a los 180 días.',
     exportData: 'Exportar mis datos',
     exported: 'Datos de la cuenta descargados.',
     deleteAccount: 'Eliminar cuenta',

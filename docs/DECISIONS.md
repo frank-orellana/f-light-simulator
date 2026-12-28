@@ -67,6 +67,7 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
   before iOS launch. Play Games and Game Center initially provide achievements only.
 - **Account lifecycle** (2026-12-15). Guests can play without registering. Provide JSON profile export
   and in-app deletion with a short grace period.
+- **Usage reports stay anonymous** (Frank, 2026-12-28): nothing links an install id to an account, signed in or not.
 - **Accounts: no age or country questions** (Frank, 2026-12-28). Anybody can make an account, and guests keep sending anonymous
   usage reports. It replaces the check of US 13+ and the EU's 13 to 16. Somebody who
   tells us they are under 13 plays as a guest, through the launch. Parental consent comes later, if enough families ask, through a

@@ -223,13 +223,6 @@ export async function updateIdentity(
   });
 }
 
-export async function linkTelemetryInstall(installId: string): Promise<void> {
-  await apiFetch('/v1/account/install', {
-    method: 'POST',
-    body: JSON.stringify({ installId }),
-  });
-}
-
 export async function exportAccountData(): Promise<ApiResult<Record<string, unknown>>> {
   return apiFetch<Record<string, unknown>>('/v1/account/export');
 }

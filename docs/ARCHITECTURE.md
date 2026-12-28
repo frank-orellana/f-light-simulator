@@ -116,8 +116,8 @@ Every view drawn is a camera pass, and the radio screen is a second one, so scen
   and map editor change them only through pure, undoable edit operations in core
   (`editor/edits.ts`). See RACING.md.
 - **Account sync:** the web profile store syncs with Workers and D1; better-auth handles
-  sessions. Use version and updatedAt for migrations and conflicts. Link the telemetry
-  install ID only with telemetry enabled. Target invariants ([account work](todo/accounts.md)):
+  sessions. Use version and updatedAt for migrations and conflicts. Usage reports stay
+  anonymous: never save or send an install ID with an account. Target invariants ([account work](todo/accounts.md)):
   - Explicit signed-in linking preserves the canonical handle and display name.
   - Keep graphics and flight settings local, scope touch and OSD by form factor and
     distinguish controller calibrations by platform and transport. Opt-out overrides recency.

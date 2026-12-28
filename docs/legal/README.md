@@ -30,11 +30,8 @@ The most important first. Each is a **[bracket]** in the texts.
 
 ## Ahead of the code
 
-The privacy notice describes the state after these changes. Publish it only when they are in.
+The privacy notice describes the state after this change. Publish it only when it is in.
 
-- [ ] Usage reports are not linked to an account. Today `App.vue` and `useProfileSettings.ts` send the install id to
-      `POST /v1/account/install`, `user_installs` keeps it, and the export lists it. The texts `registerNote`,
-      `dataNote` and `shareUsageNote` say so in both languages.
 - [ ] Bug reports: "Contact me about this if needed", only when signed in, unticked. Ticked, the report keeps the account and not the
       install id. Deleting the account takes it off its reports.
 

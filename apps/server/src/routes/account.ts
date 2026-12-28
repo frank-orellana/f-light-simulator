@@ -2,8 +2,7 @@
 // - GET /v1/account/handle-available?handle=...: validate & check availability of a @handle.
 // - PATCH /v1/account/identity: update free displayName and/or unique @handle.
 // - POST /v1/account/password: optionally set an initial password for an OTP/OAuth/Steam account.
-// - POST /v1/account/install: link the browser's anonymous telemetry install ID to this account.
-// - GET /v1/account/export: export the player's account, linked providers, profile, and installs.
+// - GET /v1/account/export: export the player's account, linked providers and profile.
 import { validateDisplayName, validateHandle } from '@f-light/core/account';
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
@@ -12,7 +11,6 @@ import type { AuthInstance } from '../auth.ts';
 import { apiError, fromAllowedOrigin, isAllowedOrigin, rateLimit, readJson } from '../http.ts';
 import { readSession, requireSession } from './auth.ts';
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MIN_PASSWORD_LENGTH = 8;
 const MAX_PASSWORD_LENGTH = 128;
 
@@ -112,26 +110,6 @@ export function accountRoutes(deps: AppDeps, auth: AuthInstance | undefined) {
         }
       },
     )
-    .post(
-      '/install',
-      rateLimit(deps.allowRequest),
-      bodyLimit({ maxSize: 1024, onError: (c) => apiError(c, 413, 'too_large') }),
-      fromAllowedOrigin(deps.allowedOrigins),
-      async (c) => {
-        const check = await requireSession(auth, c);
-        if (!check.ok) return check.response;
-
-        const body = await readJson(c);
-        if (body === undefined) return apiError(c, 400, 'bad_json');
-        const installId = (body as { installId?: unknown } | null)?.installId;
-        if (typeof installId !== 'string' || !UUID.test(installId)) {
-          return apiError(c, 400, 'invalid_install_id');
-        }
-
-        await deps.stores.profiles.linkInstall(check.session.user.id, installId.toLowerCase(), deps.now());
-        return c.body(null, 204);
-      },
-    )
     .get('/deletion', rateLimit(deps.allowRequest), async (c) => {
       const check = await requireSession(auth, c);
       if (!check.ok) return check.response;
@@ -166,10 +144,9 @@ export function accountRoutes(deps: AppDeps, auth: AuthInstance | undefined) {
 
       const userId = check.session.user.id;
       c.header('Cache-Control', 'no-store');
-      const [deleteAt, profileRecord, installs, accounts] = await Promise.all([
+      const [deleteAt, profileRecord, accounts] = await Promise.all([
         deps.stores.auth.deletionDeadline(userId),
         deps.stores.profiles.get(userId),
-        deps.stores.profiles.listInstalls(userId),
         auth!.api.listUserAccounts({ headers: c.req.raw.headers }),
       ]);
 
@@ -192,7 +169,6 @@ export function accountRoutes(deps: AppDeps, auth: AuthInstance | undefined) {
           createdAt: a.createdAt,
         })),
         profile: profileRecord?.profile ?? null,
-        installs,
       });
     });
 }

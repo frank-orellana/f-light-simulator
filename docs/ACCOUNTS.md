@@ -117,13 +117,14 @@ What stays ours with such a service:
 ### Export and deletion
 
 In Settings, a player can download JSON containing public identity, account email,
-linked provider identifiers, cloud profile, installation links and any deletion deadline.
+linked provider identifiers, cloud profile and any deletion deadline.
 Session tokens, passwords, provider secrets and local device settings are excluded.
+Usage reports are too: they are anonymous, and nothing says which account an install id belongs to.
 
 Scheduling requires a session less than 24 hours old. The default cancellation window is
 seven days. Repeating a request does not extend it. Sign-in does not cancel deletion.
 Until the deadline, use Settings on any signed-in device to cancel. The daily 03:00 UTC
-job deletes due accounts, sessions, provider links, cloud profiles and installation links.
+job deletes due accounts, sessions, provider links and cloud profiles.
 Usage events and errors follow their own 180-day schedule. Sign out to clear local state
 on a shared device. Check backups, provider retention and store requirements before launch.
 

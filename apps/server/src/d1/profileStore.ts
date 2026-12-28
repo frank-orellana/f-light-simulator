@@ -1,5 +1,5 @@
 import { cloudProfile, migrateProfile, type CloudProfile } from '@f-light/core/profile';
-import { MAX_USER_INSTALLS, type LinkedInstall, type ProfileRecord, type ProfileStore } from '../stores/profiles.ts';
+import type { ProfileRecord, ProfileStore } from '../stores/profiles.ts';
 import type { D1Like } from './types.ts';
 
 interface ProfileRow {
@@ -69,35 +69,8 @@ export function d1ProfileStore(db: D1Like): ProfileStore {
       throw new Error(`Failed to save profile for user ${userId}`);
     },
 
-    async linkInstall(userId: string, installId: string, linkedAt: number) {
-      await db.batch([
-        db.prepare(`INSERT INTO user_installs (user_id, install_id, linked_at)
-          VALUES (?, ?, ?)
-          ON CONFLICT (user_id, install_id) DO NOTHING`,
-        ).bind(userId, installId, linkedAt),
-        db.prepare(`DELETE FROM user_installs
-          WHERE user_id = ? AND install_id NOT IN (
-            SELECT install_id FROM user_installs
-            WHERE user_id = ?
-            ORDER BY linked_at DESC, install_id DESC
-            LIMIT ?
-          )`,
-        ).bind(userId, userId, MAX_USER_INSTALLS),
-      ]);
-    },
-
-    async listInstalls(userId: string): Promise<LinkedInstall[]> {
-      const { results } = await db.prepare(`SELECT install_id AS installId, linked_at AS linkedAt
-        FROM user_installs WHERE user_id = ? ORDER BY linked_at ASC`,
-      ).bind(userId).all<LinkedInstall>();
-      return results;
-    },
-
     async deleteForUser(userId: string) {
-      await db.batch([
-        db.prepare('DELETE FROM user_profiles WHERE user_id = ?').bind(userId),
-        db.prepare('DELETE FROM user_installs WHERE user_id = ?').bind(userId),
-      ]);
+      await db.prepare('DELETE FROM user_profiles WHERE user_id = ?').bind(userId).run();
     },
   };
 }

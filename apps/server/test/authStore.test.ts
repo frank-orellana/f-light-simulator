@@ -246,7 +246,6 @@ for (const [name, make] of adapterCases) {
         'idx_user_email_lower',
         'idx_session_expiresAt',
         'idx_verification_expiresAt',
-        'idx_user_installs_user_linked',
       ]) {
         assert.ok(indexes.includes(idx), `missing index ${idx}`);
       }
