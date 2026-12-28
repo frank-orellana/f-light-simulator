@@ -22,23 +22,31 @@ export const clearTiles = () => caches.delete(TILE_CACHE);
 /** Good for less than an hour: from Geodata on a developer's computer, which makes its tiles again. A store's never change. */
 const remade = (res: Response) => Number(/max-age=(\d+)/.exec(res.headers.get('cache-control') ?? '')?.[1] ?? Infinity) < 3600;
 
+/** After NONE requests in a row without an answer the server is taken as gone, and only what is kept is used for AWAY_MS. */
+const NONE = 4, AWAY_MS = 5_000;
+let unanswered = 0, lastAsked = 0;
+async function ask(url: string): Promise<Response> {
+  if (unanswered >= NONE && Date.now() - lastAsked < AWAY_MS) throw new Error('No connection: ' + url);
+  lastAsked = Date.now();
+  // 5xx: a proxy, or the desktop app, that reaches no server.
+  const res = await fetch(url).catch((err) => { unanswered++; throw err; });
+  if (res.status >= 500) {
+    unanswered++;
+    throw new Error(`${res.status} ${url}`);
+  }
+  unanswered = 0;
+  return res;
+}
+
 /** A file of the places server, kept in the browser's cache once fetched (not in development). */
 async function fetchKept(url: string): Promise<Response> {
   const useCache = !import.meta.env.DEV && typeof caches !== 'undefined';
-  if (useCache) {
-    try {
-      const cache = await caches.open(TILE_CACHE);
-      const hit = await cache.match(cacheKey(url));
-      if (hit?.ok && !remade(hit)) return hit;
-      const res = await fetch(url).catch((err) => { if (hit?.ok) return hit; throw err; });
-      if (res === hit) return res;
-      if (res.ok) void cache.put(cacheKey(url), res.clone()).then(() => (++added % CHECK ? undefined : trimTiles(cache))).catch(() => {});
-      return res;
-    } catch {
-      /* fall through to plain fetch */
-    }
-  }
-  return fetch(url);
+  const cache = useCache ? await caches.open(TILE_CACHE).catch(() => undefined) : undefined;
+  const hit = await cache?.match(cacheKey(url)).catch(() => undefined);
+  if (hit?.ok && !remade(hit)) return hit;
+  const res = await ask(url).catch((err) => { if (hit?.ok) return hit; throw err; });
+  if (cache && res !== hit && res.ok) void cache.put(cacheKey(url), res.clone()).then(() => (++added % CHECK ? undefined : trimTiles(cache))).catch(() => {});
+  return res;
 }
 
 type Pack = Map<string, Uint8Array<ArrayBuffer>>;

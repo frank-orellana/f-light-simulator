@@ -15,10 +15,10 @@ registerHooks({
 test('a tile Geodata makes again is asked for again, and the kept one serves without a connection; a store\'s is kept for good', async () => {
   const kept = new Map<string, Response>();
   const cache = { match: async (url: string) => kept.get(url)?.clone(), put: async (url: string, res: Response) => { kept.set(url, res); }, keys: async () => [] };
-  let age = '', body = '', online = true;
+  let age = '', body = '', online = true, asked = 0;
   Object.assign(globalThis, {
     __OWN_TILES__: [], caches: { open: async () => cache },
-    fetch: async () => { if (!online) throw new TypeError('offline'); return new Response(body, { headers: { 'cache-control': age } }); },
+    fetch: async () => { asked++; if (body === '502') return new Response('', { status: 502 }); if (!online) throw new TypeError('offline'); return new Response(body, { headers: { 'cache-control': age } }); },
   });
   const { fetchRemoteTile } = await import('../src/render/worldFiles.ts');
   const get = async (file: string) => { const text = await (await fetchRemoteTile(file))!.text(); await new Promise((r) => setTimeout(r)); return text; };
@@ -30,4 +30,11 @@ test('a tile Geodata makes again is asked for again, and the kept one serves wit
     online = false;
     assert.equal(await get(file), then, `${file}, no connection`);
   }
+  // The desktop app answers 502 for a server it does not reach. After a few of those nothing more is asked for a while.
+  [age, body, online] = ['public, max-age=600', 'old', true];
+  await get('near.bin');
+  [body, asked] = ['502', 0];
+  for (let i = 0; i < 20; i++) assert.equal(await get('near.bin'), 'old', 'the kept one is used');
+  await assert.rejects(fetchRemoteTile('never.bin'));
+  assert.ok(asked <= 4, `asked ${asked} times`);
 });
