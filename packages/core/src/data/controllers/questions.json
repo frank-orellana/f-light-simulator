@@ -15,6 +15,16 @@
   "es": "En el juego, B4 (detrás del acelerador, abajo) baja los flaps un punto y B3 (arriba) los sube, y ahí es donde los quieres."
  },
  {
+  "id": "pocket-bluetooth-chrome-android-pitch", "modelId": "radiomaster-pocket", "layoutId": "radiomaster-pocket/bluetooth", "inputId": "radiomaster-pocket/right-y", "system": "chromium-android",
+  "en": "On the Pocket's page here, in Chrome on the phone, over Bluetooth: with the right stick forward, the dot under \"As the game reads it\" goes up on Pitch. (Recorded on 2026-12-15 the other way round from Windows, so one of the two is likely wrong.)",
+  "es": "En la página de la Pocket aquí, en Chrome en el teléfono, por Bluetooth: con el stick derecho hacia delante, el punto de «Como lo lee el juego» sube en Cabeceo. (Se grabó el 2026-12-15 al revés que en Windows, así que una de las dos probablemente está mal.)"
+ },
+ {
+  "id": "pocket-bluetooth-firefox-android-pitch", "modelId": "radiomaster-pocket", "layoutId": "radiomaster-pocket/bluetooth", "inputId": "radiomaster-pocket/right-y", "system": "firefox-android",
+  "en": "On the Pocket's page here, in Firefox on the phone, over Bluetooth: with the right stick forward, the dot under \"As the game reads it\" goes up on Pitch. (Recorded on 2026-12-15 the other way round from Windows, so one of the two is likely wrong.)",
+  "es": "En la página de la Pocket aquí, en Firefox en el teléfono, por Bluetooth: con el stick derecho hacia delante, el punto de «Como lo lee el juego» sube en Cabeceo. (Se grabó el 2026-12-15 al revés que en Windows, así que una de las dos probablemente está mal.)"
+ },
+ {
   "id": "pocket-bluetooth-desktop-pitch", "modelId": "radiomaster-pocket", "layoutId": "radiomaster-pocket/bluetooth", "inputId": "radiomaster-pocket/right-y", "system": "desktop-windows",
   "en": "In the desktop app: Settings, Controls, Controller config, Load its usual controls (don't save). With the right stick forward, Pitch reads below zero (nose down).",
   "es": "En la app de escritorio: Ajustes, Controles, Configuración del mando, Cargar sus controles habituales (sin guardar). Con el stick derecho hacia delante, Cabeceo marca menos de cero (morro abajo)."
