@@ -17,7 +17,7 @@ export const checks = {
   openThere: {
     'chromium-windows': 'Open this page in Chrome or Edge on this computer.',
     'firefox-windows': 'Open this page in Firefox on this computer.',
-    'desktop-windows': 'This page does not open in the desktop app yet, so its controllers can\'t be recorded there.',
+    'desktop-windows': 'Run pnpm desktop --controllers on this computer: it opens this page in the desktop app.',
     'chromium-android': 'Connect the phone by USB, run pnpm devices, and open localhost:5181 in its Chrome (not the computer\'s address: controllers need localhost or https).',
     'firefox-android': 'Connect the phone by USB, run pnpm devices, and open localhost:5181 in its Firefox (not the computer\'s address: controllers need localhost or https).',
     'app-android': 'This page does not open in the Android app yet, so its controllers can\'t be recorded there.',

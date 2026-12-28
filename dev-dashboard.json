@@ -181,7 +181,8 @@
       "runnable": true,
       "supportsArgs": true,
       "params": [
-        { "name": "--no-build", "description": "Opens the last one built, without building it again." }
+        { "name": "--no-build", "description": "Opens the last one built, without building it again." },
+        { "name": "--controllers", "description": "Opens the controller manager in the desktop app instead of the game, to check controllers there. Its dev server must run on port 5181; nothing is built." }
       ]
     },
     "desktop:build": {

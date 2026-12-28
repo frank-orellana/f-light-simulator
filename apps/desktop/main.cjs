@@ -5,7 +5,8 @@ const { pathToFileURL } = require('node:url');
 const policy = require('./policy.cjs');
 
 const root = join(__dirname, 'dist');
-const origin = 'flight://game';
+const tool = policy.toolOrigin({ packaged: app.isPackaged, args: process.argv });
+const origin = tool ?? 'flight://game';
 protocol.registerSchemesAsPrivileged([{
   scheme: 'flight',
   privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true },
@@ -47,7 +48,7 @@ app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 app.setAppUserModelId(app.isPackaged ? JSON.parse(readText(join(__dirname, 'package.json'))).appId : 'com.flightsimulator.flight.unpackaged');
 
 app.whenReady().then(async () => {
-  if (!existsSync(join(root, 'index.html'))) throw new Error('No built game: run pnpm desktop.');
+  if (!tool && !existsSync(join(root, 'index.html'))) throw new Error('No built game: run pnpm desktop.');
   // The packaged game has no menu: its shortcuts reload, open developer tools and close the window.
   if (app.isPackaged) Menu.setApplicationMenu(null);
   connect();
@@ -111,12 +112,13 @@ app.whenReady().then(async () => {
     answer(permission === 'fullscreen' && details.isMainFrame && page === window.webContents &&
       details.requestingUrl.startsWith(origin + '/'));
   });
-  // The page never leaves the game; https links open in the system browser instead.
+  // The page never leaves the game (or the tool, which its dev server also reloads); https links open in the system browser instead.
   window.webContents.setWindowOpenHandler(({ url }) => {
     if (policy.opensExternally(url)) shell.openExternal(url).catch(() => {});
     return { action: 'deny' };
   });
   window.webContents.on('will-navigate', (event, url) => {
+    if (tool && URL.parse(url)?.origin === tool) return;
     event.preventDefault();
     if (policy.opensExternally(url)) shell.openExternal(url).catch(() => {});
   });

@@ -15,7 +15,7 @@ export const checks: typeof en = {
   openThere: {
     'chromium-windows': 'Abre esta página en Chrome o Edge en este ordenador.',
     'firefox-windows': 'Abre esta página en Firefox en este ordenador.',
-    'desktop-windows': 'Esta página aún no se abre en la app de escritorio, así que allí no se pueden grabar los mandos.',
+    'desktop-windows': 'Ejecuta pnpm desktop --controllers en este ordenador: abre esta página en la app de escritorio.',
     'chromium-android': 'Conecta el teléfono por USB, ejecuta pnpm devices y abre localhost:5181 en su Chrome (no la dirección del ordenador: los mandos necesitan localhost o https).',
     'firefox-android': 'Conecta el teléfono por USB, ejecuta pnpm devices y abre localhost:5181 en su Firefox (no la dirección del ordenador: los mandos necesitan localhost o https).',
     'app-android': 'Esta página aún no se abre en la app de Android, así que allí no se pueden grabar los mandos.',

@@ -133,6 +133,13 @@ function readWindowState(text) {
   }
 }
 
+/**
+ * The developer's page to open in place of the game, on this computer only: the controller manager, for `pnpm desktop
+ * --controllers`. Never in a packaged app, whatever it is started with.
+ * @param {{ packaged: boolean, args: readonly string[] }} launch
+ */
+const toolOrigin = ({ packaged, args }) => (!packaged && args.includes('--controllers') ? 'http://localhost:5181' : undefined);
+
 /** F11 pressed, alone: toggles the window's own full screen (Electron's before-input-event input). */
 const isFullScreenKey = (/** @type {Partial<import('electron').Input> | undefined} */ input) =>
   input?.type === 'keyDown' && input.key === 'F11' && !input.isAutoRepeat &&
@@ -140,5 +147,5 @@ const isFullScreenKey = (/** @type {Partial<import('electron').Input> | undefine
 
 module.exports = {
   buildOrigins, checksForUpdates, contentSecurityPolicy, forwardTarget, isForwarded, isFullScreenKey, isSteamLaunch, opensExternally,
-  originsOf, readOrigins, readServers, readWindowState, updateFeed,
+  originsOf, readOrigins, readServers, readWindowState, toolOrigin, updateFeed,
 };

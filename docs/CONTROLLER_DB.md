@@ -262,7 +262,9 @@ firefox-windows` input by input, `--json`); don't copy it into docs.
   system. Agents add them there and take them out once the answer is dealt with. A reworded question gets a new id,
   as an answer is to the one it was asked.
 - **Merging** two controllers does not move checks: what they said is asked again.
-- The page does not open in the desktop app or the Android app, so those systems can only be marked, not recorded.
+- **In the desktop app:** `pnpm desktop --controllers` opens the page there (Electron, not packaged; no game build), from the
+  dev server on this computer's port 5181, and the checks are saved for the desktop app.
+- The page does not open in the Android app, so that system can only be marked, not recorded.
 
 ## Quest 3 remotes (WebXR)
 

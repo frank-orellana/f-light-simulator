@@ -58,6 +58,12 @@ test('Steam starts the Steam build: it sets SteamAppId or SteamGameId', () => {
   assert.equal(policy.isSteamLaunch({}), false);
 });
 
+test('the controller manager opens only when asked, and never in a packaged app', () => {
+  assert.equal(policy.toolOrigin({ packaged: false, args: ['electron', '.', '--controllers'] }), 'http://localhost:5181');
+  assert.equal(policy.toolOrigin({ packaged: false, args: ['electron', '.'] }), undefined);
+  assert.equal(policy.toolOrigin({ packaged: true, args: ['f-light.exe', '--controllers'] }), undefined);
+});
+
 test('the saved window state: full screen only when it says so', () => {
   assert.deepEqual(policy.readWindowState('{"fullScreen":true}'), { fullScreen: true });
   assert.deepEqual(policy.readWindowState('{"fullScreen":"yes"}'), { fullScreen: false });
