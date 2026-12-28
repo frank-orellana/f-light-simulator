@@ -373,7 +373,7 @@ function onKey(e: KeyboardEvent) {
 const beforeUnload = (e: BeforeUnloadEvent) => { if (dirty.value) e.preventDefault(); };
 
 onMounted(async () => {
-  document.title = tm.value.title;
+  document.title = `f-light tracks: ${tm.value.title}`;
   view = createModelView(canvas.value!, { pick, drag: onDrag });
   view.setOptions(options.value);
   view.setMode(mode.value);
