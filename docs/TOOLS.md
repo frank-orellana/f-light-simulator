@@ -1,7 +1,7 @@
 # Tools
 
 > **For agents.** Search the table below before writing a script. Jump to [Devices](#devices) for USB phones/headsets,
-> [Pictures](#pictures), [Storyboards](#storyboards), [Virtual controller](#virtual-controller), or [Render guard](#render-guard).
+> [Pictures](#pictures), [Storyboards](#storyboards), [Lessons](#lessons), [Virtual controller](#virtual-controller), or [Render guard](#render-guard).
 
 Run from the repo root. **Use these before writing a script or doing steps by hand**; if something
 will be wanted again, add an option rather than a throwaway. `--help` after `pnpm check`, `ship`,
@@ -35,6 +35,7 @@ will be wanted again, add an option rather than a throwaway. `--help` after `pnp
 | Push what I committed | `pnpm ship`: pulls, checks the two together, pushes |
 | See how something looks | `pnpm shot cockpit`, `pnpm shot --at 950,700`: a picture from anywhere, without the menus |
 | See a lesson or VR step by step without playing it | `pnpm storyboard --open`: a picture of each moment, in a page ([more](#storyboards)) |
+| Read a lesson's steps in plain words, without playing it | `pnpm lessons rc-plane-controller`: its steps in order (`pnpm lessons` lists the lessons; `--open` a page with the pictures) ([more](#lessons)) |
 | Know if everything still plays, start to pause, before testing by hand | `pnpm playthrough` (every aircraft, mission, race and lesson, every setting, the controller setup, the track builder, model editor and Geodata tool; `pnpm playthrough lesson` for some; `pnpm playthrough screen --browser firefox` for the screens in Firefox; on CI a run whose page lost a file is played once more, and right the second time it passes with a warning) |
 | Know if a screen renders every frame when it should rest (flickering dropdowns, a busy computer) | `pnpm renders`; dev builds also say so in the console ([more](#render-guard)) |
 | Know if a change made drawing slower | `pnpm bench` |
@@ -317,6 +318,16 @@ folder (shared by the repo's copies), else `apps/web/.perf/storyboards`; about 6
 deletes all but the newest five, `--clear` all. After changing a lesson or VR, run it with a note so Frank
 can look. New ones: an entry in `apps/web/e2e/storyboards.ts`. It skips steps, so lessons end at 0%.
 Not shown: both eyes, blur, comfort, frame rate; those need the headset.
+
+## Lessons
+`pnpm lessons` reads the lessons in plain words, from their data and the game's texts, without playing them. Alone it
+lists the tracks, each lesson's id and its number of steps. `pnpm lessons rc-plane-controller` prints the lesson's steps
+in order: the big message, the card, the labels on the aircraft, what is held neutral and what the autopilot flies,
+the stick cue, the goal with its units, each fail and where it goes back to, the message after, and whether the scene
+is new or fades. `--all` prints every lesson; `--lang es` gives the words in Spanish. `--open` writes
+`lessons-en.html` (or `lessons-es.html`) beside the storyboard runs, each step a row with its storyboard picture where a
+run has one (matched by the step's id, when that id is unique), and opens it. `pnpm check` tests that every lesson reads
+in both languages with no missing text (`scripts/lessons.test.ts`).
 
 ## Virtual controller
 `pnpm virtual-controller` tests with a controller the computer really sees: a Raspberry Pi Pico 2 W on

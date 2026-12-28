@@ -181,8 +181,8 @@ Performance rules:
 
 ## Your controller: the first lesson of every track (Frank, 2026-12-21)
 
-> **For agents.** The design of the first lesson. "The screenplay" is what the player sees, "What
-> each layer looks like" is how. Do not add text the screenplay does not have: the lesson's
+> **For agents.** The design of the first lesson. "The screenplay" (its steps: `pnpm lessons rc-plane-controller`) is what the player sees, "What
+> each layer looks like" is how. Do not add text the lesson does not have: the lesson's
 > whole point is that the player is not reading.
 
 Usability comes first. Before any flying skill, each track opens with a lesson on the player's
@@ -237,53 +237,29 @@ Advice on Frank's notes (points to change or watch):
 
 ### The screenplay (RC airplane, `rc-plane-controller`)
 
-Each row is a lesson step (one beat or part of one). "Banner" is the big message; "card" is
-the instruction card by the aircraft; "tag" is the label on the aircraft. Text in quotes is
-the English copy (keys `rcPlaneController.*`; Spanish alongside).
+The steps, in order, with their words, goals, fails and pictures come from the lesson itself:
+`pnpm lessons rc-plane-controller` (`--lang es` for Spanish; `--open` for a page with the storyboard
+pictures). Nothing is copied here, so the lesson is the source. The reasons, which the data does not say:
 
-| # | Scene | Banner | Card (picture) | Tag | Goal to advance | Then |
-|---|---|---|---|---|---|---|
-| 1 | Runway, still, chase view. Frozen. | "Let's get started!" | — | — | 2.5 s | — |
-| 1b | VR only (`headsetOnly`). Same. Frozen. | "Pause any time: the Menu button" | Menu shown | — | 4 s, or the pause menu opened | — |
-| 2 | Same. Frozen. | "Power: pull the left trigger" | throttle shown | Propeller: "Power" | throttle ≥ 0.5, 0.3 s (try) | — |
-| 3 | Same. Runs. Throttle works. | "Now on the plane: pull it" | throttle mirrored | — | speed ≥ 5 m/s | "Good!" → fade |
-| 4 | In the air: 60 m up, 15 m/s, level, runway heading; autopilot holds speed, height and wings. Frozen. | "Turn the nose: left stick, left and right" | yaw shown | Rudder: "Watch the tail fin" | yaw moved (try) | runs |
-| 5 | Same, runs. | "Move it right" | yaw mirrored | same | yaw ≥ +MEET, 0.5 s | notice: "See the rudder swing right? The nose follows." 2.5 s |
-| 6 | Same. | "Now left" | yaw mirrored | same | yaw ≤ −MEET, 0.5 s | "Good!" → fade, back to the scene's start |
-| 7 | Same start. Frozen. | "Nose up: pull the right stick down" | pitch (down) shown | Elevator: "Watch the tail" | pitch ≥ +MEET (try) | runs |
-| 8 | Runs. | "Pull it down: the nose goes up" | pitch mirrored | same | pitch ≥ +MEET, 0.5 s; or climbed 5 m | notice: "Down for up: like pulling back on a plane." 2.5 s |
-| 9 | Runs. | "Now push it up: the nose goes down" | pitch mirrored | same | pitch ≤ −MEET, 0.5 s | "Good!" → fade, reset |
-| 10 | Same start. Frozen. | "Bank: right stick, left and right" | roll shown | Ailerons: "Watch the wing tips" | roll moved (try) | runs |
-| 11 | Runs. | "Bank right" | roll mirrored | same | bank ≥ 20° right | notice: "One aileron up, one down: the wings tilt." 2.5 s |
-| 12 | Runs. | "Now bank left" | roll mirrored | same | bank ≥ 20° left | "Good!" → fade, reset |
-| 13 | Same start. Runs; autopilot holds speed and height only. | "To turn: bank, and a little rudder" | roll + yaw shown together | — | heading changed 90° | "Good!" → fade |
-| 14 | Same start, three rings ahead: one bending left, two bending right. | "Put it together: fly through the rings" | all three mirrored | — | three rings (wide, soft) | "Good!" → fade |
-| 15 | Ground view (the RC pilot's spot), the plane on the strip in front. Frozen. | "Now as an RC pilot" | — | — | 2.5 s | — |
-| 15b | Same. Frozen. | "Your radio's screen shows the airplane's view: use it when it is far away" (VR, no video there: "…its speed and height: look down at it") | — | — | 6 s | — |
-| 16 | Runs; autopilot holds nothing. | "Full power: pull the left trigger" | throttle | — | throttle ≥ 0.9 | — |
-| 17 | Runs. | "Then nose up: right stick down" | pitch | — | lift off, 3 m up | "Good!" → fade |
-| 18 | Ground view, in the air ahead of the pilot, three rings curving right. Autopilot holds speed and height. | "Turn right through the rings: right stick right" | roll | — | three rings gone by (a missed one counts as gone by) | "You flew!" → lesson complete |
-
-Notes:
-- **Scenes 4–14 time out at 1:30**, fading back to the scene's start ("Let's try that again",
-  banner). Leaving the area (500 m) or crashing does the same.
-- **The steps between fades reset the aircraft** (`checkpoint` with `teleportOnEnter`), so the
-  player never has to recover from where the last scene left them.
-- **The words name the player's own controller** (see "Controller picture"): "left trigger" is
-  for the remotes; a radio says "left stick up", a gamepad its button names, a keyboard its keys
-  ("Power: press W"). The banner and card come from `trainingCopy.ts`, which knows the input
-  kind and the player's bindings.
-- **Scene 1b teaches getting around**: the pause menu is where Resume, Reset, Skip step,
-  View and Leave VR live, pointed at with either remote and chosen with its trigger; opening it
-  once is the whole lesson in it. On a flat screen the step is left out (the others keep their
-  numbers, so saved progress stands): over scene 2 a small note, "Pause any time", hangs from the
-  Menu button itself with an arrow to it (`ui/InGameMenu.vue`), naming Start when a gamepad has it.
-  It goes after 6 s, or at once when the player pauses; the lesson does not wait for it. Going into
-  VR before scene 2 is done shows the step there.
-- **Taxi, landing and the rest** are later lessons, in the same style (banners, tags, the
-  picture), assuming the player knows this lesson. The taxi lesson (`rc-plane-controls`)
-  keeps its gates and stop box, first in the chase view, then "Now as an RC pilot" in the
-  ground view (RC airplanes only).
+- **Time and area limits.** A step that flies times out after 90 s and fades back to its scene's start
+  ("Let's try that again"). Flying out of the lesson's area (600 m) does the same.
+- **The steps between fades reset the aircraft** (`checkpoint` with `teleportOnEnter`), so the player
+  never has to recover from where the last scene left them.
+- **The words name the player's own controller** (see "Controller picture"): "left trigger" is for the
+  remotes; a radio says "left stick up", a gamepad its button names, a keyboard its keys ("Power: press
+  W"). The banner and card come from `trainingCopy.ts`, which knows the input kind and the player's
+  bindings. `pnpm lessons` prints the radio and gamepad wording; the remotes' and keyboard's come from
+  `trainingCopy.ts`.
+- **The pause step teaches getting around, in a headset only** (`headsetOnly`): the pause menu is where
+  Resume, Reset, Skip step, View and Leave VR live, pointed at with either remote and chosen with its
+  trigger. The step passes once the menu has been opened, or after 4 s. On a flat screen the step is left
+  out (the others keep their numbers, so saved progress stands): over scene 2 a small note, "Pause any
+  time", hangs from the Menu button itself with an arrow to it (`ui/InGameMenu.vue`), naming Start when a
+  gamepad has it. It goes after 6 s, or at once when the player pauses; the lesson does not wait for it.
+  Going into VR before scene 2 is done shows the step there.
+- **Taxi, landing and the rest** are later lessons, in the same style (banners, tags, the picture),
+  assuming the player knows this lesson. The taxi lesson (`rc-plane-controls`) keeps its gates and stop
+  box, first in the chase view, then "Now as an RC pilot" in the ground view (RC airplanes only).
 
 ### The other tracks (untried by Frank)
 

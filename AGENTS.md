@@ -22,7 +22,7 @@ pnpm workspace: `apps/web` (the game), `apps/server` (API), `packages/core` (sha
 ## Tools
 Use these rather than one-off scripts (all: docs/TOOLS.md; options: `--help`). `pnpm check`: lint, types and
 tests of what you changed and what uses it (`--full`: of everything). `pnpm ship`: pull, check, push. `pnpm shot`: a picture of the game. `pnpm storyboard`: pictures of
-a lesson or VR step by step, for Frank. `pnpm bench`, `pnpm prof`: performance (`pnpm bench --history`:
+a lesson or VR step by step, for Frank. `pnpm lessons <id>`: a lesson's steps in plain words. `pnpm bench`, `pnpm prof`: performance (`pnpm bench --history`:
 every copy's and device's results, by commit). `pnpm stats`: telemetry.
 `pnpm bug-reports`: what Frank reported from inside the game, with pictures, logs and flights; he names one
 by its number (`pnpm bug-reports K7FQ2`), and once it is fixed: `pnpm bug-reports done K7FQ2 --note "..."`.
