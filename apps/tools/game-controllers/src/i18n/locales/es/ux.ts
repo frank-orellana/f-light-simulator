@@ -92,6 +92,7 @@ export const ux = {
         turned: (channel: string) => `${channel}, en sentido contrario`,
         moved: (was: string, now: string) => `${was} → ${now}`,
         new: (channel: string) => `nueva, en ${channel}`,
+        other: (channel: string) => `${channel}, pero sus sentidos leen otros valores que antes`,
         same: (list: string) => `Confirmadas como estaban: ${list}.`,
         skipped: (list: string) => `Sin grabar, se quedan como están: ${list}.`,
         save: 'Guardar como probado',

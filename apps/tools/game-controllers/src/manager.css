@@ -322,6 +322,14 @@
 .cdb .seen-row + .seen-row { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); }
 .cdb .seen-setup { border: 1px solid var(--line); border-radius: var(--r-sm); padding: 8px 12px; }
 
+/* What is left to check. */
+.cdb .to-check .section { display: flex; flex-direction: column; gap: 12px; }
+.cdb .grid.wide { grid-template-columns: repeat(auto-fill, minmax(min(360px, 100%), 1fr)); }
+.cdb .check-line.ready { border-color: var(--live); }
+.cdb .to-check .check-line.ready .title { font-size: 18px; }
+.cdb .check-why { padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+.cdb .sys-name::first-letter { text-transform: uppercase; }
+
 /* What is seldom needed, behind one button. */
 .cdb .more { position: relative; }
 .cdb .more > summary {

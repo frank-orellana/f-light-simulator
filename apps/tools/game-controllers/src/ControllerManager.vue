@@ -7,6 +7,7 @@ import { isSharedKey } from '@f-light/core/controllerInfo';
 import type { BrowserMapping, ConnectionKind, ControllerDb } from '@f-light/core/controllers/db';
 import type { AnyRecord, RecordKind } from '@f-light/core/controllers/edit';
 import { anyBrowserMapping, modelOfMapping } from '@f-light/core/controllers/layouts';
+import { checkLines, checkSystemOf, questionStates, type CheckKind, type CheckRecord, type ControllerCheck, type OwnerChecks } from '@f-light/core/controllers/checks';
 import { bestLayout } from '@f-light/core/controllers/match';
 import { systemFromUserAgent } from '@f-light/core/controllers/system';
 import type { ControllerType } from '@f-light/core/profile';
@@ -26,17 +27,18 @@ import NewControllerDialog from './NewControllerDialog.vue';
 import { layoutLike, mergeModels } from '@f-light/core/controllers/merge';
 import SeenPage from './SeenPage.vue';
 import StatusPill from './StatusPill.vue';
+import ToCheckPage from './ToCheckPage.vue';
 import ReportsPage from './ReportsPage.vue';
 import XrSeenCard from './XrSeenCard.vue';
 import { systemText, TYPE_ICON } from './ui';
 import {
-  blobFromDataUrl, dataUrlFromBlob, downloadPortableFile, entriesToImport, makePortableFile,
+  blobFromDataUrl, checksToImport, dataUrlFromBlob, downloadPortableFile, entriesToImport, makePortableFile,
   parsePortableFile, withoutImportedImage, type PortableControllerFile,
 } from './portable';
 
-type Page = { page: 'list' } | { page: 'model'; id: string; record?: boolean } | { page: 'capture'; mappingId: string; pad: number }
-  | { page: 'seen' } | { page: 'issues' } | { page: 'vr' } | { page: 'reports' };
-type Tab = 'list' | 'seen' | 'issues' | 'vr' | 'reports';
+type Page = { page: 'list' } | { page: 'model'; id: string; record?: boolean; /** Recording to check this layout. */ check?: string } | { page: 'capture'; mappingId: string; pad: number }
+  | { page: 'seen' } | { page: 'check' } | { page: 'issues' } | { page: 'vr' } | { page: 'reports' };
+type Tab = 'list' | 'check' | 'seen' | 'issues' | 'vr' | 'reports';
 
 const tr = t.controllerDb;
 const ux = tr.ux;
@@ -45,6 +47,12 @@ const db = ref<ControllerDb | null>(null);
 const seen = ref<Seen[] | null>(null);
 /** The controllers built into the game, to say what is not in it yet. */
 const game = ref<ControllerDb | null>(null);
+/** What the owner checked; null: the server is from before it. */
+const own = ref<OwnerChecks | null>(null);
+/** This system on the "To check" list; a Quest's browser is where its VR check is opened from. */
+const checkHere = checkSystemOf(sys.platform === 'quest-browser' ? { ...sys, platform: 'webxr' } : sys);
+const toCheck = computed(() => (!db.value || !own.value ? 0 : checkLines(db.value, own.value).filter((l) => l.system === checkHere && !l.done).length
+  + questionStates(db.value, own.value).filter((q) => !q.answer && (!q.question.system || q.question.system === checkHere)).length));
 const problem = ref('');
 const busy = ref(false);
 /** A short message in the corner that goes away by itself; a failure stays until closed. */
@@ -96,7 +104,10 @@ const why = (e: unknown) => (e instanceof ApiError
   : `${tr.failed} ${String(e)}`);
 
 async function load() {
-  try { db.value = await api.all(); problem.value = ''; } catch (e) { problem.value = why(e); }
+  try {
+    [db.value, own.value] = await Promise.all([api.all(), api.checks().catch((e: unknown) => { if (e instanceof ApiError && e.status === 404) return null; throw e; })]);
+    problem.value = '';
+  } catch (e) { problem.value = why(e); }
   api.game().then((v) => { game.value = v; }, () => { game.value = null; }); // a build has no such file
   // Setups saved in the game, for the controller page's suggestions; quietly, as they are extra.
   api.seen().then((v) => { seen.value = v; }, () => {});
@@ -112,6 +123,14 @@ async function run(task: () => Promise<unknown>, done?: string) {
 
 const save = (kind: RecordKind, record: AnyRecord) => run(() => api.put(kind, record), tr.saved);
 const saveMany = (list: [RecordKind, AnyRecord][]) => run(async () => { for (const [k, r] of list) await api.put(k, r); }, tr.saved);
+const putCheck = (kind: CheckKind, record: CheckRecord) => run(() => api.putCheck(kind, record), tr.saved);
+const dropCheck = (kind: CheckKind, id: string) => run(() => api.removeCheck(kind, id), tr.saved);
+/** A check, after the mapping it corrected, if any; then back to the list it came from. */
+const saveCheck = (check: ControllerCheck, mapping: BrowserMapping | null) => run(async () => {
+  if (mapping) await api.put('mapping', mapping);
+  await api.putCheck('check', check);
+  if (page.value.page === 'model') back();
+}, tr.checks.saved);
 /** Records saved, and their controller put into the game's own files as it is now. */
 const toGame = (modelId: string, list: [RecordKind, AnyRecord][]) => run(async () => {
   for (const [k, r] of list) await api.put(k, r);
@@ -161,7 +180,7 @@ async function exportDatabase() {
     for (const model of db.value.models) {
       if (model.image) images[model.id] = { mime: model.image.mime, dataUrl: await dataUrlFromBlob(await api.getImage(model.id)) };
     }
-    downloadPortableFile(makePortableFile(db.value, 'database', undefined, images), 'f-light-controller-database');
+    downloadPortableFile(makePortableFile(db.value, 'database', undefined, images, own.value ?? undefined), 'f-light-controller-database');
   } catch (e) { tell(why(e), true); }
 }
 async function importPortable(text: string, expectedScope?: PortableControllerFile['scope'], expectedModelId?: string) {
@@ -176,6 +195,7 @@ async function importPortable(text: string, expectedScope?: PortableControllerFi
   }
   if (!db.value) return;
   const { entries, skipped } = entriesToImport(file, db.value);
+  const checks = checksToImport(file, own.value);
   const newModelIds = new Set(entries.filter((entry) => entry.kind === 'model').map((entry) => entry.value.id));
   busy.value = true;
   try {
@@ -187,8 +207,9 @@ async function importPortable(text: string, expectedScope?: PortableControllerFi
     for (const [id, image] of Object.entries(file.images)) {
       if (newModelIds.has(id)) await api.putImage(id, await blobFromDataUrl(image.dataUrl));
     }
+    for (const { kind, value } of checks) await api.putCheck(kind, value);
     await load();
-    tell(tr.portableImported(entries.length, skipped));
+    tell(tr.portableImported(entries.length + checks.length, skipped));
   } catch (e) {
     await load();
     tell(`${tr.portablePartial} ${why(e)}`, true);
@@ -315,6 +336,7 @@ const captureMapping = computed(() => (page.value.page === 'capture' ? db.value?
         <button type="button" class="brand" :title="tr.tips.home" @click="openTab('list')"><span class="logo">🎛️</span>{{ tr.title }}</button>
         <nav class="tabs" :aria-label="ux.sections">
           <button type="button" :class="{ on: tab === 'list' }" :title="tr.tips.home" @click="openTab('list')">{{ ux.tabControllers }}<span v-if="db" class="count">{{ db.models.length }}</span></button>
+          <button type="button" :class="{ on: tab === 'check' }" :title="tr.checks.tabTip" @click="openTab('check')">{{ tr.checks.tab }}<span v-if="own" class="count">{{ toCheck }}</span></button>
           <button type="button" :class="{ on: tab === 'seen' }" :title="tr.tips.seen" @click="openTab('seen')">{{ tr.seenTitle }}</button>
           <button type="button" :class="{ on: tab === 'issues' }" :title="tr.tips.issues" @click="openTab('issues')">{{ ux.tabIssues }}<span v-if="db" class="count">{{ db.issues.length }}</span></button>
           <button type="button" :class="{ on: tab === 'vr' }" :title="tr.tips.vrTab" @click="openTab('vr')">{{ ux.tabVr }}</button>
@@ -431,7 +453,8 @@ const captureMapping = computed(() => (page.value.page === 'capture' ? db.value?
 
       <ModelPage
         v-else-if="db && page.page === 'model'"
-        :db="db" :model-id="page.id" :pads="pads" :sys="sys" :busy="busy" :seen="seen" :game="game" :record="page.record"
+        :db="db" :model-id="page.id" :pads="pads" :sys="sys" :busy="busy" :seen="seen" :game="game" :record="page.record" :own="own" :check="page.check" :check-here="checkHere"
+        @save-check="saveCheck" @put-check="putCheck"
         @save="save" @save-many="saveMany" @load-seed="loadSeedOf" @remove="(k: RecordKind, id: string) => { remove(k, id); if (k === 'model') back(); }"
         @remove-inputs="removeInputs"
         @capture="capture"
@@ -454,6 +477,12 @@ const captureMapping = computed(() => (page.value.page === 'capture' ? db.value?
         />
         <div v-else class="empty"><span class="big">🔌</span><span>{{ tr.padGone }}</span><button type="button" :title="tr.tips.back" @click="back">← {{ tr.back }}</button></div>
       </template>
+
+      <ToCheckPage
+        v-else-if="db && page.page === 'check'" :db="db" :own="own" :here="checkHere" :pads="pads" :sys="sys" :busy="busy"
+        @check="(id: string, layout: string) => go({ page: 'model', id, record: true, check: layout })" @open="(id: string) => go({ page: 'model', id })" @vr="openTab('vr')"
+        @put="putCheck" @drop="dropCheck"
+      />
 
       <SeenPage
         v-else-if="db && page.page === 'seen'" :db="db" :rows="seen"

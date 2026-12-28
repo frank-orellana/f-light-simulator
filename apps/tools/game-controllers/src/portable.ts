@@ -1,4 +1,5 @@
 import { validateDb, type ControllerDb, type ControllerModel } from '@f-light/core/controllers/db';
+import { CHECK_KINDS, CHECK_LIST_OF, checkRefersTo, emptyChecks, validateCheckRecord, type CheckEntry, type CheckRecord, type OwnerChecks } from '@f-light/core/controllers/checks';
 import { LIST_OF, RECORD_KINDS, type AnyRecord, type Entry } from '@f-light/core/controllers/edit';
 import { t } from './i18n';
 
@@ -12,6 +13,8 @@ export interface PortableControllerFile {
   scope: 'controller' | 'database';
   db: ControllerDb;
   images: Record<string, { mime: string; dataUrl: string }>;
+  /** What the owner checked, answered and has: only in a whole database's file. */
+  checks?: OwnerChecks;
 }
 
 export function makePortableFile(
@@ -19,6 +22,7 @@ export function makePortableFile(
   scope: PortableControllerFile['scope'],
   modelId?: string,
   images: PortableControllerFile['images'] = {},
+  checks?: OwnerChecks,
 ): PortableControllerFile {
   let data = db;
   if (scope === 'controller') {
@@ -41,8 +45,33 @@ export function makePortableFile(
     scope,
     db: data,
     images: Object.fromEntries(Object.entries(images).filter(([id]) => modelIds.has(id))),
+    ...(scope === 'database' && checks && { checks }),
   };
 }
+
+/** The checks in a file, each about something in it; none in a file without them. */
+function parseChecks(value: unknown, db: ControllerDb): OwnerChecks | undefined {
+  if (value === undefined) return undefined;
+  const out = emptyChecks();
+  for (const kind of CHECK_KINDS) {
+    const list = (value as Record<string, unknown> | null)?.[CHECK_LIST_OF[kind]];
+    if (!Array.isArray(list)) throw new Error(`${tr.portableInvalidData} checks`);
+    for (const record of list) {
+      const checked = validateCheckRecord(kind, record);
+      if (!checked.ok) throw new Error(`${tr.portableInvalidData} ${checked.error}`);
+      // One about a layout or input removed since says nothing any more.
+      if (checkRefersTo(db, kind, checked.value)) (out[CHECK_LIST_OF[kind]] as CheckRecord[]).push(checked.value);
+    }
+  }
+  return out;
+}
+
+/** The checks to put in: those there are none of here. */
+export const checksToImport = (file: PortableControllerFile, current: OwnerChecks | null): CheckEntry[] =>
+  CHECK_KINDS.flatMap((kind) => {
+    const had = new Set((current?.[CHECK_LIST_OF[kind]] ?? []).map((r) => r.id));
+    return (file.checks?.[CHECK_LIST_OF[kind]] ?? []).filter((r) => !had.has(r.id)).map((value) => ({ kind, value }));
+  });
 
 export function parsePortableFile(text: string): PortableControllerFile {
   let value: unknown;
@@ -69,7 +98,8 @@ export function parsePortableFile(text: string): PortableControllerFile {
   for (const model of checked.value.models) {
     if (model.image && !file.images[model.id]) throw new Error(tr.portableImageMissing(model.name));
   }
-  return { format: FORMAT, version: VERSION, scope, db: checked.value, images: file.images };
+  const checks = scope === 'database' ? parseChecks(file.checks, checked.value) : undefined;
+  return { format: FORMAT, version: VERSION, scope, db: checked.value, images: file.images, ...(checks && { checks }) };
 }
 
 export function entriesToImport(file: PortableControllerFile, current: ControllerDb): { entries: Entry[]; skipped: number } {

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { ControllerDb } from '@f-light/core/controllers/db';
 import { en } from '../src/i18n/locales/en.ts';
-import { blobFromDataUrl, entriesToImport, makePortableFile, parsePortableFile, withoutImportedImage } from '../src/portable.ts';
+import { blobFromDataUrl, checksToImport, entriesToImport, makePortableFile, parsePortableFile, withoutImportedImage } from '../src/portable.ts';
 import { fromTelemetry } from '../src/records.ts';
 import type { Seen } from '../src/api.ts';
 
@@ -101,4 +101,23 @@ test('blobFromDataUrl: a data URL back to its bytes and type', async () => {
   const blob = await blobFromDataUrl(PNG);
   assert.equal(blob.type, 'image/png');
   assert.deepEqual([...new Uint8Array(await blob.arrayBuffer())].slice(0, 4), [0x89, 0x50, 0x4e, 0x47]);
+});
+
+test('checks go in a whole database\'s file and come back; a file without them still reads', () => {
+  const db = database();
+  db.models[0] = withoutImportedImage(db.models[0]);
+  const tested = { by: 'me', browser: 'firefox 162', os: 'windows', platform: 'web' as const, at: '2026-12-27' };
+  const layoutId = db.layouts[0].id;
+  const check = { id: `${layoutId}/firefox-windows`, layoutId, system: 'firefox-windows' as const, updatedAt: 1,
+    inputs: [{ input: db.inputs.find((i) => i.modelId === db.models[0].id)!.id, result: 'right' as const, mapped: [{ channel: 0 }], tested }] };
+  const own = { checks: [check, { ...check, id: 'gone/usb/firefox-windows', layoutId: 'gone/usb' }], answers: [{ id: 'q', answer: 'right' as const, tested, updatedAt: 1 }], owned: [{ id: db.models[1].id, have: true, updatedAt: 1 }] };
+  const text = JSON.stringify(makePortableFile(db, 'database', undefined, {}, own));
+  const back = parsePortableFile(text);
+  assert.deepEqual(back.checks, { ...own, checks: [check] }, 'one about a layout no longer there is left out');
+  assert.deepEqual(checksToImport(back, null).map((e) => e.kind), ['check', 'answer', 'owned']);
+  assert.deepEqual(checksToImport(back, { checks: [check], answers: [], owned: [] }).map((e) => e.kind), ['answer', 'owned']);
+  const without = parsePortableFile(JSON.stringify(makePortableFile(db, 'database')));
+  assert.deepEqual([without.checks, checksToImport(without, null)], [undefined, []]);
+  assert.equal(makePortableFile(db, 'controller', db.models[0].id, {}, own).checks, undefined);
+  assert.throws(() => parsePortableFile(text.replace('"right"', '"fine"')));
 });

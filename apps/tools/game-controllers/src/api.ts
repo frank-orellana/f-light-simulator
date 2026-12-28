@@ -1,5 +1,6 @@
 // The dev screen's calls to /v1/controllers (apps/server/README.md, "Controller database").
 import type { ControllerDb } from '@f-light/core/controllers/db';
+import type { CheckKind, CheckRecord, OwnerChecks } from '@f-light/core/controllers/checks';
 import type { AnyRecord, RecordKind } from '@f-light/core/controllers/edit';
 
 const API = import.meta.env.VITE_API_URL;
@@ -43,6 +44,10 @@ export const api = {
   }),
   all: () => call<ControllerDb>(''),
   seen: () => call<Seen[]>('/seen'),
+  /** What the owner checked, answered and has: kept beside the database (core checks.ts). */
+  checks: () => call<OwnerChecks>('/checks'),
+  putCheck: (kind: CheckKind, record: CheckRecord) => call<CheckRecord>(`/checks/${kind}`, sendJson('PUT', record)),
+  removeCheck: (kind: CheckKind, id: string) => call<{ removed: number }>(`/checks/${kind}?id=${encodeURIComponent(id)}`, { method: 'DELETE' }),
   /** The controllers built into the game (gameFile.ts, this tool's dev server). */
   game: async () => answer<ControllerDb>(await fetch('/game-file')),
   /** Writes one controller into them, as it is shipped here now. */

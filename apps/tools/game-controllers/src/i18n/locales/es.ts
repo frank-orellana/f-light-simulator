@@ -1,4 +1,5 @@
 import type { en } from './en';
+import { checks } from './es/checks';
 import { db } from './es/db';
 import { ux } from './es/ux';
 import { tips } from './es/tips';
@@ -8,6 +9,7 @@ export const es: typeof en = {
     ...db,
     ux,
     tips,
+    checks,
   },
   controllerTypes: {
     radio: 'Radio RC (transmisor)', gamepad: 'Mando de juego',

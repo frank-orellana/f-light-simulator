@@ -1,3 +1,4 @@
+import { checks } from './en/checks';
 import { db } from './en/db';
 import { ux } from './en/ux';
 import { tips } from './en/tips';
@@ -7,6 +8,7 @@ export const en = {
     ...db,
     ux,
     tips,
+    checks,
   },
   controllerTypes: {
     radio: 'RC radio (transmitter)', gamepad: 'Game controller',

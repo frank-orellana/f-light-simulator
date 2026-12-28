@@ -15,6 +15,9 @@ export interface LivePad {
   buttons: number;
 }
 
+/** Only a controller detected as a gamepad, in the standard layout, moves the focus. */
+export const movesFocus = (p: Pick<LivePad, 'standard' | 'info'>) => p.standard && p.info.type === 'gamepad';
+
 export interface PadNav {
   /** Pads whose inputs are being captured: they do not move the focus. */
   paused: Set<number>;
@@ -57,7 +60,7 @@ export function useLivePads(nav: PadNav) {
   const navigate = (p: LivePad, v: number[]) => {
     // Only a gamepad moves the focus: a radio or a flight stick read as standard (a radio over
     // Bluetooth on Android) would move it with every stick and change the dropdown in focus.
-    if (!p.standard || p.info.type !== 'gamepad' || nav.paused.has(p.index) || nav.shown === p.index) { held.delete(p.index); return; }
+    if (!movesFocus(p)) return;
     const b = (i: number) => (v[p.axes + i] ?? 0) > 0.5;
     const now = new Set<string>();
     if (b(12) || v[1] < -0.7) now.add('up');
@@ -66,6 +69,8 @@ export function useLivePads(nav: PadNav) {
     if (b(15) || v[0] > 0.7) now.add('right');
     if (b(0)) now.add('a');
     if (b(1)) now.add('b');
+    // Held while it was paused, it is not a new press once it moves the focus again.
+    if (nav.paused.has(p.index) || nav.shown === p.index) { held.set(p.index, now); return; }
     const before = held.get(p.index) ?? new Set();
     for (const k of now) {
       if (before.has(k)) continue;

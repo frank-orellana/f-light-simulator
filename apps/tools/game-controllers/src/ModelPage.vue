@@ -13,6 +13,7 @@ import { layoutLike } from '@f-light/core/controllers/merge';
 import { controllerSvg } from '@f-light/core/controllers/drawing';
 import { anyBrowserMapping, isAnyBrowser, mappingsOf, resolvedChannels, sameAsAnyBrowser } from '@f-light/core/controllers/layouts';
 import {  isForHere, isNamed, issuesFor, scoreMapping } from '@f-light/core/controllers/match';
+import {  hasController, withChecked, type CheckedInput, type CheckKind, type CheckRecord, type CheckSystemId, type ControllerCheck, type OwnerChecks } from '@f-light/core/controllers/checks';
 import { systemFromSummary, type SystemInfo } from '@f-light/core/controllers/system';
 import {
     CONTROL_NAMES,
@@ -61,9 +62,14 @@ const props = defineProps<{
   game: ControllerDb | null;
   /** Opened to record the connected controller. */
   record?: boolean;
+  /** What the owner checked; null: unknown. check: the layout this was opened to check, on this system. */
+  own: OwnerChecks | null; check?: string; checkHere: CheckSystemId | null;
 }>();
 const emit = defineEmits<{
   save: [kind: RecordKind, record: AnyRecord];
+  /** A check, and the mapping it corrected. */
+  saveCheck: [check: ControllerCheck, mapping: BrowserMapping | null];
+  putCheck: [kind: CheckKind, record: CheckRecord];
   saveMany: [list: [RecordKind, AnyRecord][]];
   remove: [kind: RecordKind, id: string];
   /** Capture an input into this mapping, made first when it is new. */
@@ -142,7 +148,7 @@ const named = (list: ControllerLayout[]) => {
   for (const layout of list) { const pad = props.pads.find((p) => isNamed(layout, p)); if (pad) return { pad, layout }; }
   return null;
 };
-const picked = ref<string | null>(null);
+const picked = ref<string | null>(props.check ?? null);
 const layout = computed(() => layouts.value.find((l) => l.id === picked.value) ?? fits.value[0]?.layout ?? named(layouts.value)?.layout ?? layouts.value[0] ?? null);
 const mappings = computed(() => (layout.value ? mappingsOf(props.db, layout.value.id) : []));
 /** The connected controller, read through the layout shown. here: by a mapping for this browser; else
@@ -159,7 +165,6 @@ const shown = computed(() => live.value?.mapping
 /** What it reads: its own channels, and those from the mapping for any browser. */
 const reads = computed(() => (shown.value ? resolvedChannels(props.db, shown.value) : []));
 const here = systemText(props.sys);
-watch(() => (live.value?.pad ?? strayPad.value)?.index ?? null, (pad) => emit('live', pad), { immediate: true });
 
 const {
   firstSeen, litNow, lit, liveChannels, everUnmapped, everMoved, liveValues,
@@ -268,6 +273,8 @@ const recordingNow = computed(() => {
   const c = connected.value;
   return recording.value && c && c.layout.id === layout.value?.id ? { ...c, into: recordInto(c.pad, c.layout) } : null;
 });
+/** While recording, the panel says when the controller is being read; between, it moves the focus. */
+watch(() => (recordingNow.value ? null : (live.value?.pad ?? strayPad.value)?.index ?? null), (pad) => emit('live', pad), { immediate: true });
 function startRecording(first?: BrowserMapping) {
   const c = connected.value;
   if (!c) return;
@@ -279,6 +286,15 @@ function startRecording(first?: BrowserMapping) {
 /** The mapping it was asked to record into, from its column's menu. */
 const recordFirst = ref<string>();
 const into = computed(() => [...recordingNow.value?.into ?? []].sort((a, b) => Number(b.id === recordFirst.value) - Number(a.id === recordFirst.value)));
+/** Recording to check a layout here, as the "To check" page asked. */
+const checking = computed(() => (props.check && props.own && props.checkHere && props.check === recordingNow.value?.layout.id
+  ? { own: props.own, layout: recordingNow.value.layout, system: props.checkHere } : undefined));
+/** A correction goes into this browser's own mapping when it has one: the default would not reach here. */
+const intoChecked = computed(() => { const saved = into.value.find((m) => !isAnyBrowser(m.when) && props.db.mappings.some((x) => x.id === m.id)); return checking.value && saved ? [saved] : into.value; });
+function saveCheck(list: CheckedInput[], mapping: BrowserMapping | null) {
+  const c = checking.value;
+  if (c) emit('saveCheck', withChecked(c.own, c.layout.id, c.system, list), mapping);
+}
 /** Saves a recording, with the usual sticks it was made of when the controller had no inputs. */
 function saveRecording(m: BrowserMapping) {
   const made = inputs.value.length ? [] : toRecord.value.filter((i) => m.channels.some((c) => c.input === i.id));
@@ -467,6 +483,8 @@ function ship(on: boolean) {
         </div>
       </div>
       <button v-if="connected && !recordingNow" type="button" class="primary" :disabled="busy" :title="ux.record.tip" @click="startRecording()">● {{ ux.record.open }}</button>
+      <label v-if="own" class="check" :title="tr.checks.haveTip"><input type="checkbox" :checked="hasController(db, own, model.id)" :disabled="busy"
+        @change="emit('putCheck', 'owned', { id: model.id, have: ($event.target as HTMLInputElement).checked, updatedAt: 0 })">{{ tr.checks.have }}</label>
       <MoreMenu>
         <button type="button" :title="tr.tips.editDetails" @click="editingDetails = true">{{ ux.editDetails }}</button>
         <button v-if="live?.here" type="button" :title="ux.record.captureTip" @click="emit('capture', live.mapping, live.pad.index)">{{ ux.record.capture }}</button>
@@ -481,8 +499,8 @@ function ship(on: boolean) {
       <input ref="portableInput" type="file" accept=".json,application/json" hidden @change="importPortableFile">
     </div>
 
-    <RecordPanel v-if="recordingNow" :key="`${recordingNow.layout.id} ${recordFirst}`" :db="db" :inputs="toRecord" :into="into" :where="layoutName(recordingNow.layout)" :pad="recordingNow.pad" :sys="sys" :busy="busy"
-      @pause="(on, pad) => emit('pause', on, pad)" @asks="(id) => (selected = id)" @save="saveRecording" @close="recording = false"
+    <RecordPanel v-if="recordingNow" :key="`${recordingNow.layout.id} ${recordFirst}`" :db="db" :inputs="toRecord" :into="intoChecked" :check="checking" :where="layoutName(recordingNow.layout)" :pad="recordingNow.pad" :sys="sys" :busy="busy"
+      @pause="(on, pad) => emit('pause', on, pad)" @asks="(id) => (selected = id)" @save="saveRecording" @save-check="saveCheck" @close="recording = false"
       @capture="(m) => emit('capture', m, recordingNow!.pad.index)">
       <template #drawing><Live><div class="drawing" v-html="svg" /></Live></template>
     </RecordPanel>

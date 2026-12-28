@@ -92,6 +92,7 @@ export const ux = {
         turned: (channel: string) => `${channel}, the other way round`,
         moved: (was: string, now: string) => `${was} → ${now}`,
         new: (channel: string) => `new, on ${channel}`,
+        other: (channel: string) => `${channel}, but its ways read other values than before`,
         same: (list: string) => `Confirmed as they were: ${list}.`,
         skipped: (list: string) => `Not recorded, left as they are: ${list}.`,
         save: 'Save as tested',
