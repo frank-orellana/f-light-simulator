@@ -236,17 +236,13 @@ export async function compositeSubTile(
 }
 
 /** Whether a world photo tile is as it is made today (cleanPhoto.ts). */
-export const isPhotoToday = (jpeg: Uint8Array, z: number) => z < CLEAN_FROM || isClean(jpeg);
+export const isPhotoToday = (jpeg: Uint8Array, tile: TileKey) => tile.z < CLEAN_FROM || isClean(jpeg, tile);
 
 /** Downsamples 4 already-baked child JPEGs (2 x 2) into one parent 512 x 512 JPEG with zero network I/O. */
 async function bakeFromChildren(tile: TileKey, outDir: string): Promise<Buffer | undefined> {
-  const childFiles = [
-    join(outDir, `${tileName({ z: tile.z + 1, x: tile.x * 2, y: tile.y * 2 })}.jpg`),
-    join(outDir, `${tileName({ z: tile.z + 1, x: tile.x * 2 + 1, y: tile.y * 2 })}.jpg`),
-    join(outDir, `${tileName({ z: tile.z + 1, x: tile.x * 2, y: tile.y * 2 + 1 })}.jpg`),
-    join(outDir, `${tileName({ z: tile.z + 1, x: tile.x * 2 + 1, y: tile.y * 2 + 1 })}.jpg`),
-  ];
-  if (!childFiles.every((f) => existsSync(f) && isPhotoToday(readFileSync(f), tile.z + 1))) return undefined;
+  const children = [0, 1, 2, 3].map((k) => ({ z: tile.z + 1, x: tile.x * 2 + k % 2, y: tile.y * 2 + (k >> 1) }));
+  const childFiles = children.map((t) => join(outDir, `${tileName(t)}.jpg`));
+  if (!childFiles.every((f, k) => existsSync(f) && isPhotoToday(readFileSync(f), children[k]))) return undefined;
 
   const out = Buffer.alloc(OUT_PX * OUT_PX * 3);
   const positions: [number, number][] = [[0, 0], [TILE, 0], [0, TILE], [TILE, TILE]];
@@ -260,7 +256,7 @@ async function bakeFromChildren(tile: TileKey, outDir: string): Promise<Buffer |
   const jpeg = await sharp(out, { raw: { width: OUT_PX, height: OUT_PX, channels: 3 } })
     .jpeg({ quality: 80, mozjpeg: true })
     .toBuffer();
-  return tile.z < CLEAN_FROM ? jpeg : markClean(jpeg);
+  return tile.z < CLEAN_FROM ? jpeg : markClean(jpeg, tile);
 }
 
 /**
@@ -291,7 +287,7 @@ export async function bakeSingleImageryTile(
       .resize(pixels, pixels)
       .jpeg({ quality, mozjpeg: true })
       .toBuffer();
-    return cleaned ? markClean(jpeg) : jpeg;
+    return cleaned ? markClean(jpeg, tile) : jpeg;
   }
   const out = Buffer.alloc(OUT_PX * OUT_PX * 3);
   let filled = 0;
@@ -313,7 +309,7 @@ export async function bakeSingleImageryTile(
     .resize(pixels, pixels)
     .jpeg({ quality, mozjpeg: true })
     .toBuffer();
-  return cleaned ? markClean(jpeg) : jpeg;
+  return cleaned ? markClean(jpeg, tile) : jpeg;
 }
 
 /** Bakes one 512 x 512 world imagery tile, downsampling local children when all 4 exist. */
@@ -352,7 +348,7 @@ export async function bakeWorldImagery(
   let written = 0, skipped = 0, missing = 0, bytes = 0;
   for (const [n, tile] of tiles.entries()) {
     const file = join(outDir, `${tileName(tile)}.jpg`);
-    if (!options?.force && existsSync(file) && isPhotoToday(readFileSync(file), tile.z)) {
+    if (!options?.force && existsSync(file) && isPhotoToday(readFileSync(file), tile)) {
       skipped++;
       continue;
     }

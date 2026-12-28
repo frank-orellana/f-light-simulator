@@ -140,8 +140,8 @@ export function isValidDynamicTile(kind: DynamicTileKind, tile: TileKey): boolea
 export function keptWorldTile(kind: DynamicTileKind, file: string): Buffer | undefined {
   if (!existsSync(file)) return undefined;
   const bytes = readFileSync(file);
-  const zoom = () => Number(/(\d+)[\\/]\d+[\\/]\d+\.jpg$/.exec(file)?.[1] ?? 0);
-  const old = (kind === 'imagery' && !isPhotoToday(bytes, zoom())) || (kind === 'buildings' && !isWorldBuildings(bytes)) || (kind === 'city' && !isCityTile(bytes))
+  const photo = () => { const [z = 0, x = 0, y = 0] = (/(\d+)[\\/](\d+)[\\/](\d+)\.jpg$/.exec(file) ?? []).slice(1).map(Number); return { z, x, y }; };
+  const old = (kind === 'imagery' && !isPhotoToday(bytes, photo())) || (kind === 'buildings' && !isWorldBuildings(bytes)) || (kind === 'city' && !isCityTile(bytes))
     || (kind === 'water' && !isWorldWater(bytes)) || (kind === 'piers' && !isWorldPiers(bytes)) || (kind === 'streets' && !isStreetFile(bytes)) || (kind === 'aeroways' && !isWorldAeroways(bytes))
     || (kind === 'trees' && !isWorldTrees(bytes) && !isOwnWorldTrees(bytes));
   return old ? undefined : bytes;

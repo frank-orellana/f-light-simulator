@@ -166,7 +166,8 @@ Begun 2026-12-26 (Frank's report 1226-VCYSM), not published: `pnpm build-place n
   parted by two rows of four fluted Ionic columns, 15.24 m high (the National Park Service's published count and sizes). No sun reaches
   them, and upright faces in the shade all look alike, so the flutes' and scrolls' dark sides are parts of the darker stone. Its plan and heights are the scan's, to 0.3 m; a photo of Frank's was for reference only, not in the repo.
 - **The Jefferson Memorial** (6,000 and 160): the round steps, 54 columns, the portico, the dome, the room open on four sides with the statue in it, the front steps and the
-  wall round the lawn, from the same scan. **The Washington Monument** (1,300 and 88): its two stones, eight windows, the lodge and fifty flags, of the published sizes.
+  wall round the lawn, from the same scan. **The Washington Monument** (1,300 and 88): its two stones (the step in colour 45.7 m up is real), eight windows, fifty flags, of the published sizes,
+  and the lodge on 15th Street, the small house on the lawn east of it.
 - **The Capitol** (10,000 and 380): the dome with its ring of columns, drum and lantern, the two small domes, the wings with their porticoes, the stairs on the east, and the west
   terrace with the great stairs down to the Mall. **The White House** (7,500 and 160): both porticoes, the bow with its curved stairs, the colonnades and the two wings. The East Wing
   stands though it was taken down in October 2025: the photo of the ground is older. Trees hide the Oval Office from the garden.
@@ -181,7 +182,10 @@ Begun 2026-12-26 (Frank's report 1226-VCYSM), not published: `pnpm build-place n
 - **Starts:** no runway, so full-size airplanes start flying over the Potomac; the Tourer on floats on the river; the others on lawns
   and at the foot of the Lincoln Memorial (core `starts.ts`).
 - **Sun:** at ten in the morning, by the place's own `sunHour` (8 to 16; every other map has noon): the Lincoln Memorial looks east, and at noon its front
-  is in the shade. The photo was taken at about 10:45 by the Monument's shadow; at that hour the front is duller, and in pictures the shadows look right with either.
+  is in the shade. The photo was taken at about 10:45; at that hour the front is duller.
+- **Shadows in the photo:** the Monument's own, 169 m high and in another direction than the game's, is lifted out of the photo as the tiles are made
+  (`photoShadows.ts` in the geodata tool: its outline from the Monument's size, the colours measured beside it). The trees' stay: bare branches, ragged and drawn over by
+  the branches themselves, have no outline to lift, and most lie under the game's trees.
 - **Cost** (Medium): 170,000 to 295,000 triangles in 67 to 116 draws, against 202,000 in 42 downtown in Boston. At the Monument, the most: trees 135,000 in 55 draws,
   ground 62,000 in 4, world photos' ground 39,000 in 12, buildings 45,000. The six made by hand are 44,000 with all of them near by, 1,150 far away. 10.5 MB packaged.
   Quest 3's browser (Medium, 1280×670, not VR), before and after the Capitol, White House and WWII Memorial were made by hand: 4.3 → 4.6 ms a picture right in front

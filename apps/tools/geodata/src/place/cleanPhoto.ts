@@ -5,10 +5,12 @@
 // - Water, away from its shore, takes the colour of the water round it, spread over some 50 m: shallow and deep
 //   stay, bridges and boats go. A bridge or a pier that the game has no model of keeps its photo.
 // - Ground under one of our own bridges takes the colour of the ground round it, a little darker: its shade.
+// - The shadow of a tall landmark goes (photoShadows.ts).
 //
 // Where water, bridges and piers are comes from OpenStreetMap, where our bridges are from the cities' own models.
 // The colours are worked out once per z14 tile and read by every zoom, so no edge shows between tiles.
 import { decodeLayers, decodeMvtGeometryRings, fetchCachedOpenFreeMapPbf } from './openFreeMapBuildings.ts';
+import { shadowLifter, shadowNote } from './photoShadows.ts';
 import { decodeTerrain, tileBounds, WORLD_PHOTO_VERSION, type TileKey } from './simCore.ts';
 import type { Solid } from './solid.ts';
 import { TILE } from './tiles.ts';
@@ -305,8 +307,10 @@ export function photoCleaner(world: PhotoWorld, photo: PhotoAt): PhotoCleaner {
       }
     }
   }
+  const lift = shadowLifter(photo);
   return async (rgb, z, x, y) => {
     if (z <= CLEAN_FROM) return;
+    await lift(rgb, z, x, y);
     if (z >= HOME) return part(rgb, z, x, y, { z: HOME, x: x >> (z - HOME), y: y >> (z - HOME) }, 0, 0, TILE);
     const many = 2 ** (HOME - z), size = TILE / many;
     for (let j = 0; j < many; j++) for (let i = 0; i < many; i++) await part(rgb, z, x, y, { z: HOME, x: x * many + i, y: y * many + j }, i * size, j * size, size);
@@ -316,6 +320,9 @@ export function photoCleaner(world: PhotoWorld, photo: PhotoAt): PhotoCleaner {
 const noise = (x: number, y: number) => { let h = Math.imul(x, 374761393) + Math.imul(y, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 2 ** 32; };
 
 // A JPEG says that it was cleaned, and by which rules, in a comment at its start: one of before is made again.
-const RULES = `f-light photo ${WORLD_PHOTO_VERSION}`, NOTE = Buffer.concat([Buffer.from([0xff, 0xfe, 0, RULES.length + 2]), Buffer.from(RULES)]);
-export const markClean = (jpeg: Buffer) => Buffer.concat([jpeg.subarray(0, 2), NOTE, jpeg.subarray(2)]);
-export const isClean = (jpeg: Uint8Array) => NOTE.equals(jpeg.subarray(2, 2 + NOTE.length));
+const noteOf = (tile?: TileKey) => {
+  const rules = `f-light photo ${WORLD_PHOTO_VERSION}${tile ? shadowNote(tile) : ''}`;
+  return Buffer.concat([Buffer.from([0xff, 0xfe, 0, rules.length + 2]), Buffer.from(rules)]);
+};
+export const markClean = (jpeg: Buffer, tile?: TileKey) => Buffer.concat([jpeg.subarray(0, 2), noteOf(tile), jpeg.subarray(2)]);
+export const isClean = (jpeg: Uint8Array, tile?: TileKey) => { const note = noteOf(tile); return note.equals(jpeg.subarray(2, 2 + note.length)); };
