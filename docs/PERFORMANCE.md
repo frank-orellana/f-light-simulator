@@ -315,7 +315,9 @@ How to compare on a device:
   and prints the address for Playwright's `connectOverCDP`. In place of PORT it takes a whole address: for the benchmark
   `"http://127.0.0.1:PORT/b?map=national-mall&presets=high&runs=full"`. Don't send the app to a redirect such as `/b`
   yourself: it hands one to the phone's browser, and the benchmark then runs in Firefox, at 60. `pnpm devices unlock R5CR92XQR4B` closes the app and puts the phone's settings back.
-  The phone must be past its lock screen. Compare builds with the same picture on the screen: a fix that moves the camera changes the
+  The phone must be past its lock screen. The benchmark leaves no picture: to see a scene, open
+  `"http://127.0.0.1:PORT/?bench=manual&preset=high&map=national-mall"` the same way, call `__bench.show('mallFromAir')` in the
+  page over `connectOverCDP`, then `adb exec-out screencap -p`. Compare builds with the same picture on the screen: a fix that moves the camera changes the
   cost by itself, so the older build needs that fix too.
 - On the S21 Ultra, GPU cycles a frame (`/sys/class/kgsl/kgsl-3d0/gpu_clock_stats`: time busy at each clock)
   repeat within 1-2 %, where milliseconds move with the clock.
@@ -350,6 +352,20 @@ Ultra and the Pavilion in Firefox: 5dd22866; the Pavilion in Edge and the Satell
   HP Pavilion 59.7.
 
 **Boston before 24 December 2026** (superseded baseline `4924ad61`): moved to `docs/others/history/PERFORMANCE.md` (all five scenes: `pnpm bench --history --commit 4924ad61`).
+
+**National Mall**, full screen, fps, on 06a9c2b7 (28 December, the first run there on phones):
+
+| Device, preset | From the air | Lincoln Memorial | Monument | Capitol |
+|---|---|---|---|---|
+| S21 Ultra, High, 3198x1440, dev app at 120 Hz | 64.6 | 77.6 | 73.3 | 87.6 |
+| Blackview, Low, 720x360, Chrome | 58.7 | 58.5 | 53.4 | 58.0 |
+
+- Boston on the same S21, app and build: harbour 119.9, downtown 93.6, street 120.2, Back Bay 89.6, terminals 119.8, flight 85.0.
+  So the Mall is dearer there than downtown Boston: a median frame of 11.2 to 14.8 ms against 10.6, and a slowest 5 % of 17 to 34 ms
+  against 14. The game's own script takes 5.6 to 6.8 ms of it (downtown 5.0), with 95 to 158 draws (downtown 85). What takes the
+  rest is not measured.
+- The S21 loads the Mall in 15.7 s (672 files, 106.5 MB), Boston in 13.2 s.
+- Not measured: the kPad and the Quest.
 
 **Marshfield**, full screen, script ms / fps, on e908de82 (25 December, trees and city batched):
 
@@ -692,7 +708,7 @@ skipping the pattern far away or simpler sums.
   worked out from the water tiles and not for each pixel. A pixel adds four sines, for wide patches of browner and bluer water, and reads no texture for it.
   Together with the new colour that is about 0.05 ms per million pixels on the Quest 3's browser (15.7 -> 16.6 ms at 20 million pixels,
   all water: 12 turns, ±0.08), so about 0.3 ms of a headset's frame. The patches read from a texture instead of the sines cost
-  more there, not less (+1.2 against +0.7 ms). Not measured on the phones.
+  more there, not less (+1.2 against +0.7 ms). Its cost on the phones was not measured by itself; the frame rates with it: "National Mall", above.
 
 ### The scenery's shadow maps, drawn by groups
 
