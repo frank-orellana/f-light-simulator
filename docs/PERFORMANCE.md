@@ -304,6 +304,16 @@ How to compare on a device:
   builds can be served at the same one (`adb reverse`). The bench's scenes (`show`, `run`) put the flat camera
   back even in a VR session, so they do not measure VR. GPU time in VR: the headset's log (`VrApi`, `App=`).
   Look at both eyes with `adb exec-out screencap -p`.
+- **Measure the S21 Ultra at 120 fps, in the dev app.** At 60 every build that manages 60 looks the same, and a loss from 110
+  to 70 goes unseen: a result of 60 there says nothing, nor do the ones marked "(cap)" or near 60 below. Its Chrome gives a
+  page 60 even with the screen at 120 Hz (Chrome 159, 2026-12-28); our app asks for the screen's fastest mode and
+  gets 121. So open your build in the app's page: start `com.flightsimulator.flight.dev`, `adb forward tcp:0
+  localabstract:webview_devtools_remote_PID`, `adb reverse` the build's port, connect Playwright to it and send its page to
+  `http://127.0.0.1:PORT/`. Power saving and standard motion smoothness must be off: `adb shell "settings put secure
+  refresh_rate_mode 1; settings put global low_power 0; settings put global low_power_sticky 0"` (`cmd power set-mode 0`
+  alone leaves power saving on). Check the page, not the screen's settings: an empty `requestAnimationFrame` loop must
+  count about 120 a second. Compare builds with the same picture on the screen: a fix that moves the camera changes the
+  cost by itself, so the older build needs that fix too.
 - On the S21 Ultra, GPU cycles a frame (`/sys/class/kgsl/kgsl-3d0/gpu_clock_stats`: time busy at each clock)
   repeat within 1-2 %, where milliseconds move with the clock.
 - Battery saver on the Blackview over USB: `adb shell "dumpsys battery unplug; cmd power set-mode 1"`, and back:

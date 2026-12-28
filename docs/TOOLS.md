@@ -379,7 +379,8 @@ USB phones and headsets are shared: `pnpm devices lock SERIAL --why "..."` befor
 phone to landscape; size its page with `phoneView` (`apps/web/e2e/game.ts`), never a fixed wide
 size, which leaves the screen half painted. After each run, close the tabs and pages you opened on
 a device, also when the run failed: one left open skews the next run. On the Blackview, the kPad
-and the S21 you may close old tabs too.
+and the S21 you may close old tabs too. Measure the S21 at 120 fps, never at 60, which hides what got slower: its
+Chrome is held at 60, our app is not (docs/PERFORMANCE.md, "Measure the S21 Ultra at 120 fps").
 
 ## Pushing
 `pnpm ship` wants everything committed. It stops without pushing if the pull conflicts or a check
