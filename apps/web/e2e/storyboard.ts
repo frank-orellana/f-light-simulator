@@ -16,6 +16,7 @@ import { parseArgs } from 'node:util';
 import { help } from '../../../scripts/help.ts';
 import { devServer, launch, perf, root } from './game.ts';
 import { STORYBOARDS, type Frame } from './storyboards.ts';
+import { BOARD_LESSON } from './storyboardLessons.ts';
 
 help(import.meta.url);
 
@@ -31,7 +32,7 @@ const { values: args, positionals } = parseArgs({
 
 interface Run {
   id: string; at: string; commit: string; changed: boolean; note: string; aircraft: string;
-  boards: { name: string; title: string; frames: Frame[]; error?: string }[];
+  boards: { name: string; title: string; lesson?: string; frames: Frame[]; error?: string }[];
 }
 
 const SHARED = 'D:\\dev\\flight-simulator';
@@ -95,12 +96,12 @@ async function take() {
           },
         });
         console.log(`ok   ${name}: ${frames.length} pictures`);
-        return { name, title: STORYBOARDS[name].title, frames };
+        return { name, title: STORYBOARDS[name].title, lesson: BOARD_LESSON[name], frames };
       } catch (err) {
         const error = err instanceof Error ? err.message.split('\n')[0] : String(err);
         console.error(`FAIL ${name} after ${frames.length} pictures: ${error}`);
         process.exitCode = 1;
-        return { name, title: STORYBOARDS[name].title, frames, error };
+        return { name, title: STORYBOARDS[name].title, lesson: BOARD_LESSON[name], frames, error };
       } finally {
         await context.close();
       }
