@@ -206,9 +206,9 @@ game's strings (`apps/web/src/i18n`) and VR board by path (`@web`). Players neve
   Left out, the button's place says it (`actionWay`: d-pad left is left). `controlsFromMapping` joins
   the two buttons into one control.
 - **Drawing:** VR remotes, Xbox-style pads, the T.Flight HOTAS One, Nintendo Joy-Cons (L, R and
-  pair), the Nintendo Switch Pro Controller and the RadioMaster Pocket have a drawing of their own, from Frank's references
-  (`remoteSvg.ts` in the app; core `gamepadSvg.ts`, `hotasSvg.ts`, `joyconSvg.ts`, `switchProSvg.ts` and
-  `pocketSvg.ts`, also in the game's controller setup and ? card), with each part's actions
+  pair), the Nintendo Switch Pro Controller, the RadioMaster Pocket and the Emax E8 have a drawing of their own, from Frank's references
+  (`remoteSvg.ts` in the app; core `gamepadSvg.ts`, `hotasSvg.ts`, `joyconSvg.ts`, `switchProSvg.ts`,
+  `pocketSvg.ts` and `emaxE8Svg.ts`, also in the game's controller setup and ? card), with each part's actions
   beside it.
 - **Back:** each screen is a browser history entry, so the Back button, the browser's back
   button, Esc and B on a gamepad all go back.

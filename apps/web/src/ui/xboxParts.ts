@@ -3,6 +3,7 @@ import { hotasPartsByChannel, isHotasOne, type HotasChannel } from '@f-light/cor
 import { isXboxStyle, partsByChannel, type GamepadPart } from '@f-light/core/controllers/gamepadParts';
 import { joyconKind, joyconKindFromPad, joyconPartsByChannel, type JoyConKind, type JoyConPart } from '@f-light/core/controllers/joyconParts';
 import { isRadioMasterPocket, pocketPartsByChannel, type PocketChannel } from '@f-light/core/controllers/pocketParts';
+import { emaxE8PartsByChannel, isEmaxE8, type EmaxE8Channel } from '@f-light/core/controllers/emaxE8Parts';
 import { isSwitchPro, isSwitchProPad, switchProPartsByChannel, type SwitchProPart } from '@f-light/core/controllers/switchProParts';
 import type { ControllerType } from '@f-light/core/profile';
 import { knownDb, selectedKnown } from '../input/knownControllers';
@@ -58,5 +59,14 @@ export function pocketPartsOf(type: ControllerType | null): ReadonlyMap<number, 
   const known = selectedKnown.value?.template ? undefined : selectedKnown.value?.match;
   if (!known || !isRadioMasterPocket(knownDb.value, known.model.id)) return null;
   const parts = pocketPartsByChannel({ db: knownDb.value, modelId: known.model.id, mapping: known.mapping });
+  return parts.size ? parts : null;
+}
+
+/** The selected controller's parts by raw channel, to draw it (EmaxE8Drawing), if it is an Emax E8; null for any other. */
+export function emaxE8PartsOf(type: ControllerType | null): ReadonlyMap<number, EmaxE8Channel> | null {
+  if (type !== 'radio') return null;
+  const known = selectedKnown.value?.template ? undefined : selectedKnown.value?.match;
+  if (!known || !isEmaxE8(knownDb.value, known.model.id)) return null;
+  const parts = emaxE8PartsByChannel({ db: knownDb.value, modelId: known.model.id, mapping: known.mapping });
   return parts.size ? parts : null;
 }

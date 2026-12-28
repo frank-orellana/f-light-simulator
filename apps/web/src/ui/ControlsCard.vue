@@ -9,6 +9,7 @@ import type { HotasChannel } from '@f-light/core/controllers/hotasParts';
 import { joyconPartLabel } from '@f-light/core/controllers/joyconParts';
 import { switchProPartLabel, type SwitchProPart } from '@f-light/core/controllers/switchProParts';
 import { pocketPartLabel, type PocketChannel } from '@f-light/core/controllers/pocketParts';
+import { emaxE8PartLabel, type EmaxE8Channel } from '@f-light/core/controllers/emaxE8Parts';
 import { AUX_NAMES, CONTROL_NAMES, type Binding, type InputName, type Mapping } from '@f-light/core/input';
 import { KEY_GROUPS, KEY_GROUP_NAMES, type KeyBindings } from '@f-light/core/keys';
 import { t } from '../i18n';
@@ -19,12 +20,13 @@ import HotasDrawing from './HotasDrawing.vue';
 import JoyConDrawing from './JoyConDrawing.vue';
 import SwitchProDrawing from './SwitchProDrawing.vue';
 import PocketDrawing from './PocketDrawing.vue';
+import EmaxE8Drawing from './EmaxE8Drawing.vue';
 import PadDrawing from './PadDrawing.vue';
 import type { JoyConParts } from './xboxParts';
 
 const props = defineProps<{
-  /** The controller, if one is set up: its name, controls and how many axes it has. parts, hotas, joycon, switchPro, pocket: to draw it. */
-  pad?: { name: string; mapping: Mapping; axes: number; parts: ReadonlyMap<number, GamepadPart> | null; hotas: ReadonlyMap<number, HotasChannel> | null; joycon: JoyConParts | null; switchPro: ReadonlyMap<number, SwitchProPart> | null; pocket: ReadonlyMap<number, PocketChannel> | null };
+  /** The controller, if one is set up: its name, controls and how many axes it has. parts, hotas, joycon, switchPro, pocket, emaxE8: to draw it. */
+  pad?: { name: string; mapping: Mapping; axes: number; parts: ReadonlyMap<number, GamepadPart> | null; hotas: ReadonlyMap<number, HotasChannel> | null; joycon: JoyConParts | null; switchPro: ReadonlyMap<number, SwitchProPart> | null; pocket: ReadonlyMap<number, PocketChannel> | null; emaxE8: ReadonlyMap<number, EmaxE8Channel> | null };
   /** The keys, on a computer. */
   keys?: KeyBindings;
   /** The kind of aircraft flown. */
@@ -39,7 +41,7 @@ const mapping = computed(() => mappingOf(props.kind, props.pad?.mapping ?? {}));
 const moved = useMovedInputs(() => mapping.value).controls;
 /** What moves a control: a gamepad's stick or physical button by name when known. */
 function inputOf(b: Binding) {
-  const part = props.pad!.parts?.get(b.channel) ?? props.pad!.joycon?.parts.get(b.channel) ?? props.pad!.switchPro?.get(b.channel) ?? props.pad!.pocket?.get(b.channel)?.part;
+  const part = props.pad!.parts?.get(b.channel) ?? props.pad!.joycon?.parts.get(b.channel) ?? props.pad!.switchPro?.get(b.channel) ?? props.pad!.pocket?.get(b.channel)?.part ?? props.pad!.emaxE8?.get(b.channel)?.part;
   const stick = /^(left|right)-([xy])$/.exec(part ?? '');
   if (stick) return t.controlsCard.stick[stick[1] as 'left' | 'right'](stick[2] === 'x' ? '↔' : '↕');
   const fallback = (ch: number) => {
@@ -49,6 +51,8 @@ function inputOf(b: Binding) {
     if (sp) return switchProPartLabel(sp);
     const pk = props.pad!.pocket?.get(ch);
     if (pk) return pocketPartLabel(pk.part);
+    const e8 = props.pad!.emaxE8?.get(ch);
+    if (e8) return emaxE8PartLabel(e8.part);
     const g = props.pad!.parts?.get(ch);
     return g ? gamepadPartLabel(g) : undefined;
   };
@@ -86,7 +90,8 @@ onMounted(() => close.value?.focus());
           <JoyConDrawing v-else-if="pad.joycon" class="drawn" :kind="pad.joycon.kind" :parts="pad.joycon.parts" :mapping="mapping" />
           <SwitchProDrawing v-else-if="pad.switchPro" class="drawn" :parts="pad.switchPro" :mapping="mapping" />
           <PocketDrawing v-else-if="pad.pocket" class="drawn" :parts="pad.pocket" :mapping="mapping" />
-          <dl :class="{ 'if-small': pad.parts || pad.hotas || pad.joycon || pad.switchPro || pad.pocket }">
+          <EmaxE8Drawing v-else-if="pad.emaxE8" class="drawn" :parts="pad.emaxE8" :mapping="mapping" />
+          <dl :class="{ 'if-small': pad.parts || pad.hotas || pad.joycon || pad.switchPro || pad.pocket || pad.emaxE8 }">
             <div v-for="r in rows" :key="r.name" :class="{ hot: moved.has(r.name) }"><dt>{{ r.does }}</dt><dd>{{ r.input }}</dd></div>
           </dl>
         </template>

@@ -5,7 +5,7 @@ import { controlsByChannel, defaultMenuChannel, STANDARD_START, type Controls } 
 import type { ControllerProfile } from '@f-light/core/profile';
 import type { ConnectedPad } from '../input/gamepad';
 import type StartMenu from '../ui/StartMenu.vue';
-import { hotasPartsOf, joyconPartsOf, pocketPartsOf, switchProPartsOf, xboxPartsOf } from '../ui/xboxParts';
+import { emaxE8PartsOf, hotasPartsOf, joyconPartsOf, pocketPartsOf, switchProPartsOf, xboxPartsOf } from '../ui/xboxParts';
 
 const NAV_DEADZONE = 0.55;
 
@@ -135,7 +135,7 @@ export function usePadMenuNav(deps: PadMenuNavDeps) {
     const kind = deps.padConfig.value?.type ?? p.info.type;
     return {
       name: deps.padName.value, axes: p.axes,
-      parts: xboxPartsOf(p, kind), hotas: hotasPartsOf(), joycon: joyconPartsOf(p, kind), switchPro: switchProPartsOf(p, kind), pocket: pocketPartsOf(kind),
+      parts: xboxPartsOf(p, kind), hotas: hotasPartsOf(), joycon: joyconPartsOf(p, kind), switchPro: switchProPartsOf(p, kind), pocket: pocketPartsOf(kind), emaxE8: emaxE8PartsOf(kind),
       mapping: start === null ? m : { ...m, menu: { channel: start, rest: 0, min: 0, max: 1, sign: 1 as const } },
     };
   });
