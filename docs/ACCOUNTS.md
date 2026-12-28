@@ -57,7 +57,8 @@ It runs the web store against simulated storage and HTTP responses.
 
 The web client and identity endpoint use the same validation in `packages/core/src/account.ts`.
 The server also checks names during registration. An unsuitable provider or sign-up name
-falls back to Pilot. Existing accounts keep their names until edited or reviewed.
+falls back to Pilot. A new player from Google always starts as Pilot, since a Google name is
+often the real one, and chooses a name in Settings; a Steam name is used. Existing accounts keep their names until edited or reviewed.
 
 For comparisons, normalize Unicode, remove marks and invisible formatting, and fold common
 look-alikes and digit substitutions. Check reserved roles and f-light variants, plus English

@@ -272,3 +272,41 @@ test('linking Google keeps the rules of the website: the same email, and nobody 
   assert.equal((await linkGoogle()).status, 200);
   assert.deepEqual(await s.providersOf(token), ['google', 'steam']);
 });
+
+/** Google's part on the website: from the page's request to the redirect after Google's answer. */
+async function onWebsite(s: ReturnType<typeof server>, path: 'sign-in/social' | 'link-social', cookie = '') {
+  const start = await s.post(`/v1/auth/${path}`, { provider: 'google', callbackURL: WEB, errorCallbackURL: `${WEB}/retry` }, { cookie }, WEB);
+  assert.equal(start.status, 200);
+  const state = new URL((await start.json() as { url: string }).url).searchParams.get('state')!;
+  const back = await s.get(`${API}/v1/auth/callback/google?code=google-code&state=${encodeURIComponent(state)}`,
+    { cookie: [cookie, cookiesOf(start)].filter(Boolean).join('; ') });
+  assert.equal(back.headers.get('location'), WEB);
+  return cookiesOf(back);
+}
+
+test('a new player from Google starts as Pilot, and keeps the name they choose', async () => {
+  for (const signIn of [
+    (s: ReturnType<typeof server>) => onWebsite(s, 'sign-in/social'),
+    (s: ReturnType<typeof server>) => s.signIn('google'),
+  ]) {
+    const s = server();
+    const name = () => (s.db.raw.prepare('SELECT name FROM "user"').get() as { name: string }).name;
+    await signIn(s);
+    assert.equal(name(), 'Pilot');
+    s.db.raw.prepare('UPDATE "user" SET name = ?').run('Sky Fox');
+    await signIn(s);
+    assert.equal(s.count('user'), 1);
+    assert.equal(name(), 'Sky Fox');
+  }
+});
+
+test('linking Google keeps the player\'s name', async () => {
+  const s = server();
+  const { user } = await s.signIn('steam');
+  s.db.raw.prepare('UPDATE "user" SET email = ?, name = ? WHERE id = ?').run(googleUser.email, 'Sky Fox', user.id);
+  const { url, verifier } = s.attempt('google');
+  const { code } = await s.browse(url);
+  const { token } = await s.signIn('steam');
+  assert.equal((await s.post('/v1/auth/app/session', { code, verifier, link: user.id }, bearer(token))).status, 200);
+  assert.equal((s.db.raw.prepare('SELECT name FROM "user"').get() as { name: string }).name, 'Sky Fox');
+});

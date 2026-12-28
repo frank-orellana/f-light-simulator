@@ -39,8 +39,6 @@ The privacy notice describes the state after this change. Publish it only when i
 
 True today, and in the notice for that reason. Each could be changed instead.
 
-- **A Google name becomes the public name** when Google makes a new account, often the player's real name (`auth.ts`, `user.create`). Starting
-  as "Pilot" would avoid it before other players can see names.
 - **Google's keys are kept unencrypted** in the `account` table (access and ID token, the library's default), though the game uses them for nothing
   after the sign-in. The address of the Google or Steam picture is kept too, and never shown.
 - **Crash reports from Chrome and Edge** come even with usage reports off: the page's `Reporting-Endpoints` header asks for them.

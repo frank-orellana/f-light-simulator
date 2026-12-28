@@ -156,6 +156,8 @@ export function createAuth(store: AuthStore, config: AuthConfig) {
         google: {
           clientId: config.google.clientId,
           clientSecret: config.google.clientSecret,
+          // Google's name is often the real one, so a new player chooses a public name instead.
+          mapProfileToUser: () => ({ name: defaultDisplayName() }),
         },
       },
     } : {}),

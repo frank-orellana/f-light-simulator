@@ -73,7 +73,7 @@ We keep:
 - when the account was made and changed, and your current sign-ins.
 
 If you sign in with **Google**, we get your name, your email address, the address of your profile picture, an ID, and keys that prove
-the sign-in. If this makes a new account, **your Google name becomes your display name**, and you can change it in Settings.
+the sign-in. We do not keep your Google name: a new account starts with the display name "Pilot", and you choose your own in Settings.
 
 If you sign in with **Steam**, we get your Steam ID and, where Steam gives them, your Steam name and the address of your picture. Your Steam name becomes
 your display name. Steam gives us no email address.
