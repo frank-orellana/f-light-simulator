@@ -12,7 +12,7 @@
       "url": "http://localhost:5173",
       "healthUrl": "http://127.0.0.1:5173",
       "port": 5173,
-      "titleHint": "f-light simulator",
+      "titleHint": "f-light dev",
       "cmdHints": ["apps/web", "vite"]
     },
     {
@@ -30,7 +30,7 @@
       "url": "http://localhost:4173",
       "healthUrl": "http://127.0.0.1:4173",
       "port": 4173,
-      "titleHint": "f-light simulator",
+      "titleHint": "f-light preview",
       "cmdHints": ["vite", "preview"]
     },
     {
