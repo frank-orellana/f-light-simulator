@@ -118,5 +118,4 @@ are completed and players can read them.
 - **Sharing tracks:** what you make stays yours. To share it, you let us store and show it, and let other players fly it
   **[and copy or change it?]**. We may remove what breaks these terms or somebody's rights, and there will be a way to report it.
 - **Stores:** if you get the game from a store, such as Steam or Google Play, that store's terms also apply.
-- **Upgrade packages:** the game is free, and packages that add to it may be sold later. You see the price, what you get and how refunds work before you pay. Nothing free today becomes a charge
-  without your yes.
+- **Upgrade packages:** the game is free, and packages that add to it may be sold later. You see the price, what you get and how refunds work before you pay.
