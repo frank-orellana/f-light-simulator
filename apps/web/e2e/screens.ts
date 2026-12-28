@@ -114,8 +114,13 @@ export async function setup(page: Page, note: Note) {
     await press(page, 'Controller config');
     await dialog.waitFor();
   };
+  // The usual controls are the default settings: the note says so, and offers nothing to load.
+  const defaults = dialog.getByText('you are using the default settings');
+  const loadUsual = dialog.getByRole('button', { name: 'Load its usual controls' });
   await open();
   await sticksRight(page, note, 'first connected');
+  await defaults.waitFor({ timeout: SLOW }).catch(() => note('controller setup: the default settings are not said'));
+  if (await loadUsual.count()) note('controller setup: the default settings still offer to load the usual controls');
   // Esc closes the setup and no more.
   await page.keyboard.press('Escape');
   await dialog.waitFor({ state: 'detached' });
@@ -128,15 +133,24 @@ export async function setup(page: Page, note: Note) {
   const turned = await reads(page, 'Pitch', -1);
   if (!(turned < -0.8)) note(`controller setup: Pitch reads ${turned} after Invert`);
   await page.evaluate(() => { Object.assign(globalThis, { __axes: [0, 0, 0, 0] }); });
+  // Changed: the note says its usual controls are known, and offers to load them.
+  await dialog.getByText('its usual controls are known').waitFor({ timeout: SLOW }).catch(() => note('controller setup: a changed control does not say its usual controls are known'));
+  await loadUsual.waitFor({ timeout: SLOW }).catch(() => note('controller setup: a changed control does not offer to load the usual controls'));
   await press(page, 'Load its usual controls', '.cs button');
+  await defaults.waitFor({ timeout: SLOW }).catch(() => note('controller setup: loaded, but the default settings are not said again'));
   await sticksRight(page, note, 'its usual controls loaded');
+  // Centring the sticks is calibration, not a change: still the default settings, nothing to load.
+  await page.evaluate(() => { Object.assign(globalThis, { __axes: [0.06, 0, 0, 0] }); }); // a stick resting off its centre
   await press(page, 'Centre the sticks', '.cs button');
+  await page.evaluate(() => { Object.assign(globalThis, { __axes: [0, 0, 0, 0] }); });
+  if (await loadUsual.count()) note('controller setup: centring the sticks counts as a change');
   await page.locator('.cs .ft .primary').click();
   await dialog.waitFor({ state: 'detached' });
   if (!/"mapping":\{/.test(await stored(page))) note('controller setup: saved, but the profile has no controller');
   await page.reload();
   await open();
   await sticksRight(page, note, 'saved and reloaded');
+  await defaults.waitFor({ timeout: SLOW }).catch(() => note('controller setup: saved and reopened, the default settings are not said'));
 }
 
 /** Power put on two buttons, then on a trigger: a button asks for the other way too, a trigger does not. */
