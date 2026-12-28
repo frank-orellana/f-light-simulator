@@ -13,6 +13,7 @@ import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { help } from './help.ts';
 import { createScope, fromGit } from './scope.ts';
+import { takeTurn } from './turn.ts';
 
 help(import.meta.url);
 
@@ -41,7 +42,7 @@ const STEPS = [
   ...PROJECTS.map(([name, folder]) => [`tests: ${name.replace('@f-light/', '')}`, `pnpm --filter ${name} test`, folder]),
   ['types: virtual-controller', 'pnpm --filter virtual-controller build', 'apps/tools/virtual-controller'], // played by hand: it needs its Pico
   ['types: scripts', 'pnpm exec tsc --noEmit -p scripts/tsconfig.json', 'scripts'],
-  ['tests: scripts', 'node --test scripts/scope.test.ts scripts/appBuild.test.ts', 'scripts'],
+  ['tests: scripts', 'node --test scripts/scope.test.ts scripts/appBuild.test.ts scripts/turn.test.ts', 'scripts'],
   ['tests: lessons', 'node --import ./scripts/lessons/register.mjs --test scripts/lessons.test.ts', 'scripts'],
   // The web app's types and build are above; its tests are scans of its sources and profile
   // sync's run through Vite's module loader, with no browser.
@@ -109,6 +110,9 @@ try { passedBefore = JSON.parse(readFileSync(MEMORY, 'utf8')); } catch { /* the 
 
 const failed = [];
 const queue = plan();
+// Lint and types of everything take some 6 GB: one copy of the repo at a time, and one at a time in the browser.
+const turn = async (part) => (process.env.CI ? () => {} : takeTurn(`${part} of pnpm check in ${root}`));
+let over = queue.length >= STEPS.length / 2 ? await turn('lint, types and tests') : () => {};
 await Promise.all(Array.from({ length: Math.min(4, availableParallelism()) }, async () => {
   for (let next = queue.shift(); next; next = queue.shift()) {
     const failure = await run(next.step);
@@ -120,8 +124,10 @@ if (!everyStep) {
   mkdirSync(dirname(MEMORY), { recursive: true });
   writeFileSync(MEMORY, JSON.stringify(passedBefore, null, 1));
 }
+over();
 // Types already passed. Fly the exact bundle that passed the brand check.
 if (full && !failed.length) {
+  over = await turn('the build and its flights');
   for (const step of FULL) {
     const failure = await run(step);
     if (failure) { failed.push(failure); break; }
