@@ -17,8 +17,9 @@ comes back, and the worker ends with its topic.
 
 ## Giving a task
 - **How many at a time:** what limits it is the copies, the computer and the review, not a number.
-  - One worker that changes code in each copy: `cadet-env-1`, `cadet-env-2`, and a third in copy 0 while the orchestrator edits
-    nothing there. Two in one copy overwrite each other. `cadet-env-gemini` is Frank's and Gemini's.
+  - One worker that changes code in each copy: `cadet-env-1`, `cadet-env-2`, `cadet-env-3` once Frank has made it (any model, Haikus too), and
+    one more in copy 0 while the orchestrator edits nothing there. Two in one copy overwrite each other. `cadet-env-gemini` is Frank's and
+    Gemini's. A new copy: [TOOLS.md](TOOLS.md), "Several agents on one computer".
   - Beside them one or two Haikus for clerical work: sorting reports, looking things up, texts, docs, trying things on phones. They need
     no copy to read or to drive a device, and may edit docs in copy 0. One agent to a device (`pnpm devices lock`).
   - One `pnpm check --full` or benchmark at a time, whoever runs it. No more code than the orchestrator can read before it is pushed.
@@ -37,7 +38,8 @@ comes back, and the worker ends with its topic.
   what to do and why, in Frank's words where they matter; the files and doc sections to begin with; what was already
   found out; what not to touch; how to check it; when it is done; to commit and `pnpm ship`; and to answer in under 200 words with
   commits, numbers, what was not tested and what is left.
-- **The orchestrator does not measure, debug or drive devices itself:** that is a worker's task too. A step costs it no
+- **The orchestrator's own work** is the architecture, who does what and when, and the review of what is complex; it may do a task or hand
+  over a review as it sees fit (Frank, 2026-12-28). It does not measure, debug or drive devices itself: that is a worker's task too. A step costs it no
   more than a worker, but such work fills the conversation that has to remember what Frank said and what is under way.
 - **A task that is summarized again and again is too big:** split it. Each summary forgets details and is paid for.
 - **One task each.** Something new found on the way comes back in the answer, not as more work. A correction goes to the same
