@@ -122,7 +122,7 @@ stays playable without an account.
 | --- | --- | --- |
 | `POST /v1/auth/eligibility` | guest | Check country and age band before registration. Retain the signed cookie through provider callbacks. An app's origin (`APP_ORIGINS`) gets it as `proof` and sends it back as `X-Registration-Proof`. |
 | `GET /v1/auth/providers` | anyone | Reports which sign-in methods are enabled (`emailOtp`, `emailPassword`, `google`, `steam`) |
-| `ALL /v1/auth/*` | anyone | Better Auth endpoints (`get-session`, `sign-out`, email OTP `/email-otp/send-verification-otp` + `/sign-in/email-otp`, password `/sign-in/email` + `/change-password`, `list-accounts`, `unlink-account`, Google OAuth `/sign-in/social` + `/callback/google`) |
+| `ALL /v1/auth/*` | anyone | Better Auth endpoints (`get-session`, `sign-out`, email OTP `/email-otp/send-verification-otp` + `/sign-in/email-otp`, password `/sign-in/email` + `/change-password`, reset `/email-otp/request-password-reset` + `/email-otp/reset-password`, `list-accounts`, `unlink-account`, Google OAuth `/sign-in/social` + `/callback/google`) |
 | `GET /v1/auth/steam/start` | anyone | Starts Steam OpenID 2.0 web sign-in (add `?link=1` while signed in to explicitly link Steam) |
 | `GET /v1/auth/steam/callback` | Steam | Verifies OpenID 2.0 via `check_authentication`, fetches Steam persona/avatar, sets session cookie |
 | `POST /v1/auth/steam/ticket` | Steam desktop | Verifies a Steamworks `GetAuthTicketForWebApi` hex ticket via `AuthenticateUserTicket`, sets session cookie |
@@ -137,6 +137,9 @@ stays playable without an account.
 | `GET /v1/account/deletion` | signed in | Cancellation deadline as UTC milliseconds or null |
 | `POST /v1/account/deletion` | signed in | JSON with current userId and action schedule or cancel. Requires a trusted Origin. Scheduling requires a session under 24 hours old. |
 | `GET /v1/account/export` | signed in | Exports the player's account, linked providers (no tokens/secrets), profile, and linked installs as JSON |
+
+A code request answers alike with and without an account, and does not wait for the mail; a mail that fails is logged
+as `code email failed` (docs/ACCOUNTS.md, Emailed codes).
 
 ### Local setup and secrets
 In dev (`pnpm dev`, `DEV_WRITES=1`), auth runs automatically with a local-dev-only fallback

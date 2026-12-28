@@ -2,8 +2,8 @@
 
 > **For agents.** Release criteria and setup for accounts. Code: `apps/server` (see its README),
 > web `ui/AccountPanel.vue` and `platform/account.ts`, core `profileMerge.ts`. Order of work:
-> "Engineering order"; sync: "Profile sync"; names: "Public names"; local setup and deployment:
-> "P5 setup". Status: todo/accounts.md; rules: DECISIONS.md, Accounts.
+> "Engineering order"; sync: "Profile sync"; names: "Public names"; codes and "Forgot password?":
+> "Emailed codes"; local setup and deployment: "P5 setup". Status: todo/accounts.md; rules: DECISIONS.md, Accounts.
 
 Guests can always fly offline. The following are release criteria.
 
@@ -103,6 +103,24 @@ job deletes due accounts, sessions, provider links, cloud profiles and installat
 Usage events and errors follow their own 180-day schedule. Sign out to clear local state
 on a shared device. Check backups, provider retention and store requirements before launch.
 
+## Emailed codes
+
+A request for a code tells nobody whether an address has an account. The game says "If your account is registered
+with us, we will send you a 6-digit code. Check your inbox." and shows the code field for any address.
+
+- **Sign-in code**: an address with no account, without the age and country check, is answered as an account is and
+  mailed nothing; a wrong code there fails as it does for an account. With a passed check still in time the code is
+  mailed and registers the address: the registration says "We sent a 6-digit code to ..." (`registrationOpen()`,
+  `platform/account.ts`).
+- **Forgot password?**, under the password field: email, code, new password. It also sets the first password of an
+  account made with an email code, Google or Steam, if it has an email address.
+- **Timing**: the answer does not wait for the mail (the Worker finishes it with `waitUntil`). A mail that fails is
+  logged as `code email failed`; the player is not told.
+- A code for an address with no account is stored unmailed, or as one no guess matches, so that wrong tries count
+  alike. It lasts ten minutes and the daily job removes it.
+
+Server: `auth.ts` (`sendVerificationOTP`, `unmatchedCodes`). Tests: `apps/server/test/codePrivacy.test.ts`.
+
 ## How the session travels
 
 - **The website**: better-auth's HTTP-only cookie, which no script can read, so the web app and the API share a site.
@@ -157,9 +175,10 @@ the URL Vite prints (normally `http://localhost:5173`); use that same host throu
 1. Open Settings > Account > Create an account. Use a test address such as
    `pilot@example.com` and the account eligibility screen.
 2. Send a code. Find the six digits in the Worker terminal on the `[f-light dev email]`
-   line. Nothing goes to that inbox. Keep the terminal output private.
+   line. Nothing goes to that inbox. Keep the terminal output private. Signing in (not
+   registering) with an address that has no account prints no code.
 3. Verify the code, set an optional password, sign out and try both login methods.
-   For recovery, choose password sign-in and send a reset code. Check profile sync,
+   For recovery, choose password sign-in and "Forgot password?". Check profile sync,
    JSON export and scheduling and cancelling deletion on the test account.
 4. If another checkout owns port 8787, its terminal and database are in use. To isolate
    this checkout in PowerShell, set `$env:API_PORT = '8788'` before running `pnpm dev`.
