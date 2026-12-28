@@ -610,6 +610,8 @@ async function slowWater(page: Page, note: Note, box: { width: number; height: n
 export async function flightRecording(page: Page, note: Note) {
   await page.locator('button.fly').first().click();
   await page.locator('button.fly').waitFor({ state: 'detached' });
+  // The flight is held under it, and F8 then has nothing to save (no download, only a hint).
+  await page.locator('.race-loading').waitFor({ state: 'detached' });
   await page.evaluate(() => { Object.assign(globalThis, { __axes: [0, -1, 0, 0] }); });
   const saved = async (save: () => Promise<void>) => {
     const [file] = await Promise.all([page.waitForEvent('download', { timeout: SLOW }), save()]);
