@@ -320,14 +320,23 @@ and the distant scenery. A map has **Keep offline** and **Remove**, a race Remov
 Clear. The map and race of a flight under way cannot be removed.
 
 - `platform/placeFiles.ts`: one Cache per place version, `f-light-place:<slug>@<version>`. Flying
-  a map keeps the files it asked for. Keep offline downloads every file of its manifest, checks
-  each SHA-256, and only then drops the older version. A kept map's new version downloads by
-  itself while the old one stays usable.
+  a map keeps the files it asked for, and once the flight's own loading is over the rest of its manifest is fetched,
+  one file at a time, each SHA-256 checked (`finishPlace`). It is then *whole*: ready offline, but it may go when
+  space runs out. Keep offline does the same at once, and it never goes. An older whole version stays
+  usable until the new one is whole.
+- Without an answer from the places server the list has what is packed and every whole map; an incomplete one is not
+  offered. With an answer, the server says which maps there are, and in which version (kept ones stay listed).
+- A map that is not here and cannot be fetched is refused with its name (`NoPlace`, places.ts), never replaced by another
+  map. A newer version that cannot be fetched gives way to the one that is here. Fly asks the server again first,
+  for 4 s, as the connection may be back.
 - Budget: 300 MB for maps not kept, least recently used out first (core `selectCacheEvictions`).
   Kept maps do not count. The browser is asked not to clear them (`storage.persist`); it may refuse.
 - Whatever reads a place's own files must use `placeFetch`, not `fetch`, or it fails offline.
-- World tiles (`render/worldFiles.ts`): past 6,000 files the oldest go, down to 4,000.
+- World tiles (`render/worldFiles.ts`): what was seen is used offline; after 4 requests in a row without an answer
+  no more are sent for 5 s. Past 1,500 files (packs of tiles) the oldest go, down to 1,000.
 - Races and map scenery that a new release no longer lists are removed at start.
+- Test, in the packaged Windows apps: `pnpm desktop:smoke <exe> --test --offline=kdca,lszh` flies the first online, waits
+  until the cached list of maps has run out (60 s), and flies it with the network cut off; the second must be refused.
 - Not covered: distant scenery never flown over, and opening the website itself without a
   connection (no service worker, todo/platforms.md).
 
