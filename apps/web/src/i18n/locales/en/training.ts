@@ -84,6 +84,10 @@ export const training = {
       liftApply: (how: string) => `Lift off: ${how}`,
       spinNotice: 'It turns on the spot.',
       tiltShow: (how: string) => `Forward and back: ${how}`,
+      // The helicopters: first the rotor disc alone, still, then the helicopter answering.
+      discShow: (how: string) => `Watch the rotor lean: ${how}`,
+      discSeen: 'The helicopter goes the way the rotor leans.',
+      discSideSeen: 'Sideways too: it goes where the rotor leans.',
       tiltForward: (how: string) => `${capital(how)}: it leans and flies forward`,
       tiltBack: (how: string) => `Now ${how}: it comes back`,
       tiltNotice: 'It goes where it leans. Let go and it levels.',

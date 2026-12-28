@@ -279,9 +279,10 @@ The same scenes and words (`lessons/controller.ts`: `openingSteps`, `controlScen
   main runway, wider rings further apart. The end is from the cockpit: full power, lift off.
 - **Helicopters and drone** (`rotorController`): lift off; then in a hover the autopilot holds
   the height (`hover`: the easy level with the power centred) while each control is met: turn
-  the nose, forward and back, sideways. Three rings. The end is as its pilot sees it (RC:
-  standing near it; full size: the cockpit; drone: its camera): lift off and land, the easy
-  level helping (`easy`), so the power let down comes down slowly.
+  the nose, forward and back, sideways. A helicopter's cyclic is first watched with the aircraft
+  still, as the airplanes' parts are: the rotor disc leans both ways with the stick, then it flies.
+  Three rings. The end is as its pilot sees it (RC: standing near it; full size: the cockpit;
+  drone: its camera): lift off and land, the easy level helping (`easy`), so the power let down comes down slowly.
 
 `controllerLesson.test.ts` flies every one through on every aircraft its track offers.
 
@@ -353,8 +354,8 @@ to use pulses once (0.6 strength, 80 ms) when its control is shown.
 
 All optional, so other lessons are unchanged:
 - `LessonStep.banner` (the big message's key), `freeze` (the world paused, the controls still
-  read, so "try" goals pass, and an airplane's surfaces follow them: `FlightModel.pose`, eased back
-  when it flies; it lasts through the step's `after`), `tag` (`{ part, textKey }`), `autopilot` (what `autopilot.ts`
+  read, so "try" goals pass, and an airplane's surfaces or a helicopter's rotor disc follow them: `FlightModel.pose`,
+  eased back when it flies; it lasts through the step's `after`), `tag` (`{ part, textKey }`), `autopilot` (what `autopilot.ts`
   holds: `speed`, `height`, `wings`, `hover`, `straight`, `taxi`, `easy`; the player's input on those axes is
   replaced, not added), `after` (the notice or "Good!" as a banner for `seconds`, in place of
   `STEP_COMPLETE_PAUSE`), `fade` (with `teleportOnEnter`; the snapshot's `fade` 0..1: VR a dark

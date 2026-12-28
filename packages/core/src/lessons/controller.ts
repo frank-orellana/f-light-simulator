@@ -32,9 +32,9 @@ export interface ControlScene {
   /** The big message while it is shown, paused. */
   banner: string;
   /**
-   * The aircraft's part follows the stick while paused (an airplane's surfaces), and this line says
-   * so once it has gone all the way both ways: only then does it fly. None: no part to see moving
-   * (helicopters, the drone), and any clear move goes on.
+   * The aircraft's part follows the stick while paused (an airplane's surfaces, a helicopter's rotor
+   * disc), and this line says so once it has gone all the way both ways: only then does it fly.
+   * None: no part to see moving (the drone; a helicopter's pedals), and any clear move goes on.
    */
   seen?: string;
   moves: readonly Move[];
@@ -107,6 +107,8 @@ export function rotorController({ id, track, spawn, lift, hover, size, pilot }: 
   const [x, height, z] = hover.offset ?? [0, 0, 0];
   const seen = { view: pilot.view, ...(pilot.at && { pilot: pilot.at }) };
   const scene = { at: hover, fail: HOVER_FAILS, autopilot: ['hover'] as const };
+  // A helicopter's cyclic leans the rotor disc, watched first; a drone has nothing that leans.
+  const disc = lift === 'collective';
   const ring = (side: number, ahead: number, headingOffset: number) =>
     ({ at: [x + side * size, height, z + ahead * size] as Vec3, radius: 4 * size, headingOffset });
   return {
@@ -140,13 +142,13 @@ export function rotorController({ id, track, spawn, lift, hover, size, pilot }: 
         ],
       }),
       ...controlScene({
-        ...scene, control: 'pitch', promptKey: 'rotorController.pitch', banner: 'tiltShow', moves: [
+        ...scene, control: 'pitch', promptKey: 'rotorController.pitch', ...(disc ? { banner: 'discShow', seen: 'discSeen' } : { banner: 'tiltShow' }), moves: [
           { id: 'tilt-forward', banner: 'tiltForward', direction: -1, after: 'tiltNotice', weight: 8, hold: 1 },
           { id: 'tilt-back', banner: 'tiltBack', direction: 1, weight: 7, hold: 1 },
         ],
       }),
       ...controlScene({
-        ...scene, control: 'roll', promptKey: 'rotorController.roll', banner: 'slideShow', moves: [
+        ...scene, control: 'roll', promptKey: 'rotorController.roll', ...(disc ? { banner: 'discShow', seen: 'discSideSeen' } : { banner: 'slideShow' }), moves: [
           { id: 'slide-right', banner: 'slideRight', direction: 1, after: 'slideNotice', weight: 8, hold: 1 },
           { id: 'slide-left', banner: 'slideLeft', direction: -1, weight: 7, hold: 1 },
         ],

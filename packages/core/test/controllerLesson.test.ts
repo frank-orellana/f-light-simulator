@@ -40,7 +40,7 @@ const INPUTS: Record<string, () => (hands: Partial<Controls>) => Partial<Control
   'a stick': () => (hands) => hands,
 };
 
-/** Both ways, a second and a half each: what an airplane's still step asks for. */
+/** Both ways, a second and a half each: what a still step with a part to see asks for. */
 const bothWays = (control: 'roll' | 'pitch' | 'yaw', t: number): Partial<Controls> => ({ [control]: t % 3 < 1.5 ? 0.8 : -0.8 });
 const STILL = { 'yaw-show': 'yaw', 'pitch-show': 'pitch', 'roll-show': 'roll' } as const;
 
@@ -145,6 +145,42 @@ for (const tutorial of TRACKS.filter(({ track }) => track === 'rcPlane' || track
       assert.equal(model.assist, level);
       for (let t = 0; t < 0.5; t += FRAME) { frame({}); most = Math.max(most, Math.abs(model.state.parts![part] - last)); last = model.state.parts![part]; }
       assert.ok(most < Math.abs(end) * 0.35, `${level}: the ${part} jumped ${most} of ${end}`);
+    }
+  });
+}
+
+for (const tutorial of TRACKS.filter(({ track }) => track === 'rcHeli' || track === 'realHeli')) for (const { id: aircraft, flight } of tutorialAircraft(tutorial)) {
+  test(`${tutorial.id} on the ${aircraft}: still, the rotor disc leans all the way with the cyclic, both ways, then flies with no jump`, () => {
+    assert.ok(flight!.model === 'heli');
+    const { cyclic } = flight!.spec.rotor;
+    for (const level of ASSIST_LEVELS) for (const [id, control, part, sign] of [['pitch-show', 'pitch', 'discPitch', -1], ['roll-show', 'roll', 'discRoll', 1]] as const) {
+      const model = createFlightModel(flight!);
+      const session = new FlightSession(TOWN_AIRFIELD, model);
+      session.assist = level;
+      const runner = new TrainingRunner(findLesson(tutorial.id)!, TOWN_AIRFIELD, (x, z) => session.sim.world.heightAt(x, z));
+      runner.on((e) => { if (e.type === 'spawn_requested') session.resetTo(e.spawn.at, e.spawn.heading, e.spawn.options); });
+      runner.start();
+      while (runner.snapshot().stepId !== id) runner.skipStep();
+      const parts = () => model.state.parts!;
+      const frame = (hands: Partial<Controls>) => {
+        const controls = runner.filterControls({ ...NEUTRAL, ...hands }, model.state, FRAME);
+        session.update(FRAME, controls, runner.snapshot().freeze ? 'still' : true);
+        runner.update(FRAME, model.state, controls, model.assist);
+      };
+      const hold = (value: number, seconds: number) => { for (let t = 0; t < seconds; t += FRAME) frame({ roll: value, pitch: value, yaw: value }); };
+
+      hold(1, 1);
+      assert.equal(runner.snapshot().phase, 'running', 'one way is not enough');
+      assert.ok(Math.abs(parts()[part]! - sign * cyclic) < 0.001, `${level}: ${part} is ${parts()[part]} of ${sign * cyclic}`);
+      assert.equal(parts()[part === 'discPitch' ? 'discRoll' : 'discPitch'], 0, 'the other way stays');
+      hold(-1, 0.8);
+      assert.ok(Math.abs(parts()[part]! + sign * cyclic) < 0.001, 'and the other way');
+      assert.deepEqual([runner.snapshot().phase, runner.snapshot().freeze], ['step_complete', true], 'still while the line shows');
+
+      while (runner.snapshot().stepId === id) frame({ [control]: -1 });
+      let last = parts()[part]!, most = 0;
+      for (let t = 0; t < 0.5; t += FRAME) { frame({}); most = Math.max(most, Math.abs(parts()[part]! - last)); last = parts()[part]!; }
+      assert.ok(most < cyclic * 0.35, `${level}: the disc jumped ${most} of ${cyclic}`);
     }
   });
 }
