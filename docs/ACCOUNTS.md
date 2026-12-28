@@ -103,6 +103,24 @@ job deletes due accounts, sessions, provider links, cloud profiles and installat
 Usage events and errors follow their own 180-day schedule. Sign out to clear local state
 on a shared device. Check backups, provider retention and store requirements before launch.
 
+## How the session travels
+
+- **The website**: better-auth's HTTP-only cookie, which no script can read, so the web app and the API share a site.
+- **The Android app**: its page is `https://localhost` (`http://localhost` in the dev app), another site than any API, whose
+  cookies its WebView never sends. The server answers a sign-in there with a signed token in the `set-auth-token` header
+  (better-auth's `bearer` plugin), and the app sends it as `Authorization: Bearer`. The signed answer of the
+  eligibility check goes the same way, as `proof` and back as `X-Registration-Proof`, for the 15 minutes it counts.
+- **Only an app's origin gets either.** `APP_ORIGINS` lists them (`app.ts`, `appOrigins`): there cookies are neither taken nor
+  allowed. A web origin gets no token and may not read that header (`apps/server/test/appSignIn.test.ts`).
+- **In the game**, whatever needs the session asks through `apiSession` (`apps/web/src/platform/apiSession.ts`). An app
+  only brings a `TokenStore` (`sessionFetch.ts`): Android's is `SessionPlugin.java`, a file outside backups, encrypted with a
+  key of the Android Keystore. Electron (`safeStorage`) and iOS (Keychain) have none yet.
+- **It ends** by signing out, which ends the session on the server and then removes the token, or when the server no longer knows
+  it at the next start: the player is a guest and keeps the progress on the device. Offline, the token stays.
+- The token never goes in a log, a report or an address. Capacitor's own log is off for this (`capacitor.config.ts`): it
+  writes down what every plugin is given.
+- Google and Steam are not offered in the Android app until they can come back to it from the phone's browser.
+
 ## P5 setup
 
 ### Local development
@@ -133,13 +151,15 @@ The base URL is an origin without the dev proxy prefix. Never share secret value
 ### Connection map
 
 Track completion in [Frank's checklist](todo/accounts.md#p5-setup-for-frank). Replace `yourdomain` with
-the registered domain. Keep each web/API pair on the same site for session cookies.
+the registered domain. Keep each web/API pair on the same site for session cookies
+(the apps need none: [How the session travels](#how-the-session-travels)).
 
 | Setting | Staging | Production |
 | --- | --- | --- |
 | Worker name | f-light-server-staging | f-light-server-production |
 | D1 database bound as DB | f-light-staging | f-light-production |
 | Worker ALLOWED_ORIGINS | https://staging.yourdomain | https://play.yourdomain |
+| Worker APP_ORIGINS | https://localhost | https://localhost |
 | Worker AUTH_BASE_URL and web build VITE_API_URL | https://api-staging.yourdomain | https://api.yourdomain |
 | Google authorized redirect URI | https://api-staging.yourdomain/v1/auth/callback/google | https://api.yourdomain/v1/auth/callback/google |
 

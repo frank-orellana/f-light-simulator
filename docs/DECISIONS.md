@@ -68,6 +68,11 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
 - **Account lifecycle** (2026-12-15). Guests can play without registering. Target US 13+
   and country-specific EU thresholds (13-16), pending review. Provide JSON profile export
   and in-app deletion with a short grace period.
+- **Installed apps sign in with a token, the website with its cookie** (2026-12-28): an app's page is another site than the
+  API, so its WebView sends no session cookie. The server gives a signed bearer token to the apps' own origins only
+  (`APP_ORIGINS`), and the app keeps it in the system's secure storage (Android Keystore; later `safeStorage` and Keychain), never
+  in localStorage or a log. The website never gets a token its scripts could read. Not cookies through Capacitor's
+  native side: that replaces `fetch` for the whole game. How it works: ACCOUNTS.md, How the session travels.
 - **Beta: optional sign-in** (2026-12-18): the closed beta offers sign-in (email code and Google)
   as an option; guests fly without it. So the staging setup (todo/accounts.md, P5 setup for
   Frank: Cloudflare, mail, Google) and the privacy and terms pages come before the beta.
