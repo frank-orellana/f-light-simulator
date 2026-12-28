@@ -92,15 +92,29 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
         product names mostly repeat SDL's.
 - [ ] Multiplayer on one device: several controllers, split screen, up to four players
       (2026-12-18, Frank). See also Multiple simultaneous views in DECISIONS.md.
-- [ ] Functions for HOTAS and flight stick buttons (what the T.Flight HOTAS One's buttons do in
-      other simulators; each a game action in core `AUX_CONTROLS`, then a default action in the
-      seed):
-      - [ ] Give the HOTAS One's two buttons flaps in the seed, once the owner says which.
-
-- [ ] RadioMaster Pocket over Bluetooth on Windows (2026-12-22, audit), with the radio in hand: the
-      layout for browsers has pitch turned over by hand in the local database, the desktop app's and
-      the built-in ones do not. Which is right for the desktop app: to-test/controllers.md, part 4. And neither has SB, so no flight mode switch: move it
-      on the controller page.
+- [ ] **Audit the default action of every input** (Frank, 2026-12-27; the layout to-dos are folded in here).
+      A default is the game action an input starts with. The seed (`packages/core/src/data/controllers/seed.json`)
+      and the "By type" table in CONTROLLERS.md must say the same, and each default must say what it rests on:
+      `tested`, `looked_up` or `guessed` (CONTROLLER_DB.md, "Seed").
+      - [ ] The standard gamepad layout is the reference, as it ships: flight mode on A, flaps on the bumpers, Y the
+        parking brake. "By type" still says Gamepad: flight mode on a shoulder button, flaps on d-pad up and down, gear
+        on a face button. Make the table and the layout agree, and change the layout only where it is wrong.
+      - [ ] List the issues still open in that layout (Frank: some remain). Fix each one, or record it as a known issue.
+      - [ ] Every pad in the standard layout starts with the same defaults, or says why not. Switch Pro and Joy-Cons
+        follow it by position (CONTROLLERS.md, Switch Pro).
+      - [ ] HOTAS One: the flaps. FRANK.md has B3 and B4 for them now; once the owner confirms, put them in the seed.
+        Then the defaults for its other buttons and the stick's, each a game action in core `AUX_CONTROLS` first, using
+        what other simulators do with the same button.
+      - [ ] RadioMaster Pocket over Bluetooth on Windows (2026-12-22 audit): the browsers' layout has pitch turned over
+        by hand in the local database; the desktop app's and the built-in ones do not. Decide which is right, with the
+        radio in hand (to-test/controllers.md, part 4). Neither has SB, so no flight mode switch: move it on the
+        controller page.
+      - [ ] Quest 3 remotes: the defaults against the xr-standard mapping (see above).
+      - [ ] Rudder: the default rudder input for each controller, and the suggestion (see Rudder above).
+      - [ ] Defaults on guessed inputs stay marked as guesses until Record confirms them (HOTAS One in Edge or Chrome:
+        12 of 22; Emax E8: all of it).
+      - [ ] Write the result as one list (controller, input, default action, source) in CONTROLLER_DB.md, so the next
+        audit starts from it.
 - [ ] Voice commands (Frank, 2026-12-26): the findings are in docs/VOICE_COMMANDS.md. Frank decides
       whether to build them; first the measurements its Performance section lists, on the kPad and in
       the desktop app.
