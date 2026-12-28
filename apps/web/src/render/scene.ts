@@ -105,6 +105,9 @@ export interface DebugLayers {
   fog: boolean;
 }
 
+/** Seen from on board, parts of an RC aircraft are nearer than the cameras' near plane (ownDepth.ts); a cabin's are not. */
+const ownDepth = (look: AirplaneLook) => !look.cockpit.cabin;
+
 export interface Renderer {
   setAircraft(look: AirplaneLook): void;
   /** Loads an aircraft's model before it is flown, so setAircraft shows it at once. Keeps the latest only. */
@@ -411,7 +414,6 @@ export function startRenderer(
     const file = flyableModel(look.model);
     if (file) low = buildLowModel(scene, plane, file, !heli);
     if (heli && low) heli.wear(low.rotors);
-    if (look.cockpit.fpv) drawOwnParts(plane.getChildMeshes());
     if (look.cockpit.cabin) {
       cabin = buildCabin(scene, plane, look.cockpit.width, COCKPIT_LAYER, !!heli, look.cockpit.panelX);
       cabin.node.position.set(...look.cockpit.eye);
@@ -419,6 +421,7 @@ export function startRenderer(
       cockpit = buildCockpit(look.cockpit.width);
       cockpit.position.set(...look.cockpit.eye);
     }
+    if (ownDepth(look)) drawOwnParts(plane.getChildMeshes());
     loadModel(look.model, load).catch(reportAsyncError);
     shadowCasters = undefined;
   }
@@ -430,9 +433,9 @@ export function startRenderer(
   const castsShadow = (mesh: AbstractMesh) =>
     mesh.layerMask !== COCKPIT_LAYER && mesh.name !== PROP_DISC;
 
-  const FPV_MODELS = new Set(AIRCRAFT.flatMap(({ flight }) => (flight?.look.cockpit.fpv ? [flight.look.model] : [])));
-  /** A drone's parts are drawn in a depth range of their own, decided before its shaders are made. */
-  const loadForFlight = (name: string) => loadAircraftModel(scene, name, 'flight', ({ materials }) => { if (FPV_MODELS.has(name)) drawInOwnDepth(materials); });
+  const OWN_DEPTH_MODELS = new Set(AIRCRAFT.flatMap(({ flight }) => (flight && ownDepth(flight.look) ? [flight.look.model] : [])));
+  /** An RC aircraft's parts are drawn in a depth range of their own, decided before its shaders are made. */
+  const loadForFlight = (name: string) => loadAircraftModel(scene, name, 'flight', ({ materials }) => { if (OWN_DEPTH_MODELS.has(name)) drawInOwnDepth(materials); });
   /** A model loaded before its aircraft is flown, not in the scene yet: the one shown in the start menu. */
   let ahead: { name: string; model: Promise<LoadedModel> } | undefined;
   function prepareModel(name: string) {
@@ -471,7 +474,7 @@ export function startRenderer(
     const nodes = [...model.transformNodes, ...model.meshes];
     if (heli) heli.wear(nodes);
     else moving = moveParts(scene, plane, nodes);
-    if (current?.cockpit.fpv) drawOwnParts(plane.getChildMeshes()); // the propellers' discs
+    if (current && ownDepth(current)) drawOwnParts(plane.getChildMeshes()); // the propellers' discs
     ghost.invalidate();
     for (const material of model.materials) {
       // The windows lie a hair off the fuselage: drawn in front of it however far away.
