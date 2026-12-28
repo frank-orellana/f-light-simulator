@@ -33,7 +33,9 @@ for (let tries = 0; tries < 3; tries++) {
   const changed = git('diff', '--name-only', before, 'HEAD');
   if (changed) console.log(`Taken in: ${changed.split('\n').length} files of the others'.`);
   if (/(^|\n)pnpm-lock\.yaml/.test(changed) && !pnpm('install --frozen-lockfile')) stop('pnpm install failed.');
-  if (!pnpm(`check${process.argv.includes('--full') ? ' --full' : ''}`)) stop('\nNot pushed: the checks fail.');
+  // Everything once; what the others pushed during that long check, by what it reaches (GitHub checks the rest).
+  const full = tries === 0 && process.argv.includes('--full');
+  if (!pnpm(`check${full ? ' --full' : ''}`)) stop('\nNot pushed: the checks fail.');
   try {
     git('push');
     console.log(`\nPushed to ${branch}:\n${ours}`);

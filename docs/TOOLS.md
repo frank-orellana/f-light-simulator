@@ -382,4 +382,4 @@ and the S21 you may close old tabs too.
 
 ## Pushing
 `pnpm ship` wants everything committed. It stops without pushing if the pull conflicts or a check
-fails, and starts again if someone else pushed meanwhile.
+fails, and starts again if someone else pushed meanwhile; after a `--full`, then with the ordinary check of what our change reaches.
