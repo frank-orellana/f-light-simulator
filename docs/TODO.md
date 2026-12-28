@@ -1,6 +1,6 @@
 # To do
 
-**This week (2026-12-21 to 27):** [the week plan](todo/WEEK-2026-12-21.md): priorities, and each agent's lane and folders.
+**This week (2026-12-28 to 2027-01-03):** [the week plan](todo/WEEK-2026-12-28.md): priorities, and each agent's lane and folders.
 
 **To test:** [docs/todo/to-test/](todo/to-test/README.md): test steps for work not yet tried in a browser or on a device, one file per pull request.
 
