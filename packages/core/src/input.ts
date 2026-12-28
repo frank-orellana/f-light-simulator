@@ -598,6 +598,8 @@ type DigitalAxis = keyof typeof DIGITAL_START;
 
 /** The ramp above, per axis: kept by each key or d-pad source between reads. */
 export class DigitalSticks {
+  /** All of them, on every axis, to the end of the throw: while a lesson shows a part moving, the aircraft still. */
+  static whole = false;
   private held: Record<DigitalAxis, { dir: number; t: number }> = {
     roll: { dir: 0, t: 0 }, pitch: { dir: 0, t: 0 }, yaw: { dir: 0, t: 0 },
   };
@@ -610,7 +612,7 @@ export class DigitalSticks {
     dir = Math.sign(dir);
     if (dir !== h.dir) { h.dir = dir; h.t = 0; } else h.t += dt;
     if (!dir) return 0;
-    const full = Math.max(start, DIGITAL_FULL[axis]);
+    const full = DigitalSticks.whole ? 1 : Math.max(start, DIGITAL_FULL[axis]);
     return dir * (start + (full - start) * Math.min(1, h.t / DIGITAL_RAMP));
   }
 }

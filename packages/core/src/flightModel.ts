@@ -105,6 +105,12 @@ export interface FlightModel {
   reset(at: Vec3, heading?: number, spawn?: SpawnOptions): void;
   /** time: the simulation's clock (s), for the air's gusts; 0 when the caller has none. */
   step(controls: Controls, dt: number, world: World, time?: number): void;
+  /**
+   * In place of step while the aircraft is held still (a lesson showing what moves what): only its
+   * drawn parts move, all the way with the sticks, whatever the assists and rates. For models whose
+   * parts the sticks move directly. Flying again, step eases them back: no jump.
+   */
+  pose?(controls: Controls, dt: number): void;
 }
 
 /**

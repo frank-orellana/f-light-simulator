@@ -214,9 +214,11 @@ export class FlightSession {
 
   /**
    * Called every frame with real elapsed seconds. While not running (paused by a menu) the
-   * aircraft and the countdowns stand still, but status stays current.
+   * aircraft and the countdowns stand still, but status stays current. 'still': the same, but its
+   * parts follow the sticks (FlightModel.pose).
    */
-  update(elapsed: number, controls: Controls, running: boolean) {
+  update(elapsed: number, controls: Controls, run: boolean | 'still') {
+    const running = run === true;
     const model = this.aircraft;
     const position = controls.aux?.flightMode === undefined ? undefined : Math.round(controls.aux.flightMode);
     if (position !== undefined && this.lastSwitch !== undefined && position !== this.lastSwitch) {
@@ -227,6 +229,7 @@ export class FlightSession {
     if ('assist' in model) model.assist = controls.aux?.rescue === 1 ? 'easy' : this.switchedAssist ?? this.chosenAssist;
     this.status.assistBySwitch = this.switchedAssist !== undefined;
     if (running) this.sim.advance(elapsed, () => controls);
+    else if (run === 'still') model.pose?.(controls, elapsed);
     const s = this.aircraft.state;
     if (!s.crashed) this.crashLeft = undefined;
     else if (running) {

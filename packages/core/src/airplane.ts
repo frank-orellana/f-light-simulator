@@ -13,7 +13,7 @@ import { flownRates, FULL_THROWS, shapeStick, type Controls, type StickRates } f
 import {
   addScaled, crossInto, dot, magnitude, rotateInto, setVec, unrotateInto, vec3, type Vec3,
 } from './math.ts';
-import { mix, surfaces, type MixerSpec, type SurfaceName } from './mixer.ts';
+import { mix, surfaces, type MixerSpec, type SurfaceName, type Surfaces } from './mixer.ts';
 import {
   ElectricPower, PistonPower, type BatterySpec, type MotorSpec, type PistonSpec, type PropDrive, type PropSpec,
 } from './propulsion.ts';
@@ -23,6 +23,10 @@ import type { AssistLevel } from './assist.ts';
 import { Stabiliser } from './stabiliser.ts';
 
 const G = 9.81;
+/** How quickly the parts follow the sticks with the airplane held still, and come back to what flies it, 1/s. */
+const POSE_RATE = 18, UNPOSE_RATE = 9;
+/** The parts the sticks move. */
+const POSED = ['aileronLeft', 'aileronRight', 'elevator', 'rudder'] as const;
 /** How hard the automatic brakes hold at idle, a share of full brake. */
 const AUTO_BRAKE = 0.7;
 /** Elevator trim: its full travel, as a share of the elevator stick; how fast a held trim
@@ -238,6 +242,9 @@ export class ComponentAirplane implements FlightModel {
   /** Elevator trim, -1..1 of TRIM_MAX: moved by the trim control (aux), kept when it centres. */
   trim = 0;
   private readonly stabiliser: Stabiliser;
+  /** After pose: how far each of POSED is drawn from where the flight has it, rad; undefined when not at all. */
+  private posed: number[] | undefined;
+  private justPosed = false;
 
   constructor(spec: AirplaneSpec) {
     this.spec = spec;
@@ -282,6 +289,8 @@ export class ComponentAirplane implements FlightModel {
     resetContactResult(this.touch);
     setVec(this.airspeed, 0, 0, 0);
     this.stabiliser.reset();
+    this.posed = undefined;
+    this.justPosed = false;
     this.floats?.reset();
     this.trim = 0;
     if (spawn?.agl && spawn.agl > 0) {
@@ -307,6 +316,35 @@ export class ComponentAirplane implements FlightModel {
     const along = dot(fromProp, p.span);
     const overlap = Math.min(along + p.width / 2, half) - Math.max(along - p.width / 2, -half);
     return Math.max(0, overlap) / p.width;
+  }
+
+  pose({ roll, pitch, yaw }: Controls, dt: number) {
+    const parts = this.state.parts!, before = POSED.map((name) => parts[name]);
+    this.setSurfaces(mix({ roll, pitch, yaw, throttle: 0 }, this.spec.mixer ?? EMPTY_MIXER, out));
+    const k = Math.exp(-POSE_RATE * dt);
+    POSED.forEach((name, i) => { parts[name] += (before[i] - parts[name]) * k; });
+    this.justPosed = true;
+  }
+
+  /** The drawn surfaces, from the mixer's shares of their throws. */
+  private setSurfaces(share: Surfaces) {
+    const parts = this.state.parts!, { wing, stabiliser, fin } = this.spec;
+    parts.aileronLeft = share.aileronLeft * wing.aileron.throw;
+    parts.aileronRight = share.aileronRight * wing.aileron.throw;
+    parts.elevator = (share.tailLeft + share.tailRight) / 2 * stabiliser.elevator.throw;
+    parts.rudder = fin ? share.rudder * fin.rudder.throw : 0;
+  }
+
+  /** The first moments of flight after pose: the drawn surfaces ease from where they were to where they now are. */
+  private easeFromPose(dt: number) {
+    const parts = this.state.parts!, off = this.posed!, k = Math.exp(-UNPOSE_RATE * dt);
+    let left = 0;
+    for (let i = 0; i < POSED.length; i++) {
+      parts[POSED[i]] += off[i];
+      off[i] *= k;
+      left = Math.max(left, Math.abs(off[i]));
+    }
+    if (left < 1e-3) this.posed = undefined;
   }
 
   step(sticks: Controls, dt: number, world: World, time = 0) {
@@ -337,16 +375,19 @@ export class ComponentAirplane implements FlightModel {
     setVec(moment, 0, 0, 0);
     mix(c, this.spec.mixer ?? EMPTY_MIXER, out);
     const halfRho = 0.5 * air.density;
-    const parts = s.parts!, { wing, stabiliser, fin } = this.spec;
+    const parts = s.parts!, { wing } = this.spec;
     if (this.realistic && wing.flap?.speedLimits && out.flap > 0) {
       const [full, up] = wing.flap.speedLimits;
       const speed = Math.sqrt(dot(vb, vb) * air.density / 1.225);
       out.flap = Math.min(out.flap, Math.max(0, (up - speed) / (up - full)));
     }
-    parts.aileronLeft = out.aileronLeft * wing.aileron.throw;
-    parts.aileronRight = out.aileronRight * wing.aileron.throw;
-    parts.elevator = (out.tailLeft + out.tailRight) / 2 * stabiliser.elevator.throw;
-    parts.rudder = fin ? out.rudder * fin.rudder.throw : 0;
+    const shown = this.justPosed ? POSED.map((name) => parts[name]) : undefined;
+    this.setSurfaces(out);
+    if (shown) {
+      this.posed = shown.map((was, i) => was - parts[POSED[i]]);
+      this.justPosed = false;
+    }
+    if (this.posed) this.easeFromPose(dt);
     parts.flap = wing.flap ? out.flap * wing.flap.throw : 0;
     const spoilers = Math.min(1, Math.max(0, c.aux?.spoilers ?? 0));
     parts.spoiler = spoilers * SPOILER_ANGLE;
