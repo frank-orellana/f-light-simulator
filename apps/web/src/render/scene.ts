@@ -421,7 +421,7 @@ export function startRenderer(
       cockpit = buildCockpit(look.cockpit.width);
       cockpit.position.set(...look.cockpit.eye);
     }
-    if (ownDepth(look)) drawOwnParts(plane.getChildMeshes());
+    drawOwnParts(scene, ownDepth(look) ? plane.getChildMeshes() : []);
     loadModel(look.model, load).catch(reportAsyncError);
     shadowCasters = undefined;
   }
@@ -474,7 +474,7 @@ export function startRenderer(
     const nodes = [...model.transformNodes, ...model.meshes];
     if (heli) heli.wear(nodes);
     else moving = moveParts(scene, plane, nodes);
-    if (current && ownDepth(current)) drawOwnParts(plane.getChildMeshes()); // the propellers' discs
+    if (current && ownDepth(current)) drawOwnParts(scene, plane.getChildMeshes()); // the propellers' discs
     ghost.invalidate();
     for (const material of model.materials) {
       // The windows lie a hair off the fuselage: drawn in front of it however far away.
