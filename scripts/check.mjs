@@ -57,6 +57,8 @@ const FULL = [
   // Every setting, the controller setup, a flight that fails, the track builder and the model
   // editor (pnpm playthrough for the rest).
   ['web: screens', 'node apps/web/e2e/playthrough.ts screen tool'],
+  // The controllers app's Record, played from start to end over the owner's own Xbox entry.
+  ['controllers: record', 'node apps/web/e2e/record.ts'],
   // GitHub draws in software, too slowly to tell what renders every frame.
   ...(process.env.CI ? [] : [['web: renders', 'node apps/web/e2e/renders.ts']]),
 ];
