@@ -16,12 +16,19 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { SubMesh } from '@babylonjs/core/Meshes/subMesh';
 import type { Scene } from '@babylonjs/core/scene';
 import { setBatched } from './batch';
+import { drawnBetween } from './distanceFade';
 import { shared } from './tiles';
 import { createTreeOrder } from './treeOrder';
 
 /** Cameras that leave out tiles they could see: the radio's (radioScreen.ts). */
 const skips = new WeakMap<Camera, (mesh: AbstractMesh, eye: Vector3) => boolean>();
 export const skipTiles = (camera: Camera, skip: (mesh: AbstractMesh, eye: Vector3) => boolean) => { skips.set(camera, skip); };
+
+/**
+ * m that a tile may be out of its material's range (distanceFade.ts) and still be drawn: a headset's eyes stand
+ * beside the camera asked for, and a picture may lean out of its tree's box.
+ */
+const SLACK = 10;
 
 /** reach: past how far off its middle it is not drawn, m, squared. */
 interface Tile { mesh: Mesh; reach: number }
@@ -34,10 +41,16 @@ class TreeHost extends Mesh {
   private shown: Tile[] = [];
   private readonly seen = new Map<Camera | null, Seen>();
   private readonly order: ReturnType<typeof createTreeOrder>;
+  /** A tile all nearer than near or farther than far has no pixel to show, m, squared. */
+  private readonly near: number;
+  private readonly far: number;
 
   constructor(name: string, scene: Scene, like: Mesh, order: ReturnType<typeof createTreeOrder>) {
     super(name, scene);
     this.order = order;
+    const { near, far } = drawnBetween(like.material);
+    this.near = Math.max(0, near - SLACK) ** 2;
+    this.far = (far + SLACK) ** 2;
     shared(like.geometry!, name).applyToMesh(this);
     this.material = like.material;
     this.sideOrientation = like.sideOrientation;
@@ -66,6 +79,14 @@ class TreeHost extends Mesh {
   }
   look() { this.shown = this.all.filter(({ mesh }) => mesh.isEnabled(false)); }
 
+  /** By its box: a tile is far larger than the band it is drawn in, and the shader would drop its trees one by one. */
+  private isOutOfRange(tile: Mesh, eye: Vector3) {
+    const { minimumWorld: min, maximumWorld: max } = tile.getBoundingInfo().boundingBox;
+    const x0 = min.x - eye.x, x1 = eye.x - max.x, y0 = min.y - eye.y, y1 = eye.y - max.y, z0 = min.z - eye.z, z1 = eye.z - max.z;
+    const nearest = Math.max(x0, x1, 0) ** 2 + Math.max(y0, y1, 0) ** 2 + Math.max(z0, z1, 0) ** 2;
+    return nearest > this.far || Math.min(x0, x1) ** 2 + Math.min(y0, y1) ** 2 + Math.min(z0, z1) ** 2 < this.near;
+  }
+
   /** Asked by whatever is about to draw for a camera: here it picks the tiles. */
   override isInFrustum(planes: Plane[]): boolean {
     const camera = this.getScene().activeCamera, eye = camera?.globalPosition, skip = camera && skips.get(camera);
@@ -77,7 +98,7 @@ class TreeHost extends Mesh {
       if (!tile.isEnabled(false) || !tile.isVisible) continue;
       const { centerWorld: c } = tile.getBoundingInfo().boundingSphere;
       const far = eye ? (c.x - eye.x) ** 2 + (c.y - eye.y) ** 2 + (c.z - eye.z) ** 2 : 0;
-      if (far > reach || !tile.isInFrustum(planes) || eye && skip?.(tile, eye)) continue;
+      if (far > reach || eye && this.isOutOfRange(tile, eye) || !tile.isInFrustum(planes) || eye && skip?.(tile, eye)) continue;
       if (eye && !skip) this.order.sees(tile, eye);
       let i = n++;
       for (; i > 0 && away[i - 1] > far; i--) { tiles[i] = tiles[i - 1]; away[i] = away[i - 1]; }

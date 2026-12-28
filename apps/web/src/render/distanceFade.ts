@@ -91,6 +91,14 @@ float fadeSoft = 1.0;
   }
 }
 
+/** Between which distances from the camera a material that fades draws anything, m. */
+export interface Drawn { near: number; far: number }
+const drawn = new WeakMap<Material, Drawn>();
+/** Nothing of a material that does not fade is out of range. */
+const EVERYWHERE: Drawn = { near: -Infinity, far: Infinity };
+/** For whoever draws many pieces with it (treeBatch.ts): those wholly out of it need not be. */
+export const drawnBetween = (material: Material | null): Drawn => material && drawn.get(material) || EVERYWHERE;
+
 /**
  * Fades the material out between from and to metres from the camera, and in between inFrom
  * and inTo (by default it is there from the start). For trees (vegetation.ts): instances of a
@@ -99,4 +107,6 @@ float fadeSoft = 1.0;
  */
 export function fadeWithDistance(material: Material, from: number, to: number, inFrom = -2, inTo = -1, soft = false) {
   new DistanceFade(material, [inFrom, inTo, from, to], soft);
+  // Soft, the dots carry it an eighth of the fade past its end (fadeSoft).
+  drawn.set(material, { near: inFrom, far: soft ? to + (to - from) / 8 : to });
 }

@@ -9,6 +9,7 @@ const { StandardMaterial } = await import('@babylonjs/core/Materials/standardMat
 const { Matrix, Vector3 } = await import('@babylonjs/core/Maths/math.vector');
 const { CreateBox } = await import('@babylonjs/core/Meshes/Builders/boxBuilder');
 const { createTreeBatches, skipTiles } = await import('../src/render/treeBatch.ts');
+const { fadeWithDistance } = await import('../src/render/distanceFade.ts');
 const { isBatched } = await import('../src/render/batch.ts');
 const { instances } = await import('../src/render/tiles.ts');
 const { asBuilt, createTreeOrder } = await import('../src/render/treeOrder.ts');
@@ -59,6 +60,32 @@ test('Tiles of trees are drawn by one mesh, those shown, in reach and in sight, 
   assert.deepEqual(await frame(), [5]);
   batches.dispose();
   assert.equal(scene.meshes.length, 5);
+  scene.dispose();
+});
+
+test('Tiles wholly nearer or farther than their material draws are left out, by their nearest and farthest corners', () => {
+  const engine = new NullEngine(), scene = new Scene(engine), camera = new FreeCamera('eye', Vector3.Zero(), scene);
+  camera.setTarget(new Vector3(0, 0, 1));
+  const material = new StandardMaterial('leaves', scene), batches = createTreeBatches(scene);
+  fadeWithDistance(material, 900, 1000, 400, 500);
+  /** Trees at these distances ahead. */
+  const tile = (name: string, ...z: number[]) => {
+    const mesh = CreateBox(name, { size: 1 }, scene);
+    mesh.material = material;
+    instances(mesh, z.map((at) => Matrix.Translation(0, 0, at)));
+    mesh.freezeWorldMatrix();
+    batches.add(mesh, 'oak');
+    mesh.isInFrustum = () => { asked.push(name); return false; };
+  };
+  const asked: string[] = [];
+  tile('near', 50, 350);
+  tile('into the band', 50, 450);
+  tile('across it', 50, 1500);
+  tile('out of the band', 950, 1500);
+  tile('far', 1050, 1500);
+  scene.updateTransformMatrix(true);
+  scene.meshes.find((m) => m.getClassName() === 'TreeHost')!.isInFrustum(scene.frustumPlanes);
+  assert.deepEqual(asked, ['into the band', 'across it', 'out of the band']);
   scene.dispose();
 });
 
