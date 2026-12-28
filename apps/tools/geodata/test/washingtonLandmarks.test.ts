@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { CitySolids } from '@f-light/core/citySolids';
 import { emptyCover } from '@f-light/core/cityModels';
 import { MeshoptSimplifier } from 'meshoptimizer';
+import { capitol } from '../src/place/capitol.ts';
 import type { CityPart } from '../src/place/cityTiles.ts';
 import { jeffersonMemorial } from '../src/place/jeffersonMemorial.ts';
 import { lincolnMemorial } from '../src/place/lincolnMemorial.ts';
@@ -85,4 +86,36 @@ test('the Jefferson Memorial: in by the portico, round the statue and out by the
   for (let a = 0.5; a < 1.1; a += 0.02) assert.ok(solid(14.7 * Math.cos(a), 12, 14.7 * Math.sin(a)), `the room's wall at ${a}`);
   assert.ok(volume(jeffersonMemorial()[1].solid) > 0, 'turned out');
   for (let i = 0; i < 26; i++) { const a = Math.PI / 180 * (136 + 268 * i / 25); assert.ok(solid(21 * Math.cos(a), 12, 21 * Math.sin(a)), `the ring's column ${i}`); }
+});
+
+/** Triangles near by and far away, all parts together. */
+const triangles = (parts: readonly CityPart[]) => parts.map((p) => facesOf(p.solid, p)).reduce(([near, far], { faces, own }) =>
+  faces.reduce(([n, f], face, i): [number, number] => i < own ? [n + face.corners.length / 3, f] : [n, f + face.corners.length / 3], [near, far]), [0, 0] as [number, number]);
+
+test('the Capitol: as high as published, light enough, and solid where it looks it', async () => {
+  const at = await solids(capitol()), solid = (east: number, up: number, north: number) => at(east + 92, up - 13.2, north);
+  const [near, far] = triangles(capitol());
+  assert.ok(near < 10_000 && far < 400, `${near} near by, ${far} far away`);
+  // Freedom's top is 288 ft over the paving in front, which is 26.9 m from the sea.
+  assert.ok(Math.abs(Math.max(...capitol().flatMap((p) => p.solid.points.map((q) => q[1]))) + 13.2 - 26.9 - 87.8) < 0.2);
+  assert.ok(solid(0.6, 80, 0) && solid(0.6, 112, 0) && solid(0.6, 60, 0) && solid(0.6, 49, 39) && solid(0, 48, 88), 'the dome, Freedom, the drum, a small dome, a wing\'s roof');
+  assert.ok(!solid(0.6, 70, 25) && !solid(30, 60, 0), 'the air beside the dome');
+  // Between the gable's columns, but not through one, and not through the wall behind them.
+  for (let i = 0; i < 8; i++) assert.ok(solid(36.4, 38, 23 * i / 7 - 11.5), `the portico's column ${i}`);
+  for (let east = 45; east > 29; east -= 0.25) assert.ok(!solid(east, 38, 0), `the way in, ${east} m east`);
+  assert.ok(solid(27.7, 38, 6));
+  for (const n of [-1, 1]) {
+    assert.ok(solid(30, 40, n * 100) && solid(-45, 26, n * 27) && !solid(-45, 30, n * 27), 'a wing, and the terrace on the west');
+    // Up the great stairs from the Mall, and up those of the wing: a step higher at most.
+    for (const [from, to, north] of [[-101, -60, 26.8], [64, 45, 88.75]]) {
+      let height = NaN;
+      for (let t = 0; t <= 1; t += 0.005) {
+        let up = 36;
+        while (up > 12 && !solid(from + (to - from) * t, up, n * north)) up -= 0.05;
+        assert.ok(!(up - height > 0.75) && !(height - up > 0.06), `${from + (to - from) * t} m east: ${height} to ${up} m`);
+        height = up > 12.1 ? up : NaN;
+      }
+      assert.ok(height > 26, `up to ${height} m`);
+    }
+  }
 });

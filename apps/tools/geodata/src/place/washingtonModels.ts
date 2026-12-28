@@ -1,6 +1,7 @@
 // Washington's 3D model of its buildings, roofs and all, as of 2013 (DC Office of Planning and
 // CyberCity 3D, CC BY 4.0), for cityTiles.ts. Nothing records their walls: those go by size (cityWalls.ts).
 import { geoToLocal, tileBounds, type TileKey } from './simCore.ts';
+import { CAPITOL_LOTS, capitol } from './capitol.ts';
 import { type CityPart } from './cityTiles.ts';
 import { bySize } from './cityWalls.ts';
 import { JEFFERSON_LOT, jeffersonMemorial } from './jeffersonMemorial.ts';
@@ -41,7 +42,7 @@ export async function* washingtonParts(tile: TileKey): AsyncGenerator<CityPart> 
 
 /** The Mall's own: pale stone, and no windows drawn over their columns. */
 const MARBLE = [236, 232, 222] as const;
-/** Made by hand in the model's stead. */
-const BY_HAND = new Map<number, () => CityPart[]>([[LINCOLN_LOT, lincolnMemorial], [JEFFERSON_LOT, jeffersonMemorial], [MONUMENT_LOT, washingtonMonument]]);
-/** By the model's numbers: the Capitol, the White House. */
-const MONUMENTS = new Set([78694, 78583, 73024, 73025]);
+/** Made by hand in the model's stead; what it has twice, once. */
+const BY_HAND = new Map<number, () => CityPart[]>([[CAPITOL_LOTS[0], capitol], [CAPITOL_LOTS[1], () => []], [LINCOLN_LOT, lincolnMemorial], [JEFFERSON_LOT, jeffersonMemorial], [MONUMENT_LOT, washingtonMonument]]);
+/** By the model's numbers: the White House. */
+const MONUMENTS = new Set([73024, 73025]);

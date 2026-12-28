@@ -1,5 +1,5 @@
 // What the landmarks made by hand are built of, besides rings (rings.ts): blocks, stairs, and the parts of
-// one building, counted from one place. For lincolnMemorial.ts, jeffersonMemorial.ts and washingtonMonument.ts.
+// one building, counted from one place. For those that washingtonModels.ts has by hand.
 import type { CityPart } from './cityTiles.ts';
 import { box, joined, stack } from './rings.ts';
 import type { GeoPoint } from './simCore.ts';
@@ -14,9 +14,9 @@ export const block = (low: number, high: number, n: number, e: number, north = 0
 /** Between these two places, not round a middle. */
 export const between = (low: number, high: number, n0: number, n1: number, e0: number, e1: number) => block(low, high, (n1 - n0) / 2, (e1 - e0) / 2, (n0 + n1) / 2, (e0 + e1) / 2);
 
-/** Steps down to the east: what is stepped on and what is between, no more; its sides and foot are in what it stands beside and on. */
-export function flight(from: number, to: number, east: number, end: number, half: number): Solid {
-  const steps = Math.round((from - to) / STEP), points: Solid['points'] = [], triangles: Solid['triangles'] = [];
+/** Steps down to the east, each about so high: what is stepped on and what is between, no more; its sides and foot are in what it stands beside and on. */
+export function flight(from: number, to: number, east: number, end: number, half: number, step = STEP): Solid {
+  const steps = Math.round((from - to) / step), points: Solid['points'] = [], triangles: Solid['triangles'] = [];
   const quad = (a: [number, number], b: [number, number]) => {
     const n = points.length;
     points.push([a[0], a[1], -half], [b[0], b[1], -half], [b[0], b[1], half], [a[0], a[1], half]);
