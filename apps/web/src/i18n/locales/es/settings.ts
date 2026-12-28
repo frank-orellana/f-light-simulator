@@ -600,6 +600,7 @@ export const settings: typeof enSettings = {
     guessText: 'Son sus controles habituales, supuestos para cómo se lee aquí. Revisa cada uno o haz la calibración guiada.',
     issues: 'Problemas conocidos de este control aquí',
     usual: (name: string) => `${name}: sus controles habituales son conocidos`,
+    isDefault: (name: string) => `${name}: estás usando la configuración predeterminada`,
     usualText: 'Tu configuración aquí es distinta. Cárgalos para empezar de nuevo desde ellos. Nada cambia hasta que guardes.',
     usualSame: 'Los estás usando ahora. Si cambias alguno, puedes volver a cargarlos desde aquí.',
     load: 'Cargar sus controles habituales',

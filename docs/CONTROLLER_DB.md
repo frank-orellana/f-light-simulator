@@ -361,9 +361,11 @@ and `useGamepad`), only **shipped** mappings count:
   but reads differently here, and the setup opens starting from its usual controls.
 - A saved setup always wins. Saving or keeping writes it to the player's profile as usual.
 - A known controller the player already set up (or one only guessed) offers **Load its usual
-  controls** in the setup: on the Controls tab (which says so when the draft is already the
-  same), beside the guided calibration when nothing is bound, and on the Setup tab. It replaces the draft only;
-  Save keeps it.
+  controls** in the setup: on the Controls tab, beside the guided calibration when nothing is bound,
+  and on the Setup tab. It shows only when the draft does something else than the usual controls
+  (`doesWhatTheDefaultDoes`, core `controllers/defaults.ts`: the same controls, inputs, directions and
+  ways of working; calibration, the sticks' centre and the stick mode do not count). Otherwise the
+  note says "you are using the default settings". It replaces the draft only; Save keeps it.
 - The setup, the Raw tab and every input label show the maker's names when the controller is
   known ("SA (Axis 5)"), and the setup lists the open known issues for it here.
 - When an open issue for a connected controller here names somewhere it works better

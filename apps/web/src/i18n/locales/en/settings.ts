@@ -608,6 +608,7 @@ export const settings = {
     guessText: 'These are its usual controls, guessed for how it reads here. Check each one, or run the guided calibration.',
     issues: 'Known problems with this controller here',
     usual: (name: string) => `${name}: its usual controls are known`,
+    isDefault: (name: string) => `${name}: you are using the default settings`,
     usualText: 'Your setup here is different. Load them to start again from them. Nothing changes until you save.',
     usualSame: 'You are using them now. If you change any, you can load them again from here.',
     load: 'Load its usual controls',

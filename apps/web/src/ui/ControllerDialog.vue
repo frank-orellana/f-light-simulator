@@ -26,7 +26,7 @@ import SwitchProDrawing from './SwitchProDrawing.vue';
 import PocketDrawing from './PocketDrawing.vue';
 import { hotasPartsOf, joyconPartsOf, pocketPartsOf, switchProPartsOf, xboxPartsOf } from './xboxParts';
 import SetupSticks from './SetupSticks.vue';
-import { openIssues } from '@f-light/core/controllers/defaults';
+import { doesWhatTheDefaultDoes, openIssues } from '@f-light/core/controllers/defaults';
 import { knownDb, selectedKnown, system } from '../input/knownControllers';
 import { browserAdvice } from './browserAdvice';
 
@@ -172,11 +172,14 @@ const usual = computed(() => {
   const m = inMode(copyMapping(k.profile.mapping), k.profile.mode ?? DEFAULT_STICK_MODE, mode.value, k.profile.type);
   return { name: k.template ? t.controllerKinds.gamepad : knownModelName(k.match), type: k.profile.type, mapping: m };
 });
-/** The mapping as text whatever order its controls were set in. The sticks' own centre is left out:
- *  it is this unit's (centreHere), not another setup. */
-const asText = (m: Mapping) => JSON.stringify(Object.entries(copyMapping(m)).map(([n, b]) =>
-  [n, Object.entries(b).filter(([k]) => k !== 'rest' || !['roll', 'pitch', 'yaw', 'throttle'].includes(n)).sort()]).sort());
-const usualDiffers = computed(() => !!usual.value && asText(usual.value.mapping) !== asText(mapping.value));
+/** Whether the draft still does what the usual controls do. Calibration does not count (the sticks'
+ *  centre, range and dead zone are this unit's own), nor a stick mode the usual is put in
+ *  (the same mapping in this mode); a control added, removed or moved does, and so does another type. */
+const usualDiffers = computed(() => !!usual.value && (usual.value.type !== type.value
+  || !doesWhatTheDefaultDoes(mapping.value, usual.value.mapping)));
+/** The header: the usual controls are known, or the draft is them: the default settings. */
+const usualTitle = computed(() => (usual.value
+  ? (usualDiffers.value ? t.knownController.usual(usual.value.name) : t.knownController.isDefault(usual.value.name)) : ''));
 const usualText = computed(() => {
   const k = t.knownController;
   if (usualDiffers.value) return k.usualText;
@@ -369,7 +372,7 @@ onBeforeUnmount(() => removeEventListener('keydown', onKey));
             <template v-if="tab === 'controls'">
               <!-- One note in every browser: only its second line says how this setup compares. -->
               <div v-if="usual && !empty" class="note" role="note">
-                <span><b>{{ t.knownController.usual(usual.name) }}</b>{{ ' ' }}
+                <span><b>{{ usualTitle }}</b>{{ ' ' }}
                   <span class="muted">{{ usualText }}</span></span>
                 <button v-if="usualDiffers" @click="loadUsual">{{ t.knownController.load }}</button>
               </div>
@@ -416,7 +419,7 @@ onBeforeUnmount(() => removeEventListener('keydown', onKey));
                 <button :title="t.setupScreen.tips.export" @click="exportFile">{{ t.exportController }}</button>
                 <button :title="t.setupScreen.tips.import" @click="fileInput?.click()">{{ t.setupScreen.import }}</button>
                 <input ref="fileInput" type="file" accept=".json,application/json" hidden @change="importFile">
-                <button v-if="usual" :disabled="!usualDiffers" :title="t.setupScreen.tips.usual" @click="loadUsual">{{ t.knownController.load }}</button>
+                <button v-if="usualDiffers" :title="t.setupScreen.tips.usual" @click="loadUsual">{{ t.knownController.load }}</button>
                 <button :title="t.setupScreen.tips.startAgain" @click="startAgain">{{ t.setupScreen.startAgain }}</button>
               </div>
             </template>
