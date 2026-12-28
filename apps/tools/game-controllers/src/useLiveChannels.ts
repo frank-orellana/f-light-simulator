@@ -117,7 +117,11 @@ export function useLiveChannels(deps: LiveChannelsDeps) {
         if (c.hat !== 'y') cur.x = d.x * (c.hat ? sign : 1);
         if (c.hat !== 'x') cur.y = -d.y * (c.hat ? sign : 1);
         out.set(input.id, cur);
-      } else if (input.kind === 'stick') out.set(input.id, sign * raw);
+      } else if (input.kind === 'stick') {
+        // Throttle's sign makes +1 mean forward/up, whereas drawings count +1 as back/down (drawing.ts).
+        const up = input.actions.some((a) => a.name === 'throttle');
+        out.set(input.id, (up ? -sign : sign) * raw);
+      }
       else if (input.kind !== 'button' && input.kind !== 'switch') {
         const onButton = c.channel >= l.pad.axes;
         out.set(input.id, onButton ? (sign === 1 ? raw : 1 - raw) : (sign * raw + 1) / 2);

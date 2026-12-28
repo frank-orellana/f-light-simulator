@@ -33,12 +33,12 @@ const moved = useMovedInputs(() => props.mapping).channels;
 const now = computed(() => {
   const live = new Map<string, number>(), lit = new Set<string>();
   const { asked } = props;
-  for (const [c, { part }] of props.parts) {
+  for (const [c, { part, sign }] of props.parts) {
     const side = part.startsWith('left-') ? 0 : part.startsWith('right-') ? 1 : null;
     if (!asked) {
       if (side !== null) {
-        const v = raw.value[c] ?? 0;
-        live.set(String(c), part.endsWith('x') ? v : -v); // pushing either gimbal forward reads +1; SVG -y is up
+        const v = (raw.value[c] ?? 0) * sign;
+        live.set(String(c), part === 'left-y' ? -v : v); // throttle's sign counts forward/up as +1; SVG +y is down
       }
       if (moved.value.has(c)) lit.add(String(c));
     } else if (side !== null) {
