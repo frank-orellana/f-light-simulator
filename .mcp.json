@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "f-light-models": {
+      "type": "http",
+      "url": "http://localhost:${TRACK_BUILDER_PORT:-5180}/mcp"
+    }
+  }
+}
