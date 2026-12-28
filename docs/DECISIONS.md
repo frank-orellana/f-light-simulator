@@ -99,15 +99,15 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
 
 ### Open
 
-- **Desktop: operating systems.** Windows first, or Windows, Linux (Steam Deck) and macOS
-  from the start. Each adds a build to test and sign; macOS needs an Apple developer account
-  for notarisation, Windows a code-signing certificate to avoid SmartScreen warnings.
 - **Desktop: PC VR route.** Electron's support for WebXR (PC VR through SteamVR's OpenXR) is
   not certain. If the prototype (todo/platforms.md, Desktop with Electron) shows it doesn't work, decide whether
   PC VR stays in Chrome and Edge only, or waits for a native client.
 
 ### Decided
 
+- **Desktop: Windows and Linux first, macOS later** (Frank, 2026-12-28). Linux includes the Steam Deck. Windows needs a
+  code-signing certificate to avoid SmartScreen warnings, and macOS an Apple developer account for notarisation, so macOS
+  waits. The January beta's download stays the Windows one (Release above) until Frank says otherwise.
 - **Desktop packaging: Electron** (2026-12-15): the desktop and Steam builds wrap the web game
   in Electron. Prototype first what could still hurt it (Steam overlay and Steamworks, gamepads,
   WebXR, several windows); the work is under Platforms, "Desktop with Electron".
@@ -119,7 +119,7 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
   updates from a static feed (R2, like the places), which the direct download needs; Forge's
   Windows updates go through Squirrel and an update server. The same config can make an MSIX
   package for the Microsoft Store later (the Store signs and updates that one), and an AppImage
-  for the Steam Deck if Linux becomes a target. Steam builds turn the updater off: Steam updates
+  for Linux and the Steam Deck. Steam builds turn the updater off: Steam updates
   them. Built by `pnpm desktop:build` (`apps/desktop/build.ts`), with a portable exe
   beside the installer: one file, unpacked once per build by our own script (`portable.nsi`), as
   electron-builder's portable target unpacks on every start.
@@ -132,13 +132,14 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
   (`RACING.md`); decide what players may publish (tracks first, maps later) and how publishing
   is governed: owner-curated only, review before publication, or open publication with reports
   and takedowns. Also decide who can remove content and what licence contributors grant.
-- **Business model and content access.** Choose the launch model: free (possibly with
-  affiliate links), paid up front, free with in-app purchases, or a subscription/supporter
-  tier. Decide what stays free (aircraft, tracks, maps) and whether paid access can unlock
-  higher-detail streamed map data; this affects accounts, stores and geodata delivery.
+- **What the upgrade packages hold.** The game is free (Decided, below). Still to choose, before the first package: what is in one
+  (aircraft, tracks, maps, higher-detail streamed map data), whether it is bought once or by subscription, and where it is sold. It affects
+  accounts, stores and geodata delivery.
 
 ### Decided
 
+- **Free, with upgrade packages later** (Frank, 2026-12-28). The game launches free, with nothing to buy. Packages that add to it come
+  later. The terms' draft adds a promise that nothing free today becomes a charge (legal/TERMS.md, "Upgrade packages"): Frank confirms it.
 - **Realtime networking** (2026-12-15). Use one Durable Object per room behind the Worker.
   Serialize joins, countdowns and results there. Keep room rules portable in core,
   with Cloudflare bindings in server index.ts. Use the same WebSocket relay for phone
@@ -160,6 +161,9 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
   flight time (`realBattery`), Relaxed should default to unlimited. Keep the individual
   override and preserve saved choices on migration. Both modes keep voltage sag and
   the elapsed timer. A fresh flight starts with a full pack.
+- **Relaxed and Realistic are presets, like the graphics ones** (Frank, 2026-12-28). Relaxed: no wind. Realistic: wind. More settings may join
+  them later. When the player changes a setting that belongs to the preset, it is called Custom. The flight-time and fuel rules
+  above are part of the presets too.
 - **Where an RC pilot stands** (Frank, 2026-12-25): 2 to 4 m from the aircraft, on every map and race. The game
   puts them there itself (core `pilotBeside`: just under 4 m, behind the left wing; nearer, the horizon is out of
   sight). Lessons keep the spots their scenes are made for.

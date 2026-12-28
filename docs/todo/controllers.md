@@ -15,7 +15,7 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       - [ ] Virtual controllers for tests (Frank, 2026-12-23): devices the system itself sees, so
         the browser's own ids, axis order and mapping are tested. `pnpm playthrough` replaces
         `navigator.getGamepads` and skips them.
-            - [ ] ViGEmBus on Frank's Windows PC (a driver: Frank approves the install): a virtual
+            - [ ] ViGEmBus on Frank's Windows PC (installed 2026-12-28; it works after a restart, which is Frank's): a virtual
               Xbox 360 pad, tried first on the `xinput` layout in Firefox. Keep `navigator.webdriver`
               hidden, or the game ignores controllers, and press a button first.
             - [ ] The Pico 2 W (`pnpm virtual-controller`, TOOLS.md) moved over Wi-Fi, to plug it into

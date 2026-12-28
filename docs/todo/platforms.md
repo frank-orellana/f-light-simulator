@@ -55,6 +55,15 @@ platforms it affects. Sound and full screen on the keyboard are in [Screen and s
       device (Settings, Downloads); what is missing is the page itself. Decide with the Quest PWA
       (below) whether phones and computers get an installable site. *Web.*
       - [ ] Frank, 2026-12-18: the sim needs to work offline.
+- [ ] The game inside other sites' pages, such as itch.io (Frank, 2026-12-28: yes, with a plan). The plan and what differs in a frame:
+      [PLATFORMS.md](../PLATFORMS.md#inside-other-sites-pages). *Web.*
+      - [ ] Try it locally first: the built game in a page of another address, in Chrome, Firefox and Safari. Write down which of that
+        page's points hold.
+      - [ ] itch.io: upload a web build to a hidden page there. Count its files and size first.
+      - [ ] The game knows that it is in a frame: sign-in opens in a tab of its own, and "Open in its own page" is offered.
+      - [ ] Our own address in others' frames: a list of allowed sites in `apps/web/securityHeaders.ts` (`hostedHeaders`), with its test and
+        comment. `X-Frame-Options` cannot hold a list, so it goes.
+      - [ ] Frank: which sites besides itch.io?
 - [P] Browser tests: run the smoke test in Firefox and WebKit too (welcome to free flight on pull
       requests is in, done file). *Firefox, Safari.*
       - [ ] Full screen, and a setting kept after reload, in all three engines.
@@ -106,8 +115,7 @@ before building further.
       - [ ] Store page assets (capsules, screenshots, trailer).
 - [ ] Packaging (tool, OSes and distribution as decided in DECISIONS.md):
       - [P] Build per OS from one script: Windows has `pnpm desktop:build` (electron-builder,
-            an NSIS installer and a portable exe, built in CI; `desktop:test` and `desktop:dev` beside it; TOOLS.md, Windows downloads). Other OSes when they
-            become targets.
+            an NSIS installer and a portable exe, built in CI; `desktop:test` and `desktop:dev` beside it; TOOLS.md, Windows downloads). Linux next, below; macOS later.
       - [ ] App icon: for now the game's favicon: `apps/desktop/icon.ico` for Windows (made from it by
             `asset-pipeline/brand/windowsIcon.ts`), and its goggles alone as the Android adaptive icon (`mipmap-anydpi-v26`) and
             opening screen (`values/styles.xml`) (Frank, 2026-12-23: "see how it goes"). Revisit
@@ -115,8 +123,15 @@ before building further.
       - [ ] Windows code signing (Microsoft's Artifact Signing, about $10 a month, or an OV
             certificate; waits for the LLC and its accounts). The Microsoft Store's MSIX package
             needs none: the Store signs it.
-      - [ ] macOS signing and notarisation, if macOS is a target.
-      - [ ] Linux build for the Steam Deck, if Linux is a target.
+      - [ ] Linux, with Windows one of the first two systems (Frank, 2026-12-28; DECISIONS.md, Desktop):
+            - [ ] An AppImage from the same script and electron-builder config, built and smoke-tested in CI.
+            - [ ] Try it on the Satellite laptop, which runs Linux: start, a free flight, a controller, sound, full screen, saves.
+            - [ ] Controllers in Electron on Linux: which ids and layouts they report.
+            - [ ] Sign-in through the system's browser and back by the app's address: Linux registers it another way than Windows.
+            - [ ] Where the token is kept when there is no key store (`safeStorage`).
+            - [ ] Its update feed, beside `desktop/windows/`.
+            - [ ] The Steam Deck, once there is one to try: its screen, its controls, the game mode.
+      - [ ] *(later)* macOS: a build, signing and notarisation.
       - [P] Auto-update for the direct download: built (`apps/desktop/update.cjs`, electron-updater;
             TOOLS.md, Windows downloads, "Auto-update"), off in Steam launches and in builds without
             `FLIGHT_UPDATE_URL`. CI runs the check against an address that never answers. Left:
@@ -134,7 +149,8 @@ before building further.
 - [ ] Host the PWA over HTTPS (Frank; the manifest has its stable id, scope, launch URL and icons:
       `apps/web/public/site.webmanifest`). Test windowed launch, cache updates and offline
       behavior on Quest 3.
-- [ ] Decide whether to offer a free windowed site and a paid direct-to-VR store app.
+- [ ] Decide whether to offer a free windowed site and a paid direct-to-VR store app. The game itself is free, with packages
+      later (Frank, 2026-12-28; DECISIONS.md, Online), so a paid app would be an exception to that.
       Verify upfront pricing eligibility and purchase validation for hosted content
       before committing. A launch URL or debug flag cannot prove ownership.
 - [ ] Prototype a [Meta Quest PWA](https://developers.meta.com/vr/documentation/web/pwa-overview/)
@@ -170,7 +186,7 @@ before building further.
         - [P] The comfort chase nearer: 1.3 spans behind (`vrChase.test.ts`). Frank, 2026-12-27: the distance is fine,
               but too far to see the parts move (aircraft.md, Training mode).
         - [P] Sharper text: 1.2 times the pixels per side (`VR_PIXELS`, xr.ts), no foveation while a
-              guide or menu is read. Measure the frame rate with it on the Quest; lower it if it drops.
+              guide or menu is read. Frank, 2026-12-28: the text looks good now. Left: measure the frame rate with it on the Quest; lower it if it drops.
         - [P] Flying VR with a gamepad or a radio: the lesson draws its two sticks; Start pauses, A
               chooses, B goes back. Tried in the emulator only. Left: a radio has no button to pause
               unless set up with one; setting a controller up without leaving VR.
