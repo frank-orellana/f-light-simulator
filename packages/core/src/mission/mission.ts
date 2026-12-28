@@ -151,6 +151,9 @@ function checkTrigger(t: unknown, where: string, fail: (p: string) => void) {
   }
 }
 
+/** An unchecked value for a problem's text. String() throws on an object like {"toString": 0}. */
+const printed = (x: unknown): string => (x !== null && typeof x === 'object' ? 'object' : String(x));
+
 /**
  * A mission from JSON (a built-in file, later an import or an editor), checked: throws
  * MissionError listing every problem. Optional fields get their defaults.
@@ -160,7 +163,7 @@ export function parseMission(json: unknown): Mission {
   const fail = (p: string) => { problems.push(p); };
   if (!isObject(json)) throw new MissionError(['not an object']);
   const m = json;
-  if (m.version !== MISSION_VERSION) fail(`version ${String(m.version)} (expected ${MISSION_VERSION})`);
+  if (m.version !== MISSION_VERSION) fail(`version ${printed(m.version)} (expected ${MISSION_VERSION})`);
   if (typeof m.id !== 'string' || !m.id) fail('id');
   if (typeof m.map !== 'string' || !m.map) fail('map');
   if ((m.frame ?? 'map') !== 'map') fail('frame');
@@ -182,9 +185,9 @@ export function parseMission(json: unknown): Mission {
     for (const o of m.objectives as unknown[]) {
       if (!isObject(o) || o.cargo === undefined) continue;
       uses = true;
-      if (!CARGO_STEPS.includes(o.cargo as CargoStep)) { fail(`${String(o.id)}.cargo`); continue; }
-      if (o.cargo === 'load' && aboard) fail(`${String(o.id)}.cargo: a load is already aboard`);
-      if (o.cargo === 'unload' && !aboard) fail(`${String(o.id)}.cargo: nothing aboard to unload`);
+      if (!CARGO_STEPS.includes(o.cargo as CargoStep)) { fail(`${printed(o.id)}.cargo`); continue; }
+      if (o.cargo === 'load' && aboard) fail(`${printed(o.id)}.cargo: a load is already aboard`);
+      if (o.cargo === 'unload' && !aboard) fail(`${printed(o.id)}.cargo: nothing aboard to unload`);
       aboard = o.cargo === 'load';
     }
     if (uses && m.cargo === undefined) fail('cargo: needed by objectives that load or unload');
