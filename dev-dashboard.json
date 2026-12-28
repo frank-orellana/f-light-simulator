@@ -346,9 +346,10 @@
       "category": "perf",
       "params": [
         { "name": "--hours", "description": "How far back to look (12)." },
-        { "name": "--watch", "description": "Look again every 5 seconds, until stopped." }
+        { "name": "--watch", "description": "Look again every 5 seconds, until stopped." },
+        { "name": "--usage", "description": "What each conversation cost instead, sessions too: steps, summaries, size, cost a step." }
       ],
-      "examples": ["", "--hours 48"]
+      "examples": ["", "--hours 48", "--usage --hours 400"]
     },
     "ship": {
       "summary": "Pulls latest remote commits with rebase, runs `pnpm check`, and pushes your committed branch to GitHub.",
