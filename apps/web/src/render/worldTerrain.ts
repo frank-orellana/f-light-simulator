@@ -94,6 +94,8 @@ class PhotoAt extends MaterialPluginBase {
 interface Loaded {
   tile: TileKey;
   status: 'loading' | 'ok' | 'missing';
+  /** Its file is here, though its mesh may still be waiting to be built: finer tiles may be asked for. */
+  arrived?: boolean;
   /** Zoom level of the coarse ancestor (6 or 3) if this z9 mesh was synthesized as a fallback. */
   coarseZoom?: number;
   mesh?: Mesh;
@@ -113,6 +115,8 @@ interface CoarseTerrainEntry {
 interface ImageryEntry {
   tile: TileKey;
   status: 'loading' | 'ok' | 'missing';
+  /** Its file is here, though not decoded yet: finer photos may be asked for. */
+  arrived?: boolean;
   texture?: Texture;
   /** The file of a photo that is only painted: its texture is there while something it is painted on needs it. */
   file?: Blob;
@@ -492,6 +496,8 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
           }
           return;
         }
+        entry.arrived = true;
+        wait = 0; // immediately descend to finer child imagery tiles
         try {
           const texture = await photoTexture(scene, blob);
           if (map !== forMap || imagery.get(name) !== entry) {
@@ -501,7 +507,6 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
           entry.texture = texture;
           if (insideLocal(r)) entry.file = blob; // no mesh shows it
           entry.status = 'ok';
-          wait = 0; // immediately descend to finer child imagery tiles
           for (const terrainEntry of loaded.values()) {
             if (terrainEntry.mesh && terrainEntry.hasGeometry) applyImagery(terrainEntry);
           }
@@ -604,6 +609,9 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
     chunk
       .then((rawChunk) => {
         const isGone = () => map !== forMap || loaded.get(name) !== entry; // moved on meanwhile
+        if (isGone()) return;
+        entry.arrived = true;
+        wait = 0; // immediately descend to finer child terrain tiles
         builds.addGround(entry, function* () {
           if (isGone()) return;
           const built = yield* tileMesh(scene, material, forMap, tile, rawChunk, skip, builds);
@@ -615,7 +623,7 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
           entry.mesh.setEnabled(false);
           entry.status = 'ok';
           applyImagery(entry);
-          wait = 0; // immediately descend to finer child terrain tiles
+          wait = 0; // show it, and cut the finest tiles from it
         });
       })
       .catch(() => {
@@ -739,27 +747,39 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
       });
       // Each wanted tile, or the nearest loaded parent standing in for it.
       const shown = new Map<string, Mesh>();
+      const ask: [TileKey, (tile: TileKey) => void][] = [];
       for (const tile of wanted) {
         // Walk top-down from minZoom (z9) -> tile.z so unbaked regions stop at the coarse parent
-        // instead of firing dozens of 404s for z10..z13 children.
+        // instead of firing dozens of 404s for z10..z13 children. Where one level's file has come, all
+        // those below are asked for at once: one level after the other took seconds of the loading screen.
         const chain: TileKey[] = [];
         for (let t = tile; t.z >= WORLD_TILES.minZoom; t = parent(t)) chain.push(t);
         chain.reverse();
         const localOnly = skip > 0 && insideLocal(tileRect(map.origin!, tile));
+        let baked = false;
         for (const t of chain) {
           if (localOnly && insideLocal(tileRect(map.origin!, t))) break;
           const name = tileName(t);
           const entry = loaded.get(name);
-          if (!entry) { load(t); break; }
-          entry.used = clock;
-          if (entry.status !== 'ok') break;
+          if (entry) entry.used = clock;
+          else ask.push([t, load]);
+          if (entry?.status === 'missing') break;
+          baked ||= !!entry?.arrived;
+          // Tiles past the finest heights are cut from the built chunk of their ancestor there (load).
+          if (!baked || (t.z >= MAX_TERRAIN_ZOOM && entry?.status !== 'ok')) break;
         }
+        baked = false;
         for (const t of photoChain(chain, map.bundledTiles)) {
           const name = tileName(t);
           const img = imagery.get(name);
-          if (!img) { loadImagery(t); break; }
-          img.used = clock;
-          if (img.status !== 'ok' && !(img.status === 'missing' && map.bundledTiles?.has(`tiles/imagery/${tileName(tile)}.jpg`))) break;
+          if (img) img.used = clock;
+          else ask.push([t, loadImagery]);
+          if (img?.status === 'missing') {
+            if (map.bundledTiles?.has(`tiles/imagery/${tileName(tile)}.jpg`)) continue;
+            break;
+          }
+          baked ||= !!img?.arrived;
+          if (!baked) break;
         }
         if (localOnly) continue;
         for (let i = chain.length - 1; i >= 0; i--) {
@@ -772,6 +792,8 @@ export function createWorldTerrain(scene: Scene, builds: BuildQueue, onCoversOri
           }
         }
       }
+      // The coarser first: they stand in for the rest. Several wanted tiles share a parent: once each.
+      for (const [t, loads] of ask.sort((a, b) => a[0].z - b[0].z)) if (!(loads === load ? loaded : imagery).has(tileName(t))) loads(t);
       // A parent standing in hides its children, so the two never overlap.
       for (const name of [...shown.keys()]) {
         let t = loaded.get(name)!.tile;
