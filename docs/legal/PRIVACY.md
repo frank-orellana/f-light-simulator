@@ -55,7 +55,8 @@ crashed, where in the game you were, what you flew, and the kind of browser. It 
 Nothing is sent until you press Send. A report has:
 
 - what you write, and pictures and files you add;
-- a picture of the screen, unless you untick it. Email and password fields are left blank, but your public name may be seen;
+- a picture of the screen, unless you untick it. Email and password fields, and your names and address on the account page, are left blank. Your public name may
+  be seen elsewhere on the screen;
 - the game's log and, in versions that record it, the last minutes of your flight. You can leave out both;
 - your settings, your device, your controllers and what the game was doing.
 

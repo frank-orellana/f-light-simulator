@@ -426,7 +426,7 @@ function onSyncClick() {
           </div>
         </template>
 
-        <p v-if="message" class="status ok" role="status">{{ message }}</p>
+        <p v-if="message" class="status ok" data-private role="status">{{ message }}</p>
         <p v-if="error" class="status err" role="alert">{{ error }}</p>
         <button v-if="!resetting" class="link" :disabled="busy" @click="onUnder13">{{ t.account.under13 }}</button>
       </section>
@@ -450,7 +450,7 @@ function onSyncClick() {
       <section class="card">
         <h2>{{ t.account.signedInTitle }}</h2>
         <div class="row">
-          <div class="rl">
+          <div class="rl" data-private>
             <b>{{ user.name || t.account.displayNamePlaceholder }}<span v-if="user.handle" class="handle-tag"> @{{ user.handle }}</span></b>
             <span v-if="visibleEmail" class="hp">{{ visibleEmail }}</span>
           </div>
@@ -469,14 +469,14 @@ function onSyncClick() {
         <div class="field">
           <label for="acc-display-name">{{ t.account.displayName }}</label>
           <input
-            id="acc-display-name" v-model="displayNameInput" type="text" maxlength="32"
+            id="acc-display-name" v-model="displayNameInput" data-private type="text" maxlength="32"
             :placeholder="t.account.displayNamePlaceholder" :disabled="busy"
           >
         </div>
         <div class="field">
           <label for="acc-handle">{{ t.account.handle }}</label>
           <input
-            id="acc-handle" v-model="handleInput" type="text" maxlength="25"
+            id="acc-handle" v-model="handleInput" data-private type="text" maxlength="25"
             :placeholder="t.account.handlePlaceholder" :disabled="busy" @blur="onCheckHandle"
           >
           <span v-if="handleStatus" class="hp">{{ handleStatus }}</span>

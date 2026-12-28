@@ -61,7 +61,7 @@ same in dev, on the test server and for players: only the API's address and wher
 - `platform/bugReport.ts` gathers: the picture (`screenPicture.ts`: the 3D view's next frame, and the page over it), this page's
   log (`bugLog.ts`: the console and the game's events), the state of the game and the settings (`bugSources`, from App.vue), the
   device, the last minutes flown where the build has the flight log, and on a dev server the copy, the commit and the code not
-  committed (`/dev-state`, apps/web/devState.ts). E-mail and password fields, and anything marked `data-private`, are blanked.
+  committed (`/dev-state`, apps/web/devState.ts). E-mail and password fields, and anything marked `data-private` (the account page's names and address), are blanked.
 - A page that dies can send nothing, so every 5 s each page leaves its log, state and newest piece of flight on the device
   (`bugStore.ts`, IndexedDB; 1.5 ms on the Blackview, whose frames right after are no longer than others, 2026-12-26). A report takes those of the page before along, and after a crash or a fatal
   error the game asks for one beside the tab.
