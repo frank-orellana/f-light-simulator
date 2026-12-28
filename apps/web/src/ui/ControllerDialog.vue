@@ -23,7 +23,8 @@ import PadDrawing from './PadDrawing.vue';
 import HotasDrawing from './HotasDrawing.vue';
 import JoyConDrawing from './JoyConDrawing.vue';
 import SwitchProDrawing from './SwitchProDrawing.vue';
-import { hotasPartsOf, joyconPartsOf, switchProPartsOf, xboxPartsOf } from './xboxParts';
+import PocketDrawing from './PocketDrawing.vue';
+import { hotasPartsOf, joyconPartsOf, pocketPartsOf, switchProPartsOf, xboxPartsOf } from './xboxParts';
 import SetupSticks from './SetupSticks.vue';
 import { openIssues } from '@f-light/core/controllers/defaults';
 import { knownDb, selectedKnown, system } from '../input/knownControllers';
@@ -140,6 +141,7 @@ const xboxParts = computed(() => xboxPartsOf({ id: props.deviceId, index: props.
 const hotasParts = computed(hotasPartsOf);
 const joyconParts = computed(() => joyconPartsOf({ id: props.deviceId, index: props.index, axes: props.axes, info: props.info }, type.value));
 const switchProParts = computed(() => switchProPartsOf({ id: props.deviceId, index: props.index, axes: props.axes, info: props.info }, type.value));
+const pocketParts = computed(() => pocketPartsOf(type.value));
 /** Nothing bound: a banner offers the guided calibration. */
 const empty = computed(() => !CONTROL_NAMES.some((n) => mapping.value[n]) && !AUX_NAMES.some((n) => mapping.value[n]));
 const unset = computed(() => CONTROL_NAMES.filter((n) => !mapping.value[n] && !none.value.includes(n)).length);
@@ -345,7 +347,8 @@ onBeforeUnmount(() => removeEventListener('keydown', onKey));
           <HotasDrawing v-else-if="hotasParts" class="drawn" :parts="hotasParts" :mapping="mapping" />
           <JoyConDrawing v-else-if="joyconParts" class="drawn" :kind="joyconParts.kind" :parts="joyconParts.parts" :mapping="mapping" />
           <SwitchProDrawing v-else-if="switchProParts" class="drawn" :parts="switchProParts" :mapping="mapping" />
-          <div v-if="chips.length" class="aux" :class="{ 'if-small': xboxParts || hotasParts || joyconParts || switchProParts }">
+          <PocketDrawing v-else-if="pocketParts" class="drawn" :parts="pocketParts" :mapping="mapping" />
+          <div v-if="chips.length" class="aux" :class="{ 'if-small': xboxParts || hotasParts || joyconParts || switchProParts || pocketParts }">
             <div v-for="c in chips" :key="c.name"><AuxDemo class="chip-demo" :name="c.name" :value="c.now" /><span><span class="muted">{{ c.label }}</span><br><b>{{ c.value }}</b></span></div>
           </div>
         </Live>
@@ -431,7 +434,7 @@ onBeforeUnmount(() => removeEventListener('keydown', onKey));
     </div>
     <GuidedCalibration
       v-if="guided" :type="type" :mode="mode" :name="name.trim() || placeholder" :axes="axes" :mapping="mapping" :from-setup="fromSetup"
-      :category="category" :others="others" :devices="devices" :device-index="index" :xbox-parts="xboxParts" :hotas-parts="hotasParts" :joycon-parts="joyconParts" :switch-pro-parts="switchProParts"
+      :category="category" :others="others" :devices="devices" :device-index="index" :xbox-parts="xboxParts" :hotas-parts="hotasParts" :joycon-parts="joyconParts" :switch-pro-parts="switchProParts" :pocket-parts="pocketParts"
       @done="guidedDone" @exit="guided = false" @pick="pick"
     />
     <div v-if="leaving" class="veil">

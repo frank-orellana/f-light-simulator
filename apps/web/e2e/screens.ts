@@ -296,6 +296,22 @@ export async function controlsCard(page: Page, note: Note) {
   if (await card.locator('.hotas-drawing').isVisible()) note('controls card: a Switch Pro is drawn as a HOTAS');
   if (await card.locator('.joycon-drawing').isVisible()) note('controls card: a Switch Pro is drawn as a Joy-Con');
   if (!await card.locator('.switch-pro-drawing').isVisible()) note('controls card: a Switch Pro is not drawn');
+  await page.keyboard.press('Escape');
+  await card.waitFor({ state: 'detached', timeout: SLOW }).catch(() => note('controls card: Esc does not close it (Switch Pro)'));
+  await page.evaluate(() => {
+    Object.assign(globalThis, {
+      __axes: [0, 0, -1, 0, 1, -1, -1, -1],
+      __pad: { id: 'Radiomaster Pocket Joystick (Vendor: 1209 Product: 4f54)', mapping: '', buttons: 24 },
+    });
+  });
+  await page.waitForTimeout(500);
+  await move([1, 0, -1, 0, 1, -1, -1, -1]);
+  await open();
+  if (await card.locator('.pad-drawing').isVisible()) note('controls card: a RadioMaster Pocket is drawn as an Xbox gamepad');
+  if (await card.locator('.hotas-drawing').isVisible()) note('controls card: a RadioMaster Pocket is drawn as a HOTAS');
+  if (await card.locator('.joycon-drawing').isVisible()) note('controls card: a RadioMaster Pocket is drawn as a Joy-Con');
+  if (await card.locator('.switch-pro-drawing').isVisible()) note('controls card: a RadioMaster Pocket is drawn as a Switch Pro');
+  if (!await card.locator('.pocket-drawing').isVisible()) note('controls card: a RadioMaster Pocket is not drawn');
 }
 
 /** Clicks `what` (saying `words`, if given) in the frame that `when` shows. The guided calibration moves on by
