@@ -190,7 +190,7 @@ Begun 2026-12-26 (Frank's report 1226-VCYSM), not published: `pnpm build-place n
 - **Cost** (Medium): 170,000 to 295,000 triangles in 67 to 116 draws, against 202,000 in 42 downtown in Boston. At the Monument, the most: trees 135,000 in 55 draws,
   ground 62,000 in 4, world photos' ground 39,000 in 12, buildings 45,000. The six made by hand are 44,000 with all of them near by, 1,150 far away. 10.5 MB packaged.
   Quest 3's browser (Medium, 1280×670, not VR), before and after the Capitol, White House and WWII Memorial were made by hand: 4.3 → 4.6 ms a picture right in front
-  of the Capitol, 6.9 → 6.6 at the White House, the same at the WWII Memorial (6.0) and from the air (5.7). Not measured on phones.
+  of the Capitol, 6.9 → 6.6 at the White House, the same at the WWII Memorial (6.0) and from the air (5.7). On phones: PERFORMANCE.md, "National Mall".
 - **Open:** the paths. The photo shows the works at the Lincoln Memorial of 2025.
 
 ## Terrain and photos only is not free

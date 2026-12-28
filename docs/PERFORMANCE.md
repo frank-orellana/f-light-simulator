@@ -367,19 +367,30 @@ Ultra and the Pavilion in Firefox: 5dd22866; the Pavilion in Edge and the Satell
 
 **Boston before 24 December 2026** (superseded baseline `4924ad61`): moved to `docs/others/history/PERFORMANCE.md` (all five scenes: `pnpm bench --history --commit 4924ad61`).
 
-**National Mall**, full screen, fps, on 06a9c2b7 (28 December, the first run there on phones):
+**National Mall**, full screen, fps, 28 December, on 4185dd8a (the kPad: b38433e3, before the scene over the pool was added):
 
-| Device, preset | From the air | Lincoln Memorial | Monument | Capitol |
-|---|---|---|---|---|
-| S21 Ultra, High, 3198x1440, dev app at 120 Hz | 64.6 | 77.6 | 73.3 | 87.6 |
-| Blackview, Low, 720x360, Chrome | 58.7 | 58.5 | 53.4 | 58.0 |
+| Device, preset | From the air | Lincoln Memorial | Monument | Capitol | Low over the pool |
+|---|---|---|---|---|---|
+| S21 Ultra, High, 3198x1440, dev app at 120 Hz | 62.9 | 78.1 | 78.0 | 92.1 | 52.0 |
+| Quest 3, a flat page, not worn, High, 1280x800 | 90 | 90 | 90 | 90 | 90 |
+| kPad, Medium | 58.0 | 57.6 | 46.9 | 59.0 | |
+| Blackview, Low, 674x280, Chrome | 59.0 | 59.0 | 53.7 | 56.1 | 56.9 |
+| Pavilion, High, 1920x1080 | 60 | 60 | 60 | 60 | 60 |
+| Satellite, High, 1366x768 | 45.8 | 38.2 | 43.5 | 55.4 | 27.9 |
 
-- Boston on the same S21, app and build: harbour 119.9, downtown 93.6, street 120.2, Back Bay 89.6, terminals 119.8, flight 85.0.
-  So the Mall is dearer there than downtown Boston: a median frame of 11.2 to 14.8 ms against 10.6, and a slowest 5 % of 17 to 34 ms
-  against 14. The game's own script takes 5.6 to 6.8 ms of it (downtown 5.0), with 95 to 158 draws (downtown 85). What takes the
-  rest is not measured.
+- Boston on the same S21 and app (06a9c2b7): harbour 119.9, downtown 93.6, street 120.2, Back Bay 89.6, terminals 119.8, flight 85.0.
+  So the Mall is dearer there than downtown Boston.
+- **On the S21 it is the pixels.** The game's own frames, High, all pixels -> half as many across and down: from the air 22.8 -> 15 ms, Lincoln 19.2 -> 12.2,
+  Monument 18.9 -> 13, downtown Boston 17.5 -> 11.4. What a frame gets shorter by from the air with a part hidden: trees 8 ms (nearly all of it the far impostors),
+  ground 6.5, buildings 1.
+- **In flight along the Mall phones are slower than in most still views:** `mallFlight` 56.8 fps on the S21 (Boston's flight 82), 33 on the Blackview (5 % of frames over
+  61 ms). Why is not known. On the PC (1600x900, High) it is not so: 60 fps, 95 % of frames under 22 ms; the 76 to 79 redraws of the shadow maps
+  cost 0.1 to 0.5 ms of script each, no more than in Boston. Garbage is 460 to 910 KB a frame, from streaming, against 40 to 100 KB standing still.
+- Repeated and hidden faces are not worth work: 15 triangles of 620,000 at most are exact repeats; walls inside other buildings are 1.3 to 5 % near by, as in Boston.
+- **Tried, no gain: the streamed forest in squares of 500 m** instead of a tile's 1.8 km (`worldTrees.ts`), so that those out of range are left out. Together with leaving
+  out whole tiles out of range (kept, `treeBatch.ts`), a third fewer trees went to the GPU at Lincoln (25,560 -> 17,216), but with 20 to 35 more draws
+  the frame rate on the S21, Quest, Blackview, Pavilion and Satellite stayed the same.
 - The S21 loads the Mall in 15.7 s (672 files, 106.5 MB), Boston in 13.2 s.
-- Not measured: the kPad and the Quest.
 
 **Marshfield**, full screen, script ms / fps, on e908de82 (25 December, trees and city batched):
 
@@ -704,7 +715,6 @@ only where a new one came, and not those that finer ones cover. The same picture
 - Medium on the PC, counted on the GPU, ground of the map: downtown Boston 14.1 k triangles in 6 draws -> 10.2 k in 2. The National Mall, together with finer
   ground only along it (`closeGround`, SIGHTS.md): at the Monument 101 k in 18 -> 62 k in 4, at the Lincoln Memorial 76 k in 11 -> 47 k in 2.
   S21 Ultra, Medium, 27 December: Marshfield's chase and downtown Boston hold 60 fps, script 7.3 and 6.3 ms a frame.
-  The Mall itself has not been measured on a phone.
 
 ### Ground detail
 

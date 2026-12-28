@@ -28,11 +28,21 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       - [ ] Full-size helicopters anywhere, not only at the named places: Frank is still thinking.
 - [ ] The National Mall (Frank's report 1226-VCYSM, open until this is done; how it stands: [SIGHTS.md](../SIGHTS.md), The National Mall). Not
       released to any store before Frank has looked. Under 15 MB packaged (10.5 now), no dearer than downtown Boston on a phone.
-      - [ ] Too dear on the S21 (28 December, High, 120 Hz: 65 to 88 fps, downtown Boston 94; [PERFORMANCE.md](../PERFORMANCE.md), "National Mall").
-        First find what takes the time: from the air is the slowest and has the fewest draws, so it is not only those. The map's trees are 55 of
-        116 draws at the Monument (impostors and billboards, a draw a tile), but today's trees will be replaced. On the Blackview it holds 53 to 59 fps.
-      - [ ] Measure it on the kPad and the Quest. The ground in shared buffers is not measured by itself on phones, on any map.
-      - [ ] The pools' edges, the paths.
+      - [ ] Too dear on the S21 (28 December, High, 120 Hz: 63 to 92 fps, 52 low over the pool, downtown Boston 94; [PERFORMANCE.md](../PERFORMANCE.md), "National Mall").
+        It is the pixels: from the air the trees, nearly all of it the far impostors, are 8 ms of a frame, the ground 6.5, the buildings 1. Today's trees will be
+        replaced; what replaces them has to draw fewer pixels over one another. Not explained: the shadows at the Lincoln Memorial (3 ms of `work`, no redraws),
+        nor why flying along the Mall is slower than most still views on phones: `mallFlight`, S21 57 fps, Blackview 33.
+      - [ ] Measure the kPad again: its USB dropped in three runs of 28 December, its cable or port may be bad.
+      - [ ] The ground in shared buffers is not measured by itself on phones, on any map.
+      - [ ] The paths.
+      - [ ] A sharper photo at the Lincoln Memorial, the Jefferson Memorial and west of the Capitol. Estimated from tile counts, not built: 0.12 m a pixel is about 2.5, 1.6-2.2
+            and 1.4 MB, together 16.5 MB with the rest, over the 15; Lincoln at 0.12 and the other two at 0.23 about 14.3.
+      - [ ] The Castle and the museums look like offices: shapes of their own, and walls that differ (big buildings with no record of their colour all get
+            nearly the same pale grey, `cityWalls.ts`). The most work of these.
+      - [ ] Hide the drawn streets where the photo is sharp: they lie over it as patches, their dashes beside the photo's. Where the photo is poor it would be a blur.
+      - [ ] `worldTerrain.ts` walks its tiles every frame even when the camera stands still: up to 40 KB less garbage a frame there, nothing in flight.
+      - [ ] Frank decides: walls in the shade are dark, on every map alike (Boston too; it is the light, not the Mall's data). A brighter `groundColor` in
+            `sun.ts` (0.5 -> 0.9) would take them from 0.32 to about 0.40, by calculation; it changes all maps.
       - [ ] The other copies of the repo have the old memorials, Capitol, White House and Potomac bridges (one that did this
         before the Capitol was made does it once more: that, the White House and the World War II Memorial are in `4685` `6267` and `6268.bin`, `4687/6268.bin`): there delete these in `apps/tools/geodata/data/places/tiles/city/14`:
         `4684` and `4685` `6267` to `6270.bin`, `4686/6268.bin`, `4687` `6266` to `6269.bin`, `4688` `6268` and `6269.bin`; then in `apps/tools/geodata`
