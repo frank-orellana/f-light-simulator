@@ -21,9 +21,10 @@ The controllers app lists them for the browser you open it in, tab **To check**.
 In one session, in this order. Details: [platforms.md](platforms.md), "Quest 3 immersive VR".
 - [ ] "How to fly" with the Cadet: the banner, the tags on its parts, the drawn remotes, the stick or trigger that
       glows, the vibration, the fades. Is anything in the way, or hard to read?
-- [ ] The comfort chase: is it close enough, and does it make you dizzy when it cuts behind the airplane?
+- [ ] The comfort chase: does it make you dizzy when it cuts behind the airplane? (Its distance is fine: 2026-12-27.)
 - [ ] The text: sharp enough now? And does it stay smooth in the woods and in a race?
-- [ ] Boards: move one by holding the grip, leave VR, come back. Is it where you left it?
+- [ ] Boards: move one by holding the grip, leave VR, come back. Is it where you left it? Those that move: the readouts, the
+      lesson's card and the radio, while flying (the pause menu's: being built).
 - [ ] Settings, General, **VR remotes: power**: try "Stick: holds" in the Tourer. Better than the trigger?
 - [ ] The radio board in the Ground view, and flying with the Xbox pad or the Pocket instead of the remotes.
 

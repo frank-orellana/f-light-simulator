@@ -164,7 +164,11 @@ before building further.
         - [P] The radio in VR's Ground view (Frank: "if it's not too costly"): a board with gimbals and
               telemetry (`render/xrRadio.ts`), no video. Left: the video, after a cheaper radio pass
               measured on the Quest (`pnpm stats`, "high VR").
-        - [P] The comfort chase nearer: 1.3 spans behind (`vrChase.test.ts`).
+        - [ ] The radio in the Ground view follows where the head turns (Frank, 2026-12-27).
+        - [ ] The pause menu's board can be moved by the grip too, and a board says so when a remote points at it
+              (Frank, 2026-12-27: tried the pause menu, could not tell which boards move).
+        - [P] The comfort chase nearer: 1.3 spans behind (`vrChase.test.ts`). Frank, 2026-12-27: the distance is fine,
+              but too far to see the parts move (aircraft.md, Training mode).
         - [P] Sharper text: 1.2 times the pixels per side (`VR_PIXELS`, xr.ts), no foveation while a
               guide or menu is read. Measure the frame rate with it on the Quest; lower it if it drops.
         - [P] Flying VR with a gamepad or a radio: the lesson draws its two sticks; Start pauses, A

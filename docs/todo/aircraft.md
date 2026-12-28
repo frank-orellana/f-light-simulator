@@ -49,6 +49,13 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
           - [P] 9. The other four tracks: played through in tests and pictures.
       - [P] Phase 6: in-world WebXR board (`render/xrPanels.ts`): the step, the cue, the result
         and its choices, Restart step and Skip, the achievement over the result; untried on a headset.
+        - [ ] After Frank's first try of "How to fly" in VR (2026-12-27; flat and VR unless it says otherwise):
+          - [ ] See the part move first: for the rudder, elevator and ailerons, a step with the airplane still, near
+                enough to see it, where only that part moves as the player moves it; then "did you see it move";
+                only then the airplane flying and answering, as now.
+          - [ ] The tags say the parts' own names: "Watch the rudder" (the fin is the part that does not move).
+          - [ ] Flat screen: "Pause any time" is in the way and does not say where the button is. Instead a small note
+                pointing at the Pause button, the game going on, which fades by itself. VR's is good as it is.
       - [ ] Live playtest tuning on the 4 newer tracks.
       - [ ] *(optional)* Leaderboards.
 - [P] Race mode ([RACING.md](../RACING.md)): races, the track builder
