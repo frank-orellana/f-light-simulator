@@ -229,7 +229,6 @@ export const flight = {
     water: 'That is water: pick a place on land.',
     anywhereTip: 'Tap anywhere on the map, or pick a place.',
     placesTip: 'Pick a place to start.',
-    ground: 'Loading the ground there…',
     wasWater: 'That place is in water: you start at the usual place.',
     places: {
       mainRunway: 'Main runway',

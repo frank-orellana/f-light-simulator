@@ -305,6 +305,7 @@ The PC ran out of memory about 20 times from 2026-12-19 to 26, with several heav
   (`pnpm desktop:smoke` passes it; builds made before 2026-12-28 do not know it).
 - **What is slowing it:** `pnpm load` lists the busiest programs and the copy each belongs to. The dashboard's "Load watch"
   (`pnpm load --watch`) writes the same to `~/.f-light/load.log` when the computer struggles; `pnpm load --log` shows it.
+- **What each worker does:** `pnpm workers` (`--watch`), from the logs of the agents the orchestrator started (ORCHESTRATOR.md).
 
 ## Browser test tools
 

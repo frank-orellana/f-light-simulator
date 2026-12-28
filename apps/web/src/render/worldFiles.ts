@@ -82,8 +82,21 @@ export async function fetchOwnTile(file: string): Promise<Response | undefined> 
   return area && x >= area[0] && x <= area[1] && y >= area[2] && y <= area[3] ? fetch(`tiles/${file}`).catch(() => undefined) : undefined;
 }
 
+let waiting = 0;
+/** The world's tile files on their way, photos too: what is drawn isn't all there yet. */
+export const tilesOnTheWay = () => waiting;
+
 /** The photo of a tile (13/2466/3037): the place's own (FieldMap.bundledTiles), the game's, or the places server's; undefined: there is none. */
 export async function fetchPhoto(name: string, bundled?: FieldMap['bundledTiles']): Promise<Blob | undefined> {
+  waiting++;
+  try {
+    return await photoFile(name, bundled);
+  } finally {
+    waiting--;
+  }
+}
+
+async function photoFile(name: string, bundled?: FieldMap['bundledTiles']): Promise<Blob | undefined> {
   const isImg = (r: Response | undefined): r is Response => !!r?.ok && (r.headers.get('content-type') || '').startsWith('image/');
   const kept = bundled?.get(`tiles/imagery/${name}.jpg`), packed = kept && await placeFetch(kept).catch(() => undefined);
   if (packed && isImg(packed)) return packed.blob();
@@ -92,10 +105,6 @@ export async function fetchPhoto(name: string, bundled?: FieldMap['bundledTiles'
   const remote = await fetchRemoteTile(`imagery/${name}.jpg?v=${WORLD_PHOTO_VERSION}`).catch(() => undefined);
   return isImg(remote) ? remote.blob() : undefined;
 }
-
-let waiting = 0;
-/** The world's tile files on their way: what is drawn isn't all there yet (dev/bench.ts). */
-export const tilesOnTheWay = () => waiting;
 
 /**
  * A layer's tile (tiles/<layer>/<name>.bin): the game's own copy, else the places server's; undefined:
