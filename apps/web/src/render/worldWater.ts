@@ -15,8 +15,7 @@ import { sunOver } from '@f-light/core/sun';
 import type { Season } from '@f-light/core/settings';
 import { tileName, tileOf, tileRect, type TileKey } from '@f-light/core/worldTiles';
 import { localToGeo, random } from '@f-light/core/map';
-import { decodeWorldWater, WATER_SIDE, WORLD_WATER_VERSION, WORLD_WATER_ZOOM, type WaterTile } from '@f-light/core/worldWater';
-import { SEA } from './groundMaterial';
+import { decodeWorldWater, WATER_SIDE, wetShare, WORLD_WATER_VERSION, WORLD_WATER_ZOOM, type WaterTile } from '@f-light/core/worldWater';
 import { fetchTileFile } from './worldFiles';
 
 /** Pixels a side of each picture; half its side, m (6 and 27 m a pixel): the far one goes past the haze (scene.ts). */
@@ -25,6 +24,11 @@ const PX = 1024, NEAR = 3200, FAR = 14_000;
 const OFF = 1 / 7, EVERY = 0.4;
 /** Tiles kept at most; the farthest go first. */
 const KEEP = 64;
+
+/** The water's own colour, and how much of it hides the photo's: a river's or a lake's, green and brown, and the open sea's. */
+const INLAND = [0.12, 0.15, 0.09, 0.5], OPEN = [0.10, 0.22, 0.29, 0.35];
+/** Water is inland where no more than the first share of the ground around is wet, the open sea from the second; how fast it turns, s. */
+const SHARES = [0.12, 0.35], TURN = 8;
 
 /** The ripples' pattern: how many waves a side before it comes again (246 m of the wider ones), and its pixels a side. */
 const RIPPLES = 32, RIPPLE_PX = 256;
@@ -62,8 +66,10 @@ uniform vec4 waterNearAt;
 uniform vec4 waterFarAt;
 uniform vec3 waterSun;
 uniform vec3 waterOrigin;
-// The sea's colour, and its height in the map's frame.
-uniform vec4 waterSea;
+// The water's own colour, and how much of it hides the photo's.
+uniform vec4 waterBody;
+// The sea's height in the map's frame.
+uniform float waterSea;
 uniform float waterTime;
 
 float waterMask(vec3 world) {
@@ -72,7 +78,7 @@ float waterMask(vec3 world) {
     return smoothstep(0.25, 0.75, texture2D(waterNear, (world.xz - waterNearAt.xy) / (2.0 * waterNearAt.z) + 0.5).r);
   if (waterFarAt.w * waterFarAt.z > max(f.x, f.y))
     return smoothstep(0.25, 0.75, texture2D(waterFar, (world.xz - waterFarAt.xy) / (2.0 * waterFarAt.z) + 0.5).r);
-  return 1.0 - smoothstep(0.02, 0.05, abs(world.y - waterSea.w));
+  return 1.0 - smoothstep(0.02, 0.05, abs(world.y - waterSea));
 }
 
 vec3 shadeWater(vec3 base, vec3 world, vec3 eye, float wet) {
@@ -94,7 +100,11 @@ vec3 shadeWater(vec3 base, vec3 world, vec3 eye, float wet) {
   fresnel *= fresnel;
   float up = 2.0 * ndv * N.y - V.y; // of the sky's ray, off the water
   vec3 sky = mix(vec3(0.42, 0.66, 0.88), vec3(0.76, 0.87, 0.96), clamp(1.0 - max(up, 0.0) * 1.4, 0.0, 1.0));
-  vec3 deep = mix(base * vec3(0.72, 0.86, 0.96), waterSea.rgb * 0.85, 0.28);
+  vec3 deep = mix(base * vec3(0.60, 0.72, 0.76), waterBody.rgb, waterBody.a);
+  // Wide, uneven patches, some hundred metres across, browner and lighter or bluer and darker: less at sea, and
+  // far away, where they would show as stripes.
+  float drift = sin(world.x * 0.007 + 2.0 * sin(world.z * 0.0043)) * sin(world.z * 0.009 + 1.7 * sin(world.x * 0.0051));
+  deep *= 1.0 + drift * waterBody.a * waterBody.a / (1.0 + away * 0.0006) * vec3(0.96, 0.64, 0.32);
   vec3 col = mix(deep, sky, mix(0.14, 0.76, fresnel));
   // Sun specular glint on the ripples.
   vec3 H = normalize(waterSun + V);
@@ -125,9 +135,9 @@ class WaterShade extends MaterialPluginBase {
   override getClassName() { return 'WaterShade'; }
   override prepareDefines(defines: Record<string, unknown>) { defines.WATER_SHADE = true; }
   override getSamplers(samplers: string[]) { samplers.push('waterNear', 'waterFar', 'waterRipples'); }
-  override getUniforms() { return { externalUniforms: ['waterNearAt', 'waterFarAt', 'waterSun', 'waterOrigin', 'waterSea', 'waterTime'] }; }
+  override getUniforms() { return { externalUniforms: ['waterNearAt', 'waterFarAt', 'waterSun', 'waterOrigin', 'waterBody', 'waterSea', 'waterTime'] }; }
   override hardBindForSubMesh(_ubo: UniformBuffer, scene: Scene, _engine: AbstractEngine, subMesh: SubMesh) {
-    const { effect } = subMesh, { near, far, sun, sea } = this.water;
+    const { effect } = subMesh, { near, far, sun, sea, body } = this.water;
     if (!effect) return;
     effect.setTexture('waterNear', near.texture);
     effect.setTexture('waterFar', far.texture);
@@ -136,7 +146,8 @@ class WaterShade extends MaterialPluginBase {
     effect.setFloat4('waterFarAt', far.x, far.z, far.half, far.there ? 1 : 0);
     effect.setFloat3('waterSun', sun[0], sun[1], sun[2]);
     effect.setVector3('waterOrigin', scene.floatingOriginOffset);
-    effect.setFloat4('waterSea', SEA.r, SEA.g, SEA.b, sea);
+    effect.setFloat4('waterBody', body[0], body[1], body[2], body[3]);
+    effect.setFloat('waterSea', sea);
     effect.setFloat('waterTime', (performance.now() * 0.001) % 3600);
   }
   override getCustomCode(shaderType: string): Record<string, string> | null {
@@ -167,8 +178,10 @@ export function createWorldWater(scene: Scene) {
   };
   const waves = ripples(scene), near = picture('waterNear', NEAR), far = picture('waterFar', FAR);
   /** The tiles asked for; none in it yet, or not to be had. */
-  const tiles = new Map<string, { tile: TileKey; water?: WaterTile }>();
+  const tiles = new Map<string, { tile: TileKey; water?: WaterTile; wet?: number }>();
   let map: FieldMap | undefined, clock = 0, sun: readonly [number, number, number] = [0, 1, 0], sea = -1e9;
+  /** How much the water here is the open sea's, 0 to 1 (undefined: no tile yet), and its colour so. */
+  let open: number | undefined, body = INLAND;
 
   /** Fills a picture's rows from z0 to z1 with stretches: of(z) has row's, as places along x, m. */
   function fill(p: Picture, x0: number, z0: number, z1: number, cell: number, rowOf: (z: number) => ArrayLike<number> | undefined, from: (z: number) => [number, number]) {
@@ -207,14 +220,23 @@ export function createWorldWater(scene: Scene) {
   }
 
   function load(tile: TileKey) {
-    const name = tileName(tile), entry: { tile: TileKey; water?: WaterTile } = { tile };
+    const name = tileName(tile), entry: { tile: TileKey; water?: WaterTile; wet?: number } = { tile };
     tiles.set(name, entry);
     fetchTileFile('water', name, WORLD_WATER_VERSION).then((file) => {
       if (!file || tiles.get(name) !== entry) return;
       entry.water = decodeWorldWater(file);
+      entry.wet = wetShare(entry.water);
       map!.world?.setWater(tile, entry.water);
       near.stale = far.stale = true;
     }).catch(() => {}); // the ground's height tells the sea, as without it
+    return entry;
+  }
+
+  /** Turns the colour towards that of water where this share of the ground is wet; slowly, as tiles come and go in flight. */
+  function colour(share: number, dt: number) {
+    const aim = Math.min(1, Math.max(0, (share - SHARES[0]) / (SHARES[1] - SHARES[0])));
+    open = open === undefined ? aim : open + (aim - open) * Math.min(1, dt / TURN);
+    body = INLAND.map((v, i) => v + (OPEN[i] - v) * open!);
   }
 
   return {
@@ -222,6 +244,7 @@ export function createWorldWater(scene: Scene) {
     ripples: waves,
     get sun() { return sun; },
     get sea() { return sea; },
+    get body() { return body; },
     /** For a material of the ground's; own: it asks waterMask() and shadeWater() itself. */
     shade(material: Material, own = false) { new WaterShade(material, this, own); },
     setMap(next: FieldMap | undefined, season: Season) {
@@ -232,6 +255,8 @@ export function createWorldWater(scene: Scene) {
       map = next;
       sea = map?.origin ? -map.origin.elevation : -1e9;
       near.there = far.there = false;
+      open = undefined;
+      body = INLAND;
       // Till tiles come, and where there are none (an invented map): the map's own, whole.
       if (map?.water?.rows.length) {
         near.x = near.z = 0;
@@ -245,10 +270,13 @@ export function createWorldWater(scene: Scene) {
       if (!map?.origin) return;
       const corner = (dx: number, dz: number) => tileOf(...localToGeo(map!.origin!, x + dx, z + dz), WORLD_WATER_ZOOM);
       const reach = FAR * (1 + OFF), a = corner(-reach, reach), b = corner(reach, -reach), n = 2 ** WORLD_WATER_ZOOM;
+      let known = 0, share = 0;
       for (let ty = a.y; ty <= b.y; ty++) for (let tx = a.x; tx <= b.x; tx++) {
         const tile = { z: WORLD_WATER_ZOOM, x: (tx + n) % n, y: ty };
-        if (!tiles.has(tileName(tile))) load(tile);
+        const { wet } = tiles.get(tileName(tile)) ?? load(tile);
+        if (wet !== undefined) { known++; share += wet; }
       }
+      if (known) colour(share / known, dt);
       if (tiles.size > KEEP) {
         const away = ({ tile }: { tile: TileKey }) => { const r = tileRect(map!.origin!, tile); return Math.hypot((r.x0 + r.x1) / 2 - x, (r.z0 + r.z1) / 2 - z); };
         const old = [...tiles].sort(([, p], [, q]) => away(q) - away(p)).slice(0, tiles.size - KEEP);

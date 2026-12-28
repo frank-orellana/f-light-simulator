@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { MAX_WATER_DEPTH, MIN_WATER_DEPTH } from '../src/map.ts';
 import { tileName, tileOf, tileRect, WorldGround } from '../src/worldTiles.ts';
-import { decodeWorldWater, encodeWorldWater, isWorldWater, WATER_SIDE, wetCell } from '../src/worldWater.ts';
+import { decodeWorldWater, encodeWorldWater, isWorldWater, WATER_SIDE, wetCell, wetShare } from '../src/worldWater.ts';
 
 const N = WATER_SIDE;
 /** A lake with an island in it, and a river one cell wide at the tile's east edge. */
@@ -15,6 +15,7 @@ test('a water tile comes back as it was, in few bytes', () => {
   const tile = decodeWorldWater(bytes.slice().buffer);
   for (let j = 0; j < N; j += 3) for (let i = 0; i < N; i += 3) assert.equal(wetCell(tile, i, j), lake(i, j), `${i}, ${j}`);
   assert.ok(wetCell(tile, N - 1, 5) && !wetCell(tile, N - 2, 5));
+  assert.equal(wetShare(tile), cells.reduce((sum, wet) => sum + wet, 0) / N ** 2);
   for (const all of [0, 1]) assert.equal(wetCell(decodeWorldWater(encodeWorldWater(new Uint8Array(N * N).fill(all)).slice().buffer), 500, 1023), all === 1);
   assert.throws(() => decodeWorldWater(bytes.slice(0, 100).buffer));
   assert.throws(() => decodeWorldWater(new ArrayBuffer(64)));

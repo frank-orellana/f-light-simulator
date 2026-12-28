@@ -685,6 +685,9 @@ skipping the pattern far away or simpler sums.
   water at a slant that was 3.6 of 6.3 ms on the kPad (Mali-G52). Mipmaps alone gained nothing.
 - Water costs a view full of lake (ms waiting for the GPU) kPad 12.0 -> 14.7, S21 15.7 -> 17.5, Blackview about 24.4 -> 26.5.
   The glint is free.
+- **Its colour** (`worldWater.ts`): green and brown where little of the ground within 16 km is water (rivers, lakes, pools), blue at the open sea,
+  worked out from the water tiles and not for each pixel. A pixel adds four sines, for wide patches of browner and bluer water, and reads no texture for it.
+  Not measured on phones yet.
 
 ### The scenery's shadow maps, drawn by groups
 

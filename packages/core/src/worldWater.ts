@@ -70,6 +70,13 @@ export function decodeWorldWater(buffer: ArrayBuffer): WaterTile {
   return { rows, runs: Uint16Array.from(runs) };
 }
 
+/** How much of a tile is water, 0 to 1. */
+export function wetShare({ runs }: WaterTile): number {
+  let wet = 0;
+  for (let k = 0; k < runs.length; k += 2) wet += runs[k + 1] - runs[k];
+  return wet / WATER_SIDE ** 2;
+}
+
 /** Whether a cell of a tile (column from the west, row from the south) is water. */
 export function wetCell({ rows, runs }: WaterTile, i: number, j: number): boolean {
   for (let k = rows[j]; k < rows[j + 1] && runs[k] <= i; k += 2) if (i < runs[k + 1]) return true;

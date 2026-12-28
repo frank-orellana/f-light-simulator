@@ -36,7 +36,8 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
         `4684` and `4685` `6267` to `6270.bin`, `4686/6268.bin`, `4687` `6266` to `6269.bin`, `4688` `6268` and `6269.bin`; then in `apps/tools/geodata`
         `node src/cityTiles.ts 38.8893,-77.0362 6` (a minute), `pnpm build-place national-mall` and `pnpm build-place kdca`.
       - [ ] Frank's second look (1228-VNXMP, low priority): the White House, the Capitol and the World War II
-            Memorial as well made as the Lincoln Memorial (the report's four photos of that show people: for reference only, never into the repo); the water darker, or its colour more varied, more natural.
+            Memorial as well made as the Lincoln Memorial (the report's four photos of that show people: for reference only,
+            never into the repo). Fly it again: the water's new colours, the bridge's road, the columns inside the memorial.
 - [ ] GPS support: start at the closest airport (2026-12-18, Frank).
 - [ ] A Japanese garden and a minigolf course (Frank's idea, 2026-12-22). Their models are ready, as sets of the
       model catalogue (MODELS.md, "The catalogue" and "Minigolf pieces"); none is on a map yet.
