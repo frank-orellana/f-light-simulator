@@ -89,3 +89,18 @@ test('this PC, a page on this host from another port, and a paired device pass',
   assert.equal(await call({ url: '/builder-api/tracks', from: '192.168.1.50', headers: { ...lan, authorization: `Bearer ${token}` } }), 200);
   assert.equal(await call({ url: '/builder-api/tracks', from: '192.168.1.50', headers: { ...lan, cookie: `${cookieOf(join(scratch, 'devices.json'))}=${token}` } }), 200);
 });
+
+test("an agent's endpoint is for programs on this PC: no paired device, and no web page", async () => {
+  const ask = (from: string, headers: Record<string, string> = {}) => call({ method: 'GET', url: '/mcp', from, headers });
+  // Past the guard, the endpoint itself answers that it takes POST alone.
+  for (const from of ['127.0.0.1', '::1', '::ffff:127.0.0.1']) assert.equal(await ask(from), 405);
+  assert.equal(await ask('127.0.0.1', { host: '127.0.0.1:5180', origin: 'http://127.0.0.1:5180' }), 405);
+  const lan = { host: '192.168.1.10:5180', authorization: `Bearer ${token}` };
+  assert.equal(await ask('192.168.1.50', lan), 403);
+  assert.equal(await ask('192.168.1.50', { authorization: `Bearer ${token}` }), 403); // though it says localhost
+  assert.equal(await ask('192.168.1.50', { host: '192.168.1.10:5180' }), 401);
+  // A page's name pointed at this PC (DNS rebinding), and pages elsewhere, this PC's other ports too.
+  assert.equal(await ask('127.0.0.1', { host: 'evil.example:5180' }), 403);
+  assert.equal(await ask('127.0.0.1', { host: 'localhost.evil.example' }), 403);
+  for (const origin of ['https://evil.example', 'null', 'http://localhost:5173']) assert.equal(await ask('127.0.0.1', { origin }), 403, origin);
+});

@@ -8,6 +8,10 @@ import { MODEL_ID } from '../../../packages/core/src/model/modelJson.ts';
 import { parseModel } from '../../../packages/core/src/model/model.ts';
 import { addModels, removeModel } from '../../../packages/core/src/props.ts';
 import { GLB_DIR, IMPORTED_DIR, SURFACES_DIR } from '../asset-pipeline/models/modelFiles.ts';
+import { mapLibrary } from '../mapLibrary.ts';
+import { library, trackStore } from '../trackLibrary.ts';
+import { editorWindows } from './editorWindows.ts';
+import { modelMcp } from './modelMcp.ts';
 import { deleteModel, importedPieces, importModel, listModels, listSurfaces, ModelInUse, saveModel, type ImportRequest, type ModelDirs } from './modelFiles.ts';
 
 const root = fileURLToPath(new URL('../../..', import.meta.url)), core = join(root, 'packages/core/src');
@@ -15,6 +19,11 @@ const dirs: ModelDirs = {
   root, models: join(core, 'data/models'), registry: join(core, 'model/models.ts'), glbs: GLB_DIR, surfaces: SURFACES_DIR, imported: IMPORTED_DIR,
   names: fileURLToPath(new URL('src/i18n/modelNames.es.ts', import.meta.url)), deleted: join(root, '.cache/deleted-models'),
 };
+/** Every map and course, a draft before what is released, with what it places. */
+const places = () => [
+  ...mapLibrary(root).map(({ layer }) => ({ name: `map ${layer.map}`, objects: layer })),
+  ...library(trackStore(root)).map(({ track }) => ({ name: `course ${track.id}`, objects: track.scenery })),
+];
 /** The largest outside model taken in, bytes. */
 const MAX_IMPORT = 40e6;
 
@@ -45,7 +54,7 @@ function follow(file: string, gone: boolean) {
  * outside .glb (the body; ImportRequest in the address) and answers with its first model file;
  * GET /builder-api/pieces/<file>: what is in one. A model file changed on disk (by an
  * agent, or git) is told to the open editors as 'models:changed'; a new or deleted one to the track
- * builder's pages as 'models:list'.
+ * builder's pages as 'models:list'. /mcp: the same for an agent, with the open editor (modelMcp.ts).
  */
 export const modelsApi = (): Plugin => ({
   name: 'models-api',
@@ -71,6 +80,9 @@ export const modelsApi = (): Plugin => ({
       });
     }
 
+    server.middlewares.use('/mcp', modelMcp({
+      dirs, places, windows: editorWindows(server), url: () => `${(server.resolvedUrls?.local[0] ?? 'http://localhost:5180/').replace(/\/$/, '')}/?model`,
+    }));
     server.middlewares.use('/builder-api/import', (req, res) => {
       const fail = (e: unknown) => send(res, 400, { error: e instanceof Error ? e.message : String(e) });
       if (req.method !== 'POST') return send(res, 404, { error: 'not found' });
