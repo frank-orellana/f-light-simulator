@@ -33,7 +33,7 @@ uniform mat4 viewProjection;
 uniform mat4 viewProjectionR;
 #endif
 uniform vec3 eye;
-uniform vec3 depth; // the camera's near and far, and where the mountains stand
+uniform vec2 depth; // from the camera's projection: what makes a depth of a distance
 varying vec3 vAway;
 varying vec2 vUv;
 varying vec2 vSides;
@@ -49,8 +49,8 @@ void main() {
 #else
   gl_Position = viewProjection * p;
 #endif
-  // The depth of the point that is this way too, but as far as depth.z.
-  gl_Position.z = gl_Position.w + 2.0 * depth.x / (depth.y - depth.x) * (gl_Position.w - depth.y * length(vAway) / depth.z);
+  // The depth of the point that is this way too, but as far as they stand.
+  gl_Position.z = depth.x * gl_Position.w + depth.y * length(vAway);
 }`;
 
 const fragment = /* glsl */ `
@@ -92,15 +92,21 @@ export function createFarMountains(scene: Scene) {
   });
   material.disableDepthWrite = true;
   material.setColor3('haze', scene.fogColor);
-  const relative = new Vector3(), before = new Vector3(), depth = new Vector3();
+  const relative = new Vector3(), before = new Vector3();
   material.onBindObservable.add(() => {
     const effect = material.getEffect(), camera = scene.activeCamera;
     if (!effect || !camera) return;
     effect.setVector3('eye', camera.globalPosition.subtractToRef(scene.floatingOriginOffset, relative));
-    effect.setVector3('depth', depth.set(camera.minZ, camera.maxZ, scene.fogEnd * FRONT));
+    const p = scene.getProjectionMatrix().m; // not the camera's minZ: a headset's eyes have another there than they draw with
+    effect.setFloat2('depth', p[10] / p[11], p[14] / (scene.fogEnd * FRONT));
     effect.setArray4('faded', most);
     scene.getEngine().setAlphaMode(Constants.ALPHA_COMBINE); // here: Babylon would draw what it calls see-through after the water
   });
+
+  // Made once, not each frame: garbage makes a phone stutter.
+  const eyeAt: [number, number, number] = [0, 0, 0];
+  const groundAt = (x: number, z: number) => map?.world?.heightAt(x, z);
+  const slopeAt = (b: number) => slopes[(b + BEARINGS) % BEARINGS];
 
   function clear() {
     mesh?.dispose();
@@ -151,18 +157,17 @@ export function createFarMountains(scene: Scene) {
     },
     /** Each frame: where the eye is. The faded ground is looked at a few bearings at a time. */
     update(eye: Vector3) {
-      const ground = map?.world;
-      if (!mesh || !mountains || !ground) return;
+      if (!mesh || !mountains || !map?.world) return;
       if (Vector3.DistanceSquared(eye, before) > 300 ** 2) slopes.fill(-1); // a jump: all of it anew, not eased
       before.copyFrom(eye);
+      eye.toArray(eyeAt);
       for (let i = 0; i < A_FRAME; i++) {
         const b = next = (next + 1) % BEARINGS, step = 360 / BEARINGS;
         if (!inSectors(mountains.sectors, b * step, 5)) continue;
-        const now = fogSlope((x, z) => ground.heightAt(x, z), [eye.x, eye.y, eye.z], b * step * Math.PI / 180);
+        const now = fogSlope(groundAt, eyeAt, b * step * Math.PI / 180);
         slopes[b] += (now - slopes[b]) * (slopes[b] === -1 ? 1 : 0.3); // no jumps in flight
-        for (const n of [b - 1, b, b + 1]) {
-          const at = (k: number) => slopes[(k + BEARINGS) % BEARINGS];
-          most[(n + BEARINGS) % BEARINGS] = Math.max(at(n - 1), at(n), at(n + 1));
+        for (let n = b - 1; n <= b + 1; n++) {
+          most[(n + BEARINGS) % BEARINGS] = Math.max(slopeAt(n - 1), slopeAt(n), slopeAt(n + 1));
         }
       }
     },
