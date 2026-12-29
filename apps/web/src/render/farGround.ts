@@ -64,7 +64,8 @@ export function pickFar(mesh: Mesh, finest: number, builds: BuildQueue | undefin
   let versions: readonly KeptVersion[] | undefined;
   return (camera, out) => {
     const { x, y, z } = camera.globalPosition;
-    const away = Math.hypot(Math.max(0, low.x - x, x - high.x), Math.max(0, low.y - y, y - high.y), Math.max(0, low.z - z, z - high.z));
+    const dx = Math.max(0, low.x - x, x - high.x), dy = Math.max(0, low.y - y, y - high.y), dz = Math.max(0, low.z - z, z - high.z);
+    const away = Math.sqrt(dx * dx + dy * dy + dz * dz); // not Math.hypot: it makes garbage, and this runs for each mesh and camera
     /** What a version may be off by from here, m. */
     const most = away * FAR_PIXELS * 2 * Math.tan(camera.fov / 2) / engine.getRenderHeight();
     if (!versions) {
