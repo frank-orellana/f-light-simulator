@@ -90,6 +90,17 @@ export interface SpawnOptions {
   speed?: number;
 }
 
+/**
+ * Whether everything that moves an aircraft is a number: where it is, how it moves and turns, and its motor and rotor.
+ * One that is not spreads to the rest within a step or two. A sum, as this runs every step: no array, no loop.
+ */
+export function finiteState({ position: p, velocity: v, orientation: q, rates: r, power, rotor }: AircraftState) {
+  let sum = p[0] + p[1] + p[2] + v[0] + v[1] + v[2] + q[0] + q[1] + q[2] + q[3] + r[0] + r[1] + r[2];
+  if (power) sum += power.rpm + power.volts + power.amps + power.charge + power.thrust;
+  if (rotor) sum += rotor.rpm + rotor.engine;
+  return Number.isFinite(sum);
+}
+
 /** How quickly the parts follow the sticks while held still (FlightModel.pose), and come back to what flies the aircraft, 1/s. */
 export const POSE_RATE = 18, UNPOSE_RATE = 9;
 

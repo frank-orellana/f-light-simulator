@@ -31,7 +31,7 @@ import { findMission } from '@f-light/core/mission/missions';
 import {  withEngineOut } from '@f-light/core/mission/runner';
 import { ghostPose } from '@f-light/core/race/recording';
 import { gateMiddle } from '@f-light/core/gates';
-import { stallWarning, type AircraftState } from '@f-light/core/flightModel';
+import { finiteState, stallWarning, type AircraftState } from '@f-light/core/flightModel';
 import { ASSIST_LEVELS, DEFAULT_ASSIST, isAssistLevel, type AssistLevel } from '@f-light/core/assist';
 import { defaultProfile, type Profile } from '@f-light/core/profile';
 import type { PowerNow } from '@f-light/core/power';
@@ -966,13 +966,12 @@ let lastFlap = 0; // rad: the flaps' angle last frame, for the flap motor's soun
 let flapSoundAt = 0; // ms (performance.now): a lever moved smoothly sounds once, not every frame
 
 let controlWatch = new ControlWatch(); // a new one each flight
-/** Faults that raise no error by themselves: a position that is no number, controls set up wrong. */
+/** Faults that raise no error by themselves: a flight that is no number (its steps stop there, core simulation.ts), controls set up wrong. */
 function watchFlight(elapsed: number) {
   const s = session.aircraft.state;
   const about = `${flown.value}, ${pad.value?.key ?? 'no controller'}`;
-  const sum = [...s.position, ...s.velocity, ...s.orientation].reduce((a, b) => a + b, 0);
-  if (!Number.isFinite(sum)) {
-    reportError({ level: 'error', code: 'flight_not_finite', message: `${about}: position ${s.position.join(', ')}, controls ${JSON.stringify(controls)}`, source: flown.value });
+  if (!finiteState(s)) {
+    reportError({ level: 'error', code: 'flight_not_finite', message: `${about}: position ${s.position.join(', ')}, velocity ${s.velocity.join(', ')}, rates ${s.rates.join(', ')}, rpm ${s.power?.rpm ?? s.rotor?.rpm}, controls ${JSON.stringify(controls)}`, source: flown.value });
     useAircraft(flown.value!);
     reset();
     return;

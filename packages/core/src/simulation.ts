@@ -1,4 +1,4 @@
-import type { FlightModel } from './flightModel.ts';
+import { finiteState, type FlightModel } from './flightModel.ts';
 import type { Controls } from './input.ts';
 import { FLAT_WORLD, type World } from './world.ts';
 
@@ -43,8 +43,11 @@ export class Simulation {
   /**
    * Advance by elapsed seconds in fixed steps. Callers cap a long real frame (a hitch, a
    * paused tab) before any fast forward; past MAX_ADVANCE the time is dropped, not caught up.
+   * An elapsed that is no number passes no time. A step that leaves an aircraft's state no number
+   * (finiteState) is the last of the call: the caller sees it and puts the aircraft back.
    */
   advance(elapsed: number, controlsFor: (id: string) => Controls) {
+    if (!Number.isFinite(elapsed)) return;
     this.pending += Math.min(elapsed, MAX_ADVANCE);
     while (this.pending >= STEP) {
       this.pending -= STEP;
@@ -53,6 +56,7 @@ export class Simulation {
         const { onGround, crashed } = model.state;
         model.step(controlsFor(id), STEP, this.world, this.time);
         const now = model.state;
+        if (!finiteState(now)) { this.pending = 0; return; }
         if (!crashed && now.crashed) this.emit('crash', id);
         else if (onGround && !now.onGround) this.emit('takeoff', id);
         else if (!onGround && now.onGround) this.emit('landing', id);
