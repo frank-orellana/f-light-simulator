@@ -3,9 +3,10 @@
 
 /** A mesh to draw, in the game's axes. vertices: x y z, normal, u v, colour, for each corner; both packed in base64. */
 export interface BakeMesh { vertices: string; indices: string; picture: number; leaf: boolean }
-/** A kind as it stands. roof: how high the picture from above is drawn, in its middle and at its edge, m of a tree 1 m tall. */
+/** A kind as it stands. */
 export interface BakeKind { meshes: BakeMesh[]; roof: Roof }
-export interface Roof { middle: number; edge: number }
+/** m of a tree 1 m tall: how high the picture from above is drawn, in its middle and at its edge; how high the crown's middle is, and half the crown's height. */
+export interface Roof { middle: number; edge: number; centre: number; half: number }
 export interface BakeOptions {
   kinds: BakeKind[];
   /** The meshes' pictures, base64. */
@@ -20,7 +21,7 @@ type Crop = [number, number, number, number];
 export interface Baked {
   images: Record<'billboards' | 'impostor' | 'impostor-normal', Picture>;
   crops: { billboards: Crop[][]; impostor: Crop[]; sprigs: [] };
-  tops: { crop: Crop; middle: number; edge: number }[];
+  tops: ({ crop: Crop } & Roof)[];
   /** Per kind: how bright its leaves are in the billboards, 0 to 1, and how much of a billboard view it covers. */
   leaves: number[]; covered: number[];
 }

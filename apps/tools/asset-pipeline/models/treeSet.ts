@@ -127,14 +127,14 @@ export function treeMeshes(kind: TreeKind, source: TreeSource, { model, pieces }
       if (far > 1e-3) m.normals[i] = normalize([out[0] / half[0], out[1] / half[1] + 0.2, out[2] / half[2]]); // as the crown, not each card
     });
   }
-  return { meshes, roof: roofOf(crown) };
+  return { meshes, roof: { ...roofOf(crown), centre: +middle[1].toFixed(3), half: +half[1].toFixed(3) } };
 }
 
 /**
  * The four slopes nearest to a crown as seen from above: how high in the middle, and at the edge of the square it fills.
  * crown: the corners of its leaves, three a triangle.
  */
-export function roofOf(crown: Vec3[]): Roof {
+export function roofOf(crown: Vec3[]): Pick<Roof, 'middle' | 'edge'> {
   const reach = crown.reduce((v, [x, , z]) => Math.max(v, Math.abs(x), Math.abs(z)), 1e-3), across = 32, top = new Map<number, number>();
   const cell = (v: number) => Math.min(across - 1, Math.floor((v / reach + 1) / 2 * across));
   for (let t = 0; t < crown.length; t += 3) {

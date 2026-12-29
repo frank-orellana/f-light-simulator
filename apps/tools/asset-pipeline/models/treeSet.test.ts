@@ -43,6 +43,12 @@ test('any model stands on the ground, as tall and wide as its set says', () => {
   assert.ok(Math.abs(sunk.top - own.top) < 1e-6 && sunk.foot < 0);
 });
 
+test("a crown's light is by where its leaves are, whatever the tree's size", () => {
+  const { meshes, roof } = treeMeshes('tall', { model: 'testTree', tall: 0.5 }, simple, () => 0);
+  const heights = meshes.filter((m) => m.leaf).flatMap((m) => m.index.map((i) => m.at[i][1]));
+  assert.ok(Math.abs(roof.centre + roof.half - Math.max(...heights)) < 2e-3 && Math.abs(roof.centre - roof.half - Math.min(...heights)) < 2e-3);
+});
+
 test('a model with no leaves is refused, with the materials to choose from', () => {
   assert.throws(() => treeMeshes('round', { model: 'testTree', leaves: [] }, simple, () => 0), /name their materials in "leaves"/);
 });

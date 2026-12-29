@@ -171,7 +171,9 @@ dither of 4 m at most, in the widest gap between the distances of two trees amon
 thirds and all of the count are models. It moves to another gap in a moment (0.25 s), and with the camera still no tree is
 half and half: from the air, where all are about as far, that looked grainy. Of a map's trees only where each stands is
 kept for this (4 MB for 195,000); the rest is worked out as one comes near. Copies are sent to the graphics card only when
-the list changes. Trunks in the pictures are lit as upright and round, for a set with near models. Seasons, wind and
+the list changes. For a set with near models (`TREE_SET`, `vegetation.ts`), a crown's pictures are lit by where on the crown a
+point is and where the eye is, not by which picture it is on, so no line shows down the trunk where two cross; trunks are lit
+as upright and round, and limbs above the crown's foot as the leaves round them. Seasons, wind and
 the leaves' short program are those of the game's own trees; pictures cast the shadows, and near models take none.
 
 **What a tree must keep to** (the command says which it breaks; `LIMITS`, `models/treeSet.ts`):
@@ -188,8 +190,9 @@ maple keeps to all of it (200 to 1,044 triangles, 7.3 layers at most); its oak a
 Ultra (18 to 20), the oak's Ultra over the triangles too, and its files hold 5 pictures.
 
 **Known problems**, of the method: what is solid is still the kind's in core `trees.ts`, not the model's; the game's
-own set still draws trunks darker in its pictures than near, as they are lit as the crown is, and has the pale edges that
-`TREE_SET` mends (its pictures would have to be baked by `pnpm tree-set`). From 33 to 44 degrees above, each picture changes from upright to seen from the
+own set still draws trunks darker in its pictures than near, as they are lit as the crown is, and has the pale edges and
+the lines down the crowns that `TREE_SET` mends (its pictures would have to be baked by `pnpm tree-set`). Where two trees stand
+in one another, a strip of one's picture can show in front of the other's. From 33 to 44 degrees above, each picture changes from upright to seen from the
 top with a dither, a little grainy, in the game's own set too. A near model has as many layers of leaves as the game's near trees, so the gain has to come from drawing few.
 
 ## In the model library

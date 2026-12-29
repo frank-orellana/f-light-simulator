@@ -82,9 +82,10 @@ interface TreesInfo {
   outlines: { billboards: Cuts[][]; crowns?: Cuts[][]; impostor: number[][][] };
   /**
    * Per kind, the crown from straight above, one more column of the billboards: the part that shows
-   * anything, and how high the roof it is drawn on stands in the middle and at its edge.
+   * anything, and how high the roof it is drawn on stands in the middle and at its edge. With near
+   * models also how high the crown's middle is, and half the crown's height.
    */
-  tops?: { crop: Crop; middle: number; edge: number }[];
+  tops?: { crop: Crop; middle: number; edge: number; centre?: number; half?: number }[];
   triangles: Record<Kind, { trunk: number; clusters: number }>;
   /** Half of what a billboard's view shows, m (none: BILLBOARD_HALF). */
   frame?: number;
@@ -330,6 +331,11 @@ attribute vec2 treePlane;
 #endif
 varying float vTreeShown;
 #endif
+#if defined(TREE_MERGED) && defined(TREE_SET)
+// The crown as a ball stretched to its size: its middle and half its size, in the tree's axes.
+vec3 treeCrownAt, treeCrownHalf;
+varying float vTreeInCrown;
+#endif
 #ifdef TREE_MERGED
 attribute vec4 treeBillboard;
 // crossedBillboards' normal at (x, y) of a quad: out from the crown's centre, a little forward.
@@ -455,6 +461,20 @@ const worldVertex = /* glsl */ `
 #endif
 `;
 
+// The light on a set's billboards: that of the crown's side facing the eye, by where on it a point is seen, as its
+// near model has it (treeSet.ts). The same for every quad of a tree, so no line shows where two of them cross.
+const crownVertex = /* glsl */ `
+#if defined(TREE_MERGED) && defined(TREE_SET)
+  {
+    vec3 eye = normalize(((vEyePosition.xyz - (finalWorld * vec4(treeCrownAt, 1.0)).xyz) * mat3(finalWorld)) / treeCrownHalf);
+    vec3 at = (positionUpdated - treeCrownAt) / treeCrownHalf;
+    at += eye * (0.667 - dot(at, eye)); // the mean depth of a ball: a straight line across a quad stays one
+    vTreeInCrown = positionUpdated.y - treeCrownAt.y + treeCrownHalf.y;
+    vNormalW = mat3(finalWorld) * (at / treeCrownHalf + vec3(0.0, 0.2, 0.0));
+  }
+#endif
+`;
+
 const mergedVertex = /* glsl */ `
 #ifdef TREE_MERGED
   {
@@ -489,6 +509,11 @@ const mergedVertex = /* glsl */ `
 #endif
     }
     uvUpdated = uvAt / vec2(float(TREE_COLS), 2.0 * treeLook.z);
+#ifdef TREE_SET
+    vec4 crown = treeBillboards[int(kind) * (2 * TREE_SIDES + 2) + 2 * TREE_SIDES], high = treeBillboards[int(kind) * (2 * TREE_SIDES + 2) + 2 * TREE_SIDES + 1];
+    treeCrownAt = vec3((1.0 - crown.x - crown.z) * TREE_HALF, high.z, (1.0 - crown.y - crown.w) * TREE_HALF);
+    treeCrownHalf = vec3((crown.z - crown.x) * TREE_HALF, high.w, (crown.w - crown.y) * TREE_HALF);
+#endif
   }
 #endif
 `;
@@ -503,6 +528,9 @@ const fragmentDefinitions = /* glsl */ `
 varying vec4 vTint;
 #ifdef TREE_PLANES
 varying float vTreeShown;
+#endif
+#if defined(TREE_MERGED) && defined(TREE_SET)
+varying float vTreeInCrown; // how far above the crown's foot, m of a tree 1 m tall
 #endif
 #ifdef TREE_IMPOSTOR
 varying vec2 vImpostorUV;
@@ -587,6 +615,9 @@ const fragmentLeaves = /* glsl */ `
     float low = max(length(treeSun.xz), 0.0001);
     float lit = 0.5 - 0.5 * dot(normalize(vEyePosition.xz - vPositionW.xz), treeSun.xz / low);
     vec3 woodLight = min(0.5 * (treeGround + treeSky) + 0.785 * lit * sqrt(max(lit, 0.0)) * low * treeSunColour, 1.0);
+#ifdef TREE_MERGED
+    woodLight = mix(woodLight, light, smoothstep(-0.06, 0.04, vTreeInCrown)); // limbs among the leaves: as the leaves (darkened there too, treeSet.ts)
+#endif
     leaf = leaf * light + wood * woodLight;
     light = vec3(1.0);
 #endif
@@ -650,7 +681,7 @@ class TreeLook extends MaterialPluginBase {
     defines.TREE_LEAVES = this.look.leaves !== 'none';
     defines.SPECULARTERM = false; // bark does not shine
     defines.TREE_COVER = this.look.leaves === 'cover';
-    defines.TREE_SET = !!this.trees.info.near; // pictures as treeSet.ts makes them, and models of the same wood beside them; the game's own have neither
+    defines.TREE_SET = !!this.trees.info.near; // pictures and light as treeSet.ts makes them; the game's own have neither
     defines.TREE_IMPOSTOR = this.impostor;
     defines.TREE_FACING = !!this.look.facing;
     defines.TREE_THROUGH = !!this.look.through;
@@ -713,7 +744,7 @@ uniform vec4 treeBillboards[${this.billboardsSize}];
     if (this.look.merged) {
       const { kinds, sides, crops, outlines, tops } = this.trees.info;
       ubo.updateFloatArray('treeBillboards', this.billboardCrops ??= new Float32Array(kinds.flatMap((_, k) => [
-        ...crops.billboards[k].slice(0, sides).flat(), ...outlines.billboards[k].slice(0, sides).flat(), ...tops?.[k].crop ?? [0, 0, 0, 0], tops?.[k].middle ?? 0, tops?.[k].edge ?? 0, 0, 0,
+        ...crops.billboards[k].slice(0, sides).flat(), ...outlines.billboards[k].slice(0, sides).flat(), ...tops?.[k].crop ?? [0, 0, 0, 0], tops?.[k].middle ?? 0, tops?.[k].edge ?? 0, tops?.[k].centre ?? 0, tops?.[k].half ?? 0,
       ])));
     }
     if (this.impostor) {
@@ -741,7 +772,7 @@ uniform vec4 treeBillboards[${this.billboardsSize}];
         CUSTOM_VERTEX_DEFINITIONS: vertexDefinitions,
         CUSTOM_VERTEX_UPDATE_POSITION: mergedVertex,
         CUSTOM_VERTEX_UPDATE_WORLDPOS: worldVertex,
-        CUSTOM_VERTEX_MAIN_END: `
+        CUSTOM_VERTEX_MAIN_END: `${crownVertex}
 #ifdef TREE_LOOK
   vTint = tint;
 #endif`,
