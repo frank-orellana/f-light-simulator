@@ -2,6 +2,24 @@
 
 Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Decisions to keep to: [DECISIONS.md](../DECISIONS.md), section Rendering and performance. Finished items go to [DONE.md](../others/DONE.md).
 
+- [ ] **IMPORTANT: remove all code of the old trees** (Frank, 2026-12-29). If the model editor's trees work out in the
+      game, they are its only trees: `tube`s and `foliage` in `packages/core/src/data/models` (TREES.md, "In the model
+      library"). Until then build nothing new on what is listed here. In this order:
+      - [ ] First, the forests drawn from the editor's trees: their far pictures (billboards, impostors), and what is
+        solid (`core/src/trees.ts` reads `data/trees.json`), made from the model files. Measured with `pnpm bench`
+        on the devices against today's trees, and Frank says yes to the change.
+      - [ ] Then delete how the old ones are made: in `apps/tools/asset-pipeline`, `models/trees.py`, `trees.ts`,
+        `tree_views.py`, `forestTrees.ts` (it would write over the new trees) and all of `tree-review/`, with their
+        scripts in `package.json`. `treeOutlines.ts` only if the new far pictures don't use it.
+      - [ ] And how they are drawn: the old kinds, near models and leaf clusters in `render/vegetation.ts`, the
+        `tree_set` switch (`dev/treeSet.ts`, `PoiPreviewHud.vue`, `e2e/game.ts`), `trees.html` with
+        `dev/treeViewer.ts`, `apps/web/public/trees/`, `core/src/data/trees.json`, and `GAME_KINDS` in the track
+        builder's `forestTrees.ts`.
+      - [ ] Keep what is not about how a tree looks: where trees stand (`trees.bin`, `core/src/worldTrees.ts`,
+        geodata), and tiles, batches, fading and shadows.
+      - [ ] Take out the items below that this makes pointless (the Blender set, `trees.py`'s species, trees by hand
+        in Blender), and clean TREES.md, TOOLS.md, PERFORMANCE.md and DECISIONS.md of the old trees.
+
 The plan is TREES.md; steps in its order.
 - [ ] The Blender tree set (PERFORMANCE.md, "The Blender tree set"): better looking and up to twice as
       fast as the game's on phones.

@@ -300,7 +300,8 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
   the editor and the build. The editor is a mode of the track builder, and agents connect to it
   (MCP in its dev server, for programs on this PC only, though the editor they work in may be
   open on a paired phone; their edits land on the user's undo list).
-  Trees keep their Blender script; those in the library are copies, made by `forest-trees`. The Cadet proved the model first, its flight spec measured from
+  The forests' trees still come from their Blender script; those in the library are made of our own shapes, and replace
+  them if they work out in the game (todo/trees.md). The Cadet proved the model first, its flight spec measured from
   it, with typed values where a shape cannot tell; Frank flew both and it replaced the old Cadet.
   A model put in another is a copy, taken again only when asked, never a reference.
 
