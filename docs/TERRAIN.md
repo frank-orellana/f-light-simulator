@@ -88,9 +88,16 @@ coarse mesh with one small photo, drawn on High and Ultra. A flat place gets no 
   screen, but in the depth buffer they stand at about 11.2 km, and they are drawn after the ground. So nearer ground hides them,
   while ground beyond, faded to the sky's colour, does not cut its shape out of them, and the cameras' far end
   (and with it the depth's precision) stays as it is.
-- **Haze** of their own, towards `scene.fogColor`: more with distance, at their foot, and at the ends of a stretch. They also fade
-  down to the top of the faded ground (9 to 11.5 km) as seen from the eye now, which the game looks up for 256 bearings, 8 a frame.
-  From 2.5 km up only faint tops are left.
+- **Haze** of their own, towards `scene.fogColor`: with distance they lose contrast (to a third every 90 km) and, sooner,
+  colour (20 km); what is darker than the haze keeps 60 % of the difference, so a wood far off is blue, not black. It is in their colour alone.
+- **Fade**, in how far they are seen through (or a near ridge, faded, cuts its shape out of those behind), by whichever is least of:
+  - the skyline's height as seen from the eye now, for 256 bearings, 8 a frame: from the top of the faded ground (9 to 11.5 km), at most
+    0.05 (rise over distance) under the eye's level, up to 90 % of the skyline there. The skyline is evened out over 10°, and one that
+    rises less than 0.03 fades as a whole, wholly under 0.006: so no small top stands alone over the haze;
+  - the height over the field, whatever the eye's, up to 0.03: from high up it looks over the low country the file leaves out;
+  - the distance, from 11.5 to 18 km, and the last 5° at the ends of a stretch.
+- **The triangles face the other way** from Babylon's default (`sideOrientation`): without it only the slopes turned away are drawn, each
+  range cut off below in a straight line.
 
 ## Plan: fly anywhere
 
