@@ -71,6 +71,14 @@
    "shadowDraws": 0,
    "textures": 133.3,
    "buffers": 2704
+  },
+  "inWoods": {
+   "draws": 60,
+   "maxDraws": 60,
+   "triangles": 80.3,
+   "shadowDraws": 0,
+   "textures": 133.2,
+   "buffers": 2507
   }
  },
  "medium": {
@@ -145,6 +153,14 @@
    "shadowDraws": 0,
    "textures": 151.2,
    "buffers": 3350
+  },
+  "inWoods": {
+   "draws": 124,
+   "maxDraws": 124,
+   "triangles": 298.1,
+   "shadowDraws": 0,
+   "textures": 150.2,
+   "buffers": 2941
   }
  },
  "high": {
@@ -219,6 +235,14 @@
    "shadowDraws": 35,
    "textures": 283.8,
    "buffers": 5572
+  },
+  "inWoods": {
+   "draws": 176,
+   "maxDraws": 176,
+   "triangles": 490.1,
+   "shadowDraws": 0,
+   "textures": 280.2,
+   "buffers": 5203
   }
  }
 }

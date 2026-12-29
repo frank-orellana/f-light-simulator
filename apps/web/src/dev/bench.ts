@@ -39,6 +39,7 @@ const MARSHFIELD: Record<string, Scene> = {
   housesInWoods: { at: HOUSES_IN_WOODS, away: 60, up: 40, sun: 'ahead' },
   sunBehind: { at: HOUSES_IN_WOODS, away: 60, up: 40, sun: 'behind' },
   woods: { at: WOODS, away: 70, up: 30, sun: 'left' },
+  inWoods: { eye: [730, 1.8, -230], look: [640, 4, -260] }, // among the trunks: leaves over one another all round
   overview: { at: [0, 600], away: 500, up: 350, sun: 'ahead' },
   flight: { from: [-75, -200], to: [-75, 1200], up: 40, frames: 700 },
 };

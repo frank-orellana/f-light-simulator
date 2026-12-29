@@ -122,7 +122,7 @@ computer and on what else it is doing, so they are shown, not checked; to compar
 themselves. Commits from before the benchmark can't be compared.
 
 The scenes are in `apps/web/src/dev/bench.ts`: the game's views with the aircraft parked, the
-densest houses and woods of Marshfield, and a flight over both by the same steps each time.
+densest houses and woods of Marshfield (`inWoods`: from among the trunks), and a flight over both by the same steps each time.
 Desktop flight runs all 700 frames, even when throttled. Phone and headset scenes still stop
 after 15 seconds. Check the frame counts before comparing routes with an older build: draws,
 triangles and shadow redraws match only over the same distance.
