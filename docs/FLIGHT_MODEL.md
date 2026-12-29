@@ -254,7 +254,10 @@ or `'jsbsim'`); JSBSim's WebAssembly downloads only when someone picks such an a
 - A plane has about 15 panels, 1 motor and 6 contacts: a few hundred floating-point
   operations each, 240 times a second. Cheap.
 - The real risk is garbage collection on phones. The step uses scratch vectors allocated once
-  per model (`addTo(out, a, b)` style helpers) and allocates nothing (`pnpm alloc`).
+  per model (`addTo(out, a, b)` style helpers) and makes no objects. What `pnpm alloc` still counts is
+  numbers: V8 boxes a fraction (16 bytes) passed to or returned from a call it does not inline, and
+  it inlines little into a long function. So in the step's busiest loops, pass a whole point rather
+  than its x and z, write short vector sums out, and keep a loop in a method of its own.
 
 ## Testing
 - **Components:** symmetry (mirrored panels give mirrored forces); a flat plate at 90° gives

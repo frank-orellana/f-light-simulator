@@ -92,14 +92,11 @@ Left for later:
       - [ ] Safari: it may refuse the picture of the page; then the report has the 3D view alone. Untried.
       - [ ] Before players: decide whether players' builds record flights.
 - [ ] **Good practices:**
-      - [ ] Garbage in the flight step (`pnpm alloc`). Node, 2026-12-23: 1.0 to 1.7 KB a step after
-        `magnitude()` replaced `Math.hypot` (which V8 boxes) and `turnBy` stopped destructuring; what
-        is left is boxed numbers in the big `step` functions (airplane, helicopter) and helpers they
-        do not inline (`dot`, `restHeight`); runs differ up to 3 times as V8's inlining changes. Over the
-        town (`pnpm alloc --field`), 2026-12-28: 7 to 8 KB a step down to 1.4 to 3 KB, and 5.2 to 3.4 µs, once the
-        bumps and flattened places skip `Math.hypot` out of reach and the cells' keys stopped boxing (`cells.ts`);
-        what is left there is the same boxing at calls TurboFan does not inline (`touchAt` into `heightAt`). On the
-        Blackview (Chrome, `pnpm prof flight --preset low --aircraft cadet --android`) the step makes
+      - [ ] Garbage in the flight step (`pnpm alloc`): numbers V8 boxes (16 bytes) where one is passed to a
+        call it does not inline. Node, 2026-12-29: 0.2 to 0.5 KB a step over flat ground, 0.6 to 1.3 KB
+        over the town (`--field`). What is left: the helicopters' `step`, the drives (`spin`, thrust
+        returned), and over the town `touchAt`, `heightAt` and `bumpAt`. On the
+        Blackview (Chrome, `pnpm prof flight --preset low --aircraft cadet --android`), before that work, the step made
         about 40 KB a frame, most in the contacts (`touchAt`, `insideStructure` in world.ts,
         `contactForces` in contacts.ts), but the frame rate did not change: drawing holds that phone
         back. For a desktop agent, on the PC and a phone:
