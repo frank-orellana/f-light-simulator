@@ -722,6 +722,22 @@ only where a new one came, and not those that finer ones cover. The same picture
   ground only along it (`closeGround`, SIGHTS.md): at the Monument 101 k in 18 -> 62 k in 4, at the Lincoln Memorial 76 k in 11 -> 47 k in 2.
   S21 Ultra, Medium, 27 December: Marshfield's chase and downtown Boston hold 60 fps, script 7.3 and 6.3 ms a frame.
 
+### Distant mountains (28 December 2026)
+
+One draw and about 5,000 triangles on High and Ultra, only where a place has them (TERRAIN.md, Distant mountains). Zurich, High,
+frames a second without and with them:
+
+| Scene | S21 Ultra, app, 120 Hz | kPad |
+| --- | --- | --- |
+| zurichSouth | 67.8, 66.0 | 17.1, 16.7 |
+| zurichHigh | 120, 118 | 28.2, 27.6 |
+| zurichFlight | 58.0, 57.0 | 16.3, 16.0 |
+
+The S21's are from runs with, without, with, and the mean of the two "with": the second run of `--against` is on a warmer phone,
+which alone took up to 6% at Boston, where nothing had changed. For a difference this small, run
+`pnpm bench --on SERIAL` first and `--against` right after. On the PC the processor's time does not
+differ by more than the runs do (`pnpm bench --against`, and on and off by turns in one page).
+
 ### Ground detail
 
 The close-up pattern on photo ground (`groundDetail.ts`) costs 0.6-3 ms a frame on the S21 Ultra and kPad at slant

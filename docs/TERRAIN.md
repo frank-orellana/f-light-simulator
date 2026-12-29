@@ -61,6 +61,37 @@ How the ground's shape is made, loaded and drawn, and the plan for flying anywhe
   differ by up to the coarser one's tolerance. Skirts hide this from the eye, but the
   physics sees a step that small. If it matters, simplify both edges together.
 
+## Distant mountains
+
+The ground fades into the haze from 6 to 11.5 km. A place whose skyline has mountains beyond that gets them as one
+coarse mesh with one small photo, drawn on High and Ultra. A flat place gets no file, so no request and no draw.
+
+- **The rule** (geodata `src/place/farMountains.ts`, core `farMountains.ts`), at the build, never in the game: from 150 m
+  over the field, at its middle and 4 km to each side, the skyline of the ground 12 to 120 km out, over all
+  nearer ground, with the earth's curve and the air's bending of light taken off. A stretch at least 2° wide that stands
+  0.75° or more over the flat horizon is kept, out to where it falls under 0.4°. How much of the skyline reaches 0.75°:
+
+  | Place | Of the bearings | Highest | Kept |
+  | --- | --- | --- | --- |
+  | Zurich (lszh) | 32 % | 1.90° at 62 km | 3 stretches, 5,107 triangles, 112 kB |
+  | El Salvador (mslp) | 40 % | 3.84° at 28 km | 2, 5,408 triangles, 90 kB |
+  | Lake Tahoe (ktvl) | 43 % | 4.19° at 15 km | 6, 5,227 triangles, 117 kB |
+  | Boston (kbos) | 0 | 0.09° | none |
+  | Washington (kdca) | 0 | 0.12° | none |
+
+- **Heights** come from zoom 11 and count only where zoom 10 agrees within 250 m: each has false peaks, of
+  kilometres, where the other has none.
+- **Files** of the place, named in place.json (`mountains`), so they come and stay offline with it: `mountains.bin` (FLMT) and
+  `mountains.jpg` (1024 × 512, the cloudless Sentinel-2 mosaic, credited with the map's pictures).
+  For a place already built: `pnpm build-place <ID> --only=mountains` changes nothing else in it.
+- **Drawing** (`render/farMountains.ts`): one draw, no lights, no shadows, not in the physics. They are where they really are on the
+  screen, but in the depth buffer they stand at about 11.2 km, and they are drawn after the ground. So nearer ground hides them,
+  while ground beyond, faded to the sky's colour, does not cut its shape out of them, and the cameras' far end
+  (and with it the depth's precision) stays as it is.
+- **Haze** of their own, towards `scene.fogColor`: more with distance, at their foot, and at the ends of a stretch. They also fade
+  down to the top of the faded ground (9 to 11.5 km) as seen from the eye now, which the game looks up for 256 bearings, 8 a frame.
+  From 2.5 km up only faint tops are left.
+
 ## Plan: fly anywhere
 
 The goal: the whole world is flyable at coarse detail, finer terrain loads near a POI as

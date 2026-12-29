@@ -330,6 +330,10 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
 - **Target device: the kPad** (Frank, 2026-12-26): 60 fps on Low, 40 to 60 on Medium. The Blackview BV4900 Pro
   is no longer the Low target. Both stay for stress tests and debugging, on High or Ultra too where it helps.
   Follow ARCHITECTURE.md "Performance"; anything that trades looks for speed joins the graphics presets.
+- **Distant mountains only where there are any to see** (Frank, 2026-12-28), on High and Ultra: very coarse, with a
+  low-resolution photo. One rule at the build decides, from the skyline's angle, not a list of places (Zurich and El
+  Salvador have them, Boston none). About 100 kB a place, so they are files of the place, not streamed (TERRAIN.md,
+  Distant mountains).
 - **Speed before looks are cut** (Frank, 2026-12-24). Get speed from architecture and code first, and
   check whether a bug is what costs it. Making the game look worse is the last resort. The scenery is
   not complicated yet, so mid-range devices should run it well, and the HP Pavilion, which ran
