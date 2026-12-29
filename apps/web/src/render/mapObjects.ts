@@ -108,6 +108,7 @@ async function loadPieces(scene: Scene, file: string, drawn: ReadonlyMap<string,
     if (picture) {
       if (cutout) {
         picture.hasAlpha = true;
+        paint.useAlphaFromDiffuseTexture = true; // the test is on the final alpha: the picture's must be in it
         paint.transparencyMode = Material.MATERIAL_ALPHATEST;
         paint.alphaCutOff = (look as PBRMaterial).alphaCutOff;
       }
