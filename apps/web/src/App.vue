@@ -154,6 +154,7 @@ watch(flying, (on) => crashCrumb('screen', on ? 'flight' : 'menu'), { immediate:
 const hasFlown = ref(false); // the start screen can then be closed to resume that flight
 const firstVisit = ref(false); // never played: the start menu opens on the modes
 const graphicsFailed = ref(false);
+const graphicsAway = ref(false); // lost, and not given back in time (drawAgain)
 /** The welcome message, before the start menu: at each start till the player turns it off. */
 const welcomeUp = ref(false);
 /** The start menu covers the whole screen: the 3D view is not drawn under it. */
@@ -1312,20 +1313,33 @@ function graphicsLost(held: string, restored: Promise<void>) {
   sound.update(null, false, session.aircraft.state.crashed, profile.value.soundVolume, 0); // as paused: no frame comes to say it
   graphicsBack = drawAgain(restored).catch(reportAsyncError).finally(() => { graphicsBack = undefined; });
 }
+/** The player is told to reload after this long, s. */
+const GRAPHICS_AWAY_S = 10;
 /**
  * After a lost context (a phone that slept, a driver that restarted) the 3D view is built anew, from files that are cached;
  * the flight stands still meanwhile, and goes on once the scenery is there.
  */
 async function drawAgain(restored: Promise<void>) {
-  await dropVr();
-  renderer?.stop();
-  renderer = undefined;
-  await restored;
+  // Watched, not counted while the page is hidden: a phone gives it back only once it is awake.
+  let watched = 0;
+  const waiting = setInterval(() => { if (!document.hidden && ++watched === GRAPHICS_AWAY_S) graphicsAway.value = true; }, 1000);
+  try {
+    await dropVr();
+    renderer?.stop();
+    renderer = undefined;
+    await restored;
+  } finally {
+    clearInterval(waiting);
+    graphicsAway.value = false;
+  }
   // On a new canvas, the old one's context given up for good: the old view's models and shaders still on their way would go into it.
   canvas.value!.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext();
   canvasKey.value++;
   await nextTick();
-  if (!startRendering()) return;
+  if (!startRendering()) {
+    graphicsAway.value = true;
+    return;
+  }
   if (menuModel) renderer!.prepareModel(menuModel);
   if (flying.value) coverScenery(true);
 }
@@ -1423,8 +1437,8 @@ onErrorCaptured((_err, instance) => {
 <template>
   <canvas :key="canvasKey" ref="canvas" />
 
-  <div v-if="graphicsFailed" class="graphics-error" role="alert">
-    <p>{{ t.graphicsError }}</p>
+  <div v-if="graphicsFailed || graphicsAway" class="graphics-error" role="alert">
+    <p>{{ graphicsAway ? t.graphicsAway : t.graphicsError }}</p>
     <button @click="reloadPage">{{ t.reload }}</button>
   </div>
 

@@ -91,6 +91,7 @@ export const flight: typeof enFlight = {
   zoomHint: (view: string, angle: string, change: string) => `Campo de visión (${view}): ${angle} (${change})`,
   zoomTimes: (view: string, times: string) => `Zoom (${view}): ${times}×`,
   graphicsError: 'No se pudieron cargar los gráficos 3D, normalmente porque el navegador guardó una copia antigua. Recarga la página. Si sigue pasando, borra la caché del navegador para este sitio.',
+  graphicsAway: 'La imagen 3D se detuvo y el navegador no ha devuelto los gráficos. Recarga la página para continuar.',
   reload: 'Recargar',
   checklist: {
     title: 'Lista de comprobación',
