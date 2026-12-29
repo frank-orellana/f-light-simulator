@@ -40,6 +40,24 @@ export const flight: typeof enFlight = {
     off: 'Desactivar las gafas',
   },
   enterVr: 'Entrar en RV',
+  /** En un visor, al empezar un vuelo (ui/VrChoice.vue): 3D o 2D. */
+  vrChoice: {
+    title: '¿Cómo quieres volar?',
+    enter: 'Entrar en modo inmersivo',
+    enterLines: [
+      'Estás allí: en el campo o en la cabina. Gira la cabeza para mirar alrededor.',
+      'Se vuela con los mandos del visor, con otro mando o con una emisora RC.',
+      'Profundidad real, para calcular a qué distancia está la aeronave.',
+    ],
+    flat: 'Seguir en 2D',
+    flatLines: [
+      'El juego sigue en la ventana del navegador, como en una pantalla.',
+      'Todas las vistas de cámara, también la de persecución.',
+      'Vuela con un mando o una emisora RC, o apunta a las palancas en pantalla y mantén el gatillo.',
+    ],
+    later: 'Puedes cambiar después con el botón Entrar en RV.',
+    needsPress: 'Apunta a la tarjeta 3D y aprieta el gatillo para entrar: un botón de otro mando no puede iniciar la RV.',
+  },
   // El menú sobre el vuelo en pausa en RV (render/xrPanels.ts). view: el nombre de la vista siguiente.
   vrGuide: {
     title: 'Tus controles',

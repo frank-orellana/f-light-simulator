@@ -93,6 +93,7 @@ import TrainingSummary from './ui/TrainingSummary.vue';
 import RaceHud from './ui/RaceHud.vue';
 import BuildTag from './ui/BuildTag.vue';
 import RaceSummary from './ui/RaceSummary.vue';
+import VrChoice from './ui/VrChoice.vue';
 import MissionHud from './ui/MissionHud.vue';
 import MissionSummary from './ui/MissionSummary.vue';
 import { guardBackButton, pressEscape } from './platform/backButton';
@@ -760,6 +761,20 @@ async function fly(choice: FlightChoice) {
     }
   }
 }
+/** The start menu's Fly: on a headset it also asks whether to fly in VR (VrChoice), the flight waiting
+ *  until it is answered, also after a look at the menu. */
+const vrAsk = ref(false);
+async function flyFromMenu(choice: FlightChoice) {
+  vrAsk.value = vrReady.value && !inVr.value;
+  await fly(choice);
+  if (!flying.value && !starting.value) vrAsk.value = false; // it could not start
+}
+const vrEntering = ref(false);
+async function enterVrAsked() {
+  vrEntering.value = true;
+  await startVr(); // that fails: it says so, and the flight goes on in the window
+  vrEntering.value = vrAsk.value = false;
+}
 async function startFlight(choice: FlightChoice, latest: () => boolean) {
   reportFrames(); // the last flight's, before its aircraft is changed
   const lessonAssist = choice.mode === 'training' ? findTutorial(choice.tutorial)?.assist : undefined;
@@ -867,6 +882,7 @@ function onKey(code: string) {
     flying.value = false;
     return;
   }
+  if (vrAsk.value) return;
   if (code === keys.flightMode && !trainingSnapshot.value && !inRace.value) cycleAssist();
   if (code === keys.reset) playerReset();
   if (code === keys.view) view.value = nextView(view.value, flownViews.value);
@@ -918,10 +934,10 @@ function toggleOutside() {
   }
 }
 const {
-  startMenuRef, menuNavActive, backToFlight, padMenu, cardPad, flownKind, startPauses, padStart,
+  startMenuRef, vrChoiceRef, menuNavActive, backToFlight, padMenu, cardPad, flownKind, startPauses, padStart,
 } = usePadMenuNav({
   pad, padName, padConfig, mapping, startMenuUp, welcomeUp, starting, settingsOpen, calibrating, setupFor,
-  controlsOpen, flying, inVr, canReturn, raceDone, trainingComplete, missionDone, flown, flownDrone, cancelStart,
+  controlsOpen, flying, vrAsk, inVr, canReturn, raceDone, trainingComplete, missionDone, flown, flownDrone, cancelStart,
 });
 const home: ScreenPoint = { x: 0, y: 0, ahead: true, bearing: 0, distance: 0 };
 let raceArrowGateId: string | null = null;
@@ -969,7 +985,7 @@ function frame(elapsed: number) {
   if (raceLoading.value && flying.value) settleRace(elapsed);
   if (startWatch && flying.value) watchStart(elapsed);
   if (sceneryLoading.value && flying.value) settleScenery(elapsed);
-  let running = flying.value && !controlsOpen.value && !vrGuideOpen.value && !settingsOpen.value && !calibrating.value && !editingLayout.value && !setupFor.value && !trainingComplete.value
+  let running = flying.value && !vrAsk.value && !controlsOpen.value && !vrGuideOpen.value && !settingsOpen.value && !calibrating.value && !editingLayout.value && !setupFor.value && !trainingComplete.value
     && !raceDone.value && !raceLoading.value && !groundLoading.value && !sceneryLoading.value && !missionDone.value && !replay.value && !bugOpen.value;
   padMenu(running, input);
   running &&= flying.value;
@@ -1402,7 +1418,7 @@ onErrorCaptured((_err, instance) => {
   <StartMenu v-if="startMenuUp && !inVr" ref="startMenuRef" :inert="welcomeUp || starting" :class="{ starting }" :initial="profile.flight" :progress="profile.progress"
     :places="placeCatalog"
     :closable="canReturn" :after-run="hasFlown" :first-visit="firstVisit" :switch-bound="!!mapping?.flightMode"
-    :switch-level="status.assistBySwitch ? status.assist : undefined" :pad-hints="!!pad?.standard" @fly="fly" @resume="resumeWith" @change="pickAssist" @configure="setupFor = $event" @settings="settingsOpen = true" @close="flying = true"
+    :switch-level="status.assistBySwitch ? status.assist : undefined" :pad-hints="!!pad?.standard" @fly="flyFromMenu" @resume="resumeWith" @change="pickAssist" @configure="setupFor = $event" @settings="settingsOpen = true" @close="flying = true"
     :recordings="!!recordings" @save-recording="saveRecording" @open-recording="openRecording().catch(reportAsyncError)"
     @loading="menuLoading"
   />
@@ -1533,7 +1549,8 @@ onErrorCaptured((_err, instance) => {
     @keys="changeKeys" @key-rates="changeKeyRates" @stick-mode="changeStickMode"
   />
 
-  <button v-if="vrReady && flying && !inVr" class="vr-enter" @click="startVr">{{ t.enterVr }}</button>
+  <VrChoice v-if="vrAsk && flying && !settingsOpen" ref="vrChoiceRef" :entering="vrEntering" @enter="enterVrAsked" @flat="vrAsk = false" />
+  <button v-else-if="vrReady && flying && !inVr" class="vr-enter" @click="startVr">{{ t.enterVr }}</button>
 
   <!-- Not over the settings, where it would cover the controller's own buttons. -->
   <aside v-if="suggestCalibration && !settingsOpen" class="calibrate-prompt" :class="{ 'over-menu': startMenuUp }" role="alert">
@@ -1546,7 +1563,7 @@ onErrorCaptured((_err, instance) => {
     <span>{{ padAdvice.text }}</span>
     <button @click="adviceSeen.add(pad!.key)">{{ t.knownController.gotIt }}</button>
   </aside>
-  <aside v-else-if="headsetTip" class="calibrate-prompt top small" role="status">
+  <aside v-else-if="headsetTip && !vrAsk" class="calibrate-prompt top small" role="status">
     <span>{{ t.inGame.headsetFly(vrReady) }}</span>
     <button @click="headsetTipSeen = true">{{ t.knownController.gotIt }}</button>
   </aside>

@@ -108,7 +108,7 @@ A USB Quest with debugging on: `adb reverse tcp:4173 tcp:4173`, then
 HTTP on a LAN IP lacks the secure context WebXR needs. Leave debug off for performance tests.
 
 VR on the computer, with no headset: open `http://localhost:5173/?xr=1` in the dev server
-(`pnpm dev`) and press Enter VR. An emulated Quest 3 (Meta's Immersive Web Emulation
+(`pnpm dev`), start a flight and choose "Enter immersive mode" (or Enter VR later). An emulated Quest 3 (Meta's Immersive Web Emulation
 Runtime, `iwer`, dev only: `apps/web/src/render/xrEmulator.ts`) runs the game's own WebXR
 code, so the boards, the remotes and the menus are the headset's, seen in the window with
 one eye. Drag to look around; the right remote points at the cursor; a click pulls its

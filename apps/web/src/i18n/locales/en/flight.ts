@@ -41,6 +41,24 @@ export const flight = {
     off: 'Turn goggles off',
   },
   enterVr: 'Enter VR',
+  /** On a headset, as a flight begins (ui/VrChoice.vue): 3D or 2D. */
+  vrChoice: {
+    title: 'How do you want to fly?',
+    enter: 'Enter immersive mode',
+    enterLines: [
+      'You are there: at the field or in the cockpit. Turn your head to look around.',
+      "The headset's own controllers fly, or a gamepad or RC radio.",
+      'Real depth, to judge how far the aircraft is.',
+    ],
+    flat: 'Continue in 2D',
+    flatLines: [
+      'The game stays in the browser window, like on a screen.',
+      'Every camera view, the chase view too.',
+      'Fly with a gamepad or RC radio, or point at the on-screen sticks and hold the trigger.',
+    ],
+    later: 'You can change later with the Enter VR button.',
+    needsPress: 'Point at the 3D card and pull the trigger to enter: a gamepad button cannot start VR.',
+  },
   // The menu over the paused flight in VR (render/xrPanels.ts). view: the next view's name.
   vrGuide: {
     title: 'Your remotes',

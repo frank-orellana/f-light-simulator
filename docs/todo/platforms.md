@@ -170,6 +170,9 @@ before building further.
         from each remote; a drone's OSD in its FPV view; a lesson's step and result (TRAINING.md,
         Phase 6); a race's clock, laps and results. Untried on a headset.
       - [ ] VR usability (Frank, 2026-12-21 and 2026-12-22). All built, untried on a headset:
+        - [P] As a flight begins from the menu on a headset: VR or the window, in two large cards (`ui/VrChoice.vue`);
+              the flight waits, and the small Enter VR button stays for later. A gamepad's button cannot start
+              VR (the browser wants a trigger, a tap or a key): the card says so.
         - [P] First time in VR: a board teaching the remotes, again from the pause menu ("Remote controls").
         - [P] Throttle on the left trigger by default (the Quest sticks spring back); on the stick is a
               setting (Settings > General, Flying).

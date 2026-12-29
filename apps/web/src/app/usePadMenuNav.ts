@@ -5,6 +5,7 @@ import { controlsByChannel, defaultMenuChannel, STANDARD_START, type Controls } 
 import type { ControllerProfile } from '@f-light/core/profile';
 import type { ConnectedPad } from '../input/gamepad';
 import type StartMenu from '../ui/StartMenu.vue';
+import type VrChoice from '../ui/VrChoice.vue';
 import { emaxE8PartsOf, hotasPartsOf, joyconPartsOf, pocketPartsOf, switchProPartsOf, xboxPartsOf } from '../ui/xboxParts';
 
 const NAV_DEADZONE = 0.55;
@@ -22,6 +23,8 @@ export interface PadMenuNavDeps {
   setupFor: Ref<string | null>;
   controlsOpen: Ref<boolean>;
   flying: Ref<boolean>;
+  /** In VR or in the window is asked, over the flight (VrChoice). */
+  vrAsk: Ref<boolean>;
   inVr: Ref<boolean>;
   canReturn: ComputedRef<boolean>;
   raceDone: ComputedRef<boolean>;
@@ -34,6 +37,7 @@ export interface PadMenuNavDeps {
 
 export function usePadMenuNav(deps: PadMenuNavDeps) {
   const startMenuRef = ref<InstanceType<typeof StartMenu>>();
+  const vrChoiceRef = ref<InstanceType<typeof VrChoice>>();
   let lastPadBack = false;
   let lastPadConfirm = false;
   let padNavDir = '';
@@ -53,9 +57,12 @@ export function usePadMenuNav(deps: PadMenuNavDeps) {
     const gp = p?.standard ? navigator.getGamepads()[p.index] : null;
     // In VR the page's screens are not seen: its own menu reads the controller (stepVrPanels).
     const nav = menuNavActive() && !deps.inVr.value;
+    const asked = deps.flying.value && deps.vrAsk.value ? vrChoiceRef.value : undefined;
+    const menu = asked ?? (nav ? startMenuRef.value : undefined);
     const backDown = !!gp?.buttons[1]?.pressed;
     if (backDown && !lastPadBack) {
-      if (nav) {
+      if (asked) deps.flying.value = false;
+      else if (nav) {
         if (!startMenuRef.value?.goBack() && deps.canReturn.value) deps.flying.value = true;
       } else if (deps.starting.value && !running) {
         deps.cancelStart();
@@ -69,14 +76,14 @@ export function usePadMenuNav(deps: PadMenuNavDeps) {
 
     const confirmDown = !!gp?.buttons[0]?.pressed;
     if (confirmDown && !lastPadConfirm) {
-      if (nav) startMenuRef.value?.confirm();
+      if (menu) menu.confirm();
       else if (!deps.inVr.value && deps.flying.value && (deps.raceDone.value || deps.trainingComplete.value || deps.missionDone.value) && !deps.settingsOpen.value && !deps.calibrating.value) {
         (document.activeElement as HTMLElement | null)?.click();
       }
     }
     lastPadConfirm = confirmDown;
 
-    if (!nav || !p) {
+    if (!menu || !p) {
       padNavDir = '';
       return;
     }
@@ -106,10 +113,10 @@ export function usePadMenuNav(deps: PadMenuNavDeps) {
     if (key !== padNavDir) {
       padNavDir = key;
       padNavNext = now + 380;
-      startMenuRef.value?.navigate(dx, dy);
+      menu.navigate(dx, dy);
     } else if (now >= padNavNext) {
       padNavNext = now + 160;
-      startMenuRef.value?.navigate(dx, dy);
+      menu.navigate(dx, dy);
     }
   }
 
@@ -161,6 +168,7 @@ export function usePadMenuNav(deps: PadMenuNavDeps) {
 
   return {
     startMenuRef,
+    vrChoiceRef,
     menuNavActive,
     backToFlight,
     padMenu,
