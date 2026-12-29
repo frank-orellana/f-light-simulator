@@ -26,6 +26,7 @@ import ModelCatalogue from './ModelCatalogue.vue';
 import { createModelView, type HandleChange, type HandleMode, type ModelView, type ViewOptions } from './modelView';
 import { deleteModel, importModel, loadModels, loadPieces, loadSurfaces, onModelsChanged, saveModel, type Surface } from './modelsServer';
 import PartPanel from './PartPanel.vue';
+import { partStates, type PartState } from './partSections';
 import SeasonSelect from './SeasonSelect.vue';
 import { dropUnsaved, keepUnsaved, readUnsavedModel, unsavedModelKey, type UnsavedModel } from './unsaved';
 
@@ -57,6 +58,8 @@ const picked = ref<string | null>(null);
 const hovered = ref<string | null>(null);
 /** The groups whose parts the list does not show. */
 const collapsed = ref(new Set<string>());
+/** The sections of parts not drawn now that are open; folded at first. */
+const opened = ref(new Set<PartState>());
 const mode = ref<HandleMode>('move');
 const options = ref<ViewOptions>({ detail: 'high', model: true, triangles: false, shadows: false, solids: false, person: true, snap: true, seat: false, season: season.value });
 const message = ref('');
@@ -79,6 +82,18 @@ const solidGroup = computed(() => {
 const groupsOf = (path: string) => path.split('/').slice(0, -1).map((_, i, names) => names.slice(0, i + 1).join('/'));
 const rows = computed(() => partPaths(model.value.parts).map((path) => ({ path, part: partAt(model.value.parts, path)!, depth: path.split('/').length - 1 })));
 const rowsShown = computed(() => rows.value.filter((r) => !groupsOf(r.path).some((group) => collapsed.value.has(group))));
+const states = computed(() => partStates(model.value.parts, options.value.detail));
+/** A part is listed where the whole of its outermost group belongs, so groups stay in one piece. */
+const sectionOf = (path: string) => states.value.get(path.split('/')[0])!;
+/** What is drawn, then what is not and why. count: parts, without the groups they are in. */
+const sections = computed(() => (['drawn', 'other', 'never'] as const).map((state) => {
+  const other = options.value.detail === 'high' ? 'low' : 'high';
+  return {
+    state, title: state === 'drawn' ? '' : state === 'never' ? tm.value.neverDrawn : tm.value.onlyIn[other], tip: state === 'never' ? tm.value.tips.neverDrawn : tm.value.tips.otherDetail,
+    open: state === 'drawn' || opened.value.has(state), rows: rowsShown.value.filter((r) => sectionOf(r.path) === state),
+    count: rows.value.filter((r) => r.part.shape !== 'group' && sectionOf(r.path) === state).length,
+  };
+}).filter((s) => s.state === 'drawn' || s.rows.length));
 /** The row of a part: its own, or the collapsed group it is in. */
 const rowOf = (path: string | null) => path && (groupsOf(path).find((group) => collapsed.value.has(group)) ?? path);
 const pickedRow = computed(() => rowOf(picked.value));
@@ -86,8 +101,8 @@ const hoveredRow = computed(() => rowOf(hovered.value));
 const textOf = (e: unknown) => (e instanceof ModelError ? e.problems.join('; ') : e instanceof Error ? e.message : String(e));
 
 const counts = computed(() => ({ high: trianglesOf(model.value, 'high', pieces.value), low: trianglesOf(model.value, 'low', pieces.value) }));
-/** In the detail shown; a part it leaves out has none. */
-const partCounts = computed(() => counts.value[options.value.detail]);
+/** A part's triangles in the detail shown, or in the only one it is in; none if nobody sees it. */
+const countOf = (path: string) => counts.value[options.value.detail].get(path) ?? counts.value[options.value.detail === 'high' ? 'low' : 'high'].get(path);
 const triangles = computed(() => `${tm.value.triangles(counts.value.high.get('')!.toLocaleString(), counts.value.low.get('')!.toLocaleString())} · ${tc.value.details.materials(Object.keys(model.value.materials).length)}`);
 const size = computed(() => {
   const { min, max } = modelBounds(model.value);
@@ -170,6 +185,8 @@ function pick(path: string | null) {
   view?.select(path);
   // Its row shows, whatever was collapsed.
   for (const group of path ? groupsOf(path) : []) if (collapsed.value.has(group)) toggleGroup(group);
+  const section = path && sectionOf(path);
+  if (section) opened.value.add(section);
 }
 function hover(path: string | null) {
   hovered.value = path;
@@ -178,6 +195,9 @@ function hover(path: string | null) {
 function toggleGroup(path: string) {
   if (!collapsed.value.delete(path)) collapsed.value.add(path);
   keepCollapsed(model.value.id, collapsed.value);
+}
+function toggleSection(state: PartState) {
+  if (!opened.value.delete(state)) opened.value.add(state);
 }
 const undo = () => show(edits.undo());
 const redo = () => show(edits.redo());
@@ -326,6 +346,7 @@ function start(next: Model, onDisk: boolean, fresh = false) {
   }
   pick(null);
   hover(null);
+  opened.value.clear();
   conflict.value = null;
   edits.reset(next);
   saved.value = onDisk ? next : null;
@@ -625,20 +646,25 @@ onBeforeUnmount(() => {
     <aside class="left">
       <section>
         <h2>{{ tm.parts }}</h2>
-        <ul class="steps">
-          <li
-            v-for="r in rowsShown" :key="r.path" :class="{ on: r.path === pickedRow, under: r.path === hoveredRow }" :style="{ paddingLeft: `${4 + r.depth * 14}px` }"
-            @pointerenter="$event.pointerType !== 'touch' && hover(r.path)" @pointerleave="hover(null)"
-          >
-            <button
-              v-if="r.part.shape === 'group'" class="fold" :aria-expanded="!collapsed.has(r.path)" :title="collapsed.has(r.path) ? tm.tips.expand : tm.tips.collapse"
-              :aria-label="collapsed.has(r.path) ? tm.tips.expand : tm.tips.collapse" @click="toggleGroup(r.path)"
-            >{{ collapsed.has(r.path) ? '▸' : '▾' }}</button>
-            <span v-else class="fold" />
-            <button class="link" :title="tm.tips.pickPart" @click="pick(r.path)">{{ r.part.id }} <span class="hint">{{ tm.shapes[r.part.shape] }}</span></button>
-            <span v-if="partCounts.has(r.path)" class="hint" :title="tm.partTriangles">{{ partCounts.get(r.path)!.toLocaleString() }} △</span>
-          </li>
-        </ul>
+        <template v-for="s in sections" :key="s.state">
+          <button v-if="s.title" class="away-title" :class="{ on: !s.open && pickedRow && sectionOf(pickedRow) === s.state }" :aria-expanded="s.open" :title="s.tip" @click="toggleSection(s.state)">
+            <span class="fold">{{ s.open ? '▾' : '▸' }}</span>{{ s.title }} <span class="hint">{{ s.count }}</span>
+          </button>
+          <ul v-if="s.open" class="steps">
+            <li
+              v-for="r in s.rows" :key="r.path" :class="{ on: r.path === pickedRow, under: r.path === hoveredRow, away: s.state === 'drawn' && states.get(r.path) !== 'drawn' }" :style="{ paddingLeft: `${4 + r.depth * 14}px` }"
+              @pointerenter="$event.pointerType !== 'touch' && hover(r.path)" @pointerleave="hover(null)"
+            >
+              <button
+                v-if="r.part.shape === 'group'" class="fold" :aria-expanded="!collapsed.has(r.path)" :title="collapsed.has(r.path) ? tm.tips.expand : tm.tips.collapse"
+                :aria-label="collapsed.has(r.path) ? tm.tips.expand : tm.tips.collapse" @click="toggleGroup(r.path)"
+              >{{ collapsed.has(r.path) ? '▸' : '▾' }}</button>
+              <span v-else class="fold" />
+              <button class="link" :title="tm.tips.pickPart" @click="pick(r.path)">{{ r.part.id }} <span class="hint">{{ tm.shapes[r.part.shape] }}</span></button>
+              <span v-if="countOf(r.path) !== undefined" class="hint" :title="states.get(r.path) === 'other' ? tm.otherTriangles : tm.partTriangles">{{ countOf(r.path)!.toLocaleString() }} △</span>
+            </li>
+          </ul>
+        </template>
       </section>
       <MaterialsPanel :key="`${model.id} ${refused}`" :model="model" :models="models" :surfaces="surfaces" @preview="preview" @change="edit" @surfaces="loadSurfaces().then((names) => surfaces = names)" />
       <section v-if="flight" :title="tm.tips.flight">

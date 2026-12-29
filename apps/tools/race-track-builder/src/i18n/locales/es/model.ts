@@ -84,6 +84,8 @@ export const model = {
     noMaps: 'No se pone en mapas',
     surfaces: { grass: 'Césped', asphalt: 'Asfalto', concrete: 'Hormigón', water: 'Agua', tree: 'Árbol' },
     stretch: 'Los mapas pueden estirarlo', bends: 'Los mapas pueden curvarlo en las esquinas', partTriangles: 'Sus triángulos en el detalle que se ve, con todas sus copias',
+    otherTriangles: 'Sus triángulos en el otro detalle, el único en el que está, con todas sus copias',
+    onlyIn: { high: 'Solo con mucho detalle', low: 'Solo con poco detalle' }, neverDrawn: 'Nunca se dibujan',
     look: {
       name: 'Nombre', colour: 'Color', rough: 'Mate', metal: 'Metal', glow: 'Brillo propio', opacity: 'Opacidad', bothSides: 'Se ve por los dos lados', texture: 'Imagen', noTexture: 'Ninguna', textureSize: 'La imagen cubre (m)', cutout: 'Nada donde la imagen es transparente',
     },
@@ -147,6 +149,8 @@ export const model = {
       wholeModel: 'No elegir nada, para ver todo el modelo',
       openGroup: 'Elegir este grupo',
       pickPart: 'Elegir esta parte, para cambiarla',
+      otherDetail: 'Partes que el detalle que se ve deja fuera. El botón Poco detalle cambia entre los dos',
+      neverDrawn: 'Partes que nadie ve: están por su peso, o como caja sólida con la que chocar',
       collapse: 'Ocultar las partes de este grupo',
       expand: 'Mostrar las partes de este grupo',
       x: 'Metros a la derecha del centro de su grupo, o del modelo; negativo es a la izquierda',
