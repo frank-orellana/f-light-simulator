@@ -3,7 +3,8 @@
 // crash, the flying zone) and a lesson's or race's cue over them, the menu over the paused flight
 // or a finished lesson or race, a drone's OSD in its FPV view, and a lesson's step or a race's
 // clock on a card to the left. Each is a canvas drawn into the scene, redrawn only when its
-// text changes. The remotes point at the menu: a laser from each, and the item it touches is the
+// text changes; the RC pilot's radio is a model with the telemetry on its screen
+// (radioModel.ts). The remotes point at the menu: a laser from each, and the item it touches is the
 // one picked.
 //
 // The boards sit on the headset's seat (cameras.ts, seat), not on the head: they stay put as
@@ -28,7 +29,8 @@ import { drawDroneOsd, type DroneOsdFrame } from '../ui/osd/droneOsd';
 import { drawRemotes, drawRemotesSheet, drawSticks, type RemoteHand, type RemotePart, type RemoteView } from './xrRemotesDrawing';
 import { createRemotePicture, type PictureBox } from './xrRemotePicture';
 import type { FlightRow } from '../ui/osd/flightRows';
-import { drawRadio, type VrRadio } from './xrRadio';
+import { createRadioModel } from './radioModel';
+import { drawTelemetry, type VrRadio } from './xrRadio';
 import { followHeading, followPoint, turned, turnTo, type Heading } from './xrFollow';
 import { loadVrBoards, saveVrBoards, type VrBoardName, type VrBoardPlace } from '../platform/vrBoards';
 
@@ -131,12 +133,14 @@ const FADE_DIAMETER = VR_NEAR * 40;
 const READOUTS_AT = new Vector3(0.4, -0.3, 0.45);
 const READOUTS_TURN = Math.atan2(0.4, 0.45), READOUTS_TILT = 0.5;
 /**
- * The radio: as in the hands, low and ahead of the player, tilted up to the eyes; redrawn at most this often, ms. It holds
+ * The radio: as in the hands, low and ahead of the player, tilted up to the eyes; its screen redrawn at most this often, ms. It holds
  * still while the head turns or leans a little (rad, m), then comes in front again; carried elsewhere, it keeps that place
  * from the player's heading.
  */
-const RADIO_AT = { at: [0, -0.42, 0.36], tilt: 0.75, yaw: 0 } as const, RADIO_EVERY = 50;
+const RADIO_AT = { at: [0, -0.42, 0.36], tilt: 0.95, yaw: 0 } as const, RADIO_EVERY = 50;
 const RADIO_LAZY = { margin: 0.26, rest: 0.03, aim: 0 }, RADIO_LEAN = 0.15;
+/** Its size against the real one, so its screen reads easily; and what of it a remote points at, m on the model: all but the antennas, its middle this high. */
+const RADIO_SIZE = 1.25, RADIO_WIDTH = 0.19, RADIO_HEIGHT = 0.226, RADIO_MIDDLE = 0.113;
 /** A board carried less than this, m, was only touched: it is not kept there. */
 const MOVED = 0.03;
 /** The menu: this far ahead of the head when it opens, at eye height; or where the player carries it, from there. */
@@ -234,6 +238,25 @@ function backdrop(ctx: CanvasRenderingContext2D, w: number, h: number) {
   ctx.fill();
 }
 
+/** What a remote points at and carries: a board, or the radio. */
+type Pointed = Pick<ReturnType<typeof board>, 'mesh' | 'width' | 'height'>;
+
+/** The radio, on an unseen plane a remote points at; the model's front faces +z, the player looks along it. */
+function radioBoard(scene: Scene, parent: TransformNode) {
+  const width = RADIO_WIDTH * RADIO_SIZE, height = RADIO_HEIGHT * RADIO_SIZE;
+  const mesh = CreatePlane('vr-radio', { width, height }, scene);
+  mesh.parent = parent;
+  mesh.isPickable = mesh.isVisible = false;
+  const node = new TransformNode('vr-radio-model', scene);
+  node.parent = mesh;
+  node.rotation.y = Math.PI;
+  node.scaling.setAll(RADIO_SIZE);
+  node.position.y = -RADIO_MIDDLE * RADIO_SIZE;
+  const { meshes, screen, pose, dispose } = createRadioModel(scene, node);
+  for (const part of meshes) part.renderingGroupId = PANEL_GROUP;
+  return { mesh, width, height, screen, pose, dispose() { dispose(); mesh.dispose(); } };
+}
+
 /** Text that fits width: shrunk, never under 60% of size. */
 function fitText(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, width: number, size: number, weight = 600) {
   let s = size;
@@ -267,7 +290,7 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
   const readouts = board(scene, 'vr-readouts', 0.34, 0.24, 768, readoutsAt);
   const radioAt = new TransformNode('vr-radio', scene);
   radioAt.parent = root;
-  const radio = board(scene, 'vr-radio', 0.3, 0.22, 640, radioAt);
+  const radio = radioBoard(scene, radioAt);
   radio.mesh.setEnabled(false);
   let shownRadio = '', radioDrawnAt = -Infinity;
   const menuAt = new TransformNode('vr-menu', scene);
@@ -612,7 +635,7 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
    * turned to the head. While a grip is held its laser shows, to aim. Let go, its place is kept
    * for the next times in VR (platform/vrBoards.ts).
    */
-  let drag: { name: VrBoardName; board: ReturnType<typeof board>; node: TransformNode; ray: number; distance: number; from: Vector3 } | null = null;
+  let drag: { name: VrBoardName; board: Pointed; node: TransformNode; ray: number; distance: number; from: Vector3 } | null = null;
   let gripsWere: readonly boolean[] = [];
   const toRoot = new Matrix(), carried = new Vector3();
   const movable = [
@@ -621,7 +644,7 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
   ] as const;
   /** Each board's lit edge, made when it is first pointed at. */
   const edges: Partial<Record<VrBoardName, Mesh>> = {};
-  function edgeOf(name: VrBoardName, { mesh, width, height }: ReturnType<typeof board>): Mesh {
+  function edgeOf(name: VrBoardName, { mesh, width, height }: Pointed): Mesh {
     if (edges[name]) return edges[name];
     const x = width / 2 + EDGE_OUT - EDGE_ROUND, y = height / 2 + EDGE_OUT - EDGE_ROUND, path: Vector3[] = [];
     for (let i = 0; i <= 24; i++) {
@@ -683,7 +706,7 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
         beam(ray, i, drag.distance, scale);
         return;
       }
-      let at: { name: VrBoardName; board: ReturnType<typeof board>; node: TransformNode } | undefined, distance = Infinity;
+      let at: { name: VrBoardName; board: Pointed; node: TransformNode } | undefined, distance = Infinity;
       for (const one of movable) {
         if (!one.board.mesh.isEnabled(false)) continue;
         const hit = ray.intersectsMesh(one.board.mesh);
@@ -852,14 +875,17 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
         radio.mesh.setEnabled(holding);
         if (Math.abs(turnTo(radioFaces.yaw ?? 0, facing)) > RADIO_LAZY.margin) radioFaces.yaw = null; // turned meanwhile: in front at once
       }
-      if (holding) holdRadio(head, facing, scale, dt);
+      if (holding) {
+        holdRadio(head, facing, scale, dt);
+        radio.pose(frame.radio!.gimbals);
+      }
       if (holding && now - radioDrawnAt >= RADIO_EVERY) {
-        const key = JSON.stringify(frame.radio);
+        radioDrawnAt = now;
+        const { lines } = frame.radio!, key = lines.join('\n');
         if (key !== shownRadio) {
           shownRadio = key;
-          radioDrawnAt = now;
-          drawRadio(radio.ctx, radio.w, radio.h, frame.radio!);
-          radio.texture.update();
+          drawTelemetry(radio.screen.ctx, radio.screen.w, radio.screen.h, lines);
+          radio.screen.texture.update();
         }
       }
       const goggles = !open && !!frame.drone;

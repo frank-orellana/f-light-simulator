@@ -180,9 +180,9 @@ before building further.
               ("Put boards back" undoes it).
         - [P] The lesson board follows the view lazily, low beside the aircraft.
         - [P] The stick arrows on the lesson board, as a drawing of the remotes (TRAINING.md, "Your controller").
-        - [P] The radio in VR's Ground view (Frank: "if it's not too costly"): a board with gimbals and
-              telemetry (`render/xrRadio.ts`), no video. Left: the video, after a cheaper radio pass
-              measured on the Quest (`pnpm stats`, "high VR").
+        - [P] The radio in VR's Ground view: Frank's model (`render/radioModel.ts`), 1.25 times its real size, its sticks
+              following the controls and the telemetry on its screen, no video. Tried in the emulator only
+              (`pnpm storyboard vr-radio`). Left: the video, after a cheaper radio pass measured on the Quest.
         - [P] The radio in the Ground view comes along where the head turns, and the pause menu can be moved by the grip
               too; a board that moves has a lit edge while a remote points at it (Frank, 2026-12-27). Tried in the
               emulator only: how it feels, and whether the edge shows enough, is for the Quest.

@@ -432,10 +432,7 @@ export function useVrSession(deps: VrSessionDeps) {
   function vrRadio(): VrRadio | undefined {
     const osd = deps.profile.value.osd;
     if (deps.view.value !== 'ground' || !deps.osdShown.value.show.radioScreen) return undefined;
-    const [left, right] = sticksFor(deps.profile.value.stickMode).map((axes) => {
-      const p = toStick(axes, controls);
-      return { x: Math.round(p.x * 50) / 50, y: Math.round(p.y * 50) / 50 };
-    });
+    const [left, right] = sticksFor(deps.profile.value.stickMode).map((axes) => toStick(axes, controls));
     const u = inUnits(osd.units), alt = u.height(status.height), spd = u.speed(status.speed);
     const lines = deps.osdCategory.value === 'airplane' ? [
       ...(status.volts > 0 ? [`${t.osd.telemetry.volts} ${status.volts.toFixed(1)}V`, `${t.osd.telemetry.current} ${status.amps.toFixed(1)}A`] : []),

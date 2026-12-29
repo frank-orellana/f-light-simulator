@@ -27,7 +27,8 @@ In one session, in this order. Details: [platforms.md](platforms.md), "Quest 3 i
       right? Moved aside while still needed, it glides back: good, or should it stay where you put it? Do scene changes fade smoothly?
 - [ ] Does VR stay smooth in the woods and in a race?
 - [ ] Settings, General, **VR remotes: power**: try "Stick: holds" in the Tourer. Better than the trigger?
-- [ ] The radio board in the Ground view, and flying with the Xbox pad or the Pocket instead of the remotes.
+- [ ] The radio in the Ground view is now your 3D model, a quarter larger than the real one: can you read its screen, do its sticks move as
+      yours do, and is it held at a good place and tilt? It still moves by the grip. Also flying with the Xbox pad or the Pocket instead of the remotes.
 
 ## Fly it and say what to change
 - [ ] The four RC airplane lessons (taxi, takeoff, turns, landing): one control at a time first, then all alone. Does the practice
