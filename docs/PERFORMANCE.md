@@ -801,7 +801,8 @@ On a wall (`steepness` in `groundMaterial.ts`: from 41° on, wholly from 57°) t
 and the photo's colour is its average over 24 m, no darker than 0.85 of that over 200 m, both from coarse mip levels: the few pixels a
 wall has from above are often in shadow. Not on Low (`STEEP_ROCK`): drawn by the processor
 (`--software`) it was 12-17 % more work on flat Marshfield, though flat ground takes none of its branches, and 15-67 % more at the
-walls of the valley and the canyon. This PC's GPU shows no difference on Low or High; phones on Medium: not measured.
+walls of the valley and the canyon. On Medium flat Marshfield is 4-17 % more by the processor.
+This PC's GPU shows no difference on Low or High; no phone measured yet.
 
 ### Water
 
