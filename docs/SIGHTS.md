@@ -30,7 +30,7 @@ check (2026-12-25): Bora Bora, the Faroe Islands, Wadi Rum.
 
 | # | Place | Country | Why fly it | D·I·S | Area | Ship | Elevation | Photos | Buildings | Catch |
 |---|---|---|---|---|---|---|---|---|---|---|
-| 1 | Grand Canyon, South Rim and Colorado River | US-AZ | Mile-deep canyon, river at the bottom, rim villages | 5·5·5 | L | W | 3DEP1 | NAIP | OSM | Real park bans drones; game only |
+| 1 | Grand Canyon, South Rim and Colorado River | US-AZ | Mile-deep canyon, river at the bottom, rim villages | 5·5·5 | L | W | US 10 m grid | NAIP 2019 | none needed | Built, below. Real park bans drones; game only |
 | 2 | Matterhorn and Zermatt | CH | Iconic peak, glaciers, car-free village | 5·5·5 | M | B+S | sALTI | SWI | sB3D | Credit swisstopo on screen |
 | 3 | Yosemite Valley | US-CA | Granite walls, El Capitan, Half Dome, waterfalls | 5·5·5 | M | B | 3DEP1 | NAIP | OSM | Park drone ban (real world) |
 | 4 | Manhattan and New York Harbor | US-NY | Skyline, Statue of Liberty, bridges, rivers | 5·5·5 | M | S | 3DEP1 | NAIP | NYC3D | City model free with credit by city law; heavy city |
@@ -51,7 +51,7 @@ check (2026-12-25): Bora Bora, the Faroe Islands, Wadi Rum.
 | 19 | Hallstatt and the Dachstein | AT | Lake village under limestone walls | 5·4·5 | M | B | OOE-DGM | bmap | OSM | Upper Austria terrain CC BY 3.0 |
 | 20 | Innsbruck and the Nordkette | AT | Alpine city with peaks straight above | 5·4·5 | M | B | TIRIS 0.5 m | Tirol 20 cm | OSM | CC BY 4.0, credit Land Tirol |
 | 21 | Courchevel altiport and Trois Vallées | FR | Sloped mountain runway in a ski resort | 5·4·5 | M | B | LHD | BDO | BDT | Airport exception; runway from OurAirports |
-| 22 | Monument Valley | US-AZ / UT | Sandstone buttes on open desert | 4·5·5 | L | W | 3DEP1 | NAIP | none needed | Navajo Nation park rules (real world) |
+| 22 | Monument Valley | US-AZ / UT | Sandstone buttes on open desert | 4·5·5 | L | W | US 10 m grid | NAIP | none needed | Navajo Nation park rules (real world) |
 | 23 | Sydney Harbour, Opera House and Bridge | AU-NSW | Harbour, bridge, Opera House, beaches | 4·5·5 | M | B+S | NSW points | NSW | OSM | State 3D buildings name no licence; bridge and Opera House by hand |
 | 24 | Mount Fuji and Lake Kawaguchi | JP | Perfect volcano cone over lakes | 4·5·5 | L | S | GSI5 | GSI | PLATEAU / OSM | GSI photos PDL 1.0 with credit; Survey Act note open |
 | 25 | Hong Kong Victoria Harbour | HK | Peak above the harbour skyline | 4·5·5 | M | S | GLO30 (+ HK DTM) | S2 | HK3D | Models free with credit; photos need a logo, so S2 |
@@ -136,7 +136,7 @@ check (2026-12-25): Bora Bora, the Faroe Islands, Wadi Rum.
 By the agent that releases maps (copy 2, 2026-12-25), after releasing five maps and trying our heights and photos at some of
 these places:
 
-1. **Grand Canyon.** The cheapest: heights and photos work today, no buildings or licences to settle.
+1. **Grand Canyon** (built 2026-12-29, below). The cheapest: heights and photos only. The photo's year had to be chosen first.
 2. **Hoover Dam.** Small, so good for drones and RC (flown from the ground they stay within 1.5 km). The dam by hand (the
    photo has it lying flat).
 3. **Mont Blanc and Chamonix, before the Matterhorn:** its photos stream today and our heights are nearly right (below).
@@ -192,6 +192,29 @@ Begun 2026-12-26 (Frank's report 1226-VCYSM), not published: `pnpm build-place n
   Quest 3's browser (Medium, 1280×670, not VR), before and after the Capitol, White House and WWII Memorial were made by hand: 4.3 → 4.6 ms a picture right in front
   of the Capitol, 6.9 → 6.6 at the White House, the same at the WWII Memorial (6.0) and from the air (5.7). On phones: PERFORMANCE.md, "National Mall".
 - **Open:** the paths. The photo shows the works at the Lincoln Memorial of 2025.
+
+## Choosing a photo's year
+
+Our national source for the US (`us-naip`, the USGS basemap) shows one flight, whichever is newest there. In steep country the hour of that flight
+decides everything: a wall in black shadow stays black in the game. So look at the years before building, at the place's darkest wall.
+
+- **Where:** Microsoft's [Planetary Computer](https://planetarycomputer.microsoft.com/dataset/naip) serves each NAIP year as map tiles, free and without a key.
+  The USGS's own image service has them too, but answered with errors or after 20 to 60 s.
+- **How:** POST a search to `https://planetarycomputer.microsoft.com/api/data/v1/mosaic/register`; it answers with a `searchid`:
+
+  ```json
+  {"filter-lang":"cql2-json","collections":["naip"],"filter":{"op":"and","args":[
+    {"op":"=","args":[{"property":"collection"},"naip"]},
+    {"op":"=","args":[{"property":"naip:year"},"2019"]},
+    {"op":"=","args":[{"property":"naip:state"},"az"]}]}}
+  ```
+
+  Its tiles are `.../mosaic/<searchid>/tiles/WebMercatorQuad/{z}/{x}/{y}@1x.jpg?collection=naip&assets=image&asset_bidx=image%7C1,2,3`. Open a few at
+  zoom 13 to 15 for each year, then add the chosen one to `defaultSources.ts` (`us-az-naip-2019` is the pattern), name it in the place's `imagerySourceId`, and
+  give its box in `onDemandTiles.ts`, or the streamed ground round the place comes from the other flight.
+- **Slow:** 2 to 8 s a tile, one at a time, so a first build takes a quarter of an hour or more; tiles are kept in the shared cache, and later builds take them from there.
+- **Not settled:** a search may expire (then register it again; the id is part of the source's address). NAIP is public domain, but the service's own
+  [terms](https://planetarycomputer.microsoft.com/terms) are for a preview. Only our builds ask it, never the game; read them before publishing a place made with it.
 
 ## Terrain and photos only is not free
 
@@ -296,7 +319,7 @@ French gorges) need no new building reader: they are the cheapest strong places 
 
 | Code | Source | Licence and terms | Checked |
 |---|---|---|---|
-| NAIP | USDA NAIP, 0.6 m (Hawaii's via NOAA) | Public domain | Repo |
+| NAIP | USDA NAIP, 0.6 m (Hawaii's via NOAA); single years from Planetary Computer ("Choosing a photo's year") | Public domain | Repo |
 | SWI | SWISSIMAGE, 10 cm | swisstopo open data, credit | Read, Repo |
 | BDO | IGN BD ORTHO, 20 cm | Licence Ouverte 2.0 | Repo |
 | PDOK | Beeldmateriaal Nederland | CC BY 4.0 | Repo |

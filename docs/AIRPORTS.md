@@ -179,7 +179,7 @@ Three blocks of points at each place, 2026-12-25. Density: all returns, a square
   `virginia-bridges.json`, `washington-bridges.json` for some 260 parts of bridges and viaducts, 35,000 triangles.
 - **Open:** walls' materials (by size
   now); the ribs of Terminal 2's vaults come out jagged; the airport's photo is soft (1.9 m a pixel): the national service has
-  0.3 m (USGSNAIPPlus), but took 20 to 60 s a request that day.
+  0.3 m (USGSNAIPPlus), but took 20 to 60 s a request that day; Planetary Computer has the same flights as tiles (SIGHTS.md, "Choosing a photo's year").
 - **Learnt for the others:** look at a model before counting on it: a "3D buildings" layer may be blocks. A district needs no
   outlines at all for its buildings. A finer scan can be read to a coarser level (`depth`): 0.6 GB, not 3.
 
