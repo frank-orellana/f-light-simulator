@@ -8,6 +8,7 @@ export const catalogue = {
     size: (x: string, y: string, z: string) => `${x} × ${y} × ${z} m`,
     noCategory: 'None yet', editTip: 'The shelf of the catalogue it is on',
     order: { name: 'By name', size: 'By size', triangles: 'By triangles' }, orderTip: 'Order: by name, the smallest first, or the most triangles first',
+    seasons: { spring: 'Spring', summer: 'Summer', autumn: 'Autumn', winter: 'Winter' }, seasonTip: 'The season forest trees are shown in: their leaves\' colour, or bare in winter. Only to look at: the models keep their summer leaves',
     triangles: (n: string) => `${n} triangles`, total: (high: string, low: string) => `${high} triangles in all, ${low} in low detail`,
     recent: 'Recent', recentTip: 'The models you picked last in this browser', sets: 'Sets', setTip: 'Models from every category that make one kind of map; again for all',
     themes: { japaneseGarden: 'Japanese garden', minigolf: 'Minigolf' }, themesTip: 'The sets of the catalogue it belongs to',

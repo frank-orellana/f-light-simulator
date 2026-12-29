@@ -16,14 +16,17 @@ import { modelBounds, solidBoxes } from '@f-light/core/model/solids';
 import { answerAgent, Refuse } from './agentBridge';
 import { revisionOf, type EditorState } from './agentProtocol';
 import { readCollapsed, keepCollapsed } from './collapsed';
+import { hasSeasons } from './forestTrees';
 import { setLanguage, t } from './i18n';
 import { modelName, nameInSpanish, spanishName } from './i18n/modelNames';
 import ImportPanel from './ImportPanel.vue';
+import { season } from './lastLooked';
 import MaterialsPanel from './MaterialsPanel.vue';
 import ModelCatalogue from './ModelCatalogue.vue';
 import { createModelView, type HandleChange, type HandleMode, type ModelView, type ViewOptions } from './modelView';
 import { deleteModel, importModel, loadModels, loadPieces, loadSurfaces, onModelsChanged, saveModel } from './modelsServer';
 import PartPanel from './PartPanel.vue';
+import SeasonSelect from './SeasonSelect.vue';
 import { dropUnsaved, keepUnsaved, readUnsavedModel, unsavedModelKey, type UnsavedModel } from './unsaved';
 
 setLanguage(null);
@@ -55,7 +58,7 @@ const hovered = ref<string | null>(null);
 /** The groups whose parts the list does not show. */
 const collapsed = ref(new Set<string>());
 const mode = ref<HandleMode>('move');
-const options = ref<ViewOptions>({ detail: 'high', solids: false, person: true, snap: true, seat: false });
+const options = ref<ViewOptions>({ detail: 'high', solids: false, person: true, snap: true, seat: false, season: season.value });
 const message = ref('');
 const busy = ref(false);
 const canUndo = ref(false);
@@ -256,6 +259,8 @@ function setOption(change: Partial<ViewOptions>) {
 const aircraft = computed(() => models.value.filter((m) => m.category === 'aircraft'));
 const besideId = ref('');
 watch([besideId, aircraft], () => setOption({ beside: aircraft.value.find((m) => m.id === besideId.value) }));
+
+watch(season, (next) => setOption({ season: next }));
 
 // ---- Changes not saved yet (unsaved.ts) ----
 
@@ -590,6 +595,7 @@ onBeforeUnmount(() => {
           <option value="">{{ tm.noAircraft }}</option>
           <option v-for="m in aircraft" :key="m.id" :value="m.id">{{ modelName(m.id) }}</option>
         </select>
+        <SeasonSelect v-if="hasSeasons(model)" />
         <button v-if="hasSeat || options.seat" :aria-pressed="options.seat" :title="tm.tips.fromSeat" @click="setOption({ seat: !options.seat })">{{ tm.fromSeat }}</button>
       </span>
       <span class="spacer" />

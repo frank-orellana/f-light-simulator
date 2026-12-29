@@ -9,9 +9,11 @@ import { modelBounds, solidBoxes } from '@f-light/core/model/solids';
 import { t } from './i18n';
 import { modelName } from './i18n/modelNames';
 import { countOf } from './modelCounts';
-import { lastLooked, picked, recent, type Order, type Shelf } from './lastLooked';
+import { hasSeasons } from './forestTrees';
+import { lastLooked, picked, recent, season, type Order, type Shelf } from './lastLooked';
 import { pictureOf, showTurning } from './modelPictures';
 import { FLOWN, MODEL_USES } from './modelUses';
+import SeasonSelect from './SeasonSelect.vue';
 
 const props = defineProps<{ models: readonly Model[]; current?: string; title: string }>();
 const emit = defineEmits<{ pick: [id: string]; close: [] }>();
@@ -92,18 +94,25 @@ const about = computed(() => {
 const large = ref<HTMLCanvasElement>();
 let endTurning: (() => void) | undefined, waiting = 0;
 // A moment later, so that sweeping over the cards does not build every model passed.
-watch([() => looked.value?.model, large], ([model, canvas]) => {
+watch([() => looked.value?.model, large, season], ([model, canvas]) => {
   clearTimeout(waiting);
   waiting = window.setTimeout(() => {
     endTurning?.();
     // Hidden on a narrow screen: nothing to draw.
-    endTurning = model && canvas?.offsetParent ? showTurning(model, canvas) : undefined;
+    endTurning = model && canvas?.offsetParent ? showTurning(model, canvas, season.value) : undefined;
   }, 90);
 }, { flush: 'post' });
 onBeforeUnmount(() => { clearTimeout(waiting); endTurning?.(); });
 
-// Pictures are drawn as their cards come into sight.
+// Pictures are drawn as their cards come into sight, and again for another season.
 const pictures = ref<Record<string, string>>({});
+const asked = new Set<Model>();
+function draw(model: Model) {
+  const its = season.value;
+  asked.add(model);
+  pictureOf(model, its).then((url) => { if (its === season.value) pictures.value[model.id] = url; }).catch(console.error);
+}
+watch(season, () => { for (const model of asked) if (hasSeasons(model)) draw(model); });
 const models = computed(() => new Map(props.models.map((m) => [m.id, m])));
 let watcher: IntersectionObserver | undefined;
 const watched = new WeakSet<Element>();
@@ -139,7 +148,7 @@ onMounted(() => {
       const id = (target as HTMLElement).dataset.id!, model = models.value.get(id);
       if (!isIntersecting || !model) continue;
       watcher!.unobserve(target);
-      pictureOf(model).then((url) => { pictures.value[id] = url; }).catch(console.error);
+      draw(model);
     }
   }, { root: dialog.value!.querySelector('.cards') });
   watchCards();
@@ -155,6 +164,7 @@ onBeforeUnmount(() => watcher?.disconnect());
         <input ref="search" v-model="query" type="search" :placeholder="tc.search" :aria-label="tc.search" :title="tc.searchTip" spellcheck="false" @keydown.enter="pickFirst" @keydown.left.stop @keydown.right.stop>
         <span class="count" aria-live="polite" :title="total">{{ tc.found(found.length) }}</span>
         <select v-model="order" @keydown.stop :title="tc.orderTip" :aria-label="tc.orderTip"><option v-for="k in (['name', 'size', 'triangles'] as const)" :key="k" :value="k">{{ tc.order[k] }}</option></select>
+        <SeasonSelect v-if="found.some((e) => hasSeasons(e.model))" @keydown.stop />
         <button :title="tc.closeTip" :aria-label="tc.closeTip" @click="emit('close')">✕</button>
       </header>
       <div class="kinds" role="group" :aria-label="tc.category">

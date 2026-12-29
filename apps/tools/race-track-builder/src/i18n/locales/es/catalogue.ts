@@ -8,6 +8,7 @@ export const catalogue = {
     size: (x: string, y: string, z: string) => `${x} × ${y} × ${z} m`,
     noCategory: 'Ninguna aún', editTip: 'El estante del catálogo donde está',
     order: { name: 'Por nombre', size: 'Por tamaño', triangles: 'Por triángulos' }, orderTip: 'Orden: por nombre, los más pequeños primero o los de más triángulos primero',
+    seasons: { spring: 'Primavera', summer: 'Verano', autumn: 'Otoño', winter: 'Invierno' }, seasonTip: 'La estación en que se muestran los árboles de bosque: el color de sus hojas, o sin ellas en invierno. Solo para verlos: los modelos conservan sus hojas de verano',
     triangles: (n: string) => `${n} triángulos`, total: (high: string, low: string) => `${high} triángulos en total, ${low} con poco detalle`,
     recent: 'Recientes', recentTip: 'Los últimos modelos que elegiste en este navegador', sets: 'Conjuntos', setTip: 'Modelos de todas las categorías para un tipo de mapa; otra vez para todos',
     themes: { japaneseGarden: 'Jardín japonés', minigolf: 'Minigolf' }, themesTip: 'Los conjuntos del catálogo a los que pertenece',

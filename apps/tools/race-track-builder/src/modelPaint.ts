@@ -5,6 +5,7 @@ import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import type { Scene } from '@babylonjs/core/scene';
 import { CUTOUT, type Model } from '@f-light/core/model/model';
+import { leafLook, type Season } from './forestTrees';
 
 /** The scene's materials by name; paint makes or changes them to a model's. */
 export function createPaint(scene: Scene) {
@@ -16,8 +17,8 @@ export function createPaint(scene: Scene) {
     if (!t) textures.set(file, t = new Texture(`/builder-api/surfaces/${encodeURIComponent(file)}`, scene, { invertY: false }));
     return t;
   };
-  /** The same numbers the glTF file gets (asset-pipeline/models/glb.ts), as Babylon's loader takes them. */
-  function paint(next: Model) {
+  /** The same numbers the glTF file gets (asset-pipeline/models/glb.ts), as Babylon's loader takes them; leaves in the season's colour. */
+  function paint(next: Model, season: Season = 'summer') {
     for (const [name, look] of Object.entries(next.materials)) {
       let m = materials.get(name);
       if (!m) {
@@ -25,7 +26,8 @@ export function createPaint(scene: Scene) {
         m.sideOrientation = Material.ClockWiseSideOrientation; // core's triangles go round the other way than Babylon's own
       }
       const colour = Color3.FromHexString(look.colour).toLinearSpace();
-      m.albedoColor = colour;
+      const turned = leafLook(next, name, season);
+      m.albedoColor = turned && turned !== 'bare' ? colour.multiplyByFloats(...turned) : colour;
       m.metallic = look.metal ?? 0;
       m.roughness = look.rough ?? 0.6;
       m.emissiveColor = colour.scale(look.glow ?? 0);

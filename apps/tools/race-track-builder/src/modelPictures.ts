@@ -14,6 +14,7 @@ import { withoutCovered } from '@f-light/core/model/covered';
 import { modelMeshes, type Pieces } from '@f-light/core/model/mesh';
 import type { Model } from '@f-light/core/model/model';
 import { modelBounds } from '@f-light/core/model/solids';
+import { hasSeasons, leafLook, type Season } from './forestTrees';
 import { createPaint } from './modelPaint';
 import { piecesOf } from './modelPieces';
 
@@ -31,16 +32,16 @@ function studio() {
   const engine = new Engine(canvas, true, { preserveDrawingBuffer: true, useHighPrecisionMatrix: true });
   new Scene(engine);
   /** One model, alone in a scene of its own. */
-  function stage(model: Model, pieces: Pieces | undefined) {
+  function stage(model: Model, pieces: Pieces | undefined, season: Season) {
     const scene = new Scene(engine);
     scene.clearColor = new Color4(0.16, 0.23, 0.3, 1);
     const sky = new HemisphericLight('sky', Vector3.Up(), scene);
     sky.groundColor = new Color3(0.45, 0.47, 0.5);
     new DirectionalLight('sun', new Vector3(-0.35, -1, -0.65), scene).intensity = 2.2;
     const { materials, paint } = createPaint(scene);
-    paint(model);
+    paint(model, season);
     for (const part of withoutCovered(modelMeshes(model, 'high', pieces), model.materials)) {
-      if (part.seen === 'never' || part.seen === 'pilot') continue;
+      if (part.seen === 'never' || part.seen === 'pilot' || leafLook(model, part.material, season) === 'bare') continue;
       const mesh = new Mesh(part.part, scene);
       Object.assign(new VertexData(), { positions: part.positions, normals: part.normals, uvs: part.uvs, indices: part.indices }).applyToMesh(mesh);
       mesh.material = materials.get(part.material)!;
@@ -56,8 +57,8 @@ function studio() {
     scene.render();
   };
   return {
-    async picture(model: Model): Promise<string> {
-      const { scene } = stage(model, await piecesOf(model));
+    async picture(model: Model, season: Season): Promise<string> {
+      const { scene } = stage(model, await piecesOf(model), season);
       try {
         // Asked often: Babylon's own whenReadyAsync looks only every 100 ms.
         while (!scene.isReady()) await new Promise((soon) => { setTimeout(soon, 5); });
@@ -68,7 +69,7 @@ function studio() {
       }
     },
     /** Shows the model turning on a canvas of the page; gives what ends it. */
-    turning(model: Model, on: HTMLCanvasElement): () => void {
+    turning(model: Model, on: HTMLCanvasElement, season: Season): () => void {
       const out = on.getContext('2d')!;
       Object.assign(on, LARGE);
       const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -87,7 +88,7 @@ function studio() {
       };
       piecesOf(model).then((pieces) => {
         if (ended) return;
-        staged = stage(model, pieces);
+        staged = stage(model, pieces, season);
         frame = requestAnimationFrame(next);
       }).catch(console.error);
       return () => { ended = true; cancelAnimationFrame(frame); staged?.scene.dispose(); };
@@ -97,21 +98,25 @@ function studio() {
 
 let made: ReturnType<typeof studio> | undefined;
 const theStudio = () => (made ??= studio());
-const pictures = new WeakMap<Model, Promise<string>>();
+/** By model, then season: one for all but forest trees. */
+const pictures = new WeakMap<Model, Map<Season, Promise<string>>>();
 /** What waits to be drawn. The last asked for goes first: it is what is in sight now. */
 const toDraw: (() => Promise<void>)[] = [];
 let drawing = false;
 
 /** A model's picture as an address for an img; one is drawn at a time, so the page stays responsive. */
-export function pictureOf(model: Model): Promise<string> {
-  let picture = pictures.get(model);
+export function pictureOf(model: Model, wanted: Season): Promise<string> {
+  const season = hasSeasons(model) ? wanted : 'summer';
+  let its = pictures.get(model);
+  if (!its) pictures.set(model, its = new Map());
+  let picture = its.get(season);
   if (!picture) {
     picture = new Promise((resolve, reject) => {
       toDraw.push(async () => {
-        try { resolve(await theStudio().picture(model)); } catch (e) { reject(e); }
+        try { resolve(await theStudio().picture(model, season)); } catch (e) { reject(e); }
       });
     });
-    pictures.set(model, picture);
+    its.set(season, picture);
     if (!drawing) drawAll().catch(console.error);
   }
   return picture;
@@ -125,4 +130,4 @@ async function drawAll() {
 }
 
 /** Shows a model large and turning on a canvas, until the function it gives is called. */
-export const showTurning = (model: Model, on: HTMLCanvasElement) => theStudio().turning(model, on);
+export const showTurning = (model: Model, on: HTMLCanvasElement, season: Season) => theStudio().turning(model, on, season);

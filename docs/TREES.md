@@ -143,6 +143,8 @@ changed in the editor.
 - Each has an outside piece for the wood and one for the leaves, in high (556 to 4546 triangles) and low
   detail (at most 490), and simple solid shapes. The Blender oaks had about 30,000 triangles: they have
   fewer, larger leaf cards.
+- The model editor and the catalogue show them in each season (MODELS.md, "The catalogue"); the game has summer and
+  autumn, for its forests only.
 - Leaves are cards with a see-through picture (MODELS.md, "Pictures"), shared by the trees, in
   `models/surfaces`. No normal maps: models have none.
 - The forests' leaf clumps turn to face the camera; a model's cannot. So the cedar's are set round a

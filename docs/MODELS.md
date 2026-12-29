@@ -182,6 +182,10 @@ place one on a map or swap one for another.
 - **The one looked at** (pointed at, or with the focus) is large at the side, turning, with its size, triangles,
   solid boxes, where it came from, and the released maps and courses that use it: a model on none is in no build.
 - **Pictures** are drawn from the models as they come into sight, so there are no files to update.
+- **Season** (forest trees, here and in the editor's bar): shows them in spring, summer, autumn or winter. It
+  changes only what is shown, never the model: materials named `leaves` or `needle…` take the season's colour, and in
+  winter the leaves of all but the evergreens go. A new tree counts as an oak unless its needles are named so or it has
+  a line in `forestTrees.ts` (`TURNS`).
 - **Names:** English reads the id (`crawlTunnel` is "Crawl tunnel"); Spanish is in
   `src/i18n/modelNames.es.ts`, and a test finds a built-in model without one.
   A tree made from one of the game's forests has its kind there after its name: "Maple tree (round)" (`forestTrees.ts`).

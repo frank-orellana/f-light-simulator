@@ -27,6 +27,7 @@ import { modelBounds, solidBoxes } from '@f-light/core/model/solids';
 import type { PropBox } from '@f-light/core/props';
 import type { Axes } from '@f-light/core/turn';
 import type { EditorState, Side } from './agentProtocol';
+import { leafLook, type Season } from './forestTrees';
 import { createPaint } from './modelPaint';
 
 const SETTLED_MS = 400;
@@ -53,7 +54,7 @@ export interface ModelViewEvents {
   /** The picked part's handles moved, since the drag began; done: let go. */
   drag(change: HandleChange, done: boolean): void;
 }
-export interface ViewOptions { detail: Detail; solids: boolean; person: boolean; snap: boolean; seat: boolean; /** Another model stood beside it, for scale. */ beside?: Model }
+export interface ViewOptions { detail: Detail; solids: boolean; person: boolean; snap: boolean; seat: boolean; season: Season; /** Another model stood beside it, for scale. */ beside?: Model }
 
 export interface ModelView {
   show(model: Model): void;
@@ -150,7 +151,7 @@ export function createModelView(canvas: HTMLCanvasElement, events: ModelViewEven
   let picked: string | null = null;
   let hovered: string | null = null;
   let mode: HandleMode = 'move';
-  let options: ViewOptions = { detail: 'high', solids: false, person: true, snap: true, seat: false };
+  let options: ViewOptions = { detail: 'high', solids: false, person: true, snap: true, seat: false, season: 'summer' };
   let drawn: Mesh[] = [];
   const pilotOnly = new Set<Mesh>();
   let boxes: Mesh[] = [];
@@ -200,10 +201,11 @@ export function createModelView(canvas: HTMLCanvasElement, events: ModelViewEven
     boxes = [];
     pilotOnly.clear();
     if (!model) return;
-    paint(model);
+    paint(model, options.season);
     const meshes = modelMeshes(model, options.detail, pieces);
     for (const part of still ? withoutCovered(meshes, model.materials) : meshes) {
       if (options.seat && (part.seen === 'outside' || part.seen === 'never')) continue;
+      if (leafLook(model, part.material, options.season) === 'bare') continue;
       const mesh = meshOf(part, materials);
       mesh.metadata = part.part;
       drawn.push(mesh);
