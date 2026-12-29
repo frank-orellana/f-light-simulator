@@ -365,7 +365,7 @@ All optional, so other lessons are unchanged:
   holds: `speed`, `height`, `wings`, `hover`, `straight`, `taxi`, `easy`; the player's input on those axes is
   replaced, not added), `after` (the notice or "Good!" as a banner for `seconds`, in place of
   `STEP_COMPLETE_PAUSE`), `fade` (with `teleportOnEnter`; the snapshot's `fade` 0..1: VR a dark
-  sphere round the head, flat a full-window fade), `sceneStart` (a failure goes back to the
+  sphere round the head, its size taken from the near plane, which cuts whatever is close; flat a full-window fade), `sceneStart` (a failure goes back to the
   nearest such step).
 - `StepFail` `{ kind: 'timeout', seconds }`; `LessonDefinition.hud: 'minimal'` (no flight
   readouts) and `lockView`.

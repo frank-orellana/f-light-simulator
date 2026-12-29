@@ -48,7 +48,7 @@ import { createAirfieldAids, type AirfieldAids } from './airfieldAids';
 import { createPreviewMarkers } from './previewMarkers';
 import { createRadioScreen } from './radioScreen';
 import { VR_FOVEATION } from './xr';
-import { createXrPanels, type VrPanelsFrame, type XrPanels } from './xrPanels';
+import { VR_NEAR, createXrPanels, type VrPanelsFrame, type XrPanels } from './xrPanels';
 import { buildCabin, type Cabin } from './cabin';
 import { drawInOwnDepth, drawOwnParts } from './ownDepth';
 import { isMovingPart, moveParts, PROP_DISC, type MovingModel } from './movingParts';
@@ -557,8 +557,6 @@ export function startRenderer(
   /** The eyes in the world; never lower than this over the ground, m at the player's full size. */
   const vrEye = new Vector3();
   const VR_EYE_FLOOR = 0.1;
-  /** The headset's near clip at most this, m at the player's full size: nearer than the remotes in the hands. */
-  const VR_NEAR = 0.15;
   /** xr-standard: the grip is the second button (it moves boards in VR: xrPanels.ts). */
   const XR_GRIP = 1;
   /** The remotes' pointing rays, kept from frame to frame. */

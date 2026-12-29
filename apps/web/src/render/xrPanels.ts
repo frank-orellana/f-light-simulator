@@ -123,6 +123,10 @@ export interface VrPanelsFrame {
 const PANEL_GROUP = 2;
 /** The fade, after the boards. */
 const FADE_GROUP = 3;
+/** The headset's near clip at most this, m at the player's full size: nearer than the remotes in the hands. */
+export const VR_NEAR = 0.15;
+/** The fade's sphere, m: far outside the near plane, which cut a small one to a disc with the scene bright round it. */
+const FADE_DIAMETER = VR_NEAR * 40;
 /** Where the readouts sit from the seat, m at full size: low and ahead, tilted to the eyes. */
 const READOUTS_AT = new Vector3(0.4, -0.3, 0.45);
 const READOUTS_TURN = Math.atan2(0.4, 0.45), READOUTS_TILT = 0.5;
@@ -294,7 +298,7 @@ export function createXrPanels(scene: Scene, seat: TransformNode) {
   guide.mesh.setEnabled(false);
   let shownGuide = '';
   // The scene change's fade: a black sphere round the head, drawn last, over the boards too.
-  const fadeSphere = CreateSphere('vr-fade', { diameter: 0.5, segments: 8, sideOrientation: 1 /* back side, seen from inside */ }, scene);
+  const fadeSphere = CreateSphere('vr-fade', { diameter: FADE_DIAMETER, segments: 8, sideOrientation: 1 /* back side, seen from inside */ }, scene);
   fadeSphere.parent = root;
   fadeSphere.isPickable = false;
   fadeSphere.renderingGroupId = FADE_GROUP;
