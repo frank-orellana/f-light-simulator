@@ -77,6 +77,13 @@ const GRAND_CANYON: Record<string, Scene> = {
   canyonRiver: { eye: [900, -1628, 1340], look: [300, -1603, 1150] },
   canyonFlight: { from: [1300, -4300], to: [1900, -1000], up: 100, frames: 900 },
 };
+/** With ?map=monument-valley: from the visitor centre's start, from the airplane's, close to West Mitten, and past the three buttes. */
+const MONUMENT_VALLEY: Record<string, Scene> = {
+  valleyMittens: { eye: [-1494, 165, -1914], look: [900, 200, -1450] },
+  valleyFromAir: { eye: [-3500, 520, -2800], look: [0, 250, -1200] },
+  valleyWestMitten: { eye: [60, 110, -1330], look: [0, 140, -1130] },
+  valleyFlight: { from: [-1400, -1700], to: [2200, -1700], up: 100, frames: 900 },
+};
 /** With ?map=lszh: over Zurich airport, towards the Alps, where there are distant mountains to draw. */
 const ZURICH: Record<string, Scene> = {
   zurichSouth: { eye: [2816, 146, 168], look: [2470, 130, -4000] },
@@ -84,7 +91,7 @@ const ZURICH: Record<string, Scene> = {
   zurichFlight: { from: [2800, 1500], to: [2550, -1500], up: 150, frames: 900 },
 };
 const params = new URLSearchParams(location.search);
-const SCENES = { kbos: BOSTON, ksfo: SAN_FRANCISCO, 'national-mall': NATIONAL_MALL, 'grand-canyon': GRAND_CANYON, lszh: ZURICH }[params.get('map') ?? ''] ?? MARSHFIELD;
+const SCENES = { kbos: BOSTON, ksfo: SAN_FRANCISCO, 'national-mall': NATIONAL_MALL, 'grand-canyon': GRAND_CANYON, 'monument-valley': MONUMENT_VALLEY, lszh: ZURICH }[params.get('map') ?? ''] ?? MARSHFIELD;
 const FRAMES = 240;
 const MAX_SECONDS = 15; // a scene on a slow device ends here
 /** A frame this long is the device asleep or away, not the game: the scene is done again. */
