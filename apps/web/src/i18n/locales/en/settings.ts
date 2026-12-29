@@ -150,7 +150,7 @@ export const settings = {
     antialias: 'Anti-aliasing',
     antialiasNote: 'Smooths jagged edges. Changing it restarts the 3D view.',
     fov: 'Field of view',
-    fovNote: 'Wider or narrower than each aircraft\'s own setting. The Ground view zooms by itself to keep the aircraft in sight; this is on top of that.',
+    fovNote: 'Wider or narrower than each aircraft\'s own setting. The Ground view zooms by itself to keep the aircraft in sight; its value is a share of that field of view: 50% shows everything twice as large.',
     degrees: (n: string) => `${n}°`,
   },
   keyboard: 'Keyboard',

@@ -99,7 +99,7 @@ accessibility and small screens. The split, driven by `TrainingSnapshot`:
    follows without turning, and fades before the aircraft turns far; Frank tries it first).
    Otherwise a lesson's view in VR is `ground` (RC) or `cockpit` (full size and FPV).
 3. **No auto-zoom or forced camera turns in VR Ground view.** On a flat screen Ground view turns
-   and zooms to the model (`render/cameras.ts`); in WebXR the head does, so RC lessons keep
+   and zooms to the model, off it where the player looks (`render/cameras.ts`); in WebXR the head does, so RC lessons keep
    markers within ~15–150 m of `FieldMap.pilot`.
 4. **What comes along does so lazily, by the head's heading only** (`render/xrFollow.ts`): still while the head
    moves a little, then a glide; never its tilt, or looking down at a board would push it away. The radio of the

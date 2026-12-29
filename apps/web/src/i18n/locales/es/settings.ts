@@ -148,7 +148,7 @@ export const settings: typeof enSettings = {
     antialias: 'Antialiasing',
     antialiasNote: 'Suaviza los bordes dentados. Al cambiarlo se reinicia la vista 3D.',
     fov: 'Campo de visión',
-    fovNote: 'Más amplio o más estrecho que el ajuste propio de cada aeronave. La vista desde tierra ajusta el zoom sola para no perder de vista la aeronave; esto se suma a ese zoom.',
+    fovNote: 'Más amplio o más estrecho que el ajuste propio de cada aeronave. La vista desde tierra ajusta el zoom sola para no perder de vista la aeronave; su valor es una parte de ese campo de visión: con 50% todo se ve el doble de grande.',
     degrees: (n: string) => `${n}°`,
   },
   keyboard: 'Teclado',

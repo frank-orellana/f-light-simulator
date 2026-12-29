@@ -8,7 +8,7 @@ import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Scene } from '@babylonjs/core/scene';
 import type { AirplaneLook } from '@f-light/core/aircraft';
 import { groundZoom, type FovView } from '@f-light/core/settings';
-import { lookAhead, type Look } from '@f-light/core/look';
+import { isAhead, lookAhead, turnedAim, type Look } from '@f-light/core/look';
 import type { View } from './views';
 
 /** Radio screen picture-in-picture also uses the RC model's onboard camera. */
@@ -75,7 +75,8 @@ export interface CameraRig {
    * fov: degrees the player added to each view's field of view; crashed: the chase camera
    * circles the aircraft instead of following it; look: where the player turned the view
    * (look.ts): from the cockpit and onboard the head turns, behind it the chase camera goes
-   * round the aircraft and up over it. The ground view always follows the aircraft.
+   * round the aircraft and up over it. The ground view follows the aircraft, and the look aims
+   * it off the aircraft by those angles.
    */
   update(view: CameraView, dt: number, fov: Record<FovView, number>, crashed?: boolean, look?: Look, shake?: number, landed?: boolean, headset?: boolean): void;
   /**
@@ -145,6 +146,7 @@ export function createCameraRig(
     camera.setTarget(target);
   }
 
+  const aim = new Vector3();
   /** Camera fixed to the aircraft at a body-frame offset, tilted down by pitchDown (rad). */
   let shakeTime = 0;
   /** The camera's turn on board (from the ground and behind it has none), and one to turn it by: kept, nothing new each frame. */
@@ -282,8 +284,11 @@ export function createCameraRig(
     const cockpit = view === 'cockpit' ? aircraft?.cockpit : undefined;
     camera.minZ = cockpit?.fpv ? OWN_NEAR : cockpit?.cabin ? 0.15 : view === 'onboard' ? 0.02 : view === 'cockpit' ? 0.05 : FARTHEST_NEAR;
     if (view === 'ground' || !aircraft) {
-      // Standing beside the runway (an RC pilot or a spectator), eyes following the aircraft.
-      lookAt(PILOT, plane.position);
+      // Standing beside the runway (an RC pilot or a spectator), eyes following the aircraft, or
+      // as far off it as the player turned them. Not in a headset, whose player turns their head.
+      const off = view === 'ground' && !headset && !isAhead(turn);
+      const { x, y, z } = plane.position;
+      lookAt(PILOT, off ? turnedAim(x - PILOT.x, y - PILOT.y, z - PILOT.z, turn, aim).addInPlace(PILOT) : plane.position);
       camera.fov = groundFieldOfView(aircraft, Vector3.Distance(camera.position, plane.position), fov.ground);
       return;
     }

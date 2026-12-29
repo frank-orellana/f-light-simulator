@@ -31,7 +31,7 @@ import type { AircraftState } from '@f-light/core/flightModel';
 import { buffetOf } from '@f-light/core/sound';
 import type { PartCallout, TrainingMarker } from '@f-light/core/training';
 import type { FovView, GraphicsSettings, RenderScale, SceneryDetail, Season } from '@f-light/core/settings';
-import { COCKPIT_LAYER, EXTERIOR_LAYER, PILOT, createCameraRig, fieldOfView, type SolidAt } from './cameras';
+import { COCKPIT_LAYER, EXTERIOR_LAYER, PILOT, createCameraRig, fieldOfView, groundFieldOfView, type SolidAt } from './cameras';
 import type { View } from './views';
 import { createBoundary } from './boundary';
 import { buildField, inFront, type Field } from './field';
@@ -169,8 +169,10 @@ export interface Renderer {
   setDebugLayers(layers: Partial<DebugLayers>): void;
   /** Dev preview: active camera world position [x, y, z]. */
   cameraPosition(): Vec3;
-  /** The field of view drawn for a view with this change applied, in degrees. */
-  fieldOfView(view: Exclude<FovView, 'ground'>, changeDegrees: number): number;
+  /** The field of view drawn for a view with this change applied, in degrees; the ground view's at the aircraft's distance now. */
+  fieldOfView(view: FovView, changeDegrees: number): number;
+  /** The main camera as last drawn: its vertical field of view and how far up it looks, rad. */
+  aim(): { fov: number; pitch: number };
   /**
    * Where a world point is on screen, as the main camera last saw it: x and y -1..1 from the
    * centre (right, up), stretched past 1 off screen; ahead false when it is behind the camera
@@ -1045,7 +1047,13 @@ export function startRenderer(
     screenPoint,
     cost: () => cost,
     info: () => ({ gpu: engine.getGlInfo().renderer, width: engine.getRenderWidth(), height: engine.getRenderHeight() }),
-    fieldOfView: (view, changeDegrees) => fieldOfView(current, view, changeDegrees) * (180 / Math.PI),
+    fieldOfView: (view, changeDegrees) => (view === 'ground'
+      ? groundFieldOfView(current, Vector3.Distance(PILOT, plane.position), changeDegrees)
+      : fieldOfView(current, view, changeDegrees)) * (180 / Math.PI),
+    aim() {
+      main.camera.getDirectionToRef(AHEAD, facing);
+      return { fov: main.camera.fov, pitch: Math.atan2(facing.y, Math.hypot(facing.x, facing.z)) };
+    },
     setDrawing(on) {
       drawing = on;
     },

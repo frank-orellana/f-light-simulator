@@ -95,7 +95,6 @@ export const flight = {
   // fpv: a drone's cockpit view, through its camera.
   views: { ground: 'Ground', cockpit: 'Cockpit', chase: 'Chase', fpv: 'FPV' },
   zoomHint: (view: string, angle: string, change: string) => `${view} field of view: ${angle} (${change})`,
-  zoomTimes: (view: string, times: string) => `${view} zoom: ${times}×`,
   checklist: {
     title: 'Checklist',
     note: 'Tap an item to tick it.',

@@ -49,6 +49,34 @@ export const turnLook = (look: Look, right: number, up: number): Look => ({
   yaw: wrap(look.yaw + right), pitch: Math.max(LOOK_DOWN, Math.min(LOOK_UP, look.pitch + up)), still: 0,
 });
 
+/** How near straight up or down an aim turned by the look goes, rad: past it the horizon would flip. */
+const STEEPEST = 1.55;
+
+/**
+ * The line of sight (x, y, z) from the eyes, turned by the look: right and up by its angles, the
+ * horizon level, never past straight up or down, as long as before. Fills out and returns it.
+ */
+export function turnedAim<T extends { x: number; y: number; z: number }>(x: number, y: number, z: number, look: Look, out: T): T {
+  const flat = Math.hypot(x, z), far = Math.hypot(flat, y);
+  const yaw = Math.atan2(x, z) + look.yaw;
+  const pitch = Math.max(-STEEPEST, Math.min(STEEPEST, Math.atan2(y, flat) + look.pitch));
+  out.x = far * Math.cos(pitch) * Math.sin(yaw);
+  out.y = far * Math.sin(pitch);
+  out.z = far * Math.cos(pitch) * Math.cos(yaw);
+  return out;
+}
+
+/**
+ * How far a drag of x, y px (right and down positive) turns a view that stands in one spot, right
+ * and up, rad, so that the picture stays under the finger whatever its lens: fov its vertical
+ * field of view (rad), height the picture's (px), pitch where it looks (rad: near straight up or
+ * down the same turn moves the picture less, so it turns more). Dragged left, it turns right.
+ */
+export function dragAim(x: number, y: number, fov: number, height: number, pitch: number) {
+  const perPixel = 2 * Math.tan(fov / 2) / height;
+  return { right: -x * perPixel / Math.max(0.3, Math.cos(pitch)), up: y * perPixel };
+}
+
 /** A quick view: side and up held past the dead zone pick it; nothing held is straight ahead. */
 function quickView(side: number, up: number): Look {
   const s = Math.abs(side) > LOOK_DEAD ? Math.sign(side) : 0;

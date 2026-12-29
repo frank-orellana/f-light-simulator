@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isAhead, LOOK_DOWN, LOOK_RATE, LOOK_STAY, LOOK_UP, lookAhead, QUICK_UP, stepLook, turnLook } from '../src/look.ts';
+import { dragAim, isAhead, LOOK_DOWN, LOOK_RATE, LOOK_STAY, LOOK_UP, lookAhead, QUICK_UP, stepLook, turnedAim, turnLook } from '../src/look.ts';
 import { inputsTaken } from '../src/auxGroups.ts';
 import { readControls, type Binding } from '../src/input.ts';
 
@@ -69,4 +69,32 @@ test('turned by a finger it goes as far as the finger, within the limits, and th
   assert.equal(look.yaw, 0.5, 'a moment where it was put');
   for (let i = 0; i < 300; i++) look = stepLook(look, 0, 0, 1 / 60);
   assert.ok(isAhead(look));
+});
+
+test('an aim turned by the look: its angles added, the horizon level, never past straight up or down', () => {
+  const out = { x: 0, y: 0, z: 0 };
+  const at = (x: number, y: number, z: number, yaw: number, pitch: number) => {
+    turnedAim(x, y, z, { yaw, pitch, still: 0 }, out);
+    return { yaw: Math.atan2(out.x, out.z), pitch: Math.atan2(out.y, Math.hypot(out.x, out.z)), far: Math.hypot(out.x, out.y, out.z) };
+  };
+  const near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-9, `${a} is ${b}`);
+  const turned = at(30, 40, 0, 0.3, -0.2); // due east, up over a 3-4-5 triangle
+  near(turned.yaw, Math.PI / 2 + 0.3);
+  near(turned.pitch, Math.atan2(4, 3) - 0.2);
+  near(turned.far, 50);
+  near(at(0, 40, 30, 0, 1.2).pitch, 1.55);
+  near(at(0, -40, 30, 0, -1.0).pitch, -1.55);
+  near(at(0, 40, 30, 0, 1.2).yaw, 0); // still facing the same way, not over the top
+});
+
+test('a drag on a view that stands in one spot: the picture stays under the finger, whatever the lens', () => {
+  const near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-9, `${a} is ${b}`);
+  for (const fov of [0.02, 0.8]) {
+    const { right, up } = dragAim(-40, 25, fov, 800, 0);
+    near(right, 40 * 2 * Math.tan(fov / 2) / 800);
+    near(up, 25 * 2 * Math.tan(fov / 2) / 800);
+  }
+  assert.ok(dragAim(10, 0, 0.8, 800, 0).right < 0, 'dragged right, the view turns left');
+  near(dragAim(10, 0, 0.8, 800, 1).right, dragAim(10, 0, 0.8, 800, 0).right / Math.cos(1));
+  near(dragAim(10, 0, 0.8, 800, 1.55).right, dragAim(10, 0, 0.8, 800, 0).right / 0.3); // never a spin straight up
 });

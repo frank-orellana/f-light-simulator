@@ -479,7 +479,7 @@ async function importFile(e: Event) {
                   type="range" :min="-FOV_RANGE" :max="FOV_RANGE" step="1" :value="profile.graphics.fov[v]" :aria-label="t.views[v]"
                   @input="setFov(v, Number(($event.target as HTMLInputElement).value))"
                 >
-                <output>{{ v === 'ground' ? `${groundZoom(profile.graphics.fov[v]).toFixed(1)}×` : signedDegrees(profile.graphics.fov[v]) }}</output>
+                <output>{{ v === 'ground' ? t.graphics.percent(Math.round(100 / groundZoom(profile.graphics.fov[v]))) : signedDegrees(profile.graphics.fov[v]) }}</output>
               </div>
             </div>
             <p class="note">{{ t.graphics.fovNote }}</p>

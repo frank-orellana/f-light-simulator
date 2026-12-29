@@ -1,8 +1,8 @@
 // Goggles mode, view toasts/hints, look-around, and zoom/drag gestures (extracted from App.vue).
 import { computed, onBeforeUnmount, ref, watch, type Ref } from 'vue';
-import { isAhead, lookAhead, stepLook, turnLook } from '@f-light/core/look';
+import { dragAim, isAhead, lookAhead, stepLook, turnLook } from '@f-light/core/look';
 import type { Profile } from '@f-light/core/profile';
-import { FOV_RANGE, groundZoom, type GraphicsSettings } from '@f-light/core/settings';
+import { FOV_RANGE, type GraphicsSettings } from '@f-light/core/settings';
 import { signedDegrees, t } from '../i18n';
 import type { ConnectedPad } from '../input/gamepad';
 import { reportAsyncError } from '../platform/errors';
@@ -113,22 +113,30 @@ export function useViewControls(deps: ViewControlsDeps) {
     const fov = deps.profile.value.graphics.fov;
     zoomRaw = Math.max(-FOV_RANGE, Math.min(FOV_RANGE, (zoomRaw ?? fov[current]) + degrees));
     fov[current] = Math.round(zoomRaw);
-    if (current === 'ground') { // its angle follows the aircraft's distance: the player's part only
-      showHint(t.zoomTimes(t.views.ground, groundZoom(fov.ground).toFixed(1)));
-      return;
-    }
     // The angle itself, not only the change: zooming out always makes it larger.
-    const angle = Math.round(deps.getRenderer()?.fieldOfView(current, fov[current]) ?? 0);
+    const renderer = deps.getRenderer();
+    const angle = renderer?.fieldOfView(current, fov[current]) ?? 0;
+    // The ground view's own angle follows the aircraft's distance, and the setting scales it: its
+    // change is what that comes to now. Its long lens is a few degrees: tenths there.
+    const own = current === 'ground' ? renderer?.fieldOfView(current, 0) ?? 0 : angle - fov[current];
+    const places = current === 'ground' && Math.min(angle, own) < 10 ? 1 : 0;
+    const change = Number((Number(angle.toFixed(places)) - Number(own.toFixed(places))).toFixed(places));
     const name = t.views[deps.flownFpv() && current === 'cockpit' ? 'fpv' : current];
-    showHint(t.zoomHint(name, t.graphics.degrees(String(angle)), signedDegrees(fov[current])));
+    showHint(t.zoomHint(name, t.graphics.degrees(angle.toFixed(places)), signedDegrees(current === 'ground' ? change : fov[current])));
   }
-  /** The picture goes along with the finger or the mouse: dragged left, the view turns right. The ground view follows the aircraft. */
+  /** The picture goes along with the finger or the mouse: dragged left, the view turns right. */
   function dragLook(x: number, y: number) {
-    if (!deps.flying.value || deps.view.value === 'ground') return;
+    const renderer = deps.getRenderer();
+    if (!deps.flying.value || !renderer) return;
     lookHeld = true;
     const turn = DRAG_TURN / Math.min(innerWidth, innerHeight);
-    viewLook = turnLook(viewLook, -x * turn, y * turn);
-    deps.getRenderer()?.setLook(viewLook);
+    let by = { right: -x * turn, up: y * turn };
+    if (deps.view.value === 'ground') { // its lens may be a few degrees: by the picture, not the screen's size
+      const { fov, pitch } = renderer.aim();
+      by = dragAim(x, y, fov, innerHeight, pitch);
+    }
+    viewLook = turnLook(viewLook, by.right, by.up);
+    renderer.setLook(viewLook);
   }
   function zoomDone() {
     zoomRaw = undefined;
