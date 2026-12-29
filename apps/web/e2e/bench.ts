@@ -31,7 +31,7 @@
 // as on a phone with a slow GPU; not checked against the baseline).
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { hostname, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -99,6 +99,9 @@ function buildRef(ref: string) {
   try {
     if (!existsSync(join(tree, 'apps/web/src/dev/bench.ts'))) throw new Error(`${ref} is from before the benchmark: it can't be compared.`);
     run(tree, 'pnpm install --prefer-offline --frozen-lockfile');
+    // Not in git: a phone or headset draws them, so both builds have this copy's.
+    const tiles = 'apps/web/public/tiles';
+    if (existsSync(join(repo, tiles))) cpSync(join(repo, tiles), join(tree, tiles), { recursive: true });
     return build(join(tree, 'apps/web'), sha.slice(0, 7));
   } finally {
     removeTree(tree);
