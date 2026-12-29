@@ -40,7 +40,7 @@ In an aircraft: role 'wing'|'stabiliser'|'fin'|'fuselage'|'propeller'|'rotor'|'t
 box: size [w,h,l], bevel?, faces? {left,right,bottom,top,back,front: material}. Origin in its middle.
 cylinder: radius, height, topRadius? (0: a cone), hole? (radius), sides?. Upright, origin in its middle.
 sphere: radius, stretch? [x,y,z], dome? true (the upper half), sides?.
-tube: path [[x,y,z],...], radius, hole?. Bends rounded.
+tube: path [[x,y,z],...], radius (a number, or a list with one for each point: a taper, a limb), hole?, sides?. Bends mitred.
 plate: outline [[x,y],...] (a simple polygon), thickness (along z).
 lathe: profile [[radius,y],...] (3 points or more, the outline of what is turned about y; radius 0 only at both its ends), sides?.
 wing: span, chord, airfoil (${Object.keys(AIRFOILS).join(', ')}), tipChord?, sweep?, thicknessRatio?, controls? [{kind (as moves), from, to (shares of the span), chord (share), throw}]. Grows to +x from its root; mirror 'x' gives both.

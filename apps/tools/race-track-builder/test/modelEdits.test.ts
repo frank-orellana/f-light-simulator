@@ -70,6 +70,7 @@ test('the format told to agents is what the parser takes', () => {
     { shape: 'cylinder', radius: 1, height: 1, topRadius: 0.5, hole: 0.2, sides: 12, mirror: 'xz' },
     { shape: 'sphere', radius: 1, stretch: [1, 2, 1], dome: true, sides: 12 },
     { shape: 'tube', path: [[0, 0, 0], [0, 1, 0], [1, 1, 0]], radius: 0.05, hole: 0.02 },
+    { shape: 'tube', path: [[0, 0, 0], [0, 1, 0]], radius: [0.05, 0.02], sides: 6 },
     { shape: 'plate', outline: [[0, 0], [1, 0], [0, 1]], thickness: 0.1 },
     { shape: 'lathe', profile: [[0, 0], [0.2, 0], [0, 1]], sides: 12 },
     { shape: 'loft', sections: [{ z: 0, width: 1, height: 1 }, { z: 1, width: 0.5, height: 0.5, y: 0.1, round: 0.5 }] },

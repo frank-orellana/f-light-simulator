@@ -4,7 +4,7 @@ import { computed } from 'vue';
 import type { Vec3 } from '@f-light/core/math';
 import type { PartPatch } from '@f-light/core/model/edits';
 import { AIRFOILS } from '@f-light/core/aero';
-import { BOX_FACES, CONTROL_KINDS, PART_ROLES, PART_SEEN, type BoxFace, type LoftSection, type ModelPart, type Vec2, type WingControl, type WingPart } from '@f-light/core/model/model';
+import { BOX_FACES, CONTROL_KINDS, PART_ROLES, PART_SEEN, radiiAlong, type BoxFace, type LoftSection, type ModelPart, type TubePart, type Vec2, type WingControl, type WingPart } from '@f-light/core/model/model';
 import { t } from './i18n';
 import PointsField from './PointsField.vue';
 
@@ -75,6 +75,13 @@ function setControl(controls: readonly WingControl[], i: number, change: Partial
 /** A loft's sections as rows of numbers, and back. */
 const sectionRows = (sections: readonly LoftSection[]) => sections.map((s) => [s.z, s.width, s.height, s.y ?? 0, s.round ?? 0.5]);
 const toSections = (rows: number[][]): LoftSection[] => rows.map(([z, width, height, y, r]) => ({ z, width, height, ...(y ? { y } : {}), ...(r === 0.5 ? {} : { round: r }) }));
+/** A tapered tube's points, each with its radius last. */
+const limbRows = (tube: TubePart) => radiiAlong(tube).map((r, i) => [...tube.path[i], r]);
+/** What an emptied radius becomes, m: none would be no tube. */
+const LEAST_RADIUS = 0.001;
+function setTaper(tube: TubePart, taper: boolean) {
+  emit('patch', { radius: taper ? radiiAlong(tube) : radiiAlong(tube)[0] });
+}
 function setCount(e: Event) {
   const count = numberOf(e) ?? 1;
   emit('patch', { repeat: count > 1 ? { count, step: props.part.repeat?.step ?? [0.5, 0, 0] } : undefined });
@@ -106,7 +113,7 @@ function setCount(e: Event) {
     </div>
     <label v-if="part.shape === 'box'" :title="tm.tips.bevel">{{ tm.fields.bevel }}<input type="number" min="0" step="0.005" :value="part.bevel ?? 0" @change="emit('patch', { bevel: numberOf($event) || undefined })"></label>
     <div v-if="part.shape === 'cylinder' || part.shape === 'sphere' || part.shape === 'tube'" class="xyz">
-      <label :title="tm.tips.radius">{{ tm.fields.radius }}<input type="number" min="0" step="0.01" :value="round(part.radius)" @change="emit('patch', { radius: numberOf($event) ?? 0 })"></label>
+      <label v-if="typeof part.radius === 'number'" :title="tm.tips.radius">{{ tm.fields.radius }}<input type="number" min="0" step="0.01" :value="round(part.radius)" @change="emit('patch', { radius: numberOf($event) ?? 0 })"></label>
       <template v-if="part.shape === 'cylinder'">
         <label :title="tm.tips.topRadius">{{ tm.fields.topRadius }}<input type="number" min="0" step="0.01" :value="part.topRadius" :placeholder="String(round(part.radius))" @change="emit('patch', { topRadius: numberOf($event) })"></label>
         <label :title="tm.tips.height">{{ tm.fields.height }}<input type="number" min="0" step="0.05" :value="round(part.height)" @change="emit('patch', { height: numberOf($event) ?? 0 })"></label>
@@ -119,14 +126,18 @@ function setCount(e: Event) {
       </div>
       <label class="check" :title="tm.tips.dome"><input type="checkbox" :checked="part.dome" @change="emit('patch', { dome: ($event.target as HTMLInputElement).checked || undefined })">{{ tm.fields.dome }}</label>
     </template>
-    <PointsField v-if="part.shape === 'tube'" :label="tm.fields.path" :tip="tm.tips.path" :points="part.path" :least="2" @change="emit('patch', { path: $event as Vec3[] })" />
+    <template v-if="part.shape === 'tube'">
+      <label class="check" :title="tm.tips.taper"><input type="checkbox" :checked="typeof part.radius !== 'number'" @change="setTaper(part, ($event.target as HTMLInputElement).checked)">{{ tm.fields.taper }}</label>
+      <PointsField v-if="typeof part.radius === 'number'" :label="tm.fields.path" :tip="tm.tips.path" :points="part.path" :least="2" @change="emit('patch', { path: $event as Vec3[] })" />
+      <PointsField v-else :label="tm.fields.taperPath" :tip="tm.tips.path" :points="limbRows(part)" :least="2" @change="emit('patch', { path: $event.map(([x, y, z]): Vec3 => [x, y, z]), radius: $event.map((row) => Math.max(LEAST_RADIUS, row[3])) })" />
+    </template>
     <template v-if="part.shape === 'plate'">
       <label :title="tm.tips.thickness">{{ tm.fields.thickness }}<input type="number" min="0" step="0.01" :value="round(part.thickness)" @change="emit('patch', { thickness: numberOf($event) ?? 0 })"></label>
       <PointsField :label="tm.fields.outline" :tip="tm.tips.outline" :points="part.outline" :least="3" @change="emit('patch', { outline: $event as Vec2[] })" />
     </template>
     <PointsField v-if="part.shape === 'lathe'" :label="tm.fields.profile" :tip="tm.tips.profile" :points="part.profile" :least="3" @change="emit('patch', { profile: $event as Vec2[] })" />
 
-    <label v-if="part.shape === 'cylinder' || part.shape === 'lathe' || part.shape === 'sphere'" :title="tm.tips.sides">{{ tm.fields.sides }}<input type="number" min="3" max="64" step="1" :value="part.sides" :placeholder="tm.fields.auto" @change="emit('patch', { sides: numberOf($event) })"></label>
+    <label v-if="part.shape === 'cylinder' || part.shape === 'lathe' || part.shape === 'sphere' || part.shape === 'tube'" :title="tm.tips.sides">{{ tm.fields.sides }}<input type="number" min="3" max="64" step="1" :value="part.sides" :placeholder="tm.fields.auto" @change="emit('patch', { sides: numberOf($event) })"></label>
 
     <template v-if="part.shape === 'wing'">
       <div class="pairs">

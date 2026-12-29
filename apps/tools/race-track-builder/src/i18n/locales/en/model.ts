@@ -92,7 +92,7 @@ export const model = {
     fields: {
       id: 'Name', x: 'Right (m)', y: 'Up (m)', z: 'Front (m)', heading: 'Heading (°)', pitch: 'Pitch (°)', roll: 'Roll (°)',
       width: 'Width (m)', height: 'Height (m)', length: 'Length (m)', radius: 'Radius (m)', topRadius: 'Top radius (m)', hole: 'Hole radius (m)', stretch: 'Stretch', dome: 'Upper half only (a dome)', bevel: 'Rounded edges (m)', sides: 'Sides', auto: 'by its size', thickness: 'Thickness (m)',
-      path: 'Path: right, up, front (m)', outline: 'Outline: right, up (m)', profile: 'Profile: radius, up (m)',
+      path: 'Path: right, up, front (m)', taper: 'Tapered: a radius at each point', taperPath: 'Path: right, up, front, radius (m)', outline: 'Outline: right, up (m)', profile: 'Profile: radius, up (m)',
       material: 'Material', faces: 'Other materials on some sides', sameFace: 'As the rest', count: 'Copies', step: 'Each copy moved by', mirror: 'Mirrored', detail: 'Shown in', solid: 'Solid: aircraft hit it', solidShape: 'Aircraft hit it as',
       span: 'Span, one side (m)', chord: 'Chord (m)', tipChord: 'Tip chord (m)', sweep: 'Sweep (m)', inside: 'Inside the body (m)', thicknessRatio: 'Thickness ÷ chord', airfoil: 'Airfoil',
       sections: 'Sections: front, width, height, up (m), round (0 to 1)', role: 'On an aircraft it is', mass: 'Mass, all copies (kg)', seen: 'Seen in the game by', moves: 'Turns with',
@@ -165,6 +165,7 @@ export const model = {
       radius: 'From its middle to its edge: half as wide as it is',
       thickness: 'How thick the sheet is',
       path: 'The points the bar goes through, in order',
+      taper: 'Thicker in one place than in another: a limb, a mast, a horn',
       outline: 'The corners of the sheet, in order round it. Its sides may not cross',
       profile: 'The outline that is turned: how far from the middle, and how high, point by point',
       sections: 'The slices the body goes through, front to back. Round: 0 is a box, 1 as round as fits',

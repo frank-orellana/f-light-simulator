@@ -11,8 +11,9 @@ import { THICKNESS_RATIO } from './airfoil.ts';
 import { firstFrames } from './place.ts';
 
 type Own<T> = Omit<T, 'shape' | 'parts'>;
-/** Fields an edit may change; undefined removes an optional one. */
-export type PartPatch = Partial<Own<BoxPart> & Own<CylinderPart> & Own<SpherePart> & Own<TubePart> & Own<PlatePart> & Own<LathePart> & Own<WingPart> & Own<LoftPart> & Own<MeshPart>>;
+type AnyOwn = Own<BoxPart> & Own<CylinderPart> & Own<SpherePart> & Own<TubePart> & Own<PlatePart> & Own<LathePart> & Own<WingPart> & Own<LoftPart> & Own<MeshPart>;
+/** Fields an edit may change; undefined removes an optional one. A tube's radius may be a list. */
+export type PartPatch = Partial<Omit<AnyOwn, 'radius'> & Pick<TubePart, 'radius'>>;
 /** The shapes the editor makes; a mesh comes from a file. */
 export type MadeShape = Exclude<ShapePart['shape'], 'mesh'>;
 
@@ -176,7 +177,7 @@ function resized(part: ModelPart, f: Vec3): ModelPart {
       return stretch.every((v) => v === 1) ? ball : { ...ball, stretch };
     }
     // A bar gets longer, not thicker, unless it is resized as a whole.
-    case 'tube': return { ...part, path: part.path.map((p) => point([p[0] * f[0], p[1] * f[1], p[2] * f[2]])), ...(whole ? { radius: size(part.radius * f[0]), ...(part.hole ? { hole: size(part.hole * f[0]) } : {}) } : {}) };
+    case 'tube': return { ...part, path: part.path.map((p) => point([p[0] * f[0], p[1] * f[1], p[2] * f[2]])), ...(whole ? { radius: typeof part.radius === 'number' ? size(part.radius * f[0]) : part.radius.map((r) => size(r * f[0])), ...(part.hole ? { hole: size(part.hole * f[0]) } : {}) } : {}) };
     case 'plate': return { ...part, outline: part.outline.map((p): Vec2 => [metres(p[0] * f[0]), metres(p[1] * f[1])]), thickness: size(part.thickness * f[2]) };
     case 'lathe': return { ...part, profile: part.profile.map((p): Vec2 => [metres(p[0] * across), metres(p[1] * f[1])]) };
     case 'wing': return {

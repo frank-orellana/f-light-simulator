@@ -92,7 +92,7 @@ export const model = {
     fields: {
       id: 'Nombre', x: 'Derecha (m)', y: 'Arriba (m)', z: 'Frente (m)', heading: 'Rumbo (°)', pitch: 'Cabeceo (°)', roll: 'Alabeo (°)',
       width: 'Ancho (m)', height: 'Alto (m)', length: 'Largo (m)', radius: 'Radio (m)', topRadius: 'Radio de arriba (m)', hole: 'Radio del hueco (m)', stretch: 'Estirar', dome: 'Solo la mitad de arriba (una cúpula)', bevel: 'Bordes redondeados (m)', sides: 'Lados', auto: 'según su tamaño', thickness: 'Grosor (m)',
-      path: 'Recorrido: derecha, arriba, frente (m)', outline: 'Contorno: derecha, arriba (m)', profile: 'Perfil: radio, arriba (m)',
+      path: 'Recorrido: derecha, arriba, frente (m)', taper: 'Con radio en cada punto', taperPath: 'Recorrido: derecha, arriba, frente, radio (m)', outline: 'Contorno: derecha, arriba (m)', profile: 'Perfil: radio, arriba (m)',
       material: 'Material', faces: 'Otros materiales en algunas caras', sameFace: 'Como el resto', count: 'Copias', step: 'Cada copia se mueve', mirror: 'Reflejada', detail: 'Se ve con', solid: 'Sólida: las aeronaves chocan', solidShape: 'Se choca como',
       span: 'Envergadura, un lado (m)', chord: 'Cuerda (m)', tipChord: 'Cuerda en la punta (m)', sweep: 'Flecha (m)', inside: 'Dentro del cuerpo (m)', thicknessRatio: 'Grosor ÷ cuerda', airfoil: 'Perfil del ala',
       sections: 'Secciones: frente, ancho, alto, arriba (m), redondeo (0 a 1)', role: 'En una aeronave es', mass: 'Masa, todas las copias (kg)', seen: 'En el juego la ven', moves: 'Gira con',
@@ -165,6 +165,7 @@ export const model = {
       radius: 'Del centro al borde: la mitad de su ancho',
       thickness: 'El grosor de la lámina',
       path: 'Los puntos por los que pasa la barra, en orden',
+      taper: 'Más gruesa en un sitio que en otro: una rama, un mástil, un cuerno',
       outline: 'Las esquinas de la lámina, en orden. Sus lados no pueden cruzarse',
       profile: 'El contorno que se gira: a qué distancia del centro y a qué altura, punto a punto',
       sections: 'Los cortes por los que pasa el cuerpo, de delante a atrás. Redondez: 0 es una caja, 1 lo más redondo posible',

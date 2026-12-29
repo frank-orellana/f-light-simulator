@@ -2,7 +2,7 @@
 // the game loads, so what is edited is what is shown (docs/MODELS.md).
 import { cross, dot, normalize, sub, type Vec3 } from '../math.ts';
 import { airfoilOutline, THICKNESS_RATIO } from './airfoil.ts';
-import { BOX_FACES, type LoftPart, type LoftSection, type Model, type ModelPart, type PartRole, type PartSeen, type PlatePart, type ShapePart, type SpherePart, type TubePart, type Vec2, type WingControl, type WingPart } from './model.ts';
+import { BOX_FACES, radiiAlong, type LoftPart, type LoftSection, type Model, type ModelPart, type PartRole, type PartSeen, type PlatePart, type ShapePart, type SpherePart, type TubePart, type Vec2, type WingControl, type WingPart } from './model.ts';
 import { copiesOf, MODEL_FRAME, placePoint, type Frame } from './place.ts';
 import { Rows } from '../rows.ts';
 
@@ -200,15 +200,19 @@ function circleProfile(radius: number, sides: number): Vec2[] {
 const cylinderProfile = (radius: number, top: number, height: number, hole?: number): Vec2[] =>
   hole ? [[hole, -height / 2], [radius, -height / 2], [top, height / 2], [hole, height / 2]] : [[0, -height / 2], [radius, -height / 2], ...(top > 0 ? [[top, height / 2] as Vec2] : []), [0, height / 2]];
 
-function tubeTriangles({ path, radius, hole }: TubePart, detail: Detail): Triangle[] {
-  const n = path.length, sides = sidesFor(radius, detail);
+/** picture: how wide its texture is, m: it goes a whole number of times round, so that no seam shows. */
+function tubeTriangles(part: TubePart, detail: Detail, picture?: number): Triangle[] {
+  const { path, hole } = part, radii = radiiAlong(part), widest = Math.max(...radii);
+  const n = path.length, sides = sidesOf(part.sides, widest, detail), girth = 2 * Math.PI * widest;
+  const wide = picture ? Math.max(1, Math.round(girth / picture)) * picture / (2 * Math.PI) : widest;
   const ways = path.slice(1).map((p, i) => normalize(sub(p, path[i])));
   const less = (a: Vec3, b: Vec3, k: number): Vec3 => [a[0] - b[0] * k, a[1] - b[1] * k, a[2] - b[2] * k];
   // The first ring is square across. At a bend the bar is cut along the plane halfway round it,
   // and the next stretch starts from the same cut, so it keeps its thickness and does not twist.
+  // The offsets are those of a bar as thick as its start all along.
   const side = normalize(cross(ways[0], Math.abs(ways[0][1]) < 0.9 ? [0, 1, 0] : [1, 0, 0])), up = cross(ways[0], side);
   let offsets = Array.from({ length: sides }, (_, i): Vec3 => {
-    const c = Math.cos((2 * Math.PI * i) / sides) * radius, s = Math.sin((2 * Math.PI * i) / sides) * radius;
+    const c = Math.cos((2 * Math.PI * i) / sides) * radii[0], s = Math.sin((2 * Math.PI * i) / sides) * radii[0];
     return [side[0] * c + up[0] * s, side[1] * c + up[1] * s, side[2] * c + up[2] * s];
   });
   const rings: Vec3[][] = [];
@@ -221,19 +225,18 @@ function tubeTriangles({ path, radius, hole }: TubePart, detail: Detail): Triang
       const cut = normalize([before[0] + after[0], before[1] + after[1], before[2] + after[2]]);
       offsets = offsets.map((o) => less(o, before, dot(o, cut) / dot(before, cut)));
     }
-    rings.push(offsets.map((o) => [p[0] + o[0], p[1] + o[1], p[2] + o[2]]));
+    rings.push(offsets.map((o) => less(p, o, -radii[i] / radii[0])));
     if (bend) offsets = offsets.map((o) => less(o, ways[i], dot(o, ways[i])));
   });
   const out: Triangle[] = [];
-  const corner = (ring: number, k: number): Corner => ({ p: rings[ring][k % sides], uv: [((2 * Math.PI * k) / sides) * radius, -lengths[ring]] });
+  const corner = (ring: number, k: number): Corner => ({ p: rings[ring][k % sides], uv: [((2 * Math.PI * k) / sides) * wide, -lengths[ring]] });
   for (let i = 0; i < n - 1; i++) {
     for (let k = 0; k < sides; k++) out.push(...quad(corner(i, k), corner(i, k + 1), corner(i + 1, k + 1), corner(i + 1, k), { smooth: 0 }));
   }
   if (hole) {
     // A pipe: the same rings nearer the middle, seen from inside, and a rim at either end.
-    const share = hole / radius;
     const inner = (ring: number, k: number): Corner => {
-      const { p, uv } = corner(ring, k), c = path[ring];
+      const { p, uv } = corner(ring, k), c = path[ring], share = hole / radii[ring];
       return { p: [c[0] + (p[0] - c[0]) * share, c[1] + (p[1] - c[1]) * share, c[2] + (p[2] - c[2]) * share], uv: [uv[0] * share, uv[1]] };
     };
     for (let k = 0; k < sides; k++) {
@@ -244,7 +247,7 @@ function tubeTriangles({ path, radius, hole }: TubePart, detail: Detail): Triang
   }
   const cap = (ring: number, k: number): Corner => {
     const t = (2 * Math.PI * k) / sides;
-    return { p: rings[ring][k], uv: [Math.cos(t) * radius, Math.sin(t) * radius] };
+    return { p: rings[ring][k], uv: [Math.cos(t) * radii[ring], Math.sin(t) * radii[ring]] };
   };
   for (let k = 1; k + 1 < sides; k++) {
     out.push({ corners: [cap(0, 0), cap(0, k + 1), cap(0, k)] }, { corners: [cap(n - 1, 0), cap(n - 1, k), cap(n - 1, k + 1)] });
@@ -374,14 +377,15 @@ function loftTriangles({ sections }: LoftPart, detail: Detail): Triangle[] {
   return skin(sections.map(ring), (stretch, side) => bands[stretch] * 4 + (square ? side : 0), false);
 }
 
-function shapeTriangles(part: ShapePart, detail: Detail): Triangle[] {
+/** picture: how wide the texture of its material is, m. */
+function shapeTriangles(part: ShapePart, detail: Detail, picture?: number): Triangle[] {
   switch (part.shape) {
     case 'box': return part.bevel && detail === 'high' ? bevelledBox(part.size, part.bevel) : boxTriangles(part.size);
     case 'mesh': return boxTriangles(part.size); // without its piece at hand
     case 'cylinder': return latheTriangles(cylinderProfile(part.radius, part.topRadius ?? part.radius, part.height, part.hole), detail, part.sides);
     case 'sphere': return ballTriangles(part, detail);
     case 'lathe': return latheTriangles(part.profile, detail, part.sides);
-    case 'tube': return tubeTriangles(part, detail);
+    case 'tube': return tubeTriangles(part, detail, picture);
     case 'plate': return plateTriangles(part);
     case 'wing': return wingTriangles(part, detail);
     case 'loft': return loftTriangles(part, detail);
@@ -499,9 +503,9 @@ export function modelMeshes(model: Pick<Model, 'materials' | 'parts'>, detail: D
         continue;
       }
       const piece = part.shape === 'mesh' ? pieces?.get(part.piece) : undefined;
-      const plain = piece ? undefined : shapeTriangles(part, detail);
-      const { triangles, normals } = piece && part.shape === 'mesh' ? pieceTriangles(piece, part.size) : { triangles: plain!, normals: normalsOf(plain!) };
       const paints = [part.material].flat(), faces = part.shape === 'box' ? part.faces : undefined;
+      const plain = piece ? undefined : shapeTriangles(part, detail, model.materials[paints[0]].texture?.size);
+      const { triangles, normals } = piece && part.shape === 'mesh' ? pieceTriangles(piece, part.size) : { triangles: plain!, normals: normalsOf(plain!) };
       for (const { frame, copy } of copies) {
         const turn: Frame = { ...frame, at: [0, 0, 0] };
         const moving = new Map<WingControl | undefined, Moving | undefined>([[undefined, spins(frame)]]);

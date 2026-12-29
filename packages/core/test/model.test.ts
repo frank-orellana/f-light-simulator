@@ -70,6 +70,8 @@ test('mesh: every shape is closed, faces out and has the volume it should, in bo
       ['tube', { shape: 'tube', radius: 0.05, path: [[0, 0, 0], [0, 0, 2]] }, tube * 2],
       // Mitred at its bends, a bar holds as much as its middle line is long.
       ['bent tube', { shape: 'tube', radius: 0.05, path: [[0, 0, 0], [0, 1, 0], [1, 1, 0], [1, 1.5, 0.7]] }, tube * (2 + Math.hypot(0.5, 0.7))],
+      ['tapered tube', { shape: 'tube', radius: [0.05, 0.025], path: [[0, 0, 0], [0, 0, 3]] }, tube * (1 + 0.5 + 0.25)],
+      ['limb', { shape: 'tube', radius: [0.05, 0.03, 0.01], sides: 6, path: [[0, 0, 0], [0.1, 1, 0], [0.6, 1.5, 0.2]] }, undefined],
       ['plate', { shape: 'plate', outline: L, thickness: 0.1 }, 0.3],
       ['wing', {
         shape: 'wing', span: 1, chord: 0.3, tipChord: 0.2, sweep: 0.1, airfoil: 'naca2412',
@@ -118,6 +120,15 @@ test('mesh: a pipe is open all through and closed all round, straight or bent', 
     assert.ok(near(volume, Math.PI * (0.25 - 0.16) * 2, 0.03), `${part.shape}: ${volume}`);
   }
   assert.match(problemsOf(model([{ id: 'p', shape: 'cylinder', radius: 0.5, hole: 0.5, height: 1, material: 'red' }])).join(), /hole/);
+});
+
+test('mesh: a picture goes a whole number of times round a tube', () => {
+  const [mesh] = modelMeshes(parseModel({
+    ...model([{ id: 'p', shape: 'tube', path: [[0, 0, 0], [0, 2, 0]], radius: [0.4, 0.1], material: 'red' }]),
+    materials: { red: { colour: '#ffffff', texture: { file: 'bark.jpg', size: 1 } } },
+  }), 'high');
+  // 2.5 m round at its widest: 3 whole pictures of 1 m, squeezed a little, so no seam.
+  assert.equal(Math.max(...mesh.uvs.filter((_, i) => i % 2 === 0)), 3);
 });
 
 test('mesh: round sides are shaded smooth, ends and corners sharp', () => {
@@ -172,7 +183,7 @@ test('solids: boxes hold every point of the solid part drawn (nearly, if round),
   const place = { at: [2, 1, -1], heading: 0.5, pitch: -0.4, roll: 0.3, mirror: 'x', repeat: { count: 2, step: [0, 3, 0.5] }, solid: true, material: 'red' };
   const shapes: Record<string, unknown>[] = [
     { shape: 'box', size: [1, 0.5, 2] }, { shape: 'cylinder', radius: 0.3, height: 1 }, { shape: 'plate', outline: L, thickness: 0.2 },
-    { shape: 'lathe', profile: TYRE }, { shape: 'sphere', radius: 0.4 }, { shape: 'sphere', radius: 0.4, stretch: [1, 1.5, 0.7] }, { shape: 'sphere', radius: 0.4, stretch: [1, 0.8, 1.3], dome: true }, { shape: 'tube', radius: 0.05, path: [[0, 0, 0], [0.3, 1, 0.2]] },
+    { shape: 'lathe', profile: TYRE }, { shape: 'sphere', radius: 0.4 }, { shape: 'sphere', radius: 0.4, stretch: [1, 1.5, 0.7] }, { shape: 'sphere', radius: 0.4, stretch: [1, 0.8, 1.3], dome: true }, { shape: 'tube', radius: 0.05, path: [[0, 0, 0], [0.3, 1, 0.2]] }, { shape: 'tube', radius: [0.3, 0.1], path: [[0, 0, 0], [0.3, 1, 0.2]] },
   ];
   const holds = (b: PropBox, p: Vec3, spare: number) => axesOf(b.heading, b.pitch, b.roll).every((a, k) => Math.abs(dot(sub(p, b.at), a)) <= b.size[k] / 2 + spare);
   for (const shape of shapes) {
@@ -264,6 +275,7 @@ test('parseModel: lists every problem, with the part it is in', () => {
       { id: 'd', shape: 'sphere', radius: 1, material: 'blue' },
       { id: 'g', shape: 'group', solid: true, parts: [
         { id: 'x', shape: 'plate', outline: [[0, 0], [1, 1], [1, 0], [0, 1]], thickness: 0.1, material: 'red', solid: true },
+        { id: 'w', shape: 'tube', path: [[0, 0, 0], [0, 0, 1]], radius: [0.1, 0.1, 0.1], material: 'red' },
         { id: 'y', shape: 'tube', path: [[0, 0, 0], [0, 0, 1], [0, 0.1, 0]], radius: 0.1, material: 'red' },
         { id: 'z', shape: 'lathe', profile: [[0, 0], [1, 0], [1, 1]], material: 'red' },
       ] },
@@ -273,7 +285,7 @@ test('parseModel: lists every problem, with the part it is in', () => {
   assert.deepEqual(all, [
     'version', 'id', 'colour: unknown field', 'materials.red.colour', 'materials.wood.texture', 'materials.up.texture', 'materials.leaf.texture', 'source.origin', 'source.licence',
     'a.size', 'a: id used twice', 'a.faces', 'b.shape blob', 'c.colour: unknown field', 'd.material: no material blue',
-    'g/x.solid: its group is solid already', 'g/x.outline: crosses itself', 'g/y.path: bends too sharply at point 1',
+    'g/x.solid: its group is solid already', 'g/x.outline: crosses itself', 'g/w.radius: 3 for 2 points', 'g/y.path: bends too sharply at point 1',
     'g/z.profile: may touch the axis only at both ends', 'r.repeat',
   ]);
   assert.deepEqual(problemsOf([]), ['not an object']);

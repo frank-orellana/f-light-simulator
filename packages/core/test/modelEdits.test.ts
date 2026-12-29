@@ -91,6 +91,8 @@ test('resizePart: along its own axes; round stays round; a group as a whole', ()
   assert.deepEqual([get<SpherePart>('sphere', [2, 2, 2]).radius, get<SpherePart>('sphere', [2, 2, 2]).stretch], [0.5, undefined]);
   const longer = get<TubePart>('tube', [2, 1, 1]), whole = get<TubePart>('tube', [2, 2, 2]);
   assert.deepEqual([longer.path[0][0], longer.radius, whole.radius], [-0.8, 0.03, 0.06]);
+  const limb = resizePart(updatePart(m, 'tube', { path: [[0, 0, 0], [0, 1, 0]], radius: [0.1, 0.05] }), 'tube', [2, 2, 2]);
+  assert.deepEqual((partAt(limb.parts, 'tube') as TubePart).radius, [0.2, 0.1]);
   // Pulled down to nothing: still a box.
   parseModel(JSON.parse(modelToJson(resizePart(m, 'box', [0, 1, 1]))));
   const wall = model('tyreWall'), big = resizePart(wall, 'wall', [1, 2, 1]);

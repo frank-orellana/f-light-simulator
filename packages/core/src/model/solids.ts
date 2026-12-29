@@ -7,7 +7,7 @@ import type { PropBox } from '../props.ts';
 import { mirroredShape, type ShapeEnd, type SolidShape } from '../solidShape.ts';
 import { anglesOf, applyAxes, axesOf, type Axes } from '../turn.ts';
 import { airfoilOutline, THICKNESS_RATIO } from './airfoil.ts';
-import type { ModelPart, ShapePart, SpherePart, Vec2 } from './model.ts';
+import { radiiAlong, type ModelPart, type ShapePart, type SpherePart, type Vec2 } from './model.ts';
 import { copiesOf, MODEL_FRAME, placePoint, type Frame } from './place.ts';
 
 export interface Bounds { min: Vec3; max: Vec3 }
@@ -39,12 +39,15 @@ function shapeBounds(part: ShapePart): Bounds {
       return boundsOf([[0, chord, 0] as const, [span, tipChord, sweep] as const].flatMap(([x, c, back]) => outline.map(([u, y]): Vec3 => [x, y * c, (0.25 - u) * c - back])));
     }
     case 'loft': return boundsOf(part.sections.flatMap(({ z, width, height, y = 0 }) => [-0.5, 0.5].map((s): Vec3 => [s * width, y + s * height, z])));
-    case 'tube': return boundsOf(part.path.slice(1).flatMap((b, i) => {
-      // Each stretch's round ends, square across it.
-      const a = part.path[i], d = sub(b, a), l = Math.hypot(...d);
-      const reach = d.map((v) => part.radius * Math.sqrt(Math.max(0, 1 - (v / l) ** 2)));
-      return [a, b].flatMap((p) => [-1, 1].map((s) => p.map((v, k) => v + s * reach[k]) as Vec3));
-    }));
+    case 'tube': {
+      const radii = radiiAlong(part);
+      return boundsOf(part.path.slice(1).flatMap((b, i) => {
+        // Each stretch's round ends, square across it.
+        const a = part.path[i], d = sub(b, a), l = Math.hypot(...d);
+        const reach = d.map((v) => Math.sqrt(Math.max(0, 1 - (v / l) ** 2)));
+        return [a, b].flatMap((p, end) => [-1, 1].map((s) => p.map((v, k) => v + s * reach[k] * radii[i + end]) as Vec3));
+      }));
+    }
   }
 }
 
@@ -172,10 +175,12 @@ export function solidBoxes(model: { parts: readonly ModelPart[] }): PropBox[] {
       if (!part.solid) {
         if (part.shape === 'group') walk(part.parts, frame);
       } else if (part.shape === 'tube') {
+        const radii = radiiAlong(part);
         part.path.slice(1).forEach((b, i) => {
-          const a = part.path[i], d = sub(b, a), l = Math.hypot(...d), r = part.radius, end: ShapeEnd = { at: [0, 0], half: [r, r], ...holeOf(part.hole) };
+          const a = part.path[i], d = sub(b, a), l = Math.hypot(...d), r = Math.max(radii[i], radii[i + 1]);
+          const end = (radius: number): ShapeEnd => ({ at: [0, 0], half: [radius, radius], ...holeOf(part.hole) });
           const middle = a.map((v, k) => (v + b[k]) / 2) as Vec3;
-          out.push(boxIn(frame, middle, [r * 2, r * 2, l], { along: 2, round: true, ends: [end, end] }, axesOf(Math.atan2(d[0], d[2]), Math.asin(Math.max(-1, Math.min(1, d[1] / l))))));
+          out.push(boxIn(frame, middle, [r * 2, r * 2, l], { along: 2, round: true, ends: [end(radii[i]), end(radii[i + 1])] }, axesOf(Math.atan2(d[0], d[2]), Math.asin(Math.max(-1, Math.min(1, d[1] / l))))));
         });
       } else if (part.shape === 'loft') {
         const across = Math.max(...part.sections.map((s) => Math.max(s.width, s.height)));
