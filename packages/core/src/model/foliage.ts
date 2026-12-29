@@ -11,10 +11,10 @@ export type LeafQuad = [LeafCorner, LeafCorner, LeafCorner, LeafCorner];
 
 /** How many cards a bunch has in each level, how much larger each is where there are fewer, and whether they are folded. */
 const LEVELS: Record<Detail, { cards: 2 | 3; larger: number; folded?: true }> = {
-  low: { cards: 2, larger: 0.9 }, medium: { cards: 2, larger: 1.05 }, high: { cards: 3, larger: 1 }, ultra: { cards: 3, larger: 1, folded: true },
+  low: { cards: 2, larger: 0.92 }, medium: { cards: 2, larger: 1.05 }, high: { cards: 3, larger: 1 }, ultra: { cards: 3, larger: 1, folded: true },
 };
-/** Low has at most this many bunches, and half of all or fewer; the fewer, the larger, so that the crown stays as full. */
-const LOW_BUNCHES = 80;
+/** Low has this share of the bunches, and at most so many; the fewer, the larger, so that the crown stays as full. */
+const LOW_SHARE = 2 / 3, LOW_BUNCHES = 80;
 /** How far each half of a folded card bends back, rad. */
 const FOLD = (25 * Math.PI) / 180;
 /** How much the light takes the leaves to face up, beside out of the crown. */
@@ -48,12 +48,13 @@ function axesOf(i: number): [Vec3, Vec3, Vec3] {
 
 /**
  * The cards of a bunch: which way each faces, and its middle from the bunch's, for a reach of 1. Not quite square to each
- * other nor through one point, or every bunch would show the same star of three crossed cards.
+ * other nor through one point, or every bunch would show the same star of three crossed cards. count: the first so many of
+ * its three, each where it is among all three, so that none moves from one level to the next.
  */
 function cardsOf(i: number, count: number, upright?: boolean): { out: Vec3; across: Vec3; up: Vec3; off: Vec3 }[] {
-  const axes = axesOf(i), offs = Array.from({ length: count }, (_, k) => scale(direction(i * 3 + k, 0.7548776662, 0.5698402910), OFF));
-  const mean = scale(offs.reduce(add), 1 / count);
-  return offs.map((off, k) => {
+  const axes = axesOf(i), offs = [0, 1, 2].map((k) => scale(direction(i * 3 + k, 0.7548776662, 0.5698402910), OFF));
+  const mean = scale(offs.reduce(add), 1 / 3);
+  return offs.slice(0, count).map((off, k) => {
     const n = i * 3 + k, way = direction(n, 0.6180339887, 0.4142135624), side = sub(way, scale(axes[k], dot(way, axes[k])));
     const out = normalize(add(axes[k], scale(normalize(side), Math.tan(LEAN * share(n, 0.7320508076)))));
     // A card that lies flat has no way up.
@@ -77,11 +78,11 @@ function sparse(clumps: FoliagePart['clumps'], count: number, middle: Vec3): Set
 }
 
 export function leafQuads({ clumps, crops = [WHOLE], upright }: Pick<FoliagePart, 'clumps' | 'crops' | 'upright'>, detail: Detail): LeafQuad[] {
-  const { cards, folded } = LEVELS[detail], every = detail === 'low' ? Math.max(2, Math.ceil(clumps.length / LOW_BUNCHES)) : 1;
-  const larger = LEVELS[detail].larger * Math.sqrt(every);
+  const { cards, folded } = LEVELS[detail], all = clumps.length;
+  const count = detail === 'low' ? Math.min(LOW_BUNCHES, Math.ceil(all * LOW_SHARE)) : all, larger = LEVELS[detail].larger * Math.sqrt(all / count);
   const ends = (k: number) => [Math.min(...clumps.map((c) => c[k] - c[3])), Math.max(...clumps.map((c) => c[k] + c[3]))];
   const box = [0, 1, 2].map(ends), middle = box.map(([from, to]) => (from + to) / 2) as Vec3;
-  const drawn = every > 1 ? sparse(clumps, Math.ceil(clumps.length / every), middle) : undefined;
+  const drawn = count < all ? sparse(clumps, count, middle) : undefined;
   /** Out of the crown and a little up, so it is lit as one round mass and not card by card. */
   const outwards = (p: Vec3) => normalize(p.map((v, k) => (v - middle[k]) / (box[k][1] - box[k][0]) + (k === 1 ? UP : 0)) as Vec3);
   return clumps.flatMap(([x, y, z, r], i) => {
@@ -95,7 +96,7 @@ export function leafQuads({ clumps, crops = [WHOLE], upright }: Pick<FoliagePart
       const [mx, my, mz] = add(at, scale(off, r));
       /** s: -1 its left edge, 1 its right; t: -1 its bottom, 1 its top. */
       const corner = (s: number, t: number): LeafCorner => {
-        const a = s * wide * (folded ? Math.cos(FOLD) : 1), b = t * high, back = folded ? -Math.abs(s) * wide * Math.sin(FOLD) : 0;
+        const a = s * wide * (folded ? Math.cos(FOLD) : 1), b = t * high, back = folded ? (0.5 - Math.abs(s)) * wide * Math.sin(FOLD) : 0; // as far before the flat card as behind it
         const p: Vec3 = [mx + across[0] * a + up[0] * b + out[0] * back, my + across[1] * a + up[1] * b + out[1] * back, mz + across[2] * a + up[2] * b + out[2] * back];
         return { p, n: outwards(p), uv: [left + ((s + 1) / 2) * (right - left), top + ((1 - t) / 2) * (bottom - top)] };
       };

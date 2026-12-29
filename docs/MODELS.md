@@ -60,7 +60,8 @@ A small format of our own, like an SVG in 3D. The types and what each field mean
   (parts that move together).
 - **`foliage`** is a list of bunches of leaves (`clumps`, each x, y, z and how far it reaches, m) and not of cards. The
   cards are made from it (`model/foliage.ts`), so one list serves every level of detail: 2 a bunch in medium, 3 in high, and 3 folded ones in ultra; low
-  has 2 larger ones for at most 80 of the bunches (half of them or fewer), those that keep the crown's outline. A model
+  has 2 for two bunches of three, 80 at most, a little larger (1.13 times up to 120 bunches): those that keep the crown's outline. A card
+  stays in its place from one level to the next, and ultra's fold is as far before it as behind. A model
   with foliage has all four levels. A bunch's cards are 50 degrees apart or more and not quite through one point, each
   turned its own way, the same each time. `upright` keeps the picture's top up instead, for a picture of a spray and not
   of a round bunch (the oaks' and pines' from Blender).

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { DETAILS } from '../src/levels.ts';
 import { cross, dot, sub, type Vec3 } from '../src/math.ts';
 import { resizePart } from '../src/model/edits.ts';
-import { leafQuads } from '../src/model/foliage.ts';
+import { leafQuads, type LeafCorner } from '../src/model/foliage.ts';
 import { modelMeshes, trianglesOf } from '../src/model/mesh.ts';
 import { ModelError, parseModel, type FoliagePart, type PictureCrop } from '../src/model/model.ts';
 import { modelBounds } from '../src/model/solids.ts';
@@ -17,8 +17,8 @@ const tree = (more: object = {}) => parseModel({
 });
 const length = (a: Vec3, b: Vec3) => Math.hypot(...sub(a, b));
 
-test('foliage: 3 folded cards a bunch in ultra, 3 flat in high, 2 in medium, and 2 for every second bunch in low', () => {
-  assert.deepEqual(DETAILS.map((d) => trianglesOf(tree(), d).get('')), [2 * 2 * 2, 4 * 2 * 2, 4 * 3 * 2, 4 * 3 * 4]);
+test('foliage: 3 folded cards a bunch in ultra, 3 flat in high, 2 in medium, and 2 for two bunches of three in low', () => {
+  assert.deepEqual(DETAILS.map((d) => trianglesOf(tree(), d).get('')), [3 * 2 * 2, 4 * 2 * 2, 4 * 3 * 2, 4 * 3 * 4]);
 });
 
 test('foliage: flat cards are square-cornered and of their picture\'s proportions, which a bunch\'s cards take in turn', () => {
@@ -40,9 +40,16 @@ test('foliage: a bunch\'s cards are 48 degrees apart or more, near its middle an
       for (let j = 0; j < count; j++) for (let k = 0; k < j; k++) assert.ok(Math.abs(dot(out[j], out[k])) <= Math.cos((48 * Math.PI) / 180));
       const middles = own.map((q) => [0, 1, 2].map((k) => q.reduce((sum, c) => sum + c.p[k], 0) / 4 - (k ? 0 : x)) as Vec3);
       for (const m of middles) assert.ok(Math.hypot(...m) < 0.4 && Math.hypot(...m) > 0);
-      for (const k of [0, 1, 2]) assert.ok(Math.abs(middles.reduce((sum, m) => sum + m[k], 0)) < 1e-6);
+      if (count === 3) for (const k of [0, 1, 2]) assert.ok(Math.abs(middles.reduce((sum, m) => sum + m[k], 0)) < 1e-6);
     });
   }
+});
+
+test('foliage: a card stays where it is from one level to the next, folded or not', () => {
+  const middle = (corners: LeafCorner[]) => [0, 1, 2].map((k) => corners.reduce((sum, c) => sum + c.p[k], 0) / corners.length) as Vec3;
+  const [medium, high, ultra] = (['medium', 'high', 'ultra'] as const).map((level) => leafQuads({ clumps, crops }, level));
+  medium.forEach((q, n) => assert.ok(length(middle(q), middle(high[Math.floor(n / 2) * 3 + (n % 2)])) < 1e-6));
+  high.forEach((q, n) => assert.ok(length(middle(q), middle([...ultra[n * 2], ...ultra[n * 2 + 1]])) < 1e-6));
 });
 
 test('foliage: an upright one keeps the top of its picture up', () => {
