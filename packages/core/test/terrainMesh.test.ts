@@ -54,6 +54,17 @@ test('only edges that do not fit have a skirt, seen from outside its chunk', () 
   assert.ok(uneven.some((s) => s.nx > 0) && uneven.some((s) => s.nx < 0), 'from both chunks where they do not fit');
 });
 
+test('on a cliff a skirt reaches down to a neighbour of another grid', () => {
+  const flat = { size: 3, heights: new Float32Array(9) }, count = 2, chunk = 100;
+  // A fine chunk in the south-west with a spire of 40 m on its east side, between the coarse neighbour's points.
+  const spire = { size: 9, heights: Float32Array.from({ length: 81 }, (_, k) => (k === 2 * 9 + 8 ? 40 : 0)) };
+  const [{ positions: p }] = terrainBlocks({ count, chunk, step: 0.01, chunks: [spire, flat, flat, flat] });
+  const under: number[] = [];
+  for (let i = 0; i < p.length; i += 3) if (Math.abs(p[i]) < 1e-3 && Math.abs(p[i + 2] + 75) < 1e-3) under.push(p[i + 1]);
+  assert.ok(under.includes(40) && Math.min(...under) < 0, `no gap under the spire: ${under}`);
+  assert.ok(Math.min(...p.filter((_, i) => i % 3 === 1)) >= -48, 'no deeper than it needs');
+});
+
 test('far away the ground takes fewer triangles, off by no more than it says, and the shore stays where it is', () => {
   const size = 65, count = 2, chunk = 512, step = chunk / (size - 1);
   // Hills in the west, falling to a flat shore 1.5 m high, and the sea east of it.

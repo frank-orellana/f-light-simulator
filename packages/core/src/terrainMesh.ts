@@ -18,7 +18,10 @@ export interface FarVersion { error: number; start: number; count: number }
 const BLOCK = 2;
 /** How far off the coarser versions may be, m, the coarsest first. */
 export const FAR_BY = [4, 2, 1];
-/** How far skirts hang below the edge, m: more than neighbouring chunks can disagree (a coarser version's, by its error more on both sides). */
+/**
+ * How far skirts hang below the edge, m, at least: a coarser version's, by its error more on both sides.
+ * Twice, four times... as far where the neighbour's grid is another one and disagrees by more, as on a cliff.
+ */
 const SKIRT = 6;
 /**
  * Where the edge is at the terrain's lowest (the sea, on a coast), m: no neighbour can be lower
@@ -126,9 +129,36 @@ class Builder {
     this.indices.push(i, li, j, j, li, lj);
   }
 
+  /** How far the neighbour across the edge between i and j goes below it, m: only one with another grid can. */
+  private gap(i: number, j: number) {
+    const { positions: p, terrain: t } = this, reach = terrainReach(t);
+    const xi = p[3 * i] + this.x0, zi = p[3 * i + 2] + this.z0, dx = p[3 * j] - p[3 * i], dz = p[3 * j + 2] - p[3 * i + 2], length = Math.hypot(dx, dz);
+    // A chunk's edges go round it from east to north, so its neighbour is on their right.
+    const ox = dz / length * 1e-3, oz = -dx / length * 1e-3;
+    const size = (x: number, z: number) => {
+      const ci = Math.floor((x + reach) / t.chunk), cj = Math.floor((z + reach) / t.chunk);
+      return ci >= 0 && cj >= 0 && ci < t.count && cj < t.count ? t.chunks[cj * t.count + ci].size : undefined;
+    };
+    const mx = xi + dx / 2, mz = zi + dz / 2, theirs = size(mx + ox, mz + oz);
+    if (!theirs || theirs === size(mx - ox, mz - oz)) return 0;
+    const steps = Math.max(1, Math.ceil(length * (theirs - 1) / t.chunk));
+    let gap = 0;
+    for (let k = 0; k <= steps; k++) {
+      const f = k / steps, y = p[3 * i + 1] + (p[3 * j + 1] - p[3 * i + 1]) * f;
+      gap = Math.max(gap, y - terrainHeight(t, xi + dx * f + ox, zi + dz * f + oz));
+    }
+    return gap;
+  }
+
   /** A version is whole: skirts where no neighbour in the block fits. The next block has its own rounding, so all along its sides. */
   close(error: number) {
-    for (const [i, j] of this.edges.values()) if (!this.edges.has(this.edge(j, i))) this.skirt(i, j, SKIRT + 2 * error);
+    for (const [i, j] of this.edges.values()) {
+      if (this.edges.has(this.edge(j, i))) continue;
+      let depth = SKIRT;
+      // In few steps: neighbouring edges share their lower corners.
+      for (const gap = this.gap(i, j); depth <= gap; depth *= 2);
+      this.skirt(i, j, depth + 2 * error);
+    }
     this.edges.clear();
   }
 
