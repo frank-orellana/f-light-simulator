@@ -63,7 +63,7 @@ Stopped on 2026-12-29 and taken off this list (in git before that day): the Blen
       the shape does not change where one takes over. Made from any models by `pnpm tree-set`: which trees they are is
       still open (Frank, 2026-12-28). The first set, Blender's pictures only, was better from afar but awful up close
       (Frank, 2026-12-17). Built, not measured:
-      - [ ] Frank looks at both sets: `?tree_set=blender-models`, `?tree_set=game-models`.
+      - [ ] Frank looks at both sets: `?tree_set=library-models`, `?tree_set=game-models`.
       - [ ] Measure both against today's trees on every device, in the woods, at the presets it uses; then set
         the limits (`LIMITS`, `models/treeSet.ts`) and how many are near (`NEAREST`, `render/vegetation.ts`) from that.
       - [ ] If chosen: make it the game's only set, and delete what it replaces and the `tree_set` switch.

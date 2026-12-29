@@ -28,7 +28,7 @@
 // --throttle 4 (the CPU slowed this many times, nearer to a phone), --runs 3 (--against: of each),
 // --map kbos, ksfo, national-mall, grand-canyon, monument-valley or lszh (downtown Boston, San Francisco, Washington's Mall, the Grand Canyon, Monument Valley, Zurich and the Alps, the scenery from the geodata server on this computer),
 // --only flight,ground (scenes), --season summer (or autumn: a lower sun, longer shadows),
-// --tree-set blender-models (another set of trees: docs/TREES.md; also with --on), --tree-near 0 (how many of its
+// --tree-set library-models (another set of trees: docs/TREES.md; also with --on), --tree-near 0 (how many of its
 // nearest are models); neither is checked against the baseline,
 // --size 360x594, --software (drawn by the processor: work then shows what the pixels cost,
 // as on a phone with a slow GPU; not checked against the baseline).

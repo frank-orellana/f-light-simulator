@@ -470,7 +470,7 @@
         {
           "name": "--tree-set <set>",
           "description": "Another set of trees than the game's (made by tree-set), also with --on. Not checked against the baseline.",
-          "example": "--tree-set blender-models"
+          "example": "--tree-set library-models"
         },
         {
           "name": "--tree-near <count>",
@@ -978,7 +978,7 @@
       "params": [
         { "name": "<set ...>", "description": "Files of apps/tools/asset-pipeline/tree-sets, without .json.", "example": "game-models" }
       ],
-      "examples": ["game-models", "game-models blender-models"]
+      "examples": ["game-models", "game-models library-models"]
     },
     "ground": {
       "summary": "Draws the ground's close-up detail picture: grass, dirt and paving (public/ground/detail.png).",

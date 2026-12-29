@@ -56,7 +56,7 @@ approving a master.
 
 These trees go into the game by way of the model library, as any others do: `forest-trees` makes library
 models of O1, O2, P1 and P3, with fewer and larger leaf cards (it writes over what was changed in the editor), and
-`pnpm tree-set blender-models` makes a tree set of those (docs/TREES.md, "Tree sets"). To make the
+`pnpm tree-set library-models` makes a tree set of those (docs/TREES.md, "Tree sets"). To make the
 sources again, from the repo root:
 
 ```powershell

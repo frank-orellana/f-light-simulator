@@ -536,9 +536,9 @@ both eyes, and every change to a tree's look twice. High woods, script: S21 Ultr
 ### Tree sets on trial
 
 The method (TREES.md, "Tree sets"): a set made from any models draws its nearest few trees as those models and the
-rest as pictures. Not measured on any device yet. To measure: today's trees, `blender-models` and `game-models`, so
+rest as pictures. Not measured on any device yet. To measure: today's trees, `library-models` and `game-models`, so
 that what belongs to the method shows apart from what belongs to these trees, and each set with `--tree-near 0`, which
-shows what the models cost apart from the pictures: `pnpm bench --on satellite --tree-set blender-models --tree-near 0`.
+shows what the models cost apart from the pictures: `pnpm bench --on satellite --tree-set library-models --tree-near 0`.
 
 What follows is of one set of pictures only, `?tree_set=blender`, with no models near: every preset draws three
 crossed pictures a tree from the camera out, with no leaf clusters, bark or core near. A picture seen edge-on is

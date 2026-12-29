@@ -149,8 +149,8 @@ pnpm shot --at=-450,-120 --away 45 --up 8 --sun behind --tree-set <set>
 ```
 
 The fields are explained at the top of `models/treeSet.ts`. No tree's name, size or colour is in the game's code. Two sets
-are there: `game-models` (the library's maple, birch, spreading oak, cedar and bush) and `blender-models` (its Blender
-oak and pines).
+are there: `game-models` (the library's maple, birch, spreading oak, cedar and bush) and `library-models` (its black
+oak and two pines).
 
 **What the command makes.** `billboards.png`, `impostor.png`, `impostor-normal.png`, as the game's own set has them; a
 `near-<level>.glb` for each level of detail that any tree has; `trees.json`. Leaves turn grey, as bright on average as the
@@ -180,8 +180,9 @@ the leaves' short program are those of the game's own trees; pictures cast the s
 | Layers of leaves | 14 | Leaf cards over one another, seen from the side: what fills the screen with pixels |
 | Pictures in a file | 4, of 512 px | Memory |
 
-The two sets have 420 to 3,640 triangles and 5.7 to 13.9 layers. The limits come from those, not yet from measurements
-on devices.
+`game-models` has 420 to 790 triangles and 5.7 to 13.9 layers. `library-models` has 440 to 480 triangles on Low, 1,680
+to 2,800 on Medium, 2,050 to 3,640 on High and 2,910 to 6,080 on Ultra, and 9 layers on Low, 14 on Medium, 19 on High and
+20 on Ultra: its oak is over the limits.
 
 **Known problems**, of the method: what is solid is still the kind's in core `trees.ts`, not the model's; the game's
 own set still draws trunks darker in its pictures than near, as they are lit as the crown is (`TREE_ROUND_WOOD`,
