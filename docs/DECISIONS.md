@@ -325,9 +325,15 @@ Cheap to allow for now, expensive to retrofit. Check the sections for your area 
   Babylon's PCSS shadow functions did it, so `sceneryShade.ts` cuts them from its shader: contact hardening
   shadows (`useContactHardeningShadow`) don't work here. Safari draws with Metal, where ANGLE doesn't check this;
   not tried on an iPhone.
-- **Work on how trees are drawn has to outlast these trees** (Frank, 2026-12-26). They will be swapped for others: a gain
-  comes from the code or is worked out from the pictures, and is measured with the Blender set too (`?tree_set=blender`).
-  What only helps today's trees is seldom worth it.
+- **Tree work has to serve any tree we may come up with; all other tree work is stopped** (Frank, 2026-12-26, stricter
+  2026-12-29). Any tree may change or be gone tomorrow: the game's five kinds, Blender's, and those in the model library.
+  The test: would it still be of use, unchanged, if every tree were swapped for another tomorrow?
+  - Goes on: what takes any model from the library and works the rest out from it (its levels, far pictures, what is
+    solid), and how trees are placed, batched, faded, shaded and measured, whichever they are.
+  - Stopped: anything for one set or kind, such as new trees or pictures from Blender, tuning `trees.py` or the
+    `?tree_set=blender` trial, or a number in the code that fits one tree.
+  - A tree is used to try such work, never as its goal: try it on two that differ much, such as a maple and a pine.
+  - How the trees in the model library look is Frank's own work in the model editor.
 - **Target device: the kPad** (Frank, 2026-12-26): 60 fps on Low, 40 to 60 on Medium. The Blackview BV4900 Pro
   is no longer the Low target. Both stay for stress tests and debugging, on High or Ultra too where it helps.
   Follow ARCHITECTURE.md "Performance"; anything that trades looks for speed joins the graphics presets.

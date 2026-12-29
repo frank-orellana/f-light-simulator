@@ -1,5 +1,7 @@
 # Blender tree review
 
+**Stopped** (Frank, 2026-12-29): no more work on these trees; to be deleted (docs/todo/trees.md, "remove all code of the old trees").
+
 From the repo root in Windows PowerShell, with Blender 5.3.1 and the installed
 extensions in the usual user profile, run
 

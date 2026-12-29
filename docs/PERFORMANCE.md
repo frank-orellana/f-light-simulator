@@ -514,6 +514,8 @@ both eyes, and every change to a tree's look twice. High woods, script: S21 Ultr
 
 ### The Blender tree set
 
+**Stopped** (Frank, 2026-12-29): no more work on this set (DECISIONS.md, Rendering and performance). Kept for its numbers.
+
 A trial (`?tree_set=blender`, apps/tools/asset-pipeline/tree-review/README.md): every preset draws three
 crossed pictures a tree from the camera out, with no leaf clusters, bark or core near. A picture seen edge-on is
 not drawn, and from above the crown seen from the top lies over them as a roof (`treePlane`, `vegetation.ts`);
@@ -826,7 +828,7 @@ the CPU limits it, not the pixels.
    cutoff only when every tree is safely outside the fade band. Check the radio viewpoint, shadows and transition
    boundaries. Count saved vertices and additional CPU work. Smaller tiles can also add draws.
 3. Fewer kinds of shader: slow devices compile them one at a time, holding the script.
-4. For the Blender trees: keep colour, cutout alpha and leaf mask separate in source (alpha controls coverage); test
+4. For any tree's pictures: keep colour, cutout alpha and leaf mask separate in source (alpha controls coverage); test
    variants in a shared atlas with a per-instance UV index (tile counts, mip bleed, shadows), and KTX2 by itself; wind
    and seasonal animation once the static trees have a baseline.
 

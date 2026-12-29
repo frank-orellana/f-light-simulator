@@ -59,6 +59,8 @@ by its number (`pnpm bug-reports K7FQ2`), and once it is fixed: `pnpm bug-report
   with no old version or fallback beside it (docs/DECISIONS.md, Maps and content).
 - Performance is key. When something is slow, look for bugs and for better architecture or code
   first; make the game look worse only as a last resort (docs/DECISIONS.md, Rendering and performance).
+- Trees: only work that serves any tree we may ever have; nothing for one set, today's or Blender's
+  (docs/DECISIONS.md, Rendering and performance).
 - New objects to draw: few materials, copies as thin instances, many tiles as a batch
   (docs/ARCHITECTURE.md, Performance, has the table).
 - Before a big change to what is drawn or to the scenery, take a baseline, above all where nobody

@@ -5,6 +5,10 @@
 > "The plan" (the step you work on). Open work: todo/trees.md. Measure every change with
 > `pnpm bench` (PERFORMANCE.md).
 
+> **Only work that serves any tree** (Frank, 2026-12-29; DECISIONS.md, Rendering and performance): today's five kinds and
+> Blender's may be gone tomorrow. What this file says of them (`trees.py`, their pictures, the Blender steps of "The
+> plan") tells how the game works now, and is not work to go on with.
+
 Goal: vegetation that looks good and stays fast on every device (the 2019 budget phone, Quest 3,
 desktops). Ideas from [3D tree models for games](https://vi3w.in/guides/3d-tree-models-for-games):
 leaf cards, LOD chains ending in billboards or impostors, instancing, a small family of models
@@ -186,7 +190,8 @@ first version, of outside pieces, and would write that over them.
 
 ## The plan
 
-Steps 1 to 3 are largely done. Next: the worker (Steps 4 and 5), then trees beyond the square on
+Steps 1 to 3 are largely done; what is left of Step 3 for the Blender trees is stopped (top of this file). This week: the
+forests drawn from any tree in the model library (todo/trees.md, "THIS WEEK"). Next: the worker (Steps 4 and 5), then trees beyond the square on
 world tiles (Step 5). The tasks are in [todo/trees.md](todo/trees.md).
 
 ### Step 1: measure
@@ -288,5 +293,4 @@ Budget per level for a species:
 ## Decisions
 
 - **Fair:** every tree solid on every device (2026-12-11).
-- **Our own scripts** for tree models (Blender, like the aircraft); revisit a foliage pack
-  if the look falls short.
+- **Trees come from the model editor** if they work out in the game (2026-12-29), no longer from Blender scripts.

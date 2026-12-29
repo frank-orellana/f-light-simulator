@@ -2,6 +2,9 @@
 
 Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Decisions to keep to: [DECISIONS.md](../DECISIONS.md), section Rendering and performance. Finished items go to [DONE.md](../others/DONE.md).
 
+**The rule for all of this file** (Frank, 2026-12-29): only work that serves any tree we may come up with. Any tree, Blender's
+too, may change or be gone tomorrow. All other tree work is stopped ([DECISIONS.md](../DECISIONS.md), Rendering and performance, has the test).
+
 - [ ] **THIS WEEK: the forests drawn from the model editor's trees** (Frank, 2026-12-29). Each tree model gives every
       distance: near, its ultra, high or medium by preset; then its low; far, a picture made from it.
       - **The far pictures are a level below low that nobody models.** Low is 270 to 480 triangles, so 10,000 far trees
@@ -12,6 +15,9 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
         so the change from one to the other should show little.
       - **One image file a tree, several views in it,** with the crown from above and a normal map for the sun, as today's
         have (`apps/web/public/trees`), so that most of the code that draws them can stay.
+
+      - **For any tree in the model library:** nothing in it knows a tree by name, and swapping or changing a tree is one
+        command. The maple is only the first to try it with; a pine, which differs most, is the second.
 
       Steps:
       - [ ] A baseline of today's trees on each device (PERFORMANCE.md, "A baseline before a big change").
@@ -42,23 +48,13 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
         builder's `forestTrees.ts`.
       - [ ] Keep what is not about how a tree looks: where trees stand (`trees.bin`, `core/src/worldTrees.ts`,
         geodata), and tiles, batches, fading and shadows.
-      - [ ] Take out the items below that this makes pointless (the Blender set, `trees.py`'s species, trees by hand
-        in Blender), and clean TREES.md, TOOLS.md, PERFORMANCE.md and DECISIONS.md of the old trees.
+      - [ ] Clean TREES.md, TOOLS.md, PERFORMANCE.md and DECISIONS.md of the old trees.
 
 The plan is TREES.md; steps in its order.
-- [ ] The Blender tree set (PERFORMANCE.md, "The Blender tree set"): better looking and up to twice as
-      fast as the game's on phones.
-      On hold: Frank finds them better from afar but awful up close (2026-12-17); the game keeps its own.
-      - [ ] Try a mix: Blender's pictures from afar, and near the camera real models of the same Blender
-        trees, so the shape does not change where one takes over. The models deleted on 17 December looked
-        good up close (code: d26d7f5, `dev/reviewTrees.ts`; models: `../data/trees/review/*/rect1.glb`)
-        but were drawn to a distance, so a wood had hundreds. Draw only the nearest few, the first two or
-        three rows (say 10 to 20 trees, by count), with the leaves' short program (`TreeLook`), and measure
-        on the kPad: 35 m of them halved it, before that program.
-      - [ ] Or the game's own leaf clusters near and Blender's pictures beyond: cheaper to try, but the tree
-        changes shape at the hand-over.
-      - [ ] If chosen: make it the game's only set, and delete what it replaces and the `tree_set` switch.
-      - [ ] Check that what is solid matches its shapes.
+
+Stopped on 2026-12-29 and taken off this list (in git before that day): the Blender tree set and its mixes, the species family of
+`trees.py`, and trees modelled by hand in Blender. Their code goes with the old trees, above.
+
 - [ ] Distant trees still sparkle a little in VR with "Steady distant trees" on, though much better than before
       (Frank, Quest 3, 2026-12-25). For when the trees are improved; causes and what was done: PERFORMANCE.md,
       "Distant trees that flicker".
@@ -67,28 +63,13 @@ The plan is TREES.md; steps in its order.
       - [ ] Quest 3.
 - [ ] Smaller tree tiles *(maybe)*: only if the baseline shows culling is too coarse.
 - [ ] Look at the 8 × 8 tree fade on Low with `pnpm bench`.
-- [ ] Tree models (apps/tools/asset-pipeline/models/trees.py, our own Blender script): a species family with
-      LOD0 leaf cards, LOD1 and hemi-octahedral impostors; KTX2 atlases; alpha to
-      coverage. The oak is built end to end (TREES.md Step 3).
-      - [ ] Measure the oak on the devices.
-      - [ ] Maple.
-      - [ ] Birch.
-      - [ ] Red maple.
-      - [ ] Pine.
-      - [ ] Spruce or cedar.
-      - [ ] Scrub.
 - [ ] Marked areas (airfields, places of interest) for the near trees (TREES.md, "The trees now").
-- [ ] Trees modelled by hand in Blender, so Low's billboards match what is solid too (TREES.md,
-      What is solid):
-      - [ ] Model the oak by hand in Blender.
-      - [ ] `trees.py` takes the trunk and leaves from a .blend.
-      - [ ] `trees.py` makes every level of detail and the solid parts from that one model.
 - [ ] `render/vegetation.ts` out of `field.ts`:
       - [ ] Build the buffers in a Web Worker.
 - [ ] Wind sway (in on High and Ultra): follow the session's wind once the scenery is given it (a
       fixed breeze now).
-- [ ] Autumn atlas.
-- [ ] Winter (bare branches) *(maybe)*.
+- [ ] Autumn, for any tree: see the open questions above.
+- [ ] Winter (bare branches), for any tree *(maybe)*.
 - [ ] Trees beyond a map's square:
       - [ ] On the world tiles (`worldTiles` `z/x/y` grid, per-tile local origins for float32
         precision): impostors only, sparser, driven by land cover.
