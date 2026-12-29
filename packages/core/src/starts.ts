@@ -48,6 +48,10 @@ const LISTED: Record<string, readonly Listed[]> = {
     geo('monumentLawn', 38.8887, -77.0370, 90), geo('lincolnPlaza', 38.88928, -77.04909, 90),
     geo('ellipse', 38.8938, -77.0365, 180), geo('mallLawn', 38.88973, -77.0171, 90),
   ],
+  'grand-canyon': [
+    local('overRim', 1300, -4300, 10, 'air'), local('yakiPoint', 1694, -3360, 15), local('boatBeach', 775, 1287, 250),
+    local('plateauPoint', -2640, 520, 0),
+  ],
 };
 /** The ids of every listed place, for the game's texts. */
 export const LISTED_STARTS = [...new Set(Object.values(LISTED).flatMap((l) => l.map((s) => s.id)))];

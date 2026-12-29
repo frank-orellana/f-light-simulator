@@ -253,6 +253,7 @@ export const flight: typeof enFlight = {
       twinPeaks: 'Twin Peaks',
       doloresPark: 'Dolores Park',
       treasureIsland: 'Treasure Island',
+      overRim: 'En el aire, sobre el borde sur', yakiPoint: 'Yaki Point', boatBeach: 'Boat Beach, junto al río Colorado', plateauPoint: 'Plateau Point',
       overPotomac: 'En el aire, sobre el Potomac',
       potomac: 'En el Potomac',
       monumentLawn: 'Césped del Monumento a Washington',

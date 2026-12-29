@@ -120,6 +120,16 @@ test('with no runway a full-size airplane starts flying, and nothing else does',
   assert.equal(usualStart(TOWN_AIRFIELD, 'airplane')?.spawn, undefined);
 });
 
+test('at the Grand Canyon a full-size airplane starts flying over the rim, all else on the ground', () => {
+  const canyon: FieldMap = { ...MALL, id: 'grand-canyon', origin: { lat: 36.088, lon: -112.1, elevation: 2400 } };
+  assert.deepEqual(startPoints(canyon, 'airplane').map((p) => p.id), ['overRim']);
+  assert.ok(usualStart(canyon, 'airplane')?.spawn?.agl);
+  for (const kind of ['helicopter', 'rcAirplane', 'rcHelicopter', 'drone'] as const) {
+    assert.deepEqual(startPoints(canyon, kind).map((p) => p.id), ['yakiPoint', 'boatBeach', 'plateauPoint'], kind);
+  }
+  assert.deepEqual(startPoints(canyon, 'seaplane'), []); // rapids, not water to take off from
+});
+
 test('after a crash an airplane that started flying starts flying again', () => {
   const spawns: unknown[] = [], model = new (class extends Parked {
     override reset(at: Vec3, _heading?: number, spawn?: unknown) { super.reset(at); spawns?.push(spawn); }
