@@ -296,6 +296,9 @@ Navigating between builds in a reused tab can leave a blank canvas: use a fresh 
   and triangles.
 
 How to compare on a device:
+- **From the same temperature:** `--against` always runs the older build first, so the newer one gets a warmer phone. On the S21 Ultra that
+  alone cost 6 of 88 fps (Logan, High, started at 29.5 C and at about 33). Before believing a small loss, run each build by itself once
+  `adb -s SERIAL shell dumpsys battery` says the same `temperature` (tenths of a degree).
 - **One thing left out at a time inside one run**, each between two whole frames that wait for the GPU, or
   shader versions swapped in shuffled turns within one loaded page: two builds page by page are too coarse
   (on the Blackview two sets of runs disagreed by 7 ms in the same scene). The kPad repeats to 0.3 ms.
@@ -659,11 +662,14 @@ Over Logan on Medium, before and after (`bench --map kbos`; the S21 on High in t
 | | Texture memory downtown, MB | fps, the slowest scene | Frames over 50 ms while loading | Longest, ms | Both photos packed in |
 |---|---|---|---|---|---|
 | Quest 3 | 482 -> 334 | 83 -> 86 | 41, 37 -> 41, 40 | 644, 685 -> 660, 658 | 13 s |
-| kPad | 482 -> 334 | 48 -> 47 | 65, 63 -> 70 | 961, 936 -> 943 | 22 s |
-| S21 Ultra | 624 -> 484 | 90 -> 86 | 37, 30 -> 32, 29 | 382, 414 -> 417, 412 | 15 s |
+| kPad | 482 -> 334 | 48 -> 47 | 65, 63, 71, 64 -> 70, 64, 69 | 961, 936, 967, 927 -> 943, 932, 947 | 22 s |
+| S21 Ultra | 624 -> 484 | 88 -> 88 | 37, 30 -> 32, 29 | 382, 414 -> 417, 412 | 15 s |
 | HP Pavilion | 478 -> 334 | 59 -> 60 | not measured | | |
 
-The S21's work a frame was the same (22.8 -> 22.5 ms), so its frame rates differ by noise. The frames are of the first 30 s in the browser on Medium, one number a run. None of the four has `KHR_parallel_shader_compile` or the timer: the shader stops one
+The S21's frame rates are medians of runs that each started with the phone at 29.5 C or less: 88.7 and 86.9 before, 87.9 and 87.5 after. Run
+straight after another, on the warm phone, the packed build made 81-86. The other devices' are one run each. The long frames are of the first 30 s in
+the browser on Medium, one number a run.
+None of the four has `KHR_parallel_shader_compile` or the timer: the shader stops one
 frame, 48-67 ms on the S21, 16 on the kPad, under 8 on the Quest, among longer ones of the loading itself; their pieces stay at 256 px.
 `loaded` in the benchmark's results waits for the packing (Quest 16 -> 19 s, Pavilion 15 -> 21); the player does not.
 
