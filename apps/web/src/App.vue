@@ -236,7 +236,7 @@ watch(() => profile.value.stickMode, () => touch.source.reset?.()); // throttle 
 // (input/xrRemotes.ts, render/xr.ts, app/useVrSession.ts).
 const {
   xrSource, vrReady, inVr, vrGuideOpen, vrWithPad,
-  getVr, isEnteringVr, startVr, stepVrPanels,
+  getVr, dropVr, isEnteringVr, startVr, stepVrPanels,
 } = useVrSession({
   profile, debug, flying, view, hint: computed(() => hint.value),
   pad, padName, padActive, mapping, padSource,
@@ -1316,7 +1316,7 @@ function graphicsLost(held: string, restored: Promise<void>) {
  * the flight stands still meanwhile, and goes on once the scenery is there.
  */
 async function drawAgain(restored: Promise<void>) {
-  await getVr()?.exit().catch(reportAsyncError);
+  await dropVr();
   renderer?.stop();
   renderer = undefined;
   await restored;

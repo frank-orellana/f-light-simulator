@@ -53,6 +53,8 @@ const VR_NEWS_MS = 7000;
 const VR_GO = 0.9;
 const RACER = 'local';
 const FAILED_MS = 8000;
+/** A headset that has not ended its session by then, with the GPU gone, is not waited for. */
+const DROP_MS = 2000;
 
 export interface VrSessionDeps {
   profile: Ref<Profile>;
@@ -119,6 +121,7 @@ export function useVrSession(deps: VrSessionDeps) {
   let vr: Awaited<ReturnType<typeof enterVr>> | null = null;
   let flatGraphics: GraphicsSettings | null = null;
   let vrGraphics: GraphicsSettings | null = null;
+  let endVr: (() => void) | null = null; // what follows the end of the session under way, once
   let enteringVr = false; // a second press while the headset asks
   let vrStickWasPad: boolean | null = null;
   let vrPadTipUntil = 0;
@@ -518,7 +521,9 @@ export function useVrSession(deps: VrSessionDeps) {
     enteringVr = true;
     deps.reportFrames(); // what was measured belongs to the flat screen
     try {
-      vr = await enterVr(renderer.scene, null, () => {
+      const ended = () => {
+        if (endVr !== ended) return; // dropped
+        endVr = null;
         deps.reportFrames(); // while vr is still set: the report is VR's
         xrSource.detach();
         if (flatGraphics && flatGraphics !== deps.profile.value.graphics) {
@@ -530,7 +535,9 @@ export function useVrSession(deps: VrSessionDeps) {
         inVr.value = false;
         vrGuideOpen.value = false;
         vr = null;
-      }, undefined, 'local');
+      };
+      endVr = ended;
+      vr = await enterVr(renderer.scene, null, ended, undefined, 'local');
       xrSource.attach(vr.session);
       renderer.setVr(vr);
       inVr.value = true;
@@ -551,6 +558,13 @@ export function useVrSession(deps: VrSessionDeps) {
     }
   }
 
+  /** Out of VR with the GPU gone, even if the headset never says that its session ended. */
+  async function dropVr() {
+    if (!vr) return;
+    await Promise.race([vr.exit().catch(reportAsyncError), new Promise((done) => setTimeout(done, DROP_MS))]);
+    endVr?.();
+  }
+
   return {
     xrSource,
     vrReady,
@@ -561,6 +575,7 @@ export function useVrSession(deps: VrSessionDeps) {
     isEnteringVr: () => enteringVr,
     setVrReady: (ok: boolean) => { vrReady.value = ok; },
     startVr,
+    dropVr,
     stepVrPanels,
   };
 }

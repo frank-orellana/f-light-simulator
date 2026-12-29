@@ -279,6 +279,7 @@ export function startRenderer(
   compileBeside(engine);
   const onContextLost = (event: Event) => {
     event.preventDefault(); // else it never comes back
+    engine.stopRenderLoop(); // at once: the game may have VR to leave before it stops this view
     const restored = new Promise<void>((done) => canvas.addEventListener('webglcontextrestored', () => done(), { once: true }));
     onLost!(`${scene.meshes.length} meshes, ${countBuffers(scene)} buffers, ${engine.getLoadedTexturesCache().length} textures`, restored);
   };
