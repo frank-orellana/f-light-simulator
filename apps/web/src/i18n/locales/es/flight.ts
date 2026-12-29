@@ -254,6 +254,7 @@ export const flight: typeof enFlight = {
       doloresPark: 'Dolores Park',
       treasureIsland: 'Treasure Island',
       overRim: 'En el aire, sobre el borde sur', hopiPoint: 'Hopi Point', boatBeach: 'Boat Beach, junto al río Colorado', plateauPoint: 'Plateau Point',
+      overValley: 'En el aire, sobre Monument Valley', visitorCentre: 'Centro de visitantes, frente a los Mittens', johnFordPoint: "John Ford's Point",
       overPotomac: 'En el aire, sobre el Potomac',
       potomac: 'En el Potomac',
       monumentLawn: 'Césped del Monumento a Washington',

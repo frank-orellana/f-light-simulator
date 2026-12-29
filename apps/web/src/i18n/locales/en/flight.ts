@@ -268,6 +268,7 @@ export const flight = {
       doloresPark: 'Dolores Park',
       treasureIsland: 'Treasure Island',
       overRim: 'In the air, over the South Rim', hopiPoint: 'Hopi Point', boatBeach: 'Boat Beach, by the Colorado River', plateauPoint: 'Plateau Point',
+      overValley: 'In the air, over Monument Valley', visitorCentre: 'Visitor centre, facing the Mittens', johnFordPoint: "John Ford's Point",
       overPotomac: 'In the air, over the Potomac',
       potomac: 'On the Potomac',
       monumentLawn: 'Lawn by the Washington Monument',
