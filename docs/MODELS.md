@@ -146,6 +146,9 @@ at the top, or `http://localhost:5180/?model=<id>`. From an object picked on a m
   detail, and a person and any of the aircraft beside it for scale.
 - **Model**, **Triangles** and **Solid boxes** in the bar each show or hide one of them: turn Model off for its boxes or its
   triangles alone. Its parts can still be picked then.
+- **Shadows** (`modelShadows.ts`): on a ground and on the model itself, filtered as the game's scenery shadows and drawn once
+  until the model changes. The sun is as high as over the National Mall at 10 in October (35°, core `sunAt`), from the
+  model's right. The map fits the model, so edges are sharper than in the game, where a pixel is 29 cm.
 - What only an aircraft has (wing parts, roles, controls, masses, what only the pilot sees) shows once its category is
   Aircraft.
 - Under the mouse, in 3D or in the list, a part (or all of a group) is tinted and outlined in both. Groups collapse in

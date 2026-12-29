@@ -58,7 +58,7 @@ const hovered = ref<string | null>(null);
 /** The groups whose parts the list does not show. */
 const collapsed = ref(new Set<string>());
 const mode = ref<HandleMode>('move');
-const options = ref<ViewOptions>({ detail: 'high', model: true, triangles: false, solids: false, person: true, snap: true, seat: false, season: season.value });
+const options = ref<ViewOptions>({ detail: 'high', model: true, triangles: false, shadows: false, solids: false, person: true, snap: true, seat: false, season: season.value });
 const message = ref('');
 const busy = ref(false);
 const canUndo = ref(false);
@@ -601,6 +601,7 @@ onBeforeUnmount(() => {
         <button :aria-pressed="options.triangles" :title="tm.tips.triangles" @click="setOption({ triangles: !options.triangles })">{{ tm.showTriangles }}</button>
         <button :aria-pressed="options.solids" :disabled="!hasSolids" :title="hasSolids ? tm.tips.solids : model.aircraft ? tm.tips.solidsAircraft : tm.tips.solidsNone" @click="setOption({ solids: !options.solids })">{{ tm.solids }}</button>
         <button :aria-pressed="options.detail === 'low'" :title="tm.tips.low" @click="setOption({ detail: options.detail === 'low' ? 'high' : 'low' })">{{ tm.low }}</button>
+        <button :aria-pressed="options.shadows" :title="tm.tips.shadows" @click="setOption({ shadows: !options.shadows })">{{ tm.shadows }}</button>
         <button :aria-pressed="options.person" :title="tm.tips.person" @click="setOption({ person: !options.person })">{{ tm.person }}</button>
         <select v-model="besideId" :title="tm.tips.beside" :aria-label="tm.tips.beside">
           <option value="">{{ tm.noAircraft }}</option>

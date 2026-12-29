@@ -30,6 +30,7 @@ import type { Axes } from '@f-light/core/turn';
 import type { EditorState, Side } from './agentProtocol';
 import { leafLook, type Season } from './forestTrees';
 import { createPaint } from './modelPaint';
+import { createModelShadows, LOW_SUN } from './modelShadows';
 
 const SETTLED_MS = 400;
 
@@ -61,6 +62,7 @@ export interface ViewOptions {
   model: boolean;
   /** Its triangles' edges. */
   triangles: boolean;
+  shadows: boolean;
   solids: boolean;
   person: boolean;
   snap: boolean;
@@ -138,7 +140,8 @@ export function createModelView(canvas: HTMLCanvasElement, events: ModelViewEven
   const sky = new HemisphericLight('sky', Vector3.Up(), scene);
   sky.intensity = 1;
   sky.groundColor = new Color3(0.4, 0.42, 0.45);
-  const sun = new DirectionalLight('sun', new Vector3(-0.5, -1, -0.4), scene);
+  const HIGH_SUN = new Vector3(-0.5, -1, -0.4);
+  const sun = new DirectionalLight('sun', HIGH_SUN, scene);
   sun.intensity = 2.2;
 
   const flat = (name: string, colour: Color3, alpha = 1) => {
@@ -165,7 +168,7 @@ export function createModelView(canvas: HTMLCanvasElement, events: ModelViewEven
   let picked: string | null = null;
   let hovered: string | null = null;
   let mode: HandleMode = 'move';
-  let options: ViewOptions = { detail: 'high', model: true, triangles: false, solids: false, person: true, snap: true, seat: false, season: 'summer' };
+  let options: ViewOptions = { detail: 'high', model: true, triangles: false, shadows: false, solids: false, person: true, snap: true, seat: false, season: 'summer' };
   let drawn: Mesh[] = [];
   const pilotOnly = new Set<Mesh>();
   let boxes: Mesh[] = [];
@@ -185,6 +188,7 @@ export function createModelView(canvas: HTMLCanvasElement, events: ModelViewEven
   solidAlone.twoSidedLighting = true;
   const edgeLook = flat('edges', new Color3(0.05, 0.3, 0.95), 0.45), edgeMarked = flat('edgesMarked', MARK.picked);
   edgeLook.wireframe = edgeMarked.wireframe = true;
+  const shadows = createModelShadows(scene, sun);
   const hiddenLook = flat('hidden', new Color3(0.8, 0.85, 0.9), 0.15);
 
   function meshOf(part: PartMesh, look: typeof materials) {
@@ -277,10 +281,16 @@ export function createModelView(canvas: HTMLCanvasElement, events: ModelViewEven
     // Hidden, its parts can still be picked.
     if (!options.model && (options.triangles || boxes.length)) for (const m of drawn) m.isVisible = false;
     const bounds = modelBounds(model);
+    // With shadows there is a ground to stand on: an aircraft's own middle is at 0, its wheels under it.
+    const level = options.shadows && model.category === 'aircraft' ? bounds.min[1] : 0;
+    grid.position.y = front.position.y = level;
     // Beside the model, whatever its size.
     person.setEnabled(options.person);
-    person.position.set(bounds.max[0] + 0.6, 0.9, 0);
+    person.position.set(bounds.max[0] + 0.6, level + 0.9, 0);
     drawBeside();
+    sun.direction = options.shadows ? LOW_SUN : HIGH_SUN;
+    if (options.shadows) shadows.show([...drawn.filter((m) => m.material !== hiddenLook), ...beside], boundsShown(model), level);
+    else shadows.hide();
     mark();
   }
 
