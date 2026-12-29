@@ -117,7 +117,7 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
 - [ ] Grand Canyon (SIGHTS.md, "The Grand Canyon"), before it is published:
       - [ ] Measure on devices, the kPad above all: 587,000 triangles at the start on Medium.
       - [ ] Fewer triangles in rough ground: a chunk is drawn at one fineness from every distance, and its spacing goes by the place's packaged areas, though the heights are 10 m apart.
-      - [ ] Read the terms of Planetary Computer, or take the same photos from the USGS or AWS (SIGHTS.md, "Choosing a photo's year").
+      - [ ] Take the 2019 photos from the USGS (free) or AWS (an account, likely cents) instead of Planetary Computer, whose terms leave publishing open: Frank decides (SIGHTS.md, "Choosing a photo's year").
 - [ ] Steep walls: the photo from above, and the ground's pattern (`detailedPhoto` in `groundDetail.ts`), run down them in streaks. Waits for a decision.
       Idea: on steep ground lay the pattern along the wall (by height) instead of from above, in the same shader, without a new draw.
 - [ ] Distant mountains with a flat top (the Grand Canyon's North Rim) fade from below until a hairline floats (`render/farMountains.ts`).

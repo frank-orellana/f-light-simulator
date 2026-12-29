@@ -249,8 +249,16 @@ decides everything: a wall in black shadow stays black in the game. So look at t
   zoom 13 to 15 for each year, then add the chosen one to `defaultSources.ts` (`us-az-naip-2019` is the pattern), name it in the place's `imagerySourceId`, and
   give its box in `onDemandTiles.ts`, or the streamed ground round the place comes from the other flight.
 - **Slow:** 2 to 8 s a tile, one at a time, so a first build takes a quarter of an hour or more; tiles are kept in the shared cache, and later builds take them from there.
-- **Not settled:** a search may expire (then register it again; the id is part of the source's address). NAIP is public domain, but the service's own
-  [terms](https://planetarycomputer.microsoft.com/terms) are for a preview. Only our builds ask it, never the game; read them before publishing a place made with it.
+- **A search may expire:** then register it again; the id is part of the source's address.
+- **Terms: fit for trying, not settled for publishing.** NAIP itself is public domain. The service's [terms](https://planetarycomputer.microsoft.com/terms) (of
+  January 2023, read 2026-12-29) say nothing about keeping or passing on tiles made from such data, neither allowing nor forbidding it. They do say: "Previews are provided solely for
+  evaluation and testing", "not meant for production use (though such use is not prohibited)", and that Microsoft may "change or discontinue Previews" without notice. They also
+  point to Microsoft's general terms, not read. Only our builds ask it, never the game.
+- **To publish, take the same flight from its origin,** whose terms are clear; either needs a small reader, as both give whole GeoTIFF or JPEG 2000 files, not map tiles:
+  - The USGS ([National Map, EarthExplorer](https://www.usgs.gov/centers/eros/science/usgs-eros-archive-aerial-photography-national-agriculture-imagery-program-naip)): free, public domain; EarthExplorer
+    wants a free account for bulk downloads. Not checked: which years it still has for a place.
+  - [NAIP on AWS](https://registry.opendata.aws/naip/): 2010 to 2023, "Public Domain with Attribution", ready-made colour files (`naip-visualization`). "Requester Pays": it needs an AWS account
+    with a card, and the traffic is billed to us; a place is a dozen or so files, so likely cents (not measured).
 
 ## Terrain and photos only is not free
 
