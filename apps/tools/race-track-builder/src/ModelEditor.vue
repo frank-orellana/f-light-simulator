@@ -36,7 +36,7 @@ const tm = computed(() => t.model);
 const tb = computed(() => t.builder);
 const tc = computed(() => t.catalogue);
 
-const SHAPES: MadeShape[] = ['box', 'cylinder', 'sphere', 'tube', 'plate', 'lathe', 'wing', 'loft'];
+const SHAPES: MadeShape[] = ['box', 'cylinder', 'sphere', 'tube', 'plate', 'lathe', 'wing', 'loft', 'foliage'];
 const canvas = ref<HTMLCanvasElement>();
 let view: ModelView | undefined;
 

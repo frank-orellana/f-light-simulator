@@ -39,6 +39,7 @@ function shapeBounds(part: ShapePart): Bounds {
       return boundsOf([[0, chord, 0] as const, [span, tipChord, sweep] as const].flatMap(([x, c, back]) => outline.map(([u, y]): Vec3 => [x, y * c, (0.25 - u) * c - back])));
     }
     case 'loft': return boundsOf(part.sections.flatMap(({ z, width, height, y = 0 }) => [-0.5, 0.5].map((s): Vec3 => [s * width, y + s * height, z])));
+    case 'foliage': return boundsOf(part.clumps.flatMap(([x, y, z, r]): Vec3[] => [[x - r, y - r, z - r], [x + r, y + r, z + r]]));
     case 'tube': {
       const radii = radiiAlong(part);
       return boundsOf(part.path.slice(1).flatMap((b, i) => {

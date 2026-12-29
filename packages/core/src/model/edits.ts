@@ -4,14 +4,14 @@
 import { dot, sub, type Vec3 } from '../math.ts';
 import { anglesOf, type Axes } from '../turn.ts';
 import {
-  MODEL_VERSION, type BoxPart, type CylinderPart, type GroupPart, type LathePart, type LoftPart, type MeshPart, type Model, type ModelMaterial, type ModelPart, type ModelSource, type PlatePart,
+  MODEL_VERSION, type BoxPart, type CylinderPart, type FoliagePart, type GroupPart, type LathePart, type LoftPart, type MeshPart, type Model, type ModelMaterial, type ModelPart, type ModelSource, type PlatePart,
   type ShapePart, type SpherePart, type TubePart, type Vec2, type WingPart,
 } from './model.ts';
 import { THICKNESS_RATIO } from './airfoil.ts';
 import { firstFrames } from './place.ts';
 
 type Own<T> = Omit<T, 'shape' | 'parts'>;
-type AnyOwn = Own<BoxPart> & Own<CylinderPart> & Own<SpherePart> & Own<TubePart> & Own<PlatePart> & Own<LathePart> & Own<WingPart> & Own<LoftPart> & Own<MeshPart>;
+type AnyOwn = Own<BoxPart> & Own<CylinderPart> & Own<SpherePart> & Own<TubePart> & Own<PlatePart> & Own<LathePart> & Own<WingPart> & Own<LoftPart> & Own<FoliagePart> & Own<MeshPart>;
 /** Fields an edit may change; undefined removes an optional one. A tube's radius may be a list. */
 export type PartPatch = Partial<Omit<AnyOwn, 'radius'> & Pick<TubePart, 'radius'>>;
 /** The shapes the editor makes; a mesh comes from a file. */
@@ -79,6 +79,7 @@ function freshPart(shape: MadeShape, id: string, material: string): ShapePart {
     case 'plate': return { id, shape, outline: [[-0.4, 0], [0.4, 0], [0.4, 0.5], [0, 0.8], [-0.4, 0.5]], thickness: 0.04, material };
     case 'lathe': return { id, shape, profile: [[0.17, 0.03], [0.24, 0], [0.29, 0.03], [0.3, 0.115], [0.29, 0.2], [0.24, 0.23], [0.17, 0.2]], material };
     case 'wing': return { id, shape, at: [0, 0.25, 0], span: 0.7, chord: 0.24, airfoil: 'flatBottom', material, mirror: 'x' };
+    case 'foliage': return { id, shape, clumps: [[0, 0.5, 0, 0.5]], material };
     case 'loft': return {
       id, shape, at: [0, 0.25, 0], material,
       sections: [{ z: 0.5, width: 0.1, height: 0.1 }, { z: 0.2, width: 0.14, height: 0.14 }, { z: -0.5, width: 0.04, height: 0.05 }],
@@ -186,6 +187,8 @@ function resized(part: ModelPart, f: Vec3): ModelPart {
       // Thicker only when it is pulled up.
       ...(f[1] === f[2] ? {} : { thicknessRatio: Math.min(0.5, size((part.thicknessRatio ?? THICKNESS_RATIO) * f[1] / f[2])) }),
     };
+    // As a bar: farther apart, not larger, unless it is resized as a whole.
+    case 'foliage': return { ...part, clumps: part.clumps.map(([x, y, z, r]) => [...point([x * f[0], y * f[1], z * f[2]]), whole ? size(r * f[0]) : r]) };
     case 'loft': return {
       ...part, sections: part.sections.map((s) => ({
         ...s, z: metres(s.z * f[2]), width: size(s.width * f[0]), height: size(s.height * f[1]), ...(s.y ? { y: metres(s.y * f[1]) } : {}),

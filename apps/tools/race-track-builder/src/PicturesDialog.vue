@@ -60,7 +60,7 @@ const drawn = (parts: readonly ModelPart[], around?: ModelPart['seen']): ModelPa
 /** The open model's materials with it. An outside piece places a picture as its own file does, whatever the size. */
 const looks = computed(() => {
   if (!shown.value) return [];
-  const parts = drawn(props.model.parts), all = usedMaterials(parts), sized = usedMaterials(parts.filter((p) => p.shape !== 'mesh'));
+  const parts = drawn(props.model.parts), all = usedMaterials(parts), sized = usedMaterials(parts.filter((p) => p.shape !== 'mesh' && p.shape !== 'foliage'));
   return materialsWith(props.model, shown.value.file).map(([name, look]) => ({
     name, colour: look.colour,
     lines: [

@@ -158,6 +158,15 @@ export interface LoftSection {
 }
 /** A body through sections along z, in order from the front to the back or the other way. */
 export interface LoftPart extends PartBase, Painted { shape: 'loft'; sections: LoftSection[] }
+/** A piece of a picture: its left, top, right and bottom, as shares of the picture's width and height from its top left. */
+export type PictureCrop = [left: number, top: number, right: number, bottom: number];
+/**
+ * Leaves: bunches of them, each some flat cards that cross at its middle, with a picture of leaves on
+ * them. The cards are made for each level of detail (foliage.ts), so a model with foliage has all four.
+ * Its material: bothSides, and a cutout picture. clumps: each bunch's middle and how far its leaves
+ * reach. crops: the bunches in the picture, which should be square, taken in turn; missing: all of it.
+ */
+export interface FoliagePart extends PartBase, Painted { shape: 'foliage'; clumps: [x: number, y: number, z: number, reach: number][]; crops?: PictureCrop[] }
 /**
  * A piece of an outside model ('<source.file>/<its name there>'), fitted into a box of this size round its origin. All
  * that is measured or hit takes it as that box, so core needs no file for it.
@@ -166,7 +175,7 @@ export interface MeshPart extends PartBase, Painted { shape: 'mesh'; piece: stri
 /** Parts that move and turn together. from: the model they were copied from (edits.ts, addModel). */
 export interface GroupPart extends PartBase { shape: 'group'; from?: string; parts: ModelPart[] }
 
-export type ShapePart = BoxPart | CylinderPart | SpherePart | TubePart | PlatePart | LathePart | WingPart | LoftPart | MeshPart;
+export type ShapePart = BoxPart | CylinderPart | SpherePart | TubePart | PlatePart | LathePart | WingPart | LoftPart | FoliagePart | MeshPart;
 export type ModelPart = ShapePart | GroupPart;
 
 /**
@@ -193,16 +202,17 @@ export interface ModelSource {
 /** A part is in this level of detail, if its group is. */
 export const isIn = ({ detail }: Pick<PartBase, 'detail'>, level: Detail): boolean => !detail || [detail].flat().includes(level);
 
-/** The levels of detail a model has: low and high, and medium or ultra once a part names it. */
+/** The levels of detail a model has: low and high, medium or ultra once a part names it, and all with foliage that names none. */
 export function levelsOf({ parts }: { parts: readonly ModelPart[] }): Detail[] {
   const named = new Set<Detail>(['low', 'high']);
-  const walk = (list: readonly ModelPart[]) => {
+  const walk = (list: readonly ModelPart[], within: PartBase['detail']) => {
     for (const part of list) {
-      for (const level of [part.detail ?? []].flat()) named.add(level);
-      if (part.shape === 'group') walk(part.parts);
+      const own = part.detail ?? within;
+      for (const level of [own ?? (part.shape === 'foliage' ? DETAILS : [])].flat()) named.add(level);
+      if (part.shape === 'group') walk(part.parts, own);
     }
   };
-  walk(parts);
+  walk(parts, undefined);
   return DETAILS.filter((level) => named.has(level));
 }
 
@@ -318,6 +328,10 @@ const SHAPES: Record<ModelPart['shape'], Fields> = {
     airfoil: need((v) => isText(v) && Object.hasOwn(AIRFOILS, v)), thicknessRatio: may((v) => isPositive(v) && v <= 0.5), inside: may(isPositive), controls: may(listOf(isObject, 1)),
   },
   loft: { ...PAINTED, sections: need(listOf(isObject, 2)) },
+  foliage: {
+    ...PAINTED, clumps: need(listOf((v) => Array.isArray(v) && v.length === 4 && v.every(isNumber) && v[3] > 0, 1)),
+    crops: may(listOf((v) => Array.isArray(v) && v.length === 4 && v.every(isShare) && v[0] < v[2] && v[1] < v[3], 1)),
+  },
   mesh: { ...PAINTED, piece: need(isText), size: need((v) => isVec3(v) && v.every(isPositive)) },
   group: { ...BASE, from: may(isId), solid: may(oneOf(true, false, 'round')), parts: need(listOf(isObject, 1)) },
 };

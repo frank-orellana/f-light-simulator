@@ -5,7 +5,7 @@ import { DETAILS, type Detail } from '@f-light/core/levels';
 import type { Vec3 } from '@f-light/core/math';
 import type { PartPatch } from '@f-light/core/model/edits';
 import { AIRFOILS } from '@f-light/core/aero';
-import { BOX_FACES, CONTROL_KINDS, isIn, PART_ROLES, PART_SEEN, radiiAlong, type BoxFace, type LoftSection, type ModelPart, type TubePart, type Vec2, type WingControl, type WingPart } from '@f-light/core/model/model';
+import { BOX_FACES, CONTROL_KINDS, isIn, PART_ROLES, PART_SEEN, radiiAlong, type BoxFace, type LoftSection, type ModelPart, type PictureCrop, type TubePart, type Vec2, type WingControl, type WingPart } from '@f-light/core/model/model';
 import { t } from './i18n';
 import PointsField from './PointsField.vue';
 
@@ -88,7 +88,13 @@ const sectionRows = (sections: readonly LoftSection[]) => sections.map((s) => [s
 const toSections = (rows: number[][]): LoftSection[] => rows.map(([z, width, height, y, r]) => ({ z, width, height, ...(y ? { y } : {}), ...(r === 0.5 ? {} : { round: r }) }));
 /** A tapered tube's points, each with its radius last. */
 const limbRows = (tube: TubePart) => radiiAlong(tube).map((r, i) => [...tube.path[i], r]);
-/** What an emptied radius becomes, m: none would be no tube. */
+/** A picture's piece as typed, in percent, kept inside the picture and never empty. */
+const toCrop = (row: number[]): PictureCrop => {
+  const [left, top, right, bottom] = row.map((v) => Math.min(100, Math.max(0, v)) / 100);
+  return [Math.min(left, 0.99), Math.min(top, 0.99), Math.max(right, Math.min(left, 0.99) + 0.01), Math.max(bottom, Math.min(top, 0.99) + 0.01)].map(round) as PictureCrop;
+};
+const toPercent = (crop: PictureCrop) => crop.map((v) => Math.round(v * 1e4) / 100);
+/** What an emptied radius becomes, m: none would be no tube, or no leaves. */
 const LEAST_RADIUS = 0.001;
 function setTaper(tube: TubePart, taper: boolean) {
   emit('patch', { radius: taper ? radiiAlong(tube) : radiiAlong(tube)[0] });
@@ -166,6 +172,11 @@ function setCount(e: Event) {
       </template>
     </template>
     <PointsField v-if="part.shape === 'loft'" :label="tm.fields.sections" :tip="tm.tips.sections" :points="sectionRows(part.sections)" :least="2" @change="emit('patch', { sections: toSections($event) })" />
+
+    <template v-if="part.shape === 'foliage'">
+      <PointsField :label="tm.fields.clumps" :tip="tm.tips.clumps" :points="part.clumps" :least="1" @change="emit('patch', { clumps: $event.map(([x, y, z, r]) => [x, y, z, Math.max(LEAST_RADIUS, r)]) })" />
+      <PointsField :label="tm.fields.crops" :tip="tm.tips.crops" :points="(part.crops ?? [[0, 0, 1, 1]]).map(toPercent)" :least="1" @change="emit('patch', { crops: $event.map(toCrop) })" />
+    </template>
 
     <div v-if="part.shape !== 'group'" :title="tm.tips.material">
       <span class="hint">{{ tm.fields.material }}</span>

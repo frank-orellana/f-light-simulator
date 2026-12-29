@@ -14,9 +14,9 @@ function set(i: number, axis: number, e: Event) {
   next[i][axis] = Number.isFinite(v) ? v : 0;
   emit('change', next);
 }
-/** A new point halfway to the next one; after the last, as far again. */
+/** A new point halfway to the next one; after the last, as far again; beside the only one, the same again. */
 function add(i: number) {
-  const next = copy(), p = next[i], q = next[i + 1] ?? p.map((v, k) => 3 * v - 2 * next[i - 1][k]);
+  const next = copy(), p = next[i], q = next[i + 1] ?? p.map((v, k) => 3 * v - 2 * (next[i - 1] ?? p)[k]);
   next.splice(i + 1, 0, p.map((v, k) => Math.round((v + q[k]) * 500) / 1000));
   emit('change', next);
 }

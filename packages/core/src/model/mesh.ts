@@ -4,6 +4,7 @@ import { cross, dot, normalize, sub, type Vec3 } from '../math.ts';
 import { levelFor, type Detail } from '../levels.ts';
 import { airfoilOutline, THICKNESS_RATIO } from './airfoil.ts';
 import { BOX_FACES, isIn, levelsOf, radiiAlong, type LoftPart, type LoftSection, type Model, type ModelPart, type PartRole, type PartSeen, type PlatePart, type ShapePart, type SpherePart, type TubePart, type Vec2, type WingControl, type WingPart } from './model.ts';
+import { leafQuads } from './foliage.ts';
 import { copiesOf, MODEL_FRAME, placePoint, type Frame } from './place.ts';
 import { Rows } from '../rows.ts';
 
@@ -392,6 +393,7 @@ function shapeTriangles(part: ShapePart, detail: Detail, picture?: number): Tria
     case 'plate': return plateTriangles(part);
     case 'wing': return wingTriangles(part, detail);
     case 'loft': return loftTriangles(part, detail);
+    case 'foliage': return leafQuads(part, detail).flatMap(([a, b, c, d]) => ([[a, b, c], [a, c, d]] as const).map(([p, q, r]): Triangle => ({ corners: [p, q, r], normals: [p.n, q.n, r.n] })));
   }
 }
 
@@ -519,7 +521,7 @@ export function modelMeshes(model: Pick<Model, 'materials' | 'parts'>, wanted: D
         triangles.forEach((t, i) => {
           const material = t.material ?? (t.face === undefined ? undefined : faces?.[BOX_FACES[t.face]]) ?? paints[copy % paints.length];
           const move = moving.get(t.control), wingPiece = part.role === 'wing' && !t.control && !t.inside ? `${side}_${t.outer ? 'outer' : 'inner'}` : undefined;
-          const filling = fillingFor(id, material, { ...(move ? { moving: move } : {}), ...(wingPiece ? { piece: wingPiece } : {}), ...(t.inside ? { seen: 'outside' as const } : seen ? { seen } : {}) }), size = piece ? 1 : model.materials[material].texture?.size ?? 1;
+          const filling = fillingFor(id, material, { ...(move ? { moving: move } : {}), ...(wingPiece ? { piece: wingPiece } : {}), ...(t.inside ? { seen: 'outside' as const } : seen ? { seen } : {}) }), size = piece || part.shape === 'foliage' ? 1 : model.materials[material].texture?.size ?? 1;
           // A mirrored copy turns the triangles inside out: wound the other way round.
           for (const k of frame.mirrored ? [0, 2, 1] : [0, 1, 2]) {
             const { p, uv } = t.corners[k];

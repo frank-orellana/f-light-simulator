@@ -56,8 +56,15 @@ A small format of our own, like an SVG in 3D. The types and what each field mean
   with a list of radii, one for each point, it tapers: a limb, a mast),
   `plate` (a flat outline with a thickness: signs, side panels), `lathe` (an outline turned about
   y: tyres, bowls), `wing` (one side of a wing or tail, with its control surfaces), `loft` (a body
-  through rounded sections), `mesh` (a piece of an outside model, "Importing models") and `group`
+  through rounded sections), `foliage` (a tree's leaves, below), `mesh` (a piece of an outside model, "Importing models") and `group`
   (parts that move together).
+- **`foliage`** is a list of bunches of leaves (`clumps`, each x, y, z and how far it reaches, m) and not of cards. The
+  cards are made from it (`model/foliage.ts`), so one list serves every level of detail: 2 larger cards for every second
+  bunch in low, 2 a bunch in medium, 3 in high, and 3 folded ones in ultra. A model with foliage has all four levels.
+  `crops` are the parts of the material's picture that hold a bunch each, as shares of it: left, top, right, bottom;
+  the bunches take them in turn. Its material needs a see-through picture and `bothSides`. The light takes the crown as
+  one round mass. Made solid it is one box: add
+  a hidden ball or egg for what can be hit instead.
 - **`sides`** on a cylinder, a ball, a tube or a lathe: how round it is. Missing: by its size, which is coarse on something as
   small as a whoop's duct.
 - **`bevel`** on a box: how far its edges are rounded off, m, in high detail. Its sides stay flat, and the strips
@@ -433,11 +440,8 @@ place them, and save. Other formats (OBJ, FBX, `.gltf` with files beside it) go 
 
 ## What it is not for
 
-- **Trees.** A tree is thousands of leaves placed by a generator (`trees.py`), and what is wrong
-  with ours is how leaves look near and far, which editing parts does not solve. A trunk could be a
-  model file; a crown would need its own shape here, with settings (height, density, species) and
-  not parts. Possible later; TREES.md first. The category "Forest trees" has copies of ours, their
-  wood and leaves as outside pieces, to place one by one (TREES.md, "In the model library").
+- **The forests' trees.** They are drawn by the thousand in their own way (TREES.md). A single tree to place on a map can
+  be a model: `tube`s with a list of radii for the wood and `foliage` for the leaves. The ones in "Forest trees" have their wood and leaves as outside pieces (TREES.md, "In the model library").
 - **People, animals, statues:** outside models.
 - **Not in the format, on purpose:** formulas, scripts, and cutting one shape out of another.
 

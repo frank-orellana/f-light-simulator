@@ -74,6 +74,7 @@ test('the format told to agents is what the parser takes', () => {
     { shape: 'plate', outline: [[0, 0], [1, 0], [0, 1]], thickness: 0.1 },
     { shape: 'lathe', profile: [[0, 0], [0.2, 0], [0, 1]], sides: 12 },
     { shape: 'loft', sections: [{ z: 0, width: 1, height: 1 }, { z: 1, width: 0.5, height: 0.5, y: 0.1, round: 0.5 }] },
+    { shape: 'foliage', clumps: [[0, 1, 0, 0.5], [1, 1, 0, 0.4]], crops: [[0, 0, 0.5, 1], [0.5, 0, 1, 1]] },
     { shape: 'group', solid: 'round', parts: [{ id: 'in', shape: 'box', size: [1, 1, 1], material: 'm' }] },
     ...(/airfoil \(([^)]+)\)/.exec(FORMAT)![1].split(', ').map((airfoil) => ({ shape: 'wing', span: 1, chord: 0.2, airfoil, tipChord: 0.1, sweep: 0.1, thicknessRatio: 0.12, controls: [{ kind: 'aileron', from: 0.5, to: 0.9, chord: 0.2, throw: 0.4 }], mirror: 'x' }))),
     ...(['pilot', 'outside', 'never'].map((seen) => ({ shape: 'box', size: [1, 1, 1], seen }))),

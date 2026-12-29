@@ -20,6 +20,13 @@ test('levelsOf: low and high, and those a part names, in a group too', () => {
   assert.deepEqual(levelsOf(model([{ id: 'g', shape: 'group', parts: [box('a', ['high', 'ultra'])] } as ModelPart])), ['low', 'high', 'ultra']);
 });
 
+test('levelsOf: all four with foliage, unless it or its group names some', () => {
+  const leaves = (detail?: unknown) => ({ id: 'l', shape: 'foliage', clumps: [[0, 1, 0, 1]], material: 'm', ...(detail ? { detail } : {}) }) as ModelPart;
+  assert.deepEqual(levelsOf(model([leaves()])), [...DETAILS]);
+  assert.deepEqual(levelsOf(model([leaves('high')])), ['low', 'high']);
+  assert.deepEqual(levelsOf(model([{ id: 'g', shape: 'group', detail: 'high', parts: [leaves()] } as ModelPart])), ['low', 'high']);
+});
+
 test('a part is in the levels it names; a level the model has not shows its nearest', () => {
   const parts = [box('all'), box('fine', ['high', 'ultra']), box('best', 'ultra'), box('plain', 'low')];
   assert.deepEqual(DETAILS.map((d) => drawn(parts, d).join(' ')), ['all plain', 'all plain', 'all fine', 'all fine best']);
