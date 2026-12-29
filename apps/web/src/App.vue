@@ -1309,6 +1309,7 @@ function graphicsFailure({ shader, errors, gpu }: ShaderFailure) {
 /** Told apart from the failures to start that follow it: a browser gives a page that lost it twice no other. */
 function graphicsLost(held: string, restored: Promise<void>) {
   reportError({ level: 'fatal', code: 'webgl_context_lost', message: `${session.map.id}, ${profile.value.flight.aircraft}, ${presetOf(profile.value.graphics)}: ${held}`, source: 'renderer', gpu: renderer?.info().gpu });
+  sound.update(null, false, session.aircraft.state.crashed, profile.value.soundVolume, 0); // as paused: no frame comes to say it
   graphicsBack = drawAgain(restored).catch(reportAsyncError).finally(() => { graphicsBack = undefined; });
 }
 /**
