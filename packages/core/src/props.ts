@@ -9,7 +9,7 @@ import { isBuildingKind, type BuildingKind } from './buildings.ts';
 import type { Structure, SurfaceKind } from './map.ts';
 import type { Vec3 } from './math.ts';
 import { bendBoxes, canBend } from './model/bend.ts';
-import { filesOf, MODEL_LICENCES, sourcesOf, type Model, type ModelLicence, type ModelSource } from './model/model.ts';
+import { MODEL_LICENCES, needsGlb, sourcesOf, type Model, type ModelLicence, type ModelSource } from './model/model.ts';
 import { modelBounds, solidBoxes } from './model/solids.ts';
 import { lineThrough, range, scaledShape, type SolidShape } from './solidShape.ts';
 import { anglesOf, applyAxes, axesOf, type Axes } from './turn.ts';
@@ -87,7 +87,7 @@ export function modelKind(model: Model): PropKind | undefined {
   };
   return {
     id: model.id, placement: 'object',
-    ...(filesOf(model).length ? { model: { file: `models/props/${model.id}.glb`, low: `models/props/${model.id}-low.glb` } } : {}),
+    ...(needsGlb(model) ? { model: { file: `models/props/${model.id}.glb`, low: `models/props/${model.id}-low.glb` } } : {}),
     source: model.source, surface,
     get footprint() { return footprint ??= measure(); },
     get boxes() { return boxes ??= solidBoxes(model); },

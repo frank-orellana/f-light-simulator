@@ -95,9 +95,25 @@ A small format of our own, like an SVG in 3D. The types and what each field mean
 | Colour, shine, metal, glow, see-through | A material, per part | Built |
 | Several colours on one object | A material per part, per side of a box (`faces`), or in turn along a repeat (a red and white kerb) | Built |
 | Seen from both sides | A material's `bothSides`, for outside models of thin sheets that vanish from behind | Built |
-| Pattern pictures: wood, tread plate, asphalt | A material's `texture`, repeated every so many metres; no stretching when a part is resized | Built. Put the picture in `apps/tools/asset-pipeline/models/surfaces` (its README says which) |
+| Pattern pictures: wood, tread plate, asphalt | A material's `texture`, repeated every so many metres; no stretching when a part is resized | Built. "Add a picture" under a material ("Pictures", below) |
+| Leaves, wire, nets | A `texture` with `cutout`: nothing where the picture is see-through | Built |
 | Stickers: numbers, logos, stripes across parts | A picture projected on the parts it touches | Later, in the editor |
 | Free painting with a brush | One picture for the whole model, each surface with its own area in it, laid out by the tool | Later. Resizing a part after painting stretches its paint, so paint last |
+
+### Pictures
+
+- **To add one:** open a material in the editor, "Add a picture…": a PNG, JPEG or WebP, its name, and where it is from
+  (our own, or a page that gives it as CC0). It is made at most 1024 pixels a side, kept in
+  `apps/tools/asset-pipeline/models/surfaces` and listed in that folder's README with its page. Commit both with the model.
+  By hand: put the file there and add its line.
+- **The colour tints it:** white leaves it as it is.
+- **`cutout`** draws a point or leaves it out, so it needs no sorting and costs little more than a solid surface; a part of the
+  picture under 40% solid is left out. With `bothSides`, a leaf is lit alike from both sides, by the way its corners
+  face. For glass use `opacity`. What a cutout lies on is never cut away behind it ("One surface", `covered.ts`).
+- **In the game,** a model with pictures or outside pieces is drawn from its `.glb` (`needsGlb`), a draw for each material, where a
+  model of plain colours takes one. So few materials, and pictures only where a colour does not do.
+- **Not there:** normal maps, a picture turned or moved on its surface, and pictures on an object bent on the map (it shows
+  the plain colours).
 
 ### Why our own format
 
@@ -373,8 +389,8 @@ place them, and save. Other formats (OBJ, FBX, `.gltf` with files beside it) go 
 - **Files:** the outside file as it came in `apps/tools/asset-pipeline/models/imported/<id>.glb`
   (`source.file`), its pictures in `surfaces/<id>-1.png`; commit them with the model. They are
   written when it is brought in, so delete them if you don't save it. Reader: `readGlb.ts`.
-- **In the game**, objects on maps that have such parts load their `.glb` (boxes until then);
-  our own shapes are drawn from the model file.
+- **In the game**, objects on maps that have such parts load their `.glb`, and are not seen until then;
+  our own shapes in plain colours are drawn from the model file.
 
 ## What it is not for
 

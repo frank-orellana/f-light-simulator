@@ -8,7 +8,7 @@ import { MODELS } from '../src/model/models.ts';
 
 const model = (...parts: object[]) => parseModel({
   version: 1, id: 'm', source: { origin: 'own', licence: 'own' },
-  materials: { red: { colour: '#ff0000' }, white: { colour: '#ffffff' }, glass: { colour: '#203040', opacity: 0.4 } }, parts,
+  materials: { red: { colour: '#ff0000' }, white: { colour: '#ffffff' }, glass: { colour: '#203040', opacity: 0.4 }, leaves: { colour: '#ffffff', texture: { file: 'l.png', size: 1, cutout: true } } }, parts,
 });
 const box = (id: string, at: Vec3, size: Vec3, material: string, more: object = {}) => ({ id, shape: 'box', at, size, material, ...more });
 const area = (m: PartMesh) => m.indices.reduce((sum, _, i) => {
@@ -40,6 +40,7 @@ test('covered: where the two cross, only what is under the other goes', () => {
 
 test('covered: stays where one can see it: through glass, under a shelf, behind what turns or only others see', () => {
   near(gone(van, box('window', [1, 1, 0], [0.002, 0.5, 1], 'glass')), 0);
+  near(gone(van, box('ivy', [1, 1, 0], [0.002, 0.5, 1], 'leaves')), 0);
   near(gone(van, box('shelf', [1.001, 1, 0], [0.001, 0.5, 1], 'red')), 0);
   near(gone(van, box('badge', [1, 1, 0], [0.002, 0.5, 1], 'red', { seen: 'outside' })), 0);
   near(gone(van, box('far', [1, 1, 0], [0.4, 0.5, 1], 'red')), 0);

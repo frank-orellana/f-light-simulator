@@ -615,7 +615,7 @@ onBeforeUnmount(() => {
           </li>
         </ul>
       </section>
-      <MaterialsPanel :key="`${model.id} ${refused}`" :model="model" :surfaces="surfaces" @preview="preview" @change="edit" />
+      <MaterialsPanel :key="`${model.id} ${refused}`" :model="model" :surfaces="surfaces" @preview="preview" @change="edit" @surfaces="loadSurfaces().then((names) => surfaces = names)" />
       <section v-if="flight" :title="tm.tips.flight">
         <h2>{{ tm.flight.title }}</h2>
         <p v-if="flight.problem" class="hint">{{ flight.problem }}</p>

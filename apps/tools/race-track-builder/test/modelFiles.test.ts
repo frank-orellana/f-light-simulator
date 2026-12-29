@@ -13,7 +13,7 @@ import { ModelError } from '../../../../packages/core/src/model/model.ts';
 import { MODELS } from '../../../../packages/core/src/model/models.ts';
 import { findProp } from '../../../../packages/core/src/props.ts';
 import { modelGlb } from '../../asset-pipeline/models/glb.ts';
-import { deleteModel, importedPieces, importModel, listModels, listSurfaces, ModelInUse, registrySource, saveModel } from '../modelFiles.ts';
+import { addSurface, deleteModel, importedPieces, importModel, listModels, listSurfaces, ModelInUse, registrySource, saveModel } from '../modelFiles.ts';
 import { spanishNames, withName, withoutName } from '../modelNamesFile.ts';
 
 const core = join(import.meta.dirname, '../../../../packages/core/src');
@@ -64,6 +64,29 @@ test('saveModel: refuses a wrong model, another id, a near-same name and a missi
   assert.throws(() => saveModel(dirs, 'swing', modelToJson(newModel('swing')), ' El slide '), { message: 'nameTaken' });
   assert.deepEqual(readdirSync(dirs.models), before);
   assert.deepEqual(listSurfaces(dirs.surfaces), []);
+});
+
+test('addSurface: keeps a picture and where it is from; a model with it gets glTF files; deleting that model takes both', () => {
+  const png = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1]), jpg = Uint8Array.from([0xff, 0xd8, 0xff, 1]), list = join(dirs.surfaces, 'README.md');
+  writeFileSync(list, '# Pictures\n');
+  assert.equal(addSurface(dirs, 'bark', jpg, 'https://ambientcg.com/view?id=Bark012'), 'bark.jpg');
+  assert.equal(addSurface(dirs, 'leaves', png), 'leaves.png');
+  const both = '# Pictures\n- `bark.jpg`: CC0, <https://ambientcg.com/view?id=Bark012>\n- `leaves.png`: our own\n';
+  assert.equal(readFileSync(list, 'utf8'), both);
+  for (const [id, bytes, page, why] of [
+    ['../up', png, '', 'id'], ['Bark', jpg, '', 'id'], ['bark', png, '', 'taken'], ['note', new Uint8Array(20), '', 'picture'],
+    ['big', Uint8Array.from({ length: 1_000_001 }, (_, i) => jpg[i] ?? 0), '', 'large'], ['wood', jpg, 'ambientcg', 'page'], ['wood', jpg, 'https://a.b\n- x', 'page'],
+  ] as const) assert.throws(() => addSurface(dirs, id, bytes, page), { message: why }, why);
+  assert.deepEqual([listSurfaces(dirs.surfaces), readFileSync(list, 'utf8')], [['bark.jpg', 'leaves.png'], both]);
+
+  const bush = addMaterial(newModel('bush'), 'leaf', { colour: '#ffffff', bothSides: true, texture: { file: 'leaves.png', size: 1, cutout: true } }).model;
+  saveModel(dirs, 'bush', modelToJson({ ...bush, placing: { surface: 'tree' }, parts: [{ id: 'b', shape: 'box', size: [1, 1, 1], material: 'leaf' }] }), 'El arbusto');
+  assert.ok(findProp('bush')?.model && existsSync(join(dirs.glbs, 'props/bush-low.glb')), 'the game draws the picture');
+  assert.ok(deleteModel(dirs, 'bush').files.includes('surfaces/leaves.png'));
+  assert.equal(readFileSync(list, 'utf8'), both.split('\n').filter((l) => !l.includes('leaves')).join('\n'));
+  rmSync(join(dirs.surfaces, 'bark.jpg'));
+  rmSync(list);
+  rmSync(dirs.glbs, { recursive: true });
 });
 
 test('importModel: keeps the file, gives a model that saves with its true shapes, and the credit its licence asks for', () => {

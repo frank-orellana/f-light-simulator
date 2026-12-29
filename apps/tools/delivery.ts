@@ -4,7 +4,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { BUILD_TARGETS, type BuildTarget, type PlaceIndex } from '../../packages/core/src/place.ts';
 import { AIRCRAFT } from '../../packages/core/src/aircraft.ts';
-import { filesOf, parseModel } from '../../packages/core/src/model/model.ts';
+import { needsGlb, parseModel } from '../../packages/core/src/model/model.ts';
 import { addModels, catalogueProblems, findModel, parseMapObjects, type MapObjects } from '../../packages/core/src/props.ts';
 import { parseTrack } from '../../packages/core/src/race/track.ts';
 import { contentBundlePlan, type ContentItem } from '../../packages/core/src/contentPlan.ts';
@@ -114,13 +114,13 @@ export function readSource(root: string, everyModel = false) {
 
 /**
  * The glTF files under a build's models/ that nothing released uses: aircraft the game does not
- * offer, and props with pieces from outside that are on no map. A prop with none has no such file.
+ * offer, and props with pieces from outside or pictures that are on no map. Others have no such file.
  */
 export function unusedModelFiles(dist: string, source: ReturnType<typeof releasedContent>): string[] {
   const used = new Set([
     ...AIRCRAFT.map((a) => a.flight?.look.model),
     ...source.payloads.filter((p) => p.key.startsWith('asset:')).map((p) => p.key.slice('asset:'.length))
-      .filter((id) => filesOf(findModel(id)!).length).map((id) => 'props/' + id),
+      .filter((id) => needsGlb(findModel(id)!)).map((id) => 'props/' + id),
   ]);
   return ['', 'aircraft/', 'props/'].flatMap((folder) => {
     const path = join(dist, 'models', folder);

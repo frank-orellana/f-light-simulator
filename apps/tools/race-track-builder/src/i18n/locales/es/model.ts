@@ -82,7 +82,7 @@ export const model = {
     surfaces: { grass: 'Césped', asphalt: 'Asfalto', concrete: 'Hormigón', water: 'Agua', tree: 'Árbol' },
     stretch: 'Los mapas pueden estirarlo', bends: 'Los mapas pueden curvarlo en las esquinas', partTriangles: 'Sus triángulos en el detalle que se ve, con todas sus copias',
     look: {
-      name: 'Nombre', colour: 'Color', rough: 'Mate', metal: 'Metal', glow: 'Brillo propio', opacity: 'Opacidad', bothSides: 'Se ve por los dos lados', texture: 'Imagen', noTexture: 'Ninguna', textureSize: 'La imagen cubre (m)',
+      name: 'Nombre', colour: 'Color', rough: 'Mate', metal: 'Metal', glow: 'Brillo propio', opacity: 'Opacidad', bothSides: 'Se ve por los dos lados', texture: 'Imagen', noTexture: 'Ninguna', textureSize: 'La imagen cubre (m)', cutout: 'Nada donde la imagen es transparente',
     },
     fields: {
       id: 'Nombre', x: 'Derecha (m)', y: 'Arriba (m)', z: 'Frente (m)', heading: 'Rumbo (°)', pitch: 'Cabeceo (°)', roll: 'Alabeo (°)',
@@ -98,6 +98,20 @@ export const model = {
     details: { both: 'Mucho y poco detalle', high: 'Solo mucho detalle', low: 'Solo poco detalle' },
     nothingPicked: 'Haz clic en una parte para cambiarla, o añade una.',
     wholeModel: 'Todo el modelo',
+    picture: {
+      title: 'Añadir una imagen…', file: 'Imagen (PNG, JPEG o WebP)', name: 'Su nombre', origin: 'De dónde es', own: 'Nuestra', free: 'Una página que la da como CC0', page: 'La página', add: 'Añadirla',
+      failed: (why: string) => `No se añadió: ${why}`,
+      problems: {
+        id: 'su nombre debe empezar con una letra minúscula y seguir solo con letras y cifras', taken: 'ya hay una con este nombre', picture: 'no es una imagen que podamos leer',
+        large: 'pesa más de 1 MB', page: 'da la dirección completa de su página (https://…)',
+      },
+      tips: {
+        title: 'Una imagen nueva para los materiales: madera, ladrillo, hojas',
+        file: 'Si mide más de 1024 píxeles por lado, se reduce. Para repetirse sobre una superficie, sus bordes deben casar',
+        name: 'Una palabra nueva: los nombres de las imágenes deben ser distintos', origin: 'En el juego solo pueden ir imágenes hechas por nosotros o dadas como CC0 (ambientCG, Poly Haven)',
+        page: 'Se guarda en la lista de imágenes, para que cualquiera pueda comprobar la licencia', add: 'Guardarla con las demás imágenes y usarla en este material. Haz commit de ella con el modelo',
+      },
+    },
     group: 'Agrupar',
     copyName: 'Copiar su nombre',
     copied: (what: string) => `Copiado «${what}»: pégaselo a un agente y dile qué cambiar`,
@@ -116,6 +130,7 @@ export const model = {
         glow: 'Cuánto de su color emite por sí mismo, como una lámpara. No ilumina lo que tiene alrededor',
         opacity: '1 es opaco; menos deja ver a través, como el cristal. 0 es invisible',
         textureSize: 'Cuántos metros cubre una copia de la imagen antes de repetirse',
+        cutout: 'Para hojas, alambre y redes: cada punto está o no está. Para vidrio, usa Opacidad',
       },
       wholeModel: 'No elegir nada, para ver todo el modelo',
       openGroup: 'Elegir este grupo',
@@ -218,7 +233,7 @@ export const model = {
       solidShape: 'El juego usa cajas simples, no la forma exacta. Para muchas partes pequeñas basta una forma simple alrededor del grupo, y es más rápido. Cajas sólidas, arriba, la muestra',
       solidInGroup: (group: string) => `Ya es sólida: está dentro de la caja de su grupo ${group}`,
       removeMaterial: 'Borrarlo (solo si ninguna parte lo usa)',
-      texture: 'Imágenes en apps/tools/asset-pipeline/models/surfaces',
+      texture: 'Una imagen sobre la superficie: madera, ladrillo, hojas. Más con "Añadir una imagen", abajo',
       addPoint: 'Añadir un punto después de este',
       removePoint: 'Quitar este punto',
       group: 'Ponerla en un grupo nuevo, para añadir más partes que se muevan con ella',

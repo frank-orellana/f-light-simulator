@@ -27,9 +27,11 @@ export interface ModelMaterial {
   bothSides?: boolean;
   /**
    * A picture (asset-pipeline/models/surfaces) repeated over the surface; size: the metres one
-   * repeat covers. A mesh part places it as its own file does, whatever the size.
+   * repeat covers. A mesh part places it as its own file does, whatever the size. cutout: where the
+   * picture is see-through there is nothing: leaves, a wire fence. Such a surface is lit alike from
+   * both sides, by the way its corners face.
    */
-  texture?: { file: string; size: number };
+  texture?: { file: string; size: number; cutout?: true };
 }
 
 export const BOX_FACES = ['left', 'right', 'bottom', 'top', 'back', 'front'] as const;
@@ -236,6 +238,10 @@ export interface Model {
 export const sourcesOf = ({ source, includes = [] }: Pick<Model, 'source' | 'includes'>): ModelSource[] => [source, ...includes];
 /** The outside files a model's mesh parts are pieces of. */
 export const filesOf = (model: Pick<Model, 'source' | 'includes'>): string[] => sourcesOf(model).flatMap((s) => s.file ?? []);
+/** Whether the game draws it on maps from a glTF file: it has pieces from outside, or pictures. The others it draws from the model file. */
+export const needsGlb = (model: Model): boolean => !!filesOf(model).length || Object.values(model.materials).some((m) => m.texture);
+/** How much of a cutout picture must be there for a point of it to be drawn, 0 to 1. */
+export const CUTOUT = 0.4;
 
 export class ModelError extends Error {
   readonly problems: string[];
@@ -317,7 +323,7 @@ const AIRCRAFT_BLOCK: Record<string, Fields> = {
 };
 const MATERIAL: Fields = {
   colour: need((v) => isText(v) && /^#[0-9a-f]{6}$/i.test(v)), rough: may(isShare), metal: may(isShare), glow: may(isShare), opacity: may(isShare), bothSides: may(isBool),
-  texture: may((v) => isObject(v) && Object.keys(v).length === 2 && isPicture(v.file) && isPositive(v.size)),
+  texture: may((v) => isObject(v) && Object.keys(v).every(oneOf('file', 'size', 'cutout')) && isPicture(v.file) && isPositive(v.size) && (v.cutout === undefined || v.cutout === true)),
 };
 const SOURCE: Fields = {
   origin: need(oneOf(...MODEL_ORIGINS)), licence: need(oneOf(...MODEL_LICENCES)), author: may(isText), url: may(isText), credit: may(isText), file: may((v) => isText(v) && /^[A-Za-z]\w*\.glb$/.test(v)),

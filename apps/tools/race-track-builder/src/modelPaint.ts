@@ -4,7 +4,7 @@ import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import type { Scene } from '@babylonjs/core/scene';
-import type { Model } from '@f-light/core/model/model';
+import { CUTOUT, type Model } from '@f-light/core/model/model';
 
 /** The scene's materials by name; paint makes or changes them to a model's. */
 export function createPaint(scene: Scene) {
@@ -31,8 +31,12 @@ export function createPaint(scene: Scene) {
       m.emissiveColor = colour.scale(look.glow ?? 0);
       m.alpha = look.opacity ?? 1;
       m.backFaceCulling = !look.bothSides;
-      m.twoSidedLighting = !!look.bothSides;
+      const cutout = !!look.texture?.cutout && m.alpha === 1;
+      m.twoSidedLighting = !!look.bothSides && !cutout; // leaves: lit alike from both sides, as in the game
       m.albedoTexture = look.texture ? textureFor(look.texture.file) : null;
+      if (cutout) m.albedoTexture!.hasAlpha = true; // the mode below says whether it counts
+      m.transparencyMode = cutout ? Material.MATERIAL_ALPHATEST : m.alpha < 1 ? Material.MATERIAL_ALPHABLEND : Material.MATERIAL_OPAQUE;
+      m.alphaCutOff = CUTOUT;
     }
   }
   return { materials, paint };

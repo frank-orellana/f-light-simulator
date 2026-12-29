@@ -182,7 +182,7 @@ export function importGlb(glb: Uint8Array, { id, source, longest }: ImportOption
     materials[name] = {
       colour: hex(colour), rough: round(pbr.roughnessFactor ?? 1, 2), ...(pbr.metallicFactor === 0 ? {} : { metal: round(pbr.metallicFactor ?? 1, 2) }),
       ...(glow ? { glow: round(glow, 2) } : {}), ...(m.alphaMode === 'BLEND' && colour[3] < 1 ? { opacity: round(colour[3], 2) } : {}),
-      ...(m.doubleSided ? { bothSides: true } : {}), ...(picture ? { texture: { file: pictureOf(picture.index), size: 1 } } : {}),
+      ...(m.doubleSided ? { bothSides: true } : {}), ...(picture ? { texture: { file: pictureOf(picture.index), size: 1, ...(m.alphaMode === 'MASK' ? { cutout: true as const } : {}) } } : {}),
     };
   }
 

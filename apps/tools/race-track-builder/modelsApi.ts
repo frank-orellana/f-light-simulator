@@ -12,7 +12,7 @@ import { mapLibrary } from '../mapLibrary.ts';
 import { library, trackStore } from '../trackLibrary.ts';
 import { editorWindows } from './editorWindows.ts';
 import { modelMcp } from './modelMcp.ts';
-import { deleteModel, importedPieces, importModel, listModels, listSurfaces, ModelInUse, saveModel, type ImportRequest, type ModelDirs } from './modelFiles.ts';
+import { addSurface, deleteModel, importedPieces, importModel, listModels, listSurfaces, ModelInUse, saveModel, type ImportRequest, type ModelDirs } from './modelFiles.ts';
 
 const root = fileURLToPath(new URL('../../..', import.meta.url)), core = join(root, 'packages/core/src');
 const dirs: ModelDirs = {
@@ -26,6 +26,15 @@ const places = () => [
 ];
 /** The largest outside model taken in, bytes. */
 const MAX_IMPORT = 40e6;
+
+/** A request's body, up to a size. */
+const bodyOf = (req: IncomingMessage, most: number) => new Promise<Buffer>((done, failed) => {
+  const chunks: Buffer[] = [];
+  let size = 0;
+  req.on('data', (chunk: Buffer) => { if ((size += chunk.length) <= most) chunks.push(chunk); });
+  req.on('error', failed);
+  req.on('end', () => (size > most ? failed(new Error(`larger than ${most / 1e6} MB`)) : done(Buffer.concat(chunks))));
+});
 
 function send(res: ServerResponse, status: number, body: unknown) {
   res.statusCode = status;
@@ -50,7 +59,8 @@ function follow(file: string, gone: boolean) {
  * GET /builder-api/models: the model files as they are on disk; PUT /builder-api/models/<id>
  * writes one with its glTF files, and lists a new one in the game with its Spanish name (?es=);
  * DELETE /builder-api/models/<id> deletes one, or answers 409 with what uses it (?checked=1: though
- * code mentions its name). GET /builder-api/surfaces: the pictures' names; /builder-api/surfaces/<file>: one. POST /builder-api/import/<id>: takes in an
+ * code mentions its name). GET /builder-api/surfaces: the pictures' names; /builder-api/surfaces/<file>: one;
+ * POST /builder-api/surfaces/<name>?page=: keeps a new one (the body), and answers with its file name. POST /builder-api/import/<id>: takes in an
  * outside .glb (the body; ImportRequest in the address) and answers with its first model file;
  * GET /builder-api/pieces/<file>: what is in one. A model file changed on disk (by an
  * agent, or git) is told to the open editors as 'models:changed'; a new or deleted one to the track
@@ -86,18 +96,10 @@ export const modelsApi = (): Plugin => ({
     server.middlewares.use('/builder-api/import', (req, res) => {
       const fail = (e: unknown) => send(res, 400, { error: e instanceof Error ? e.message : String(e) });
       if (req.method !== 'POST') return send(res, 404, { error: 'not found' });
-      const chunks: Buffer[] = [];
-      let size = 0;
-      req.on('data', (chunk: Buffer) => { if ((size += chunk.length) <= MAX_IMPORT) chunks.push(chunk); });
-      req.on('end', () => {
-        try {
-          if (size > MAX_IMPORT) throw new Error(`larger than ${MAX_IMPORT / 1e6} MB`);
-          const { longest, ...about } = Object.fromEntries(queryOf(req));
-          send(res, 200, importModel(dirs, nameIn(req), Buffer.concat(chunks), { ...about, ...(longest ? { longest: Number(longest) } : {}) } as unknown as ImportRequest));
-        } catch (e) {
-          fail(e);
-        }
-      });
+      bodyOf(req, MAX_IMPORT).then((glb) => {
+        const { longest, ...about } = Object.fromEntries(queryOf(req));
+        send(res, 200, importModel(dirs, nameIn(req), glb, { ...about, ...(longest ? { longest: Number(longest) } : {}) } as unknown as ImportRequest));
+      }).catch(fail);
     });
     server.middlewares.use('/builder-api/pieces', (req, res) => {
       try {
@@ -134,6 +136,11 @@ export const modelsApi = (): Plugin => ({
       }
     });
     server.middlewares.use('/builder-api/surfaces', (req, res) => {
+      if (req.method === 'POST') {
+        bodyOf(req, MAX_IMPORT).then((bytes) => send(res, 200, addSurface(dirs, nameIn(req), bytes, queryOf(req).get('page') ?? '')))
+          .catch((e: unknown) => send(res, 400, { error: e instanceof Error ? e.message : String(e) }));
+        return;
+      }
       const names = listSurfaces(dirs.surfaces), name = (req.url ?? '/').replace(/^\//, '').split('?')[0];
       if (!name) {
         res.setHeader('Content-Type', 'application/json');

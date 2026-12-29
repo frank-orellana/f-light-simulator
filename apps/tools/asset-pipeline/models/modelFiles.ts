@@ -2,13 +2,13 @@
 // by the model editor's server when it saves one. No Blender.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { filesOf, type Model, type ModelPart } from '../../../../packages/core/src/model/model.ts';
+import { filesOf, needsGlb, type Model, type ModelPart } from '../../../../packages/core/src/model/model.ts';
 import type { Pieces } from '../../../../packages/core/src/model/mesh.ts';
 import { modelGlb } from './glb.ts';
 import { glbPieces } from './readGlb.ts';
 
 const root = join(import.meta.dirname, '../../../..');
-/** The game's: props/ for models with pieces from outside (props.ts modelKind), aircraft/ for what flies (aircraft.ts, look.model). */
+/** The game's: props/ for models with pieces from outside or pictures (props.ts modelKind), aircraft/ for what flies (aircraft.ts, look.model). */
 export const GLB_DIR = join(root, 'apps/web/public/models');
 /** The pictures materials name. */
 export const SURFACES_DIR = join(import.meta.dirname, 'surfaces');
@@ -33,12 +33,12 @@ export function piecesOf(model: Model, imported = IMPORTED_DIR): Pieces | undefi
 
 /**
  * A model's files, in GLB_DIR, and their bytes: high for an aircraft; for maps, high and low detail, only
- * with pieces from outside, as the game draws the others from the model file.
+ * with pieces from outside or pictures, as the game draws the others from the model file.
  */
 export function glbFiles(model: Model, surfaces = SURFACES_DIR, imported = IMPORTED_DIR): { name: string; bytes: Uint8Array }[] {
   const read = (file: string) => readFileSync(join(surfaces, file)), pieces = piecesOf(model, imported);
   return [
-    ...(model.placing && pieces ? (['high', 'low'] as const).map((detail) => ({ name: `props/${model.id}${detail === 'low' ? '-low' : ''}.glb`, bytes: modelGlb(model, detail, read, pieces) })) : []),
+    ...(model.placing && needsGlb(model) ? (['high', 'low'] as const).map((detail) => ({ name: `props/${model.id}${detail === 'low' ? '-low' : ''}.glb`, bytes: modelGlb(model, detail, read, pieces) })) : []),
     ...(model.aircraft ? [{ name: `aircraft/${model.id}.glb`, bytes: modelGlb(model, 'high', read, pieces) }] : []),
   ];
 }

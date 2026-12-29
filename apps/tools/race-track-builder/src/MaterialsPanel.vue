@@ -5,9 +5,10 @@ import { computed, ref } from 'vue';
 import { addMaterial, removeMaterial, renameMaterial, updateMaterial, usedMaterials } from '@f-light/core/model/edits';
 import type { Model, ModelMaterial } from '@f-light/core/model/model';
 import { t } from './i18n';
+import PicturePanel from './PicturePanel.vue';
 
 const props = defineProps<{ model: Model; surfaces: string[] }>();
-const emit = defineEmits<{ preview: [model: Model]; change: [model: Model] }>();
+const emit = defineEmits<{ preview: [model: Model]; change: [model: Model]; surfaces: [] }>();
 const tm = computed(() => t.model);
 const tb = computed(() => t.builder);
 
@@ -23,8 +24,14 @@ function share(key: keyof typeof SHARES, e: Event) {
   const v = Number(valueOf(e));
   return patched({ [key]: v === SHARES[key] ? undefined : v });
 }
-function setTexture(file: string) {
-  emit('change', patched({ texture: file ? { file, size: look.value?.texture?.size ?? 1 } : undefined }));
+type Texture = NonNullable<ModelMaterial['texture']>;
+const changeTexture = (patch: Partial<Texture>) => emit('change', patched({ texture: { ...look.value!.texture!, ...patch } }));
+function setTexture(file: string, cutout = look.value?.texture?.cutout) {
+  emit('change', patched({ texture: file ? { file, size: look.value?.texture?.size ?? 1, ...(cutout ? { cutout } : {}) } : undefined }));
+}
+function added(file: string, seeThrough: boolean) {
+  emit('surfaces');
+  setTexture(file, seeThrough || undefined);
 }
 function add() {
   const res = addMaterial(props.model, 'paint', look.value ? { ...look.value } : { colour: '#c8ccd0' });
@@ -64,8 +71,10 @@ function rename(e: Event) {
         </select>
       </label>
       <label v-if="look.texture" :title="tm.tips.look.textureSize">{{ tm.look.textureSize }}
-        <input type="number" min="0.01" step="0.1" :value="look.texture.size" @change="emit('change', patched({ texture: { file: look.texture.file, size: Number(valueOf($event)) } }))">
+        <input type="number" min="0.01" step="0.1" :value="look.texture.size" @change="changeTexture({ size: Number(valueOf($event)) })">
       </label>
+      <label v-if="look.texture" class="check" :title="tm.tips.look.cutout"><input type="checkbox" :checked="look.texture.cutout" @change="changeTexture({ cutout: ($event.target as HTMLInputElement).checked || undefined })">{{ tm.look.cutout }}</label>
+      <PicturePanel @added="added" />
       <button class="danger" :disabled="used.has(opened)" :title="tm.tips.removeMaterial" @click="emit('change', removeMaterial(model, opened))">{{ tb.remove }}</button>
     </div>
     <button :title="tm.tips.addMaterial" @click="add">+ {{ tm.addMaterial }}</button>

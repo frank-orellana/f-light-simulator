@@ -60,6 +60,14 @@ test('moves: an outside model\'s aileron turns on the hinge of a wing nobody see
     (e: ModelError) => e.problems.length === 2 && e.problems[0] === 'imported/aileron_R.moves: no wing has a control aileron');
 });
 
+test('a cutout picture stays one: written as a mask, read as a cutout', () => {
+  const leaf = { colour: '#ffffff', rough: 0.8, bothSides: true, texture: { file: 'leaves.png', size: 1, cutout: true } } as const;
+  const hedge = parseModel({ version: 1, id: 'hedge', source: own, materials: { leaf }, parts: [{ id: 'b', shape: 'box', size: [1, 1, 1], material: 'leaf' }] });
+  const { model, pictures } = importGlb(modelGlb(hedge, 'high', () => Uint8Array.from([1, 2, 3])), { id: 'x', source: own });
+  assert.deepEqual(model.materials.leaf, { ...leaf, texture: { ...leaf.texture, file: 'x-1.png' } });
+  assert.deepEqual([...pictures[0].bytes], [1, 2, 3]);
+});
+
 test('importGlb: says what it cannot take', () => {
   const changed = (change: (json: { extensionsRequired?: string[]; scenes: { nodes: number[] }[] }) => void) => {
     const view = new DataView(glb.buffer, glb.byteOffset), length = view.getUint32(12, true);

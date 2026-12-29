@@ -11,7 +11,7 @@ import { cross, normalize, sub, type Vec3 } from '@f-light/core/math';
 import { bendMesh } from '@f-light/core/model/bend';
 import { withoutCovered } from '@f-light/core/model/covered';
 import { modelMeshes } from '@f-light/core/model/mesh';
-import type { Model } from '@f-light/core/model/model';
+import { filesOf, type Model } from '@f-light/core/model/model';
 import { findModel, findProp, roadSurface, scaleOf, type MapObject, type MapObjects, type RoadPiece } from '@f-light/core/props';
 import type { SceneryDetail } from '@f-light/core/settings';
 import { axesOf } from '@f-light/core/turn';
@@ -84,8 +84,8 @@ function drawRoad(scene: Scene, road: RoadPiece, paint: Paint): Mesh | undefined
 }
 
 /**
- * The true shapes of a model with pieces from outside, in place of the boxes drawn for them: from its
- * glTF file, a mesh per material as drawn here.
+ * The true shapes and pictures of a model with pieces from outside or pictures, in place of the plain
+ * shapes drawn until then: from its glTF file, a mesh per material as drawn here.
  */
 async function loadPieces(scene: Scene, file: string, drawn: ReadonlyMap<string, Mesh>, transforms: readonly Matrix[]) {
   const response = await fetch(file);
@@ -103,8 +103,14 @@ async function loadPieces(scene: Scene, file: string, drawn: ReadonlyMap<string,
     const paint = mesh.material as StandardMaterial, picture = (look as PBRMaterial).albedoTexture;
     paint.unfreeze();
     paint.backFaceCulling = look!.backFaceCulling;
-    paint.twoSidedLighting = !look!.backFaceCulling;
+    const cutout = look!.transparencyMode === Material.MATERIAL_ALPHATEST;
+    paint.twoSidedLighting = !look!.backFaceCulling && !cutout; // leaves: lit alike from both sides
     if (picture) {
+      if (cutout) {
+        picture.hasAlpha = true;
+        paint.transparencyMode = Material.MATERIAL_ALPHATEST;
+        paint.alphaCutOff = (look as PBRMaterial).alphaCutOff;
+      }
       paint.diffuseTexture = picture;
       model.textures.splice(model.textures.indexOf(picture), 1); // the paint's now
       scene.addTexture(picture);
@@ -217,7 +223,7 @@ export function createMapObjects(scene: Scene, scenery: SceneryDetail, makePaint
       instances(mesh, transforms);
       return [...out, mesh];
     }
-    // With pieces from outside, which may have pictures: a mesh and a paint for each material.
+    // With pieces from outside or pictures: a mesh and a paint for each material.
     const inMaterial = new Map<string, Mesh>();
     for (const { material, shape, colour } of shapes) {
       const mesh = newMesh(scene, `${name}:${material}`, Object.assign(new VertexData(), shape), paint(`${name}:${material}`, colour.r, colour.g, colour.b));
@@ -225,7 +231,10 @@ export function createMapObjects(scene: Scene, scenery: SceneryDetail, makePaint
       out.push(mesh);
       inMaterial.set(material, mesh);
     }
-    loadPieces(scene, detail === 'low' ? files.low : files.file, inMaterial, transforms).catch(reportAsyncError);
+    // Core knows a piece from outside only as its box, and a tree as a box looks worse than no tree: unseen until loaded.
+    const own = [...inMaterial.values()], show = (on: boolean) => { for (const mesh of own) if (!mesh.isDisposed()) mesh.isVisible = on; };
+    if (filesOf(model).length) show(false);
+    loadPieces(scene, detail === 'low' ? files.low : files.file, inMaterial, transforms).catch(reportAsyncError).finally(() => show(true));
     return out;
   }
 

@@ -4,9 +4,11 @@ Pictures (`.jpg`, `.png`) that a model file's material may name as its `texture`
 (docs/MODELS.md): wood, tread plate, asphalt. They repeat over a surface, so use seamless ones.
 
 - Each goes inside every model that uses it: 512 × 512 and under 200 KB is plenty.
-- Only our own or CC0 ones (ambientCG, Poly Haven). List each here with its page.
+- Only our own or CC0 ones (ambientCG, Poly Haven), each listed below with its page. "Add a picture" in the
+  model editor writes the line, makes a large picture smaller, and says when a name is taken.
+- See-through places (leaves, wire) need a `.png` and `cutout` in the material's `texture`.
 
 Pictures named `<model>-1.png` came inside an outside model (docs/MODELS.md, "Importing models"): their
 source and licence are in that model's file.
 
-None yet.
+## The pictures

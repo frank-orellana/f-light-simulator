@@ -82,7 +82,7 @@ export const model = {
     surfaces: { grass: 'Grass', asphalt: 'Asphalt', concrete: 'Concrete', water: 'Water', tree: 'Tree' },
     stretch: 'Maps may stretch it', bends: 'Maps may bend it round corners', partTriangles: 'Its triangles in the detail shown, with all its copies',
     look: {
-      name: 'Name', colour: 'Colour', rough: 'Matt', metal: 'Metal', glow: 'Glow', opacity: 'Opacity', bothSides: 'Seen from both sides', texture: 'Picture', noTexture: 'None', textureSize: 'Picture covers (m)',
+      name: 'Name', colour: 'Colour', rough: 'Matt', metal: 'Metal', glow: 'Glow', opacity: 'Opacity', bothSides: 'Seen from both sides', texture: 'Picture', noTexture: 'None', textureSize: 'Picture covers (m)', cutout: 'Nothing where the picture is see-through',
     },
     fields: {
       id: 'Name', x: 'Right (m)', y: 'Up (m)', z: 'Front (m)', heading: 'Heading (°)', pitch: 'Pitch (°)', roll: 'Roll (°)',
@@ -98,6 +98,20 @@ export const model = {
     details: { both: 'High and low detail', high: 'High detail only', low: 'Low detail only' },
     nothingPicked: 'Click a part to change it, or add one.',
     wholeModel: 'Whole model',
+    picture: {
+      title: 'Add a picture…', file: 'Picture (PNG, JPEG or WebP)', name: 'Its name', origin: 'Where it is from', own: 'Our own', free: 'A page that gives it as CC0', page: 'The page', add: 'Add it',
+      failed: (why: string) => `Not added: ${why}`,
+      problems: {
+        id: 'its name must start with a small letter, then only letters and digits', taken: 'there is one with this name already', picture: 'it is not a picture we can read',
+        large: 'it is larger than 1 MB', page: 'give the full address of its page (https://…)',
+      },
+      tips: {
+        title: 'A new picture for materials: wood, brick, leaves',
+        file: 'One larger than 1024 pixels a side is made smaller. For a surface it repeats over, its edges must meet',
+        name: 'A new word: the pictures\' file names must differ', origin: 'Only pictures we made or that are given away as CC0 (ambientCG, Poly Haven) may go in the game',
+        page: 'It is kept in the list of pictures, so anyone can check the licence', add: 'Keep it with the other pictures and use it in this material. Commit it with the model',
+      },
+    },
     group: 'Group it',
     copyName: 'Copy its name',
     copied: (what: string) => `Copied "${what}": paste it to an agent and say what to change`,
@@ -116,6 +130,7 @@ export const model = {
         glow: 'How much of its colour it gives off by itself, as a lamp does. It does not light what is round it',
         opacity: '1 is solid; lower lets you see through, as glass does. 0 is invisible',
         textureSize: 'How many metres one copy of the picture covers, before it repeats',
+        cutout: 'For leaves, wire and nets: each point is there or not. For glass, use Opacity',
       },
       wholeModel: 'Pick nothing, to see the whole model',
       openGroup: 'Pick this group',
@@ -218,7 +233,7 @@ export const model = {
       solidShape: 'The game hits plain boxes, not the exact shape. For many small parts, one simple shape round the group is enough, and quicker. Solid boxes, at the top, shows it',
       solidInGroup: (group: string) => `Already solid: it is inside the box of its group ${group}`,
       removeMaterial: 'Delete it (only when no part uses it)',
-      texture: 'Pictures in apps/tools/asset-pipeline/models/surfaces',
+      texture: 'A picture over the surface: wood, brick, leaves. More with "Add a picture", below',
       addPoint: 'Add a point after this one',
       removePoint: 'Take this point out',
       group: 'Put it in a new group, to add more parts that move with it',

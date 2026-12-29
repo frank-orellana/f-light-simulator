@@ -78,7 +78,7 @@ test('the format told to agents is what the parser takes', () => {
     ...(['pilot', 'outside', 'never'].map((seen) => ({ shape: 'box', size: [1, 1, 1], seen }))),
   ];
   make([
-    { do: 'material', name: 'm', set: { colour: '#112233', rough: 0.1, metal: 0.2, glow: 0.3, opacity: 0.4, bothSides: true } },
+    { do: 'material', name: 'm', set: { colour: '#112233', rough: 0.1, metal: 0.2, glow: 0.3, opacity: 0.4, bothSides: true, texture: { file: 'leaves.png', size: 1, cutout: true } } },
     ...parts.map((part, i) => ({ do: 'add', part: { ...part, id: `p${i}`, ...(part.shape === 'group' ? {} : { material: 'm' }) } })),
   ]);
   const values = (name: string) => [...new RegExp(` ${name} ((?:'\\w+'\\|?)+)`).exec(FORMAT)![1].matchAll(/\w+/g)].map(String);

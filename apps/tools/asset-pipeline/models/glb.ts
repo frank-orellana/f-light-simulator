@@ -7,7 +7,7 @@ import { cross, dot, sub, type Vec3 } from '../../../../packages/core/src/math.t
 import { massProperties } from '../../../../packages/core/src/model/aircraft.ts';
 import { withoutCovered } from '../../../../packages/core/src/model/covered.ts';
 import { modelMeshes, type Detail, type Moving, type PartMesh, type Pieces } from '../../../../packages/core/src/model/mesh.ts';
-import type { Model, ModelMaterial } from '../../../../packages/core/src/model/model.ts';
+import { CUTOUT, type Model, type ModelMaterial } from '../../../../packages/core/src/model/model.ts';
 
 /** A picture's bytes, by the name a material's texture gives. */
 export type ReadTexture = (file: string) => Uint8Array;
@@ -167,7 +167,7 @@ export function modelGlb(model: Model, detail: Detail, readTexture: ReadTexture,
       },
       ...(glow ? { emissiveFactor: rgb.map((v) => Number((v * glow).toFixed(5))) } : {}),
       ...(bothSides ? { doubleSided: true } : {}),
-      ...(opacity < 1 ? { alphaMode: 'BLEND' } : {}),
+      ...(opacity < 1 ? { alphaMode: 'BLEND' } : texture?.cutout ? { alphaMode: 'MASK', alphaCutoff: CUTOUT } : {}),
     };
   };
   // An aircraft's nodes hang from its centre of gravity.

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { MAPS } from '../src/maps.ts';
-import { filesOf } from '../src/model/model.ts';
+import { needsGlb } from '../src/model/model.ts';
 import '../src/model/models.ts'; // every built-in model in the catalogue
 import {
   PROPS, ObjectsError, addModels, boxSpanAt, boxStructure, catalogueProblems, findModel, findProp, headroomAt,
@@ -348,9 +348,9 @@ test('every objects file in core parses, for a known map', () => {
   }
 });
 
-test('every kind is in the catalogue once, with files only for pieces from outside', () => {
+test('every kind is in the catalogue once, with files only for pieces from outside and pictures', () => {
   assert.equal(new Set(PROPS.map((k) => k.id)).size, PROPS.length);
-  for (const k of PROPS) assert.equal(!!k.model, !!findModel(k.id) && filesOf(findModel(k.id)!).length > 0, k.id);
+  for (const k of PROPS) assert.equal(!!k.model, !!findModel(k.id) && needsGlb(findModel(k.id)!), k.id);
 });
 
 test('removeModel: a deleted model leaves the catalogue; a road, or no model, changes nothing', () => {

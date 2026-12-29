@@ -53,6 +53,33 @@ export const listModels = (models: string): unknown[] => idsIn(models).map((id) 
 /** The pictures a material can name. */
 export const listSurfaces = (surfaces: string) => readdirSync(surfaces).filter((f) => /\.(jpe?g|png)$/i.test(f)).sort();
 
+/** The most a picture added here may weigh, bytes: it goes inside every model that uses it. */
+const MAX_PICTURE = 1e6;
+/** Where each picture is from, a line each. */
+const picturesList = (dirs: ModelDirs) => join(dirs.surfaces, 'README.md');
+const lineOf = (name: string) => `- \`${name}\`: `;
+const typeOf = (bytes: Uint8Array) => (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff ? 'jpg'
+  : [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a].every((v, i) => bytes[i] === v) ? 'png' : undefined);
+
+/**
+ * Keeps a picture for materials to name, and where it is from in the pictures' README: the page of a CC0
+ * one, or none for our own. Returns its file name. Throws, with nothing written, on a name that is no
+ * plain word ('id') or is there already ('taken'), what is no PNG or JPEG ('picture'), one that is too
+ * large ('large'), and a page that is no address ('page').
+ */
+export function addSurface(dirs: ModelDirs, id: string, bytes: Uint8Array, page = ''): string {
+  if (!MODEL_ID.test(id)) throw new Error('id');
+  const type = typeOf(bytes), name = `${id}.${type}`;
+  if (!type) throw new Error('picture');
+  if (bytes.length > MAX_PICTURE) throw new Error('large');
+  if (page && !/^https:\/\/[^\s<>()`]+$/.test(page)) throw new Error('page');
+  if (listSurfaces(dirs.surfaces).some((f) => f.replace(/\.\w+$/, '').toLowerCase() === id.toLowerCase())) throw new Error('taken');
+  const list = picturesList(dirs), before = existsSync(list) ? readFileSync(list, 'utf8').trimEnd() + '\n' : '';
+  writeFileSync(join(dirs.surfaces, name), bytes);
+  writeFileSync(list, `${before}${lineOf(name)}${page ? `CC0, <${page}>` : 'our own'}\n`);
+  return name;
+}
+
 function writeRegistry(dirs: ModelDirs) {
   const source = registrySource(idsIn(dirs.models));
   if (!existsSync(dirs.registry) || readFileSync(dirs.registry, 'utf8') !== source) writeFileSync(dirs.registry, source);
@@ -131,7 +158,7 @@ const picturesOf = (model: Model) => Object.values(model.materials).flatMap(({ t
 
 /**
  * Deletes a model: its file, its line in the list, its glTF files, the outside file and pictures no
- * other model has, and its Spanish name. Its files are kept in 'deleted', in the folders they had.
+ * other model has (with its line in their README), and its Spanish name. Its files are kept in 'deleted', in the folders they had.
  * Throws, with nothing deleted, on an id that is no model ('id'), and ModelInUse while something uses
  * it. Code and tests that only mention its name (it may be an ordinary word) stop it too, until the
  * caller has looked at them (mentionsChecked).
@@ -158,6 +185,8 @@ export function deleteModel(dirs: ModelDirs, id: string, mentionsChecked = false
   }
   if (name) writeFileSync(join(kept, 'spanish-name.txt'), `${name}\n`);
   for (const file of files) rmSync(file);
+  const list = picturesList(dirs), gone = only(picturesOf).map(lineOf);
+  if (gone.length && existsSync(list)) writeFileSync(list, readFileSync(list, 'utf8').split('\n').filter((line) => !gone.some((start) => line.startsWith(start))).join('\n'));
   writeRegistry(dirs);
   writeFileSync(dirs.names, withoutName(names, id));
   removeModel(id);

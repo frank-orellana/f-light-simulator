@@ -133,6 +133,7 @@ function closePairs(meshes: readonly PartMesh[], materials: Model['materials'], 
   // Two parts at a time, and of each only what is in the other's box: few of a model's millions of pairs of faces.
   for (let i = 0; i < meshes.length; i++) for (let j = i + 1; j < meshes.length; j++) {
     if (!own[i].length || !own[j].length || alike(looks[i], looks[j])) continue;
+    if (looks[i].texture?.cutout || looks[j].texture?.cutout) continue; // leaves: full of holes, and nobody sees which is in front
     const size = Math.min(boxes[i].size, boxes[j].size), d = gapFor(size);
     if (!meets(boxes[i], boxes[j], d)) continue;
     const others = own[j].filter((f) => meets(f, boxes[i], d));

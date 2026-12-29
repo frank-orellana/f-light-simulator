@@ -46,7 +46,7 @@ lathe: profile [[radius,y],...] (3 points or more, the outline of what is turned
 wing: span, chord, airfoil (${Object.keys(AIRFOILS).join(', ')}), tipChord?, sweep?, thicknessRatio?, controls? [{kind (as moves), from, to (shares of the span), chord (share), throw}]. Grows to +x from its root; mirror 'x' gives both.
 loft: sections [{z,width,height,y?,round?},...] in order along z.
 group: parts [part,...], solid? (one box round it all; 'round' a cylinder). Its parts are in its axes.
-Material: colour, rough? 0..1, metal? 0..1, glow? 0..1, opacity? 0..1, bothSides?, texture? {file, size (m)}.
+Material: colour, rough? 0..1, metal? 0..1, glow? 0..1, opacity? 0..1, bothSides?, texture? {file, size (m), cutout? true (nothing where the picture is see-through: leaves, wire)}.
 placing (what it stands on in a map; without it a map cannot place it): {surface 'grass'|'asphalt'|'concrete'|'water'|'tree'}.`;
 
 const SETTINGS = ['category', 'themes', 'placing', 'source', 'aircraft'];

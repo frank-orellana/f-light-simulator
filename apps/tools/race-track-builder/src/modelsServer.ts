@@ -25,6 +25,11 @@ export async function loadModels(): Promise<{ models: Model[]; problems: string[
 
 export const loadSurfaces = async () => answer<string[]>(await fetch('/builder-api/surfaces'));
 
+/** Keeps a picture for materials, and where it is from: a CC0 one's page, or none for our own. Returns its file name. */
+export const addSurface = async (name: string, picture: Blob, page: string) => answer<string>(
+  await fetch(`/builder-api/surfaces/${encodeURIComponent(name)}?${new URLSearchParams({ page })}`, { method: 'POST', body: picture }),
+);
+
 /** A new model needs its Spanish name. */
 export const saveModel = async (model: Model, spanish: string) => answer<{ saved: string; new: boolean }>(await fetch(`/builder-api/models/${model.id}?${new URLSearchParams({ es: spanish })}`, {
   method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: modelToJson(model),
