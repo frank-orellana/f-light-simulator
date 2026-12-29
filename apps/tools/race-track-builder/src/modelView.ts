@@ -37,6 +37,8 @@ const SETTLED_MS = 400;
 export type HandleMode = 'move' | 'turn' | 'resize';
 /** A field of view from the seat about as wide as the game's, rad; and outside. */
 const FOV = { seat: 1.2, outside: 0.7 };
+/** How near its target the camera comes, metres: turning about the pilot's eye, and close to a small part. */
+const AT_EYE = 0.002, NEAREST = 0.03;
 /** Where a picture from a side is taken from; from above and below, the model's front is up. */
 const FROM: Record<Exclude<Side, 'view'>, { alpha: number; beta: number }> = {
   front: { alpha: Math.PI / 2, beta: Math.PI / 2 }, back: { alpha: -Math.PI / 2, beta: Math.PI / 2 },
@@ -134,7 +136,8 @@ export function createModelView(canvas: HTMLCanvasElement, events: ModelViewEven
   const camera = new ArcRotateCamera('camera', 1.05, 1.2, 6, new Vector3(0, 0.5, 0), scene);
   camera.fov = FOV.outside;
   camera.wheelDeltaPercentage = 0.02;
-  camera.pinchDeltaPercentage = 0.01;
+  camera.useNaturalPinchZoom = true; // what is between two fingers stays between them
+  camera.panningInertia = 0; // and stops with them: panningSensibility below is exact
   camera.upperBetaLimit = Math.PI - 0.05;
   camera.attachControl(canvas, true);
   const sky = new HemisphericLight('sky', Vector3.Up(), scene);
@@ -385,12 +388,18 @@ export function createModelView(canvas: HTMLCanvasElement, events: ModelViewEven
     canvas.style.cursor = next === null ? '' : 'pointer';
     if (next !== hovered) events.hover(next);
   });
-  let zoom = 0;
+  // One finger over the view's height is half a turn; the mouse, with more precision, turns further.
+  canvas.addEventListener('pointerdown', (event) => {
+    const perRadian = event.pointerType === 'touch' ? canvas.clientHeight / Math.PI : 100;
+    camera.angularSensibilityX = camera.angularSensibilityY = perRadian / (1 - camera.inertia);
+  });
+  let zoom = 0, perMetre = 0;
   scene.onBeforeRenderObservable.add(() => {
+    // Pixels to a metre at the target, so the model follows the fingers or the mouse at any distance.
+    const pixels = canvas.clientHeight / (2 * camera.radius * Math.tan(camera.fov / 2));
+    if (pixels > 0 && pixels !== perMetre) camera.panningSensibility = perMetre = pixels;
     if (camera.radius === zoom) return;
     zoom = camera.radius;
-    // Slower close up, for small parts.
-    camera.panningSensibility = 1500 / Math.max(0.05, zoom);
     camera.minZ = Math.max(0.001, zoom / 200);
     camera.maxZ = zoom * 20 + 100;
     mark();
@@ -403,9 +412,11 @@ export function createModelView(canvas: HTMLCanvasElement, events: ModelViewEven
     const eye = options.seat && cockpit !== undefined ? firstFrames(parts, cockpit)?.frame.at : undefined;
     const wasSeat = camera.fov === FOV.seat;
     camera.fov = eye ? FOV.seat : FOV.outside;
+    // Never through the target: past it, everything would move the wrong way.
+    camera.lowerRadiusLimit = eye ? AT_EYE : NEAREST;
     if (eye) {
       camera.setTarget(new Vector3(...eye));
-      Object.assign(camera, { alpha: -Math.PI / 2, beta: Math.PI / 2, radius: 0.002 }); // turning about the eye: looking round
+      Object.assign(camera, { alpha: -Math.PI / 2, beta: Math.PI / 2, radius: AT_EYE }); // turning about the eye: looking round
       return;
     }
     const { min, max } = boundsShown(model);
@@ -418,7 +429,7 @@ export function createModelView(canvas: HTMLCanvasElement, events: ModelViewEven
   function snap(side: Side): string | undefined {
     const under = hovered;
     hovered = null;
-    const user = { options, picked, target: camera.target.clone(), look: { alpha: camera.alpha, beta: camera.beta, radius: camera.radius, fov: camera.fov } };
+    const user = { options, picked, target: camera.target.clone(), look: { alpha: camera.alpha, beta: camera.beta, radius: camera.radius, fov: camera.fov, lowerRadiusLimit: camera.lowerRadiusLimit } };
     if (side !== 'view') {
       // Seen from its side, the figure would stand in front of the model.
       options = { ...options, model: true, triangles: false, seat: false, beside: undefined, person: options.person && side !== 'left' && side !== 'right' };

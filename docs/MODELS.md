@@ -153,6 +153,10 @@ at the top, or `http://localhost:5180/?model=<id>`. From an object picked on a m
 - **Shadows** (`modelShadows.ts`): on a ground and on the model itself, filtered as the game's scenery shadows and drawn once
   until the model changes. The sun is as high as over the National Mall at 10 in October (35°, core `sunAt`), from the
   model's right. The map fits the model, so edges are sharper than in the game, where a pixel is 29 cm.
+- **Moving the view:** the model follows the fingers (or the right mouse button) exactly, at any distance: two fingers move it
+  and zoom, one finger over the view's height is half a turn. The camera stops 3 cm from the point it turns about, never
+  passing through it. To test touch by script, give Chrome more than one finger first (CDP `Emulation.setTouchEmulationEnabled`,
+  `maxTouchPoints: 5`): with Playwright's `hasTouch` alone Babylon ignores the second.
 - What only an aircraft has (wing parts, roles, controls, masses, what only the pilot sees) shows once its category is
   Aircraft.
 - Under the mouse, in 3D or in the list, a part (or all of a group) is tinted and outlined in both. Groups collapse in
