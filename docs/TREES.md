@@ -144,7 +144,11 @@ where one takes over. The game's own set stays the default.
 apps/tools/asset-pipeline/tree-sets/<set>.json   per kind: model (a library id, or the path of a .glb), tall, wide, turn, sink, leaves, woodTriangles
 pnpm tree-set <set>                              writes ../data/trees/<set>, and says what each tree costs and which limits it breaks
 ?tree_set=<set>                                  shows it in dev and in benchmark builds; also in Geodata's 3D preview
+?tree_set=old-trees                              the game's own trees, drawn as a set is: only the nearest few as models
 ?tree_near=0                                     how many trees are models (none: pictures only)
+?tree_reach=150                                  how far from the camera a tree can be a model, m (300)
+?tree_margin=20                                  how far past each side of the screen trees count as in view, degrees (10)
+?rings=1                                         a circle on the ground every 100 m from the camera, to judge distances
 pnpm shot --at=-450,-120 --away 45 --up 8 --sun behind --tree-set <set>
 ```
 
@@ -165,10 +169,14 @@ back to the nearest there is, of two as near the lighter (`levelFor`, core `leve
 A library model keeps its own levels (MODELS.md, "Levels of detail"), but for one no lighter than a better one; a `.glb` has only `high`. The pictures are
 of the best level.
 
-**In the game** (`render/nearestTrees.ts`): 8, 12, 16 or 24 trees are models on Low to Ultra, three quarters of them round
-the camera and the rest round the aircraft, never past 80 m. By count, so a wood costs what a field does. The hand-over is a
-dither of 4 m at most, in the widest gap between the distances of two trees among the last third of them, so between two
-thirds and all of the count are models. It moves to another gap in a moment (0.25 s), and with the camera still no tree is
+**In the game** (`render/nearestTrees.ts`): 16, 32, 64 or 120 trees are models on Low to Ultra. By count, so a wood costs what
+a field does, and never past 300 m or where billboards become impostors (170 m on Low). Those in the picture come first: a tree
+outside it counts as 6 m farther for each metre it is out (`Sight`: the screen's own shape, 10° wider on each side), in
+the search and in the shader alike, so a tree gives way as gradually when the camera turns as when it moves. Trees behind the
+aircraft or its cockpit still take their share. Up to a quarter are the nearest to the aircraft instead, the more the farther it
+is from the camera (all of the quarter from 80 m). The hand-over is a
+dither of 4 m at most, in the widest gap between the distances of two trees among the last 15 % of them, so between 85 %
+and all of the count are models. It moves to another gap in a moment (0.25 s), and with the camera still no tree is
 half and half: from the air, where all are about as far, that looked grainy. Of a map's trees only where each stands is
 kept for this (4 MB for 195,000); the rest is worked out as one comes near. Copies are sent to the graphics card only when
 the list changes. For a set with near models (`TREE_SET`, `vegetation.ts`), a crown's pictures are lit by where on the crown a

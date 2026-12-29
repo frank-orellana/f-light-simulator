@@ -29,7 +29,7 @@ too, may change or be gone tomorrow. All other tree work is stopped ([DECISIONS.
       The open questions, as far as the trial answers them:
       - **The middle distance**: the pictures, straight after the near models. A ring of 40 to 80 low models costs the kPad 3 to 6 ms
         (PERFORMANCE.md, "Tree sets on trial"). Not known for the Quest.
-      - **Where each takes over**: near models by count, not distance (8, 12, 16, 24 on Low to Ultra, within 80 m); billboards
+      - **Where each takes over**: near models by count, not distance (16, 32, 64, 120 on Low to Ultra, those in the picture first, within 300 m); billboards
         become impostors at 200, 500, 600 and 1,200 m, as today's trees do. Other distances were not tried.
       - **Views**: 6 sides and the crown from above at 256 px, then 8 x 8 views at 96 px. Fewer or smaller were not tried.
       - **What draws them**: Babylon in Chromium, about 25 s a set, no Blender.
@@ -68,6 +68,8 @@ Stopped on 2026-12-29 and taken off this list (in git before that day): the Blen
       (PERFORMANCE.md, "Tree sets on trial"), not on the Quest:
       - [ ] Frank looks at it, near and far, beside today's trees: `?tree_set=library-models`.
       - [ ] Low on the kPad is dearer than today's over the woods (58 frames, not 60): fewer near models there, or cheaper pictures.
+      - [ ] Measure the drawing with the trees in the picture first, up to 300 m, on the devices: the numbers in PERFORMANCE.md are from before it.
+      - [ ] Trees hidden by the aircraft or the cockpit take near models too: the ones in sight first.
       - [ ] A tree's near models by what they cost (`NEAREST`, `render/vegetation.ts`, is a fixed count by preset): few of a heavy tree, more of a light one.
       - [ ] A set of any number of trees, not five kinds: each with the species it stands for and its share, chosen in
         core so that physics and drawing agree (the choice is now in core `trees.ts` and again in `render/worldTrees.ts`).
