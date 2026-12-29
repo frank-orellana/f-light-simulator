@@ -34,7 +34,17 @@ test('the nearest places are those that measuring every one gives, near to far',
   assert.equal(new NearestPlaces(new Float32Array(0), 12).search(0, 0, 0, 12, 80), 0);
 });
 
-test('the hand-over moves no faster than the camera, so no tree pops', () => {
+test('the hand-over lies between two trees, past the first that are always models', () => {
+  // From the air, all about as far away.
+  const places = wood(4000, 600), search = new NearestPlaces(places, 12), n = search.search(0, 50, 0, 12, 80);
+  search.gap(n, 8);
+  assert.ok(search.end > search.start && search.end <= search.radius);
+  const far = Array.from(search.found.subarray(0, n), (id) => Math.hypot(places[3 * id], places[3 * id + 1] - 50, places[3 * id + 2]));
+  assert.ok(far.every((d) => d <= search.start + 1e-4 || d >= search.end - 1e-4), 'no tree is half and half');
+  assert.ok(far.filter((d) => d <= search.start + 1e-4).length >= 8);
+});
+
+test('the farthest model moves no faster than the camera, so no tree pops', () => {
   const search = new NearestPlaces(wood(4000, 600), 12), step = 0.25;
   let before: number | undefined;
   for (let x = -200; x < 200; x += step) {
