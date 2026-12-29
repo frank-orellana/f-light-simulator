@@ -57,7 +57,7 @@ export function knownSeason(name: string) {
 
 export interface GameOptions {
   preset: string; aircraft: string; season: string; map?: string; size?: { width: number; height: number };
-  tree_set?: string;
+  tree_set?: string; tree_near?: string;
 }
 /** world: with the world's tiles from this computer's places server, for a map that is little without them. */
 type OpenOptions = GameOptions & { world?: boolean };
