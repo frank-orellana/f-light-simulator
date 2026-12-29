@@ -1,6 +1,7 @@
 import { reactive, shallowRef } from 'vue';
 import type { AssistLevel } from '@f-light/core/assist';
 import type { Controls } from '@f-light/core/input';
+import type { GeoPoint } from '@f-light/core/map';
 import type { AircraftState } from '@f-light/core/flightModel';
 import type { Quat } from '@f-light/core/math';
 import type { RadioOnPage } from '../render/radioScreen';
@@ -38,6 +39,8 @@ export const status = reactive({
   fps: 0, // frames drawn per second, smoothed
   // Dev only (dev/speedCheck.ts): ground covered per real second, m/s, and simulated seconds per real one.
   devSpeed: 0, devSimRate: 0,
+  // Dev only: where the aircraft is, m on the map's axes (x east, z north on a real place, which has an origin).
+  devAt: undefined as { x: number; y: number; z: number; origin?: GeoPoint } | undefined,
   // Those builds in the Android app: the battery's temperature, °C, and how near it is to slowing down for heat, 1: it does.
   heat: {} as { battery?: number; near?: number },
   // Dev only: what a frame costs (render/scene.ts, FrameCost), the script's times smoothed.

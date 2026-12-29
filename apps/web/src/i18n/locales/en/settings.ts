@@ -88,7 +88,9 @@ export const settings = {
     flaps: 'Flaps', // with the flight data of an airplane that has them
     // Dev builds only: speed measured from ground covered per real second, and sim time per real time.
     // And a frame's cost: script and GPU, draw calls and triangles.
-    dev: { speed: 'Real', simRate: 'Sim rate', cpu: 'CPU', sim: 'Sim', scenery: 'Scenery', gpu: 'GPU', draws: 'Draws', triangles: 'Triangles', battery: 'Battery', heat: 'Heat' },
+    dev: { speed: 'Real', simRate: 'Sim rate', cpu: 'CPU', sim: 'Sim', scenery: 'Scenery', gpu: 'GPU', draws: 'Draws', triangles: 'Triangles', battery: 'Battery', heat: 'Heat',
+      xz: (x: string, z: string) => `x ${x}, z ${z} m`, y: (y: string) => `y ${y} m`, asl: (m: string) => `${m} m ASL`, // the aircraft's position
+    },
     rotor: 'Rotor', // a helicopter's rotor speed
     background: 'Background',
     allElements: 'All elements',

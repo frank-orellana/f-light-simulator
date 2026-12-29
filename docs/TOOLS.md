@@ -102,7 +102,8 @@ apart from the distributable `apps/web/dist`. For repeatable measurements use `p
 With no options it is the game as players get it. `pnpm preview --dev` builds a developer snapshot: the
 latest, with the developer features, and no reload as code changes. One by one: `--drafts` (places not
 published yet, unreleased modes, aircraft and maps), `--flight-log` (save, open and play flights),
-`--frame-rate` (shown from the start), `--vr` (a headset's browser may enter VR). The tag at the top of the screen then says `snapshot`. Other builds in
+`--frame-rate` (shown from the start; its box then also has what a frame costs and where the aircraft is, which a tap selects
+to copy), `--vr` (a headset's browser may enter VR). The tag at the top of the screen then says `snapshot`. Other builds in
 preview mode (`pnpm desktop`) take the same names from `F_LIGHT_DEV_FEATURES=drafts,flight-log`.
 
 A USB Quest with debugging on: `adb reverse tcp:4173 tcp:4173`, then

@@ -1163,6 +1163,8 @@ function frame(elapsed: number) {
       Object.assign(status.devCost, devCost);
       status.devSpeed = real;
       status.devSimRate = simRate;
+      const [x, y, z] = s.position;
+      status.devAt = { x, y, z, origin: session.map.origin };
       nextDevReadout = nextFpsReadout; // at the same moment, one repaint
     }
   }

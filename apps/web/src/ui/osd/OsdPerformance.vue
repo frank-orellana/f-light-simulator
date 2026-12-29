@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { inUnits } from '@f-light/core/instruments';
+import { localToGeo } from '@f-light/core/map';
 import type { OsdSettings } from '@f-light/core/settings';
 import { t } from '../../i18n';
 import { FRAME_RATE } from '../../platform/devFeatures';
@@ -23,6 +24,14 @@ const details = computed(() => {
     ...(battery === undefined ? [] : [[name.battery, battery.toFixed(1), '°C']]), ...(near === undefined ? [] : [[name.heat, (near * 100).toFixed(0), '%']]),
   ];
 });
+/** Where the aircraft is, to copy into a bug report: latitude and longitude on a real place, and metres from the map's origin. */
+const where = computed(() => {
+  const at = status.devAt;
+  if (!FRAME_RATE || !at) return '';
+  const { x, y, z, origin } = at, name = t.osd.dev, m = (v: number) => String(Math.round(v)), xz = name.xz(m(x), m(z));
+  if (!origin) return `${xz}\n${name.y(m(y))}`;
+  return `${localToGeo(origin, x, z).map((v) => v.toFixed(5)).join(', ')}\n${xz}\n${name.asl(m(origin.elevation + y))}`;
+});
 </script>
 
 <template>
@@ -32,6 +41,7 @@ const details = computed(() => {
     <template v-for="[name, value, unit] in details" :key="name">
       <dt>{{ name }}</dt><dd>{{ value }}</dd><dd class="unit">{{ unit }}</dd>
     </template>
+    <dd v-if="where" class="where">{{ where }}</dd>
   </dl>
 </template>
 
@@ -41,5 +51,7 @@ dl { display: grid; grid-template-columns: minmax(8ch, auto) 5ch 4ch; gap: 0 4px
 dt { color: #bcd; }
 dd { margin: 0; text-align: right; font-weight: 600; }
 .fps { color: inherit; font-weight: 600; }
+/* A tap selects the whole position, to copy it. */
+.where { grid-column: 1 / -1; text-align: left; white-space: pre; pointer-events: auto; user-select: all; }
 small, .unit { color: #bcd; font-weight: 400; font-size: smaller; text-align: left; }
 </style>
