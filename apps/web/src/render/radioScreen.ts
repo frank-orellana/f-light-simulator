@@ -1,19 +1,17 @@
-// The radio's screen (picture in picture): the onboard camera (a drone's FPV camera) drawn
-// into the box of an element on the page, at a lower resolution and frame rate than the main view.
-import { Camera } from '@babylonjs/core/Cameras/camera';
+// The pilot's radio in the flat Ground view: its model (radioModel.ts) over the view, placed so that its
+// screen fills the box of an element on the page. The screen shows the onboard camera (a drone's FPV
+// camera), at a lower resolution and frame rate than the main view.
 import { UniversalCamera } from '@babylonjs/core/Cameras/universalCamera';
-import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
-import { Color3 } from '@babylonjs/core/Maths/math.color';
-import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { RenderTargetTexture } from '@babylonjs/core/Materials/Textures/renderTargetTexture';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Viewport } from '@babylonjs/core/Maths/math.viewport';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
-import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
+import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Scene } from '@babylonjs/core/scene';
 import type { AirplaneLook } from '@f-light/core/aircraft';
 import type { FovView, VideoQuality } from '@f-light/core/settings';
 import { createCameraRig, type CameraRig, type SolidAt } from './cameras';
+import { createRadioModel, radioScreenPlace } from './radioModel';
 import { skipTiles } from './treeBatch';
 
 /**
@@ -28,22 +26,32 @@ const QUALITY: Record<VideoQuality, { sharpness: number; max: number; every: num
 };
 /** Widths change in steps, so dragging the screen does not resize the video every pixel. */
 const STEP = 32;
-/** Video pixels for a screen box: 16:9 like the screen. */
+/** Video pixels for a screen box, of the shape of the model's screen. */
 function videoSize(cssWidth: number, quality: VideoQuality) {
   const { sharpness, max } = QUALITY[quality];
   const width = Math.min(max, Math.max(STEP, Math.round((cssWidth * devicePixelRatio * sharpness) / STEP) * STEP));
-  return { width, height: Math.round((width * 9) / 16) };
+  return { width, height: Math.round((width * 5) / 9) };
 }
-/** The only layer the display camera sees: the video, never the scene's meshes. */
-const SCREEN_LAYER = 0x20000000;
+/** The only layer the display camera sees: the radio, never the scene's meshes; no other camera sees it. */
+const RADIO_LAYER = 0x20000000;
+/** The display camera: how far before the screen, m, and what it sees each way from the screen's middle, the whole radio. */
+const EYE = 0.7, ASIDE = 0.13, ABOVE = 0.22;
+
+/** The radio as the page has it. */
+export interface RadioOnPage {
+  /** The element its screen fills. */
+  box: HTMLElement;
+  /** Each gimbal's stick (x to the pilot's right, y up, -1..1); the same objects each time. */
+  gimbals(): readonly { x: number; y: number }[];
+}
 
 export interface RadioScreen {
   /**
-   * Called every frame before the scene is drawn: aims the onboard camera and places the
-   * video over the element's box, or turns it all off when there is no element.
+   * Called every frame before the scene is drawn: aims the onboard camera, places the radio
+   * by the element's box and moves its sticks, or turns it all off when it is not on the page.
    */
   update(
-    screen: HTMLElement | null, canvas: HTMLCanvasElement, dt: number,
+    onPage: RadioOnPage | null, canvas: HTMLCanvasElement, dt: number,
     fov: Record<FovView, number>, quality: VideoQuality,
   ): void;
   /** Turns it off now (immersive VR, whose camera must stay the active one). */
@@ -84,36 +92,33 @@ export function createRadioScreen(
   };
   video.forceLayerMaskCheck = true;
 
-  // A square showing the texture, far below the ground, and an orthographic camera that sees
-  // only it, drawn inside the screen's box. Not a Babylon Layer: its shader fails to compile
-  // in Firefox for Android; this uses the same material as the rest of the scene.
-  const AT = new Vector3(0, -1000, 0);
-  const screenMaterial = new StandardMaterial('radioScreen', scene);
-  screenMaterial.disableLighting = true; // the video as it is: emissive only
-  screenMaterial.diffuseColor = screenMaterial.specularColor = Color3.Black();
-  screenMaterial.emissiveTexture = video;
-  screenMaterial.freeze(); // never changed: the video resizes, but stays the same texture
-  const square = MeshBuilder.CreatePlane('radioScreen', { size: 1 }, scene);
-  square.position.copyFrom(AT);
-  square.material = screenMaterial;
-  square.layerMask = SCREEN_LAYER;
-  square.freezeWorldMatrix();
-
-  const display = new UniversalCamera('radioDisplay', AT.add(new Vector3(0, 0, -1)), scene);
+  // The model far below the ground, its screen's middle there, and a camera before that screen, square
+  // to it, so that the screen is drawn as a rectangle: the box. Babylon clears the depth before a second camera.
+  const place = radioScreenPlace(), at = new Vector3(0, -1000, 0);
+  const display = new UniversalCamera('radioDisplay', at.add(place.facing.scale(EYE)), scene);
   display.inputs.clear();
-  display.setTarget(AT);
-  display.mode = Camera.ORTHOGRAPHIC_CAMERA; // the square fills the viewport, whatever its shape
-  display.orthoLeft = display.orthoBottom = -0.5;
-  display.orthoRight = display.orthoTop = 0.5;
-  display.minZ = 0.5;
-  display.maxZ = 1.5;
-  display.layerMask = SCREEN_LAYER;
+  display.setTarget(at);
+  display.fov = 2 * Math.atan(ABOVE / EYE);
+  display.minZ = 0.3;
+  display.maxZ = 1.2;
+  display.layerMask = RADIO_LAYER;
   display.viewport = new Viewport(0, 0, 1, 1); // moved every frame, not replaced: no garbage
+  /** Made when the radio is first shown. */
+  let model: ReturnType<typeof createRadioModel> | undefined;
+  const stand = new TransformNode('radioStand', scene);
+  at.subtractToRef(place.middle, stand.position);
+  function createModel() {
+    const made = createRadioModel(scene, stand, video, false); // its antennas would stand before the aircraft
+    for (const mesh of made.meshes) mesh.layerMask = RADIO_LAYER;
+    return made;
+  }
 
   let on = false;
   function turn(value: boolean) {
     if (value === on) return;
     on = value;
+    if (on) model ??= createModel();
+    stand.setEnabled(on);
     const targets = scene.customRenderTargets;
     if (on) targets.push(video);
     else targets.splice(targets.indexOf(video), 1);
@@ -122,10 +127,10 @@ export function createRadioScreen(
   }
 
   function update(
-    screen: HTMLElement | null, canvas: HTMLCanvasElement, dt: number,
+    onPage: RadioOnPage | null, canvas: HTMLCanvasElement, dt: number,
     fov: Record<FovView, number>, quality: VideoQuality,
   ) {
-    const box = screen?.getBoundingClientRect();
+    const box = onPage?.box.getBoundingClientRect();
     turn(!!box && box.width > 0 && box.height > 0);
     if (!on || !box) return; // most frames: no screen, and no layout read for the canvas
     const area = canvas.getBoundingClientRect();
@@ -135,12 +140,14 @@ export function createRadioScreen(
     if (video.refreshRate !== QUALITY[quality].every) video.refreshRate = QUALITY[quality].every;
     // A drone's radio shows what its FPV camera sends; an airplane's, the onboard camera.
     rig.update(look()?.cockpit.fpv ? 'cockpit' : 'onboard', dt, fov);
-    // Viewports are fractions of the canvas, measured from its bottom-left corner.
-    const v = display.viewport;
-    v.x = (box.left - area.left) / area.width;
-    v.y = (area.bottom - box.bottom) / area.height;
-    v.width = box.width / area.width;
-    v.height = box.height / area.height;
+    model?.pose(onPage!.gimbals());
+    // Viewports are fractions of the canvas, measured from its bottom-left corner; this one
+    // reaches past the box, and past the window, as far as the radio does.
+    const v = display.viewport, across = (2 * ASIDE * box.width) / place.width, high = (2 * ABOVE * box.height) / place.height;
+    v.x = ((box.left + box.right - across) / 2 - area.left) / area.width;
+    v.y = (area.bottom - (box.top + box.bottom + high) / 2) / area.height;
+    v.width = across / area.width;
+    v.height = high / area.height;
   }
 
   return { update, off: () => turn(false) };

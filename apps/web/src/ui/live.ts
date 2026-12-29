@@ -3,6 +3,7 @@ import type { AssistLevel } from '@f-light/core/assist';
 import type { Controls } from '@f-light/core/input';
 import type { AircraftState } from '@f-light/core/flightModel';
 import type { Quat } from '@f-light/core/math';
+import type { RadioOnPage } from '../render/radioScreen';
 
 export type RotorWarning = 'lowRpm' | 'lowRpmHold' | 'lowG' | 'vortexRing' | 'highRpm';
 
@@ -11,8 +12,8 @@ export type RotorWarning = 'lowRpm' | 'lowRpmHold' | 'lowG' | 'vortexRing' | 'hi
 // flicker and loads the computer. Beside them use Dropdown.vue, not <select>.
 export const raw = shallowRef<number[]>([]);
 export const controls = reactive<Controls>({ roll: 0, pitch: 0, yaw: 0, throttle: 0 });
-/** The radio screen's video box while it is on the page; the renderer draws into it. */
-export const radioScreen = shallowRef<HTMLElement | null>(null);
+/** The radio while it is on the page; the renderer draws it, its screen in the box. */
+export const radioScreen = shallowRef<RadioOnPage | null>(null);
 export const status = reactive({
   height: 0, speed: 0, crashed: false, inWater: false,
   turtle: undefined as AircraftState['turtle'], // a quad lying upside down: flipping back over, or waiting for the player to

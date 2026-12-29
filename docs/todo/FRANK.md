@@ -31,6 +31,8 @@ In one session, in this order. Details: [platforms.md](platforms.md), "Quest 3 i
       yours do, and is it held at a good place and tilt? It still moves by the grip. Also flying with the Xbox pad or the Pocket instead of the remotes.
 
 ## Fly it and say what to change
+- [ ] The Ground view on a screen: the radio below is your 3D model too, its sticks moving with yours and the video on its screen (phone, tablet and computer).
+      Its antennas are left out, as they stood before the aircraft. On a computer it sits higher than the old one, so that the sticks are seen: good, or too high?
 - [ ] The four RC airplane lessons (taxi, takeoff, turns, landing): one control at a time first, then all alone. Does the practice
       feel too held? In the landing, does less power bring the Cadet down fast enough?
 - [ ] The National Mall again, on your laptop: the loading screen (6.5 -> 5.3 s on the PC), you stand on the lawn beside the cadet, the height counts from there, the cockpit is whole, and the left mouse button looks around. How many seconds does the laptop take?

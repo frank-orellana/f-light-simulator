@@ -47,7 +47,7 @@ import { createWorldTunnels } from './worldTunnels';
 import { createWorldAeroways } from './worldAeroways';
 import { createAirfieldAids, type AirfieldAids } from './airfieldAids';
 import { createPreviewMarkers } from './previewMarkers';
-import { createRadioScreen } from './radioScreen';
+import { createRadioScreen, type RadioOnPage } from './radioScreen';
 import { VR_FOVEATION } from './xr';
 import { VR_NEAR, createXrPanels, type VrPanelsFrame, type XrPanels } from './xrPanels';
 import { buildCabin, type Cabin } from './cabin';
@@ -234,8 +234,8 @@ class FlightEngine extends Engine {
  * Draws one aircraft. onFrame advances the simulation and returns what to draw.
  * onError runs when a shader fails to compile, e.g. a stale cached copy served HTML.
  * Graphics settings are read every frame, except antialias: changing it needs a new
- * canvas, so the caller restarts the renderer. getArea: the active flying area, where the haze wall stands. getRadioScreen: the element to draw the
- * onboard video into, or null when it is not on the page.
+ * canvas, so the caller restarts the renderer. getArea: the active flying area, where the haze wall stands. getRadioScreen: where to draw the radio
+ * with the onboard video, or null when it is not on the page.
  */
 /** Vertex and index buffers the scene's meshes keep in the GPU: a phone has room for some tens of thousands. */
 export function countBuffers(scene: Scene): number {
@@ -254,7 +254,7 @@ export function startRenderer(
   getArea: () => SessionStatus['area'],
   onError: (failure: ShaderFailure) => void,
   getGraphics: () => GraphicsSettings,
-  getRadioScreen: () => HTMLElement | null,
+  getRadioScreen: () => RadioOnPage | null,
   /** The browser took the GPU away, mostly for want of memory: what the scene had there. */
   onLost?: (held: string) => void,
 ): Renderer {

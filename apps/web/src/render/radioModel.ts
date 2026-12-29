@@ -28,16 +28,16 @@ export function turnStick(turn: { x: number; y: number }, x: number, y: number) 
 }
 
 /** Where the model's screen is: the middle of its front, the way it faces, and its size, m. */
-function radioScreenPlace() {
+export function radioScreenPlace() {
   const { at, pitch = 0, size } = radioModel().parts.find((p) => p.id === 'screen') as { at: number[]; pitch?: number; size: number[] };
   const facing = new Vector3(0, Math.sin(pitch), Math.cos(pitch));
   return { middle: Vector3.FromArray(at).addInPlace(facing.scale(size[2] / 2)), facing, up: new Vector3(0, facing.z, -facing.y), width: size[0], height: size[1] };
 }
 
-/** picture: what its screen shows, drawn as it is; the caller's to dispose of. */
-export function createRadioModel(scene: Scene, parent: TransformNode, picture: BaseTexture) {
+/** picture: what its screen shows, drawn as it is; the caller's to dispose of. antennas: false leaves them out. */
+export function createRadioModel(scene: Scene, parent: TransformNode, picture: BaseTexture, antennas = true) {
   const model = radioModel();
-  const parts = modelMeshes(model, 'high').filter((p) => p.seen !== 'never');
+  const parts = modelMeshes(model, 'high').filter((p) => p.seen !== 'never' && (antennas || !p.part.startsWith('antenna')));
 
   function unlit(name: string): StandardMaterial {
     const look = new StandardMaterial(name, scene);

@@ -87,9 +87,6 @@ Part of the to-do list: legend and the other areas in [TODO.md](../TODO.md). Dec
       - [ ] Engine failure landing for helicopters: a helicopter needs its model's own engine out for an autorotation.
 - [ ] Radio screen follow-ups:
       - [ ] Tune the analog snow's range (250 to 900 m, an estimate).
-      - [ ] A good 3D model of the radio, made in the model editor (Frank, 2026-12-28), in place of VR's flat board
-        (`render/xrRadio.ts`) and held tilted in front of the Ground camera (the video as its screen texture, no extra
-        display camera). The game moves its sticks and draws its screen, so each is a part of its own.
 
 ## Aircraft models
 - [ ] 3D models: every aircraft is a model file (MODELS.md, "Aircraft"), with one built file and no low one. Next:

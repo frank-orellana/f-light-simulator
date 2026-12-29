@@ -11,11 +11,12 @@ defineOptions({ live: true }); // follows every frame, as it should (dev/renderG
 
 /** aircraft: its id. stickMode: which control each of the radio's gimbals moves; they follow the controls being flown. */
 const props = defineProps<{ aircraft: string; units: Units; stickMode?: StickMode }>();
-/** Each gimbal's stick end, as a CSS offset from its centre (x right, y down, in the gimbal's radii). */
-const gimbals = computed(() => sticksFor(props.stickMode ?? DEFAULT_STICK_MODE).map((axes) => {
-  const p = toStick(axes, controls);
-  return { transform: `translate(${(p.x * 70).toFixed(1)}%, ${(-p.y * 70).toFixed(1)}%)` };
-}));
+const held = [{ x: 0, y: 0 }, { x: 0, y: 0 }];
+function gimbals() {
+  const axes = sticksFor(props.stickMode ?? DEFAULT_STICK_MODE);
+  for (let i = 0; i < held.length; i++) toStick(axes[i], controls, held[i]);
+  return held;
+}
 
 // The aircraft's OSD comes with the video, as from its flight controller. A few times a second is
 // as often as anyone reads it; the horizon with it.
@@ -49,53 +50,41 @@ const size = computed(() => {
   return 1 + (GROWN - 1) * Math.round(40 * far * far * (3 - 2 * far)) / 40;
 });
 
-// A small screen mounted on top of the radio in the pilot's hands. The radio's body hangs
-// below it, mostly off the bottom of the window and behind the on-screen sticks.
-// The renderer draws the onboard camera into the .screen box, under this element, so
-// nothing may paint behind the screen. Only one radio screen is drawn at a time.
+// The renderer draws the radio (render/radioScreen.ts), its screen with the onboard video in the
+// .screen box, under this element, so nothing may paint behind the screen. Its body goes on below,
+// partly off the window. Only one radio is drawn at a time.
 const screen = ref<HTMLElement>();
+let shown: typeof radioScreen.value = null;
 onMounted(() => {
-  radioScreen.value = screen.value!;
+  radioScreen.value = shown = { box: screen.value!, gimbals };
   next = requestAnimationFrame(drawOsd);
 });
 onBeforeUnmount(() => {
   cancelAnimationFrame(next);
-  if (radioScreen.value === screen.value) radioScreen.value = null;
+  if (radioScreen.value === shown) radioScreen.value = null;
 });
 </script>
 
 <template>
   <div class="radio" :style="{ transform: `scale(${size})` }">
-    <div class="bezel">
-      <div ref="screen" class="screen" role="img" :aria-label="t.osd.items.radioScreen" />
-      <canvas ref="osd" class="video-osd" aria-hidden="true" />
-      <div v-if="snow > 0" class="snow" :style="{ opacity: snow }" aria-hidden="true" />
-    </div>
-    <div class="mount" />
-    <div class="body">
-      <i class="switch left" /><i class="switch right" />
-      <i v-for="(g, i) in gimbals" :key="i" class="gimbal" :class="i ? 'right' : 'left'" aria-hidden="true"><b :style="g" /></i>
-    </div>
+    <div ref="screen" class="screen" role="img" :aria-label="t.osd.items.radioScreen" />
+    <canvas ref="osd" class="video-osd" aria-hidden="true" />
+    <div v-if="snow > 0" class="snow" :style="{ opacity: snow }" aria-hidden="true" />
   </div>
 </template>
 
 <style scoped>
-/* Everything scales with --w, the screen's width. --peek: how much of the body shows under
-   the screen; the rest continues down, off the window. In portrait the body is hidden
-   behind the sticks, so the screen sits right above them. */
+/* Everything scales with --w, the screen's width. --peek: how much of the radio shows under the
+   screen, down to its sticks; the rest is off the window. The screen grows upwards, and the body
+   down. On a low window and in portrait the player's sticks are beside or over the body: less of it. */
 .radio {
   --w: min(200px, 22vw, 34vh);
-  --peek: calc(var(--w) * 0.3);
-  --body: #2c3037;
-  display: flex; flex-direction: column; align-items: center;
-  padding-bottom: var(--peek); position: relative;
+  --peek: calc(var(--w) * 0.95);
+  position: relative; margin-bottom: var(--peek);
   transform-origin: bottom; transition: transform 1s ease-out;
 }
-@media (orientation: portrait) {
-  .radio { --w: min(160px, 38vw, 20vh); --peek: 0px; }
-}
-/* The bezel is a border, not a background: the screen must stay see-through. */
-.bezel { border: 4px solid #111316; border-radius: 6px; box-shadow: 0 2px 6px #0008; position: relative; }
+@media (max-height: 500px) { .radio { --peek: calc(var(--w) * 0.3); } }
+@media (orientation: portrait) { .radio { --w: min(160px, 38vw, 20vh); --peek: 0px; } }
 /* Analog snow over the video: an SVG noise tile, jumped about a few times a second. */
 .snow {
   position: absolute; inset: 0; pointer-events: none; mix-blend-mode: screen;
@@ -105,32 +94,5 @@ onBeforeUnmount(() => {
 @keyframes snow { to { background-position: 37px 61px; } }
 @media (prefers-reduced-motion: reduce) { .snow { animation: none; } }
 .video-osd { position: absolute; inset: 0; width: 100%; height: 100%; }
-.screen { width: var(--w); aspect-ratio: 16 / 9; }
-.mount { width: calc(var(--w) * 0.18); height: calc(var(--w) * 0.05); background: #1a1c20; }
-.body {
-  position: absolute; top: 100%; left: 50%; width: calc(var(--w) * 2.2); height: 100vh;
-  transform: translate(-50%, calc(-1 * var(--peek)));
-  background: linear-gradient(#3a3f47, var(--body) 6%, #1f2226 30%);
-  clip-path: polygon(14% 0, 86% 0, 100% 25%, 100% 100%, 0 100%, 0 25%); /* sloped shoulders */
-}
-/* Toggle switches on the radio's shoulders. */
-.switch {
-  position: absolute; top: calc(var(--w) * 0.03); width: calc(var(--w) * 0.04); height: calc(var(--w) * 0.12);
-  border-radius: 2px; background: #9aa1ab;
-}
-.switch.left { left: 18%; transform: rotate(-12deg); }
-.switch.right { right: 18%; transform: rotate(12deg); }
-/* The two gimbals, under the shoulders: a dark well with the stick's end moving in it, as the
-   controls being flown move it (so a keyboard or gamepad pilot sees the radio's sticks too). */
-.gimbal {
-  position: absolute; top: calc(var(--w) * 0.05); width: calc(var(--w) * 0.24); aspect-ratio: 1;
-  border-radius: 50%; background: radial-gradient(#15171a 55%, #2a2e35); box-shadow: inset 0 1px 3px #000c;
-  display: grid; place-items: center;
-}
-.gimbal.left { left: 22%; }
-.gimbal.right { right: 22%; }
-.gimbal b {
-  width: 32%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #c9ced6, #6d737c);
-  box-shadow: 0 1px 2px #000a;
-}
+.screen { width: var(--w); aspect-ratio: 9 / 5; }
 </style>

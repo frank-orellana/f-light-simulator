@@ -256,7 +256,7 @@ function drop() {
   }
 }
 .osd.editing { z-index: 6; }
-/* The radio screen draws its own frame; the drone OSD is drawn over the view, as in goggles. */
+/* The renderer draws the radio; the drone OSD is drawn over the view, as in goggles. */
 .item.radioScreen, .item.droneOsd { padding: 0; background: none; }
 /* max-content: near the right edge an absolutely placed box would otherwise wrap its text. */
 .item { position: absolute; width: max-content; padding: 6px 8px; border-radius: 8px; background: var(--osd-bg); }

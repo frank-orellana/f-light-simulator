@@ -32,9 +32,11 @@ export function fromStick(axes: StickAxes, x: number, y: number): Partial<Contro
   return { [axes.x]: x, [axes.y]: axes.y === 'throttle' ? (y + 1) / 2 : 0 - y };
 }
 
-/** Where a stick sits for the given controls (x right, y up, -1..1): fromStick reversed. */
-export function toStick(axes: StickAxes, c: Controls): { x: number; y: number } {
-  return { x: c[axes.x], y: axes.y === 'throttle' ? c.throttle * 2 - 1 : 0 - c[axes.y] };
+/** Where a stick sits for the given controls (x right, y up, -1..1), written into to: fromStick reversed. */
+export function toStick(axes: StickAxes, c: Controls, to = { x: 0, y: 0 }): { x: number; y: number } {
+  to.x = c[axes.x];
+  to.y = axes.y === 'throttle' ? c.throttle * 2 - 1 : 0 - c[axes.y];
+  return to;
 }
 
 /**
