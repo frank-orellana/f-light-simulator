@@ -457,6 +457,37 @@ a `mesh`. `glbPieces` (`readGlb.ts`) reads the file, `modelToJson` writes the mo
   8 sides, as low and medium halve them.
 - **Then** compare pictures of old and new, and count triangles.
 
+### Polishing a forest tree
+
+After a tree is converted to tapered `tube`s and `foliage` (worked out on `spreadingOakCopy`, 2026-12-29), polish
+it in two passes without changing the file format:
+
+- **Leaf atlas (512 × 512 PNG, 4 quadrants, under 120 KB):**
+  - Build each quadrant as an asymmetric forked twig spray (2–3 sub-lobes with concave bays), not a concentric
+    round rosette, so outer clumps break up cleanly without extra triangles.
+  - Paint subtle dark woody inner twigs underneath the leaves (`rgb(104,96,82)` works cleanly under green tinting)
+    and shade from darker inner leaves near the forks (`0.68–0.80`) to sunlit outer tips (`1.00–1.15`), with a
+    small brightness/warmth spread across the four quadrants around a neutral-bright mean RGB (`~[202, 207, 184]`).
+  - Keep **1 connected component per quadrant** (drop detached specks) inside a `5 px` border (`10 px` clear gap
+    across the midlines), dilate RGB `8 px` strictly within each quadrant, and set clear pixels (`alpha < 8`) to
+    `alpha = 1` with the bled/mean RGB so mipmaps never fringe or bleed across quadrants.
+  - Measure each quadrant's tight opaque bounding box (`alpha >= 32`, `+2 px` pad, clamped inside its quadrant) and
+    write those four UV boxes into the foliage part's `crops`. List the texture's source in `surfaces/README.md`.
+- **Wood skeleton (`tube`s and `detail`):**
+  - Give the `trunk` a slight organic curve and a flared base starting below `y = 0` (`~-0.25`) so it stays seated
+    on slopes (`sides: 8`).
+  - Stagger primary limb fork heights along the upper curved trunk (never bursting from one point), using 4-point
+    arched paths (`sides: 5`) and keeping `hitTrunk` tall enough to meet the crown.
+  - Anchor every `twig` (`detail: ["medium", "high", "ultra"]`, 2-point tapered tubes, `sides: 3`) directly on its
+    parent branch polyline so none float.
+  - Add 3–4 ground-hugging buttress `roots` (`detail: ["high", "ultra"]`, `sides: 4`, tapering below `y = 0`) so
+    the trunk reads as rooted in high and ultra without adding triangles to low or medium.
+- **Budgets and check:** keep `low <= 500` triangles (core test) and `ultra <= 1,500` (TREES.md LOD0 budget).
+  `foliage.ts` handles non-orthogonal card jitter, balanced center offsets, cycled `crops`, in-plane roll, and
+  folded ultra cards automatically across all four levels. Check all four LODs (`low`, `medium`, `high`, `ultra`)
+  from `corner`, `front`, `top`, and `bottom` in the editor, then run `pnpm check`.
+  *(To bump an existing texture cleanly while the editor is open, use a new filename; delete the old one once saved.)*
+
 ## What it is not for
 
 - **The forests' trees.** They are drawn by the thousand in their own way (TREES.md). A single tree to place on a map can
