@@ -217,15 +217,16 @@ function loadingDetails() {
 }
 
 export function createBench(getRenderer: () => Renderer, setView: (view: View) => void) {
-  const { scene } = getRenderer();
-  const engine = scene.getEngine() as Engine;
+  let { scene } = getRenderer(), engine = scene.getEngine() as Engine;
   const started = Math.round(performance.now());
   let loaded = 0, loading: ReturnType<typeof loadingDetails> | undefined, shaders = 0;
-  engine.onAfterShaderCompilationObservable.add(() => { shaders++; });
+  const countShaders = () => engine.onAfterShaderCompilationObservable.add(() => { shaders++; });
+  countShaders();
   const errors: string[] = [];
   addEventListener('error', (e) => errors.push(String(e.message)));
   addEventListener('unhandledrejection', (e) => errors.push(String(e.reason)));
-  engine.onContextLostObservable.add(() => errors.push('WebGL context lost'));
+  const onContextLost = (then: () => void) => document.addEventListener('webglcontextlost', then, true);
+  onContextLost(() => errors.push('WebGL context lost'));
   let hidden = document.hidden; // since it was last set to false
   document.addEventListener('visibilitychange', () => { hidden ||= document.hidden; });
 
@@ -265,6 +266,11 @@ export function createBench(getRenderer: () => Renderer, setView: (view: View) =
   /** Puts the camera where the scene starts; returns what moves it, if it moves. */
   async function place(what: Scene) {
     const renderer = getRenderer();
+    if (renderer.scene !== scene) { // built anew after a lost context
+      ({ scene } = renderer);
+      engine = scene.getEngine() as Engine;
+      countShaders();
+    }
     if ('view' in what) {
       renderer.setFreeCamera(false);
       setView(what.view);
@@ -476,7 +482,7 @@ export function createBench(getRenderer: () => Renderer, setView: (view: View) =
     try {
       const names = params.get('scenes')?.split(',') ?? Object.keys(SCENES), scenes: Record<string, BenchResult> = {};
       onMeasure = () => tell({ bench: 'measuring' });
-      engine.onContextLostObservable.add(() => tell({ bench: 'failed', error: 'WebGL context lost' }));
+      onContextLost(() => tell({ bench: 'failed', error: 'WebGL context lost' }));
       for (const [index, name] of names.entries()) {
         tell({ bench: 'scene', name, index, of: names.length });
         scenes[name] = await run(name, { work: true, layers: params.has('layers'), details: true });
